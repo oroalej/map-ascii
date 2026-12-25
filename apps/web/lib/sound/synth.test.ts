@@ -347,6 +347,46 @@ describe('synthesize', () => {
     }
   });
 
+  it('backs up with two or three round beeps, swelling and ever softer, and never a hiss', () => {
+    const beeps = sounds.get('backBeep')!.map((x) => {
+      const n = Math.round(SOUND_RATE / 50);
+      const loud = Array.from({ length: Math.floor(x.length / n) }, (_, i) =>
+        rms(x.slice(i * n, i * n + n)),
+      );
+      const on = loud.map((level) => level > 0.05);
+      // Each as loud as it gets.
+      return on.flatMap((is, i) => (is && !on[i - 1] ? [Math.max(...loud.slice(i, i + 12))] : []));
+    });
+    expect(beeps.map(({ length }) => length)).toEqual([3, 2, 3]);
+    for (const levels of beeps)
+      levels.slice(1).forEach((level, i) => expect(level).toBeLessThan(0.9 * levels[i]!));
+    for (const [name, take] of all(['backBeep'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeGreaterThan(800);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(1000);
+      expect(over(x, 2500), `take ${take}`).toBeLessThan(0.001);
+      // It isn't switched on, it comes up.
+      expect(peak(x.slice(0, 0.015 * SOUND_RATE)), `take ${take}`).toBeLessThan(0.1);
+    }
+    // No louder than a horn down the street is, by half.
+    expect(loudest('backBeep')).toBeLessThan(0.7 * loudest('carHorn'));
+  });
+
+  it('shuts two padded doors, one after the other, low and without a rattle', () => {
+    for (const [name, take] of all(['carDoor'])) {
+      const x = sound(name, take);
+      const part = (from: number, to: number) => peak(x.slice(from * SOUND_RATE, to * SOUND_RATE));
+      const second = [0.31, 0.46, 0.24][take]!;
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(250);
+      expect(over(x, 1000), `take ${take}`).toBeLessThan(0.002);
+      expect(part(second, second + 0.1), `take ${take}`).toBeGreaterThan(
+        2 * part(second - 0.05, second),
+      );
+      expect(part(second, second + 0.1), `take ${take}`).toBeLessThan(0.75 * part(0, 0.1));
+    }
+    expect(loudest('carDoor')).toBeLessThan(0.6 * loudest('thump'));
+  });
+
   it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {
     const engines = [
       'tricycle',
@@ -455,6 +495,12 @@ describe('synthesize', () => {
       // Out, and a little slower back.
       expect(gaps[1]!).toBeGreaterThan(gaps[0]! + 0.05);
     }
+    // Whoever backs up beeps twice, on a note that is no bell's and no horn's.
+    for (const [name, take] of all(['reverseBeep'])) {
+      const pitch = pitchOfEnergy(sound(name, take));
+      expect(pitch, `take ${take}`).toBeGreaterThan(900);
+      expect(pitch, `take ${take}`).toBeLessThan(1250);
+    }
     const register = pitchOfEnergy(sound('truckBell'));
     expect(register).toBeLessThan(0.6 * pitchOfEnergy(sound('crossingBell')));
     expect(register).toBeLessThan(0.4 * pitchOfEnergy(sound('vendorBell')));
@@ -469,6 +515,61 @@ describe('synthesize', () => {
       // What it threw lands lower than the blade scraped.
       const [push, fall] = [x.slice(0, 0.35 * SOUND_RATE), x.slice(-0.56 * SOUND_RATE)];
       expect(pitchOfEnergy(fall), `take ${take}`).toBeLessThan(0.8 * pitchOfEnergy(push));
+    }
+  });
+
+  it('wades and laps softly: water that is pushed, without a hiss over the engine', () => {
+    for (const [name, take] of all(['wade', 'whirl']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(500);
+    for (const [name, take] of all(['stepWade', 'flood']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
+    // The leg pushes before the water closes behind it: nothing knocks at once.
+    for (const x of sounds.get('stepWade')!)
+      expect(peak(x.slice(0, 0.01 * SOUND_RATE))).toBeLessThan(0.3);
+  });
+
+  it('coughs, cranks and catches low and dull, and the last one ends in a hum', () => {
+    for (const [name, take] of all(['sputter', 'crank', 'restart'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `${name} ${take}`).toBeLessThan(400);
+      expect(over(x, 1500), `${name} ${take}`).toBeLessThan(0.005);
+      // They stand out from the engines that go by, and nobody has to shout over them.
+      expect(loudest(name)).toBeGreaterThan(0.03);
+      expect(loudest(name)).toBeLessThan(loudest('greeting'));
+    }
+    const part = (x: Float32Array, from: number, to: number) =>
+      rms(x.slice(from * SOUND_RATE, to * SOUND_RATE));
+    // It is all but dead at the end, and runs on once it has caught.
+    for (const x of sounds.get('sputter')!)
+      expect(part(x, 1.8, 2.2)).toBeLessThan(0.4 * part(x, 0, 0.4));
+    for (const x of sounds.get('restart')!)
+      expect(part(x, 1, 1.4)).toBeGreaterThan(1.2 * part(x, 0, 0.4));
+  });
+
+  it('heaves in one short, soft breath, under whoever calls', () => {
+    for (const [name, take] of all(['hup'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(700);
+      expect(over(x, 2500), `take ${take}`).toBeLessThan(0.005);
+      expect(rms(x.slice(0.45 * SOUND_RATE)), `take ${take}`).toBeLessThan(0.3 * rms(x));
+    }
+    for (const voice of ['greeting', 'shout'] as const)
+      expect(loudest('hup')).toBeLessThan(0.9 * loudest(voice));
+  });
+
+  it('keeps a generator to a low hum, without a hiss or a rattle', () => {
+    for (const [name, take] of all(['generator']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(300);
+  });
+
+  it('has a line that is down buzz low, and snap without a hiss, no two alike', () => {
+    expect(pitchOfEnergy(sound('buzz'))).toBeLessThan(400);
+    const snaps = sounds.get('snap')!;
+    expect(snaps).toHaveLength(4);
+    for (const snap of snaps) {
+      expect(pitchOfEnergy(snap)).toBeLessThan(1100);
+      // Much shorter than when all of it crackles.
+      expect(snap.length).toBeLessThan(0.7 * sound('arc').length);
     }
   });
 
@@ -487,6 +588,8 @@ describe('synthesize', () => {
     for (const [name, take] of all([
       'ballast',
       'clunk',
+      'bang',
+      'arc',
       'hum',
       'aww',
       'shout',

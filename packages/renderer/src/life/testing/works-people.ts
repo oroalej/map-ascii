@@ -58,7 +58,7 @@ const again = (one: Sent): Sent => {
   const { speech: _speech, emoji: _emoji, ...agent } = one.agent;
   return { ...one, agent };
 };
-const waiting = new Set([mother.looks, child.looks]);
+const wavers = (coming: boolean) => new Map([mother, child].map(({ looks }) => [looks, coming]));
 /** How long each side has the street, s. */
 export const TURNS = 12;
 const flagger = (clock: number) => [worker(0, Math.floor(clock / TURNS) % 2 ? 'go' : 'stop')];
@@ -72,6 +72,8 @@ export const WORKS_MOMENTS: Record<DialogueWork, (clock: number) => WorksFrame> 
   'nearly-done': (clock) =>
     frameOf(clock, [worker(1, 'rake'), thing(9, { kind: 'vehicle', vehicle: 'roller' })]),
   pouring: (clock) => frameOf(clock, [worker(1, 'rake', { builds: true })]),
-  'train-coming': (clock) => frameOf(clock, [], [again(mother), again(child)], { waiting }),
-  'train-passing': (clock) => frameOf(clock, [], [again(mother), again(child)]),
+  'train-coming': (clock) =>
+    frameOf(clock, [], [again(mother), again(child)], { wavers: wavers(true) }),
+  'train-passing': (clock) =>
+    frameOf(clock, [], [again(mother), again(child)], { wavers: wavers(false) }),
 };

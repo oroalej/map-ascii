@@ -10,11 +10,21 @@ import { sample } from '../life/exhaust';
 import type { LngLatBounds } from '../life/procession';
 import type { VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
-import { launch, poked, step, THROW, type Berth, type Moment, type Plan } from './fisher-boat';
+import {
+  launch,
+  poked,
+  step,
+  THROW,
+  toss,
+  type Berth,
+  type Moment,
+  type Plan,
+} from './fisher-boat';
 import { aboard, crewOf, light, round, type Boat } from './fisher-look';
-import type { Place } from './fisher-pose';
+import { tossedBy, type Place } from './fisher-pose';
 import { bankWay, fits, SPOTS, spotIn, type Spot } from './fishing-spots';
 import { Underfoot, type Ground } from './frog-sites';
+import { SWELLS } from './hyacinth-swell';
 import { NET } from './net';
 import { inside } from './plane';
 import { Rivers } from './river';
@@ -124,6 +134,7 @@ export class Fishers implements Troop {
     const cues: WildCue[] = [];
     const steps = gone > 0 && gone <= GAP ? Math.ceil(gone / STEP) : 0;
     for (const boat of this.boats) {
+      toss(boat, tossedBy(boat, scene.heaves), clock);
       const now = this.momentOf(boat, scene, plan, (kind, at, asked) => {
         const [lng, lat] = boat.from(at);
         if (inside(scene.bounds, [lng, lat], 0))
@@ -145,7 +156,11 @@ export class Fishers implements Troop {
       if (!inside(scene.bounds, boat.from(boat), FISHERS.reach)) continue;
       touches.push(...round(boat, clock, wide, tall), ...light(boat, clock, wide, shines));
       if (inside(scene.bounds, boat.from(boat), THROW.asked[1] + NET.radius))
-        fastest = Math.max(fastest, boat.does === 'flies' ? 7 : boat.shoal?.scared ? 3 : 0);
+        fastest = Math.max(
+          fastest,
+          boat.does === 'flies' ? 7 : boat.shoal?.scared ? 3 : 0,
+          SWELLS.pace * boat.tossed.size,
+        );
     }
     return { added, touches, ...(cues.length && { cues }), ...(fastest && { fastest }) };
   }

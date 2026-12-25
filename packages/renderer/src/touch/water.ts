@@ -34,31 +34,30 @@ const FISH = {
 } as const;
 /** So muddy, 0–1, hides them; and how long the water speaks of it, s. */
 const MUDDY = { from: 0.35, says: 3 } as const;
-const SECONDS = Math.max(
-  OPENING.apart * (OPENING.reach.length - 1) + OPENING.seconds,
-  FISH.after + FISH.seconds,
-);
+/** How long the last ring takes to be gone, s. */
+export const OPENED = OPENING.apart * (OPENING.reach.length - 1) + OPENING.seconds;
+const SECONDS = Math.max(OPENED, FISH.after + FISH.seconds);
 
 /** The drops that fly off to every side, by how far each goes, characters. */
 const DROPS = [3.2, 2.3, 2.9, 2.1, 2.7];
 
-function plop({ age, mark }: Pen) {
+export function plop({ age, mark }: Pen, color: number = PLOP.color) {
   if (age >= PLOP.seconds) return;
-  mark(age < 0.12 ? 'o' : ':', 0, 0, PLOP.color);
+  mark(age < 0.12 ? 'o' : ':', 0, 0, color);
   DROPS.forEach((reach, i) => {
     const turn = (2 * Math.PI * (i + 0.3)) / DROPS.length;
     const far = reach * easeOut(age / PLOP.seconds, 2);
     const down = (Math.sin(turn) * far) / RINGS.aspect;
-    mark(down < 0 ? "'" : '.', Math.cos(turn) * far, down, PLOP.color);
+    mark(down < 0 ? "'" : '.', Math.cos(turn) * far, down, color);
   });
 }
 
-function rings({ age, mark }: Pen) {
+export function rings({ age, mark }: Pen, fresh: number = OPENING.color) {
   OPENING.reach.forEach((reach, ring) => {
     const t = (age - ring * OPENING.apart) / OPENING.seconds;
     if (t < 0 || t >= 1) return;
     const radius = 0.2 + (reach - 0.2) * easeOut(t, 1.4);
-    const color = faded(OPENING.color, Math.max(Math.floor(t * 3), ring - 1));
+    const color = faded(fresh, Math.max(Math.floor(t * 3), ring - 1));
     eachOfRing(radius, (part, dx, dy) => {
       // A wide one breaks up, a twelfth of the way round at a time.
       const twelfth = Math.floor((Math.atan2(dy, dx) / Math.PI + 1) * 6);

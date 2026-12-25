@@ -13,13 +13,12 @@ import { createTexture, setChangedUniforms, type CellTargets, type GL } from './
 import type { Programs, ThemeResources } from './gpu-context';
 import { weedsDry } from './life/patches';
 import { muddyUniforms, riverTone } from './life/river-look';
-import { rainGlyphIndex } from './life/wind';
+import { dropsOf, sheetScale } from './life/drops';
 import { strawUniforms } from './life/year';
 import type { Weather } from './passes';
 import type { SceneTarget } from './scene';
-import { rainGlyphs } from './theme';
 import type { Beam } from './touch/flashlight';
-import { LETTERS } from './shaders/ascii';
+import { dropUniforms, LETTERS } from './shaders/ascii';
 
 /** One character's box, in whole device px, so its strokes stay sharp. */
 export function asciiBox(zoom: number, dpr: number): [number, number] {
@@ -61,6 +60,8 @@ export type AsciiTarget = {
   release: () => void;
   slots: [number, number];
   letters?: Letters;
+  /** The mud in the rivers when the ground was drawn (drawings/frame.ts `PickGrid.mud`). */
+  mud?: WebGLTexture | undefined;
 };
 
 function buildLetters(gl: GL, [w, h]: readonly [number, number], font: string): Letters {
@@ -127,8 +128,14 @@ export type AsciiFrame = {
    */
   awake?: Float32Array | undefined;
   time: number;
+  /** 0 at night to 1 by day. */
+  daylight: number;
   /** The visitor's flashlight, while it shines. */
   light?: Beam | undefined;
+  /** 0-1: how dark it is for the rain, and how far the streetlights are on. */
+  dark?: readonly [number, number];
+  /** What headlights light, once whoever moves is drawn (drawings/headlights.ts `beamUniforms`). */
+  beams?: ((none: WebGLTexture) => Record<string, unknown>) | undefined;
   /** How bright a storm's lightning is, 0–1 (life/lightning.ts). */
   flash: number;
   /** Whether the legend has anything in focus, and the color of what it has. */
@@ -145,6 +152,10 @@ export type AsciiFrame = {
   drawGround?: (grid: PickGrid) => void;
   /** Copies them (a texture), moved by `shake`, into the bound picks under the clouds' shadows; false where there are none. */
   shadeGround?: (grid: PickGrid, ground: WebGLTexture, shake: readonly [number, number]) => boolean;
+  /** What wet ground shows, over the shadows and under whoever moves (drawings/streaks.ts, drawings/steam.ts). */
+  drawWet?: (grid: PickGrid) => void;
+  /** The light and the boats' waves on the water (river/), once that has loaded. */
+  drawRiver?: (grid: PickGrid) => void;
   drawMoving?: (grid: PickGrid) => void;
   /** How many characters what stands still is off its place, while the ground shakes (scenes.ts). */
   shake?: readonly [number, number];
@@ -186,6 +197,36 @@ function createPicks(gl: GL, slots: [number, number]): AsciiTarget {
   };
 }
 
+/** What `dropsGlsl` and the print ask for: the rain, and where its sheets are over the characters. */
+function rainUniforms(
+  { weather, grid, view, rainColor }: AsciiFrame,
+  box: readonly [number, number],
+  offset: readonly [number, number],
+  meters: number,
+) {
+  const { rain, wind, gustOffset, meterOrigin, meterStep } = weather;
+  if (rain <= 0) return { u_dense: [0, 0] };
+  const drops = dropsOf(weather.kind ?? 'downpour', rain, wind, meters);
+  const scale = sheetScale(meters);
+  const [w, h] = [view.cellDev.w, view.cellDev.h];
+  const from = (axis: 0 | 1, shift: number, size: number) =>
+    ((meterOrigin?.[axis] ?? 0) +
+      ((box[axis] / 2 - offset[axis] + shift) / size) * (meterStep?.[axis] ?? 0) -
+      (gustOffset?.[axis] ?? 0)) /
+    scale;
+  return {
+    u_dense: [drops.dense, drops.gusts],
+    ...dropUniforms(drops),
+    u_sheets: [
+      from(0, grid.shiftX, w),
+      from(1, grid.shiftY, h),
+      ((box[0] / w) * (meterStep?.[0] ?? 0)) / scale,
+      ((box[1] / h) * (meterStep?.[1] ?? 0)) / scale,
+    ],
+    u_rainColor: drops.ink.map((part, i) => part * rainColor[i]!),
+  };
+}
+
 /**
  * Turn the scene into characters, on the canvas, and set the names over them. Whoever glides comes
  * last, and keeps off the names (drawings/glide.ts).
@@ -199,7 +240,6 @@ export function asciiPass(
 ): void {
   const { view, grid, labelGrid, label, font, weather, light } = frame;
   const { pick, print } = programs;
-  const slant = weather.wind?.dir ?? [0, 0];
   const { width, height, dpr } = view;
   const { box, slots, base, offset } = asciiGrid(view, grid);
   const meters = (metersPerCssPx(view.camera) * box[0]) / dpr;
@@ -226,9 +266,12 @@ export function asciiPass(
     framebuffer: target.framebuffer,
     ground: target.ground,
     groundPicks: target.groundPicks,
+    fresh: frame.fresh,
   };
+  // It is drawn with the ground, but the light on the water is anew each frame.
+  if (frame.fresh) target.mud = frame.drawMud?.(at);
+  at.mud = target.mud;
   if (frame.fresh) {
-    at.mud = frame.drawMud?.(at);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, scene.texture);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -291,7 +334,10 @@ export function asciiPass(
       );
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   }
+  frame.drawWet?.(at);
+  frame.drawRiver?.(at);
   frame.drawMoving?.(at);
+  const none = targets.lightTex;
   gl.bindVertexArray(programs.emptyVao);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, width, height);
@@ -314,14 +360,17 @@ export function asciiPass(
     u_labelColor: frame.labelColor,
     u_base: ground,
     u_time: frame.time,
-    u_rain: weather.rain,
-    u_rainSlant: slant[0],
-    u_rainGlyph: LETTERS.indexOf(rainGlyphs[rainGlyphIndex(slant)]!),
-    u_rainColor: frame.rainColor,
+    ...rainUniforms(frame, box, offset, meters),
+    u_dark: 1 - frame.daylight,
     u_light: light ? [...light.at, light.reach, light.strength] : [0, 0, 1, 0],
     u_lightDay: light?.day ?? [1, 1, 1],
     u_flash: frame.flash,
     u_dpr: dpr,
+    u_lights: none,
+    u_shift: [frame.grid.shiftX, frame.grid.shiftY],
+    u_cell: [view.cellDev.w, view.cellDev.h],
+    u_shines: frame.dark ?? [0, 0],
+    ...(frame.beams?.(none) ?? { u_beams: none, u_beamed: 0 }),
   };
   setChangedUniforms(print, given, programs.fullUniforms);
   gl.drawArrays(gl.TRIANGLES, 0, 3);

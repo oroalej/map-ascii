@@ -6,6 +6,7 @@
 import {
   isEmergencyShape,
   isRelief,
+  isRunoffShape,
   isSilt,
   CAMERA_RANGES,
   PROCESSION_LIMITS,
@@ -26,6 +27,7 @@ import {
   type CityHistory,
   type CityMeta,
   type CityProcessions,
+  type DialogueChoice,
   type SearchIndexFile,
   type SubdivisionArea,
   type Voices,
@@ -35,6 +37,8 @@ export const isCityEmergency = isEmergencyShape;
 /** The schemas of steps 09 and 11 are these very checks. */
 export const isCityRelief = isRelief;
 export const isCitySilt = isSilt;
+/** The same, for the part of the renderer that draws it. */
+export const isCityRunoff = isRunoffShape;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -608,6 +612,10 @@ export function isSearchIndexFile(v: unknown): v is SearchIndexFile {
     })
   );
 }
+
+/** `app/scenes/[file]/route.ts` writes it from the validated pack. */
+export const isScenes = (v: unknown): v is readonly DialogueChoice[] =>
+  Array.isArray(v) && v.every((scene) => isRecord(scene) && isText(scene.id) && isText(scene.kind));
 
 /** `app/voices/[file]/route.ts` writes it from the validated pack. */
 export const isVoices = (v: unknown): v is Voices =>

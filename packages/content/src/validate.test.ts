@@ -369,6 +369,12 @@ describe('what the people of Naga say', async () => {
         openings((e) => e.profile === profile),
         profile,
       ).toBeGreaterThanOrEqual(20);
+    // At a parking lot somebody says one of these a few times a minute at most.
+    for (const profile of ['parking-full', 'parking-guide', 'parking-in', 'parking-out'])
+      expect(
+        openings((e) => e.profile === profile),
+        profile,
+      ).toBeGreaterThanOrEqual(5);
     for (const period of GreetingPeriod.options)
       expect(
         openings((e) => e.profile === 'greeting' && e.period === period),
@@ -407,6 +413,17 @@ describe('what the people of Naga say', async () => {
             `${now} ${river ? 'by the river' : ''} ${alone ? 'one' : 'two'}`,
           ).toBeGreaterThanOrEqual(2);
       }
+  });
+  it('has something to call out for whoever is at it in a storm, in more than one way', () => {
+    const storm = exchanges.filter((e) => ['heave', 'rescue', 'power'].includes(e.profile!));
+    expect(storm.map((e) => [e.profile, e.conditions?.act, e.delivery])).toEqual([
+      ['heave', 'push', 'utterance'],
+      ['heave', 'pull', 'utterance'],
+      ['rescue', 'call', 'utterance'],
+      ['rescue', 'thanks', 'utterance'],
+      ['power', undefined, 'utterance'],
+    ]);
+    for (const e of storm) expect(turns(e)[0]!.length, e.id).toBeGreaterThan(2);
   });
   it('gives every peddler calls of their own, and none that sells to the one who buys', () => {
     const calls = exchanges.filter((e) => e.profile === 'peddler-call');
@@ -471,6 +488,13 @@ describe('what the people of Naga say', async () => {
         expect(wordsFor(mood, 'driver', { ride }), `${ride} ${mood}`).not.toEqual([]);
     for (const ride of ['jeepney', 'tricycle', 'bus'] as const)
       expect(wordsFor('calling', 'driver', { ride }), ride).not.toEqual([]);
+    // Fog, headlights and the streetlights at dusk show these over whoever is there.
+    for (const figure of ['adult', 'child'] as const)
+      for (const mood of ['foggy', 'lit', 'dazzled'] as const)
+        expect(wordsFor(mood, 'person', { figure }), `${figure} ${mood}`).not.toEqual([]);
+    for (const ride of VEHICLE_TYPES)
+      for (const mood of ['foggy', 'rained'] as const)
+        expect(wordsFor(mood, 'driver', { ride }), `${ride} ${mood}`).not.toEqual([]);
     for (const subject of ['dog', 'cat'] as const)
       for (const mood of ['happy', 'love', 'scared', 'angry'] as const)
         expect(wordsFor(mood, subject), `${subject} ${mood}`).not.toEqual([]);

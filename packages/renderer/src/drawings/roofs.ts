@@ -3,13 +3,12 @@ import { WINDOW_GROUPS, windowShares, type WindowGroup } from '@atlas/shared';
 import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { DEFAULT_SUN } from '../glyphs/select';
 import { ALL_UP } from '../ascii';
 import { characterMeters, isFar, ramp } from '../characters';
 import { WINDOW_GROUP_OF, windowShareUniform } from '../life/config';
-import type { Sun } from '../life/sun';
+import { showerUniforms } from '../life/cloudburst';
+import { glareNow } from '../life/roof-wet';
 import { optionalProgram } from '../optional-programs';
-import { sunVector } from '../passes';
 import { roadPlace } from '../roads';
 import {
   Built,
@@ -19,7 +18,9 @@ import {
   type Kits,
 } from '../shaders/drawings/roofs';
 import { fullscreenVertex } from '../shaders/fullscreen';
+import { sunward } from '../sunlight';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { nightAt } from './night';
 import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './furniture';
 
 /** The most m a character covers and still has a roof's own color. */
@@ -36,7 +37,8 @@ BUILT[0] = Built.ground;
 build(['road_major', 'road_mid', 'road_minor', 'path'], Built.street);
 build(roofClasses, Built.roof);
 // Big and mostly level, whatever slope their footprint would give them.
-build(['building_market', 'building_hospital', 'building_station'], Built.slab);
+export const SLABS = ['building_market', 'building_hospital', 'building_station'] as const;
+build(SLABS, Built.slab);
 build(['building_part', 'building_woodwork'], Built.part);
 
 const SCHOOL_FLAGS = looksFrom(
@@ -127,6 +129,14 @@ function sheetOf(gl: GL, programs: Programs): WebGLTexture {
   return sheet;
 }
 
+const nobodies = new WeakMap<Programs, WebGLTexture>();
+/** No homes to tell of (drawings/homes.ts): all windows go by their class. */
+export function nobodyOf(gl: GL, programs: Programs): WebGLTexture {
+  let nobody = nobodies.get(programs);
+  if (!nobody) nobodies.set(programs, (nobody = createTexture(gl, gl.RGBA8, gl.RGBA, 1, 1)));
+  return nobody;
+}
+
 /** Roof paints without a color are bare concrete: such a roof is a slab. A bit each, from 1. */
 export function slabPaints(roofs: ArrayLike<number>): number {
   let bits = 0;
@@ -146,14 +156,6 @@ export function airOf(daylight: number): [number, number, number] {
   return ([1.1, 0.88, 0.7] as const).map(
     (warm, i) => (1 + (warm - 1) * dusk) * (1 + ([0.62, 0.72, 0.95][i]! - 1) * night),
   ) as [number, number, number];
-}
-
-/** The way to the sun over the ground, or to where the light comes from without one. */
-export function sunward(sun: Sun | null): readonly [number, number] {
-  if (!sun || sun.altitude <= 0) return DEFAULT_SUN;
-  const [x, y] = sunVector(sun);
-  const flat = Math.hypot(x, y) || 1;
-  return [x / flat, y / flat];
 }
 
 /** Each class's color, and what of `Built` it is. */
@@ -197,8 +199,6 @@ export function litWindows(shares: Float32Array = DEFAULT_SHARES): Float32Array 
   return lit;
 }
 
-/** How far it is night, 0-1. */
-const nightAt = (daylight: number) => clamp01((0.6 - daylight) / 0.5);
 /** How bright a roof is once all under it sleep, as a share of the evening's. */
 const ASLEEP = 0.55;
 const NOON = 720;
@@ -252,6 +252,8 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   if (across > FARTHEST) return;
   const roof = linkRoofs(gl, programs);
   if (!roof) return;
+  const { daylight, weather } = frame;
+  const { rain, wet = 0, cloudCover = 0 } = weather;
   const record = frame.crowned ? targets.sub : targets.subBase;
   const shared = {
     ...drawingUniforms(targets, frame),
@@ -267,20 +269,25 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_night: nightAt(frame.daylight),
     u_slabs: slabPaints(theme.uniforms.roofs),
     u_awake: frame.awake ?? ALL_UP,
+    u_light: targets.lightTex,
+    u_cut: frame.cut,
+    u_homes: frame.homes?.texture(gl, programs) ?? nobodyOf(gl, programs),
   };
   gl.useProgram(roof.program);
   setChangedUniforms(
     roof,
     {
       ...shared,
-      u_light: targets.lightTex,
-      u_cut: frame.cut,
       u_lit: litWindows(frame.weather.windowShare),
       u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
       u_spell: frame.weather.windowSpell ?? 0,
       u_lamps: shared.u_night * (1 - ramp(characterMeters(view.camera), LAMPS)),
       u_washing: washingOut(frame),
       u_far: far,
+      u_rain: rain,
+      u_wet: wet,
+      u_glare: glareNow({ altitude: frame.sun?.altitude ?? 0, daylight, cloudCover, rain }),
+      ...showerUniforms(frame),
     },
     programs.fullUniforms,
   );

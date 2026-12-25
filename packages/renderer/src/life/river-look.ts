@@ -74,7 +74,7 @@ const MUD = {
 export const muddyGlsl = /* glsl */ `
 uniform sampler2D u_mud;
 uniform bool u_muddy;
-vec2 muddy() { return u_muddy ? texelFetch(u_mud, ivec2(gl_FragCoord.xy), 0).rg : vec2(0.0); }
+vec2 mudHere() { return u_muddy ? texelFetch(u_mud, ivec2(gl_FragCoord.xy), 0).rg : vec2(0.0); }
 vec3 mudInk(vec2 mud) { return mud.g > 0.5 ? vec3(${MUD.foam}) : mix(vec3(${MUD.thin}), vec3(${MUD.thick}), mud.r); }
 `;
 /** `mud` is that texture, where there is any; without it any other will do, which is not read. */

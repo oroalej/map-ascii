@@ -9,9 +9,19 @@ import type { StreetFixture } from '../life/fixtures';
 import type { CursorGust } from '../life/pointer';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { WindNow } from '../life/wind';
+import type { LampFixture } from '../power/lamps';
+import type { TreeTile } from '../species';
 import type { LiveTouch } from '../touch/touches';
+import type { Evening } from './termites';
 
 export type LngLat = readonly [number, number];
+
+/**
+ * What the waves of a boat do to whatever floats somewhere (river/swell.ts): how far they have moved
+ * it just now, m east and south, and how high they go there, 0-1.
+ */
+export type Heave = { east: number; south: number; size: number };
 
 export type WildScene = {
   /** Life's own clock, s, which stands still while nobody watches or Life is held. */
@@ -32,11 +42,21 @@ export type WildScene = {
   river?: number;
   /** How much rain from the mountain comes down them, 0-1 (life/year.ts `YearNow.rush`). */
   rush?: number | undefined;
+  /** The waves that boats have left on them, once their part has loaded (river/). */
+  heaves?: ((at: LngLat) => Heave | undefined) | undefined;
   /** The classes on screen as last read (in-view.ts), if they have been. */
   read?: ClassRead | undefined;
+  /** The tiles with the trees that stand in them; the wind, and how hard its gusts blow at a place. */
+  trees?: readonly TreeTile[];
+  wind?: WindNow;
+  gust?: (lng: number, lat: number) => number;
   /** What stands in the streets, and whether the streetlights are on. */
   fixtures: readonly StreetFixture[];
   lit: boolean;
+  /** Whether one of the streetlights burns: each comes on at a moment of its own, and may be switched off. */
+  burns?: (lamp: LampFixture) => boolean;
+  /** What says whether winged termites fly this evening (termites.ts). */
+  flights?: Evening;
   /** Degrees above the horizon, and minutes past midnight. */
   sunAltitude: number;
   minutes: number;
@@ -93,7 +113,17 @@ export type WildSound =
   | 'seedling'
   | 'sickle'
   | 'quacks'
-  | 'sweep';
+  | 'sweep'
+  // Someone puts the light out at home.
+  | 'lampswitch'
+  // A wheel that goes through a puddle (drawings/spray.ts).
+  | 'puddle'
+  // A streetlight that comes on at dusk (power/wave.ts).
+  | 'lamp'
+  // The waves of a boat reach the bank (river/).
+  | 'lap'
+  // Culms of bamboo that rub and knock together as a gust bends them (wildlife/bamboo.ts).
+  | 'creak';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

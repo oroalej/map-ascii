@@ -312,7 +312,7 @@ export const markingOf = (byte: number) => ({
 });
 
 /** Tree kinds by variant byte (the pipeline's `variant`); 0 is unknown. */
-export const TREE_KINDS = ['palm', 'needleleaved', 'broadleaved'] as const;
+export const TREE_KINDS = ['palm', 'needleleaved', 'broadleaved', 'bamboo'] as const;
 
 /**
  * The per-vertex variant byte from the pipeline's `variant` property: which furniture glyph to

@@ -69,6 +69,7 @@ describe('the emoji of the moods', () => {
   });
   it('moves only moods there are', () => {
     for (const mood of Object.keys(moves)) expect(EMOJI_MOODS).toContain(mood);
+    expect(moves).toMatchObject({ foggy: 'drift', lit: 'hop' });
   });
 });
 

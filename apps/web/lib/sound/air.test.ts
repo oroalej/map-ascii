@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { airOf, brightness, clearness, habit } from './air';
+import { airOf, brightness, clearness, habit, type Air } from './air';
 import { scene } from './scene.test-utils';
 
-const air = (hour: number, sunAltitude: number, rain = 0) =>
-  airOf(scene({ minutes: hour * 60, sunAltitude, rain }));
+const air = (hour: number, sunAltitude: number, rain = 0, fog = 0) =>
+  airOf(scene({ minutes: hour * 60, sunAltitude, rain, fog }));
 const noon = air(13, 60);
 const night = air(1, -50);
 
@@ -39,6 +39,21 @@ it('muffles the street in the rain and from far up', () => {
   expect(clearness(1, noon)).toBe(18_000);
   expect(clearness(1, air(13, 60, 1))).toBeLessThan(7000);
   expect(clearness(0, noon)).toBeLessThan(clearness(1, noon) / 2);
+});
+
+it('muffles the city in fog, the thicker the more, but not its birds', () => {
+  const [clear, thin, thick] = [0, 0.4, 1].map((fog) => air(6.5, 8, 0, fog)) as [Air, Air, Air];
+  for (const name of ['car', 'tricycle', 'diesel', 'cityHum', 'crowd', 'bark'] as const) {
+    expect(habit(name, thin), name).toBeLessThan(habit(name, clear));
+    expect(habit(name, thick) / habit(name, clear), name).toBeCloseTo(0.65);
+  }
+  for (const name of ['jeepHorn', 'tricycleHorn'] as const)
+    expect(habit(name, thick) / habit(name, clear), name).toBeCloseTo(0.3);
+  for (const name of ['chirp', 'coo', 'twitter', 'rooster'] as const)
+    expect(habit(name, thick), name).toBe(habit(name, clear));
+  // Less than a downpour does, and a bird's song still comes through.
+  expect(clearness(1, thick)).toBeLessThan(0.6 * clearness(1, clear));
+  expect(clearness(1, thick)).toBeGreaterThan(clearness(1, air(6.5, 8, 1)));
 });
 
 it('takes the bright end off what is far', () => {

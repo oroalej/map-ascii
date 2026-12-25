@@ -4,7 +4,11 @@ import { airOf, habit } from './air';
 import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
 import { kiteHeard } from './kites';
 import { carryOf, FARTHEST } from './carry';
+import { rainLoops } from './rain-kinds';
+import { floodAbout, pushes } from './wading';
 import { EVENTS, TURNS, turnAt } from './events';
+import { FIELDS, GREEN, LAWNS, PAVED, ROOFS, SHRUBS, TREES } from './cover';
+import { cloudFalls, rainfall } from './rainfall';
 import { batch, mixes } from './sites';
 import {
   atHand,
@@ -26,6 +30,7 @@ import type { LoopName, ShotName } from './synth';
  * (the default) to 0 at the end of its reach: far sounds lose their bright end. `rate` is how fast
  * a loop runs, where that isn't always the same, and `take` the one that plays, where that isn't for
  * the player to choose. A loop that is `ending` stops where its lap does, and doesn't start.
+ * `pitch` shifts what comes closer or drives off (passing.ts).
  */
 export type Level = {
   gain: number;
@@ -34,14 +39,27 @@ export type Level = {
   rate?: number;
   take?: number;
   ending?: boolean;
+  pitch?: number;
 };
 /** What a set of agents adds up to: `power` grows with how many there are and how near. */
-type Crowd = { power: number; pan: number; near: number };
+type Crowd = {
+  power: number;
+  pan: number;
+  near: number;
+  /** The nearest that makes a sound of `PASSES`. */
+  who?: SoundingAgent;
+};
 type Heard = LoopName | ShotName;
 
 /** Gains that make the sounds equally loud to the ear, then set how far each stands out. */
 const LOOP_GAIN: Record<LoopName, number> = {
   rain: 0.55,
+  drizzle: 0.24,
+  downpour: 0.47,
+  tinDrops: 0.22,
+  rainLeaves: 0.42,
+  rainWater: 0.4,
+  rainStreet: 0.3,
   wind: 0.6,
   heights: 0.55,
   gale: 0.42,
@@ -77,6 +95,11 @@ const LOOP_GAIN: Record<LoopName, number> = {
   torrent: 0.7,
   waves: 0.5,
   pond: 0.2,
+  flood: 0.16,
+  wade: 0.2,
+  whirl: 0.2,
+  drain: 0.17,
+  generator: 0.13,
   homes: 0.22,
   schoolyard: 0.2,
   lesson: 0.2,
@@ -107,6 +130,11 @@ const LOOP_GAIN: Record<LoopName, number> = {
   mixer: 0.16,
   flock: 0.5,
   gabble: 0.14,
+  // Papery wings, and a room next door: both for whoever comes close.
+  swarm: 0.17,
+  television: 0.13,
+  // A line that is down (power.ts): lower than a generator, right beside it.
+  buzz: 0.09,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -129,6 +157,9 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   bounce: 0.4,
   burst: 0.5,
   thunder: 0.9,
+  thunderclap: 1,
+  farThunder: 0.8,
+  thunderTail: 0.5,
   gecko: 0.3,
   schoolBell: 0.16,
   airBrake: 0.07,
@@ -167,9 +198,20 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   rattle: 0.2,
   plop: 0.2,
   shake: 0.2,
+  // A branch that a storm breaks off (branches.ts), over the wind, and whoever drags it under it.
+  limbFall: 0.34,
+  limbDrag: 0.12,
+  sheetRattle: 0.12,
+  sheetClang: 0.24,
+  // A car that dies in the flood, and those who push it (stranded.ts).
+  sputter: 0.2,
+  crank: 0.15,
+  restart: 0.14,
+  hup: 0.17,
   swish: 0.14,
   whoosh: 0.16,
   waft: 0.16,
+  gurgle: 0.24,
   kiteLoop: 0.3,
   knock: 0.4,
   grumble: 0.2,
@@ -187,11 +229,14 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   stepLeaves: 0.17,
   stepMud: 0.14,
   stepWet: 0.22,
+  stepWade: 0.17,
   lift: 0.12,
   thump: 0.3,
   lampSwitch: 0.1,
   ballast: 0.06,
   clunk: 0.2,
+  bang: 0.34,
+  arc: 0.06,
   aww: 0.14,
   hum: 0.12,
   relay: 0.25,
@@ -214,6 +259,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   batScold: 0.08,
   // Work on the streets (crews.ts). A bell that is meant to be heard; the rest stays under voices.
   truckBell: 0.11,
+  reverseBeep: 0.05,
   bagThud: 0.3,
   compactor: 0.14,
   jackhammer: 0.15,
@@ -226,6 +272,10 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   snort: 0.14,
   castNet: 0.18,
   haul: 0.13,
+  // Hardly over the river's own water, and softer than a net that lands on it.
+  lap: 0.13,
+  // A whole clump leans on itself, from behind the leaves that the same gust stirs.
+  bamboo: 0.15,
   wingsFlock: 0.17,
   // Nor is work in the fields ever loud (wild.ts `CUES`): it is there for whoever comes close.
   gate: 0.17,
@@ -234,6 +284,8 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   sickle: 0.14,
   quacks: 0.24,
   sweep: 0.15,
+  // A line that is down: most of its arcs are heard no more than a twig.
+  snap: 0.05,
   applause: 0.2,
   // Life behind the walls stays there.
   laugh: 0.11,
@@ -243,6 +295,9 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   saw: 0.06,
   drip: 0.09,
   dogYawn: 0.16,
+  // Parking is a background: a car that backs up is no alarm, and its doors are padded (lots.ts).
+  backBeep: 0.032,
+  carDoor: 0.25,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -258,12 +313,14 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   firetruck: 'truck',
   garbagetruck: 'truck',
   roller: 'roller',
+  linetruck: 'truck',
   bicycle: 'bicycle',
   motorboat: 'motorboat',
   banca: 'paddle',
   rowboat: 'paddle',
   baroto: 'paddle',
   voyador: 'paddle',
+  rescueboat: 'paddle',
 };
 /** The side of the nearest rooster that is drawn, if one is: whoever sees it expects that one to crow. */
 function sideOfRooster(s: Surroundings): number | null {
@@ -326,6 +383,12 @@ const MOST: Partial<Record<ShotName, number>> = { quack: 5 };
 const GABBLE = { from: 3, half: 14 } as const;
 const ROOSTERS_A_MINUTE = { dawn: 9, day: 0.8 };
 const LEAF_BIRDS_A_MINUTE = 5;
+/**
+ * They were silent all through the rain (air.ts), and sing it out: so many times a minute with trees
+ * all around, right after the last drops, and only a third of that a minute later. From how much rain
+ * on they start, 0-1, and in how little all of them are at it.
+ */
+const CHORUS = { calls: { chirp: 34, twitter: 6 }, rain: [0.15, 0.02] } as const;
 const GECKOS_A_MINUTE = 1.5;
 /** From a forest that stands in a cloud and combs the water out of it. */
 const DRIPS_A_MINUTE = 4;
@@ -337,6 +400,10 @@ const PLACE_SOUNDS = {
   carnival: 'carnival',
   'christmas-tree': 'musicBox',
   ghost: 'ghost',
+  generator: 'generator',
+  whirl: 'whirl',
+  drain: 'drain',
+  wire: 'buzz',
 } as const;
 
 /** Each water sounds by what holds it; the smaller, the less of the view it needs. */
@@ -351,23 +418,27 @@ const RIVER_IN_VIEW = [
   ['water', ['water_river', 'water_area'], 4],
   ...WATERS.filter(([name]) => name === 'stream' || name === 'waves'),
 ] as const;
-const ROOFS = [
-  'building',
-  'building_daytime',
-  'building_school',
-  'building_market',
-  'building_religious',
-  'building_hospital',
-  'building_station',
-] as const;
 const ROAD_LOOPS = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] as const;
-/** Heard by the nearest of its kind, however many there are: a street of engines is a drone. */
-const ENGINES: ReadonlySet<Heard> = new Set([...ROAD_LOOPS, 'motorboat', 'roller', 'mixer']);
-const TREES = ['trees', 'tree', 'tree_crown'] as const;
-const LAWNS = ['grass', 'park'] as const;
-const FIELDS = ['farmland'] as const;
-const SHRUBS = ['shrubs', 'planting'] as const;
-const GREEN = [...TREES, ...LAWNS, ...FIELDS, ...SHRUBS] as const;
+/**
+ * Heard by the nearest of its kind, however many there are: a street of engines is a drone. So is the
+ * water they push through.
+ */
+const ENGINES: ReadonlySet<Heard> = new Set([
+  ...ROAD_LOOPS,
+  'motorboat',
+  'roller',
+  'mixer',
+  'wade',
+  'generator',
+]);
+/** What goes past, and is heard to: its pitch falls as it leaves (passing.ts). */
+const PASSES: ReadonlySet<Heard> = new Set([
+  ...ROAD_LOOPS,
+  'motorboat',
+  'siren',
+  'yelp',
+  'fireSiren',
+]);
 /** What the wind bends, and how much more of it than its share of the ground is heard. */
 const PLANTS = [
   ['leaves', TREES, 4],
@@ -375,8 +446,6 @@ const PLANTS = [
   ['rice', FIELDS, 3],
   ['hedge', SHRUBS, 6],
 ] as const;
-/** Where dry leaves scuttle along. */
-const PAVED = ['road_major', 'road_mid', 'road_minor', 'path', 'paving', 'parking'] as const;
 
 /** How much of a city the whole view holds, 0-1: a house or two among fields is none. */
 export const built = ({ cover }: Surroundings) =>
@@ -404,11 +473,12 @@ export type LocalSounds = Omit<RuntimeLifeSounds, 'bells' | 'market'> &
 /** Tell `hear` each sound an agent makes, and how many times over. */
 function listen(
   agent: SoundingAgent,
-  { event, agents }: Pick<Surroundings, 'event' | 'agents'>,
+  s: Pick<Surroundings, 'event' | 'flooded' | 'agents'>,
   { bellRingers }: LocalSounds,
   hear: (name: Heard, times?: number) => void,
 ) {
   const { kind, vehicle, peddler } = agent;
+  const { event, agents } = s;
   // Only the nearest is heard, by how hard it pulls (kites.ts).
   if (agent.kite) return;
   // Up to its back in the river it is content, and mostly heard as it flops over (wild.ts).
@@ -467,10 +537,16 @@ function listen(
     // A boat is heard while it makes way; an event's boats leave no wake.
     if (kind === 'boat' && !agent.wake && !agent.event) return;
     const loop = CRAFT_LOOPS[vehicle];
-    // An event's flotilla idles along behind the prayer.
-    if (loop) hear(loop, agent.event ? 0.1 : 1);
+    // An event's flotilla idles along behind the prayer, and whoever waits for a bay under all who pass.
+    // An engine that has died is heard only as it coughs and is tried (stranded.ts).
+    if (loop && !agent.engine) hear(loop, agent.event || agent.parking === 'waits' ? 0.1 : 1);
     const call = VEHICLE_CALLS[vehicle];
     if (call) hear(call);
+    const push = kind === 'vehicle' && pushes(agent, s);
+    if (push) hear('wade', push);
+    // What it throws up of the water that is still on the street (life/vehicle-effects.ts).
+    const sprays = kind === 'vehicle' && !push && ramp(2.5, 8, agent.speed ?? 0);
+    if (sprays) hear('wetRoad', sprays);
   }
 }
 
@@ -478,6 +554,8 @@ function listen(
 export function crowds(s: Surroundings, local: LocalSounds = {}) {
   const out = new Map<Heard, Crowd>();
   let from: From;
+  let agent: SoundingAgent | undefined;
+  const nearest = new Map<Crowd, number>();
   const hear = (name: Heard, times = 1) => {
     // A cat purrs only for whoever pets it.
     const near = (name === 'purr' ? atHand : closeness)(from, carryOf(name));
@@ -486,7 +564,11 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
     const power = (name in CALLS_A_MINUTE ? near : fade(near)) ** 2 * times;
     let crowd = out.get(name);
     if (!crowd) out.set(name, (crowd = { power: 0, pan: 0, near: 0 }));
-    if (ENGINES.has(name)) {
+    if (agent && PASSES.has(name) && power > (nearest.get(crowd) ?? 0)) {
+      nearest.set(crowd, power);
+      crowd.who = agent;
+    }
+    if (ENGINES.has(name) || name === 'wetRoad') {
       if (power > crowd.power) Object.assign(crowd, { power, pan: from.pan, near });
       return;
     }
@@ -499,8 +581,10 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
     from = hearFrom(s, at);
     return closeness(from, FARTHEST) > 0;
   };
-  for (const agent of s.agents) if (moveTo(agent)) listen(agent, s, local, hear);
-  for (const place of s.places) if (moveTo(place)) hear(PLACE_SOUNDS[place.kind]);
+  for (agent of s.agents) if (moveTo(agent)) listen(agent, s, local, hear);
+  agent = undefined;
+  for (const place of s.places)
+    if (moveTo(place)) hear(PLACE_SOUNDS[place.kind], (place.force ?? 1) ** 2);
   for (const part of s.formation) {
     if (!moveTo(part)) continue;
     hear('throng', part.people);
@@ -521,6 +605,34 @@ const FULL = { birds: 300, turns: 0.35, straight: 0.4 } as const;
 export const swarming = ({ birds }: Surroundings['swarms'][number], zoom: number) =>
   ramp(...SWARMS_FROM, zoom) * Math.sqrt(Math.min(1, birds / FULL.birds));
 
+/** How loud the visitor's own little cloud rains, beside the city's rain. */
+const CLOUD = 0.45;
+/** From these zooms on the wings round a streetlight are heard, and a television in a room; in full at the others. */
+const LAMPS_FROM = [16.8, 18.5] as const;
+const ROOMS_FROM = [18.3, 19.2] as const;
+/** The talk behind the walls makes room for a television right here by this much. */
+const TALK_YIELDS = 0.4;
+/** So many of the lamps with wings around them, or of the televisions, are heard at once: the nearest. */
+const AT_ONCE = 2;
+
+/** Places that sound alike, each as `loud` as that of its own, 0-1, as one: the nearest of them add up. */
+function together(
+  s: Surroundings,
+  name: LoopName,
+  sites: readonly { at: readonly [number, number]; loud: number }[],
+) {
+  const heard = sites
+    .map(({ at: [lng, lat], loud }) => {
+      const from = hearFrom(s, { lng, lat });
+      const near = closeness(from, carryOf(name));
+      return { near, pan: from.pan, power: (loud * fade(near)) ** 2 };
+    })
+    .sort((a, b) => b.near - a.near)
+    .slice(0, AT_ONCE);
+  const power = heard.reduce((sum, site) => sum + site.power, 0);
+  const pan = power && heard.reduce((sum, site) => sum + site.pan * site.power, 0) / power;
+  return { level: Math.min(1, Math.sqrt(power)), pan, near: heard[0]?.near ?? 0 };
+}
 /**
  * The zooms over which the wind around a mountain's clouds comes in, which are seen from far up, and
  * over which it gets softer again, down on the ground under them.
@@ -555,7 +667,8 @@ const loudness = (power: number) => Math.sqrt(power / (power + 1.3));
 
 /**
  * How loud each loop plays now, `seconds` into the sound; the ones left out are silent. `hush` is the
- * share of the frogs that the cursor has hushed (wild.ts).
+ * share of the frogs that the cursor has hushed (wild.ts), and `pitches` how the ones that go past
+ * sound for it, by who they are (passing.ts).
  */
 export function loopLevels(
   s: Surroundings,
@@ -563,6 +676,7 @@ export function loopLevels(
   heard = crowds(s, local),
   seconds = 0,
   hush = s.frogs.hush,
+  pitches: ReadonlyMap<number, number> = new Map(),
 ): Map<LoopName, Level> {
   const out = new Map<LoopName, Level>();
   const air = airOf(s, local);
@@ -572,7 +686,7 @@ export function loopLevels(
     pan = 0,
     close?: number,
     rate?: number,
-    turn?: Pick<Level, 'take' | 'ending'>,
+    turn?: Pick<Level, 'take' | 'ending' | 'pitch'>,
   ) => {
     const gain = LOOP_GAIN[name] * clamp(level * habit(name, air));
     if (gain > AUDIBLE)
@@ -586,7 +700,7 @@ export function loopLevels(
   const near = nearness(s.zoom);
   const event = gathering(heard);
   const turn = s.event && turnAt(s.event, seconds, heard);
-  for (const [name, { power, pan, near: close }] of heard) {
+  for (const [name, { power, pan, near: close, who }] of heard) {
     let level = near * loudness(power);
     // A murmur takes a crowd: one or two people pass in silence.
     if (name === 'crowd') level = near * ramp(1.5, 20, power);
@@ -598,11 +712,17 @@ export function loopLevels(
       level = near * loudness(Math.max(0, power - GABBLE.from) / GABBLE.half);
     // Music is for those who come close.
     else if (name === 'carnival') level = ramp(16, 19, s.zoom) * loudness(power);
+    else if (name === 'generator') level = ramp(16.5, 19, s.zoom) * loudness(power);
+    else if (name === 'whirl' || name === 'drain')
+      level = ramp(17.5, 19.5, s.zoom) * loudness(power);
+    else if (name === 'buzz') level = ramp(17, 19.5, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (name === 'mixer') level = near * loudness(power) * batch(seconds);
     else if (TURNS.has(name)) level = name === turn ? near * loudness(power / 3) : 0;
-    if (name in LOOP_GAIN) set(name as LoopName, level, pan, close);
+    const pitch = who?.inspectionId !== undefined && pitches.get(who.inspectionId);
+    if (name in LOOP_GAIN && name !== 'wetRoad')
+      set(name as LoopName, level, pan, close, undefined, pitch ? { pitch } : undefined);
   }
   // Together the engines are no louder than the one that is passing.
   const running = [...out].filter(([name]) => ENGINES.has(name));
@@ -630,22 +750,43 @@ export function loopLevels(
   // The city as a whole, from too far up to tell one engine from another; by its own rhythm.
   if (!s.past) set('cityHum', (1 - 0.8 * near) * air.busy * built(s));
   const wheels = ROAD_LOOPS.reduce((sum, name) => sum + (heard.get(name)?.power ?? 0), 0);
-  set('wetRoad', s.rain * near * loudness(wheels));
-  let rain: { level: number; pan: number; near?: number; take?: number } = {
-    level: s.rain * (0.6 + 0.4 * near),
+  // In the rain all the wheels hiss together, and while the street dries only whoever is nearest.
+  const hiss = s.rain * loudness(wheels);
+  const passing = heard.get('wetRoad');
+  const wash = 0.6 * ramp(0.35, 1, s.wet) * loudness(passing?.power ?? 0);
+  if (wash > hiss) set('wetRoad', near * wash, passing!.pan, passing!.near);
+  else set('wetRoad', near * hiss);
+  const away = 0.6 + 0.4 * near;
+  // Over a roof, trees or water the rain is heard on them, more than in the air.
+  const { bare, loops } = rainfall(s);
+  const lands = new Map(loops.map((fall) => [fall.name, fall]));
+  const falls = rainLoops(s.rain, s.zoom);
+  // Its bright end hardly fades from afar, or it is a waterfall.
+  const bright = 0.75 + 0.25 * near;
+  let rain: { level: number; pan: number; near: number; take?: number } = {
+    level: falls.rain * away * bare,
     pan: 0,
+    near: bright,
   };
+  let loudest = s.rain * away;
   // On a mountain's slopes it is the same rain, heard from above until the visitor is down in it.
   const slopes = SLOPES.level * s.mountainRain.rain * ramp(...SLOPES.zooms, s.zoom);
-  if (slopes > rain.level) {
+  const above = slopes > loudest;
+  if (above) {
     const take = SLOPES.takes[Math.floor(seconds / SLOPES.turn) % SLOPES.takes.length]!;
     rain = { level: slopes, pan: 0, near: Math.max(SLOPES.near, near), take };
+    loudest = slopes;
   }
   // The visitor's little clouds are softer, and only heard where the city's own rain is not louder.
   for (const shower of s.showers) {
     const from = hearFrom(s, shower);
-    const level = 0.45 * shower.rain * near * fade(atHand(from, carryOf('rain')));
-    if (level > rain.level) rain = { level, pan: from.pan };
+    const level = CLOUD * shower.rain * near * fade(atHand(from, carryOf('rain')));
+    if (level > loudest) [rain, loudest] = [{ level, pan: from.pan, near: bright }, level];
+    for (const fall of cloudFalls(s, shower)) {
+      const level = CLOUD * fall.level * fade(atHand(from, carryOf('rain')));
+      if (level > (lands.get(fall.name)?.level ?? 0))
+        lands.set(fall.name, { name: fall.name, level, pan: from.pan, near: 1 });
+    }
   }
   const { take } = rain;
   set(
@@ -656,7 +797,13 @@ export function loopLevels(
     undefined,
     take === undefined ? undefined : { take },
   );
-  set('tinRoof', s.rain * ramp(15.5, 19, s.zoom) * Math.sqrt(2 * share(s, ROOFS)));
+  // Of the slopes' rain and the city's only the louder is heard.
+  const city = above ? 0 : away * bare;
+  set('drizzle', falls.drizzle * city);
+  // In strong wind it comes in sheets: each is heard as it sweeps past with its gust.
+  const lull = near * s.wind * (1 - ramp(0.2, 1, air.gust));
+  set('downpour', falls.downpour * city * (1 - 0.4 * lull), 0, bright);
+  for (const { name, level, pan, near } of lands.values()) set(name, level, pan, near);
   const { cicadas } = local;
   if (
     cicadas &&
@@ -680,6 +827,8 @@ export function loopLevels(
     // In a lull they only whisper: the top of the sound opens up as they bend.
     set(name, low * bends * clamp(more * share) ** 0.75, pan, 0.6 + 0.4 * ramp(0.05, 0.6, bends));
   }
+  const { loud = 0, side = 0 } = s.runoff ?? {};
+  const runoff = loud * ramp(15.5, 18.5, s.zoom);
   const { rise } = s.mountainRain;
   const river = !!s.nearby.water_river;
   let bank = { near: 0, pan: 0 };
@@ -692,8 +841,17 @@ export function loopLevels(
       bank = { near, pan };
       level *= 1 - (1 - SPATE.lapping) * rise;
     }
-    set(name, level, pan, 0.3 + 0.7 * near);
+    // Rainwater in the streets sounds like a creek. Only the louder of the two is heard.
+    if (name === 'stream' && runoff > level) set(name, runoff, side, 0.3 + 0.7 * loud);
+    else set(name, level, pan, 0.3 + 0.7 * near);
   }
+  const { televisions = [], lampSwarms = [] } = s;
+  const sets = together(
+    s,
+    'television',
+    televisions.map((at) => ({ at, loud: 1 })),
+  );
+  const watching = ramp(...ROOMS_FROM, s.zoom) * sets.level;
   if (rise > 0) {
     // So much water is heard wherever it is in view, and most of all from its bank.
     const seen = SPATE.inView * ramp(0, RIVER_LINE, s.cover.water_river ?? 0);
@@ -716,9 +874,16 @@ export function loopLevels(
     over('stream', near * little * (1 - full), FALLS.rate[0]);
     over('torrent', near * full, FALLS.rate[1]);
   }
+  const flood = floodAbout(s);
+  // A puddle or two make no sound.
+  const stands = ramp(0.12, 0.7, flood.share);
+  set('flood', ramp(15, 18.5, s.zoom) * stands, flood.pan, 0.3 + 0.7 * stands);
   // The crowd of an event drowns out what goes on behind the walls.
-  for (const [name, level, pan, near, turn] of groundLoops(s, local, air, seconds))
-    set(name, level * (1 - event), pan, near, undefined, turn);
+  set('television', watching * (1 - event), sets.pan, sets.near);
+  for (const [name, level, pan, near, turn] of groundLoops(s, local, air, seconds)) {
+    const talk = name === 'homes' ? 1 - TALK_YIELDS * watching : 1;
+    set(name, level * talk * (1 - event), pan, near, undefined, turn);
+  }
   set('crickets', night * dry * ramp(15, 18, s.zoom) * Math.sqrt(green + 0.05));
   // Rain brings them out, for as long as the ground is wet, and a few of them by day.
   const damp = ramp(0.05, 0.5, s.wet);
@@ -733,6 +898,12 @@ export function loopLevels(
     const turns = FULL.straight + (1 - FULL.straight) * ramp(0, FULL.turns, swarm.turns);
     set('flock', swarming(swarm, s.zoom) * fade(close) * turns, from.pan, close);
   }
+  const wings = together(
+    s,
+    'swarm',
+    lampSwarms.map(({ at, strength }) => ({ at, loud: Math.sqrt(strength) })),
+  );
+  set('swarm', ramp(...LAMPS_FROM, s.zoom) * wings.level, wings.pan, wings.near);
   return out;
 }
 
@@ -816,6 +987,17 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
       ['rattle', 14 * homes],
     ] as const)
       out.push({ name, perMinute, pan: null, gain: SHOT_GAIN[name] * strain });
+  // The streets dry as evenly as time goes by, so how wet they are says how long it has been over.
+  const chorus =
+    day * ramp(...CHORUS.rain, s.rain) * s.wet ** 2 * clamp(3 * share(s, TREES)) * close;
+  if (chorus > 0)
+    for (const [name, perMinute] of Object.entries(CHORUS.calls) as [ShotName, number][])
+      out.push({
+        name,
+        perMinute: perMinute * chorus * habit(name, { ...air, noon: 0, rain: 0 }),
+        pan: null,
+        gain: SHOT_GAIN[name] * close,
+      });
   const combed = s.cloud * clamp(2 * share(s, TREES)) * (1 - air.rain);
   const under = ramp(16.5, 18.5, s.zoom);
   if (combed * under > 0)
@@ -826,7 +1008,7 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
       gain: SHOT_GAIN.drip * under,
     });
   const { roosters, geckos } = local;
-  if (air.rain === 0 && close > 0) {
+  if (air.rain < 0.25 && close > 0) {
     // Roosters live around houses, whether or not one is drawn.
     const dawn = roosters && inHours(roosters.hours, s.minutes / 60);
     if (roosters && homes > 0.1 && (dawn || day > 0.5))

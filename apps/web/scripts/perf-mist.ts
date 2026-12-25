@@ -113,7 +113,7 @@ function installCapture() {
           : 0
         : name === 'u_cloudCover'
           ? 0.6
-          : name === 'u_daylight'
+          : name === 'u_daylight' || name === 'u_lampDay'
             ? 1
             : name === 'u_wind'
               ? 0

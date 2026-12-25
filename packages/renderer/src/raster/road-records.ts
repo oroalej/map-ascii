@@ -24,18 +24,21 @@ export type RoadRank = (typeof RoadRank)[keyof typeof RoadRank];
 /** Paint down the middle of a carriageway. */
 export const RoadLine = {
   none: 0,
-  /** White dashes. */
+  /** White dashes between all of its lanes: down the middle where there is one each way. */
   dashed: 1,
-  /** A yellow line, with white lane dashes beside it on a wide road. */
+  /** A yellow line, with white dashes between the lanes of either way beside it. */
   solid: 2,
-  /** White dashes between a one-way road's lanes, three of them. */
-  lanes: 3,
 } as const;
 
-/** Bits of a record's code: `shape | rank << 3 | line << 5 | edged << 7`. */
-export const ROAD_CODE = { rank: 3, line: 5, edged: 7 } as const;
-export const roadCode = (shape: number, rank = 0, line = 0, edged = false) =>
-  shape | (rank << ROAD_CODE.rank) | (line << ROAD_CODE.line) | (Number(edged) << ROAD_CODE.edged);
+/** Bits of a record's code: `shape | rank << 3 | line << 5 | edged << 7 | (lanes - 1) << 8`. */
+export const ROAD_CODE = { rank: 3, line: 5, edged: 7, lanes: 8 } as const;
+/** `lanes` is how many its paint divides it into: all of it, or each way beside a solid line. */
+export const roadCode = (shape: number, rank = 0, line = 0, edged = false, lanes = 1) =>
+  shape |
+  (rank << ROAD_CODE.rank) |
+  (line << ROAD_CODE.line) |
+  (Number(edged) << ROAD_CODE.edged) |
+  ((Math.min(lanes, 8) - 1) << ROAD_CODE.lanes);
 
 /**
  * Floats per record: from x, y, to x, y (tile units); half width at each end (m) and code;
@@ -78,7 +81,7 @@ export const ROAD_DESIGN = {
   taper: 9,
   /** Shorter stretches of middle paint than this are left out, m. */
   stretch: 4,
-  /** Edge lines and lane paint need a road at least this wide, m. */
+  /** Edge lines need a road at least this wide, m, and so does a yellow line on a lesser one. */
   edgedWidth: 8,
-  lanesWidth: 9,
+  solidWidth: 9,
 } as const;

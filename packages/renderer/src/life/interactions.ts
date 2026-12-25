@@ -315,6 +315,8 @@ export class LocalScenes {
   cell: () => number = () => 0;
   /** Forget what a walker was held up by, now that they are somewhere else; set by the tile. */
   relocated: (m: Mover) => void = () => {};
+  /** How fast someone gets on at most where they are, tile units per second. */
+  stride: (m: Mover) => number = () => Infinity;
   private readonly hailing: Hailing;
   private readonly landings: Landings;
   /** The `curb` sites people wait at, which are in `sites` too. */
@@ -1025,6 +1027,9 @@ export class LocalScenes {
 
   /** Exposed people run on scene approaches and returns while it rains; everyone else walks. */
   private pace(m: Mover, visit: Visit): number {
+    return Math.min(this.dryPace(m, visit), this.stride(m));
+  }
+  private dryPace(m: Mover, visit: Visit): number {
     if (m.kind === 'cat' && this.cursorCatFlee?.(m))
       return Math.max(m.speed, POINTER.fleePace * this.perMeter);
     if (m.pointerDog) return Math.max(m.speed, leadPace(m.kind) * this.perMeter);
@@ -1789,6 +1794,7 @@ export class LocalScenes {
     this.returnSteps.clear();
     const rain = env.rain ?? 0;
     this.rain = rain;
+    this.levels = env.levels;
     this.pointerPeople = env.pointerPeople;
     this.cursorCatFlee = env.cursorCatFlee;
     this.pointerShade = (env.pointerRest ?? 0) >= 1 && hotAt(env.minutes, rain, env.sunAltitude);
@@ -2606,6 +2612,8 @@ export class LocalScenes {
     return site;
   }
 
+  /** Who is out in this step. */
+  private levels?: Activity;
   /** Whether this vehicle can pull over at a curb here without jamming the road behind it. */
   private pullsOver(m: Mover, movers: readonly Mover[]): boolean {
     const { behind } = HAILING;
@@ -2623,6 +2631,7 @@ export class LocalScenes {
     if (standing >= HAILING.stops) return false;
     for (const other of movers) {
       if (other.line !== m.line || other.dir !== m.dir || other === m || !other.vehicle) continue;
+      if (this.levels && other.rank >= moverShare(other, this.levels)) continue;
       const back = -ahead(other, m) / this.perMeter;
       if (back <= 0 || back > behind.reach) continue;
       if (

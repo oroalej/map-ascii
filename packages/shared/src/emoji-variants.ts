@@ -80,6 +80,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   bell: '🔔 🔔🔔 🔔🎶 🔔✨',
   bark: '📢 💢 ❗ 🗯️',
   dizzy: '😵 💫 😵💫 🥴 🌀',
+  zap: '⚡ ⚡⚡ ⚡😨 ⚡💥 ⚠️⚡',
   halt: '✋ 🛑 ✋😊 ✋🛑 ✋😅',
   hungry: '🍚 😋 🤤 🍜 🍛 🍢 🥘 🍳',
   phone: '📱 🤳 📱😄 📲 💬 🔋 📶 📱😮',
@@ -94,6 +95,15 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   splashing: '💦 🌿💦 💧💦 😌💦 🌈',
   roaring: '🌊 💦💦 💨💦 🌊💨 📢🌊 💥',
   muddy: '🟤 🍫 ☕ 🌊🟤 🐟❓ 🟤💦',
+  sunrise: '🌅 🌅😊 📸 🌅😍 🌄 🌅🧡',
+  sunset: '🌇 🌇😍 📸 🌇🧡 🌆 🌇📸',
+  home: '🏠 🏠😌 🏡 👋🏠 😊 🍚 🛋️',
+  lightsout: '💡 💡❌ 🤚💡 🙈 😖💡 🤫',
+  swarmed: '😖 🙈 ✋😖 😵 🏃💨 😫',
+  bedtime: '🌙 😴 🛏️ 🥱🌙 😴💤 👋🌙',
+  foggy: '🌫️ 😬 🌫️👀 😶 🌫️❓ 🥶',
+  lit: '💡 😮 💡✨ 🙌 😊 🌃',
+  dazzled: '😣 💡😣 😖 ✋😣 😎 😵 🔦',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -107,6 +117,7 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
     happy: '😊 😁 👌 💵 🙂 😃',
     hungry: '🍚 🍜 🤤 🍲 🥪 😋',
     sleepy: '😪 🥱 ☕ 😴 🌙',
+    foggy: '🌫️ 😬 🐢 🌫️👀 🌫️😬 🚦',
   }),
   dog: split({
     angry: '💢 🗯️ 💢💢 😤 ❗',
@@ -137,7 +148,11 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
     beauty: '💅 ✨ 😽 😼✨ 🐾',
     sleepy: '😪 😽💤 💤 🌙',
   }),
-  bird: split({ scared: '😨 ❗ 💨 😱 🐦💨 🐤❗ ❗❗' }),
+  bird: split({
+    scared: '😨 ❗ 💨 😱 🐦💨 🐤❗ ❗❗',
+    // They are out again after the rain.
+    music: '🎶 🎵 🐦🎶 🎶💦 🐤🎵 ☀️🎶',
+  }),
   cloud: split({
     cloudy: '💨 ☁️ 💨☁️ 🌬️ ☁️💨 💤',
     raining: '🌧️ 💧 🌧️💦 😤🌧️ 💦 ⛈️',
@@ -146,7 +161,16 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
 
 export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   ...moving('shake', ['angry', 'furious', 'impatient', 'honk', 'bark', 'bell', 'sneeze', 'laugh']),
-  ...moving('hop', ['happy', 'playful', 'party', 'festive', 'basketball', 'calling', 'yummy']),
+  ...moving('hop', [
+    'happy',
+    'playful',
+    'party',
+    'festive',
+    'basketball',
+    'calling',
+    'yummy',
+    'home',
+  ]),
   ...moving('sway', ['wave', 'music', 'karaoke', 'silly', 'dizzy', 'confused', 'cheers', 'beer']),
   ...moving('tremble', [
     'scared',
@@ -158,12 +182,15 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'hungry',
     'chilly',
     'roaring',
+    'swarmed',
   ]),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
+  ...moving('sway', ['sunrise', 'sunset']),
   ...moving('drift', [
     'sleeping',
     'sleepy',
     'yawn',
+    'bedtime',
     'relaxed',
     'smoke',
     'windy',
@@ -185,6 +212,9 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'coffee',
     'halt',
   ]),
+  foggy: 'drift',
+  lit: 'hop',
+  dazzled: 'tremble',
 };
 function moving(move: EmojiMove, moods: readonly EmojiMood[]) {
   return Object.fromEntries(moods.map((mood) => [mood, move]));
@@ -196,12 +226,18 @@ const BY_WEATHER: Record<NonNullable<NonNullable<Exchange['conditions']>['weathe
   calm: '😌 🍃 🙂',
   breeze: '🍃 😌 🌬️ 😊',
   gust: '💨 😮 🌀 😣',
+  drizzle: '🌦️ 🌂 🙂 💧',
+  'sun-and-rain': '🌦️ 🌈 😄 ☀️',
   rain: '☔ 🌧️ 😅 💦',
   'heavy-rain': '⛈️ 😨 🌧️ 😮',
+  'wind-and-rain': '💨 😖 ☔ 🌧️',
   easing: '🌦️ 🙏 🙂 ☔',
   'evening-calm': '🌙 ✨ 😌 🌃',
   heat: '🥵 ☀️ 💦 😓',
   clearing: '🌤️ 🌈 😄 🙌',
+  'after-rain': '💦 💧 😌 ✨ 🌿',
+  sunrise: '🌅 😊 🌄 🧡',
+  sunset: '🌇 😍 🌆 🧡',
 };
 /** On the slopes of the mountain, by what its clouds do. */
 const BY_CLOUDS: Record<CloudsHere, string> = {

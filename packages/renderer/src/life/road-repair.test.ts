@@ -347,6 +347,24 @@ describe('a crew that repairs a street', () => {
     expect([first(1), first(0, at(lng + 0.01))]).toEqual(Array(2).fill([0, 1]));
   });
 
+  it('waits at the curb for the water to sink, and stands in it as deep as anyone', () => {
+    const { life, step, show } = crewAt(AT.roll);
+    const rolls = () => show().some(({ vehicle, parked }) => vehicle === 'roller' && !parked);
+    expect(crewOf(show()).every(({ speed }) => speed === undefined)).toBe(true);
+    const wading = { depth: () => 0.4 };
+    Object.assign(life, { wading });
+    step(30);
+    const busy = () =>
+      crewOf(show()).filter(({ work }) => work && work !== 'stop' && work !== 'go');
+    expect([busy(), rolls()]).toEqual([[], false]);
+    const crew = show().filter(({ people }) => people);
+    expect(crew.map(({ speed }) => speed)).toEqual(Array(5).fill(0));
+    wading.depth = () => -1;
+    step(30);
+    expect([busy().length > 0, rolls()]).toEqual([true, true]);
+    expect(crewOf(show()).every(({ speed }) => speed === undefined)).toBe(true);
+  });
+
   it('does what there is to do by then, and swaps places at it', () => {
     const doing = (hour: number, rain = 0) => {
       const { step, show } = crewAt(hour, { rain });

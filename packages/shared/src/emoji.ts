@@ -2,6 +2,8 @@
 import { SPEECH_ZOOM } from './zoom';
 
 export const EMOJI_ZOOM = SPEECH_ZOOM;
+/** A sign over something that has gone wrong shows from farther out. */
+export const SIGN_ZOOM = 17;
 export const EMOJI_EVENING = { start: 16 * 60, end: 6 * 60 } as const;
 /** `cloud`: one on the pack's mountain that was blown open. `water`: its falls, and a muddy river. */
 export const EMOJI_SUBJECTS = ['person', 'driver', 'dog', 'cat', 'bird', 'cloud', 'water'] as const;
@@ -69,6 +71,7 @@ export const EMOJI_MOODS = [
   'bell',
   'bark',
   'dizzy',
+  'zap',
   'halt',
   'hungry',
   'phone',
@@ -83,6 +86,15 @@ export const EMOJI_MOODS = [
   'splashing',
   'roaring',
   'muddy',
+  'sunrise',
+  'sunset',
+  'home',
+  'lightsout',
+  'swarmed',
+  'bedtime',
+  'foggy',
+  'lit',
+  'dazzled',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
 /** What is nobody has words of its own, and only these moods. */
@@ -164,6 +176,7 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   bell: '🔔',
   bark: '📢',
   dizzy: '😵',
+  zap: '⚡',
   halt: '✋',
   hungry: '🍚',
   phone: '📱',
@@ -178,6 +191,15 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   splashing: '💦',
   roaring: '🌊',
   muddy: '🟤',
+  sunrise: '🌅',
+  sunset: '🌇',
+  home: '🏠',
+  lightsout: '💡',
+  swarmed: '😖',
+  bedtime: '🌙',
+  foggy: '🌫️',
+  lit: '💡',
+  dazzled: '😣',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},

@@ -7,10 +7,17 @@ import {
   SubdivisionAreas,
   voicesOf,
 } from '@atlas/shared/schemas';
-import { PROCESSION_DEFAULTS } from '@atlas/shared';
+import { encodeRunoff, PROCESSION_DEFAULTS } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { isCityMeta, isCityProcessions, isSearchIndexFile, isSubdivisionAreas } from './guards';
-import { isCityEmergency, isCityHistory, isCityRelief, isCitySilt, isVoices } from './guards';
+import {
+  isCityEmergency,
+  isCityHistory,
+  isCityRelief,
+  isCityRunoff,
+  isCitySilt,
+  isVoices,
+} from './guards';
 import { historyFixture } from '../components/history-fixtures.test-utils';
 import { emergencyFixture } from '../components/emergency-fixtures.test-utils';
 
@@ -57,6 +64,18 @@ describe('browser shape guards agree with the schemas', () => {
       { ...emergencyFixture, targets: {} },
     ])
       expect(isCityEmergency(broken)).toBe(false);
+  });
+  it('checks the rainwater by its outer shape, which the renderer decodes', () => {
+    const runoff = encodeRunoff({ streams: [], mouths: [], source: 'Synthetic' });
+    expect(isCityRunoff(runoff)).toBe(true);
+    for (const broken of [
+      null,
+      { ...runoff, version: 2 },
+      { ...runoff, origin: [0] },
+      { ...runoff, streams: undefined },
+      { ...runoff, mouths: [] },
+    ])
+      expect(isCityRunoff(broken)).toBe(false);
   });
   it('the relief', () => {
     const relief = { bounds: [0, 0, 1, 1], cols: 2, rows: 2, unit: 10, heights: [0, 1, 2, 255] };

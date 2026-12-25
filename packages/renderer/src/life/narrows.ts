@@ -26,7 +26,7 @@ import {
   type LaneTerrain,
 } from './lane-clearance';
 import { approach, type MotionLimit } from './motion';
-import { bodyHitsPolygon, type Body, type Polygon } from './occupancy';
+import { bodyHitsPolygon, type Body, type Point, type Polygon } from './occupancy';
 import type { Mover, TileLife } from './simulate';
 import { VEHICLES, type CraftType } from './vehicles';
 
@@ -203,6 +203,8 @@ export type NarrowWorld = {
   unseen(life: TileLife, body: Body): boolean;
   /** Whether months go by at once: then it is as if nobody saw what comes and goes, or who. */
   leaps?: boolean;
+  /** Whether the rescue boat is so near to a place, m in the tile: nothing gets in its way there. */
+  afloat?(life: TileLife, at: Point, reach: number): boolean;
   /** Take a vehicle that nobody sees off the street, unless something keeps it there. */
   drop(life: TileLife, m: Mover): void;
 };
@@ -370,7 +372,8 @@ function roomBeside(
 function meet(life: TileLife, line: number) {
   if (life.geo.oneway?.[line]) return true;
   const widest = Math.max(...CRAFTS.map((kind) => VEHICLES[kind].width));
-  return 2 * laneOffset(2 * halfRoad(life, line), widest, 0) - widest >= FOLLOW.roadGap;
+  // Where there are several lanes, the wide ones keep to the right one.
+  return 2 * laneOffset(2 * halfRoad(life, line), widest, 1) - widest >= FOLLOW.roadGap;
 }
 
 function suits(
@@ -858,6 +861,21 @@ export class Narrows {
         );
   }
 
+  /** What an owner has in the way in a tile now, m, for whoever is no vehicle. */
+  *closed(life: TileLife, owner: string): Generator<Body, void, void> {
+    for (const { placed, owner: by, narrow, sites } of this.runs.values()) {
+      const site = placed && by === owner && sites.get(life);
+      if (!site) continue;
+      const { length, across } = narrow,
+        [hx, hy] = narrow.heading,
+        right = (across[0] + across[1]) / 2;
+      yield {
+        ...{ x: site.x / life.perMeter - hy * right, y: site.y / life.perMeter + hx * right },
+        ...{ hx, hy, length, width: across[1] - across[0] },
+      };
+    }
+  }
+
   /**
    * Find their streets in the tiles there are now. A tile that comes in, `fresh`, brings vehicles of
    * its own that know nothing of what stands there; nobody has seen them yet, so they make way.
@@ -988,6 +1006,9 @@ export class Narrows {
   private mayChange(run: Run, site: Site, shape: Shape, world: NarrowWorld): boolean {
     if (run.leaving) return true;
     if (!site.suits || !shape.fits) return false;
+    const { perMeter: pm } = site.life;
+    if (world.afloat?.(site.life, { x: site.x / pm, y: site.y / pm }, run.narrow.length))
+      return false;
     // Two are never so close that the queue for one stands in the other, whichever tile it is in.
     for (const other of this.runs.values()) {
       if (other === run || !other.live || !other.shape) continue;

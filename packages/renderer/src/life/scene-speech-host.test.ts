@@ -94,6 +94,26 @@ it('greets a grouped walker explicitly, retains owner exclusion and uses a separ
   expect(f.host.request(f.person, 4, 780)).toBe(false);
   expect(f.host.request(f.person, 5, 780)).toBe(true);
 });
+it('says the line for what somebody is at, for as long as that lasts, and nobody chats about it', () => {
+  const f = fixture({
+    ...{ id: 'push', kind: 'talk', profile: 'heave', delivery: 'utterance' },
+    ...{ conditions: { act: 'push' }, speakers: [0], turns: 1 },
+  });
+  let lasts = true;
+  const asks = (clock: number, act?: 'push' | 'pull') =>
+    f.host.request(f.person, clock, 780, 'heave', { ...(act && { act }), lasts: () => lasts });
+  expect([asks(0), asks(5, 'pull')]).toEqual([false, false]);
+  const { speech } = f.host;
+  expect(asks(10, 'push')).toBe(true);
+  for (let i = 0; i < 4; i++) speech.step(1, true);
+  expect([speech.size, speech.voiceCompletions]).toEqual([0, []]);
+  expect(asks(20, 'push')).toBe(true);
+  speech.step(1, true);
+  expect(speech.speech(f.person)?.exchangeId).toBe('push');
+  lasts = false;
+  speech.step(0.1, true);
+  expect(speech.speech(f.person)).toBeUndefined();
+});
 describe('the clouds on the mountain', () => {
   const clouds: DialogueChoice = {
     id: 'clouds',
@@ -175,13 +195,27 @@ describe('the rain on the mountain', () => {
   });
 });
 describe('real local-scene adapters', () => {
-  const weather = (condition: 'heat' | 'clearing'): DialogueChoice => ({
+  const weather = (condition: 'heat' | 'clearing' | 'after-rain'): DialogueChoice => ({
     id: condition,
     kind: 'talk',
     profile: 'weather',
     conditions: { weather: condition },
     speakers: [0, 1],
     turns: 2,
+  });
+  it('has two who walk together talk about wet streets, but not while anything falls', () => {
+    const said = (env: { rain: number; rainfall: number; wetStreets: number }) => {
+      const f = fixture({ ...weather('after-rain'), profile: 'companion' });
+      f.tile.scenes.visits.delete(f.person);
+      f.site.queue.length = 0;
+      f.person.group!.push({ ...member, lateral: 1 });
+      f.host.step(0.1, 21, { minutes: 720, ...env }, undefined, []);
+      return f.host.speech.speech(f.person)?.exchangeId;
+    };
+    expect(said({ rain: 0, rainfall: 0, wetStreets: 0.8 })).toBe('after-rain');
+    // A drizzle sends nobody under a roof, so `rain` is 0.
+    expect(said({ rain: 0, rainfall: 0.22, wetStreets: 0.8 })).toBeUndefined();
+    expect(said({ rain: 0, rainfall: 0, wetStreets: 0.2 })).toBeUndefined();
   });
   it.each(['shade', 'stop'] as const)(
     'admits hot shade speech at a %s site and cancels when weather or visits change',

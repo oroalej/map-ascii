@@ -19,7 +19,7 @@ import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { timelineControls } from '@/state/timeline';
 import { tourControls } from '@/state/tour';
 import { useUiStore } from '@/state/ui';
-import { useCanRain, useMountainRain, useShowering } from '@/state/weather';
+import { useCanRain, useMountainRain, useRain } from '@/state/weather';
 import { goToEntry } from './SearchBox';
 import { useCityMinutes, useCityToday } from './SeasonControl';
 import styles from './MenuPanel.module.css';
@@ -50,14 +50,13 @@ function useCloudNote(
   storm: boolean,
 ): string {
   const time = useLifeStore((s) => s.time);
-  const live = useLifeStore((s) => s.wind === 'live');
   const { month } = useCityToday(timezone);
   const now = useCityMinutes(timezone);
-  const shower = useShowering();
+  const rain = useRain();
   // An event being played has its own time.
   const played = useUiStore((s) => (s.procession?.live ? undefined : s.procession?.time?.minute));
-  // A storm closes the sky at any hour, and so does a shower that passes.
-  if (storm || (shower && live)) return MOODS.covered;
+  // A storm closes the sky at any hour, and so does all rain but the one in sunshine.
+  if (storm || (rain && rain !== 'sunshower')) return MOODS.covered;
   const mood = cloudMood(mountain, {
     month,
     minutes: played ?? (time === 'live' ? now : TIME_MINUTES[time]),

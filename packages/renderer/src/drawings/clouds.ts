@@ -17,7 +17,7 @@ import { cloudFragment } from '../shaders/drawings/clouds';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, Marked, type DrawingFrame } from './frame';
 import { swingUniforms } from '../touch/swing';
-import { castShade, sunShade } from './shade';
+import { castShade, sunShade, throughFog } from './shade';
 import { shadowFall } from '../sunlight';
 
 /** From where on a shadow is only a few characters, to where it would be a speck: m a character. */
@@ -39,16 +39,22 @@ export function cloudDepth(
     cloudCover = 0,
     cloudDetail,
     cloudShadows = 1,
-  }: Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudShadows'>,
+    fog = 0,
+  }: Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudShadows' | 'fog'>,
   daylight: number,
 ): number {
   if (!cloudDetail || cloudCover <= 0) return 0;
   const broken = 1 - ramp(cloudCover, [SKY.maxCover, 1]);
   const near = 1 - ramp(characterMeters(camera), FAR);
-  return daylight * near * broken * cloudShadows;
+  return daylight * near * broken * cloudShadows * throughFog({ fog });
 }
-const depthOf = ({ view, weather, daylight, focused }: DrawingFrame) =>
-  focused ? 0 : cloudDepth(view.camera, weather, daylight);
+/** A low sun shines in under the clouds (gold.ts): so much of their shadows is left, by its altitude. */
+const UNDER = { left: 0.35, sun: [5, 13] } as const;
+const depthOf = ({ view, weather, daylight, focused, sunAt }: DrawingFrame) =>
+  focused
+    ? 0
+    : cloudDepth(view.camera, weather, daylight) *
+      (UNDER.left + (1 - UNDER.left) * ramp(sunAt?.altitude ?? 90, UNDER.sun));
 
 /** What `cloudyGlsl` asks for, and where on the ground a character is, m. */
 export function cloudUniforms(frame: DrawingFrame) {

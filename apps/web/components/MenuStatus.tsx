@@ -8,7 +8,7 @@ import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { useMountainRain } from '@/state/weather';
 import { EventStatus } from './EventStatus';
-import { TIME_LABELS, type MenuPanelProps } from './MenuPanel';
+import { RAIN_LABELS, TIME_LABELS, type MenuPanelProps } from './MenuPanel';
 import { MONTHS, useMonthly } from './MonthControl';
 import { goToWater, RAINS, useAtRiver, type River } from './MountainRow';
 import styles from './MapMenu.module.css';
@@ -19,6 +19,7 @@ type StatusProps = Pick<MenuPanelProps, 'seasons' | 'climate' | 'streetWorks'>;
 function ChangedStatus({ seasons, climate, streetWorks }: StatusProps) {
   const time = useLifeStore((s) => s.time);
   const wind = useLifeStore((s) => s.wind);
+  const rain = useLifeStore((s) => s.rain) ?? 'live';
   const month = useLifeStore((s) => s.month);
   const season = useLifeStore((s) => s.season);
   const monthly = useMonthly(climate, streetWorks);
@@ -35,6 +36,11 @@ function ChangedStatus({ seasons, climate, streetWorks }: StatusProps) {
   if (wind !== 'live' && !reduced) {
     labels.push(`wind: ${wind}`);
     live.wind = 'live';
+  }
+  // No more falls then, and a storm brings its own.
+  if (rain !== 'live' && !reduced && wind !== 'storm') {
+    labels.push(`rain: ${RAIN_LABELS[rain].toLowerCase()}`);
+    live.rain = 'live';
   }
   if (month && monthly.any) {
     labels.push(MONTHS[month - 1]!);

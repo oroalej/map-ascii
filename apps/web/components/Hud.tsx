@@ -253,7 +253,7 @@ function LegendControls({
                       >
                         {entry.colors
                           ? entry.colors.map((color, i) => (
-                              <span key={color} style={{ color }}>
+                              <span key={i} style={{ color }}>
                                 {entry.glyphs[i]}
                               </span>
                             ))

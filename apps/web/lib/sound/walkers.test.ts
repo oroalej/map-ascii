@@ -97,3 +97,36 @@ it('knows the ground by its class, its surroundings and the rain', () => {
   expect(step('farmland', wet)).toBe('stepMud');
   expect(step('road_major', wet)).toBe('stepWet');
 });
+
+it('wades where the flood stands over the street, and further up only once it is deeper', () => {
+  const flooded = (depth: number) =>
+    new Set(
+      listen((t) => ({ ...strolling(0.7)(t), wet: 1, flooded: () => depth })).map(
+        ({ name }) => name,
+      ),
+    );
+  expect(flooded(0.1)).toEqual(new Set(['stepWet']));
+  expect(flooded(0.3)).toEqual(new Set(['stepWade']));
+  const step = (cls: Underfoot['cls'], depth: number) =>
+    stepOn({ cls, street: true }, scene(), depth);
+  expect([step('road_minor', 0.1), step('road_minor', 0.02)]).toEqual(['stepWade', 'stepAsphalt']);
+  // Floors and footbridges are over it.
+  expect(step('building_market', 0.4)).toBe('stepTile');
+  expect(step('water_stream', 0.4)).toBe('stepWood');
+});
+
+it('squelches through the mud that the flood has left, for as long as the streets are wet', () => {
+  const muddy = (over: Partial<Surroundings>) =>
+    new Set(listen((t) => ({ ...strolling(1.4)(t), ...over })).map(({ name }) => name));
+  expect(muddy({ wet: 1, muddy: () => true })).toEqual(new Set(['stepMud']));
+  expect(muddy({ wet: 1 })).toEqual(new Set(['stepWet']));
+  expect(muddy({ wet: 0.1, muddy: () => true })).toEqual(new Set(['stepEarth']));
+  // Beside the street there is less of it.
+  const street = (cls: Underfoot['cls']) =>
+    muddy({ wet: 1, muddy: (_lng, _lat, beside) => !beside, ...on(cls, true) });
+  expect(street('road_minor')).toEqual(new Set(['stepMud']));
+  expect(street('path')).toEqual(new Set(['stepWet']));
+  const step = (cls: Underfoot['cls'], depth = 0) =>
+    stepOn({ cls, street: true }, scene({ wet: 1 }), depth, true);
+  expect([step('road_minor', 0.2), step('building_market')]).toEqual(['stepWade', 'stepTile']);
+});

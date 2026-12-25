@@ -85,7 +85,7 @@ const COLORS = {
   skin: 0xe69e70,
 } as const;
 /** What the dice are for. */
-const Dice = { people: 401, shirt: 402, hat: 403, legs: 404, whim: 405, stretch: 406, idle: 407, heard: 408, sheaf: 409, seat: 410 } as const; // prettier-ignore
+const Dice = { people: 401, shirt: 402, hat: 403, legs: 404, whim: 405, stretch: 406, idle: 407, heard: 408, sheaf: 409, seat: 410, glow: 411 } as const; // prettier-ignore
 
 const { seconds: TURN, walk: BREAK, lane: LANE } = WORK.plant;
 /** How exactly the edge of the farmland is looked for, m. */
@@ -497,6 +497,21 @@ function rankOf(i: number, n: number): number {
 /** What the visitor's cursor and clicks have somebody do, by `FieldScene.clock`. */
 type Mood = { looks?: number; waves?: number };
 
+/**
+ * With the sun low, degrees, its colors lie in the water all round them (fields/mirror.ts). Now and then
+ * one who isn't bent over it takes that in, so many seconds long.
+ */
+const GLOW = { sun: [-4, 8], dry: 0.15, every: 14, share: 0.35, shows: 3 } as const;
+function takesIn({ clock, sunAltitude, rain }: FieldScene, id: number, act: Doing['act']) {
+  const [low, high] = GLOW.sun;
+  if (act === 'plants' || act === 'walks' || rain > GLOW.dry) return {};
+  if (sunAltitude < low || sunAltitude > high) return {};
+  const at = clock + (Math.abs(id) % 97) * 1.7;
+  const turn = Math.floor(at / GLOW.every);
+  if (at % GLOW.every > GLOW.shows || sample(id, turn, Dice.glow) > GLOW.share) return {};
+  return { emoji: { id: `planter/${id}/${turn}`, subject: 'person', mood: 'love' } } as const;
+}
+
 export class Planters implements Crew {
   readonly commutes = true;
   private plans = new WeakMap<Farm, [Plan?, Plan?]>();
@@ -560,6 +575,7 @@ export class Planters implements Crew {
               ? 'Farmer resting on the dike (simulated)'
               : 'Farmer planting rice (simulated)',
           drawn: dressed(person, act, step, mood, clock),
+          ...takesIn(scene, person.id, act),
         });
         if (count === undefined) return;
         sets.set(person.id, count);

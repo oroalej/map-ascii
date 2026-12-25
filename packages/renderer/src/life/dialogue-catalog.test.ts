@@ -28,6 +28,8 @@ const entries = packs.flatMap(({ city, dialogue }) =>
     : [],
 );
 const choices = entries.map(({ entry }) => entry);
+/** The scenes of a storm, whose lines are only ever said on request. */
+const STORM = ['heave', 'rescue', 'power'];
 // Event cheers are called out by running events (event-cues.ts), not by street moments.
 const cheers = entries.filter(({ entry }) => entry.conditions?.occasions);
 // And these at the street works alone (works-cues.ts).
@@ -121,7 +123,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
   '$city/$entry.id can emit every intended turn with its declared roles and legal context',
   ({ entry, periods }) => {
     const weather = entry.conditions?.weather;
-    const rainScene = ['rain', 'heavy-rain', 'easing'].includes(weather ?? '');
+    const rainScene = ['rain', 'heavy-rain', 'wind-and-rain', 'easing'].includes(weather ?? '');
     const clouds = entry.conditions?.clouds?.[0];
     const mountainRain = entry.conditions?.mountainRain?.[0];
     // Street moments know nothing of the clouds on the mountain, or of the rain there.
@@ -150,13 +152,16 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
             ? 1200
             : 720,
       rain: rainScene ? 0.9 : 0,
+      ...(weather === 'drizzle' && { falls: 'drizzle' }),
+      ...(weather === 'sun-and-rain' && { falls: 'sunshower' }),
+      wetStreets: weather === 'after-rain' ? 1 : 0,
       sheltered: rainScene || weather === 'clearing',
       shaded: weather === 'heat',
       clearing: weather === 'clearing',
-      sunAltitude: 60,
+      sunAltitude: weather === 'sunrise' || weather === 'sunset' ? 3 : 60,
       easing: weather === 'easing',
       arrival: entry.conditions?.event === 'arrival',
-      wind: weather === 'breeze' ? 0.7 : weather === 'gust' ? 1 : 0,
+      wind: weather === 'breeze' ? 0.7 : weather === 'gust' || weather === 'wind-and-rain' ? 1 : 0,
       clouds,
       mountainRain,
       place: entry.profile === 'school' ? 'school' : entry.kind === 'ball' ? 'pitch' : 'monument',
@@ -164,6 +169,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       figures:
         entry.conditions?.audience === 'adult-child' ? ['adult', 'child'] : ['adult', 'adult'],
       ...(sceneOwned && { profiles: [entry.profile!] }),
+      act: entry.conditions?.act,
       ...(entry.profile === 'peddler-call' && {
         peddler: {
           goods: entry.conditions?.goods?.[0] ?? 'sample-goods',
@@ -226,7 +232,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       const host = new SceneSpeech(42, [entry], periods);
       const scene = {
         kind: entry.kind,
-        requested: ['transit-call', 'procession-cheer'].includes(entry.profile!),
+        requested: ['transit-call', 'procession-cheer', ...STORM].includes(entry.profile!),
         key: {},
         speakers: owners.map((owner, i) => ({
           owner,
@@ -280,8 +286,11 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       const c: MomentContext = {
         zoom: 21,
         rain: context.rain,
+        falls: context.falls,
+        wetStreets: context.wetStreets,
         minutes: context.minutes,
         wind: context.wind,
+        sunAltitude: context.sunAltitude,
         day: context.day,
         perMeter: 1,
         actors: () => actors,
@@ -327,10 +336,39 @@ it('never enables school, vendor, transit or sheltered scripts for an ordinary m
         'companion',
         'transit-call',
         'procession-cheer',
+        'parking-full',
+        'parking-guide',
+        'parking-in',
+        'parking-out',
+        'parking-bags',
       ].includes(e.profile!),
     ),
   ).toBe(false);
   expect(
-    selected.some((e) => ['rain', 'heavy-rain', 'easing'].includes(e.conditions?.weather ?? '')),
+    selected.some((e) =>
+      ['rain', 'heavy-rain', 'wind-and-rain', 'easing'].includes(e.conditions?.weather ?? ''),
+    ),
   ).toBe(false);
+});
+
+it('keeps the lines of a storm for those who are at it', () => {
+  const lines = choices.filter((entry) => STORM.includes(entry.profile!));
+  expect(lines.length).toBeGreaterThan(0);
+  const { profiles, base } = {
+    profiles: [undefined, ['weather', 'food', 'school', 'daily-plans'], ['companion'], ['transit']],
+    base: { minutes: 720, wind: 1, figures: ['adult', 'adult'], place: 'monument' },
+  } as const;
+  for (const entry of lines) {
+    const { act } = entry.conditions ?? {};
+    const asked = { ...base, rain: 1, profiles: [entry.profile!], figures: ['adult'] };
+    for (const rain of [0, 0.3, 1])
+      for (const some of profiles)
+        expect(dialogueEligible(entry, { ...base, rain, profiles: some, sheltered: true })).toBe(
+          false,
+        );
+    expect(dialogueEligible(entry, { ...asked, act })).toBe(true);
+    // Nobody who pulls tells the others to push.
+    for (const other of ['push', 'pull', 'call', 'thanks'] as const)
+      expect(dialogueEligible(entry, { ...asked, act: other })).toBe(other === act);
+  }
 });

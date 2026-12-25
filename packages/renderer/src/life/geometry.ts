@@ -14,6 +14,8 @@ import type {
 } from '@atlas/shared';
 import { parseSeasonalTileRecord, type TileAddress } from '@atlas/shared';
 import { dryingStrips } from './palay';
+import { roadTrees } from '../raster/road-trees';
+import type { TreeRecord } from '../raster/tree-records';
 import type { TilePoint } from '../raster/geometry';
 import { Habitat } from './birds';
 import { areaTransferables, type PackedAreas } from './areas';
@@ -270,12 +272,18 @@ export type LifeGeometry = {
   lineIds?: Uint32Array;
   /** Where palay can dry (life/palay.ts `DRYING_STRIDE`); only in a city with a harvest scene. */
   drying?: Float32Array;
+  /** The trees beside streets, where there are any (raster/road-trees.ts `ROAD_TREE_STRIDE`). */
+  roadTrees?: Float32Array;
   /** Where chickens are kept (life/chicken-yards.ts `YARD_STRIDE`); only in a city with roosters. */
   yards?: Float32Array;
   /** Its rivers' banks, `BANK_STRIDE` numbers a sample: ask life/river-level.ts what is dry. */
   banks?: Float32Array;
   /** Public street feature ids; service/compound roads are deliberately absent. */
   peddlerStreetIds?: number[];
+  /** Service street feature ids: only those have bays beside them. Only in a city with parking hours. */
+  serviceStreetIds?: number[];
+  /** Planted ground, which only the plan of the lots (life/lots) reads; in such a city as well. */
+  beds?: TilePoint[][][];
   /** Restricted walking/street identities, also inherited by derived sidewalks. */
   vendorRestrictedLineIds?: number[];
   /** Original population line per routing piece; splitting must not reshuffle spawn streams. */
@@ -320,6 +328,8 @@ export type LifeGeometry = {
   lampSites?: Uint8Array;
   /** One byte per lamp head: 0 streetlight (legacy default), 1 lantern. */
   lampStyles?: Uint8Array;
+  /** The street each lamp comes on with (power/wave.ts), a hash of its name; 0 where unknown. */
+  lampStreets?: Uint32Array;
   /** Authored flags: x, y in tile units, design code (1 = PH). */
   flagpoles?: Float32Array;
   /** Floodlit landmarks: center x, y and radius (tile units; life/lights.ts `FLOOD_STRIDE`). */
@@ -362,6 +372,8 @@ export type LifeArea = {
   rings: TilePoint[][];
   water?: boolean;
   seating?: boolean;
+  /** A parking lot of a mall or a big store. */
+  mall?: boolean;
 };
 
 export const PLACE_STRIDE = 5;
@@ -468,6 +480,21 @@ export class LifeBuilder {
     );
     if (strips.length) this.drying = strips;
   }
+  private roadTrees?: Float32Array;
+  /** Call after the roads are split, too. */
+  placeRoadTrees(trees: readonly TreeRecord[], unitMeters: number) {
+    this.roadTrees = roadTrees(
+      trees,
+      {
+        coords: this.coords,
+        starts: [...this.starts, this.coords.length / 2],
+        kinds: this.kinds,
+        widths: this.widths,
+      },
+      unitMeters,
+      TILE_EXTENT,
+    );
+  }
   roof(id: string, rings: readonly (readonly TilePoint[])[], anchor: TilePoint) {
     this.roofs.add({ id, anchor: { ...anchor } }, rings);
   }
@@ -547,6 +574,15 @@ export class LifeBuilder {
     this.peddlerStreetIds ??= new Set();
     if (id !== undefined) this.peddlerStreetIds.add(id >>> 0);
   }
+  private serviceStreetIds?: Set<number>;
+  serviceStreet(id?: number) {
+    this.serviceStreetIds ??= new Set();
+    if (id !== undefined) this.serviceStreetIds.add(id >>> 0);
+  }
+  private beds: TilePoint[][][] = [];
+  bed(rings: readonly (readonly TilePoint[])[]) {
+    this.beds.push(rings.map((ring) => ring.map((p) => ({ ...p }))));
+  }
   private vendorRestrictedLineIds?: Set<number>;
   restrictVendors(id: number) {
     (this.vendorRestrictedLineIds ??= new Set()).add(id >>> 0);
@@ -587,6 +623,7 @@ export class LifeBuilder {
   private lamps: number[] = [];
   private lampSites: number[] = [];
   private lampStyles: number[] = [];
+  private lampStreets: number[] = [];
   private floods: number[] = [];
   private shops = new Map<string, number[]>();
   private places: number[] = [];
@@ -906,8 +943,10 @@ export class LifeBuilder {
     values: readonly number[],
     site = false,
     style: 'streetlight' | 'lantern' = 'streetlight',
+    streets?: readonly number[],
   ) {
     for (const v of values) this.lamps.push(v);
+    for (let i = 0; i < values.length / LAMP_STRIDE; i++) this.lampStreets.push(streets?.[i] ?? 0);
     for (let i = 0; i < values.length; i += LAMP_STRIDE) this.lampSites.push(site ? 1 : 0);
     for (let i = 0; i < values.length; i += LAMP_STRIDE)
       this.lampStyles.push(style === 'lantern' ? 1 : 0);
@@ -994,6 +1033,7 @@ export class LifeBuilder {
       lamps: Float32Array.from(this.lamps),
       lampSites: Uint8Array.from(this.lampSites),
       lampStyles: Uint8Array.from(this.lampStyles),
+      lampStreets: Uint32Array.from(this.lampStreets),
       floods: Float32Array.from(this.floods),
       shops: shopValues(this.shops),
       places: Float32Array.from(this.places),
@@ -1009,9 +1049,12 @@ export class LifeBuilder {
       ...(this.placeLandmarks.length && { placeLandmarks: this.placeLandmarks }),
       ...(this.worshipIds.length && { worshipIds: this.worshipIds }),
       ...(this.hospitals.length && { hospitals: this.hospitals }),
+      ...(this.serviceStreetIds && { serviceStreetIds: [...this.serviceStreetIds] }),
+      ...(this.beds.length && { beds: this.beds }),
       ...(this.fields.length && { fields: this.fields.finish() }),
       ...(this.lawns.length && { lawns: this.lawns.finish() }),
       ...(this.drying && { drying: this.drying }),
+      ...(this.roadTrees && { roadTrees: this.roadTrees }),
       ...(this.roofs.length && { roofs: this.roofs.finish() }),
     };
   }
@@ -1029,6 +1072,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ),
   ...(g.packedAreas ? areaTransferables(g.packedAreas) : []),
   ...(g.drying ? [g.drying.buffer as ArrayBuffer] : []),
+  ...(g.roadTrees ? [g.roadTrees.buffer as ArrayBuffer] : []),
   ...(g.yards ? [g.yards.buffer as ArrayBuffer] : []),
   ...(g.banks ? [g.banks.buffer as ArrayBuffer] : []),
   ...(g.memorialSites ? [g.memorialSites.buffer as ArrayBuffer] : []),
@@ -1038,6 +1082,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ...(g.flagpoles ? [g.flagpoles.buffer as ArrayBuffer] : []),
   ...(g.lampSites ? [g.lampSites.buffer as ArrayBuffer] : []),
   ...(g.lampStyles ? [g.lampStyles.buffer as ArrayBuffer] : []),
+  ...(g.lampStreets ? [g.lampStreets.buffer as ArrayBuffer] : []),
   ...(g.seatBearings ? [g.seatBearings.buffer as ArrayBuffer] : []),
   ...(g.signals ? [g.signals.buffer as ArrayBuffer] : []),
   ...(g.commerce ? [g.commerce.buffer as ArrayBuffer] : []),

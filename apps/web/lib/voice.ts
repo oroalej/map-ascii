@@ -64,7 +64,7 @@ export class Voice {
     const glyphs = voices?.own[subject]?.[mood] ?? voices?.emoji[mood];
     const move = voices?.moves[mood];
     const said: Said = move ? { move } : {};
-    const told = cue.to || cue.bound || !!THINGS_MOODS[subject];
+    const told = cue.to || cue.bound || cue.says || !!THINGS_MOODS[subject];
     const chance = told ? VOICE.told : cue.poke ? VOICE.asked : VOICE.words;
     if (spoken && !cue.wordless && this.random() < chance) {
       const line = this.pickLine(this.wordsOf(cue));
@@ -81,7 +81,8 @@ export class Voice {
   }
   /** What somebody like that has to say to it: an answer, where they go, their own way, or anything. */
   private wordsOf(cue: Omit<EmojiInView, 'point' | 'id'>): readonly SpokenLine[] {
-    const { subject, mood, figure, ride, to, trait, bound } = cue;
+    const { subject, mood, figure, ride, to, trait, bound, says } = cue;
+    if (says) return this.voices?.lines[says]?.[0] ?? [];
     const key = [subject, mood, figure, ride, to, trait, bound].join('/');
     let pool = this.pools.get(key);
     if (!pool) {

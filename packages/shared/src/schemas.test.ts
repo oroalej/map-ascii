@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { runtimeCityLife } from './rhythm';
 import {
   ART_CHARACTERS,
   CameraState,
   City,
   CityLife,
+  CityRunoff,
   Climate,
   EmergencyConfigSchema,
   EmojiSubjectSchema,
@@ -24,6 +26,7 @@ import {
   Procession,
   Tour,
 } from './schemas';
+import { encodeRunoff } from './runoff';
 
 const source = { title: 'Example source', url: 'https://example.org/' };
 
@@ -121,6 +124,33 @@ describe('illustrative emergency configuration', () => {
     { ambulance: { ...run, siren: true }, source: 'synthetic' },
   ])('rejects unsupported or unsourced config %j', (bad) => {
     expect(EmergencyConfigSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('rainwater that runs down the streets', () => {
+  const climate = { wind: [], default: { from: 90, strength: 'breeze' }, source: 'S' };
+  const parses = (runoff: unknown) => Climate.safeParse({ ...climate, runoff }).success;
+
+  it('is switched on by its source, and by nothing else', () => {
+    expect(Climate.parse(climate).runoff).toBeUndefined();
+    expect(Climate.parse({ ...climate, runoff: { source: 'S' } }).runoff).toEqual({ source: 'S' });
+    for (const bad of [true, null, {}, { source: '' }, { source: 'S', enabled: true }])
+      expect(parses(bad), JSON.stringify(bad)).toBe(false);
+  });
+
+  it('is a packed file that decodes', () => {
+    const line: [number, number][] = [
+      [1, 2],
+      [1.001, 2],
+    ];
+    const packed = encodeRunoff({
+      streams: [{ line, area: [1, 2], slope: 5, half: 3 }],
+      mouths: [{ into: 'water', from: 0, at: [1.0012, 2], way: 90, area: 2 }],
+      source: 'S',
+    });
+    expect(CityRunoff.parse(packed)).toEqual(packed);
+    for (const bad of [null, {}, { ...packed, version: 2 }, { ...packed, mouths: 'gA==' }])
+      expect(CityRunoff.safeParse(bad).success).toBe(false);
   });
 });
 
@@ -830,6 +860,30 @@ describe('City', () => {
     expect(ok({ ...windows, home: [[19, 1.5]] })).toBe(false);
     expect(ok({ ...windows, home: [] })).toBe(false);
     expect(ok({ ...windows, shed: [[0, 0.1]] })).toBe(false);
+  });
+
+  it('takes an evening whose homes come and go one after another, and leaves out what it says of it', () => {
+    const curve = [
+      [17, 0.1],
+      [22, 0.9],
+    ] as [number, number][];
+    const evening = { home: curve, bed: curve, rise: curve, tv: curve, dinner: [18, 19.5] as [number, number], source: 'illustrative' }; // prettier-ignore
+    const ok = (value: unknown) =>
+      City.safeParse({ ...city, life: { evening: value, source: 'x' } }).success;
+    expect(ok(evening)).toBe(true);
+    expect(ok({ ...evening, source: undefined })).toBe(false);
+    expect(ok({ ...evening, bed: undefined })).toBe(false);
+    expect(ok({ ...evening, dinner: [19.5, 18] })).toBe(false);
+    expect(ok({ ...evening, home: [...curve].reverse() })).toBe(false);
+    // It is one night, from noon to noon.
+    expect(ok({ ...evening, bed: [...curve, [1, 1]] })).toBe(false);
+    expect(ok({ ...evening, bed: [...curve, [25, 1]] })).toBe(true);
+    // Nobody leaves home again, but a television goes off.
+    const falls = [...curve, [23, 0.2]];
+    expect(ok({ ...evening, home: falls })).toBe(false);
+    expect(ok({ ...evening, tv: falls })).toBe(true);
+    const { source: _, ...told } = evening;
+    expect(runtimeCityLife({ evening, source: 'x' }).evening).toEqual(told);
   });
 
   it('rejects an inverted bbox', () => {

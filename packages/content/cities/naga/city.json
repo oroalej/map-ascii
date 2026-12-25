@@ -489,6 +489,25 @@
         [21, 0.25],
         [23, 0.05]
       ],
+      "mall": [
+        [6, 0.03],
+        [9, 0.1],
+        [10, 0.2],
+        [10.5, 0.35],
+        [12.5, 0.72],
+        [14.5, 0.8],
+        [16, 1],
+        [18.5, 1],
+        [20, 0.7],
+        [21.25, 0.2],
+        [22.5, 0.03]
+      ],
+      "mall_days": [
+        {
+          "weekdays": [0, 6],
+          "factor": 1.25
+        }
+      ],
       "centre": [
         [6, 0.2],
         [10, 0.9],
@@ -501,7 +520,14 @@
         [16, 0.45],
         [19, 1]
       ],
-      "source": "Illustrative: the project's impression of when Naga's lots and curbs fill (no hourly parking counts found, 2026-11-05). Curves are a share of the simulated parked cars, not observed occupancy."
+      "attendant": {
+        "hours": {
+          "from": 10,
+          "to": 21
+        },
+        "source": "Illustrative: no source says who guides cars at Naga's malls (searched 2026-12-24). The whistle and the waving follow a humor column that names no city (Daily Tribune, 13 April 2025, https://tribune.net.ph/2025/04/13/tales-from-the-guardian-of-the-slot). It is an attendant and not a guard, as the national police said that businesses should not assign security guards as parking attendants (Philstar, 17 December 2023, https://www.philstar.com/nation/2023/12/17/2319377/pnp-guards-are-not-parking-attendants). The hours are SM City Naga's."
+      },
+      "source": "Illustrative: the project's impression of when Naga's lots and curbs fill (no hourly parking counts found, 2026-11-05 and 2026-12-24). Curves are a share of the simulated cars or bays, not observed occupancy; that malls are full by late afternoon, and earlier on weekends, is an impression too. The mall curve starts and ends with SM City Naga's hours, 10:00-21:00 daily (https://www.smsupermalls.com/mall-directory/sm-city-naga/information, checked 2026-12-24)."
     },
     "flyways": [
       {
@@ -623,6 +649,44 @@
       "hospital": [[0, 0.25]],
       "station": [[0, 0.12]],
       "source": "Illustrative: the project's impression of when Naga's homes, schools and offices, markets, churches, hospitals and stations keep lights on, not a survey of any building."
+    },
+    "evening": {
+      "home": [
+        [12, 0.1],
+        [16, 0.2],
+        [17, 0.35],
+        [18, 0.6],
+        [19, 0.84],
+        [20, 0.92],
+        [22, 0.97]
+      ],
+      "bed": [
+        [19.5, 0],
+        [20.5, 0.05],
+        [21.5, 0.2],
+        [22.5, 0.48],
+        [23.5, 0.74],
+        [24.5, 0.89],
+        [26, 0.96]
+      ],
+      "rise": [
+        [27, 0],
+        [28, 0.08],
+        [29, 0.35],
+        [30, 0.7]
+      ],
+      "dinner": [18, 19.5],
+      "tv": [
+        [17, 0.12],
+        [18.5, 0.28],
+        [20, 0.36],
+        [21, 0.36],
+        [22, 0.26],
+        [23, 0.15],
+        [24, 0.08],
+        [25, 0.04]
+      ],
+      "source": "Illustrative: no survey of evenings in Naga was found (searched 2026-12-24), so the shares are the project's estimate, set around these. People in towns outside the big metro areas slept 6 h 36 min with a mid-sleep of 02:41 on work days, so from about 23:20 (Gabud et al. 2015, https://www.scienggj.org/downloads/008.pdf); those asked were young, 23 on average, so homes here go dark somewhat earlier. Most people sit down to dinner from 6 to 7 PM (https://www.remitly.com/blog/food/meal-times-in-the-philippines/). TV viewing peaks between 6 and 9 PM in towns and in the country (Kantar Media, Philstar 2012-07-09, https://www.philstar.com/business/business-as-usual/2012/07/09/825834/pinoys-among-longest-tv-viewers-asia-says-survey). 76.6% of Bicol families owned a television in 2019 (Philippine Statistics Authority, APIS 2019, Table 5); fewer windows show its light, as a lamp is usually on too."
     },
     "source": "OpenStreetMap transit features; modes are identified by the mapped terminal names. These sites stage simulated local scenes. Traffic signal locations follow project-owner corrections (2026-10-01), including the follow-ups restoring Magsaysay Avenue's junctions on either side of the bridge: Penafrancia/M. T. Villanueva (OSM node 254709879) and Dayangdang/Balatas-Cararayan (OSM node 254713607), and Panganiban Drive at Misericordia/Lerma (OSM node 254716718). The daily rhythm is illustrative: the curves are the project's impression of Naga's weekdays, Saturdays and Sundays, not traffic counts. Mass times are the Naga Metropolitan Cathedral's as listed by Philmass (updated 2026-03-25, https://philmass.com/Asia/Philippines/Camarines-Sur/Naga-City/Roman-Catholic-Churches/St.-John-the-Evangelist-Parish-(Naga-Metropolitan-Cathedral)/mass-schedule.html), which assigns some Saturday and Sunday afternoon times by layout; every church uses them. School hours are illustrative: DepEd Order No. 12, s. 2024 lets each public school set its own schedule, and no published Naga bell schedule was found. Shop hours are illustrative, consistent with SM City Naga's listed 10:00-21:00 (https://www.smsupermalls.com/mall-directory/sm-city-naga). Bakery hours are illustrative, the project's impression of early baking.",
     "signals": {
@@ -2353,6 +2417,12 @@
           "source": "Flowers May to June: Bureau of Forestry table in Rimando, Some Trees Suitable for Gardens, Forestry Leaves, November 1955 (UP Diliman Library). https://repository.mainlib.upd.edu.ph/omekas/s/rare-periodicals/media/18211 ; in heavy bloom in Metro Manila in early May 2008. https://www.philstar.com/lifestyle/arts-and-culture/2008/05/05/60172/maytime ; its places, its leaves and its shares are illustrative."
         }
       ],
+      "banks": {
+        "name": "Bamboo (kawayan)",
+        "look": "bamboo",
+        "share": 0.45,
+        "source": "Illustrative: where the clumps stand and how many there are is made up, not a survey. Kawayan tinik (Bambusa blumeana) grows well along Philippine river banks and stands floods, 15 to 25 m tall, 10 to 40 culms to a clump, planted 8 to 10 m apart: PROSEA. https://uses.plantnet-project.org/en/Bambusa_blumeana_(PROSEA) ; bamboo is planted on the banks of the Bicol River basin against erosion: Philippine Daily Inquirer, 9 February 2021. https://newsinfo.inquirer.net/1394058/denr-uses-bamboo-to-prevent-riverbank-erosion-in-3-bicol-provinces"
+      },
       "source": "Illustrative: a mix of shapes for trees whose species OpenStreetMap does not record, after common Philippine town trees (mango, rain tree, talisay, fire tree, coconut). Not a tree survey."
     },
     "grass": {
@@ -2362,6 +2432,9 @@
     "rivers": {
       "level": [0.5, -0.1, -0.5, -1, -0.8, -0.3, 0.2, 0.3, 0.5, 0.7, 0.9, 1],
       "source": "The basin's dry season is February to May, and upstream the Barit River's runoff is low from April to June and high from November to January: USAID, Bicol River Basin climate and hydrology appendix, 1976. https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf ; Naga's driest months are February and April and its wettest September to December: City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; the Naga River is shallow, brown to grayish black in its bed: Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; sandbars along the Bicol River: DENR, 2021. https://denr.gov.ph/?p=3966 . The water is light to murky brown in October and January: the same INECAR assessment. The rivers are tidal here and never run dry. No source found says that mud or bars stand out of the water at Naga in the dry months: that is inferred from a shallow, silty river. No gauge record was found: the levels are worked out from the year's rain, and they and where the bars lie are illustrative."
+    },
+    "runoff": {
+      "source": "Which way the water runs follows measured heights: Copernicus DEM GLO-30, one every 30 m, smoothed over about 60 m. They were measured from space with roofs and trees on, and nobody surveyed these streets for this. A second satellite's heights (NASA SRTM) put the same end lower in 81 % of 100 m stretches of street in the foothills and in 95 % of 400 m stretches. Downtown, where the land falls 1 to 3 m in a kilometer, they do so in 59 % and 73 %: there the streams show the lie of the land over some hundred meters, not the slope of one block. Hollows up to 2 m deep are filled, and nearly flat land is tilted toward the nearest way out, so about a fifth of the length of the streams runs against those heights. How much ground drains to a street is counted, not measured: the built-up land within 60 m that no other street or water is nearer to. Rivers and creeks are OpenStreetMap's. Where the land is low and has none, the water spreads out, though a ditch or a drain may take it. The city's own drains are left out: no map of them was found, and the city calls them old, too small and clogged: City Government of Naga, July 2025. https://www2.naga.gov.ph/?p=94207 ; Panganiban Drive is the one street found on record as running like a creek in typhoons: ADPC, Naga City Disaster Mitigation Plan, 2001. https://www.adpc.net/igo/category/ID186/doc/2013-iMDp26-ADPC-Naga_City_Disaster_Mitigation_Plan.pdf . How deep, wide and fast the water is drawn is illustrative."
     },
     "crops": {
       "rice": {
@@ -2533,9 +2606,98 @@
       "months": [0.7, 0.7, 0.55, 0.35, 0.25, 0.35, 0.5, 0.45, 0.6, 0.6, 0.65, 0.75],
       "source": "No monthly fog record exists for Bicol, so these densities are illustrative, scaled from 1991-2020 PAGASA humidity and minimum temperature at Daet and Legazpi. https://en.wikipedia.org/wiki/Daet ; https://en.wikipedia.org/wiki/Legazpi,_Albay"
     },
+    "floods": {
+      "lowlands": [
+        {
+          "name": "Mabolo",
+          "at": [123.1853, 13.60967],
+          "radius": 615
+        },
+        {
+          "name": "Triangulo",
+          "at": [123.19358, 13.61457],
+          "radius": 409
+        },
+        {
+          "name": "Tabuco",
+          "at": [123.18475, 13.61733],
+          "radius": 295
+        },
+        {
+          "name": "Sabang",
+          "at": [123.17827, 13.61784],
+          "radius": 290
+        },
+        {
+          "name": "Lerma",
+          "at": [123.18768, 13.62169],
+          "radius": 221
+        },
+        {
+          "name": "Igualdad Interior",
+          "at": [123.18104, 13.62128],
+          "radius": 164
+        },
+        {
+          "name": "Peñafrancia",
+          "at": [123.19488, 13.63374],
+          "radius": 155
+        },
+        {
+          "name": "San Francisco",
+          "at": [123.18881, 13.62677],
+          "radius": 154
+        },
+        {
+          "name": "Dinaga",
+          "at": [123.18522, 13.62191],
+          "radius": 125
+        },
+        {
+          "name": "Tinago",
+          "at": [123.19266, 13.62425],
+          "radius": 109
+        },
+        {
+          "name": "Santa Cruz",
+          "at": [123.18173, 13.6274],
+          "radius": 68
+        },
+        {
+          "name": "Bagumbayan Sur",
+          "at": [123.18513, 13.63162],
+          "radius": 51
+        },
+        {
+          "name": "Abella",
+          "at": [123.18011, 13.62371],
+          "radius": 21
+        },
+        {
+          "name": "Ninoy and Cory Avenue",
+          "at": [123.1891, 13.6204],
+          "radius": 120
+        }
+      ],
+      "source": "City Government of Naga, Contingency Plan 2023-2028, Table 10, Estimated Population at Risk from Regular to Frequent Flooding: the hectares at risk in each of 13 barangays. https://www2.naga.gov.ph/wp-content/uploads/2025/01/CONTINGENCY-PLAN-2023-2028.pdf ; Ninoy and Cory Avenue: Executive Order No. 051 s. 2025, on recurrent flooding there. https://www2.naga.gov.ph/wp-content/uploads/2025/01/EXECUTIVE-ORDER-NO.-2025-051.pdf",
+      "notes": "Each circle is as large as the hectares the plan gives, round the middle of its barangay, because the plan does not say where in it the water stands; the avenue's is 120 m. Which streets flood within and between them is illustrative."
+    },
     "showers": {
       "rainyDays": [19, 13, 12, 8, 10, 12, 15, 12, 15, 21, 23, 23],
+      "kinds": {
+        "shares": {
+          "drizzle": [0.4, 0.41, 0.44, 0.37, 0.09, 0.13, 0.15, 0.14, 0.16, 0.23, 0.36, 0.3],
+          "steady": [0.45, 0.46, 0.4, 0.31, 0.28, 0.3, 0.32, 0.39, 0.31, 0.34, 0.37, 0.48],
+          "downpour": [0.14, 0.12, 0.14, 0.25, 0.49, 0.44, 0.43, 0.36, 0.43, 0.36, 0.23, 0.21],
+          "sunshower": [0.01, 0.01, 0.02, 0.07, 0.14, 0.13, 0.1, 0.11, 0.1, 0.07, 0.04, 0.01]
+        },
+        "source": "No one counts drizzles or sunshowers in Bicol, so how a month's showers split is illustrative. It is worked out from the days with under 2 mm, 2 to 20 mm and 20 mm or more at Naga's own weather station, 2005 to 2012 (Typhoon2000), and from the days with thunder at Daet, 1991-2020 (PAGASA): the more thunder a month has, the more of its showers are short ones, downpours and rain in sunshine. https://www.typhoon2000.ph/data/archives/2012/2012.htm (and the pages of 2005 to 2011) ; https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
+      },
       "source": "PAGASA, Climatological Normals 1991-2020, Daet (Camarines Norte): days a month with at least 1 mm of rain. PAGASA publishes no normals for Naga; Daet, about 60 km to the north-northwest, is the nearest station it does publish. The showers themselves are illustrative: shorter and far more frequent than real ones. https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
+    },
+    "termites": {
+      "months": [0, 0, 0.05, 0.2, 0.6, 0.7, 0.35, 0.15, 0.05, 0, 0, 0],
+      "source": "Illustrative: no record of swarms in Naga or Bicol was found (searched 2026-12-24), so the shares are the project's estimate, set around these. Winged termites swarm to lit homes and streets in the early evening at the start of the rainy season, and people put their lights off until they leave (Abe V. Rotor, 2019-05-09, http://avrotor2.blogspot.com/2019/05/swarming-of-winged-termites-marks-start.html). Reports of it: May 14, 2024 (Interaksyon, https://interaksyon.philstar.com/trends-spotlights/2024/05/15/275529/gamu-gamo-invasion-swam-winged-termites-filipinos/), and a village in Bohol in 2026, where they are called a sign that the rainy season is beginning, and a family turned off the light for a moment (GMA News, 2026-07-02, https://www.gmanetwork.com/news/topstories/regions/993556/thousands-of-winged-termites-descend-on-wake-in-bohol/story/). In Naga the rains return after the driest month, April, by climate.showers. A swarm lasts about 20 minutes to an hour (Animal Scene, 2023-10-03, https://animalscene.mb.com.ph/what-you-dont-know-about-gamu-gamo/); here they stay for as long as dusk does."
     },
     "mountain": {
       "name": { "en": "Mount Isarog", "fil": "Bundok Isarog", "bcl": "Bukid Isarog" },

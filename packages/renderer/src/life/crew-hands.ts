@@ -4,7 +4,7 @@
  * over with the tool in their hands, turns to what they do there and only then begins.
  */
 import { sample } from './random';
-import type { StreetWork } from './street-works';
+import type { Tool } from './street-works';
 
 /** Along the street, and right of its center line, m; or a way there. */
 export type Spot = readonly [along: number, across: number];
@@ -25,10 +25,10 @@ export const HANDS = {
   clear: 0.8,
   stride: 0.7,
   /** How long a stroke takes, s, at the quickest, and how much longer at times. */
-  strokes: { dig: 2.9, rake: 2.2, drill: 0.22 } as Partial<Record<StreetWork, number>>,
+  strokes: { dig: 2.9, rake: 2.2, drill: 0.22 } as Partial<Record<Tool, number>>,
   slower: 0.3,
   /** After so many of their strokes they get their breath back, for so long, s. */
-  breathers: { dig: 0.3, rake: 0.2 } as Partial<Record<StreetWork, number>>,
+  breathers: { dig: 0.3, rake: 0.2 } as Partial<Record<Tool, number>>,
   breath: [0.5, 2.6],
   /** How long a sign takes to turn round, s. */
   sign: 0.5,
@@ -38,9 +38,9 @@ export const HANDS = {
 export type Task = {
   at: Spot;
   faces: Spot;
-  work?: StreetWork;
+  work?: Tool;
   /** Whose tool they have in their hands if they do nothing. */
-  carries?: StreetWork;
+  carries?: Tool;
   /** Goes there straight, whoever is near. */
   straight?: boolean;
   throws?: { to: Spot; what: 'soil' | 'gravel' };
@@ -83,7 +83,7 @@ export const handAt = (seed: number, task: Task): Hand => ({
   ...{ aside: 0, gone: 0, pace: 0, walked: 0, walks: false, busy: true, rests: 0, waits: 0 },
 });
 
-const isSign = (work: StreetWork | undefined) => work === 'stop' || work === 'go';
+const isSign = (work: Tool | undefined) => work === 'stop' || work === 'go';
 
 /** Whether they can go and do something else: nobody drops a full shovel. */
 export const idles = ({ walks, busy, worked, task: { work } }: Hand) =>
