@@ -11,10 +11,14 @@ import type { Heave, LngLat, WildCue, WildScene } from '../wildlife/scene';
 import { inside } from '../wildlife/plane';
 import { Shore } from '../wildlife/shore';
 import type { SoundingPlace } from '../surroundings';
+import type { LiveTouch } from '../touch/touches';
 import type { TideConfig, TideNow } from '@atlas/shared';
 import { crestsApart, drawRiver, RIVER, waterLit } from './draw';
 import { Glints } from './glints';
 import { WAKES } from './current';
+import { Creeks, type MudAt } from './creeks';
+import { DANGER, dangerAt } from './danger';
+import { driftwood } from './driftwood';
 import { Currents } from './tide';
 import { Trails } from './trails';
 import { Ways } from './ways';
@@ -24,8 +28,12 @@ const LAPS = { from: 0.12, apart: 4.2 } as const;
 
 /** At so many m/s the water is loudest at a bridge's post; less than this share of it is not heard. */
 const EDDIES = { full: 1.6, from: 0.1, near: 40 } as const;
+/** Water that rushes is heard from one place every so many steps of its way. */
+const RUSHES = 4;
 /** How long the ways of the water may take of a frame, ms. */
 const LAYS = 3;
+
+const NONE: readonly LiveTouch[] = [];
 
 export class River {
   private readonly shore = new Shore();
@@ -33,6 +41,7 @@ export class River {
   private readonly glints = new Glints(this.shore);
   private readonly currents: Currents;
   private readonly ways: Ways;
+  private readonly creeks = new Creeks();
   private readonly heard = new Map<number, number>();
   private bounds: LngLatBounds = [0, 0, 0, 0];
   private clock = 0;
@@ -40,6 +49,12 @@ export class River {
   private tall = 1;
   /** What was heard of the waves in the last `update`. */
   cues: readonly WildCue[] = [];
+  /** What a wild river carries with it in this frame (driftwood.ts), and how far the water has run, m. */
+  touches: readonly LiveTouch[] = [];
+  private went = 0;
+  /** When somebody by the water was last looked for, and how often that was. */
+  private looked = 0;
+  private looks = 0;
 
   /** `tide` is the city's, if the sea gets to its rivers. */
   constructor(tide?: TideConfig) {
@@ -53,18 +68,36 @@ export class River {
     if (!this.shore.update(tiles, river)) return;
     this.glints.clear();
     this.ways.update(tiles, river);
+    this.creeks.update(tiles);
   }
 
   /**
    * The current of a frame, also where nobody lives and nothing moves: then it is `still`, and what
    * would turn it does so at once.
    */
-  flow(scene: Pick<WildScene, 'clock' | 'moment' | 'rush' | 'year'>, still = false) {
+  flow(
+    scene: Pick<WildScene, 'clock' | 'moment' | 'rush' | 'swell' | 'year'> & {
+      wide?: number;
+      /** How much mud from the mountain is at a place, 0-1, while any is about. */
+      mud?: MudAt | undefined;
+    },
+    still = false,
+  ) {
     const passed = Math.min(1, Math.max(0, scene.clock - this.clock));
     this.clock = scene.clock;
     this.currents.update(scene, still);
     for (const post of this.ways.posts)
       post.went += Math.abs(this.currents.speed(post.share)) * WAKES.pace * passed;
+    if (still) this.creeks.clear();
+    else this.creeks.step(this.clock, passed, scene.swell ?? 0, scene.mud);
+    const { wild } = this.currents;
+    this.went = wild ? this.went + this.currents.speed(0) * passed : 0;
+    const { wide = Infinity } = scene;
+    const seen = { bounds: this.bounds, wide, time: this.clock };
+    this.touches =
+      wild && !still
+        ? driftwood({ ways: this.ways.ways, posts: this.ways.posts, wild }, this.went, seen)
+        : NONE;
   }
 
   /** The boats of a frame, before those that their waves rock (wildlife/). */
@@ -82,6 +115,18 @@ export class River {
       cues.push({ kind: 'lap', id: key, lng, lat });
     }
     if (this.heard.size > 256) this.heard.clear();
+    const { wild } = this.currents;
+    if (
+      tall < DANGER.far &&
+      (wild || this.creeks.high) &&
+      Math.abs(clock - this.looked) >= DANGER.every
+    ) {
+      this.looked = clock;
+      const { creeks } = this;
+      const { agents } = scene;
+      const at = dangerAt({ agents, bounds, creeks, ways: this.ways.ways, wild }, ++this.looks);
+      if (at) cues.push({ kind: 'torrent', id: this.looks, lng: at[0], lat: at[1] });
+    }
     this.cues = cues;
   }
 
@@ -93,8 +138,21 @@ export class River {
   get current(): (at: LngLat) => number {
     return this.currents.at;
   }
-  /** What the water sounds like behind the posts of the bridges, in view or close to it. */
-  get eddies(): SoundingPlace[] {
+  /**
+   * What the water in view or close to it sounds like: where it curls behind the posts of the bridges,
+   * and where it rushes, down a creek in flood and a wild river.
+   */
+  get places(): SoundingPlace[] {
+    const { wild } = this.currents;
+    const rushes = this.creeks.places(this.bounds);
+    if (wild)
+      for (const { steps } of this.ways.ways)
+        for (let i = 0; i < steps.length; i += RUSHES)
+          if (inside(this.bounds, steps[i]!.at, EDDIES.near))
+            rushes.push({ at: steps[i]!.at, risen: wild });
+    return [...this.eddies(), ...rushes.map(({ at: [lng, lat], risen }) => ({ kind: 'torrent' as const, lng, lat, force: risen }))]; // prettier-ignore
+  }
+  private eddies(): SoundingPlace[] {
     return this.ways.posts.flatMap(({ at, share }) => {
       const force = Math.min(1, Math.abs(this.currents.speed(share)) / EDDIES.full);
       if (force < EDDIES.from || !inside(this.bounds, at, EDDIES.near)) return [];
@@ -135,14 +193,19 @@ export class River {
         this.glints.of({ fixtures, agents, lampDay, bounds: this.bounds, time, clock }, RIVER.most),
       trails: this.trails,
       clock: this.clock,
-      flowing: { ways: this.ways.ways, posts: this.ways.posts, speed: this.currents.speed },
+      flowing: {
+        ...{ ways: this.ways.ways, posts: this.ways.posts },
+        ...{ speed: this.currents.speed, wild: this.currents.wild },
+      },
       water: this.shore.around(this.bounds),
     });
+    this.creeks.draw(gl, programs, targets, frame, this.bounds, waterLit(frame));
   };
 
   clear() {
     this.trails.clear();
     this.heard.clear();
     this.cues = [];
+    this.touches = NONE;
   }
 }

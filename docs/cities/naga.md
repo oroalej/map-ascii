@@ -882,6 +882,9 @@ For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 | --- | --- |
 | Flooded streets, full after two and a half minutes | `/naga?lat=13.62201&lng=123.18757&z=19.5` and `/naga?lat=13.61662&lng=123.19312&z=19` |
 | The same from farther out | `/naga?lat=13.62201&lng=123.18757&z=16.5` |
+| Water that runs down the street, and swirls behind poles, cars and corners, after two and a half minutes | `/naga?lat=13.62243&lng=123.18694&z=19.8` |
+| The wild river: whirlpools below Magsaysay Bridge and branches that rush by, after two minutes | `/naga?lat=13.6328&lng=123.1953&z=19` |
+| Creeks in flood, after two minutes; also in rain picked as Downpour, and how they drop afterwards | `/naga?lat=13.6170&lng=123.2017&z=18.6` and `/naga?lat=13.63015&lng=123.1978&z=19` |
 | A line that comes down and the neighborhood in the dark, at 22:00, after 30 to 60 seconds | `/naga?lat=13.62603&lng=123.18320&z=17` and `/naga?lat=13.6146&lng=123.1936&z=17` |
 | The light that comes back block by block, and the houses that cheer, at 22:00, once the repair truck is done after two to three and a half minutes | `/naga?lat=13.62603&lng=123.18320&z=17` |
 | Its arcs, smoke and ⚡ sign, at 22:00 and at 12:00 | `/naga?lat=13.62603&lng=123.18320&z=19.2` |

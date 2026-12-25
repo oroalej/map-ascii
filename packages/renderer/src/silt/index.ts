@@ -43,11 +43,23 @@ export class MuddyWater {
     this.falls = [];
   }
 
+  /** Whether any mud is on its way. */
+  get runs(): boolean {
+    return this.falls.length > 0;
+  }
+
   /** How muddy the river is that a place is in or by, 0–1; nothing where none is. */
   at(place: LngLat, seconds: number, beside: number = BESIDE): number | undefined {
     if (!this.falls.length) return undefined;
     const near = this.nearest(place, beside);
     return near && mudIn(near.reach, near.along, this.way, this.falls, seconds);
+  }
+
+  /** The same for a place that is asked about again and again: where it is on the river is looked up once. */
+  gauge(place: LngLat, beside: number): (seconds: number) => number {
+    const near = this.nearest(place, beside);
+    return (seconds) =>
+      near && this.falls.length ? mudIn(near.reach, near.along, this.way, this.falls, seconds) : 0;
   }
 
   /** Before the map is drawn: how muddy each character of a river is, if any is. */

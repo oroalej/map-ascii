@@ -6,7 +6,7 @@
  */
 import { sample } from '../life/random';
 import type { FallenBranch } from '../life/branches';
-import { artStamp, type Stamp } from './stamps';
+import { artStamp, type Art, type Stamp } from './stamps';
 
 export const BRANCH = {
   /** The leaves of a fresh one, in the light and turned from it, and of a dry one; its bark. */
@@ -108,12 +108,15 @@ export const witheredIn = (withered: number) => {
  * It in characters that cover `wide` by `tall` m each, its twigs `angle` radians clockwise from facing
  * right. `withered` (0-1) of its leaves have dried by now, and most of those have gone.
  */
-export function branchStamp(
+export const branchStamp = (...given: Parameters<typeof branchArt>): Stamp =>
+  artStamp(branchArt(...given));
+/** The same as rows of characters. */
+export function branchArt(
   branch: Pick<FallenBranch, 'seed' | 'length' | 'width'>,
   angle: number,
   [wide, tall]: readonly [number, number],
   withered = 0,
-): Stamp {
+): Art {
   const { twigs, leaves } = branchPlan(branch);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const { length, width } = branch;
@@ -202,7 +205,7 @@ export function branchStamp(
       line.forEach((_, col) => {
         if (sample(branch.seed, row * cols + col, 153) < gone) line[col] = marks[row]![col] = ' ';
       });
-  return artStamp(marks.map((line, row) => [line.join(''), roles[row]!.join('')]));
+  return marks.map((line, row) => [line.join(''), roles[row]!.join('')] as const);
 }
 
 /** Two colors mixed, `share` 0-1 of the way to the second. */
