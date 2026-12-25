@@ -85,7 +85,7 @@ export const CRITTER_SHOTS = {
   // A grass cutter: a small two-stroke engine that whines, and sinks each time the line bites into the
   // grass, which goes "shh". It swells in and out, so that one runs into the next.
   trimmer(rand) {
-    const seconds = 2.7;
+    const seconds = 2.45;
     const out = buffer(seconds);
     const whine = between(rand, 118, 128);
     const bites = [0.22, 0.47, 0.72].map((t) => t + between(rand, -0.04, 0.04));

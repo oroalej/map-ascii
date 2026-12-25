@@ -42,7 +42,7 @@ export const CUTTER = {
   /** How often a view is looked over for one, s. */
   looks: 1.5,
   /** Every so many s the engine is heard: its sound lasts a little longer. */
-  hums: 2.3,
+  hums: 2.05,
   /** He stops for a moment every so many m, for so long, s, and wipes his face at some of those. */
   stops: { every: 26, lasts: 3.2 },
   /** Farther out of the view than this he is gone, m. */
