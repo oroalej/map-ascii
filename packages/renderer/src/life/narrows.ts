@@ -58,8 +58,8 @@ export type Narrow = {
   held?: readonly [along: number | undefined, against: number | undefined];
   /**
    * Somebody has a look at whoever's turn it is: each stands at the stop for so long, s, from least to
-   * most, before going in. With more than so many in line behind they are waved through, and so is
-   * whoever has the lights on.
+   * most, before going in. With more than so many in line they are waved through, and so are
+   * those before somebody with the lights on.
    */
   checks?: { seconds: readonly [least: number, most: number]; queue: number };
 };
@@ -1225,7 +1225,7 @@ export class Narrows {
         const held = goes
             ? i === 0 &&
               (beyondFull(p, traffic, way, shape) ||
-                !!(run.placed && lookedAt(run, p, way, traffic.coming[way].length, clock)))
+                !!(run.placed && lookedAt(run, way, traffic.coming[way], clock)))
             : !late || canStop(p),
           // Farther back they stop as well as they can.
           stop = back
@@ -1242,15 +1242,17 @@ export class Narrows {
 }
 
 /**
- * Whether the first of a way still has to stand there to be looked at, with so many in line. Whoever
- * is on the way in by now, or in a hurry, goes on, and so does everyone in a long line.
+ * Whether the first in line of a way still has to stand there to be looked at. Whoever is on the way in
+ * by now goes on, and so does everyone in a long line, or before somebody in a hurry.
  */
-function lookedAt(run: Run, p: Passer, way: number, line: number, clock: number): boolean {
+function lookedAt(run: Run, way: number, line: readonly Passer[], clock: number): boolean {
   const { checks } = run.narrow,
-    { checked, checking } = run;
+    { checked, checking } = run,
+    p = line[0]!;
   if (!checks || checked.has(p.m)) return false;
   const now = checking[way];
-  if (hurries(p.m) || !canStop(p) || (!now && line > checks.queue) || (now && clock >= now.until)) {
+  const done = now ? clock >= now.until : line.length > checks.queue;
+  if (done || !canStop(p) || line.some(({ m }) => hurries(m))) {
     checked.add(p.m);
     checking[way] = undefined;
     return false;

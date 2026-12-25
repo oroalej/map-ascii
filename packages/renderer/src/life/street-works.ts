@@ -1,8 +1,8 @@
 /**
  * What the city itself does on its streets (SPEC.md §4 "Street works"): the garbage round, road
- * repairs, new concrete, new buildings beside them, and the police's checkpoints at night. Only where the city's pack has them, and only in today's
- * city, the last stop of the timeline; without them nothing here runs, and nobody's day is any
- * different.
+ * repairs, new concrete, new buildings beside them, and the police's checkpoints at night. Only where
+ * the city's pack has them, and only in today's city, the last stop of the timeline; without them
+ * nothing here runs, and nobody's day is any different.
  */
 import type { RuntimeStreetWorks } from '@atlas/shared';
 import type { CrewAsphalt } from '../pavement';

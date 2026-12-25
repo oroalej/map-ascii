@@ -66,6 +66,20 @@ describe('a narrow place where somebody has a look at each', () => {
     expect(past.size).toBe(6);
   });
 
+  it('waves everyone through who is in the way of an ambulance', () => {
+    const { past, looked } = through((life) => [
+      driver(life, 'car', -60, 1),
+      driver(life, 'ambulance', -90, 1, 8, {
+        emergency: {
+          ...{ id: 'a', kind: 'ambulance', phase: 'responding', lights: true },
+          ...{ baseSpeedMps: 8, remaining: 0, offscreen: 0, run: 1 },
+        },
+      }),
+    ]);
+    expect(looked.size).toBe(0);
+    expect(past.size).toBe(2);
+  });
+
   it('never holds up an ambulance', () => {
     const { past, looked } = through((life) => [
       driver(life, 'ambulance', -90, 1, 8, {
