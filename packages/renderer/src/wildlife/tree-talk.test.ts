@@ -40,4 +40,8 @@ it('has whoever is in the shade of an old giant enjoy it while the sun is high',
   expect(moodsOf(viewOf(giant, 0.2, { ...noon, sunAltitude: 10, agents })).moods).toEqual([]);
   expect(moodsOf(viewOf(giant, 0.2, { ...noon, agents: [someone(17, 0)] })).moods).toEqual([]);
   expect(moodsOf(viewOf(giant, 0.2, { ...noon, wide: TREE_TALK.far + 0.1, agents })).moods).toEqual([]); // prettier-ignore
+  // Any other tree as wide will do, but not a common one.
+  const [wide, common] = [grown([0, 0, 8, 0]), grown([0, 0, 4, 0])];
+  expect(moodsOf(viewOf(wide, 0.2, { ...noon, agents: [someone(3, 0)] })).moods).toEqual(['shady']);
+  expect(moodsOf(viewOf(common, 0.2, { ...noon, agents: [someone(3, 0)] })).moods).toEqual([]);
 });

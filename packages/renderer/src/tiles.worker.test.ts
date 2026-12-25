@@ -125,6 +125,7 @@ it('extracts drawable sites only when active, while finishing queued supplementa
       undefined,
       undefined,
       true,
+      undefined,
     );
   }
   send({ type: 'residential', key: 'residential/12/1/2', z: 12, x: 1, y: 2 });
@@ -178,6 +179,7 @@ it.each([false, true])(
       undefined,
       undefined,
       true,
+      undefined,
     );
   },
 );
@@ -204,7 +206,7 @@ it('has tiles wait for the quarters, and does without them when they fail', asyn
     send({ type: 'quarters', url: '/test.quarters.json' });
     send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
     await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledOnce());
-    expect(fixtures.geometry.mock.lastCall!.at(-4)).toEqual(given);
+    expect(fixtures.geometry.mock.lastCall!.at(-5)).toEqual(given);
     const told = scope.postMessage.mock.calls.some(
       ([m]) => (m as { type: string }).type === 'quarters',
     );
@@ -237,9 +239,9 @@ it('builds a tile of another year even where the archive has none', async () => 
   expect(fixtures.geometry).toHaveBeenCalledOnce();
   expect(fixtures.geometry.mock.calls[0]![0]).toHaveProperty('history_poi');
   // Its roofs keep to what is known of them.
-  expect(fixtures.geometry.mock.lastCall!.at(-4)).toBe(false);
+  expect(fixtures.geometry.mock.lastCall!.at(-5)).toBe(false);
   // Nobody knows of a lone lamp then.
-  expect(fixtures.geometry.mock.lastCall!.at(-1)).toBe(false);
+  expect(fixtures.geometry.mock.lastCall!.at(-2)).toBe(false);
 });
 
 it('identifies failed drawable and residential requests so their queue slots can be released', async () => {
@@ -330,6 +332,7 @@ it('has old giants today and in the years just before, by the houses of today, a
   send({ type: 'init', url: 'https://fixture.test/map.pmtiles' });
   await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalled());
   send({ type: 'old', old });
+  send({ type: 'planting', planting: { creeks: 0.5, places: {} } });
   send({ type: 'history', history: HISTORY });
   for (const era of [undefined, 2017, 1945]) {
     fixtures.geometry.mockClear();
@@ -338,5 +341,7 @@ it('has old giants today and in the years just before, by the houses of today, a
     const args = fixtures.geometry.mock.lastCall!;
     expect(args[14], `${era}`).toEqual(era === 1945 ? undefined : old);
     expect(args[15], `${era}`).toEqual(era ? {} : undefined);
+    // Its creeks had their trees then too.
+    expect(args[17], `${era}`).toEqual({ creeks: 0.5, ...(era !== 1945 && { places: {} }) });
   }
 });

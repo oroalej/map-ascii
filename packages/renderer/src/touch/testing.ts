@@ -10,12 +10,13 @@ const LETTERS: Record<string, readonly [GroundKind | undefined, RenderClass]> = 
   m: ['bed', 'river_bed'],
   g: ['grass', 'grass'],
   f: ['grass', 'farmland'],
+  o: ['grass', 'trees'],
   '#': ['building', 'building'],
   '.': [undefined, 'road_minor'],
 };
 
 /**
- * Ground from a drawing of it, a letter to a meter: `t`ree, `w`ater, `m`ud, `g`rass, `f`ield, `#` house, `.`
+ * Ground from a drawing of it, a letter to a meter: `t`ree, `w`ater, `m`ud, `g`rass, `f`ield, a w`o`od's clearing, `#` house, `.`
  * street, read from its middle.
  */
 export function patchFrom(rows: readonly string[]): Patch {

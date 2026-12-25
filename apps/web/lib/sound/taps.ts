@@ -320,6 +320,9 @@ export function answer(
       ...(tap.blades > from ? [{ name: 'swish', after: blades, gain } as const] : []),
     ];
   }
+  // The dry leaves on the floor of a wood crackle over the blades.
+  if (tap.kind === 'grass' && tap.leaves)
+    return [{ name: 'swish' }, { name: 'shake', gain: 0.8 * tap.leaves }];
   if (tap.kind === 'crown') {
     // What still sat in a wet tree comes down with its leaves.
     const drops = PATTER.map((after) => ({ name: 'drip', after, gain: 2 }) as const);

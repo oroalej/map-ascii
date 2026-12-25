@@ -476,6 +476,21 @@ describe('the year in a pack', () => {
     for (const wrong of [{ look: 'dome' }, { share: 1.1 }, { source: undefined }])
       expect(parses(with_({ ...giant, ...wrong })), JSON.stringify(wrong)).toBe(false);
   });
+  it('takes a wood’s floor, trees along the creeks, and the trees of a place by kinds it has', () => {
+    const with_ = (more: object) => ({ trees: { ...trees(kind).trees, ...more } });
+    const source = 'Synthetic';
+    expect(parses(with_({ floor: { leaves: months, source } }))).toBe(true);
+    expect(parses(with_({ floor: { leaves: months.slice(1), source } }))).toBe(false);
+    expect(parses(with_({ creeks: { share: 0.8, source } }))).toBe(true);
+    for (const wrong of [{ share: 1.2, source }, { share: 0.8 }])
+      expect(parses(with_({ creeks: wrong })), JSON.stringify(wrong)).toBe(false);
+    const highway = (of: object, more = {}) => with_({ mix: { dome: 1, palm: 1 }, places: { highway: { of, source, ...more } } }); // prettier-ignore
+    expect(parses(highway({ Tree: 0.6, palm: 0.4 }, { planted: 0.5 }))).toBe(true);
+    expect(parses(highway({ Tree: 0.6, palm: 0.5 }))).toBe(false);
+    expect(parses(highway({ Mango: 0.6 }))).toBe(false);
+    expect(parses(highway({ Tree: 0.6 }, { planted: 2 }))).toBe(false);
+    expect(parses(with_({ places: { moon: { of: { Tree: 0.6 }, source } } }))).toBe(false);
+  });
   it('gives palms and conifers no year, which their drawings have no room for', () => {
     const turning = { color: '#e8532a', months };
     const flowers = { ...turning, carpet: 0.5 };
