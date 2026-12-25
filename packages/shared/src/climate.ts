@@ -212,8 +212,11 @@ export type GrassConfig = {
   source: string;
 };
 
-/** How many kinds of tree a city may tell apart: the trees' shader has room for these. */
-export const MOST_TREE_SPECIES = 8;
+/**
+ * How many kinds of tree a city may tell apart, those along its banks and its old ones among them: the
+ * trees' shader has room for these.
+ */
+export const MOST_TREE_SPECIES = 12;
 
 /**
  * One of the trees a look stands for, and its year. The map rarely knows a tree's species, so which
@@ -227,7 +230,13 @@ export type TreeSpecies = {
   share: number;
   /** The share of its trees in flower by month, their color (`#rrggbb`), and how thickly the petals
    * lie on the ground under them, 0–1. */
-  flowers?: { color: string; months: Monthly; carpet: number };
+  flowers?: {
+    color: string;
+    months: Monthly;
+    carpet: number;
+    /** They are no flowers but the fluff of its open pods, which drifts off on the wind. */
+    fluff?: true;
+  };
   /**
    * The share of its leaves on the trees, 0–1; absent means evergreen. Leaves that come back are new:
    * bright, and darker by the week.
@@ -237,6 +246,31 @@ export type TreeSpecies = {
   young?: string;
   /** The share of its leaves that have turned, before they fall, and to what color. */
   turning?: { color: string; months: Monthly };
+  source: string;
+};
+
+/** What a tree does through the year. */
+export type TreeYear = Pick<TreeSpecies, 'name' | 'flowers' | 'leaves' | 'young' | 'turning'>;
+
+/**
+ * How an old giant looks from above: a wide, flat crown with its limbs showing; a dark one of dense
+ * lobes; or a tall one whose limbs stand out like spokes.
+ */
+export const OLD_TREE_LOOKS = ['grand', 'dense', 'lofty'] as const;
+export type OldTreeLook = (typeof OLD_TREE_LOOKS)[number];
+/** The few trees of a city that have grown old and huge, out of those that the map has. */
+export type OldTrees = {
+  /** How many of the places with room for one have one, 0–1. Which trees they are is illustrative. */
+  share: number;
+  /** One kind for each look, with the share of the old trees that it is, 0–1. */
+  kinds: (Omit<TreeSpecies, 'look'> & { look: OldTreeLook })[];
+  /** Whether birds come home to them at dusk by the hundred. */
+  roosts?: { source: string };
+};
+/** When the season's first strong winds take the old leaves off all trees at once, in clouds. */
+export type LeafShowers = {
+  /** How much of it there is in each month, 0–1. */
+  months: Monthly;
   source: string;
 };
 
@@ -289,7 +323,7 @@ export function monthlyAt(values: Monthly, year: number, dayOfYear: number): num
 /** What changes through the city's year, in plain words; nothing in a pack that has no year. */
 export const yearlyThings = (climate: ClimateConfig | undefined): string[] =>
   Object.entries({
-    trees: climate?.trees?.kinds?.length,
+    trees: treeKinds(climate?.trees).length || climate?.trees?.shower,
     grass: climate?.grass,
     rivers: climate?.rivers,
     fields: climate?.crops?.rice,
@@ -313,6 +347,7 @@ const HINT = {
   low: -0.3,
   full: 0.5,
   flying: 0.25,
+  shower: 0.5,
 };
 /** The most kinds of tree one hint names, the fullest first. */
 const MOST_NAMED = 3;
@@ -323,7 +358,7 @@ const plainly = (name: string) => name.replace(/ \(.*\)$/, '');
 const lowered = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 
 /** Kinds of tree in a sentence: "Fire trees, narra and golden shower". */
-const kindNames = (kinds: readonly TreeSpecies[]) =>
+const kindNames = (kinds: readonly TreeYear[]) =>
   listed(
     kinds.slice(0, MOST_NAMED).map(({ name }, i) => {
       const plain = plainly(name).replace(/tree$/, 'trees');
@@ -337,24 +372,28 @@ const kindNames = (kinds: readonly TreeSpecies[]) =>
  */
 export function monthHint(climate: ClimateConfig | undefined, month: number): string | undefined {
   const at = (months: Monthly | undefined, otherwise = 0) => months?.[month - 1] ?? otherwise;
-  const kinds = climate?.trees?.kinds ?? [];
-  const most = (value: (kind: TreeSpecies) => number, from: number) =>
+  const kinds = treeKinds(climate?.trees);
+  const most = (value: (kind: TreeYear) => number, from: number) =>
     kinds.filter((kind) => value(kind) >= from).sort((a, b) => value(b) - value(a));
-  const flowers = most((kind) => at(kind.flowers?.months), HINT.flowers);
+  const blooming = most((kind) => at(kind.flowers?.months), HINT.flowers);
+  const fluff = blooming.filter((kind) => kind.flowers?.fluff);
+  const flowers = blooming.filter((kind) => !kind.flowers?.fluff);
   const turning = most((kind) => at(kind.turning?.months), HINT.turning);
   // A tree in flower is told by its flowers.
   const bare = most((kind) => 1 - at(kind.leaves, 1), 1 - HINT.bare).filter(
-    (kind) => !flowers.includes(kind),
+    (kind) => !blooming.includes(kind),
   );
-  // What came back since the month before last.
+  const old: readonly TreeYear[] = climate?.trees?.old?.kinds ?? [];
+  // What came back since the month before last. The old ones say nothing that the young ones don't.
   const young = most(
     ({ leaves }) => at(leaves, 1) - (leaves?.[(month + 9) % 12] ?? 1),
     HINT.young,
-  ).filter((kind) => !flowers.includes(kind));
+  ).filter((kind) => !blooming.includes(kind) && !old.includes(kind));
   const dry = at(climate?.grass?.dry);
   const river = at(climate?.rivers?.level);
   const told = [
     flowers.length && `${kindNames(flowers)} in flower`,
+    fluff.length && `${kindNames(fluff)} fluff in the air`,
     young.length && `New leaves on ${lowered(kindNames(young))}`,
     turning.length && `${kindNames(turning)} changing color`,
     bare.length && `${kindNames(bare)} mostly bare`,
@@ -363,6 +402,7 @@ export function monthHint(climate: ClimateConfig | undefined, month: number): st
   ].filter(Boolean);
   if (!told.length && kinds.length && climate?.grass) told.push('Trees and grass green');
   if (at(climate?.termites?.months) >= HINT.flying) told.push('Winged termites at the lamps');
+  if (at(climate?.trees?.shower?.months) >= HINT.shower) told.push('Showers of old leaves');
   const wind = windTold(climate, month);
   if (wind) told.push(wind);
   return told.length ? `${told.join('. ')}.` : undefined;
@@ -406,7 +446,7 @@ export type ClimateConfig = {
   /** The mountain that clouds gather on; it needs the city's relief. Absent means none. */
   mountain?: MountainConfig;
   /** Which trees the city grows; absent means the engine's own mix. */
-  trees?: { mix: TreeMix; kinds?: TreeSpecies[]; banks?: BankTrees; source: string };
+  trees?: TreesConfig;
   /** When its grass browns; absent means it is green all year. */
   grass?: GrassConfig;
   /** When its rivers are low and full; absent means they keep to their mapped banks. */
@@ -417,14 +457,34 @@ export type ClimateConfig = {
   termites?: { months: Monthly; source: string };
 };
 
+export type TreesConfig = {
+  mix: TreeMix;
+  kinds?: TreeSpecies[];
+  banks?: BankTrees;
+  old?: OldTrees;
+  shower?: LeafShowers;
+  source: string;
+};
+
 /** What stands in clumps along a city's rivers, where the map has no trees of its own. */
-export type BankTrees = {
-  name: string;
+export type BankTrees = Omit<TreeYear, 'flowers'> & {
   look: 'bamboo';
   /** The share of the banks that has them, 0–1, where nothing else is in their way. */
   share: number;
   source: string;
 };
+
+/**
+ * All the kinds of tree a city tells apart, in the order that everything counts them in: those of its
+ * looks, then what grows along its banks, then its old giants.
+ */
+export const treeKinds = (
+  trees: ClimateConfig['trees'],
+): (TreeYear & { look: TreeLook | BankTrees['look'] | OldTreeLook; share: number })[] => [
+  ...(trees?.kinds ?? []),
+  ...(trees?.banks ? [trees.banks] : []),
+  ...(trees?.old?.kinds ?? []),
+];
 
 /**
  * The climate as a page carries it: what its sources say stays in the pack, out of every visit, and so

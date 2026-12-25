@@ -56,6 +56,7 @@ import { cursorRipplesEnabled, lifePointer, pointLife, selectedIndex } from './p
 import { lookInView, readClasses } from './reads';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { drawStill } from './still';
+import { stepScreens } from './screens';
 import { flooding, stormsHere } from './storm';
 import { gatherPalay, shownFixtures } from './street';
 import { updateSun } from './sun';
@@ -149,6 +150,7 @@ const drawnNow = (
           ? false
           : undefined,
       fire: fire.shining,
+      screens: atlas.screens.all?.lit,
       unpowered: atlas.mains.isDark,
       theme: picture.themeRes,
       lighting,
@@ -206,6 +208,7 @@ const drawOver = (
   const { picture, gl, cells, day, modules, slopes, timeline } = atlas;
   if (!picture.targets || !picture.programs || !picture.themeRes) return;
   const { scene, crowned, lined } = picture.still!;
+  stepScreens(atlas, time);
   const drawn = drawnNow(atlas, now, v, time, weather, playing, told, fresh);
   let printVehicles: (() => void) | undefined;
   asciiPass(gl, picture.programs, scene, picture.targets, {
@@ -263,6 +266,7 @@ const drawOver = (
         atlas.events.festive?.draw(gl, picture.programs!, picture.targets!, all);
         slopes.mountain?.drawUnder(gl, picture.programs!, picture.targets!, all, now);
         modules.drawings!.drawMoving(gl, picture.programs!, picture.targets!, all);
+        atlas.screens.all?.draw(gl, picture.programs!, picture.targets!, all);
         modules.drawings!.tellSplashes(atlas.people.lifeAgents, now, {
           cue: (cue) => atlas.emit('cue', cue),
           feel: atlas.answers.feelAt,

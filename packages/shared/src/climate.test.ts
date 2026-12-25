@@ -440,7 +440,7 @@ describe('the year in a pack', () => {
     expect(parses(trees({ ...kind, flowers: { ...flowers, color: 'red' } }))).toBe(false);
     expect(parses(trees(kind, { ...kind, share: 0.5 }))).toBe(false);
     expect(parses(trees(kind, { ...kind, look: 'palm' }))).toBe(true);
-    expect(parses(trees(...Array.from({ length: 9 }, () => ({ ...kind, share: 0.1 }))))).toBe(
+    expect(parses(trees(...Array.from({ length: 13 }, () => ({ ...kind, share: 0.07 }))))).toBe(
       false,
     );
   });
@@ -463,6 +463,18 @@ describe('the year in a pack', () => {
     expect(parses(along({}))).toBe(true);
     for (const wrong of [{ share: 0 }, { share: 1.2 }, { look: 'dome' }, { source: undefined }])
       expect(parses(along(wrong)), JSON.stringify(wrong)).toBe(false);
+  });
+  it('takes a few old giants, each look once, with a source for each', () => {
+    const giant = { name: 'Old balete', look: 'dense', share: 0.5, source: 'Synthetic' };
+    const with_ = (...kinds: object[]) => ({
+      trees: { ...trees(kind).trees, old: { share: 0.3, kinds } },
+    });
+    const flowers = { color: '#ffffff', months, carpet: 0.1, fluff: true };
+    expect(parses(with_(giant, { ...giant, look: 'lofty', flowers, leaves: months }))).toBe(true);
+    expect(parses(with_(giant, giant))).toBe(false);
+    expect(parses(with_())).toBe(false);
+    for (const wrong of [{ look: 'dome' }, { share: 1.1 }, { source: undefined }])
+      expect(parses(with_({ ...giant, ...wrong })), JSON.stringify(wrong)).toBe(false);
   });
   it('gives palms and conifers no year, which their drawings have no room for', () => {
     const turning = { color: '#e8532a', months };
@@ -522,6 +534,8 @@ describe('the year in words', () => {
   it('lists the things that change, for packs that tell of them', () => {
     expect(yearlyThings(undefined)).toEqual([]);
     expect(yearlyThings({ ...base, ...trees() })).toEqual([]);
+    const shower = { ...trees().trees, shower: { months: months(1), source } };
+    expect(yearlyThings({ ...base, trees: shower })).toEqual(['trees']);
     const crops = rice([{ from: '01-01', stage: 'fallow' }]);
     const rivers = { level: months(0), source };
     const grass = { dry: months(0), source };

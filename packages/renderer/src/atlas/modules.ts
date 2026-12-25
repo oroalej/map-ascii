@@ -10,6 +10,7 @@ import type * as TouchModule from '../touch';
 import { lampsDay } from './day';
 import { loadFire } from './fire';
 import { lifeView } from './people';
+import { loadScreens } from './screens';
 import type { AtlasState } from './state';
 import { loadStorm } from './storm';
 import { loadFields, loadWater, loadWildlife } from './wild';
@@ -75,6 +76,16 @@ export const surfacesShow = (atlas: AtlasState, v: View): boolean => {
           // Whom the pointer holds already stays there.
           people.glide.accept(lifeView(atlas), people.lifePause.time);
           answers.touches = new atlas.modules.touch.Touches();
+          const belfries = atlas.options.cityLife?.sounds?.bells;
+          if (belfries)
+            answers.bells = new atlas.modules.touch.ChurchBells(
+              belfries.places,
+              {
+                angelus: belfries.angelus,
+                worship: atlas.options.cityLife?.schedules?.worship,
+              },
+              answers.feelAt,
+            );
           answers.breaking = new atlas.modules.touch.Breaking();
           holds.hand = new atlas.modules.touch.Hand(holds.handMap);
           answers.gusts = new atlas.modules.touch.RollingGust();
@@ -103,6 +114,7 @@ export const surfacesShow = (atlas: AtlasState, v: View): boolean => {
           loadFire(atlas);
           loadFields(atlas);
           loadWater(atlas);
+          loadScreens(atlas);
         },
         // Offline or a stale deploy: the cells alone still make the map.
         () => (atlas.modules.surfacesLoaded = true),

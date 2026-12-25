@@ -116,6 +116,18 @@ export const POWER_SHOTS = {
     });
     return filter(out, 'low', 2200, 0.6, false);
   },
+  // The tune of an ad on an LED screen: four notes from a small speaker, up on its post.
+  jingle(rand, take) {
+    const out = buffer(1.5);
+    const notes = nth([[0, 4, 7, 12], [7, 4, 9, 12], [0, 7, 5, 9]] as const, take); // prettier-ignore
+    notes.forEach((note, k) => {
+      const f = 523.25 * 2 ** (note / 12);
+      const at = 0.01 + 0.15 * k + between(rand, 0, 0.004);
+      const rings = k === 3 ? 0.9 : 0.3;
+      tone(out, at, rings, f, [0, 0, 0.02, 1, 0.2, 0.45, 1, 0], [1, 0.35, 0.18, 0.08]);
+    });
+    return filter(filter(out, 'low', 3200, 0.6, false), 'high', 320, 0.6, false);
+  },
 } satisfies Record<string, Build>;
 
 export const POWER_LOOPS = {

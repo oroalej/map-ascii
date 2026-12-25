@@ -271,15 +271,16 @@ it('rings the bell of a listed church, and leaves the rest to their facts', () =
   const listed = { rings: () => true, factual: () => true };
   const { touches, reply } = click(listed, church);
   expect(reply).toEqual({ kind: 'bell', feature: church.feature });
-  // Out to one side and then to the other, in the arcs of its first stroke.
+  // From above: on its side to the left and then to the right of its beam, round under it between.
   const [out, down, back] = [0.1, 0.55, 1].map((age) => pictureAt(touches, age));
-  expect(out).toContain(' .-^');
-  expect(down).toContain('/_o_\\');
-  expect(back).toContain('^-.');
-  expect(down).toMatch(/\( +\.\^\. +\)/);
+  expect(out).toContain('o|    #');
+  expect(down).toContain('| |#| |');
+  expect(back).toContain('#    |o');
+  expect(down).toMatch(/\( +\| \|#\| \| +\)/);
+  expect(touches[0]!.bubble).toMatchObject({ mood: 'bell', from: 0.1 });
   // It has room as long as a church is larger than it, and is one character from further away.
-  expect(pictureAt(touches, 0.55, [12, 6], { wide: 2.46, tall: 4.1 })).toContain('/_o_\\');
-  expect(pictureAt(touches, 0.55, [12, 6], { wide: 3.48, tall: 5.8 })).toMatch(/\( +A +\)/);
+  expect(pictureAt(touches, 0.55, [12, 6], { wide: 2.46, tall: 4.1 })).toContain('| |#| |');
+  expect(pictureAt(touches, 0.55, [12, 6], { wide: 3.48, tall: 5.8 })).toMatch(/\( +O +\)/);
   // The roof is cleared all round it.
   for (const age of [0.1, 0.55, 1]) {
     const marks = marksAt(touches, age);

@@ -27,6 +27,12 @@ export const RAIL_CROSSING = {
   warnSeconds: 20,
   /** Closer than this a stop is firm; earlier, whoever can't stop in time goes on (amber). */
   firmSeconds: 6,
+  /**
+   * It blows its horn this many seconds before each, once, but not again within so long: two streets
+   * side by side have one blast.
+   */
+  hornSeconds: 9,
+  hornGap: 8,
   /** Any part of a train this near keeps the crossing closed, m. */
   bodyReach: 6,
   /** A train's path this near a crossing runs over it, m. */
@@ -78,6 +84,8 @@ export type RailCrossing = {
   closed: boolean;
   /** Closed, and past the moment anyone may still run it. */
   firm: boolean;
+  /** The trains that have blown their horns at it since it was last open (train-horns.ts). */
+  blown?: object[] | undefined;
   /** How long its barriers have been on their way down, s; unknown until it has been stepped once. */
   down?: number;
   stops: CrossingStop[];

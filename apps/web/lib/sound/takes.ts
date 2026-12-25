@@ -112,6 +112,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   seedling: 4,
   sickle: 3,
   sweep: 3,
+  // In a tree in flower.
+  bees: 3,
   // Parking lots.
   backBeep: 3,
   carDoor: 3,

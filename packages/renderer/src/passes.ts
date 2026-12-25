@@ -1061,6 +1061,8 @@ export type Weather = {
   mistDetail?: boolean;
   /** The same morning's fog over the fields (drawings/fog.ts), and how far it has crept, m. */
   fog?: number;
+  /** How far the view's middle is in the shadow of the pack's mountain, 0–1 (mountain/horizon.ts). */
+  shaded?: number;
   fogOffset?: readonly [number, number];
   /** Where it lies, for whoever only knows places (life/street-fog.ts); none while there is no fog. */
   fogLies?: FogLies | undefined;

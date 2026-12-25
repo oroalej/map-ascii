@@ -35,6 +35,7 @@ import type { FireReceipt } from './fire-call';
 import type { RepairReceipt } from './line-repair';
 import type { InspectionCommand } from './inspection';
 import type { SignalOffsets } from './signals';
+import type { TrainHorn } from './train-horns';
 import type { RuntimeFolklore } from './folklore-config';
 import type { FolklorePacket } from './folklore';
 import type { LotConfig } from './lots/types';
@@ -83,6 +84,8 @@ export type FrameResult = {
   procession: ProcessionRun | undefined;
   signalClock: number;
   signalOffsets?: SignalOffsets;
+  /** The horns that trains have just blown, in view or not. */
+  horns?: readonly TrainHorn[];
   tapFrame?: number;
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
@@ -226,6 +229,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
   if (start !== undefined) profiler!.add('step', profiler!.time() - start);
   const visibleStart = profiler?.time();
   const agents = world.visible(...input.visible);
+  const horns = world.horns.recent;
   if (visibleStart !== undefined) profiler!.add('visible', profiler!.time() - visibleStart);
   return {
     folklore: world.visibleFolklore(input.visible[0], input.visible[2]),
@@ -234,6 +238,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     procession: world.procession(),
     signalClock: world.signalClock,
     ...(world.signalOffsets && { signalOffsets: world.signalOffsets }),
+    ...(horns && { horns }),
     ...(world.tapSources && { tapFrame: world.tapSources.frame }),
     ...(world.tapReceipts && { tapReceipts: world.tapReceipts }),
     ...(world.holdReceipt && { hold: world.holdReceipt }),

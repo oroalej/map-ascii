@@ -14,10 +14,13 @@ import {
   groundUnder,
   groupsInView,
   type Surroundings,
+  wallsBetween,
 } from '../surroundings';
 import { agentsShown } from './people';
 import { cellDev } from './picture';
+import { shadeHere } from './slopes';
 import { type AtlasState, lifeActive } from './state';
+import { screensSeen } from './screens';
 import { floodHere, waterInReach } from './storm';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
@@ -48,6 +51,7 @@ export class ReadsState {
     below: {},
   });
   underfoot: Surroundings['underfoot'] = () => undefined;
+  wallsTo: Surroundings['wallsTo'] = () => 0;
 
   /** Some of the mist or the fog is in view, as last looked for. */
   mistShows = false;
@@ -97,6 +101,10 @@ export const readClasses = (atlas: AtlasState, now: number) => {
       reads.underfoot = (lng, lat) => {
         const [col, row] = toCell(lng, lat);
         return groundUnder(texels, width, cellMeters, [col - left, row - top]);
+      };
+      reads.wallsTo = (lng, lat) => {
+        const [col, row] = toCell(lng, lat);
+        return wallsBetween(texels, width, cellMeters, [col - left, row - top]);
       };
       const classes = classesIn(tally);
       const key = classes.join(',');
@@ -165,7 +173,7 @@ export const lookInView = (atlas: AtlasState, now: number) => {
     fireflies: answers.fireflies?.shown(now),
     frogs: !!wild.wildlife?.chorus.count,
     runoff: waterInReach(atlas)?.shows(viewBounds(atlas), characterMeters(atlas.camera)),
-    wild: wild.wildlife?.seen,
+    wild: screensSeen(atlas) ? [...(wild.wildlife?.seen ?? []), 'screens'] : wild.wildlife?.seen,
     festive: events.festive?.seen,
     crops: inPast(atlas) ? undefined : wild.fields?.crops(characterMeters(atlas.camera)),
     ages: !!picture.programs?.roads && !inPast(atlas),
@@ -179,9 +187,12 @@ export const lookInView = (atlas: AtlasState, now: number) => {
       cloudSeed: atlas.sky.seed,
       cloudOffset: weather.cloudOffset,
       cloudShadows: 1 - (slopes.mountain?.high(viewBounds(atlas)) ?? 0),
+      shaded: shadeHere(atlas),
       daylight: day.daylight,
     },
     mountainClouds: !!slopes.mountain?.shown(viewBounds(atlas), atlas.camera),
+    mountainShade: !!slopes.mountain?.shades(viewBounds(atlas)),
+    valleyFog: !!slopes.mountain?.foggy(viewBounds(atlas), atlas.camera),
     dry: year.nature.dry,
     streets: !!picture.programs?.roads,
     tiles: cells.crownTiles,

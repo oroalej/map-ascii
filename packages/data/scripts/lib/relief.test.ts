@@ -47,6 +47,10 @@ describe('reliefOf', () => {
     expect(isRelief(relief)).toBe(true);
     expect(reliefAt(relief, 0.95, 0.5)).toBeCloseTo(4750, -1.5);
   });
+  it('takes no finer steps than asked', () => {
+    expect(reliefOf(slope(1000), [0, 0, 1, 1], 10, 20)).toMatchObject({ unit: 20 });
+    expect(reliefOf(slope(8000), [0, 0, 1, 1], 10, 20).unit).toBeGreaterThan(20);
+  });
   it('fails the check of the file when the model is coarser than the cells', () => {
     expect(isRelief(reliefOf(slope(1000), [0, 0, 1, 1], 200))).toBe(false);
   });

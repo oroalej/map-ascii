@@ -9,6 +9,7 @@ import { poking, tapAt } from './clicks';
 import { dropHold, handsOn } from './holds';
 import { lampAt, signalAt } from './mains';
 import { clearHover, clearLifePointer, cursorRipplesEnabled, lifePointer } from './pointer';
+import { screenAt } from './screens';
 import { cloudAt } from './slopes';
 import { type AtlasState, lifeRunning } from './state';
 import { applyCamera, byUser, endRide } from './travel';
@@ -68,6 +69,7 @@ export const listen = (atlas: AtlasState) => {
     poking: (point, pointerType) =>
       poking(atlas, point, performance.now()) ||
       cloudAt(atlas, point) ||
+      screenAt(atlas, point, pointerType) ||
       (!clicks.tapFactual &&
         !!(lampAt(atlas, point, pointerType) || signalAt(atlas, point, pointerType))),
     flick: ({ from, to, speed }) => blow(atlas, { from, to, speed }),

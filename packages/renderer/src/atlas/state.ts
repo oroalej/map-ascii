@@ -50,6 +50,7 @@ import { WildState } from './wild';
 import { StormState } from './storm';
 import { FireState } from './fire';
 import { MainsState } from './mains';
+import { ScreensState } from './screens';
 import { ClicksState } from './clicks';
 import { HoldsState } from './holds';
 import { TravelState } from './travel';
@@ -105,6 +106,8 @@ export class AtlasState {
   readonly fire: FireState;
   /** Streetlights that are switched, traffic lights, and brownouts. */
   readonly mains: MainsState;
+  /** The big LED screens, and the colored light by night. */
+  readonly screens: ScreensState;
   /** Clicks and taps, and who or what they are on. */
   readonly clicks: ClicksState;
   /** A press that stays put: petting, lifting, a brownout or a little cloud. */
@@ -258,6 +261,7 @@ export class AtlasState {
     this.storm = new StormState();
     this.fire = new FireState();
     this.mains = new MainsState(this);
+    this.screens = new ScreensState();
     this.clicks = new ClicksState();
     this.holds = new HoldsState(this);
     this.travel = new TravelState();
@@ -305,8 +309,8 @@ const openTiles = (atlas: AtlasState) => {
     options.cityLife?.seasons?.some((season) => !!season.fireworks) === true,
     !!atlas.day.season?.fireworks && atlas.camera.zoom < FIREWORKS.hideZoom,
     options.cityLife?.seasons?.some((season) => !!(season.candles || season.visitors)) === true,
-    // Which roof is where: at Christmas some have bulbs round them.
-    !!options.cityLife?.folklore || options.cityLife?.seasons?.some((season) => !!season.christmas) === true, // prettier-ignore
+    // Which roof is where: at Christmas some have bulbs round them, and tall ones throw sounds back.
+    !!options.cityLife?.sounds || !!options.cityLife?.folklore || options.cityLife?.seasons?.some((season) => !!season.christmas) === true, // prettier-ignore
     // Where the farmland is: palay dries beside it, and fields/ divides it.
     !!options.climate?.crops?.rice,
     !!options.cityLife?.sounds?.roosters,
@@ -318,6 +322,12 @@ const openTiles = (atlas: AtlasState) => {
   if (options.climate?.rivers) source.setRivers();
   const banked = options.climate?.trees?.banks;
   if (banked) source.setBamboo(banked.share);
+  const old = options.climate?.trees?.old;
+  if (old) {
+    let to = 0;
+    const kinds = old.kinds.map(({ look, share }) => ({ look, to: (to += share) }));
+    source.setOldTrees({ share: old.share, kinds });
+  }
   if (options.unpaved) source.setUnpaved(options.unpaved);
   if (options.quartersUrl) source.setQuarters(new URL(options.quartersUrl, atlas.canvas.ownerDocument.baseURI).href); // prettier-ignore
   return cache;

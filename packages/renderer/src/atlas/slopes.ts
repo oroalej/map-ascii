@@ -1,4 +1,4 @@
-import type { MountainRain, Relief, Silt } from '@atlas/shared';
+import { SPEECH_ZOOM, type MountainRain, type Relief, type Silt } from '@atlas/shared';
 import { isFocused } from '../focus';
 import { cityTime } from '../life/clock';
 import type { MountainClouds } from '../mountain';
@@ -8,6 +8,7 @@ import { eventRun } from './events';
 import type { AtlasState } from './state';
 import { inPast } from './timeline';
 import { groundAt, viewBounds } from './view';
+import type { LngLat } from '../wildlife/scene';
 import { showerChanceAt } from './weather';
 
 /** The pack's mountain: its clouds, its rain, and the mud that this brings down the rivers. */
@@ -104,6 +105,20 @@ export const blowCloud = (atlas: AtlasState, point: readonly [number, number]): 
   atlas.emit('click', { featureId: null, feature: null, point: [...point], lngLat: [lng, lat] });
   return true;
 };
+
+/** A click on the fog that came down from it clears that. From afar nobody is there to answer in its place. */
+export const clearFog = (atlas: AtlasState, ground: LngLat) => {
+  const { mountain } = atlas.slopes;
+  const now = performance.now();
+  if (!mountain || isFocused(atlas.focus) || !mountain.clear(ground, now, atlas.camera)) return;
+  if (atlas.camera.zoom >= SPEECH_ZOOM) return;
+  atlas.answers.touches?.add([mountain.puffed(ground)], now);
+  atlas.emit('interact', { kind: 'cloud', again: 0, rains: false, lng: ground[0], lat: ground[1] });
+};
+
+/** How deep in its morning shadow the middle of the view lies, 0–1. */
+export const shadeHere = ({ camera, slopes }: AtlasState): number =>
+  slopes.mountain?.shaded([camera.lng, camera.lat]) ?? 0;
 
 /** A click on the falls: they say how they do, and open their facts too. */
 export const splashFalls = (atlas: AtlasState, at: [number, number]): boolean => {

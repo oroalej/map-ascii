@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 765 entries: 612 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 309 exchanges), 23 lines for someone who is clicked, 48 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 765 entries: 612 short, fictional ordinary scenes in 18 categories (302 one-speaker utterances and 310 exchanges), 23 lines for someone who is clicked, 48 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -267,6 +267,8 @@ The owner chose six improvements: longer talks, people who answer each other, li
 Two new moods got words: `foggy` (10 lines for people, 9 for drivers) and `lit`, for whoever sees a streetlight come on (10 lines, and 2 for children). Three entries talk about the lamps: `chat-time-lamps-on`, `chat-time-lamps-who` and `chat-time-lamps-home`. They are only said from 18:00 to 18:30 in September to March, when it is dark enough by then for every lamp to be on.
 
 On 2026-12-25 `dazzled` was added, for whoever gets headlights in their eyes (8 lines, and 2 for children), and 8 lines for drivers under a roof who can hardly see in a downpour (`rained`; motorcycles and bicycles had their own).
+
+On 2026-12-25 `bigscreen` was added, for whoever looks up at an LED screen that was clicked, or that plays a tune (8 lines, and 2 for children). "Garo sinehan" (like a movie house) and the loans "sale", "ads", "video" and "TV" are the ones to ask a Naga speaker about.
 
 - All of it is original and fictional. **No native speaker has reviewed it.**
 - There is no conversation about fog, because no condition says that there is any.

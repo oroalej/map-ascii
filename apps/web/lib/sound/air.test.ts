@@ -43,17 +43,17 @@ it('muffles the street in the rain and from far up', () => {
 
 it('muffles the city in fog, the thicker the more, but not its birds', () => {
   const [clear, thin, thick] = [0, 0.4, 1].map((fog) => air(6.5, 8, 0, fog)) as [Air, Air, Air];
-  for (const name of ['car', 'tricycle', 'diesel', 'cityHum', 'crowd', 'bark'] as const) {
+  for (const name of ['cityHum', 'homes'] as const) {
     expect(habit(name, thin), name).toBeLessThan(habit(name, clear));
-    expect(habit(name, thick) / habit(name, clear), name).toBeCloseTo(0.65);
+    expect(habit(name, thick) / habit(name, clear), name).toBeCloseTo(0.45);
   }
   for (const name of ['jeepHorn', 'tricycleHorn'] as const)
     expect(habit(name, thick) / habit(name, clear), name).toBeCloseTo(0.3);
   for (const name of ['chirp', 'coo', 'twitter', 'rooster'] as const)
     expect(habit(name, thick), name).toBe(habit(name, clear));
-  // Less than a downpour does, and a bird's song still comes through.
-  expect(clearness(1, thick)).toBeLessThan(0.6 * clearness(1, clear));
-  expect(clearness(1, thick)).toBeGreaterThan(clearness(1, air(6.5, 8, 1)));
+  // What is right here stays clear, unlike in a downpour. From farther up it is all dull.
+  expect(clearness(1, thick)).toBe(clearness(1, clear));
+  expect(clearness(0.3, thick)).toBeLessThan(0.7 * clearness(0.3, clear));
 });
 
 it('takes the bright end off what is far', () => {

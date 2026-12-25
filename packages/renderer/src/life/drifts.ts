@@ -10,6 +10,8 @@ export const DRIFTS = {
   dry: 0.2,
   /** How bare a tree is once as many lie under it as there can be, 0-1. */
   bare: 0.45,
+  /** How much of that lies under one whose pods are open: its leaves went months before its fluff does. */
+  fluff: 0.3,
   /** Fewer than this are no drift, 0-1. */
   least: 0.1,
   /** How far beyond its crown they lie, m, and how much further the wind takes them. */
@@ -30,8 +32,8 @@ export const DRIFTS = {
 export const driftSeason = ({ dry }: YearNow) => Math.min(1, dry / DRIFTS.dry);
 
 /** How many leaves lie under a tree that has `leaves` of its own left, 0-1. */
-export const driftUnder = (season: number, leaves: number) =>
-  season * Math.min(1, (1 - leaves) / DRIFTS.bare);
+export const driftUnder = (season: number, leaves: number, fluff = false) =>
+  season * Math.min(1, (1 - leaves) / DRIFTS.bare) * (fluff ? DRIFTS.fluff : 1);
 
 const eased = (from: number, to: number, at: number) => {
   const t = Math.min(1, Math.max(0, (at - from) / (to - from)));

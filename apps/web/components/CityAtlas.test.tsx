@@ -99,9 +99,10 @@ it('decodes inline Life and dialogue before the canvas, the server menu and HUD 
   const render = (runtimeGzip: string) =>
     renderToString(createElement(CityAtlas, { ...props, runtimeGzip }));
   const facades = [{ building: 'osm:way/1', sign: 'BANK' }];
-  render(encodeInlineRuntime({ cityLife, dialogue, facades }));
+  const screens = [{ id: 'corner', at: [123.19, 13.62] as const, facing: 90 }];
+  render(encodeInlineRuntime({ cityLife, dialogue, facades, screens }));
   expect(consumers.canvas).toHaveBeenLastCalledWith(
-    expect.objectContaining({ cityLife, dialogue, facades }),
+    expect.objectContaining({ cityLife, dialogue, facades, screens }),
   );
   expect(consumers.menu).toHaveBeenLastCalledWith(
     expect.objectContaining({ dialogue, seasons: cityLife.seasons, streetWorks: cityLife.works }),
@@ -197,7 +198,7 @@ it('loads delayed selected facts before readiness, gates cues/agent tooltips, an
     expect(container.querySelector('[data-lazy=HoverTooltip]')).not.toBeNull();
     expect(container.querySelector('[data-lazy=CueBubbles]')).not.toBeNull();
     expect(container.querySelector('[data-lazy=FollowChip]')).toBeNull();
-    // Farther out only a cloud on the pack's mountain has any.
+    // Farther out only a cloud on the pack's mountain and the fog have any.
     let look: ((view: { seen: string[] }) => void) | undefined;
     const atlas = {
       on: (event: string, told: typeof look) => {
@@ -210,8 +211,10 @@ it('loads delayed selected facts before readiness, gates cues/agent tooltips, an
       useAtlasInstance.setState({ atlas });
     });
     expect(container.querySelector('[data-lazy=CueBubbles]')).toBeNull();
-    act(() => look!({ seen: ['mountain-clouds'] }));
-    expect(container.querySelector('[data-lazy=CueBubbles]')).not.toBeNull();
+    for (const one of ['mountain-clouds', 'valley-fog']) {
+      act(() => look!({ seen: [one] }));
+      expect(container.querySelector('[data-lazy=CueBubbles]')).not.toBeNull();
+    }
     act(() => look!({ seen: ['clouds'] }));
     expect(container.querySelector('[data-lazy=CueBubbles]')).toBeNull();
     act(() => useUiStore.setState({ following: { label: 'Person (simulated)' } }));
