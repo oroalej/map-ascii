@@ -1,4 +1,11 @@
-import { emojiGlyph, Fresh, type MoodWords, type SpokenLine, type Voices } from '@atlas/shared';
+import {
+  emojiGlyph,
+  Fresh,
+  THINGS_MOODS,
+  type MoodWords,
+  type SpokenLine,
+  type Voices,
+} from '@atlas/shared';
 import type { EmojiInView, SpeechInView } from '@atlas/renderer';
 
 /** What a bubble says: words, an emoji, or both. */
@@ -9,8 +16,8 @@ export const VOICE = {
   words: 0.5,
   asked: 0.7,
   /**
-   * Whoever answers somebody else, a driver who calls out where they go, and a cloud that was blown
-   * open mostly say it.
+   * Whoever answers somebody else, a driver who calls out where they go, a cloud that was blown open
+   * and the water mostly say it.
    */
   told: 0.85,
   /** How often somebody who is like something in particular has words of their own for it. */
@@ -57,7 +64,7 @@ export class Voice {
     const glyphs = voices?.own[subject]?.[mood] ?? voices?.emoji[mood];
     const move = voices?.moves[mood];
     const said: Said = move ? { move } : {};
-    const told = cue.to || cue.bound || cue.says || subject === 'cloud';
+    const told = cue.to || cue.bound || cue.says || !!THINGS_MOODS[subject];
     const chance = told ? VOICE.told : cue.poke ? VOICE.asked : VOICE.words;
     if (spoken && !cue.wordless && this.random() < chance) {
       const line = this.pickLine(this.wordsOf(cue));

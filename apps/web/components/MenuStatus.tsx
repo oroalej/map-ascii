@@ -10,7 +10,7 @@ import { useMountainRain } from '@/state/weather';
 import { EventStatus } from './EventStatus';
 import { RAIN_LABELS, TIME_LABELS, type MenuPanelProps } from './MenuPanel';
 import { MONTHS, useMonthly } from './MonthControl';
-import { goToRiver, RAINS, useAtRiver, type River } from './MountainRow';
+import { goToWater, RAINS, useAtRiver, type River } from './MountainRow';
 import styles from './MapMenu.module.css';
 
 type StatusProps = Pick<MenuPanelProps, 'seasons' | 'climate' | 'streetWorks'>;
@@ -80,7 +80,7 @@ function RisingRiver({ river }: { river: River }) {
   return (
     <div className={styles.status} ref={ref}>
       <p role="status">{RAINS.rising(river.name.en!)}</p>
-      <button type="button" className={styles.button} onClick={() => goToRiver(river)}>
+      <button type="button" className={styles.button} onClick={() => goToWater(river)}>
         See the river
       </button>
     </div>

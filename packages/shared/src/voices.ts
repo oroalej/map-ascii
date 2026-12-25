@@ -7,7 +7,13 @@
 import { z } from 'zod';
 import { VEHICLE_TYPES, type VehicleType } from './constants';
 import type { DialogueCatalog } from './dialogue';
-import { EMOJI_MOODS, EMOJI_SUBJECTS, type EmojiMood, type EmojiSubject } from './emoji';
+import {
+  EMOJI_MOODS,
+  EMOJI_SUBJECTS,
+  THINGS_MOODS,
+  type EmojiMood,
+  type EmojiSubject,
+} from './emoji';
 import { EMOJI_MOVES, EMOJI_VARIANTS, flairOf, OWN_VARIANTS } from './emoji-variants';
 import { localizedText, Source } from './schemas';
 import { TRAITS, type Trait } from './traits';
@@ -73,9 +79,13 @@ export function moodWords(languages?: readonly string[]) {
             })
             .refine(
               ({ moods, subjects }) =>
-                !subjects.includes('cloud') ||
-                (subjects.length === 1 && moods.every((m) => m === 'cloudy' || m === 'raining')),
-              { message: 'a cloud has words of its own, and is only cloudy or raining' },
+                subjects.every((subject) => {
+                  const own = THINGS_MOODS[subject];
+                  return (
+                    !own || (subjects.length === 1 && moods.every((mood) => own.includes(mood)))
+                  );
+                }),
+              { message: 'a cloud and water have words of their own, and only their own moods' },
             )
             .refine((set) => !set.rides || set.subjects.every((s) => s === 'driver'), {
               message: 'only drivers have a ride',

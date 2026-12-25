@@ -7,6 +7,7 @@
 import { utilitySeed, type MountainRain } from '@atlas/shared';
 import { RIVER_STEP } from '../life/river-look';
 import { hashed, ramp } from '../life/sky';
+import type { Fall } from '../silt/flow';
 
 /** Seconds since the start of a spell. A real one takes hours, which nobody would wait for. */
 export const SPELL = {
@@ -85,6 +86,8 @@ export class Spells {
   private stormSince: number | undefined;
   /** The start of the last one that has begun by itself. */
   private own: number | undefined;
+  /** When it rains, and lately did, for the mud in the rivers (silt/). */
+  falls: Fall[] = [];
 
   /** The visitor asks for one. */
   ask(seconds: number) {
@@ -105,9 +108,11 @@ export class Spells {
     if (own === undefined && this.own !== undefined) this.starts.push(this.own);
     this.own = own !== undefined && own <= seconds ? own : undefined;
     this.starts = this.starts.filter((start) => seconds - start < LENGTH);
-    const all = [...this.starts, own, storm === undefined ? undefined : held(storm)];
-    return all
-      .filter((start) => start !== undefined)
+    const known = [...this.starts, own].filter((start) => start !== undefined);
+    const { falls, stops } = SPELL;
+    this.falls = known.map((start) => ({ from: start + falls[0], until: start + stops[1] }));
+    if (storm !== undefined) this.falls.push({ from: storm + falls[0], until: Infinity });
+    return [...known, ...(storm === undefined ? [] : [held(storm)])]
       .sort((a, b) => a - b)
       .map((start) => spellAt(seconds - start))
       .reduce(

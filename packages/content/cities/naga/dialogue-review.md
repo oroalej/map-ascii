@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 741 entries: 601 short, fictional ordinary scenes in 18 categories (297 one-speaker utterances and 304 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works, 7 for a storm, 2 for the storm drains, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 749 entries: 609 short, fictional ordinary scenes in 18 categories (301 one-speaker utterances and 308 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works, 7 for a storm, 2 for the storm drains, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -249,6 +249,19 @@ Four weather scenes, 14 wordings in all, for a drizzle (`weather-drizzle-only`, 
 - What the mountain or the color of the river has to be seen for is only said from 06:00 to 18:00 and out of the rain (`weather: daylight`). Short words know no hours: "Garo tsokolate!" can also come up at night, under the streetlights.
 - What is said of a river that goes down is only said once it is most of the way there; until then people still call it high.
 
+## Muddy rivers and Malabsay Falls (2026-12-24)
+
+Two more entries go with the rain on Isarog, for people beside a brown river: `weather-mountain-rain-river-still-brown` and `weather-mountain-rain-river-soil`. Four sets of short words are the water's own: Malabsay Falls when they trickle, splash and roar, and a muddy river that is clicked. They are original and fictional. No native speaker has seen them.
+
+- The falls ask people to stay back while they roar, as the park does on rainy days. Nothing speaks of an accident, and "baha" (flood) is not used.
+- To ask a Naga speaker:
+  - "maklaro giraray" for water that will clear up again;
+  - "Daga iyan" for the soil in the water;
+  - "Dikit na sana an tubig ko..." from falls that have little left;
+  - "Kalipot an tubig ko!" and "Makusog na an tubig ko!", as with "Kalipot digdi!" and "Makusog an uran" above;
+  - "Harayo nguna, ha!" to tell people to keep away for now.
+- "SHAAAAA!", "Bruuushhh!", "Swiiish...", "Plip... plop..." and "Blub... blub..." are made up.
+
 ## Street works and trains (2026-12-24)
 
 Eight one-speaker lines, one for each moment that has any (`conditions.works`), each with three to five other wordings (`also`). All are original compositions from attested words, not quotations, and **no native speaker has checked them**. The dictionary entries (Mintz, 1971) were read on their own Manifold pages, which each line links to.
@@ -319,3 +332,10 @@ Two one-speaker utterances with their other wordings, ten in all, for the storm 
 
 - All of it is original and fictional, and uses words that are in the catalog already. No word for a drain or a gutter was found in a source, so the lines speak of leaves and water only. `nakakaagi` and `makakaagi` are formed from `agi` as `nakaagi` is.
 - **No native speaker has checked these lines.** First to ask about: "nag-aagi" for water that runs off, and "Halion ta" for "let's take them away".
+
+## By the river at night, in the wind and in the rain (2026-12-25)
+
+Six entries for whoever is at the river: two about the lights in the water (from 18:30 to 05:00), three about the bamboo (in a breeze, in a strong wind, and somebody it scares at night) and one from a shelter about the rain on the water.
+
+- All of it is original and fictional. It keeps to words that the catalog already had, but for "kawayan" (bamboo). No Naga speaker has read it.
+- The bamboo lines are said at any river bank, also where the map has no clump close by.

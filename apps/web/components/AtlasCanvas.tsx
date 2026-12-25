@@ -10,7 +10,7 @@ import {
   type TrafficMix,
 } from '@atlas/shared';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { isCityEmergency, isCityRelief, isCityRunoff } from '@/lib/guards';
+import { isCityEmergency, isCityRelief, isCityRunoff, isCitySilt } from '@/lib/guards';
 import {
   cropDateRequested,
   fullUniformsRequested,
@@ -64,6 +64,7 @@ const cellSchedule = (small: boolean): CellSchedule =>
 
 const loadEmergency = cityJson('emergency', isCityEmergency);
 const loadRelief = cityJson('relief', isCityRelief);
+const loadSilt = cityJson('silt', isCitySilt);
 /** Asked for by the renderer in the first hard rain. */
 const loadRunoff = cityJson('runoff', isCityRunoff);
 
@@ -122,6 +123,7 @@ export function AtlasCanvas({
     }
   }, [meta, metaState.status, supported, slug]);
   const hasMountain = climate?.mountain !== undefined;
+  const rainsThere = climate?.mountain?.rain !== undefined;
   useEffect(() => {
     if (!atlasInstance) return;
     let cancelled = false;
@@ -164,13 +166,24 @@ export function AtlasCanvas({
             .catch(() => {});
         })
       : undefined;
+    // And without this one the rivers rise after rain up there, but stay clear.
+    const offSilt = rainsThere
+      ? scheduleAutomaticJson(slug, 'silt', () => {
+          void loadSilt(slug)
+            .then((silt) => {
+              if (current()) atlasInstance.setSilt(silt);
+            })
+            .catch(() => {});
+        })
+      : undefined;
     return () => {
       cancelled = true;
       offProcessions();
       offEmergency();
       offRelief?.();
+      offSilt?.();
     };
-  }, [slug, atlasInstance, cityLife, hasMountain]);
+  }, [slug, atlasInstance, cityLife, hasMountain, rainsThere]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

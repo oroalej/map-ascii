@@ -131,7 +131,7 @@ function sheetOf(gl: GL, programs: Programs): WebGLTexture {
 
 const nobodies = new WeakMap<Programs, WebGLTexture>();
 /** No homes to tell of (drawings/homes.ts): all windows go by their class. */
-function nobodyOf(gl: GL, programs: Programs): WebGLTexture {
+export function nobodyOf(gl: GL, programs: Programs): WebGLTexture {
   let nobody = nobodies.get(programs);
   if (!nobody) nobodies.set(programs, (nobody = createTexture(gl, gl.RGBA8, gl.RGBA, 1, 1)));
   return nobody;

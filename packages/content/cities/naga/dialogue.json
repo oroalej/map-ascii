@@ -14573,6 +14573,77 @@
       "delivery": "utterance"
     },
     {
+      "id": "weather-mountain-rain-river-still-brown",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo tsokolate pa an salog.",
+          "en": "The river still looks like chocolate.",
+          "fil": "Parang tsokolate pa ang ilog."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Halat sana, maklaro giraray iyan.",
+            "en": "Just wait, it will clear up again.",
+            "fil": "Hintay lang, lilinaw ulit 'yan."
+          },
+          {
+            "bcl": "Dai pa mahiling an mga sira!",
+            "en": "You can't see the fish yet!",
+            "fil": "Hindi pa makita ang mga isda!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "weather": "daylight",
+        "mountainRain": ["sinking"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-river-soil",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Tano ta garo kape an salog?",
+          "en": "Why does the river look like coffee?",
+          "fil": "Bakit parang kape ang ilog?"
+        },
+        {
+          "bcl": "Daga iyan, hali sa bukid.",
+          "en": "That's soil, from the mountain.",
+          "fil": "Lupa 'yan, galing sa bundok."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "anchor": "river",
+        "weather": "daylight",
+        "mountainRain": ["rising", "high", "sinking"]
+      },
+      "delivery": "exchange"
+    },
+    {
       "id": "weather-mountain-rain-river-boat",
       "kind": "talk",
       "lines": [
@@ -27824,6 +27895,209 @@
       "speakers": [0, 1],
       "conditions": {
         "anchor": "river"
+      }
+    },
+    {
+      "id": "look-river-lights-in-the-water",
+      "kind": "look",
+      "lines": [
+        {
+          "bcl": "Hilinga, yaon sa tubig an mga ilaw!",
+          "en": "Look, the lights are in the water!",
+          "fil": "Tingnan mo, nasa tubig ang mga ilaw!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An mga ilaw sa salog, garo bituon.",
+            "en": "The lights in the river are like stars.",
+            "fil": "Ang mga ilaw sa ilog, parang bituin."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "place-reaction",
+      "delivery": "utterance",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "hours": [1110, 300]
+      }
+    },
+    {
+      "id": "talk-river-so-many-lights",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Dakul an ilaw sa salog ngunyang banggi.",
+          "en": "There are many lights in the river tonight.",
+          "fil": "Maraming ilaw sa ilog ngayong gabi."
+        },
+        {
+          "bcl": "Iyo, magayon hilingon.",
+          "en": "Yes, it's nice to look at.",
+          "fil": "Oo, magandang tingnan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Magayon an salog kun banggi, ano?",
+            "en": "The river is lovely at night, isn't it?",
+            "fil": "Maganda ang ilog kapag gabi, ano?"
+          }
+        ],
+        []
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "place-reaction",
+      "delivery": "exchange",
+      "speakers": [0, 1],
+      "conditions": {
+        "anchor": "river",
+        "hours": [1110, 300]
+      }
+    },
+    {
+      "id": "look-river-bamboo-breeze",
+      "kind": "look",
+      "lines": [
+        {
+          "bcl": "Presko digdi, may kawayan.",
+          "en": "It's cool here, there's bamboo.",
+          "fil": "Presko rito, may kawayan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kasiram kan duros digdi sa may kawayan.",
+            "en": "The breeze is so nice here by the bamboo.",
+            "fil": "Ang sarap ng hangin dito sa may kawayan."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "place-reaction",
+      "delivery": "utterance",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "weather": "breeze"
+      }
+    },
+    {
+      "id": "talk-river-hear-the-bamboo",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nadangog mo an kawayan?",
+          "en": "Did you hear the bamboo?",
+          "fil": "Narinig mo ang kawayan?"
+        },
+        {
+          "bcl": "Iyo, makusog an duros.",
+          "en": "Yes, the wind is strong.",
+          "fil": "Oo, malakas ang hangin."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "place-reaction",
+      "delivery": "exchange",
+      "speakers": [0, 1],
+      "conditions": {
+        "anchor": "river",
+        "weather": "gust"
+      }
+    },
+    {
+      "id": "talk-river-only-the-bamboo",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Ano idto? May nadangog ako!",
+          "en": "What was that? I heard something!",
+          "fil": "Ano 'yon? May narinig ako!"
+        },
+        {
+          "bcl": "Kawayan sana idto. Dai ka matakot.",
+          "en": "That was only the bamboo. Don't be scared.",
+          "fil": "Kawayan lang 'yon. Huwag kang matakot."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "place-reaction",
+      "delivery": "exchange",
+      "speakers": [0, 1],
+      "conditions": {
+        "anchor": "river",
+        "weather": "breeze",
+        "hours": [1110, 300]
+      }
+    },
+    {
+      "id": "weather-rain-on-the-river",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Magayon hilingon an uran sa salog.",
+          "en": "The rain on the river is nice to look at.",
+          "fil": "Magandang tingnan ang ulan sa ilog."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hilinga an uran sa tubig!",
+            "en": "Look at the rain on the water!",
+            "fil": "Tingnan mo ang ulan sa tubig!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "delivery": "utterance",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "weather": "rain"
       }
     },
     {

@@ -78,8 +78,8 @@ export function useAtRiver({ view }: River): boolean {
   });
 }
 
-/** Fly to the river in the city, which the rain on the mountain raises. */
-export function goToRiver({ view }: River) {
+/** Fly to a place that the water from the mountain comes by: its falls, or a river. */
+export function goToWater({ view }: Pick<River, 'view'>) {
   // A tour waits, as it does for a place that was searched for.
   tourControls.grab();
   timelineControls.toPresent();
@@ -144,7 +144,7 @@ function RainButton({
       }
       onClick={(event) => {
         if (off) return;
-        if (rains) goToRiver(river);
+        if (rains) goToWater(river);
         else {
           goThere(event);
           useAtlasInstance.getState().atlas?.rainOnMountain();
@@ -157,9 +157,38 @@ function RainButton({
   );
 }
 
+/** While the river in the city carries the mountain's mud. */
+const MUDDY: readonly MountainRain[] = ['rising', 'high', 'sinking'];
+
+function WaterButton({
+  place,
+  title,
+  onLeave,
+  children,
+}: {
+  place: Pick<River, 'view'>;
+  title: string;
+  onLeave: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={styles.action}
+      title={title}
+      onClick={() => {
+        goToWater(place);
+        onLeave();
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 /**
- * The mountain that makes its own clouds: what they do now, the way there, and for a pack with
- * `climate.mountain.rain` the rain on its slopes.
+ * The mountain that makes its own clouds: what they do now, the way there, the way to its falls, and
+ * for a pack with `climate.mountain.rain` the rain on its slopes and what comes of it.
  */
 export function MountainRow({
   mountain,
@@ -179,7 +208,8 @@ export function MountainRow({
   const clouds = useCloudNote(mountain, climate, timezone, storm);
   const rain = useMountainRain();
   const never = useNoRain();
-  const river = mountain.rain?.river;
+  const { river, meets } = mountain.rain ?? {};
+  const { falls = [] } = mountain;
   const place = mountainEntry(mountain);
   const goThere = (event: MouseEvent) =>
     goToEntry(place, event.detail === 0 ? 'keyboard' : 'pointer');
@@ -205,6 +235,25 @@ export function MountainRow({
           Go there
         </button>
         {river && <RainButton {...{ river, rain, storm, never, goThere }} onLeave={makeWay} />}
+        {falls.map((fall) => (
+          <WaterButton
+            key={fall.name.en}
+            place={fall}
+            title={`Fly to ${fall.name.en}: little water in the dry months, a roar after rain up there`}
+            onLeave={makeWay}
+          >
+            {falls.length > 1 ? `See ${fall.name.en}` : 'See the falls'}
+          </WaterButton>
+        ))}
+        {river && meets && rain && MUDDY.includes(rain) && (
+          <WaterButton
+            place={meets}
+            title={`Fly to where the brown ${river.name.en} runs into the ${meets.name.en}`}
+            onLeave={makeWay}
+          >
+            See the rivers mix
+          </WaterButton>
+        )}
         <p id={noteId} className={`${styles.note} ${styles.steady}`}>
           {river && rain ? RAINS[rain](river.name.en!) : clouds}
           {/* Touch screens don't show the button's title. */}

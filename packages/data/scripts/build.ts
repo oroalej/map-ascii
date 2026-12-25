@@ -11,6 +11,7 @@ import { step as processions } from './07-processions';
 import { step as emergency } from './08-emergency';
 import { step as relief } from './09-relief';
 import { step as runoff } from './10-runoff';
+import { step as silt } from './11-silt';
 import { cityContext } from './step';
 
 const steps = [
@@ -24,6 +25,7 @@ const steps = [
   emergency,
   relief,
   runoff,
+  silt,
 ];
 
 const usage = `Usage: pnpm data:build [-- --city <slug>] [--offline | --refresh] [--from <step>]

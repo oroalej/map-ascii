@@ -117,6 +117,7 @@ import {
 } from './road-lines';
 import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } from './banks';
 import { tileMarks } from './tile-marks';
+import { bankClumps, CLUMPS } from './bank-trees';
 import { plantedSeed } from './groves';
 import { isHome } from './homes';
 import { GlowBuilder, litBy, Lit } from './glow';
@@ -855,6 +856,60 @@ const standing = (features: readonly TileFeature[]) =>
     )
     .map(({ rings }) => rings);
 
+/** The layer of what no tile has: the bamboo along the rivers. */
+const PLANTED = 'planted';
+/** Where nobody would let bamboo grow, besides under a roof. */
+const KEPT: ReadonlySet<string> = new Set(['paving', 'parking', 'pitch', 'pool', 'playground']);
+/** The bamboo along a tile's rivers, as trees that it might have had. */
+function bamboosIn(
+  features: readonly TileFeature[],
+  share: number,
+  tile: TileAddress,
+  unitMeters: number,
+): TileFeature[] {
+  const city = features.filter(({ feature }) => feature.properties.region !== true);
+  const of = (is: (className: string, type: number) => boolean) =>
+    city.filter(({ feature }) => is(String(feature.properties.class), feature.type));
+  const halfOf = ({ feature }: TileFeature) => Number(feature.properties.width ?? 0) / 2;
+  const lines = of((className, type) => type === 2 && className === 'water_river');
+  const wet = of((className, type) => type === 3 && className.startsWith('water_')).map(
+    ({ rings }) => rings,
+  );
+  const rivers = wet.filter((rings) =>
+    lines.some((line) => line.rings.some((points) => points.some((p) => insidePolygon(rings, p)))),
+  );
+  const { house, street } = CLUMPS;
+  const clumps = bankClumps(
+    rivers.flat().map((line) => ({ line, half: 0 })),
+    {
+      wet,
+      taken: of((className, type) => type === 3 && KEPT.has(className)).map(({ rings }) => rings),
+      blocks: [
+        ...standing(features).flatMap((rings) =>
+          rings.map((line) => ({ line, keeps: house, half: 0 })),
+        ),
+        ...of((className, type) => type === 2 && /^(road|rail)/.test(className)).flatMap((one) =>
+          one.rings.map((line) => ({ line, keeps: street, half: halfOf(one) / unitMeters })),
+        ),
+      ],
+    },
+    share,
+    tile,
+    unitMeters,
+  );
+  return clumps.map(({ x, y, radius, high }) => {
+    const properties = {
+      id: `bamboo:${tile.x * EXTENT + Math.round(x)}/${tile.y * EXTENT + Math.round(y)}`,
+      class: 'tree',
+      variant: 'bamboo',
+      crown: 2 * radius * unitMeters,
+      height: high,
+    };
+    const rings = [[{ x, y }]];
+    return { feature: { type: 1, properties, loadGeometry: () => rings }, rings };
+  });
+}
+
 /** Where it is quiet in a tile (raster/shore-trees.ts). */
 const quietIn = (features: readonly TileFeature[], unitMeters: number) =>
   quietPlaces(
@@ -1029,6 +1084,8 @@ export function buildTileGeometry(
   lawns = false,
   /** Whether cars come and go at the city's parking lots (`life.parking`): what they need to know. */
   parking = false,
+  /** The share of its rivers' banks that has bamboo (raster/bank-trees.ts). */
+  bamboo = 0,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1119,9 +1176,13 @@ export function buildTileGeometry(
   const rivers: River[] = [];
   let brooks = false;
 
-  for (const [name, layer] of Object.entries(layers)) {
+  const bamboos = finest && bamboo > 0 && unitMeters;
+  read.set(PLANTED, bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : []);
+
+  for (const name of [...Object.keys(layers), PLANTED]) {
+    const layer = layers[name];
     if (name === 'seasons') {
-      if (tile && tile.z === maxZoom)
+      if (layer && finest)
         for (let i = 0; i < layer.length; i++) {
           const raw = layer.feature(i).properties.seasonal;
           if (typeof raw === 'string') rawSeasonal.push(raw);
@@ -1129,7 +1190,7 @@ export function buildTileGeometry(
       continue;
     }
     if (name === 'utilities') {
-      if (tile && tile.z === maxZoom)
+      if (layer && finest)
         for (let i = 0; i < layer.length; i++) {
           const record = parseUtilityRecord(layer.feature(i).properties.utility);
           if (record) utilities.push(record);

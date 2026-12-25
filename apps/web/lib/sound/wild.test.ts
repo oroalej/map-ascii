@@ -225,11 +225,11 @@ describe('the river and the plaza', () => {
   });
 
   it('have a sound of their own each, none of them as loud as when it is clicked', () => {
-    const heard = (['flop', 'snort', 'net', 'haul', 'fish', 'grain', 'coo'] as const).map((kind) =>
-      new Cues().hear(scene({ zoom: 20 }), at(0, 1, kind), 0)!,
-    );
+    const heard = (
+      ['flop', 'snort', 'net', 'haul', 'fish', 'grain', 'coo', 'lap', 'creak'] as const
+    ).map((kind) => new Cues().hear(scene({ zoom: 20 }), at(0, 1, kind), 0)!);
     expect(names(heard)).toEqual([
-      ...['wallow', 'snort', 'castNet', 'haul', 'plop', 'grains', 'coo'],
+      ...['wallow', 'snort', 'castNet', 'haul', 'plop', 'grains', 'coo', 'lap', 'bamboo'],
     ]);
     for (const { name, rate, level } of heard) {
       expect(level.gain, name).toBeLessThanOrEqual(SHOT_GAIN[name]);
@@ -261,6 +261,29 @@ describe('the river and the plaza', () => {
     expect(other.hear(s, at(80, 1, 'coo'), 0)).toBeUndefined();
     expect(other.hear(s, at(0, 2, 'coo'), 0)).toBeDefined();
     expect(other.hear(s, at(0, 2, 'grain'), 0.1)).toBeDefined();
+  });
+
+  it('lap at the banks one wave at a time, however many boats go by', () => {
+    const cues = new Cues();
+    const s = scene({ zoom: 20 });
+    const laps = (now: number) =>
+      [-20, 0, 20].map((east) => cues.hear(s, at(east, east, 'lap'), now)).filter(Boolean).length;
+    expect([0, 0.5, 2, 3.5, 4.5, 6, 9].map(laps)).toEqual([1, 0, 0, 0, 1, 0, 1]);
+    // From the bank beside them, softer than a net that lands there.
+    const from = (east: number, kind: WildCue['kind']) => new Cues().hear(s, at(east, 1, kind), 0);
+    expect(from(30, 'lap')!.level.gain).toBeLessThan(from(0, 'lap')!.level.gain);
+    for (const east of [0, 25, 50])
+      expect(from(east, 'lap')!.level.gain).toBeLessThan(from(east, 'net')!.level.gain);
+    expect(from(75, 'lap')).toBeUndefined();
+  });
+
+  it('creak one clump of bamboo after the other as a gust goes along the bank', () => {
+    const cues = new Cues();
+    const s = scene({ zoom: 20 });
+    const creaks = [0, 1, 2, 3, 4, 5, 6].filter((now) =>
+      cues.hear(s, at(4 * now, now, 'creak'), now),
+    );
+    expect(creaks).toEqual([0, 3, 6]);
   });
 });
 

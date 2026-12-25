@@ -21,7 +21,7 @@ import { BANKS, mistGlsl } from '../../life/mist';
 import { patchGlsl } from '../../life/patches';
 import { PALAY_STRIP } from '../../life/palay';
 import { DROPS, LEAPS, RINGS, ringGlsl } from '../../life/rings';
-import { BED_RISE_M, BROOK_GRAVEL, RiverPart, siltGlsl } from '../../life/river-look';
+import { BED_RISE_M, BROOK_GRAVEL, RiverPart, muddyGlsl, siltGlsl } from '../../life/river-look';
 import { skyNoiseGlsl } from '../../life/sky';
 import { DRIES, strawGlsl } from '../../life/year';
 import { BAY } from '../../raster/lot-bays';
@@ -228,10 +228,11 @@ export const groundFragment = letters(
 uniform float u_time;
 uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
 uniform float u_wet;
+uniform float u_mirrors;       // 0-1: less where the lamps' light and the rain on the water are drawn over this (river/)
 uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${miryGlsl}${siltGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}
+${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}
 // Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
@@ -394,8 +395,8 @@ bool ashore(vec2 at) {
     madeAt(at + y) == ${Ground.water} || madeAt(at - y) == ${Ground.water};
 }
 // Whether a lamp near by lies in the water here: broken into streaks, that shimmer in their turn.
-bool mirrored(ivec2 at) {
-  float lamp = u_lamps * smoothstep(0.18, 0.4, light) * smoothstep(0.55, 1.2, seen.r / max(seen.b, 0.02));
+bool mirrored(ivec2 at, float share) {
+  float lamp = share * u_lamps * smoothstep(0.18, 0.4, light) * smoothstep(0.55, 1.2, seen.r / max(seen.b, 0.02));
   ivec2 streak = ivec2(at.x >> 1, at.y);
   int turn = int(floor(u_time * 0.6 + float(cellHash(streak) & 255u) / 256.0));
   return float(cellHash(streak + turn * ivec2(7919, 104729)) & 255u) / 255.0 < 0.7 * lamp;
@@ -498,6 +499,7 @@ void main() {
   if (u_rain > 0.0) {
     float shower = showerAt(mid), rain = max(u_rain, shower) * open;
     light *= 1.0 - 0.25 * shower;
+    if (water) rain *= u_mirrors;
     if (rain > 0.001 && (water || paved || flood > 0.0)) {
       // A drop opens its ring on water, and only splashes on a street.
       vec3 drop = dropAt(at, rain);
@@ -525,9 +527,14 @@ void main() {
   } else if (made == ${Ground.water}) {
     // Under a gust the waves crowd together, choppy and dark: a cat's paw.
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);
-    float turned = riverAt(mid) && silty(at, u_riverTone.a) ? 0.85 : 0.0;
-    glyph = rough > 0.55 && dice < 0.5 ? '^' : run < 0.28 + rough ? '~' : run < 0.75 ? '-' : ' ';
-    ink = mix(clear(mix(mix(vec3(0.2, 0.62, 1.0), own, 0.35), u_riverTone.rgb, turned)) * (glyph == '-' ? 0.7 : 1.1), mix(vec3(0.1, 0.45, 0.95), 0.75 * u_riverTone.rgb, turned), 0.6 * rough);
+    bool river = riverAt(mid);
+    // Mud from the mountain is thicker than water: it has no gaps, and an even color.
+    vec2 mud = river ? mudHere() : vec2(0.0);
+    bool thick = mud.r > 0.0;
+    float turned = thick ? 0.95 : river && silty(at, u_riverTone.a) ? 0.85 : 0.0;
+    vec3 turn = thick ? mudInk(mud) : u_riverTone.rgb;
+    glyph = mud.g > 0.5 ? (dice < 0.5 ? 'o' : '~') : rough > 0.55 && dice < 0.5 ? '^' : run < 0.28 + rough + 0.4 * mud.r ? '~' : run < 0.75 || thick ? '-' : ' ';
+    ink = mix(clear(mix(mix(vec3(0.2, 0.62, 1.0), own, 0.35), turn, turned)) * (glyph == '-' && !thick ? 0.7 : 1.1), mix(vec3(0.1, 0.45, 0.95), 0.75 * turn, turned), 0.6 * rough);
   } else if (made == ${Ground.walk}) {
     glyph = ':';
     ink = quiet(vec3(0.78, 0.69, 0.55), 3.6) * (0.75 + 0.25 * tone);
@@ -588,7 +595,7 @@ void main() {
     glyph = bent(glyph, press, 1.4 * soft * push / max(1.0, u_wind));
     ink *= 1.0 + 0.5 * min(push, 1.0);
   }
-  if (u_lamps > 0.0 && water && mirrored(at)) {
+  if (u_lamps > 0.0 && water && mirrored(at, u_mirrors)) {
     glyph = dice < 0.5 ? '=' : dice < 0.7 ? '~' : '-';
     ink = vec3(1.0, 0.68, 0.28) * u_lamps * (veil < 0 ? 1.0 : 1.0 - 0.6 * min(misted, 1.0));
   }
@@ -847,7 +854,7 @@ uniform vec3 u_flags[3];       // the season's colors
 uniform float u_river;         // how high the rivers stand, and the color of their water
 uniform vec4 u_riverTone;
 uniform float u_wet;           // how wet the streets are, 0-1
-${siltGlsl}
+${siltGlsl}${muddyGlsl}
 // How many characters from the one that point is in, to this one.
 ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor((at + u_offset) / u_box)); }
 ${palayGlsl}${lampTintGlsl}// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
@@ -1008,7 +1015,11 @@ void draw(vec2 mid) {
     bool river = v_stamp.x == ${RiverPart.brook};
     if (river && (u_river == 0.0 || d > 0.0 || made == ${Ground.street})) discard;
     if (river && float(cellHash(site()) & 255u) < -${float(BROOK_GRAVEL * 255)} * u_river) mark(':', quiet(vec3(0.82, 0.7, 0.52), 3.0));
-    else mark('~', clear(mix(vec3(0.3, 0.7, 0.95), u_riverTone.rgb, river && silty(site(), u_riverTone.a) ? 0.85 : 0.0)));
+    else {
+      vec2 mud = mudHere();
+      bool turned = mud.r > 0.0 || (river && silty(site(), u_riverTone.a));
+      mark('~', clear(mix(vec3(0.3, 0.7, 0.95), mud.r > 0.0 ? mudInk(mud) : u_riverTone.rgb, turned ? 0.85 : 0.0)));
+    }
   }
   else if (shape == ${Mark.wire}) {
     // A wire gives way to the kerb it crosses, and to one it runs beside.

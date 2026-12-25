@@ -55,6 +55,7 @@ import {
   EMOJI_MOODS,
   DRINKING_MOODS,
   EMOJI_EVENING,
+  THINGS_MOODS,
   type SeasonEmojiEntry,
 } from './emoji';
 import { BuntingCorridorSchema, CarnivalComponentSchema } from './seasonal-schema';
@@ -67,6 +68,7 @@ export {
 import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-sites';
 import type { MountainConfig } from './mountain';
 import { isRelief, type Relief } from './relief';
+import { isSilt, type Silt } from './silt';
 import {
   artChars,
   ART_CHARACTERS,
@@ -1437,9 +1439,25 @@ const MountainSchema = z.strictObject({
   rain: z
     .strictObject({
       river: z.strictObject({ name: LocalizedText, view: MapView }),
+      meets: z.strictObject({ name: LocalizedText, view: MapView }).optional(),
       source: z.string().min(1),
       notes: z.string().optional(),
     })
+    .optional(),
+  falls: z
+    .array(
+      z.strictObject({
+        name: LocalizedText,
+        lip: LngLat,
+        pool: LngLat,
+        out: LngLat,
+        half: z.tuple([z.number().positive().max(100), z.number().positive().max(100)]),
+        view: MapView,
+        source: z.string().min(1),
+        notes: z.string().optional(),
+      }),
+    )
+    .min(1)
     .optional(),
   source: z.string().min(1),
   notes: z.string().optional(),
@@ -1447,6 +1465,9 @@ const MountainSchema = z.strictObject({
 
 /** `<city>.relief.json`: how high the ground lies (relief.ts). */
 export const CityRelief = z.custom<Relief>(isRelief, 'invalid relief');
+
+/** `<city>.silt.json`: the rivers that carry the mountain's mud (silt.ts). */
+export const CitySilt = z.custom<Silt>(isSilt, 'invalid silt');
 
 const share = z.number().min(0).max(1);
 /** A value for the middle of each month (climate.ts `monthlyAt`). */
@@ -1613,6 +1634,14 @@ export const Climate = z
             message: 'needs a look with a weight above 0',
           }),
         kinds: SpeciesListSchema.optional(),
+        banks: z
+          .strictObject({
+            name: z.string().min(1),
+            look: z.literal('bamboo'),
+            share: z.number().gt(0).max(1),
+            source: z.string().min(1),
+          })
+          .optional(),
         source: z.string().min(1),
       })
       .optional(),
@@ -1720,7 +1749,10 @@ export const SeasonEmojiEntrySchema = z
       .array(EmojiSubjectSchema)
       .min(1)
       .refine((subjects) => !subjects.includes('bird'), 'birds do not support seasonal emoji')
-      .refine((subjects) => !subjects.includes('cloud'), 'clouds do not support seasonal emoji')
+      .refine(
+        (subjects) => !subjects.some((subject) => THINGS_MOODS[subject]),
+        'clouds and water do not support seasonal emoji',
+      )
       .refine((subjects) => new Set(subjects).size === subjects.length, 'duplicate emoji subject'),
     hours: z
       .tuple([z.int().min(0).max(1439), z.int().min(0).max(1440)])

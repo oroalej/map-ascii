@@ -8,7 +8,7 @@ import { SHIRT_PAINTS } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
 import { VEHICLES } from '../life/vehicles';
 import type { LiveTouch } from '../touch/touches';
-import { DIPS, PADDLE, ROUND, walks, type FishBoat } from './fisher-boat';
+import { DIPS, PADDLE, ROUND, walks, WAVES, type FishBoat } from './fisher-boat';
 import {
   dipAt,
   hands,
@@ -68,7 +68,7 @@ export function aboard(
   dark: boolean,
   shines: number,
 ): [VisibleAgent, VisibleAgent] {
-  const { crew, does, speed, from, faces, since } = boat;
+  const { crew, does, speed, from, faces, since, minded, spot } = boat;
   const glow = boat.glow * shines;
   const at = pose(boat, clock);
   const [cos, sin] = [Math.cos(at.way), Math.sin(at.way)];
@@ -82,6 +82,7 @@ export function aboard(
   const steps = walks(boat) ? Math.floor(clock * 2.6) & 1 : 0;
   const figure = paddles ? 'rower' : does === 'sits' && !walks(boat) ? 'seated' : 'adult';
   const fishes = walks(boat) ? undefined : doing(boat, clock);
+  const minds = clock >= minded && clock < minded + WAVES.shows;
   return [
     {
       ...{ kind: 'boat', vehicle: 'baroto', lng, lat, flap: 0, ...all },
@@ -90,6 +91,14 @@ export function aboard(
       ...{ paint: crew.paint, drawSeed: crew.boat },
       ...(speed > 0.05 && { wake: Math.min(1, speed / 2.5) }),
       ...(glow > 0 && { lantern: { ahead: PLACES.lamp, glow } }),
+      // Whoever is aboard has no bubble of their own (life/emoji-view.ts), so the boat has it.
+      ...(minds && {
+        emoji: {
+          id: `fisher/${spot.key}/${Math.round(minded)}`,
+          subject: 'person',
+          mood: 'sideeye',
+        },
+      }),
     },
     {
       ...{ kind: 'person', aboard: true, lng: x, lat: y, flap: steps, ...all },

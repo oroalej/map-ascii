@@ -21,7 +21,7 @@ import { ownOf, sweepOf, SWEPT, tarpOf } from '../life/sweep';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';
-import { riverTone } from '../life/river-look';
+import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import {
   isBroken,
@@ -313,7 +313,8 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
       u_flags: frame.theme.uniforms.fixtures.slice(8 * 3, 11 * 3),
       u_river: river,
-      u_riverTone: riverTone(river, frame.weather.year?.rush),
+      u_riverTone: riverTone(frame.weather.year),
+      ...muddyUniforms(frame.mud, frame.scene.texture),
       u_wet: frame.weather.wet ?? 0,
     },
     programs.fullUniforms,
@@ -344,7 +345,9 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       ...poolUniforms(targets, frame),
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
-      u_riverTone: riverTone(weather.year?.river ?? 0, weather.year?.rush),
+      u_riverTone: riverTone(weather.year),
+      ...muddyUniforms(frame.mud, frame.scene.texture),
+      u_mirrors: 1 - (frame.waterLit ?? 0),
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),
       ...shelterUniforms(programs, frame, programs.roads.texture),
