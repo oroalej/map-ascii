@@ -502,6 +502,18 @@ Six entries for whoever is at the river: two about the lights in the water (from
 - All of it is original and fictional. It keeps to words that the catalog already had, but for "kawayan" (bamboo). No Naga speaker has read it.
 - The bamboo lines are said at any river bank, also where the map has no clump close by.
 
+## The tide in the river (2026-12-25)
+
+Two more wordings for whoever is at the river, now that the tide turns it on the map.
+
+| ID | Bikol | English |
+| --- | --- | --- |
+| look-river-where-water-goes | Taob daw ngunyan, o hunas? | Is it high tide now, or low? |
+| talk-river-boat-dream | An mga baroto, garo naghahalat nin taob. | The boats look like they're waiting for high tide. |
+
+- Both are original and fictional, and are true at any hour. New to the pack are "taob" (high tide) and "hunas" (low tide), both on Wiktionary as Bikol Central; the Tagalog lines use what people say. No word for a current was found in a source we trust, so no line names one.
+- **No native speaker has checked them.** Least certain: "naghahalat nin taob".
+
 ## Cold mornings and nights (2026-12-24)
 
 The amihan brings a mood of its own, cold: 7 short lines for people, 3 for motorcycle and bicycle drivers, and 3 answers to someone who is cold. The talk about a cold night is now said from November to February, not only in November and December. All of it is original and fictional. "Malipot" (cold), "duros" (wind) and "tamong" (blanket) are Bikol; "jacket" is what people say. Not confirmed with a Naga speaker: "Kalipot!" and "Magsulot ka nin jacket."

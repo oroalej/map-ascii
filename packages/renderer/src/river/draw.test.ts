@@ -17,6 +17,7 @@ import { crestsApart, drawRiver, RIVER, waterLit, type RiverScene } from './draw
 import type { Glint } from './glints';
 import { SWELL } from './swell';
 import { Trails } from './trails';
+import { Ways } from './ways';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -119,6 +120,7 @@ const draw = (
   trails = still(),
   glints = vi.fn(() => [lamp]),
   water: RiverScene['water'] | null = AROUND,
+  flowing: RiverScene['flowing'] = { ways: [], posts: [], speed: () => 0.5 },
 ) => {
   drawn.length = 0;
   drawRiver(context, programs, targets, frame, {
@@ -126,6 +128,7 @@ const draw = (
     trails,
     clock: 6,
     water: water ?? undefined,
+    flowing,
   });
   return drawn.map(([name]) => name);
 };
@@ -198,6 +201,34 @@ it('lets the rain fall on it last, by day too, and only while time goes by', () 
     'river-rain',
   ]);
   expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({ u_showerCount: 1 });
+});
+
+it('draws the current down the river and behind the posts, over the rain, and turns it with the tide', () => {
+  const shore = new Shore();
+  const { tile } = riverOn({ wide: 40, bridges: [0] });
+  shore.update([tile]);
+  const all = new Ways(() => 1);
+  all.update([tile], shore);
+  const rainy = { rain: 0.5, wind: null, waterFeatures: true };
+  const day = { daylight: 1, weather: rainy } as unknown as Partial<DrawingFrame>;
+  const flows = (zoom: number, speed: number) =>
+    draw(frameAt(zoom, day), still(), undefined, undefined, { ...all, speed: () => speed });
+  expect(flows(19.5, 0.5)).toEqual([
+    'river-banks',
+    'river-rain',
+    'river-streaks',
+    ...all.posts.map(() => 'river-wakes'),
+  ]);
+  /** How far each strip's first corner is across the screen, of the posts' last. */
+  const first = () => {
+    const [, data] = vi.mocked(context).bufferData.mock.lastCall as unknown as [0, Float32Array];
+    return data[data.length - 10]!;
+  };
+  const down = first();
+  flows(19.5, -0.5);
+  expect(first()).toBeLessThan(down);
+  // From further off a curl would be a dot.
+  expect(flows(18, 0.5)).toEqual(['river-banks', 'river-rain', 'river-streaks']);
 });
 
 it('leaves out the waves of a boat that is nowhere near', () => {

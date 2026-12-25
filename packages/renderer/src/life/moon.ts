@@ -42,12 +42,16 @@ function sunCoords(d: number) {
   return { ra: rightAscension(longitude, 0), dec: declination(longitude, 0) };
 }
 
+/** How far the moon is past its highest over `lng` at `date`, radians: a turn in a lunar day. */
+export function moonHourAngle(date: Date, lng: number): number {
+  const d = days(date);
+  return RAD * (280.16 + 360.9856235 * d) + lng * RAD - moonCoords(d).ra;
+}
+
 /** The moon's altitude above the horizon in degrees at `date`, seen from `lng`, `lat`. */
 export function moonAltitude(date: Date, lng: number, lat: number): number {
-  const d = days(date);
-  const { ra, dec } = moonCoords(d);
-  const sidereal = RAD * (280.16 + 360.9856235 * d) + lng * RAD;
-  const hourAngle = sidereal - ra;
+  const { dec } = moonCoords(days(date));
+  const hourAngle = moonHourAngle(date, lng);
   const phi = lat * RAD;
   const sinAlt =
     Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(hourAngle);

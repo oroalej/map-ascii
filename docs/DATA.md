@@ -306,7 +306,20 @@ City {                           // cities/<slug>/city.json
     };
     // The year (below): the share of the grass that is straw, 0–1, and how high the rivers stand, −1 to 1.
     grass?: { dry: Monthly; source: string };
-    rivers?: { level: Monthly; source: string };
+    // Its `tide`, for a city that the sea reaches by river: hours from the moon's highest or lowest
+    // to high water; how many meters from `at` it gets in full, and where it ends; and the river that
+    // the menu names and flies to.
+    rivers?: {
+      level: Monthly;
+      tide?: {
+        lag: number;
+        reach: { at: LngLat; full: number; none: number };
+        river: { name: LocalizedText; view: MapView };
+        source: string;
+        notes?: string;
+      };
+      source: string;
+    };
   };
   // The city's IANA time zone, e.g. "Asia/Manila": the life layer's clock, fixed times of day,
   // and seasons follow it. Without it: the sun's time at the city's longitude.

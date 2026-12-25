@@ -45,6 +45,7 @@ import type {
   RuntimeDialogueCatalog,
   ProcessionRoute,
   MountainRain,
+  TideNow,
   Relief,
   Silt,
   TrafficMix,
@@ -663,6 +664,8 @@ export type AtlasEventMap = {
   firechange: boolean;
   /** What rain on the pack's mountain has come to (null: none). */
   mountainrainchange: MountainRain | null;
+  /** What the tide does in the city's rivers, or null where none does. */
+  tidechange: TideNow | null;
   /** It is dark enough for the flashlight now, or no longer. */
   darkchange: boolean;
   /** Hardware packed inside the viewport, independent of Life and illumination. */
@@ -818,6 +821,13 @@ export type Atlas = {
   canRainOnMountain(): boolean;
   /** What rain there has come to, by itself, asked for or in a storm (`mountainrainchange`). */
   getMountainRain(): MountainRain | null;
+  /** What the tide does in the city's rivers now (`tidechange`); null without `climate.rivers.tide`. */
+  getTide(): TideNow | null;
+  /**
+   * Turn it: a river that runs down is made to run back up, and the other way round, within half a
+   * minute. The moon has it again once the map shows another hour.
+   */
+  turnTide(): void;
   /** Whether it is dark enough on the map for the flashlight to shine (`darkchange`). */
   isDark(): boolean;
   /**
@@ -1985,6 +1995,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       tiles: lifeInputs,
       river: restRiver,
       rush: nature.rush,
+      moment: shownMoment,
+      current: watered()?.current,
       heaves: watered()?.heaves,
       read: classRead,
       fixtures: shownFixtures(),
@@ -2035,8 +2047,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       });
     // They know those of the fields as they do everyone else: an egret goes with a plow as well.
     // The waves of the boats, before what floats is rocked by them.
-    if (watered()) water!.update(wildScene(all, cursor));
+    if (watered()) water!.update(wildScene(all, cursor), reducedMotion);
     else water?.clear();
+    const tide = watered()?.tide ?? null;
+    if (tide !== tideTold) emit('tidechange', (tideTold = tide));
     if (wildlife)
       all = wildlife.update({ ...wildScene(all, cursor), wind, gust, trees: crownTiles });
     for (const cues of [fields?.cues, water?.cues, wildlife?.cues])
@@ -2749,6 +2763,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let shopsKey = '';
   /** The city's local time, minutes past midnight (`updateSun`), for shops' hours. */
   let cityMinutes = 12 * 60;
+  /** The moment the map shows, by which the moon has its tide (river/tide.ts). */
+  let shownMoment: Date | undefined;
   /** The city's last midnight in shared seconds, while the map shows the hour that it is there. */
   let midnight: number | undefined;
   let cityWeekday = 0;
@@ -3382,6 +3398,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       : hour === undefined && !daysAway
         ? now()
         : atCityMinutes(now(), zone, hour ?? real.minutes, daysAway);
+    shownMoment = moment;
     const local = cityTime(moment, zone);
     // Only the sun moves as it plays: people, shops and the sky have the hour that it comes to.
     const position = solarPosition(
@@ -4150,13 +4167,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     placement?.world && targets
       ? watersHere()?.view(placement.world, [targets.cols, targets.rows])
       : undefined;
-  /** The light and the boats' waves on the water (river/), and where it is drawn: on the city of today. */
+  /** The light, the current and the boats' waves on the water (river/), and where it is drawn: on the city of today. */
   let water: River | undefined;
+  /** What was last said of its tide. */
+  let tideTold: TideNow | null = null;
   const watered = () => (inPast() || playbill.story ? undefined : water);
   const loadWater = () =>
     void import('./river').then(
       (of) => {
-        water = new of.River();
+        water = new of.River(options.climate?.rivers?.tide);
         drawDirty = true;
       },
       // The water stays as the ground has it.
@@ -6400,6 +6419,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     rainOnMountain: () => void rainOnMountain(),
     canRainOnMountain,
     getMountainRain: () => mountain?.pour.now ?? null,
+    getTide: () => tideTold,
+    turnTide: () => watered()?.turnTide(),
     isDark: nightCame,
     setEmergency(data) {
       emergency = data;

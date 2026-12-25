@@ -3386,6 +3386,16 @@
     },
     "rivers": {
       "level": [0.5, -0.1, -0.5, -1, -0.8, -0.3, 0.2, 0.3, 0.5, 0.7, 0.9, 1],
+      "tide": {
+        "lag": 7,
+        "reach": { "at": [123.1805, 13.6162], "full": 4000, "none": 7500 },
+        "river": {
+          "name": { "en": "Naga River" },
+          "view": { "lat": 13.62955, "lng": 123.19175, "zoom": 19.2 }
+        },
+        "source": "The Bicol River, \"owing to its very gentle slope, is affected by tides as far as upstream of Naga City\": PAGASA, Flood Forecasting and Warning System for River Basins. https://www.pagasa.dost.gov.ph/information/flood-forecasting-and-warning-system-river-basins ; the river procession of Our Lady of Peñafrancia waits for high tide in the Naga River by the basilica (see moments.json). San Miguel Bay, which the river runs into, has two high tides a day with a mean range of about a meter: \"semidiurnal type, with a mean amplitude of 94 cm\", ICLARM, Small-scale fisheries of San Miguel Bay: biology and stock assessment. https://files01.core.ac.uk/download/pdf/6515094.pdf (read in a search excerpt). High water there comes about seven hours after the moon is highest or lowest: worked out from tide predictions for Cabgan Island in the bay, 13 July and 26 August 2026. https://www.tides.today . The Naga River is nearly level up to Barangay Carolina and steeper beyond: City Government of Naga, CLUP 2016-30 Ecological Profile. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf",
+        "notes": "Illustrative: how fast the rivers run and turn, how far up the Naga River the tide still turns them, and that high water is as late in the city as in the bay, for no gauge record was found. It surely comes later up the river, by how much is not known."
+      },
       "source": "The basin's dry season is February to May, and upstream the Barit River's runoff is low from April to June and high from November to January: USAID, Bicol River Basin climate and hydrology appendix, 1976. https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf ; Naga's driest months are February and April and its wettest September to December: City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; the Naga River is shallow, brown to grayish black in its bed: Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; sandbars along the Bicol River: DENR, 2021. https://denr.gov.ph/?p=3966 . The water is light to murky brown in October and January: the same INECAR assessment. The rivers are tidal here and never run dry. No source found says that mud or bars stand out of the water at Naga in the dry months: that is inferred from a shallow, silty river. No gauge record was found: the levels are worked out from the year's rain, and they and where the bars lie are illustrative."
     },
     "runoff": {

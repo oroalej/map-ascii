@@ -45,11 +45,11 @@ export type Spot = {
 };
 
 /** So many m east and north of a place. */
-const from = (at: LngLat, x: number, y: number): LngLat =>
+export const from = (at: LngLat, x: number, y: number): LngLat =>
   localMetricProjection([...at]).from([x, y]);
 
 /** How the river goes by a place, as a step of one meter with it, and one towards the bank on a side. */
-function flowBy(rivers: Rivers, at: LngLat, side: number, far: number) {
+export function flowBy(rivers: Rivers, at: LngLat, side: number, far: number) {
   const flow = rivers.flowAt(at, far);
   if (!flow) return undefined;
   const [x, y] = [flow.east, -flow.south];
@@ -58,15 +58,16 @@ function flowBy(rivers: Rivers, at: LngLat, side: number, far: number) {
 
 /**
  * The place in a cell of the lattice, or `null` where there is none; undefined if that can't be told
- * before another tile is there.
+ * before another tile is there. With another `salt` they are other places, for others than fishers.
  */
 export function spotIn(
   col: number,
   row: number,
   rivers: Rivers,
   shore: Shore,
+  salt = 0x3b9aca07,
 ): Spot | null | undefined {
-  const seed = cellHash(col, row) ^ 0x3b9aca07;
+  const seed = cellHash(col, row) ^ salt;
   let unknown = false;
   for (let i = 0; i < SPOTS.tries; i++) {
     const [x, y] = [col + sample(seed, i, 1), row + sample(seed, i, 2)];
