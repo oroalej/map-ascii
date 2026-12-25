@@ -2,6 +2,7 @@
  * Where things are on the canvas, and which way whoever is laid out (`Pen`) faces.
  */
 import type { LifeFocus } from '../../focus';
+import { isAfloat } from '../../life/pointed';
 import type { VisibleAgent } from '../../life/simulate';
 import { Flag } from '../../shaders/drawings/agents';
 import { seenAt } from '../../tilt';
@@ -33,6 +34,15 @@ export function pxOf(pen: Pen, lng: number, lat: number): readonly [number, numb
 /** How low what floats there lies on a map that leans, as much as that counts: 0 but on a river. */
 export const lowAt = ({ frame }: Pen, at: readonly [number, number]) =>
   frame.sunk && frame.onRiver?.(at) ? lowOf(frame) : 0;
+
+/** Where somebody is seen, canvas px, if they float also on a river under the streets. */
+export function placeOf(pen: Pen, agent: VisibleAgent): readonly [number, number] {
+  const own = pen.low;
+  pen.low = isAfloat(agent) ? lowAt(pen, [agent.lng, agent.lat]) : 0;
+  const at = pxOf(pen, agent.lng, agent.lat);
+  pen.low = own;
+  return at;
+}
 
 /** The middle of so many characters from one on, canvas px. */
 export const middleOf = (pen: Pen, col: number, row: number, cols: number, rows: number) =>

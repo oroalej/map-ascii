@@ -15,7 +15,8 @@ import { pokes, stick } from '../figures/fires';
 import { along, inFarm, lengthOf, uncrossed, wayRound, type Spot } from '../land';
 import { Cast, HAIL, hailReach, type Crew, type FieldScene, type Harvest } from '../scene';
 import { BRISK, SHIRTS, TENDS, thrusts } from './fires';
-import { drawSparks, puffsOf, send, smoke, SMOKE, SPARKS, viewed, type Burst, type Fume } from './smoke'; // prettier-ignore
+import { fumesOf } from './columns';
+import { drawSparks, send, smoke, SMOKE, SPARKS, viewed, type Burst, type Fume } from './smoke'; // prettier-ignore
 
 export const WATCH = {
   /** So many lines have people and smoke. */
@@ -199,7 +200,9 @@ export class Lines implements Crew {
       }
     }
     this.sites = known;
-    const { puffs, ...drifts } = puffsOf([...known.values()], scene, inView);
+    const all = [...known.values()];
+    const { puffs, columns, ...drifts } = fumesOf(all, scene, inView);
+    touches.push(...columns);
     fastest = Math.max(fastest, drifts.fastest);
     return { added, touches, puffs, seen: ['straw-fires'], ...(fastest > BRISK && { fastest }) };
   }

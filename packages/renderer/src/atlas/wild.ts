@@ -10,6 +10,7 @@ import type { VisibleAgent } from '../life/simulate';
 import type { WindNow } from '../life/wind';
 import { metersPerCssPx } from '../passes';
 import type { River } from '../river';
+import { tiltOf } from '../tilt';
 import type { MistTrail, Wildlife } from '../wildlife';
 import type { WildScene } from '../wildlife/scene';
 import { rollingGust, showBubble } from './answers';
@@ -20,7 +21,7 @@ import { type AtlasState, lifeActive } from './state';
 import { swollen } from './storm';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
-import { viewBounds } from './view';
+import { view, viewBounds } from './view';
 import { rainIn, leavesLie, lotsNow } from './weather';
 import { species } from './year';
 
@@ -60,6 +61,7 @@ const wildScene = (
     time: sharedTime(atlas),
     drawn: people.glide?.drawnClock ?? people.drawnLife?.signalClock,
     zoom: atlas.camera.zoom,
+    tilt: atlas.tilt ? tiltOf(atlas.tilt, view(atlas)) : undefined,
     bounds: viewBounds(atlas),
     wide: wide * perPx,
     tall: tall * perPx,
