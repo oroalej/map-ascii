@@ -17,7 +17,6 @@ import { drawingGlsl, letter, letters } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { Marked } from '../../drawings/frame';
-import { TILT } from '../../tilt';
 import { heightGlsl, leaningGlsl, Shown, SHOWN, tiltGlsl } from '../tilt';
 import { CROWN } from './tilt';
 

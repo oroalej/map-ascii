@@ -68,7 +68,7 @@ it('asks for nothing on a flat map, from afar, in the legend’s focus, or while
 
 it('goes once over the walls of each tile that has some, over a copy of what is there', () => {
   expect(draw()).toBe(2);
-  expect(drawArraysInstanced.mock.calls.map(([, , , many]) => many)).toEqual([3, 5]);
+  expect(drawArraysInstanced.mock.calls.map((call) => Number(call[3]))).toEqual([3, 5]);
   expect(blitFramebuffer).toHaveBeenCalledTimes(1);
   expect(vi.mocked(setChangedUniforms).mock.calls[0]![1]).toMatchObject({ u_rain: 0.5, u_wet: 0.5, u_slapCount: 0 }); // prettier-ignore
 });
