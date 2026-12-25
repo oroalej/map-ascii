@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { VisibleAgent } from '../life/simulate';
 import { riverOn } from '../wildlife/fishing-testing';
 import { placeAt } from '../wildlife/frog-testing';
@@ -63,4 +63,22 @@ it('rocks what floats once the waves are there, and nothing after it was cleared
   river.clear();
   expect(river.heaves(beside)).toBeUndefined();
   expect(river.cues).toEqual([]);
+});
+
+it('is heard behind the posts of a bridge, the louder the faster it runs, and not in still water', () => {
+  const { tile } = riverOn({ wide: 40, bridges: [0] });
+  const river = new River();
+  const heard = (rush: number, reach = 60) => {
+    river.settle([tile], 0, [...placeAt(-reach, reach), ...placeAt(reach, -reach)]);
+    // As the first frame does that draws it.
+    river['ways'].lay(river['shore']);
+    river.flow({ clock: 0, moment: undefined, rush, year: undefined });
+    return river.eddies;
+  };
+  const calm = heard(0);
+  expect(calm).toHaveLength(3);
+  expect(new Set(calm.map(({ kind }) => kind))).toEqual(new Set(['eddy']));
+  expect(heard(1)[0]!.force).toBeGreaterThan(2 * calm[0]!.force!);
+  vi.spyOn(river['currents'], 'speed').mockReturnValue(0);
+  expect(heard(0)).toEqual([]);
 });

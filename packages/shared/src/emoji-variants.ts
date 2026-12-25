@@ -102,6 +102,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   splashing: '💦 🌿💦 💧💦 😌💦 🌈',
   roaring: '🌊 💦💦 💨💦 🌊💨 📢🌊 💥',
   muddy: '🟤 🍫 ☕ 🌊🟤 🐟❓ 🟤💦',
+  turning: '🔄 🌊🔄 ↩️ 🌙🌊 🌀 🔄😮',
   sunrise: '🌅 🌅😊 📸 🌅😍 🌄 🌅🧡',
   sunset: '🌇 🌇😍 📸 🌇🧡 🌆 🌇📸',
   home: '🏠 🏠😌 🏡 👋🏠 😊 🍚 🛋️',
@@ -224,7 +225,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'swarmed',
   ]),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
-  ...moving('sway', ['sunrise', 'sunset']),
+  ...moving('sway', ['sunrise', 'sunset', 'turning']),
   ...moving('drift', [
     'sleeping',
     'sleepy',
