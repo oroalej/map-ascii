@@ -65,7 +65,7 @@ import { inPast, sceneNow, showEra } from './timeline';
 import { advanceFlight, advanceRide } from './travel';
 import { cssSize, view, viewBounds, viewTiles } from './view';
 import { stepSky, storming, weatherNow, worldWind } from './weather';
-import { flowWater, watered } from './wild';
+import { flowWater, riverUnder, watered } from './wild';
 import { advanceNature, species } from './year';
 
 /** After a zoom stops this long, its throttled side work runs once more. */
@@ -197,7 +197,7 @@ const drawnNow = (
       past: inPast(atlas),
       tilt,
       stand: tilt && standOf(atlas),
-      afloat: tilt && wild.water?.afloat,
+      ...(tilt && riverUnder(atlas)),
       facades: options.facades,
       indexOf: source.indexOf.bind(source),
       time: atlas.reducedMotion ? 0 : time,
@@ -265,7 +265,9 @@ const drawOver = (
         modules.drawings!.drawGround(gl, picture.programs!, picture.targets!, { ...drawn, ...at });
         if (drawn.tilt) modules.tiltRead ??= new modules.drawings!.TiltRead();
         const before = modules.tiltRead?.leans;
-        modules.tiltRead?.drew(picture.programs!, at, v, drawn.tilt, cells.speechGeometry);
+        const { leaning, lowOf } = modules.drawings!;
+        const low = drawn.tilt && lowOf(leaning(picture.programs!, { ...drawn, ...at }));
+        modules.tiltRead?.drew(picture.programs!, at, v, drawn.tilt, cells.speechGeometry, low);
         // Names move once their roofs have.
         if (modules.tiltRead?.leans !== before) placeNames(atlas);
       },
