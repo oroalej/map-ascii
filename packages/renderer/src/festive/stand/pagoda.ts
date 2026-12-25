@@ -1,9 +1,8 @@
 /**
  * The barge of the river's procession on a map that leans: a deck low on the water with men shoulder
  * to shoulder all round it, tiers decked with flowers one on the other, both images side by side up
- * there, and over them a canopy with a cross. Reports have its flowers, candles and lights, the men on
- * it, and that such a barge usually has more than one tier (discoverphilippines.org, tourism.naga.gov.ph);
- * its heights and its canopy are illustrative.
+ * there, and over them a canopy with a cross. The city's brief says which of that has a source; its
+ * heights and its canopy are illustrative.
  */
 import type { Dot, Pose } from '../../scenes/crafts';
 import { mix, type Ink } from '../../scenes/stage';
