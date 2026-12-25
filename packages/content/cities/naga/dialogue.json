@@ -32004,6 +32004,61 @@
       ]
     },
     {
+      "id": "torrent-back",
+      "kind": "talk",
+      "profile": "torrent",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Dai magharani sa tubig!!",
+          "en": "Stay away from the water!!",
+          "fil": "Huwag lumapit sa tubig!!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hala, kakusog kan tubig!",
+            "en": "Oh no, the water's so strong!",
+            "fil": "Hala, ang lakas ng tubig!"
+          },
+          {
+            "bcl": "Hoy, dai kamo mag-agi diyan!!",
+            "en": "Hey, don't cross there!!",
+            "fil": "Hoy, huwag kayong dumaan diyan!!"
+          },
+          {
+            "bcl": "Halangkaw na an tubig!",
+            "en": "The water is high now!",
+            "fil": "Mataas na ang tubig!"
+          },
+          {
+            "bcl": "Halat nguna, makusog pa an tubig!",
+            "en": "Wait, the water's still strong!",
+            "fil": "Sandali muna, malakas pa ang tubig!"
+          },
+          {
+            "bcl": "Ingat kamo sa gilid!!",
+            "en": "Careful at the edge, everyone!!",
+            "fil": "Mag-ingat kayo sa gilid!!"
+          },
+          {
+            "bcl": "Digdi kamo, harayo sa tubig!!",
+            "en": "Come here, away from the water!!",
+            "fil": "Dito kayo, malayo sa tubig!!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Every word is in other lines of this catalog: HARANI (near), HARAYO (far), TUBIG (water), KUSOG (strong), AGI (to pass), HALANGKAW (high), HALAT (to wait), GILID (edge) and INGAT (care). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
+    },
+    {
       "id": "parking-full-no-room",
       "kind": "talk",
       "profile": "parking-full",

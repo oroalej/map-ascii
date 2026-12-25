@@ -27,6 +27,8 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   sizzle: 45,
   television: 45,
   whirl: 35,
+  // One creek or street in flood; the river's is heard wherever that is in view.
+  torrent: 90,
   drain: 30,
   shovel: 45,
   swish: 45,

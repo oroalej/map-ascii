@@ -25,6 +25,7 @@ export const SCENE_PROFILES: readonly DialogueProfile[] = [
   'drain',
   'drained',
   'waves',
+  'torrent',
   'parking-full',
   'parking-guide',
   'parking-in',

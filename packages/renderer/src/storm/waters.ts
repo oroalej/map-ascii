@@ -13,6 +13,7 @@ import {
   lowlandsOf,
   metersFrom,
   stepSoak,
+  swellOf,
   type Flood,
   type FloodView,
   type Lowland,
@@ -97,6 +98,10 @@ export class Waters {
   }
   private get height() {
     return floodLevel(this.soak ?? 0);
+  }
+  /** How far the creeks and the rivers have swollen with the rain, 0-1 (river/). */
+  get swell(): number {
+    return swellOf(this.soak ?? 0);
   }
   private stand(level: number): boolean {
     const ponds = this.ponds.map(stepped);
