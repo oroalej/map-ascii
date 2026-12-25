@@ -35,6 +35,7 @@ it.each([
     cancelYield() {},
     eventDenied: () => false,
     parkedAhead: () => false,
+    makeRoomBehind() {},
     clearSeam: () => true,
     roadQueue: () => false,
     pointerPeople: () => new Set<object>(),

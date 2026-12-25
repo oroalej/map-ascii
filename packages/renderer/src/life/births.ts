@@ -291,7 +291,10 @@ export function birthFits(
   guard: BirthGuard,
   reject?: (reason: ContinuityRejection) => void,
 ) {
-  if (m.kind === 'vehicle' && (!life.junctionIndex.canSpawnVehicle(m) || life.narrows?.inside(m))) {
+  if (
+    m.kind === 'vehicle' &&
+    (life.trapped(m) || !life.junctionIndex.canSpawnVehicle(m) || life.narrows?.inside(m))
+  ) {
     reject?.('geometry');
     return false;
   }

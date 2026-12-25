@@ -46,6 +46,8 @@ import { NEWCOMERS, Newcomers, crossings, paceOn, type NewcomerWorld } from './n
 import { Oncoming } from './oncoming';
 import { comesThrough, MAKE_WAY, MakeWay } from './make-way';
 import { endFlash, flashOf, OvertakingMoods } from './overtaking-moods';
+import { SecondThoughts } from './second-thoughts';
+import { Zipper } from './zipper';
 import { Passing, PASSING } from './passing';
 import { SERVICE, ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type Tool, type WorksThing } from './street-works';
@@ -62,6 +64,7 @@ import { Crash, type CrashWorld } from './crash';
 import type { Towing, Wreck } from './crash-look';
 import { LineRepair, type Boom } from './line-repair';
 import { WADE, type Flood } from './flood';
+import { DeadEnds } from './dead-ends';
 import type { Detours } from './detours';
 import { turnedBy, Waders } from './waders';
 import { onCall, Wading } from './wade';
@@ -226,6 +229,7 @@ import {
   TERMINAL,
   PEDESTRIAN,
   SQUEEZE,
+  WAY_ROUND,
   STALL,
   STRANDED_WALK_M,
   CROSSING_WALK_PAST_M,
@@ -582,8 +586,13 @@ export type GroundGuard = ((
 ) => boolean) &
   YieldHooks & {
     eventDenied?: (owner: object) => boolean;
-    /** Whether a parked vehicle is in the way of that pose: as fixed as any wall. */
-    parkedAhead?: (trial: Mover) => boolean;
+    /**
+     * Whether a parked vehicle is in the way of that pose: as fixed as any wall. With `standing`,
+     * whether any that stands is.
+     */
+    parkedAhead?: (trial: Mover, standing?: boolean) => boolean;
+    /** Has whoever queues behind a vehicle in the next tile back up, if it is in the way of that pose. */
+    makeRoomBehind?: (trial: Mover) => void;
   };
 type SuppressedActors<T extends object> = {
   hidden: T[];
@@ -632,7 +641,8 @@ export type WorldGroundGuard = ((
 ) => boolean) &
   Required<YieldHooks<[life: TileLife]>> & {
     eventDenied(owner: object): boolean;
-    parkedAhead(life: TileLife, trial: Mover): boolean;
+    parkedAhead(life: TileLife, trial: Mover, standing?: boolean): boolean;
+    makeRoomBehind(life: TileLife, trial: Mover): void;
     remove(owner: object): void;
     reserveSeam(life: TileLife, preview: Mover, identity: Mover): void;
     clearSeam(
@@ -971,6 +981,8 @@ export type Mover = {
   junctionRoute?: { key: string; exits: readonly number[] };
   /** Immutable active crossing allowance, in geographic coordinates rather than tile geometry. */
   pedestrianHolds?: readonly PedestrianHold[];
+  /** Exits given up on in this tile, and until when by its own time (second-thoughts.ts). */
+  shunned?: ReadonlyMap<number, number>;
   /** Non-motor craft intent; motors use routing.plan.exit exclusively. */
   next?: number;
   /** Incoming endpoint code, retained for the outgoing half of a curve. */
@@ -1715,6 +1727,8 @@ export class TileLife {
   junctionTable!: JunctionTable;
   private junctionTraffic!: JunctionTraffic;
   private junctionFar = false;
+  /** Whether it was the exit that had no room, the last time that somebody asked (`junctionAllowed`). */
+  private junctionShut = false;
   private junctionPedestrians: PedestrianView = EMPTY_PEDESTRIANS;
   private junctionClock = 0;
   private junctionTileKey = '';
@@ -1773,7 +1787,16 @@ export class TileLife {
   private readonly recoverySearchRetry = new WeakMap<Mover, number>();
   private readonly recoveryApproaches = new WeakMap<
     Mover,
-    { line: number; from: number; dir: 1 | -1; d: number; shift: number; blocked?: number }
+    {
+      line: number;
+      from: number;
+      dir: 1 | -1;
+      d: number;
+      shift: number;
+      blocked?: number;
+      /** It leaves the line of a junction to turn round. */
+      leaves?: boolean;
+    }
   >();
   signals!: SignalControl;
   /** Where roads meet running track here (life/rail-crossings.ts). */
@@ -1954,6 +1977,25 @@ export class TileLife {
   projectFrom(m: Mover, source: TileLife, options: AdoptionOptions = {}): Mover | undefined {
     this.adoptionGrid ??= new SegmentGrid(this.geo, this.perMeter);
     return projectMover(this, source, m, this.adoptionGrid, options);
+  }
+
+  /** The street at a place, tile units, that runs the way (hx, hy) goes: its code as on `Mover`. */
+  streetAt(x: number, y: number, hx: number, hy: number, id?: number): number | undefined {
+    this.adoptionGrid ??= new SegmentGrid(this.geo, this.perMeter);
+    let code: number | undefined,
+      best = ADOPT.snap * this.perMeter;
+    for (const { line, ax, ay, dx, dy, length } of this.adoptionGrid.near(x, y, best)) {
+      if (!usableLines.vehicle.includes(this.geo.kinds[line]! as LifeLine)) continue;
+      if (id && this.adoptionGrid.identified && this.geo.lineIds?.[line] !== id) continue;
+      const along = (hx * dx + hy * dy) / length;
+      if (Math.abs(along) < Math.cos((ADOPT.bearing * Math.PI) / 180)) continue;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length ** 2)),
+        away = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+      if (away > best) continue;
+      best = away;
+      code = line * 2 + (along > 0 ? 0 : 1);
+    }
+    return code;
   }
 
   adoptFrom(
@@ -2264,6 +2306,8 @@ export class TileLife {
   private cornerNear: Uint8Array = new Uint8Array(0);
   /** Corner curves already checked against fixed obstacles (`clearCorner`). */
   private readonly clearCorners = new Map<string, Corner>();
+  /** Whether each vehicle gets round each turn (`getsRound`). */
+  private readonly rounds = new Map<string, boolean>();
   /** The last few a vehicle came up with on the move: its way ahead can hold several corners. */
   private transientCorners = new WeakMap<Mover, { key: string; curve: Corner }[]>();
   private laneQueryRegion?: readonly [number, number, number, number];
@@ -2719,7 +2763,11 @@ export class TileLife {
         mover.from = dir === 1 ? this.first(position.line) : this.last(position.line);
         this.advance(mover, position.distance, false);
         if (rule.kind === 'person') this.placeInDistrict(mover);
-        if (rule.kind === 'vehicle' && !this.junctionIndex.canSpawnVehicle(mover)) continue;
+        if (
+          rule.kind === 'vehicle' &&
+          (this.trapped(mover) || !this.junctionIndex.canSpawnVehicle(mover))
+        )
+          continue;
         // A train pulls in until the track behind it holds all its cars.
         if (train) {
           this.moveTrain(mover, trainLength(train.cars) * this.perMeter);
@@ -2755,6 +2803,31 @@ export class TileLife {
       this.roadWidth(line),
       this.geo.oneway?.[line] ?? 0,
     ));
+  }
+
+  private readonly laneEnds = new Map<number, boolean>();
+  /** Whether a street that one can go on into at the end of a line has fewer lanes than that line. */
+  lanesEnd(line: number, dir: 1 | -1): boolean {
+    const code = line * 2 + (dir === 1 ? 1 : 0);
+    let ends = this.laneEnds.get(code);
+    if (ends === undefined) {
+      const { count } = this.directionalLanes(line);
+      ends =
+        count > 1 &&
+        this.exitOptions(
+          { kind: 'vehicle', line, dir },
+          dir === 1 ? this.last(line) : this.first(line),
+        ).some((exit) => this.directionalLanes(exit >> 1).count < count);
+      this.laneEnds.set(code, ends);
+    }
+    return ends;
+  }
+  /** Which lane of `line` a vehicle comes out in, and how far to the right of its own that lies, m. */
+  laneInto(m: Mover, line: number): { lane: number; shift: number } {
+    return {
+      lane: laneIndex(this.laneOf(m, line), this.directionalLanes(line).count),
+      shift: this.mergeLane(m, line) - this.mergeLane(m),
+    };
   }
 
   private shiftedOffset(m: Mover, offset: number, line = m.line): number {
@@ -2802,6 +2875,8 @@ export class TileLife {
     this.narrows?.reground();
     this.holes?.reground();
     this.clearCorners.clear();
+    this.rounds.clear();
+    this.deadEnds.reground();
     this.transientCorners = new WeakMap();
     this.laneNear = new Uint8Array(this.geo.kinds.length);
     this.cornerNear = new Uint8Array(this.geo.coords.length / 2);
@@ -2879,6 +2954,8 @@ export class TileLife {
   readonly makeWay = new MakeWay(this);
   /** What drivers think of it (overtaking-moods.ts). */
   readonly overtakes = new OvertakingMoods();
+  /** Who goes first where two lanes run into one (zipper.ts). */
+  readonly zipper = new Zipper(this);
 
   /** How a craft drives along a road before anyone puts something in its way, and round what. */
   laneOn(vehicle: CraftType, line: number, dir: 1 | -1, preference: number) {
@@ -4083,7 +4160,7 @@ export class TileLife {
   }
 
   /** Target speed for stopping within `room`: drivers let the brake go gently, urgent runs don't. */
-  private stopTarget(m: Mover, room: number, lead = 0): number {
+  stopTarget(m: Mover, room: number, lead = 0): number {
     const brake = kinematicsOf(m.vehicle).brake * this.perMeter;
     return hasTemperament(m)
       ? settleFrom(
@@ -5700,6 +5777,7 @@ export class TileLife {
       if (!chosen) continue;
       this.parkingLines.add(line);
       this.laneLayouts.length = 0;
+      this.laneEnds.clear();
       const length = this.along[this.last(line)]!;
       for (const side of [1, -1]) {
         for (let at = 0; ;) {
@@ -5749,6 +5827,7 @@ export class TileLife {
     this.parked.length = kept;
     for (const line of this.parkingLines) if (!eligible(line)) this.parkingLines.delete(line);
     this.laneLayouts.length = 0;
+    this.laneEnds.clear();
     yield* this.classifyParked(curbSources);
   }
 
@@ -6251,25 +6330,109 @@ export class TileLife {
     return moved;
   }
 
-  /** The exits a vehicle chooses from: a light one shuns deep water, and many a street that is blocked. */
+  readonly deadEnds = new DeadEnds(this);
+  /** Whether a vehicle on its way along a street, or into one, could not turn round where it ends. */
+  trapped(m: Mover, code = m.line * 2 + (m.dir === 1 ? 0 : 1)): boolean {
+    return m.kind === 'vehicle' && this.deadEnds.traps(m.vehicle, code);
+  }
+
+  /** A vehicle by itself at the end of the street that `code` leads into, with nothing to steer round. */
+  private arriving(vehicle: CraftType, code: number, lane = 0.5): Mover {
+    const line = code >> 1,
+      dir = code & 1 ? -1 : 1,
+      from = (dir === 1 ? this.last(line) : this.first(line)) - dir;
+    const m: Mover = {
+      ...{ kind: 'vehicle', vehicle, line, from, dir, d: this.segment(from, from + dir) },
+      ...{ x: 0, y: 0, hx: 0, hy: 0, speed: 0, paint: 0, lane, pause: 0, rank: 0 },
+    };
+    this.advance(m, 0, false);
+    return m;
+  }
+
+  /**
+   * Whether a vehicle gets from one street into another, and some way down that, without touching a
+   * wall. The ones without turn signals are small enough for any corner.
+   */
+  getsRound(vehicle: CraftType, code: number, exit: number, lane = 0.5): boolean {
+    if (!this.laneTerrain || !hasTurnSignals(vehicle)) return true;
+    const key = `${vehicle}/${code}/${exit}/${lane}`;
+    let round = this.rounds.get(key);
+    if (round === undefined) {
+      const m = this.arriving(vehicle, code, lane),
+        { before, past, step } = WAY_ROUND,
+        { line, dir, vertex } = this.directedExit(exit, m.from + m.dir),
+        end = dir === 1 ? this.last(line) : this.first(line),
+        // As far as the next corner at most: which way it goes there is not known.
+        on = Math.min(
+          past,
+          Math.abs(this.along[end]! - this.along[vertex]!) / this.perMeter - step,
+        );
+      const back = Math.min(before, m.d / this.perMeter);
+      m.d -= back * this.perMeter;
+      m.next = exit;
+      this.advance(m, 0, false);
+      this.rounds.set(key, (round = !this.hitches(m, Math.max(0, back + on), step)));
+    }
+    return round;
+  }
+
+  /** Whether a vehicle has the room to turn round at the end of a street, or a little before it. */
+  turnsRound(vehicle: CraftType, code: number): boolean {
+    const terrain = this.laneTerrain;
+    if (!terrain) return true;
+    const { length, width } = VEHICLES[vehicle],
+      pm = this.perMeter;
+    return [0, ...RECOVERY.retreats].some((back) => {
+      const m = this.arriving(vehicle, code);
+      if (back * pm > m.d) return false;
+      m.d -= back * pm;
+      this.advance(m, 0, false);
+      const a = this.pose(m);
+      this.turnRound(m);
+      const b = this.pose(m),
+        heading = Math.atan2(a.hy, a.hx);
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16,
+          at = heading + Math.PI * t;
+        const [x, y] = [(a.x + (b.x - a.x) * t) / pm, (a.y + (b.y - a.y) * t) / pm];
+        if (terrain.hits({ x, y, hx: Math.cos(at), hy: Math.sin(at), length, width })) return false;
+      }
+      return true;
+    });
+  }
+
+  /**
+   * The exits a vehicle chooses from: a long one leaves dead ends alone and corners it can't get
+   * round, a light one deep water, and many a one a street that is blocked.
+   */
   private openExits(
     m: Mover,
     vertex: number,
     options: readonly number[] = this.exitOptions(m, vertex),
   ): readonly number[] {
-    const dry = this.wading?.open(m, options, vertex) ?? options;
+    const free = options.length > 1 ? options.filter((code) => !this.trapped(m, code)) : options;
+    const through = free.length ? free : options;
+    const wide = through.length > 1 ? through.filter((code) => this.getsRound(m.vehicle!, m.line * 2 + (m.dir === 1 ? 0 : 1), code, this.laneOf(m, m.line))) : through; // prettier-ignore
+    const some = this.secondThoughts.open(m, wide.length ? wide : through);
+    const dry = this.wading?.open(m, some, vertex) ?? some;
     return this.detours?.open(m, dry) ?? dry;
   }
   /** A street that has filled up since a light vehicle chose it, with water or with a queue, is no longer its choice. */
   private replan(m: Mover) {
     const exit = m.routing?.plan?.exit ?? m.next;
-    if (exit === undefined || exit < 0 || m.junctionRoute || onCall(m)) return;
+    if (exit === undefined || exit < 0 || m.junctionRoute?.key || onCall(m)) return;
     const vertex = m.dir === 1 ? this.last(m.line) : this.first(m.line);
     if (this.junctionTable?.granted(m)) return;
     const options = this.exitOptions(m, vertex);
     if (!this.wading?.shut(m, exit, vertex) && !this.detours?.shut(m, exit, options)) return;
     if (this.openExits(m, vertex, options).includes(exit)) return;
+    this.forgetWay(m);
+  }
+  private readonly secondThoughts = new SecondThoughts(this);
+  /** Has a vehicle choose anew where it goes at the end of its street. */
+  private forgetWay(m: Mover) {
     m.next = undefined;
+    m.junctionRoute = undefined;
     if (m.routing?.plan)
       m.routing = { ...m.routing, plan: undefined, signal: undefined, indicating: false };
   }
@@ -6327,7 +6490,7 @@ export class TileLife {
     return hashString(`${this.routingSeed}/${m.rank}/${m.line}/${m.dir}`) / 0x1_0000_0000;
   }
 
-  private hasExit(m: Mover, vertex: number): boolean {
+  private hasExit(m: Pick<Mover, 'kind' | 'line' | 'dir'>, vertex: number): boolean {
     const arrived = m.line * 2 + (m.dir === 1 ? 1 : 0);
     if (m.kind === 'vehicle') {
       for (const arm of this.roadVertices.get(this.endKey(vertex)) ?? [])
@@ -6414,13 +6577,17 @@ export class TileLife {
       open = this.openExits(m, vertex, options);
     const arrived = m.line * 2 + (m.dir === 1 ? 1 : 0);
     const back = this.endHeading(arrived, vertex);
-    let exit = routed
-      ? routed.option
-      : called !== undefined && options.includes(called)
-        ? called
-        : open[Math.floor((pick / 0x1_0000_0000) * open.length)]!;
+    const reserved = m.junctionRoute?.exits[0],
+      committed = reserved !== undefined && options.includes(reserved);
+    let exit = committed
+      ? reserved
+      : routed
+        ? routed.option
+        : called !== undefined && options.includes(called)
+          ? called
+          : open[Math.floor((pick / 0x1_0000_0000) * open.length)]!;
     const { count, width } = this.directionalLanes(m.line);
-    if (count > 1 && open.length > 1 && !intended && exit !== called && !routed) {
+    if (count > 1 && open.length > 1 && !intended && exit !== called && !routed && !committed) {
       const lane = laneIndex(m.chosenLane ?? m.lane, count);
       const crosses = (code: number) => {
         const side = turnSide([-back[0], -back[1]], this.endHeading(code, vertex));
@@ -6500,8 +6667,67 @@ export class TileLife {
     if (remaining <= lead && !m.routing.indicating) m.routing = { ...m.routing, indicating: true };
   }
 
+  /**
+   * Has a vehicle settle, along with its next exit, the ones after it that it has no room to stop
+   * before: whoever goes into the first of two junctions a few meters apart has to know its way out
+   * of the second.
+   */
+  private prepareChain(m: Mover) {
+    if (m.kind !== 'vehicle' || m.junctionRoute?.key || this.junctionIndex.linkedOn(m.line)) return;
+    const first = m.junctionRoute?.exits[0] ?? m.routing?.plan?.exit ?? m.next;
+    if (first === undefined || first < 0) return;
+    const room = (VEHICLES[m.vehicle!].length + JUNCTION.chain) * this.perMeter;
+    let shared = m.dir === 1 ? this.last(m.line) : this.first(m.line),
+      left = room,
+      exits: number[] | undefined;
+    const known = m.junctionRoute?.exits ?? [first];
+    for (let i = 0; i < JUNCTION.chained; i++) {
+      const code = exits?.[i] ?? known[i]!,
+        { line, dir, vertex } = this.directedExit(code, shared);
+      shared = dir === 1 ? this.last(line) : this.first(line);
+      left -= dir * (this.along[shared]! - this.along[vertex]!);
+      // From here on it can stop and choose again.
+      if (left <= 0 || this.junctionIndex.linkedOn(line)) break;
+      if (known[i + 1] !== undefined) continue;
+      const next = this.futureExit(m, i + 1, { line, dir, vertex }, shared);
+      if (!next || (exits ?? known).includes(next.exit)) break;
+      (exits ??= [...known]).push(next.exit);
+      // The room starts anew behind a junction.
+      if (next.choice) left = room;
+    }
+    if (exits) m.junctionRoute = { key: '', exits };
+  }
+  /** Where a vehicle will go at the end of a line that it comes to after `turns` more turns. */
+  private futureExit(
+    m: Mover,
+    turns: number,
+    { line, dir, vertex: from }: { line: number; dir: 1 | -1; vertex: number },
+    vertex: number,
+  ) {
+    const future: Mover = {
+      ...m,
+      line,
+      dir,
+      from,
+      d: 0,
+      next: undefined,
+      junctionRoute: undefined,
+      routing: m.routing && { ...m.routing, turns: m.routing.turns + turns, plan: undefined },
+    };
+    const options = this.exitOptions(future, vertex);
+    if (options.length < 2)
+      return options.length ? { exit: options[0]!, choice: false } : undefined;
+    const draw = hashString(`${this.routingSeed}/${m.rank}/${line}/${dir}`) / 0x1_0000_0000;
+    return {
+      exit:
+        this.plannedExit(future, vertex, options)?.exit ??
+        options[Math.floor(draw * options.length)]!,
+      choice: true,
+    };
+  }
+
   private prepareSignalRoute(m: Mover) {
-    if (!this.junctionIndex.hasLinked || m.kind !== 'vehicle' || m.junctionRoute) return;
+    if (!this.junctionIndex.hasLinked || m.kind !== 'vehicle' || m.junctionRoute?.key) return;
     const movement = this.junctionIndex.movement(m, JUNCTION.linkedLookaheadM * this.perMeter);
     if (!movement?.junction.linked || movement.ahead < 0) return;
     const end = m.dir === 1 ? this.last(m.line) : this.first(m.line);
@@ -6609,7 +6835,10 @@ export class TileLife {
       }
       return;
     }
-    const open = m.kind === 'vehicle' ? this.openExits(m, vertex, options) : options;
+    const drawn = () => {
+      const open = this.openExits(m, vertex, options);
+      return open[Math.floor(this.vehicleExitDraw(m, vertex) * open.length)]!;
+    };
     const code =
       this.committedExit(
         options,
@@ -6621,7 +6850,7 @@ export class TileLife {
       (m.train
         ? this.straightest(m, options)
         : m.vehicle
-          ? open[Math.floor(this.vehicleExitDraw(m, vertex) * open.length)]!
+          ? drawn()
           : this.walkerExit(
               m,
               options,
@@ -6995,6 +7224,7 @@ export class TileLife {
       if (comesThrough(m)) this.urgentCount++;
       if (this.wading || (this.detours && m.kind === 'vehicle')) this.replan(m);
       this.prepareTurn(m, i);
+      this.prepareChain(m);
       if (this.junctionIndex.hasLinked) this.prepareSignalRoute(m);
       this.progress[i] = (m.dir * this.along[m.from]! + m.d) / pm;
       this.offsets[i] = this.offsetOf(m);
@@ -7095,6 +7325,10 @@ export class TileLife {
         ),
         this.junctionNext,
       );
+      // Whoever doesn't know yet which way it goes there takes no turn: it would take that of
+      // somebody who turns round.
+      for (let i = movements.length - 1; i >= 0; i--)
+        if (this.undecided(movements[i]!)) movements.splice(i, 1);
       this.signals.unlit?.nose(this, m, movements);
       if (m.maneuver?.corridor !== undefined) this.toTheFront(m, movements);
       const requests = this.junctionRequests;
@@ -7157,6 +7391,12 @@ export class TileLife {
     }
   }
 
+  /** Whether a movement leads back where it came from only as nobody has chosen its way out yet. */
+  private undecided({ exit, entry, line, dir }: Movement): boolean {
+    if (exit !== entry) return false;
+    const end = dir === 1 ? this.last(line) : this.first(line);
+    return this.hasExit({ kind: 'vehicle', line, dir }, end);
+  }
   /**
    * A rider who comes past the queue at a red light stands past the line, before those who wait there,
    * and is still before the junction for that.
@@ -7228,6 +7468,7 @@ export class TileLife {
 
   private junctionAllowed(movement: Movement, availableRoom?: number): boolean {
     const m = this.junctionMover;
+    this.junctionShut = false;
     this.junctionCrossings.holdAhead(movement, this.junctionControlled(movement));
     this.junctionRoom = availableRoom ?? this.junctionTraffic.room(m, movement, this);
     // Without lights they take turns, however long that takes them to dare.
@@ -7245,15 +7486,20 @@ export class TileLife {
       return false;
     if (this.cutsAcross(m, movement)) return false;
     if (this.urgentCount && this.makeWay.waits(m, movement, this.junctionTable)) return false;
-    return (
-      this.junctionRoom >= VEHICLES[m.vehicle!].length + JUNCTION.gap &&
+    if (
+      this.junctionRoom < VEHICLES[m.vehicle!].length + JUNCTION.gap ||
+      this.narrows?.entryBlocked(m, movement.exit, movement.junction.radius)
+    ) {
+      this.junctionShut = true;
+      return false;
+    }
+    const allowed =
       !this.railCrossings.entryBlocked(
         m,
         movement.exit,
         movement.junction.radius,
         Math.max(0, movement.ahead),
       ) &&
-      !this.narrows?.entryBlocked(m, movement.exit, movement.junction.radius) &&
       (this.signals.allows(
         m,
         movement.entry?.x ?? movement.junction.x,
@@ -7269,10 +7515,14 @@ export class TileLife {
               (r) =>
                 r.movement.key === movement.key && r.authorizedOutside && r.since !== undefined,
             )))) &&
-      this.junctionClear(movement, this.junctionPedestrians) &&
-      // Last, as whoever could go but for this gets its turn from the ones out there.
-      !this.oncoming.entryBlocked(m, movement)
-    );
+      this.junctionClear(movement, this.junctionPedestrians);
+    if (!allowed) return false;
+    // Last, as whoever could go but for this gets its turn from the ones out there.
+    this.junctionShut = this.oncoming.entryBlocked(m, movement, this.heldBefore(m, movement));
+    if (this.junctionShut) return false;
+    // Whoever lets somebody out of its own street first leaves the junction to that one.
+    const { ahead, junction } = movement;
+    return !this.oncoming.holdsBefore(m, (ahead + junction.radius) / this.perMeter);
   }
   /**
    * Whether a rider and somebody of the queue are beside each other at a junction where one of them
@@ -7321,6 +7571,13 @@ export class TileLife {
     }
     return false;
   }
+  /** Whether a vehicle stands at an earlier junction, as it can't stop between that one and this. */
+  private heldBefore(m: Mover, { line, dir }: Movement): boolean {
+    return (
+      !!m.junctionRoute?.exits.includes(line * 2 + (dir === 1 ? 0 : 1)) &&
+      this.junctionRequests.some(({ atLine, inside }) => atLine && !inside)
+    );
+  }
   private submitJunction(movement: Movement, inside: boolean): void {
     const m = this.junctionMover;
     const ready = (inside || !this.junctionFar) && this.junctionAllowed(movement);
@@ -7341,6 +7598,15 @@ export class TileLife {
     };
     this.junctionRequests.push(request);
     this.junctionTable.request(request);
+    if (
+      this.junctionShut &&
+      !inside &&
+      movement.entry?.stopAlong === undefined &&
+      Math.abs(m.v ?? m.speed) < JUNCTION.standing * this.perMeter &&
+      (request.atLine || this.heldBefore(m, movement)) &&
+      this.secondThoughts.shut(m, movement)
+    )
+      this.forgetWay(m);
   }
 
   private junctionControlled(movement: Movement): boolean {
@@ -7706,6 +7972,37 @@ export class TileLife {
     const last = Math.min(left, m.d);
     m.d -= last;
     return distance - left + last;
+  }
+
+  /** The same, and on round the corner into the street it came from. Returns how far it went. */
+  private reverse(m: Mover, distance: number): number {
+    const gone = this.reverseOnLine(m, distance),
+      left = distance - gone;
+    return left > 1e-8 * this.perMeter && this.backRound(m)
+      ? gone + this.reverseOnLine(m, left)
+      : gone;
+  }
+
+  /** Puts a vehicle at the very start of its street back at the end of the one before, if it can. */
+  private backRound(m: Mover): boolean {
+    const { came, line, dir } = m;
+    if (came === undefined || m.entered || this.junctionIndex.linkedOn(came >> 1)) return false;
+    const exit = line * 2 + (dir === 1 ? 0 : 1);
+    m.line = came >> 1;
+    m.dir = came & 1 ? 1 : -1;
+    m.from = (m.dir === 1 ? this.last(m.line) : this.first(m.line)) - m.dir;
+    m.d = this.segment(m.from, m.from + m.dir);
+    // It means to take the same turn again.
+    m.next = exit;
+    m.junctionRoute = {
+      key: m.junctionRoute?.key ?? '',
+      exits: [exit, ...(m.junctionRoute?.exits ?? [])],
+    };
+    if (m.routing) m.routing = { ...m.routing, turns: m.routing.turns - 1, plan: undefined };
+    m.chosenLane = m.laneBefore ?? m.chosenLane;
+    m.laneBefore = undefined;
+    m.came = undefined;
+    return true;
   }
 
   /** Those who squeeze past something that kept them for too long (`SQUEEZE`). */
@@ -8582,6 +8879,7 @@ export class TileLife {
       (m.guardWait ?? 0) > 0 ||
       this.scenes.merging(m) ||
       this.emergencyOffsets.has(m) ||
+      this.zipper.holds(m) ||
       this.roadSourceBlocked(index)
     ) {
       this.settleLane(m);
@@ -8858,6 +9156,7 @@ export class TileLife {
         caps[i] = room / dt;
       }
     }
+    this.zipper.prepare(table, dt);
     const limit = (i: number, j: number, separation: number) => {
       const previous = speeds[i]!;
       const m = movers[i]!,
@@ -9009,6 +9308,7 @@ export class TileLife {
     const overlaps = (i: number, j: number, lane = offsets[i]!) => {
       const a = movers[i]!,
         b = movers[j]!;
+      if (this.zipper.leads(a, b)) return false;
       const behind = a.line === b.line ? this.passing.follows(a, b, lane, offsets[j]!) : undefined;
       if (behind !== undefined) return behind;
       const width =
@@ -9100,6 +9400,7 @@ export class TileLife {
         for (const { movement } of table.holds(m)) {
           if (!table.canEnter(m, movement.key)) this.capJunction(i, movement, dt);
         }
+        this.zipper.limit(m, speeds, caps, i, dt);
       }
     return speeds;
   }
@@ -9782,10 +10083,10 @@ export class TileLife {
           if (this.narrows?.vehicleLimit(m, dt, limit, env?.diagnostics)) intentionalHold = true;
           if (this.oncoming.vehicleLimit(m, dt, limit, env?.diagnostics)) intentionalHold = true;
           turnsBack = !!this.wading?.halt(m, dt, limit) && !m.maneuver;
-          if (this.detours?.turnsBack(m)) {
+          if (this.detours?.turnsBack(m) || this.oncoming.turnsBack(m)) {
             turnsBack = true;
             intentionalHold = false;
-          }
+          } else if (this.recoveryApproaches.get(m)?.leaves) intentionalHold = false;
           const stalled = env?.stalled?.get(m);
           if (stalled !== undefined) {
             limit.target = Math.min(limit.target, stalled * this.perMeter);
@@ -10136,6 +10437,7 @@ export class TileLife {
             pass?.recovered?.(m);
             env?.diagnostics?.recovery(m, 'vehicle');
             this.wading?.turned(m);
+            this.oncoming.turned(m);
             // A driver minds it who has to turn round for the water.
             const mood = turnsBack && turnedBy(m);
             if (mood && env?.emojiTime)
@@ -10507,10 +10809,11 @@ export class TileLife {
               if (lateral < 1e-8 || lateral > dt * steeringSpeed + 1e-8) continue;
             }
             if (!walking && share! < 0) {
-              const retreat = this.reverseOnLine(
+              const retreat = this.reverse(
                 m,
                 dt *
                   this.perMeter *
+                  swung *
                   Math.min(ROAD_AVOID.reverse, m.speed / this.perMeter / Math.SQRT2),
               );
               if (retreat <= 1e-8 * this.perMeter || this.railCrossings.backsOnto(m)) continue;
@@ -10561,10 +10864,16 @@ export class TileLife {
           moved = 0;
           // Nowhere left to reverse into: steer out from here with the room it made.
           if (backing) {
-            m.roadBackoff = undefined;
             this.cornered.set(m, this.time);
             this.turnsAfter.delete(m);
             this.makeRoomBehind(i);
+            if (guard?.makeRoomBehind) {
+              this.reverse(m, FOLLOW.minGap * this.perMeter);
+              this.advance(m, 0, false);
+              guard.makeRoomBehind(m);
+              restoreMover(m, before);
+            }
+            m.roadBackoff = undefined;
           }
         } else if (m.kind === 'vehicle') this.clearPastCurve(m);
         if (m.kind === 'vehicle') this.finishLateral(m, before);
@@ -10593,7 +10902,8 @@ export class TileLife {
             // Having reversed, it tries again from scratch.
             m.guardWait = undefined;
           else if (this.pinned(m)) {
-            for (const r of [...table.holds(m)]) table.release(m, r.movement.key);
+            // Whoever is in a box keeps it: others would drive into it there.
+            for (const r of [...table.holds(m)]) if (!r.inside) table.release(m, r.movement.key);
             if (m.roadBackoff === undefined && m.guardWait! >= 2 * LANE.yieldAfter)
               m.roadBackoff = ROAD_AVOID.room;
           }
@@ -10602,8 +10912,15 @@ export class TileLife {
           // Pinned both ways: whoever queued up behind backs off to give it room.
           if (!fits && !m.maneuver && (m.terrainWait ?? 0) >= LANE.yieldAfter)
             this.makeRoomBehind(i);
-          if ((m.terrainWait ?? 0) >= SQUEEZE.after) this.squeezes.add(m);
-          else if (fits && this.squeezes.has(m) && !this.touchesTerrain(m)) this.squeezes.delete(m);
+          // Two that have got caught on each other rub past as well.
+          if (Math.max(m.terrainWait ?? 0, m.guardWait ?? 0) >= SQUEEZE.after) this.squeezes.add(m);
+          else if (
+            fits &&
+            this.squeezes.has(m) &&
+            !this.touchesTerrain(m) &&
+            !guard?.parkedAhead?.(m, true)
+          )
+            this.squeezes.delete(m);
         }
         const commanded = distance;
         let ordinaryForward = false;
@@ -11181,16 +11498,21 @@ export class TileLife {
       this.recoveryProgress.has(m)
     )
       return false;
-    if (this.junctionFootprint(m)) return false;
+    // At the line it is at the junction's edge: it backs up from there before it turns.
+    const leaves =
+      this.recoveryApproaches.get(m)?.leaves ??
+      (this.oncoming.turnsBack(m) &&
+        ![...(this.junctionTable?.holds(m) ?? [])].some(({ inside }) => inside));
+    if (!leaves && this.junctionFootprint(m)) return false;
     if (this.narrows?.keeps(m) && !this.detours?.turnsBack(m)) return false;
     const before = { ...m };
-    const sourceOwned = (previous = m) => {
+    const sourceOwned = (previous = m, leaving = false) => {
       const bodies = this.groundBodies(m);
       return (
         inTile(m) &&
         (!owns || owns(m)) &&
         this.bodyCentresOwned(m, owns, bodies) &&
-        this.offJunctions(bodies, this.groundBodies(previous))
+        (leaving || this.offJunctions(bodies, this.groundBodies(previous)))
       );
     };
     let candidate = this.recoveryApproaches.get(m);
@@ -11214,7 +11536,7 @@ export class TileLife {
           m.d -= retreat * this.perMeter;
           m.roadShift = shift;
           this.advance(m, 0, false);
-          if (!sourceOwned(before) || !guard(m, before, false)) continue;
+          if (!sourceOwned(leaves ? m : before) || !guard(m, before, false)) continue;
           const approach = { ...m };
           this.turnRound(m);
           if (!sourceOwned(approach) || !guard(m, approach, false)) continue;
@@ -11231,6 +11553,7 @@ export class TileLife {
             dir: before.dir,
             d: approach.d,
             shift,
+            leaves,
           };
           break;
         }
@@ -11264,7 +11587,7 @@ export class TileLife {
     m.d += dx * this.perMeter * share;
     m.roadShift = (m.roadShift ?? 0) + dy * share;
     this.advance(m, 0, false);
-    if (!sourceOwned(before) || !guard(m, before, false)) {
+    if (!sourceOwned(before, leaves) || !guard(m, before, false)) {
       return rejected();
     }
     if (share < 1) {
@@ -12845,6 +13168,15 @@ export type LifeLineShape = {
   layer?: { cls: LifeClass; bit: number; string?: true };
   /** Draw it even when it falls within a single cell, as a crossing's barrier on a narrow road. */
   short?: boolean;
+};
+
+/** Whether a body on the ground is that of a parked vehicle. */
+const isParked = (owner: object) => !('kind' in owner) && 'vehicle' in owner && 'paint' in owner;
+
+/** Whether it is a vehicle that is parked, or stands just now. */
+const stands = (owner: object) => {
+  const { kind, v } = owner as Partial<Mover>;
+  return isParked(owner) || (kind === 'vehicle' && v !== undefined && Math.abs(v) < 1e-6);
 };
 
 /** Bodies as they count while they squeeze past something. */
@@ -14902,6 +15234,20 @@ export class LifeWorld {
     { key: string; seconds: number; at: number; queued: boolean; final?: boolean }
   >();
   private readonly queuedSeams = new Map<Mover, TileLife>();
+  /** Those whom a wall kept from crossing into the next tile for too long (`SQUEEZE`). */
+  private readonly seamSqueezes = new WeakSet<object>();
+  /** Whether a vehicle has to stop for a junction that it comes to within `distance`. */
+  private waitsBefore(m: Mover, distance: number): boolean {
+    for (const { inside, movement } of this.junctions.holds(m))
+      if (
+        !inside &&
+        movement.ahead >= 0 &&
+        movement.ahead < distance &&
+        !this.junctions.canEnter(m, movement.key)
+      )
+        return true;
+    return false;
+  }
   private seamRejectionKey(source: TileLife, m: Pick<Mover, 'line' | 'dir'>, target?: TileLife) {
     return `${source.tile.z}/${source.tile.x}/${source.tile.y}/${m.line}/${m.dir}/${target?.tile.z}/${target?.tile.x}/${target?.tile.y}`;
   }
@@ -15255,6 +15601,23 @@ export class LifeWorld {
     return !this.mixedZoom || !masked(life.tile, p, this.covers.get(life));
   }
 
+  /** Where a street that leaves its tile goes on in the next. */
+  private streetBeyond(source: TileLife, code: number) {
+    const { starts, coords, lineIds } = source.geo,
+      line = code >> 1,
+      end = code & 1 ? starts[line]! : starts[line + 1]! - 1;
+    const [hx, hy] = source.endHeading(code ^ 1, end);
+    for (const life of this.tiles.values()) {
+      if (life === source || life.tile.z !== source.tile.z) continue;
+      const f = frameBetween(source.tile, life.tile),
+        at = { x: f.x + coords[end * 2]! * f.scale, y: f.y + coords[end * 2 + 1]! * f.scale };
+      if (!inTile(at)) continue;
+      const on = life.streetAt(at.x, at.y, -hx, -hy, lineIds?.[line]);
+      return on === undefined ? undefined : { life, code: on };
+    }
+    return undefined;
+  }
+
   /** Revive frozen tiles, then reconcile only regions whose zoom ownership changed. */
   sync(
     tiles: readonly LifeTile[],
@@ -15358,6 +15721,7 @@ export class LifeWorld {
         this.railTopology = undefined;
         this.covers = new Map();
         const live = [...this.tiles.values()];
+        for (const life of live) life.deadEnds.connect((code) => this.streetBeyond(life, code));
         this.mixedZoom = live.some((life) => life.tile.z !== live[0]!.tile.z);
         for (const life of live) {
           const finer = live.filter(
@@ -16558,11 +16922,17 @@ export class LifeWorld {
       identity: GroundAgent,
       ignore?: object,
       cached?: Body[],
+      shape = physicalShape,
     ) => {
       const physical = physicalSample(life, owner, previous, cached);
-      const score = occupied.conflicts(identity, physical, ignore, physicalShape);
+      const score = occupied.conflicts(identity, physical, ignore, shape);
       return { physical, score, before: physical.map((b) => ({ ...b })) };
     };
+    /** Vehicles that stand, as they count for whoever squeezes past them. */
+    const lean = (owner: object, b: Body): Body => (stands(owner) ? squeezed([b])[0]! : b);
+    const leanShape = (owner: object, b: Body): Body => lean(owner, b);
+    const leanPhysical = (owner: object, b: Body, i: number): Body =>
+      lean(owner, physicalShape(owner, b, i));
     const check = (
       life: TileLife,
       owner: GroundAgent,
@@ -16579,6 +16949,9 @@ export class LifeWorld {
       if (!life.crossingWaits.permits(owner, before, this.clock, minimum, crossingTrial))
         return false;
       const onFoot = !('kind' in owner) || isWalker(owner.kind);
+      const squeezes = !onFoot && (life.squeezes.has(identity) || this.seamSqueezes.has(identity));
+      const shape = squeezes ? leanShape : undefined,
+        physicalOf = squeezes ? leanPhysical : physicalShape;
       const pair = buffer(owner);
       const next = bodies(life, owner, pair.trial);
       // All cart admission paths, including shopfront commerce, share campus exclusion.
@@ -16590,10 +16963,11 @@ export class LifeWorld {
         return false;
       const previous = before ? bodies(previousLife, before, this.groundPrevious, identity) : next;
       let physical: Body[] | undefined;
-      const endScore = occupied.conflicts(identity, next, ignore);
+      const endScore = occupied.conflicts(identity, next, ignore, shape);
       // A clear destination needs no inherited-overlap score. Intermediate
       // poses still compare against the complete previous bodies below.
-      const oldScore = before && endScore > 0 ? occupied.conflicts(identity, previous, ignore) : 0;
+      const oldScore =
+        before && endScore > 0 ? occupied.conflicts(identity, previous, ignore, shape) : 0;
       let physicalOnly = false;
       let oldPhysicalScore = 0;
       let physicalBefore: Body[] | undefined;
@@ -16604,12 +16978,12 @@ export class LifeWorld {
             physical,
             score: oldPhysicalScore,
             before: physicalBefore,
-          } = previousPhysical(life, owner, previous, identity, ignore, physical));
+          } = previousPhysical(life, owner, previous, identity, ignore, physical, physicalOf));
           const score = occupied.conflicts(
             identity,
             (physical = physicalSample(life, owner, next, physical)),
             ignore,
-            physicalShape,
+            physicalOf,
           );
           physicalOnly = score === 0 || (oldPhysicalScore > 0 && score < oldPhysicalScore - 1e-6);
         }
@@ -16660,7 +17034,6 @@ export class LifeWorld {
       // Raster spacing is a preference, while physical terrain and swept collision
       // clearance are mandatory. Resolve inflation-only denials on the reject path.
       let escape: ((sample: readonly Body[]) => boolean) | undefined;
-      const squeezes = !onFoot && life.squeezes.has(identity);
       for (let step = 1; step <= steps; step++) {
         const t = step / steps;
         const sample = this.groundSample;
@@ -16745,7 +17118,7 @@ export class LifeWorld {
               physical,
               score: oldPhysicalScore,
               before: physicalBefore,
-            } = previousPhysical(life, owner, previous, identity, ignore, physical));
+            } = previousPhysical(life, owner, previous, identity, ignore, physical, physicalOf));
           }
         }
         // The endpoint's complete inflated bodies were checked above. A clear
@@ -16758,7 +17131,7 @@ export class LifeWorld {
                 identity,
                 physicalOnly ? (physical = physicalSample(life, owner, sample, physical)) : sample,
                 ignore,
-                physicalOnly ? physicalShape : undefined,
+                physicalOnly ? physicalOf : shape,
                 physicalOnly ? physicalBefore : previous,
               );
         if (increased > 0 && !physicalOnly && before && minimum > 0) {
@@ -16766,12 +17139,12 @@ export class LifeWorld {
             physical,
             score: oldPhysicalScore,
             before: physicalBefore,
-          } = previousPhysical(life, owner, previous, identity, ignore, physical));
+          } = previousPhysical(life, owner, previous, identity, ignore, physical, physicalOf));
           const end = occupied.conflicts(
             identity,
             (physical = physicalSample(life, owner, next, physical)),
             ignore,
-            physicalShape,
+            physicalOf,
           );
           if (end === 0 || (oldPhysicalScore > 0 && end < oldPhysicalScore - 1e-6)) {
             physicalOnly = true;
@@ -16779,7 +17152,7 @@ export class LifeWorld {
               identity,
               (physical = physicalSample(life, owner, sample, physical)),
               ignore,
-              physicalShape,
+              physicalOf,
               physicalBefore,
             );
           }
@@ -16840,7 +17213,7 @@ export class LifeWorld {
       const physical = life.groundBodies(preview).map((b) => toRef(origin(life), b));
       // The predicted boundary is future space, so it cannot inherit conflicts
       // from another predicted pose through the ordinary escape exception.
-      if (blocked.hits(physical)) {
+      if (blocked.hits(this.seamSqueezes.has(identity) ? squeezed(physical) : physical)) {
         diagnostics?.reject(identity, 'building');
         reject?.('terrain');
         return false;
@@ -16885,10 +17258,17 @@ export class LifeWorld {
         0
       );
     };
-    const parkedAhead = (life: TileLife, trial: Mover) => {
+    const parkedAhead = (life: TileLife, trial: Mover, standing = false) => {
       const physical = life.groundBodies(trial).map((b) => toRef(origin(life), b));
       const blocker = occupied.firstConflict(trial, physical);
-      return !!blocker && !('kind' in blocker) && 'vehicle' in blocker && 'paint' in blocker;
+      return !!blocker && (standing ? stands(blocker) : isParked(blocker));
+    };
+    const makeRoomBehind = (life: TileLife, trial: Mover) => {
+      const physical = life.groundBodies(trial).map((b) => toRef(origin(life), b));
+      const blocker = occupied.firstConflict(trial, physical) as Mover | undefined,
+        other = blocker && owners.get(blocker);
+      if (!other || other === life || blocker.kind !== 'vehicle' || !stands(blocker)) return;
+      if (trial.hx * blocker.hx + trial.hy * blocker.hy > MEET.across) other.askBack(blocker);
     };
     const contact = (life: TileLife, m: Mover, trial = m) => {
       if (this.inspection?.owner === m || m.speed <= 0) return;
@@ -17202,6 +17582,7 @@ export class LifeWorld {
       clearSeam,
       roadQueue,
       contact,
+      makeRoomBehind,
       yielding,
       holding,
       holdingCorridor,
@@ -17650,6 +18031,11 @@ export class LifeWorld {
       if (history.queued) this.queuedSeams.set(m, life);
     };
     section('stepTraffic');
+    const crossing: {
+      source: TileLife;
+      m: Mover;
+      seam: NonNullable<ReturnType<typeof seamAhead>>;
+    }[] = [];
     for (const source of this.tiles.values())
       for (const m of source.movers) {
         if (
@@ -17675,63 +18061,83 @@ export class LifeWorld {
         const seam = seamAhead(source, m, this.covers.get(source) ?? [], reach);
         if (!seam) {
           this.seamWait.delete(m);
+          this.seamSqueezes.delete(m);
           if (history) this.clearSeamRecovery(m);
           continue;
         }
-        const stops = Math.max(0, seam.distance - (length / 2 + FOLLOW.minGap) * pm);
-        if (source.lots?.waits(m, seam.distance)) {
-          seamLimits.set(m, { room: stops, crossing: false });
+        // Whoever has to wait for a junction before it doesn't get there yet, and doesn't keep the
+        // place beyond from somebody who is on the way out of that junction.
+        if (m.kind === 'vehicle' && this.waitsBefore(m, seam.distance)) {
+          if (history) this.clearSeamRecovery(m);
           continue;
         }
-        this.profiler?.countContinuity('attempts');
-        const target = ownerAt(source, seam.preview);
-        let rejectionKey: string | undefined;
-        if (history) {
-          rejectionKey = this.seamRejectionKey(source, m, target);
-          if (history.key !== rejectionKey) this.clearSeamRecovery(m);
-        }
-        if (!target || target === source) {
-          const key = `${source.tile.z}/${source.tile.x}/${source.tile.y}/${seam.preview.line}/${seam.preview.dir}`;
-          let wait = this.seamWait.get(m);
-          if (wait?.key !== key) {
-            wait = { key, at: source.elapsed };
-            this.seamWait.set(m, wait);
-          }
-          if (source.elapsed - wait.at >= SEAMS.missingSeconds) continue;
-        } else this.seamWait.delete(m);
-        const reject =
-          this.profiler &&
-          ((reason: ContinuityRejection) => {
-            this.profiler!.countContinuity(reason);
-            this.profiler!.lifeDiagnostics?.tag(m, 'rejectedSeam');
-            this.profiler!.lifeDiagnostics?.tag(m, `seam:${reason}`);
-          });
-        let preview: Mover | undefined;
-        if (!target || target === source) reject?.('ownership');
-        else if (target.population + (inbound.get(target) ?? 0) >= MAX_TILE_AGENTS)
-          reject?.('capQuota');
-        else preview = target.projectFrom(seam.preview, source, { reject, insideTile: true });
-        const safe =
-          preview &&
-          target &&
-          (m.kind === 'boat'
-            ? this.boatTransfer(target, preview, m, source, seam.preview, intents)
-            : guard.clearSeam(target, preview, m, reject) &&
-              guard(target, preview, seam.preview, undefined, false, m, reject, source));
-        if (safe && target && preview) {
-          // A successful preflight ends preflight refusals. Final handover
-          // refusals end only when adoption succeeds, not at its next preview.
-          if (history && !history.final) this.clearSeamRecovery(m);
-          guard.reserveSeam(target, preview, m);
-          inbound.set(target, (inbound.get(target) ?? 0) + 1);
-          intents.push({ source, target, m, before: { ...m }, boundary: seam.preview });
-          seamLimits.set(m, { room: Infinity, crossing: true, boundary: seam.preview });
-        } else {
-          if (target && target !== source)
-            rejected(source, m, rejectionKey ?? this.seamRejectionKey(source, m, target));
-          seamLimits.set(m, { room: stops, crossing: false });
-        }
+        crossing.push({ source, m, seam });
       }
+    // The first in line goes first, whatever its place in the tile's list.
+    crossing.sort(
+      (a, b) => a.seam.distance / a.source.perMeter - b.seam.distance / b.source.perMeter,
+    );
+    for (const { source, m, seam } of crossing) {
+      const history = this.rejectedSeams.get(m);
+      const pm = source.perMeter;
+      const length = m.vehicle ? VEHICLES[m.vehicle].length : 0;
+      const stops = Math.max(0, seam.distance - (length / 2 + FOLLOW.minGap) * pm);
+      if (source.lots?.waits(m, seam.distance)) {
+        seamLimits.set(m, { room: stops, crossing: false });
+        continue;
+      }
+      this.profiler?.countContinuity('attempts');
+      const target = ownerAt(source, seam.preview);
+      let rejectionKey: string | undefined;
+      if (history) {
+        rejectionKey = this.seamRejectionKey(source, m, target);
+        if (history.key !== rejectionKey) this.clearSeamRecovery(m);
+      }
+      if (!target || target === source) {
+        const key = `${source.tile.z}/${source.tile.x}/${source.tile.y}/${seam.preview.line}/${seam.preview.dir}`;
+        let wait = this.seamWait.get(m);
+        if (wait?.key !== key) {
+          wait = { key, at: source.elapsed };
+          this.seamWait.set(m, wait);
+        }
+        if (source.elapsed - wait.at >= SEAMS.missingSeconds) continue;
+      } else this.seamWait.delete(m);
+      let terrain = false;
+      const reject = (reason: ContinuityRejection) => {
+        terrain ||= reason === 'terrain';
+        this.profiler?.countContinuity(reason);
+        this.profiler?.lifeDiagnostics?.tag(m, 'rejectedSeam');
+        this.profiler?.lifeDiagnostics?.tag(m, `seam:${reason}`);
+      };
+      let preview: Mover | undefined;
+      if (!target || target === source) reject('ownership');
+      else if (target.population + (inbound.get(target) ?? 0) >= MAX_TILE_AGENTS)
+        reject('capQuota');
+      else preview = target.projectFrom(seam.preview, source, { reject, insideTile: true });
+      const safe =
+        preview &&
+        target &&
+        (m.kind === 'boat'
+          ? this.boatTransfer(target, preview, m, source, seam.preview, intents)
+          : guard.clearSeam(target, preview, m, reject) &&
+            guard(target, preview, seam.preview, undefined, false, m, reject, source));
+      if (safe && target && preview) {
+        // A successful preflight ends preflight refusals. Final handover
+        // refusals end only when adoption succeeds, not at its next preview.
+        if (history && !history.final) this.clearSeamRecovery(m);
+        guard.reserveSeam(target, preview, m);
+        inbound.set(target, (inbound.get(target) ?? 0) + 1);
+        intents.push({ source, target, m, before: { ...m }, boundary: seam.preview });
+        seamLimits.set(m, { room: Infinity, crossing: true, boundary: seam.preview });
+      } else {
+        if (target && target !== source)
+          rejected(source, m, rejectionKey ?? this.seamRejectionKey(source, m, target));
+        // A corner on the border is as tight as any other: it squeezes past that one as well.
+        if (terrain && (this.rejectedSeams.get(m)?.seconds ?? 0) >= SQUEEZE.after)
+          this.seamSqueezes.add(m);
+        seamLimits.set(m, { room: stops, crossing: false });
+      }
+    }
     section('stepSeams');
     for (const tile of this.tiles.values()) {
       const inTile = gustAt
@@ -17753,8 +18159,10 @@ export class LifeWorld {
           ) => guard(tile, owner, before, undefined, reserve, owner, reject),
           {
             eventDenied: (owner: object) => guard.eventDenied(owner),
-            parkedAhead: (trial: Mover) => guard.parkedAhead(tile, trial),
+            parkedAhead: (trial: Mover, standing?: boolean) =>
+              guard.parkedAhead(tile, trial, standing),
             pedestrians: guard.pedestrians(tile),
+            makeRoomBehind: (trial: Mover) => guard.makeRoomBehind(tile, trial),
             contact: (mover: Mover, trial?: Mover) => guard.contact(tile, mover, trial),
             holding: (mover: Mover, changedOnly?: boolean) =>
               guard.holding(tile, mover, changedOnly),
@@ -17816,6 +18224,7 @@ export class LifeWorld {
       ) {
         this.profiler?.countContinuity('transfers');
         this.clearSeamRecovery(m);
+        if (this.seamSqueezes.delete(m)) target.squeezes.add(m);
         effectOwners!.set(m, target);
         if (held) {
           this.junctions.rebind(
@@ -18160,6 +18569,7 @@ export class LifeWorld {
           !m ||
           !inTile(m) ||
           !this.owns(life, m) ||
+          life.trapped(m) ||
           !life.junctionIndex.canSpawnVehicle(m) ||
           life.narrows?.inside(m) ||
           !outsideView(life, life.groundBodies(m), { bounds, spawnMarginM: 0 }, RIM.near) ||
@@ -18933,7 +19343,7 @@ export class LifeWorld {
                 ? visibleTurnSignal(
                     m.routing,
                     inspection?.clock(m, this.clock) ?? this.clock,
-                    m.laneSignal,
+                    m.laneSignal ?? life.zipper.signals.get(m),
                   )
                 : undefined,
             flap: 0,

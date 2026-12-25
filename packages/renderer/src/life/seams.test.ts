@@ -730,6 +730,71 @@ describe('runtime geographic seam handover', () => {
     }
   });
 
+  it('keeps whoever drives round a corner that only just reaches over the border', () => {
+    const bend = (over: number, tile: typeof left) => {
+      const b = new LifeBuilder(),
+        x = tile === left ? 0 : -4096;
+      b.line(
+        [
+          { x: x + 3000, y: 1000 },
+          { x: x + 4096, y: 2000 },
+          { x: x + 4096 + over, y: 2000 + over },
+          { x: x + 4096, y: 2000 + 2 * over },
+          { x: x + 3000, y: 3000 },
+        ],
+        LifeLine.roadMajor,
+        8,
+        77,
+      );
+      return { key: `${tile.x}`, tile, life: b.finish() };
+    };
+    const at = (over: number) => {
+      const { world, lives } = fixture([bend(over, left), bend(over, right)]);
+      const source = lives[0]!,
+        m = continuityMover(source, 0),
+        length = Math.hypot(1096, 1000),
+        d = length - 12 * source.perMeter;
+      Object.assign(m, { d, x: 3000 + (1096 * d) / length, y: 1000 + (1000 * d) / length });
+      Object.assign(m, { hx: 1096 / length, hy: 1000 / length, line: 0, from: 0 });
+      source.movers.push(m);
+      return { world, source, m };
+    };
+    const { world, source, m } = at(3);
+    expect(seamAhead(source, m, [], 20 * source.perMeter)).toBeUndefined();
+    let out = 0;
+    for (let i = 0; i < 400 && m.y < 2300; i++) {
+      world.step(0.1);
+      expect(source.movers).toContain(m);
+      out = Math.max(out, m.x - 4096);
+    }
+    expect(out).toBeGreaterThan(0);
+    expect(m.dir).toBe(1);
+    expect(m.y).toBeGreaterThan(2300);
+    const wide = at(40);
+    expect(seamAhead(wide.source, wide.m, [], 20 * source.perMeter)).toBeDefined();
+  });
+
+  it('has whoever queues in the next tile make room for one that has to back up', () => {
+    const { world, lives } = fixture([continuityTile(left), continuityTile(right)]);
+    const [behind, front] = lives as [TileLife, TileLife],
+      pm = front.perMeter;
+    const first = continuityMover(front, 3 * pm),
+      queued = continuityMover(behind, 4096 + (3 - VEHICLES.car.length - 1) * pm);
+    Object.assign(first, { v: 0, speed: 3 * pm, roadBackoff: 3 });
+    Object.assign(queued, { v: 0, speed: 3 * pm });
+    front.movers.push(first);
+    behind.movers.push(queued);
+    let least = first.x;
+    for (let i = 0; i < 60; i++) {
+      // It is asked for as long as someone needs the road.
+      if (first.x > 0.5 * pm) first.roadBackoff ??= 3;
+      world.step(0.1);
+      least = Math.min(least, first.x);
+    }
+    expect(queued.x).toBeLessThan(4096 - 3 * pm);
+    expect(least).toBeLessThan(1.5 * pm);
+  });
+
   it('uses the finest half-open owner at a mixed-zoom boundary', () => {
     const { world, lives } = fixture([continuityTile(parent), continuityTile(right)]);
     const source = lives[0]!,
