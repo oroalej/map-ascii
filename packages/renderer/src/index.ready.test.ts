@@ -19,7 +19,9 @@ import {
   createBloomTarget,
   releaseBloom,
 } from './bloom';
-import { loadLate } from './late-loader';
+import { late, loadLate } from './late-loader';
+import type * as Loader from './late-loader';
+import { fixturePass } from './fixture-pass';
 import * as Hosts from './life/host';
 
 const fixture = vi.hoisted(() => ({
@@ -52,7 +54,20 @@ vi.mock('./bloom', () => ({
   bloomCompositePass: vi.fn(),
   sparkViewport: () => [0, 0, 1, 1],
 }));
-vi.mock('./late', () => import('./bloom'));
+// All of it but the shaders.
+vi.mock('./late', async () => ({
+  ...(await import('./bloom')),
+  ...(await import('./fixture-pass')),
+  ...(await import('./life/fixtures')),
+  ...(await import('./life/seasonal')),
+  ...(await import('./life/seasonal-candles')),
+  ...(await import('./life/seasonal-installations')),
+  ...(await import('./life/utilities')),
+}));
+vi.mock('./late-loader', async (load) => {
+  const loader = await load<typeof Loader>();
+  return { ...loader, late: vi.fn(loader.late) };
+});
 vi.mock('./morph', () => ({
   morphFragment: '',
   createMorphSnapshot: vi.fn(() => ({ framebuffer: 'snapshot fbo' })),
@@ -108,6 +123,9 @@ vi.mock('./gpu', async (load) => ({
   deleteCellTargets: vi.fn(),
   uploadEffectClocks: vi.fn(),
 }));
+vi.mock('./fixture-pass', () => ({
+  fixturePass: vi.fn(() => ({ streetlights: false, trafficSignals: false, utilities: false })),
+}));
 vi.mock('./passes', async (load) => ({
   ...(await load<typeof PassesModule>()),
   cellPass: vi.fn(),
@@ -120,7 +138,6 @@ vi.mock('./passes', async (load) => ({
   effectClockPass: vi.fn(),
   lifeRaster: vi.fn(() => null),
   lightPass: vi.fn(),
-  fixturePass: vi.fn(() => ({ streetlights: false, trafficSignals: false, utilities: false })),
 }));
 vi.mock('./fireworks-pass', () => ({ fireworksPass: vi.fn() }));
 vi.mock('./folklore-pass', async (load) => ({
@@ -337,6 +354,30 @@ it('draws boot frames while the full shaders compile, and marks each readiness o
   expect(ready).toHaveBeenCalledOnce();
   expect(detail).toHaveBeenCalledExactlyOnceWith({ firstDetailFrame: 500 });
   expect(atlas.getStats()).toMatchObject({ readyMs: 300, detailReadyMs: 500 });
+});
+it('has what stands along the streets in the first frame of the full shaders, though the cells were drawn before', () => {
+  atlas.destroy();
+  fixture.bootStages = ['grace', 'boot', 'full'];
+  atlas = createAtlas(canvas, {
+    tilesUrl: '/fixture.pmtiles',
+    bounds: [-1, -1, 1, 1],
+    initialCamera: { lng: 0, lat: 0, zoom: 18 },
+    year: 2026,
+    life: { enabled: false },
+  });
+  const life = new LifeBuilder();
+  life.flagpole({ x: 100, y: 100 }, 1);
+  fixture.view = { ...tile(), life: life.finish() };
+  fixture.arrive();
+  // What makes and packs them is still on its way (late.ts), and the boot shaders draw none.
+  vi.mocked(late).mockReturnValue(undefined);
+  draw(100);
+  draw(200);
+  expect(cellPass).toHaveBeenCalledOnce();
+  expect(fixturePass).not.toHaveBeenCalled();
+  vi.mocked(late).mockReset();
+  draw(300);
+  expect(vi.mocked(fixturePass).mock.lastCall![5]).toMatchObject([{ kind: 'flagpole' }]);
 });
 it('draws again once the program a pass went without has linked, with nothing else moving', () => {
   atlas.destroy();

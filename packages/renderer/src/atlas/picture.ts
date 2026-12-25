@@ -36,6 +36,7 @@ import { linkDrawings } from './modules';
 import { resetQualitySamples } from './pace';
 import { clearLifePointer } from './pointer';
 import type { AtlasState } from './state';
+import { syncMissedFixtures } from './street';
 import { cssSize, sameCamera, view } from './view';
 
 /** How close to a cell-size step, in zoom levels, its glyphs get built ahead of the crossing. */
@@ -336,6 +337,7 @@ export const stepShaders = (atlas: AtlasState, now: number): BootStage | undefin
       beginMorph(atlas, now);
       picture.programs.boot?.commit();
       atlas.drawDirty = true;
+      syncMissedFixtures(atlas);
       resetQualitySamples(atlas);
     }
   } else if (

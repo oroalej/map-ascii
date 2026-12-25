@@ -3,20 +3,11 @@ import { sameReferenceMembers } from '../cache-inputs';
 import { FIREWORKS } from '../fireworks-layout';
 import { NO_FIREWORK_SITES, residentialFireworkSites } from '../fireworks-sites';
 import { LIFE_TILE_MIN_ZOOM } from '../life/config';
-import {
-  type LegacyStreetFixture,
-  type PalayFixture,
-  palayFixtures,
-  palayStateOf,
-  type StreetFixture,
-  tileFixtures,
-} from '../life/fixtures';
-import { createSeasonalFixtureCache, type SeasonalTile } from '../life/seasonal';
-import { candleLamps } from '../life/seasonal-candles';
-import { type InstallationFixture, installationLamps } from '../life/seasonal-installations';
+import { type Late, late } from '../late-loader';
+import type { LegacyStreetFixture, PalayFixture, StreetFixture } from '../life/fixtures';
+import type { SeasonalTile } from '../life/seasonal';
+import type { InstallationFixture } from '../life/seasonal-installations';
 import { RAINS } from '../life/showers';
-import { createUtilityFixtureCache } from '../life/utilities';
-import { fixturePass } from '../passes';
 import type { LoadedTile } from '../tile-cache';
 import type { TileId } from '../tiles';
 import { type Season, sharedTime } from './day';
@@ -35,8 +26,12 @@ export class StreetState {
   /** The strips where palay can dry among the fixtures, and how it lies there now. */
   palayStrips: PalayFixture[] = [];
   fixturesKey = '';
-  readonly cachedUtilities = createUtilityFixtureCache();
-  readonly cachedSeasonal = createSeasonalFixtureCache();
+  /** From when what makes them is here (late.ts). */
+  cachedUtilities: ReturnType<Late['createUtilityFixtureCache']> | undefined;
+  cachedSeasonal: ReturnType<Late['createSeasonalFixtureCache']> | undefined;
+
+  /** The cells were drawn before that (`syncMissedFixtures`). */
+  missed = false;
   fixtureSeason: Season | undefined;
   fixtureInputs: readonly LoadedTile[] = [];
   hadUtilities = false;
@@ -81,9 +76,15 @@ export const syncFixtures = (atlas: AtlasState, tiles: readonly TileId[]) => {
     }
     street.fixtureInputs = [];
     street.hadUtilities = false;
-    street.cachedSeasonal([], undefined, 0);
+    street.cachedSeasonal?.([], undefined, 0);
+    street.missed = false;
     return;
   }
+  const parts = late();
+  street.missed = !parts;
+  if (!parts) return;
+  street.cachedUtilities ??= parts.createUtilityFixtureCache();
+  street.cachedSeasonal ??= parts.createSeasonalFixtureCache();
   const inputs = tiles
     .filter((tile) => tile.z >= LIFE_TILE_MIN_ZOOM)
     .map((tile) => tileCache.get(tile))
@@ -118,13 +119,14 @@ export const syncFixtures = (atlas: AtlasState, tiles: readonly TileId[]) => {
     if (!loaded) continue;
     let found = street.fixtureTiles.get(loaded.life);
     if (!found) {
-      found = tileFixtures(tile, loaded.life);
+      found = parts.tileFixtures(tile, loaded.life);
       street.fixtureTiles.set(loaded.life, found);
     }
     street.fixtures.push(...found);
     if (loaded.life.drying) {
       let strips = street.palayTiles.get(loaded.life);
-      if (!strips) street.palayTiles.set(loaded.life, (strips = palayFixtures(tile, loaded.life)));
+      if (!strips)
+        street.palayTiles.set(loaded.life, (strips = parts.palayFixtures(tile, loaded.life)));
       street.palayStrips.push(...strips);
     }
     seasonalGroups.push({
@@ -148,12 +150,19 @@ export const syncFixtures = (atlas: AtlasState, tiles: readonly TileId[]) => {
     candlesShown,
   );
   street.fixtures.push(...ornaments);
-  lights.rideLamps = installationLamps(
+  lights.rideLamps = parts.installationLamps(
     street.fixtures.filter((f): f is InstallationFixture => f.kind === 'season-installation'),
     atlas.camera.zoom,
   );
-  lights.graveLamps = day.season?.candles ? candleLamps(ornaments, atlas.camera.zoom) : [];
+  lights.graveLamps = day.season?.candles ? parts.candleLamps(ornaments, atlas.camera.zoom) : [];
   lightFestive(atlas);
+};
+
+/** For the first frame of the full shaders, which can draw them: the cells may be older than late.ts. */
+export const syncMissedFixtures = (atlas: AtlasState) => {
+  const { street, cells, tileCache } = atlas;
+  if (street.missed)
+    syncFixtures(atlas, tileCache.tilesToDraw(cells.windowTiles.camera, cells.windowTiles.size));
 };
 
 /** The palay along the roads: Life off and the past take it away, reduced motion doesn't. */
@@ -199,8 +208,9 @@ export const shownFixtures = (atlas: AtlasState) =>
 
 export const drawFixtures = (atlas: AtlasState, cellsDrawn: boolean) => {
   const { picture, cells, street } = atlas;
-  if (!picture.targets || !picture.themeRes || !cells.placement) return;
-  const visible = fixturePass(
+  const parts = late();
+  if (!parts || !picture.targets || !picture.themeRes || !cells.placement) return;
+  const visible = parts.fixturePass(
     atlas.gl,
     picture.targets,
     picture.themeRes,
@@ -210,7 +220,7 @@ export const drawFixtures = (atlas: AtlasState, cellsDrawn: boolean) => {
     atlas.people.drawnLife?.signalClock ?? 0,
     cellsDrawn,
     signalShifts(atlas),
-    palayState(atlas) && palayStateOf(street.palayStrips),
+    palayState(atlas) && parts.palayStateOf(street.palayStrips),
   );
   const key = `${visible.palay ?? false} ${visible.streetlights} ${visible.trafficSignals} ${visible.pedestrianSignals ?? false} ${visible.utilities} ${visible.seasonal?.lanterns ?? false} ${visible.seasonal?.bunting ?? false} ${visible.seasonal?.installations ?? false} ${visible.seasonal?.candles ?? false}`;
   if (key !== street.fixturesKey) {

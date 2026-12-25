@@ -60,7 +60,7 @@ export const onContextLost = (atlas: AtlasState, event: Event) => {
   atlas.tileCache.suspend();
   street.fixtures = [];
   street.fixtureInputs = [];
-  street.cachedUtilities([]);
+  street.cachedUtilities?.([]);
   street.fixturesKey = '';
   atlas.emit('fixtureschange', { streetlights: false, trafficSignals: false, utilities: false });
   atlas.emit('contextlost', undefined);

@@ -1,6 +1,7 @@
 import { bandVisibility, shopHours, type ShopHours, shopOpen } from '@atlas/shared';
 import { sameReferenceMembers } from '../cache-inputs';
 import type { Homes } from '../drawings/homes';
+import { late } from '../late-loader';
 import { FLOOD, LIFE_TILE_MIN_ZOOM, rainedOn, SHOP, STREETLIGHT } from '../life/config';
 import {
   FLOOD_STRIDE,
@@ -11,7 +12,6 @@ import {
   SHOP_STRIDE,
   type VisibleLamp,
 } from '../life/lights';
-import { burningIn } from '../life/seasonal-candles';
 import { effectClockPass, lightPass } from '../passes';
 import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import type { LoadedTile } from '../tile-cache';
@@ -111,7 +111,9 @@ export const tellHomes = (atlas: AtlasState, at: number) => {
 
 export const lightFestive = (atlas: AtlasState) => {
   const { lights } = atlas;
-  lights.festiveLamps = [...lights.rideLamps, ...burningIn(lights.graveLamps, lights.soaking)];
+  // There are none before late.ts is here.
+  const burning = late()?.burningIn(lights.graveLamps, lights.soaking) ?? [];
+  lights.festiveLamps = [...lights.rideLamps, ...burning];
   lights.festiveLightVersion++;
 };
 
