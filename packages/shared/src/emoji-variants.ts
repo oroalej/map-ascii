@@ -130,7 +130,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   paddling: '🦆 🦆🦆 😍🦆 🦆💦 👀🦆 🦆🦆🦆 😊',
   crossing: '🐃 🐃💦 😮🐃 🐃🐃 👀🐃 🏊🐃 🐃👏',
   clogged: '🌿 😮🌿 🌿🚣 💪🌿 🌿🌉 👏 🌿🌿',
-  purple: '💜 🪻 💜💜 😍💜 📸💜 😮💜 💜✨',
+  purple: '💜 🌸 💜💜 😍💜 📸💜 😮💜 💜✨',
   crash: '💥 💥😵 💥😱 💥❗ 😵💥',
   call: '📞 📱 📞❗ 📱🚓 🚨 🚓❓',
   ticket: '📝 📋 🖊️ 📝🤔 🚓📝',

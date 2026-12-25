@@ -209,7 +209,7 @@ Where to see them (the Month is in the menu under "Sky and season"):
 | Vines on a fence, and on a wall | Month October, then April | `/naga?lat=13.62793&lng=123.19636&z=20&month=10`, `/naga?lat=13.63234&lng=123.20801&z=20.5&month=10` |
 | An empty house under vines | Month October, then April | `/naga?lat=13.61873&lng=123.18635&z=20&month=10` |
 | Hyacinths in flower along the banks | Month April | `/naga?lat=13.63462&lng=123.19964&z=19.8&month=4` |
-| Hyacinths piled up at a bridge, and the crew within some minutes | by day, Month November or December | `/naga?lat=13.62732&lng=123.18885&z=19.7&month=12` |
+| Hyacinths piled up at a bridge, and the crew at work within some minutes | by day, Month November or December | `/naga?lat=13.62732&lng=123.18885&z=19.7&month=12` |
 | Weeds in the river | Month April | `/naga?lat=13.6300&lng=123.1945&z=19.5&month=4` |
 | Petals on the river | Month March or May | `/naga?lat=13.63462&lng=123.19964&z=19.8&month=3` |
 | Lines of leaves on the river | Month December, Wind Gusty | `/naga?lat=13.62955&lng=123.19175&z=19.5&month=12` |

@@ -2,8 +2,8 @@
  * The crew that clears a bridge of water hyacinths (SPEC.md §4 "Water"): two small boats that lie by the
  * bank above the pile (river/jams.ts) until it covers the river. Then they go along its edge from the one
  * bank to the other: one paddles, the other hauls the plants out by the armful, and the heap in the boat
- * grows. With the last of it they go back to where they were, and lie there until the next one. Such crews cleared a bridge in Cotabato in
- * 2014, and one in Naga's Butilen River the same year (docs/cities/naga.md).
+ * grows. With the last of it they go back to where they were, and lie there until the next one. Such crews
+ * cleared a bridge in Cotabato in 2014 (river/jams.ts).
  */
 import { drawSeedOf, sample } from '../life/exhaust';
 import { SHIRT_PAINTS } from '../life/people';
