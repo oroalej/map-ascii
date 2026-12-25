@@ -825,6 +825,23 @@ it('lists street details where they are painted, and sidewalks by the city polic
   expect(details(16, ['road_mid'], { inView: all })).toEqual([]);
 });
 
+it('lists speed humps and the age of the asphalt only where they are seen', () => {
+  const details = (zoom: number, inView?: InView) =>
+    legendEntries('dark', zoom, ['road_mid'], { life: false, inView })
+      .map((e) => e.label)
+      .filter((label) => /asphalt|hump/i.test(label));
+  const asphalt = 'Asphalt, black when new, cracked when old (illustrative)';
+  expect(details(19.5, looking('humps', 'asphalt'))).toEqual([
+    asphalt,
+    'Speed humps (illustrative)',
+  ]);
+  // In another year the streets don't show their age, and most have no hump.
+  expect(details(19.5, looking())).toEqual([]);
+  expect(details(19.5)).toEqual([]);
+  // From afar neither has any room.
+  expect(details(16, looking('humps', 'asphalt'))).toEqual([]);
+});
+
 it('lists what has a drawing at this zoom, and not what is lost in it', () => {
   const ids = (zoom: number, inView?: InView) =>
     legendEntries('dark', zoom, ATLAS_CLASSES, { inView }).map((e) => e.id);

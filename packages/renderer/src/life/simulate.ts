@@ -448,6 +448,7 @@ import {
 import { JunctionTraffic } from './junction-traffic';
 import { JunctionCrossings } from './junction-crossings';
 import { TrainGreeting } from './train-greeting';
+import { RoadTalk } from './road-talk';
 import {
   crossingStates,
   runningTrains,
@@ -474,6 +475,9 @@ import { ProcessionScene } from './procession-scene';
 import { hashString, random } from './random';
 import { hazard, headlightsOn, visibleLamps, type VehicleLamps } from './lamps';
 import { SPRAY, VehicleEffectTracker, vehicleEffects } from './vehicle-effects';
+import type { HitWorld } from './pothole-hits';
+import { Humps } from './humps';
+import type { HoleLanes } from './pothole-lanes';
 import {
   PuffStore,
   PuffSelector,
@@ -2317,6 +2321,7 @@ export class TileLife {
     this.curvable = new Uint8Array(lines);
     this.momentHost = new MomentHost(this, seed, momentOptions);
     this.overtaking = new Overtaking(this.perMeter);
+    if (geo.humps?.length) this.humps = new Humps(this);
     this.emoji = new EmojiObserver(seed, this.perMeter, {
       ...emojiOptions,
       byRiver: ({ x, y }) =>
@@ -2804,8 +2809,14 @@ export class TileLife {
     if (this.geo.kinds[line]! > LifeLine.roadMinor) return;
     const preference = this.laneOf(m, line),
       bend = this.fixedBend(m.vehicle, line, dir, preference);
-    return this.narrows ? this.narrows.bend(m.vehicle, line, dir, preference, bend) : bend;
+    const under = this.narrows ? this.narrows.bend(m.vehicle, line, dir, preference, bend) : bend;
+    return this.holes ? this.holes.bend(m, m.vehicle, line, dir, preference, under) : under;
   }
+
+  /** Its potholes, where the pack has them and it is known where they are (potholes.ts). */
+  holes?: HoleLanes | undefined;
+  /** Its speed humps, if it has any (humps.ts). */
+  readonly humps?: Humps;
 
   /** Whatever stands in the streets here for a while, if anything does (narrows.ts). */
   narrows?: TileNarrows;
@@ -8705,8 +8716,10 @@ export class TileLife {
         const i = group[k]!,
           m = movers[i]!;
         // It is still the pace of its own that it was given above.
-        const pace = this.followTargets[i]!;
-        speeds[i] = Math.min(speeds[i]!, this.tightTarget(m, this.curveTarget(m, pace)));
+        const own = this.followTargets[i]!;
+        const pace = this.tightTarget(m, this.curveTarget(m, own));
+        const slow = this.humps?.target(m, pace) ?? pace;
+        speeds[i] = Math.min(speeds[i]!, this.holes?.target(m, slow) ?? slow);
         // Beside a queue, a rider waits short of a dead end while anyone is ahead of it: whoever
         // is at the front turns there, and neither could with the other alongside.
         const room = deadEndRoom(i);
@@ -9206,6 +9219,8 @@ export class TileLife {
       const now = emojiEnv.emojiTime?.clock ?? clock;
       for (const { owner, mood, after } of overtaking)
         this.requestEmoji(owner, 'driver', mood, now, EMOJI.duration, after);
+      for (const { owner, mood, after } of this.humps?.drain() ?? [])
+        this.requestEmoji(owner, 'driver', mood, now, EMOJI.duration, after);
       this.emoji.step(
         dt,
         emojiZoom,
@@ -9237,6 +9252,7 @@ export class TileLife {
       this.emoji.step(dt, emojiZoom, emojiEnv, []);
       this.tapRequests?.clear();
       this.overtakes.clear();
+      this.humps?.drain();
       this.clearBirdEmojiOwners();
     }
     this.startled.length = 0;
@@ -12304,6 +12320,8 @@ export type VisibleAgent = {
    * spray, which is heard (`Surroundings`) also where it is too small to be seen.
    */
   speed?: number;
+  /** How high its front and rear wheels are on a speed hump now, 0-1 (humps.ts). */
+  bump?: readonly [number, number];
   /** A moving boat's wake, 0–1 by its speed (life/wakes.ts); absent when it leaves none. */
   wake?: number;
   /**
@@ -13545,6 +13563,12 @@ export class LifeWorld {
     this.works = config && new StreetWorks(config, this);
     this.clearWorksCues();
   }
+  /** The asphalt where the repair crews work, the same object while it is as it was. */
+  get crewAsphalt() {
+    return this.works?.asphalt;
+  }
+  /** What drivers say of the asphalt. */
+  private readonly roadTalk = new RoadTalk();
   /** What everyone at the works says, and whoever waves at a train. */
   private worksCues?: WorksCues | undefined;
   private worksEnv?: LifeEnv;
@@ -13589,6 +13613,10 @@ export class LifeWorld {
     ahead: (train: RunningTrain) =>
       trackAheadOf(train, [...this.tiles.values()], this.trainOwner()),
     view: () => this.viewContext,
+  };
+  /** What a wheel that goes through a pothole does to others (pothole-hits.ts). */
+  readonly holed: HitWorld = {
+    clock: () => this.clock,
   };
   private trainOwner() {
     return this.mixedZoom ? (life: TileLife, p: Point) => this.owns(life, p) : undefined;
@@ -17434,6 +17462,11 @@ export class LifeWorld {
     if (!this.outings.idle) this.outings.step(clamped, guard, near);
     this.works?.step(clamped, env, zoom, this.viewContext);
     this.greeting?.step(clamped, env, zoom);
+    if (zoom === undefined || zoom >= MOMENTS.zoom)
+      this.roadTalk.step(this.tiles.values(), {
+        ...(env.today !== undefined && { day: env.today + (env.ahead ?? 0) }),
+        ...{ crews: this.crewAsphalt, clock: this.emojiClock },
+      });
     this.repair.step();
     this.branches.step(clamped, env, zoom, gustAt);
     this.rescue.step(clamped, env, zoom);
@@ -18455,6 +18488,8 @@ export class LifeWorld {
             const wading = life.wading?.pace(m, inspection?.owner === m);
             if (wading !== undefined) agent.speed = wading;
           }
+          const bump = life.humps?.under(m);
+          if (bump) agent.bump = bump;
           if (m.emergency) {
             if (emergencyParked(m)) agent.parked = true;
             const beacon = emergencyBeacon(

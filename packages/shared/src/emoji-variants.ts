@@ -81,6 +81,10 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   bark: '📢 💢 ❗ 🗯️',
   dizzy: '😵 💫 😵💫 🥴 🌀',
   zap: '⚡ ⚡⚡ ⚡😨 ⚡💥 ⚠️⚡',
+  bumped: '😬 😵 😖 😱 🥴 💫',
+  slowly: '🐢 🐌 ✋ 😌 🙂',
+  newroad: '👌 😎 ✨ 😍 🤩',
+  badroad: '😖 🙄 😩 😒 🥴',
   halt: '✋ 🛑 ✋😊 ✋🛑 ✋😅',
   hungry: '🍚 😋 🤤 🍜 🍛 🍢 🥘 🍳',
   phone: '📱 🤳 📱😄 📲 💬 🔋 📶 📱😮',
@@ -164,6 +168,10 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
 };
 
 export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
+  bumped: 'hop',
+  slowly: 'nod',
+  newroad: 'beat',
+  badroad: 'shake',
   ...moving('shake', ['angry', 'furious', 'impatient', 'honk', 'bark', 'bell', 'sneeze', 'laugh']),
   ...moving('hop', [
     'happy',

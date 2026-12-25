@@ -97,6 +97,8 @@ export type Seen =
   | 'verges'
   | 'crosswalks'
   | 'stop-lines'
+  | 'humps'
+  | 'asphalt'
   | 'one-way'
   | 'furniture'
   | 'lamps'
@@ -171,6 +173,8 @@ export type LookFrame = {
   wild?: readonly Seen[];
   /** What stands in the fields that is not rice (fields/index.ts), also from afar. */
   crops?: readonly Seen[];
+  /** Whether the streets show how old their asphalt is (pavement.ts): in no other year than its own. */
+  ages?: boolean;
   /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
   mist?: number;
   mistOffset?: Meters;
@@ -230,8 +234,8 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
  * than `meters`: nothing for a rope, a barrier, a stage or a ball.
  */
 function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
-  // A bag at the curb is no work site, nor is a patch, which stays after it.
-  if (agent.works && ['sack', 'patch'].includes(agent.works.kind)) return [];
+  // A bag at the curb is no work site.
+  if (agent.works?.kind === 'sack') return [];
   if (agent.works || agent.branch) return [lifeFocusOf(agent)];
   if (agent.known) return [agent.known];
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
@@ -269,6 +273,7 @@ const MARKS: Readonly<Record<number, readonly [Seen, number, typeof awning]>> = 
   [TileMark.furniture]: ['furniture', FITS.standing, (cls) => !covered(cls)],
   [TileMark.crosswalk]: ['crosswalks', Infinity, (cls) => !covered(cls)],
   [TileMark.stop]: ['stop-lines', Infinity, (cls) => !covered(cls)],
+  [TileMark.hump]: ['humps', Infinity, (cls) => !covered(cls)],
   [TileMark.arrow]: ['one-way', FITS.arrows, (cls) => !covered(cls)],
   [TileMark.sidewalk]: ['sidewalks', Infinity, lies(Ground.walk)],
   [TileMark.verge]: ['verges', FITS.kerbs, lies(Ground.earth)],
@@ -737,6 +742,7 @@ export function lookAround(frame: LookFrame): InView {
   if (meters <= FITS.kerbs) seen.add('kerbs');
   if (plantsShow(frame)) seen.add('plants');
   if (streets && fishShow(frame)) seen.add('fish');
+  if (frame.ages) seen.add('asphalt');
   if (frame.frogs) seen.add('frogs');
   for (const name of frame.wild ?? []) seen.add(name);
   if (floodShows(frame, meters, false)) seen.add('flood');

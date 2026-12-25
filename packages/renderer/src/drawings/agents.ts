@@ -190,6 +190,8 @@ const HAZE: readonly Art[] = [[['~', 'p']], [['~', 'p']], [["'", 'p']], [['.', '
  * is of it where a screen goes without the tails (spray.ts).
  */
 const SPRAY = { drops: [':', "'", '.'], color: 0xa9c0d4, rate: 1.8, share: 0.75, reach: 0.3 };
+/** On a speed hump: how far a body leans over its wheels, and how far it is off its shadow, m. */
+const BUMP = { leans: 0.22, lifts: 0.35 };
 /**
  * A locomotive's smoke: how many puffs, for how long, s, where along its hood they leave, m, how
  * fast a wind of strength 1 carries them, m/s, how far apart they end up, m, and how often it is
@@ -1909,7 +1911,7 @@ function layOut(
         const look = LOOKS.indexOf(agent.bathes);
         step = look >= 0 && mirrored ? LOOKS[1 - look]! : agent.bathes;
       }
-      casting = { height };
+      casting = { height, ...(agent.bump && { up: BUMP.lifts * Math.max(...agent.bump) }) };
       // Its drawing has a lamp in front only.
       if (size <= LAMPED && hasTurnSignals(name)) {
         flags &= ~(Flag.left | Flag.right);
@@ -1955,7 +1957,8 @@ function layOut(
               : lookOf(id) % (fine?.length ?? 1);
     const wake = (agent.wake ?? 0) > 0.25;
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
-    casting = { height, length, width };
+    const lift = agent.bump && BUMP.lifts * Math.max(...agent.bump);
+    casting = { height, length, width, ...(lift && { up: lift }) };
     const load =
       name === 'garbagetruck' || name === 'roller'
         ? CREW[agent.loading ? 'bag' : 'hat']
@@ -1988,9 +1991,9 @@ function layOut(
     const site = kind === 'lot' || kind === 'building';
     const lies = !['cone', 'sack', 'mixer'].includes(kind);
     // From afar only what fills some of the street; from z17.5 on, all of it.
-    if (wide > 2.85 && kind !== 'pit' && kind !== 'patch' && kind !== 'crane' && !site) return;
+    if (wide > 2.85 && kind !== 'pit' && kind !== 'crane' && !site) return;
     flags |= CellBit.vehicle | CellBit.person | Flag.bare;
-    if (kind === 'patch' || kind === 'lot' || kind === 'pit') flags |= Flag.lies;
+    if (kind === 'lot' || kind === 'pit') flags |= Flag.lies;
     if (kind === 'lot' || stage === 'pit') flags |= Flag.beside;
     // A bag between two people who take it from each other isn't lost under them.
     if (kind === 'sack') {
@@ -2358,8 +2361,14 @@ function layOut(
       }
       return;
     }
-    const [x, y] = pxOf(agent.lng, agent.lat);
+    let [x, y] = pxOf(agent.lng, agent.lat);
     face(agent);
+    if (agent.bump) {
+      // The body leans back as its front wheels go up, and then forward.
+      const lean = (agent.bump[1] - agent.bump[0]) * BUMP.leans;
+      x += fx * lean;
+      y += fy * lean;
+    }
     if (agent.works) {
       glides = false;
       works(agent, agent.works, x, y, idOf(agent));

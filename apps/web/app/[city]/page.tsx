@@ -51,6 +51,7 @@ export default async function CityPage({ params }: Props) {
           facades: city.facades && runtimeFacades(city.facades),
         })}
         utilitiesDerived={city.streets?.utilities?.derive === true}
+        humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}
         hasTours={content.tours.length > 0}
         hasHistory={runtimeHistory(pack) !== undefined}

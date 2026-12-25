@@ -131,6 +131,7 @@ export function createInlineHost(
       const terrain = world.cellTerrain();
       view = {
         ...result,
+        asphalt: world.crewAsphalt,
         generation,
         at: input.at,
         throngRun: result.procession,

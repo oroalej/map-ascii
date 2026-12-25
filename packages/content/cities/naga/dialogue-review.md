@@ -437,3 +437,17 @@ People under a tree notice its new leaves: 6 short lines and 3 answers. Three ta
 ## Vendors and their tarps (2026-12-24)
 
 Eleven short lines for vendors who pull a tarp over their stall in the rain (`tarp`) or fold it away (`cleared`) were added to [mood-words.json](mood-words.json). They are original and fictional and follow the rules above ("nguna", "bakal", "tinda"). "Trapal" is the same word in both languages. Nobody who speaks Naga's Bikol has read them. Least certain: "Kapot nin marhay" (hold on tight) and "Mayo na nin uran".
+
+## Speed humps and the age of the asphalt (2026-12-25)
+
+Four moods of drivers are new, with six sets of short words (20 lines). All are original and fictional, **no native speaker has checked them**, and every Bikol word in them was in this pack already but for `humps`.
+
+| Mood | Said by | For example |
+| --- | --- | --- |
+| bumped | whoever went over a hump too fast | Ay, may humps palan! |
+| slowly | a careful driver, before one | Luway-luway sana! |
+| newroad | whoever drives on asphalt that was just laid | Kagayon kan tinampo! |
+| badroad | whoever drives on asphalt that is cracked all over | Raot na an tinampo! |
+
+- `humps` is the English word that road signs in the Philippines use. No Bikol word for one was looked up, so a Naga speaker should say what they call them.
+- Least certain: `raot` (broken, used here of a lunadan and of a fan) said of a street, and "Haloy na ining raot!" for "this has been broken for ages".

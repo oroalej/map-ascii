@@ -36,6 +36,8 @@ export const TileMark = {
   hedge: 9,
   /** On the end of a crosswalk, which is drawn as sidewalk whether or not one is mapped there. */
   pad: 10,
+  /** Across the street, on top of a speed hump (life/hump-sites.ts). */
+  hump: 11,
 } as const;
 /** The variants of furniture that have a drawing: benches, fountains, stops and shelters. */
 const DRAWN = new Set([1, 2, 4, 5, 6]);
@@ -88,12 +90,13 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
     const [ax = 0, ay = 0, bx = 0, by = 0, half = 0, last = 0, code = 0] = records.subarray(at);
     const shape = code & 7;
     if (shape === RoadShape.arrow) out.push(shape, ax, ay, bx, by);
-    else if (shape === RoadShape.crosswalk || shape === RoadShape.stop) {
+    else if (shape === RoadShape.crosswalk || shape === RoadShape.stop || shape === RoadShape.hump) {
       // Its record runs along the street, and it lies across.
       const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
       const across = half / unitMeters / (Math.hypot(bx - ax, by - ay) || 1);
       const [dx, dy] = [(by - ay) * across, (ax - bx) * across];
-      out.push(shape, x - dx, y - dy, x + dx, y + dy);
+      const kind = shape === RoadShape.hump ? TileMark.hump : shape;
+      out.push(kind, x - dx, y - dy, x + dx, y + dy);
     } else if (
       shape === RoadShape.carriageway &&
       ((code >> ROAD_CODE.rank) & 3) !== RoadRank.service

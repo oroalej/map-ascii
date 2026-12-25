@@ -5,12 +5,15 @@
  * different.
  */
 import type { RuntimeStreetWorks } from '@atlas/shared';
+import type { CrewAsphalt } from '../pavement';
 import type { LifeViewContext } from './births';
 import { Construction } from './construction';
+import { CrewStreets } from './crew-asphalt';
 import { GarbageRound } from './garbage-round';
 import type { Point } from './occupancy';
 import type { LngLatBounds } from './procession';
 import { RoadRepair } from './road-repair';
+import { Potholes, type HoleHit } from './potholes';
 import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
 
 /**
@@ -27,7 +30,7 @@ export type Tool = Exclude<StreetWork, 'haul' | 'push'>;
 /**
  * What lies or stands where the street is dug up. Its place is its middle, `ahead` its length and
  * `side` its width, both in m. `amount` is how much of it there is, 0-1: how deep a pit is, how high
- * a pile, how fresh a patch.
+ * a pile.
  */
 export type WorksThing = {
   kind: RepairThing | 'sack' | BuildingThing;
@@ -42,8 +45,11 @@ export type WorksThing = {
   load?: BuildingThing;
   /** Of what is fenced off: how far along the street from its middle its gate is, m. */
   gate?: number;
+  /** Of a pothole, whose `amount` is how full of water it is: how deep, 0-1, and what a wheel just did. */
+  depth?: number;
+  hit?: HoleHit;
 };
-export type RepairThing = 'pit' | 'soil' | 'gravel' | 'patch' | 'cone';
+export type RepairThing = 'pit' | 'soil' | 'gravel' | 'cone' | 'pothole';
 /** On a building site: all that is fenced off, the building, and what stands about. */
 export type BuildingThing =
   'lot' | 'building' | 'sand' | 'gravel' | 'blocks' | 'bars' | 'hut' | 'mixer' | 'crane';
@@ -70,7 +76,9 @@ export class StreetWorks {
   private rested = Infinity;
   private readonly round?: GarbageRound | undefined;
   private readonly repairs?: RoadRepair | undefined;
+  private readonly streets?: CrewStreets | undefined;
   private readonly construction?: Construction | undefined;
+  private readonly potholes?: Potholes | undefined;
   constructor(
     readonly config: RuntimeStreetWorks,
     world: LifeWorld,
@@ -78,6 +86,10 @@ export class StreetWorks {
     this.round = config.collection && new GarbageRound(config.collection, world);
     this.repairs = config.repairs && new RoadRepair(config.repairs, world);
     this.construction = config.construction && new Construction(config.construction, world);
+    const { repairs } = config;
+    if (repairs && this.repairs) this.streets = new CrewStreets(repairs, world, this.repairs);
+    if (repairs?.potholes && this.repairs)
+      this.potholes = new Potholes({ ...repairs, potholes: repairs.potholes }, world, this.repairs);
   }
 
   step(dt: number, env: LifeEnv, zoom?: number, view?: LifeViewContext) {
@@ -97,11 +109,17 @@ export class StreetWorks {
         ? env
         : { ...env, today: today + ahead, since: today, flying: this.flying };
     this.repairs?.step(dt, shown, view);
+    this.potholes?.step(dt, shown, view, this.leaps);
+    this.streets?.step(shown);
     this.construction?.step(dt, shown, view);
   }
   /** Whether the days fly by right now, on the way to a month that was picked. */
   get flying(): boolean {
     return this.rested < LEAP.rests;
+  }
+  /** The asphalt where the repair crews work, the same object while it is as it was. */
+  get asphalt(): CrewAsphalt | undefined {
+    return this.streets?.asphalt;
   }
   /** Whether a month was picked just now: whoever is in the way of a crew then is gone with it. */
   get leaps(): boolean {
@@ -121,12 +139,16 @@ export class StreetWorks {
    */
   show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
     this.round?.show(admitted, zoom);
+    // Under the crew, and whatever they lay over them.
+    this.potholes?.show(admitted, zoom, bounds);
     this.repairs?.show(admitted, zoom, bounds);
     this.construction?.show(admitted, zoom, bounds);
   }
   clear() {
     this.round?.clear();
     this.repairs?.clear();
+    this.streets?.clear();
+    this.potholes?.clear();
     this.construction?.clear();
     delete this.ahead;
     this.rested = Infinity;

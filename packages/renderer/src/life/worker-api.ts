@@ -14,6 +14,7 @@ import type {
   RuntimeWaving,
 } from '@atlas/shared';
 import type { DialogueChoice, GreetingPeriods, RuntimeRoutes, StallRow } from '@atlas/shared';
+import type { CrewAsphalt } from '../pavement';
 import { FrameProfiler, type ProfileSample } from '../profile';
 import { placeGrid, metersPerCssPx } from '../grid';
 import { gustOverMap, type CarriedGusts } from './gusts';
@@ -84,6 +85,8 @@ export type FrameResult = {
   hold?: HoldReceipt;
   repair?: RepairReceipt;
   terrain?: TerrainSnapshot | null;
+  /** Only when it has changed, like the terrain; null where no crews are. */
+  asphalt?: CrewAsphalt | null;
   profile?: ProfileSample;
 };
 /**
@@ -249,6 +252,7 @@ export function createLifeWorkerApi(
   let config: LifeInit;
   let lastTerrain: object | undefined;
   let terrainSent = false;
+  let lastAsphalt: CrewAsphalt | undefined | null = null;
   const geometries = new Map<string, LifeGeometry>();
   /** Mirrors the host's record of which geometry is held here (recent-keys.ts). */
   const held = new RecentKeys();
@@ -265,6 +269,7 @@ export function createLifeWorkerApi(
       held.clear();
       lastTerrain = undefined;
       terrainSent = false;
+      lastAsphalt = null;
     },
     sync(tiles: readonly SyncTile[], focus?: readonly [number, number], view?: LifeViewContext) {
       const resolved = tiles.map(({ key, tile, life }) => {
@@ -279,7 +284,10 @@ export function createLifeWorkerApi(
       preparation.sync(resolved, focus, view);
       const sample = profiler?.drain();
       if (sample) profiler!.merge(sample);
-      if (!tiles.length) terrainSent = false;
+      if (!tiles.length) {
+        terrainSent = false;
+        lastAsphalt = null;
+      }
     },
     clearTiles() {
       world.clearTiles();
@@ -288,6 +296,7 @@ export function createLifeWorkerApi(
       held.clear();
       lastTerrain = undefined;
       terrainSent = false;
+      lastAsphalt = null;
     },
     frame(input: FrameInput): FrameReply {
       profiler?.begin(input.gust.time * 1000);
@@ -314,6 +323,9 @@ export function createLifeWorkerApi(
           buffers.push(...encoded.transferables);
         } else result.terrain = null;
       }
+      const { crewAsphalt } = world;
+      // Null: nothing was sent yet.
+      if (crewAsphalt !== lastAsphalt) result.asphalt = (lastAsphalt = crewAsphalt) ?? null;
       if (profiler) {
         // Profiling overhead, not transport latency: cloning what the reply copies rather than
         // transfers (its string table and sidecars) bounds its serialization cost.

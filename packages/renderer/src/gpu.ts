@@ -500,6 +500,9 @@ export type RoadBuffer = {
   buffer: WebGLBuffer | null;
   count: number;
   unitMeters: number;
+  /** Which street each is of (`RoadMesh.keys`), and how worn it is on a day (roads.ts). */
+  keys?: Uint32Array;
+  wear?: { buffer: WebGLBuffer | null; for?: unknown };
 };
 
 /** A vertex array over the bound buffer's road records, from the given one on. */
@@ -520,7 +523,7 @@ export function roadRecords(gl: GL, first = 0): WebGLVertexArrayObject | null {
   return vao;
 }
 
-function uploadRoads(gl: GL, { records, rails, unitMeters }: RoadMesh): RoadBuffer {
+function uploadRoads(gl: GL, { records, rails, keys, unitMeters }: RoadMesh): RoadBuffer {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_DRAW);
@@ -531,6 +534,7 @@ function uploadRoads(gl: GL, { records, rails, unitMeters }: RoadMesh): RoadBuff
     buffer,
     count,
     unitMeters,
+    ...(keys && { keys }),
   };
 }
 
@@ -662,6 +666,7 @@ export function deleteTile(gl: GL, mesh: TileMesh) {
       gl.deleteVertexArray(roads.vao);
       if (roads.rails) gl.deleteVertexArray(roads.rails.vao);
       gl.deleteBuffer(roads.buffer);
+      if (roads.wear) gl.deleteBuffer(roads.wear.buffer);
     }
 }
 

@@ -178,6 +178,10 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   sweep: { name: 'sweep', rate: [0.94, 1.06] },
   // Wider and lower than an oar's.
   puddle: { name: 'splash', rate: [0.72, 0.92], gain: 0.8 },
+  jolt: { name: 'thump', rate: [0.9, 1.1] },
+  // Two of them, one after the other: rubber and springs, lower and softer than a hole's.
+  hump: { name: 'thump', rate: [0.62, 0.76], gain: 0.55 },
+  scatter: { name: 'skitter', rate: [0.9, 1.1], gain: 0.6 },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },
   // Through a window: softer than a streetlight's under the visitor's own finger.
   lampswitch: { name: 'lampSwitch', rate: [0.86, 1.02], gain: 0.6 },

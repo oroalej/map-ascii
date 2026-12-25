@@ -117,6 +117,7 @@ import {
   type LightGrid,
   type VisibleLamp,
 } from './life/lights';
+import type { WakePoint } from './life/drifts';
 import type { TrailPoint } from './life/mist';
 import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
@@ -1084,6 +1085,13 @@ export type Weather = {
   fogLies?: FogLies | undefined;
   /** Where the visitor's cursor has cleared them (wildlife/mist-trail.ts). */
   mistTrail?: readonly TrailPoint[];
+  /**
+   * Which way the season's own wind blows, x east and y south, for the leaves that pile up along the
+   * curbs (life/drifts.ts); not set where quality leaves them out.
+   */
+  lay?: readonly [number, number] | undefined;
+  /** Where vehicles have just been through them (wildlife/leaf-wakes.ts). */
+  leafWakes?: readonly WakePoint[];
   /** Water depth, sun glints and wakes (quality.ts `waterDetail`). */
   waterFeatures?: boolean;
   /** The sun's glitter on water, 0–1 (life/sun.ts `sunGlint`); zero without `waterFeatures`. */

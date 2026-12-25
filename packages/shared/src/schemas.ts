@@ -2410,7 +2410,14 @@ const StreetWorks = z
   .strictObject({
     collection: z.strictObject({ hours: WorkHours, source: Sources }).optional(),
     repairs: z
-      .strictObject({ hours: WorkHours, share: z.number().gt(0).max(1), source: Sources })
+      .strictObject({
+        hours: WorkHours,
+        share: z.number().gt(0).max(1),
+        potholes: z
+          .strictObject({ months: z.array(z.number().min(0).max(1)).length(12), source: Sources })
+          .optional(),
+        source: Sources,
+      })
       .optional(),
     construction: z
       .strictObject({
@@ -2723,6 +2730,8 @@ export type Traffic = z.infer<typeof Traffic>;
 /** Optional city policy for derived street details; explicit policy is sourced. */
 export const CityStreets = z.strictObject({
   utilities: z.strictObject({ derive: z.boolean(), source: z.string().trim().min(1) }).optional(),
+  /** Speed humps placed by rule, near schools and between homes, where hardly any are mapped. */
+  humps: z.strictObject({ derive: z.boolean(), source: z.string().trim().min(1) }).optional(),
   /** Sourced display corrections, applied before roads generate traffic or utilities. */
   exclusions: z
     .array(

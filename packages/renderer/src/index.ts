@@ -475,6 +475,8 @@ export type AtlasOptions = {
   flashlight?: boolean;
   /** Static city-pack utility policy; omitted means disabled. */
   utilities?: { derive: boolean };
+  /** Whether speed humps are placed by rule (life/hump-sites.ts); omitted means none. */
+  humps?: { derive: boolean };
   /**
    * Space simulation steps out by zoom and rest the worker after each (pacing.ts `STEP_PACE`).
    * False asks for a step on every drawn frame. Default: true.
@@ -1002,6 +1004,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const wind = windAt(time, base, shower);
     return { ...wind, strength: share * wind.strength };
   };
+  /** Which way the season's wind piles fallen leaves up along the curbs of today's streets, if it may. */
+  const leavesLie = () =>
+    knobs.groundWind && !inPast()
+      ? stillWind(prevailingWind(life.wind, options.climate, cityMonth)).dir
+      : undefined;
   const windNow = () => worldWind((performance.now() - start) / 1000);
   /** How far the fields' fog has crept by now; with reduced motion, by when the day began. */
   const fogOffset = (): Meters => {
@@ -1384,6 +1391,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     !!options.cityLife?.sounds?.roosters,
     !!options.cityLife?.works?.construction,
     !!options.cityLife?.parking,
+    options.humps?.derive === true,
   );
   const { source } = tileCache;
   if (options.climate?.rivers) source.setRivers();
@@ -1737,6 +1745,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wild: wildlife?.seen,
       festive: festive?.seen,
       crops: inPast() ? undefined : fields?.crops(characterMeters(camera)),
+      ages: !!programs?.roads && !inPast(),
       mist: knobs.clouds ? mist : 0,
       mistOffset,
       fog: knobs.clouds ? fog : 0,
@@ -1955,6 +1964,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       showers,
       front: rollingGust(performance.now()),
       crowded: ground && ((at) => eventGroundAllows(ground, [[...at]])),
+      year: nature,
+      trees: crownTiles,
+      ...(surfaces && { species: species() }),
+      lay: leavesLie(),
       crowd: knobs.crowd,
       past: inPast(),
       quiet: !!playbill.story?.quiet,
@@ -4737,6 +4750,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         fogOffset: fogOffset(),
         fogLies: fogLies(),
         mistTrail: misty && placement && mistTrail ? mistTrail.project(placement, now) : [],
+        lay: leavesLie(),
+        ...(placement && wildlife && { leafWakes: wildlife.leaves.project(placement) }),
         mistDetail:
           knobs.clouds &&
           sky.meters / (2 ** camera.zoom * dpr) <= SKY.wrap / MIST.fineCells / SKY.detailPixels,
@@ -4882,6 +4897,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               halfGrid,
               placement,
               layersShown()!,
+              // How old the asphalt was in an earlier year nobody knows.
+              inPast()
+                ? undefined
+                : { day: folkloreDate.epochDay + daysOn(now), crews: drawnLife?.asphalt },
             );
           }
           if (shown) {

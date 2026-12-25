@@ -10,8 +10,9 @@ import type { CursorGust } from '../life/pointer';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { WindNow } from '../life/wind';
+import type { YearNow } from '../life/year';
 import type { LampFixture } from '../power/lamps';
-import type { TreeTile } from '../species';
+import type { CityTrees, TreeTile } from '../species';
 import type { LiveTouch } from '../touch/touches';
 import type { Evening } from './termites';
 
@@ -68,6 +69,10 @@ export type WildScene = {
   front?: CursorGust | undefined;
   /** Whether a place is of the ground that an event's crowd stands on, while there is one. */
   crowded?: ((at: LngLat) => boolean) | undefined;
+  /** How the city's plants stand (life/year.ts), what its trees are, and which way its own wind blows. */
+  year?: YearNow;
+  species?: CityTrees;
+  lay?: readonly [number, number] | undefined;
   /** The share of a crowd to show (quality.ts `crowd`). */
   crowd: number;
   /** Whether the map shows a year before its own, which has an everyday life of its own (scenes/). */
@@ -118,6 +123,11 @@ export type WildSound =
   | 'lampswitch'
   // A wheel that goes through a puddle (drawings/spray.ts).
   | 'puddle'
+  // Or through a dry pothole; and leaves that it scatters.
+  | 'jolt'
+  | 'scatter'
+  // An axle that comes down from a speed hump.
+  | 'hump'
   // A streetlight that comes on at dusk (power/wave.ts).
   | 'lamp'
   // The waves of a boat reach the bank (river/).

@@ -4,17 +4,35 @@
  * and gives the scene's streets the light of what they are made of. Loaded with the surfaces
  * (surfaces.ts), after the first frame, so it is outside the startup download.
  */
+import type { CameraState } from '@atlas/shared';
 import type { TileId } from './tiles';
 import type { ProgramInfo } from './program-info';
 import { classId, groundClasses, markerClasses, MAX_CLASSES, type RenderClass } from './classes';
-import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
+import {
+  createTexture,
+  roadRecords,
+  setChangedUniforms,
+  type CellTargets,
+  type GL,
+  type RoadBuffer,
+} from './gpu';
 import type { Programs } from './gpu-context';
 import { metersPerCssPx, type Grid, type GridPlacement, type View } from './grid';
 import { KEEP_SHIFT } from './life/config';
 import type { GlyphTables } from './glyphs/select';
 import { optionalProgram } from './optional-programs';
-import { EXTENT } from './raster/tile-space';
+import { EXTENT, lngLatToTile, metersPerUnit } from './raster/tile-space';
 import type { GlyphCover, TileDraw } from './passes';
+import {
+  GRAY,
+  PATCH_STRIDE,
+  paveStreet,
+  pavingOf,
+  wearOn,
+  type CrewAsphalt,
+  type Paving,
+} from './pavement';
+import { ROAD_STRIDE, roadCode, RoadShape } from './raster/road-records';
 import { ROAD_LOOK, RoadCover, roadStripFragment, roadStripVertex } from './shaders/roads';
 
 export { shadowPass, shadowPrograms, shadowStrength, treeShadows } from './shadows';
@@ -132,13 +150,85 @@ export type RoadTarget = {
   texture: WebGLTexture;
   framebuffer: WebGLFramebuffer;
   /** What it was last drawn for. */
-  drawn?: { layers: RoadLayers; lng: number; lat: number; zoom: number };
+  drawn?: { layers: RoadLayers; lng: number; lat: number; zoom: number } & Pavement;
+  /** The crews' own asphalt, and what it was made for. */
+  patches?: RoadBuffer & { tile: TileId; of: CrewAsphalt };
 };
+/**
+ * How old the streets' asphalt is to be: that of a day (since 1970), without one gray, and on the
+ * crews' streets as they have left it.
+ */
+export type Pavement = { day?: number | undefined; crews?: CrewAsphalt | undefined };
+
+const pavings = new WeakMap<Uint32Array, readonly (Paving | undefined)[]>();
+/** Tells each of a tile's records how worn its street is, once for each day. */
+function wearDown(gl: GL, roads: RoadBuffer, { day, crews }: Pavement) {
+  const wear = (roads.wear ??= wearBuffer(gl, roads));
+  const known = `${day}/${crews?.streets.join()}`;
+  if (wear.for === known) return;
+  wear.for = known;
+  const worn = new Uint8Array(roads.count).fill(Math.round(GRAY * 255));
+  if (roads.keys && day !== undefined) {
+    const { keys } = roads;
+    let all = pavings.get(keys);
+    if (!all) {
+      const each = new Map<number, Paving | undefined>([[0, undefined]]);
+      for (const key of keys) if (!each.has(key)) each.set(key, pavingOf(key));
+      pavings.set(keys, (all = Array.from(keys, (key) => each.get(key))));
+    }
+    const kept = new Set(crews?.streets.map(paveStreet));
+    all.forEach((paving, i) => {
+      if (paving && !kept.has(paveStreet(keys[i]!)))
+        worn[i] = Math.round(wearOn(paving, day) * 255);
+    });
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, wear.buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, worn, gl.DYNAMIC_DRAW);
+}
+function wearBuffer(gl: GL, { vao }: RoadBuffer): NonNullable<RoadBuffer['wear']> {
+  const buffer = gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.enableVertexAttribArray(3);
+  gl.vertexAttribPointer(3, 1, gl.UNSIGNED_BYTE, true, 0, 0);
+  gl.vertexAttribDivisor(3, 1);
+  gl.bindVertexArray(null);
+  return { buffer };
+}
+
+/** The crews' asphalt as records, in the units of the tile that the camera is over. */
+function crewPatches(gl: GL, target: RoadTarget, crews: CrewAsphalt, { lng, lat }: CameraState) {
+  if (target.patches?.of === crews) return target.patches;
+  const world = lngLatToTile({ z: 16, x: 0, y: 0 }, lng, lat);
+  const tile = { z: 16, x: Math.floor(world.x / EXTENT), y: Math.floor(world.y / EXTENT) };
+  const { patches } = crews,
+    count = patches.length / PATCH_STRIDE,
+    records = new Float32Array(count * ROAD_STRIDE),
+    worn = new Uint8Array(count);
+  for (let i = 0; i < count; i++) {
+    const [west, south, east, north, width, wear] = patches.subarray(i * PATCH_STRIDE);
+    const [from, to] = [lngLatToTile(tile, west!, south!), lngLatToTile(tile, east!, north!)];
+    const half = width! / 2;
+    records.set([from.x, from.y, to.x, to.y, half, half, roadCode(RoadShape.patch)], i * ROAD_STRIDE); // prettier-ignore
+    worn[i] = Math.round(wear! * 255);
+  }
+  const buffer = target.patches?.buffer ?? gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, records, gl.DYNAMIC_DRAW);
+  const unitMeters = metersPerUnit(tile);
+  const drawn: RoadBuffer = target.patches ?? { buffer, vao: roadRecords(gl), count, unitMeters };
+  const wear = drawn.wear ?? wearBuffer(gl, drawn);
+  gl.bindBuffer(gl.ARRAY_BUFFER, wear.buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, worn, gl.DYNAMIC_DRAW);
+  return (target.patches = { ...drawn, wear, count, unitMeters, tile, of: crews });
+}
 
 function roadTarget(gl: GL, programs: Programs, { width, height }: View): RoadTarget {
   const old = programs.roads;
   if (old?.width === width && old.height === height) return old;
-  if (old) releaseRoads(gl, old);
+  // What the crews have laid is the same at any size.
+  const patches = old?.patches;
+  if (old) releaseRoads(gl, { ...old, patches: undefined });
   const texture = createTexture(gl, gl.RGBA8, gl.RGBA, width, height);
   // Between its pixels, for the kerbs in characters (drawings/streets.ts).
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -146,12 +236,16 @@ function roadTarget(gl: GL, programs: Programs, { width, height }: View): RoadTa
   const framebuffer = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-  return (programs.roads = { width, height, texture, framebuffer });
+  return (programs.roads = { width, height, texture, framebuffer, ...(patches && { patches }) });
 }
 
 export function releaseRoads(gl: GL, target: RoadTarget): void {
   gl.deleteFramebuffer(target.framebuffer);
   gl.deleteTexture(target.texture);
+  if (!target.patches) return;
+  gl.deleteVertexArray(target.patches.vao);
+  gl.deleteBuffer(target.patches.buffer);
+  if (target.patches.wear) gl.deleteBuffer(target.patches.wear.buffer);
 }
 
 /** The strips' program, once it has linked. */
@@ -192,13 +286,17 @@ export function roadStripPass(
   grid: Grid,
   placement: GridPlacement,
   layers: RoadLayers,
+  pavement: Pavement = {},
 ): RoadTarget {
   const target = roadTarget(gl, programs, view);
-  const { lng, lat, zoom } = view.camera;
-  const last = target.drawn;
-  if (last?.layers === layers && last.lng === lng && last.lat === lat && last.zoom === zoom)
+  const { lng, lat, zoom } = view.camera,
+    { day, crews } = pavement;
+  const now = { layers, lng, lat, zoom, day, crews },
+    last = target.drawn;
+  if (last && (Object.keys(now) as (keyof typeof now)[]).every((part) => last[part] === now[part]))
     return target;
-  target.drawn = { layers, lng, lat, zoom };
+  target.drawn = now;
+  const patches = crews && crewPatches(gl, target, crews, view.camera);
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   gl.viewport(0, 0, view.width, view.height);
   gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
@@ -216,19 +314,24 @@ export function roadStripPass(
   );
   gl.enable(gl.BLEND);
   gl.blendEquation(gl.MAX);
+  const draw = (tile: TileId, roads: RoadBuffer) => {
+    const place = roadPlace(placement.tileMatrix(tile), targets, view, grid);
+    setChangedUniforms(
+      program,
+      { u_place: place, u_perMeter: place[0] / roads.unitMeters },
+      programs.fullUniforms,
+    );
+    gl.bindVertexArray(roads.vao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, roads.count);
+  };
   for (const layer of ['region', 'tiles'] as const)
     for (const { tile, mesh } of layers[layer]) {
       const roads = layer === 'region' ? mesh.region.roads : mesh.roads;
       if (!roads) continue;
-      const place = roadPlace(placement.tileMatrix(tile), targets, view, grid);
-      setChangedUniforms(
-        program,
-        { u_place: place, u_perMeter: place[0] / roads.unitMeters },
-        programs.fullUniforms,
-      );
-      gl.bindVertexArray(roads.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, roads.count);
+      wearDown(gl, roads, pavement);
+      draw(tile, roads);
     }
+  if (patches?.count) draw(patches.tile, patches);
   gl.blendEquation(gl.FUNC_ADD);
   gl.disable(gl.BLEND);
   gl.bindVertexArray(null);
