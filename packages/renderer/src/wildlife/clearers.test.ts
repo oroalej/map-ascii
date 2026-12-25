@@ -94,3 +94,17 @@ it('finds its places at a bridge that crosses the river askew, too', () => {
   expect(up).toBeCloseTo(9, 3);
   expect(left).toBeCloseTo(11, 3);
 });
+
+it('lies farther out where the river bends away from its left bank', () => {
+  const lies = [-0.3, 0.3].map((turn) => {
+    const bent = { ...bridge, east: Math.cos(turn), south: Math.sin(turn) };
+    const rivers = riversOf([{ bridge: bent, up: 1, cleared: 0, crewed: true }]);
+    const { added = [] } = new Clearers().update({ ...SCENE, clock: 1, time: 1, rivers });
+    const boats = added.filter(({ kind }) => kind === 'boat');
+    return boats.map(({ lng, lat }) => atBridge(bent, [lng, lat]).left);
+  });
+  const [near, far] = lies.sort((a, b) => a[0]! - b[0]!);
+  expect(near![0]).toBeLessThan(4);
+  expect(far![0]).toBeGreaterThan(6);
+  expect(far![1]).toBeGreaterThan(far![0]!);
+});

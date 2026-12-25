@@ -46,7 +46,14 @@ const { length: LONG } = VEHICLES.baroto;
 
 /** A boat: up the river from its bridge and from the left bank there, m; and which way its bow is. */
 type Boat = { up: number; left: number; way: number };
-type Crew = { jam: Jam; boats: [Boat, Boat]; heard: number; heap: number };
+/** `homes`: how far from the left bank each lies while there is nothing to do, m. */
+type Crew = {
+  jam: Jam;
+  boats: [Boat, Boat];
+  homes: readonly number[];
+  heard: number;
+  heap: number;
+};
 
 export class Clearers implements Troop {
   readonly today = true;
@@ -88,7 +95,7 @@ export class Clearers implements Troop {
       crew.heap = works ? jam.cleared : Math.max(0, crew.heap - dt / 60);
       const home = minutes < WORKDAY.from || minutes >= WORKDAY.to;
       crew.boats.forEach((boat, i) => {
-        const to = works ? facing(jam, i) : waiting(jam, i);
+        const to = works ? facing(jam, i) : waiting(jam, i, crew.homes[i]!);
         const speed = move(boat, to, dt);
         fastest = Math.max(fastest, speed);
         const place = (up: number, left: number) => placeBy(jam, up, left);
@@ -118,12 +125,18 @@ export class Clearers implements Troop {
   /** Where they lie at first: at their work, if somebody comes in the middle of it. */
   private settle(jam: Jam): Crew | null {
     const works = jam.cleared > 0;
-    const boats = [0, 1].map((i): Boat => ({ ...(works ? facing(jam, i) : waiting(jam, i)) }));
+    const { wide } = atBridge(jam.bridge, jam.bridge.at);
+    const { bank } = CLEARERS.waits;
+    const homes: number[] = [];
     for (const i of [0, 1]) {
-      const { up, left } = waiting(jam, i);
-      if (!fits(placeBy(jam, up, left), 1.6, this.shore)) return null;
+      // The river may bend away from the bank that it has at the bridge.
+      let left: number = bank;
+      while (!fits(placeBy(jam, waiting(jam, i, left).up, left), 1.6, this.shore))
+        if ((left += 2) > wide - bank) return null;
+      homes.push(left);
     }
-    return { jam, boats: boats as [Boat, Boat], heard: 0, heap: jam.cleared };
+    const boats = homes.map((left, i): Boat => (works ? facing(jam, i) : waiting(jam, i, left)));
+    return { jam, boats: boats as [Boat, Boat], homes, heard: 0, heap: jam.cleared };
   }
   clear() {
     this.crews.clear();
@@ -136,10 +149,10 @@ export class Clearers implements Troop {
 const WORKDAY = { from: 6 * 60, to: 17 * 60 + 30 } as const;
 
 /** By the left bank, above all that may pile up, their bows up the river. */
-function waiting({ bridge }: Jam, i: number): Boat {
-  const { above, bank, apart } = CLEARERS.waits;
+function waiting({ bridge }: Jam, i: number, left: number): Boat {
+  const { above, apart } = CLEARERS.waits;
   const up = bridge.deck + JAMS.long + above + i * (LONG / 2 + apart);
-  return { up, left: bank, way: 0 };
+  return { up, left, way: 0 };
 }
 /** At the edge of what is left, bows to it. */
 function facing({ bridge, cleared }: Jam, i: number): Boat {
