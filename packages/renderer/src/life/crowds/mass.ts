@@ -70,8 +70,8 @@ export class Mass {
     const wanted = churches.length * MASS.families * level;
     let out = this.walkers.count(SCENES);
     for (const church of churches) {
-      let streams = this.streams.get(church);
-      if (!streams) this.streams.set(church, (streams = []));
+      const streams = (this.streams.get(church) ?? []).filter(({ trail }) => !view.shuts(trail));
+      this.streams.set(church, streams);
       for (let i = 0; i < (fresh ? 2 : 1) * MASS.tries && streams.length < MASS.ways; i++) {
         const next = this.streamFrom(net, view, church);
         if (next) streams.push(next);
@@ -96,7 +96,7 @@ export class Mass {
       ? net.streets.nearest(view.somewhere(rng, MASS.around), 60)
       : pickGoal(net.goals, church, ['plaza', 'work'], rng())?.place;
     const trail = to && trailTo(net, legsBetween(net, to, church, true), rng());
-    if (!trail) return;
+    if (!trail || view.shuts(trail)) return;
     const gate = gateOf(net, church, trail, true) ?? {
       ...{ x: trail.xs[0]!, y: trail.ys[0]!, at: 0, main: false },
     };

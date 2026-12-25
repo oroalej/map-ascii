@@ -159,5 +159,6 @@ export class CrowdCues {
   clear() {
     this.taps.clear();
     this.bubbles = [];
+    this.seen = new Set();
   }
 }

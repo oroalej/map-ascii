@@ -47,9 +47,17 @@ export function coversIn(plan: Plan, tiles: Iterable<StreetTile>): Cover[] {
 export function coversBy(trail: Trail, covers: readonly Cover[], ground: CrowdGround): Aside[] {
   const { xs, ys, along } = trail,
     found: Aside[] = [];
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < xs.length; i++) {
+    [x0, x1] = [Math.min(x0, xs[i]!), Math.max(x1, xs[i]!)];
+    [y0, y1] = [Math.min(y0, ys[i]!), Math.max(y1, ys[i]!)];
+  }
+  const { reach } = COVERS;
   for (const cover of covers) {
+    const { x, y } = cover;
+    if (x < x0 - reach || x > x1 + reach || y < y0 - reach || y > y1 + reach) continue;
     let best = -1,
-      least: number = COVERS.reach;
+      least: number = reach;
     for (let i = 0; i < xs.length; i += 2) {
       const far = dist(cover, { x: xs[i]!, y: ys[i]! });
       if (far < least) [best, least] = [i, far];

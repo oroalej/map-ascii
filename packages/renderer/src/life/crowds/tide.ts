@@ -72,7 +72,8 @@ export class Tide {
       ({ scene, left, trail }) =>
         left > 0 &&
         flow === (scene === 'home' || scene === 'stroll' ? scene : 'out') &&
-        trail.doors.some((door) => view.near(door, TIDE.around)),
+        trail.doors.some((door) => view.near(door, TIDE.around)) &&
+        !view.shuts(trail),
     );
     for (let i = 0; i < (fresh ? 2 : 1) * TIDE.tries && this.streams.length < streams; i++) {
       const next = this.streamFrom(net, view, flow, school);
@@ -109,7 +110,7 @@ export class Tide {
       rng(),
     );
     const trail = goal && trailTo(net, legsBetween(net, start, goal, home), rng());
-    if (!trail) return;
+    if (!trail || view.shuts(trail)) return;
     const { doors } = trail;
     // Where the shop or the school itself is, as well as whatever is on the way there.
     const gate = gateOf(net, goal, trail, home);

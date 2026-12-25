@@ -260,7 +260,7 @@ describe('what is seen and said of them', () => {
     t.sees();
     const { cues } = t.crowds(),
       patience = new Patience();
-    const all = t.crowds().show(t.bounds, 1);
+    const all = [...t.crowds().cabs(t.bounds), ...t.crowds().onFoot(t.bounds, 1)];
     const tap = (one: (typeof all)[number], clock: number) =>
       cues!.tapped(one, clock, NOON, patience);
     const cab = all.find(({ agent }) => agent.vehicle === 'tricycle')!,

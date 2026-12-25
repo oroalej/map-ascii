@@ -894,6 +894,7 @@ export function visible(
     maxAgents,
   );
   withDismissal(world, result, zoom, weather, center, bounds, crowd, maxAgents);
+  withCrowds(world, result, zoom, bounds, crowd, maxAgents);
   withFlyways(world, result, zoom, weather, center, bounds, crowd, maxAgents);
   withKites(world, result, zoom, weather, bounds, maxAgents);
   withLots(world, result, zoom, weather, bounds, maxAgents);
@@ -950,10 +951,12 @@ function withCrowds(
   crowd: number,
   maxAgents: number,
 ) {
-  const { crowds, tapSources, emojiClock } = world;
+  const { crowds, tapSources, emojiClock, inspection } = world;
   if (!crowds || bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
-  // The vehicles come first, as others drive around those.
-  const shown = crowds.show(bounds, crowd).slice(0, Math.max(0, maxAgents - admitted.length));
+  // The vehicles are there however many others are, as those drive around them.
+  const cabs = crowds.cabs(bounds),
+    room = maxAgents - admitted.length - cabs.length,
+    shown = [...cabs, ...crowds.onFoot(bounds, crowd, room)];
   if (zoom >= MOMENTS.zoom)
     (crowds.cues ??= new CrowdCues(
       world.momentOptions,
@@ -962,8 +965,10 @@ function withCrowds(
     )).show(shown, admitted, emojiClock);
   else crowds.cues?.clear();
   for (const { owner, agent } of shown) {
-    admitted.push(agent);
-    tapSources?.present(owner, agent);
+    // Those on foot are nobody to follow, but whoever is in line was in the traffic, or will be.
+    const one = agent.kind === 'vehicle' ? (inspection?.present(owner, agent) ?? agent) : agent;
+    admitted.push(one);
+    tapSources?.present(owner, one);
   }
 }
 

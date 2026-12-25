@@ -7,6 +7,7 @@ import { coversIn, type Cover } from './covers';
 import { goalsIn, Ways, type Goal } from './goals';
 import { crowdGround, type CrowdGround } from './ground';
 import { Plan, Streets, type StreetTile } from './streets';
+import type { Trail } from './trails';
 
 export type CrowdNet = {
   plan: Plan;
@@ -58,7 +59,12 @@ export class View {
   readonly middle: Point;
   private readonly corner: Point;
   private readonly size: Point;
-  constructor(plan: Plan, [west, south, east, north]: LngLatBounds) {
+  /** `closed`: whether a place is in a street that an event has for itself. */
+  constructor(
+    plan: Plan,
+    [west, south, east, north]: LngLatBounds,
+    readonly closed?: (at: Point) => boolean,
+  ) {
     const world = { z: 0, x: 0, y: 0 };
     const [a, b] = [
       plan.from(world, lngLatToTile(world, west, north)),
@@ -78,6 +84,13 @@ export class View {
       x < corner.x + size.x + margin &&
       y < corner.y + size.y + margin
     );
+  }
+  /** Whether an event has some of a way for itself. */
+  shuts({ xs, ys }: Trail): boolean {
+    const { closed } = this;
+    if (closed)
+      for (let i = 0; i < xs.length; i += 4) if (closed({ x: xs[i]!, y: ys[i]! })) return true;
+    return false;
   }
   somewhere(rng: () => number, margin = 0): Point {
     const { corner, size } = this;

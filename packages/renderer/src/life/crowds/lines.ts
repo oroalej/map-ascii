@@ -12,7 +12,7 @@ import { alone, family } from './company';
 import type { Doing } from './cues';
 import type { Goal } from './goals';
 import type { CrowdNet, View } from './net';
-import { laneAt, STANDS, standNear, waitsAt, type Craft, type Stand } from './stands';
+import { beside, laneAt, STANDS, standNear, waitsAt, type Craft, type Stand } from './stands';
 import type { Traffic } from './walkers';
 
 export const LINES = {
@@ -33,8 +33,7 @@ export const LINES = {
   looks: 0.5,
   /** How often it is found out who should come, s. */
   calls: 4,
-  /** So many more come in than drove off, so far out of view, m, and no farther than that. */
-  extra: 2,
+  /** Others come in for those that drove off, so far out of view, m, and no farther than that. */
   unseen: 14,
   far: 85,
   /** How long it takes to get in and drive off, s. */
@@ -98,6 +97,8 @@ export class Lines {
   private barren = new Set<string>();
   private calls = 0;
   private known?: CrowdNet | undefined;
+  /** Where a line may be, the stations first. */
+  private goals: readonly Goal[] = [];
 
   constructor(
     private readonly hours: WorkHours,
@@ -107,33 +108,37 @@ export class Lines {
 
   clear() {
     for (const life of this.tiles()) life.called = undefined;
+    for (const { cabs } of this.all) cabs.gone();
     this.all.length = 0;
     this.known = undefined;
   }
 
   step(dt: number, hour: Hour, net: CrowdNet, view: View, traffic: Traffic) {
-    if (this.known?.streets !== net.streets) this.barren = new Set();
+    if (this.known?.streets !== net.streets) {
+      this.barren = new Set();
+      this.goals = net.goals
+        .filter(({ kind }) => kind !== 'plaza')
+        .sort((a, b) => +(b.kind === 'station') - +(a.kind === 'station'));
+    }
     this.known = net;
     const { all } = this;
     for (let i = all.length - 1; i >= 0; i--)
-      if (!view.near(all[i]!.stand.at, LINES.around + 60)) all.splice(i, 1);
+      if (!view.near(all[i]!.stand.at, LINES.around + 60)) all.splice(i, 1)[0]!.cabs.gone();
     this.settle(net, view, hour);
     if ((this.calls -= dt) <= 0) {
       this.calls = LINES.calls;
       this.call(hour, view);
     }
-    for (const line of all) this.run(line, dt, hour, traffic);
+    for (const line of all) this.run(line, dt, hour, traffic, view);
   }
 
   /** Finds a stand for the next goal that has none: one in a step, as it takes a while. */
   private settle(net: CrowdNet, view: View, hour: Hour) {
     const most = clamp(Math.round(view.area / LINES.area), ...LINES.most);
     const { all, barren } = this;
-    // A station first of all.
-    const goals = [...net.goals].sort((a, b) => +(b.kind === 'station') - +(a.kind === 'station'));
-    for (const goal of goals) {
-      if (all.length >= most) return;
-      if (goal.kind === 'plaza' || !view.near(goal, LINES.around)) continue;
+    if (all.length >= most) return;
+    for (const goal of this.goals) {
+      if (!view.near(goal, LINES.around) || view.closed?.(goal)) continue;
       for (const craft of goal.kind === 'station'
         ? (['tricycle', 'jeepney'] as const)
         : (['tricycle'] as const)) {
@@ -210,7 +215,7 @@ export class Lines {
     return Math.max(rush > 0 ? Math.min(stand.slots, 5) : most, fares.length ? 1 : 0);
   }
 
-  private run(line: Line, dt: number, hour: Hour, traffic: Traffic) {
+  private run(line: Line, dt: number, hour: Hour, traffic: Traffic, view: View) {
     const { cabs, fares, stand } = line,
       { rng } = this,
       wet = hour.rain >= LINES.rain;
@@ -261,7 +266,8 @@ export class Lines {
         line.boarding = undefined;
       }
     }
-    cabs.step(dt, traffic);
+    // In a street that an event has for itself they stay where they are.
+    cabs.step(dt, traffic, !view.closed?.(beside(stand.link, stand.head, 0)));
   }
 
   /** Somebody comes for a ride. */

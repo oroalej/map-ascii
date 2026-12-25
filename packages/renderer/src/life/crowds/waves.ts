@@ -89,7 +89,11 @@ export class Waves {
     for (let i = all.length - 1; i >= 0; i--)
       if (!view.near(all[i]!.curbs[0].at, 60)) all.splice(i, 1);
     this.find(net, view);
-    for (const wave of all) this.run(wave, dt, busy, lights, traffic, fresh);
+    for (const wave of all) {
+      // Nobody gathers where a procession comes by.
+      const open = !view.closed?.(net.plan.from(wave.life.tile, wave.crossing.anchor));
+      this.run(wave, dt, open ? busy : undefined, lights, traffic, fresh);
+    }
   }
 
   /** Finds the next crossing downtown: one in a step, as it takes a while to see where its doors are. */
@@ -149,7 +153,7 @@ export class Waves {
   private run(
     wave: Wave,
     dt: number,
-    busy: number,
+    busy: number | undefined,
     { clock, offsets }: { clock: number; offsets?: SignalOffsets | undefined },
     traffic: Traffic,
     fresh: boolean,
@@ -158,15 +162,16 @@ export class Waves {
       { curbs, waits, across, long } = wave;
     const { seed, midBlock, walk } = wave.crossing.controller;
     const state = walkState(seed, clock, midBlock, walk, offsets);
-    const size = Math.round(
-      between(WAVES.pack, busy) * (0.7 + 0.6 * ((hashString(wave.key) % 89) / 89)),
-    );
+    const size =
+      busy === undefined
+        ? 0
+        : Math.round(between(WAVES.pack, busy) * (0.7 + 0.6 * ((hashString(wave.key) % 89) / 89)));
     for (const side of [0, 1] as const) {
       const curb = curbs[side],
         line = waits[side];
       wave.next[side] -= dt;
       while (line.length < size && (fresh || wave.next[side] <= 0)) {
-        wave.next[side] = between(WAVES.comes, rng()) * (1.6 - busy);
+        wave.next[side] = between(WAVES.comes, rng()) * (1.6 - (busy ?? 0));
         const one = this.somebody(curb, line.length);
         if (fresh) Object.assign(one.who, one.who.path.at(-1), { path: [] });
         line.push(one);

@@ -72,7 +72,7 @@ export type Driven = Point & {
 };
 
 /** The sheds and trees by a way. */
-export type DryBy = (trail: Trail) => readonly Aside[];
+export type DryBy = (trail: Trail) => readonly Aside[] | undefined;
 /** Whatever drives near a place. */
 export type Traffic = (at: Point) => readonly Driven[];
 
@@ -163,8 +163,11 @@ export class CrowdWalkers {
     if (one.phase !== 'way') return this.straight(one, pace * dt, dt);
     if (!soaked) one.seeks = 0;
     else if (!one.shelter && one.at >= one.seeks) {
-      one.shelter = this.shelterFor(one, dry);
-      one.seeks = one.at + WALKERS.shelter.again;
+      const covers = dry(one.trail);
+      if (covers) {
+        one.shelter = this.shelterFor(one, covers);
+        one.seeks = one.at + WALKERS.shelter.again;
+      }
     }
     let step = pace * dt;
     const end = one.shelter?.at ?? one.to;
@@ -247,7 +250,7 @@ export class CrowdWalkers {
    * The next place on their way with room under it: a shed, a big tree, or a door, where they stand
    * along the wall on both sides.
    */
-  private shelterFor(one: CrowdWalker, dry: DryBy): Shelter | undefined {
+  private shelterFor(one: CrowdWalker, covers: readonly Aside[]): Shelter | undefined {
     const { reach, most, apart, rather } = WALKERS.shelter,
       last = Math.min(one.at + reach, one.to),
       ahead = ({ at }: { at: number }) => at > one.at + 1 && at <= last;
@@ -271,7 +274,7 @@ export class CrowdWalkers {
       }
       return;
     };
-    const cover = first(dry(one.trail), (it) => placeAt(it.at, it.most, (i) => under(it, i)));
+    const cover = first(covers, (it) => placeAt(it.at, it.most, (i) => under(it, i)));
     const door = first(one.trail.doors, ({ x, y, at }) => {
       const { hx, hy } = placeOn(one.trail, at, one.hint);
       return placeAt(at, most, (i) => {

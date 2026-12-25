@@ -73,7 +73,12 @@ export function crowdTown(minutes: number, weekday = 2, rain = 0) {
     });
   });
   const { world, env } = town;
-  Object.assign(env, { minutes, rain, date: { epochDay: 20_000, weekday, preview: false } });
+  Object.assign(env, {
+    today: 20_000,
+    minutes,
+    rain,
+    date: { epochDay: 20_000, weekday, preview: false },
+  });
   world.setCrowds(CROWDS);
   const [[west, north], [east, south]] = [at([VIEW[0], VIEW[1]]), at([VIEW[2], VIEW[3]])];
   const bounds: [number, number, number, number] = [west, south, east, north];

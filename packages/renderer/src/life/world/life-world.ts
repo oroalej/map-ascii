@@ -402,7 +402,13 @@ export class LifeWorld {
   crowds?: Crowds;
   setCrowds(config: RuntimeCrowds | undefined) {
     this.crowds?.clear();
-    this.crowds = config && new Crowds(config, this, crashWorld(this));
+    this.crowds =
+      config &&
+      new Crowds(config, this, {
+        ...crashWorld(this),
+        held: (m) => this.inspection?.held(m) ?? false,
+        gone: (m) => this.newcomers.owe(m.rank),
+      });
   }
   /** The trains that run, and what they run through, for whoever comes to see one. */
   readonly tracks = {

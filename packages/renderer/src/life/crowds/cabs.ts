@@ -7,6 +7,7 @@ import { inTile } from '../geometry';
 import type { Mover } from '../tile/actors';
 import type { TileLife } from '../tile/tile-life';
 import { VEHICLES } from '../vehicles';
+import { MAX_TILE_AGENTS } from '../config';
 import type { CrashWorld } from '../crash';
 import type { CrowdNet } from './net';
 import { pointOn, type Link } from './streets';
@@ -56,7 +57,12 @@ export type Cab = Heading & {
 };
 
 /** What the cabs need of the traffic (life/world/works.ts `crashWorld`). */
-export type CabTraffic = Pick<CrashWorld, 'owns' | 'free' | 'takeOver' | 'handBack'>;
+export type CabTraffic = Pick<CrashWorld, 'owns' | 'free' | 'takeOver' | 'handBack'> & {
+  /** Whether a visitor looks at that one just now, so that it stays as it is. */
+  held(m: Mover): boolean;
+  /** One that came out of the traffic is no more: somebody else drives in for it. */
+  gone(m: Mover): void;
+};
 
 /** A smooth way from one place and heading to another. */
 export function curveTo(a: Heading, b: Heading): Curve {
@@ -159,6 +165,7 @@ export class Cabs {
     for (let tries = 6; tries && ways.length; tries--) {
       const { life, line, dir, length } = ways[Math.floor(rng() * ways.length)]!.lane,
         on = rng() * length;
+      if (life.movers.length >= MAX_TILE_AGENTS) continue;
       const at = life.pointAt(line, (dir === 1 ? on : length - on) * life.perMeter);
       if (!inTile(at) || seen(net.plan.from(life.tile, at))) continue;
       const mover = this.another({ life, line, dir });
@@ -166,6 +173,7 @@ export class Cabs {
     }
     return false;
   }
+  /** One that was not in the traffic: once it has driven out of view nobody comes for it. */
   private another(lane: Pick<Lane, 'life' | 'line' | 'dir'>): Mover {
     const { rng } = this,
       { craft } = this.stand,
@@ -174,9 +182,15 @@ export class Cabs {
       ...{ kind: 'vehicle', vehicle: craft, paint: paints[Math.floor(rng() * paints.length)]! },
       ...{ line: lane.line, dir: lane.dir, from: 0, d: 0, x: 0, y: 0, hx: 1, hy: 0 },
       speed: between([6, 8.5], rng()) * speed * lane.life.perMeter,
-      ...{ lane: rng() * 0.6, pause: 0, rank: 0 },
+      ...{ lane: rng() * 0.6, pause: 0, rank: 0, extra: true },
       routing: { seed: Math.floor(rng() * 2 ** 32), turns: 0 },
     };
+  }
+
+  /** Nobody looks at this line any longer. */
+  gone() {
+    for (const { mover } of [...this.line, ...this.leaving])
+      if (!mover.extra) this.traffic.gone(mover);
   }
 
   /** Has one that comes by join the line, if it can. */
@@ -218,10 +232,12 @@ export class Cabs {
     return false;
   }
 
-  step(dt: number, traffic: Traffic) {
+  /** `open`: whether they may drive off into the street. */
+  step(dt: number, traffic: Traffic, open = true) {
     const { line, leaving, stand } = this,
       room = spacing(stand.craft);
     line.forEach((cab, i) => {
+      if (this.traffic.held(cab.mover)) return;
       if (cab.curve) {
         const left = cab.curve.length - cab.on;
         cab.v = Math.min(cab.v + CABS.picks * dt, Math.sqrt(2 * CABS.brakes * left) + 0.15);
@@ -255,9 +271,17 @@ export class Cabs {
       }
     });
     const [first] = line;
-    if (first?.loaded && !first.curve && !first.rolls && !leaving.length)
+    if (
+      open &&
+      first?.loaded &&
+      !this.traffic.held(first.mover) &&
+      !first.curve &&
+      !first.rolls &&
+      !leaving.length
+    )
       this.leave(first, dt, traffic);
-    for (const cab of [...leaving]) this.goesOut(cab, dt, traffic);
+    for (const cab of [...leaving])
+      if (!this.traffic.held(cab.mover)) this.goesOut(cab, dt, traffic);
   }
 
   /** Where one gets into its lane that leaves the first place. */
@@ -302,8 +326,14 @@ export class Cabs {
     if (cab.on < curve.length) return;
     const lane = this.joinsAt(cab)?.lane;
     const { mover } = cab;
-    if (!lane) return void this.leaving.splice(this.leaving.indexOf(cab), 1);
+    if (!lane) {
+      if (!mover.extra) this.traffic.gone(mover);
+      return void this.leaving.splice(this.leaving.indexOf(cab), 1);
+    }
+    // It counts among the same share of the traffic as before.
+    const { rank } = mover;
     if (this.traffic.handBack(lane.life, mover, lane.line, lane.dir, lane.at, cab.v)) {
+      mover.rank = rank;
       this.leaving.splice(this.leaving.indexOf(cab), 1);
       this.given++;
     } else cab.v = 0;

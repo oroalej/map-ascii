@@ -273,6 +273,8 @@ export type Mover = {
   rush?: number;
   /** Shows while this is below the kind's activity (config.ts `activity`). */
   rank: number;
+  /** Came out of a line of tricycles: nobody drives in for it once it leaves (life/crowds/). */
+  extra?: true;
   /** People: whose hours they keep (life/mover-share.ts). */
   district?: Belonging;
   /** Position and heading (a unit vector), in tile units. */

@@ -6,7 +6,7 @@ import { tideAt, type RuntimeCrowds } from '@atlas/shared';
 import type { LifeViewContext } from '../births';
 import type { VisibleAgent } from '../visible-agent';
 import type { LngLatBounds } from '../procession';
-import { BODY_KIND, type Body, type Point } from '../occupancy';
+import { BODY_KIND, type Body, type Point, type PolygonIndex } from '../occupancy';
 import type { LifeEnv, Mover } from '../tile/actors';
 import { DRIFT } from '../tile/drift';
 import type { TileLife } from '../tile/tile-life';
@@ -48,6 +48,8 @@ export const CROWDS = {
   traffic: 45,
   /** The hour jumped by more than so many min: it is another moment, not the next one. */
   jump: 3,
+  /** For so many ways a step the trees along them are looked for, as soon as it rains. */
+  drier: 2,
   /**
    * After that they fill the streets at once, for so long, s, as it takes some steps to find ways
    * for them; and again for streets that are loaded no later than so.
@@ -65,6 +67,10 @@ export type CrowdWorld = {
   readonly clock: number;
   readonly signalOffsets: SignalOffsets | undefined;
   readonly lastLevels?: Activity | undefined;
+  /** The share of the crowd that is drawn at this quality. */
+  readonly lastCrowd: number;
+  /** The streets that an event has for itself, in the frame of `groundTerrain`. */
+  trafficClosure(): PolygonIndex | undefined;
   readonly tracks: { trains(): readonly RunningTrain[] };
 };
 
@@ -120,13 +126,17 @@ export class Crowds {
   /** `near`: people are to be seen at this zoom. */
   step(
     dt: number,
-    env: Pick<LifeEnv, 'minutes' | 'date' | 'rain'>,
+    env: Pick<LifeEnv, 'today' | 'minutes' | 'date' | 'rain'>,
     guard: WorldGroundGuard,
     near: boolean,
   ) {
-    const { minutes, date, rain } = env;
+    const { today, minutes, date, rain } = env;
     const { viewContext, tiles } = this.world;
-    const now = minutes === undefined || !date ? undefined : { minutes, weekday: date.weekday };
+    // Only in today's city: nobody knows how full the streets were in another year.
+    const now =
+      today === undefined || minutes === undefined || !date
+        ? undefined
+        : { minutes, weekday: date.weekday };
     const level = now ? tideAt(this.config.tide, now) : 0;
     // In steps, as whatever goes by it is found again each time.
     const drift = Math.round(level / DRIFT.step) * DRIFT.step;
@@ -137,9 +147,9 @@ export class Crowds {
     }
     const net = this.world.mixedZoom ? this.net : this.nets.now(tiles, this.world.groundTerrain);
     if (!net) return;
-    const view = new View(net.plan, viewContext.bounds);
+    const view = new View(net.plan, viewContext.bounds, this.closed(net));
     const leapt = !this.from || !view.near(this.from, CROWDS.forgets);
-    const jumped = leapt || Math.abs(now.minutes - (this.minutes ?? 0)) > CROWDS.jump;
+    const jumped = leapt || apart(now.minutes, this.minutes ?? 0) > CROWDS.jump;
     this.age = jumped ? 0 : this.age + dt;
     // Nobody has seen these streets yet, or some of them have only just been loaded.
     const { settles, loads } = CROWDS;
@@ -160,17 +170,31 @@ export class Crowds {
     this.trains.step(dt, busy, net, view, fresh);
     const { clock, signalOffsets: offsets } = this.world;
     this.waves.step(dt, busy, { clock, offsets }, net, view, traffic, fresh);
+    let more: number = CROWDS.drier;
     this.walkers.step(dt, rain, traffic, (trail) => {
       let dry = this.dry.get(trail);
-      if (!dry) this.dry.set(trail, (dry = coversBy(trail, net.covers, net.ground)));
+      if (!dry && more-- > 0) this.dry.set(trail, (dry = coversBy(trail, net.covers, net.ground)));
       return dry;
     });
     this.walkers.keep((one) => view.near(one, CROWDS.forgets));
   }
 
-  /** What drives near a place, each looked up once a step at most. */
+  /** Whether a place is in a street that an event has for itself just now. */
+  private closed({ plan }: CrowdNet): ((at: Point) => boolean) | undefined {
+    const closure = this.world.trafficClosure(),
+      ref = this.world.groundTerrain?.ref;
+    if (!closure || !ref) return;
+    return (at) => {
+      const { x, y } = plan.into(ref.tile, at);
+      const body = { x: x / ref.perMeter, y: y / ref.perMeter, hx: 1, hy: 0, length: 1, width: 1 };
+      return closure.hits([body]);
+    };
+  }
+
+  /** What is seen to drive near a place, each looked up once a step at most. */
   private traffic({ plan }: CrowdNet): Traffic {
-    const seen = new Map<Mover, Driven>();
+    const seen = new Map<Mover, Driven>(),
+      { lastLevels, lastCrowd } = this.world;
     return (at) => {
       const near: Driven[] = [];
       for (const life of this.world.tiles.values()) {
@@ -179,6 +203,7 @@ export class Crowds {
         if (p.x < -reach || p.y < -reach || p.x > EXTENT + reach || p.y > EXTENT + reach) continue;
         for (const m of life.movers) {
           if (!m.vehicle || Math.abs(m.x - p.x) > reach || Math.abs(m.y - p.y) > reach) continue;
+          if (!life.visibleMover(m, lastLevels, lastCrowd)) continue;
           let one = seen.get(m);
           if (!one) seen.set(m, (one = driven(plan, life, m)));
           near.push(one);
@@ -188,9 +213,10 @@ export class Crowds {
     };
   }
 
-  /** Those out in the street, for the drivers: in meters of a tile. */
+  /** Those that are seen out in the street, for the drivers: in meters of a tile. */
   *inStreet(ref: Pick<TileLife, 'tile' | 'perMeter'>): Generator<[object, Body]> {
-    const { net } = this;
+    const { net } = this,
+      { lastCrowd } = this.world;
     if (!net) return;
     const body = (one: Point & { hx: number; hy: number }, length: number, width: number): Body => {
       const { x, y } = net.plan.into(ref.tile, one);
@@ -200,8 +226,10 @@ export class Crowds {
       };
     };
     for (const one of this.walkers.all)
-      if (one.crossing && one.phase === 'way') yield [one, body(one, 0.6, 0.6)];
-    for (const [one] of this.waves.people()) if (one.inStreet) yield [one, body(one, 0.6, 0.6)];
+      if (one.crossing && one.phase === 'way' && one.rank < lastCrowd)
+        yield [one, body(one, 0.6, 0.6)];
+    for (const [one] of this.waves.people())
+      if (one.inStreet && one.rank < lastCrowd) yield [one, body(one, 0.6, 0.6)];
     // Whoever turns out of the line or into it is given way like somebody on foot.
     for (const { cab, craft, moves } of this.lines.vehicles())
       if (moves) yield [cab, body(cab, VEHICLES[craft].length, VEHICLES[craft].width)];
@@ -215,9 +243,9 @@ export class Crowds {
     for (const one of this.walkers.all) yield [one, stands(one), doingOf(one, wet)];
   }
 
-  /** Whoever is in view, as many of them as are shown at this quality. */
-  show(bounds: LngLatBounds | undefined, crowd: number): Shown[] {
-    const { net, rain } = this;
+  /** The vehicles in line that are in view. */
+  cabs(bounds: LngLatBounds | undefined): Shown[] {
+    const { net } = this;
     if (!net) return [];
     const { plan } = net,
       view = bounds && new View(plan, bounds);
@@ -235,13 +263,32 @@ export class Crowds {
       };
       shown.push({ owner: mover, agent, doing: calls ? 'cab' : undefined });
     }
-    for (const [one, still, doing] of this.people()) {
-      if (shown.length >= CROWDS.most) break;
-      if (one.rank >= crowd || (view && !view.near(one, 2))) continue;
-      shown.push({ owner: one, agent: figureOf(one, still, plan, rain), doing });
-    }
     return shown;
   }
+  /**
+   * Whoever is in view on foot, as many of them as are shown at this quality. With no `room` for all
+   * of them the same ones stay away for as long as that lasts.
+   */
+  onFoot(bounds: LngLatBounds | undefined, crowd: number, room = Infinity): Shown[] {
+    const { net, rain } = this;
+    if (!net || room <= 0) return [];
+    const { plan } = net,
+      view = bounds && new View(plan, bounds);
+    let seen = [...this.people()].filter(
+      ([one]) => one.rank < crowd && (!view || view.near(one, 2)),
+    );
+    const most = Math.min(room, CROWDS.most);
+    if (seen.length > most) seen = seen.sort(([a], [b]) => a.rank - b.rank).slice(0, most);
+    return seen.map(([one, still, doing]) => ({
+      ...{ owner: one, agent: figureOf(one, still, plan, rain), doing },
+    }));
+  }
+}
+
+/** How far two hours are apart, min, round the clock. */
+function apart(a: number, b: number) {
+  const far = Math.abs(a - b);
+  return Math.min(far, 24 * 60 - far);
 }
 
 /** What somebody on their way is at. */

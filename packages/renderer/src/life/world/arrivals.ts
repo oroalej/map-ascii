@@ -39,7 +39,7 @@ export function retireStalled(world: LifeWorld) {
         if (m.emergency) releaseEmergency(world, { life, mover: m });
         else {
           life.release(m);
-          if (!m.service) world.newcomers.owe(m.rank);
+          if (!m.service && !m.extra) world.newcomers.owe(m.rank);
         }
       }
     }
@@ -54,7 +54,7 @@ export function leaveRim(world: LifeWorld, life: TileLife, m: Mover, near: boole
   if (onDuty(m) || m.train || world.inspection?.held(m) || world.inspection?.follows(m)) return;
   if (!world.owns(life, m) || !life.movers.includes(m)) return;
   dropVehicle(world, life, m);
-  if (near) world.newcomers.owe(m.rank);
+  if (near && !m.extra) world.newcomers.owe(m.rank);
 }
 
 export function newcomerWorld(

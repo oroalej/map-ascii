@@ -23,6 +23,8 @@ export type Link = {
   along: Float64Array;
   length: number;
   width: number;
+  /** What it lies in: from the least x and y to the most. */
+  box: readonly [number, number, number, number];
   /** One of the streets that everyone comes out into. */
   main: boolean;
   /** The same street the other way. */
@@ -147,12 +149,25 @@ export class Streets {
     const side = (path: readonly Point[], ends: Pick<Link, 'from' | 'to'>) => {
       const points = new Float64Array(path.length * 2),
         along = new Float64Array(path.length);
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
       path.forEach((p, i) => {
         points[i * 2] = p.x;
         points[i * 2 + 1] = p.y;
+        if (p.x < x0) x0 = p.x;
+        if (p.x > x1) x1 = p.x;
+        if (p.y < y0) y0 = p.y;
+        if (p.y > y1) y1 = p.y;
         if (i) along[i] = along[i - 1]! + Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y);
       });
-      return { ...ends, points, along, length: along.at(-1)!, width, main } as Link;
+      return {
+        ...ends,
+        points,
+        along,
+        length: along.at(-1)!,
+        width,
+        main,
+        box: [x0, y0, x1, y1],
+      } as Link;
     };
     const there = side(line, { from, to }),
       again = side([...line].reverse(), { from: to, to: from });
@@ -169,8 +184,10 @@ export class Streets {
     let best: Place | undefined,
       least = reach;
     for (const link of this.links) {
+      const { points, along, box } = link;
+      if (p.x < box[0] - least || p.y < box[1] - least) continue;
+      if (p.x > box[2] + least || p.y > box[3] + least) continue;
       if (suits && !suits(link)) continue;
-      const { points, along } = link;
       for (let i = 0; i + 1 < along.length; i++) {
         const [ax, ay] = [points[i * 2]!, points[i * 2 + 1]!],
           [dx, dy] = [points[i * 2 + 2]! - ax, points[i * 2 + 3]! - ay],
