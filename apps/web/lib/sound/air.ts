@@ -18,6 +18,8 @@ export type Air = {
   busy: number;
   /** A wind stronger than a breeze. */
   windy: number;
+  /** How deep in the clouds on a mountain the ground there lies. */
+  cloud: number;
   /** How hard a gust presses on the middle of the view now: past 1 in a storm. */
   gust: number;
 };
@@ -25,20 +27,30 @@ export type Air = {
 export function airOf(
   s: Pick<
     Surroundings,
-    'minutes' | 'weekday' | 'sunAltitude' | 'rain' | 'rainKind' | 'wind' | 'gust'
+    | 'minutes'
+    | 'weekday'
+    | 'sunAltitude'
+    | 'rain'
+    | 'rainKind'
+    | 'mountainRain'
+    | 'wind'
+    | 'gust'
+    | 'cloud'
   >,
   life?: Pick<RuntimeCityLife, 'rhythm' | 'rhythm_days'>,
 ): Air {
   const hour = s.minutes / 60;
   const low = around(s.sunAltitude, -5, 10, 5);
   return {
-    rain: s.rain * (s.rainKind === 'sunshower' ? 0.3 : 1),
+    // Whoever lives on a mountain's slopes minds the rain there, also while it is seen from above.
+    rain: Math.max(s.rain * (s.rainKind === 'sunshower' ? 0.3 : 1), s.mountainRain.rain),
     dawn: hour < 12 ? low : 0,
     dusk: hour >= 12 ? low : 0,
     noon: around(hour, 11.5, 14.5),
     late: Math.max(ramp(21.5, 23, hour), ramp(5, 4, hour)),
     busy: curveAt(rhythmFor(life, 'vehicle', s.weekday), s.minutes),
     windy: ramp(0.65, 1.2, s.wind),
+    cloud: s.cloud,
     gust: s.wind * s.gust,
   };
 }
@@ -48,9 +60,9 @@ const HABITS: Partial<
   Record<LoopName | ShotName, Partial<Record<Exclude<keyof Air, 'gust'>, number>>>
 > = {
   // Birds sing the day in, rest at noon, roost at dusk and keep quiet at night, in the rain and in
-  // a strong wind.
-  chirp: { dawn: 3, noon: 0.4, dusk: 1.8, late: 0, rain: 0, windy: 0.3 },
-  twitter: { dawn: 2, noon: 0.5, dusk: 2.5, late: 0, rain: 0, windy: 0.4 },
+  // a strong wind. Under a cloud the forest is hushed.
+  chirp: { dawn: 3, noon: 0.4, dusk: 1.8, late: 0, rain: 0, windy: 0.3, cloud: 0.6 },
+  twitter: { dawn: 2, noon: 0.5, dusk: 2.5, late: 0, rain: 0, windy: 0.4, cloud: 0.6 },
   coo: { dawn: 1.8, noon: 0.7, late: 0, rain: 0.2, windy: 0.4 },
   quack: { late: 0.2, rain: 1.6 },
   gabble: { late: 0.2, rain: 1.3 },
@@ -76,7 +88,7 @@ const HABITS: Partial<
   sizzle: { rain: 0.6 },
   carnival: { late: 0.5, rain: 0.4 },
   musicBox: { late: 0.6, rain: 0.5 },
-  cicadas: { noon: 1.4, dusk: 1.6, windy: 0.5 },
+  cicadas: { noon: 1.4, dusk: 1.6, windy: 0.5, cloud: 0.5 },
   crickets: { dusk: 1.3, windy: 0.4 },
   frogs: { dusk: 1.4, rain: 0.4, windy: 0.7 },
   // Wet paper hangs heavy.

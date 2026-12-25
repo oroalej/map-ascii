@@ -10,7 +10,7 @@ import {
   type TrafficMix,
 } from '@atlas/shared';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { isCityEmergency, isCityRunoff } from '@/lib/guards';
+import { isCityEmergency, isCityRelief, isCityRunoff } from '@/lib/guards';
 import {
   cropDateRequested,
   fullUniformsRequested,
@@ -62,6 +62,7 @@ const cellSchedule = (small: boolean): CellSchedule =>
     : DEFAULT_CELLS;
 
 const loadEmergency = cityJson('emergency', isCityEmergency);
+const loadRelief = cityJson('relief', isCityRelief);
 /** Asked for by the renderer in the first hard rain. */
 const loadRunoff = cityJson('runoff', isCityRunoff);
 
@@ -119,6 +120,7 @@ export function AtlasCanvas({
       };
     }
   }, [meta, metaState.status, supported, slug]);
+  const hasMountain = climate?.mountain !== undefined;
   useEffect(() => {
     if (!atlasInstance) return;
     let cancelled = false;
@@ -151,12 +153,23 @@ export function AtlasCanvas({
         })
         .catch(() => {});
     });
+    // Without it the mountain has no clouds, and the map is whole all the same.
+    const offRelief = hasMountain
+      ? scheduleAutomaticJson(slug, 'relief', () => {
+          void loadRelief(slug)
+            .then((relief) => {
+              if (current()) atlasInstance.setRelief(relief);
+            })
+            .catch(() => {});
+        })
+      : undefined;
     return () => {
       cancelled = true;
       offProcessions();
       offEmergency();
+      offRelief?.();
     };
-  }, [slug, atlasInstance, cityLife]);
+  }, [slug, atlasInstance, cityLife, hasMountain]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

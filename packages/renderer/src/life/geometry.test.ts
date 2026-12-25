@@ -113,7 +113,14 @@ function crossing(x = 100, y = 100) {
 
 describe('shared road junction splits', () => {
   it('covers linked route preparation plus the full front-bumper allowance', () => {
-    for (const vehicle of [...VEHICLE_TYPES, 'ambulance', 'police', 'firetruck'] as const) {
+    for (const vehicle of [
+      ...VEHICLE_TYPES,
+      'ambulance',
+      'police',
+      'firetruck',
+      'garbagetruck',
+      'linetruck',
+    ] as const) {
       expect(VEHICLES[vehicle].length).toBeLessThanOrEqual(11);
       expect(VEHICLES[vehicle].width).toBeLessThanOrEqual(2.5);
       expect(clearance).toBeGreaterThanOrEqual(

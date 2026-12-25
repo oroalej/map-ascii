@@ -9,6 +9,7 @@ import {
   type RainKind,
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
+  type RuntimeStreetWorks,
 } from '@atlas/shared';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusReturn } from '@/lib/focus';
@@ -28,20 +29,21 @@ import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
+import { useRain } from '@/state/weather';
 import { EventStatus } from './EventStatus';
 import { LifeControls } from './LifeControls';
-import { Choices, MenuSection, Toggle } from './MenuControls';
+import { capitalize, Choices, MenuSection, Toggle } from './MenuControls';
 import { MonthControl } from './MonthControl';
+import { MountainRow } from './MountainRow';
 import { SeasonControl, SeasonEvents, useCityToday } from './SeasonControl';
 import styles from './MenuPanel.module.css';
-
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const TIME_LABELS: Record<TimeChoice, string> = {
   live: 'Live',
   dawn: '06:00',
   morning: '08:00',
   noon: '12:00',
+  afternoon: '15:00',
   dusk: '18:00',
   night: '22:00',
 };
@@ -94,6 +96,7 @@ function TimeControl() {
   return (
     <Choices
       label="Time"
+      layout={styles.times}
       value={time}
       title={why}
       options={TIME_CHOICES.map((value) => ({
@@ -104,16 +107,6 @@ function TimeControl() {
       disabled={replaying}
       onChoose={(next) => useLifeStore.setState({ time: next })}
     />
-  );
-}
-
-/** The kind of rain that falls on the map now; a storm's isn't one. */
-function useRain() {
-  const atlas = useAtlasInstance((s) => s.atlas);
-  return useSyncExternalStore(
-    (change) => atlas?.on('showerchange', change) ?? (() => {}),
-    () => atlas?.getRain(),
-    () => undefined,
   );
 }
 
@@ -292,6 +285,8 @@ export type MenuPanelProps = {
   dialogue?: RuntimeDialogueCatalog | undefined;
   seasons?: readonly RuntimeSeasonConfig[] | undefined;
   climate?: ClimateConfig | undefined;
+  /** What the city does on its streets (the pack's `life.works`). */
+  streetWorks?: RuntimeStreetWorks | undefined;
   timezone?: string | undefined;
 };
 
@@ -304,6 +299,7 @@ export function MenuPanel({
   dialogue,
   seasons,
   climate,
+  streetWorks,
   timezone,
 }: MenuPanelProps & { id: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -316,7 +312,10 @@ export function MenuPanel({
         <TimeControl />
         <WindControl climate={climate} timezone={timezone} />
         <RainControl showers={!!climate?.showers} />
-        <MonthControl climate={climate} timezone={timezone} />
+        {!past && climate?.mountain && (
+          <MountainRow mountain={climate.mountain} climate={climate} timezone={timezone} />
+        )}
+        <MonthControl climate={climate} streetWorks={streetWorks} timezone={timezone} />
         {past ? (
           <p className={styles.note}>Seasons, events, speech and emoji belong to the city today.</p>
         ) : (

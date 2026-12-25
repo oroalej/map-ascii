@@ -1,30 +1,9 @@
 import { expect, it } from 'vitest';
 import { LifeLine } from '../life/geometry';
-import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import { BLOCK, blockAround, type StreetTile } from './block';
 import { orderAt, type Block } from './outage';
+import { place, streets, type Meters } from './testing/streets';
 
-const tile = { z: 15, x: 27594, y: 15132 };
-/** Places are in meters from the lamp, to the east and to the south. */
-type Meters = readonly [number, number];
-const units = ([x, y]: Meters) =>
-  [EXTENT / 2 + x / metersPerUnit(tile), EXTENT / 2 + y / metersPerUnit(tile)] as const;
-const place = (at: Meters) => {
-  const [x, y] = units(at);
-  return tileToLngLat(tile, { x, y });
-};
-
-const streets = (...lines: [kind: number, ...points: Meters[]][]): StreetTile => {
-  const points = lines.map(([, ...line]) => line);
-  return {
-    tile,
-    life: {
-      coords: Float32Array.from(points.flat().flatMap(units)),
-      starts: Uint32Array.from([0, ...points.map((_, i) => points.slice(0, i + 1).flat().length)]),
-      kinds: Uint8Array.from(lines.map(([kind]) => kind)),
-    },
-  };
-};
 /** The lamp's street runs 4 m to the south of it. */
 const around = (...tiles: StreetTile[]) =>
   blockAround({ at: place([0, 0]), center: place([0, 4]) }, tiles);

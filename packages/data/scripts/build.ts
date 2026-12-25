@@ -9,6 +9,7 @@ import { step as tiles } from './05-tiles';
 import { step as searchIndex } from './06-search-index';
 import { step as processions } from './07-processions';
 import { step as emergency } from './08-emergency';
+import { step as relief } from './09-relief';
 import { step as runoff } from './10-runoff';
 import { cityContext } from './step';
 
@@ -21,6 +22,7 @@ const steps = [
   searchIndex,
   processions,
   emergency,
+  relief,
   runoff,
 ];
 

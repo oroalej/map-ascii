@@ -25,7 +25,7 @@ import {
   type Clump,
   type Hull,
 } from './hyacinth-drift';
-import { drawClump } from './hyacinth-look';
+import { drawClump, type Washed } from './hyacinth-look';
 import {
   BED,
   Waters,
@@ -70,6 +70,16 @@ export const HYACINTHS = {
   gap: [0.35, 0.75],
   /** How long one that is new in the view takes to spread, or to go, s. */
   grows: 0.9,
+  /**
+   * So many more things come down the river while rain from the mountain does, and what they are: a
+   * share of branches, and the rest foam. So many of the branches come up anywhere on the water, as
+   * all of the foam does, and one of all these comes every so many s at most, or whoever comes to see
+   * the flood would wait a minute for the first.
+   */
+  rush: 16,
+  branches: 0.5,
+  surface: 0.6,
+  soon: 1.2,
   /** How long those too small to show are remembered, s, for whoever comes closer again. */
   kept: 20,
 } as const;
@@ -137,6 +147,8 @@ export class Hyacinths implements Troop {
   /** Where the next one comes in, if that was looked for, and when. */
   private mouths: Mouth[] | undefined;
   private next = -Infinity;
+  /** How much rain from the mountain comes down the river, 0-1. */
+  private rush = 0;
 
   update(scene: WildScene): Wild {
     const { clock, wide, read } = scene;
@@ -146,6 +158,7 @@ export class Hyacinths implements Troop {
     this.poked = undefined;
     this.clock = clock;
     this.time = scene.time;
+    this.rush = scene.rush ?? 0;
     if (wide > HYACINTHS.far * HYACINTHS.going || (!read && !this.waters)) {
       if (this.waters) this.clear();
       this.afar = wide > HYACINTHS.far;
@@ -174,7 +187,7 @@ export class Hyacinths implements Troop {
         const [now, dt] = [clock - gone + (i * gone) / steps, gone / steps];
         for (const clump of this.clumps) {
           if (now >= clump.feels) feel(clump, waters, now);
-          drift(clump, hulls, now, dt);
+          drift(clump, hulls, now, dt, this.rush);
         }
         part(this.clumps, dt);
       }
@@ -185,7 +198,7 @@ export class Hyacinths implements Troop {
     let seen = false;
     for (const clump of this.clumps) {
       if (!clump.grown || !within(clump, view, clump.size)) continue;
-      seen ||= clump.wet === true && within(clump, view);
+      seen ||= clump.wet === true && !clump.washed && within(clump, view);
       const draw: LiveTouch['draw'] = (pen) => drawClump(pen, clump, clock);
       touches.push({
         ...{ id: clump.id, at: waters.from(clump), seconds: Infinity, age: 0 },
@@ -298,6 +311,7 @@ export class Hyacinths implements Troop {
     rank: number,
     grown: number,
     room?: readonly [number, number],
+    washed?: Washed,
   ): boolean {
     const size = sizeOf(rank);
     for (const other of this.clumps)
@@ -311,6 +325,7 @@ export class Hyacinths implements Troop {
     const clump: Clump = {
       ...{ x: at.x, y: at.y, id: ++this.serial, seed, rank, size },
       kind: rank < HYACINTHS.mats ? 2 : size > 2.8 ? 1 : 0,
+      washed,
       ...{ vx: 0, vy: 0, flow: { x: course.x, y: course.y }, course },
       ...{ room: banks, felt: [...banks], lane: 0, seeks: 0, caught: false, until: 0, dodges: 0 },
       ...{ feels: 0, wet: undefined, dry: clock, way: 0, bobs: 0, stir: 0 },
@@ -325,7 +340,7 @@ export class Hyacinths implements Troop {
     const [a, b] = clump.room;
     clump.lane = Math.max(-0.75, Math.min(0.75, (a - b) / Math.max(1, a + b)));
     const near = Math.min(a, b);
-    if (!room && clump.wet && near < size / 2 + 3 && own(clump, 15) < CAUGHT.share) {
+    if (!room && !washed && clump.wet && near < size / 2 + 3 && own(clump, 15) < CAUGHT.share) {
       const side = near === a ? -1 : 1;
       const by = Math.max(0, near - size * 0.4);
       clump.x -= clump.flow.y * side * by;
@@ -335,7 +350,7 @@ export class Hyacinths implements Troop {
       clump.caught = true;
       clump.until = clock + own(clump, 16) * CAUGHT.stays[1];
     }
-    launch(clump);
+    launch(clump, this.rush);
     this.clumps.push(clump);
     return true;
   }
@@ -353,6 +368,8 @@ export class Hyacinths implements Troop {
     for (const clump of this.clumps) {
       // One under a bridge comes out again; one that does not is lost under something else.
       if (clock - clump.dry > 150) clump.goes = true;
+      // Foam dissolves once the water is calm again.
+      if (clump.washed === 'foam' && this.rush < 0.5 * own(clump, 17)) clump.goes = true;
       const stays = !clump.goes && clump.rank < shows;
       clump.grown = Math.max(0, Math.min(1, clump.grown + (stays ? more : -more)));
       left ||= !within(clump, box) || (clump.goes && !clump.grown);
@@ -366,12 +383,14 @@ export class Hyacinths implements Troop {
   /** Another one comes down the river, out of sight, for one that has left. */
   private enter(waters: Waters, box: Box, clock: number) {
     if (clock < this.next) return;
-    const short =
-      this.wanted - this.clumps.filter(({ rank, goes }) => rank < this.shows && !goes).length;
+    const { rush } = this;
+    const more = Math.round(HYACINTHS.rush * rush * Math.min(1, this.crowd));
+    const here = this.clumps.filter(({ rank, goes }) => rank < this.shows && !goes).length;
+    const short = this.wanted + more - here;
     if (short <= 0) return;
     const mouths = (this.mouths ??= waters.mouths(box));
     // m2 of river that come in each second.
-    const speed = between(DRIFT.pace, 0.5);
+    const speed = between(DRIFT.pace, 0.5) * (1 + DRIFT.rush * rush);
     const inflow = mouths.reduce((sum, mouth) => sum + mouth.inflow, 0);
     const turn = ++this.serial;
     const dice = (tag: number) => sample(0x5bd1e995, turn, 440 + tag);
@@ -380,14 +399,29 @@ export class Hyacinths implements Troop {
       return;
     }
     const gap = this.each / (inflow * BED.edge * speed) / Math.max(1, short / 2);
-    this.next = clock + gap * between(HYACINTHS.gap, dice(0));
+    const soon = rush > 0 ? HYACINTHS.soon / rush : Infinity;
+    this.next = clock + Math.min(soon, gap * between(HYACINTHS.gap, dice(0)));
+    const washed = dice(11) >= rush ? undefined : dice(12) < HYACINTHS.branches ? 'branch' : 'foam';
+    if (washed === 'foam' || (washed && dice(14) < HYACINTHS.surface)) {
+      const [west, north, east, south] = box;
+      const [seed, rank] = [Math.floor(dice(9) * 0x100000000), dice(10) * this.shows];
+      for (let i = 0; i < 8; i++) {
+        const at = {
+          x: west + dice(20 + i) * (east - west),
+          y: north + dice(30 + i) * (south - north),
+        };
+        const course = waters.ground(at) === 'water' && waters.course(at);
+        if (!course || !waters.floats(at, course)) continue;
+        if (this.add(waters, at, course, seed, rank, 0, undefined, washed)) return;
+      }
+    }
     for (let i = 0; i < 4; i++) {
       let at = dice(1 + i) * inflow;
       const mouth = mouths.find(({ inflow }) => (at -= inflow) <= 0) ?? mouths[0]!;
       const seed = Math.floor(dice(9) * 0x100000000);
       const rank = this.fits(dice(10) * this.shows, mouth.room);
       if (rank >= this.shows) continue;
-      if (this.add(waters, mouth.at, mouth.course, seed, rank, 1, mouth.room)) return;
+      if (this.add(waters, mouth.at, mouth.course, seed, rank, 1, mouth.room, washed)) return;
     }
     this.next = clock + 2;
   }

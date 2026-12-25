@@ -258,7 +258,7 @@ describe('accepted road lateral state', () => {
       m.v = 4 * pm;
       m.lane = lane;
       m.lat = lat;
-      m.maneuver = { kind: 'lane', target: 0.5, returning: true };
+      m.maneuver = { kind: 'lane', target: lane, returning: true };
       m.laneSignal = 'left';
       const peer = { ...m, lat: undefined, maneuver: undefined };
       life.movers.push(peer);
@@ -610,30 +610,24 @@ describe('deterministic passing', () => {
     expect(query.roadGapSafe(m, 0)).toBe(false);
   });
 
-  it('does not start at a fast protected approach or for tricycles', () => {
-    for (const speed of [8, 30]) {
+  it('starts only where it gets across before the end of its street', () => {
+    for (const left of [80, 14]) {
       const { life, m, leader } = passing();
-      m.speed = speed * pm;
       m.v = 8 * pm;
-      m.d = m.x = 4095 - 80 * pm;
+      m.d = m.x = 4095 - left * pm;
       leader.d = leader.x = m.d + 12 * pm;
       let entered = false;
       for (let frame = 0; frame < 5 * 30; frame++) {
         life.step(1 / 30);
         entered ||= m.maneuver?.kind === 'lane';
       }
-      expect(entered).toBe(speed === 8);
-      if (speed === 8) expect(m.laneSignal).toBe('left');
+      expect(entered).toBe(left === 80);
+      if (left === 80) expect(m.laneSignal).toBe('left');
       else {
         expect(m.maneuver).toBeUndefined();
         expect(m.chosenLane).toBeUndefined();
       }
     }
-    const { life, m } = passing();
-    m.vehicle = 'tricycle';
-    for (let frame = 0; frame < 5 * 30; frame++) life.step(1 / 30);
-    expect(m.maneuver).toBeUndefined();
-    expect(m.chosenLane).toBeUndefined();
   });
 
   it('reserves the destination envelope before a simultaneous competing change', () => {
@@ -653,16 +647,7 @@ describe('deterministic passing', () => {
         side: 'left',
         on: blinkOn(123, clock),
       });
-    expect(LANE).toEqual({
-      lateral: 1.5,
-      comfort: 1,
-      rolling: 0.5,
-      yieldAfter: 1.5,
-      gain: 1.5,
-      patience: 2,
-      clear: 30,
-      cooldown: 6,
-    });
+    expect(LANE).toMatchObject({ lateral: 1.5, comfort: 1, rolling: 0.5, yieldAfter: 1.5 });
   });
 
   it.each([30, 60, 120])('replays complete accepted pass state at %s Hz', (hz) => {

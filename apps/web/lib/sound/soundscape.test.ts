@@ -342,6 +342,27 @@ it('has a vendor call in the words of the pack, always in the same voice, and se
   play.mockRestore();
 });
 
+it('hears those who mend the road for as long as they are on the map', async () => {
+  s = { ...s, zoom: 19, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const worker = (work: 'dig' | 'drill', inspectionId: number) => ({
+    ...{ kind: 'person' as const, lng: 0, lat: 0, inspectionId, work },
+  });
+  s = { ...s, agents: [worker('dig', 1), worker('drill', 2)] };
+  await vi.advanceTimersByTimeAsync(20_000);
+  const heard = () => play.mock.calls.map(([name]) => name);
+  expect(new Set(heard())).toEqual(new Set(['shovel', 'jackhammer']));
+  // With Life off there is nobody.
+  s = { ...s, agents: [] };
+  play.mockClear();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(heard()).toEqual([]);
+  stop();
+  play.mockRestore();
+});
+
 it('ends what is left of an answer when the same one is clicked again, or nobody watches', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';
@@ -403,6 +424,30 @@ it('ends the hum of a lamp that is switched off again, or whose block goes dark'
   stop();
 });
 
+it('lets the breath of one cloud go as the next is blown open', async () => {
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const cut = () => context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  for (const again of [0, 1]) {
+    const at = { lng: again, lat: 0 };
+    emit('interact', { kind: 'cloud', again, rains: false, ...at } satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+  }
+  expect(cut()).toEqual([true, false]);
+  stop();
+});
+
+it('hears the mountain as rain begins on it', async () => {
+  context.state = 'running';
+  s = scene({ zoom: 15, mountainRain: { dark: 0.6, rain: 0, rise: 0 } });
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  for (const now of ['darkening', 'raining', 'rising', 'high', 'sinking', null] as const) {
+    emit('mountainrainchange', now);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(played()).toBe(now === 'darkening' ? 0 : 1);
+  }
+  stop();
+});
+
 it('answers the click that first lets the page make sound', async () => {
   const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
   s = { ...s, rain: 0 };
@@ -444,6 +489,27 @@ it('presses a traffic light: clicks while it clears cut nothing short, one that 
   context.state = 'suspended';
   await press('mended');
   expect([context.state, played()]).toEqual(['suspended', before]);
+  stop();
+  play.mockRestore();
+});
+
+it('hears a storm from where it brings a line down, and only near by where that spits', () => {
+  s = { ...s, zoom: 19, rain: 1 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const gains = (lng: number) => {
+    play.mockClear();
+    emit('interact', { kind: 'outage', on: true, crowd: false, cause: 'storm', lng, lat: 0 } satisfies Interaction); // prettier-ignore
+    for (const loud of [0.9, 0.3]) emit('interact', { kind: 'sparks', loud, lng, lat: 0 } satisfies Interaction); // prettier-ignore
+    return Object.fromEntries(play.mock.calls.map(([name, { gain }]) => [name, gain]));
+  };
+  // 11 m and 110 m from the middle of the view.
+  const [near, far] = [gains(0.0001), gains(0.001)];
+  expect(Object.keys(near)).toEqual(['bang', 'clunk', 'arc', 'snap']);
+  expect(Object.keys(far)).toEqual(['bang', 'clunk']);
+  expect(near.bang).toBeGreaterThan(far.bang!);
+  expect(near.arc).toBeGreaterThan(1.5 * near.snap!);
   stop();
   play.mockRestore();
 });

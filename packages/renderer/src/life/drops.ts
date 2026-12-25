@@ -30,27 +30,25 @@ type DropLook = {
   lands: string;
   /** Its color, 0–1, times the names' ink. */
   ink: readonly [number, number, number];
-  /** Whether it falls in front of people and vehicles too: too little of it to hide them does not. */
-  over: boolean;
 };
 
 export const DROP_LOOKS: Readonly<Record<RainKind, DropLook>> = {
   // So light that it hangs in the air, and goes where that goes.
   drizzle: {
     ...{ share: 0.13, sheets: 0, turn: 3, step: 0.35, long: 1, comes: [2, 3, 4], splash: 0.25 },
-    ...{ falls: ',', lands: '.', ink: [0.62, 0.7, 0.8], over: false },
+    ...{ falls: ',', lands: '.', ink: [0.62, 0.7, 0.8] },
   },
   sunshower: {
     ...{ share: 0.05, sheets: 0, turn: 1.3, step: 0.06, long: 1, comes: [0, 1, 2], splash: 0.16 },
-    ...{ falls: "'", lands: '*', ink: [1.05, 1, 0.84], over: false },
+    ...{ falls: "'", lands: '*', ink: [1.05, 1, 0.84] },
   },
   steady: {
     ...{ share: 0.3, sheets: 0.1, turn: 1.1, step: 0.07, long: 2, comes: [1, 2, 3], splash: 0.12 },
-    ...{ lands: '.', ink: [0.7, 0.76, 0.84], over: true },
+    ...{ lands: '.', ink: [0.7, 0.76, 0.84] },
   },
   downpour: {
     ...{ share: 0.22, sheets: 0.5, turn: 0.8, step: 0.05, long: 3, comes: [2, 3, 4], splash: 0.07 },
-    ...{ lands: 'o', ink: [0.84, 0.9, 0.96], over: true },
+    ...{ lands: 'o', ink: [0.84, 0.9, 0.96] },
   },
 };
 
@@ -157,13 +155,12 @@ export function dropOn(
   return undefined;
 }
 
-/** Needs `cellHashGlsl` and `skyNoiseGlsl` before it, and `dropUniforms`. */
+/** Needs `cellHashGlsl` and `skyNoiseGlsl` and `u_time` before it, and `dropUniforms` (shaders/ascii.ts). */
 export const dropsGlsl = /* glsl */ `
 uniform vec2 u_dense;          // how many characters have a drop, 0-1, and how many more under a sheet
 uniform vec4 u_drop;           // s from one to the next, from character to character, and it is seen landed; how long
 uniform ivec3 u_dropWay;       // the step down the wind, characters, and how many of them it comes
 uniform ivec2 u_dropGlyphs;    // what it falls and lands as
-uniform bool u_dropsOver;      // whether it falls in front of whoever moves
 uniform vec4 u_sheets;         // where the first character of the screen is among the sheets, and a step
 // How deep in a sheet of rain a character of the screen is, 0-1 (life/drops.ts sheetAt).
 float sheetAt(ivec2 slot) {
@@ -172,7 +169,7 @@ float sheetAt(ivec2 slot) {
 }
 // What of the rain is in this character: a letter, or -1.
 int dropOn(ivec2 slot, float deep) {
-  if (u_dense.x <= 0.0) return -1;
+  if (u_dense.x + u_dense.y * deep <= 0.0) return -1;
   ivec2 site = (u_base + slot) & 4095;
   for (int k = 0; k <= u_dropWay.z && k <= ${FARTHEST}; k++) {
     ivec2 to = site + k * u_dropWay.xy;

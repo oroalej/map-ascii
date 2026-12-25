@@ -7,9 +7,8 @@
 import { FITS } from '../characters';
 import { ringGlsl } from '../life/rings';
 import { drawingGlsl, letters } from '../shaders/drawings';
-import { Ground, placeGlsl } from '../shaders/drawings/streets';
+import { Ground, placeGlsl, wetGlsl } from '../shaders/drawings/streets';
 import { float } from '../shaders/float';
-import { cellHashGlsl } from '../shaders/hash';
 import { Part } from './records';
 
 /** How far from a stretch's middle anything of it is drawn, m past the street's half width. */
@@ -75,7 +74,7 @@ void main() {
 `;
 
 /** What both of them know of a stretch, and how its threads run. */
-const threadGlsl = /* glsl */ `
+const threadGlsl = /* glsl */ `${wetGlsl}
 uniform float u_time;
 uniform float u_unit;          // about how much ground a character is wide, m: in steps, or the threads would slide while one zooms
 flat in vec4 v_ends;
@@ -83,7 +82,6 @@ flat in vec4 v_lay;
 flat in vec4 v_joints;
 flat in vec4 v_way;
 flat in float v_full;
-${cellHashGlsl}
 float hash1(int a, int b) { return float(cellHash(ivec2(a, b) + 40000) & 1023u) / 1023.0; }
 // Noise along a line, 0-1.
 float wave(float at, int row) {
@@ -168,6 +166,8 @@ void main() {
     edge = wide - abs(y);
     spread = 2.0 * wide;
   }
+  // It ends where the water of a flood stands.
+  if (floodAt(metersAt(mid)).x > 0.0) discard;
   look(mid);
   // Fewer of the rain's rings show on it than on the street, or they would hide which way it runs.
   if (u_rain > 0.0) {
@@ -235,7 +235,7 @@ void main() {
   float t = steep ? from.y / way.y : from.x / way.x;
   if (!(t >= 0.0 && t < 1.0) || abs(dot(from, n)) > 0.5 * (steep ? abs(n.x) * u_box.x : abs(n.y) * u_box.y)) discard;
   vec4 seen = sceneAt(mid, 2.0);
-  if (sparked(seen)) discard;
+  if (sparked(seen) || floodAt(metersAt(mid)).x > 0.0) discard;
   float px = 1.0 / u_perMeter, along = px / max(abs(dir.x) / u_box.x, abs(dir.y) / u_box.y), even = u_unit / (u_box.x * px);
   // All of it silty: next to nothing would tell a little water from a street.
   float area = max(mix(v_lay.y, v_lay.z, t), 2.0);

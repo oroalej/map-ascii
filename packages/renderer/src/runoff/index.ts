@@ -10,6 +10,7 @@ import { placeUniforms } from '../drawings/streets';
 import { setChangedUniforms, type GL } from '../gpu';
 import { optionalProgram } from '../optional-programs';
 import type { Programs } from '../gpu-context';
+import { floodUniforms } from '../life/flood';
 import type { Flow } from '../life/runoff';
 import { roadPlace } from '../roads';
 import type { TileId } from '../tiles';
@@ -80,6 +81,9 @@ export class Runoff {
       {
         ...drawingUniforms(targets, frame),
         ...more?.(),
+        ...floodUniforms(frame.weather.flood),
+        u_meterOrigin: frame.lighting.u_meterOrigin,
+        u_meterStep: frame.lighting.u_meterStep,
         u_place: roadPlace(placement.tileMatrix(tile), targets, view, grid),
         u_slots: slots,
         u_flow: [flow.small, flow.large],

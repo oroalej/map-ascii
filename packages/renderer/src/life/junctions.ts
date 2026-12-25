@@ -30,6 +30,8 @@ export type Arm = {
   inbound?: boolean;
   outbound?: boolean;
   stopAlong?: number;
+  /** Of the street, m. */
+  width?: number;
 };
 export type Junction = {
   key: string;
@@ -131,6 +133,7 @@ export class JunctionIndex {
               line,
               along: along[v]!,
               out,
+              width: geo.widths[line] || 6,
               hx: dx / length,
               hy: dy / length,
               inbound: !geo.oneway?.[line] || geo.oneway[line] === -out,
@@ -421,8 +424,12 @@ export function compatible(a: Movement, b: Movement): boolean {
   const straight = (m: Movement) => m.inHx * m.outHx + m.inHy * m.outHy > COS30;
   if (straight(a) && straight(b) && a.inHx * b.inHx + a.inHy * b.inHy < -COS20) return true;
   const right = (m: Movement) => m.inHx * m.outHy - m.inHy * m.outHx > 0.5;
-  return right(a) && right(b);
+  return right(a) && right(b) && !cornersMeet(a, b) && !cornersMeet(b, a);
 }
+/** Turning right into the street that one comes from, who turns right too, takes room for both corners. */
+const cornersMeet = (a: Movement, b: Movement) =>
+  a.outHx * b.inHx + a.outHy * b.inHy < -COS20 &&
+  (a.exit.width ?? Infinity) < JUNCTION.cornersAbreast;
 
 /** Tile y points south: northbound traffic yields to westbound traffic from the east. */
 export function fromRight(a: Movement, b: Movement): boolean {
@@ -571,8 +578,11 @@ export class JunctionTable {
   private readonly blocking: Hold[] = [];
   private readonly yielded = new Set<Hold>();
   private readonly eligibleRows = new Set<Hold>();
+  /** Line trucks with their lamp on that have waited so long that everyone lets them through. */
+  private readonly waved = new Set<Mover>();
+  private readonly leads = (m: Mover) => isUrgent(m) || this.waved.has(m);
   private readonly compare = (a: Hold, b: Hold) =>
-    Number(isUrgent(b.m)) - Number(isUrgent(a.m)) ||
+    Number(this.leads(b.m)) - Number(this.leads(a.m)) ||
     Number(this.over(b)) - Number(this.over(a)) ||
     (a.arrival ?? Infinity) - (b.arrival ?? Infinity) ||
     stable(a, b);
@@ -616,6 +626,13 @@ export class JunctionTable {
   }
   granted(m: Mover, key?: string): boolean {
     return this.record(m, key)?.since !== undefined;
+  }
+  /** Whether `m` waits for its turn at a junction that `other` is in, or not out of yet. */
+  waitsFor(m: Mover, other: Mover): boolean {
+    for (const r of this.holds(m))
+      if (!r.inside && r.since === undefined && this.record(other, r.movement.key)?.inside)
+        return true;
+    return false;
   }
   /** Keep provisional reservations available to the next box, while holding entry upstream
    * when a denied downstream stop cannot store the complete vehicle outside this box. */
@@ -796,7 +813,7 @@ export class JunctionTable {
   }
   private surrender(a: Hold, b: Hold): boolean {
     return (
-      !(isUrgent(a.m) && !isUrgent(b.m)) &&
+      !(this.leads(a.m) && !this.leads(b.m)) &&
       !this.yielded.has(a) &&
       b.surrenderedAt !== undefined &&
       !this.over(b) &&
@@ -819,7 +836,7 @@ export class JunctionTable {
   }
   private oncoming(a: Hold, b: Hold): boolean {
     return (
-      !(isUrgent(a.m) && !isUrgent(b.m)) &&
+      !(this.leads(a.m) && !this.leads(b.m)) &&
       a !== b &&
       leftTurn(a.movement) &&
       !this.over(a) &&
@@ -912,6 +929,24 @@ export class JunctionTable {
       }
     }
   }
+  /**
+   * Where two junctions are close together some may hold one and wait for the other, each for the
+   * next, and nobody moves any more. A line truck gets out of that, as whoever has not set off yet
+   * leaves it the way.
+   */
+  private wave(groups: ReadonlyMap<string, readonly Hold[]>): void {
+    this.waved.clear();
+    for (const [m, records] of this.records) {
+      if (m.vehicle !== 'linetruck') continue;
+      const holds = [...records.values()];
+      if (!holds.some((r) => r.atLine === true && this.over(r))) continue;
+      this.waved.add(m);
+      for (const r of holds)
+        for (const b of groups.get(r.movement.key) ?? NO_RECORDS)
+          if (r.ready && b !== r && !b.inside && !compatible(r.movement, b.movement))
+            this.revoke(b);
+    }
+  }
   resolve(clock: number): void {
     this.clock = clock;
     const groups = new Map<string, Hold[]>();
@@ -946,6 +981,7 @@ export class JunctionTable {
           if (previous) previous.followingKey = r.movement.key;
         }
     }
+    this.wave(groups);
     this.revalidateRoutes();
     this.eligibleRows.clear();
     this.yielded.clear();
@@ -973,7 +1009,7 @@ export class JunctionTable {
       for (let i = 0; i < group.length;) {
         const anchor = group[i]!;
         if (
-          isUrgent(anchor.m) ||
+          this.leads(anchor.m) ||
           this.over(anchor) ||
           anchor.arrival === undefined ||
           !anchor.ready

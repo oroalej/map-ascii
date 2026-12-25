@@ -6,6 +6,7 @@
  * so it can be unit-tested.
  */
 import { THRONG_HEADINGS, type ThrongInkScale, type ThrongPayload } from './throng';
+import { JIB } from '../characters';
 import { classId } from '../classes';
 import { PackingOutcome } from './diagnostics';
 import { MAX_GLYPHS, packGlyph } from '../glyphs/select';
@@ -40,7 +41,9 @@ import {
   personByte,
   type PersonLook,
 } from './people';
+import type { FallenBranch } from './branches';
 import type { LifeLineShape, VisibleAgent } from './simulate';
+import type { WorksThing } from './street-works';
 import type { Sun } from './sun';
 import {
   placeCoarseGroup,
@@ -50,6 +53,7 @@ import {
   type LonePlacement,
 } from './group-placement';
 import {
+  Paint,
   PART_GLYPHS,
   planPart,
   stepGlyph,
@@ -406,7 +410,7 @@ export function packLife(
     if (groundCells.length < cells) groundCells = new Uint8Array(cells);
     else groundCells.fill(0, 0, cells);
     let drawn = 0;
-    // Reserve event scenery, then event actors, then ownerless crowds; parked cars,
+    // What lies on the ground, then event actors, then ownerless crowds; parked cars,
     // vendor carts and ordinary movers follow in that order.
     // Owner indices still refer to the caller's original array.
     for (const priority of [-2, -1, 0, 1, 2, 3]) {
@@ -414,7 +418,7 @@ export function packLife(
         drawn += packThrong(out, grid, metadata.throng, theme, glyphIndex, glyphs, metadata);
       for (let index = 0; index < agents.length; index++) {
         const agent = agents[index]!;
-        const stage = agent.eventScenery
+        const stage = lies(agent)
           ? -2
           : agent.event || agent.eventGround
             ? -1
@@ -617,7 +621,7 @@ export function packLife(
           }
         } else {
           drawn += n;
-          if (!agent.eventScenery)
+          if (!lies(agent))
             for (let slot = 0; slot < journal.before.size; slot++)
               groundCells[journal.before.cells[slot]! / 4] = 1;
           if (
@@ -953,6 +957,46 @@ function packThrong(
 }
 const FULL_CROWD_MASK = new Uint32Array(8).fill(0xffffffff);
 
+/** What lies on the ground keeps no cells for itself: whoever is on it, or in it, comes over it. */
+const lies = ({ eventScenery, works, branch }: VisibleAgent) =>
+  !!(eventScenery || works || (branch && branch.fallen >= 1));
+
+/** The ground that a thing of the street works covers, for the pointer; it casts no shadow. */
+function drawWorks(
+  out: Uint8Array,
+  { cols, rows, toCell }: LifeGrid,
+  { lng, lat, ahead = [lng, lat], side = [lng, lat] }: VisibleAgent,
+  { kind, length, width }: WorksThing,
+  index: number,
+): boolean {
+  if (index <= 0) return false;
+  const [col, row] = toCell(lng, lat);
+  const [ax, ay] = toCell(...ahead),
+    [sx, sy] = toCell(...side);
+  const along = [(ax - col) * length, (ay - row) * length] as const,
+    across = [(sx - col) * width, (sy - row) * width] as const;
+  // Two steps a cell leave no hole, however it is turned.
+  const steps = (by: readonly [number, number]) => Math.ceil(Math.hypot(...by) * 2) || 1;
+  const [n, m] = [steps(along), steps(across)];
+  // A crane is where its mast is, not the middle of its jib.
+  const from = kind === 'crane' ? JIB.back / length : 0.5;
+  const byte = personByte(PAINT_NONE, PersonPart.figure);
+  let drawn = false;
+  for (let i = 0; i < n * m; i++) {
+    const u = ((i % n) + 0.5) / n - from,
+      v = (Math.floor(i / n) + 0.5) / m - 0.5;
+    const c = Math.floor(col + along[0] * u + across[0] * v),
+      r = Math.floor(row + along[1] * u + across[1] * v);
+    if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+    const at = (r * cols + c) * 4;
+    if (drawingOwners?.[at / 4] === drawingOwner) continue;
+    rememberGroundCell(out, at);
+    writeCell(out, at, index, classId(lifeClassFor.person), EVENT_PERSON_BITS, byte);
+    drawn = true;
+  }
+  return drawn;
+}
+
 /** Draw one agent for `packLife`; returns how many landed on the grid (each person in a group). */
 function drawAgent(
   out: Uint8Array,
@@ -963,7 +1007,8 @@ function drawAgent(
   { parts }: LifeGlyphs,
 ): number {
   const { cols, rows, toCell } = grid;
-  if (agent.line) return drawLine(out, grid, agent.line, glyphIndex) ? 1 : 0;
+  const line = agent.branch ? limbLine(agent, agent.branch) : agent.line;
+  if (line) return drawLine(out, grid, line, glyphIndex) ? 1 : 0;
   const [col, row] = toCell(agent.lng, agent.lat);
   if (agent.peddler && isPeddlerCart(agent.peddler.prop) && agent.ahead && agent.side) {
     const spec = VEHICLES[agent.peddler.prop],
@@ -1031,6 +1076,7 @@ function drawAgent(
     drawingMember = 0;
     return drawn && pusher ? 1 : 0;
   }
+  if (agent.works) return drawWorks(out, grid, agent, agent.works, glyphIndex('•')) ? 1 : 0;
   if (agent.prop === 'ball' || agent.prop === 'event') {
     const c = Math.floor(col),
       r = Math.floor(row),
@@ -1806,6 +1852,18 @@ function stamp(
   )
     casters.add(cx, cy, ax, ay, sx, sy, hl, spec.width / 2, spec.height);
   return any;
+}
+
+/** A branch on the street, from its butt to the tips of its twigs. */
+function limbLine({ lng, lat, ahead }: VisibleAgent, { length }: FallenBranch): LifeLineShape {
+  const at = (far: number): [number, number] =>
+    ahead ? [lng + (ahead[0] - lng) * far, lat + (ahead[1] - lat) * far] : [lng, lat];
+  return {
+    points: [at(-length / 2), at(length / 2)],
+    paints: [Paint.green],
+    short: true,
+    layer: { cls: lifeClassFor.vehicle, bit: CellBit.vehicle },
+  };
 }
 
 /**

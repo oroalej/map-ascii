@@ -25,9 +25,12 @@ export const SHADE = {
   dull: 0.25,
 } as const;
 
+/** In place of a caster's flags: its shadow only dims the ground, whose characters stay. */
+export const DIMS = -1;
 /**
  * Numbers a caster: its middle, how far it reaches along and across, from how high to how high, and
- * its flags if a crown or a roof over its middle hides all of it (shaders/drawings/agents.ts `Flag`).
+ * its flags if a crown or a roof over its middle hides all of it (shaders/drawings/agents.ts `Flag`),
+ * or `DIMS`.
  */
 const PARTS = [2, 4, 3] as const;
 const STRIDE = 9;
@@ -74,6 +77,14 @@ export const casters = {
     list[at++] = from;
     list[at++] = to;
     list[at] = flags;
+  },
+  /** Moves what one of the instances casts along with it, in characters. */
+  shift(one: number, x: number, y: number) {
+    for (let i = 0; i < count; i++) {
+      if (owners[i] !== one) continue;
+      list[i * STRIDE]! += x;
+      list[i * STRIDE + 1]! += y;
+    }
   },
   /** Leaves out what those cast who are not to be seen. */
   drop(gone: ReadonlySet<number>) {

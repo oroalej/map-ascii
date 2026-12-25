@@ -42,6 +42,10 @@ export const LOOP_NAMES = [
   'stream',
   'waves',
   'pond',
+  'flood',
+  'wade',
+  'whirl',
+  'generator',
   'homes',
   'schoolyard',
   'lesson',
@@ -67,8 +71,12 @@ export const LOOP_NAMES = [
   'hedge',
   'purr',
   'kite',
+  'roller',
+  'mixer',
   'flock',
   'gabble',
+  // A line that is down.
+  'buzz',
 ] as const;
 export const SHOT_NAMES = [
   'bell',
@@ -118,6 +126,7 @@ export const SHOT_NAMES = [
   'vendorCall',
   'chime',
   'whistle',
+  'flagWhistle',
   'viva',
   'amen',
   'handbells',
@@ -125,6 +134,14 @@ export const SHOT_NAMES = [
   'rattle',
   'plop',
   'shake',
+  'limbFall',
+  'limbDrag',
+  'sheetRattle',
+  'sheetClang',
+  'sputter',
+  'crank',
+  'restart',
+  'hup',
   'swish',
   'whoosh',
   'kiteLoop',
@@ -143,6 +160,7 @@ export const SHOT_NAMES = [
   'stepLeaves',
   'stepMud',
   'stepWet',
+  'stepWade',
   'lift',
   'cluck',
   'cackle',
@@ -151,6 +169,8 @@ export const SHOT_NAMES = [
   'lampSwitch',
   'ballast',
   'clunk',
+  'bang',
+  'arc',
   'aww',
   'hum',
   'relay',
@@ -170,6 +190,14 @@ export const SHOT_NAMES = [
   'batChirp',
   'batFlurry',
   'batScold',
+  'truckBell',
+  'reverseBeep',
+  'bagThud',
+  'compactor',
+  'jackhammer',
+  'shovel',
+  'hammering',
+  'clank',
   'flockRush',
   'wallow',
   'snort',
@@ -182,6 +210,8 @@ export const SHOT_NAMES = [
   'sickle',
   'quacks',
   'sweep',
+  // A line that is down.
+  'snap',
 ] as const;
 
 export type MadeLoop = (typeof LOOP_NAMES)[number];
@@ -196,6 +226,8 @@ const LOOP_STAND_INS = {
   reading: 'openMass',
   response: 'rosary',
   peace: 'crowd',
+  heights: 'wind',
+  torrent: 'stream',
 } as const satisfies Record<string, MadeLoop>;
 const SHOT_STAND_INS = {
   applause: 'cheer',
@@ -206,6 +238,7 @@ const SHOT_STAND_INS = {
   saw: 'broom',
   drip: 'plop',
   dogYawn: 'yawn',
+  waft: 'whoosh',
 } as const satisfies Record<string, MadeShot>;
 const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,

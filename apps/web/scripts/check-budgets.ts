@@ -5,10 +5,11 @@
  * asynchronous map renderer's normal worker startup graph has its own gzipped budget;
  * nested import factories (the inline-Life fallback) load only when invoked. Each `<slug>.pmtiles`
  * must stay under its cap. Each `<slug>.processions.json` and `<slug>.runoff.json` has a 60 KiB gzip
- * cap.
+ * cap, and each `<slug>.relief.json` one of 8 KiB.
  * City HTML has a raw-size cap. Startup JSON counts automatic tile sidecars fetched before
  * the first tile frame: currently none (meta is inline; subdivisions, landmarks, processions,
- * emergency and runoff wait for readiness). Interaction-triggered requests are outside that set.
+ * emergency, relief and runoff wait for readiness). Interaction-triggered requests are outside that
+ * set.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,6 +30,7 @@ const BUDGETS = {
   pmtiles: 40 * MB,
   processions: 60 * KB,
   emergency: 32 * KB,
+  relief: 8 * KB,
   runoff: 60 * KB,
 };
 
@@ -113,12 +115,19 @@ for (const slug of slugs) {
   const pmtiles = join(tiles, `${slug}.pmtiles`);
   const processions = join(tiles, `${slug}.processions.json`);
   const emergency = join(tiles, `${slug}.emergency.json`);
+  const relief = join(tiles, `${slug}.relief.json`);
   const runoff = join(tiles, `${slug}.runoff.json`);
   if (existsSync(emergency))
     rows.push({
       what: `${slug}.emergency.json (gzipped)`,
       size: gzipSync(readFileSync(emergency)).length,
       budget: BUDGETS.emergency,
+    });
+  if (existsSync(relief))
+    rows.push({
+      what: `${slug}.relief.json (gzipped)`,
+      size: gzipSync(readFileSync(relief)).length,
+      budget: BUDGETS.relief,
     });
   if (existsSync(runoff))
     rows.push({

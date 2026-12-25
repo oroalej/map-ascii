@@ -22,6 +22,7 @@ import {
   type FieldCropConfig,
   type CropCalendar,
   type ClimateConfig,
+  MAX_LOWLANDS,
   type TreeSpecies,
   MOST_TREE_SPECIES,
   TREE_LOOKS,
@@ -64,6 +65,8 @@ export {
   SeasonalTileRecordSchema,
 } from './seasonal-schema';
 import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-sites';
+import type { MountainConfig } from './mountain';
+import { isRelief, type Relief } from './relief';
 import {
   artChars,
   ART_CHARACTERS,
@@ -1408,6 +1411,43 @@ const MistSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const MapView = z.strictObject({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  zoom: z.number().min(0).max(22),
+});
+/** The mountain that makes its own clouds (mountain.ts). */
+const MountainSchema = z.strictObject({
+  name: LocalizedText,
+  altNames: z.array(z.string().min(1)).min(1).optional(),
+  view: MapView,
+  foot: z.number().min(0).max(9000),
+  clouds: z.strictObject({
+    hours: z
+      .array(
+        z.tuple([z.number().min(0).lt(24), z.number().min(0).max(1), z.number().min(0).max(9000)]),
+      )
+      .min(2)
+      .refine((points) => points.every(([hour], i) => i === 0 || hour > points[i - 1]![0]), {
+        message: 'hours must be ascending',
+      }),
+    months: z.array(z.number().min(0).max(1)).length(12),
+    cap: z.array(z.number().min(0).max(1)).length(12),
+  }),
+  rain: z
+    .strictObject({
+      river: z.strictObject({ name: LocalizedText, view: MapView }),
+      source: z.string().min(1),
+      notes: z.string().optional(),
+    })
+    .optional(),
+  source: z.string().min(1),
+  notes: z.string().optional(),
+}) satisfies z.ZodType<MountainConfig>;
+
+/** `<city>.relief.json`: how high the ground lies (relief.ts). */
+export const CityRelief = z.custom<Relief>(isRelief, 'invalid relief');
+
 const share = z.number().min(0).max(1);
 /** A value for the middle of each month (climate.ts `monthlyAt`). */
 const monthly = (value = share) => z.array(value).length(12);
@@ -1462,6 +1502,21 @@ const ShowersSchema = z.strictObject({
     })
     .optional(),
   source: z.string().min(1),
+});
+
+const FloodsSchema = z.strictObject({
+  lowlands: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1),
+        at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+        radius: z.number().min(10).max(3000),
+      }),
+    )
+    .min(1)
+    .max(MAX_LOWLANDS),
+  source: z.string().min(1),
+  notes: z.string().optional(),
 });
 
 const calendarOf = <Stage extends string>(stages: readonly Stage[]) =>
@@ -1548,6 +1603,8 @@ export const Climate = z
       .optional(),
     mist: MistSchema.optional(),
     showers: ShowersSchema.optional(),
+    floods: FloodsSchema.optional(),
+    mountain: MountainSchema.optional(),
     trees: z
       .strictObject({
         mix: z
@@ -1566,6 +1623,12 @@ export const Climate = z
     runoff: z.strictObject({ source: z.string().min(1) }).optional(),
   })
   .superRefine((climate, ctx) => {
+    if (climate.mountain?.rain && !climate.rivers)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['mountain', 'rain'],
+        message: 'rain on the mountain raises the rivers: climate.rivers is missing',
+      });
     const seen = new Set<number>();
     climate.wind.forEach((season, i) => {
       for (const month of season.months) {
@@ -1641,6 +1704,7 @@ export const SeasonEmojiEntrySchema = z
       .array(EmojiSubjectSchema)
       .min(1)
       .refine((subjects) => !subjects.includes('bird'), 'birds do not support seasonal emoji')
+      .refine((subjects) => !subjects.includes('cloud'), 'clouds do not support seasonal emoji')
       .refine((subjects) => new Set(subjects).size === subjects.length, 'duplicate emoji subject'),
     hours: z
       .tuple([z.int().min(0).max(1439), z.int().min(0).max(1440)])
@@ -2099,6 +2163,27 @@ const LifeSounds = z.strictObject({
   videoke: z.strictObject({ hours: LocalHours, source: z.string().min(1) }).optional(),
 });
 
+/** Working hours within one day. */
+const WorkHours = z
+  .strictObject({ from: z.number().min(0).lt(24), to: z.number().gt(0).max(24) })
+  .refine((h) => h.from < h.to, 'work must end after it starts, on the same day');
+/** The garbage round, road repairs and construction sites (works.ts). */
+const StreetWorks = z
+  .strictObject({
+    collection: z.strictObject({ hours: WorkHours, source: Sources }).optional(),
+    repairs: z
+      .strictObject({ hours: WorkHours, share: z.number().gt(0).max(1), source: Sources })
+      .optional(),
+    construction: z
+      .strictObject({
+        hours: WorkHours,
+        share: z.number().gt(0).max(1),
+        days: z.number().int().min(14).max(365).optional(),
+        source: Sources.optional(),
+      })
+      .optional(),
+  })
+  .refine((works) => Object.values(works).some(Boolean), 'no work at all');
 const PackId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'expected a kebab-case id');
 const TransitRoutes = z
   .strictObject({
@@ -2310,6 +2395,8 @@ export const CityLife = z
     /** Students walking home from schools on school days (`schedules.school`). */
     dismissal: z.strictObject({ source: z.string().min(1) }).optional(),
     sounds: LifeSounds.optional(),
+    works: StreetWorks.optional(),
+    waving: z.strictObject({ hours: WorkHours, source: z.string().min(1) }).optional(),
     source: z.string().min(1),
   })
   .superRefine((life, ctx) => {
@@ -2507,6 +2594,17 @@ export const City = z
     const fields = [
       [['name'], city.name],
       [['subdivision', 'label'], city.subdivision.label],
+      ...(city.climate?.mountain
+        ? ([[['climate', 'mountain', 'name'], city.climate.mountain.name]] as const)
+        : []),
+      ...(city.climate?.mountain?.rain
+        ? ([
+            [
+              ['climate', 'mountain', 'rain', 'river', 'name'],
+              city.climate.mountain.rain.river.name,
+            ],
+          ] as const)
+        : []),
     ] as const;
     for (const [path, value] of fields) {
       for (const issue of text.safeParse(value).error?.issues ?? []) {

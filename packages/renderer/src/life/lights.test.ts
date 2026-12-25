@@ -25,7 +25,8 @@ import { candleLamps } from './seasonal-candles';
 import { CandleFlare } from './candle-flare';
 import { glyphFragmentFor } from '../shaders/glyph';
 import { bloomExtractFragment } from '../bloom';
-import { BRAKE_GLOW } from './lamps';
+import { ARC_LIGHT, BEACON_LIGHT } from '../power/mark';
+import { BRAKE_GLOW, FLASH, FLASH_BEAM } from './lamps';
 
 it('flare uniforms and the candle pool share their five-bit seed without repacking pools', () => {
   const candle = { kind: 'season-candle' as const, at: [0, 0] as [number, number], seed: 91 };
@@ -487,10 +488,31 @@ describe('packBeams', () => {
     expect(at(out, Math.ceil(5.5 + 2 * (2 + BEAM.length)), 10)[0]).toBe(0);
   });
 
+  it('throws it further and brighter while the headlights blink, and as ever between two blinks', () => {
+    const cast = (flash?: number) => {
+      const out = new Uint8Array(big.cols * big.rows * 4),
+        scratch = createConePackingScratch();
+      // The same car twice, so that its usual beam comes from the scratch.
+      for (let i = 0; i < 3; i++)
+        expect(packBeams(out.fill(0), big, [{ ...car(2), flash: i < 2 ? undefined : flash }], scratch)).toBe(1); // prettier-ignore
+      return out;
+    };
+    const [plain, lit, between] = [cast(), cast(0.1), cast(FLASH.on + 0.1)];
+    expect(between).toEqual(plain);
+    const past = Math.ceil(5.5 + 2 * (2 + BEAM.length)) + 2;
+    expect(at(plain, past, 10)[0]).toBe(0);
+    expect(at(lit, past, 10)[0]!).toBeGreaterThan(0);
+    expect(at(lit, 14, 10)[0]!).toBeGreaterThan(at(plain, 14, 10)[0]!);
+    expect(at(lit, 14, 10)[1]).toBe(lightByte(LampState.beam, FLASH_BEAM.seed));
+    expect([0, BRAKE_GLOW.seed, TORCH_LIGHT.seed]).not.toContain(FLASH_BEAM.seed);
+  });
+
   it('casts none from parked vehicles, or when zoomed out', () => {
     const out = new Uint8Array(big.cols * big.rows * 4);
     expect(packBeams(out, big, [car(2, true)])).toBe(0);
     expect(packBeams(out, big, [car(0.1)])).toBe(0);
+    // Nor from one whose engine has died.
+    expect(packBeams(out, big, [{ ...car(2), dim: true }])).toBe(0);
     expect(out.every((v) => v === 0)).toBe(true);
   });
 
@@ -552,8 +574,15 @@ it('throws the light of a flashlight before whoever holds it, and none for the o
   expect([cell(12, 12)[0], cell(17, 12)[0]! > 0]).toEqual([0, true]);
   expect(cell(8, 10)[0]).toBe(0);
   // Paler than what vehicles throw, on the ground and in its halo.
-  expect([0, BRAKE_GLOW.seed]).not.toContain(TORCH_LIGHT.seed);
-  const pale = `vec3(${TORCH_LIGHT.color.join(', ')})`;
-  expect(glyphFragmentFor()).toContain(`lampG == ${beam} ? ${pale} : LAMP`);
-  expect(bloomExtractFragment).toContain(`g == ${beam} ? ${pale} : `);
+  expect(
+    new Set([0, ...[BRAKE_GLOW, TORCH_LIGHT, BEACON_LIGHT, ARC_LIGHT].map(({ seed }) => seed)])
+      .size,
+  ).toBe(5);
+  const [pale, cold] = [TORCH_LIGHT, ARC_LIGHT].map(({ color }) => `vec3(${color.join(', ')})`);
+  expect(glyphFragmentFor()).toContain(`lampG == ${beam} ? ${pale}`);
+  expect(bloomExtractFragment).toContain(`g == ${beam} ? ${pale}`);
+  // And the arcs at a line that is down are colder than any.
+  const arc = lightByte(LampState.beam, ARC_LIGHT.seed);
+  expect(glyphFragmentFor()).toContain(`bool arcs = lampG == ${arc};`);
+  expect(bloomExtractFragment).toContain(`g == ${arc} ? ${cold}`);
 });

@@ -65,6 +65,45 @@ describe('curated dialogue', () => {
       }).success,
     ).toBe(false);
   });
+  it('takes the clouds and the rain on the mountain for the weather of a line, and for no call or cheer', () => {
+    const line = {
+      ...catalog.exchanges[0]!,
+      kind: 'talk',
+      period: undefined,
+      profile: 'weather',
+      delivery: 'utterance',
+      lines: [catalog.exchanges[0]!.lines[0]],
+      speakers: [0],
+    };
+    const fits = (patch: object) =>
+      schema.safeParse({ ...catalog, exchanges: [{ ...line, ...patch }] }).success;
+    expect(fits({})).toBe(false);
+    for (const conditions of [
+      { clouds: ['gathering'] },
+      { clouds: ['covered', 'inside'] },
+      { clouds: ['few'], weather: 'daylight' },
+      { mountainRain: ['darkening'] },
+      { mountainRain: ['rising', 'high'], anchor: 'river', weather: 'daylight' },
+    ])
+      expect(fits({ conditions }), JSON.stringify(conditions)).toBe(true);
+    for (const conditions of [
+      { clouds: [] },
+      { clouds: ['foggy'] },
+      { clouds: 'few' },
+      { mountainRain: [] },
+      { mountainRain: ['flooded'] },
+      { mountainRain: 'high' },
+    ])
+      expect(fits({ conditions }), JSON.stringify(conditions)).toBe(false);
+    expect(fits({ profile: 'peddler-call' })).toBe(true);
+    const mountain = [{ clouds: ['few'] }, { mountainRain: ['high'] }];
+    for (const conditions of mountain)
+      expect(fits({ profile: 'peddler-call', conditions })).toBe(false);
+    const cheer = { kind: 'cheer', profile: undefined };
+    expect(fits({ ...cheer, conditions: { occasions: ['mass'] } })).toBe(true);
+    for (const conditions of mountain)
+      expect(fits({ ...cheer, conditions: { occasions: ['mass'], ...conditions } })).toBe(false);
+  });
   it('gives the page the choices without words or sources, without weakening pack validation', () => {
     const full = schema.parse({
       ...catalog,
@@ -79,6 +118,39 @@ describe('curated dialogue', () => {
     expect(schema.safeParse(runtime).success).toBe(false);
     expect(full.exchanges[0]!.sources).toHaveLength(1);
     expect(runtimeDialogueCatalog(undefined)).toBeUndefined();
+  });
+  it('gives a cheer either its events or its moment of the street works', () => {
+    const cheer = (conditions: object, patch: object = {}) => ({
+      ...catalog,
+      exchanges: [
+        {
+          ...catalog.exchanges[0]!,
+          period: undefined,
+          kind: 'cheer',
+          delivery: 'utterance',
+          lines: [catalog.exchanges[0]!.lines[0]],
+          speakers: [0],
+          conditions,
+          ...patch,
+        },
+      ],
+    });
+    const said = schema.parse(cheer({ works: 'flag-stop' }));
+    expect(runtimeDialogueCatalog(said)!.choices).toEqual([
+      expect.objectContaining({ kind: 'cheer', turns: 1, conditions: { works: 'flag-stop' } }),
+    ]);
+    expect(RuntimeDialogueCatalog.safeParse(runtimeDialogueCatalog(said)).success).toBe(true);
+    expect(schema.safeParse(cheer({ occasions: ['parade'] })).success).toBe(true);
+    for (const wrong of [
+      cheer({}),
+      cheer({ works: 'lunch' }),
+      cheer({ works: ['flag-stop'] }),
+      cheer({ works: 'flag-stop', occasions: ['parade'] }),
+      cheer({ works: 'flag-stop', weather: 'heat' }),
+      cheer({ works: 'flag-stop' }, { profile: 'courtesy' }),
+      cheer({ works: 'flag-stop' }, { kind: 'talk' }),
+    ])
+      expect(schema.safeParse(wrong).success).toBe(false);
   });
   it('separates one speaking turn from the actual participant slot', () => {
     const base = {
@@ -135,6 +207,29 @@ describe('curated dialogue', () => {
       expect(schema.safeParse({ ...catalog, exchanges: [{ ...entry, ...change }] }).success).toBe(
         false,
       );
+  });
+  it('has the lines of a scene say what for, and only by one alone', () => {
+    const line = {
+      ...{ id: 'heave', kind: 'talk', profile: 'heave', delivery: 'utterance', speakers: [0] },
+      ...{ lines: [catalog.exchanges[0]!.lines[0]], sources: [{ title: 'Original' }] },
+      conditions: { act: 'push' },
+    };
+    const valid = (patch: object) =>
+      schema.safeParse({ ...catalog, exchanges: [{ ...line, ...patch }] }).success;
+    expect(valid({})).toBe(true);
+    expect(valid({ profile: 'rescue', conditions: { act: 'thanks' } })).toBe(true);
+    expect(valid({ profile: 'power', conditions: undefined })).toBe(true);
+    for (const wrong of [
+      { conditions: undefined },
+      { conditions: { act: 'thanks' } },
+      { conditions: { act: 'sing' } },
+      { profile: 'power' },
+      { profile: 'courtesy' },
+      { delivery: 'exchange', lines: [line.lines[0], line.lines[0]], speakers: [0, 1] },
+    ])
+      expect(valid(wrong), JSON.stringify(wrong)).toBe(false);
+    const choice = dialogueChoices(schema.parse({ ...catalog, exchanges: [line] }))[0]!;
+    expect(choice.conditions).toEqual({ act: 'push' });
   });
   it('supports ordered city-local greeting boundaries and rejects malformed schedules', () => {
     const periods = { morningStart: 360, afternoonStart: 780, eveningStart: 1140 };

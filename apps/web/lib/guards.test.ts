@@ -1,6 +1,7 @@
 import {
   CityMeta,
   CityProcessions,
+  CityRelief,
   SearchIndexFile,
   SubdivisionAreas,
   voicesOf,
@@ -8,7 +9,7 @@ import {
 import { encodeRunoff, PROCESSION_DEFAULTS } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { isCityMeta, isCityProcessions, isSearchIndexFile, isSubdivisionAreas } from './guards';
-import { isCityEmergency, isCityHistory, isCityRunoff, isVoices } from './guards';
+import { isCityEmergency, isCityHistory, isCityRelief, isCityRunoff, isVoices } from './guards';
 import { historyFixture } from '../components/history-fixtures.test-utils';
 import { emergencyFixture } from '../components/emergency-fixtures.test-utils';
 
@@ -67,6 +68,15 @@ describe('browser shape guards agree with the schemas', () => {
       { ...runoff, mouths: [] },
     ])
       expect(isCityRunoff(broken)).toBe(false);
+  });
+  it('the relief', () => {
+    const relief = { bounds: [0, 0, 1, 1], cols: 2, rows: 2, unit: 10, heights: [0, 1, 2, 255] };
+    expect(CityRelief.safeParse(relief).success).toBe(true);
+    expect(isCityRelief(relief)).toBe(true);
+    for (const broken of [{ ...relief, heights: [0, 1, 2] }, { ...relief, unit: '10' }, null]) {
+      expect(CityRelief.safeParse(broken).success).toBe(false);
+      expect(isCityRelief(broken)).toBe(false);
+    }
   });
   it('accepts all event kinds and rejects cross-kind or misaligned geography', () => {
     const base = {

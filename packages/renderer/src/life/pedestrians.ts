@@ -1,6 +1,6 @@
 /** Vehicle-only readers of the live ground index; all inputs and distances are local metres. */
 import {
-  BODY_KIND,
+  ON_FOOT,
   binKeys,
   bodyCorners,
   bodyHitsPolygon,
@@ -96,7 +96,7 @@ class IndexedPedestrians implements PedestrianView {
   ) {}
   private readonly predicateBody: Body = { x: 0, y: 0, hx: 0, hy: 0, length: 0, width: 0 };
   get empty() {
-    return !this.occupied.hasHumans && !this.queryOnly?.hasHumans;
+    return !this.occupied.hasWalkers && !this.queryOnly?.hasWalkers;
   }
   private polygonToRef(p: Polygon): Polygon {
     const { frame } = this;
@@ -121,8 +121,8 @@ class IndexedPedestrians implements PedestrianView {
     try {
       const matches = predicate ? this.matches : undefined;
       return (
-        this.occupied.someInArea(converted, BODY_KIND.human, matches) ||
-        (this.queryOnly?.someInArea(converted, BODY_KIND.human, matches) ?? false)
+        this.occupied.someInArea(converted, ON_FOOT, matches) ||
+        (this.queryOnly?.someInArea(converted, ON_FOOT, matches) ?? false)
       );
     } finally {
       this.areaPredicate = undefined;
@@ -156,7 +156,7 @@ class IndexedPedestrians implements PedestrianView {
           first.hy,
           halfWidth * frame.scale,
           range * frame.scale,
-          BODY_KIND.human,
+          ON_FOOT,
         );
         if (nearest !== 0 && this.queryOnly)
           nearest = Math.min(
@@ -168,7 +168,7 @@ class IndexedPedestrians implements PedestrianView {
               first.hy,
               halfWidth * frame.scale,
               range * frame.scale,
-              BODY_KIND.human,
+              ON_FOOT,
             ),
           );
         return nearest / frame.scale;
@@ -197,8 +197,8 @@ class IndexedPedestrians implements PedestrianView {
         d!.x = x - reach;
         d!.y = y + reach;
       }
-      this.occupied.someInArea(this.queryRegion, BODY_KIND.human, this.collect);
-      this.queryOnly?.someInArea(this.queryRegion, BODY_KIND.human, this.collect);
+      this.occupied.someInArea(this.queryRegion, ON_FOOT, this.collect);
+      this.queryOnly?.someInArea(this.queryRegion, ON_FOOT, this.collect);
       const count = this.candidateCount;
       if (!count) return Infinity;
       let nearest = Infinity;

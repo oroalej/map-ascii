@@ -18,7 +18,7 @@ import { strawUniforms } from './life/year';
 import type { Weather } from './passes';
 import type { SceneTarget } from './scene';
 import type { Beam } from './touch/flashlight';
-import { LETTERS } from './shaders/ascii';
+import { dropUniforms, LETTERS } from './shaders/ascii';
 
 /** One character's box, in whole device px, so its strokes stay sharp. */
 export function asciiBox(zoom: number, dpr: number): [number, number] {
@@ -204,10 +204,7 @@ function rainUniforms(
     scale;
   return {
     u_dense: [drops.dense, drops.gusts],
-    u_drop: [drops.turn, drops.step, drops.splash, drops.long],
-    u_dropWay: [...drops.along, drops.far],
-    u_dropGlyphs: [LETTERS.indexOf(drops.stroke), LETTERS.indexOf(drops.lands)],
-    u_dropsOver: drops.over,
+    ...dropUniforms(drops),
     u_sheets: [
       from(0, grid.shiftX, w),
       from(1, grid.shiftY, h),
@@ -293,7 +290,7 @@ export function asciiPass(
         u_meterStep: weather.meterStep ?? [0, 0],
         ...strawUniforms(weather.year),
         u_weeds: weedsDry(weather.year?.dry ?? 0, view.camera.zoom),
-        u_riverTone: riverTone(weather.year?.river ?? 0),
+        u_riverTone: riverTone(weather.year?.river ?? 0, weather.year?.rush),
       },
       programs.fullUniforms,
     );

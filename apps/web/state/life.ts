@@ -6,12 +6,13 @@ import { create } from 'zustand';
  * The menu's time-of-day choices: the city's clock now, or a fixed hour in the city today, lit by
  * the sun at that hour and with the traffic of that hour (the city's daily rhythm).
  */
-export type TimeChoice = 'live' | 'dawn' | 'morning' | 'noon' | 'dusk' | 'night';
+export type TimeChoice = 'live' | 'dawn' | 'morning' | 'noon' | 'afternoon' | 'dusk' | 'night';
 export const TIME_CHOICES: readonly TimeChoice[] = [
   'live',
   'dawn',
   'morning',
   'noon',
+  'afternoon',
   'dusk',
   'night',
 ];
@@ -21,6 +22,8 @@ export const TIME_MINUTES: Record<Exclude<TimeChoice, 'live'>, number> = {
   dawn: 6 * 60,
   morning: 8 * 60,
   noon: 12 * 60,
+  // When a mountain is deepest in the clouds of its day.
+  afternoon: 15 * 60,
   dusk: 18 * 60,
   night: 22 * 60,
 };
@@ -49,7 +52,10 @@ export type LifePrefs = {
   wind: WindChoice;
   rain?: RainChoice;
   season?: string;
-  /** The month (1–12) whose trees, grass, rivers and fields show; without one, today's. */
+  /**
+   * The month (1–12) whose trees, grass, rivers and fields show, and by which the street works are
+   * shown; without one, today's.
+   */
   month?: number | undefined;
 };
 

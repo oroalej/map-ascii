@@ -88,10 +88,26 @@ describe('feels', () => {
     const asked = new Voice(voices, 'bcl', rolls(VOICE.words));
     expect(asked.feels({ ...hot, poke: true }, true).line).toBeDefined();
   });
+  it('has a cloud answer whoever blows it open with words and emoji of its own', () => {
+    const own: Voices = {
+      ...voices,
+      words: [
+        { moods: ['cloudy'], subjects: ['person'], lines: [line('Kadakul!')] },
+        { moods: ['cloudy'], subjects: ['cloud'], lines: [line('Pufff!')] },
+      ],
+      own: { cloud: { cloudy: ['💨'] } },
+    };
+    const cloud = { subject: 'cloud', mood: 'cloudy' } as const;
+    // Mostly in words, and in an emoji now and then.
+    const said = new Voice(own, 'bcl', rolls(VOICE.asked)).feels(cloud, true);
+    expect(said).toEqual({ line: line('Pufff!'), glyph: '💨' });
+    expect(new Voice(own, 'bcl', rolls(VOICE.told)).feels(cloud, true)).toEqual({ glyph: '💨' });
+  });
   it('has no words while speech is off, nor for a mood without any', () => {
     const voice = new Voice(voices, 'bcl', always);
     for (const said of [
       ...times(20, () => voice.feels(hot, false)),
+      ...times(20, () => voice.feels({ ...hot, wordless: true }, true)),
       ...times(20, () => voice.feels({ subject: 'dog', mood: 'hot' }, true)),
     ]) {
       expect(said.line).toBeUndefined();

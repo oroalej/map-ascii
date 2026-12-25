@@ -3,7 +3,8 @@ import type { EmojiCue } from './emoji';
 import type { VisibleAgent } from './simulate';
 import { CueController, type CueInView } from './cue';
 import type { CueReadback } from './cue-readback';
-export type EmojiInView = CueInView<EmojiCue>;
+/** `under`: a bubble that has no room above its point begins so far below it at least, CSS px. */
+export type EmojiInView = CueInView<EmojiCue> & { under?: number };
 export const EMOJI_SPREAD_PX = 80;
 /** The mood of `agent` with who they are, which their words depend on. */
 export function moodOf(

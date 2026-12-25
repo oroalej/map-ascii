@@ -19,11 +19,18 @@ it('uses a generic pack label for an owned peddler', () => {
     }),
   ).toBe('Local seller (simulated)');
 });
+it('names a branch that a storm broke off', () => {
+  const branch = { length: 4, width: 2, seed: 7, fallen: 1, withered: 0, tree: [0, 0], crown: 4 } as const; // prettier-ignore
+  const fallen = { ...person, kind: 'vehicle', prop: 'branch', branch } as VisibleAgent;
+  expect(describeAgent(fallen)).toBe('Fallen branch (simulated)');
+});
 it('names every craft, species, pet and figure as simulated', () => {
   for (const [vehicle, name] of [
     ['ambulance', 'Ambulance'],
     ['police', 'Police car'],
     ['firetruck', 'Fire truck'],
+    ['garbagetruck', 'Garbage truck'],
+    ['linetruck', 'Repair truck'],
   ] as const)
     expect(describeAgent({ ...person, kind: 'vehicle', vehicle })).toBe(`${name} (simulated)`);
   expect(describeAgent({ ...person, kind: 'vehicle', vehicle: 'ambulance', parked: true })).toBe(
@@ -72,6 +79,11 @@ it('uses vendor, carabao, paddler and candle precedence, and omits lines', () =>
       },
     }),
   ).toBeNull();
+});
+it('names who brings out their garbage, and leaves the names of a crew and its things to them', () => {
+  expect(describeAgent({ ...person, bag: true })).toBe('Person with a bag of garbage (simulated)');
+  const works = { kind: 'pit', length: 1, width: 1 } as const;
+  expect(describeAgent({ ...person, prop: 'works', works, fieldLabel: 'Mine' })).toBe('Mine');
 });
 it('omits airborne props from independent inspection', () => {
   expect(describeAgent({ ...person, prop: 'ball' })).toBeNull();

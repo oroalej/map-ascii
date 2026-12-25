@@ -3,7 +3,7 @@ import type { Readback } from '../readback';
 import { describeAgent, describeFolklore } from './describe';
 import { followable } from '../follow';
 import { holdOf, type HoldAct } from './hold';
-import { pointedAgent } from './pointed';
+import { nameHides, pointedAgent } from './pointed';
 import { folkloreHit, type FolkloreQuad } from '../folklore-pass';
 import type { VisibleAgent } from './simulate';
 import { LIFE_AGENT_MASK } from './turn-signals';
@@ -23,7 +23,7 @@ export type HoverFrame = LifeSurfaceFrame & {
   revision: number;
   /** Whether a hold works here, so that it can be hinted at. */
   holds?: boolean;
-  /** What a thing there is called that nobody simulates, such as the water in a street. */
+  /** What a thing there is called that nobody simulates, such as the water in a street or a broken wire. */
   thing?: (point: readonly [number, number]) => string | undefined;
 };
 
@@ -116,7 +116,7 @@ export class LifeHoverController {
   private candidate() {
     const f = this.frame,
       p = this.point;
-    if (!f || !p || f.labelsCover(p)) return null;
+    if (!f || !p || nameHides(p, f)) return null;
     const { agent, col, row, sx, sy } = pointedAgent(p, f);
     const label = agent && describeAgent(agent);
     if (!label) return null;
