@@ -539,9 +539,9 @@ export function step(
       }
       if (source.elapsed - wait.at >= SEAMS.missingSeconds) continue;
     } else world.seamWait.delete(m);
-    let terrain = false;
+    let caught = false;
     const reject = (reason: ContinuityRejection) => {
-      terrain ||= reason === 'terrain';
+      caught ||= reason === 'terrain' || reason === 'occupancy';
       world.profiler?.countContinuity(reason);
       world.profiler?.lifeDiagnostics?.tag(m, 'rejectedSeam');
       world.profiler?.lifeDiagnostics?.tag(m, `seam:${reason}`);
@@ -568,9 +568,10 @@ export function step(
     } else {
       if (target && target !== source)
         rejected(source, m, rejectionKey ?? seamRejectionKey(world, source, m, target));
-      // A corner on the border is as tight as any other: it squeezes past that one as well.
+      // A corner on the border is as tight as any other: it squeezes past that one as well, and
+      // past whoever it has got caught on there.
       const refused = world.rejectedSeams.get(m)?.seconds ?? 0;
-      if (terrain && refused >= SQUEEZE.after) world.seamSqueezes.add(m);
+      if (caught && refused >= SQUEEZE.after) world.seamSqueezes.add(m);
       if (preview && target && m.kind === 'vehicle' && refused >= LANE.yieldAfter)
         guard.makeWayOut(target, preview, m, source);
       seamLimits.set(m, { room: stops, crossing: false });

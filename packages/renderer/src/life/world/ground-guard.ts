@@ -760,7 +760,8 @@ export function* groundGuardSteps(
       reject?.('terrain');
       return false;
     }
-    if (occupied.firstConflict(identity, physical, undefined, physicalShape)) {
+    const shape = world.seamSqueezes.has(identity) ? leanPhysical : physicalShape;
+    if (occupied.firstConflict(identity, physical, undefined, shape)) {
       diagnoseOccupancy?.(identity, physical, undefined, true);
       reject?.('occupancy');
       return false;
@@ -819,7 +820,10 @@ export function* groundGuardSteps(
   };
   const makeWayOut = (life: TileLife, trial: Mover, m: Mover, source: TileLife) => {
     const at = standsAt(life, trial, m);
-    if (!at || !world.junctions.waitsFor(at.m, m)) return;
+    if (!at) return;
+    const { movers, followLeaders } = at.life,
+      behind = movers[followLeaders[movers.indexOf(at.m)]!] === m;
+    if (!behind && !world.junctions.waitsFor(at.m, m)) return;
     const tried = at.life.time - (at.life.cornered.get(at.m) ?? -Infinity) < MEET.retry;
     if (tried) source.askBack(m);
     else at.life.askBack(at.m);

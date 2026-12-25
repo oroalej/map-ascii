@@ -838,6 +838,22 @@ describe('runtime geographic seam handover', () => {
     expect(least).toBeLessThan(1.5 * pm);
   });
 
+  it('has whoever got caught beside one that crosses back up, as it waits for that one itself', () => {
+    const { lives, world } = fixture([continuityTile(left), continuityTile(right)]);
+    const [source] = lives as [TileLife, TileLife],
+      pm = source.perMeter,
+      { length, width } = VEHICLES.car;
+    const m = continuityMover(source, 4096 - (length / 2 + 0.3) * pm),
+      beside = continuityMover(source, m.x - 1.5 * pm);
+    Object.assign(m, { v: 0, speed: 3 * pm });
+    Object.assign(beside, { v: 0, speed: 3 * pm, roadShift: width - 0.1 });
+    source.movers.push(m, beside);
+    const asked: Mover[] = [];
+    vi.spyOn(source, 'askBack').mockImplementation((one) => void asked.push(one));
+    for (let i = 0; i < 25 && source.movers.includes(m); i++) world.step(0.1);
+    expect(new Set(asked)).toEqual(new Set([beside]));
+  });
+
   it('has whoever waits for a junction let the one out that comes from there into the next tile', () => {
     const { world, lives } = fixture([continuityTile(left), continuityTile(right)]);
     const [source, target] = lives as [TileLife, TileLife],
