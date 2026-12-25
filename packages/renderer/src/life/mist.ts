@@ -10,6 +10,7 @@ import { utilitySeed } from '@atlas/shared';
 import { cellHash } from '../glyphs/select';
 import { lerp } from '../math';
 import { float } from '../shaders/float';
+import { NO_FOG_LIGHT } from './fog-light';
 import { ramp, SKY, skyNoise, type Meters } from './sky';
 
 const cells = (meters: number) => Math.round(SKY.wrap / meters);
@@ -39,6 +40,8 @@ type Banks = {
   thin: number;
   /** How much more the noise has to reach on ground with nothing low around it. */
   low: number;
+  /** How far toward the sun a place looks for more fog, which would be in its light, m. */
+  sunward: number;
   bank: number;
   wisp: number;
   fold: number;
@@ -59,6 +62,7 @@ export const BANKS = {
   curls: 0.65,
   thin: 0.62,
   low: 0,
+  sunward: 7,
   /** How thick it is where it spills over the shore, and where that is more than a trace. */
   spill: [0.4, 0.75],
   bank: utilitySeed('mist:bank'),
@@ -85,6 +89,7 @@ export const FOG_BANKS = {
   /** Never darker than the crops it covers. */
   thin: 0.75,
   low: 0.5,
+  sunward: 26,
   bank: utilitySeed('fog:bank'),
   wisp: utilitySeed('fog:wisp'),
   fold: utilitySeed('fog:fold'),
@@ -171,6 +176,10 @@ const NIGHT = [0.5, 0.55, 0.62],
 const PILED = 1.4;
 export const mistInk = (daylight: number): number[] =>
   NIGHT.map((night, i) => lerp(night, DAY[i]!, daylight));
+
+/** How soon a bank that thickens away from the sun has its light, and one that thins its dim side. */
+const TURNS = 0.8,
+  SHINES = 0.4;
 
 const lying = (meters: Meters, offset: Meters, { flat }: Banks): Meters => [
   meters[0] - offset[0],
@@ -322,6 +331,9 @@ export const mistGlsl = (lay: Banks) => /* glsl */ `
 uniform float u_mist;          // 0-1: the dawn's, and how far it has drifted, m
 uniform vec2 u_mistOffset;
 uniform vec3 u_mistInk;
+uniform vec4 u_mistGlow;       // the low sun's color in it, and how much it is of it (life/fog-light.ts)
+uniform vec3 u_mistDim;        // on the side of a bank that looks away from it
+uniform vec2 u_mistWay;        // the way to the sun, east and south
 // How low it is here, 0-1, and how much of the thickness is the banks'.
 float low = 1.0, share = ${lay.share};
 vec2 lying(vec2 meters) { return (meters - u_mistOffset) * vec2(1.0, ${float(lay.flat)}); }
@@ -332,8 +344,17 @@ float mistAt(vec2 meters) {
   return (noise - mix(${lay.edge.join(', ')}, u_mist) - ${lay.last} * max(0.0, 1.0 - u_mist / ${lay.last})) / ${lay.depth};
 }
 ${trailGlsl}// How thick it is over this character, once \`mistPart\` has found any, and its color there.
-float misted = 0.0;
-vec3 mistInk() { return u_mistInk * mix(${lay.thin}, 1.0, min(misted, ${PILED})); }
+// And how much of the sun's light comes to it past what lies before it, 0-1.
+float misted = 0.0, sunny = 0.0;
+vec3 sunned(vec3 ink) {
+  return mix(ink, mix(u_mistDim, u_mistGlow.rgb, sunny), u_mistGlow.a);
+}
+// As bright as a color can be, but never another one, by which the light on the ground knows it (life/fog-hues.ts).
+vec3 shining(vec3 ink) { return ink / max(1.0, max(ink.r, max(ink.g, ink.b))); }
+vec3 mistInk() {
+  // What has the sun shines more than any ground, as bright as its color can be.
+  return shining(sunned(u_mistInk) * mix(${lay.thin}, 1.0, min(misted, ${PILED})) * (1.0 + ${SHINES} * u_mistGlow.a * sunny));
+}
 // Which character of the mist lies over a place, or -1.
 int mistPart(ivec2 site, vec2 at, vec2 meters) {
   float lies = u_mist > 0.0 ? mistAt(meters) : -1.0;
@@ -350,6 +371,7 @@ int mistPart(ivec2 site, vec2 at, vec2 meters) {
   thick += ${TRAIL.pile} * way.y * held - ${TRAIL.blown} * way.x + ${lay.luck} * (luck - 0.5);
   if (thick <= 0.0) return -1;
   misted = thick;
+  if (u_mistGlow.a > 0.0) sunny = clamp(0.5 + ${float(TURNS)} * (lies - mistAt(meters + u_mistWay * ${float(lay.sunward)})), 0.0, 1.0);
   vec2 lean = way.zw;
   bool curled = held > 0.3 && lean != vec2(0.0);
   // A bank's own rim is where the next character has none; it curls the way the bank thins.
@@ -368,11 +390,15 @@ const flat = new Array<number>(4 * TRAIL.most).fill(0);
 export function mistUniforms(
   { mist = 0, mistOffset = [0, 0], mistTrail = [] }: MistWeather,
   daylight: number,
+  { color, dim, share, way } = NO_FOG_LIGHT,
 ) {
   return {
     u_mist: mist,
     u_mistOffset: mistOffset,
     u_mistInk: mistInk(daylight),
+    u_mistGlow: [...color, share],
+    u_mistDim: dim,
+    u_mistWay: way,
     ...trailUniforms(mistTrail),
   };
 }

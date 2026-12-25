@@ -8639,6 +8639,47 @@
       ]
     },
     {
+      "moods": ["goldfog"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Garo bulawan an dampog!",
+          "en": "The fog is like gold!",
+          "fil": "Parang ginto ang hamog!"
+        },
+        { "bcl": "Kagayon kan dampog!", "en": "What lovely fog!", "fil": "Ang ganda ng hamog!" },
+        { "bcl": "Hilinga an dampog!", "en": "Look at the fog!", "fil": "Tingnan mo ang hamog!" },
+        {
+          "bcl": "Yaon na an saldang!",
+          "en": "Here comes the sun!",
+          "fil": "Nandiyan na ang araw!"
+        },
+        {
+          "bcl": "Garo pangiturugan...",
+          "en": "Like a dream...",
+          "fil": "Parang panaginip..."
+        }
+      ]
+    },
+    {
+      "moods": ["goldfog", "love"],
+      "subjects": ["person"],
+      "to": ["goldfog"],
+      "lines": [
+        { "bcl": "Iyo, garo bulawan!", "en": "Yes, like gold!", "fil": "Oo, parang ginto!" },
+        {
+          "bcl": "Mapicture ako digdi.",
+          "en": "I'll take a picture here.",
+          "fil": "Magpi-picture ako rito."
+        },
+        {
+          "bcl": "Atyan, mayo na iyan.",
+          "en": "It'll be gone in a while.",
+          "fil": "Mamaya, wala na 'yan."
+        }
+      ]
+    },
+    {
       "moods": ["moonlit"],
       "subjects": ["person"],
       "lines": [

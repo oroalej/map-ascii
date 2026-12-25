@@ -88,6 +88,7 @@ export {
 } from './seasonal-schema';
 import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-sites';
 import type { MountainConfig } from './mountain';
+import { isHills, type Hills } from './hills';
 import { isRelief, type Relief } from './relief';
 import { isQuarters, type Quarters } from './quarters';
 import { isSilt, type Silt } from './silt';
@@ -1460,6 +1461,20 @@ const MountainSchema = z.strictObject({
     months: z.array(z.number().min(0).max(1)).length(12),
     cap: z.array(z.number().min(0).max(1)).length(12),
   }),
+  pours: z
+    .strictObject({
+      over: z.number().min(0).max(9000),
+      hours: z
+        .array(z.tuple([z.number().min(0).lt(24), z.number().min(0).max(1)]))
+        .min(2)
+        .refine((points) => points.every(([hour], i) => i === 0 || hour > points[i - 1]![0]), {
+          message: 'hours must be ascending',
+        }),
+      months: z.array(z.number().min(0).max(1)).length(12),
+      source: z.string().min(1),
+      notes: z.string().optional(),
+    })
+    .optional(),
   rain: z
     .strictObject({
       river: z.strictObject({ name: LocalizedText, view: MapView }),
@@ -1489,6 +1504,9 @@ const MountainSchema = z.strictObject({
 
 /** `<city>.relief.json`: how high the ground lies (relief.ts). */
 export const CityRelief = z.custom<Relief>(isRelief, 'invalid relief');
+
+/** `<city>.hills.json`: the ridges and ravines of its mountain (hills.ts). */
+export const CityHills = z.custom<Hills>(isHills, 'invalid hills');
 
 /** `<city>.quarters.json`: what kind of place each part of the city is (quarters.ts). */
 export const CityQuarters = z.custom<Quarters>(isQuarters, 'invalid quarters');

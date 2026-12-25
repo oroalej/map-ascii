@@ -3,6 +3,7 @@
  * tree on a day, and what the vehicles that go through them leave (wildlife/leaf-wakes.ts). They are
  * drawn by drawings/drifts.ts.
  */
+import { smoothstep } from '../math';
 import type { YearNow } from './year';
 
 export const DRIFTS = {
@@ -35,16 +36,12 @@ export const driftSeason = ({ dry }: YearNow) => Math.min(1, dry / DRIFTS.dry);
 export const driftUnder = (season: number, leaves: number, fluff = false) =>
   season * Math.min(1, (1 - leaves) / DRIFTS.bare) * (fluff ? DRIFTS.fluff : 1);
 
-const eased = (from: number, to: number, at: number) => {
-  const t = Math.min(1, Math.max(0, (at - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-};
 /** How many of a tree's leaves lie so far past its crown, or past where the wind has taken them, m: 0-1. */
 export const driftThins = (past: number) =>
-  1 - eased(DRIFTS.thins[0], DRIFTS.thins[1], past / DRIFTS.spill);
+  1 - smoothstep(DRIFTS.thins[0], DRIFTS.thins[1], past / DRIFTS.spill);
 /** How deep they are at a curb, 0-1, by how much of the wind blows against it: -1 away, 1 right at it. */
 export const driftLee = (against: number) =>
-  DRIFTS.upwind + (1 - DRIFTS.upwind) * eased(-0.35, 0.6, against);
+  DRIFTS.upwind + (1 - DRIFTS.upwind) * smoothstep(-0.35, 0.6, against);
 /** The same two, for shaders. */
 export const driftGlsl = /* glsl */ `
 float driftThins(float past) { return 1.0 - smoothstep(${DRIFTS.thins[0].toFixed(2)}, ${DRIFTS.thins[1].toFixed(2)}, past / ${DRIFTS.spill.toFixed(1)}); }

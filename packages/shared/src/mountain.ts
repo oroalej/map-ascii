@@ -39,6 +39,17 @@ export type MountainConfig = {
     /** The cap that stays on the top all day in each month, as a share, 0–1. */
     cap: number[];
   };
+  /** Clouds spill over its ridge, on the side that the wind blows to. Absent means they never do. */
+  pours?: {
+    /** From which height on a ridge has any, m. */
+    over: number;
+    /** How much there is of it through the day, by the hour, 0–1. */
+    hours: [hour: number, share: number][];
+    /** And in each month, January first: a factor on that, 0–1. */
+    months: number[];
+    source: string;
+    notes?: string;
+  };
   /** Rain on its slopes raises the river in the city (renderer mountain/rain.ts). Absent means none. */
   rain?: {
     /** Where the map goes to see that river rise. */
@@ -68,9 +79,10 @@ export type CloudMood = 'gathering' | 'covered' | 'thinning' | 'few';
 
 /**
  * The mountain as somebody on its slopes finds it: what its clouds are doing, or that one is in them,
- * in the fog that comes down its valleys at night, or still in its shadow after sunrise.
+ * in the fog that comes down its valleys at night, still in its shadow after sunrise, or below a ridge
+ * that they pour over.
  */
-export type CloudsHere = CloudMood | 'inside' | 'flowing' | 'shaded';
+export type CloudsHere = CloudMood | 'inside' | 'flowing' | 'shaded' | 'pouring';
 
 const DAY = 24 * 60;
 /** From this share on a mountain is in cloud, and up to that one there are only a few. */
@@ -94,6 +106,12 @@ export function slopeClouds(
     base: at(2),
   };
 }
+
+/** How much of them spills over its ridge in `month` (1–12), `minutes` past midnight, 0–1. */
+export const cloudPours = (
+  { pours }: MountainConfig,
+  { month, minutes }: { month: number; minutes: number },
+): number => (pours ? curveAt(pours.hours, minutes) * pours.months[month - 1]! : 0);
 
 /** Whether they are gathering then, cover the mountain, thin out, or have mostly left it. */
 export function cloudMood(

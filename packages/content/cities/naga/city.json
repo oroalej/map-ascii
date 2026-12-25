@@ -4349,6 +4349,23 @@
         "months": [0.8, 0.65, 0.65, 0.65, 0.75, 0.8, 0.9, 0.8, 0.9, 1, 1, 0.95],
         "cap": [0.25, 0.18, 0.15, 0.15, 0.15, 0.18, 0.2, 0.2, 0.2, 0.22, 0.28, 0.3]
       },
+      "pours": {
+        "over": 1000,
+        "hours": [
+          [0, 0.5],
+          [4, 0.75],
+          [6, 1],
+          [9, 1],
+          [10.5, 0.45],
+          [11.5, 0],
+          [17.5, 0],
+          [19, 0.35],
+          [21, 0.5]
+        ],
+        "months": [1, 1, 0.8, 0.35, 0.15, 0, 0, 0, 0, 0.2, 0.8, 1],
+        "source": "Climbers' account, TransitPinas (https://transitpinas.com/nagas-last-refuge-mt-isarog-1966-camarines-sur/); Hong Kong Observatory, waterfall-like orographic clouds (https://www.hko.gov.hk/en/education/weather/clouds/00484-waterfalllike-orographic-clouds.html)",
+        "notes": "Climbers at the crater saw cloud break up over its ridges at dawn and swoop down from them again. The Observatory describes how such a cloud forms on the windward side and dissolves as it sinks on the other. The hours, the months and the height are illustrative: no record of how often it happens on Isarog was found."
+      },
       "rain": {
         "river": {
           "name": { "en": "Naga River", "bcl": "Salog Naga" },

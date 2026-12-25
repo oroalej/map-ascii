@@ -13,6 +13,7 @@ export * from './history-scene';
 export * from './detail-selection';
 export * from './life-sites';
 export * from './mountain';
+export * from './hills';
 export * from './relief';
 export * from './quarters';
 export * from './silt';

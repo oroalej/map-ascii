@@ -103,10 +103,7 @@ export const gatherTouches = (
   const ring = holds.hold?.ring(now);
   if (ring) answers.touching = [...answers.touching, ring];
   holds.carried = holds.hand?.full
-    ? holds.hand.look(
-        now,
-        (at) => viewportFor(atlas.camera, cssSize(atlas)).unproject([...at]) as [number, number],
-      )
+    ? holds.hand.look(now, (at) => viewportFor(atlas.camera, cssSize(atlas)).unproject(at))
     : undefined;
   if (holds.carried) {
     holds.carriedAt = now;

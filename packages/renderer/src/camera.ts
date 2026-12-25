@@ -1,9 +1,9 @@
 /**
- * Map camera math. Zoom follows the 512-px tile convention of `@math.gl/web-mercator` (and
- * MapLibre): at zoom z the world is `512 · 2^z` pixels wide. Screen offsets are CSS pixels.
+ * Map camera math. Zoom follows the 512-px tile convention of MapLibre and `@math.gl/web-mercator`,
+ * which the test compares it with: at zoom z the world is `512 · 2^z` pixels wide. Screen offsets are
+ * CSS pixels.
  */
 import type { BBox, CameraState } from '@atlas/shared';
-import { lngLatToWorld, WebMercatorViewport, worldToLngLat } from '@math.gl/web-mercator';
 import { clamp } from './math';
 
 export const TILE_SIZE = 512;
@@ -12,6 +12,8 @@ export const TILE_SIZE = 512;
 export const MIN_ZOOM = 15;
 export const MAX_ZOOM = 21;
 const MAX_LAT = 85.051129;
+const RADIANS = Math.PI / 180;
+const DEGREES = 180 / Math.PI;
 
 export type Size = { width: number; height: number };
 
@@ -24,7 +26,11 @@ export type CameraLimits = {
 
 /** World pixel position at `zoom`, with the origin at the north-west corner and y down. */
 export function project(lng: number, lat: number, zoom: number): [number, number] {
-  const [x, y] = lngLatToWorld([lng, clamp(lat, -MAX_LAT, MAX_LAT)]);
+  if (!Number.isFinite(lng) || !Number.isFinite(lat))
+    throw new Error(`no such place: ${lng}, ${lat}`);
+  const north = clamp(lat, -MAX_LAT, MAX_LAT) * RADIANS;
+  const x = (TILE_SIZE * (lng * RADIANS + Math.PI)) / (2 * Math.PI);
+  const y = (TILE_SIZE * (Math.PI + Math.log(Math.tan(Math.PI / 4 + north * 0.5)))) / (2 * Math.PI);
   const scale = 2 ** zoom;
   return [x * scale, (TILE_SIZE - y) * scale];
 }
@@ -32,8 +38,9 @@ export function project(lng: number, lat: number, zoom: number): [number, number
 /** Inverse of `project`: [lng, lat]. */
 export function unproject(x: number, y: number, zoom: number): [number, number] {
   const scale = 2 ** zoom;
-  const [lng, lat] = worldToLngLat([x / scale, TILE_SIZE - y / scale]);
-  return [lng, lat];
+  const east = (x / scale / TILE_SIZE) * (2 * Math.PI) - Math.PI;
+  const up = ((TILE_SIZE - y / scale) / TILE_SIZE) * (2 * Math.PI) - Math.PI;
+  return [east * DEGREES, 2 * (Math.atan(Math.exp(up)) - Math.PI / 4) * DEGREES];
 }
 
 /** Move the map content by (dx, dy) screen pixels, as a drag does. */
@@ -184,18 +191,39 @@ export function flyPath(
 /** Ease-in-out for flights (cubic). */
 export const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-/**
- * The `@math.gl/web-mercator` viewport for a camera and a CSS-pixel view size. The map is
- * always flat and north-up (SPEC.md §3).
- */
-export const viewportFor = (camera: CameraState, size: Size) =>
-  new WebMercatorViewport({
-    width: Math.max(1, size.width),
-    height: Math.max(1, size.height),
-    longitude: camera.lng,
-    latitude: camera.lat,
-    zoom: camera.zoom,
-  });
+/** What a view shows, in CSS pixels from its top left. Always flat and north-up (SPEC.md §3). */
+export type Viewport = {
+  project: (lngLat: readonly [number, number]) => [number, number];
+  unproject: (point: readonly [number, number]) => [number, number];
+  /** [west, south], [east, north]. */
+  getBounds: () => [[number, number], [number, number]];
+};
+
+/** The view of a camera on a canvas of so many CSS pixels. */
+export function viewportFor(camera: CameraState, size: Size): Viewport {
+  const { zoom } = camera;
+  const width = Math.max(1, size.width),
+    height = Math.max(1, size.height);
+  const [x, y] = project(camera.lng, camera.lat, zoom);
+  const left = x - width / 2,
+    top = y - height / 2;
+  const unprojected = ([px, py]: readonly [number, number]) => unproject(left + px, top + py, zoom);
+  return {
+    project([lng, lat]) {
+      const [atX, atY] = project(lng, lat, zoom);
+      return [atX - left, atY - top];
+    },
+    unproject: unprojected,
+    getBounds() {
+      const [west, south] = unprojected([0, height]),
+        [east, north] = unprojected([width, 0]);
+      return [
+        [west, south],
+        [east, north],
+      ];
+    },
+  };
+}
 
 /** Zoom-anchored variant that also clamps, for input handlers. */
 export function zoomAroundClamped(

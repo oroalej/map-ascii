@@ -490,10 +490,7 @@ try {
         const [lng, lat] = unproject(x, y, zoom);
         camera = { lng, lat, zoom };
       }
-      const [[w, s], [e, n]] = viewportFor(camera, size).getBounds() as [
-        [number, number],
-        [number, number],
-      ];
+      const [[w, s], [e, n]] = viewportFor(camera, size).getBounds();
       const bounds: [number, number, number, number] = [w, s, e, n];
       const center: [number, number] = [camera.lng, camera.lat];
       const ids = viewTiles(camera, size, header);

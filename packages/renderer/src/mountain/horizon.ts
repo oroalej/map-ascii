@@ -50,13 +50,22 @@ function reader({ bounds, cols, rows, unit, heights }: Heights) {
   };
 }
 
+/** The land inside a relief and all around it, as far as that is known. */
+export function landReader(relief: Relief): (lng: number, lat: number) => number | undefined {
+  const [west, south, east, north] = relief.bounds;
+  const near = reader(relief),
+    beyond = relief.around && reader(relief.around);
+  return (lng, lat) =>
+    lng > west && lng < east && lat > south && lat < north ? near(lng, lat) : beyond?.(lng, lat);
+}
+
 /** How high the land stands toward `azimuth`, degrees above the horizon, from the middle of each of the relief's cells. */
 export function horizon(relief: Relief, azimuth: number): Float32Array {
-  const { bounds, cols, rows, unit, around } = relief;
+  const { bounds, cols, rows, unit } = relief;
   const [west, south, east, north] = bounds;
   const lng = Math.sin(azimuth * RAD) / (DEGREE * Math.cos((RAD * (south + north)) / 2)),
     lat = Math.cos(azimuth * RAD) / DEGREE;
-  const [near, beyond] = [reader(relief), around && reader(around)];
+  const land = landReader(relief);
   const looks: number[] = [];
   for (let far: number = SHADOW.first; far < SHADOW.last; far *= SHADOW.grows) looks.push(far);
   return Float32Array.from({ length: cols * rows }, (_, i) => {
@@ -66,10 +75,7 @@ export function horizon(relief: Relief, azimuth: number): Float32Array {
     const eye = relief.heights[i]! * unit + unit;
     let steepest = 0;
     for (const far of looks) {
-      const px = x + lng * far,
-        py = y + lat * far;
-      const inside = px > west && px < east && py > south && py < north;
-      const high = inside ? near(px, py) : beyond?.(px, py);
+      const high = land(x + lng * far, y + lat * far);
       if (high === undefined) break;
       steepest = Math.max(steepest, (high - eye - curved(far)) / far);
     }

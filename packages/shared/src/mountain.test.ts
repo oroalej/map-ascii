@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cloudMood, slopeClouds, type MountainConfig } from './mountain';
+import { cloudMood, cloudPours, slopeClouds, type MountainConfig } from './mountain';
 
 /** Clear at six, in cloud at three; July is the cloudiest month, and its top keeps a cap. */
 const mountain: MountainConfig = {
@@ -74,5 +74,20 @@ describe('cloudMood', () => {
     const moods = Array.from({ length: 24 }, (_, hour) => cloudMood(mountain, at(JANUARY, hour)));
     expect(moods).not.toContain('covered');
     expect(moods).toContain('gathering');
+  });
+});
+
+describe('cloudPours', () => {
+  const pours = {
+    over: 1000,
+    hours: [[0, 0.5], [6, 1], [12, 0], [18, 0]] as [number, number][],
+    months: [1, ...Array<number>(11).fill(0)],
+    source: 'Fixture',
+  }; // prettier-ignore
+  it('goes by the hour and the month, and is nothing for a mountain without it', () => {
+    const share = (hour: number, month = 1) => cloudPours({ ...mountain, pours }, at(month, hour));
+    expect([0, 3, 6, 9, 15, 21].map((hour) => share(hour))).toEqual([0.5, 0.75, 1, 0.5, 0, 0.25]);
+    expect(share(6, 7)).toBe(0);
+    expect(cloudPours(mountain, at(1, 6))).toBe(0);
   });
 });
