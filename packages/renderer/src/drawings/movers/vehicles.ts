@@ -221,6 +221,7 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
       pen.riding = true;
       // It has a way of its own.
       pen.course = undefined;
+      pen.base += height;
       birdLook(
         pen,
         { kind: 'bird', lng, lat, flap, drawSeed, bird: RIDER },
@@ -228,6 +229,7 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
         middle[1] - pen.fy * back,
       );
       pen.riding = false;
+      pen.base -= height;
     }
     return;
   }
@@ -260,6 +262,8 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
       : name === 'firetruck'
         ? FIRE_CREW.reels
         : LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
+  pen.base += up || 0;
+  pen.form = pen.stand?.craftForm(pen, name, look, lit);
   add(
     pen,
     `${name}/${(way / ways) * 64}/${look}/${wake}/${stroke}${burning(lit)}${wreck ? wreck.end + dent : ''}${bare || ''}${half ?? ''}`,
@@ -277,4 +281,5 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
     load || paintOf(TARPS[Math.floor(own * TARPS.length)]),
     wide + tall,
   );
+  pen.base -= up || 0;
 }

@@ -7,6 +7,7 @@ import type { Programs } from '../../gpu-context';
 import { showerUniforms } from '../../life/cloudburst';
 import { CellBit } from '../../life/config';
 import { FLOOD, floodUniforms } from '../../life/flood';
+import { standingOn } from '../../life/pointed';
 import { optionalProgram } from '../../optional-programs';
 import { agentFragment, agentVertex, Flag } from '../../shaders/drawings/agents';
 import { blackoutUniforms } from '../blackout';
@@ -16,6 +17,7 @@ import { type Drawing, type DrawingFrame, drawingUniforms, Marked, type Printing
 import { hide, linkGlide, type Mover, pack, readyTray, TRAY } from '../glide';
 import { beamUniforms } from '../headlights';
 import { casters, feetUniforms } from '../shade';
+import type { Standing } from '../stand/up';
 import { marksDrawn } from '../streets';
 import { layOut } from './layout';
 import {
@@ -48,6 +50,8 @@ export const linkAgents = (gl: GL, programs: Programs) =>
 
 /** Who of the frame's own shows, once they are laid out: what they shade is drawn before them. */
 let laid: ReturnType<typeof shown> | undefined;
+/** And how they stand up, while the map leans. */
+let standing: Standing | undefined;
 
 /** Lays out whoever moves, and what they shade (shade.ts), ahead of `drawMoving`. */
 export const layMoving: Drawing = (gl, programs, targets, frame) => {
@@ -56,10 +60,15 @@ export const layMoving: Drawing = (gl, programs, targets, frame) => {
   const info = linkAgents(gl, programs);
   if (!info) return;
   const [glides, poles] = [!!linkGlide(gl, programs), marksDrawn(programs)];
-  if (!layOut(gl, sheetOf(gl, info), targets, frame, glides, poles)) programs.waiting = true;
+  const sheet = sheetOf(gl, info);
+  // Nobody stands up who still steps from one character of the ground to the next.
+  const stand = frame.tilt && frame.shown && glides ? frame.stand : undefined;
+  if (!layOut(gl, sheet, targets, frame, glides, poles, stand)) programs.waiting = true;
   order.subarray(0, count).sort();
-  laid = shown(frame.slots);
+  laid = shown(frame.slots, !!stand);
   casters.drop(laid.gone);
+  standing = stand?.standUp(gl, sheet, frame, laid.kept);
+  if (standing?.late) programs.waiting = true;
 };
 
 /**
@@ -108,9 +117,10 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   // first, what lies flat on the ground, bodies and then people and the `over` once more.
   const stays = (one: number) => !glide || stands[one]!;
   const lies = (one: number) => lowest[one]! && !flies(one);
+  const upright = kept.filter((one) => stays(one) && !lies(one) && !flies(one));
   const groups = [
     kept.filter(lies),
-    kept.filter((one) => stays(one) && !lies(one) && !flies(one)),
+    standing ? standing.inTurn(upright) : upright,
     over.filter(stays),
   ];
   if (glide)
@@ -123,7 +133,9 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   );
   // Vehicles that are parked have their places already, but names lie over those.
   if (glide) groups.push(kept.filter((one) => stands[one] && isParked(one)));
-  if (glide) seat(gl, sheet, groups, frame);
+  if (glide) seat(gl, sheet, groups, frame, !!standing);
+  if (standing) frame.stand!.tellStanding(targets, frame.offset as [number, number]);
+  else standingOn.delete(targets);
   const total = groups.reduce((sum, group) => sum + group.length, 0) * STRIDE;
   if (sorted.length < total) sorted = new Float32Array(Math.max(total, list.length));
   let at = 0;
@@ -211,8 +223,10 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   paint(0);
   gl.stencilFunc(gl.EQUAL, 0, Marked.trees);
   // People go by behind what stands and its vendor, and leave it whole; one that drives by does not.
-  if (glide) clear(3);
+  // Of those who stand up, each hides whatever is behind it instead (stand/up.ts `hideStanding`).
+  if (glide && !standing) clear(3);
   paint(1, false, 2);
+  if (glide && standing) clear(3);
   if (glide) clear(4);
   gl.disable(gl.STENCIL_TEST);
   if (glide) {
@@ -253,7 +267,13 @@ function drawFrom(gl: GL, from: number, count: number) {
 }
 
 /** Gives those that glide their places on the tray, and finds who of them hides whom. */
-function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }: DrawingFrame) {
+function seat(
+  gl: GL,
+  sheet: Sheet,
+  groups: readonly number[][],
+  { box, slots, stand }: DrawingFrame,
+  standing: boolean,
+) {
   const [, still = [], , others = [], vehicles = [], birds = [], lifted = [], parked = []] = groups;
   const from = spanOf(groups, 3).from;
   const all = [...others, ...vehicles, ...birds, ...lifted, ...parked];
@@ -286,7 +306,9 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }:
     };
   });
   const starts: number[] = [];
-  const behind = hide(movers, box, slots, starts);
+  const behind = standing
+    ? stand!.hideStanding(movers, front, box, slots, starts)
+    : hide(movers, box, slots, starts);
   front.forEach((one, i) => (list[one * STRIDE + 12] = starts[i]!));
   const places: [number, number][] = [];
   const rows = pack(

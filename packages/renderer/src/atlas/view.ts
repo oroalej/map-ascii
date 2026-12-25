@@ -60,11 +60,18 @@ export const viewTiles = (atlas: AtlasState) =>
 
 /** Where a place, or what counts as so high over it (tilt.ts `raisedOf`), is seen in the picture on screen, CSS px. */
 export const onScreen = (atlas: AtlasState, at: readonly [number, number], high?: number) => {
-  const { view } = atlas;
-  const shown = view.drawnCamera ?? atlas.camera,
-    size = view.drawnCamera ? view.drawnSize : cssSize(atlas);
-  const foot = viewportFor(shown, size).project(at);
-  return seenAt(tiltOf(atlas.tilt, { camera: shown, dpr: 1, ...size }), foot, high);
+  const { camera, ...size } = pictureOf(atlas);
+  return seenAt(tiltSeen(atlas), viewportFor(camera, size).project(at), high);
+};
+
+/** How the picture on screen leans, in CSS px. */
+export const tiltSeen = (atlas: AtlasState) => tiltOf(atlas.tilt, { ...pictureOf(atlas), dpr: 1 });
+
+const pictureOf = (atlas: AtlasState) => {
+  const { drawnCamera, drawnSize } = atlas.view;
+  return drawnCamera
+    ? { camera: drawnCamera, ...drawnSize }
+    : { camera: atlas.camera, ...cssSize(atlas) };
 };
 
 export const viewBounds = (atlas: AtlasState): LngLatBounds => {

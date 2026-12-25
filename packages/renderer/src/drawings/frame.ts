@@ -17,8 +17,10 @@ import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
+import type { Heave, LngLat } from '../wildlife/scene';
 import type { CityTrees } from '../species';
 import type { Tilt } from '../tilt';
+import type { Stand } from './stand';
 import type { Beam } from '../touch/flashlight';
 import type { LiveTouch } from '../touch/touches';
 import type { GlowScene } from './glow';
@@ -131,6 +133,10 @@ export type DrawingFrame = PickGrid & {
   /** How buildings lean (tilt.ts), and what each character shows since (drawings/tilt.ts). */
   tilt?: Tilt | undefined;
   shown?: WebGLTexture | undefined;
+  /** What gives whoever moves their height then (drawings/stand), once it is loaded. */
+  stand?: Stand | undefined;
+  /** How high the tide has a boat there, m, and what the waves of others do to it (river/). */
+  afloat?: ((at: LngLat) => { high: number; heave?: Heave | undefined }) | undefined;
   /** The buildings whose walls somebody described, and where in the cells' record a feature is. */
   facades?: readonly FacadeLook[] | undefined;
   indexOf?: ((feature: string) => number) | undefined;

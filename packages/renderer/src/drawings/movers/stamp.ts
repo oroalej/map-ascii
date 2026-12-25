@@ -70,6 +70,10 @@ export function figure(
   if (lamps && pen.casting) pen.casting.rim = 2;
   const shining = pen.eyes;
   const plain = shining ? () => eyed(own(), shining) : own;
+  if (pen.stand && typeof name === 'string' && !pen.form) {
+    const { height = 1, up = 0 } = pen.casting ?? {};
+    pen.form = pen.stand.bodyForm(pen, name, height + up);
+  }
   const [key, over] = [typeof name === 'string' ? name : name.key, wears.map(({ key }) => key)];
   add(
     pen,

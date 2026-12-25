@@ -32,9 +32,10 @@ let bodies = new Uint32Array(0);
 /**
  * Who of the frame's instances shows, in the order to draw them; and the vehicles to draw once more
  * `over` the people who are partly under them, or who crowd round one with its beacon on. Whoever has
- * their middle under one is not to be seen, and nor is who would be only scraps between others.
+ * their middle under one is not to be seen, and nor is who would be only scraps between others. Of
+ * those who are `standing` up, only the first are not: the rest are in front of each other, or behind.
  */
-export function shown(slots: readonly [number, number]) {
+export function shown(slots: readonly [number, number], standing = false) {
   const [wide, tall] = slots;
   if (bodies.length < taken.length) bodies = new Uint32Array(taken.length);
   bodies.fill(0);
@@ -69,7 +70,7 @@ export function shown(slots: readonly [number, number]) {
         // are those who stand together for a while.
         const beside = vehicles && !stands[one] && flags & CellBit.vehicle;
         const alone = beside || apart.has(one) || isParkedCar(flags) ? OWN : MARGIN;
-        if (under || covered(...who, alone) >= 0.5) {
+        if (under || (!standing && covered(...who, alone) >= 0.5)) {
           gone.add(one);
           continue;
         }
@@ -98,5 +99,5 @@ export function shown(slots: readonly [number, number]) {
   // From afar the margins of the people around it would leave little of one with its beacon on.
   const lit = (one: number) => solid[one] && !!((flagsOf(one) >> Flag.beacon) & 15);
   const twice = (one: number) => over.has(one) || over.has(rides[one]!) || lit(one);
-  return { gone, kept, over: kept.filter(twice) };
+  return { gone, kept, over: standing ? [] : kept.filter(twice) };
 }
