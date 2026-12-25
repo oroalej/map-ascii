@@ -14,6 +14,9 @@ export type KindNow = {
   leaves: number;
   /** Those that have changed color. */
   turning: number;
+  /** What was on `LEAF_AGE.young` and `LEAF_AGE.dark` days ago: leaves that were not are new. */
+  lately: number;
+  before: number;
 };
 export type YearNow = {
   /** The share of the grass that is straw, 0–1. */
@@ -27,6 +30,13 @@ export type YearNow = {
   kinds: readonly KindNow[];
 };
 
+/**
+ * Days until a leaf that has come out loses its brightness, and until it is as dark as the others:
+ * illustrative. A golden shower's leafing takes about 100 days from the first to the last (Prayagraj,
+ * India, 2019: https://phytojournal.com/archives/2019/vol8issue5/PartAA/8-5-63-555.pdf).
+ */
+export const LEAF_AGE = { young: 35, dark: 85 } as const;
+
 /** The year of a city whose pack says nothing of it. */
 export const EVERGREEN: YearNow = { dry: 0, river: 0, kinds: [] };
 
@@ -36,8 +46,8 @@ export function yearAt(
   year: number,
   dayOfYear: number,
 ): YearNow {
-  const at = (months: number[] | undefined, otherwise: number) =>
-    months ? monthlyAt(months, year, dayOfYear) : otherwise;
+  const at = (months: number[] | undefined, otherwise: number, ago = 0) =>
+    months ? monthlyAt(months, year, (dayOfYear - ago + 365) % 365) : otherwise;
   return {
     dry: at(climate?.grass?.dry, 0),
     river: at(climate?.rivers?.level, 0),
@@ -45,16 +55,19 @@ export function yearAt(
       flowers: at(flowers?.months, 0),
       leaves: at(leaves, 1),
       turning: at(turning?.months, 0),
+      lately: at(leaves, 1, LEAF_AGE.young),
+      before: at(leaves, 1, LEAF_AGE.dark),
     })),
   };
 }
 
+const SHARES = ['flowers', 'leaves', 'turning', 'lately', 'before'] as const;
 const values = ({ dry, river, rush = 0, own = river, kinds }: YearNow) => [
   dry,
   river,
   rush,
   own,
-  ...kinds.flatMap(({ flowers, leaves, turning }) => [flowers, leaves, turning]),
+  ...kinds.flatMap((kind) => SHARES.map((share) => kind[share])),
 ];
 /**
  * Whether one looks like the other: less than this is not worth drawing again for. From one day to the
@@ -70,7 +83,7 @@ export const sameYear = (a: YearNow, b: YearNow, within = 0.004): boolean => {
 
 /** Part of the way, 0–1, from one day of the year to another. */
 export function betweenYears(from: YearNow, to: YearNow, t: number): YearNow {
-  const mix = (a: number, b: number) => a + (b - a) * t;
+  const mix = (a: number, b: number) => a * (1 - t) + b * t;
   return {
     dry: mix(from.dry, to.dry),
     river: mix(from.river, to.river),
@@ -82,6 +95,8 @@ export function betweenYears(from: YearNow, to: YearNow, t: number): YearNow {
         flowers: mix(was.flowers, kind.flowers),
         leaves: mix(was.leaves, kind.leaves),
         turning: mix(was.turning, kind.turning),
+        lately: mix(was.lately, kind.lately),
+        before: mix(was.before, kind.before),
       };
     }),
   };

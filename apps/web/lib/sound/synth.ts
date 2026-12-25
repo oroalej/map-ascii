@@ -249,6 +249,7 @@ const SHOT_STAND_INS = {
   drip: 'plop',
   bamboo: 'creak',
   dogYawn: 'yawn',
+  shiver: 'grumble',
   waft: 'whoosh',
   gurgle: 'splash',
   thunderclap: 'thunder',

@@ -179,15 +179,27 @@ it('gives every animal its own way to take it', () => {
 });
 
 it('answers for trees, water and grass', () => {
-  const touch = (kind: 'crown' | 'water' | 'flood' | 'grass') => names(answer({ kind, ...at }));
-  expect(touch('crown')).toEqual(['shake']);
+  const touch = (kind: 'water' | 'flood' | 'grass') => names(answer({ kind, ...at }));
+  expect(names(answer({ kind: 'crown', leaves: 1, ...at }))).toEqual(['shake']);
   expect(touch('water')).toEqual(['plop']);
   expect(touch('flood')).toEqual(['splash']);
   expect(touch('grass')).toEqual(['swish']);
 });
 
+it('rustles as full as the tree is, and creaks where it is bare', () => {
+  const shake = (leaves: number) => answer({ kind: 'crown', leaves, ...at });
+  const loud = (leaves: number) => shake(leaves)[0]!.gain ?? 1;
+  expect(loud(1)).toBe(1);
+  expect(loud(0.5)).toBeLessThan(1);
+  expect(loud(0.2)).toBeLessThan(loud(0.5));
+  expect(loud(0)).toBeGreaterThan(0);
+  expect(names(shake(0.65))).toEqual(['shake']);
+  expect(names(shake(0.2))).toEqual(['shake', 'creak']);
+  expect(shake(0)[1]!.gain).toBeGreaterThan(shake(0.3)[1]!.gain!);
+});
+
 it('lets the drops patter down off a wet tree', () => {
-  const [shake, ...drops] = answer({ kind: 'crown', drips: 0.6, ...at });
+  const [shake, ...drops] = answer({ kind: 'crown', leaves: 1, drips: 0.6, ...at });
   expect(shake).toEqual({ name: 'shake' });
   expect(new Set(names(drops))).toEqual(new Set(['drip']));
   expect(drops.length).toBeGreaterThan(3);
@@ -355,6 +367,19 @@ it('has a cat wonder at the light, and no other cat', () => {
   expect(mood('person', 'scared')).toBeUndefined();
   for (const quiet of ['happy', 'sleepy', 'angry', 'sideeye', 'love', 'hot', 'dizzy'] as const)
     expect(mood('cat', quiet)).toBeUndefined();
+});
+
+it('has some of those who are cold shiver, a child higher, and no driver', () => {
+  const cold = (id: string, over: Partial<SoundingAgent> = {}) =>
+    moodSound(agent({ emoji: { id, subject: 'person', mood: 'cold' }, ...over }));
+  const ids = Array.from({ length: 300 }, (_, i) => `mood/${i}`);
+  const heard = ids.filter((id) => cold(id));
+  expect(heard.length).toBeGreaterThan(60);
+  expect(heard.length).toBeLessThan(140);
+  expect(cold(heard[0]!)).toEqual({ name: 'shiver' });
+  const child = { people: [{ figure: 'child', paint: 0, lateral: 0, back: 0, flap: 0 }] } as const;
+  expect(cold(heard[0]!, child)!.rate).toBeGreaterThan(1);
+  expect(cold(heard[0]!, { kind: 'vehicle', vehicle: 'motorcycle' })).toBeUndefined();
 });
 
 it('sounds only the bubbles that make a noise', () => {

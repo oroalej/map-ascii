@@ -38,9 +38,9 @@ export function useMonthly(
 }
 
 /**
- * The month whose trees, grass, rivers and fields the map shows, for packs that say what these do
- * through the year, and by when it shows the building sites and road repairs of those that have any.
- * The clock, the weather and the festivals keep to today.
+ * The month whose trees, grass, rivers, fields, wind and showers the map shows, for packs that say
+ * what these do through the year, and by when it shows the building sites and road repairs of those
+ * that have any. The clock and the festivals keep to today.
  */
 export function MonthControl({
   climate,

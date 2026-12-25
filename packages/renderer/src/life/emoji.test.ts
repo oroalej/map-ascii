@@ -1426,6 +1426,28 @@ describe('emoji ambient eligibility', () => {
     for (const kind of ['vehicle', 'dog', 'cat'] as const)
       expect(moods(fixture(kind).o, { rain: 1, windPreset: 'storm' })).not.toContain('sneeze');
   });
+  it('feels the cold of a cool wind early, late and in the rain, out in it', () => {
+    const { o } = fixture();
+    const cool = { chill: true, rain: 0 };
+    expect(moods(o, { ...cool, minutes: 360 })).toContain('cold');
+    expect(moods(o, { ...cool, minutes: 1260 })).toContain('cold');
+    expect(moods(o, { ...cool, minutes: 720 })).not.toContain('cold');
+    expect(moods(o, { ...cool, minutes: 720, rain: 1 })).toContain('cold');
+    expect(moods(o, { rain: 1, minutes: 360 })).not.toContain('cold');
+    expect(moods(fixture('dog').o, { ...cool, minutes: 360 })).not.toContain('cold');
+    o.visit = { state: 'shelter', time: 1, site: {} } as Visit;
+    expect(moods(o, { ...cool, minutes: 360 })).not.toContain('cold');
+  });
+  it('sees the new leaves over their head, under a tree by day and while it is dry', () => {
+    const { o } = fixture();
+    const may = { sprouts: true, rain: 0, minutes: 600, sunAltitude: 40 };
+    expect(moods(o, may)).not.toContain('sprout');
+    o.visit = { state: 'shade', time: 1, site: {} } as Visit;
+    expect(moods(o, may)).toContain('sprout');
+    expect(moods(o, { ...may, sprouts: false })).not.toContain('sprout');
+    expect(moods(o, { ...may, rain: 1 })).not.toContain('sprout');
+    expect(moods(o, { ...may, sunAltitude: -10 })).not.toContain('sprout');
+  });
   it('melts only hot-eligible people and open drivers, keeping pet heat and excluding wet or low sun', () => {
     const hot = { rain: 0, minutes: 720, sunAltitude: EMOJI.hotAltitude };
     const person = fixture();
@@ -1745,6 +1767,11 @@ describe('emoji ambient eligibility', () => {
         wind: { dir: [1, 0], strength: 0.9 },
       }).map((p) => p.mood),
     ).toContain('windy');
+    // In a season that comes in squalls, while one is over them.
+    const squall = (strength: number) =>
+      ambientPool(person, { rain: 0, windPreset: 'breeze', wind: { dir: [1, 0], strength } }).map((p) => p.mood); // prettier-ignore
+    expect(squall(1.1)).toContain('windy');
+    expect(squall(0.8)).not.toContain('windy');
     expect(ambientPool(person, { rain: 0, windPreset: 'breeze' }).map((p) => p.mood)).not.toContain(
       'windy',
     );

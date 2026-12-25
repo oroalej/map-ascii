@@ -7,6 +7,8 @@ import {
   MAX_LOWLANDS,
   listed,
   monthHint,
+  windArrow,
+  windName,
   monthlyAt,
   runtimeClimate,
   yearlyThings,
@@ -407,6 +409,17 @@ describe('the year in a pack', () => {
       false,
     );
   });
+  it('takes the color of new leaves only where old ones fall', () => {
+    expect(parses(trees({ ...kind, leaves: months, young: '#e2745c' }))).toBe(true);
+    expect(parses(trees({ ...kind, leaves: months, young: 'red' }))).toBe(false);
+    expect(parses(trees({ ...kind, young: '#e2745c' }))).toBe(false);
+  });
+  it('takes a season’s wind with a manner, and cool if it is', () => {
+    const wind = { months: [12, 1], from: 45, strength: 'breeze' };
+    expect(parses({ wind: [wind] })).toBe(true);
+    expect(parses({ wind: [{ ...wind, manner: 'steady', cool: true }] })).toBe(true);
+    expect(parses({ wind: [{ ...wind, manner: 'wild' }] })).toBe(false);
+  });
   it('takes the bamboo along its rivers, with a source for it', () => {
     const banks = { name: 'Bamboo', look: 'bamboo', share: 0.4, source: 'Synthetic' };
     const along = (more: object) => ({
@@ -510,8 +523,28 @@ describe('the year in words', () => {
     expect(monthHint(climate, 2)).toBe(
       'Fire trees in flower. Talisay changing color. Narra and acacia mostly bare.',
     );
-    expect(monthHint(climate, 3)).toBe('Fire trees, banaba and narra in flower.');
-    expect(monthHint(climate, 4)).toBeUndefined();
+    // What was bare two months ago and is not now has new leaves.
+    expect(monthHint(climate, 3)).toBe(
+      'Fire trees, banaba and narra in flower. New leaves on acacia.',
+    );
+    expect(monthHint(climate, 4)).toBe('New leaves on narra and acacia.');
+    expect(monthHint(climate, 5)).toBeUndefined();
+  });
+
+  it('names the wind of a season, and from which side it comes', () => {
+    const wind: ClimateConfig['wind'] = [
+      { name: 'Amihan (northeast monsoon)', months: [11, 12], from: 45, strength: 'breeze' },
+      { months: [6], from: 225, strength: 'breeze' },
+    ];
+    const climate = { ...base, wind, showers: { rainyDays: months(10), source } };
+    expect(windName(climate, 12)).toBe('Amihan');
+    expect(monthHint(climate, 12)).toBe('Amihan wind from the northeast.');
+    for (const month of [6, 9]) {
+      expect(windName(climate, month)).toBeUndefined();
+      expect(monthHint(climate, month)).toBeUndefined();
+    }
+    expect(yearlyThings(climate)).toEqual(['wind', 'showers']);
+    expect([0, 44, 200, 350, -90].map(windArrow)).toEqual(['↓', '↙', '↑', '↓', '→']);
   });
 
   it('says how dry the grass is and how the rivers stand, and in a plain month that all is green', () => {

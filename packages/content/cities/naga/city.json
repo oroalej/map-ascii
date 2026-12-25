@@ -2321,20 +2321,23 @@
         "name": "Amihan (northeast monsoon)",
         "months": [11, 12, 1, 2, 3],
         "from": 45,
-        "strength": "breeze"
+        "strength": "breeze",
+        "manner": "steady",
+        "cool": true
       },
       {
         "name": "Habagat (southwest monsoon)",
         "months": [6, 7, 8, 9],
         "from": 225,
-        "strength": "breeze"
+        "strength": "breeze",
+        "manner": "squally"
       }
     ],
     "default": {
       "from": 90,
       "strength": "calm"
     },
-    "source": "PAGASA, Climate of the Philippines: the northeast monsoon (amihan) blows about November to March, the southwest monsoon (habagat) about June to September, with easterly trade winds between them. https://www.pagasa.dost.gov.ph/information/climate-philippines",
+    "source": "PAGASA, Climate of the Philippines: the northeast monsoon (amihan) blows about November to March, the southwest monsoon (habagat) about June to September, with easterly trade winds between them. https://www.pagasa.dost.gov.ph/information/climate-philippines ; the two stations about Naga agree, in PAGASA's climatological normals for 1991 to 2020: at Daet the wind is from the northeast and east at 3 to 4 m/s from October to April, and from the south and southwest at 2 to 3 m/s from June to September, with thunder on 14 days in August and 15 in September but on 2 in December (https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf); at Legazpi it is from the northeast at 2 to 3 m/s from October to April, and from the southwest at 2 m/s from July to September (https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/LEGAZPI.pdf). The amihan is cool, and comes in surges: PAGASA press release, 27 October 2025. https://pagasa.dost.gov.ph/press-release/190 . How steady it blows here, and how the habagat goes from lulls to bursts about its thunderstorms, is illustrative.",
     "trees": {
       "mix": { "dome": 5, "spreading": 3, "layered": 1.5, "flowering": 2, "palm": 2 },
       "kinds": [
@@ -2390,7 +2393,8 @@
             "carpet": 0.5
           },
           "leaves": [0.6, 0.4, 0.6, 0.95, 1, 1, 1, 1, 1, 1, 1, 0.95],
-          "source": "Flowers May to July: Bureau of Forestry table in Rimando, Some Trees Suitable for Gardens, Forestry Leaves, November 1955 (UP Diliman Library). https://repository.mainlib.upd.edu.ph/omekas/s/rare-periodicals/media/18211 ; April to June: World Agroforestry, Lagerstroemia speciosa. https://apps.worldagroforestry.org/treedb2/speciesprofile.php/Photos/Economic/AFTPDFS/Photos/AFTPDFS/Lagerstroemia_speciosa.PDF ; sheds in the first months of the year: StuartXchange. https://stuartxchange.com/Banaba ; its places and shares are illustrative."
+          "young": "#e2745c",
+          "source": "Flowers May to July: Bureau of Forestry table in Rimando, Some Trees Suitable for Gardens, Forestry Leaves, November 1955 (UP Diliman Library). https://repository.mainlib.upd.edu.ph/omekas/s/rare-periodicals/media/18211 ; April to June: World Agroforestry, Lagerstroemia speciosa. https://apps.worldagroforestry.org/treedb2/speciesprofile.php/Photos/Economic/AFTPDFS/Photos/AFTPDFS/Lagerstroemia_speciosa.PDF ; sheds in the first months of the year: StuartXchange. https://stuartxchange.com/Banaba ; its new leaves come out red, then pinkish, and end up green: National Parks Board, Singapore. https://www.nparks.gov.sg/florafaunaweb/flora/2/9/2991 ; its places and shares are illustrative."
         },
         {
           "name": "Kakawate",

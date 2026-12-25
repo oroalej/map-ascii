@@ -37,7 +37,7 @@ export function dialogueDay({ date, season }: Pick<LifeEnv, 'date' | 'season'> =
   if (lastDay?.[0] !== date.epochDay)
     lastDay = [date.epochDay, new Date(date.epochDay * 86_400_000).getUTCMonth() + 1];
   return {
-    month: lastDay[1],
+    month: date.month ?? lastDay[1],
     weekday: date.weekday,
     preview: date.preview,
     ...(season && { season }),

@@ -291,6 +291,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   laugh: 0.11,
   baby: 0.07,
   cough: 0.06,
+  shiver: 0.09,
   pour: 0.1,
   saw: 0.06,
   drip: 0.09,

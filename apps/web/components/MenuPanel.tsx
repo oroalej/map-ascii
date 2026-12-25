@@ -5,6 +5,7 @@ import {
   FLASHLIGHT_ZOOM,
   seasonalWind,
   windArrow,
+  windName,
   type ClimateConfig,
   type RainKind,
   type RuntimeDialogueCatalog,
@@ -117,7 +118,10 @@ function TimeControl() {
   );
 }
 
-/** The wind over grass, trees and water, with an arrow the way the season's wind blows. */
+/**
+ * The wind over grass, trees and water, with an arrow the way the season's wind blows and what that
+ * is called in the city.
+ */
 function WindControl({
   climate,
   timezone,
@@ -127,11 +131,14 @@ function WindControl({
 }) {
   const wind = useLifeStore((s) => s.wind);
   const reduced = useReducedMotion();
-  const { month } = useCityToday(timezone);
+  const today = useCityToday(timezone).month;
+  // A month that is picked brings its own wind.
+  const month = useLifeStore((s) => s.month) ?? today;
+  const name = windName(climate, month);
   return (
     <Choices
       label="Wind"
-      mark={windArrow(seasonalWind(climate, month).from)}
+      mark={`${windArrow(seasonalWind(climate, month).from)}${name ? ` ${name}` : ''}`}
       value={wind}
       options={WIND_CHOICES.map((value) => ({
         value,

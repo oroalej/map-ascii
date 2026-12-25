@@ -12,7 +12,7 @@ import { type Crown, leaf, SHAKE, swing } from './tree';
 /** How many leaves come off with it, and how much of its crown they come from; and how many as it lands. */
 const LEAVES = { count: 14, share: 0.55, lands: 9 } as const;
 /** They are all green, whatever its flowers. */
-const GREEN = { petals: 0, petal: 0, turned: 0, turning: 0 } as const;
+const GREEN = { petals: 0, petal: 0, turned: 0, turning: 0, fresh: 0, young: 0 } as const;
 const METERS_PER_DEGREE = 111_320;
 
 export class Breaking {

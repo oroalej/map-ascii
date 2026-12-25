@@ -130,6 +130,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   amen: 200,
   applause: 280,
   cough: 110,
+  shiver: 45,
   devotees: 220,
   carnival: 220,
   jeepHorn: 220,

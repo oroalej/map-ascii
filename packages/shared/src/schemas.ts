@@ -14,6 +14,7 @@ import { isDetailSelection, type DetailSelection } from './detail-selection';
 import { SignalPosition } from './signal-layout';
 import {
   RAIN_KINDS,
+  WIND_MANNERS,
   WIND_STRENGTHS,
   CROP_STAGES,
   FIELD_PLANTS,
@@ -1387,6 +1388,7 @@ const PrevailingWindSchema = z.strictObject({
   /** Where the wind blows from, in compass degrees (0 north, 90 east). */
   from: Compass,
   strength: z.enum(WIND_STRENGTHS),
+  manner: z.enum(WIND_MANNERS).optional(),
 });
 
 /** A span of the day in hours, starting before it ends. */
@@ -1481,10 +1483,17 @@ const TreeSpeciesSchema = z
     share: z.number().gt(0).max(1),
     flowers: z.strictObject({ color: dye, months: monthly(), carpet: share }).optional(),
     leaves: monthly().optional(),
+    young: dye.optional(),
     turning: z.strictObject({ color: dye, months: monthly() }).optional(),
     source: z.string().min(1),
   })
   .superRefine((kind, ctx) => {
+    if (kind.young && !kind.leaves)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['young'],
+        message: 'only a tree that loses its leaves grows new ones',
+      });
     if (kind.look !== 'palm' && kind.look !== 'needle') return;
     for (const field of ['flowers', 'leaves', 'turning'] as const)
       if (kind[field])
@@ -1608,6 +1617,7 @@ export const Climate = z
       PrevailingWindSchema.extend({
         name: z.string().min(1).optional(),
         months: z.array(z.int().min(1).max(12)).min(1),
+        cool: z.boolean().optional(),
       }),
     ),
     default: PrevailingWindSchema,

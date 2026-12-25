@@ -74,6 +74,7 @@ const PLACES: Record<
   Exclude<
     Interaction['kind'],
     | 'agent'
+    | 'crown'
     | 'folklore'
     | 'procession'
     | 'tree'
@@ -102,7 +103,6 @@ const PLACES: Record<
   candle: { name: 'flame' },
   firework: { name: 'launch' },
   rice: { name: 'grains' },
-  crown: { name: 'shake' },
   water: { name: 'plop' },
   // It is shallow: a flat splash, and no plop.
   flood: { name: 'splash', rate: 0.85, gain: 0.9 },
@@ -181,6 +181,18 @@ const inTemper = (sound: Answer, ways: readonly Way[], temper = 0): Answer[] =>
 
 /** What a gust goes through is heard from this share of its way on, s after it set off, and how loud. */
 const RUSTLE = { from: 0.15, trees: 0.5, blades: 0.3, gain: 0.5 } as const;
+
+/** How full a crown is when its leaves drown out its boughs, and how loud a bare one still rustles. */
+const CROWN = { full: 0.7, least: 0.25, bough: 0.8 } as const;
+/** A shaken tree: its leaves, as many as are on, and the creak of the boughs that are bare. */
+function shaken(leaves: number): Answer[] {
+  const rustle = Math.min(1, Math.max(CROWN.least, leaves / CROWN.full));
+  const bare = 1 - leaves / CROWN.full;
+  return [
+    { name: 'shake', ...(rustle < 1 && { gain: rustle }) },
+    ...(bare > 0.2 ? [{ name: 'creak', gain: CROWN.bough * bare, after: 0.1 } as const] : []),
+  ];
+}
 
 /** The drops off a wet tree that is shaken, s after the click; what drips by itself is softer. */
 const PATTER = [0.35, 0.44, 0.55, 0.62, 0.75, 0.92] as const;
@@ -288,9 +300,11 @@ export function answer(
       ...(tap.blades > from ? [{ name: 'swish', after: blades, gain } as const] : []),
     ];
   }
-  // What still sat in a wet tree comes down with its leaves.
-  if (tap.kind === 'crown' && tap.drips)
-    return [PLACES.crown, ...PATTER.map((after) => ({ name: 'drip', after, gain: 2 }) as const)];
+  if (tap.kind === 'crown') {
+    // What still sat in a wet tree comes down with its leaves.
+    const drops = PATTER.map((after) => ({ name: 'drip', after, gain: 2 }) as const);
+    return [...shaken(tap.leaves), ...(tap.drips ? drops : [])];
+  }
   if (tap.kind === 'cloud') {
     const gain = spent(tap.again);
     const drops = DROPS.map(([after, loud, rate]): Answer => {
@@ -435,9 +449,15 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   return kind === 'dog' ? inTemper(voice, BARKS, temper) : [voice];
 }
 
+/** One in so many who are cold is heard to shiver. */
+const SHIVERS = 3;
 /** What is heard when a mood shows over an agent's head (its bubble), clicked or not. */
 export function moodSound(agent: SoundingAgent): Answer | undefined {
   const mood = agent.emoji?.mood;
+  if ((mood === 'cold' || mood === 'chilly') && agent.kind === 'person') {
+    if (numberOf(agent.emoji!.id) % SHIVERS) return;
+    return { name: 'shiver', ...(agent.people?.[0]?.figure === 'child' && { rate: 1.25 }) };
+  }
   // The visitor's flashlight has found it, and it wonders.
   if (mood === 'scared' && (agent.rest === 'hop' || agent.rest === 'stare')) return { name: 'mrr' };
   // Whoever looks for a bay, or has just found one, keeps their hands off the horn.

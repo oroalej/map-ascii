@@ -24,6 +24,7 @@ import {
   windowShares,
   daysAhead,
   stopFor,
+  windSeason,
   type CityHistory,
   type HistoryScene,
   type RainKind,
@@ -241,12 +242,12 @@ import { createSeasonalFixtureCache, type SeasonalTile } from './life/seasonal';
 import { installationLamps, type InstallationFixture } from './life/seasonal-installations';
 import { candleLamps } from './life/seasonal-candles';
 import { liveProgress, type LngLatBounds } from './life/procession';
-import type { LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
+import type { LifeEnv, LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
 import type { FolklorePacket, FolkloreCalendar } from './life/folklore';
 import { EMPTY_FOLKLORE } from './life/folklore-config';
 import { folkloreHit, folkloreLayout, folklorePass, type FolkloreQuad } from './folklore-pass';
 import { fireworksPass } from './fireworks-pass';
-import type { CityTrees } from './species';
+import { sprouting, type CityTrees } from './species';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
 import type * as DrawingsModule from './drawings';
@@ -296,6 +297,7 @@ import {
   stillWind,
   windAt,
   windStrength,
+  windVane,
   type WindChoice,
   type WindNow,
 } from './life/wind';
@@ -427,9 +429,9 @@ export type LifeSettings = {
    */
   rain: RainChoice;
   /**
-   * The month (1–12) whose trees, grass, rivers and crops the map shows; without one, today's. In
-   * today's city its road repairs and building sites are as far as they will be by then
-   * (`daysAhead`). The sun, the weather and the festivals stay where they are.
+   * The month (1–12) whose trees, grass, rivers, crops, wind and showers the map shows; without one,
+   * today's. In today's city its road repairs and building sites are as far as they will be by then
+   * (`daysAhead`). The sun and the festivals stay where they are.
    */
   month?: number | undefined;
 };
@@ -891,7 +893,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The shower about now, if any (kept by `updateSun`). */
   let shower: Shower | undefined;
   /** The showers since the morning and the next one, for whoever dries palay (`updateSun`). */
-  let downpours: { slot: number; showers: readonly Downpour[] } | undefined;
+  let downpours: { slot: number; month: number; showers: readonly Downpour[] } | undefined;
   let lastCloudAt = performance.now();
   /** When the rain and the streets last moved on, which they also do while nobody watches. */
   let wetAt = lastCloudAt;
@@ -899,9 +901,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let flow: Flow | undefined;
   /** The city's month now (1–12), which the season's wind follows (kept by `updateSun`). */
   let cityMonth = cityTime(now(), zone).month;
+  /** The month whose wind and showers the map has: the one that is picked, or the city's. */
+  let weatherMonth = life.month ?? cityMonth;
   /** And its day, as days since 1970-01-01. */
   let cityDay = cityTime(now(), zone).day;
-  let emojiDate = {
+  let emojiDate: NonNullable<LifeEnv['date']> = {
     epochDay: cityTime(now(), zone).day,
     weekday: cityTime(now(), zone).weekday,
     preview: false,
@@ -950,13 +954,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    * north-up): the season's (or the chosen strength), veering and breathing; still with reduced
    * motion.
    */
+  const vane = windVane();
   const worldWind = (time: number): WindNow => {
-    const base = prevailingWind(life.wind, options.climate, cityMonth);
-    return reducedMotion ? stillWind(base) : windAt(time, base, shower);
+    const prevailing = prevailingWind(life.wind, options.climate, weatherMonth);
+    if (reducedMotion) return stillWind(prevailing);
+    const { base, share } = vane(prevailing, time);
+    const wind = windAt(time, base, shower);
+    return { ...wind, strength: share * wind.strength };
   };
+  const windNow = () => worldWind((performance.now() - start) / 1000);
   /** How far the fields' fog has crept by now; with reduced motion, by when the day began. */
   const fogOffset = (): Meters => {
-    const { from } = prevailingWind(life.wind, options.climate, cityMonth);
+    const { from } = prevailingWind(life.wind, options.climate, weatherMonth);
     return creptFog(reducedMotion ? cityDay * 86400 : now().getTime() / 1000, windFrom(from));
   };
   /**
@@ -964,7 +973,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    * shower; never with reduced motion.
    */
   const cityRain = (): number =>
-    rainFor(prevailingWind(life.wind, options.climate, cityMonth), reducedMotion, shower);
+    rainFor(prevailingWind(life.wind, options.climate, weatherMonth), reducedMotion, shower);
   /** What kind of rain the passing shower brings now, or the visitor's. */
   const falling = () => (shower?.rain ? shower.kind : undefined);
   /** The shower there is at `at`, while the wind is live, or the rain the visitor picked. */
@@ -976,11 +985,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         : life.wind === 'live'
           ? showerAt(at, sky.seed, showerChanceAt, rainKindAt, sunny)
           : undefined;
-  /** How likely a slot that starts then is to have a shower, and what kind. */
-  const showerChanceAt = (at: Date) =>
-    showerChance(options.climate?.showers, cityTime(at, zone).month);
+  /** The month whose showers a slot has that starts then: the picked one, or its own. */
+  const showerMonth = (at: Date) =>
+    weatherMonth === cityMonth ? cityTime(at, zone).month : weatherMonth;
+  /** How likely it is to have a shower, and what kind. */
+  const showerChanceAt = (at: Date) => showerChance(options.climate?.showers, showerMonth(at));
   const rainKindAt = (at: Date, roll: number) =>
-    rainKindOf(options.climate?.showers, cityTime(at, zone).month, roll);
+    rainKindOf(options.climate?.showers, showerMonth(at), roll);
   /** The same where the view is: also on the mountain's slopes, once it is close up on them. */
   const currentRain = (): number => Math.max(cityRain(), mountain?.rainCloseUp(camera) ?? 0);
   /** `wetness` of the city and of the slopes: whoever flies from one to the other leaves it there. */
@@ -1011,7 +1022,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
   /** Whether it storms: the visitor chose it, or it is the season's wind. */
   const storming = (): boolean =>
-    prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm';
+    prevailingWind(life.wind, options.climate, weatherMonth).strength === 'storm';
   /**
    * The storm's last lightning, by the real clock whatever hour the map shows. None with reduced
    * motion, and none over a story: one of a typhoon has its own (scenes/lightning.ts), and two at
@@ -2129,7 +2140,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const flood = flooding();
       const repair = cuts?.call;
       const unlit = power?.unlit(fixtures);
-      const prevailing = prevailingWind(life.wind, options.climate, cityMonth);
+      const prevailing = prevailingWind(life.wind, options.climate, weatherMonth);
       const { year, dayOfYear } = cropCalendar;
       const pointed = lifeHover.pointerPoint ?? leash;
       if (pointer && pointed)
@@ -2188,6 +2199,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               sunAltitude: emojiSunAltitude,
               cover,
               windPreset: prevailing.strength,
+              chill: !!windSeason(options.climate, weatherMonth)?.cool,
+              sprouts: sprouting(nature),
               ...(stormsHere() && { storms: true as const }),
               ...(flood && { flood }),
               thunder: rollingIn(thundering()),
@@ -3175,6 +3188,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     );
     const next = daylightAt(position.altitude);
     cityMonth = cityTime(now(), zone).month;
+    // An event that is played has a day of its own.
+    weatherMonth = playedTime ? cityMonth : (life.month ?? cityMonth);
     const storm = storming();
     stormy = storm;
     stormSince = storm ? (stormSince ?? sharedTime()) : undefined;
@@ -3184,9 +3199,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const passing =
       storm || reducedMotion || playbill.story ? undefined : passingShower(now(), sunny);
     const slot = Math.floor(sharedTime() / SHOWERS.slot);
-    if (slot !== downpours?.slot && options.climate?.crops?.rice?.harvest)
+    if (
+      (slot !== downpours?.slot || weatherMonth !== downpours.month) &&
+      options.climate?.crops?.rice?.harvest
+    )
       downpours = {
         slot,
+        month: weatherMonth,
         showers: showersBetween(
           sharedTime() - PALAY_DAY,
           sharedTime() + SHOWERS.slot,
@@ -3249,6 +3268,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     emojiDate = {
       epochDay: real.day,
       weekday: real.weekday,
+      ...(weatherMonth !== cityMonth && { month: weatherMonth }),
       preview:
         !!season &&
         life.season !== 'auto' &&
@@ -3286,7 +3306,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const moved = activityChanged(nextActivity, activity);
     const mistNow = (band?: typeof FOG) =>
       (1 - gathered) *
-      morningMist(options.climate?.mist?.months, local, position.altitude, sky.seed, storm, band);
+      morningMist(
+        options.climate?.mist?.months,
+        weatherMonth === cityMonth ? local : { ...local, month: weatherMonth },
+        position.altitude,
+        sky.seed,
+        storm,
+        band,
+      );
     const nextMist = mistNow();
     if (Math.abs(nextMist - mist) > SKY.dirtyCover || (nextMist === 0 && mist !== 0)) {
       mist = nextMist;
@@ -5360,7 +5387,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       minutes: cityMinutes,
       night: 1 - daylight,
       rain: rainOnLife(),
-      wind: windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),
+      wind: windStrength(prevailingWind(life.wind, options.climate, weatherMonth), shower),
       light: light && { at: light.at, radius: light.radiusM },
       mouse: mouseAt && !flashlightOn && !isFocused(focus) ? groundAt(mouseAt) : undefined,
       gust,
@@ -5766,15 +5793,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       fog: drawings?.fogAround(fogLies(), [camera.lng, camera.lat]) ?? 0,
       flooded: (lng, lat) => (flooding() ? waters!.depth(lng, lat) : 0),
       muddy: (...at) => !!watersHere()?.muddy(...at),
-      wind: reducedMotion
-        ? 0
-        : windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),
+      // With its surges and lulls; still with reduced motion.
+      wind: windNow().strength,
       gust: reducedMotion
         ? 0
-        : gustOverMap(
-            { anchor: sky, offset: gustOffset },
-            { dir: worldWind((performance.now() - start) / 1000).dir, strength: 1 },
-          )(camera.lng, camera.lat),
+        : gustOverMap({ anchor: sky, offset: gustOffset }, { dir: windNow().dir, strength: 1 })(
+            camera.lng,
+            camera.lat,
+          ),
       cloud: mountain?.around(viewBounds(), camera) ?? 0,
       mountainRain: {
         ...(mountain?.rainIn(viewBounds()) ?? { dark: 0, rain: 0 }),

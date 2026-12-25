@@ -969,8 +969,8 @@ export type LifeEnv = {
   emojiSeasons?: readonly SimulationSeason[];
   /** How high the rivers stand (life/year.ts `YearNow.river`). */
   river?: number;
-  /** Observer-only city calendar and same-frame lighting/weather choice. */
-  date?: { epochDay: number; weekday: number; preview: boolean };
+  /** Observer-only city calendar and same-frame lighting/weather choice; `month` is one that is picked. */
+  date?: { epochDay: number; weekday: number; preview: boolean; month?: number };
   folkloreDate?: FolkloreCalendar;
   /**
    * The city's day, only at the last stop of the timeline, which is today's city. No other stop has
@@ -987,6 +987,10 @@ export type LifeEnv = {
   /** How much of the sky is clouded, 0–1 (life/sky.ts `cloudCover`). */
   cover?: number;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
+  /** The season's wind brings cool air (`climate.wind[].cool`). */
+  chill?: boolean;
+  /** Some of the city's trees have new leaves (species.ts `sprouting`). */
+  sprouts?: boolean;
   /** Whether a storm may leave its marks here: it is today's city, and nothing of its past is told. */
   storms?: true;
   /** The clouds on the pack's mountain, where the view is on its slopes. */
@@ -16698,6 +16702,8 @@ export class LifeWorld {
       | 'sunAltitude'
       | 'cover'
       | 'windPreset'
+      | 'chill'
+      | 'sprouts'
       | 'storms'
       | 'flood'
       | 'slopes'

@@ -1,13 +1,14 @@
 /**
  * The wind right now (SPEC.md §4): the season's prevailing wind from the city pack's climate
- * (`seasonalWind`), or the visitor's choice of strength, veering slowly around its direction and
- * breathing around its strength. Grass, trees, and water read it every frame (glyphs/select.ts
+ * (`seasonalWind`), blowing in its season's manner, or the visitor's choice of strength, veering
+ * slowly around its direction and breathing around its strength. Grass, trees, and water read it every frame (glyphs/select.ts
  * `windGust` and the rest, through `u_windDir` and `u_wind`).
  */
 import {
   seasonalWind,
   type ClimateConfig,
   type PrevailingWind,
+  type WindManner,
   type WindStrength,
 } from '@atlas/shared';
 import { cellHash, windFrom, type WindDir } from '../glyphs/select';
@@ -34,6 +35,30 @@ export const WIND_VARIATION = {
   breathe: 0.3,
   breathePeriod: 20,
 } as const;
+
+/** The hardest that any wind blows, a storm at its breath's fullest: what is drawn has room for that. */
+const MOST = WIND_PRESETS.storm * (1 + WIND_VARIATION.breathe);
+
+/**
+ * A season's own manner instead (`climate.wind[].manner`): how far it veers and how fast; how much of
+ * its strength blows between its surges and at their height; and how long one is about, seconds.
+ */
+export const WIND_MANNER: Readonly<
+  Record<
+    WindManner,
+    { veer: number; veerPeriod: number; lull: number; surge: number; period: number }
+  >
+> = {
+  // Day and night from the same side, and now and then a long swell of it.
+  steady: { veer: 10, veerPeriod: 120, lull: 0.95, surge: 1.35, period: 40 },
+  // It drops to a lull, goes about, and comes back all at once.
+  squally: { veer: 35, veerPeriod: 60, lull: 0.4, surge: 1.65, period: 12 },
+};
+/** From where to where on its dice (`drift`) a surge comes up. */
+const SURGES = [0, 0.6] as const;
+
+/** Seconds that a wind takes to die down on one side and come up from another. */
+export const WIND_TURN = 6;
 
 /** The wind at one moment. */
 export type WindNow = {
@@ -77,12 +102,53 @@ export const windStrength = (base: PrevailingWind, shower?: Shower): number =>
     WIND_PRESETS.gusty * (shower?.front ?? 0),
   );
 
+const eased = (t: number) => {
+  const s = Math.min(1, Math.max(0, t));
+  return s * s * (3 - 2 * s);
+};
+
 /** The wind at `time` (seconds) around a prevailing wind, with the shower passing if there is one. */
 export function windAt(time: number, base: PrevailingWind, shower?: Shower): WindNow {
-  const { veer, veerPeriod, breathe, breathePeriod } = WIND_VARIATION;
+  const manner = base.manner && WIND_MANNER[base.manner];
+  const { veer, veerPeriod } = manner ?? WIND_VARIATION;
   const from = base.from + veer * drift(time, veerPeriod, 7);
-  const strength = windStrength(base, shower) * (1 + breathe * drift(time, breathePeriod, 11));
+  let blows: number;
+  if (manner) {
+    const [low, high] = SURGES;
+    const surge = eased((drift(time, manner.period, 11) - low) / (high - low));
+    blows = manner.lull + (manner.surge - manner.lull) * surge;
+  } else blows = 1 + WIND_VARIATION.breathe * drift(time, WIND_VARIATION.breathePeriod, 11);
+  const strength = Math.min(MOST, windStrength(base, shower) * blows);
   return { from, dir: windFrom(from), strength };
+}
+
+/**
+ * What the wind blows by when the prevailing one goes to another side, as with a season that ends or a
+ * month that is picked: it dies down where it was and comes up from there, never at once. Told the
+ * prevailing wind and the time whenever somebody asks, it says which one blows, and how much of it, 0–1.
+ */
+export function windVane() {
+  let last: PrevailingWind | undefined;
+  let old: PrevailingWind | undefined;
+  let since = 0;
+  return (base: PrevailingWind, time: number): { base: PrevailingWind; share: number } => {
+    const far = () => (time - since) / WIND_TURN;
+    if (last && last.from !== base.from) {
+      // One that is still dying down goes on; one that has begun to come up dies down again from there.
+      const t = old ? far() : 1;
+      if (t >= 0.5) {
+        old = last;
+        since = time - Math.max(0, 1 - t) * WIND_TURN;
+      }
+    }
+    last = base;
+    const t = far();
+    if (!old || t >= 1) {
+      old = undefined;
+      return { base, share: 1 };
+    }
+    return { base: t < 0.5 ? old : base, share: eased(Math.abs(2 * t - 1)) };
+  };
 }
 
 /** A still wind (reduced motion): the direction stays, nothing moves. */

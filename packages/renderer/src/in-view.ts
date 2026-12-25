@@ -50,7 +50,7 @@ import { PAVED, VEILED, WET } from './shaders/drawings/fog';
 import { Ground, UNDER } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
 import { BUSH } from './shaders/trees';
-import { bloomsWithin, type CityTrees, type TreeTile } from './species';
+import { bloomsWithin, sproutsWithin, type CityTrees, type TreeTile } from './species';
 import { BUSHES, crownOver, lattice, OPEN } from './trees';
 
 /**
@@ -106,6 +106,8 @@ export type InView = {
   seen: readonly Seen[];
   installations: readonly string[];
   blooms?: readonly { name: string; color: number }[];
+  /** And those that have come into new leaves, with the color of these. */
+  sprouts?: readonly { name: string; color: number }[];
   /** How much of the city's grass is dry by now, in tenths; left out while none is (life/year.ts). */
   dry?: number;
 };
@@ -701,16 +703,23 @@ export function lookAround(frame: LookFrame): InView {
   // A past year's trees are in tiles that show from farther than each tree does.
   const flowering =
     species && year && treesShow(camera) ? bloomsWithin(frame.tiles, bounds, species, year) : [];
-  const blooms = flowering.length
-    ? { blooms: flowering.map(({ name, flowers }) => ({ name, color: flowers! })) }
-    : {};
+  const sprouting =
+    species && year && treesShow(camera) ? sproutsWithin(frame.tiles, bounds, species, year) : [];
+  const kinds = {
+    ...(flowering.length > 0 && {
+      blooms: flowering.map(({ name, flowers }) => ({ name, color: flowers! })),
+    }),
+    ...(sprouting.length > 0 && {
+      sprouts: sprouting.map(({ name, young }) => ({ name, color: young })),
+    }),
+  };
   if (weedsShow(frame, meters)) seen.add('weeds');
   for (const crop of frame.crops ?? []) seen.add(crop);
   if (frame.runoff) seen.add('runoff');
   // From afar a street is a line, and nothing small has a drawing.
   if (isFar(camera)) {
     if (floodShows(frame, meters, true)) seen.add('flood');
-    return { seen: [...seen], installations: [], ...blooms };
+    return { seen: [...seen], installations: [], ...kinds };
   }
   if (streets) seen.add('details');
   // Where the streets have no drawings, their cells show whatever the size.
@@ -726,7 +735,7 @@ export function lookAround(frame: LookFrame): InView {
   if (mudShows(frame)) seen.add('mud');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
-  return { seen: [...seen], installations: installationsShown(frame, meters), ...blooms };
+  return { seen: [...seen], installations: installationsShown(frame, meters), ...kinds };
 }
 
 /**
@@ -747,7 +756,7 @@ export function createLookout(report: (view: InView) => void) {
   const last = new Map<Seen, number>();
   let reported: string | undefined;
   return (now: number, frame: LookFrame) => {
-    const { seen, installations, blooms } = lookAround(frame);
+    const { seen, installations, blooms, sprouts } = lookAround(frame);
     const all = new Set(seen);
     for (const name of PASSING)
       if (all.has(name)) last.set(name, now);
@@ -757,6 +766,7 @@ export function createLookout(report: (view: InView) => void) {
       seen: [...all].sort(),
       installations: [...installations].sort(),
       ...(blooms && { blooms }),
+      ...(sprouts && { sprouts }),
       ...(dry ? { dry } : {}),
     };
     const key = JSON.stringify(view);

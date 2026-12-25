@@ -883,6 +883,13 @@ it('names the kinds of tree in flower in one line, in the color of the first', (
   }
   const without = legendEntries('dark', 20, ['tree'], { inView: looking() }).map(({ id }) => id);
   expect(without).not.toContain('info:blooms');
+  // And those with new leaves in another.
+  const sprouts = [{ name: 'Acacia', color: 0x74ff24 }];
+  const young = legendEntries('dark', 20, ['tree'], { inView: { ...looking(), sprouts } }).find(
+    ({ id }) => id === 'info:sprouts',
+  )!;
+  expect(young.label).toBe('New leaves: Acacia (illustrative)');
+  expect(without).not.toContain('info:sprouts');
 });
 
 it('calls a river mapped from bank to bank more than a lake, in one entry with its middle', () => {
