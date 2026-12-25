@@ -98,6 +98,8 @@ export class Pen {
   form: Form | undefined = undefined;
   /** How high up it is that whatever is laid out now stands, m: a deck, the bed of a truck. */
   base = 0;
+  /** And how low the water lies that it floats on (facing.ts `lowAt`). */
+  low = 0;
   /** How far a wave tips a boat, and whoever is in it, canvas px at its top. */
   tips: readonly [number, number] | undefined = undefined;
   /** How a vehicle was turned as it was last drawn, radians, and how high up on another it is, m. */

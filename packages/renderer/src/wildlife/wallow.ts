@@ -331,7 +331,7 @@ function around({ key, pool }: Site, herd: Herd, clock: number, wide: number): L
     const fly = splashes.filter(({ since }) => clock - since < look.FLIES);
     if (!fly.length) continue;
     touches.push({
-      ...{ ...always, id: drawSeed - 0.5, at, layer: 'over' },
+      ...{ ...always, id: drawSeed - 0.5, at, layer: 'over', ...(!pool && { floats: true }) },
       draw(pen) {
         for (const { since, size, seed, lying } of fly)
           look.drawDrops(pen, lying, { age: clock - since, seed, size }, bath);

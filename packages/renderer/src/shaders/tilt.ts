@@ -11,7 +11,10 @@ import { float } from './float';
  * whatever else stands there (shaders/drawings/upright.ts).
  */
 export const Shown = { ground: 0, roof: 1, wall: 2, thing: 3 } as const;
-/** In the same alpha: a wall's way out, in so many steps; and whether leaves are over it all. */
+/**
+ * In the same alpha: a wall's way out, in so many steps, or on the ground what of a river under the
+ * streets is seen (shaders/drawings/low.ts `Low`); and whether leaves are over it all.
+ */
 export const SHOWN = { turns: 32, leaves: 128 } as const;
 /** Steps of height to a meter, in the blue: what the height counts as (tilt.ts `raisedOf`). */
 export const HIGH = 4;

@@ -2,7 +2,8 @@
 import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
 import { CellBit } from '../../life/config';
-import { leaningGlsl, tiltGlsl } from '../tilt';
+import { leaningGlsl, Shown, tiltGlsl } from '../tilt';
+import { Low } from './low';
 
 export const bits = CellBit.vehicle | CellBit.person | CellBit.boat | CellBit.bird | CellBit.train;
 
@@ -33,6 +34,12 @@ bool shaded(vec2 at) {
 }
 // Behind a building that leans over it (tilt.ts), as high up as it is.
 bool hidden(vec2 at, int flags) { return behindHouse(slotOf(at), (flags & ${HIGH}) != 0 ? raisedOf(${EAVES}.0) : 0.0); }
+// Behind the side of a bridge, for who comes out from under it on the river (low.ts).
+bool underDeck(vec2 at) {
+  if (u_tilt.z <= 0.0) return false;
+  Seen seen = seenIn(slotOf(at));
+  return seen.what == ${Shown.ground} && seen.turn >= ${Low.side} && seen.turn < ${Low.post};
+}
 bool roofed(ivec2 at) {
   int bits = u_bits[int(texelFetch(u_subClass, at, 0).r * 255.0 + 0.5)];
   return (bits & ${COVER}) != 0 && ((bits & ${CellBit.grounds}) == 0 || texelFetch(u_subAttr, at, 0).r > 0.0);
@@ -47,6 +54,6 @@ bool shown(ivec2 at, int bits) {
 // characters: birds are over everything.
 bool covered(vec2 at, int flags) {
   vec2 e = vec2(0.4 * u_box.x, 0.0);
-  return (flags & ${CellBit.bird}) == 0 && (hidden(at, flags) || shaded(at - e) || shaded(at + e) || ((flags & ${HIGH}) == 0 && !shown(${subAt('at')}, flags & ${bits})));
+  return (flags & ${CellBit.bird}) == 0 && (hidden(at, flags) || ((flags & ${CellBit.boat}) != 0 && underDeck(at)) || shaded(at - e) || shaded(at + e) || ((flags & ${HIGH}) == 0 && !shown(${subAt('at')}, flags & ${bits})));
 }
 `;

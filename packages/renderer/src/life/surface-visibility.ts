@@ -21,6 +21,10 @@ export type LifeSurfaceFrame = {
   labelsCover: (point: readonly [number, number]) => boolean;
   /** Whether a building or a tree that leans is over the ground at a point (tilt-read.ts). */
   hidden?: ((point: readonly [number, number], high?: number) => boolean) | undefined;
+  /** Where the water of a river under the streets lies that is seen at a point; null: on its bank's face (tilt-read.ts). */
+  river?:
+    | ((point: readonly [number, number]) => readonly [number, number] | null | undefined)
+    | undefined;
 };
 /** Where the cells say what is over someone: a tree that leans isn't over where it stands. */
 export const surfaceOf = ({ targets, hidden }: LifeSurfaceFrame): LifeSurfaceFrame['targets'] =>

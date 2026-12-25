@@ -217,6 +217,7 @@ export const pointLife = (atlas: AtlasState, raster: ReturnType<typeof lifeRaste
           holds: handsOn(atlas),
           folklore: events.folkloreQuads,
           hidden: modules.tiltRead?.hidden,
+          river: modules.tiltRead?.river,
           // Nothing on the ground is to be pointed at where a building leans over it.
           thing: (point) =>
             atlas.fire.fireSight?.labelAt(
