@@ -1,7 +1,7 @@
 /** What a click on somebody or something does. */
 import type { DialogueProfile, EmojiMood } from '@atlas/shared';
-import { lngLatToTile, MERCATOR_METERS } from '../../raster/tile-space';
-import { Bystanders, type Heard, LOOKS } from '../bystander';
+import { lngLatToTile, MERCATOR_METERS, tileToLngLat } from '../../raster/tile-space';
+import { BACKS_AWAY, Bystanders, type Heard, LOOKS } from '../bystander';
 import { Dazzle, type LifeLight } from '../dazzle';
 import { EMOJI } from '../emoji';
 import { EventTaps } from '../event-taps';
@@ -23,6 +23,7 @@ import { hasTurnSignals } from '../turn-signals';
 import type { VisibleAgent } from '../visible-agent';
 import { eventScope } from './events';
 import type { LifeWorld } from './life-world';
+import { hushAlarm } from './noise';
 
 export function signalStreets(world: LifeWorld): SignalStreets {
   const { clock, emojiClock } = world;
@@ -270,6 +271,8 @@ function tapDog(world: LifeWorld, life: TileLife, dog: Mover, tap: LifeTap): Tap
     return { mood: 'furious', temper: 3 };
   }
   barkBack(world, life, dog);
+  const [lng, lat] = tileToLngLat(life.tile, dog);
+  world.barking.rouse({ lng, lat }, clock, 2);
   return { mood: 'bark', temper: clicks > 1 ? 2 : 0 };
 }
 
@@ -320,14 +323,19 @@ function barkAt(world: LifeWorld, { at: [lng, lat] }: Pick<LifeTap, 'at'>, reach
 }
 
 /** The dog nearest to a place, no more than so many m off. */
-function dogNear(world: LifeWorld, { lng, lat }: { lng: number; lat: number }, reach: number) {
+export function dogNear(
+  world: LifeWorld,
+  { lng, lat }: { lng: number; lat: number },
+  reach: number,
+  fit = (life: TileLife, dog: Mover) => world.owns(life, dog),
+) {
   let first: { life: TileLife; dog: Mover; far: number } | undefined;
   for (const life of world.tiles.values()) {
     const from = lngLatToTile(life.tile, lng, lat);
     for (const dog of life.movers) {
-      if (dog.kind !== 'dog' || !world.owns(life, dog)) continue;
+      if (dog.kind !== 'dog') continue;
       const far = Math.hypot(dog.x - from.x, dog.y - from.y) / life.perMeter;
-      if (far <= (first?.far ?? reach)) first = { life, dog, far };
+      if (far <= (first?.far ?? reach) && fit(life, dog)) first = { life, dog, far };
     }
   }
   return first;
@@ -423,12 +431,26 @@ export function hurryAhead(
   }
 }
 
+/** Off from water in flood: whoever was on their way to it turns round, and all of them hurry. */
+function backAway(life: TileLife, person: Mover | Gatherer, { lng, lat }: Heard, clock: number) {
+  if (life.engaged(person)) return;
+  if (!('kind' in person)) return life.shoo(person);
+  const water = lngLatToTile(life.tile, lng, lat);
+  const nearer = (water.x - person.x) * person.hx + (water.y - person.y) * person.hy > 0;
+  if (nearer && !person.crossingWait && !person.turning && life.canIdle(person)) {
+    life.beginTurn(person);
+    life.turnBack(person);
+  }
+  life.hurry(person, clock, BACKS_AWAY);
+}
+
 /** Someone near to what was heard at the banks looks up (life/bystander.ts). */
 export function notice(
   world: LifeWorld,
   heard: readonly Heard[] = [],
   sunAltitude = 90,
   view?: LngLatBounds,
+  minutes = 720,
 ) {
   for (const cue of heard) {
     const bystanders = (world.bystanders ??= new Bystanders());
@@ -438,6 +460,14 @@ export function notice(
       if (!found || world.keepsStill(owner)) continue;
       const { life, person } = found;
       if (life.momentHost.moments.busy(person) || person.crossingWait?.waiting) continue;
+      if (cue.kind === 'torrent') {
+        backAway(life, person, cue, world.clock);
+        const { sceneHost } = life.momentHost;
+        if (!sceneHost.request(person, world.emojiClock, minutes, 'torrent'))
+          life.requestEmoji(person, 'person', 'scared', world.emojiClock);
+        bystanders.noticed(cue, owner, world.emojiClock);
+        break;
+      }
       const spooked = sunAltitude < LOOKS.dark && cue.kind === 'creak' && !cue.calm;
       // Whoever sits, works or waits for something only looks up from it.
       if (!life.engaged(person)) {
@@ -517,6 +547,10 @@ function tapAgent(
     const parked = life.parked.find((p) => p === target.owner);
     if (!parked) continue;
     if (!hasTurnSignals(parked.vehicle) || parked.vehicle === 'tricycle') return;
+    if (hushAlarm(world, parked)) {
+      life.pokeEmoji(parked, 'driver', 'hush', clock);
+      return { mood: 'hush', temper: 0 };
+    }
     const seconds = POKED.alarmS[world.patience.poke(parked, clock) ? 1 : 0];
     (world.alarms ??= new WeakMap()).set(parked, { from: clock, until: clock + seconds });
     life.pokeEmoji(parked, 'driver', 'honk', clock);

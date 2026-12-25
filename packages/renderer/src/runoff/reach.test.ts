@@ -2,6 +2,7 @@ import { localMetricProjection, type RunoffNetwork } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import type { Flow } from '../life/runoff';
 import type { VisibleAgent } from '../life/simulate';
+import { flowsAt, FLOWS } from './flood-flow';
 import { fullOf, Reach } from './reach';
 
 type Point = [number, number];
@@ -134,4 +135,24 @@ it('has one of those with wet feet say so now and then, without an umbrella and 
   expect(reach.remark([...dry, other], VIEW, 3000)).toBeUndefined();
   expect(reach.remark([...dry, one], VIEW, 20_000)).toBeUndefined();
   expect(reach.remark([...dry, one, other], VIEW, 40_000)).toBe(other);
+});
+
+it('knows which way a flood runs down a street, also once the streams are dry', () => {
+  const reach = reachOf(TOWN, { small: 0, large: 0 });
+  expect(reach.at(...at(-50, 2))).toBeUndefined();
+  const down = reach.down(...at(-50, 2))!;
+  expect(down).toMatchObject({ slope: 20 });
+  expect(down.way[0]).toBeCloseTo(1);
+  expect(down.aside).toBeCloseTo(-2);
+  expect(reach.down(...at(-50, 5))).toBeUndefined();
+  expect(reach.down(...at(-50, 5), 2)!.way[0]).toBeCloseTo(1);
+  // Where the water spreads past the last street nobody knows.
+  expect(reach.down(...at(0, -315), 1)).toBeUndefined();
+});
+
+it('runs faster the deeper it is and the steeper the street, and not where it is dry', () => {
+  expect(flowsAt(0, 10)).toBe(0);
+  expect(flowsAt(0.4, 10)).toBeGreaterThan(flowsAt(0.1, 10));
+  expect(flowsAt(0.2, 20)).toBeGreaterThan(flowsAt(0.2, 2));
+  expect(flowsAt(0.5, 500)).toBeLessThanOrEqual(FLOWS.most);
 });

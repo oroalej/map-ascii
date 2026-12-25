@@ -74,16 +74,11 @@ it('lists Speech and Emoji as disabled with the reason, and keeps their preferen
   act(() => toggle('Life').click());
   expect(useLifeStore.getState().enabled).toBe(false);
   expect(pressed('Life')).toBe('false');
-  const why = 'Speech, emoji and the brownout need Life on.';
+  const why = 'Speech and emoji need Life on.';
   unavailable(why, true);
-  expect(toggle('Brownout').disabled).toBe(true);
-  expect(reason('Brownout')).toBe(why);
   act(() => toggle('Life').click());
   act(() => zoomTo(17));
   unavailable(`Zoom in to z ${SPEECH_ZOOM} for speech and emoji.`, true);
-  // It flies to a traffic light from any height.
-  expect(toggle('Brownout').disabled).toBe(false);
-  expect(reason('Brownout')).toBeNull();
   act(() => zoomTo(SPEECH_ZOOM));
   available(true);
 
@@ -100,7 +95,7 @@ it('shows Life off for reduced motion without changing the preference', () => {
   reduced = true;
   act(() => root.render(createElement(LifeControls, { dialogue })));
   const why = 'Life is off while your system asks for reduced motion.';
-  for (const label of ['Life', 'Speech', 'Emoji', 'Brownout']) {
+  for (const label of ['Life', 'Speech', 'Emoji']) {
     expect(toggle(label).disabled).toBe(true);
     expect(reason(label)).toBe(why);
   }
@@ -119,10 +114,10 @@ it('leaves Speech out of a pack without a dialogue catalog', () => {
     zoomTo(17);
     root.render(createElement(LifeControls));
   });
-  expect(labels()).toEqual(['[x] Life', '[ ] Sound', '[x] Emoji', '[ ] Brownout']);
+  expect(labels()).toEqual(['[x] Life', '[ ] Sound', '[x] Emoji']);
   expect(reason('Emoji')).toBe(`Zoom in to z ${SPEECH_ZOOM} for emoji.`);
   act(() => useLifeStore.setState({ enabled: false }));
-  expect(reason('Emoji')).toBe('Emoji and the brownout need Life on.');
+  expect(reason('Emoji')).toBe('Emoji needs Life on.');
   act(() => {
     useLifeStore.setState({ enabled: true });
     zoomTo(SPEECH_ZOOM);

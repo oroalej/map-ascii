@@ -118,19 +118,48 @@ describe('what is seen where buildings lean', () => {
     ]);
     expect(seen.at(px(5, 1))).toBeUndefined();
     answer(picture());
-    expect(seen.at(px(5, 1))).toEqual({ built: true, leaves: false, foot: px(3, 2), high: 10 });
-    expect(seen.at(px(4, 1))).toEqual({ built: true, leaves: false, foot: px(3, 1), high: 3 });
+    expect(seen.at(px(5, 1))).toEqual({
+      built: true,
+      thing: false,
+      leaves: false,
+      foot: px(3, 2),
+      high: 10,
+    });
+    expect(seen.at(px(4, 1))).toEqual({
+      built: true,
+      thing: false,
+      leaves: false,
+      foot: px(3, 1),
+      high: 3,
+    });
     const open = [px(2, 2)[0] + 0.7, px(2, 2)[1] - 2] as const;
     expect(seen.at(open)).toMatchObject({ foot: open, high: 0 });
     expect(seen.at([500, 10])).toBeUndefined();
     // A crown stands where its trunk does.
-    expect(seen.at(px(0, 0))).toEqual({ built: false, leaves: true, foot: px(0, -1), high: 3 });
+    expect(seen.at(px(0, 0))).toEqual({
+      built: false,
+      thing: false,
+      leaves: true,
+      foot: px(0, -1),
+      high: 3,
+    });
     expect([px(5, 1), px(4, 1), px(0, 0), open].map(seen.hidden!)).toEqual([
       true,
       true,
       true,
       false,
     ]);
+  });
+
+  it('knows what else stands from a building, and hides nobody behind it', () => {
+    const { seen, read, answer } = reader();
+    seen.drew({} as Programs, grid(), near, tilt, 1);
+    read(0);
+    const texels = picture();
+    texels[(1 * 8 + 5) * 4 + 3] = Shown.thing;
+    answer(texels);
+    expect(seen.at(px(5, 1))).toEqual({ built: false, thing: true, leaves: false, foot: px(3, 2), high: 10 }); // prettier-ignore
+    expect(seen.hidden!(px(5, 1))).toBe(false);
   });
 
   it('finds a roof where a pan has moved it before the next read', () => {

@@ -74,7 +74,6 @@ export function labelCellShows(id: number, k: number, vis: number): boolean {
 }
 
 /** Overlay glyph codes: 0 = nothing (the map shows), 1 = blank (hides the map), else index + 1. */
-export const OVERLAY_NONE = 0;
 export const OVERLAY_BLANK = 1;
 
 /**

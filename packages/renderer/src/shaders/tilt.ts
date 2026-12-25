@@ -6,8 +6,11 @@
 import { TILT } from '../tilt';
 import { float } from './float';
 
-/** What a character shows once buildings lean (`tiltFragment`), in the alpha's low bits. */
-export const Shown = { ground: 0, roof: 1, wall: 2 } as const;
+/**
+ * What a character shows once buildings lean (`tiltFragment`), in the alpha's low bits; a `thing` is
+ * whatever else stands there (shaders/drawings/upright.ts).
+ */
+export const Shown = { ground: 0, roof: 1, wall: 2, thing: 3 } as const;
 /** In the same alpha: a wall's way out, in so many steps; and whether leaves are over it all. */
 export const SHOWN = { turns: 32, leaves: 128 } as const;
 /** Steps of height to a meter, in the blue: what the height counts as (tilt.ts `raisedOf`). */
@@ -35,13 +38,13 @@ ivec2 liftAt(vec2 foot, float raised) {
 /** What each character shows, from drawings/tilt.ts, where `u_tilt` says that anything leans. */
 export const leaningGlsl = /* glsl */ `
 uniform sampler2D u_shown;     // how far off what is seen stands, and how high; and what it is
-struct Seen { ivec2 by; float raised; int what; int turn; bool leaves; }; // the first two of a building
+struct Seen { ivec2 by; float raised; int what; int turn; bool leaves; }; // the first two of what stands
 Seen seenIn(ivec2 slot) {
   ivec4 at = ivec4(texelFetch(u_shown, clamp(slot, ivec2(0), textureSize(u_shown, 0) - 1), 0) * 255.0 + 0.5);
   bool built = (at.w & 3) != ${Shown.ground};
   return Seen(built ? at.xy - 128 : ivec2(0), built ? float(at.z) / ${HIGH}.0 : 0.0, at.w & 3, at.w >> 2 & ${SHOWN.turns - 1}, at.w >= ${SHOWN.leaves});
 }
-// Whether a building leans over what counts as so high there.
+// Whether a building, or anything else that stands, leans over what counts as so high there.
 bool behindHouse(ivec2 slot, float raised) {
   if (u_tilt.z <= 0.0) return false;
   Seen seen = seenIn(slot);

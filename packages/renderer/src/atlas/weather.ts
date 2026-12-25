@@ -5,7 +5,7 @@ import { cityTime } from '../life/clock';
 import { type CloudsNow, cloudSeason } from '../life/cloud-looks';
 import { dustSeason, stepDust, stepWashed, type Washed } from '../life/dust';
 import { carryGusts } from '../life/gusts';
-import { glowOf, strikeAt } from '../life/lightning';
+import { glowOf, LIGHTNING, strikeAt } from '../life/lightning';
 import { type Mud, MUD, openMud, stepMud } from '../life/mud';
 import { feltRain, stepWetness, type Wetness } from '../life/rain';
 import { type Flow, stepFlow } from '../life/runoff';
@@ -224,6 +224,15 @@ export const lightning = (atlas: AtlasState, ahead = 0) =>
   storming(atlas) && !atlas.reducedMotion && !atlas.timeline.playbill.story
     ? strikeAt(atlas.now().getTime() + ahead, atlas.sky.seed)
     : undefined;
+
+/**
+ * Whether the light of a strike is on the map, or about to be: whatever blinks waits that long, for
+ * nothing may brighten more than twice in a second.
+ */
+export const strikesNow = (atlas: AtlasState): boolean =>
+  (lightning(atlas, 1000 * STILL)?.since ?? Infinity) < STILL + LIGHTNING.over;
+/** So long before a strike nothing blinks any more, s. */
+const STILL = 0.7;
 
 /** The one whose thunder Sound and the dogs hear: a strike that nobody saw has none. */
 export const thundering = (atlas: AtlasState) => {

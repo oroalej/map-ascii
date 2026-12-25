@@ -3,10 +3,12 @@
  * knows the pointer or the map: whoever draws the frame says where the visitor's cursor is, which
  * may as well be someone they play.
  */
+import type { Quarters } from '@atlas/shared';
 import type { ClassRead, Seen } from '../in-view';
 import type { Cloudburst } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
 import type { Mud } from '../life/mud';
+import type { Noise } from '../life/noise';
 import type { CursorGust } from '../life/pointer';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
@@ -46,6 +48,8 @@ export type WildScene = {
   river?: number;
   /** How much rain from the mountain comes down them, 0-1 (life/year.ts `YearNow.rush`). */
   rush?: number | undefined;
+  /** How far the rain on the city itself has swollen them and its creeks, 0-1 (life/flood.ts `swellOf`). */
+  swell?: number | undefined;
   /**
    * How fast the river there runs in its middle, m/s: more than 0 down it, less while the tide turns it
    * round (river/tide.ts). Whatever floats goes by this, once that part has loaded; see `currentAt`.
@@ -83,11 +87,16 @@ export type WildScene = {
   year?: YearNow;
   species?: CityTrees;
   lay?: readonly [number, number] | undefined;
+  /** What kind of place each part of the city is, and how many swallows spend the night in town, 0-1. */
+  quarters?: Quarters | undefined;
+  swallows?: number | undefined;
   /** Whether birds come home to its old giants at dusk (the pack's `climate.trees.old.roosts`). */
   roosts?: boolean;
   /** The wind now, and how hard one of its gusts blows at a place (life/gusts.ts `gustOverMap`). */
   wind?: WindNow;
   gust?: (lng: number, lat: number) => number;
+  /** What has banged since the last frame (listening.ts). */
+  noises?: readonly Noise[];
   /** The share of a crowd to show (quality.ts `crowd`). */
   crowd: number;
   /** Whether the map shows a year before its own, which has an everyday life of its own (scenes/). */
@@ -161,11 +170,17 @@ export type WildSound =
   | 'lap'
   // Culms of bamboo that rub and knock together as a gust bends them (wildlife/bamboo.ts).
   | 'creak'
+  // Water in flood that breaks on the bank by somebody's feet (river/danger.ts).
+  | 'torrent'
   // A cloud of old leaves that a gust takes off the trees (wildlife/leaf-showers.ts).
   | 'shower'
   // Birds that squabble in the tree they sleep in, and that something sends up from it (wildlife/roosting.ts).
   | 'roost'
   | 'startle'
+  // Birds that a bang sends up out of a tree (wildlife/startled.ts).
+  | 'flush'
+  // Swallows that chatter in their row on the wires (wildlife/town-swallows.ts).
+  | 'wires'
   // Bees in a tree in full flower (wildlife/tree-talk.ts).
   | 'bees';
 /**

@@ -1,5 +1,6 @@
 import type { TideNow } from '@atlas/shared';
 import { asciiBox } from '../ascii';
+import { characterMeters } from '../characters';
 import type { Fields } from '../fields';
 import { feltSun } from '../life/gray-days';
 import { isHeard } from '../life/bystander';
@@ -13,7 +14,9 @@ import type { MistTrail, Wildlife } from '../wildlife';
 import type { WildScene } from '../wildlife/scene';
 import { rollingGust, showBubble } from './answers';
 import { lampsDay, sharedTime } from './day';
+import { listen } from './noises';
 import { type AtlasState, lifeActive } from './state';
+import { swollen } from './storm';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
@@ -64,6 +67,7 @@ const wildScene = (
     tiles: people.lifeInputs,
     river: year.restRiver,
     rush: year.nature.rush,
+    swell: swollen(atlas),
     moment: day.moment,
     current: watered(atlas)?.current,
     heaves: watered(atlas)?.heaves,
@@ -91,6 +95,8 @@ const wildScene = (
     ...(atlas.modules.surfaces && { species: species(atlas) }),
     lay: leavesLie(atlas),
     roosts: !!atlas.options.climate?.trees?.old?.roosts,
+    quarters: atlas.tileCache.source.quarters,
+    swallows: year.nature.swallows,
     crowd: atlas.knobs.crowd,
     past: inPast(atlas),
     quiet: !!atlas.timeline.playbill.story?.quiet,
@@ -125,7 +131,7 @@ export const withWildlife = (
       ...wildScene(atlas, all, cursor),
       wind,
       gust,
-      trees: atlas.cells.crownTiles,
+      noises: listen(atlas, agents),
     });
   for (const cues of [wild.fields?.cues, wild.water?.cues, wild.wildlife?.cues])
     for (const cue of cues ?? []) {
@@ -154,7 +160,19 @@ export const flowWater = (atlas: AtlasState) => {
   const now = watered(atlas);
   const { rush } = year.nature;
   const clock = people.lifePause.time;
-  now?.flow({ clock, moment: day.moment, rush, year: year.nature }, !lifeActive(atlas));
+  now?.flow(
+    {
+      ...{ clock, moment: day.moment, rush, swell: swollen(atlas), year: year.nature },
+      wide: characterMeters(atlas.camera),
+      mud: atlas.slopes.mud?.runs
+        ? (at) => {
+            const mud = atlas.slopes.mud!.gauge([...at], 12);
+            return () => mud(sharedTime(atlas));
+          }
+        : undefined,
+    },
+    !lifeActive(atlas),
+  );
   const tide = now?.tide ?? null;
   if (tide === wild.tideTold) return;
   // The river has a word for it as it turns round before the visitor's eyes, either way.

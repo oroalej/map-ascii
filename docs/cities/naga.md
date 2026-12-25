@@ -177,6 +177,7 @@ Bamboo along the river (2026-12-24, the owner's wish): `climate.trees.banks` put
 | Rivers | Low from about March to June, highest from November to January; tidal in the city, and never dry | [USAID basin study, 1976](https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf), for the basin's dry season (February to May) and for the Barit River upstream (low April to June, high November to January); a shallow bed, brown to grayish black, and brown water in the rains ([INECAR](https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/)); sandbars along the Bicol River ([DENR 2021](https://denr.gov.ph/?p=3966)) | The twelve levels, worked out from the year's rain, how wide the bars are and where they lie. That mud or bars stand out of the water at Naga in the dry months is inferred from a shallow, silty river: no source found says so. No gauge record was found |
 | Tides | Two high tides a day; the Naga River turns with them up to beyond the city center, and the uplands have none | The Bicol River "is affected by tides as far as upstream of Naga City": [PAGASA](https://www.pagasa.dost.gov.ph/information/flood-forecasting-and-warning-system-river-basins); twice a day in San Miguel Bay, about a meter on average: [ICLARM](https://files01.core.ac.uk/download/pdf/6515094.pdf), read in a search excerpt; high water some seven hours after the moon's highest or lowest, worked out from [tide predictions](https://www.tides.today) for Cabgan Island in the bay, 13 July 2026 (17:34) and 26 August 2026 (17:33) | How fast the rivers run and turn, how far up the Naga River they still turn, and that high water is as late here as in the bay: it surely is later, by how much no source found says. Where boats are tied, and how they swing |
 | Winged termites (gamu-gamo) | Swarm at the streetlights on evenings from April to July, most in May and June, when the rains return after the driest month | Early evening, at lit homes and streets, as the rainy season starts, and people put their lights off: [Abe V. Rotor, 2019](http://avrotor2.blogspot.com/2019/05/swarming-of-winged-termites-marks-start.html); reports of [May 14, 2024](https://interaksyon.philstar.com/trends-spotlights/2024/05/15/275529/gamu-gamo-invasion-swam-winged-termites-filipinos/) and from [Bohol, 2026](https://www.gmanetwork.com/news/topstories/regions/993556/thousands-of-winged-termites-descend-on-wake-in-bohol/story/) | On how many evenings, and all else: **no record from Naga or Bicol was found**, and Naga has no true dry season. The species is left open, and so is the Bikol name |
+| Swallows that sleep in town (`climate.swallows`) | On the wires at night from about August to May, none in June | Thousands settle on the wires at sunset in other Philippine towns: [Sto. Tomas, Davao del Norte, 2011](https://philstar.com/nation/2011/01/14/647508/barn-swallows-flock-davao), the first of them in August; [Angono, Rizal, 2021](https://mb.com.ph/2021/03/26/nightly-migration-of-thousands-of-birds-to-angono-rizal-baffles-residents). Barn swallows are winter visitors, recorded in every month but June: [IRRI](https://ricetoday.irri.org/?p=7160) | **No report of a roost in Naga was found**: the streets, the numbers and the share of each month are made up |
 
 Where to see them (the Month is in the menu under "Sky and season"):
 
@@ -873,6 +874,9 @@ For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 | --- | --- |
 | Flooded streets, full after two and a half minutes | `/naga?lat=13.62201&lng=123.18757&z=19.5` and `/naga?lat=13.61662&lng=123.19312&z=19` |
 | The same from farther out | `/naga?lat=13.62201&lng=123.18757&z=16.5` |
+| Water that runs down the street, and swirls behind poles, cars and corners, after two and a half minutes | `/naga?lat=13.62243&lng=123.18694&z=19.8` |
+| The wild river: whirlpools below Magsaysay Bridge and branches that rush by, after two minutes | `/naga?lat=13.6328&lng=123.1953&z=19` |
+| Creeks in flood, after two minutes; also in rain picked as Downpour, and how they drop afterwards | `/naga?lat=13.6170&lng=123.2017&z=18.6` and `/naga?lat=13.63015&lng=123.1978&z=19` |
 | A line that comes down and the neighborhood in the dark, at 22:00, after 30 to 60 seconds | `/naga?lat=13.62603&lng=123.18320&z=17` and `/naga?lat=13.6146&lng=123.1936&z=17` |
 | The light that comes back block by block, and the houses that cheer, at 22:00, once the repair truck is done after two to three and a half minutes | `/naga?lat=13.62603&lng=123.18320&z=17` |
 | Its arcs, smoke and ⚡ sign, at 22:00 and at 12:00 | `/naga?lat=13.62603&lng=123.18320&z=19.2` |
@@ -914,6 +918,18 @@ Researched on December 24, 2026. All pages below were opened, through a tool tha
 - Illustrative: how many do it, how fast, and through how narrow a gap.
 
 What the enforcer and the drivers say is original too, and no native speaker has checked it (`dialogue-review.md`, "Lines at a dead traffic light").
+
+## Noise and what it startles
+
+Links to look at them. Thunder needs Wind on Storm, and the first close strike comes within a minute or two.
+
+| What | Where |
+| --- | --- |
+| Car alarms after a close strike | `/naga?lat=13.6223&lng=123.1905&z=18.5` and `/naga?lat=13.6283&lng=123.1866&z=18.5` |
+| Birds that go up out of the trees, at thunder or a truck's horn | `/naga?lat=13.6245&lng=123.1859&z=19` |
+| Barking from block to block, at 22:00 with Sound on | `/naga?lat=13.61985&lng=123.18249&z=19` |
+| Swallows that stream in and swirl over the center | `/naga?lat=13.6245&lng=123.1859&z=17.5&time=dusk` |
+| Their rows on the wires | `/naga?lat=13.6239&lng=123.1857&z=19.3&time=night` |
 
 ## House fires
 

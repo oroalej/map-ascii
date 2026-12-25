@@ -650,7 +650,7 @@ it('says why the wind, life, speech, emoji and events cannot be used', async () 
   act(() => useAtlasStore.getState().setCamera({ zoom: SPEECH_ZOOM - 1 }));
   expect(bubbles()).toBe(`Zoom in to z ${SPEECH_ZOOM} for speech and emoji.`);
   click('Life');
-  expect(bubbles()).toBe('Speech, emoji and the brownout need Life on.');
+  expect(bubbles()).toBe('Speech and emoji need Life on.');
   expect(events()).toBe('Turn Life on to play one.');
   expect(button('▶ Illustrative event').disabled).toBe(true);
   click('Life');

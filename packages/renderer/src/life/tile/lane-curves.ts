@@ -3,18 +3,13 @@ import { FILLET } from '../config';
 import type { Corner, Pose } from '../curves';
 import { LANE_BEND } from '../lane-clearance';
 import type { WideTurn } from '../wide-turns';
+import { smooth } from '../../math';
 
 /** Whether a corner turns so little that a vehicle just follows the road round it. */
 export const slight = (corner: Corner) => Math.abs(corner.turn) < (FILLET.minAngle * Math.PI) / 180;
 
 /** Over how much of a corner's ends a lane's slope becomes what it is along the curve, m. */
 export const SETTLE_M = 3;
-
-/** From 0 to 1, starting and ending level. */
-export function smooth(u: number): number {
-  const at = Math.max(0, Math.min(1, u));
-  return at * at * (3 - 2 * at);
-}
 
 /** Turn a pose's nose toward the way its body goes: `slope` metres right per metre on. */
 export function turnNose(pose: Pose, slope: number) {

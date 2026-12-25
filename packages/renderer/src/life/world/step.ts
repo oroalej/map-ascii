@@ -35,6 +35,7 @@ import { seamAhead, SEAMS } from '../seams';
 import { SignalTaps } from '../signal-taps';
 import type { LifeTap } from '../tap';
 import { THUNDER } from '../thunder';
+import { barkOn, hearNoises } from './noise';
 import { type GroundAgent, type LifeEnv, type Mover, type SeamLimit, viewIn } from '../tile/actors';
 import { adopt } from '../tile/population';
 import type { TileLife } from '../tile/tile-life';
@@ -177,7 +178,8 @@ export function step(
   shine(world, acts?.light, weather?.minutes);
   world.repair.answer(acts?.repair);
   world.fire.answer(acts?.fire);
-  notice(world, acts?.heard, weather?.sunAltitude, bounds);
+  notice(world, acts?.heard, weather?.sunAltitude, bounds, weather?.minutes);
+  hearNoises(world, acts?.noises, bounds, cellMeters, zoom);
   pruneRetired(world);
   if (!world.tiles.size) {
     world.folklore.clear(true);
@@ -209,13 +211,19 @@ export function step(
       ? undefined
       : (kind: AgentKind) => bandVisibility(LIFE_ZOOM[kind], zoom) >= 1;
   if (world.thunder.comes(weather?.thunder) && bounds) {
-    if (!shows || shows('dog')) barkAtThunder(world, bounds);
+    if (!shows || shows('dog')) {
+      barkAtThunder(world, bounds);
+      const [west, south, east, north] = bounds;
+      const middle = { lng: (west + east) / 2, lat: (south + north) / 2 };
+      world.barking.rouse(middle, world.emojiClock, THUNDER.goesOn);
+    }
     if (weather?.bolt && (!shows || shows('person'))) {
       const [west, south, east, north] = bounds;
       const at = [(west + east) / 2, (south + north) / 2] as const;
       tapPeople(world, { at }, THUNDER.reach, THUNDER.people, 'scared');
     }
   }
+  barkOn(world, weather, bounds, !shows || shows('dog'));
   const env: LifeEnv = {
     inspecting: world.inspection?.owner,
     clock: world.clock,

@@ -1,3 +1,4 @@
+import type { Singing } from './crickets';
 import type { SoundingAgent, Surroundings } from '@atlas/renderer';
 import type { RuntimeLifeSounds } from '@atlas/shared';
 import { airOf, habit } from './air';
@@ -234,6 +235,10 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   knock: 0.4,
   grumble: 0.2,
   alarm: 0.08,
+  // It goes on for a while, so it stays under the street's own voices.
+  carAlarm: 0.05,
+  keyFob: 0.07,
+  howl: 0.2,
   hiss: 0.18,
   skitter: 0.2,
   // What wheels do to the holes and the leaves in the street (wild.ts `CUES`): under every voice there.
@@ -437,7 +442,10 @@ const DRIPS_A_MINUTE = 4;
 const FROGS = { dry: 0.65, day: 0.18 } as const;
 /** Of the children under a kite. */
 const KITE_KIDS_A_MINUTE = 1.2;
-/** What each place sounds like; the pump of a fire truck would only be a drone. */
+/**
+ * What each place sounds like; the pump of a fire truck would only be a drone. Water in flood is heard
+ * with the river's (`torrent` in `loops`).
+ */
 const PLACE_SOUNDS: Record<Surroundings['places'][number]['kind'], Heard | undefined> = {
   carnival: 'carnival',
   'christmas-tree': 'musicBox',
@@ -451,6 +459,7 @@ const PLACE_SOUNDS: Record<Surroundings['places'][number]['kind'], Heard | undef
   hose: 'hose',
   steam: 'steam',
   pump: undefined,
+  torrent: undefined,
 };
 
 /** Each water sounds by what holds it; the smaller, the less of the view it needs. */
@@ -679,10 +688,10 @@ const LAMPS_FROM = [16.8, 18.5] as const;
 const ROOMS_FROM = [18.3, 19.2] as const;
 /** The talk behind the walls makes room for a television right here by this much. */
 const TALK_YIELDS = 0.4;
-/** So many of the lamps with wings around them, or of the televisions, are heard at once: the nearest. */
+/** So many of the lamps with wings around them, or of the televisions, are heard at once: the loudest. */
 const AT_ONCE = 2;
 
-/** Places that sound alike, each as `loud` as that of its own, 0-1, as one: the nearest of them add up. */
+/** Places that sound alike, each as `loud` as that of its own, 0-1, as one: the loudest of them add up. */
 function together(
   s: Surroundings,
   name: LoopName,
@@ -694,7 +703,7 @@ function together(
       const near = closeness(from, carryOf(name));
       return { near, pan: from.pan, power: (loud * fade(near)) ** 2 };
     })
-    .sort((a, b) => b.near - a.near)
+    .sort((a, b) => b.power - a.power || b.near - a.near)
     .slice(0, AT_ONCE);
   const power = heard.reduce((sum, site) => sum + site.power, 0);
   const pan = power && heard.reduce((sum, site) => sum + site.pan * site.power, 0) / power;
@@ -718,6 +727,8 @@ const SLOPES = { zooms: [13.5, 16], level: 0.45, near: 0.6, takes: [2, 1], turn:
  * how fast it runs as it begins to rise and at its highest.
  */
 const SPATE = { zooms: [14, 17.5], inView: 0.5, lapping: 0.4, rate: [0.88, 1] } as const;
+/** The zooms over which a creek or a street in flood comes in: they are small beside it. */
+const RUSHING = [16, 18.8] as const;
 /**
  * A waterfall (mountain/falls.ts): how loud its little water is, from a trickle to all that a month
  * brings; from where to where the roar takes over; and how much faster than a creek and a river both run.
@@ -734,7 +745,8 @@ const loudness = (power: number) => Math.sqrt(power / (power + 1.3));
 
 /**
  * How loud each loop plays now, `seconds` into the sound; the ones left out are silent. `hush` is the
- * share of the frogs that the cursor has hushed (wild.ts), and `pitches` how the ones that go past
+ * share of the frogs that the cursor has hushed (wild.ts), `singing` how many crickets nobody has
+ * silenced (crickets.ts), and `pitches` how the ones that go past
  * sound for it, by who they are (passing.ts).
  */
 export function loopLevels(
@@ -743,6 +755,7 @@ export function loopLevels(
   heard = crowds(s, local),
   seconds = 0,
   hush = s.frogs.hush,
+  singing: Singing = { level: 1, pan: 0 },
   pitches: ReadonlyMap<number, number> = new Map(),
 ): Map<LoopName, Level> {
   const out = new Map<LoopName, Level>();
@@ -938,6 +951,17 @@ export function loopLevels(
     const level = Math.sqrt(rise) * ramp(...SPATE.zooms, s.zoom) * close;
     set('torrent', level, bank.pan, 0.3 + 0.7 * close, slow + (fast - slow) * rise);
   }
+  // Of creeks and streets in flood and of the river only the loudest is heard.
+  const rushing = together(
+    s,
+    'torrent',
+    s.places.flatMap(({ kind, lng, lat, force = 1 }) =>
+      kind === 'torrent' ? [{ at: [lng, lat] as const, loud: force }] : [],
+    ),
+  );
+  const rush = rushing.level * ramp(...RUSHING, s.zoom);
+  if (LOOP_GAIN.torrent * rush > (out.get('torrent')?.gain ?? 0))
+    set('torrent', rush, rushing.pan, 0.3 + 0.7 * rushing.near);
   // A waterfall trickles like a small creek, and thunders like a river in spate, only brighter.
   if (s.falls.near > 0) {
     const { near, flow } = s.falls;
@@ -962,7 +986,11 @@ export function loopLevels(
     const talk = name === 'homes' ? 1 - TALK_YIELDS * watching : 1;
     set(name, level * talk * (1 - event), pan, near, undefined, turn);
   }
-  set('crickets', night * dry * ramp(15, 18, s.zoom) * Math.sqrt(green + 0.05));
+  set(
+    'crickets',
+    night * dry * ramp(15, 18, s.zoom) * Math.sqrt(green + 0.05) * singing.level,
+    singing.pan,
+  );
   // Rain brings them out, for as long as the ground is wet, and a few of them by day.
   const damp = ramp(0.05, 0.5, s.wet);
   const calling = night * (FROGS.dry + (1 - FROGS.dry) * damp) + (1 - night) * FROGS.day * damp;

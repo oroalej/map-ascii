@@ -232,6 +232,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
               picture.programs.fireworks.shells,
               picture.programs.fireworks.display.flights,
               canvas.width,
+              canvas.height,
             )
           : [],
       faults:
@@ -260,7 +261,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
         ...(mains.power?.running() ?? []),
         ...(storm.sights?.places ?? []),
         // The water runs with Life's clock.
-        ...((lifeActive(atlas) && watered(atlas)?.eddies) || []),
+        ...((lifeActive(atlas) && watered(atlas)?.places) || []),
         ...(fire.fireSight?.places ?? []),
       ],
       cover: reads.classShares,
@@ -271,6 +272,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       ringing: answers.bells?.ringing,
       trainHorns:
         (lifeActive(atlas) && !timeline.playbill.story?.quiet && people.drawnLife?.horns) || [],
+      dogs: (lifeActive(atlas) && !timeline.playbill.story?.quiet && people.drawnLife?.dogs) || [],
       past: inPast(atlas),
       dark: isDark(atlas),
       shops: density(
