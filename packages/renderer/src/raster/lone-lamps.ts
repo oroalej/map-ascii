@@ -9,6 +9,8 @@
 import { DEFAULT_ROAD_WIDTH_M } from '@atlas/shared';
 import { LampState } from '../life/lights';
 import { sample } from '../life/random';
+import { dist } from '../math';
+import { onSegment } from './road-lines';
 import { insidePolygon, type TilePoint } from './tile-space';
 
 export const LONE = {
@@ -52,13 +54,7 @@ export type LoneLampInput = {
 };
 
 const near = (p: TilePoint, line: readonly TilePoint[], reach: number) =>
-  line.some((b, i) => {
-    const a = line[i - 1] ?? b;
-    const [dx, dy] = [b.x - a.x, b.y - a.y];
-    const long = dx * dx + dy * dy;
-    const t = long ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / long)) : 0;
-    return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y) < reach;
-  });
+  line.some((b, i) => onSegment(p, line[i - 1] ?? b, b).off < reach);
 
 /** Whether a place is in the box round these points, or so far beside it: that alone rules out most. */
 const boxed = (points: readonly TilePoint[], reach: number) => {
@@ -166,7 +162,7 @@ export function placeLoneLamps(
   const kept: TilePoint[] = [];
   const out: number[] = [];
   for (const { p, lamp } of found.sort((a, b) => a.first - b.first)) {
-    if (kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < LONE.own * m) || !free(p)) continue;
+    if (kept.some((k) => dist(k, p) < LONE.own * m) || !free(p)) continue;
     kept.push(p);
     // One beyond the edge is the next tile's, but keeps others off all the same.
     if (p.x >= 0 && p.y >= 0 && p.x < extent && p.y < extent) out.push(...lamp);
