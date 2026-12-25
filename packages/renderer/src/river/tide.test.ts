@@ -42,6 +42,11 @@ describe('how fast a river runs', () => {
     expect(speedOf({ level: 1 }, 0)).toBeGreaterThan(speedOf({ level: -1 }, 0));
     expect(speedOf({ rush: 1 }, 0)).toBeCloseTo(4 * RUNS.river);
   });
+  it('runs faster still with the city’s own rain in it, which no tide turns back', () => {
+    expect(speedOf({ swell: 1 }, 0)).toBeGreaterThan(3 * RUNS.river);
+    expect(speedOf({ rush: 1, swell: 1 }, 0)).toBeGreaterThan(speedOf({ rush: 1 }, 0));
+    expect(speedOf({ swell: 1, tide: flood }, 1)).toBeGreaterThan(1);
+  });
   it('turns round as the tide comes in, slows at high water and is fastest as it goes out', () => {
     for (const level of [-1, 0, 1]) {
       expect(speedOf({ level, tide: flood }, 1)).toBeLessThan(-0.1);

@@ -178,7 +178,7 @@ export function step(
   shine(world, acts?.light, weather?.minutes);
   world.repair.answer(acts?.repair);
   world.fire.answer(acts?.fire);
-  notice(world, acts?.heard, weather?.sunAltitude, bounds);
+  notice(world, acts?.heard, weather?.sunAltitude, bounds, weather?.minutes);
   hearNoises(world, acts?.noises, bounds, cellMeters, zoom);
   pruneRetired(world);
   if (!world.tiles.size) {

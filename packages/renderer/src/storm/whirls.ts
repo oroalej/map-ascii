@@ -141,7 +141,7 @@ export function whirlArt(
 const fraction = (n: number) => n - Math.floor(n);
 
 /** What floats round in it. */
-const LEAVES = [
+export const WHIRL_LEAVES = [
   ['%', 0x86b83a],
   ['*', 0xc99a35],
   ["'", 0xa7c653],
@@ -177,7 +177,7 @@ export function drawLeaf(pen: Pen, seed: number, force: number, time: number, i:
   if (i && cols < 2.5) return;
   const at = time / sinks + (i + sample(seed, i, 514)) / leaves;
   const [one, gone] = [Math.floor(at) * leaves + i, at % 1];
-  const [glyph, color] = LEAVES[Math.floor(sample(seed, one, 515) * LEAVES.length)]!;
+  const [glyph, color] = WHIRL_LEAVES[Math.floor(sample(seed, one, 515) * WHIRL_LEAVES.length)]!;
   const far = from * (1 - gone) ** 0.8;
   // Down the drain with it, which it never hides.
   if (far * Math.min(cols, 1.7 * rows) < 1.3) return;

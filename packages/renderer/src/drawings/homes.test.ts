@@ -158,6 +158,30 @@ describe('the homes', () => {
   it('have no lamp on by day, whoever is home', () => {
     expect(countAt(20 * 60, { daylight: 1 })).toBe(0);
   });
+  it('are left alone by day until somebody comes home or it gets dark', () => {
+    const homes = new Homes(evening),
+      tiles = street(SEEDS.slice(0, 20));
+    let asked = 0;
+    const { mesh } = tiles[0]!,
+      records = mesh.homes!;
+    Object.defineProperty(records, 'length', { get: () => (asked++, 20 * 4) });
+    let now = 0;
+    const tell = (over: Partial<HomesScene>) => {
+      asked = 0;
+      homes.update(scene({ tiles, still: false, minutes: 13 * 60, daylight: 1, now: (now += 1000), ...over })); // prettier-ignore
+      return asked > 0;
+    };
+    // Once to tell them, once more to see that nothing goes on changing.
+    expect([1, 2, 3, 4].map(() => tell({}))).toEqual([true, true, false, false]);
+    homes.arrive(3, now);
+    expect(tell({})).toBe(true);
+    expect(homes.lit(3)).toBe(true);
+    for (let i = 0; i < 20; i++) tell({ now: (now += 60_000) });
+    expect(homes.lit(3)).toBe(false);
+    expect(tell({})).toBe(false);
+    expect(tell({ minutes: 20 * 60, daylight: 0 })).toBe(true);
+    expect(lit(homes, 20)).toContain(true);
+  });
   it('tell the shader their rooms, a number of their own, the television and their roof', () => {
     const homes = new Homes(evening);
     homes.update(scene({ minutes: 20.5 * 60 }));
