@@ -25,7 +25,6 @@ import {
   type ClimateConfig,
   MAX_LOWLANDS,
   type OldTrees,
-  type TreesConfig,
   type TreeSpecies,
   MOST_TREE_SPECIES,
   OLD_TREE_LOOKS,
