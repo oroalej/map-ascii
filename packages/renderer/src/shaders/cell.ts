@@ -11,6 +11,7 @@
 import { MOST_TREE_SPECIES } from '@atlas/shared';
 import {
   classId,
+  CREEK_BAND,
   Flags,
   MAX_CLASSES,
   TIER_STEP,
@@ -178,7 +179,9 @@ void main() {
   // A river's banks: as much of their strips as it has drawn back, or risen over them.
   if (v_river == ${RiverPart.bed} && v_surface.x > -u_river) discard;
   if (v_river == ${RiverPart.flood} && v_surface.x > u_flood) discard;
-  o_class = vec4(v_meta.x / 255.0, v_river == 0 ? 0.0 : 1.0, 0.0, 1.0);
+  // Of water, whether it is a river's; of woods, whether they are the band along a creek.
+  bool told = v_river != 0 || (v_meta.x == ${float(classId('trees'))} && v_meta.w == ${float(CREEK_BAND)});
+  o_class = vec4(v_meta.x / 255.0, told ? 1.0 : 0.0, 0.0, 1.0);
   // Where on a pitched roof this is (glyphs/roofs.ts): what the roofs are drawn from.
   float roof = 0.0;
   if ((int(v_meta.z + 0.5) & ${Flags.ridged}) != 0) {

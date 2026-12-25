@@ -1,4 +1,5 @@
 import type { CameraState } from '@atlas/shared';
+import { skyMeters } from '../life/sky';
 import { asciiBox } from '../ascii';
 import { viewportFor } from '../camera';
 import { cellStep, detailZoom, stepCell } from '../density';
@@ -121,6 +122,7 @@ export const groundFrame = (
     cellMeters: [cellDev(atlas).w * perPx, cellDev(atlas).h * perPx],
     attachments: [atlas.gl.COLOR_ATTACHMENT0, atlas.gl.COLOR_ATTACHMENT2],
     featureAt: (index) => atlas.source.feature(index) ?? null,
+    meters: skyMeters(atlas.sky, at),
     flooded: flooding(atlas) ? atlas.storm.waters!.depth(...at) : 0,
   };
 };

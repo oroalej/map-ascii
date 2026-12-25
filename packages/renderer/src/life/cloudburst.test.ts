@@ -60,3 +60,20 @@ it('gives the drawings their places in canvas px, and nothing at all without any
   expect('u_rain' in some && some.u_rain).toBeLessThan(0.001);
   expect(uniforms(bursts, 0.6)).toMatchObject({ u_rain: 0.6, u_wet: 0.3 });
 });
+
+it('hides the city’s rain from the drawings while its edge still sweeps over, but has them look for it', () => {
+  const front = { at: [10, 20], way: [1, 0], far: 5, speed: 20, age: 1, rain: 0.9, damp: 0.2 };
+  const uniforms = showerUniforms({
+    weather: { rain: 0.9, wet: 0.3, wind: null, bursts: [], front },
+    placement: { toCell: (lng: number, lat: number) => [lng, lat] },
+    view: { cellDev: { w: 7, h: 11 } },
+    grid: { shiftX: 3, shiftY: 4 },
+    metersPerPx: 0.1,
+  } as unknown as DrawingFrame) as Record<string, unknown>;
+  expect(uniforms['u_rain']).toBeGreaterThan(0);
+  expect(uniforms['u_rain']).toBeLessThan(0.001);
+  // Five meters on from its place, 50 px to the east, and going that way.
+  expect(uniforms['u_front']).toEqual([117, 216, 1, 0]);
+  // It still is as wet before it as the last rain has left it.
+  expect(uniforms['u_fronted']).toEqual([0.9, 0.3, expect.closeTo(70), 0.2]);
+});

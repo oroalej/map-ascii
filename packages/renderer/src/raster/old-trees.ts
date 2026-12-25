@@ -34,7 +34,11 @@ export const GIANTS = {
 export type Giant = { index: number; kind: number; radius: number; high: number };
 
 /** How far a place is from a house's wall, tile units, but no more than `far`; 0 inside of it. */
-function toHouse(p: TilePoint, rings: readonly (readonly TilePoint[])[], far: number): number {
+export function toHouse(
+  p: TilePoint,
+  rings: readonly (readonly TilePoint[])[],
+  far: number,
+): number {
   let most = far;
   for (const ring of rings)
     for (let i = 0; i < ring.length; i++) {

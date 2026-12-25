@@ -96,7 +96,7 @@ export function touched(pen: Pen, over: boolean) {
     pen.mingles = !!touch.mingles;
     pen.anchor = undefined;
     const lie = () => {
-      pen.flags = on;
+      pen.flags = touch.fore ? on | Flag.fore : on;
       pen.glides = slides;
       pen.standing = !over && !slides;
       pen.flat = pen.standing && pen.below;

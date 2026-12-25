@@ -24,15 +24,14 @@ import { lightWay } from './sunlight';
  * CSS px. A power of two, so that the lattice closes where the meters wrap (life/sky.ts).
  */
 const WOODS = { apart: 8, least: 15 } as const;
-const WOODED = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
-  Number(id === classId('trees') || id === classId('shrubs')),
-);
 
 /** Bushes keep to open ground, a plot of `apart` m each, coming in as a meter gets this many CSS px. */
 export const BUSHES = { apart: 4, from: [7, 11] } as const;
 export const OPEN = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
   Number(id === 0 || ['grass', 'park', 'planting'].some((name) => id === classId(name))),
 );
+/** Bushes come up there, and on the floor of a wood too. */
+export const BUSHY = OPEN.map((open, id) => (id === classId('trees') ? 1 : open));
 /** Where petals lie: on all ground that is not water. A roof is no ground (`crownOver`). */
 const FLOORS: readonly number[] = [
   Stuff.earth,
@@ -144,11 +143,10 @@ export function treeStands(
     { first, size }: ReturnType<typeof lattice>,
     u_apart: number,
     u_come: number,
-    u_wooded: Int32Array,
   ) => {
     setChangedUniforms(
       program,
-      { u_grow, u_lattice: [...first, size[0]], u_apart, u_come, u_wooded },
+      { u_grow, u_lattice: [...first, size[0]], u_apart, u_come },
       programs.fullUniforms,
     );
     gl.bindVertexArray(programs.emptyVao);
@@ -172,13 +170,16 @@ export function treeStands(
     low() {
       if (come <= 0) return;
       const plots = lattice(origin, step, cells, BUSHES.apart);
-      scatter(Grow.bushes, plots, BUSHES.apart, come, OPEN);
-      if (come > 0.5) records(Grow.walls, 'walls');
+      setChangedUniforms(program, { u_wooded: BUSHY }, programs.fullUniforms);
+      scatter(Grow.bushes, plots, BUSHES.apart, come);
+      if (come <= 0.5) return;
+      setChangedUniforms(program, { u_wooded: OPEN }, programs.fullUniforms);
+      records(Grow.walls, 'walls');
     },
     woods() {
       if (![...layers.region, ...layers.tiles].some(({ mesh }) => mesh.woods)) return;
       const woods = woodsLattice(origin, step, cells, perMeter, view.dpr);
-      scatter(Grow.woods, woods, woods.apart, woods.come, WOODED);
+      scatter(Grow.woods, woods, woods.apart, woods.come);
     },
   };
 }

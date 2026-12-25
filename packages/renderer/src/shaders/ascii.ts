@@ -11,7 +11,7 @@
  * While it rains, `dropsFragment` first works out what of the rain is in each character.
  */
 import { FAR, LINES, RAMPS, Stuff } from '../characters';
-import { MAX_CLASSES } from '../classes';
+import { classId, MAX_CLASSES } from '../classes';
 import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
 import { SUB } from '../glyphs/select';
@@ -20,8 +20,11 @@ import { LampState } from '../life/lights';
 import { moonlitGlsl } from '../life/moon';
 import { patchGlsl } from '../life/patches';
 import { muddyGlsl, siltGlsl } from '../life/river-look';
-import { dropsGlsl, SHEET, type Drops } from '../life/drops';
+import { dropsGlsl, leaningDropsGlsl, LOW, SHEET, type Drops } from '../life/drops';
+import { FRONT, frontGlsl } from '../life/rain-front';
+import { SPLASHES } from '../life/splashes';
 import { skyNoiseGlsl } from '../life/sky';
+import { woodsGlsl } from '../life/woods';
 import { strawGlsl, TURN } from '../life/year';
 import { float } from './float';
 import { cellHashGlsl } from './hash';
@@ -98,6 +101,9 @@ const HEAVIER = PRINTED.map((letter) =>
   LETTERS.indexOf((BEAM.heavier as Partial<Record<string, string>>)[letter] ?? letter),
 );
 
+/** How bright a drop is that falls far below the eye, on a map that leans. */
+const FAR_BELOW = 0.6;
+
 /** `overRain(glyph)`: the same character, but one that no drop of the rain hides, if there is one. */
 export const overRainGlsl = /* glsl */ `
 const int OVER_RAIN[${LETTERS.length}] = int[${LETTERS.length}](${LETTERS.map((letter, i) => {
@@ -114,7 +120,18 @@ export const dropUniforms = ({ turn, step, splash, long, along, far, stroke, lan
   u_dropGlyphs: [LETTERS.indexOf(stroke), LETTERS.indexOf(lands)],
 });
 
+/** And `leaningDropsGlsl`. */
+export const leaningUniforms = ({ leans }: Drops) => ({
+  u_eye: leans ? [...leans.middle, leans.each] : [0, 0, 0],
+  u_blown: leans?.blown ?? [0, 0],
+  u_slants: [...'-\\|/'].map((letter) => LETTERS.indexOf(letter)),
+  u_dots: !!leans?.falls,
+});
+
 const ints = (list: readonly number[]) => `int[${list.length}](${list.join(', ')})`;
+
+/** The trees along the creeks, darker than any other green. */
+const CREEK_GREEN = [0.16, 0.78, 0.4] as const;
 
 export const pickFragment = /* glsl */ `#version 300 es
 precision highp float;
@@ -131,6 +148,7 @@ uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform float u_far;           // 0-1: how far houses and lanes have shrunk to a character or two
 uniform float u_wide;          // 0-1: how far lanes have shrunk to less than one
+uniform bool u_creeks;         // the city has bands of trees along its creeks
 uniform bool u_lined;          // streets are lines of their own (drawings/streets.ts)
 uniform bool u_focus;          // the legend has something in focus: the scene is opaque only there
 uniform vec3 u_accent;
@@ -143,7 +161,7 @@ uniform vec2 u_meterStep;
 uniform float u_weeds;         // 0-1: how late the weeds on open ground may dry and be straw by now
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 out vec4 o_pick;               // color, and which character
-${cellHashGlsl}${moonlitGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${siltGlsl}${muddyGlsl}// Streets and lanes run into each other without a line between them.
+${cellHashGlsl}${moonlitGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${woodsGlsl}${siltGlsl}${muddyGlsl}// Streets and lanes run into each other without a line between them.
 int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
 vec4 cellAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
@@ -175,25 +193,43 @@ void main() {
     weight += w;
   }
   vec2 mid = corner + 0.5 * u_box;
-  int stuff = stuffAt(mid);
-  // From afar a street is thinner than a character: one that crosses the box anywhere has it.
-  if (u_far > ${FAR.from} && !u_lined)
+  vec2 own_ = cellAt(mid).rg;
+  int stuff = u_stuff[int(own_.r * 255.0 + 0.5)];
+  // From afar a street is thinner than a character: one that crosses the box anywhere has it. So are
+  // the trees along a creek, which tell it from here: they have what is open ground otherwise.
+  bool open = stuff == ${Stuff.earth} || stuff == ${Stuff.grass} || stuff == ${Stuff.crop};
+  int was = stuff;
+  vec2 creek = vec2(0.0);
+  if (u_far > ${FAR.from} && (!u_lined || (u_creeks && open)))
     for (int i = 0; i < 6; i++) {
-      int found = stuffAt(corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0));
+      vec2 there = cellAt(corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0)).rg;
+      int class_ = int(there.r * 255.0 + 0.5), found = u_stuff[class_];
+      if (there.g > 0.5 && class_ == ${classId('trees')}) creek = there;
+      if (u_lined) continue;
       if (found == ${Stuff.road} || (found == ${Stuff.lane} && stuff != ${Stuff.road} && u_wide < 0.5)) stuff = found;
     }
+  if (open && stuff == was && creek.r > 0.0) { own_ = creek; stuff = ${Stuff.tree}; }
   // Farther still, a character is a whole block: its houses, not the lanes between them.
   if (stuff == ${Stuff.lane} && u_wide >= 0.5) stuff = ${Stuff.roof};
   ivec2 site = (u_base + slot) & 4095;
   uint hash = cellHash(site);
   // Dry grass, in its patches. Of the weeds on open ground only the dry ones show from here, and none
   // where it is no more than a gap between houses.
-  int cls = classAt(mid);
-  bool lawn = stuff == ${Stuff.grass} && u_straw > 0.0, weeds = stuff == ${Stuff.earth} && cls == 0 && u_weeds > 0.0;
-  if (lawn || weeds) {
+  int cls = int(own_.r * 255.0 + 0.5);
+  bool wood = stuff == ${Stuff.tree} && cls == ${classId('trees')}, band = wood && own_.g > 0.5, lawn = stuff == ${Stuff.grass} && u_straw > 0.0, weeds = stuff == ${Stuff.earth} && cls == 0 && u_weeds > 0.0;
+  float stands = 1.0, thick = 1.0;
+  if (lawn || weeds || wood) {
     vec2 x = vec2(2.0 * u_box.x, 0.0), y = vec2(0.0, 1.3 * u_box.y);
     ivec4 beside = ivec4(stuffAt(mid + x), stuffAt(mid - x), stuffAt(mid + y), stuffAt(mid - y));
-    float late = driesAt(u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep), own = 0.1 + 0.8 * float(hash >> 16u & 255u) / 255.0;
+    vec2 meters = u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep;
+    if (wood) {
+      // Its trees stand dense and thin, and are fewer at its edge.
+      ivec4 out_ = ivec4(notEqual(beside, ivec4(${Stuff.tree})));
+      thick = woodsAt(meters);
+      stands = band ? 1.0 : woodsStand(thick);
+      if (!band && float(hash >> 8u & 255u) / 255.0 < 0.18 * float(out_.x + out_.y + out_.z + out_.w)) stands *= 0.3;
+    }
+    float late = lawn || weeds ? driesAt(meters) : 1.0, own = 0.1 + 0.8 * float(hash >> 16u & 255u) / 255.0;
     // Water keeps its banks green.
     float dries = driesHow(cls) * (any(equal(beside, ivec4(${Stuff.water}))) ? 0.5 : 1.0);
     weeds = weeds && beside == ivec4(${Stuff.earth}) && late + ${float(TURN)} * own < u_weeds;
@@ -221,6 +257,9 @@ void main() {
   if (here == ${Stuff.roof}) light = mix(light, 0.3 + 0.55 * light, u_far);
   if (here == ${Stuff.earth}) light *= 1.0 - 0.2 * u_far;
   if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
+  float afar = min(2.0 * u_far, 1.0);
+  if (wood) light = max(light, (band ? 0.7 : 0.5) * afar);
+  if (wood) light *= mix(0.4, 0.8, stands) + 0.4 * thick;
   if (here == ${Stuff.straw}) light = clamp(1.3 * light, 0.75 * u_far, 1.0);
   if (weeds) light *= 0.75;
   if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
@@ -286,6 +325,7 @@ void main() {
     if (mud.r > 0.0) tint = vec4(mudInk(mud), 0.95);
     else if (silty(site, u_riverTone.a)) tint = vec4(u_riverTone.rgb, 0.85);
   }
+  if (band) tint = vec4(${CREEK_GREEN.join(', ')}, 0.75 * afar);
   hue = mix(hue, tint.rgb, tint.a);
   // Only a firework's sparks leave the scene see-through, the less the more they have burnt out.
   if (u_focus) {
@@ -306,7 +346,7 @@ void main() {
 
 /**
  * The rain in each character: how deep in a sheet it is (red), the letter of the drop in it after 0 for
- * none (green), and how much lamps shine on that (blue). All three are the same all over a character,
+ * none, and `LOW` more for one far below (green), and how much lamps shine on that (blue). All three are the same all over a character,
  * so they are worked out here once, not in the print for each of its pixels.
  */
 export const dropsFragment = /* glsl */ `#version 300 es
@@ -325,7 +365,7 @@ uniform sampler2D u_beams;     // how strongly headlights light each character (
 uniform float u_beamed;        // 1 while there are any
 uniform sampler2D u_picks;     // the map's characters
 out vec4 o_rain;
-${cellHashGlsl}${skyNoiseGlsl}${dropsGlsl}
+${cellHashGlsl}${skyNoiseGlsl}${dropsGlsl}${leaningDropsGlsl}${frontGlsl}
 // How much lamps and headlights shine on what falls through this character, 0-1.
 float shineAt(ivec2 slot) {
   vec2 cells = ((vec2(slot) + 0.5) * u_box - u_offset + u_shift) / u_cell;
@@ -335,8 +375,14 @@ float shineAt(ivec2 slot) {
 }
 void main() {
   ivec2 slot = ivec2(gl_FragCoord.xy);
-  float deep = sheetAt(slot), shine = 0.0;
-  int drop = dropOn(slot, deep);
+  // Where its edge hasn't come yet it is dry, and right behind that only splashes are seen.
+  float here = u_fronted.x > 0.0 ? clamp(behindFront((vec2(slot) + 0.5) * u_box - u_offset) / u_fronted.z - ${float(SPLASHES.before / FRONT.pours)}, 0.0, 1.0) : 1.0;
+  float deep = here * sheetAt(slot), shine = 0.0, dense = here * (u_dense.x + u_dense.y * deep);
+  int drop = u_eye.z > 0.0 ? leaningDropIn(slot, dense) : dropIn(slot, dense), low = 0;
+  if (drop >= ${LOW}) {
+    drop -= ${LOW};
+    low = ${LOW};
+  }
   // It is lost in water that rushes and foams.
   if (int(texelFetch(u_picks, slot, 0).a * 255.0 + 0.5) >= ${128 + LETTERS.length}) drop = -1;
   if (drop >= 0 && u_shines.x > 0.0) {
@@ -345,7 +391,7 @@ void main() {
     uint spark = cellHash(((u_base + slot) & 4095).yx) % ${GLINT.among}u;
     if (shine > ${float(GLINT.from)} && spark < 3u) drop = ${ints(GLINT.sparks.map((spark) => LETTERS.indexOf(spark)))}[spark];
   }
-  o_rain = vec4(deep, float(drop + 1) / 255.0, shine, 1.0);
+  o_rain = vec4(deep, float(drop + 1 + low) / 255.0, shine, 1.0);
 }
 `;
 
@@ -412,11 +458,12 @@ const int HEAVIER[${HEAVIER.length}] = ${ints(HEAVIER)};
 int heavier(int glyph, vec3 color, float lit) {
   return lit > 0.5 && peakOf(color) > 0.0 ? (glyph & 128) | HEAVIER[glyph & 127] : glyph;
 }
-// A character's color in lightning: a pale blue, the brighter the brighter it is itself. The paper and
-// the names stay as they are, so the screen as a whole hardly brightens.
+// A character's color in lightning: a pale blue, the brighter the brighter it is itself, and only what
+// is white, as a bolt and its light on the water, stays so. The paper and the names stay as they are, so the screen as a whole
+// hardly brightens.
 vec3 flashed(vec3 color) {
-  float peak = peakOf(color);
-  return mix(color, vec3(${LIGHTNING.color.map(float).join(', ')}) * mix(${float(LIGHTNING.ink)}, 1.0, peak), u_flash);
+  float peak = peakOf(color), white = smoothstep(0.75, 1.0, min(color.r, min(color.g, color.b)));
+  return mix(color, vec3(${LIGHTNING.color.map(float).join(', ')}) * mix(${float(LIGHTNING.ink)}, 1.0, peak), u_flash * (1.0 - white));
 }
 `;
 
@@ -468,11 +515,13 @@ void main() {
     vec4 rain = texelFetch(u_drops, at / box, 0);
     // Less is seen through a sheet of the rain. Its drops come down in front of everything but those who glide.
     pick.rgb *= 1.0 - ${float(SHEET.dim)} * rain.r;
-    int drop = int(rain.g * 255.0 + 0.5) - 1;
+    int code = int(rain.g * 255.0 + 0.5), drop = (code & ${LOW - 1}) - 1;
     if (drop >= 0 && !theirs) {
       // In the dark it only shows where a lamp or a headlight shines on it.
       float shone = peakOf(textureLod(u_scene, vec2(screen.x, u_size.y * ${SCENE}.0 - screen.y) / (u_size * ${SCENE}.0), 4.0).rgb);
-      vec3 color = u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark);
+      vec3 color = u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark) * (code >= ${LOW} ? ${float(FAR_BELOW)} : 1.0);
+      // In a flash they are paler than what is wet under them.
+      color *= 1.0 - 0.6 * u_flash;
       glyph = drop;
       pick.rgb = relit(mix(color, vec3(${GLINT.color.map(float).join(', ')}), rain.b), lit);
     }

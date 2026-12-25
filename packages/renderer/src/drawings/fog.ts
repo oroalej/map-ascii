@@ -5,6 +5,7 @@
  */
 import { characterMeters, isFar } from '../characters';
 import { setChangedUniforms } from '../gpu';
+import { fogLight } from '../life/fog-light';
 import { fogFrom, mistUniforms } from '../life/mist';
 import { STREET_BANKS, streetLow } from '../life/street-fog';
 import { optionalProgram } from '../optional-programs';
@@ -35,6 +36,7 @@ export const drawFog: Drawing = (gl, programs, targets, frame) => {
       ...mistUniforms(
         { mist, mistOffset: weather.fogOffset, mistTrail: weather.mistTrail },
         daylight,
+        fogLight(frame),
       ),
       u_fixtures: targets.fixtureTex,
       u_decked: !!frame.decked,

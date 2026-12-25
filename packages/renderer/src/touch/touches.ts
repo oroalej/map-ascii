@@ -79,6 +79,8 @@ export type Touch = {
    * characters does so by itself.
    */
   glides?: boolean | 'apart';
+  /** It is up in the air, so near the eye that the rain comes down behind it. */
+  fore?: boolean;
   /** It lies under whoever moves, boats too, where the rest of its layer goes over them. */
   under?: boolean;
   /** One that glides among others like it, over and under them: each stays whole where two of them meet. */
@@ -97,6 +99,8 @@ export type TouchScene = {
   past: boolean;
   /** How dry the grass is there. */
   straw?: Dryness;
+  /** The share of the floor of the woods under dry leaves, 0-1 (life/woods.ts). */
+  fallen?: number;
   /** A click on it opens its facts. */
   factual: (feature: FeatureInfo) => boolean;
   /** It is one of the city's churches with a bell. */
@@ -119,7 +123,9 @@ export type TouchScene = {
 
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
-  | { kind: 'flood' | 'bed' | 'grass' }
+  | { kind: 'flood' | 'bed' }
+  /** `leaves`: how much of what was brushed is dry leaves on the floor of a wood, 0-1. */
+  | { kind: 'grass'; leaves?: number }
   /** `muddy`: a river brown with the mountain's soil. */
   | { kind: 'water'; muddy?: boolean }
   /**
