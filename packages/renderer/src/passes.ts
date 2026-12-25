@@ -113,6 +113,7 @@ import type { TrailPoint } from './life/mist';
 import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
+import type { LotsNow } from './life/empty-lots';
 import type { YearNow } from './life/year';
 import type { Shed } from './storm/carpet';
 import type { Theme } from './theme';
@@ -1083,6 +1084,8 @@ export type Weather = {
   washed?: readonly Washed[];
   /** What tires have brought from the dirt roads onto the pavement (wildlife/mud-tracks.ts). */
   mud?: MudView | undefined;
+  /** What the empty lots go by, besides the year (life/lots.ts); not set in a past year. */
+  lots?: LotsNow | undefined;
   /** Water depth, sun glints and wakes (quality.ts `waterDetail`). */
   waterFeatures?: boolean;
   /** The sun's glitter on water, 0–1 (life/sun.ts `sunGlint`); zero without `waterFeatures`. */

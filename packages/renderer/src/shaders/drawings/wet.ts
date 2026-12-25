@@ -15,20 +15,25 @@ import { shelterGlsl } from './shelter';
 export const waterGlsl = /* glsl */ `
 ${puddleGlsl}${dampGlsl}${showerGlsl}${shelterGlsl}${dirtWaterGlsl}
 // Where waterAt was asked last: how hard it rains and how wet the streets are there, 0-1; whether
-// there would be a film if no tires had dried it, 1 or 0; and how much of the rain has reached it.
-float raining = 0.0, soaking = 0.0, untracked = 0.0, open = 1.0;
+// there would be a film if no tires had dried it, 1 or 0; and how much of the rain has reached it;
+// and how much wetter it still is than in the sun.
+float raining = 0.0, soaking = 0.0, untracked = 0.0, open = 1.0, shaded = 0.0;
 // How deep a puddle stands on paved ground here, none from 0 down, and whether there is a film of
 // water at least, 1 or 0; d px inside a street (0 or less beside it).
 vec2 waterAt(vec2 at, vec2 meters, float d) {
   float soaked = soakedAt(at), size = u_box.x / u_perMeter;
   raining = max(u_rain, showerAt(at));
   soaking = max(u_wet, soaked);
-  untracked = 0.0;
+  untracked = shaded = 0.0;
   if (soaking <= 0.001) return vec2(-1.0, 0.0);
   open = openAt(at);
   raining *= open;
   if (open <= 0.0) return vec2(-1.0, 0.0);
-  float wet = soaking * open;
+  // Out of the sun it dries last; but it gets wet no sooner there.
+  float wet = soaking * open, deep = raining < 0.2 ? shadeAt(at) * (1.0 - 5.0 * raining) : 0.0;
+  shaded = wet;
+  wet = shadedWet(wet, deep);
+  shaded = wet - shaded;
   float hollow = hollowAt(meters);
   // Under a little cloud it stands higher, or a round between two hollows would stay dry; and there
   // is less where a street is a band, which puddles would cut to pieces.

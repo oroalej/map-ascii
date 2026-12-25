@@ -43,6 +43,24 @@ const LIE = {
 /** What a vehicle does to them: how many it takes along, and how many land beside its way, 0-1. */
 const WAKE = { gone: 0.94, thrown: 0.3 } as const;
 
+/** How much a tree has shed that still lies there, 0-1, in the vertex shaders of both. Needs `u_season`. */
+export const shedGlsl = /* glsl */ `
+float shedOf(vec4 now, int kind) {
+  float shed = u_season * min(1.0, (1.0 - now.y) / ${float(DRIFTS.bare)});
+  return fluffy(kind) ? shed * ${float(DRIFTS.fluff)} : shed;
+}
+`;
+/** What a fallen leaf looks like, on the ground and on a roof (roof-leaves.ts). */
+export const fallenGlsl = /* glsl */ `
+// Whole heaps are close together, and about them lie single ones: 0 in the thick of them, up to 1.5.
+int fallenGlyph(float one) { return one < 0.36 ? '%' : one < 0.62 ? '&' : one < 0.86 ? '*' : one < 1.08 ? ';' : one < 1.3 ? ',' : '''; }
+// Tan, gold and brown, and what its own have turned, gone dull.
+vec3 fallenInk(float dice, float share, vec3 turned) {
+  vec3 ink = dice < 0.28 ? vec3(0.84, 0.5, 0.2) : dice < 0.48 ? vec3(0.95, 0.7, 0.32) : dice < 0.68 ? vec3(0.7, 0.42, 0.2) : dice < 0.86 ? vec3(0.88, 0.72, 0.5) : vec3(0.78, 0.33, 0.15);
+  return fract(dice * 7.3) < 0.75 * share ? mix(turned, vec3(0.7, 0.42, 0.2), 0.3) : ink;
+}
+`;
+
 export const driftVertex = /* glsl */ `${treePlaceGlsl}
 uniform vec2 u_size;
 uniform vec2 u_box;
@@ -56,12 +74,11 @@ flat out vec3 v_tree;                  // its trunk, canvas px, and its radius, 
 flat out vec2 v_shed;                  // how much of it lies there, and how many of its leaves have turned
 flat out vec3 v_turned;                // what they turn
 flat out int v_woken;                  // whether a vehicle has just been here
-void main() {
+${shedGlsl}void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   Tree tree = placeTree();
   vec4 now = treeNow(tree.kind, tree.seed);
-  float shed = u_season * min(1.0, (1.0 - now.y) / ${float(DRIFTS.bare)});
-  if (fluffy(tree.kind)) shed *= ${float(DRIFTS.fluff)};
+  float shed = shedOf(now, tree.kind);
   if (shed <= ${float(DRIFTS.least)}) return;
   vec2 canvas = u_size * ${SCENE}.0, heart = tree.trunk + 0.5 * ${float(DRIFTS.blown)} * u_perMeter * u_lay;
   vec2 size = vec2(tree.radius + ${float(DRIFTS.spill)} * u_perMeter) + 0.5 * ${float(DRIFTS.blown)} * u_perMeter * abs(u_lay) + u_box;
@@ -94,7 +111,7 @@ uniform int u_wakeCount;       // where vehicles have been through them (life/dr
 uniform vec4 u_wakes[${DRIFTS.wakes}];
 ${cellHashGlsl}
 ${skyNoiseGlsl}
-${gustGlsl}${driftGlsl}
+${gustGlsl}${driftGlsl}${fallenGlsl}
 void main() {
   vec2 mid = middle(), off = (mid - v_tree.xy) / u_perMeter;
   // How far past its crown, m, or past where the wind has carried them from there.
@@ -155,17 +172,13 @@ void main() {
   deep = max(deep * (1.0 - lifted), ${float(WAKE.thrown)} * thrown * dryness * (1.0 - swept));
 
   if (dice.x >= deep * much) discard;
-  // Whole heaps are close together, and about them lie single ones.
   float one = dice.y + 0.55 * (1.0 - smoothstep(0.1, 0.6, deep * much));
   // In a gust the topmost of them turn over, and back once it is past.
   bool turned = u_wind > 0.0 && u_wet < 0.35 && dice.w < 0.4 && u_wind * gustOver(meters) > 0.25 + dice.w;
   if (turned) one = fract(one + 0.37);
   one += 0.4 * u_wet;
-  int glyph = one < 0.36 ? '%' : one < 0.62 ? '&' : one < 0.86 ? '*' : one < 1.08 ? ';' : one < 1.3 ? ',' : ''';
-  // Tan, gold and brown, and what its own have turned, gone dull.
-  vec3 ink = dice.z < 0.28 ? vec3(0.84, 0.5, 0.2) : dice.z < 0.48 ? vec3(0.95, 0.7, 0.32) : dice.z < 0.68 ? vec3(0.7, 0.42, 0.2) : dice.z < 0.86 ? vec3(0.88, 0.72, 0.5) : vec3(0.78, 0.33, 0.15);
-  if (fract(dice.z * 7.3) < 0.75 * v_shed.y) ink = mix(v_turned, vec3(0.7, 0.42, 0.2), 0.3);
+  vec3 ink = fallenInk(dice.z, v_shed.y, v_turned);
   ink *= (0.82 + 0.3 * dice.w + (turned ? 0.15 : 0.0)) * (1.0 - 0.42 * u_wet);
-  put(glyph, clear(ink), seen);
+  put(fallenGlyph(one), clear(ink), seen);
 }
 `);

@@ -38,6 +38,7 @@ const TO_PERSON: Partial<Record<EmojiMood, Answer>> = {
   cold: near('cold', 'coffee'),
   sprout: near('sprout', 'love'),
   leafy: near('leafy', 'love'),
+  overgrown: near('overgrown', 'mosquito'),
   fluffy: near('fluffy', 'sneeze'),
   flocking: near('flocking'),
   blossom: near('blossom', 'love'),

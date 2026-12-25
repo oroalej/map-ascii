@@ -130,6 +130,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   idea: '💡 💡😏 ↪️ 🔀 💡↩️ 🗺️',
   refuel: '⛽ ⛽😊 🚗⛽ ⛽👍 🛵⛽ 💵 ⛽👋',
   bigscreen: '📺 📺👀 🤩 😮📺 🎨 😎 🤳',
+  overgrown: '🌿 🌿🌿 😮🌿 🌾 🐍😨 🌿🦗 👀🌿 🦟🌿',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -247,6 +248,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'fluffy',
     'strawy',
     'shady',
+    'overgrown',
     'balloon',
     'cloudy',
     'raining',

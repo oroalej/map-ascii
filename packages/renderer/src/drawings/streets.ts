@@ -21,6 +21,7 @@ import { ownOf, sweepOf, SWEPT, tarpOf } from '../life/sweep';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';
+import { mossiness } from '../life/moss';
 import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import { pedestrianState, signalLeft, signalLight, signalState } from '../life/signals';
@@ -329,6 +330,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       u_riverTone: riverTone(frame.weather.year),
       ...muddyUniforms(frame.mud, frame.scene.texture),
       u_wet: frame.weather.wet ?? 0,
+      u_vines: frame.weather.year?.overgrown ?? 0,
     },
     programs.fullUniforms,
   );
@@ -369,6 +371,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       u_ripples: rippleUniforms(weather.ripples),
       ...mistUniforms(weather, frame.daylight),
       ...strawUniforms(weather.year),
+      u_moss: mossiness(weather.year, metersPerPx * box[0]),
       ...dustUniforms(frame),
       ...quarterUniforms(gl, ground, frame),
     },

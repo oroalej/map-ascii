@@ -199,6 +199,8 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   roost: { name: 'twitter', rate: [0.6, 0.82], from: [16.8, 18.6] },
   startle: { name: 'wingsFlock', rate: [0.9, 1.05], hand: true },
   bees: { name: 'bees', rate: [0.92, 1.1], from: [18.6, 20] },
+  // A small engine, some way off: one hum runs into the next.
+  trimmer: { name: 'trimmer', rate: [0.94, 1.06], from: [17.8, 19] },
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },

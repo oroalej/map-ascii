@@ -16,7 +16,7 @@ import { type AtlasState, lifeActive } from './state';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
-import { currentRain, leavesLie } from './weather';
+import { currentRain, leavesLie, lotsNow } from './weather';
 import { species } from './year';
 
 /** Wild animals, the rice fields and the river's own water. */
@@ -89,6 +89,7 @@ const wildScene = (
     trees: atlas.cells.crownTiles,
     ...(atlas.modules.surfaces && { species: species(atlas) }),
     lay: leavesLie(atlas),
+    lotDay: lotsNow(atlas, performance.now())?.day,
     roosts: !!atlas.options.climate?.trees?.old?.roosts,
     crowd: atlas.knobs.crowd,
     past: inPast(atlas),

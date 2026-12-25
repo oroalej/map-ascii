@@ -126,7 +126,8 @@ import { tileMarks } from './tile-marks';
 import { bankClumps, CLUMPS } from './bank-trees';
 import { plantedSeed } from './groves';
 import { driveways, type DriveStreet, type House } from './driveways';
-import { isHome } from './homes';
+import { emptyLots, lotBars } from './empty-lots';
+import { isEmpty, isHome } from './homes';
 import { GlowBuilder, litBy, Lit } from './glow';
 import { giantsAmong } from './old-trees';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
@@ -2181,8 +2182,11 @@ export function buildTileGeometry(
           if (isBuilding(className)) addPoint(center, cls);
           // `signedArea` is twice the area.
           const area = (largest.area / 2) * (unitMeters ?? 0) ** 2;
-          if (!isRegion && inTileAt(center) && isHome(className, height, area))
-            homes.push(id, center.x, center.y, hashString(featureId) & 0xffffff);
+          if (!isRegion && inTileAt(center) && isHome(className, height, area)) {
+            const own = hashString(featureId) & 0xffffff;
+            const empty = !!quarters && !past && isEmpty(own, quarterAt(quarters, ...tileToLngLat(tile!, center)).quarter); // prettier-ignore
+            homes.push(id, center.x, center.y, empty ? -own : own);
+          }
           const lit = !isRegion && height > 0 && litBy(className, String(feature.properties.kind), frontage >= 0, area); // prettier-ignore
           if (lit) glow?.place(lit, center, area, hashString(featureId), largest.polygon);
           // One mark to a building, on its roof: where its name or its shop is, in the tile that holds
@@ -2330,7 +2334,7 @@ export function buildTileGeometry(
     ...main.crossings.flatMap(({ kind, points }) => (kind === DeckKind.rail ? [points] : [])),
     ...creeks.map(({ points }) => points),
   ];
-  let joints: Float32Array | undefined;
+  let joints: Float32Array | undefined, lots: Float32Array | undefined;
   for (const g of unitMeters && ribbons ? [main, regional] : []) {
     const mesh = g.roads.finish(unitMeters!, EXTENT, buildings);
     // Farm tracks lie under the streets they come to, and change nothing about them.
@@ -2360,6 +2364,10 @@ export function buildTileGeometry(
     }
     const drives = g === main && buildings && driveways(houses, fronts, buildings, barred(), unitMeters!, DRIVE_CODE); // prettier-ignore
     if (drives) mesh.drives = drives;
+    // Nobody knows which land lay idle in an earlier year, nor where no quarter is told.
+    if (g === main && buildings && quarters && finest)
+      lots = emptyLots(fronts, buildings, lotBars(features, mesh.drives), (p) => quarterAt(quarters, ...tileToLngLat(tile!, p)).quarter, unitMeters!, EXTENT); // prettier-ignore
+    if (g === main && lots) mesh.lots = lots;
     if (mesh.records.length === 0 && !bridges) continue;
     roadsOf.set(g, mesh);
     // The cells' streets, in the same shape.
@@ -2418,6 +2426,7 @@ export function buildTileGeometry(
       ...lived,
       ...(river ? { banks: river } : {}),
       ...(joints ? { joints } : {}),
+      ...(lots ? { lots: lots.slice() } : {}),
       ...(seasonal ? { seasonalPayload: seasonal } : {}),
     },
     ...(utilities.length ? { utilities } : {}),
@@ -2462,6 +2471,7 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
         ...(roads.keys ? [roads.keys.buffer as ArrayBuffer] : []),
         ...(roads.bridges ? [roads.bridges.buffer as ArrayBuffer] : []),
         ...(roads.drives ? [roads.drives.buffer as ArrayBuffer] : []),
+        ...(roads.lots ? [roads.lots.buffer as ArrayBuffer] : []),
       );
   if (geometry.trees) out.push(geometry.trees.buffer as ArrayBuffer);
   if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);

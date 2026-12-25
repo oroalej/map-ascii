@@ -32,7 +32,14 @@ it('resolves every mood to an allowed single-code-point system emoji', () => {
   expect(new Set(EMOJI_MOODS).size).toBe(EMOJI_MOODS.length);
   expect(EMOJI_MOODS).toHaveLength(112);
   expect(emojiGlyph('dog', 'bark')).toBe('💢');
-  expect(EMOJI_MOODS.slice(-6)).toEqual(['crash', 'call', 'ticket', 'idea', 'refuel', 'bigscreen']);
+  expect(EMOJI_MOODS.slice(-6)).toEqual([
+    'call',
+    'ticket',
+    'idea',
+    'refuel',
+    'bigscreen',
+    'overgrown',
+  ]);
   expect(emojiGlyph('person', 'zap')).toBe('⚡');
   expect(emojiGlyph('person', 'fire')).toBe('🔥');
   expect(emojiGlyph('person', 'cloudy')).toBe('☁️');

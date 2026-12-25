@@ -83,6 +83,8 @@ export type WildScene = {
   year?: YearNow;
   species?: CityTrees;
   lay?: readonly [number, number] | undefined;
+  /** The day the empty lots go by (life/empty-lots.ts `LotsNow`), in a year that has them. */
+  lotDay?: number | undefined;
   /** Whether birds come home to its old giants at dusk (the pack's `climate.trees.old.roosts`). */
   roosts?: boolean;
   /** The wind now, and how hard one of its gusts blows at a place (life/gusts.ts `gustOverMap`). */
@@ -167,7 +169,9 @@ export type WildSound =
   | 'roost'
   | 'startle'
   // Bees in a tree in full flower (wildlife/tree-talk.ts).
-  | 'bees';
+  | 'bees'
+  // A grass cutter in an empty lot (wildlife/lot-cutters.ts).
+  | 'trimmer';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.
