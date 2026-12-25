@@ -5,7 +5,6 @@
  * goes on in one is in wildlife/fisher-boat.ts.
  */
 import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
-import { project } from '../camera';
 import { sample } from '../life/exhaust';
 import type { LngLatBounds } from '../life/procession';
 import type { VisibleAgent } from '../life/simulate';
@@ -22,7 +21,7 @@ import {
 } from './fisher-boat';
 import { aboard, crewOf, light, round, type Boat } from './fisher-look';
 import { tossedBy, type Place } from './fisher-pose';
-import { bankWay, fits, SPOTS, spotIn, type Spot } from './fishing-spots';
+import { bankWay, fits, Lattice, type Spot } from './fishing-spots';
 import { Underfoot, type Ground } from './frog-sites';
 import { SWELLS } from './hyacinth-swell';
 import { NET } from './net';
@@ -92,8 +91,8 @@ export class Fishers implements Troop {
   private readonly rivers = new Rivers();
   private readonly shore = new Shore();
   private readonly baths = new WallowSites();
-  /** What is known of the lattice; the places in view that have had their turn; and the boats. */
-  private cells = new Map<number, Spot | null | undefined>();
+  private readonly lattice = new Lattice(this.rivers, this.shore, FISHERS.cells);
+  /** The places in view that have had their turn; and the boats. */
   private decided = new Map<number, Spot>();
   private boats: Boat[] = [];
   private clock = -Infinity;
@@ -224,8 +223,7 @@ export class Fishers implements Troop {
     if (this.shore.update(tiles, river)) {
       this.rivers.update(tiles);
       this.baths.update(tiles, river);
-      // Where there was none before there may be a river now.
-      for (const [key, spot] of this.cells) if (!spot) this.cells.delete(key);
+      this.lattice.retry();
       this.settled = false;
       // Everyone looks at new tiles at once: the rest has time until the next frame.
       return;
@@ -248,22 +246,7 @@ export class Fishers implements Troop {
     this.boats = this.boats.filter((boat) => inside(bounds, boat.from(boat), FISHERS.stays));
     for (const [key, { at }] of this.decided)
       if (!inside(bounds, at, FISHERS.stays)) this.decided.delete(key);
-    this.settled = this.survey(bounds) && this.settle(scene, plan);
-  }
-  /** Looks at a few more cells of the lattice: true once all of them in the view are known. */
-  private survey([west, south, east, north]: LngLatBounds): boolean {
-    const [x0, y0] = project(west, north, SPOTS.zoom),
-      [x1, y1] = project(east, south, SPOTS.zoom);
-    if (this.cells.size > 400) this.cells.clear();
-    let left: number = FISHERS.cells;
-    for (let row = Math.floor(y0 - 0.2); row < y1 + 0.2; row++)
-      for (let col = Math.floor(x0 - 0.2); col < x1 + 0.2; col++) {
-        const key = row * 2 ** 20 + col;
-        if (this.cells.has(key)) continue;
-        if (!left--) return false;
-        this.cells.set(key, spotIn(col, row, this.rivers, this.shore));
-      }
-    return true;
+    this.settled = this.lattice.survey(bounds) && this.settle(scene, plan);
   }
   /**
    * Each place that comes into view has its turn once: nobody turns up later where one looks. One boat
@@ -271,9 +254,8 @@ export class Fishers implements Troop {
    */
   private settle(scene: WildScene, plan: Plan): boolean {
     const { bounds, crowd, minutes, read, tiles } = scene;
-    const fresh = [...this.cells.values()].filter(
-      (spot): spot is Spot =>
-        !!spot && !this.decided.has(spot.key) && inside(bounds, spot.at, FISHERS.comes),
+    const fresh = this.lattice.spots.filter(
+      ({ key, at }) => !this.decided.has(key) && inside(bounds, at, FISHERS.comes),
     );
     const most = Math.max(1, Math.round(FISHERS.most * Math.min(1, crowd)));
     const rank = ({ seed }: Spot) => sample(seed, 0, 702);
@@ -319,7 +301,7 @@ export class Fishers implements Troop {
   clear() {
     this.forget();
     this.clock = -Infinity;
-    this.cells.clear();
+    this.lattice.clear();
     this.asked = this.minutes = undefined;
     this.shore.update([]);
   }

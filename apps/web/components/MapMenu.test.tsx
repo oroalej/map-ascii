@@ -8,6 +8,7 @@ import {
   type MountainConfig,
   type MountainFall,
   type MountainRain,
+  type TideNow,
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
   type RuntimeStreetWorks,
@@ -162,19 +163,25 @@ const mediaChanged = (next: Partial<typeof media>) =>
     for (const changed of mediaListeners) changed();
   });
 /** Whether it is dark on the map, what falls there, and the clouds and the rain on the mountain. */
-let sky: { dark: boolean; falls?: RainKind; clouds: boolean; rain: MountainRain | null };
+let sky: {
+  dark: boolean;
+  falls?: RainKind;
+  clouds: boolean;
+  rain: MountainRain | null;
+  tide: TideNow | null;
+};
 const skyListeners = new Map<string, Set<() => void>>();
 const skyChanged = (next: Partial<typeof sky>) =>
   act(() => {
     Object.assign(sky, next);
     for (const listeners of skyListeners.values()) for (const changed of listeners) changed();
   });
-const [flyTo, rainOnMountain] = [vi.fn(), vi.fn()];
+const [flyTo, rainOnMountain, turnTide] = [vi.fn(), vi.fn(), vi.fn()];
 const pointerDown = (target: Element) =>
   act(() => void target.dispatchEvent(new Event('pointerdown', { bubbles: true })));
 
 beforeEach(() => {
-  sky = { dark: true, clouds: true, rain: null };
+  sky = { dark: true, clouds: true, rain: null, tide: null };
   skyListeners.clear();
   media = { width: DESKTOP, low: false, reduced: false, mouse: true };
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -201,7 +208,7 @@ beforeEach(() => {
     vi.fn(() => new Promise(() => {})),
   );
   localStorage.clear();
-  for (const mock of [stopProcession, flyTo, rainOnMountain]) mock.mockClear();
+  for (const mock of [stopProcession, flyTo, rainOnMountain, turnTide]) mock.mockClear();
   useAtlasStore.setState({ ...initialAtlasState(), camera: { lng: 0, lat: 0, zoom: 19 } });
   useAtlasInstance.setState({
     atlas: {
@@ -218,6 +225,8 @@ beforeEach(() => {
       getMountainRain: () => sky.rain,
       canRainOnMountain: () => sky.clouds,
       rainOnMountain,
+      getTide: () => sky.tide,
+      turnTide,
       flyTo,
       setHighlighted: vi.fn(),
       stopProcession,
@@ -678,6 +687,42 @@ it('names the rain that falls, and says why none does', async () => {
   act(() => radio('Wind', 'Storm').click());
   expect(note()).toBe('The storm brings its own.');
   expect(radio('Rain', 'Drizzle').disabled).toBe(true);
+});
+
+describe('the river that the tide turns', () => {
+  const river = { name: { en: 'Sample River' }, view: { lat: 3.5, lng: 4.5, zoom: 19 } };
+  const tide = {
+    ...{ lag: 7, river, source: 'Synthetic' },
+    reach: { at: [4.5, 3.5] as [number, number], full: 1000, none: 2000 },
+  };
+  const rivers = { ...climate.rivers!, tide };
+  const row = () => container.querySelector('[role=group][aria-label="Sample River"]')!;
+
+  it('tells what the tide does, flies to the boats, and turns it', async () => {
+    await mount(DESKTOP, { rivers });
+    // Its part of the map has not come yet.
+    expect(described(row())).toBe('The tide comes this far up the river.');
+    click('Turn the tide');
+    expect(turnTide).not.toHaveBeenCalled();
+    skyChanged({ tide: 'falling' });
+    expect(described(row())).toBe('The tide is going out, and the river runs fast.');
+    click('See the boats');
+    expect(flyTo).toHaveBeenLastCalledWith(river.view);
+    click('Turn the tide');
+    expect(turnTide).toHaveBeenCalledOnce();
+    expect(flyTo).toHaveBeenCalledTimes(2);
+    skyChanged({ tide: 'turned' });
+    expect(described(row())).toBe('The tide has turned the river round: it runs back up.');
+    // Whoever is there already stays where they are.
+    act(() => useAtlasStore.setState({ camera: { lat: 3.5, lng: 4.5, zoom: 19 } }));
+    click('Turn the tide');
+    expect(turnTide).toHaveBeenCalledTimes(2);
+    expect(flyTo).toHaveBeenCalledTimes(2);
+  });
+  it('is left out for a city without one', async () => {
+    await mount(DESKTOP);
+    expect(row()).toBeNull();
+  });
 });
 
 describe('the mountain', () => {

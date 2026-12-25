@@ -38,6 +38,7 @@ import {
   type Mouth,
   type Spot,
 } from './hyacinth-waters';
+import { currentAt, RUNS } from './river';
 import type { LngLat, Troop, Wild, WildScene } from './scene';
 
 export const HYACINTHS = {
@@ -152,6 +153,8 @@ export class Hyacinths implements Troop {
   private next = -Infinity;
   /** How much rain from the mountain comes down the river, 0-1. */
   private rush = 0;
+  /** Whether the tide takes the river back up, in the middle of the view. */
+  private back = false;
 
   update(scene: WildScene): Wild {
     const { clock, wide, read, heaves } = scene;
@@ -169,6 +172,13 @@ export class Hyacinths implements Troop {
     }
     if (gone < 0 || gone > GAP) this.clear();
     const waters = (this.waters ??= new Waters(scene.bounds));
+    waters.run(scene);
+    const [west, south, east, north] = scene.bounds;
+    const back = currentAt(scene, [(west + east) / 2, (south + north) / 2]) < 0;
+    const turns = back !== this.back;
+    // They come in where they left.
+    if (turns) this.mouths = undefined;
+    this.back = back;
     const view = waters.boxOf(scene.bounds);
     const { margin, moves } = HYACINTHS;
     const box: Box = [view[0] - margin, view[1] - margin, view[2] + margin, view[3] + margin];
@@ -176,12 +186,13 @@ export class Hyacinths implements Troop {
     const moved = !this.box || box.some((side, i) => Math.abs(side - this.box![i]!) > moves);
     if (
       moved ||
+      turns ||
       read !== this.read ||
       scene.tiles !== this.tiles ||
       scene.crowd !== this.crowd ||
       Math.abs(Math.log2(wide / this.wide)) > 0.05
     )
-      this.look(scene, waters, box, view, hulls);
+      this.look(scene, waters, box, view, hulls, turns);
 
     if (at) for (const clump of this.clumps) poked(clump, waters.to(at), clock);
     const heaveAt: Moves | undefined = heaves && ((x, y) => heaves(waters.from({ x, y })));
@@ -192,7 +203,7 @@ export class Hyacinths implements Troop {
         const [now, dt] = [clock - gone + (i * gone) / steps, gone / steps];
         for (const clump of this.clumps) {
           if (now >= clump.feels) feel(clump, waters, now);
-          drift(clump, hulls, now, dt, this.rush);
+          drift(clump, hulls, now, dt);
         }
         part(this.clumps, dt);
       }
@@ -222,14 +233,21 @@ export class Hyacinths implements Troop {
   }
 
   /** Finds the river in the view and around it, and what has always been on the part that is new. */
-  private look(scene: WildScene, waters: Waters, box: Box, view: Box, hulls: readonly Hull[]) {
+  private look(
+    scene: WildScene,
+    waters: Waters,
+    box: Box,
+    view: Box,
+    hulls: readonly Hull[],
+    turns: boolean,
+  ) {
     const { clock, wide, tiles, read, crowd } = scene;
     const { zoom, each, most } = HYACINTHS;
     const { box: before } = this;
     const shows = shareAt(wide);
     const closer = shows > this.shows;
     if (shows < this.shows) this.fewer = clock;
-    const fresh = tiles !== this.tiles;
+    const fresh = turns || tiles !== this.tiles;
     if (waters.update(scene) || this.box?.some((side, i) => Math.abs(side - box[i]!) > 1))
       this.mouths = undefined;
     [this.box, this.tiles, this.read] = [box, tiles, read];
@@ -363,7 +381,7 @@ export class Hyacinths implements Troop {
       clump.caught = true;
       clump.until = clock + own(clump, 16) * CAUGHT.stays[1];
     }
-    launch(clump, this.rush);
+    launch(clump);
     this.clumps.push(clump);
     return true;
   }
@@ -403,7 +421,6 @@ export class Hyacinths implements Troop {
     if (short <= 0) return;
     const mouths = (this.mouths ??= waters.mouths(box));
     // m2 of river that come in each second.
-    const speed = between(DRIFT.pace, 0.5) * (1 + DRIFT.rush * rush);
     const inflow = mouths.reduce((sum, mouth) => sum + mouth.inflow, 0);
     const turn = ++this.serial;
     const dice = (tag: number) => sample(0x5bd1e995, turn, 440 + tag);
@@ -411,6 +428,9 @@ export class Hyacinths implements Troop {
       this.next = clock + 5;
       return;
     }
+    // As the tide turns hardly anything comes: then it is looked at again before long.
+    const runs = Math.max(...mouths.map(({ at }) => waters.course(at)?.speed ?? 0)) / RUNS.river;
+    const speed = between(DRIFT.pace, 0.5) * Math.max(0.1, runs);
     const gap = this.each / (inflow * BED.edge * speed) / Math.max(1, short / 2);
     const soon = rush > 0 ? HYACINTHS.soon / rush : Infinity;
     this.next = clock + Math.min(soon, gap * between(HYACINTHS.gap, dice(0)));

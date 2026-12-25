@@ -14,7 +14,6 @@ import { TREE_KINDS } from '../classes';
 import type { TreeTile } from '../species';
 import { between, faded } from '../touch/ink';
 import type { LiveTouch } from '../touch/touches';
-import { DRIFT } from './hyacinth-drift';
 import { Waters, type Spot } from './hyacinth-waters';
 import { inside } from './plane';
 import type { LngLat, Troop, Wild, WildCue, WildScene } from './scene';
@@ -128,6 +127,7 @@ export class Bamboo implements Troop {
     const cues: WildCue[] = [];
     const fall = wide <= LEAVES.far && dt > 0;
     const waters = (this.waters ??= new Waters(bounds));
+    waters.run(scene);
     if (wide <= LEAVES.far) waters.update(scene);
     else this.leaves = [];
     for (const { at, radius, id } of near) {
@@ -206,8 +206,8 @@ export class Bamboo implements Troop {
       const flow = waters.course(leaf);
       const sails = LEAVES.sails * strength;
       const ease = Math.min(1, LEAVES.ease * dt);
-      leaf.east += ((flow?.x ?? 0) * DRIFT.river + dir[0] * sails - leaf.east) * ease;
-      leaf.south += ((flow?.y ?? 0) * DRIFT.river + dir[1] * sails - leaf.south) * ease;
+      leaf.east += ((flow ? flow.x * flow.speed : 0) + dir[0] * sails - leaf.east) * ease;
+      leaf.south += ((flow ? flow.y * flow.speed : 0) + dir[1] * sails - leaf.south) * ease;
       const next = { x: leaf.x + leaf.east * dt, y: leaf.y + leaf.south * dt };
       // Against a bank it stays where it is, and only goes along it.
       if (waters.ground(next) !== 'water') {

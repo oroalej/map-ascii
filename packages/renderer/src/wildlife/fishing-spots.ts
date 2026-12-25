@@ -4,9 +4,10 @@
  * whoever goes down the middle.
  */
 import { localMetricProjection } from '@atlas/shared';
-import { unproject } from '../camera';
+import { project, unproject } from '../camera';
 import { cellHash } from '../glyphs/select';
 import { sample } from '../life/exhaust';
+import type { LngLatBounds } from '../life/procession';
 import { between } from '../touch/ink';
 import type { Rivers } from './river';
 import type { LngLat } from './scene';
@@ -45,11 +46,11 @@ export type Spot = {
 };
 
 /** So many m east and north of a place. */
-const from = (at: LngLat, x: number, y: number): LngLat =>
+export const from = (at: LngLat, x: number, y: number): LngLat =>
   localMetricProjection([...at]).from([x, y]);
 
 /** How the river goes by a place, as a step of one meter with it, and one towards the bank on a side. */
-function flowBy(rivers: Rivers, at: LngLat, side: number, far: number) {
+export function flowBy(rivers: Rivers, at: LngLat, side: number, far: number) {
   const flow = rivers.flowAt(at, far);
   if (!flow) return undefined;
   const [x, y] = [flow.east, -flow.south];
@@ -58,15 +59,16 @@ function flowBy(rivers: Rivers, at: LngLat, side: number, far: number) {
 
 /**
  * The place in a cell of the lattice, or `null` where there is none; undefined if that can't be told
- * before another tile is there.
+ * before another tile is there. With another `salt` they are other places, for others than fishers.
  */
 export function spotIn(
   col: number,
   row: number,
   rivers: Rivers,
   shore: Shore,
+  salt = 0x3b9aca07,
 ): Spot | null | undefined {
-  const seed = cellHash(col, row) ^ 0x3b9aca07;
+  const seed = cellHash(col, row) ^ salt;
   let unknown = false;
   for (let i = 0; i < SPOTS.tries; i++) {
     const [x, y] = [col + sample(seed, i, 1), row + sample(seed, i, 2)];
@@ -101,6 +103,45 @@ export function spotIn(
     }
   }
   return unknown ? undefined : null;
+}
+
+/** The lattice as far as somebody knows it, who looks at so many cells of it in a frame. */
+export class Lattice {
+  private readonly cells = new Map<number, Spot | null | undefined>();
+
+  constructor(
+    private readonly rivers: Rivers,
+    private readonly shore: Shore,
+    private readonly atOnce: number,
+    private readonly salt?: number,
+  ) {}
+
+  /** Looks at a few more cells: true once all of them in the view are known. */
+  survey([west, south, east, north]: LngLatBounds): boolean {
+    const [x0, y0] = project(west, north, SPOTS.zoom),
+      [x1, y1] = project(east, south, SPOTS.zoom);
+    if (this.cells.size > 400) this.cells.clear();
+    let left = this.atOnce;
+    for (let row = Math.floor(y0 - 0.2); row < y1 + 0.2; row++)
+      for (let col = Math.floor(x0 - 0.2); col < x1 + 0.2; col++) {
+        const key = row * 2 ** 20 + col;
+        if (this.cells.has(key)) continue;
+        if (!left--) return false;
+        this.cells.set(key, spotIn(col, row, this.rivers, this.shore, this.salt));
+      }
+    return true;
+  }
+  /** Other tiles are there: where there was none before there may be a river now. */
+  retry() {
+    for (const [key, spot] of this.cells) if (!spot) this.cells.delete(key);
+  }
+  /** The places known, whether in the view or not. */
+  get spots(): Spot[] {
+    return [...this.cells.values()].filter((spot): spot is Spot => !!spot);
+  }
+  clear() {
+    this.cells.clear();
+  }
 }
 const sameCell = (at: LngLat, col: number, row: number) => {
   const [west, north] = unproject(col, row, SPOTS.zoom),

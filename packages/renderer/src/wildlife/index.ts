@@ -1,8 +1,8 @@
 /**
  * The wild animals that only the main thread knows (SPEC.md §4 "Wildlife"): egrets that go with a
  * carabao, frogs after rain, a flock of swallows at sunset, bats at dusk and winged termites round the
- * streetlights; and the small scenes around them: carabaos that bathe, fishers in their boats, water
- * hyacinths on the river, the leaves that bamboo drops there and pigeons that are fed at a plaza. They
+ * streetlights; and the small scenes around them: carabaos that bathe, fishers in their boats, boats
+ * that are tied by the banks, water hyacinths on the river, the leaves that bamboo drops there and pigeons that are fed at a plaza. They
  * are drawn with whoever the simulation shows, which never hears of them: they come after everyone else
  * in the list, and draw none of its random numbers. Loaded by itself after the drawings.
  */
@@ -21,6 +21,7 @@ import { Hyacinths } from './hyacinths';
 import { LeafWakes } from './leaf-wakes';
 import { LeafWhirls } from './leaf-whirls';
 import { MudTracks } from './mud-tracks';
+import { Moorings } from './moorings';
 import { Pigeons } from './pigeons';
 import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
 import { Swallows } from './swallows';
@@ -60,6 +61,8 @@ export class Wildlife {
       this.termites,
       // After the egrets, which keep to carabaos that walk.
       new Wallow(),
+      // Before the fishers, who keep off boats that lie there already.
+      new Moorings(),
       new Fishers(),
       // After the fishers, whose boats push them aside like any other.
       new Hyacinths(),
