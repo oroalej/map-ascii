@@ -1,4 +1,10 @@
-import type { Dish, FacadeLook, RuntimeCityLife, RuntimeDialogueCatalog } from '@atlas/shared';
+import type {
+  Dish,
+  FacadeLook,
+  RuntimeCityLife,
+  RuntimeDialogueCatalog,
+  ScreenLook,
+} from '@atlas/shared';
 import { gunzipSync, strFromU8 } from 'fflate';
 
 /** Validated pack data transported inline, with the same values consumed by the renderer/HUD. */
@@ -8,6 +14,8 @@ export type InlineRuntime = {
   dialogue?: RuntimeDialogueCatalog | undefined;
   /** What some buildings' walls look like (the city pack's `facades`). */
   facades?: readonly FacadeLook[] | undefined;
+  /** Its big LED screens (the city pack's `screens`). */
+  screens?: readonly ScreenLook[] | undefined;
 };
 
 /** Decode synchronously before rendering consumers; no network or delayed initialization. */

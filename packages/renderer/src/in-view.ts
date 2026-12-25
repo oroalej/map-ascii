@@ -98,6 +98,7 @@ export type Seen =
   | 'fireflies'
   | 'frogs'
   | 'termites'
+  | 'screens'
   | Known
   | 'corn'
   | 'sugarcane'

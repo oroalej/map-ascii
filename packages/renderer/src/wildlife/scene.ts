@@ -134,6 +134,8 @@ export type WildSound =
   | 'sickle'
   | 'quacks'
   | 'sweep'
+  // The tune of an ad on an LED screen (screens/).
+  | 'jingle'
   // Someone puts the light out at home.
   | 'lampswitch'
   // A wheel that goes through a puddle (drawings/spray.ts).

@@ -197,6 +197,8 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },
+  // From up on its post: softer than what goes by under it.
+  jingle: { name: 'jingle', rate: [0.94, 1.06] },
   // Through a window: softer than a streetlight's under the visitor's own finger.
   lampswitch: { name: 'lampSwitch', rate: [0.86, 1.02], gain: 0.6 },
 };
@@ -212,6 +214,7 @@ const GAP: Partial<Record<ShotName, number>> = {
   coo: 5,
   splash: 0.7,
   ballast: 1.2,
+  jingle: 1,
   lampSwitch: 1.2,
   lap: 4,
   bamboo: 2.5,
