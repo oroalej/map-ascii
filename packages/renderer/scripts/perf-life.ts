@@ -1,11 +1,9 @@
 /** Reproducible CPU comparison; results are not browser FPS or phone GPU measurements. */
 import { deepStrictEqual, ok } from 'node:assert';
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir, getPriority } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { viewportFor } from '../src/camera';
 import { placeGrid, windowCells, windowMargin } from '../src/grid';
 import { activityLevels } from '../src/life/config';
@@ -31,13 +29,8 @@ const revision =
   process.argv.find((arg) => arg.startsWith('--baseline='))?.split('=')[1] ?? '68310a7';
 if (!/^[\w./-]+$/.test(revision)) throw new Error('Invalid baseline revision');
 const output = process.argv.find((arg) => arg.startsWith('--output='))?.slice(9);
-const baselineFile = process.argv.find((arg) => arg.startsWith('--baseline-file='))?.slice(16);
-const candidates = process.argv.includes('--candidates');
-const following = process.argv.includes('--following');
 const control = process.argv.includes('--control');
 const interleaved = process.argv.includes('--interleaved');
-if (control && (baselineFile || candidates || following))
-  throw new Error('--control requires two unchanged complete source graphs');
 const allowDiff = process.argv.includes('--allow-diff');
 if (allowDiff) console.log('behavior differs from baseline: timing only');
 const casePrefix = process.argv.find((arg) => arg.startsWith('--case='))?.slice(7) ?? '';
@@ -124,14 +117,14 @@ function compare(before: () => () => unknown, after: () => () => unknown) {
     { calibration: 250, warmup, samples, runs, interleaved },
   );
   const baseline = pooledSummary(old, (run) => run.samples),
-    changed = pooledSummary(next, (run) => run.samples);
+    current = pooledSummary(next, (run) => run.samples);
   return {
     baseline,
     oldRuns: old,
     currentRuns: next,
-    current: changed,
-    medianGain: 1 - changed.median / baseline.median,
-    p95Change: changed.p95 / baseline.p95 - 1,
+    current,
+    medianGain: 1 - current.median / baseline.median,
+    p95Change: current.p95 / baseline.p95 - 1,
     warmup,
     batch,
   };
@@ -141,98 +134,18 @@ try {
   const currentHash = await currentSourceHash(root);
   const frozenCurrent = await snapshotWorkingTree(root, join(temporary, 'current-snapshot'));
   const current = (await import(frozenCurrent.path('life/simulate.ts'))) as Simulation;
-  const sourcePath = 'packages/renderer/src/life/simulate.ts';
   const frozenRoot = join(temporary, 'baseline-snapshot');
-  const frozen = baselineFile
-    ? undefined
-    : control
-      ? await snapshotWorkingTree(root, frozenRoot)
-      : await snapshotRevision(root, revision, frozenRoot);
-  const rawSource = baselineFile
-    ? await readFile(resolve(root, baselineFile), 'utf8')
-    : control
-      ? await readFile(join(root, sourcePath), 'utf8')
-      : execFileSync('git', ['show', `${revision}:${sourcePath}`], { cwd: root, encoding: 'utf8' });
-  const source = rawSource.replace(/\r\n/g, '\n');
-  const rewrite = (source: string) =>
-    source.replace(
-      /(from\s+)(['"])([^'"]+)\2/g,
-      (whole, prefix: string, quote: string, specifier: string) => {
-        const path =
-          specifier === '@atlas/shared'
-            ? join(frozen ? frozenRoot : root, 'packages/shared/src/index.ts')
-            : specifier.startsWith('.')
-              ? resolve(
-                  frozen && !specifier.startsWith('../../scripts/') ? frozenRoot : root,
-                  dirname(sourcePath),
-                  specifier,
-                )
-              : undefined;
-        return path ? `${prefix}${quote}${pathToFileURL(path).href}${quote}` : whole;
-      },
-    );
-  const baselinePath = join(temporary, 'baseline.mts');
-  await writeFile(baselinePath, rewrite(source));
-  const baseline = (await import(
-    frozen?.path('life/simulate.ts') ?? pathToFileURL(baselinePath).href
-  )) as Simulation;
-  let changed: Simulation = current;
-  let changedSource = await readFile(join(root, sourcePath), 'utf8');
-  if (candidates || following) {
-    let prototype = source;
-    if (candidates) {
-      prototype =
-        `import { VisibleCandidates, collectVisible } from '../../scripts/prototypes/visible-candidates';\n` +
-        prototype;
-      prototype = prototype.replace(
-        'export class LifeWorld {',
-        'export class LifeWorld {\n private readonly candidates = new VisibleCandidates();',
-      );
-      const start = prototype.indexOf(
-        '    for (const life of this.tiles.values()) {',
-        prototype.indexOf('  visible('),
-      );
-      const end = prototype.lastIndexOf('    return kept;') + '    return kept;'.length;
-      if (start < 0 || end < start) throw new Error('Visible prototype no longer matches source');
-      prototype =
-        prototype.slice(0, start) +
-        '    return collectVisible(this.candidates, this.tiles.values(), zoom, levels, umbrellas, bounds, !!scene, staged, center);' +
-        prototype.slice(end);
-      prototype = prototype.replace('    const out: VisibleAgent[] = [];\n', '');
-    }
-    if (following) {
-      prototype =
-        `import { FollowingGroups, bucketFollow } from '../../scripts/prototypes/following';\n` +
-        prototype;
-      prototype = prototype.replace(
-        'export class TileLife {',
-        'export class TileLife {\n private readonly followGroups = new FollowingGroups();',
-      );
-      prototype = prototype.replace(
-        'const groups = new Map<number, number[]>();',
-        'const groups = this.followGroups.reset();',
-      );
-      const start = prototype.indexOf('      for (let k = 0; k < group.length - 1; k++) {');
-      const end = prototype.indexOf('\n    }\n    return speeds;', start);
-      if (start < 0 || end < start) throw new Error('Following prototype no longer matches source');
-      prototype =
-        prototype.slice(0, start) +
-        '      bucketFollow(group, progress, offsets, movers, speeds, perMeter);' +
-        prototype.slice(end);
-    }
-    const prototypePath = join(temporary, 'prototype.mts');
-    await writeFile(prototypePath, rewrite(prototype));
-    changed = (await import(pathToFileURL(prototypePath).href)) as Simulation;
-    changedSource = prototype;
-  }
+  const frozen = control
+    ? await snapshotWorkingTree(root, frozenRoot)
+    : await snapshotRevision(root, revision, frozenRoot);
+  const baseline = (await import(frozen.path('life/simulate.ts'))) as Simulation;
   const rows: {
     name: string;
     timings: ReturnType<typeof compare>;
     counts?: Record<string, number>;
   }[] = [];
   if ('peddlers/hot-afternoon'.startsWith(casePrefix)) {
-    if (!frozen) throw new Error('Peddler acceptance requires complete frozen source graphs');
-    const counts = peddlerPerfCounts(makePeddlerPerfWorld(changed));
+    const counts = peddlerPerfCounts(makePeddlerPerfWorld(current));
     ok(counts.sorbetes && counts['bote-dyaryo'], 'Required peddlers did not spawn');
     if (control) deepStrictEqual(peddlerPerfCounts(makePeddlerPerfWorld(baseline)), counts);
     const factory = async (
@@ -270,7 +183,7 @@ try {
       };
     };
     const old = await factory(baseline, frozen, control),
-      next = await factory(changed, frozenCurrent, true);
+      next = await factory(current, frozenCurrent, true);
     const timings = compare(old, next);
     rows.push({ name: 'peddlers/hot-afternoon', timings, counts });
     console.log(
@@ -408,7 +321,7 @@ try {
       };
     };
     const old = await action(frozen, baseline),
-      next = await action(frozenCurrent, changed);
+      next = await action(frozenCurrent, current);
     const boats = next.count();
     ok(boats > 0, 'No boats in view');
     const timings = compare(
@@ -461,7 +374,7 @@ try {
         return world.visible(17, levels, middle);
       };
     };
-    const timings = compare(action(baseline), action(changed));
+    const timings = compare(action(baseline), action(current));
     rows.push({ name: 'movement/crossing', timings });
     console.log(
       `movement/crossing: median ${(timings.medianGain * 100).toFixed(1)}% reduction; p95 ${(timings.p95Change * 100).toFixed(1)}% change`,
@@ -503,7 +416,7 @@ try {
         });
       };
     };
-    const timings = compare(action(baseline), action(changed));
+    const timings = compare(action(baseline), action(current));
     rows.push({ name: 'movement/dismissal', timings });
     console.log(
       `movement/dismissal: median ${(timings.medianGain * 100).toFixed(1)}% reduction; p95 ${(timings.p95Change * 100).toFixed(1)}% change`,
@@ -533,7 +446,7 @@ try {
         return world;
       };
       const old = make(baseline),
-        next = make(changed);
+        next = make(current);
       for (let frame = 0; frame < 40; frame++) {
         const weather = { rain: frame % 2, sunAltitude: frame % 3 ? 40 : -10 };
         const zoom = [14, 16, 18, 20][frame % 4]!;
@@ -557,7 +470,7 @@ try {
         world.visible(18, 1, center, undefined, bounds);
       const timings = compare(
         () => action(make(baseline)),
-        () => action(make(changed)),
+        () => action(make(current)),
       );
       const name = `visible/${view}/${count}`;
       rows.push({ name, timings });
@@ -604,7 +517,7 @@ try {
       return life;
     };
     const old = make(baseline),
-      next = make(changed);
+      next = make(current);
     for (let frame = 0; frame < 100; frame++) {
       old.step(1 / 30);
       next.step(1 / 30);
@@ -616,7 +529,7 @@ try {
         return () => life.step(1 / 30);
       },
       () => {
-        const life = make(changed);
+        const life = make(current);
         return () => life.step(1 / 30);
       },
     );
@@ -627,18 +540,14 @@ try {
   }
   if (!rows.length) throw new Error('No fixtures matched --case');
   const report = {
-    baseline: baselineFile ?? revision,
+    baseline: revision,
     control,
     interleaved,
     currentHash,
     currentGraphHash: frozenCurrent.hash,
     controlPass: control ? rows.every((r) => withinControl(r.timings)) : undefined,
     allowDiff,
-    baselineGraphHash: frozen?.hash,
-    candidates,
-    following,
-    baselineHash: createHash('sha256').update(source).digest('hex'),
-    sourceHash: createHash('sha256').update(changedSource).digest('hex'),
+    baselineGraphHash: frozen.hash,
     node: process.version,
     processPriority: getPriority(),
     platform: process.platform,

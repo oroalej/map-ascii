@@ -1,7 +1,7 @@
 /**
  * What light and boats do to the rivers and ponds (SPEC.md §4 "Water"): the lamps and windows along
  * the banks lie in the water by night, and boats leave waves that go on to the banks, rock what floats
- * there and break up the light. Loaded by itself after the drawings (index.ts); without it the water
+ * there and break up the light. Loaded by itself after the drawings (atlas/wild.ts); without it the water
  * is the ground's own.
  */
 import type { Drawing } from '../drawings/frame';

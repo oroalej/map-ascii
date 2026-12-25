@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 800 entries: 612 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 309 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 765 entries: 612 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 309 exchanges), 23 lines for someone who is clicked, 48 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -130,6 +130,8 @@ The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utter
 | peddler-hover-1 | Bakal na kamo, suki! | selling trades only |
 | peddler-hover-2 | Madya digdi, suki! | all goods |
 | peddler-leaving | Puli na ako. | all goods |
+
+On 2026-12-25 the eight plain calls of each of the seven goods became three, with the calls of the others as their other wordings (`also`). No word was added, changed or dropped. That took the catalog from 800 to 765 entries. Calls of about the same length went together, so a bubble stays about as long as before. The table above keeps the calls as they were added.
 
 ## On the river during the fluvial procession (2026-12-24)
 

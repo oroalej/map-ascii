@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '@atlas/shared';
 import { legendEntries } from '../legend';
-import { fixturePass, placeGrid, type View } from '../passes';
+import { fixturePass } from '../fixture-pass';
+import { placeGrid, type View } from '../passes';
 import type { CellTargets, GL } from '../gpu';
 import type { ThemeResources } from '../gpu-context';
 import { glyphFragmentFor } from '../shaders/glyph';

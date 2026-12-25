@@ -1,7 +1,7 @@
 /**
  * Which electric lights burn just now (SPEC.md §4 "Taps"): the streetlights a visitor has switched,
  * and the block a brownout has darkened, with the traffic lights at its corners, and how the light
- * comes back to it. Loaded with the drawings, after the first frame. index.ts packs the lights again
+ * comes back to it. Loaded with the drawings, after the first frame. atlas/lights.ts packs the lights again
  * whenever `version` has gone up; while nothing is switched it costs nothing.
  */
 import { localMetricProjection, type UtilitySpan } from '@atlas/shared';

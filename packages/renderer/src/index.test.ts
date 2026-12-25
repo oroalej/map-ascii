@@ -55,6 +55,9 @@ vi.mock('./gpu', async (load) => ({
   deleteCellTargets: vi.fn(),
   uploadEffectClocks: vi.fn(),
 }));
+vi.mock('./fixture-pass', () => ({
+  fixturePass: vi.fn(() => ({ streetlights: false, trafficSignals: false, utilities: false })),
+}));
 vi.mock('./passes', async (load) => ({
   ...(await load<typeof PassesModule>()),
   cellPass: vi.fn(),
@@ -67,7 +70,6 @@ vi.mock('./passes', async (load) => ({
   effectClockPass: vi.fn(),
   lifeRaster: vi.fn(() => null),
   lightPass: vi.fn(),
-  fixturePass: vi.fn(() => ({ streetlights: false, trafficSignals: false, utilities: false })),
 }));
 vi.mock('./fireworks-pass', () => ({ fireworksPass: vi.fn(), deleteFireworks: vi.fn() }));
 vi.mock('./folklore-pass', async (load) => ({

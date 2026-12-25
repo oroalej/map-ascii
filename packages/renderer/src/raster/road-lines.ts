@@ -165,7 +165,7 @@ export function restoreJoints<P extends readonly TilePoint[]>(
 export const CURVE_M = 0.2;
 /**
  * How much of its reach a curve is given: the first of these that is `clear`, or else the last. A
- * vehicle goes through the same ones for its own (`clearCorner`, life/simulate.ts).
+ * vehicle goes through the same ones for its own (`clearCorner`, life/tile/corners.ts).
  */
 const SHARES = [1, 0.75, 0.5, 0.35, 0.25];
 /** The points of a rounded bend are no closer than this, m and tile units. */

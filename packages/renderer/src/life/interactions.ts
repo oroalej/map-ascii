@@ -2040,7 +2040,7 @@ export class LocalScenes {
             restoreMover(m, before);
             this.returning(m, visit);
           } else if (m.kind === 'person' && m.group?.length === 1)
-            // They come round to it from the way they came (`TileLife.lookAbout`).
+            // They come round to it from the way they came (`lookAbout` in tile/pets.ts).
             m.momentFacing = facingNow(before);
           else if (isWalker(m.kind)) {
             // A company or an animal turns to it at once, where it stands.

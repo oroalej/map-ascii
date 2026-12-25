@@ -3032,6 +3032,30 @@ export const TilesLock = z.object({
 export type TilesLock = z.infer<typeof TilesLock>;
 
 /**
+ * A city's `spots.json`: the fixed views `pnpm spots` compares before and after a visual change,
+ * and the weekly check times. Moving one breaks its comparison with earlier pictures of it.
+ */
+export const MapSpots = z.strictObject({
+  spots: z
+    .array(
+      z.strictObject({
+        id: z.string().regex(/^[a-z0-9-]+$/, 'expected lowercase letters, digits and dashes'),
+        /** What to look at there. */
+        shows: z.string().trim().min(1),
+        camera: CameraState,
+        /** The looks in which the weekly check times the map here. */
+        timed: z
+          .array(z.enum(['day', 'night', 'rain']))
+          .min(1)
+          .optional(),
+      }),
+    )
+    .min(1)
+    .refine((all) => new Set(all.map((one) => one.id)).size === all.length, 'duplicate id'),
+});
+export type MapSpots = z.infer<typeof MapSpots>;
+
+/**
  * A city's generated `<slug>.art.json`: its landmark art, placed. `bbox` is the feature's
  * footprint (or, for a point, its `footprint_m` around it) and `anchor` its label anchor.
  */
