@@ -6,7 +6,6 @@
 import { clamp } from './math';
 import { bindFrame } from './scene';
 import { characterWidth } from './characters';
-import { classId, MAX_CLASSES } from './classes';
 import { context2d } from './glyphs/atlas';
 import {
   createTexture,
@@ -200,8 +199,6 @@ export function shadowPrograms(gl: GL, programs: Programs): ShadowPrograms | und
   return composite && { casts, composite };
 }
 
-const WOODED = ['trees', 'shrubs'] as const;
-
 export type ShadowFrame = {
   view: View;
   grid: Grid;
@@ -285,9 +282,6 @@ export function drawCasts(
       u_lattice: [...woods.first, woods.size[0]],
       u_apart: woods.apart,
       u_come: woods.come,
-      u_wooded: Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
-        Number(WOODED.some((name) => classId(name) === id)),
-      ),
       u_baseClass: targets.subBase.classTex,
       u_shift: [grid.shiftX, grid.shiftY],
       u_cell: [view.cellDev.w, view.cellDev.h],

@@ -20,6 +20,7 @@ import { floodUniforms } from '../life/flood';
 import { ownOf, sweepOf, SWEPT, tarpOf } from '../life/sweep';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
+import { fogLight } from '../life/fog-light';
 import { mistUniforms } from '../life/mist';
 import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
@@ -359,7 +360,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       ...showerUniforms(frame),
       ...shelterUniforms(programs, frame, programs.roads.texture),
       u_ripples: rippleUniforms(weather.ripples),
-      ...mistUniforms(weather, frame.daylight),
+      ...mistUniforms(weather, frame.daylight, weather.mist ? fogLight(frame) : undefined),
       ...strawUniforms(weather.year),
       ...dustUniforms(frame),
       ...quarterUniforms(gl, ground, frame),

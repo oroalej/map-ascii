@@ -5,11 +5,12 @@
 import { MAX_CLASSES } from '../classes';
 import { SUB } from '../glyphs/select';
 import { FixturePart } from '../life/fixtures';
-import { SKY } from '../life/sky';
 import { ambientGlsl, closedSkyGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
 import { speciesGlsl } from '../species';
+import { float } from './float';
 import { roadDistanceGlsl } from './roads';
+import { woodsPlaceGlsl } from './woods';
 
 /** What the instances are (`u_grow`): a tile's trees, a wood's, bushes, or a tile's walls. */
 export const Grow = { mapped: 0, woods: 1, bushes: 2, walls: 3 } as const;
@@ -18,7 +19,9 @@ export const Grow = { mapped: 0, woods: 1, bushes: 2, walls: 3 } as const;
  * The dice of a bush, which the legend throws as well (in-view.ts `plantsShow`): what is added to
  * its `site` and to that of its patch (`lush`) before they are hashed, and to its own hash for its
  * `sort`; the `share` of plots with one, at least and up to how much more; where it stands on its
- * plot (`off`); its `radius`, m; and how far from it a `house` makes it a garden's, m.
+ * plot (`off`); its `radius`, m; and how far from it a `house` makes it a garden's, m. Woods are
+ * looked for `round` it, m: at their `edge` such a share has one, and on their `floor` in a clearing
+ * and under dense trees.
  */
 export const BUSH = {
   site: [311, 97],
@@ -28,6 +31,9 @@ export const BUSH = {
   off: [0.2, 0.6],
   radius: [0.55, 0.9],
   house: [2.2, 0.7],
+  round: [3, 7],
+  edge: 0.55,
+  floor: [0.6, 0.1],
 } as const;
 
 /**
@@ -55,12 +61,7 @@ uniform vec2 u_meterStep;
 uniform float u_perMeter;              // device px
 ${cellHashGlsl}
 ${speciesGlsl}
-// The ground's class there; off the screen, what is at its edge.
-int groundAt(vec2 at) {
-  vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
-  return int(texelFetch(u_baseClass, clamp(ivec2(sub), ivec2(0), textureSize(u_baseClass, 0) - 1), 0).r * 255.0 + 0.5);
-}
-float wooded(vec2 at) { return u_wooded[groundAt(at)] ? 1.0 : 0.0; }
+${woodsPlaceGlsl}float wooded(vec2 at) { return u_wooded[groundAt(at)] ? 1.0 : 0.0; }
 struct Tree { vec2 trunk; float radius; uint seed; int look; int kind; };
 Tree placeTree() {
   vec2 trunk = a_tree.xy * u_place.xy + u_place.zw;
@@ -68,33 +69,34 @@ Tree placeTree() {
   // Whole as it is: with a half added, one of 24 bits rounds to the next.
   uint seed = uint(a_kind.x);
   int kind = int(a_kind.y + 0.5);
-  if (u_grow == ${Grow.woods} || u_grow == ${Grow.bushes}) {
-    bool wood = u_grow == ${Grow.woods};
-    int row = gl_InstanceID / u_lattice.z;
-    ivec2 site = u_lattice.xy + ivec2(gl_InstanceID - row * u_lattice.z, row);
-    // The meters wrap, and the sites with them.
-    ivec2 same = site & (int(${SKY.wrap}.0 / u_apart + 0.5) - 1);
-    // A wood's site keeps its dice from one lattice level to the next.
-    int bits = same.x | same.y;
-    uint h = cellHash(wood ? ivec2(vec2(same) / float(max(bits & -bits, 1))) : same + ivec2(${BUSH.site.join()}));
+  ivec2 site = u_lattice.xy + ivec2(gl_InstanceID % u_lattice.z, gl_InstanceID / u_lattice.z);
+  if (u_grow == ${Grow.woods}) {
+    WoodTree tree = woodTree(site, u_apart, u_come);
+    trunk = tree.trunk;
+    radius = tree.radius;
+    seed = tree.seed;
+    kind = 0;
+  } else if (u_grow == ${Grow.bushes}) {
+    ivec2 same = sameSite(site, u_apart);
+    uint h = cellHash(same + ivec2(${BUSH.site.join()}));
     vec3 dice = vec3(uvec3(h, h >> 8u, h >> 16u) & 255u) / 255.0;
-    vec2 off = ${BUSH.off[0]} + ${BUSH.off[1]} * dice.xy;
-    if (wood) {
-      // The trees already there shrink to make room for the new ones between them.
-      bool fresh = (bits & 1) != 0;
-      float share = fresh ? u_come : 2.0 - u_come;
-      off = (dice.xy - 0.5) * 0.7 * (fresh ? 1.0 : share);
-      radius = u_apart * u_perMeter * (0.56 + 0.34 * dice.z) * share;
-    } else radius = u_perMeter * (${BUSH.radius[0]} + ${BUSH.radius[1]} * dice.z * dice.z) * u_come;
-    trunk = ((vec2(site) + off) * u_apart - u_meterOrigin) / u_meterStep * u_cell - u_shift;
-    vec2 e = vec2(radius * (wood ? 0.5 : 1.0));
-    float within = wooded(trunk + e) + wooded(trunk - e);
-    // A wood's trees are smaller at its edge. Bushes stand clear of it, here and there, and more of them
-    // where the noise of it is high.
+    vec2 meters = (vec2(site) + ${BUSH.off[0]} + ${BUSH.off[1]} * dice.xy) * u_apart;
+    trunk = (meters - u_meterOrigin) / u_meterStep * u_cell - u_shift;
+    radius = u_perMeter * (${BUSH.radius[0]} + ${BUSH.radius[1]} * dice.z * dice.z) * u_come;
+    // They stand here and there, and more of them where the noise of it is high.
     float lush = float(cellHash((same >> 2) + ivec2(${BUSH.lush.join()})) & 255u) / 255.0;
-    if (wood) radius *= 0.6 + 0.2 * within;
-    else if (within < 2.0 || float(h >> 24u) / 255.0 > ${BUSH.share[0]} + ${BUSH.share[1]} * lush * lush * lush) radius = 0.0;
-    radius *= wooded(trunk);
+    float share = ${BUSH.share[0]} + ${BUSH.share[1]} * lush * lush * lush;
+    int cls = groundAt(trunk);
+    // Most sites have none, whatever is around them: only the others look.
+    float die = float(h >> 24u) / 255.0;
+    if (!u_wooded[cls] || die > (isWood(cls) ? ${BUSH.floor[0]} : share + ${BUSH.edge})) radius = 0.0;
+    else {
+      // A wood fades into them at its edge, on both sides, and its clearings are full of them.
+      float deep = woodsRound(trunk, vec2(${BUSH.round.map(float).join()}) * u_perMeter, false);
+      if (isWood(cls)) share = mix(${BUSH.edge}, mix(${BUSH.floor.join(', ')}, woodsStand(woodsAt(meters))), deep);
+      else share += ${BUSH.edge} * min(2.0 * deep, 1.0);
+      if (die > share || wooded(trunk + radius) + wooded(trunk - radius) < 2.0) radius = 0.0;
+    }
     seed = h & 0xffffffu;
     kind = 0;
   }
