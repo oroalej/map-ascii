@@ -1,10 +1,10 @@
+import { fixturePass } from './fixture-pass';
 import { labelCandidate } from './label-candidates';
 import { gridContains, shiftGrid, windowCells, windowMargin } from './grid';
 import { project, unproject } from './camera';
 import { expect, it, vi } from 'vitest';
 import {
   glyphPass,
-  fixturePass,
   overlayPass,
   labelObstacles,
   cellPass,

@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 800 entries: 612 short, fictional ordinary scenes in 18 categories (302 one-speaker utterances and 310 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 765 entries: 612 short, fictional ordinary scenes in 18 categories (302 one-speaker utterances and 310 exchanges), 23 lines for someone who is clicked, 48 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -130,6 +130,8 @@ The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utter
 | peddler-hover-1 | Bakal na kamo, suki! | selling trades only |
 | peddler-hover-2 | Madya digdi, suki! | all goods |
 | peddler-leaving | Puli na ako. | all goods |
+
+On 2026-12-25 the eight plain calls of each of the seven goods became three, with the calls of the others as their other wordings (`also`). No word was added, changed or dropped. That took the catalog from 800 to 765 entries. Calls of about the same length went together, so a bubble stays about as long as before. The table above keeps the calls as they were added.
 
 ## On the river during the fluvial procession (2026-12-24)
 
@@ -314,10 +316,6 @@ Four weather scenes, 14 wordings in all, for a drizzle (`weather-drizzle-only`, 
 - The sounds of a cloud ("Pufff!", "Fuuuu...", "Swiiish...", "Hwuuuu...", "Pup! Pup!") are made up. "Bako akong aso!" is a pun that only works in Bikol: aso is smoke there, and a dog in Tagalog.
 - "Madampog", "mauran" and "naghahali" were considered and not used, as their forms could not be confirmed.
 - Lines about seeing the mountain are only said from 06:00 to 18:00 (`weather: daylight`). That it is out again or that few clouds are left is only said from 05:00 to 10:00, because the clouds also thin out from the late afternoon on, when half of the slopes are still in them. That the fog is gone is said from 08:45 to 10:00, when the map's own has burnt off in every month.
-
-### Its shadow and the fog in its valleys (2026-12-25)
-
-Three entries more: `weather-clouds-no-sun-yet` and `weather-clouds-behind-isarog` for whoever is still in the mountain's shadow in the morning, and `weather-clouds-fog-coming-down` for whoever is in the fog that slides down a valley. To keep to 800 entries, `weather-clouds-rain-later`, `-hat` and `-few-left` became other wordings of `-coming`, `-clear-view` and `-see-it-now`, and `-cold-here`, `-aircon` and `-coffee` are now said in the shadow and in that fog as well. The new lines use only words that the catalog had. No native speaker has seen them. To ask: "Mayo pang saldang" (no sun yet) and "Garo salog" said of fog (like a river).
 
 ## Rain on Isarog (2026-12-24)
 

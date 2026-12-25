@@ -18,7 +18,7 @@ const reach = (entry: string) => {
 
 it('starts the canvas without what only the simulation or a later import needs', () => {
   const canvas = reach('./index.ts');
-  for (const name of ['life/host', 'life/fixtures', 'passes'])
+  for (const name of ['life/host', 'life/lights', 'passes'])
     expect(canvas).toContain(`./${name}.ts`);
   // A single constant from one of them brings all of it along.
   for (const name of ['simulate', 'moments', 'dialogue', 'births', 'folklore', 'glide'])
@@ -35,7 +35,9 @@ it('leaves the full shaders, and what draws only with them, to a file of their o
   expect(canvas).toContain('./shaders/boot.ts');
   for (const name of [
     'bloom',
+    'fixture-pass',
     ...['fireworks', 'folklore', 'glyph', 'select'].map((n) => `shaders/${n}`),
+    ...['fixtures', 'seasonal', 'seasonal-candles', 'signals'].map((n) => `life/${n}`),
   ]) {
     expect(late).toContain(`./${name}.ts`);
     expect(canvas, name).not.toContain(`./${name}.ts`);

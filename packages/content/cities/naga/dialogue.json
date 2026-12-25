@@ -15792,6 +15792,26 @@
             "bcl": "Taho! Tahoooo!",
             "en": "Taho! Tahoooo!",
             "fil": "Taho! Tahoooo!"
+          },
+          {
+            "bcl": "Mainit-init pang taho!",
+            "en": "Taho, still nice and warm!",
+            "fil": "Mainit-init pang taho!"
+          },
+          {
+            "bcl": "Taho! Bagong gibo!",
+            "en": "Taho! Freshly made!",
+            "fil": "Taho! Bagong gawa!"
+          },
+          {
+            "bcl": "Taho! Dakul an sago!",
+            "en": "Taho! Lots of sago pearls!",
+            "fil": "Taho! Maraming sago!"
+          },
+          {
+            "bcl": "May arnibal, may sago... taho!",
+            "en": "With syrup, with sago... taho!",
+            "fil": "May arnibal, may sago... taho!"
           }
         ]
       ],
@@ -15805,6 +15825,11 @@
           "title": "How is taho made, and where?",
           "url": "https://lifestyle.inquirer.net/208164/how-is-taho-made-and-where/",
           "note": "Generic Philippine trade or goods context; no Naga-specific schedule survey or exact quotation is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -15835,6 +15860,21 @@
             "bcl": "Magtaho na kamo!",
             "en": "Come and have some taho!",
             "fil": "Magtaho na kayo!"
+          },
+          {
+            "bcl": "Tahoooooo!",
+            "en": "Tahooooo!",
+            "fil": "Tahoooooo!"
+          },
+          {
+            "bcl": "Tahoooo... tahoooo!",
+            "en": "Tahoooo... tahoooo!",
+            "fil": "Tahoooo... tahoooo!"
+          },
+          {
+            "bcl": "Taaa-hooo!",
+            "en": "Taaa-hooo!",
+            "fil": "Taaa-hooo!"
           }
         ]
       ],
@@ -15848,6 +15888,11 @@
           "title": "How is taho made, and where?",
           "url": "https://lifestyle.inquirer.net/208164/how-is-taho-made-and-where/",
           "note": "Generic Philippine trade or goods context; no Naga-specific schedule survey or exact quotation is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -15878,6 +15923,21 @@
             "bcl": "Penoooy! Baluuut!",
             "en": "Penoooy! Baluuut!",
             "fil": "Penoooy! Baluuut!"
+          },
+          {
+            "bcl": "Baluuut... baluuut!",
+            "en": "Baluuut... baluuut!",
+            "fil": "Baluuut... baluuut!"
+          },
+          {
+            "bcl": "Baluuuuut!",
+            "en": "Baluuuuut!",
+            "fil": "Baluuuuut!"
+          },
+          {
+            "bcl": "Ba-luuut! Peee-noy!",
+            "en": "Ba-luuut! Peee-noy!",
+            "fil": "Ba-luuut! Peee-noy!"
           }
         ]
       ],
@@ -15891,6 +15951,11 @@
           "title": "The authentic balut: history, culture, and economy",
           "url": "https://doi.org/10.1186/s42779-019-0020-8",
           "note": "Generic Philippine trade or goods context; no Naga-specific schedule survey or exact quotation is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -15921,6 +15986,21 @@
             "bcl": "Mainit na balut, suki!",
             "en": "Hot balut, friend!",
             "fil": "Mainit na balut, suki!"
+          },
+          {
+            "bcl": "Balut! Pampakusog!",
+            "en": "Balut! It makes you strong!",
+            "fil": "Balut! Pampalakas!"
+          },
+          {
+            "bcl": "Pagal na? Balut sana iyan!",
+            "en": "Tired? Nothing a balut can't fix!",
+            "fil": "Pagod na? Balut lang iyan!"
+          },
+          {
+            "bcl": "Bagong luto an balut!",
+            "en": "Freshly cooked balut!",
+            "fil": "Bagong luto ang balut!"
           }
         ]
       ],
@@ -15934,6 +16014,11 @@
           "title": "The authentic balut: history, culture, and economy",
           "url": "https://doi.org/10.1186/s42779-019-0020-8",
           "note": "Generic Philippine trade or goods context; no Naga-specific schedule survey or exact quotation is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -15964,40 +16049,12 @@
             "bcl": "Sorbetes kamo diyan!",
             "en": "Ice cream for you there!",
             "fil": "Sorbetes kayo diyan!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Peace Corps grammatical reference",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original illustrative composition, not a quotation or native-speaker approval. Goods names and some common calls retain Filipino loanwords."
-        },
-        {
-          "title": "Dirty ice cream gets a make-over",
-          "url": "https://www.philstar.com/other-sections/starweek-magazine/2008/04/06/54243/dirty-ice-cream-gets-make-over/amp/",
-          "note": "Generic Philippine trade or goods context; no Naga-specific schedule survey or exact quotation is claimed."
-        }
-      ],
-      "conditions": {
-        "goods": ["sorbetes"]
-      }
-    },
-    {
-      "id": "peddler-sorbetes-2",
-      "kind": "talk",
-      "profile": "peddler-call",
-      "delivery": "utterance",
-      "speakers": [0],
-      "lines": [
-        {
-          "bcl": "Sorbetes, suki!",
-          "en": "Ice cream, my regulars!",
-          "fil": "Sorbetes, suki!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Sorbetes, suki!",
+            "en": "Ice cream, my regulars!",
+            "fil": "Sorbetes, suki!"
+          },
           {
             "bcl": "Suki, magsorbetes na!",
             "en": "Friend, have some ice cream!",
@@ -16050,6 +16107,26 @@
             "bcl": "Plastik, bote, dyaryo, karton!",
             "en": "Plastic, bottles, papers, cardboard!",
             "fil": "Plastik, bote, dyaryo, karton!"
+          },
+          {
+            "bcl": "Nagbabakal ako nin bote, dyaryo!",
+            "en": "I buy bottles and newspapers!",
+            "fil": "Bumibili ako ng bote, dyaryo!"
+          },
+          {
+            "bcl": "Bote nindo, babakalon ko!",
+            "en": "Your bottles, I'll buy them!",
+            "fil": "Bote ninyo, bibilhin ko!"
+          },
+          {
+            "bcl": "Karton! Lata! Garapa!",
+            "en": "Cardboard! Cans! Glass jars!",
+            "fil": "Karton! Lata! Garapa!"
+          },
+          {
+            "bcl": "Lata, bote, karton... gabos na!",
+            "en": "Cans, bottles, cardboard... all of it!",
+            "fil": "Lata, bote, karton... lahat na!"
           }
         ]
       ],
@@ -16063,6 +16140,11 @@
           "title": "Solid Waste Management: Guide for Teens",
           "url": "https://www.nestle.com.ph/sites/g/files/pydnoa366/files/2021-06/Solid%20Waste%20Management%20-%20Guide%20for%20Teens%202.5.pdf",
           "note": "Generic Philippine trade or goods context; no Naga-specific schedule survey or exact quotation is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -16093,6 +16175,16 @@
             "bcl": "Dyaryo! Bote! Boteee!",
             "en": "Papers! Bottles! Bottleees!",
             "fil": "Dyaryo! Bote! Boteee!"
+          },
+          {
+            "bcl": "Boteee! Dyaryooo!",
+            "en": "Bottleees! Newspaperrrs!",
+            "fil": "Boteee! Dyaryooo!"
+          },
+          {
+            "bcl": "Bo-teee... dyar-yooo...",
+            "en": "Bot-tles... news-pa-pers...",
+            "fil": "Bo-teee... dyar-yooo..."
           }
         ]
       ],
@@ -16106,6 +16198,11 @@
           "title": "Solid Waste Management: Guide for Teens",
           "url": "https://www.nestle.com.ph/sites/g/files/pydnoa366/files/2021-06/Solid%20Waste%20Management%20-%20Guide%20for%20Teens%202.5.pdf",
           "note": "Generic Philippine trade or goods context; no Naga-specific schedule survey or exact quotation is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -16136,6 +16233,26 @@
             "bcl": "Kikiam! Fishball kamo diyan!",
             "en": "Kikiam! Fish balls for you there!",
             "fil": "Kikiam! Fishball kayo diyan!"
+          },
+          {
+            "bcl": "Tusok-tusok na kamo!",
+            "en": "Come and skewer some!",
+            "fil": "Tusok-tusok na kayo!"
+          },
+          {
+            "bcl": "Tusok na, mantang mainit pa!",
+            "en": "Grab a stick while it's hot!",
+            "fil": "Tusok na, habang mainit pa!"
+          },
+          {
+            "bcl": "Kwek-kwek! May suka, may lada!",
+            "en": "Battered quail eggs! With vinegar and chili!",
+            "fil": "Kwek-kwek! May suka, may sili!"
+          },
+          {
+            "bcl": "Kwek-kwek, masiram sa suka!",
+            "en": "Battered quail eggs, good with vinegar!",
+            "fil": "Kwek-kwek, masarap sa suka!"
           }
         ]
       ],
@@ -16149,6 +16266,11 @@
           "title": "Eating through Manila’s mobile street food vendors",
           "url": "https://afn.netlify.app/en/articles/guide--eating-your-way-through-manila-s-mobile-street-food-vendo/",
           "note": "Generic Philippine trade or goods context; no Naga-specific schedule survey or exact quotation is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -16179,6 +16301,16 @@
             "bcl": "O, tusok na kamo digdi!",
             "en": "Come on, grab a stick here!",
             "fil": "O, tusok na kayo rito!"
+          },
+          {
+            "bcl": "Fishbooool! Kikiaaam!",
+            "en": "Fishbaaall! Kikiaaam!",
+            "fil": "Fishbooool! Kikiaaam!"
+          },
+          {
+            "bcl": "Fishbooool!",
+            "en": "Fishbaaall!",
+            "fil": "Fishbooool!"
           }
         ]
       ],
@@ -16192,6 +16324,11 @@
           "title": "Eating through Manila’s mobile street food vendors",
           "url": "https://afn.netlify.app/en/articles/guide--eating-your-way-through-manila-s-mobile-street-food-vendo/",
           "note": "Generic Philippine trade or goods context; no Naga-specific schedule survey or exact quotation is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -16222,6 +16359,26 @@
             "bcl": "Suman kamo diyan! Puto!",
             "en": "Suman for you there! Puto!",
             "fil": "Suman kayo diyan! Puto!"
+          },
+          {
+            "bcl": "Sumaaan! Putooo!",
+            "en": "Sumaaan! Putooo!",
+            "fil": "Sumaaan! Putooo!"
+          },
+          {
+            "bcl": "Kakaniiin! Bikooo!",
+            "en": "Rice caaakes! Bikooo!",
+            "fil": "Kakaniiin! Bikooo!"
+          },
+          {
+            "bcl": "Bagong luto an suman!",
+            "en": "The suman is freshly cooked!",
+            "fil": "Bagong luto ang suman!"
+          },
+          {
+            "bcl": "Suman, mainit-init pa!",
+            "en": "Suman, still nice and warm!",
+            "fil": "Suman, mainit-init pa!"
           }
         ]
       ],
@@ -16235,6 +16392,11 @@
           "title": "Department of Agriculture Bicol native delicacies procurement",
           "url": "https://bicol.da.gov.ph/wp-content/uploads/2025/01/SVP-1-2025-PMED-405K.pdf",
           "note": "Generic Philippine trade or goods context; no Naga-specific schedule survey or exact quotation is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -16265,6 +16427,16 @@
             "bcl": "Puto digdi! Ibos digdi!",
             "en": "Puto here! Ibos here!",
             "fil": "Puto rito! Ibos rito!"
+          },
+          {
+            "bcl": "Merienda na! Biko! Kutsinta!",
+            "en": "Snack time! Biko! Kutsinta!",
+            "fil": "Meryenda na! Biko! Kutsinta!"
+          },
+          {
+            "bcl": "Kakanin, pangmerienda nindo!",
+            "en": "Rice cakes for your snack!",
+            "fil": "Kakanin, pangmeryenda ninyo!"
           }
         ]
       ],
@@ -16278,6 +16450,11 @@
           "title": "Department of Agriculture Bicol native delicacies procurement",
           "url": "https://bicol.da.gov.ph/wp-content/uploads/2025/01/SVP-1-2025-PMED-405K.pdf",
           "note": "Generic Philippine trade or goods context; no Naga-specific schedule survey or exact quotation is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -16308,6 +16485,16 @@
             "bcl": "Takatak-tak! Kendi-kendi!",
             "en": "Tap-a-tap! Candy, candy!",
             "fil": "Takatak-tak! Kendi-kendi!"
+          },
+          {
+            "bcl": "Kendi, manoy! Kendi, manay!",
+            "en": "Candy, big brother! Candy, big sister!",
+            "fil": "Kendi, kuya! Kendi, ate!"
+          },
+          {
+            "bcl": "Boss, kendi! Madam, kendi!",
+            "en": "Boss, candy! Madam, candy!",
+            "fil": "Boss, kendi! Madam, kendi!"
           }
         ]
       ],
@@ -16321,6 +16508,11 @@
           "title": "Naga Ordinance 2021-004: regulated tobacco retail",
           "url": "https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2021-004/",
           "note": "Context for the trade, not attestation of this exact sentence. Candy-only takatak is a conservative simulation choice under regulated retail; no blanket street-selling ban is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -16351,6 +16543,16 @@
             "bcl": "Magkendi nguna, suki!",
             "en": "Have a candy first, friend!",
             "fil": "Magkendi muna, suki!"
+          },
+          {
+            "bcl": "Kendi! Tsiklet! Menta!",
+            "en": "Candy! Gum! Mints!",
+            "fil": "Kendi! Tsiklet! Menta!"
+          },
+          {
+            "bcl": "Tsikleeet! Kendiii!",
+            "en": "Guuum! Candyyy!",
+            "fil": "Tsikleeet! Kendiii!"
           }
         ]
       ],
@@ -16364,6 +16566,11 @@
           "title": "Naga Ordinance 2021-004: regulated tobacco retail",
           "url": "https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2021-004/",
           "note": "Context for the trade, not attestation of this exact sentence. Candy-only takatak is a conservative simulation choice under regulated retail; no blanket street-selling ban is claimed."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
         }
       ],
       "conditions": {
@@ -16657,110 +16864,6 @@
       }
     },
     {
-      "id": "peddler-taho-long",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Tahoooooo!",
-          "en": "Tahooooo!",
-          "fil": "Tahoooooo!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Tahoooo... tahoooo!",
-            "en": "Tahoooo... tahoooo!",
-            "fil": "Tahoooo... tahoooo!"
-          },
-          {
-            "bcl": "Taaa-hooo!",
-            "en": "Taaa-hooo!",
-            "fil": "Taaa-hooo!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["taho"]
-      }
-    },
-    {
-      "id": "peddler-taho-warm",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Mainit-init pang taho!",
-          "en": "Taho, still nice and warm!",
-          "fil": "Mainit-init pang taho!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Taho! Bagong gibo!",
-            "en": "Taho! Freshly made!",
-            "fil": "Taho! Bagong gawa!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["taho"]
-      }
-    },
-    {
-      "id": "peddler-taho-sago",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Taho! Dakul an sago!",
-          "en": "Taho! Lots of sago pearls!",
-          "fil": "Taho! Maraming sago!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "May arnibal, may sago... taho!",
-            "en": "With syrup, with sago... taho!",
-            "fil": "May arnibal, may sago... taho!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["taho"]
-      }
-    },
-    {
       "id": "peddler-taho-rhyme",
       "kind": "talk",
       "lines": [
@@ -16776,68 +16879,22 @@
             "bcl": "Sarong baso? Duwang baso? Taho!",
             "en": "One cup? Two cups? Taho!",
             "fil": "Isang baso? Dalawang baso? Taho!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["taho"]
-      }
-    },
-    {
-      "id": "peddler-taho-more-syrup",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Taho! Dudugangan ko an arnibal!",
-          "en": "Taho! I'll add extra syrup!",
-          "fil": "Taho! Dadagdagan ko ang arnibal!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Taho! Dudugangan ko an arnibal!",
+            "en": "Taho! I'll add extra syrup!",
+            "fil": "Taho! Dadagdagan ko ang arnibal!"
+          },
           {
             "bcl": "Taho, suki! May dugang na sago!",
             "en": "Taho, friend! With extra sago!",
             "fil": "Taho, suki! May dagdag na sago!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["taho"]
-      }
-    },
-    {
-      "id": "peddler-taho-soft",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Taho! Malumoy, mahamis!",
-          "en": "Taho! Soft and sweet!",
-          "fil": "Taho! Malambot, matamis!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Taho! Malumoy, mahamis!",
+            "en": "Taho! Soft and sweet!",
+            "fil": "Taho! Malambot, matamis!"
+          },
           {
             "bcl": "Dai na kaipuhan ngutaon... taho!",
             "en": "No chewing needed... taho!",
@@ -16860,44 +16917,6 @@
       }
     },
     {
-      "id": "peddler-balut-long",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Baluuut... baluuut!",
-          "en": "Baluuut... baluuut!",
-          "fil": "Baluuut... baluuut!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Baluuuuut!",
-            "en": "Baluuuuut!",
-            "fil": "Baluuuuut!"
-          },
-          {
-            "bcl": "Ba-luuut! Peee-noy!",
-            "en": "Ba-luuut! Peee-noy!",
-            "fil": "Ba-luuut! Peee-noy!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["balut"]
-      }
-    },
-    {
       "id": "peddler-balut-salt",
       "kind": "talk",
       "lines": [
@@ -16913,125 +16932,22 @@
             "bcl": "Balut, suki! Libre an asin!",
             "en": "Balut, friend! The salt is free!",
             "fil": "Balut, suki! Libre ang asin!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["balut"]
-      }
-    },
-    {
-      "id": "peddler-balut-strong",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Balut! Pampakusog!",
-          "en": "Balut! It makes you strong!",
-          "fil": "Balut! Pampalakas!"
-        }
-      ],
-      "also": [
-        [
+          },
           {
-            "bcl": "Pagal na? Balut sana iyan!",
-            "en": "Tired? Nothing a balut can't fix!",
-            "fil": "Pagod na? Balut lang iyan!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["balut"]
-      }
-    },
-    {
-      "id": "peddler-balut-brave",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Balut! Dai kamo matakot, masiram ini!",
-          "en": "Balut! Don't be scared, it's good!",
-          "fil": "Balut! Huwag kayong matakot, masarap ito!"
-        }
-      ],
-      "also": [
-        [
+            "bcl": "Balut! Dai kamo matakot, masiram ini!",
+            "en": "Balut! Don't be scared, it's good!",
+            "fil": "Balut! Huwag kayong matakot, masarap ito!"
+          },
           {
             "bcl": "Balut! Dai na paghilingon, kakanon na!",
             "en": "Balut! Don't look, just eat!",
             "fil": "Balut! Huwag nang tingnan, kainin na!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["balut"]
-      }
-    },
-    {
-      "id": "peddler-balut-cooked",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Bagong luto an balut!",
-          "en": "Freshly cooked balut!",
-          "fil": "Bagong luto ang balut!"
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["balut"]
-      }
-    },
-    {
-      "id": "peddler-balut-bargain",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Balut! Duwa na, para may kaiba!",
-          "en": "Balut! Take two, so it has company!",
-          "fil": "Balut! Dalawa na, para may kasama!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Balut! Duwa na, para may kaiba!",
+            "en": "Balut! Take two, so it has company!",
+            "fil": "Balut! Dalawa na, para may kasama!"
+          },
           {
             "bcl": "Penoy, suki! Pili na!",
             "en": "Penoy, friend! Take your pick!",
@@ -17069,6 +16985,26 @@
             "bcl": "Kling-kling! Kling-kling!",
             "en": "Ting-a-ling! Ting-a-ling!",
             "fil": "Kling-kling! Kling-kling!"
+          },
+          {
+            "bcl": "Sa apa, sa baso, sa tinapay!",
+            "en": "In a cone, in a cup, in a bun!",
+            "fil": "Sa apa, sa baso, sa tinapay!"
+          },
+          {
+            "bcl": "Sorbetes sa tinapay! Masiram iyan!",
+            "en": "Ice cream in a bun! That's good!",
+            "fil": "Sorbetes sa tinapay! Masarap iyan!"
+          },
+          {
+            "bcl": "Dali, natutunaw na an sorbetes!",
+            "en": "Hurry, the ice cream is melting!",
+            "fil": "Dali, natutunaw na ang sorbetes!"
+          },
+          {
+            "bcl": "Sorbetes! Kakanon na bago matunaw!",
+            "en": "Ice cream! Eat it before it melts!",
+            "fil": "Sorbetes! Kainin na bago matunaw!"
           }
         ]
       ],
@@ -17102,134 +17038,22 @@
             "bcl": "Ice cream kamo diyan!",
             "en": "Ice cream for you there!",
             "fil": "Ice cream kayo diyan!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["sorbetes"]
-      }
-    },
-    {
-      "id": "peddler-sorbetes-flavors",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Ube! Keso! Tsokolate!",
-          "en": "Ube! Cheese! Chocolate!",
-          "fil": "Ube! Keso! Tsokolate!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Ube! Keso! Tsokolate!",
+            "en": "Ube! Cheese! Chocolate!",
+            "fil": "Ube! Keso! Tsokolate!"
+          },
           {
             "bcl": "Keso o ube? Puwedeng gabos!",
             "en": "Cheese or ube? You can have it all!",
             "fil": "Keso o ube? Puwedeng lahat!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["sorbetes"]
-      }
-    },
-    {
-      "id": "peddler-sorbetes-cone",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Sa apa, sa baso, sa tinapay!",
-          "en": "In a cone, in a cup, in a bun!",
-          "fil": "Sa apa, sa baso, sa tinapay!"
-        }
-      ],
-      "also": [
-        [
+          },
           {
-            "bcl": "Sorbetes sa tinapay! Masiram iyan!",
-            "en": "Ice cream in a bun! That's good!",
-            "fil": "Sorbetes sa tinapay! Masarap iyan!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["sorbetes"]
-      }
-    },
-    {
-      "id": "peddler-sorbetes-melting",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Dali, natutunaw na an sorbetes!",
-          "en": "Hurry, the ice cream is melting!",
-          "fil": "Dali, natutunaw na ang sorbetes!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Sorbetes! Kakanon na bago matunaw!",
-            "en": "Ice cream! Eat it before it melts!",
-            "fil": "Sorbetes! Kainin na bago matunaw!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["sorbetes"]
-      }
-    },
-    {
-      "id": "peddler-sorbetes-sweet",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Malipot, mahamis... sorbetes!",
-          "en": "Cold, sweet... ice cream!",
-          "fil": "Malamig, matamis... sorbetes!"
-        }
-      ],
-      "also": [
-        [
+            "bcl": "Malipot, mahamis... sorbetes!",
+            "en": "Cold, sweet... ice cream!",
+            "fil": "Malamig, matamis... sorbetes!"
+          },
           {
             "bcl": "Sorbetes! Pampaugma!",
             "en": "Ice cream! It makes you happy!",
@@ -17252,72 +17076,6 @@
       }
     },
     {
-      "id": "peddler-bote-dyaryo-long",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Boteee! Dyaryooo!",
-          "en": "Bottleees! Newspaperrrs!",
-          "fil": "Boteee! Dyaryooo!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Bo-teee... dyar-yooo...",
-            "en": "Bot-tles... news-pa-pers...",
-            "fil": "Bo-teee... dyar-yooo..."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["bote-dyaryo"]
-      }
-    },
-    {
-      "id": "peddler-bote-dyaryo-buying",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Nagbabakal ako nin bote, dyaryo!",
-          "en": "I buy bottles and newspapers!",
-          "fil": "Bumibili ako ng bote, dyaryo!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Bote nindo, babakalon ko!",
-            "en": "Your bottles, I'll buy them!",
-            "fil": "Bote ninyo, bibilhin ko!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["bote-dyaryo"]
-      }
-    },
-    {
       "id": "peddler-bote-dyaryo-keep",
       "kind": "talk",
       "lines": [
@@ -17333,101 +17091,22 @@
             "bcl": "Sayang iyan! Ipabakal na sako!",
             "en": "What a waste! Sell it to me!",
             "fil": "Sayang iyan! Ipagbili na sa akin!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["bote-dyaryo"]
-      }
-    },
-    {
-      "id": "peddler-bote-dyaryo-cans",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Karton! Lata! Garapa!",
-          "en": "Cardboard! Cans! Glass jars!",
-          "fil": "Karton! Lata! Garapa!"
-        }
-      ],
-      "also": [
-        [
+          },
           {
-            "bcl": "Lata, bote, karton... gabos na!",
-            "en": "Cans, bottles, cardboard... all of it!",
-            "fil": "Lata, bote, karton... lahat na!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["bote-dyaryo"]
-      }
-    },
-    {
-      "id": "peddler-bote-dyaryo-clean",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Naglilinig kamo? Bote! Dyaryo!",
-          "en": "Cleaning up? Bottles! Newspapers!",
-          "fil": "Naglilinis kayo? Bote! Dyaryo!"
-        }
-      ],
-      "also": [
-        [
+            "bcl": "Naglilinig kamo? Bote! Dyaryo!",
+            "en": "Cleaning up? Bottles! Newspapers!",
+            "fil": "Naglilinis kayo? Bote! Dyaryo!"
+          },
           {
             "bcl": "Bote, dyaryo! Para malinig an harong!",
             "en": "Bottles, papers! For a tidy home!",
             "fil": "Bote, dyaryo! Para luminis ang bahay!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["bote-dyaryo"]
-      }
-    },
-    {
-      "id": "peddler-bote-dyaryo-broken",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "May raot na kaldero? Kukuanon ko!",
-          "en": "Got a broken pot? I'll take it!",
-          "fil": "May sirang kaldero? Kukunin ko!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "May raot na kaldero? Kukuanon ko!",
+            "en": "Got a broken pot? I'll take it!",
+            "fil": "May sirang kaldero? Kukunin ko!"
+          },
           {
             "bcl": "Raot na bentilador! Raot na plantsa!",
             "en": "Broken fans! Broken irons!",
@@ -17450,72 +17129,6 @@
       }
     },
     {
-      "id": "peddler-fishball-long",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Fishbooool! Kikiaaam!",
-          "en": "Fishbaaall! Kikiaaam!",
-          "fil": "Fishbooool! Kikiaaam!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Fishbooool!",
-            "en": "Fishbaaall!",
-            "fil": "Fishbooool!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["fishball"]
-      }
-    },
-    {
-      "id": "peddler-fishball-skewer",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Tusok-tusok na kamo!",
-          "en": "Come and skewer some!",
-          "fil": "Tusok-tusok na kayo!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Tusok na, mantang mainit pa!",
-            "en": "Grab a stick while it's hot!",
-            "fil": "Tusok na, habang mainit pa!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["fishball"]
-      }
-    },
-    {
       "id": "peddler-fishball-sauce",
       "kind": "talk",
       "lines": [
@@ -17531,68 +17144,22 @@
             "bcl": "Fishball! Sarsa an sekreto!",
             "en": "Fish balls! The secret's in the sauce!",
             "fil": "Fishball! Sarsa ang sekreto!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["fishball"]
-      }
-    },
-    {
-      "id": "peddler-fishball-fried",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Bagong prito! Mainit pa!",
-          "en": "Freshly fried! Still hot!",
-          "fil": "Bagong prito! Mainit pa!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Bagong prito! Mainit pa!",
+            "en": "Freshly fried! Still hot!",
+            "fil": "Bagong prito! Mainit pa!"
+          },
           {
             "bcl": "Hali pa sana sa kawali! Fishball!",
             "en": "Just out of the pan! Fish balls!",
             "fil": "Galing pa lang sa kawali! Fishball!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["fishball"]
-      }
-    },
-    {
-      "id": "peddler-fishball-one-more",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Sarong tusok sana? Dai puwede iyan!",
-          "en": "Just one stick? That won't do!",
-          "fil": "Isang tusok lang? Hindi puwede iyan!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Sarong tusok sana? Dai puwede iyan!",
+            "en": "Just one stick? That won't do!",
+            "fil": "Isang tusok lang? Hindi puwede iyan!"
+          },
           {
             "bcl": "Fishball! Duwa, lima, sampulo pa!",
             "en": "Fish balls! Two, five, even ten!",
@@ -17615,105 +17182,6 @@
       }
     },
     {
-      "id": "peddler-fishball-squidball",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Kwek-kwek! May suka, may lada!",
-          "en": "Battered quail eggs! With vinegar and chili!",
-          "fil": "Kwek-kwek! May suka, may sili!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Kwek-kwek, masiram sa suka!",
-            "en": "Battered quail eggs, good with vinegar!",
-            "fil": "Kwek-kwek, masarap sa suka!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["fishball"]
-      }
-    },
-    {
-      "id": "peddler-kakanin-long",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Sumaaan! Putooo!",
-          "en": "Sumaaan! Putooo!",
-          "fil": "Sumaaan! Putooo!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Kakaniiin! Bikooo!",
-            "en": "Rice caaakes! Bikooo!",
-            "fil": "Kakaniiin! Bikooo!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["kakanin"]
-      }
-    },
-    {
-      "id": "peddler-kakanin-cooked",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Bagong luto an suman!",
-          "en": "The suman is freshly cooked!",
-          "fil": "Bagong luto ang suman!"
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Suman, mainit-init pa!",
-            "en": "Suman, still nice and warm!",
-            "fil": "Suman, mainit-init pa!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["kakanin"]
-      }
-    },
-    {
       "id": "peddler-kakanin-coffee",
       "kind": "talk",
       "lines": [
@@ -17729,101 +17197,22 @@
             "bcl": "Suman saka kape, tama na!",
             "en": "Suman and coffee, that's all you need!",
             "fil": "Suman at kape, ayos na!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["kakanin"]
-      }
-    },
-    {
-      "id": "peddler-kakanin-snack",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Merienda na! Biko! Kutsinta!",
-          "en": "Snack time! Biko! Kutsinta!",
-          "fil": "Meryenda na! Biko! Kutsinta!"
-        }
-      ],
-      "also": [
-        [
+          },
           {
-            "bcl": "Kakanin, pangmerienda nindo!",
-            "en": "Rice cakes for your snack!",
-            "fil": "Kakanin, pangmeryenda ninyo!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["kakanin"]
-      }
-    },
-    {
-      "id": "peddler-kakanin-grandma",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Puto! Arog kan gibo ni Lola!",
-          "en": "Puto! Just like Grandma makes!",
-          "fil": "Puto! Tulad ng gawa ni Lola!"
-        }
-      ],
-      "also": [
-        [
+            "bcl": "Puto! Arog kan gibo ni Lola!",
+            "en": "Puto! Just like Grandma makes!",
+            "fil": "Puto! Tulad ng gawa ni Lola!"
+          },
           {
             "bcl": "Biko! An namit, arog kan dati!",
             "en": "Biko! It tastes like the old days!",
             "fil": "Biko! Ang lasa, tulad ng dati!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["kakanin"]
-      }
-    },
-    {
-      "id": "peddler-kakanin-full",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Suman! Nakakabasog, masiram pa!",
-          "en": "Suman! Filling, and tasty too!",
-          "fil": "Suman! Nakakabusog, masarap pa!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Suman! Nakakabasog, masiram pa!",
+            "en": "Suman! Filling, and tasty too!",
+            "fil": "Suman! Nakakabusog, masarap pa!"
+          },
           {
             "bcl": "Saro sana, basog ka na! Suman!",
             "en": "Just one and you're full! Suman!",
@@ -17861,164 +17250,33 @@
             "bcl": "Tak-tak-tak! Kendi!",
             "en": "Tap-tap-tap! Candy!",
             "fil": "Tak-tak-tak! Kendi!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["takatak"]
-      }
-    },
-    {
-      "id": "peddler-takatak-menta",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Kendi! Tsiklet! Menta!",
-          "en": "Candy! Gum! Mints!",
-          "fil": "Kendi! Tsiklet! Menta!"
-        }
-      ],
-      "also": [
-        [
+          },
           {
-            "bcl": "Tsikleeet! Kendiii!",
-            "en": "Guuum! Candyyy!",
-            "fil": "Tsikleeet! Kendiii!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["takatak"]
-      }
-    },
-    {
-      "id": "peddler-takatak-awake",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Dai magturog! Kendi nguna!",
-          "en": "Don't fall asleep! Candy first!",
-          "fil": "Huwag matulog! Kendi muna!"
-        }
-      ],
-      "also": [
-        [
+            "bcl": "Dai magturog! Kendi nguna!",
+            "en": "Don't fall asleep! Candy first!",
+            "fil": "Huwag matulog! Kendi muna!"
+          },
           {
             "bcl": "Tinutungka? Menta sana iyan!",
             "en": "Drowsy? A mint will fix that!",
             "fil": "Inaantok? Menta lang iyan!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["takatak"]
-      }
-    },
-    {
-      "id": "peddler-takatak-siblings",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Kendi, manoy! Kendi, manay!",
-          "en": "Candy, big brother! Candy, big sister!",
-          "fil": "Kendi, kuya! Kendi, ate!"
-        }
-      ],
-      "also": [
-        [
+          },
           {
-            "bcl": "Boss, kendi! Madam, kendi!",
-            "en": "Boss, candy! Madam, candy!",
-            "fil": "Boss, kendi! Madam, kendi!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["takatak"]
-      }
-    },
-    {
-      "id": "peddler-takatak-sweet-day",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Kendi! Pampahamis nin aldaw!",
-          "en": "Candy! It sweetens your day!",
-          "fil": "Kendi! Pampatamis ng araw!"
-        }
-      ],
-      "also": [
-        [
+            "bcl": "Kendi! Pampahamis nin aldaw!",
+            "en": "Candy! It sweetens your day!",
+            "fil": "Kendi! Pampatamis ng araw!"
+          },
           {
             "bcl": "Kendi! Para mahamis an ngirit!",
             "en": "Candy! For a sweet smile!",
             "fil": "Kendi! Para matamis ang ngiti!"
+          },
+          {
+            "bcl": "Sarong kendi, sarong ngirit!",
+            "en": "One candy, one smile!",
+            "fil": "Isang kendi, isang ngiti!"
           }
         ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "peddler-call",
-      "speakers": [0],
-      "delivery": "utterance",
-      "conditions": {
-        "goods": ["takatak"]
-      }
-    },
-    {
-      "id": "peddler-takatak-bargain",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Sarong kendi, sarong ngirit!",
-          "en": "One candy, one smile!",
-          "fil": "Isang kendi, isang ngiti!"
-        }
       ],
       "sources": [
         {

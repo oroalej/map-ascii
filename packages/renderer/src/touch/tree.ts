@@ -307,7 +307,7 @@ export const shakeTree: React = (ground, scene) => {
   const first = scene.chance(7) < 0.5 ? -1 : 1;
   return {
     touches: [
-      // By itself, since the trees are drawn more often for as long as one shakes (index.ts).
+      // By itself, since the trees are drawn more often for as long as one shakes (atlas/draw-life.ts).
       {
         at: ground.at,
         seconds: SHAKE.seconds,
