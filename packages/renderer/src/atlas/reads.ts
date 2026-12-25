@@ -18,6 +18,7 @@ import {
 } from '../surroundings';
 import { agentsShown } from './people';
 import { cellDev } from './picture';
+import { shadeHere } from './slopes';
 import { type AtlasState, lifeActive } from './state';
 import { floodHere, waterInReach } from './storm';
 import { shownFixtures } from './street';
@@ -185,9 +186,12 @@ export const lookInView = (atlas: AtlasState, now: number) => {
       cloudSeed: atlas.sky.seed,
       cloudOffset: weather.cloudOffset,
       cloudShadows: 1 - (slopes.mountain?.high(viewBounds(atlas)) ?? 0),
+      shaded: shadeHere(atlas),
       daylight: day.daylight,
     },
     mountainClouds: !!slopes.mountain?.shown(viewBounds(atlas), atlas.camera),
+    mountainShade: !!slopes.mountain?.shades(viewBounds(atlas)),
+    valleyFog: !!slopes.mountain?.foggy(viewBounds(atlas), atlas.camera),
     dry: year.nature.dry,
     streets: !!picture.programs?.roads,
     tiles: cells.crownTiles,

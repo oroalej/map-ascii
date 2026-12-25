@@ -22,7 +22,7 @@ import { liveProgress } from '../life/procession';
 import { RAIN_LEVEL, riverWhile } from '../life/river-look';
 import { roomSpell } from '../life/rooms';
 import { RAINS, SHOWERS, showersBetween, skyUnder } from '../life/showers';
-import { cloudCover, FOG, moonThrough, morningMist, SKY } from '../life/sky';
+import { cloudCover, FOG, moonThrough, morningMist, nightFog, SKY } from '../life/sky';
 import { daylight as daylightAt, solarPosition, sunGlint } from '../life/sun';
 import { yearAt } from '../life/year';
 import { stillDue } from '../pacing';
@@ -260,25 +260,14 @@ export const updateSun = (atlas: AtlasState, at: number) => {
   // Shadows follow the sun while it is up.
   const nextSun = position.altitude > 0 ? position : null;
   const moved = activityChanged(nextActivity, day.fairActivity);
+  const months = options.climate?.mist?.months;
+  const shownAt =
+    day.weatherMonth === day.cityMonth ? local : { ...local, month: day.weatherMonth };
   const mistNow = (band?: typeof FOG) =>
-    (1 - gathered) *
-    morningMist(
-      options.climate?.mist?.months,
-      day.weatherMonth === day.cityMonth ? local : { ...local, month: day.weatherMonth },
-      position.altitude,
-      sky.seed,
-      storm,
-      band,
-    );
+    (1 - gathered) * morningMist(months, shownAt, position.altitude, sky.seed, storm, band);
   const nextMist = mistNow();
   if (Math.abs(nextMist - day.mist) > SKY.dirtyCover || (nextMist === 0 && day.mist !== 0)) {
     day.mist = nextMist;
-    atlas.drawDirty = true;
-  }
-  // Always the latest, so that it burns off character by character.
-  day.fog = mistNow(FOG);
-  if (Math.abs(day.fog - day.fogDrawn) > SKY.dirtyCover || (day.fog === 0 && day.fogDrawn !== 0)) {
-    day.fogDrawn = day.fog;
     atlas.drawDirty = true;
   }
   const nextGlint = sunGlint(position.altitude);
@@ -304,8 +293,16 @@ export const updateSun = (atlas: AtlasState, at: number) => {
     gathered: closed ? 1 : gathered,
     river: year.monthRiver,
     seconds: sharedTime(atlas),
+    foggy: atlas.slopes.mountain ? nightFog(months, shownAt, sky.seed, storm) : 0,
   };
   if (atlas.slopes.mountain?.sky(slopes, atlas.reducedMotion)) atlas.drawDirty = true;
+  // Always the latest, so that it burns off character by character. What comes down from the
+  // mountain by night has gathered there before.
+  day.fog = Math.max(mistNow(FOG), atlas.slopes.mountain?.pooled ?? 0);
+  if (Math.abs(day.fog - day.fogDrawn) > SKY.dirtyCover || (day.fog === 0 && day.fogDrawn !== 0)) {
+    day.fogDrawn = day.fog;
+    atlas.drawDirty = true;
+  }
   const spoken =
     !told &&
     !atlas.travel.flight &&

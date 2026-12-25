@@ -25,23 +25,30 @@ import { billowFragment, Layer, SHEETS, type CloudLayer } from './shader';
 export const THROUGH = [1.8, 4.2] as const;
 export const leftAt = (camera: View['camera']) => ramp(characterMeters(camera), THROUGH);
 
+/** A texture that is read smoothly between its texels. */
+export function smoothTexture(gl: GL, ...of: Smooth): WebGLTexture {
+  gl.activeTexture(gl.TEXTURE0);
+  const texture = createTexture(gl, ...of);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  return texture;
+}
+type Smooth = [format: number, layout: number, cols: number, rows: number, data: Uint8Array];
+
 /** Goes with the program, and so with the context. */
 const held = new WeakMap<ProgramInfo, { texture: WebGLTexture; of: Relief }>();
-function reliefTexture(gl: GL, info: ProgramInfo, relief: Relief): WebGLTexture {
+export function reliefTexture(gl: GL, info: ProgramInfo, relief: Relief): WebGLTexture {
   const known = held.get(info);
   if (known?.of === relief) return known.texture;
   if (known) gl.deleteTexture(known.texture);
   const { cols, rows, heights } = relief;
-  gl.activeTexture(gl.TEXTURE0);
-  const texture = createTexture(gl, gl.R8, gl.RED, cols, rows, Uint8Array.from(heights));
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const texture = smoothTexture(gl, gl.R8, gl.RED, cols, rows, Uint8Array.from(heights));
   held.set(info, { texture, of: relief });
   return texture;
 }
 
 /** Where the relief lies on the canvas, whose px are as many m everywhere in so small a view. */
-function lies(relief: Relief, { view, grid, placement }: DrawingFrame) {
+export function lies(relief: Relief, { view, grid, placement }: DrawingFrame) {
   const [west, south, east, north] = relief.bounds;
   const px = (lng: number, lat: number) => {
     const [col, row] = placement.toCell(lng, lat);

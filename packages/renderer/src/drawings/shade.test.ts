@@ -26,6 +26,7 @@ it('is as dark as the sun stands and shines, and none where shadows would be spe
   expect(dark({}, 16)).toBe(0);
   const sky = (cloudCover: number, rain = 0) => dark({ weather: { cloudCover, rain } });
   expect(sky(SKY.maxCover)).toBe(1);
+  expect(dark({ weather: { rain: 0, shaded: 1 } })).toBe(0);
   expect(sky(1)).toBeCloseTo(SHADE.dull);
   expect(sky(1, 1)).toBeLessThan(0.1);
   expect(sky(1, 1)).toBeGreaterThan(0);
