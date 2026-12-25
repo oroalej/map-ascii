@@ -204,6 +204,28 @@ it('sends its records once, and again only when they are others', () => {
   expect(gl.createBuffer).toHaveBeenCalledTimes(2);
 });
 
+it('draws of many that are sorted only those around the screen', () => {
+  const uprights = list();
+  for (const y of [900, 10, 400, 5000, 20]) uprights.line([0, y, 0], [0, y + 30, 9]);
+  expect(uprights.between(300, 500)).toEqual({ first: 0, count: 5 });
+  uprights.sort();
+  const tops = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => uprights.list[(from + i) * UPRIGHT_STRIDE + 1]);
+  expect(tops(0, 5)).toEqual([10, 20, 400, 900, 5000]);
+  // One that begins before it and reaches into it is there too.
+  const { first, count } = uprights.between(420, 950);
+  expect(tops(first, count)).toEqual([400, 900]);
+  const placement = { tileMatrix: () => [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, -1, -1] };
+  const view = { cellDev: { w: 1, h: 1 } };
+  const grid = { shiftX: 0, shiftY: 0 };
+  const targets = { cols: 1, rows: 1 } as unknown as CellTargets;
+  drawUprights(uprights, false, gl as unknown as GL, {} as Programs, targets, frame({ placement, view, grid })); // prettier-ignore
+  // 30 rows of 12 px, and some more.
+  expect(gl.drawArraysInstanced.mock.lastCall!.at(-1)).toBe(3);
+  uprights.begin(uprights.tile);
+  expect(uprights.between(0, 1)).toEqual({ first: 0, count: 0 });
+});
+
 it('tells where it is seen only if it stays there, and leaves the picks bound', () => {
   draw(post(), false);
   expect(gl.drawArraysInstanced).toHaveBeenCalledTimes(1);

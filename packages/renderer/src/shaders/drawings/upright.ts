@@ -64,9 +64,9 @@ void line(vec2 q, vec2 a, vec2 b) {
   vec2 to = mix(min(a, b) - 1.5 * u_box, max(a, b) + 1.5 * u_box, q);
   gl_Position = vec4((to + u_offset) / u_box / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
-// A record (\`Uprights\`): one of its \`units\` is so many canvas px, counted from \`origin\` and \`floor_\` m up.
-void raise(mat2 units, vec2 origin, float floor_, vec3 at, vec3 along_, vec3 up_, vec4 look_) {
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+// A record (\`Uprights\`): one of its \`units\` is so many canvas px, counted from \`origin\` and \`floor_\` m up. \`corner_\` of the four that it is drawn with.
+void raise(int corner_, mat2 units, vec2 origin, float floor_, vec3 at, vec3 along_, vec3 up_, vec4 look_) {
+  vec2 q = vec2(corner_ & 1, corner_ >> 1);
   int look = int(look_.x + 0.5), more = look / ${KINDS}, pictures = int(look_.y + 0.5), color = int(look_.w + 0.5);
   at.z += floor_;
   v_kind = look % ${KINDS};
@@ -199,7 +199,7 @@ layout(location = 3) in vec4 a_look;   // its kind, its pictures, how it shines,
 uniform vec4 u_place;                  // tile units to canvas px: scale, offset
 ${raiseGlsl}
 void main() {
-  raise(mat2(u_place.x, 0.0, 0.0, u_place.y), u_place.zw, 0.0, a_at, a_along, a_up, a_look);
+  raise(gl_VertexID, mat2(u_place.x, 0.0, 0.0, u_place.y), u_place.zw, 0.0, a_at, a_along, a_up, a_look);
 }
 `;
 

@@ -417,7 +417,10 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
     const flat = leans ? fixtures.filter((fixture) => !leansOver(fixture)) : fixtures;
     const poles = leans ? (hardware.poles ?? createPoles()) : undefined;
     const signals = leans ? (hardware.signals ?? createPoles()) : undefined;
-    if (poles) raisePoles(poles, fixtures, tile);
+    if (poles) {
+      raisePoles(poles, fixtures, tile);
+      poles.sort();
+    }
     const still = standing(flat, tile, decked);
     Object.assign(hardware, { fixtures, decked, tile, flat, poles, signals, still });
   }

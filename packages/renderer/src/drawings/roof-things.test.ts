@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type * as GpuModule from '../gpu';
-import type { CellTargets, GL } from '../gpu';
+import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
 import { KINDS, Upright } from '../shaders/drawings/upright';
+import type * as FrameModule from './frame';
 import type { DrawingFrame } from './frame';
 import { drawRoofThings, PARTS, roofModels } from './roof-things';
 import { ROOFTOP } from './roofs';
@@ -14,6 +15,11 @@ vi.mock('../optional-programs', () => ({ optionalProgram: vi.fn() }));
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   createTexture: vi.fn(() => 'texture'),
+  setChangedUniforms: vi.fn(),
+}));
+vi.mock('./frame', async (load) => ({
+  ...(await load<typeof FrameModule>()),
+  drawingUniforms: vi.fn(() => ({})),
 }));
 vi.mock('./upright', async (load) => ({
   ...(await load<typeof UprightModule>()),
@@ -53,6 +59,7 @@ const frame = (over: object = {}) =>
     shown: 'shown',
     metersPerPx: 0.05,
     box: [7, 12],
+    slots: [60, 40],
     lighting: { u_meterOrigin: [0, 0], u_meterStep: [0.5, 0.5] },
     theme: { map: { tables: { colors: new Float32Array(1024) } }, uniforms: { roofs: new Float32Array(64) } }, // prettier-ignore
     clock: {},
@@ -62,8 +69,13 @@ const frame = (over: object = {}) =>
     ...over,
   }) as unknown as DrawingFrame;
 const targets = { cols: 48, rows: 24, subBase: {} } as unknown as CellTargets;
-const draw = (over?: object) =>
-  drawRoofThings({ FLOAT: 1 } as unknown as GL, {} as Programs, targets, frame(over));
+const viewport = vi.fn();
+const known: Record<string, unknown> = { viewport };
+const gl = new Proxy({} as GL, {
+  get: (_, name: string) => (known[name] ??= /^[A-Z]/.test(name) ? 1 : vi.fn(() => ({}))),
+});
+const programs = {} as Programs;
+const draw = (over?: object) => drawRoofThings(gl, programs, targets, frame(over));
 beforeEach(() => vi.clearAllMocks());
 
 it('costs a flat map nothing', () => {
@@ -76,10 +88,18 @@ it('asks at every place of a lattice over the view what stands there', () => {
   vi.mocked(optionalProgram).mockReturnValue({ program: 'things' } as never);
   draw();
   const [, { count, tells }, , , , , given] = vi.mocked(raise).mock.calls[0]!;
-  const [, , row, apart] = (given as { u_lattice: number[] }).u_lattice as [number, number, number, number]; // prettier-ignore
+  const { u_row: row } = given as { u_row: number };
+  const { u_lattice } = vi.mocked(setChangedUniforms).mock.calls[0]![1] as { u_lattice: number[] };
+  const apart = u_lattice[2]!;
   // 24 m by 12 m of ground.
   expect(row * apart).toBeGreaterThanOrEqual(24);
   expect(count % (row * PARTS)).toBe(0);
-  expect((count / PARTS / row) * apart).toBeGreaterThanOrEqual(12);
+  const rows = count / PARTS / row;
+  expect(rows * apart).toBeGreaterThanOrEqual(12);
+  // A texel a place, and then the screen's characters again.
+  expect(viewport.mock.calls).toEqual([
+    [0, 0, row, rows],
+    [0, 0, 60, 40],
+  ]);
   expect(tells).toBe(true);
 });

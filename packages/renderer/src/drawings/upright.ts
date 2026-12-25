@@ -68,6 +68,8 @@ export class Uprights<Name extends string = string> {
   tile: TileId = { z: 16, x: 0, y: 0 };
   /** Tile units in a meter. */
   meter = 1;
+  /** Once they are `sorted`: where each begins, from north to south, and how far the longest goes on. */
+  private tops?: { from: Float32Array; longest: number } | undefined;
 
   constructor(readonly pictures: Pictures<Name>) {}
 
@@ -77,6 +79,50 @@ export class Uprights<Name extends string = string> {
     this.meter = 1 / metersPerUnit(tile);
     this.length = 0;
     this.version++;
+    this.tops = undefined;
+  }
+
+  /**
+   * Puts them from north to south, so that of many, which are far more than fit on the screen, only
+   * those around it are drawn (`between`). For what doesn't overlap at one height, since it changes
+   * which is over which there.
+   */
+  sort() {
+    const count = this.length / UPRIGHT_STRIDE, { list } = this; // prettier-ignore
+    const ends = Array.from({ length: count }, (_, i) => {
+      const [, y, , , along, , , up, , look] = list.subarray(i * UPRIGHT_STRIDE);
+      const kind = look! % KINDS;
+      const ys = [0, kind === Upright.stamp ? 0 : along!, kind === Upright.sheet ? up! : 0];
+      return [y! + Math.min(...ys), y! + Math.max(...ys)] as const;
+    });
+    const order = ends.map((_, i) => i).sort((a, b) => ends[a]![0] - ends[b]![0]);
+    const sorted = new Float32Array(list.length);
+    order.forEach(
+      (from, to) =>
+      sorted.set(list.subarray(from * UPRIGHT_STRIDE, (from + 1) * UPRIGHT_STRIDE), to * UPRIGHT_STRIDE), // prettier-ignore
+    );
+    this.list = sorted;
+    this.tops = {
+      from: Float32Array.from(order, (i) => ends[i]![0]),
+      longest: ends.reduce((most, [top, end]) => Math.max(most, end - top), 0),
+    };
+  }
+
+  /** The first record that may reach into a strip of the ground, and how many from there on: all, unless `sorted`. */
+  between(north: number, south: number): { first: number; count: number } {
+    const { tops } = this;
+    if (!tops) return { first: 0, count: this.length / UPRIGHT_STRIDE };
+    const before = (y: number) => {
+      let [low, high] = [0, tops.from.length];
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (tops.from[middle]! < y) low = middle + 1;
+        else high = middle;
+      }
+      return low;
+    };
+    const first = before(north - tops.longest);
+    return { first, count: before(south) - first };
   }
 
   /** Somewhere on the ground, or so many m over it. */
@@ -177,6 +223,7 @@ type Held = {
   stamps: WebGLTexture;
   places: WebGLTexture;
   sent: number;
+  first: number;
 };
 /** Goes with the programs, and so with the context. */
 const held = new WeakMap<Programs, WeakMap<Uprights, Held>>();
@@ -190,12 +237,9 @@ function ready(gl: GL, programs: Programs, uprights: Uprights): Held {
     const [vao, buffer] = [gl.createVertexArray(), gl.createBuffer()];
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    let from = 0;
-    PARTS.forEach((size, i) => {
+    PARTS.forEach((_, i) => {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribDivisor(i, 1);
-      gl.vertexAttribPointer(i, size, gl.FLOAT, false, UPRIGHT_STRIDE * 4, from);
-      from += size * 4;
     });
     own = {
       vao,
@@ -203,6 +247,7 @@ function ready(gl: GL, programs: Programs, uprights: Uprights): Held {
       stamps: createTexture(gl, gl.RGBA8, gl.RGBA, WIDE, texels.length / 4 / WIDE, texels),
       places: createTexture(gl, gl.RGBA8, gl.RGBA, names.length, 3, places),
       sent: -1,
+      first: -1,
     };
     all.set(uprights, own);
   }
@@ -213,6 +258,22 @@ function ready(gl: GL, programs: Programs, uprights: Uprights): Held {
   }
   return own;
 }
+
+/** Starts with another record. */
+function startAt(gl: GL, own: Held, first: number) {
+  if (own.first === first) return;
+  own.first = first;
+  gl.bindVertexArray(own.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, own.buffer);
+  let from = first * UPRIGHT_STRIDE * 4;
+  PARTS.forEach((size, i) => {
+    gl.vertexAttribPointer(i, size, gl.FLOAT, false, UPRIGHT_STRIDE * 4, from);
+    from += size * 4;
+  });
+}
+
+/** How far off the screen something may stand and still be seen on it, characters: half a large stamp. */
+const ASIDE = 8;
 
 /**
  * Draws them into the picks that are bound, over the ground and the roofs. What stands still `tells`
@@ -227,10 +288,16 @@ export function drawUprights(
   if (!uprights.length || !frame.shown) return;
   const info = linkUprights(gl, programs);
   if (!info || !shownOf(programs)) return;
-  const { vao, stamps, places } = ready(gl, programs, uprights);
-  const count = uprights.length / UPRIGHT_STRIDE;
+  const u_place = roadPlace(frame.placement.tileMatrix(uprights.tile), targets, frame.view, frame.grid); // prettier-ignore
+  // They lean outward, so what is seen on the screen stands there too.
+  const [, tall, , top] = u_place, aside = ASIDE * frame.box[1]; // prettier-ignore
+  const { first, count } = uprights.between((-aside - top) / tall, (frame.slots[1] * frame.box[1] + aside - top) / tall); // prettier-ignore
+  if (!count) return;
+  const own = ready(gl, programs, uprights);
+  startAt(gl, own, first);
+  const { vao, stamps, places } = own;
   raise(info, { vao, count, tells }, gl, programs, targets, frame, {
-    u_place: roadPlace(frame.placement.tileMatrix(uprights.tile), targets, frame.view, frame.grid),
+    u_place,
     u_stamps: stamps,
     u_places: places,
   });
@@ -239,7 +306,12 @@ export function drawUprights(
 /** The same for records that `info` finds by itself (roof-things.ts), with what it asks for besides. */
 export function raise(
   info: ProgramInfo,
-  { vao, count, tells }: { vao: WebGLVertexArrayObject; count: number; tells: boolean },
+  {
+    vao,
+    count,
+    tells,
+    bare,
+  }: { vao: WebGLVertexArrayObject; count: number; tells: boolean; bare?: boolean },
   ...[gl, programs, targets, frame, given]: [
     ...Parameters<Drawing>,
     Parameters<typeof setChangedUniforms>[1],
@@ -247,6 +319,11 @@ export function raise(
 ): void {
   const shown = shownOf(programs);
   if (!shown) return;
+  // Without attributes, triangles of one draw cost a fraction of as many instances.
+  const draw = () =>
+    bare
+      ? gl.drawArrays(gl.TRIANGLES, 0, 6 * count)
+      : gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
   const { lighting } = frame;
   gl.useProgram(info.program);
   setChangedUniforms(
@@ -272,7 +349,7 @@ export function raise(
   const mark = Marked.stands | Marked.leans;
   gl.stencilFunc(gl.ALWAYS, mark, mark);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+  draw();
   gl.disable(gl.STENCIL_TEST);
   if (tells) {
     // The same characters once more, those that nothing else of it was drawn over.
@@ -280,7 +357,7 @@ export function raise(
     gl.depthFunc(gl.EQUAL);
     // It is what is drawn into, so it can't be read.
     setChangedUniforms(info, { u_shown: targets.glyphTex, u_tells: true }, programs.fullUniforms);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    draw();
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame.ground);
   }
   gl.depthFunc(gl.LESS);

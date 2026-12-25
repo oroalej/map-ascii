@@ -31,7 +31,7 @@ import {
   linkWalls,
   looksOf,
 } from './drawings/roofs';
-import { drawRoofThings, linkRoofThings } from './drawings/roof-things';
+import { drawRoofThings } from './drawings/roof-things';
 import { linkShade } from './drawings/shade';
 import { drawSteam } from './drawings/steam';
 import { drawStreaks } from './drawings/streaks';
@@ -103,19 +103,13 @@ const GROUND: readonly Drawing[] = [
   drawLeaves,
 ];
 
-/** The frame of a map whose buildings lean, once all that takes has linked. */
+/** The frame of a map whose buildings lean, once all that takes has linked. What stands on the roofs comes after it. */
 const tilted = (...[gl, programs, targets, frame]: Parameters<Drawing>): DrawingFrame => {
   const ready =
     frame.tilt &&
-    [
-      linkTilt,
-      linkLeans,
-      linkTiltedRoofs,
-      linkTiltedWalls,
-      linkFacades,
-      linkRoofThings,
-      linkUprights,
-    ].every((link) => link(gl, programs));
+    [linkTilt, linkLeans, linkTiltedRoofs, linkTiltedWalls, linkFacades, linkUprights].every(
+      (link) => link(gl, programs),
+    );
   return ready
     ? {
         ...frame,
