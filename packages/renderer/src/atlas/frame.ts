@@ -6,6 +6,7 @@ import { cellStep, stepCell } from '../density';
 import { FIREWORKS } from '../fireworks-layout';
 import { isFocused } from '../focus';
 import type { BootStage } from '../gpu-context';
+import { lateLife } from '../late-loader';
 import { cursorWindOf } from '../life/cursor-effects';
 import { moonShown } from '../life/moon';
 import { ramp } from '../life/sky';
@@ -44,7 +45,6 @@ import {
   syncView,
 } from './cells';
 import { lampsDay, sharedTime, vigilNow } from './day';
-import { drawLife } from './draw-life';
 import { stepFestive } from './events';
 import { drawLights, lampShow, tellHomes } from './lights';
 import { currentOutage, signalShifts, stepPower } from './mains';
@@ -138,6 +138,8 @@ const drawnNow = (
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
+      brooks: watered(atlas)?.drawBrooks,
+      rivers: !!atlas.options.climate?.rivers,
       waterLit: watered(atlas)?.lit({ view: v, weather, focused: isFocused(atlas.focus) }),
       light: answers.flashlight?.beam,
       carried: atlas.holds.carried,
@@ -255,8 +257,11 @@ const drawOver = (
     accent: picture.themeRes.uniforms.accent,
     ...(drawn && {
       awake: drawn.awake,
-      drawMud: (at) =>
-        slopes.mud?.draw(gl, picture.programs!, { ...drawn, ...at }, sharedTime(atlas)),
+      drawMud: (at) => {
+        const [programs, all] = [picture.programs!, { ...drawn, ...at }];
+        const mud = slopes.mud?.draw(gl, programs, all, sharedTime(atlas));
+        return watered(atlas)?.drawMud(gl, programs, all, mud) ?? mud;
+      },
       drawGround: (at) => {
         modules.drawings!.drawGround(gl, picture.programs!, picture.targets!, { ...drawn, ...at });
         if (drawn.tilt) modules.tiltRead ??= new modules.drawings!.TiltRead();
@@ -484,7 +489,7 @@ const drawFrame = (
   // Life, then its lights and candle clocks, before select: grass ink follows this frame's
   // lamps (passes.ts frameLighting). Neither reads the select pass's output.
   const lifeStart = performance.now();
-  atlas.timed('lifePass', () => drawLife(atlas, now, wind));
+  atlas.timed('lifePass', () => lateLife()?.drawLife(atlas, now, wind));
   pace.lifeMs = smooth(pace.lifeMs, performance.now() - lifeStart);
   stepFestive(atlas, wind);
   if (fresh) atlas.timed('lights', () => drawLights(atlas, cellsDrawn));

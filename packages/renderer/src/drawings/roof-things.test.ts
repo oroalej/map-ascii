@@ -3,11 +3,11 @@ import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
+import { roofSitesFragment } from '../shaders/drawings/roof-things';
 import { KINDS, Upright } from '../shaders/drawings/upright';
-import type * as FrameModule from './frame';
 import type { DrawingFrame } from './frame';
 import { drawRoofThings, PARTS, roofModels } from './roof-things';
-import { ROOFTOP } from './roofs';
+import { KITS, ROOFTOP } from './roofs';
 import type * as UprightModule from './upright';
 import { raise } from './upright';
 
@@ -16,10 +16,6 @@ vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   createTexture: vi.fn(() => 'texture'),
   setChangedUniforms: vi.fn(),
-}));
-vi.mock('./frame', async (load) => ({
-  ...(await load<typeof FrameModule>()),
-  drawingUniforms: vi.fn(() => ({})),
 }));
 vi.mock('./upright', async (load) => ({
   ...(await load<typeof UprightModule>()),
@@ -60,6 +56,11 @@ const frame = (over: object = {}) =>
     metersPerPx: 0.05,
     box: [7, 12],
     slots: [60, 40],
+    base: [0, 0],
+    offset: [0, 0],
+    view: { cellDev: { w: 3, h: 5 } },
+    grid: {},
+    scene: {},
     lighting: { u_meterOrigin: [0, 0], u_meterStep: [0.5, 0.5] },
     theme: { map: { tables: { colors: new Float32Array(1024) } }, uniforms: { roofs: new Float32Array(64) } }, // prettier-ignore
     clock: {},
@@ -102,4 +103,14 @@ it('asks at every place of a lattice over the view what stands there', () => {
     [0, 0, 60, 40],
   ]);
   expect(tells).toBe(true);
+});
+
+it('gives the shader that asks all that it needs, or it would find nothing and say nothing', () => {
+  vi.mocked(optionalProgram).mockReturnValue({ program: 'things' } as never);
+  draw();
+  const given = vi.mocked(setChangedUniforms).mock.calls[0]![1];
+  const source = roofSitesFragment(KITS, { kinds: 11, aerial: 6, dish: 11 });
+  const wanted = [...source.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!);
+  expect(wanted).toContain('u_meterOrigin');
+  expect(wanted.filter((name) => given[name] === undefined && !name.startsWith('u_sub'))).toEqual([]); // prettier-ignore
 });

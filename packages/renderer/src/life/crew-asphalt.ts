@@ -6,7 +6,8 @@
 import { tileToLngLat, type RepairsConfig } from '@atlas/shared';
 import { GRAY, PAVEMENT, type CrewAsphalt } from '../pavement';
 import { visitsOf } from './pothole-sites';
-import { PIT, spotIn, type RepairWorld, type RoadRepair } from './road-repair';
+import { spotIn } from './crew-look';
+import { PIT, type RepairWorld, type RoadRepair } from './road-repair';
 import {
   lookedAround,
   REPAIR_SITES,
@@ -46,7 +47,7 @@ export function crewPatches(life: TileLife, day: number, now: CrewNow, rules: Ru
     const width = first.width / 2 - 2 * SEAM;
     const end = (section: Section, along: number) =>
       tileToLngLat(life.tile, spotIn(section, life, [PIT + along, SEAM + width / 2]));
-    out.push(...end(first, from), ...end(last, to), width, wear);
+    out.push(...end(first, from), ...end(last, to), width, wear, 0);
   };
   const lay = () => {
     if (run && run.wear !== GRAY) put(run.first, run.last, run.wear);

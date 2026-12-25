@@ -39,8 +39,9 @@ export const stepBillboards = (
   const heard = billboards.all.step(
     leans && stormsHere(atlas)
       ? {
-          time: atlas.reducedMotion ? 0 : atlas.people.lifePause.time,
-          storm: !atlas.reducedMotion && storming(atlas),
+          time: atlas.people.lifePause.time,
+          still: atlas.reducedMotion,
+          storm: storming(atlas),
           wind,
           gustOffset: weather.gustOffset,
           anchor: atlas.sky,
@@ -77,7 +78,8 @@ export const billboardAt = (atlas: AtlasState, point: Point) => {
 export const pressBillboard = (atlas: AtlasState, point: Point) => {
   const board = billboardAt(atlas, point);
   if (!board) return false;
-  atlas.billboards.all!.press(board, atlas.people.lifePause.time);
+  // Where time stands still it would wave until it goes on.
+  if (lifeActive(atlas)) atlas.billboards.all!.press(board, atlas.people.lifePause.time);
   const [lng, lat] = board.at;
   atlas.emit('interact', { kind: 'billboard', did: 'flaps', lng, lat });
   feelAt(atlas, board.at, ['curious'], 24, 2);

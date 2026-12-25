@@ -1,5 +1,5 @@
 /**
- * The billboards along the highways of a map that leans (SPEC.md §4 "Billboards"): from right above one
+ * The billboards along the highways of a map that leans (SPEC.md §3 "Tilt"): from right above one
  * is no more than an edge, so a flat map has none. Nobody simulates them. In a storm their tarps are
  * rolled down in time, hold, or tear off at a gust and fly away; which, and where to, is hashed.
  */
@@ -43,9 +43,11 @@ export const TORN = {
   /** Nobody may be so near to where it comes down, m. */
   clear: 7,
 } as const;
+/** How long after a storm all of them have new tarps, s. */
+const ALL_MENDED = TORN.mends[1] + TORN.rolls;
 /** From which gust on a tarp waves, and is heard; how often its waves move on in a second; and for how long after a click, s. */
 const WAVE = { from: 0.22, heard: 0.6, rate: 5, quiet: 7, click: 1.6 } as const;
-/** How far out of view a board can still lean into it, m. */
+/** From how far out of view a tarp can still fly into it, m. */
 const MARGIN = 60;
 
 export type BoardScene = Pick<SightScene, 'time' | 'gustOffset' | 'anchor' | 'agents' | 'storm'> & {
@@ -53,6 +55,8 @@ export type BoardScene = Pick<SightScene, 'time' | 'gustOffset' | 'anchor' | 'ag
   zoom: number;
   wind: SightScene['wind'] | undefined;
   bounds: LngLatBounds;
+  /** With reduced motion nothing of them moves, and no storm does anything to them. */
+  still?: boolean;
   /** It has no power there. */
   dark: (at: readonly [number, number]) => boolean;
 };
@@ -71,8 +75,8 @@ type Board = Omit<BillboardLook, 'id'> & {
   /** Was clicked then, and was last heard. */
   pressed: number;
   heard: number;
-  /** How many tarps it has had. */
-  had: number;
+  /** How many tarps either side has had. */
+  had: [number, number];
 };
 const share = (id: string) => utilitySeed(id) / 0x1_0000_0000;
 const within = ([from, to]: readonly [number, number], by: number) => from + (to - from) * by;
@@ -85,15 +89,25 @@ export class Billboards {
   private readonly list = new Uprights(BOARD_PICTURES);
   private key = '';
   private shown: readonly Board[] = [];
-  /** When the storm began, and when it was over; and which one it is. */
-  private storm: { since: number; over?: number; nth: number } | undefined;
+  /** How many storms there have been. */
+  private nth = 0;
+  /** When the storm began, and when it was over. */
+  private storm: { since: number; over?: number } | undefined;
   private nextTear = 0;
+  /** When it was last stepped on. */
+  private last = -Infinity;
 
   constructor(
     looks: readonly BillboardLook[],
     private readonly seed: number,
   ) {
-    this.boards = looks.map((look, nth) => ({ ...look, nth, pressed: -9, heard: -99, had: 0 }));
+    this.boards = looks.map((look, nth) => ({
+      ...look,
+      nth,
+      pressed: -9,
+      heard: -99,
+      had: [0, 0],
+    }));
   }
 
   get any() {
@@ -110,18 +124,20 @@ export class Billboards {
     }
     const { time } = scene;
     this.weather(scene);
-    this.shown = this.boards.filter(({ at }) => near(at, scene.bounds));
-    for (const board of this.boards) if (!this.shown.includes(board)) board.seen = undefined;
+    this.shown = this.boards.filter(({ at }) => near(at, scene.bounds, MARGIN));
+    for (const board of this.boards)
+      if (near(board.at, scene.bounds)) board.seen ??= time;
+      else board.seen = undefined;
     const heard: BoardHeard[] = [];
     const poses = this.shown.map((board) => {
-      board.seen ??= time;
       const at = metersOf(scene.anchor, board.at);
       const gust = scene.wind ? gustAt(at, scene.gustOffset, scene.wind.dir) : 0;
-      if (scene.storm) this.tear(board, scene, at, gust);
+      if (scene.storm && !scene.still) this.tear(board, scene, at, gust);
       this.hear(board, scene, gust, heard);
       const powered = !scene.dark(board.at);
       return { board, powered, tarps: this.tarpsOf(board, scene, gust) };
     });
+    this.last = time;
     const key = JSON.stringify(
       poses.map(({ board, powered, tarps }) => [board.id, powered, tarps]),
     );
@@ -163,31 +179,50 @@ export class Billboards {
   }
 
   /** A storm comes or is over; and once it is, long enough, all is as it was, with new ads. */
-  private weather({ storm, time }: BoardScene) {
-    if (storm && (!this.storm || this.storm.over !== undefined)) {
+  private weather({ storm, time, still }: BoardScene) {
+    if (still) {
       for (const board of this.boards) this.mend(board);
-      this.storm = { since: time, nth: (this.storm?.nth ?? 0) + 1 };
+      this.storm = undefined;
+    } else if (storm && this.storm?.over !== undefined && time < this.storm.over + ALL_MENDED) {
+      // It blows up again before all is mended: what is as it left it stays so.
+      for (const board of this.boards)
+        if (time > this.mendsAt(board)) {
+          this.mend(board);
+          board.fate = 'holds';
+        }
+      delete this.storm.over;
+      this.nextTear = Math.max(this.nextTear, time + TORN.first);
+    } else if (storm && (!this.storm || this.storm.over !== undefined)) {
+      for (const board of this.boards) this.mend(board);
+      this.storm = { since: time };
+      this.nth++;
       for (const board of this.boards) {
-        const dice = share(`${this.storm.nth}/${board.id}/${this.seed}`);
+        const dice = share(`${this.nth}/${board.id}/${this.seed}`);
         board.fate = dice < TORN.rolled ? 'rolled' : dice < TORN.rolled + TORN.tears ? 'tears' : 'holds'; // prettier-ignore
       }
       this.nextTear = time + TORN.first;
     } else if (!storm && this.storm) {
-      this.storm.over ??= time;
-      if (time > this.storm.over + TORN.mends[1] + TORN.rolls)
-        for (const board of this.boards) this.mend(board);
+      // It may have been over for long, if nobody has looked since.
+      this.storm.over ??= Math.min(time, this.last);
+      if (time > this.storm.over + ALL_MENDED) for (const board of this.boards) this.mend(board);
     }
   }
   private mend(board: Board) {
-    if (board.torn) board.had++;
+    if (board.torn) board.had[board.torn.side]++;
     board.torn = board.fate = undefined;
+  }
+
+  /** When new tarps are pulled up on it, once the storm is over. */
+  private mendsAt({ id }: Board) {
+    return (this.storm?.over ?? Infinity) + within(TORN.mends, share(`${id}/rolls`));
   }
 
   /** One of those that are to tear does, on the side that is seen, where it comes down on nobody. */
   private tear(board: Board, scene: BoardScene, at: Meters, gust: number) {
     const { time, zoom, wind, bounds, anchor, agents } = scene;
-    if (board.fate !== 'tears' || board.torn || !wind || zoom < TORN.zoom) return;
-    const waited = time - Math.max(board.seen! + TORN.first, this.nextTear);
+    // Only one that is in view, or nobody would see it go.
+    if (board.fate !== 'tears' || board.torn || !wind || zoom < TORN.zoom || board.seen === undefined) return; // prettier-ignore
+    const waited = time - Math.max(board.seen + TORN.first, this.nextTear);
     if (waited < 0 || (gust < TORN.gust && waited < TORN.waits)) return;
     const middle = metersOf(anchor, [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2]);
     const { out } = waysOf(board);
@@ -221,6 +256,7 @@ export class Billboards {
     } else if (
       storm &&
       gust > WAVE.heard &&
+      board.seen !== undefined &&
       time > board.heard + WAVE.quiet &&
       this.upOf(board, time) === 1
     ) {
@@ -235,7 +271,7 @@ export class Billboards {
     if (board.fate !== 'rolled' || !this.storm) return 1;
     const { since, over } = this.storm;
     const dice = share(`${board.id}/rolls`);
-    if (over !== undefined) return clamp((time - over - within(TORN.mends, dice)) / TORN.rolls);
+    if (over !== undefined) return clamp((time - this.mendsAt(board)) / TORN.rolls);
     return 1 - clamp((time - since - TORN.begins * dice) / TORN.rolls);
   }
 
@@ -246,22 +282,21 @@ export class Billboards {
       time < board.pressed + WAVE.click ||
       (storm && gust > WAVE.from) ||
       (!!board.torn && time < board.torn.since + TORN.flaps);
-    const wave = waves ? Math.floor(time * WAVE.rate) % 3 : undefined;
+    const wave = waves && !scene.still ? Math.floor(time * WAVE.rate) % 3 : undefined;
     const sides = (board.single ? [0] : [0, 1]) as Side[];
     return sides.map((side): Tarp => {
       // Its two sides, and its neighbors, have others.
-      const ad = adOf(board.nth * 3 + side * 4 + board.had + Math.floor(ADS.length * share(`${this.seed}/ads`))); // prettier-ignore
+      const ad = adOf(board.nth * 3 + side * 4 + board.had[side] + Math.floor(ADS.length * share(`${this.seed}/ads`))); // prettier-ignore
       if (board.torn?.side !== side)
         return { ad, ...(wave !== undefined && { wave }), ...(up < 1 && { up: Math.round(up * 24) / 24 }) }; // prettier-ignore
       const age = time - board.torn.since;
-      const { over } = this.storm!;
       // A new one comes up, and the old one is gone.
-      const mends = over === undefined ? 0 : clamp((time - over - within(TORN.mends, share(`${board.id}/rolls`))) / TORN.rolls); // prettier-ignore
+      const mends = clamp((time - this.mendsAt(board)) / TORN.rolls);
       if (mends > 0) return { ad: adOf(ad + 1), up: Math.round(mends * 24) / 24 };
       if (age < TORN.flaps) return { ad, ...(wave !== undefined && { wave }) };
       const at = metersOf(anchor, board.at);
       const { loose, moves } = looseAt(board, at, board.torn, age - TORN.flaps, wind?.dir ?? [1, 0]); // prettier-ignore
-      this.lively ||= moves;
+      this.lively ||= moves && time > this.last;
       const flaps = Math.floor(time * WAVE.rate);
       return {
         ad,
@@ -346,9 +381,14 @@ export function looseAt(
   };
 }
 
-/** Whether a board can be seen in a view, or leans into it. */
-function near([lng, lat]: readonly [number, number], [west, south, east, north]: LngLatBounds) {
-  const up = MARGIN / 111_320,
+/** Whether a board stands in a view, or so many m beside it. What leans, leans outward. */
+function near(
+  [lng, lat]: readonly [number, number],
+  [west, south, east, north]: LngLatBounds,
+  by = 0,
+) {
+  // prettier-ignore
+  const up = by / 111_320,
     across = up / Math.cos((lat * Math.PI) / 180);
   return lng > west - across && lng < east + across && lat > south - up && lat < north + up;
 }

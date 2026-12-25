@@ -59,6 +59,7 @@ export type LegendEntryId =
   | 'info:drifts'
   | 'info:treads'
   | 'info:dirt-roads'
+  | 'info:concrete-streets'
   | 'info:bridges'
   | 'info:driveways'
   | 'info:lots'
@@ -66,7 +67,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'courts' | 'pumps' | 'walls' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'courts' | 'pumps' | 'walls' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -97,6 +98,7 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:flood' ||
     entry.id === 'info:mud' ||
     entry.id === 'info:runoff' ||
+    entry.id === 'info:creek-mouths' ||
     entry.id === 'info:fireflies' ||
     entry.id === 'info:servings' ||
     entry.id === 'info:mist' ||
@@ -222,7 +224,7 @@ const POOL = ':(*):';
 const FROG = 0x8fdc4c;
 /**
  * The rest of what lives by the water (wildlife/) or is out in the fields (fields/), and what comes with
- * an accident (life/crash.ts): its name, what it is drawn with, and its color.
+ * an accident (life/crash.ts) or stands at a checkpoint (life/checkpoint.ts): its name, what it is drawn with, and its color.
  */
 const WILD: readonly (readonly [
   (
@@ -259,6 +261,7 @@ const WILD: readonly (readonly [
   ['walls', 'Walls, fences and gates', 'H-+-H', 0xb4b9c2],
   ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],
   ['officer', 'Police officers (simulated)', '#@)', 0x3f68d0],
+  ['checkpoint', 'Police checkpoint (simulated)', '*==[#]', 0xff9a3c],
   ['towtruck', 'Tow truck (simulated)', '[==]*=)', 0xf2f4f7],
 ];
 /** What else grows on the farmland (fields/shader.ts), the same way. */
@@ -277,6 +280,8 @@ const CROPS = [
 const PUDDLE = '#7394b3';
 /** A wheel's track in a dirt road (shaders/drawings/dirt.ts). */
 const DIRT_ROAD = '#e0a05c';
+/** The slabs of a concrete street (shaders/drawings/concrete.ts). */
+const CONCRETE_STREET = '#ddd6c4';
 /** What muddy tires leave on the pavement, half dry (shaders/drawings/mud.ts). */
 const TREADS = '#c28f59';
 /** Dry leaves on the ground (shaders/drawings/drifts.ts). */
@@ -284,6 +289,8 @@ const DRY_LEAVES = 0xd98c3c;
 /** Rainwater that runs down it: silt, and the pale front of a wave (runoff/shader.ts `LOOK`). */
 const SILT = '#d1a165';
 const FRONT = '#ebe6d5';
+/** What the rivers' banks and the white water below the mountain are drawn in, about. */
+const BANKS = { grass: '#7da54a', earth: '#a9743f', stone: '#a5a29a', lip: '#d9ae72', foam: '#e6f4f7' }; // prettier-ignore
 /** The muddy water of a flood there, where it is not deep. */
 const FLOOD = '#cca878';
 /** The mud that it leaves, before that has dried. */
@@ -461,13 +468,25 @@ export function legendEntries(
   }
   const entries = [...byId.values()];
   // They are streets of any class, or farm tracks, and come after the streets.
+  const surface = (entry: LegendEntry) => {
+    const streets = entries.map(({ id }) => id.startsWith('class:road_'));
+    entries.splice(streets.lastIndexOf(true) + 1, 0, entry);
+  };
   if (inView && has('dirt-roads'))
-    entries.splice(entries.map(({ id }) => id.startsWith('class:road_')).lastIndexOf(true) + 1, 0, {
+    surface({
       id: 'info:dirt-roads',
       classes: [],
       label: 'Dirt roads',
       glyphs: '":|.|:"',
       color: DIRT_ROAD,
+    });
+  if (inView && has('concrete-streets'))
+    surface({
+      id: 'info:concrete-streets',
+      classes: [],
+      label: 'Concrete streets',
+      glyphs: ':::|:::',
+      color: CONCRETE_STREET,
     });
   if (inView && has('treads'))
     entries.push({
@@ -731,6 +750,32 @@ export function legendEntries(
       glyphs: '.-~/~',
       color: SILT,
       colors: [SILT, SILT, SILT, FRONT, SILT],
+    });
+  if (inView && has('banks'))
+    simulated({
+      id: 'info:banks',
+      classes: [],
+      label: 'River banks (illustrative)',
+      glyphs: '"/:;oO@#=',
+      color: BANKS.earth,
+      colors: [BANKS.grass, BANKS.grass, BANKS.earth, BANKS.earth, BANKS.stone, BANKS.stone, BANKS.stone, BANKS.lip, BANKS.lip], // prettier-ignore
+    });
+  if (inView && has('rapids'))
+    simulated({
+      id: 'info:rapids',
+      classes: [],
+      label: 'Rapids (illustrative)',
+      glyphs: '*o~%O=',
+      color: BANKS.foam,
+      colors: [BANKS.foam, BANKS.stone, BANKS.foam, BANKS.foam, BANKS.stone, BANKS.foam],
+    });
+  if (inView && has('creek-mouths'))
+    simulated({
+      id: 'info:creek-mouths',
+      classes: [],
+      label: 'Mud from a creek (simulated)',
+      glyphs: '~=~-~',
+      color: SILT,
     });
   if (inView && (has('mist') || has('valley-fog')))
     simulated({

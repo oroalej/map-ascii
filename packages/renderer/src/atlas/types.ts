@@ -126,8 +126,10 @@ export type AtlasOptions = {
   humps?: { derive: boolean };
   /** Where `<city>.quarters.json` is, in a city whose neighborhoods differ (raster/roof-looks.ts). */
   quartersUrl?: string | undefined;
-  /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeUnpaved` writes them). */
+  /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeWays` writes them). */
   unpaved?: string | undefined;
+  /** Which streets are concrete (`streets.concrete`), written the same way. */
+  concrete?: string | undefined;
   /**
    * Space simulation steps out by zoom and rest the worker after each (pacing.ts `STEP_PACE`).
    * False asks for a step on every drawn frame. Default: true.

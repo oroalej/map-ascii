@@ -29,8 +29,12 @@ it('is told apart in the strips: blue for a paved street alone, and codes of its
   );
   // The greater code wins where two overlap, so a paved street's are all above the widths, and fit.
   const { least, step, codes } = DIRT_WIDTH;
-  expect(roadStripFragment).toContain(`float packPaved(int rank, float wear) { return (${codes + 1}.0 +`); // prettier-ignore
-  expect(codes + 1 + PAVED.patch * (PAVED.levels + 1) + PAVED.levels).toBeLessThanOrEqual(255);
+  expect(roadStripFragment).toContain(
+    `return (${codes + 1}.0 + float(rank * ${PAVED.levels + PAVED.slabs}) + code)`,
+  );
+  expect(
+    codes + 1 + PAVED.patch * (PAVED.levels + PAVED.slabs) + PAVED.levels + PAVED.slabs - 1,
+  ).toBeLessThanOrEqual(255);
   // From a farm track's half width to that of the widest that looks no different any more.
   expect([least, least + step * (codes - 1)]).toEqual([0.75, 3]);
   expect(DIRT.wide).toBeLessThanOrEqual(3);

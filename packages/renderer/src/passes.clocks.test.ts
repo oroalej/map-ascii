@@ -1,10 +1,13 @@
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import type * as Gpu from './gpu';
 import { uploadEffectClocks } from './gpu';
+import { loadLate } from './late-loader';
 import { effectClockPass, lifePass, lifeRaster, lightPass, placeGrid, type View } from './passes';
 import type { ThemeResources } from './gpu-context';
 import type { VisibleAgent } from './life/simulate';
 import { themes } from './theme';
+
+beforeAll(loadLate);
 
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof Gpu>()),

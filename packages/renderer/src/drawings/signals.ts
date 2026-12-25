@@ -7,8 +7,8 @@ import type { StampKind } from './furniture';
 type Signal = Extract<StreetFixture, { kind: 'signal' | 'pedestrian-signal' }>;
 export type Shown = {
   fixture: Signal;
-  /** Its picture. */
-  shows: StampKind;
+  /** Its picture; none while it is out. */
+  shows?: StampKind;
   /** What counts down with it, and the seconds left. */
   counts?: StampKind;
   left?: number;
@@ -41,8 +41,8 @@ export function signalsAt(
       const { seed, group, midBlock } = fixture;
       const state = pedestrianState(seed, at, midBlock, group, offsets);
       // The walking figure blinks once a second while the crossing clears, and a broken one is out.
-      if (state !== 'dark' && (state !== 'flash' || !(Math.floor(at * 2) % 2)))
-        shown.push({ fixture, shows: state === 'dont' ? 'wait' : 'walk' });
+      const out = state === 'dark' || (state === 'flash' && Math.floor(at * 2) % 2 === 1);
+      shown.push({ fixture, ...(!out && { shows: state === 'dont' ? 'wait' : 'walk' }) });
     }
   return shown;
 }

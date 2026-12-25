@@ -54,6 +54,7 @@ import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { quarterPlace, quarterUniforms } from './quarters';
 import { castShelter, shelterUniforms } from './shelter';
+import { castShore, shoreUniforms } from './shore';
 import { signalsAt } from './signals';
 import { createPoles, leansOver, raisePoles, raiseSignals } from './poles';
 import { drawUprights, tileAround } from './upright';
@@ -121,6 +122,7 @@ type Held = Records & {
   /** On a map that leans, what stands up instead: what stays as it is, and the signals. */
   poles?: ReturnType<typeof createPoles> | undefined;
   signals?: ReturnType<typeof createPoles> | undefined;
+  leans?: boolean;
   /** The records of all but the signals, and when these were last sent, counting or not. */
   still: number[];
   clock?: number;
@@ -231,7 +233,7 @@ export function signaling(
 ): number[] {
   const { place, stand, count, records } = recorder(tile);
   for (const { fixture, shows, counts, left } of signalsAt(fixtures, clock, counting)) {
-    stand(shows, fixture.base, 1);
+    if (shows) stand(shows, fixture.base, 1);
     if (!counts) continue;
     const digits = `${left}`;
     const aside = place(fixture.right)[0] > place(fixture.forward)[0] ? 1 : -digits.length;
@@ -343,6 +345,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   const ground = linkGround(gl, programs);
   if (!ground) return;
   castShelter(gl, programs, targets, frame);
+  castShore(gl, programs, targets, frame);
   const place = placeUniforms(programs.roads, targets, frame);
   gl.useProgram(ground.program);
   setChangedUniforms(
@@ -361,6 +364,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),
       ...shelterUniforms(programs, frame, programs.roads.texture),
+      ...shoreUniforms(programs, frame, programs.roads.texture),
       u_ripples: rippleUniforms(weather.ripples),
       ...mistUniforms(weather, frame.daylight, weather.mist ? fogLight(frame) : undefined),
       ...strawUniforms(weather.year),
@@ -381,8 +385,10 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   // Creeks and footpaths are lines of the ground's own, and go under the bridges.
   if (draw)
     for (const { tile, mesh } of meshes) draw(From.lines, tile, instances(gl, mesh.lines, 2));
-  // These have a program and textures of their own, so the marks are set up again after them.
-  if (drawBridges(gl, programs, targets, frame, place)) draw = marks(gl, programs, targets, frame);
+  // These have programs and textures of their own, so the marks are set up again after them.
+  const brooks = !!draw && !frame.focused && frame.brooks?.(gl, programs, targets, frame);
+  if (drawBridges(gl, programs, targets, frame, place) || brooks)
+    draw = marks(gl, programs, targets, frame);
   if (!draw) return;
   for (const { tile, mesh } of meshes) if (mesh.roads) draw(From.records, tile, mesh.roads);
   if (metersPerPx * box[0] <= NEAR)
@@ -415,22 +421,22 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
     !hardware.tile ||
     hardware.fixtures !== fixtures ||
     hardware.decked !== decked ||
-    !!hardware.poles !== leans;
+    hardware.leans !== leans;
   if (anew) {
     const tile = tileAround(view.camera);
     const flat = leans ? fixtures.filter((fixture) => !leansOver(fixture)) : fixtures;
-    const poles = leans ? (hardware.poles ?? createPoles()) : undefined;
-    const signals = leans ? (hardware.signals ?? createPoles()) : undefined;
-    if (poles) {
+    if (leans) {
+      const poles = (hardware.poles ??= createPoles());
+      hardware.signals ??= createPoles();
       raisePoles(poles, fixtures, tile);
       poles.sort();
     }
     const still = standing(flat, tile, decked);
-    Object.assign(hardware, { fixtures, decked, tile, flat, poles, signals, still });
+    Object.assign(hardware, { fixtures, decked, tile, flat, leans, still });
   }
   if (anew || hardware.clock !== at || hardware.counting !== counting) {
     const { flat, still, signals, tile } = hardware;
-    if (signals) raiseSignals(signals, signalsAt(fixtures, clock, counting), tile!);
+    if (leans && signals) raiseSignals(signals, signalsAt(fixtures, clock, counting), tile!);
     const records = still.concat(signaling(flat, tile!, clock, counting));
     gl.bindBuffer(gl.ARRAY_BUFFER, hardware.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(records), gl.DYNAMIC_DRAW);
@@ -454,7 +460,7 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
   }
   stand(From.records, hardware.tile!, hardware);
   for (const uprights of [hardware.poles, hardware.signals])
-    if (uprights) drawUprights(uprights, true, gl, programs, targets, frame);
+    if (leans && uprights) drawUprights(uprights, true, gl, programs, targets, frame);
 };
 
 /** Whether the streets are drawn as lines, so the ground's characters leave them out. */

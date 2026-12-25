@@ -12,6 +12,7 @@ import { SCENE } from '../../scene';
 import { cellHashGlsl } from '../hash';
 import { builtGlsl, chosenGlsl, fitsGlsl, idGlsl, slabGlsl, PLAIN, type Kits } from './roofs';
 import { raiseGlsl, Upright } from './upright';
+export { uprightFragment as roofThingsFragment } from './upright';
 
 /** On so many of 16 blocks of a slope stands something, and where it isn't what a flat map shows, an aerial. */
 const AERIALS = 11;

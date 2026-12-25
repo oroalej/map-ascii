@@ -1,12 +1,15 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type * as GpuModule from '../gpu';
 import { uploadLife, type CellTargets, type GL } from '../gpu';
 import type { ThemeResources } from '../gpu-context';
 import { buildLifeGlyphs } from '../life/draw';
 import type { VisibleAgent } from '../life/simulate';
 import { LIFE_AGENT_MASK } from '../life/turn-signals';
+import { loadLate } from '../late-loader';
 import { lifePass, lifeRaster, type GridPlacement, type View } from '../passes';
 import { themes } from '../theme';
+
+beforeAll(loadLate);
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
