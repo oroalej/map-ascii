@@ -4168,7 +4168,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       : undefined;
   /** The light, the current and the boats' waves on the water (river/), and where it is drawn: on the city of today. */
   let water: River | undefined;
-  /** What was last said of its tide. */
+  /** What was last said of its tide, and how long the river itself says so, s. */
+  const TIDE_SAYS = 3.5;
   let tideTold: TideNow | null = null;
   const watered = () => (inPast() || playbill.story ? undefined : water);
   /** The rivers' current and the tide, also with Life off or reduced motion: then nothing eases. */
@@ -4178,7 +4179,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const clock = lifePause.time;
     now?.flow({ clock, moment: shownMoment, rush, year: nature }, !lifeActive());
     const tide = now?.tide ?? null;
-    if (tide !== tideTold) emit('tidechange', (tideTold = tide));
+    if (tide === tideTold) return;
+    // The river has a word for it as it turns round before the visitor's eyes, either way.
+    const turns = !!tide && !!tideTold && (tide === 'turned') !== (tideTold === 'turned');
+    const at = turns && lifeActive() ? now?.tidal : undefined;
+    if (at)
+      showBubble({
+        ...{ at, key: 'tide', layer: 'over', seconds: TIDE_SAYS },
+        bubble: { subject: 'water', mood: 'turning', from: 0, to: TIDE_SAYS, up: 2 },
+      });
+    emit('tidechange', (tideTold = tide));
   };
   const loadWater = () =>
     void import('./river').then(
@@ -6339,6 +6349,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
         ...(power?.running() ?? []),
         ...(sights?.places ?? []),
+        ...(watered()?.eddies ?? []),
         ...(fireSight?.places ?? []),
       ],
       cover: classShares,

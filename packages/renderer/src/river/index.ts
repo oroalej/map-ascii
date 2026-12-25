@@ -10,6 +10,7 @@ import type { LifeTile } from '../life/simulate';
 import type { Heave, LngLat, WildCue, WildScene } from '../wildlife/scene';
 import { inside } from '../wildlife/plane';
 import { Shore } from '../wildlife/shore';
+import type { SoundingPlace } from '../surroundings';
 import type { TideConfig, TideNow } from '@atlas/shared';
 import { crestsApart, drawRiver, RIVER, waterLit } from './draw';
 import { Glints } from './glints';
@@ -21,6 +22,8 @@ import { Ways } from './ways';
 /** Waves are heard at a bank from this height on, 0-1, and those of one boat there only so often, s. */
 const LAPS = { from: 0.12, apart: 4.2 } as const;
 
+/** At so many m/s the water is loudest at a bridge's post; less than this share of it is not heard. */
+const EDDIES = { full: 1.6, from: 0.1, near: 40 } as const;
 /** How long the ways of the water may take of a frame, ms. */
 const LAYS = 3;
 
@@ -89,6 +92,27 @@ export class River {
   /** `WildScene.current` */
   get current(): (at: LngLat) => number {
     return this.currents.at;
+  }
+  /** What the water sounds like behind the posts of the bridges, in view or close to it. */
+  get eddies(): SoundingPlace[] {
+    return this.ways.posts.flatMap(({ at, share }) => {
+      const force = Math.min(1, Math.abs(this.currents.speed(share)) / EDDIES.full);
+      if (force < EDDIES.from || !inside(this.bounds, at, EDDIES.near)) return [];
+      return [{ kind: 'eddy', lng: at[0], lat: at[1], force }];
+    });
+  }
+  /** The river's place closest to the middle of the view, of those in it that the tide gets to. */
+  get tidal(): LngLat | undefined {
+    const [west, south, east, north] = this.bounds;
+    const wide = Math.cos((south * Math.PI) / 180);
+    let [nearest, found]: [number, LngLat | undefined] = [Infinity, undefined];
+    for (const { steps } of this.ways.ways)
+      for (const { at, share } of steps) {
+        if (share < 0.5 || !inside(this.bounds, at)) continue;
+        const far = Math.hypot((at[0] - (west + east) / 2) * wide, at[1] - (south + north) / 2);
+        if (far < nearest) [nearest, found] = [far, at];
+      }
+    return found;
   }
   /** What the tide does just now, in a city that has one; and the visitor turns it. */
   get tide(): TideNow | undefined {

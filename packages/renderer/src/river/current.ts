@@ -18,15 +18,17 @@ import { cellHashGlsl } from '../shaders/hash';
 export const STREAKS = {
   /** How long one lives, s, how far it is to the next one in its lane, and how wide a lane is, rows. */
   lasts: 5,
-  apart: 24,
+  apart: 28,
   lane: 1.5,
   /** Half its length in still water, and how much more for each m/s. */
-  long: [3, 7],
+  long: [4, 9],
   more: 1.1,
+  /** How much faster they go by than what floats there, or they would seem to stand still. */
+  pace: 1.4,
   /** From what speed on there are any, m/s, and from which on they are as clear as they get. */
   from: [0.03, 0.3],
   /** The share of the lanes' places that have one, at the slowest and at `full` m/s. */
-  share: [0.45, 1],
+  share: [0.4, 0.8],
   /** The share of them that is pale with foam, more the faster it runs; and how far the waves dim. */
   pale: [0.12, 0.3],
   dims: 0.5,
@@ -36,17 +38,21 @@ export const STREAKS = {
 } as const;
 export const WAKES = {
   /** How far a post's goes, m, how wide it is on either side, and what is drawn ahead of the bridge. */
-  long: 26,
-  wide: 5.5,
+  long: 32,
+  wide: 7,
   ahead: 9,
   /** From one curl to the next, m, and how fast they go, of the river's own speed. */
-  apart: 5.6,
+  apart: 8.5,
   pace: 0.7,
   /** How often one goes round while it is carried a meter on. */
-  turns: 0.14,
+  turns: 0.1,
   /** How large they are at first, and how much larger for each m, m. */
-  size: [1.1, 0.075],
-  most: 2.7,
+  size: [1.5, 0.1],
+  most: 3.1,
+  /** How much longer than wide they are, for the river pulls them along. */
+  drawn: 1.35,
+  /** How far beside the post their middles are at first, and how much farther for each m, m. */
+  aside: [1.3, 0.06],
   /** From how much ground to a character, m, they fade to none, for a curl is but a dot there. */
   far: [0.85, 1.25],
 } as const;
@@ -135,7 +141,7 @@ void main() {
       vec4 dice = vec4(uvec4(hash, hash >> 8u, hash >> 16u, hash >> 24u) & 255u) / 255.0;
       float middle_ = (lane + 0.5 - half_ + 0.5 * (dice.x - 0.5)) * u_sizes.y, speed = speedAt(middle_), fast = abs(speed), full = min(1.0, fast / ${float(STREAKS.full)});
       if (dice.y > mix(${STREAKS.share.map(float).join(', ')}, full)) continue;
-      float at = (float(cell.x) + 0.5 + 0.5 * (dice.z - 0.5)) * apart + speed * (age - 0.5) * u_sizes.z;
+      float at = (float(cell.x) + 0.5 + 0.5 * (dice.z - 0.5)) * apart + ${float(STREAKS.pace)} * speed * (age - 0.5) * u_sizes.z;
       float grown = sin(3.14159 * age), size = u_sizes.x * mix(${STREAKS.long.map(float).join(', ')}, dice.w) * (0.7 + ${float(STREAKS.more)} * fast) * (0.35 + 0.65 * grown);
       // From its tail to its head, 0-1.
       float along = 0.5 + 0.5 * (s - at) * sign(speed) / size;
@@ -210,14 +216,21 @@ void main() {
     float turn = floor((went - x) / ${float(WAKES.apart)}) + float(i), at = went - turn * ${float(WAKES.apart)};
     float hand = mod(turn, 2.0) < 0.5 ? 1.0 : -1.0;
     float size = min(${float(WAKES.size[0])} + ${float(WAKES.size[1])} * at, ${float(WAKES.most)});
-    vec2 to = vec2(x - at, y - hand * (0.9 + 0.055 * at));
+    vec2 to = vec2((x - at) / ${float(WAKES.drawn)}, y - hand * (${float(WAKES.aside[0])} + ${float(WAKES.aside[1])} * at));
     float far = length(to), shows = strong * smoothstep(0.0, 2.0, at) * (1.0 - smoothstep(0.45, 1.0, at / ${float(WAKES.long)}));
     if (far > size || shows <= bright) continue;
     // One arm that winds out from its middle, and goes round as the water does.
     float pitch = max(0.62 * size, 1.7 * u_box.y / u_perMeter), arm = far / pitch - hand * atan(to.y, to.x) / 6.28318 - ${float(WAKES.turns)} * went;
     vec2 out_ = far > 0.01 ? to / far : vec2(1.0, 0.0);
-    int drawn = far < 0.6 * u_box.x / u_perMeter ? 'o' : stroke((arm - floor(arm + 0.5)) * pitch * u_perMeter, out_.x * way + out_.y * side);
-    if (drawn >= 0) { glyph = drawn; bright = shows; }
+    // How it grows from place to place: across the arm, which leans in. Across a ring its characters would not meet.
+    vec2 grows = out_ / pitch - hand / (6.28318 * max(far, 0.3)) * vec2(-out_.y, out_.x);
+    grows.x /= ${float(WAKES.drawn)};
+    float steep = length(grows);
+    grows /= steep;
+    int drawn = stroke((arm - floor(arm + 0.5)) / steep * u_perMeter, grows.x * way + grows.y * side);
+    // Within it the water is smooth, so it stands out from the streaks.
+    glyph = drawn >= 0 ? drawn : ' ';
+    bright = shows;
   }
   if (glyph < 0 || bright < 0.1) discard;
   if (glyph == '"') glyph = ''';

@@ -512,7 +512,8 @@ Two more wordings for whoever is at the river, now that the tide turns it on the
 | talk-river-boat-dream | An mga baroto, garo naghahalat nin taob. | The boats look like they're waiting for high tide. |
 
 - Both are original and fictional, and are true at any hour. New to the pack are "taob" (high tide) and "hunas" (low tide), both on Wiktionary as Bikol Central; the Tagalog lines use what people say. No word for a current was found in a source we trust, so no line names one.
-- **No native speaker has checked them.** Least certain: "naghahalat nin taob".
+- The river has five short words of its own as it turns round in view, either way: "Sain na ako maduman?", "Mabalik nguna ako!", "Pabalik-balik sana ako!", "Inaapod ako kan bulan!" (the moon is calling me) and "U-turn nguna!". They are made of words that the catalog has already.
+- **No native speaker has checked any of this.** Least certain: "naghahalat nin taob" and "Pabalik-balik sana ako!".
 
 ## Cold mornings and nights (2026-12-24)
 
