@@ -306,7 +306,7 @@ it.each([1, -1] as const)(
         { x: end, y: 2000 },
       ],
       LifeLine.roadMajor,
-      6,
+      12, // Wide enough for the bus to turn round at the end.
       77,
     );
     b.line(
@@ -315,7 +315,7 @@ it.each([1, -1] as const)(
         { x: 3000, y: 2000 },
       ],
       LifeLine.roadMajor,
-      6,
+      12, // Wide enough for the bus to turn round at the end.
       77,
     );
     const geo = b.finish();
