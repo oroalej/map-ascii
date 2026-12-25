@@ -28,7 +28,6 @@ import { beat, HALT, idOf, ownOf, restOf, whim } from './known';
 import { add, centerOf, count } from './list';
 import { HAIR, isPut } from './looks';
 import type { Pen } from './pen';
-import { STRIDE } from './sheet';
 import { burning, figure, mark } from './stamp';
 
 /** What is drawn by hand: two wheels, animals and stalls. */
@@ -206,7 +205,7 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
       pen.flags &= ~(Flag.left | Flag.right);
       if (size <= TAILED) lit = { ...lit, tails: name === 'tricycle' ? 2 : 1 };
     }
-    const at = count * STRIDE;
+    const first = count;
     // The mud is right round it; the water stands off, but not so far away that one would clear another.
     if (agent.bathes !== undefined && (agent.kind !== 'boat' || size > 1)) pen.flags |= Flag.bare;
     if (agent.bathes !== undefined)
@@ -214,10 +213,10 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
     else figure(pen, byHand, step, x, y, paintOf(paint), accent, rider, crown, 0, size, lit);
     // An egret on its back, unless that is a character or two. One that steps is where the animal is
     // drawn, or the two would step at different times; one that glides keeps to its anchor.
-    if (agent.rider && size < (agent.bathes === undefined ? 4 : 3) && count * STRIDE > at) {
+    if (agent.rider && size < (agent.bathes === undefined ? 4 : 3) && count > first) {
       const { lng, lat, flap } = agent;
       const { drawSeed, back } = agent.rider;
-      const middle = pen.glides ? ([x, y] as const) : centerOf(pen, at);
+      const middle = pen.glides ? ([x, y] as const) : centerOf(pen, first);
       pen.flags |= Flag.bare;
       pen.riding = true;
       // It has a way of its own.

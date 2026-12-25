@@ -2782,6 +2782,19 @@ it.each(['steps', 'glides'])('keeps an egret at one place on a carabao that %s',
   }
 });
 
+it('keeps an egret on its carabao with others laid out before them', () => {
+  const cars = [1, 2, 3].map((i) => agent(-4 * i, 6, { vehicle: 'car', inspectionId: i }));
+  const ridden = agent(3, 1, {
+    ...{ vehicle: 'carabao', inspectionId: 71302, people: [] },
+    rider: { drawSeed: -8, back: 0.3 },
+  });
+  const apart = (agents: VisibleAgent[]) => {
+    const [animal, egret] = draw(frameOf(agents, { camera: { ...camera, zoom: 20 } })).slice(-2);
+    return [egret!.col - animal!.col, egret!.row - animal!.row];
+  };
+  expect(apart([...cars, ridden])).toEqual(apart([ridden]));
+});
+
 it('shows every bat of a stream, close together as they fly', () => {
   const bats = [0, 1, 2].map((i) =>
     agent(1.1 * i, 0, { kind: 'bird', drawSeed: -20 - i, bird: { species: 'bat', pose: 0 } }),
