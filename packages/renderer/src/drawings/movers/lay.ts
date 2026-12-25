@@ -20,7 +20,7 @@ import { gliderOf, GLIDES } from '../glide';
 import { artStamp, type Drawn, type FigureName, type Stamp } from '../stamps';
 import { wades } from '../wading';
 import { birdLook, fowlLook, pet } from './animals';
-import { face, held, middleOf, pxOf } from './facing';
+import { face, held, lowAt, middleOf, pxOf } from './facing';
 import { BUMP, LAMPED, SWING, TALL, WOBBLE } from './figures';
 import { beat, courseOf, idOf, ownOf } from './known';
 import { glare, lamplight, WANDLIGHT } from './lights';
@@ -123,16 +123,13 @@ export function layOne(pen: Pen, agent: VisibleAgent) {
   lay(pen, agent);
   pen.size = own;
   // Whatever comes next may be nobody's, and on the ground.
-  pen.base = 0;
+  pen.base = pen.low = 0;
   pen.tips = undefined;
 }
 
-/** Has a boat, or whoever is in it, ride as high as the tide is, and tip as a wave gets to it. */
-function floats(pen: Pen, { lng, lat }: VisibleAgent) {
-  const { afloat } = pen.frame;
-  if (!afloat) return;
-  const { high, heave } = afloat([lng, lat]);
-  pen.base += high;
+/** Has a boat, or whoever is in it, tip as a wave gets to it. */
+function tips(pen: Pen, { lng, lat }: VisibleAgent) {
+  const heave = pen.frame.heaves?.([lng, lat]);
   if (heave) pen.tips = [heave.east, heave.south].map((by) => (by * TIPS) / pen.metersPerPx) as [number, number]; // prettier-ignore
 }
 
@@ -146,7 +143,9 @@ function lay(pen: Pen, agent: VisibleAgent) {
   if (agent.works || agent.branch || (agent.parked && !agent.beacon)) pen.flags |= Flag.still;
   pen.body = false;
   pen.base = (agent.up ?? 0) + (agent.aboard ? DECK : 0);
-  if (pen.stand && (kind === 'boat' || agent.aboard)) floats(pen, agent);
+  const afloat = kind === 'boat' || !!agent.aboard;
+  if (pen.stand && afloat) tips(pen, agent);
+  pen.low = afloat || agent.floats ? lowAt(pen, [agent.lng, agent.lat]) : 0;
   // A stall stays where it is as well, with its vendor, and so does an animal in its mud.
   const stuck = agent.bathes !== undefined && kind !== 'boat';
   pen.standing =

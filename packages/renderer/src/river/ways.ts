@@ -4,7 +4,7 @@
  * Of the tiles alone, so all of it is the same at every zoom. Each tile has what lies in its own square,
  * and is worked out once: again only when the rivers rise or fall, or a tile beside it comes or goes.
  */
-import { localMetricProjection } from '@atlas/shared';
+import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
 import { LifeLine, type LifeGeometry } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import { EXTENT, lngLatToTile, tileToLngLat } from '../raster/tile-space';
@@ -19,6 +19,8 @@ export const WAYS = {
   widens: 1.6,
   /** A river narrower than this has no streaks, m: it is a brook. */
   least: 5,
+  /** What is so close to its edge is on it, m. */
+  edge: 1.5,
   /** Two ways whose ends are this close are one that a tile's edge has cut, m. */
   joins: 3,
 } as const;
@@ -337,6 +339,20 @@ export class Ways {
     } while (this.todo.length && performance.now() < until);
     this.gather();
     return this.done;
+  }
+
+  /** Whether a place is on one of the rivers, or right at its edge. */
+  holds([lng, lat]: LngLat): boolean {
+    const [north, east] = [METERS_PER_DEGREE, METERS_PER_DEGREE * Math.cos((lat * Math.PI) / 180)];
+    return this.ways.some(({ steps }) =>
+      steps.some((step) => {
+        const [x, y] = [(lng - step.at[0]) * east, (step.at[1] - lat) * north];
+        // Between two steps, and between the banks.
+        if (Math.abs(x * step.east + y * step.south) > WAYS.step) return false;
+        const off = y * step.east - x * step.south;
+        return off > -step.left - WAYS.edge && off < step.right + WAYS.edge;
+      }),
+    );
   }
 
   private gather() {

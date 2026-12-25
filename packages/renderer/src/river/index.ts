@@ -24,6 +24,7 @@ import { Creeks, type MudAt } from './creeks';
 import { DANGER, dangerAt } from './danger';
 import { driftwood } from './driftwood';
 import { Fans } from './fans';
+import { sunkOf } from './level';
 import { Slumps } from './slumps';
 import { Currents } from './tide';
 import { Trails } from './trails';
@@ -130,6 +131,9 @@ export class River {
     // The month's level, and what the rain from the mountain adds to it.
     const level = Math.max(this.river, scene.year?.river ?? 0);
     this.level = level;
+    const [west, south, east, north] = this.bounds;
+    const tide = this.currents.stands([(west + east) / 2, (south + north) / 2]);
+    this.sunk = sunkOf({ river: level, swell: scene.swell, tide });
     const high = Math.max(scene.swell ?? 0, scene.rush ?? 0);
     const slump = still ? undefined : this.slumps.step(this.clock, passed, high, level, seen);
     if (slump) this.slumped = { kind: 'slump', id: slump.seed, lng: slump.at[0], lat: slump.at[1] };
@@ -172,8 +176,13 @@ export class River {
   readonly heaves = (at: LngLat): Heave | undefined => this.trails.heaveAt(at, this.apart);
   private readonly apart = (speed: number) => crestsApart(speed, this.tall);
 
-  /** `DrawingFrame.afloat` */
-  readonly afloat = (at: LngLat) => ({ high: this.currents.risen(at), heave: this.heaves(at) });
+  /** `DrawingFrame.onRiver`, `DrawingFrame.posts` */
+  readonly holds = (at: LngLat): boolean => this.ways.holds(at);
+  get posts() {
+    return this.ways.posts;
+  }
+  /** How far the water in the view lies under the streets on a map that leans, m (`DrawingFrame.sunk`). */
+  sunk = 0;
 
   /** `WildScene.current` */
   get current(): (at: LngLat) => number {

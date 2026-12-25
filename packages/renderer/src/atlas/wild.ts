@@ -14,6 +14,7 @@ import type { MistTrail, Wildlife } from '../wildlife';
 import type { WildScene } from '../wildlife/scene';
 import { rollingGust, showBubble } from './answers';
 import { lampsDay, sharedTime } from './day';
+import { eventRun } from './events';
 import { listen } from './noises';
 import { type AtlasState, lifeActive } from './state';
 import { swollen } from './storm';
@@ -154,6 +155,17 @@ export const loadWildlife = (atlas: AtlasState) =>
 
 export const watered = (atlas: AtlasState) =>
   inPast(atlas) || atlas.timeline.playbill.story ? undefined : atlas.wild.water;
+
+/**
+ * How low the rivers lie on a map that leans, and who is on them. While a procession goes down the river
+ * the water stays level with the streets: its boats and the crowd are drawn flat (festive/).
+ */
+export const riverUnder = (atlas: AtlasState) => {
+  const now = watered(atlas);
+  if (!now) return undefined;
+  const { heaves, holds: onRiver, posts } = now;
+  return { heaves, onRiver, posts, sunk: eventRun(atlas).route?.kind === 'fluvial' ? 0 : now.sunk };
+};
 
 /** The rivers' current and the tide, also with Life off or reduced motion: then nothing eases. */
 export const flowWater = (atlas: AtlasState) => {

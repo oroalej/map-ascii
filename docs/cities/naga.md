@@ -913,6 +913,7 @@ Asked for by the owner on 2026-12-25 (SPEC §4 "Water"). The river, the creeks, 
 
 - *Bends.* A river cuts the outer bank of a bend steep and lays sand and mud down along the inner one ([cut bank](https://en.wikipedia.org/wiki/Cut_bank), [bank erosion](https://en.wikipedia.org/wiki/Bank_erosion)). The map follows that rule at Naga's own bends; no survey of them was found.
 - *Stones.* Parts of the Naga River have built banks: a 1.08 km revetment with sheet piles and riprap at Barangay Tabuco was finished in early 2025 ([Context.ph](https://context.ph/?p=35696)). Where exactly it runs was not found, so the stony stretches on the map are not that one, nor any other.
+- *How deep the river lies (Tilt, SPEC §3).* No survey was found that says how far the Naga River's water is under its banks or its bridges, so the 4.5 m on the map, and how much the months, the tide and rain change it, are illustrative. What the banks' faces show follows what stands along the river: sheet piles, riprap and grouted riprap at Tabuco ([Context.ph](https://context.ph/?p=35696), [DPWH](https://dpwh.gov.ph/DPWH/news/38204)), and concrete slopes with walks from 2015 ([PIA Bicol](https://piabikol.blogspot.com/2015/03/city-government-of-naga-raises-hope-for.html)). No picture of a bridge's side was found that shows its beams and posts clearly, so all bridges have the same plain concrete ones, and none has a steel frame.
 - *Rapids.* Streams have rapids at slopes of about 1 to 5 %, and steps and pools above that ([channel types](https://en.wikipedia.org/wiki/Channel_types)). The map goes by the relief, which knows the land in steps of some 100 m, so a short drop is missed.
 - *Left out: a river that moves over the years.* No map or survey of how the Naga or the Bicol River has shifted in recent times was found. Drawn on the year slider it would pass for history, so pieces of the banks only fall in after floods and heal again. The one change that is sourced, the cut of the old bend, stays ("The old river bend").
 - *Waiting for map data.* The fish ponds by the Bicol River (about 13.6186, 123.173) are not on OpenStreetMap, so the map has no water there to lie still.
@@ -926,6 +927,9 @@ For owner review in `pnpm dev`:
 | Rapids below Isarog | `/naga?lat=13.65693&lng=123.32247&z=19` |
 | A creek on the plain | `/naga?lat=13.6170&lng=123.2017&z=19.2` |
 | A still pond | `/naga?lat=13.61685&lng=123.22684&z=19.5` |
+| With Tilt: banks' faces, the side and posts of Magsaysay Bridge | `/naga?lat=13.63252&lng=123.19492&z=19.5&tilt=30` |
+| The same up the river, with stones and boats | `/naga?lat=13.63306&lng=123.1959&z=19.7&tilt=30` |
+| The water climbs: pick Downpour, wait a few minutes | `/naga?lat=13.63276&lng=123.1952&z=19.2&tilt=30&month=11` |
 | A creek that pours into the Bicol River: pick Downpour and wait three minutes | `/naga?lat=13.6112&lng=123.1858&z=18.3` |
 | Banks that give way: pick Downpour, wait two minutes | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
 

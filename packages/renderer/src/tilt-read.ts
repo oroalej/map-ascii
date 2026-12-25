@@ -11,6 +11,7 @@ import type { View } from './grid';
 import type { NameLift } from './label-controller';
 import type { FeatureInfo } from './raster/geometry';
 import type { Readback } from './readback';
+import { downTo } from './shaders/drawings/low';
 import { HIGH, Shown, SHOWN } from './shaders/tilt';
 import { liftOf, raisedOf, type Tilt } from './tilt';
 
@@ -19,6 +20,9 @@ type Picture = Pick<PickGrid, 'box' | 'slots' | 'base' | 'offset'> & {
   zoom: number;
   dpr: number;
   key: string;
+  tilt: Tilt;
+  /** How low the rivers lie in it, as much as that counts (drawings/low.ts `lowOf`). */
+  low: number;
 };
 /** It is read at most this often, ms. */
 const READ_MS = 250;
@@ -41,16 +45,17 @@ export class TiltRead {
     { camera: { zoom }, dpr }: View,
     tilt: Tilt | undefined,
     cells: number,
+    low = 0,
   ) {
     this.leans = !!shownOf(programs);
     if (!tilt) {
       this.drawn = this.copy = undefined;
       return;
     }
-    const key = [...slots, ...base, ...offset, zoom, dpr, tilt.each, cells].join();
+    const key = [...slots, ...base, ...offset, zoom, dpr, tilt.each, cells, low].join();
     this.stale ||= this.drawn?.key !== key;
     this.rests = this.drawn?.zoom === zoom;
-    this.drawn = { box, slots, base, offset, zoom, dpr, key };
+    this.drawn = { box, slots, base, offset, zoom, dpr, key, tilt, low };
   }
 
   /** Asks for a new copy where there is something new to copy. Call once a frame, after drawing. */
@@ -85,7 +90,7 @@ export class TiltRead {
 
   /**
    * What is seen at a point of the canvas, CSS px: a roof or a wall, leaves, or a `thing` (drawings/upright.ts); how high up that counts as
-   * (tilt.ts `raisedOf`), and the point on the ground where it stands. Undefined where that isn't known, as before the first read.
+   * (tilt.ts `raisedOf`), less than 0 for a river under the streets, and the point on the ground where it stands. Undefined where that isn't known, as before the first read.
    */
   at(
     point: Point,
@@ -93,7 +98,7 @@ export class TiltRead {
     const { drawn, current } = this;
     if (!drawn || !current) return undefined;
     const { box, base, offset, dpr } = drawn;
-    const { slots, texels } = current;
+    const { slots, texels, tilt, low } = current;
     const slot = point.map((at, i) => Math.floor((at * dpr + offset[i]!) / box[i]!));
     const [col, row] = slot.map((at, i) => at + base[i]! - current.base[i]!) as [number, number];
     if (col < 0 || row < 0 || col >= slots[0] || row >= slots[1]) return undefined;
@@ -102,6 +107,11 @@ export class TiltRead {
       thing = what === Shown.thing,
       built = !thing && what !== Shown.ground,
       leaves = code! >= SHOWN.leaves;
+    const deep = what === Shown.ground && !leaves ? low * downTo((code! >> 2) & (SHOWN.turns - 1)) : 0; // prettier-ignore
+    if (deep) {
+      const further = (i: 0 | 1) => point[i] + (point[i] - tilt.middle[i] / dpr) * tilt.each * deep; // prettier-ignore
+      return { built, leaves, thing, foot: [further(0), further(1)], high: -deep };
+    }
     const footOf = (i: 0 | 1, by: number) =>
       ((slot[i]! + 0.5 - (by - 128)) * box[i] - offset[i]!) / dpr;
     return {

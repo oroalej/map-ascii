@@ -12,7 +12,7 @@ import { seenAt } from '../../tilt';
 import { gliderOf, GLIDES } from '../glide';
 import { artStamp, type Stamp } from '../stamps';
 import { WINGS } from './animals';
-import { pxOf } from './facing';
+import { lowAt, pxOf } from './facing';
 import { FOLLOWED, LAID } from './figures';
 import { layOne } from './lay';
 import { add, count, list, takeBack } from './list';
@@ -84,7 +84,11 @@ export function touched(pen: Pen, over: boolean) {
   pen.owner = -1;
   for (const touch of frame.touches ?? []) {
     if (!touch.draw || (touch.layer === 'over') !== over) continue;
+    // What lies on a river is as low as that.
+    const floats = (touch.layer === 'water' || touch.floats) && !touch.high;
+    pen.low = floats ? lowAt(pen, touch.at) : 0;
     const foot = pxOf(pen, ...touch.at);
+    pen.low = 0;
     const [x, y] = seenAt(frame.tilt, foot, touch.high);
     const on = LAID[touch.layer];
     const at = (across: number, down: number) => [x + across * box[0], y + down * box[1]] as const;

@@ -6,6 +6,7 @@
 import { characterMeters, ramp } from '../characters';
 import { Marked, windUniforms, type DrawingFrame, drawingUniforms } from '../drawings/frame';
 import { nightAt } from '../drawings/night';
+import { flatRiver, layRiver } from '../drawings/low';
 import { litWindows, nobodyOf } from '../drawings/roofs';
 import { placeUniforms } from '../drawings/streets';
 import { showerUniforms } from '../life/cloudburst';
@@ -294,9 +295,12 @@ export function drawRiver(
   gl: GL,
   programs: Programs,
   targets: CellTargets,
-  frame: DrawingFrame,
+  given: DrawingFrame,
   { glints, trails, clock, water, flowing }: RiverScene,
 ): void {
+  // Where it lies under the streets, all of this is drawn on the flat river, and then seen as that is.
+  const flat = water && waterLit(given) ? flatRiver(gl, programs, given) : undefined;
+  const frame = flat ?? given;
   const { box, slots, metersPerPx, framebuffer, weather, lighting } = frame;
   const near = waterLit(frame);
   if (!near || !programs.roads || !water) return;
@@ -359,7 +363,8 @@ export function drawRiver(
         ...meters,
         // Windows keep to the sun, not to the lamps (life/lamp-day.ts).
         u_windows: nightAt(frame.daylight) * near,
-        u_ground: frame.groundPicks,
+        // The windows are where the houses are seen.
+        u_ground: given.groundPicks,
         u_subId: (frame.crowned ? targets.sub : targets.subBase).idTex,
         u_light: targets.lightTex,
         u_cut: frame.cut,
@@ -491,4 +496,5 @@ export function drawRiver(
   }
   gl.disable(gl.STENCIL_TEST);
   gl.bindVertexArray(null);
+  if (flat) layRiver(gl, programs, targets, given);
 }

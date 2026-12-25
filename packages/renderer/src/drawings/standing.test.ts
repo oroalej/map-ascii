@@ -210,20 +210,45 @@ describe('whoever moves, while the map leans', () => {
     expect(cols).toEqual([...cols].sort((a, b) => b - a));
   });
 
+  /** What is put on the sheet of these, and of one mark of the visitor's, over a river as low as that. */
+  const onRiver = (agents: VisibleAgent[], sunk: number, over: object = {}, tilt = 30) => {
+    const frame = frameOf(agents, tilt);
+    Object.assign(frame, {
+      sunk,
+      onRiver: ([lng]: [number, number]) => lng > at(5, 0)[0],
+      touches: [
+        { layer: 'water', at: at(12, 0), age: 0, draw: (pen: { mark: (...a: unknown[]) => void }) => pen.mark('*', 0, 0, 0xffffff), ...over }, // prettier-ignore
+      ],
+    });
+    drawMoving(gl, programs, targets, frame);
+    return drawn;
+  };
+  const rowboat = (x: number, y: number) =>
+    agent(x, y, { kind: 'boat', vehicle: 'rowboat', inspectionId: 30 });
+
+  it('has a boat on a river as low as its water, nearer to the middle, and one on a pond where it is', () => {
+    const colOf = (x: number, sunk: number) => Math.min(...onRiver([rowboat(x, 0)], sunk).map(({ col }) => col)); // prettier-ignore
+    expect(colOf(12, 4.5)).toBeLessThan(colOf(12, 0) - 2);
+    expect(colOf(12, 2)).toBeGreaterThan(colOf(12, 4.5));
+    expect(colOf(3, 4.5)).toBe(colOf(3, 0));
+    // Nobody who walks beside it goes down with it.
+    const walks = [agent(12, 0, { inspectionId: 8 })];
+    const dry = { layer: 'over' };
+    expect(onRiver(walks, 4.5, dry)).toEqual(onRiver(walks, 0, dry));
+    expect(onRiver([rowboat(12, 0)], 4.5, {}, 0)).toEqual(onRiver([rowboat(12, 0)], 0, {}, 0));
+  });
+
+  it('lays what answers on the water there too, but nothing that lies on the ground, and that once only', () => {
+    const colOf = (sunk: number, over = {}) => onRiver([], sunk, over).at(-1)!.col;
+    expect(colOf(4.5)).toBeLessThan(colOf(0) - 2);
+    expect(colOf(4.5, { layer: 'over', floats: true })).toBe(colOf(4.5));
+    expect(colOf(4.5, { layer: 'over' })).toBe(colOf(0));
+    expect(colOf(4.5, { high: -14 })).toBe(colOf(0, { high: -14 }));
+  });
+
   it('leaves what follows a boat on the ground', () => {
-    const boat = agent(6, 3, { kind: 'boat', vehicle: 'rowboat', inspectionId: 30 });
-    const marks = (agents: VisibleAgent[]) => {
-      const frame = frameOf(agents, 30);
-      Object.assign(frame, {
-        afloat: () => ({ high: 0.8, heave: { east: 0.2, south: 0 } }),
-        touches: [
-          { layer: 'over', at: at(10, 0), age: 0, draw: (pen: { mark: (...a: unknown[]) => void }) => pen.mark('*', 0, 0, 0xffffff) }, // prettier-ignore
-        ],
-      });
-      drawMoving(gl, programs, targets, frame);
-      return drawn.at(-1)!;
-    };
-    expect(marks([boat])).toEqual(marks([]));
+    const marks = (agents: VisibleAgent[]) => onRiver(agents, 4.5, { layer: 'over' }).at(-1)!;
+    expect(marks([rowboat(6, 3)])).toEqual(marks([]));
   });
 
   it('stands somebody on a floor as high up as they say, and on the ground without a tilt', () => {

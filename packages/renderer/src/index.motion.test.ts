@@ -194,6 +194,7 @@ vi.mock('./drawings', async () => ({
   fogAround: () => 0,
   drawGround: vi.fn(),
   leaning: (_programs: unknown, frame: object) => frame,
+  lowOf: () => 0,
   drawMoving: vi.fn(),
   tellSplashes: vi.fn(),
   tellGlare: vi.fn(),

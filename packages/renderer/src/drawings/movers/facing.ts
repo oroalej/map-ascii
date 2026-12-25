@@ -4,6 +4,8 @@
 import type { LifeFocus } from '../../focus';
 import type { VisibleAgent } from '../../life/simulate';
 import { Flag } from '../../shaders/drawings/agents';
+import { seenAt } from '../../tilt';
+import { lowOf } from '../low';
 import { HOLD, SWERVE } from './known';
 import type { Pen } from './pen';
 
@@ -21,11 +23,16 @@ export const TURNS: Readonly<Record<number, readonly string[]>> = {
 export const held = (pen: Pen, group: LifeFocus) =>
   pen.focused && pen.frame.heldLife.has(group) ? Flag.held : 0;
 
-/** Where a place is on the canvas, px. */
-export function pxOf(pen: Pen, lng: number, lat: number): [number, number] {
+/** Where a place is seen on the canvas, px: nearer to its middle than it is, if what is there lies so `low`. */
+export function pxOf(pen: Pen, lng: number, lat: number): readonly [number, number] {
   const [col, row] = pen.placement.toCell(lng, lat);
-  return [col * pen.view.cellDev.w - pen.grid.shiftX, row * pen.view.cellDev.h - pen.grid.shiftY];
+  const [x, y] = [col * pen.view.cellDev.w - pen.grid.shiftX, row * pen.view.cellDev.h - pen.grid.shiftY]; // prettier-ignore
+  return pen.low ? seenAt(pen.frame.tilt, [x, y], -pen.low) : [x, y];
 }
+
+/** How low what floats there lies on a map that leans, as much as that counts: 0 but on a river. */
+export const lowAt = ({ frame }: Pen, at: readonly [number, number]) =>
+  frame.sunk && frame.onRiver?.(at) ? lowOf(frame) : 0;
 
 /** The middle of so many characters from one on, canvas px. */
 export const middleOf = (pen: Pen, col: number, row: number, cols: number, rows: number) =>
