@@ -17628,7 +17628,9 @@ export class LifeWorld {
       this.mixedZoom ? (life, m) => this.owns(life, m) : undefined,
       env.inspecting,
     );
-    this.horns.step(blows, this.clock);
+    // Whoever drives it leans on it, which is no word to anyone.
+    for (const { life, m } of this.horns.step(blows, this.clock))
+      life.requestEmoji(m, 'driver', 'honk', this.emojiClock, 2.5, 0, 1, true);
     for (const life of this.tiles.values()) life.railCrossings.sweep(clamped);
     const seamLimits = new Map<Mover, SeamLimit>();
     const intents: {

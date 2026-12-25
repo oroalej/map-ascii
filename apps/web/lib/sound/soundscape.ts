@@ -141,11 +141,7 @@ export function startSoundscape(
         const towers = at(ringing?.places ?? []);
         if (!towers.length) return;
         local.churches = towers;
-        bells = new Bells({
-          towers,
-          angelus: ringing?.angelus ?? [],
-          worship: life?.schedules?.worship ?? [],
-        });
+        bells = new Bells(towers);
       })
       .catch(() => {});
 
@@ -358,7 +354,8 @@ export function startSoundscape(
     if (!useEmojiStore.getState().enabled) return;
     for (const agent of s.agents) {
       const sound = moodSound(agent);
-      if (!sound || !agent.emoji) continue;
+      // A train's horn is heard where it is blown (trains.ts).
+      if (!sound || !agent.emoji || agent.kind === 'train') continue;
       showing.add(agent.emoji.id);
       if (moods.has(agent.emoji.id) || played >= MOODS_A_TICK) continue;
       if (agent.inspectionId !== undefined && answered.has(agent.inspectionId)) continue;

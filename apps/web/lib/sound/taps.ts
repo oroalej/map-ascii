@@ -1,6 +1,6 @@
 import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
-import type { EmojiMood, RuntimeLifeSounds } from '@atlas/shared';
-import { castOf, numberOf } from './bells';
+import { numberOf, type EmojiMood, type RuntimeLifeSounds } from '@atlas/shared';
+import { castOf } from './bells';
 import { crowed } from './chickens';
 import { cheerOf } from './events';
 import { FESTIVE_TAPS } from './festive/tables';

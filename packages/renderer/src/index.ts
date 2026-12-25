@@ -299,6 +299,7 @@ import type { LittleClouds } from './touch/cloud';
 import type { Fireflies, FireflyScene } from './touch/fireflies';
 import type { GroundFrame } from './touch/ground';
 import type { LiveTouch, Touch, Touches } from './touch/touches';
+import type { ChurchBells } from './church-bells';
 import { CueReadback } from './life/cue-readback';
 export type { EmojiInView } from './life/emoji-view';
 import { lampDayOf } from './life/lamp-day';
@@ -859,6 +860,8 @@ const CLASS_READ_MS = 250;
 const LAMP_REACH_M = 5;
 /** How often the sun's position is worked out again. */
 const SUN_MS = 1000;
+/** Church bells that ring are drawn from this zoom on: farther out they are smaller than a character. */
+const BELLS_FROM = 16;
 /** How long the trees, grass, rivers and street works take to a month that is picked. */
 const YEAR_MS = 1600;
 /** While the camera keeps moving, side work for unchanged tiles runs at most this often. */
@@ -3503,6 +3506,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (hour !== undefined || playedTime) midnight = undefined;
     else if (Math.abs(began - (midnight ?? Infinity)) > 1) midnight = began;
     cityWeekday = local.weekday;
+    if (churchBells) {
+      // An event that plays again passes its hours in seconds.
+      churchBells.step(local, at, inPast() || !!eventNow().replay);
+      if (churchBells.ringing && !reducedMotion && camera.zoom >= BELLS_FROM) {
+        const swings = churchBells.swings(streetsAround(), at);
+        if (swings.length) {
+          touches!.add(swings, at);
+          drawDirty = true;
+        }
+      }
+    }
     dismissal = dismissalNow(local, options.cityLife);
     cityDay = real.day;
     const nextActivity = activityLevels(
@@ -3952,6 +3966,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** What answers a click on the map itself (touch.ts), and what of it is under way. */
   let touch: typeof TouchModule | undefined;
   let touches: Touches | undefined;
+  const belfries = options.cityLife?.sounds?.bells;
+  let churchBells: ChurchBells | undefined;
   let touching: LiveTouch[] = [];
   /** The wind a quick drag made, for as long as it blows. */
   let gusts: RollingGust | undefined;
@@ -4286,6 +4302,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             // Whom the pointer holds already stays there.
             glide.accept(lifeView(), lifePause.time);
             touches = new touch.Touches();
+            if (belfries)
+              churchBells = new touch.ChurchBells(
+                belfries.places,
+                { angelus: belfries.angelus, worship: options.cityLife?.schedules?.worship },
+                feelAt,
+              );
             breaking = new touch.Breaking();
             hand = new touch.Hand(handMap);
             gusts = new touch.RollingGust();
@@ -6325,6 +6347,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       underfoot,
       wallsTo,
       tall: () => tallAround(streetsAround(), camera.lng, camera.lat),
+      ringing: churchBells?.ringing,
       trainHorns: (lifeActive() && !playbill.story?.quiet && drawnLife?.horns) || [],
       past: inPast(),
       dark: isDark(),

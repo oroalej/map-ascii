@@ -19,16 +19,17 @@ export class TrainHorns {
   /** When each of them last blew, s. A train that goes over to another tile zoom's track stays the same. */
   private readonly blew = new WeakMap<Mover, number>();
 
-  /** Take note of who blows now (`crossingStates`), at `clock` s. */
-  step(blows: readonly RunningTrain[], clock: number) {
+  /** Take note of who blows now (`crossingStates`), at `clock` s. Returns those who do. */
+  step(blows: readonly RunningTrain[], clock: number): RunningTrain[] {
     if (this.last.length) this.last = this.last.filter(({ at }) => clock - at < TOLD);
-    for (const { life, m } of blows) {
-      if (clock - (this.blew.get(m) ?? -Infinity) < RAIL_CROSSING.hornGap) continue;
+    return blows.filter(({ life, m }) => {
+      if (clock - (this.blew.get(m) ?? -Infinity) < RAIL_CROSSING.hornGap) return false;
       this.blew.set(m, clock);
       const [lng, lat] = tileToLngLat(life.tile, m);
       const who = 3 * m.paint + m.train!.cars.length;
       this.last.push({ horn: { id: ++this.count, who, lng, lat }, at: clock });
-    }
+      return true;
+    });
   }
 
   /** Those that have just been blown, if any were. */
