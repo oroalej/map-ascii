@@ -8,13 +8,13 @@ import { MAX_CLASSES } from '../classes';
 import { trailGlsl } from '../life/mist';
 import { SKY, skyNoiseGlsl } from '../life/sky';
 import { drawingGlsl, letters } from '../shaders/drawings';
+import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 import { SHADOW } from './horizon';
 import { overGlsl } from './shadow-shader';
 import { FIELD } from './valley-fog';
 
 const cells = (meters: number) => Math.round(SKY.wrap / meters);
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 const LIES = {
   /**
