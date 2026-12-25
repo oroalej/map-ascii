@@ -131,6 +131,7 @@ export const drawGround: Drawing = (gl, programs, targets, shown) => {
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
+  frame.hills?.(gl, programs, targets, frame);
   drawGold(gl, programs, targets, frame);
   drawGlow(gl, programs, targets, frame);
   drawBlackout(gl, programs, targets, frame);

@@ -48,7 +48,7 @@ export function reliefTexture(gl: GL, info: ProgramInfo, relief: Relief): WebGLT
 }
 
 /** Where the relief lies on the canvas, whose px are as many m everywhere in so small a view. */
-export function lies(relief: Relief, { view, grid, placement }: DrawingFrame) {
+export function lies(relief: Pick<Relief, 'bounds'>, { view, grid, placement }: DrawingFrame) {
   const [west, south, east, north] = relief.bounds;
   const px = (lng: number, lat: number) => {
     const [col, row] = placement.toCell(lng, lat);

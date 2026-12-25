@@ -17,6 +17,7 @@ const BUDGETS = {
   processions: 60 * KB,
   emergency: 32 * KB,
   relief: 8 * KB,
+  hills: 8 * KB,
   runoff: 60 * KB,
   silt: 16 * KB,
   lay: 8 * KB,
@@ -101,6 +102,7 @@ export function exportSizes(out: string, slugs: readonly string[], tiles = join(
     const processions = join(tiles, `${slug}.processions.json`);
     const emergency = join(tiles, `${slug}.emergency.json`);
     const relief = join(tiles, `${slug}.relief.json`);
+    const hills = join(tiles, `${slug}.hills.json`);
     const runoff = join(tiles, `${slug}.runoff.json`);
     const silt = join(tiles, `${slug}.silt.json`);
     const lay = join(tiles, `${slug}.lay.json`);
@@ -116,6 +118,12 @@ export function exportSizes(out: string, slugs: readonly string[], tiles = join(
         what: `${slug}.relief.json (gzipped)`,
         size: gzipSync(readFileSync(relief)).length,
         budget: BUDGETS.relief,
+      });
+    if (existsSync(hills))
+      rows.push({
+        what: `${slug}.hills.json (gzipped)`,
+        size: gzipSync(readFileSync(hills)).length,
+        budget: BUDGETS.hills,
       });
     if (existsSync(runoff))
       rows.push({

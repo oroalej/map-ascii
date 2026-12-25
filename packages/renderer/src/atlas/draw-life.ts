@@ -8,6 +8,7 @@ import { coreCells } from '../grid';
 import { CandleFlare } from '../life/candle-flare';
 import { CarnivalBoosts, carnivalKey } from '../life/carnival-boost';
 import { EMPTY_FOLKLORE } from '../life/folklore-config';
+import { goldenFog } from '../life/fog-light';
 import { feltSun } from '../life/gray-days';
 import { kiteDay } from '../life/kite-day';
 import { doused } from '../life/lamps';
@@ -28,7 +29,7 @@ import { currentOutage, inOutage } from './mains';
 import { easeLife, lifeView, posed } from './people';
 import { cellDev } from './picture';
 import { cursorRipplesEnabled, lifePointer } from './pointer';
-import { riverTold } from './slopes';
+import { riverTold, shadeHere } from './slopes';
 import { type AtlasState, lifeActive } from './state';
 import { flooding, stormsHere, waterInReach } from './storm';
 import { inPast } from './timeline';
@@ -37,9 +38,17 @@ import { rainIn, rainOnLife, strikesNow, thundering, worldWind } from './weather
 import { watered, withWildlife } from './wild';
 import { daysOn } from './year';
 
-/** What people see of the sky, if it is anything to talk about: a gray day, or a bright moon. */
-const skyTold = ({ day }: AtlasState) =>
-  day.gray > 0.5 && day.sun ? 'gray' : (day.moonCast?.shade ?? 0) > 0.4 ? 'moonlit' : undefined;
+/** What people see of the sky, if it is anything to talk about: a gray day, a bright moon, or golden fog. */
+const skyTold = (atlas: AtlasState) => {
+  const { day } = atlas;
+  return day.gray > 0.5 && day.sun
+    ? 'gray'
+    : (day.moonCast?.shade ?? 0) > 0.4
+      ? 'moonlit'
+      : day.fog > 0.25 && goldenFog(day.sunAt, { cloudCover: day.cover, shaded: shadeHere(atlas) })
+        ? 'goldfog'
+        : undefined;
+};
 
 export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
   const {
