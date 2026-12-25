@@ -61,6 +61,17 @@ it('washes, builds and laughs at home in their hours, and drips once the rain is
     expect(rate(name, scene({ minutes: 600, wet: 1 }))).toBe(0);
 });
 
+it('drips from the trees after the rain, and far more in a gust', () => {
+  const park = (over: Partial<Surroundings> = {}) =>
+    scene({ ...ground({ trees: 0.3 }), minutes: 600, wet: 1, ...over });
+  const calm = rate('drip', park());
+  expect(calm).toBeGreaterThan(10);
+  expect(rate('drip', park({ gust: 1, wind: 0.6 }))).toBeGreaterThan(2 * calm);
+  expect(rate('drip', park({ wet: 0.3 }))).toBeLessThan(0.5 * calm);
+  expect(rate('drip', park({ rain: 1 }))).toBe(0);
+  expect(rate('drip', park({ wet: 0 }))).toBe(0);
+});
+
 it('coughs in a church only during a service', () => {
   const local = { churches: [site], schedules: { worship: [{ weekdays: [0], times: ['09:00'] }] } };
   expect(rate('cough', scene({ weekday: 0, minutes: 9 * 60 + 20 }), local)).toBeGreaterThan(0);

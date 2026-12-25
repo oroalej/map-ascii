@@ -40,7 +40,7 @@ export async function runPairedTiles(options: {
   const lockBytes = await readFile(join(root, 'pnpm-lock.yaml'));
   const cityBytes = await readFile(join(root, `packages/content/cities/${city}/city.json`));
   const pack = JSON.parse(cityBytes.toString('utf8')) as {
-    life?: { folklore?: unknown };
+    life?: { folklore?: unknown; parking?: unknown };
     climate?: { rivers?: unknown };
   };
   const candidate = await snapshotWorkingTree(root, join(scratch, 'candidate'));
@@ -79,6 +79,8 @@ export async function runPairedTiles(options: {
         !!pack.life?.folklore,
         false,
         !!pack.climate?.rivers,
+        false,
+        !!pack.life?.parking,
       );
       return performance.now() - start;
     };

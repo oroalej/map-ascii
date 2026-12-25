@@ -86,6 +86,26 @@ export class SignalTaps {
     return went;
   }
 
+  /** The lights that have no power just now (`VisitorActs.unlit`): they are out, and the others have it again. */
+  unlight(lights: readonly Light[], streets: SignalStreets) {
+    const dark = new Set(lights.map(({ seed, midBlock }) => signalIdentity(seed, midBlock)));
+    const { clock, emojiClock } = streets;
+    const gone = lights.filter((light) => !this.isDark(light));
+    const back = [...this.out].filter(([key, light]) => !dark.has(key) && this.isDark(light));
+    if (!gone.length && !back.length) return;
+    for (const [, { seed, midBlock }] of back) this.presses.power(seed, midBlock, clock);
+    for (const light of gone) {
+      const key = signalIdentity(light.seed, light.midBlock);
+      this.presses.power(light.seed, light.midBlock);
+      this.due = this.due.filter((other) => signalIdentity(other.seed, other.midBlock) !== key);
+      this.out.set(key, { ...light, horn: emojiClock + JUNCTION_MOODS.honks[1], horns: 0 });
+    }
+    for (const life of streets.tiles()) this.adopt(life);
+  }
+  private isDark({ seed, midBlock }: Light) {
+    return this.presses.offsets[signalIdentity(seed, midBlock)]?.broken === Infinity;
+  }
+
   /** Whether there is anything to wait for. */
   get busy() {
     return this.due.length + this.out.size > 0;

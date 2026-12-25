@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import {
   folkloreLayout,
   folkloreHit,
@@ -12,11 +12,14 @@ import { createProgram, createTexture, type GL } from './gpu';
 import { placeGrid, type View } from './grid';
 import type { FolklorePacket } from './life/folklore';
 import { normalizeFocus, focusPulse } from './focus';
+import { loadLate } from './late-loader';
 import { SpriteFrame } from './life/manananggal-frames';
 vi.mock('./gpu', () => ({
   createProgram: vi.fn(() => ({ program: {}, uniformSetters: {} })),
   createTexture: vi.fn(() => ({})),
 }));
+beforeAll(loadLate);
+
 const packet: FolklorePacket = {
   sprites: [
     {

@@ -48,8 +48,8 @@ export type GlintScene = {
   /** What stands in the streets, as it is drawn: switched off, broken or without power (power.ts). */
   fixtures: readonly StreetFixture[];
   agents: readonly VisibleAgent[];
-  /** 0 by night to 1 by day. */
-  daylight: number;
+  /** 0 by night to 1 by day, as the lamps go by it (life/lamp-day.ts). */
+  lampDay: number;
   bounds: LngLatBounds;
   /** Seconds, for signals that blink and lanterns that change color; 0 with reduced motion. */
   time: number;
@@ -158,7 +158,7 @@ export class Glints {
   of(scene: GlintScene, most: number): readonly Glint[] {
     const { seen } = this;
     seen.length = 0;
-    const night = nightfall(scene.daylight);
+    const night = nightfall(scene.lampDay);
     if (night <= 0 || most <= 0) return seen;
     this.searches = GLINTS.searches;
     const [west, south, east, north] = scene.bounds;

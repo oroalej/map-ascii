@@ -166,7 +166,7 @@ export class Fishers implements Troop {
   }
 
   /** What they do at this time of the day and in this weather. */
-  private planBy({ sunAltitude: sun, rain }: WildScene): Plan {
+  private planBy({ sunAltitude: sun, rain, rush = 0 }: WildScene): Plan {
     const first = this.sun === undefined;
     const past = (on: boolean, [low, high]: readonly [number, number], at: number) =>
       at > (first ? (low + high) / 2 : on ? low : high);
@@ -174,7 +174,8 @@ export class Fishers implements Troop {
     // The other way round: the lamp stays lit until it is lighter than it was when it was lit.
     const [out, lights] = SKY.lamp;
     this.dark = sun < (first ? lights : this.dark ? out : lights);
-    this.wet = past(this.wet, SKY.rain, rain);
+    // Nobody fishes in the brown water that comes down from the mountain, either.
+    this.wet = past(this.wet, SKY.rain, Math.max(rain, rush));
     this.sun = sun;
     const { wet } = this;
     return {

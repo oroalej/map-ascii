@@ -213,7 +213,7 @@ export type PalaySky = {
   time: number | undefined;
   weather: 'live' | 'storm' | 'dry';
   /** On a live wind: this day's showers, and the next one. */
-  showers: readonly Downpour[];
+  showers: readonly Pick<Downpour, 'from' | 'to'>[];
   /** Whether it is a time of the day for palay to be out. */
   out: boolean;
   /** When that starts and ends, h, and the city's midnight, shared s: while the map shows the real hour. */

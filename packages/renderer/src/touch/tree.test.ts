@@ -79,6 +79,24 @@ it('lets leaves flutter down to the rim: fewer from a small crown, and with each
   );
 });
 
+it('shakes a short shower off a wet tree, less with each click, and none off a dry one', () => {
+  const water = (touches: readonly Touch[]) =>
+    AGES.map((age) => marksAt(touches, age).filter(({ color }) => color === 0xc9e6ff).length);
+  const all = (more: Partial<TouchScene>, radius = 4) =>
+    mean(SEEDS.map((seed) => Math.max(...water(click(radius, seed, more)))));
+  expect(all({})).toBe(0);
+  expect(all({ drips: 1 })).toBeGreaterThan(12);
+  expect(all({ drips: 0.4 })).toBeLessThan(0.7 * all({ drips: 1 }));
+  expect(all({ drips: 1, again: 1 })).toBeLessThan(0.7 * all({ drips: 1 }));
+  expect(all({ drips: 1 }, 1.2)).toBeLessThan(0.7 * all({ drips: 1 }));
+  // Over while the leaves still come down.
+  expect(
+    water(click(4, 1, { drips: 1 }))
+      .slice(16)
+      .some(Boolean),
+  ).toBe(false);
+});
+
 it('flushes a few birds from some trees, the first time only', () => {
   const flocks = SEEDS.map((seed) => most(click(4, seed), true)).filter(Boolean);
   expect(flocks.length / SEEDS.length).toBeGreaterThan(0.25);

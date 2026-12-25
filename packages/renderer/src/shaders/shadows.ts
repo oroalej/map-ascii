@@ -225,7 +225,7 @@ uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform float u_perMeter;
 uniform float u_daylight;
-uniform float u_rain;
+uniform float u_gloom;
 uniform float u_sunny;         // 0-1: how high the sun stands
 uniform float u_strength;
 uniform vec3 u_tint;           // what full shade leaves of the frame on streets and roofs
@@ -274,7 +274,7 @@ void main() {
   }
   // What the sun itself gives here: some of it under a cloud, less in rain, none at night.
   float open_ = u_daylight > 0.0 ? clamp((cloudAt(inCells) - 1.0) / ${float(SKY.shadow)} / u_daylight + 1.0, 0.0, 1.0) : 0.0;
-  float sun = u_sunny * u_daylight * mix(${float(CAST.cloud)}, 1.0, open_) * (1.0 - 0.7 * u_rain);
+  float sun = u_sunny * u_daylight * mix(${float(CAST.cloud)}, 1.0, open_) * (1.0 - 0.7 * u_gloom);
   float ground = roof > 0.0 || any(equal(u_road, ivec4(cls))) ? 0.0 : cast_.r >= leaves ? 1.0 : 0.35;
   shade *= sun;
   // The heights lean with the leaves, but not a wall's.

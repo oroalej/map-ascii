@@ -6,10 +6,10 @@
 import { ramp } from '../characters';
 import { cellHash } from '../glyphs/select';
 import type { StreetFixture } from '../life/fixtures';
-import { LampState } from '../life/lights';
+import { DUSK } from '../life/lamp-day';
+import { LAMP_TINTS, LampState } from '../life/lights';
 import { festivePulse } from '../life/seasonal-installations';
 import { pedestrianState, signalLight, signalState, type SignalOffsets } from '../life/signals';
-import { DUSK } from '../power/lamps';
 
 export type Rgb = readonly [number, number, number];
 export type LightFixture = Extract<
@@ -18,9 +18,9 @@ export type LightFixture = Extract<
     kind: 'streetlight' | 'signal' | 'pedestrian-signal' | 'season-lantern' | 'season-installation';
   }
 >;
-/** What the lights go by: how bright the day is, 0-1, seconds, and the signals' clock. */
+/** What the lights go by: how bright the day is for lamps, 0-1 (life/lamp-day.ts), seconds, and the signals' clock. */
 export type LightNow = {
-  daylight: number;
+  lampDay: number;
   time: number;
   clock: { at: number; offsets?: SignalOffsets | undefined };
 };
@@ -34,6 +34,7 @@ export const gently = (at: number, range: readonly [number, number]) => {
 const rgb = (hex: number): Rgb => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 /** A streetlight, as it lights the ground (`LAMP` in shaders/glyph.ts). */
 const LAMP: Rgb = [1, 0.78, 0.45];
+const TINTS = LAMP_TINTS as unknown as readonly Rgb[];
 /** What shines by itself in the streets (`INKS` in drawings/furniture.ts). */
 const RED = rgb(0xff4030),
   AMBER = rgb(0xffb520),
@@ -102,13 +103,10 @@ export const strengthOf = (light: LightFixture): number =>
       : STRONG[light.record.kind];
 
 /** How far the lights show against the sky, 0-1: `u_lamps` (drawings/streets.ts), at any zoom. */
-export const nightfall = (daylight: number) => ramp(1.5 - 2 * daylight, [0, 1]);
+export const nightfall = (lampDay: number) => ramp(1.5 - 2 * lampDay, [0, 1]);
 
-/** How far a streetlight is on, each from its own moment: `switchedOn` in shaders/glyph.ts. */
-function switchedOn(daylight: number, seed: number): number {
-  const from = DUSK + (0.3 * (seed & 31)) / 31;
-  return gently(1 - daylight, [from, from + 0.04]);
-}
+/** Whether the streetlights are on: `switchedOn` in shaders/glyph.ts. Those that aren't yet are `out`. */
+const switchedOn = (lampDay: number) => gently(1 - lampDay, [DUSK - 0.04, DUSK]);
 /** A faulty lamp, humming and then off and on: `lampStutter` in shaders/glyph.ts. */
 function stutter(time: number, seed: number): number {
   const spell = cellHash(Math.floor(time * 0.8 + seed * 0.37), seed + 101);
@@ -117,9 +115,10 @@ function stutter(time: number, seed: number): number {
 }
 
 /** How brightly it burns, 0-1, but for how dark it is around it. */
-export function burning(light: LightFixture, { daylight, time }: LightNow): number {
+export function burning(light: LightFixture, { lampDay, time }: LightNow): number {
   if (light.kind === 'streetlight') {
-    const on = switchedOn(daylight, light.seed);
+    // One that comes on is dim at first (power/wave.ts).
+    const on = switchedOn(lampDay) * (light.glow ?? 1);
     // With reduced motion it holds still.
     return light.state === LampState.flicker && time ? on * stutter(time, light.seed) : on;
   }
@@ -130,7 +129,7 @@ export function burning(light: LightFixture, { daylight, time }: LightNow): numb
 export function colorOf(light: LightFixture, { time, clock }: LightNow): Rgb | undefined {
   switch (light.kind) {
     case 'streetlight':
-      return LAMP;
+      return light.tint ? TINTS[light.tint - 1] : LAMP;
     case 'signal': {
       const { seed, group, midBlock } = light;
       const shows = signalLight(signalState(seed, clock.at, midBlock, clock.offsets), group);

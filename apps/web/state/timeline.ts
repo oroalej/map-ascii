@@ -233,3 +233,9 @@ export function usePastShown() {
   const history = useTimelineStore((s) => s.history);
   return useAtlasStore((s) => pastShown(history, s.year));
 }
+
+/** Whether the map shows the last stop, today's city: no other has street works. */
+export function useTodayShown() {
+  const history = useTimelineStore((s) => s.history);
+  return useAtlasStore((s) => !history || isLast(history, stopIndex(history.stops, s.year)));
+}

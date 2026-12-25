@@ -62,13 +62,11 @@ export class River {
   readonly lit = (frame: Parameters<typeof waterLit>[0]) =>
     this.shore.around(this.bounds) ? waterLit(frame) : 0;
   readonly draw: Drawing = (gl, programs, targets, frame) => {
-    const { fixtures, agents, daylight, time, clock } = frame;
+    const { fixtures, agents, daylight, weather, time, clock } = frame;
+    const lampDay = weather.lampDay ?? daylight;
     drawRiver(gl, programs, targets, frame, {
       glints: () =>
-        this.glints.of(
-          { fixtures, agents, daylight, bounds: this.bounds, time, clock },
-          RIVER.most,
-        ),
+        this.glints.of({ fixtures, agents, lampDay, bounds: this.bounds, time, clock }, RIVER.most),
       trails: this.trails,
       clock: this.clock,
       water: this.shore.around(this.bounds),

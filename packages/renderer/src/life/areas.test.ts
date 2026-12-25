@@ -53,3 +53,17 @@ it('reads all areas flat, the same packed or not', () => {
   const empty = { ...built(), areas: undefined } as unknown as LifeGeometry;
   expect(flatAreasOf(empty).kinds).toEqual([]);
 });
+
+it('tells a mall’s parking lots from others, packed or not', () => {
+  const builder = new LifeBuilder();
+  builder.area('parking', [ring(0, 0, 10)]);
+  builder.area('parking', [ring(20, 0, 10)]);
+  const geo = builder.finish();
+  geo.areas![1]!.mall = true;
+  packAreas(geo);
+  expect(geo.areas).toBeUndefined();
+  expect(areasOf(geo)!.map(({ mall }) => mall)).toEqual([undefined, true]);
+  expect(restoreAreas(geo).areas!.map(({ mall }) => mall)).toEqual([undefined, true]);
+  // One that is not is no different from a lot of an older archive.
+  expect(geo.areas![0]).not.toHaveProperty('mall');
+});

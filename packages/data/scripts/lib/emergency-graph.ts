@@ -6,7 +6,7 @@ import {
   type EmergencyTargetKind,
 } from '@atlas/shared';
 import type { AtlasFeature } from '../03-normalize';
-import { localFrame } from './geo';
+import { localFrame, simplifyLine } from './geo';
 import { OPEN_ID_PREFIX } from './open-buildings';
 import { lines } from './road-geometry';
 
@@ -57,30 +57,6 @@ function components(adjacency: number[][], reverse: number[][]) {
   return new Set(largest);
 }
 
-/** Bounded Douglas–Peucker simplification, after exact snapping on the complete chain. */
-function simplify(points: EmergencyPoint[], tolerance = 0.5): EmergencyPoint[] {
-  if (points.length < 3) return points;
-  const frame = localFrame(points[0]!),
-    [bx, by] = frame.toMeters(points.at(-1)!);
-  const length2 = bx * bx + by * by;
-  let score = tolerance * tolerance,
-    selected = -1;
-  for (let i = 1; i < points.length - 1; i++) {
-    const [x, y] = frame.toMeters(points[i]!);
-    const t = length2 ? Math.max(0, Math.min(1, (x * bx + y * by) / length2)) : 0;
-    const distance2 = (x - t * bx) ** 2 + (y - t * by) ** 2;
-    if (distance2 > score) {
-      selected = i;
-      score = distance2;
-    }
-  }
-  return selected < 0
-    ? [points[0]!, points.at(-1)!]
-    : [
-        ...simplify(points.slice(0, selected + 1), tolerance).slice(0, -1),
-        ...simplify(points.slice(selected), tolerance),
-      ];
-}
 function centroid(feature: AtlasFeature): EmergencyPoint | undefined {
   const g = feature.geometry;
   if (g.type === 'Point') return [g.coordinates[0]!, g.coordinates[1]!];
@@ -221,7 +197,7 @@ export function buildEmergencyGraph(
   const nodes = order.map((v) => points[v]!),
     full = chains.map((c) => c.vertices.map((v) => points[v]!));
   const edges = chains.map((chain, i) => {
-    const simplified = simplify(full[i]!);
+    const simplified = simplifyLine(full[i]!);
     const shape = !acceptsShape || acceptsShape(simplified) ? simplified : full[i]!;
     if (acceptsShape && !acceptsShape(shape))
       throw new Error('emergency source chain leaves territory');

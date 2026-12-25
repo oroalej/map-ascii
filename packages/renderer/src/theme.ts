@@ -167,7 +167,7 @@ export const sextantGlyphs: readonly string[] = Array.from({ length: 64 }, (_, m
   return String.fromCodePoint(0x1fb00 + mask - 1 - (mask > 21 ? 1 : 0) - (mask > 42 ? 1 : 0));
 });
 
-/** Rain (life/wind.ts `RAIN`): straight down, then blown right, then blown left. */
+/** Strokes of rain (life/drops.ts `strokeOf`): straight down, then blown right, then blown left. */
 export const rainGlyphs = ['|', '\\', '/'] as const;
 
 /** A signal and a streetlight, as far out as each is one cell (life/fixtures.ts). */

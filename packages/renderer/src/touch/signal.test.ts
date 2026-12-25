@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { STAMPS, type StampKind } from '../drawings/furniture';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
-import { signalIdentity, type SignalOffsets } from '../life/signals';
+import { signalIdentity, type SignalOffsets, type SignalShift } from '../life/signals';
 import type { LampFixture } from '../power/lamps';
 import { pressed, SPARKS, sparks, TrafficLights, type Sight, type SignalFixture } from './signal';
 import { marksAt } from './testing';
@@ -200,7 +200,7 @@ describe('the sparks of a broken one', () => {
       head(7, 0, { kind: 'pedestrian-signal' }),
       head(50, 0),
     ];
-    const offsets: SignalOffsets = {
+    const offsets: Record<string, SignalShift> = {
       [signalIdentity(1, false)]: { ahead: 0, broken: 100 },
       [signalIdentity(2, false)]: { ahead: 3 },
     };
@@ -218,5 +218,9 @@ describe('the sparks of a broken one', () => {
     expect(count(new TrafficLights(), 50).map(({ at }) => at)).toEqual(seen.map(({ at }) => at));
     expect(count(new TrafficLights(), 101)).toEqual([]);
     expect(new TrafficLights().crackles(fixtures, offsets, 60, [20, 0, 30, 10])).toEqual([]);
+    // One without power neither ticks nor sparks.
+    offsets[signalIdentity(1, false)] = { ahead: 0, broken: Infinity };
+    expect(count(new TrafficLights(), 50)).toEqual([]);
+    expect(new TrafficLights().faults(fixtures, offsets, 50, [0, 0, 10, 10])).toEqual([]);
   });
 });

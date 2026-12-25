@@ -61,7 +61,12 @@ const frameAt = (zoom: number, more: Partial<DrawingFrame> = {}) => {
     grid: placement.grid,
     placement,
     theme: { uniforms: themeUniforms(themes.dark) } as ThemeResources,
-    lighting: { u_meterOrigin: [1, 2], u_meterStep: [3, 4], u_lampShow: 1 },
+    lighting: {
+      u_meterOrigin: [1, 2],
+      u_meterStep: [3, 4],
+      u_lampShow: 1,
+      u_lampDay: more.daylight ?? 0,
+    },
     weather: { rain: 0, wind: null, waterFeatures: true },
     time: 12,
     daylight: 0,
@@ -138,15 +143,15 @@ beforeEach(() => {
 it('draws the lamps on the water by night, and the banks only as often as the ground', () => {
   expect(draw(frameAt(19))).toEqual(['river-banks', 'river-glow', 'river-gleam']);
   expect(draw(frameAt(19, { fresh: false }))).toEqual(['river-glow', 'river-gleam']);
-  // A light each, over a place a character.
-  expect(createTexture).toHaveBeenCalledTimes(3);
+  // A light each, over a place a character, and no homes to tell of.
+  expect(createTexture).toHaveBeenCalledTimes(4);
   draw(
     frameAt(19, { fresh: false }),
     still(),
     vi.fn(() => [lamp, lamp, lamp]),
   );
   expect(drawn[0]).toEqual(['river-glow', 'drawArraysInstanced', 1, 0, 4, 3]);
-  expect(createTexture).toHaveBeenCalledTimes(3);
+  expect(createTexture).toHaveBeenCalledTimes(4);
 });
 
 it('draws nothing by day but the waves of the boats, and asks for no lamps then', () => {

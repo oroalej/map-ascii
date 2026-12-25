@@ -45,7 +45,7 @@ function night(
   const [west, north] = placeAt(-110, -60),
     [east, south] = placeAt(60, 60);
   const scene: GlintScene = {
-    ...{ fixtures, agents: [], daylight: 0, time: 0, clock: { at: 0 } },
+    ...{ fixtures, agents: [], lampDay: 0, time: 0, clock: { at: 0 } },
     bounds: [west, south, east, north],
     ...more,
   };
@@ -128,12 +128,16 @@ it('has none for a lamp too far away, by day, or for one that is dead or out', (
     lamp([40, -22], NORTH, { out: true }),
   ]);
   expect(of()).toHaveLength(1);
-  expect(of({ daylight: 1 })).toHaveLength(0);
-  // It comes on at dusk, at a moment of its own, and is stronger the darker it gets.
-  expect(of({ daylight: 0.62 })).toHaveLength(0);
-  const [dusk] = of({ daylight: 0.5 });
+  expect(of({ lampDay: 1 })).toHaveLength(0);
+  // It comes on at dusk, is stronger the darker it gets, and begins dim and in another color.
+  expect(of({ lampDay: 0.76 })).toHaveLength(0);
+  const [dusk] = of({ lampDay: 0.5 });
   expect(dusk!.power).toBeGreaterThan(0);
   expect(dusk!.power).toBeLessThan(0.6);
+  const whole = of()[0]!.power;
+  const [begins] = of({ fixtures: [{ ...near, glow: 0.4, tint: 3 }] });
+  expect(begins!.power).toBeCloseTo(0.4 * whole);
+  expect(begins!.color[2]).toBe(1);
   // Without power it goes dark where it is.
   expect(of({ fixtures: [{ ...near, out: true }] })).toHaveLength(0);
 });

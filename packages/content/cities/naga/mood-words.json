@@ -1314,6 +1314,331 @@
       ]
     },
     {
+      "moods": ["foggy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Dai ako makahiling!",
+          "en": "I can't see!",
+          "fil": "Wala akong makita!"
+        },
+        {
+          "bcl": "Kahibog kan fog!",
+          "en": "Such thick fog!",
+          "fil": "Ang kapal ng fog!"
+        },
+        {
+          "bcl": "Garo panganuron sa daga.",
+          "en": "Like a cloud on the ground.",
+          "fil": "Parang ulap sa lupa."
+        },
+        {
+          "bcl": "Hain na an dalan?",
+          "en": "Where did the street go?",
+          "fil": "Nasaan na ang daan?"
+        },
+        {
+          "bcl": "Siisay iyan?",
+          "en": "Who's that?",
+          "fil": "Sino 'yan?"
+        },
+        {
+          "bcl": "Yaon ka pa diyan?",
+          "en": "Are you still there?",
+          "fil": "Nandiyan ka pa ba?"
+        },
+        {
+          "bcl": "Puti na gabos!",
+          "en": "Everything's white!",
+          "fil": "Puti na lahat!"
+        },
+        {
+          "bcl": "Garo pangiturugan...",
+          "en": "Like a dream...",
+          "fil": "Parang panaginip..."
+        },
+        {
+          "bcl": "Malipot-lipot an aga.",
+          "en": "A chilly morning.",
+          "fil": "Malamig-lamig ang umaga."
+        },
+        {
+          "bcl": "Mawawara man ini.",
+          "en": "This will clear up.",
+          "fil": "Mawawala rin ito."
+        }
+      ]
+    },
+    {
+      "moods": ["dazzled"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Ay, an mata ko!",
+          "en": "Ow, my eyes!",
+          "fil": "Aray, ang mata ko!"
+        },
+        {
+          "bcl": "Kaliwanag!",
+          "en": "So bright!",
+          "fil": "Ang liwanag!"
+        },
+        {
+          "bcl": "Dim, boss! Dim!",
+          "en": "Dim them, boss! Dim!",
+          "fil": "Dim, boss! Dim!"
+        },
+        {
+          "bcl": "Dai ako makahiling!",
+          "en": "I can't see!",
+          "fil": "Wala akong makita!"
+        },
+        {
+          "bcl": "Siisay iyan?",
+          "en": "Who's that?",
+          "fil": "Sino 'yan?"
+        },
+        {
+          "bcl": "Garo artista ako!",
+          "en": "Like I'm a movie star!",
+          "fil": "Para akong artista!"
+        },
+        {
+          "bcl": "An ilaw mo, boss!",
+          "en": "Your lights, boss!",
+          "fil": "Ang ilaw mo, boss!"
+        },
+        {
+          "bcl": "Garo aldaw!",
+          "en": "Like the sun!",
+          "fil": "Parang araw!"
+        }
+      ]
+    },
+    {
+      "moods": ["dazzled"],
+      "subjects": ["person"],
+      "figure": "child",
+      "lines": [
+        {
+          "bcl": "Wow, spotlight!",
+          "en": "Wow, a spotlight!",
+          "fil": "Wow, spotlight!"
+        },
+        {
+          "bcl": "Hilinga, an anino ko!",
+          "en": "Look, my shadow!",
+          "fil": "Tingnan mo, ang anino ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["lit"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Uy, may ilaw na!",
+          "en": "Hey, the lights are on!",
+          "fil": "Uy, may ilaw na!"
+        },
+        {
+          "bcl": "Madiklom na palan.",
+          "en": "Oh, it's dark already.",
+          "fil": "Madilim na pala."
+        },
+        {
+          "bcl": "Kagayon kan ilaw!",
+          "en": "What a lovely light!",
+          "fil": "Ang ganda ng ilaw!"
+        },
+        {
+          "bcl": "Iyan, maliwanag na!",
+          "en": "There, nice and bright!",
+          "fil": "Ayan, maliwanag na!"
+        },
+        {
+          "bcl": "Sunod-sunod an ilaw!",
+          "en": "One light after another!",
+          "fil": "Sunod-sunod ang ilaw!"
+        },
+        {
+          "bcl": "Saro, duwa, tulong ilaw!",
+          "en": "One, two, three lights!",
+          "fil": "Isa, dalawa, tatlong ilaw!"
+        },
+        {
+          "bcl": "Garo bituon!",
+          "en": "Like a star!",
+          "fil": "Parang bituin!"
+        },
+        {
+          "bcl": "Nahihiling ko na!",
+          "en": "Now I can see!",
+          "fil": "Nakikita ko na!"
+        },
+        {
+          "bcl": "Hay, salamat sa ilaw!",
+          "en": "Ah, thanks for the light!",
+          "fil": "Hay, salamat sa ilaw!"
+        },
+        {
+          "bcl": "Oy, hilinga an poste!",
+          "en": "Hey, look at the lamppost!",
+          "fil": "Oy, tingnan mo ang poste!"
+        }
+      ]
+    },
+    {
+      "moods": ["lit"],
+      "subjects": ["person"],
+      "figure": "child",
+      "lines": [
+        {
+          "bcl": "Wow, magic!",
+          "en": "Wow, magic!",
+          "fil": "Wow, magic!"
+        },
+        {
+          "bcl": "Nanay, may ilaw na!",
+          "en": "Mom, the lights are on!",
+          "fil": "Nanay, may ilaw na!"
+        }
+      ]
+    },
+    {
+      "moods": ["cloudy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakul na panganuron!",
+          "en": "So many clouds!",
+          "fil": "Ang daming ulap!"
+        },
+        {
+          "bcl": "Hilinga sa itaas!",
+          "en": "Look up there!",
+          "fil": "Tingnan mo sa itaas!"
+        },
+        {
+          "bcl": "Garo sorbetes!",
+          "en": "Like ice cream!",
+          "fil": "Parang sorbetes!"
+        },
+        {
+          "bcl": "Garo ikos an saro!",
+          "en": "One looks like a cat!",
+          "fil": "Parang pusa ang isa!"
+        },
+        {
+          "bcl": "Kadakula kan panganuron!",
+          "en": "Such big clouds!",
+          "fil": "Ang laki ng mga ulap!"
+        },
+        {
+          "bcl": "Gusto ko diyan sa itaas!",
+          "en": "I want to be up there!",
+          "fil": "Gusto ko riyan sa itaas!"
+        },
+        {
+          "bcl": "Panganuron, sain kamo?",
+          "en": "Clouds, where are you going?",
+          "fil": "Mga ulap, saan kayo?"
+        }
+      ]
+    },
+    {
+      "moods": ["flooding"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakula kan salog!",
+          "en": "Such a big river!",
+          "fil": "Ang laki ng ilog!"
+        },
+        {
+          "bcl": "Halangkaw na an tubig!",
+          "en": "The water's high now!",
+          "fil": "Mataas na ang tubig!"
+        },
+        {
+          "bcl": "Garo tsokolate!",
+          "en": "Like chocolate!",
+          "fil": "Parang tsokolate!"
+        },
+        {
+          "bcl": "Hilinga an salog!",
+          "en": "Look at the river!",
+          "fil": "Tingnan mo ang ilog!"
+        },
+        {
+          "bcl": "Luway-luway, salog!",
+          "en": "Easy, river!",
+          "fil": "Dahan-dahan, ilog!"
+        },
+        {
+          "bcl": "Uran iyan hali sa Isarog!",
+          "en": "That's rain from Isarog!",
+          "fil": "Ulan 'yan galing sa Isarog!"
+        },
+        {
+          "bcl": "Mga sira, kapot kamo!",
+          "en": "Fish, hold on!",
+          "fil": "Mga isda, kapit kayo!"
+        },
+        {
+          "bcl": "Salog, sain an dalagan mo?",
+          "en": "River, where are you running?",
+          "fil": "Ilog, saan ang takbo mo?"
+        }
+      ]
+    },
+    {
+      "moods": ["chilly"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kalipot!",
+          "en": "So cold!",
+          "fil": "Ang lamig!"
+        },
+        {
+          "bcl": "Brrr, kalipot!",
+          "en": "Brrr, so cold!",
+          "fil": "Brrr, ang lamig!"
+        },
+        {
+          "bcl": "Puro dampog!",
+          "en": "Nothing but fog!",
+          "fil": "Puro hamog!"
+        },
+        {
+          "bcl": "Garo sa ref!",
+          "en": "Like in a fridge!",
+          "fil": "Parang sa ref!"
+        },
+        {
+          "bcl": "Hain an tamong ko?",
+          "en": "Where's my blanket?",
+          "fil": "Nasaan ang kumot ko?"
+        },
+        {
+          "bcl": "Kalipot kan dungo ko!",
+          "en": "My nose is so cold!",
+          "fil": "Ang lamig ng ilong ko!"
+        },
+        {
+          "bcl": "Libreng aircon!",
+          "en": "Free aircon!",
+          "fil": "Libreng aircon!"
+        },
+        {
+          "bcl": "Mainit na tsokolate tabi!",
+          "en": "Hot chocolate, please!",
+          "fil": "Mainit na tsokolate po!"
+        }
+      ]
+    },
+    {
       "moods": ["hot"],
       "subjects": ["person"],
       "lines": [
@@ -2161,6 +2486,54 @@
       ]
     },
     {
+      "moods": ["sunrise", "sunset"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kagayon kan langit!",
+          "en": "What a lovely sky!",
+          "fil": "Ang ganda ng langit!"
+        },
+        {
+          "bcl": "Garo bulawan!",
+          "en": "Like gold!",
+          "fil": "Parang ginto!"
+        }
+      ]
+    },
+    {
+      "moods": ["sunset"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Paaram, saldang!",
+          "en": "Goodbye, sun!",
+          "fil": "Paalam, araw!"
+        },
+        {
+          "bcl": "Kagayon kan pagsulnop!",
+          "en": "What a sunset!",
+          "fil": "Ang ganda ng paglubog ng araw!"
+        }
+      ]
+    },
+    {
+      "moods": ["sunrise"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Marhay na aga, saldang!",
+          "en": "Good morning, sun!",
+          "fil": "Magandang umaga, araw!"
+        },
+        {
+          "bcl": "Yaon na an saldang!",
+          "en": "Here comes the sun!",
+          "fil": "Nandiyan na ang araw!"
+        }
+      ]
+    },
+    {
       "moods": ["harvest"],
       "subjects": ["person"],
       "lines": [
@@ -2183,6 +2556,140 @@
           "bcl": "Salamat sa ani.",
           "en": "Thanks for the harvest.",
           "fil": "Salamat sa ani."
+        }
+      ]
+    },
+    {
+      "moods": ["home"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Nakapuli na ako!",
+          "en": "I'm home!",
+          "fil": "Nakauwi na ako!"
+        },
+        {
+          "bcl": "Haaay, harong na.",
+          "en": "Ahh, home at last.",
+          "fil": "Haaay, bahay na."
+        },
+        {
+          "bcl": "Yaon na ako!",
+          "en": "Here I am!",
+          "fil": "Nandito na ako!"
+        },
+        {
+          "bcl": "Ano an pamanggihan?",
+          "en": "What's for supper?",
+          "fil": "Ano ang hapunan?"
+        },
+        {
+          "bcl": "Ano an palabas sa TV?",
+          "en": "What's on TV?",
+          "fil": "Ano ang palabas sa TV?"
+        },
+        {
+          "bcl": "Marhay na banggi!",
+          "en": "Good evening!",
+          "fil": "Magandang gabi!"
+        }
+      ]
+    },
+    {
+      "moods": ["lightsout"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Paronga an ilaw!",
+          "en": "Turn off the light!",
+          "fil": "Patayin ang ilaw!"
+        },
+        {
+          "bcl": "An ilaw, dali!",
+          "en": "The light, quick!",
+          "fil": "Ang ilaw, dali!"
+        },
+        {
+          "bcl": "Paronga nguna an ilaw.",
+          "en": "Lights off for now.",
+          "fil": "Patayin muna ang ilaw."
+        },
+        {
+          "bcl": "Parongon mo an mga ilaw!",
+          "en": "Turn off all the lights!",
+          "fil": "Patayin mo ang mga ilaw!"
+        },
+        {
+          "bcl": "Diklom nguna kita.",
+          "en": "We'll sit in the dark a bit.",
+          "fil": "Dilim muna tayo."
+        }
+      ]
+    },
+    {
+      "moods": ["swarmed"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakul na layog-layog!",
+          "en": "So many flying insects!",
+          "fil": "Ang daming gamu-gamo!"
+        },
+        {
+          "bcl": "Hala, layog-layog!",
+          "en": "Oh no, winged termites!",
+          "fil": "Hala, gamu-gamo!"
+        },
+        {
+          "bcl": "Hali diyan!",
+          "en": "Get away!",
+          "fil": "Alis diyan!"
+        },
+        {
+          "bcl": "Yaon sa buhok ko!",
+          "en": "It's in my hair!",
+          "fil": "Nasa buhok ko!"
+        },
+        {
+          "bcl": "Sa mata ko, aray!",
+          "en": "My eye, ow!",
+          "fil": "Sa mata ko, aray!"
+        },
+        {
+          "bcl": "Tig-uran na nanggad!",
+          "en": "It's rainy season for sure!",
+          "fil": "Tag-ulan na talaga!"
+        }
+      ]
+    },
+    {
+      "moods": ["bedtime"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Turog na kita.",
+          "en": "Let's go to sleep.",
+          "fil": "Tulog na tayo."
+        },
+        {
+          "bcl": "Marhay na banggi!",
+          "en": "Good night!",
+          "fil": "Magandang gabi!"
+        },
+        {
+          "bcl": "Sa aga na sana giraray.",
+          "en": "More tomorrow.",
+          "fil": "Bukas na lang ulit."
+        },
+        {
+          "bcl": "Haaa... tungka na ako.",
+          "en": "Yaaawn... I'm sleepy.",
+          "fil": "Haaa... antok na ako."
+        },
+        {
+          "bcl": "Naghahalat an higdaan ko.",
+          "en": "My bed is waiting.",
+          "fil": "Naghihintay ang higaan ko."
         }
       ]
     },
@@ -3783,6 +4290,53 @@
     {
       "moods": ["rained"],
       "subjects": ["driver"],
+      "rides": ["car", "tricycle", "jeepney", "bus", "truck"],
+      "lines": [
+        {
+          "bcl": "Kakusog kan uran!",
+          "en": "The rain's so hard!",
+          "fil": "Ang lakas ng ulan!"
+        },
+        {
+          "bcl": "Luway-luway sana!",
+          "en": "Nice and slow!",
+          "fil": "Dahan-dahan lang!"
+        },
+        {
+          "bcl": "Mahalnas an tinampo!",
+          "en": "The road's slippery!",
+          "fil": "Madulas ang kalsada!"
+        },
+        {
+          "bcl": "Dai ako makahiling!",
+          "en": "I can't see!",
+          "fil": "Wala akong makita!"
+        },
+        {
+          "bcl": "Kusogan mo, wiper!",
+          "en": "Harder, wiper!",
+          "fil": "Lakasan mo, wiper!"
+        },
+        {
+          "bcl": "Ilaw, boss! Ilaw!",
+          "en": "Lights, boss! Lights!",
+          "fil": "Ilaw, boss! Ilaw!"
+        },
+        {
+          "bcl": "Distansya, boss!",
+          "en": "Keep your distance, boss!",
+          "fil": "Distansya, boss!"
+        },
+        {
+          "bcl": "Garo salog an tinampo!",
+          "en": "The road's like a river!",
+          "fil": "Parang ilog ang kalsada!"
+        }
+      ]
+    },
+    {
+      "moods": ["rained"],
+      "subjects": ["driver"],
       "rides": ["motorcycle", "bicycle"],
       "lines": [
         {
@@ -3814,6 +4368,57 @@
           "bcl": "Pundo nguna, nag-uuran!",
           "en": "Stop first, it's raining",
           "fil": "Hinto muna, umuulan!"
+        }
+      ]
+    },
+    {
+      "moods": ["foggy"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Luway-luway sana!",
+          "en": "Nice and slow!",
+          "fil": "Dahan-dahan lang!"
+        },
+        {
+          "bcl": "Dai ako makahiling!",
+          "en": "I can't see!",
+          "fil": "Wala akong makita!"
+        },
+        {
+          "bcl": "Hain na an tinampo?",
+          "en": "Where did the road go?",
+          "fil": "Nasaan na ang kalsada?"
+        },
+        {
+          "bcl": "May tawo daw sa enot?",
+          "en": "Is someone up ahead?",
+          "fil": "May tao kaya sa unahan?"
+        },
+        {
+          "bcl": "Distansya, boss!",
+          "en": "Keep your distance, boss!",
+          "fil": "Distansya, boss!"
+        },
+        {
+          "bcl": "Dai nguna magdali.",
+          "en": "No rushing for now.",
+          "fil": "Huwag munang magmadali."
+        },
+        {
+          "bcl": "Ilaw, boss! Ilaw!",
+          "en": "Lights, boss! Lights!",
+          "fil": "Ilaw, boss! Ilaw!"
+        },
+        {
+          "bcl": "Kahibog kan fog!",
+          "en": "Such thick fog!",
+          "fil": "Ang kapal ng fog!"
+        },
+        {
+          "bcl": "Maabot man kita.",
+          "en": "We'll get there.",
+          "fil": "Darating din tayo."
         }
       ]
     },
@@ -5415,6 +6020,70 @@
       ]
     },
     {
+      "moods": ["flooding"],
+      "subjects": ["person"],
+      "to": ["flooding"],
+      "lines": [
+        {
+          "bcl": "Iyo, kadakula na!",
+          "en": "Yes, so big now!",
+          "fil": "Oo, ang laki na!"
+        },
+        {
+          "bcl": "Dai ka magharani, ha!",
+          "en": "Don't go close, okay!",
+          "fil": "Huwag kang lalapit, ha!"
+        },
+        {
+          "bcl": "Halaton ta na sana.",
+          "en": "Let's just wait.",
+          "fil": "Hintayin na lang natin."
+        },
+        {
+          "bcl": "Garo kape na may gatas!",
+          "en": "Like coffee with milk!",
+          "fil": "Parang kape na may gatas!"
+        },
+        {
+          "bcl": "Kasubago, sadit pa iyan!",
+          "en": "It was small a while ago!",
+          "fil": "Kanina, maliit pa 'yan!"
+        }
+      ]
+    },
+    {
+      "moods": ["chilly"],
+      "subjects": ["person"],
+      "to": ["chilly"],
+      "lines": [
+        {
+          "bcl": "Ako man, kalipot!",
+          "en": "Me too, so cold!",
+          "fil": "Ako rin, ang lamig!"
+        },
+        {
+          "bcl": "Pati dungo ko, malipot!",
+          "en": "Even my nose is cold!",
+          "fil": "Pati ilong ko, malamig!"
+        },
+        {
+          "bcl": "Libreng aircon baga!",
+          "en": "It's free aircon, you know!",
+          "fil": "Libreng aircon kaya!"
+        },
+        {
+          "bcl": "Ako man, garo yelo!",
+          "en": "Me too, I'm like ice!",
+          "fil": "Ako rin, parang yelo!"
+        },
+        {
+          "bcl": "Madya, lakaw pa kita!",
+          "en": "Come, let's keep walking!",
+          "fil": "Tara, lakad pa tayo!"
+        }
+      ]
+    },
+    {
       "moods": ["curious"],
       "subjects": ["person"],
       "to": ["gossip"],
@@ -5844,6 +6513,58 @@
           "bcl": "Luway-luway man, boss!",
           "en": "Easy there, boss!",
           "fil": "Dahan-dahan naman, boss!"
+        }
+      ]
+    },
+    {
+      "moods": ["thumbs"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Dios mabalos, padi!",
+          "en": "Thank you, pal!",
+          "fil": "Salamat, pare!"
+        },
+        {
+          "bcl": "Salamat, boss!",
+          "en": "Thanks, boss!",
+          "fil": "Salamat, boss!"
+        },
+        {
+          "bcl": "Salamat sa pagpaagi!",
+          "en": "Thanks for letting me by!",
+          "fil": "Salamat sa pagpapadaan!"
+        },
+        {
+          "bcl": "Karahay mo, padi!",
+          "en": "You're so kind, pal!",
+          "fil": "Ang bait mo, pare!"
+        }
+      ]
+    },
+    {
+      "moods": ["sorry"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Ay, pasensya na!",
+          "en": "Oh, pardon me!",
+          "fil": "Ay, pasensya na!"
+        },
+        {
+          "bcl": "Sori, padi!",
+          "en": "Sorry, pal!",
+          "fil": "Sori, pare!"
+        },
+        {
+          "bcl": "Halat sana, padi!",
+          "en": "Just a moment, pal!",
+          "fil": "Sandali lang, pare!"
+        },
+        {
+          "bcl": "Pasensya tabi, boss!",
+          "en": "Pardon me, boss!",
+          "fil": "Pasensya na po, boss!"
         }
       ]
     },
@@ -7182,6 +7903,103 @@
           "bcl": "Dali, Cubao! Malarga na!",
           "en": "Quick, Cubao! Leaving now!",
           "fil": "Dali, Cubao! Lalarga na!"
+        }
+      ]
+    },
+    {
+      "moods": ["cloudy"],
+      "subjects": ["cloud"],
+      "lines": [
+        {
+          "bcl": "Pufff!",
+          "en": "Poof!",
+          "fil": "Pufff!"
+        },
+        {
+          "bcl": "Fuuuu...",
+          "en": "Whooo...",
+          "fil": "Fuuuu..."
+        },
+        {
+          "bcl": "Swiiish...",
+          "en": "Swiiish...",
+          "fil": "Swiiish..."
+        },
+        {
+          "bcl": "Hwuuuu...",
+          "en": "Whoooo...",
+          "fil": "Hwuuuu..."
+        },
+        {
+          "bcl": "Pup! Pup!",
+          "en": "Puff! Puff!",
+          "fil": "Pup! Pup!"
+        },
+        {
+          "bcl": "Bako akong aso!",
+          "en": "I'm not smoke!",
+          "fil": "Hindi ako usok!"
+        },
+        {
+          "bcl": "Luway-luway man!",
+          "en": "Easy there!",
+          "fil": "Dahan-dahan naman!"
+        },
+        {
+          "bcl": "Nagtuturog pa ako!",
+          "en": "I'm still sleeping!",
+          "fil": "Natutulog pa ako!"
+        },
+        {
+          "bcl": "Dampog sana ako...",
+          "en": "I'm only mist...",
+          "fil": "Hamog lang ako..."
+        }
+      ]
+    },
+    {
+      "moods": ["raining"],
+      "subjects": ["cloud"],
+      "lines": [
+        {
+          "bcl": "Plip! Plop! Plup!",
+          "en": "Plip! Plop! Plup!",
+          "fil": "Plip! Plop! Plup!"
+        },
+        {
+          "bcl": "Sige na, uran na!",
+          "en": "Fine, rain it is!",
+          "fil": "Sige na, ulan na!"
+        },
+        {
+          "bcl": "Payong nindo, hain na?",
+          "en": "Where's your umbrella?",
+          "fil": "Payong ninyo, nasaan na?"
+        },
+        {
+          "bcl": "Ika an may sala kaini!",
+          "en": "This is your fault!",
+          "fil": "Ikaw ang may kasalanan nito!"
+        },
+        {
+          "bcl": "Libreng karigos!",
+          "en": "Free shower!",
+          "fil": "Libreng ligo!"
+        },
+        {
+          "bcl": "Kagabat ko na baga!",
+          "en": "I was so heavy, you know!",
+          "fil": "Ang bigat ko na kasi!"
+        },
+        {
+          "bcl": "Maabot iyan sa salog!",
+          "en": "That will reach the river!",
+          "fil": "Aabot 'yan sa ilog!"
+        },
+        {
+          "bcl": "Hala, basa na gabos!",
+          "en": "Oops, everything's wet!",
+          "fil": "Hala, basa na ang lahat!"
         }
       ]
     }

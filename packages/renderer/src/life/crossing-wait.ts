@@ -580,6 +580,13 @@ export class CrossingWaits {
     if (!guard(owner, before)) owner.crossingWait = state;
     else if (releasing) this.registry.depart(wait.owner);
   }
+  /** One who is out no longer stands at the curb for anybody: the place is free for the next. */
+  stepAside(owner: GroundAgent) {
+    const state = walker(owner) && owner.crossingWait;
+    if (!state || !state.waiting) return;
+    this.registry.release(state.waiting.owner);
+    owner.crossingWait = { ...state, waiting: undefined };
+  }
   release(owner: GroundAgent) {
     if (!walker(owner)) return;
     if (owner.crossingWait?.waiting) this.registry.release(owner.crossingWait.waiting.owner);

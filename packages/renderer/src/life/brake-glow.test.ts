@@ -86,6 +86,20 @@ describe('brake glow', () => {
     expect(row(48)).toBeGreaterThan(row(49));
   });
 
+  it('is as white as a headlight behind who backs up, and red behind who brakes', () => {
+    const [brakes, backs] = [braking(), { ...braking(), lamps: { kind: 'reverse' } as const }];
+    const [red, white] = [brakes, backs].map((car) => {
+      const out = empty();
+      expect(packBrakeGlow(out, grid, [car], new Uint8Array([1]))).toBe(1);
+      return out;
+    }) as [Uint8Array, Uint8Array];
+    // The same light on the same ground, but for its color.
+    expect(litCells(white)).toEqual(litCells(red));
+    const { col, row } = litCells(white)[0]!;
+    expect(white[(row * grid.cols + col) * 4 + 1]).toBe(lightByte(LampState.beam, 0));
+    expect(packBrakeGlow(empty(), grid, [{ ...backs, parked: true }], new Uint8Array([1]))).toBe(0);
+  });
+
   it('preserves lamp heads and stronger competing pools byte for byte', () => {
     const probe = empty();
     packBrakeGlow(probe, grid, [braking()], new Uint8Array([1]));

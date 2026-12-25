@@ -13,7 +13,8 @@ import { gustGlsl } from '../life/gusts';
 import { ROOM, roomGlsl } from '../life/rooms';
 import { SKY, skyNoiseGlsl } from '../life/sky';
 import { SUB } from '../glyphs/select';
-import { cutGlsl } from '../power/mark';
+import { cutGlsl, ownGlsl } from '../power/mark';
+import { homeGlowGlsl, homeGlsl, homeRoomGlsl } from '../shaders/drawings/homes';
 import { Ground, placeGlsl } from '../shaders/drawings/streets';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { float } from '../shaders/float';
@@ -63,9 +64,14 @@ export const banksFragment = letters(/* glsl */ `${drawingGlsl}
 ${placeGlsl}
 ${cellHashGlsl}
 ${roomGlsl}
+${homeGlsl}
+${homeGlowGlsl}
+${homeRoomGlsl}
 uniform sampler2D u_ground;    // the ground's characters
 uniform sampler2D u_subId;
 uniform sampler2D u_light;     // the cells' lights, and which have no power (power/mark.ts)
+uniform bool u_cut;            // whether any has none
+uniform float u_windows;       // how many of the lit windows show, 0-1
 uniform vec2 u_lit[${MAX_CLASSES}];    // of a class's windows, how many are lit, and of those by a television
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
@@ -86,10 +92,15 @@ vec3 roomAt(vec2 at) {
   ivec2 sub = clamp(ivec2(cells * vec2(${SUB.cols}.0, ${SUB.rows}.0)), ivec2(0), textureSize(u_subAttr, 0) - 1);
   vec2 lit = u_lit[int(texelFetch(u_subClass, sub, 0).r * 255.0 + 0.5)];
   if (lit.x == 0.0 || texelFetch(u_subAttr, sub, 0).r * 255.0 < ${GLEAM.high}) return vec3(-1.0);
-  int paint = int(texelFetch(u_subId, sub, 0).a * 255.0 + 0.5) & ${PAINT_MASK};
-  uint room = cellHash(ivec2(mod(u_meterOrigin + cells * u_meterStep, ${SKY.wrap}.0) / ${ROOM.size}) + ivec2(paint * 4096, 0));
-  float power = texelFetch(u_light, ivec2(cells), 0).b;
-  if (!roomLit(room, lit.x * u_lamps) || ${cutGlsl('power')}) return vec3(0.0);
+  uvec4 id = uvec4(texelFetch(u_subId, sub, 0) * 255.0 + 0.5);
+  ivec2 place = ivec2(mod(u_meterOrigin + cells * u_meterStep, ${SKY.wrap}.0) / ${ROOM.size});
+  uint room = cellHash(place + ivec2((int(id.a) & ${PAINT_MASK}) * 4096, 0));
+  vec4 home = homeAt(id.r | id.g << 8u | id.b << 16u);
+  float power = u_cut ? texelFetch(u_light, ivec2(cells), 0).b : 0.0;
+  bool supplied = ${ownGlsl('power')};
+  if (${cutGlsl('power')} || (home.a > 0.0 ? !homeLit(place, room, home) : !roomLit(room, (supplied ? max(lit.x, 0.8) : lit.x) * u_windows))) return vec3(0.0);
+  if (supplied) return WARM;
+  if (home.a > 0.0) return home.b > 0.0 && livingRoom(place, home) ? televisionOf(home) * 0.8 : WARM;
   return float(room >> 8u & 255u) / 256.0 < lit.y ? SCREEN * 0.8 : WARM;
 }
 // What the nearest window that way throws here: over the water to the bank, and from there to the house.
@@ -120,8 +131,8 @@ void main() {
   vec2 mid = middle();
   float wet = wetness(mid);
   vec3 light_ = vec3(0.0);
-  if (wet == 1.0 && u_lamps > 0.0)
-    light_ = max(max(windowOn(mid, ivec2(0, -1)), windowOn(mid, ivec2(-1, 0))), max(windowOn(mid, ivec2(0, 1)), windowOn(mid, ivec2(1, 0)))) * u_lamps;
+  if (wet == 1.0 && u_windows > 0.0)
+    light_ = max(max(windowOn(mid, ivec2(0, -1)), windowOn(mid, ivec2(-1, 0))), max(windowOn(mid, ivec2(0, 1)), windowOn(mid, ivec2(1, 0)))) * u_windows;
   o_pick = vec4(light_, wet);
 }
 `);

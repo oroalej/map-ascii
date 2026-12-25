@@ -35,6 +35,8 @@ const TO_PERSON: Partial<Record<EmojiMood, Answer>> = {
   bored: near('playful'),
   rained: near('rained'),
   windy: near('windy'),
+  chilly: near('chilly'),
+  flooding: near('flooding'),
   gossip: near('curious'),
   phone: near('sideeye'),
   happy: near('happy'),
@@ -42,6 +44,8 @@ const TO_PERSON: Partial<Record<EmojiMood, Answer>> = {
   confused: near('thumbs'),
   mosquito: near('laugh'),
   coffee: near('coffee'),
+  sunrise: near('sunrise'),
+  sunset: near('sunset'),
 };
 const ahead = (...moods: EmojiMood[]): Answer => ({ by: 'driver', reach: 16, moods });
 const TO_DRIVER: Partial<Record<EmojiMood, Answer>> = {

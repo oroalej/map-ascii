@@ -5,7 +5,8 @@
  */
 import { characterMeters, ramp } from '../characters';
 import { Marked, windUniforms, type DrawingFrame, drawingUniforms } from '../drawings/frame';
-import { litWindows } from '../drawings/roofs';
+import { nightAt } from '../drawings/night';
+import { litWindows, nobodyOf } from '../drawings/roofs';
 import { placeUniforms } from '../drawings/streets';
 import { showerUniforms } from '../life/cloudburst';
 import type { LngLatBounds } from '../life/procession';
@@ -14,6 +15,7 @@ import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { fullscreenVertex } from '../shaders/fullscreen';
+import { nightfall } from './glint-colors';
 import type { Glint } from './glints';
 import { rainFragment } from './rain';
 import {
@@ -285,10 +287,14 @@ export function drawRiver(
       {
         ...place,
         ...meters,
-        u_lamps: dark,
+        // Windows keep to the sun, not to the lamps (life/lamp-day.ts).
+        u_windows: nightAt(frame.daylight) * near,
         u_ground: frame.groundPicks,
         u_subId: (frame.crowned ? targets.sub : targets.subBase).idTex,
         u_light: targets.lightTex,
+        u_cut: frame.cut,
+        u_homes: frame.homes?.texture(gl, programs) ?? nobodyOf(gl, programs),
+        u_time: frame.time,
         u_lit: litWindows(weather.windowShare),
         u_spell: weather.windowSpell ?? 0,
         u_slots: slots,
@@ -348,7 +354,8 @@ export function drawRiver(
         u_wash: held.wash.texture,
         u_waves: waves,
         u_ground: frame.groundPicks,
-        u_night: dark,
+        // A storm that has the lamps on by day leaves the water as it is.
+        u_night: near * nightfall(frame.daylight),
         u_rain: frame.time ? weather.rain : 0,
         u_veil: weather.mist ?? 0,
       },

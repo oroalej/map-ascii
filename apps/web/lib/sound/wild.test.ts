@@ -287,6 +287,50 @@ describe('the river and the plaza', () => {
   });
 });
 
+describe('the streetlights at dusk', () => {
+  /** What is heard of so many lamps a second along a street, 30 m apart, for so many seconds. */
+  const wave = (rate: number, seconds: number, east = 0) => {
+    const cues = new Cues();
+    return Array.from({ length: rate * seconds }, (_, i) => {
+      const lamp = {
+        kind: 'lamp',
+        id: 97 * i,
+        lng: (east + 30 * (i % 3)) * METER,
+        lat: 0,
+      } as const;
+      return { at: i / rate, cry: cues.hear(scene({ zoom: 20 }), lamp, i / rate) };
+    }).flatMap(({ at, cry }) => (cry ? [{ at, ...cry }] : []));
+  };
+
+  it('are a scatter of soft clicks and hums as a street lights up, and not a volley', () => {
+    const heard = wave(10, 20);
+    expect(new Set(names(heard))).toEqual(new Set(['ballast', 'lampSwitch']));
+    expect(heard.length).toBeGreaterThan(15);
+    expect(heard.length).toBeLessThan(36);
+    for (const name of ['ballast', 'lampSwitch'] as const) {
+      const at = heard.filter((cry) => cry.name === name).map((cry) => cry.at);
+      at.slice(1).forEach((time, i) => expect(time - at[i]!).toBeGreaterThanOrEqual(1.2));
+    }
+    // Softer than one that is clicked (soundscape.ts `TAP_GAIN`).
+    for (const { name, level } of heard) expect(level.gain).toBeLessThan(1.3 * SHOT_GAIN[name]);
+  });
+
+  it('are heard only right here, and keep nobody else from being heard', () => {
+    expect(wave(10, 5, 46)).toEqual([]);
+    const cues = new Cues();
+    const s = scene({ zoom: 20 });
+    for (let id = 0; id < 40; id++) cues.hear(s, { kind: 'lamp', id, lng: 0, lat: 0 }, id / 100);
+    const net = { kind: 'net', id: 1, lng: 5 * METER, lat: 0 } as const;
+    expect(cues.hear(s, net, 1)?.name).toBe('castNet');
+  });
+
+  it('sound the same each time the same one comes on', () => {
+    const of = (id: number) =>
+      new Cues().hear(scene({ zoom: 20 }), { kind: 'lamp', id, lng: 0, lat: 0 }, 0);
+    for (const id of [3, 40, 977]) expect(of(id)).toEqual(of(id));
+  });
+});
+
 describe('the rice fields', () => {
   const hear = (kind: WildCue['kind'], east = 0, id = -7) =>
     new Cues().hear(scene({ zoom: 20 }), { kind, id, lng: east * METER, lat: 0 }, 0);

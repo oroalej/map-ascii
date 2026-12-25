@@ -1,10 +1,10 @@
 /**
  * The wild animals that only the main thread knows (SPEC.md §4 "Wildlife"): egrets that go with a
- * carabao, frogs after rain, a flock of swallows at sunset, and bats at dusk; and the small scenes
- * around them: carabaos that bathe, fishers in their boats, water hyacinths on the river and pigeons
- * that are fed at a plaza, and the leaves that bamboo drops on the water. They are drawn with whoever the simulation shows, which never hears of them:
- * they come after everyone else in the list, and draw none of its random numbers. Loaded by itself
- * after the drawings.
+ * carabao, frogs after rain, a flock of swallows at sunset, bats at dusk and winged termites round the
+ * streetlights; and the small scenes around them: carabaos that bathe, fishers in their boats, water
+ * hyacinths on the river, the leaves that bamboo drops there and pigeons that are fed at a plaza. They
+ * are drawn with whoever the simulation shows, which never hears of them: they come after everyone else
+ * in the list, and draw none of its random numbers. Loaded by itself after the drawings.
  */
 import type { ClassRead, Seen } from '../in-view';
 import type { VisibleAgent } from '../life/simulate';
@@ -18,6 +18,7 @@ import { Hyacinths } from './hyacinths';
 import { Pigeons } from './pigeons';
 import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
 import { Swallows } from './swallows';
+import { Termites, type LampSwarm } from './termites';
 import { Wallow } from './wallow';
 
 export { MistTrail } from './mist-trail';
@@ -28,6 +29,7 @@ const TURNS = 1;
 export class Wildlife {
   private frogs = new Frogs();
   private swallows = new Swallows();
+  private termites = new Termites();
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
   /** And how fast those of its agents may go that fly or run, m/s (pacing.ts `outpacesIdle`). */
@@ -45,6 +47,7 @@ export class Wildlife {
       this.frogs,
       this.swallows,
       new Bats(),
+      this.termites,
       // After the egrets, which keep to carabaos that walk.
       new Wallow(),
       new Fishers(),
@@ -113,6 +116,10 @@ export class Wildlife {
   }
   get swarms(): readonly Swarm[] {
     return this.swallows.swarms;
+  }
+  /** The streetlights with winged termites round them; the same list while nothing about them has changed. */
+  get lampSwarms(): readonly LampSwarm[] {
+    return this.termites.swarms;
   }
   /** The visitor clicked there. */
   poke(at: LngLat) {
