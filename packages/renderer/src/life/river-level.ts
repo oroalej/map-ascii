@@ -11,15 +11,7 @@
  * cover may reach into the next: near an edge, ask that one too.
  */
 import { risen } from './river-look';
-export {
-  BED_RISE_M,
-  BROOK_GRAVEL,
-  FLOOD_REACH,
-  RiverPart,
-  risen,
-  riverTone,
-  siltGlsl,
-} from './river-look';
+export { FLOOD_REACH, RiverPart, risen, riverTone } from './river-look';
 
 /**
  * Numbers a sample of a bank: the bank itself, x and y; the water's edge at its lowest, and at its

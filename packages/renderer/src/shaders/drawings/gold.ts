@@ -180,7 +180,7 @@ void main() {
     vec2 at = trunkward(mid);
     here -= ivec2(round((mid - at) / u_box));
     mid = at;
-  } else if (u_tilt.z > 0.0 && u_part == 0) {
+  } else if (u_tilt.z > 0.0) {
     lean = seenIn(ivec2(gl_FragCoord.xy));
     here -= lean.by;
     mid -= vec2(lean.by) * u_box;
@@ -213,7 +213,7 @@ void main() {
     vec4 leaf = texelFetch(u_allAttr, sub, 0);
     own = max(topAt(sub), leaf.r * 255.0 * (0.62 + 1.4 * deep * (1.0 - deep)));
     bough = float(int(leaf.a * 255.0 + 0.5) & 3) - 1.2;
-  } else if (u_part == ${Marked.stands}) own += ${float(WAY.stands)};
+  } else if (u_part == ${Marked.stands}) own = lean.what == ${Shown.thing} ? heightOf(lean.raised) : own + ${float(WAY.stands)};
   else if (lean.what == ${Shown.wall}) {
     // One that is seen from the side has it as high as it is there.
     wall = true;

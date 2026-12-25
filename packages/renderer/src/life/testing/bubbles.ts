@@ -19,9 +19,6 @@ export const STORM_LINES = linesOf([
   ['drain'],
   ['waves'],
 ]);
-/** Those of whoever directs traffic where the lights are out. */
-export const JUNCTION_LINES = linesOf([['junction', 'stop'], ['junction', 'go'], ['power']]);
-
 /** One that has come up over somebody: when, s, who that is, and the line or the mood it shows. */
 export type Bubble = { at: number; who: string; shows: string };
 

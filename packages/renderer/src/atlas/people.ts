@@ -1,6 +1,7 @@
 import type { DialogueChoice, EmergencyData, GreetingPeriods } from '@atlas/shared';
 import { stepCell } from '../density';
 import type { Heard } from '../life/bystander';
+import type { Noise } from '../life/noise';
 import { LIFE_TILE_MIN_ZOOM, spawnMargin } from '../life/config';
 import { deferredHost } from '../life/deferred-host';
 import type { Glide } from '../life/glide';
@@ -41,6 +42,8 @@ export class PeopleState {
 
   /** What the banks let be heard since the simulation last took a step (life/bystander.ts). */
   heard: Heard[] = [];
+  /** And what has banged (noises.ts). */
+  noises: readonly Noise[] = [];
   hostTurn = 0;
   lifeInputs: LifeTile[] = [];
 

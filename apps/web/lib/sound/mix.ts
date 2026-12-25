@@ -1,3 +1,4 @@
+import type { Singing } from './crickets';
 import type { SoundingAgent, Surroundings } from '@atlas/renderer';
 import type { RuntimeLifeSounds } from '@atlas/shared';
 import { airOf, habit } from './air';
@@ -234,6 +235,10 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   knock: 0.4,
   grumble: 0.2,
   alarm: 0.08,
+  // It goes on for a while, so it stays under the street's own voices.
+  carAlarm: 0.05,
+  keyFob: 0.07,
+  howl: 0.2,
   hiss: 0.18,
   skitter: 0.2,
   // What wheels do to the holes and the leaves in the street (wild.ts `CUES`): under every voice there.
@@ -734,7 +739,8 @@ const loudness = (power: number) => Math.sqrt(power / (power + 1.3));
 
 /**
  * How loud each loop plays now, `seconds` into the sound; the ones left out are silent. `hush` is the
- * share of the frogs that the cursor has hushed (wild.ts), and `pitches` how the ones that go past
+ * share of the frogs that the cursor has hushed (wild.ts), `singing` how many crickets nobody has
+ * silenced (crickets.ts), and `pitches` how the ones that go past
  * sound for it, by who they are (passing.ts).
  */
 export function loopLevels(
@@ -743,6 +749,7 @@ export function loopLevels(
   heard = crowds(s, local),
   seconds = 0,
   hush = s.frogs.hush,
+  singing: Singing = { level: 1, pan: 0 },
   pitches: ReadonlyMap<number, number> = new Map(),
 ): Map<LoopName, Level> {
   const out = new Map<LoopName, Level>();
@@ -962,7 +969,11 @@ export function loopLevels(
     const talk = name === 'homes' ? 1 - TALK_YIELDS * watching : 1;
     set(name, level * talk * (1 - event), pan, near, undefined, turn);
   }
-  set('crickets', night * dry * ramp(15, 18, s.zoom) * Math.sqrt(green + 0.05));
+  set(
+    'crickets',
+    night * dry * ramp(15, 18, s.zoom) * Math.sqrt(green + 0.05) * singing.level,
+    singing.pan,
+  );
   // Rain brings them out, for as long as the ground is wet, and a few of them by day.
   const damp = ramp(0.05, 0.5, s.wet);
   const calling = night * (FROGS.dry + (1 - FROGS.dry) * damp) + (1 - night) * FROGS.day * damp;

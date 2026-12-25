@@ -9564,6 +9564,115 @@
           "fil": "Cartoons po!"
         }
       ]
+    },
+    {
+      "moods": ["alarm"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Wiu wiu wiu!",
+          "en": "Wee-woo wee-woo!",
+          "fil": "Wiu wiu wiu!"
+        },
+        {
+          "bcl": "Tit-tit-tit-tit!",
+          "en": "Beep-beep-beep-beep!",
+          "fil": "Tit-tit-tit-tit!"
+        },
+        {
+          "bcl": "Wiiiu... wiiiu...",
+          "en": "Weeeoo... weeeoo...",
+          "fil": "Wiiiu... wiiiu..."
+        },
+        {
+          "bcl": "Iyo iyo iyo!",
+          "en": "Eeyo eeyo eeyo!",
+          "fil": "Iyo iyo iyo!"
+        }
+      ]
+    },
+    {
+      "moods": ["noisy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Karibok man!",
+          "en": "So noisy!",
+          "fil": "Ang ingay naman!"
+        },
+        {
+          "bcl": "Kiisay an awto na ini?",
+          "en": "Whose car is this?",
+          "fil": "Kaninong kotse ito?"
+        },
+        {
+          "bcl": "Parongon mo an alarma!",
+          "en": "Turn that alarm off!",
+          "fil": "Patayin n'yo 'yang alarm!"
+        },
+        {
+          "bcl": "An talinga ko!",
+          "en": "My ears!",
+          "fil": "Ang tainga ko!"
+        },
+        {
+          "bcl": "Daguldol sana, nag-alarma na!",
+          "en": "Just thunder, and off it goes!",
+          "fil": "Kulog lang, nag-alarm na!"
+        }
+      ]
+    },
+    {
+      "moods": ["howl"],
+      "subjects": ["dog"],
+      "lines": [
+        {
+          "bcl": "Awuuuuuu!",
+          "en": "Awoooooo!",
+          "fil": "Awuuuuuu!"
+        },
+        {
+          "bcl": "Aw-aw-awuuuu!",
+          "en": "Arf-arf-awoooo!",
+          "fil": "Aw-aw-awuuuu!"
+        },
+        {
+          "bcl": "Uuuuuuu!",
+          "en": "Ooooooh!",
+          "fil": "Uuuuuuu!"
+        },
+        {
+          "bcl": "Kanta kita! Awuuu!",
+          "en": "Let's sing! Awooo!",
+          "fil": "Kanta tayo! Awuuu!"
+        }
+      ]
+    },
+    {
+      "moods": ["flushed"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "An mga gamgam!",
+          "en": "The birds!",
+          "fil": "Ang mga ibon!"
+        },
+        {
+          "bcl": "Nabigla an mga gamgam!",
+          "en": "The birds got startled!",
+          "fil": "Nagulat ang mga ibon!"
+        },
+        {
+          "bcl": "Nagralayog sinda!",
+          "en": "They all flew up!",
+          "fil": "Nagliparan sila!"
+        },
+        {
+          "bcl": "Hilinga sa itaas!",
+          "en": "Look up!",
+          "fil": "Tingnan mo sa itaas!"
+        }
+      ]
     }
   ]
 }

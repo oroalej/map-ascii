@@ -4,12 +4,14 @@ A generic engine for explorable, ASCII-rendered city maps. Each city gets seamle
 
 The engine is city-agnostic. Each city is added as a **city pack** (`packages/content/cities/<slug>/`: a `city.json` config plus curated content) and a **city brief** (`docs/cities/<slug>.md`). **Naga City, Camarines Sur, Philippines is the first city** (`docs/cities/naga.md`). The roadmap builds the engine against it.
 
-Read these before doing substantial work:
+Read these before doing substantial work. They are long, so list the headings first (`grep -n '^#' docs/SPEC.md`) and read the sections your task touches, not the whole file:
 
 - `docs/SPEC.md` — product behavior: viewpoint, camera, zoom levels, visual language, interactions, tours, timeline, cities
 - `docs/ARCHITECTURE.md` — monorepo layout, renderer pipeline, data model, state, performance budgets
 - `docs/DATA.md` — data sources, pipeline steps, schemas, date tagging, licensing/attribution, adding a city
 - `docs/ROADMAP.md` — phased plan with tasks and acceptance criteria. **Work phase by phase; do not start a phase until the previous one meets its acceptance criteria.**
+- `docs/MEASUREMENTS.md` — what was measured for speed, when, and how the measuring scripts work; only for work on speed
+- `docs/HISTORY.md` — the roadmap's log up to November 2026; nothing in it says how things are now
 - `docs/cities/*.md` — per-city briefs (config, tours, research backlog)
 
 ## Stack

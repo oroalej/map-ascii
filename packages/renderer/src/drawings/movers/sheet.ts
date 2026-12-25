@@ -16,8 +16,8 @@ export const PARTS = [2, 4, 4, 3] as const;
 export const STRIDE = 13;
 
 /** The stamps' texture. */
-export const WIDTH = 1024,
-  HEIGHT = 1024;
+const WIDTH = 1024;
+export const HEIGHT = 1024;
 
 /** Where a drawing is on the sheet, what it is made of, and for characters of which size. */
 export type Slot = Stamp & { x: number; y: number; scale: number };
