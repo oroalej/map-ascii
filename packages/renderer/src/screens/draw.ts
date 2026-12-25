@@ -1,23 +1,28 @@
 /**
  * Draws the LED screens and all the colored light by night, theirs, the lone lamps' and that of
- * trains, sirens and burning fields (sources.ts), in one way (screens/shaders.ts): in every frame, over the ground and whoever moves on it. Those who glide are lit as they are
+ * trains, sirens and burning fields (sources.ts) and of the shop signs (signs.ts), in one way (screens/shaders.ts): in every frame, over the ground and whoever moves on it. Those who glide are lit as they are
  * printed (shaders/drawings/headlights.ts `inBeam`). Without a light in view there is no target.
  */
 import { ramp } from '../characters';
 import { coverUniforms } from '../drawings/cover';
 import { drawingUniforms, type Drawing, type DrawingFrame } from '../drawings/frame';
+import { sharesAt } from '../drawings/glow';
 import { washed } from '../drawings/headlights';
 import { tiltUniforms } from '../drawings/tilt';
-import { createTexture, setChangedUniforms, type GL } from '../gpu';
+import { drawEachWall } from '../drawings/walls';
+import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
+import type { Programs } from '../gpu-context';
 import { LONE_LAMP } from '../life/config';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState, LAMP_TINTS } from '../life/lights';
 import { STREAK } from '../life/streaks';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
+import { Lit } from '../raster/glow';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { raisedOf } from '../tilt';
 import { shining, type Shine } from './sources';
+import { SIGN_LIGHT, signFragment, signVertex } from './signs';
 import { castFragment, castVertex, faceFragment, faceVertex, washedFragment } from './shaders';
 
 export const LIGHT = {
@@ -60,12 +65,23 @@ const loneOf = (fixtures: readonly StreetFixture[]) => {
   return own;
 };
 
+type Showing = Pick<DrawingFrame, 'metersPerPx' | 'box' | 'weather' | 'daylight' | 'focused' | 'beams'>; // prettier-ignore
+/** How much of the light shows, 0-1: by the hour, and by from how `far` it is looked at. */
+const shown = (
+  { metersPerPx, box, weather, daylight, focused, beams }: Showing,
+  far: readonly [number, number],
+) =>
+  // prettier-ignore
+  focused || beams === false
+    ? 0
+    : (1 - ramp(metersPerPx * box[0], far)) *
+      (1 - ramp(weather.lampDay ?? daylight, [0.25, 0.75]));
+
 /** Packs the frame's lights into `out`; returns how many. */
 export function packLights(out: Float32Array, frame: DrawingFrame): number {
-  const { view, metersPerPx, weather, daylight, box, fixtures, screens = [] } = frame;
-  const size = metersPerPx * box[0];
-  const shows = (1 - ramp(size, LIGHT.far)) * (1 - ramp(weather.lampDay ?? daylight, [0.25, 0.75]));
-  if (frame.focused || frame.beams === false || shows <= 0) return 0;
+  const { view, metersPerPx, fixtures, screens = [] } = frame;
+  const shows = shown(frame, LIGHT.far);
+  if (shows <= 0) return 0;
   const place = placed(frame);
   const lights: { off: number; parts: readonly number[] }[] = [];
   const shine = ({
@@ -113,12 +129,28 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
   return lights.length;
 }
 
+/** How much of the shop signs' light shows: only where a map that leans shows the signs themselves. */
+export const signsShow = (frame: Showing & Pick<DrawingFrame, 'shown' | 'past' | 'layers'>) =>
+  frame.shown && !frame.past && frame.layers.tiles.some(({ mesh }) => mesh.walls?.shops)
+    ? shown(frame, SIGN_LIGHT.far)
+    : 0;
+
+type Signs = {
+  texture: WebGLTexture;
+  framebuffer: WebGLFramebuffer;
+  /** The tiles and the camera (`layersShown` makes a new one for each), and how else it was seen. */
+  layers?: DrawingFrame['layers'];
+  of?: string;
+  at: number;
+};
 type Target = {
   slots: string;
   /** What reaches each character, and a copy of the picks to light them from. */
   wash: WebGLTexture;
   was: WebGLTexture;
   framebuffer: WebGLFramebuffer;
+  /** What of it is the shop signs' (signs.ts), and of which view and when. */
+  signs?: Signs | undefined;
   vao: WebGLVertexArrayObject;
   buffer: WebGLBuffer;
 };
@@ -128,26 +160,34 @@ const held = new WeakMap<ProgramInfo, Target>();
 /** The light, and then the screens over it. */
 export const drawScreens: Drawing = (gl, programs, targets, frame) => {
   const count = programs.lite ? 0 : packLights(list, frame);
-  const cast = count
-    ? optionalProgram(gl, programs, 'ascii-cast', castVertex, castFragment)
-    : undefined;
+  const shows = programs.lite ? 0 : signsShow(frame);
+  const cast =
+    count || shows
+      ? optionalProgram(gl, programs, 'ascii-cast', castVertex, castFragment)
+      : undefined;
   const lit = cast && optionalProgram(gl, programs, 'ascii-washed', fullscreenVertex, washedFragment); // prettier-ignore
-  if (cast && lit) {
+  const signs = shows && lit && optionalProgram(gl, programs, 'ascii-signs', signVertex, signFragment); // prettier-ignore
+  if (cast && lit && (count || signs)) {
     const uniforms = { ...drawingUniforms(targets, frame), u_slots: frame.slots };
     const target = readyTarget(gl, cast, frame.slots);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
     gl.viewport(0, 0, ...frame.slots);
-    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
-    gl.bindVertexArray(target.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, target.buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, list.subarray(0, count * STRIDE), gl.DYNAMIC_DRAW);
-    gl.useProgram(cast.program);
-    setChangedUniforms(cast, { ...uniforms, ...coverUniforms(targets, frame) }, programs.fullUniforms); // prettier-ignore
     // Lights add up, and what a character is made of stays that.
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.blendEquationSeparate(gl.FUNC_ADD, gl.MAX);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    if (signs) startFromSigns(gl, programs, signs, target, targets, frame, shows);
+    else {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+      gl.clearBufferfv(gl.COLOR, 0, DARK);
+    }
+    if (count) {
+      gl.bindVertexArray(target.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, target.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, list.subarray(0, count * STRIDE), gl.DYNAMIC_DRAW);
+      gl.useProgram(cast.program);
+      setChangedUniforms(cast, { ...uniforms, ...coverUniforms(targets, frame) }, programs.fullUniforms); // prettier-ignore
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    }
     gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.BLEND);
 
@@ -163,6 +203,56 @@ export const drawScreens: Drawing = (gl, programs, targets, frame) => {
   }
   drawFaces(gl, programs, targets, frame);
 };
+
+const DARK = [0, 0, 0, 0] as const;
+/** Fills the target with the signs' light, for the others' to be added to it: with a copy, if that still holds. */
+function startFromSigns(
+  gl: GL,
+  programs: Programs,
+  program: ProgramInfo,
+  target: Target,
+  targets: CellTargets,
+  frame: DrawingFrame,
+  shows: number,
+) {
+  const { slots, theme } = frame;
+  if (!target.signs) {
+    const [texture, framebuffer] = [createTexture(gl, gl.RGBA8, gl.RGBA, ...slots), gl.createFramebuffer()]; // prettier-ignore
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    target.signs = { texture, framebuffer, at: 0 };
+  }
+  const { signs } = target;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, signs.framebuffer);
+  // They hang still: a view that rests keeps their light, but for a look at the hour and the power.
+  const [now, of] = [performance.now() / 1000, [frame.tilt?.each, frame.cut].join()];
+  const same =
+    signs.layers === frame.layers && signs.of === of && now - signs.at < SIGN_LIGHT.stays;
+  if (!signs.layers || (frame.fresh && !same)) {
+    gl.clearBufferfv(gl.COLOR, 0, DARK);
+    gl.useProgram(program.program);
+    setChangedUniforms(
+      program,
+      {
+        ...drawingUniforms(targets, frame),
+        ...coverUniforms(targets, frame),
+        u_slots: slots,
+        u_awnings: theme.uniforms.awnings,
+        u_light: targets.lightTex,
+        u_cut: frame.cut,
+        // They go out one by one with the lights of the market, as from afar (drawings/glow.ts).
+        u_signs: frame.glow ? sharesAt(frame.glow.minutes, frame.glow.life)[Lit.market] : 1,
+        u_shows: shows,
+      },
+      programs.fullUniforms,
+    );
+    drawEachWall(gl, programs, program, targets, frame, true);
+    Object.assign(signs, { layers: frame.layers, of, at: now });
+  }
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target.framebuffer);
+  gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+}
 
 const drawFaces: Drawing = (gl, programs, targets, frame) => {
   const { view, metersPerPx, box, daylight, screens = [] } = frame;
@@ -216,6 +306,11 @@ function readyTarget(gl: GL, info: ProgramInfo, slots: readonly [number, number]
   }
   if (target.slots !== slots.join()) {
     if (target.slots) for (const old of [target.wash, target.was]) gl.deleteTexture(old);
+    if (target.signs) {
+      gl.deleteTexture(target.signs.texture);
+      gl.deleteFramebuffer(target.signs.framebuffer);
+      target.signs = undefined;
+    }
     target.slots = slots.join();
     target.wash = createTexture(gl, gl.RGBA8, gl.RGBA, ...slots);
     target.was = createTexture(gl, gl.RGBA8, gl.RGBA, ...slots);

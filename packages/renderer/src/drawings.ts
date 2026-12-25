@@ -55,8 +55,10 @@ import {
   linkBeds,
   linkTrees,
 } from './drawings/trees';
+import { castPosts } from './drawings/pole-shadows';
 import { linkUprights } from './drawings/upright';
 import { findShown, linkLeans, linkTilt, markLeans, shownOf } from './drawings/tilt';
+import { drawWallWeather } from './drawings/wall-weather';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { linking } from './optional-programs';
@@ -97,6 +99,7 @@ const GROUND: readonly Drawing[] = [
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   drawFog,
   drawRoofs,
+  drawWallWeather,
   drawRoofLeaves,
   drawRoofThings,
   drawFarStreets,
@@ -158,6 +161,7 @@ export const leaning = (programs: Programs, frame: DrawingFrame): DrawingFrame =
 export const shadeGround: typeof shadeCharacters = (gl, programs, targets, given, ...rest) => {
   const frame = leaning(programs, given);
   layMoving(gl, programs, targets, frame);
+  castPosts(frame);
   return shadeCharacters(gl, programs, targets, frame, ...rest);
 };
 
