@@ -29,7 +29,7 @@ import { chooseEra, inPast, loadScenes, settleEveryday } from './timeline';
 import { applyCamera, endRide, flyTo } from './travel';
 import type { Atlas, FlyOptions, LifeSettings } from './types';
 import { groundAt, viewBounds } from './view';
-import { currentRain, falling, thundering, windNow } from './weather';
+import { currentRain, skyNow, thundering, windNow } from './weather';
 import { watered } from './wild';
 
 export const publicApi = (atlas: AtlasState): Atlas => {
@@ -214,6 +214,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
             { anchor: atlas.sky, offset: weather.gustOffset },
             { dir: windNow(atlas).dir, strength: 1 },
           )(atlas.camera.lng, atlas.camera.lat),
+      gray: day.gray * day.daylight,
       cloud: slopes.mountain?.around(viewBounds(atlas), atlas.camera) ?? 0,
       mountainRain: {
         ...(slopes.mountain?.rainIn(viewBounds(atlas)) ?? { dark: 0, rain: 0 }),
@@ -231,6 +232,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
               picture.programs.fireworks.shells,
               picture.programs.fireworks.display.flights,
               canvas.width,
+              canvas.height,
             )
           : [],
       faults:
@@ -271,6 +273,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       ringing: answers.bells?.ringing,
       trainHorns:
         (lifeActive(atlas) && !timeline.playbill.story?.quiet && people.drawnLife?.horns) || [],
+      dogs: (lifeActive(atlas) && !timeline.playbill.story?.quiet && people.drawnLife?.dogs) || [],
       past: inPast(atlas),
       dark: isDark(atlas),
       shops: density(
@@ -347,7 +350,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       reportOutage(atlas, false);
     },
     isBrownout: () => powerOut(atlas),
-    getRain: () => falling(atlas),
+    getRain: () => skyNow(atlas),
     startFire() {
       const lively = lifeActive(atlas) && stormsHere(atlas);
       if (!fire.fires) return (fire.fireWished = lively);

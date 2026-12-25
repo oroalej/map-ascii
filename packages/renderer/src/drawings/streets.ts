@@ -27,7 +27,7 @@ import { pedestrianState, signalLeft, signalLight, signalState } from '../life/s
 import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
-import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
+import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { roadPlace, type RoadTarget } from '../roads';
 import { SCENE } from '../scene';
 import {
@@ -41,16 +41,20 @@ import {
   markFragment,
   markVertex,
   Moves,
+  NEAR,
 } from '../shaders/drawings/streets';
 import { signalPool } from '../fixture-pass';
 import { rippleUniforms } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
+import { drawBridges } from './bridges';
 import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
-import { quarterUniforms } from './quarters';
+import { quarterPlace, quarterUniforms } from './quarters';
 import { castShelter, shelterUniforms } from './shelter';
+import { createPoles, leansOver, raisePoles } from './poles';
+import { drawUprights, tileAround } from './upright';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 import { tiltUniforms } from './tilt';
 
@@ -110,6 +114,8 @@ type Held = Records & {
   tile?: TileId;
   fixtures?: readonly StreetFixture[];
   decked?: boolean | undefined;
+  /** On a map that leans, what stands up instead of being a mark. */
+  poles?: ReturnType<typeof createPoles> | undefined;
   /** The records of all but the signals, and when these were last sent, counting or not. */
   still: number[];
   clock?: number;
@@ -318,6 +324,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       ...windUniforms(frame),
       ...poolUniforms(targets, frame),
       ...tiltUniforms(targets, frame),
+      ...quarterPlace(gl, program, frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
       u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
@@ -339,17 +346,18 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
 }
 
 export const drawStreets: Drawing = (gl, programs, targets, frame) => {
-  const { view, layers, weather } = frame;
+  const { view, layers, weather, metersPerPx, box } = frame;
   // From farther away a street is one line of the ground's own.
   if (isFar(view.camera) || !programs.roads) return;
   const ground = linkGround(gl, programs);
   if (!ground) return;
   castShelter(gl, programs, targets, frame);
+  const place = placeUniforms(programs.roads, targets, frame);
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,
     {
-      ...placeUniforms(programs.roads, targets, frame),
+      ...place,
       ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
       u_decked: !!frame.decked,
@@ -373,14 +381,21 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   gl.bindVertexArray(programs.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-  const draw = marks(gl, programs, targets, frame);
-  if (!draw) return;
+  let draw = marks(gl, programs, targets, frame);
   const meshes = [
     ...layers.region.map(({ tile, mesh }) => ({ tile, mesh: mesh.region })),
     ...layers.tiles,
   ];
-  for (const { tile, mesh } of meshes) draw(From.lines, tile, instances(gl, mesh.lines, 2));
+  // Creeks and footpaths are lines of the ground's own, and go under the bridges.
+  if (draw)
+    for (const { tile, mesh } of meshes) draw(From.lines, tile, instances(gl, mesh.lines, 2));
+  // These have a program and textures of their own, so the marks are set up again after them.
+  if (drawBridges(gl, programs, targets, frame, place)) draw = marks(gl, programs, targets, frame);
+  if (!draw) return;
   for (const { tile, mesh } of meshes) if (mesh.roads) draw(From.records, tile, mesh.roads);
+  if (metersPerPx * box[0] <= NEAR)
+    for (const { tile, mesh } of meshes)
+      if (mesh.roads?.drives) draw(From.records, tile, mesh.roads.drives);
   for (const { tile, mesh } of meshes)
     if (mesh.roads?.rails) draw(From.records, tile, mesh.roads.rails);
 };
@@ -403,11 +418,18 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
   // Signals change by the half second at most, unless a click has set them to another time.
   const at = Math.floor(clock.at * (clock.offsets ? 10 : 2));
   const counting = clock.runs && stampSize(frame.metersPerPx * frame.box[0]) < 2;
-  const anew = !hardware.tile || hardware.fixtures !== fixtures || hardware.decked !== decked;
+  const leans = !!frame.shown;
+  const anew =
+    !hardware.tile ||
+    hardware.fixtures !== fixtures ||
+    hardware.decked !== decked ||
+    !!hardware.poles !== leans;
   if (anew) {
-    const world = lngLatToTile({ z: 16, x: 0, y: 0 }, view.camera.lng, view.camera.lat);
-    const tile = { z: 16, x: Math.floor(world.x / EXTENT), y: Math.floor(world.y / EXTENT) };
-    Object.assign(hardware, { fixtures, decked, tile, still: standing(fixtures, tile, decked) });
+    const tile = tileAround(view.camera);
+    const flat = leans ? fixtures.filter((fixture) => !leansOver(fixture)) : fixtures;
+    const poles = leans ? (hardware.poles ?? createPoles()) : undefined;
+    if (poles) raisePoles(poles, fixtures, tile);
+    Object.assign(hardware, { fixtures, decked, tile, poles, still: standing(flat, tile, decked) });
   }
   if (anew || hardware.clock !== at || hardware.counting !== counting) {
     const records = hardware.still.concat(signaling(fixtures, hardware.tile!, clock, counting));
@@ -432,6 +454,7 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
     draw(From.records, hardware.tile!, grain);
   }
   stand(From.records, hardware.tile!, hardware);
+  if (hardware.poles) drawUprights(hardware.poles, true, gl, programs, targets, frame);
 };
 
 /** Whether the streets are drawn as lines, so the ground's characters leave them out. */

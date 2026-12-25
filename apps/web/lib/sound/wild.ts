@@ -187,6 +187,8 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   jolt: { name: 'jolt', rate: [0.88, 1.1], from: STREETS_FROM },
   // Two of them, one after the other: rubber and springs, lower and softer than a hole's.
   hump: { name: 'thump', rate: [0.62, 0.76], gain: 0.55 },
+  // A slab of concrete on its edge: harder than a hump, and over sooner.
+  joint: { name: 'thump', rate: [0.98, 1.16], gain: 0.4, from: STREETS_FROM },
   scatter: { name: 'scatter', rate: [0.9, 1.1], from: STREETS_FROM },
   // The same leaves, slower and softer: nobody drives through them.
   rustle: { name: 'scatter', rate: [0.72, 0.86], gain: 0.4, from: STREETS_FROM },
@@ -196,6 +198,10 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   // Starlings, not swallows: harsher and lower, and all at once.
   roost: { name: 'twitter', rate: [0.6, 0.82], from: [16.8, 18.6] },
   startle: { name: 'wingsFlock', rate: [0.9, 1.05], hand: true },
+  // Sparrows out of the trees: smaller wings, tree after tree.
+  flush: { name: 'wingsFlock', rate: [1.12, 1.34], gain: 0.8 },
+  // Swallows side by side on a wire, a few at a time.
+  wires: { name: 'twitter', rate: [0.98, 1.16], gain: 0.7, from: [18.2, 19.6] },
   bees: { name: 'bees', rate: [0.92, 1.1], from: [18.6, 20] },
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },

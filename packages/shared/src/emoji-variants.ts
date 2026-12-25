@@ -95,6 +95,8 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   tarp: '⛱️ ☔ 🏃💨 😅 🌧️💪 😮💨 🙆',
   cleared: '🌤️ 😌 🌈 🙌 😄👍 ✨',
   cloudy: '☁️ ⛅ 👀 🌥️ ☁️☁️ 😮 ⛰️☁️',
+  gray: '🌥️ ☁️ 🌥️😌 ☁️☁️ 😌 🌥️👀 ☁️🥱',
+  moonlit: '🌕 🌝 🌕✨ 😍🌕 👀🌕 🌕😮 🌌',
   chilly: '🥶 🧣 🌫️ 🥶🥶 🧥 🥶💨 ☕',
   raining: '🌧️ 💧 🌧️🌧️ ⛰️🌧️ ☔ 💦',
   flooding: '🌊 👀 😮 🌊🌊 👀🌊 🤔 🚣',
@@ -129,6 +131,10 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   ticket: '📝 📋 🖊️ 📝🤔 🚓📝',
   idea: '💡 💡😏 ↪️ 🔀 💡↩️ 🗺️',
   refuel: '⛽ ⛽😊 🚗⛽ ⛽👍 🛵⛽ 💵 ⛽👋',
+  alarm: '🚨 🚨🔊 🔊 🚨❗ 📢🚨 🔊🔊',
+  noisy: '🙉 😖 🙉💢 😣🔊 🔇🙏 🤦 😫',
+  howl: '🐺 🌙 🐺🌙 🐶🎶 🎶',
+  flushed: '🐦 🐦💨 😮 👀 🐦❗ 🐦🐦',
   bigscreen: '📺 📺👀 🤩 😮📺 🎨 😎 🤳',
 });
 
@@ -189,6 +195,8 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
 
 export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   bumped: 'hop',
+  flushed: 'hop',
+  howl: 'sway',
   slowly: 'nod',
   newroad: 'beat',
   badroad: 'shake',
@@ -198,6 +206,8 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'impatient',
     'honk',
     'bark',
+    'alarm',
+    'noisy',
     'bell',
     'sneeze',
     'laugh',
@@ -249,6 +259,8 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'shady',
     'balloon',
     'cloudy',
+    'gray',
+    'moonlit',
     'raining',
     'flooding',
     'trickling',

@@ -27,7 +27,7 @@ import { glowFragment } from '../shaders/drawings/glow';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, type Drawing } from './frame';
 import { reached } from './homes';
-import { lampUniforms } from './quarters';
+import { quarterPlace } from './quarters';
 import { nightAt } from './night';
 
 /** From how close, m a character, windows and lamps say it all, to where only this does. */
@@ -326,7 +326,7 @@ export const drawGlow: Drawing = (gl, programs, targets, frame) => {
     program,
     {
       ...drawingUniforms(targets, frame),
-      ...lampUniforms(gl, program, frame),
+      ...quarterPlace(gl, program, frame),
       u_ground: frame.groundPicks,
       u_glow: glow.texture(gl),
       u_cells: [...across, -dx * across[0]!, -dy * across[1]!],

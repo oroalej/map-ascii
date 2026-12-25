@@ -90,7 +90,7 @@ uniform sampler2D u_subId;
 uniform sampler2D u_glyphs;
 uniform sampler2D u_stamps;    // drawings/furniture.ts stampSheet
 uniform vec3 u_roofs[${ROOF_PAINT_COUNT}];
-uniform vec2 u_sun;            // the way to it over the ground, east and south
+uniform vec2 u_sun;            // the way to it over the ground, east and south; shorter where the light is soft
 uniform vec3 u_air;            // the color the hour gives everything
 vec3 air;                      // and what the moon makes of it, where no lamp outshines it
 ivec2 slot;                    // which character it is of the roof: where it would be if nothing leaned
@@ -409,7 +409,7 @@ void draw(vec2 mid, vec4 seen) {
     bool wide = across > ${CLOSE};
     float pitch = wide ? 14.0 : across > 0.6 ? 9.0 : 5.0;
     vec2 meters = metersAt(mid), panel = meters * walls / pitch;
-    ivec2 edge = subOf(mid + u_sun / max(abs(u_sun.x), abs(u_sun.y)) * u_box * 1.5);
+    ivec2 edge = subOf(mid + u_sun / max(max(abs(u_sun.x), abs(u_sun.y)), 0.001) * u_box * 1.5);
     if (across < 0.7 && idAt(edge) != idAt(sub) && highAt(edge) <= high) {
       glyph = '/';
       ink = paint.rgb * paint.a * 0.25;
@@ -435,11 +435,12 @@ void draw(vec2 mid, vec4 seen) {
   int code = int(attr.a * 255.0 + 0.5);
   float front = (code & ${RoofBit.front}) != 0 ? 1.0 : -1.0, upright = float(code & ${RoofBit.scale}) / ${RoofBit.scale}.0;
   vec2 down = hip > 0.0 && !plain ? ridge * front : side * sign(ac);
-  float lit = dot(down, u_sun);
+  // Under a gray sky the light comes from all over, and the two sides are nearly alike.
+  float direct = length(u_sun), lit = dot(down, u_sun) / max(direct, 0.001);
   if (abs(lit) < 0.2) lit = 0.2 * (hip > 0.0 && !plain ? front : sign(ac));
   bool sunny = lit > 0.0;
-  if (sunny) paint.rgb = clamp(mix(vec3(dot(paint.rgb, vec3(0.33))), paint.rgb, 1.35), 0.0, 1.0);
-  float light = paint.a * (sunny ? 0.8 + 0.2 * lit : 0.44 + 0.1 * lit);
+  if (sunny) paint.rgb = clamp(mix(vec3(dot(paint.rgb, vec3(0.33))), paint.rgb, 1.0 + 0.35 * direct), 0.0, 1.0);
+  float light = paint.a * mix(0.7, sunny ? 0.8 + 0.2 * lit : 0.44 + 0.1 * lit, direct);
   vec2 lies = metersAt(mid) * walls;
   bool patched = make == ${RoofMake.patched} && !u_far;
   uint piece = 0u;

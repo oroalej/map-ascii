@@ -1,6 +1,7 @@
 import type { TideNow } from '@atlas/shared';
 import { asciiBox } from '../ascii';
 import type { Fields } from '../fields';
+import { feltSun } from '../life/gray-days';
 import { isHeard } from '../life/bystander';
 import { eventGroundAllows, groundForRoute } from '../life/ground-events';
 import { gustOverMap } from '../life/gusts';
@@ -12,6 +13,7 @@ import type { MistTrail, Wildlife } from '../wildlife';
 import type { WildScene } from '../wildlife/scene';
 import { rollingGust, showBubble } from './answers';
 import { lampsDay, sharedTime } from './day';
+import { listen } from './noises';
 import { type AtlasState, lifeActive } from './state';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
@@ -77,7 +79,7 @@ const wildScene = (
       day: day.cityDay,
       seed: atlas.sky.seed,
     },
-    sunAltitude: day.emojiSunAltitude ?? 90,
+    sunAltitude: feltSun(day.emojiSunAltitude ?? 90, day.gray),
     minutes: day.cityMinutes,
     rain: weather.wetness?.rain ?? currentRain(atlas),
     wet: weather.wetness?.wet ?? 0,
@@ -90,6 +92,8 @@ const wildScene = (
     ...(atlas.modules.surfaces && { species: species(atlas) }),
     lay: leavesLie(atlas),
     roosts: !!atlas.options.climate?.trees?.old?.roosts,
+    quarters: atlas.tileCache.source.quarters,
+    swallows: year.nature.swallows,
     crowd: atlas.knobs.crowd,
     past: inPast(atlas),
     quiet: !!atlas.timeline.playbill.story?.quiet,
@@ -124,7 +128,7 @@ export const withWildlife = (
       ...wildScene(atlas, all, cursor),
       wind,
       gust,
-      trees: atlas.cells.crownTiles,
+      noises: listen(atlas, agents),
     });
   for (const cues of [wild.fields?.cues, wild.water?.cues, wild.wildlife?.cues])
     for (const cue of cues ?? []) {

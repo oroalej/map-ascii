@@ -177,6 +177,7 @@ Bamboo along the river (2026-12-24, the owner's wish): `climate.trees.banks` put
 | Rivers | Low from about March to June, highest from November to January; tidal in the city, and never dry | [USAID basin study, 1976](https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf), for the basin's dry season (February to May) and for the Barit River upstream (low April to June, high November to January); a shallow bed, brown to grayish black, and brown water in the rains ([INECAR](https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/)); sandbars along the Bicol River ([DENR 2021](https://denr.gov.ph/?p=3966)) | The twelve levels, worked out from the year's rain, how wide the bars are and where they lie. That mud or bars stand out of the water at Naga in the dry months is inferred from a shallow, silty river: no source found says so. No gauge record was found |
 | Tides | Two high tides a day; the Naga River turns with them up to beyond the city center, and the uplands have none | The Bicol River "is affected by tides as far as upstream of Naga City": [PAGASA](https://www.pagasa.dost.gov.ph/information/flood-forecasting-and-warning-system-river-basins); twice a day in San Miguel Bay, about a meter on average: [ICLARM](https://files01.core.ac.uk/download/pdf/6515094.pdf), read in a search excerpt; high water some seven hours after the moon's highest or lowest, worked out from [tide predictions](https://www.tides.today) for Cabgan Island in the bay, 13 July 2026 (17:34) and 26 August 2026 (17:33) | How fast the rivers run and turn, how far up the Naga River they still turn, and that high water is as late here as in the bay: it surely is later, by how much no source found says. Where boats are tied, and how they swing |
 | Winged termites (gamu-gamo) | Swarm at the streetlights on evenings from April to July, most in May and June, when the rains return after the driest month | Early evening, at lit homes and streets, as the rainy season starts, and people put their lights off: [Abe V. Rotor, 2019](http://avrotor2.blogspot.com/2019/05/swarming-of-winged-termites-marks-start.html); reports of [May 14, 2024](https://interaksyon.philstar.com/trends-spotlights/2024/05/15/275529/gamu-gamo-invasion-swam-winged-termites-filipinos/) and from [Bohol, 2026](https://www.gmanetwork.com/news/topstories/regions/993556/thousands-of-winged-termites-descend-on-wake-in-bohol/story/) | On how many evenings, and all else: **no record from Naga or Bicol was found**, and Naga has no true dry season. The species is left open, and so is the Bikol name |
+| Swallows that sleep in town (`climate.swallows`) | On the wires at night from about August to May, none in June | Thousands settle on the wires at sunset in other Philippine towns: [Sto. Tomas, Davao del Norte, 2011](https://philstar.com/nation/2011/01/14/647508/barn-swallows-flock-davao), the first of them in August; [Angono, Rizal, 2021](https://mb.com.ph/2021/03/26/nightly-migration-of-thousands-of-birds-to-angono-rizal-baffles-residents). Barn swallows are winter visitors, recorded in every month but June: [IRRI](https://ricetoday.irri.org/?p=7160) | **No report of a roost in Naga was found**: the streets, the numbers and the share of each month are made up |
 
 Where to see them (the Month is in the menu under "Sky and season"):
 
@@ -764,6 +765,25 @@ For owner review in `pnpm dev`:
 | Gray earth on the plain | `/naga?lat=13.6262&lng=123.2090&z=18.9` |
 | Red earth and a red dirt road in the uplands | `/naga?lat=13.65089&lng=123.31051&z=19.4` |
 
+### Bridges, road edges and sidewalks
+
+The bridges are found from the map alone: a street, path or track that crosses mapped water is on one (SPEC §4 "Bridges"). That finds all of the city's larger ones on OpenStreetMap: Tabuco, Panganiban, Colgante, Magsaysay, Padre Garcia Street and Cararayan over the Naga River, Mabolo and the railway's over the Bicol River. Their widths are those of their streets on OpenStreetMap; the 1.5 m walks beside them are an estimate. No picture or plan of their railings was found, so these are illustrative, and none is drawn with a steel frame, because no source says that one stands today.
+
+- *Shoulders.* National roads are to have paved shoulders at least 1.5 m wide ([DPWH Department Order 40, series of 2012](https://dpwh.gov.ph/DPWH/sites/default/files/issuances/DO_040_S2012.pdf)), farm-to-market roads shoulders of at least 1.5 m with gravel at least ([Department Order 11, series of 2014](https://dpwh.gov.ph/DPWH/sites/default/files/issuances/DO_011_S2014.pdf)), and barangay roads 0.5 to 1.5 m (the public works department's Ministry Order 4, series of 1987). All three were read as a web search quotes them. Which streets of Naga really have a kerb was not surveyed.
+- *Sidewalks.* The city's project for the center, begun in 2021, was to give General Luna, P. Burgos, Elias Angeles and Evangelista better paved sidewalks ([Bicol Mail](https://www.bicolmail.net/single-post/naga-s-p38-m-centro-redev-t-works-reel-off)). What they are paved with was not found: the tiles and their patterns are illustrative, and so are the driveways.
+
+For owner review in `pnpm dev`:
+
+| What | Where |
+| --- | --- |
+| Magsaysay Bridge: railings, walks, shadow | `/naga?lat=13.6328&lng=123.1953&z=19.5` |
+| The same from farther up | `/naga?lat=13.6328&lng=123.1953&z=18.2` |
+| Mabolo Bridge and the railway's beside it | `/naga?lat=13.61545&lng=123.18283&z=19` |
+| Tiles downtown (General Luna Street) | `/naga?lat=13.62378&lng=123.18484&z=20` |
+| Driveways and concrete walks in a subdivision | `/naga?lat=13.63665&lng=123.1906&z=20` |
+| A country road's shoulder of gravel and grass | `/naga?lat=13.62718&lng=123.20612&z=19.7` |
+| A small street without kerbs in an older barangay | `/naga?lat=13.6312&lng=123.18705&z=20` |
+
 ## Dirt roads
 
 `streets.unpaved` lists 97 ways: the 62 roads that OpenStreetMap tags `surface=unpaved`, `compacted` or `ground` and the 35 farm tracks (`highway=track`) in the download of October 8, 2026. None was checked on site, and a road without a tag is not claimed to be paved. 11 of them lie outside the published map. What happens on them is illustrative: the dust on the trees, the mud on the tires, and how soon rain and sun change either.
@@ -895,6 +915,18 @@ Researched on December 24, 2026. All pages below were opened, through a tool tha
 - Illustrative: how many do it, how fast, and through how narrow a gap.
 
 What the enforcer and the drivers say is original too, and no native speaker has checked it (`dialogue-review.md`, "Lines at a dead traffic light").
+
+## Noise and what it startles
+
+Links to look at them. Thunder needs Wind on Storm, and the first close strike comes within a minute or two.
+
+| What | Where |
+| --- | --- |
+| Car alarms after a close strike | `/naga?lat=13.6223&lng=123.1905&z=18.5` and `/naga?lat=13.6283&lng=123.1866&z=18.5` |
+| Birds that go up out of the trees, at thunder or a truck's horn | `/naga?lat=13.6245&lng=123.1859&z=19` |
+| Barking from block to block, at 22:00 with Sound on | `/naga?lat=13.61985&lng=123.18249&z=19` |
+| Swallows that stream in and swirl over the center | `/naga?lat=13.6245&lng=123.1859&z=17.5&time=dusk` |
+| Their rows on the wires | `/naga?lat=13.6239&lng=123.1857&z=19.3&time=night` |
 
 ## House fires
 

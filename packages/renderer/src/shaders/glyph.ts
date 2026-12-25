@@ -52,7 +52,7 @@ import {
 import { CellState } from '../picking';
 import { GROUND_TEXTURE } from '../glyphs/roofs';
 import { RAIN_DIM } from '../life/drops';
-import { MIST, SKY, skyNoiseGlsl } from '../life/sky';
+import { cloudShadowGlsl, MIST, SKY, skyNoiseGlsl } from '../life/sky';
 import { shopPoolGlsl } from './drawings/lamplight';
 import { cellHashGlsl } from './hash';
 import { waterEffectGlsl } from '../life/water';
@@ -85,7 +85,7 @@ uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 uniform vec2 u_cloudOffset;
 `;
-export const cloudGlsl = /* glsl */ `
+export const cloudGlsl = /* glsl */ `${cloudShadowGlsl}
 float cloudAt(vec2 at) {
   if (u_daylight <= 0.0) return 1.0;
   if (u_cloudCover >= 1.0) return 1.0 - ${SKY.shadow} * u_daylight;

@@ -10,7 +10,7 @@ import type { DrawingFrame } from './frame';
 import { drawGlow, Glow, glowShown, sharesAt, shopLight, type GlowScene } from './glow';
 
 // The city's quarters have a texture of their own.
-vi.mock('./quarters', () => ({ lampUniforms: () => ({}) }));
+vi.mock('./quarters', () => ({ quarterPlace: () => ({}) }));
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   createTexture: vi.fn(() => ({})),

@@ -20,8 +20,8 @@ import {
   type Kits,
 } from '../shaders/drawings/roofs';
 import { fullscreenVertex } from '../shaders/fullscreen';
-import { sunward } from '../sunlight';
-import { lampUniforms } from './quarters';
+import { lightWay } from '../sunlight';
+import { quarterPlace } from './quarters';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { knownFacades } from './facades';
 import { nightAt } from './night';
@@ -295,7 +295,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     ...(shown && tiltUniforms(targets, frame)),
     u_roofs: theme.uniforms.roofs,
     u_awnings: theme.uniforms.awnings,
-    u_sun: sunward(frame.sun),
+    u_sun: lightWay(frame),
     u_air: airOf(frame.daylight),
     u_night: nightAt(frame.daylight),
     u_slabs: slabPaints(theme.uniforms.roofs),
@@ -316,7 +316,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     {
       ...shared,
       ...rooms,
-      ...lampUniforms(gl, roof, frame),
+      ...quarterPlace(gl, roof, frame),
       u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
       u_washing: washingOut(frame),
       u_far: far,
@@ -344,7 +344,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       {
         ...shared,
         ...rooms,
-        ...lampUniforms(gl, facade, frame),
+        ...quarterPlace(gl, facade, frame),
         u_slots: frame.slots,
         u_known: knownFacades(frame.facades ?? [], frame.indexOf ?? (() => 0)),
       },
@@ -361,7 +361,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   gl.useProgram(wall.program);
   setChangedUniforms(
     wall,
-    { ...shared, ...lampUniforms(gl, wall, frame), u_slots: frame.slots, u_sizes: sizes },
+    { ...shared, ...quarterPlace(gl, wall, frame), u_slots: frame.slots, u_sizes: sizes },
     programs.fullUniforms,
   );
   // The domes, then the walls round them, then what stands at the buildings' middles.

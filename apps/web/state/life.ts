@@ -67,8 +67,8 @@ const timeChoice = (saved: unknown): TimeChoice => {
 /** The menu's wind choices: the season's wind, or a strength (from the season's direction). */
 export const WIND_CHOICES: readonly WindChoice[] = ['live', ...WIND_STRENGTHS];
 
-/** The menu's choices of rain: the city's showers as they come, none, or one kind that stays. */
-export const RAIN_CHOICES: readonly RainChoice[] = ['live', 'none', ...RAIN_KINDS];
+/** The menu's choices of rain: the city's showers as they come, none, a dry gray sky, or one kind that stays. */
+export const RAIN_CHOICES: readonly RainChoice[] = ['live', 'none', 'overcast', ...RAIN_KINDS];
 
 /**
  * The life layer's settings (SPEC.md §4 "Life layer"): a viewer preference, not view state, so

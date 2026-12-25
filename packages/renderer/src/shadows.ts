@@ -17,6 +17,7 @@ import {
 } from './gpu';
 import type { Programs } from './gpu-context';
 import type { Grid, GridPlacement, View } from './grid';
+import { closedSky } from './life/sky';
 import type { Sun } from './life/sun';
 import { optionalProgram } from './optional-programs';
 import { gustUniforms } from './life/gusts';
@@ -209,6 +210,8 @@ export type ShadowFrame = {
   /** Which trees the city has (species.ts). */
   species: CityTrees;
   sun: Sun | null;
+  /** What casts at night (life/moon.ts): only the characters show it (drawings/clouds.ts). */
+  moon?: Sun | undefined;
   time: number;
   weather: Weather;
   lighting: FrameLighting;
@@ -223,7 +226,7 @@ export type ShadowFrame = {
 
 type CastFrame = Pick<
   ShadowFrame,
-  'view' | 'grid' | 'placement' | 'layers' | 'species' | 'sun' | 'weather' | 'lighting'
+  'view' | 'grid' | 'placement' | 'layers' | 'species' | 'sun' | 'moon' | 'weather' | 'lighting'
 >;
 
 /** Draw what everything casts into the target, unless it already holds this view under this sun. */
@@ -240,7 +243,7 @@ export function castPass(
   const [width, height] = [view.width, view.height].map((px) => (walls ? px : Math.ceil(px / 2))) as [number, number]; // prettier-ignore
   const target = shadowTarget(gl, programs, { width, height });
   const { lng, lat, zoom } = view.camera;
-  const fall = shadowFall(frame.sun);
+  const fall = shadowFall(frame.sun ?? frame.moon);
   const kinds = speciesUniforms(frame.species, frame.weather.year);
   const key = [lng, lat, zoom, ...fall, ...kinds.u_species].join();
   if (target.drawn?.layers === layers && target.drawn.key === key) return target;
@@ -261,7 +264,7 @@ export function drawCasts(
   programs: Programs,
   program: ProgramInfo,
   targets: CellTargets,
-  { view, grid, placement, layers, species, weather, lighting }: Omit<CastFrame, 'sun'>,
+  { view, grid, placement, layers, species, weather, lighting }: Omit<CastFrame, 'sun' | 'moon'>,
   fall: readonly [number, number, number],
   { walls = true, leaves }: { walls?: boolean; leaves?: WebGLTexture } = {},
 ): void {
@@ -354,7 +357,7 @@ export function shadowPass(
   const tone = frame.onDark ? 'dark' : 'light';
   const wide = characterWidth(view.camera.zoom) * view.dpr;
   const perMeter = view.cellDev.w / lighting.u_meterStep[0];
-  const fall = shadowFall(sun);
+  const fall = shadowFall(sun ?? frame.moon);
   bindFrame(gl, view);
   gl.useProgram(composite.program);
   setChangedUniforms(
@@ -373,7 +376,7 @@ export function shadowPass(
       u_sunlit: SHADOWS.sunlit[tone],
       u_road: ROAD_IDS,
       u_gloom: Math.min(1, weather.gloom ?? weather.rain),
-      u_sunny: ramp(FALL.low, sun?.altitude ?? 0),
+      u_sunny: ramp(FALL.low, sun?.altitude ?? 0) * (1 - closedSky(weather.cloudCover ?? 0)),
       u_tint: SHADOWS.tint[tone],
       u_open: SHADOWS.open[tone],
       u_time: frame.time,

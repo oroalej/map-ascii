@@ -59,11 +59,13 @@ export type LegendEntryId =
   | 'info:drifts'
   | 'info:treads'
   | 'info:dirt-roads'
+  | 'info:bridges'
+  | 'info:driveways'
   | `info:${Known | AtCrash | FestiveSeen}`
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'roost' | 'screens' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'roost' | 'swallows' | 'screens' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -222,7 +224,7 @@ const FROG = 0x8fdc4c;
  * an accident (life/crash.ts): its name, what it is drawn with, and its color.
  */
 const WILD: readonly (readonly [
-  Known | AtCrash | 'termites' | 'fluff' | 'roost' | 'screens',
+  Known | AtCrash | 'termites' | 'fluff' | 'roost' | 'swallows' | 'screens',
   string,
   string,
   number,
@@ -236,6 +238,7 @@ const WILD: readonly (readonly [
   ['termites', 'Winged termites (simulated)', "v'^`x", 0xffdc9a],
   ['fluff', 'Kapok fluff in the air (simulated)', "*'+.", 0xf6f3e6],
   ['roost', 'Birds at their sleeping tree (simulated)', '>v<^', 0xc8eede],
+  ['swallows', 'Swallows that sleep in town (simulated)', '^v^v', 0xb9c4f4],
   ['screens', 'LED screens (illustrative)', '@#%*@', 0x5aa8ff],
   ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],
   ['officer', 'Police officers (simulated)', '#@)', 0x3f68d0],
@@ -781,9 +784,29 @@ export function legendEntries(
     entries.push({
       id: 'info:sidewalks',
       classes: [],
-      label: sidewalksDerived || verges ? 'Sidewalks (partly derived)' : 'Sidewalks (mapped)',
+      label: verges
+        ? 'Sidewalks and shoulders (partly derived)'
+        : sidewalksDerived
+          ? 'Sidewalks (partly derived)'
+          : 'Sidewalks (mapped)',
       glyphs: SAMPLES.path!,
       color: css(Stuff.paving, theme.styles.path!.color),
+    });
+  if (painted && inView && has('driveways'))
+    entries.push({
+      id: 'info:driveways',
+      classes: [],
+      label: 'Driveways (illustrative)',
+      glyphs: ':::',
+      color: css(Stuff.paving, theme.styles.path!.color),
+    });
+  if (painted && inView && has('bridges'))
+    entries.push({
+      id: 'info:bridges',
+      classes: [],
+      label: 'Bridges (illustrative railings)',
+      glyphs: '#=#=',
+      color: css(Stuff.road, theme.styles.road_mid!.color),
     });
   if (painted && has('stop-lines'))
     entries.push({

@@ -19,17 +19,21 @@ import { KapokFluff } from './fluff';
 import { TreeTalk } from './tree-talk';
 import { Frogs } from './frogs';
 import { HoleSounds } from './hole-sounds';
+import { Bridges } from './bridges';
 import { HumpSounds } from './hump-sounds';
 import { Hyacinths } from './hyacinths';
 import { LeafShowers } from './leaf-showers';
 import { LeafWakes } from './leaf-wakes';
 import { LeafWhirls } from './leaf-whirls';
 import { MudTracks } from './mud-tracks';
+import { Listening } from './listening';
 import { Moorings } from './moorings';
 import { Pigeons } from './pigeons';
 import { Roosting } from './roosting';
 import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
+import { Startled } from './startled';
 import { Swallows } from './swallows';
+import { TownSwallows } from './town-swallows';
 import { Termites, type LampSwarm } from './termites';
 import { Wallow } from './wallow';
 
@@ -41,11 +45,14 @@ const TURNS = 1;
 export class Wildlife {
   private frogs = new Frogs();
   private swallows = new Swallows();
+  private townSwallows = new TownSwallows();
   private roosting = new Roosting();
   /** Where vehicles have been through the leaves along the curbs. */
   readonly leaves = new LeafWakes();
   /** What tires have brought from the dirt roads. */
   readonly mud = new MudTracks();
+  /** What bangs, for whoever is startled by it. */
+  readonly listening = new Listening();
   private termites = new Termites();
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
@@ -63,6 +70,7 @@ export class Wildlife {
       new Egrets(),
       this.frogs,
       this.swallows,
+      this.townSwallows,
       new Bats(),
       this.termites,
       // After the egrets, which keep to carabaos that walk.
@@ -76,6 +84,7 @@ export class Wildlife {
       new Pigeons(),
       new HoleSounds(),
       new HumpSounds(),
+      new Bridges(),
       this.leaves,
       // After the wakes, which know where fewer leaves lie for a while.
       new LeafWhirls((at, reach) => this.leaves.lift(at, reach)),
@@ -85,6 +94,7 @@ export class Wildlife {
       new KapokFluff(),
       new TreeTalk(),
       this.roosting,
+      new Startled(),
     ];
   }
 
@@ -145,8 +155,9 @@ export class Wildlife {
     return this.frogs.chorus;
   }
   get swarms(): readonly Swarm[] {
-    const [flock, home] = [this.swallows.swarms, this.roosting.swarms];
-    return home.length ? [...flock, ...home] : flock;
+    const { swallows, townSwallows, roosting } = this;
+    const all = [swallows.swarms, townSwallows.swarms, roosting.swarms].filter((one) => one.length);
+    return all.length > 1 ? all.flat() : (all[0] ?? []);
   }
   /** The streetlights with winged termites round them; the same list while nothing about them has changed. */
   get lampSwarms(): readonly LampSwarm[] {

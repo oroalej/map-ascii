@@ -21,6 +21,9 @@ const INKS: Record<string, number> = {
   A: 0xffb520,
   G: 0x40f080,
   B: 0x6fa0ff,
+  // Whatever color a thing that leans was given, and the same in the shade (upright.ts `PAINT`).
+  p: 0xff00ff,
+  q: 0xfe00ff,
 };
 
 /**
@@ -170,11 +173,15 @@ export const SHEET = 13;
  * 128 where it shines by itself; and where each one is, by size: columns, rows, and its first row.
  * A stamp's other looks follow it, each as many rows on.
  */
-export function stampSheet(stamps: Readonly<Record<string, Stamp>> = STAMPS, looks: Looks = LOOKS) {
+export function stampSheet(
+  stamps: Readonly<Record<string, Stamp>> = STAMPS,
+  looks: Looks = LOOKS,
+  wide = SHEET,
+) {
   const texels: number[] = [];
   const places: [number[], number[], number[], number[]] = [[], [], [], []];
   const draw = ([ink, others]: Stamp, rows: readonly string[]) => {
-    for (const character of rows.map((row) => row.padEnd(SHEET)).join('')) {
+    for (const character of rows.map((row) => row.padEnd(wide)).join('')) {
       const at = others.indexOf(character);
       const by = at < 0 ? ink : others[at + 1]!;
       const color = INKS[by]!;
@@ -197,7 +204,7 @@ export function stampSheet(stamps: Readonly<Record<string, Stamp>> = STAMPS, loo
         continue;
       }
       const columns = Math.max(...rows.map((row) => row.length));
-      places[size].push(columns, rows.length, texels.length / 4 / SHEET);
+      places[size].push(columns, rows.length, texels.length / 4 / wide);
       for (const look of looks[name] ?? [stamp]) draw(look, look[size + 2]!.split('\n'));
     }
   return { texels: Uint8Array.from(texels), places };
