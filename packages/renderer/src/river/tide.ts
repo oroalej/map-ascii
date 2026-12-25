@@ -42,10 +42,7 @@ export type Tide = { height: number; rate: number };
 export type RiverNow = { level?: number; rush?: number; swell?: number; tide?: Tide };
 
 /** How fast a river runs in its middle, m/s, less than 0 up it; `share` is how much of the tide gets there. */
-export function speedOf(
-  { level = 0, rush = 0, swell = 0, tide }: RiverNow,
-  share: number,
-): number {
+export function speedOf({ level = 0, rush = 0, swell = 0, tide }: RiverNow, share: number): number {
   const own =
     RUNS.river *
     (1 + CURRENT.level * Math.max(-1, Math.min(1, level))) *

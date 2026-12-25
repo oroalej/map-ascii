@@ -154,7 +154,11 @@ export class Reach {
    * Which way the water of a flood goes there, wherever the rain has stopped by then: that of the
    * nearest street that has a way down, `beside` it or on it, and how steeply it falls, per mille.
    */
-  down(lng: number, lat: number, beside = 0): Pick<StreamHere, 'way' | 'slope' | 'aside'> | undefined {
+  down(
+    lng: number,
+    lat: number,
+    beside = 0,
+  ): Pick<StreamHere, 'way' | 'slope' | 'aside'> | undefined {
     const { to, stretches: s } = this.laid;
     const [x, y] = to([lng, lat]);
     let best: Pick<StreamHere, 'way' | 'slope' | 'aside'> | undefined;

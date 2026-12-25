@@ -67,7 +67,19 @@ export class Strips {
     this.list = longer;
   }
   /** Its numbers as `STRIP` has them. */
-  point(x: number, y: number, along: number, off: number, a: number, b: number, east: number, south: number, c: number, d: number) { // prettier-ignore
+  point(
+    x: number,
+    y: number,
+    along: number,
+    off: number,
+    a: number,
+    b: number,
+    east: number,
+    south: number,
+    c: number,
+    d: number,
+  ) {
+    // prettier-ignore
     const { list } = this;
     let at = this.count;
     list[at++] = x;
