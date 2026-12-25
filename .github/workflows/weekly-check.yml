@@ -46,7 +46,7 @@ jobs:
       - name: Download the last report
         continue-on-error: true
         run: |
-          run=$(gh run list --workflow weekly-check.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          run=$(gh run list --workflow weekly-check.yml --event schedule --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           gh run download "$run" --name weekly-check --dir test-results/previous
 
       - run: pnpm check:weekly --previous test-results/previous/weekly-check.json
