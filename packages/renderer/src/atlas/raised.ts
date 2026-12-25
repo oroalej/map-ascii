@@ -1,6 +1,5 @@
 import type { EmojiMood } from '@atlas/shared';
 import { characterMeters } from '../characters';
-import { isHeard } from '../life/bystander';
 import type { VisibleAgent } from '../life/simulate';
 import type { RaisedThing, RaisedThings } from '../raised';
 import { tiltOf } from '../tilt';
@@ -36,6 +35,7 @@ export const stepRaised = (atlas: AtlasState, agents: readonly VisibleAgent[]) =
     leans && cells.roadLayers
       ? {
           time: atlas.people.lifePause.time,
+          now: performance.now() / 1000,
           minutes: atlas.day.cityMinutes,
           camera: atlas.camera,
           bounds: viewBounds(atlas),
@@ -54,19 +54,22 @@ export const withRaised = (atlas: AtlasState, agents: VisibleAgent[]): VisibleAg
   stepRaised(atlas, agents);
   const { all } = atlas.raised;
   if (!all?.agents.length) return agents;
-  for (const cue of all.cues) {
-    atlas.emit('cue', cue);
-    if (isHeard(cue) && atlas.people.heard.length < 4) atlas.people.heard.push(cue);
-  }
+  for (const cue of all.cues) atlas.emit('cue', cue);
   return [...agents, ...all.agents];
 };
 
-/** The one that is seen at a point of the canvas. */
+/**
+ * The one that is seen at a point of the canvas. A thin one needn't be hit right on it; of a roof on
+ * columns any place answers, with the floor that one sees between its beams.
+ */
 export const raisedAt = (atlas: AtlasState, point: readonly [number, number]) => {
   const { all } = atlas.raised;
   const seen = all && atlas.modules.tiltRead?.at(point);
-  if (!seen?.thing || seen.leaves) return undefined;
-  return all!.at(groundAt(atlas, seen.foot), 0.8 + characterMeters(atlas.camera));
+  if (!seen || seen.leaves) return undefined;
+  return all!.at(
+    groundAt(atlas, seen.foot),
+    seen.thing ? 0.8 + characterMeters(atlas.camera) : undefined,
+  );
 };
 
 /** What those near it make of a click on one. */
@@ -77,12 +80,8 @@ const FELT: Partial<Record<RaisedThing['of'], readonly EmojiMood[]>> = {
   wall: ['curious'],
 };
 /** The visitor knocked at a wall or a gate, or touched what stands under a roof. */
-export const pressRaised = (atlas: AtlasState, point: readonly [number, number]) => {
-  const thing = raisedAt(atlas, point);
-  if (!thing) return false;
-  const { of, at } = thing;
+export const pressRaised = (atlas: AtlasState, { of, at }: RaisedThing) => {
   atlas.emit('interact', { kind: 'stands', of, lng: at[0], lat: at[1] });
   const moods = FELT[of];
   if (moods) feelAt(atlas, at, moods, 18, 2);
-  return true;
 };

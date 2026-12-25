@@ -29,6 +29,8 @@ const LOOKS = 1;
 
 type Tiles = readonly { tile: TileId; mesh: { raised?: Float32Array } }[];
 export type RaisedScene = Pick<Hour, 'time' | 'minutes'> & {
+  /** A clock that never stands still, s. */
+  now: number;
   camera: CameraState;
   bounds: LngLatBounds;
   tiles: Tiles;
@@ -52,11 +54,12 @@ export class RaisedThings {
   private readonly stands = new Uprights<StandPicture>(STAND_PICTURES);
   /** What is painted on the ground, which hides nobody who walks there. */
   private readonly lies = new Uprights<StandPicture>(STAND_PICTURES);
+  private readonly hoses = new Uprights<StandPicture>(STAND_PICTURES);
   private readonly rising = new Uprights<StandPicture>(STAND_PICTURES);
   private readonly games = new Games();
   private from: readonly Float32Array[] = [];
   private seen: Tiles | undefined;
-  private keys = { stands: '', rising: '' };
+  private keys = { stands: '', hoses: '', rising: '' };
   private sites: readonly Site[] = [];
   private unlit = '';
   private asked = -Infinity;
@@ -72,11 +75,11 @@ export class RaisedThings {
       this.sites = [];
       return;
     }
-    const { bounds, minutes, time, dark, agents, overgrown } = scene;
+    const { bounds, minutes, time, now, dark, agents, overgrown } = scene;
     this.gather(scene.tiles);
     const near = this.layout.roofs.filter(({ plot }) => within(plot.middle, bounds));
-    if (Math.abs(time - this.asked) >= LOOKS) {
-      this.asked = time;
+    if (now - this.asked >= LOOKS) {
+      this.asked = now;
       this.unlit = near.flatMap(({ own, plot }) => (dark(plot.middle) ? own : [])).join();
     }
     const unlit = new Set(this.unlit.split(',').map(Number));
@@ -93,24 +96,30 @@ export class RaisedThings {
       out.push(...atPumps(roof, taken));
     }
     this.games.keep(near);
-    this.sites = sitesOf(agents);
+    // In a quiet story nobody of today is out, and nothing they build.
+    this.sites = scene.peopled ? sitesOf(agents) : [];
     if (peopled) for (const { building, busy } of this.sites) if (busy) out.push(...onFloors(building, time)); // prettier-ignore
     this.agents = out;
 
     const vines = overgrown === undefined ? undefined : Math.round(overgrown * 8) / 8;
-    const hoses = [...bays].flatMap(([{ own }, all]) => all.map(({ fills }) => `${own}${fills}`));
-    const key = `${this.from.length && this.stamp}/${vines}/${this.unlit}/${hoses.join()}`;
+    const key = `${this.from.length && this.stamp}/${vines}/${this.unlit}`;
     const [west, south, east, north] = bounds;
     const middle = { lng: (west + east) / 2, lat: (south + north) / 2 };
     if (key !== this.keys.stands) {
       this.keys.stands = key;
       for (const list of [this.stands, this.lies]) list.begin(tileAround(middle));
-      for (const roof of this.layout.roofs) {
+      for (const roof of this.layout.roofs)
         raiseRoof(this.stands, this.lies, roof, !unlit.has(roof.own));
-        for (const bay of bays.get(roof) ?? []) if (bay.fills) raiseHose(this.stands, roof, bay);
-      }
       for (const barrier of this.layout.barriers) raiseBarrier(this.stands, barrier, vines);
       for (const list of [this.stands, this.lies]) if (list.length) list.sort();
+    }
+    // They come and go every few seconds, and the rest stays as it is.
+    const filled = [...bays].flatMap(([roof, all]) => all.flatMap((bay) => (bay.fills ? { roof, bay } : []))); // prettier-ignore
+    const hoses = `${this.stamp}/${filled.map(({ roof, bay }) => [roof.own, ...bay.tank]).join()}`;
+    if (hoses !== this.keys.hoses) {
+      this.keys.hoses = hoses;
+      this.hoses.begin(tileAround(middle));
+      for (const { roof, bay } of filled) raiseHose(this.hoses, roof, bay);
     }
     const rising = this.sites
       .map(({ building: { drawSeed, works }, lot, crane }) => [
@@ -134,6 +143,7 @@ export class RaisedThings {
     if (!this.shows) return;
     drawUprights(this.lies, false, gl, programs, targets, frame);
     drawUprights(this.stands, true, gl, programs, targets, frame);
+    if (this.hoses.length) drawUprights(this.hoses, false, gl, programs, targets, frame);
     if (this.sites.length) drawUprights(this.rising, true, gl, programs, targets, frame);
   };
 
@@ -144,10 +154,14 @@ export class RaisedThings {
     works!.stage !== 'pit' &&
     this.sites.some(({ building }) => building.drawSeed === drawSeed);
 
-  /** Whose ground a place is on, for a click: `slack` m beside a wall is close enough. */
-  at(place: readonly [number, number], slack: number): RaisedThing | undefined {
+  /** Whose ground a place is on, for a click: the wall that is nearest within `slack` m, or a roof on columns. */
+  at(place: readonly [number, number], slack = 0): RaisedThing | undefined {
     if (!this.shows) return undefined;
-    const barrier = this.layout.barriers.find((one) => nearLine(place, one, slack));
+    let barrier: Barrier | undefined;
+    for (const one of slack ? this.layout.barriers : []) {
+      const far = awayFrom(place, one);
+      if (far < slack) [barrier, slack] = [one, far];
+    }
     if (barrier) return { of: barrierName(barrier.kind), at: [...place] };
     const roof = this.layout.roofs.find(({ plot, half }) => {
       const [along, across] = plot.of(place);
@@ -205,16 +219,18 @@ export function sitesOf(agents: readonly VisibleAgent[]): Site[] {
     });
 }
 
-function nearLine([lng, lat]: readonly [number, number], { points }: Barrier, slack: number) {
+/** How far a place is from a line, m. */
+function awayFrom([lng, lat]: readonly [number, number], { points }: Barrier) {
+  let least = Infinity;
   const scale = Math.cos((lat * Math.PI) / 180) * 111_320;
   const spot = ([x, y]: readonly [number, number]) => [(x - lng) * scale, (y - lat) * 111_320] as const; // prettier-ignore
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [spot(points[i - 1]!), spot(points[i]!)];
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
     const t = Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / (dx * dx + dy * dy || 1)));
-    if (Math.hypot(a[0] + dx * t, a[1] + dy * t) < slack) return true;
+    least = Math.min(least, Math.hypot(a[0] + dx * t, a[1] + dy * t));
   }
-  return false;
+  return least;
 }
 
 function within(

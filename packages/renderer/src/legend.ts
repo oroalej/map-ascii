@@ -256,7 +256,7 @@ const WILD: readonly (readonly [
   ['swallows', 'Swallows that sleep in town (simulated)', '^v^v', 0xb9c4f4],
   ['screens', 'LED screens (illustrative)', '@#%*@', 0x5aa8ff],
   ['billboards', 'Billboards (illustrative)', '|SALE|', 0xe04838],
-  ['courts', 'Covered courts, with a game (simulated)', '[#]o:', 0xff9a50],
+  ['courts', 'Covered courts and their games (simulated)', '[#]o:', 0xff9a50],
   ['pumps', 'Gas pumps (illustrative)', '|88|=', 0xf2c23c],
   ['walls', 'Walls, fences and gates', 'H-+-H', 0xb4b9c2],
   ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],

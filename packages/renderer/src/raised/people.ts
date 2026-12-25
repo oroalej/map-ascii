@@ -167,13 +167,15 @@ export type Bay = {
 /** The vehicles at the pumps of a gas station: one on either side of each curb. */
 export function baysAt(roof: Roof, { time, minutes }: Hour): Bay[] {
   const { hours, crafts, round, fills, walks } = FILLS;
-  const [, share] = since(hours, minutes);
-  const hour = Math.floor(minutes / 60);
   const { own } = roof,
     { curb, pump } = STATION;
   return pumpsOf(roof).flatMap(([x, y], i) =>
     ([-1, 1] as const).flatMap((side): Bay[] => {
       const one = i * 2 + (side > 0 ? 1 : 0);
+      // Others come once an hour, at each place at a minute of its own.
+      const turned = (minutes + 60 * sample(own, one, TAGS.wait)) % 1440;
+      const [, share] = since(hours, turned),
+        hour = Math.floor(turned / 60);
       const dice = (tag: number) => sample(own + hour * 101, one, tag);
       if (dice(TAGS.comes) >= share) return [];
       const craft = crafts[Math.floor(dice(TAGS.craft) * crafts.length)]!;

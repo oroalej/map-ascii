@@ -13,6 +13,7 @@ import { tapCandleFixture, tapCarnivalFixture } from '../life/tap-fixtures';
 import { lateLife } from '../late-loader';
 import { emptyRaster, lifeRaster, metersPerCssPx } from '../passes';
 import type { LampFixture } from '../power';
+import type { RaisedThing } from '../raised';
 import type { FeatureInfo } from '../raster/geometry';
 import type { TiltRead } from '../tilt-read';
 import type * as TouchModule from '../touch';
@@ -24,7 +25,7 @@ import { dropHold } from './holds';
 import { isDark, lampAnswers, lampAt, reportOutage, signalAt } from './mains';
 import { cellDev } from './picture';
 import { pressBillboard } from './billboards';
-import { pressRaised } from './raised';
+import { pressRaised, raisedAt } from './raised';
 import { pressScreen } from './screens';
 import { blowCloud, clearFog, splashFalls } from './slopes';
 import { type AtlasState, lifeActive } from './state';
@@ -169,6 +170,7 @@ const tapGround = (
   lamp: LampFixture | undefined,
   light: ReturnType<typeof signalAt>,
   seen?: Seen,
+  stands?: RaisedThing,
 ): boolean => {
   const { modules, cells, answers, clicks, weather, day, year } = atlas;
   if (!modules.touch || !cells.placement || atlas.camera.zoom < modules.touch.TOUCH_ZOOM)
@@ -190,6 +192,7 @@ const tapGround = (
       else clicks.taps.add({ ...tap, signal: { seed, midBlock } }, { at: base });
       return;
     }
+    if (stands) return pressRaised(atlas, stands);
     const [lng, lat] = tap.at;
     // On a farm the water ripples and whoever is out waves, all by themselves (fields/).
     const { fields } = atlas.wild;
@@ -299,13 +302,13 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
     cells.placement && tapCandleFixture(street.fixtures, [at[0], at[1]], cells.placement.toCell);
   const light = eligible ? signalAt(atlas, point, pointerType) : undefined;
   const lamp = light ? undefined : lampAt(atlas, point, pointerType);
+  const stands = raisedAt(atlas, point);
   const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
   clicks.tapFollowed = clicks.tapFactual = false;
   if (
     blowCloud(atlas, point) ||
     pressScreen(atlas, point, pointerType) ||
-    pressBillboard(atlas, point) ||
-    pressRaised(atlas, point)
+    pressBillboard(atlas, point)
   )
     return;
   const falls = splashFalls(atlas, [at[0], at[1]]);
@@ -319,11 +322,16 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
   // No fish leap where it comes down.
   if (falls) return;
   if (!eligible || !target || !source || !shown) {
-    // The light is no part of Life: it answers without it.
+    // The light is no part of Life: it answers without it, and so does a wall.
     if (lamp && target)
-      readTapped(atlas, [at[0], at[1]], target, (_ground, feature) =>
-        lampAnswers(atlas, lamp, feature),
+      readTapped(
+        atlas,
+        [at[0], at[1]],
+        target,
+        (_ground, feature) =>
+          lampAnswers(atlas, lamp, feature) || (stands && pressRaised(atlas, stands)),
       );
+    else if (stands) pressRaised(atlas, stands);
     return;
   }
   const agents = people.lifeAgents;
@@ -390,7 +398,7 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
         if (!lit && (of === 'ride-rocks' || of === 'canvas')) return;
         // What is drawn there says whether it is the light's.
         const open = { ...tap, signal: undefined };
-        if ((placed && !lit) || !tapGround(atlas, open, target, standing, lamp, lit, seen))
+        if ((placed && !lit) || !tapGround(atlas, open, target, standing, lamp, lit, seen, stands))
           clicks.taps.add(tap);
         return;
       }

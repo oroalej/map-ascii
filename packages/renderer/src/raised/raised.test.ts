@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VisibleAgent } from '../life/simulate';
-import { EXTENT, metersPerUnit } from '../raster/tile-space';
+import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import { packRaised, Raised, type RaisedKind } from '../raster/raised-records';
 import { RaisedThings, type RaisedScene, sitesOf } from '.';
 import { vinesOn } from './fences';
@@ -193,7 +193,7 @@ describe('RaisedThings', () => {
       camera: { lng, lat, zoom: 20.4 },
       bounds: [lng - 0.0005, lat - 0.0005, lng + 0.0005, lat + 0.0005],
     },
-    ...{ tiles, agents: [], time: 10, minutes: 18 * 60, overgrown: undefined, dark: () => false, peopled: true }, // prettier-ignore
+    ...{ tiles, agents: [], time: 10, now: 10, minutes: 18 * 60, overgrown: undefined, dark: () => false, peopled: true }, // prettier-ignore
     ...over,
   });
   const lists = (all: RaisedThings) =>
@@ -205,10 +205,43 @@ describe('RaisedThings', () => {
     const [stands] = lists(all) as [{ length: number; version: number }];
     expect(stands.length).toBeGreaterThan(0);
     const { version } = stands;
-    for (let time = 11; time < 30; time += 0.5) all.step(scene({ time }));
+    for (let time = 11; time < 30; time += 0.5) all.step(scene({ time, now: time }));
     expect(stands.version).toBe(version);
-    all.step(scene({ time: 40, dark: () => true }));
+    // Also while the city's own clock stands still.
+    all.step(scene({ time: 29.5, now: 40, dark: () => true }));
     expect(stands.version).toBe(version + 1);
+  });
+  it('has the hoses in a list of their own, filled again only as one goes in or out', () => {
+    const fuel = { kind: Raised.fuel, own: 7, size: 5, points: box(24, 14).points };
+    const all = new RaisedThings();
+    const station = [{ tile: TILE, mesh: { raised: packRaised([fuel])! } }];
+    const of = (name: string) =>
+      (all as unknown as Record<string, { length: number; version: number }>)[name]!;
+    const step = (time: number, minutes = 17 * 60) =>
+      all.step(scene({ tiles: station, time, now: time, minutes }));
+    step(0);
+    const [stands, versions, lengths] = [of('stands').version, new Set<number>(), new Set<number>()]; // prettier-ignore
+    for (let time = 0; time < 26; time += 0.1) {
+      step(time);
+      versions.add(of('hoses').version);
+      lengths.add(of('hoses').length);
+    }
+    expect(of('stands').version).toBe(stands);
+    expect(lengths.size).toBeGreaterThan(1);
+    // Each of at most eight cars has its hose put in and taken out once.
+    expect(versions.size).toBeLessThanOrEqual(17);
+  });
+  it('has the wall that is nearest to a place, and none under a roof without a slack', () => {
+    const line = (y: number) => [{ x: 1000, y }, { x: 1400, y }]; // prettier-ignore
+    const raised = packRaised([
+      { kind: Raised.hedge, own: 1, size: 0, points: line(1000) },
+      { kind: Raised.wall, own: 2, size: 0, points: line(1010) },
+    ])!;
+    const all = new RaisedThings();
+    all.step(scene({ tiles: [{ tile: TILE, mesh: { raised } }] }));
+    const place = tileToLngLat(TILE, { x: 1200, y: 1009 });
+    expect(all.at(place, 3)?.of).toBe('wall');
+    expect(all.at(place)).toBeUndefined();
   });
   it('answers for the court that one points at', () => {
     const all = new RaisedThings();
@@ -228,5 +261,13 @@ describe('RaisedThings', () => {
     expect(all.names(scene().bounds)).toEqual([]);
     all.step(undefined);
     expect(all.at([lng, lat], 1)).toBeUndefined();
+  });
+  it('has no building site in a quiet story either', () => {
+    const building = { kind: 'person', prop: 'box', lng, lat, drawSeed: 5, flap: 0, builds: true, works: { kind: 'building', stage: 'columns', length: 14, width: 10, high: 2, amount: 0.5 } } as unknown as VisibleAgent; // prettier-ignore
+    const all = new RaisedThings();
+    all.step(scene({ agents: [building] }));
+    expect(all.raises(building)).toBe(true);
+    all.step(scene({ agents: [building], peopled: false }));
+    expect(all.raises(building)).toBe(false);
   });
 });
