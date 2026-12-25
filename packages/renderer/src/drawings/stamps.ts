@@ -202,9 +202,11 @@ export function craftStamp(
   const broadly = (width * (beam ?? 1)) / across;
   const outlined = broadly >= (beam ? 2.2 : 2.7);
   // What a garbage truck is shows from its outline on: before that, in how it is made in the large.
-  const garbage = craft === 'garbagetruck';
+  // A long one's plan goes by the zoom alone, or a truck would change its load halfway round a corner.
+  const garbage = craft === 'garbagetruck',
+    evenly = !beam && length > 6 ? (2 * width) / (wide + tall) : broadly;
   const plan =
-    ((beam || garbage ? outlined : broadly >= 1.6) && fine?.[look % fine.length]) || coarse;
+    ((beam ? outlined : evenly >= (garbage ? 2.7 : 1.6)) && fine?.[look % fine.length]) || coarse;
   // A small one takes every character it covers a good part of.
   const more = outlined ? 0 : wide * 0.4;
   // A slender one is still a character across, or it would have gaps.

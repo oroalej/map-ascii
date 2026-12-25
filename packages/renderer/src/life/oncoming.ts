@@ -18,6 +18,7 @@ import { steerLength, steerLimits } from './lane-steer';
 import { approach, type MotionLimit } from './motion';
 import type { Mover, TileLife } from './simulate';
 import { VEHICLES, type CraftType } from './vehicles';
+import type { Swept } from './wide-turns';
 
 /** 0 for whoever goes the way the line runs, 1 for whoever comes against it. */
 type Side = 0 | 1;
@@ -58,6 +59,9 @@ type Driver = {
   stands: boolean;
   /** It is out to overtake, and looked itself whether there is time before anyone comes. */
   passes: boolean;
+  /** How far left it reaches where it turns out of this line, and where it turned into it. */
+  leaves?: Swept;
+  enters?: Swept;
 };
 
 /** A stretch between two who come at each other where they don't fit side by side. */
@@ -81,7 +85,7 @@ type Retreat = {
   /** The way back is ours, and nobody else's idea. */
   backs: boolean;
 };
-type Knock = { m: Mover; at: number; aside: number };
+type Knock = { m: Mover; at: number; aside: number; enters?: Swept };
 
 /** One line's traffic both ways, for a step. */
 type Street = { line: number; total: number; drivers: Driver[]; stretches: Stretch[] };
@@ -127,6 +131,8 @@ export class Oncoming {
   private readonly rights = new PerLine<Right>();
   private readonly waits = new PerLine<Wait>();
   private readonly retreats = new Map<Mover, Retreat>();
+  /** Who keeps someone out of the street it wants into, as they stand where it comes round. */
+  private readonly keptOut = new Map<Mover, { by: Set<Mover>; step: number }>();
   /** Those at a junction who want into a line that is taken, by the line and direction. */
   private readonly knocks = new Map<number, Knock[]>();
   private readonly streets = new Map<number, Street>();
@@ -170,6 +176,7 @@ export class Oncoming {
       if (retreat.backs) m.roadBackoff = undefined;
     }
     for (const [m, { step: last }] of this.stuck) if (last !== step) this.stuck.delete(m);
+    for (const [m, { step: last }] of this.keptOut) if (last < step - 1) this.keptOut.delete(m);
   }
 
   /** Has a vehicle slow down and stop where it gives way. Returns whether it stands held there. */
@@ -208,6 +215,7 @@ export class Oncoming {
       along = exit.along / pm,
       half = VEHICLES[m.vehicle].length / 2;
     const course = this.courseOf(m, exit.line, exit.out);
+    const enters = this.entering(m, movement);
     // Right after the junction, as it would wait there.
     const room = junction.radius / pm + half + FOLLOW.minGap;
     const ghost: Driver = {
@@ -219,8 +227,9 @@ export class Oncoming {
       lo: along - half,
       hi: along + half,
       // Round a corner it swings out over its first metres.
+      enters,
       aside:
-        movement.inHx * movement.outHx + movement.inHy * movement.outHy < MEET.straight
+        !enters && movement.inHx * movement.outHx + movement.inHy * movement.outHy < MEET.straight
           ? -MEET.swing
           : 0,
       still: 2 * half,
@@ -231,21 +240,31 @@ export class Oncoming {
       stands: false,
       passes: false,
     };
-    const taken = street.drivers.some((other) => {
-      if (other.side === side || other.m === m) return false;
+    let taken = false;
+    const by = new Set<Mover>();
+    for (const other of street.drivers) {
+      if (other.side === side || other.m === m) continue;
       const stretch =
         side === 0 ? this.scan(street, ghost, other, 1) : this.scan(street, other, ghost, -1);
-      return !!stretch && this.waitBefore(exit.line, ghost, stretch) < room;
-    });
+      if (!stretch || this.waitBefore(exit.line, ghost, stretch) >= room) continue;
+      taken = true;
+      if (this.inside(other, stretch)) by.add(other.m);
+    }
+    if (by.size) this.keptOut.set(m, { by, step: this.step });
     if (!taken || (this.free.get(m) ?? 0) > this.life.time) return false;
     const allowed = this.rights.get(exit.line, m)?.side === side;
     if (ahead / pm > this.notice(m, Math.max(0, (m.v ?? m.speed) / pm))) return !allowed;
     const at = Math.hypot((exit.x ?? junction.x) - m.x, (exit.y ?? junction.y) - m.y) / pm;
     const key = exit.line * 2 + (exit.out === 1 ? 1 : 0);
     const list = this.knocks.get(key) ?? [];
-    list.push({ m, at: along - exit.out * at, aside: ghost.aside });
+    list.push({ m, at: along - exit.out * at, aside: ghost.aside, enters });
     this.knocks.set(key, list);
     return !allowed;
+  }
+
+  /** How far left one reaches over the street it turns into at a junction. */
+  private entering(m: Mover, { line, dir, exit }: Movement): Swept | undefined {
+    return this.life.turnSweep(m, line * 2 + (dir === 1 ? 1 : 0), exit.line * 2 + (exit.out === 1 ? 0 : 1))?.out; // prettier-ignore
   }
 
   /** Whether a line is one that vehicles share both ways, and nothing else rules there. */
@@ -324,7 +343,14 @@ export class Oncoming {
         if (m.kind !== 'vehicle' || !m.vehicle) continue;
         if (this.shared(m.line)) {
           const at = life.alongLine(m) / pm;
-          this.setAside(add(m.line, m.dir, m, at), life.offsets[i]!, m, at);
+          const driver = add(m.line, m.dir, m, at),
+            own = m.dir === 1 ? at : life.lineLength(m.line) / pm - at,
+            next = exitOf(m);
+          this.setAside(driver, life.offsets[i]!, m, at);
+          if (next !== undefined && next >= 0 && life.lineLength(m.line) / pm - own < MEET.look)
+            driver.leaves = life.turnSweep(m, m.line * 2 + (m.dir === 1 ? 1 : 0), next)?.in;
+          if (m.came !== undefined && m.came >= 0 && own < MEET.queue)
+            driver.enters = life.turnSweep(m, m.came, m.line * 2 + (m.dir === 1 ? 0 : 1))?.out;
         }
         // On its way in: past the junction's stop line it can't wait any more.
         let known = false;
@@ -334,7 +360,8 @@ export class Oncoming {
           if (exit.line === m.line || (!hold.inside && hold.since === undefined)) continue;
           if (!this.shared(exit.line)) continue;
           const at = Math.hypot((exit.x ?? junction.x) - m.x, (exit.y ?? junction.y) - m.y) / pm;
-          add(exit.line, exit.out, m, exit.along / pm - exit.out * at, true, hold.inside);
+          const driver = add(exit.line, exit.out, m, exit.along / pm - exit.out * at, true, hold.inside); // prettier-ignore
+          driver.enters = this.entering(m, hold.movement);
         }
         const code = exitOf(m);
         if (known || code === undefined || code < 0 || code >> 1 === m.line) continue;
@@ -342,17 +369,19 @@ export class Oncoming {
         if (left > MEET.look / 2 || !this.shared(code >> 1)) continue;
         const vertex = life.geo.starts[m.line + (m.dir === 1 ? 1 : 0)]! - (m.dir === 1 ? 1 : 0),
           entry = life.directedExit(code, vertex);
-        add(code >> 1, entry.dir, m, entry.along / pm - entry.dir * left, true);
+        const driver = add(code >> 1, entry.dir, m, entry.along / pm - entry.dir * left, true);
+        driver.enters = life.turnSweep(m, m.line * 2 + (m.dir === 1 ? 1 : 0), code)?.out;
       }
     const total = (line: number) => life.lineLength(line) / pm;
     for (const [key, list] of this.knocks) {
       const line = key >> 1;
       if (!list.length || !this.shared(line)) continue;
-      for (const { m, at, aside } of list) {
+      for (const { m, at, aside, enters } of list) {
         const there =
           this.streets.get(line)?.drivers.find((d) => d.m === m) ??
           add(line, key & 1 ? 1 : -1, m, at, true);
         there.knocks = true;
+        there.enters ??= enters;
         if (!aside || there.aside) continue;
         // As far as it swings out where it comes in.
         there.aside = aside;
@@ -384,7 +413,12 @@ export class Oncoming {
   /** How far left one reaches at a place on the line, m right of the middle its own way. */
   private reach(d: Driver, i: number, n: number): number {
     const { left } = d.course,
-      at = left[Math.max(0, Math.min(left.length - 1, d.side === 0 ? i : n - 1 - i))]!;
+      own = Math.max(0, Math.min(left.length - 1, d.side === 0 ? i : n - 1 - i));
+    const at = Math.min(
+      left[own]!,
+      d.enters?.left[own] ?? Infinity,
+      d.leaves?.left[left.length - 1 - own] ?? Infinity,
+    );
     if (!d.aside) return at;
     const place = i * LANE_BEND.sampleM;
     const out =
@@ -394,6 +428,16 @@ export class Oncoming {
     return out ? at + d.aside : at;
   }
 
+  /** The furthest left one reaches anywhere on the line. */
+  private leastOf(d: Driver): number {
+    const { leaves, enters } = d;
+    return Math.min(
+      d.course.least + Math.min(0, d.aside),
+      leaves?.least ?? Infinity,
+      enters?.least ?? Infinity,
+    );
+  }
+
   /** So near a stretch or a junction, m, someone asks for its turn there. */
   private notice(m: Mover, v: number): number {
     return (v * v) / (2 * kinematicsOf(m.vehicle).brake) + v * MEET.notice + MEET.near;
@@ -401,10 +445,7 @@ export class Oncoming {
 
   /** Whether two that come at each other aren't past yet, and may not fit side by side somewhere. */
   private meet(a: Driver, b: Driver): boolean {
-    return (
-      b.hi > a.lo &&
-      a.course.least + b.course.least + Math.min(0, a.aside) + Math.min(0, b.aside) < MEET.gap
-    );
+    return b.hi > a.lo && this.leastOf(a) + this.leastOf(b) < MEET.gap;
   }
 
   /**
@@ -457,8 +498,7 @@ export class Oncoming {
     const { drivers, stretches } = street;
     // Where even the two that reach over furthest fit side by side there is nothing to settle.
     const least = [Infinity, Infinity];
-    for (const d of drivers)
-      least[d.side] = Math.min(least[d.side]!, d.course.least + Math.min(0, d.aside));
+    for (const d of drivers) least[d.side] = Math.min(least[d.side]!, this.leastOf(d));
     if (least[0]! + least[1]! >= MEET.gap + 1e-6) return;
     const sides = [0, 1].map((side) => drivers.filter((d) => d.side === side)) as [
       Driver[],
@@ -482,6 +522,19 @@ export class Oncoming {
         }
       }
     if (!stretches.length) return;
+    // Whoever can't go round the corner before someone who waits there has gone lets that one out.
+    const letsOut = (d: Driver) => {
+      const by = this.keptOut.get(d.m)?.by;
+      return (
+        !!by &&
+        !d.committed &&
+        (own.get(d) ?? []).some((s) => {
+          const other = s.a === d ? s.b : s.a;
+          return other.knocks && by.has(other.m) && !this.inside(d, s);
+        })
+      );
+    };
+    for (const d of drivers) if (letsOut(d)) this.rights.delete(street.line, d.m);
     this.keepRights(street, now);
     // Two that are in there from both ends: one goes back out.
     const facing = stretches.filter(
@@ -563,7 +616,9 @@ export class Oncoming {
         return this.inside(other, s) || (!!right && overlap(right, s));
       });
       const must = late || d.committed,
-        full = !must && (this.beyondFull(street, d, block) || this.behind(street, d, block));
+        full =
+          !must &&
+          (letsOut(d) || this.beyondFull(street, d, block) || this.behind(street, d, block));
       const claimed = !had && claims.some((c) => c.side !== d.side && overlap(c, block));
       if (!taken && (must || (!full && !claimed))) {
         const right = this.rights.get(street.line, d.m);
@@ -626,7 +681,9 @@ export class Oncoming {
         continue;
       }
       if (d.v > MEET.standing) right.stood = now;
+      // Whoever is in the junction already has nowhere else to be.
       if (
+        !d.committed &&
         now - right.stood > (d.outside ? MEET.through : MEET.dawdle) &&
         !stretches.some((s) => (s.a === d || s.b === d) && this.inside(d, s))
       ) {
