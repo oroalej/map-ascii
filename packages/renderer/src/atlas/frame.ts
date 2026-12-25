@@ -456,6 +456,7 @@ const drawFrame = (
     time: lifeActive(atlas) ? (atlas.weather.stormSince ?? sharedTime(atlas)) : undefined,
     minutes: day.cityMinutes,
     midnight: day.midnight,
+    nature: year.nature,
   });
   wild.water?.settle(people.landTiles, year.restRiver, viewBounds(atlas));
   flowWater(atlas);
