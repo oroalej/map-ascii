@@ -12,6 +12,7 @@ import { BEACON_COLORS, BRAKE_COLOR, FLASH_COLOR, HEAD_COLOR } from '../../life/
 import { mireGlsl } from '../../life/mire';
 import { skyNoiseGlsl } from '../../life/sky';
 import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
+import { overRainGlsl } from '../ascii';
 import { asVec3, drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
@@ -41,6 +42,8 @@ export const Flag = {
   still: 1 << 21,
   /** It is beside the street, where the ground is higher; if it only stands there, its pit fills up all the same. */
   beside: 1 << 22,
+  /** The rain comes down behind it. */
+  fore: 1 << 23,
   /**
    * The color of its beacon's two halves, two bits each: dark, red, blue or white. Of a person, which
    * of `SERVED_COLORS` what they hold has.
@@ -135,7 +138,7 @@ flat in float v_clouded;
 ${shownGlsl}
 ${feetGlsl}
 ${ambientGlsl}
-${wetGlsl}${mireGlsl}${miredGlsl}${leftGlsl}
+${wetGlsl}${mireGlsl}${miredGlsl}${leftGlsl}${overRainGlsl}
 const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => asVec3([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
 vec3 beacon(int color) {
   return color == 0 ? v_accent * 0.4 : color == 1 ? ${asVec3(BEACON_COLORS[0])} : color == 2 ? ${asVec3(BEACON_COLORS[1])} : ${asVec3(BEACON_COLORS[2])};
@@ -278,6 +281,7 @@ void main() {
   if (u_night > 0.0 && (v_flags & ${Flag.still}) != 0) ink *= leftAt(at);
   if ((v_flags & ${Flag.candle}) != 0) ink = max(ink, color * mix(vec3(0.7), vec3(1.0, 0.8, 0.5), night));
   seen.a = (v_flags & ${Flag.held}) != 0 ? 1.0 : 0.0;
+  if ((v_flags & ${Flag.fore}) != 0) glyph = overRain(glyph);
   put(glyph, max(ink, glow), seen);
 }
 `;
