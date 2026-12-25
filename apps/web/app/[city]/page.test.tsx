@@ -86,7 +86,7 @@ describe('city page client boundary', () => {
     const root = new URL('../../../../packages/content/src/__fixtures__/second', import.meta.url);
     const { packs, errors } = await loadCityPacks(fileURLToPath(root));
     expect(errors).toEqual([]);
-    vi.mocked(loadCity).mockResolvedValue(packs[0]!);
+    vi.mocked(loadCity).mockResolvedValue(packs[0]);
     const page = (await CityPage({
       params: Promise.resolve({ city: 'puerto-inventado' }),
     })) as PageElement;
