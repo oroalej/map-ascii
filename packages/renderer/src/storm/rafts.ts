@@ -15,6 +15,7 @@ import {
   crossed,
   inView,
   lngLatOf,
+  metersApart,
   nearTo,
   onTile,
   placeBy,
@@ -23,7 +24,7 @@ import {
   streetsOf,
   type Street,
 } from './kerbs';
-import type { Sight, SightScene, WideStreets } from './sights';
+import type { Flowing, Sight, SightScene, WideStreets } from './sights';
 import { drainsOf, WHIRLS } from './whirls';
 
 export const RAFTS = {
@@ -40,6 +41,10 @@ export const RAFTS = {
   aground: 0.1,
   /** How fast they drift, from a breath of wind to a storm, m/s, and how much of that to the lee side. */
   pace: [0.1, 0.3],
+  /** And in water that runs down the street, of its own speed. */
+  carried: 0.5,
+  /** That is looked up only so often, s: it is searched for among all of the city's streets. */
+  asks: 0.5,
   aside: 0.35,
   /** How long it takes them to be on their way, s: they are heavy with water. */
   eases: 1.4,
@@ -137,6 +142,9 @@ type Raft = {
   /** Which way along the street the wind takes it, and how fast it goes, m/s along it and to its right. */
   ahead: number;
   going: [along: number, right: number];
+  /** How the water there runs down the street, and when that was looked up. */
+  runs?: Flowing | undefined;
+  asked?: number;
   way: number;
   /** Until when it lies at the kerb, or keeps clear of it, by Life's clock, s. */
   lies: number;
@@ -186,7 +194,7 @@ export class Rafts implements Sight {
 
   private drift(
     raft: Raft,
-    { time, wind, depth, bounds, agents }: SightScene,
+    { time, wind, depth, flow, bounds, agents }: SightScene,
     dt: number,
     wide: number,
   ) {
@@ -194,12 +202,21 @@ export class Rafts implements Sight {
     const { pace, aside, eases, kerb, lies, frees, turn, grows, aground, drawn, sucks } = RAFTS;
     const place = placeOn(street, raft.far);
     const { way } = place;
+    const before = this.placeOf(raft);
     const [east, south] = wind ? wind.dir : [1, 0];
     const strength = Math.min(1, wind?.strength ?? 0);
     const along = east * way.x + south * way.y;
     // The wind has to be clearly the other way before one that goes with it turns back.
     if (Math.abs(along) > 0.35) raft.ahead = Math.sign(along);
-    const speed = between(pace, strength * (0.4 + 0.6 * Math.abs(along)));
+    // Where the water runs down the street, that takes it along, whatever the wind does.
+    if (flow && Math.abs(time - (raft.asked ?? -Infinity)) > RAFTS.asks) {
+      raft.asked = time;
+      raft.runs = flow(...before, 0);
+    }
+    const { runs } = raft;
+    if (runs) raft.ahead = Math.sign(runs.way[0] * way.x + runs.way[1] * way.y) || 1;
+    const blown = between(pace, strength * (0.4 + 0.6 * Math.abs(along)));
+    const speed = runs ? Math.max(blown, RAFTS.carried * runs.pace) : blown;
     const room = Math.max(0.2, street.half - kerb);
     const caught = time < raft.lies;
     const lee = Math.sign(south * way.x - east * way.y) || 1;
@@ -208,7 +225,6 @@ export class Rafts implements Sight {
       ? [0, 0]
       : // Out in the water again it is taken toward the middle at first.
         [raft.ahead * speed, (free ? -raft.right / room : lee) * aside * speed];
-    const before = this.placeOf(raft);
     // A whirlpool takes it, or it would lie on top of that.
     const drain = nearDrain(raft.tile, before, drawn, (at) => depth(...at) > WHIRLS.deep[0]);
     if (drain) {
@@ -289,8 +305,6 @@ export class Rafts implements Sight {
 }
 type LngLat = readonly [number, number];
 type Two = [number, number];
-const metersApart = (a: LngLat, b: LngLat) =>
-  Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]) * 111_320;
 const nearDrain = (
   tile: WideStreets,
   at: LngLat,
