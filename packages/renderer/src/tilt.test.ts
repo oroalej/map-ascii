@@ -143,12 +143,11 @@ describe('what is seen where buildings lean', () => {
       foot: px(0, -1),
       high: 3,
     });
-    expect([px(5, 1), px(4, 1), px(0, 0), open].map(seen.hidden!)).toEqual([
-      true,
-      true,
-      true,
-      false,
-    ]);
+    const hides = (high?: number) =>
+      [px(5, 1), px(4, 1), px(0, 0), open].map((point) => seen.hidden!(point, high));
+    expect(hides()).toEqual([true, true, true, false]);
+    // Whoever is seen higher up than a wall's own part is in front of it.
+    expect(hides(5)).toEqual([true, false, true, false]);
   });
 
   it('knows what else stands from a building, and hides nobody behind it', () => {

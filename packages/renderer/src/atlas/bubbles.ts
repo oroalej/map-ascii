@@ -4,12 +4,14 @@ import { cellAt } from '../grid';
 import { CueReadback } from '../life/cue-readback';
 import type { EmojiCue } from '../life/emoji';
 import { EmojiController, type EmojiInView, moodOf } from '../life/emoji-view';
+import { FIGURE_HEIGHT_M } from '../life/people';
 import { SpeechController, type SpeechInView } from '../life/speech';
 import { labelCovers, lifeRaster } from '../passes';
+import { raisedOf, seenAt } from '../tilt';
 import { cellDev } from './picture';
 import { type AtlasState, lifeActive } from './state';
 import { inPast } from './timeline';
-import { cssSize, onScreen } from './view';
+import { cssSize, onScreen, tiltSeen } from './view';
 
 /** Bubbles rest while the camera moves, and this long after. */
 const CUES_REST_MS = 150;
@@ -70,7 +72,13 @@ const overHead = <Cue extends { point: readonly [number, number] }>(
   cues: Cue[],
 ): Cue[] => {
   const up = asciiBox(atlas.camera.zoom, 1)[1];
-  return cues.map((cue) => ({ ...cue, point: [cue.point[0], cue.point[1] - up] }));
+  const tilt = atlas.modules.stand && tiltSeen(atlas);
+  // On a map that leans their head is seen elsewhere than they stand.
+  const head = raisedOf(FIGURE_HEIGHT_M.adult);
+  return cues.map((cue) => {
+    const [x, y] = seenAt(tilt, cue.point, head);
+    return { ...cue, point: [x, y - up] };
+  });
 };
 
 const tellMoods = (atlas: AtlasState) =>

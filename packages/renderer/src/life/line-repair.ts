@@ -48,6 +48,8 @@ export const SHIFT = {
  * far `before` the pole, and no nearer to it than `least`, or it would hide under its own boom.
  */
 export const BOOM = {
+  /** How high up its foot is, on the truck, and its basket, m. */
+  high: [2.9, 7.5],
   ...{ turns: 1, lamp: 1.6, folded: 3.9, reach: 14, short: 0.8 },
   ...{ before: 7, least: 4.5 },
 } as const;

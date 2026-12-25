@@ -32,6 +32,8 @@ const SHADE = 0x3a4048;
 /** Stars round the head of whoever is dizzy: how far, in columns and rows, for each of `SIZES`. */
 const STARS = {
   marks: ['*', '+', "'"],
+  /** How high over whoever is dizzy, m. */
+  high: 1.7,
   color: 0xffe08a,
   turns: 0.8,
   round: [[4, 1.6], [3, 1.3], [3, 1], [2, 1], [2, 1]], // prettier-ignore
@@ -58,14 +60,18 @@ export function bracket(pen: Pen, agent: VisibleAgent) {
   pen.measured = false;
   pen.shines = sunny;
   let left = Infinity,
-    right = -Infinity;
+    right = -Infinity,
+    down = 0;
   for (let at = from * STRIDE; at < count * STRIDE; at += STRIDE) {
-    left = Math.min(left, list[at]!);
-    right = Math.max(right, list[at]! + list[at + 4]!);
+    const [x, y] = pen.stand?.awayOf(pen.frame, at / STRIDE) ?? [0, 0];
+    left = Math.min(left, list[at]! + Math.min(0, x));
+    right = Math.max(right, list[at]! + list[at + 4]! + Math.max(0, x));
+    if (Math.abs(y) > Math.abs(down)) down = y;
   }
   takeBack(from);
   if (left > right) return;
-  const y = pxOf(pen, agent.lng, agent.lat)[1];
+  // Half way up whoever stands up.
+  const y = pxOf(pen, agent.lng, agent.lat)[1] + Math.round(down / 2) * box[1];
   pen.flags = agent.kind === 'bird' ? CellBit.bird : CellBit.person | Flag.whole;
   mark(pen, '[', (left - 0.5) * box[0] - pen.offset[0]!, y, FOLLOWED);
   mark(pen, ']', (right + 0.5) * box[0] - pen.offset[0]!, y, FOLLOWED);
@@ -139,8 +145,10 @@ export function stars(pen: Pen, agent: VisibleAgent) {
     const [across, down] = [Math.cos(turn) * cols * wider, Math.sin(turn) * rows * wider];
     pen.flags = CellBit.bird;
     pen.anchor = undefined;
+    pen.base = STARS.high;
     mark(pen, star, x + across * box[0], y + down * box[1], STARS.color, true);
   });
+  pen.base = 0;
 }
 
 /** Until they are down again, the one in the hand is drawn from there, and not where the frame has them. */

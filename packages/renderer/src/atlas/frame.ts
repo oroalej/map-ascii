@@ -48,7 +48,7 @@ import { drawLife } from './draw-life';
 import { stepFestive } from './events';
 import { drawLights, lampShow, tellHomes } from './lights';
 import { currentOutage, signalShifts, stepPower } from './mains';
-import { mapSettled } from './modules';
+import { mapSettled, standOf } from './modules';
 import { chooseTier } from './pace';
 import { agentsShown, posed, scheduleHost } from './people';
 import { beginMorph, cellDev, prebuildGlyphs, resize, stepShaders } from './picture';
@@ -96,6 +96,7 @@ const drawnNow = (
     source,
   } = atlas;
   const { lighting, shadows } = picture.still!;
+  const tilt = tiltOf(atlas.tilt, v);
   return (
     modules.drawings &&
     cells.placement &&
@@ -188,7 +189,9 @@ const drawnNow = (
       species: species(atlas),
       quarters: source.quarters,
       past: inPast(atlas),
-      tilt: tiltOf(atlas.tilt, v),
+      tilt,
+      stand: tilt && standOf(atlas),
+      afloat: tilt && wild.water?.afloat,
       facades: options.facades,
       indexOf: source.indexOf.bind(source),
       time: atlas.reducedMotion ? 0 : time,
