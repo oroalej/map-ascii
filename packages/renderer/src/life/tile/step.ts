@@ -866,7 +866,8 @@ export function stepFrame(
         let revoked = false;
         for (const r of table.holds(m)) {
           const p = r.movement;
-          if (r.inside || r.since === undefined || life.junctionClear(p, livePedestrians)) continue;
+          if (r.inside || r.since === undefined || life.junctionClear(p, livePedestrians, m))
+            continue;
           table.revokeGrant(m, p.key);
           capJunction(life, i, p, dt);
           revoked = true;

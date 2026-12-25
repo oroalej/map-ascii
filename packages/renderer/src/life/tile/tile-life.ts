@@ -17,6 +17,7 @@ import {
   HAILING,
   isWalker,
   JUNCTION,
+  PEDESTRIAN,
   kinematicsOf,
   LANE,
   laneLayout,
@@ -1642,8 +1643,15 @@ export class TileLife {
     return requestJunctions(this, table, active, clock, tileKey, traffic, pedestrians);
   }
 
-  junctionClear(movement: Movement, pedestrians: PedestrianView): boolean {
-    return this.junctionCrossings.clear(movement, pedestrians, junctionControlled(this, movement));
+  /** `m`: who waits to go that way. */
+  junctionClear(movement: Movement, pedestrians: PedestrianView, m?: Mover): boolean {
+    const tired = !!m && this.junctionTable.waited(m, movement.key) >= PEDESTRIAN.patience;
+    return this.junctionCrossings.clear(
+      movement,
+      pedestrians,
+      junctionControlled(this, movement),
+      tired,
+    );
   }
 
   terminalTarget(m: Mover, target: number, remaining: number): number {
