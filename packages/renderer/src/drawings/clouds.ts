@@ -18,6 +18,7 @@ import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, Marked, type DrawingFrame } from './frame';
 import { swingUniforms } from '../touch/swing';
 import { castShade, sunShade, throughFog } from './shade';
+import { tiltUniforms } from './tilt';
 import { shadowFall } from '../sunlight';
 
 /** From where on a shadow is only a few characters, to where it would be a speck: m a character. */
@@ -102,6 +103,7 @@ export function shadeGround(
       ...cloudUniforms(frame),
       ...gustUniforms(frame.weather, frame.view.cellDev, frame.grid, frame.box),
       ...swingUniforms(frame.touches, frame, fall, 1 / frame.metersPerPx, frame.box[0]),
+      ...tiltUniforms(targets, frame),
       u_sunFall: fall,
       u_shade: shade ?? ground,
       u_casts: still ? programs.shadows!.texture : ground,

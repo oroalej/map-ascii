@@ -10,7 +10,7 @@ import { optionalProgram } from '../optional-programs';
 import { steamFragment } from '../shaders/drawings/steam';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { cloudUniforms } from './clouds';
-import { Marked, type Drawing } from './frame';
+import { OFF_GROUND, type Drawing } from './frame';
 import { wetNow, wetPlaceUniforms } from './streaks';
 import { placeUniforms } from './streets';
 
@@ -53,7 +53,7 @@ export const drawSteam: Drawing = (gl, programs, targets, frame) => {
   );
   gl.bindVertexArray(programs.emptyVao);
   gl.enable(gl.STENCIL_TEST);
-  gl.stencilFunc(gl.EQUAL, 0, Marked.trees | Marked.stands);
+  gl.stencilFunc(gl.EQUAL, 0, OFF_GROUND);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.disable(gl.STENCIL_TEST);

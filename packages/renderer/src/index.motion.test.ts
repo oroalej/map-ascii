@@ -129,6 +129,8 @@ const lookFixture = vi.hoisted((): LookFixture => ({ look: vi.fn() }));
 const labelFixture = vi.hoisted(() => ({
   enabled: false,
   known: true,
+  /** The feature that is a building. */
+  built: 0,
   loaded: undefined as LoadedTile | undefined,
   region: undefined as LoadedTile | undefined,
   reply: undefined as ((result: PickResult) => void) | undefined,
@@ -170,9 +172,13 @@ vi.mock('./scene', async (load) => {
   };
 });
 vi.mock('./ascii', async (load) => ({ ...(await load<object>()), asciiPass: vi.fn() }));
-vi.mock('./drawings', () => ({
+const leaning = vi.hoisted(() => ({ shown: undefined as object | undefined }));
+const planted = vi.hoisted(() => ({ ready: false }));
+vi.mock('./drawings/tilt', () => ({ shownOf: () => leaning.shown }));
+vi.mock('./drawings', async () => ({
+  TiltRead: (await import('./tilt-read')).TiltRead,
   linkDrawings: () => 0,
-  treesReady: () => false,
+  treesReady: () => planted.ready,
   streetsLined: () => false,
   awakeRoofs: () => new Float32Array(1),
   createLookout: (report: LookFixture['report']) => {
@@ -182,6 +188,7 @@ vi.mock('./drawings', () => ({
   sunShade: () => 0,
   fogAround: () => 0,
   drawGround: vi.fn(),
+  leaning: (_programs: unknown, frame: object) => frame,
   drawMoving: vi.fn(),
   tellSplashes: vi.fn(),
   tellGlare: vi.fn(),
@@ -255,7 +262,12 @@ vi.mock('./tile-cache', () => ({
         labelFixture.enabled && labelFixture.known ? Number(id.split('/')[1]) || 0 : 0,
       feature: (id: number) =>
         labelFixture.enabled
-          ? { id: `feature/${id}`, class: 'landmark', name: `Feature ${id}` }
+          ? {
+              id: `feature/${id}`,
+              name: `Feature ${id}`,
+              height: 40,
+              class: labelFixture.built === id ? 'building' : 'landmark',
+            }
           : undefined,
       featureById: (id: string) => (labelFixture.enabled ? { id, class: 'landmark' } : undefined),
       pendingCount: 0,
@@ -305,7 +317,7 @@ vi.mock('./tile-cache', () => ({
   },
 }));
 vi.mock('./readback', () => ({
-  MAX_PENDING_READS: 8,
+  MAX_PENDING_READS: 9,
   Readback: class {
     pending: (() => void)[] = [];
     get size() {
@@ -1280,7 +1292,14 @@ describe('live motion preference', () => {
         // Not before it is known what is there.
         expect(update.mock.lastCall![0]!.thing!(point)).toBeUndefined();
         const [camera, size] = [atlas.getCamera(), { width: 400, height: 300 }];
-        labelFixture.reply!({ point: [...point], click: false, index: 0, camera, size });
+        labelFixture.reply!({
+          point: [...point],
+          foot: [...point],
+          click: false,
+          index: 0,
+          camera,
+          size,
+        });
         return update.mock.lastCall![0]!.thing!(point);
       };
       // Once for the streams to load, and once for the legend to look.
@@ -2539,7 +2558,8 @@ describe('live motion preference', () => {
           under = { id: `feature/${index}`, class: 'building' };
           tap();
           const size = { width: 400, height: 300 };
-          labelFixture.reply!({ point: lamp, click: true, index, camera: atlas.getCamera(), size });
+          const at = { point: lamp, foot: lamp, camera: atlas.getCamera(), size };
+          labelFixture.reply!({ ...at, click: true, index });
         };
         click(7);
         expect(heard).not.toHaveBeenCalled();
@@ -2823,7 +2843,8 @@ describe('live motion preference', () => {
         const hover = (point: [number, number]) => {
           input.intents!.hover(point);
           const size = { width: 400, height: 300 };
-          labelFixture.reply!({ point, click: false, index: 0, camera: atlas.getCamera(), size });
+          const at = { point, foot: point, camera: atlas.getCamera(), size };
+          labelFixture.reply!({ ...at, click: false, index: 0 });
           return canvas.style.cursor;
         };
         expect([light, street, light].map(hover)).toEqual(['pointer', '', 'pointer']);
@@ -5162,6 +5183,7 @@ describe('label focus in the renderer frame', () => {
       index: id,
       click: false,
       point: [20, 20],
+      foot: [20, 20],
       camera: atlas.getCamera(),
       size: { width: 400, height: 300 },
     });
@@ -5270,6 +5292,40 @@ describe('label focus in the renderer frame', () => {
       angle: detail.angle,
     });
     expect(vi.mocked(overlayPass).mock.results.at(-1)?.value).toHaveLength(1);
+  });
+
+  it('moves the name of a building with its roof, once that leans, and back', async () => {
+    labelFixture.built = 7;
+    const { loaded } = labelFixture;
+    const labels = loaded!.labels.map((label) => ({ ...label, lng: 0.0004, lat: 0.0001 }));
+    labelFixture.loaded = { ...loaded!, labels };
+    const places = () =>
+      Object.fromEntries(
+        vi.mocked(overlayPass).mock.lastCall![5].map(({ id, col, row }) => [id, [col, row]]),
+      );
+    draw(10);
+    await vi.dynamicImportSettled();
+    draw(15);
+    const flat = places();
+    /** Draws the ground, whose roofs lean only once all that takes has linked. */
+    const ground = () =>
+      vi.mocked(asciiPass).mock.lastCall![4].drawGround!({ box: [5, 9], slots: [4, 4], base: [0, 0], offset: [0, 0] } as never); // prettier-ignore
+    atlas.setTilt(30);
+    draw(20);
+    ground();
+    draw(25);
+    expect(places()).toEqual(flat);
+    leaning.shown = { framebuffer: 'shown' };
+    ground();
+    draw(28);
+    const { 7: roof, ...others } = places();
+    expect(others).toEqual({ 1: flat[1], 9: flat[9] });
+    expect(roof![0]).toBeGreaterThan(flat[7]![0]!);
+    atlas.setTilt(0);
+    draw(30);
+    expect(places()).toEqual(flat);
+    labelFixture.built = 0;
+    leaning.shown = undefined;
   });
 
   it('keeps the accessible list unchanged through focus and pans while layout priorities change', () => {
@@ -5526,6 +5582,24 @@ describe('label focus in the renderer frame', () => {
     expect(cellPass).not.toHaveBeenCalled();
     draw(150);
     expect(crownPass).toHaveBeenCalledOnce();
+  });
+  it('lets the crowns under trees that draw themselves stand still', async () => {
+    onTestFinished(() => void (planted.ready = false));
+    draw(10);
+    await vi.dynamicImportSettled();
+    atlas.setReducedMotion(false);
+    draw(100);
+    planted.ready = true;
+    draw(150);
+    expect(vi.mocked(crownPass).mock.calls.at(-1)![7].strength).toBeGreaterThan(0);
+    vi.mocked(crownPass).mockClear();
+    // Once more, to stand straight.
+    for (let at = 200; at < 600; at += 50) draw(at);
+    expect(crownPass).toHaveBeenCalledOnce();
+    expect(vi.mocked(crownPass).mock.calls[0]![7].strength).toBe(0);
+    planted.ready = false;
+    for (let at = 600; at < 800; at += 50) draw(at);
+    expect(vi.mocked(crownPass).mock.calls.at(-1)![7].strength).toBeGreaterThan(0);
   });
   it('redraws cursor crowns once on exact expiry even between ordinary animation frames', () => {
     atlas.setReducedMotion(false);

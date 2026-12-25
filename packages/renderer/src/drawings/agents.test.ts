@@ -2561,6 +2561,22 @@ it('slides whoever is in the hand and the stars of the dizzy, and leaves what a 
   expect(all.map(({ flags }) => !!(flags & CellBit.bird))).toEqual([false, false, true]);
 });
 
+it('moves what answers a click on a building with where that leans to', () => {
+  const placed = (over: object, high?: number) => {
+    const touch: LiveTouch = {
+      ...{ id: 1, at: at(4, 0), age: 0, seconds: 1, layer: 'over', ...(high && { high }) },
+      draw: ({ mark }) => mark('*', 0, 0, 0xffffff),
+    };
+    return draw(frameOf([], {}, { touches: [touch], ...over }))[0]!.col;
+  };
+  // Its middle so far to the left that the lean is some characters.
+  const tilt = { middle: [-1000, 0], each: 0.02 } as const;
+  expect(placed({ tilt })).toBe(placed({}));
+  expect(placed({}, 6)).toBe(placed({}));
+  expect(placed({ tilt }, 6)).toBeGreaterThan(placed({ tilt }, 3));
+  expect(placed({ tilt }, 3)).toBeGreaterThan(placed({ tilt }));
+});
+
 it('draws a small drawing of a touch in one piece, once for all that look the same', () => {
   const leaf = { key: 'leaf', art: vi.fn((): Art => [['(#)', 'lpd']]) };
   const touch = (x: number, bare?: boolean): LiveTouch => ({

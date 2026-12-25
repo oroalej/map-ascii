@@ -2,11 +2,12 @@ import { detailLayoutKey } from '@atlas/shared/detail-layout';
 import { mkdtemp, rm, appendFile, mkdir, writeFile, readFile, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import type { ContentBundle } from '@atlas/content';
-import { OSM_ATTRIBUTION, type City, type CityArt, type LngLat } from '@atlas/shared';
+import { OSM_ATTRIBUTION, type BBox, type City, type CityArt, type LngLat } from '@atlas/shared';
 import { CityProcessions, Procession, SiteDetail } from '@atlas/shared/schemas';
-import type { Feature, FeatureCollection, Polygon } from 'geojson';
+import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { step as convert, type Geography } from './02-convert';
 import { step as normalize, type AtlasFeature } from './03-normalize';
@@ -14,6 +15,9 @@ import { checkTourCameras, checkTours, step as mergeContent } from './04-merge-c
 import { buildMeta, writeMetadata, tileRecords, step as tileStep } from './05-tiles';
 import { step as searchStep } from './06-search-index';
 import { step as processionStep } from './07-processions';
+import { utmBbox } from './lib/building-heights';
+import { cellsOver, toCells } from './lib/canopy-fetch';
+import { emptyGrid } from './lib/first-seen-rasters';
 import { readFeatures, readJson, writeFeatures, writeJson } from './lib/io';
 import {
   Territory,
@@ -584,6 +588,99 @@ describe('pipeline (02–04) on the fixture extract', () => {
       await mergeContent.run(ctx);
     }
   });
+  it('gives buildings the heights of the saved pictures, and trees where they stand clear', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'atlas-heights-'));
+    const local: StepContext = {
+      ...ctx,
+      city: {
+        ...city,
+        detail_buffer_km: 0,
+        building_heights: {
+          year: 2023,
+          mistyped: [],
+          misread: [],
+          credit: 'Pictures',
+          source: 'Pictures',
+        },
+        canopy: { min_height_m: 4, credit: 'Canopy', source: 'Canopy' },
+      },
+      rawDir: root,
+      buildDir: root,
+    };
+    const house: AtlasFeature = {
+      type: 'Feature',
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [0.005, 0.005],
+            [0.0052, 0.005],
+            [0.0052, 0.0052],
+            [0.005, 0.0052],
+            [0.005, 0.005],
+          ],
+        ],
+      },
+      properties: { id: 'osm:way/900', class: 'building', height: 6 },
+      tippecanoe: { layer: 'buildings', minzoom: 12, maxzoom: 16 },
+    };
+    try {
+      for (const file of [files.normalized, files.geography, files.territory, files.subdivisions])
+        await copyFile(join(ctx.buildDir, file), join(root, file));
+      await appendFile(join(root, files.normalized), `${JSON.stringify(house)}\n`);
+      await expect(mergeContent.run(local)).rejects.toThrow('rerun from step 01');
+
+      // One 9 m roof over everything.
+      const dir = join(root, files.rawTemporal);
+      const save = async (bbox: BBox) => {
+        for (const [band, value] of [
+          ['presence', 180],
+          ['height', 22],
+        ] as const) {
+          const box = utmBbox(bbox, 31, false);
+          const { values, ...header } = emptyGrid(2023, 32_631, box, band);
+          await writeJson(join(dir, `${band}-2023.json`), header);
+          await writeFile(join(dir, `${band}-2023.bin.gz`), gzipSync(values.fill(value)));
+        }
+      };
+      const { bounds } = await readJson<Geography>(join(root, files.geography));
+      await save([bounds[0], bounds[1], (bounds[0] + bounds[2]) / 2, bounds[3]]);
+      await expect(mergeContent.run(local)).rejects.toThrow('covering the city');
+      await save(bounds);
+      await expect(mergeContent.run(local)).rejects.toThrow('No saved canopy heights');
+      // A crown over the house, and one beside it.
+      const extent = cellsOver(bounds);
+      const canopy = new Uint8Array(extent.width * extent.height);
+      for (const center of [
+        [0.0051, 0.0051],
+        [0.0056, 0.0051],
+      ]) {
+        const [x, y] = toCells(center).map(Math.floor) as [number, number];
+        for (let i = 0; i < 81; i++) {
+          const [dx, dy] = [(i % 9) - 4, Math.floor(i / 9) - 4];
+          canopy[(y + dy - extent.top) * extent.width + x + dx - extent.left] =
+            12 - 2 * Math.hypot(dx, dy);
+        }
+      }
+      await writeJson(join(root, files.rawCanopy, 'canopy.json'), extent);
+      await writeFile(join(root, files.rawCanopy, 'canopy.bin.gz'), gzipSync(canopy));
+      await mergeContent.run(local);
+      const heights = new Map<string, number | undefined>();
+      const trees: LngLat[] = [];
+      for await (const { geometry, properties } of readFeatures(join(root, files.merged))) {
+        const { id, height, height_mapped } = properties as AtlasFeature['properties'];
+        if (id.startsWith('canopy:')) trees.push((geometry as Point).coordinates as LngLat);
+        heights.set(id, height);
+        expect(height_mapped).toBeUndefined();
+      }
+      expect(heights.get('osm:way/900')).toBe(9);
+      expect(heights.get('osm:way/104')).toBe(12);
+      expect(trees).toEqual([[expect.closeTo(0.0056, 4), expect.closeTo(0.0051, 4)]]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('classifies features into layers and drops unmapped ones', () => {
     const summary = features
       .map((f) => [f.properties.id, f.properties.class, f.tippecanoe.layer])

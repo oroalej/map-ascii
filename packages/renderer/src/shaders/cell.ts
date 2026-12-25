@@ -18,7 +18,7 @@ import {
   pavingOverrideDepth,
 } from '../classes';
 import { ROOF_HALF, ROOF_REACH, RoofBit } from '../glyphs/roofs';
-import { CROWN_MASS, ROAD_AREA_ZOOM } from '../glyphs/select';
+import { ROAD_AREA_ZOOM } from '../glyphs/select';
 import { cellHashGlsl } from './hash';
 import { vegetationGlsl } from './vegetation';
 import { BED_RISE_M, BROOK_GRAVEL, RiverPart } from '../life/river-look';
@@ -35,7 +35,7 @@ layout(location = 0) in vec2 a_pos;
 layout(location = 1) in vec4 a_meta; // class, height, flags, variant
 layout(location = 2) in uint a_id;
 layout(location = 3) in float a_ridge; // crowns: reach from the trunk; pitched roofs: half their width
-layout(location = 4) in vec4 a_surface; // crowns: x, y, tier, tree (raster/tree-records.ts); roofs: along, across, ridgeHalf, endScale
+layout(location = 4) in vec4 a_surface; // crowns: x, y, 0, tree (raster/tree-records.ts); roofs: along, across, ridgeHalf, endScale
 
 uniform mat4 u_matrix; // tile units -> cell-grid clip space (affine: the map is flat)
 uniform vec2 u_surfaceScale; // packed roofs: distance meters/step and endScale/step; float surfaces: 1,1
@@ -57,7 +57,7 @@ flat out uint v_id;
 flat out float v_vis;
 out vec4 v_surface;
 flat out int v_crown;
-flat out float v_layer; // crowns: the attribute alpha (glyphs/select.ts crownLayer)
+flat out float v_tint; // crowns: which of glyphs/select.ts CROWN_LIGHT's tints is their tree's
 flat out float v_half; // roofs: ridge to eaves, m
 flat out int v_river; // raster/banks.ts RiverPart
 
@@ -72,13 +72,6 @@ int maskBit(int mask, int cls) { return cls < 32 ? ((mask >> cls) & 1) : 0; }
 void main() {
   int cls = int(a_meta.x + 0.5);
   bool crown = cls == u_crownClass;
-  // A crown's masses dissolve in with zoom; until they start, they cost no more than this.
-  float massFade = clamp((u_zoom - ${float(CROWN_MASS.zoom)}) / ${float(CROWN_MASS.fade)}, 0.0, 1.0);
-  bool mass = crown && a_surface.z > 0.5;
-  if (mass && massFade <= 0.0) {
-    gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-    return;
-  }
   int tree = crown ? int(a_surface.w + 0.5) : 0;
   vec2 dice = vec2(tree >> 2 & 2047, tree >> 13) / vec2(1024.0, 1023.0);
   for (int i = 0; crown && i < ${MOST_TREE_SPECIES}; i++)
@@ -96,7 +89,7 @@ void main() {
     vec2 dir;
     front.x = min(combineWind(front.x, u_windDir, cell, dir), ${float(CROWN_WIND_MAX)});
     float cellsPerUnit = length(u_matrix[0].xy * u_grid * 0.5);
-    vec2 sway = swayOffset(a_ridge * cellsPerUnit, front.x, front.y, u_time, float(gl_VertexID % 13), dir);
+    vec2 sway = swayOffset(a_ridge * cellsPerUnit, front.x, front.y, u_time, float((gl_VertexID + (tree >> 2)) % 13), dir);
     clip.xy += sway / u_grid * 2.0;
   }
   // Taller features win within a tier (a_meta.y is height in meters, 0–255).
@@ -124,15 +117,14 @@ void main() {
   gl_PointSize = 1.0;
   v_meta = a_meta;
   v_id = a_id;
-  v_vis = mass ? vis * massFade : vis;
+  v_vis = vis;
   v_surface = crown ? a_surface : a_surface * vec4(vec3(u_surfaceScale.x), u_surfaceScale.y);
   v_crown = crown ? 1 : 0;
   v_half = a_ridge / ${ROOF_REACH}.0;
   v_river = cls == ${classId('river_bed')} ? ${RiverPart.bed} :
     cls == ${classId('water_river')} ? (a_meta.w > 0.0 ? ${RiverPart.brook} : ${RiverPart.water}) :
     cls == ${classId('water_area')} ? int(a_meta.w + 0.5) : 0;
-  float tier = mass ? a_surface.z : ${float(CROWN_MASS.top)} - floor(${float(CROWN_MASS.top)} * massFade + 0.5);
-  v_layer = crown ? tier + float(4 * (tree & 3)) : 0.0;
+  v_tint = float(tree & 3);
 }
 `;
 
@@ -145,7 +137,7 @@ flat in uint v_id;
 flat in float v_vis;
 in vec4 v_surface;
 flat in int v_crown;
-flat in float v_layer;
+flat in float v_tint;
 flat in float v_half;
 flat in int v_river;
 
@@ -199,10 +191,10 @@ void main() {
     roof = float(${RoofBit.pitched} + (v_surface.x > 0.0 ? ${RoofBit.front} : 0) + int(scale * ${RoofBit.scale}.0 + 0.5));
   }
   o_attr = vec4(v_meta.y / 255.0, v_meta.z / 255.0, v_meta.w / 255.0, roof / 255.0);
-  // Crown cells don't need building flags/roof variants. Carry their local surface and layer.
+  // Crown cells don't need building flags/roof variants. Carry their local surface and tint.
   if (v_crown == 1) {
     o_attr.gb = v_surface.xy * 0.5 + 0.5;
-    o_attr.a = v_layer / 255.0;
+    o_attr.a = v_tint / 255.0;
   }
   if (v_river == ${RiverPart.bed})
     // How much sand is in it, and how far it is from the water.

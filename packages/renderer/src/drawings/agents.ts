@@ -18,7 +18,7 @@ import { PUFF_KINDS, PUFF_STRIDE, sample } from '../life/exhaust';
 import { headwear, whoIs } from '../life/headwear';
 import { flashLit, GLARE } from '../life/lamps';
 import { FIGURE_HEIGHT_M, FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
-import { parasolsOn } from '../life/pointed';
+import { isAloft, parasolsOn } from '../life/pointed';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { FallenBranch } from '../life/branches';
 import { FLOOD, floodUniforms } from '../life/flood';
@@ -41,6 +41,7 @@ import { lifeRaster } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import { LETTERS } from '../shaders/ascii';
 import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
+import { seenAt } from '../tilt';
 import { coatOf, type Fowl } from '../touch/brood';
 import { blackoutUniforms } from './blackout';
 import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from './boom';
@@ -116,12 +117,6 @@ import { deepIn, wades, WADING, Wash, type Ripple } from './wading';
 
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
-/**
- * Whether an agent is over the trees and everybody: a bird or a kite. A chicken keeps to the ground,
- * and a kite in someone's hand is down there with them.
- */
-export const isAloft = ({ kind, fowl, kite }: VisibleAgent) =>
-  kind === 'bird' && !fowl && !kite?.held;
 /**
  * Numbers an instance: its place (2), its stamp (4), its three paints and its flags, and its place on
  * the tray (2) and what of it is hidden (glide.ts).
@@ -2571,7 +2566,8 @@ function layOut(
     owner = -1;
     for (const touch of frame.touches ?? []) {
       if (!touch.draw || (touch.layer === 'over') !== over) continue;
-      const [x, y] = pxOf(...touch.at);
+      const foot = pxOf(...touch.at);
+      const [x, y] = seenAt(frame.tilt, foot, touch.high);
       const on = LAID[touch.layer];
       const at = (across: number, down: number) =>
         [x + across * box[0], y + down * box[1]] as const;

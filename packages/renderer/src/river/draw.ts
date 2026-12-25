@@ -337,10 +337,10 @@ export function drawRiver(
   }
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-  // Not over the crowns, which are drawn with the ground.
+  // Not over the crowns, which are drawn with the ground, nor over a building that leans.
   gl.enable(gl.STENCIL_TEST);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-  gl.stencilFunc(gl.EQUAL, 0, Marked.trees);
+  gl.stencilFunc(gl.EQUAL, 0, Marked.trees | Marked.leans);
   const lit = { u_banks: held.banks.texture, u_glow: held.glow.texture, u_slots: slots };
   if (gleam) {
     gl.enable(gl.SCISSOR_TEST);

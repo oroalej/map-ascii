@@ -85,7 +85,14 @@ ${walledGlsl}
 // How far into the middle of a light that is so wide, 0-1.
 float inside(float off, float wide) { return max(1.0 - off * off / (wide * wide), 0.0); }
 void main() {
-  vec2 at = middle(), off = (at - v_lamp.xy) / u_perMeter;
+  vec2 at = middle();
+  if (u_tilt.z > 0.0) {
+    // Of a building that leans over, its wall is lit, as high up as they shine.
+    Seen seen = seenIn(ivec2(gl_FragCoord.xy));
+    if (seen.raised > raisedOf(${float(HEADLIGHTS.high)})) discard;
+    at -= vec2(seen.by) * u_box;
+  }
+  vec2 off = (at - v_lamp.xy) / u_perMeter;
   float ahead = dot(off, v_lamp.zw), side = dot(off, vec2(-v_lamp.w, v_lamp.z)), far = max(length(off), 0.001);
   float glow = v_fog.z * inside(length(vec2(ahead + v_fog.w + 0.6, side)), ${float(HEADLIGHTS.tail.far)}) * step(ahead, 0.4 - v_fog.w);
   float light = 0.0, fog = 0.0, made = ${float(MADE.ground)};

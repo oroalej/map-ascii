@@ -13,7 +13,7 @@ import { floodUniforms } from '../life/flood';
 import { Streaks, STREAK, STREAK_PARTS, STREAK_STRIDE, type StreakView } from '../life/streaks';
 import { optionalProgram } from '../optional-programs';
 import { streakFragment, streakVertex } from '../shaders/drawings/streaks';
-import { Marked, type Drawing, type DrawingFrame } from './frame';
+import { OFF_GROUND, type Drawing, type DrawingFrame } from './frame';
 import { shelterUniforms } from './shelter';
 import { placeUniforms } from './streets';
 
@@ -99,7 +99,7 @@ export const drawStreaks: Drawing = (gl, programs, targets, frame) => {
   );
   // Crowns are over them, and what stands in the street.
   gl.enable(gl.STENCIL_TEST);
-  gl.stencilFunc(gl.EQUAL, 0, Marked.trees | Marked.stands);
+  gl.stencilFunc(gl.EQUAL, 0, OFF_GROUND);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
   gl.clearBufferfv(gl.DEPTH, 0, [1]);
   gl.enable(gl.DEPTH_TEST);

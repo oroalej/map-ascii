@@ -16,6 +16,7 @@ import { lampGlow } from '../trees';
 import { grows } from './clouds';
 import { drawingUniforms, Marked, type Drawing, type DrawingFrame } from './frame';
 import { slabPaints, SLABS } from './roofs';
+import { tiltUniforms } from './tilt';
 
 /** From where on a character is too much ground for the light on it, to where there is none: m. */
 const FAR = [3.4, 6.4] as const;
@@ -100,6 +101,7 @@ export const drawGold: Drawing = (gl, programs, targets, frame) => {
     info,
     {
       ...drawingUniforms(targets, frame),
+      ...tiltUniforms(targets, frame),
       u_picks: frame.picks,
       u_baseClass: under.classTex,
       u_baseAttr: under.attrTex,

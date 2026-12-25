@@ -402,9 +402,7 @@ float castsAt(ivec2 q) {
   q = clamp(q, ivec2(0), textureSize(u_class, 0) - 1);
   int k = u_kind[classAt(q)];
   bool standing = ${STANDING_KINDS.map((kind) => `k == ${kind}`).join(' || ')};
-  if (!standing) return 0.0;
-  vec4 attr = texelFetch(u_attr, q, 0);
-  return k == ${kindCodes.foliage} ? crownCastHeight(attr.r * 255.0, attr.a) : attr.r * 255.0;
+  return standing ? texelFetch(u_attr, q, 0).r * 255.0 : 0.0;
 }
 
 // How much of the cell is in shadow, 0–1 (glyphs/select.ts shadowAmount): three rays toward the
@@ -613,7 +611,7 @@ void main() {
       // Crown lighting is applied across its rounded surface in the glyph pass.
       bool rim = false;
       for (int i = 0; i < 4; i++) rim = rim || classAt(p + sideStep(i)) != cls;
-      v = foliageVariant(w, u_time, front.x, rim, attr.gb * 2.0 - 1.0, int(attr.a * 255.0 + 0.5) & 3, sunDir());
+      v = foliageVariant(w, u_time, front.x, rim, attr.gb * 2.0 - 1.0, sunDir());
       tone = crownIsDry(unpackId(id)) ? ${Tone.dry} : ${Tone.none};
     }
     if (kind != ${kindCodes.road} && kind != ${kindCodes.water} && kind != ${kindCodes.building})

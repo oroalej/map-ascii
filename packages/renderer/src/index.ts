@@ -1,5 +1,7 @@
 import { CursorEffects, cursorWindOf } from './life/cursor-effects';
 import { asciiBox, asciiGrid, asciiPass } from './ascii';
+import { seenAt, tiltOf, type TiltChoice } from './tilt';
+import type { TiltRead } from './tilt-read';
 import { coarseView, sceneGrid, sceneTarget, sceneView, type SceneTarget } from './scene';
 export type { EmojiCue } from './life/emoji';
 import {
@@ -36,6 +38,7 @@ import type {
   CameraState,
   RuntimeCityLife,
   ClimateConfig,
+  FacadeLook,
   RuntimeDialogueCatalog,
   ProcessionRoute,
   MountainRain,
@@ -375,6 +378,7 @@ export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
 export type { AtlasProfile } from './profile';
 export type { QualityChoice, QualityState } from './quality';
+export type { TiltChoice } from './tilt';
 export type { ShaderTiming } from './gpu-context';
 export type { WindChoice } from './life/wind';
 /** The rain on the map: the city's own showers (`live`), none, or one kind that goes on and on. */
@@ -459,6 +463,8 @@ export type AtlasOptions = {
   stepPace?: boolean;
   /** Drawing quality, independent of simulation and view state. Default: Auto. */
   quality?: QualityChoice;
+  /** How far buildings and tall trees lean away from the middle of the screen, in percent. Default: 0. */
+  tilt?: TiltChoice | undefined;
   /** Where Auto begins, usually the tier from this device's last `qualitychange`. Default: 0. */
   qualityTier?: number | undefined;
   /**
@@ -528,6 +534,8 @@ export type AtlasOptions = {
   traffic?: TrafficMix;
   /** The city's winds by season (its pack's `climate`); default: a breeze from the east. */
   climate?: ClimateConfig;
+  /** What some buildings' walls look like (its pack's `facades`), once the map is tilted. */
+  facades?: readonly FacadeLook[];
   /**
    * Fetches where rainwater runs down its streets (`<slug>.runoff.json`), asked for once it rains
    * hard; without it, rain only makes puddles.
@@ -701,6 +709,8 @@ export type Atlas = {
   getLabelObstacles(): readonly { left: number; top: number; width: number; height: number }[];
   setQuality(choice: QualityChoice): void;
   getQuality(): QualityChoice;
+  /** Lean buildings and tall trees away from the middle of the screen (SPEC.md §3 "Tilt"). */
+  setTilt(choice: TiltChoice): void;
   /** Move the camera, or fly there with `animate`. */
   setCamera(partial: Partial<CameraState>, opts?: { animate?: boolean } & FlyOptions): void;
   /** Fly to a camera (SPEC.md §3): zoom out, travel, zoom in. Any input cancels it. */
@@ -1173,6 +1183,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   );
   let speechEnabled = options.speech ?? true;
   let emojiEnabled = options.emoji ?? true;
+  let tilt: TiltChoice = options.tilt ?? 0;
   let flashlightOn = options.flashlight ?? true;
   let speechPoints: readonly (readonly [number, number])[] = [];
   const cueReads = new CueReadback();
@@ -1342,7 +1353,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const banked = options.climate?.trees?.banks;
   if (banked) source.setBamboo(banked.share);
 
-  const names = new AtlasLabels();
+  const names = new AtlasLabels((v) =>
+    tiltRead?.nameLift(tiltOf(tilt, v), (id) => source.feature(id)),
+  );
   let labelsForReport: TileLabel[] | undefined;
   let labelVisibilityDirty = false;
 
@@ -1763,12 +1776,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let poked: { id: number; point: readonly [number, number]; at: number } | undefined;
   /** By what they are known again: some, such as a chicken or a child with a kite, by their looks. */
   const pokedAs = ({ inspectionId, drawSeed }: VisibleAgent) => inspectionId ?? drawSeed;
-  /** Where a place is in the picture on screen, CSS px. */
-  const onScreen = (at: readonly [number, number]) =>
-    viewportFor(drawnCamera ?? camera, drawnCamera ? drawnSize : cssSize()).project([...at]) as [
-      number,
-      number,
-    ];
+  /** Where a place, or what counts as so high over it (tilt.ts `raisedOf`), is seen in the picture on screen, CSS px. */
+  const onScreen = (at: readonly [number, number], high?: number) => {
+    const shown = drawnCamera ?? camera,
+      size = drawnCamera ? drawnSize : cssSize();
+    const foot = viewportFor(shown, size).project([...at]) as [number, number];
+    return seenAt(tiltOf(tilt, { camera: shown, dpr: 1, ...size }), foot, high);
+  };
   /** Close to that click, or to where they are by now: they or the camera may have moved on. */
   const poking = (point: readonly [number, number], at: number) => {
     if (!poked || at - poked.at >= POKE.againMs) return false;
@@ -2522,6 +2536,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         toCell: placement.toCell,
         carried: carried?.id,
         size: cssSize(),
+        hidden: tiltRead?.hidden,
         labelsCover: (point) =>
           labelCovers(
             targets!,
@@ -2547,8 +2562,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const over = [...touching, ...(sights?.touches ?? [])].filter(({ bubble }) => bubble);
     if (!over.length && !along && !touchMoods.length) return;
     const next: EmojiInView[] = [];
-    const add = (cue: EmojiCue, at: readonly [number, number], up = 1, sign = false) => {
-      const [x, y] = onScreen(at);
+    const add = (
+      cue: EmojiCue,
+      at: readonly [number, number],
+      { up = 1, sign, high: raised }: { up?: number; sign?: boolean; high?: number } = {},
+    ) => {
+      const [x, y] = onScreen(at, raised);
       const high = up * asciiBox(camera.zoom, 1)[1];
       // What a sign stands over is to be seen, whichever side of it there is room.
       const under = sign && { under: Math.round(2 * high) };
@@ -2557,13 +2576,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const near = camera.zoom >= EMOJI_ZOOM,
       signs = camera.zoom >= SIGN_ZOOM;
     if (emojiEnabled && !inPast() && drawnCamera) {
-      for (const { id, at, age, bubble } of over) {
+      for (const { id, at, age, bubble, high } of over) {
         const { subject = 'person', mood, from, to, up, sign, afar, wordless, says } = bubble!;
         if (age < from || age >= to || !(near || afar || (sign && signs))) continue;
         // From farther out only the emoji can be read.
         const line = near && says && moments.dialogue?.find((of) => of.profile === says);
         const words = line ? { says: line.id } : (wordless || says) && { wordless: true as const };
-        add({ id: `touch/${id}`, subject, mood, ...words }, at, up, sign);
+        add({ id: `touch/${id}`, subject, mood, ...words }, at, { up, sign, high });
       }
       if (along && near) add(moodOf(along, along.emoji!), [along.lng, along.lat]);
     }
@@ -3564,7 +3583,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const picker = new Picker(
     readback,
     () => targetsGeneration,
-    ({ point, click, index: hit, camera: at, size }: PickResult) => {
+    ({ point, foot, click, index: hit, camera: at, size }: PickResult) => {
       // A feature that isn't interactive counts as a miss: no highlight, and no feature reported.
       const picked = click && tapFollowed ? undefined : source.feature(hit);
       const found = picked?.parentId ? source.featureById(picked.parentId) : picked;
@@ -3574,7 +3593,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (!click && pointerOver) mouseIndex = hit;
       if (click) {
         tapFactual = !!feature;
-        const [lng, lat] = viewportFor(at, size).unproject([...point]) as [number, number];
+        const [lng, lat] = viewportFor(at, size).unproject([...foot]) as [number, number];
         emit('click', { featureId, feature, point, lngLat: [lng, lat] });
       } else if (pointerOver && index !== hoverIndex) {
         hoverIndex = index;
@@ -3654,6 +3673,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
   /** The ASCII drawings over the ground's characters (drawings.ts). */
   let drawings: typeof DrawingsModule | undefined;
+  /** What each character shows, once buildings have leaned. */
+  let tiltRead: TiltRead | undefined;
+  type Seen = ReturnType<TiltRead['at']>;
+  /** Names move with their roofs, and are placed with the cells. */
+  const placeNames = () => {
+    cellsFor = null;
+    cellDirty = drawDirty = true;
+  };
+  /** Where what is seen at a point of the canvas stands: with nothing that leans, there. */
+  const footOf = (point: readonly [number, number]) => tiltRead?.at(point)?.foot ?? point;
   /** What answers a click on the map itself (touch.ts), and what of it is under way. */
   let touch: typeof TouchModule | undefined;
   let touches: Touches | undefined;
@@ -4446,8 +4475,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           now,
           camera.zoom,
         );
-      // Tree crowns go over the cells, and sway every frame while the wind blows through them.
+      // Tree crowns go over the cells, and sway every frame while the wind blows through them. Once
+      // trees draw themselves, these only say what is under one: they stand still over their trunks.
+      const hidden = still?.crowned === false;
       const swaying =
+        !hidden &&
         knobs.crownSway &&
         !reducedMotion &&
         (wind.strength > 0 || !!cursor) &&
@@ -4468,8 +4500,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             placement!,
             crownTiles,
             time,
-            wind,
-            knobs.crownSway ? cursor : undefined,
+            hidden ? { ...wind, strength: 0 } : wind,
+            knobs.crownSway && !hidden ? cursor : undefined,
             surfaces?.bareTrees(species(), nature),
           ),
         );
@@ -4762,6 +4794,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               );
             folklorePass(gl, programs, themeRes, whole, folkloreQuads, focus, time, reducedMotion);
           }
+          // Straighten the cells' crowns, which have swayed until now.
+          if (!crowns && !hidden) cursorCrownDirty = true;
           still = {
             at: now,
             scene,
@@ -4834,6 +4868,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               figures: folkloreQuads,
             },
             species: species(),
+            tilt: tiltOf(tilt, v),
+            facades: options.facades,
+            indexOf: source.indexOf.bind(source),
             time: reducedMotion ? 0 : time,
             flooded: flooding() && waters!.depth,
             focused: isFocused(focus),
@@ -4864,7 +4901,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           ...(drawn && {
             awake: drawn.awake,
             drawMud: (at) => mud?.draw(gl, programs!, { ...drawn, ...at }, sharedTime()),
-            drawGround: (at) => drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at }),
+            drawGround: (at) => {
+              drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at });
+              if (drawn.tilt) tiltRead ??= new drawings!.TiltRead();
+              const before = tiltRead?.leans;
+              tiltRead?.drew(programs!, at, v, drawn.tilt, speechGeometry);
+              // Names move once their roofs have.
+              if (tiltRead?.leans !== before) placeNames();
+            },
             shadeGround: (at, ground, shake) =>
               drawings!.shadeGround(gl, programs!, targets!, { ...drawn, ...at }, ground, shake),
             drawWet: (at) => drawings!.drawWet(gl, programs!, targets!, { ...drawn, ...at }),
@@ -4872,7 +4916,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               drawRiver: (at) => water!.draw(gl, programs!, targets!, { ...drawn, ...at }),
             }),
             drawMoving: (at) => {
-              const all = { ...drawn, ...at };
+              const all = drawings!.leaning(programs!, { ...drawn, ...at });
               mountain?.drawUnder(gl, programs!, targets!, all, now);
               drawings!.drawMoving(gl, programs!, targets!, all);
               drawings!.tellSplashes(lifeAgents, now, {
@@ -4970,12 +5014,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cellWidth: cellDev().w,
         cellHeight: cellDev().h,
       },
+      footOf,
       camera: { ...(drawnCamera ?? camera) },
       size: drawnCamera ? drawnSize : cssSize(),
       generation: targetsGeneration,
     });
     if (readyMs !== null && !host.started && mapSettled(now)) scheduleHost();
     readClasses(now);
+    tiltRead?.read(gl, programs, readback, now);
     lookInView(now);
     // Deliver reads after drawing and issuing prioritized picks/class queries so a slow
     // frame cannot consume freshly confirmed speech before it is published.
@@ -5008,8 +5054,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             agents: lifeAgents,
             holds: handsOn(),
             folklore: folkloreQuads,
+            hidden: tiltRead?.hidden,
+            // Nothing on the ground is to be pointed at where a building leans over it.
             thing: (point) =>
-              sights?.labelAt(groundAt(point), characterMeters(camera)) ?? waterNamed(point),
+              tiltRead?.at(point)?.built
+                ? undefined
+                : (sights?.labelAt(groundAt(point), characterMeters(camera)) ?? waterNamed(point)),
             labelsCover: (point) =>
               labelsCoverPoint(targets!, point, dpr, {
                 shiftX: labelGrid.shiftX,
@@ -5043,6 +5093,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     morph = undefined;
     bloomTarget = undefined;
     lastGlyphPass = undefined;
+    tiltRead = undefined;
     cancelHostTurn();
     if (!host.started) host.clearTiles();
     lastCloudAt = performance.now();
@@ -5152,6 +5203,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cellWidth: view().labelDev.w,
       cellHeight: view().labelDev.h,
     });
+  /** Whether a name is over what stands in the street at a point, or a building that leans. */
+  const covered = (point: readonly [number, number]) =>
+    labelOver(point) || tiltRead?.at(point)?.built;
   /** Who is where in the picture on screen, for a click or a hold. */
   const shownFrame = (): TapCaptureFrame | undefined => {
     const target = targets,
@@ -5181,6 +5235,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       generation: drawnLife.generation,
       frame: drawnLife.tapFrame,
       folklore: folkloreQuads,
+      hidden: tiltRead?.hidden,
       labelsCover: labelOver,
     };
   };
@@ -5207,7 +5262,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     pointerType: string,
   ): LampFixture | undefined => {
     if (!power || !touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return;
-    if (!targets || flight || lost || inPast() || labelOver(point)) return;
+    if (!targets || flight || lost || inPast() || covered(point)) return;
     // As far as its head reaches and a little further: a finger is not as sure as a mouse. From far
     // out that would be most of the street and the houses along it.
     const [wide, tall] = asciiBox(camera.zoom, dpr),
@@ -5222,7 +5277,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The traffic light a click there is for, unless a streetlight is nearer. */
   const signalAt = (point: readonly [number, number], pointerType: string) => {
     if (!touch || !placement || !lifeActive() || camera.zoom < touch.TOUCH_ZOOM) return;
-    if (!targets || flight || lost || labelOver(point)) return;
+    if (!targets || flight || lost || covered(point)) return;
     const shown = viewportFor(drawnCamera ?? camera, drawnCamera ? drawnSize : cssSize());
     const [wide, tall] = asciiBox(camera.zoom, dpr);
     const sight = {
@@ -5339,7 +5394,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
 
   /** The picture round a place, to be read back from these cells (touch/ground.ts). */
-  const groundFrame = (at: readonly [number, number], cells: CellTargets): GroundFrame => {
+  const groundFrame = (
+    at: readonly [number, number],
+    cells: GroundFrame['targets'],
+  ): GroundFrame => {
     const perPx = metersPerCssPx(camera) / dpr;
     return {
       targets: cells,
@@ -5399,7 +5457,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     at: readonly [number, number],
     target: CellTargets,
     done: Parameters<typeof TouchModule.readGround>[3],
-  ) => touch!.readGround(readback, at, groundFrame(at, target), done);
+    seen?: Seen,
+  ) => {
+    // Where no leaves are seen, the crown that the cells have there leans elsewhere, or behind a house.
+    const bare = seen && (seen.built || !seen.leaves);
+    touch!.readGround(readback, at, groundFrame(at, bare ? { sub: target.subBase } : target), done);
+  };
   /** A part of a landmark opens the landmark's facts, as it does for the picker. */
   const factual = (feature: FeatureInfo) =>
     interactive((feature.parentId && source.featureById(feature.parentId)) || feature);
@@ -5422,7 +5485,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
 
   /**
    * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back, or the
-   * light it is for. False where nothing can be read, and the tap is only the simulation's.
+   * light it is for, at what was `seen` there. False where nothing can be read, and the
+   * tap is only the simulation's.
    */
   const tapGround = (
     tap: Parameters<TapQueue['add']>[0],
@@ -5430,6 +5494,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     standing: () => boolean,
     lamp: LampFixture | undefined,
     light: ReturnType<typeof signalAt>,
+    seen?: Seen,
   ): boolean => {
     if (!touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return false;
     readTapped(tap.at, target, (ground, feature) => {
@@ -5491,7 +5556,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         taps.add(tap);
         return;
       }
-      touches!.add(reaction.touches, at);
+      touches!.add(
+        reaction.touches.map((one) => (one.layer === 'over' ? { ...one, high: seen?.high } : one)),
+        at,
+      );
       if (ground.kind === 'crown') fireflies?.scatter({ at: tap.at, radius: 2 }, at);
       drawDirty = true;
       const answer = () => emit('interact', { ...reaction.reply, lng, lat });
@@ -5567,8 +5635,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         drawnLife.tapFrame !== undefined;
       const target = targets;
       const source = drawnLife;
-      // Where the tap lands on the map as drawn, even while a newer camera waits to draw.
-      const at = groundAt(point);
+      // Where the tap lands on the map as drawn, even while a newer camera waits to draw: on the ground
+      // seen there, or where the building seen there stands.
+      const ground = groundAt(point),
+        seen = tiltRead?.at(point),
+        at = groundAt(seen?.foot ?? point);
       const epoch = tapEpoch;
       const geometry = speechGeometry;
       const capturedCamera = camera;
@@ -5583,7 +5654,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const falls = splashFalls([at[0], at[1]]);
       wildlife?.poke(at);
       fields?.poke(at);
-      if (!reducedMotion) mistTrail?.clearing(at, performance.now(), camera.zoom);
+      if (!reducedMotion) mistTrail?.clearing(ground, performance.now(), camera.zoom);
       picker.click(point);
       // No fish leap where it comes down.
       if (falls) return;
@@ -5644,7 +5715,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             const lit = tap.crowd || tap.folklore ? undefined : light;
             // What is drawn there says whether it is the light's.
             const open = { ...tap, signal: undefined };
-            if ((placed && !lit) || !tapGround(open, target, standing, lamp, lit)) taps.add(tap);
+            if ((placed && !lit) || !tapGround(open, target, standing, lamp, lit, seen))
+              taps.add(tap);
             return;
           }
           if (agent.fowl) {
@@ -5658,7 +5730,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             startRide(agent);
           }
           // The simulation goes by its own list.
-          taps.add({ ...tap, agent: who! < missing ? who : who! + 1 }, { agent });
+          taps.add({ ...tap, at: ground, agent: who! < missing ? who : who! + 1 }, { agent });
         },
       );
       if (!reading) rideHeldUntil = 0;
@@ -5697,6 +5769,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       quality.setChoice(choice);
     },
     getQuality: () => quality.choice,
+    setTilt(choice) {
+      if (tilt === choice) return;
+      tilt = choice;
+      placeNames();
+    },
     setCamera(partial, opts) {
       if (opts?.animate) {
         flyTo(partial, opts);

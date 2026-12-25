@@ -12,6 +12,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useFlashlightStore } from '@/state/flashlight';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
+import { useTiltStore } from '@/state/tilt';
 import { useUiStore } from '@/state/ui';
 import { AtlasCanvas } from './AtlasCanvas';
 import { eventFixtures } from './procession-fixtures.test-utils';
@@ -162,6 +163,7 @@ it.each([
       setSilt: vi.fn(),
       destroy: vi.fn(),
       setQuality: vi.fn(),
+      setTilt: vi.fn(),
       setSpeech: vi.fn(),
       setFlashlight: vi.fn(),
       setLife: vi.fn(),
@@ -173,11 +175,12 @@ it.each([
     let detachUrlSync: (() => void) | undefined;
     if (mode === 'zoom-floor') {
       vi.useFakeTimers();
-      window.history.replaceState(null, '', '/fixture?z=10&month=5');
+      window.history.replaceState(null, '', '/fixture?z=10&month=5&tilt=30');
       detachUrlSync = attachUrlSync();
     }
     window.localStorage.setItem('atlas.quality.tier', '2');
     window.localStorage.setItem('atlas.flashlight', 'false');
+    window.localStorage.setItem('atlas.tilt', '15');
     const container = document.createElement('div'),
       root = createRoot(container);
     document.body.append(container);
@@ -206,11 +209,17 @@ it.each([
         tilesVersion: '1234abcd',
         qualityTier: 2,
         flashlight: false,
+        // A link's tilt goes before the remembered one.
+        tilt: mode === 'zoom-floor' ? 30 : 15,
       });
       expect(mock.createAtlas).toHaveBeenCalledTimes(1);
       act(() => useFlashlightStore.setState({ enabled: true }));
       expect(atlas.setFlashlight.mock.calls).toEqual([[true]]);
       expect(window.localStorage.getItem('atlas.flashlight')).toBe('true');
+      if (mode === 'late') {
+        act(() => useTiltStore.setState({ choice: 0 }));
+        expect(atlas.setTilt.mock.calls).toEqual([[0]]);
+      }
       const element = container.querySelector('canvas')!;
       expect(element.dataset.detail).toBeUndefined();
       handlers.get('detailready')!();
@@ -235,6 +244,8 @@ it.each([
         });
         expect(new URLSearchParams(window.location.search).get('z')).toBe('15');
         expect(new URLSearchParams(window.location.search).get('month')).toBe('5');
+        expect(new URLSearchParams(window.location.search).get('tilt')).toBe('30');
+        expect(window.localStorage.getItem('atlas.tilt')).toBe('15');
       }
       if (mode === 'pointer') {
         const { interactive } = mock.createAtlas.mock.calls[0]![1] as {

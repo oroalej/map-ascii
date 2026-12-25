@@ -98,9 +98,10 @@ it('decodes inline Life and dialogue before the canvas, the server menu and HUD 
   };
   const render = (runtimeGzip: string) =>
     renderToString(createElement(CityAtlas, { ...props, runtimeGzip }));
-  render(encodeInlineRuntime({ cityLife, dialogue }));
+  const facades = [{ building: 'osm:way/1', sign: 'BANK' }];
+  render(encodeInlineRuntime({ cityLife, dialogue, facades }));
   expect(consumers.canvas).toHaveBeenLastCalledWith(
-    expect.objectContaining({ cityLife, dialogue }),
+    expect.objectContaining({ cityLife, dialogue, facades }),
   );
   expect(consumers.menu).toHaveBeenLastCalledWith(
     expect.objectContaining({ dialogue, seasons: cityLife.seasons, streetWorks: cityLife.works }),

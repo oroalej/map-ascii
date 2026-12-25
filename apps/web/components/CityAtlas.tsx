@@ -122,6 +122,7 @@ export function CityAtlas({
     cityLife,
     dialogue,
     dishes = [],
+    facades,
   } = useMemo(() => decodeInlineRuntime(runtimeGzip), [runtimeGzip]);
   const { landmarks, request, loaded } = useLandmarks(slug);
   const startup = useUiStore((s) => s.startup);
@@ -203,6 +204,7 @@ export function CityAtlas({
         subdivisionLabel={subdivisionLabel}
         traffic={traffic}
         climate={climate}
+        facades={facades}
         timezone={timezone}
         cityLife={cityLife}
         dialogue={dialogue}

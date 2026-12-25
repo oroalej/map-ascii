@@ -56,6 +56,7 @@ import type { TileId } from '../tiles';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { castShelter, shelterUniforms } from './shelter';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
+import { tiltUniforms } from './tilt';
 
 /** What each class is, as open ground. */
 const MADE: readonly (readonly [number, readonly RenderClass[]])[] = [
@@ -308,6 +309,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
       ...poolUniforms(targets, frame),
+      ...tiltUniforms(targets, frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
       u_places: places[stampSize(frame.metersPerPx * frame.box[0])],

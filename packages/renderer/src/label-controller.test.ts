@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as layout from './label-layout';
 import * as grid from './grid';
 import * as candidates from './label-candidates';
-import { AtlasLabels } from './label-controller';
+import { AtlasLabels, type NameLift } from './label-controller';
 import { LabelRank } from './labels';
-import { labelMemory } from './passes';
+import { labelMemory, labelObstacles, labelsCoverPoint } from './passes';
 import type { CellTargets, GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 import type { GridPlacement, View } from './grid';
@@ -37,8 +37,8 @@ const street = (lng: number, length: number, lat = 4): TileLabel => ({
     [lng + length / 2, lat],
   ],
 });
-function fixture(atView = view) {
-  const names = new AtlasLabels();
+function fixture(atView = view, liftIn?: () => NameLift | undefined) {
+  const names = new AtlasLabels(liftIn);
   const gl = {
     bindTexture: vi.fn(),
     pixelStorei: vi.fn(),
@@ -415,5 +415,75 @@ describe('cached atlas labels', () => {
     expect(labelMemory(targets)?.get(1)?.slot).toBe(2);
     expect(draw([incoming, old], 0, 13)[0]).toBe(old);
     expect(labelMemory(targets)?.get(1)?.slot).toBe(3);
+  });
+});
+
+describe('names on roofs that lean', () => {
+  const hall = { ...street(5, 6, 5), text: 'Hall', angle: undefined, run: undefined };
+  const elm = { ...hall, id: 2, text: 'Elm', lng: 5, lat: 1 };
+  /** The hall's roof is so far out of its place, canvas px; nothing else has one. */
+  const tilted = (...lift: [number, number]) => {
+    const now = { lift: lift as readonly [number, number] | undefined };
+    const at = placement();
+    const f = fixture(view, () => {
+      const { lift } = now;
+      return lift && ((id) => (id === hall.id ? lift : undefined));
+    });
+    const { names, targets, gl, theme, programs } = f;
+    const draw = () => names.draw(gl, targets, theme, view, at, programs, 0, 0);
+    names.collect(targets, view, at, [{ labels: [hall, elm], zoom: 16 }]);
+    draw();
+    /** Again, as after a pan. */
+    const readmit = (lift?: [number, number]) => {
+      now.lift = lift;
+      expect(names.readmit(targets, view, at)).toBe(true);
+      return draw();
+    };
+    const boxes = () => labelObstacles(targets, at.grid, view.labelDev, 1);
+    return { ...f, at, readmit, boxes };
+  };
+
+  it('moves the name of a building with its roof, and leaves the others and the pointer to it', () => {
+    const flat = fixture(),
+      { targets, boxes, at } = tilted(21, 38);
+    flat.draw([hall, elm]);
+    const [before, after] = [labelObstacles(flat.targets, at.grid, view.labelDev, 1), boxes()];
+    expect(before).toHaveLength(2);
+    const moved = before.map((box) =>
+      box.top > 40 ? { ...box, left: box.left + 20, top: box.top + 36 } : box,
+    );
+    expect(after).toEqual(moved);
+    const grid = { ...at.grid, cellWidth: view.labelDev.w, cellHeight: view.labelDev.h };
+    for (const { left, top, width, height } of after)
+      expect(labelsCoverPoint(targets, [left + width / 2, top + height / 2], 1, grid)).toBe(true);
+  });
+
+  it('keeps it where it is until its roof is well past the next cell, and puts it back at the end', () => {
+    const { boxes, readmit } = tilted(4, 0);
+    const place = () => boxes().find(({ top }) => top > 40)!.left;
+    const own = place();
+    const seen = (across: number) => {
+      readmit([across, 0]);
+      return place() - own;
+    };
+    expect([5.5, 4.5, 5.9].map(seen)).toEqual([0, 0, 0]);
+    expect([6.1, 4.5, 5.5, 4.1].map(seen)).toEqual([10, 10, 10, 10]);
+    expect([3.9, 5.5].map(seen)).toEqual([0, 0]);
+    expect(seen(20)).toBe(20);
+    readmit();
+    expect(place()).toBe(own);
+  });
+
+  it('drops one whose roof is off the screen', () => {
+    expect(
+      tilted(0, 0)
+        .readmit([0, 0])
+        .map(({ id }) => id),
+    ).toEqual([1, 2]);
+    expect(
+      tilted(0, 0)
+        .readmit([160, 0])
+        .map(({ id }) => id),
+    ).toEqual([2]);
   });
 });

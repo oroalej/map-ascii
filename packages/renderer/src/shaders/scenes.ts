@@ -10,6 +10,7 @@ import { skyNoiseGlsl } from '../life/sky';
 import { asVec3, drawingGlsl } from './drawings';
 import { cloudyGlsl, SHADED } from './drawings/clouds';
 import { cellHashGlsl } from './hash';
+import { leaningGlsl, tiltGlsl } from './tilt';
 
 /** What a draw of it is for. */
 export const Pass = { light: 0, under: 1, over: 2 } as const;
@@ -28,8 +29,10 @@ uniform vec2 u_meterStep;
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${cloudyGlsl}
+${tiltGlsl}${leaningGlsl}
 // Whether a tree is over a character.
 bool covered(ivec2 at) {
+  if (u_tilt.z > 0.0) return seenIn(at).leaves;
   vec2 middle = vec2(at) * u_box - u_offset + 0.5 * u_box;
   int cls = classAt(middle);
   if (${LIFE_OCCLUDERS.map((id) => `cls == ${id}`).join(' || ')}) return true;
@@ -51,9 +54,11 @@ void main() {
   if (glyph < 0 || over != (u_pass == ${Pass.over})) discard;
   // Nobody is half there: they show while their middle does.
   ivec2 heart = at + ivec2(texelFetch(u_hearts, at, 0).rg * 255.0 + 0.5) - ${MIDDLE};
-  if (!over && covered(heart)) discard;
+  if (!over && (covered(heart) || ((rule & ${On.roofs}) == 0 && behindHouse(heart, 0.0)))) discard;
   int grounds = rule & ${On.roofs | On.land | On.water};
-  if (grounds != 0 && (grounds & u_grounds[classAt(middle())]) == 0) discard;
+  vec2 foot = middle();
+  if (u_tilt.z > 0.0) foot -= vec2(seenIn(at).by) * u_box;
+  if (grounds != 0 && (grounds & u_grounds[classAt(foot)]) == 0) discard;
   vec3 color = mark.rgb;
   if ((rule & ${On.lit}) == 0) {
     color = min(color * mix(0.74, 1.0, u_daylight) * mix(0.35, 1.0, light.a) + color * light.rgb, vec3(1.0));

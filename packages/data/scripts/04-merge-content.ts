@@ -9,6 +9,9 @@ import turfCentroid from '@turf/centroid';
 import type { Geography } from './02-convert';
 import type { AtlasFeature } from './03-normalize';
 import { placeArt } from './lib/art';
+import { applyBuildingHeights, curatedHeights, readBuildingHeights } from './lib/building-heights';
+import { canopyFeatures } from './lib/canopy';
+import { fetchCanopy } from './lib/canopy-fetch';
 import { planParts } from './lib/plan';
 import { enrichRoofs } from './lib/roofs';
 import { landcoverFeatures, applyLandcoverTreeOverrides } from './lib/landcover';
@@ -19,6 +22,7 @@ import { openBuildingFeatures } from './lib/open-buildings';
 import type { OpenBuildings } from './lib/open-buildings-fetch';
 import { mergeTraffic } from './lib/traffic';
 import { applyRoadExclusions } from './lib/streets';
+import { detailBounds } from './lib/geo';
 import { readFeatures, readJson, writeFeatures, writeJson } from './lib/io';
 import { files, type Step } from './step';
 import { writeDetailLayouts } from './lib/detail-layout';
@@ -266,7 +270,8 @@ export const step: Step = {
       features.push(f as AtlasFeature);
     }
     features = applyRoadExclusions(features, city.streets?.exclusions);
-    const { regionBounds } = await readJson<Geography>(join(buildDir, files.geography));
+    const { bounds, regionBounds } = await readJson<Geography>(join(buildDir, files.geography));
+    const detailBbox = detailBounds(city, bounds, regionBounds);
     const territory = Territory.parse(await readJson(join(buildDir, files.territory)));
     const subdivisions = SubdivisionAreas.parse(await readJson(join(buildDir, files.subdivisions)));
     const cameraProblems = checkTourCameras(content.tours, territory);
@@ -305,7 +310,11 @@ export const step: Step = {
     for (const warning of [...warnings, ...landcover.warnings, ...detail.warnings]) {
       console.warn(`  warning: ${warning}`);
     }
-    // Last, so every mapped or curated feature has already taken its ground.
+    // The ground that a season's installations need free.
+    const seasonal = (city.life?.seasons ?? []).flatMap((s) =>
+      (s.grounds ?? []).map((g) => g.ring),
+    );
+    // Late, so every mapped or curated feature has already taken its ground.
     if (city.open_buildings) {
       const { buildings } = await readJson<OpenBuildings>(
         join(rawDir, files.rawOpenBuildings),
@@ -318,10 +327,36 @@ export const step: Step = {
         city.open_buildings,
         territory,
         subdivisions,
-        (city.life?.seasons ?? []).flatMap((s) => (s.grounds ?? []).map((g) => g.ring)),
+        seasonal,
       );
       for (const feature of open.features) cemeteries.features.push(feature);
       console.log(`  open buildings: ${JSON.stringify(open.stats)}`);
+    }
+    // Once every building is on the map: they are what the picture is lined up with.
+    if (city.building_heights) {
+      const { year, mistyped, misread } = city.building_heights;
+      const heights = applyBuildingHeights(
+        cemeteries.features,
+        await readBuildingHeights(detailBbox, year, join(rawDir, files.rawTemporal)),
+        { curated: curatedHeights(content), mistyped, misread },
+      );
+      for (const warning of heights.warnings) console.warn(`  warning: ${warning}`);
+      console.log(`  building heights: ${JSON.stringify(heights.stats)}`);
+    }
+    for (const { properties } of cemeteries.features) delete properties.height_mapped;
+    // Last, so that no trunk stands in a building or on anything mapped.
+    if (city.canopy) {
+      const canopy = canopyFeatures(
+        cemeteries.features,
+        await fetchCanopy(detailBbox, join(rawDir, files.rawCanopy), { offline: true }),
+        city.canopy,
+        // Farther out nothing is mapped that a tree could keep off.
+        { ...territory, regionBounds: detailBbox },
+        subdivisions,
+        seasonal,
+      );
+      for (const feature of canopy.features) cemeteries.features.push(feature);
+      console.log(`  canopy: ${JSON.stringify(canopy.stats)}`);
     }
     const roofs = enrichRoofs(cemeteries.features);
     finalizeDetailSelections(cemeteries.features);

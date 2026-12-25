@@ -16,6 +16,389 @@
     "credit": "Buildings missing from OpenStreetMap: Google Open Buildings (CC BY 4.0) and Microsoft ML Buildings (ODbL), via Overture Maps Foundation (ODbL). Machine-mapped from imagery; undated.",
     "source": "Overture Maps buildings, https://docs.overturemaps.org/attribution/ ; Google Open Buildings v3, https://sites.research.google/open-buildings/ . Google's scores start at 0.65; the 0.7 floor leaves out its least certain detections. The Microsoft shift is the one that keeps the most of a 3,500-footprint sample off OSM's carriageways (2026-12-23); Google's footprints need none."
   },
+  "building_heights": {
+    "year": 2023,
+    "mistyped": ["osm:way/23661875", "osm:way/23671239"],
+    "misread": ["osm:way/23664606", "osm:way/566858333", "open:9cfd03dea201", "open:d1f3c1305738"],
+    "credit": "Building heights: Google Open Buildings 2.5D Temporal (CC BY 4.0), estimated from 2023 satellite pictures.",
+    "source": "Google Research, Open Buildings 2.5D Temporal, https://sites.research.google/gr/open-buildings/temporal . Machine estimates: 1.5 m off on average in its authors' own test, which covered only North America, Europe and Japan, so they may be further off here. A mapped or curated height wins, but for the two mistyped ones: OSM gives 25 storeys to houses of 166 and 23 square meters that the picture shows at 5 and 3.5 m. Misread: Almeda Ancestral House (15 m, but 8.5 to 9.5 m in the pictures of 2017 to 2021), an industrial building of one storey, osm:way/566858333, that reads 26 m from something narrow and tall at its edge (it climbs from 10 to 41 m and drops at once, as beside a mast), and two low buildings that take their height from a tall one beside them, open:9cfd03dea201 from IBM Naga (28.5 m) and open:d1f3c1305738 from an unmapped block (17 m)."
+  },
+  "canopy": {
+    "min_height_m": 4,
+    "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",
+    "source": "High Resolution Canopy Height Maps v2 (CHMv2) by WRI and Meta, https://registry.opendata.aws/dataforgood-fb-forestsv2/ . Over Naga its pictures are from December 2015 to September 2019, so a tree may have been cut or planted since. Kinds are unknown."
+  },
+  "facades": [
+    {
+      "building": "osm:way/23666715",
+      "name": "Naga Metropolitan Cathedral",
+      "color": "#a39c8c",
+      "trim": "#d8d0bc",
+      "material": "stone",
+      "style": "church",
+      "source": {
+        "title": "Naga Cathedral, Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Naga_Cathedral",
+        "note": "Quarried volcanic stone with a dark complexion, twin Doric columns and arched openings. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/606888524",
+      "name": "Our Lady of Peñafrancia Shrine",
+      "color": "#c8553a",
+      "trim": "#f0dcc0",
+      "material": "brick",
+      "style": "church",
+      "source": {
+        "title": "Old Peñafrancia Shrine, The Old Churches",
+        "url": "https://www.theoldchurches.com/?p=1040",
+        "note": "A red brick front of two levels, with four pilasters and three arched entrances. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/23670362",
+      "name": "Peñafrancia Basilica",
+      "color": "#f2efe6",
+      "trim": "#f4d94a",
+      "style": "arcade",
+      "storeys": 2,
+      "source": {
+        "title": "Peñafrancia Basilica, The Old Churches",
+        "url": "https://theoldchurches.com/?p=1028",
+        "note": "\"Color palette of white, canary yellow, and green (for its roof)\", with arches all over. The shades are ours, and so are the two tiers they are drawn in."
+      }
+    },
+    {
+      "building": "osm:relation/2418001",
+      "name": "Holy Rosary Minor Seminary",
+      "color": "#c4694a",
+      "trim": "#e6c9a8",
+      "material": "brick",
+      "style": "arcade",
+      "storeys": 2,
+      "source": {
+        "title": "Holy Rosary Seminary, Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Holy_Rosary_Seminary",
+        "note": "Two storeys of brick; \"Its ground floor facade is a series of brick arches\". The shades are ours."
+      }
+    },
+    {
+      "building": "osm:relation/2418000",
+      "name": "Universidad de Santa Isabel Main Building",
+      "style": "balcony",
+      "storeys": 2,
+      "source": {
+        "title": "Universidad de Santa Isabel, Naga City, Apr 2024, Wikimedia Commons",
+        "url": "https://commons.wikimedia.org/wiki/File:Universidad_de_Santa_Isabel%2C_Naga_City%2C_Apr_2024.jpg",
+        "note": "Photograph of the campus's street front: a long colonial building of two storeys, with a balcony to each window. That it is this building is our reading."
+      }
+    },
+    {
+      "building": "osm:way/23669833",
+      "name": "Villafrancia House",
+      "color": "#a8703f",
+      "trim": "#ffffff",
+      "material": "wood",
+      "style": "house",
+      "storeys": 2,
+      "sign": "VILLAFRANCIA",
+      "source": {
+        "title": "Old Houses in Naga, Planet Naga",
+        "url": "https://planetnaga.wordpress.com/2009/01/05/old-houses-in-naga/",
+        "note": "Photograph: the gable reads VILLAFRANCIA 1927, over wooden walls with white panels. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/23669321",
+      "name": "House beside Villafrancia",
+      "color": "#f2f0e6",
+      "trim": "#ffffff",
+      "material": "wood",
+      "style": "house",
+      "storeys": 2,
+      "source": {
+        "title": "Google Street View",
+        "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=KkpDTrCxoK3ptHz6R3v5og&heading=170&pitch=0",
+        "note": "As in landmarks/house-beside-villafrancia.json: two storeys of white clapboard, with capiz windows."
+      }
+    },
+    {
+      "building": "osm:way/23668511",
+      "name": "Roco Ancestral House",
+      "color": "#6fae7c",
+      "material": "wood",
+      "style": "house",
+      "storeys": 2,
+      "source": {
+        "title": "Old Houses in Naga, Planet Naga",
+        "url": "https://planetnaga.wordpress.com/2009/01/05/old-houses-in-naga/",
+        "note": "\"Made entirely of Wood\". Its photograph shows level wooden siding. Green as in landmarks/roco-ancestral-house.json; the shade is ours."
+      }
+    },
+    {
+      "building": "osm:way/23664606",
+      "name": "Almeda Ancestral House",
+      "color": "#f4f1e8",
+      "trim": "#ffffff",
+      "style": "balcony",
+      "storeys": 2,
+      "source": {
+        "title": "Almeda Ancestral House, YouTube",
+        "url": "https://www.youtube.com/watch?v=YY84keTKygU",
+        "note": "As in landmarks/almeda-ancestral-house.json: a white house with bands along its walls, and a balcony with white balusters."
+      }
+    },
+    {
+      "building": "osm:way/23671546",
+      "name": "Barlin–Dimasalang Corner House",
+      "color": "#6fae7c",
+      "material": "wood",
+      "style": "house",
+      "storeys": 2,
+      "source": {
+        "title": "Google Street View",
+        "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=fQXrxeyzB9AZ--gJ1siDGw&heading=0&pitch=0",
+        "note": "As in landmarks/barlin-dimasalang-corner-house.json: a green wooden house of two storeys. The shade is ours."
+      }
+    },
+    {
+      "building": "osm:way/23668592",
+      "name": "Badiola House",
+      "color": "#f2f0e6",
+      "style": "house",
+      "storeys": 2,
+      "source": {
+        "title": "Google Street View",
+        "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=fQXrxeyzB9AZ--gJ1siDGw&heading=90&pitch=0",
+        "note": "As in landmarks/badiola-house.json: a white old house with windows upstairs."
+      }
+    },
+    {
+      "building": "osm:way/23671359",
+      "name": "Elias Angeles–Dimasalang Corner House",
+      "material": "wood",
+      "style": "house",
+      "storeys": 2,
+      "source": {
+        "title": "Google Street View",
+        "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=NheFEjICzBD66uGHo2RX6w&heading=345&pitch=0",
+        "note": "As in landmarks/elias-angeles-dimasalang-corner-house.json: an old wooden house of two storeys."
+      }
+    },
+    {
+      "building": "osm:way/23674415",
+      "name": "Abella Business Buildings",
+      "color": "#f4f1e8",
+      "trim": "#ffffff",
+      "style": "arcade",
+      "storeys": 2,
+      "source": {
+        "title": "Google Street View",
+        "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=IFwkgHmTPxKSOlV3cRmVZQ&heading=100&pitch=-15",
+        "note": "As in landmarks/abella-business-buildings.json: a white front of two storeys, with arches on the ground floor."
+      }
+    },
+    {
+      "building": "osm:way/175408605",
+      "name": "SM City Naga",
+      "color": "#e8eef6",
+      "trim": "#3f7fe0",
+      "style": "blank",
+      "storeys": 2,
+      "sign": "SM CITY",
+      "source": {
+        "title": "SM City Naga, Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/SM_City_Naga",
+        "note": "Two floors, and a \"combination of blue and white colors for the exterior of the main building\". The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/515672435",
+      "name": "Robinsons Place Naga",
+      "style": "blank",
+      "storeys": 3,
+      "sign": "ROBINSONS",
+      "source": {
+        "title": "Robinsons Place Naga, InterAksyon",
+        "url": "https://interaksyon.philstar.com/lifestyle/2017/08/21/92110/robinsons-place-naga-levels-up-malling-fun-while-honoring-its-bicolano-heritage/",
+        "note": "A mall of three levels."
+      }
+    },
+    {
+      "building": "osm:way/23671040",
+      "name": "Bichara Theatre",
+      "sign": "BICHARA MALL",
+      "source": {
+        "title": "Google Street View",
+        "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=IFwkgHmTPxKSOlV3cRmVZQ&heading=335&pitch=0",
+        "note": "As in landmarks/bichara-theatre.json: its front has a sign of Bichara Mall."
+      }
+    },
+    {
+      "building": "osm:way/619023157",
+      "name": "Bicol Medical Center",
+      "storeys": 8,
+      "sign": "BMC",
+      "source": {
+        "title": "BMC expanding infra, Philippine Information Agency",
+        "url": "https://mirror.pia.gov.ph/features/2023/09/05/bmc-expanding-infra-enhancing-healthcare-services-and-building-a-better-tomorrow",
+        "note": "\"Your 8-storey building\". The page does not say which one; this is the tallest."
+      }
+    },
+    {
+      "building": "osm:way/1202491472",
+      "name": "Uma Hotel + Residences",
+      "sign": "UMA HOTEL",
+      "source": {
+        "title": "Uma Hotel + Residences, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/1202491472",
+        "note": "Its name; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/23671790",
+      "name": "PNB",
+      "style": "block",
+      "storeys": 10,
+      "sign": "PNB",
+      "source": {
+        "title": "PNB, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/23671790",
+        "note": "Its name and its levels. Its windows are ours."
+      }
+    },
+    {
+      "building": "osm:way/23670735",
+      "name": "Naga Land Hotel",
+      "storeys": 4,
+      "sign": "NAGA LAND",
+      "source": {
+        "title": "Naga Land Hotel, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/23670735",
+        "note": "Its name and its levels; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/23661854",
+      "name": "Avenue Plaza Hotel",
+      "sign": "AVENUE PLAZA",
+      "source": {
+        "title": "Avenue Plaza Hotel, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/23661854",
+        "note": "Its name; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/243183217",
+      "name": "Villa Rosita Hotel",
+      "sign": "VILLA ROSITA",
+      "source": {
+        "title": "Villa Rosita Hotel, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/243183217",
+        "note": "Its name; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/839260813",
+      "name": "LCC Mall Sabang",
+      "sign": "LCC MALL",
+      "source": {
+        "title": "LCC Mall Naga, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/23665048",
+        "note": "The name of the mall, of which this is the building; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/1202549804",
+      "name": "LCC Naga CBD 2",
+      "sign": "LCC",
+      "source": {
+        "title": "LCC Naga CBD 2, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/1202549804",
+        "note": "Its name; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/835699893",
+      "name": "Yashano Mall Naga",
+      "sign": "YASHANO MALL",
+      "source": {
+        "title": "Yashano Mall Naga, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/835699893",
+        "note": "Its name; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/605107790",
+      "name": "Metro Gaisano",
+      "sign": "GAISANO",
+      "source": {
+        "title": "Metro Gaisano, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/605107790",
+        "note": "Its name; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/833125840",
+      "name": "WinWin Mall",
+      "sign": "WINWIN MALL",
+      "source": {
+        "title": "WinWin Mall, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/833125840",
+        "note": "Its name; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/1301036062",
+      "name": "Landers Naga",
+      "sign": "LANDERS",
+      "source": {
+        "title": "Landers Naga, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/1301036062",
+        "note": "Its name; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/23674855",
+      "name": "Naga City People's Mall",
+      "sign": "PEOPLES MALL",
+      "source": {
+        "title": "Naga City People's Mall, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/23674855",
+        "note": "Its name; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/23664298",
+      "name": "Puregold",
+      "sign": "PUREGOLD",
+      "source": {
+        "title": "Puregold, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/node/2502669538",
+        "note": "The name of the shop in this building; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/609051149",
+      "name": "IBM Naga",
+      "sign": "IBM",
+      "source": {
+        "title": "IBM Naga, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/609051149",
+        "note": "Its name; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/23673116",
+      "name": "St. John Hospital",
+      "sign": "ST JOHN",
+      "source": {
+        "title": "St. John Hospital, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/23673116",
+        "note": "Its name; its walls go by its class and height."
+      }
+    }
+  ],
   "region": {
     "bbox": [123.1695, 13.602, 123.213, 13.64],
     "include_boundary": true

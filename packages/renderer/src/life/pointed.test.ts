@@ -65,3 +65,23 @@ it('finds whose parasol the pointer is on, however far from their cells', () => 
   // Whoever is right there comes first.
   expect(on(px(5.5, 3.1)).agent).toBe(ann);
 });
+
+it('finds nobody behind a building that leans over them, but whoever flies over it', () => {
+  // Seen from the pointer's own character on: the left half of the screen is a roof.
+  const roof =
+    (to: number) =>
+    ([x]: readonly [number, number]) =>
+      x < to * 4;
+  const shown = frame([2.5, 1.5]);
+  const on = (at: [number, number], to: number, over = {}) =>
+    pointedAgent(px(...at), { ...shown, hidden: roof(to), ...over }).agent;
+  expect(on([5.6, 3.1], 5)).toBe(ann);
+  expect(on([5.6, 3.1], 7)).toBeNull();
+  // From beside the roof, whoever is in the open.
+  expect(on([6.5, 3.5], 5)).toBe(ann);
+  expect(on([6.5, 3.5], 6)).toBe(ben);
+  const bird = { kind: 'bird' } as unknown as VisibleAgent;
+  expect(on([5.6, 3.1], 7, { agents: [bird, ben] })).toBe(bird);
+  for (const down of [{ fowl: {} }, { kite: { pull: 0, held: true } }])
+    expect(on([5.6, 3.1], 7, { agents: [{ ...bird, ...down }, ben] })).toBeNull();
+});
