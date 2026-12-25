@@ -8,7 +8,7 @@ import { hashString } from '../life/random';
 import type { LitScreen } from '../life/streaks';
 import type { WildCue } from '../wildlife/scene';
 import { drawScreens } from './draw';
-import { columnsAt, skipped, slideAt } from './slides';
+import { columnsAt, restsOn, skipped, slideAt } from './slides';
 
 type LngLat = readonly [number, number];
 type Bounds = readonly [west: number, south: number, east: number, north: number];
@@ -26,8 +26,11 @@ const before = ({ at, way }: Pick<LitScreen, 'at' | 'way'>, m: number): [number,
   at[1] - (way[1] * m) / M_PER_DEGREE,
 ];
 
-const inside = ([lng, lat]: LngLat, [west, south, east, north]: Bounds) =>
-  lng > west && lng < east && lat > south && lat < north;
+/** Whether a place is in the view, or at most `by` degrees beside it. */
+const inside = ([lng, lat]: LngLat, [west, south, east, north]: Bounds, by = 0) =>
+  lng > west - by && lng < east + by && lat > south - by && lat < north + by;
+/** So far beside the view their light still reaches into it, degrees. */
+const BESIDE = 1e-3;
 
 export type ScreenScene = {
   /** s, and minutes past midnight in the city. */
@@ -36,20 +39,24 @@ export type ScreenScene = {
   /** Nothing on the map moves. */
   still: boolean;
   unpowered: (at: LngLat) => boolean;
-  /** What is in view, and as far around it as their light reaches. */
+  /** What is in view. */
   view: Bounds;
 };
 /** One in so many of the slides comes with its tune, once somebody is near enough to hear it. */
 const TUNES = 3;
+const NONE: readonly LitScreen[] = [];
+const SILENT: readonly WildCue[] = [];
 /** Where nothing moves a click changes the picture at once: not again within so many s, or it flashes. */
 const REST = 0.6;
 
-type Screen = Omit<LitScreen, 'columns'> & {
+type Screen = LitScreen & {
   id: number;
   hours?: readonly [number, number] | undefined;
   /** How far ahead of the clock it is, s: each its own, and more with every click. */
   ahead: number;
   nth?: number;
+  /** The slide that rests in `columns`, if one does. */
+  rests?: number | undefined;
   /** The slide whose tune came with a click, and when that was, s. */
   heard?: number;
   pressed?: number;
@@ -58,7 +65,7 @@ type Screen = Omit<LitScreen, 'columns'> & {
 export class Screens {
   private readonly screens: Screen[];
   /** What they show now. */
-  lit: readonly LitScreen[] = [];
+  lit = NONE;
   private scene: ScreenScene | undefined;
 
   constructor(looks: readonly ScreenLook[]) {
@@ -73,6 +80,7 @@ export class Screens {
         high: high ?? SCREEN.high,
         hours: hours && [minutesOf(hours[0]), minutesOf(hours[1])],
         ahead: seed % 997,
+        columns: undefined,
       };
     });
   }
@@ -84,28 +92,36 @@ export class Screens {
     return start < end ? minutes >= start && minutes < end : minutes >= start || minutes < end;
   }
 
+  /** Whether the city has any. */
+  get any() {
+    return this.screens.length > 0;
+  }
+
   /** What they show now, and the tunes that start with it; without a scene there are no screens. */
-  step(scene: ScreenScene | undefined): WildCue[] {
+  step(scene: ScreenScene | undefined): readonly WildCue[] {
     this.scene = scene;
-    const cues: WildCue[] = [];
-    if (!scene) {
-      this.lit = [];
-      return cues;
-    }
-    this.lit = this.screens.map((screen) => {
+    this.lit = scene ? this.screens : NONE;
+    if (!scene) return SILENT;
+    let cues: WildCue[] | undefined;
+    for (const screen of this.screens) {
       const on = this.on(screen, scene);
       const seconds = scene.time + screen.ahead;
       const { nth } = slideAt(seconds);
       const next = screen.nth !== undefined && nth === screen.nth + 1;
       if (on && next && nth !== screen.heard && nth % TUNES === 0)
-        cues.push({ kind: 'jingle', id: nth, lng: screen.at[0], lat: screen.at[1] });
+        (cues ??= []).push({ kind: 'jingle', id: nth, lng: screen.at[0], lat: screen.at[1] });
       screen.nth = nth;
-      return {
-        ...screen,
-        columns: on && inside(screen.at, scene.view) ? columnsAt(screen.id, seconds) : undefined,
-      };
-    });
-    return cues;
+      if (!on || !inside(screen.at, scene.view, BESIDE)) {
+        screen.columns = screen.rests = undefined;
+        continue;
+      }
+      // One that only stands there keeps its colors until it fades.
+      const rests = restsOn(screen.id, seconds);
+      if (rests === undefined || rests !== screen.rests)
+        screen.columns = columnsAt(screen.id, seconds);
+      screen.rests = rests;
+    }
+    return cues ?? SILENT;
   }
 
   /** Whether any of them is in the view, for the legend. */

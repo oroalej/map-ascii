@@ -1,0 +1,87 @@
+{
+  "spots": [
+    {
+      "id": "city",
+      "shows": "The whole center: blocks, big roofs and the river from far up",
+      "camera": {
+        "lat": 13.6246,
+        "lng": 123.1859,
+        "zoom": 15
+      }
+    },
+    {
+      "id": "downtown",
+      "shows": "The first view: street names, roofs and traffic",
+      "camera": {
+        "lat": 13.624012,
+        "lng": 123.185139,
+        "zoom": 17
+      }
+    },
+    {
+      "id": "plaza",
+      "shows": "A plaza with trees, people, street names and a church",
+      "camera": {
+        "lat": 13.6245,
+        "lng": 123.1859,
+        "zoom": 19
+      },
+      "timed": ["day", "rain"]
+    },
+    {
+      "id": "river",
+      "shows": "The river, its banks, boats and a bridge",
+      "camera": {
+        "lat": 13.62304,
+        "lng": 123.18682,
+        "zoom": 18
+      }
+    },
+    {
+      "id": "houses",
+      "shows": "Small houses close together, away from the center",
+      "camera": {
+        "lat": 13.61985,
+        "lng": 123.18249,
+        "zoom": 19
+      }
+    },
+    {
+      "id": "market",
+      "shows": "Rows of stalls, tarps, parked tricycles and shoppers",
+      "camera": {
+        "lat": 13.6221,
+        "lng": 123.1837,
+        "zoom": 19.5
+      }
+    },
+    {
+      "id": "crossing",
+      "shows": "A crossing with traffic lights, crosswalks and queues",
+      "camera": {
+        "lat": 13.622644,
+        "lng": 123.189782,
+        "zoom": 19
+      }
+    },
+    {
+      "id": "fields",
+      "shows": "Rice plots, dikes and a country road",
+      "camera": {
+        "lat": 13.629,
+        "lng": 123.207,
+        "zoom": 18
+      },
+      "timed": ["day"]
+    },
+    {
+      "id": "close",
+      "shows": "The closest look: people, tree crowns and paving",
+      "camera": {
+        "lat": 13.6245,
+        "lng": 123.1859,
+        "zoom": 20.5
+      }
+    }
+  ]
+}

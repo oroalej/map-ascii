@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { fixturePass, placeGrid, type View } from './passes';
+import { fixturePass } from './fixture-pass';
+import { placeGrid, type View } from './passes';
 import type { CellTargets, GL } from './gpu';
 import type { ThemeResources } from './gpu-context';
 import type { StreetFixture } from './life/fixtures';

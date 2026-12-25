@@ -10,6 +10,7 @@ import { washed } from '../drawings/headlights';
 import { tiltUniforms } from '../drawings/tilt';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import { LONE_LAMP } from '../life/config';
+import type { StreetFixture } from '../life/fixtures';
 import { LampState, LAMP_TINTS } from '../life/lights';
 import { STREAK } from '../life/streaks';
 import { optionalProgram } from '../optional-programs';
@@ -44,6 +45,18 @@ const placed =
     return { x: col * cellDev.w - grid.shiftX, y: row * cellDev.h - grid.shiftY };
   };
 
+type Lamp = Extract<StreetFixture, { kind: 'streetlight' }>;
+/** The lone lamps of a list of hardware, which is the same one until something changes. */
+const lone = new WeakMap<readonly StreetFixture[], readonly Lamp[]>();
+const loneOf = (fixtures: readonly StreetFixture[]) => {
+  let own = lone.get(fixtures);
+  if (!own) {
+    own = fixtures.filter((one): one is Lamp => one.kind === 'streetlight' && one.style === 'bulb');
+    lone.set(fixtures, own);
+  }
+  return own;
+};
+
 /** Packs the frame's lights into `out`; returns how many. */
 export function packLights(out: Float32Array, frame: DrawingFrame): number {
   const { view, metersPerPx, weather, daylight, box, fixtures, screens = [] } = frame;
@@ -67,9 +80,7 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
       ...averageOf(columns.slice(half)),
     ]);
   }
-  for (const fixture of fixtures) {
-    if (fixture.kind !== 'streetlight' || fixture.style !== 'bulb') continue;
-    const { out: off, state, tip, seed, rising } = fixture;
+  for (const { out: off, state, tip, seed, rising } of loneOf(fixtures)) {
     if ((off && !rising) || state === LampState.dead || frame.unpowered?.(tip)) continue;
     // One that comes on may blink; its light on the ground only grows.
     const { pool, tint } = rising ?? { pool: 1, tint: 0 };

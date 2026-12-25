@@ -42,7 +42,8 @@ import {
   markVertex,
   Moves,
 } from '../shaders/drawings/streets';
-import { rippleUniforms, signalPool } from '../passes';
+import { signalPool } from '../fixture-pass';
+import { rippleUniforms } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';

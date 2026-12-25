@@ -537,3 +537,27 @@ describe('what the people of Naga say', async () => {
         ).toBeGreaterThan(3);
   });
 });
+
+describe('spots.json', () => {
+  it.each([
+    ['a repeated id', { spots: [0, 1].map(() => spotAt('plaza')) }, 'spots: duplicate id'],
+    ['no spots', { spots: [] }, 'spots:'],
+  ])('rejects %s', async (_, value, message) => {
+    const original = (await vi.importActual<typeof fs>('node:fs/promises')).readFile;
+    vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) =>
+      typeof args[0] === 'string' && args[0].replaceAll('\\', '/').endsWith('/naga/spots.json')
+        ? JSON.stringify(value)
+        : original(...args),
+    );
+    try {
+      const { errors } = await loadCityPacks(contentRoot, { only: 'naga' });
+      expect(errors).toHaveLength(1);
+      expect(errors[0]!.file).toBe('cities/naga/spots.json');
+      expect(errors[0]!.message).toContain(message);
+    } finally {
+      vi.mocked(fs.readFile).mockImplementation(original);
+    }
+  });
+});
+
+const spotAt = (id: string) => ({ id, shows: 'A place', camera: { lat: 13, lng: 123, zoom: 18 } });

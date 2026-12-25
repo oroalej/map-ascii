@@ -341,7 +341,6 @@ uniform vec2 u_labelCell;
 uniform sampler2D u_labels;
 uniform int u_labelColumns;
 uniform float u_dpr;
-uniform float u_time;
 uniform ivec2 u_base;
 uniform vec4 u_light;          // the flashlight (touch/flashlight.ts): its middle, how far it reaches, canvas px, and how strongly
 uniform vec3 u_lightDay;       // what takes the night off a color

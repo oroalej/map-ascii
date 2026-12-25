@@ -15,7 +15,7 @@ type Way = readonly [number, number];
 type LngLat = { lng: number; lat: number };
 
 export const WADING = {
-  /** Up to which of the drawings' sizes (agents.ts `SIZES`) there is room for all of it, and for a mark or two. */
+  /** Up to which of the drawings' sizes (characters.ts `SIZES`) there is room for all of it, and for a mark or two. */
   whole: 2,
   hint: 3,
   /** The most crests at a time: past that whoever comes next goes through quietly. */

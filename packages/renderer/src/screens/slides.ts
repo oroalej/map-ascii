@@ -70,6 +70,13 @@ const slideOf = (seed: number, nth: number): Slide => {
   return PROGRAM[(((Math.floor(first * all) + nth * (1 + 2 * Math.floor(step * 4))) % all) + all) % all]!; // prettier-ignore
 };
 
+/** The slide on which nothing moves just now, if it is one. */
+export const restsOn = (seed: number, seconds: number): number | undefined => {
+  const { nth, into } = slideAt(seconds);
+  const still = SLIDES.seconds - into >= SLIDES.fades && slideOf(seed, nth)[0] === 'still';
+  return still ? nth : undefined;
+};
+
 /** The colors of a screen's columns, from its left to its right as one looks at it, 0-1. */
 export function columnsAt(seed: number, seconds: number): Rgb[] {
   const { nth, into } = slideAt(seconds);

@@ -18,6 +18,7 @@ import {
   HistoryScenes,
   historyTimeline,
   momentIssues,
+  MapSpots,
   TilesLock,
   type HistoryMoments,
   type HistoryTimeline,
@@ -61,6 +62,8 @@ export type CityPack = {
   dialogue?: DialogueCatalog;
   moodWords?: MoodWordsFile;
   tilesLock?: TilesLock;
+  /** The fixed views that before and after pictures show (`spots.json`). */
+  spots?: MapSpots;
   /**
    * The year timeline (`history/`): the sourced past, the events and buildings it visits, what
    * plays on the map at them, the ground satellites measured as built-up, and when buildings were first seen.
@@ -334,6 +337,10 @@ export async function loadCityPacks(
     const tilesLock = (await exists(lockPath))
       ? await readValid(lockPath, TilesLock, toFile(lockPath), errors)
       : undefined;
+    const spotsPath = join(dir, 'spots.json');
+    const spots = (await exists(spotsPath))
+      ? await readValid(spotsPath, MapSpots, toFile(spotsPath), errors)
+      : undefined;
 
     const timelinePath = join(dir, 'history', 'timeline.json');
     const timeline = (await exists(timelinePath))
@@ -381,6 +388,7 @@ export async function loadCityPacks(
         ...(dialogue && { dialogue }),
         ...(words && { moodWords: words }),
         ...(tilesLock && { tilesLock }),
+        ...(spots && { spots }),
         ...(timeline && {
           history: {
             timeline,

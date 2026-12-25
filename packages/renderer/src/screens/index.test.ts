@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { Screens, type ScreenScene } from './index';
-import { SLIDES } from './slides';
+import { PROGRAM, SLIDES } from './slides';
 
 const M = 1 / 111_320;
 const looks = [
@@ -86,6 +86,24 @@ it('shows another picture under a click where nothing moves', () => {
   expect(clicked(10.2)).toEqual(next);
   expect(clicked(10.4)).toEqual(next);
   expect(clicked(10.7)).not.toEqual(next);
+});
+
+it('works out nothing again while an ad only stands there', () => {
+  const screens = new Screens([looks[0]]);
+  const seen: unknown[] = [];
+  for (let time = 0; time < SLIDES.seconds * PROGRAM.length; time += 0.25) {
+    screens.step(scene({ time }));
+    seen.push(screens.lit[0]!.columns);
+  }
+  const kept = seen.filter((one, i) => i && one === seen[i - 1]).length;
+  // Three of the eight are such ads, and they fade for a while.
+  expect(kept).toBeGreaterThan((seen.length * 3 * 0.75) / 8);
+  expect(kept).toBeLessThan((seen.length * 3) / 8);
+  // Off and on again it has them back.
+  screens.step(scene({ unpowered: () => true }));
+  expect(screens.lit[0]!.columns).toBeUndefined();
+  screens.step(scene());
+  expect(screens.lit[0]!.columns).toBeDefined();
 });
 
 it('works out no colors far from the view', () => {

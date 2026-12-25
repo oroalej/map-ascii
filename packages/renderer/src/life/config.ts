@@ -763,7 +763,7 @@ export const spawnRules: Readonly<Record<LifeLine, readonly SpawnRule[]>> = {
   [LifeLine.canal]: [{ kind: 'boat', spacing: 250, speed: [0.6, 1.4] }],
   // Sparse: a train every few kilometers of track, at a provincial line's easy pace.
   [LifeLine.rail]: [{ kind: 'train', spacing: TRAIN_SPACING_M, speed: [8, 14] }],
-  // Trains stand by on sidings (simulate.ts `spawnStandby`); none run there.
+  // Trains stand by on sidings (tile/spawn.ts `spawnStandby`); none run there.
   [LifeLine.siding]: [],
 };
 

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -51,13 +52,14 @@ import {
   labelMemory,
   overlayPass,
   effectClockPass,
-  fixturePass,
   glyphPass,
   lifePass,
   lifeRaster,
   lightPass,
   selectPass,
 } from './passes';
+import { fixturePass } from './fixture-pass';
+import { loadLate } from './late-loader';
 import { classId, type RenderClass } from './classes';
 import type * as InputModule from './input';
 import type { InputIntents } from './input';
@@ -216,6 +218,11 @@ vi.mock('./gpu', async (load) => ({
   deleteCellTargets: vi.fn(),
   uploadEffectClocks: vi.fn(),
 }));
+vi.mock('./fixture-pass', () => ({
+  fixturePass: vi.fn(() => ({ streetlights: false, trafficSignals: false, utilities: false })),
+}));
+// What stands along the streets comes with the full shaders.
+beforeAll(loadLate);
 vi.mock('./passes', async (load) => {
   const actual = await load<typeof PassesModule>();
   return {
@@ -254,7 +261,6 @@ vi.mock('./passes', async (load) => {
     effectClockPass: vi.fn(),
     lifeRaster: vi.fn(() => null),
     lightPass: vi.fn(),
-    fixturePass: vi.fn(() => ({ streetlights: false, trafficSignals: false, utilities: false })),
   };
 });
 vi.mock('./tile-cache', () => ({
