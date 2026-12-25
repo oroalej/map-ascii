@@ -1,3 +1,4 @@
+import { EMPTY_PUFFS } from './agent-frame';
 import { LifeWorld } from './simulate';
 import { configureLifeWorld, runLifeFrame } from './worker-api';
 import { simulationSeasons } from './seasonal-simulation';
@@ -5,7 +6,6 @@ import { EMPTY_FOLKLORE, runtimeFolklore } from './folklore-config';
 import { makeCellGuard } from './cell-guard';
 import { spawnMargin } from './config';
 import { LifePreparation } from './preparation';
-import { EMPTY_PUFFS } from './exhaust';
 import { isEmergencyCraft } from './emergency';
 import type { FrameProfiler } from '../profile';
 import { restoreAreas } from './areas';
@@ -40,6 +40,8 @@ export function createConfiguredInlineHost(
     flyways: options.cityLife?.flyways,
     farmland: options.farmland,
     peddlers: options.cityLife?.peddlers,
+    works: options.cityLife?.works,
+    waving: options.cityLife?.waving,
     folklore: runtimeFolklore(options.cityLife),
     emergencyConfig: options.cityLife?.emergency,
     emergency: options.emergency,
@@ -79,6 +81,7 @@ export function createInlineHost(
           folklore: EMPTY_FOLKLORE,
           tapReceipts: undefined,
           hold: undefined,
+          repair: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };

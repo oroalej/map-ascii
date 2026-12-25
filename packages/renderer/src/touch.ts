@@ -9,6 +9,7 @@ import { knock } from './touch/building';
 import { carried, type GustScene } from './touch/flying';
 import { brush } from './touch/grass';
 import type { GroundKind, Patch, TouchedGround } from './touch/ground';
+import { slosh } from './touch/flood';
 import type { Roll } from './touch/gust';
 import type { React, TouchScene } from './touch/touches';
 import { squelch } from './touch/mud';
@@ -16,6 +17,7 @@ import { shakeTree } from './touch/tree';
 import { splash } from './touch/water';
 
 export { bubbleOf } from './carry';
+export { Breaking } from './touch/branch';
 export { asAnswered, Glide, sameOrder } from './life/glide';
 export { Flashlight, mightOf } from './touch/flashlight';
 export { readWay } from './touch/flying';
@@ -29,12 +31,14 @@ export { Hand } from './touch/hand';
 export { Hold } from './touch/hold';
 export { Homecoming } from './touch/homecoming';
 export { LightsOut } from './touch/lights-out';
+export { ripple } from './touch/ripple';
 export { pressed, sparks, TrafficLights } from './touch/signal';
 export { Touches } from './touch/touches';
 
 const REACT: Record<GroundKind, React> = {
   crown: shakeTree,
   water: splash,
+  flood: slosh,
   bed: squelch,
   grass: brush,
   building: knock,
@@ -54,4 +58,4 @@ export const TOUCH_ZOOM = 17;
 
 /** What was clicked, for counting clicks on the same thing. */
 export const nameOf = ({ kind, feature, at }: TouchedGround) =>
-  `${kind}/${(kind !== 'water' && (feature?.parentId ?? feature?.id)) || at.map((d) => d.toFixed(4)).join()}`;
+  `${kind}/${(kind !== 'water' && kind !== 'flood' && (feature?.parentId ?? feature?.id)) || at.map((d) => d.toFixed(4)).join()}`;

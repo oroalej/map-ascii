@@ -7,6 +7,7 @@
  */
 import type { DialogueCatalog } from './dialogue';
 import type { EmojiMood, EmojiSubject } from './emoji';
+import type { CloudsHere, MountainRain } from './mountain';
 import type { EmojiMove } from './voices';
 
 type Table = Partial<Record<EmojiMood, string>>;
@@ -79,11 +80,19 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   bell: '🔔 🔔🔔 🔔🎶 🔔✨',
   bark: '📢 💢 ❗ 🗯️',
   dizzy: '😵 💫 😵💫 🥴 🌀',
+  zap: '⚡ ⚡⚡ ⚡😨 ⚡💥 ⚠️⚡',
+  halt: '✋ 🛑 ✋😊 ✋🛑 ✋😅',
   hungry: '🍚 😋 🤤 🍜 🍛 🍢 🥘 🍳',
   phone: '📱 🤳 📱😄 📲 💬 🔋 📶 📱😮',
   laugh: '😂 🤣 😂😂 😆 🤣🤣 😂👏 🤭',
   curious: '🧐 👀 🤔 🔍 😮 ❔ 💡 🤨',
   calling: '📣 🙋 📣📣 ☝️ 👋 🚏',
+  cloudy: '☁️ ⛅ 👀 🌥️ ☁️☁️ 😮 ⛰️☁️',
+  chilly: '🥶 🧣 🌫️ 🥶🥶 🧥 🥶💨 ☕',
+  raining: '🌧️ 💧 🌧️🌧️ ⛰️🌧️ ☔ 💦',
+  flooding: '🌊 👀 😮 🌊🌊 👀🌊 🤔 🚣',
+  sunrise: '🌅 🌅😊 📸 🌅😍 🌄 🌅🧡',
+  sunset: '🌇 🌇😍 📸 🌇🧡 🌆 🌇📸',
   home: '🏠 🏠😌 🏡 👋🏠 😊 🍚 🛋️',
   lightsout: '💡 💡❌ 🤚💡 🙈 😖💡 🤫',
   swarmed: '😖 🙈 ✋😖 😵 🏃💨 😫',
@@ -131,7 +140,15 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
     beauty: '💅 ✨ 😽 😼✨ 🐾',
     sleepy: '😪 😽💤 💤 🌙',
   }),
-  bird: split({ scared: '😨 ❗ 💨 😱 🐦💨 🐤❗ ❗❗' }),
+  bird: split({
+    scared: '😨 ❗ 💨 😱 🐦💨 🐤❗ ❗❗',
+    // They are out again after the rain.
+    music: '🎶 🎵 🐦🎶 🎶💦 🐤🎵 ☀️🎶',
+  }),
+  cloud: split({
+    cloudy: '💨 ☁️ 💨☁️ 🌬️ ☁️💨 💤',
+    raining: '🌧️ 💧 🌧️💦 😤🌧️ 💦 ⛈️',
+  }),
 };
 
 export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
@@ -155,9 +172,11 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'mosquito',
     'rushing',
     'hungry',
+    'chilly',
     'swarmed',
   ]),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
+  ...moving('sway', ['sunrise', 'sunset']),
   ...moving('drift', [
     'sleeping',
     'sleepy',
@@ -167,8 +186,21 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'smoke',
     'windy',
     'balloon',
+    'cloudy',
+    'raining',
+    'flooding',
   ]),
-  ...moving('nod', ['thumbs', 'gossip', 'curious', 'sideeye', 'bored', 'cool', 'tired', 'coffee']),
+  ...moving('nod', [
+    'thumbs',
+    'gossip',
+    'curious',
+    'sideeye',
+    'bored',
+    'cool',
+    'tired',
+    'coffee',
+    'halt',
+  ]),
 };
 function moving(move: EmojiMove, moods: readonly EmojiMood[]) {
   return Object.fromEntries(moods.map((mood) => [mood, move]));
@@ -180,12 +212,34 @@ const BY_WEATHER: Record<NonNullable<NonNullable<Exchange['conditions']>['weathe
   calm: '😌 🍃 🙂',
   breeze: '🍃 😌 🌬️ 😊',
   gust: '💨 😮 🌀 😣',
+  drizzle: '🌦️ 🌂 🙂 💧',
+  'sun-and-rain': '🌦️ 🌈 😄 ☀️',
   rain: '☔ 🌧️ 😅 💦',
   'heavy-rain': '⛈️ 😨 🌧️ 😮',
+  'wind-and-rain': '💨 😖 ☔ 🌧️',
   easing: '🌦️ 🙏 🙂 ☔',
   'evening-calm': '🌙 ✨ 😌 🌃',
   heat: '🥵 ☀️ 💦 😓',
   clearing: '🌤️ 🌈 😄 🙌',
+  'after-rain': '💦 💧 😌 ✨ 🌿',
+  sunrise: '🌅 😊 🌄 🧡',
+  sunset: '🌇 😍 🌆 🧡',
+};
+/** On the slopes of the mountain, by what its clouds do. */
+const BY_CLOUDS: Record<CloudsHere, string> = {
+  gathering: '☁️ ⛅ 👀 😮',
+  covered: '☁️ 🌥️ 🙈 😮',
+  thinning: '🌤️ ⛰️ 😍 🙌',
+  few: '⛰️ 😍 🌤️ 📸',
+  inside: '🌫️ 🥶 ☁️ 🧣',
+};
+/** Anywhere in the city, by what rain on that mountain has come to. */
+const BY_MOUNTAIN_RAIN: Record<MountainRain, string> = {
+  darkening: '☁️ ⛰️ 👀 😮',
+  raining: '🌧️ ⛰️ 👀 😮',
+  rising: '🌊 👀 😮 💧',
+  high: '🌊 👀 😮 ⏳',
+  sinking: '🌤️ 😌 🙌 🙏',
 };
 const BY_PROFILE: Partial<Record<NonNullable<Exchange['profile']>, string>> = {
   greeting: '👋 😊 😄 🙂 🤗',
@@ -208,7 +262,11 @@ const BY_PROFILE: Partial<Record<NonNullable<Exchange['profile']>, string>> = {
 };
 /** The emoji that may go with what is said in a conversation, if any do. */
 export function flairOf({ profile, conditions }: Exchange): string[] | undefined {
-  const { weather } = conditions ?? {};
+  const { weather, clouds, mountainRain } = conditions ?? {};
+  const mountain = clouds
+    ? clouds.map((here) => BY_CLOUDS[here])
+    : mountainRain?.map((now) => BY_MOUNTAIN_RAIN[now]);
+  if (mountain) return [...new Set(mountain.flatMap((all) => all.split(' ')))];
   const all =
     profile === 'weather' && weather ? BY_WEATHER[weather] : profile && BY_PROFILE[profile];
   return all?.split(' ');

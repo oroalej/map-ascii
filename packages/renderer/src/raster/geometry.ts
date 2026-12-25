@@ -50,10 +50,10 @@ import {
   packRoofSurface,
   RoofShape,
   partitionRoofTriangles,
-  ROOF_REACH,
   plannedRoofFrame,
   type RoofSurfaceFrame,
 } from './roofs';
+import { ROOF_REACH } from '../glyphs/roofs';
 import {
   cellClassName,
   classId,
@@ -1023,11 +1023,15 @@ export function buildTileGeometry(
   harvest = false,
   /** Whether the city's rivers fall and rise (`climate.rivers`): without it they are any water. */
   risingRivers = false,
+  /** Whether its lawns are told apart, for whatever has to keep off them. */
+  lawns = false,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
   // Palay dries beside farmland, so a city that grows rice needs those footprints without folklore.
   const harvestSidecars = harvest && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
+  // A city with construction sites keeps them off its lawns, whether or not it has folklore.
+  const lawnSidecars = lawns && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
   const finest = !!tile && tile.z === maxZoom;
   const drawnAt = (zoom: number) =>
     !tile || maxZoom === undefined || tile.z >= Math.min(zoom, maxZoom) - 1;
@@ -1893,6 +1897,7 @@ export function buildTileGeometry(
             life.field(featureId, className, polygon);
           if (folkloreSidecars && !isRegion && className === 'grass')
             life.field(featureId, className, polygon);
+          if (lawnSidecars && !isRegion && className === 'grass') life.lawn(polygon);
           if (folkloreSidecars && !isRegion && className === 'building_hospital') {
             const center = ringCentroid(outer);
             // signedArea is the doubled shoelace area, so divide by two before finding a radius.
@@ -2070,6 +2075,7 @@ export function buildTileGeometry(
   if (unitMeters && tile && tile.z >= LIFE_TILE_MIN_ZOOM)
     life.splitRoadJunctions(1 / unitMeters, ROAD_SPLIT_CLEARANCE_M);
   if (harvestSidecars && tile) life.placeDrying(tile);
+  if (unitMeters && tile && tile.z >= LIFE_TILE_MIN_ZOOM) life.placeRoadTrees(trees, unitMeters);
 
   if (unitMeters && tile) {
     if (fireworks)

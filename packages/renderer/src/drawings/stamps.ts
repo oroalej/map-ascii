@@ -12,6 +12,7 @@ import type { BirdSpecies } from '../life/birds';
 import { isEmergencyCraft } from '../life/emergency';
 import type { CarrierFigure, PersonFigure } from '../life/people';
 import { VEHICLES, type CraftType, type PeddlerCraft } from '../life/vehicles';
+import { letter } from '../shaders/drawings';
 import { ANIMALS } from './figures/animals';
 import { PEOPLE } from './figures/people';
 import { RIDES } from './figures/rides';
@@ -23,7 +24,7 @@ export const Role = {
   none: 0,
   /**
    * Nothing drawn, but the ground is kept clear of it, so it stands apart. With a character it is
-   * the road in the light of a brake lamp, which shows in the dark.
+   * the road in the light of a brake lamp, or with a `+` of blinking headlights, which shows in the dark.
    */
   clear: 1,
   /** In its paint: a body, a shirt, a coat, feathers. */
@@ -74,6 +75,10 @@ export const Role = {
    * a number, of `LETTERS`: 9 at the lamp, 0 where the light ends.
    */
   pool: 32,
+  /** Its second color, on a wall away from the light. */
+  wall: 33,
+  /** Headlights while they blink (`lamped`). */
+  flash: 34,
 } as const;
 export type Role = number;
 
@@ -128,7 +133,7 @@ const PARTS: Readonly<Record<string, readonly [Role, string]>> = {
 };
 
 /** `at` drawn with a margin of cleared ground round it, a character wide. */
-function framed(
+export function framed(
   cols: number,
   rows: number,
   at: (col: number, row: number) => readonly [Role, string] | undefined,
@@ -196,7 +201,10 @@ export function craftStamp(
   // all one body.
   const broadly = (width * (beam ?? 1)) / across;
   const outlined = broadly >= (beam ? 2.2 : 2.7);
-  const plan = ((beam ? outlined : broadly >= 1.6) && fine?.[look % fine.length]) || coarse;
+  // What a garbage truck is shows from its outline on: before that, in how it is made in the large.
+  const garbage = craft === 'garbagetruck';
+  const plan =
+    ((beam || garbage ? outlined : broadly >= 1.6) && fine?.[look % fine.length]) || coarse;
   // A small one takes every character it covers a good part of.
   const more = outlined ? 0 : wide * 0.4;
   // A slender one is still a character across, or it would have gaps.
@@ -296,6 +304,21 @@ export function craftStamp(
       ];
       if (near + over < 2) parts[i] = undefined;
     }
+  /** Whichever character is nearest to a place, `u` m ahead of its middle and `v` m to its right. */
+  const nearest = (u: number, v: number) => {
+    const x = (u * cos - v * sin) / wide + cols / 2 - 0.5,
+      y = (u * sin + v * cos) / tall + rows / 2 - 0.5;
+    const apart = (i: number) => Math.hypot((i % cols) - x, Math.floor(i / cols) - y);
+    let at = 0;
+    for (let i = 0; i < parts.length; i++) if (parts[i] && apart(i) < apart(at)) at = i;
+    return at;
+  };
+  // At the back of a garbage truck its crew ride along, or there are bags in it.
+  const aboard = new Set<number>();
+  if (garbage)
+    for (const side of [-0.25, 0.25]) aboard.add(nearest((along - length) / 2, side * width));
+  // Nobody is on a roller that only stands by.
+  if (craft === 'roller' && !look && length > along * 2.2) aboard.add(nearest(0, 0));
   // One lamp at each corner, whichever character is nearest to it.
   const lamps = new Map<number, Role>();
   // At a character or two its paint is all there is to see.
@@ -305,19 +328,14 @@ export function craftStamp(
       [-1, Role.tail],
     ] as const)
       for (const side of [-1, 1]) {
-        const u = (end * (length - along)) / 2,
-          v = (side * (width - across)) / 2;
-        const x = (u * cos - v * sin) / wide + cols / 2 - 0.5,
-          y = (u * sin + v * cos) / tall + rows / 2 - 0.5;
-        const apart = (i: number) => Math.hypot((i % cols) - x, Math.floor(i / cols) - y);
-        let at = 0;
-        for (let i = 0; i < parts.length; i++) if (parts[i] && apart(i) < apart(at)) at = i;
+        const at = nearest((end * (length - along)) / 2, (side * (width - across)) / 2);
         // A tiny one shows only which end is its front.
         if (length / along > 6 || end > 0) lamps.set(at, role + (side > 0 ? 1 : 0));
       }
   return framed(cols, rows, (col, row) => {
     const part = parts[row * cols + col];
     if (!part || part[0] === Role.foam) return part;
+    if (aboard.has(row * cols + col)) return [Role.crown, look ? '&' : wide < 0.9 ? '@' : 'o'];
     const lamp = lamps.get(row * cols + col);
     if (lamp && outlined) return [lamp, lamp < Role.tail ? '*' : ':'];
     const [left, right, up, down] = [
@@ -341,7 +359,9 @@ export function craftStamp(
     if (glyph === '^') glyph = way > 1 ? 'o' : way ? (left ? '{' : '}') : up ? '^' : 'v';
     else if (left && right) glyph = up ? '^' : down ? 'v' : glyph;
     else if (side && up && down) glyph = beam ? (left ? '<' : '>') : left ? '[' : ']';
-    else if (side && (up || down)) glyph = up === left ? '/' : '\\';
+    // A small roller is its two drums.
+    else if (side && (up || down))
+      glyph = craft === 'roller' && !outlined ? '=' : up === left ? '/' : '\\'; // prettier-ignore
     else if (side) glyph = way ? lean : cos > 0 === right && length < 8 ? (right ? ')' : '(') : '|';
     else if (outlined && (up || down)) glyph = up ? '-' : '_';
     if (role === Role.paint || role === Role.roof) {
@@ -400,6 +420,7 @@ export type Worn =
   | 'cane'
   | 'phone'
   | 'candle'
+  | 'sack'
   | PeddlerServing
   | 'buckets'
   | CarrierFigure;
@@ -411,6 +432,9 @@ export type FigureName =
   | PersonFigure
   | 'idle'
   | 'child-idle'
+  | 'haul'
+  | 'wave'
+  | 'wave-one'
   | 'hang'
   | 'fisher'
   | Worn
@@ -566,7 +590,8 @@ export function layered(arts: readonly Art[]): Art {
 }
 
 /**
- * What burns on a vehicle: its blinkers, `tails` lamps behind, and whether it brakes. With `ends` of
+ * What burns on a vehicle: its blinkers, `tails` lamps behind, whether it brakes, and whether its
+ * headlights `flash` right now. With `ends` of
  * 1 it is a few characters in all: it blinks in front only, where its own corner turns amber too.
  */
 export type Lamps = {
@@ -575,13 +600,24 @@ export type Lamps = {
   ends?: 1 | 2;
   tails?: 0 | 1 | 2;
   brake?: boolean;
+  flash?: boolean;
 };
+/** Turns the characters of a stamp into their places among the map's, as the sheet has them. */
+export function toLetters(cells: Uint8Array): void {
+  for (let i = 0; i < cells.length; i += 2)
+    if (cells[i + 1]) cells[i] = letter(String.fromCharCode(cells[i]!));
+}
+/** What a blinker beside a vehicle is drawn with, and whether a character on the sheet is one. */
+const BLINKER = letter('*');
+export const isBlinker = ({ cells }: Stamp, at: number) =>
+  cells[at * 2] === BLINKER && cells[at * 2 + 1] === Role.signal;
 /**
  * `stamp` with its `lamps`, for a vehicle heading `angle` radians clockwise from facing right, in
  * characters `tall` times as high as they are wide. A blinker stands right beside it, front and rear:
  * one character that changes its color would be lost on it, and a motorcycle has none to spare.
  * As it brakes its whole rear lights up, heavy where a tail lamp is small, and the road behind it; one
- * character alone has no rear to light.
+ * character alone has no rear to light. As its headlights flash its two front corners do, and the road
+ * right before each.
  */
 export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps): Stamp {
   // One more all round, so a blinker too is kept clear of the ground.
@@ -633,7 +669,14 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       const metal = body.filter((i) => cells[i * 2] !== 64);
       lit = body.length < 2 ? [] : metal.length > 2 ? [metal[0]!, metal.at(-1)!] : metal.slice(-1);
     }
-    for (const i of lit) {
+    // Whoever rides it (`@`) stands before the lamps, and so do those at its rear (`o`) and the bags
+    // in it (`&`), if there is more of it to light.
+    const clear = lit.filter(
+      (i) =>
+        cells[i * 2] !== 64 &&
+        (cells[i * 2 + 1] !== Role.crown || ![38, 111].includes(cells[i * 2]!)),
+    );
+    for (const i of clear.length ? clear : lit) {
       if (!whole) cells[i * 2] = ends.has(i) ? 35 : 61;
       cells[i * 2 + 1] = Role.brake;
       const back = behind(i);
@@ -646,6 +689,23 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       cells[at] = 58;
       cells[at + 1] = Role.tail + side;
     }
+  if (lamps.flash && body.length > 1) {
+    const [dx, dy] = [Math.round(cos), Math.round(sin)];
+    /** Where the character right ahead of one is kept. */
+    const ahead = (i: number) => (i + dy * cols + dx) * 2;
+    // Whoever sits at its front (`@`) isn't one of them.
+    const metal = body.filter((i) => cells[i * 2] !== 64);
+    // Those with nothing before them: on one that lies slanting one side is a little further back.
+    const first = metal
+      .filter((i) => cells[ahead(i) + 1]! <= Role.clear && front - placeOf(i)[0] <= 2 * reach)
+      .sort((a, b) => placeOf(a)[1] - placeOf(b)[1]);
+    if (!first.length) first.push(nearest(metal.length ? metal : body, front, (left + right) / 2));
+    for (const i of new Set([first[0]!, first.at(-1)!])) {
+      [cells[i * 2], cells[i * 2 + 1]] = [42, Role.flash];
+      const road = ahead(i);
+      if (cells[road + 1]! <= Role.clear) [cells[road], cells[road + 1]] = [43, Role.clear];
+    }
+  }
   // All it touches: whatever its shape, a blinker further off would be a thing of its own.
   const beside = [
     ...new Set(
@@ -688,7 +748,8 @@ export function eyed({ cols, rows, cells: plain }: Stamp, eyes: string): Stamp {
 
 /**
  * A drawing by hand; `turn` 1 mirrors it, 2 turns it half round, 3 stands it on its head (which is
- * how what heads up and to the right heads down and to the right), and 4 more takes its rider off.
+ * how what heads up and to the right heads down and to the right), and 4 more takes its rider off, or
+ * 12 more off one with a sidecar, which has its colors too.
  */
 export function artStamp(drawing: Art, turn = 0): Stamp {
   const cols = Math.max(...drawing.map(([glyphs]) => glyphs.length));
@@ -706,7 +767,8 @@ export function artStamp(drawing: Art, turn = 0): Stamp {
     if (turn > 3) {
       // Without its rider it is its seat, or from afar its other wheel.
       if (glyph === '@') return [Role.paint, role === Role.paint ? 'o' : '='];
-      if (role === Role.accent || role === Role.skin || role === Role.under) return undefined;
+      const limb = role === Role.accent || role === Role.skin || role === Role.under;
+      if (limb && turn < 12) return undefined;
     }
     return [role, glyph];
   });

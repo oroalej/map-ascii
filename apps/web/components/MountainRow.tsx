@@ -1,0 +1,216 @@
+'use client';
+
+import {
+  cloudMood,
+  seasonalWind,
+  type ClimateConfig,
+  type CloudMood,
+  type MountainConfig,
+  type MountainRain,
+} from '@atlas/shared';
+import { useId, type MouseEvent } from 'react';
+import { useReducedMotion } from '@/lib/motion';
+import { useSmallScreen } from '@/lib/screen';
+import { mountainEntry } from '@/lib/search';
+import { TIME_MINUTES, useLifeStore } from '@/state/life';
+import { menuControls } from '@/state/menu';
+import { selectPlace } from '@/state/selection';
+import { useAtlasInstance, useAtlasStore } from '@/state/store';
+import { timelineControls } from '@/state/timeline';
+import { tourControls } from '@/state/tour';
+import { useUiStore } from '@/state/ui';
+import { useCanRain, useMountainRain, useRain } from '@/state/weather';
+import { goToEntry } from './SearchBox';
+import { useCityMinutes, useCityToday } from './SeasonControl';
+import styles from './MenuPanel.module.css';
+
+/** The river in the city that rain on the mountain raises. */
+export type River = NonNullable<MountainConfig['rain']>['river'];
+
+const MOODS: Record<CloudMood, string> = {
+  gathering: 'Clouds are gathering on its slopes.',
+  covered: 'In the clouds.',
+  thinning: 'The clouds are thinning out.',
+  few: 'Only a few clouds around the top.',
+};
+/** What the rain has come to. */
+export const RAINS: Record<MountainRain, (river: string) => string> = {
+  darkening: () => 'The clouds are getting dark.',
+  raining: () => 'It rains on the slopes. The river in the city rises in a minute.',
+  rising: (river) => `The ${river} is rising in the city.`,
+  high: (river) => `The ${river} stands high, brown with mud.`,
+  sinking: (river) => `The ${river} is going down again.`,
+};
+
+/** What the clouds on the mountain do at the time that the map shows, in the month it is. */
+function useCloudNote(
+  mountain: MountainConfig,
+  climate: ClimateConfig,
+  timezone: string | undefined,
+  storm: boolean,
+): string {
+  const time = useLifeStore((s) => s.time);
+  const { month } = useCityToday(timezone);
+  const now = useCityMinutes(timezone);
+  const rain = useRain();
+  // An event being played has its own time.
+  const played = useUiStore((s) => (s.procession?.live ? undefined : s.procession?.time?.minute));
+  // A storm closes the sky at any hour, and so does all rain but the one in sunshine.
+  if (storm || (rain && rain !== 'sunshower')) return MOODS.covered;
+  const mood = cloudMood(mountain, {
+    month,
+    minutes: played ?? (time === 'live' ? now : TIME_MINUTES[time]),
+  });
+  if (mood !== 'few') return MOODS[mood];
+  // Whoever finds only a few of them learns when to come back.
+  const [hour] = mountain.clouds.hours.reduce((a, b) => (b[1] > a[1] ? b : a));
+  if (cloudMood(mountain, { month, minutes: hour * 60 }) === 'few') return MOODS.few;
+  return `${MOODS.few} Most come at about ${hour < 10 ? '0' : ''}${Math.floor(hour)}:00.`;
+}
+
+/** Whether the map is close up on that river, where there is nothing left to tell or show of it. */
+export function useAtRiver({ view }: River): boolean {
+  return useAtlasStore(({ camera }) => {
+    if (!camera || camera.zoom < view.zoom - 2) return false;
+    const degrees = Math.hypot(camera.lat - view.lat, camera.lng - view.lng);
+    // CSS px from the middle of the map.
+    return (degrees / 360) * 512 * 2 ** camera.zoom < 400;
+  });
+}
+
+/** Fly to the river in the city, which the rain on the mountain raises. */
+export function goToRiver({ view }: River) {
+  // A tour waits, as it does for a place that was searched for.
+  tourControls.grab();
+  timelineControls.toPresent();
+  selectPlace(null);
+  useAtlasInstance.getState().atlas?.flyTo(view);
+}
+
+/** Why it can't rain there for as long as something lasts, if it can't. */
+function useNoRain(): string | undefined {
+  const reduced = useReducedMotion();
+  const onRiver = useUiStore(
+    ({ procession, processions }) =>
+      processions.find(({ id }) => id === procession?.id)?.kind === 'fluvial',
+  );
+  if (reduced) return 'No rain while your system asks for reduced motion.';
+  return onRiver ? 'No rain while the procession is on the river.' : undefined;
+}
+
+/**
+ * The next thing to do about the rain on the mountain, always in the same place: have it rain, and
+ * once it does, see what comes of it in the city.
+ */
+function RainButton({
+  river,
+  rain,
+  storm,
+  never,
+  goThere,
+  onLeave,
+}: {
+  river: River;
+  rain: MountainRain | null;
+  storm: boolean;
+  never: string | undefined;
+  goThere: (event: MouseEvent) => void;
+  /** The map is on its way. */
+  onLeave: () => void;
+}) {
+  const can = useCanRain();
+  const rains = rain !== null && rain !== 'darkening';
+  const off = rains
+    ? undefined
+    : (never ??
+      (storm
+        ? 'The storm brings rain by itself.'
+        : rain
+          ? 'It is about to rain there.'
+          : can
+            ? undefined
+            : 'Its clouds have not loaded.'));
+  return (
+    <button
+      type="button"
+      className={styles.action}
+      // Not `disabled`: it goes off at the press, and the keyboard would lose its place.
+      aria-disabled={off !== undefined}
+      title={
+        off ??
+        (rains
+          ? `Fly to the ${river.name.en}`
+          : 'Have it rain on the slopes, and then see the river rise in the city')
+      }
+      onClick={(event) => {
+        if (off) return;
+        if (rains) goToRiver(river);
+        else {
+          goThere(event);
+          useAtlasInstance.getState().atlas?.rainOnMountain();
+        }
+        onLeave();
+      }}
+    >
+      {rains ? 'See the river' : 'Let it rain'}
+    </button>
+  );
+}
+
+/**
+ * The mountain that makes its own clouds: what they do now, the way there, and for a pack with
+ * `climate.mountain.rain` the rain on its slopes.
+ */
+export function MountainRow({
+  mountain,
+  climate,
+  timezone,
+}: {
+  mountain: MountainConfig;
+  climate: ClimateConfig;
+  timezone: string | undefined;
+}) {
+  const noteId = useId();
+  const small = useSmallScreen();
+  const { month } = useCityToday(timezone);
+  const storm = useLifeStore(
+    ({ wind }) => (wind === 'live' ? seasonalWind(climate, month).strength : wind) === 'storm',
+  );
+  const clouds = useCloudNote(mountain, climate, timezone, storm);
+  const rain = useMountainRain();
+  const never = useNoRain();
+  const river = mountain.rain?.river;
+  const place = mountainEntry(mountain);
+  const goThere = (event: MouseEvent) =>
+    goToEntry(place, event.detail === 0 ? 'keyboard' : 'pointer');
+  // On phones the menu would cover where the map goes.
+  const makeWay = () => {
+    if (small) menuControls.hide();
+  };
+  return (
+    <div role="group" className={styles.setting} aria-label={place.name} aria-describedby={noteId}>
+      <span className={styles.label} aria-hidden="true">
+        {place.name}
+      </span>
+      <div className={styles.options}>
+        <button
+          type="button"
+          className={styles.action}
+          title="Fly there, to see its clouds from above"
+          onClick={(event) => {
+            goThere(event);
+            makeWay();
+          }}
+        >
+          Go there
+        </button>
+        {river && <RainButton {...{ river, rain, storm, never, goThere }} onLeave={makeWay} />}
+        <p id={noteId} className={`${styles.note} ${styles.steady}`}>
+          {river && rain ? RAINS[rain](river.name.en!) : clouds}
+          {/* Touch screens don't show the button's title. */}
+          {river && !rain && never ? ` ${never}` : ''}
+        </p>
+      </div>
+    </div>
+  );
+}

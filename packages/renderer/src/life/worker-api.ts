@@ -10,6 +10,8 @@ import type {
   TrafficMix,
   FlywayConfig,
   PeddlerConfig,
+  RuntimeStreetWorks,
+  RuntimeWaving,
 } from '@atlas/shared';
 import type { DialogueChoice, GreetingPeriods, RuntimeRoutes } from '@atlas/shared';
 import { FrameProfiler, type ProfileSample } from '../profile';
@@ -26,6 +28,7 @@ import type { LifeViewContext } from './births';
 import { spawnMargin } from './config';
 import { LifePreparation } from './preparation';
 import type { HoldReceipt, VisitorActs } from './hold';
+import type { RepairReceipt } from './line-repair';
 import type { InspectionCommand } from './inspection';
 import type { SignalOffsets } from './signals';
 import type { RuntimeFolklore } from './folklore-config';
@@ -78,6 +81,7 @@ export type FrameResult = {
   tapFrame?: number;
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
+  repair?: RepairReceipt;
   terrain?: TerrainSnapshot | null;
   profile?: ProfileSample;
 };
@@ -94,6 +98,8 @@ export function frameFromReply({ packed, ...rest }: FrameReply): FrameResult {
 export type LifeInit = {
   peddlers?: readonly PeddlerConfig[];
   flyways?: readonly FlywayConfig[];
+  works?: RuntimeStreetWorks;
+  waving?: RuntimeWaving;
   farmland?: Parameters<LifeWorld['setFarmland']>[0];
   folklore?: RuntimeFolklore;
   emergencyConfig?: EmergencyConfig;
@@ -132,6 +138,8 @@ export function configureLifeWorld(
     | 'emergency'
     | 'peddlers'
     | 'flyways'
+    | 'works'
+    | 'waving'
     | 'farmland'
     | 'staged'
   >,
@@ -139,6 +147,8 @@ export function configureLifeWorld(
   world.setProcessions(options.processions);
   world.setShopSchedule(options.shopSchedule);
   world.setRoutes(options.routes);
+  // A street that is dug up is so from the start; nobody is to see it happen.
+  world.setWorks(options.works);
   // Before the first of them comes, or they would be somewhere else a moment later.
   world.setFarmland(options.farmland);
   const stages = new LifeStages([
@@ -151,6 +161,7 @@ export function configureLifeWorld(
       world.setFolklore(options.folklore);
       world.configureEmergency(options.emergencyConfig, options.emergency);
     },
+    () => world.setWaving(options.waving),
   ]);
   if (!options.staged) while (!stages.done) stages.step(Infinity, true);
   return stages;
@@ -205,6 +216,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     ...(world.tapSources && { tapFrame: world.tapSources.frame }),
     ...(world.tapReceipts && { tapReceipts: world.tapReceipts }),
     ...(world.holdReceipt && { hold: world.holdReceipt }),
+    ...(world.repair.receipt && { repair: world.repair.receipt }),
   };
 }
 
@@ -306,6 +318,7 @@ export function createLifeWorkerApi(
           folklore: result.folklore,
           tapReceipts: result.tapReceipts,
           hold: result.hold,
+          repair: result.repair,
           signalOffsets: result.signalOffsets,
         });
         profiler.add('replyClone', profiler.time() - start);

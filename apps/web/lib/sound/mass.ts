@@ -4,7 +4,7 @@
  */
 import type { Surroundings } from '@atlas/renderer';
 import { minutesOf, type LifeSchedules } from '@atlas/shared';
-import type { RecordedLoop } from './synth';
+import type { LoopName } from './synth';
 
 /** A service lasts this long, min. */
 const SERVICE_MINUTES = 55;
@@ -16,7 +16,10 @@ const LENT = 3;
 /** The takes of `chant`, by what is sung. */
 const CHANTS = { kyrie: 0, gloria: 1, sanctus: 2, agnus: 3, paterNoster: 4, alleluia: 5 } as const;
 
-type Sung = 'hymn' | Exclude<RecordedLoop, 'swarm' | 'television'>;
+type Sung = Extract<
+  LoopName,
+  'hymn' | 'carols' | 'chant' | 'organ' | 'reading' | 'response' | 'peace'
+>;
 /** One turn: what is heard, and which take of it, where only one will do. */
 type Turn = readonly [name: Sung | 'hush', take?: number];
 

@@ -19,12 +19,13 @@ import { TORCH_LIGHT } from '../../life/lights';
 import { ROOM, roomGlsl } from '../../life/rooms';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
-import { candlesGlsl, cutGlsl } from '../../power/mark';
+import { candlesGlsl, cutGlsl, ownGlsl } from '../../power/mark';
 import { AWNING } from '../../raster/tile-marks';
 import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { flagGlsl } from './flags';
 import { homeGlowGlsl, homeGlsl, homeRoomGlsl } from './homes';
+import { roofWetGlsl } from './roof-wet';
 
 /**
  * How the shaders know a class: what stands (a roof, a slab, a part of a landmark), the ground it
@@ -173,6 +174,7 @@ vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_mete
 // What is drawn here. A compiler writes a function out wherever it is called: put, only once.
 int glyph = -1;
 vec3 ink = vec3(0.0);
+${roofWetGlsl}
 
 const vec2 SIDES[4] = vec2[4](vec2(0.0, -1.0), vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, 1.0));
 const vec3 SPILL[${SPILL.length}] = vec3[${SPILL.length}](${SPILL.map(({ far, light, glyph }) => `vec3(${far}, ${light}, ${glyph})`).join(', ')});
@@ -186,8 +188,12 @@ vec3 lampAt(ivec2 of, vec2 meters) {
   vec4 home = homeAt(idAt(of));
   // From afar they go out one by one.
   bool shows = float(room >> 8u & 255u) < 256.0 * u_lamps / u_night;
-  if (home.a > 0.0 ? !shows || !homeLit(place, room, home) : !roomLit(room, lit.x * u_lamps)) return vec3(0.0);
   float power = u_cut ? texelFetch(u_light, of / ivec2(SUBS), 0).b : 0.0;
+  bool supplied = ${ownGlsl('power')};
+  if (home.a > 0.0 ? !shows || !homeLit(place, room, home) : !roomLit(room, (supplied ? max(lit.x, 0.8) : lit.x) * u_lamps)) return vec3(0.0);
+  // By a generator of its own the light is warm, and never quite steady; any faster it would rise
+  // more than twice a second.
+  if (supplied) return vec3(1.0, 0.7, 0.26) * (0.88 + 0.12 * sin(u_time * 9.0) * sin(u_time * 2.7));
   if (${cutGlsl('power')}) {
     // Candles are lit in one room after another. Here and there someone looks for theirs, and a
     // flashlight goes by behind the window.
@@ -314,6 +320,8 @@ void draw(vec2 mid, vec4 seen) {
   bool past = (paintByte(sub) & ${PastBit.past}) != 0;
   if (!u_far && !past && (slab || !plain) && standing(mid, sub, walls, slab, paint.a)) return;
 
+  open_ = vec3(0.0);
+  plainly = u_far || plain;
   if (slab) {
     if (u_far) {
       glyph = '#';
@@ -357,6 +365,8 @@ void draw(vec2 mid, vec4 seen) {
   if (sunny) paint.rgb = clamp(mix(vec3(dot(paint.rgb, vec3(0.33))), paint.rgb, 1.35), 0.0, 1.0);
   float light = paint.a * (sunny ? 0.8 + 0.2 * lit : 0.44 + 0.1 * lit);
   ink = paint.rgb * light;
+  falls = down;
+  open_ = vec3(clamp(abs(ac) + max(hip, 0.0), 0.0, 1.0), sunny ? 0.0 : 1.0, 0.0);
   if (plain || u_far) {
     glyph = u_far || across > ${CLOSE} ? (sunny || u_far ? '#' : '=') : (sunny ? '=' : '-');
     return;
@@ -374,15 +384,18 @@ void draw(vec2 mid, vec4 seen) {
   }
   if (glyph >= 0) {
     ink = mix(paint.rgb, air, 0.6) * paint.a;
+    open_ = vec3(-1.0);
     return;
   }
   // Sheets lie in rows down the slope, every other row a little darker, and here and there one has
   // rusted or is new.
-  float row = floor((abs(ac) + max(hip, 0.0)) * half_ / max(2.2, 2.0 * u_box.y / u_perMeter));
+  float rows = (abs(ac) + max(hip, 0.0)) * half_ / max(2.2, 2.0 * u_box.y / u_perMeter), row = floor(rows);
   if (mod(row, 2.0) > 0.5) light *= 0.7;
   float column = floor(dot(metersAt(mid), vec2(-down.y, down.x)) / 1.7);
   uint sheet = cellHash(ivec2(column, int(row) + 64 * int(idAt(sub) & 63u) + (sunny ? 0 : 2048))) & 63u;
   if (across < 0.75 && sheet < 3u) paint.rgb = sheet < 2u ? mix(paint.rgb, vec3(0.85, 0.36, 0.14) * air, 0.7) : mix(paint.rgb, air, 0.5);
+  // Rust, and where one row laps over the next, keep the water longest.
+  open_.z = sheet < 2u || rows - row > 0.55 ? 1.0 : 0.0;
   // They run down it, close together in the sun.
   vec2 run = down / u_box;
   float lean = abs(run.y) / max(abs(run.x), 0.001);
@@ -398,6 +411,7 @@ void main() {
   air = moonlit(u_air, lightOf(seen.rgb));
   draw(mid, seen);
   if (glyph < 0) discard;
+  if (open_.x >= 0.0) wetRoof(mid, metersAt(mid), seen);
   put(glyph, ink, seen);
 }
 `);

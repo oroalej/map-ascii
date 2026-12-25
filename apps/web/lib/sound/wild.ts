@@ -4,7 +4,7 @@ import { SHOT_GAIN, swarming, type Level } from './mix';
 import type { ShotName } from './synth';
 import { atHand, clamp, closeness, fade, hearFrom, nearness, ramp } from './view';
 
-/** One sound of one animal, now; `who` always has the same take of it. */
+/** One sound of one animal or worker (crews.ts), now; `who` always has the same take of it. */
 export type Cry = { name: ShotName; rate: number; level: Level; who?: number };
 
 /** So few croaks, or landings, are heard at a time, s, unless a nearer frog joins in. */
@@ -37,6 +37,15 @@ export const frogVoice = (id: number) => {
     who: Math.floor(1000 * trait(id, 3)),
   } as const;
 };
+
+/** What is heard of something at a place just now, by how near that is; nothing that is too faint. */
+export function heardAt(s: Surroundings, at: { lng: number; lat: number }, name: ShotName): Cry[] {
+  const from = hearFrom(s, at);
+  const near = closeness(from, carryOf(name));
+  const gain = SHOT_GAIN[name] * nearness(s.zoom) * fade(near);
+  const rate = 0.93 + 0.14 * Math.random();
+  return gain > FAINT ? [{ name, rate, level: { gain, pan: 0.7 * from.pan, near } }] : [];
+}
 
 /** Tells which of the things that animals did in the last second or so are new. */
 class Fresh {
@@ -133,7 +142,7 @@ const FLIT_GAP = [1.3, 3.6] as const;
 /** The same for the squeak of one of them. */
 const SQUEAK_GAP = [9, 24] as const;
 
-const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
+export const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
 
 type CueSound = {
   name: ShotName;

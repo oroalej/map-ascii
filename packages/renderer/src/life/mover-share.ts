@@ -8,17 +8,17 @@ export type Belonging = 'centre' | 'city';
 
 /** The share of people out where `owner` belongs; the city's own share without districts. */
 export const peopleShare = (owner: { district?: Belonging | undefined }, levels: Activity) =>
-  !levels.districts || owner.district === 'city'
+  (!levels.districts || owner.district === 'city'
     ? levels.person
     : owner.district === 'centre'
       ? levels.districts.centre
-      : levels.districts.home;
+      : levels.districts.home) * (levels.drawn?.(owner) ?? 1);
 
 /** The share of `m`'s kind out; people follow where they belong. */
 export const moverShare = (
   m: { kind: AgentKind; district?: Belonging | undefined },
   levels: Activity,
-) => (m.kind === 'person' ? peopleShare(m, levels) : levels[m.kind]);
+) => (m.kind === 'person' ? peopleShare(m, levels) : levels[m.kind] * (levels.drawn?.(m) ?? 1));
 
 /**
  * Whether someone starting at `x`, `y` belongs to a commercial centre, from the mapped shops

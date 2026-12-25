@@ -4,6 +4,7 @@ import {
   FIELD_PLANTS,
   FIELD_STAGES,
   harvestAt,
+  MAX_LOWLANDS,
   listed,
   monthHint,
   monthlyAt,
@@ -345,6 +346,17 @@ describe('harvest, mist and showers config', () => {
     expect(showers({ rainyDays })).toBe(false);
     expect(showers({ rainyDays, source: 'S', chance: 1 })).toBe(false);
   });
+  it('wants low ground that floods to be circles in the world, and their source', () => {
+    const land = { name: 'Low', at: [123.2, 13.6], radius: 200 };
+    const floods = (value: object) => Climate.safeParse({ ...base, floods: value }).success;
+    expect(floods({ lowlands: [land], source: 'S' })).toBe(true);
+    expect(floods({ lowlands: [land], source: 'S', notes: 'N' })).toBe(true);
+    expect(floods({ lowlands: [], source: 'S' })).toBe(false);
+    expect(floods({ lowlands: [land] })).toBe(false);
+    expect(floods({ lowlands: [{ ...land, radius: 0 }], source: 'S' })).toBe(false);
+    expect(floods({ lowlands: [{ ...land, at: [13.6, 123.2] }], source: 'S' })).toBe(false);
+    expect(floods({ lowlands: Array(MAX_LOWLANDS + 1).fill(land), source: 'S' })).toBe(false);
+  });
 });
 
 describe('monthly values', () => {
@@ -410,18 +422,21 @@ describe('the year in a pack', () => {
 it('leaves what the sources say out of a page, and all else in', () => {
   const calendar: CropCalendarEntry[] = [{ from: '01-01', stage: 'fallow' }];
   const mist = { months: [0.5] };
+  const low = { at: [1, 2] as [number, number], radius: 3 };
   const climate: ClimateConfig = {
     wind: [],
     default: { from: 90, strength: 'breeze' },
     source: 'A long story',
     crops: { rice: { calendar, source: 'Another', notes: 'And its notes' } },
     mist: { ...mist, source: 'A third' },
+    floods: { lowlands: [{ name: 'A street by the river', ...low }], source: 'A fourth' },
   };
   expect(runtimeClimate(climate)).toEqual({
     ...climate,
     source: '',
     crops: { rice: { calendar, source: '' } },
     mist: { ...mist, source: '' },
+    floods: { lowlands: [{ name: '', ...low }], source: '' },
   });
 });
 

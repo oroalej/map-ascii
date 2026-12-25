@@ -7,7 +7,7 @@
  */
 import { Stuff } from '../../characters';
 import { MAX_CLASSES } from '../../classes';
-import { cutGlsl } from '../../power/mark';
+import { cutGlsl, ownGlsl } from '../../power/mark';
 import { asVec3, drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { FAR_INK } from './streets';
@@ -67,6 +67,8 @@ void main() {
   float power = u_cut ? texelFetch(u_light, ivec2((mid + u_shift) / u_cell), 0).b : 0.0;
   bool cut = ${cutGlsl('power')};
   if (cut) glow = 0.0;
+  // Whoever has a generator is all lit, with the dark around it (power/generators.ts).
+  if (${ownGlsl('power')}) glow = 1.0;
   uint hash = cellHash(site() + ivec2(977, 311));
   float die = float(hash & 255u) / 255.0, other = float(hash >> 8u & 255u) / 255.0;
   vec3 lamp = mix(${asVec3(NIGHT.amber)}, ${asVec3(NIGHT.white)}, smoothstep(0.15, 0.85, glow)), cool = ${asVec3(NIGHT.cool)};

@@ -19,7 +19,6 @@ import {
   ROOF_LOOKS,
   ROOF_STAMPS,
   slabPaints,
-  sunward,
   washingOut,
 } from './roofs';
 
@@ -143,6 +142,17 @@ it('takes the washing in for the night and with the first drops, and out again a
   expect(washingOut({ daylight: 1, weather: { rain: 0, wind: null } })).toBe(1);
 });
 
+it('says how wet the roofs are, and keeps the glare of the sun off them while it rains', () => {
+  const given = (weather: object) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    const at = frame(18, 1.8);
+    drawRoofs(gl, programs(BOTH), targets, { ...at, weather: { ...at.weather, ...weather } });
+    return vi.mocked(setChangedUniforms).mock.calls[0]![1];
+  };
+  expect(given({ rain: 0, wet: 0 })).toMatchObject({ u_rain: 0, u_wet: 0, u_showerCount: 0 });
+  expect(given({ rain: 0.5, wet: 0.8 })).toMatchObject({ u_rain: 0.5, u_wet: 0.8, u_glare: 0 });
+});
+
 it('lights as many windows as the kind of building has on at the hour, with televisions in homes', () => {
   const shares = windowShareUniform({
     home: 0.12,
@@ -211,17 +221,6 @@ it('takes the paints without a color for bare concrete, and leaves the rest tin'
     const share = slabs.filter(Boolean).length;
     expect(share).toBeGreaterThan(0);
     expect(share).toBeLessThan(ROOF_PAINT_COUNT / 2);
-  }
-});
-
-it('lights the roofs from the sun, and from the north-west without one', () => {
-  const [x, y] = sunward({ azimuth: 90, altitude: 30 });
-  expect(x).toBeCloseTo(1);
-  expect(y).toBeCloseTo(0);
-  for (const sun of [null, { azimuth: 90, altitude: -5 }]) {
-    const [left, up] = sunward(sun);
-    expect(left).toBeLessThan(0);
-    expect(up).toBeLessThan(0);
   }
 });
 

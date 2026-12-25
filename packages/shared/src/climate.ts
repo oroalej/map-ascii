@@ -4,6 +4,7 @@
  * can use it; the `Climate` schema in `schemas.ts` validates it.
  */
 
+import type { MountainConfig } from './mountain';
 import { epochDay, occurrence, validMonthDay } from './seasons';
 
 export const CROP_STAGES = [
@@ -314,21 +315,36 @@ export type ClimateConfig = {
   mist?: MistConfig;
   /** Showers that pass by themselves; absent means it rains only in a storm. */
   showers?: ShowersConfig;
+  /** Low ground where rain stands longest; absent, the engine's own hollows are all there is. */
+  floods?: FloodsConfig;
+  /** The mountain that clouds gather on; it needs the city's relief. Absent means none. */
+  mountain?: MountainConfig;
   /** Which trees the city grows; absent means the engine's own mix. */
   trees?: { mix: TreeMix; kinds?: TreeSpecies[]; source: string };
   /** When its grass browns; absent means it is green all year. */
   grass?: GrassConfig;
   /** When its rivers are low and full; absent means they keep to their mapped banks. */
   rivers?: RiversConfig;
+  /** Rainwater runs down its streets (step 10 of the pipeline); absent means it only makes puddles. */
+  runoff?: { source: string };
   /** The share of its evenings by month on which winged termites fly to the lamps; absent means none do. */
   termites?: { months: Monthly; source: string };
 };
 
-/** The climate as a page carries it: what its sources say stays in the pack, out of every visit. */
+/**
+ * The climate as a page carries it: what its sources say stays in the pack, out of every visit, and so
+ * do the names of low ground, which the map never tells.
+ */
 export const runtimeClimate = (climate: ClimateConfig): ClimateConfig =>
   JSON.parse(
     JSON.stringify(climate, (key, value: unknown) =>
-      key === 'source' ? '' : key === 'notes' ? undefined : value,
+      key === 'source'
+        ? ''
+        : key === 'notes'
+          ? undefined
+          : key === 'lowlands'
+            ? (value as FloodsConfig['lowlands']).map((land) => ({ ...land, name: '' }))
+            : value,
     ),
   ) as ClimateConfig;
 
@@ -343,8 +359,29 @@ export type MistConfig = {
 export type ShowersConfig = {
   /** Days with rain in an average month, January first: twelve counts, as the source gives them. */
   rainyDays: number[];
+  /**
+   * What falls in them: how large a share of a month's showers is of each kind, twelve weights each.
+   * Absent means the engine's own mix, the same all year.
+   */
+  kinds?: { shares: Record<RainKind, number[]>; source: string };
   source: string;
 };
+
+/**
+ * The kinds of rain: fine drops out of a low gray sky, rain that goes on evenly, a cloudburst, and
+ * drops that the wind carries out from under a cloud into the sun.
+ */
+export const RAIN_KINDS = ['drizzle', 'steady', 'downpour', 'sunshower'] as const;
+export type RainKind = (typeof RAIN_KINDS)[number];
+/** Where a city floods first (the renderer's life/flood.ts). */
+export type FloodsConfig = {
+  /** Known low areas, each a circle: its middle, [lng, lat], and its radius, m. */
+  lowlands: { name: string; at: [lng: number, lat: number]; radius: number }[];
+  source: string;
+  notes?: string;
+};
+/** As many as the map's shaders can take, of which it sends those near the view. */
+export const MAX_LOWLANDS = 24;
 
 /** The wind when a city has no climate: a breeze from the east. */
 export const DEFAULT_WIND: PrevailingWind = { from: 90, strength: 'breeze' };

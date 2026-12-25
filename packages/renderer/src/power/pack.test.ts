@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { project } from '../camera';
-import { candlesGlsl, cutGlsl, markOf } from './mark';
+import { candlesGlsl, cutGlsl, markOf, OWN_MARK, ownGlsl } from './mark';
 import { OUTAGE, type Outage } from './outage';
 import { packOutage } from './pack';
 
@@ -51,4 +51,7 @@ it('says how many rooms have a candle, in what the shaders can tell from a head 
     expect((b * full! - from!) / span!).toBeCloseTo(candles, 1);
   }
   expect(least! > 0 && most! < 1).toBe(true);
+  // The one of a building with a generator is neither of them.
+  const [low, high] = numbers(ownGlsl('b'));
+  expect(low! > 0 && OWN_MARK / 255 > low! && OWN_MARK / 255 < high! && high! <= least!).toBe(true);
 });

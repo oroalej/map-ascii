@@ -170,6 +170,7 @@ export function MapMenu({
           <SearchBox
             city={city}
             subdivisionLabel={subdivisionLabel}
+            mountain={settings.climate?.mountain}
             onOpen={() => {
               tourControls.setMenuOpen(false);
               if (small) menuControls.hide();

@@ -35,6 +35,8 @@ export type LightsOutScene = {
   switched: readonly Switched[];
   swarms: readonly { readonly at: LngLat; readonly strength: number }[];
   televisions?: readonly LngLat[] | undefined;
+  /** Whether there is no power at a place, and so nothing to switch off or to watch. */
+  dark?: (at: LngLat) => boolean;
 };
 
 export class LightsOut {
@@ -57,7 +59,7 @@ export class LightsOut {
     ) => void,
   ) {}
 
-  update({ now, bounds, switched, swarms, televisions = [] }: LightsOutScene) {
+  update({ now, bounds, switched, swarms, televisions = [], dark }: LightsOutScene) {
     const { heard, said, laughs, street } = LIGHTS_OUT;
     const [west, south, east, north] = bounds;
     const seen = ([lng, lat]: LngLat) => lng > west && lng < east && lat > south && lat < north;
@@ -65,6 +67,7 @@ export class LightsOut {
     if (switched !== this.known) {
       this.known = switched;
       for (const { at, off, seed, bed } of switched) {
+        if (dark?.(at)) continue;
         if (now - this.heard >= heard) {
           this.heard = now;
           this.click(at, seed);
@@ -74,7 +77,7 @@ export class LightsOut {
         this.say(at, bed ? 'bedtime' : 'lightsout', `home/${seed}`);
       }
     }
-    const watched = now < this.laughs ? [] : televisions.filter(seen);
+    const watched = now < this.laughs ? [] : televisions.filter((at) => seen(at) && !dark?.(at));
     if (watched.length) {
       this.laughs = now + between(laughs, sample(++this.serial, 0, 44));
       const at = watched[Math.floor(sample(this.serial, 0, 45) * watched.length)]!;

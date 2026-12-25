@@ -13,12 +13,11 @@ import type { MomentOptions } from './moments-host';
 import type { FrameProfiler } from '../profile';
 import type { LifeWorld, LifeTile, ProcessionRun, VisibleAgent } from './simulate';
 import type { FrameInput, LifeInit, LifeWorkerApi } from './worker-api';
-import { unpackAgents } from './agent-frame';
+import { EMPTY_PUFFS, unpackAgents } from './agent-frame';
 import { RecentKeys } from './recent-keys';
 import { cellTerrainFrom } from './terrain-snapshot';
 import { makeCellGuard } from './cell-guard';
 import type { LifeViewContext } from './births';
-import { EMPTY_PUFFS } from './exhaust';
 import { groundsForRoutes, trafficRings } from './ground-events';
 import { PolygonIndex } from './occupancy';
 import { eventBodySize } from './event-actors';
@@ -26,6 +25,7 @@ import { EMPTY_FOLKLORE, runtimeFolklore } from './folklore-config';
 import type { FolklorePacket } from './folklore';
 import { isEmergencyCraft } from './emergency';
 import type { HoldReceipt } from './hold';
+import type { RepairReceipt } from './line-repair';
 import type { TapReceipt } from './tap';
 import type { SignalOffsets } from './signals';
 let nextGeneration = 0;
@@ -97,6 +97,7 @@ export type FrameView = {
   tapFrame?: number;
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
+  repair?: RepairReceipt;
   cellGuard: LifeWorld['groundCellGuard'];
 };
 export interface LifeHost {
@@ -308,6 +309,8 @@ export function createWorkerHost(
       flyways: options.cityLife?.flyways,
       farmland: options.farmland,
       peddlers: options.cityLife?.peddlers,
+      works: options.cityLife?.works,
+      waving: options.cityLife?.waving,
       folklore: runtimeFolklore(options.cityLife),
       itemInspection: options.itemInspection,
       tapTargets: true,
@@ -333,6 +336,7 @@ export function createWorkerHost(
           folklore: EMPTY_FOLKLORE,
           tapReceipts: undefined,
           hold: undefined,
+          repair: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };
@@ -445,6 +449,7 @@ export function createWorkerHost(
                 tapFrame: undefined,
                 tapReceipts: result.tapReceipts,
                 hold: result.hold,
+                repair: result.repair,
                 cellGuard: (toCell, terrainOnly) =>
                   cellTerrain &&
                   makeCellGuard(
@@ -490,6 +495,7 @@ export function createWorkerHost(
             tapFrame: result.tapFrame,
             tapReceipts: result.tapReceipts,
             hold: result.hold,
+            repair: result.repair,
             cellGuard: (toCell, terrainOnly) =>
               cellTerrain &&
               makeCellGuard(

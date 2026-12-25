@@ -9,7 +9,7 @@
  * so that no two bars ever meet and the channel stays open. Where they lie is an impression.
  */
 import { cellHash } from '../glyphs/select';
-import { BANK_STRIDE, RiverPart } from '../life/river-level';
+import { BANK_STRIDE, FLOOD_REACH, RiverPart } from '../life/river-level';
 import { classId } from '../classes';
 import type { GeometryArrays, TileAddress } from './geometry';
 import { EXTENT, insidePolygon, MERCATOR_METERS, signedArea, type TilePoint } from './tile-space';
@@ -30,7 +30,7 @@ export const BANKS = {
   full: 0.85,
   /** What is left between a bar and the river's middle line, m and as a share. */
   channel: [2.5, 0.1],
-  /** How far high water goes over its banks: at least, at most, and as a share. */
+  /** How far a river at its fullest of the year goes over its banks: at least, at most, and as a share. */
   over: [2, 6, 0.1],
   /** From where a river's bars are sand and not mud, to where they are all pale: its width. */
   sand: [36, 54],
@@ -309,7 +309,8 @@ export function riverBanks(
       const [low, high, part] = BANKS.over;
       return {
         low: Math.min(mud + BANKS.bar * w * bar * (0.85 + 0.15 * uneven), Math.max(open, mud)),
-        high: clamp(part * w, low, high) * uneven,
+        // And as far as rain from the mountain can take it.
+        high: FLOOD_REACH * clamp(part * w, low, high) * uneven,
         sand: bar * smooth(w, ...BANKS.sand),
       };
     });

@@ -61,15 +61,23 @@ export type DrawingFrame = PickGrid & {
   carried?: CarriedLook | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
+  /** Draw the rainwater that runs down the streets, while there is any: near, and from afar (runoff/). */
+  runoff?: { readonly near: Drawing; readonly far: Drawing } | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock, if it `runs`. */
   fixtures: readonly StreetFixture[];
   clock: { at: number; runs?: boolean; offsets?: SignalOffsets | undefined };
   /** Whether a brownout has its marks among the cells' lights (power/mark.ts). */
   cut: boolean;
+  /** Whether it is a storm's, that leaves no light at all (drawings/blackout.ts); undefined without a storm. */
+  blackout?: boolean | undefined;
+  /** Whether a place is without power just now, for lights that only a drawing knows of. */
+  unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;
   lighting: FrameLighting;
   weather: Weather;
   sun: Sun | null;
+  /** Where it is, below the horizon too: its last light is still on the treetops (drawings/gold.ts). */
+  sunAt?: Sun | undefined;
   /** 0-1: how much of what buildings and trees cast is in its target now (shadows.ts). */
   shadows?: number | undefined;
   daylight: number;
@@ -84,6 +92,8 @@ export type DrawingFrame = PickGrid & {
   species: CityTrees;
   time: number;
   focused: boolean;
+  /** How deep the flood stands on a street at a place, m, while there is one (life/flood.ts). */
+  flooded?: ((lng: number, lat: number) => number) | undefined;
   /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */
   held: Uint32Array;
   heldLife: ReadonlySet<LifeFocus>;
@@ -97,12 +107,16 @@ export type Drawing = (
   frame: DrawingFrame,
 ) => void;
 
-/** Draws over the printed map, with what the print was `given` (ascii.ts). */
+/**
+ * Draws over the printed map, with what the print was `given` (ascii.ts): those who are under its names,
+ * or the vehicles, which go `over` them.
+ */
 export type Printing = (
   gl: GL,
   programs: Programs,
   frame: DrawingFrame,
   given: Record<string, unknown>,
+  over: boolean,
 ) => void;
 
 /** What `drawingGlsl` asks for. */

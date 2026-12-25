@@ -156,6 +156,8 @@ export type HomecomingScene = {
   drawn: readonly TileDraw[];
   /** Whom the visitor holds, looks at or follows. */
   busy: readonly (number | undefined)[];
+  /** Whether there is no power at a place. */
+  dark?: (at: LngLat) => boolean;
 };
 
 /** Someone on the way home: from where, to which door, and how far that is. */
@@ -176,7 +178,8 @@ const free = (a: VisibleAgent) =>
   (a.people?.length ?? 1) === 1 &&
   !a.people?.[0]?.pose &&
   !(a.event || a.prop || a.line || a.vehicle || a.aboard || a.peddler || a.candle || a.torch) &&
-  !(a.holds || a.speech || a.stays || a.dizzy);
+  !(a.holds || a.speech || a.stays || a.dizzy) &&
+  !(a.bag || a.hails || a.work || a.carries || a.builds || a.loading);
 
 export class Homecoming {
   private comers: Comer[] = [];
@@ -231,7 +234,7 @@ export class Homecoming {
       if (way < total) walking.push(walker(comer, way));
       if (way < total + HOMECOMING.light * HOMECOMING.pace) return true;
       homes.arrive(comer.index, now);
-      this.greet(comer);
+      this.greet(comer, scene);
       return false;
     });
     return walking;
@@ -247,8 +250,8 @@ export class Homecoming {
     return inspectionId !== undefined && this.away.has(inspectionId);
   }
 
-  private greet({ door, id, index }: Comer) {
-    this.click(door, id);
+  private greet({ door, id, index }: Comer, { dark }: HomecomingScene) {
+    if (!dark?.(door)) this.click(door, id);
     const mood = GLAD[Math.floor((sample(id, 0, 32) / HOMECOMING.glad) * GLAD.length)];
     if (mood)
       this.show({

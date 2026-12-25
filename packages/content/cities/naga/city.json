@@ -523,6 +523,10 @@
         "source": "Illustrative: no documented bat roost found near Naga (searched 2026-11-05). The site is a dense stand of OSM-mapped trees by a stream east of the city, with bearings toward the city, and the windows follow the general pattern of bats leaving at dusk and returning before dawn."
       }
     ],
+    "waving": {
+      "hours": { "from": 6, "to": 18 },
+      "source": "Illustrative: homes stand close beside the track on much of its way through the city, and nobody was found writing that people there come out to wave. The trains are decorative too. Wikipedia's article on the Philippine National Railways (https://en.wikipedia.org/wiki/PNR_Bicol_Commuter, read 2026-12-14) has the Naga-Legazpi trains suspended since 10 November 2025, after Typhoon Uwan damaged a bridge, and the Sipocot-Naga commuter trains as running; no timetable was found."
+    },
     "dismissal": {
       "source": "Illustrative: students leave from the pack's schedules.school hours, and walk the road shoulders because most mapped schools have a road but no mapped path. DepEd sets no single dismissal time (each school's approved class program governs), and no Naga school-exit source was found (searched 2026-11-05); the city's Oplan Disiplina names school zones and tricycles as traffic concerns but gives no hours."
     },
@@ -558,6 +562,38 @@
       "videoke": {
         "hours": { "from": 16, "to": 21 },
         "source": "Illustrative: which houses sing, and from when, is not surveyed. It stops at 21:00 because a proposed Naga ordinance on motorcycle mufflers treats residential zones as strict quiet zones from 9:00 PM to 6:00 AM (filed April 2026, https://www2.naga.gov.ph/proposed-ordinance/proposed-naga-city-peaceful-nights-and-anti-modified-muffler-ordinance/). Nationally, police act on videoke past 10 p.m. (Inquirer 2026, https://newsinfo.inquirer.net/2207906/late-night-videoke-call-911)."
+      }
+    },
+    "works": {
+      "collection": {
+        "hours": { "from": 5, "to": 11 },
+        "source": [
+          {
+            "title": "Ordinance No. 2001-056",
+            "url": "https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-056/",
+            "note": "Each garbage truck has a bell or a sound system to announce that it is coming, and people bring their garbage to the pick-up point only at the scheduled time. The morning hours, the route, the stops, how many come out and the sound of the bell are illustrative, not the city's collection schedule."
+          },
+          {
+            "title": "Naga City holds truck blessing to boost waste and emergency services",
+            "url": "https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/",
+            "note": "The city's own garbage trucks. The look of the truck and the crew that rides along are illustrative."
+          }
+        ]
+      },
+      "repairs": {
+        "hours": { "from": 7, "to": 17 },
+        "share": 0.36,
+        "source": [
+          {
+            "title": "DPWH to open 2 lanes on Andaya Highway to ease heavy traffic (Manila Bulletin, 2024-12-20)",
+            "url": "https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic",
+            "note": "\"A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan\": it shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, how many there are, the short turns, the crew and its tools are illustrative; none of them is a real project."
+          }
+        ]
+      },
+      "construction": {
+        "hours": { "from": 7, "to": 17 },
+        "share": 0.25
       }
     },
     "windows": {
@@ -2365,6 +2401,9 @@
       "level": [0.5, -0.1, -0.5, -1, -0.8, -0.3, 0.2, 0.3, 0.5, 0.7, 0.9, 1],
       "source": "The basin's dry season is February to May, and upstream the Barit River's runoff is low from April to June and high from November to January: USAID, Bicol River Basin climate and hydrology appendix, 1976. https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf ; Naga's driest months are February and April and its wettest September to December: City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; the Naga River is shallow, brown to grayish black in its bed: Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; sandbars along the Bicol River: DENR, 2021. https://denr.gov.ph/?p=3966 . The water is light to murky brown in October and January: the same INECAR assessment. The rivers are tidal here and never run dry. No source found says that mud or bars stand out of the water at Naga in the dry months: that is inferred from a shallow, silty river. No gauge record was found: the levels are worked out from the year's rain, and they and where the bars lie are illustrative."
     },
+    "runoff": {
+      "source": "Which way the water runs follows measured heights: Copernicus DEM GLO-30, one every 30 m, smoothed over about 60 m. They were measured from space with roofs and trees on, and nobody surveyed these streets for this. A second satellite's heights (NASA SRTM) put the same end lower in 81 % of 100 m stretches of street in the foothills and in 95 % of 400 m stretches. Downtown, where the land falls 1 to 3 m in a kilometer, they do so in 59 % and 73 %: there the streams show the lie of the land over some hundred meters, not the slope of one block. Hollows up to 2 m deep are filled, and nearly flat land is tilted toward the nearest way out, so about a fifth of the length of the streams runs against those heights. How much ground drains to a street is counted, not measured: the built-up land within 60 m that no other street or water is nearer to. Rivers and creeks are OpenStreetMap's. Where the land is low and has none, the water spreads out, though a ditch or a drain may take it. The city's own drains are left out: no map of them was found, and the city calls them old, too small and clogged: City Government of Naga, July 2025. https://www2.naga.gov.ph/?p=94207 ; Panganiban Drive is the one street found on record as running like a creek in typhoons: ADPC, Naga City Disaster Mitigation Plan, 2001. https://www.adpc.net/igo/category/ID186/doc/2013-iMDp26-ADPC-Naga_City_Disaster_Mitigation_Plan.pdf . How deep, wide and fast the water is drawn is illustrative."
+    },
     "crops": {
       "rice": {
         "calendar": [
@@ -2535,13 +2574,141 @@
       "months": [0.7, 0.7, 0.55, 0.35, 0.25, 0.35, 0.5, 0.45, 0.6, 0.6, 0.65, 0.75],
       "source": "No monthly fog record exists for Bicol, so these densities are illustrative, scaled from 1991-2020 PAGASA humidity and minimum temperature at Daet and Legazpi. https://en.wikipedia.org/wiki/Daet ; https://en.wikipedia.org/wiki/Legazpi,_Albay"
     },
+    "floods": {
+      "lowlands": [
+        {
+          "name": "Mabolo",
+          "at": [123.1853, 13.60967],
+          "radius": 615
+        },
+        {
+          "name": "Triangulo",
+          "at": [123.19358, 13.61457],
+          "radius": 409
+        },
+        {
+          "name": "Tabuco",
+          "at": [123.18475, 13.61733],
+          "radius": 295
+        },
+        {
+          "name": "Sabang",
+          "at": [123.17827, 13.61784],
+          "radius": 290
+        },
+        {
+          "name": "Lerma",
+          "at": [123.18768, 13.62169],
+          "radius": 221
+        },
+        {
+          "name": "Igualdad Interior",
+          "at": [123.18104, 13.62128],
+          "radius": 164
+        },
+        {
+          "name": "Peñafrancia",
+          "at": [123.19488, 13.63374],
+          "radius": 155
+        },
+        {
+          "name": "San Francisco",
+          "at": [123.18881, 13.62677],
+          "radius": 154
+        },
+        {
+          "name": "Dinaga",
+          "at": [123.18522, 13.62191],
+          "radius": 125
+        },
+        {
+          "name": "Tinago",
+          "at": [123.19266, 13.62425],
+          "radius": 109
+        },
+        {
+          "name": "Santa Cruz",
+          "at": [123.18173, 13.6274],
+          "radius": 68
+        },
+        {
+          "name": "Bagumbayan Sur",
+          "at": [123.18513, 13.63162],
+          "radius": 51
+        },
+        {
+          "name": "Abella",
+          "at": [123.18011, 13.62371],
+          "radius": 21
+        },
+        {
+          "name": "Ninoy and Cory Avenue",
+          "at": [123.1891, 13.6204],
+          "radius": 120
+        }
+      ],
+      "source": "City Government of Naga, Contingency Plan 2023-2028, Table 10, Estimated Population at Risk from Regular to Frequent Flooding: the hectares at risk in each of 13 barangays. https://www2.naga.gov.ph/wp-content/uploads/2025/01/CONTINGENCY-PLAN-2023-2028.pdf ; Ninoy and Cory Avenue: Executive Order No. 051 s. 2025, on recurrent flooding there. https://www2.naga.gov.ph/wp-content/uploads/2025/01/EXECUTIVE-ORDER-NO.-2025-051.pdf",
+      "notes": "Each circle is as large as the hectares the plan gives, round the middle of its barangay, because the plan does not say where in it the water stands; the avenue's is 120 m. Which streets flood within and between them is illustrative."
+    },
     "showers": {
       "rainyDays": [19, 13, 12, 8, 10, 12, 15, 12, 15, 21, 23, 23],
+      "kinds": {
+        "shares": {
+          "drizzle": [0.4, 0.41, 0.44, 0.37, 0.09, 0.13, 0.15, 0.14, 0.16, 0.23, 0.36, 0.3],
+          "steady": [0.45, 0.46, 0.4, 0.31, 0.28, 0.3, 0.32, 0.39, 0.31, 0.34, 0.37, 0.48],
+          "downpour": [0.14, 0.12, 0.14, 0.25, 0.49, 0.44, 0.43, 0.36, 0.43, 0.36, 0.23, 0.21],
+          "sunshower": [0.01, 0.01, 0.02, 0.07, 0.14, 0.13, 0.1, 0.11, 0.1, 0.07, 0.04, 0.01]
+        },
+        "source": "No one counts drizzles or sunshowers in Bicol, so how a month's showers split is illustrative. It is worked out from the days with under 2 mm, 2 to 20 mm and 20 mm or more at Naga's own weather station, 2005 to 2012 (Typhoon2000), and from the days with thunder at Daet, 1991-2020 (PAGASA): the more thunder a month has, the more of its showers are short ones, downpours and rain in sunshine. https://www.typhoon2000.ph/data/archives/2012/2012.htm (and the pages of 2005 to 2011) ; https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
+      },
       "source": "PAGASA, Climatological Normals 1991-2020, Daet (Camarines Norte): days a month with at least 1 mm of rain. PAGASA publishes no normals for Naga; Daet, about 60 km to the north-northwest, is the nearest station it does publish. The showers themselves are illustrative: shorter and far more frequent than real ones. https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
     },
     "termites": {
       "months": [0, 0, 0.05, 0.2, 0.6, 0.7, 0.35, 0.15, 0.05, 0, 0, 0],
       "source": "Illustrative: no record of swarms in Naga or Bicol was found (searched 2026-12-24), so the shares are the project's estimate, set around these. Winged termites swarm to lit homes and streets in the early evening at the start of the rainy season, and people put their lights off until they leave (Abe V. Rotor, 2019-05-09, http://avrotor2.blogspot.com/2019/05/swarming-of-winged-termites-marks-start.html). Reports of it: May 14, 2024 (Interaksyon, https://interaksyon.philstar.com/trends-spotlights/2024/05/15/275529/gamu-gamo-invasion-swam-winged-termites-filipinos/), and a village in Bohol in 2026, where they are called a sign that the rainy season is beginning, and a family turned off the light for a moment (GMA News, 2026-07-02, https://www.gmanetwork.com/news/topstories/regions/993556/thousands-of-winged-termites-descend-on-wake-in-bohol/story/). In Naga the rains return after the driest month, April, by climate.showers. A swarm lasts about 20 minutes to an hour (Animal Scene, 2023-10-03, https://animalscene.mb.com.ph/what-you-dont-know-about-gamu-gamo/); here they stay for as long as dusk does."
+    },
+    "mountain": {
+      "name": { "en": "Mount Isarog", "fil": "Bundok Isarog", "bcl": "Bukid Isarog" },
+      "altNames": [
+        "Mt. Isarog",
+        "mountain",
+        "volcano",
+        "bulkan Isarog",
+        "clouds",
+        "panganuron",
+        "ulap"
+      ],
+      "view": { "lat": 13.655, "lng": 123.3545, "zoom": 15 },
+      "foot": 150,
+      "clouds": {
+        "hours": [
+          [0, 0.44, 1150],
+          [4, 0.42, 1250],
+          [5.5, 0.38, 1300],
+          [7, 0.24, 1450],
+          [8.5, 0.15, 1550],
+          [9.5, 0.28, 1450],
+          [11, 0.55, 1150],
+          [12, 0.68, 980],
+          [14, 0.84, 780],
+          [15, 0.88, 750],
+          [17, 0.8, 760],
+          [19, 0.62, 900],
+          [21, 0.5, 1050]
+        ],
+        "months": [0.8, 0.65, 0.65, 0.65, 0.75, 0.8, 0.9, 0.8, 0.9, 1, 1, 0.95],
+        "cap": [0.25, 0.18, 0.15, 0.15, 0.15, 0.18, 0.2, 0.2, 0.2, 0.22, 0.28, 0.3]
+      },
+      "rain": {
+        "river": {
+          "name": { "en": "Naga River", "bcl": "Salog Naga" },
+          "view": { "lat": 13.6328, "lng": 123.1953, "zoom": 18 }
+        },
+        "source": "Where the water comes from: the Naga River's watershed runs from headwaters on Mt. Isarog to the Bicol River, nearly level up to Barangay Carolina and steeper from there on, and the city center floods when unusually heavy rain makes its rivers overflow. City Government of Naga, CLUP 2016-30 Ecological Profile, pp. 4-7. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; How long it takes: in the rain of 30 November 2013 the flow measured at Padre Garcia, Naga City, was highest 3 hours and 25 minutes after the rain was hardest at a gauge in Barangay Dinaga. UP DREAM Program, Flood Forecasting and Flood Hazard Mapping for Bicol River Basin, pp. 13 and 20. https://dream.upd.edu.ph/assets/Publications/UP-DREAM-River-Reports/FMC/DREAM-Flood-Forecasting-and-Flood-Hazard-Mapping-for-Bicol-River-Basin.pdf ; Its color: the water is light to murky brown. Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; Its name in Central Bikol: https://en.wikipedia.org/wiki/Naga_River",
+        "notes": "What takes hours takes seven minutes on the map: the river begins to rise 45 seconds after the clouds begin to darken. That gauge stood in the city center, not on the mountain, and that Padre Garcia is the street that crosses the Naga River above Magsaysay Bridge is read off the map. No record was found of how long rain on the slopes alone takes to reach the city, of how high such rain lifts the river at a known bridge, or of it turning browner within hours. How often it rains, how far the water goes over its banks and how brown it gets are illustrative. An ordinary spell of rain is shown, not one of the city's floods."
+      },
+      "source": "When they come: the top is clearest at first light and 'cloud usually closes the upper ridge by midday' (https://www.takeyourbackpack.com/backpacking-in-philippines/visit-mount-isarog-natural-park/); a climber from Panicuason had a clear view from the top about 06:15 and saw a 'cloud-covered western side' about 10:00 the day before (https://highlandreflections.com/2024/10/16/mt-isarog-via-panicuason-trail-1966-masl/). Where: above 1,500 m the forest is in regular dense fog (Heaney et al. 1999, Mammalian diversity on Mount Isarog, Fieldiana Zoology 95, https://archive.org/details/biostor-102836). How the share goes through the day: cloud over the mountains of Hawaii from satellite, 0.59 at 11:10, 0.71 at 13:50, 0.37 at 22:40 and 0.39 at 02:20 (Barnes et al. 2016, Journal of Climate 29). Through the year: days with rain at Daet as under showers, and the share of overcast sky over Pili (https://weatherspark.com/y/139727/Average-Weather-in-Pili-Philippines-Year-Round). How far down: 125 m for each degree between the temperature and the dew point (Lawrence 2005, Bulletin of the American Meteorological Society 86(2), https://inspectapedia.com/Environment/Dew-Point-Calculation-Lawrence.pdf), at the warmest hour of an average day: Naga's means by month, 25.5 °C and 85 % humidity in December and 27.3 °C and 78 % in April (https://fr.climate-data.org/asie/philippines/camarines-sur/naga-1886/), and above that half the difference between Pili's daily high and low (the same page of WeatherSpark).",
+      "notes": "No one has published hourly clouds for this mountain, so the shares between those hours, the months, the cap and the height people talk of them from are illustrative. The clouds at dawn are a choice that departs from the climbers: they have the top clearest at first light, while here some of the night's clouds are left then and thin out until about 08:30, before new ones gather from about nine. In the afternoon the clouds come down to about 750 m. Nobody has measured that: the rule under source gives 620 m in December to 940 m in April."
     }
   }
 }

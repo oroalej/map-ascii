@@ -256,8 +256,8 @@ class Cloud {
     const low = { ...touch, layer: 'ground', under: true } as const;
     this.touches = [
       { ...low, draw: (pen) => this.wings(pen) },
-      { ...low, glides: true, loose: true, draw: (pen) => this.pairs(pen) },
-      { ...touch, layer: 'over', glides: true, loose: true, draw: (pen) => this.fly(pen) },
+      { ...low, glides: 'apart', draw: (pen) => this.pairs(pen) },
+      { ...touch, layer: 'over', glides: 'apart', draw: (pen) => this.fly(pen) },
     ];
   }
 
