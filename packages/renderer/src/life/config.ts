@@ -398,6 +398,8 @@ export const FILTER = {
   quick: 0.4,
   /** Whoever turns across somebody beside it has to be this far ahead before that one goes, m. */
   gone: 3,
+  /** Nor does it wait for one that has had its turn this long and stands there still, s. */
+  stuck: 3,
 } as const;
 /**
  * Out of view, a vehicle leaves once fixed obstacles have stopped it this many seconds in a row,

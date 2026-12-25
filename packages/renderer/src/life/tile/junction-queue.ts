@@ -359,7 +359,7 @@ export function junctionAllowed(
 
 /**
  * Whether a rider and somebody of the queue are beside each other at a junction where one of them
- * turns. Whoever has its nose ahead goes first.
+ * turns. Whoever has its nose ahead goes first, unless it can't.
  */
 function cutsAcross(life: TileLife, m: Mover, movement: Movement): boolean {
   const group = life.trafficGroups.get(m.line * 2 + (m.dir === 1 ? 1 : 0));
@@ -388,12 +388,19 @@ function cutsAcross(life: TileLife, m: Mover, movement: Movement): boolean {
         : apart + reach - half < 0 || (apart + reach === half && rides)
     )
       continue;
-    const theirs = [...life.junctionTable.holds(peer)].find(
+    const hold = [...life.junctionTable.holds(peer)].find(
       ({ movement: p }) => p.junction === movement.junction,
-    )?.movement;
-    if (!theirs) continue;
+    );
+    // Whoever has its turn and still stands there finds no way past this one, who goes first then.
+    if (
+      !hold ||
+      (hold.since !== undefined &&
+        life.junctionClock - hold.since > FILTER.stuck &&
+        (peer.v ?? peer.speed) < JUNCTION.standing * life.perMeter)
+    )
+      continue;
     const mine = turnOf(movement),
-      other = turnOf(theirs);
+      other = turnOf(hold.movement);
     // The tail of whoever turns swings out to the other side too.
     if (!mine && !other) continue;
     if (
