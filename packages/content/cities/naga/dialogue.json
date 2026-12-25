@@ -30093,6 +30093,21 @@
             "bcl": "Hay, may ilaw na naman!",
             "en": "Whew, there's light again!",
             "fil": "Hay, may ilaw na naman!"
+          },
+          {
+            "bcl": "Yehey, may ilaw na!!",
+            "en": "Hooray, there's light!!",
+            "fil": "Yehey, may ilaw na!!"
+          },
+          {
+            "bcl": "Ilaw! Ilaw! Hay, salamat!",
+            "en": "Light! Light! Oh, thank you!",
+            "fil": "Ilaw! Ilaw! Hay, salamat!"
+          },
+          {
+            "bcl": "Marhay an turog ta ngunyan!",
+            "en": "We'll sleep well tonight!",
+            "fil": "Masarap ang tulog natin ngayon!"
           }
         ]
       ],
@@ -30156,6 +30171,51 @@
           "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
           "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
           "note": "Every word is in other lines of this catalog: BAHA (flood, in MAGBAHA), SALOG (river), DALAN (road), NAWARA (lost), BASA (wet) and TUBIG (water). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
+    },
+    {
+      "id": "waves-slow",
+      "kind": "talk",
+      "profile": "waves",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Luway-luway sana!",
+          "en": "Slowly, slowly!",
+          "fil": "Dahan-dahan lang!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hoy, luway sana!!",
+            "en": "Hey, go slow!!",
+            "fil": "Hoy, dahan-dahan!!"
+          },
+          {
+            "bcl": "Yaon na sa laog an tubig!",
+            "en": "The water's inside already!",
+            "fil": "Nasa loob na ang tubig!"
+          },
+          {
+            "bcl": "Luway-luway tabi, basa na an harong!",
+            "en": "Slowly, please, the house is wet!",
+            "fil": "Dahan-dahan po, basa na ang bahay!"
+          },
+          {
+            "bcl": "Hala, digdi an gabos na tubig!",
+            "en": "Oh no, all the water comes here!",
+            "fil": "Hala, dito ang lahat ng tubig!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Every word is in other lines of this catalog: LUWAY (slow), LAOG (inside), TUBIG (water), HARONG (house) and BASA (wet). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
         }
       ]
     }

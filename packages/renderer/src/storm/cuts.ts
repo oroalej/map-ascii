@@ -21,6 +21,7 @@ import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
 import { bubbleOver } from './bubble';
 import { generatorsIn, holdBack } from './generators';
+import { CHEERED } from './cheers';
 import { ARCS, bang, burstOf } from './sparks';
 import { fallen, WIRE } from './wire';
 
@@ -175,7 +176,7 @@ function lineAt(lamp: LampFixture, poles: readonly UtilityPole[]): Line {
 export class Cuts {
   /** What the simulation is to be asked for, if anything. */
   call: RepairCall | undefined;
-  /** No lightning that strikes before then is to be seen: the light comes back to one block after another, ms. */
+  /** No lightning that strikes before then is to be seen: the light comes back to one block after another, and they cheer, ms. */
   calm = -Infinity;
   private plan: Plan | undefined;
   private asks = 0;
@@ -351,7 +352,7 @@ export class Cuts {
     if (crew === 'done' || time >= ends) {
       if (bright) return;
       power.tend(false);
-      this.calm = now + backAfter(outage.block, 255) + 1000;
+      this.calm = now + backAfter(outage.block, 255) + 1000 * CHEERED;
       // Nor does its sign stay; those who have mended it are pleased.
       stir(crew === 'done' ? bubbleOver(fault.call.at, 'thumbs', CUTS.crew.pleased, 'sign') : { at: fault.call.at, seconds: 0, layer: 'over', key: 'sign' }); // prettier-ignore
       if (power.repaired(now, false)) report(false);

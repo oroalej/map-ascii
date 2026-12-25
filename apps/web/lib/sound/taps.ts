@@ -91,6 +91,8 @@ const PLACES: Record<
     | 'flashlight'
     | 'crow'
     | 'sparks'
+    | 'slap'
+    | 'cheers'
   >,
   Answer
 > = {
@@ -122,6 +124,13 @@ const ROOFING: Record<Extract<Interaction, { kind: 'roofing' }>['did'], Answer> 
   lands: { name: 'sheetClang' },
   weighs: { name: 'thump', rate: 1.25, gain: 0.45 },
 };
+
+/** A wave against a wall, the harder the lower; a fence or a gate rattles a little too. */
+const slapOf = (force: number): Answer => ({
+  ...{ name: 'splash', rate: 0.95 - 0.3 * force, gain: 0.25 + 0.6 * force },
+});
+/** The houses of a block, each time a little different; a few of them are not as loud as many. */
+const cheersOf = (houses: number): Answer => ({ name: 'cheer', gain: Math.min(0.75, 0.3 + 0.09 * houses) }); // prettier-ignore
 
 /** The horn at whoever keeps poking the driver, who is annoyed, then angry, then furious. */
 const HONKS: readonly Way[] = [
@@ -234,6 +243,12 @@ export function answer(
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'roofing') return past ? [] : [ROOFING[tap.did]];
   if (tap.kind === 'sparks') return [arcOf(tap.loud)];
+  if (tap.kind === 'slap')
+    return [
+      slapOf(tap.force),
+      ...(tap.fence ? [{ name: 'gate', gain: 0.35 * tap.force, after: 0.05 } as const] : []),
+    ];
+  if (tap.kind === 'cheers') return past ? [] : [cheersOf(tap.houses)];
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;
     return [
@@ -326,6 +341,8 @@ export function byItself(tap: Interaction): ShotName | undefined {
   if (tap.kind === 'signal') return tap.went === 'mended' ? 'flasher' : undefined;
   if (tap.kind === 'sparks') return arcOf(tap.loud).name;
   if (tap.kind === 'roofing') return ROOFING[tap.did].name;
+  if (tap.kind === 'slap') return 'splash';
+  if (tap.kind === 'cheers') return 'cheer';
   return tap.kind === 'outage' && tap.cause === 'storm' ? 'bang' : undefined;
 }
 

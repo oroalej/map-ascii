@@ -101,6 +101,8 @@ export type EmojiCue = {
   to?: EmojiMood;
   /** The end of their route they call out (route-calls.ts). */
   bound?: string;
+  /** The conversation whose line it is, instead of any words for such a mood. */
+  says?: string;
   /** It is about something that the words for such a mood know nothing of (works-cues.ts). */
   wordless?: true;
 };

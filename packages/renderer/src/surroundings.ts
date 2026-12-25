@@ -167,6 +167,10 @@ export type Interaction = { lng: number; lat: number } &
      * a stone `weighs` down the tarp over the hole, one after another.
      */
     | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' | 'weighs' }
+    /** A wave slaps against a wall or a fence (storm/swells.ts), more or less hard, 0-1. */
+    | { kind: 'slap'; force: number; fence: boolean }
+    /** So many houses of a block cheer, as its light is back (storm/cheers.ts). */
+    | { kind: 'cheers'; houses: number }
     /**
      * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
      * and nothing changes; or its controller breaks down, is dead to more clicks, and later works
