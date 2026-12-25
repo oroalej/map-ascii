@@ -65,3 +65,15 @@ it('ends a shower when nobody has looked for a while', () => {
   expect(played(them, blown, 14).last.touches).toBeTruthy();
   expect(them.update({ ...blown, clock: 60 }).touches).toBeUndefined();
 });
+
+it('asks for faster frames only until the last leaf lies still, and for nothing once out of view', () => {
+  const { frames } = played(new LeafShowers(), blown, 60);
+  const lying = frames.filter(({ marks, fastest }) => marks.length && !fastest);
+  expect(lying.length).toBeGreaterThan(20);
+  for (const { marks } of lying) expect(marks.every(({ layer }) => layer !== 'over')).toBe(true);
+  const them = new LeafShowers();
+  expect(played(them, blown, 12).last.touches).toBeTruthy();
+  const gone = played(them, { ...blown, bounds: viewOf(grove, 0.9, { middle: [900, 0] }).bounds }, 1, 12); // prettier-ignore
+  expect(gone.last).toMatchObject({ marks: [] });
+  expect(gone.last.fastest).toBeUndefined();
+});

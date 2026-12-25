@@ -334,6 +334,7 @@ export class Swarms {
     }
     const carry = carryOf('flock');
     const [heard] = s.swarms
+      .filter(({ roosts }) => !roosts)
       .map((swarm) => ({ swarm, from: hearFrom(s, swarm) }))
       .filter(({ from }) => closeness(from, carry) > 0);
     if (!heard) this.twitters = undefined;

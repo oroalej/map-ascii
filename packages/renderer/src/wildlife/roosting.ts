@@ -62,7 +62,8 @@ export const ROOSTING = {
   asks: 7,
   gap: 2,
   /** For how long they have been at it when somebody comes to look, s. */
-  before: 36,
+  before: 28,
+  strides: 0.28,
   step: 0.1,
   fastest: 13,
 } as const;
@@ -144,6 +145,7 @@ export class Roosting implements Troop {
     const touches: LiveTouch[] = [];
     const cues: WildCue[] = [];
     const swarms: Swarm[] = [];
+    let flying = false;
     const share = Math.min(ROOSTING.one, most / Math.max(1, near.length));
     for (const crown of near) {
       const { seed, at } = crown;
@@ -158,8 +160,8 @@ export class Roosting implements Troop {
       const flies = wet ? 0 : Math.max(comes, goes);
       // It has been going on for a while when somebody comes to look.
       if (fresh && flies)
-        for (let t = -ROOSTING.before; t < 0; t += 2 * ROOSTING.step)
-          this.fly(one, clock + t, 2 * ROOSTING.step, flies, share, !!goes);
+        for (let t = -ROOSTING.before; t < 0; t += ROOSTING.strides)
+          this.fly(one, clock + t, ROOSTING.strides, flies, share, !!goes);
       if (
         poked &&
         here &&
@@ -177,8 +179,9 @@ export class Roosting implements Troop {
       const perched = here && !wet ? awake : 0;
       if (!birds.length && !perched) continue;
       touches.push(this.flock(one, scene, perched));
+      flying ||= birds.length > 0;
       if (birds.length > 5)
-        swarms.push({ lng: at[0], lat: at[1], birds: birds.length, turns: 0.25 });
+        swarms.push({ lng: at[0], lat: at[1], birds: birds.length, turns: 0.25, roosts: true });
       if (inside(bounds, at, 20) && clock >= one.heard && (perched > 0.05 || birds.length > 8)) {
         one.heard = clock + between(ROOSTING.chatter, this.dice(1)) / Math.max(0.3, perched);
         cues.push({ kind: 'roost', id: seed, lng: at[0], lat: at[1] });
@@ -192,7 +195,9 @@ export class Roosting implements Troop {
     const changed = this.others.show(scene);
     if (!touches.length) return changed ? { changed } : NOTHING;
     return {
-      ...{ touches, fastest: ROOSTING.fastest, seen: ['roost'] },
+      ...{ touches, seen: ['roost'] },
+      // Those that only hop about in their tree need no faster frames.
+      ...(flying && { fastest: ROOSTING.fastest }),
       ...(cues.length && { cues }),
       ...(changed && { changed }),
     };

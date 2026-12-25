@@ -2,12 +2,11 @@
  * The single trees of the tiles as those that do something with them need them: where each stands, how
  * wide its crown is and which of the city's kinds it is (species.ts).
  */
-import { metersPerUnit, tileToLngLat } from '../raster/tile-space';
-import { TREE_STRIDE } from '../raster/tree-records';
-import { OLD, treeLook, treeNow, type CityTrees, type TreeTile } from '../species';
+import { EXTENT, lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space';
+import { mappedKind, TREE_STRIDE } from '../raster/tree-records';
+import { treeLook, treeNow, type CityTrees, type TreeTile } from '../species';
 import type { KindNow, YearNow } from '../life/year';
 import type { LngLatBounds } from '../life/procession';
-import { inside } from './plane';
 import type { LngLat } from './scene';
 
 export type Crown = {
@@ -20,6 +19,9 @@ export type Crown = {
   /** Its place among `CityTrees.kinds`, or -1. */
   kind: number;
 };
+
+/** What the map or the tile worker calls bamboo; the old giants come after it (classes.ts `TREE_KINDS`). */
+const MAPPED_BAMBOO = 4;
 
 function crownOf({ tile }: TreeTile, records: Float32Array, i: number, city: CityTrees): Crown {
   const seed = records[i + 4]!;
@@ -43,8 +45,8 @@ export function giantsOf(tiles: readonly TreeTile[], city: CityTrees): Crown[] {
     if (found?.city !== city) {
       const giants: Crown[] = [];
       for (let i = 0; i < records.length; i += TREE_STRIDE) {
-        const crown = crownOf(one, records, i, city);
-        if (crown.look >= OLD) giants.push(crown);
+        if (mappedKind(records[i + 5]!) > MAPPED_BAMBOO)
+          giants.push(crownOf(one, records, i, city));
       }
       known.set(records, (found = { city, giants }));
     }
@@ -52,10 +54,13 @@ export function giantsOf(tiles: readonly TreeTile[], city: CityTrees): Crown[] {
   });
 }
 
-/** The crowns in the view, or no more than `beyond` m outside it, that are fit for something today. */
+/**
+ * The crowns in the view, or no more than `beyond` m outside it, that are fit for something today. A
+ * tree in a tile's margin is left to the tile that it stands in.
+ */
 export function crownsIn(
   tiles: readonly TreeTile[],
-  bounds: LngLatBounds,
+  [west, south, east, north]: LngLatBounds,
   city: CityTrees,
   year: YearNow,
   beyond: number,
@@ -65,10 +70,17 @@ export function crownsIn(
   for (const one of tiles) {
     const records = one.mesh.trees?.records;
     if (!records) continue;
+    const { tile } = one;
+    const past = beyond / metersPerUnit(tile);
+    const [from, to] = [lngLatToTile(tile, west, north), lngLatToTile(tile, east, south)];
+    const [left, right] = [Math.max(0, from.x - past), Math.min(EXTENT, to.x + past)];
+    const [top, bottom] = [Math.max(0, from.y - past), Math.min(EXTENT, to.y + past)];
+    if (left >= right || top >= bottom) continue;
     for (let i = 0; i < records.length; i += TREE_STRIDE) {
+      const [x, y] = [records[i]!, records[i + 1]!];
+      if (x < left || x >= right || y < top || y >= bottom) continue;
       const crown = crownOf(one, records, i, city);
-      if (inside(bounds, crown.at, beyond) && fit(crown, treeNow(year, crown.kind, crown.seed)))
-        found.push(crown);
+      if (fit(crown, treeNow(year, crown.kind, crown.seed))) found.push(crown);
     }
   }
   return found;

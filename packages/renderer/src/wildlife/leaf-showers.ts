@@ -85,6 +85,9 @@ type Leaf = {
   /** Where it was in its crown, and how far it goes, m east and south. */
   from: readonly [number, number];
   way: readonly [number, number];
+  /** How far that is, m, and for how long of it the wind has the leaf, s. */
+  far: number;
+  held: number;
   /** How far it swings to its side, m, how fast, radians a second, and where in that it begins. */
   swing: number;
   turn: number;
@@ -95,19 +98,38 @@ type Leaf = {
   tumbles: number;
   scuds: number;
   again: number;
+  /** From when on it lies still, s, and where. */
+  still: number;
+  rests?: [number, number];
 };
-type Shower = { at: LngLat; born: number; ends: number; id: number; leaves: Leaf[]; asked?: true };
+type Shower = {
+  at: LngLat;
+  born: number;
+  ends: number;
+  id: number;
+  leaves: Leaf[];
+  /** From when on all of them lie still, s; and how far from its first tree any comes, m. */
+  still: number;
+  reach: number;
+  asked?: true;
+};
 
 const PALM = TREE_LOOKS.indexOf('palm');
 const isLeafy = (look: number) => look < PALM || look > BAMBOO;
 const NOTHING: Wild = {};
 
+/** How fast an eddy turns and how close they are, radians a second and to a m. */
+const EDDY = {
+  fast: (2 * Math.PI) / SHOWERS.eddies.lasts,
+  fine: (2 * Math.PI) / SHOWERS.eddies.wide,
+} as const;
+
 /** Where a leaf is so many s after the shower began, m east and south of its first tree. */
 export function leafAt(leaf: Leaf, t: number): [number, number] {
   const age = Math.min(t, leaf.down) - leaf.off;
-  const gone = 1 - (1 - caught(age) / caught(leaf.down - leaf.off)) ** SHOWERS.sinks;
+  const gone = 1 - (1 - caught(age) / leaf.held) ** SHOWERS.sinks;
   const [east, south] = leaf.way;
-  const far = Math.hypot(east, south) || 1;
+  const { far } = leaf;
   // It leaves its twig where that is, and only then begins to swing; near the ground the air is calmer.
   const loose = Math.min(1, age / 1.4) * Math.min(1, 0.25 + (leaf.down - leaf.off - age) / 2);
   const scud = SHOWERS.scuds;
@@ -116,13 +138,12 @@ export function leafAt(leaf: Leaf, t: number): [number, number] {
   const x = leaf.from[0] + east * (gone + on / far) - south * aside,
     y = leaf.from[1] + south * (gone + on / far) + east * aside;
   // Those that are near each other are carried round by the same eddy.
-  const { eddies } = SHOWERS;
-  const [k, w] = [(2 * Math.PI) / eddies.wide, (2 * Math.PI) / eddies.lasts];
-  const when = w * (leaf.off + age);
-  const carried = eddies.far * loose;
+  const when = EDDY.fast * (leaf.off + age);
+  const carried = SHOWERS.eddies.far * loose;
+  const [u, v] = [EDDY.fine * leaf.from[0], EDDY.fine * leaf.from[1]];
   return [
-    x + carried * Math.sin(k * leaf.from[1] + 0.6 * k * leaf.from[0] + when),
-    y + carried * Math.cos(k * leaf.from[0] - 0.4 * k * leaf.from[1] + 0.8 * when),
+    x + carried * Math.sin(v + 0.6 * u + when),
+    y + carried * Math.cos(u - 0.4 * v + 0.8 * when),
   ];
 }
 /** For how long the wind has had a leaf that is off for so long, s: it takes a moment to catch it. */
@@ -137,7 +158,7 @@ export class LeafShowers implements Troop {
   private readonly others = new Onlookers('leafy');
 
   update(scene: WildScene): Wild {
-    const { clock, year, wind, trees, species, wide } = scene;
+    const { clock, year, wind, trees, species, wide, bounds } = scene;
     const gone = clock - this.clock;
     this.clock = clock;
     if (gone < 0 || gone > SHOWERS.gap) this.clear();
@@ -171,8 +192,10 @@ export class LeafShowers implements Troop {
       this.others.ask(scene, placed(shower.at, [mean(0), mean(1)]), SHOWERS.notice);
     }
     const changed = this.others.show(scene);
+    const shows = wide <= SHOWERS.far && inside(bounds, shower.at, shower.reach);
     return {
-      ...(wide <= SHOWERS.far && { touches: touchesOf(shower, t), fastest: SHOWERS.fastest }),
+      ...(shows && { touches: touchesOf(shower, t) }),
+      ...(shows && t < shower.still && { fastest: SHOWERS.fastest }),
       ...(cues.length && { cues }),
       ...(changed && { changed }),
     };
@@ -238,8 +261,10 @@ export class LeafShowers implements Troop {
         // They spread out as they go.
         const veer = 0.5 * (dice(6) - 0.5);
         const [cos, sin] = [Math.cos(veer) * goes, Math.sin(veer) * goes];
+        const on = dice(15) < scuds.share ? between(scuds.far, dice(16)) : 0;
+        const again = between([down, Math.max(down, ends - scuds.takes)], dice(17));
         leaves.push({
-          ...{ off, down, ends },
+          ...{ off, down, ends, far: goes, held: caught(down - off) },
           from: [east + Math.cos(round) * far, south + Math.sin(round) * far],
           way: [dir[0] * cos - dir[1] * sin, dir[1] * cos + dir[0] * sin],
           swing: between(SHOWERS.swings, dice(8)),
@@ -251,13 +276,18 @@ export class LeafShowers implements Troop {
               : COLORS[Math.floor(dice(12) * COLORS.length)]!,
           look: Math.floor(dice(13) * 1000),
           tumbles: between(SHOWERS.tumbles, dice(14)),
-          scuds: dice(15) < scuds.share ? between(scuds.far, dice(16)) : 0,
-          again: between([down, Math.max(down, ends - scuds.takes)], dice(17)),
+          ...{ scuds: on, again, still: on ? again + scuds.takes : down },
         });
       }
     });
-    const ends = clock + Math.max(...leaves.map((leaf) => leaf.ends));
-    return { at: first.at, born: clock, ends, id, leaves };
+    let [ends, still, reach] = [0, 0, 0];
+    for (const leaf of leaves) {
+      ends = Math.max(ends, leaf.ends);
+      still = Math.max(still, leaf.still);
+      reach = Math.max(reach, Math.hypot(...leaf.from) + leaf.far + leaf.scuds);
+    }
+    reach += SHOWERS.eddies.far + SHOWERS.swings[1];
+    return { ...{ at: first.at, born: clock, ends: clock + ends, id, leaves }, still, reach };
   }
 }
 
@@ -267,7 +297,8 @@ function touchesOf({ at, id, leaves }: Shower, t: number): LiveTouch[] {
   const each = (lie: boolean) => (pen: Pen) => {
     for (const leaf of leaves) {
       if (t < leaf.off || t >= leaf.ends || t >= leaf.down !== lie) continue;
-      const [east, south] = leafAt(leaf, t);
+      const [east, south] =
+        t < leaf.still ? leafAt(leaf, t) : (leaf.rests ??= leafAt(leaf, leaf.still));
       const left = leaf.ends - t;
       const sunk = (t - leaf.off) / (leaf.down - leaf.off) + (leaf.look % 7) / 40;
       const big = pen.wide > 1 ? 1 : 0;

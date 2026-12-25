@@ -206,4 +206,6 @@ export type Swarm = {
    * that lies in its way.
    */
   split?: { lng: number; lat: number; at: number } | undefined;
+  /** They come home to a tree, and have a voice of their own (`roost`). */
+  roosts?: true;
 };

@@ -206,9 +206,9 @@ export class Bamboo implements Troop {
     clock: number,
   ) {
     if (!leaf.lies && clock >= leaf.down) {
-      leaf.lies = waters.ground(leaf) === 'water' ? 'water' : 'ground';
       // It lies where its last swing has taken it.
       leaf.x += asideOf(leaf, leaf.down);
+      leaf.lies = waters.ground(leaf) === 'water' ? 'water' : 'ground';
       const lasts = leaf.lies === 'water' ? LEAVES.floats : LEAVES.lies;
       leaf.ends = leaf.down + between(lasts, share(leaf.dice, 5));
     }

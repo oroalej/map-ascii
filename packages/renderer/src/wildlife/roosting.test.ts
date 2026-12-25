@@ -81,3 +81,12 @@ it('lets each beat its wings in its own time', () => {
   expect(mean).toBeGreaterThan(10);
   expect(Math.min(...spread)).toBeGreaterThan(0.5 * mean);
 });
+
+it('asks for faster frames only while one of them is on the wing', () => {
+  const them = new Roosting();
+  const scene = viewOf(old, 0.2, dusk);
+  expect(played(them, scene, 5).last.fastest).toBe(ROOSTING.fastest);
+  const late = played(them, { ...scene, sunAltitude: -6.8, minutes: 18.2 * 60 }, 60, 5).last;
+  expect(late.marks.length).toBeGreaterThan(3);
+  expect(late.fastest).toBeUndefined();
+});

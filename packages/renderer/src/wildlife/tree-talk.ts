@@ -4,11 +4,10 @@
  * while it is hot shows it in a bubble now and then. Up close, bees are heard in the flowers.
  */
 import { sample } from '../life/random';
-import { BAMBOO, OLD, treeNow } from '../species';
+import { BAMBOO, OLD } from '../species';
 import { between } from '../touch/ink';
 import { crownsIn, type Crown } from './crowns';
 import { Onlookers } from './onlookers';
-import { inside } from './plane';
 import type { VisibleAgent } from '../life/simulate';
 import type { KindNow } from '../life/year';
 import type { Troop, Wild, WildCue, WildScene } from './scene';
@@ -56,8 +55,17 @@ export class TreeTalk implements Troop {
       return NOTHING;
     }
     const { bees } = TREE_TALK;
-    const talks = clock >= this.due;
-    const hums = clock >= this.hums && wide <= bees.near && sunAltitude > bees.high && wet < 0.3;
+    const { kinds } = species;
+    // Most of the year there is nothing to say, and no tree has to be asked.
+    const shades = sunAltitude > TREE_TALK.high && kinds.some(({ from }) => from >= OLD);
+    let [blooms, yellows] = [false, false];
+    for (const [i, { flowers, turning }] of year.kinds.entries()) {
+      blooms ||= flowers > 0 && !kinds[i]?.fluff;
+      yellows ||= turning > 0 && kinds[i]?.from === BAMBOO;
+    }
+    const talks = (blooms || yellows || shades) && clock >= this.due;
+    const hums =
+      blooms && clock >= this.hums && wide <= bees.near && sunAltitude > bees.high && wet < 0.3;
     const cues: WildCue[] = [];
     if (talks || hums) {
       const dice = (tag: number) => sample(this.serial, tag, TAG);
@@ -69,17 +77,15 @@ export class TreeTalk implements Troop {
             ? now.turning >= TREE_TALK.yellow
               ? 'strawy'
               : undefined
-            : crown.look >= OLD && now.leaves > 0.6 && sunAltitude > TREE_TALK.high
+            : shades && crown.look >= OLD && now.leaves > 0.6
               ? 'shady'
               : undefined;
-      const found = crownsIn(
-        trees,
-        bounds,
-        species,
-        year,
-        0,
-        (crown, now) => !!sightOf(crown, now),
-      ).map((crown) => ({ crown, sight: sightOf(crown, treeNow(year, crown.kind, crown.seed))! }));
+      const found: { crown: Crown; sight: Sight }[] = [];
+      crownsIn(trees, bounds, species, year, 0, (crown, now) => {
+        const sight = sightOf(crown, now);
+        if (sight) found.push({ crown, sight });
+        return false;
+      });
       if (talks) {
         this.due = clock + between(TREE_TALK.every, dice(1));
         // One after the other, from any of them on, until somebody is near.
@@ -92,9 +98,7 @@ export class TreeTalk implements Troop {
       }
       if (hums) {
         this.hums = clock + between(bees.every, dice(3));
-        const blooms = found.filter(
-          ({ crown, sight }) => sight === 'blossom' && inside(bounds, crown.at),
-        );
+        const blooms = found.filter(({ sight }) => sight === 'blossom');
         const one = blooms[Math.floor(dice(4) * blooms.length)]?.crown;
         if (one) cues.push({ kind: 'bees', id: one.seed, lng: one.at[0], lat: one.at[1] });
       }

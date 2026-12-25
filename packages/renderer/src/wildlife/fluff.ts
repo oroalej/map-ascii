@@ -4,10 +4,12 @@
  * again, until they come down somewhere. The tufts that still hang in the crown are the tree's own
  * (shaders/drawings/trees.ts).
  */
+import { localMetricProjection } from '@atlas/shared';
 import { sample } from '../life/random';
 import { treeNow } from '../species';
 import { between, faded } from '../touch/ink';
 import type { LiveTouch } from '../touch/touches';
+import type { LngLatBounds } from '../life/procession';
 import { giantsOf, type Crown } from './crowns';
 import { Onlookers } from './onlookers';
 import { inside, placed } from './plane';
@@ -20,7 +22,7 @@ export const FLUFF = {
   open: 0.25,
   each: 1.5,
   blown: 4.5,
-  /** How many there are at most in all. */
+  /** How many there are at most of all trees that send some into the view. */
   most: 120,
   /** How long one sails, s, and how fast, m/s: in still air, and with a wind of 1. */
   sails: [24, 52],
@@ -31,8 +33,9 @@ export const FLUFF = {
   takes: [11, 4.3],
   /** It fades in and out for so long, s. */
   dims: 2.4,
-  /** How far outside the view a tree still sends some into it, m. */
+  /** How far outside the view, against the wind, a tree still sends some into it, m, and how far to either side. */
   beyond: 130,
+  aside: 20,
   /** How often somebody it passes is asked, s, how near, m, and how many show it, 0-1. */
   asks: 3,
   notice: { reach: 5, chance: 0.6 },
@@ -52,12 +55,18 @@ type Tuft = {
   south: number;
   pace: number;
   dice: number;
+  /** How fast each of its four swings goes, radians a second. */
+  turns: readonly number[];
+  /** Where it is, with those, m east and south of its tree. */
+  x: number;
+  y: number;
 };
+type Tree = { crown: Crown; tufts: Tuft[]; owed: number; to: (at: LngLat) => LngLat };
 const NOTHING: Wild = {};
 
 export class KapokFluff implements Troop {
   readonly today = true;
-  private readonly trees = new Map<number, { crown: Crown; tufts: Tuft[]; owed: number }>();
+  private readonly trees = new Map<number, Tree>();
   private clock = -Infinity;
   private asked = -Infinity;
   private serial = 0;
@@ -81,20 +90,21 @@ export class KapokFluff implements Troop {
     const open = (crown: Crown) =>
       species.kinds[crown.kind]?.fluff ? treeNow(year, crown.kind, crown.seed).flowers : 0;
     const near = giantsOf(trees, species).filter(
-      (crown) => open(crown) >= FLUFF.open && inside(bounds, crown.at, FLUFF.beyond),
+      (crown) => open(crown) >= FLUFF.open && reaches(bounds, crown.at, wind.dir),
     );
-    for (const [seed, { crown }] of this.trees)
-      if (!inside(bounds, crown.at, 2 * FLUFF.beyond)) this.trees.delete(seed);
     // Rain beats it down, and wet pods let none go.
     const dry = !rain && wet < 0.4;
     const dt = Math.min(FLUFF.step, Math.max(0, gone));
-    let all = 0;
-    for (const { tufts } of this.trees.values()) all += tufts.length;
+    const share = FLUFF.most / Math.max(1, near.length);
     for (const crown of near) {
       const { seed, at, radius } = crown;
       let one = this.trees.get(seed);
       const fresh = !one;
-      if (!one) this.trees.set(seed, (one = { crown, tufts: [], owed: 0 }));
+      if (!one) {
+        const projection = localMetricProjection([...at]);
+        one = { crown, tufts: [], owed: 0, to: (place) => projection.to([...place]) };
+        this.trees.set(seed, one);
+      }
       if (!dry) continue;
       const press = scene.gust?.(...at) ?? 0;
       const rate = open(crown) * (FLUFF.each + FLUFF.blown * press * press) * scene.crowd;
@@ -102,8 +112,7 @@ export class KapokFluff implements Troop {
       const mean = between(FLUFF.sails, 0.5);
       one.owed += fresh ? rate * mean * 0.9 : rate * dt;
       for (; one.owed >= 1; one.owed--) {
-        if (all >= FLUFF.most) continue;
-        all++;
+        if (one.tufts.length >= share) continue;
         const dice = ++this.serial;
         const own = (tag: number) => sample(dice, seed & 0xffff, TAG + tag);
         const sails = between(FLUFF.sails, own(0));
@@ -113,6 +122,7 @@ export class KapokFluff implements Troop {
         const went = (FLUFF.still + pace * wind.strength) * age;
         one.tufts.push({
           ...{ born: clock - age, ends: clock - age + sails, pace, dice },
+          ...{ x: 0, y: 0, turns: [dice % 7, 11, 8 + (dice % 5), 14].map(swingOf(dice)) },
           east: Math.cos(round) * off + wind.dir[0] * went,
           south: Math.sin(round) * off + wind.dir[1] * went,
         });
@@ -121,37 +131,42 @@ export class KapokFluff implements Troop {
     const touches: LiveTouch[] = [];
     let passes: LngLat | undefined;
     for (const [seed, one] of this.trees) {
-      one.tufts = one.tufts.filter(({ ends }) => clock < ends);
-      if (!one.tufts.length) continue;
-      for (const tuft of one.tufts) {
+      const { crown, tufts, to } = one;
+      const [west, south] = to([bounds[0], bounds[1]]);
+      const [east, north] = to([bounds[2], bounds[3]]);
+      let left = 0,
+        seen: Tuft | undefined;
+      for (const tuft of tufts) {
+        if (clock >= tuft.ends) continue;
         const pace = (FLUFF.still + tuft.pace * wind.strength) * dt;
         tuft.east += wind.dir[0] * pace;
         tuft.south += wind.dir[1] * pace;
         if (!dry) tuft.ends = Math.min(tuft.ends, clock + FLUFF.dims);
+        sway(tuft, clock);
+        const { x, y } = tuft;
+        // Any of them may be the one that somebody notices, another each time.
+        if (x > west && x < east && y > -north && y < -south && (!seen || (tuft.dice + this.serial) % 5 === 0)) seen = tuft; // prettier-ignore
+        tufts[left++] = tuft;
       }
-      const places = one.tufts.map((tuft) => swayed(tuft, clock));
-      const which = this.serial % places.length;
-      passes ??= placed(one.crown.at, places[which]!);
-      const tufts = one.tufts;
+      tufts.length = left;
+      if (!seen) {
+        // None of its fluff is in the view, and none will be.
+        if (!near.some((other) => other.seed === seed)) this.trees.delete(seed);
+        continue;
+      }
+      passes ??= placed(crown.at, [seen.x, seen.y]);
       touches.push({
-        ...{
-          id: seed,
-          at: one.crown.at,
-          seconds: Infinity,
-          age: 0,
-          layer: 'over',
-          glides: 'apart',
-        },
-        draw: (pen) =>
-          tufts.forEach(({ born, ends, dice }, i) => {
-            const [east, south] = places[i]!;
+        ...{ id: seed, at: crown.at, seconds: Infinity, age: 0, layer: 'over', glides: 'apart' },
+        draw: (pen) => {
+          for (const { born, ends, dice, x, y } of tufts) {
             const near = Math.min(clock - born, ends - clock);
             // It turns slowly: now all of it shows, and now its edge.
             const turns = Math.floor((clock - born) / 1.7 + dice) & 3;
             const small = near < FLUFF.dims || dice % 3 === 0;
             const glyph = small ? (turns & 1 ? "'" : '.') : turns === 3 ? '"' : turns === 1 ? '+' : '*'; // prettier-ignore
-            pen.mark(glyph, east / pen.wide, south / pen.tall, faded(COLORS[dice % 3]!, near < FLUFF.dims / 2 ? 2 : near < FLUFF.dims ? 1 : 0)); // prettier-ignore
-          }),
+            pen.mark(glyph, x / pen.wide, y / pen.tall, faded(COLORS[dice % 3]!, near < FLUFF.dims / 2 ? 2 : near < FLUFF.dims ? 1 : 0)); // prettier-ignore
+          }
+        },
       });
     }
     if (passes && clock - this.asked > FLUFF.asks) {
@@ -171,15 +186,25 @@ export class KapokFluff implements Troop {
   }
 }
 
-/** Where a tuft is, with its swings, m east and south of its tree. */
-function swayed({ born, east, south, dice }: Tuft, clock: number): [number, number] {
+/** Whether what a tree lets go passes through the view. */
+function reaches(bounds: LngLatBounds, at: LngLat, [east, south]: readonly [number, number]) {
+  for (let far = 0; far <= FLUFF.beyond; far += 1.5 * FLUFF.aside)
+    if (inside(bounds, placed(at, [east * far, south * far]), FLUFF.aside)) return true;
+  return false;
+}
+const swingOf = (dice: number) => (tag: number, i: number) =>
+  (2 * Math.PI) / FLUFF.takes[i & 1]! / (0.8 + 0.4 * sample(dice, tag, TAG + 9));
+/** Takes a tuft to where its swings have it by now. */
+function sway(tuft: Tuft, clock: number) {
+  const { born, dice, turns } = tuft;
   const age = clock - born;
   const grows = Math.min(1, age / 4);
-  const wave = (i: 0 | 1, tag: number) =>
-    FLUFF.sways[i] *
-    Math.sin((2 * Math.PI * age) / FLUFF.takes[i] / (0.8 + 0.4 * sample(dice, tag, TAG + 9)) + tag);
-  return [
-    east + grows * (wave(0, dice % 7) + wave(1, 11)),
-    south + grows * (wave(0, 8 + (dice % 5)) + wave(1, 14)),
-  ];
+  const [slow, fast] = FLUFF.sways;
+  tuft.x =
+    tuft.east +
+    grows * (slow * Math.sin(age * turns[0]! + (dice % 7)) + fast * Math.sin(age * turns[1]! + 11));
+  tuft.y =
+    tuft.south +
+    grows *
+      (slow * Math.sin(age * turns[2]! + 8 + (dice % 5)) + fast * Math.sin(age * turns[3]! + 14));
 }

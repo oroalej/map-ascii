@@ -175,6 +175,11 @@ describe('the flock at sunset', () => {
     expect(rustle(swarm({ birds: 80 }))!.gain).toBeCloseTo(calm / 2, 1);
     expect(rustle(swarm(), 16.5)!.gain).toBeLessThan(0.5 * calm);
     expect(loopLevels(scene({ swarms: [swarm(), swarm({}, 400)] })).get('flock')!.gain).toBe(calm);
+    // A few birds that come home to a tree farther off never quiet it, and do not twitter as it does.
+    const home = swarm({ birds: 40, turns: 0.25, roosts: true }, 60);
+    expect(loopLevels(scene({ swarms: [swarm(), home] })).get('flock')!.gain).toBe(calm);
+    const minute = looks(...Array.from({ length: 240 }, () => [home])).flat();
+    expect(names(minute)).not.toContain('twitter');
   });
 
   it('rushes off to both sides once for each split, wherever on the screen it is', () => {

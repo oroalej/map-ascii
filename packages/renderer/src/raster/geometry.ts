@@ -766,23 +766,23 @@ function humpStreet({ kind, past }: TileFeature['feature']['properties']): HumpS
       : undefined;
 }
 
-/** The city's buildings that stand on the ground. */
+/** Whether it is one of the city's buildings that stand on the ground. */
+const stands = ({ type, properties: p }: TileFeatureLike) =>
+  type === 3 &&
+  isBuilding(String(p.class)) &&
+  Number(p.height) > 0 &&
+  p.region !== true &&
+  p.detail_overhead !== true;
 const standing = (features: readonly TileFeature[]) =>
-  features
-    .filter(
-      ({ feature: { type, properties: p } }) =>
-        type === 3 &&
-        isBuilding(String(p.class)) &&
-        Number(p.height) > 0 &&
-        p.region !== true &&
-        p.detail_overhead !== true,
-    )
-    .map(({ rings }) => rings);
+  features.filter(({ feature }) => stands(feature)).map(({ rings }) => rings);
 
 /** How many of a city's trees are old giants, and up to which share of these each look goes, in their order. */
 export type OldTreesHere = { share: number; kinds: readonly { look: OldTreeLook; to: number }[] };
-/** What a tile's layers have, by layer, in its own units. */
-const featuresOf = (layers: Record<string, TileLayerLike>) =>
+/** What a tile's layers have, by layer, in its own units; or only those `of` them. */
+const featuresOf = (
+  layers: Record<string, TileLayerLike>,
+  of?: (feature: TileFeatureLike) => boolean,
+) =>
   new Map(
     Object.entries(layers)
       .filter(([name]) => !['seasons', 'utilities'].includes(name) && !skippedLayers.has(name))
@@ -790,13 +790,14 @@ const featuresOf = (layers: Record<string, TileLayerLike>) =>
         const scale = EXTENT / layer.extent;
         return [
           name,
-          Array.from({ length: layer.length }, (_, f) => {
-            const feature = layer.feature(f);
-            const rings = feature
-              .loadGeometry()
-              .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
-            return { feature, rings };
-          }),
+          Array.from({ length: layer.length }, (_, f) => layer.feature(f))
+            .filter((feature) => !of || of(feature))
+            .map((feature) => {
+              const rings = feature
+                .loadGeometry()
+                .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
+              return { feature, rings };
+            }),
         ];
       }),
   );
@@ -1161,7 +1162,13 @@ export function buildTileGeometry(
   const bamboos = finest && bamboo > 0 && unitMeters;
   const giants =
     finest && old && unitMeters
-      ? oldTreesIn(features, old, tile, unitMeters, today && [...featuresOf(today).values()].flat())
+      ? oldTreesIn(
+          features,
+          old,
+          tile,
+          unitMeters,
+          today && [...featuresOf(today, stands).values()].flat(),
+        )
       : undefined;
   read.set(PLANTED, bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : []);
 

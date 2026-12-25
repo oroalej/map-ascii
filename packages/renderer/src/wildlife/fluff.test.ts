@@ -44,3 +44,14 @@ it('is beaten down soon after rain begins', () => {
   expect(played(them, scene, 3).last.marks.length).toBeGreaterThan(20);
   expect(played(them, { ...scene, rain: 0.5 }, 4, 3).last.touches).toBeUndefined();
 });
+
+it('lets no kapok whose fluff never comes into the view take the place of one that stands in it', () => {
+  // The wind blows to the east, so the first one's sails away from here.
+  const lee = [175, 0, 14, KAPOK] as const;
+  const alone = played(new KapokFluff(), viewOf(grown(lee), 0.6, open), 5).last;
+  expect(alone.touches).toBeUndefined();
+  expect(alone.fastest).toBeUndefined();
+  const both = played(new KapokFluff(), viewOf(grown(lee, [-30, 0, 14, KAPOK]), 0.6, open), 5);
+  const inView = both.last.marks.filter(({ x }) => Math.abs(x) < 60);
+  expect(inView.length).toBeGreaterThan(20);
+});
