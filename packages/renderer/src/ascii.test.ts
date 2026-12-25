@@ -301,7 +301,7 @@ it('prints what is thin with heavier characters in the light, and keeps every ot
 });
 
 it('shows no grain in the light in a gap that a drawing leaves on purpose', () => {
-  expect(asciiFragment).toContain('lit > 0.5 && peakOf(pick.rgb) > 0.0) glyph =');
+  expect(asciiFragment).toContain('return lit > 0.5 && peakOf(color) > 0.0 ?');
   // They have those in black: beside bars, ties and alleys, between sheets, and in a crown's shade.
   const black = `glyph == ${LETTERS.indexOf(' ')} ? vec3(0.0) : `;
   expect(markFragment).toContain(`inked = ${black}ink;`);
@@ -363,13 +363,19 @@ it("draws over the ground's characters before they are printed", () => {
       programs.ascii!.framebuffer,
     ]);
   });
-  pass(v, 'Mono', { drawGround, drawMoving });
+  // Between them come the lights in the wet ground, for whoever moves to be over.
+  const drawWet = vi.fn(() => {
+    expect(calls.blitFramebuffer).toHaveBeenCalled();
+    expect(drawMoving).toHaveBeenCalledTimes(drawWet.mock.calls.length - 1);
+  });
+  pass(v, 'Mono', { drawGround, drawWet, drawMoving });
   const at: unknown = expect.objectContaining({ slots, box });
   expect(drawGround).toHaveBeenCalledExactlyOnceWith(at);
   expect(drawMoving).toHaveBeenCalledExactlyOnceWith(at);
   expect(calls.useProgram!.mock.calls).toEqual([['pick'], ['print']]);
-  pass(v, 'Mono', { drawGround, drawMoving, fresh: false });
+  pass(v, 'Mono', { drawGround, drawWet, drawMoving, fresh: false });
   expect(drawGround).toHaveBeenCalledOnce();
+  expect(drawWet).toHaveBeenCalledTimes(2);
   expect(drawMoving).toHaveBeenCalledTimes(2);
   expect(calls.useProgram!.mock.calls.slice(2)).toEqual([['print']]);
   expect(calls.generateMipmap).toHaveBeenCalledOnce();

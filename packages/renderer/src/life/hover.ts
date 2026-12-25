@@ -3,7 +3,7 @@ import type { Readback } from '../readback';
 import { describeAgent, describeFolklore } from './describe';
 import { followable } from '../follow';
 import { holdOf, type HoldAct } from './hold';
-import { pointedAgent } from './pointed';
+import { nameHides, pointedAgent } from './pointed';
 import { folkloreHit, type FolkloreQuad } from '../folklore-pass';
 import type { VisibleAgent } from './simulate';
 import { LIFE_AGENT_MASK } from './turn-signals';
@@ -19,6 +19,8 @@ const HOVER_FRAME_INTERVAL_COUNT = 4;
 
 export type HoverFrame = LifeSurfaceFrame & {
   folklore?: readonly FolkloreQuad[];
+  /** What a thing there is called that nobody simulates (storm/sights.ts). */
+  thing?: (point: readonly [number, number]) => string | undefined;
   generation?: number;
   revision: number;
   /** Whether a hold works here, so that it can be hinted at. */
@@ -114,7 +116,7 @@ export class LifeHoverController {
   private candidate() {
     const f = this.frame,
       p = this.point;
-    if (!f || !p || f.labelsCover(p)) return null;
+    if (!f || !p || nameHides(p, f)) return null;
     const { agent, col, row, sx, sy } = pointedAgent(p, f);
     const label = agent && describeAgent(agent);
     if (!label) return null;
@@ -168,7 +170,13 @@ export class LifeHoverController {
     }
     const c = this.candidate();
     if (!c || !frame) {
-      this.clear();
+      const thing = this.point && !frame?.labelsCover(this.point) && frame?.thing?.(this.point);
+      if (!thing) this.clear();
+      else {
+        this.held = this.pending = this.confirmed = undefined;
+        this.setInspection(false);
+        this.publish(thing);
+      }
       return;
     }
     if (this.pending && (this.pending.key !== c.key || now - this.pending.at >= validity)) {

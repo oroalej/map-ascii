@@ -8,15 +8,19 @@ import { SERVED_COLORS } from '../../characters';
 import { Role } from '../../drawings/stamps';
 import { showerGlsl } from '../../life/cloudburst';
 import { CellBit } from '../../life/config';
-import { BRAKE_COLOR } from '../../life/lamps';
+import { BEACON_COLORS, BRAKE_COLOR, FLASH_COLOR, HEAD_COLOR } from '../../life/lamps';
+import { mireGlsl } from '../../life/mire';
 import { skyNoiseGlsl } from '../../life/sky';
 import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
 import { asVec3, drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
+import { leftGlsl } from './blackout';
 import { cloudyGlsl, SHADED } from './clouds';
+import { miredGlsl } from './mire';
 import { feetGlsl } from './shade';
 import { bits, HIGH, shownGlsl, subAt } from './shown';
+import { UNDER, wetGlsl } from './streets';
 
 /** What `a_look`'s last number says, over the kinds of ground it goes on (config.ts `CellBit`). */
 export const Flag = {
@@ -31,12 +35,21 @@ export const Flag = {
   bare: 1 << 18,
   /** It is up where the eaves are: of what covers the ground, only leaves are over it. */
   high: HIGH,
+  /** It is flat on the ground, and in the shade and under water as the ground is. */
+  lies: 1 << 20,
+  /** It stands still and has nobody in it, so it is as dark as the ground is in a storm's power cut. */
+  still: 1 << 21,
+  /** It is beside the street, where the ground is higher; if it only stands there, its pit fills up all the same. */
+  beside: 1 << 22,
   /**
    * The color of its beacon's two halves, two bits each: dark, red, blue or white. Of a person, which
    * of `SERVED_COLORS` what they hold has.
    */
   beacon: 14,
 } as const;
+
+/** How bright the water and the mud in a pit are, next to those round it. */
+const PIT = 0.6;
 
 export const agentVertex = /* glsl */ `#version 300 es
 precision highp float;
@@ -105,6 +118,7 @@ const float cloudShade = 1.0;
 const float u_moon = 0.5;
 uniform sampler2D u_ground;    // the picks of what stands still
 uniform sampler2D u_hidden;    // which characters are behind somebody else's
+uniform float u_kerb;          // how much higher the ground beside the streets is, m
 flat in ivec2 v_from;
 flat in vec2 v_place;          // where it is on the map, from where it is drawn, in characters
 flat in ivec4 v_hidden;
@@ -117,10 +131,10 @@ flat in float v_clouded;
 ${shownGlsl}
 ${feetGlsl}
 ${ambientGlsl}
-${cellHashGlsl}
+${wetGlsl}${mireGlsl}${miredGlsl}${leftGlsl}
 const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => asVec3([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
 vec3 beacon(int color) {
-  return color == 0 ? v_accent * 0.4 : color == 1 ? vec3(1.0, 0.25, 0.2) : color == 2 ? vec3(0.35, 0.5, 1.0) : vec3(1.0);
+  return color == 0 ? v_accent * 0.4 : color == 1 ? ${asVec3(BEACON_COLORS[0])} : color == 2 ? ${asVec3(BEACON_COLORS[1])} : ${asVec3(BEACON_COLORS[2])};
 }
 // The middle of this character on the map, in canvas px, and the ground's own that is there.
 vec2 here() { return (gl_FragCoord.xy + v_place) * u_box - u_offset; }
@@ -140,11 +154,27 @@ void main() {
   int role = int(drawn.g);
   if (role == ${Role.none} || (role == ${Role.clear} && (v_flags & ${Flag.bare}) != 0) || behind()) discard;
   if (role == ${Role.clear} && !u_apart && inShade(ivec2(gl_FragCoord.xy))) discard;
+  // The ground there has the shadow's own characters by now. The fence round a site isn't on it.
+  bool lies = (v_flags & ${Flag.lies}) != 0 && role != ${Role.accent};
+  ivec2 ground = ivec2(floor(gl_FragCoord.xy + v_place));
+  if (lies && inShade(ground)) discard;
   vec2 at = here();
   vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;
   if ((v_flags & ${CellBit.bird}) == 0) {
     if (shaded(at) || ((v_flags & ${Flag.high}) == 0 && ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits})))) discard;
+  }
+  // What lies on the ground is under water and mud with it, character by character (streets.ts).
+  bool beside = (v_flags & ${Flag.beside}) != 0, bottom = role == ${Role.faint};
+  if (lies || (beside && bottom)) {
+    vec2 deep = floodAt(metersAt(at)) - (beside ? u_kerb : 0.0);
+    if (deep.x > ${UNDER.covers} || mired(deep.y, spot())) {
+      if (!bottom) discard;
+      // A pit is full of it: that is deeper there, and so it is darker.
+      vec4 full = texelFetch(u_ground, ground, 0);
+      o_pick = vec4(full.rgb * ${PIT}, full.a);
+      return;
+    }
   }
   float night = darkness();
   // Lamps come on with the dusk, and in the rain.
@@ -186,8 +216,10 @@ void main() {
   } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(spot().x + spot().y) * 1.3));
   else if (role == ${Role.signal}) glow = color = ${asVec3(TURN_SIGNAL_COLOR)};
   else if (role == ${Role.brake}) glow = color = ${asVec3(BRAKE_COLOR.lamp)};
+  else if (role == ${Role.flash}) glow = color = ${asVec3(FLASH_COLOR.lamp)};
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.eyes}) glow = color = v_accent;
+  else if (role == ${Role.wall}) color = v_accent * 0.38;
   else if (role == ${Role.pool}) {
     if (lamps < 0.05) discard;
     // It is bright for most of the way, and falls off at its rim.
@@ -206,16 +238,16 @@ void main() {
   }
   else if (role == ${Role.food}) color = served[(v_flags >> ${Flag.beacon}) & 15];
   else if (role == ${Role.clear}) {
-    // The road behind a brake lamp, red in the dark.
+    // The road behind a brake lamp, red in the dark, and before headlights that blink.
     if (lamps < 0.4) glyph = ${letter(' ')};
-    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
+    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : glyph == ${letter('+')} ? ${asVec3(FLASH_COLOR.road)} : ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
   }
   else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {
     // Lamps: white ahead, a small dim red behind, and amber on the side it turns to.
     bool front = role < ${Role.tail};
     int side = (role - ${Role.head}) & 1;
-    color = front ? vec3(1.0, 0.95, 0.74) : vec3(0.66, 0.1, 0.08);
+    color = front ? ${asVec3(HEAD_COLOR)} : vec3(0.66, 0.1, 0.08);
     if (lit) glow = color * lamps;
     color = front ? mix(v_paint, color, 0.55) : color * 0.7;
     if ((v_flags & (side == 0 ? ${Flag.left} : ${Flag.right})) != 0) glow = ${asVec3(TURN_SIGNAL_COLOR)};
@@ -232,6 +264,8 @@ void main() {
   float pool = night * smoothstep(0.06, 0.4, lightOf(seen.rgb));
   vec3 ink = max(mix(daylit(color), color, pool), color * vec3(0.72, 0.74, 0.82));
   ink *= mix(vec3(1.0), ${asVec3(SHADED.life)}, v_clouded);
+  if (lies) ink *= mix(vec3(1.0), ${asVec3(SHADED.sun)}, shadeOn(ground));
+  if (u_night > 0.0 && (v_flags & ${Flag.still}) != 0) ink *= leftAt(at);
   if ((v_flags & ${Flag.candle}) != 0) ink = max(ink, color * mix(vec3(0.7), vec3(1.0, 0.8, 0.5), night));
   seen.a = (v_flags & ${Flag.held}) != 0 ? 1.0 : 0.0;
   put(glyph, max(ink, glow), seen);

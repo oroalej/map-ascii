@@ -79,6 +79,8 @@ export type MomentAnchor = {
 export type MomentContext<Owner extends object = object> = {
   zoom: number;
   rain: number;
+  /** How wet the streets still are once it is over, 0-1. */
+  wetStreets?: number | undefined;
   minutes?: number;
   wind?: number;
   sunAltitude?: number;
@@ -798,6 +800,7 @@ export class Moments<Owner extends object = object> {
         reach: MOMENTS.look.reach,
         minutes: c.minutes,
         rain: c.rain,
+        wetStreets: c.wetStreets,
         wind: c.wind,
       },
       anchor,

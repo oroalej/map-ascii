@@ -57,7 +57,8 @@ it.each([12, 3])(
           .some((a) => life.groundBodies(yielder).some((b) => bodiesOverlap(a, b))),
       ).toBe(false);
     }
-    expect(shifted).toBe(true);
+    // On the narrow road it drives by the edge already.
+    expect(shifted).toBe(width === 12);
     expect(yielder.x).toBeGreaterThan(start + 10 * pm);
     if (width === 12) expect(passed).toBe(true);
     urgent.emergency = { ...urgent.emergency, lights: false, phase: 'cleared' };

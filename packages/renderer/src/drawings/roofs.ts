@@ -6,6 +6,8 @@ import type { Programs } from '../gpu-context';
 import { ALL_UP } from '../ascii';
 import { characterMeters, isFar, ramp } from '../characters';
 import { WINDOW_GROUP_OF, windowShareUniform } from '../life/config';
+import { showerUniforms } from '../life/cloudburst';
+import { glareNow } from '../life/roof-wet';
 import { optionalProgram } from '../optional-programs';
 import { roadPlace } from '../roads';
 import {
@@ -189,7 +191,7 @@ export function litWindows(shares: Float32Array = DEFAULT_SHARES): Float32Array 
 }
 
 /** How far it is night, 0-1. */
-const nightAt = (daylight: number) => clamp01((0.6 - daylight) / 0.5);
+export const nightAt = (daylight: number) => clamp01((0.6 - daylight) / 0.5);
 /** How bright a roof is once all under it sleep, as a share of the evening's. */
 const ASLEEP = 0.55;
 const NOON = 720;
@@ -243,6 +245,8 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   if (across > FARTHEST) return;
   const roof = linkRoofs(gl, programs);
   if (!roof) return;
+  const { daylight, weather } = frame;
+  const { rain, wet = 0, cloudCover = 0 } = weather;
   const record = frame.crowned ? targets.sub : targets.subBase;
   const shared = {
     ...drawingUniforms(targets, frame),
@@ -272,6 +276,10 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       u_lamps: shared.u_night * (1 - ramp(characterMeters(view.camera), LAMPS)),
       u_washing: washingOut(frame),
       u_far: far,
+      u_rain: rain,
+      u_wet: wet,
+      u_glare: glareNow({ altitude: frame.sun?.altitude ?? 0, daylight, cloudCover, rain }),
+      ...showerUniforms(frame),
     },
     programs.fullUniforms,
   );

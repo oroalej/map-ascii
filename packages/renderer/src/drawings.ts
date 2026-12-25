@@ -8,14 +8,18 @@
 import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
 import { layMoving, linkAgents } from './drawings/agents';
+import { drawBlackout } from './drawings/blackout';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawFog } from './drawings/fog';
 import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
+import { drawDrips } from './drawings/drips';
 import { drawGold } from './drawings/gold';
 import { drawLeafShadows } from './drawings/leaf-shadows';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
 import { linkShade } from './drawings/shade';
+import { drawSteam } from './drawings/steam';
+import { drawStreaks } from './drawings/streaks';
 import {
   drawFarStreets,
   drawFurniture,
@@ -55,6 +59,7 @@ const GROUND: readonly Drawing[] = [
   drawFarPetals,
   drawLeafShadows,
   drawFurniture,
+  drawDrips,
   drawLeaves,
 ];
 
@@ -72,12 +77,19 @@ export const drawGround: Drawing = (gl, programs, targets, shown) => {
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
   drawGold(gl, programs, targets, frame);
+  drawBlackout(gl, programs, targets, frame);
 };
 
 /** The shadows on it, also of whoever moves, who are laid out for them first (drawings/clouds.ts). */
 export const shadeGround: typeof shadeCharacters = (gl, programs, targets, frame, ...rest) => {
   layMoving(gl, programs, targets, frame);
   return shadeCharacters(gl, programs, targets, frame, ...rest);
+};
+
+/** What wet ground shows, in every frame. */
+export const drawWet: Drawing = (gl, programs, targets, frame) => {
+  drawStreaks(gl, programs, targets, frame);
+  drawSteam(gl, programs, targets, frame);
 };
 
 /**

@@ -28,8 +28,10 @@ export type WildScene = {
   /** Where on the ground the visitor's cursor is, if anywhere. */
   cursor?: LngLat | undefined;
   tiles: readonly LifeTile[];
-  /** How high the rivers stand, −1 to 1 (life/river-level.ts): while they rise or fall, how they did before. */
+  /** How high the rivers stand (life/river-level.ts): while they rise or fall, how they did before. */
   river?: number;
+  /** How much rain from the mountain comes down them, 0-1 (life/year.ts `YearNow.rush`). */
+  rush?: number | undefined;
   /** The classes on screen as last read (in-view.ts), if they have been. */
   read?: ClassRead | undefined;
   /** What stands in the streets, and whether the streetlights are on. */

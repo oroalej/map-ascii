@@ -29,6 +29,8 @@ it('is as dark as the sun is bright, and not at all where nobody would see it', 
   expect(cloudDepth(camera(18), some, 0)).toBe(0);
   expect(cloudDepth(camera(18), { ...some, cloudCover: 0 }, 1)).toBe(0);
   expect(cloudDepth(camera(18), { ...some, cloudDetail: false }, 1)).toBe(0);
+  // On a mountain with clouds of its own they step back for those.
+  expect(cloudDepth(camera(18), { ...some, cloudShadows: 0.25 }, 1)).toBeCloseTo(0.25);
   // From far up a cloud is a speck.
   expect(cloudDepth(camera(16), some, 1)).toBe(1);
   expect(cloudDepth(camera(13), some, 1)).toBe(0);

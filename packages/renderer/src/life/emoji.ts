@@ -1,5 +1,6 @@
 /** Read-only moods. All randomness, timers and identities belong to this observer. */
 import {
+  DIALOGUE_WEATHER,
   EMOJI_ZOOM,
   EMOJI_EVENING,
   traitOf,
@@ -15,6 +16,7 @@ import type { Visit } from './interactions';
 import { exhaustKind, PUFF } from './exhaust';
 import { HEAT, hotAt, inHours, lowSun } from './config';
 import type { PeddlerOwner } from './peddlers';
+import type { Wading } from './wade';
 export { inHours } from './config';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,6 +39,11 @@ export const EMOJI = {
   gossipShare: 1 / 3,
   variantShare: 1 / 3,
   churchWeight: 0.15,
+  /** Who looks up at the clouds: now and then, as they are there for most of the day. */
+  cloudyWeight: 0.6,
+  /** Who looks at the river while it stands high, by how far off at most, m. */
+  floodingWeight: 0.6,
+  riverReach: 20,
   /** The low sun is for few to notice, and mostly where there is an outlook. */
   lowSun: { outlook: 2.5, elsewhere: 0.5 },
   maxFollowups: 4,
@@ -45,6 +52,8 @@ export const EMOJI = {
   cruiseFraction: 0.85,
   hotAltitude: HEAT.altitude,
   rainThreshold: 0.5,
+  /** Water up to their knees, m. */
+  knees: 0.25,
   driver: {
     angryWait: 6,
     angryStop: 25,
@@ -92,6 +101,8 @@ export type EmojiCue = {
   to?: EmojiMood;
   /** The end of their route they call out (route-calls.ts). */
   bound?: string;
+  /** It is about something that the words for such a mood know nothing of (works-cues.ts). */
+  wordless?: true;
 };
 export type EmojiRequest = {
   owner: object;
@@ -103,6 +114,8 @@ export type EmojiRequest = {
   expires: number;
   /** `EmojiCue.poke`: at once, in the place of whatever shows. */
   poke?: true;
+  /** `EmojiCue.wordless`. */
+  wordless?: true;
 };
 export type PointerEvent = { owner: object; mood: 'scared' | 'happy' | 'relaxed' | 'mosquito' };
 /** How somebody finished a talk (`DialogueChoice.ends`), and whoever they had it with. */
@@ -141,12 +154,12 @@ export const TEMPERAMENT: Record<
   },
   shy: {
     chances: { angry: 0.2, happy: 0.3 },
-    up: ['sorry', 'relaxed', 'curious', 'confused', 'sunrise', 'sunset'],
+    up: ['sorry', 'relaxed', 'curious', 'confused', 'cloudy', 'sunrise', 'sunset'],
     down: ['party', 'karaoke', 'wave', 'laugh', 'gossip'],
   },
   grumbler: {
     chances: { impatient: 0.55, angry: 0.55, happy: 0.2 },
-    up: ['impatient', 'bored', 'hot', 'angry', 'sneeze', 'mosquito', 'tired'],
+    up: ['impatient', 'bored', 'hot', 'angry', 'sneeze', 'mosquito', 'tired', 'chilly'],
     down: ['happy', 'cool', 'playful', 'love'],
   },
   chatty: {
@@ -181,6 +194,8 @@ export type EmojiObservation = {
   speaking: boolean;
   mover?: Mover;
   gatherer?: Gatherer;
+  /** The water in the streets of their tile, if there is any. */
+  wading?: Pick<Wading, 'afoot'> | undefined;
   visit?: Visit;
   held?: boolean;
   passenger?: Mover;
@@ -188,6 +203,8 @@ export type EmojiObservation = {
   still?: boolean;
   vendor?: boolean;
   cursorShaded?: boolean;
+  /** At work on the street, with their mind on that (works-cues.ts). */
+  busy?: boolean;
   peddler?: PeddlerObservation;
 };
 export type PeddlerObservation = {
@@ -245,7 +262,7 @@ const PETS: Record<'dog' | 'cat', { still: readonly Small[]; about: readonly Sma
  * than what the place, the hour or the weather puts there, but there are many of them.
  */
 function* smallThings(
-  { subject, figure, mover: m, gatherer: g }: EmojiObservation,
+  { subject, figure, mover: m, gatherer: g, busy }: Omit<EmojiObservation, 'owner'>,
   env: LifeEnv,
   still: boolean,
   stop: number,
@@ -257,7 +274,8 @@ function* smallThings(
     return;
   }
   // At worship and at work they have their minds on that, and nobody dawdles in the rain.
-  if (g?.place === 'worship' || g?.behavior === 'work' || env.rain >= EMOJI.rainThreshold) return;
+  if (g?.place === 'worship' || g?.behavior === 'work' || busy || env.rain >= EMOJI.rainThreshold)
+    return;
   if (subject !== 'person' && subject !== 'driver') return;
   yield ['music', subject === 'driver' ? 0.7 : 0.4];
   yield ['happy', 0.4];
@@ -284,7 +302,7 @@ function selectedSeason(env: Pick<LifeEnv, 'emojiSeasons' | 'season'>) {
   return env.emojiSeasons?.find((season) => season.id === env.season);
 }
 export function seasonalPool(
-  o: EmojiObservation,
+  o: Pick<EmojiObservation, 'subject' | 'figure'>,
   env: LifeEnv,
   entries: readonly SeasonEmojiEntry[],
 ): Weighted[] {
@@ -306,27 +324,31 @@ export function seasonalPool(
   });
 }
 export function ambientPool(
-  o: EmojiObservation,
+  o: Omit<EmojiObservation, 'owner'> & { owner: { rank: number } },
   env: LifeEnv,
   entries: readonly SeasonEmojiEntry[] = [],
   cruise = 0,
   graveVisitors = !!selectedSeason(env)?.visitors,
   stop = 0,
+  byRiver = false,
   outlook = false,
 ): Weighted[] {
+  // In a cloud on the mountain nobody is hot.
+  const inside = env.slopes === 'inside';
+  const hot = !inside && hotAt(env.minutes, env.rain, env.sunAltitude);
   if (o.peddler) {
     const p = o.peddler,
       pool: Weighted[] = [];
     const add = (mood: EmojiMood, weight = 1) => pool.push({ mood, weight });
     if (p.leaving || p.progress > 0.6) add('tired', p.leaving ? 3 : (p.progress - 0.6) * 5);
     if (p.cart) add('working');
-    if (hotAt(env.minutes, env.rain, env.sunAltitude) && !p.shade && !p.umbrella) {
+    if (hot && !p.shade && !p.umbrella) {
       if (p.heat === 'cool') add('cool', 2);
       else {
         add('hot', 2);
         add('melting', 0.5);
       }
-    } else if (hotAt(env.minutes, env.rain, env.sunAltitude) && p.heat === 'cool') add('cool', 2);
+    } else if (hot && p.heat === 'cool') add('cool', 2);
     if (env.rain >= EMOJI.rainThreshold && !p.umbrella && !p.shelter) {
       add('rained', 2);
       add('sneeze');
@@ -357,7 +379,7 @@ export function ambientPool(
     add('coffee');
   const open = m?.vehicle && ['motorcycle', 'bicycle', 'tricycle', 'jeepney'].includes(m.vehicle);
   if (
-    hotAt(env.minutes, env.rain, env.sunAltitude) &&
+    hot &&
     ((subject === 'person' && !o.cursorShaded && o.visit?.state !== 'shade') ||
       (subject === 'driver' && open) ||
       ((subject === 'dog' || subject === 'cat') && o.still))
@@ -373,7 +395,29 @@ export function ambientPool(
     add('rained');
   if (subject === 'person' && (env.windPreset === 'gusty' || env.windPreset === 'storm'))
     add('windy');
+  // Of what they might show anyway: so there is no bubble more for it.
+  const afoot = subject === 'person' ? (m ?? g) : undefined;
+  if (afoot && o.wading && o.wading.afoot(afoot) >= EMOJI.knees) add('tired', 3);
   if (subject === 'person') {
+    if ((env.wetStreets ?? 0) > DIALOGUE_WEATHER.wet && env.rain < EMOJI.rainThreshold) {
+      // The rain is over: puddles are for children, and the lights in the street for a picture.
+      if (o.figure === 'child') {
+        add('playful', 1);
+        add('silly', 1);
+      } else if (still && (env.sunAltitude ?? 90) < -6) add('photo');
+      // Whoever goes under a tree for its shade is dripped on.
+      if (o.visit?.state === 'shade') add('rained');
+    }
+    if (inside) add('chilly');
+    else if (
+      env.slopes &&
+      env.slopes !== 'few' &&
+      (env.sunAltitude ?? -90) > 0 &&
+      env.rain < EMOJI.rainThreshold
+    )
+      add('cloudy', EMOJI.cloudyWeight);
+    if (byRiver && (env.mountainRain === 'rising' || env.mountainRain === 'high'))
+      add('flooding', EMOJI.floodingWeight);
     if (still && inHours(env.minutes, EMOJI.hours.mosquito)) add('mosquito');
     if (
       (env.rain >= EMOJI.rainThreshold && o.visit?.state !== 'shelter') ||
@@ -671,6 +715,8 @@ export type EmojiObserverOptions = {
   rng?: () => number;
   /** The end of the route that a driver calls out, if the city has any. */
   bound?: (m: Mover) => string | undefined;
+  /** Whether a river's bank is within `EMOJI.riverReach` of somebody; asked only while it rains up there. */
+  byRiver?: (at: { x: number; y: number }) => boolean;
   /** Whether somebody there has the sky before them: on a plaza, by a monument or by the river. */
   outlook?: (at: { x: number; y: number }) => boolean;
 };
@@ -690,6 +736,7 @@ export class EmojiObserver {
   private graveVisitors = false;
   private pointerMosquito = new WeakMap<object, number>();
   private readonly bound?: EmojiObserverOptions['bound'];
+  private readonly byRiver?: EmojiObserverOptions['byRiver'];
   private readonly outlook?: EmojiObserverOptions['outlook'];
   constructor(
     seed: number,
@@ -701,6 +748,7 @@ export class EmojiObserver {
     this.rng = options.rng ?? random(seed ^ 0x3b1d5e27);
     this.ownerRng = options.rng;
     this.bound = options.bound;
+    this.byRiver = options.byRiver;
     this.outlook = options.outlook;
   }
   /** What their words depend on. */
@@ -788,6 +836,7 @@ export class EmojiObserver {
               mood: r.mood,
               order: 0,
               ...(r.poke && { poke: true }),
+              ...(r.wordless && { wordless: true }),
               ...this.who(o, r.mood),
             },
           },
@@ -1312,6 +1361,7 @@ export class EmojiObserver {
       t.followups.length = 0;
       if (!o.eligible || t.attemptAt === undefined || this.clock + 1e-8 < t.attemptAt) continue;
       t.attemptAt = this.clock + this.memory.about(EMOJI.ambientWindow);
+      const byRiver = !!env.mountainRain && o.subject === 'person' && !!this.byRiver?.(o.owner);
       const pool = ambientPool(
         o,
         env,
@@ -1319,6 +1369,7 @@ export class EmojiObserver {
         t.cruise,
         this.graveVisitors,
         t.stop,
+        byRiver,
         !!lowSun(env) && this.outlook?.(o.owner),
       );
       const applicable = seasonalPool(o, env, this.entries).length > 0;

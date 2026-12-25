@@ -22,6 +22,7 @@ pnpm data:build -- --city naga --from 03     # rerun from a step (earlier output
 | `06-search-index` | Build `<city>.search-index.json`: entries plus a serialized MiniSearch index |
 | `07-processions` | Bake optional event routes, widths and ground permissions into `<city>.processions.json` |
 | `08-emergency` | Bake optional `<city>.emergency.json`: the main directed road SCC, contracted source chains, hospital/station curb terminals and thinned building targets; validate and enforce 32 KiB gzip |
+| `09-relief` | For a pack with `climate.mountain`, bake `<city>.relief.json`: the DEM averaged onto cells of about 230 m. Needs only `<city>.meta.json` and the saved DEM tiles, so `--offline --from 09` runs it alone |
 
 `raw/` and `build/` are gitignored. Never hand-edit generated tiles.
 

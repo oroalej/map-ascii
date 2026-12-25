@@ -7,7 +7,13 @@ import { STAMPS, stampSize, type StampKind } from '../drawings/furniture';
 import { sample } from '../life/exhaust';
 import type { StreetFixture } from '../life/fixtures';
 import type { LngLatBounds } from '../life/procession';
-import { isBroken, litSince, signalIdentity, type SignalOffsets } from '../life/signals';
+import {
+  isBlinking,
+  isBroken,
+  litSince,
+  signalIdentity,
+  type SignalOffsets,
+} from '../life/signals';
 import type { LampFixture } from '../power/lamps';
 import type { Surroundings } from '../surroundings';
 import { between, easeOut } from './ink';
@@ -125,7 +131,7 @@ export class TrafficLights {
     bounds: LngLatBounds,
   ): Surroundings['faults'] {
     return Object.entries(offsets).flatMap(([name, shift]) =>
-      isBroken(shift, clock)
+      isBlinking(shift, clock)
         ? this.places([name], fixtures, bounds).map(([lng, lat]) => ({
             lng,
             lat,
@@ -157,7 +163,7 @@ export class TrafficLights {
     if (moment === this.sparked) return [];
     this.sparked = moment;
     return Object.keys(offsets).flatMap((name) => {
-      if (!isBroken(offsets[name], clock)) return [];
+      if (!isBlinking(offsets[name], clock)) return [];
       const heads = this.among(fixtures).filter(
         (head) => head.kind === 'signal' && nameOf(head) === name && within(bounds, head.base),
       );

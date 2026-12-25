@@ -35,13 +35,17 @@ for (const [name, stuff] of Object.entries(STUFFS))
  */
 export function cloudDepth(
   camera: CameraState,
-  { cloudCover = 0, cloudDetail }: Pick<Weather, 'cloudCover' | 'cloudDetail'>,
+  {
+    cloudCover = 0,
+    cloudDetail,
+    cloudShadows = 1,
+  }: Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudShadows'>,
   daylight: number,
 ): number {
   if (!cloudDetail || cloudCover <= 0) return 0;
   const broken = 1 - ramp(cloudCover, [SKY.maxCover, 1]);
   const near = 1 - ramp(characterMeters(camera), FAR);
-  return daylight * near * broken;
+  return daylight * near * broken * cloudShadows;
 }
 /** A low sun shines in under the clouds (gold.ts): so much of their shadows is left, by its altitude. */
 const UNDER = { left: 0.35, sun: [5, 13] } as const;

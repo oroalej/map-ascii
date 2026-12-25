@@ -7,6 +7,9 @@
   line-height: 1.4;
   text-align: right;
   color: var(--fg-dim);
+  /* The map's own characters can be as bright below it. */
+  padding: 0 4px;
+  background: rgb(4 5 10 / 70%);
   z-index: 11;
 }
 

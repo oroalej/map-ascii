@@ -12359,7 +12359,8 @@
       "speakers": [0],
       "delivery": "utterance",
       "conditions": {
-        "weather": "heavy-rain"
+        "weather": "heavy-rain",
+        "dry": true
       }
     },
     {
@@ -12683,6 +12684,1795 @@
       "conditions": {
         "weather": "clearing"
       }
+    },
+    {
+      "id": "weather-after-road",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Basa pa an dalan.",
+          "en": "The road's still wet.",
+          "fil": "Basa pa ang daan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Luway sana, mahalnas an dalan.",
+            "en": "Easy, the road is slippery.",
+            "fil": "Dahan-dahan, madulas ang daan."
+          },
+          {
+            "bcl": "Puro tubig pa an dalan.",
+            "en": "The road's still all water.",
+            "fil": "Puro tubig pa ang daan."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain"
+      }
+    },
+    {
+      "id": "weather-after-cool",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Malipot na, salamat sa uran.",
+          "en": "It's cool now, thanks to the rain.",
+          "fil": "Malamig na, salamat sa ulan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kahamot kan daga kun basa!",
+            "en": "The soil smells so good when it's wet!",
+            "fil": "Ang bango ng lupa 'pag basa!"
+          },
+          {
+            "bcl": "Kapresko kun tapos na an uran!",
+            "en": "So fresh when the rain is over!",
+            "fil": "Ang presko 'pag tapos na ang ulan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain"
+      }
+    },
+    {
+      "id": "weather-after-tree",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo nag-uuran pa sa irarom kan kahoy!",
+          "en": "It's like it's still raining under the tree!",
+          "fil": "Parang umuulan pa sa ilalim ng puno!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "May tubig pa an mga dahon.",
+            "en": "There's still water on the leaves.",
+            "fil": "May tubig pa ang mga dahon."
+          },
+          {
+            "bcl": "Tapos na an uran, basa pa an mga kahoy.",
+            "en": "The rain's over, but the trees are wet.",
+            "fil": "Tapos na ang ulan, basa pa ang mga puno."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain"
+      }
+    },
+    {
+      "id": "weather-after-smoke",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo nag-aaso an dalan!",
+          "en": "It's like the road is smoking!",
+          "fil": "Parang umuusok ang daan!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An init na naman, garo nag-aaso an dalan.",
+            "en": "Hot again, it's like the road is smoking.",
+            "fil": "Ang init na naman, parang umuusok ang daan."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [540, 960]
+      }
+    },
+    {
+      "id": "weather-after-lights",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kagayon kan mga ilaw sa basang dalan!",
+          "en": "The lights are lovely on the wet road!",
+          "fil": "Ang ganda ng mga ilaw sa basang daan!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Garo espeho an dalan!",
+            "en": "The road's like a mirror!",
+            "fil": "Parang salamin ang daan!"
+          },
+          {
+            "bcl": "Hilinga, yaon sa dalan an mga ilaw!",
+            "en": "Look, the lights are in the road!",
+            "fil": "Tingnan mo, nasa daan ang mga ilaw!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [1110, 300]
+      }
+    },
+    {
+      "id": "weather-after-seat",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Basa an tukawan!",
+          "en": "The seat's wet!",
+          "fil": "Basa ang upuan!"
+        },
+        {
+          "bcl": "Dai bale, maalang man iyan.",
+          "en": "Never mind, it'll dry.",
+          "fil": "Hayaan mo, matutuyo rin 'yan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Uy, basa pa palan an tukawan!",
+            "en": "Oh, the seat's still wet!",
+            "fil": "Uy, basa pa pala ang upuan!"
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo ngani, basa na ako!",
+            "en": "I know, I'm wet already!",
+            "fil": "Oo nga, basa na ako!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "anchor": "seat"
+      }
+    },
+    {
+      "id": "companion-after-lights",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hilinga an mga ilaw sa dalan.",
+          "en": "Look at the lights in the road.",
+          "fil": "Tingnan mo ang mga ilaw sa daan."
+        },
+        {
+          "bcl": "Kagayon! Garo espeho.",
+          "en": "So pretty! Like a mirror.",
+          "fil": "Ang ganda! Parang salamin."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An mga ilaw, garo yaon sa tubig.",
+            "en": "It's like the lights are in water.",
+            "fil": "Ang mga ilaw, parang nasa tubig."
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo, magayon kun tapos an uran.",
+            "en": "Yes, it's pretty after the rain.",
+            "fil": "Oo, maganda pagkatapos ng ulan."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "companion",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [1110, 300]
+      }
+    },
+    {
+      "id": "companion-after-birds",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Dangoga, an mga gamgam!",
+          "en": "Listen, the birds!",
+          "fil": "Pakinggan mo, ang mga ibon!"
+        },
+        {
+          "bcl": "Iyo, tapos na an uran.",
+          "en": "Yes, the rain is over.",
+          "fil": "Oo, tapos na ang ulan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Maribok na naman an mga gamgam.",
+            "en": "The birds are noisy again.",
+            "fil": "Maingay na naman ang mga ibon."
+          }
+        ],
+        [
+          {
+            "bcl": "Maogma sinda, mayo nang uran!",
+            "en": "They're happy, no more rain!",
+            "fil": "Masaya sila, wala nang ulan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "companion",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [360, 1050]
+      }
+    },
+    {
+      "id": "companion-after-shoes",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Mababasa an sapatos mo!",
+          "en": "Your shoes will get wet!",
+          "fil": "Mababasa ang sapatos mo!"
+        },
+        {
+          "bcl": "Saro na sana!",
+          "en": "Just one more!",
+          "fil": "Isa na lang po!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dai ka maglukso sa tubig!",
+            "en": "Don't jump in the water!",
+            "fil": "Huwag kang tumalon sa tubig!"
+          }
+        ],
+        [
+          {
+            "bcl": "Basa na baga ako!",
+            "en": "But I'm wet already!",
+            "fil": "Basa na po ako, e!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "companion",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "audience": "adult-child"
+      }
+    },
+    {
+      "id": "weather-clouds-coming",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Yaon na an panganuron.",
+          "en": "Here come the clouds.",
+          "fil": "Nandiyan na ang mga ulap."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kadakul na panganuron!",
+            "en": "So many clouds!",
+            "fil": "Ang daming ulap!"
+          },
+          {
+            "bcl": "Harani na an panganuron.",
+            "en": "The clouds are getting close.",
+            "fil": "Malapit na ang mga ulap."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: dampog (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/dampog",
+          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "clouds": ["gathering"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-clouds-rain-later",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Tibaad mag-uran atyan.",
+          "en": "It might rain later.",
+          "fil": "Baka umulan mamaya."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "clouds": ["gathering", "covered"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-clouds-hat",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hilinga an Isarog, may sumbrero!",
+          "en": "Look, Isarog's wearing a hat!",
+          "fil": "Tingnan mo ang Isarog, may sombrero!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "daylight",
+        "clouds": ["gathering", "few"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-clouds-still-see",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nahihiling mo pa an Isarog?",
+          "en": "Can you still see Isarog?",
+          "fil": "Nakikita mo pa ang Isarog?"
+        },
+        {
+          "bcl": "Dikit na sana.",
+          "en": "Only a little now.",
+          "fil": "Kaunti na lang."
+        }
+      ],
+      "also": [
+        [],
+        [
+          {
+            "bcl": "Iyo, pero dikit na sana.",
+            "en": "Yes, but only a little now.",
+            "fil": "Oo, pero kaunti na lang."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "daylight",
+        "clouds": ["gathering"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-clouds-home-first",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Madya, mapuli na kita.",
+          "en": "Come on, let's go home.",
+          "fil": "Tara, umuwi na tayo."
+        },
+        {
+          "bcl": "Iyo, bago mag-uran!",
+          "en": "Yes, before it rains!",
+          "fil": "Oo, bago umulan!"
+        }
+      ],
+      "also": [
+        [],
+        [
+          {
+            "bcl": "Sige, tibaad mag-uran.",
+            "en": "Okay, it might rain.",
+            "fil": "Sige, baka umulan."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "clouds": ["gathering", "covered"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-clouds-hiding",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nagtatago na naman an Isarog.",
+          "en": "Isarog is hiding again.",
+          "fil": "Nagtatago na naman ang Isarog."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dai ko nahihiling an Isarog!",
+            "en": "I can't see Isarog!",
+            "fil": "Hindi ko makita ang Isarog!"
+          },
+          {
+            "bcl": "Puro panganuron sa itaas.",
+            "en": "Nothing but clouds up there.",
+            "fil": "Puro ulap sa itaas."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: dampog (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/dampog",
+          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "daylight",
+        "clouds": ["covered"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-clouds-where-is-it",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hain na an Isarog?",
+          "en": "Where did Isarog go?",
+          "fil": "Nasaan na ang Isarog?"
+        },
+        {
+          "bcl": "Yaon sa likod kan panganuron.",
+          "en": "Behind the clouds.",
+          "fil": "Nasa likod ng mga ulap."
+        }
+      ],
+      "also": [
+        [],
+        [
+          {
+            "bcl": "Nagtatago sa panganuron!",
+            "en": "It's hiding in the clouds!",
+            "fil": "Nagtatago sa mga ulap!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: dampog (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/dampog",
+          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "daylight",
+        "clouds": ["covered"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-clouds-no-picture",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Picturan ta an Isarog!",
+          "en": "Let's take a picture of Isarog!",
+          "fil": "Picturan natin ang Isarog!"
+        },
+        {
+          "bcl": "Halat, nagtatago pa!",
+          "en": "Wait, it's still hiding!",
+          "fil": "Teka, nagtatago pa!"
+        }
+      ],
+      "also": [
+        [],
+        [
+          {
+            "bcl": "Sa aga na sana, puro panganuron.",
+            "en": "Tomorrow then, it's all clouds.",
+            "fil": "Bukas na lang, puro ulap."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: dampog (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/dampog",
+          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "daylight",
+        "clouds": ["covered"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-clouds-see-it-now",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nahihiling na an Isarog!",
+          "en": "You can see Isarog now!",
+          "fil": "Kita na ang Isarog!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Yaon na giraray an Isarog!",
+            "en": "Isarog is back!",
+            "fil": "Nandiyan na ulit ang Isarog!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "daylight",
+        "hours": [300, 600],
+        "clouds": ["thinning"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-clouds-few-left",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Dikit na sana an panganuron.",
+          "en": "Only a few clouds left.",
+          "fil": "Kaunti na lang ang ulap."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dikit na sana, mayo na an panganuron!",
+            "en": "Just a bit more and the clouds are gone!",
+            "fil": "Kaunti na lang, wala na ang mga ulap!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: dampog (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/dampog",
+          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "hours": [300, 600],
+        "clouds": ["thinning"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-clouds-just-wait",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "May panganuron pa sa itaas.",
+          "en": "There are still clouds up there.",
+          "fil": "May ulap pa sa itaas."
+        },
+        {
+          "bcl": "Halaton ta na sana.",
+          "en": "Let's just wait.",
+          "fil": "Hintayin na lang natin."
+        }
+      ],
+      "also": [
+        [],
+        [
+          {
+            "bcl": "Iyo, pero dikit na sana.",
+            "en": "Yes, but only a few now.",
+            "fil": "Oo, pero kaunti na lang."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: dampog (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/dampog",
+          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "daylight",
+        "clouds": ["thinning"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-clouds-out-again",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hilinga, yaon na an Isarog!",
+          "en": "Look, there's Isarog!",
+          "fil": "Tingnan mo, nandiyan na ang Isarog!"
+        },
+        {
+          "bcl": "Kagayon! Picturan ta!",
+          "en": "So beautiful! Let's take a picture!",
+          "fil": "Ang ganda! Picturan natin!"
+        }
+      ],
+      "also": [
+        [],
+        [
+          {
+            "bcl": "Hay salamat, nagluwas na!",
+            "en": "At last, it came out!",
+            "fil": "Hay salamat, lumabas na!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "daylight",
+        "hours": [300, 600],
+        "clouds": ["thinning"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-clouds-clear-view",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kagayon kan Isarog ngunyan!",
+          "en": "Isarog is so beautiful now!",
+          "fil": "Ang ganda ng Isarog ngayon!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Klaro an Isarog ngunyan!",
+            "en": "Isarog is so clear now!",
+            "fil": "Ang linaw ng Isarog ngayon!"
+          },
+          {
+            "bcl": "Haros mayong panganuron!",
+            "en": "Hardly any clouds!",
+            "fil": "Halos walang ulap!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: dampog (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/dampog",
+          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "daylight",
+        "clouds": ["few"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-clouds-fog-gone",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Mayo na nin dampog.",
+          "en": "The fog is gone.",
+          "fil": "Wala nang hamog."
+        },
+        {
+          "bcl": "Madya, lakaw na!",
+          "en": "Come on, let's walk!",
+          "fil": "Tara, lakad na!"
+        }
+      ],
+      "also": [
+        [],
+        [
+          {
+            "bcl": "Sige, madagos na kita!",
+            "en": "Okay, let's go on!",
+            "fil": "Sige, tuloy na tayo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: dampog (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/dampog",
+          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "daylight",
+        "hours": [525, 600],
+        "clouds": ["few"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-clouds-cold-here",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kalipot digdi!",
+          "en": "It's so cold here!",
+          "fil": "Ang lamig dito!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Brrr, kalipot!",
+            "en": "Brrr, so cold!",
+            "fil": "Brrr, ang lamig!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "clouds": ["inside"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-clouds-inside",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo yaon ako sa panganuron!",
+          "en": "It's like I'm in the clouds!",
+          "fil": "Parang nasa ulap ako!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Puro dampog digdi!",
+            "en": "Nothing but fog here!",
+            "fil": "Puro hamog dito!"
+          },
+          {
+            "bcl": "Dai ko nahihiling an dalan!",
+            "en": "I can't see the road!",
+            "fil": "Hindi ko makita ang daan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: dampog (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/dampog",
+          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "clouds": ["inside"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-clouds-aircon",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo may aircon digdi, ano?",
+          "en": "Like aircon here, huh?",
+          "fil": "Parang may aircon dito, 'no?"
+        },
+        {
+          "bcl": "Iyo, libre pa!",
+          "en": "Yes, and it's free!",
+          "fil": "Oo, libre pa!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "clouds": ["inside"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-clouds-coffee",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kalipot... kape nguna kita.",
+          "en": "So cold... let's have coffee first.",
+          "fil": "Ang lamig... kape muna tayo."
+        },
+        {
+          "bcl": "Iyo, mainit na kape!",
+          "en": "Yes, hot coffee!",
+          "fil": "Oo, mainit na kape!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "clouds": ["inside"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-mountain-rain-dark",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Madiklom na sa Isarog.",
+          "en": "It's dark over Isarog now.",
+          "fil": "Madilim na sa Isarog."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hilinga an Isarog, madiklom na!",
+            "en": "Look at Isarog, it's dark already!",
+            "fil": "Tingnan mo ang Isarog, madilim na!"
+          },
+          {
+            "bcl": "Kaitom kan panganuron duman!",
+            "en": "Such black clouds over there!",
+            "fil": "Ang itim ng mga ulap doon!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: dampog (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/dampog",
+          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "daylight",
+        "mountainRain": ["darkening", "raining"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-raining-there",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nag-uuran na sa Isarog.",
+          "en": "It's raining on Isarog now.",
+          "fil": "Umuulan na sa Isarog."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sabi ni Lola, makusog an uran sa Isarog.",
+            "en": "Grandma says it's raining hard on Isarog.",
+            "fil": "Sabi ni Lola, malakas ang ulan sa Isarog."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "mountainRain": ["raining", "rising", "high"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-river-later",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nag-uuran sa Isarog.",
+          "en": "It's raining on Isarog.",
+          "fil": "Umuulan sa Isarog."
+        },
+        {
+          "bcl": "Atyan, dakula na an salog.",
+          "en": "The river will be big later.",
+          "fil": "Mamaya, malaki na ang ilog."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Makusog an uran sa Isarog.",
+            "en": "It's raining hard on Isarog.",
+            "fil": "Malakas ang ulan sa Isarog."
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo, halangkaw an salog atyan.",
+            "en": "Yes, the river will be high later.",
+            "fil": "Oo, mataas ang ilog mamaya."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "mountainRain": ["raining", "rising"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-mountain-rain-bath",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nagkakarigos an Isarog!",
+          "en": "Isarog is taking a bath!",
+          "fil": "Naliligo ang Isarog!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Naabtan kan uran an Isarog, mayong payong!",
+            "en": "The rain caught Isarog without an umbrella!",
+            "fil": "Inabutan ng ulan ang Isarog, walang payong!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "daylight",
+        "mountainRain": ["raining", "rising", "high"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-neighbor-laundry",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kataid, an labada nindo!",
+          "en": "Neighbor, your laundry!",
+          "fil": "Kapitbahay, ang labada ninyo!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Madiklom sa Isarog! Hain an labada nindo?",
+            "en": "It's dark over Isarog! Where's your laundry?",
+            "fil": "Madilim sa Isarog! Nasaan ang labada ninyo?"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "daylight",
+        "mountainRain": ["darkening", "raining"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-laundry",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "An labada ta, yaon pa sa luwas!",
+          "en": "Our laundry is still outside!",
+          "fil": "Ang labada natin, nasa labas pa!"
+        },
+        {
+          "bcl": "Dali, kuanon ta na!",
+          "en": "Quick, let's get it!",
+          "fil": "Dali, kunin na natin!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Nag-uuran sa bukid. An labada ta!",
+            "en": "It's raining on the mountain. Our laundry!",
+            "fil": "Umuulan sa bundok. Ang labada natin!"
+          }
+        ],
+        [
+          {
+            "bcl": "Hala! Dali, bago mag-uran digdi!",
+            "en": "Oh no! Quick, before it rains here!",
+            "fil": "Hala! Dali, bago umulan dito!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "daylight",
+        "mountainRain": ["darkening", "raining", "rising"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-mountain-rain-how-is-the-river",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kumusta an salog?",
+          "en": "How's the river?",
+          "fil": "Kumusta ang ilog?"
+        },
+        {
+          "bcl": "Dakula na, garo tsokolate!",
+          "en": "Big already, and like chocolate!",
+          "fil": "Malaki na, parang tsokolate!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Halangkaw na an salog?",
+            "en": "Is the river high already?",
+            "fil": "Mataas na ba ang ilog?"
+          }
+        ],
+        [
+          {
+            "bcl": "Dakula na. Halaton ta na sana.",
+            "en": "It's big now. Let's just wait.",
+            "fil": "Malaki na. Hintayin na lang natin."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "daylight",
+        "mountainRain": ["rising", "high"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-mountain-rain-over",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Tapos na an uran sa Isarog.",
+          "en": "The rain on Isarog is over.",
+          "fil": "Tapos na ang ulan sa Isarog."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Bagong karigos an Isarog!",
+            "en": "Isarog, fresh from its bath!",
+            "fil": "Bagong ligo ang Isarog!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "daylight",
+        "mountainRain": ["sinking"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-laundry-again",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Mayo nang uran sa Isarog?",
+          "en": "No more rain on Isarog?",
+          "fil": "Wala nang ulan sa Isarog?"
+        },
+        {
+          "bcl": "Mayo na. Ibalik ta an labada sa luwas!",
+          "en": "It's gone. Let's put the laundry back out!",
+          "fil": "Wala na. Ibalik natin ang labada sa labas!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Tapos na an uran sa bukid?",
+            "en": "Is the rain over on the mountain?",
+            "fil": "Tapos na ang ulan sa bundok?"
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo! Luwas giraray an labada!",
+            "en": "Yes! Out with the laundry again!",
+            "fil": "Oo! Labas ulit ang labada!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "daylight",
+        "mountainRain": ["sinking"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-mountain-rain-river-rising",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Naglalangkaw na an salog.",
+          "en": "The river is rising.",
+          "fil": "Tumataas na ang ilog."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Uy, halangkaw na an tubig!",
+            "en": "Hey, the water's high already!",
+            "fil": "Uy, mataas na ang tubig!"
+          },
+          {
+            "bcl": "Kasubago, hababaw pa ini.",
+            "en": "This was still shallow a while ago.",
+            "fil": "Kanina, mababaw pa ito."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Ilinigtas si Noe saka an saiyang pamilya — jw.org, in Bikol (2013)",
+          "url": "https://www.jw.org/bcl/librarya/magasin/wp20130901/ilinigtas-si-noe-saka-an-saiyang-pamilya/",
+          "note": "Has naglalangkaw for water that rises. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "mountainRain": ["rising"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-river-chocolate",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo tsokolate an salog!",
+          "en": "The river looks like chocolate!",
+          "fil": "Parang tsokolate ang ilog!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An salog, garo kape na may gatas!",
+            "en": "The river's like coffee with milk!",
+            "fil": "Ang ilog, parang kape na may gatas!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "weather": "daylight",
+        "mountainRain": ["rising", "high"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-river-boat",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "An baroto mo, yaon pa sa salog?",
+          "en": "Is your boat still on the river?",
+          "fil": "Nasa ilog pa ba ang bangka mo?"
+        },
+        {
+          "bcl": "Yaon sa gilid, kapot nin marhay!",
+          "en": "At the side, holding on tight!",
+          "fil": "Nasa gilid, kapit na kapit!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hain an baroto mo?",
+            "en": "Where's your boat?",
+            "fil": "Nasaan ang bangka mo?"
+          }
+        ],
+        [
+          {
+            "bcl": "Yaon na sa harong, garo bisita!",
+            "en": "At the house already, like a guest!",
+            "fil": "Nasa bahay na, parang bisita!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "anchor": "river",
+        "mountainRain": ["rising", "high"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-mountain-rain-river-chickens",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hain an mga manok mo?",
+          "en": "Where are your chickens?",
+          "fil": "Nasaan ang mga manok mo?"
+        },
+        {
+          "bcl": "Yaon na sinda sa itaas, maribok pa!",
+          "en": "They're up there already, still noisy!",
+          "fil": "Nasa itaas na sila, maingay pa!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An mga manok mo, harani sa salog!",
+            "en": "Your chickens are close to the river!",
+            "fil": "Ang mga manok mo, malapit sa ilog!"
+          }
+        ],
+        [
+          {
+            "bcl": "Dadarahon ko na sinda sa harong.",
+            "en": "I'm taking them to the house now.",
+            "fil": "Dadalhin ko na sila sa bahay."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "anchor": "river",
+        "mountainRain": ["rising", "high"]
+      },
+      "delivery": "exchange",
+      "ends": "laugh"
+    },
+    {
+      "id": "weather-mountain-rain-river-from-isarog",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Halangkaw an salog ngunyan, ano?",
+          "en": "The river's high now, isn't it?",
+          "fil": "Mataas ang ilog ngayon, 'no?"
+        },
+        {
+          "bcl": "Iyo, uran iyan hali sa Isarog.",
+          "en": "Yes, that's rain from Isarog.",
+          "fil": "Oo, ulan 'yan galing sa Isarog."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kadakula kan salog, ano?",
+            "en": "Such a big river, isn't it?",
+            "fil": "Ang laki ng ilog, 'no?"
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo, pero halaton ta na sana.",
+            "en": "Yes, but let's just wait.",
+            "fil": "Oo, pero hintayin na lang natin."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "anchor": "river",
+        "mountainRain": ["rising", "high"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-mountain-rain-river-take-it-easy",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hoy, salog, luway-luway sana!",
+          "en": "Hey, river, take it easy!",
+          "fil": "Hoy, ilog, dahan-dahan lang!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Digdi nguna ako, hihilingon ko an tubig.",
+            "en": "I'll stay here and watch the water.",
+            "fil": "Dito muna ako, titingnan ko ang tubig."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "mountainRain": ["rising", "high"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-river-stay-back",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Dai nguna magharani sa tubig, ha!",
+          "en": "Don't go near the water for now, okay!",
+          "fil": "Huwag munang lumapit sa tubig, ha!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Mga aki, digdi kamo sa harani ko!",
+            "en": "Kids, stay here close to me!",
+            "fil": "Mga bata, dito kayo malapit sa akin!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "audience": "adults",
+        "mountainRain": ["rising", "high"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-river-lower",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hay salamat, bako nang halangkaw an tubig.",
+          "en": "At last, the water isn't high anymore.",
+          "fil": "Hay salamat, hindi na mataas ang tubig."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hababaw na giraray an tubig.",
+            "en": "The water is shallow again.",
+            "fil": "Mababaw na ulit ang tubig."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "mountainRain": ["sinking"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-river-easing",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nagluluya na an salog, ano?",
+          "en": "The river's easing off, isn't it?",
+          "fil": "Humihina na ang ilog, 'no?"
+        },
+        {
+          "bcl": "Iyo, puwede nang magbanwit!",
+          "en": "Yes, time to fish again!",
+          "fil": "Oo, puwede nang mamingwit!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Bako nang makusog an salog, ano?",
+            "en": "The river isn't so strong now, is it?",
+            "fil": "Hindi na malakas ang ilog, 'no?"
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo, mapuli na an mga manok!",
+            "en": "Yes, the chickens are going home!",
+            "fil": "Oo, uuwi na ang mga manok!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "anchor": "river",
+        "mountainRain": ["sinking"]
+      },
+      "delivery": "exchange"
     },
     {
       "id": "weather-sunset-lovely",
@@ -27294,6 +29084,694 @@
       },
       "delivery": "utterance",
       "speakers": [0]
+    },
+    {
+      "id": "works-truck-here",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Yaon na an trak!",
+          "en": "Here's the truck!",
+          "fil": "Nandiyan na ang trak!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dali, yaon na an trak!",
+            "en": "Hurry, the truck is here!",
+            "fil": "Dali, nandiyan na ang trak!"
+          },
+          {
+            "bcl": "Halat, boss! Saro pa!!",
+            "en": "Wait, boss! One more!!",
+            "fil": "Teka, boss! Isa pa!!"
+          },
+          {
+            "bcl": "Boss, halat nguna!!",
+            "en": "Boss, wait a bit!!",
+            "fil": "Boss, sandali lang!!"
+          },
+          {
+            "bcl": "Uy, an trak! An basura ta!",
+            "en": "Hey, the truck! Our garbage!",
+            "fil": "Uy, ang trak! Ang basura natin!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol phrasebook (Sygic Travel)",
+          "url": "https://guides.travel.sygic.com/production/en/Bikol_phrasebook/",
+          "note": "Lists trak for truck; the 1971 dictionary still has the English word. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: yaon (there is, here comes) and the topic marker an, as in the calls at events."
+        }
+      ],
+      "conditions": {
+        "works": "truck-here"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-bag-taken",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Dios mabalos tabi!",
+          "en": "Thank you!",
+          "fil": "Salamat po!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Salamat, boss!",
+            "en": "Thanks, boss!",
+            "fil": "Salamat, boss!"
+          },
+          {
+            "bcl": "Sige, ako na!",
+            "en": "Okay, I've got it!",
+            "fil": "Sige, ako na!"
+          },
+          {
+            "bcl": "Kagabat!",
+            "en": "So heavy!",
+            "fil": "Ang bigat!"
+          },
+          {
+            "bcl": "Iyo, salamat tabi!",
+            "en": "Yes, thank you!",
+            "fil": "Oo, salamat po!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Useful Bikol phrases (Omniglot)",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Gives Dyos mábalos for thank you; stress marks are left out and Dios is spelled as elsewhere in this catalog. Which collector says it, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "bag-taken"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-flag-stop",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Halat nguna tabi!",
+          "en": "Wait a moment, please!",
+          "fil": "Sandali lang po!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Halat nguna!",
+            "en": "Hold on!",
+            "fil": "Sandali lang!"
+          },
+          {
+            "bcl": "Kadikit sana tabi, ha.",
+            "en": "Just a moment please, okay?",
+            "fil": "Sandali lang po, ha."
+          },
+          {
+            "bcl": "Halat nguna, boss!",
+            "en": "Wait a bit, boss!",
+            "fil": "Sandali lang, boss!"
+          },
+          {
+            "bcl": "Digdi nguna kamo tabi!",
+            "en": "Stay here for now, please!",
+            "fil": "Dito muna po kayo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/23a65277-f39a-401f-b5e0-fe22d32916fd",
+          "note": "HALÁT MÚ'NA: wait a minute, just a minute. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/5e04887d-7042-4d3c-85bb-147ada4fe958",
+          "note": "NGU'NÁ: first, for a while, the same as MÚ'NA. Tabi is please, as elsewhere in this catalog."
+        }
+      ],
+      "conditions": {
+        "works": "flag-stop"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-flag-go",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Sige tabi, dagos na!",
+          "en": "Okay, go ahead!",
+          "fil": "Sige po, tuloy na!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dagos na tabi!",
+            "en": "Go on, please!",
+            "fil": "Tuloy na po!"
+          },
+          {
+            "bcl": "Sige, dagos!",
+            "en": "Okay, go!",
+            "fil": "Sige, tuloy!"
+          },
+          {
+            "bcl": "Luway sana tabi!",
+            "en": "Slowly, please!",
+            "fil": "Dahan-dahan lang po!"
+          },
+          {
+            "bcl": "Sige na, ingat!",
+            "en": "Go on, take care!",
+            "fil": "Sige na, ingat!"
+          },
+          {
+            "bcl": "Salamat sa paghalat!",
+            "en": "Thanks for waiting!",
+            "fil": "Salamat sa paghihintay!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DÁGOS: to proceed, to carry on. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/059b63d8-9669-4b9f-a3c7-73fd7cec8f83",
+          "note": "SÍGE: OK, all right; SÍGE NA: go on."
+        }
+      ],
+      "conditions": {
+        "works": "flag-go"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-nearly-done",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Kadikit na sana!",
+          "en": "Just a little left!",
+          "fil": "Kaunti na lang!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige pa, kadikit na!",
+            "en": "Go on, almost there!",
+            "fil": "Sige pa, kaunti na lang!"
+          },
+          {
+            "bcl": "Matatapos na ini!",
+            "en": "This is nearly done!",
+            "fil": "Matatapos na ito!"
+          },
+          {
+            "bcl": "Kadikit pa, dangan pahingalo!",
+            "en": "A little more, then rest!",
+            "fil": "Kaunti pa, saka pahinga!"
+          },
+          {
+            "bcl": "Hay, matatapos na man!",
+            "en": "Whew, nearly done at last!",
+            "fil": "Hay, matatapos na rin!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DIKÍT: little, a bit; kadikit is the everyday form used elsewhere in this catalog. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/059b63d8-9669-4b9f-a3c7-73fd7cec8f83",
+          "note": "SANÁ: only, just."
+        }
+      ],
+      "conditions": {
+        "works": "nearly-done"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-more-cement",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Semento pa!",
+          "en": "More cement!",
+          "fil": "Semento pa!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Semento pa digdi!!",
+            "en": "More cement here!!",
+            "fil": "Semento pa dito!!"
+          },
+          {
+            "bcl": "Saro pa! Sige!",
+            "en": "One more! Go!",
+            "fil": "Isa pa! Sige!"
+          },
+          {
+            "bcl": "Dugangi pa nin kadikit!",
+            "en": "Add a little more!",
+            "fil": "Dagdagan mo pa nang kaunti!"
+          },
+          {
+            "bcl": "Sige pa, sige pa!",
+            "en": "Keep going, keep going!",
+            "fil": "Sige pa, sige pa!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/059b63d8-9669-4b9f-a3c7-73fd7cec8f83",
+          "note": "SEMÉNTO: cement, mortar. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
+          "note": "PA: more, as in Gústo mo pa? (Do you want more?)."
+        }
+      ],
+      "conditions": {
+        "works": "pouring"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-train-coming",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Yaon na an tren!",
+          "en": "Here comes the train!",
+          "fil": "Nandiyan na ang tren!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An tren, an tren!!",
+            "en": "The train, the train!!",
+            "fil": "Ang tren, ang tren!!"
+          },
+          {
+            "bcl": "Dali, yaon na an tren!",
+            "en": "Hurry, the train is coming!",
+            "fil": "Dali, nandiyan na ang tren!"
+          },
+          {
+            "bcl": "Hilinga, an tren!",
+            "en": "Look, the train!",
+            "fil": "Tingnan mo, ang tren!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "TRÉN: a train. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: yaon (there is, here comes) and the topic marker an, as in the calls at events."
+        }
+      ],
+      "conditions": {
+        "works": "train-coming"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-train-passing",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Mag-ingat kamo!",
+          "en": "Take care!",
+          "fil": "Mag-ingat kayo!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Ingat kamo!",
+            "en": "Safe trip!",
+            "fil": "Ingat kayo!"
+          },
+          {
+            "bcl": "Hello diyan!!",
+            "en": "Hello there!!",
+            "fil": "Hello diyan!!"
+          },
+          {
+            "bcl": "Hello, kumusta kamo!",
+            "en": "Hello, how are you all!",
+            "fil": "Hello, kumusta kayo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/18edaaef-a505-4784-a3f0-3bd52e36a7ee",
+          "note": "ÍNGAT, MAG-: to be careful, to take care of. Original line composed from these words, not a quotation; who says it, and when, is illustrative. Called to the people on the train."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/a99f911c-9b7c-4832-8e1d-8df9ed80e067",
+          "note": "KAMÓ: you, plural."
+        }
+      ],
+      "conditions": {
+        "works": "train-passing"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "heave-push",
+      "kind": "talk",
+      "profile": "heave",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Saro, duwa, tulod!",
+          "en": "One, two, push!",
+          "fil": "Isa, dalawa, tulak!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige pa, tulod!",
+            "en": "Keep going, push!",
+            "fil": "Sige pa, tulak!"
+          },
+          {
+            "bcl": "Kadikit pa, tulod!",
+            "en": "A little more, push!",
+            "fil": "Kaunti pa, tulak!"
+          },
+          {
+            "bcl": "Tulod! Sige, tulod!",
+            "en": "Push! Come on, push!",
+            "fil": "Tulak! Sige, tulak!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries SARO (one), DUWA (two) and TULOD (to push something); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "push"
+      }
+    },
+    {
+      "id": "heave-pull",
+      "kind": "talk",
+      "profile": "heave",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Saro, duwa, guyod!",
+          "en": "One, two, pull!",
+          "fil": "Isa, dalawa, hila!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige pa, guyod!",
+            "en": "Keep going, pull!",
+            "fil": "Sige pa, hila!"
+          },
+          {
+            "bcl": "Kadikit pa, guyod!",
+            "en": "A little more, pull!",
+            "fil": "Kaunti pa, hila!"
+          },
+          {
+            "bcl": "Guyod! Sige, guyod!",
+            "en": "Pull! Come on, pull!",
+            "fil": "Hila! Sige, hila!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries SARO (one), DUWA (two) and GUYOD (to drag); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Austronesian Comparative Dictionary: *guyud",
+          "url": "https://acd.clld.org/cognatesets/30878",
+          "note": "Bikol mag-guyod: to drag, to pull; from a word for pulling a heavy object along. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "pull"
+      }
+    },
+    {
+      "id": "rescue-call",
+      "kind": "talk",
+      "profile": "rescue",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Digdi! Tabang!",
+          "en": "Over here! Help!",
+          "fil": "Dito! Tulong!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Digdi tabi! Digdi!!",
+            "en": "Over here, please! Here!!",
+            "fil": "Dito po! Dito!!"
+          },
+          {
+            "bcl": "Boss, digdi kami!!",
+            "en": "Boss, we are over here!!",
+            "fil": "Boss, nandito kami!!"
+          },
+          {
+            "bcl": "Halat tabi! Digdi pa!",
+            "en": "Wait, please! Here too!",
+            "fil": "Teka po! Dito pa!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "\"Tabang!\" is given for \"Help!\". Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries DIGDI (here) and TABANG (to help); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "call"
+      }
+    },
+    {
+      "id": "rescue-thanks",
+      "kind": "talk",
+      "profile": "rescue",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Dios mabalos saindo gabos!",
+          "en": "Thank you, all of you!",
+          "fil": "Maraming salamat sa inyong lahat!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dios mabalos nanggad!",
+            "en": "Thank you so much!",
+            "fil": "Maraming salamat talaga!"
+          },
+          {
+            "bcl": "Salamat tabi! Ingat kamo!",
+            "en": "Thank you! Take care!",
+            "fil": "Salamat po! Ingat kayo!"
+          },
+          {
+            "bcl": "Salamat, boss!",
+            "en": "Thanks, boss!",
+            "fil": "Salamat, boss!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol phrasebook (Sygic Travel)",
+          "url": "https://guides.travel.sygic.com/production/en/Bikol_phrasebook/",
+          "note": "Gives \"Dyos mábalos\" for thank you and \"saindo gabos\" for to you all; put together here, and Dios is spelled as elsewhere in this catalog. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entry MABALOS (thank you); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "thanks"
+      }
+    },
+    {
+      "id": "power-back",
+      "kind": "talk",
+      "profile": "power",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "May ilaw na!",
+          "en": "The light is back!",
+          "fil": "May ilaw na!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Uy, may kuryente na!",
+            "en": "Hey, the power is back!",
+            "fil": "Uy, may kuryente na!"
+          },
+          {
+            "bcl": "Salamat, may ilaw na!",
+            "en": "Thank goodness, there's light!",
+            "fil": "Salamat, may ilaw na!"
+          },
+          {
+            "bcl": "Hay, may ilaw na naman!",
+            "en": "Whew, there's light again!",
+            "fil": "Hay, may ilaw na naman!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries MAY (there is), ILAW (light, lamp, bulb) and NA (now); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
+    },
+    {
+      "id": "flood-wade",
+      "kind": "talk",
+      "profile": "flood",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Baha na naman!",
+          "en": "Flooded again!",
+          "fil": "Baha na naman!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Garo na salog an dalan!",
+            "en": "The road is a river now!",
+            "fil": "Parang ilog na ang daan!"
+          },
+          {
+            "bcl": "Hain na an dalan?",
+            "en": "Where did the road go?",
+            "fil": "Nasaan na ang daan?"
+          },
+          {
+            "bcl": "Nawara an tsinelas ko!",
+            "en": "I lost my slipper!",
+            "fil": "Nawala ang tsinelas ko!"
+          },
+          {
+            "bcl": "Hala, basa na an gabos!",
+            "en": "Oh no, everything is wet!",
+            "fil": "Hala, basa na ang lahat!"
+          },
+          {
+            "bcl": "Kadakul nin tubig digdi!",
+            "en": "So much water here!",
+            "fil": "Ang daming tubig dito!"
+          },
+          {
+            "bcl": "Luway-luway, dai nahihiling an dalan!",
+            "en": "Slowly, you can't see the road!",
+            "fil": "Dahan-dahan, hindi makita ang daan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Every word is in other lines of this catalog: BAHA (flood, in MAGBAHA), SALOG (river), DALAN (road), NAWARA (lost), BASA (wet) and TUBIG (water). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
     }
   ]
 }

@@ -142,6 +142,17 @@ it('takes the washing in for the night and with the first drops, and out again a
   expect(washingOut({ daylight: 1, weather: { rain: 0, wind: null } })).toBe(1);
 });
 
+it('says how wet the roofs are, and keeps the glare of the sun off them while it rains', () => {
+  const given = (weather: object) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    const at = frame(18, 1.8);
+    drawRoofs(gl, programs(BOTH), targets, { ...at, weather: { ...at.weather, ...weather } });
+    return vi.mocked(setChangedUniforms).mock.calls[0]![1];
+  };
+  expect(given({ rain: 0, wet: 0 })).toMatchObject({ u_rain: 0, u_wet: 0, u_showerCount: 0 });
+  expect(given({ rain: 0.5, wet: 0.8 })).toMatchObject({ u_rain: 0.5, u_wet: 0.8, u_glare: 0 });
+});
+
 it('lights as many windows as the kind of building has on at the hour, with televisions in homes', () => {
   const shares = windowShareUniform({
     home: 0.12,

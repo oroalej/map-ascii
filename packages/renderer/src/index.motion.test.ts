@@ -27,6 +27,7 @@ function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions) {
   return atlas;
 }
 import type { EmojiInView } from './life/emoji-view';
+import { LineRepair, type RepairCall, type RepairReceipt } from './life/line-repair';
 import { LifeWorld } from './life/simulate';
 import { Wildlife } from './wildlife';
 import { TapQueue } from './life/tap';
@@ -36,7 +37,7 @@ import type { ProcessionRun, VisibleAgent } from './life/simulate';
 import * as LabelCandidates from './label-candidates';
 import { LifePreparation } from './life/preparation';
 
-import type { FluvialRoute, ClimateConfig } from '@atlas/shared';
+import { SIGN_ZOOM, type FluvialRoute, type ClimateConfig } from '@atlas/shared';
 import { CROP_STAGE } from './glyphs/select';
 import { activityLevels } from './life/config';
 import { LifeInspection } from './life/inspection';
@@ -643,6 +644,210 @@ describe('live motion preference', () => {
     expect(weather().mist).toBe(0);
   });
 
+  describe("the pack's mountain", () => {
+    const twelve = (value: number) => Array<number>(12).fill(value);
+    let clock = 0;
+    const open = async (options: Partial<AtlasOptions> = {}) => {
+      clock = Date.parse('2026-11-05T04:00:00Z');
+      atlas.destroy();
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds: [123.1, 13.5, 123.5, 13.7],
+        initialCamera: { lat: 13.6, lng: 123.4, zoom: 16 },
+        year: 2026,
+        lifeWorker: false,
+        life: { time: 15 * 60, wind: 'breeze' },
+        now: () => new Date(clock),
+        climate: {
+          wind: [],
+          default: { from: 90, strength: 'breeze' },
+          source: 'test',
+          // As low as they get.
+          rivers: { level: twelve(-1), source: 'test' },
+          mountain: {
+            name: { en: 'Test' },
+            view: { lat: 13.6, lng: 123.4, zoom: 15 },
+            foot: 100,
+            clouds: { hours: [[0, 1, 500], [12, 1, 500]], months: twelve(1), cap: twelve(0) }, // prettier-ignore
+            source: 'test',
+            rain: {
+              river: { name: { en: 'Test' }, view: { lat: 13.6, lng: 123.2, zoom: 18 } },
+              source: 'test',
+            },
+          },
+        },
+        ...options,
+      });
+      await vi.dynamicImportSettled();
+    };
+    const bring = async () => {
+      // A slope in the east, and a city by the sea in the west.
+      const relief = { cols: 2, rows: 2, unit: 10, heights: [0, 150, 0, 150] };
+      atlas.setRelief({ bounds: [123.1, 13.5, 123.5, 13.7], ...relief });
+      await vi.dynamicImportSettled();
+    };
+    const cloud = () =>
+      Array.from({ length: 40 }, (_, i) => [i * 10, 150] as [number, number]).find((point) =>
+        input.intents!.poking!(point, 'mouse'),
+      )!;
+
+    it('has clouds once its relief is here, and blows open the one that is clicked', async () => {
+      await open();
+      const shadows = () => vi.mocked(glyphPass).mock.calls.at(-1)![11]!.cloudShadows;
+      draw(100);
+      expect(atlas.getSurroundings().cloud).toBe(0);
+      expect(shadows()).toBe(1);
+      await bring();
+      draw(1200);
+      expect(atlas.getSurroundings().cloud).toBeGreaterThan(0.5);
+      // The sky's own clouds shade no ground that lies higher than these.
+      expect(shadows()).toBe(0);
+
+      const heard = vi.fn();
+      const clicked = vi.fn();
+      const said = vi.fn<(cues: readonly EmojiInView[]) => void>();
+      atlas.on('interact', heard);
+      atlas.on('click', clicked);
+      atlas.on('emojichange', said);
+      const first = cloud();
+      input.intents!.tap(first, 'mouse');
+      // What lies below it was not clicked.
+      expect(clicked).toHaveBeenCalledWith(expect.objectContaining({ featureId: null }));
+      // It is open there now; the next click is beside the hole.
+      expect(cloud()).not.toEqual(first);
+      input.intents!.tap(cloud(), 'mouse');
+      expect(heard.mock.calls.map(([of]) => of as Interaction)).toMatchObject([
+        { kind: 'cloud', again: 0, rains: false },
+        { kind: 'cloud', again: 1, rains: false },
+      ]);
+      draw(1500);
+      expect(said.mock.lastCall![0]).toMatchObject([{ subject: 'cloud', mood: 'cloudy' }]);
+      atlas.setFocus({ classes: ['park'], life: [] });
+      expect(cloud()).toBeUndefined();
+      atlas.setFocus(null);
+      expect(cloud()).toBeDefined();
+
+      atlas.setRelief();
+      draw(1600);
+      expect(atlas.getSurroundings().cloud).toBe(0);
+    });
+
+    it('takes no relief that was taken back while its clouds were on their way', async () => {
+      await open();
+      const coming = bring();
+      atlas.setRelief();
+      await coming;
+      draw(1200);
+      expect(atlas.canRainOnMountain()).toBe(false);
+    });
+
+    it('rains when it is asked to, and then the river rises, and goes down again', async () => {
+      const update = vi.spyOn(Wildlife.prototype, 'update');
+      await open();
+      const told: unknown[] = [];
+      atlas.on('mountainrainchange', (now) => told.push(now));
+      atlas.rainOnMountain();
+      draw(1000);
+      expect([atlas.getMountainRain(), atlas.canRainOnMountain()]).toEqual([null, false]);
+      await bring();
+      // It says so when it can.
+      expect(told).toEqual([null]);
+      expect(atlas.canRainOnMountain()).toBe(true);
+      let at = 2000;
+      const after = (seconds: number) => {
+        clock += seconds * 1000;
+        // So much at once is eased.
+        for (let i = 0; i < 4; i++) draw((at += 1100));
+        const { rush = 0 } = update.mock.lastCall![0];
+        const { river } = vi.mocked(glyphPass).mock.calls.at(-1)![11]!.year!;
+        return { ...atlas.getSurroundings().mountainRain, river, rush };
+      };
+      expect(after(1)).toMatchObject({ dark: 0, rain: 0, rise: 0, river: -1, rush: 0 });
+      atlas.rainOnMountain();
+      expect(after(1).river).toBe(-1);
+      expect(atlas.getMountainRain()).toBe('darkening');
+      // Another click changes nothing while it does.
+      atlas.rainOnMountain();
+      expect(after(34)).toMatchObject({ dark: 1, rain: 1, rise: 0, rush: 0 });
+      // As high in a dry month as in any other.
+      expect(after(90)).toMatchObject({ rise: 1, river: 2, rush: 1 });
+      expect(after(300)).toMatchObject({ dark: 0, rain: 0, rise: 0, river: -1, rush: 0 });
+      // Whoever is on the river rides it out, rather than be found anew on another one.
+      expect(new Set(update.mock.calls.map(([scene]) => scene.river))).toEqual(new Set([-1]));
+      expect(told).toEqual([null, 'darkening', 'raining', 'high', null]);
+
+      atlas.setReducedMotion(true);
+      atlas.rainOnMountain();
+      expect(after(40)).toMatchObject({ dark: 0, rain: 0 });
+      expect(atlas.canRainOnMountain()).toBe(false);
+    });
+
+    it('rains on no mountain while an event is on the river, which needs it as it is', async () => {
+      const schedule = { month: 9, weekday: 6, nth: 3, offset_days: 0, start: '12:00', duration_min: 240, timezone: 'Asia/Manila' } as const; // prettier-ignore
+      const boats: FluvialRoute = { id: 'boats', kind: 'fluvial', title: { en: 'Boats' }, status: 'draft', route: [[123.4, 13.6], [123.401, 13.6]], length_m: 100, schedule }; // prettier-ignore
+      await open({ processions: [boats] });
+      await bring();
+      let at = 2000;
+      const after = (seconds: number) => {
+        clock += seconds * 1000;
+        for (let i = 0; i < 4; i++) draw((at += 1100));
+        const { river } = vi.mocked(glyphPass).mock.calls.at(-1)![11]!.year!;
+        return [atlas.canRainOnMountain(), atlas.getMountainRain(), river];
+      };
+      atlas.rainOnMountain();
+      after(1);
+      expect(after(120)).toEqual([true, 'high', 2]);
+      const told: unknown[] = [];
+      atlas.on('mountainrainchange', (now) => told.push(now));
+      expect(atlas.playProcession('boats')).toBe(true);
+      expect(after(1)).toEqual([false, null, 0]);
+      atlas.rainOnMountain();
+      expect(after(20)).toEqual([false, null, 0]);
+      atlas.stopProcession();
+      // The rain that it cut short is not taken up again.
+      expect(after(1)).toEqual([true, null, -1]);
+      expect(told).toEqual([null, null]);
+    });
+
+    it('has a storm bring it too, for as long as it lasts', async () => {
+      await open({ life: { time: 15 * 60, wind: 'storm' } });
+      await bring();
+      draw(2000);
+      clock += 20 * 60 * 1000;
+      draw(4000);
+      expect(atlas.getMountainRain()).toBe('high');
+      expect(atlas.getSurroundings().mountainRain).toEqual({ dark: 1, rain: 1, rise: 1 });
+    });
+
+    it('rains on whoever is close up on the slopes, and after three clicks on a cloud', async () => {
+      await open();
+      await bring();
+      draw(2000);
+      const heard = vi.fn();
+      atlas.on('interact', heard);
+      for (let i = 0; i < 3; i++) input.intents!.tap(cloud(), 'mouse');
+      expect(heard.mock.calls.map(([of]) => (of as { rains?: boolean }).rains)).toEqual([
+        false,
+        false,
+        true,
+      ]);
+      draw(3100);
+      expect(atlas.getMountainRain()).toBe('darkening');
+      const weather = () => vi.mocked(glyphPass).mock.calls.at(-1)![11]!;
+      clock += 40_000;
+      draw(4200);
+      expect(weather()).toMatchObject({ rain: 0, wet: 0 });
+      atlas.setCamera({ zoom: 19 });
+      for (let i = 0; i < 40; i++) draw(5300 + i * 500);
+      expect(weather().rain).toBeGreaterThan(0.5);
+      expect(weather().wet).toBeGreaterThan(0.5);
+      // It stays there: whoever flies to the city finds it dry.
+      atlas.setCamera({ lng: 123.2 });
+      draw(26_000);
+      expect(weather()).toMatchObject({ rain: 0, wet: 0 });
+    });
+  });
+
   it('has the fog over the fields outlast the mist, in the same place for everyone', async () => {
     const months = Array.from({ length: 12 }, () => 0.8);
     let clock = Date.parse('2026-11-05T04:00:00Z');
@@ -776,6 +981,8 @@ describe('live motion preference', () => {
     const raining = at(30);
     expect(raining.rain).toBe(passing(start)!.rain);
     expect(raining.wet).toBeGreaterThan(0.3);
+    // Under the trees it is still dry.
+    expect(raining.under).toBeLessThan(raining.wet!);
     expect(atlas.isShowering()).toBe(true);
     expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, strike: undefined });
     const { gust } = atlas.getSurroundings();
@@ -922,6 +1129,8 @@ describe('live motion preference', () => {
       return step.mock.calls.at(-1)![5]!.thunder;
     };
     expect([0, strike!.thunder].map(thunder)).toEqual([undefined, strike!.id]);
+    // And the people of how wet the streets are, to speak of it.
+    expect(step.mock.calls.at(-1)![5]!.wetStreets).toBeGreaterThan(0);
     expect(flash()).toBe(lit);
     // A strike that never lit the map has none, whatever the map shows by the time it would come.
     const strikes = () => {
@@ -1684,7 +1893,7 @@ describe('live motion preference', () => {
   });
   describe('what answers a click on the ground', () => {
     const mood = { mood: 'wave', from: 0.1, to: 0.5 } as const;
-    const answers = async (kind: 'grass' | 'building') => {
+    const answers = async (kind: 'grass' | 'building', zoom = 20, sign?: true) => {
       vi.spyOn(TapCapture, 'captureTap').mockImplementation(
         (_point, tap, _frame, _reads, _attachment, _current, done) => {
           done(tap);
@@ -1700,10 +1909,12 @@ describe('live motion preference', () => {
         done({ kind, at, feature: null } as never, null),
       );
       vi.spyOn(TouchModule, 'react').mockImplementation(({ at }) => ({
-        touches: [{ at, seconds: 1, layer: 'over', key: 'it', bubble: mood }],
+        touches: [
+          { at, seconds: 1, layer: 'over', key: 'it', bubble: { ...mood, ...(sign && { sign }) } },
+        ],
         reply: kind === 'grass' ? { kind } : ({ kind: 'knock' } as never),
       }));
-      atlas.setCamera({ zoom: 20 });
+      atlas.setCamera({ zoom });
       draw(100);
       await vi.dynamicImportSettled();
       draw(400);
@@ -1724,6 +1935,15 @@ describe('live motion preference', () => {
       draw(950);
       expect(shown.mock.lastCall![0]).toEqual([]);
       expect(heard).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['has no bubble from farther out', undefined, 0],
+      ['has one there if it is a sign', true, 1],
+    ] as const)('%s', async (_name, sign, times) => {
+      const { shown } = await answers('building', SIGN_ZOOM, sign);
+      draw(600);
+      expect(shown).toHaveBeenCalledTimes(times);
     });
 
     it('waits on a lawn for what else may answer', async () => {
@@ -1991,8 +2211,8 @@ describe('live motion preference', () => {
       atlas.on('interact', heard);
       return heard;
     };
-    const run = (ms: number) => {
-      for (const end = at + ms; at < end;) draw((at += 40));
+    const run = (ms: number, frame = 40) => {
+      for (const end = at + ms; at < end;) draw((at += frame));
     };
     const past = () => {
       atlas.setHistory({ stops: [{ year: 1950 }, { year: 2026 }], mapFrom: 2016 } as never);
@@ -2000,7 +2220,8 @@ describe('live motion preference', () => {
     };
     const tap = (point = lamp) => input.intents!.tap(point, 'mouse');
     const drawn = () => vi.mocked(lightPass).mock.lastCall!;
-    const lit = () => drawn()[4].length;
+    /** Of the lamps: what arcs at a line that is down has none. */
+    const lit = () => drawn()[4].filter(({ headless }) => !headless).length;
 
     it('go off and on again at a click, and are heard', async () => {
       const heard = await night();
@@ -2134,6 +2355,41 @@ describe('live motion preference', () => {
       expect(lit()).toBe(1);
       expect(atlas.getSurroundings().dark).toBe(false);
       expect(heard).toHaveBeenCalledTimes(2);
+    });
+
+    it('lose their power to a storm, until whoever is sent has mended the line', async () => {
+      const calls: (RepairCall | undefined)[] = [];
+      let state: RepairReceipt['state'] = 'coming';
+      vi.spyOn(LineRepair.prototype, 'answer').mockImplementation(function (
+        this: LineRepair,
+        call,
+      ) {
+        calls.push(call);
+        this.receipt = call && { id: call.id, state: call.scout ? 'able' : state };
+      });
+      // No line comes down while lightning lights the map, so the day's clock has to go on as well.
+      const now = () => new Date(Date.UTC(2026, 11, 24, 14) + (at ?? 0));
+      const heard = await night({ now, life: { time: 1320, wind: 'storm' } });
+      const outages = () => heard.mock.calls.map(([what]) => what as Interaction).filter(({ kind }) => kind === 'outage'); // prettier-ignore
+      run(20_000, 100);
+      expect([outages(), lit()]).toEqual([[], 1]);
+      run(30_000, 100);
+      expect(outages()).toMatchObject([{ on: true, cause: 'storm' }]);
+      expect([lit(), atlas.getSurroundings().dark]).toEqual([0, true]);
+      // A click brings nothing back.
+      tap();
+      run(15_000, 100);
+      expect(lit()).toBe(0);
+      const call = calls.at(-1)!;
+      atlas.project([...call.at]).forEach((px, i) => expect(px).toBeCloseTo(lamp[i]!, 1));
+
+      state = 'done';
+      run(4000);
+      expect(outages()).toMatchObject([{ on: true }, { on: false, cause: 'storm' }]);
+      expect([lit(), atlas.getSurroundings().dark]).toEqual([1, false]);
+      expect(calls.at(-1)).toBeUndefined();
+      // First whether they could come, and then they are called.
+      expect([...new Set(calls)]).toEqual([undefined, { ...call, id: -1, scout: true }, call]);
     });
 
     it.each([
@@ -2777,6 +3033,27 @@ describe('live motion preference', () => {
       expect(shown()).toBeCloseTo(1, 1);
     });
 
+    it('have the street works be of the event’s own day while it plays, and not of a month', async () => {
+      await open(true);
+      const step = vi.spyOn(LifeWorld.prototype, 'step');
+      const told = () => {
+        const { today, ahead } = step.mock.lastCall![5]!;
+        return [today, ahead];
+      };
+      play(116, 200);
+      const [today, ahead] = told();
+      expect(ahead).toBe(30);
+      expect(atlas.playProcession('boats')).toBe(true);
+      play(216, 4000);
+      expect(told()[0]).toBeGreaterThan(today! + 60);
+      // Not for a moment is it so many days after the event.
+      const days = step.mock.calls.map((call) => call[5]!);
+      expect(days.filter((day) => day.today !== today && day.ahead)).toEqual([]);
+      atlas.stopProcession();
+      play(4016, 7000);
+      expect(told()).toEqual([today, ahead]);
+    });
+
     it('have the fields change halfway to the month', async () => {
       await open(true);
       const stage = () => vi.mocked(selectPass).mock.calls.at(-1)![11]?.stage;
@@ -2901,8 +3178,12 @@ describe('live motion preference', () => {
     expect(weather().sunAltitude).toBe(
       solarPosition(atCityMinutes(date, zone, 1380), 0, 0).altitude,
     );
-    expect(weather().windPreset).toBe('storm');
-    expect(weather().rain).toBe(1);
+    expect(weather()).toMatchObject({ windPreset: 'storm', storms: true, rain: 1 });
+    // It leaves its marks on today's streets alone.
+    atlas.setHistory({ stops: [{ year: 1950 }, { year: 2026 }], mapFrom: 2016 } as never);
+    atlas.setYear(1950);
+    for (let at = 1000; at <= 3000; at += 1000) draw(1000 * WETNESS.start + at);
+    expect(weather()).not.toHaveProperty('storms');
   });
   it('plays a sunset for each time it is picked, in which only the sun moves, and opens at its end', async () => {
     const step = vi.spyOn(LifeWorld.prototype, 'step');
@@ -4464,7 +4745,8 @@ describe('live motion preference', () => {
       ...vehicleBuffers(),
     });
     vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([
-      { kind: 'vehicle', vehicle: 'car', lng: 0, lat: 0, ahead: [0.01, 0], flap: 0 },
+      // This one is about to blink its headlights as well.
+      { kind: 'vehicle', vehicle: 'car', lng: 0, lat: 0, ahead: [0.01, 0], flap: 0, flash: 0 },
     ]);
     draw(100);
     expect(vi.mocked(lightPass).mock.calls.at(-1)![5]).toHaveLength(1);

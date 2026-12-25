@@ -16,6 +16,10 @@ export const SCENE_PROFILES: readonly DialogueProfile[] = [
   'procession-cheer',
   'companion',
   'peddler-call',
+  'heave',
+  'rescue',
+  'power',
+  'flood',
   'noticed',
 ];
 export const LOOK_ANCHORS: readonly DialogueAnchor[] = [
@@ -31,6 +35,10 @@ export const DIALOGUE_WEATHER = {
   rain: 0.5,
   heavyRain: 0.8,
   easing: 0.2,
+  /** With less than this it has stopped. */
+  over: 0.1,
+  /** How wet the streets are for anyone to talk about it, 0-1. */
+  wet: 0.4,
   breeze: 0.4,
   gust: 0.9,
   daylightStart: 360,
