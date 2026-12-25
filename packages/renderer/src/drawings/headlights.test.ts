@@ -149,7 +149,7 @@ it('asks for no program and no target without a beam', () => {
 
 it('passes on the colored light of the screens, for the one frame that has it', () => {
   const none = 'none' as unknown as WebGLTexture;
-  washed.by = 'wash' as unknown as WebGLTexture;
+  washed.by = 'wash';
   expect(beamUniforms(none)).toMatchObject({ u_wash: 'wash', u_washed: 1 });
   drawHeadlights(gl, programs, targets, frame([]));
   expect(beamUniforms(none)).toMatchObject({ u_wash: none, u_washed: 0 });

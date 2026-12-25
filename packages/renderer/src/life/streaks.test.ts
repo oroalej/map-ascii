@@ -67,9 +67,9 @@ it('has one for each color of a screen, side by side, the way it shines, and non
   const [red, blue] = [[1, 0, 0], [0, 0, 1]]; // prettier-ignore
   const screen = { at: [100, 100], way: [0, 1], width: 8, high: 9 } as const;
   const of = (columns: (typeof red)[] | undefined) =>
-    read(new Streaks(VIEW).look(VIEW).screens([{ ...screen, columns: columns as number[][] }]));
+    read(new Streaks(VIEW).look(VIEW).screens([{ ...screen, columns: columns }]));
   // Whoever looks at it from the south has its left in the west.
-  expect(of([red!, blue!])).toMatchObject([
+  expect(of([red, blue])).toMatchObject([
     { x: 92, y: 100, way: [0, 1], half: 8, color: red, length: STREAK.screen.length },
     { x: 108, y: 100, way: [0, 1], half: 8, color: blue },
   ]);
