@@ -10,6 +10,7 @@ import { showerUniforms } from '../life/cloudburst';
 import { glareNow } from '../life/roof-wet';
 import { optionalProgram } from '../optional-programs';
 import { roadPlace } from '../roads';
+import { facadeFragment, facadeVertex } from '../shaders/drawings/facades';
 import {
   Built,
   roofFragment,
@@ -20,8 +21,10 @@ import {
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { sunward } from '../sunlight';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { knownFacades } from './facades';
 import { nightAt } from './night';
 import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './furniture';
+import { tiltUniforms } from './tilt';
 
 /** The most m a character covers and still has a roof's own color. */
 const FARTHEST = 9;
@@ -160,7 +163,7 @@ export function airOf(daylight: number): [number, number, number] {
 
 /** Each class's color, and what of `Built` it is. */
 const looks = new WeakMap<ArrayLike<number>, Float32Array>();
-function looksOf(colors: ArrayLike<number>): Float32Array {
+export function looksOf(colors: ArrayLike<number>): Float32Array {
   let look = looks.get(colors);
   if (!look) {
     look = Float32Array.from({ length: MAX_CLASSES * 4 }, (_, i) =>
@@ -239,19 +242,43 @@ export const washingOut = ({ daylight, weather }: Pick<DrawingFrame, 'daylight' 
     clamp01((0.75 - (weather.wet ?? 0)) / 0.6),
   );
 
-const WALL_VERTEX = wallVertex(Object.keys(MARKS).length);
-const roofSource = () => roofFragment(KITS, THINGS.length);
-export const linkRoofs = (gl: GL, programs: Programs) =>
-  optionalProgram(gl, programs, 'ascii-roofs', fullscreenVertex, roofSource);
-export const linkWalls = (gl: GL, programs: Programs) =>
-  optionalProgram(gl, programs, 'ascii-walls', WALL_VERTEX, wallFragment);
+const marked = Object.keys(MARKS).length;
+const roofs = [false, true].map((tilted) => () => roofFragment(KITS, THINGS.length, tilted));
+const walls = [false, true].map((tilted) => () => wallFragment(tilted));
+const WALL_VERTEX = [false, true].map((tilted) => wallVertex(marked, tilted));
+/** Buildings that lean (tilt.ts) have programs of their own, which only a tilted map links. */
+const nameOf = (name: string, tilted: boolean) => (tilted ? `${name}-tilted` : name);
+const roofsOf = (gl: GL, programs: Programs, tilted: boolean) =>
+  optionalProgram(
+    gl,
+    programs,
+    nameOf('ascii-roofs', tilted),
+    fullscreenVertex,
+    roofs[Number(tilted)]!,
+  );
+const wallsOf = (gl: GL, programs: Programs, tilted: boolean) =>
+  optionalProgram(
+    gl,
+    programs,
+    nameOf('ascii-walls', tilted),
+    WALL_VERTEX[Number(tilted)]!,
+    walls[Number(tilted)]!,
+  );
+const facadesOf = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-facades', facadeVertex, facadeFragment);
+export const linkRoofs = (gl: GL, programs: Programs) => roofsOf(gl, programs, false);
+export const linkWalls = (gl: GL, programs: Programs) => wallsOf(gl, programs, false);
+export const linkTiltedRoofs = (gl: GL, programs: Programs) => roofsOf(gl, programs, true);
+export const linkTiltedWalls = (gl: GL, programs: Programs) => wallsOf(gl, programs, true);
+export const linkFacades = facadesOf;
 export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   const { view, grid, theme, box, metersPerPx } = frame;
   // From afar a house is a block of its roof's color, and from farther still a block is (ascii.ts).
   const far = isFar(view.camera);
   const across = box[0] * metersPerPx;
   if (across > FARTHEST) return;
-  const roof = linkRoofs(gl, programs);
+  const { shown } = frame;
+  const roof = roofsOf(gl, programs, !!shown);
   if (!roof) return;
   const { daylight, weather } = frame;
   const { rain, wet = 0, cloudCover = 0 } = weather;
@@ -264,7 +291,9 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_glyphs: targets.glyphTex,
     u_stamps: sheetOf(gl, programs),
     u_look: looksOf(theme.map.tables.colors),
+    ...(shown && tiltUniforms(targets, frame)),
     u_roofs: theme.uniforms.roofs,
+    u_awnings: theme.uniforms.awnings,
     u_sun: sunward(frame.sun),
     u_air: airOf(frame.daylight),
     u_night: nightAt(frame.daylight),
@@ -274,15 +303,19 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_cut: frame.cut,
     u_homes: frame.homes?.texture(gl, programs) ?? nobodyOf(gl, programs),
   };
+  /** And of the lamps in the rooms. */
+  const rooms = {
+    u_lit: litWindows(frame.weather.windowShare),
+    u_spell: frame.weather.windowSpell ?? 0,
+    u_lamps: shared.u_night * (1 - ramp(characterMeters(view.camera), LAMPS)),
+  };
   gl.useProgram(roof.program);
   setChangedUniforms(
     roof,
     {
       ...shared,
-      u_lit: litWindows(frame.weather.windowShare),
+      ...rooms,
       u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
-      u_spell: frame.weather.windowSpell ?? 0,
-      u_lamps: shared.u_night * (1 - ramp(characterMeters(view.camera), LAMPS)),
       u_washing: washingOut(frame),
       u_far: far,
       u_rain: rain,
@@ -294,13 +327,35 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   );
   gl.bindVertexArray(programs.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  const wall = !far && linkWalls(gl, programs);
+  const wall = !far && wallsOf(gl, programs, !!shown);
   if (!wall) return gl.bindVertexArray(null);
 
+  /** The buildings' records of a tile, once each is in its place. */
+  const facade = shown && facadesOf(gl, programs);
+  if (facade) {
+    gl.useProgram(facade.program);
+    setChangedUniforms(
+      facade,
+      {
+        ...shared,
+        ...rooms,
+        u_slots: frame.slots,
+        u_known: knownFacades(frame.facades ?? [], frame.indexOf ?? (() => 0)),
+      },
+      programs.fullUniforms,
+    );
+    for (const { tile, mesh } of frame.layers.tiles) {
+      if (!mesh.walls?.count) continue;
+      const u_place = roadPlace(frame.placement.tileMatrix(tile), targets, view, grid);
+      setChangedUniforms(facade, { u_place }, programs.fullUniforms);
+      gl.bindVertexArray(mesh.walls.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mesh.walls.count);
+    }
+  }
   gl.useProgram(wall.program);
   setChangedUniforms(
     wall,
-    { ...shared, u_slots: frame.slots, u_sizes: sizes, u_awnings: theme.uniforms.awnings },
+    { ...shared, u_slots: frame.slots, u_sizes: sizes },
     programs.fullUniforms,
   );
   // The domes, then the walls round them, then what stands at the buildings' middles.

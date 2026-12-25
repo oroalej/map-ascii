@@ -8,6 +8,10 @@ const dockerDir = fileURLToPath(new URL('../../docker/', import.meta.url));
 const available = (command: string, args: string[]) =>
   spawnSync(command, args, { stdio: 'ignore' }).status === 0;
 
+/** Whether a tool is on PATH. tile-join has no `--version`: it fails, but it runs. */
+const installed = (command: string) =>
+  spawnSync(command, ['--version'], { stdio: 'ignore' }).error === undefined;
+
 function run(command: string, args: string[]) {
   const result = spawnSync(command, args, { stdio: 'inherit' });
   if (result.error) throw result.error;
@@ -25,7 +29,7 @@ export function tippecanoe(input: string, output: string, args: string[], second
   if (dirname(output) !== workDir || (second && dirname(second) !== workDir))
     throw new Error('tippecanoe input and output must share a folder');
 
-  if (available(tool, ['--version'])) {
+  if (installed(tool)) {
     run(
       tool,
       args.map((a) =>

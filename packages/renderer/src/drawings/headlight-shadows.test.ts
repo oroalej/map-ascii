@@ -5,7 +5,7 @@ import type { Programs } from '../gpu-context';
 import { SHADE } from '../life/headlight-shadows';
 import { optionalProgram } from '../optional-programs';
 import { headlightShadeFragment, headlightShadeVertex, shadedFragment } from '../shaders/drawings/headlight-shadows'; // prettier-ignore
-import type { DrawingFrame } from './frame';
+import { OFF_GROUND, type DrawingFrame } from './frame';
 import { drawHeadlightShadows, headlightShade, packHeadlightShadows, STRIDE } from './headlight-shadows'; // prettier-ignore
 import * as headlights from './headlights';
 
@@ -109,7 +109,7 @@ it('draws all of them in one go, keeps off crowns and what stands, and leaves th
   drawHeadlightShadows(gl, programs, targets, frame());
   expect(spies.draw).toHaveBeenCalledExactlyOnceWith('TRIANGLE_STRIP', 0, 4, 2);
   expect(spies.full).toHaveBeenCalledOnce();
-  expect(spies.stencil).toHaveBeenCalledExactlyOnceWith('EQUAL', 0, 3);
+  expect(spies.stencil).toHaveBeenCalledExactlyOnceWith('EQUAL', 0, OFF_GROUND);
   expect(spies.bind).toHaveBeenLastCalledWith('FRAMEBUFFER', 'picks');
 });
 

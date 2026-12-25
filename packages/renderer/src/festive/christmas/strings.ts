@@ -131,7 +131,7 @@ export function round(
         y + (dy * i) / count,
         BULB[bright]!,
         RUNS[make]![which & 3]![bright]!,
-        On.lit,
+        On.lit | On.any,
       );
       if (k % each === 2) shine(stage, x + (dx * i) / count, y + (dy * i) / count, 3.5 + wide / 2, MAKES[make]![which & 3]!, (0.5 + 0.4 * shows) * night); // prettier-ignore
     }

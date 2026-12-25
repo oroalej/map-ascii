@@ -133,7 +133,7 @@ export class Festive {
   compose(view: StageView): boolean {
     const { frame, stage } = this;
     if (!frame) return false;
-    const { cols, rows, wide, tall, base, project } = view;
+    const { cols, rows, wide, tall, base, project, tilt } = view;
     const [west, , , north] = frame.bounds;
     const turn = Math.floor(frame.time * FESTIVE.rate);
     const drawn = [
@@ -143,6 +143,7 @@ export class Festive {
       tall,
       ...base,
       ...project(west, north),
+      tilt?.each,
       turn,
       Math.floor(frame.minutes),
     ].join();

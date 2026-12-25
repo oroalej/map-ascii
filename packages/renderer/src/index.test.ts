@@ -80,7 +80,7 @@ vi.mock('./pacing', async (load) => ({
   watchVisibility: () => ({ watched: () => true, detach() {} }),
 }));
 vi.mock('./readback', () => ({
-  MAX_PENDING_READS: 8,
+  MAX_PENDING_READS: 9,
   Readback: class {
     size = 0;
     poll() {}

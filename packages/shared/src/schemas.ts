@@ -28,6 +28,7 @@ import {
   MOST_TREE_SPECIES,
   TREE_LOOKS,
 } from './climate';
+import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
 import {
   DEFAULT_RHYTHM,
   FLYWAY_SPECIES,
@@ -1485,6 +1486,25 @@ const share = z.number().min(0).max(1);
 const monthly = (value = share) => z.array(value).length(12);
 const dye = z.string().regex(/^#[0-9a-f]{6}$/i, 'expected a color as #rrggbb');
 
+/** What a building's walls look like, for one that somebody described (facades.ts). */
+export const Facade = z.strictObject({
+  building: OsmAreaId,
+  /** Whose walls they are, for whoever reads the pack. */
+  name: z.string().min(1),
+  color: dye.optional(),
+  trim: dye.optional(),
+  material: z.enum(FACADE_MATERIALS).optional(),
+  style: z.enum(FACADE_STYLES).optional(),
+  storeys: z.int().min(1).max(60).optional(),
+  sign: z
+    .string()
+    .regex(/^[A-Z]+( [A-Z]+)*$/, 'expected words in capitals')
+    .max(FACADE_SIGN)
+    .optional(),
+  /** Who says so, or shows it. */
+  source: Source,
+});
+
 const TreeSpeciesSchema = z
   .strictObject({
     name: z.string().min(1),
@@ -2768,6 +2788,41 @@ export const City = z
         source: z.string().trim().min(1),
       })
       .optional(),
+    /**
+     * Give buildings whose height nobody mapped the one Google's Open Buildings 2.5D Temporal
+     * measured from satellite pictures. Without it, they have their class's default.
+     */
+    building_heights: z
+      .strictObject({
+        /** The year's picture to read. */
+        year: z.int().min(2016).max(2023),
+        /** Buildings whose height in OSM is plainly mistyped: the picture's replaces it. */
+        mistyped: z.array(OsmId).default([]),
+        /**
+         * Buildings that the picture reads wrong: they keep their mapped storeys, or else get the
+         * usual height of others like them.
+         */
+        misread: z
+          .array(z.union([OsmId, z.string().regex(/^open:[0-9a-f]{12}$/, 'expected open:<id>')]))
+          .default([]),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
+    /**
+     * Fill in the trees and woods that OSM and the pack lack from Meta and WRI's canopy height map.
+     * Without it, the city shows mapped and curated trees only.
+     */
+    canopy: z
+      .strictObject({
+        /** Leave out whatever is lower: shrubs, crops, and the map's own noise. */
+        min_height_m: z.number().min(2).max(20),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
     region: z.union([
       z.strictObject({
         name: z.string().min(1),
@@ -2821,6 +2876,14 @@ export const City = z
     traffic: Traffic.optional(),
     /** The winds by season (default: a breeze from the east all year). */
     climate: Climate.optional(),
+    /** The walls of buildings somebody described, for the tilted map (facades.ts). */
+    facades: z
+      .array(Facade)
+      .max(MOST_FACADES)
+      .refine((all) => new Set(all.map((one) => one.building)).size === all.length, {
+        message: 'duplicate building',
+      })
+      .optional(),
     /**
      * The city's time zone: the clock its daily rhythm, fixed times of day, and seasons follow
      * (default: the sun's time at the city's longitude).

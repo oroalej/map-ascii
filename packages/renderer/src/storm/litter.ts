@@ -106,7 +106,7 @@ type Piece = LiveTouch & {
   /** Its own, 0-1: how fast it is, which way round a house, and where in its turns. */
   own: number;
   /** Above the roofs. */
-  high: boolean;
+  aloft: boolean;
   /** Since when it has lain there, and until when, s; it flies as long as there is none. */
   lain: number | undefined;
   lies: number;
@@ -249,7 +249,7 @@ export class Litter implements Sight {
       ...{ x, y, vx: 0, vy: 0, kind },
       color: pick(KINDS[kind].colors, this.dice(4)),
       own: this.dice(5),
-      high: from === 'crown' && this.dice(6) < 0.5,
+      aloft: from === 'crown' && this.dice(6) < 0.5,
       lain: undefined,
       lies: between(LITTER.lies, this.dice(7)),
       caught: false,
@@ -287,7 +287,7 @@ export class Litter implements Sight {
       if (eddy.left && this.time >= eddy.next) {
         eddy.next += EDDY.joins;
         const piece = this.piece(eddy.x, eddy.y, eddy.left-- % 3 ? 'crown' : 'street');
-        this.pieces.push(Object.assign(piece, { eddy, high: false }));
+        this.pieces.push(Object.assign(piece, { eddy, aloft: false }));
       }
       return this.time < eddy.until;
     });
@@ -342,7 +342,7 @@ export class Litter implements Sight {
       Math.sin(2 * Math.PI * between(often, (piece.own * 13) % 1) * piece.age + 40 * piece.own);
     let share = Math.min(1, takes * dt);
     let [wx, wy] = calm ? [0, 0] : [dir[0] * speed - dir[1] * sway, dir[1] * speed + dir[0] * sway];
-    if (!piece.high && !roof && !calm) {
+    if (!piece.aloft && !roof && !calm) {
       const way = Math.atan2(wy, wx);
       const blocked = (turn: number, ahead: number) =>
         kindAt(piece.x + ahead * Math.cos(way + turn), piece.y + ahead * Math.sin(way + turn)) ===
@@ -351,7 +351,7 @@ export class Litter implements Sight {
         // It keeps to one side of it.
         const side = piece.own < 0.5 ? 1 : -1;
         const turn = round.find((turn) => !blocked(side * turn, sees / 2));
-        if (turn === undefined || (piece.own * 7) % 1 < climbs) piece.high = true;
+        if (turn === undefined || (piece.own * 7) % 1 < climbs) piece.aloft = true;
         else {
           [wx, wy] = [speed * Math.cos(way + side * turn), speed * Math.sin(way + side * turn)];
           share = Math.min(1, turns * dt);
@@ -366,7 +366,7 @@ export class Litter implements Sight {
     piece.turned += (Math.hypot(piece.vx, piece.vy) * dt) / LITTER.over;
     if (calm && Math.hypot(piece.vx, piece.vy) < 0.7) {
       piece.lain = piece.age;
-      piece.high = false;
+      piece.aloft = false;
       const on = kindAt(piece.x, piece.y);
       // What comes down on the water is soon gone with it, and in a crown among its leaves.
       piece.caught = on === 'crown';

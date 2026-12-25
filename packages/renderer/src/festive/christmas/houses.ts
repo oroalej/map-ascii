@@ -38,6 +38,8 @@ type Houses = {
   count: number;
   of: Float32Array;
   places: LngLat[];
+  /** How high each is, m. */
+  heights: Float32Array;
   /** Where the corners of each begin, and those: tile units. */
   starts: Uint32Array;
   coords: Float32Array;
@@ -53,10 +55,11 @@ export function housesOf({ tile, life }: LifeTile): Houses {
   const of: number[] = [],
     starts: number[] = [0],
     coords: number[] = [],
-    places: LngLat[] = [];
+    places: LngLat[] = [],
+    heights: number[] = [];
   const roofs = life.roofs;
   for (let i = 0; i < (roofs?.items.length ?? 0); i++) {
-    const { anchor } = roofs!.items[i]!;
+    const { anchor, height = 0 } = roofs!.items[i]!;
     // One at the edge is in the next tile too.
     if (anchor.x < 0 || anchor.y < 0 || anchor.x >= EXTENT || anchor.y >= EXTENT) continue;
     const dice = sample(Math.round((tile.x * EXTENT + anchor.x) * world) & 0xffff, Math.round((tile.y * EXTENT + anchor.y) * world) & 0xffff, 11); // prettier-ignore
@@ -72,12 +75,14 @@ export function housesOf({ tile, life }: LifeTile): Houses {
     for (let v = from; v < to; v++) coords.push(roofs!.coords[v * 2]!, roofs!.coords[v * 2 + 1]!);
     of.push(anchor.x, anchor.y, (long * per) / 2, dice, Math.floor(dice * 0xffff));
     places.push(tileToLngLat(tile, anchor));
+    heights.push(height);
     starts.push(coords.length / 2);
   }
   houses = {
     count: of.length / EACH,
     of: Float32Array.from(of),
     places,
+    heights: Float32Array.from(heights),
     starts: Uint32Array.from(starts),
     coords: Float32Array.from(coords),
   };
@@ -94,7 +99,7 @@ export function houses(
   const share = shareAt(stage.wide);
   const path: number[] = [];
   for (const tile of tiles) {
-    const { count, of, places, starts, coords } = housesOf(tile);
+    const { count, of, places, heights, starts, coords } = housesOf(tile);
     const onto = ontoStage(stage, tile);
     for (let i = 0; i < count; i++) {
       const at = i * EACH;
@@ -105,7 +110,7 @@ export function houses(
       if (failed(of[at + 4]!, gale, 0.5) || dark(places[i]!)) continue;
       path.length = 0;
       for (let v = starts[i]!; v < starts[i + 1]!; v++)
-        path.push(onto.x + coords[v * 2]! * onto.by, onto.y + coords[v * 2 + 1]! * onto.down);
+        path.push(...stage.roofAt(onto.x + coords[v * 2]! * onto.by, onto.y + coords[v * 2 + 1]! * onto.down, heights[i])); // prettier-ignore
       round(stage, path, of[at + 4]!, shows(x, y), night);
     }
   }

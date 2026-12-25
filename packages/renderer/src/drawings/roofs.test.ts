@@ -8,6 +8,7 @@ import { LETTERS } from '../shaders/ascii';
 import { Built, roofFragment, wallFragment } from '../shaders/drawings/roofs';
 import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
+import { knownFacades } from './facades';
 import type { DrawingFrame } from './frame';
 import { SHEET, stampSheet } from './furniture';
 import {
@@ -28,13 +29,14 @@ vi.mock('../gpu', async (load) => ({
   createTexture: () => 'texture',
 }));
 
+const useProgram = vi.fn();
 const drawArrays = vi.fn();
 const drawArraysInstanced = vi.fn();
 const gl = {
   TRIANGLES: 'triangles',
   TRIANGLE_STRIP: 'strip',
   POINTS: 'points',
-  useProgram: vi.fn(),
+  useProgram,
   bindVertexArray: vi.fn(),
   drawArrays,
   drawArraysInstanced,
@@ -126,6 +128,48 @@ it('swings the washing in the wind and leaves the line it hangs from, with the c
   expect(bare!.slice(1).join('').trim()).toBe('');
   const hems = blown.map((rows) => rows[2]!.search(/\S/) - still![2]!.search(/\S/));
   expect(hems).toEqual([1, 1, -1, -1]);
+});
+
+it('draws with the programs that lean where a frame shows what does, and the others elsewhere', () => {
+  const tilt = { middle: [400, 390], each: 0.01 } as const;
+  const linked = programs([...BOTH, 'ascii-roofs-tilted', 'ascii-walls-tilted']);
+  const drawn = (over: object) => {
+    vi.clearAllMocks();
+    drawRoofs(gl, linked, targets, { ...frame(20, 0.5), ...over });
+    const { u_tilt } = vi.mocked(setChangedUniforms).mock.calls[0]![1];
+    return [useProgram.mock.calls.flat(), u_tilt];
+  };
+  expect(drawn({})).toEqual([BOTH, undefined]);
+  // Not yet: something it takes has still to link (drawings.ts).
+  expect(drawn({ tilt })).toEqual([BOTH, undefined]);
+  expect(drawn({ tilt, shown: 'shown' })).toEqual([
+    ['ascii-roofs-tilted', 'ascii-walls-tilted'],
+    [400, 390, 0.01],
+  ]);
+});
+
+it('leaves the programs of a flat map without a trace of the tilt', () => {
+  const flat = [roofFragment(KITS, 10), wallFragment()];
+  for (const name of ['u_shown', 'u_tilt', 'plainWall', 'BAYS'])
+    for (const program of flat) expect(program).not.toContain(name);
+  expect(roofFragment(KITS, 10, true)).toContain('plainWall');
+});
+
+it('draws the walls that lean into view tile by tile, over the roofs and under their edges', () => {
+  const tilt = { middle: [400, 390], each: 0.01 } as const;
+  const names = ['ascii-roofs-tilted', 'ascii-facades', 'ascii-walls-tilted'];
+  const facades = [{ building: 'osm:way/7', sign: 'MART' }];
+  const drawn = (over: object) => {
+    vi.clearAllMocks();
+    drawRoofs(gl, programs([...BOTH, ...names]), targets, { ...frame(20, 0.5), ...over });
+    return useProgram.mock.calls.flat() as unknown[];
+  };
+  expect(drawn({ tilt })).toEqual(BOTH);
+  expect(drawn({ tilt, shown: 'shown', facades, indexOf: () => 5 })).toEqual(names);
+  // A roof's record or a wall's; only one of the tiles has any.
+  expect(drawArraysInstanced).toHaveBeenCalledWith('strip', 0, 4, 7);
+  const known = vi.mocked(setChangedUniforms).mock.calls.map(([, { u_known }]) => u_known);
+  expect(known.filter(Boolean)).toEqual([knownFacades(facades, () => 5)]);
 });
 
 it('takes the washing in for the night and with the first drops, and out again as it dries', () => {
@@ -245,7 +289,7 @@ it('leaves the moon to the shaders, which keep it out of the lamps, in the windo
   expect(full.u_air).toEqual(dark.u_air);
   // The moon is in the air, but where a street's lamp or a floodlight is brighter; a lamp has none.
   const roof = roofFragment(KITS, 10);
-  for (const source of [roof, wallFragment])
+  for (const source of [roof, wallFragment(), roofFragment(KITS, 10, true), wallFragment(true)])
     expect(source).toContain('air = moonlit(u_air, lightOf(seen.rgb));');
   expect(roof).toContain('ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) :');
 });
@@ -333,7 +377,7 @@ it('looks the homes up in their texture, or in one that knows of none', () => {
   const homes = { texture: () => 'homes' } as unknown as DrawingFrame['homes'];
   expect(given(homes)).toEqual(['homes', 'homes']);
   // Without power there is no light under the eaves, only candles behind the windows.
-  expect(wallFragment).toContain('u_cut ? texelFetch(u_light');
+  expect(wallFragment()).toContain('u_cut ? texelFetch(u_light');
 });
 
 it('draws the roofs, then domes, walls and marks of each tile that has them', () => {

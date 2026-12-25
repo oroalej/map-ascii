@@ -15,6 +15,9 @@ import { skyNoiseGlsl } from '../../life/sky';
 import { drawingGlsl, letter, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { Marked } from '../../drawings/frame';
+import { TILT } from '../../tilt';
+import { leaningGlsl, Shown, SHOWN, tiltGlsl } from '../tilt';
+import { CROWN } from './tilt';
 
 /** What stands how high: by its own record, a roof and a crown by where in it, and a wood by a guess. */
 export const Tall = { ground: 0, roof: 1, slab: 2, crown: 3, wood: 4 } as const;
@@ -79,7 +82,7 @@ uniform float u_altitude;
 uniform float u_across;        // m of ground a character covers
 uniform int u_part;            // what is drawn here: a tree's leaves, what stands in the street, or neither
 ${cellHashGlsl}
-${skyNoiseGlsl}
+${skyNoiseGlsl}${tiltGlsl}${leaningGlsl}
 const vec2 SUBS = vec2(${SUB.cols}.0, ${SUB.rows}.0);
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
 float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(place); }
@@ -114,6 +117,23 @@ uint crownIn(ivec2 sub) {
 int fuller(int glyph, float dice) {
 ${FULLER.map(([from, to, share]) => `  if (glyph == ${letter(from)}) return dice < ${share.toFixed(2)} ? ${letter(to)} : glyph;`).join('\n')}
   return glyph;
+}
+
+// How high on a building it is, m, that counts as so high: turned round from \`raisedOf\`.
+float heightOf(float raised) {
+  float b = ${float(TILT.relief * TILT.walls[1] + TILT.walls[0])} - raised;
+  return (sqrt(b * b + ${float(4 * TILT.relief * TILT.walls[1])} * raised) - b) / ${float(2 * TILT.relief)};
+}
+// Where the tree stands whose leaves are seen here, by how far one of its height leans; none is known of a wood.
+vec2 trunkward(vec2 mid) {
+  vec2 at = mid - vec2(riseAt(mid, raisedTree(${float(WAY.wood * CROWN)}))) * u_box;
+  for (float high = 18.0; high > 2.0; high *= 0.76) {
+    vec2 on = mid - vec2(riseAt(mid, raisedTree(high * ${CROWN}))) * u_box;
+    if (crownIn(subOf(on)) == 0u) continue;
+    on = mid - vec2(riseAt(mid, raisedTree(texelFetch(u_allAttr, subOf(on), 0).r * ${float(255 * CROWN)}))) * u_box;
+    if (crownIn(subOf(on)) != 0u) return on;
+  }
+  return at;
 }
 
 // How far m toward the sun are, canvas px, and which way.
@@ -154,7 +174,18 @@ void main() {
   int code = int(pick.a * 255.0 + 0.5), drawn = code & 128, glyph = code - drawn;
   // A firework's sparks shine by themselves.
   if (sparked(sceneAt(mid, 1.0)) || (glyph == ' ' && drawn > 0)) discard;
-  ivec2 here = site(), sub = subOf(mid);
+  ivec2 here = site();
+  Seen lean = Seen(ivec2(0), 0.0, ${Shown.ground}, 0, false);
+  if (u_tilt.z > 0.0 && u_part == ${Marked.trees}) {
+    vec2 at = trunkward(mid);
+    here -= ivec2(round((mid - at) / u_box));
+    mid = at;
+  } else if (u_tilt.z > 0.0 && u_part == 0) {
+    lean = seenIn(ivec2(gl_FragCoord.xy));
+    here -= lean.by;
+    mid -= vec2(lean.by) * u_box;
+  }
+  ivec2 sub = subOf(mid);
   uint hash = cellHash(here + ivec2(57, 911));
   float die = float(hash & 255u) / 255.0, peak = peakOf(pick.rgb);
   vec4 what = texelFetch(u_baseClass, sub, 0);
@@ -183,10 +214,14 @@ void main() {
     own = max(topAt(sub), leaf.r * 255.0 * (0.62 + 1.4 * deep * (1.0 - deep)));
     bough = float(int(leaf.a * 255.0 + 0.5) & 3) - 1.2;
   } else if (u_part == ${Marked.stands}) own += ${float(WAY.stands)};
-  else if (drawn > 0) {
+  else if (lean.what == ${Shown.wall}) {
+    // One that is seen from the side has it as high as it is there.
+    wall = true;
+    own = heightOf(lean.raised);
+  } else if (drawn > 0) {
     // A wall is drawn beside its roof, the higher the more rows of it (drawings/roofs.ts).
     float along = length(u_box) / u_perMeter;
-    for (int i = 1; i < 4 && !wall; i++) {
+    for (int i = 1; i < 4 && !wall && u_tilt.z <= 0.0; i++) {
       float over = baseAt(mid - u_box * float(i)) - own, rows = max(floor(over * 0.16 / along + 0.5), 1.0);
       wall = over > (own > 0.0 ? 1.6 : 0.6) && float(i) <= rows;
       if (wall) own += over * (1.0 - (float(i) - 0.4) / rows);
@@ -206,11 +241,19 @@ void main() {
     // A slope is the brighter the more it faces the sun.
     float slope = tall == ${Tall.ground} || wall ? 0.0 : own - baseAt(mid + way * 0.8);
     facing = 0.45 + clamp(1.4 * slope, -0.45, 0.55) + (wall ? 0.35 : 0.0);
+    if (lean.what == ${Shown.wall}) {
+      float turn = float(lean.turn) * ${float(360 / SHOWN.turns)};
+      facing = 0.35 + 0.75 * dot(vec2(cos(radians(turn)), sin(radians(turn))), u_toSun);
+      // A slanted sun only brushes a wall that is turned from it.
+      lit = lit && facing > 0.3 + 0.1 * die;
+    }
   }
   facing = clamp(facing, 0.0, 1.0);
 
   // What a lamp lights stays as bright as ever, and so does a window with a lamp behind it.
   bool pane = wall && glyph == '"';
+  // On a wall that leans such a window is a block, and as bright as the signs are by dusk.
+  if (lean.what == ${Shown.wall} && glyph != '"') pane = u_lamps > 0.0 && peak > 0.85;
   float pool = textureLod(u_light, (mid + u_shift) / u_cell / vec2(textureSize(u_light, 0)), 0.0).r * u_lamps;
   float keeps = pane && peak > 0.45 ? 1.0 : lit ? 0.0 : smoothstep(0.08, 0.4, pool);
   vec3 hue = pick.rgb / max(peak, 0.01), ink;

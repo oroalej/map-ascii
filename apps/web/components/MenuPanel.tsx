@@ -1,6 +1,6 @@
 'use client';
 
-import type { RainChoice, WindChoice } from '@atlas/renderer';
+import type { RainChoice, TiltChoice, WindChoice } from '@atlas/renderer';
 import {
   FLASHLIGHT_ZOOM,
   seasonalWind,
@@ -28,6 +28,7 @@ import {
 import { useMenuStore } from '@/state/menu';
 import { QUALITY_CHOICES, useQualityStore } from '@/state/quality';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
+import { chooseTilt, TILT_CHOICES, useTiltStore } from '@/state/tilt';
 import { useMoment, usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
@@ -212,6 +213,22 @@ function QualityControl() {
   );
 }
 
+function TiltControl() {
+  const choice = useTiltStore((s) => s.choice);
+  return (
+    <Choices
+      label="Tilt"
+      title="Buildings and tall trees lean away from the middle of the screen, from close up"
+      value={String(choice)}
+      options={TILT_CHOICES.map((value) => ({
+        value: String(value),
+        label: value ? `${value}%` : 'Off',
+      }))}
+      onChoose={(next) => chooseTilt(Number(next) as TiltChoice)}
+    />
+  );
+}
+
 /** Whether it is dark on the map. */
 function useDark() {
   const atlas = useAtlasInstance((s) => s.atlas);
@@ -351,6 +368,7 @@ export function MenuPanel({
       <LifeControls dialogue={dialogue} />
       <MenuSection title="Map">
         <QualityControl />
+        <TiltControl />
         <MapToggles />
       </MenuSection>
     </div>

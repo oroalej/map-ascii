@@ -7,6 +7,7 @@ import { Stuff, STUFFS } from './characters';
 import { classId, MAX_CLASSES } from './classes';
 import { cloudUniforms } from './drawings/clouds';
 import { drawingUniforms, Marked, type DrawingFrame } from './drawings/frame';
+import { tiltUniforms } from './drawings/tilt';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { optionalProgram } from './optional-programs';
@@ -45,8 +46,19 @@ export function stageView({
   slots,
   base,
   metersPerPx,
+  tilt,
+  shown,
 }: DrawingFrame): StageView {
   return {
+    // Until it is known what each character shows, nothing leans (drawings/tilt.ts).
+    tilt: shown &&
+      tilt && {
+        each: tilt.each,
+        middle: [
+          (tilt.middle[0] + offset[0]!) * metersPerPx,
+          (tilt.middle[1] + offset[1]!) * metersPerPx,
+        ],
+      },
     cols: slots[0],
     rows: slots[1],
     wide: box[0] * metersPerPx,
@@ -117,6 +129,7 @@ export function layStage(
       {
         ...drawingUniforms(targets, frame),
         ...cloudUniforms(frame),
+        ...tiltUniforms(targets, frame),
         u_marks: marks,
         u_rules: rules,
         u_hearts: hearts,

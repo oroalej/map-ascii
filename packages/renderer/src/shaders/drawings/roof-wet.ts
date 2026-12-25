@@ -7,7 +7,7 @@ import { showerGlsl } from '../../life/cloudburst';
 import { ROOF_WET, roofFilmGlsl } from '../../life/roof-wet';
 import { float } from '../float';
 
-/** Needs `drawingGlsl`, `cellHashGlsl`, `skyNoiseGlsl`, `air`, and the `glyph` and `ink` to change. */
+/** Needs `drawingGlsl`, `cellHashGlsl`, `skyNoiseGlsl`, `air`, `slot`, and the `glyph` and `ink` to change. */
 export const roofWetGlsl = /* glsl */ `
 ${showerGlsl}${roofFilmGlsl}
 uniform float u_rain;
@@ -24,7 +24,7 @@ float poolAt(vec2 at) { return textureLod(u_light, (at + u_shift) / u_cell / vec
 void wetRoof(vec2 mid, vec2 meters, vec4 seen) {
   float raining = max(u_rain, showerAt(mid)), wet = max(u_wet, soakedAt(mid));
   if (wet <= 0.001) return;
-  ivec2 at = site();
+  ivec2 at = (u_base + slot) & 4095;
   uint die = cellHash(at + ivec2(409, 127));
   float hollow = smoothstep(0.15, 0.85, skyNoise(meters, 2730, 97u));
   float film = roofFilm(roofKeeps(hollow, open_.x, open_.y, open_.z), wet, raining, float(die & 255u) / 256.0);

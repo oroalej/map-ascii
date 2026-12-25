@@ -15,7 +15,7 @@ import { headlightShadeFragment, headlightShadeVertex, shadedFragment } from '..
 import { fullscreenVertex } from '../shaders/fullscreen';
 import type { TileId } from '../tiles';
 import { coverUniforms } from './cover';
-import { drawingUniforms, Marked, type Drawing, type DrawingFrame } from './frame';
+import { drawingUniforms, OFF_GROUND, type Drawing, type DrawingFrame } from './frame';
 import { headlightsNow, MOST, type Lamps } from './headlights';
 
 /** From how large a character is, m, they go, to where they would be specks. */
@@ -128,7 +128,7 @@ export const drawHeadlightShadows: Drawing = (gl, programs, targets, frame) => {
   gl.bindVertexArray(programs.emptyVao);
   // The crowns are over them, and what stands in the street stays as it is.
   gl.enable(gl.STENCIL_TEST);
-  gl.stencilFunc(gl.EQUAL, 0, Marked.trees | Marked.stands);
+  gl.stencilFunc(gl.EQUAL, 0, OFF_GROUND);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.disable(gl.STENCIL_TEST);

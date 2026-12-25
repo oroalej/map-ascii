@@ -26,6 +26,7 @@ import { useQualityStore } from '@/state/quality';
 import { useSoundStore } from '@/state/sound';
 import { useSpeechStore } from '@/state/speech';
 import { initialAtlasState, useAtlasInstance, useAtlasStore } from '@/state/store';
+import { useTiltStore } from '@/state/tilt';
 import { timelineControls, useTimelineStore } from '@/state/timeline';
 import { useTourStore } from '@/state/tour';
 import { useUiStore } from '@/state/ui';
@@ -230,6 +231,7 @@ beforeEach(() => {
     month: undefined,
   });
   useQualityStore.setState({ choice: 'auto' });
+  useTiltStore.setState({ choice: 0 });
   useSoundStore.setState({ enabled: false });
   useSpeechStore.setState({ enabled: true, translation: null });
   useEmojiStore.setState({ enabled: true });
@@ -328,13 +330,15 @@ it('switches the flashlight with F too, open or closed, where a mouse can carry 
   expect(lit()).toBe(true);
 });
 
-it('sets the time, wind, month, season and quality in one click, and flips each toggle', async () => {
+it('sets the time, wind, month, season, quality and tilt in one click, and flips each toggle', async () => {
   await mount(DESKTOP);
   act(() => radio('Time', '12:00').click());
   act(() => radio('Wind', 'Storm').click());
   act(() => radio('Month', 'Apr').click());
   act(() => radio('Season', 'Winter').click());
   act(() => radio('Quality', 'Low').click());
+  expect(radio('Tilt', 'Off').checked).toBe(true);
+  act(() => radio('Tilt', '30%').click());
   expect(useLifeStore.getState()).toMatchObject({
     time: 'noon',
     wind: 'storm',
@@ -342,6 +346,8 @@ it('sets the time, wind, month, season and quality in one click, and flips each 
     season: 'winter',
   });
   expect(useQualityStore.getState().choice).toBe('low');
+  expect(useTiltStore.getState().choice).toBe(30);
+  expect(localStorage.getItem('atlas.tilt')).toBe('30');
   expect(radio('Time', '12:00').checked).toBe(true);
   expect(radio('Time', 'Live').checked).toBe(false);
 

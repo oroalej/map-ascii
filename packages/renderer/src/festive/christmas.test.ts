@@ -9,6 +9,7 @@ import type { StreetFixture } from '../life/fixtures';
 import { LifeBuilder, LifeLine } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
+import type { StageView } from '../scenes/stage';
 import { drawn, frameOf, place, seasonOf, viewOf } from './stage.test-utils';
 import type { FestiveFrame, FestiveClick } from './types';
 
@@ -116,6 +117,20 @@ it('has bulbs round the roofs of some houses, by night and with power', () => {
   expect(lit).toBeLessThan(12 * 14);
   expect(drawn(christmas(), night({ tiles: houses, night: 0 }), wide).count('*o')).toBe(0);
   expect(drawn(christmas(), night({ tiles: houses, dark: () => true }), wide).count('*o')).toBe(0);
+});
+
+it('keeps those bulbs on roofs that lean', () => {
+  const life = new LifeBuilder();
+  for (let i = 0; i < 24; i++) life.roof(`house/${i}`, [box(96, 60, 8, 8)], at(100 + i / 9, 64), 6);
+  const frame = night({ tiles: [{ key: 'h', tile, life: life.finish() }] });
+  const middle = (tilt?: StageView['tilt']) => {
+    const { lines } = drawn(christmas(), frame, { ...wide, tilt });
+    const rows = lines.flatMap((line, row) => (/[*o]/.test(line) ? [row] : []));
+    return ((rows[0]! + rows.at(-1)! + 1) / 2) * wide.tall;
+  };
+  expect(middle()).toBeCloseTo(64, -0.5);
+  // The middle of the screen is to its north: the roof is seen farther south.
+  expect(middle({ middle: [100, 20], each: 0.01 })).toBeGreaterThan(middle() + 5);
 });
 
 it('is off without the custom in the pack, and from afar', () => {

@@ -29,7 +29,21 @@ Zoom is continuous (web-mercator zoom 15 → 21). The Region and City levels are
 
 ## 3. Camera
 
-The map is strictly top-down and north-up: it never tilts or rotates, and there is one camera mode. Drag to pan; scroll or pinch to zoom around the cursor or pinch center.
+The map is top-down and north-up: its ground never tilts or rotates, and there is one camera mode. Tilt, below, is the one exception to the view from straight above. Drag to pan; scroll or pinch to zoom around the cursor or pinch center.
+
+**Tilt.** A trial, off by default (`ROADMAP.md` "Open decisions"). Buildings and tall trees lean away from the middle of the screen, as a camera hanging over the city sees them: more toward the edges, more the taller they are, and not at all in the middle, which is seen from straight above.
+- The menu offers Off, 15% and 30%. The percentage is how far from straight down (0%) to level (100%) the corners of the screen are seen: 15% is 13.5 degrees, and 30% is 27. Heights count more than they are, as on a relief map, or a low house would hardly show a wall: a house of 4 m as 13, a block of 15 m as 32. What is higher than 30 m leans no farther.
+- The ground stays flat, and so do the streets, people and vehicles on it. The map stays north-up, and it is still drawn only with characters.
+- It is for close views: it fades out between about z18 and z17, and nothing leans farther out.
+- The walls that come into view are whole facades in characters, from corner to corner and from the ground to the roof's edge, by day and by night:
+  - Storeys are counted from the height, one for about 3.2 m, with a higher ground floor. Each has a row of windows in frames (`[+]`, with a head `===` and a sill), and a line for the floor above. Windows, doors and signs stay level on a wall that slants across the screen, and one that runs up the screen is read sideways.
+  - A house is plastered (`#`), of boards (`=`), of bare blocks (`%`) or of woven bamboo (`x`), in a paint of its own, with a door in the middle. Some windows have an air conditioner beside them (`%`) or plants on the sill (`*`). From close by it also has a darker foot, a pipe from its gutter, an electricity meter (`8`), vents under the eaves, and steps, a knob and a lamp (`o`) at its door.
+  - A block of flats, an office or a hotel has piers and slabs. Some have a window to each bay, some a whole row of glass, some balconies, and a tower may be glass all over. One of three storeys or more has stairwells behind grilles (`[::]`), one over the other.
+  - A school has long windows over a rail, a hospital windows in bands. A hospital and a station have the word on them, and so do some walls of a school. A church is stone with arched windows, and has a door and a round window at the end of its ridge. A market, a mall or a station has a high wall over a row of stalls, with seams, vents and posters in colors (`SALE`, `MOVIES`) where there is room.
+  - A shop has a board that says what is sold there (`BAKERY`, `SHOES`, `SALON`), an awning and its goods. The words tell a kind of shop, not a real shop's name. After dark shops keep the hours of the markets (§4): those that are open are lit, and the others have their shutters down.
+  - At night the windows of the rooms with a light on shine (`#`), as many as the kind of building has at the hour (§4).
+- **Known buildings.** A city pack can say what the walls of up to 32 buildings really look like, each with its source (`facades`, DATA.md §4): their colors, what they are built of (stone `%`, brick `H`, wood `=`), their style and storeys, and the name that is high on them.
+- What all other walls are painted, and where their doors are, is an impression, not survey data. It is the same for every visitor, and stays as it is while the map is dragged.
 
 **Fly-to.** A search result, a Places in view choice, or a tour step animates the camera along an eased arc: zoom out, travel, zoom in. Duration scales with distance and is clamped to 0.8–3 s. Any user input cancels the animation.
 
@@ -64,7 +78,7 @@ The map is strictly top-down and north-up: it never tilts or rotates, and there 
 | Road — residential/service | `─ │ ┼` dimmer | grey |
 | Path/alley/footway | `· :` | dim grey |
 | Railway | `╪` across, `╫` up and down: two rails with crossties, turning and branching with the double-line joins (`╔ ╠ ╬`); a road crossing it keeps the road's glyph. From z15 the street ribbons' layer draws it smooth instead: a dashed line, and from about z18 two rails on ties and ballast, set flush in the streets they cross | steel grey |
-| Building — generic | `█ ▓ ▒ ░` (by shade/height; height from OSM `height` or `building:levels × 3 m`, else a class default) | amber-grey |
+| Building — generic | `█ ▓ ▒ ░` (by shade/height; height from OSM `height`, the city pack, a satellite estimate or `building:levels × 3 m`, else a class default: DATA.md §2 step 04) | amber-grey |
 | Religious building | `†` marker plus fill | gold |
 | School/university | `⌂` marker | soft blue |
 | Hospital | `+` marker plus fill | rose |
@@ -74,7 +88,7 @@ The map is strictly top-down and north-up: it never tilts or rotates, and there 
 | Grass (lawns, meadows, grassland) | as parks, wind included | light yellow-green, with darker and straw patches |
 | Paved plaza (sourced outdoor detail) | sparse `·` over a flat surface, beneath planted islands and furniture | grey |
 | Trees/forest | clumped crowns: a `♣ ♠` center (`Ψ` in palm woods, `↑ ♠` in conifer woods) in `&` foliage, with small clearings; the sunny side of each crown is lit and the far side shaded; in the same gusts as the grass, a moment later, the crowns lean downwind, creeping across cells rather than jumping, and their foliage flutters (`& %`) | green |
-| Individual tree | a crown stacked from 5 to 9 overlapping leaf masses (a palm: fronds around a small crownshaft) once it is large enough to show them, a single dome before that; each mass goes from dense `@ &` on its sunward top to sparse `: .` at its rim, with lower masses darker and dark crevices where masses and neighboring trees overlap; it sways and its leaves flutter in the same gusts as the woods | green, one of three brightnesses per tree, one tree in twelve yellowing |
+| Individual tree | a crown from above in characters of its own ("Finer surfaces", below). A small one is a mark of three to seven characters across, `(%)` and then a ring around `%`; a palm `\*/`, then a star of strokes around a `*`. From about seven characters across, a crown has an outline of strokes (`( ) / \ - _`) and leaves inside it, dense (`& @`) where its boughs face the sun and sparse (`: .`) in their shade; a palm, a conifer or a banana is fronds that spread from a `*`, and bamboo is culms that lean apart. Under a leafy crown of that size lie a ring of shade and a few fallen leaves. It leans by whole characters in the gusts that cross the map, and some of its leaves turn up their pale undersides | from yellow-green to blue-green, each tree a little different, brighter in the sun; flowers and turned leaves in the colors of their kind |
 | Farmland/rice fields | with the city pack's crops, small plots with dikes between them, each farm at a stage of its own ("Rice plots" below): water `~ =` that shines in patches, seedlings `' "` in lines, rice from above as stars of blades `\|/` (from farther off `" *`), golden when ripe, stubble `: .`, plowed furrows; corn in rows `x * +` and sugarcane `/ | \`. A gust runs over them as a band of `/` or `\`, flat as `~` where it blows hard. Absent a calendar, growing rows `≡ '` | green, gold, water blue, soil brown |
 | Terrain (Region level) | `. : - = + * # %` luminance ramp | brown-grey |
 | Landmark (curated) | `◆` pulsing glow | accent color |
@@ -122,7 +136,7 @@ People, traffic and street hardware stay clear of them. Reduced motion holds the
 - Statues, memorials, and monuments (`▲`) appear from z17, and trees, benches, fountains, flagpoles, fences, and entrances wherever OSM maps them.
 - From z18, roads are drawn at their real width (the OSM `width`, else `lanes` × 3.2 m, else a class default) instead of 1-cell lines. How they look is under Street markings, below.
 - Roofs use the real sun direction: slopes facing it are bright, the others dark. Night uses the established fallback light. Untagged roofs are stylized hips; explicit gabled, hipped, pyramidal and flat shapes are respected. Conservative L-, T- and cross-shaped footprints get a ridge per wing, with continuous feature identity. These shapes are inferred from footprints, not surveyed roof geometry.
-- **Strictly top-down.** Everything on the map is drawn as seen from above, including landmarks. Landmarks add plan-view parts from their city pack (`plans/`): belfries, domes, and cupolas at their positions on the footprint, and a monument's tiered base as nested rings or squares around its `▲`. They are outlined like buildings. Front-view (façade) drawings of landmarks (`art/`) are not drawn on the map; they belong inside the facts dialog’s Drawing disclosure.
+- **Strictly top-down.** Everything on the map is drawn as seen from above, including landmarks. The one exception is Tilt (§3), which is off by default. Landmarks add plan-view parts from their city pack (`plans/`): belfries, domes, and cupolas at their positions on the footprint, and a monument's tiered base as nested rings or squares around its `▲`. They are outlined like buildings. Front-view (façade) drawings of landmarks (`art/`) are not drawn on the map; they belong inside the facts dialog’s Drawing disclosure.
 - From z16.5 (the fine cell steps), paving shows slab joints and carriageways an asphalt grain. Roof materials, like roof shapes, are inferred, not surveyed.
 - The Place level reaches z21, where a cell is about 0.2 × 0.4 m.
 
@@ -601,7 +615,7 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 
 **Share**
 - "Copy link to this view" in the menu copies the view as it is at that moment, even before the address bar catches up with the camera.
-- The URL's path is the city (`/<city>`), and its query encodes `lat`, `lng`, `z`, `year`, `month` (§4 "The year"), `tour`, `step`, and `sel` (selected feature id).
+- The URL's path is the city (`/<city>`), and its query encodes `lat`, `lng`, `z`, `year`, `month` (§4 "The year"), `tilt` (§3 "Tilt"), `tour`, `step`, and `sel` (selected feature id).
 - Loading that URL or using Back/Forward restores its encoded camera and highlights its selection without another flight. Unlisted selections open no facts dialog.
 
 **Menu**
@@ -612,13 +626,13 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
   - Beside it, for packs with `climate.mountain.rain`, is one button that is always the next thing to do about the rain on the mountain (§4). "Let it rain" starts one and flies there. Once it rains, until the river is down again, the button is "See the river" and flies to the river in the city. Both close the menu on phones. Meanwhile the line tells how it goes on: the clouds get dark, it rains on the slopes, the river rises, stands high, brown with mud, and goes down again. The line keeps the height of two, so that nothing below it moves.
   - "See the falls" flies to the waterfall on it, one button for each with its name if there are more. While the river is up or going down, "See the rivers mix" flies to where the brown one runs into the clear one, for packs that say where (`rain.meets`).
   - *Simulated life*: toggles for Life, Sound, Speech and Emoji, and a drop-down list for the speech translation (§4).
-  - *Map*: Quality (§8), Coordinates, Flashlight (§4), and "Copy link to this view".
+  - *Map*: Quality (§8), Tilt (§3), Coordinates, Flashlight (§4), and "Copy link to this view".
 - A control that can't be used is listed, disabled, with its reason: Time and Month while an event is replayed, Wind, Life and "Let it rain" with reduced motion, "Let it rain" also in a storm, during a river procession, while the clouds are already getting dark and until they have loaded, events with Life off, Speech and Emoji with Life off or below z18, and Flashlight below z17 or without a mouse. Flashlight can be switched by day, for the night to come; while it is on and it isn't dark, a line says that it shines after dark. In the years before the present-day map, one line stands in for Season, Events, Speech and Emoji, and the mountain has none; Time, Wind and Month work there as well.
 - The menu starts open on screens at least 1024 CSS pixels wide and closed on narrower ones. The browser remembers it as last left, except on phones (640 CSS pixels or below), where it always starts closed.
 - It stays open while the map is used, except that it closes for a story of the timeline (§7) and, on screens at most 512 CSS pixels high, for the timeline itself. It comes back as it was left when the timeline closes. On phones its panel takes at most half the height of the screen, and it closes for a press on the map, when the focus leaves it, for a search, and for a new tour, facts sheet, timeline or event replay. Without a map it can't be opened.
 - The tours list takes the menu's place while it is open. It closes with `Esc` or a press elsewhere.
 - What is not live has its line, with a way back: below Events in the open menu, else under the buttons. An event under way has its name there and, when replayed, its clock and Stop. While the menu is closed and rain on the mountain makes the river in the city rise, however that rain came, a line under the others says so, with "See the river", until that river is in sight. While the menu is closed and no event is replayed, a time, wind, month or season other than the live one shows as, for example, "Showing 22:00 · wind: storm · April · Christmas", with "Back to live".
-- The settings are viewer preferences remembered in this browser, not view state, so they stay out of the URL. Month is the other way round: in the URL, and not remembered. Season, Speech and Emoji are remembered per city, and a season the pack doesn't have falls back to Today. Coordinates is not remembered.
+- The settings are viewer preferences remembered in this browser, not view state, so they stay out of the URL. Month is the other way round: in the URL, and not remembered. Tilt is both: remembered, and in the URL while it is on. A link's tilt goes before the remembered one without replacing it, `tilt=0` opens a link with it off, and Back and Forward leave it as it is. Season, Speech and Emoji are remembered per city, and a season the pack doesn't have falls back to Today. Coordinates is not remembered.
 
 **HUD**
 - Top right: the current zoom value and level name (e.g. `z 15.3 · District`), and a collapsible legend of the characters on screen and what they mean. The legend lists only what is on screen and has a drawing at that zoom, and nothing before the first of the map is drawn:

@@ -10,6 +10,7 @@ import { SIZES } from '../characters';
 import { artStamp, Role, type Art, type Stamp } from '../drawings/stamps';
 import { sample } from '../life/exhaust';
 import { LETTERS } from '../shaders/ascii';
+import { raisedOf, seenAt, type Tilt } from '../tilt';
 
 /** A color as 0xRRGGBB. */
 export type Ink = number;
@@ -22,6 +23,8 @@ export const On = {
   roofs: 1,
   land: 2,
   water: 4,
+  /** On all of them, a building that leans among them: for what hangs on its roof. */
+  any: 7,
   over: 8,
   /** It gives its own light, so night doesn't dim it. */
   lit: 16,
@@ -137,6 +140,8 @@ export type StageView = {
   base: readonly [number, number];
   /** Where a place is, in characters from the top left. */
   project: (lng: number, lat: number) => readonly [number, number];
+  /** How buildings lean (tilt.ts), its middle in m from the top left. */
+  tilt?: Tilt | undefined;
 };
 
 /** Of `Stage.hearts`: right here. */
@@ -196,6 +201,11 @@ export class Stage {
   spot([lng, lat]: HistoryPosition): [number, number] {
     const [col, row] = this.view!.project(lng, lat);
     return [col * this.wide, row * this.tall];
+  }
+
+  /** Where the roof of a building so many m high is seen, of what stands at a place on the stage. */
+  roofAt(x: number, y: number, height = 0): readonly [number, number] {
+    return seenAt(this.view!.tilt, [x, y], raisedOf(height));
   }
 
   /** A path to follow; `aside` m to the right of it, for those who go beside each other. */

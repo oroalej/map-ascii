@@ -103,9 +103,9 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
   }
   // A wall has its building on the right.
   for (let at = 0; walls && at < walls.length; at += WALL_STRIDE) {
-    const [ax = 0, ay = 0, bx = 0, by = 0, , shop] = walls.subarray(at);
+    const [ax = 0, ay = 0, bx = 0, by = 0, , shop = 0] = walls.subarray(at);
     const wall = [ax, ay, bx, by];
-    if (shop) out.push(TileMark.awning, ...wall);
+    if (shop & 1) out.push(TileMark.awning, ...wall);
     if (
       Math.hypot(bx - ax, by - ay) * unitMeters >= HEDGE.least &&
       (cellHash(bx - ax, by - ay) & 255) <= HEDGE.share

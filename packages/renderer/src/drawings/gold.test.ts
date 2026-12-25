@@ -9,6 +9,7 @@ import { optionalProgram } from '../optional-programs';
 import { LETTERS } from '../shaders/ascii';
 import { FULLER, goldFragment, Tall } from '../shaders/drawings/gold';
 import { themes } from '../theme';
+import { raisedOf } from '../tilt';
 import { themeUniforms } from '../theme-uniforms';
 import { Marked, type DrawingFrame } from './frame';
 import { drawGold, goldenLight, goldShown } from './gold';
@@ -193,4 +194,12 @@ it('knows no roofs under the crowns where only the crowns are drawn', () => {
   expect(vi.mocked(setChangedUniforms).mock.calls[0]![1]).toMatchObject({
     u_baseClass: 'all class',
   });
+});
+
+it('knows how high up a leaning wall a character is, in true meters', () => {
+  const body = /float heightOf\(float raised\) \{([^}]*)\}/.exec(goldFragment)![1]!;
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the shader's own sum, as JS
+  const heightOf = new Function('raised', 'sqrt', body.replace('float b', 'const b')) as (raised: number, sqrt: typeof Math.sqrt) => number; // prettier-ignore
+  for (const high of [0, 1, 4, 9, 15, 30])
+    expect(heightOf(raisedOf(high), Math.sqrt)).toBeCloseTo(high, 6);
 });

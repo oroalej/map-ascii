@@ -29,8 +29,8 @@ export type RGBA = readonly [number, number, number, number];
  *   of wind, the pattern leans downwind and the foliage flutters to 8
  * - `crop`: rows by `y` (0–1) at rest; in a gust, the rows lean right (2) or left (3) and the
  *   furrows ripple flat (4)
- * - `foliage`: a tree's crown, sparse to dense by `crownLevel` (glyphs/select.ts): dense on top of
- *   each leaf mass, sparse at its rim; in a gust, a cell flutters one level sparser
+ * - `foliage`: a tree's crown, sparse to dense by `crownLevel` (glyphs/select.ts): dense on top,
+ *   sparse at its rim; in a gust, a cell flutters one level sparser
  */
 export type GlyphKind =
   | 'road'
@@ -357,9 +357,9 @@ function makeTheme(background: number, c: Palette): Theme {
         color: c.trees,
         fill: 0.1,
       },
-      // A tree's crown around its trunk, stacked from leaf masses: sparse to dense by how near the
-      // top of its mass a cell is (glyphs/select.ts `crownLevel`). In the wind it sways (the cell
-      // shader) and its leaves flutter one level sparser.
+      // A tree's crown around its trunk: sparse to dense by how near its top a cell is
+      // (glyphs/select.ts `crownLevel`). In the wind it sways (the cell shader) and its leaves
+      // flutter one level sparser.
       tree_crown: {
         kind: 'foliage',
         glyphs: ['.', ':', '%', '&', '@'],

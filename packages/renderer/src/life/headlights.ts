@@ -37,6 +37,8 @@ export const HEADLIGHTS = {
   tail: { far: 3.2, glow: [0.6, 1] },
   /** So much of the edge of a roof they light, m, as if it were its wall; and of a crown. */
   wall: 1.3,
+  /** How high up a wall they light, m, where it is seen (tilt.ts). */
+  high: 2.6,
   crown: 3,
 } as const;
 

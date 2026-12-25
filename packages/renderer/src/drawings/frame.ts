@@ -1,4 +1,5 @@
 /** What every ASCII drawing is given (drawings.ts), and what its shader asks for. */
+import type { FacadeLook } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
 import type { LifeFocus } from '../focus';
 import type { CellTargets, GL } from '../gpu';
@@ -14,6 +15,7 @@ import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
 import type { CityTrees } from '../species';
+import type { Tilt } from '../tilt';
 import type { Beam } from '../touch/flashlight';
 import type { LiveTouch } from '../touch/touches';
 import type { GlowScene } from './glow';
@@ -43,7 +45,9 @@ export type PickGrid = {
 };
 
 /** What has marked its characters in the stencil, for those drawn later to keep off, a bit each. */
-export const Marked = { trees: 1, stands: 2 } as const;
+export const Marked = { trees: 1, stands: 2, leans: 4 } as const;
+/** All of those: what lies on the ground stays under what stands on it, and behind a building that leans. */
+export const OFF_GROUND = Marked.trees | Marked.stands | Marked.leans;
 
 export type DrawingFrame = PickGrid & {
   /** The canvas's own, not the scene's. */
@@ -103,6 +107,12 @@ export type DrawingFrame = PickGrid & {
   /** Which trees the city has (species.ts). */
   species: CityTrees;
   time: number;
+  /** How buildings lean (tilt.ts), and what each character shows since (drawings/tilt.ts). */
+  tilt?: Tilt | undefined;
+  shown?: WebGLTexture | undefined;
+  /** The buildings whose walls somebody described, and where in the cells' record a feature is. */
+  facades?: readonly FacadeLook[] | undefined;
+  indexOf?: ((feature: string) => number) | undefined;
   focused: boolean;
   /** How deep the flood stands on a street at a place, m, while there is one (life/flood.ts). */
   flooded?: ((lng: number, lat: number) => number) | undefined;

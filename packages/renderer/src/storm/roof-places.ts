@@ -31,7 +31,10 @@ export type House = {
   /** To which side the eave is nearer, left or right, and how far off, m. */
   way: -1 | 1;
   edge: number;
+  /** How high the house is, m. */
+  height: number;
 };
+type Eave = Pick<House, 'way' | 'edge'>;
 /** Which way it flies, how far, m, and whether it ends up on a roof. */
 export type Landing = { dir: Meters; distance: number; onRoof: boolean };
 
@@ -71,11 +74,11 @@ export function housesIn({ patch, at, reach }: Lie, size: Size, slabs: number): 
         let edge = w;
         while (edge < PLACES.widest && own(way * (edge + 0.4), 0)) edge += 0.4;
         return { way, edge };
-      }) as [Omit<House, 'at'>, Omit<House, 'at'>];
+      }) as [Eave, Eave];
       const { way, edge } = left.edge <= other.edge ? left : other;
       // Up from the ground, not off the neighbors' roof.
       if (patch.kindAt(x + way * (edge + 1), y) === 'building') continue;
-      houses.push({ at: [at[0] + x, at[1] + y], way, edge });
+      houses.push({ at: [at[0] + x, at[1] + y], way, edge, height });
     }
   return houses;
 }

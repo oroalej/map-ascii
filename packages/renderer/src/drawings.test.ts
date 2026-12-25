@@ -4,6 +4,7 @@ import type { DrawingFrame } from './drawings/frame';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { linking, optionalProgram } from './optional-programs';
+import type { Tilt } from './tilt';
 
 vi.mock('./optional-programs', () => ({ optionalProgram: vi.fn(), linking: vi.fn() }));
 
@@ -33,6 +34,7 @@ const asked = (zoom: number, { failed = '', pending = '', streets = true } = {})
   linkDrawings(gl, {} as Programs, camera(zoom), streets);
   return names;
 };
+const LEANING = ['ascii-tilt', 'ascii-leans', 'ascii-roofs-tilted', 'ascii-walls-tilted', 'ascii-facades']; // prettier-ignore
 beforeEach(() => vi.clearAllMocks());
 
 it('asks for the streets, the trees, the roofs and whoever moves, in that order', () => {
@@ -54,6 +56,27 @@ it('asks for the streets, the trees, the roofs and whoever moves, in that order'
 it('waits for the one that compiles, but not for one that failed', () => {
   expect(asked(20, { pending: 'ascii-ground' })).toEqual(['road-strips', 'ascii-ground']);
   expect(asked(20, { failed: 'ascii-ground' })).toHaveLength(12);
+});
+
+it('leans nothing until all that takes has linked, and asks for none of it while the map is flat', () => {
+  const drawn = (tilt?: Tilt, linked: readonly string[] = []) => {
+    const names: string[] = [];
+    vi.mocked(optionalProgram).mockImplementation((_gl, _programs, name) => {
+      names.push(name);
+      return linked.includes(name) ? ({} as never) : undefined;
+    });
+    const frame = { view: { camera: camera(20) }, box: [7, 12], metersPerPx: 0.07, weather: { rain: 0, wind: null }, crowned: true, tilt }; // prettier-ignore
+    drawGround(gl, {} as Programs, {} as CellTargets, frame as unknown as DrawingFrame);
+    return names;
+  };
+  const tilt = { middle: [700, 450], each: 0.01 } as const;
+  expect(drawn().filter((name) => name.includes('tilt'))).toEqual([]);
+  for (const linked of LEANING.map((_, i) => LEANING.slice(0, i))) {
+    const names = drawn(tilt, linked);
+    expect(names.slice(0, linked.length + 1)).toEqual(LEANING.slice(0, linked.length + 1));
+    // The roofs are drawn as they are without.
+    expect(names).toContain('ascii-roofs');
+  }
 });
 
 it('lays the fog over what grows in the fields, and under roofs and all that stands', () => {

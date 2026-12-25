@@ -8,6 +8,7 @@ import {
   type RuntimeCityLife,
   type RuntimeDialogueCatalog,
   type ClimateConfig,
+  type FacadeLook,
   type TrafficMix,
 } from '@atlas/shared';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
@@ -33,6 +34,7 @@ import {
 import { loadSpeechPrefs, saveSpeechPrefs, useSpeechStore } from '@/state/speech';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { isPastShown, useTimelineStore } from '@/state/timeline';
+import { loadTiltPref, useTiltStore } from '@/state/tilt';
 import { isPickable, useUiStore } from '@/state/ui';
 import { parseViewParams } from '@/state/url';
 import { scheduleAutomaticJson } from '@/lib/startup';
@@ -79,6 +81,7 @@ export function AtlasCanvas({
   subdivisionLabel,
   traffic,
   climate,
+  facades,
   timezone,
   cityLife,
   dialogue,
@@ -93,6 +96,7 @@ export function AtlasCanvas({
   subdivisionLabel: string;
   traffic?: TrafficMix | undefined;
   climate?: ClimateConfig | undefined;
+  facades?: readonly FacadeLook[] | undefined;
   timezone?: string | undefined;
   cityLife?: RuntimeCityLife | undefined;
   dialogue?: RuntimeDialogueCatalog | undefined;
@@ -195,17 +199,12 @@ export function AtlasCanvas({
     // city's default view. Only lat, lng, and zoom are taken from the meta: meta files built
     // before the map went flat also carry pitch and bearing.
     const { lat, lng, zoom } = meta.defaultCamera;
-    const url = parseViewParams(window.location.search);
-    const camera = store.camera ?? {
-      lat,
-      lng,
-      zoom,
-      ...url.camera,
-    };
+    const linked = parseViewParams(window.location.search);
+    const camera = store.camera ?? { lat, lng, zoom, ...linked.camera };
     store.initCamera(camera);
     // The life layer's settings are remembered in this browser; its month is the URL's.
     const { day } = cityTime(new Date(), { timezone, lng: camera.lng });
-    const month = useLifeStore.getState().month ?? url.month;
+    const month = useLifeStore.getState().month ?? linked.month;
     restoreLife(slug, cityLife?.seasons, day, month);
     const speechPrefs = dialogue
       ? loadSpeechPrefs(slug, dialogue)
@@ -217,6 +216,8 @@ export function AtlasCanvas({
     useFlashlightStore.setState(flashlight);
     const quality = loadQualityPref();
     useQualityStore.setState({ choice: quality });
+    const tilt = linked.tilt ?? loadTiltPref();
+    useTiltStore.setState({ choice: tilt });
     let atlas: Atlas;
     let past = isPastShown();
     delete canvas.dataset.detail;
@@ -225,6 +226,7 @@ export function AtlasCanvas({
         lifeHoverPause,
         quality,
         qualityTier: loadQualityTier(),
+        tilt,
         utilities: { derive: utilitiesDerived },
         tilesUrl: `/tiles/${slug}.pmtiles`,
         tilesVersion,
@@ -246,6 +248,7 @@ export function AtlasCanvas({
         life: lifeSettings(useLifeStore.getState(), past),
         traffic,
         climate,
+        facades,
         runoff: climate?.runoff && (() => loadRunoff(slug)),
         timezone,
         cityLife,
@@ -284,6 +287,7 @@ export function AtlasCanvas({
         atlas.setQuality(choice);
         saveQualityPref(choice);
       }),
+      useTiltStore.subscribe(({ choice }) => atlas.setTilt(choice)),
       useSpeechStore.subscribe((prefs, previous) => {
         if (prefs.enabled !== previous.enabled) atlas.setSpeech(prefs.enabled);
         saveSpeechPrefs(slug, prefs);
@@ -338,6 +342,7 @@ export function AtlasCanvas({
     tilesVersion,
     traffic,
     climate,
+    facades,
     timezone,
     cityLife,
     dialogue,
