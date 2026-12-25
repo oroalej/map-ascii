@@ -5,7 +5,7 @@
  * They live on the main thread like the wild animals (wildlife/), after everybody else in the list.
  * Loaded by itself, only for a city that grows rice.
  */
-import { decodeLay, type ClimateConfig, type LayFile } from '@atlas/shared';
+import { decodeLay, type ClimateConfig, type Lay, type LayFile } from '@atlas/shared';
 import type { DrawingFrame } from '../drawings/frame';
 import type { CellTargets, GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -39,7 +39,6 @@ import {
   isToil,
   liesOn,
   Look,
-  middleOf,
   plotLook,
   workClock,
   type Calendar,
@@ -94,6 +93,11 @@ const STANDS: Readonly<Partial<Record<Look, Seen>>> = {
   [Look.pasture]: 'pasture',
   [Look.burnt]: 'burnt',
 };
+/**
+ * Where a farm's work has got to moves on by so much of a character at a time, at the pace of the
+ * quickest who work there, m/s.
+ */
+const EDGE = { moves: 0.25, pace: 1.5 } as const;
 /** Up to how much ground to a character, m, a hut can be told from what is round it. */
 const HUTS = 2.4;
 
@@ -106,9 +110,9 @@ function boundsOf(tile: TileId): LngLatBounds {
 const AHEAD = 0.75;
 
 /** How the fields lie, unless that is broken, as where a page that is still open gets a newer one. */
-export function readable(lay: LayFile | undefined): LayFile | undefined {
+export function readable(lay: LayFile | undefined): Lay | undefined {
   try {
-    return lay && decodeLay(lay) && lay;
+    return lay && decodeLay(lay);
   } catch {
     return undefined;
   }
@@ -139,6 +143,8 @@ export class Fields {
   private crews: readonly Crew[];
   /** The texels of the blocks that nobody works, by their first farm: they stay as they are. */
   private still = new WeakMap<Farm, Uint8Array>();
+  /** The last picture's blocks, for as long as they would come out the same. */
+  private laid: { bounds: LngLatBounds; until: string; patches: readonly Patch[] } | undefined;
   touches: readonly LiveTouch[] = [];
   cues: readonly WildCue[] = [];
   puffs: readonly number[] = [];
@@ -156,9 +162,9 @@ export class Fields {
     anchor: ReturnType<typeof skyAnchor>,
     private grows: NonNullable<ClimateConfig['crops']>,
     crews: readonly Crew[] = everybody(),
-    lay?: LayFile,
+    lay?: Lay,
   ) {
-    this.ground = new Ground(anchor, lay && decodeLay(lay));
+    this.ground = new Ground(anchor, lay);
     this.farms = new Farms(() => undefined, liesOn(this.ground), this.ground.lay);
     this.crews = crews;
   }
@@ -177,15 +183,18 @@ export class Fields {
     this.tiles = [...view.tiles];
     this.cover = new Cover(view.tiles);
     this.farms.recover(
-      (farm, at) => this.cover.at(this.ground.mapIn(farm, at)),
+      (at) => this.cover.at(this.ground.lngLat(at)),
       news.map(({ tile }) => this.ground.boxOf(boundsOf(tile))),
     );
   }
 
-  /** The blocks that lie within some bounds or no more than `AROUND` off them. */
-  private blocks(bounds: Box): Block[] {
+  /** Some bounds and `AROUND` more on every side, on the ground. */
+  private reach(bounds: LngLatBounds): Box {
     const [x0, y0, x1, y1] = this.ground.boxOf(bounds);
-    return this.ground.lay.blocks([x0 - AROUND, y0 - AROUND, x1 + AROUND, y1 + AROUND]);
+    return [x0 - AROUND, y0 - AROUND, x1 + AROUND, y1 + AROUND];
+  }
+  private blocks(bounds: LngLatBounds): Block[] {
+    return this.ground.lay.blocks(this.reach(bounds));
   }
 
   /** The clock the farm's work goes by, or none where nothing may move. */
@@ -198,10 +207,14 @@ export class Fields {
     return hedges ? hedgesOf(block, hedges) : [0, 0];
   }
 
-  private patches(): Patch[] {
-    const { view } = this;
-    if (!view) return [];
-    return this.blocks(view.bounds).map((block) => {
+  /** The blocks in view, in the same array while nobody has got visibly further with their work. */
+  private patches(view: FieldView, wide: number): readonly Patch[] {
+    const { bounds, time, minutes, midnight } = view;
+    const step = time === undefined ? '' : `${Math.floor((time * EDGE.pace) / (wide * EDGE.moves))}/${Math.floor(minutes)}/${midnight}`; // prettier-ignore
+    const until = `${this.farms.news}/${step}`;
+    const { laid } = this;
+    if (laid?.bounds === bounds && laid.until === until) return laid.patches;
+    const patches = this.blocks(bounds).map((block): Patch => {
       const slot = this.ground.lay.slotOf(block);
       const farms = ([0, 1] as const).map((half) => this.farms.at(block, half)) as [Farm, Farm];
       const known = this.still.get(farms[0]);
@@ -212,15 +225,17 @@ export class Fields {
       if (!farms.some(({ job }) => isToil(job))) this.still.set(farms[0], texels);
       return { slot, texels };
     });
+    this.laid = { bounds, until, patches };
+    return patches;
   }
 
   /** The ground, among the other drawings (drawings.ts). */
   draw = (gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) => {
     const { view, ground } = this;
-    if (view) drawPaddies(gl, programs, targets, frame, () => this.patches(), view, ground, ground.boxOf(view.bounds), { nature: view.nature, hedge: this.grows.hedges?.tree }); // prettier-ignore
+    if (view) drawPaddies(gl, programs, targets, frame, (wide) => this.patches(view, wide), view, ground, this.reach(view.bounds), { nature: view.nature, hedge: this.grows.hedges?.tree }); // prettier-ignore
   };
 
-  /** The farms in view, the nearest to its middle first. */
+  /** The farms in view with anything to do, the nearest to its middle first. */
   private inView(bounds: LngLatBounds): readonly Farm[] {
     const { listed, farms, ground } = this;
     if (listed?.bounds === bounds && listed.news === farms.news) return listed.farms;
@@ -228,11 +243,8 @@ export class Fields {
     const [x, y] = ground.meters([(west + east) / 2, (south + north) / 2]);
     const all = this.blocks(bounds)
       .flatMap((block) => [farms.at(block, 0), farms.at(block, 1)])
-      .filter(({ order }) => order.length)
-      .map((farm) => {
-        const [u, v] = middleOf(farm);
-        return { farm, away: (u - x) ** 2 + (v - y) ** 2 };
-      })
+      .filter(({ job }) => job)
+      .map((farm) => ({ farm, away: (farm.middle[0] - x) ** 2 + (farm.middle[1] - y) ** 2 }))
       .sort((a, b) => a.away - b.away)
       .map(({ farm }) => farm);
     this.listed = { bounds, news: farms.news, farms: all };
@@ -388,13 +400,14 @@ export class Fields {
             x + size[0],
             y + size[1],
           ] as unknown as Box);
-        const tell = (what: Seen | undefined, plots: readonly Plot[]) => {
-          if (what && !seen.has(what) && plots.some(holds)) seen.add(what);
+        // Its `order` last, as that may still have to be asked of the map.
+        const tell = (what: Seen | undefined, among: () => boolean) => {
+          if (what && !seen.has(what) && among()) seen.add(what);
         };
         if (farm.mixed)
-          for (const plot of farm.plots) tell(STANDS[coverOf(farm, plot)], farm.order.includes(plot) ? [plot] : []); // prettier-ignore
-        else if (STANDS[farm.look]) tell(STANDS[farm.look], farm.order);
-        if (farm.home && wide < HUTS) tell('huts', [farm.home]);
+          for (const plot of farm.plots) tell(STANDS[coverOf(farm, plot)], () => holds(plot) && farm.order.includes(plot)); // prettier-ignore
+        else tell(STANDS[farm.look], () => farm.plots.some(holds) && farm.order.some(holds));
+        if (farm.home && wide < HUTS) tell('huts', () => holds(farm.home!));
       }
     }
     return [...seen];

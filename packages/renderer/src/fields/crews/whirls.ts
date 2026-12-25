@@ -7,7 +7,8 @@
  */
 import { utilitySeed } from '@atlas/shared';
 import { sample } from '../../life/exhaust';
-import { easeOut } from '../../touch/ink';
+import { ramp } from '../../characters';
+import { between, easeOut } from '../../touch/ink';
 import type { LiveTouch, Pen } from '../../touch/touches';
 import { inside } from '../../wildlife/plane';
 import { onFoot, Onlookers } from '../../wildlife/onlookers';
@@ -71,8 +72,7 @@ export function dustiness(
   const [from, to] = DUSTY.hours;
   if (storm || minutes < from || minutes >= to || sunAltitude < DUSTY.sun) return 0;
   if (rain > DUSTY.rain || wet > DUSTY.wet || wind.strength >= DUSTY.wind) return 0;
-  const [some, all] = DUSTY.dry;
-  return Math.min(1, Math.max(0, ((year?.dry ?? 0) - some) / (all - some)));
+  return ramp(year?.dry ?? 0, DUSTY.dry);
 }
 
 const strayed = ({ from, dir, speed, id }: Whirl, age: number): Spot => {
@@ -156,7 +156,7 @@ export class DustWhirls implements Crew {
   private start({ ground, cover, covers, wind, bounds, clock }: FieldScene): Whirl | undefined {
     const [x0, y0, x1, y1] = ground.boxOf(bounds);
     const id = utilitySeed(`dust:${++this.serial}/${Math.floor(clock)}`);
-    const between = ([from, to]: readonly [number, number], tag: number) => from + (to - from) * sample(id, tag, Tag.look); // prettier-ignore
+    const some = (span: readonly [number, number], tag: number) => between(span, sample(id, tag, Tag.look)); // prettier-ignore
     const lookAt = (at: Spot) => {
       const place = ground.lngLat(at);
       return cover.at(place) ? covers(place) : undefined;
@@ -166,8 +166,8 @@ export class DustWhirls implements Crew {
       const from: Spot = [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v];
       const look = lookAt(from);
       if (look === undefined || !BARE.has(look)) continue;
-      const lasts = between(DUSTY.lasts, 2);
-      const whirl: Whirl = { id, born: clock, ends: clock + lasts, from, dir: [...wind.dir], speed: between(DUSTY.strays, 3), reach: between(DUSTY.reach, 4), beat: -1 }; // prettier-ignore
+      const lasts = some(DUSTY.lasts, 2);
+      const whirl: Whirl = { id, born: clock, ends: clock + lasts, from, dir: [...wind.dir], speed: some(DUSTY.strays, 3), reach: some(DUSTY.reach, 4), beat: -1 }; // prettier-ignore
       // As far as the fields go, and dry land.
       for (let age = 1; age < lasts; age++) {
         const over = lookAt(strayed(whirl, age));

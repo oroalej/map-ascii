@@ -22,7 +22,7 @@ import { lanesOf } from '../fronts';
 import { onTrip, type Trip } from '../commute';
 import { inFarm, LAND, ofFarm, uncrossed, type Plot, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
-import { lookAt, underOf } from '../under';
+import { underOf } from '../under';
 
 const sizeOf = (wide: number) => SIZES.filter((from) => wide >= from).length;
 /** Up to how much ground to a character, m, each is there. */
@@ -1069,14 +1069,11 @@ export class Till implements Crew {
 
   /** Rings open where the visitor clicks the water. */
   private ripple({ scene, poked, touches }: Frame) {
-    const { time, wide, ground, farms } = scene;
+    const { time, wide } = scene;
     if (poked && wide < FAR.ring) {
-      const at = ground.meters(poked);
-      const wet = farms.some((farm) => {
-        const look = lookAt(farm, ofFarm(farm, at), scene.worked(farm));
-        return look !== undefined && underOf(look) === 'water';
-      });
-      if (wet) this.ripples.push({ at: poked, since: time });
+      const look = scene.covers(poked);
+      if (look !== undefined && underOf(look) === 'water')
+        this.ripples.push({ at: poked, since: time });
     }
     this.ripples = this.ripples
       .filter(({ since }) => time >= since && time - since < RING.seconds + RIPPLE.next)

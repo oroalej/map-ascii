@@ -27,6 +27,8 @@ type Held = {
   lay: FieldLay;
   texture: WebGLTexture;
   sent: Map<number, Uint8Array>;
+  /** What was asked of it last: the same array again has nothing new. */
+  last?: readonly Patch[];
   arcs: WebGLTexture;
   near: WebGLTexture;
   /** The squares whose arcs it knows. */
@@ -83,15 +85,17 @@ export function drawPaddies(
   programs: Programs,
   targets: CellTargets,
   frame: DrawingFrame,
-  patches: () => readonly Patch[],
+  /** Given how much ground a character has, m. */
+  patches: (wide: number) => readonly Patch[],
   moment: Moment,
   ground: Ground,
-  /** What is in view, m. */
+  /** What is in view, or may be before the next picture, m. */
   view: Box,
   /** How the plants stand, and of which kind of tree the hedges are. */
   { nature, hedge }: { nature: YearNow; hedge?: string | undefined } = { nature: EVERGREEN },
 ): void {
-  if (characterMeters(frame.view.camera) > FARTHEST) return;
+  const wide = characterMeters(frame.view.camera);
+  if (wide > FARTHEST) return;
   const info = optionalProgram(gl, programs, 'ink-paddies', fullscreenVertex, paddyFragment);
   if (!info) return;
   const { lay } = ground;
@@ -103,7 +107,8 @@ export function drawPaddies(
   const { texture, sent, arcs, near } = held;
   sendSquares(gl, held, view);
   let bound = false;
-  for (const { slot, texels } of patches()) {
+  const now = patches(wide);
+  for (const { slot, texels } of now === held.last ? [] : now) {
     const [x, y] = placeOf(slot);
     const known = sent.get(slot);
     if (known === texels || known?.every((byte, i) => byte === texels[i])) continue;
@@ -116,6 +121,7 @@ export function drawPaddies(
     gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, PATCH.cols, PATCH.rows, gl.RGBA, gl.UNSIGNED_BYTE, texels); // prettier-ignore
     sent.set(slot, texels);
   }
+  held.last = now;
   gl.useProgram(info.program);
   setChangedUniforms(
     info,

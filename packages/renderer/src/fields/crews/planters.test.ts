@@ -133,7 +133,7 @@ describe('a row of planters', () => {
           expect(leg.from).toBeGreaterThan(from.to);
           if (from.rests || to.rests || from.plot !== to.plot) return;
           // They do not run, and the front is hardly under way when the last of them bends down.
-          expect(leg.ends.at(-1)! / (leg.to - leg.from - 1.3)).toBeLessThan(1.33);
+          expect(leg.far / (leg.to - leg.from - 1.3)).toBeLessThan(1.33);
           expect(leg.to).toBeLessThan(to.from + 3);
         });
     }

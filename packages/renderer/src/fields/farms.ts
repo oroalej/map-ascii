@@ -24,7 +24,7 @@ import {
   apart,
   farmShape,
   inFarm,
-  LAND,
+  meet,
   type Box,
   type FarmShape,
   type Ground,
@@ -481,8 +481,7 @@ function keep<Of>(all: Map<number, Of>, key: number, one: Of) {
   if (all.size > KEPT) all.delete(all.keys().next().value!);
 }
 
-/** How far a farm reaches from its middle at the most, m: on the outside of a sharp bend it is drawn out. */
-const REACH = 300;
+type Covered = (at: Spot) => boolean | undefined;
 
 /** The farms there are, each worked out once a day, and again when more of the map has come in. */
 export class Farms {
@@ -494,30 +493,21 @@ export class Farms {
   news = 0;
 
   /**
-   * `covered` says of a place whether it is farmland, or undefined where the map has nothing or not
-   * yet, and `lies` whether a farm is within some bounds of the map.
+   * `covered` says of a place on the ground whether it is farmland, or undefined where the map has
+   * nothing or not yet, and `lies` whether a farm is within some bounds of the map.
    */
   constructor(
-    private covered: (farm: FarmShape, at: Spot) => boolean | undefined,
+    private covered: Covered,
     private lies: Lies,
     private lay = new FieldLay(),
   ) {}
 
   /** More of the map is in, or less: forgets the farms that reach into these parts of it, m. */
-  recover(covered: (farm: FarmShape, at: Spot) => boolean | undefined, parts: readonly Box[]) {
+  recover(covered: Covered, parts: readonly Box[]) {
     this.covered = covered;
     this.news++;
-    for (const [key, farm] of this.farms) {
-      const [x, y] = middleOf(farm);
-      if (
-        parts.some(
-          ([x0, y0, x1, y1]) =>
-            x > x0 - REACH && x < x1 + REACH && y > y0 - REACH && y < y1 + REACH,
-        )
-      )
-        // prettier-ignore
-        this.farms.delete(key);
-    }
+    for (const [key, { box }] of this.farms)
+      if (parts.some((part) => meet(box, part))) this.farms.delete(key);
   }
   /** The city's date, and what grows there when. */
   update(calendar: Calendar) {
@@ -529,11 +519,10 @@ export class Farms {
     this.farms.clear();
   }
 
-  /** Whether a place in a farm is in its own strip, rather than nearer to another line. */
-  private holds(farm: FarmShape, at: Spot): boolean {
-    const [strip, i, j] = farm.block;
+  /** Whether a place on the ground is in a block's own strip, rather than nearer to another line. */
+  private holds([strip, i, j]: Block, at: Spot): boolean {
     if (strip === OPEN && !this.lay.lines.length) return true;
-    const found = this.lay.find(...inFarm(farm, at));
+    const found = this.lay.find(...at);
     if (found?.strip !== strip) return false;
     const [, col, row] = this.lay.blockOf(found);
     return col === i && row === j;
@@ -547,15 +536,16 @@ export class Farms {
     if (!shape) keep(this.shapes, key, (shape = farmShape(this.lay, block, half)));
     const { chores, ...growth } = growthOf(shape, this.calendar!, this.lies);
     const mapped = (plot: Plot) => {
-      let on = 0;
+      let off = 0;
       for (const x of LOOKED)
         for (const y of LOOKED) {
-          const at = [plot.at[0] + plot.size[0] * x, plot.at[1] + plot.size[1] * y] as const;
+          const at = inFarm(shape, [plot.at[0] + plot.size[0] * x, plot.at[1] + plot.size[1] * y]);
           // Nobody goes where the map has nothing: some of it stays blank for good. Nor where
           // the fields of the next road or creek have begun.
-          if (this.covered(shape, at) && this.holds(shape, at)) on++;
+          if (this.covered(at) && this.holds(block, at)) continue;
+          if (++off > LOOKED.length ** 2 * 0.2) return false;
         }
-      return on >= LOOKED.length ** 2 * 0.8;
+      return true;
     };
     // Asking the map about every plot is most of the work here, and to most farms nobody goes.
     let order: readonly Plot[] | undefined;
@@ -581,12 +571,10 @@ export class Farms {
   }
 }
 
-/** The middle of a farm, on the ground. */
-export const middleOf = (farm: FarmShape): Spot => inFarm(farm, [LAND.block / 2, LAND.deep / 2]);
 /** Whether the middle of a farm is within some bounds, for a ground (land.ts). */
 export const liesOn =
   (ground: Ground): Lies =>
-  (farm, [west, south, east, north]) => {
-    const [lng, lat] = ground.lngLat(middleOf(farm));
+  ({ middle }, [west, south, east, north]) => {
+    const [lng, lat] = ground.lngLat(middle);
     return lng >= west! && lng <= east! && lat >= south! && lat <= north!;
   };

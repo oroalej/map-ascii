@@ -159,7 +159,7 @@ export const loadFields = (atlas: AtlasState) => {
       const found = of.readable(file);
       atlas.wild.fields = new of.Fields(atlas.sky, crops, undefined, found);
       atlas.drawDirty = true;
-      return found;
+      return found && file;
     })
     // Farmland keeps its plain rows.
     .catch(() => undefined)

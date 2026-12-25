@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { artStamp, FACINGS } from '../../drawings/stamps';
 import { BirdPose } from '../../life/birds';
 import type { VisibleAgent } from '../../life/simulate';
-import { cornerOf, isToil, middleOf, shiftOf, WORK, type Farm, type Job } from '../farms';
+import { cornerOf, isToil, shiftOf, WORK, type Farm, type Job } from '../farms';
 import { FIGURES } from '../figures/mayas';
 import { laneAt, lanesOf } from '../fronts';
 import type { Spot } from '../land';
@@ -252,7 +252,7 @@ it('takes a quick wave of the hand for what it is, and a click from further off'
 
 /** A view with a farm in the middle, so many m wide and deep. */
 function viewOf(farm: Farm, wide: number, deep: number): FieldScene['bounds'] {
-  const [x, y] = middleOf(farm);
+  const [x, y] = farm.middle;
   const [west, north] = ground.lngLat([x - wide / 2, y - deep / 2]);
   const [east, south] = ground.lngLat([x + wide / 2, y + deep / 2]);
   return [west, south, east, north];

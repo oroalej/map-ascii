@@ -31,7 +31,6 @@ import {
   type Job,
   type PlotLook,
   type Toil,
-  middleOf,
 } from './farms';
 import { Front } from './fronts';
 import { BLOCK, FieldLay, OPEN } from './lay';
@@ -164,7 +163,7 @@ describe('jobs', () => {
     expect(here).toMatchObject({ order: [], job: undefined });
     // Once that part of it is in, its farms are worked out anew.
     const { news } = farms;
-    const [x, y] = middleOf(here);
+    const [x, y] = here.middle;
     farms.recover(() => true, [[x - 1, y - 1, x + 1, y + 1]]);
     expect(farms.news).toBeGreaterThan(news);
     expect(farms.at([OPEN, 1, 1], 0).order).toHaveLength(6);

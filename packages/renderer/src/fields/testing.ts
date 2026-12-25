@@ -5,9 +5,10 @@ import { gustOverMap } from '../life/gusts';
 import { HERE } from '../wildlife/frog-testing';
 import { Cover } from './cover';
 import { Farms, type Farm, type Job } from './farms';
-import { Ground, ofFarm, type FarmShape, type Spot } from './land';
-import { OPEN, type FieldLay } from './lay';
+import { farmShape, Ground, LAND, ofFarm, type FarmShape, type Spot } from './land';
+import { FieldLay, OPEN } from './lay';
 import type { FieldScene } from './scene';
+import { lookAt } from './under';
 
 /** A rice calendar with everything in it, and farms at all times of it. */
 export const CROPS = {
@@ -89,13 +90,22 @@ export const BENDS: Lay = (() => {
 })();
 export const bent = new Ground(ANCHOR, BENDS);
 
-/** All the farms, on a day of the year; `on` says where there is farmland. */
+/** All the farms, on a day of the year; `on` says where of a farm there is farmland. */
 export function farmsOn(
   dayOfYear = 150,
-  on: (farm: FarmShape, at: Spot) => boolean = () => true,
-  lay?: FieldLay,
+  on?: (farm: FarmShape, at: Spot) => boolean,
+  lay = new FieldLay(),
 ) {
-  const farms = new Farms(on, () => true, lay);
+  const covered = (spot: Spot) => {
+    const block = lay.blockOf(lay.find(...spot)!);
+    return ([0, 1] as const).some((half) => {
+      const farm = farmShape(lay, block, half);
+      const at = ofFarm(farm, spot);
+      const inside = at[0] >= 0 && at[0] <= LAND.block && at[1] >= 0 && at[1] <= LAND.deep;
+      return inside && on!(farm, at);
+    });
+  };
+  const farms = new Farms(on ? covered : () => true, () => true, lay);
   farms.update({ crops: CROPS, year: 2026, dayOfYear });
   return farms;
 }
@@ -141,7 +151,7 @@ export function fieldOn(farm: Farm, more: Partial<FieldScene> = {}): FieldScene 
     farms: [farm],
     ground,
     cover: new Cover([]),
-    covers: () => undefined,
+    covers: (at) => lookAt(farm, ofFarm(farm, ground.meters(at)), more.time ?? 0),
     whirls: false,
     pointer: cursor && ground.meters(cursor),
     wind,

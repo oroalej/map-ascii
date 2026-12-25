@@ -56,6 +56,9 @@ export type FarmShape = {
   cuts: readonly (readonly [number, number])[];
   /** The plot that somebody lives on, on some farms: a hut with a garden round it. */
   home: Plot | undefined;
+  /** Its middle on the ground, and the box that all of it is in, m. */
+  middle: Spot;
+  box: Box;
 };
 /** How many farms have a hut. */
 const HOMES = 0.2;
@@ -149,10 +152,22 @@ export function farmShape(lay: FieldLay, block: Block, of: 0 | 1): FarmShape {
   // At one of its four corners, where the paths are.
   const corner = Math.floor(sample(seed, 0, 13) * 4);
   const home = sample(seed, 0, 12) < HOMES ? plots[[0, 2, 3, 5][corner]!] : undefined;
-  const shape = { lay, block, half: of, turned, down: false, seed, plots, border, cuts, home };
-  const [x, y] = alongFarm(shape);
-  return { ...shape, down: Math.abs(y) > Math.abs(x) };
+  const shape = { lay, block, half: of, turned, seed, plots, border, cuts, home };
+  const { at, ways } = bearings(shape, [LAND.block / 2, LAND.deep / 2]);
+  const [x, y] = ways[0];
+  const [x0, y0, x1, y1] = around(OUTLINE.map((spot) => inFarm(shape, spot)));
+  return {
+    ...shape,
+    down: Math.abs(y) > Math.abs(x),
+    middle: [at.x, at.y],
+    box: [x0 - BULGE, y0 - BULGE, x1 + BULGE, y1 + BULGE],
+  };
 }
+/** Round a farm: its corners and halfway between them. So far it may bulge out past those, m. */
+const OUTLINE = [0, 0.5, 1].flatMap((u) =>
+  [0, 0.5, 1].map((v): Spot => [LAND.block * u, LAND.deep * v]),
+);
+const BULGE = 5;
 
 type Laid = Pick<FarmShape, 'lay' | 'block' | 'half' | 'turned'>;
 const within = (v: number, most: number) => Math.min(most, Math.max(0, v));

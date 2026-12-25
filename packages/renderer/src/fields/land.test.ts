@@ -7,6 +7,7 @@ import {
   farmShape,
   inFarm,
   LAND,
+  meet,
   ofFarm,
   uncrossed,
   type FarmShape,
@@ -124,6 +125,7 @@ it('bends a farm with the road it lies by, and finds every place of it again', (
   for (const [i, farm] of BENT.entries()) {
     const at: Spot = [dice(i, 5) * LAND.block, dice(i, 6) * LAND.deep];
     const there = inFarm(farm, at);
+    expect(meet(farm.box, [...there, ...there])).toBe(true);
     // Only where it is the nearest line's: past the middle of a bend its blocks fold over each other.
     const strip = bent.lay.find(...there);
     if (strip?.strip !== farm.block[0]) continue;

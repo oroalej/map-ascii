@@ -4,7 +4,7 @@
  * and they come back in from there. Whoever comes along finds them where they are.
  */
 import { walkFlap } from '../life/people';
-import { middleOf, type Farm } from './farms';
+import type { Farm } from './farms';
 import { crossed, type Box, type Spot } from './land';
 
 /** m/s: at the end of the day, in the morning, and from a storm or right after one. */
@@ -61,8 +61,8 @@ export class Commute {
       now.farm = farm;
       now.home = home;
       if (now.gone === (home ? Infinity : 0)) continue;
-      if (now.gone === 0 || now.gone === Infinity) now.out = nearestEdge(middleOf(farm), view);
-      const all = farAlong(middleOf(farm), now.out, view) + REACH;
+      if (now.gone === 0 || now.gone === Infinity) now.out = nearestEdge(farm.middle, view);
+      const all = farAlong(farm.middle, now.out, view) + REACH;
       const why = runs ? 'runs' : home ? 'home' : 'back';
       const by = Math.max(PACE[why], all / TAKES[why]) * seconds;
       now.gone = home ? now.gone + by : Math.max(0, Math.min(now.gone, all) - by);

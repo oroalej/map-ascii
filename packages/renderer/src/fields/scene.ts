@@ -8,16 +8,7 @@ import type { WindNow } from '../life/wind';
 import type { Cover } from './cover';
 import type { Trip } from './commute';
 import type { Farm, Job, Look } from './farms';
-import {
-  around,
-  cornersOf,
-  inFarm,
-  LAND,
-  meet,
-  type FarmShape,
-  type Ground,
-  type Spot,
-} from './land';
+import { meet, type FarmShape, type Ground, type Spot } from './land';
 import type { VisibleAgent } from '../life/simulate';
 
 export type FieldScene = WildScene & {
@@ -78,9 +69,7 @@ export class Cast {
   pick({ bounds, ground }: FieldScene, farms: readonly Farm[], most: number): Farm[] {
     const [x0, y0, x1, y1] = ground.boxOf(bounds);
     const view = [x0 - ASIDE, y0 - ASIDE, x1 + ASIDE, y1 + ASIDE] as const;
-    const here = farms.filter((farm) =>
-      meet(view, around(cornersOf([0, 0, LAND.block, LAND.deep]).map((at) => inFarm(farm, at)))),
-    );
+    const here = farms.filter(({ box }) => meet(view, box));
     const last = this.seen;
     let room = most - here.filter(({ key }) => last.get(key)).length;
     this.seen = new Map(here.map(({ key }) => [key, last.get(key) ?? room-- > 0]));
