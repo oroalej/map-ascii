@@ -16,6 +16,10 @@ export const SCENE_PROFILES: readonly DialogueProfile[] = [
   'procession-cheer',
   'companion',
   'peddler-call',
+  'heave',
+  'rescue',
+  'power',
+  'flood',
   'noticed',
 ];
 export const LOOK_ANCHORS: readonly DialogueAnchor[] = [

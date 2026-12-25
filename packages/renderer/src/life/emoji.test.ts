@@ -1362,6 +1362,18 @@ describe('emoji ambient eligibility', () => {
     expect(moods({ ...o, subject: 'dog' }, { rain: 0, minutes: 1200 })).not.toContain('karaoke');
     expect(moods(fixture().o, { rain: 0, minutes: 1200 })).not.toContain('karaoke');
   });
+  it('is tired of wading only on foot, and where the water is up to the knees', () => {
+    const deep = (m: number) => ({ wading: { afoot: () => m } });
+    const { o } = worshipper();
+    const env = { rain: 0, minutes: 600 };
+    for (const one of [o, fixture().o]) {
+      expect(moods(one, env)).not.toContain('tired');
+      expect(moods({ ...one, ...deep(EMOJI.knees - 0.01) }, env)).not.toContain('tired');
+      expect(moods({ ...one, ...deep(EMOJI.knees) }, env)).toContain('tired');
+    }
+    for (const kind of ['vehicle', 'dog'] as const)
+      expect(moods({ ...fixture(kind).o, ...deep(1) }, env)).not.toContain('tired');
+  });
   it('sneezes in exposed rain or resolved storm, without a time restriction', () => {
     const f = fixture();
     expect(
@@ -1409,6 +1421,73 @@ describe('emoji ambient eligibility', () => {
       f.o.still = true;
       expect(moods(f.o, hot)).toContain('hot');
       expect(moods(f.o, hot)).not.toContain('melting');
+    }
+  });
+  it('has people look up at the clouds on the mountain by day, now and then', () => {
+    const { o } = fixture();
+    const day = { rain: 0, minutes: 600, sunAltitude: 40 };
+    for (const slopes of ['gathering', 'covered', 'thinning'] as const) {
+      const pool = ambientPool(o, { ...day, slopes });
+      const all = pool.reduce((sum, { weight }) => sum + weight, 0);
+      expect(pool.find((p) => p.mood === 'cloudy')!.weight / all).toBeLessThan(0.2);
+      expect(moods(o, { ...day, slopes, sunAltitude: -5 })).not.toContain('cloudy');
+      // In a shower they have the rain itself.
+      expect(moods(o, { ...day, slopes, rain: 1 })).not.toContain('cloudy');
+    }
+    for (const slopes of ['few', 'inside', undefined] as const)
+      expect(moods(o, { ...day, slopes })).not.toContain('cloudy');
+    for (const kind of ['vehicle', 'dog', 'cat'] as const)
+      for (const slopes of ['covered', 'inside'] as const) {
+        const got = moods(fixture(kind).o, { ...day, slopes });
+        for (const mood of ['cloudy', 'chilly']) expect(got).not.toContain(mood);
+      }
+  });
+  it('has people beside a river look at it while it stands high, now and then', () => {
+    const day = { rain: 0, minutes: 600, sunAltitude: 40 };
+    const at = (o: EmojiObservation, env: LifeEnv, byRiver = true) =>
+      ambientPool(o, env, [], 0, false, 0, byRiver);
+    const { o } = fixture();
+    for (const mountainRain of ['rising', 'high'] as const) {
+      const pool = at(o, { ...day, mountainRain });
+      const all = pool.reduce((sum, { weight }) => sum + weight, 0);
+      expect(pool.find((p) => p.mood === 'flooding')!.weight / all).toBeLessThan(0.2);
+      expect(moods(o, { ...day, mountainRain })).not.toContain('flooding');
+      for (const kind of ['vehicle', 'dog', 'cat'] as const)
+        expect(at(fixture(kind).o, { ...day, mountainRain }).map((p) => p.mood)).not.toContain(
+          'flooding',
+        );
+    }
+    for (const mountainRain of ['darkening', 'raining', 'sinking', undefined] as const)
+      expect(at(o, { ...day, mountainRain }).map((p) => p.mood)).not.toContain('flooding');
+  });
+  it('asks who is beside a river only for people, when it rains on the mountain', () => {
+    for (const [kind, mountainRain, asked] of [
+      ['person', 'high', true],
+      ['person', undefined, false],
+      ['dog', 'high', false],
+    ] as const) {
+      const f = fixture(kind);
+      const byRiver = vi.fn(() => true);
+      const observer = new EmojiObserver(123, f.tile.perMeter, { rng: () => 0, byRiver });
+      for (let clock = 0; clock <= EMOJI.firstAttempt[1]; clock += 0.5)
+        observer.step(0.5, 19, { rain: 0, minutes: 600, clock, mountainRain }, [f.o]);
+      expect(byRiver.mock.calls.length > 0, `${kind} ${mountainRain}`).toBe(asked);
+      if (asked) expect(byRiver).toHaveBeenCalledWith(f.m);
+    }
+  });
+  it('is chilly inside a cloud, never hot', () => {
+    const noon = { rain: 0, minutes: 720, sunAltitude: 80 };
+    const inside = { ...noon, slopes: 'inside' as const };
+    const person = fixture().o;
+    expect(moods(person, { ...noon, slopes: 'covered' })).toContain('hot');
+    expect(moods(person, { ...noon, slopes: 'covered' })).not.toContain('chilly');
+    expect(moods(person, inside)).toContain('chilly');
+    const driver = fixture('vehicle');
+    driver.m.vehicle = 'motorcycle';
+    const dog = { ...fixture('dog').o, still: true };
+    for (const o of [person, driver.o, dog]) {
+      expect(moods(o, noon)).toContain('hot');
+      for (const mood of ['hot', 'melting']) expect(moods(o, inside)).not.toContain(mood);
     }
   });
   it('leaves silly to children, above all to those playing at a place', () => {
@@ -1806,7 +1885,7 @@ describe('answers to a mood', () => {
   /** How often `other` answers `mood` of the one of `f`, over many times, and with what. */
   const answersTo = (
     f: ReturnType<typeof fixture>,
-    mood: 'sneeze' | 'angry' | 'hungry',
+    mood: 'sneeze' | 'angry' | 'hungry' | 'chilly' | 'flooding',
     other: EmojiObservation,
   ) => {
     const got: (string | undefined)[] = [];
@@ -1837,6 +1916,14 @@ describe('answers to a mood', () => {
     expect(got).toHaveLength(40 * ANSWERS.chance);
     expect(new Set(got)).toEqual(new Set(['curious']));
     expect(answersTo(f, 'sneeze', beside(f, 9))).toEqual([]);
+  });
+  it('come from somebody who is just as chilly', () => {
+    const f = fixture('person');
+    expect(new Set(answersTo(f, 'chilly', beside(f, 4)))).toEqual(new Set(['chilly']));
+  });
+  it('come from somebody who looks at the river too', () => {
+    const f = fixture('person');
+    expect(new Set(answersTo(f, 'flooding', beside(f, 4)))).toEqual(new Set(['flooding']));
   });
   it('come from the driver ahead in the lane, not from one behind, beside or coming the other way', () => {
     const f = fixture('vehicle');

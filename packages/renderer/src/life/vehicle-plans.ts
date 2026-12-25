@@ -254,6 +254,37 @@ export const FINE_PLANS = {
       'BErnEEnEEnEEnEEnErRLLVVVBBBB',
     ),
   ],
+  garbagetruck: [
+    // Shut, with the step for its crew behind it; and its hopper open, bags in it.
+    ...[
+      ['NNNBW', 'AANNN', 'ANNNN'],
+      ['NXKNW', 'KXKXN', 'XKXKN'],
+    ].map((rear) =>
+      both(
+        `${rear[0]}WWBBBBBBBBBBBBBBWWWBmBBBB`,
+        `${rear[1]}RrPPPrRRRrPPPrRRsFFFVVVBB`,
+        `${rear[2]}RrPPPrRRRrPPPrRRsFFFVVVBB`,
+      ),
+    ),
+  ],
+  linetruck: [
+    // Lockers down its sides; the boom folded along its back, with the basket at its tail.
+    both(
+      'BBWWWAAdAAAdAAAdBBBWWWBmBBBB',
+      'BrRRRrRRRRRRRRRrRRsLLRVVVBBB',
+      'XXXrAAAAAAAAAAAAAPsLLRVVVBBB',
+    ),
+    // The same while the boom is out: its turntable is all that is left of it there.
+    both(
+      'BBWWWAAdAAAdAAAdBBBWWWBmBBBB',
+      'BrRRRrRRRRRRRRrDDDsLLRVVVBBB',
+      'BrEEErEEEEEEEErDhDsLLRVVVBBB',
+    ),
+  ],
+  roller: [
+    // Two steel drums, and the seat between them.
+    both('NNNsBBBBBsNNN', 'NNNsBAAABsNNN'),
+  ],
   'box-cart': [
     // A closed box under a little roof, wheels and a lamp.
     [
@@ -298,6 +329,10 @@ export const FINE_PLANS = {
       '.DD.........WWWW..',
       'DD..........WWWW..',
     ],
+  ],
+  rescueboat: [
+    // Benches across an open hull, somebody at either end, a lamp at the bow.
+    both('.BBBBBBBBBBB....', 'BBsRRsRRsRRsBBB.', 'BDDRRRRRRRRDDBBH'),
   ],
 } as const satisfies Record<string, readonly (readonly string[])[]>;
 

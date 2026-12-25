@@ -2,7 +2,15 @@ import { expect, it } from 'vitest';
 import { classId } from '../classes';
 import { bankMesh, packBanks, riverBanks } from '../raster/banks';
 import { EXTENT, insidePolygon, metersPerUnit } from '../raster/tile-space';
-import { drawnBack, edgeShift, isBed, isFlooded, risen, riverTone } from './river-level';
+import {
+  drawnBack,
+  edgeShift,
+  FLOOD_REACH,
+  isBed,
+  isFlooded,
+  risen,
+  riverTone,
+} from './river-level';
 import { riverWhile } from './river-look';
 
 const tile = { z: 16, x: 55192, y: 30266 };
@@ -17,7 +25,7 @@ const polygon = [[...side(-WIDE / 2), ...side(WIDE / 2).reverse()]];
 const banks = riverBanks([{ id: 1, polygon }], [side(0)], tile, unitMeters);
 const packed = packBanks(banks)!;
 const mesh = bankMesh(banks, unitMeters);
-const LEVELS = [-1, -0.6, -0.25, 0, 0.3, 1];
+const LEVELS = [-1, -0.6, -0.25, 0, 0.3, 1, 1.4, 2];
 
 /** What the cell pass draws there: `a_surface.x` over the mesh's triangles, kept as shaders/cell.ts does. */
 function drawn(x: number, y: number, river: number): 'bed' | 'flood' | undefined {
@@ -38,7 +46,7 @@ function drawn(x: number, y: number, river: number): 'bed' | 'flood' | undefined
     const v = ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)) / area;
     if (u < 0 || v < 0 || u + v > 1) continue;
     const share = a.share + u * (b.share - a.share) + v * (c.share - a.share);
-    if (share > Math.abs(river)) continue;
+    if (share > (river < 0 ? -river : risen(river))) continue;
     return mesh.meta[mesh.indices[i]! * 4] === classId('river_bed') ? 'bed' : 'flood';
   }
   return;
@@ -71,7 +79,7 @@ it('has the bed only on the mapped river, and high water only beside it', () => 
       y: 2048 + units(((i * 53) % 240) - 120) + 0.3,
     };
     if (isBed(packed, p.x, p.y, -1)) expect(insidePolygon(polygon, p)).toBe(true);
-    if (isFlooded(packed, p.x, p.y, 1)) expect(insidePolygon(polygon, p)).toBe(false);
+    if (isFlooded(packed, p.x, p.y, 2)) expect(insidePolygon(polygon, p)).toBe(false);
   }
 });
 
@@ -84,7 +92,8 @@ it('moves the edge the way the water goes, as far as the picture does', () => {
       over = Math.hypot(highX! - x!, highY! - y!);
     expect(edgeShift(packed, x!, y!, -1)).toBeCloseTo(back, 3);
     expect(edgeShift(packed, x!, y!, -0.5)).toBeCloseTo(back / 2, 3);
-    expect(edgeShift(packed, x!, y!, 1)).toBeCloseTo(-over, 3);
+    expect(edgeShift(packed, x!, y!, 1)).toBeCloseTo(-over / FLOOD_REACH, 3);
+    expect(edgeShift(packed, x!, y!, 2)).toBeCloseTo(-over, 3);
     expect(edgeShift(packed, x!, y!, 0)).toBe(0);
   }
   // Nothing near, and a tile that has no river.
@@ -106,7 +115,11 @@ it('stands at its mapped banks while boats go by them, in a procession or a stor
 
 it('keeps to its limits, whatever the level', () => {
   expect([-3, -1, -0.5, 0, 1].map(drawnBack)).toEqual([1, 1, 0.5, 0, 0]);
-  expect([3, 1, 0.5, 0, -1].map(risen)).toEqual([1, 1, 0.5, 0, 0]);
+  expect([3, 2, 0, -1].map(risen)).toEqual([1, 1, 0, 0]);
+  // The year alone covers the first part of the land beside it, and rain on the mountain the rest.
+  expect(risen(1)).toBeCloseTo(1 / FLOOD_REACH);
+  expect(risen(0.5)).toBeCloseTo(risen(1) / 2);
+  expect(risen(1.5)).toBeGreaterThan(risen(1) * 2);
 });
 
 it('silts in the rains but never all of it, greens a little when low, and is as it was between', () => {
@@ -129,4 +142,14 @@ it('silts in the rains but never all of it, greens a little when low, and is as 
     [0.6, 0.9],
   ] as const)
     expect(at(a).far).toBeLessThan(at(b).far);
+});
+
+it('comes down from the mountain nearly all mud, also in a dry month', () => {
+  for (const river of [-1, 0, 1]) {
+    const [red, green, blue, share] = riverTone(river, 1);
+    expect(red).toBeGreaterThan(green);
+    expect(green).toBeGreaterThan(blue);
+    expect(share).toBeCloseTo(0.85);
+    expect(riverTone(river, 0.5)[3]).toBeLessThan(share);
+  }
 });

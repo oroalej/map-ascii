@@ -9,6 +9,7 @@ import { setChangedUniforms } from '../gpu';
 import type { Programs } from '../gpu-context';
 import type { ProgramInfo } from '../program-info';
 import { showerUniforms } from '../life/cloudburst';
+import { floodUniforms } from '../life/flood';
 import { Streaks, STREAK, STREAK_PARTS, STREAK_STRIDE, type StreakView } from '../life/streaks';
 import { optionalProgram } from '../optional-programs';
 import { streakFragment, streakVertex } from '../shaders/drawings/streaks';
@@ -30,12 +31,15 @@ export const wetPlaceUniforms = (programs: Programs, frame: DrawingFrame) => ({
   u_meterStep: frame.lighting.u_meterStep,
   u_rain: frame.weather.rain,
   u_wet: frame.weather.wet ?? 0,
+  ...floodUniforms(frame.weather.flood),
   ...showerUniforms(frame),
   ...shelterUniforms(programs, frame, programs.roads!.texture),
 });
-/** Whether any of the ground is wet, by the rain or a visitor's little cloud. */
+/** Whether any of the ground is wet, by the rain, a visitor's little cloud or the last of a flood. */
 export const wetNow = ({ weather }: Pick<DrawingFrame, 'weather'>) =>
-  (weather.wet ?? 0) > 0 || !!weather.bursts?.some(({ wet }) => wet > 0);
+  (weather.wet ?? 0) > 0 ||
+  (weather.flood?.level ?? 0) > 0 ||
+  !!weather.bursts?.some(({ wet }) => wet > 0);
 
 export const drawStreaks: Drawing = (gl, programs, targets, frame) => {
   const { view, grid, placement, box, slots, metersPerPx, focused } = frame;
@@ -71,7 +75,7 @@ export const drawStreaks: Drawing = (gl, programs, targets, frame) => {
     held.set(info, own);
   }
   const { streaks } = own;
-  streaks.look(seen).fixtures(frame.fixtures, frame.clock).agents(frame.agents);
+  streaks.look(seen).fixtures(frame.fixtures, frame.clock, frame.unpowered).agents(frame.agents);
   if (!streaks.count) return;
   gl.bindVertexArray(own.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, own.buffer);

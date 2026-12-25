@@ -6,11 +6,14 @@ import {
   SCENE_PROFILES,
   LOOK_ANCHORS,
   DIALOGUE_WEATHER as WEATHER,
+  type DialogueAct,
+  type CloudsHere,
   type DialogueAnchor,
   type DialogueChoice,
   type DialogueConditions,
   type DialogueProfile,
   type GreetingPeriods,
+  type MountainRain,
   type Trait,
 } from '@atlas/shared';
 import { random } from './random';
@@ -51,7 +54,13 @@ export type DialogueContext = {
   sunAltitude?: number;
   shaded?: boolean;
   clearing?: boolean;
+  /** The clouds on the mountain, for somebody on its slopes. */
+  clouds?: CloudsHere;
+  /** What rain on that mountain has come to, for everybody in the city. */
+  mountainRain?: MountainRain;
   arrival?: boolean;
+  /** Streets are under water. */
+  flooded?: boolean;
   place?: string;
   anchors?: readonly DialogueAnchor[];
   figures: readonly string[];
@@ -59,6 +68,8 @@ export type DialogueContext = {
   traits?: readonly (Trait | undefined)[];
   day?: DialogueDay;
   profiles?: readonly DialogueProfile[];
+  /** What they are at, in a scene that has a line for each. */
+  act?: DialogueAct;
   delivery?: DialogueChoice['delivery'];
   peddler?: { goods: string; event?: 'hover' | 'leaving'; tier?: 'event' | 'weather' | 'plain' };
 };
@@ -211,12 +222,17 @@ const apt = ({ conditions: q }: DialogueChoice) =>
     q.seasons ||
     q.weekdays ||
     q.trait ||
+    q.clouds ||
+    q.mountainRain ||
     (q.anchor && NEARBY.includes(q.anchor))
   );
 /** Said only while the streets dry, which takes a few minutes. */
 const fleeting = ({ conditions }: DialogueChoice) => conditions?.weather === 'after-rain';
-/** How often it is one of those, or a long talk, and not one of all the others. */
-const PREFER = { fleeting: 0.4, chat: 0.35, apt: 0.3 } as const;
+/**
+ * How often it is one of those, or a long talk, and not one of all the others; and rain on the
+ * mountain or wet streets, which are over in minutes, so few would ever get to them by chance.
+ */
+const PREFER = { rain: 0.3, wet: 0.4, chat: 0.35, apt: 0.3 } as const;
 
 /** Who shows how they feel once `entry` is over: whoever listened to its last line. */
 export function endingOf(
@@ -241,11 +257,16 @@ export function dialogueEligible(
   if (entry.kind === 'greet' && entry.period !== greetingPeriod(c.minutes, periods)) return false;
   if (entry.speakers?.some((slot) => slot >= c.figures.length)) return false;
   const p = entry.profile;
-  if (c.profiles ? !p || !c.profiles.includes(p) : p && SCENE_PROFILES.includes(p)) return false;
+  const q = entry.conditions;
+  // Whoever has something to say about the times may also speak of the mountain: its clouds, its rain.
+  const mountain =
+    p === 'weather' && !!(q?.clouds || q?.mountainRain) && !!c.profiles?.includes('times');
+  if (c.profiles ? !p || !(mountain || c.profiles.includes(p)) : p && SCENE_PROFILES.includes(p))
+    return false;
   if (p === 'school' && c.place !== 'school') return false;
   if (p === 'daily-plans' && c.figures.some((f) => f === 'child')) return false;
   if (p === 'place-reaction' && !c.anchors?.some((a) => LOOK_ANCHORS.includes(a))) return false;
-  const q = entry.conditions;
+  if (q?.act !== c.act) return false;
   if (p === 'peddler-call') {
     if (!c.peddler || (q?.goods && !q.goods.includes(c.peddler.goods))) return false;
     if (q?.event && q.event !== c.peddler.event) return false;
@@ -268,6 +289,12 @@ export function dialogueEligible(
     return false;
   if (!q) return true;
   if (q.trait && c.traits?.[0] !== q.trait) return false;
+  if (q.clouds && (!c.clouds || !q.clouds.includes(c.clouds))) return false;
+  if (q.mountainRain && (!c.mountainRain || !q.mountainRain.includes(c.mountainRain))) return false;
+  // On the slopes rain gives them something else to talk about: they are out in it themselves.
+  if ((q.clouds || q.mountainRain) && c.clouds && c.rain > WEATHER.easing) return false;
+  // Inside a cloud there is neither sun nor heat.
+  if (c.clouds === 'inside' && (q.weather === 'daylight' || q.weather === 'heat')) return false;
   if (!timely(q, c)) return false;
   if (q.anchor && !c.anchors?.includes(q.anchor)) return false;
   if (q.audience === 'adults' && c.figures.some((f) => f === 'child')) return false;
@@ -277,6 +304,7 @@ export function dialogueEligible(
   )
     return false;
   if (q.event === 'arrival' && !c.arrival) return false;
+  if (q.dry && c.flooded) return false;
   switch (q.weather) {
     case 'heat':
       return !!c.shaded && hotAt(c.minutes, c.rain, c.sunAltitude);
@@ -331,15 +359,17 @@ export class DialogueSelector {
       this.byKind.set(choice.kind, list);
     }
   }
-  /** Something long, something for this very moment, or anything else, whichever is still new. */
+  /** The rain over there, something long or for this moment, or anything else, whichever is still new. */
   private prefer(choices: DialogueChoice[]) {
-    const fresh = (pool: DialogueChoice[]) => pool.some((e) => !this.memory.recent.includes(e.id));
-    const now = choices.filter(fleeting);
-    if (fresh(now) && this.rng() < PREFER.fleeting) return now;
+    const rain = choices.filter((e) => e.conditions?.mountainRain);
+    const wet = choices.filter(fleeting);
     const chats = choices.filter((e) => e.profile === 'chat');
-    const timed = choices.filter((e) => e.profile !== 'chat' && apt(e));
-    if (!chats.length && !timed.length) return choices;
+    const own = (e: DialogueChoice) => e.profile !== 'chat' && !fleeting(e) && !rain.includes(e);
+    const timed = choices.filter((e) => apt(e) && own(e));
+    if (!rain.length && !wet.length && !chats.length && !timed.length) return choices;
+    const fresh = (pool: DialogueChoice[]) => pool.some((e) => !this.memory.recent.includes(e.id));
     let roll = this.rng();
+    if (fresh(rain) && (roll -= PREFER.rain) < 0) return rain;
     if (fresh(chats) && (roll -= PREFER.chat) < 0) return chats;
     if (fresh(timed) && (roll -= PREFER.apt) < 0) return timed;
     const rest = choices.filter((e) => e.profile !== 'chat' && !apt(e));

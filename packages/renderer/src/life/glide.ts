@@ -91,6 +91,8 @@ const keep = (view: FrameView, at: number, { id, places, since = Infinity }: Sta
       lat: between(lat, place.lat, share),
       ahead: mixed(ahead, place.ahead, share),
       side: mixed(side, place.side, share),
+      // Nobody blinks in the pointer's hold.
+      ...(agent.flash !== undefined && { flash: undefined }),
     };
   });
   // Further than they can have been ahead: the simulation doesn't hold them after all.
@@ -338,20 +340,27 @@ export class Glide {
   }
 
   /**
-   * What else of `moved` is somewhere: its speed and wake, a kite's hand, those who walk in it, a
-   * rope's points.
+   * What else of `moved` is somewhere: its speed and wake, how far they are with their work, how far
+   * its lights are with blinking (they are lit or not by that, never half), a kite's hand, a boom's
+   * basket, those who walk in it, a rope's points.
    */
   private along(moved: Eased, next: VisibleAgent) {
-    for (const key of ['speed', 'wake'] as const) {
+    for (const key of ['speed', 'wake', 'worked', 'flash'] as const) {
       const [from, to] = [moved[key], next[key]];
+      if (key === 'worked' && moved.work !== next.work) continue;
       if (from !== undefined && to !== undefined && from !== to)
         this.parts.push((share) => (moved[key] = between(from, to, share)));
     }
-    const { people, line, kite } = moved;
+    const { people, line, kite, boom } = moved;
     const [near, far] = [kite?.off, next.kite?.off];
     if (near !== undefined && far !== undefined && near !== far) {
       const flown = (moved.kite = { ...kite! });
       this.parts.push((share) => (flown.off = between(near, far, share)));
+    }
+    const [tip, there] = [boom?.to, next.boom?.to];
+    if (tip && there && (tip[0] !== there[0] || tip[1] !== there[1])) {
+      const swung = (moved.boom = { ...boom! });
+      this.parts.push((share) => (swung.to = mixed(tip, there, share)!));
     }
     if (people && next.people?.length === people.length)
       people.forEach(({ lateral, back }, i) => {

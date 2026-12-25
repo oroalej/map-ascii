@@ -5,7 +5,8 @@
  * hollows. The rain itself wets all of it alike, drop by drop.
  */
 import { float } from '../shaders/float';
-import { LANE_WIDTH_M } from './config';
+import { LANE_WIDTH_M, NARROWER } from '../road-lanes';
+import { MIDDLE_GAP_M, ROAD_AVOID, ROAD_MARGIN_M } from './config';
 import { hollowAt } from './puddles';
 import { ramp, type Meters } from './sky';
 
@@ -26,25 +27,32 @@ export const DAMP = {
   drops: 2,
   /** How far beside a vehicle it still counts: the strips' lanes are measured up to here, m. */
   reach: 2,
-  /** Half of a vehicle, and its room to the kerb (config.ts `laneOffset`), m. */
-  room: 1.1,
+} as const;
+/** Half of a car, which keeps so far from the middle of a street and from its kerb, m (config.ts `laneOffset`). */
+const CAR = 0.9;
+const ROOM = {
+  middle: CAR + MIDDLE_GAP_M,
+  verge: +(CAR - ROAD_AVOID.shoulder).toFixed(3),
+  kerb: CAR + ROAD_MARGIN_M,
 } as const;
 
 /**
  * How far `aside` (m, from the middle of the street) is from the middle of the nearest lane: the
- * same lanes the traffic keeps to (config.ts `laneOffset`). Of streets that go one way only those
- * with lanes of their own (`lanes`) are known; the others' middle has the same tracks.
+ * same lanes the traffic keeps to (config.ts `laneOffset`). `painted` is how many the paint divides
+ * all of the street into; without any it is one that goes both ways, as most of them are.
  */
-export function laneAway(aside: number, half: number, lanes = false): number {
+export function laneAway(aside: number, half: number, painted = 0): number {
   const y = Math.abs(aside);
-  const count = Math.max(1, Math.floor(((lanes ? 2 : 1) * half) / LANE_WIDTH_M + 1e-4));
-  const wide = ((lanes ? 2 : 1) * half) / count;
-  if (lanes) {
-    const at = (y + half) / wide;
+  if (painted > 0) {
+    const wide = (2 * half) / painted,
+      at = (y + half) / wide;
     return Math.abs(at - Math.floor(at) - 0.5) * wide;
   }
-  const lane = Math.min(count - 1, Math.floor(y / wide));
-  return Math.abs(y - Math.min((lane + 0.5) * wide, Math.max(0, half - DAMP.room)));
+  const count = Math.max(1, Math.floor(half / LANE_WIDTH_M + NARROWER)),
+    wide = half / count;
+  const middle = (Math.min(count - 1, Math.floor(y / wide)) + 0.5) * wide;
+  const own = Math.min(ROOM.middle, half - ROOM.verge);
+  return Math.abs(y - Math.max(0, own, Math.min(middle, half - ROOM.kerb)));
 }
 
 /**
@@ -72,11 +80,12 @@ export function dampAt(
 
 /** Needs nothing before it: the streets' strips (shaders/roads.ts) measure the lanes. */
 export const laneGlsl = /* glsl */ `
-float laneAway(float aside, float wide, bool lanes) {
-  float y = abs(aside), all = lanes ? 2.0 * wide : wide;
-  float count = max(1.0, floor(all / ${float(LANE_WIDTH_M)} + 0.0001)), each = all / count;
-  if (lanes) return abs(fract((y + wide) / each) - 0.5) * each;
-  return abs(y - min((min(count - 1.0, floor(y / each)) + 0.5) * each, max(0.0, wide - ${float(DAMP.room)})));
+float laneAway(float aside, float wide, float painted) {
+  float y = abs(aside);
+  if (painted > 0.0) return abs(fract((y + wide) / (2.0 * wide) * painted) - 0.5) * 2.0 * wide / painted;
+  float count = max(1.0, floor(wide / ${float(LANE_WIDTH_M)} + ${float(NARROWER)})), each = wide / count;
+  float lane = min((min(count - 1.0, floor(y / each)) + 0.5) * each, wide - ${float(ROOM.kerb)});
+  return abs(y - max(0.0, max(min(${float(ROOM.middle)}, wide - ${float(ROOM.verge)}), lane)));
 }
 `;
 /** With `hollowAt` (puddles.ts) for how deep a hollow it is in. */

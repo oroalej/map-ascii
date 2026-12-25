@@ -19,7 +19,7 @@ import { TORCH_LIGHT } from '../../life/lights';
 import { ROOM, roomGlsl } from '../../life/rooms';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
-import { candlesGlsl, cutGlsl } from '../../power/mark';
+import { candlesGlsl, cutGlsl, ownGlsl } from '../../power/mark';
 import { AWNING } from '../../raster/tile-marks';
 import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
@@ -166,8 +166,12 @@ float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(plac
 vec3 lampAt(ivec2 of, vec2 meters) {
   vec2 lit = u_lit[classOf(of)];
   uint room = cellHash(ivec2(mod(meters, ${SKY.wrap}.0) / ${ROOM.size}) + ivec2(paintAt(of) * 4096, 0));
-  if (!roomLit(room, lit.x * u_lamps)) return vec3(0.0);
   float power = u_cut ? texelFetch(u_light, of / ivec2(SUBS), 0).b : 0.0;
+  bool supplied = ${ownGlsl('power')};
+  if (!roomLit(room, (supplied ? max(lit.x, 0.8) : lit.x) * u_lamps)) return vec3(0.0);
+  // By a generator of its own the light is warm, and never quite steady; any faster it would rise
+  // more than twice a second.
+  if (supplied) return vec3(1.0, 0.7, 0.26) * (0.88 + 0.12 * sin(u_time * 9.0) * sin(u_time * 2.7));
   if (${cutGlsl('power')}) {
     // Candles are lit in one room after another. Here and there someone looks for theirs, and a
     // flashlight goes by behind the window.

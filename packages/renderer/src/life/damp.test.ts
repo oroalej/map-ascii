@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { roadLanes } from '../road-lanes';
 import { laneOffset } from './config';
 import { DAMP, dampAt, dampGlsl, laneAway, laneGlsl } from './damp';
 import { hollowAt, puddleAt } from './puddles';
@@ -19,12 +20,18 @@ const TRACK = DAMP.tire,
 
 it('knows the lanes that the traffic keeps to', () => {
   const width = 1.8;
-  for (const road of [3.2, 5, 6.4, 9.6, 12.8, 14, 19])
+  for (const road of [2.4, 3.2, 5, 6.4, 9.6, 12.8, 14, 19])
     for (const lane of [0.05, 0.5, 0.95])
       expect(laneAway(laneOffset(road, width, lane), road / 2)).toBeCloseTo(0);
-  for (const road of [6.4, 9.6, 12.8])
+  // The same where they are painted, each way or one way only.
+  for (const road of [6.4, 9.6, 12.8, 14, 19])
     for (const lane of [0.05, 0.5, 0.95])
-      expect(laneAway(laneOffset(road, width, lane, false, 1), road / 2, true)).toBeCloseTo(0);
+      for (const oneway of [0, 1]) {
+        const painted = (oneway ? 1 : 2) * roadLanes(road, !!oneway);
+        expect(
+          laneAway(laneOffset(road, width, lane, false, oneway), road / 2, painted),
+        ).toBeCloseTo(0);
+      }
   // The other way is the same way across.
   expect(laneAway(-1.1, 3.2)).toBe(laneAway(1.1, 3.2));
 });
@@ -67,8 +74,8 @@ it('stays longest in the hollows, where the puddles are', () => {
 
 it('dries the same in the shaders', () => {
   const { laneAway: lane, dampIn } = scalarGlsl(laneGlsl + dampGlsl);
-  for (const half of [1.6, 2.5, 3.5, 4.8, 7])
-    for (const lanes of [false, true])
+  for (const half of [1.2, 1.6, 2.5, 3.5, 4.8, 7])
+    for (const lanes of [0, 2, 3, 4])
       for (let aside = 0; aside < half; aside += 0.21)
         expect(lane!(aside, half, lanes)).toBeCloseTo(laneAway(aside, half, lanes), 5);
   GROUND.slice(0, 400).forEach((at, i) => {

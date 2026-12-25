@@ -172,7 +172,14 @@ export class MomentHost {
     for (const m of this.tile.movers)
       if (m.kind === 'person' && m.group?.length === 1 && inTile(m)) update(m);
     for (const g of this.tile.gatherers)
-      if (!g.seasonal && !g.buys && g.behavior !== 'sit' && g.behavior !== 'work' && inTile(g))
+      if (
+        !g.seasonal &&
+        !g.buys &&
+        !g.sent &&
+        g.behavior !== 'sit' &&
+        g.behavior !== 'work' &&
+        inTile(g)
+      )
         update(g);
     return out;
   }
@@ -328,7 +335,7 @@ export class MomentHost {
         : owner.rank < gathererShare(owner, env?.levels));
     const eligible = (actor: MomentActor<Owner>) => {
       const owner = actor.owner;
-      if (!here(owner) || tile.scenes.underCloud(owner)) return false;
+      if (!here(owner) || tile.scenes.underCloud(owner) || tile.wades(owner)) return false;
       if ('kind' in owner) {
         if (
           owner.kind !== 'person' ||

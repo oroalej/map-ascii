@@ -5,21 +5,16 @@
  * as light does on water; whole in a puddle, thin on a film that dries, and gone where the ground is
  * dry. A character that says something, as a kerb or paint, stays and only takes on the color.
  */
-import { skyNoiseGlsl } from '../../life/sky';
 import { Source } from '../../life/streaks';
 import { drawingGlsl, letters } from '../drawings';
-import { cellHashGlsl } from '../hash';
-import { Ground, placeGlsl } from './streets';
+import { floodedGlsl, Ground, placeGlsl } from './streets';
 import { waterGlsl } from './wet';
 
 /** How wet a place is, for whoever shows it: needs `placeGlsl`, and `wetPlaceUniforms`. */
 export const wetPlaceGlsl = /* glsl */ `
-uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
-uniform vec2 u_meterStep;
 uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
 uniform float u_wet;
-${cellHashGlsl}
-${skyNoiseGlsl}${waterGlsl}
+${floodedGlsl}${waterGlsl}
 // How much a film shows of a light: less and less as it dries.
 float thinly() { return mix(0.35, 1.0, smoothstep(0.05, 0.7, soaking)); }
 float edge = 0.0;              // how far inside a street the place is that wetHere was asked for, px
@@ -28,8 +23,11 @@ float edge = 0.0;              // how far inside a street the place is that wetH
 float wetHere(vec2 at) {
   int made = madeAt(at);
   edge = inside(at);
-  if (made == ${Ground.none} || edge <= 0.0 && !pavedAt(made)) return 0.0;
-  vec2 water = waterAt(at, u_meterOrigin + (at + u_shift) / u_cell * u_meterStep, edge);
+  if (made == ${Ground.none}) return 0.0;
+  float flood = floodOn(at, made, edge);
+  if (flood > 0.0) return 1.0 + flood;
+  if (edge <= 0.0 && !pavedAt(made)) return 0.0;
+  vec2 water = waterAt(at, metersAt(at), edge);
   return water.x > 0.0 ? 1.0 + water.x : water.y * thinly();
 }
 `;
@@ -140,7 +138,7 @@ void main() {
   // The gaps of a crossing are left on purpose, and black (streets.ts).
   if (glyph == ' ' && most == 0.0) discard;
   // Only the ground's own grain gives way to it: paint, kerbs, iron and names stay.
-  bool grain = glyph == ' ' || glyph == '.' || glyph == ':' || glyph == ''' || glyph == '~';
+  bool grain = glyph == ' ' || glyph == '.' || glyph == ':' || glyph == ''' || glyph == '~' || (pool && glyph == '-' && edge > 1.5 * u_box.y);
   vec3 ink = v_ink * min(0.3 + 0.95 * shine, 1.2);
   if (grain) {
     // Bright in the middle, and thinner to its sides and its end.

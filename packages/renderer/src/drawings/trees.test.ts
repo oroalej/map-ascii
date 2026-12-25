@@ -266,6 +266,18 @@ describe('petals', () => {
     expect(out).toEqual([]);
     expect(gl.blitFramebuffer).not.toHaveBeenCalled();
   });
+
+  it('are leaves in a storm, from close by', () => {
+    const shed = [0.5, 0, 1, 0] as const;
+    const thick: unknown[] = [];
+    vi.mocked(setChangedUniforms).mockImplementation((_, { u_shed }) => u_shed && thick.push(u_shed)); // prettier-ignore
+    const stormy = (zoom: number) => frame(zoom, [3], { weather: { rain: 1, wind: null, shed } });
+    drawBeds(context, programs(), targets, stormy(20));
+    expect(thick).toEqual([shed, [0, 0, 0, 0]]);
+    drawBeds(context, programs(), targets, stormy(16.5));
+    drawFarPetals(context, programs(), targets, stormy(16.5));
+    expect(thick).toHaveLength(2);
+  });
 });
 
 describe('the wind', () => {

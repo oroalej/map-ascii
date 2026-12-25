@@ -1,6 +1,7 @@
 import { FINE_CELL_WIDTH } from './density';
 import { bindFrame } from './scene';
 import type { Cloudburst } from './life/cloudburst';
+import type { FloodView } from './life/flood';
 import type { Ripple } from './life/cursor-effects';
 import { cursorUniforms, type CursorWind } from './life/cursor-wind';
 import {
@@ -67,6 +68,7 @@ import {
   SUB,
   subcellAreas,
 } from './glyphs/select';
+import { risen } from './life/river-look';
 import type { Programs, ThemeResources } from './gpu-context';
 import { glyphProgram } from './gpu-context';
 import {
@@ -119,6 +121,7 @@ import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
 import type { YearNow } from './life/year';
+import type { Shed } from './storm/carpet';
 import type { Theme } from './theme';
 import {
   packFixtures,
@@ -325,6 +328,7 @@ export function cellPass(
     u_crownClass: crownClass,
     u_wind: 0,
     u_river: river,
+    u_flood: risen(river),
     // Bind separate cached textures even during the base draw: no framebuffer feedback.
     u_crownBaseClass: targets.classTex,
     u_crownBaseAttr: targets.attrTex,
@@ -1040,10 +1044,16 @@ export type Weather = {
   /** How far the rain has got under trees and roofs, 0–1, and how it falls (life/shelter.ts). */
   under?: number;
   fall?: RainFall;
+  /** The water that stands in the low streets (life/flood.ts); absent while they are dry. */
+  flood?: FloodView;
   /** Where the visitor's little clouds rain, besides (life/cloudburst.ts). */
   bursts?: readonly Cloudburst[];
   /** What has dried, flowers or is bare, and how high the rivers stand (life/year.ts). */
   year?: YearNow;
+  /** The leaves on the ground that a storm took off the trees (storm/carpet.ts). */
+  shed?: Shed | undefined;
+  /** A storm carries leaves of its own over the map (storm/litter.ts). */
+  littered?: boolean;
   wind: WindNow | null;
   /** How far the wind has carried its gusts, m (life/gusts.ts). */
   gustOffset?: readonly [number, number];
@@ -1052,6 +1062,8 @@ export type Weather = {
   cloudCover?: number;
   cloudSeed?: number;
   cloudDetail?: boolean;
+  /** How dark the clouds' shadows may be here, 0–1; as dark as they are if it doesn't say. */
+  cloudShadows?: number;
   meterOrigin?: readonly [number, number];
   meterStep?: readonly [number, number];
   cloudOffset?: readonly [number, number];

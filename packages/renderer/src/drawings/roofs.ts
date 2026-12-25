@@ -200,7 +200,7 @@ export function litWindows(shares: Float32Array = DEFAULT_SHARES): Float32Array 
 }
 
 /** How far it is night, 0-1. */
-const nightAt = (daylight: number) => clamp01((0.6 - daylight) / 0.5);
+export const nightAt = (daylight: number) => clamp01((0.6 - daylight) / 0.5);
 /** How bright a roof is once all under it sleep, as a share of the evening's. */
 const ASLEEP = 0.55;
 const NOON = 720;

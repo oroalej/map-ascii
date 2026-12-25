@@ -10,7 +10,7 @@ import { between, characterMeters, easeOut, faded } from './ink';
 import type { Pen, React, TouchScene } from './touches';
 
 /** How long it swings, s, and how often a second. */
-const SHAKE = { seconds: 1.4, swings: 2.8 } as const;
+export const SHAKE = { seconds: 1.4, swings: 2.8 } as const;
 /** How far round the click its crown is looked for, m, and in what steps. */
 const CROWN = { most: 6, step: 0.4 } as const;
 /**
@@ -80,7 +80,7 @@ const DROPS = {
 } as const;
 
 /** At once as far as it goes, and then back and forth less and less. */
-const swing = (age: number) =>
+export const swing = (age: number) =>
   Math.cos(2 * Math.PI * SHAKE.swings * age) * Math.max(0, 1 - age / SHAKE.seconds) ** 1.5;
 
 const one = <T>(of: readonly T[], share: number) => of[Math.floor(share * of.length)]!;
@@ -99,14 +99,14 @@ function crownOf({ kindAt }: TouchedGround) {
   const radius = ends.reduce((sum, [x, y]) => sum + Math.hypot(x - east, y - south), 0) / 8;
   return { east, south, radius: Math.max(CROWN.step, radius) };
 }
-type Crown = ReturnType<typeof crownOf>;
+export type Crown = ReturnType<typeof crownOf>;
 /** One thing that comes out of it, and until when, s. */
 type Part = { until: number; draw: (pen: Pen) => void };
 
 /** One leaf, which comes down over the lower rim: `side` 0-1 is where, from the right to the left. */
-function leaf(
+export function leaf(
   { east, south, radius }: Crown,
-  { wind }: TouchScene,
+  { wind }: Pick<TouchScene, 'wind'>,
   wide: number,
   side: number,
   { petals, petal, turned, turning }: Loose,

@@ -66,6 +66,15 @@ it('has none of a lamp that is dead or switched off, nor of one far beside the v
   expect(fixtures([{ ...lamp, tip: [110, -30] }]).length).toBeGreaterThan(0);
 });
 
+it('has none on a pole where the power is out', () => {
+  const lit = (out: number) =>
+    read(new Streaks(VIEW).look(VIEW).fixtures([lamp, signal], CLOCK, ([lng]) => lng < out));
+  const all = lit(0).length;
+  expect(all).toBe(fixtures([lamp, signal]).length);
+  expect(lit(150)).toHaveLength(all / 2);
+  expect(lit(250)).toEqual([]);
+});
+
 it('takes the color of a traffic light, as it changes', () => {
   const seen = new Set<string>();
   for (let at = 0; at < 120; at++) {

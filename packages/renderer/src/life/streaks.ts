@@ -124,26 +124,36 @@ export class Streaks {
   fixtures(
     fixtures: readonly StreetFixture[],
     clock: { at: number; offsets?: SignalOffsets | undefined },
+    /** Where the power is out: there every lamp on a pole or a wire is. */
+    unpowered?: (at: readonly [number, number]) => boolean,
   ): this {
     const { toPx } = this.view;
     const { colors } = STREAK;
+    const hang = (
+      at: readonly [number, number],
+      kind: Round,
+      color: Color,
+      seed: number,
+      source?: number,
+    ) => {
+      if (!unpowered?.(at)) this.round(toPx(...at), kind, color, seed, source);
+    };
     for (const fixture of fixtures) {
       if (fixture.kind === 'streetlight') {
         if (fixture.out || fixture.state === LampState.dead) continue;
-        const [lng, lat] = fixture.style === 'lantern' ? fixture.base : fixture.tip;
-        this.round(toPx(lng, lat), STREAK.lamp, colors.lamp, fixture.seed * 7, Source.lamp);
+        const { style, base, tip, seed } = fixture;
+        hang(style === 'lantern' ? base : tip, STREAK.lamp, colors.lamp, seed * 7, Source.lamp);
       } else if (fixture.kind === 'signal') {
         const { seed, group, midBlock, base } = fixture;
         const light = signalLight(signalState(seed, clock.at, midBlock, clock.offsets), group);
-        if (light !== 'dark') this.round(toPx(...base), STREAK.signal, colors[light], seed);
+        if (light !== 'dark') hang(base, STREAK.signal, colors[light], seed);
       } else if (fixture.kind === 'season-lantern') {
         const { forward, seed } = fixture.lamp;
-        if (!fixture.out)
-          this.round(toPx(...forward), STREAK.hung, colors.lamp, seed, Source.drawn);
+        if (!fixture.out) hang(forward, STREAK.hung, colors.lamp, seed, Source.drawn);
       } else if (fixture.kind === 'season-installation' && !fixture.out) {
         const { record } = fixture;
         if (record.kind === 'christmas-tree')
-          this.round(toPx(...record.at), STREAK.hung, colors.lamp, record.seed, Source.drawn);
+          hang(record.at, STREAK.hung, colors.lamp, record.seed, Source.drawn);
       }
     }
     return this;

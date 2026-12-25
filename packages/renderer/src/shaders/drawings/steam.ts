@@ -31,7 +31,7 @@ void main() {
   vec2 mid = middle(), step_ = u_box / u_perMeter;
   int made = madeAt(mid);
   if (made == ${Ground.none}) discard;
-  vec2 meters = u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep;
+  vec2 meters = metersAt(mid);
   // Threads: along where a curl turns, in the thick of a billow, one character wide.
   float thick = smoothstep(0.4, 0.62, skyNoise(meters - u_blown, ${cells[0]}, 90001u));
   if (thick * u_steam <= 0.06) discard;

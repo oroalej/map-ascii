@@ -8,6 +8,7 @@
 import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
 import { layMoving, linkAgents } from './drawings/agents';
+import { drawBlackout } from './drawings/blackout';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawFog } from './drawings/fog';
 import { Marked, type Drawing } from './drawings/frame';
@@ -70,6 +71,7 @@ export const drawGround: Drawing = (gl, programs, targets, frame) => {
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
+  drawBlackout(gl, programs, targets, frame);
 };
 
 /** The shadows on it, also of whoever moves, who are laid out for them first (drawings/clouds.ts). */

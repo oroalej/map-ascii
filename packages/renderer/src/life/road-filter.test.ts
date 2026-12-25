@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LifeBuilder, LifeLine } from './geometry';
 import { expectCruising } from './testing/driving';
-import { FILTER, FOLLOW, SIGNAL, JUNCTION } from './config';
+import { FILTER, FOLLOW, laneLayout, SIGNAL, JUNCTION } from './config';
 import { VEHICLES } from './vehicles';
 import { TileLife, type Mover, type GroundGuard } from './simulate';
 import { signalState } from './signals';
@@ -75,11 +75,15 @@ function queue(
   // Steering takes travel: the rider comes up with room to pull out of the queue.
   const m = make(vehicle, last.d / pm - (4.4 + VEHICLES[vehicle].length) / 2 - gap);
   life.movers.push(...cars, m);
+  // The next lane is no way round the queue either: riders stand there, a rider's width off.
+  if (laneLayout(width, dir).count > 1)
+    for (let d = stop; d > m.d / pm - 20; d -= 4)
+      life.movers.push({ ...make('motorcycle', d), lane: 0.5, speed: 0 });
   const guard: GroundGuard = (owner, before) => {
-    if (!('kind' in owner)) return true;
+    if (!('kind' in owner) || owner.speed === 0) return true;
     const body = life.groundBodies(owner)[0]!;
     for (const peer of life.movers) {
-      if (peer === owner) continue;
+      if (peer === owner || Math.abs(peer.x - owner.x) > 20 * pm) continue;
       const other = life.groundBodies(peer)[0]!;
       if (bodiesOverlap(body, other)) return false;
       if (before && 'kind' in before) {
@@ -103,7 +107,7 @@ function queue(
 
 describe('physically clear queue filtering', () => {
   it('holds a blocked two-way filtering return beyond give-up, freezes inspection and resumes safely', () => {
-    const { life, m, cars } = queue('motorcycle', 12, false);
+    const { life, m, cars } = queue('motorcycle', 9.6, false);
     life.geo.oneway![0] = 0;
     const fit = life.filterCorridor(m, {
       kind: 'filter',
@@ -177,8 +181,8 @@ describe('physically clear queue filtering', () => {
   it.each([
     { dir: 1, width: 9.6, side: 'left' },
     { dir: -1, width: 9.6, side: 'left' },
-    { dir: 1, width: 6, side: 'right' },
-    { dir: -1, width: 6, side: 'right' },
+    { dir: 1, width: 4.9, side: 'right' },
+    { dir: -1, width: 4.9, side: 'right' },
   ] as const)(
     'indicates automatic $side filtering and the opposite return in direction $dir',
     ({ dir, width, side }) => {
@@ -205,7 +209,7 @@ describe('physically clear queue filtering', () => {
   it.each([1, -1] as const)(
     'keeps the left edge-return signal through fallback and re-return in direction %s',
     (dir) => {
-      const { life, m, cars } = queue('motorcycle', 6, false, dir);
+      const { life, m, cars } = queue('motorcycle', 4.9, false, dir);
       life.movers.splice(0, life.movers.length, m);
       const fit = life.filterCorridor(m, {
         kind: 'filter',
@@ -389,8 +393,9 @@ describe('physically clear queue filtering', () => {
   it.each(['narrow', 'occupied'] as const)(
     'retains following when the corridor is %s',
     (reason) => {
-      const { life, m, cars } = queue('motorcycle', reason === 'narrow' ? 3.2 : 9.6);
-      if (reason === 'occupied') life.movers.push({ ...cars[1]!, vehicle: 'truck', lane: 0.5 });
+      const { life, m } = queue('motorcycle', reason === 'narrow' ? 3.2 : 9.6);
+      if (reason === 'occupied')
+        for (const peer of life.movers) if (peer.lane === 0.5) peer.vehicle = 'truck';
       for (let frame = 0; frame < 3 * 30; frame++)
         life.step(1 / 30, undefined, undefined, undefined, { rain: 0, clock: red });
       expect(m.maneuver).toBeUndefined();

@@ -39,7 +39,7 @@ uniform float u_outside;
 out vec2 v_at;                         // device px along the record and across it
 flat out float v_length;
 flat out vec2 v_half;
-flat out ivec3 v_code;                 // shape, rank, and paint
+flat out ivec3 v_code;                 // shape, rank, and how many lanes the paint makes of all of it
 
 void main() {
   int code = int(a_shape.z + 0.5);
@@ -63,7 +63,8 @@ void main() {
   v_at = vec2(mix(-past, span + past, q.x), mix(-across, across, q.y));
   v_length = span;
   v_half = wide;
-  v_code = ivec3(shape, rank, (code >> ${ROAD_CODE.line}) & 3);
+  int line = (code >> ${ROAD_CODE.line}) & 3, lanes = ((code >> ${ROAD_CODE.lanes}) & 7) + 1;
+  v_code = ivec3(shape, rank, line == ${RoadLine.none} ? 0 : line == ${RoadLine.solid} ? 2 * lanes : lanes);
   vec2 p = (a + dir * v_at.x + vec2(-dir.y, dir.x) * v_at.y) / u_size;
   gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
 }
@@ -88,7 +89,7 @@ void main() {
   if (v_code.x == ${RoadShape.carriageway}) {
     d = wide - length(vec2(x - clamp(x, 0.0, v_length), y));
     // Past its ends only as far as the wedge that a bend leaves open: MAX would draw rings there.
-    if (d > 0.0 && max(-x, x - v_length) < 0.5 * u_perMeter) lane = 1.0 - laneAway(y / u_perMeter, wide / u_perMeter, v_code.z == ${RoadLine.lanes}) / ${float(DAMP.reach)};
+    if (d > 0.0 && max(-x, x - v_length) < 0.5 * u_perMeter) lane = 1.0 - laneAway(y / u_perMeter, wide / u_perMeter, float(v_code.z)) / ${float(DAMP.reach)};
   } else {
     // The sector the arc covers, seen from its middle; beside it the streets' own edges are nearer.
     float slope = wide / v_length, flat_ = sqrt(max(0.0, 1.0 - slope * slope));
