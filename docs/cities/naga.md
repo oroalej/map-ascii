@@ -781,7 +781,7 @@ Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
 
 **Roof colors** (`naga.roofs.json`, 2026-12-26) are measured, from seven clear passes of the Sentinel-2 satellites between March 4 and April 28, 2026 (`roof_colors` in `city.json`; contains modified Copernicus Sentinel data 2026). A pixel is 10 m wide.
 
-- *Real, roof by roof:* the 1,609 roofs of 300 m² and more that no tree hides. 321 are white, 253 red, 213 pale, 195 gray, 170 tan, 158 green, 145 rust, 120 blue and 34 cobalt. SM City is white, the Jesse M. Robredo Coliseum and Immaculate Conception blue, the cathedral and the Universidad de Santa Isabel red, City Hall rust, the Basilica green, as its record in the pack says too.
+- *Real, roof by roof:* the 1,609 roofs of 300 m² and more that no tree hides. 321 are white, 253 red, 213 pale, 195 gray, 170 tan, 158 green, 145 rust, 120 blue and 34 deep blue (`cobalt`). SM City is white, the Jesse M. Robredo Coliseum and Immaculate Conception deep blue, the cathedral and the Universidad de Santa Isabel red, City Hall rust, the Basilica green, as its record in the pack says too.
 - *Real only as a mix:* all other roofs, some 54,000. How many of a block of 120 m are of which color is measured; which house has which is by dice.
 - *Limits.* Each roof has one color, the average of all of it, so a roof in two colors shows neither. Bare concrete, old iron sheets and pale paint look nearly alike from space: "gray", "pale" and "tan" say how light and how warm a roof is, not what it is made of. Roofs painted or built since April 2026 are not known.
 

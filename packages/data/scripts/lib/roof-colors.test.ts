@@ -1,7 +1,7 @@
 import { readRoofColors, roofNumber, type LngLat } from '@atlas/shared';
 import { CityRoofs } from '@atlas/shared/schemas';
 import { describe, expect, it } from 'vitest';
-import { roofColorOf, roofColorsFrom, seeRoofs, type RoofHouse } from './roof-colors';
+import { gridOver, roofColorOf, roofColorsFrom, seeRoofs, type RoofHouse } from './roof-colors';
 import { BAND_COUNT, type RoofPicture } from './roof-picture';
 import { toUtm } from './utm';
 
@@ -72,7 +72,7 @@ describe('the roofs in a picture', () => {
     const seen = seeRoofs(TOWN.map(houseOf), picture, [0, 0]);
     expect(seen).toHaveLength(TOWN.length);
     expect(seen[0]!.area).toBeCloseTo(34 * 26, -1.5);
-    const file = roofColorsFrom(seen, picture, [0, 0], BOUNDS);
+    const file = roofColorsFrom(seen, zone, BOUNDS);
     CityRoofs.parse(file);
     const roofs = readRoofColors(JSON.parse(JSON.stringify(file)))!;
     for (const { id, color } of HALLS) expect(roofs.own(roofNumber(id))).toBe(color);
@@ -93,8 +93,21 @@ describe('the roofs in a picture', () => {
     expect(look([8, 4]) / PALETTE.white[0]).toBeGreaterThan(0.85);
   });
 
+  it('counts a house in the block that the map reads for it, however the grid is turned', () => {
+    // Two degrees from the middle of its zone, north on the grid is half a degree off.
+    const far: [number, number, number, number] = [120.94, 14.45, 121.12, 14.75];
+    const { cols, rows } = gridOver(far, zone);
+    const corner: LngLat = [far[0] + (2.5 / cols) * (far[2] - far[0]), far[3] - (3.5 / rows) * (far[3] - far[1])]; // prettier-ignore
+    const roof = (id: string, at: LngLat, color: Color) => ({ id, area: 100, at, color: PALETTE[color], around: PALETTE[color], sure: 1 }); // prettier-ignore
+    const seen = Array.from({ length: 60 }, (_, i) => i < 30 ? roof(`a/${i}`, corner, 'white') : roof(`b/${i}`, [121.1, 14.46], 'red')); // prettier-ignore
+    const roofs = readRoofColors(roofColorsFrom(seen, zone, far))!;
+    expect(roofs.among(0.5, corner)).toBe('white');
+    expect(roofs.among(0.5, [121.1, 14.46])).toBe('red');
+    expect(() => gridOver([120, 14, 121, 15], zone)).toThrow('the region is too large');
+  });
+
   it('says so where there is no roof', () => {
-    expect(() => roofColorsFrom([], pictureOf([]), [0, 0], BOUNDS)).toThrow('no small roof');
+    expect(() => roofColorsFrom([], zone, BOUNDS)).toThrow('no small roof');
   });
 });
 

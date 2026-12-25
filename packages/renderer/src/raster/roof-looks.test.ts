@@ -1,6 +1,6 @@
 import type { Quarter, RoofColors } from '@atlas/shared';
 import { expect, it } from 'vitest';
-import { PAINT_MASK, RoofMake } from '../classes';
+import { GUESSED_PAINTS, PAINT_MASK, RoofMake } from '../classes';
 import { FUEL, forecourt, roofLook, type RoofedBuilding } from './roof-looks';
 import { Paint } from './roof-paints';
 import { RoofShape } from './roofs';
@@ -38,7 +38,8 @@ it('gives each kind of quarter roofs of its own, and a house the same one each t
   expect(share(one, (paint) => paint === one[0])).toBeGreaterThan(0.5);
   const most = (all: number[]) => [...new Set(all)].sort((a, b) => share(all, (p) => p === b) - share(all, (p) => p === a))[0]; // prettier-ignore
   expect(most(one)).not.toBe(most(two));
-  expect(new Set(paints('town')).size).toBe(12);
+  // White and cobalt are only for roofs that are known to be.
+  expect(new Set(paints('town')).size).toBe(GUESSED_PAINTS);
   expect(many({ quarter: 'waterside' })).toEqual(many({ quarter: 'waterside' }));
   const patched = (quarter: Quarter) =>
     share(many({ quarter }), ({ paint }) => madeOf(paint) === RoofMake.patched);

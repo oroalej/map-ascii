@@ -34,13 +34,25 @@ export type RoofColors = {
 /** What a building is known by in the file: a few that share one share its color. */
 export const roofNumber = (id: string) => hashString(id) & 0xffffff;
 
-const MOST = 0x10000;
+/** As many blocks as a file may have. */
+export const MOST_BLOCKS = 0x10000;
 const FIRST = 'A'.charCodeAt(0);
 /** As many mixes as have a letter to themselves. */
 export const MOST_MIXES = 26;
 
 /** The letter of the mix that comes `at` in the file, and a dot for the first, the city's own. */
 export const mixLetter = (at: number) => (at ? String.fromCharCode(FIRST + at - 1) : '.');
+
+/** Which column and row, from the north, of a grid over `bounds` a place is in: beyond its edge they are not in it. */
+export const blockAt = (
+  [west, south, east, north]: RoofColorsFile['bounds'],
+  cols: number,
+  rows: number,
+  [lng, lat]: readonly [number, number],
+): [number, number] => [
+  Math.floor(((lng - west) / (east - west)) * cols),
+  Math.floor(((north - lat) / (north - south)) * rows),
+];
 
 /** What the file says, or nothing if it isn't one. */
 export function readRoofColors(value: unknown): RoofColors | undefined {
@@ -60,7 +72,7 @@ export function readRoofColors(value: unknown): RoofColors | undefined {
     !Array.isArray(rows) ||
     typeof rows[0] !== 'string' ||
     !rows[0].length ||
-    rows.length * rows[0].length > MOST ||
+    rows.length * rows[0].length > MOST_BLOCKS ||
     !rows.every((row) => typeof row === 'string' && row.length === rows[0]!.length)
   )
     return undefined;
@@ -86,12 +98,11 @@ export function readRoofColors(value: unknown): RoofColors | undefined {
       known.set(id, color as RoofColor);
     }
   }
-  const [west, south, east, north] = bounds;
   return {
     own: (id) => known.get(id),
     among(dice, at) {
-      const row = at && rows[Math.floor(((north - at[1]) / (north - south)) * rows.length)];
-      const letter = row?.[Math.floor(((at![0] - west) / (east - west)) * row.length)];
+      const [col, row] = at ? blockAt(bounds, rows[0]!.length, rows.length, at) : [-1, -1];
+      const letter = rows[row]?.[col];
       const mix = mixes[!letter || letter === '.' ? 0 : letter.charCodeAt(0) - FIRST + 1]!;
       let left = dice * mix.reduce((sum, share) => sum + share, 0);
       const which = mix.findIndex((share) => (left -= share) < 0);

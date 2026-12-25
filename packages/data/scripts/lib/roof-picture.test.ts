@@ -54,6 +54,10 @@ it('takes the middle of what the scenes show', () => {
   const scenes = [[9, 1], [2, 9], [3, 2]].map((values) => Uint16Array.from(values)); // prettier-ignore
   expect([...middleOf(scenes)]).toEqual([3, 2]);
   expect([...middleOf([...scenes, Uint16Array.of(5, 4)])]).toEqual([4, 3]);
+  // 0 is where a pass ended.
+  const cut = [[0, 7], [4, 0], [0, 5], [8, 9]].map((values) => Uint16Array.from(values)); // prettier-ignore
+  expect([...middleOf(cut)]).toEqual([6, 7]);
+  expect(() => middleOf([Uint16Array.of(0), Uint16Array.of(0)])).toThrow('no scene shows');
 });
 
 it('reads the ground round a city from all scenes once, then a saved copy', async () => {

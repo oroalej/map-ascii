@@ -6,7 +6,9 @@
  * the mix of its block.
  */
 import {
+  blockAt,
   mixLetter,
+  MOST_BLOCKS,
   ROOF_COLORS,
   roofNumber,
   type BBox,
@@ -104,9 +106,8 @@ export type SeenRoof = {
   id: string;
   /** m². */
   area: number;
-  /** Its middle, in pixels of the picture. */
-  x: number;
-  y: number;
+  /** Its middle. */
+  at: LngLat;
   /** Red, green, blue and near infrared, in ten-thousandths of the light that falls on it. */
   color: readonly number[];
   /** What the roofs round it look like. */
@@ -114,6 +115,21 @@ export type SeenRoof = {
   /** How much of `color` is its own: 0 none, 1 all. */
   sure: number;
 };
+
+/** The middle of an outline, by its area. */
+function middleOf(ring: readonly Position[]): LngLat {
+  const [ox, oy] = ring[0]! as LngLat;
+  let [twice, x, y] = [0, 0, 0];
+  ring.forEach((to, i) => {
+    const from = ring[(i || ring.length) - 1]!;
+    const [ax, ay, bx, by] = [from[0]! - ox, from[1]! - oy, to[0]! - ox, to[1]! - oy];
+    const cross = ax * by - bx * ay;
+    twice += cross;
+    x += (ax + bx) * cross;
+    y += (ay + by) * cross;
+  });
+  return twice ? [ox + x / (3 * twice), oy + y / (3 * twice)] : [ox, oy];
+}
 
 /** What each roof looks like in the picture. `shift` is how far east and north the map has to go to lie on it, m. */
 export function seeRoofs(
@@ -129,13 +145,11 @@ export function seeRoofs(
   /** For each roof: which pixels it is in, and how much of each it is. */
   const roofs = houses.flatMap(({ id, polygons }) => {
     const shares = new Map<number, number>();
-    let [count, sumX, sumY] = [0, 0, 0];
+    let count = 0;
     for (const rings of polygons)
       for (const [cx, cy] of cellsIn(rings.map((ring) => ring.map(cell)))) {
         const [px, py] = [Math.floor(cx / CELLS), Math.floor(cy / CELLS)];
         count++;
-        sumX += cx + 0.5;
-        sumY += cy + 0.5;
         const [across, down] = [WEIGHTS[cx - px * CELLS]!, WEIGHTS[cy - py * CELLS]!];
         for (let j = -SPREAD; j <= SPREAD; j++)
           for (let i = -SPREAD; i <= SPREAD; i++) {
@@ -146,8 +160,7 @@ export function seeRoofs(
           }
       }
     if (!shares.size) return [];
-    const [x, y] = [sumX / count / CELLS, sumY / count / CELLS];
-    return [{ id, area: count * CELL_M ** 2, x, y, pixels: Int32Array.from(shares.keys()), shares: Float32Array.from(shares.values()) }]; // prettier-ignore
+    return [{ id, area: count * CELL_M ** 2, at: middleOf(polygons[0]![0]!), pixels: Int32Array.from(shares.keys()), shares: Float32Array.from(shares.values()) }]; // prettier-ignore
   });
 
   const built = new Float32Array(width * height);
@@ -167,9 +180,9 @@ export function seeRoofs(
   const ground = among((share) => (1 - share) ** 4, 2.5);
   const roofed = among((share) => share ** 4, 8);
 
-  const seen = roofs.map(({ id, area, x, y, shares }) => {
+  const seen = roofs.map(({ id, area, at, shares }) => {
     const own = shares.reduce((sum, share) => sum + share * share, 0);
-    return { id, area, x, y, color: [0, 0, 0, 0], around: [0, 0, 0, 0], sure: own / (own + TRUST) };
+    return { id, area, at, color: [0, 0, 0, 0], around: [0, 0, 0, 0], sure: own / (own + TRUST) };
   });
   for (let band = 0; band < BAND_COUNT; band++) {
     /** What a pixel shows of all roofs in it, from their colors. */
@@ -271,11 +284,23 @@ const hundredths = (mix: readonly number[]) => {
   return mix.map((v) => Math.round((100 * v) / all));
 };
 
+/** How many blocks there are across a box and down it. */
+export function gridOver([west, south, east, north]: BBox, zone: RoofPicture['zone']) {
+  const [lng, lat] = [(west + east) / 2, (south + north) / 2];
+  const far = (from: LngLat, to: LngLat) => {
+    const [[ax, ay], [bx, by]] = [toUtm(from, zone), toUtm(to, zone)];
+    return Math.ceil(Math.hypot(bx - ax, by - ay) / BLOCK.size);
+  };
+  const [cols, rows] = [far([west, lat], [east, lat]), far([lng, south], [lng, north])];
+  if (cols * rows > MOST_BLOCKS)
+    throw new Error(`roof colors: ${cols} × ${rows} blocks of ${BLOCK.size} m are more than ${MOST_BLOCKS}; the region is too large`); // prettier-ignore
+  return { cols, rows };
+}
+
 /** The file: the large roofs by color, and which mix the small ones of each block have. */
 export function roofColorsFrom(
   seen: readonly SeenRoof[],
-  picture: RoofPicture,
-  shift: readonly [number, number],
+  zone: RoofPicture['zone'],
   bounds: BBox,
 ): RoofColorsFile {
   const own = new Map<RoofColor, number[]>();
@@ -288,14 +313,9 @@ export function roofColorsFrom(
     own.set(name, [...(own.get(name) ?? []), number]);
   }
 
-  const { zone, west, north } = picture;
-  const [w, s, e, n] = bounds;
-  const [left, bottom] = toUtm([w, s], zone);
-  const [right, top] = toUtm([e, n], zone);
-  const [cols, rows] = [(right - left) / BLOCK.size, (top - bottom) / BLOCK.size].map(Math.ceil) as [number, number]; // prettier-ignore
-  const blockOf = ({ x, y }: SeenRoof) => {
-    const col = Math.floor(((west + x * PIXEL_M - shift[0] - left) / (right - left)) * cols);
-    const row = Math.floor(((top - (north - y * PIXEL_M - shift[1])) / (top - bottom)) * rows);
+  const { cols, rows } = gridOver(bounds, zone);
+  const blockOf = ({ at }: SeenRoof) => {
+    const [col, row] = blockAt(bounds, cols, rows, at);
     return col >= 0 && row >= 0 && col < cols && row < rows ? row * cols + col : undefined;
   };
   const counts = new Float32Array(cols * rows * ROOF_COLORS.length);

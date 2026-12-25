@@ -75,14 +75,16 @@ async function readBand(url: string, { west, north, width, height }: Extent) {
   return (rasters as unknown as Uint16Array[])[0]!;
 }
 
-/** Of each value, the middle one of all scenes. */
+/** Of each value, the middle one of the scenes that have any: 0 is where a pass of the satellite ended. */
 export function middleOf(scenes: readonly Uint16Array[]): Uint16Array {
   const all = new Uint16Array(scenes.length);
-  const [low, high] = [(scenes.length - 1) >> 1, scenes.length >> 1];
   return Uint16Array.from({ length: scenes[0]!.length }, (_, i) => {
     scenes.forEach((scene, s) => (all[s] = scene[i]!));
     all.sort();
-    return (all[low]! + all[high]!) / 2;
+    // The zeros come first, and leave the middle farther on.
+    const none = all.lastIndexOf(0) + 1;
+    if (none === all.length) throw new Error('Sentinel-2: no scene shows all of the city');
+    return (all[(none + all.length - 1) >> 1]! + all[(none + all.length) >> 1]!) / 2;
   });
 }
 

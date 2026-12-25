@@ -39,7 +39,7 @@ export const step: Step = {
       { offline: true },
     );
     const seen = seeRoofs(await roofedHouses(readFeatures(join(buildDir, files.merged))), picture, shift); // prettier-ignore
-    const roofs = roofColorsFrom(seen, picture, shift, regionBounds);
+    const roofs = roofColorsFrom(seen, picture.zone, regionBounds);
     CityRoofs.parse(roofs);
     await writeJson(join(outDir, `${city.slug}.roofs.json`), roofs);
     const large = Object.entries(roofs.own).map(([color, ids]) => `${ids.split(' ').length} ${color}`); // prettier-ignore

@@ -1,8 +1,9 @@
 /**
  * What a building's roof looks like where the map doesn't say: its paint and its shape, by what kind
  * of quarter it stands in (packages/shared/src/quarters.ts), how large it is and what it is for. It
- * goes by the building's own id, so it is the same in every tile, zoom and visit. An impression, not
- * survey data: where the colors of the city's roofs are known, those come first (roof-paints.ts).
+ * goes by the building's own id, so it is the same in every tile and visit, and at nearly every zoom:
+ * a few on the border of two blocks change with how exactly a zoom has their outline. An impression,
+ * not survey data: where the colors of the city's roofs are known, those come first (roof-paints.ts).
  */
 import {
   foldRoofAngle,
@@ -11,7 +12,7 @@ import {
   type RoofNode,
   type RoofPlan,
 } from '@atlas/shared';
-import { PAINT_MASK, ROOF_PAINT_COUNT, RoofMake } from '../classes';
+import { GUESSED_PAINTS, PAINT_MASK, RoofMake } from '../classes';
 import { Paint as P, roofPaint, type RoofPlace } from './roof-paints';
 import { roofBounds, type RoofVertex } from './roofs';
 import { signedArea } from './tile-space';
@@ -99,7 +100,10 @@ export type RoofedBuilding = {
   estate: number;
   /** Where on the globe its middle is, for the size of its parts. */
   origin: (at: RoofVertex) => [number, number];
-  /** The colors of the city's roofs, where they have been measured. They come before all paints made up here. */
+  /**
+   * The colors of the city's roofs, where they have been measured. They come before the paints made
+   * up here, but for a school's covered walk and the painted edge of a gas station's canopy.
+   */
   place?: RoofPlace | undefined;
   /** The school whose grounds it stands on, and the middle of these. */
   campus?: { seed: number; yard: RoofVertex } | undefined;
@@ -178,7 +182,7 @@ export function roofLook(of: RoofedBuilding): RoofLook {
     if (painted) paint = pick(WINGS, diceOf(campus?.seed ?? seed)(0));
     paint = (paint ?? 0) | RoofMake.hall | RoofMake.rooms;
   } else if (painted) {
-    const any = 1 + Math.floor(dice(0) * ROOF_PAINT_COUNT);
+    const any = 1 + Math.floor(dice(0) * GUESSED_PAINTS);
     if (hall) paint = pick(HALLS, dice(1)) | RoofMake.hall;
     else {
       const [first, second] = ESTATE_PAINTS[estate % ESTATE_PAINTS.length]!;
@@ -292,8 +296,10 @@ export function roofLook(of: RoofedBuilding): RoofLook {
     };
   }
   if (dice(5) >= shapes.added || area < 24 || area > 420) return look(shape);
+  // A room built on a house whose color was measured has that too, and else one of its block's.
+  const sheet = !known ? pick(ADDED, dice(6)) : roofPaint(known, dice(6), dice(12));
   const added = painted
-    ? pick(ADDED, dice(6)) | (dice(7) < 2 * PATCHED[quarter] ? RoofMake.patched : 0)
+    ? sheet | (dice(7) < 2 * PATCHED[quarter] ? RoofMake.patched : 0)
     : undefined;
   const own = { shape: shed, ...(added !== undefined && { paint: added }) };
   const share = 0.24 + 0.16 * dice(8);
