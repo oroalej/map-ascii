@@ -265,6 +265,11 @@ it('hears who comes to the window as they look, when they are there', () => {
     expect(names(knock(mood))).toEqual(['knock', 'yawn']);
   for (const mood of ['wave', 'happy', 'gossip'] as const)
     expect(names(knock(mood))).toEqual(['knock', 'greeting']);
+  // A class of children, and a warehouse or the roof over the pumps rings like iron.
+  expect(names(knock('study'))).toEqual(['knock', 'kids']);
+  const pumps = { ...house('osm:way/3'), kind: 'amenity=fuel' };
+  expect(names(knock('refuel', 0, pumps))).toEqual(['clank', 'greeting']);
+  expect(names(knock('angry', 2, pumps))).toEqual(['clank', 'grumble']);
   const visits = [1, 2, 3].map((temper) => knock('angry', temper));
   for (const [raps, grumble] of visits) {
     expect([raps!.name, grumble!.name]).toEqual(['knock', 'grumble']);

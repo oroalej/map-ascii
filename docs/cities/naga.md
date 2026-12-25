@@ -93,7 +93,7 @@ Farms and other crops (2026-12-24): the farmland is drawn as made-up plots with 
 - **Sugarcane.** The [city development plan 2011–20](https://www2.naga.gov.ph/wp-content/uploads/2022/07/CDP-2011-20-Chapter-1-Quick-Facts-About-Naga-City.pdf) gives it 7 % of local farming, without a unit or a year. The land use plan's table of 2016 has no cane in it, and its ecological profile says the area shrank. No source names a barangay. The map has a few blocks in the eastern uplands, and those places are illustrative.
 - **When cane is cut.** The Pensumil mill in Pili ground cane from January 24 to March 31 in 2024 and from about February 10 to at least April 20 in 2025 (Sugar Regulatory Administration, weekly comparative production: [2024](https://www.sra.gov.ph/view_file/weekly_comparative_production/w2FtAaPLm5ph7Ot), [2025](https://www.sra.gov.ph/view_file/weekly_comparative_production/0fQV0e4jIvCWAP2)). The next crop grows from the stubble ([FAO](https://www.fao.org/land-water/databases-software/crop-information/sugarcane/en/)). Plumes from November are inferred from a variety in [Vietnam](https://dochub.sasri.org.za/server/api/core/bitstreams/e6930522-928a-4992-83a3-23ab344985f9/content) at a similar latitude. Many Philippine varieties hardly flower, so only some fields have them.
 
-Fields that follow the land (2026-12-25): the plots lie along the roads and creeks that OpenStreetMap has beside the farmland (`climate.crops.lay`, step `12-lay`). That fields line up with those is a rule of thumb, checked against no survey, and the plots themselves stay made up. So are the farm huts, on about one farm in eight.
+Fields that follow the land (2026-12-25): the plots lie along the roads and creeks that OpenStreetMap has beside the farmland (`climate.crops.lay`, step `13-lay`). That fields line up with those is a rule of thumb, checked against no survey, and the plots themselves stay made up. So are the farm huts, on about one farm in eight.
 
 - **Upland farms.** The land use plan's [ecological profile](https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf) calls abaca the most common crop of the uplands, beside coconut, corn, vegetables and others, and says that the soil suits root crops. The [zoning ordinance](https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Zoning-Ordinance.pdf) lists camote and cassava for the farm zone. Both were read only as web searches quote them. The share of farms, the mix and the places are illustrative. No source was found for bananas in Naga; abaca is a close relative and looks much the same from above.
 
@@ -713,6 +713,33 @@ For the balut vendor, set the Time to 22:00 (or 18:00 from September to April, w
 For the sorbetes cart, set the Time to 12:00 and the Wind to Calm: noon is hot here in every month, and only the live wind brings showers. Click the cart: four or five children run over at `/naga?lat=13.609874&lng=123.173194&z=19`, and four at `/naga?lat=13.619336&lng=123.176378&z=19`. It stays hot until 14:30 where the sun is 45° up that long, so in December until about 13:25, and from February to September all the while. With the Time on Live before noon or later in the afternoon the bell rings and one child comes, or nobody.
 
 Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
+
+## Neighborhoods
+
+`naga.quarters.json` sorts the city into 40 m cells: 2,670 of them subdivisions, 209 downtown, 654 by the rivers and 18,690 older barangays (SPEC §4 "Neighborhoods"). It is worked out from how the buildings on the map stand. The pack names nine subdivisions by their place nodes in OpenStreetMap, whose houses have been rebuilt too much to be found by their rows; how far each goes is an estimate. Everything that follows from it is illustrative, not surveyed: paints, patched roofs, roof shapes, lawns, swept yards and slabs. The nine gas stations, the warehouse, the industrial halls and the school grounds are mapped in OpenStreetMap, but what their roofs look like is not.
+
+How such roofs and yards look from above was compared with 30 cm satellite pictures of Cebu City and Mandaue of March 4, 2025, from Vantor's (Maxar's) [open data for Typhoon Kalmaegi](https://maxar-opendata.s3.amazonaws.com/events/Typhoon-Kalmaegi-Nov-2025/collection.json): raised vents along the ridges of halls, clear sheets in runs, patched roofs by the creeks, and stained concrete between buildings. Nothing was traced from them, and none of them shows Naga.
+
+Bare earth is gray on the plain and dark red in the uplands (`quarters.soils`):
+
+- *Uplands.* The Bureau of Soils and Water Management's catalog "Soils of the Philippines: The Soil Monolith Exhibition" (National Science Museum, Tokyo, December 2000, [copy](https://www.academia.edu/14906416/SOILS_OF_THE_PHILIPPINES_THE_SOIL_MONOLITH_EXHIBITION)) calls the soil of Barangay Carolina, Naga City, dark reddish brown clay loam.
+- *Plain.* "The Soils of the Philippines" (Carating, Galanta and Bacatio, Springer 2014, [doi](https://doi.org/10.1007/978-94-017-8682-9)), chapter "The Soils of the Lowlands", describes the Pili series, first found in the next town, as very dark brown to almost black, gray to light gray when dry, and Balongay clay, mapped on some 5,400 ha of Camarines Sur, as dark brown, grayish brown to nearly black.
+
+Both were read as a web search quotes them, not in full. Which of the lowland soils lies under the city itself was not checked, and that one color gives way to the other between 60 and 160 m is an estimate from Carolina's height of about 190 m.
+
+For owner review in `pnpm dev`:
+
+| What | Where |
+| --- | --- |
+| A subdivision with teal hipped roofs and lawns (Naga City Subdivision) | `/naga?lat=13.6196&lng=123.1964&z=19` |
+| Rust and patches by the river | `/naga?lat=13.6185&lng=123.1812&z=19.4` |
+| Gray roofs and concrete downtown | `/naga?lat=13.6235&lng=123.1862&z=18.8` |
+| Swept yards in an older barangay | `/naga?lat=13.6300&lng=123.1880&z=20.6` |
+| Gas station, by day and at night | `/naga?lat=13.62115&lng=123.2105&z=19.6` |
+| Warehouse and halls | `/naga?lat=13.62194&lng=123.21645&z=19.6` |
+| School wings of one paint (Naga Central School) | `/naga?lat=13.63106&lng=123.18945&z=18.8` |
+| Gray earth on the plain | `/naga?lat=13.6262&lng=123.2090&z=18.9` |
+| Red earth and a red dirt road in the uplands | `/naga?lat=13.65089&lng=123.31051&z=19.4` |
 
 ## Dirt roads
 

@@ -10,7 +10,7 @@ import { files, type Step } from './step';
 // Build <city>.lay.json: which roads and creeks the plots of its fields lie along, for a city whose
 // pack asks for it. It needs step 04's features, and changes no other output.
 export const step: Step = {
-  name: '12-lay',
+  name: '13-lay',
   async run({ city, buildDir, outDir }) {
     if (!city.climate?.crops?.lay) {
       console.log('  no fields that follow the land');

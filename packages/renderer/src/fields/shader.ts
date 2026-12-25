@@ -8,6 +8,7 @@ import { gustGlsl } from '../life/gusts';
 import { skyNoiseGlsl } from '../life/sky';
 import { float } from '../shaders/float';
 import { drawingGlsl, letters } from '../shaders/drawings';
+import { soilGlsl } from '../shaders/drawings/soil';
 import { cellHashGlsl } from '../shaders/hash';
 import { Front, frontGlsl } from './fronts';
 import { Look } from './farms';
@@ -46,6 +47,7 @@ ${gustGlsl}
 ${mirrorGlsl}
 ${frontGlsl}
 ${layGlsl}
+${soilGlsl}
 uniform float u_dry;           // the share of the grass that is straw
 uniform float u_home;          // 0-1: how bright the lamp of a farm hut is
 ivec4 bytes(ivec2 at) { return ivec4(texelFetch(u_plots, at, 0) * 255.0 + 0.5); }
@@ -160,7 +162,7 @@ void main() {
   if (look == ${Look.dry}) {
     bool weed = grain < 0.16 + 0.22 * tone;
     glyph = weed ? (speck < 0.45 ? ',' : speck < 0.8 ? '"' : ''') : grain < 0.5 ? '.' : grain < 0.6 ? '-' : ' ';
-    color = weed ? vec3(0.56, 0.66, 0.3) : vec3(0.62, 0.47, 0.3) * (0.7 + 0.3 * speck);
+    color = weed ? vec3(0.56, 0.66, 0.3) : soiled(vec3(0.62, 0.47, 0.3), at) * (0.7 + 0.3 * speck);
   } else if (wet) {
     // The sky in it (mirror.ts), which has a light of its own.
     glyph = mirrored(meters, off, span, texel, cell, press, color);
@@ -182,7 +184,7 @@ void main() {
   } else if (look == ${Look.mud}) {
     // Furrows, along the plot: the turned earth is darker than what the plow has yet to reach.
     glyph = ridge ? stroke(along, cell, grain < 0.8 ? '=' : '-', '|') : grain < 0.25 ? '.' : ' ';
-    color = ridge ? vec3(0.5, 0.31, 0.19) * (0.8 + 0.35 * speck) : vec3(0.3, 0.33, 0.36);
+    color = ridge ? soiled(vec3(0.5, 0.31, 0.19), at) * (0.8 + 0.35 * speck) : vec3(0.3, 0.33, 0.36);
   } else if (look == ${Look.stubble}) {
     // Cut short, in the lines it was planted in; it bleaches, and at last some green comes up.
     bool hill = ridge && (row_.x & 1) == 0;
@@ -192,7 +194,7 @@ void main() {
   } else if (look == ${Look.ridges} || look == ${Look.stalks}) {
     // Tilled in ridges, dry; and the same with what is left of the corn standing on them.
     glyph = !ridge ? (grain < 0.3 ? '.' : ' ') : stroke(along, cell, grain < 0.75 ? '-' : '=', '|');
-    color = vec3(0.7, 0.45, 0.28) * (ridge ? 0.7 + 0.3 * speck : 0.6);
+    color = soiled(vec3(0.7, 0.45, 0.28), at) * (ridge ? 0.7 + 0.3 * speck : 0.6);
     if (look == ${Look.stalks} && ridge && (row_.x & 1) == 0) {
       glyph = grain < 0.55 ? 'x' : grain < 0.8 ? '/' : '.';
       color = vec3(0.86, 0.72, 0.42) * (0.7 + 0.3 * speck);
@@ -229,7 +231,7 @@ void main() {
       color = mix(vec3(0.46, 0.8, 0.3), vec3(0.72, 0.96, 0.44), out_) * (0.8 + 0.2 * own_);
     } else if (far < 6.2) {
       glyph = grain < 0.34 ? '.' : grain < 0.4 ? ',' : ' ';
-      color = vec3(0.68, 0.5, 0.33) * (0.7 + 0.3 * speck);
+      color = soiled(vec3(0.68, 0.5, 0.33), at) * (0.7 + 0.3 * speck);
       // Light falls out of its door at night.
       float glow = u_home * smoothstep(6.0, 2.6, length(hut - vec2(0.0, 2.6)));
       if (glow > 0.12) { glyph = grain < 0.6 ? '.' : ':'; color = mix(color, vec3(1.0, 0.68, 0.32) * 0.85 / light, glow); }
@@ -237,11 +239,11 @@ void main() {
       // Beds of greens, a kind to a bed, with a path between them.
       int bed = int(floor((p.x - from.x) * stretch.x / 3.4));
       uint kind = cellHash(ivec2(bed, texel.x * 7 + texel.y));
-      if (fract((p.x - from.x) * stretch.x / 3.4) < 0.18) { glyph = grain < 0.3 ? '.' : ' '; color = vec3(0.62, 0.46, 0.3); }
+      if (fract((p.x - from.x) * stretch.x / 3.4) < 0.18) { glyph = grain < 0.3 ? '.' : ' '; color = soiled(vec3(0.62, 0.46, 0.3), at); }
       else {
         int crop = int(kind & 3u);
         glyph = !ridge ? (grain < 0.3 ? '.' : ' ') : crop == 0 ? '"' : crop == 1 ? '%' : crop == 2 ? '*' : ',';
-        color = !ridge ? vec3(0.55, 0.4, 0.26) : (crop == 0 ? vec3(0.55, 0.95, 0.36) : crop == 1 ? vec3(0.3, 0.7, 0.34) : crop == 2 ? vec3(0.66, 0.86, 0.32) : vec3(0.42, 0.82, 0.5)) * (0.75 + 0.25 * speck);
+        color = !ridge ? soiled(vec3(0.55, 0.4, 0.26), at) : (crop == 0 ? vec3(0.55, 0.95, 0.36) : crop == 1 ? vec3(0.3, 0.7, 0.34) : crop == 2 ? vec3(0.66, 0.86, 0.32) : vec3(0.42, 0.82, 0.5)) * (0.75 + 0.25 * speck);
       }
     }
   } else if (look == ${Look.cassava}) {
@@ -249,14 +251,14 @@ void main() {
     float grown = smoothstep(0.02, 0.6, tone);
     bool bush = ridge && (close ? row_.x % 3 != 2 : true) || grown > 0.75 && speck < 0.5;
     glyph = bush ? (grown < 0.3 ? ',' : grain < 0.42 ? '*' : grain < 0.8 ? '%' : 'x') : grain < 0.3 ? '.' : ' ';
-    color = bush ? mix(vec3(0.7, 1.0, 0.46), vec3(0.36, 0.82, 0.36), grown) * (0.72 + 0.28 * speck) : vec3(0.62, 0.42, 0.28) * 0.75;
+    color = bush ? mix(vec3(0.7, 1.0, 0.46), vec3(0.36, 0.82, 0.36), grown) * (0.72 + 0.28 * speck) : soiled(vec3(0.62, 0.42, 0.28), at) * 0.75;
     if (bush && grown > 0.3 && speck > 0.9) color = vec3(0.82, 0.42, 0.3);
   } else if (look == ${Look.camote}) {
     // Vines that creep over the ridges until no earth is left between them, some of them purple.
     float grown = smoothstep(0.02, 0.45, tone);
     bool vine = ridge || speck < 1.3 * grown - 0.2;
     glyph = vine ? (grain < 0.36 ? '~' : grain < 0.66 ? ',' : grain < 0.84 ? 's' : '&') : grain < 0.4 ? '.' : ' ';
-    color = vine ? mix(vec3(0.46, 0.9, 0.42), vec3(0.28, 0.74, 0.4), plot) * (0.7 + 0.3 * speck) : vec3(0.6, 0.42, 0.29) * 0.75;
+    color = vine ? mix(vec3(0.46, 0.9, 0.42), vec3(0.28, 0.74, 0.4), plot) * (0.7 + 0.3 * speck) : soiled(vec3(0.6, 0.42, 0.29), at) * 0.75;
     if (vine && grain > 0.92) color = vec3(0.68, 0.42, 0.72);
   } else if (look == ${Look.abaca} || look == ${Look.coconut}) {
     bool palm = look == ${Look.coconut};
@@ -281,7 +283,7 @@ void main() {
     } else {
       // Weeds and fallen leaves in the shade between them.
       glyph = grain < 0.34 ? ',' : grain < 0.5 ? '.' : grain < 0.56 ? '~' : ' ';
-      color = grain < 0.34 ? vec3(0.26, 0.42, 0.2) : vec3(0.44, 0.33, 0.2);
+      color = grain < 0.34 ? vec3(0.26, 0.42, 0.2) : soiled(vec3(0.44, 0.33, 0.2), at);
     }
   } else if (look == ${Look.burnt}) {
     // Ash, black and gray, with bits of straw that the fire left; and then shoots off the old roots,
@@ -291,7 +293,7 @@ void main() {
     glyph = shoot ? (up > 0.45 * rows ? (grain < 0.5 ? '"' : grain < 0.86 ? ''' : 'v') : up > 0.15 * rows ? (grain < 0.5 ? '"' : ''') : grain < 0.7 ? ''' : ',')
       : grain < 0.05 ? '~' : grain < 0.1 ? '-' : grain < 0.34 ? '%' : grain < 0.6 ? ':' : grain < 0.82 ? '#' : '.';
     color = shoot ? mix(vec3(0.66, 1.0, 0.42), vec3(0.42, 0.74, 0.32), min(1.0, up / rows)) * (0.8 + 0.2 * grain)
-      : grain < 0.1 ? vec3(0.5, 0.37, 0.24) : speck > 0.9 ? vec3(0.5, 0.48, 0.49) : vec3(0.21, 0.19, 0.2) * (0.6 + 0.7 * speck);
+      : grain < 0.1 ? soiled(vec3(0.5, 0.37, 0.24), at) : speck > 0.9 ? vec3(0.5, 0.48, 0.49) : vec3(0.21, 0.19, 0.2) * (0.6 + 0.7 * speck);
   } else if (look == ${Look.beds}) {
     // Strips along the water, each of one vegetable and at a time of its own; the farther up, the more
     // of them go together, as one is less than a character then.
@@ -307,11 +309,11 @@ void main() {
     // Dug over, sown from one end, up, ready, and picked from that end again.
     float grown = smoothstep(0.16, 0.6, age);
     bool sown = age > 0.08 + 0.08 * along_, picked = age > 0.84 + 0.14 * along_;
-    if (into < 0.17 * bed + 0.001 && into < across_ * 1.05) { glyph = grain < 0.4 ? '.' : ' '; color = vec3(0.6, 0.45, 0.3) * 0.8; }
+    if (into < 0.17 * bed + 0.001 && into < across_ * 1.05) { glyph = grain < 0.4 ? '.' : ' '; color = soiled(vec3(0.6, 0.45, 0.3), at) * 0.8; }
     else if (!sown || picked) {
       glyph = picked && age < 0.98 && speck < 0.3 ? ',' : grain < 0.6 ? stroke(lies.along, cell, '=', '|') : grain < 0.8 ? '-' : '.';
-      color = (picked ? vec3(0.62, 0.5, 0.32) : vec3(0.52, 0.33, 0.21)) * (0.72 + 0.28 * speck);
-    } else if (grown < 0.2) { glyph = rung ? (speck < 0.6 ? ''' : ',') : grain < 0.3 ? '.' : ' '; color = rung ? vec3(0.62, 1.0, 0.42) : vec3(0.52, 0.36, 0.24); }
+      color = (picked ? vec3(0.62, 0.5, 0.32) : soiled(vec3(0.52, 0.33, 0.21), at)) * (0.72 + 0.28 * speck);
+    } else if (grown < 0.2) { glyph = rung ? (speck < 0.6 ? ''' : ',') : grain < 0.3 ? '.' : ' '; color = rung ? vec3(0.62, 1.0, 0.42) : soiled(vec3(0.52, 0.36, 0.24), at); }
     else {
       // Pechay, water spinach, beans on their poles, tomatoes, eggplant, and chayote over its frame.
       bool gap = grown < 0.7 && !rung && grain < 0.5;
@@ -319,7 +321,7 @@ void main() {
         : crop == 3 ? '%' : crop == 4 ? (grain < 0.5 ? '&' : '%') : (rung ? '#' : '%');
       color = crop == 0 ? vec3(0.74, 1.0, 0.42) : crop == 1 ? vec3(0.24, 0.78, 0.42) : crop == 2 ? vec3(0.56, 0.86, 0.26)
         : crop == 3 ? vec3(0.34, 0.68, 0.24) : crop == 4 ? vec3(0.32, 0.62, 0.46) : vec3(0.5, 0.92, 0.5);
-      color = (gap ? vec3(0.5, 0.35, 0.24) : color) * (0.74 + 0.26 * speck);
+      color = (gap ? soiled(vec3(0.5, 0.35, 0.24), at) : color) * (0.74 + 0.26 * speck);
       bool ripe = age > 0.62 && speck > 0.76;
       if (ripe && crop == 3) { glyph = 'o'; color = vec3(1.0, 0.36, 0.22); }
       if (ripe && crop == 4) { glyph = '6'; color = vec3(0.7, 0.4, 0.86); }
@@ -347,7 +349,7 @@ void main() {
     if (!top || !plant) {
       // Between the rows.
       glyph = grown > 0.7 ? (grain < 0.5 ? (cane ? '|' : '/') : ',') : grain < 0.35 ? '.' : ' ';
-      color = grown > 0.7 ? leaf * 0.5 : vec3(0.66, 0.45, 0.28) * 0.7;
+      color = grown > 0.7 ? leaf * 0.5 : soiled(vec3(0.66, 0.45, 0.28), at) * 0.7;
     } else {
       glyph = grown < 0.18 ? ''' : grown < 0.4 ? '"' : cane ? (grain < 0.4 ? '/' : grain < 0.8 ? '|' : '\\') : grain < 0.45 ? 'x' : grain < 0.8 ? '*' : 'X';
       color = leaf * (0.78 + 0.22 * speck);

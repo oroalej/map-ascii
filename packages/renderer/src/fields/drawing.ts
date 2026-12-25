@@ -2,6 +2,7 @@
 import { characterMeters } from '../characters';
 import type { DrawingFrame } from '../drawings/frame';
 import { drawingUniforms, windUniforms } from '../drawings/frame';
+import { soilUniforms } from '../drawings/quarters';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
@@ -138,6 +139,7 @@ export function drawPaddies(
       u_dry: nature.dry,
       u_home: homeLight(frame.daylight, moment.minutes),
       u_ground: unwrapped(frame.lighting.u_meterOrigin, view),
+      ...soilUniforms(gl, info, frame),
     },
     programs.fullUniforms,
   );

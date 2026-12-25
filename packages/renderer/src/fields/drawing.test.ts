@@ -27,6 +27,7 @@ vi.mock('../optional-programs', () => ({ optionalProgram: vi.fn() }));
 
 const gl = {
   activeTexture: vi.fn(),
+  texParameteri: vi.fn(),
   bindTexture: vi.fn(),
   bindVertexArray: vi.fn(),
   drawArrays: vi.fn(),
@@ -96,6 +97,13 @@ beforeEach(() => {
   link();
 });
 
+/** How often it made a sheet for the plots, beside the texture of the soils. */
+const sheets = () => {
+  const { cols, rows } = sheetOf(ground.lay.slots);
+  return vi.mocked(createTexture).mock.calls.filter((args) => args[3] === cols && args[4] === rows)
+    .length;
+};
+
 it('sends every block once, and after that only what has changed', () => {
   const [a, b, c] = [patch(0, 1), patch(1, 2), patch(300, 3)];
   draw([a, b, c]);
@@ -117,10 +125,7 @@ it('sends every block once, and after that only what has changed', () => {
   // Back to what it was.
   draw([a, b, c]);
   expect(sent()).toEqual([[...placeOf(1), 2]]);
-  // For the plots, and for the lines they lie by and which of those are near.
-  expect(createTexture).toHaveBeenCalledTimes(3);
-  const { cols, rows } = sheetOf(ground.lay.slots);
-  expect(vi.mocked(createTexture).mock.calls.map((args) => args.slice(3, 5))).toContainEqual([cols, rows]); // prettier-ignore
+  expect(sheets()).toBe(1);
 });
 
 it('knows that a block once round took the place of another', () => {
@@ -145,7 +150,7 @@ it('starts over with a new program, as after the context was lost', () => {
   link();
   draw(all);
   expect(sent()).toHaveLength(2);
-  expect(createTexture).toHaveBeenCalledTimes(6);
+  expect(sheets()).toBe(2);
   expect(vi.mocked(setChangedUniforms).mock.lastCall![1].u_plots).not.toBe(before);
   draw(all);
   expect(sent()).toEqual([]);

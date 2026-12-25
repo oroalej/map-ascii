@@ -20,6 +20,7 @@ const BUDGETS = {
   runoff: 60 * KB,
   silt: 16 * KB,
   lay: 8 * KB,
+  quarters: 10 * KB,
 };
 
 export type SizeRow = { what: string; size: number; budget: number };
@@ -77,7 +78,10 @@ export function exportSizes(out: string, slugs: readonly string[], tiles = join(
     });
     rows.push({
       what: `/${slug} startup JSON (gzipped)`,
-      size: startupJsonSize((suffix) => readFileSync(join(tiles, `${slug}.${suffix}.json`))),
+      size: startupJsonSize((suffix) => {
+        const file = join(tiles, `${slug}.${suffix}.json`);
+        return existsSync(file) ? readFileSync(file) : undefined;
+      }),
       budget: BUDGETS.startupJson,
     });
     for (const src of scripts) {
@@ -100,6 +104,7 @@ export function exportSizes(out: string, slugs: readonly string[], tiles = join(
     const runoff = join(tiles, `${slug}.runoff.json`);
     const silt = join(tiles, `${slug}.silt.json`);
     const lay = join(tiles, `${slug}.lay.json`);
+    const quarters = join(tiles, `${slug}.quarters.json`);
     if (existsSync(emergency))
       rows.push({
         what: `${slug}.emergency.json (gzipped)`,
@@ -123,6 +128,12 @@ export function exportSizes(out: string, slugs: readonly string[], tiles = join(
         what: `${slug}.silt.json (gzipped)`,
         size: gzipSync(readFileSync(silt)).length,
         budget: BUDGETS.silt,
+      });
+    if (existsSync(quarters))
+      rows.push({
+        what: `${slug}.quarters.json (gzipped)`,
+        size: gzipSync(readFileSync(quarters)).length,
+        budget: BUDGETS.quarters,
       });
     if (existsSync(lay))
       rows.push({
