@@ -50,6 +50,8 @@ export const FLOOD = {
   deepest: 0.5,
   /** How much higher everything beside the streets lies, m. */
   kerb: 0.12,
+  /** From how much of that rain on the creeks and the river swell with what runs into them, up to all of it. */
+  swells: [45, 260],
   low: utilitySeed('flood:low'),
   inlet: utilitySeed('flood:bay'),
 } as const;
@@ -80,6 +82,8 @@ export function stepSoak(was: number, pour: number, dt: number, most: number = F
 }
 /** How high the water stands with so much rain in the ground, 0 (nowhere) to 1. */
 export const floodLevel = (soak: number): number => ramp(soak, FLOOD.from, FLOOD.full);
+/** How far the creeks and the rivers have swollen with it, 0-1: they run off sooner than the streets fill. */
+export const swellOf = (soak: number): number => ramp(soak, ...FLOOD.swells);
 /** Low ground that the pack knows of: its middle, m east and south of the sky's anchor, and how far it reaches. */
 export type Lowland = { at: Meters; radius: number };
 /**

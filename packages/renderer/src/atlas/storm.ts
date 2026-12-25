@@ -98,6 +98,10 @@ export const stepWaters = (atlas: AtlasState, dt: number) => {
     };
 };
 
+/** How far the rain on the city has swollen its creeks and the river, 0-1 (river/). */
+export const swollen = (atlas: AtlasState) =>
+  (stormsHere(atlas) && !atlas.reducedMotion && atlas.storm.waters?.swell) || 0;
+
 export const stepCuts = (atlas: AtlasState, at: number) => {
   const here = stormsHere(atlas);
   const changed = atlas.storm.cuts?.step({

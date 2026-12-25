@@ -11,10 +11,13 @@ import type { Heave, LngLat, WildCue, WildScene } from '../wildlife/scene';
 import { inside } from '../wildlife/plane';
 import { Shore } from '../wildlife/shore';
 import type { SoundingPlace } from '../surroundings';
+import type { LiveTouch } from '../touch/touches';
 import type { TideConfig, TideNow } from '@atlas/shared';
 import { crestsApart, drawRiver, RIVER, waterLit } from './draw';
 import { Glints } from './glints';
 import { WAKES } from './current';
+import { Creeks } from './creeks';
+import { driftwood } from './driftwood';
 import { Currents } from './tide';
 import { Trails } from './trails';
 import { Ways } from './ways';
@@ -27,12 +30,15 @@ const EDDIES = { full: 1.6, from: 0.1, near: 40 } as const;
 /** How long the ways of the water may take of a frame, ms. */
 const LAYS = 3;
 
+const NONE: readonly LiveTouch[] = [];
+
 export class River {
   private readonly shore = new Shore();
   private readonly trails = new Trails(this.shore);
   private readonly glints = new Glints(this.shore);
   private readonly currents: Currents;
   private readonly ways: Ways;
+  private readonly creeks = new Creeks();
   private readonly heard = new Map<number, number>();
   private bounds: LngLatBounds = [0, 0, 0, 0];
   private clock = 0;
@@ -40,6 +46,9 @@ export class River {
   private tall = 1;
   /** What was heard of the waves in the last `update`. */
   cues: readonly WildCue[] = [];
+  /** What a wild river carries with it in this frame (driftwood.ts), and how far the water has run, m. */
+  touches: readonly LiveTouch[] = [];
+  private went = 0;
 
   /** `tide` is the city's, if the sea gets to its rivers. */
   constructor(tide?: TideConfig) {
@@ -53,18 +62,36 @@ export class River {
     if (!this.shore.update(tiles, river)) return;
     this.glints.clear();
     this.ways.update(tiles, river);
+    this.creeks.update(tiles);
   }
 
   /**
    * The current of a frame, also where nobody lives and nothing moves: then it is `still`, and what
    * would turn it does so at once.
    */
-  flow(scene: Pick<WildScene, 'clock' | 'moment' | 'rush' | 'year'>, still = false) {
+  flow(
+    scene: Pick<WildScene, 'clock' | 'moment' | 'rush' | 'swell' | 'year'> & {
+      wide?: number;
+      /** How much mud from the mountain is at a place, 0-1, while any is about. */
+      mud?: ((at: LngLat) => number) | undefined;
+    },
+    still = false,
+  ) {
     const passed = Math.min(1, Math.max(0, scene.clock - this.clock));
     this.clock = scene.clock;
     this.currents.update(scene, still);
     for (const post of this.ways.posts)
       post.went += Math.abs(this.currents.speed(post.share)) * WAKES.pace * passed;
+    if (still) this.creeks.clear();
+    else this.creeks.step(this.clock, passed, scene.swell ?? 0, scene.mud);
+    const { wild } = this.currents;
+    this.went = wild ? this.went + this.currents.speed(0) * passed : 0;
+    const { wide = Infinity } = scene;
+    const seen = { bounds: this.bounds, wide, time: this.clock };
+    this.touches =
+      wild && !still
+        ? driftwood({ ways: this.ways.ways, posts: this.ways.posts, wild }, this.went, seen)
+        : NONE;
   }
 
   /** The boats of a frame, before those that their waves rock (wildlife/). */
@@ -135,14 +162,19 @@ export class River {
         this.glints.of({ fixtures, agents, lampDay, bounds: this.bounds, time, clock }, RIVER.most),
       trails: this.trails,
       clock: this.clock,
-      flowing: { ways: this.ways.ways, posts: this.ways.posts, speed: this.currents.speed },
+      flowing: {
+        ...{ ways: this.ways.ways, posts: this.ways.posts },
+        ...{ speed: this.currents.speed, wild: this.currents.wild },
+      },
       water: this.shore.around(this.bounds),
     });
+    this.creeks.draw(gl, programs, targets, frame, this.bounds, waterLit(frame));
   };
 
   clear() {
     this.trails.clear();
     this.heard.clear();
     this.cues = [];
+    this.touches = NONE;
   }
 }

@@ -60,9 +60,9 @@ export type Post = {
 };
 type Share = (at: LngLat) => number;
 
-type Meters = readonly [east: number, south: number];
+export type Meters = readonly [east: number, south: number];
 /** A line without its corners: each is cut off, twice. */
-function smooth(line: readonly Meters[]): readonly Meters[] {
+export function smooth(line: readonly Meters[]): readonly Meters[] {
   let points = line;
   for (let turn = 0; turn < 2 && points.length > 2; turn++) {
     const cut: Meters[] = [points[0]!];
@@ -78,7 +78,7 @@ function smooth(line: readonly Meters[]): readonly Meters[] {
   return points;
 }
 /** Points along it, about so far from one to the next, and both of its ends. */
-function evenly(line: readonly Meters[], step: number): Meters[] {
+export function evenly(line: readonly Meters[], step: number): Meters[] {
   const long = line.reduce(
     (sum, [x, y], i) => sum + (i ? Math.hypot(x - line[i - 1]![0], y - line[i - 1]![1]) : 0),
     0,
@@ -110,7 +110,7 @@ const pointsOf = ({ tile, life: { coords, starts } }: LifeTile, line: number): L
   });
 
 /** Those that lie in the tile's own square, which its lines go beyond: cut off right at its edge. */
-function ownOf({ tile }: LifeTile, steps: readonly Step[]): Step[][] {
+export function ownOf({ tile }: LifeTile, steps: readonly Step[]): Step[][] {
   const pieces: Step[][] = [];
   const outside = ({ at }: Step): number => {
     const { x, y } = lngLatToTile(tile, ...at);
@@ -143,7 +143,7 @@ function ownOf({ tile }: LifeTile, steps: readonly Step[]): Step[][] {
   return pieces;
 }
 /** The same number for a river's piece whichever tiles have come. */
-const seedOf = ([lng, lat]: LngLat) => 1 + (Math.abs(Math.round(lng * 1e5) * 31 + Math.round(lat * 1e5)) % 997); // prettier-ignore
+export const seedOf = ([lng, lat]: LngLat) => 1 + (Math.abs(Math.round(lng * 1e5) * 31 + Math.round(lat * 1e5)) % 997); // prettier-ignore
 
 /** Every river of a tile that is wide enough, down its line; the banks are where `shore` has them. */
 export function waysOf(tile: LifeTile, shore: Shore, share: Share): Way[] {

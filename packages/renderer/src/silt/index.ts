@@ -43,6 +43,11 @@ export class MuddyWater {
     this.falls = [];
   }
 
+  /** Whether any mud is on its way. */
+  get runs(): boolean {
+    return this.falls.length > 0;
+  }
+
   /** How muddy the river is that a place is in or by, 0–1; nothing where none is. */
   at(place: LngLat, seconds: number, beside: number = BESIDE): number | undefined {
     if (!this.falls.length) return undefined;

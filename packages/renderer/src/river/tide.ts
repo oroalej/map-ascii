@@ -39,14 +39,19 @@ export const CURRENT = {
 /** What of it a tide is: 1 at high water and -1 at low, and how fast it rises, 1 at the most. */
 export type Tide = { height: number; rate: number };
 /** The river by itself, m/s, and the tide it meets: between them they make every current. */
-export type RiverNow = { level?: number; rush?: number; tide?: Tide };
+export type RiverNow = { level?: number; rush?: number; swell?: number; tide?: Tide };
 
 /** How fast a river runs in its middle, m/s, less than 0 up it; `share` is how much of the tide gets there. */
-export function speedOf({ level = 0, rush = 0, tide }: RiverNow, share: number): number {
+export function speedOf(
+  { level = 0, rush = 0, swell = 0, tide }: RiverNow,
+  share: number,
+): number {
   const own =
-    RUNS.river * (1 + CURRENT.level * Math.max(-1, Math.min(1, level))) * (1 + RUNS.rush * rush);
+    RUNS.river *
+    (1 + CURRENT.level * Math.max(-1, Math.min(1, level))) *
+    (1 + RUNS.rush * rush + RUNS.swell * swell);
   if (!tide || !share) return own;
-  const part = share * (1 - (1 - CURRENT.washed) * rush);
+  const part = share * (1 - (1 - CURRENT.washed) * Math.max(rush, swell));
   const { height, rate } = tide;
   const held = own * (1 - part * CURRENT.held * (0.5 + 0.5 * height));
   return Math.max(CURRENT.back, held - part * CURRENT.tide * rate * (rate > 0 ? 1 : CURRENT.ebb));
@@ -71,6 +76,7 @@ type Said = {
   clock: number;
   moment?: Date | undefined;
   rush?: number | undefined;
+  swell?: number | undefined;
   year?: { river: number; own?: number } | undefined;
 };
 
@@ -84,16 +90,21 @@ export class Currents {
   private strong = 1;
   private asked: Date | undefined;
   private clock = 0;
+  /** How wild the rivers are, 0-1: only with the city's own rain on top of that from the mountain. */
+  get wild(): number {
+    const { rush = 0, swell = 0 } = this.now;
+    return rush * swell;
+  }
   /** What the tide does, in a city that has one. */
   tide: TideNow | undefined;
 
   constructor(private readonly config?: TideConfig) {}
 
-  update({ clock, moment, rush = 0, year }: Said, still = false) {
+  update({ clock, moment, rush = 0, swell = 0, year }: Said, still = false) {
     const passed = Math.min(1, Math.max(0, clock - this.clock));
     this.clock = clock;
     const { config } = this;
-    this.now = { rush, level: year?.own ?? year?.river ?? 0 };
+    this.now = { rush, swell, level: year?.own ?? year?.river ?? 0 };
     this.tide = undefined;
     if (!config || !moment) return;
     if (moment !== this.asked) this.ask(moment, config);

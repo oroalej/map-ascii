@@ -118,9 +118,11 @@ const drawnNow = (
         wild.fields?.touches.length ||
         wild.wildlife?.touches.length ||
         storm.sights?.touches.length ||
+        watered(atlas)?.touches.length ||
         fire.fireTouches.length
           ? [
               ...(storm.sights?.touches ?? []),
+              ...(watered(atlas)?.touches ?? []),
               ...(wild.fields?.touches ?? []),
               ...answers.touching,
               ...(wild.wildlife?.touches ?? []),

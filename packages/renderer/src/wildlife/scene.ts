@@ -46,6 +46,8 @@ export type WildScene = {
   river?: number;
   /** How much rain from the mountain comes down them, 0-1 (life/year.ts `YearNow.rush`). */
   rush?: number | undefined;
+  /** How far the rain on the city itself has swollen them and its creeks, 0-1 (life/flood.ts `swellOf`). */
+  swell?: number | undefined;
   /**
    * How fast the river there runs in its middle, m/s: more than 0 down it, less while the tide turns it
    * round (river/tide.ts). Whatever floats goes by this, once that part has loaded; see `currentAt`.

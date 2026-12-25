@@ -12,6 +12,7 @@
 import { muddyGlsl, riverTone } from '../life/river-look';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { placeGlsl } from '../shaders/drawings/streets';
+import { overRainGlsl } from '../shaders/ascii';
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 
@@ -57,6 +58,27 @@ export const WAKES = {
   far: [0.85, 1.25],
 } as const;
 
+/** In a wild river, one big whirlpool turns behind each post, whose curls it swallows. */
+export const WHIRLPOOLS = {
+  /** How far behind the bridge the middle of one is, m, and how much farther that of every other. */
+  behind: 10.5,
+  next: 6.5,
+  /** How far it reaches along the river and across it, m. */
+  long: 7.6,
+  wide: 6.2,
+  /** Its arms of foam, and how far it is from one to the next, m. */
+  arms: 2,
+  apart: 2.3,
+  /** How far round it goes with each m that the curls are carried on, turns. */
+  turns: 0.13,
+  /** How much of it is the hole in its middle. */
+  hole: 0.2,
+  /** How far from the post its water is as it grows, of all its size. */
+  opens: 0.35,
+  /** From how much ground to a character, m, they fade to none. */
+  far: [1.7, 2.5],
+} as const;
+
 /** The steps that the streaks go by at a zoom: only ever doubled, or they would slide as it changes. */
 export function streakSizes(wide: number, tall: number) {
   const unit = 2 ** Math.ceil(Math.log2(Math.max(wide, 0.25)));
@@ -76,8 +98,9 @@ uniform sampler2D u_ground;
 uniform float u_clock;
 uniform float u_rain;
 uniform float u_near;
+uniform float u_wild;          // 0-1: how wild a storm has made the river
 uniform vec4 u_tone;
-`;
+${overRainGlsl}`;
 const inkGlsl = /* glsl */ `
 // Whether the current shows in this character at all: on open water, and not over a light that lies in it.
 vec3 lit;
@@ -94,6 +117,8 @@ vec3 ink(float bright, float foam) {
   water = mix(water, vec3(0.85, 1.05, 1.15), foam);
   vec2 mud = mudHere();
   water = mix(water, mudInk(vec2(mud.r, 0.0)) * 1.15, min(1.0, 1.4 * mud.r));
+  // Whipped up like that, even mud has a pale foam, and it shows under the darkest sky.
+  water = mix(water, vec3(1.0, 0.94, 0.82), 0.8 * foam * u_wild) * (1.0 + 0.7 * u_wild);
   return clear(water) * bright * mix(1.0, 0.5 + 0.35 * u_moonlight, u_lamps);
 }
 `;
@@ -140,21 +165,21 @@ void main() {
       uint hash = cellHash((cell + int(floor(beat)) * ivec2(919, 2729)) & 4095);
       vec4 dice = vec4(uvec4(hash, hash >> 8u, hash >> 16u, hash >> 24u) & 255u) / 255.0;
       float middle_ = (lane + 0.5 - half_ + 0.5 * (dice.x - 0.5)) * u_sizes.y, speed = speedAt(middle_), fast = abs(speed), full = min(1.0, fast / ${float(STREAKS.full)});
-      if (dice.y > mix(${STREAKS.share.map(float).join(', ')}, full)) continue;
+      if (dice.y > mix(mix(${STREAKS.share.map(float).join(', ')}, full), 1.0, 0.8 * u_wild)) continue;
       float at = (float(cell.x) + 0.5 + 0.5 * (dice.z - 0.5)) * apart + ${float(STREAKS.pace)} * speed * (age - 0.5) * u_sizes.z;
       float grown = sin(3.14159 * age), size = u_sizes.x * mix(${STREAKS.long.map(float).join(', ')}, dice.w) * (0.7 + ${float(STREAKS.more)} * fast) * (0.35 + 0.65 * grown);
       // From its tail to its head, 0-1.
       float along = 0.5 + 0.5 * (s - at) * sign(speed) / size;
       if (along < 0.0 || along > 1.0) continue;
       float line = middle_ + 0.16 * u_sizes.y * sin(s / (3.5 * u_sizes.x) + 6.28 * dice.x);
-      float pale = step(fract(dice.x * 13.0 + dice.w * 7.0), mix(${STREAKS.pale.map(float).join(', ')}, full));
+      float pale = step(fract(dice.x * 13.0 + dice.w * 7.0), mix(${STREAKS.pale.map(float).join(', ')}, full) + 0.35 * u_wild);
       float shows = smoothstep(${STREAKS.from.map(float).join(', ')}, fast) * smoothstep(0.0, 0.3, grown) * (0.35 + 0.65 * along) * mix(0.8, 1.0, pale);
       if (shows <= bright) continue;
       int drawn = stroke((off - line) * u_perMeter, side);
       if (drawn >= 0) { glyph = drawn; bright = shows; foam = pale * along; }
     }
   }
-  bright *= u_near * (1.0 - 0.4 * u_rain);
+  bright *= u_near * (1.0 - 0.4 * u_rain * (1.0 - u_wild));
   look(middle());
   if (glyph < 0 || bright < 0.08) {
     // The wind's waves are lower where the water runs.
@@ -168,6 +193,8 @@ void main() {
   // Its tail thins out before it is gone.
   if (bright < 0.25) glyph = glyph == '|' ? ':' : glyph == '-' ? '.' : glyph;
   else if (glyph == '-') glyph = bright > 0.75 && foam > 0.5 ? '=' : '~';
+  // Of a wild river's the rain hides only the faint ones.
+  if (bright * u_wild > 0.3) glyph = overRain(glyph);
   put(glyph, ink(0.7 + 0.75 * bright, foam), seen);
 }
 `);
@@ -209,6 +236,32 @@ void main() {
     return;
   }
   float went = v_way.z;
+  if (u_wild > 0.05) {
+    // The whirlpool: arms of foam that wind down into a hole, by its own hand.
+    float hand = mod(v_way.w, 2.0) < 0.5 ? 1.0 : -1.0, grown = mix(${float(WHIRLPOOLS.opens)}, 1.0, u_wild);
+    vec2 to = vec2(x - v_flow.w - ${float(WHIRLPOOLS.behind)} - (hand < 0.0 ? ${float(WHIRLPOOLS.next)} : 0.0), y);
+    float squeeze = ${float(WHIRLPOOLS.wide / WHIRLPOOLS.long)};
+    to.x *= squeeze;
+    float far = length(to), size = ${float(WHIRLPOOLS.wide)} * grown, tall = u_box.y / u_perMeter;
+    if (far < size) {
+      float pitch = max(${float(WHIRLPOOLS.apart)} * grown, 1.9 * tall);
+      float arm = far / pitch - hand * ${float(WHIRLPOOLS.arms)} * atan(to.y, to.x) / 6.28318 - ${float(WHIRLPOOLS.arms * WHIRLPOOLS.turns)} * went;
+      vec2 out_ = far > 0.01 ? to / far : vec2(1.0, 0.0);
+      vec2 grows = out_ / pitch - hand * ${float(WHIRLPOOLS.arms)} / (6.28318 * max(far, 0.3)) * vec2(-out_.y, out_.x);
+      grows.x *= squeeze;
+      float steep = length(grows);
+      grows /= steep;
+      int drawn = stroke((arm - floor(arm + 0.5)) / steep * u_perMeter, grows.x * way + grows.y * side);
+      float rim = 1.0 - smoothstep(0.75, 1.0, far / size);
+      look(middle());
+      if (far < 0.5 * tall) drawn = '@';
+      else if (far < ${float(WHIRLPOOLS.hole)} * size) drawn = ' ';
+      else if (drawn == '-') drawn = far < 0.55 * size ? '=' : '~';
+      else if (drawn == '"') drawn = ''';
+      put(overRain(drawn < 0 ? ' ' : drawn), ink((0.75 + 0.75 * rim) * u_wild, 0.45 + 0.5 * rim), seen);
+      return;
+    }
+  }
   int glyph = -1;
   float bright = 0.0;
   // The curls there, each let go one after the other and carried on.
@@ -236,6 +289,7 @@ void main() {
   if (glyph == '"') glyph = ''';
   else if (glyph == '-') glyph = '~';
   look(middle());
+  if (bright * u_wild > 0.4) glyph = overRain(glyph);
   put(glyph, ink(0.5 + 0.75 * bright, 0.75), seen);
 }
 `);
