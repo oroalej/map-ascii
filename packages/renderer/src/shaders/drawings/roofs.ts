@@ -177,7 +177,7 @@ export const lampGlsl = /* glsl */ `// The light in the room behind a window, or
 // by its roof's paint, which are the same for every visitor: idAt goes by which tile came first.
 vec3 lampAt(ivec2 of, vec2 meters) {
   vec2 lit = u_lit[classOf(of)];
-  ivec2 place = ivec2(mod(meters, ${SKY.wrap}.0) / ${ROOM.size});
+  ivec2 place = ivec2(meters / ${ROOM.size});
   uint room = cellHash(place + ivec2(paintAt(of) * 4096, 0));
   vec4 home = homeAt(idAt(of));
   // From afar they go out one by one.
@@ -249,7 +249,8 @@ uniform bool u_far;            // a house is a character or two (characters.ts)
 uniform float u_lamps;         // u_night, and less of it from afar: how many of the lit windows show
 uniform ivec3 u_things[${kinds}];  // each thing's columns, rows and first row in the sheet
 
-vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+// They start again somewhere in a view: from there on, too, a place keeps its number.
+vec2 metersAt(vec2 at) { return mod(u_meterOrigin + (at + u_shift) / u_cell * u_meterStep, ${SKY.wrap}.0); }
 // What is drawn here. A compiler writes a function out wherever it is called: put, only once.
 int glyph = -1;
 vec3 ink = vec3(0.0);
@@ -380,7 +381,10 @@ void draw(vec2 mid, vec4 seen) {
     float lit = u_night * (u_cut && ${cutGlsl('texelFetch(u_light, sub / ivec2(SUBS), 0).b')} ? 0.0 : 1.0), shine = max(paint.a, 0.95 * lit);
     bool edge = false;
     vec2 rim = max(vec2(${CANOPY.edge} * u_perMeter), 1.7 * u_box);
-    for (int i = 0; i < 4; i++) edge = edge || !stands(mid + SIDES[i] * rim, high) || idAt(subOf(mid + SIDES[i] * rim)) != idAt(sub);
+    for (int i = 0; i < 4 && !edge; i++) {
+      vec2 by = mid + SIDES[i] * rim;
+      edge = !stands(by, high) || idAt(subOf(by)) != idAt(sub);
+    }
     // The one character that has the nearest lamp in it.
     vec2 on = metersAt(mid) * walls, lamp = walls * (on - (floor(on / ${CANOPY.lights}.0) + 0.5) * ${CANOPY.lights}.0) * u_perMeter;
     bool lights = !edge && !u_far && abs(lamp.x) <= 0.5 * u_box.x && abs(lamp.y) <= 0.5 * u_box.y;

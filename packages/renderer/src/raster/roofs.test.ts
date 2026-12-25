@@ -318,6 +318,28 @@ it('draws a house in the parts its quarter gives it, all of it once, and picks i
   expect(mixed.length).toBeGreaterThan(8);
 });
 
+it('roofs both halves of a house alike whose quarters end at the border of two tiles', () => {
+  const across = 360 / 2 ** tile.z;
+  const border = ((tile.x + 1) / 2 ** tile.z) * 360 - 180;
+  const quarters = { bounds: [border - across, 13, border + across, 14] as [number, number, number, number], rows: ['w1'] }; // prettier-ignore
+  const paintOf = (id: string, x: number, from: number, to: number) => {
+    const feature: TileFeatureLike = {
+      ...{ type: 3, properties: { id, class: 'building', height: 4 } },
+      loadGeometry: () => [[[from, 2000], [to, 2000], [to, 2060], [from, 2060], [from, 2000]].map(([px, py]) => ({ x: px!, y: py! }))], // prettier-ignore
+    };
+    const layer = { extent: 4096, length: 1, feature: () => feature };
+    const { fills } = buildTileGeometry({ buildings: layer }, createIdRegistry(), { ...tile, x }, 16, false, false, false, false, false, false, 0, false, undefined, quarters); // prettier-ignore
+    return new Set(Array.from(fills.ids, (of) => of >>> ID_BITS));
+  };
+  const ids = Array.from({ length: 40 }, (_, i) => `osm:way/${i}`);
+  // 200 units long, of which each tile has what is up to 80 past its edge.
+  for (const id of ids)
+    expect(paintOf(id, tile.x, 3996, 4176)).toEqual(paintOf(id, tile.x + 1, -80, 100));
+  // Those that lie in one of them go by their own quarter.
+  const [west, east] = [ids.map((id) => paintOf(id, tile.x, 1000, 1100)), ids.map((id) => paintOf(id, tile.x + 1, 1000, 1100))]; // prettier-ignore
+  expect(west).not.toEqual(east);
+});
+
 it('gives a gas station a paved ground, and a roof that says it is one', () => {
   const station: TileFeatureLike = {
     ...building(undefined, { kind: 'amenity=fuel' }),

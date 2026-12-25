@@ -77,7 +77,10 @@ export function exportSizes(out: string, slugs: readonly string[], tiles = join(
     });
     rows.push({
       what: `/${slug} startup JSON (gzipped)`,
-      size: startupJsonSize((suffix) => readFileSync(join(tiles, `${slug}.${suffix}.json`))),
+      size: startupJsonSize((suffix) => {
+        const file = join(tiles, `${slug}.${suffix}.json`);
+        return existsSync(file) ? readFileSync(file) : undefined;
+      }),
       budget: BUDGETS.startupJson,
     });
     for (const src of scripts) {

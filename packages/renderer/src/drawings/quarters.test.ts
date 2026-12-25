@@ -38,10 +38,13 @@ it('lays them where they are on the canvas, and uploads them only once', () => {
   expect((-3 - x) * w).toBeCloseTo(0.5);
   expect((-4 - y) * h).toBeCloseTo(0.5);
   expect(quarterUniforms(gl, info, frame(quarters)).u_quarters).toBe(u_quarters);
-  expect(createTexture).toHaveBeenCalledTimes(1);
-  // In another year nobody knows, and all of it is past the grid's edge.
+  // One for the quarters, and one for the soils.
+  expect(createTexture).toHaveBeenCalledTimes(2);
+  // In another year nobody knows, nor in a city without: a size of nothing.
   const past = quarterUniforms(gl, info, { ...frame(quarters), past: true });
-  expect(past).toEqual({ u_quarters, u_quarterPlace: [2, 2, 0, 0] });
+  expect(past).toMatchObject({ u_quarters, u_quarterPlace: [0, 0, 0, 0] });
+  expect(past.u_soilPlace).toEqual(u_quarterPlace);
+  expect(quarterUniforms(gl, info, frame()).u_quarterPlace).toEqual([0, 0, 0, 0]);
   expect(quarterUniforms(gl, info, frame()).u_quarters).not.toBe(u_quarters);
   expect(deleteTexture).toHaveBeenCalledWith(u_quarters);
 });

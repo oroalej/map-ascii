@@ -13,6 +13,7 @@ import {
 } from '@atlas/shared';
 import { ROOF_PAINT_COUNT, RoofMake } from '../classes';
 import { roofBounds, type RoofVertex } from './roofs';
+import { signedArea } from './tile-space';
 
 /** Theme.ts `roofPaints`, by number. */
 const Paint = { rust: 1, orange: 2, tan: 3, straw: 4, concrete: 5, iron: 6, olive: 7, teal: 8, blue: 9, red: 10, cement: 11, clay: 12 } as const; // prettier-ignore
@@ -105,14 +106,6 @@ export type RoofedBuilding = {
   campus?: { seed: number; yard: RoofVertex } | undefined;
 };
 
-const areaOf = (ring: readonly RoofVertex[]) =>
-  Math.abs(
-    ring.reduce((sum, p, i) => {
-      const q = ring[(i + 1) % ring.length]!;
-      return sum + p.x * q.y - q.x * p.y;
-    }, 0) / 2,
-  );
-
 /** The box round a footprint along its longest wall, and how much of that it fills. */
 function boxOf(ring: readonly RoofVertex[], unitMeters: number) {
   let longest = 0,
@@ -128,7 +121,7 @@ function boxOf(ring: readonly RoofVertex[], unitMeters: number) {
     angle = foldRoofAngle(angle + Math.PI / 2);
     box = roofBounds(ring, angle);
   }
-  const area = areaOf(ring);
+  const area = Math.abs(signedArea(ring)) / 2;
   return {
     angle,
     center: box.center,

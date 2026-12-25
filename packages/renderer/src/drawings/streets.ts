@@ -49,7 +49,7 @@ import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
 import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
-import { quarterUniforms, soilUniforms } from './quarters';
+import { quarterUniforms } from './quarters';
 import { castShelter, shelterUniforms } from './shelter';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 import { tiltUniforms } from './tilt';
@@ -362,7 +362,6 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       ...strawUniforms(weather.year),
       ...dustUniforms(frame),
       ...quarterUniforms(gl, ground, frame),
-      ...soilUniforms(gl, ground, frame),
     },
     programs.fullUniforms,
   );

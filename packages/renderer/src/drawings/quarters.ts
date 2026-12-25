@@ -43,14 +43,6 @@ function placeOf({ bounds }: Quarters, { placement, view, grid }: DrawingFrame) 
   return [from[0], from[1], 1 / (to[0] - from[0]), 1 / (to[1] - from[1])];
 }
 
-/** What `quarterGlsl` asks for. In a past year all is open country, which looks as it always did. */
-export function quarterUniforms(gl: GL, info: ProgramInfo, frame: DrawingFrame) {
-  const known = heldFor(gl, info, frame.quarters);
-  const of = frame.quarters ?? NONE;
-  known.quarters ??= upload(gl, of.rows, quarterTexels(of));
-  return { u_quarters: known.quarters, u_quarterPlace: frame.past ? [2, 2, 0, 0] : placeOf(of, frame) }; // prettier-ignore
-}
-
 /** What `soilGlsl` asks for: the same in every year. */
 export function soilUniforms(gl: GL, info: ProgramInfo, frame: DrawingFrame) {
   const known = heldFor(gl, info, frame.quarters);
@@ -66,4 +58,14 @@ export function soilUniforms(gl: GL, info: ProgramInfo, frame: DrawingFrame) {
     u_soilPlace: placeOf(of, frame),
     u_soils: [...plain, ...upland],
   };
+}
+
+/** What `quarterGlsl` and `soilGlsl` ask for. In a past year all is open country, as where nobody knows. */
+export function quarterUniforms(gl: GL, info: ProgramInfo, frame: DrawingFrame) {
+  const soils = soilUniforms(gl, info, frame);
+  const known = heldFor(gl, info, frame.quarters);
+  const of = frame.quarters ?? NONE;
+  known.quarters ??= upload(gl, of.rows, quarterTexels(of));
+  const nowhere = frame.past || !frame.quarters;
+  return { ...soils, u_quarters: known.quarters, u_quarterPlace: nowhere ? [0, 0, 0, 0] : soils.u_soilPlace }; // prettier-ignore
 }
