@@ -779,11 +779,11 @@ void main() {
     float drifts = skyNoise(meters, ${FLOOR.drifts}, ${utilitySeed('woods:drifts')}u);
     if (one < clamp(u_fallen * (0.4 + 1.2 * drifts), 0.0, 0.94)) {
       glyph = grain < 0.16 ? '*' : grain < 0.34 ? '~' : grain < 0.5 ? ''' : grain < 0.68 ? ',' : grain < 0.8 ? '.' : ' ';
-      color = mix(vec3(0.56, 0.33, 0.15), vec3(0.93, 0.62, 0.27), own) * (0.62 + 0.3 * open_);
+      color = mix(vec3(0.56, 0.33, 0.15), vec3(0.93, 0.62, 0.27), own) * (1.3 + 0.4 * open_);
     } else {
       float full = 0.42 + 0.4 * open_;
       glyph = grain > full ? ' ' : grain < 0.1 * full ? '%' : grain < 0.3 * full ? 'v' : grain < 0.65 * full ? '"' : grain < 0.85 * full ? ',' : '.';
-      color = strawed(mix(vec3(0.16, 0.46, 0.22), vec3(0.4, 0.82, 0.3), own) * (0.6 + 0.4 * open_), 0.8 * dry * open_);
+      color = strawed(mix(vec3(0.16, 0.46, 0.22), vec3(0.4, 0.82, 0.3), own) * (1.15 + 0.45 * open_), 0.8 * dry * open_);
     }
     color *= light;
   } else if (hedge) {
