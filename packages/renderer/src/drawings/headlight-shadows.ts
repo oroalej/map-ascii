@@ -45,9 +45,11 @@ export function packHeadlightShadows(
   let count = 0;
   for (const lamp of lamps) {
     const { x, y, way, light } = lamp;
-    if (light.strength * dark < 0.05) continue;
+    // A driver who blinks them (`HEADLIGHTS.flash`) lights up the road ahead, but not all round.
+    const bright = Math.min(light.strength, 1) * dark;
+    if (bright < 0.05) continue;
     const from = count++ * STRIDE;
-    out.set([x * perMeter, y * perMeter, ...way, ...lightOn(light), light.strength * dark], from);
+    out.set([x * perMeter, y * perMeter, ...way, ...lightOn(light), bright], from);
     shadesOf(lamp, moving, still).forEach((one, i) => out.set(one, from + 8 + 4 * i));
   }
   return count;

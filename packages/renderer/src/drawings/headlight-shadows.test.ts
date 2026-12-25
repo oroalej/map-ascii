@@ -94,6 +94,9 @@ it('packs each vehicle whose light shows, with who stands in it', () => {
   expect([...out.subarray(12, STRIDE)].every((n) => !n)).toBe(true);
   expect(out[STRIDE]).toBe(300);
   expect([...out.subarray(STRIDE + 8, 2 * STRIDE)].every((n) => !n)).toBe(true);
+  // Lamps that a driver blinks don't light up all that is round them.
+  packHeadlightShadows(out, [lamps(10, { strength: 1.6 })], [], [], 10, 1);
+  expect(out[6]).toBe(1);
 });
 
 it('asks for no program without headlights', () => {
