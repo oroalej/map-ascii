@@ -169,6 +169,13 @@ describe('trees', () => {
     expect([lit(0, 0), lit(0, 0.5), lit(0, 1), lit(1, 1)]).toEqual([0, 0.5, 1, 0]);
   });
 
+  it('keeps off a river that is one band from afar', () => {
+    drawTrees(context, programs(), targets, frame(16.3, [5]));
+    expect(given().u_band).toBe(true);
+    drawTrees(context, programs(), targets, frame(17, [5]));
+    expect(given().u_band).toBe(false);
+  });
+
   it('leaves the map to the cells’ crowns where they are drawn', () => {
     const crowned = frame(20, [3], { crowned: true });
     drawTrees(context, programs(), targets, crowned);

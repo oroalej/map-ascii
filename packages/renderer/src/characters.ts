@@ -49,6 +49,23 @@ export const LINES = { upright: '|', under: '_', over: '-', rising: '/', falling
 export const FAR = { from: 0.4, road: '+', roof: '#', agent: 'o' } as const;
 
 /**
+ * A river from so far that its banks and waves are too small to draw (`bandShows`): rows of the same
+ * two characters, in stretches so many characters long, and one color, which by day is brighter than
+ * the roofs beside it: `tint` and how far the water leans to it, at night and by day, and its `light`.
+ * Of what the season washes down only so much is seen, `silt`.
+ */
+export const BAND = {
+  still: '=',
+  moves: '~',
+  long: 3,
+  among: 0.3,
+  tint: [0.34, 0.74, 1],
+  leans: [0.55, 0.9],
+  light: [0.75, 1],
+  silt: 0.5,
+} as const;
+
+/**
  * What people walk off with from a vendor, from straight above: a cup and what is in it, a ball of ice
  * cream, an egg, and a stick along the way they face. Each as it is for whoever faces right, up, and
  * between the two, and its colors, one a person.
@@ -221,6 +238,8 @@ export const characterMeters = (camera: CameraState) =>
 
 /** Whether houses, streets and whoever moves are down to a character each (`FAR`). */
 export const isFar = (camera: CameraState) => ramp(characterMeters(camera), ASCII.far) > FAR.from;
+/** Whether a river is one band without banks of its own (shaders/band.ts). */
+export const bandShows = (camera: CameraState) => characterMeters(camera) >= ASCII.far[1];
 
 /**
  * Up to how much ground a character covers, m, there is room for: what stands in the streets; their
