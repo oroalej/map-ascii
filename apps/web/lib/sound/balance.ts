@@ -122,8 +122,8 @@ const STANDING: Record<Family, number> = {
   work: 0.8,
   fire: 1,
 };
-/** What hisses and rushes covers a call less than what has a voice, an engine or a beat: this much. */
-const RUSH: Partial<Record<Family, number>> = { air: 0.5, rain: 0.5, water: 0.5 };
+/** What only rushes covers less of the others than what has a voice, an engine or a beat, 0-1. */
+const COVERS: Partial<Record<Family, number>> = { air: 0.4, rain: 0.6, water: 0.6 };
 
 /** So many louder ones before it leave half of a sound. */
 const ROOM = 1.5;
@@ -131,9 +131,14 @@ const ROOM = 1.5;
 const before = (other: number, own: number) => 1 / (1 + (own / other) ** 4);
 /** What is left of a sound, 0-1, with so many before it. */
 const left = (crowd: number) => 1 / (1 + (crowd / ROOM) ** 2);
-/** What is left of one of `all`. It stands before itself by a half, which doesn't count. */
-const among = (own: number, all: readonly number[]) =>
-  left(all.reduce((sum, other) => sum + before(other, own), -0.5));
+/** Something loud that others are heard beside, and how much it covers. */
+type Bed = { loud: number; covers: number };
+/** How many of `beds` stand before a sound this loud. */
+const crowding = (own: number, beds: readonly Bed[]) =>
+  beds.reduce((sum, { loud, covers }) => sum + covers * before(loud, own), 0);
+/** What is left of the `own` among all of `beds`: before itself it doesn't stand. */
+const among = (own: Bed, beds: readonly Bed[]) =>
+  left(crowding(own.loud, beds) - own.covers * before(own.loud, own.loud));
 
 /**
  * What the visitor should not miss: it is always heard in full, and everything else dips under it for
@@ -209,36 +214,43 @@ export type Voice = {
 };
 
 export class Balance {
-  /** How much each family that is heard now covers. */
-  private beds: readonly number[] = [];
+  /** The families that are heard now, as loud as they came out. */
+  private beds: readonly Bed[] = [];
   private voices: Voice[] = [];
 
   /** The loops as they are heard together. None is left out, however soft: a tune would begin anew. */
   loops(levels: ReadonlyMap<LoopName, Level>): Map<LoopName, Level> {
-    const families = new Map<Family, number[]>();
+    const families = new Map<Family, Bed[]>();
     for (const [name, { gain }] of levels) {
       if (gain <= 0) continue;
       const own = families.get(FAMILY[name]);
-      if (own) own.push(gain);
-      else families.set(FAMILY[name], [gain]);
+      if (own) own.push({ loud: gain, covers: 1 });
+      else families.set(FAMILY[name], [{ loud: gain, covers: 1 }]);
     }
     const standing = new Map(
-      [...families].map(([family, gains]) => [family, STANDING[family] * Math.hypot(...gains)]),
+      [...families].map(([family, own]) => [
+        family,
+        {
+          loud: STANDING[family] * Math.hypot(...own.map(({ loud }) => loud)),
+          covers: COVERS[family] ?? 1,
+        },
+      ]),
     );
     const all = [...standing.values()];
-    const beds = new Map<Family, number>();
+    const beds = new Map<Family, Bed>();
     const out = new Map<LoopName, Level>();
     for (const [name, level] of levels) {
       const family = FAMILY[name];
       let { gain } = level;
       if (gain > 0) {
-        if (family !== 'rain') gain *= among(gain, families.get(family)!);
+        if (family !== 'rain') gain *= among({ loud: gain, covers: 1 }, families.get(family)!);
+        const { covers } = standing.get(family)!;
         gain *= among(standing.get(family)!, all);
-        beds.set(family, Math.hypot(beds.get(family) ?? 0, gain));
+        beds.set(family, { loud: Math.hypot(beds.get(family)?.loud ?? 0, gain), covers });
       }
       out.set(name, { ...level, gain });
     }
-    this.beds = [...beds].map(([family, gain]) => gain * (RUSH[family] ?? 1));
+    this.beds = [...beds.values()];
     return out;
   }
 
@@ -259,7 +271,7 @@ export class Balance {
     let voice: Voice = { kind, from, to, gain, lead: Math.min(to, from + holds) };
     if (!holds) {
       const series = SERIES.has(kind);
-      let crowd = this.beds.reduce((sum, bed) => sum + before(bed, gain), 0);
+      let crowd = crowding(gain, this.beds);
       for (const other of this.voices) {
         if (other.kind === kind) {
           if (!series && Math.abs(from - other.from) < AGAIN) crowd++;

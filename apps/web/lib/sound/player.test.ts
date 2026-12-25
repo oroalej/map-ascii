@@ -105,7 +105,8 @@ it('has everything else dip under an answer, and come back', async () => {
     // The first is all there is to hear, the next two the ways into it.
     player = new Player(context as unknown as AudioContext);
     const [, ...beds] = gains;
-    const levels = () => beds.map(({ setTargetAtTime }) => setTargetAtTime.mock.lastCall?.[0]);
+    const levels = (): unknown[] =>
+      beds.map(({ setTargetAtTime }) => setTargetAtTime.mock.lastCall?.[0] as unknown);
     player.setLoops(new Map([['crowd', LEVEL]]), 0);
     expect(levels()).toEqual([undefined, undefined]);
     await player.answer('greeting', LEVEL);

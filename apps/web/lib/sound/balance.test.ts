@@ -27,7 +27,7 @@ it('lets the loudest of a busy street lead, and the rest sink under it', () => {
   for (const name of ['cicadas', 'leaves', 'water'] as const)
     expect(out[name]).toBeLessThan(0.45 * din[name]);
   // None is left out: a tune would begin anew.
-  expect(Object.values(out).every((gain) => gain! > 0)).toBe(true);
+  expect(Object.values(out).every((gain) => gain > 0)).toBe(true);
 });
 
 it('changes who leads without a step', () => {
