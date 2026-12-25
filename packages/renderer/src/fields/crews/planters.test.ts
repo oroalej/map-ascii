@@ -133,7 +133,7 @@ describe('a row of planters', () => {
           expect(leg.from).toBeGreaterThan(from.to);
           if (from.rests || to.rests || from.plot !== to.plot) return;
           // They do not run, and the front is hardly under way when the last of them bends down.
-          expect(leg.ends.at(-1)! / (leg.to - leg.from - 1.3)).toBeLessThan(1.33);
+          expect(leg.far / (leg.to - leg.from - 1.3)).toBeLessThan(1.33);
           expect(leg.to).toBeLessThan(to.from + 3);
         });
     }
@@ -271,7 +271,8 @@ describe('a row of planters', () => {
   });
 
   it('looks up at the cursor, and only whoever is right by it', () => {
-    const [one] = rowOf(at(BUSY));
+    // Whoever stretches their back shows more of their face instead.
+    const one = rowOf(at(BUSY)).find((agent) => figureOf(agent) === PLANTER.plants);
     const crew = new Planters();
     const near = (cursor?: readonly [number, number], clock = 0) =>
       rowOf(at(BUSY, { clock, ...(cursor && { cursor }) }), crew);

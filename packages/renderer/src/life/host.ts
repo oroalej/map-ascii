@@ -109,6 +109,8 @@ export type FrameView = {
 };
 export interface LifeHost {
   setEmergency(data?: EmergencyData): void;
+  /** The city's farms, once it is known how they lie (fields/lay.ts). */
+  setFarmland(farmland: LifeInit['farmland']): void;
   /** Drop replies produced under a previous season without resetting the population. */
   invalidateFrame(): void;
   /** Clear observer output while keeping compatible ordinary frames and pending replies. */
@@ -186,6 +188,7 @@ export function createInlineHostLazy(
     invalidateFrame: () => send((h) => h.invalidateFrame()),
     invalidateFolklore: () => send((h) => h.invalidateFolklore()),
     setEmergency: (data) => send((h) => h.setEmergency(data)),
+    setFarmland: (farmland) => send((h) => h.setFarmland(farmland)),
     setLive: (id, progress, occurrence) => send((h) => h.setLive(id, progress, occurrence)),
     setProcessions(next) {
       if (disposed) return;
@@ -286,6 +289,7 @@ export function createWorkerHost(
   let live: { id: string | undefined; progress?: number; occurrence?: string } = { id: undefined };
   let played: string | undefined;
   let playedTiming: EventTiming | undefined;
+  let farmland: LifeInit['farmland'];
   /** Geometry the worker holds (recent-keys.ts), and the keys of the last sync. */
   const sent = new RecentKeys();
   let synced = new Set<string>();
@@ -299,6 +303,7 @@ export function createWorkerHost(
     ready = false;
     release();
     fallback = inline();
+    if (farmland) fallback.setFarmland(farmland);
     fallback.sync(tiles, focus, viewContext);
     fallback.setLive(live.id, live.progress, live.occurrence);
     if (played) fallback.play(played, playedTiming);
@@ -585,6 +590,12 @@ export function createWorkerHost(
         };
       if (fallback) fallback.setEmergency(data);
       else void remote.setEmergency(data).catch(fail);
+    },
+    setFarmland(next) {
+      if (disposed) return;
+      farmland = next;
+      if (fallback) fallback.setFarmland(next);
+      else void remote.setFarmland(next).catch(fail);
     },
     play(id, timing) {
       if (disposed || !processions.some((route) => route.id === id)) return false;

@@ -1,54 +1,36 @@
 import { expect, it } from 'vitest';
 import { sample } from '../life/exhaust';
-import { SKY } from '../life/sky';
 import {
   apart,
+  alongFarm,
+  crossed,
   farmShape,
-  fromLand,
   inFarm,
   LAND,
+  meet,
   ofFarm,
-  toLand,
+  uncrossed,
   type FarmShape,
   type Spot,
 } from './land';
-import { ground } from './testing';
+import { OPEN } from './lay';
+import { bent, ground } from './testing';
 
 /** So many places up to `far` m from the anchor, and dice for more. */
 const dice = (i: number, tag: number) => sample(4711, i, tag);
 const places = (many: number, far: number): Spot[] =>
   Array.from({ length: many }, (_, i) => [(dice(i, 1) * 2 - 1) * far, (dice(i, 2) * 2 - 1) * far]);
+/** The farms along the bent road and creek, on both of their sides. */
+const BENT = bent.lay
+  .blocks([9000, 9000, 11_500, 11_000])
+  .filter(([strip]) => strip !== OPEN)
+  .flatMap((block) => ([0, 1] as const).map((half) => farmShape(bent.lay, block, half)));
 const apartM = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** Farms on both sides of the anchor. */
 const FARMS: FarmShape[] = [];
 for (let i = -12; i < 12; i++)
-  for (let j = -12; j < 12; j++) FARMS.push(farmShape([i, j], 0), farmShape([i, j], 1));
-
-it('finds the way from the ground to the land and back to the centimeter, far out too', () => {
-  for (const at of places(2000, 20_000)) {
-    expect(apartM(fromLand(toLand(at)), at)).toBeLessThan(0.01);
-    expect(apartM(toLand(fromLand(at)), at)).toBeLessThan(0.01);
-    // Never far from each other, or whoever looks for the farms in view would miss some.
-    expect(apartM(toLand(at), at)).toBeLessThanOrEqual(LAND.sway * Math.SQRT2);
-  }
-});
-
-it('goes on where the sky wraps round: whole blocks, and the same sway', () => {
-  expect(LAND.block * LAND.around).toBeCloseTo(SKY.wrap, 9);
-  expect(LAND.deep * 2).toBe(LAND.block);
-  for (const [x, y] of places(200, 5000)) {
-    const [u, v] = toLand([x, y]);
-    for (const [i, j] of [
-      [1, 0],
-      [0, -1],
-      [-2, 3],
-    ] as const) {
-      const [along, down] = toLand([x + i * SKY.wrap, y + j * SKY.wrap]);
-      expect(along - i * SKY.wrap).toBeCloseTo(u, 6);
-      expect(down - j * SKY.wrap).toBeCloseTo(v, 6);
-    }
-  }
-});
+  for (let j = -12; j < 12; j++)
+    for (const half of [0, 1] as const) FARMS.push(farmShape(ground.lay, [OPEN, i, j], half));
 
 it('lays six plots over a farm, each place of it in one of them', () => {
   for (const { plots, border, cuts } of FARMS) {
@@ -71,14 +53,17 @@ it('lays six plots over a farm, each place of it in one of them', () => {
 });
 
 it('has both farms of a block cover it, whichever way they run', () => {
-  const block = farmShape([3, -7], 0).block;
+  const [i0, j0] = [3, -7];
   const turned = FARMS.filter((farm) => farm.turned).length / FARMS.length;
   expect(turned).toBeGreaterThan(0.4);
   expect(turned).toBeLessThan(0.6);
   for (const turned of [false, true]) {
-    const farms = ([0, 1] as const).map((half) => ({ ...farmShape(block, half), turned }));
+    const farms = ([0, 1] as const).map((half) => ({
+      ...farmShape(ground.lay, [OPEN, i0, j0], half),
+      turned,
+    }));
     for (let i = 0; i < 300; i++) {
-      const at: Spot = [(block[0] + dice(i, 3)) * LAND.block, (block[1] + dice(i, 4)) * LAND.block];
+      const at: Spot = [(i0 + dice(i, 3)) * LAND.block, (j0 + dice(i, 4)) * LAND.block];
       const inside = farms.filter((farm) => {
         const [along, across] = ofFarm(farm, at);
         return along >= 0 && along < LAND.block && across >= 0 && across < LAND.deep;
@@ -92,7 +77,7 @@ it('has both farms of a block cover it, whichever way they run', () => {
 it('finds a place of a farm again after a way over the map', () => {
   for (const [i, farm] of FARMS.entries()) {
     const at: Spot = [dice(i, 5) * LAND.block, dice(i, 6) * LAND.deep];
-    const there = ofFarm(farm, ground.land(ground.mapIn(farm, at)));
+    const there = ofFarm(farm, ground.meters(ground.mapIn(farm, at)));
     expect(apartM(there, at)).toBeLessThan(0.01);
   }
   for (const at of places(50, 5000))
@@ -100,8 +85,11 @@ it('finds a place of a farm again after a way over the map', () => {
 });
 
 it('cuts a farm the same way every time, and no two alike', () => {
-  const [one, other] = [farmShape([-4, 9], 1), farmShape([-4, 9], 0)];
-  expect(farmShape([-4, 9], 1)).toEqual(one);
+  const [one, other] = [
+    farmShape(ground.lay, [OPEN, -4, 9], 1),
+    farmShape(ground.lay, [OPEN, -4, 9], 0),
+  ];
+  expect(farmShape(ground.lay, [OPEN, -4, 9], 1)).toEqual(one);
   // They share a block, and so the way they run.
   expect(other.turned).toBe(one.turned);
   expect(other.seed).not.toBe(one.seed);
@@ -121,7 +109,7 @@ it('rolls dice for a farm that spread evenly over any few of them', () => {
       for (let i = 0; i < 5; i++)
         for (let j = 0; j < 5; j++)
           for (const half of [0, 1] as const) {
-            const at = apart(farmShape([i0 + i, j0 + j], half), set);
+            const at = apart(farmShape(ground.lay, [OPEN, i0 + i, j0 + j], half), set);
             expect(at).toBeGreaterThanOrEqual(0);
             expect(at).toBeLessThan(1);
             tenths[Math.floor(at * 10)]!++;
@@ -129,4 +117,58 @@ it('rolls dice for a farm that spread evenly over any few of them', () => {
       expect(Math.min(...tenths), `${set} ${i0}`).toBeGreaterThanOrEqual(2);
       expect(Math.max(...tenths), `${set} ${i0}`).toBeLessThanOrEqual(8);
     }
+});
+
+it('bends a farm with the road it lies by, and finds every place of it again', () => {
+  expect(BENT.length).toBeGreaterThan(200);
+  let checked = 0;
+  for (const [i, farm] of BENT.entries()) {
+    const at: Spot = [dice(i, 5) * LAND.block, dice(i, 6) * LAND.deep];
+    const there = inFarm(farm, at);
+    expect(meet(farm.box, [...there, ...there])).toBe(true);
+    // Only where it is the nearest line's: past the middle of a bend its blocks fold over each other.
+    const strip = bent.lay.find(...there);
+    if (strip?.strip !== farm.block[0]) continue;
+    if (String(bent.lay.blockOf(strip)) !== String(farm.block)) continue;
+    // Right by the middle of a bend's circle a step is next to nothing on the ground.
+    if (bent.lay.place(strip.strip, strip.u, strip.v).stretch < 0.25) continue;
+    checked++;
+    expect(apartM(ofFarm(farm, there), at)).toBeLessThan(0.01);
+    expect(apartM(bent.meters(bent.mapIn(farm, at)), there)).toBeLessThan(0.001);
+  }
+  expect(checked).toBeGreaterThan(150);
+});
+
+it('goes on straight outside of a farm, so whoever leaves it walks in a line', () => {
+  for (const farm of BENT.slice(0, 60)) {
+    const [a, b, c] = [2, 12, 22].map((past) => inFarm(farm, [LAND.block + past, 10]));
+    expect(apartM(a!, b!)).toBeCloseTo(10, 6);
+    expect(apartM(a!, c!)).toBeCloseTo(20, 6);
+    // And not with a jump at its edge.
+    const [inner, outer] = [-0.01, 0.01].map((past) => inFarm(farm, [LAND.block + past, 10]));
+    expect(apartM(inner!, outer!)).toBeLessThan(0.1);
+  }
+});
+
+it('turns a way on the ground into the one a farm has it, and back', () => {
+  for (const [i, farm] of BENT.slice(0, 80).entries()) {
+    const way: Spot = [dice(i, 7) - 0.5, dice(i, 8) - 0.5];
+    expect(apartM(uncrossed(farm, crossed(farm, way)), way)).toBeLessThan(1e-9);
+    const along = alongFarm(farm);
+    expect(Math.hypot(...along)).toBeCloseTo(1, 9);
+    expect(crossed(farm, along)[0]).toBeCloseTo(1, 9);
+    expect(farm.down).toBe(Math.abs(along[1]) > Math.abs(along[0]));
+  }
+});
+
+it('has a hut on some farms, on a plot at one of the corners', () => {
+  const homes = [...FARMS, ...BENT].filter(({ home }) => home);
+  const share = homes.length / (FARMS.length + BENT.length);
+  expect(share).toBeGreaterThan(0.15);
+  expect(share).toBeLessThan(0.25);
+  for (const { home, plots } of homes) {
+    expect(plots).toContain(home);
+    expect(home!.col).not.toBe(1);
+  }
+  expect(new Set(homes.map(({ home }) => `${home!.row}${home!.col}`)).size).toBe(4);
 });

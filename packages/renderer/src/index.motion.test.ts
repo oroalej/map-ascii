@@ -2150,6 +2150,16 @@ describe('live motion preference', () => {
     draw(30_260);
     expect(requests.at(-1)!.step.tapPointer).toBeUndefined();
   });
+  it('takes a click where nobody has been drawn yet', async () => {
+    await usePauseMode('all');
+    const capture = vi.spyOn(TapCapture, 'captureTap').mockReturnValue(true);
+    draw(100);
+    input.intents!.tap([20, 20], 'mouse');
+    const [, , { owners, life }] = capture.mock.lastCall!;
+    expect(owners.length).toBeGreaterThan(0);
+    expect(owners.every((owner) => owner === 0)).toBe(true);
+    expect(life).toHaveLength(owners.length * 4);
+  });
   it('tells the simulation whether the wind is one for kites, as the visitor has it', async () => {
     const original = InlineHosts.createConfiguredInlineHost;
     const days: unknown[] = [];
@@ -4263,6 +4273,7 @@ describe('live motion preference', () => {
       latest: () => latest,
       setProcessions() {},
       setEmergency() {},
+      setFarmland() {},
       setLive() {},
       play: () => false,
       stop() {},
@@ -4683,6 +4694,7 @@ describe('live motion preference', () => {
         latest: () => latest,
         setProcessions() {},
         setEmergency() {},
+        setFarmland() {},
         setLive() {},
         play: () => false,
         stop() {},
@@ -4745,6 +4757,7 @@ describe('live motion preference', () => {
       latest: () => visible,
       setProcessions() {},
       setEmergency() {},
+      setFarmland() {},
       setLive,
       play: () => true,
       stop() {},
@@ -6005,6 +6018,7 @@ describe('label focus in the renderer frame', () => {
       latest: () => undefined,
       setProcessions() {},
       setEmergency() {},
+      setFarmland() {},
       setLive() {},
       play: () => false,
       stop() {},
@@ -6067,6 +6081,7 @@ describe('label focus in the renderer frame', () => {
       latest: () => known.filter(({ due }) => due <= at).at(-1)?.view,
       setProcessions() {},
       setEmergency() {},
+      setFarmland() {},
       setLive() {},
       play: () => false,
       stop() {},

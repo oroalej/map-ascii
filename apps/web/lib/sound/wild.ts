@@ -180,6 +180,9 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   sickle: { name: 'sickle', rate: [0.92, 1.1] },
   quacks: { name: 'quacks', rate: [0.95, 1.06], hand: true },
   sweep: { name: 'sweep', rate: [0.94, 1.06] },
+  // A can's worth, not a bucket's.
+  sprinkle: { name: 'pour', rate: [1.25, 1.45], gain: 0.4 },
+  dustwhirl: { name: 'whoosh', rate: [0.55, 0.7], gain: 0.6 },
   puddle: { name: 'puddle', rate: [0.88, 1.08], from: STREETS_FROM },
   jolt: { name: 'jolt', rate: [0.88, 1.1], from: STREETS_FROM },
   // Two of them, one after the other: rubber and springs, lower and softer than a hole's.

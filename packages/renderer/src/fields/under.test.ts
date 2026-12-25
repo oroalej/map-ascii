@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import { sample } from '../life/exhaust';
-import { cornerOf, isToil, Look, plotLook, shiftOf, WORK, type Toil } from './farms';
+import { cornerOf, coverOf, isToil, Look, plotLook, shiftOf, WORK, type Toil } from './farms';
 import { laneAt } from './fronts';
 import type { Spot } from './land';
+import { OPEN } from './lay';
 import { farmsOn, farmWith } from './testing';
 import { lookAt, underOf } from './under';
 
@@ -42,13 +43,13 @@ it('is as wet as the water has come, from the corner with its gate', () => {
 it('is the look of a farm that nobody works, and nothing where no plot is', () => {
   const farms = farmsOn();
   for (let i = 0; i < 40; i++) {
-    const farm = farms.at(i, 7, 0);
+    const farm = farms.at([OPEN, i, 7], 0);
     if (isToil(farm.job)) continue;
     const [first] = farm.order;
     const at = first!.at.map((v, axis) => v + first!.size[axis]! * sample(3, i, axis));
-    expect(lookAt(farm, at as [number, number], 50)).toBe(farm.look);
+    expect(lookAt(farm, at as [number, number], 50)).toBe(coverOf(farm, first!));
   }
-  const farm = farms.at(0, 0, 0);
+  const farm = farms.at([OPEN, 0, 0], 0);
   expect(lookAt(farm, [-1, 5], 50)).toBeUndefined();
   expect(lookAt({ ...farm, order: [] }, [5, 5], 50)).toBeUndefined();
 });

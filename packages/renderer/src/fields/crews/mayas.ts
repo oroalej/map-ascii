@@ -19,7 +19,7 @@ import type { LngLat } from '../../wildlife/scene';
 import { cornerOf, isToil, shiftOf, WORK, type Farm } from '../farms';
 import { FIGURES } from '../figures/mayas';
 import { laneAt, lanesOf } from '../fronts';
-import { LAND, ofFarm, type Plot, type Spot } from '../land';
+import { LAND, ofFarm, uncrossed, type Plot, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 
 const FLOCK = {
@@ -899,7 +899,7 @@ export class Mayas implements Crew {
     const gone = time - this.time;
     const [first, last] = [Math.floor(this.time / STEP) + 1, Math.floor(time / STEP)];
     const before = gone < 0 || gone > GAP ? undefined : this.pointer;
-    const click = this.poked && ground.land(this.poked);
+    const click = this.poked && ground.meters(this.poked);
     this.poked = undefined;
     this.time = time;
     this.bare = new Set();
@@ -988,7 +988,7 @@ export class Mayas implements Crew {
     }
     if (last >= first || !before) this.pointer = scene.pointer;
     // A click between two steps waits for the next.
-    if (click && last < first) this.poked = scene.ground.map(click);
+    if (click && last < first) this.poked = scene.ground.lngLat(click);
     return { added, ...(flies && { fastest: WING.most }) };
   }
 
@@ -1015,7 +1015,7 @@ export class Mayas implements Crew {
       const beat = Math.floor(time * RAGS.rate[+flies]!) & 1;
       // Hanging and lifted, or lifted and out.
       const lifted = lean ? 1 + beat : blows > RAGS.lifts ? beat + +flies : 0;
-      const ahead = farm.turned ? [way[1], way[0]] : way;
+      const ahead = uncrossed(farm, way);
       const with_ = ahead[0] * wind.dir[0] + ahead[1] * wind.dir[1] > 0.05;
       const rags = lifted && with_ ? lifted + 2 : lifted;
       drawn.push({ figure: FIGURES.tatters, step: rags, colors: [paint], bare: true });
