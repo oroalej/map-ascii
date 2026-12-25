@@ -15,7 +15,7 @@ export const DRIFT = {
     Partial<Record<CraftType, number>>
   >,
   /** So many times as often they take a turn that goes with it as one that goes against it. */
-  with: 5,
+  with: 3,
   /** From a main street more turn off than there are to go round, so there it counts for less. */
   off: 2.2,
   /** So many times as much of the traffic comes in by the side streets, or by the main ones. */

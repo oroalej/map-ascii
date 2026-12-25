@@ -14,9 +14,9 @@ import type { CrowdWalkers } from './walkers';
 
 export const TIDE = {
   /** So many are out at the height of it: `least`, and one for every so many m² of the view. */
-  least: 16,
-  area: 2000,
-  most: 210,
+  least: 24,
+  area: 1000,
+  most: 260,
   /** How many go along one stream, and how long after one another, s. */
   stream: [12, 24],
   every: [0.5, 2.8],

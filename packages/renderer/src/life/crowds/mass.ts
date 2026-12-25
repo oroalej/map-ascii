@@ -17,7 +17,7 @@ export const MASS = {
   lasts: 58,
   leaves: 32,
   /** How many families of one church are on their way at first; fewer and fewer later. */
-  families: 34,
+  families: 80,
   /** Churches no farther than this from the view, m, let anybody out. */
   around: 160,
   /** How many ways lead from a church, and how many tries there are to find them in a step. */
@@ -28,7 +28,7 @@ export const MASS = {
   every: [0.5, 2.5],
   pace: [0.85, 1.15],
   /** How far they go at most, m. */
-  far: 450,
+  far: 330,
 } as const;
 const SALT = 0x6d61_7373;
 const SCENES: ReadonlySet<CrowdScene> = new Set(['mass']);
