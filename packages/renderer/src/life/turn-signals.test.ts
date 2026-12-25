@@ -64,6 +64,8 @@ function fixture(arms?: readonly (readonly [number, number])[], signal = false) 
 function turning(side: TurnSide, signal = false) {
   for (let seed = 0; seed < 100; seed++) {
     const result = fixture(undefined, signal);
+    // Two lanes go its way, and a turn starts from the one on its side.
+    result.m.lane = side === 'right' ? 0.9 : 0;
     result.m.routing = { seed: hashString(`test/${seed}`), turns: 0 };
     result.life.step(0.1, undefined, undefined, undefined, undefined, () => false);
     if (result.m.routing.plan?.side === side) return result;

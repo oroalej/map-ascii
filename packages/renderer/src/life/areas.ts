@@ -74,7 +74,9 @@ export function restoreAreas(geo: LifeGeometry): LifeGeometry {
 }
 
 /** The areas, packed or not, for a one-time read: it leaves the tile as it is. */
-export function areasOf(geo: LifeGeometry): readonly LifeArea[] | undefined {
+export function areasOf(
+  geo: Pick<LifeGeometry, 'areas' | 'packedAreas'>,
+): readonly LifeArea[] | undefined {
   return geo.areas ?? (geo.packedAreas && unpack(geo.packedAreas));
 }
 

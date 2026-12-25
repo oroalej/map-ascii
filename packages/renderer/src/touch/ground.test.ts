@@ -21,6 +21,7 @@ function read(
   cell: readonly [number, number] = [10, 10],
   dropped = -1,
   reading: typeof readGround = readGround,
+  flooded = 0,
 ) {
   const rects: ReadRect[] = [];
   const answers: (() => void)[] = [];
@@ -47,6 +48,7 @@ function read(
       cellMeters: [1, 1.5],
       attachments: [100, 102],
       featureAt: (index) => FEATURES[index - 1] ?? null,
+      flooded,
     },
     done,
   );
@@ -75,6 +77,28 @@ it('takes the parts of a building for the building, and a campus for ground', ()
   // It is told of all the same, for whoever asks what a click was on.
   const campus = read(() => ['building_school', 3]);
   expect(campus.done.mock.calls).toEqual([[undefined, CAMPUS]]);
+});
+
+it('finds the flood on streets first, then beside them, and never on a river or a roof', () => {
+  const kind = (cls: string, flooded: number) =>
+    read(() => [cls, 0], [10, 10], -1, readGround, flooded).ground?.kind;
+  expect(['road_minor', 'path', 'grass'].map((cls) => kind(cls, 0.1))).toEqual([
+    'flood',
+    undefined,
+    'grass',
+  ]);
+  expect(['road_minor', 'path', 'grass'].map((cls) => kind(cls, 0.3))).toEqual([
+    'flood',
+    'flood',
+    'flood',
+  ]);
+  expect(['water_river', 'tree_crown', 'farmland'].map((cls) => kind(cls, 0.3))).toEqual([
+    'water',
+    'crown',
+    'grass',
+  ]);
+  expect(kind('road_minor', 0.02)).toBeUndefined();
+  expect(read(() => ['building', 1], [10, 10], -1, readGround, 0.3).ground?.kind).toBe('building');
 });
 
 it('stays inside what is drawn, and answers once also when a read is lost', () => {

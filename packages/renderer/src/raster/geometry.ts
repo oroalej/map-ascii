@@ -50,10 +50,10 @@ import {
   packRoofSurface,
   RoofShape,
   partitionRoofTriangles,
-  ROOF_REACH,
   plannedRoofFrame,
   type RoofSurfaceFrame,
 } from './roofs';
+import { ROOF_REACH } from '../glyphs/roofs';
 import {
   cellClassName,
   classId,
@@ -118,6 +118,8 @@ import {
 import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } from './banks';
 import { tileMarks } from './tile-marks';
 import { plantedSeed } from './groves';
+import { isHome } from './homes';
+import { GlowBuilder, litBy, Lit } from './glow';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
 import { crownTree, packTrees, type TreeRecord } from './tree-records';
 import {
@@ -297,6 +299,10 @@ export type TileGeometry = GroundGeometry & {
   woods?: true;
   /** Its crowns beside water (raster/shore-trees.ts), in the archive's finest tiles only. */
   shoreTrees?: Float32Array;
+  /** Its homes (raster/homes.ts), for the lights in their windows. */
+  homes?: Float32Array;
+  /** What of it is lit at night (raster/glow.ts), for the city's glow from afar. */
+  glow?: Float32Array;
   /**
    * Region-only features (the pipeline's `region` flag), kept apart: they are tiled only to
    * `REGION_TILE_MAX_ZOOM`, and deeper views draw them from that zoom's tile under the
@@ -1019,6 +1025,8 @@ export function buildTileGeometry(
   harvest = false,
   /** Whether the city's rivers fall and rise (`climate.rivers`): without it they are any water. */
   risingRivers = false,
+  /** Whether its lawns are told apart, for whatever has to keep off them. */
+  lawns = false,
   /** Whether cars come and go at the city's parking lots (`life.parking`): what they need to know. */
   parking = false,
 ): TileGeometry {
@@ -1026,6 +1034,8 @@ export function buildTileGeometry(
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
   // Palay dries beside farmland, so a city that grows rice needs those footprints without folklore.
   const harvestSidecars = harvest && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
+  // A city with construction sites keeps them off its lawns, whether or not it has folklore.
+  const lawnSidecars = lawns && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
   const finest = !!tile && tile.z === maxZoom;
   const drawnAt = (zoom: number) =>
     !tile || maxZoom === undefined || tile.z >= Math.min(zoom, maxZoom) - 1;
@@ -1046,6 +1056,8 @@ export function buildTileGeometry(
   const crownSurface: number[] = [];
   const trees: TreeRecord[] = [];
   const walls: number[] = [];
+  const homes: number[] = [];
+  const glow = unitMeters ? new GlowBuilder(tile!.z, unitMeters) : undefined;
   let woods = false;
   const shores: Shore[] = [];
   const groves: TilePoint[][][] = [];
@@ -1526,6 +1538,9 @@ export function buildTileGeometry(
             if (landmark && !isRegion && unitMeters && inTileAt(p)) {
               life.flood(p, FLOOD.pointRadius / 2 / unitMeters);
             }
+            const lit =
+              !isRegion && litBy(className, String(feature.properties.kind), !!shopPosition, 0);
+            if (lit && lit[0] !== Lit.home) glow?.place(lit, p, 0, hashString(featureId));
             if (isTree) addCrown(p);
             // A tree birds can land in, in the tile that holds it.
             const inTile = p.x >= 0 && p.x < EXTENT && p.y >= 0 && p.y < EXTENT;
@@ -1727,6 +1742,9 @@ export function buildTileGeometry(
         if (isLitRoad(className, isRegion)) {
           for (const line of rings) litLines.push({ points: line, width });
         }
+        if (road && !isRegion)
+          for (const line of rings)
+            glow?.street(line, className === 'road_major' ? Lit.major : className === 'road_mid' ? Lit.mid : Lit.minor); // prettier-ignore
         const first = rings[0];
         if (landmark && first && first.length > 0) addMarkers(first[Math.floor(first.length / 2)]!);
       } else if (feature.type === 3) {
@@ -1892,6 +1910,7 @@ export function buildTileGeometry(
             life.field(featureId, className, polygon);
           if (folkloreSidecars && !isRegion && className === 'grass')
             life.field(featureId, className, polygon);
+          if (lawnSidecars && !isRegion && className === 'grass') life.lawn(polygon);
           if (folkloreSidecars && !isRegion && className === 'building_hospital') {
             const center = ringCentroid(outer);
             // signedArea is the doubled shoelace area, so divide by two before finding a radius.
@@ -1956,6 +1975,12 @@ export function buildTileGeometry(
             life.cemetery(center, Math.sqrt(largest.area / 2 / Math.PI));
           }
           if (isBuilding(className)) addPoint(center, cls);
+          // `signedArea` is twice the area.
+          const area = (largest.area / 2) * (unitMeters ?? 0) ** 2;
+          if (!isRegion && inTileAt(center) && isHome(className, height, area))
+            homes.push(id, center.x, center.y, hashString(featureId) & 0xffffff);
+          const lit = !isRegion && height > 0 && litBy(className, String(feature.properties.kind), frontage >= 0, area); // prettier-ignore
+          if (lit) glow?.place(lit, center, area, hashString(featureId), largest.polygon);
           // One mark to a building, on its roof: where its name or its shop is, in the tile that holds
           // that, or else in the middle of its first piece, if neighboring tiles have others.
           const { label_lng, label_lat } = feature.properties;
@@ -2063,6 +2088,7 @@ export function buildTileGeometry(
   if (unitMeters && tile && tile.z >= LIFE_TILE_MIN_ZOOM)
     life.splitRoadJunctions(1 / unitMeters, ROAD_SPLIT_CLEARANCE_M);
   if (harvestSidecars && tile) life.placeDrying(tile);
+  if (unitMeters && tile && tile.z >= LIFE_TILE_MIN_ZOOM) life.placeRoadTrees(trees, unitMeters);
 
   if (unitMeters && tile) {
     if (fireworks)
@@ -2107,6 +2133,7 @@ export function buildTileGeometry(
       ? riverBanks(rivers, riverLines, tile, unitMeters)
       : [];
   const river = packBanks(banks);
+  const lights = glow?.finish();
   const lived = life.finish();
   if (parking && unitMeters) markMallLots(lived.areas, features, unitMeters);
   return {
@@ -2122,6 +2149,8 @@ export function buildTileGeometry(
     ...(trees.length ? { trees: packTrees(trees) } : {}),
     ...(woods ? { woods } : {}),
     ...(byWater ? { shoreTrees: byWater } : {}),
+    ...(homes.length ? { homes: Float32Array.from(homes) } : {}),
+    ...(lights ? { glow: lights } : {}),
     region: finish(regional),
     labels,
     life: {
@@ -2170,6 +2199,8 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
   if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);
   if (geometry.marks) out.push(geometry.marks.buffer as ArrayBuffer);
   if (geometry.shoreTrees) out.push(geometry.shoreTrees.buffer as ArrayBuffer);
+  if (geometry.homes) out.push(geometry.homes.buffer as ArrayBuffer);
+  if (geometry.glow) out.push(geometry.glow.buffer as ArrayBuffer);
   if (geometry.residential) out.push(geometry.residential.buffer as ArrayBuffer);
   return out;
 }

@@ -79,6 +79,7 @@ export async function runPairedTiles(options: {
         !!pack.life?.folklore,
         false,
         !!pack.climate?.rivers,
+        false,
         !!pack.life?.parking,
       );
       return performance.now() - start;

@@ -44,8 +44,12 @@ describe('the year of what grows', () => {
   });
   it('goes over from one to another, and tells when they are the same', () => {
     const [april, may] = [yearAt(climate, 2026, APRIL), yearAt(climate, 2026, MAY)];
-    expect(betweenYears(april, may, 0)).toEqual(april);
-    expect(betweenYears(april, may, 1)).toEqual(may);
+    expect(betweenYears(april, may, 0)).toEqual({ ...april, rush: 0 });
+    expect(betweenYears(april, may, 1)).toEqual({ ...may, rush: 0 });
+    // What comes down from the mountain on the way.
+    expect(betweenYears(april, { ...april, rush: 1 }, 0.5).rush).toBe(0.5);
+    expect(sameYear(april, { ...april, rush: 0 })).toBe(true);
+    expect(sameYear(april, { ...april, rush: 1 })).toBe(false);
     expect(betweenYears(EVERGREEN, may, 0.5).kinds).toEqual(may.kinds);
     expect(sameYear(april, may)).toBe(false);
     expect(sameYear(april, betweenYears(april, april, 0.5))).toBe(true);

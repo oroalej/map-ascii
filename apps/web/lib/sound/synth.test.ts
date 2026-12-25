@@ -44,6 +44,8 @@ const LONG: Partial<Record<SoundName, number>> = {
   hedge: 7,
   flock: 8,
   bell: 6,
+  truckBell: 5.5,
+  compactor: 4,
   thunder: 6,
   trainHorn: 3.5,
   burst: 3.5,
@@ -54,6 +56,12 @@ const LONG: Partial<Record<SoundName, number>> = {
 const peak = (x: Float32Array) => x.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
 const mean = (x: Float32Array) => x.reduce((sum, v) => sum + v, 0) / x.length;
 const rms = (x: Float32Array) => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+
+/** How loud each 50 ms of it is. */
+function course(x: Float32Array): number[] {
+  const n = Math.round(SOUND_RATE / 20);
+  return Array.from({ length: Math.floor(x.length / n) }, (_, i) => rms(x.slice(i * n, i * n + n)));
+}
 
 /** The frequency that carries the average energy, from the size of sample-to-sample steps. */
 function pitchOfEnergy(x: Float32Array): number {
@@ -298,13 +306,6 @@ describe('synthesize', () => {
   });
 
   it('lets water into a paddy with a knock and a gurgle, and draws palay stroke by stroke', () => {
-    /** How loud each 50 ms of it is. */
-    const course = (x: Float32Array) => {
-      const n = Math.round(SOUND_RATE / 20);
-      return Array.from({ length: Math.floor(x.length / n) }, (_, i) =>
-        rms(x.slice(i * n, i * n + n)),
-      );
-    };
     const between = (x: Float32Array, from: number, to: number) =>
       rms(x.slice(from * SOUND_RATE, to * SOUND_RATE));
     for (const [name, take] of all(['gate'])) {
@@ -395,9 +396,181 @@ describe('synthesize', () => {
       'bus',
       'truck',
       'motorboat',
+      'roller',
+      'mixer',
     ] as const;
     for (const [name, take] of all(engines))
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
+  });
+
+  it('keeps a jackhammer dull, short and under every voice on the street', () => {
+    for (const [name, take] of all(['jackhammer'])) {
+      expect(pitchOfEnergy(sound(name, take)), `take ${take}`).toBeLessThan(500);
+      expect(sound(name, take).length / SOUND_RATE).toBeLessThan(2.3);
+    }
+    for (const voice of ['greeting', 'vendorCall', 'kids'] as const)
+      for (const work of ['jackhammer', 'compactor', 'shovel', 'hammering', 'clank'] as const)
+        expect(loudest(work), `${work} under ${voice}`).toBeLessThan(0.9 * loudest(voice));
+    // It hammers, and doesn't hum.
+    const blows = sound('jackhammer').map((v) => v * v);
+    expect(level(blows, 19, 0.4, 0.7)).toBeGreaterThan(3 * level(blows, 13, 0.4, 0.7));
+  });
+
+  it('drives a nail blow by blow, unevenly, harder at the end than at the start', () => {
+    const rhythms = sounds.get('hammering')!.map((x, take) => {
+      expect(pitchOfEnergy(x), `take ${take}`).toBeGreaterThan(300);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(600);
+      expect(over(x, 3000), `take ${take}`).toBeLessThan(0.005);
+      const loud = course(x);
+      const rises = loud.map((v, i) => v > 0.045 && v > 1.8 * (loud[i - 1] ?? 0));
+      const blows = rises.flatMap((is, i) => (is && !rises[i - 1] ? [i] : []));
+      expect(blows.length, `take ${take}`).toBeGreaterThanOrEqual(3);
+      expect(blows.length, `take ${take}`).toBeLessThanOrEqual(5);
+      const gaps = blows.slice(1).map((at, i) => at - blows[i]!);
+      // No machine: at a hand's pace, two to five a second.
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(4);
+      expect(Math.max(...gaps)).toBeLessThanOrEqual(16);
+      expect(new Set(gaps).size, `take ${take}`).toBeGreaterThan(1);
+      return gaps.join();
+    });
+    expect(new Set(rhythms).size).toBe(takesOf('hammering'));
+    // The taps that set it, and the blows that drive it home.
+    for (const take of [0, 2]) {
+      const x = sound('hammering', take);
+      expect(peak(x.slice(0.7 * SOUND_RATE))).toBeGreaterThan(1.8 * peak(x.slice(0, 0.7 * SOUND_RATE))); // prettier-ignore
+    }
+  });
+
+  it('clanks brighter than boards and duller than a crossing’s bell, and soon lies still', () => {
+    for (const [name, take] of all(['clank'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeGreaterThan(1.2 * pitchOfEnergy(sound('hammering', 2))); // prettier-ignore
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(0.8 * pitchOfEnergy(sound('crossingBell'))); // prettier-ignore
+      expect(over(x, 3000), `take ${take}`).toBeLessThan(0.005);
+      expect(rms(x.slice(-0.4 * SOUND_RATE)), `take ${take}`).toBeLessThan(0.02);
+    }
+  });
+
+  it('tumbles gravel in the mixer, slump after slump', () => {
+    // It stands there for as long as it is heard, so it is always the same one.
+    expect(takesOf('mixer')).toBe(1);
+    sounds.get('mixer')!.forEach((x, take) => {
+      const loud = course(x);
+      // Two turns of two blades: a quarter of the loop later it does the same, but not an eighth.
+      const mean = loud.reduce((sum, v) => sum + v, 0) / loud.length;
+      const again = (share: number) => {
+        const lag = Math.round(share * loud.length);
+        return loud.reduce((sum, v, i) => sum + (v - mean) * (loud[(i + lag) % loud.length]! - mean), 0); // prettier-ignore
+      };
+      expect(again(1 / 4), `take ${take}`).toBeGreaterThan(0.35 * again(0));
+      expect(again(1 / 8), `take ${take}`).toBeLessThan(0);
+      expect(x.length / SOUND_RATE / 2, `take ${take}`).toBeGreaterThan(60 / 30);
+    });
+  });
+
+  it('has a flagger blow once, briefly', () => {
+    const x = sound('flagWhistle');
+    expect(x.length / SOUND_RATE).toBeLessThan(0.8);
+    expect(rms(x.slice(0.45 * SOUND_RATE))).toBeLessThan(0.1 * rms(x.slice(0, 0.35 * SOUND_RATE)));
+    // Lower than a referee's and a coach's: it is right beside whoever stands there.
+    for (const take of [0, 1]) expect(pitchOfEnergy(x)).toBeLessThan(pitchOfEnergy(sound('whistle', take))); // prettier-ignore
+  });
+
+  it('swings the bell of the garbage truck, unlike a vendor’s and a crossing’s', () => {
+    /** When it is struck, s: the clapper's own noise is over the notes of the bell. */
+    const strokes = (x: Float32Array) => {
+      const n = Math.round(0.02 * SOUND_RATE);
+      const loud = Array.from({ length: Math.floor(x.length / n) }, (_, i) =>
+        rms(x.slice(i * n, i * n + n)),
+      );
+      const rises = loud.map((v, i) => v > 0.03 && v > 1.7 * (loud[i - 1] ?? 0));
+      return rises.flatMap((is, i) => (is && !rises[i - 1] ? [i * 0.02] : []));
+    };
+    for (const [name, take] of all(['truckBell'])) {
+      const at = strokes(sound(name, take));
+      expect(at, `take ${take}`).toHaveLength(6);
+      const gaps = at.slice(1).map((time, i) => time - at[i]!);
+      // The crossing's hammer falls every 0.4 s, and the vendor shakes theirs ten times a second.
+      expect(Math.min(...gaps)).toBeGreaterThan(0.48);
+      // Out, and a little slower back.
+      expect(gaps[1]!).toBeGreaterThan(gaps[0]! + 0.05);
+    }
+    // Whoever backs up beeps twice, on a note that is no bell's and no horn's.
+    for (const [name, take] of all(['reverseBeep'])) {
+      const pitch = pitchOfEnergy(sound(name, take));
+      expect(pitch, `take ${take}`).toBeGreaterThan(900);
+      expect(pitch, `take ${take}`).toBeLessThan(1250);
+    }
+    const register = pitchOfEnergy(sound('truckBell'));
+    expect(register).toBeLessThan(0.6 * pitchOfEnergy(sound('crossingBell')));
+    expect(register).toBeLessThan(0.4 * pitchOfEnergy(sound('vendorBell')));
+  });
+
+  it('works in earth and garbage without a hiss', () => {
+    for (const [name, take] of all(['bagThud', 'compactor']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(500);
+    for (const [name, take] of all(['shovel'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(1100);
+      // What it threw lands lower than the blade scraped.
+      const [push, fall] = [x.slice(0, 0.35 * SOUND_RATE), x.slice(-0.56 * SOUND_RATE)];
+      expect(pitchOfEnergy(fall), `take ${take}`).toBeLessThan(0.8 * pitchOfEnergy(push));
+    }
+  });
+
+  it('wades and laps softly: water that is pushed, without a hiss over the engine', () => {
+    for (const [name, take] of all(['wade', 'whirl']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(500);
+    for (const [name, take] of all(['stepWade', 'flood']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
+    // The leg pushes before the water closes behind it: nothing knocks at once.
+    for (const x of sounds.get('stepWade')!)
+      expect(peak(x.slice(0, 0.01 * SOUND_RATE))).toBeLessThan(0.3);
+  });
+
+  it('coughs, cranks and catches low and dull, and the last one ends in a hum', () => {
+    for (const [name, take] of all(['sputter', 'crank', 'restart'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `${name} ${take}`).toBeLessThan(400);
+      expect(over(x, 1500), `${name} ${take}`).toBeLessThan(0.005);
+      // They stand out from the engines that go by, and nobody has to shout over them.
+      expect(loudest(name)).toBeGreaterThan(0.03);
+      expect(loudest(name)).toBeLessThan(loudest('greeting'));
+    }
+    const part = (x: Float32Array, from: number, to: number) =>
+      rms(x.slice(from * SOUND_RATE, to * SOUND_RATE));
+    // It is all but dead at the end, and runs on once it has caught.
+    for (const x of sounds.get('sputter')!)
+      expect(part(x, 1.8, 2.2)).toBeLessThan(0.4 * part(x, 0, 0.4));
+    for (const x of sounds.get('restart')!)
+      expect(part(x, 1, 1.4)).toBeGreaterThan(1.2 * part(x, 0, 0.4));
+  });
+
+  it('heaves in one short, soft breath, under whoever calls', () => {
+    for (const [name, take] of all(['hup'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(700);
+      expect(over(x, 2500), `take ${take}`).toBeLessThan(0.005);
+      expect(rms(x.slice(0.45 * SOUND_RATE)), `take ${take}`).toBeLessThan(0.3 * rms(x));
+    }
+    for (const voice of ['greeting', 'shout'] as const)
+      expect(loudest('hup')).toBeLessThan(0.9 * loudest(voice));
+  });
+
+  it('keeps a generator to a low hum, without a hiss or a rattle', () => {
+    for (const [name, take] of all(['generator']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(300);
+  });
+
+  it('has a line that is down buzz low, and snap without a hiss, no two alike', () => {
+    expect(pitchOfEnergy(sound('buzz'))).toBeLessThan(400);
+    const snaps = sounds.get('snap')!;
+    expect(snaps).toHaveLength(4);
+    for (const snap of snaps) {
+      expect(pitchOfEnergy(snap)).toBeLessThan(1100);
+      // Much shorter than when all of it crackles.
+      expect(snap.length).toBeLessThan(0.7 * sound('arc').length);
+    }
   });
 
   it('purrs low and soft, 25 times a second', () => {
@@ -415,6 +588,8 @@ describe('synthesize', () => {
     for (const [name, take] of all([
       'ballast',
       'clunk',
+      'bang',
+      'arc',
       'hum',
       'aww',
       'shout',

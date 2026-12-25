@@ -8,6 +8,8 @@ type Result = ReturnType<ReturnType<typeof observePriority>['result']>;
 type Scenario = {
   name: string;
   transit?: boolean;
+  /** Seconds one may stand at the line for whoever loads just past the junction. */
+  behindStop?: number;
 };
 
 /** Vitest orchestration stays separate from the fixture used by standalone diagnostics. */
@@ -61,9 +63,10 @@ export function priorityDiagnostics(spec: Scenario): void {
   });
 
   it(`bounds the corrected ${spec.name} fixture measurements`, () => {
-    expect(result.maxWaited).toBeLessThanOrEqual(30 + 1e-6);
-    expect(result.peakStall).toBeLessThanOrEqual(30 + 1e-6);
-    expect(result.stallsOver30).toBe(0);
+    const longest = 30 + (spec.behindStop ?? 0) + 1e-6;
+    expect(result.maxWaited).toBeLessThanOrEqual(longest);
+    expect(result.peakStall).toBeLessThanOrEqual(longest);
+    if (!spec.behindStop) expect(result.stallsOver30).toBe(0);
     expect(result.twoCarFreezes).toBe(0);
   });
 }

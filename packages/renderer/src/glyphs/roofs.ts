@@ -7,6 +7,8 @@
  */
 export const RoofBit = { pitched: 128, front: 64, scale: 63 } as const;
 export const ROOF_HALF = 63.75;
+/** A roof's half width goes into the vertex buffer in steps of 1 / this m. */
+export const ROOF_REACH = 8;
 
 /**
  * Ground surfaces on the fine cell steps (shaders/glyph.ts `groundTexture`): paving shows slab

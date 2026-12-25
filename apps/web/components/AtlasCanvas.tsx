@@ -10,7 +10,7 @@ import {
   type TrafficMix,
 } from '@atlas/shared';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { isCityEmergency } from '@/lib/guards';
+import { isCityEmergency, isCityRelief, isCityRunoff } from '@/lib/guards';
 import {
   cropDateRequested,
   fullUniformsRequested,
@@ -35,6 +35,7 @@ import { isPickable, useUiStore } from '@/state/ui';
 import { parseViewParams } from '@/state/url';
 import { scheduleAutomaticJson } from '@/lib/startup';
 import { cityJson } from '@/lib/city-json';
+import { loadScenes } from '@/lib/content';
 import { installProcessions } from '@/lib/processions';
 import type { MetaState } from '@/lib/city-meta';
 import styles from './AtlasCanvas.module.css';
@@ -62,6 +63,9 @@ const cellSchedule = (small: boolean): CellSchedule =>
     : DEFAULT_CELLS;
 
 const loadEmergency = cityJson('emergency', isCityEmergency);
+const loadRelief = cityJson('relief', isCityRelief);
+/** Asked for by the renderer in the first hard rain. */
+const loadRunoff = cityJson('runoff', isCityRunoff);
 
 export function AtlasCanvas({
   metaState,
@@ -117,6 +121,7 @@ export function AtlasCanvas({
       };
     }
   }, [meta, metaState.status, supported, slug]);
+  const hasMountain = climate?.mountain !== undefined;
   useEffect(() => {
     if (!atlasInstance) return;
     let cancelled = false;
@@ -149,12 +154,23 @@ export function AtlasCanvas({
         })
         .catch(() => {});
     });
+    // Without it the mountain has no clouds, and the map is whole all the same.
+    const offRelief = hasMountain
+      ? scheduleAutomaticJson(slug, 'relief', () => {
+          void loadRelief(slug)
+            .then((relief) => {
+              if (current()) atlasInstance.setRelief(relief);
+            })
+            .catch(() => {});
+        })
+      : undefined;
     return () => {
       cancelled = true;
       offProcessions();
       offEmergency();
+      offRelief?.();
     };
-  }, [slug, atlasInstance, cityLife]);
+  }, [slug, atlasInstance, cityLife, hasMountain]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -212,9 +228,11 @@ export function AtlasCanvas({
         life: lifeSettings(useLifeStore.getState()),
         traffic,
         climate,
+        runoff: climate?.runoff && (() => loadRunoff(slug)),
         timezone,
         cityLife,
         dialogue,
+        scenes: dialogue && (() => loadScenes(slug)),
         speech: speechPrefs.enabled,
         emoji: emojiPrefs.enabled,
         flashlight: flashlight.enabled,

@@ -16,7 +16,7 @@ import { BEAM, BULB, CANDLE, FLOOD, LANTERN, SHOP, STREETLIGHT, TORCH } from './
 import { random } from './random';
 import type { VisibleAgent } from './simulate';
 import { VEHICLES, type CraftType } from './vehicles';
-import { BRAKE_GLOW } from './lamps';
+import { BRAKE_GLOW, FLASH_BEAM, flashLit } from './lamps';
 import { hasTurnSignals } from './turn-signals';
 import { ORDINARY_CLOCK } from './effect-clocks';
 
@@ -123,8 +123,8 @@ export type LightGrid = {
  */
 export const SIDE_CELLS = 1.5;
 
-/** At most this many cells per pool (a lamp at the closest zoom is well under). */
-const MAX_POOL_CELLS = 20_000;
+/** At most this many cells per pool: a streetlight has 55,000 at the closest zoom, 45 degrees north. */
+const MAX_POOL_CELLS = 60_000;
 
 /**
  * A pool of light centered at (`cx`, `cy`) (cells), `rx` by `ry` cells across, `strength` at its
@@ -441,8 +441,8 @@ function cachedCone(
  * Headlight beams (config.ts `BEAM`) over the light texels `packLights` wrote: from the front of
  * each moving vehicle, a cone `BEAM.length` m ahead that widens from the vehicle's width, fading
  * along and across it. A beam takes a cell where it is brighter than the pool there, marked
- * `LampState.beam`; lamp heads keep theirs. Parked vehicles cast none. Returns how many beams
- * were cast.
+ * `LampState.beam`; lamp heads keep theirs. Parked vehicles cast none, and one that blinks its
+ * lights a brighter one, `FLASH_BEAM`. Returns how many beams were cast.
  */
 export function packBeams(
   out: Uint8Array,
@@ -451,12 +451,18 @@ export function packBeams(
   scratch?: ConePackingScratch,
 ): number {
   prepareCones(scratch, grid, agents.length, 1, BEAM);
-  const g = lightByte(LampState.beam, 0);
+  const g = lightByte(LampState.beam, 0),
+    flash = lightByte(LampState.beam, FLASH_BEAM.seed);
   let cast = 0;
   for (let i = 0; i < agents.length; i++) {
     const agent = agents[i]!;
-    if (agent.kind !== 'vehicle' || agent.parked || !agent.vehicle) continue;
-    if (cachedCone(out, grid, agent, 1, BEAM, MIN_BEAM_CELLS, g, scratch, i)) cast++;
+    if (agent.kind !== 'vehicle' || agent.parked || agent.dim || !agent.vehicle) continue;
+    if (
+      flashLit(agent.flash)
+        ? packCone(out, grid, agent, 1, FLASH_BEAM, MIN_BEAM_CELLS, flash)
+        : cachedCone(out, grid, agent, 1, BEAM, MIN_BEAM_CELLS, g, scratch, i)
+    )
+      cast++;
   }
   return cast;
 }
@@ -692,7 +698,7 @@ function packLantern(
 }
 
 /**
- * What tells a flashlight's beam from a vehicle's lights (seed 0, and `BRAKE_GLOW`), and its color,
+ * What tells a flashlight's beam from a vehicle's lights (seed 0, `BRAKE_GLOW`, `FLASH_BEAM`), and its color,
  * paler than any lamp's.
  */
 export const TORCH_LIGHT = { seed: 2, color: [0.85, 0.95, 1] } as const;

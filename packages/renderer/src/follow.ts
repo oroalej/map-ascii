@@ -39,6 +39,7 @@ export const followable = (agent: VisibleAgent): boolean =>
   agent.inspectionId !== undefined &&
   !agent.parked &&
   !agent.eventScenery &&
+  !agent.prop &&
   describeAgent(agent) !== null;
 
 type Spring = { at: number; v: number };

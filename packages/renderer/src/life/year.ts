@@ -20,6 +20,8 @@ export type YearNow = {
   dry: number;
   /** How high the rivers stand: 0 at their mapped banks, −1 lowest, 1 full. */
   river: number;
+  /** How much rain from the mountain comes down them, 0–1: `river` is so much higher for it. */
+  rush?: number;
   kinds: readonly KindNow[];
 };
 
@@ -45,9 +47,10 @@ export function yearAt(
   };
 }
 
-const values = ({ dry, river, kinds }: YearNow) => [
+const values = ({ dry, river, rush = 0, kinds }: YearNow) => [
   dry,
   river,
+  rush,
   ...kinds.flatMap(({ flowers, leaves, turning }) => [flowers, leaves, turning]),
 ];
 /**
@@ -68,6 +71,7 @@ export function betweenYears(from: YearNow, to: YearNow, t: number): YearNow {
   return {
     dry: mix(from.dry, to.dry),
     river: mix(from.river, to.river),
+    rush: mix(from.rush ?? 0, to.rush ?? 0),
     kinds: to.kinds.map((kind, i) => {
       const was = from.kinds[i] ?? kind;
       return {

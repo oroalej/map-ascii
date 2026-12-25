@@ -110,7 +110,7 @@ it('joins the street in the finest tiles, for the traffic to take, where cars pa
   const built = (maxZoom: number, parking: boolean) =>
     buildTileGeometry(
       ...([layers, createIdRegistry(), tile, maxZoom] as const),
-      ...([false, false, false, false, parking] as const),
+      ...([false, false, false, false, false, parking] as const),
     );
   const linesOf = (maxZoom: number, parking = true) => {
     const { life } = built(maxZoom, parking);

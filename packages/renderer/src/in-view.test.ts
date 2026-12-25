@@ -146,6 +146,25 @@ it('sees a chicken as it does a dog: not under a crown, nor under a roof', () =>
     expect(seen(frame(cls, { agents })), cls).toEqual([]);
 });
 
+it('sees road works while there is a pit or a cone, but not for a bag or an old patch', () => {
+  const thing = (kind: 'pit' | 'cone' | 'patch' | 'sack') =>
+    agent(30, 30, 'person', { prop: 'works', works: { kind, length: 1, width: 1 } });
+  const digger = { figure: 'adult', kind: 'crew', paint: 0, flap: 0, lateral: 0, back: 0 } as const;
+  const crew = agent(32, 30, 'person', { people: [digger] });
+  for (const there of [thing('pit'), thing('cone'), crew])
+    expect(seen(frame('road_mid', { agents: [there] }))).toEqual(['works']);
+  expect(seen(frame('road_mid', { agents: [thing('patch'), thing('sack')] }))).toEqual([]);
+  expect(seen(frame('tree_crown', { agents: [thing('pit')] }))).toEqual([]);
+});
+
+it('sees a construction site by whoever and whatever belongs to it', () => {
+  const works = { kind: 'hut', length: 1, width: 1 } as const;
+  const hut = agent(30, 30, 'person', { prop: 'works', works, builds: true });
+  const crew = agent(32, 30, 'person', { work: 'dig', builds: true });
+  for (const there of [hut, crew])
+    expect(seen(frame('road_mid', { agents: [there] }))).toEqual(['construction']);
+});
+
 it('sees a kite over the trees, but not by its string alone', () => {
   const layer = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
   const string = agent(30, 30, 'bird', { line: { points: [], paints: [], layer } });
@@ -156,6 +175,13 @@ it('sees a kite over the trees, but not by its string alone', () => {
   const held = { ...kite, kite: { pull: 0, held: true } as const };
   expect(seen(frame('farmland', { agents: [held] }))).toEqual(['kites']);
   expect(seen(frame('tree_crown', { agents: [held] }))).toEqual([]);
+});
+
+it('sees a fallen branch on the street, which is no vehicle, but not under a crown', () => {
+  const fallen = { length: 4, width: 2, seed: 7, fallen: 1, withered: 0, tree: [0, 0], crown: 4 } as const; // prettier-ignore
+  const branch = agent(30, 30, 'vehicle', { prop: 'branch', branch: fallen });
+  expect(seen(frame('road_mid', { agents: [branch] }))).toEqual(['branches']);
+  expect(seen(frame('tree_crown', { agents: [branch] }))).toEqual([]);
 });
 
 it('sees a long vehicle by its nose, over the edge of the screen or out of a tree', () => {
@@ -500,6 +526,53 @@ it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass 
   expect(first(narrow)).toBeLessThan(first([]));
 });
 
+it('sees the rainwater that runs down a street, also from afar', () => {
+  expect(seen(frame('road_mid', { runoff: true }))).toEqual(['runoff']);
+  expect(seen(frame('road_mid', { runoff: false }))).toEqual([]);
+  expect(seen(frame('road_mid', { runoff: true }, [], 13))).toEqual(['runoff']);
+});
+
+it('sees a flood in the streets and beside them, instead of puddles, and from afar only in them', () => {
+  // Low ground all over the view, where it stands deep on the street and just over the kerb.
+  const flood = (level: number, radius = 1e4) => ({
+    level,
+    lowlands: [{ at: [4060, 4060] as [number, number], radius }],
+  });
+  const wet = { wet: 1, flood: flood(1) };
+  for (const cls of ['road_mid', 'paving', 'park', 'terrain'] as const)
+    expect(seen(frame(cls, wet)), cls).toEqual(['flood']);
+  // Water of their own, and roofs.
+  for (const cls of ['water_river', 'farmland', 'building_part', 'tree_crown'] as const)
+    expect(seen(frame(cls, wet)), cls).not.toContain('flood');
+  expect(seen(frame('road_mid', { wet: 1 }))).toEqual(['puddles']);
+  expect(seen(frame('road_mid', { wet: 1, flood: flood(0.02, 1) }))).toEqual(['puddles']);
+  expect(seen(frame('road_mid', wet, [], 15))).toEqual(['flood']);
+  expect(seen(frame('park', wet, [], 15))).toEqual([]);
+  // Farther out only the larger streets are drawn.
+  expect(seen(frame('road_mid', wet, [], 14))).toEqual(['flood']);
+  expect(seen(frame('road_minor', wet, [], 14))).toEqual([]);
+});
+
+it('sees the mud in the streets and beside them once the water has gone, near by, for as long as it lies', () => {
+  const lowlands = [{ at: [4060, 4060] as [number, number], radius: 1e4 }];
+  const after = (level: number, age: number) => ({
+    flood: { level, lowlands, mire: { peak: 1, age } },
+  });
+  expect(seen(frame('road_mid', after(1, 0)))).toEqual(['flood']);
+  expect(seen(frame('road_mid', after(0, 270)))).toEqual(['mud']);
+  expect(seen(frame('park', after(0, 270)))).toEqual(['mud']);
+  // It is thinner there, and goes sooner.
+  expect(seen(frame('road_mid', after(0, 480)))).toEqual(['mud']);
+  expect(seen(frame('park', after(0, 480)))).toEqual([]);
+  expect(seen(frame('building_part', after(0, 270)))).toEqual([]);
+  expect(seen(frame('road_mid', after(0, 270), [], 15))).toEqual([]);
+  // The same ground, as it dries, and as another flood goes down.
+  const street = frame('road_mid', after(0, 690));
+  expect(seen(street)).toEqual([]);
+  expect(seen({ ...street, ...after(0, 695) })).toEqual([]);
+  expect(seen({ ...street, ...after(0, 270) })).toEqual(['mud']);
+});
+
 it('sees mist where some lies on the water, and none over land, once it lifts or from afar', () => {
   const dawn = { mist: 0.75, mistOffset: [0, 0] } as const;
   expect(seen(frame('water_river', dawn))).toEqual(['mist']);
@@ -573,6 +646,15 @@ it("sees a cloud's shadow over any ground by day, and none at night, under a clo
     expect(none).not.toContain(true);
 });
 
+it('sees the clouds on the mountain from near and far, while there are any in view', () => {
+  for (const zoom of [15, 19]) {
+    expect(seen(frame('park', { mountainClouds: true }, [], zoom))).toContain('mountain-clouds');
+    expect(seen(frame('park', { mountainClouds: false }, [], zoom))).not.toContain(
+      'mountain-clouds',
+    );
+  }
+});
+
 it('sees moods, and a shell only while some of it is over the canvas', () => {
   const shells = (...of: number[]) => ({ shells: Float32Array.from(of), width: 800, height: 600 });
   expect(seen(frame('road_mid', { moods: true }))).toEqual(['moods']);
@@ -596,6 +678,7 @@ it.each([
   ['chickens', { agents: [agent(30, 30, 'bird', { fowl: { who: 'hen', does: 'pecks' } })] }],
   ['traffic', { agents: [agent(30, 30, 'vehicle', { vehicle: 'car' })] }],
   ['moods', { moods: true }],
+  ['mountain-clouds', { mountainClouds: true }],
   ['lamps', { fixtures: [{ kind: 'streetlight', base: at(30, 30), tip: at(30, 30) }] }, 'at once'],
 ] as unknown as [Seen, Partial<LookFrame>, string?][])(
   'lets %s go in their time',

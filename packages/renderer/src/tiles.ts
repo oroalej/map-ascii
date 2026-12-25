@@ -24,6 +24,7 @@ export type WorkerRequest =
       folklore?: boolean;
       harvest?: boolean;
       roosters?: boolean;
+      lawns?: boolean;
       parking?: boolean;
     }
   | { type: 'fireworks'; active: boolean }
@@ -313,6 +314,7 @@ export class TileSource {
     folklore = false,
     harvest = false,
     roosters = false,
+    lawns = false,
     parking = false,
   ) {
     this.fireworksActive = fireworks && active;
@@ -352,6 +354,7 @@ export class TileSource {
       ...(folklore && { folklore }),
       ...(harvest && { harvest }),
       ...(roosters && { roosters }),
+      ...(lawns && { lawns }),
       ...(parking && { parking }),
     });
   }

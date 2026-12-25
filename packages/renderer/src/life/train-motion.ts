@@ -4,6 +4,7 @@ import { frameBetween, metricFrame } from './frames';
 import { approach, type MotionLimit } from './motion';
 import { cutTrail, trainLength, type Mover, type TileLife } from './simulate';
 import type { Pose } from './curves';
+import { outsideView, viewRect, type LifeViewContext } from './births';
 import { RAIL_CROSSING } from './rail-crossings';
 
 export type TrainLimit = MotionLimit & { station: number };
@@ -74,11 +75,7 @@ export function trainLimits(
   owns?: (life: TileLife, p: { x: number; y: number }) => boolean,
   inspecting?: object,
 ): Map<Mover, TrainLimit> {
-  const trains = lives.flatMap((life) =>
-    life.movers
-      .filter((m) => m.train && !m.train.edge && (!owns || owns(life, m)))
-      .map((m) => ({ life, m })),
-  );
+  const trains = runningTrains(lives, owns);
   const limits = new Map<Mover, TrainLimit>();
   for (const { life, m } of trains) {
     const pm = life.perMeter,
@@ -184,6 +181,81 @@ export function trainLimits(
     }
   }
   return limits;
+}
+
+/** A train on its way, and the tile that has it. */
+export type RunningTrain = { life: TileLife; m: Mover };
+/** Every train that runs, not those who stand by. */
+export const runningTrains = (
+  lives: readonly TileLife[],
+  owns?: (life: TileLife, p: { x: number; y: number }) => boolean,
+): RunningTrain[] =>
+  lives.flatMap((life) =>
+    life.movers
+      .filter((m) => m.train && !m.train.edge && (!owns || owns(life, m)))
+      .map((m) => ({ life, m })),
+  );
+/** A place on the track, m in the tile it is in, which way the train goes there and how `far` it has to go, m. */
+export type TrackPlace = {
+  life: TileLife;
+  x: number;
+  y: number;
+  hx: number;
+  hy: number;
+  far: number;
+};
+/** Where a train is going, for as far as it looks ahead. */
+export function trackAheadOf(
+  { life, m }: RunningTrain,
+  lives: readonly TileLife[],
+  owns?: (life: TileLife, p: { x: number; y: number }) => boolean,
+): TrackPlace[] {
+  const { perMeter } = life;
+  const ordered = owns ? [...lives].sort((a, b) => b.tile.z - a.tile.z) : lives;
+  return lookahead(life, m, ordered, owns).points.map(({ x, y, hx, hy, distance, life: there }) => {
+    const f = metricFrame(life, there);
+    return {
+      ...{ life: there, hx, hy, far: distance / perMeter },
+      x: f.x + (x / perMeter) * f.scale,
+      y: f.y + (y / perMeter) * f.scale,
+    };
+  });
+}
+/** Where all of it is, from its front to the end of the last coach, m in another tile. */
+export function trainIn({ life, m }: RunningTrain, other: TileLife): { x: number; y: number }[] {
+  const { perMeter } = life,
+    f = metricFrame(life, other);
+  const body = cutTrail([m.x, m.y, ...m.train!.trail], trainLength(m.train!.cars) * perMeter);
+  return Array.from({ length: body.length / 2 }, (_, i) => ({
+    x: f.x + (body[i * 2]! / perMeter) * f.scale,
+    y: f.y + (body[i * 2 + 1]! / perMeter) * f.scale,
+  }));
+}
+
+/**
+ * How long until a train that is out of sight comes into view, s; Infinity if it is to be seen
+ * already, or doesn't come through within its lookahead.
+ */
+export function secondsToView(
+  lives: readonly TileLife[],
+  life: TileLife,
+  m: Mover,
+  view: LifeViewContext,
+  owns?: (life: TileLife, p: { x: number; y: number }) => boolean,
+): number {
+  const { perMeter } = life;
+  const { x0, y0, x1, y1 } = viewRect(life, view, 0);
+  const [x, y] = [m.x / perMeter, m.y / perMeter];
+  // Too far away, whichever way the track runs from there.
+  const [dx, dy] = [Math.max(x0 - x, x - x1, 0), Math.max(y0 - y, y - y1, 0)];
+  if (Math.hypot(dx, dy) > TRAIN_FOLLOW.lookahead) return Infinity;
+  if (!outsideView(life, life.birthBodies(m), view, view.spawnMarginM)) return Infinity;
+  const ordered = owns ? [...lives].sort((a, b) => b.tile.z - a.tile.z) : lives;
+  const first = lookahead(life, m, ordered, owns).points.find((p) => {
+    const [px, py] = [p.x / perMeter, p.y / perMeter];
+    return px > x0 && px < x1 && py > y0 && py < y1;
+  });
+  return first ? first.distance / m.speed : Infinity;
 }
 
 /** The nearest `points` (x, y pairs) comes to `x`, `y`. */

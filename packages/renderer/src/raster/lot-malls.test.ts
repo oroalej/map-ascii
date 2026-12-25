@@ -60,7 +60,7 @@ it('reaches the life geometry, whichever of the two comes first in the tile', ()
     for (const parking of [true, undefined]) {
       const { life } = buildTileGeometry(
         ...([layers, createIdRegistry(), tile, undefined] as const),
-        ...([false, false, false, false, parking] as const),
+        ...([false, false, false, false, false, parking] as const),
       );
       const lots = life.areas!.filter(({ kind }) => kind === 'parking');
       expect(lots.map(({ mall }) => mall)).toEqual([parking]);
