@@ -8826,6 +8826,37 @@
       ]
     },
     {
+      "moods": ["turning"],
+      "subjects": ["water"],
+      "lines": [
+        {
+          "bcl": "Sain na ako maduman?",
+          "en": "Where am I going now?",
+          "fil": "Saan na ako pupunta?"
+        },
+        {
+          "bcl": "Mabalik nguna ako!",
+          "en": "I'm going back for a bit!",
+          "fil": "Babalik muna ako!"
+        },
+        {
+          "bcl": "Pabalik-balik sana ako!",
+          "en": "Back and forth, that's me!",
+          "fil": "Pabalik-balik lang ako!"
+        },
+        {
+          "bcl": "Inaapod ako kan bulan!",
+          "en": "The moon is calling me!",
+          "fil": "Tinatawag ako ng buwan!"
+        },
+        {
+          "bcl": "U-turn nguna!",
+          "en": "U-turn for now!",
+          "fil": "U-turn muna!"
+        }
+      ]
+    },
+    {
       "moods": ["bumped"],
       "subjects": ["driver"],
       "lines": [
