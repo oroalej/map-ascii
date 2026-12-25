@@ -249,8 +249,32 @@ export type LeafShowers = {
 export type RiversConfig = {
   /** 0 is their mapped banks; −1 as low as they get, with their beds bare along the banks; 1 full. */
   level: Monthly;
+  /** The tide that comes up them from the sea; absent means that none does. */
+  tide?: TideConfig;
   source: string;
 };
+
+/** The tide in a city's rivers, high twice in a lunar day, as the moon has it. */
+export type TideConfig = {
+  /** Hours from the moment the moon is highest, or furthest below the horizon, to high water. */
+  lag: number;
+  /**
+   * How far it gets: in full within `full` m of a place on the river that it comes up by, from there
+   * on less, and not at all past `none` m.
+   */
+  reach: { at: [lng: number, lat: number]; full: number; none: number };
+  /** The river that it turns in the city, and where that is watched. */
+  river: { name: Record<string, string>; view: { lat: number; lng: number; zoom: number } };
+  source: string;
+  /** What of it is illustrative, for whoever reads the pack. */
+  notes?: string;
+};
+/**
+ * What the tide does in the city's rivers. It is `turned` while it comes in so strongly that the
+ * river runs back up; otherwise it only holds the water up as it rises. It is `washed` out while rain
+ * from the mountain comes down too hard for any tide to turn that.
+ */
+export type TideNow = 'rising' | 'turned' | 'high' | 'falling' | 'low' | 'washed';
 
 /**
  * A monthly value on a zero-based city day: a month's own in its middle, and on the way from one to
