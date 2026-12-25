@@ -71,6 +71,7 @@ export function clearTiles(world: LifeWorld) {
   world.stalled.clear();
   world.enforcers.clear();
   world.crash?.clear();
+  world.crowds?.clear();
   world.service.clear();
   world.eventTaps?.clear();
   world.eventTaps = undefined;

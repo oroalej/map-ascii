@@ -567,6 +567,11 @@ export const PEDESTRIAN = {
   curbReach: 2,
   holdMax: 20,
   holdMatch: 2,
+  /**
+   * At a junction a driver waits for everybody who walks up to the stripes; downtown somebody always
+   * does. After so many s at the line, longer than a red light, it goes once the stripes are free.
+   */
+  patience: 40,
 } as const;
 /** Active seconds and ordered metre offsets for checked recovery. */
 export const RECOVERY = {

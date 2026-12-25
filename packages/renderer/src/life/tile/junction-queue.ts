@@ -347,7 +347,7 @@ export function junctionAllowed(
           [...life.junctionTable.holds(m)].some(
             (r) => r.movement.key === movement.key && r.authorizedOutside && r.since !== undefined,
           )))) &&
-    life.junctionClear(movement, life.junctionPedestrians);
+    life.junctionClear(movement, life.junctionPedestrians, m);
   if (!allowed) return false;
   // Last, as whoever could go but for this gets its turn from the ones out there.
   life.junctionShut = life.oncoming.entryBlocked(m, movement, heldBefore(life, m, movement));
