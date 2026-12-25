@@ -30,11 +30,13 @@ beforeEach(() => {
   useAtlasInstance.setState({
     atlas: {
       on: (event: string, changed: () => void) => {
+        if (event === 'outagechange') return () => {};
         expect(event).toBe('firechange');
         listeners.add(changed);
         return () => listeners.delete(changed);
       },
       isBurning: () => burning,
+      isBrownout: () => false,
       startFire,
     } as unknown as Atlas,
   });
@@ -54,7 +56,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-const button = () => container.querySelector('button')!;
+const brownout = () => container.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+const button = () => container.querySelector<HTMLButtonElement>('button:not([aria-pressed])')!;
 const ask = () => act(() => button().click());
 const wait = (seconds: number) => act(() => void vi.advanceTimersByTime(seconds * 1000));
 const burns = (now: boolean) =>
@@ -141,11 +144,18 @@ it('says why it cannot be', () => {
   };
   expect(zoomLevel(HAPPENING_ZOOM)).toBe('Street');
   act(() => zoomTo(HAPPENING_ZOOM - 0.1));
-  cannot('Zoom in to a street first.');
+  cannot('Zoom in to a street for a house fire.');
+  // A brownout flies to a traffic light from any height.
+  expect([brownout().textContent, brownout().disabled]).toEqual(['[ ] Brownout', false]);
+  expect(brownout().getAttribute('aria-describedby')).toBeNull();
   act(() => zoomTo(HAPPENING_ZOOM));
   expect([button().disabled, reason()]).toEqual([false, null]);
   act(() => useLifeStore.setState({ enabled: false }));
   cannot('Turn Life on first.');
+  expect(brownout().disabled).toBe(true);
+  expect(document.getElementById(brownout().getAttribute('aria-describedby')!)!.textContent).toBe(
+    'Turn Life on first.',
+  );
   act(() => root.unmount());
   media.reduced = true;
   root = createRoot(container);

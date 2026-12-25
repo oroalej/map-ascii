@@ -5,6 +5,7 @@
 import { sample } from '../life/exhaust';
 import { between } from '../touch/ink';
 import { apart, off, type Range, type Spot } from './plane';
+export { smooth } from '../math';
 
 export const TAU = 2 * Math.PI;
 /** How far from the middle of the place they stroll, m; and how long they peck or stand in between, s. */
@@ -83,11 +84,6 @@ export const own = (bird: Pigeon, tag: number, range: Range) =>
   between(range, sample(bird.seed, tag, 242));
 
 export const spotOf = ([x, y]: readonly [number, number]): Spot => ({ x, y });
-export const smooth = (at: number) => {
-  const t = Math.max(0, Math.min(1, at));
-  return t * t * (3 - 2 * t);
-};
-
 export const stands = ({ mode }: Pigeon) => mode === 'ground' || mode === 'hop';
 /** How near two places are: at 1 those there have all the room they need, however they are drawn. */
 export const near = (a: Spot, b: Spot, [across, down]: Now['room']) =>

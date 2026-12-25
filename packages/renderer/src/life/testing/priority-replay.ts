@@ -40,9 +40,3 @@ export function* priorityReplaySteps(hz: number) {
     transitions.restore();
   }
 }
-
-export function priorityReplay(hz: number) {
-  for (const _ of priorityReplaySteps(hz)) {
-    /* resume the same pair of worlds */
-  }
-}

@@ -184,6 +184,8 @@ export class Homes {
   private readonly insects = new Map<number, Hushed>();
   /** The records of those near a swarm, a tile each, for as long as the swarms are the same. */
   private near = { swarms: NONE, of: new WeakMap<Float32Array, readonly number[]>() };
+  /** The tiles, by their homes, where by day every lamp is out and every roof as it stays. */
+  private resting = new WeakSet<Float32Array>();
   /** The nearest that have a television on. */
   televisions: readonly LngLat[] = [];
   /** Who switched theirs the last time all were told. */
@@ -227,12 +229,16 @@ export class Homes {
 
     const night = nightAt(daylight);
     const dark = Math.round(255 * (1 - (1 - DARK) * night));
+    // By day nobody has a light on but who has just come home.
+    const idle = night === 0 && !this.came.size;
+    if (!idle) this.resting = new WeakSet();
     const sets: { tile: TileDraw['tile']; x: number; y: number; far: number }[] = [];
     const switched: Switched[] = [];
     let changed = false;
     for (const { tile, mesh } of tiles) {
       const { homes } = mesh;
-      if (!homes) continue;
+      if (!homes || this.resting.has(homes)) continue;
+      let settled = idle;
       const here = lngLatToTile(tile, camera.lng, camera.lat);
       const meters = metersPerUnit(tile);
       for (let i = 0; i < homes.length; i += HOME_STRIDE) {
@@ -283,7 +289,9 @@ export class Homes {
         const [first, last] = this.dirty ?? [row, row];
         this.dirty = [Math.min(first, row), Math.max(last, row)];
         changed = true;
+        settled = false;
       }
+      if (settled) this.resting.add(homes);
     }
     this.switched = switched;
     this.televisions = sets
