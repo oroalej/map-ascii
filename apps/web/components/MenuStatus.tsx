@@ -4,11 +4,11 @@ import { useRef } from 'react';
 import { mapCanvas, useFocusReturn } from '@/lib/focus';
 import { useReducedMotion } from '@/lib/motion';
 import { useLifeStore, type LifePrefs } from '@/state/life';
-import { usePastShown } from '@/state/timeline';
+import { useMoment, usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { useMountainRain } from '@/state/weather';
 import { EventStatus } from './EventStatus';
-import { RAIN_LABELS, TIME_LABELS, type MenuPanelProps } from './MenuPanel';
+import { RAIN_LABELS, timeLabel, type MenuPanelProps } from './MenuPanel';
 import { MONTHS, useMonthly } from './MonthControl';
 import { goToWater, RAINS, useAtRiver, type River } from './MountainRow';
 import styles from './MapMenu.module.css';
@@ -17,10 +17,9 @@ type StatusProps = Pick<MenuPanelProps, 'seasons' | 'climate' | 'streetWorks'>;
 
 /** What the menu was left at that isn't the city now, and the way back. */
 function ChangedStatus({ seasons, climate, streetWorks }: StatusProps) {
-  const time = useLifeStore((s) => s.time);
+  const { time, month } = useMoment();
   const wind = useLifeStore((s) => s.wind);
   const rain = useLifeStore((s) => s.rain) ?? 'live';
-  const month = useLifeStore((s) => s.month);
   const season = useLifeStore((s) => s.season);
   const monthly = useMonthly(climate, streetWorks);
   const past = usePastShown();
@@ -29,7 +28,7 @@ function ChangedStatus({ seasons, climate, streetWorks }: StatusProps) {
   const labels: string[] = [];
   const live: Partial<LifePrefs> = {};
   if (time !== 'live') {
-    labels.push(TIME_LABELS[time]);
+    labels.push(timeLabel(time));
     live.time = 'live';
   }
   // The wind stands still with reduced motion.
@@ -48,7 +47,8 @@ function ChangedStatus({ seasons, climate, streetWorks }: StatusProps) {
   }
   if (preview) {
     labels.push(preview.title.en);
-    live.season = 'auto';
+    // The month it has set too, also where the menu has no months.
+    Object.assign(live, { season: 'auto', month: undefined, fromSeason: undefined });
   }
   return labels.length ? (
     <BackToLive labels={labels} onLive={() => useLifeStore.setState(live)} />

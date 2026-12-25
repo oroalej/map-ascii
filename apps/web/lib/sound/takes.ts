@@ -1,3 +1,4 @@
+import { FESTIVE_TAKES } from './festive/tables';
 import type { LoopName, SoundName } from './synth';
 
 /** What people wear, and the footfalls each makes: no two of someone's steps are quite the same. */
@@ -188,6 +189,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   openMass: 2,
   march: 2,
   drums: 2,
+  ...FESTIVE_TAKES,
   // A line that is down.
   snap: 4,
 };
@@ -201,6 +203,15 @@ export const PARTS: ReadonlySet<SoundName> = new Set([
   'devotees',
   'march',
   'drums',
+  'paradeCadence',
+  'corps',
+  'eveningShow',
+  'bandHymn',
+  'caroling',
+  'nightGuitar',
+  'pastoras',
+  'tambol',
+  'peal',
 ]);
 /**
  * Whoever sings or prays keeps on for as long as it is heard, and a siren stays the same one: the next

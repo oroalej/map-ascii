@@ -28,6 +28,7 @@ import { WADING_SHOTS } from './wading';
 import { DEVOTION_SHOTS } from './devotion';
 import { CHICKEN_SHOTS } from './chickens';
 import { DUCK_SHOTS } from './ducks';
+import { FESTIVE_SHOT_BUILDS } from './festive/synth';
 import { FIELD_SHOTS } from './fields';
 import { HAND_SHOTS } from './hands';
 import { HAWKER_SHOTS } from './hawkers';
@@ -1688,6 +1689,7 @@ export const SHOTS: Record<MadeShot, Build> = {
   ...RIVER_SHOTS,
   ...DUCK_SHOTS,
   ...FIELD_SHOTS,
+  ...FESTIVE_SHOT_BUILDS,
   ...LOT_SHOTS,
 };
 

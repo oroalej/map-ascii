@@ -43,13 +43,18 @@ import {
 } from './rhythm';
 import {
   FIREWORK_VARIANTS,
+  SEASON_SHOWS,
   validMonthDay,
+  epochDay,
   occurrence,
   seasonContains,
   composeSeasonInstallations,
   type FireworksConfig,
+  type MonthDay,
+  type SeasonChristmas,
   type SeasonConfig,
   type SeasonGrounds,
+  type SeasonShow,
   type SeasonWindow,
 } from './seasons';
 import {
@@ -60,7 +65,11 @@ import {
   THINGS_MOODS,
   type SeasonEmojiEntry,
 } from './emoji';
-import { BuntingCorridorSchema, CarnivalComponentSchema } from './seasonal-schema';
+import {
+  BuntingCorridorSchema,
+  CarnivalComponentSchema,
+  CarnivalRideSchema,
+} from './seasonal-schema';
 export {
   BuntingCorridorSchema,
   SeasonalRecordSchema,
@@ -1859,16 +1868,59 @@ export const FireworksSchema = z.strictObject({
     .max(FIREWORK_VARIANTS.length)
     .refine((v) => new Set(v).size === v.length, 'duplicate firework variants'),
 }) satisfies z.ZodType<FireworksConfig>;
+export const SeasonShowSchema = z
+  .strictObject({
+    id: SeasonGeometryId,
+    kind: z.enum(SEASON_SHOWS),
+    label: z.string().trim().min(1),
+    path: z.array(MercatorPosition).min(1).max(64),
+    hours: z.tuple([z.int().min(0).max(1440), z.int().min(0).max(1440)]),
+    days: z.array(z.int().min(-60).max(60)).min(1).optional(),
+    count: z.int().min(1).max(400).optional(),
+    grounds: z.array(SiteStructure.shape.ring.max(64)).min(1).max(8).optional(),
+    sources: Sources,
+  })
+  .refine(({ hours: [from, to] }) => from < to, 'a show ends after it begins, on the same day')
+  .refine((v) => v.kind === 'dance' || v.path.length > 1, 'only dancers may stay in one place')
+  .refine((v) => (v.kind === 'concert') === !!v.grounds, 'a concert, and nothing else, has grounds')
+  .refine((v) => v.kind !== 'concert' || v.path.length === 2, 'a concert has a stage and an end') satisfies z.ZodType<SeasonShow>; // prettier-ignore
 const SeasonId = z
   .string()
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a lowercase slug')
   .refine((id) => id !== 'auto', 'auto is reserved');
+/** From one minute of the day to another, over midnight if the second is the smaller. */
+const DayMinutes = z
+  .tuple([z.int().min(0).max(1439), z.int().min(0).max(1439)])
+  .refine(([from, to]) => from !== to, 'hours must describe a nonempty window');
+const ChristmasSchema = z.strictObject({
+  carolers: z.strictObject({ hours: DayMinutes }).optional(),
+  pastoras: z.strictObject({ hours: DayMinutes }).optional(),
+  dawn: z
+    .strictObject({
+      from: MonthDaySchema,
+      to: MonthDaySchema,
+      mass: DayMinutes.refine(([from, to]) => from < to, 'a Mass ends after it begins'),
+      landmarks: z
+        .array(z.string().regex(/^landmark\/[a-z0-9-]+$/, 'expected landmark/<slug>'))
+        .min(1)
+        .max(16)
+        .refine((v) => new Set(v).size === v.length, 'duplicate landmarks'),
+    })
+    .optional(),
+  feast: z.strictObject({ eve: MonthDaySchema, hours: DayMinutes }).optional(),
+}) satisfies z.ZodType<SeasonChristmas>;
 const MAX_SEASON_INSTALLATIONS = 32;
+/** How many days a season's last is after its first, in a leap year if that makes more. */
+function lengthOf({ from, to }: Extract<SeasonWindow, { from: MonthDay }>) {
+  const wraps = from.month * 32 + from.day > to.month * 32 + to.day;
+  return epochDay(2000, to.month, to.day) - epochDay(2000 - Number(wraps), from.month, from.day);
+}
 export const Season = z
   .strictObject({
     id: SeasonId,
     title: LocalizedText,
     window: SeasonWindowSchema,
+    moment: z.strictObject({ day: z.int(), at: z.int().min(0).max(1439) }).optional(),
     includes: z.array(SeasonId).min(1).optional(),
     emoji: z.array(SeasonEmojiEntrySchema).min(1).max(20).optional(),
     fireworks: FireworksSchema.optional(),
@@ -1922,6 +1974,12 @@ export const Season = z
                 'duplicate carnival components',
               )
               .refine((v) => v.filter((c) => c.style === 'midway').length <= 1, 'only one midway'),
+            rides: z
+              .array(CarnivalRideSchema)
+              .min(1)
+              .max(16)
+              .refine((v) => new Set(v.map((c) => c.id)).size === v.length, 'duplicate rides')
+              .optional(),
           }),
           z.strictObject({
             ...SeasonInstallationBase,
@@ -2009,9 +2067,71 @@ export const Season = z
         hours: RhythmCurve,
       })
       .optional(),
+    revels: z
+      .strictObject({
+        label: z.string().trim().min(1),
+        eve: MonthDaySchema,
+        hours: RhythmCurve,
+        gathers: z
+          .array(z.strictObject({ at: LngLat, radius_m: z.number().min(6).max(60) }))
+          .max(12)
+          .optional(),
+      })
+      .optional(),
+    vigils: z
+      .array(
+        z.strictObject({
+          eve: MonthDaySchema,
+          until_min: z.int().min(1).max(360),
+          share: z.number().gt(0).max(1),
+        }),
+      )
+      .min(1)
+      .max(8)
+      .optional(),
+    shows: z
+      .array(SeasonShowSchema)
+      .min(1)
+      .max(16)
+      .refine((v) => new Set(v.map((show) => show.id)).size === v.length, 'duplicate shows')
+      .optional(),
+    christmas: ChristmasSchema.optional(),
     sources: Sources,
   })
   .superRefine((season, ctx) => {
+    const { window, christmas } = season;
+    const days = [
+      ...[season.revels?.eve, ...(season.vigils ?? []).map(({ eve }) => eve)],
+      ...[christmas?.feast?.eve, christmas?.dawn?.from, christmas?.dawn?.to],
+    ];
+    for (const date of days) {
+      const day = date && occurrence(2001, date);
+      if (day !== undefined && !seasonContains(window, 2001, day))
+        ctx.addIssue({ code: 'custom', message: "an eve must be one of the season's days" });
+    }
+    const { from, to } = christmas?.dawn ?? {};
+    if (from && to && from.month * 32 + from.day > to.month * 32 + to.day)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['christmas', 'dawn'],
+        message: 'the dawn Masses end after they begin, in the same year',
+      });
+    // The first and the last day of the season, counted as a show's are (`seasonDay`).
+    const [first, last] =
+      'from' in window ? [-lengthOf(window), 0] : [-window.days_before, window.days_after];
+    if (season.moment && (season.moment.day < first || season.moment.day > last))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['moment', 'day'],
+        message: "a season's moment must be on one of its days",
+      });
+    for (const [index, show] of (season.shows ?? []).entries())
+      if (show.days?.some((day) => day < first || day > last))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['shows', index, 'days'],
+          message: "a show's days must be days of its season",
+        });
     for (const [index, entry] of (season.emoji ?? []).entries())
       for (const date of entry.days ?? [])
         for (let year = 2000; year < 2400; year++) {
@@ -2069,7 +2189,10 @@ export const Season = z
       !season.emoji?.length &&
       !season.candles &&
       !season.visitors &&
-      !season.congregations
+      !season.congregations &&
+      !season.revels &&
+      !season.shows &&
+      !season.christmas
     )
       ctx.addIssue({ code: 'custom', message: 'a season needs at least one decoration' });
   }) satisfies z.ZodType<SeasonConfig>;

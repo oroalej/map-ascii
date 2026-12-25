@@ -44,15 +44,12 @@ import { casters, DIMS } from './shade';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
 import { CREW } from './works';
 
-const raster = vi.hoisted(() => ({
-  current: null as null | { crowd: { cells: object[] } },
-}));
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   setChangedUniforms: vi.fn(),
   createTexture: vi.fn(() => ({})),
 }));
-vi.mock('../passes', () => ({ lifeCellBits: [], lifeRaster: () => raster.current }));
+vi.mock('../passes', () => ({ lifeCellBits: [] }));
 
 const STRIDE = 13;
 /** `hidden`: some of its characters are behind somebody else. */
@@ -191,7 +188,6 @@ beforeEach(() => {
       ['glide', { failed: true }],
     ]),
   } as unknown as Programs;
-  raster.current = null;
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -758,20 +754,6 @@ it('spreads the drawings a zoom asks for over frames, and stays at rest once the
   expect(programs.waiting).toBe(true);
   expect(drawn[0]!.length).toBeGreaterThanOrEqual(made);
   expect(settle(20.8)).toBeLessThan(100);
-});
-
-it('has one of a crowd to a patch of ground, so there is air between them', () => {
-  const cells = Array.from({ length: 900 }, (_, i) => ({
-    agent: { kind: 'person', lng: 0, lat: 0, paint: i % 5, flap: 0 },
-    col: 20 + (i % 30),
-    row: 10 + Math.floor(i / 30),
-  }));
-  raster.current = { crowd: { cells } };
-  const shown = draw(frameOf([]));
-  expect(shown.length).toBeGreaterThan(20);
-  expect(shown.length).toBeLessThan(cells.length / 6);
-  const places = new Set(shown.map(({ col, row }) => `${col} ${row}`));
-  expect(places.size).toBe(shown.length);
 });
 
 it('lights the lamps of what drives, and none of what is parked', () => {
@@ -2323,19 +2305,6 @@ it('opens an umbrella from its owner to a small one to a whole one', () => {
   expect(new Set(opening).size).toBe(3);
 });
 
-it('has a crowd clap, cheer and sway', () => {
-  const cells = Array.from({ length: 400 }, (_, i) => ({
-    agent: { kind: 'person', lng: 0, lat: 0, paint: i % 5, flap: 0 },
-    col: 20 + (i % 20),
-    row: 10 + Math.floor(i / 20),
-  }));
-  raster.current = { crowd: { cells } };
-  const places = [100, 101.7].map((time) =>
-    draw(frameOf([], {}, { time })).map(({ col, cols }) => col + cols / 2),
-  );
-  expect(places[0]).not.toEqual(places[1]);
-});
-
 it('lets whoever only sways where they stand idle, and nobody who walks', () => {
   const idles = (move: (time: number) => number, flap: (time: number) => number, id: number) => {
     const sizes = new Set<string>();
@@ -2660,31 +2629,6 @@ it('has whoever is dizzy turn round and round with stars about their head, and t
   expect(early).toHaveLength(3);
   expect(late).not.toEqual(early);
   expect(stars({}, 100)).toEqual([]);
-});
-
-it('leaves the crowd as it stands while the last one laid out is dizzy', () => {
-  const cell = { agent: agent(0, 0, { paint: 1 }), col: 20, row: 10 };
-  raster.current = { crowd: { cells: [cell] } };
-  const shown = (over: Partial<VisibleAgent>) => {
-    programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
-    stamps.length = 0;
-    draw(frameOf([agent(0, 0, { inspectionId: 71020, ...over })], {}, { time: 100.5 }));
-    return [...stamps];
-  };
-  const [one, crowd] = shown({ dizzy: true }),
-    [still, crowdBefore] = shown({});
-  expect(one).not.toBe(still);
-  expect(crowd).toBe(crowdBefore);
-  expect(crowd).toBeDefined();
-  // Nor do they take over the length of a shadow: a cat's is short, and nobody's is none.
-  const light = { at: [250, 100], reach: 230, strength: 1, day: [2, 2, 1] } as const;
-  const shades = (last: VisibleAgent[]) =>
-    draw(frameOf(last, {}, { light }))
-      .filter(({ colors, col }) => !colors[0] && col < 60)
-      .map(({ col, row, cols }) => [col, row, cols]);
-  const alone = shades([]);
-  expect(alone.length).toBeGreaterThan(0);
-  expect(shades([agent(0, 0, { kind: 'cat' })])).toEqual(alone);
 });
 
 it('has a cat and a dog that are petted lie and tremble', () => {

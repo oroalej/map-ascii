@@ -22,6 +22,7 @@ export * from './routes';
 export * from './stall-rows';
 export * from './traits';
 export * from './seasons';
+export * from './revels';
 export * from './carnival';
 export * from './seasonal-access';
 export type * from './schemas';

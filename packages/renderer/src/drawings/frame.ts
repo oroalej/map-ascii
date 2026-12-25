@@ -57,6 +57,8 @@ export type DrawingFrame = PickGrid & {
   /** The tiles' records: streets, tracks, walls and trees. */
   layers: RoadLayers;
   agents: readonly VisibleAgent[];
+  /** Whom of them today's events draw themselves (festive.ts `draws`). */
+  staged?: ((agent: VisibleAgent) => boolean) | undefined;
   /** Whom the camera follows, one of `agents`. */
   followed?: VisibleAgent | undefined;
   /** Smoke (life/exhaust.ts `PUFF_STRIDE`). */
@@ -76,6 +78,8 @@ export type DrawingFrame = PickGrid & {
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock, if it `runs`. */
   fixtures: readonly StreetFixture[];
   clock: { at: number; runs?: boolean; offsets?: SignalOffsets | undefined };
+  /** Whether the bunting and the carnival's rides are on the stage of today's season (festive.ts). */
+  decked?: boolean | undefined;
   /** Whether this machine draws headlight beams (quality.ts). */
   beams?: boolean;
   /** Whether a brownout has its marks among the cells' lights (power/mark.ts). */

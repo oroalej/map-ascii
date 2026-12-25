@@ -119,7 +119,9 @@ for (const city of cities) {
         expect({ lat: query(page).lat, lng: query(page).lng, z: query(page).z }).toEqual(camera);
         await expect(page.getByRole('link', { name: 'OpenStreetMap contributors' })).toBeVisible();
       });
-      test('previews seasonal decorations and keeps the URL unchanged', async ({ page }) => {
+      test('previews each season at its moment, of which the URL has only the month', async ({
+        page,
+      }) => {
         test.skip(!city.seasons.length, 'no festive calendar in this pack');
         // Bound animated software-WebGL work, as in the Life smoke, while keeping desktop UI.
         await page.setViewportSize({ width: 641, height: 480 });
@@ -172,16 +174,21 @@ for (const city of cities) {
           await seasonChoice(season.title.en).check();
           await expect(page.getByText(season.lanterns!.label, { exact: true })).toBeVisible();
         }
-        expect(query(page)).toEqual(before);
+        // Back at today everything is as it was; the URL follows a moment later.
+        await seasonChoice('Today').check();
+        await expect.poll(() => query(page)).toEqual(before);
         if (eventsSeason && street) {
           await seasonChoice(eventsSeason.title.en).check();
+          if (eventsSeason.moment) await expect.poll(() => query(page).month).toBeTruthy();
           await page.emulateMedia({ reducedMotion: 'no-preference' });
           const mass = city.processions.find(
             (p) => p.season === eventsSeason.id && p.kind === 'mass',
           )!;
           const times = page.getByRole('radiogroup', { name: 'Time', exact: true }),
-            // As saved for every test (playwright.config.ts).
-            chosen = times.getByRole('radio', { name: '12:00', exact: true });
+            // That of the season, or as saved for every test (playwright.config.ts).
+            at = eventsSeason.moment?.at ?? 12 * 60,
+            hour = [Math.floor(at / 60), at % 60].map((n) => String(n).padStart(2, '0')).join(':'),
+            chosen = times.getByRole('radio', { name: hour, exact: true });
           await expect(chosen).toBeChecked();
           for (const event of [street, mass]) {
             const button = page.getByRole('button', { name: `▶ ${event.label!.en}`, exact: true });
@@ -209,11 +216,12 @@ for (const city of cities) {
             await expect(chosen).toBeEnabled();
             await expect(chosen).toBeChecked();
           }
+          await seasonChoice('Today').check();
           const withoutCamera = (value: Record<string, string>) =>
             Object.fromEntries(
               Object.entries(value).filter(([key]) => !['lat', 'lng', 'z'].includes(key)),
             );
-          expect(withoutCamera(query(page))).toEqual(withoutCamera(before));
+          await expect.poll(() => withoutCamera(query(page))).toEqual(withoutCamera(before));
         }
         expect(errors).toEqual([]);
       });

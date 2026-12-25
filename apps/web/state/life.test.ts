@@ -1,10 +1,15 @@
+import { epochDay } from '@atlas/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   lifeSettings,
   loadLifePrefs,
+  pickSeason,
+  restoreLife,
   saveLifePrefs,
+  setMoment,
   TIME_CHOICES,
   TIME_MINUTES,
+  useLifeStore,
   type LifePrefs,
 } from './life';
 
@@ -56,6 +61,54 @@ describe('life preferences', () => {
     saveLifePrefs('city', { ...DEFAULTS, month: 5 });
     expect(window.localStorage.getItem(KEY)).not.toContain('month');
     expect(loadLifePrefs('city').month).toBeUndefined();
+  });
+
+  it('remembers an hour of a season, and takes only a minute of the day for one', () => {
+    saveLifePrefs('city', { ...DEFAULTS, time: 1430 });
+    expect(loadLifePrefs('city').time).toBe(1430);
+    expect(lifeSettings({ ...DEFAULTS, time: 1430 }).time).toBe(1430);
+    for (const [saved, time] of [
+      ['1320', 'night'],
+      ['1440', 'live'],
+      ['-1', 'live'],
+      ['9.5', 'live'],
+      // A season's 17:30 is that hour, and plays no sunset.
+      ['1050', 1050],
+    ]) {
+      window.localStorage.setItem(KEY, `{"time":${saved}}`);
+      expect(loadLifePrefs('city').time).toBe(time);
+    }
+  });
+
+  it('gives a remembered season its month, unless the URL has one, and lets go of it all', () => {
+    const window = { from: { month: 12, day: 1 }, to: { month: 1, day: 6 } };
+    const seasons = [{ id: 'winter', window, moment: { day: -13, at: 1140 } }];
+    const april = epochDay(2027, 4, 10);
+    const open = (month?: number) => {
+      restoreLife('city', seasons, april, month);
+      return useLifeStore.getState();
+    };
+    expect([open().month, open().fromSeason]).toEqual([undefined, undefined]);
+    saveLifePrefs('city', { ...DEFAULTS, season: 'winter', time: 1140 });
+    expect(open()).toMatchObject({ season: 'winter', time: 1140, month: 12 });
+    // Nobody knows what there was before; most likely the city now.
+    const back = { season: 'auto', time: 'live', month: undefined };
+    expect(pickSeason(open(), undefined, april)).toMatchObject(back);
+    expect(open(4).month).toBe(4);
+    expect(pickSeason(open(4), undefined, april)).toMatchObject({ ...back, month: 4 });
+    useLifeStore.setState({ ...DEFAULTS, month: undefined, fromSeason: undefined });
+  });
+
+  it('leaves what a season has set out of the years before today’s map', () => {
+    const before = { time: 'noon', month: undefined } as const;
+    const prefs: LifePrefs = { ...DEFAULTS, season: 'winter', time: 1430, month: 12, fromSeason: { time: 1430, month: 12, before } }; // prettier-ignore
+    expect(lifeSettings(prefs)).toMatchObject({ time: 1430, month: 12 });
+    expect(lifeSettings(prefs, true)).toMatchObject({ time: 720, month: undefined });
+    expect(lifeSettings({ ...prefs, time: 'dusk' }, true)).toMatchObject({ time: 1080 });
+    // A month that is fromSeason there shows, also the one that the season has.
+    const fromSeason = { ...prefs, ...setMoment(prefs, true, { month: 12 }) };
+    expect(lifeSettings(fromSeason, true)).toMatchObject({ time: 720, month: 12 });
+    expect(setMoment(prefs, false, { month: 3 })).toEqual({ month: 3 });
   });
 
   it('remembers a sunrise or sunset, but not that it was just picked, and has no hour for it', () => {

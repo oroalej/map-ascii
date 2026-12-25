@@ -1509,11 +1509,78 @@
             "day": 1
           }
         },
+        "moment": { "day": -1, "at": 1430 },
         "fireworks": {
           "label": "Fireworks and smoke",
           "variants": ["peony", "chrysanthemum", "ring", "willow"]
         },
+        "revels": {
+          "label": "New Year's Eve in the streets",
+          "eve": {
+            "month": 12,
+            "day": 31
+          },
+          "hours": [
+            [0, 1],
+            [0.35, 1],
+            [0.75, 0.6],
+            [1, 0.35],
+            [2, 0.06],
+            [2.5, 0],
+            [17.5, 0],
+            [18.5, 0.1],
+            [20, 0.18],
+            [22, 0.28],
+            [23, 0.45],
+            [23.75, 0.85],
+            [23.95, 1]
+          ],
+          "gathers": [
+            {
+              "at": [123.1849, 13.6235],
+              "radius_m": 17
+            },
+            {
+              "at": [123.18508, 13.62397],
+              "radius_m": 14
+            },
+            {
+              "at": [123.185923, 13.624519],
+              "radius_m": 16
+            }
+          ]
+        },
+        "vigils": [
+          {
+            "eve": {
+              "month": 12,
+              "day": 31
+            },
+            "until_min": 120,
+            "share": 0.22
+          }
+        ],
         "sources": [
+          {
+            "title": "INQUIRER.net USA: Filipino traditions for the New Year",
+            "url": "https://usa.inquirer.net/162935/10-filipino-traditions-to-bring-luck-and-prosperity-for-the-new-year",
+            "note": "Twelve round fruits on the table, jumping at midnight, noise with fireworks, horns (torotot) and pots and pans, and lights on at midnight. General customs: which homes do any of it here, how many people are out and the hours of it are illustrative."
+          },
+          {
+            "title": "Executive Order No. 28, s. 2017",
+            "url": "https://lawphil.net/executive/execord/eo2017/eo_28_2017.html",
+            "note": "Confines firecrackers to community fireworks displays with a permit and a licensed supervisor, and lets other pyrotechnic devices be used outside of them. So the simulated families have fountains, sparklers and spinning wheels, and strings of firecrackers and rockets go up only at a few simulated community spots. None of them is a real, permitted or announced display."
+          },
+          {
+            "title": "Philstar: Legal firecrackers and pyrotechnic devices (2018-12-24)",
+            "url": "https://www.philstar.com/headlines/2018/12/24/1879611/list-legal-firecrackers-pyrotechnic-devices",
+            "note": "Names the devices that are drawn: fountain, sparklers (luces), trompillo, sky rocket (kwitis) and Judas' belt."
+          },
+          {
+            "title": "City of Naga: Executive Order No. 065, s. 2025, and Ordinance No. 2025-109",
+            "url": "https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2025-109/",
+            "note": "The city regulates the sale and use of firecrackers and pyrotechnic devices and names a place where they are sold. The simulation doesn't show that place, nor a verified display."
+          },
           {
             "title": "Project owner: animated New Year season (2026-10-03)",
             "note": "Requests fireworks with several variants and smoke. Display and two-day calendar are illustrative, not a verified local event schedule. Emoji are illustrative simulated moods, not records of real people."
@@ -1531,6 +1598,10 @@
             "title": "Manila Observatory: New Year 2024 Particle Pollution Measurements",
             "url": "https://www.observatory.ph/wp-content/uploads/2024/02/MO-AQ-NY2024.pdf",
             "note": "Documents Philippine New Year fireworks and particles affected by wind and dispersion. Provides general seasonal context, not a Naga launch location or a physical smoke/air-quality model."
+          },
+          {
+            "title": "ASCII Atlas: when a picked season is shown (2026-12-24)",
+            "note": "The moment shown when a visitor picks the season is this project's choice of when most of its simulated scenes are on, not a schedule. Ten minutes before midnight on December 31: the streets are full, fireworks are up, homes are lit and the countdown is about to run."
           }
         ],
         "includes": ["christmas"],
@@ -1588,6 +1659,17 @@
             "day": 6
           }
         },
+        "moment": { "day": -13, "at": 1140 },
+        "vigils": [
+          {
+            "eve": {
+              "month": 12,
+              "day": 24
+            },
+            "until_min": 75,
+            "share": 0.2
+          }
+        ],
         "lanterns": {
           "label": "Parol lanterns",
           "shape": "star"
@@ -1604,7 +1686,69 @@
           "radius_m": 300,
           "per_tile": 12
         },
+        "christmas": {
+          "carolers": { "hours": [1050, 1290] },
+          "pastoras": { "hours": [960, 1290] },
+          "dawn": {
+            "from": { "month": 12, "day": 16 },
+            "to": { "month": 12, "day": 24 },
+            "mass": [240, 300],
+            "landmarks": [
+              "landmark/naga-metropolitan-cathedral",
+              "landmark/penafrancia-basilica",
+              "landmark/penafrancia-shrine",
+              "landmark/immaculate-conception-parish",
+              "landmark/san-francisco-parish"
+            ]
+          },
+          "feast": { "eve": { "month": 12, "day": 24 }, "hours": [1320, 90] }
+        },
         "sources": [
+          {
+            "title": "Arab News: Noche Buena, how Filipinos celebrate Christmas Eve (2024-12-24)",
+            "url": "https://www.arabnews.com/node/2584160/world",
+            "note": "Families stay up and feast together after the Midnight Mass of December 24, so most homes stay lit until about one. The share and the hour are illustrative."
+          },
+          {
+            "title": "Naga City Deck: Advent and Christmas Masses 2012 in Naga City (December 18, 2012)",
+            "url": "https://www.nagacitydeck.com/search/label/Simbang%20Gabi%20in%20Naga",
+            "note": "Lists the Cathedral's daily novena Mass at 4:00 a.m. from December 16 to 24, 2012. Another year's hours may differ. That the four other churches of the pack hold theirs at the same hour, how long it lasts, how many come and by which streets is illustrative."
+          },
+          {
+            "title": "Wikipedia: Simbang Gabi",
+            "url": "https://en.wikipedia.org/wiki/Simbang_Gabi",
+            "note": "Daily from December 16 to 24, usually at 4:00 a.m.; star lanterns lit the way of those who walked to it; bibingka and puto bumbong are eaten after it. The stalls outside the churches and their places are illustrative."
+          },
+          {
+            "title": "Wikipedia: Christmas in the Philippines",
+            "url": "https://en.wikipedia.org/wiki/Christmas_in_the_Philippines",
+            "note": "Groups of children go from house to house and sing for coins; the family feast of Noche Buena follows the last Mass of December 24, around midnight; the belen shows the Nativity. Which streets, gates, tables and the hours from 17:30 to 21:30 and from 22:00 to 01:30 are illustrative."
+          },
+          {
+            "title": "Daily Tribune: Xmas caroling in PHL through the years (December 23, 2023)",
+            "url": "https://tribune.net.ph/2023/12/23/xmas-caroling-in-phl-through-the-years",
+            "note": "Children carol with tambourines of flattened bottle caps (tansan) on a wire, shakers of cans and drums of milk cans. The groups on the map are simulated and sing old carols in the public domain or tunes of our own."
+          },
+          {
+            "title": "Philippines Travel Guides: Kamundagan Festival",
+            "url": "https://philippinestravelguides.com/eventfestival/kamundagan-festival/",
+            "note": "Naga City's month-long celebration in December, with the Kiti-Kiti, the Pastoras and the Bikol Song Festival, and plazas and streets with lanterns, lights and giant Christmas trees. A travel guide, not the city's own programme. That the pastoras dance at a plaza's large tree, every day of the season and from 16:00 to 21:30, is illustrative."
+          },
+          {
+            "title": "Mambulaoans Worldwide Buzz: Pastores a Belen of old Parang (December 2012)",
+            "url": "https://mambulaoansworldwidebuzz.blogspot.com/2012/12/feature-pastores-belen-of-old-parang.html",
+            "note": "Remembers a group in the author's Bicol village: six pairs of boys and girls, each with a bamboo arch decked with flowers, hats of buri palm with red ruffles, girls in red ruffled dresses, boys in white shirts and red trousers, a violin, a guitar and two women who sang. The model for the map's dancers. No source describes the steps: the ring they turn in and their figures are ours."
+          },
+          {
+            "title": "Rappler: How Albay village keeps Christmas tradition 'Bulilit Pastores'",
+            "url": "https://www.rappler.com/move-ph/247803-how-albay-village-keeps-christmas-tradition-bulilit-pastores",
+            "note": "Dancers in colorful costumes each carry an arco, an arch of flowers, in honor of the shepherds, to strings and percussion; a team of children has twelve. The map plays a tune of our own."
+          },
+          {
+            "title": "Wikipedia: Giant Lantern Festival",
+            "url": "https://en.wikipedia.org/wiki/Giant_Lantern_Festival",
+            "note": "The lanterns of San Fernando, Pampanga, about 20 feet across, whose thousands of bulbs a turning rotor switches so that the light dances. The model for how the map's larger star lanterns run their colors; none of that size is claimed for Naga."
+          },
           {
             "title": "Project owner: seasonal emoji moods",
             "note": "Christmas emoji and the December 24 Noche Buena feast mood are illustrative simulation choices, not records of real people or a verified event schedule."
@@ -1665,6 +1809,10 @@
           {
             "title": "Project owner: red Christmas tree and yellow light patches, Magsaysay (2026-10-03)",
             "note": "The owner's October 3 red/yellow annotation (codex-clipboard-chBEf7.png; its base image is not established by the retained handoff) requests a Christmas tree at the red spot and denser lights in three yellow forecourt patches. Yellow now denotes hanging lights rather than paved access. Registered against the mapped house; dimensions and placement are schematic, not surveyed or a verified annual installation. Keep roads and the house clear; do not restore paving or parking markings."
+          },
+          {
+            "title": "ASCII Atlas: when a picked season is shown (2026-12-24)",
+            "note": "The moment shown when a visitor picks the season is this project's choice of when most of its simulated scenes are on, not a schedule. December 24 at 19:00: carolers are out, the pastoras dance, the plazas are lit and families sit down to their feast from nightfall on."
           }
         ],
         "installations": [
@@ -1951,6 +2099,36 @@
                 "style": "booth",
                 "at": [123.17961093, 13.62076205],
                 "size_m": [6, 5],
+                "angle_deg": -20
+              }
+            ],
+            "rides": [
+              {
+                "id": "flying-chairs",
+                "style": "swings",
+                "at": [123.17914637, 13.62004689],
+                "size_m": [16, 16],
+                "angle_deg": -20
+              },
+              {
+                "id": "octopus",
+                "style": "octopus",
+                "at": [123.17929955, 13.61998315],
+                "size_m": [15, 15],
+                "angle_deg": -20
+              },
+              {
+                "id": "pirate-ship",
+                "style": "ship",
+                "at": [123.17936723, 13.62051845],
+                "size_m": [22, 6],
+                "angle_deg": 0
+              },
+              {
+                "id": "caterpillar",
+                "style": "coaster",
+                "at": [123.17935676, 13.62036442],
+                "size_m": [11.5, 16],
                 "angle_deg": -20
               }
             ]
@@ -2457,6 +2635,7 @@
           "days_before": 9,
           "days_after": 0
         },
+        "moment": { "day": -3, "at": 1140 },
         "bunting": {
           "label": "Fiesta banners",
           "near": ["worship"],
@@ -2546,6 +2725,152 @@
           "radius_m": 400,
           "per_tile": 24
         },
+        "shows": [
+          {
+            "id": "scouts-corps",
+            "kind": "band",
+            "label": "Scouts' drum and xylophone corps (simulated)",
+            "path": [
+              [123.1849694, 13.6242111],
+              [123.1853984, 13.6241982],
+              [123.1853144, 13.6238629],
+              [123.1852923, 13.6238328],
+              [123.1848589, 13.6239231],
+              [123.1849694, 13.6242111]
+            ],
+            "hours": [420, 660],
+            "count": 19,
+            "sources": [
+              {
+                "title": "Naga City Deck: Peñafrancia Festival 2026 schedule",
+                "url": "https://www.nagacitydeck.com/2026/07/penafrancia-festival-2026-schedule.html",
+                "note": "Lists the Scouts Parade and Drum, Xylophone and Majorettes Corps Competition at 7 AM on September 16, 2026, four days before the feast's Sunday, from Panganiban Drive to Plaza Quezon. Only the end of its route is shown; its way round the plaza, the hour it ends, the number of players and their clothes are illustrative."
+              }
+            ],
+            "days": [-4]
+          },
+          {
+            "id": "voyadores-dancers",
+            "kind": "dance",
+            "label": "Voyadores Festival dancers (simulated)",
+            "path": [[123.1850933, 13.6239171]],
+            "hours": [840, 1065],
+            "days": [-3],
+            "count": 36,
+            "sources": [
+              {
+                "title": "Naga City Tourism: Peñafrancia Fiesta Major Civic and Religious Events Schedule for 2026",
+                "url": "https://tourism.naga.gov.ph/penafrancia-fiesta-major-civic-and-religious-events-schedule-for-2026/",
+                "note": "Lists the Voyadores street and pilgrims dance competition at 2 PM on September 17, 2026, three days before the feast's Sunday, from the Cathedral to Plaza Quezon."
+              },
+              {
+                "title": "Lessandra: how to celebrate the Peñafrancia Festival (2021)",
+                "url": "https://lessandra.com.ph/blog/2021/09/16/celebrate-penafrancia-festival",
+                "note": "Says that the dances depict the activities of the devotees of Ina. No source describes their figures: these, the number of dancers and the hour they end are illustrative."
+              },
+              {
+                "title": "Globe: Peñafrancia Festival travel guide",
+                "url": "https://www.globe.com.ph/go/travel-food/article/penafrancia-festival",
+                "note": "A photo caption describes dancers in bright yellow and gold costumes; the red and blue are illustrative."
+              }
+            ]
+          },
+          {
+            "id": "tagboan-evening",
+            "kind": "concert",
+            "label": "Tagboan arts, music and food festival (simulated)",
+            "path": [
+              [123.20872, 13.62917],
+              [123.20846, 13.62845]
+            ],
+            "hours": [1080, 1350],
+            "days": [-5, -4, -3, -2, -1],
+            "count": 400,
+            "grounds": [
+              [
+                [123.2085, 13.62905],
+                [123.20896, 13.62905],
+                [123.20898, 13.62874],
+                [123.2087, 13.62868],
+                [123.20862, 13.62835],
+                [123.20818, 13.62835],
+                [123.20833, 13.62875],
+                [123.2085, 13.62905]
+              ]
+            ],
+            "sources": [
+              {
+                "title": "Naga City Deck: Peñafrancia Festival 2026 schedule",
+                "url": "https://www.nagacitydeck.com/2026/07/penafrancia-festival-2026-schedule.html",
+                "note": "Lists the Tagboan Arts, Music and Food Festival at 6 PM on September 15 to 19, 2026, at the Balatas Development Complex. The stage, its lights, the stalls, the size of the public and the closing hour are illustrative."
+              },
+              {
+                "title": "Bicol Mail: Road to Naga's new growth area now passable (2022)",
+                "url": "https://bicolmail.net/single-post/road-to-naga-s-new-growth-area-now-passable",
+                "note": "Describes the road from Naga City Science High School to the city's development area in Balatas. No map marks the festival's grounds: the open land beside that road in OpenStreetMap stands for them."
+              }
+            ]
+          },
+          {
+            "id": "novena-procession",
+            "kind": "vigil",
+            "label": "Novena procession in the Cathedral patio (simulated)",
+            "path": [
+              [123.18725, 13.627563],
+              [123.186928, 13.62778],
+              [123.186603, 13.627986],
+              [123.18672, 13.628185],
+              [123.18727, 13.627858],
+              [123.18731, 13.62767],
+              [123.18725, 13.627563]
+            ],
+            "hours": [1080, 1215],
+            "days": [-9, -8, -7, -6, -5, -4, -3, -2],
+            "count": 110,
+            "sources": [
+              {
+                "title": "City Government of Naga: Marian procession and healing liturgy",
+                "url": "https://www2.naga.gov.ph/tribe-events/marian-procession-and-healing-liturgy",
+                "note": "Every evening of the novenary the image is carried in procession within the Cathedral patio, before the healing liturgy. It is shown until the Friday, since on the Saturday the river procession takes the image to the Basilica. The hour, the way round the patio and the number of people are illustrative."
+              }
+            ]
+          },
+          {
+            "id": "dawn-procession",
+            "kind": "vigil",
+            "label": "Dawn penitential procession (simulated)",
+            "path": [
+              [123.187388, 13.627644],
+              [123.187034, 13.627036],
+              [123.186854, 13.626685],
+              [123.186646, 13.62627],
+              [123.186335, 13.625692],
+              [123.185923, 13.62488],
+              [123.185378, 13.625297],
+              [123.185378, 13.625753],
+              [123.185679, 13.626139],
+              [123.186064, 13.626655],
+              [123.186562, 13.627339],
+              [123.187034, 13.627036],
+              [123.187388, 13.627644]
+            ],
+            "hours": [180, 330],
+            "days": [-3, -2, -1],
+            "count": 180,
+            "sources": [
+              {
+                "title": "City Government of Naga: Dawn penitential procession",
+                "url": "https://www2.naga.gov.ph/tribe-events/dawn-penitential-procession",
+                "note": "On the last three days of the novenary, Thursday to Saturday at 3:30 AM, women carry the image from the Cathedral along major streets. The streets shown and the number of people are illustrative."
+              },
+              {
+                "title": "Daily Tribune: Peñafrancia Festival 2026 unveils monthlong celebration (2026-08-04)",
+                "url": "https://tribune.net.ph/2026/08/04/peñafrancia-festival-2026-unveils-monthlong-celebration",
+                "note": "Gives 3 AM for the first dawn penitential procession, on September 17, 2026, and for the last, on September 19."
+              }
+            ]
+          }
+        ],
         "sources": [
           {
             "title": "Project owner: seasonal emoji moods",
@@ -2565,6 +2890,10 @@
             "title": "Basilica Minore Bulletin: Fr. Juan Pablo Z. Carpio on the Peñafrancia feast calendar (2021)",
             "url": "https://www.basilicaminorebulletin.com/2021/09/katekismo-corner-on-celebrating-feast.html",
             "note": "Explains that the solemnity follows September 15 on a Sunday, between September 16 and 22, and that the preceding nine days form the novena. This supports the recurring feast rule, not decoration or stall positions."
+          },
+          {
+            "title": "ASCII Atlas: when a picked season is shown (2026-12-24)",
+            "note": "The moment shown when a visitor picks the season is this project's choice of when most of its simulated scenes are on, not a schedule. The Thursday before the feast at 19:00: the novena procession with candles and the concert are both on, and that day also has the dancers and a dawn procession."
           }
         ],
         "emoji": [
@@ -2627,6 +2956,7 @@
             "day": 2
           }
         },
+        "moment": { "day": -1, "at": 1140 },
         "candles": {
           "label": "Candles on graves",
           "share": 0.75
@@ -2688,6 +3018,50 @@
             "title": "'Undas' amid Covid-19: A different way of honoring the dead",
             "url": "https://www.pna.gov.ph/articles/1117601",
             "note": "General Philippine context for pre-pandemic October 31 vigils, family visits, candles, flowers, vendors and hearing Mass. Its 2020 restrictions are historical context. Does not verify Naga placement, crowd counts or church schedules."
+          },
+          {
+            "title": "Naga cops brace for All Saints’ Day",
+            "url": "https://www.bicolmail.net/single-post/naga-cops-brace-for-all-saints-day",
+            "note": "October 31, 2025. Police assistance desks at Naga's cemeteries; alcohol and loudspeakers are not allowed inside. The tent's place, the first-aid tent beside it and the unamplified guitar are illustrative."
+          },
+          {
+            "title": "In retrospect: All Saints and All Souls Days",
+            "url": "https://dateline-ibalon.com/2024/11/in-retrospect-all-saints-and-all-souls-days-telly-how/",
+            "note": "November 2024 column on Naga: vendors' tents put up at the cemeteries a few days before, wreaths for sale there, flowers and candles for one's own dead, families eating together around the memorial park, novenas and Masses. Where the stands are and what they sell is illustrative."
+          },
+          {
+            "title": "The Days of All Saints and Souls Remembered",
+            "url": "https://cbanga360.net/2009/11/02/the-days-of-all-saints-and-souls-remembered/",
+            "note": "November 2, 2009, about Calabanga, a town near Naga and not Naga itself: tombs cleared of grass and repainted white beforehand; families bring ornate candles, bouquets, finger food, drinks and chairs; some come on November 2 to avoid the crowd."
+          },
+          {
+            "title": "Unique Undas traditions in the Philippines",
+            "url": "https://philstarlife.com/geeky/623426-unique-undas-traditions-in-the-philippines",
+            "note": "Describes food left at the tomb in Bicol (tulod). Which graves have it, and what it is, is illustrative."
+          },
+          {
+            "title": "Big balls of candlewax, picnics, and other stories",
+            "url": "https://mb.com.ph/2025/11/01/big-balls-of-candlewax-picnics-and-other-stories",
+            "note": "November 1, 2025. Children rolling melted wax into balls and picnics at the graves. A general Filipino custom; no source shows the wax balls in Naga or Bicol."
+          },
+          {
+            "title": "Sleeping at cemeteries and other Filipino All Souls' Day traditions",
+            "url": "https://usa.inquirer.net/138915/sleeping-at-cemeteries-and-other-filipino-all-souls-day-traditions",
+            "note": "A general Filipino custom: graves cleaned beforehand and families who stay the night with mats and tents. No source confirms overnight stays in Naga or Bicol; how many stay is illustrative."
+          },
+          {
+            "title": "Families flock to Manila North Cemetery to clean graves ahead of Undas 2025",
+            "url": "https://www.dzrh.com.ph/post/families-flock-to-manila-north-cemetery-to-clean-graves-ahead-of-undas-2025",
+            "note": "October 27, 2025. Relatives cleaning, repairing and repainting tombs in Manila. That Naga's families do it on October 31, and by which hour, is illustrative."
+          },
+          {
+            "title": "Bishop: Blessing of tombs are free",
+            "url": "https://newsinfo.inquirer.net/1184804/bishop-blessing-of-tombs-are-free",
+            "note": "November 2, 2019. Clergy bless tombs at a cemetery in Metro Manila on All Souls' Day. The hours, route and followers of the blessing shown in Naga are illustrative."
+          },
+          {
+            "title": "ASCII Atlas: when a picked season is shown (2026-12-24)",
+            "note": "The moment shown when a visitor picks the season is this project's choice of when most of its simulated scenes are on, not a schedule. November 1 at 19:00: by the season's own curve the cemeteries are at their fullest, with candles lit after dark."
           }
         ]
       }

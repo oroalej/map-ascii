@@ -435,6 +435,29 @@ it('ends what is left of an answer when the same one is clicked again, or nobody
   stop();
 });
 
+it('has a choir start again rather than sing over itself, and every candle a flame of its own', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const tap = async (of: string) => {
+    const before = context.sources.length;
+    emit('interact', { kind: 'festive', of, lng: 0, lat: 0 });
+    await vi.advanceTimersByTimeAsync(100);
+    return context.sources.slice(before);
+  };
+  const cut = (sources: typeof context.sources) =>
+    sources.some(({ stop: end }) => end.mock.calls.length > 0);
+  const verse = await tap('carolers');
+  expect(verse.length).toBeGreaterThan(0);
+  const candle = await tap('river-candle');
+  expect(cut(verse)).toBe(false);
+  await tap('river-candle');
+  expect(cut(candle)).toBe(false);
+  await tap('carolers');
+  expect(cut(verse)).toBe(true);
+  stop();
+});
+
 it('follows a strike with its thunder, which nobody hears later once they looked away', async () => {
   s = { ...s, rain: 0, strike: { id: 1, since: 0.1, far: 0, side: 0, thunder: 1.5, twice: false } };
   context.state = 'running';
@@ -870,4 +893,27 @@ it('has one egret cry at a click, whether its flock is off before the answer com
   stop();
   play.mockRestore();
   chance.mockRestore();
+});
+
+it('sings a verse of the song the carolers are at, who are softer meanwhile', async () => {
+  const levels = vi.spyOn(Player.prototype, 'setLoops');
+  const plays = vi.spyOn(Player.prototype, 'play');
+  vi.spyOn(Player.prototype, 'takeOf').mockReturnValue(2);
+  s = { ...s, rain: 0, festive: [{ of: 'carolers', lng: 0, lat: 0 }] };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const loud = () => levels.mock.lastCall![0].get('caroling')!.gain;
+  vi.advanceTimersByTime(500);
+  const before = loud();
+  emit('interact', { kind: 'festive', of: 'carolers', lng: 0, lat: 0 } satisfies Interaction);
+  await vi.advanceTimersByTimeAsync(500);
+  const verse = plays.mock.calls.find(([name]) => name === 'carolVerse')!;
+  expect(verse[4]).toBe(2);
+  // In the key of the song they were heard at.
+  expect(verse[3]).toBe(1);
+  expect(loud()).toBeLessThan(0.3 * before);
+  vi.advanceTimersByTime(6000);
+  expect(loud()).toBeCloseTo(before);
+  stop();
+  vi.restoreAllMocks();
 });

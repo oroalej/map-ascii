@@ -259,6 +259,9 @@ describe('seasonal cemetery and worship sidecars', () => {
     expect(geo.cemeteries).toHaveLength(6);
     expect(geo.graves).toBeUndefined();
     expect(geo.cemeteryAreas).toBeUndefined();
+    // The grounds by themselves, for the candles one sees from far (festive/undas/ground.ts).
+    expect(geo.graveyards!.length).toBeGreaterThan(0);
+    expect(decode().graveyards).toBeUndefined();
     expect(decode(row, tile, 17).graves).toBeUndefined();
   });
 

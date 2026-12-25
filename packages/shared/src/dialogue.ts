@@ -5,11 +5,35 @@ import { MOUNTAIN_RAIN, type CloudsHere } from './mountain';
 import { LanguageCode, localizedText, Source } from './schemas';
 import { TRAITS } from './traits';
 
-/** `cheer`: a one-line call from people at a running event (`conditions.occasions`) or at a moment
- * of the street works (`conditions.works`). */
+/** `cheer`: a one-line call from people at a running event or season (`conditions.occasions`, `festive`)
+ * or at a moment of the street works (`conditions.works`). */
 export const DialogueKind = z.enum(['greet', 'talk', 'ball', 'look', 'cheer']);
 export const DialogueOccasion = z.enum(['procession', 'parade', 'fluvial', 'mass']);
 export type DialogueOccasion = z.infer<typeof DialogueOccasion>;
+/**
+ * What people call out about in a season, where the events have their `occasions`; `salute` is what an
+ * officer of a parade calls to their own.
+ */
+export const FestiveTopic = z.enum([
+  'carols',
+  'pastoras',
+  'dawn-mass',
+  'noche-buena',
+  'christmas',
+  'new-year',
+  'midnight',
+  'undas',
+  'fiesta',
+  'carnival',
+  'salute',
+  // Whoever sets a candle on the river, and those who paddle in its procession.
+  'river-candle',
+  'paddlers',
+  // Whatever the event, in the rain and in a storm.
+  'rain',
+  'gale',
+]);
+export type FestiveTopic = z.infer<typeof FestiveTopic>;
 /** The moments of the street works that somebody says something at. `truck-here`: whoever hurries out
  * with a bag; `bag-taken`: the collector who takes one; `flag-stop` and `flag-go`: the flagger as the
  * sign turns; `nearly-done`: a road crew at its last work; `pouring`: whoever pours concrete;
@@ -133,6 +157,8 @@ export const DialogueConditions = z
       .optional(),
     /** The events a cheer belongs to (event kinds: river, street, parade or Mass). */
     occasions: z.array(DialogueOccasion).min(1).optional(),
+    /** Or what of a season it is about (festive.ts of the renderer). */
+    festive: z.array(FestiveTopic).min(1).optional(),
     act: DialogueAct.optional(),
     /** From this minute of the day until that one, past midnight if need be. */
     hours: z.tuple([minute, minute]).optional(),
@@ -357,8 +383,8 @@ export function dialogueCatalog(languages?: readonly string[]) {
             path: ['exchanges', i, 'lines'],
             message: 'invalid speaking turn count',
           });
-        const { occasions, works, ...others } = exchange.conditions ?? {};
-        const moments = Number(occasions !== undefined) + Number(works !== undefined);
+        const { occasions, festive, works, ...others } = exchange.conditions ?? {};
+        const moments = Number(!!(occasions || festive)) + Number(works !== undefined);
         if (
           moments !== Number(exchange.kind === 'cheer') ||
           (exchange.kind === 'cheer' &&
@@ -367,7 +393,8 @@ export function dialogueCatalog(languages?: readonly string[]) {
           ctx.addIssue({
             code: 'custom',
             path: ['exchanges', i, 'conditions'],
-            message: 'cheers take either occasions or works and nothing else, and only cheers do',
+            message:
+              'cheers take either occasions and festive topics or works and nothing else, and only cheers do',
           });
         if ((exchange.kind === 'greet') !== (exchange.period !== undefined))
           ctx.addIssue({

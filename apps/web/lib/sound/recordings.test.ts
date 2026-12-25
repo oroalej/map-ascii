@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { RECORDING_NAMES, recordingsOf } from './recordings';
 import { LOOP_NAMES, RECORDED_LOOPS, RECORDED_SHOTS, SHOT_NAMES } from './synth';
-import { GRUMBLERS } from './takes';
+import { STEADY } from './player';
+import { GRUMBLERS, KEPT, PARTS, SUNG } from './takes';
 
 const DIR = fileURLToPath(new URL('../../public/sounds/', import.meta.url));
 type Credit = { sounds: string[]; by: string; title: string; url: string; license: string };
@@ -38,6 +39,13 @@ it('has recordings of what is never made', () => {
     expect(recordingsOf(name)?.length, name).toBeGreaterThan(1);
 });
 
+it('changes no tune in the middle of a bar', () => {
+  // A television may: that is another channel.
+  for (const name of STEADY)
+    if (name !== 'television' && (recordingsOf(name)?.length ?? 0) > 1)
+      expect(PARTS.has(name) || KEPT.has(name) || SUNG.has(name), name).toBe(true);
+});
+
 it('has a grumble for every one who greets', () => {
   expect(GRUMBLERS).toHaveLength(recordingsOf('greeting')!.length);
   expect(Math.max(...GRUMBLERS)).toBeLessThan(recordingsOf('grumble')!.length);
@@ -58,6 +66,6 @@ it('credits every recording, each under a license that allows it', () => {
 it('stays small: only what is heard is loaded, and each file at once', () => {
   const sizes = listed.map(({ id }) => readFileSync(`${DIR}${id}.mp3`).length / 1024);
   expect(Math.max(...sizes)).toBeLessThan(200);
-  expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(20 * 1024);
+  expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(24 * 1024);
   expect(existsSync(`${DIR}credits.json`)).toBe(true);
 });

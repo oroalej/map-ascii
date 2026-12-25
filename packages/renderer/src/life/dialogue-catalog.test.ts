@@ -8,6 +8,7 @@ import { peddlerFixture, peddlerConfig, peddlerWeather, peddlerPM } from './test
 import { LifeBuilder, LifeLine } from './geometry';
 import { PeddlerCaller } from './peddler-calls';
 import { assignEventCues, eventCheers } from './event-cues';
+import { linesByTopic } from '../festive/bubbles';
 import type { VisibleAgent } from './simulate';
 import { EmojiMemory } from './emoji';
 import { WorksCues } from './works-cues';
@@ -89,7 +90,9 @@ it.each(['heat', 'clearing', 'hover'] as const)(
   },
 );
 
-it.each(cheers)('$city/$entry.id is called out by each of its events', ({ entry }) => {
+it.each(cheers)('$city/$entry.id is called out by each of its events and seasons', ({ entry }) => {
+  const { occasions = [], festive = [] } = entry.conditions!;
+  for (const topic of festive) expect(linesByTopic(choices).get(topic)).toContain(entry.id);
   const byEvent = eventCheers(choices);
   const people = Array.from({ length: 200 }, (_, i): VisibleAgent => ({
     kind: 'person',
@@ -98,7 +101,7 @@ it.each(cheers)('$city/$entry.id is called out by each of its events', ({ entry 
     flap: 0,
     candleSeed: i,
   }));
-  for (const occasion of entry.conditions!.occasions!) {
+  for (const occasion of occasions) {
     expect(byEvent[occasion]).toContain(entry.id);
     const said = new Set<string>();
     for (let clock = 0; clock < 600; clock += 3) {

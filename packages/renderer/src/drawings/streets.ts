@@ -113,6 +113,7 @@ type Held = Records & {
   buffer: WebGLBuffer | null;
   tile?: TileId;
   fixtures?: readonly StreetFixture[];
+  decked?: boolean | undefined;
   /** The records of all but the signals, and when these were last sent, counting or not. */
   still: number[];
   clock?: number;
@@ -135,7 +136,11 @@ function held(gl: GL, programs: Programs): Held {
 
 type Point = readonly [number, number];
 /** The records (`markVertex`) of what stands on the street and hangs over it, but for the signals. */
-export function standing(fixtures: readonly StreetFixture[], tile: TileId): number[] {
+export function standing(
+  fixtures: readonly StreetFixture[],
+  tile: TileId,
+  decked = false,
+): number[] {
   const { place, line, stand, move, records } = recorder(tile);
   const seasonal = fixtures.filter(isSeasonalFixture);
   const strings = selectBuntingRows(seasonal, {
@@ -147,7 +152,7 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
     if (fixture.kind === 'utility-span' && !('out' in fixture))
       line(Mark.wire, fixture.span.from.at, fixture.span.to.at);
   for (const fixture of seasonal)
-    if (fixture.kind === 'season-bunting' && strings.has(fixture)) {
+    if (!decked && fixture.kind === 'season-bunting' && strings.has(fixture)) {
       const { from, to, style, seed } = fixture;
       line(Mark.string, from, to, style ? Hung.feast : Hung.pennants, 0, seed & 31);
     }
@@ -165,6 +170,7 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
     else if (fixture.kind === 'season-lantern')
       if (fixture.out) stand('parol', fixture.lamp.forward, -1);
       else move('parol', fixture.lamp.forward, Moves.glows, fixture.lamp.seed);
+    else if (fixture.kind === 'season-candle') stand('candle', fixture.at);
     else if (fixture.kind === 'season-installation') {
       const { record } = fixture;
       if (record.kind === 'christmas-tree')
@@ -344,6 +350,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       ...placeUniforms(programs.roads, targets, frame),
       ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
+      u_decked: !!frame.decked,
       ...poolUniforms(targets, frame),
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
@@ -375,7 +382,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
 };
 
 export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
-  const { layers, fixtures, clock, view } = frame;
+  const { layers, fixtures, clock, view, decked = false } = frame;
   const draw = isFar(view.camera) ? undefined : marks(gl, programs, targets, frame);
   if (!draw) return;
   // Marked, for what lies flat on the ground (agents.ts) to keep off: a shadow would put a lamp out.
@@ -392,11 +399,11 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
   // Signals change by the half second at most, unless a click has set them to another time.
   const at = Math.floor(clock.at * (clock.offsets ? 10 : 2));
   const counting = clock.runs && stampSize(frame.metersPerPx * frame.box[0]) < 2;
-  const anew = !hardware.tile || hardware.fixtures !== fixtures;
+  const anew = !hardware.tile || hardware.fixtures !== fixtures || hardware.decked !== decked;
   if (anew) {
     const world = lngLatToTile({ z: 16, x: 0, y: 0 }, view.camera.lng, view.camera.lat);
     const tile = { z: 16, x: Math.floor(world.x / EXTENT), y: Math.floor(world.y / EXTENT) };
-    Object.assign(hardware, { fixtures, tile, still: standing(fixtures, tile) });
+    Object.assign(hardware, { fixtures, decked, tile, still: standing(fixtures, tile, decked) });
   }
   if (anew || hardware.clock !== at || hardware.counting !== counting) {
     const records = hardware.still.concat(signaling(fixtures, hardware.tile!, clock, counting));

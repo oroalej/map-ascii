@@ -655,6 +655,26 @@ it('quiets birds and insects in a strong wind, and has dogs bark at it', () => {
   expect(gain('crickets', { ...night, wind: 1.5 })).toBeLessThan(0.6 * gain('crickets', night));
 });
 
+it('never quiets a crowd for another farther off, nor beats two drum lines at once', () => {
+  const people = Array.from({ length: 40 }, () => person());
+  const alone = gain('crowd', scene({ agents: people }));
+  const perya = [{ of: 'perya', lng: 0.0004, lat: 0 }] as Surroundings['festive'];
+  const far = gain('crowd', scene({ festive: perya }));
+  expect(far).toBeGreaterThan(0);
+  expect(far).toBeLessThan(alone);
+  expect(gain('crowd', scene({ agents: people, festive: perya }))).toBe(alone);
+  const festive = [{ of: 'parade-cadence', lng: 0, lat: 0 }] as Surroundings['festive'];
+  const parade = scene({
+    event: 'parade',
+    festive,
+    agents: [person({ event: true, prop: 'event' })],
+  });
+  const heard = (seconds: number) => [...loopLevels(parade, {}, undefined, seconds).keys()];
+  expect(heard(0)).toEqual(expect.arrayContaining(['march', 'paradeCadence']));
+  expect(heard(45)).toContain('drums');
+  expect(heard(45)).not.toContain('paradeCadence');
+});
+
 it('gives each event sounds of its own, in turns, and calls from its crowd', () => {
   const look = { figure: 'adult', paint: 0, lateral: 0, back: 0, flap: 0 } as const;
   const crowd = Array.from({ length: 40 }, () => person({ event: true, people: [look] }));

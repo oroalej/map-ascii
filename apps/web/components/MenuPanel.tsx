@@ -18,6 +18,7 @@ import { useReducedMotion } from '@/lib/motion';
 import { useMouse } from '@/lib/screen';
 import { flashlightNear, toggleFlashlight, useFlashlightStore } from '@/state/flashlight';
 import {
+  minutesOf,
   RAIN_CHOICES,
   TIME_CHOICES,
   useLifeStore,
@@ -28,29 +29,29 @@ import { useMenuStore } from '@/state/menu';
 import { QUALITY_CHOICES, useQualityStore } from '@/state/quality';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { chooseTilt, TILT_CHOICES, useTiltStore } from '@/state/tilt';
-import { usePastShown } from '@/state/timeline';
+import { useMoment, usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
 import { useRain } from '@/state/weather';
 import { EventStatus } from './EventStatus';
 import { LifeControls } from './LifeControls';
 import { capitalize, Choices, MenuSection, Toggle } from './MenuControls';
-import { MonthControl } from './MonthControl';
+import { EVENT_SETS, MonthControl } from './MonthControl';
 import { MountainRow } from './MountainRow';
-import { SeasonControl, SeasonEvents, useCityToday } from './SeasonControl';
+import { SeasonControl, SeasonEvents, useShownDay } from './SeasonControl';
 import styles from './MenuPanel.module.css';
 
-export const TIME_LABELS: Record<TimeChoice, string> = {
+const NAMED: Partial<Record<TimeChoice, string>> = {
   live: 'Live',
-  dawn: '06:00',
   sunrise: 'Sunrise',
-  morning: '08:00',
-  noon: '12:00',
-  afternoon: '15:00',
   sunset: 'Sunset',
-  dusk: '18:00',
-  night: '22:00',
 };
+export function timeLabel(time: TimeChoice) {
+  if (time === 'live' || NAMED[time]) return NAMED[time]!;
+  const minutes = minutesOf(time);
+  return [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0')).join(':');
+}
+const inOrder = (time: TimeChoice) => (time === 'live' ? -1 : minutesOf(time));
 
 const FIXED_TITLE = 'A fixed time of day in the city: its light and its traffic';
 const TIME_TITLES: Partial<Record<TimeChoice, string>> = {
@@ -93,25 +94,34 @@ const PASSING: Record<RainKind, string> = {
   sunshower: 'It rains in the sunshine now.',
 };
 
-/** The time of day in the city, its light and its traffic. An event being played has its own. */
+/**
+ * The time of day in the city, its light and its traffic. The hour that a season has set is one more
+ * choice for as long as it is the chosen one. An event being played has its own clock, which stands
+ * where it moves none of the others as it runs.
+ */
 function TimeControl() {
-  const time = useLifeStore((s) => s.time);
+  const { time, set } = useMoment();
   const replaying = useUiStore((s) => s.procession?.live === false);
+  const clock = useUiStore((s) => (s.procession?.live === false ? s.procession.time?.time : null));
   // Not a note: its line would move the events from under the pointer that starts one.
-  const why = replaying ? 'The event sets the time while it plays.' : undefined;
-  const pick = (next: TimeChoice) =>
-    useLifeStore.setState(({ picked = 0 }) => ({ time: next, picked: picked + 1 }));
+  const why = replaying ? EVENT_SETS : undefined;
+  const times: TimeChoice[] = [...TIME_CHOICES];
+  if (typeof time === 'number' && !clock)
+    times.splice(times.filter((other) => inOrder(other) < time).length, 0, time);
+  const options = times.map((choice) => ({
+    value: String(choice),
+    label: timeLabel(choice),
+    title: why ?? TIME_TITLES[choice] ?? FIXED_TITLE,
+  }));
+  if (clock) options.splice(1, 0, { value: 'event', label: clock, title: EVENT_SETS });
+  const pick = (next: string) => set({ time: times.find((choice) => String(choice) === next)! });
   return (
     <Choices
       label="Time"
       layout={styles.times}
-      value={time}
+      value={clock ? 'event' : String(time)}
       title={why}
-      options={TIME_CHOICES.map((value) => ({
-        value,
-        label: TIME_LABELS[value],
-        title: why ?? TIME_TITLES[value] ?? FIXED_TITLE,
-      }))}
+      options={options}
       disabled={replaying}
       onChoose={pick}
       onAgain={time === 'sunrise' || time === 'sunset' ? pick : undefined}
@@ -125,16 +135,14 @@ function TimeControl() {
  */
 function WindControl({
   climate,
+  seasons,
   timezone,
-}: {
-  climate: ClimateConfig | undefined;
-  timezone: string | undefined;
-}) {
+}: Pick<MenuPanelProps, 'climate' | 'seasons' | 'timezone'>) {
   const wind = useLifeStore((s) => s.wind);
   const reduced = useReducedMotion();
-  const today = useCityToday(timezone).month;
+  const shown = useShownDay({ seasons, timezone }).month;
   // A month that is picked brings its own wind.
-  const month = useLifeStore((s) => s.month) ?? today;
+  const month = useMoment().month ?? shown;
   const name = windName(climate, month);
   return (
     <Choices
@@ -245,7 +253,7 @@ function MapToggles() {
     : !near
       ? `Zoom in to z ${FLASHLIGHT_ZOOM} for the flashlight.`
       : flashlight && !dark
-        ? `The flashlight shines after dark, for example at ${TIME_LABELS.night}.`
+        ? `The flashlight shines after dark, for example at ${timeLabel('night')}.`
         : undefined;
   return (
     <>
@@ -341,12 +349,12 @@ export function MenuPanel({
     <div ref={ref} id={id} className={styles.panel}>
       <MenuSection title="Sky and season">
         <TimeControl />
-        <WindControl climate={climate} timezone={timezone} />
+        <WindControl climate={climate} seasons={seasons} timezone={timezone} />
         <RainControl showers={!!climate?.showers} />
         {!past && climate?.mountain && (
-          <MountainRow mountain={climate.mountain} climate={climate} timezone={timezone} />
+          <MountainRow {...{ mountain: climate.mountain, climate, seasons, timezone }} />
         )}
-        <MonthControl climate={climate} streetWorks={streetWorks} timezone={timezone} />
+        <MonthControl {...{ climate, streetWorks, timezone, seasons }} />
         {past ? (
           <p className={styles.note}>Seasons, events, speech and emoji belong to the city today.</p>
         ) : (

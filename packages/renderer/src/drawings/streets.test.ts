@@ -215,6 +215,15 @@ it('hangs wires and strings under the lamps, each string with what the season pu
   expect(rows[1]!.to[0]! - rows[1]!.from[0]!).toBeGreaterThan(10);
 });
 
+it('stands a candle on its grave', () => {
+  const candle = { kind: 'season-candle', at: body.base, seed: 3 };
+  const fixtures = [candle, lamp()] as unknown as StreetFixture[];
+  const [all, less] = [fixtures, fixtures.slice(1)].map(
+    (some) => standing(some, tile).length / ROAD_STRIDE,
+  );
+  expect(all).toBe(less! + 1);
+});
+
 it('has a lamp that comes on shine by itself in a tint of its own, and one that is off stay dark', () => {
   const head = (over: object) => standing([lamp(over)], tile).slice(-ROAD_STRIDE);
   const [on, tint] = [5, 7];

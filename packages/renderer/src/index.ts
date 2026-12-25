@@ -23,8 +23,11 @@ import {
   harvestAt,
   epochDay,
   occurrence as dateOccurrence,
+  revelsAt,
+  vigilOf,
   windowShares,
   daysAhead,
+  seasonMoment,
   stopFor,
   windSeason,
   type CityHistory,
@@ -210,6 +213,7 @@ import { GOLDEN, goldenAltitude, goldenMinutes, type GoldenTime } from './life/g
 import {
   activityChanged,
   activityLevels,
+  rainedOn,
   LIFE_TILE_MIN_ZOOM,
   FLOOD,
   SHOP,
@@ -243,7 +247,7 @@ import {
 } from './life/fixtures';
 import { createSeasonalFixtureCache, type SeasonalTile } from './life/seasonal';
 import { installationLamps, type InstallationFixture } from './life/seasonal-installations';
-import { candleLamps } from './life/seasonal-candles';
+import { burningIn, candleLamps } from './life/seasonal-candles';
 import { liveProgress, type LngLatBounds } from './life/procession';
 import type { LifeEnv, LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
 import type { FolklorePacket, FolkloreCalendar } from './life/folklore';
@@ -259,6 +263,8 @@ import type { Homecoming } from './touch/homecoming';
 import type { LightsOut } from './touch/lights-out';
 import { characterMeters, characterWidth, isFar } from './characters';
 import { Playbill } from './playbill';
+import type { Festive } from './festive';
+import type { FestiveClick } from './festive/types';
 import type * as ScenesModule from './scenes';
 import type { ClassRead, InView } from './in-view';
 import {
@@ -373,6 +379,15 @@ export type {
   Underfoot,
 } from './surroundings';
 export type { WildCue } from './wildlife/scene';
+export type { FestiveSound, FestiveSoundKind, FestiveTapKind } from './festive/types';
+export type { ChristmasSound, ChristmasTap } from './festive/christmas';
+export type { FiestaSound, FiestaTap } from './festive/fiesta';
+export type { NewYearSound, NewYearTap } from './festive/new-year';
+export type { ParadeSound, ParadeTap } from './festive/parade';
+export type { RiverSound, RiverTap } from './festive/river';
+export type { StreetSound, StreetTap } from './festive/street';
+export type { UndasSound, UndasTap } from './festive/undas';
+export type { WeatherSound } from './festive/weather';
 export type { FollowState } from './follow';
 export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
@@ -406,7 +421,10 @@ export type SeasonState = Readonly<{
  * the time of day the map is lit for.
  */
 export type LifeSettings = {
-  /** Pack season id for preview; omitted or 'auto' follows the real city date. */
+  /**
+   * Pack season id for preview; omitted or 'auto' follows the real city date. One with a `moment` is
+   * shown on that day: its sun, clock, wind and chance of showers (the hour is `time`'s).
+   */
   season?: string;
   /** Show the agents (never with reduced motion, which keeps the map still). */
   enabled: boolean;
@@ -435,7 +453,8 @@ export type LifeSettings = {
   /**
    * The month (1–12) whose trees, grass, rivers, crops, wind and showers the map shows; without one,
    * today's. In today's city its road repairs and building sites are as far as they will be by then
-   * (`daysAhead`). The sun and the festivals stay where they are.
+   * (`daysAhead`). The sun and the festivals stay where they are. An event that plays again has the
+   * month of its own day.
    */
   month?: number | undefined;
 };
@@ -909,11 +928,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let wetAt = lastCloudAt;
   /** How full the streams in the streets run, and since when. */
   let flow: Flow | undefined;
-  /** The city's month now (1–12), which the season's wind follows (kept by `updateSun`). */
+  /**
+   * The month (1–12) of the day that the map shows (kept by `updateSun`): today, or the day of the
+   * picked season or of the event that plays again.
+   */
   let cityMonth = cityTime(now(), zone).month;
-  /** The month whose wind and showers the map has: the one that is picked, or the city's. */
+  /** The city's month by the real clock, whose showers are those of each slot's own month. */
+  let realMonth = cityMonth;
+  /** The month whose wind and showers the map has: the one that is picked, or `cityMonth`. */
   let weatherMonth = life.month ?? cityMonth;
-  /** And its day, as days since 1970-01-01. */
+  /** The real day in the city, as days since 1970-01-01. */
   let cityDay = cityTime(now(), zone).day;
   let emojiDate: NonNullable<LifeEnv['date']> = {
     epochDay: cityTime(now(), zone).day,
@@ -931,10 +955,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const playbill = new Playbill();
   /** Whether the map shows a time before the present-day map: nothing modern belongs on it. */
   const inPast = () => era !== undefined && !!history && era < history.mapFrom;
-  const resolveCurrentSeason = () => {
+  /** The season to show; while an event plays again (`run`) the one it is part of, or else of its day. */
+  const resolveCurrentSeason = (run?: ProcessionRun) => {
     if (inPast()) return undefined;
+    const seasons = options.cityLife?.seasons;
+    const its = run?.time && processions.find(({ id }) => id === run.id)?.season;
     const local = cityTime(now(), zone);
-    return resolveSeason(options.cityLife?.seasons, life.season, local.year, local.day);
+    return (
+      (its && seasons?.find(({ id }) => id === its)) ||
+      resolveSeason(seasons, life.season, local.year, run?.time?.day ?? local.day)
+    );
   };
   let season = resolveCurrentSeason();
   const seasonState = (): SeasonState | null =>
@@ -997,7 +1027,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           : undefined;
   /** The month whose showers a slot has that starts then: the picked one, or its own. */
   const showerMonth = (at: Date) =>
-    weatherMonth === cityMonth ? cityTime(at, zone).month : weatherMonth;
+    weatherMonth === realMonth ? cityTime(at, zone).month : weatherMonth;
   /** How likely it is to have a shower, and what kind. */
   const showerChanceAt = (at: Date) => showerChance(options.climate?.showers, showerMonth(at));
   const rainKindAt = (at: Date, roll: number) =>
@@ -1186,6 +1216,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let tilt: TiltChoice = options.tilt ?? 0;
   let flashlightOn = options.flashlight ?? true;
   let speechPoints: readonly (readonly [number, number])[] = [];
+  /** What whoever moves says, and what the festive do (festive.ts), which go out together; so do moods. */
+  let said: SpeechInView[] = [],
+    festiveSaid: SpeechInView[] = [],
+    festiveMoods: EmojiInView[] = [];
   const cueReads = new CueReadback();
   /** Whoever moves stands upright (drawings/agents.ts): the cue goes over their head. */
   const overHead = <Cue extends { point: readonly [number, number] }>(cues: Cue[]): Cue[] => {
@@ -1197,7 +1231,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     gl.COLOR_ATTACHMENT0,
     (cues) => {
       speechPoints = cues.map((c) => c.point);
-      emit('speechchange', overHead(cues));
+      said = overHead(cues);
+      emit('speechchange', [...said, ...festiveSaid]);
     },
     () => performance.now(),
     cueReads,
@@ -1205,12 +1240,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The moods over whoever moves, and those over what was clicked (touch.ts), which go out together. */
   let moods: EmojiInView[] = [],
     touchMoods: EmojiInView[] = [];
+  const tellMoods = () => emit('emojichange', [...moods, ...touchMoods, ...festiveMoods]);
   const emoji = new EmojiController(
     readback,
     gl.COLOR_ATTACHMENT0,
     (cues) => {
       moods = overHead(cues);
-      emit('emojichange', [...moods, ...touchMoods]);
+      tellMoods();
     },
     () => performance.now(),
     cueReads,
@@ -1341,7 +1377,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     options.cityLife?.seasons?.some((season) => !!season.fireworks) === true,
     !!season?.fireworks && camera.zoom < FIREWORKS.hideZoom,
     options.cityLife?.seasons?.some((season) => !!(season.candles || season.visitors)) === true,
-    !!options.cityLife?.folklore,
+    // Which roof is where: at Christmas some have bulbs round them.
+    !!options.cityLife?.folklore || options.cityLife?.seasons?.some((season) => !!season.christmas) === true, // prettier-ignore
     // Where the farmland is: palay dries beside it, and fields/ divides it.
     !!options.climate?.crops?.rice,
     !!options.cityLife?.sounds?.roosters,
@@ -1682,7 +1719,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         ),
       carried: carried?.agent,
       crowd: targets ? lifeRaster(targets)?.crowd?.cells : undefined,
-      moods: moods.length + touchMoods.length > 0,
+      moods: moods.length + touchMoods.length + festiveMoods.length > 0,
       fish: fishLeap()
         ? {
             ...asciiGrid(view(), grid),
@@ -1698,6 +1735,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       frogs: !!wildlife?.chorus.count,
       runoff: waterInReach()?.shows(viewBounds(), characterMeters(camera)),
       wild: wildlife?.seen,
+      festive: festive?.seen,
       crops: inPast() ? undefined : fields?.crops(characterMeters(camera)),
       mist: knobs.clouds ? mist : 0,
       mistOffset,
@@ -1715,7 +1753,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       dry: nature.dry,
       streets: !!programs?.roads,
       tiles: crownTiles,
-      fixtures: shownFixtures(),
+      fixtures: festive?.others(shownFixtures()) ?? shownFixtures(),
       lit: lampsShown,
       installations: season?.installations,
       species: species(),
@@ -1973,6 +2011,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wildlife?.clear();
       water?.clear();
       fields?.clear();
+      festive?.update(undefined);
       touching = [];
       clouds?.clear();
       fireflies?.clear();
@@ -2209,7 +2248,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               season: season?.id ?? null,
               date: emojiDate,
               folkloreDate,
-              ...(era === undefined && { today: folkloreDate.epochDay, ...(ahead && { ahead }) }),
+              ...(era === undefined && { today: worksDay, ...(ahead && { ahead }) }),
               sunAltitude: emojiSunAltitude,
               cover,
               windPreset: prevailing.strength,
@@ -2591,7 +2630,35 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (next.length === touchMoods.length && next.every((cue, i) => same(cue, touchMoods[i])))
       return;
     touchMoods = next;
-    emit('emojichange', [...moods, ...touchMoods]);
+    tellMoods();
+  };
+  /** What the people of events and seasons say and feel, each over their place. */
+  const reportFestiveBubbles = (now: number) => {
+    const shows =
+      festive?.busy &&
+      drawnCamera &&
+      watch.watched() &&
+      camera.zoom >= SPEECH_ZOOM &&
+      now - Math.max(lastInput, rideMovedAt) >= CUES_REST_MS;
+    const told = shows ? festive!.bubbles(moments.dialogue) : [];
+    if (!told.length && !festiveSaid.length && !festiveMoods.length) return;
+    const up = asciiBox(camera.zoom, 1)[1];
+    const [saying, feeling]: [SpeechInView[], EmojiInView[]] = [[], []];
+    for (const bubble of told) {
+      const [x, y] = onScreen(bubble.at);
+      const over = { id: `festive/${bubble.id}`, point: [Math.round(x), Math.round(y - up)] as [number, number] }; // prettier-ignore
+      if ('mood' in bubble) {
+        if (emojiEnabled) feeling.push({ ...over, subject: 'person', mood: bubble.mood });
+      } else if (speechEnabled) saying.push({ ...over, exchangeId: bubble.exchangeId, line: 0 });
+    }
+    if (JSON.stringify(saying) !== JSON.stringify(festiveSaid)) {
+      festiveSaid = saying;
+      emit('speechchange', [...said, ...festiveSaid]);
+    }
+    if (JSON.stringify(feeling) !== JSON.stringify(festiveMoods)) {
+      festiveMoods = feeling;
+      tellMoods();
+    }
   };
 
   // Streetlights (life/lights.ts): the lamps of the tiles on screen, lit from dusk. They are
@@ -2599,6 +2666,22 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lamps: VisibleLamp[] = [];
   let festiveLamps: VisibleLamp[] = [];
   let festiveLightVersion = 0;
+  /** The season's rides, and its candles on the graves, of which the rain puts some out. */
+  let rideLamps: readonly VisibleLamp[] = [];
+  let graveLamps: readonly VisibleLamp[] = [];
+  /** How hard it rains on them and on whoever visits them, in steps, so that little is worked out anew. */
+  let soaking = 0;
+  const lightFestive = () => {
+    festiveLamps = [...rideLamps, ...burningIn(graveLamps, soaking)];
+    festiveLightVersion++;
+  };
+  const soak = () => {
+    const now = Math.round((wetness?.rain ?? 0) * 8) / 8;
+    if (now === soaking) return;
+    soaking = now;
+    activity = rainedOn(fairActivity, soaking);
+    if (graveLamps.length) lightFestive();
+  };
   /** The shops on screen, each with its own hours, and which of them are open (by index). */
   let shops: { lamp: VisibleLamp; hours: ShopHours }[] = [];
   let shopsKey = '';
@@ -2789,9 +2872,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (camera.zoom < 15) {
       fixtures = [];
       palayStrips = [];
-      if (festiveLamps.length) {
-        festiveLamps = [];
-        festiveLightVersion++;
+      if (rideLamps.length || graveLamps.length) {
+        rideLamps = graveLamps = [];
+        lightFestive();
       }
       fixtureInputs = [];
       hadUtilities = false;
@@ -2862,14 +2945,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       candlesShown,
     );
     fixtures.push(...ornaments);
-    festiveLamps = [
-      ...installationLamps(
-        fixtures.filter((f): f is InstallationFixture => f.kind === 'season-installation'),
-        camera.zoom,
-      ),
-      ...(season?.candles ? candleLamps(ornaments, camera.zoom) : []),
-    ];
-    festiveLightVersion++;
+    rideLamps = installationLamps(
+      fixtures.filter((f): f is InstallationFixture => f.kind === 'season-installation'),
+      camera.zoom,
+    );
+    graveLamps = season?.candles ? candleLamps(ornaments, camera.zoom) : [];
+    lightFestive();
   };
   /** The palay along the roads: Life off and the past take it away, reduced motion doesn't. */
   const palayState = () =>
@@ -2989,6 +3070,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       ? { amount: fog, point: sky.point, meters: sky.meters, offset: fogOffset() }
       : undefined;
   let activity: Activity = activityLevels(1);
+  /** The same without the rain, which keeps some of a season's visitors at home. */
+  let fairActivity = activity;
   /** The sun the map's shadows fall from (none at night). */
   let sun: Sun | null = null;
   /** Where it is, day or night. */
@@ -3016,6 +3099,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let turning: { from: YearNow; to: YearNow; at: number } | undefined;
   /** The same for the street works, in days ahead of today. */
   let leap = { from: 0, to: 0, at: -Infinity };
+  /** The day they count from: the real one, as no season moves them, or that of the event that is played. */
+  let worksDay = cityDay;
   let natureSet = false;
   /** Show the year so; `arrived` where it stays, and is not on its way. */
   const showNature = (next: YearNow, arrived: boolean) => {
@@ -3105,7 +3190,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The event last started with `playProcession`, until stopped (its run may still be pending). */
   let played: string | undefined;
   const updateSeason = () => {
-    const next = resolveCurrentSeason();
+    const next = resolveCurrentSeason(eventRun().run);
     if (next === season) return;
     clearTaps();
     carnivalBoosts = undefined;
@@ -3115,14 +3200,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     lifeHover.clear();
     power?.end();
     season = next;
-    // A replay belongs to its season: showing another season ends it.
-    const run = lifeView()?.procession;
-    const replayed = processions.find((p) => p.id === (run && !run.live ? run.id : played));
-    if (replayed?.season && replayed.season !== season?.id) {
-      played = undefined;
-      host.stop();
-      reportProcession();
-    }
     source.setFireworksActive(!!season?.fireworks && camera.zoom < FIREWORKS.hideZoom);
     seasonSnapshot = seasonState();
     host.invalidateFrame();
@@ -3131,7 +3208,24 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     cellsFor = null;
     emit('seasonchange', seasonSnapshot);
   };
+  /** A replay belongs to its season, and shows it: whoever picks another one ends it. */
+  const endOtherReplay = () => {
+    const run = lifeView()?.procession;
+    const replayed = processions.find((p) => p.id === (run && !run.live ? run.id : played));
+    if (!replayed?.season || replayed.season === resolveCurrentSeason()?.id) return;
+    played = undefined;
+    host.stop();
+    reportProcession();
+  };
   let liveOccurrence: string | undefined;
+  /** What the clock of the day on the map shows, for what goes by the day and the hour of it. */
+  const cityClock = () => ({
+    minutes: cityMinutes,
+    month: cityMonth,
+    day: new Date(folkloreDate.epochDay * 86_400_000).getUTCDate(),
+  });
+  /** The night homes stay up for, if this is one. */
+  const vigilNow = () => vigilOf(season?.vigils, cityClock(), emojiDate.preview);
   let windowShare = windowShareUniform(windowShares(0, options.cityLife));
   let windowsDrawn = windowShare;
   let windowSpell = 0;
@@ -3180,11 +3274,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     else livePause.reset();
     host.setLive(live?.id, live?.progress, occurrence);
     // The moment the map shows: now, or today at the fixed time in the city. What the clock says now
-    // is nothing to another year: that has its day, and a story the day or the night it was.
-    const playedTime = lifeActive() ? lifeView()?.procession?.time : undefined;
+    // is nothing to another year: that has its day, and a story the day or the night it was. A season
+    // that is picked has its best day, but for what goes on just now, and an event that plays again its own.
+    const real = cityTime(now(), zone);
+    const playedTime = eventRun().run?.time;
     const told = playbill.story;
+    const pickedDay =
+      season && season.id === life.season && !told && !live
+        ? seasonMoment(season, real.day)
+        : undefined;
+    const daysAway = pickedDay === undefined ? 0 : pickedDay - real.day;
+    const sunDay = atCityMinutes(now(), zone, real.minutes, daysAway);
     const goldenAt = (altitude: number) =>
-      goldenMinutes(golden!, altitude, now(), zone, camera.lng, camera.lat);
+      goldenMinutes(golden!, altitude, sunDay, zone, camera.lng, camera.lat);
     const hour = golden
       ? goldenAt(GOLDEN[golden][1])
       : typeof life.time === 'number'
@@ -3194,19 +3296,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           : undefined;
     const moment = playedTime
       ? new Date(playedTime.instantMs)
-      : hour === undefined
+      : hour === undefined && !daysAway
         ? now()
-        : atCityMinutes(now(), zone, hour);
+        : atCityMinutes(now(), zone, hour ?? real.minutes, daysAway);
+    const local = cityTime(moment, zone);
     // Only the sun moves as it plays: people, shops and the sky have the hour that it comes to.
     const position = solarPosition(
       plays && !playedTime
-        ? atCityMinutes(now(), zone, goldenAt(goldenAltitude(golden, sunPlayed)))
+        ? atCityMinutes(now(), zone, goldenAt(goldenAltitude(golden, sunPlayed)), daysAway)
         : moment,
       camera.lng,
       camera.lat,
     );
     const next = daylightAt(position.altitude);
-    cityMonth = cityTime(now(), zone).month;
+    cityMonth = local.month;
+    realMonth = real.month;
     // An event that is played has a day of its own.
     weatherMonth = playedTime ? cityMonth : (life.month ?? cityMonth);
     const storm = storming();
@@ -3247,21 +3351,24 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const nextMoon =
       (told || inPast() ? TOLD_MOON : moonlight(moment, camera.lng, camera.lat)) *
       moonThrough(nextCover);
-    const local = cityTime(moment, zone);
-    const real = cityTime(now(), zone);
-    // The day of what grows: today, or in the middle of the month that is asked for.
+    // The day of what grows: the event's, or today, or in the middle of the month that is asked for.
     const shownDay = life.month ? { month: life.month, day: 15 } : cropPreview;
+    const { year: growingYear } = playedTime ? local : real;
     const growing =
-      ((shownDay && dateOccurrence(real.year, shownDay)) ?? real.day) - epochDay(real.year, 1, 1);
-    cropCalendar = { crops: options.climate?.crops, year: real.year, dayOfYear: growing };
-    crop = cropStageAt(cropCalendar.crops, real.year, growing);
-    const grown = yearAt(options.climate, real.year, growing);
+      (playedTime ? local.day : ((shownDay && dateOccurrence(real.year, shownDay)) ?? real.day)) -
+      epochDay(growingYear, 1, 1);
+    cropCalendar = { crops: options.climate?.crops, year: growingYear, dayOfYear: growing };
+    crop = cropStageAt(cropCalendar.crops, growingYear, growing);
+    const grown = yearAt(options.climate, growingYear, growing);
     const rush = rainOverMountain(stormSince, !!told);
     monthRiver = riverWhile(grown.river, eventRun().route?.kind, !!told);
     // As high in the dry months as in the wet ones: it has further to go then.
     const river = monthRiver + (RAIN_LEVEL - monthRiver) * rush;
     // An event that is played again has a day of its own, and its street works are of that.
-    const ahead = life.month && !playedTime ? daysAhead(life.month, cityMonth) : 0;
+    // A season's day that has just gone by is no year ahead.
+    const over = daysAway < 0 && life.month === local.month;
+    const ahead = life.month && !playedTime && !over ? daysAhead(life.month, real.month) : 0;
+    worksDay = playedTime ? local.day : real.day;
     if (ahead !== leap.to) {
       const flies = natureSet && !reducedMotion && !playedTime;
       leap = { from: daysOn(at), to: ahead, at: flies ? at : -Infinity };
@@ -3279,20 +3386,24 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     }
     folkloreDate = {
       epochDay: local.day,
-      ...(life.season !== 'auto' && options.cityLife?.seasons?.some((s) => s.id === life.season)
+      ...(life.season !== 'auto' &&
+      options.cityLife?.seasons?.some((s) => s.id === life.season) &&
+      (!playedTime || season?.id === life.season)
         ? { preview: life.season }
         : {}),
     };
     const automatic = resolveSeason(options.cityLife?.seasons, 'auto', real.year, real.day);
     emojiDate = {
-      epochDay: real.day,
-      weekday: real.weekday,
+      epochDay: local.day,
+      weekday: local.weekday,
       ...(weatherMonth !== cityMonth && { month: weatherMonth }),
+      // Its clock stands still at the best hour, so it is looked at, not lived: also on its own days.
       preview:
         !!season &&
         life.season !== 'auto' &&
         life.season === season.id &&
-        season.id !== automatic?.id,
+        (season.id !== automatic?.id ||
+          (pickedDay !== undefined && hour !== undefined && !playedTime)),
     };
     emojiSunAltitude = position.altitude;
     cityMinutes = local.minutes;
@@ -3322,7 +3433,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     );
     // Shadows follow the sun while it is up.
     const nextSun = position.altitude > 0 ? position : null;
-    const moved = activityChanged(nextActivity, activity);
+    const moved = activityChanged(nextActivity, fairActivity);
     const mistNow = (band?: typeof FOG) =>
       (1 - gathered) *
       morningMist(
@@ -3350,7 +3461,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       drawDirty = true;
     }
     // Always the latest too, so that no two windows on the screen need to go dark at once.
-    windowShare = windowShareUniform(windowShares(local.minutes, options.cityLife));
+    windowShare = windowShareUniform(windowShares(local.minutes, options.cityLife, vigilNow()));
     if (windowShare.some((share, i) => Math.abs(share - windowsDrawn[i]!) > 0.001)) {
       windowsDrawn = windowShare;
       drawDirty = true;
@@ -3386,7 +3497,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (nightCame() !== dark) emit('darkchange', !dark);
       moon = nextMoon;
       cover = nextCover;
-      activity = nextActivity;
+      fairActivity = nextActivity;
+      activity = rainedOn(fairActivity, soaking);
       sun = nextSun;
       sunAt = position;
       drawDirty = true;
@@ -3658,6 +3770,70 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       },
       () => {},
     );
+  };
+  /** What today's events and seasons show besides (festive.ts), fetched with the first of them. */
+  let festive: Festive | undefined;
+  let festiveAsked = false;
+  const loadFestive = () => {
+    if (festiveAsked) return;
+    festiveAsked = true;
+    void import('./festive').then(
+      (module) => {
+        festive = new module.Festive();
+        drawDirty = true;
+      },
+      // Then an event goes on without its crowd, with whom the simulation has in it.
+      () => {},
+    );
+  };
+  /** Tells it of this frame, or that there is nothing to celebrate. */
+  const stepFestive = (wind: WindNow) => {
+    const { run, route } = eventRun();
+    if (!lifeActive() || inPast() || playbill.story || !(season || route)) {
+      festive?.update(undefined);
+      return;
+    }
+    loadFestive();
+    festive?.update({
+      time: lifePause.time,
+      zoom: camera.zoom,
+      bounds: viewBounds(),
+      night: 1 - daylight,
+      ...cityClock(),
+      date: folkloreDate.epochDay,
+      preview: emojiDate.preview,
+      wind,
+      weather: { rain: wetness?.rain ?? currentRain(), wet: wetness?.wet ?? 0, storm: storming() },
+      season,
+      event: run && route && { route, progress: run.progress, replay: !run.live },
+      agents: lifeAgents,
+      crowd: targets && lifeRaster(targets)?.crowd,
+      fixtures: shownFixtures(),
+      tiles: lifeInputs,
+      homes: fireworkSites,
+      dark: isDark,
+    });
+  };
+  /**
+   * How many of a season's fireworks go off by themselves: as many as the hour has, if it is a night
+   * with hours, and the weather leaves. The stage draws that night's own (festive/new-year), and then
+   * none of these do.
+   */
+  const shellShare = () => {
+    const revels = season?.revels;
+    const left = festive?.fireworks ?? 1;
+    if (!revels) return left;
+    if (festive?.busy && !reducedMotion) return 0;
+    return left * (emojiDate.preview ? 1 : revelsAt(revels, cityClock()));
+  };
+  /** Whether a click is on something of theirs; then it is told of. */
+  const tapFestive = (click: FestiveClick) => {
+    const of = festive?.tap(click);
+    if (!of) return undefined;
+    const [lng, lat] = click.at;
+    drawDirty = true;
+    emit('interact', { kind: 'festive', of, lng, lat });
+    return of;
   };
   /** The scene at this frame, once it can be drawn: only then its time runs, and only in view. */
   const sceneNow = (now: number) =>
@@ -4449,6 +4625,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
       const drying = Math.max(0, now - wetAt) / 1000;
       wetness = stepWet(drying, wind);
+      soak();
       wetAt = now;
       stepWaters(drying);
       stepSights(now, drying, wind);
@@ -4526,6 +4703,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const lifeStart = performance.now();
       timed('lifePass', () => drawLife(now, wind));
       lifeMs = smooth(lifeMs, performance.now() - lifeStart);
+      stepFestive(wind);
       if (fresh) timed('lights', () => drawLights(cellsDrawn));
       const weather: Weather = {
         rain: wetness.rain,
@@ -4780,6 +4958,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 viewport: glow.bloom.sparkViewport(glow.target, whole, grid),
                 rows: glow.target.rows,
               },
+              shellShare(),
             );
             requestedFireworks = undefined;
             if (glow)
@@ -4814,6 +4993,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             placement: placement,
             layers: layersShown()!,
             agents: agentsShown(),
+            // Known before anything is drawn: whoever is left out has no shadow either.
+            staged: festive?.draws,
             followed: ride?.find(lifeAgents)?.agent,
             puffs:
               lifeActive() && !playing?.of.quiet
@@ -4835,13 +5016,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             waterLit: watered()?.lit({ view: v, weather, focused: isFocused(focus) }),
             light: flashlight?.beam,
             carried,
-            fixtures: shownFixtures(),
+            // Without those the festive stage has livelier ones of.
+            fixtures: festive?.others(shownFixtures()) ?? shownFixtures(),
             clock: {
               at: drawnLife?.signalClock ?? 0,
               runs: !!drawnLife && lifeActive(),
               offsets: drawnLife?.signalOffsets,
             },
             cut: !!currentOutage(),
+            decked: festive?.decks,
             beams: knobs.beams,
             blackout: currentOutage()?.fault ? true : stormy || shower ? false : undefined,
             unpowered: isDark,
@@ -4855,7 +5038,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             moon,
             awake:
               fresh && !isFocused(focus)
-                ? drawings.awakeRoofs(daylight, cityMinutes, options.cityLife)
+                ? drawings.awakeRoofs(daylight, cityMinutes, options.cityLife, vigilNow())
                 : undefined,
             homes: tellHomes(now),
             glow: {
@@ -4917,6 +5100,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             }),
             drawMoving: (at) => {
               const all = drawings!.leaning(programs!, { ...drawn, ...at });
+              festive?.draw(gl, programs!, targets!, all);
               mountain?.drawUnder(gl, programs!, targets!, all, now);
               drawings!.drawMoving(gl, programs!, targets!, all);
               drawings!.tellSplashes(lifeAgents, now, {
@@ -5074,6 +5258,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     reportCues('speech', performance.now());
     reportCues('emoji', performance.now());
     reportTouchMoods();
+    reportFestiveBubbles(performance.now());
     profiler?.end();
   };
   raf = requestAnimationFrame(frame);
@@ -5498,6 +5683,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   ): boolean => {
     if (!touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return false;
     readTapped(tap.at, target, (ground, feature) => {
+      // A lamp's own switch is at its head; what the season has hung beside that answers for itself.
+      if (lamp && standing() && tapFestive({ at: tap.at, lamp: true })) return;
       if (lampAnswers(lamp, feature) || !standing()) return;
       const at = performance.now();
       // A crown hides whatever is under it, and is what was clicked.
@@ -5513,6 +5700,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const [lng, lat] = tap.at;
       // On a farm the water ripples and whoever is out waves, all by themselves (fields/).
       const field = ground?.kind === 'grass' ? fields?.under(tap.at) : undefined;
+      if (!field && tapFestive({ at: tap.at, ground: ground?.kind, feature })) return;
       if (field && field !== 'crop') {
         const wet = field === 'water';
         if (wet) emit('interact', { kind: 'water', lng, lat });
@@ -5644,7 +5832,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const geometry = speechGeometry;
       const capturedCamera = camera;
       const shown = shownFrame();
-      const carnival = placement && tapCarnivalFixture(fixtures, [at[0], at[1]], placement.toCell);
+      // In a storm its rides stand still, and none of them is told to go faster.
+      const carnival =
+        placement && !storming() && tapCarnivalFixture(fixtures, [at[0], at[1]], placement.toCell);
       const candle = placement && tapCandleFixture(fixtures, [at[0], at[1]], placement.toCell);
       const light = eligible ? signalAt(point, pointerType) : undefined;
       const lamp = light ? undefined : lampAt(point, pointerType);
@@ -5711,8 +5901,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           const agent = who === undefined ? undefined : agents[who];
           const id = agent && pokedAs(agent);
           poked = id === undefined ? undefined : { id, point, at };
+          const of =
+            agent || placed
+              ? tapFestive({
+                  at: tap.at,
+                  agent,
+                  crowd: !!tap.crowd,
+                  placed: tap.candle ? 'candle' : tap.carnival ? 'carnival' : undefined,
+                })
+              : undefined;
           if (!agent) {
             const lit = tap.crowd || tap.folklore ? undefined : light;
+            // A ride that stands still in the rain only rocks: it is not told to go faster.
+            if (!lit && (of === 'ride-rocks' || of === 'canvas')) return;
             // What is drawn there says whether it is the light's.
             const open = { ...tap, signal: undefined };
             if ((placed && !lit) || !tapGround(open, target, standing, lamp, lit, seen))
@@ -5909,6 +6110,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               metersPerCssPx(camera) * characterWidth(camera.zoom),
             )
           : [],
+      festive: festive?.sounds ?? [],
       places: [
         ...fixturePlaces(shownFixtures()),
         ...folklorePacket.sprites
@@ -5959,11 +6161,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         power?.end();
       }
       const wasEnabled = life.enabled;
+      const repicked = next.season !== life.season;
       life = next;
       if (!life.enabled) endRide();
       if (!wasEnabled && life.enabled) host.start();
       if (!life.enabled) cancelHostTurn();
       settleEveryday();
+      if (repicked) endOtherReplay();
       updateSeason();
       lifePause.tick(performance.now(), lifeRunning());
       speech.clear();

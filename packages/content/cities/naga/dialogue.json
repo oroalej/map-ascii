@@ -29833,7 +29833,8 @@
         }
       ],
       "conditions": {
-        "occasions": ["procession", "fluvial"]
+        "occasions": ["procession", "fluvial"],
+        "festive": ["fiesta"]
       },
       "delivery": "utterance",
       "speakers": [0]
@@ -29871,6 +29872,20 @@
           "fil": "Nandiyan na si Ina!"
         }
       ],
+      "also": [
+        [
+          {
+            "bcl": "Yaon na! Si Ina!",
+            "en": "There she is! It's Ina!",
+            "fil": "Nandiyan na! Si Ina!"
+          },
+          {
+            "bcl": "Hilinga, si Ina!",
+            "en": "Look, it's Ina!",
+            "fil": "Tingnan mo, si Ina!"
+          }
+        ]
+      ],
       "sources": [
         {
           "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
@@ -29899,6 +29914,20 @@
           "fil": "Nandiyan na ang parada!"
         }
       ],
+      "also": [
+        [
+          {
+            "bcl": "Hilinga, an parada!",
+            "en": "Look, the parade!",
+            "fil": "Tingnan mo, ang parada!"
+          },
+          {
+            "bcl": "Parada na!",
+            "en": "It's parade time!",
+            "fil": "Parada na!"
+          }
+        ]
+      ],
       "sources": [
         {
           "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
@@ -29921,6 +29950,20 @@
           "en": "What a lovely band!",
           "fil": "Ang ganda ng banda!"
         }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kagayon kan banda!",
+            "en": "How lovely the band is!",
+            "fil": "Ang ganda ng banda!"
+          },
+          {
+            "bcl": "Hilinga an banda!",
+            "en": "Look at the band!",
+            "fil": "Tingnan mo ang banda!"
+          }
+        ]
       ],
       "sources": [
         {
@@ -29950,6 +29993,1113 @@
           "title": "Daily Tribune: 2026 Traslación",
           "url": "https://tribune.net.ph/2026/09/11/traslacion-procession-draws-over-800000-devotees-to-naga-city-as-opinions-clash-over-no-liquor-ban-decision",
           "note": "Holy Mass follows the images' arrival. \"Amen\" is the congregation's liturgical response in Bikol, English and Tagalog Masses alike; who says it, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "occasions": ["mass"],
+        "festive": ["undas"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-pugay-kamay",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Pugay 'may!",
+          "en": "Hand salute!",
+          "fil": "Pugay 'may!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "CAT Master List of Commands (Citizen Army Training)",
+          "url": "https://www.slideshare.net/slideshow/cat-master-list-of-commands/9811027",
+          "note": "\"Pugay 'may\" is the Filipino drill command for a hand salute, used all over the country, so it is the same in every language here but English. An officer of a contingent calls it in the simulation."
+        }
+      ],
+      "conditions": {
+        "festive": ["salute"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-yaon-mga-estudyante",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Yaon na an mga estudyante!",
+          "en": "Here come the students!",
+          "fil": "Nandiyan na ang mga estudyante!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hilinga an mga estudyante!",
+            "en": "Look at the students!",
+            "fil": "Tingnan mo ang mga estudyante!"
+          },
+          {
+            "bcl": "Dios mabalos, mga estudyante!",
+            "en": "Thank you, students!",
+            "fil": "Salamat, mga estudyante!"
+          },
+          {
+            "bcl": "Salamat, mga estudyante!",
+            "en": "Thanks, students!",
+            "fil": "Salamat, mga estudyante!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: yaon (there is, here comes), an mga (the, more than one); estudyante is the Spanish loan that Filipino has too, not looked up in a Bikol source. An original line composed for the simulation from this vocabulary; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Useful phrases in Bikol — Omniglot",
+          "url": "https://omniglot.com/language/phrases/bikol.htm",
+          "note": "\"Dios mabalos\" is one of the listed ways to say thank you. Said to the school contingents that march; composed and simulated."
+        }
+      ],
+      "conditions": {
+        "occasions": ["parade"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-magayon-bandera",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Magayon an mga bandera!",
+          "en": "What lovely flags!",
+          "fil": "Ang ganda ng mga bandila!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kagayon kan mga bandera!",
+            "en": "How lovely the flags are!",
+            "fil": "Ang ganda ng mga bandila!"
+          },
+          {
+            "bcl": "Kadakul na bandera!",
+            "en": "So many flags!",
+            "fil": "Ang daming bandila!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: magayon (beautiful), an mga (the, more than one); bandera is the Spanish loan for a flag. An original line composed for the simulation from this vocabulary; who says it, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "occasions": ["parade"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "river-candle-for-you",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Para saimo, Ina.",
+          "en": "For you, Ina.",
+          "fil": "Para sa iyo, Ina."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Ini an kandila ko, Ina.",
+            "en": "This is my candle, Ina.",
+            "fil": "Ito ang kandila ko, Ina."
+          },
+          {
+            "bcl": "Sarong kandila para ki Ina.",
+            "en": "One candle for Ina.",
+            "fil": "Isang kandila para kay Ina."
+          },
+          {
+            "bcl": "Salamat, Ina.",
+            "en": "Thank you, Ina.",
+            "fil": "Salamat, Ina."
+          },
+          {
+            "bcl": "Dios mabalos, Ina.",
+            "en": "Thank you, Ina.",
+            "fil": "Maraming salamat, Ina."
+          },
+          {
+            "bcl": "Ina, salamat sa gabos.",
+            "en": "Ina, thank you for everything.",
+            "fil": "Ina, salamat sa lahat."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "saimo (to you, for you). A short original line, composed and simulated. salamat (thanks). A short original line, composed and simulated."
+        },
+        {
+          "title": "Inquirer: Naga River comes alive with faith of Bicol folk (2012)",
+          "url": "https://newsinfo.inquirer.net/271814/naga-river-comes-alive-with-faith-of-bicol-folk",
+          "note": "On the riverbanks thousands light candles, wave white handkerchiefs and shout \"Viva La Virgen\" as the pagoda passes. That a candle is set on the water, and who does it, is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["river-candle"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "paddlers-stroke",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Hoy! Hoy!",
+          "en": "Hoy! Hoy!",
+          "fil": "Hoy! Hoy!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hoy! Sige! Hoy!",
+            "en": "Hey! Go! Hey!",
+            "fil": "Hoy! Sige! Hoy!"
+          },
+          {
+            "bcl": "Saro! Duwa! Saro! Duwa!",
+            "en": "One! Two! One! Two!",
+            "fil": "Isa! Dalawa! Isa! Dalawa!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Inquirer: Naga River comes alive with faith of Bicol folk (2012)",
+          "url": "https://newsinfo.inquirer.net/271814/naga-river-comes-alive-with-faith-of-bicol-folk",
+          "note": "Voyadores paddle the boats that bring the pagoda up the river. The call without words that keeps their stroke is composed and simulated, not a quotation of theirs."
+        }
+      ],
+      "conditions": {
+        "festive": ["paddlers"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "paddlers-onward",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Madagos kita!",
+          "en": "We keep going!",
+          "fil": "Tuloy tayo!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige, dagos!",
+            "en": "Go on, onward!",
+            "fil": "Sige, tuloy!"
+          },
+          {
+            "bcl": "Dagos sana!",
+            "en": "Keep going!",
+            "fil": "Tuloy lang!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "madagos (will go on) and kita (we, you too). A short original line, composed and simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["paddlers"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "paddlers-viva",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Viva!",
+          "en": "Viva!",
+          "fil": "Viva!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Cbanga360: Live blogging Peñafrancia fluvial (2010)",
+          "url": "https://cbanga360.net/2010/09/18/live-blogging-penafrancia-fluvial/",
+          "note": "The pagoda has no motor: more than a hundred hand-paddled boats, tied to each other by ropes, pull it."
+        },
+        {
+          "title": "Inquirer: Naga River comes alive with faith of Bicol folk (2012)",
+          "url": "https://newsinfo.inquirer.net/271814/naga-river-comes-alive-with-faith-of-bicol-folk",
+          "note": "On the riverbanks thousands light candles, wave white handkerchiefs and shout \"Viva La Virgen\" as the pagoda passes. That a candle is set on the water, and who does it, is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["paddlers"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "midnight-count",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Tulo! Duwa! Saro!",
+          "en": "Three! Two! One!",
+          "fil": "Tatlo! Dalawa! Isa!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Wikipedia: Central Bikol (numbers)",
+          "url": "https://en.wikipedia.org/wiki/Central_Bikol",
+          "note": "The numbers one to ten in Central Bikol: saro, duwa, tulo. The line is composed and who says it is simulated; no native speaker has reviewed it."
+        }
+      ],
+      "conditions": {
+        "festive": ["midnight"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "new-year-greeting",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maogmang Bagong Taon!",
+          "en": "Happy New Year!",
+          "fil": "Manigong Bagong Taon!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Happy New Year!",
+            "en": "Happy New Year!",
+            "fil": "Happy New Year!"
+          },
+          {
+            "bcl": "Maogmang Bagong Taon saindo gabos!",
+            "en": "Happy New Year, all of you!",
+            "fil": "Maligayang Bagong Taon sa inyong lahat!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Useful phrases in Bikol — Omniglot",
+          "url": "https://omniglot.com/language/phrases/bikol.htm",
+          "note": "Lists \"Maogmang Pasko asin Mauswag na Bagong Taon\" for the season's greeting. The shorter line is composed from it and who says it is simulated; no native speaker has reviewed it."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar, for the form only; the greeting is not quoted from it."
+        }
+      ],
+      "conditions": {
+        "festive": ["midnight", "new-year"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "midnight-meal",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Media noche na! Makakan na kita!",
+          "en": "It's media noche! Let's eat!",
+          "fil": "Media noche na! Kumain na tayo!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Makakan na kita!",
+            "en": "Let's eat now!",
+            "fil": "Kumain na tayo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Inquirer: 10 Filipino traditions to bring luck and prosperity for the New Year",
+          "url": "https://usa.inquirer.net/162935/10-filipino-traditions-to-bring-luck-and-prosperity-for-the-new-year",
+          "note": "Families eat together at midnight on New Year's Eve, with round fruits on the table. The line is composed and who says it is simulated; no native speaker has reviewed it."
+        }
+      ],
+      "conditions": {
+        "festive": ["midnight"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "new-year-horns",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Torotooot! Torotooot!",
+          "en": "Toot! Toot!",
+          "fil": "Torotooot! Torotooot!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Torotot! Toroto-toot!",
+            "en": "Toot! Toroto-toot!",
+            "fil": "Torotot! Toroto-toot!"
+          },
+          {
+            "bcl": "Toot! Toot! Torotooot!",
+            "en": "Toot! Toot! Torotooot!",
+            "fil": "Toot! Toot! Torotooot!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Inquirer: 10 Filipino traditions to bring luck and prosperity for the New Year",
+          "url": "https://usa.inquirer.net/162935/10-filipino-traditions-to-bring-luck-and-prosperity-for-the-new-year",
+          "note": "Noise is made at New Year with torotot (paper horns), pots and pans. The call imitates the horn. The line is composed and who says it is simulated; no native speaker has reviewed it."
+        }
+      ],
+      "conditions": {
+        "festive": ["new-year"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "new-year-rockets",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Hilinga an kwitis!",
+          "en": "Look at the rockets!",
+          "fil": "Tingnan mo ang mga kwitis!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kwitis! Hilinga!",
+            "en": "A rocket! Look!",
+            "fil": "Kwitis! Tingnan mo!"
+          },
+          {
+            "bcl": "Saro pang kwitis!",
+            "en": "One more rocket!",
+            "fil": "Isa pang kwitis!"
+          },
+          {
+            "bcl": "Magayon an langit!",
+            "en": "The sky is beautiful!",
+            "fil": "Ang ganda ng langit!"
+          },
+          {
+            "bcl": "Kagayon kan langit!",
+            "en": "How lovely the sky is!",
+            "fil": "Ang ganda ng langit!"
+          },
+          {
+            "bcl": "Hilinga an langit!",
+            "en": "Look at the sky!",
+            "fil": "Tingnan mo ang langit!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Philstar: List of legal firecrackers, pyrotechnic devices (2018)",
+          "url": "https://www.philstar.com/headlines/2018/12/24/1879611/list-legal-firecrackers-pyrotechnic-devices",
+          "note": "Kwitis, a small rocket, is among the devices that may be sold."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar, for the form only, which is that of this pack's earlier lines (hilinga an …, look at the …). The line is composed and who says it is simulated; no native speaker has reviewed it. Naga/Legazpi vocabulary: magayon (beautiful), an (topic marker). Langit is the sky. The line is composed and who says it is simulated; no native speaker has reviewed it."
+        }
+      ],
+      "conditions": {
+        "festive": ["new-year"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-fiesta-maogma",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maogmang fiesta!",
+          "en": "Happy fiesta!",
+          "fil": "Maligayang pista!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Happy fiesta!",
+            "en": "Happy fiesta!",
+            "fil": "Happy fiesta!"
+          },
+          {
+            "bcl": "Maogmang fiesta saindo gabos!",
+            "en": "Happy fiesta, all of you!",
+            "fil": "Maligayang pista sa inyong lahat!"
+          },
+          {
+            "bcl": "Maogma an Naga ngunyan!",
+            "en": "Naga is happy today!",
+            "fil": "Masaya ang Naga ngayon!"
+          },
+          {
+            "bcl": "Fiesta na!",
+            "en": "It's fiesta!",
+            "fil": "Pista na!"
+          },
+          {
+            "bcl": "Kadakul na tawo ngunyan!",
+            "en": "So many people today!",
+            "fil": "Ang daming tao ngayon!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Philippine Star: Naga City, the Heart of Bicol: 'An Maogmang Lugar' (2010)",
+          "url": "https://www.philstar.com/sunday-life/2010/04/25/569060/naga-city-heart-bicol-an-maogmang-lugar",
+          "note": "The city's own slogan, An Maogmang Lugar (the happy place), gives the word and its local spelling. The line is composed; who says it, and when, is simulated."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "an (topic marker) and ngunyan (now). A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        }
+      ],
+      "conditions": {
+        "festive": ["fiesta"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-fiesta-banderitas",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Hilinga an mga banderitas!",
+          "en": "Look at all the flags!",
+          "fil": "Tingnan mo ang mga banderitas!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kagayon kan mga banderitas!",
+            "en": "How lovely the bunting is!",
+            "fil": "Ang ganda ng mga banderitas!"
+          },
+          {
+            "bcl": "Magayon! Saro pa!",
+            "en": "Beautiful! One more!",
+            "fil": "Ang ganda! Isa pa!"
+          },
+          {
+            "bcl": "Kagayon! Saro pa!",
+            "en": "So beautiful! One more!",
+            "fil": "Ang ganda! Isa pa!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "hilinga (look at it), an mga (the, of several). Banderitas are the small flags hung over streets for a fiesta. A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending. magayon (beautiful), saro pa (one more). A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        }
+      ],
+      "conditions": {
+        "festive": ["fiesta"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-carnival-saro-pa",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Saro pa! Saro pa!",
+          "en": "Again! Again!",
+          "fil": "Isa pa! Isa pa!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Saro pa! Sige na!",
+            "en": "Again! Come on!",
+            "fil": "Isa pa! Sige na!"
+          },
+          {
+            "bcl": "Giraray! Giraray!",
+            "en": "Again! Again!",
+            "fil": "Ulit! Ulit!"
+          },
+          {
+            "bcl": "Maogma digdi!",
+            "en": "It's fun here!",
+            "fil": "Ang saya dito!"
+          },
+          {
+            "bcl": "Kaogma!",
+            "en": "What fun!",
+            "fil": "Ang saya!"
+          },
+          {
+            "bcl": "Maogma! Saro pa!",
+            "en": "Fun! Once more!",
+            "fil": "Masaya! Isa pa!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "saro pa (one more). A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending. digdi (here). A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        },
+        {
+          "title": "Philippine Star: Naga City, the Heart of Bicol: 'An Maogmang Lugar' (2010)",
+          "url": "https://www.philstar.com/sunday-life/2010/04/25/569060/naga-city-heart-bicol-an-maogmang-lugar",
+          "note": "The city's own slogan, An Maogmang Lugar (the happy place), gives the word and its local spelling. The line is composed; who says it, and when, is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["carnival"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-carnival-hilinga",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Hilinga ako!",
+          "en": "Look at me!",
+          "fil": "Tingnan mo ako!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hoy! Digdi ako!",
+            "en": "Hey! Over here!",
+            "fil": "Hoy! Dito ako!"
+          },
+          {
+            "bcl": "Hilinga! Hilinga!",
+            "en": "Look! Look!",
+            "fil": "Tingnan mo! Tingnan mo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "hilinga (look at it), ako (I). A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        }
+      ],
+      "conditions": {
+        "festive": ["carnival"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-carnival-sakay",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Madya, lunad na kita!",
+          "en": "Come on, let's ride!",
+          "fil": "Halika, sakay na tayo!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Lunad na!",
+            "en": "Hop on!",
+            "fil": "Sakay na!"
+          },
+          {
+            "bcl": "Madya, malunad kita!",
+            "en": "Come, we'll take a ride!",
+            "fil": "Halika, sasakay tayo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "madya (come), kita (we, all of us). lunad (get on, ride) is not looked up in this source. A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        }
+      ],
+      "conditions": {
+        "festive": ["carnival"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-namamasko",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Namamasko po!",
+          "en": "We've come caroling!",
+          "fil": "Namamasko po!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Expat's Guide to Christmas Caroling in the Philippines — Primer (2016)",
+          "url": "https://primer.com.ph/tips-guides/2016/12/17/expats-guide-to-christmas-caroling-in-the-philippines/",
+          "note": "\"Namamasko po!\" is what children call out at the gate. It is Tagalog and used as it is; who calls it, and where, is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["carols"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-babait-ninyo",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Thank you, thank you, ang babait ninyo!",
+          "en": "Thank you, thank you, you are so kind!",
+          "fil": "Thank you, thank you, ang babait ninyo!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dios mabalos! Maogmang Pasko!",
+            "en": "Thank you! Merry Christmas!",
+            "fil": "Salamat po! Maligayang Pasko!"
+          },
+          {
+            "bcl": "Dios mabalos tabi!",
+            "en": "Thank you!",
+            "fil": "Salamat po!"
+          },
+          {
+            "bcl": "Salamat tabi!",
+            "en": "Thank you!",
+            "fil": "Salamat po!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Daily Tribune: Xmas caroling in Phl through the years (2023)",
+          "url": "https://tribune.net.ph/2023/12/23/xmas-caroling-in-phl-through-the-years",
+          "note": "What carolers end with once they have been given something, sung in Tagalog all over the country; who sings it is simulated."
+        },
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Lists \"Dios mábalos\" for thank you; the polite \"tabi\" is common usage, and who says it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["carols"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-maogmang-pasko",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maogmang Pasko!",
+          "en": "Merry Christmas!",
+          "fil": "Maligayang Pasko!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Merry Christmas!",
+            "en": "Merry Christmas!",
+            "fil": "Merry Christmas!"
+          },
+          {
+            "bcl": "Maugmang Pasko!",
+            "en": "Merry Christmas!",
+            "fil": "Maligayang Pasko!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Lists \"Maogmáng Pasko\" for Merry Christmas; written without its accents, as the rest of these lines."
+        }
+      ],
+      "conditions": {
+        "festive": ["carols", "christmas", "noche-buena"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-pasko-bagong-taon",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maogmang Pasko asin Mauswag na Bagong Taon!",
+          "en": "Merry Christmas and a prosperous New Year!",
+          "fil": "Maligayang Pasko at Manigong Bagong Taon!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Lists \"Maogmáng Pasko asin Mauswág na Bâgong Taón\"; written without its accents."
+        }
+      ],
+      "conditions": {
+        "festive": ["christmas"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-magayon-parol",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Magayon an parol!",
+          "en": "What a lovely star lantern!",
+          "fil": "Ang ganda ng parol!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kagayon kan parol!",
+            "en": "How lovely the lantern is!",
+            "fil": "Ang ganda ng parol!"
+          },
+          {
+            "bcl": "Hilinga an mga parol!",
+            "en": "Look at the lanterns!",
+            "fil": "Tingnan mo ang mga parol!"
+          },
+          {
+            "bcl": "Magayon an mga ilaw!",
+            "en": "The lights are lovely!",
+            "fil": "Ang ganda ng mga ilaw!"
+          },
+          {
+            "bcl": "Kagayon kan mga ilaw!",
+            "en": "How lovely the lights are!",
+            "fil": "Ang ganda ng mga ilaw!"
+          },
+          {
+            "bcl": "Kadakul na ilaw!",
+            "en": "So many lights!",
+            "fil": "Ang daming ilaw!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: magayon (beautiful), an (topic marker). Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated. Naga/Legazpi grammar: magayon (beautiful), an mga (plural topic marker). Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["christmas"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-simbang-gabi",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Marhay na aga! Simbang Gabi na.",
+          "en": "Good morning! It's time for the dawn Mass.",
+          "fil": "Magandang umaga! Simbang Gabi na."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Simbang Gabi na!",
+            "en": "It's Simbang Gabi!",
+            "fil": "Simbang Gabi na!"
+          },
+          {
+            "bcl": "Marhay na aga! Masimba kamo?",
+            "en": "Good morning! Going to Mass?",
+            "fil": "Magandang umaga! Magsisimba kayo?"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Lists \"Marhay na aga\" for good morning; Simbang Gabi is what the Masses before dawn are called everywhere. Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["dawn-mass"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-bibingka-mainit",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Bibingka! Mainit pa!",
+          "en": "Rice cakes! Still hot!",
+          "fil": "Bibingka! Mainit pa!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Bibingka! Mainit!",
+            "en": "Bibingka! It's hot!",
+            "fil": "Bibingka! Mainit!"
+          },
+          {
+            "bcl": "Bibingka! Bakal na!",
+            "en": "Bibingka! Buy now!",
+            "fil": "Bibingka! Bili na!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "After the vendors' \"Mainit pa!\" in this catalog; bibingka is sold outside churches at the dawn Masses. Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["dawn-mass"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-noche-buena",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Noche Buena na!",
+          "en": "It's time for the Christmas Eve feast!",
+          "fil": "Noche Buena na!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Noche Buena na! Makakan na kita!",
+            "en": "It's Noche Buena! Let's eat!",
+            "fil": "Noche Buena na! Kumain na tayo!"
+          },
+          {
+            "bcl": "Maogmang Pasko saindo gabos!",
+            "en": "Merry Christmas to you all!",
+            "fil": "Maligayang Pasko sa inyong lahat!"
+          },
+          {
+            "bcl": "Maugmang Pasko saindo gabos!",
+            "en": "Merry Christmas to all of you!",
+            "fil": "Maligayang Pasko sa inyong lahat!"
+          },
+          {
+            "bcl": "Pasko na! Maogmang Pasko!",
+            "en": "It's Christmas! Merry Christmas!",
+            "fil": "Pasko na! Maligayang Pasko!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: na (already, now). Noche Buena is what the feast at midnight is called everywhere. Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated. Naga/Legazpi grammar: saindo (to you, plural), gabos (all). Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        },
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Lists \"Maogmáng Pasko\" for Merry Christmas."
+        }
+      ],
+      "conditions": {
+        "festive": ["noche-buena"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-pastores-a-belen",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Pastores a Belen!",
+          "en": "Shepherds, to Bethlehem!",
+          "fil": "Mga pastol, sa Belen!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Rappler: How Albay village keeps Christmas tradition 'Bulilit Pastores'",
+          "url": "https://www.rappler.com/move-ph/247803-how-albay-village-keeps-christmas-tradition-bulilit-pastores",
+          "note": "\"Pastores-A-Belen\" is the carol that Bicol's pastores dance to; its name is called out here in Spanish, as it is known. Who calls it, and where, is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["pastoras"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-magayon-pastoras",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Magayon an mga pastoras!",
+          "en": "What lovely pastoras!",
+          "fil": "Ang ganda ng mga pastoras!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kagayon kan mga pastoras!",
+            "en": "How lovely the pastoras are!",
+            "fil": "Ang ganda ng mga pastora!"
+          },
+          {
+            "bcl": "Hilinga an mga pastoras!",
+            "en": "Look at the pastoras!",
+            "fil": "Tingnan mo ang mga pastora!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: magayon (beautiful), an mga (plural topic marker). Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        },
+        {
+          "title": "Mambulaoans Worldwide Buzz: Pastores a Belen of old Parang (2012)",
+          "url": "https://mambulaoansworldwidebuzz.blogspot.com/2012/12/feature-pastores-belen-of-old-parang.html",
+          "note": "The dancers and their arches of flowers."
+        }
+      ],
+      "conditions": {
+        "festive": ["pastoras"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-ina-nin-kabikolan",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Ina nin Kabikolan!",
+          "en": "Mother of Bicolandia!",
+          "fil": "Ina ng Kabikolan!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Apo ni Handiong: Praise God, honor Ina, amplify Bikol music (2010)",
+          "url": "https://aponihandiong.blogspot.com/2010/09/priase-god-honor-ina-amplify-bikol.html",
+          "note": "\"Ina nin Kabikolan\", Mother of Bicolandia, is the title of the tercentenary hymn to Our Lady of Peñafrancia. That it is called out in the street, by whom and when, is composed and simulated."
+        }
+      ],
+      "conditions": {
+        "occasions": ["procession"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-kaheraki-kami",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Kagurangnan, kaheraki kami.",
+          "en": "Lord, have mercy.",
+          "fil": "Panginoon, kaawaan mo kami."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Apo ni Handiong: Praise God, honor Ina, amplify Bikol music (2010)",
+          "url": "https://aponihandiong.blogspot.com/2010/09/priase-god-honor-ina-amplify-bikol.html",
+          "note": "\"Kagurangnan, Kaheraki Kami (Lord, Have Mercy)\" is the congregation's response in the Bikol Mass. Who says it, and when, is simulated."
         }
       ],
       "conditions": {
@@ -30603,6 +31753,249 @@
           "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
           "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
           "note": "Entries MAY (there is), ILAW (light, lamp, bulb) and NA (now); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
+    },
+    {
+      "id": "undas-pray-for-you",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Namimibi kami para saimo.",
+          "en": "We are praying for you.",
+          "fil": "Ipinagdarasal ka namin."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Diocese of Libmanan: Sacramental Forms 1 (Bikol liturgical texts)",
+          "url": "https://libmanandiocese.org/wp-content/uploads/2026/05/Sacramental-Forms-1.pdf",
+          "note": "Camarines Sur church Bikol: \"namimibi kami\" (we pray) and \"saimo\" (you, to you). The line is composed for this map, simulated, and not reviewed by a native speaker."
+        }
+      ],
+      "conditions": {
+        "festive": ["undas"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "undas-this-candle",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Ini an kandila para saimo.",
+          "en": "This candle is for you.",
+          "fil": "Para sa iyo ang kandilang ito."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sarong kandila para saimo.",
+            "en": "One candle for you.",
+            "fil": "Isang kandila para sa iyo."
+          },
+          {
+            "bcl": "Salamat sa gabos.",
+            "en": "Thank you for everything.",
+            "fil": "Salamat sa lahat."
+          },
+          {
+            "bcl": "Dios mabalos sa gabos.",
+            "en": "Thank you for everything.",
+            "fil": "Maraming salamat sa lahat."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: \"ini an\" (this is the); \"kandila\" is the common loanword. The line is composed for this map, simulated, and not reviewed by a native speaker."
+        },
+        {
+          "title": "Diocese of Libmanan: Sacramental Forms 1 (Bikol liturgical texts)",
+          "url": "https://libmanandiocese.org/wp-content/uploads/2026/05/Sacramental-Forms-1.pdf",
+          "note": "Camarines Sur church Bikol: \"gabos\" (all); \"salamat\" as elsewhere in this catalog. The line is composed for this map, simulated, and not reviewed by a native speaker."
+        }
+      ],
+      "conditions": {
+        "festive": ["undas"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "rain-begins",
+      "kind": "cheer",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Nag-uuran na!",
+          "en": "It's raining!",
+          "fil": "Umuulan na!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Ay, uran!",
+            "en": "Oh, rain!",
+            "fil": "Ay, ulan!"
+          },
+          {
+            "bcl": "Uran na naman!",
+            "en": "Rain again!",
+            "fil": "Ulan na naman!"
+          },
+          {
+            "bcl": "Basa na kita!",
+            "en": "We're wet!",
+            "fil": "Basa na tayo!"
+          },
+          {
+            "bcl": "Basa na ako!",
+            "en": "I'm wet already!",
+            "fil": "Basa na ako!"
+          },
+          {
+            "bcl": "Hay, basa na gabos!",
+            "en": "Oh, everything is wet!",
+            "fil": "Hay, basa na lahat!"
+          }
+        ]
+      ],
+      "conditions": {
+        "festive": ["rain"]
+      },
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b87b856c-ba67-4eca-a326-7cc77b3cc621",
+          "note": "URÁN: rain, with nag- and a repeated syllable for what goes on now. Composed from attested words, simulated, and not reviewed by a native speaker."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/588542b2-1072-424f-a6c7-f44842fd3f90",
+          "note": "BASÁ': wet. Composed from attested words, simulated, and not reviewed by a native speaker."
+        }
+      ]
+    },
+    {
+      "id": "rain-umbrella",
+      "kind": "cheer",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Payong! Payong!",
+          "en": "Umbrellas!",
+          "fil": "Payong! Payong!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hain an payong?",
+            "en": "Where is the umbrella?",
+            "fil": "Nasaan ang payong?"
+          },
+          {
+            "bcl": "Magsirong kita!",
+            "en": "Let's take shelter!",
+            "fil": "Sumilong tayo!"
+          },
+          {
+            "bcl": "Madya, magsirong kita!",
+            "en": "Come, let's take shelter!",
+            "fil": "Halika, sumilong tayo!"
+          }
+        ]
+      ],
+      "conditions": {
+        "festive": ["rain"]
+      },
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
+          "note": "PÁYONG: an umbrella. Composed from attested words, simulated, and not reviewed by a native speaker."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/059b63d8-9669-4b9f-a3c7-73fd7cec8f83",
+          "note": "SÍRONG, MAG-: to take shelter, as from sun or rain; kita is all of us. Composed from attested words, simulated, and not reviewed by a native speaker."
+        }
+      ]
+    },
+    {
+      "id": "rain-onward",
+      "kind": "cheer",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Dagos sana, dawa nag-uuran!",
+          "en": "Go on, even in the rain!",
+          "fil": "Tuloy lang, kahit umuulan!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige sana, uran sana ini!",
+            "en": "Go on, it's only rain!",
+            "fil": "Sige lang, ulan lang ito!"
+          }
+        ]
+      ],
+      "conditions": {
+        "festive": ["rain"]
+      },
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DÁGOS: carry on; DÁWA: even if. Composed from attested words, simulated, and not reviewed by a native speaker."
+        }
+      ]
+    },
+    {
+      "id": "gale-wind",
+      "kind": "cheer",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Makusog an duros!",
+          "en": "The wind is strong!",
+          "fil": "Malakas ang hangin!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kakusog kan duros!",
+            "en": "How strong the wind is!",
+            "fil": "Ang lakas ng hangin!"
+          },
+          {
+            "bcl": "Ay, an duros!",
+            "en": "Oh, the wind!",
+            "fil": "Ay, ang hangin!"
+          }
+        ]
+      ],
+      "conditions": {
+        "festive": ["gale"]
+      },
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DÚROS: wind; KUSÓG, MA-: strong. Composed from attested words, simulated, and not reviewed by a native speaker."
         }
       ]
     },

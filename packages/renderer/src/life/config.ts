@@ -1546,6 +1546,14 @@ export function activityLevels(
   };
 }
 
+/** How many of those who visit the graves stay at home in the rain (festive/undas/hours.ts). */
+const SOAKED = 0.35;
+/** The same hour while it rains, 0-1. Whoever goes to church goes, and has an umbrella. */
+export const rainedOn = (levels: Activity, rain: number): Activity =>
+  rain && levels.season?.visitors
+    ? { ...levels, season: { ...levels.season, visitors: levels.season.visitors * (1 - SOAKED * rain) } } // prettier-ignore
+    : levels;
+
 /** Whether two activities differ by more than `epsilon` for any kind or place. */
 export function activityChanged(a: Activity, b: Activity, epsilon = 0.001): boolean {
   const kinds: readonly AgentKind[] = ['vehicle', 'person', 'boat', 'bird', 'train', 'dog', 'cat'];

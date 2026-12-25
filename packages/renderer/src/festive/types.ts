@@ -1,0 +1,136 @@
+/** What the parts of today's events and seasons share (festive.ts): each has a file or folder of its own here. */
+import type { ProcessionRoute, RuntimeSeasonConfig } from '@atlas/shared';
+import type { StreetFixture } from '../life/fixtures';
+import type { LngLatBounds } from '../life/procession';
+import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { ThrongPayload } from '../life/throng';
+import type { WindNow } from '../life/wind';
+import type { FireworkSiteSampler } from '../fireworks-sites';
+import type { FeatureInfo } from '../raster/geometry';
+import type { Stage } from '../scenes/stage';
+import type { GroundKind } from '../touch/ground';
+import type { FestiveBubble } from './bubbles';
+import type { ChristmasSeen, ChristmasSound, ChristmasTap } from './christmas';
+import type { FiestaSeen, FiestaSound, FiestaTap } from './fiesta';
+import type { NewYearSeen, NewYearSound, NewYearTap } from './new-year';
+import type { ParadeSeen, ParadeSound, ParadeTap } from './parade';
+import type { RiverSeen, RiverSound, RiverTap } from './river';
+import type { StreetSeen, StreetSound, StreetTap } from './street';
+import type { UndasSeen, UndasSound, UndasTap } from './undas';
+import type { FestiveWeather, WeatherSeen, WeatherSound } from './weather';
+
+export type LngLat = readonly [lng: number, lat: number];
+
+/** What is heard of them (`Surroundings.festive`). */
+export type FestiveSoundKind =
+  | ChristmasSound
+  | FiestaSound
+  | NewYearSound
+  | ParadeSound
+  | RiverSound
+  | StreetSound
+  | UndasSound
+  | WeatherSound;
+/** What a click on them did (`Interaction`). */
+export type FestiveTapKind =
+  ChristmasTap | FiestaTap | NewYearTap | ParadeTap | RiverTap | StreetTap | UndasTap;
+/** What the legend lists of them (in-view.ts `Seen`). */
+export type FestiveSeen =
+  | ChristmasSeen
+  | FiestaSeen
+  | NewYearSeen
+  | ParadeSeen
+  | RiverSeen
+  | StreetSeen
+  | UndasSeen
+  | WeatherSeen;
+
+/** Something to hear, and where. */
+export type FestiveSound = {
+  of: FestiveSoundKind;
+  lng: number;
+  lat: number;
+  /** How much of it there is, 0-1; all of it if not told. */
+  level?: number;
+  /** It happens once: it is heard once for each `id`, if it is no older than a moment, s. */
+  id?: number;
+  age?: number;
+};
+
+/** The event under way: its route, how far it has got, 0-1, and whether it is a time-lapse. */
+export type FestiveEvent = { route: ProcessionRoute; progress: number; replay: boolean };
+
+export type FestiveFrame = {
+  /** Seconds, which run only while Life does. */
+  time: number;
+  zoom: number;
+  bounds: LngLatBounds;
+  /** 0 by day, 1 in the dark. */
+  night: number;
+  /** What the city's clock shows: minutes past midnight, the month 1-12 and the day of it. */
+  minutes: number;
+  month: number;
+  day: number;
+  /** The same day, counted from 1970-01-01. */
+  date: number;
+  /** The visitor picked the season, which is not that of the day. */
+  preview: boolean;
+  wind: WindNow;
+  weather: FestiveWeather;
+  season?: RuntimeSeasonConfig | undefined;
+  event?: FestiveEvent | undefined;
+  /** Everybody the simulation has out, an event's people (`event`) among them. */
+  agents: readonly VisibleAgent[];
+  /** An event's crowd, whom nobody simulates. */
+  crowd?: ThrongPayload | undefined;
+  /** What stands in the streets, and what the season has hung up and set out. */
+  fixtures: readonly StreetFixture[];
+  /** The tiles in view, with their streets, places and graves. */
+  tiles: readonly LifeTile[];
+  /** Homes by where they are (fireworks-sites.ts), in a season with fireworks. */
+  homes?: FireworkSiteSampler | undefined;
+  /** Whether the power is out at a place. */
+  dark: (at: LngLat) => boolean;
+};
+
+/** A click: where on the ground, and on whom or what. */
+export type FestiveClick = {
+  at: LngLat;
+  /** Somebody of the simulation. */
+  agent?: VisibleAgent | undefined;
+  /** Somebody of an event's crowd. */
+  crowd?: boolean;
+  /** A season's candle or carnival ride, which the simulation answers too. */
+  placed?: 'candle' | 'carnival' | undefined;
+  /** What is there, once nobody is. */
+  ground?: GroundKind | undefined;
+  /** It is on a streetlight too, which goes on or off if nothing of theirs answers. */
+  lamp?: boolean;
+  feature?: FeatureInfo | null | undefined;
+};
+
+/** One part of the city's events and seasons, with whatever it keeps between frames. */
+export interface Festivity {
+  /** It hangs the season's bunting and turns its rides, so the map's own drawings of them stay away. */
+  decks?: true;
+  /** Whether it is on, and near enough to see any of it; asked each frame, before `draw`. */
+  on(frame: FestiveFrame): boolean;
+  /** Puts its characters and light on the stage, about `FESTIVE.rate` times a second. */
+  draw(stage: Stage, frame: FestiveFrame): void;
+  /** Whether it draws somebody of the simulation itself, whom the map leaves out then. */
+  draws?(agent: VisibleAgent, frame: FestiveFrame): boolean;
+  /** Whether it draws this one of the streets' and the season's fixtures itself, so the map doesn't. */
+  hangs?(fixture: StreetFixture): boolean;
+  /** Whether it only fills what the others leave free, as a crowd does: a click is for it last then. */
+  fills?: boolean;
+  /** Answers a click, if it is on something of its own. */
+  tap?(click: FestiveClick, frame: FestiveFrame): FestiveTapKind | undefined;
+  /** What of it is to be heard now. */
+  sounds?(frame: FestiveFrame): readonly FestiveSound[];
+  /** What its people say or feel just now, the newest first; a few seconds each (bubbles.ts). */
+  bubbles?(frame: FestiveFrame): readonly FestiveBubble[];
+  /** What of it is on the screen, for the legend. */
+  seen?(frame: FestiveFrame): readonly FestiveSeen[];
+  /** Forgets what goes on: Life was switched off, or another time or event has begun. */
+  clear?(): void;
+}

@@ -229,8 +229,10 @@ export function fireworkShells(
   time: number,
   reduced: boolean,
   sites: FireworkSiteSampler = NO_FIREWORK_SITES,
+  /** How many of them go off by themselves, 0-1; a visitor's always do. */
+  share = 1,
 ): number {
-  const limit = fireworkShellCount(view.camera.zoom);
+  const limit = Math.ceil(fireworkShellCount(view.camera.zoom) * share);
   out.fill(0);
   display.flights.fill(0);
   display.appearance.fill(0);

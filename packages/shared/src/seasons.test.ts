@@ -4,10 +4,14 @@ import {
   activeSeason,
   admitsSeasonRecord,
   epochDay,
+  expandSeasons,
   nthWeekdayDay,
   resolveSeason,
   seasonContains,
+  seasonDay,
+  seasonMoment,
   validMonthDay,
+  type RuntimeSeasonShow,
   type SeasonWindow,
 } from './seasons';
 
@@ -22,6 +26,17 @@ describe('annual season calendars', () => {
     expect(admitsSeasonRecord(season, 'fiesta')).toBe(false);
     expect(admitsSeasonRecord({ id: 'new-year' }, 'christmas')).toBe(false);
   });
+  it('takes over the shows of an included season, but for those of certain days', () => {
+    const show = (id: string, over = {}): RuntimeSeasonShow => ({ id, kind: 'dance', label: id, path: [[0, 0]], hours: [600, 900], ...over }); // prettier-ignore
+    const title = { en: 'Season' };
+    const window = { from: { month: 12, day: 31 }, to: { month: 1, day: 1 } };
+    const [first, second] = expandSeasons([
+      { id: 'new-year', title, window, includes: ['christmas'], shows: [show('own', { days: [0] })] }, // prettier-ignore
+      { id: 'christmas', title, window: winter, shows: [show('daily'), show('eve', { days: [-13] })] }, // prettier-ignore
+    ]);
+    expect(first!.shows!.map(({ id }) => id)).toEqual(['own', 'daily']);
+    expect(second!.shows!.map(({ id }) => id)).toEqual(['daily', 'eve']);
+  });
   it.each([
     [2024, 13, 22],
     [2026, 11, 20],
@@ -35,6 +50,43 @@ describe('annual season calendars', () => {
         expect(contains(fiesta.window, year, 9, day)).toBe(day >= from && day <= to);
     },
   );
+  it('counts the days to a feast, or to the last day of a season that wraps around the year', () => {
+    const { window } = cityPack.life.seasons.find((s) => s.id === 'penafrancia-fiesta')!;
+    const on = (year: number, month: number, day: number, of: SeasonWindow = window) =>
+      seasonDay(of, epochDay(year, month, day));
+    expect([on(2027, 9, 19), on(2027, 9, 13), on(2027, 9, 9)]).toEqual([0, -6, undefined]);
+    expect([on(2026, 12, 31, winter), on(2027, 1, 6, winter), on(2027, 1, 7, winter)]).toEqual([
+      ...[-6, 0, undefined],
+    ]);
+  });
+  it('takes the moment of the season under way, else of the next one to come', () => {
+    const season = (id: string) => cityPack.life.seasons.find((s) => s.id === id)!;
+    const on = (id: string, [year, month, day]: readonly [number, number, number]) => {
+      const shown = seasonMoment(season(id), epochDay(year, month, day))!;
+      return new Date(shown * 86_400_000).toISOString().slice(0, 10);
+    };
+    for (const [id, now, day] of [
+      ['christmas', [2026, 11, 30], '2026-12-24'],
+      ['christmas', [2026, 12, 28], '2026-12-24'],
+      ['christmas', [2027, 1, 6], '2026-12-24'],
+      ['christmas', [2027, 1, 7], '2027-12-24'],
+      ['new-year', [2027, 1, 1], '2026-12-31'],
+      ['new-year', [2027, 1, 2], '2027-12-31'],
+      ['penafrancia-fiesta', [2027, 4, 10], '2027-09-16'],
+      ['penafrancia-fiesta', [2027, 9, 19], '2027-09-16'],
+      ['penafrancia-fiesta', [2026, 12, 24], '2027-09-16'],
+      ['all-saints', [2026, 11, 2], '2026-11-01'],
+      ['all-saints', [2026, 11, 3], '2027-11-01'],
+    ] as const)
+      expect(on(id, now), `${id} ${now.join('-')}`).toBe(day);
+    expect(seasonMoment({ window: winter }, epochDay(2026, 12, 24))).toBeUndefined();
+    // Four years to the next one, or eight.
+    const leap = { from: { month: 2, day: 29 }, to: { month: 2, day: 29 } };
+    const moment = { day: 0, at: 720 };
+    expect(seasonMoment({ window: leap, moment }, epochDay(2097, 3, 1))).toBe(
+      epochDay(2104, 2, 29),
+    );
+  });
   it('prioritizes New Year across the year boundary and keeps Christmas outside its window', () => {
     const seasons = [
       { id: 'new-year', window: { from: { month: 12, day: 31 }, to: { month: 1, day: 1 } } },

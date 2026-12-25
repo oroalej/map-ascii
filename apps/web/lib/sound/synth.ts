@@ -7,13 +7,14 @@
  */
 
 import { filter, seeded, SOUND_RATE } from './dsp';
+import { FESTIVE_LOOPS, FESTIVE_SHOTS, type FestiveLoop, type FestiveShot } from './festive/tables';
 import { LOOPS } from './loops';
 import { SHOTS } from './shots';
 import { takesOf } from './takes';
 
 export { SOUND_RATE };
 
-export const LOOP_NAMES = [
+const LOOPED = [
   'rain',
   'wind',
   'water',
@@ -79,7 +80,7 @@ export const LOOP_NAMES = [
   'buzz',
   'tarpRain',
 ] as const;
-export const SHOT_NAMES = [
+const SINGLE = [
   'bell',
   'rooster',
   'bark',
@@ -220,8 +221,16 @@ export const SHOT_NAMES = [
   'tarpFlap',
 ] as const;
 
-export type MadeLoop = (typeof LOOP_NAMES)[number];
-export type MadeShot = (typeof SHOT_NAMES)[number];
+export type MadeLoop = (typeof LOOPED)[number] | FestiveLoop;
+export type MadeShot = (typeof SINGLE)[number] | FestiveShot;
+export const LOOP_NAMES: readonly MadeLoop[] = [
+  ...LOOPED,
+  ...(Object.keys(FESTIVE_LOOPS) as FestiveLoop[]),
+];
+export const SHOT_NAMES: readonly MadeShot[] = [
+  ...SINGLE,
+  ...(Object.keys(FESTIVE_SHOTS) as FestiveShot[]),
+];
 /** What only recordings do justice (recordings.ts), and what is made if one can't be loaded. */
 const LOOP_STAND_INS = {
   drizzle: 'rain',
@@ -232,6 +241,8 @@ const LOOP_STAND_INS = {
   reading: 'openMass',
   response: 'rosary',
   peace: 'crowd',
+  // A family at a grave talks among themselves.
+  graveTalk: 'homes',
   swarm: 'flock',
   television: 'homes',
   heights: 'wind',
@@ -252,6 +263,9 @@ const SHOT_STAND_INS = {
   drip: 'plop',
   bamboo: 'creak',
   dogYawn: 'yawn',
+  // Children on a ride, and a whole city as the year is over.
+  carnivalLaugh: 'squeal',
+  newYearRoar: 'cheer',
   shiver: 'grumble',
   waft: 'whoosh',
   gurgle: 'splash',

@@ -2,6 +2,7 @@
 import { useEmojiStore, loadEmojiPrefs, saveEmojiPrefs } from '@/state/emoji';
 
 import { createAtlas, DEFAULT_CELLS, type Atlas, type CellSchedule } from '@atlas/renderer';
+import { cityTime } from '@atlas/renderer/hud';
 import {
   zoomLevel,
   type RuntimeCityLife,
@@ -22,7 +23,7 @@ import { parseLifeHoverPause } from '@/lib/life-hover-config';
 import { SMALL_SCREEN } from '@/lib/screen';
 import { listenReducedMotion, prefersReducedMotion } from '@/lib/motion';
 import { loadFlashlightPrefs, saveFlashlightPrefs, useFlashlightStore } from '@/state/flashlight';
-import { lifeSettings, loadLifePrefs, saveLifePrefs, useLifeStore } from '@/state/life';
+import { lifeSettings, restoreLife, saveLifePrefs, useLifeStore } from '@/state/life';
 import {
   loadQualityPref,
   loadQualityTier,
@@ -32,6 +33,7 @@ import {
 } from '@/state/quality';
 import { loadSpeechPrefs, saveSpeechPrefs, useSpeechStore } from '@/state/speech';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
+import { isPastShown, useTimelineStore } from '@/state/timeline';
 import { loadTiltPref, useTiltStore } from '@/state/tilt';
 import { isPickable, useUiStore } from '@/state/ui';
 import { parseViewParams } from '@/state/url';
@@ -201,8 +203,9 @@ export function AtlasCanvas({
     const camera = store.camera ?? { lat, lng, zoom, ...linked.camera };
     store.initCamera(camera);
     // The life layer's settings are remembered in this browser; its month is the URL's.
-    const lifePrefs = loadLifePrefs(slug, cityLife?.seasons);
-    useLifeStore.setState(lifePrefs);
+    const { day } = cityTime(new Date(), { timezone, lng: camera.lng });
+    const month = useLifeStore.getState().month ?? linked.month;
+    restoreLife(slug, cityLife?.seasons, day, month);
     const speechPrefs = dialogue
       ? loadSpeechPrefs(slug, dialogue)
       : { enabled: false, translation: null };
@@ -216,6 +219,7 @@ export function AtlasCanvas({
     const tilt = linked.tilt ?? loadTiltPref();
     useTiltStore.setState({ choice: tilt });
     let atlas: Atlas;
+    let past = isPastShown();
     delete canvas.dataset.detail;
     try {
       atlas = createAtlas(canvas, {
@@ -241,7 +245,7 @@ export function AtlasCanvas({
           if (feature?.landmarkId) landmarkRequest.current?.();
           return isPickable(feature, useUiStore.getState());
         },
-        life: lifeSettings(useLifeStore.getState()),
+        life: lifeSettings(useLifeStore.getState(), past),
         traffic,
         climate,
         facades,
@@ -270,6 +274,13 @@ export function AtlasCanvas({
     const markReady = () => {
       if (useAtlasInstance.getState().atlas === atlas)
         useUiStore.setState({ startup: { city: slug, atlas, status: 'ready' } });
+    };
+    /** What a season has set is not for the years before today's map. */
+    const turnYear = () => {
+      if (past === isPastShown()) return;
+      past = !past;
+      const prefs = useLifeStore.getState();
+      if (prefs.picked) atlas.setLife(lifeSettings(prefs, past));
     };
     const offs = [
       useQualityStore.subscribe(({ choice }) => {
@@ -308,9 +319,11 @@ export function AtlasCanvas({
       }),
       atlas.on('procession', (run) => useUiStore.setState({ procession: run })),
       useLifeStore.subscribe((prefs) => {
-        atlas.setLife(lifeSettings(prefs));
+        atlas.setLife(lifeSettings(prefs, past));
         saveLifePrefs(slug, prefs);
       }),
+      useAtlasStore.subscribe(turnYear),
+      useTimelineStore.subscribe(turnYear),
     ];
     // Subscribe first, then recover readiness emitted before the React effect.
     if (atlas.getStats().readyMs !== null) markReady();

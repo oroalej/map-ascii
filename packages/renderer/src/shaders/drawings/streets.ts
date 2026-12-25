@@ -10,6 +10,7 @@
  */
 import { FITS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
+import { stampIndex } from '../../drawings/furniture';
 import { SUB } from '../../glyphs/select';
 import { FixturePart as Part } from '../../life/fixtures';
 import { FLOOD, floodGlsl } from '../../life/flood';
@@ -179,14 +180,16 @@ float floodOn(vec2 at, int made, float d) {
 /** What the cells show of the season and the harvest, over the ground and the fog. */
 export const hungGlsl = /* glsl */ `
 uniform sampler2D u_fixtures;  // what hangs over or lies on the ground (life/fixtures.ts)
+uniform bool u_decked;         // the carnival is on a stage of its own (festive/fiesta.ts)
 // The carnival and candles are drawn cell by cell, in their own colors; -1: none here.
 int hung(vec2 at) {
   vec4 fixture = texelFetch(u_fixtures, ivec2((at + u_shift) / u_cell), 0);
   int part = int(fixture.g * 255.0 + 0.5) & 63;
   return fixture.a == 0.0 ? -1 :
     part == ${Part.candle} ? ''' :
+    u_decked && part >= ${Part.carnivalRoof} && part <= ${Part.bumperMotion} ? -1 :
     part == ${Part.carnivalGround} ? '.' :
-    part == ${Part.carnivalLight} ? '*' :
+    part == ${Part.carnivalLight} || part == ${Part.festiveLight} ? '*' :
     part >= ${Part.carnivalRoof} && part <= ${Part.bumperMotion} ? '%' : -1;
 }
 `;
@@ -413,9 +416,10 @@ void main() {
   // deep the water is, and how much deeper it was a character on.
   float d = inside(mid), puddle = -1.0, flood = floodOn(mid, made, d);
   vec2 slope = vec2(dFdx(stood), dFdy(stood));
-  if (made == ${Ground.none}) discard;
-  look(mid);
   int glyph = hung(mid);
+  // What hangs in a crown shows between its leaves too.
+  if (made == ${Ground.none} && glyph < 0) discard;
+  look(mid);
   if (glyph >= 0) {
     vec3 own = sceneAt(mid, 0.0).rgb;
     put(glyph, own / max(max(own.r, max(own.g, own.b)), 0.3), seen);
@@ -806,10 +810,10 @@ void main() {
   bool swings = moves == ${Moves.flies} || moves == ${Moves.glows} || (shape == ${Mark.string} && kind < ${Hung.warm});
   if (swings) v_press = airAt(mix(a, b, q.x));
   if (shape == ${Mark.stamp}) {
-    // It stands on the middle of its last row.
+    // It stands on the middle of its last row; a tree, seen from above, is all round its own.
     vec3 size = u_places[kind];
     if (size.x == 0.0) return;
-    vec2 first = floor((a + u_offset) / u_box) - vec2(floor(size.x * 0.5), size.y - 1.0);
+    vec2 first = floor((a + u_offset) / u_box) - vec2(floor(size.x * 0.5), kind == ${stampIndex('fir')} ? floor(size.y * 0.5) : size.y - 1.0);
     if (moves == ${Moves.flies}) look = flagLook(v_press, int(a_paint.x));
     else if (moves == ${Moves.counts}) {
       look = int(a_paint.x + 0.5);

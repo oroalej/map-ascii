@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LifeBuilder, lifeTransferables, inTile } from './geometry';
 import {
+  burningIn,
   candleFixtures,
   candleLamps,
   memorialAnchors,
@@ -8,7 +9,7 @@ import {
 } from './seasonal-candles';
 import { createSeasonalFixtureCache, seasonalFixtures } from './seasonal';
 import { packFixtures, FixturePart } from './fixtures';
-import { LampState, lightByte } from './lights';
+import { LampState, lightByte, type VisibleLamp } from './lights';
 import { mapGlyphs, themes } from '../theme';
 import { tileToLngLat } from '../raster/geometry';
 import { unpackGlyph } from '../glyphs/select';
@@ -26,6 +27,15 @@ const ring = (l = 500, t = 500, r = 3500, b = 3500) => [
   { x: l, y: t },
 ];
 describe('seasonal memorial candles', () => {
+  it('go out one by one in the rain, but for those in jars', () => {
+    const lamps = Array.from({ length: 64 }, (_, seed) => ({ seed }) as VisibleLamp);
+    const [dry, drizzle, rain] = [0, 0.5, 1].map((rain) => burningIn(lamps, rain).length);
+    expect(dry).toBe(64);
+    expect(drizzle).toBeLessThan(40);
+    expect(drizzle).toBeGreaterThan(24);
+    expect(rain).toBeGreaterThan(0);
+    expect(rain).toBeLessThan(10);
+  });
   it('captures the nearest candle within 1.5 cells and reprojects its three-second flare', () => {
     const c = { kind: 'season-candle' as const, at: [0, 0] as [number, number], seed: 91 };
     const project = (lng: number, lat: number): [number, number] => [

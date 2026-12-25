@@ -195,7 +195,7 @@ it('has a star beside the lamp it hangs from, and a tree, in the colors they are
     const fir = now.find(({ lng }) => lng > placeAt(20, 0)[0])!;
     const parol = now.find((glint) => glint !== fir && glint.power < 0.9)!;
     expect(parol.color).toEqual(inkAt('parol', [1, 0], Math.floor(time * 0.7 + 0.3 * 9) % 3));
-    expect(fir.color).toEqual(inkAt('fir', [6, 0], Math.floor(time * 1.6 + 0.3 * 5) % 12));
+    expect(fir.color).toEqual(inkAt('fir', [6, 3], Math.floor(time * 1.6 + 0.3 * 5) % 12));
   }
   expect(of({ fixtures: [{ ...star, out: true }] })).toHaveLength(0);
 });

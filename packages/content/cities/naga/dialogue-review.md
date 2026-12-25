@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 749 entries: 609 short, fictional ordinary scenes in 18 categories (301 one-speaker utterances and 308 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works, 7 for a storm, 2 for the storm drains, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 787 entries: 612 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 309 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 7 for a storm, 2 for the storm drains, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -130,6 +130,92 @@ The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utter
 | peddler-hover-1 | Bakal na kamo, suki! | selling trades only |
 | peddler-hover-2 | Madya digdi, suki! | all goods |
 | peddler-leaving | Puli na ako. | all goods |
+
+## On the river during the fluvial procession (2026-12-24)
+
+Five short utterances, all composed and simulated, that answer a visitor's click or are heard now and then (`conditions.festive`). The words are those of lines above (saimo, salamat, madagos, kita); native-speaker review has not occurred.
+
+| ID | Bikol | Context |
+| --- | --- | --- |
+| river-candle-for-you | Para saimo, Ina. | river-candle: a candle is set on the water |
+| river-candle-for-you (`also`) | Salamat, Ina. | river-candle |
+| paddlers-stroke | Hoy! Hoy! | paddlers: a call without words that keeps the stroke |
+| paddlers-onward | Madagos kita! | paddlers |
+| paddlers-viva | Viva! | paddlers: they answer the barge |
+
+## New Year (2026-12-24)
+
+Six one-speaker lines for the season's bubbles (`conditions.festive`). Their order matters: the first on `midnight` is the count, the second the greeting, the third for a table after midnight; the first on `new-year` is good at any hour, the others are for the dark. All are composed and simulated. No published Bikol New Year greeting was found, so `new-year-greeting` joins maugma (attested in the pack) to the common Bagong Taon. Native-speaker review has not occurred.
+
+| ID | Bikol | Context |
+| --- | --- | --- |
+| midnight-count | Tulo! Duwa! Saro! | the last seconds |
+| new-year-greeting | Maogmang Bagong Taon! | midnight, and any hour of the season |
+| midnight-meal | Media noche na! Makakan na kita! | the table, in the hour after midnight |
+| new-year-horns | Torotooot! Torotooot! | after dark |
+| new-year-rockets | Hilinga an kwitis! | after dark |
+| new-year-rockets (`also`) | Magayon an langit! | after dark |
+
+## Procession and Mass lines
+
+Two more sourced event cheers: `cheer-ina-nin-kabikolan` ("Ina nin Kabikolan!", the title of the tercentenary hymn) for the procession, and `cheer-kaheraki-kami` ("Kagurangnan, kaheraki kami.", the Kyrie of the Bikol Mass) for the open-air Masses. The words and their English are the source's; the Tagalog is ours. Who says them, and when, is simulated. Native-speaker review has not occurred.
+
+## Parade, fiesta days, Christmas and Undas (2026-12-24)
+
+Lines for bubbles at events and in the seasons (`conditions.occasions`, `conditions.festive`). Who says them, and when, is simulated. Native-speaker review has not occurred. `cheer-amen` of the Mass is said at the graves too.
+
+| ID | Bikol | English | Heard for |
+| --- | --- | --- | --- |
+| cheer-pugay-kamay | Pugay 'may! | Hand salute! | salute |
+| cheer-yaon-mga-estudyante | Yaon na an mga estudyante! | Here come the students! | parade |
+| cheer-magayon-bandera | Magayon an mga bandera! | What lovely flags! | parade |
+| cheer-yaon-mga-estudyante (`also`) | Dios mabalos, mga estudyante! | Thank you, students! | parade |
+| cheer-fiesta-maogma | Maogmang fiesta! | Happy fiesta! | fiesta |
+| cheer-fiesta-maogma (`also`) | Maogma an Naga ngunyan! | Naga is happy today! | fiesta |
+| cheer-fiesta-banderitas (`also`) | Magayon! Saro pa! | Beautiful! One more! | fiesta |
+| cheer-fiesta-banderitas | Hilinga an mga banderitas! | Look at all the flags! | fiesta |
+| cheer-carnival-saro-pa | Saro pa! Saro pa! | Again! Again! | carnival |
+| cheer-carnival-hilinga | Hilinga ako! | Look at me! | carnival |
+| cheer-carnival-sakay | Madya, lunad na kita! | Come on, let's ride! | carnival |
+| cheer-carnival-saro-pa (`also`) | Maogma digdi! | It's fun here! | carnival |
+| undas-pray-for-you | Namimibi kami para saimo. | We are praying for you. | undas |
+| undas-this-candle | Ini an kandila para saimo. | This candle is for you. | undas |
+| undas-this-candle (`also`) | Salamat sa gabos. | Thank you for everything. | undas |
+
+The Christmas greetings are from Omniglot; the phrases with magayon and na are built from Epstein's *Standard Bikol* (1967). Their order in the catalog matters: the first line for `carols` is the call at the gate, the second the thanks; the first for `dawn-mass` is a churchgoer's, the second a vendor's.
+
+| ID | Bikol | English | Heard for |
+| --- | --- | --- | --- |
+| cheer-namamasko | Namamasko po! | We've come caroling! | carols |
+| cheer-babait-ninyo | Thank you, thank you, ang babait ninyo! | Thank you, thank you, you are so kind! | carols |
+| cheer-maogmang-pasko | Maogmang Pasko! | Merry Christmas! | carols, christmas, noche-buena |
+| cheer-babait-ninyo (`also`) | Dios mabalos! Maogmang Pasko! | Thank you! Merry Christmas! | carols |
+| cheer-pasko-bagong-taon | Maogmang Pasko asin Mauswag na Bagong Taon! | Merry Christmas and a prosperous New Year! | christmas |
+| cheer-magayon-parol | Magayon an parol! | What a lovely star lantern! | christmas |
+| cheer-magayon-parol (`also`) | Magayon an mga ilaw! | The lights are lovely! | christmas |
+| cheer-simbang-gabi | Marhay na aga! Simbang Gabi na. | Good morning! It's time for the dawn Mass. | dawn-mass |
+| cheer-bibingka-mainit | Bibingka! Mainit pa! | Rice cakes! Still hot! | dawn-mass |
+| cheer-noche-buena (`also`) | Maogmang Pasko saindo gabos! | Merry Christmas to you all! | noche-buena |
+| cheer-noche-buena | Noche Buena na! | It's time for the Christmas Eve feast! | noche-buena |
+| cheer-pastores-a-belen | Pastores a Belen! | Shepherds, to Bethlehem! | pastoras |
+| cheer-magayon-pastoras | Magayon an mga pastoras! | What lovely pastoras! | pastoras |
+
+## Rain and storm at events (2026-12-24)
+
+Six one-speaker lines for people at any event or season while it rains (`conditions.festive`: `rain`, `gale`). The words were read on the dictionary's own pages (Mintz, 1971); the lines are composed and simulated, and **no native speaker has checked them**.
+
+| ID | Bikol | Context |
+| --- | --- | --- |
+| rain-begins | Nag-uuran na! | rain |
+| rain-umbrella | Payong! Payong! | rain |
+| rain-umbrella (`also`) | Magsirong kita! | rain |
+| rain-begins (`also`) | Basa na kita! | rain |
+| rain-onward | Dagos sana, dawa nag-uuran! | rain |
+| gale-wind | Makusog an duros! | gale |
+
+## Other wordings for events and seasons (2026-12-24)
+
+The lines above that are heard at events and in the seasons got 69 other wordings (`also`), so that a crowd doesn't call out one line over and over. They are put together from words that were in the catalog already, in the same patterns ("Kagayon kan …", "Hilinga an …", "… saindo gabos"). The one new word is "kaogma" (what fun), formed like "kagayon" and "kakusog" from OGMA. The cries that name somebody holy keep their one wording, except those for Ina. All are simulated, and no native speaker has reviewed them.
 
 ## More to say (2026-12-24)
 

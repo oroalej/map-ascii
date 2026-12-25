@@ -38,7 +38,7 @@ const CHANGE_EASE = 0.6;
 const PART_LAPS = 2;
 const PART_EASE = 0.02;
 /** Loops with a tune or a beat, whose pitch must not drift. */
-const STEADY: ReadonlySet<LoopName> = new Set([
+export const STEADY: ReadonlySet<LoopName> = new Set([
   'carnival',
   'musicBox',
   'drums',
@@ -49,10 +49,19 @@ const STEADY: ReadonlySet<LoopName> = new Set([
   'march',
   'marching',
   'devotees',
+  'paradeCadence',
+  'bandHymn',
+  'peal',
+  'caroling',
+  'pastoras',
+  'nightGuitar',
+  'corps',
+  'tambol',
+  'eveningShow',
   ...SUNG,
 ]);
 /** Loops of one tempo, a whole number of beats long each: started on the beat, they keep step. */
-const IN_STEP: ReadonlySet<LoopName> = new Set(['march', 'marching', 'drums']);
+const IN_STEP: ReadonlySet<LoopName> = new Set(['march', 'marching', 'drums', 'paradeCadence']);
 
 /** Loops that stand around the visitor: one take to the left and another to the right, this far. */
 const AROUND: ReadonlySet<LoopName> = new Set(['leaves', 'grass', 'rice', 'hedge', 'flock']);
@@ -109,6 +118,8 @@ type Turn = {
   /** When its first lap began, s, and how long a lap is. */
   from: number;
   lap: number;
+  /** The take before, which is heard until then. */
+  before: number | undefined;
   /** When it is over, s, if it isn't to go on (`Level.ending`). */
   over?: number;
 };
@@ -317,6 +328,13 @@ export class Player {
     this.bank.get(name, who % countOf(name));
   }
 
+  /** Which take of a loop is heard, while it is. */
+  takeOf(name: LoopName): number | undefined {
+    const turn = this.loops.get(name)?.turn;
+    // The next part of a tune is up well before it starts.
+    return turn && turn.from > this.context.currentTime ? turn.before : turn?.take;
+  }
+
   /** The take that is up: any at first, and then any but the last one. */
   private next(name: SoundName): number {
     let take = this.takes.get(name);
@@ -388,7 +406,7 @@ export class Player {
     if (countOf(name) > 1 && part) until = from + (PART_LAPS - 0.5) * lap;
     else if (countOf(name) > 1 && !KEPT.has(name) && !SUNG.has(name))
       until = at + CHANGE_AFTER[0] + Math.random() * (CHANGE_AFTER[1] - CHANGE_AFTER[0]);
-    return { take, source, ease, until, from, lap };
+    return { take, source, ease, until, from, lap, before: last?.take };
   }
 
   /** Let through what is below `cutoff` Hz (air.ts `clearness`). */

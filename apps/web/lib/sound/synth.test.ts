@@ -33,11 +33,21 @@ const LONG: Partial<Record<SoundName, number>> = {
   videoke: 10,
   waves: 10,
   march: 10,
+  bandHymn: 10,
+  paradeCadence: 10,
+  paradeFanfare: 5,
+  corps: 10,
+  tambol: 10,
+  eveningShow: 10,
   throng: 10,
   rosary: 10,
+  nightGuitar: 10,
   devotees: 10,
   paddles: 10,
   openMass: 10,
+  caroling: 10,
+  pastoras: 10,
+  carolVerse: 7,
   leaves: 9,
   rice: 9,
   grass: 8,
@@ -172,7 +182,7 @@ describe('synthesize', () => {
   });
 
   it('keeps the parade in step: a whole number of beats in every loop', () => {
-    for (const [name, take] of all(['march', 'marching', 'drums'])) {
+    for (const [name, take] of all(['march', 'marching', 'drums', 'paradeCadence'])) {
       const beats = ((sound(name, take).length / SOUND_RATE) * MARCH_TEMPO) / 60;
       expect(beats).toBeCloseTo(Math.round(beats), 3);
       // One part takes the place of another.

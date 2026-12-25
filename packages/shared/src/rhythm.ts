@@ -7,6 +7,7 @@ import {
   type RuntimeSeasonConfig,
   type SeasonWindow,
 } from './seasons';
+import { vigilShare, type SeasonVigil } from './revels';
 import { runtimeRoutes, type RoutesConfig, type RuntimeRoutes } from './routes';
 import { runtimeStallRows, type StallRow, type StallRowConfig } from './stall-rows';
 import type { Source } from './schemas';
@@ -421,18 +422,24 @@ export const districtFactor = (
 /** The share of a building's cells lit at full night when a city gives no `windows`. */
 export const DEFAULT_WINDOW_SHARE = 0.12;
 
-/** The share of windows lit at `minutes` past local midnight, per group. An impression. */
+/**
+ * The share of windows lit at `minutes` past local midnight, per group. An impression. On the night
+ * of a `vigil` homes stay up.
+ */
 export function windowShares(
   minutes: number,
   life?: Pick<CityLifeConfig, 'windows'>,
+  vigil?: SeasonVigil,
 ): Record<WindowGroup, number> {
   const curves = life?.windows;
-  return Object.fromEntries(
+  const shares = Object.fromEntries(
     WINDOW_GROUPS.map((group) => [
       group,
       curves ? curveAt(curves[group], minutes) : DEFAULT_WINDOW_SHARE,
     ]),
   ) as Record<WindowGroup, number>;
+  if (vigil) shares.home = Math.max(shares.home, vigilShare(vigil, minutes));
+  return shares;
 }
 
 /** School hours when a city gives none: weekdays, 07:00 to 16:00. An impression. */

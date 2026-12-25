@@ -1829,6 +1829,21 @@ describe('emoji ambient eligibility', () => {
       ),
     ).toEqual([{ mood: 'feast', weight: 1.5 }]);
   });
+  it('has a season in the rain with less to celebrate and more of the rain, and no other day', () => {
+    const entries = (['fireworks', 'party', 'pray'] as const).map((mood) => ({ mood, subjects: ['person' as const], weight: 1 })); // prettier-ignore
+    const { o } = fixture();
+    const weigh = (rain: number, of = entries) => {
+      const pool = ambientPool(o, { rain, windPreset: rain ? 'storm' : 'calm' }, of);
+      return (mood: string) => pool.find((p) => p.mood === mood)?.weight ?? 0;
+    };
+    const [dry, wet, plain] = [weigh(0), weigh(1), weigh(1, [])];
+    for (const mood of ['fireworks', 'party']) expect(wet(mood)).toBeLessThan(dry(mood) / 2);
+    expect(wet('pray')).toBe(dry('pray'));
+    for (const mood of ['rained', 'windy']) {
+      expect(plain(mood)).toBeGreaterThan(0);
+      expect(wet(mood)).toBe(2 * plain(mood));
+    }
+  });
   it('never gives figure-restricted drinking to children, drivers or pets', () => {
     const entries = [
       { mood: 'beer' as const, subjects: ['person' as const], figure: 'adult' as const, weight: 1 },

@@ -149,6 +149,8 @@ it('rings the bell of a garbage truck that rolls along slowly, now and then', ()
   expect(Math.min(...gaps(heard))).toBeGreaterThanOrEqual(15);
   // It has one bell, on one note.
   expect(new Set(heard.map(({ rate }) => rate)).size).toBe(1);
+  expect(new Set(heard.map(({ who }) => who)).size).toBe(1);
+  expect(heard[0]!.who).toBeDefined();
   // In a hurry it doesn't, nor while it just stands there.
   expect(rolling(9, 20)).toEqual([]);
   expect(rolling(0, 60)).toEqual([]);

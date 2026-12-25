@@ -37,6 +37,7 @@ export const drawFog: Drawing = (gl, programs, targets, frame) => {
         daylight,
       ),
       u_fixtures: targets.fixtureTex,
+      u_decked: !!frame.decked,
       u_light: targets.lightTex,
       u_time: frame.time,
       u_picks: frame.picks,

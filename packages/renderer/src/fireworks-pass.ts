@@ -83,13 +83,15 @@ export function fireworksPass(
     viewport: [number, number, number, number];
     rows: number;
   },
+  /** How many go off by themselves (`fireworkShells`). */
+  share = 1,
 ) {
   if (!config?.variants.length || reduced) {
     if (programs.fireworks) clearRequestedFireworks(programs.fireworks.display);
     if (!config?.variants.length) return;
   }
   if (
-    !fireworkShellCount(view.camera.zoom) &&
+    !(share && fireworkShellCount(view.camera.zoom)) &&
     !(requests?.length && !reduced) &&
     !programs.fireworks?.display.requested?.size
   )
@@ -112,6 +114,7 @@ export function fireworksPass(
     time,
     reduced,
     sites,
+    share,
   );
   if (!count) return;
   const windScale = view.dpr * fireworkScale(view.camera.zoom);

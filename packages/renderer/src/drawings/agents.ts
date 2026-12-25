@@ -37,7 +37,6 @@ import {
   type CraftType,
 } from '../life/vehicles';
 import { optionalProgram } from '../optional-programs';
-import { lifeRaster } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import { LETTERS } from '../shaders/ascii';
 import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
@@ -342,14 +341,6 @@ const STALK = 2.4,
   FLUTTER = 10;
 /** A slow walker takes this long to be seen to move, s. */
 const HALT = 0.6;
-/** The patch of ground one of a crowd stands on, in characters, for each of `SIZES`. */
-const CROWD = [
-  { cols: 7, rows: 5 },
-  { cols: 5, rows: 4 },
-  { cols: 5, rows: 3 },
-  { cols: 3, rows: 2 },
-  { cols: 3, rows: 2 },
-];
 /** Second colors that mean something; any other goes with the first. */
 const ACCENTS: Partial<Record<CraftType, number>> = {
   ambulance: Paint.red,
@@ -645,7 +636,6 @@ const IDLE = {
   attentive: [0, 0, 1, 2, 6, 7],
   gesture: [6, 7, 6, 7, 10, 0],
   hail: [8],
-  crowd: [0, 0, 0, 0, 1, 2, 4, 4, 5],
   /** Of `seated`: rests (0), swings a foot (1), eats (2), fans (3). */
   seated: [0, 0, 0, 1, 1, 2, 3],
 };
@@ -1174,7 +1164,7 @@ function layOut(
 
   /**
    * One person; `who` picks what never changes about them, `rest` is how long they have stood there,
-   * s, `crowd` says they are one of many, and `hand` what they hold for all to see.
+   * s, and `hand` what they hold for all to see.
    */
   const person = (
     look: PersonLook,
@@ -1183,7 +1173,6 @@ function layOut(
     who: number,
     rest: number,
     stroke = 0,
-    crowd = false,
     hand?: Worn,
     at?: VisibleAgent,
   ) => {
@@ -1261,19 +1250,19 @@ function layOut(
       drawn = child ? 'child-idle' : 'idle';
       step = load ? 0 : HOLDS_ON;
     } else if (hauls !== undefined) [drawn, step] = ['idle', HAULS[hauls]!];
-    else if (!aboard && (pose || crowd || waits)) {
+    else if (!aboard && (pose || waits)) {
       drawn = child ? 'child-idle' : 'idle';
-      step = actOf(who, time, crowd ? IDLE.crowd : IDLE[pose ?? 'alone']);
+      step = actOf(who, time, IDLE[pose ?? 'alone']);
       if (load) step = step > 2 ? 0 : step;
       // A child hops where a grown-up would use their hands.
       else if (child) step = step > 6 && step !== 8 ? 0 : Math.min(step, 3);
-      else if (!pose && !crowd && kind !== 'farmer' && (hand || ownOf(who, 4) < 0.2)) {
+      else if (!pose && kind !== 'farmer' && (hand || ownOf(who, 4) < 0.2)) {
         step = 10;
         if (!hand) worn |= WORN.phone;
       }
       // Now and then whoever waits turns a little.
       const turned = sample(who, Math.floor(time / 6 + 97 * ownOf(who, 6)), 13);
-      if (waits && !pose && !crowd) aside = turned < 0.2 ? -1 : turned < 0.4 ? 1 : 0;
+      if (waits && !pose) aside = turned < 0.2 ? -1 : turned < 0.4 ? 1 : 0;
     }
     if (size > 1) worn &= TELLING;
     const [, ...colors] = SERVED[hand as PeddlerServing] ?? [];
@@ -1489,7 +1478,7 @@ function layOut(
         aside = -2 * Math.sign(look.lateral);
       }
       const [who, first] = [whoIs(agent, look, i), count];
-      person(look, px, py, who, rest, agent.stroke, false, handOf(agent), agent);
+      person(look, px, py, who, rest, agent.stroke, handOf(agent), agent);
       ripple(agent, who, first, px, py, look.flap);
     });
     hatAt = braced = fishes = hauls = undefined;
@@ -2741,7 +2730,8 @@ function layOut(
       !agent.parked &&
       !isAloft(agent) &&
       (wide <= TINY.foot || agent.event || !afoot(agent)) &&
-      !isCarried(agent)
+      !isCarried(agent) &&
+      !((agent.event || agent.eventGround) && frame.staged?.(agent))
     )
       one(agent);
 
@@ -2776,40 +2766,8 @@ function layOut(
     for (const agent of frame.agents)
       if (agent.vehicle === 'locomotive' && agent.speed !== undefined) plume(agent);
 
-  // A crowd has room for only some of its people: one to a patch of ground, whoever is nearest to
-  // its middle, every other row half a patch along, and here and there a gap.
-  const { cols, rows } = CROWD[size]!;
-  const [left, top] = frame.base as readonly [number, number];
-  const patches = new Map<number, { apart: number; agent: VisibleAgent; x: number; y: number }>();
-  for (const { agent, col, row } of lifeRaster(targets)?.crowd?.cells ?? []) {
-    const c = ((col + 0.5) * view.cellDev.w - grid.shiftX + offset[0]!) / box[0] + left,
-      r = ((row + 0.5) * view.cellDev.h - grid.shiftY + offset[1]!) / box[1] + top;
-    const down = Math.floor(r / rows);
-    const aside = down & 1 ? cols / 2 : 0;
-    const along = Math.floor((c + aside) / cols);
-    const [x, y] = [(along + 0.5) * cols - aside, (down + 0.5) * rows];
-    const apart = Math.abs(c - x) + Math.abs(r - y);
-    const key = down * 65536 + along;
-    if (apart < (patches.get(key)?.apart ?? Infinity)) patches.set(key, { apart, agent, x, y });
-  }
   // Whoever was laid out last may be dizzy.
   spin = 0;
-  for (const { agent, x, y } of patches.values()) {
-    flags = CellBit.person | Flag.whole | (agent.candle ? Flag.candle : 0) | held('people');
-    owner = -1;
-    long = shadowOf(agent);
-    standing = glides = false;
-    const paint = agent.people?.[0]?.paint ?? agent.paint ?? PAINT_NONE;
-    const dice = sample(Math.floor(x), Math.floor(y), 7);
-    if (dice > 0.93) continue;
-    // They sway where they stand.
-    const sways = Math.floor(time / 1.7 + 9 * dice) & 1;
-    const px = (x - left + (dice < 0.45 ? 1 - sways : sways)) * box[0] - offset[0]!,
-      py = (y - top) * box[1] - offset[1]!;
-    face(agent);
-    const look: PersonLook = { figure: 'adult', paint, lateral: 0, back: 0, flap: 0 };
-    person(look, px, py, Math.floor(dice * 2 ** 31), 0, 0, true);
-  }
   const { followed: leader } = frame;
   if (leader && leader.kind !== 'bird' && !isCarried(leader)) bracket(leader);
   touched(false);

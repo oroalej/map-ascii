@@ -3034,6 +3034,165 @@ describe('live motion preference', () => {
     draw(210);
     expect(reports.at(-1)?.id).toBe('any-season');
   });
+  describe('the day on the map', () => {
+    const zone = { timezone: 'Asia/Manila', lng: 0 };
+    const april = new Date('2027-04-10T02:00:00Z');
+    const route: FluvialRoute = {
+      id: 'fiesta-event',
+      kind: 'fluvial',
+      title: { en: 'Event' },
+      status: 'draft',
+      season: 'fiesta',
+      route: [
+        [0, 0],
+        [0.001, 0],
+      ],
+      length_m: 100,
+      schedule: {
+        ...{ month: 9, weekday: 6, nth: 3, offset_days: 0 },
+        ...{ start: '16:00', duration_min: 240, timezone: 'Asia/Manila' },
+      },
+    };
+    const season = (id: string, month: number, from: number, to: number) => ({
+      id,
+      title: { en: id },
+      window: { from: { month, day: from }, to: { month, day: to } },
+      emoji: [{ mood: 'party' as const, subjects: ['person' as const], weight: 1 }],
+    });
+    const open = async (life: AtlasOptions['life'], date = april) => {
+      atlas.destroy();
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds: [-1, -1, 1, 1],
+        initialCamera: { lng: 0, lat: 0, zoom: 18 },
+        year: 2027,
+        timezone: zone.timezone,
+        lifeWorker: false,
+        life,
+        now: () => date,
+        processions: [route, { ...route, id: 'any-season', season: undefined }],
+        climate: {
+          wind: [
+            { months: [12], from: 45, strength: 'breeze' },
+            { months: [9], from: 225, strength: 'gusty' },
+          ],
+          default: { from: 90, strength: 'calm' },
+          source: 'Fixture',
+          rivers: { level: [0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0.5], source: 'Fixture' },
+        },
+        cityLife: {
+          source: 'Fixture',
+          seasons: [
+            { ...season('winter', 12, 1, 31), moment: { day: -7, at: 1140 } },
+            season('fiesta', 9, 1, 30),
+            {
+              ...season('new-year', 12, 1, 31),
+              window: { from: { month: 12, day: 1 }, to: { month: 1, day: 6 } },
+              moment: { day: -13, at: 1140 },
+            },
+          ],
+        },
+      });
+      await vi.dynamicImportSettled();
+      const step = vi.spyOn(LifeWorld.prototype, 'step');
+      let at = 0;
+      const show = (ms = 2000) => {
+        for (const end = at + ms; at < end;) draw((at += 50));
+        const weather = step.mock.lastCall![5]!;
+        return {
+          date: weather.date,
+          folklore: weather.folkloreDate,
+          works: [weather.today, weather.ahead ?? 0],
+          minutes: Math.round(weather.minutes!),
+          wind: weather.windPreset,
+          sun: weather.sunAltitude,
+          season: weather.season,
+          month: atlas.getSurroundings().month,
+          river: Math.round(vi.mocked(glyphPass).mock.calls.at(-1)![11]!.year!.river * 10) / 10,
+        };
+      };
+      return show;
+    };
+    const today = cityTime(april, zone).day;
+
+    it('goes to that of a picked season with a moment, but not for the street works, and back', async () => {
+      const show = await open({ time: 'live' });
+      const before = show();
+      expect(before).toMatchObject({ month: 4, wind: 'calm', season: null, works: [today, 0] });
+      atlas.setLife({ season: 'winter', time: 1140, month: 12 });
+      const eve = cityTime(new Date('2027-12-24T11:00:00Z'), zone);
+      const { sun, ...shown } = show();
+      expect(shown).toEqual({
+        date: { epochDay: eve.day, weekday: eve.weekday, preview: true },
+        folklore: { epochDay: eve.day, preview: 'winter' },
+        works: [today, 240],
+        minutes: 1140,
+        wind: 'breeze',
+        season: 'winter',
+        month: 12,
+        river: 0.5,
+      });
+      expect(sun).toBeCloseTo(solarPosition(new Date('2027-12-24T11:00:00Z'), 0, 0).altitude, 5);
+      // The hour by hand: the city's clock runs through that day.
+      atlas.setLife({ time: 'live' });
+      expect(show()).toMatchObject({ minutes: 600, month: 12, date: { epochDay: eve.day } });
+      // One without a moment stays on today, as Today does.
+      atlas.setLife({ season: 'fiesta', month: undefined });
+      expect(show()).toMatchObject({ season: 'fiesta', month: 4, date: { epochDay: today } });
+      atlas.setLife({ season: 'auto' });
+      expect(show()).toEqual(before);
+    });
+
+    it('leaves the street works be for a day that has just gone by, and what goes on now its own day', async () => {
+      // Its best day was December 24, and it is still going on.
+      const january = new Date('2027-01-03T02:00:00Z');
+      const { day } = cityTime(january, zone);
+      const show = await open({ season: 'new-year', time: 1140, month: 12 }, january);
+      expect(show()).toMatchObject({ date: { epochDay: day - 10 }, month: 12, works: [day, 0] });
+      // A month by hand is the next one of that name.
+      atlas.setLife({ season: 'auto' });
+      expect(show()).toMatchObject({ works: [day, 330] });
+
+      const saturday = new Date('2027-09-18T10:00:00Z');
+      const now = await open({ season: 'new-year', time: 1140, month: 12 }, saturday);
+      const its = cityTime(saturday, zone).day;
+      expect(now().date!.epochDay).not.toBe(its);
+      atlas.setLife({ time: 'live' });
+      expect(now()).toMatchObject({ date: { epochDay: its }, folklore: { epochDay: its } });
+    });
+
+    it('is looked at, not lived, on its own days too, while its clock stands still', async () => {
+      const date = new Date('2026-12-28T02:00:00Z');
+      const show = await open({ season: 'winter', time: 1140 }, date);
+      const day = cityTime(new Date('2026-12-24T11:00:00Z'), zone).day;
+      expect(show().date).toMatchObject({ epochDay: day, preview: true });
+      atlas.setLife({ time: 'live' });
+      expect(show().date).toMatchObject({ epochDay: day, preview: false });
+      atlas.setLife({ season: 'auto', time: 1140 });
+      expect(show().date).toMatchObject({ epochDay: day + 4, preview: false });
+    });
+
+    it('is that of an event for as long as it plays, with its season, whatever is picked', async () => {
+      const show = await open({ season: 'winter', time: 1140, month: 12 });
+      const before = show();
+      const day = cityTime(new Date('2027-09-18T08:00:00Z'), zone).day;
+      const its = { month: 9, wind: 'gusty', works: [day, 0], date: { epochDay: day } };
+      expect(atlas.playProcession('fiesta-event')).toBe(true);
+      const changed = vi.fn();
+      atlas.on('seasonchange', changed);
+      expect(show()).toMatchObject({ ...its, season: 'fiesta', river: 0 });
+      // It does not go back and forth on the way.
+      expect(changed).toHaveBeenCalledOnce();
+      expect(show().folklore).toEqual({ epochDay: day });
+      atlas.stopProcession();
+      expect(show()).toEqual(before);
+      // One that is part of no season leaves the picked one be, and brings that of its day to today.
+      atlas.playProcession('any-season');
+      expect(show()).toMatchObject({ ...its, season: 'winter' });
+      atlas.setLife({ season: 'auto' });
+      expect(show()).toMatchObject({ ...its, season: 'fiesta' });
+    });
+  });
   it('advances the event clock and lighting in renderer frames, restores preferences and cancels on Life off/reduced motion', async () => {
     atlas.destroy();
     const original = InlineHosts.createConfiguredInlineHost,
@@ -3099,11 +3258,8 @@ describe('live motion preference', () => {
     const reports: (ProcessionRun | null)[] = [];
     atlas.on('procession', (run) => reports.push(run));
     draw(10);
-    const cropInPasses = () => {
-      expect(vi.mocked(selectPass).mock.calls.at(-1)![11]).toMatchObject({
-        stage: CROP_STAGE.transplanted,
-        progress: 0,
-      });
+    const cropInPasses = (stage: number = CROP_STAGE.transplanted) => {
+      expect(vi.mocked(selectPass).mock.calls.at(-1)![11]).toMatchObject({ stage });
       expect(vi.mocked(glyphPass).mock.calls.at(-1)![18]).toEqual(
         vi.mocked(selectPass).mock.calls.at(-1)![11],
       );
@@ -3117,21 +3273,24 @@ describe('live motion preference', () => {
     expect(new Set(minutes).size).toBeGreaterThan(1);
     expect(requests.at(-1)?.step.weather?.minutes).toBeGreaterThanOrEqual(720);
     expect(requests.at(-1)?.step.weather?.minutes).toBeLessThan(730);
-    cropInPasses();
+    // The fields are those of its day, too, and turn as they do for a month.
+    cropInPasses(CROP_STAGE.harvested);
     expect(atlas.getLife().time).toBe(1320);
     atlas.stopProcession();
     draw(2250);
     expect(reports.at(-1)).toBeNull();
     expect(requests.at(-1)?.step.weather?.minutes).toBe(1320);
+    for (let at = 2300; at <= 4300; at += 50) draw(at);
+    cropInPasses();
     atlas.playProcession(event.id);
     atlas.setLife({ enabled: false });
-    draw(2300);
+    draw(4350);
     cropInPasses();
     expect(reports.at(-1)).toBeNull();
     atlas.setLife({ enabled: true });
     atlas.playProcession(event.id);
     atlas.setReducedMotion(true);
-    draw(2400);
+    draw(4400);
     cropInPasses();
     expect(vi.mocked(selectPass).mock.calls.at(-1)![6]).toBe(0);
     expect(reports.at(-1)).toBeNull();
@@ -3627,7 +3786,7 @@ describe('live motion preference', () => {
     atlas = createAtlas(canvas, {
       tilesUrl: '/test.pmtiles',
       bounds: [-1, -1, 1, 1],
-      initialCamera: { lng: 0, lat: 0, zoom: 18.5 },
+      initialCamera: { lng: 0, lat: 0, zoom: 16.5 },
       year: 2026,
       life: { season: 'feast' },
       cityLife: {
@@ -3650,10 +3809,10 @@ describe('live motion preference', () => {
         .some((f) => f.kind === 'season-bunting');
     draw(100);
     expect(hasBunting()).toBe(false);
-    atlas.setCamera({ zoom: 18.75 });
+    atlas.setCamera({ zoom: 16.75 });
     draw(200);
     expect(hasBunting()).toBe(true);
-    atlas.setCamera({ zoom: 18.5 });
+    atlas.setCamera({ zoom: 16.5 });
     draw(300);
     expect(hasBunting()).toBe(false);
   });

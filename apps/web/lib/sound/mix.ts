@@ -9,6 +9,8 @@ import { floodAbout, pushes } from './wading';
 import { EVENTS, TURNS, turnAt } from './events';
 import { FIELDS, GREEN, LAWNS, PAVED, ROOFS, SHRUBS, TREES } from './cover';
 import { cloudFalls, rainfall } from './rainfall';
+import { festiveLoops } from './festive';
+import { FESTIVE_LOOP_GAIN, FESTIVE_SHOT_GAIN } from './festive/tables';
 import { batch, mixes } from './sites';
 import {
   atHand,
@@ -100,7 +102,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   wade: 0.2,
   whirl: 0.2,
   drain: 0.17,
-  generator: 0.13,
+  generator: 0.08,
   homes: 0.22,
   schoolyard: 0.2,
   lesson: 0.2,
@@ -113,6 +115,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   reading: 0.2,
   response: 0.24,
   peace: 0.16,
+  graveTalk: 0.16,
   videoke: 0.2,
   fireSiren: 0.2,
   bus: 0.24,
@@ -127,15 +130,16 @@ const LOOP_GAIN: Record<LoopName, number> = {
   openMass: 0.36,
   purr: 0.16,
   kite: 0.18,
-  roller: 0.28,
+  roller: 0.17,
   mixer: 0.16,
   flock: 0.5,
   gabble: 0.14,
+  ...FESTIVE_LOOP_GAIN,
   // Papery wings, and a room next door: both for whoever comes close.
   swarm: 0.17,
   television: 0.13,
   // A line that is down (power.ts): lower than a generator, right beside it.
-  buzz: 0.09,
+  buzz: 0.055,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -202,7 +206,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   // A branch that a storm breaks off (branches.ts), over the wind, and whoever drags it under it.
   limbFall: 0.34,
   limbDrag: 0.12,
-  sheetRattle: 0.12,
+  sheetRattle: 0.18,
   sheetClang: 0.24,
   // A car that dies in the flood, and those who push it (stranded.ts).
   sputter: 0.2,
@@ -237,7 +241,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   ballast: 0.06,
   clunk: 0.2,
   bang: 0.34,
-  arc: 0.06,
+  arc: 0.05,
   aww: 0.14,
   hum: 0.12,
   relay: 0.25,
@@ -265,9 +269,9 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   reverseBeep: 0.05,
   bagThud: 0.3,
   compactor: 0.14,
-  jackhammer: 0.15,
+  jackhammer: 0.16,
   shovel: 0.1,
-  hammering: 0.15,
+  hammering: 0.12,
   clank: 0.1,
   flockRush: 0.36,
   // Nor does the river make a fuss: heavy as it is, a carabao's flop is no louder than an oar's slap.
@@ -287,8 +291,6 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   sickle: 0.14,
   quacks: 0.24,
   sweep: 0.15,
-  // A line that is down: most of its arcs are heard no more than a twig.
-  snap: 0.05,
   applause: 0.2,
   // Life behind the walls stays there.
   laugh: 0.11,
@@ -299,6 +301,11 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   saw: 0.06,
   drip: 0.09,
   dogYawn: 0.16,
+  carnivalLaugh: 0.09,
+  newYearRoar: 0.25,
+  ...FESTIVE_SHOT_GAIN,
+  // A line that is down: most of its arcs are heard no more than a twig.
+  snap: 0.04,
   // Parking is a background: a car that backs up is no alarm, and its doors are padded (lots.ts).
   backBeep: 0.032,
   carDoor: 0.25,
@@ -716,7 +723,9 @@ export function loopLevels(
     else if (name === 'gabble')
       level = near * loudness(Math.max(0, power - GABBLE.from) / GABBLE.half);
     // Music is for those who come close.
-    else if (name === 'carnival') level = ramp(16, 19, s.zoom) * loudness(power);
+    // Its organ turns with the carousel, which stands still in a storm.
+    else if (name === 'carnival')
+      level = ramp(16, 19, s.zoom) * loudness(power) * (1 - s.rain * ramp(0.9, 1.05, s.wind));
     else if (name === 'generator') level = ramp(16.5, 19, s.zoom) * loudness(power);
     else if (name === 'whirl' || name === 'drain')
       level = ramp(17.5, 19.5, s.zoom) * loudness(power);
@@ -904,6 +913,16 @@ export function loopLevels(
     const close = closeness(from, carryOf('flock'));
     const turns = FULL.straight + (1 - FULL.straight) * ramp(0, FULL.turns, swarm.turns);
     set('flock', swarming(swarm, s.zoom) * fade(close) * turns, from.pan, close);
+  }
+  for (const [name, { level, pan, near: close, rate }] of festiveLoops(s)) {
+    // One hymn at a time, and one drum line: the band waits while the devotees sing, and the
+    // nearest school's drummers while all the parade's drums beat.
+    if (name === 'bandHymn' && turn === 'devotees') continue;
+    if (name === 'paradeCadence' && turn === 'drums') continue;
+    // A crowd farther off never quiets the one right here.
+    const here = out.get(name);
+    set(name, near * level, pan, close, rate);
+    if (here && here.gain > (out.get(name)?.gain ?? 0)) out.set(name, here);
   }
   const wings = together(
     s,

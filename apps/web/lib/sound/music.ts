@@ -27,7 +27,7 @@ export function cycle(harmonics: readonly number[]): Float32Array {
 }
 
 /** Adds an organ pipe: it speaks within 15 ms, holds, and stops as quickly. */
-function pipe(
+export function pipe(
   out: Float32Array,
   wave: Float32Array,
   time: number,

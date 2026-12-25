@@ -76,7 +76,7 @@ export class Crews {
     const waving: typeof this.waving = new Set();
     const due: typeof this.due = new Map();
 
-    const hear = (agent: SoundingAgent, name: ShotName, rate: number) => {
+    const hear = (agent: SoundingAgent, name: ShotName, rate: number, who?: number) => {
       const from = hearFrom(s, agent);
       const close = closeness(from, carryOf(name));
       const gain = SHOT_GAIN[name] * nearness(s.zoom) * fade(close);
@@ -84,7 +84,7 @@ export class Crews {
       // The rattle of a jackhammer is the first thing that distance takes away.
       const near = name === 'jackhammer' ? fade(close) : close;
       const level = { gain, pan: 0.7 * from.pan, near };
-      out.push({ name, rate, level });
+      out.push({ name, rate, level, ...(who !== undefined && { who }) });
       return true;
     };
     const goesOn = (agent: SoundingAgent, id: number, job: Job) => {
@@ -133,7 +133,7 @@ export class Crews {
           ? now - this.rang > again
           : goes(speed) && speed! < slow && now > this.rings;
       // A bell is cast to its note, and each truck has its own.
-      if (rings && hear(agent, 'truckBell', 0.95 + 0.1 * ((id * 0.618) % 1))) {
+      if (rings && hear(agent, 'truckBell', 0.95 + 0.1 * ((id * 0.618) % 1), id)) {
         this.rang = now;
         this.rings = now + within(every);
       }

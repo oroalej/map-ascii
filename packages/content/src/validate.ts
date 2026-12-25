@@ -250,17 +250,20 @@ export async function loadCityPacks(
           });
       });
     for (const [index, season] of (city.life?.seasons ?? []).entries())
-      for (const id of season.congregations?.landmarks ?? [])
-        if (!landmarks.has(id))
-          errors.push({
-            file: configFile,
-            message: `life.seasons.${index}.congregations.landmarks: no landmark "${id}"`,
-          });
-        else if (landmarks.get(id)!.type !== 'church')
-          errors.push({
-            file: configFile,
-            message: `life.seasons.${index}.congregations.landmarks: landmark "${id}" is not a church`,
-          });
+      for (const [where, ids = []] of [
+        ['congregations', season.congregations?.landmarks],
+        ['christmas.dawn', season.christmas?.dawn?.landmarks],
+      ] as const)
+        for (const id of ids) {
+          const wrong = !landmarks.has(id)
+            ? `no landmark "${id}"`
+            : landmarks.get(id)!.type !== 'church' && `landmark "${id}" is not a church`;
+          if (wrong)
+            errors.push({
+              file: configFile,
+              message: `life.seasons.${index}.${where}.landmarks: ${wrong}`,
+            });
+        }
 
     for (const [sound, type] of [
       ['bells', 'church'],

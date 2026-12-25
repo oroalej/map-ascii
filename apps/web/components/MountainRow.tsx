@@ -7,12 +7,13 @@ import {
   type CloudMood,
   type MountainConfig,
   type MountainRain,
+  type RuntimeSeasonConfig,
 } from '@atlas/shared';
 import { useId, type MouseEvent } from 'react';
 import { useReducedMotion } from '@/lib/motion';
 import { useSmallScreen } from '@/lib/screen';
 import { mountainEntry } from '@/lib/search';
-import { TIME_MINUTES, useLifeStore } from '@/state/life';
+import { minutesOf, useLifeStore } from '@/state/life';
 import { menuControls } from '@/state/menu';
 import { selectPlace } from '@/state/selection';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
@@ -21,7 +22,7 @@ import { tourControls } from '@/state/tour';
 import { useUiStore } from '@/state/ui';
 import { useCanRain, useMountainRain, useRain } from '@/state/weather';
 import { goToEntry } from './SearchBox';
-import { useCityMinutes, useCityToday } from './SeasonControl';
+import { useCityMinutes, useShownDay } from './SeasonControl';
 import styles from './MenuPanel.module.css';
 
 /** The river in the city that rain on the mountain raises. */
@@ -45,12 +46,11 @@ export const RAINS: Record<MountainRain, (river: string) => string> = {
 /** What the clouds on the mountain do at the time that the map shows, in the month it is. */
 function useCloudNote(
   mountain: MountainConfig,
-  climate: ClimateConfig,
+  month: number,
   timezone: string | undefined,
   storm: boolean,
 ): string {
   const time = useLifeStore((s) => s.time);
-  const { month } = useCityToday(timezone);
   const now = useCityMinutes(timezone);
   const rain = useRain();
   // An event being played has its own time.
@@ -59,7 +59,7 @@ function useCloudNote(
   if (storm || (rain && rain !== 'sunshower')) return MOODS.covered;
   const mood = cloudMood(mountain, {
     month,
-    minutes: played ?? (time === 'live' ? now : TIME_MINUTES[time]),
+    minutes: played ?? (time === 'live' ? now : minutesOf(time)),
   });
   if (mood !== 'few') return MOODS[mood];
   // Whoever finds only a few of them learns when to come back.
@@ -193,19 +193,21 @@ function WaterButton({
 export function MountainRow({
   mountain,
   climate,
+  seasons,
   timezone,
 }: {
   mountain: MountainConfig;
   climate: ClimateConfig;
+  seasons: readonly RuntimeSeasonConfig[] | undefined;
   timezone: string | undefined;
 }) {
   const noteId = useId();
   const small = useSmallScreen();
-  const { month } = useCityToday(timezone);
+  const { month } = useShownDay({ seasons, timezone });
   const storm = useLifeStore(
     ({ wind }) => (wind === 'live' ? seasonalWind(climate, month).strength : wind) === 'storm',
   );
-  const clouds = useCloudNote(mountain, climate, timezone, storm);
+  const clouds = useCloudNote(mountain, month, timezone, storm);
   const rain = useMountainRain();
   const never = useNoRain();
   const { river, meets } = mountain.rain ?? {};

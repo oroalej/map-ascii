@@ -1,3 +1,4 @@
+import { FESTIVE_CARRY } from './festive/tables';
 import type { LoopName, ShotName } from './synth';
 
 /**
@@ -106,6 +107,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   restart: 90,
   wade: 70,
   generator: 60,
+  graveTalk: 30,
   tricycle: 110,
   motorcycle: 110,
   diesel: 120,
@@ -117,6 +119,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   reading: 110,
   response: 110,
   peace: 110,
+  carnivalLaugh: 110,
   marching: 120,
   handbells: 120,
   vendorBell: 120,
@@ -148,6 +151,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   throng: 320,
   viva: 350,
   bang: 350,
+  newYearRoar: 420,
   drums: 380,
   march: 380,
   train: 380,
@@ -156,6 +160,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   fireSiren: 500,
   bell: 600,
   trainHorn: 700,
+  ...FESTIVE_CARRY,
 };
 const ENGINE = 160;
 
