@@ -841,3 +841,22 @@ it('uses the shared default corridor for an unknown-width arm', () => {
   expect(associated).toHaveLength(1);
   expect(associated[0]!.body.y).toBeCloseTo(center.y / pm);
 });
+
+it('does not wait for ever for those who only walk up to the stripes', () => {
+  const { life, car, human } = fixture(false, 30),
+    p = life.junctionIndex.movement(car, 60 * pm)!,
+    { body, entrances } = life.junctionCrossings.forArm(p.junction, p.entry)[0]!,
+    [curb, other] = entrances;
+  const clear = (tired: boolean) => life.junctionCrossings.clear(p, humanView(life), false, tired);
+  const far = Math.hypot(other.x - curb.x, other.y - curb.y);
+  // One meter before the curb, on the way over.
+  Object.assign(human, {
+    ...{ hx: (other.x - curb.x) / far, hy: (other.y - curb.y) / far },
+    ...{ x: (curb.x - (other.x - curb.x) / far) * pm, y: (curb.y - (other.y - curb.y) / far) * pm },
+  });
+  life.movers.push(human);
+  expect([clear(false), clear(true)]).toEqual([false, true]);
+  // Whoever is on them is waited for, however long that takes.
+  Object.assign(human, { x: body.x * pm, y: body.y * pm });
+  expect(clear(true)).toBe(false);
+});

@@ -206,3 +206,12 @@ export class BankLand {
     return farms.some(([u, v, radius]) => (Math.hypot(u - x, v - y) - radius) * meters < far);
   }
 }
+
+const lands = new WeakMap<LifeTile['life'], BankLand>();
+/** What a tile's land is, worked out once for all who ask. Whoever may wait asks whether it is `known`. */
+export function landOf(tile: LifeTile): BankLand {
+  let land = lands.get(tile.life);
+  if (!land) lands.set(tile.life, (land = new BankLand(tile)));
+  return land;
+}
+export const landKnown = ({ life }: LifeTile) => lands.has(life);

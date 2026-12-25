@@ -124,3 +124,18 @@ describe('whirls of dust', () => {
     expect(counts.at(-1)!).toBeLessThan(Math.max(...counts) * 0.6);
   });
 });
+
+it('stands as a funnel on a map that leans', () => {
+  const reach = (tilt?: FieldScene['tilt']) => {
+    const [west, south, east, north] = field(0).bounds;
+    // All of them are to the south-east of its middle.
+    const bounds = [west - (east - west), south, east, north + (north - south)] as FieldScene['bounds']; // prettier-ignore
+    const seen = some(watched({ tilt, ...(tilt && { bounds }) }, 900));
+    const { touches } = seen[Math.floor(seen.length / 2)]!;
+    const marks: [number, number][] = [];
+    const pen = { wide: 0.8, tall: 1.4, mark: (_: string, col: number, row: number) => marks.push([col * 0.8, row * 1.4]) }; // prettier-ignore
+    touches[0]!.draw!(pen as unknown as Pen);
+    return Math.max(...marks.map(([x, y]) => Math.hypot(x, y)));
+  };
+  expect(reach({ middle: [500, 400], each: 0.005 })).toBeGreaterThan(reach() + 1);
+});

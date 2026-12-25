@@ -26,8 +26,8 @@ import { floodHere, waterInReach } from './storm';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
 import { view, viewBounds } from './view';
-import { watered } from './wild';
 import { fogOffset, leavesLie } from './weather';
+import { watered } from './wild';
 import { species } from './year';
 
 /** The on-screen classes are read back at most this often. */

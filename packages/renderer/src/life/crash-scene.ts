@@ -5,6 +5,7 @@
  * truck backs up to the other and takes it away on its bed. Whoever is told about here is out of the
  * traffic meanwhile; what the rest of it does is up to life/narrows.ts.
  */
+import type { WorldGroundGuard } from './world/shapes';
 import type { DialogueWork, EmojiMood } from '@atlas/shared';
 import { smooth } from '../math';
 import { TOW_BED } from './crash-look';
@@ -99,7 +100,16 @@ export type SceneWorld = {
   /** Takes a vehicle out of the traffic: from then on it is driven by whoever took it. */
   takeOver(life: TileLife, m: Mover): void;
   /** Puts it back into the traffic on a line, so many m along it; whether there is room. */
-  handBack(life: TileLife, m: Mover, line: number, dir: 1 | -1, at: number, v: number): boolean;
+  handBack(
+    life: TileLife,
+    m: Mover,
+    line: number,
+    dir: 1 | -1,
+    at: number,
+    v: number,
+    /** What keeps bodies apart in this step, for whoever has it at hand. */
+    guard?: WorldGroundGuard,
+  ): boolean;
   /** One that is out of it is gone for good. */
   forget(m: Mover): void;
   /** Has neighbors come to places beside the street, m in the tile, who look at `sight`. */

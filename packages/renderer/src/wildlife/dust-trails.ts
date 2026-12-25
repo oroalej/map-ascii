@@ -3,7 +3,8 @@
  * that on the trees comes from: a few grains at a time come up behind its wheels, are drawn along after
  * it, spread to both sides, drift off with the wind and thin out. The heavier and the faster it is, the
  * more; none where the ground is wet. Where a grain is follows from how long ago it came up. The
- * simulation knows nothing of it: how fast a vehicle goes is told by where it was before.
+ * simulation knows nothing of it: how fast a vehicle goes is told by where it was before. On a map that
+ * leans a cloud of it hangs over the road besides (dust-clouds.ts).
  */
 import { DEFAULT_ROAD_WIDTH_M, localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
 import { ramp } from '../characters';
@@ -15,6 +16,7 @@ import { VEHICLES } from '../life/vehicles';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { between } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
+import { CLOUDS, DustClouds } from './dust-clouds';
 import { Onlookers, idOf, inTheOpen } from './onlookers';
 import { inside } from './plane';
 import type { LngLat, Troop, Wild, WildCue, WildScene } from './scene';
@@ -185,6 +187,13 @@ export class DustTrails implements Troop {
   private serial = 0;
   private cues: WildCue[] = [];
   private readonly others = new Onlookers('dusty');
+  private readonly clouds = new DustClouds();
+
+  /** Somebody the cloud drifts over may say so. */
+  private readonly reaches = (at: LngLat, scene: WildScene) => {
+    const { reach, chance } = CLOUDS.coughs;
+    this.others.ask(scene, at, { reach, chance, who: inTheOpen });
+  };
 
   update(scene: WildScene): Wild {
     const { clock, year, wet, rain, wide, tiles } = scene;
@@ -199,14 +208,15 @@ export class DustTrails implements Troop {
       for (const [id, { seen }] of this.tracks) if (seen !== clock) this.tracks.delete(id);
     } else this.tracks.clear();
     this.grains = this.grains.filter(({ born, way }) => clock - born < way.seconds);
-    const touches = this.grains.filter(({ born }) => born <= clock);
-    for (const one of touches) one.age = clock - one.born;
+    const grains = this.grains.filter(({ born }) => born <= clock);
+    for (const one of grains) one.age = clock - one.born;
+    const cloud = this.clouds.update(scene, this.reaches);
     const { cues } = this,
       changed = this.others.show(scene);
-    if (!touches.length && !cues.length && !changed) return NOTHING;
+    if (!grains.length && !cloud && !cues.length && !changed) return NOTHING;
     return {
-      touches,
-      ...(touches.some(({ age }) => age < 1) && { fastest: TRAILS.fastest }),
+      touches: cloud ? [...grains, cloud] : grains,
+      ...(grains.some(({ age }) => age < 1) && { fastest: TRAILS.fastest }),
       ...(cues.length && { cues }),
       ...(changed && { changed }),
     };
@@ -214,6 +224,7 @@ export class DustTrails implements Troop {
   clear() {
     this.tracks.clear();
     this.grains = [];
+    this.clouds.clear();
     this.others.clear();
   }
 
@@ -252,6 +263,7 @@ export class DustTrails implements Troop {
     }
     const who = (other: VisibleAgent) => idOf(other) !== id && inTheOpen(other);
     if (pace >= TRAILS.crunch) this.others.ask(scene, at, { ...TRAILS.coughs, who });
+    if (scene.tilt) this.clouds.raise({ id, at, way, far, pace, size, width, dry }, scene);
     track.wants = TRAILS.grains * size * (0.65 + 0.35 * ramp(pace, TRAILS.pace)) * dry;
     // They share what may be in the air, so that a trail is as even with many as with one.
     let all = 0;

@@ -1,0 +1,159 @@
+/** Where vehicles stand in line for passengers: on open ground beside a street, out of its traffic. */
+import { clamp, dist, type Point } from '../../math';
+import { inTile, LifeLine } from '../geometry';
+import type { TileLife } from '../tile/tile-life';
+import { VEHICLES } from '../vehicles';
+import type { Goal } from './goals';
+import type { CrowdNet } from './net';
+import { pointOn, type Link, type Plan } from './streets';
+import { doorFrom } from './trails';
+
+export type Craft = 'tricycle' | 'jeepney';
+export const STANDS = {
+  /** So many stand there at most, and a place for fewer than that is none. */
+  slots: { tricycle: [4, 12], jeepney: [1, 2] },
+  /** How far they are from each other, and from the edge of the carriageway, m. */
+  gap: 0.7,
+  curb: 0.15,
+  /** How far a stand is from where people come from, and from the next one, m. */
+  reach: 95,
+  apart: 170,
+  /** Whoever leaves needs so much of the street ahead, m, and joins it so far on. */
+  ahead: 27,
+  joins: 9,
+  /** People wait for a ride so far behind the line, m from the carriageway, and so far apart. */
+  queue: { off: 2.9, apart: 0.75, most: 10 },
+} as const;
+
+/** The lane of a street that goes one way past a place, as the traffic knows it. */
+export type Lane = {
+  life: TileLife;
+  line: number;
+  dir: 1 | -1;
+  /** m from where it begins, that way. */
+  at: number;
+  length: number;
+};
+export type Stand = {
+  craft: Craft;
+  link: Link;
+  /** Where the first one stands, m along the street; the others are behind it. */
+  head: number;
+  slots: number;
+  /** Doors nearby that passengers come from. */
+  doors: readonly Point[];
+  at: Point;
+};
+
+export const spacing = (craft: Craft) => VEHICLES[craft].length + STANDS.gap;
+/** So far to the right of the middle of a street, m along it. */
+export function beside(link: Link, at: number, off: number) {
+  const { x, y, hx, hy } = pointOn(link, clamp(at, 0, link.length));
+  return { x: x - hy * off, y: y + hx * off, hx, hy };
+}
+/** Where one stands that is so far behind the first, m. */
+export const placeIn = (
+  { craft, link, head }: Pick<Stand, 'craft' | 'link' | 'head'>,
+  back: number,
+) => beside(link, head - back, link.width / 2 + STANDS.curb + VEHICLES[craft].width / 2);
+/** Where the `i`th passenger waits. */
+export const waitsAt = ({ link, head }: Stand, i: number) =>
+  beside(link, head - i * STANDS.queue.apart, link.width / 2 + STANDS.queue.off);
+
+export function laneAt(
+  plan: Plan,
+  tiles: Iterable<TileLife>,
+  owns: (life: TileLife, p: Point) => boolean,
+  p: Point,
+  way: { hx: number; hy: number },
+): Lane | undefined {
+  let best: Lane | undefined;
+  for (const life of tiles) {
+    const q = plan.into(life.tile, p);
+    if (!inTile(q) || !owns(life, q)) continue;
+    const { kinds, starts, coords, oneway, navigationOnly } = life.geo;
+    let least = 12 * life.perMeter;
+    for (let line = 0; line < kinds.length; line++) {
+      if (kinds[line]! > LifeLine.roadMinor || navigationOnly?.[line]) continue;
+      for (let v = starts[line]!; v < starts[line + 1]! - 1; v++) {
+        const [ax, ay] = [coords[v * 2]!, coords[v * 2 + 1]!],
+          [dx, dy] = [coords[v * 2 + 2]! - ax, coords[v * 2 + 3]! - ay],
+          run = Math.hypot(dx, dy);
+        if (!run) continue;
+        const t = clamp(((q.x - ax) * dx + (q.y - ay) * dy) / (run * run)),
+          off = Math.hypot(q.x - ax - dx * t, q.y - ay - dy * t),
+          along = (dx * way.hx + dy * way.hy) / run;
+        if (off >= least || Math.abs(along) < 0.9) continue;
+        const dir = along > 0 ? 1 : -1;
+        if (oneway?.[line] && oneway[line] !== dir) continue;
+        least = off;
+        const length = life.lineLength(line) / life.perMeter,
+          at = (life.along[v]! + t * run) / life.perMeter;
+        best = { life, line, dir, at: dir === 1 ? at : length - at, length };
+      }
+    }
+  }
+  return best;
+}
+
+/** The streets that lead to a stand, nearest first, and how strongly it calls there, 0 to 1. */
+export function leadingTo(stand: Stand): { link: Link; pull: number }[] {
+  const found = new Map<Link, number>();
+  let edge = [stand.link];
+  for (let pull = 1; pull > 0.12 && edge.length; pull *= 0.7) {
+    const before: Link[] = [];
+    for (const link of edge) {
+      if (found.has(link)) continue;
+      found.set(link, pull);
+      for (const { back } of link.from.links) if (back !== link.back) before.push(back);
+    }
+    edge = before;
+  }
+  return [...found].map(([link, pull]) => ({ link, pull }));
+}
+
+/** The best place for a line near a goal, if there is one. */
+export function standNear(
+  net: CrowdNet,
+  goal: Goal,
+  craft: Craft,
+  /** Whether traffic goes that way there, and one may stand. */
+  suits: (at: Point & { hx: number; hy: number }) => boolean,
+): Stand | undefined {
+  const [least, most] = STANDS.slots[craft],
+    step = spacing(craft) / 2;
+  let best: Omit<Stand, 'doors' | 'at'> | undefined,
+    score = -Infinity;
+  for (const one of net.streets.links) {
+    const near = Math.min(
+      dist(one.from, goal),
+      dist(one.to, goal),
+      dist(pointOn(one, one.length / 2), goal),
+    );
+    if (near > STANDS.reach || one.length < STANDS.ahead + least * 2 * step) continue;
+    for (const link of [one, one.back]) {
+      let open = 0;
+      for (let at = step; at <= link.length - STANDS.ahead; at += step) {
+        const place = placeIn({ craft, link, head: at }, 0);
+        const lie = net.ground.at(place, VEHICLES[craft].width - 0.1, place, step);
+        open = lie === 'open' ? open + 1 : 0;
+        const slots = Math.min(most, (open + 1) >> 1);
+        if (slots < least) continue;
+        const far = dist(place, goal);
+        const worth = slots / most - far / STANDS.reach;
+        if (far > STANDS.reach || worth <= score || !suits(place)) continue;
+        score = worth;
+        best = { craft, link, head: at, slots };
+      }
+    }
+  }
+  if (!best) return;
+  const { link, head } = best,
+    doors: Point[] = [];
+  for (let at = Math.max(1, head - 45); at < Math.min(link.length - 1, head + 14); at += 4) {
+    const from = beside(link, at, link.width / 2 + STANDS.queue.off);
+    const door = doorFrom(from, { x: -from.hy, y: from.hx }, net.ground, 16);
+    if (door) doors.push(door);
+  }
+  return doors.length ? { ...best, doors, at: placeIn(best, 0) } : undefined;
+}

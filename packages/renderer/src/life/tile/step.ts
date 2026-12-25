@@ -32,6 +32,7 @@ import { EMERGENCY, emergencyParked, isUrgent } from '../emergency';
 import { EMOJI } from '../emoji';
 import { traitShare } from '../gatherer-motion';
 import { inTile } from '../geometry';
+import { askAside } from '../in-the-way';
 import { headlightsOn } from '../lamps';
 import { MAKE_WAY } from '../make-way';
 import { MOMENTS } from '../moments';
@@ -866,7 +867,8 @@ export function stepFrame(
         let revoked = false;
         for (const r of table.holds(m)) {
           const p = r.movement;
-          if (r.inside || r.since === undefined || life.junctionClear(p, livePedestrians)) continue;
+          if (r.inside || r.since === undefined || life.junctionClear(p, livePedestrians, m))
+            continue;
           table.revokeGrant(m, p.key);
           capJunction(life, i, p, dt);
           revoked = true;
@@ -1567,6 +1569,15 @@ export function stepFrame(
               (snapshot.walked ?? 0) + Math.hypot(at.x - start.x, at.y - start.y) / life.perMeter;
           }
         }
+        if (!recovered && m.kind === 'dog') {
+          // Nose to nose with a car that waits for it, each would wait for the other for good.
+          // Turned round it takes up the same square, so it may, as a cat does, without asking.
+          restoreMover(m, snapshot);
+          life.beginTurn(m);
+          life.turnBack(m);
+          life.advance(m, 0, false);
+          recovered = true;
+        }
         if (recovered) {
           if (
             m.kind === 'person' &&
@@ -1746,8 +1757,12 @@ export function pedestrianLimiter(
   }
   return (m, target) => {
     view ??= life.standalonePedestrians(shows, near, env);
-    return view.empty && !m.pedestrianHolds
-      ? { target, held: false }
-      : pedestrianControl(life, m, target, view, dt);
+    if (view.empty && !m.pedestrianHolds) return { target, held: false };
+    const decision = pedestrianControl(life, m, target, view, dt);
+    // A courtesy at the stripes is another matter.
+    const slow = 0.05 * life.perMeter;
+    const waits = !decision.held && decision.target < slow && target > slow && (m.v ?? m.speed) < slow; // prettier-ignore
+    askAside(life, m, waits, dt, env?.emojiTime?.clock);
+    return decision;
   };
 }

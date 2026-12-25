@@ -9,7 +9,8 @@ import type { GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile } from '../life/simulate';
-import type { Heave, LngLat, WildCue, WildScene } from '../wildlife/scene';
+import type { Heave, LngLat, Riverway, WildCue, WildScene } from '../wildlife/scene';
+import { clamp } from '../math';
 import { inside } from '../wildlife/plane';
 import { Shore } from '../wildlife/shore';
 import type { Seen } from '../in-view';
@@ -23,11 +24,14 @@ import { Brooks } from './brooks';
 import { Creeks, type MudAt } from './creeks';
 import { DANGER, dangerAt } from './danger';
 import { driftwood } from './driftwood';
+import { Jams, JAMS } from './jams';
+import { holding } from './mats';
 import { Fans } from './fans';
 import { Slumps } from './slumps';
 import { Currents } from './tide';
 import { Trails } from './trails';
 import { Ways } from './ways';
+import { WEEDS, weedy } from './weeds';
 
 /** Waves are heard at a bank from this height on, 0-1, and those of one boat there only so often, s. */
 const LAPS = { from: 0.12, apart: 4.2 } as const;
@@ -53,6 +57,10 @@ export class River {
   private readonly currents: Currents;
   private readonly ways: Ways;
   private readonly creeks = new Creeks();
+  private readonly jams = new Jams();
+  /** What grows in the rivers, and how much of it (`Flowing`). */
+  private plants = { weeds: 0, holds: 0, bloom: 0 };
+  private holds: number | undefined;
   private readonly brooks = new Brooks();
   private readonly fans = new Fans();
   private readonly slumps = new Slumps();
@@ -100,6 +108,9 @@ export class River {
       wide?: number;
       /** How much mud from the mountain is at a place, 0-1, while any is about. */
       mud?: MudAt | undefined;
+      /** Whether crews are out on the river, and whether an event has it to itself. */
+      works?: boolean;
+      cleared?: boolean;
       /** The lie of the land, once it is known: where the creeks have rapids. */
       relief?: Relief | undefined;
     },
@@ -120,6 +131,26 @@ export class River {
       this.fans.step(passed, this.creeks, this.ways, this.currents.speed);
     }
     const { wild } = this.currents;
+    const { year, rush, works = false, cleared = false } = scene;
+    const grows = year?.bloom !== undefined;
+    const leaves = cleared ? 0 : holding(wild, rush);
+    // What an event needs gone goes in some seconds, and comes back so.
+    const { holds = leaves } = this;
+    const turns = still ? 1 : JAMS.turns * passed;
+    this.holds = holds + clamp(leaves - holds, -turns, turns);
+    this.plants = {
+      weeds: weedy(year?.weeds, wild, rush),
+      holds: grows ? this.holds : 0,
+      bloom: year?.bloom ?? 0,
+    };
+    // Nobody works on a wild river, or while nothing moves.
+    this.jams.update(
+      this.ways.bridges,
+      still ? 0 : passed,
+      year?.jams ?? 0,
+      { leaves, works: works && !wild },
+      still,
+    );
     this.went = wild ? this.went + this.currents.speed(0) * passed : 0;
     const { wide = Infinity } = scene;
     const seen = { bounds: this.bounds, wide, time: this.clock };
@@ -172,6 +203,11 @@ export class River {
   readonly heaves = (at: LngLat): Heave | undefined => this.trails.heaveAt(at, this.apart);
   private readonly apart = (speed: number) => crestsApart(speed, this.tall);
 
+  /** `WildScene.rivers` */
+  get rivers(): Riverway {
+    const { ways, posts, bridges } = this.ways;
+    return { ways, posts, bridges, jams: this.jams.all };
+  }
   /** `DrawingFrame.afloat` */
   readonly afloat = (at: LngLat) => ({ high: this.currents.risen(at), heave: this.heaves(at) });
 
@@ -212,6 +248,9 @@ export class River {
       seen.push('rapids');
     if (wide < SHOWN.fans && this.fans.all.some(({ way, at }) => here(way.steps[at]!.at)))
       seen.push('creek-mouths');
+    const weeds = this.plants.weeds >= WEEDS.seen && wide < WEEDS.far[0];
+    if (weeds && this.ways.ways.some(({ steps }) => steps.some(({ at }) => here(at))))
+      seen.push('river-weeds');
     return seen;
   }
   /** The river's place closest to the middle of the view, of those in it that the tide gets to. */
@@ -251,6 +290,7 @@ export class River {
       flowing: {
         ...{ ways: this.ways.ways, posts: this.ways.posts },
         ...{ speed: this.currents.speed, wild: this.currents.wild },
+        ...{ ...this.plants, jams: this.jams.all },
       },
       water: this.shore.around(this.bounds),
     });

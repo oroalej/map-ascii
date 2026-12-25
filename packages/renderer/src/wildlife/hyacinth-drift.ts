@@ -170,6 +170,35 @@ function pace(clump: Clump): number {
   const fast = clump.course.speed / RUNS.river;
   return fast * own(clump, 0, DRIFT.pace) * (1 - (1 - DRIFT.slow) * off * off);
 }
+/**
+ * One that floats there from now on, with so much room to its left and right; everything about it is under
+ * way already, and it keeps to where between the banks it is. Whoever makes it launches it.
+ */
+export function afloat(
+  what: Pick<Clump, 'id' | 'seed' | 'rank' | 'size' | 'kind' | 'washed'>,
+  { x, y }: Spot,
+  course: Course,
+  room: [number, number],
+  grown: number,
+  waters: Waters,
+  clock: number,
+): Clump {
+  const clump: Clump = {
+    ...{ ...what, x, y, vx: 0, vy: 0, flow: { x: course.x, y: course.y }, course },
+    ...{ room, felt: [...room], lane: 0, seeks: 0, caught: false, until: 0, dodges: 0 },
+    ...{ feels: 0, wet: undefined, dry: clock, way: 0, bobs: 0, stir: 0 },
+    ...{ sways: { x: 0, y: 0, size: 0 }, swell: undefined },
+    ...{ gives: 1, gave: -Infinity, grown, goes: false, torn: undefined },
+  };
+  feel(clump, waters, clock);
+  clump.feels = clock + DRIFT.feels * own(clump, 11);
+  clump.way = own(clump, 12, [0, 2 * Math.PI]);
+  clump.bobs = own(clump, 13, [0, 2]);
+  clump.until = clock + own(clump, 14, [0, CAUGHT.tries[1]]);
+  const [a, b] = clump.room;
+  clump.lane = Math.max(-0.75, Math.min(0.75, (a - b) / Math.max(1, a + b)));
+  return clump;
+}
 /** Going with the river from the start. */
 export function launch(clump: Clump) {
   const speed = clump.caught ? 0 : pace(clump);

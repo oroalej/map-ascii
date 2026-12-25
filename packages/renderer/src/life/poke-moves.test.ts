@@ -4,6 +4,7 @@ import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { CAR_ALARMS } from './car-alarms';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { Visit } from './interactions';
+import { IN_THE_WAY } from './in-the-way';
 import { POKED } from './pokes';
 import { signalState } from './signals';
 import { LifeWorld, type Gatherer, type Mover, type VisibleAgent, type Walker } from './simulate';
@@ -42,7 +43,7 @@ const greeting: DialogueChoice = {
 };
 
 /** A road along y = 0 with a path `path` m from its middle, a river further off, and nobody about. */
-function street({ signal = false, path = HALF + CURB, speaks = false } = {}) {
+function street({ signal = false, path = HALF + CURB, speaks = false, cell = 1 } = {}) {
   const b = new LifeBuilder();
   const line = (y: number, kind: LifeLine, width?: number) =>
     b.line(
@@ -87,7 +88,7 @@ function street({ signal = false, path = HALF + CURB, speaks = false } = {}) {
       undefined,
       undefined,
       { rain: 0, minutes: 780 },
-      1,
+      cell,
       1.8,
       1,
       undefined,
@@ -542,6 +543,21 @@ describe('poking whoever drives', () => {
     f.run(0.5);
     poked(5);
     expect((car.x - behind.x) / pm).toBeGreaterThan(5);
+  });
+
+  it('honks at who stands about where it has to pass, and they step aside for good', () => {
+    const f = street({ path: 40, cell: 2.3 });
+    const car = f.vehicle(-12, { lane: 1.5, chosenLane: 1.5 });
+    const g = f.stander(0, HALF + CURB - 0.05);
+    f.run(6);
+    // Its characters are wider than it, so it would never have got past them.
+    expect(f.place(car).x).toBeLessThan(-3);
+    const moods = new Set<string | undefined>();
+    f.run(IN_THE_WAY.after + 3, () => moods.add(f.bubble(g)));
+    expect(f.place(car).x).toBeGreaterThan(0);
+    expect([...moods]).toContain('rushing');
+    f.run(ASIDE.stay + 2);
+    expect(f.place(g).y).toBeGreaterThan(HALF + CURB + 1);
   });
 
   it('hurries those on foot before a horn, wherever it sounds', () => {

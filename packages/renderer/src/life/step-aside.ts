@@ -34,14 +34,16 @@ type Shooed = {
   /** Where they are heading, once that is found. */
   to?: Pick<Gatherer, 'x' | 'y' | 'hx' | 'hy'>;
   asked: boolean;
+  /** Whether they come back. */
+  returns: boolean;
 };
 
 export class StepAside {
   private readonly shooed = new WeakMap<Gatherer, Shooed>();
-  /** Has someone step aside, or further aside, from their next step on. */
-  ask(g: Gatherer, clock: number) {
+  /** Has someone step aside, or further aside, from their next step on; for good without `returns`. */
+  ask(g: Gatherer, clock: number, returns = true) {
     const { x, y, drive } = this.shooed.get(g) ?? g;
-    this.shooed.set(g, { x, y, drive, back: clock + ASIDE.stay, asked: true });
+    this.shooed.set(g, { x, y, drive, back: clock + ASIDE.stay, asked: true, returns });
   }
   /** Whether they are on their way aside just now, and in a hurry. */
   hurries(g: Gatherer): boolean {
@@ -62,6 +64,10 @@ export class StepAside {
         delete g.momentFacing;
         g.drive = (ASIDE.pace * perMeter) / g.speed;
         g.pause = 0;
+      } else if (!own.returns) {
+        // No room beside them: then to some other place on their grounds.
+        this.shooed.delete(g);
+        [g.tx, g.ty, g.pause] = [g.x, g.y, 0];
       }
       return;
     }
@@ -74,6 +80,7 @@ export class StepAside {
       [g.tx, g.ty] = [g.x, g.y];
       // Until just after they are sent back.
       g.pause = Math.max(0, own.back - clock) + 1;
+      if (!own.returns) this.shooed.delete(g);
     } else if (clock >= own.back) {
       this.shooed.delete(g);
       [g.tx, g.ty] = [own.x, own.y];

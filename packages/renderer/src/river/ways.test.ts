@@ -116,3 +116,19 @@ it('goes on over the edge of a tile, where both have the river, as one', () => {
     expect(ways.posts).toHaveLength(3);
   }
 });
+
+it('knows each bridge from bank to bank, the same one whichever tiles have come', () => {
+  const { ways } = waysOn({ wide: 44, bridges: [20] });
+  expect(ways.bridges).toHaveLength(1);
+  const { at, east, south, from, to, posts, seed } = ways.bridges[0]!;
+  expect(metersTo(at)[0]).toBeCloseTo(20, 0);
+  expect([east, south]).toEqual([expect.closeTo(1, 1), expect.closeTo(0, 1)]);
+  expect(Math.abs(to - from)).toBeGreaterThan(41);
+  expect(Math.abs(to - from)).toBeLessThan(47);
+  expect(posts).toBe(ways.posts.length);
+  expect(
+    waysOn({ wide: 44, bridges: [20, 90] }).ways.bridges.map((bridge) => bridge.seed),
+  ).toContain(seed);
+  // Too narrow for posts, so nothing can pile up.
+  expect(waysOn({ wide: 8, bridges: [20] }).ways.bridges).toEqual([]);
+});

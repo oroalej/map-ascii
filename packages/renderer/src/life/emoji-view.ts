@@ -33,7 +33,10 @@ export class EmojiController extends CueController<EmojiCue> {
         displayed: [4, 2],
         spread: EMOJI_SPREAD_PX,
         pick: (a) =>
-          !a.speech && !a.aboard && !a.prop && (!a.parked || a.emoji?.poke || a.wails)
+          !a.speech &&
+          !a.aboard &&
+          !a.prop &&
+          (!a.parked || a.emoji?.poke || a.emoji?.mood === 'calling' || a.wails)
             ? a.emoji
             : undefined,
         key: (c) => `${c.id}/${c.mood}`,

@@ -630,8 +630,10 @@ export class PedestrianCrossings {
     }
     return found;
   }
-  blocked(c: PedestrianCrossing, view: PedestrianView): boolean {
+  /** `tired`: whoever only walks up to it doesn't count any more. */
+  blocked(c: PedestrianCrossing, view: PedestrianView, tired = false): boolean {
     if (view.walkersInArea(c.polygon)) return true;
+    if (tired) return false;
     for (let i = 0; i < c.entrances.length; i++) {
       const p = c.entrances[i]!,
         toward = c.entrances[1 - i]!;
