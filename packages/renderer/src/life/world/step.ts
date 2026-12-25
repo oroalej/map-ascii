@@ -106,6 +106,7 @@ export function step(
     | 'ahead'
     | 'sunAltitude'
     | 'cover'
+    | 'sky'
     | 'windPreset'
     | 'chill'
     | 'sprouts'

@@ -215,7 +215,7 @@ uniform vec2 u_cell;
 uniform float u_perMeter;
 uniform float u_daylight;
 uniform float u_gloom;
-uniform float u_sunny;         // 0-1: how high the sun stands
+uniform float u_sunny;         // 0-1: how high the sun stands, and none of it under a gray sky
 uniform float u_strength;
 uniform vec3 u_tint;           // what full shade leaves of the frame on streets and roofs
 uniform vec3 u_open;           // and on open ground, which gives back more of the sky's light
@@ -267,7 +267,7 @@ void main() {
   float ground = roof > 0.0 || any(equal(u_road, ivec4(cls))) ? 0.0 : cast_.r >= leaves ? 1.0 : 0.35;
   shade *= sun;
   // The heights lean with the leaves, but not a wall's.
-  float fleck = roof <= 0.0 && (leant.r > 0.0 ? cast_.g : leant.g) > 0.0 ? 1.0 - smoothstep(0.0, 0.6 * sun, shade) : 0.0;
+  float fleck = roof <= 0.0 && (leant.r > 0.0 ? cast_.g : leant.g) > 0.0 ? 1.0 - smoothstep(0.0, max(0.6 * sun, 0.001), shade) : 0.0;
   vec3 light = mix(roof > 0.0 ? vec3(1.0) : mix(vec3(1.0), u_sunlit, sun), mix(u_tint, u_open, ground), shade);
   // The sun's flecks through the leaves, and the lit side of an edge.
   light *= 1.0 + vec3(0.6, 0.46, 0.18) * fleck * sun;

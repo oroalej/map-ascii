@@ -127,7 +127,7 @@ function planted(
       u_glyphs: targets.glyphTex,
       u_fixtures: targets.fixtureTex,
       u_light: targets.lightTex,
-      u_sun: sunOver(frame.sun),
+      u_sun: sunOver(frame),
       u_noonLift: theme.uniforms.noonLift,
       u_moon: frame.moon,
       u_lamps: lampGlow(lighting),

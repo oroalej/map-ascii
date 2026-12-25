@@ -497,6 +497,10 @@ export type RecordBuffer = {
 export type RoadBuffer = {
   vao: WebGLVertexArrayObject | null;
   rails?: { vao: WebGLVertexArrayObject | null; count: number };
+  /** The bridges' (raster/deck-records.ts), in a buffer of their own. */
+  bridges?: RecordBuffer;
+  /** The drives' to them (raster/driveways.ts). */
+  drives?: RecordBuffer;
   buffer: WebGLBuffer | null;
   count: number;
   unitMeters: number;
@@ -523,19 +527,33 @@ export function roadRecords(gl: GL, first = 0): WebGLVertexArrayObject | null {
   return vao;
 }
 
-function uploadRoads(gl: GL, { records, rails, keys, unitMeters }: RoadMesh): RoadBuffer {
+function uploadRoads(
+  gl: GL,
+  { records, rails, keys, bridges, drives, unitMeters }: RoadMesh,
+): RoadBuffer {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_DRAW);
   const count = records.length / ROAD_STRIDE - rails;
+  const [vao, tracks] = [roadRecords(gl), rails ? roadRecords(gl, count) : null];
   return {
-    vao: roadRecords(gl),
-    ...(rails && { rails: { vao: roadRecords(gl, count), count: rails } }),
+    vao,
+    ...(tracks && { rails: { vao: tracks, count: rails } }),
+    ...(bridges && { bridges: uploadBeside(gl, bridges) }),
+    ...(drives && { drives: uploadBeside(gl, drives) }),
     buffer,
     count,
     unitMeters,
     ...(keys && { keys }),
   };
+}
+
+/** What goes with a tile's streets, in records as long as theirs. */
+function uploadBeside(gl: GL, records: Float32Array): RecordBuffer {
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_DRAW);
+  return { vao: roadRecords(gl), buffer, count: records.length / ROAD_STRIDE };
 }
 
 /** Records of a vec4, then a vec2, an instance each. */
@@ -665,6 +683,12 @@ export function deleteTile(gl: GL, mesh: TileMesh) {
     if (roads) {
       gl.deleteVertexArray(roads.vao);
       if (roads.rails) gl.deleteVertexArray(roads.rails.vao);
+      for (const { vao, buffer } of [roads.bridges, roads.drives].filter(
+        (of) => of !== undefined,
+      )) {
+        gl.deleteVertexArray(vao);
+        gl.deleteBuffer(buffer);
+      }
       gl.deleteBuffer(roads.buffer);
       if (roads.wear) gl.deleteBuffer(roads.wear.buffer);
     }
