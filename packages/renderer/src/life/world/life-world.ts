@@ -766,6 +766,8 @@ export class LifeWorld {
     { key: string; seconds: number; at: number; queued: boolean; final?: boolean }
   >();
   readonly queuedSeams = new Map<Mover, TileLife>();
+  /** Those whom something kept from crossing into the next tile for too long (`SQUEEZE`). */
+  readonly seamSqueezes = new WeakSet<object>();
   preparedRegistered?: WeakSet<TileLife>;
   readonly idleSample: Body[] = [];
   arrivals = new Map<string, { rng: () => number; left: number; occupied: boolean }>();
