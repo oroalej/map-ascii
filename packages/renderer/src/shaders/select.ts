@@ -49,14 +49,13 @@ import {
   WATER_STROKE_GLYPHS,
   WaterStroke,
 } from '../glyphs/select';
+import { float } from './float';
 import { cellHashGlsl } from './hash';
 import { vegetationGlsl } from './vegetation';
 import { cloudGlsl, cloudUniformsGlsl, lampGlsl } from './glyph';
 import { skyNoiseGlsl } from '../life/sky';
 import { LampState } from '../life/lights';
 import { BRAKE_GLOW } from '../life/lamps';
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 export const selectFragment = /* glsl */ `#version 300 es
 precision highp float;

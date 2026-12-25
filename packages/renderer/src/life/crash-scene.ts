@@ -6,6 +6,7 @@
  * traffic meanwhile; what the rest of it does is up to life/narrows.ts.
  */
 import type { DialogueWork, EmojiMood } from '@atlas/shared';
+import { smooth } from '../math';
 import { TOW_BED } from './crash-look';
 import { Car, Someone, thingAgent, type Bubble, type Thing } from './crash-actors';
 import {
@@ -379,8 +380,8 @@ export class CrashScene {
         this.shatter(pair.front);
       }
       // They are knocked askew by it, a little each.
-      const swerves = ease((time - notices) / 0.7),
-        turned = touched === undefined ? 0 : ease((time - touched) / 0.35);
+      const swerves = smooth((time - notices) / 0.7),
+        turned = touched === undefined ? 0 : smooth((time - touched) / 0.35);
       lead.stand = {
         along: pair.front + lead.long / 2,
         right: a.right - 0.08 * turned,
@@ -399,7 +400,7 @@ export class CrashScene {
       since = bump.time - (bump.touched ?? 0);
     for (let t = since; t < 0.4; t += this.dt) {
       yield;
-      const done = ease(t / 0.35);
+      const done = smooth(t / 0.35);
       lead.stand = { ...l, turn: Math.min(l.turn, -0.055 * done), right: a.right - 0.08 * done };
       rear.stand = { ...r, turn: Math.max(r.turn, 0.05 * done) };
     }
@@ -785,7 +786,7 @@ export class CrashScene {
     const path = {
       ...{ from: start.along, to: there.along },
       right: (at: number) =>
-        at < from ? across.right(at) : lane(at) + off * (1 - ease((start.along - at) / 6)),
+        at < from ? across.right(at) : lane(at) + off * (1 - smooth((start.along - at) / 6)),
     };
     police.drive = new Drive(path, { ...SCENE.arrives, bend: { from, most } }, police.comes, true);
     yield* this.until(() => !police.drive);
@@ -864,7 +865,7 @@ export class CrashScene {
         right: (along) =>
           along > by
             ? cutsIn.right(along)
-            : round(along) + off * (1 - ease((along - from.along) / 6)),
+            : round(along) + off * (1 - smooth((along - from.along) / 6)),
       },
       SCENE.passes,
       truck.comes,
@@ -915,7 +916,7 @@ export class CrashScene {
     const winch = front + slides,
       nose = place().back - rear.long / 2;
     for (let t = 0; t < 2.2; t += this.dt) {
-      const share = ease(t / 1.6);
+      const share = smooth(t / 1.6);
       truck.tow.hook = { back: winch + (nose - winch) * share, right: place().right * share };
       yield;
     }
@@ -986,7 +987,7 @@ export class CrashScene {
     for (let t = 0; t < SCENE.bed;) {
       yield;
       t += this.dt;
-      tow.bed = from + (to - from) * ease(t / SCENE.bed);
+      tow.bed = from + (to - from) * smooth(t / SCENE.bed);
       if (load) load.back = back - (from - tow.bed) * TOW_BED.slides;
     }
     tow.bed = to;
@@ -1093,10 +1094,5 @@ export class CrashScene {
   }
 }
 
-/** From 0 to 1, slow at both ends. */
-const ease = (u: number) => {
-  const at = Math.max(0, Math.min(1, u));
-  return at * at * (3 - 2 * at);
-};
 /** Up and down again between 0 and 1. */
 const hump = (u: number) => (u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) ** 2);

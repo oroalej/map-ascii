@@ -12,6 +12,7 @@ import {
   type WindStrength,
 } from '@atlas/shared';
 import { cellHash, windFrom, type WindDir } from '../glyphs/select';
+import { smooth } from '../math';
 import { RAINS, type Shower } from './showers';
 
 /** How hard each strength blows: it scales every gust (grass bends, crowns swing). */
@@ -102,11 +103,6 @@ export const windStrength = (base: PrevailingWind, shower?: Shower): number =>
     WIND_PRESETS.gusty * (shower?.front ?? 0),
   );
 
-const eased = (t: number) => {
-  const s = Math.min(1, Math.max(0, t));
-  return s * s * (3 - 2 * s);
-};
-
 /** The wind at `time` (seconds) around a prevailing wind, with the shower passing if there is one. */
 export function windAt(time: number, base: PrevailingWind, shower?: Shower): WindNow {
   const manner = base.manner && WIND_MANNER[base.manner];
@@ -115,7 +111,7 @@ export function windAt(time: number, base: PrevailingWind, shower?: Shower): Win
   let blows: number;
   if (manner) {
     const [low, high] = SURGES;
-    const surge = eased((drift(time, manner.period, 11) - low) / (high - low));
+    const surge = smooth((drift(time, manner.period, 11) - low) / (high - low));
     blows = manner.lull + (manner.surge - manner.lull) * surge;
   } else blows = 1 + WIND_VARIATION.breathe * drift(time, WIND_VARIATION.breathePeriod, 11);
   const strength = Math.min(MOST, windStrength(base, shower) * blows);
@@ -147,7 +143,7 @@ export function windVane() {
       old = undefined;
       return { base, share: 1 };
     }
-    return { base: t < 0.5 ? old : base, share: eased(Math.abs(2 * t - 1)) };
+    return { base: t < 0.5 ? old : base, share: smooth(Math.abs(2 * t - 1)) };
   };
 }
 

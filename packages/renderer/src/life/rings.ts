@@ -4,6 +4,7 @@
  * time, so nothing is kept between frames. `ringGlsl` is the shaders' twin of these functions.
  */
 import { cellHash } from '../glyphs/select';
+import { float } from '../shaders/float';
 
 export const RINGS = {
   /** How much taller than wide a character is. */
@@ -83,8 +84,6 @@ export function dropAt(at: readonly [number, number], time: number, rain: number
 /** The last fish in the block of `at`. */
 export const leapAt = (at: readonly [number, number], time: number): Happened =>
   lastIn(at, time, LEAPS, [6, 15, 4, 7]);
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 /** Needs `cellHashGlsl` before it, and to go through `letters`. */
 export const ringGlsl = /* glsl */ `

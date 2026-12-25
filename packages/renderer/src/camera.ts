@@ -4,6 +4,7 @@
  */
 import type { BBox, CameraState } from '@atlas/shared';
 import { lngLatToWorld, WebMercatorViewport, worldToLngLat } from '@math.gl/web-mercator';
+import { clamp } from './math';
 
 export const TILE_SIZE = 512;
 
@@ -20,8 +21,6 @@ export type CameraLimits = {
   minZoom: number;
   maxZoom: number;
 };
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** World pixel position at `zoom`, with the origin at the north-west corner and y down. */
 export function project(lng: number, lat: number, zoom: number): [number, number] {

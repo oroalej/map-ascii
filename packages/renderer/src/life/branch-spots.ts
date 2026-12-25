@@ -2,6 +2,7 @@
  * Where a branch that breaks off comes to lie on the street, and where it can be dragged to, for each
  * tree beside one (raster/road-trees.ts). Places are in meters of the tile.
  */
+import { between as lerp } from '../math';
 import { ROAD_TREE_STRIDE } from '../raster/road-trees';
 import { tileToLngLat } from '../raster/tile-space';
 import { LifeLine, type LifeGeometry } from './geometry';
@@ -100,7 +101,6 @@ export type SpotGround = {
   walks(at: Point): boolean;
 };
 
-const lerp = ([from, to]: readonly [number, number], share: number) => from + (to - from) * share;
 const clamp = (n: number, [least, most]: readonly [number, number]) =>
   Math.min(most, Math.max(least, n));
 /** `along` a way and `right` of it from a place, m. */

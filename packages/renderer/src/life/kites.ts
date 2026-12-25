@@ -7,6 +7,7 @@
  */
 import { metersPerUnit, tileToLngLat, utilitySeed, type LngLat } from '@atlas/shared';
 import type { BareLand, Standing } from '../fields/bare';
+import { between, clamp } from '../math';
 import type { TilePoint } from '../raster/geometry';
 import { tileKey, type TileId } from '../tiles';
 import type { Cloudburst } from './cloudburst';
@@ -179,10 +180,7 @@ type Party = KiteTile & {
   passed?: boolean;
 };
 
-const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
-const between = ([from, to]: readonly [number, number], share: number) =>
-  from + (to - from) * share;
 const towards = (from: Meters, to: Meters, share: number): Meters => [
   between([from[0], to[0]], share),
   between([from[1], to[1]], share),

@@ -3,6 +3,7 @@
  * or, mostly, none of these. Like a driver's temperament it is read from `rank`, which follows a
  * walker through snapshots, seams and adoption, so it needs no state and no random draws.
  */
+import { between } from '../math';
 import { WALKER_KIND } from './config';
 import { traitShare } from './gatherer-motion';
 import type { Mover } from './simulate';
@@ -18,7 +19,6 @@ function unit(m: Pick<Mover, 'rank'>, salt: number): number {
   const value = m.rank * salt + 0.5;
   return value - Math.floor(value);
 }
-const within = ([lo, hi]: readonly [number, number], u: number) => lo + (hi - lo) * u;
 
 /** The share of people in a hurry at a city minute: most around the rush, fewest between them. */
 export function hurriedShare(minutes?: number): number {
@@ -59,13 +59,13 @@ export function ownSpeed(m: Person, speed: number, perMeter = 1): number {
   if (kind !== 'elder' && kind !== 'stroller') return speed;
   return Math.max(
     Math.min(speed, WALKER_KIND.slowest * perMeter),
-    speed * within(WALKER_KIND[kind].pace, unit(m, PACE_SALT)),
+    speed * between(WALKER_KIND[kind].pace, unit(m, PACE_SALT)),
   );
 }
 
 /** How much a hurry speeds someone up; well short of running (`RUN`). */
 export const hurriedPace = (m: Pick<Mover, 'rank'>): number =>
-  within(WALKER_KIND.hurried.pace, unit(m, PACE_SALT));
+  between(WALKER_KIND.hurried.pace, unit(m, PACE_SALT));
 
 /** How readily each kind stops or turns back, as a share of what is usual. */
 export const pauseShare = (kind: WalkerKind): number =>
@@ -74,7 +74,7 @@ export const pauseShare = (kind: WalkerKind): number =>
 /** A family's pace just now, as a share of their own: a child loiters, then they catch up. */
 export function familyPace(m: Pick<Mover, 'rank' | 'walked'>): number {
   const { everyM, slowM, slow, catchUpM, catchUp } = WALKER_KIND.family;
-  const every = within(everyM, unit(m, PACE_SALT));
+  const every = between(everyM, unit(m, PACE_SALT));
   const at = (m.walked ?? 0) / every + unit(m, REST_SALT);
   const metres = (at - Math.floor(at)) * every;
   return metres < slowM ? slow : metres < slowM + catchUpM ? catchUp : 1;
@@ -84,8 +84,8 @@ export function familyPace(m: Pick<Mover, 'rank' | 'walked'>): number {
 export function elderRest(m: Person, from: number, to: number): number {
   if (to <= from || walkerKind(m) !== 'elder') return 0;
   const { restM, rest } = WALKER_KIND.elder;
-  const every = within(restM, unit(m, PACE_SALT)),
+  const every = between(restM, unit(m, PACE_SALT)),
     phase = unit(m, REST_SALT);
   const k = Math.floor(to / every + phase);
-  return k > Math.floor(from / every + phase) ? within(rest, traitShare(m.rank, k)) : 0;
+  return k > Math.floor(from / every + phase) ? between(rest, traitShare(m.rank, k)) : 0;
 }

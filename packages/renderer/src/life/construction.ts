@@ -12,6 +12,7 @@ import {
   type RuntimeStreetWorks,
 } from '@atlas/shared';
 import { columnsOf, JIB } from '../characters';
+import { turnFrom } from '../math';
 import { complete } from './cooperate';
 import {
   buildsOn,
@@ -229,8 +230,6 @@ type Hand = {
 /** Where a truck is unloaded: beside it, near its end; and what the crane takes from it. */
 type Unloads = { at: readonly Spot[]; bed: Spot };
 type Swing = { turn: number; out: number; speed: number; pace: number };
-/** The turn from one way to another, the shorter way round, rad. */
-const turned = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** One step from a value toward another, `most` at a time. */
 const toward = (now: number, wanted: number, most: number) =>
   now + Math.min(most, Math.max(-most, wanted - now));
@@ -346,7 +345,7 @@ class Site {
     if (rests !== this.aim.rests || (this.aim.truck && !this.truck && !this.holds))
       this.aim = this.lift(rests ? undefined : stage);
     const { aim } = this;
-    const [turn, out] = [turned(crane.turn, aim.turn), aim.out - crane.out];
+    const [turn, out] = [turnFrom(crane.turn, aim.turn), aim.out - crane.out];
     // As fast as it may go and still come to rest there.
     const gets = (now: number, left: number, most: number) =>
       toward(now, Math.sign(left) * Math.min(most, Math.abs(left) * eases), most * eases * dt);
@@ -558,11 +557,11 @@ class Site {
         for (const other of hands) {
           const near = apart(at, other.at);
           if (other === hand || other.inside || other.way[0]?.[2] || near > room) continue;
-          const side = turned(goes, Math.atan2(other.at[1] - at[1], other.at[0] - at[0]));
+          const side = turnFrom(goes, Math.atan2(other.at[1] - at[1], other.at[0] - at[0]));
           if (Math.abs(side) < 1.4) goes -= (side > 0.1 ? 1 : -1) * 1.1 * (1 - near / room);
         }
     }
-    const off = turned(hand.turn, goes);
+    const off = turnFrom(hand.turn, goes);
     hand.turn += toward(0, off * Math.min(1, 8 * dt), turns * dt);
     let wanted = next ? this.between(walk, i, 47) * Math.max(0, Math.cos(off)) : 0;
     if (last) wanted = Math.min(wanted, 0.1 + far * 1.6);
@@ -714,7 +713,7 @@ class Site {
   private person({ at, faces, turn, way, work, walked, bag }: Hand, ordinal: number): VisibleAgent {
     const flap = way.length ? walkFlap(walked, BUILDING.stride) : 0;
     // Nobody begins before they have turned to it.
-    const begins = !way.length && Math.abs(turned(turn, faces)) < 0.4;
+    const begins = !way.length && Math.abs(turnFrom(turn, faces)) < 0.4;
     const look: PersonLook = {
       ...{ figure: 'adult', paint: Paint.orange, lateral: 0, back: 0, flap, kind: 'crew' },
     };

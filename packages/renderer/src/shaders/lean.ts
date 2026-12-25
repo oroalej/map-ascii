@@ -4,6 +4,7 @@
  * would show beside the other. Nothing is cast again for it: whoever reads a shadow reads it so far to the side.
  */
 import { gustGlsl } from '../life/gusts';
+import { float } from './float';
 
 /** The scale of the heights in a cast's green, m: finest near the ground (shaders/shadows.ts `packHigh`). */
 export const HIGH = 16;
@@ -17,8 +18,6 @@ export const LEANS = { far: 1.4, most: 1.6, high: [6, 14] } as const;
 
 /** How many shaken trees' shadows swing at once (touch/swing.ts). */
 export const SWINGS = 3;
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 /** Needs what `gustGlsl` does, and `u_perMeter`. */
 export const leanGlsl = /* glsl */ `${gustGlsl}
