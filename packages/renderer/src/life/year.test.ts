@@ -13,6 +13,7 @@ const climate: ClimateConfig = {
   trees: {
     mix: { dome: 1 },
     source: 'Synthetic',
+    floor: { leaves: months({ 4: 0.9 }, 0.1), source: 'Synthetic' },
     kinds: [
       {
         name: 'Fire tree',
@@ -33,6 +34,7 @@ describe('the year of what grows', () => {
     const april = yearAt(climate, 2026, APRIL);
     expect(april.dry).toBeCloseTo(0.6);
     expect(april.river).toBeCloseTo(-1);
+    expect(april.fallen).toBeCloseTo(0.9);
     expect(yearAt(climate, 2026, MAY).kinds[0]).toEqual({ flowers: 1, leaves: 1, turning: 0, lately: 1, before: 1 }); // prettier-ignore
     expect(april.kinds[1]!.leaves).toBe(1);
   });

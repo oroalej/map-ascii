@@ -97,6 +97,8 @@ export type TouchScene = {
   past: boolean;
   /** How dry the grass is there. */
   straw?: Dryness;
+  /** The share of the floor of the woods under dry leaves, 0-1 (life/woods.ts). */
+  fallen?: number;
   /** A click on it opens its facts. */
   factual: (feature: FeatureInfo) => boolean;
   /** A house that nobody lives in (raster/homes.ts). */
@@ -121,7 +123,9 @@ export type TouchScene = {
 
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
-  | { kind: 'flood' | 'bed' | 'grass' }
+  | { kind: 'flood' | 'bed' }
+  /** `leaves`: how much of what was brushed is dry leaves on the floor of a wood, 0-1. */
+  | { kind: 'grass'; leaves?: number }
   /** `muddy`: a river brown with the mountain's soil. */
   | { kind: 'water'; muddy?: boolean }
   /**

@@ -61,6 +61,18 @@ it('parts straw where the lawn has dried, and green blades where it has not, or 
   for (const color of dry) expect(color >> 16).toBeGreaterThan((color >> 8) & 255);
 });
 
+it('stirs up the dry leaves in the clearing of a wood, as many as lie there', () => {
+  const clearing = LAWN.map((row) => row.replaceAll('g', 'o'));
+  const brown = (rows: readonly string[], fallen: number) =>
+    marksAt(click(rows, 1, { again: 9, fallen }), 0.8).filter(({ color }) => color === 0xb8743a);
+  expect(brown(clearing, 0.9).length).toBeGreaterThan(5);
+  expect(brown(clearing, 0)).toEqual([]);
+  expect(brown(LAWN, 0.9)).toEqual([]);
+  const { reply } = brush(groundFrom(clearing), sceneOf({ fallen: 0.9 }))!;
+  expect(reply).toEqual({ kind: 'grass', leaves: 0.9 });
+  expect(brush(groundFrom(LAWN), sceneOf({ fallen: 0.9 }))!.reply).toEqual({ kind: 'grass' });
+});
+
 it('has two or three grasshoppers by day, and fireflies that shine in the dark', () => {
   for (const seed of SEEDS) {
     const leaping = marksAt(click(LAWN, seed), 0.5).filter(({ color }) => color === 0xdcff5a);

@@ -44,7 +44,7 @@ export type Block = { line: readonly TilePoint[]; keeps: number; half: number };
 type Area = readonly (readonly TilePoint[])[];
 
 /** Even noise over the world, between 0 and 1 and as often high as low, by whole numbers of its own lattice. */
-function stretchAt(x: number, y: number): number {
+export function stretchAt(x: number, y: number): number {
   const [ix, iy] = [Math.floor(x), Math.floor(y)];
   const at = (dx: number, dy: number) => (cellHash(ix + dx, iy + dy + 0x3b9) & 0xffff) / 0xffff;
   const [u, v] = [x - ix, y - iy].map((t) => t * t * (3 - 2 * t)) as [number, number];
@@ -54,7 +54,7 @@ function stretchAt(x: number, y: number): number {
 }
 
 /** How far a place is from a line, but no more than `far`. */
-function toLine({ x, y }: TilePoint, line: readonly TilePoint[], far: number): number {
+export function toLine({ x, y }: TilePoint, line: readonly TilePoint[], far: number): number {
   let most = far * far;
   for (let i = 1; i < line.length; i++) {
     const [a, b] = [line[i - 1]!, line[i]!];

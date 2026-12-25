@@ -42,7 +42,15 @@ import {
   type ResidentialSite,
   type ResidentialSites,
 } from '../fireworks-sites';
-import { isRoofBuilding, parseRoofPlan, quarterAt, roofFrame, type Quarters } from '@atlas/shared';
+import {
+  isRoofBuilding,
+  parseRoofPlan,
+  quarterAt,
+  roofFrame,
+  type Quarter,
+  type Quarters,
+  type TreePlace,
+} from '@atlas/shared';
 import {
   foldRoofAngle,
   roofAngleByte,
@@ -69,6 +77,7 @@ import {
   PavingVariant,
   ROOF_PAINT_COUNT,
   variantCode,
+  CREEK_BAND,
   WalkVariant,
   type RenderClass,
 } from '../classes';
@@ -124,10 +133,12 @@ import {
 import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } from './banks';
 import { tileMarks } from './tile-marks';
 import { bankClumps, CLUMPS } from './bank-trees';
+import { creekBands } from './creek-trees';
 import { plantedSeed } from './groves';
-import { driveways, type DriveStreet, type House } from './driveways';
+import { DRIVES, driveways, type DriveStreet, type House } from './driveways';
 import { emptyLots, lotBars } from './empty-lots';
 import { isEmpty, isHome } from './homes';
+import { placedSeed, streetTrees, vergeOf, type TreePlaces } from './street-trees';
 import { GlowBuilder, litBy, Lit } from './glow';
 import { giantsAmong } from './old-trees';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
@@ -880,7 +891,14 @@ function oldTreesIn(
   );
 }
 
-/** The layer of what no tile has: the bamboo along the rivers. */
+/** What the worker plants besides the bamboo: along which share of the creeks' banks, and by the parts of the city. */
+export type Planting = { creeks?: number; places?: TreePlaces };
+/** What the bands along the creeks are to whoever points at them. */
+const CREEK_TREES = 'creek-trees';
+/** The streets that a city's highways are, for what grows along them. */
+const HIGHWAY = /^highway=(trunk|primary|secondary)$/;
+
+/** The layer of what no tile has: the bamboo along the rivers, and trees along its streets and in its yards. */
 const PLANTED = 'planted';
 /** Where nobody would let bamboo grow, besides under a roof. */
 const KEPT: ReadonlySet<string> = new Set(['paving', 'parking', 'pitch', 'pool', 'playground']);
@@ -928,6 +946,91 @@ function bamboosIn(
       variant: 'bamboo',
       crown: 2 * radius * unitMeters,
       height: high,
+    };
+    const rings = [[{ x, y }]];
+    return { feature: { type: 1, properties, loadGeometry: () => rings }, rings };
+  });
+}
+
+const isOf = ({ feature }: TileFeature, type: number, is: (className: string) => boolean) =>
+  feature.type === type && is(String(feature.properties.class)) && !feature.properties.region;
+const streetsOf = (
+  features: readonly TileFeature[],
+  unitMeters: number,
+  is: (one: TileFeature) => boolean,
+) =>
+  features.flatMap((one) => {
+    const { width } = one.feature.properties;
+    const half = (Number(width) || DEFAULT_ROAD_WIDTH_M) / 2 / unitMeters;
+    return is(one) ? one.rings.map((line) => ({ line, half })) : [];
+  });
+const isHighway = (one: TileFeature) =>
+  one.feature.type === 2 && HIGHWAY.test(String(one.feature.properties.kind));
+
+/** Which of the parts of a city that have trees of their own a place in a tile is in. */
+function placesIn(
+  features: readonly TileFeature[],
+  places: TreePlaces,
+  quarterOn: (p: TilePoint) => Quarter,
+  unitMeters: number,
+): (p: TilePoint) => TreePlace | undefined {
+  const onVerge = vergeOf(streetsOf(features, unitMeters, isHighway), unitMeters);
+  return (p) => {
+    const quarter = quarterOn(p);
+    if (quarter === 'center') return undefined;
+    if (places.highway && onVerge(p)) return 'highway';
+    const place = quarter === 'estate' ? 'estate' : quarter === 'country' ? undefined : 'yard';
+    return place && places[place] && place;
+  };
+}
+
+/** The trees along a tile's streets and in its yards, as trees that it might have had. */
+function streetTreesIn(
+  features: readonly TileFeature[],
+  /** The bamboo planted before them. */
+  bamboos: readonly TileFeature[],
+  giants: ReturnType<typeof oldTreesIn> | undefined,
+  places: TreePlaces,
+  placeAt: (p: TilePoint) => TreePlace | undefined,
+  near: NearBuildings,
+  tile: TileAddress,
+  unitMeters: number,
+): TileFeature[] {
+  const rings = (type: number, is: (className: string) => boolean) =>
+    features.filter((one) => isOf(one, type, is)).map((one) => one.rings);
+  const trees = [...features, ...bamboos]
+    .filter((one) => [1, 2].some((type) => isOf(one, type, (name) => name === 'tree')))
+    .flatMap(({ feature, rings }) => {
+      const own = Number(feature.properties.crown ?? 0) / 2 / unitMeters;
+      const radius = giants?.get(feature)?.radius ?? own;
+      const at = feature.type === 1 ? rings.flat() : rings.flatMap((line) => pointsAlong(line, 2 * own)); // prettier-ignore
+      return at.map(({ x, y }) => ({ x, y, radius }));
+    });
+  const planted = streetTrees(
+    {
+      highways: streetsOf(features, unitMeters, isHighway),
+      streets: streetsOf(features, unitMeters, (one) => isOf(one, 2, (name) => name === 'road_minor')), // prettier-ignore
+    },
+    {
+      ways: streetsOf(features, unitMeters, (one) => isOf(one, 2, (name) => /^(road|rail)/.test(name))), // prettier-ignore
+      creeks: rings(2, (name) => name === 'water_stream' || name === 'water_river').flat(),
+      taken: rings(3, (name) => KEPT.has(name) || name === 'trees' || name.startsWith('water_')),
+      houses: standing(features),
+      near,
+      trees,
+    },
+    places,
+    placeAt,
+    (hash, p) => plantedSeed(hash, tile, p),
+    tile,
+  );
+  return planted.map(({ x, y, radius, high, seed }) => {
+    const properties = {
+      id: `street-tree:${tile.x * EXTENT + Math.round(x)}/${tile.y * EXTENT + Math.round(y)}`,
+      class: 'tree',
+      crown: 2 * radius * unitMeters,
+      height: high,
+      seed,
     };
     const rings = [[{ x, y }]];
     return { feature: { type: 1, properties, loadGeometry: () => rings }, rings };
@@ -1133,6 +1236,8 @@ export function buildTileGeometry(
   loneLamps = true,
   /** Whether it has empty lots and empty houses (`climate.overgrowth`), where its quarters are known. */
   overgrowth = false,
+  /** What it plants that no map has, besides the bamboo. */
+  planting: Planting = {},
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1249,7 +1354,15 @@ export function buildTileGeometry(
           today && [...featuresOf(today, stands).values()].flat(),
         )
       : undefined;
-  read.set(PLANTED, bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : []);
+  /** What kind of quarter a place in this tile is in. */
+  const quarterOn = (p: TilePoint) => quarters ? quarterAt(quarters, ...tileToLngLat(tile!, p)) : ANYWHERE; // prettier-ignore
+  const placeAt =
+    finest && unitMeters && planting.places && quarters
+      ? placesIn(features, planting.places, (p) => quarterOn(p).quarter, unitMeters)
+      : undefined;
+  const culms = bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : [];
+  const street = placeAt ? streetTreesIn(features, culms, giants, planting.places!, placeAt, buildings!, tile!, unitMeters!) : []; // prettier-ignore
+  read.set(PLANTED, [...culms, ...street]);
 
   for (const name of [...Object.keys(layers), PLANTED]) {
     const layer = layers[name];
@@ -1422,14 +1535,24 @@ export function buildTileGeometry(
         if (!unitMeters || !(crown > 0)) return;
         const treeSeed = ownSeed + Math.imul(index, 0x9e3779b9);
         const crownRadius = giant?.radius ?? crown / 2 / unitMeters;
-        const planted = plantedSeed(treeSeed >>> 0, tile!, p);
+        const place = placeAt?.(p);
+        const chosen = plantedSeed(treeSeed >>> 0, tile!, p);
+        const planted =
+          Number(feature.properties.seed) ||
+          (place ? placedSeed(chosen, planting.places![place]!, false) : chosen);
         trees.push([p.x, p.y, crownRadius, height, planted, variant]);
         const ring = crownRing(p, crownRadius, treeSeed).slice(0, -1);
         const reaches = ring.map((q) => Math.hypot(q.x - p.x, q.y - p.y));
         // A conservative swept crown envelope: branches lean and flutter in any wind direction. An old
         // giant is high enough to park under, but for what its own trunk takes.
         // The flutter bound follows swayOffset, including its wake term, independently of cells.
-        const swept = (giant ? crown / 2 / unitMeters : Math.max(...reaches)) * CROWN_SWEEP_FACTOR;
+        // Under one the worker has planted by a street too: the map has cars there, and no tree.
+        const swept =
+          (feature.properties.seed
+            ? 1 / unitMeters
+            : giant
+              ? crown / 2 / unitMeters
+              : Math.max(...reaches)) * CROWN_SWEEP_FACTOR;
         life.area('parking-exclusion', [
           CROWN_CIRCLE.map((q) => ({ x: p.x + q.x * swept, y: p.y + q.y * swept })),
         ]);
@@ -1449,8 +1572,6 @@ export function buildTileGeometry(
         }
       };
       const isTree = className === 'tree' && !isRegion;
-      /** What kind of quarter a place in this tile is in. */
-      const quarterOn = (p: TilePoint) => quarters ? quarterAt(quarters, ...tileToLngLat(tile!, p)) : ANYWHERE; // prettier-ignore
       // A gas station's ground is concrete all round its canopy, and a part of it.
       const addForecourt = (ring: readonly TilePoint[]) => {
         const first = fills.count;
@@ -2344,7 +2465,36 @@ export function buildTileGeometry(
   const barred = () => [
     ...main.crossings.flatMap(({ kind, points }) => (kind === DeckKind.rail ? [points] : [])),
     ...creeks.map(({ points }) => points),
+    // Nobody drives through a tree: it stands as wide as a drive is, either way.
+    ...street.flatMap(({ rings }) => {
+      const { x, y } = rings[0]![0]!;
+      const wide = DRIVES.half / unitMeters!;
+      return [
+        [{ x: x - wide, y }, { x: x + wide, y }], // prettier-ignore
+        [{ x, y: y - wide }, { x, y: y + wide }], // prettier-ignore
+      ];
+    }),
   ];
+  /** The trees along its creeks, in pieces. */
+  const alongCreeks = (): TilePoint[][] => {
+    if (!planting.creeks || !unitMeters) return [];
+    const areas = features
+      .filter((one) => isOf(one, 3, (name) => KEPT.has(name)))
+      .flatMap(({ rings }) => classifyRings(rings));
+    return creekBands(
+      features
+        .filter(
+          (one) =>
+            isOf(one, 2, (name) => name === 'water_stream') &&
+            one.feature.properties.kind !== CANAL_KIND,
+        ) // prettier-ignore
+        .flatMap(({ rings }) => rings),
+      areas,
+      planting.creeks,
+      tile!,
+    );
+  };
+  const bands = alongCreeks();
   let joints: Float32Array | undefined, lots: Float32Array | undefined;
   for (const g of unitMeters && ribbons ? [main, regional] : []) {
     const mesh = g.roads.finish(unitMeters!, EXTENT, buildings);
@@ -2377,7 +2527,7 @@ export function buildTileGeometry(
     if (drives) mesh.drives = drives;
     // Nobody knows which land lay idle in an earlier year, nor where no quarter is told.
     if (overgrowth && g === main && buildings && quarters && finest)
-      lots = emptyLots(fronts, buildings, lotBars(features, mesh.drives), (p) => quarterAt(quarters, ...tileToLngLat(tile, p)).quarter, unitMeters!, EXTENT); // prettier-ignore
+      lots = emptyLots(fronts, buildings, [...lotBars(features, mesh.drives), ...bands.map((band) => ({ rings: [band] }))], (p) => quarterAt(quarters, ...tileToLngLat(tile, p)).quarter, unitMeters!, EXTENT); // prettier-ignore
     if (g === main && lots) mesh.lots = lots;
     if (mesh.records.length === 0 && !bridges) continue;
     roadsOf.set(g, mesh);
@@ -2387,6 +2537,15 @@ export function buildTileGeometry(
         const [cls, flags, id] = roadCells[tag]!;
         addFan(g.fills, polygon, (p) => g.fills.vertex(p.x, p.y, cls, 0, flags, id));
       });
+  }
+
+  if (bands.length) {
+    woods = true;
+    const id = registry.index(CREEK_TREES, () => featureInfo(CREEK_TREES, 'trees', {}));
+    for (const band of bands)
+      addFan(main.fills, band, (p) =>
+        main.fills.vertex(p.x, p.y, classId('trees'), 0, 0, id, CREEK_BAND),
+      );
   }
 
   const finish = (g: ReturnType<typeof ground>): GroundGeometry & { roads?: RoadMesh } => ({
