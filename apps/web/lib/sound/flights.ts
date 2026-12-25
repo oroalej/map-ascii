@@ -194,7 +194,7 @@ export class Flights {
       const flutters = !flees && !!(agent.fieldLabel || bird.flutters);
       if (leaves && now - heard > (flutters ? FLUTTER.again : GONE)) {
         heard = now;
-        const from = hearFrom(s, agent);
+        const from = hearFrom(s, agent, true);
         // Whoever points at a bird hears it, off to the side too.
         const near = (flees ? atHand : closeness)(from, carryOf(WINGS[species].name));
         off.push({ species, flees, flutters, near, pan: 0.7 * from.pan });

@@ -3,7 +3,7 @@
  * long queue would be a drone of idling engines and a concert of horns.
  */
 import type { SoundingAgent, Surroundings } from '@atlas/renderer';
-import { closeness, hearFrom, metersBetween, ramp } from './view';
+import { hearFrom, metersBetween, ramp } from './view';
 
 /** An engine only idles below the first of these speeds, m/s, and is heard in full from the other on. */
 const ROLLS = [0.5, 3] as const;
@@ -50,7 +50,9 @@ export class Standstill {
       const speed = metersBetween(last, agent) / since;
       const stands = speed < ROLLS[0];
       vehicles.set(id, { lng, lat, speed, stood: stands ? last.stood + since : 0 });
-      if (stands && closeness(hearFrom(s, agent), HORNS.within) > 0) standing++;
+      if (!stands) continue;
+      const from = hearFrom(s, agent);
+      if (from.seen > 0 && from.heavy < HORNS.within) standing++;
     }
     this.vehicles = vehicles;
     if (fresh) this.jammed = 0;
