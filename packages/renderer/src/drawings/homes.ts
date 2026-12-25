@@ -209,6 +209,10 @@ export class Homes {
   lit(index: number): boolean {
     return (this.texels[index * 4] ?? 0) > 0;
   }
+  /** Whether nobody lives there (raster/homes.ts `isEmpty`). */
+  empty(index: number): boolean {
+    return this.texels[index * 4 + 2] === EMPTY_HOME;
+  }
   /** What share of all homes still comes home before this one does: less than 0 once it has. */
   turn(seed: number): number {
     return sample(seed, this.day, 1) - reached(this.evening.home, this.hour);

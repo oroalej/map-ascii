@@ -24,7 +24,7 @@ const shed = yearOf({ dry: 1 });
 const year = { ...shed, kinds: [{ ...shed.kinds[0]!, leaves: 0.4 }, ...shed.kinds.slice(1)] };
 const blown = (more: Parameters<typeof viewOf>[2] = {}, strength = 0.9) => ({
   ...viewOf(tree, strength, { year, ...more }),
-  ...{ trees: trees(), tiles: town(house), ...more },
+  ...{ trees: trees(), tiles: town(house), lay: [1, 0] as const, ...more },
 });
 
 it('takes leaves off a roof over the edge that the wind goes out over, and lifts what lies there', () => {
@@ -52,6 +52,8 @@ it('is only in a hard dry wind, in the season, where a home has a tree over it a
   none(blown({ rain: 0.4, wet: 0.8 }));
   none(blown({ year: yearOf() }));
   none(blown({ wide: 3 }));
+  // Where the drawings show no fallen leaves, none lie on roofs.
+  none(blown({ lay: undefined }));
   none(blown({ tiles: town(house, boxOf(0.5, -4, 8)) }));
   none(blown({ tiles: town() }));
   none({ ...blown(), trees: [{ ...trees()[0]!, mesh: { ...trees()[0]!.mesh, trees: grown([60, 0, 4, KAPOK]).mesh.trees! } }] }); // prettier-ignore

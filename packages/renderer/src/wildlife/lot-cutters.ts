@@ -45,6 +45,8 @@ export const CUTTER = {
   hums: 2.05,
   /** He stops for a moment every so many m, for so long, s, and wipes his face at some of those. */
   stops: { every: 26, lasts: 3.2 },
+  /** So long after all is done he still shows how he feels, s. */
+  rests: 7,
   /** Farther out of the view than this he is gone, m. */
   beyond: 30,
   /** After so long without a frame whoever is there is there anew, s. */
@@ -59,7 +61,15 @@ const CLIPPINGS = [0x8fd04a, 0xb8c850, 0x5fa03c] as const;
 const NOTHING: Wild = {};
 
 type Known = Lot & { tile: LifeTile['tile']; middle: LngLat };
-type Job = { lot: Known; cut: LotCut; walked: number; rests: number; heard: number };
+type Job = {
+  lot: Known;
+  cut: LotCut;
+  walked: number;
+  rests: number;
+  heard: number;
+  /** How long all has been done, s. */
+  over: number;
+};
 
 export class LotCutters implements Troop {
   readonly today = true;
@@ -92,9 +102,13 @@ export class LotCutters implements Troop {
     if (this.job && (!day || this.job.cut.day !== lotDay || !inside(bounds, this.job.lot.middle, CUTTER.beyond))) this.job = undefined; // prettier-ignore
     if (clock - this.looked >= CUTTER.looks) {
       this.looked = clock;
-      const lots = this.lotsIn(scene).filter((lot) => lotHeight(this.since(lot, lotDay), overgrown) >= CUTTER.high); // prettier-ignore
-      if (!this.job && day && rain <= CUTTER.rain) this.begin(lots, lotDay);
-      this.talk(scene, lots);
+      // At night and in the rain nobody comes, nor stops to look.
+      if (day && rain <= CUTTER.rain) {
+        const all = this.lotsIn(scene);
+        const lots = all.filter((lot) => lotHeight(this.since(lot, lotDay), overgrown) >= CUTTER.high); // prettier-ignore
+        if (!this.job && !this.goOn(all, lotDay)) this.begin(lots, lotDay);
+        this.talk(scene, lots);
+      }
     }
     const changed = this.others.show(scene);
     const { job } = this;
@@ -121,6 +135,17 @@ export class LotCutters implements Troop {
   private since(lot: Lot, day: number) {
     return this.cuts.some((cut) => cut.seed === lot.seed && Math.abs(cut.day - day) <= LOT.lies) ? 0 : sinceCut(lot.seed, day); // prettier-ignore
   }
+  /** He is still at a lot that he had begun when the visitor looked elsewhere; whether there is one. */
+  private goOn(lots: readonly Known[], day: number): boolean {
+    for (const cut of this.cuts) {
+      const lot = cut.done < 1 && Math.abs(cut.day - day) <= LOT.lies && lots.find(({ seed }) => seed === cut.seed); // prettier-ignore
+      if (!lot) continue;
+      cut.day = day;
+      this.job = { lot, cut, walked: 0, rests: 0, heard: -Infinity, over: 0 };
+      return true;
+    }
+    return false;
+  }
   private begin(lots: readonly Known[], day: number) {
     const lot = lots.find(({ seed, kind }) => kind === LotKind.grass && sample(seed, day, TAGS.comes) < CUTTER.share); // prettier-ignore
     if (!lot) return;
@@ -128,11 +153,12 @@ export class LotCutters implements Troop {
     const cut = { seed: lot.seed, day, done: least + (most - least) * sample(lot.seed, day, TAGS.begins) }; // prettier-ignore
     this.cuts.push(cut);
     if (this.cuts.length > MOST_CUTS) this.cuts.shift();
-    this.job = { lot, cut, walked: 0, rests: 0, heard: -Infinity };
+    this.job = { lot, cut, walked: 0, rests: 0, heard: -Infinity, over: 0 };
   }
   /** He goes on for so many s; whether he cuts just now. */
   private work(job: Job, seconds: number): boolean {
     const { lot, cut } = job;
+    if (cut.done >= 1) job.over += seconds;
     if (cut.done >= 1 || !seconds) return false;
     if (job.rests > 0) {
       job.rests -= seconds;
@@ -146,7 +172,7 @@ export class LotCutters implements Troop {
     return true;
   }
   private look(
-    { lot, cut, rests, walked }: Job,
+    { lot, cut, rests, walked, over }: Job,
     works: boolean,
   ): VisibleAgent & { drawSeed: number } {
     // prettier-ignore
@@ -155,8 +181,9 @@ export class LotCutters implements Troop {
     const [lng, lat] = at(x, y);
     const drawSeed = 0x3c000000 + lot.seed;
     const stop = Math.floor(walked / CUTTER.stops.every);
-    // He wipes his face at every other stop, and once all of it is done.
-    const wipes = cut.done >= 1 || (rests > 0 && sample(lot.seed, stop, TAGS.wipes) < 0.5);
+    // He wipes his face at every other stop, and is glad once all of it is done.
+    const wipes =
+      cut.done >= 1 ? over < CUTTER.rests : rests > 0 && sample(lot.seed, stop, TAGS.wipes) < 0.5;
     return {
       kind: 'person',
       ...{ lng, lat, drawSeed, flap: 0, stays: true, fieldLabel: CUTTER_LABEL },

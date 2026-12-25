@@ -193,7 +193,7 @@ Where to see them (the Month is in the menu under "Sky and season"):
 | A leaf shower, within a minute or so | Month December or January, Wind Gusty | `/naga?lat=13.62375&lng=123.18300&z=19.2&month=12` |
 | Empty lots, high and green, then low and yellow | Month October, then April | `/naga?lat=13.62838&lng=123.1781&z=20&month=10` |
 | A man cutting a lot (which lots have one changes by the day) | by day, Month July or October | `/naga?lat=13.62901&lng=123.17827&z=19&month=7` |
-| Moss along a shaded street | Month October, then April | `/naga?lat=13.6245&lng=123.1859&z=20&month=10` |
+| Moss along the shaded side of General Luna Street | Month October, then April | `/naga?lat=13.6229&lng=123.1845&z=20&month=10` |
 | Vines on a fence, and on a wall | Month October, then April | `/naga?lat=13.62793&lng=123.19636&z=20&month=10`, `/naga?lat=13.63234&lng=123.20801&z=20.5&month=10` |
 | An empty house under vines | Month October, then April | `/naga?lat=13.61873&lng=123.18635&z=20&month=10` |
 | Leaves on roofs, swept down by a gust | Month March, Wind Gusty | `/naga?lat=13.62027&lng=123.18125&z=20&month=3` |

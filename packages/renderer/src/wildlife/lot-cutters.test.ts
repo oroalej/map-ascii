@@ -49,7 +49,10 @@ it('goes over a lot lane by lane, heard as long as he cuts, and leaves it cut', 
   expect(cut).toMatchObject({ seed: SEED, day, done: 1 });
   // The clippings fly only while he cuts, and the engine is still once all is done.
   expect(men[1]).toMatchObject({ kind: 'person', work: 'mow' });
-  expect(men.at(-1)).toMatchObject({ carries: 'mow', emoji: { mood: 'relaxed' } });
+  const glad = men.filter(({ emoji }) => emoji?.mood === 'relaxed');
+  expect(glad.length / 20).toBeCloseTo(CUTTER.rests, 0);
+  expect(men.at(-1)).toMatchObject({ carries: 'mow' });
+  expect(men.at(-1)!.emoji).toBeUndefined();
   expect(frames.at(-1)!.marks).toEqual([]);
   expect(cues.every(({ kind }) => kind === 'trimmer')).toBe(true);
   const cutting = frames.filter(({ marks }) => marks.length).length / 20;
@@ -84,4 +87,14 @@ it('goes on where he was after a shower, and goes home when it gets dark', () =>
   expect(wet.cues).toEqual([]);
   expect(them.cuts[0]!.done).toBe(done);
   expect(played(them, scene({ minutes: 20 * 60, sunAltitude: -20 }), 1, 10).last.added).toBeUndefined(); // prettier-ignore
+});
+
+it('is still at it when the visitor comes back to a lot that is half done', () => {
+  const them = new LotCutters();
+  played(them, scene(), 10);
+  const { done } = them.cuts[0]!;
+  expect(played(them, scene({ zoom: 16 }), 3, 10).last.added).toBeUndefined();
+  expect(played(them, scene(), 5, 13).last.added![0]).toMatchObject({ kind: 'person' });
+  expect(them.cuts).toHaveLength(1);
+  expect(them.cuts[0]!.done).toBeGreaterThan(done);
 });

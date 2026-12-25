@@ -40,6 +40,7 @@ let lawns = false;
 let unpaved: ReadonlySet<string> | undefined;
 let humps = false;
 let bamboo = 0;
+let overgrowth = false;
 let old: OldTreesHere | undefined;
 /** What kind of place each part of the city is, once it is known; tiles wait for it, but no longer than this, ms. */
 const QUARTERS_WAIT = 4000;
@@ -87,6 +88,10 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'bamboo') {
     bamboo = request.share;
+    return;
+  }
+  if (request.type === 'overgrowth') {
+    overgrowth = true;
     return;
   }
   if (request.type === 'old') {
@@ -158,6 +163,7 @@ async function handle(request: WorkerRequest) {
     past ? undefined : old,
     era !== undefined ? present : undefined,
     !past,
+    overgrowth,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

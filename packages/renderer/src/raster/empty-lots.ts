@@ -8,7 +8,7 @@
 import type { Quarter } from '@atlas/shared';
 import { cellHash } from '../glyphs/select';
 import { ROAD_STRIDE } from './road-records';
-import type { NearBuildings } from './road-lines';
+import { buildingsNear, type NearBuildings } from './road-lines';
 import type { DriveStreet } from './driveways';
 import { WALK } from './tile-marks';
 import { insidePolygon, type TilePoint } from './tile-space';
@@ -69,7 +69,6 @@ export const lotBars = (
     return { rings: [[{ x: ax!, y: ay! }, { x: bx!, y: by! }]], half: half! }; // prettier-ignore
   }),
 ];
-type Bar = LotBar & { box: readonly [number, number, number, number] };
 
 /** A lot: the middle of its front, the way from there to its back, half as wide and as deep, units. */
 type Place = { at: TilePoint; dir: TilePoint; half: number; deep: number };
@@ -120,15 +119,6 @@ const CELL = 96;
 
 const MOST = Math.max(...Object.values(LOTS.shares));
 
-const boxOf = (points: readonly TilePoint[], by: number) => {
-  let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const { x, y } of points) {
-    [west, east] = [Math.min(west, x), Math.max(east, x)];
-    [north, south] = [Math.min(north, y), Math.max(south, y)];
-  }
-  return [west - by, north - by, east + by, south + by] as const;
-};
-
 /** Which of some shares a die of 0–1 falls in. */
 const pick = (shares: readonly number[], dice: number) => {
   let left = dice;
@@ -154,10 +144,15 @@ export function emptyLots(
   const m = 1 / unitMeters,
     edge = LOTS.edge * m,
     room = LOTS.room * m;
-  const all: Bar[] = [
-    ...bars,
-    ...streets.map(({ line, half }) => ({ rings: [line], half: half + WALK })),
-  ].map((bar) => ({ ...bar, box: boxOf(bar.rings.flat(), (bar.half ?? 0) * m + room) }));
+  // Lines by their pieces, so that a long one is only looked at where it is near.
+  const halves = new Map<LotBar['rings'], number | undefined>();
+  for (const { rings, half } of [...bars, ...streets.map(({ line, half }) => ({ rings: [line], half: half + WALK }))]) // prettier-ignore
+    if (half === undefined) halves.set(rings, half);
+    else for (const line of rings) for (let i = 1; i < line.length; i++) halves.set([[line[i - 1]!, line[i]!]], half); // prettier-ignore
+  const barsNear = buildingsNear([...halves.keys()], unitMeters);
+  let widest = 0;
+  for (const half of halves.values()) widest = Math.max(widest, half ?? 0);
+  const reach = widest * m + room;
   const taken: TilePoint[][] = [];
   const out: number[] = [];
   const free = (place: Place) => {
@@ -167,11 +162,11 @@ export function emptyLots(
       [place.deep, place.half],
       [place.deep, -place.half],
     ].map(([x, y]) => outOf(place, x!, y!));
-    const [west, north, east, south] = boxOf(corners, 0);
     for (const rings of buildings(corners, room)) if (touches(place, rings, room, true)) return;
-    for (const { rings, half, box } of all)
-      if (box[0] <= east && box[2] >= west && box[1] <= south && box[3] >= north)
-        if (touches(place, rings, (half ?? 0) * m + (half === undefined ? room : 0), half === undefined)) return; // prettier-ignore
+    for (const rings of barsNear(corners, reach)) {
+      const half = halves.get(rings);
+      if (touches(place, rings, half === undefined ? room : half * m, half === undefined)) return;
+    }
     if (taken.some((lot) => touches(place, [lot], room, true))) return;
     return corners;
   };

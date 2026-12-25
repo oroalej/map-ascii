@@ -15,8 +15,8 @@ import type { YearNow } from './year';
  * Philippines stands south of overhead for most of the year. What lies in either is seldom dry.
  */
 export const LASTING: readonly RainFall[] = [
-  [-0.8, -0.6, 0.6],
-  [0.8, -0.6, 0.6],
+  [-0.8, -0.6, 0.8],
+  [0.8, -0.6, 0.8],
 ];
 
 export const SHADE = {
@@ -24,6 +24,8 @@ export const SHADE = {
   keeps: 0.25,
   /** Below so wet it goes there too, to be gone when all else is. */
   last: 0.06,
+  /** From how hard a rain on all is as wet as it gets. */
+  rain: 0.2,
 } as const;
 export const MOSS = {
   /** From how much of the season on there is any, and from when on it is all there (`YearNow.overgrown`). */
@@ -32,8 +34,10 @@ export const MOSS = {
   shade: [0.04, 0.5],
   /** How far it creeps out from a kerb, m. */
   creeps: 1.5,
+  /** How rare it is: the most luck a patch needs, 0–1, and how much less in full shade and season. */
+  luck: [0.72, 0.5],
   /** What of a walk or a yard is green: only what is deepest in the shade. */
-  deep: 0.55,
+  deep: 0.72,
   /** Patches of about 9 m and 2.5 m: lattice cells to the meter wrap (sky.ts). */
   cells: [911, 3277],
 } as const;

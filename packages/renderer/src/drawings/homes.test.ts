@@ -125,6 +125,7 @@ describe('the homes', () => {
     own[3] = -1 - own[3]!;
     homes.update(scene({ tiles: records }));
     expect(lit(homes, 20).map(Boolean)).toEqual([false, ...Array<boolean>(19).fill(true)]);
+    expect([1, 2, 99].map((index) => homes.empty(index))).toEqual([true, false, false]);
   });
 
   it('light up one by one, and go dark again one by one', () => {

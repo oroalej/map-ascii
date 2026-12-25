@@ -7,7 +7,7 @@
  */
 import { createTexture, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { LASTING, mossiness } from '../life/moss';
+import { LASTING, mossiness, SHADE } from '../life/moss';
 import { rainFall, type RainFall } from '../life/shelter';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
@@ -31,9 +31,9 @@ const shown = new WeakMap<Programs, { texture: WebGLTexture; rain: boolean; shad
 /** Whether it is still dry under some trees and roofs while it is wet beside them. */
 const kept = ({ under = 1, wet = 0, bursts }: DrawingFrame['weather']) =>
   under < 1 && (wet > 0 || !!bursts?.length);
-/** Whether it matters what lies in the shade: some of it is drying, or green. */
-const shades = ({ weather: { wet = 0, year }, metersPerPx, box }: DrawingFrame) =>
-  wet > 0 || mossiness(year, metersPerPx * box[0]!) > 0;
+/** Whether it matters what lies in the shade: some of it is drying (shaders/drawings/wet.ts), or green. */
+const shades = ({ weather: { rain, wet = 0, year }, metersPerPx, box }: DrawingFrame) =>
+  (wet > 0 && rain < SHADE.rain) || mossiness(year, metersPerPx * box[0]!) > 0;
 
 /** Draws it, if there is any; the picks of what stands still are bound again after it. */
 export function castShelter(

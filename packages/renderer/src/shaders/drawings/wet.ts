@@ -5,6 +5,7 @@
 import { FITS } from '../../characters';
 import { showerGlsl } from '../../life/cloudburst';
 import { DAMP, dampGlsl } from '../../life/damp';
+import { SHADE } from '../../life/moss';
 import { puddleGlsl } from '../../life/puddles';
 import { SCENE } from '../../scene';
 import { float } from '../float';
@@ -30,10 +31,10 @@ vec2 waterAt(vec2 at, vec2 meters, float d) {
   raining *= open;
   if (open <= 0.0) return vec2(-1.0, 0.0);
   // Out of the sun it dries last; but it gets wet no sooner there.
-  float wet = soaking * open, deep = raining < 0.2 ? shadeAt(at) * (1.0 - 5.0 * raining) : 0.0;
-  shaded = wet;
-  wet = shadedWet(wet, deep);
-  shaded = wet - shaded;
+  float wet = soaking * open, deep = raining < ${float(SHADE.rain)} ? shadeAt(at) * (1.0 - raining / ${float(SHADE.rain)}) : 0.0;
+  // That goes for the film alone: the puddles are where wheels splash and the legend looks for them.
+  float film = shadedWet(wet, deep);
+  shaded = film - wet;
   float hollow = hollowAt(meters);
   // Under a little cloud it stands higher, or a round between two hollows would stay dry; and there
   // is less where a street is a band, which puddles would cut to pieces.
@@ -51,7 +52,7 @@ vec2 waterAt(vec2 at, vec2 meters, float d) {
   // A spot that is half dry is one or the other, character by character.
   uint drop = cellHash(site() + ivec2(877, 311));
   float dice = float(drop & 255u) / 256.0, spot = float(drop >> 8u & 255u) / 256.0;
-  untracked = dampIn(hollow, ${float(DAMP.reach)}, wet, size, raining, dice) > spot ? 1.0 : 0.0;
-  return vec2(puddle, dampIn(hollow, lane, wet, size, raining, dice) > spot ? 1.0 : 0.0);
+  untracked = dampIn(hollow, ${float(DAMP.reach)}, film, size, raining, dice) > spot ? 1.0 : 0.0;
+  return vec2(puddle, dampIn(hollow, lane, film, size, raining, dice) > spot ? 1.0 : 0.0);
 }
 `;

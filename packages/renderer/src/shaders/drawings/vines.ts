@@ -4,10 +4,11 @@ import { float } from '../float';
 
 /** Needs `cellHashGlsl` and `skyNoiseGlsl` before it. */
 export const vineGlsl = /* glsl */ `
-uniform float u_vines;         // 0-1: how far they have grown at this time of the year
+uniform float u_vines;         // 0-1: how far they have grown at this time of the year; below 0 in a city without any
 // What of them is at a place: 2 leaves, 1 stems without any, 0 nothing. room is 1 at their roots, and
 // less the farther they have crept.
 int vineAt(vec2 meters, float room) {
+  if (u_vines < 0.0) return 0;
   float own = 0.6 * skyNoise(meters, ${VINES.cells[0]}, 81u) + 0.4 * skyNoise(meters, ${VINES.cells[1]}, 82u) - ${float(VINES.least)} + ${float(VINES.room)} * room;
   return own <= 0.0 ? 0 : own > ${float(VINES.loses)} * (1.0 - u_vines) ? 2 : 1;
 }
@@ -35,7 +36,7 @@ bool overgrown(vec2 mid, float high, uint hash) {
     vec2 out_ = SIDES[i] * ${float(VINES.creeps)} * u_perMeter;
     room = !stands(mid + 0.3 * out_, high) ? 1.0 : !stands(mid + out_, high) ? max(room, 0.4) : room;
   }
-  int part = vineAt(metersAt(mid), room);
+  int part = room > 0.0 ? vineAt(metersAt(mid), room) : 0;
   if (part == 0) return false;
   glyph = vinePart(part, hash, ink);
   return true;

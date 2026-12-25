@@ -71,8 +71,8 @@ it('tells what lies in the shade while streets dry, or in the months when moss g
 it('is drawn as the rain falls, a texel to a character, and the ground is bound again', () => {
   const { u_shelter } = cast(frame(starts));
   expect(u_shelter).not.toBe(none);
-  // The rain once, and then the shade from both sides.
-  expect(drawCasts).toHaveBeenCalledTimes(3);
+  // The shade makes no difference while it rains this hard.
+  expect(drawCasts).toHaveBeenCalledTimes(1);
   const [, , , , given, fall] = vi.mocked(drawCasts).mock.calls[0]!;
   expect(fall).toEqual([1, 0, 0.7]);
   expect(given.view).toMatchObject({ width: 350, height: 360 });
@@ -83,11 +83,11 @@ it('is drawn as the rain falls, a texel to a character, and the ground is bound 
 it('is drawn again only for another view, other tiles or another size', () => {
   const first = cast(frame(starts)).u_shelter;
   const later = cast(frame({ ...starts, wet: 0.6, under: 0.3 }));
-  expect(later).toEqual({ u_shelter: first, u_under: 0.3, u_shaded: true });
-  expect(drawCasts).toHaveBeenCalledTimes(3);
+  expect(later).toEqual({ u_shelter: first, u_under: 0.3, u_shaded: false });
+  expect(drawCasts).toHaveBeenCalledTimes(1);
   cast(frame(starts, { base: [4, 4] }));
   cast(frame(starts, { base: [4, 4], layers: { ...layers } }));
-  expect(drawCasts).toHaveBeenCalledTimes(9);
+  expect(drawCasts).toHaveBeenCalledTimes(3);
   expect(freed).not.toHaveBeenCalled();
   expect(cast(frame(starts, { slots: [60, 30] })).u_shelter).not.toBe(first);
   expect(freed).toHaveBeenCalledExactlyOnceWith(first);

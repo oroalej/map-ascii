@@ -1131,6 +1131,8 @@ export function buildTileGeometry(
   today?: Record<string, TileLayerLike>,
   /** Whether lone lamps stand where no streetlights do (raster/lone-lamps.ts): nobody knows of any in the past. */
   loneLamps = true,
+  /** Whether it has empty lots and empty houses (`climate.overgrowth`), where its quarters are known. */
+  overgrowth = false,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -2184,7 +2186,7 @@ export function buildTileGeometry(
           const area = (largest.area / 2) * (unitMeters ?? 0) ** 2;
           if (!isRegion && inTileAt(center) && isHome(className, height, area)) {
             const own = hashString(featureId) & 0xffffff;
-            const empty = !!quarters && !past && isEmpty(own, quarterAt(quarters, ...tileToLngLat(tile!, center)).quarter); // prettier-ignore
+            const empty = overgrowth && !!quarters && !past && isEmpty(own, quarterAt(quarters, ...tileToLngLat(tile!, center)).quarter); // prettier-ignore
             homes.push(id, center.x, center.y, empty ? -own : own);
           }
           const lit = !isRegion && height > 0 && litBy(className, String(feature.properties.kind), frontage >= 0, area); // prettier-ignore
@@ -2365,7 +2367,7 @@ export function buildTileGeometry(
     const drives = g === main && buildings && driveways(houses, fronts, buildings, barred(), unitMeters!, DRIVE_CODE); // prettier-ignore
     if (drives) mesh.drives = drives;
     // Nobody knows which land lay idle in an earlier year, nor where no quarter is told.
-    if (g === main && buildings && quarters && finest)
+    if (overgrowth && g === main && buildings && quarters && finest)
       lots = emptyLots(fronts, buildings, lotBars(features, mesh.drives), (p) => quarterAt(quarters, ...tileToLngLat(tile!, p)).quarter, unitMeters!, EXTENT); // prettier-ignore
     if (g === main && lots) mesh.lots = lots;
     if (mesh.records.length === 0 && !bridges) continue;

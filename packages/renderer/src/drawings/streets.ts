@@ -330,7 +330,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       u_riverTone: riverTone(frame.weather.year),
       ...muddyUniforms(frame.mud, frame.scene.texture),
       u_wet: frame.weather.wet ?? 0,
-      u_vines: frame.weather.year?.overgrown ?? 0,
+      u_vines: frame.weather.year?.overgrown ?? -1,
     },
     programs.fullUniforms,
   );

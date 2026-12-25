@@ -106,9 +106,10 @@ export class RoofSweeps implements Troop {
 
   /** One begins if a gust is over a roof with leaves, the visitor's own or, now and then, the wind's. */
   private look(scene: WildScene): boolean {
-    const { clock, year, wet, rain, wide, wind, front, trees, species } = scene;
+    const { clock, year, wet, rain, wide, wind, front, trees, species, lay } = scene;
     const theirs = front?.roll !== undefined && front.roll !== this.roll ? front : undefined;
-    const may = year && species && trees?.length && !rain && wet <= SPRAY.wet && wide <= SWEEPS.far && driftSeason(year) > 0; // prettier-ignore
+    // Without `lay` no leaves are drawn on the roofs either.
+    const may = lay && year && species && trees?.length && !rain && wet <= SPRAY.wet && wide <= SWEEPS.far && driftSeason(year) > 0; // prettier-ignore
     if (!may || (!theirs && (wind?.strength ?? 0) < SWEEPS.wind)) return false;
     const dice = sample(this.serial + 1, 0, TAGS.wait);
     this.due ??= clock + between(SWEEPS.first, dice);
