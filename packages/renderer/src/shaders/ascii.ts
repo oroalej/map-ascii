@@ -96,21 +96,27 @@ const GLINT = {
   among: 12,
 } as const;
 
+/**
+ * One character for another, `glyph` for any but these. Written out, not looked up in a constant array:
+ * a graphics card may copy the whole of such an array for every pixel, whether it is asked or not.
+ */
+const swapped = (pairs: readonly (readonly [from: number, to: number])[]) =>
+  [...pairs.map(([from, to]) => `glyph == ${from} ? ${to} : `), 'glyph'].join('');
+
 /** What each character is in the light. */
-const HEAVIER = PRINTED.map((letter) =>
-  LETTERS.indexOf((BEAM.heavier as Partial<Record<string, string>>)[letter] ?? letter),
-);
+const HEAVIER = PRINTED.flatMap((letter, i) => {
+  const to = (BEAM.heavier as Partial<Record<string, string>>)[letter];
+  return to ? [[i, LETTERS.indexOf(to)] as const] : [];
+});
 
 /** How bright a drop is that falls far below the eye, on a map that leans. */
 const FAR_BELOW = 0.6;
 
 /** `overRain(glyph)`: the same character, but one that no drop of the rain hides, if there is one. */
 export const overRainGlsl = /* glsl */ `
-const int OVER_RAIN[${LETTERS.length}] = int[${LETTERS.length}](${LETTERS.map((letter, i) => {
-  const over = OVER_RAIN.indexOf(letter);
-  return over < 0 ? i : LETTERS.length + over;
-}).join(', ')});
-int overRain(int glyph) { return OVER_RAIN[glyph]; }
+int overRain(int glyph) {
+  return ${swapped(OVER_RAIN.map((letter, i) => [LETTERS.indexOf(letter), LETTERS.length + i]))};
+}
 `;
 
 /** What `dropsGlsl` asks for of the drops themselves; the rest is where they fall. */
@@ -411,6 +417,11 @@ uniform vec4 u_light;          // the flashlight (touch/flashlight.ts): its midd
 uniform vec3 u_lightDay;       // what takes the night off a color
 uniform float u_flash;         // 0-1: how bright lightning is (life/lightning.ts glowOf)
 ${cellHashGlsl}
+// How much ink a character has in one of the px of its box. No division of whole numbers, which is slow.
+float inkOf(int glyph, ivec2 px) {
+  int row = int((float(glyph) + 0.5) / float(u_columns));
+  return texelFetch(u_letters, ivec2(glyph - row * u_columns, row) * ivec2(u_box) + px, 0).r;
+}
 // A name's ink here, and whether one is.
 vec2 labelInk(vec2 at) {
   ivec2 cell = ivec2(floor(at / u_labelCell));
@@ -454,9 +465,10 @@ vec3 relit(vec3 color, float lit) {
 }
 // What each character is in that light. Bare ground shows its grain; black is no ground: a gap, or kept
 // clear round someone.
-const int HEAVIER[${HEAVIER.length}] = ${ints(HEAVIER)};
-int heavier(int glyph, vec3 color, float lit) {
-  return lit > 0.5 && peakOf(color) > 0.0 ? (glyph & 128) | HEAVIER[glyph & 127] : glyph;
+int heavier(int code, vec3 color, float lit) {
+  if (lit <= 0.5 || peakOf(color) <= 0.0) return code;
+  int glyph = code & 127;
+  return (code & 128) | (${swapped(HEAVIER)});
 }
 // A character's color in lightning: a pale blue, the brighter the brighter it is itself, and only what
 // is white, as a bolt and its light on the water, stays so. The paper and the names stay as they are, so the screen as a whole
@@ -498,39 +510,45 @@ vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
 }
 void main() {
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
-  ivec2 at = ivec2(floor(screen + u_offset));
-  ivec2 box = ivec2(u_box);
-  vec4 pick = texelFetch(u_picks, at / box, 0);
-  int glyph = int(pick.a * 255.0 + 0.5);
-  // Cleared for somebody who glides over it: a drop there would be a hole in the few characters they have.
-  bool theirs = pick == vec4(0.0);
-  float lit = litAt(at / box);
+  ivec2 at = ivec2(floor(screen + u_offset)), slot = ivec2((vec2(at) + 0.5) / u_box);
+  vec4 pick = texelFetch(u_picks, slot, 0);
+  int glyph = int(pick.a * 255.0 + 0.5), drop = -1, code = 0;
+  float lit = litAt(slot);
   glyph = heavier(glyph, pick.rgb, lit);
-  pick.rgb = relit(pick.rgb, lit);
-  // The drawings' characters (drawings.ts) are one color each; the ground's strokes each take the
-  // color of what is under them, so a character carries more than one.
-  if (glyph >= 128) glyph -= 128;
-  else pick.rgb = mix(stroked(pick.rgb, screen, (vec2(at / box) + 0.5) * u_box - u_offset), pick.rgb, 0.8 * max(lit, 0.0));
+  bool drawn = glyph >= 128;
+  if (drawn) glyph -= 128;
+  vec4 rain = vec4(0.0);
   if (u_rains) {
-    vec4 rain = texelFetch(u_drops, at / box, 0);
-    // Less is seen through a sheet of the rain. Its drops come down in front of everything but those who glide.
-    pick.rgb *= 1.0 - ${float(SHEET.dim)} * rain.r;
-    int code = int(rain.g * 255.0 + 0.5), drop = (code & ${LOW - 1}) - 1;
-    if (drop >= 0 && !theirs) {
+    // Its drops come down in front of everything but those who glide: cleared for one of them, a drop
+    // there would be a hole in the few characters they have.
+    rain = texelFetch(u_drops, slot, 0);
+    code = int(rain.g * 255.0 + 0.5);
+    if (pick != vec4(0.0)) drop = (code & ${LOW - 1}) - 1;
+    if (drop >= 0) glyph = drop;
+  }
+  float ink = inkOf(glyph, at - slot * ivec2(u_box));
+  vec2 on = screen + u_labelShift, label = labelInk(on);
+  vec3 color = u_paper;
+  // Most of a character's box is paper, whatever its color would be: only its strokes ask for that.
+  if (ink > 0.0) {
+    if (drop >= 0) {
       // In the dark it only shows where a lamp or a headlight shines on it.
       float shone = peakOf(textureLod(u_scene, vec2(screen.x, u_size.y * ${SCENE}.0 - screen.y) / (u_size * ${SCENE}.0), 4.0).rgb);
-      vec3 color = u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark) * (code >= ${LOW} ? ${float(FAR_BELOW)} : 1.0);
+      color = u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark) * (code >= ${LOW} ? ${float(FAR_BELOW)} : 1.0);
       // In a flash they are paler than what is wet under them.
       color *= 1.0 - 0.6 * u_flash;
-      glyph = drop;
-      pick.rgb = relit(mix(color, vec3(${GLINT.color.map(float).join(', ')}), rain.b), lit);
+      color = relit(mix(color, vec3(${GLINT.color.map(float).join(', ')}), rain.b), lit);
+    } else {
+      color = relit(pick.rgb, lit);
+      // The drawings' characters (drawings.ts) are one color each; the ground's strokes each take the
+      // color of what is under them, so a character carries more than one.
+      if (!drawn) color = mix(stroked(color, screen, (vec2(slot) + 0.5) * u_box - u_offset), color, 0.8 * max(lit, 0.0));
+      // Less is seen through a sheet of the rain.
+      color *= 1.0 - ${float(SHEET.dim)} * rain.r;
     }
+    color = mix(u_paper, flashed(color), ink);
   }
-  float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;
-  vec3 color = mix(u_paper, flashed(pick.rgb), ink);
   // A name dims the characters behind it, and keeps them off its own strokes.
-  vec2 on = screen + u_labelShift;
-  vec2 label = labelInk(on);
   if (label.y > 0.0)
     color = mix(mix(color * ${float(LABEL_BOX.dim)}, u_paper, rimAt(on, label.x)), u_labelColor, label.x);
   o_color = vec4(color, 1.0);
