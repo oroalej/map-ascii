@@ -156,7 +156,7 @@ const drawnNow = (
       fieldFires: wild.fields?.fires,
       screens: atlas.screens.all?.lit,
       unpowered: atlas.mains.isDark,
-      slapping: storm.sights?.slapping,
+      slapping: atlas.tilt ? storm.sights?.slapping : undefined,
       theme: picture.themeRes,
       lighting,
       weather,

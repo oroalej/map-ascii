@@ -28,7 +28,9 @@ const frame = (over: object = {}) =>
     view: { camera: { lng: 123, lat: 13, zoom: 20 }, cellDev: { w: 8, h: 8 }, width: 800, height: 400 }, // prettier-ignore
     grid: { shiftX: 0, shiftY: 0, cols: 100, rows: 50 },
     placement: { toCell: () => [0, 0], tileMatrix: () => new Float32Array(16) },
-    layers: { tiles: [{ tile: { z: 16, x: 0, y: 0 }, mesh: { walls: { count: 2, vao: {} } } }] },
+    layers: {
+      tiles: [{ tile: { z: 16, x: 0, y: 0 }, mesh: { walls: { count: 2, shops: true, vao: {} } } }],
+    },
     scene: { width: 400, height: 200 },
     fixtures: [],
     agents: [],
@@ -63,16 +65,20 @@ beforeEach(() => {
 });
 
 it('works the light of signs out once for a view that rests, and has a look every second', () => {
-  expect(draws()).toBe(1);
-  expect(draws({ time: 10.5 })).toBe(0);
-  expect(draws({ time: 10.1 + SIGN_LIGHT.stays })).toBe(1);
-  const moved = { camera: { lng: 123.1, lat: 13, zoom: 20 } };
-  const view = { ...frame().view, ...moved };
-  // While the ground is what it was, so is the light on it.
-  expect(draws({ time: 11.1, view, fresh: false })).toBe(0);
-  expect(draws({ time: 11.1, view })).toBe(1);
-  expect(draws({ time: 11.1, view, cut: true })).toBe(1);
-  expect(draws({ time: 11.1, view, cut: true })).toBe(0);
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+  const { layers } = frame();
+  expect(draws({ layers })).toBe(1);
+  clock.mockReturnValue(10_500);
+  expect(draws({ layers })).toBe(0);
+  clock.mockReturnValue(10_100 + 1000 * SIGN_LIGHT.stays);
+  expect(draws({ layers })).toBe(1);
+  // Tiles came, or the camera moved; but while the ground is what it was, so is the light on it.
+  const moved = frame().layers;
+  expect(draws({ layers: moved, fresh: false })).toBe(0);
+  expect(draws({ layers: moved })).toBe(1);
+  expect(draws({ layers: moved, cut: true })).toBe(1);
+  expect(draws({ layers: moved, cut: true })).toBe(0);
+  clock.mockRestore();
 });
 
 it('asks for no program and draws nothing where the map lies flat', () => {

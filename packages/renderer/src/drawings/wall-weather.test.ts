@@ -91,5 +91,5 @@ it('tells of the strongest waves that slap against the walls', () => {
 });
 
 it('leaves the fires that will burn on the walls room for more', () => {
-  expect(uniformVectors(wallWeatherFragment)).toBeLessThanOrEqual(190);
+  expect(uniformVectors(wallWeatherFragment())).toBeLessThanOrEqual(190);
 });

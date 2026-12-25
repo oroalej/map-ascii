@@ -43,7 +43,8 @@ export const WALL_FLOOD = {
 
 export const wallWeatherVertex = leaningWallVertex();
 
-export const wallWeatherFragment = letters(/* glsl */ `${drawingGlsl}
+export const wallWeatherFragment = () =>
+  letters(/* glsl */ `${drawingGlsl}
 ${builtGlsl}
 ${strokeGlsl}
 ${tiltGlsl}
@@ -154,7 +155,7 @@ ${layWallGlsl}
     int bay_ = from_ / gap;
     uint mouth = cellHash(ivec2(bay_, v_die + 31));
     float pours = smoothstep(${WALL_RAIN.pours.map(float).join(', ')}, raining + 0.25 * part8(mouth, 8) - 0.12);
-    if (from_ >= 0 && long_ > 3.0 && high < 30.0 && from_ - bay_ * gap == int(mouth) % gap % max(int(long_), 1)) {
+    if (from_ >= 0 && long_ > 3.0 && high < 30.0 && from_ - bay_ * gap == int(mouth % uint(gap)) % max(int(long_), 1)) {
       uint beat = cellHash(ivec2(top - int(u_time * 10.0), int(mouth & 1023u)));
       float drips = raining > 0.05 || wet > 0.35 ? 0.07 : 0.0;
       if (part8(beat, 0) < max(0.92 * pours, drips)) {
@@ -188,19 +189,20 @@ ${layWallGlsl}
       }
     }
     float level = rowsUp(deep.x, tall);
-    if (level > 0.0) {
-      // It is never still; and a car's wave runs up the wall, and along it to both sides.
-      level += 0.3 * sin(1.7 * u_time + 0.7 * float(column) + part8(line, 0)) * min(1.0, 8.0 * deep.x);
-      float thrown = 0.0;
-      for (int i = 0; i < u_slapCount; i++) {
-        float far = abs(dot(foot - u_slaps[i].xy, along)) / u_perMeter, off = abs(dot(foot - u_slaps[i].xy, n)) / u_perMeter;
-        if (off > 3.0) continue;
-        float age = u_slaps[i].z - 0.12 * far, up_ = clamp(age / 0.25, 0.0, 1.0) * (1.0 - smoothstep(0.3, ${float(WALL_FLOOD.lasts)}, age));
-        thrown = max(thrown, u_slaps[i].w * up_ * exp(-far * far / ${float(WALL_FLOOD.reach ** 2)}));
-      }
+    // A car's wave runs up the wall, and along it to both sides, where the water is shallow too.
+    float thrown = 0.0;
+    for (int i = 0; i < u_slapCount; i++) {
+      float far = abs(dot(foot - u_slaps[i].xy, along)) / u_perMeter, off = abs(dot(foot - u_slaps[i].xy, n)) / u_perMeter;
+      if (off > 3.0) continue;
+      float age = u_slaps[i].z - 0.12 * far, up_ = clamp(age / 0.25, 0.0, 1.0) * (1.0 - smoothstep(0.3, ${float(WALL_FLOOD.lasts)}, age));
+      thrown = max(thrown, u_slaps[i].w * up_ * exp(-far * far / ${float(WALL_FLOOD.reach ** 2)}));
+    }
+    if (max(level, thrown - 0.08) > 0.0) {
+      // It is never still.
+      level += 0.3 * sin(1.7 * u_time + 0.7 * float(column) + part8(line, 0)) * clamp(8.0 * deep.x, 0.0, 1.0);
       float over = level + thrown * ${float(WALL_FLOOD.high)} / tall * (0.7 + 0.6 * part8(line, 8));
       // A wall of one character would be gone behind it.
-      if (rows > 1 ? float(row) + 0.5 < level || row == 0 : dice < 0.4) {
+      if (deep.x >= ${float(WALL_FLOOD.from)} && (rows > 1 ? float(row) + 0.5 < level || row == 0 : dice < 0.4)) {
         changed = true;
         bool surface = float(row) + 1.5 >= level;
         uint wave = cellHash(ivec2(column + int(u_time * 1.2) & 1023, row + v_die));

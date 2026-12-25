@@ -97,7 +97,6 @@ export type SlapHeard = (
 export class Swells implements Sight {
   private crests: Crest[] = [];
   private slaps: Slap[] = [];
-  slapping: readonly Slapping[] = [];
   private readonly pushers = new Map<number | string, Pusher>();
   private time = 0;
   private heard = -Infinity;
@@ -123,7 +122,6 @@ export class Swells implements Sight {
     this.push(scene, cell);
     this.crests = this.crests.filter((crest) => this.goes(crest, scene));
     this.slaps = this.slaps.filter(({ born }) => time < born + SWELLS.slap);
-    this.slapping = this.slaps.map(({ place, born, force }) => ({ at: place, age: time - born, force })); // prettier-ignore
     const middle = metersOf(anchor, at);
     const all = { at, age: time, seconds: Infinity, glides: 'apart' } as const;
     const touches: LiveTouch[] = [];
@@ -133,11 +131,18 @@ export class Swells implements Sight {
       touches.push({ ...all, id: -2, layer: 'over', draw: (pen) => this.drawSlaps(pen, middle) });
     return touches;
   }
+  /** Where waves break on walls, asked for only where walls are seen. */
+  get slapping(): readonly Slapping[] {
+    return this.slaps.map(({ place, born, force }) => ({
+      at: place,
+      age: this.time - born,
+      force,
+    }));
+  }
   clear() {
     this.heard = this.minded = -Infinity;
     this.crests = [];
     this.slaps = [];
-    this.slapping = [];
     this.pushers.clear();
   }
 

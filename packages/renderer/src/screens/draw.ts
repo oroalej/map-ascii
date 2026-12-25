@@ -131,10 +131,18 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
 
 /** How much of the shop signs' light shows: only where a map that leans shows the signs themselves. */
 export const signsShow = (frame: Showing & Pick<DrawingFrame, 'shown' | 'past' | 'layers'>) =>
-  frame.shown && !frame.past && frame.layers.tiles.some(({ mesh }) => mesh.walls?.count)
+  frame.shown && !frame.past && frame.layers.tiles.some(({ mesh }) => mesh.walls?.shops)
     ? shown(frame, SIGN_LIGHT.far)
     : 0;
 
+type Signs = {
+  texture: WebGLTexture;
+  framebuffer: WebGLFramebuffer;
+  /** The tiles and the camera (`layersShown` makes a new one for each), and how else it was seen. */
+  layers?: DrawingFrame['layers'];
+  of?: string;
+  at: number;
+};
 type Target = {
   slots: string;
   /** What reaches each character, and a copy of the picks to light them from. */
@@ -142,8 +150,7 @@ type Target = {
   was: WebGLTexture;
   framebuffer: WebGLFramebuffer;
   /** What of it is the shop signs' (signs.ts), and of which view and when. */
-  signs?:
-    { texture: WebGLTexture; framebuffer: WebGLFramebuffer; of: string; at: number } | undefined;
+  signs?: Signs | undefined;
   vao: WebGLVertexArrayObject;
   buffer: WebGLBuffer;
 };
@@ -213,25 +220,15 @@ function startFromSigns(
     const [texture, framebuffer] = [createTexture(gl, gl.RGBA8, gl.RGBA, ...slots), gl.createFramebuffer()]; // prettier-ignore
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-    target.signs = { texture, framebuffer, of: '', at: 0 };
+    target.signs = { texture, framebuffer, at: 0 };
   }
   const { signs } = target;
   gl.bindFramebuffer(gl.FRAMEBUFFER, signs.framebuffer);
-  // They go out one by one with the lights of the market, as from afar (drawings/glow.ts).
-  const u_signs = frame.glow ? sharesAt(frame.glow.minutes, frame.glow.life)[Lit.market]! : 1;
-  // They hang still: a view that rests keeps their light, but for a look at what else may have changed.
-  const { lng, lat, zoom } = frame.view.camera;
-  const of = [
-    lng,
-    lat,
-    zoom,
-    frame.tilt?.each,
-    u_signs.toFixed(2),
-    shows.toFixed(2),
-    frame.cut,
-  ].join();
-  const old = signs.of !== of || Math.abs(frame.time - signs.at) > SIGN_LIGHT.stays;
-  if (!signs.of || (frame.fresh && old)) {
+  // They hang still: a view that rests keeps their light, but for a look at the hour and the power.
+  const [now, of] = [performance.now() / 1000, [frame.tilt?.each, frame.cut].join()];
+  const same =
+    signs.layers === frame.layers && signs.of === of && now - signs.at < SIGN_LIGHT.stays;
+  if (!signs.layers || (frame.fresh && !same)) {
     gl.clearBufferfv(gl.COLOR, 0, DARK);
     gl.useProgram(program.program);
     setChangedUniforms(
@@ -243,13 +240,14 @@ function startFromSigns(
         u_awnings: theme.uniforms.awnings,
         u_light: targets.lightTex,
         u_cut: frame.cut,
-        u_signs,
+        // They go out one by one with the lights of the market, as from afar (drawings/glow.ts).
+        u_signs: frame.glow ? sharesAt(frame.glow.minutes, frame.glow.life)[Lit.market] : 1,
         u_shows: shows,
       },
       programs.fullUniforms,
     );
-    drawEachWall(gl, programs, program, targets, frame);
-    Object.assign(signs, { of, at: frame.time });
+    drawEachWall(gl, programs, program, targets, frame, true);
+    Object.assign(signs, { layers: frame.layers, of, at: now });
   }
   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target.framebuffer);
   gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);

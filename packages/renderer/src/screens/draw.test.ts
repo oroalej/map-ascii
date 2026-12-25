@@ -77,7 +77,7 @@ it('keeps to the nearest where there are too many', () => {
 });
 
 it('has the light of shop signs only by night, close up, on a map that leans', () => {
-  const walls = (count: number) => ({ tiles: [{ mesh: { walls: { count } } }] });
+  const walls = (count: number) => ({ tiles: [{ mesh: { walls: { count, shops: count > 1 } } }] });
   const shows = (over: object = {}) =>
     signsShow(frame({ shown: {}, metersPerPx: 0.05, layers: walls(3), ...over }));
   expect(shows()).toBe(1);
@@ -87,6 +87,6 @@ it('has the light of shop signs only by night, close up, on a map that leans', (
   expect(shows({ focused: true })).toBe(0);
   expect(shows({ beams: false })).toBe(0);
   expect(shows({ past: true })).toBe(0);
-  expect(shows({ layers: walls(0) })).toBe(0);
-  expect(uniformVectors(signFragment)).toBeLessThanOrEqual(224);
+  expect(shows({ layers: walls(1) })).toBe(0);
+  expect(uniformVectors(signFragment())).toBeLessThanOrEqual(224);
 });

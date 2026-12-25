@@ -5,16 +5,17 @@ import type { Programs } from '../gpu-context';
 import { roadPlace } from '../roads';
 import type { DrawingFrame } from './frame';
 
-/** Draws with this program, which is in use and has all its other uniforms, over each wall in view. */
+/** Draws with this program, which is in use and has all its other uniforms, over each wall in view, or only in tiles with shops. */
 export function drawEachWall(
   gl: GL,
   programs: Programs,
   program: ProgramInfo,
   targets: CellTargets,
   { layers, placement, view, grid }: DrawingFrame,
+  shops = false,
 ) {
   for (const { tile, mesh } of layers.tiles) {
-    if (!mesh.walls?.count) continue;
+    if (!mesh.walls?.count || (shops && !mesh.walls.shops)) continue;
     const u_place = roadPlace(placement.tileMatrix(tile), targets, view, grid);
     setChangedUniforms(program, { u_place }, programs.fullUniforms);
     gl.bindVertexArray(mesh.walls.vao);

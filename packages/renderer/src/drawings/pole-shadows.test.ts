@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { StreetFixture } from '../life/fixtures';
+import { LampState } from '../life/lights';
 import { FALL } from '../sunlight';
 import type { DrawingFrame } from './frame';
 import { castPosts, posts } from './pole-shadows';
@@ -43,6 +44,10 @@ it('has a post and what is up on it cast a shadow each', () => {
   expect(foot![0]).toBe(24);
   expect(head![0]).toBe(26);
   expect(head![1]).toBeCloseTo(POLE.post);
+  // One that is gone has none, but a plaza's lantern stands there all the same.
+  const gone = { ...lamp, state: LampState.dead };
+  expect(cast({ fixtures: [gone] })).toEqual([]);
+  expect(cast({ fixtures: [{ ...gone, style: 'lantern' }] })).toHaveLength(2);
   // Worked out once for a list.
   expect(posts(fixtures)).toBe(posts(fixtures));
 });

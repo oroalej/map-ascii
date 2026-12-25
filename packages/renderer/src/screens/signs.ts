@@ -23,7 +23,7 @@ export const SIGN_LIGHT = {
   far: [0.8, 1.2],
   /** How many looks for what is in the way, and to how many boards each side of the nearest. */
   looks: 5,
-  beside: 1,
+  beside: 2,
   /** For how long it stays as it is while the view rests, s. */
   stays: 1,
 } as const;
@@ -65,7 +65,7 @@ void main() {
 }
 `;
 
-export const signFragment = /* glsl */ `${drawingGlsl}
+export const signFragment = () => /* glsl */ `${drawingGlsl}
 flat in vec4 v_wall;
 flat in vec2 v_out;
 flat in ivec3 v_boards;
@@ -94,7 +94,7 @@ void main() {
   // How high a character counts is no meter of light: what stands across the street is lit a little less high up.
   float up = own ? over / high * ${float(SIGN_LIGHT.high)} : (wall ? 0.6 : 1.0) * over / high * ${float(SIGN_LIGHT.high)};
   float each = size / u_perMeter / float(v_boards.x);
-  int near = int(floor(side / each)) / v_boards.y;
+  int near = clamp(int(floor(side / each)), 0, v_boards.x - 1) / v_boards.y;
   vec3 all = vec3(0.0);
   for (int which = near - ${SIGN_LIGHT.beside}; which <= near + ${SIGN_LIGHT.beside}; which++) {
     if (which < 0 || which * v_boards.y >= v_boards.x) continue;
@@ -103,10 +103,12 @@ void main() {
     float from = float(which * v_boards.y) * each, to = min(from + float(v_boards.y) * each, size / u_perMeter);
     float past = side - clamp(side, from + 0.5, max(to - 0.5, from + 0.5));
     float light = pow(max(1.0 - length(vec3(past, front, up)) / ${float(SIGN_LIGHT.reach)}, 0.0), 1.3);
+    // It is gone where a board farther along is no longer counted.
+    light *= 1.0 - smoothstep(1.0, 2.0, abs(past) / (float(v_boards.y) * each));
     if (light < 0.02) continue;
     vec2 board = v_wall.xy + along * 0.5 * (from + to) * u_perMeter;
     if (u_cut) {
-      float power = texelFetch(u_light, ivec2((board - v_out * u_perMeter + u_shift) / u_cell), 0).b;
+      float power = texelFetch(u_light, clamp(ivec2((board - v_out * u_perMeter + u_shift) / u_cell), ivec2(0), textureSize(u_light, 0) - 1), 0).b;
       if (${cutGlsl('power')}) continue;
     }
     vec3 hue = boardColor(dice, u_awnings);
