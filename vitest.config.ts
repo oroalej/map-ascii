@@ -11,6 +11,7 @@ export default defineConfig({
     ],
     // Several agent sessions share one machine locally; CI runners don't.
     maxWorkers: ci ? undefined : 4,
-    reporters: ci ? ['default', './scripts/test-budget.ts'] : ['default'],
+    // The annotations of failed tests tell the weekly check which ones are flaky (ci-health.ts).
+    reporters: ci ? ['default', 'github-actions', './scripts/test-budget.ts'] : ['default'],
   },
 });

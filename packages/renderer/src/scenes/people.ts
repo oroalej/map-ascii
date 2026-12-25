@@ -9,7 +9,7 @@ import { ARTS, artStamp, FACINGS, layered, type Art } from '../drawings/stamps';
 import { DRESS, type Dress } from './dress';
 import { mix, On, scaleOf, type Ink, type Paints, type Stage } from './stage';
 
-/** Which of its facings a drawing takes for each eighth of a turn, and how turned (agents.ts). */
+/** Which of its facings a drawing takes for each eighth of a turn, and how turned (drawings/movers/facing.ts). */
 const EIGHTHS = ['00', '23', '12', '22', '02', '21', '10', '20'];
 /** How many characters one of each size takes with room round them, across the screen and down. */
 const ROOMS = [

@@ -510,7 +510,7 @@ export type FigureName =
 
 /**
  * Drawn by hand, from above. Each has its closest drawings first, then (after each `=`) smaller ones
- * and marks of a character or two (`SIZES`, agents.ts); `-` parts the steps it takes. As many of a
+ * and marks of a character or two (`SIZES`, characters.ts); `-` parts the steps it takes. As many of a
  * size as it has facings (`facingsOf`), or more, turn the way it heads: first those facing right,
  * then as many up the screen, and up and to the right. What turns finer goes on with those between
  * the first and the third, those between the third and the second, and from there round to the left.

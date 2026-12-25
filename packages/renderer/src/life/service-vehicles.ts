@@ -151,7 +151,7 @@ export const SERVICE = Object.freeze({
    * corner it comes in so many m farther out.
    */
   entry: { every: 0.5, ways: 16, within: 30, longer: 1.6, soon: 15, farther: [15, 30] },
-  /** So far outside the view, m, nothing moves any more (`STEP_MARGIN_M`, life/simulate.ts). */
+  /** So far outside the view, m, nothing moves any more (`STEP_MARGIN_M`, life/world/shapes.ts). */
   still: 100,
   /** It keeps well within that, m, where it comes in and on its ways. */
   outside: 70,

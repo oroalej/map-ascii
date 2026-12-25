@@ -2,10 +2,10 @@
  * The GPU resources the frame needs besides tile meshes: the three programs, the glyph atlases
  * and glyph table (theme resources, which depend on the device pixel ratio and, for the map's,
  * on the cell size, density.ts), and the cell-grid render targets. Each group is created and
- * deleted as a unit, so a lost WebGL context can be rebuilt from scratch (index.ts).
+ * deleted as a unit, so a lost WebGL context can be rebuilt from scratch (atlas/context.ts).
  */
 import { coarse, releaseScene, type SceneTarget } from './scene';
-import { asciiFragment, pickFragment } from './shaders/ascii';
+import { asciiFragment, dropsFragment, pickFragment } from './shaders/ascii';
 import { FINE_CELL_WIDTH } from './density';
 import type { ProgramInfo } from './program-info';
 import {
@@ -362,9 +362,11 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
       },
       streetText: { vao, buffer, count: 0 },
       glyphVariants: variants,
-      // Small, and used at the swap to the full programs, so it links with the boot programs.
+      // Small, and used at the swap to the full programs or in the first rain, so they link with the
+      // boot programs.
       optional: new Map([
         ['morph', { pending: prepareProgram(gl, fullscreenVertex, morphFragment) }],
+        ['drops', { pending: prepareProgram(gl, fullscreenVertex, dropsFragment) }],
       ]),
       emptyVao,
       fullUniforms,

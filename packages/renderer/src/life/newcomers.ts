@@ -1,5 +1,5 @@
 /**
- * Only what is near the view moves (`STEP_MARGIN_M`, simulate.ts), so whoever drives out of that
+ * Only what is near the view moves (`STEP_MARGIN_M`, world/shapes.ts), so whoever drives out of that
  * part would not be followed by anybody, and the streets of a view that rests would empty within
  * minutes. For each vehicle that drives out another one drives in, on any street that leads in: how
  * often on which one goes by how much traffic such a street has. That is far enough out that nobody

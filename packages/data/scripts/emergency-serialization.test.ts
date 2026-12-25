@@ -19,9 +19,8 @@ it('ships a validated compact network with reachable destinations and excluded g
   expect(network.targets.map((target) => target.id)).not.toContain('osm:way/222404483');
   expect(network.targets.map((target) => target.id)).not.toContain('osm:way/222405532');
   expect(gzipSync(JSON.stringify(data) + '\n').length).toBeLessThanOrEqual(32 * 1024);
-  const roundTrip = decodeEmergency(encodeEmergency(network));
-  expect(roundTrip.nodes).toEqual(network.nodes);
-  expect(roundTrip.targets.map((target) => target.id)).toEqual(
-    network.targets.map((target) => target.id),
-  );
+  // Whichever version it is written in, it is the same network, and as it is written now with room left.
+  const again = encodeEmergency(network);
+  expect(decodeEmergency(again)).toEqual(network);
+  expect(gzipSync(JSON.stringify(again) + '\n').length).toBeLessThanOrEqual(28 * 1024);
 });

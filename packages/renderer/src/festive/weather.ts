@@ -25,7 +25,7 @@ export type FestiveWeather = {
 };
 export const DRY: FestiveWeather = { rain: 0, wet: 0, storm: false, cover: 0, gale: 0 };
 
-/** From so much rain on it is worth an umbrella, as for anyone on the map (index.ts `rainOnLife`). */
+/** From so much rain on it is worth an umbrella, as for anyone on the map (atlas/weather.ts `rainOnLife`). */
 const DRIPS = 0.25;
 /** Seconds until all have taken cover, and until the last one has come out again. */
 const HIDES = 12,
