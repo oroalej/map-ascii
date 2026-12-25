@@ -63,7 +63,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'roost' | 'screens' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'roost' | 'screens' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -245,6 +245,13 @@ const WILD: readonly (readonly [
 const CROPS = [
   ['corn', 'Corn (illustrative)', 'x*x*', 0x58d862],
   ['sugarcane', 'Sugarcane (illustrative)', '/|\\|', 0x8fd070],
+  ['upland', 'Root crops, abaca and coconut (illustrative)', '%~*o', 0x6fc06a],
+  ['huts', 'Farm huts (illustrative)', '/=\\', 0xd0a066],
+  ['burnt', 'Burnt field, turning green (illustrative)', `.:"'`, 0x8a8486],
+  ['vegetables', 'Vegetable beds (illustrative)', '@~X#', 0x8fe052],
+  ['pasture', 'Pasture, grazed in turns (illustrative)', `";.,`, 0x9cc85a],
+  ['hedges', 'Hedges of small trees (illustrative)', '*%&"', 0x7cc860],
+  ['whirls', 'Dust whirls (simulated)', '.*~,', 0xd8b27a],
 ] as const;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';

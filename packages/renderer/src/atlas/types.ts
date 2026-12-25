@@ -1,5 +1,6 @@
 import type {
   BBox,
+  LayFile,
   CameraState,
   CityHistory,
   ClimateConfig,
@@ -212,6 +213,8 @@ export type AtlasOptions = {
    * hard; without it, rain only makes puddles.
    */
   runoff?: () => Promise<RunoffData>;
+  /** Fetches how its fields lie (`<slug>.lay.json`); without it, their plots lie along the map. */
+  lay?: () => Promise<LayFile>;
   /**
    * The city's IANA time zone (its pack's `timezone`), which its clock follows; default: the
    * sun's time at the middle of `bounds`.

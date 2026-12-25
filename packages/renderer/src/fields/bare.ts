@@ -3,10 +3,11 @@
  * (life/kite-ground.ts). They are in the simulation, where nothing else is known of the fields; what
  * a farm grows is the same sum there as here.
  */
-import type { BBox, ClimateConfig, LngLat } from '@atlas/shared';
+import { decodeLay, type BBox, type ClimateConfig, type LayFile, type LngLat } from '@atlas/shared';
 import { skyAnchor } from '../life/sky';
 import { growthOf, jobOf, liesOn, Look, type Calendar } from './farms';
 import { farmShape, Ground, LAND, ofFarm } from './land';
+import type { Block } from './lay';
 
 /** The city's date: which of its farms grow what goes by it. */
 export type CropDay = Omit<Calendar, 'crops'>;
@@ -23,8 +24,9 @@ export class BareLand {
   constructor(
     private crops: NonNullable<ClimateConfig['crops']>,
     bounds: BBox,
+    lay?: LayFile,
   ) {
-    this.ground = new Ground(skyAnchor(bounds));
+    this.ground = new Ground(skyAnchor(bounds), lay && decodeLay(lay));
   }
 
   /** Where there is a crop on a day, or somebody at work. */
@@ -34,20 +36,21 @@ export class BareLand {
     const { ground, crops } = this;
     const lies = liesOn(ground);
     const calendar = { crops, year, dayOfYear };
-    const farms = (i: number, j: number) =>
+    const farms = (block: Block) =>
       ([0, 1] as const).map((half) => {
-        const shape = farmShape([i, j], half);
+        const shape = farmShape(ground.lay, block, half);
         const { look, chores, progress } = growthOf(shape, calendar, lies);
         return { shape, stands: !BARE.has(look) || !!jobOf(shape, chores, progress) };
       });
     const blocks = new Map<string, ReturnType<typeof farms>>();
     const at = (place: LngLat) => {
-      const land = ground.land(place);
-      const [i, j] = land.map((v) => Math.floor(v / LAND.block)) as [number, number];
-      const name = `${i}/${j}`;
+      const block = ground.blockAt(place);
+      // Where the lay knows of no farm the map has plain rows, and something always stands there.
+      if (!block) return true;
+      const name = block.join('/');
       let two = blocks.get(name);
-      if (!two) blocks.set(name, (two = farms(i, j)));
-      return two[ofFarm(two[0]!.shape, land)[1] < LAND.deep ? 0 : 1]!.stands;
+      if (!two) blocks.set(name, (two = farms(block)));
+      return two[ofFarm(two[0]!.shape, ground.meters(place))[1] < LAND.deep ? 0 : 1]!.stands;
     };
     return (this.standing = { key, at });
   }

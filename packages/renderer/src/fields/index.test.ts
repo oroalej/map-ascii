@@ -1,10 +1,11 @@
-import { lngLatToTile, TILE_EXTENT } from '@atlas/shared';
+import { decodeLay, encodeLay, lngLatToTile, TILE_EXTENT } from '@atlas/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DrawingFrame } from '../drawings/frame';
 import type { CellTargets, GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { packFootprints, type LifeField, type LifeGeometry } from '../life/geometry';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
+import { EVERGREEN } from '../life/year';
 import { skyAnchor } from '../life/sky';
 import type { TileId } from '../tiles';
 import { HERE } from '../wildlife/frog-testing';
@@ -15,19 +16,24 @@ import { Fires } from './crews/fires';
 import { Planters } from './crews/planters';
 import { Till } from './crews/till';
 import { Reapers } from './crews/reapers';
-import { atWork, Farms, isToil, middleOf, type Farm, type Job } from './farms';
-import { Fields, type FieldView } from './index';
-import { LAND, ofFarm } from './land';
+import { atWork, Farms, isToil, type Farm, type Job } from './farms';
+import { Fields, readable, type FieldView } from './index';
+import { HUT, hutIn, LAND, ofFarm } from './land';
 import { PATCH } from './plots';
 import type { Crew, FieldScene, Harvest } from './scene';
-import { CROPS, farmsOn, farmWith, fieldOn, ground } from './testing';
+import { BENDS, CROPS, farmsOn, farmWith, fieldOn, ground } from './testing';
 
 /** What the ground was drawn from last. */
 let patches: readonly Patch[] = [];
 vi.mock('./drawing', async (load) => ({
   ...(await load<typeof DrawingModule>()),
-  drawPaddies: (_: unknown, __: unknown, ___: unknown, ____: unknown, of: () => typeof patches) =>
-    (patches = of()),
+  drawPaddies: (
+    _: unknown,
+    __: unknown,
+    ___: unknown,
+    ____: unknown,
+    of: (wide: number) => typeof patches,
+  ) => (patches = of(0.3)),
 }));
 beforeEach(() => (patches = []));
 
@@ -69,6 +75,7 @@ const viewOf = (more: Partial<FieldView> = {}): FieldView => ({
   time: 1000,
   minutes: 12 * 60,
   midnight: undefined,
+  nature: EVERGREEN,
   ...more,
 });
 /** A crew that adds what it is told to, and keeps the scenes it saw. */
@@ -94,20 +101,20 @@ describe('the agents', () => {
   it('are the very same list while nobody is out, and before there is a view', () => {
     const agents = [someone(1), someone(2)];
     const crews = [crewOf(), crewOf({ added: [], changed: new Map() })];
-    const fields = new Fields(anchor, CROPS.rice, crews);
+    const fields = new Fields(anchor, CROPS, crews);
     expect(fields.update({ ...scene, agents })).toBe(agents);
     expect(crews[0]!.update).not.toHaveBeenCalled();
     fields.look(viewOf());
     expect(fields.update({ ...scene, agents })).toBe(agents);
     expect(crews[0]!.update).toHaveBeenCalledTimes(1);
-    expect(new Fields(anchor, CROPS.rice, []).update({ ...scene, agents })).toBe(agents);
+    expect(new Fields(anchor, CROPS, []).update({ ...scene, agents })).toBe(agents);
   });
 
   it('come after everybody else, each crew after the last, and nobody changes places', () => {
     const [a, b, c, d, e] = [1, 2, 3, 4, 5].map(someone) as [VisibleAgent, VisibleAgent, VisibleAgent, VisibleAgent, VisibleAgent]; // prettier-ignore
     const agents = [a, b];
     const crews = [crewOf({ added: [c] }), crewOf({ changed: new Map([[1, d]]) }), crewOf({ added: [e] })]; // prettier-ignore
-    const fields = new Fields(anchor, CROPS.rice, crews);
+    const fields = new Fields(anchor, CROPS, crews);
     fields.look(viewOf());
     expect(fields.update({ ...scene, agents })).toEqual([a, d, c, e]);
     // What came in is as it was, and each knows of those before it.
@@ -128,7 +135,7 @@ describe('the agents', () => {
       { fastest: 2 },
     ];
     const crews = harvests.map(crewOf);
-    const fields = new Fields(anchor, CROPS.rice, crews);
+    const fields = new Fields(anchor, CROPS, crews);
     fields.look(viewOf());
     fields.update(scene);
     expect(fields).toMatchObject({ touches: [touch, touch], cues: [cue], puffs: [1, 2, 3], fastest: 9 }); // prettier-ignore
@@ -141,7 +148,7 @@ describe('the agents', () => {
 describe('whoever works there', () => {
   /** The people and ducks of a crew over some seconds: how many, and how often one came or went in plain view. */
   const watch = (job: Job, crew: Crew, frames: (Partial<FieldScene> & { minutes: number })[]) => {
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     const { bounds } = fieldOn(farmWith(job));
     const tiles = tilesOf(true, 16, bounds);
     const [west, south, east, north] = bounds;
@@ -225,33 +232,41 @@ describe('whoever works there', () => {
 describe('what a crew is told', () => {
   const told = (more: Partial<FieldScene> = {}, view: Partial<FieldView> = {}) => {
     const crew = crewOf();
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     fields.look(viewOf(view));
     fields.update({ ...scene, ...more });
     return crew.seen[0]!;
   };
 
-  it('is all the farms in the view, the nearest first', () => {
+  it('is all the farms in the view with anything to do, the nearest first', () => {
     const { farms, harvest } = told();
-    const middle = ground.land([(scene.bounds[0] + scene.bounds[2]) / 2, (scene.bounds[1] + scene.bounds[3]) / 2]); // prettier-ignore
+    const middle = ground.meters([(scene.bounds[0] + scene.bounds[2]) / 2, (scene.bounds[1] + scene.bounds[3]) / 2]); // prettier-ignore
     const away = farms.map((farm) => {
-      const [u, v] = middleOf(farm);
+      const [u, v] = farm.middle;
       return Math.hypot(u - middle[0], v - middle[1]);
     });
     expect([...away].sort((a, b) => a - b)).toEqual(away);
     expect(new Set(farms.map(({ key }) => key)).size).toBe(farms.length);
     expect(farms.map(({ key }) => key)).toContain(FARM.key);
-    // Whatever the view has a place of is one of them.
+    expect(farms.every(({ job }) => job)).toBe(true);
+    // Whatever the view has a place of is one of them, if there is work on it.
+    const [known, all] = [new Set(farms.map(({ key }) => key)), farmsOn()];
+    let idle = 0;
     for (let i = 0; i <= 20; i++)
       for (let j = 0; j <= 20; j++) {
         const [west, south, east, north] = scene.bounds;
-        const at = ground.land([west + ((east - west) * i) / 20, south + ((north - south) * j) / 20]); // prettier-ignore
-        const on = farms.some((farm) => {
-          const [along, across] = ofFarm(farm, at);
-          return along >= 0 && along <= LAND.block && across >= 0 && across <= LAND.deep;
-        });
-        expect(on).toBe(true);
+        const at = ground.meters([west + ((east - west) * i) / 20, south + ((north - south) * j) / 20]); // prettier-ignore
+        const block = ground.lay.blockOf(ground.lay.find(...at)!);
+        const on = ([0, 1] as const)
+          .map((half) => all.at(block, half))
+          .find((farm) => {
+            const [along, across] = ofFarm(farm, at);
+            return along >= 0 && along <= LAND.block && across >= 0 && across <= LAND.deep;
+          })!;
+        expect(known.has(on.key)).toBe(!!on.job);
+        if (!on.job) idle++;
       }
+    expect(idle).toBeGreaterThan(0);
     expect(harvest).toBe(CROPS.rice.harvest);
   });
 
@@ -269,7 +284,7 @@ describe('what a crew is told', () => {
 
   it('is where the cursor is on the land, if anywhere', () => {
     expect(told().pointer).toBeUndefined();
-    expect(told({ cursor: HERE }).pointer).toEqual(ground.land(HERE));
+    expect(told({ cursor: HERE }).pointer).toEqual(ground.meters(HERE));
   });
 
   it('is of no farm at all once nobody could be seen, however large the view', () => {
@@ -285,8 +300,10 @@ describe('what a crew is told', () => {
 });
 
 describe('the ground', () => {
-  const lookOf = (all: readonly Patch[], { block, half, turned }: Farm) => {
-    const { texels } = all.find((patch) => String(patch.block) === String(block))!;
+  const slotOf = ({ block }: Farm) => ground.lay.slotOf(block);
+  const lookOf = (all: readonly Patch[], farm: Farm) => {
+    const { half, turned } = farm;
+    const { texels } = all.find(({ slot }) => slot === slotOf(farm))!;
     const at = half * 2 * PATCH.cols * 4;
     expect(texels[at + 3 * PATCH.plot * 4 + 3]! > 127).toBe(turned);
     return [...texels.subarray(at, at + 2 * PATCH.cols * 4)];
@@ -294,13 +311,14 @@ describe('the ground', () => {
 
   it('is drawn from the farms their people go by', () => {
     const crew = crewOf();
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     expect(draw(fields)).toEqual([]);
     fields.look(viewOf());
     fields.update(scene);
     const all = draw(fields);
-    const blocks = new Set(crew.seen[0]!.farms.map(({ block }) => String(block)));
-    expect(new Set(all.map(({ block }) => String(block)))).toEqual(blocks);
+    const slots = all.map(({ slot }) => slot);
+    expect(slots).toEqual(expect.arrayContaining(crew.seen[0]!.farms.map(slotOf)));
+    expect(new Set(slots).size).toBe(slots.length);
     const now = lookOf(all, FARM);
     fields.look(viewOf({ time: 1400 }));
     expect(lookOf(draw(fields), FARM)).not.toEqual(now);
@@ -309,15 +327,20 @@ describe('the ground', () => {
   });
 
   it('is packed once for the blocks that nobody works, until the day or the map changes', () => {
-    const fields = new Fields(anchor, CROPS.rice, []);
-    const farms = farmsOn();
+    const fields = new Fields(anchor, CROPS, []);
+    const [on, farms] = [farmsOn(), new Map<number, Farm[]>()];
+    for (const block of ground.lay.blocks(ground.boxOf(scene.bounds)))
+      farms.set(ground.lay.slotOf(block), [on.at(block, 0), on.at(block, 1)]);
     fields.look(viewOf());
     const before = draw(fields);
+    // Nor is anything asked again until whoever works has got a bit of a character further.
+    fields.look(viewOf({ time: viewOf().time! + 0.01 }));
+    expect(draw(fields)).toBe(before);
     fields.look(viewOf({ time: 2000 }));
     const after = draw(fields);
     let still = 0;
-    before.forEach(({ block, texels }, i) => {
-      const works = [farms.at(...block, 0), farms.at(...block, 1)].some(({ job }) => isToil(job));
+    before.forEach(({ slot, texels }, i) => {
+      const works = farms.get(slot)!.some(({ job }) => isToil(job));
       expect(after[i]!.texels === texels).toBe(!works);
       if (!works) still++;
     });
@@ -330,7 +353,7 @@ describe('the ground', () => {
 
   it('follows the tiles: what turns out to be no farmland has nobody on it', () => {
     const crew = crewOf();
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     const farmsIn = (tiles: readonly LifeTile[]) => {
       fields.look(viewOf({ tiles }));
       fields.update(scene);
@@ -339,7 +362,7 @@ describe('the ground', () => {
     expect(farmsIn([])).toEqual([]);
     const [on, off] = [tilesOf(true), tilesOf(false)];
     const known = farmsIn(on);
-    expect(known.find(({ key }) => key === FARM.key)!.order).toHaveLength(6);
+    expect(known.find(({ key }) => key === FARM.key)!.order).toEqual(FARM.order);
     // The same tiles in a list of its own are no news: every farm is still the one it was.
     expect(farmsIn([...on])).toEqual(known);
     farmsIn([...on]).forEach((farm, i) => expect(farm).toBe(known[i]));
@@ -347,7 +370,7 @@ describe('the ground', () => {
     // One tile is news to the farms on it, and so is one less; the others stay as they are.
     const again = farmsIn(on);
     expect(again[0]).not.toBe(known[0]);
-    const { x, y } = lngLatToTile(on[0]!.tile, ...ground.map(middleOf(again[0]!)));
+    const { x, y } = lngLatToTile(on[0]!.tile, ...ground.lngLat(again[0]!.middle));
     const under = on.findIndex(({ tile }) => tile.x === on[0]!.tile.x + Math.floor(x / TILE_EXTENT) && tile.y === on[0]!.tile.y + Math.floor(y / TILE_EXTENT)); // prettier-ignore
     expect(farmsIn(on.filter((_, i) => i !== under))[0]).not.toBe(again[0]);
     const kept = farmsIn(on);
@@ -360,7 +383,7 @@ describe('the ground', () => {
 
   it('is not forgotten when the crews are', () => {
     const crew = crewOf({ touches: [{ id: 1 } as never], cues: [{ kind: 'gate', id: 1, lng: 0, lat: 0 }], puffs: [1], fastest: 3 }); // prettier-ignore
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     fields.look(viewOf({ tiles: tilesOf() }));
     fields.update(scene);
     const [all, farms] = [draw(fields), crew.seen[0]!.farms];
@@ -383,10 +406,11 @@ it('says what stands in the view beside the rice, on farmland only, and with nob
     // prettier-ignore
     const [corn] = CROPS.others;
     const others = [{ ...corn!, plant, areas: [{ share }], stagger: undefined }];
-    const fields = new Fields(anchor, CROPS.rice, []);
+    const fields = new Fields(anchor, CROPS, []);
     const calendar = { crops: { ...CROPS, others }, year: 2026, dayOfYear };
     fields.look(viewOf({ tiles, bounds, time: undefined, calendar }));
-    return fields.crops(wide);
+    // Their huts are there whatever grows.
+    return fields.crops(wide).filter((seen) => seen === 'corn' || seen === 'sugarcane');
   };
   const [bare, ripe] = [20, 230];
   expect(crops('corn', ripe)).toEqual(['corn']);
@@ -404,13 +428,31 @@ it('says what stands in the view beside the rice, on farmland only, and with nob
   const [lng, lat] = ground.mapIn(FARM, [plot.at[0] + 3, plot.at[1] + 3]);
   const close = [lng - 5e-6, lat - 5e-6, lng + 5e-6, lat + 5e-6] as const;
   expect(crops('corn', ripe, { bounds: [...close] })).toEqual(['corn']);
-  expect(new Fields(anchor, CROPS.rice, []).crops(1)).toEqual([]);
+  expect(new Fields(anchor, CROPS, []).crops(1)).toEqual([]);
+});
+
+it('says so of pastures, hedges and what a crew has there', () => {
+  const crops = {
+    ...CROPS,
+    pastures: { areas: [{ share: 1 }], source: 'test' },
+    hedges: { share: 1, tree: 'Kakawate', source: 'test' },
+  };
+  const seen = (grows: typeof CROPS, wide = 1, tiles = tilesOf()) => {
+    const fields = new Fields(anchor, grows, [crewOf({ seen: ['whirls'] })]);
+    fields.look(viewOf({ tiles }));
+    fields.update(scene);
+    return fields.crops(wide);
+  };
+  expect(seen(crops)).toEqual(expect.arrayContaining(['pasture', 'hedges', 'whirls']));
+  expect(seen(CROPS)).not.toContain('hedges');
+  expect(seen(crops, 7)).not.toContain('hedges');
+  expect(seen(crops, 1, tilesOf(false))).toEqual(['whirls']);
 });
 
 it('passes a click on to every crew', () => {
   const crews = [crewOf(), crewOf()];
   const { poke: _, ...deaf } = crewOf();
-  new Fields(anchor, CROPS.rice, [...crews, deaf]).poke(HERE);
+  new Fields(anchor, CROPS, [...crews, deaf]).poke(HERE);
   for (const { poke } of crews) expect(poke).toHaveBeenCalledWith(HERE);
 });
 
@@ -418,7 +460,7 @@ describe('what a click is on', () => {
   const plot = FARM.order[0]!;
   const spot = ground.mapIn(FARM, [plot.at[0] + plot.size[0] / 2, plot.at[1] + plot.size[1] / 2]);
   const fieldsWith = (...added: VisibleAgent[]) => {
-    const fields = new Fields(anchor, CROPS.rice, [crewOf({ added })]);
+    const fields = new Fields(anchor, CROPS, [crewOf({ added })]);
     fields.look(viewOf());
     return fields;
   };
@@ -441,13 +483,68 @@ describe('what a click is on', () => {
     }
   });
 
+  it('is no more somebody who is under the crowns of a hedge', () => {
+    const hedges = { share: 1, tree: 'Kakawate', source: 'test' };
+    const fields = (crops: typeof CROPS & { hedges?: typeof hedges }, agent: VisibleAgent) => {
+      const one = new Fields(anchor, crops, [crewOf({ added: [agent] })]);
+      one.look(viewOf());
+      return one.update(scene).filter((shown) => shown === agent).length;
+    };
+    // Right on the edge of a block, and in the middle of a plot.
+    const [lng, lat] = ground.mapIn(FARM, [plot.at[0] + 20, FARM.half ? 51 : 0.3]);
+    const edge = { ...at(0), lng, lat };
+    expect(fields(CROPS, edge)).toBe(1);
+    expect(fields({ ...CROPS, hedges }, edge)).toBe(0);
+    expect(fields({ ...CROPS, hedges }, { ...edge, kind: 'bird' })).toBe(1);
+    expect(fields({ ...CROPS, hedges }, at(0))).toBe(1);
+  });
+
   it('is what a crew minds, wherever that lies', () => {
     const crew = { ...crewOf(), minds: ([lng]: readonly [number, number]) => lng > spot[0] };
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     fields.look(viewOf());
     fields.update(scene);
     expect(fields.under([spot[0] + 1e-5, spot[1]])).toBe('somebody');
     expect(fields.under(spot)).toBe('water');
+  });
+
+  it('goes by no lay that is broken', () => {
+    const file = encodeLay(BENDS);
+    expect(readable(file)).toEqual(decodeLay(file));
+    expect(readable({ ...file, farmed: '' })).toBeUndefined();
+    expect(readable(undefined)).toBeUndefined();
+  });
+
+  it('is the hut of whoever lives there, and only right on it', () => {
+    const fields = fieldsWith();
+    fields.update(scene);
+    const farm = farmsOn();
+    const homes = ground.lay
+      .blocks(ground.boxOf(scene.bounds))
+      .flatMap((block) => [farm.at(block, 0), farm.at(block, 1)])
+      .filter(({ home }) => home);
+    expect(homes.length).toBeGreaterThan(0);
+    for (const of of homes) {
+      const [x, y] = hutIn(of.home!);
+      const hut = fields.hutAt(ground.mapIn(of, [x + 1, y - 1]))!;
+      expect(hut.id).toBe(`hut/${of.key}`);
+      expect(hut.at[0]).toBeCloseTo(ground.mapIn(of, [x, y])[0], 9);
+      expect(fields.hutAt(ground.mapIn(of, [x + 5, y]))).toBeUndefined();
+      // All of it is in its garden.
+      const { at, size } = of.home!;
+      expect(x - at[0]).toBeGreaterThan(HUT.long / 2);
+      expect(at[0] + size[0] - x).toBeGreaterThan(HUT.long / 2);
+      expect(y - at[1]).toBeGreaterThan(HUT.deep / 2);
+      expect(at[1] + size[1] - y).toBeGreaterThan(HUT.deep / 2);
+    }
+    expect(fields.hutAt(spot)).toBeUndefined();
+    // In the past the farmland has its plain rows, and none of them.
+    const [one] = homes;
+    const door = ground.mapIn(one!, hutIn(one!.home!));
+    fields.clear();
+    expect([fields.hutAt(door), fields.under(door)]).toEqual([undefined, undefined]);
+    fields.update(scene);
+    expect(fields.hutAt(door)).toBeDefined();
   });
 
   it('is nothing off the farmland, or from where there are only patches', () => {
