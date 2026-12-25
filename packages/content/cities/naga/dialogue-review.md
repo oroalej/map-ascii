@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 715 entries: 589 short, fictional ordinary scenes in 18 categories (292 one-speaker utterances and 297 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works and 6 for a storm. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 724 entries: 598 short, fictional ordinary scenes in 18 categories (296 one-speaker utterances and 302 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works and 6 for a storm. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -149,6 +149,23 @@ Six entries (four utterances, two exchanges) and three sets of short words for p
 - The frames were in the catalog already: "Kagayon kan …!", "Garo …", "Hilinga …", "Yaon na an …", "Paaram", "sa aga", "giraray", "Halat", "saro pang …", "ritrato".
 - Least certain, and first to ask a Naga speaker about: "Garo bulawan!" for the colour of the sky or the river, "Kagayon kan pagsulnop!" without "kan saldang", "Yaon na an saldang!" for "here comes the sun", and "Sa aga giraray!" as a goodbye to the sun.
 - **No native speaker has reviewed these lines either.**
+
+## Water in the streets (2026-12-24)
+
+Three weather scenes for when it rains hard and water runs down the streets: `weather-heavy-river` ("Garo salog an dalan!", the street is like a river), `weather-heavy-where` ("Sain daw maduman an tubig?" / "Sa salog!") and `weather-heavy-cross` ("Madagos na kita?" / "Dai pa, garo salog pa an dalan!"). They are said by people who shelter, like the other lines for heavy rain. Whoever stands in the water has the words for `rained` that were there already, such as "An sapatos ko!".
+
+- All of it is original and fictional, and uses only words that the catalog has already. No word for a current or a gutter is among them, so the lines do without.
+- **No native speaker has checked these lines.** First to ask about: whether "maduman" (will go there) is said of water as well as of people, and "Garo salog" for a street.
+
+## Kinds of rain (2026-12-24)
+
+Four weather scenes, 14 wordings in all, for a drizzle (`weather-drizzle-only`, `weather-drizzle-more`) and for rain while the sun shines (`weather-sun-rain`, `weather-sun-rain-tikbalang`).
+
+- TAGITI, a light rain or drizzle, and NAGTATAGITI, it is drizzling, follow [Mintz's *Bikol Dictionary*](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary). The sentences are composed.
+- The dictionary has no word for rain in sunshine, so the lines say it: SALDANG, sun, and URAN, rain.
+- "May tikbalang na ikinakasal!" puts into Bikol a saying told across the Philippines, "Kapag umuulan habang umaaraw, may ikinakasal na tikbalang" ([Panahon TV](https://panahon.tv/beta/v2/web/?p=16287)). No Bikol version was found, so it must not be called a Bicol belief.
+- Two more scenes, 6 wordings, for rain that strong wind drives in under the roof (`weather-blown-in`, `weather-blown-umbrella`), said by people who shelter. They use only words that the catalog has already.
+- They still need a native speaker's review like the rest.
 
 ## Clouds on Isarog (2026-12-24)
 

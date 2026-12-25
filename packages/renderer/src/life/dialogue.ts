@@ -15,6 +15,7 @@ import {
   type GreetingPeriods,
   type MountainRain,
   type Trait,
+  type RainKind,
 } from '@atlas/shared';
 import { random } from './random';
 import { hotAt, lowSun } from './config';
@@ -46,6 +47,8 @@ export function dialogueDay({ date, season }: Pick<LifeEnv, 'date' | 'season'> =
 export type DialogueContext = {
   minutes: number;
   rain: number;
+  /** What falls, however little of it: `rain` is what drives people under a roof. */
+  falls?: RainKind | undefined;
   /** How wet the streets still are once the rain is over, 0-1. */
   wetStreets?: number | undefined;
   wind: number;
@@ -86,7 +89,7 @@ export function makeDialogueContext<
   participants: readonly { x: number; y: number; figure?: string; place?: string }[],
   anchors: readonly Anchor[],
   options: { perMeter: number; reach: number } & Partial<
-    Pick<DialogueContext, 'minutes' | 'rain' | 'wetStreets' | 'wind'>
+    Pick<DialogueContext, 'minutes' | 'rain' | 'falls' | 'wetStreets' | 'wind'>
   >,
   focus?: Anchor,
 ): { context: DialogueContext; nearby: Anchor[] } {
@@ -103,6 +106,7 @@ export function makeDialogueContext<
     context: {
       minutes: options.minutes ?? 720,
       rain: options.rain ?? 0,
+      falls: options.falls,
       wetStreets: options.wetStreets,
       wind: options.wind ?? 0,
       place: participants[0]?.place,
@@ -308,40 +312,39 @@ export function dialogueEligible(
     return false;
   if (q.event === 'arrival' && !c.arrival) return false;
   if (q.dry && c.flooded) return false;
+  const dry = c.rain < WEATHER.rain && !c.falls;
   switch (q.weather) {
     case 'heat':
       return !!c.shaded && hotAt(c.minutes, c.rain, c.sunAltitude);
     case 'clearing':
       return !!c.sheltered && !!c.clearing && c.rain <= WEATHER.easing;
     case 'daylight':
-      return (
-        c.minutes >= WEATHER.daylightStart &&
-        c.minutes < WEATHER.daylightEnd &&
-        c.rain < WEATHER.rain
-      );
+      return c.minutes >= WEATHER.daylightStart && c.minutes < WEATHER.daylightEnd && dry;
     case 'calm':
-      return c.wind < WEATHER.breeze && c.rain < WEATHER.rain;
+      return c.wind < WEATHER.breeze && dry;
     case 'breeze':
-      return c.wind >= WEATHER.breeze && c.wind < WEATHER.gust && c.rain < WEATHER.rain;
+      return c.wind >= WEATHER.breeze && c.wind < WEATHER.gust && dry;
     case 'gust':
-      return c.wind >= WEATHER.gust && c.rain < WEATHER.rain;
+      return c.wind >= WEATHER.gust && dry;
+    case 'drizzle':
+      return c.falls === 'drizzle';
+    case 'sun-and-rain':
+      return c.falls === 'sunshower';
     case 'rain':
       return !!c.sheltered && c.rain >= WEATHER.rain;
     case 'heavy-rain':
       return !!c.sheltered && c.rain >= WEATHER.heavyRain;
+    case 'wind-and-rain':
+      return !!c.sheltered && c.wind >= WEATHER.gust && c.rain >= WEATHER.rain;
     case 'easing':
       return !!c.sheltered && c.rain > WEATHER.easing && !!c.easing;
     case 'evening-calm':
-      return (
-        greetingPeriod(c.minutes, periods) === 'evening' &&
-        c.wind < WEATHER.breeze &&
-        c.rain < WEATHER.rain
-      );
+      return greetingPeriod(c.minutes, periods) === 'evening' && c.wind < WEATHER.breeze && dry;
     case 'sunrise':
     case 'sunset':
       return lowSun(c) === q.weather;
     case 'after-rain':
-      return c.rain <= WEATHER.easing && (c.wetStreets ?? 0) > WEATHER.wet;
+      return c.rain <= WEATHER.easing && !c.falls && (c.wetStreets ?? 0) > WEATHER.wet;
     default:
       return true;
   }

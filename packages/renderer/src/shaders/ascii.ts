@@ -17,8 +17,8 @@ import { LIGHTNING } from '../life/lightning';
 import { moonlitGlsl } from '../life/moon';
 import { patchGlsl } from '../life/patches';
 import { siltGlsl } from '../life/river-look';
+import { dropsGlsl, SHEET, type Drops } from '../life/drops';
 import { skyNoiseGlsl } from '../life/sky';
-import { RAIN } from '../life/wind';
 import { strawGlsl, TURN } from '../life/year';
 import { float } from './float';
 import { cellHashGlsl } from './hash';
@@ -75,6 +75,13 @@ const BEAM = {
 const HEAVIER = LETTERS.map((letter) =>
   LETTERS.indexOf((BEAM.heavier as Partial<Record<string, string>>)[letter] ?? letter),
 );
+
+/** What `dropsGlsl` asks for of the drops themselves; the rest is where they fall. */
+export const dropUniforms = ({ turn, step, splash, long, along, far, stroke, lands }: Drops) => ({
+  u_drop: [turn, step, splash, long],
+  u_dropWay: [...along, far],
+  u_dropGlyphs: [LETTERS.indexOf(stroke), LETTERS.indexOf(lands)],
+});
 
 const ints = (list: readonly number[]) => `int[${list.length}](${list.join(', ')})`;
 
@@ -264,8 +271,7 @@ void main() {
 `;
 
 /**
- * What lies over the map's characters: the names, rain, the flashlight's light, and a storm's
- * lightning. The print of the map and that of whoever glides over it (shaders/drawings/glide.ts) share
+ * What lies over the map's characters: the names, the flashlight's light, and a storm's lightning. The print of the map and that of whoever glides over it (shaders/drawings/glide.ts) share
  * it.
  */
 export const overGlsl = /* glsl */ `
@@ -276,10 +282,7 @@ uniform sampler2D u_labels;
 uniform int u_labelColumns;
 uniform float u_dpr;
 uniform float u_time;
-uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
-uniform float u_rainSlant;
-uniform int u_rainGlyph;
-uniform vec3 u_rainColor;
+uniform ivec2 u_base;
 uniform vec4 u_light;          // the flashlight (touch/flashlight.ts): its middle, how far it reaches, canvas px, and how strongly
 uniform vec3 u_lightDay;       // what takes the night off a color
 uniform float u_flash;         // 0-1: how bright lightning is (life/lightning.ts glowOf)
@@ -302,15 +305,6 @@ float rimAt(vec2 on, float ink) {
     rim = max(rim, labelInk(on + ${float(LABEL_BOX.rim)} * u_dpr * vec2(cos(angle), sin(angle))).x);
   }
   return rim;
-}
-// Whether a drop of rain is in this character of the ground. It falls down the screen in front of
-// everything but those who glide, drifting with the wind.
-bool dropAt(ivec2 site) {
-  if (u_rain <= 0.0) return false;
-  int row = site.y % ${RAIN.wrap};
-  uint column = cellHash(ivec2(site.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5)), 7919));
-  float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
-  return float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)};
 }
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
 // How much of the flashlight falls on a character of the ground, and on whoever is over it: in steps,
@@ -362,9 +356,10 @@ uniform vec2 u_offset;
 uniform vec3 u_paper;
 uniform int u_columns;
 uniform vec3 u_labelColor;
-uniform ivec2 u_base;
+uniform vec3 u_rainColor;
+uniform float u_dark;          // 0-1: how much of the night it is
 out vec4 o_color;
-${overGlsl}
+${overGlsl}${skyNoiseGlsl}${dropsGlsl}
 // The pick's color at one of its strokes: as the scene there differs from the box as a whole.
 vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
   vec2 all = u_size * ${SCENE}.0;
@@ -389,9 +384,15 @@ void main() {
   // color of what is under them, so a character carries more than one.
   if (glyph >= 128) glyph -= 128;
   else pick.rgb = mix(stroked(pick.rgb, screen, (vec2(at / box) + 0.5) * u_box - u_offset), pick.rgb, 0.8 * max(lit, 0.0));
-  if (!theirs && dropAt((u_base + at / box) & 4095)) {
-    glyph = u_rainGlyph;
-    pick.rgb = relit(u_rainColor * ${float(RAIN.ink)}, lit);
+  // Less is seen through a sheet of the rain. Its drops come down in front of everything but those who glide.
+  float deep = sheetAt(at / box);
+  pick.rgb *= 1.0 - ${float(SHEET.dim)} * deep;
+  int drop = theirs ? -1 : dropOn(at / box, deep);
+  if (drop >= 0) {
+    glyph = drop;
+    // In the dark it only shows where a lamp shines on it.
+    float shone = peakOf(textureLod(u_scene, vec2(screen.x, u_size.y * ${SCENE}.0 - screen.y) / (u_size * ${SCENE}.0), 4.0).rgb);
+    pick.rgb = relit(u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark), lit);
   }
   float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;
   vec3 color = mix(u_paper, flashed(pick.rgb), ink);

@@ -11,7 +11,7 @@ import {
   type ThrongPayload,
 } from './life/throng';
 import { LIFE_AGENT_MASK } from './life/turn-signals';
-import type { ProcessionRoute } from '@atlas/shared';
+import type { ProcessionRoute, RainKind } from '@atlas/shared';
 import { project } from './camera';
 import type { FolklorePacket } from './life/folklore';
 import { EMPTY_FOLKLORE } from './life/folklore-config';
@@ -1039,6 +1039,9 @@ export type Weather = {
   ripples?: readonly Ripple[];
   cursorWind?: CursorWind;
   rain: number;
+  /** What kind of rain it is, and how much of the light it takes, 0–1 (life/showers.ts). */
+  kind?: RainKind | undefined;
+  gloom?: number;
   /** How wet the streets are, 0–1: they soak in the rain and dry slowly (life/rain.ts). */
   wet?: number;
   /** How far the rain has got under trees and roofs, 0–1, and how it falls (life/shelter.ts). */
@@ -1412,6 +1415,7 @@ export function glyphPass(
     u_vehicleOccluders: LIFE_OCCLUDERS,
     u_awningPaints: themeRes.uniforms.awnings,
     u_rain: weather.rain,
+    u_gloom: weather.gloom ?? weather.rain,
     u_mist: weather.mist ?? 0,
     u_mistOffset: weather.mistOffset ?? [0, 0],
     u_mistDetail: weather.mistDetail ?? false,

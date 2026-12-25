@@ -71,7 +71,7 @@ export function goldShown({
 }: Pick<DrawingFrame, 'view' | 'weather' | 'focused'>): number {
   if (focused) return 0;
   const open = 1 - ramp(weather.cloudCover ?? 0, [SKY.maxCover, 1]);
-  const dry = 1 - (1 - WET) * Math.min(1, 2 * weather.rain);
+  const dry = 1 - (1 - WET) * Math.min(1, 2 * (weather.gloom ?? weather.rain));
   return open * dry * (1 - ramp(characterMeters(view.camera), FAR));
 }
 

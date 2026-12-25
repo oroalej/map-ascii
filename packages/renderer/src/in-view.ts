@@ -73,6 +73,7 @@ export type Seen =
   | 'puddles'
   | 'flood'
   | 'mud'
+  | 'runoff'
   | 'fireflies'
   | 'frogs'
   | Known
@@ -153,6 +154,8 @@ export type LookFrame = {
   fireflies?: readonly Point[] | undefined;
   /** Whether frogs sit and call somewhere (wildlife/frogs.ts). */
   frogs?: boolean;
+  /** Whether rainwater runs down a street in view, also from afar (runoff/reach.ts). */
+  runoff?: boolean | undefined;
   /** What else of the main thread's own is there without being an agent (wildlife/index.ts). */
   wild?: readonly Seen[];
   /** What stands in the fields that is not rice (fields/index.ts), also from afar. */
@@ -695,6 +698,7 @@ export function lookAround(frame: LookFrame): InView {
     : {};
   if (weedsShow(frame, meters)) seen.add('weeds');
   for (const crop of frame.crops ?? []) seen.add(crop);
+  if (frame.runoff) seen.add('runoff');
   // From afar a street is a line, and nothing small has a drawing.
   if (isFar(camera)) {
     if (floodShows(frame, meters, true)) seen.add('flood');
@@ -724,8 +728,8 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
-  'branches', 'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds',
-  'mountain-clouds', 'fireworks', 'fireflies',
+  'branches', 'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist',
+  'clouds', 'mountain-clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
 ]; // prettier-ignore

@@ -11,6 +11,7 @@ import {
   type RuntimeSeasonConfig,
   type RuntimeStreetWorks,
   type Tour,
+  type RainKind,
 } from '@atlas/shared';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -75,7 +76,6 @@ const mountain: MountainConfig = {
 const dialogue: RuntimeDialogueCatalog = {
   native: { code: 'bcl', label: 'Bikol' },
   translations: [{ code: 'en', label: 'English' }],
-  choices: [{ id: 'chat', kind: 'talk', turns: 2 }],
 };
 const tour: Tour = {
   id: 'tour/walk',
@@ -159,8 +159,8 @@ const mediaChanged = (next: Partial<typeof media>) =>
     Object.assign(media, next);
     for (const changed of mediaListeners) changed();
   });
-/** Whether it is dark on the map and a shower passes, and the clouds and the rain on the mountain. */
-let sky: { dark: boolean; shower: boolean; clouds: boolean; rain: MountainRain | null };
+/** Whether it is dark on the map, what falls there, and the clouds and the rain on the mountain. */
+let sky: { dark: boolean; falls?: RainKind; clouds: boolean; rain: MountainRain | null };
 const skyListeners = new Map<string, Set<() => void>>();
 const skyChanged = (next: Partial<typeof sky>) =>
   act(() => {
@@ -172,7 +172,7 @@ const pointerDown = (target: Element) =>
   act(() => void target.dispatchEvent(new Event('pointerdown', { bubbles: true })));
 
 beforeEach(() => {
-  sky = { dark: true, shower: false, clouds: true, rain: null };
+  sky = { dark: true, clouds: true, rain: null };
   skyListeners.clear();
   media = { width: DESKTOP, low: false, reduced: false, mouse: true };
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -209,7 +209,7 @@ beforeEach(() => {
         return () => listeners.delete(changed);
       },
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
-      isShowering: () => sky.shower,
+      getRain: () => sky.falls,
       isDark: () => sky.dark,
       getMountainRain: () => sky.rain,
       canRainOnMountain: () => sky.clouds,
@@ -224,6 +224,7 @@ beforeEach(() => {
     enabled: true,
     time: 'live',
     wind: 'live',
+    rain: 'live',
     season: 'auto',
     month: undefined,
   });
@@ -561,6 +562,9 @@ it('while closed, says what is not live and takes it all back in one click', asy
   expect(useLifeStore.getState().month).toBeUndefined();
   expect(status()).toBeUndefined();
   expect(document.activeElement).toBe(map);
+  act(() => useLifeStore.setState({ rain: 'sunshower' }));
+  expect(status()).toBe('Showing rain: in sunshine');
+  act(() => useLifeStore.setState({ rain: 'live' }));
   // What the line leaves out stays as it was chosen.
   media.reduced = true;
   act(() => useLifeStore.setState({ time: 'dawn', wind: 'gusty' }));
@@ -625,17 +629,29 @@ it('says why the wind, life, speech, emoji and events cannot be used', async () 
   expect(events()).toBe('Off while your system asks for reduced motion.');
   expect(described(group('Wind'))).toBe('Still while your system asks for reduced motion.');
   expect(radio('Wind', 'Storm').disabled).toBe(true);
+  expect(described(group('Rain'))).toBe('None while your system asks for reduced motion.');
   expect(radio('Time', '22:00').disabled).toBe(false);
 });
 
-it('names a passing shower under the live wind only', async () => {
+it('names the rain that falls, and says why none does', async () => {
   await mount(DESKTOP);
-  const note = () => described(group('Wind'));
+  const note = () => described(group('Rain'));
+  const fall = (falls: RainKind) => skyChanged({ falls });
   expect(note()).toBeUndefined();
-  skyChanged({ shower: true });
-  expect(note()).toBe('A shower is passing.');
-  act(() => radio('Wind', 'Calm').click());
+  fall('downpour');
+  expect(note()).toBe('It pours now.');
+  fall('sunshower');
+  expect(note()).toBe('It rains in the sunshine now.');
+  // A rain that was picked says it by itself, but for one that waits for the sun.
+  act(() => radio('Rain', 'In sunshine').click());
+  expect(useLifeStore.getState().rain).toBe('sunshower');
   expect(note()).toBeUndefined();
+  fall('drizzle');
+  expect(note()).toBe('The sun is down, so it only drizzles.');
+  act(() => radio('Rain', 'Live').click());
+  act(() => radio('Wind', 'Storm').click());
+  expect(note()).toBe('The storm brings its own.');
+  expect(radio('Rain', 'Drizzle').disabled).toBe(true);
 });
 
 describe('the mountain', () => {
@@ -668,12 +684,12 @@ describe('the mountain', () => {
     act(() => useUiStore.setState({ procession: null }));
     act(() => radio('Wind', 'Storm').click());
     expect(described(row())).toBe('In the clouds.');
-    // So does a shower that passes, which only the live wind brings.
-    skyChanged({ shower: true });
-    act(() => radio('Wind', 'Calm').click());
-    expect(described(row())).toBe(FEW);
+    // So does all rain but the one in sunshine.
     act(() => radio('Wind', 'Live').click());
-    expect(described(row())).toBe('In the clouds.');
+    for (const falls of ['steady', undefined, 'drizzle', 'sunshower'] as const) {
+      skyChanged({ falls });
+      expect(described(row())).toBe(falls && falls !== 'sunshower' ? 'In the clouds.' : FEW);
+    }
   });
 
   it('keeps to the month it is, whatever month the trees and the rivers show', async () => {

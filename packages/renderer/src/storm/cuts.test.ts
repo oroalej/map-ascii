@@ -119,11 +119,14 @@ describe('when a line comes down', () => {
     expect(new Set(times).size).toBeGreaterThan(3);
   });
 
-  it.each([
+  it.each<[string, Partial<StormScene>]>([
     ['without a storm', { storm: false }],
     ['in the past, from afar, in flight or with nobody watching', { open: false }],
-    ['in a drizzle', { storm: false, shower: { rain: 0.6, clouds: 1, front: 1 } }],
-    ['once a shower’s first gust is over', { storm: false, shower: { rain: 1, clouds: 1, front: 0 } }], // prettier-ignore
+    [
+      'in steady rain',
+      { storm: false, shower: { rain: 0.6, clouds: 1, front: 1, kind: 'steady' } },
+    ],
+    ['once a shower’s first gust is over', { storm: false, shower: { rain: 1, clouds: 1, front: 0, kind: 'downpour' } }], // prettier-ignore
   ])('is never %s', (_name, more) => {
     scene = more;
     expect(first()).toBeUndefined();
@@ -150,7 +153,7 @@ describe('when a line comes down', () => {
   });
 
   it('is in one hard shower of four, at its first gust, once', () => {
-    const shower = { rain: 0.9, clouds: 1, front: 0.8 };
+    const shower = { rain: 0.9, clouds: 1, front: 0.8, kind: 'downpour' as const };
     let hit = 0;
     for (let slot = 0; slot < 200; slot++) {
       [power, time] = [new Power(), 0];

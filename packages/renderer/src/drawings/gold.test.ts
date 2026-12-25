@@ -73,6 +73,8 @@ it('is not there under a closed sky, hardly in the rain, and never in the legend
   expect(given({ cloudCover: SKY.maxCover })).toBe(1);
   expect(given({ cloudCover: 1 })).toBe(0);
   expect(given({ rain: 1 })).toBeLessThan(0.2);
+  // Rain while the sun shines leaves it its light.
+  expect(given({ rain: 0.3, gloom: 0 })).toBe(1);
   expect(given({}, 19, true)).toBe(0);
   // Wherever houses are drawn; from far above there is nothing for it to be on.
   expect(given({}, 17.5)).toBe(1);

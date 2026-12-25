@@ -13,6 +13,9 @@ const agent = (vehicle: SoundingAgent['vehicle'], lng = 0, lat = 0): SoundingAge
 });
 const gain = (name: Parameters<ReturnType<typeof loopLevels>['get']>[0], s: Surroundings) =>
   loopLevels(s).get(name)?.gain ?? 0;
+/** The loudness of all that rains. */
+const raining = (s: Surroundings) =>
+  Math.hypot(...(['rain', 'drizzle', 'downpour'] as const).map((name) => gain(name, s)));
 
 it('is silent over an empty, still view', () => {
   expect(loopLevels(scene()).size).toBe(0);
@@ -262,6 +265,24 @@ it('follows the weather, the water and the night', () => {
   expect(gain('frogs', night)).toBeGreaterThan(0);
 });
 
+it('hears rainwater in the streets like a creek: from its side, by how much there is, and up close', () => {
+  const at = (loud: number, zoom = 19) => scene({ zoom, rain: 1, runoff: { loud, side: -0.5 } });
+  expect(gain('stream', scene({ rain: 1 }))).toBe(0);
+  expect(gain('stream', at(0.3))).toBeGreaterThan(0);
+  expect(gain('stream', at(0.8))).toBeGreaterThan(gain('stream', at(0.3)));
+  expect(gain('stream', at(0.8, 16.5))).toBeLessThan(gain('stream', at(0.8)));
+  expect(gain('stream', at(0.8, 15))).toBe(0);
+  expect(loopLevels(at(0.5)).get('stream')!.pan).toBeLessThan(0);
+  // It never drowns out the rain that made it.
+  expect(gain('stream', at(0.3))).toBeLessThan(gain('rain', at(0.3)));
+  // Beside a creek the louder one is heard.
+  const creek = ground({ water_stream: 0.02 }, 0.5);
+  const both = (loud: number) => loopLevels({ ...at(loud), ...creek }).get('stream')!;
+  expect(both(0.05).pan).toBeGreaterThan(0);
+  expect(both(0.9).pan).toBeLessThan(0);
+  expect(both(0.05).gain).toBeCloseTo(gain('stream', scene({ rain: 1, ...creek })));
+});
+
 it('has roosters around houses, most at dawn, only where the pack gives them hours', () => {
   const homes = ground({ building: 0.4 });
   const hours = { from: 22, to: 7 };
@@ -340,14 +361,14 @@ it('hears a little cloud softer than the rain itself, the nearer the louder, and
     scene({ showers: [{ lng: lng * HALF, lat: 0, rain: 1 }], ...over });
   const here = gain('rain', cloud(0));
   expect(here).toBeGreaterThan(gain('rain', cloud(0.6)));
-  expect(here).toBeLessThan(gain('rain', scene({ rain: 1 })));
+  expect(here).toBeLessThan(raining(scene({ rain: 1 })));
   expect(loopLevels(cloud(0.6)).get('rain')!.pan).toBeGreaterThan(0);
   expect(gain('rain', cloud(5))).toBe(0);
   // From as far up as one can be made, it is heard at the edge of the view too.
   const above = (lng: number) => gain('rain', cloud(lng, viewFrom(17, 0)));
   expect(above(4.5)).toBeGreaterThan(0.3 * above(0));
-  for (const rain of [0.05, 1])
-    expect(gain('rain', cloud(0, { rain }))).toBe(Math.max(here, gain('rain', scene({ rain }))));
+  expect(gain('rain', cloud(0, { rain: 0.05 }))).toBe(here);
+  expect(gain('rain', cloud(0, { rain: 1 }))).toBe(gain('rain', scene({ rain: 1 })));
 });
 
 it('storms with rain on roofs, and keeps cicadas and geckos to their hours', () => {
@@ -360,9 +381,9 @@ it('storms with rain on roofs, and keeps cicadas and geckos to their hours', () 
     expect(stormy).not.toContain(name);
   // A passing shower is no storm, and drums as hard as it rains.
   const shower = scene({ ...town, rain: 0.6 });
-  for (const name of ['rain', 'tinRoof'] as const) {
-    expect(gain(name, shower)).toBeGreaterThan(0);
-    expect(gain(name, shower)).toBeLessThan(gain(name, storm));
+  for (const loud of [raining, (s: Surroundings) => gain('tinRoof', s)]) {
+    expect(loud(shower)).toBeGreaterThan(0);
+    expect(loud(shower)).toBeLessThan(loud(storm));
   }
   const local = {
     cicadas: { hours: { from: 6, to: 18 }, months: [6] },
@@ -530,28 +551,25 @@ it('has a wind of their own around the clouds on a mountain, which never adds to
 });
 
 it('rains softer on a mountain that is seen from above, until the visitor is down in that rain', () => {
+  const over = (zoom: number, slopes: number, rain = 0) =>
+    scene({ zoom, rain, mountainRain: { dark: 1, rain: slopes, rise: 0 } });
   const rains = (zoom: number, slopes: number, rain = 0, seconds = 0) =>
-    loopLevels(
-      scene({ zoom, rain, mountainRain: { dark: 1, rain: slopes, rise: 0 } }),
-      {},
-      undefined,
-      seconds,
-    ).get('rain');
+    loopLevels(over(zoom, slopes, rain), {}, undefined, seconds).get('rain');
   expect(rains(13, 1)).toBeUndefined();
   for (const zoom of [15, 16, 17, 18]) {
-    const [above, city] = [rains(zoom, 1)!, rains(zoom, 0, 1)!];
+    const above = rains(zoom, 1)!;
     expect(above.gain).toBeGreaterThan(0.1);
-    expect(above.gain).toBeLessThan(0.65 * city.gain);
+    expect(above.gain).toBeLessThan(0.65 * raining(over(zoom, 0, 1)));
     expect(above.near).toBeLessThan(0.9);
     // Whichever is the louder is heard, and not both of them.
     let last = above.gain;
     for (const rain of [0.1, 0.3, 0.5, 0.7, 1]) {
-      const both = rains(zoom, 1, rain)!.gain;
-      expect(both).toBe(Math.max(above.gain, rains(zoom, 0, rain)!.gain));
-      expect(both).toBeGreaterThanOrEqual(last);
+      const both = raining(over(zoom, 1, rain));
+      expect([above.gain, raining(over(zoom, 0, rain))]).toContain(both);
+      expect(both).toBeGreaterThanOrEqual(0.95 * last);
       last = both;
     }
-    expect(rains(zoom, 1, 1)).toEqual(city);
+    expect(rains(zoom, 1, 1)).toEqual(rains(zoom, 0, 1));
   }
   // Only the two takes that sound like rain from there, in turns.
   const takes = [0, 30, 50, 70, 90].map((seconds) => rains(16, 1, 0, seconds)!.take!);

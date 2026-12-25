@@ -9,7 +9,13 @@ import {
 } from './life';
 
 const KEY = 'atlas.life';
-const DEFAULTS: LifePrefs = { enabled: true, time: 'live', wind: 'live', season: 'auto' };
+const DEFAULTS: LifePrefs = {
+  enabled: true,
+  time: 'live',
+  wind: 'live',
+  rain: 'live',
+  season: 'auto',
+};
 
 describe('life preferences', () => {
   beforeEach(() => window.localStorage.clear());
@@ -20,11 +26,12 @@ describe('life preferences', () => {
   });
 
   it('remembers what was saved', () => {
-    saveLifePrefs('city', { enabled: false, time: 'night', wind: 'breeze' });
+    saveLifePrefs('city', { enabled: false, time: 'night', wind: 'breeze', rain: 'drizzle' });
     expect(loadLifePrefs('city')).toEqual({
       enabled: false,
       time: 'night',
       wind: 'breeze',
+      rain: 'drizzle',
       season: 'auto',
     });
   });
@@ -73,7 +80,10 @@ describe('life preferences', () => {
   });
 
   it('ignores unknown or malformed values', () => {
-    window.localStorage.setItem(KEY, '{"enabled":"yes","time":"teatime","wind":"gale"}');
+    window.localStorage.setItem(
+      KEY,
+      '{"enabled":"yes","time":"teatime","wind":"gale","rain":"fish"}',
+    );
     expect(loadLifePrefs('city')).toEqual(DEFAULTS);
     window.localStorage.setItem(KEY, 'not json');
     expect(loadLifePrefs('city')).toEqual(DEFAULTS);

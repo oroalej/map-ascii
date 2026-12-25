@@ -51,11 +51,13 @@ export { treesReady } from './drawings/trees';
 /** In the order they lie over each other. */
 const GROUND: readonly Drawing[] = [
   drawStreets,
+  (gl, programs, targets, frame) => frame.runoff?.near(gl, programs, targets, frame),
   drawBeds,
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   drawFog,
   drawRoofs,
   drawFarStreets,
+  (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,
   drawLeafShadows,
   drawFurniture,

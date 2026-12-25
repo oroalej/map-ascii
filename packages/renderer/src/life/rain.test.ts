@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
-import { stepWetness, WETNESS, type Wetness } from './rain';
+import { feltRain, soaksTo, stepWetness, WETNESS, type Wetness } from './rain';
 import { rainFall } from './shelter';
+import { RAINS } from './showers';
 
 const at = (rain: number, wet: number, under = wet): Wetness => ({ rain, wet, under, fall: rainFall(null) }); // prettier-ignore
 
@@ -59,4 +60,23 @@ it('keeps the ground dry where the wind had it when the rain began', () => {
   expect(stepWetness(at(0, 0), 0, 2, 1, turned).fall).toEqual(rainFall(turned));
   // Under a visitor's cloud, on dry streets, nothing says how it blows now.
   expect(stepWetness({ ...at(0, 0), fall: begun.fall }, 0, 2).fall).toEqual(begun.fall);
+});
+
+it('leaves the streets the wetter the harder it rains, and takes its time with little too', () => {
+  const dry = at(0, 0);
+  const [drizzle, sunshower, steady, downpour] = Object.values(RAINS).map(({ rain }) => rain[1]);
+  const wet = [drizzle, sunshower, steady, downpour].map((rain) => after(600, rain!, dry).wet);
+  expect(wet).toEqual([...wet].sort());
+  // Too little for a puddle or a wheel's spray in a drizzle, and all of it in a downpour.
+  expect(wet[0]).toBeLessThan(0.35);
+  expect(wet[3]).toBe(1);
+  expect(after(WETNESS.start / 2, drizzle!, dry).rain).toBeCloseTo(drizzle! / 2, 1);
+  // What a downpour left dries while it only drizzles, down to what that leaves.
+  expect(after(600, drizzle!, at(1, 1)).wet).toBeCloseTo(soaksTo(drizzle!));
+});
+
+it('is felt in steps, so that thresholds say what they mean', () => {
+  const felt = Object.values(RAINS).map(({ rain }) => rain.map(feltRain));
+  expect(felt).toEqual([[0.3, 0.3], [0.3, 0.3], [0.6, 0.6], [1, 1]]); // prettier-ignore
+  expect(feltRain(0.05)).toBe(0);
 });
