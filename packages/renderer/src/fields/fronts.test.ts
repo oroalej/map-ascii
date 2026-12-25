@@ -1,6 +1,7 @@
 import { runInNewContext } from 'node:vm';
 import { expect, it } from 'vitest';
 import { sample } from '../life/exhaust';
+import { WHOLE } from './fronts';
 import { WORK } from './farms';
 import { Front, frontGlsl, laneAt, lanesOf, RAGGED, reach, type Corner } from './fronts';
 import type { Spot } from './land';
@@ -102,7 +103,8 @@ it('goes up one lane and down the next, without a jump but to the lane beside it
         const { count, wide } = lanesOf(size, lane);
         expect(count * wide).toBeCloseTo(size[1], 9);
         // Whole lanes, and none much wider or narrower than it should be.
-        expect(Math.abs(wide / lane - 1)).toBeLessThan(0.36);
+        if (lane === WHOLE) expect(count).toBe(1);
+        else expect(Math.abs(wide / lane - 1)).toBeLessThan(0.36);
         const steps = count * 40;
         let last = laneAt(size, lane, corner, 0);
         // From the corner the work starts in.

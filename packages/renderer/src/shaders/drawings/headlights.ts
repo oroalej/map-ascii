@@ -25,15 +25,21 @@ const PAINT = { gain: 1.6, early: 0.35, kerb: 0.8 } as const;
 const vec = (color: readonly number[]) => `vec3(${color.map(float).join(', ')})`;
 const MADE = { ground: 0.3, leaf: 0.6, wall: 1 } as const;
 
-/** Lights whoever moves (shaders/drawings/glide.ts) as the ground under them. */
+/** Lights whoever moves (shaders/drawings/glide.ts) as the ground under them, in the color of the screens' light too. */
 export const beamGlsl = /* glsl */ `
 uniform sampler2D u_beams;
 uniform float u_beamed;        // 1 while there are any
+uniform sampler2D u_wash;      // the colored light of LED screens and lone lamps (screens/)
+uniform float u_washed;
 vec3 inBeam(vec3 color, ivec2 at) {
   vec3 beam = texelFetch(u_beams, at, 0).rgb * u_beamed;
   float lit = max(beam.r, 0.6 * beam.g), peak = max(color.r, max(color.g, color.b));
   vec3 full = mix(color / max(peak, 0.001), ${vec(INK.light)}, 0.35 * lit) * pow(peak, 0.35);
-  return max(color, mix(color, full, min(1.4 * lit, 1.0)));
+  color = max(color, mix(color, full, min(1.4 * lit, 1.0)));
+  vec3 wash = texelFetch(u_wash, at, 0).rgb * u_washed;
+  float shone = max(wash.r, max(wash.g, wash.b)), own = max(color.r, max(color.g, color.b));
+  if (shone < 0.05 || own <= 0.0) return color;
+  return mix(color / own, wash / shone, min(0.7 * shone + 0.1, 0.65)) * max(own, 0.3 + 0.7 * shone);
 }
 `;
 

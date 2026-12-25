@@ -2,11 +2,10 @@ import { expect, it } from 'vitest';
 import { artStamp, FACINGS } from '../../drawings/stamps';
 import { BirdPose } from '../../life/birds';
 import type { VisibleAgent } from '../../life/simulate';
-import { cornerOf, isToil, middleOf, shiftOf, WORK, type Farm, type Job } from '../farms';
+import { cornerOf, isToil, shiftOf, WORK, type Farm, type Job } from '../farms';
 import { FIGURES } from '../figures/mayas';
 import { laneAt, lanesOf } from '../fronts';
 import type { Spot } from '../land';
-import { inFarm } from '../land';
 import type { FieldScene } from '../scene';
 import { farmsOn, farmWith, fieldOn, ground, placeIn } from '../testing';
 import { Mayas, scarecrowOf } from './mayas';
@@ -51,7 +50,7 @@ function play(
     const at = cursor?.(time, birds);
     const scene = fieldOn(farm, {
       time,
-      ...(at && { cursor: ground.map(inFarm(farm, at)) }),
+      ...(at && { cursor: ground.mapIn(farm, at) }),
       ...more,
     });
     const out = mayas.update(scene);
@@ -98,7 +97,7 @@ it('flutters its rags in a gust, and wobbles when it is clicked', () => {
   expect(steps(2, 0.3, 1).size).toBe(2);
   expect(steps(4, 0.7, 1)).not.toContain(0);
   expect(steps(6, 0.7, 0)).toEqual(new Set([0]));
-  mayas.poke(ground.map(inFarm(guarded, scarecrowOf(guarded).at)));
+  mayas.poke(ground.mapIn(guarded, scarecrowOf(guarded).at));
   expect(steps(8, 0, 0).size).toBe(3);
   expect(steps(10.1, 0, 0)).toEqual(new Set([0]));
 });
@@ -247,13 +246,13 @@ it('takes a quick wave of the hand for what it is, and a click from further off'
   const clicked = new Mayas();
   play(clicked, guarded, at, 0.5, () => [right + 9, y]);
   expect(scares(clicked, at + 0.5)).toBe(false);
-  clicked.poke(ground.map(inFarm(guarded, [right + 9, y])));
+  clicked.poke(ground.mapIn(guarded, [right + 9, y]));
   expect(scares(clicked, at + 3.5)).toBe(true);
 });
 
 /** A view with a farm in the middle, so many m wide and deep. */
 function viewOf(farm: Farm, wide: number, deep: number): FieldScene['bounds'] {
-  const [x, y] = ground.meters(ground.map(middleOf(farm)));
+  const [x, y] = farm.middle;
   const [west, north] = ground.lngLat([x - wide / 2, y - deep / 2]);
   const [east, south] = ground.lngLat([x + wide / 2, y + deep / 2]);
   return [west, south, east, north];
@@ -268,7 +267,7 @@ function deepest(farm: Farm, frames: ReturnType<typeof play>, bounds: FieldScene
     const ids = new Set(others.map(({ id }) => id));
     for (const { id, at } of some) {
       if (ids.has(id)) continue;
-      const [x, y] = ground.meters(ground.map(inFarm(farm, at)));
+      const [x, y] = ground.meters(ground.mapIn(farm, at));
       deep = Math.max(deep, Math.min(x - x0, x1 - x, y - y0, y1 - y));
     }
   };

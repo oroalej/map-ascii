@@ -266,6 +266,23 @@ export function wake(
   return { touches, comes: visit.comes };
 }
 
+/** A farm hut (fields/): only the fields know of it, and it is knocked on as any house. */
+export type Hut = { at: readonly [number, number]; id: string };
+export const hutGround = ({ at, id }: Hut): TouchedGround => {
+  const sameAt = (east: number, south: number) => Math.hypot(east, south) < 2;
+  const kindAt = (east: number, south: number) => (sameAt(east, south) ? 'building' : 'grass');
+  const feature = { id, class: 'building' };
+  return {
+    kind: 'building',
+    at,
+    feature,
+    sameAt,
+    kindAt,
+    classAt: () => undefined,
+    readAt: () => true,
+  };
+};
+
 export const knock: React = (ground, scene) => {
   const { feature, at } = ground;
   const { again, zoom } = scene;

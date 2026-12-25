@@ -20,6 +20,7 @@ import { agentsShown } from './people';
 import { cellDev } from './picture';
 import { shadeHere } from './slopes';
 import { type AtlasState, lifeActive } from './state';
+import { screensSeen } from './screens';
 import { floodHere, waterInReach } from './storm';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
@@ -114,6 +115,10 @@ export const readClasses = (atlas: AtlasState, now: number) => {
   );
 };
 
+/** How dark the clouds' shadows may be: where the mountain's own stand, the ground is dark below those. */
+export const cloudShadows = (atlas: AtlasState) =>
+  atlas.weather.clouds.share * (1 - (atlas.slopes.mountain?.high(viewBounds(atlas)) ?? 0));
+
 /** Whether the clouds have shapes: not in a tier without them, nor smaller than a few px. */
 export const cloudDetail = (atlas: AtlasState) =>
   atlas.knobs.clouds &&
@@ -172,7 +177,7 @@ export const lookInView = (atlas: AtlasState, now: number) => {
     fireflies: answers.fireflies?.shown(now),
     frogs: !!wild.wildlife?.chorus.count,
     runoff: waterInReach(atlas)?.shows(viewBounds(atlas), characterMeters(atlas.camera)),
-    wild: wild.wildlife?.seen,
+    wild: screensSeen(atlas) ? [...(wild.wildlife?.seen ?? []), 'screens'] : wild.wildlife?.seen,
     festive: events.festive?.seen,
     crops: inPast(atlas) ? undefined : wild.fields?.crops(characterMeters(atlas.camera)),
     ages: !!picture.programs?.roads && !inPast(atlas),
@@ -185,7 +190,8 @@ export const lookInView = (atlas: AtlasState, now: number) => {
       cloudDetail: cloudDetail(atlas),
       cloudSeed: atlas.sky.seed,
       cloudOffset: weather.cloudOffset,
-      cloudShadows: 1 - (slopes.mountain?.high(viewBounds(atlas)) ?? 0),
+      cloudShadows: cloudShadows(atlas),
+      clouds: weather.clouds.base,
       shaded: shadeHere(atlas),
       daylight: day.daylight,
     },

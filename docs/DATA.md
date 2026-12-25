@@ -113,6 +113,9 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - With `quarters.soils`, add the two colors and, on the grid of `<city>.relief.json`, how much of the ground has the uplands' soil, 0 to 9 between the two heights. This needs step 11's file for the same ground.
    - An estate in the pack that is not among the map's place labels fails the step.
 
+13. **`13-lay`**
+   - Skip packs without `climate.crops.lay`. From step 04's features, take the roads, railways, rivers and creeks, follow each through all the pieces that OSM has it in, end it at sharp corners, and smooth it into arcs of 48 m that turn no tighter than a circle of 100 m. Keep the stretches of at least 110 m with enough farmland within 420 m. Write validated `<city>.lay.json`: those lines, which of them are rivers or creeks, and where there is farmland in squares of 64 m. `packages/shared/src/lay.ts` reads it. It changes no other output, so `--from 13` is enough after a change to the step. The lines are only how plots are laid out: nothing in the file is drawn as a road or a creek.
+
 Required CLI tools: `tippecanoe`, `gdal`, and optionally `osmium-tool` and the `pmtiles` CLI. Document the install steps in `packages/data/README.md`. Consider a Dockerfile so the pipeline is reproducible.
 
 ## 3. Class mapping (starter)
@@ -222,6 +225,10 @@ City {                           // cities/<slug>/city.json
   facades?: { building: string; name: string; color?: string; trim?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
     style?: 'house' | 'block' | 'balcony' | 'ribbon' | 'curtain' | 'blank' | 'school' | 'hospital' | 'church' | 'arcade' | 'hall';
     storeys?: number; sign?: string; source: Source }[];
+  // Big LED screens (SPEC.md §4), at most 12. `at` is the middle of the foot, off the street and clear of houses; `facing` is where
+  // it shines, degrees clockwise from north; `high` its middle, m (default 9, as `width`); `hours` from when to when it is on.
+  // `source` says who saw it there, or starts with "Illustrative:".
+  screens?: { id: string; at: [number, number]; facing: number; width?: number; high?: number; hours?: [string, string]; source: string }[];
   region: { name: string; osm_relation?: string } | { bbox: [number, number, number, number]; include_boundary?: true };
   subdivision: { admin_level: number; label: LocalizedText };        // e.g. 10, "barangay"
   languages: string[];           // extra content languages besides "en", e.g. ["fil", "bcl"]
@@ -258,7 +265,21 @@ City {                           // cities/<slug>/city.json
       // How far farms keep to dates of their own (SPEC.md §4 "Rice plots"): up to `days` round the
       // calendar, and the share `offSeason` of them at any time of the year. Without it all are alike.
       stagger?: { days: number; offSeason: number; source: string };
-    }; others?: { // what some farms grow instead of rice: the share of them in the first area they are in
+    };
+    lay?: true; // the plots lie along roads and creeks (step 13-lay); without it, along the map
+    // Farms on the slopes with small mixed plots (SPEC.md §4 "Upland farms"): the share of the farms in
+    // each area, and how often each plant is on a plot, as weights.
+    upland?: {
+      areas: { share: number; bounds?: [west, south, east, north] }[];
+      plants: Partial<Record<'cassava' | 'camote' | 'abaca' | 'coconut', number>>;
+      source: string; notes?: string;
+    };
+    // The four below are optional, and each needs `rice` too (SPEC.md §4 "Vegetable beds" and on).
+    gardens?: { share: number; source: string; notes?: string }; // of the farms right beside water; needs `lay`
+    pastures?: { areas: { share: number; bounds?: [west, south, east, north] }[]; source: string; notes?: string };
+    hedges?: { share: number; tree: string; source: string; notes?: string }; // of the edges between blocks along the line they lie by; `tree` is a name in `trees.kinds`
+    whirls?: { source: string; notes?: string }; // dust whirls on dry, still afternoons
+    others?: { // what some farms grow instead of rice: the share of them in the first area they are in
       plant: 'corn' | 'sugarcane';
       areas: { share: number; bounds?: [west, south, east, north] }[]; // no bounds: anywhere
       calendar: { from: string; stage: 'bare' | 'sprouting' | 'growing' | 'ripe' | 'cut' }[];
@@ -471,6 +492,8 @@ LandmarkFact {
 }
 
 ```
+
+**Clouds and gray days** (`climate.clouds`; SPEC.md §4 "Clouds" and "Gray days"). Optional, with a `source`. `looks` has the clouds of each month, January first: `puffs` (small, apart), `heaps` (large and slow) or `rows` (in long bands along the month's wind). `gray` is the share of each month's days, 0–1, on which the sky stays closed and dry.
 
 **The year** (`climate.trees`, `climate.grass`, `climate.rivers`, `climate.termites`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
 
@@ -834,7 +857,7 @@ Scenes may add a `profile` (scene category), `delivery`, `speakers` (one zero-ba
 Changes to lazy facts, drawings or tours require regeneration and publication, including updated `tiles.lock.json` entries for all three UI sidecars. Run `pnpm data:build -- --city <slug> --offline` (or `--from 04` when preceding intermediates exist), then `pnpm data:publish -- --city <slug>`, and commit the lock. Verify the locked downloads, not unlisted local outputs. Dialogue and city-Life configuration remain inline and still require a web build.
 
 
-`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json`, `<slug>.silt.json` and `<slug>.quarters.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json` too.
+`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json`, `<slug>.silt.json` and `<slug>.quarters.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json` and `<slug>.lay.json` too.
 
 Generated files are gitignored (never commit tiles), so builds get them from GitHub releases instead:
 

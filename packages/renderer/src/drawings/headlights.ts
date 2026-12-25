@@ -147,15 +147,20 @@ let shone: Target | undefined;
 /** The same for whoever goes on from it: what is lit, the picks as they were before, and by whom. */
 export const headlightsNow = () => shone && { beams: shone.beams, was: shone.was, lamps: shining, standing: about }; // prettier-ignore
 
+/** The colored light that the frame has besides, a texel a character (screens/draw.ts). */
+export const washed: { by?: WebGLTexture | undefined } = {};
+
 /** What `beamGlsl` asks for; `none` is any texture, for a frame without beams. */
 export const beamUniforms = (none: WebGLTexture) => ({
+  u_wash: washed.by ?? none,
+  u_washed: washed.by ? 1 : 0,
   u_beams: shone?.beams ?? none,
   u_beamed: shone ? 1 : 0,
 });
 
 /** Lights the picks, with whoever stands among them; those who glide are lit as they are printed. */
 export const drawHeadlights: Drawing = (gl, programs, targets, frame) => {
-  shone = undefined;
+  shone = washed.by = undefined;
   const count = programs.lite ? 0 : packHeadlights(list, frame);
   if (!count) return;
   const cast = optionalProgram(gl, programs, 'headlights', headlightVertex, headlightFragment);

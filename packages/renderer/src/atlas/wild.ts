@@ -2,6 +2,7 @@ import type { TideNow } from '@atlas/shared';
 import { asciiBox } from '../ascii';
 import { characterMeters } from '../characters';
 import type { Fields } from '../fields';
+import { feltSun } from '../life/gray-days';
 import { isHeard } from '../life/bystander';
 import { eventGroundAllows, groundForRoute } from '../life/ground-events';
 import { gustOverMap } from '../life/gusts';
@@ -80,7 +81,7 @@ const wildScene = (
       day: day.cityDay,
       seed: atlas.sky.seed,
     },
-    sunAltitude: day.emojiSunAltitude ?? 90,
+    sunAltitude: feltSun(day.emojiSunAltitude ?? 90, day.gray),
     minutes: day.cityMinutes,
     rain: weather.wetness?.rain ?? currentRain(atlas),
     wet: weather.wetness?.wet ?? 0,
@@ -194,14 +195,22 @@ export const loadWater = (atlas: AtlasState) =>
   );
 
 export const loadFields = (atlas: AtlasState) => {
-  const rice = atlas.options.climate?.crops?.rice;
-  if (!rice) return;
-  void import('../fields').then(
-    (of) => {
-      atlas.wild.fields = new of.Fields(atlas.sky, rice);
+  const { climate, bounds, lay: fetched } = atlas.options;
+  const crops = climate?.crops;
+  if (!crops?.rice) return;
+  // Without it they lie straight, rather than not at all.
+  const lay = fetched?.().catch(() => undefined);
+  void Promise.all([import('../fields'), lay])
+    .then(([of, file]) => {
+      // Nor does one that cannot be read keep them, or the simulation, from going on.
+      const found = of.readable(file);
+      atlas.wild.fields = new of.Fields(atlas.sky, crops, undefined, found);
       atlas.drawDirty = true;
-    },
+      return found && file;
+    })
     // Farmland keeps its plain rows.
-    () => {},
-  );
+    .catch(() => undefined)
+    .then((found) => {
+      if (lay) atlas.people.host.setFarmland([crops, bounds, found]);
+    });
 };

@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
-import { Look, plotLook, shiftOf, WORK, type Farm, type PlotLook } from './farms';
+import { Look, plotLook, shiftOf, toneOf, WORK, type Farm, type PlotLook } from './farms';
 import { Front } from './fronts';
 import { LAND } from './land';
-import { packBlock, packPlot, PATCH, placeOf, SHEET } from './plots';
+import { OPEN } from './lay';
+import { ACROSS, packBlock, packPlot, PATCH, placeOf, sheetOf } from './plots';
 import { farmsOn, farmWith } from './testing';
 
 const look: PlotLook = {
@@ -32,8 +33,8 @@ const packed = (over: Partial<PlotLook> = {}, tone = 0, own = 0) => {
 const doneOf = ([, , high, low]: number[]) => (high! * 256 + low!) / 65535;
 
 it('packs what covers a plot, how it is worked and how far, as the shader takes it apart', () => {
-  const [covers, work, , , , , , there] = packed();
-  expect([covers & 15, covers >> 4]).toEqual([Look.water, Look.trash]);
+  const [before, work, , , , , after, there] = packed();
+  expect([before, after]).toEqual([Look.water, Look.trash]);
   expect([work & 3, work & 4, work & 8, work >> 4]).toEqual([Front.settle, 4, 0, 8]);
   expect(there).toBe(255);
   expect(packed({ corner: [false, true] })[1] & 12).toBe(8);
@@ -46,7 +47,7 @@ it('packs what covers a plot, how it is worked and how far, as the shader takes 
 });
 
 it('has room for every look, front and lane there is', () => {
-  for (const cover of Object.values(Look)) expect(cover).toBeLessThan(16);
+  for (const cover of Object.values(Look)) expect(cover).toBeLessThan(256);
   for (const front of Object.values(Front)) expect(front).toBeLessThan(4);
   for (const { lane } of Object.values(WORK)) {
     expect(Number.isInteger(lane)).toBe(true);
@@ -54,15 +55,19 @@ it('has room for every look, front and lane there is', () => {
   }
   // Half meters, a byte each.
   expect(LAND.cuts[1][1] * 2).toBeLessThan(256);
-  expect(SHEET.cols).toBe(PATCH.cols * LAND.around);
-  expect(SHEET.rows).toBe(PATCH.rows * LAND.around);
+  // Nor wider or taller than every phone can hold.
+  for (const slots of [1, ACROSS, 60_000]) {
+    const { cols, rows } = sheetOf(slots);
+    expect((cols / PATCH.cols) * (rows / PATCH.rows)).toBeGreaterThanOrEqual(slots);
+    expect(Math.max(cols, rows)).toBeLessThanOrEqual(2048);
+  }
 });
 
 it('gives every texel of a block to its plots and cuts, two rows for each of its farms', () => {
   const farms = farmsOn(150);
   let turned = 0;
   for (let i = -6; i < 6; i++) {
-    const both = [farms.at(i, -i, 0), farms.at(i, -i, 1)] as [Farm, Farm];
+    const both = [farms.at([OPEN, i, -i], 0), farms.at([OPEN, i, -i], 1)] as [Farm, Farm];
     const asked: string[] = [];
     const texels = packBlock(both, (farm, { row, col }) => {
       asked.push(`${farm.half}${row}${col}`);
@@ -79,8 +84,9 @@ it('gives every texel of a block to its plots and cuts, two rows for each of its
         const line = farm.half * 2 + row;
         for (const col of [0, 1, 2]) {
           expect(doneOf(at(col * PATCH.plot, line))).toBeCloseTo((farm.half * 6 + row * 3 + col + 1) / 20, 4); // prettier-ignore
-          const [tone, own, , there] = at(col * PATCH.plot + 1, line);
-          expect(tone! / 255).toBeCloseTo(farm.tone, 2);
+          const [tone, own, after, there] = at(col * PATCH.plot + 1, line);
+          expect(tone! / 255).toBeCloseTo(toneOf(farm, farm.plots[row * 3 + col]!), 2);
+          expect(after).toBe(look.after);
           expect(own! / 255).toBeCloseTo(farm.plots[row * 3 + col]!.own, 2);
           expect(there).toBe(255);
         }
@@ -96,31 +102,23 @@ it('gives every texel of a block to its plots and cuts, two rows for each of its
   expect(turned).toBeLessThan(10);
 });
 
-it('gives a block the same place once round the sky, on either side of the anchor', () => {
+it('gives every slot a place of its own', () => {
+  const { cols, rows } = sheetOf(1000);
   const seen = new Set<string>();
-  for (let i = -LAND.around; i < 0; i++) {
-    const [x, y] = placeOf([i, i + 13]);
-    expect(placeOf([i + LAND.around, i + 13 - LAND.around])).toEqual([x, y]);
-    expect(placeOf([i + 3 * LAND.around, i + 13 + LAND.around])).toEqual([x, y]);
-    for (const [at, size, of] of [
-      [x, PATCH.cols, SHEET.cols],
-      [y, PATCH.rows, SHEET.rows],
-    ] as const) {
-      expect(at % size).toBe(0);
-      expect(at).toBeGreaterThanOrEqual(0);
-      expect(at + size).toBeLessThanOrEqual(of);
-    }
-    seen.add(`${x}`);
+  for (let slot = 0; slot < 1000; slot++) {
+    const [x, y] = placeOf(slot);
+    expect([x % PATCH.cols, y % PATCH.rows]).toEqual([0, 0]);
+    expect(x + PATCH.cols).toBeLessThanOrEqual(cols);
+    expect(y + PATCH.rows).toBeLessThanOrEqual(rows);
+    seen.add(`${x} ${y}`);
   }
-  expect(seen.size).toBe(LAND.around);
-  expect(placeOf([0, 0])).toEqual([0, 0]);
-  expect(placeOf([-1, 1])).toEqual([SHEET.cols - PATCH.cols, PATCH.rows]);
+  expect(seen.size).toBe(1000);
 });
 
 it('changes a plot or two of a block from one frame to the next, and none that nobody works', () => {
   const farms = farmsOn(150);
   const farm = farmWith('plow', 0, farms);
-  const both = ([0, 1] as const).map((half) => farms.at(...farm.block, half)) as [Farm, Farm];
+  const both = ([0, 1] as const).map((half) => farms.at(farm.block, half)) as [Farm, Farm];
   // Early enough on a plot that they are still at it a second later.
   let time = 0;
   while (shiftOf(farm, 'plow', time).rests !== undefined || shiftOf(farm, 'plow', time).since > 300)

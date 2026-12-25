@@ -9,8 +9,10 @@ import type { Grid, GridPlacement, View } from '../grid';
 import type { StreetFixture } from '../life/fixtures';
 import type { SignalOffsets } from '../life/signals';
 import type { VisibleAgent } from '../life/simulate';
+import type { LitScreen } from '../life/streaks';
 import { gustUniforms } from '../life/gusts';
 import { moonShown } from '../life/moon';
+import type { MoonCast } from '../life/moon';
 import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
@@ -95,6 +97,8 @@ export type DrawingFrame = PickGrid & {
   blackout?: boolean | undefined;
   /** The house on fire and how far and brightly it shines by night, if one does (fire/light.ts). */
   fire?: FireLight | undefined;
+  /** The LED screens as they are now (screens/). */
+  screens?: readonly LitScreen[] | undefined;
   /** Whether a place is without power just now, for lights that only a drawing knows of. */
   unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;
@@ -103,6 +107,8 @@ export type DrawingFrame = PickGrid & {
   sun: Sun | null;
   /** Where it is, below the horizon too: its last light is still on the treetops (drawings/gold.ts). */
   sunAt?: Sun | undefined;
+  /** The moon while things have a shadow under it (life/moon.ts). */
+  moonCast?: MoonCast | undefined;
   /** 0-1: how much of what buildings and trees cast is in its target now (shadows.ts). */
   shadows?: number | undefined;
   daylight: number;

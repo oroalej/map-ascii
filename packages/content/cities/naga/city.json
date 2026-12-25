@@ -446,6 +446,43 @@
       }
     }
   ],
+  "screens": [
+    {
+      "id": "panganiban-ninoy-cory",
+      "at": [123.189669, 13.622566],
+      "facing": 54,
+      "hours": ["05:30", "00:00"],
+      "source": "Illustrative: a screen beside the junction of Panganiban Drive and Ninoy and Cory Avenue. No source for any LED screen in Naga was found (searched 2026-12-25). Its place, size, hours and ads are made up."
+    },
+    {
+      "id": "panganiban-mayon",
+      "at": [123.194716, 13.621867],
+      "facing": 354,
+      "hours": ["05:30", "00:00"],
+      "source": "Illustrative: a screen beside the junction of Panganiban Drive and Mayon Avenue. No source for any LED screen in Naga was found (searched 2026-12-25). Its place, size, hours and ads are made up."
+    },
+    {
+      "id": "naga-rotonda",
+      "at": [123.201218, 13.620916],
+      "facing": 315,
+      "hours": ["05:30", "00:00"],
+      "source": "Illustrative: a screen beside the Naga Rotonda, where Panganiban Drive, Magsaysay Avenue and the highway meet. No source for any LED screen in Naga was found (searched 2026-12-25). Its place, size, hours and ads are made up."
+    },
+    {
+      "id": "magsaysay-riverdale",
+      "at": [123.200892, 13.627624],
+      "facing": 216,
+      "hours": ["05:30", "00:00"],
+      "source": "Illustrative: a screen beside the junction of Magsaysay Avenue and Riverdale Street. No source for any LED screen in Naga was found (searched 2026-12-25). Its place, size, hours and ads are made up."
+    },
+    {
+      "id": "elias-angeles-plaza",
+      "at": [123.185212, 13.623628],
+      "facing": 108,
+      "hours": ["05:30", "00:00"],
+      "source": "Illustrative: a screen beside Elias Angeles Street, by Plaza Rizal. No source for any LED screen in Naga was found (searched 2026-12-25). Its place, size, hours and ads are made up."
+    }
+  ],
   "region": {
     "bbox": [123.1695, 13.602, 123.213, 13.64],
     "include_boundary": true
@@ -3568,6 +3605,36 @@
           "source": "Road drying with covering at night (Philippine Star 2010, 2013; DPWH via GMA News 2018; PalayCheck, DA/PhilRice; FAO, Natural and solar drying), hand tractors for tilling and hauling (DOST 2026; PIDS), ducks herded on newly harvested paddies (UPLB, Half a century of progress in breeding and management of ducks) and straw burning, illegal under RA 9003 Sec. 48(3) (PhilRice 2016) are documented for the Philippines, not for Naga. All hours, shares and locations here are illustrative."
         }
       },
+      "lay": true,
+      "gardens": {
+        "share": 0.85,
+        "source": "Farmers of Panicuason grow water spinach, eggplant, string beans, tomatoes and chayote: Bicol Mail, Farmers' association reaps P500K in sales. https://www.bicolmail.net/single-post/farmers-association-reaps-p500k-in-sales ; the Naga River waters the upland barangays where vegetables thrive: Philippine Daily Inquirer, Saving a river flowing through Bicol's heart. https://newsinfo.inquirer.net/?p=15238",
+        "notes": "Read as web searches quote them. Neither says that the beds lie right on the banks: where they are, their share, what grows in which and when are illustrative."
+      },
+      "pastures": {
+        "areas": [
+          { "share": 0.14, "bounds": [123.2725, 13.63, 123.335, 13.69] },
+          { "share": 0.04 }
+        ],
+        "source": "The city still has much land for pasture, particularly in the upper barangays, though raising cattle had declined: Bicol Mail, 25 January 2018, City to start a cattle breeding program. https://www.bicolmail.net/single-post/2018/01/25/city-to-start-a-cattle-breeding-program",
+        "notes": "Read as web searches quote it. The shares, the places and how fast the cattle graze are illustrative."
+      },
+      "hedges": {
+        "share": 0.5,
+        "tree": "Kakawate",
+        "source": "Kakawate is planted in hedgerows between crops and as a living fence in the Philippines: Philippine Star, 11 July 2004, Kakawate hedgerows increase farm yield. https://philstar.com/business/real-estate/2004/07/11/257141/kakawate-hedgerows-increase-farm-yield ; ECHO Community, Living Fence. https://www.echocommunity.org/resources/5ee6afc7-aafd-4178-81c4-c219c54f6633",
+        "notes": "Read as web searches quote them; neither is about Bicol. Which edges have a hedge is illustrative."
+      },
+      "whirls": {
+        "source": "Dust devils form in fair, hot weather with light winds over bare ground, and last for minutes: University of Arkansas, 13 October 2022, over its rice fields. https://uaex.uada.edu/media-resources/news/2022/october/10-13-2022-ark-giant-dust-devil.aspx ; they are a few to tens of meters wide: Remote Sensing 10 (1), 65. https://www.mdpi.com/2072-4292/10/1/65",
+        "notes": "Read as web searches quote them. No source for any in Naga: illustrative."
+      },
+      "upland": {
+        "areas": [{ "share": 0.3, "bounds": [123.2725, 13.63, 123.335, 13.69] }],
+        "plants": { "cassava": 3, "camote": 3, "abaca": 3, "coconut": 2 },
+        "source": "Naga City, CLUP 2016-2030, Ecological Profile: in the uplands abaca is the most common, and farmers also grow coconut, corn, vegetables and other crops; Carolina, San Isidro, Pacol and Panicuason are upland and hilly farmland. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; root crops: the plan says that the soil suits them, and its zoning ordinance lists camote and cassava among the crops of the farm zone. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Zoning-Ordinance.pdf",
+        "notes": "Read as web searches quote them; the plan has no hectares for these crops by barangay. The share of the farms, the mix of plants and which plot grows what are illustrative."
+      },
       "others": [
         {
           "plant": "corn",
@@ -3750,6 +3817,24 @@
       ],
       "source": "City Government of Naga, Contingency Plan 2023-2028, Table 10, Estimated Population at Risk from Regular to Frequent Flooding: the hectares at risk in each of 13 barangays. https://www2.naga.gov.ph/wp-content/uploads/2025/01/CONTINGENCY-PLAN-2023-2028.pdf ; Ninoy and Cory Avenue: Executive Order No. 051 s. 2025, on recurrent flooding there. https://www2.naga.gov.ph/wp-content/uploads/2025/01/EXECUTIVE-ORDER-NO.-2025-051.pdf",
       "notes": "Each circle is as large as the hectares the plan gives, round the middle of its barangay, because the plan does not say where in it the water stands; the avenue's is 120 m. Which streets flood within and between them is illustrative."
+    },
+    "clouds": {
+      "looks": [
+        "rows",
+        "rows",
+        "puffs",
+        "puffs",
+        "puffs",
+        "heaps",
+        "heaps",
+        "heaps",
+        "heaps",
+        "heaps",
+        "rows",
+        "rows"
+      ],
+      "gray": [0.3, 0.2, 0.08, 0.03, 0.03, 0.05, 0.1, 0.1, 0.08, 0.12, 0.2, 0.3],
+      "source": "Which clouds a month has goes by its wind and its rain: under the steady northeast monsoon (amihan), from November to February, small clouds line up in rows along the wind, as cloud streets do (https://en.wikipedia.org/wiki/Horizontal_convective_rolls); March to May are the driest months and have small fair-weather ones; from June to October they grow to showers and thunderstorms (climate.showers). That the amihan closes the sky for whole days: 'Cloudy skies over Luzon still due to Amihan', Philippine Daily Inquirer, https://newsinfo.inquirer.net/1389035/ . Nobody counts dry gray days in Naga, so their shares are illustrative, set around that: most in December and January, hardly any in April and May. The clouds' sizes and how fast they pass are illustrative too: real cloud streets are kilometers apart, and these are drawn closer so that a few rows fit on a screen."
     },
     "showers": {
       "rainyDays": [19, 13, 12, 8, 10, 12, 15, 12, 15, 21, 23, 23],

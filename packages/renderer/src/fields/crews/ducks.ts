@@ -670,7 +670,7 @@ export class Ducks implements Crew {
     const { astray } = flock;
     const seconds = gone > 0 && gone < AWAY ? gone : 0;
     for (const poke of pokes) {
-      const at = ofFarm(farm, ground.land(poke));
+      const at = ofFarm(farm, ground.meters(poke));
       const who = frighten(flock, now, at, clock);
       if (!who || clock - this.quacked < 1) continue;
       this.quacked = clock;
@@ -918,7 +918,7 @@ function herder(
   if (!within(bounds, [spot.lng, spot.lat], POLE.long + 2)) return [];
   const reach = hailReach(wide);
   const near = (poke: LngLat) => {
-    const [px, py] = ofFarm(farm, ground.land(poke));
+    const [px, py] = ofFarm(farm, ground.meters(poke));
     return Math.hypot(px - at[0], py - at[1]) < reach;
   };
   if (pokes.some(near)) flock.waved = clock;

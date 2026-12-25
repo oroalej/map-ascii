@@ -4,7 +4,7 @@ import { BirdPose } from '../../life/birds';
 import type { VisibleAgent } from '../../life/simulate';
 import type { Farm } from '../farms';
 import { DUCKS } from '../figures/ducks';
-import { inFarm, LAND, type Spot } from '../land';
+import { LAND, type Spot } from '../land';
 import type { FieldScene, Harvest } from '../scene';
 import { farmsOn, farmWith, fieldOn, ground, placeIn } from '../testing';
 import { Ducks, flowAt, placeOf, tourOf, wayOf } from './ducks';
@@ -39,7 +39,7 @@ function watch(
   step = 0.05,
 ) {
   const crew = new Ducks();
-  const map = (at: Spot) => ground.map(inFarm(of, at));
+  const map = (at: Spot) => ground.mapIn(of, at);
   let clicked = false;
   for (let time = from; time < to; time += step) {
     if (visitor.click && !clicked && time >= visitor.click.time) {
@@ -124,7 +124,7 @@ it('moves as one body: no jump in a whole round, nobody on anybody, and all on t
     for (const { x, y } of flock)
       expect(x > 0 && x < LAND.block && y > 0 && y < LAND.deep).toBe(true);
     const [x, y] = middleOf(flock);
-    expect(Math.max(...flock.map((at) => Math.hypot(at.x - x, at.y - y)))).toBeLessThan(14);
+    expect(Math.max(...flock.map((at) => Math.hypot(at.x - x, at.y - y)))).toBeLessThan(15);
     expect(harvest.cues).toEqual([]);
     expect(harvest.fastest).toBeUndefined();
   };

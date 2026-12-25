@@ -182,10 +182,15 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   sickle: { name: 'sickle', rate: [0.92, 1.1] },
   quacks: { name: 'quacks', rate: [0.95, 1.06], hand: true },
   sweep: { name: 'sweep', rate: [0.94, 1.06] },
+  // A can's worth, not a bucket's.
+  sprinkle: { name: 'pour', rate: [1.25, 1.45], gain: 0.4 },
+  dustwhirl: { name: 'whoosh', rate: [0.55, 0.7], gain: 0.6 },
   puddle: { name: 'puddle', rate: [0.88, 1.08], from: STREETS_FROM },
   jolt: { name: 'jolt', rate: [0.88, 1.1], from: STREETS_FROM },
   // Two of them, one after the other: rubber and springs, lower and softer than a hole's.
   hump: { name: 'thump', rate: [0.62, 0.76], gain: 0.55 },
+  // A slab of concrete on its edge: harder than a hump, and over sooner.
+  joint: { name: 'thump', rate: [0.98, 1.16], gain: 0.4, from: STREETS_FROM },
   scatter: { name: 'scatter', rate: [0.9, 1.1], from: STREETS_FROM },
   // The same leaves, slower and softer: nobody drives through them.
   rustle: { name: 'scatter', rate: [0.72, 0.86], gain: 0.4, from: STREETS_FROM },
@@ -199,6 +204,8 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },
+  // From up on its post: softer than what goes by under it.
+  jingle: { name: 'jingle', rate: [0.94, 1.06] },
   // Through a window: softer than a streetlight's under the visitor's own finger.
   lampswitch: { name: 'lampSwitch', rate: [0.86, 1.02], gain: 0.6 },
 };
@@ -214,6 +221,7 @@ const GAP: Partial<Record<ShotName, number>> = {
   coo: 5,
   splash: 0.7,
   ballast: 1.2,
+  jingle: 1,
   lampSwitch: 1.2,
   lap: 4,
   bamboo: 2.5,

@@ -7,17 +7,8 @@ import type { LngLat, Troop, Wild, WildScene } from '../wildlife/scene';
 import type { WindNow } from '../life/wind';
 import type { Cover } from './cover';
 import type { Trip } from './commute';
-import type { Farm, Job } from './farms';
-import {
-  around,
-  cornersOf,
-  inFarm,
-  LAND,
-  meet,
-  type FarmShape,
-  type Ground,
-  type Spot,
-} from './land';
+import type { Farm, Job, Look } from './farms';
+import { meet, type FarmShape, type Ground, type Spot } from './land';
 import type { VisibleAgent } from '../life/simulate';
 
 export type FieldScene = WildScene & {
@@ -25,7 +16,7 @@ export type FieldScene = WildScene & {
   farms: readonly Farm[];
   ground: Ground;
   cover: Cover;
-  /** The cursor on the land (land.ts), m. */
+  /** The cursor on the ground, m. */
   pointer?: Spot | undefined;
   wind: WindNow;
   /** How hard a gust blows at a place (life/gusts.ts `gustOverMap`). */
@@ -37,6 +28,10 @@ export type FieldScene = WildScene & {
   trip: (farm: Farm) => Trip | undefined;
   /** The clock its work goes by, s (farms.ts `workClock`): what `shiftOf` and `plotLook` want. */
   worked: (farm: Farm) => number;
+  /** What covers the ground there, if it is a plot (farms.ts). */
+  covers: (at: LngLat) => Look | undefined;
+  /** Whether the pack has whirls of dust (`climate.crops.whirls`). */
+  whirls: boolean;
   /** A storm: nobody stays out. */
   storm: boolean;
 };
@@ -72,11 +67,9 @@ export class Cast {
   /** Those in view, and which of them have it. */
   private seen = new Map<number, boolean>();
   pick({ bounds, ground }: FieldScene, farms: readonly Farm[], most: number): Farm[] {
-    const [x0, y0, x1, y1] = ground.landOf(bounds);
+    const [x0, y0, x1, y1] = ground.boxOf(bounds);
     const view = [x0 - ASIDE, y0 - ASIDE, x1 + ASIDE, y1 + ASIDE] as const;
-    const here = farms.filter((farm) =>
-      meet(view, around(cornersOf([0, 0, LAND.block, LAND.deep]).map((at) => inFarm(farm, at)))),
-    );
+    const here = farms.filter(({ box }) => meet(view, box));
     const last = this.seen;
     let room = most - here.filter(({ key }) => last.get(key)).length;
     this.seen = new Map(here.map(({ key }) => [key, last.get(key) ?? room-- > 0]));
@@ -89,7 +82,7 @@ export class Cast {
 
 /**
  * Where somebody in a farm is, in its own coordinates, and which way they face there, for an agent:
- * the ground sways, so both are worked out on the map.
+ * a farm may bend, so both are worked out on the map.
  */
 export function stand(
   ground: Ground,

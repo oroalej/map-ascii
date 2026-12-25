@@ -75,7 +75,11 @@ export const drawStreaks: Drawing = (gl, programs, targets, frame) => {
     held.set(info, own);
   }
   const { streaks } = own;
-  streaks.look(seen).fixtures(frame.fixtures, frame.clock, frame.unpowered).agents(frame.agents);
+  streaks
+    .look(seen)
+    .fixtures(frame.fixtures, frame.clock, frame.unpowered)
+    .screens(frame.screens ?? [])
+    .agents(frame.agents);
   if (!streaks.count) return;
   gl.bindVertexArray(own.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, own.buffer);

@@ -69,6 +69,7 @@ import {
   PavingVariant,
   ROOF_PAINT_COUNT,
   variantCode,
+  WalkVariant,
   type RenderClass,
 } from '../classes';
 import { LabelRank, LANDMARK_LABEL_BAND, labelText, MONUMENT_LABEL_BAND } from '../labels';
@@ -103,7 +104,9 @@ import {
   LIFE_TILE_MIN_ZOOM,
 } from '../life/config';
 import { habitatOf } from '../life/birds';
-import { ROAD_RIBBON_ZOOM, RoadRank, RoadShape, type RoadMesh } from './road-records';
+import { DRIVE_CODE, ROAD_RIBBON_ZOOM, RoadRank, RoadShape, type RoadMesh } from './road-records';
+import { deckBands, deckJoints, findDecks, packDecks, type Creek, type Crossing } from './bridges';
+import { DECK, DeckKind } from './deck-records';
 import { RoadBuilder, roadRank } from './roads';
 import { lotAisles } from './lot-aisles';
 import { markMallLots } from './lot-malls';
@@ -122,6 +125,7 @@ import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } f
 import { tileMarks } from './tile-marks';
 import { bankClumps, CLUMPS } from './bank-trees';
 import { plantedSeed } from './groves';
+import { driveways, type DriveStreet, type House } from './driveways';
 import { isHome } from './homes';
 import { GlowBuilder, litBy, Lit } from './glow';
 import { giantsAmong } from './old-trees';
@@ -140,6 +144,7 @@ import {
 } from './tile-space';
 import { wallRecords } from './wall-records';
 import { LampState, placeSeed, placeTileLamps, type LitLine } from '../life/lights';
+import { LONE, placeLoneLamps, type Cottage, type Lane } from './lone-lamps';
 import { RiverPart } from '../life/river-look';
 
 const CROWN_SWEEP_FACTOR =
@@ -1055,6 +1060,9 @@ function sideBand(
   ]);
 }
 
+/** A house in the fields is no higher than this, m: what is may be a mill or a school. */
+const COTTAGE_M = 7;
+
 /** Exact dimensions; marking quads must not inherit road strips' extended caps. */
 function addMarkingQuad(
   fills: Builder,
@@ -1120,6 +1128,8 @@ export function buildTileGeometry(
    * room to be old, so that none is large in one year and small in the next.
    */
   today?: Record<string, TileLayerLike>,
+  /** Whether lone lamps stand where no streetlights do (raster/lone-lamps.ts): nobody knows of any in the past. */
+  loneLamps = true,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1138,7 +1148,15 @@ export function buildTileGeometry(
     lines: new Builder(),
     points: new Builder(),
     roads: new RoadBuilder(),
+    crossings: [] as Crossing[],
   });
+  /** What a tile's ways may cross on a bridge, and what the cells of its decks carry: flags and id. */
+  const waters: (readonly (readonly TilePoint[])[])[] = [];
+  const creeks: Creek[] = [];
+  const deckCells: [number, number][] = [];
+  /** Where drives may go from, and to. */
+  const houses: House[] = [];
+  const fronts: DriveStreet[] = [];
   /** What each street's cells carry: class, flags and feature id. */
   const roadCells: [number, number, number][] = [];
   /** The dirt ones, and of these the farm tracks, which are streets only in how they are drawn. */
@@ -1163,6 +1181,10 @@ export function buildTileGeometry(
   const walkingLines: { points: TilePoint[]; width: number; id: number }[] = [];
   const inTileAt = (p: TilePoint) => p.x >= 0 && p.x < EXTENT && p.y >= 0 && p.y < EXTENT;
   const litLines: LitLine[] = [];
+  /** Where a lone lamp may stand (raster/lone-lamps.ts). */
+  const lanes: Lane[] = [];
+  const cottages: Cottage[] = [];
+  const fields: TilePoint[][][] = [];
   const utilities: UtilityRecord[] = [];
   const rawSeasonal: string[] = [];
   const residential: ResidentialSite[] = [];
@@ -1251,7 +1273,7 @@ export function buildTileGeometry(
       if (cls === 0) continue;
       const isRegion = feature.properties.region === true;
       if (className === 'trees' || className === 'shrubs') woods = true;
-      const { fills, lines, points, roads } = isRegion ? regional : main;
+      const { fills, lines, points, roads, crossings } = isRegion ? regional : main;
       const featureId = String(feature.properties.id ?? `${name}/${f}`);
       const vendorRestricted =
         feature.properties.vendor_restricted === true || vendorAccessRestricted(feature.properties);
@@ -1698,9 +1720,25 @@ export function buildTileGeometry(
           }
         }
         if (className === 'rail' && ribbons) for (const line of rings) roads.rail(line);
+        if (className === 'water_stream' || className === 'water_river')
+          for (const points of rings) creeks.push({ points, width });
         const road = streets?.get(feature);
         const carriageway = !!road && width > 0;
+        const kind = carriageway ? DeckKind.road : className === 'path' ? DeckKind.foot : className === 'rail' ? DeckKind.rail : undefined; // prettier-ignore
+        if (ribbons && kind !== undefined) {
+          const half = width / 2 || (kind === DeckKind.rail ? DECK.rail : DECK.foot);
+          const tag = deckCells.push([flags | Flags.corridor, id]) - 1;
+          for (const points of road?.rounded ?? rings)
+            crossings.push({ points, half: kind === DeckKind.rail ? DECK.rail : half, kind, tag });
+        }
         const dirt = unpaved?.has(featureId) === true;
+        if (
+          carriageway &&
+          finest &&
+          !isRegion &&
+          roadRank(className, feature.properties.kind) !== RoadRank.service
+        )
+          for (const line of road.rounded) fronts.push({ line, half: width / 2 });
         if (carriageway && ribbons)
           for (const path of road.paths)
             roads.line({
@@ -1775,6 +1813,7 @@ export function buildTileGeometry(
                     ...([p.x, p.y, classId('path'), 0] as const),
                     flags | Flags.corridor | Flags.sidewalk,
                     id,
+                    feature.properties.sidewalk_src === 'derived' ? WalkVariant.derived : 0,
                   ),
                 );
           }
@@ -1863,7 +1902,14 @@ export function buildTileGeometry(
         if (isLitRoad(className, isRegion)) {
           const street = hashString(String(feature.properties.name ?? featureId));
           for (const line of rings) litLines.push({ points: line, width, street });
-        }
+        } else if (!isRegion && (className === 'road_minor' || (dirt && !road)))
+          for (const points of rings)
+            lanes.push({
+              points,
+              width,
+              id: hashString(featureId),
+              track: !road || /^highway=(service|track)/.test(String(feature.properties.kind)),
+            });
         if (road && !isRegion)
           for (const line of rings)
             glow?.street(line, className === 'road_major' ? Lit.major : className === 'road_mid' ? Lit.mid : Lit.minor); // prettier-ignore
@@ -1916,6 +1962,7 @@ export function buildTileGeometry(
           return { polygon, points, triangles, pieces };
         });
         // One corrupt/degenerate fragment falls back for the entire feature, before emitting buffers.
+        if (SHORES.has(className)) waters.push(...polygons.map(({ polygon }) => polygon));
         const usePlan = !!plan && polygons.every((p) => p.pieces !== undefined);
         // Whatever the map doesn't say of a roof goes by where it stands.
         const looked = quarters !== false && !past && !landmark && !!tile && !!unitMeters && isRoofBuilding(className) && height > 0; // prettier-ignore
@@ -1940,6 +1987,8 @@ export function buildTileGeometry(
                 campus: at && campusOf(at),
               })
             : undefined;
+          if (at && finest && !isRegion && className === 'building' && inTileAt(at))
+            houses.push({ ring: outline, quarter: quarterOn(at).quarter, seed: ownSeed });
           const roofId = own?.paint === undefined ? meshId : (id | (own.paint << ID_BITS)) >>> 0;
           const shape = own && !tagged ? own.shape : variant;
           const ownOrigin = own?.plan && lngLatToTile(tile!, ...own.plan.origin);
@@ -1968,6 +2017,9 @@ export function buildTileGeometry(
             if (site) compactRoofs.push(site);
           }
           if (finest && !isRegion && className === 'trees') groves.push(polygon);
+          if (!isRegion && className === 'farmland') fields.push(polygon);
+          else if (!isRegion && className === 'building' && height > 0 && height <= COTTAGE_M)
+            cottages.push({ ring: polygon[0]!, id: hashString(featureId) });
           if (!isRegion) {
             // Compound grounds stay walkable for their own population, but never host peddlers.
             if (
@@ -2273,9 +2325,21 @@ export function buildTileGeometry(
     const streets: number[] = [];
     const lamps = placeTileLamps(litLines, unitMeters, EXTENT, origin, streets);
     life.addLamps(lamps, false, 'streetlight', streets);
+    if (loneLamps && tile.z >= LONE.zoom) {
+      const lit = litLines.map(({ points }) => points);
+      const across = MERCATOR_METERS / (EXTENT * 2 ** tile.z);
+      const lone = placeLoneLamps({ lanes, cottages, fields, lit }, unitMeters, across, EXTENT, origin); // prettier-ignore
+      life.addLamps(lone, false, 'bulb');
+    }
   }
 
   const roadsOf = new Map<ReturnType<typeof ground>, RoadMesh>();
+  /** What no drive goes over. */
+  const barred = () => [
+    ...main.crossings.flatMap(({ kind, points }) => (kind === DeckKind.rail ? [points] : [])),
+    ...creeks.map(({ points }) => points),
+  ];
+  let joints: Float32Array | undefined;
   for (const g of unitMeters && ribbons ? [main, regional] : []) {
     const mesh = g.roads.finish(unitMeters!, EXTENT, buildings);
     // Farm tracks lie under the streets they come to, and change nothing about them.
@@ -2291,7 +2355,21 @@ export function buildTileGeometry(
       const { records } = farm.finish(unitMeters!, EXTENT);
       mesh.records = Float32Array.from([...records, ...mesh.records]);
     }
-    if (mesh.records.length === 0) continue;
+    const decks = findDecks(g.crossings, waters, creeks, unitMeters!);
+    const bridges = packDecks(decks, unitMeters!, EXTENT, tile!);
+    if (bridges) mesh.bridges = bridges;
+    if (bridges && g === main) joints = deckJoints(decks, unitMeters!, EXTENT);
+    for (const deck of strips ? decks : []) {
+      const [flags, id] = deckCells[deck.tag]!;
+      const cls = classId(deck.kind === DeckKind.rail ? 'rail' : 'path');
+      const variant = deck.kind === DeckKind.road ? WalkVariant.deck : 0;
+      for (const [inner, outer] of deckBands(deck))
+        for (const quad of sideBand(deck.points, [inner / unitMeters!, outer / unitMeters!]))
+          addFan(g.fills, quad, (p) => g.fills.vertex(p.x, p.y, cls, 0, flags, id, variant));
+    }
+    const drives = g === main && buildings && driveways(houses, fronts, buildings, barred(), unitMeters!, DRIVE_CODE); // prettier-ignore
+    if (drives) mesh.drives = drives;
+    if (mesh.records.length === 0 && !bridges) continue;
     roadsOf.set(g, mesh);
     // The cells' streets, in the same shape.
     for (const roads of strips ? [farm, g.roads] : [])
@@ -2348,6 +2426,7 @@ export function buildTileGeometry(
     life: {
       ...lived,
       ...(river ? { banks: river } : {}),
+      ...(joints ? { joints } : {}),
       ...(seasonal ? { seasonalPayload: seasonal } : {}),
     },
     ...(utilities.length ? { utilities } : {}),
@@ -2390,6 +2469,8 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
       out.push(
         roads.records.buffer as ArrayBuffer,
         ...(roads.keys ? [roads.keys.buffer as ArrayBuffer] : []),
+        ...(roads.bridges ? [roads.bridges.buffer as ArrayBuffer] : []),
+        ...(roads.drives ? [roads.drives.buffer as ArrayBuffer] : []),
       );
   if (geometry.trees) out.push(geometry.trees.buffer as ArrayBuffer);
   if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);

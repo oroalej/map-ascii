@@ -87,6 +87,9 @@ export function physicalSeasonalRecords(life: LifeGeometry): readonly PhysicalRe
  * Kept with the geometry format so builders do not import lighting and simulation tuning.
  */
 export const LAMP_STRIDE = 8;
+/** What a lamp looks like: one on an arm over the street, a plaza's lantern, or a lone bulb (raster/lone-lamps.ts). */
+export const LAMP_STYLES = ['streetlight', 'lantern', 'bulb'] as const;
+export type LampStyle = (typeof LAMP_STYLES)[number];
 
 /** The kind of a life polyline; agents keep to lines of kinds they can use (life/config.ts). */
 export const LifeLine = {
@@ -277,6 +280,8 @@ export type LifeGeometry = {
   drying?: Float32Array;
   /** Its speed humps (life/hump-sites.ts `HUMP_STRIDE`), in the archive's finest tiles only. */
   humps?: Float32Array;
+  /** The two ends of each joint between a road and its bridge (raster/bridges.ts): x, y, x, y. */
+  joints?: Float32Array;
   /** The trees beside streets, where there are any (raster/road-trees.ts `ROAD_TREE_STRIDE`). */
   roadTrees?: Float32Array;
   /** Where chickens are kept (life/chicken-yards.ts `YARD_STRIDE`); only in a city with roosters. */
@@ -338,7 +343,7 @@ export type LifeGeometry = {
   lamps: Float32Array;
   /** One byte per lamp: 1 for sourced plaza hardware (appears at furniture zoom). */
   lampSites?: Uint8Array;
-  /** One byte per lamp head: 0 streetlight (legacy default), 1 lantern. */
+  /** One byte per lamp head: which of `LAMP_STYLES`. */
   lampStyles?: Uint8Array;
   /** The street each lamp comes on with (power/wave.ts), a hash of its name; 0 where unknown. */
   lampStreets?: Uint32Array;
@@ -1002,14 +1007,14 @@ export class LifeBuilder {
   addLamps(
     values: readonly number[],
     site = false,
-    style: 'streetlight' | 'lantern' = 'streetlight',
+    style: LampStyle = 'streetlight',
     streets?: readonly number[],
   ) {
     for (const v of values) this.lamps.push(v);
     for (let i = 0; i < values.length / LAMP_STRIDE; i++) this.lampStreets.push(streets?.[i] ?? 0);
     for (let i = 0; i < values.length; i += LAMP_STRIDE) this.lampSites.push(site ? 1 : 0);
     for (let i = 0; i < values.length; i += LAMP_STRIDE)
-      this.lampStyles.push(style === 'lantern' ? 1 : 0);
+      this.lampStyles.push(LAMP_STYLES.indexOf(style));
   }
 
   /** A floodlit landmark centered at `p`, `radius` tile units across. */
@@ -1137,6 +1142,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ...(g.packedAreas ? areaTransferables(g.packedAreas) : []),
   ...(g.drying ? [g.drying.buffer as ArrayBuffer] : []),
   ...(g.humps ? [g.humps.buffer as ArrayBuffer] : []),
+  ...(g.joints ? [g.joints.buffer as ArrayBuffer] : []),
   ...(g.roadTrees ? [g.roadTrees.buffer as ArrayBuffer] : []),
   ...(g.yards ? [g.yards.buffer as ArrayBuffer] : []),
   ...(g.banks ? [g.banks.buffer as ArrayBuffer] : []),

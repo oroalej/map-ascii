@@ -136,6 +136,11 @@ export type WildSound =
   | 'sickle'
   | 'quacks'
   | 'sweep'
+  // Water out of a can over the beds, and a whirl of dust.
+  | 'sprinkle'
+  | 'dustwhirl'
+  // The tune of an ad on an LED screen (screens/).
+  | 'jingle'
   // Someone puts the light out at home.
   | 'lampswitch'
   // A wheel that goes through a puddle (drawings/spray.ts).
@@ -150,6 +155,8 @@ export type WildSound =
   | 'rustle'
   // An axle that comes down from a speed hump.
   | 'hump'
+  // One that goes over the joint at the end of a bridge.
+  | 'joint'
   // A streetlight that comes on at dusk (power/wave.ts).
   | 'lamp'
   // The waves of a boat reach the bank (river/).

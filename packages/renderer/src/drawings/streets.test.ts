@@ -165,10 +165,13 @@ it('stands lamps with their arms, lanterns, poles and flags where they are, and 
   const pole = { kind: 'utility-pole', pole: { at: body.tip } } as unknown as StreetFixture;
   const flag = { ...body, kind: 'flagpole', flag: 'PH' } as StreetFixture;
   const dead = lamp({ state: LampState.dead });
-  const rows = records([lamp(), dead, lamp({ style: 'lantern' }), pole, flag]);
+  const lone = lamp({ style: 'bulb' });
+  const rows = records([lamp(), dead, lamp({ style: 'lantern' }), pole, flag, lone]);
   expect(rows.map(({ shape, stamp }) => [shape, stamp])).toEqual([
     [Mark.arm, 0],
     ...(['lamp', 'lantern', 'pole', 'flag'] as const).map((kind) => [Mark.stamp, stampIndex(kind)]),
+    [Mark.arm, 0],
+    [Mark.stamp, stampIndex('bulb')],
   ]);
   const near = (at: number[], point: readonly [number, number]) => {
     const { x, y } = lngLatToTile(tile, ...point);

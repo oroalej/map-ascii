@@ -318,6 +318,15 @@ describe('the river and the plaza', () => {
   });
 });
 
+it('plays the tune of an LED screen close by, and of one that was clicked wherever it is', () => {
+  const s = scene({ zoom: 20 });
+  const tune = { kind: 'jingle', id: 3, lng: 0, lat: 0 } as const;
+  expect(new Cues().hear(s, tune, 0)?.name).toBe('jingle');
+  const far = { ...tune, lng: 65 * METER };
+  expect(new Cues().hear(s, far, 0)).toBeUndefined();
+  expect(new Cues().hear(s, { ...far, asked: true }, 0)?.name).toBe('jingle');
+});
+
 describe('the streetlights at dusk', () => {
   /** What is heard of so many lamps a second along a street, 30 m apart, for so many seconds. */
   const wave = (rate: number, seconds: number, east = 0) => {
@@ -393,6 +402,25 @@ describe('the rice fields', () => {
     // Whoever scatters a flock of ducks hears it, off to the side too.
     expect(hear('quacks', 85)!.level.gain).toBeGreaterThan(0.3 * hear('quacks')!.level.gain);
     expect(hear('quacks', 85)!.level.gain).toBeLessThan(hear('quacks')!.level.gain);
+  });
+});
+
+describe('the vegetable beds and the dry fields', () => {
+  const hear = (kind: WildCue['kind'], east = 0) =>
+    new Cues().hear(scene({ zoom: 20 }), { kind, id: 5, lng: east * METER, lat: 0 }, 0);
+
+  it('have a can of water and a whirl of dust: soft, and only from close by', () => {
+    for (const [kind, name] of [
+      ['sprinkle', 'pour'],
+      ['dustwhirl', 'whoosh'],
+    ] as const) {
+      // prettier-ignore
+      expect(hear(kind)!.name).toBe(name);
+      expect(hear(kind)!.level.gain).toBeLessThan(hear('quacks')!.level.gain);
+      expect(hear(kind, 200)).toBeUndefined();
+    }
+    // Slower than when a cloth goes by, as it is so much wider.
+    expect(hear('dustwhirl')!.rate).toBeLessThan(0.75);
   });
 });
 

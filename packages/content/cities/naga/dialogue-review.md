@@ -268,6 +268,8 @@ Two new moods got words: `foggy` (10 lines for people, 9 for drivers) and `lit`,
 
 On 2026-12-25 `dazzled` was added, for whoever gets headlights in their eyes (8 lines, and 2 for children), and 8 lines for drivers under a roof who can hardly see in a downpour (`rained`; motorcycles and bicycles had their own).
 
+On 2026-12-25 `bigscreen` was added, for whoever looks up at an LED screen that was clicked, or that plays a tune (8 lines, and 2 for children). "Garo sinehan" (like a movie house) and the loans "sale", "ads", "video" and "TV" are the ones to ask a Naga speaker about.
+
 - All of it is original and fictional. **No native speaker has reviewed it.**
 - There is no conversation about fog, because no condition says that there is any.
 - "Fog" is a loan: we could not confirm a Bikol word. "Dampog" and "alopoop" are the ones to ask a Naga speaker about.
@@ -581,3 +583,17 @@ Two moods are new for the dirt roads: `dusty` for whoever is behind a vehicle in
 ## The attendant at a gas station
 
 One mood is new: `refuel`, for whoever comes out from under the roof of a gas station when a visitor taps it. It has four lines: "Full tank tabi?", "Pira tabi an ikakarga?" (how much shall I put in?), "Diesel o gasolina?" and "Salamat tabi, ingat!". All are original and fictional, and **no native speaker has checked them**. *Ikakarga* is from *karga* (load, fill), shared with Tagalog; the rest are words the pack has already.
+
+## Gray days and a bright moon (2026-12-25)
+
+Two moods are new: `gray`, for a dry day under a closed sky, and `moonlit`, for a night whose moon is so bright that things have a shadow. Four sets of short words (20 lines) go with them, one of each for whoever answers. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | Said by | For example |
+| --- | --- | --- |
+| gray | anybody on foot | Hain an saldang? |
+| gray, relaxed | whoever answers | Marhay ngani, dai mainit. |
+| moonlit | anybody on foot | Kaliwanag kan bulan! |
+| moonlit, love | whoever answers | Lakaw-lakaw nguna kita. |
+
+- New to the pack is `Nagdadagom` (the sky is clouding over), from DÁGOM in [Mintz's dictionary](https://manifold.uhpress.hawaii.edu/read/bikol-dictionary), whose own example is an overcast sky. The Tagalog word is *kumukulimlim*.
+- Least certain: `Mauran daw?` for "will it rain, I wonder?", and `Kaliwanag`, formed as `Kakusog` is.
