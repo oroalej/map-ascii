@@ -204,6 +204,19 @@ it('sends its records once, and again only when they are others', () => {
   expect(gl.createBuffer).toHaveBeenCalledTimes(2);
 });
 
+it('keeps a floor that lies askew as long as a corner of it is in view', () => {
+  const uprights = list();
+  uprights.sheet([0, 100, 0], [100, 200, 0], [-60, 160, 0], { front: 'post' });
+  uprights.sort();
+  // Its far corner is both ways on: 100 and 60 down from the first.
+  expect(uprights.between(255, 400).count).toBe(1);
+  expect(uprights.between(265, 400).count).toBe(0);
+  uprights.begin(uprights.tile);
+  uprights.sheet([0, 300, 0], [100, 200, 0], [-60, 240, 0], { front: 'post' });
+  uprights.sort();
+  expect(uprights.between(0, 145).count).toBe(1);
+});
+
 it('draws of many that are sorted only those around the screen', () => {
   const uprights = list();
   for (const y of [900, 10, 400, 5000, 20]) uprights.line([0, y, 0], [0, y + 30, 9]);

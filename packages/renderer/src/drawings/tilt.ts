@@ -83,6 +83,8 @@ export function findShown(
       u_look: look,
       u_crowns: targets.sub.classTex,
       u_crownAttr: targets.sub.attrTex,
+      u_meterOrigin: frame.lighting.u_meterOrigin,
+      u_meterStep: frame.lighting.u_meterStep,
     },
     programs.fullUniforms,
   );

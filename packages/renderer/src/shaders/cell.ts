@@ -101,7 +101,7 @@ void main() {
     depth = ${float(pavingOverrideDepth())};
   // High water goes over grass and soil, but under the crowns of the trees that stand in it.
   if (cls == ${classId('water_area')} && a_meta.w == ${float(RiverPart.flood)}) depth = u_depth[u_crownClass] + ${float(TIER_STEP * 0.5)};
-  if ((int(a_meta.z + 0.5) & ${Flags.crossing}) != 0) depth -= ${TIER_STEP * 0.01};
+  if ((int(a_meta.z + 0.5) & ${Flags.crossing}) != 0 && a_meta.y == 0.0) depth -= ${TIER_STEP * 0.01};
   // Grounds (no height) go under the grass, parks, and water on them.
   if (u_ground[cls] == 1 && a_meta.y == 0.0) depth = u_groundDepth;
   // Classes outside their zoom band are pushed out of the depth range (clipped).

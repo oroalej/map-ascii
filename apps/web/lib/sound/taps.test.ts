@@ -522,3 +522,12 @@ it('gulps as a clogged storm drain comes loose, is raked while it is dry, and an
   expect(did('raked')).toEqual(['broom']);
   expect(did('plop')).toEqual(['plop']);
 });
+
+it('knocks at what stands on a map that leans, with a dog behind a gate, and nothing in the past', () => {
+  const press = (of: Extract<Interaction, { kind: 'stands' }>['of'], past = false) =>
+    names(answer({ kind: 'stands', of, ...at }, {}, { past }));
+  expect(press('gate')).toEqual(['gate', 'bark']);
+  expect(press('hedge')).toEqual(['swish']);
+  expect(press('court')).toEqual(['bounce']);
+  expect(press('gate', true)).toEqual([]);
+});

@@ -13,7 +13,7 @@ import { HIGH } from '../../shaders/tilt';
 import { liftOf, raisedOf } from '../../tilt';
 import type { DrawingFrame } from '../frame';
 import { Concealed, type Mover } from '../glide';
-import { count, flagsOf, forms, drawn, list, owners } from '../movers/list';
+import { count, flagsOf, forms, drawn, list, owners, rides } from '../movers/list';
 import { placeRaised, type RaisedSlot, type Sheet, type Slot, STRIDE } from '../movers/sheet';
 import { isBlinker, Role } from '../stamps';
 import type { Lean, Raised } from './board';
@@ -76,6 +76,7 @@ export function standUp(
   now.clear();
   told = undefined;
   firsts.clear();
+  far.length = 0;
   for (let one = 0; one < count; one++)
     if (owners[one]! >= 0 && !firsts.has(owners[one]!)) firsts.set(owners[one]!, one);
   let fresh = FRESH,
@@ -88,7 +89,9 @@ export function standUp(
       (list[at]! + flat.cols / 2) * box[0] - offset[0]!,
       (list[at + 1]! + flat.rows / 2) * box[1] - offset[1]!,
     ] as const;
-    far[one] = Math.hypot(foot[0] - tilt!.middle[0], foot[1] - tilt!.middle[1]);
+    // What rides on another, as a tarp on a stall, is over that from wherever one looks.
+    const own = Math.hypot(foot[0] - tilt!.middle[0], foot[1] - tilt!.middle[1]);
+    far[one] = Math.min(own, (far[rides[one]!] ?? Infinity) - 0.01);
     if (!form) continue;
     const { from, to, tips = STILL } = form;
     /** By how many characters what is so high up is seen away from its foot. */
