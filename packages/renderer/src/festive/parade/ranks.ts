@@ -29,7 +29,7 @@ export const TURNS = '-\\|/';
  */
 export const SALUTE = { calls: 0.5, runs: 1.2, drops: 3.7, stamps: 4.4, lasts: 5.2 } as const;
 /** How far up a rank's hands are, 0-1, `share` of the way to the back of the block. */
-function saluted(age: number | undefined, share: number) {
+export function saluted(age: number | undefined, share: number) {
   if (age === undefined) return 0;
   const up = ease(0, 0.18, age - SALUTE.calls - share * SALUTE.runs);
   return up * (1 - ease(0, 0.25, age - SALUTE.drops));
@@ -40,9 +40,9 @@ export const LEADER = 2.4;
 
 /** Where along the stand a contingent does what, in m from the start of it. */
 export const EYES = { from: -5, to: 10 } as const;
-const DRILL = { from: 10, to: 26 } as const;
+export const DRILL = { from: 10, to: 26 } as const;
 /** Whether one `s` m along has the eyes on those in the stand, or spins a rifle for them. */
-const isIn = (
+export const isIn = (
   { from, to }: { from: number; to: number },
   at: ReviewingStand | undefined,
   s: number,
@@ -61,6 +61,7 @@ export function platoon(
   { rain, cover, gale }: FestiveWeather = DRY,
 ) {
   const { stage, layout } = track;
+  if (stage.stand) return stage.stand.platoon(stage.stand.relief, track, block, front, age, { cover, gale }); // prettier-ignore
   const first = track.sliceAt(front);
   const last = track.sliceAt(front - block.length);
   const uniform = (block.women ? womenOf : cadetsOf)(block.contingent);
@@ -93,7 +94,7 @@ export function platoon(
 }
 
 /** Whether an officer `s` m along has the sword up. */
-const isRaised = ({ layout }: Track, s: number, age?: number) =>
+export const isRaised = ({ layout }: Track, s: number, age?: number) =>
   looksUp(layout.stand, s) || (age !== undefined && age < SALUTE.lasts - 1);
 
 /** One officer with a sword. */
@@ -121,6 +122,7 @@ export function officers(
 ) {
   const { stage } = track;
   if (gale > 0.5 && isYoung(contingent, track.layout.bands)) return false;
+  if (stage.stand) return stage.stand.officers(stage.stand.relief, track, contingent, front, age, { cover, gale }, wind); // prettier-ignore
   const [color, other] = colorsOf(contingent);
   let seen = false;
   const s = front - 4.4;

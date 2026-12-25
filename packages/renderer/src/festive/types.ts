@@ -79,6 +79,8 @@ export type FestiveFrame = {
   weather: FestiveWeather;
   season?: RuntimeSeasonConfig | undefined;
   event?: FestiveEvent | undefined;
+  /** Whether the picture leans and its people stand up in it (festive/stand). */
+  stands?: boolean;
   /** Everybody the simulation has out, an event's people (`event`) among them. */
   agents: readonly VisibleAgent[];
   /** An event's crowd, whom nobody simulates. */
@@ -100,6 +102,8 @@ export type FestiveClick = {
   agent?: VisibleAgent | undefined;
   /** Somebody of an event's crowd. */
   crowd?: boolean;
+  /** It is on something that stands up in a picture that leans: `at` is where its foot is. */
+  stands?: boolean;
   /** A season's candle or carnival ride, which the simulation answers too. */
   placed?: 'candle' | 'carnival' | undefined;
   /** What is there, once nobody is. */

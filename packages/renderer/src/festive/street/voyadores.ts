@@ -39,6 +39,14 @@ export function chain(stage: Stage, x: number, y: number, { angle, sides }: Stre
     const [col, row] = [Math.floor((x + u * cos - v * sin) / wide), Math.floor((y + u * sin + v * cos) / tall)]; // prettier-ignore
     // In the rain all of them have the same thin capes over that.
     const coat = mix(UNIFORMS[i & 3]!, RAINCOATS[0]!, stage.dice(i, 93) < cover ? 0.62 : 0);
+    const { stand } = stage;
+    if (stand) {
+      // Their arms hooked into each other, and a cap on.
+      const out = stand.relief.stand(col, row).faces(u * cos - v * sin, u * sin + v * cos);
+      const looks = { coat, legs: mix(coat, 0, 0.35), hair: HAIR, face: out > 0.2 ? SKIN : undefined, hat: ['_', mix(coat, 0xffffff, 0.25)] as const }; // prettier-ignore
+      stand.figure(stand.relief, { ...looks, arms: 'out', on: On.land });
+      continue;
+    }
     if (!busts) {
       stage.set(col, row, '#', coat, On.land);
       continue;
@@ -85,8 +93,13 @@ export function climbers(
     const off = CLIMB.from + (CLIMB.to - CLIMB.from) * near;
     const back = age > 0.6;
     const [cos, sin] = [Math.cos(way), Math.sin(way)];
-    const put = (part: number, glyph: string, ink: Ink, on: number = On.land) =>
-      stage.set(Math.floor((x + cos * (off + part)) / wide), Math.floor((y + sin * (off + part)) / tall), glyph, ink, on); // prettier-ignore
+    // Over the shoulders of the others, and up to its flowers from there.
+    const high = 1.7 + 0.9 * near;
+    const put = (part: number, glyph: string, ink: Ink, on: number = On.land) => {
+      const [px, py] = [x + cos * (off + part), y + sin * (off + part)];
+      if (stage.stand) stage.stand.relief.at(px, py).dot(high - 0.12 * part, glyph, ink, on);
+      else stage.set(Math.floor(px / wide), Math.floor(py / tall), glyph, ink, on);
+    };
     // Nobody climbs in a raincoat: their shirts are wet through.
     const shirt = mix(SHIRTS[Math.floor(own * 97) % 3]!, 0, 0.3 * cover);
     const lies = Math.abs(sin) < 0.4 ? '=' : Math.abs(cos) < 0.4 ? '|' : cos * sin > 0 ? '\\' : '/';

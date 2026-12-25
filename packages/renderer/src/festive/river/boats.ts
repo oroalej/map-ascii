@@ -2,7 +2,7 @@
 import { placeOn, seated, type Pose } from '../../scenes/crafts';
 import { leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { round } from '../round';
-import { RAINCOATS, raincoatsOf, umbrellasOf, type FestiveWeather } from '../weather';
+import { RAINCOATS, raincoatsOf, UMBRELLAS, umbrellasOf, type FestiveWeather } from '../weather';
 import { AFLOAT, BANDS, floating, FLAME, GOLD, WHITE, within } from './glim';
 
 const WOOD: Ink = 0x9a5c28,
@@ -143,11 +143,16 @@ export class Shipyard {
     const { length, width } = LONG;
     const close = within(stage, 0.5);
     const coats = up ? 0 : coatsOf(file * 31 + rank * 7, weather);
-    const key = `v${file % TEAMS.length}${+up}${coats}`;
-    const pose = this.launch(stage, key, lies, LONG, () => (close ? crewed(stage, team, up, coats) : filed(stage, team, coats))); // prettier-ignore
-    stage.mark(...placeOn(pose, length / 2 - 0.3, 0), '*', FLAME, AFLOAT);
-    if (!within(stage, 1.3)) return;
+    const { stand } = stage;
+    const key = stand ? 'hull' : `v${file % TEAMS.length}${+up}${coats}`;
+    const pose = this.launch(stage, key, lies, LONG, () => (stand ? { ...LONG, lee: [0.7, 0.5], hull: bare } : close ? crewed(stage, team, up, coats) : filed(stage, team, coats))); // prettier-ignore
+    const lamp = placeOn(pose, length / 2 - 0.3, 0);
+    if (stand) stand.relief.at(...lamp).dot(0.9, '*', FLAME, AFLOAT);
+    else stage.mark(...lamp, '*', FLAME, AFLOAT);
     const stroke = strokeAt(stage.time * (greets(since) ? 1.5 : 1), rank);
+    if (stand)
+      stand.crew(stand.relief, pose, { from: -length * 0.4, to: length * 0.36, pairs: true, shirts: [TEAMS[file % TEAMS.length]!], up, coats, bands: true, lean: Math.cos(stroke * 2 * Math.PI) }); // prettier-ignore
+    if (!within(stage, 1.3)) return;
     const pulls = stroke < PULLS;
     if (!close && !up && stroke > 0.25) return;
     // They reach ahead, pull aft, and swing back over the water.
@@ -187,20 +192,27 @@ export class Shipyard {
     }
     const greeted = isUp(since);
     const crew = n % TEAMS.length;
-    const key = `${kind}${n % HULLS.length}${crew}${+greeted}`;
-    const pose = this.launch(stage, key, lies, KINDS[kind], () => laden(stage, kind, paint, crew, greeted)); // prettier-ignore
+    const { stand } = stage;
+    const key = `${kind}${n % HULLS.length}${crew}${stand ? 'hull' : +greeted}`;
+    const pose = this.launch(stage, key, lies, KINDS[kind], () => laden(stage, kind, paint, crew, greeted, !!stand)); // prettier-ignore
+    if (stand) {
+      const shirts = [TEAMS[crew]!, TEAMS[(crew + 1) % TEAMS.length]!];
+      stand.crew(stand.relief, pose, { from: -length * 0.24, to: length * 0.2, pairs: false, shirts, up: greeted, coats: 0, bands: false }); // prettier-ignore
+    }
     // All of them once it is dark, and one or two by day.
     // In the rain but one, behind a hand or in a glass.
     const lit = Math.max(1, Math.round((3 + (n % 3)) * (0.2 + 0.8 * glim) * (1 - 0.85 * weather.cover))); // prettier-ignore
     for (let i = 0; i < lit; i++) {
       const side = i ? (i & 1 ? 1 : -1) : 0;
       const u = i ? length * (0.28 - 0.17 * i) : length / 2 - 0.4;
-      stage.mark(...placeOn(pose, u, side * (KINDS[kind].width / 2 + 0.25)), '*', flame(i), AFLOAT);
+      const [x, y] = placeOn(pose, u, side * (KINDS[kind].width / 2 + 0.25));
+      if (stand) stand.relief.at(x, y).dot(1, '*', flame(i), AFLOAT);
+      else stage.mark(x, y, '*', flame(i), AFLOAT);
     }
     if (!weather.cover) return;
     // Whoever comes along sits under an umbrella, one at the stern and in some boats one ahead.
     for (const [i, u] of [-0.24, 0.2].entries())
-      if (stage.dice(n * 2 + i, 151) < umbrellasOf(i ? 0.35 : 0.85, weather)) round(stage, n * 3 + i, ...placeOn(pose, u * length, 0), AFLOAT); // prettier-ignore
+      if (stage.dice(n * 2 + i, 151) < umbrellasOf(i ? 0.35 : 0.85, weather)) (stand ? stand.shade(stand.relief, ...placeOn(pose, u * length, 0), UMBRELLAS[(n * 3 + i) % 8]!) : round(stage, n * 3 + i, ...placeOn(pose, u * length, 0), AFLOAT)); // prettier-ignore
     if (stage.dice(n, 152) < 0.45 * weather.gale) bails(stage, pose, n, length);
   }
 }
@@ -231,6 +243,9 @@ const reachOf = ({ wide, tall }: Stage, angle: number) =>
 /** The shirts of the paddlers, a color for each group; here each file of boats is one. */
 const TEAMS: readonly Ink[] = [0x6cc4ff, 0x86dc7c, 0xffd21f, 0xfff6dc, 0xff7448, 0xff9ac4, 0xb8a4ff]; // prettier-ignore
 const LONG = { length: 12, width: 1.6, pairs: 10 };
+/** One with nobody in it: they sit up in it (festive/stand/crews.ts). */
+const bare = (u: number, v: number) =>
+  isLong(u, v) ? (['=', Math.abs(v) > LONG.width * 0.3 ? WOOD : mix(WOOD, 0, 0.35)] as const) : undefined; // prettier-ignore
 const isLong = (u: number, v: number) =>
   Math.abs(v) < (LONG.width / 2) * (1.05 - Math.abs((2 * u) / LONG.length) ** 5);
 /** From some way off it is a file of heads. */
@@ -277,7 +292,14 @@ const KINDS: Readonly<Record<Kind, { length: number; width: number }>> = {
 /** How far a banca's floats are from its middle, m. */
 const FLOATS = 1.9;
 
-const laden = (stage: Stage, kind: Kind, paint: Ink, crew: number, greeted: boolean): Plan => {
+const laden = (
+  stage: Stage,
+  kind: Kind,
+  paint: Ink,
+  crew: number,
+  greeted: boolean,
+  bare = false,
+): Plan => {
   const { length, width } = KINDS[kind];
   const close = within(stage, 0.5);
   const broad = Math.max(width, reachOf(stage, 0.8) * 0.95);
@@ -295,6 +317,7 @@ const laden = (stage: Stage, kind: Kind, paint: Ink, crew: number, greeted: bool
           for (let u = -2.2; u <= 2.2; u += stage.wide * 0.7) put(u, side * FLOATS, '-', 0xa88440);
           for (const u of [-1.4, 1.4]) put(u, side * 1.2, '|', 0x7a5a2c);
         }
+      if (bare) return;
       for (const i of [0, 1]) {
         const u = (i - 0.5) * length * 0.34 - 0.4;
         const shirt = TEAMS[(crew + i) % TEAMS.length]!;

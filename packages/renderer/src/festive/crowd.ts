@@ -21,6 +21,7 @@ import {
   type Stage,
 } from '../scenes/stage';
 import { pushers, SHIRTS } from './street/voyadores';
+import type { Arms } from './stand/figure';
 import type { FestiveFrame } from './types';
 import { canopyAt, canopyRoom, RAINCOATS, raincoatsOf, tipOf, umbrellasOf } from './weather';
 
@@ -339,6 +340,25 @@ function blockAt(
   });
 }
 
+/** What is known of one of them who is to stand up. */
+type Rising = {
+  dice: number;
+  /** How far the image is, m, and which way. */
+  near: number;
+  toX: number;
+  toY: number;
+  wields: boolean;
+  holds: boolean;
+  carries: boolean;
+  own: number;
+  shirt: Ink;
+  rule: number;
+};
+/** Their faces, over shoulders in the shade of all those heads, and yet less bright than what they came to see. */
+const FACE: Ink = 0xd0946c;
+/** How tall they are, m, to tell whether any of it shows. */
+const REACH = 1.6;
+
 /** What paints a block of them in this picture: where its first character is on the stage. */
 function painter(
   stage: Stage,
@@ -423,12 +443,13 @@ function painter(
       // Whoever has a candle under it lights it up from below, and no rain puts that out.
       const burns = lit && (own & 0xff) / 256 < Math.max(candles, taking(x, y, 'candle')) ? lit : 0;
       const gust = 0.16 * gale * Math.max(0, SINES[(c * 5 + r * 3 - Math.floor(time * 90)) & 255]!);
+      relief?.stand(col, row).look(CANOPY);
       for (let j = -(high >> 1); j <= high >> 1; j++)
         for (let i = -((roomy - 1) >> 1); i <= roomy >> 1; i++) {
           const [a, b] = [col + i, row + j];
           if (a < 0 || b < 0 || a >= cols || b >= rows) continue;
           const at = b * cols + a;
-          if (marks[at * 4 + 3] && !theirs[at]) continue;
+          if (!relief && marks[at * 4 + 3] && !theirs[at]) continue;
           const over = canopyAt(size, c + i, r + j, share, turned, gale);
           if (!over) continue;
           let { ink } = over;
@@ -436,6 +457,14 @@ function painter(
           else if (gust) ink = mix(ink, CLOTH, gust);
           // In the dark they are but shapes, except for those with a light under them.
           if (lit) ink = burns ? mix(ink, WARM, 0.5 * lit) : mix(ink, 0, 0.36 * lit);
+          if (relief) {
+            relief.put(relief.dc + i, relief.dr + j, CANOPY, over.glyph, ink, On.land | On.lit);
+            theirs[at] = 2;
+            covered++;
+            const lies = burns ? inStage(col + relief.dc + i, row + relief.dr + j) : -1;
+            if (lies >= 0) warmed(lies * 4, 0.16 * lit);
+            continue;
+          }
           mark(at, over.glyph, ink, On.land | On.lit);
           theirs[at] = 2;
           // A tree over its tip hides all of it.
@@ -447,6 +476,43 @@ function painter(
     }
     return covered;
   };
+  /** How high up umbrellas are held, m. */
+  const CANOPY = 2.15;
+  const { stand } = stage;
+  const relief = stand?.relief;
+  /**
+   * Somebody in full, on a map that leans: their head over the shoulders of whoever stands in front of
+   * them, their hands and what those hold over their head, and here and there a child on their back.
+   * Returns where their head is seen, as a character of the stage, or -1.
+   */
+  const rise = (who: Rising) => {
+    const { dice, near, wields, holds, carries, shirt, own, rule, toX, toY } = who;
+    const { figure, overhead } = stand!;
+    const reaches = near < ARMS && near > 3 && own < (carries ? 0.15 : 0.34);
+    // Most who hold up a cloth do it with one hand, and those round the image reach out for it.
+    const arms: Arms = reaches ? (own < 0.1 ? 'up' : dice & 1 ? 'left' : 'right') : wields ? (dice & 1 ? 'left' : 'right') : carries ? 'out' : 'down'; // prettier-ignore
+    const hairs = hair[(dice >> 6) & 7]!;
+    const facing = !toX && !toY ? 0 : relief!.faces(toX, toY);
+    const head = figure(
+      relief!,
+      { coat: mix(shirt, 0, carries ? 0.5 : 0.28), hair: hairs, face: facing > 0.5 ? FACE : undefined, sleeves: SKIN, arms, pressed: true, on: rule }, // prettier-ignore
+      0,
+      // No two rows of heads are as high.
+      1.5 + 0.06 * ((dice >> 9) & 3),
+    );
+    if (wields)
+      overhead(relief!, head, 0.55, arms === 'left' ? -1 : 1, FLUTTERS[(flutter + (dice >> 2)) & 3]!, CLOTH, rule | On.lit); // prettier-ignore
+    else if (holds) {
+      const at = (lick + dice) & 3;
+      overhead(relief!, head, 0.1, 1, FLAMES[at]!, at & 1 ? 0xffb63c : 0xffe48a, rule | On.lit);
+    } else if (((dice >> 5) & 63) === 7 && near > ARMS) {
+      const child = { coat: clothes[(dice >> 11) & 15]!, hair: hairs, slim: true, on: rule };
+      figure(relief!, child, 1.3, 0.9);
+    }
+    return inStage(relief!.col + head.across, relief!.row + head.down);
+  };
+  const inStage = (col: number, row: number) =>
+    col < 0 || row < 0 || col >= cols || row >= rows ? -1 : row * cols + col;
   const mark = (i: number, glyph: string, ink: Ink, rule: number) => {
     const m = i * 4;
     marks[m] = ink >> 16;
@@ -525,13 +591,16 @@ function painter(
         r = top + row + Math.round((walks * SINES[angle]!) / tall);
 
       let who: number,
-        part = Part.head;
+        part = Part.head,
+        /** Which of those of their run they are. */
+        whose = 0;
       if (busts) {
         const along = c + (hash(r, 77) & 7);
         const run = along >> 3;
         const kind = hash(run, r) & 7;
         part = PARTS[kind]![along & 7]!;
-        who = hash(run * 8 + WHOSE[kind]![along & 7]!, r);
+        whose = WHOSE[kind]![along & 7]!;
+        who = hash(run * 8 + whose, r);
       } else who = hash(c, r);
       // From far up one is a character, like any of them.
       const over =
@@ -568,6 +637,24 @@ function painter(
         ((dice >> 3) & 0xff) / 256 <
           (flame < 0.5 && several > 1 ? 1 - (1 - flame * lit) ** several : flame * lit);
 
+      if (relief) {
+        const { dc, dr } = relief.stand(col, row).look(REACH);
+        // Right below the eye they are as on a flat map.
+        if (dc || dr) {
+          if (part !== Part.head) continue;
+          // Somebody and the shoulders under their head take two rows: they stand like bricks.
+          const sideways = 1.4 * Math.abs(dr) < Math.abs(dc);
+          if (busts ? !sideways && (whose + r) & 1 : (c + r) & 1) continue;
+          const dims = lit * 0.18 * (1 - flame);
+          const lies = rise({ dice, near, wields, holds, carries, own, rule: grain, toX, toY, shirt: dims ? mix(shirt, 0, dims) : shirt }); // prettier-ignore
+          theirs[i] = 1;
+          drawn++;
+          if (lies >= 0 && lit && flame)
+            for (const beside of [-1, 0, 1])
+              if (theirs[lies + beside] !== undefined) warmed((lies + beside) * 4, lit * (0.1 + 0.42 * flame)); // prettier-ignore
+          continue;
+        }
+      }
       let glyph: string,
         ink: Ink,
         rule: number = grain;

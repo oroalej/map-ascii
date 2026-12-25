@@ -3,6 +3,7 @@
  * white handkerchiefs. The light on the river is theirs, and of those in the boats.
  */
 import { ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import type { FestiveStand } from '../stand';
 import type { FestiveWeather } from '../weather';
 import type { Course } from './course';
 import { FLAME, floating, isHigh, WARM, WHITE } from './glim';
@@ -87,9 +88,21 @@ export function candles(
         const ahead = (stage.dice(own, 104) - 0.5) * each * 0.7;
         // They flicker by their color alone: a character that changes takes a moment to come up.
         const flick = stage.dice(own, stage.beat(3, own * 0.37) & 255);
-        stage.mark(x - sin * off + cos * ahead, y + cos * off + sin * ahead, '*', mix(0xffa83c, FLAME, flick), on); // prettier-ignore
+        const [px, py] = [x - sin * off + cos * ahead, y + cos * off + sin * ahead];
+        const ink = mix(0xffa83c, FLAME, flick);
+        if (stage.stand) holder(stage.stand, px, py, ink, own, on);
+        else stage.mark(px, py, '*', ink, on);
       }
     }
+}
+
+/** Whoever holds one, or waves: white and yellow, as most there. */
+const SHIRTS: readonly Ink[] = [0xe8e2d6, 0xd9b83c, 0xcfd4dc, 0xb0a898];
+const someone = (own: number) => ({ coat: mix(SHIRTS[own & 3]!, 0, 0.3), hair: 0x7a5c4c, on: On.land }); // prettier-ignore
+/** On a map that leans it burns before the chest of somebody who stands there. */
+function holder(stand: FestiveStand, x: number, y: number, ink: Ink, own: number, on: number) {
+  const head = stand.figure(stand.relief.at(x, y), someone(own));
+  stand.relief.put(head.across + (head.x ? 0 : 1), head.down + (head.x ? 1 : 0), 1.7, '*', ink, on);
 }
 
 /** How far from the barge they wave as it comes by, m, and how far once it was greeted. */
@@ -118,7 +131,13 @@ export function kerchiefs(
         const swing = Math.sin(stage.time * 5 + own * 2.4);
         const off = side * (half + 1.2 + 2.6 * stage.dice(own, 105));
         const [px, py] = [x - Math.sin(angle) * off, y + Math.cos(angle) * off];
-        stage.mark(px + swing * Math.max(0.35, stage.wide * 0.5), py, swing > 0 ? '~' : 'v', CLOTH, On.water | On.land | On.lit); // prettier-ignore
+        const [glyph, on] = [swing > 0 ? '~' : 'v', On.water | On.land | On.lit];
+        const { stand } = stage;
+        if (stand) {
+          const arms = swing > 0 ? 'right' : 'left';
+          const head = stand.figure(stand.relief.at(px, py), { ...someone(own), arms });
+          stand.overhead(stand.relief, head, 0.6, swing > 0 ? 1 : -1, glyph, CLOTH, on);
+        } else stage.mark(px + swing * Math.max(0.35, stage.wide * 0.5), py, glyph, CLOTH, on);
       }
     }
   }

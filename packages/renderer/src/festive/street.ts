@@ -244,15 +244,19 @@ export function street(): Festivity {
         if (hit) {
           sets.push({ at: hit.at, from: time, does: 'kerchief', ...CHEER, reach: 80 });
           throws.push({ at: hit.at, from: time, own: ++own });
+          // Where it stands up they are farther up and down the street, so no bubble is in front of it.
+          const [cos, sin] = [Math.cos(hit.angle), Math.sin(hit.angle)];
+          const off = (along: number, east: number, south: number) =>
+            frame.stands ? { east: along * cos, south: along * sin } : { east, south };
           voices.answer(hit.at, time, [
-            { says: { topic: 'procession' }, south: -6 },
-            { says: { mood: 'moved' }, after: 0.7, east: -9, south: 5 },
-            { says: { topic: 'procession' }, after: 1.4, east: 10, south: 8 },
+            { says: { topic: 'procession' }, ...off(14, 0, -6) },
+            { says: { mood: 'moved' }, after: 0.7, ...off(-14, -9, 5) },
+            { says: { topic: 'procession' }, after: 1.4, ...off(21, 10, 8) },
           ]);
           return 'street-viva';
         }
       }
-      if (click.crowd || click.agent?.event) {
+      if (click.crowd || click.stands || click.agent?.event) {
         const lights = route.kind === 'mass' && night > DUSK;
         set(lights ? 'candle' : 'kerchief');
         voices.answer(at, time, [

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Festive, FESTIVE } from './festive';
 import { BUBBLES, type BubbleTopic } from './festive/bubbles';
 import { eventOf, frameOf, place, seasonOf, viewOf } from './festive/stage.test-utils';
-import type { FestiveTapKind, Festivity } from './festive/types';
+import type { FestiveClick, FestiveTapKind, Festivity } from './festive/types';
 import type { VisibleAgent } from './life/simulate';
 
 function part(over: Partial<Festivity> = {}) {
@@ -128,4 +128,61 @@ it('draws anew what a click or another hour changes while its clock stands still
   expect([compose(), compose()]).toEqual([true, false]);
   festive.update(frameOf({ minutes: 22 * 60 }));
   expect(compose()).toBe(true);
+});
+
+describe('on a map that leans', () => {
+  const lean = { middle: [50, 90], each: 0.006 } as const;
+  /** Somebody at one place, who stands up once that is loaded. */
+  const at = place(50.5, 21);
+  const taps: FestiveClick[] = [];
+  const someone = () =>
+    part({
+      draw: (stage) => void stage.stand?.relief.at(...stage.spot([...at])).dot(6, '@', 0xffffff),
+      tap: (click) => (taps.push(click), candle),
+      bubbles: () => [
+        { id: 'a', at, mood: 'pray' },
+        { id: 'b', at, mood: 'pray', high: 9 },
+      ],
+    });
+
+  it('loads what stands up only where it leans, and up close', async () => {
+    const festive = new Festive([someone().make]);
+    festive.update(frameOf());
+    festive.compose(viewOf());
+    festive.compose({ ...viewOf(100, 50, 2, 4), tilt: lean });
+    expect(festive.fetched).toBeUndefined();
+    expect(festive.bubbles(undefined).some((bubble) => 'high' in bubble)).toBe(false);
+    festive.compose({ ...viewOf(), tilt: lean });
+    await festive.fetched;
+    expect(festive.compose({ ...viewOf(), tilt: lean })).toBe(true);
+    festive.update(frameOf());
+    const [one, other] = festive.bubbles(undefined);
+    expect(one!.high).toBeGreaterThan(1.5);
+    expect(other!.high).toBe(9);
+    // Back on a flat map nobody is told how high they are.
+    festive.compose(viewOf());
+    festive.update(frameOf());
+    expect(festive.bubbles(undefined).some((bubble) => 'high' in bubble)).toBe(false);
+  });
+
+  it('gives a click on somebody to the place where they stand', async () => {
+    const festive = new Festive([someone().make]);
+    const view = { ...viewOf(), tilt: lean };
+    festive.update(frameOf());
+    festive.compose(view);
+    await festive.fetched;
+    festive.compose(view);
+    // They are seen some characters farther up.
+    const [, south] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((row) => place(50.5, row * 2 + 1)).flatMap((to) => {
+      taps.length = 0;
+      festive.tap({ at: to, ground: 'grass' });
+      return taps[0]!.stands ? [taps[0]!.at] : [];
+    })[0]!; // prettier-ignore
+    expect(south).toBeCloseTo(at[1], 5);
+    taps.length = 0;
+    // What a roof or a crown hides is not clicked, and beside them is the ground.
+    festive.tap({ at: place(20, 5), ground: 'grass' });
+    festive.tap({ at: place(50.5, 9), ground: 'building' });
+    expect(taps.every(({ stands }) => !stands)).toBe(true);
+  });
 });

@@ -4,6 +4,7 @@ import { ProcessionGlyph } from '../../life/procession-glyphs';
 import { clamp, ease, mix, On, type Ink } from '../../scenes/stage';
 import type { WindNow } from '../../life/wind';
 import { DRY, type FestiveWeather } from '../weather';
+import { TEMPO } from './ranks';
 import type { Track } from './track';
 
 const BLUE: Ink = 0x3a6cf0,
@@ -11,7 +12,7 @@ const BLUE: Ink = 0x3a6cf0,
   WHITE: Ink = 0xffffff,
   GOLD: Ink = 0xffd23f;
 /** The national colors go first, then those of who marches. */
-const FLAGS: readonly (readonly Ink[])[] = [
+export const FLAGS: readonly (readonly Ink[])[] = [
   [WHITE, BLUE, RED],
   [GOLD, WHITE, GOLD],
   [BLUE, WHITE, BLUE],
@@ -26,7 +27,7 @@ const LONG = 4.4,
 /** A salute of the colors: they dip, stay down and rise again, s. */
 export const DIP = { down: 0.7, stays: 1.6, up: 1, lasts: 3.6 } as const;
 /** How far they are down, 0-1. */
-const dipped = (age: number | undefined) =>
+export const dipped = (age: number | undefined) =>
   age === undefined ? 0 : ease(0, DIP.down, age) * (1 - ease(0, DIP.up, age - DIP.down - DIP.stays)); // prettier-ignore
 
 /** Whoever carries the flags, `head` m along; `age`: how long ago they were told to dip them, s. */
@@ -53,9 +54,14 @@ export function guard(
     seen = true;
     const { x, y, angle } = at;
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const { stand } = stage;
     // It streams back over their shoulder, as far to the side as the wind takes it.
     const [wx, wy] = wind.dir;
     const flies = Math.atan2(-sin + pulls * wind.strength * wy, -cos + pulls * wind.strength * wx);
+    if (stand) {
+      stand.colors(stand.relief, at, { way: flies, inks: FLAGS[n % FLAGS.length]!, own: n, down, hangs, gale }); // prettier-ignore
+      return;
+    }
     // Dipped, the pole points ahead and the cloth hangs from it, before whoever carries it.
     const top = Math.max(stage.wide * Math.abs(cos), stage.tall * Math.abs(sin)) - DIPS * down;
     if (down > 0.3) stage.line([x, y], [x + cos * DIPS * down, y + sin * DIPS * down], GOLD, { on: On.land }); // prettier-ignore
@@ -110,6 +116,16 @@ export function banner(
   const shines = age === undefined ? -9 : (length + 6) * (1 - Math.abs(1 - (2 * age) / DIP.lasts)) - 3; // prettier-ignore
   const runs = gale > 0.5 ? 6.5 : cover > 0.5 ? 1.8 : 3.4;
   let seen = false;
+  const { stand } = stage;
+  /** Those who hold it stand, and it is as high as their hands. */
+  const put = (i: number, k: number, glyph: string, ink: Ink, wave: number) => {
+    if (!stand) return track.put(i, k, glyph, ink);
+    const { relief } = stand;
+    relief.stand(...track.cell(i, k));
+    if (glyph !== '@') return relief.sheet(1.2 + 0.2 * wave, glyph, ink, On.land);
+    track.put(i, k, ' ', 0);
+    stand.figure(relief, { coat: 0xdfe6f2, legs: 0x5a6880, hair: ink, step: (i + stage.beat(TEMPO)) & 1 ? 1 : 2, on: On.land }); // prettier-ignore
+  };
   for (let i = first; i > last; i--) {
     if (!track.sees(i, 12)) continue;
     seen = true;
@@ -120,7 +136,7 @@ export function banner(
       const v = count > 1 ? (2 * (flip ? count - 1 - k : k)) / (count - 1) - 1 : 0;
       // Whoever holds it sees where to go over its edge.
       if (count > 3 && Math.abs(v) === 1 && (first - i) % 2 === 0) {
-        track.put(i, from + k, '@', WHITE);
+        put(i, from + k, '@', WHITE, 0);
         continue;
       }
       const wave = Math.sin(u * 0.85 - stage.time * runs + v * 0.8) * (1 + lift + 0.4 * gale); // prettier-ignore
@@ -132,10 +148,10 @@ export function banner(
       // Rain gathers in the middle of it, where it hangs lowest.
       const pool = cover * (1 - gale) > ((u / length - 0.5) / 0.3) ** 2 + (v / 0.6) ** 2;
       if (pool && !lit) {
-        track.put(i, from + k, wave > 0.2 ? '~' : '=', mix(ink, 0x9cc8e4, 0.45));
+        put(i, from + k, wave > 0.2 ? '~' : '=', mix(ink, 0x9cc8e4, 0.45), wave);
         continue;
       }
-      track.put(i, from + k, lit ? '*' : glyph, mix(ink, lit || wave > 0 ? WHITE : 0, lit ? 0.75 : clamp(0.3 * Math.abs(wave), 0, 0.6))); // prettier-ignore
+      put(i, from + k, lit ? '*' : glyph, mix(ink, lit || wave > 0 ? WHITE : 0, lit ? 0.75 : clamp(0.3 * Math.abs(wave), 0, 0.6)), wave); // prettier-ignore
     }
   }
   return seen;

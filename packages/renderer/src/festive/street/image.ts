@@ -30,7 +30,7 @@ const PETALS = ['*', '%', '*', '&'];
 
 /** What one sees of it `u` m ahead of its middle and `v` m to the right: a character and its color. */
 function look(of: Holy, u: number, v: number, twinkles: number, sunny: number) {
-  const { heart, flowers } = LOOKS[of];
+  const { heart } = LOOKS[of];
   const [long, broad] = [PLATFORM.long / 2, PLATFORM.broad / 2];
   const [a, b] = [Math.abs(u), Math.abs(v)];
   // The dark of its skirts right round it.
@@ -51,11 +51,17 @@ function look(of: Holy, u: number, v: number, twinkles: number, sunny: number) {
       return ['O', sunny < -0.4 ? mix(heart, 0, 0.4) : heart] as const;
     }
   }
-  // Rings of flowers, in a gilded edge.
-  if (a > long - 0.36 || b > broad - 0.3) return ['#', twinkles > 0.9 ? WHITE : GOLD] as const;
+  return petalsAt(of, u, v, twinkles);
+}
+/** Rings of flowers, in a gilded edge. */
+export function petalsAt(of: Holy, u: number, v: number, twinkles: number): readonly [string, Ink] {
+  const { flowers } = LOOKS[of];
+  const [long, broad] = [PLATFORM.long / 2, PLATFORM.broad / 2];
+  if (Math.abs(u) > long - 0.36 || Math.abs(v) > broad - 0.3)
+    return ['#', twinkles > 0.9 ? WHITE : GOLD];
   const way = Math.floor((Math.atan2(v / broad, u / long) / Math.PI + 1) * 6);
   const ring = way + (Math.hypot(u / long, v / broad) < 0.8 ? 1 : 0);
-  return [PETALS[ring & 3]!, twinkles > 0.86 ? WHITE : flowers[ring & 3]!] as const;
+  return [PETALS[ring & 3]!, twinkles > 0.86 ? WHITE : flowers[ring & 3]!];
 }
 
 /** Clear plastic over it in the rain, and the water that runs off that. */
@@ -90,6 +96,9 @@ export function image(stage: Stage, of: Holy, x: number, y: number, angle: numbe
         stage.set(col0 + col, row0 + row, glyph, ink, On.land | On.lit);
       }
   });
+  // Set down it is low enough to look into. On its way it towers over all, on the ground it takes up.
+  const { stand } = stage;
+  if (stand && of !== 'statue') stand.andas(stand.relief, of, x, y, angle, cover);
 }
 /**
  * What shows of it through a sheet of clear plastic that is tied down over it: all of it, but paler,

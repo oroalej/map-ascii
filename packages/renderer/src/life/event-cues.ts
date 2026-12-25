@@ -80,6 +80,28 @@ const hash = (text: string, n: number) => {
 const keyOf = (agent: VisibleAgent) =>
   eventActor(agent) ?? (agent.candleSeed !== undefined ? `seed:${agent.candleSeed}` : undefined);
 
+/** An image on its andas counts as an actor, but it is not one of the people; the pagoda carries them. */
+const isImage = ({ glyph, vehicle }: VisibleAgent) =>
+  glyph === ProcessionGlyph.andas || vehicle === 'pagoda';
+const isNear = ({ lng, lat }: VisibleAgent, images: readonly VisibleAgent[]) =>
+  images.some((image) => {
+    const north = (image.lat - lat) * 111_320;
+    const east = (image.lng - lng) * 111_320 * Math.cos((lat * Math.PI) / 180);
+    return Math.hypot(north, east) < EVENT_CUES.clear;
+  });
+
+/** Whoever passes close by an image in the event's `staged` stops chatting and joking; a click still gets its answer. */
+export function hushNearImages(admitted: readonly VisibleAgent[], staged: readonly VisibleAgent[]) {
+  const images = staged.filter(isImage);
+  if (!images.length) return;
+  for (const agent of admitted) {
+    if (agent.event || !(agent.speech || agent.emoji) || agent.emoji?.poke) continue;
+    if (!isNear(agent, images)) continue;
+    delete agent.speech;
+    delete agent.emoji;
+  }
+}
+
 /**
  * Give this frame's event people their cues: in each turn about `share` of them react, a
  * `speech` share of those with one of the event's cheers, the rest with one of its moods.
@@ -93,17 +115,10 @@ export function assignEventCues(
 ) {
   const moods = EVENT_MOODS[occasion];
   const total = moods.reduce((sum, m) => sum + m.weight, 0);
-  // An image on its andas counts as an actor, but it is not one of the people.
-  const images = agents.filter(({ glyph }) => glyph === ProcessionGlyph.andas);
-  const near = ({ lng, lat }: VisibleAgent) =>
-    images.some((image) => {
-      const north = (image.lat - lat) * 111_320;
-      const east = (image.lng - lng) * 111_320 * Math.cos((lat * Math.PI) / 180);
-      return Math.hypot(north, east) < EVENT_CUES.clear;
-    });
+  const images = agents.filter(isImage);
   for (const agent of agents) {
     if (agent.kind !== 'person' || agent.prop || agent.aboard || agent.vehicle) continue;
-    if (images.length && near(agent)) continue;
+    if (isNear(agent, images)) continue;
     const key = keyOf(agent);
     if (key === undefined) continue;
     const offset = (hash(key, 0) % 1000) / 1000;

@@ -22,9 +22,12 @@ export type Done = {
 };
 const shows = (since: number) => since >= 0 && since < SHOWS;
 
+/** So high up is what is said on the barge, m: over its canopy (festive/stand/pagoda.ts). */
+const OVER = 8.8;
+
 /** What is said on a boat of its kind: the crews who tow call out, and others pray or wave. */
 function saidOn({ of, n, at }: Hull, id: string, turn: number): FestiveBubble {
-  if (of === 'barge') return { id, at, topic: 'fluvial', turn };
+  if (of === 'barge') return { id, at, topic: 'fluvial', turn, high: OVER };
   if (of === 'towing') return { id, at, topic: 'paddlers', turn };
   return { id, at, mood: MOODS[(n + turn) % MOODS.length]! };
 }

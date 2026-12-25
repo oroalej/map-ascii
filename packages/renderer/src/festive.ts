@@ -29,6 +29,7 @@ import {
   weathered,
   type FestiveWeather,
 } from './festive/weather';
+import type { FestiveStand } from './festive/stand';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { StreetFixture } from './life/fixtures';
@@ -38,6 +39,9 @@ import { layStage, stageReady, stageView } from './stage-pass';
 
 /** Pictures a second: characters step, so more would only cost. A view that moves gets them all. */
 export const FESTIVE = { rate: 12 } as const;
+
+/** From how large a character on all are flat, m, as whoever moves is (drawings/stand). */
+const LEANS_TO = 1.6;
 
 /** In the order they lie over each other. */
 const PARTS: readonly (() => Festivity)[] = [
@@ -61,10 +65,17 @@ export class Festive {
   private frame: FestiveFrame | undefined;
   private on: readonly Festivity[] = [];
   private drawn = '';
+  /** The characters it was drawn in. */
+  private view: StageView | undefined;
   /** Whether a new picture is due though its clock stands still, as while somebody is looked at closely. */
   private stale = false;
+  /** What gives it height on a map that leans (festive/stand), once somebody has tilted one. */
+  private up: FestiveStand | undefined;
+  private upAsked = false;
   /** Whether its picture lies on the map by now: the shaders for it take a moment. */
   private laid = false;
+  /** For whoever has to wait for that. */
+  fetched: Promise<void> | undefined;
   /** `others`, for as long as it is asked for the same ones: what is drawn of them is kept (drawings/streets.ts). */
   private left:
     { of: readonly StreetFixture[]; by: number[]; others: readonly StreetFixture[] } | undefined;
@@ -83,7 +94,11 @@ export class Festive {
     // While its clock stands still nobody opens an umbrella; far ahead or back they have long done so.
     const dt = told && was ? told.time - was.time : NaN;
     const cover = told && coverAt(dt >= 0 && dt < 5 ? was!.weather : undefined, told.weather, dt);
-    const frame = told && { ...told, weather: { ...told.weather, ...cover! } };
+    const frame = told && {
+      ...told,
+      weather: { ...told.weather, ...cover! },
+      stands: !!this.stage.stand,
+    };
     const what = frame && [frame.event?.route.id, frame.season?.id].join();
     if (what !== this.what) {
       for (const part of this.parts) part.clear?.();
@@ -152,11 +167,33 @@ export class Festive {
     this.stale = false;
     // The map has made its own night already.
     stage.open(view, frame.time);
+    stage.stand = this.standing(view);
     for (const part of this.on) {
       part.draw(stage, frame);
       stage.aloft = false;
     }
+    stage.stand?.relief.lay();
+    this.view = view;
     return true;
+  }
+
+  /** What stands up in a view that leans, and is near enough; fetched for the first of them. */
+  private standing({ tilt, wide }: StageView): Stage['stand'] {
+    if (!tilt || wide >= LEANS_TO) return undefined;
+    if (!this.upAsked) {
+      this.upAsked = true;
+      this.fetched = import('./festive/stand').then(
+        (of) => {
+          this.up = { ...of, relief: new of.Relief() };
+          this.stale = true;
+        },
+        // They are drawn from straight above.
+        () => {},
+      );
+    }
+    const { up, stage } = this;
+    up?.relief.open(stage, tilt);
+    return up;
   }
 
   /** Draws it into the picks, which are bound, over the ground and under whoever moves. */
@@ -174,10 +211,30 @@ export class Festive {
     return laid && !!frame && this.on.some((part) => part.draws?.(agent, frame));
   };
 
+  /** A click on something that stands up is for whatever has its foot there, not for the ground behind. */
+  private stood(click: FestiveClick): FestiveClick {
+    const { view } = this;
+    const { stand } = this.stage;
+    const { agent, placed, ground, lamp, at } = click;
+    if (!stand || !view || agent || placed || lamp) return click;
+    if (ground === 'building' || ground === 'crown') return click;
+    const [col, row] = view.project(...at);
+    const foot = stand.relief.footAt(Math.floor(col), Math.floor(row));
+    if (!foot) return click;
+    // A screen is small enough for places on it to be as far apart as its characters are.
+    const [west, south, east, north] = this.frame!.bounds;
+    const [left, top] = view.project(west, north);
+    const [right, bottom] = view.project(east, south);
+    const lng = at[0] + ((foot[0] + 0.5 - col) / (right - left)) * (east - west);
+    const lat = at[1] - ((foot[1] + 0.5 - row) / (bottom - top)) * (north - south);
+    return { ...click, at: [lng, lat], ground: undefined, stands: true };
+  }
+
   /** The one that answers a click, if any: whatever lies on top comes first. */
-  tap(click: FestiveClick): FestiveTapKind | undefined {
+  tap(clicked: FestiveClick): FestiveTapKind | undefined {
     const { frame } = this;
     if (!frame) return undefined;
+    const click = this.stood(clicked);
     const asked = [...this.on].reverse().sort((a, b) => +!!a.fills - +!!b.fills);
     for (const part of asked) {
       const of = part.tap?.(click, frame);
@@ -205,7 +262,7 @@ export class Festive {
       this.lines = linesByTopic(choices);
     }
     const all = this.on.flatMap((part) => part.bubbles?.(frame) ?? []);
-    return tellBubbles(weathered(all, frame.weather), this.lines, frame.bounds);
+    return tellBubbles(weathered(all, frame.weather), this.lines, frame.bounds, frame.stands);
   }
 
   get seen(): FestiveSeen[] {

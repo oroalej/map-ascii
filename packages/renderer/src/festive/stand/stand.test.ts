@@ -1,0 +1,189 @@
+import type { StreetRoute } from '@atlas/shared';
+import { describe, expect, it } from 'vitest';
+import { formationLayout } from '../../life/formation-layout';
+import { On, Stage } from '../../scenes/stage';
+import { LETTERS } from '../../shaders/ascii';
+import { BATONS, whistleOf, WHISTLES } from '../parade/whistle';
+import { parade } from '../parade';
+import { FLIGHT } from '../parade/band';
+import { barge } from '../river/barge';
+import { frameOf, place, viewOf } from '../stage.test-utils';
+import type { FestiveFrame, Festivity } from '../types';
+import { DRY } from '../weather';
+import * as Stand from '.';
+
+const [COLS, ROWS, WIDE, TALL] = [120, 60, 0.5, 0.85];
+/** The middle of the screen, m, and a lean of about 30%. */
+const MIDDLE = [30, 25.5] as const;
+const lean = { middle: MIDDLE, each: 0.013 };
+
+/** What is on the stage once `draw` has put its characters there, standing or flat. */
+function shown(draw: (stage: Stage) => void, stands = true, time = 10, left = 0) {
+  const stage = new Stage();
+  const view = viewOf(COLS, ROWS, WIDE, TALL);
+  const project = (lng: number, lat: number) => {
+    const [col, row] = view.project(lng, lat);
+    return [col - left, row] as const;
+  };
+  stage.open({ ...view, project, base: [left, 0], tilt: lean }, time);
+  const relief = new Stand.Relief();
+  if (stands) {
+    relief.open(stage, lean);
+    stage.stand = { ...Stand, relief };
+  }
+  draw(stage);
+  relief.stage && relief.lay();
+  const at = (col: number, row: number) => {
+    const mark = stage.marks[(row * COLS + col) * 4 + 3];
+    return mark ? LETTERS[mark - 1]! : ' ';
+  };
+  const rows = Array.from({ length: ROWS }, (_, row) =>
+    Array.from({ length: COLS }, (_, col) => at(col, row)).join(''),
+  );
+  const find = (glyph: string) =>
+    rows.flatMap((line, row) => [...line].flatMap((g, col) => (g === glyph ? [[col, row] as const] : []))); // prettier-ignore
+  return { stage, relief, rows, at, find };
+}
+
+describe('what stands up', () => {
+  it('is seen farther out the higher it is, and its foot is found again', () => {
+    const { relief, at } = shown(({ stand }) => {
+      stand!.relief.stand(60, 10);
+      stand!.relief.dot(0, 'o', 0xffffff);
+      stand!.relief.dot(4, '*', 0xffffff);
+      stand!.relief.stand(100, 30).dot(4, '+', 0xffffff);
+    });
+    expect(at(60, 10)).toBe('o');
+    const up = Array.from({ length: 10 }, (_, row) => row).filter((row) => at(60, row) === '*');
+    expect(up).toHaveLength(1);
+    expect(relief.footAt(60, up[0]!)).toEqual([60, 10]);
+    // To the right of the middle it leans to the right.
+    const across = Array.from({ length: COLS }, (_, col) => col).find((col) => at(col, 30) === '+')!; // prettier-ignore
+    expect(across).toBeGreaterThan(100);
+    expect(relief.footAt(across, 30)).toEqual([100, 30]);
+    expect(relief.footAt(3, 3)).toBeUndefined();
+  });
+
+  it('shows the higher of two in one place, whichever was drawn first', () => {
+    for (const order of [
+      [1, 5],
+      [5, 1],
+    ]) {
+      const { at } = shown(({ stand }) => {
+        for (const high of order) stand!.relief.stand(60, 30).put(0, 0, high, high > 2 ? '*' : 'o', 0xffffff); // prettier-ignore
+      });
+      expect(at(60, 30)).toBe('*');
+    }
+  });
+
+  it('is under what is up in the air over all, and over what lies on the ground', () => {
+    const { at, stage } = shown((stage) => {
+      stage.set(10, 10, '=', 0xffffff, On.land);
+      stage.set(20, 10, 'v', 0xffffff, On.over);
+      stage.stand!.relief.stand(10, 10).put(0, 0, 2, '@', 0xffffff);
+      stage.stand!.relief.stand(20, 10).put(0, 0, 2, '@', 0xffffff);
+    });
+    expect([at(10, 10), at(20, 10)]).toEqual(['@', 'v']);
+    expect(stage.rules[10 * COLS + 10]! & On.stands).toBeTruthy();
+    expect(stage.rules[10 * COLS + 20]! & On.stands).toBeFalsy();
+  });
+
+  it('keeps a dark edge round what is traced', () => {
+    const { at } = shown((stage) => {
+      const { relief } = stage.stand!;
+      for (let col = 0; col < COLS; col++) relief.stand(col, 30).put(0, 0, 1, '#', 0xffffff);
+      relief.stand(60, 30).trace();
+      relief.put(0, 0, 3, '@', 0xffffff);
+      relief.rim();
+    });
+    expect([58, 59, 60, 61, 62].map((col) => at(col, 30)).join('')).toBe('# @ #');
+  });
+});
+
+describe('an image on its way', () => {
+  it('is crowned and has her face to be seen, over the heads of all', () => {
+    const { find, relief } = shown(({ stand }) =>
+      stand!.andas(stand!.relief, 'gold', 30, 10, 0.4, 0),
+    );
+    // Her crown over her face over her mantle.
+    const [[crown, top]] = find('M') as [readonly [number, number]];
+    const face = find('@').find(([col, row]) => col === crown && row === top + 1);
+    expect(face).toBeDefined();
+    const [foot, ground] = relief.footAt(crown, top)!;
+    expect(ground - top).toBeGreaterThanOrEqual(2);
+    expect(Math.abs(foot - 60)).toBeLessThanOrEqual(1);
+    // The dome is over all of it.
+    expect(Math.min(...find('0').map(([, row]) => row))).toBeLessThan(top);
+  });
+
+  it('is a tower on the river: both images are high up on it', () => {
+    const draw = (stage: Stage) =>
+      barge(stage, { x: 30, y: 14, angle: 0.4 }, { glim: 0, wind: 0.3, cheered: -1, weather: DRY });
+    const up = shown(draw),
+      flat = shown(draw, false);
+    expect(up.find('M')).toHaveLength(1);
+    const [[crown, top]] = up.find('M') as [readonly [number, number]];
+    // Her crown is over five meters up.
+    expect(up.relief.footAt(crown, top)![1] - top).toBeGreaterThanOrEqual(4);
+    expect(flat.find('M')).toHaveLength(0);
+  });
+});
+
+describe('a parade that stands up', () => {
+  const LONG = 6000;
+  const route = {
+    ...{ id: 'parade', kind: 'parade', title: { en: 'Parade' }, blocked: [], length_m: LONG },
+    schedule: { duration_min: 180 },
+    route: [place(0, 9), place(LONG, 9)],
+    segments: [{ id: 'way', width_m: 10, clear_m: 10, sidewalk_m: 0, verge_m: { left: 5, right: 5 } }], // prettier-ignore
+    formation: { contingents: 72, ranks: 8, columns: 6, bands: 6, band: 24, color_guard: 8, vehicles: [] }, // prettier-ignore
+  } as unknown as StreetRoute;
+  const layout = formationLayout(route);
+  const head = 5400;
+  const progress = (head - layout.head(0)) / (layout.head(1) - layout.head(0));
+  const [band] = layout.bands;
+  const event = { route, progress, replay: false };
+  /** Its first band from its majorettes on, `time` s into the clock. */
+  const seenAt = (time: number, over: Partial<FestiveFrame> = {}, stands = true) => {
+    const left = Math.round((head - band!.back - 40) / WIDE);
+    const part: Festivity = parade();
+    return shown((stage) => part.draw(stage, frameOf({ time, event, stands, ...over })), stands, time, left); // prettier-ignore
+  };
+  /** When the drum major of that band has whistled for the third time, s. */
+  const whistle = (() => {
+    const { age } = whistleOf(0, band!.index);
+    return 3 * WHISTLES - age;
+  })();
+
+  it('has a drum major in a shako at the head of its band', () => {
+    expect(seenAt(whistle + 8).find('H')).toHaveLength(1);
+    expect(seenAt(whistle + 8, {}, false).find('H')).toHaveLength(0);
+  });
+
+  it('throws its batons high after the whistle, and catches them', () => {
+    const highest = (time: number, over?: Partial<FestiveFrame>) => {
+      const { find } = seenAt(time, over);
+      // Those of the majorettes, who are the last forty characters or so of what is before the band.
+      return Math.min(...find('*').flatMap(([col, row]) => (col > 60 && col < 95 ? [row] : [])));
+    };
+    const [before, flying, after] = [-1, BATONS + FLIGHT / 2, BATONS + FLIGHT + 1.5].map((late) =>
+      highest(whistle + late),
+    );
+    expect(flying).toBeLessThan(before! - 2);
+    expect(flying).toBeLessThan(after! - 2);
+    // Nobody throws one in the rain.
+    const weather = { ...DRY, rain: 0.7, cover: 1, wet: 1 };
+    expect(highest(whistle + BATONS + FLIGHT / 2, { weather })).toBeGreaterThan(flying! + 2);
+  });
+
+  it('is heard doing so only where it is seen', () => {
+    const at = (time: number, stands: boolean) => {
+      const [west, south, east, north] = [...place(head - 100, 60), ...place(head, 0)] as const;
+      const bounds = [west, south, east, north] as FestiveFrame['bounds'];
+      return parade().sounds!(frameOf({ time, event, stands, bounds })).flatMap(({ of, id }) => (id! % 128 === band!.index ? [of] : [])); // prettier-ignore
+    };
+    expect(at(whistle + BATONS + 0.1, true)).toContain('parade-batons');
+    expect(at(whistle + 0.1, true)).not.toContain('parade-batons');
+    expect(at(whistle + BATONS + 0.1, false)).not.toContain('parade-batons');
+  });
+});

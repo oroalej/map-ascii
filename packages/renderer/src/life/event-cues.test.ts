@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { assignEventCues, EVENT_CUES, EVENT_MOODS, eventCheers } from './event-cues';
+import {
+  assignEventCues,
+  EVENT_CUES,
+  EVENT_MOODS,
+  eventCheers,
+  hushNearImages,
+} from './event-cues';
 import { identifyEventActor } from './event-actors';
 import { ProcessionGlyph } from './procession-glyphs';
 import type { VisibleAgent } from './simulate';
@@ -124,4 +130,27 @@ it('keeps those round an image silent, so that no bubble covers it', () => {
   const reacts = crowd.filter(({ speech, emoji }) => speech ?? emoji);
   expect(reacts.length).toBeGreaterThan(0);
   expect(reacts.every(({ lat }) => lat === 0.001)).toBe(true);
+});
+
+it('lets nobody chat or joke who passes close by an image, unless they were clicked', () => {
+  const image = identifyEventActor<VisibleAgent>(
+    { kind: 'person', lng: 0, lat: 0, flap: 0, glyph: ProcessionGlyph.andas, event: true },
+    'image',
+  );
+  const walker = (lat: number, over: Partial<VisibleAgent> = {}): VisibleAgent => ({
+    ...{ kind: 'person', lng: 0, lat, flap: 0 },
+    emoji: { id: 'w', subject: 'person', mood: 'laugh' },
+    speech: { id: 'w', exchangeId: 'joke', line: 0 },
+    ...over,
+  });
+  const poked = { id: 'p', subject: 'person', mood: 'laugh', poke: true } as const;
+  const [near, far, clicked] = [
+    walker(0.00005),
+    walker(0.001),
+    walker(0.00005, { emoji: poked, speech: undefined }),
+  ];
+  hushNearImages([image, near, far, clicked], [image]);
+  expect([near.speech, near.emoji]).toEqual([undefined, undefined]);
+  expect(far.speech && far.emoji).toBeDefined();
+  expect(clicked.emoji).toBe(poked);
 });

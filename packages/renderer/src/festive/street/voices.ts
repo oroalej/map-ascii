@@ -9,8 +9,9 @@ const SHOWS = 3.6,
   EVERY = 8;
 /** What a bubble above somebody covers, to either side of them and up from them, px: not what all came to see. */
 const COVERS = { aside: 100, up: 62 } as const;
-/** How far what they came to see reaches, m. */
-const SIGHT = 3;
+/** How far what they came to see reaches, m, and where it is seen that stands up on a map that leans. */
+const SIGHT = 3,
+  LEANS = 11;
 const TRIES = 8;
 /** Those the visitor's last clicks were answered with. */
 const KEPT = 6;
@@ -64,7 +65,7 @@ export class Voices {
 
   /** One of those on the screen, whom the river's and the parade's own parts speak for elsewhere. */
   private somebody(
-    { event, crowd, night, zoom }: FestiveFrame,
+    { event, crowd, night, zoom, stands }: FestiveFrame,
     which: number,
     sights: readonly LngLat[],
   ): Said | undefined {
@@ -72,12 +73,13 @@ export class Voices {
     const cells = crowd?.cells;
     if ((kind !== 'procession' && kind !== 'mass') || !cells?.length) return undefined;
     const px = 78_000 / 2 ** zoom;
+    const reach = stands ? LEANS : SIGHT;
     const free = (at: LngLat) => {
       const to = localMetricProjection([at[0], at[1]]);
       return sights.every((sight) => {
         const [east, north] = to.to([sight[0], sight[1]]);
-        const [aside, up] = [COVERS.aside * px + SIGHT, COVERS.up * px + SIGHT];
-        return Math.abs(east) > aside || north < -SIGHT || north > up;
+        const [aside, up] = [COVERS.aside * px + reach, COVERS.up * px + reach];
+        return Math.abs(east) > aside || north < -reach || north > up;
       });
     };
     let at: LngLat | undefined;
