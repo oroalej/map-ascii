@@ -64,7 +64,7 @@ export type DogVoice = {
 
 type At = { lng: number; lat: number };
 type Dog = { life: TileLife; dog: Mover };
-/** What it needs of the simulation (`life/world/barking.ts`). */
+/** What it needs of the simulation (`life/world/noise.ts`). */
 export type BarkingWorld = {
   /** The free dog nearest to a place, no farther than so many m, but none of `not`. */
   dogNear(at: At, reach: number, not: ReadonlySet<Mover>): Dog | undefined;
@@ -90,6 +90,7 @@ export class Barking {
   private runners: Runner[] = [];
   private readonly said = new Set<Mover>();
   private next: number | undefined;
+  private dark = false;
   private roused = -Infinity;
   private looked = -Infinity;
   private began = -Infinity;
@@ -112,6 +113,7 @@ export class Barking {
   ) {
     if (this.last.length) this.last = this.last.filter(({ at }) => clock - at < TOLD);
     const wet = rain > BARKING.rain;
+    this.dark = dark;
     if (!dark || wet) this.next = undefined;
     else if (!this.runners.length && middle) {
       this.next ??= clock + this.within(BARKING.first);
@@ -121,14 +123,17 @@ export class Barking {
         this.start(world.off(middle, Math.cos(turn) * far, Math.sin(turn) * far), clock);
       }
     }
-    if (wet) this.runners = [];
     if (this.runners.length) this.goOn(world, clock);
-    this.howls(world, clock);
+    // From high up nobody is there to be heard.
+    if (middle) this.howls(world, clock);
   }
 
-  /** Something woke the dogs there: a bang, or the visitor. By day nobody goes on with it. */
+  /**
+   * Something woke the dogs there: a bang, or the visitor. By day nobody goes on with it. In the rain
+   * they do, though no dog there begins by itself.
+   */
   rouse(at: At, clock: number, after: number) {
-    if (this.next === undefined || this.runners.length || clock - this.roused < ROUSED) return;
+    if (!this.dark || this.runners.length || clock - this.roused < ROUSED) return;
     this.roused = clock;
     this.start(at, clock + after);
   }
@@ -232,5 +237,6 @@ export class Barking {
     this.runners = [];
     this.waiting = [];
     this.next = undefined;
+    this.dark = false;
   }
 }

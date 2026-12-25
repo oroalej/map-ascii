@@ -361,8 +361,9 @@ export function startSoundscape(
     for (const agent of s.agents) {
       const sound = moodSound(agent);
       // A train's horn is heard where it is blown (trains.ts), and so are dogs at night (dogs.ts).
-      if (!sound || !agent.emoji || agent.kind === 'train' || toldOf(s, agent)) continue;
+      if (!sound || !agent.emoji || agent.kind === 'train') continue;
       showing.add(agent.emoji.id);
+      if (toldOf(s, agent)) continue;
       if (moods.has(agent.emoji.id) || played >= MOODS_A_TICK) continue;
       if (agent.inspectionId !== undefined && answered.has(agent.inspectionId)) continue;
       const near = closeness(hearFrom(s, agent), carryOf(sound.name));
@@ -489,8 +490,8 @@ export function startSoundscape(
     trains.step(s, now, TICK_MS).forEach(cry);
     dogs.step(s, now, TICK_MS).forEach(cry);
     const { bars, ended } = alarms.step(s, now / 1000, TICK_MS / 1000, answered);
-    // Whoever turns one off ends it in the middle of a bar.
-    for (const id of ended) player.answerOf(id);
+    // It ends in the middle of a bar; the visitor's click has ended it by then, with a chirp.
+    for (const id of ended) if (!answered.has(id)) player.answerOf(id);
     for (const { name, level, delay, rate, who, whose } of bars)
       player.play(name, level, delay, rate, who, undefined, player.answerOf(whose, true));
     for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {

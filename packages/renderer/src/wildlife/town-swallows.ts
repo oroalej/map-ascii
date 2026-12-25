@@ -187,8 +187,9 @@ export class TownSwallows implements Troop {
   private clock = -Infinity;
   private minutes: number | undefined;
   private serial = 0;
-  private known:
-    { fixtures: WildScene['fixtures']; town: Town; seats: readonly Seat[] } | undefined;
+  /** The seats on the wires round each town, for the fixtures they were found among. */
+  private readonly known = new Map<number, readonly Seat[]>();
+  private among: WildScene['fixtures'] | undefined;
   private scares: Scare[] = [];
   private poked: LngLat | undefined;
   private calm = -Infinity;
@@ -308,14 +309,16 @@ export class TownSwallows implements Troop {
   private seats(scene: WildScene, town: Town, sits: number): Seat[] {
     const { fixtures, bounds, wide, crowd, swallows = 0 } = scene;
     if (!sits) return [];
-    if (this.known?.fixtures !== fixtures || this.known.town !== town)
-      this.known = { fixtures, town, seats: seatsOn(fixtures, town) };
+    if (this.among !== fixtures) this.known.clear();
+    this.among = fixtures;
+    let all = this.known.get(town.seed);
+    if (!all) this.known.set(town.seed, (all = seatsOn(fixtures, town)));
     const [west, north] = metersIn(town, [bounds[0], bounds[3]]);
     const [east, south] = metersIn(town, [bounds[2], bounds[1]]);
     const share = TOWN_SWALLOWS.full * sits * swallows * (0.4 + 0.6 * crowd);
     const every = everyOf(wide);
     const taken: Seat[] = [];
-    for (const seat of this.known.seats) {
+    for (const seat of all) {
       if (seat.rank > share || taken.length === TOWN_SWALLOWS.most) break;
       if (seat.along % every) continue;
       const { x, y } = seat;
@@ -393,7 +396,7 @@ export class TownSwallows implements Troop {
         const mine = t - ribbon.long * ((i + own(1)) / ribbon.birds);
         if (mine < 0) continue;
         const down = mine - arrives - between(stays, own(2));
-        const key = id * 64 + i;
+        const key = 64 * (id % 1e6) + i + 1e8 * (town.seed % 1e4);
         if (down > drops) {
           this.goals.delete(key);
           continue;

@@ -1,8 +1,8 @@
 /**
- * The alarms of parked cars that go on and on (life/car-alarms.ts, and those a flood drowns): as long as
- * a car's lamps blink it wails, each in its own way and pitch, over the others.
+ * The alarms of parked cars that go on and on (life/car-alarms.ts): as long as one's goes it
+ * wails, each in its own way and pitch, over the others.
  */
-import type { SoundingAgent, Surroundings } from '@atlas/renderer';
+import type { Surroundings } from '@atlas/renderer';
 import { carryOf } from './carry';
 import { SHOT_GAIN } from './mix';
 import { ALARM_BARS } from './takes';
@@ -12,9 +12,6 @@ import { trait, type Cry } from './wild';
 /** So many of the nearest are heard. */
 const MOST = 3;
 const FAINT = 0.004;
-
-const rings = ({ kind, parked, lamps, beacon }: SoundingAgent) =>
-  kind === 'vehicle' && !!parked && lamps?.kind === 'hazard' && !beacon;
 
 export class Alarms {
   /** When the next bar of each is due, s. */
@@ -28,7 +25,7 @@ export class Alarms {
     const near = s.past
       ? []
       : s.agents
-          .filter((agent) => rings(agent) && agent.inspectionId !== undefined)
+          .filter(({ wails, inspectionId }) => wails && inspectionId !== undefined)
           .map((agent) => {
             const from = hearFrom(s, agent);
             return { id: agent.inspectionId!, from, near: closeness(from, carryOf('carAlarm')) };

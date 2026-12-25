@@ -23,7 +23,6 @@ export const NOISES = {
 const HEAVY = new Set<VisibleAgent['vehicle']>(['bus', 'truck', 'firetruck', 'garbagetruck']);
 
 export type Sounding = {
-  clock: number;
   bounds: LngLatBounds;
   /** The strike whose thunder can be heard now, if any (`rollingIn`). */
   strike?: Strike | undefined;

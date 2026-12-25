@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 import { BARKING, Barking, HOWLING, type BarkingWorld, type DogVoice } from './barking';
+import { tileToLngLat } from '../raster/tile-space';
 import type { Mover, TileLife } from './simulate';
+import type { LifeWorld } from './world/life-world';
+import { barkingWorld } from './world/noise';
 
 const M = 1e-5;
 const middle = { lng: 0, lat: 0 };
@@ -62,6 +65,24 @@ it('is begun by a bang at night, but not again and again', () => {
   dogs.rouse(middle, 2, 1);
   const [first] = listen(dogs, world, 3, night, 2);
   expect(first!.at).toBeCloseTo(3, 0);
+  // A storm's thunder has them bark in its rain too.
+  const wet = new Barking();
+  const rain = { ...night, rain: 1 };
+  expect(listen(wet, world, 1, rain)).toEqual([]);
+  wet.rouse(middle, 1, 1);
+  expect(listen(wet, world, 5, rain, 1).length).toBeGreaterThan(1);
+});
+
+it('finds the houses of whichever tile a yard is in', () => {
+  const house = { obstacles: [4000, 4000], obstacleStarts: [0, 1], obstacleClosed: [1] };
+  const lives = [8192, 8193].map((x) => ({ tile: { z: 14, x, y: 8191 }, perMeter: 3, geo: house }));
+  const world = { tiles: new Map(lives.map((one, i) => [`${i}`, one])), owns: () => true };
+  const yards = barkingWorld(world as unknown as LifeWorld);
+  for (const { tile } of lives) {
+    const [lng, lat] = tileToLngLat(tile, { x: 4010, y: 4010 });
+    const [x, y] = tileToLngLat(tile, { x: 4000, y: 4000 });
+    expect(yards.houseNear({ lng, lat }, 30)).toEqual({ lng: x, lat: y });
+  }
 });
 
 it('is taken up by a dog in the street, each only once in a round', () => {

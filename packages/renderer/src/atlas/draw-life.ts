@@ -9,6 +9,7 @@ import { CandleFlare } from '../life/candle-flare';
 import { CarnivalBoosts, carnivalKey } from '../life/carnival-boost';
 import { EMPTY_FOLKLORE } from '../life/folklore-config';
 import { kiteDay } from '../life/kite-day';
+import { doused } from '../life/lamps';
 import { isHere, rollingIn } from '../life/lightning';
 import { RUNOFF } from '../life/runoff';
 import type { VisibleAgent } from '../life/simulate';
@@ -31,7 +32,7 @@ import { type AtlasState, lifeActive } from './state';
 import { flooding, stormsHere, waterInReach } from './storm';
 import { inPast } from './timeline';
 import { cssSize, lifeCell, view, viewBounds } from './view';
-import { currentRain, rainOnLife, thundering, worldWind } from './weather';
+import { currentRain, rainOnLife, strikesNow, thundering, worldWind } from './weather';
 import { watered, withWildlife } from './wild';
 import { daysOn } from './year';
 
@@ -224,7 +225,8 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
       people.lifePause.accept();
       clicks.taps.accepted(tapBatch);
       people.heard = [];
-      if (people.noises.length) people.noises = [];
+      // Nor does anybody hear anything in one.
+      if (stepDelta > 0 && people.noises.length) people.noises = [];
     }
     easeLife(atlas);
     people.drawnLife = posed(atlas).view;
@@ -308,6 +310,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
     holds.hand?.answer(latest?.hold);
     agents = people.drawnLife?.agents ?? [];
     eased = posed(atlas).agents;
+    if (strikesNow(atlas)) eased = doused(eased);
     // Whoever is in the hand is drawn by itself, and leaves no light or shadow behind.
     const inHand = holds.carried?.id;
     const hidden = eased.findIndex(({ inspectionId }) => inspectionId === inHand);

@@ -2,7 +2,8 @@
  * Alarms of parked cars that a close strike of lightning sets off (SPEC.md §4 "Noise"): one after
  * another as the thunder gets to them, each for a time of its own, so that they stop one by one. Their
  * lamps blink no faster than any car's hazard lights (`hazard`), and only once the light of the strike is
- * gone, for nothing on the map may brighten more than twice in a second. A click turns one off.
+ * gone, for nothing on the map may brighten more than twice in a second; while the next strike lights
+ * up they stay dark (lamps.ts `doused`). A click turns one off.
  */
 import { heardIn, type Noise } from './noise';
 import { sample } from './random';
@@ -47,6 +48,11 @@ type Ringing = {
 export class CarAlarms {
   private serial = 0;
   private ringing: Ringing[] = [];
+
+  /** Whether any alarm goes, or is about to. */
+  get going(): boolean {
+    return this.ringing.length > 0;
+  }
 
   private within([least, most]: readonly [number, number]): number {
     return least + (most - least) * sample(this.serial++, 0, TAG);

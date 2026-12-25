@@ -151,7 +151,7 @@ export class Startled implements Troop {
     if (!trees || !species || !year || clock < this.rested) return;
     const { to } = localMetricProjection([noise.lng, noise.lat]);
     const dark = sunAltitude < STARTLED.night;
-    const share = STARTLED.trees[dark ? 1 : 0]!;
+    const share = STARTLED.trees[dark ? 1 : 0];
     const busy = new Set(this.flights.map(({ crown }) => crown.seed));
     // Those of the old giants are at home by then, and go up by themselves (roosting.ts).
     if (roosts && sunAltitude < 5) for (const { seed } of giantsOf(trees, species)) busy.add(seed);

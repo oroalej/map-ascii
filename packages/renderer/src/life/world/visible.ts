@@ -164,6 +164,8 @@ export function visible(
       (!agent.consist ||
         (agent.vehicle === 'locomotive' && cue.subject === 'driver' && cue.mood === 'honk')) &&
       (cue.poke ||
+        // A parked car has nobody in it, but may have an alarm.
+        cue.mood === 'alarm' ||
         (!agent.parked && agent.vehicle !== 'carabao' && agent.vehicle !== 'hand-tractor'))
     )
       agent.emoji = cue;
@@ -638,6 +640,7 @@ export function visible(
           paint: p.paint,
           parked: true,
           ...(rings && { lamps: hazard(world.emojiClock - alarm.from) }),
+          ...(rings && alarm.wails && { wails: true }),
           flap: 0,
         };
         if (p.lot && !rings) world.lots.dress(p, agent);

@@ -323,14 +323,19 @@ function barkAt(world: LifeWorld, { at: [lng, lat] }: Pick<LifeTap, 'at'>, reach
 }
 
 /** The dog nearest to a place, no more than so many m off. */
-function dogNear(world: LifeWorld, { lng, lat }: { lng: number; lat: number }, reach: number) {
+export function dogNear(
+  world: LifeWorld,
+  { lng, lat }: { lng: number; lat: number },
+  reach: number,
+  fit = (life: TileLife, dog: Mover) => world.owns(life, dog),
+) {
   let first: { life: TileLife; dog: Mover; far: number } | undefined;
   for (const life of world.tiles.values()) {
     const from = lngLatToTile(life.tile, lng, lat);
     for (const dog of life.movers) {
-      if (dog.kind !== 'dog' || !world.owns(life, dog)) continue;
+      if (dog.kind !== 'dog') continue;
       const far = Math.hypot(dog.x - from.x, dog.y - from.y) / life.perMeter;
-      if (far <= (first?.far ?? reach)) first = { life, dog, far };
+      if (far <= (first?.far ?? reach) && fit(life, dog)) first = { life, dog, far };
     }
   }
   return first;

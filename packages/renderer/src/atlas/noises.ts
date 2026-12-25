@@ -3,6 +3,7 @@ import { rollingIn } from '../life/lightning';
 import type { Noise } from '../life/noise';
 import type { VisibleAgent } from '../life/simulate';
 import type { AtlasState } from './state';
+import { inPast } from './timeline';
 import { groundAt, viewBounds } from './view';
 import { thundering } from './weather';
 
@@ -16,7 +17,6 @@ export const listen = (atlas: AtlasState, agents: readonly VisibleAgent[]): read
   const { width, height } = atlas.canvas;
   const strike = thundering(atlas);
   const heard = wild.wildlife!.listening.hear({
-    clock: people.lifePause.time,
     bounds: viewBounds(atlas),
     strike: rollingIn(strike) === undefined ? undefined : strike,
     shells: fireworks
@@ -36,6 +36,7 @@ export const listen = (atlas: AtlasState, agents: readonly VisibleAgent[]): read
     trains: people.drawnLife?.horns ?? [],
     agents,
   });
-  if (heard.length) people.noises = [...people.noises, ...heard].slice(-MOST);
+  // Nobody in the simulation is there in a past year to hear it.
+  if (heard.length && !inPast(atlas)) people.noises = [...people.noises, ...heard].slice(-MOST);
   return heard;
 };

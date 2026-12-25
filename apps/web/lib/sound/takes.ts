@@ -210,10 +210,10 @@ const TAKES: Partial<Record<SoundName, number>> = {
   skid: 3,
   bump: 3,
 };
-/** The words of a shout make no difference to that. */
 /** How long one bar of a car's alarm lasts, s, by its take (alarms.ts, touch.ts `carAlarm`). */
 export const ALARM_BARS = [1.5, 1.6, 1.4] as const;
 
+/** The words of a shout make no difference to that. */
 export const takesOf = (name: SoundName) => TAKES[name.split(':')[0] as SoundName] ?? 1;
 
 /** Tunes whose takes are parts of one piece, or go well together: the next follows on the beat. */

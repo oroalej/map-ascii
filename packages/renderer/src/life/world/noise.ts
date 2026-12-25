@@ -2,16 +2,17 @@
 import { METERS_PER_DEGREE } from '@atlas/shared';
 import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { BARKING, type BarkingWorld } from '../barking';
+import { inTile } from '../geometry';
 import { CAR_ALARMS, type AlarmWorld } from '../car-alarms';
 import { isUrgent, emergencyParked } from '../emergency';
 import { heardIn, loudAt, type Noise } from '../noise';
 import type { LngLatBounds } from '../procession';
 import { sample } from '../random';
-import { type LifeEnv, type Mover, type Parked, viewIn } from '../tile/actors';
+import { type LifeEnv, type Parked, viewIn } from '../tile/actors';
 import type { Flock } from '../tile/flock-shape';
 import type { TileLife } from '../tile/tile-life';
 import type { LifeWorld } from './life-world';
-import { standsFree, tapPeople } from './taps';
+import { dogNear, standsFree, tapPeople } from './taps';
 
 /** How likely birds that sit near are to go up, and how long they take to make up their minds, s. */
 const FLUSHED = { chance: 1.5, after: 0.5 } as const;
@@ -40,6 +41,7 @@ export function hearNoises(
   cellMeters: number,
   zoom = 19,
 ) {
+  if (!noises.length && !world.carAlarms.going && !world.flushing.length) return;
   const clock = world.emojiClock;
   const alarms = alarmWorld(world, bounds);
   for (const noise of noises) {
@@ -68,7 +70,8 @@ export function hearNoises(
   });
 }
 
-const alarmWorld = (world: LifeWorld, bounds: LngLatBounds | undefined): AlarmWorld => ({
+/** What the alarms need of it; only cars in the view have one. */
+export const alarmWorld = (world: LifeWorld, bounds: LngLatBounds | undefined): AlarmWorld => ({
   cars(noise) {
     const found = [];
     for (const life of world.tiles.values()) {
@@ -83,7 +86,8 @@ const alarmWorld = (world: LifeWorld, bounds: LngLatBounds | undefined): AlarmWo
     }
     return found;
   },
-  ring: (car, from, until) => void (world.alarms ??= new WeakMap()).set(car, { from, until }),
+  ring: (car, from, until) =>
+    void (world.alarms ??= new WeakMap()).set(car, { from, until, wails: true }),
   hush: (car) => void world.alarms?.delete(car),
   says: (life, car) => life.requestEmoji(car, 'driver', 'alarm', world.emojiClock),
   bothers(life, car, reach) {
@@ -104,31 +108,21 @@ export function barkOn(
 ) {
   const middle = bounds &&
     shown && { lng: (bounds[0] + bounds[2]) / 2, lat: (bounds[1] + bounds[3]) / 2 };
-  world.barking.step(barkingWorld(world), world.emojiClock, {
+  world.barking.step(world.yards, world.emojiClock, {
     middle: middle || undefined,
     dark: (env?.sunAltitude ?? 90) < BARKING.dark,
     rain: env?.rain ?? world.lastRain,
   });
 }
 
-const barkingWorld = (world: LifeWorld): BarkingWorld => ({
-  dogNear(at, reach, not) {
-    let best: { life: TileLife; dog: Mover } | undefined;
-    for (const life of world.tiles.values()) {
-      const from = lngLatToTile(life.tile, at.lng, at.lat);
-      for (const dog of life.movers) {
-        if (dog.kind !== 'dog' || not.has(dog)) continue;
-        const far = Math.hypot(dog.x - from.x, dog.y - from.y) / life.perMeter;
-        if (far >= reach || !standsFree(world, life, dog)) continue;
-        [best, reach] = [{ life, dog }, far];
-      }
-    }
-    return best;
-  },
+/** What the barking needs of the simulation. */
+export const barkingWorld = (world: LifeWorld): BarkingWorld => ({
+  dogNear: (at, reach, not) =>
+    dogNear(world, at, reach, (life, dog) => !not.has(dog) && standsFree(world, life, dog)),
   houseNear(at, reach) {
     for (const life of world.tiles.values()) {
       const from = lngLatToTile(life.tile, at.lng, at.lat);
-      if (!world.owns(life, from)) continue;
+      if (!inTile(from) || !world.owns(life, from)) continue;
       const { obstacles, obstacleStarts, obstacleClosed } = life.geo;
       let nearest = reach * life.perMeter,
         found: { x: number; y: number } | undefined;
@@ -138,11 +132,11 @@ const barkingWorld = (world: LifeWorld): BarkingWorld => ({
         const far = Math.hypot(x - from.x, y - from.y);
         if (far < nearest) [nearest, found] = [far, { x, y }];
       });
-      if (!found) return;
+      if (!found) return undefined;
       const [lng, lat] = tileToLngLat(life.tile, found);
       return { lng, lat };
     }
-    return;
+    return undefined;
   },
   off: ({ lng, lat }, east, north) => ({
     lng: lng + east / (METERS_PER_DEGREE * Math.cos((lat * Math.PI) / 180)),

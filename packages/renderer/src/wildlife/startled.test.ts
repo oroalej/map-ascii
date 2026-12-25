@@ -69,7 +69,7 @@ it('leaves the birds of an old giant to it at dusk', () => {
 
 it('tells every noise once', () => {
   const ears = new Listening();
-  const none: Sounding = { clock: 0, bounds: [0, 0, 0.002, 0.002], shells: [], rockets: [], trains: [], agents: [] }; // prettier-ignore
+  const none: Sounding = { bounds: [0, 0, 0.002, 0.002], shells: [], rockets: [], trains: [], agents: [] }; // prettier-ignore
   const at = [0.001, 0.001] as const;
   const strike = { id: 5, since: 1, far: 0.1, side: -0.5, thunder: 1, twice: false };
   const agent = {

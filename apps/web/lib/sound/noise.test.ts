@@ -10,12 +10,15 @@ const at = (east: number, north = 0) => ({ lng: east * M, lat: north * M });
 /** Some 220 m of night, with its middle at 0° 0'. */
 const night = (more: Partial<Surroundings> = {}): Surroundings =>
   scene({ zoom: 19, bounds: [-110 * M, -110 * M, 110 * M, 110 * M], ...more });
-const agent = (more: Partial<SoundingAgent>): SoundingAgent =>
-  ({ kind: 'person', ...at(0), ...more }) as SoundingAgent;
-const car = (id: number, east: number, on = true) =>
-  agent({ kind: 'vehicle', vehicle: 'car', parked: true, inspectionId: id, lamps: { kind: 'hazard', on }, ...at(east) }); // prettier-ignore
+const agent = (more: Partial<SoundingAgent>): SoundingAgent => ({
+  kind: 'person',
+  ...at(0),
+  ...more,
+});
+const car = (id: number, east: number) =>
+  agent({ kind: 'vehicle', vehicle: 'car', parked: true, inspectionId: id, wails: true, ...at(east) }); // prettier-ignore
 
-it('lets a car wail bar after bar for as long as its lamps blink, the nearest of many', () => {
+it('lets a car wail bar after bar for as long as its alarm goes, the nearest of many', () => {
   const alarms = new Alarms();
   const s = night({ agents: [car(1, 5), car(2, 40), car(3, 60), car(4, 90)] });
   const bars: ReturnType<Alarms['step']>['bars'] = [];
@@ -33,9 +36,14 @@ it('lets a car wail bar after bar for as long as its lamps blink, the nearest of
   expect(alarms.step(night(), 6, 0.25, new Map())).toEqual({ bars: [], ended: [1, 2, 3] });
 });
 
-it('leaves a car that has just answered a click to its answer, and a car in the traffic alone', () => {
+it('leaves a car that has just answered a click to its answer, and one that only blinks alone', () => {
   const alarms = new Alarms();
-  const s = night({ agents: [car(1, 5), { ...car(2, 5), parked: false }] });
+  const s = night({
+    agents: [
+      car(1, 5),
+      agent({ ...car(2, 5), wails: undefined, lamps: { kind: 'hazard', on: true } } as never),
+    ],
+  });
   expect(alarms.step(s, 0, 0.25, new Map([[1, 0]])).bars).toEqual([]);
   expect(alarms.step(s, 0.25, 0.25, new Map()).bars.map(({ whose }) => whose)).toEqual([1]);
 });
