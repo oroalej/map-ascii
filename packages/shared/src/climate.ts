@@ -102,6 +102,8 @@ export type HarvestConfig = {
   dryingHours: HourSpan;
   /** When field piles of straw burn; absent means the city shows no smoke. */
   burningHours?: HourSpan;
+  /** When lines of fire creep over the stubble after dark, on the farms that burn theirs; absent means never. */
+  nightBurning?: HourSpan;
   tractors: boolean;
   ducks: boolean;
   source: string;

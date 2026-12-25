@@ -457,6 +457,7 @@ const PLACE_SOUNDS: Record<Surroundings['places'][number]['kind'], Heard | undef
   eddy: 'whirl',
   wire: 'buzz',
   fire: 'fireCrackle',
+  stubble: 'fireCrackle',
   hose: 'hose',
   steam: 'steam',
   pump: undefined,

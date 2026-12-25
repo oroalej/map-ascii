@@ -32,7 +32,7 @@ let put = 0;
 const gl = new Proxy(
   {},
   {
-    get: (known, name) =>
+    get: (known: Record<string, unknown>, name): unknown =>
       (known[String(name)] ??= /^[A-Z]/.test(String(name))
         ? 1
         : name === 'bufferSubData'
