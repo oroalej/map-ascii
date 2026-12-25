@@ -32,6 +32,14 @@ export const HILLS = {
   broad: 0.3,
   over: 4,
   fine: 2.1,
+  /**
+   * By day a ravine is darker than a ridge wherever the sun stands, as less of the sky lights it: with
+   * the sun overhead that is all there is. How much, how many m higher or lower than the land around
+   * makes all of it, and how many cells to each side that is.
+   */
+  sky: 0.55,
+  deep: 45,
+  wide: 5,
   /** Ground no steeper than this anywhere is not worth a pass. */
   least: 0.1,
   /**
@@ -48,7 +56,7 @@ export const HILLS = {
   afar: [5, 16],
 } as const;
 
-/** How steep the ground is, two bytes a texel: how far it rises to the east and to the south, 128 at not at all. */
+/** Four bytes a texel, 128 at none: how far the ground rises to the east and to the south, and how far it stands out of the land around; the last is spare. */
 export type HillField = {
   bounds: Hills['bounds'];
   cols: number;
@@ -70,24 +78,28 @@ export function hillField(hills: Hills): HillField {
       const far = (east - west + south - north) * cell;
       return (heights[south * cols + east]! - heights[north * cols + west]!) / far;
     });
-  const data = new Uint8Array(cols * rows * 2);
+  const data = new Uint8Array(cols * rows * 4).fill(128);
   [rise(1, 0, wide / cols), rise(0, 1, high / rows)].forEach((slope, channel) => {
     const broad = blurred(blurred(slope, cols, rows, HILLS.over), cols, rows, HILLS.over);
     slope.forEach((own, i) => {
       const seen = HILLS.broad * broad[i]! + HILLS.fine * (own - broad[i]!);
-      data[2 * i + channel] =
-        128 + Math.round(127 * Math.max(-1, Math.min(1, seen / HILLS.steepest)));
+      data[4 * i + channel] = signed(seen / HILLS.steepest);
     });
   });
+  const around = blurred(heights, cols, rows, HILLS.wide);
+  heights.forEach((own, i) => (data[4 * i + 2] = signed((own - around[i]!) / HILLS.deep)));
   const least = (127 * HILLS.least) / HILLS.steepest;
   return {
     bounds,
     cols,
     rows,
     data,
-    blocks: blocksOf(cols, rows, (i) => Math.hypot(data[2 * i]! - 128, data[2 * i + 1]! - 128) > least), // prettier-ignore
+    blocks: blocksOf(cols, rows, (i) => Math.hypot(data[4 * i]! - 128, data[4 * i + 1]! - 128) > least), // prettier-ignore
   };
 }
+
+/** -1 to 1 as a byte. */
+const signed = (value: number) => 128 + Math.round(127 * Math.max(-1, Math.min(1, value)));
 
 /** The mean of `over` cells to every side, by rows and then by columns; at the edge of those there are. */
 function blurred(values: Float32Array, cols: number, rows: number, over: number): Float32Array {
@@ -119,7 +131,7 @@ export const hillsIn = (field: HillField, view: LngLatBounds) => anyIn(field, fi
 /** The way to the light over the ground, east and south, longer the more a slope makes of it, and how gold that is. */
 export function hillLight(
   frame: Pick<DrawingFrame, 'sun' | 'sunAt' | 'moonCast' | 'daylight' | 'weather'>,
-): { way: [number, number]; gold: number } {
+): { way: [number, number]; gold: number; sky: number } {
   const { sunAt, moonCast, daylight } = frame;
   const [x, y] = lightWay({ ...frame, sun: sunAt ?? frame.sun });
   const sun = sunAt?.altitude ?? -90;
@@ -130,7 +142,11 @@ export function hillLight(
   };
   const moon = moonCast ? HILLS.moon * moonCast.shade * slants(moonCast.altitude) : 0;
   const far = Math.max(daylight * slants(sun), (1 - daylight) * moon);
-  return { way: [x * far, y * far], gold: daylight * (1 - ramp(sun, HILLS.gold)) };
+  return {
+    way: [x * far, y * far],
+    sky: HILLS.sky * daylight,
+    gold: daylight * (1 - ramp(sun, HILLS.gold)),
+  };
 }
 
 /** What has characters that stand closer or thinner by the light: 1 what grows, 2 woods; the rest only its color. */
@@ -145,7 +161,7 @@ function hillTexture(gl: GL, info: ProgramInfo, field: HillField) {
   const known = textures.get(info);
   if (known?.of === field) return known.texture;
   if (known) gl.deleteTexture(known.texture);
-  const texture = smoothTexture(gl, gl.RG8, gl.RG, field.cols, field.rows, field.data);
+  const texture = smoothTexture(gl, gl.RGBA8, gl.RGBA, field.cols, field.rows, field.data);
   textures.set(info, { texture, of: field });
   return texture;
 }
@@ -157,8 +173,8 @@ export function drawHills(
   relief: Relief,
   shadow: MountainShadow,
 ): void {
-  const { way, gold } = hillLight(frame);
-  if (frame.focused || Math.hypot(...way) < 0.05) return;
+  const { way, gold, sky } = hillLight(frame);
+  if (frame.focused || Math.hypot(...way) + sky < 0.05) return;
   const info = optionalProgram(gl, programs, 'ascii-hills', fullscreenVertex, hillFragment);
   if (!info) return;
   copyPicks(gl, frame);
@@ -173,6 +189,7 @@ export function drawHills(
       u_picks: frame.picks,
       u_hills: hillTexture(gl, info, field),
       u_way: way,
+      u_sky: sky,
       u_gold: gold,
       u_afar: ramp(characterMeters(frame.view.camera), HILLS.afar),
       u_growing: growing,

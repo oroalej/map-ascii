@@ -31,7 +31,7 @@ const heights = Array.from({ length: cols * rows }, (_, i) => {
 const hills: Hills = { bounds: [123, 13.6, 123.07, 13.62], cols, rows, unit: 10, steps: packHills(heights, cols) }; // prettier-ignore
 const field = hillField(hills);
 const slope = (col: number, row = 16) =>
-  [0, 1].map((of) => field.data[2 * (row * cols + col) + of]! - 128);
+  [0, 1].map((of) => field.data[4 * (row * cols + col) + of]! - 128);
 
 describe('how the slopes lie', () => {
   it('has the two sides of a ridge the other way round, and none on the flat', () => {
@@ -40,6 +40,12 @@ describe('how the slopes lie', () => {
     expect(slope(69)[0]).toBeGreaterThan(10);
     expect(slope(20)).toEqual([0, 0]);
     expect(Math.abs(slope(63)[1]!)).toBeLessThan(2);
+  });
+  it('has ridges stand out of the land around, and ravines lie in it', () => {
+    const out = (col: number) => field.data[4 * (16 * cols + col) + 2]! - 128;
+    expect(out(72)).toBeGreaterThan(20);
+    expect(out(66)).toBeLessThan(-20);
+    expect(out(20)).toBe(0);
   });
   it('tells which views have any', () => {
     expect(hillsIn(field, [123.04, 13.605, 123.06, 13.615])).toBe(true);
@@ -63,6 +69,9 @@ describe('the light on them', () => {
     expect(evening.way[0]).toBeLessThan(-0.8);
     expect(Math.hypot(...noon.way)).toBeLessThan(0.4 * Math.hypot(...morning.way));
     expect(noon.gold).toBe(0);
+    // The sky's share stays.
+    expect(noon.sky).toBe(morning.sky);
+    expect(light(90, -30).sky).toBe(0);
     expect(light(90, 5).gold).toBeGreaterThan(0.8);
   });
   it('is flat under a closed sky and gone at night, but for a bright moon', () => {

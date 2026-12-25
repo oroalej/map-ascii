@@ -44,8 +44,9 @@ uniform vec2 u_corner;         // where the hills' north-west corner is, canvas 
 uniform vec2 u_metersPerPx;
 uniform vec2 u_span;           // how far they go, m
 uniform sampler2D u_picks;     // the characters under it
-uniform sampler2D u_hills;     // how far the ground rises to the east and to the south
+uniform sampler2D u_hills;     // hills.ts HillField
 uniform vec2 u_way;            // the way to the light, longer the more of it there is
+uniform float u_sky;           // how much more of the day's light a ridge has than a ravine
 uniform float u_gold;          // 0-1: how gold that is
 uniform float u_afar;          // 0-1: how much one looks at slopes, and not at what is on them
 uniform int u_growing[${MAX_CLASSES}];
@@ -67,8 +68,9 @@ int plants(int glyph, float by) {
 void main() {
   vec2 mid = middle();
   vec2 at = (mid - u_corner) * u_metersPerPx;
-  vec2 rise = (textureLod(u_hills, at / u_span, 0.0).rg * 255.0 - 128.0) / 127.0 * ${float(HILLS.steepest)};
-  float light = -dot(rise, u_way) / sqrt(1.0 + dot(rise, rise)) * ${float(HILLS.gain)};
+  vec3 lie = (textureLod(u_hills, at / u_span, 0.0).rgb * 255.0 - 128.0) / 127.0;
+  vec2 rise = lie.xy * ${float(HILLS.steepest)};
+  float light = -dot(rise, u_way) / sqrt(1.0 + dot(rise, rise)) * ${float(HILLS.gain)} + u_sky * lie.z;
   if (abs(light) < 0.03 || sparked(sceneAt(mid, 0.0))) discard;
   if (u_shade > 0.0) light *= 1.0 - ${float(1 - SHADED)} * u_shade * clamp(overAt(at) / ${float(SHADOW.sun)} + 0.5, 0.0, 1.0);
   light = clamp(light, -1.0, 1.0);
