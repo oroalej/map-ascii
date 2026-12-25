@@ -1,7 +1,7 @@
 /**
  * What stands on a map that leans (tilt.ts), drawn at an angle: the same drawing as from above, but as
  * high up as it is, and under it whatever of its sides faces the middle of the screen. Each character
- * knows how high it is, for the higher of two in one place is nearer to the eye (glide.ts `hideRaised`,
+ * knows how high it is, for the higher of two in one place is nearer to the eye (up.ts `hideStanding`,
  * shaders/drawings/agents.ts). `extrude` stands a drawing up; crafts.ts, bodies.ts and people.ts say
  * what its sides look like. None of it is loaded until somebody tilts the map.
  */
