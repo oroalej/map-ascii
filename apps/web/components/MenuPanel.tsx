@@ -40,6 +40,7 @@ import { capitalize, Choices, MenuSection, Toggle } from './MenuControls';
 import { EVENT_SETS, MonthControl } from './MonthControl';
 import { MountainRow } from './MountainRow';
 import { SeasonControl, SeasonEvents, useShownDay } from './SeasonControl';
+import { TideRow } from './TideRow';
 import styles from './MenuPanel.module.css';
 
 const NAMED: Partial<Record<TimeChoice, string>> = {
@@ -358,6 +359,7 @@ export function MenuPanel({
         {!past && climate?.mountain && (
           <MountainRow {...{ mountain: climate.mountain, climate, seasons, timezone }} />
         )}
+        {!past && climate?.rivers?.tide && <TideRow tide={climate.rivers.tide} />}
         <MonthControl {...{ climate, streetWorks, timezone, seasons }} />
         {past ? (
           <p className={styles.note}>

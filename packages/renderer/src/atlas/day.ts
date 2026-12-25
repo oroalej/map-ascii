@@ -52,6 +52,9 @@ export class DayState {
   /** The city's local time, minutes past midnight (`updateSun`), for shops' hours. */
   cityMinutes = 12 * 60;
 
+  /** The moment the map shows, by which the moon has its tide (river/tide.ts). */
+  moment: Date | undefined;
+
   /** The city's last midnight in shared seconds, while the map shows the hour that it is there. */
   midnight: number | undefined;
   cityWeekday = 0;

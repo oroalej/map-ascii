@@ -30,6 +30,7 @@ import { applyCamera, endRide, flyTo } from './travel';
 import type { Atlas, FlyOptions, LifeSettings } from './types';
 import { groundAt, viewBounds } from './view';
 import { currentRain, skyNow, thundering, windNow } from './weather';
+import { watered } from './wild';
 
 export const publicApi = (atlas: AtlasState): Atlas => {
   const {
@@ -255,6 +256,8 @@ export const publicApi = (atlas: AtlasState): Atlas => {
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
         ...(mains.power?.running() ?? []),
         ...(storm.sights?.places ?? []),
+        // The water runs with Life's clock.
+        ...((lifeActive(atlas) && watered(atlas)?.eddies) || []),
         ...(fire.fireSight?.places ?? []),
       ],
       cover: reads.classShares,
@@ -346,6 +349,11 @@ export const publicApi = (atlas: AtlasState): Atlas => {
     rainOnMountain: () => void rainOnMountain(atlas),
     canRainOnMountain: () => canRainOnMountain(atlas),
     getMountainRain: () => slopes.mountain?.pour.now ?? null,
+    getTide: () => wild.tideTold,
+    turnTide() {
+      watered(atlas)?.turnTide();
+      atlas.drawDirty = true;
+    },
     isDark: () => nightCame(atlas),
     setEmergency(data) {
       people.emergency = data;

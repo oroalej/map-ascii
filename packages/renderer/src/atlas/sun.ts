@@ -120,6 +120,7 @@ export const updateSun = (atlas: AtlasState, at: number) => {
     : hour === undefined && !daysAway
       ? atlas.now()
       : atCityMinutes(atlas.now(), atlas.zone, hour ?? real.minutes, daysAway);
+  day.moment = moment;
   const local = cityTime(moment, atlas.zone);
   // Only the sun moves as it plays: people, shops and the sky have the hour that it comes to.
   const position = solarPosition(

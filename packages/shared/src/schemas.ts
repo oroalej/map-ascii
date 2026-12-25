@@ -1698,7 +1698,25 @@ export const Climate = z
       .optional(),
     grass: z.strictObject({ dry: monthly(), source: z.string().min(1) }).optional(),
     rivers: z
-      .strictObject({ level: monthly(z.number().min(-1).max(1)), source: z.string().min(1) })
+      .strictObject({
+        level: monthly(z.number().min(-1).max(1)),
+        tide: z
+          .strictObject({
+            lag: z.number().min(0).max(12.42),
+            reach: z
+              .strictObject({
+                at: LngLat,
+                full: z.number().nonnegative(),
+                none: z.number().positive(),
+              })
+              .refine(({ full, none }) => none > full, 'the tide ends before it is weaker'),
+            river: z.strictObject({ name: LocalizedText, view: MapView }),
+            source: z.string().min(1),
+            notes: z.string().min(1).optional(),
+          })
+          .optional(),
+        source: z.string().min(1),
+      })
       .optional(),
     termites: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
     runoff: z.strictObject({ source: z.string().min(1) }).optional(),

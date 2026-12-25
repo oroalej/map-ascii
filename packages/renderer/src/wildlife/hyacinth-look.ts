@@ -8,7 +8,6 @@ import type { Art } from '../drawings/stamps';
 import { sample } from '../life/exhaust';
 import { faded } from '../touch/ink';
 import type { Pen } from '../touch/touches';
-import { DRIFT } from './hyacinth-drift';
 import { stepOf, type Swell } from './hyacinth-swell';
 
 /** A few rosettes, a patch of them, or a whole mat. */
@@ -257,6 +256,8 @@ type Floating = Spot & {
   vy: number;
   /** The way the water goes, a step of one meter. */
   flow: Spot;
+  /** And how fast, m/s. */
+  course: { speed: number };
   way: number;
   bobs: number;
   sways: Spot;
@@ -339,7 +340,8 @@ export function drawClump(pen: Pen, clump: Floating, clock: number) {
   pen.art(art, 0, 0, [green, FLOWER]);
 
   // How it goes through the water, not along with it.
-  const [dx, dy] = [clump.vx - DRIFT.river * flow.x, clump.vy - DRIFT.river * flow.y];
+  const river = clump.course.speed;
+  const [dx, dy] = [clump.vx - river * flow.x, clump.vy - river * flow.y];
   const speed = Math.hypot(dx, dy);
   if (speed > TRAIL.from && wide < TRAIL.wide) {
     const [x, y] = [-dx / speed, -dy / speed];
@@ -356,8 +358,8 @@ export function drawClump(pen: Pen, clump: Floating, clock: number) {
     TORN.to.forEach(([east, south], i) => {
       // They spread at first, and then only drift.
       const off = 1.6 * (1 - Math.exp(-0.7 * age));
-      const x = torn.x + east * off + flow.x * DRIFT.river * age - clump.x - sways.x,
-        y = torn.y + south * off + flow.y * DRIFT.river * age - clump.y - sways.y;
+      const x = torn.x + east * off + flow.x * river * age - clump.x - sways.x,
+        y = torn.y + south * off + flow.y * river * age - clump.y - sways.y;
       if (Math.hypot(x, y) < size / 2 + 0.3) return;
       pen.mark(TORN.glyphs[i]!, x / wide, y / tall, faded(green, age > 0.7 * TORN.seconds ? 2 : 1));
     });

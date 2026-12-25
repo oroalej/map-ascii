@@ -44,19 +44,25 @@ function sunCoords(d: number) {
   return { ra: rightAscension(longitude, 0), dec: declination(longitude, 0) };
 }
 
+/** How far the moon is past its highest over `lng` at `date`, radians: a turn in a lunar day. */
+export function moonHourAngle(date: Date, lng: number): number {
+  const d = days(date);
+  return hourAngle(d, lng, moonCoords(d).ra);
+}
+const hourAngle = (d: number, lng: number, ra: number) =>
+  RAD * (280.16 + 360.9856235 * d) + lng * RAD - ra;
+
 /** Where the moon is at `date`, seen from `lng`, `lat`, in degrees, as `solarPosition` has the sun. */
 export function moonPosition(date: Date, lng: number, lat: number): Sun {
   const d = days(date);
   const { ra, dec } = moonCoords(d);
-  const sidereal = RAD * (280.16 + 360.9856235 * d) + lng * RAD;
-  const hourAngle = sidereal - ra;
+  const past = hourAngle(d, lng, ra);
   const phi = lat * RAD;
-  const sinAlt =
-    Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(hourAngle);
+  const sinAlt = Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(past);
   // Measured from the south, westward; turned to the compass.
   const fromSouth = Math.atan2(
-    Math.sin(hourAngle),
-    Math.cos(hourAngle) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi),
+    Math.sin(past),
+    Math.cos(past) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi),
   );
   return {
     altitude: Math.asin(Math.max(-1, Math.min(1, sinAlt))) / RAD,
