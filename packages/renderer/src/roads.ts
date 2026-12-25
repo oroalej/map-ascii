@@ -179,8 +179,7 @@ function wearDown(gl: GL, roads: RoadBuffer, { day, crews }: Pavement) {
     }
     const kept = new Set(crews?.streets.map(paveStreet));
     all.forEach((paving, i) => {
-      if (paving && !kept.has(paveStreet(keys[i]!)))
-        worn[i] = wearByte(wearOn(paving, day), false);
+      if (paving && !kept.has(paveStreet(keys[i]!))) worn[i] = wearByte(wearOn(paving, day), false);
     });
     concrete?.forEach((is, i) => {
       if (is) worn[i] = wearByte(slabWear(keys[i]!, day), true);

@@ -166,7 +166,10 @@ export class ConcreteCrew {
       }));
     const tasks = this.all(progress, time, pours || this.wet, state?.turn ?? 0);
     if (!this.hands.length)
-      this.hands = tasks.map((task, i) => handAt(drawSeedOf(half.seed, ORDINALS.hands + i), task));
+      this.hands = tasks.map((task, i) => {
+        const hand = handAt(drawSeedOf(half.seed, ORDINALS.hands + i), task);
+        return progress.begins ? { ...hand, at: this.door, from: this.door } : hand;
+      });
     const { hands } = this;
     hands.forEach((hand, i) => {
       const around = hands.flatMap((other) => (other === hand ? [] : [other.at, other.task.at]));

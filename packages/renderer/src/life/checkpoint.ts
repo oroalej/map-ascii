@@ -4,7 +4,7 @@
  * has a look at every driver before they go in, so a slow line of headlights builds up. Where one is
  * goes by the evening and the tile alone, as with the repair crews, in whose places they stand
  * (road-repair-sites.ts); how traffic gets past is up to narrows.ts. The officers are only drawn: they
- * keep to the curb or to what is fenced off, so no driver has to mind them.
+ * keep behind the curb or to what is fenced off, so no driver has to mind them.
  */
 import { MERCATOR_METERS, tileToLngLat, type RuntimeStreetWorks } from '@atlas/shared';
 import { beaconOf } from './crash-actors';
@@ -19,6 +19,7 @@ import { REPAIR, type RepairWorld } from './road-repair';
 import {
   digsOn,
   inTheWay,
+  keyOf,
   LONGEST,
   lookedAround,
   narrowOf,
@@ -49,9 +50,9 @@ const PLACE = {
   /** The floodlight on its stand, and a striped barrier behind the cones at either end. */
   flood: -3.6,
   barrier: LONGEST / 2 - 1.9,
-  /** An officer beside whoever stops, so far behind their nose, and so far inside the curb. */
+  /** An officer beside whoever stops, so far behind their nose, and so far behind the curb. */
   beside: 1.3,
-  curb: 0.15,
+  curb: 0.35,
   /** The one by the car, who writes things down. */
   notes: -1.9,
 } as const;
@@ -65,6 +66,8 @@ export const CHECKPOINT_LABELS = {
 } as const;
 
 const AHEAD: Spot = [1, 0];
+/** Which of the officers stands on the other side of the street than the car. */
+const ACROSS = 1;
 /** From where on the `drawSeed`s of the officers are counted, and those of the things. */
 const ORDINALS = { hands: 2, car: 9, things: 10 } as const;
 
@@ -120,7 +123,7 @@ class Post {
 
   step(dt: number, begins: boolean, state: NarrowState) {
     const { section, lane } = this,
-      curb = section.width / 2 - PLACE.curb;
+      curb = section.width / 2 + PLACE.curb;
     const tasks = ([0, 1] as const).map((way): Task => {
       const by = way ? 1 : -1,
         looks = !!state.checking[way],
@@ -140,7 +143,8 @@ class Post {
     if (!this.hands.length)
       this.hands = tasks.map((task, i) => {
         const hand = handAt(drawSeedOf(section.seed, ORDINALS.hands + i), task);
-        return begins ? { ...hand, at: door, from: door } : hand;
+        // The one across the street would walk through the traffic, and is there before it is closed.
+        return begins && i !== ACROSS ? { ...hand, at: door, from: door } : hand;
       });
     this.hands.forEach((hand, i) => {
       give(hand, tasks[i]!);
@@ -190,7 +194,6 @@ class Post {
   }
 }
 
-const keyOf = ({ tile: { x, y } }: TileLife) => `${x}/${y}`;
 type Plan = { life: TileLife; night: number; kept: KeptClear; post?: Post | undefined };
 /** Whose narrows theirs are (narrows.ts). */
 export const CHECKPOINTS = 'checkpoints';

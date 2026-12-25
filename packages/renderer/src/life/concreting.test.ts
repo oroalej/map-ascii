@@ -81,7 +81,9 @@ describe('where a street gets new concrete', () => {
     const life = ofConcrete();
     const first = firstDay(life);
     const month = Array.from({ length: 2 * HALF }, (_, i) => slabJob(life, first + i, rules)!);
-    expect(month.map(({ half }) => half)).toEqual([...Array(HALF).fill(0), ...Array(HALF).fill(1)]);
+    expect(month.map(({ half }) => half)).toEqual(
+      Array.from({ length: 2 * HALF }, (_, i) => +(i >= HALF)),
+    );
     expect(month.map(({ day }) => day)).toEqual([...month.keys()].map((i) => i % HALF));
     expect(new Set(month.map(({ stretch }) => stretch)).size).toBe(1);
     const { stretch } = month[0]!;
@@ -94,10 +96,20 @@ describe('where a street gets new concrete', () => {
     const life = ofConcrete();
     const first = firstDay(life);
     const ages = (day: number) =>
-      [...newSlabs(life, first + day, 1, 40)].map(({ days }) => days).sort((a, b) => a - b);
+      [...newSlabs(life, first + day, rules, 40)].map(({ days }) => days).sort((a, b) => a - b);
     expect(ages(HALF - 1)[0]).toBe(HALF - 1);
     expect(ages(HALF)[0]).toBe(0);
     expect(ages(2 * HALF).slice(0, 2)).toEqual([0, HALF]);
+  });
+
+  it('tells of a half only once, however often its turn has come within the year', () => {
+    const life = ofConcrete();
+    const all = [...newSlabs(life, firstDay(life) + 2 * HALF, rules, 360)];
+    const places = all.map(({ stretch: { seed, hx, hy } }) => `${seed}/${hx}/${hy}`);
+    expect(new Set(places).size).toBe(places.length);
+    // The last time counts.
+    expect(all[0]!.days).toBeLessThanOrEqual(HALF);
+    expect(Math.max(...all.map(({ days }) => days))).toBeLessThan(360);
   });
 });
 
@@ -116,6 +128,8 @@ describe('how far a half is', () => {
       expect(fronts[i]!.front).toBeGreaterThan(fronts[i - 1]!.front);
     expect(fronts.every(({ works, leads }) => works && leads)).toBe(true);
     expect(fronts[0]).toMatchObject({ left: 'mesh', done: 'slab', dry: 0 });
+    expect([7, 8].map((hour) => slabsAt(0, hour, hours)!.begins)).toEqual([true, false]);
+    expect(slabsAt(1, 7, hours)!.begins).toBe(false);
     expect(slabsAt(3, 22, hours)).toMatchObject({ leads: false, works: false });
     expect(slabsAt(8, 12, hours)).toMatchObject({ leads: true, works: false, stage: 'hardens' });
   });

@@ -91,7 +91,7 @@ describe('a checkpoint', () => {
     const all = show();
     const kinds = all.map(({ works }) => works?.kind);
     expect(all.filter(({ vehicle }) => vehicle === 'police')).toEqual([
-      expect.objectContaining({ parked: true, beacon: expect.anything() }),
+      expect.objectContaining({ parked: true, beacon: expect.anything() as unknown }),
     ]);
     expect(kinds.filter((kind) => kind === 'floodlight')).toHaveLength(1);
     expect(kinds.filter((kind) => kind === 'barrier')).toHaveLength(2);
@@ -106,14 +106,17 @@ describe('a checkpoint', () => {
 
   it('has them get out of the car as it begins, and stay until the traffic is out of the way', () => {
     const { narrows, step, show } = policeAt(21.01);
+    // How far those at the stops are from the one who stays by the car.
     const far = () => {
-      const [a, b] = officers(show()).map(({ lng }) => lng);
-      return Math.abs(a! - b!) * 111_000;
+      const [near, across, car] = officers(show()).map(({ lng }) => lng);
+      return [near!, across!].map((lng) => Math.abs(lng - car!) * 111_000);
     };
     step(0.1);
-    expect(far()).toBeLessThan(4);
+    expect(far()[0]).toBeLessThan(4);
+    // Nobody crosses the lane that is open.
+    expect(far()[1]).toBeGreaterThan(20);
     step(60);
-    expect(far()).toBeGreaterThan(40);
+    for (const away of far()) expect(away).toBeGreaterThan(20);
     step(0.1, { today: DAY + 1, minutes: 4.1 * 60 });
     expect(officers(show())).toHaveLength(3);
     narrows.placed = false;

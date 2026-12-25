@@ -43,8 +43,8 @@ export function mixes(mixer: SoundingAgent, agents: readonly SoundingAgent[]): b
       (who) => !who.builds && who.work && TOOLS.has(who.work) && metersBetween(who, mixer) < POUR_M,
     );
   return (
-    POURS.has(building?.works?.stage) &&
-    agents.some((who) => who.builds && who.people && metersBetween(who, building!) < SITE_M)
+    POURS.has(building.works?.stage) &&
+    agents.some((who) => who.builds && who.people && metersBetween(who, building) < SITE_M)
   );
 }
 

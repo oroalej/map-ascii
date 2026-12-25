@@ -103,17 +103,18 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
     const [ax = 0, ay = 0, bx = 0, by = 0, half = 0, last = 0, code = 0] = records.subarray(at);
     const shape = code & 7;
     if (shape === RoadShape.arrow) out.push(shape, ax, ay, bx, by);
-    else if (shape === RoadShape.crosswalk || shape === RoadShape.stop || shape === RoadShape.hump) {
+    else if (
+      shape === RoadShape.crosswalk ||
+      shape === RoadShape.stop ||
+      shape === RoadShape.hump
+    ) {
       // Its record runs along the street, and it lies across.
       const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
       const across = half / unitMeters / (Math.hypot(bx - ax, by - ay) || 1);
       const [dx, dy] = [(by - ay) * across, (ax - bx) * across];
       const kind = shape === RoadShape.hump ? TileMark.hump : shape;
       out.push(kind, x - dx, y - dy, x + dx, y + dy);
-    } else if (
-      shape === RoadShape.carriageway &&
-      ((code >> ROAD_CODE.line) & 3) === RoadLine.dirt
-    )
+    } else if (shape === RoadShape.carriageway && ((code >> ROAD_CODE.line) & 3) === RoadLine.dirt)
       out.push(TileMark.dirt, ax, ay, bx, by);
     else if (shape === RoadShape.carriageway) {
       if (concrete?.[at / ROAD_STRIDE]) out.push(TileMark.concrete, ax, ay, bx, by);

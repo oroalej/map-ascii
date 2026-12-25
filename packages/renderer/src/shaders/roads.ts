@@ -43,7 +43,7 @@ const CODES = PAVED.levels + PAVED.slabs;
  */
 export const DIRT_WIDTH = { least: 0.75, step: 0.25, codes: 10 } as const;
 export const pavedGlsl = /* glsl */ `
-// The wear is a record's own byte (pavement.ts \`wearByte\`).
+// The wear is the byte of a record (pavement.ts \`wearByte\`).
 float packPaved(int rank, float worn) {
   float slabs = step(${STUFF_FROM}.0, worn), wear = (worn - ${STUFF_FROM}.0 * slabs) / ${STUFF_FROM - 1}.0;
   float code = floor(wear * mix(${PAVED.levels - 1}.0, ${PAVED.slabs - 1}.0, slabs) + 0.5) + ${PAVED.levels}.0 * slabs;

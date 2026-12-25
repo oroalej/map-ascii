@@ -120,17 +120,29 @@ export function slabJob(life: TileLife, today: number, { share, kept }: SlabRule
   return { stretch, half, day: day - half * CONCRETE_SITES.half, round } satisfies SlabJob;
 }
 
-/** The halves that have opened again in the rounds before a day, and for how many days each has been. */
-export function* newSlabs(life: TileLife, today: number, share: number, within: number) {
+/**
+ * The halves that have opened again in the rounds before a day, and for how many days each has been:
+ * only the last time, if it was their turn more than once `within` so many days.
+ */
+export function* newSlabs(
+  life: TileLife,
+  today: number,
+  { share, kept }: SlabRules,
+  within: number,
+) {
+  const away = inTheWay(life, kept, LONG),
+    newer = new Set<string>();
   const since = today + phaseOf(life),
     round = Math.floor(since / REPAIR_SITES.round);
   for (let back = 0; back * REPAIR_SITES.round < within; back++) {
     const stretch = dueIn(life, round - back, share);
-    if (!stretch) continue;
+    if (!stretch || away(stretch)) continue;
     for (const half of [0, 1] as const) {
       const opened = (round - back) * REPAIR_SITES.round + (half + 1) * CONCRETE_SITES.half;
-      if (since >= opened && since - opened < within)
-        yield { stretch: halfOf(stretch, half), days: since - opened };
+      const id = `${stretch.seed}/${half}`;
+      if (since < opened || since - opened >= within || newer.has(id)) continue;
+      newer.add(id);
+      yield { stretch: halfOf(stretch, half), days: since - opened };
     }
   }
 }

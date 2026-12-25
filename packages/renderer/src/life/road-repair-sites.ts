@@ -114,6 +114,9 @@ export type KeptClear = {
   targets?: ReadonlyMap<string, EmergencyTarget> | undefined;
 };
 
+/** What a tile is known by to those who work in the streets, whichever time it came in. */
+export const keyOf = ({ tile: { x, y } }: TileLife) => `${x}/${y}`;
+
 const SALT = 0x5d1c72e9;
 /** Raw hashes of neighboring days and tiles lie close together: never use one as it is. */
 export const seedOf = (value: string) =>

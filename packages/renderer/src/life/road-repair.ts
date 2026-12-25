@@ -33,6 +33,7 @@ import type { LngLatBounds } from './procession';
 import { drawSeedOf, sample } from './random';
 import {
   digsOn,
+  keyOf,
   lookAround,
   lookedAround,
   narrowOf,
@@ -628,7 +629,6 @@ export type RepairWorld = {
   /** Whether an event closes streets there now. */
   closes(life: TileLife): boolean;
 };
-const keyOf = ({ tile: { x, y } }: TileLife) => `${x}/${y}`;
 type Plan = {
   life: TileLife;
   day: number;

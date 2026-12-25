@@ -25,7 +25,7 @@ import { LifeLine } from './geometry';
 import { Lookout } from './lookout';
 import type { LngLatBounds } from './procession';
 import { REPAIR, type RepairWorld } from './road-repair';
-import { REPAIR_SITES, type KeptClear } from './road-repair-sites';
+import { keyOf, REPAIR_SITES, type KeptClear } from './road-repair-sites';
 import type { TileLife, VisibleAgent } from './simulate';
 import type { SlabThing, WorksEnv } from './street-works';
 
@@ -37,6 +37,8 @@ export const CONCRETING = {
   fades: 360,
   /** It gets on in steps of so much, m. */
   step: 0.5,
+  /** Whoever looks no later than this after they begin sees them come, h. */
+  begun: 0.05,
   /** Between a slab and its neighbors, m. */
   seam: 0.1,
 } as const;
@@ -57,6 +59,8 @@ export type SlabProgress = {
   /** Whether it is between their working hours, when flaggers lead the traffic; and whether there is work. */
   leads: boolean;
   works: boolean;
+  /** Whether they are only just coming, on the first morning. */
+  begins: boolean;
   /** How much of its length they have done of that, m, and what is there on either side of it. */
   front: number;
   done: SlabThing;
@@ -80,12 +84,12 @@ export function slabsAt(
   return {
     ...{ stage, done, left },
     ...{ leads, works: leads && stage !== 'hardens' },
+    begins: day === 0 && hour < from + CONCRETING.begun,
     front: BEDS[stage] ? Math.round((share * POUR) / step) * step : POUR,
     dry: Math.min(1, Math.max(0, (day - poured + (hour - to) / 24) / dries)),
   };
 }
 
-const keyOf = ({ tile: { x, y } }: TileLife) => `${x}/${y}`;
 type Plan = {
   life: TileLife;
   day: number;
@@ -210,9 +214,9 @@ export class Concreting {
     this.laid = day;
     const { fades, seam } = CONCRETING;
     const out: number[] = [];
-    for (const { life } of plans.values()) {
+    for (const { life, kept } of plans.values()) {
       const { geo } = life;
-      for (const { stretch, days } of newSlabs(life, day, config.share, fades)) {
+      for (const { stretch, days } of newSlabs(life, day, { share: config.share, kept }, fades)) {
         const width = stretch.width / 2 - 2 * seam;
         const end = (along: number) =>
           tileToLngLat(life.tile, spotIn(stretch, life, [along, seam + width / 2]));

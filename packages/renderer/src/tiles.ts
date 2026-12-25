@@ -32,7 +32,7 @@ export type WorkerRequest =
   | { type: 'fireworks'; active: boolean }
   /** The city's rivers fall and rise (raster/banks.ts), before any tile is asked for. */
   | { type: 'rivers' }
-  /** Which of the city's roads are dirt (`runtimeUnpaved`), before any tile is asked for. */
+  /** Which of the city's roads are dirt and which are of concrete (`runtimeWays`), before any tile is asked for. */
   | { type: 'surfaces'; unpaved?: string | undefined; concrete?: string | undefined }
   /** The share of its rivers' banks that has bamboo (raster/bank-trees.ts), before that as well. */
   | { type: 'bamboo'; share: number }

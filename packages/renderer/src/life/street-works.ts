@@ -177,7 +177,7 @@ export class StreetWorks {
       const all = { streets, patches: Float64Array.from([...patches, ...slabs]) };
       this.laid = { asphalt, slabs, all };
     }
-    return this.laid!.all;
+    return this.laid.all;
   }
   /** Whether a month was picked just now: whoever is in the way of a crew then is gone with it. */
   get leaps(): boolean {
