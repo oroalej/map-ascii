@@ -4,6 +4,7 @@
  * as it takes for each row to have dark ground before it and each slab some beside it, and then whole
  * lines of them, for the paths between the blocks.
  */
+import { mod } from '../../math';
 import { clamp } from '../../scenes/stage';
 import { alleyOf, along } from './alley';
 import type { Yard } from './ground';
@@ -137,12 +138,11 @@ export function counted(graves: Graves): readonly [along: number, across: number
 
 /** Every how manieth, so that there is so much room for each. */
 const everyOf = (room: number, least: number) => clamp(Math.ceil(least / room), 1, 4);
-const turn = (n: number, of: number) => ((n % of) + of) % of;
 export const isLaid = ({ row, place }: Graves[number], every: number, rows: number) =>
-  turn(row, rows) === 0 &&
-  turn(place, every) === 0 &&
-  turn(row / rows, ROWS + 1) < ROWS &&
-  turn(place / every, BLOCK + 1) < BLOCK;
+  mod(row, rows) === 0 &&
+  mod(place, every) === 0 &&
+  mod(row / rows, ROWS + 1) < ROWS &&
+  mod(place / every, BLOCK + 1) < BLOCK;
 
 /** The graves in the way of whoever walks along the alley. */
 const ways = new WeakMap<Yard, ReadonlySet<number>>();

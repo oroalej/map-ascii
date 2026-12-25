@@ -7,9 +7,8 @@
  */
 import { MAX_CLASSES } from '../classes';
 import { BUILDING_STEPS, Dir, FALLING, kindCodes, RISING, ROAD_AREA_ZOOM } from '../glyphs/select';
+import { float } from './float';
 import { cellHashGlsl } from './hash';
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 /** The straight-through connections a carriageway strip's edge draws. */
 const THROUGH_NS = Dir.N | Dir.S;

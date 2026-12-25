@@ -6,6 +6,7 @@
  * the tile the house is in.
  */
 import type { EmojiMood } from '@atlas/shared';
+import { between, dist } from '../math';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import type { FireCall, FireReceipt } from './fire-call';
 import { inTile } from './geometry';
@@ -160,8 +161,6 @@ type Truck = {
   leads?: true;
 };
 
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const between = ([from, to]: Range, share: number) => from + (to - from) * share;
 const toward = (a: Point, b: Point, by: number): Point => {
   const far = dist(a, b) || 1;
   return { x: a.x + ((b.x - a.x) * by) / far, y: a.y + ((b.y - a.y) * by) / far };

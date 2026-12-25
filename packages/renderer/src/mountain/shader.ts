@@ -9,6 +9,7 @@ import { dropsGlsl } from '../life/drops';
 import { skyNoiseGlsl } from '../life/sky';
 import { trailGlsl } from '../life/mist';
 import { drawingGlsl, letters } from '../shaders/drawings';
+import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 import { billowsGlsl, HEAP, OPENED, PUFFS, SHAPE } from './billows';
 import { SLOPES } from './rain';
@@ -56,7 +57,6 @@ export const SHEETS = {
   over: 0.85,
 } as const;
 
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 const step = (glyph: string, i: number) =>
   i === RAMP.length - 1 ? `'${glyph}'` : `level < ${i + 1} ? '${glyph}' : `;
 

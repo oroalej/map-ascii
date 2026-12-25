@@ -4,6 +4,7 @@
  * lean by one more.
  */
 import { TILT } from '../tilt';
+import { float } from './float';
 
 /** What a character shows once buildings lean (`tiltFragment`), in the alpha's low bits. */
 export const Shown = { ground: 0, roof: 1, wall: 2 } as const;
@@ -11,7 +12,6 @@ export const Shown = { ground: 0, roof: 1, wall: 2 } as const;
 export const SHOWN = { turns: 32, leaves: 128 } as const;
 /** Steps of height to a meter, in the blue: what the height counts as (tilt.ts `raisedOf`). */
 export const HIGH = 4;
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 /** Needs `u_box`. */
 export const tiltGlsl = /* glsl */ `
