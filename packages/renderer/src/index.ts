@@ -1316,6 +1316,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     !!options.climate?.crops?.rice,
     !!options.cityLife?.sounds?.roosters,
     !!options.cityLife?.works?.construction,
+    !!options.cityLife?.parking,
   );
   const { source } = tileCache;
   if (options.climate?.rivers) source.setRivers();

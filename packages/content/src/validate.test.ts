@@ -369,6 +369,12 @@ describe('what the people of Naga say', async () => {
         openings((e) => e.profile === profile),
         profile,
       ).toBeGreaterThanOrEqual(20);
+    // At a parking lot somebody says one of these a few times a minute at most.
+    for (const profile of ['parking-full', 'parking-guide', 'parking-in', 'parking-out'])
+      expect(
+        openings((e) => e.profile === profile),
+        profile,
+      ).toBeGreaterThanOrEqual(5);
     for (const period of GreetingPeriod.options)
       expect(
         openings((e) => e.profile === 'greeting' && e.period === period),

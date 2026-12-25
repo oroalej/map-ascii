@@ -274,6 +274,9 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   saw: 0.06,
   drip: 0.09,
   dogYawn: 0.16,
+  // Parking is a background: a car that backs up is no alarm, and its doors are padded (lots.ts).
+  backBeep: 0.032,
+  carDoor: 0.25,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -521,9 +524,9 @@ function listen(
     // A boat is heard while it makes way; an event's boats leave no wake.
     if (kind === 'boat' && !agent.wake && !agent.event) return;
     const loop = CRAFT_LOOPS[vehicle];
-    // An event's flotilla idles along behind the prayer. An engine that has died is heard only as it
-    // coughs and is tried (stranded.ts).
-    if (loop && !agent.engine) hear(loop, agent.event ? 0.1 : 1);
+    // An event's flotilla idles along behind the prayer, and whoever waits for a bay under all who pass.
+    // An engine that has died is heard only as it coughs and is tried (stranded.ts).
+    if (loop && !agent.engine) hear(loop, agent.event || agent.parking === 'waits' ? 0.1 : 1);
     const call = VEHICLE_CALLS[vehicle];
     if (call) hear(call);
     const push = kind === 'vehicle' && pushes(agent, s);

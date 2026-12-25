@@ -16,6 +16,7 @@ import {
   WINDOW_GROUPS,
   type WindowGroup,
   type CityLifeConfig,
+  type ParkingConfig,
   type ParkingSlot,
   type PlaceKind,
   type RhythmDistrict,
@@ -1415,7 +1416,7 @@ export type Activity = Readonly<Record<AgentKind, number>> & {
   /** The harvest scene (climate.ts `harvestAt`), when the city has one and the crop has a stage. */
   harvest?: HarvestNow;
   /** Share of parked cars showing per slot, when the city's parking follows the day. */
-  parking?: Readonly<Record<ParkingSlot, number>>;
+  parking?: Readonly<Record<ParkingSlot, number> & { mall?: number }>;
   /** Of those, the share that is drawn at a lower quality, which may be more for some. */
   drawn?: (owner: object) => number;
 };
@@ -1448,6 +1449,15 @@ export function cropWork(stage: CropStage, progress: number): number {
     case 'harvested':
       return progress < 0.4 ? 1 : 0.25;
   }
+}
+
+/** How full the lots of malls and big stores are on this day of the week, at this hour. */
+function mallParking(
+  { mall, mall_days }: ParkingConfig,
+  { minutes, weekday }: { minutes: number; weekday: number },
+): number {
+  const day = mall_days?.find(({ weekdays }) => weekdays.includes(weekday));
+  return Math.min(1, curveAt(mall!, minutes) * (day?.factor ?? 1));
 }
 
 export function activityLevels(
@@ -1499,6 +1509,7 @@ export function activityLevels(
     ...(clock?.life?.parking && {
       parking: {
         lot: curveAt(clock.life.parking.lot, clock.minutes),
+        ...(clock.life.parking.mall && { mall: mallParking(clock.life.parking, clock) }),
         centre: curveAt(clock.life.parking.centre, clock.minutes),
         home: curveAt(clock.life.parking.home, clock.minutes),
       },
@@ -1522,7 +1533,8 @@ export function activityChanged(a: Activity, b: Activity, epsilon = 0.001): bool
     a.harvest?.spread !== b.harvest?.spread ||
     PARKING_SLOTS.some(
       (slot) => Math.abs((a.parking?.[slot] ?? 1) - (b.parking?.[slot] ?? 1)) > epsilon,
-    )
+    ) ||
+    Math.abs((a.parking?.mall ?? 1) - (b.parking?.mall ?? 1)) > epsilon
   );
 }
 

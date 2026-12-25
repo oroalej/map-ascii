@@ -607,6 +607,13 @@ export class JunctionTable {
   holds(m: Mover): Iterable<Hold> {
     return this.records.get(m)?.values() ?? NO_RECORDS;
   }
+  /** Everyone who is in a crossing or on the way to it. */
+  *at(key: string): Iterable<Hold> {
+    for (const records of this.records.values()) {
+      const r = records.get(key);
+      if (r) yield r;
+    }
+  }
   private record(m: Mover, key?: string): Hold | undefined {
     const records = this.records.get(m);
     if (key !== undefined) return records?.get(key);
