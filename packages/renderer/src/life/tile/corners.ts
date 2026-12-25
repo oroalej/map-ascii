@@ -18,7 +18,8 @@ import { easeOver, roomLeft, sweepOf, WIDE_TURN, type WideTurn } from '../wide-t
 import { LONGEST_ROAD_VEHICLE_M, type Mover, VEHICLE_KINDS } from './actors';
 import { laneMiddle, laneOf, mergeLane } from './carriageway';
 import { directedVertex } from './exits';
-import { easedCarry, type RoadTurn, SETTLE_M, slight, smooth, turnNose } from './lane-curves';
+import { smooth } from '../../math';
+import { easedCarry, type RoadTurn, SETTLE_M, slight, turnNose } from './lane-curves';
 import { bendsOf, laneSpec, routeLane } from './lanes';
 import { lastVertex, segment, shiftedOffset } from './lines';
 import type { TileLife } from './tile-life';

@@ -1,5 +1,5 @@
 /** The light on the river: how much of it is lit, and the colors of it. */
-import { dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { dimmed, ease, On, type Ink, type Stage } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
 
 export const GOLD: Ink = 0xffc233,
@@ -53,13 +53,4 @@ export function ring(
     const glyph = Math.abs(sin) > 0.72 ? '~' : Math.abs(sin) > 0.4 ? (cos * sin > 0 ? '/' : '\\') : cos > 0 ? ')' : '('; // prettier-ignore
     stage.set(col, row, glyph, dimmed(ink, 0.55 * (1 - left)), on);
   }
-}
-
-/** One of a line of bulbs that light up one after the other, the `n`th of them; and none by day. */
-export function bulb(stage: Stage, x: number, y: number, n: number, glim: number, on: number) {
-  const lit = glim > 0.45;
-  // Two of three burn at a time, and the gap runs along.
-  if (lit && (((n - stage.beat(1.6)) % 3) + 3) % 3 === 0)
-    return stage.mark(x, y, '.', 0xb06a20, on);
-  stage.mark(x, y, lit ? '*' : 'o', lit ? mix(GOLD, FLAME, glim) : 0xd8a040, on);
 }

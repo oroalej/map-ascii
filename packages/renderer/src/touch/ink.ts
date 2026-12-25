@@ -3,6 +3,7 @@ import { asciiBox } from '../ascii';
 import { metersPerCssPx } from '../grid';
 import type { TouchedGround } from './ground';
 import type { TouchScene } from './touches';
+export { between } from '../math';
 
 /** Ground meters in a character, across and down, at the zoom of the click. */
 export function characterMeters(
@@ -24,10 +25,6 @@ export function faded(color: number, step: number): number {
     0,
   );
 }
-
-/** So far from one to the other. */
-export const between = ([from, to]: readonly [number, number], share: number) =>
-  from + (to - from) * share;
 
 /** Quick at first, then slower, 0-1; `sharp` 1 is even. */
 export const easeOut = (t: number, sharp = 2) => 1 - (1 - Math.min(1, Math.max(0, t))) ** sharp;

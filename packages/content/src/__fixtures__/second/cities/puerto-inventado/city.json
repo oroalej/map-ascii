@@ -1,0 +1,12 @@
+{
+  "slug": "puerto-inventado",
+  "name": { "en": "Puerto Inventado", "es": "Puerto Inventado" },
+  "country": "XX",
+  "boundary": { "name": "Puerto Inventado", "admin_level": 8 },
+  "detail_buffer_km": 2,
+  "region": { "bbox": [-71.7, -33.2, -71.4, -32.9] },
+  "subdivision": { "admin_level": 9, "label": { "en": "barrio" } },
+  "languages": ["es"],
+  "smoke_landmark": "Plaza Inventada",
+  "timezone": "America/Santiago"
+}
