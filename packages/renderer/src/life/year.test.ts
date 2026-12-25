@@ -1,6 +1,6 @@
 import type { ClimateConfig } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
-import { betweenYears, EVERGREEN, sameYear, turned, yearAt } from './year';
+import { betweenYears, EVERGREEN, LEAF_AGE, sameYear, turned, yearAt } from './year';
 
 const months = (of: Record<number, number>, otherwise = 0) =>
   Array.from({ length: 12 }, (_, i) => of[i + 1] ?? otherwise);
@@ -33,8 +33,21 @@ describe('the year of what grows', () => {
     const april = yearAt(climate, 2026, APRIL);
     expect(april.dry).toBeCloseTo(0.6);
     expect(april.river).toBeCloseTo(-1);
-    expect(yearAt(climate, 2026, MAY).kinds[0]).toEqual({ flowers: 1, leaves: 1, turning: 0 });
+    expect(yearAt(climate, 2026, MAY).kinds[0]).toEqual({ flowers: 1, leaves: 1, turning: 0, lately: 1, before: 1 }); // prettier-ignore
     expect(april.kinds[1]!.leaves).toBe(1);
+  });
+  it('knows which leaves were on some weeks before, also in the year that has just gone', () => {
+    const bare = (dayOfYear: number) => yearAt(climate, 2026, dayOfYear).kinds[1]!;
+    // Bare in the middle of February, and in full leaf again a month later.
+    const february = 45;
+    expect(bare(february).leaves).toBeCloseTo(0);
+    const after = bare(february + LEAF_AGE.young);
+    expect([after.leaves, after.lately]).toEqual([1, expect.closeTo(0)]);
+    const later = bare(february + LEAF_AGE.dark);
+    expect([later.lately, later.before]).toEqual([1, expect.closeTo(0)]);
+    expect(bare(february + 2 * LEAF_AGE.dark)).toMatchObject({ leaves: 1, lately: 1, before: 1 });
+    // Early in January that goes back into autumn.
+    expect(bare(2)).toMatchObject({ lately: 1, before: 1 });
   });
   it('is green all year, with its rivers at their banks, without one', () => {
     expect(yearAt(undefined, 2026, APRIL)).toEqual(EVERGREEN);
@@ -44,8 +57,12 @@ describe('the year of what grows', () => {
   });
   it('goes over from one to another, and tells when they are the same', () => {
     const [april, may] = [yearAt(climate, 2026, APRIL), yearAt(climate, 2026, MAY)];
-    expect(betweenYears(april, may, 0)).toEqual(april);
-    expect(betweenYears(april, may, 1)).toEqual(may);
+    expect(betweenYears(april, may, 0)).toEqual({ ...april, rush: 0, own: april.river });
+    expect(betweenYears(april, may, 1)).toEqual({ ...may, rush: 0, own: may.river });
+    // What comes down from the mountain on the way.
+    expect(betweenYears(april, { ...april, rush: 1 }, 0.5).rush).toBe(0.5);
+    expect(sameYear(april, { ...april, rush: 0 })).toBe(true);
+    expect(sameYear(april, { ...april, rush: 1 })).toBe(false);
     expect(betweenYears(EVERGREEN, may, 0.5).kinds).toEqual(may.kinds);
     expect(sameYear(april, may)).toBe(false);
     expect(sameYear(april, betweenYears(april, april, 0.5))).toBe(true);

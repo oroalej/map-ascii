@@ -16,11 +16,12 @@ import {
 import type { Programs } from '../gpu-context';
 import { showerUniforms } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
+import { floodUniforms } from '../life/flood';
 import { ownOf, sweepOf, SWEPT, tarpOf } from '../life/sweep';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';
-import { riverTone } from '../life/river-look';
+import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import {
   isBroken,
@@ -53,7 +54,9 @@ import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { castShelter, shelterUniforms } from './shelter';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
+import { tiltUniforms } from './tilt';
 
 /** What each class is, as open ground. */
 const MADE: readonly (readonly [number, readonly RenderClass[]])[] = [
@@ -83,12 +86,12 @@ export function placeUniforms(
   targets: CellTargets,
   frame: DrawingFrame,
 ) {
-  const { view, lighting, daylight } = frame;
+  const { view, lighting } = frame;
   return {
     ...drawingUniforms(targets, frame),
     u_made: made,
     u_subAttr: (frame.crowned ? targets.sub : targets.subBase).attrTex,
-    u_lamps: lighting.u_lampShow * Math.min(1, Math.max(0, 1.5 - 2 * daylight)),
+    u_lamps: lighting.u_lampShow * Math.min(1, Math.max(0, 1.5 - 2 * lighting.u_lampDay)),
     u_road: texture,
     u_outside: (ROAD_LOOK.outside * view.dpr) / SCENE,
     u_scale: (ROAD_LOOK.scale * view.dpr) / SCENE,
@@ -110,6 +113,7 @@ type Held = Records & {
   buffer: WebGLBuffer | null;
   tile?: TileId;
   fixtures?: readonly StreetFixture[];
+  decked?: boolean | undefined;
   /** The records of all but the signals, and when these were last sent, counting or not. */
   still: number[];
   clock?: number;
@@ -132,7 +136,11 @@ function held(gl: GL, programs: Programs): Held {
 
 type Point = readonly [number, number];
 /** The records (`markVertex`) of what stands on the street and hangs over it, but for the signals. */
-export function standing(fixtures: readonly StreetFixture[], tile: TileId): number[] {
+export function standing(
+  fixtures: readonly StreetFixture[],
+  tile: TileId,
+  decked = false,
+): number[] {
   const { place, line, stand, move, records } = recorder(tile);
   const seasonal = fixtures.filter(isSeasonalFixture);
   const strings = selectBuntingRows(seasonal, {
@@ -141,25 +149,28 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
   });
   // What hangs is over the street, and under its lamps.
   for (const fixture of fixtures)
-    if (fixture.kind === 'utility-span') line(Mark.wire, fixture.span.from.at, fixture.span.to.at);
+    if (fixture.kind === 'utility-span' && !('out' in fixture))
+      line(Mark.wire, fixture.span.from.at, fixture.span.to.at);
   for (const fixture of seasonal)
-    if (fixture.kind === 'season-bunting' && strings.has(fixture)) {
+    if (!decked && fixture.kind === 'season-bunting' && strings.has(fixture)) {
       const { from, to, style, seed } = fixture;
       line(Mark.string, from, to, style ? Hung.feast : Hung.pennants, 0, seed & 31);
     }
   for (const fixture of fixtures)
     if (fixture.kind === 'streetlight') {
-      const on = fixture.out ? -1 : 0;
-      if (fixture.style === 'lantern') stand('lantern', fixture.base, on);
-      else if (fixture.state !== LampState.dead) {
-        line(Mark.arm, fixture.base, fixture.tip);
-        stand('lamp', fixture.tip, on);
+      const { out, glow = 0, tint, style, state, base, tip } = fixture;
+      const on = out ? -1 : glow;
+      if (style === 'lantern') stand('lantern', base, on, tint);
+      else if (state !== LampState.dead) {
+        line(Mark.arm, base, tip);
+        stand('lamp', tip, on, tint);
       }
     } else if (fixture.kind === 'flagpole') move('flag', fixture.base, Moves.flies, fixture.seed);
     else if (fixture.kind === 'utility-pole') stand('pole', fixture.pole.at);
     else if (fixture.kind === 'season-lantern')
       if (fixture.out) stand('parol', fixture.lamp.forward, -1);
       else move('parol', fixture.lamp.forward, Moves.glows, fixture.lamp.seed);
+    else if (fixture.kind === 'season-candle') stand('candle', fixture.at);
     else if (fixture.kind === 'season-installation') {
       const { record } = fixture;
       if (record.kind === 'christmas-tree')
@@ -247,9 +258,12 @@ function recorder(tile: TileId) {
     moves = 0,
     looks = 0,
   ) => records.push(...place(from), ...place(to), kind, over, mark << 8, seed, moves, looks);
-  /** `on` 1 shines day and night, 0 with the streetlights and by their light, and -1 not at all. */
-  const stand = (kind: StampKind, at: Point, on = 0) =>
-    line(Mark.stamp, at, at, stampIndex(kind), on);
+  /**
+   * `on` 1 shines day and night, 0 with the streetlights and by their light, and -1 not at all; its
+   * light may have a `tint` (life/lights.ts).
+   */
+  const stand = (kind: StampKind, at: Point, on = 0, tint = 0) =>
+    line(Mark.stamp, at, at, stampIndex(kind), on, tint);
   const move = (kind: keyof typeof LOOKS, at: Point, moves: number, seed: number) =>
     line(Mark.stamp, at, at, stampIndex(kind), 0, seed & 31, moves, LOOKS[kind].length);
   const count = (kind: StampKind, at: Point, digit: number, aside: number) =>
@@ -298,14 +312,18 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
     program,
     {
       ...placeUniforms(programs.roads, targets, frame),
+      ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
       ...poolUniforms(targets, frame),
+      ...tiltUniforms(targets, frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
       u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
       u_flags: frame.theme.uniforms.fixtures.slice(8 * 3, 11 * 3),
       u_river: river,
-      u_riverTone: riverTone(river),
+      u_riverTone: riverTone(frame.weather.year),
+      ...muddyUniforms(frame.mud, frame.scene.texture),
+      u_wet: frame.weather.wet ?? 0,
     },
     programs.fullUniforms,
   );
@@ -324,18 +342,24 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   if (isFar(view.camera) || !programs.roads) return;
   const ground = linkGround(gl, programs);
   if (!ground) return;
+  castShelter(gl, programs, targets, frame);
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,
     {
       ...placeUniforms(programs.roads, targets, frame),
+      ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
+      u_decked: !!frame.decked,
       ...poolUniforms(targets, frame),
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
-      u_riverTone: riverTone(weather.year?.river ?? 0),
+      u_riverTone: riverTone(weather.year),
+      ...muddyUniforms(frame.mud, frame.scene.texture),
+      u_mirrors: 1 - (frame.waterLit ?? 0),
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),
+      ...shelterUniforms(programs, frame, programs.roads.texture),
       u_ripples: rippleUniforms(weather.ripples),
       ...mistUniforms(weather, frame.daylight),
       ...strawUniforms(weather.year),
@@ -358,7 +382,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
 };
 
 export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
-  const { layers, fixtures, clock, view } = frame;
+  const { layers, fixtures, clock, view, decked = false } = frame;
   const draw = isFar(view.camera) ? undefined : marks(gl, programs, targets, frame);
   if (!draw) return;
   // Marked, for what lies flat on the ground (agents.ts) to keep off: a shadow would put a lamp out.
@@ -375,11 +399,11 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
   // Signals change by the half second at most, unless a click has set them to another time.
   const at = Math.floor(clock.at * (clock.offsets ? 10 : 2));
   const counting = clock.runs && stampSize(frame.metersPerPx * frame.box[0]) < 2;
-  const anew = !hardware.tile || hardware.fixtures !== fixtures;
+  const anew = !hardware.tile || hardware.fixtures !== fixtures || hardware.decked !== decked;
   if (anew) {
     const world = lngLatToTile({ z: 16, x: 0, y: 0 }, view.camera.lng, view.camera.lat);
     const tile = { z: 16, x: Math.floor(world.x / EXTENT), y: Math.floor(world.y / EXTENT) };
-    Object.assign(hardware, { fixtures, tile, still: standing(fixtures, tile) });
+    Object.assign(hardware, { fixtures, decked, tile, still: standing(fixtures, tile, decked) });
   }
   if (anew || hardware.clock !== at || hardware.counting !== counting) {
     const records = hardware.still.concat(signaling(fixtures, hardware.tile!, clock, counting));
@@ -410,22 +434,30 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
 export const streetsLined = (gl: GL, programs: Programs, camera: CameraState): boolean =>
   isFar(camera) && !!linkLines(gl, programs);
 
+/** The smallest streets there is room for from afar, where a character covers so many m. */
+export const leastRank = (meters: number): RoadRank =>
+  meters < 10 ? RoadRank.service : meters < 20 ? RoadRank.minor : RoadRank.mid;
+
 /** The streets from afar, the larger ones over the smaller, and all of them over the houses. */
 export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
-  const { view, grid, layers, placement, slots, metersPerPx, box } = frame;
+  const { view, grid, layers, placement, slots, metersPerPx, box, lighting, weather } = frame;
   const program = isFar(view.camera) ? linkLines(gl, programs) : undefined;
   if (!program) return;
   gl.useProgram(program.program);
   setChangedUniforms(
     program,
-    { ...drawingUniforms(targets, frame), u_slots: slots },
+    {
+      ...drawingUniforms(targets, frame),
+      ...floodUniforms(weather.flood),
+      u_gustOffset: weather.gustOffset ?? [0, 0],
+      u_slots: slots,
+      u_meterOrigin: lighting.u_meterOrigin,
+      u_meterStep: lighting.u_meterStep,
+    },
     programs.fullUniforms,
   );
-  // Farther out there is no room for the small ones.
-  const meters = metersPerPx * box[0];
-  const least = meters < 10 ? RoadRank.service : meters < 20 ? RoadRank.minor : RoadRank.mid;
   for (const u_ranks of [
-    [least, RoadRank.minor],
+    [leastRank(metersPerPx * box[0]), RoadRank.minor],
     [RoadRank.mid, RoadRank.major],
   ])
     for (const { tile, mesh } of layers.tiles) {

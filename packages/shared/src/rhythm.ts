@@ -7,7 +7,9 @@ import {
   type RuntimeSeasonConfig,
   type SeasonWindow,
 } from './seasons';
+import { vigilShare, type SeasonVigil } from './revels';
 import { runtimeRoutes, type RoutesConfig, type RuntimeRoutes } from './routes';
+import { runtimeStallRows, type StallRow, type StallRowConfig } from './stall-rows';
 import type { Source } from './schemas';
 import {
   runtimeStreetWorks,
@@ -116,8 +118,25 @@ export type EmergencyConfig = {
 export const PARKING_SLOTS = ['lot', 'centre', 'home'] as const;
 export type ParkingSlot = (typeof PARKING_SLOTS)[number];
 
-/** How full each kind of parking is through the day, as a share of the cars already placed. */
-export type ParkingConfig = Record<ParkingSlot, RhythmCurve> & { source: string };
+/**
+ * How full each kind of parking is through the day: `centre` and `home` as a share of the cars already
+ * placed at those curbs, `lot` and `mall` as the share of a lot's bays that are taken.
+ */
+export type ParkingConfig = Record<ParkingSlot, RhythmCurve> & {
+  /** Lots of malls and big stores, where they fill at hours of their own; else as `lot`. */
+  mall?: RhythmCurve;
+  /** On these days those lots are so much fuller, times `mall` (0 is Sunday). */
+  mall_days?: { weekdays: number[]; factor: number }[];
+  attendant?: ParkingAttendant;
+  source: string;
+};
+
+/** Someone who waves cars into and out of their bays at the lots of malls and big stores. */
+export type ParkingAttendant = {
+  /** When they are there, in local hours; `to` before `from` wraps midnight. */
+  hours: { from: number; to: number };
+  source: string;
+};
 
 export const FLYWAY_SPECIES = ['egret', 'bat'] as const;
 export type FlywaySpecies = (typeof FLYWAY_SPECIES)[number];
@@ -134,6 +153,25 @@ export type FlywayConfig = {
   distance_m: number;
   dusk: [string, string];
   dawn: [string, string];
+  source: string;
+};
+
+/**
+ * An evening at home, which lights the windows of the houses one by one (renderer drawings/homes.ts).
+ * The curves are shares of all homes by the hour, from 12 to 36 (25 is one in the morning), and every
+ * home has a place of its own in each.
+ */
+export type EveningConfig = {
+  /** By when so many have come home and switched the lights on, */
+  home: RhythmCurve;
+  /** and by when so many have gone to bed; the others leave a lamp on all night. */
+  bed: RhythmCurve;
+  /** By when so many are up again before it is light. */
+  rise: RhythmCurve;
+  /** When they sit down to dinner, from the first to the last. */
+  dinner: readonly [from: number, to: number];
+  /** In how many a television is on. */
+  tv: RhythmCurve;
   source: string;
 };
 
@@ -193,6 +231,8 @@ export type CityLifeConfig = {
   sites?: LifeSiteConfig[];
   /** Where its jeepneys and buses go back and forth, for their drivers to call out. */
   routes?: RoutesConfig;
+  /** Streets lined with market stalls. */
+  stalls?: StallRowConfig[];
   /** Curves that replace the defaults, per kind. */
   rhythm?: Rhythm;
   /** Curves that replace `rhythm` on some days of the week; each must agree with it at midnight. */
@@ -209,6 +249,8 @@ export type CityLifeConfig = {
   sounds?: LifeSoundsConfig;
   /** How many windows show lit through the night, per kind of building; default all the same. */
   windows?: WindowCurves;
+  /** What the houses do in the evening; without it, their windows go by `windows` alone. */
+  evening?: EveningConfig;
   /** The garbage round and road repairs; a city without them has none. */
   works?: StreetWorksConfig;
   /** When people who live beside the railway come out to wave at trains; without it, nobody does. */
@@ -216,11 +258,15 @@ export type CityLifeConfig = {
   /** Where the rhythm comes from (content rule: claims carry a source). */
   source: string;
 };
+/** The part that a map in the browser goes by. */
+export type RuntimeEvening = Omit<EveningConfig, 'source'>;
 export type RuntimeCityLife = Omit<
   CityLifeConfig,
-  'routes' | 'seasons' | 'sounds' | 'works' | 'waving'
+  'evening' | 'routes' | 'seasons' | 'sounds' | 'stalls' | 'works' | 'waving'
 > & {
+  evening?: RuntimeEvening;
   routes?: RuntimeRoutes;
+  stalls?: StallRow[];
   seasons?: RuntimeSeasonConfig[];
   sounds?: RuntimeLifeSounds;
   works?: RuntimeStreetWorks;
@@ -247,11 +293,20 @@ function runtimeLifeSounds({
     ...(videoke && { videoke: { hours: videoke.hours } }),
   };
 }
+const runtimeEvening = ({ home, bed, rise, dinner, tv }: EveningConfig): RuntimeEvening => ({
+  home,
+  bed,
+  rise,
+  dinner,
+  tv,
+});
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { routes, seasons, sounds, works, waving, ...general } = life;
+  const { evening, routes, seasons, sounds, stalls, works, waving, ...general } = life;
   return {
     ...general,
+    ...(evening && { evening: runtimeEvening(evening) }),
     ...(routes && { routes: runtimeRoutes(routes) }),
+    ...(stalls && { stalls: runtimeStallRows(stalls) }),
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
     ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
     ...(works && { works: runtimeStreetWorks(works) }),
@@ -367,18 +422,24 @@ export const districtFactor = (
 /** The share of a building's cells lit at full night when a city gives no `windows`. */
 export const DEFAULT_WINDOW_SHARE = 0.12;
 
-/** The share of windows lit at `minutes` past local midnight, per group. An impression. */
+/**
+ * The share of windows lit at `minutes` past local midnight, per group. An impression. On the night
+ * of a `vigil` homes stay up.
+ */
 export function windowShares(
   minutes: number,
   life?: Pick<CityLifeConfig, 'windows'>,
+  vigil?: SeasonVigil,
 ): Record<WindowGroup, number> {
   const curves = life?.windows;
-  return Object.fromEntries(
+  const shares = Object.fromEntries(
     WINDOW_GROUPS.map((group) => [
       group,
       curves ? curveAt(curves[group], minutes) : DEFAULT_WINDOW_SHARE,
     ]),
   ) as Record<WindowGroup, number>;
+  if (vigil) shares.home = Math.max(shares.home, vigilShare(vigil, minutes));
+  return shares;
 }
 
 /** School hours when a city gives none: weekdays, 07:00 to 16:00. An impression. */

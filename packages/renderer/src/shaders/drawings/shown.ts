@@ -2,6 +2,7 @@
 import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
 import { CellBit } from '../../life/config';
+import { leaningGlsl, tiltGlsl } from '../tilt';
 
 export const bits = CellBit.vehicle | CellBit.person | CellBit.boat | CellBit.bird | CellBit.train;
 
@@ -12,13 +13,17 @@ export const subAt = (at: string) =>
 export const COVER = 1 << 10;
 /** Beside an agent's: it is up where the eaves are, and of what covers the ground only leaves are over it. */
 export const HIGH = 1 << 19;
+/** How high up those are, m. */
+const EAVES = 7;
 
 /** Whether whoever goes on these kinds of ground may be seen on what is there. */
-export const shownGlsl = /* glsl */ `
+export const shownGlsl = /* glsl */ `${tiltGlsl}${leaningGlsl}
 uniform int u_bits[${MAX_CLASSES}];
 uniform sampler2D u_subAttr;
 uniform sampler2D u_crowns;            // the sub-cells with the trees' crowns, whoever draws them
+ivec2 slotOf(vec2 at) { return ivec2(floor((at + u_offset) / u_box)); }
 bool leaves(vec2 at) {
+  if (u_tilt.z > 0.0) return seenIn(slotOf(at)).leaves;
   return int(texelFetch(u_crowns, ${subAt('at')}, 0).r * 255.0 + 0.5) == ${classId('tree_crown')};
 }
 // Under a tree: also where the sky shows between its leaves.
@@ -26,6 +31,8 @@ bool shaded(vec2 at) {
   vec2 e = vec2(0.9 * u_perMeter, 0.0);
   return leaves(at) || (leaves(at - e) && leaves(at + e)) || (leaves(at - e.yx) && leaves(at + e.yx));
 }
+// Behind a building that leans over it (tilt.ts), as high up as it is.
+bool hidden(vec2 at, int flags) { return behindHouse(slotOf(at), (flags & ${HIGH}) != 0 ? raisedOf(${EAVES}.0) : 0.0); }
 bool roofed(ivec2 at) {
   int bits = u_bits[int(texelFetch(u_subClass, at, 0).r * 255.0 + 0.5)];
   return (bits & ${COVER}) != 0 && ((bits & ${CellBit.grounds}) == 0 || texelFetch(u_subAttr, at, 0).r > 0.0);
@@ -40,6 +47,6 @@ bool shown(ivec2 at, int bits) {
 // characters: birds are over everything.
 bool covered(vec2 at, int flags) {
   vec2 e = vec2(0.4 * u_box.x, 0.0);
-  return (flags & ${CellBit.bird}) == 0 && (shaded(at - e) || shaded(at + e) || ((flags & ${HIGH}) == 0 && !shown(${subAt('at')}, flags & ${bits})));
+  return (flags & ${CellBit.bird}) == 0 && (hidden(at, flags) || shaded(at - e) || shaded(at + e) || ((flags & ${HIGH}) == 0 && !shown(${subAt('at')}, flags & ${bits})));
 }
 `;

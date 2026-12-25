@@ -1,15 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { MEET } from './config';
+import { describe, expect, it, vi } from 'vitest';
+import { activityLevels, MEET } from './config';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { Mover } from './simulate';
 import { driver, placeOf, spot, stepStreet, streetGeometry, streetPm, streetWorld } from './testing/narrow-street'; // prettier-ignore
 
 type Span = [number, number];
 /** Buildings on both sides of a street from x to x, m from its middle: only one fits between. */
-const pinch = (b: LifeBuilder, [x0, x1]: Span) => {
+const pinch = (b: LifeBuilder, [x0, x1]: Span, wide = 3) => {
   for (const [y0, y1] of [
-    [1.5, 4],
-    [-4, -1.5],
+    [wide / 2, 4],
+    [-4, -wide / 2],
   ] as Span[])
     b.area('blocked', [[spot(x0, y0), spot(x1, y0), spot(x1, y1), spot(x0, y1), spot(x0, y0)]]);
 };
@@ -57,6 +57,35 @@ describe('someone who appears in front of one that overtakes', () => {
     const { street, passer } = appears(25);
     expect(run(street, 60, () => passer.maneuver === undefined)).toBeLessThan(40);
   });
+});
+
+it('tells of whoever waited for another at a narrow place', () => {
+  const street = streetWorld(streetGeometry({ more: (b) => pinch(b, [-8, 8]) })),
+    { life } = street;
+  const turn = vi.spyOn(life.overtakes, 'turn');
+  const first = driver(life, 'car', -30, 1),
+    second = driver(life, 'car', 45, -1);
+  life.movers.push(first, second);
+  run(street, 40, () => placeOf(life, second).x < -30);
+  expect(turn.mock.calls).toEqual([[first, second]]);
+});
+
+it("has a truck that backs out of another's way beep, and tells of it once", () => {
+  const street = streetWorld(streetGeometry({ more: (b) => pinch(b, [-40, 40], 4) })),
+    { life, world, center } = street;
+  const retreat = vi.spyOn(life.overtakes, 'retreat');
+  life.movers.push(
+    driver(life, 'truck', -9, 1, 8, { v: 0 }),
+    driver(life, 'truck', 4, -1, 8, { v: 0 }),
+  );
+  let beeps = 0;
+  run(street, 3, () => {
+    const backing = world.visible(18, activityLevels(1), center).filter((agent) => agent.backing);
+    expect(backing.length).toBeLessThanOrEqual(1);
+    beeps += backing.length;
+  });
+  expect(retreat).toHaveBeenCalledTimes(1);
+  expect(beeps).toBeGreaterThan(20);
 });
 
 it('keeps a turn in one street apart from one in the next', () => {

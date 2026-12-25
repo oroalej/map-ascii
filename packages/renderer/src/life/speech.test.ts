@@ -331,10 +331,11 @@ describe('speech visibility', () => {
     expect(lifeVisibleOnSurface(person, 128, classId('paving'), classId('paving'), 0)).toBe(false);
   });
   it('does not query rejected, label-covered or offscreen actors, or exceed the shared queue', () => {
-    for (const block of ['owner', 'label', 'edge', 'queue']) {
+    for (const block of ['owner', 'label', 'roof', 'edge', 'queue']) {
       const f = fixture();
       if (block === 'owner') f.frame.owners.fill(0);
       if (block === 'label') f.frame.labelsCover = () => true;
+      if (block === 'roof') f.frame.hidden = () => true;
       if (block === 'edge') f.frame.size = { width: 50, height: 50 };
       if (block === 'queue') f.readback.size = 4;
       f.controller.update(f.frame, 0);

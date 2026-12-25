@@ -10,6 +10,7 @@ import { SIZES } from '../characters';
 import { artStamp, Role, type Art, type Stamp } from '../drawings/stamps';
 import { sample } from '../life/exhaust';
 import { LETTERS } from '../shaders/ascii';
+import { raisedOf, seenAt, type Tilt } from '../tilt';
 
 /** A color as 0xRRGGBB. */
 export type Ink = number;
@@ -22,13 +23,15 @@ export const On = {
   roofs: 1,
   land: 2,
   water: 4,
+  /** On all of them, a building that leans among them: for what hangs on its roof. */
+  any: 7,
   over: 8,
   /** It gives its own light, so night doesn't dim it. */
   lit: 16,
 } as const;
 
 /** Each character's number in the atlas plus one, by its code. */
-const NUMBERS = new Uint8Array(128);
+export const NUMBERS = new Uint8Array(128);
 LETTERS.forEach((glyph, i) => (NUMBERS[glyph.charCodeAt(0)] = i + 1));
 
 /** What a stamp's characters are colored by their role (drawings/stamps.ts `Role`). */
@@ -41,10 +44,11 @@ export type Paints = {
 
 /** A color `share` of the way from one to another. */
 export const mix = (a: Ink, b: Ink, share: number): Ink =>
-  [16, 8, 0].reduce((all, shift) => {
-    const [from, to] = [(a >> shift) & 255, (b >> shift) & 255];
-    return all | (Math.round(from + (to - from) * share) << shift);
-  }, 0);
+  // It is asked for thousands of times a picture, hence so plain.
+  (part(a >> 16, b >> 16, share) << 16) |
+  (part((a >> 8) & 255, (b >> 8) & 255, share) << 8) |
+  part(a & 255, b & 255, share);
+const part = (from: number, to: number, share: number) => Math.round(from + (to - from) * share);
 /** A color `share` of the way to black. */
 export const dimmed = (color: Ink, share: number) => mix(color, 0, share);
 
@@ -136,6 +140,8 @@ export type StageView = {
   base: readonly [number, number];
   /** Where a place is, in characters from the top left. */
   project: (lng: number, lat: number) => readonly [number, number];
+  /** How buildings lean (tilt.ts), its middle in m from the top left. */
+  tilt?: Tilt | undefined;
 };
 
 /** Of `Stage.hearts`: right here. */
@@ -179,8 +185,8 @@ export class Stage {
     this.marks.fill(0);
     this.rules.fill(0);
     this.hearts.fill(MIDDLE);
-    const keep = [0, 0, 0, 255 * (1 - 0.6 * night)];
-    for (let i = 0; i < size * 4; i++) this.light[i] = keep[i & 3]!;
+    this.light.fill(0);
+    for (let i = 3; i < size * 4; i += 4) this.light[i] = 255 * (1 - 0.6 * night);
   }
 
   /** How large the stage is, m. */
@@ -195,6 +201,11 @@ export class Stage {
   spot([lng, lat]: HistoryPosition): [number, number] {
     const [col, row] = this.view!.project(lng, lat);
     return [col * this.wide, row * this.tall];
+  }
+
+  /** Where the roof of a building so many m high is seen, of what stands at a place on the stage. */
+  roofAt(x: number, y: number, height = 0): readonly [number, number] {
+    return seenAt(this.view!.tilt, [x, y], raisedOf(height));
   }
 
   /** A path to follow; `aside` m to the right of it, for those who go beside each other. */
@@ -271,6 +282,11 @@ export class Stage {
   taken(col: number, row: number) {
     return this.marks[(row * this.cols + col) * 4 + 3]! > 0;
   }
+  /** Whether the scene has something in the air there already. */
+  isAloft(col: number, row: number) {
+    if (col < 0 || row < 0 || col >= this.cols || row >= this.rows) return false;
+    return this.taken(col, row) && (this.rules[row * this.cols + col]! & On.over) > 0;
+  }
   /** Whether it is on the stage, and the scene has nothing there. */
   isFree(col: number, row: number) {
     return col >= 0 && row >= 0 && col < this.cols && row < this.rows && !this.taken(col, row);
@@ -305,18 +321,22 @@ export class Stage {
     const [r, g, b] = [(color >> 16) * strength, ((color >> 8) & 255) * strength, (color & 255) * strength]; // prettier-ignore
     const [left, right] = [Math.floor((x - reach) / wide), Math.ceil((x + reach) / wide)];
     const [top, bottom] = [Math.floor((y - reach) / tall), Math.ceil((y + reach) / tall)];
-    for (let row = Math.max(0, top); row < Math.min(rows, bottom); row++)
-      for (let col = Math.max(0, left); col < Math.min(cols, right); col++) {
-        const off = Math.hypot((col + 0.5) * wide - x, (row + 0.5) * tall - y) / reach;
-        if (off >= 1) continue;
-        const share = (1 - off) ** 2;
-        const i = (row * cols + col) * 4;
+    const [from, to] = [Math.max(0, left), Math.min(cols, right)];
+    for (let row = Math.max(0, top); row < Math.min(rows, bottom); row++) {
+      const dy = (row + 0.5) * tall - y;
+      for (let col = from, i = (row * cols + from) * 4; col < to; col++, i += 4) {
+        const dx = (col + 0.5) * wide - x;
+        // Not `hypot`, which takes ten times as long.
+        const near = 1 - Math.sqrt(dx * dx + dy * dy) / reach;
+        if (near <= 0) continue;
+        const share = near * near;
         light[i] = light[i]! + r * share;
         light[i + 1] = light[i + 1]! + g * share;
         light[i + 2] = light[i + 2]! + b * share;
         // What is lit is seen again as by day.
         light[i + 3] = light[i + 3]! + (255 - light[i + 3]!) * share * 0.8;
       }
+    }
   }
 
   /** Stamps are drawn once for each `key`, which has to say all they depend on. */

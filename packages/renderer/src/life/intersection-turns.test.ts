@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { metersPerUnit } from '../raster/geometry';
+import { KINEMATICS } from './config';
 import { LifeBuilder, LifeLine } from './geometry';
 import { LifeWorld } from './simulate';
 import { worldTiles } from './testing/scenarios';
@@ -38,11 +39,14 @@ function crossingRun(split: boolean, oneway = false, seconds = 120) {
     perpendicular = 0,
     straightIndicated = false,
     perpendicularIndicated = false,
-    legal = true;
+    legal = true,
+    hardestStop = 0;
   for (let frame = 0; frame < seconds * 30; frame++) {
+    const speeds = new Map(life.movers.map((m) => [m, m.v]));
     world.step(1 / 30, undefined, 18);
     for (const m of life.movers) {
       if (m.kind !== 'vehicle') continue;
+      hardestStop = Math.max(hardestStop, (((speeds.get(m) ?? 0) - (m.v ?? 0)) / pm) * 30);
       if (oneway && m.dir !== life.geo.oneway![m.line]) legal = false;
       const arrival = arrivals.get(m);
       if (!arrival) continue;
@@ -65,6 +69,7 @@ function crossingRun(split: boolean, oneway = false, seconds = 120) {
     perpendicularIndicated,
     legal,
     hardCaps: life.motionStats.hardCaps,
+    hardestStop,
   };
 }
 
@@ -80,7 +85,10 @@ describe('shared interior intersections', () => {
       expect(after.perpendicular).toBeGreaterThan(0);
       expect(after.straightIndicated).toBe(false);
       expect(after.perpendicularIndicated).toBe(true);
-      expect(after.hardCaps).toBeLessThanOrEqual(2 * before.hardCaps);
+      // A car that creeps at its line stops a little short for one that turns in: capped for a few
+      // steps, yet no harder than a car brakes.
+      expect(after.hardCaps).toBeLessThanOrEqual(3 * before.hardCaps);
+      expect(after.hardestStop).toBeLessThan(KINEMATICS.car!.maxBrake + 0.01);
     });
   });
   it('takes only legal exits at split one-way intersections for 60 seconds', () => {

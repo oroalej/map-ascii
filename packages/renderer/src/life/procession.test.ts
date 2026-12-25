@@ -6,11 +6,11 @@ import {
   liveProgress,
   motionProfile,
   PROCESSION,
-  ProcessionScene,
   profileAt,
   scheduledDay,
   routePolyline,
 } from './procession';
+import { ProcessionScene } from './procession-scene';
 import { SHIRT_PAINTS } from './people';
 import { LifeWorld } from './simulate';
 import { LifeInspection } from './inspection';

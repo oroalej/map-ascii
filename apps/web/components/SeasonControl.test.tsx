@@ -1,5 +1,5 @@
 import type { Atlas } from '@atlas/renderer';
-import type { ProcessionRoute, SeasonConfig } from '@atlas/shared';
+import { epochDay, type ProcessionRoute, type SeasonConfig } from '@atlas/shared';
 import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -31,7 +31,10 @@ beforeEach(() => {
   }));
   useUiStore.setState({ processions: [], procession: null });
   useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 18 } });
-  useLifeStore.setState({ season: 'auto', enabled: false, time: 'night', wind: 'calm' });
+  useLifeStore.setState({
+    ...{ season: 'auto', enabled: false, time: 'night', wind: 'calm' },
+    ...{ month: undefined, fromSeason: undefined },
+  });
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -139,6 +142,66 @@ it('offers Today and each pack title in one click, keeps the season of today on 
     time: 'night',
     wind: 'calm',
   });
+});
+it('sets the time and the month of a season that has a moment, and puts them back with Today', () => {
+  const seasons = [
+    { ...season('winter', 'Winter', 12), moment: { day: -6, at: 1430 } },
+    { ...season('feast', 'Feast', 9), moment: { day: -10, at: 1080 } },
+    season('plain', 'Plain', 5),
+  ];
+  const set = () => {
+    const { season, time, month } = useLifeStore.getState();
+    return [season, time, month];
+  };
+  const note = () => container.querySelector('p')?.textContent;
+  const changes = vi.fn();
+  const off = useLifeStore.subscribe(changes);
+  act(() => root.render(createElement(SeasonControl, { seasons })));
+  expect(note()).toBeUndefined();
+  choose('Winter');
+  expect(set()).toEqual(['winter', 1430, 12]);
+  expect(note()).toBe('On December 24. Sets the time and month.');
+  // One of the menu's own hours, and still what there was before the first.
+  choose('Feast');
+  expect(set()).toEqual(['feast', 'dusk', 9]);
+  expect(note()).toBe('On September 20. Sets the time and month.');
+  choose('Today · Winter');
+  expect(set()).toEqual(['auto', 'night', undefined]);
+  // Each of them in one go: everybody on the map starts over with it.
+  expect(changes).toHaveBeenCalledTimes(3);
+  off();
+  // What was set by hand since stays, and one without a moment changes nothing else.
+  choose('Winter');
+  act(() => useLifeStore.setState({ time: 'noon' }));
+  choose('Plain');
+  expect(set()).toEqual(['plain', 'noon', undefined]);
+  expect(note()).toBeUndefined();
+});
+it('says nothing of another day while an event of today goes on', () => {
+  const winter = { ...season('winter', 'Winter', 12), moment: { day: -6, at: 1430 } };
+  act(() => root.render(createElement(SeasonControl, { seasons: [winter] })));
+  choose('Winter');
+  expect(container.querySelector('p')).not.toBeNull();
+  act(() => useUiStore.setState({ procession: { id: 'boats', live: true, progress: 0.5 } }));
+  expect(container.querySelector('p')).toBeNull();
+});
+it('shows the season of the event that plays again, and ends that for another', () => {
+  const stopProcession = vi.fn();
+  useAtlasInstance.setState({ atlas: { stopProcession } as unknown as Atlas });
+  const time = { day: epochDay(2026, 9, 11), instantMs: 0, minute: 720, date: '', time: '12:00' };
+  const procession = { id: eventFixtures[0]!.id, live: false, progress: 0, time };
+  act(() => {
+    useUiStore.setState({ processions: eventFixtures, procession });
+    root.render(createElement(SeasonControl, { seasons }));
+  });
+  expect(chosen()).toEqual(['Feast']);
+  expect(container.querySelector('p')!.textContent).toContain('On September 11.');
+  expect(useLifeStore.getState()).toMatchObject({ season: 'auto', time: 'night' });
+  // Today has been the choice all along, so the map hears of no other.
+  choose('Today · Winter');
+  expect(stopProcession).toHaveBeenCalledOnce();
+  act(() => useUiStore.setState({ procession: null }));
+  expect(chosen()).toEqual(['Today · Winter']);
 });
 it('reads today from the calendar in the city, and names no season outside them all', () => {
   // Still November 30 in Greenwich.

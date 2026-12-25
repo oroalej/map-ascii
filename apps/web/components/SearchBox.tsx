@@ -1,9 +1,16 @@
 'use client';
 
-import type { SearchEntry } from '@atlas/shared';
+import type { MountainConfig, SearchEntry } from '@atlas/shared';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import { typingInField } from '@/lib/dom';
-import { loadSearch, search, TYPE_LABELS, type CitySearch } from '@/lib/search';
+import {
+  loadSearch,
+  mountainEntry,
+  search,
+  TYPE_LABELS,
+  withEntry,
+  type CitySearch,
+} from '@/lib/search';
 import { useAtlasInstance } from '@/state/store';
 import { selectPlace } from '@/state/selection';
 import { timelineControls } from '@/state/timeline';
@@ -31,10 +38,13 @@ export function goToEntry(entry: SearchEntry, origin: SelectionOrigin) {
 export function SearchBox({
   city,
   subdivisionLabel,
+  mountain,
   onOpen,
 }: {
   city: string;
   subdivisionLabel: string;
+  /** The pack's mountain, which is found here too. */
+  mountain?: MountainConfig | undefined;
   /** The visitor is searching. Tab only passing through the field is not. */
   onOpen?: () => void;
 }) {
@@ -49,7 +59,11 @@ export function SearchBox({
     if (load.status === 'ready' || load.status === 'loading') return;
     setLoad({ status: 'loading' });
     loadSearch(city).then(
-      (data) => setLoad({ status: 'ready', data }),
+      (data) =>
+        setLoad({
+          status: 'ready',
+          data: mountain ? withEntry(data, mountainEntry(mountain)) : data,
+        }),
       () => setLoad({ status: 'error' }),
     );
   };

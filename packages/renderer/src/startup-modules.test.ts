@@ -25,6 +25,21 @@ it('starts the canvas without what only the simulation or a later import needs',
     expect(canvas, name).not.toContain(`./life/${name}.ts`);
   for (const name of ['drawings', 'power', 'raster/geometry', 'roads', 'surfaces', 'touch'])
     expect(canvas, name).not.toContain(`./${name}.ts`);
+  for (const name of ['exhaust', 'procession-scene', 'procession-street'])
+    expect(canvas, name).not.toContain(`./life/${name}.ts`);
+});
+
+it('leaves the full shaders, and what draws only with them, to a file of their own', () => {
+  const canvas = reach('./index.ts');
+  const late = reach('./late.ts');
+  expect(canvas).toContain('./shaders/boot.ts');
+  for (const name of [
+    'bloom',
+    ...['fireworks', 'folklore', 'glyph', 'select'].map((n) => `shaders/${n}`),
+  ]) {
+    expect(late).toContain(`./${name}.ts`);
+    expect(canvas, name).not.toContain(`./${name}.ts`);
+  }
 });
 
 it('keeps the tile worker from what starts it, which a build would follow without end', () => {

@@ -34,6 +34,7 @@ import {
   detailTags,
   kindOf,
   layerFor,
+  mappedHeight,
   roadWidth,
   sidewalkOf,
   onewayOf,
@@ -141,6 +142,8 @@ export type AtlasProperties = Partial<ShopAnchor> & {
   name?: string;
   /** Buildings and trees, in meters. */
   height?: number;
+  /** The OSM tag the height comes from, if not from the class; step 04 uses it and drops it. */
+  height_mapped?: 'height' | 'levels';
   /** Trees: crown diameter in meters (`treeSize`). */
   crown?: number;
   /** Roads: carriageway width in meters (the renderer draws it from Place level). */
@@ -338,7 +341,11 @@ export function normalize(
       if (value) properties[tag] = value;
     }
     const height = buildingHeight(tags, cls);
-    if (height !== undefined) properties.height = height;
+    if (height !== undefined) {
+      properties.height = height;
+      const from = mappedHeight(tags)?.from;
+      if (from) properties.height_mapped = from;
+    }
     if (cls === 'tree') Object.assign(properties, treeSize(tags));
     const width = roadWidth(tags, cls);
     if (width !== undefined) properties.width = width;

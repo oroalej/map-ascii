@@ -154,7 +154,7 @@ export class Humps {
 
   /** How high the front and the rear wheels are on one now, 0-1; nothing if none are. */
   under(m: Mover): readonly [number, number] | undefined {
-    if (m.kind !== 'vehicle' || !m.vehicle || !this.lines.has(m.line)) return;
+    if (m.kind !== 'vehicle' || !m.vehicle || m.offRoad || !this.lines.has(m.line)) return;
     const at = this.life.travelled(m),
       axle = VEHICLES[m.vehicle].length * HUMP_DRIVE.axle;
     for (const along of this.on(m.line, m.dir)) {

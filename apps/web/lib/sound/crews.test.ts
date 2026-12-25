@@ -149,11 +149,23 @@ it('rings the bell of a garbage truck that rolls along slowly, now and then', ()
   expect(Math.min(...gaps(heard))).toBeGreaterThanOrEqual(15);
   // It has one bell, on one note.
   expect(new Set(heard.map(({ rate }) => rate)).size).toBe(1);
+  expect(new Set(heard.map(({ who }) => who)).size).toBe(1);
+  expect(heard[0]!.who).toBeDefined();
   // In a hurry it doesn't, nor while it just stands there.
   expect(rolling(9, 20)).toEqual([]);
   expect(rolling(0, 60)).toEqual([]);
   expect(listen((t) => [truck(t - 10, { vehicle: 'truck' })], 20)).toEqual([]);
   expect(listen((t) => [truck(t - 10, { parked: true })], 20)).toEqual([]);
+});
+
+it('beeps evenly for as long as a truck backs up', () => {
+  const heard = listen(
+    (t) => [truck(0, { vehicle: 'truck', ...(t < 8 && { backing: true }) })],
+    20,
+  );
+  expect(new Set(heard.map(({ name }) => name))).toEqual(new Set(['reverseBeep']));
+  expect(heard[0]!.time).toBe(0);
+  expect(gaps(heard)).toEqual([2, 2, 2]);
 });
 
 it('rings when it has just stopped, once, unless it has only just rung', () => {

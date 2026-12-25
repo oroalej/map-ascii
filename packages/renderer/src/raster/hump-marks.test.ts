@@ -35,7 +35,7 @@ const town = (
     ]),
   ];
   const layer = { extent: 4096, length: features.length, feature: (i: number) => features[i]! };
-  const off = [false, false, false, false, false] as const;
+  const off = [false, false, false, false, false, false, 0] as const;
   return buildTileGeometry(
     { map: layer },
     createIdRegistry(),

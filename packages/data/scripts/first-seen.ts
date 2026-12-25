@@ -20,7 +20,7 @@ import {
   sighting,
 } from './lib/first-seen';
 import { readFootprints } from './lib/first-seen-footprints';
-import { presenceGrids, utmEpsg, utmZone, YEARS } from './lib/first-seen-rasters';
+import { temporalGrids, utmEpsg, utmZone, YEARS } from './lib/first-seen-rasters';
 import { paths } from './step';
 
 const { values } = parseArgs({
@@ -44,9 +44,10 @@ async function firstSeen(slug: string): Promise<FirstSeen> {
 
   const series = buildings.map((): number[] => []);
   const dir = join(paths.raw, slug, 'open-buildings-temporal');
-  for await (const grid of presenceGrids(cellsBbox(buildings), utmEpsg(zone, south), YEARS, dir, {
+  const grids = temporalGrids('presence', cellsBbox(buildings), utmEpsg(zone, south), YEARS, dir, {
     offline: values.offline,
-  })) {
+  });
+  for await (const grid of grids) {
     const shiftOf = measureShifts(buildings, grid);
     let moved = 0;
     buildings.forEach((building, i) => {

@@ -105,6 +105,21 @@ it('keeps emoji deadlines on elapsed time through slow frames without advancing 
   expect(a.life.emoji.cue(a.human)).toBeUndefined();
 });
 
+it('tells moods and speech what the mountain does with the weather, and forgets it with it', () => {
+  const { world, life } = pedestrianWorld();
+  world.setEmojiView([19, 1, [0, 0]]);
+  const moods = vi.spyOn(life.emoji, 'step');
+  const speech = vi.spyOn(life.momentHost.sceneHost, 'step');
+  for (const now of [
+    { slopes: 'inside', mountainRain: 'high' },
+    { slopes: undefined, mountainRain: undefined },
+  ] as const) {
+    world.step(0.1, undefined, 19, undefined, undefined, { rain: 0, ...now });
+    expect(moods.mock.lastCall![2]).toMatchObject(now);
+    expect(speech.mock.lastCall![2]).toMatchObject(now);
+  }
+});
+
 it('reuses borrowed inputs without keeping actor references or stale passenger and visit fields', () => {
   const { world, life, car, human } = pedestrianWorld();
   world.setEmojiView([19, 1, [0, 0]]);

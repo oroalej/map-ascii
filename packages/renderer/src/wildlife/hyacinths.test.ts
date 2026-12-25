@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { LifeLine } from '../life/geometry';
 import { marksAt } from '../touch/testing';
 import { metersTo, tileOn, type Land } from './frog-testing';
@@ -304,4 +304,53 @@ it('is no wider than a narrow river lets it be', () => {
   expect(frames.at(-1)!.length).toBeGreaterThan(0);
   for (const { size } of clumpsOf(them)) expect(size).toBeLessThan(HYACINTHS.narrow * 10 + 0.6);
   expect(Math.max(...frames.flat().map(({ y }) => Math.abs(y)))).toBeLessThan(5);
+});
+
+describe('while rain from the mountain comes down', () => {
+  const washed = (them: Hyacinths) => clumpsOf(them).filter((clump) => clump.washed);
+  it('carries branches and foam among them, faster than on other days, and then no more', () => {
+    const them = new Hyacinths();
+    const scene = sceneOf(STRAIGHT);
+    const far = (frames: Seen[][]) => {
+      const steps = frames.slice(1).flatMap((frame, i) =>
+        frame.flatMap(({ id, x }) => {
+          const was = frames[i]!.find((one) => one.id === id);
+          return was ? [x - was.x] : [];
+        }),
+      );
+      return mean(steps);
+    };
+    const calm = play(them, scene, 60);
+    expect(washed(them)).toEqual([]);
+    const wild = play(them, { ...scene, rush: 1 }, 60, 60);
+    expect(new Set(washed(them).map((clump) => clump.washed))).toEqual(new Set(['branch', 'foam']));
+    expect(washed(them).length).toBeGreaterThan(5);
+    expect(far(wild)).toBeGreaterThan(2 * far(calm));
+    const branches = washed(them).filter((clump) => clump.washed === 'branch').length;
+    // The foam dissolves, and the branches go by, but for one that is caught at a bank.
+    play(them, scene, 15, 120);
+    expect(washed(them).filter((clump) => clump.washed === 'foam')).toEqual([]);
+    play(them, scene, 600, 135, 2);
+    expect(washed(them).length).toBeLessThanOrEqual(branches / 3);
+  });
+  it('brings some of both up in the middle of the view, for whoever has just come', () => {
+    const them = new Hyacinths();
+    const scene = { ...sceneOf(STRAIGHT), rush: 1 };
+    // Those from the edge of the view are no further than this by then.
+    const far = 14 * 4 * 0.6;
+    const middle = new Set<string>();
+    for (const frame of play(them, scene, 14))
+      for (const { id, x } of frame) {
+        const { washed: as } = clumpsOf(them).find((clump) => clump.id === id) ?? {};
+        if (as && x > -60 - HYACINTHS.margin + far) middle.add(as);
+      }
+    expect(middle).toEqual(new Set(['branch', 'foam']));
+  });
+  it('tells the legend of water hyacinths, not of what else floats there', () => {
+    const them = new Hyacinths();
+    const scene = { ...sceneOf(STRAIGHT), rush: 1 };
+    play(them, scene, 60);
+    for (const clump of clumpsOf(them)) clump.washed ??= 'foam';
+    expect(them.update({ ...scene, clock: 60.1 }).seen).toBeUndefined();
+  });
 });

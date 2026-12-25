@@ -50,10 +50,10 @@ import {
   packRoofSurface,
   RoofShape,
   partitionRoofTriangles,
-  ROOF_REACH,
   plannedRoofFrame,
   type RoofSurfaceFrame,
 } from './roofs';
+import { ROOF_REACH } from '../glyphs/roofs';
 import {
   cellClassName,
   classId,
@@ -65,7 +65,6 @@ import {
   OLD_ROOF_PAINTS,
   PastBit,
   ROOF_PAINT_COUNT,
-  TREE_KINDS,
   variantCode,
   type RenderClass,
 } from '../classes';
@@ -85,7 +84,7 @@ import {
   type SeasonalPayload,
 } from '../life/geometry';
 import { HUMP_STRIDE, type HumpStreet } from '../life/hump-sites';
-import { CROWN_LIGHT, CROWN_MASS, ROAD_AREA_ZOOM, ROOF_ZOOM, SWAY } from '../glyphs/select';
+import { CROWN_LIGHT, ROAD_AREA_ZOOM, ROOF_ZOOM, SWAY } from '../glyphs/select';
 import { RoadAccess, stripRing } from '../life/terrain';
 import {
   finalizeControlledCrossings,
@@ -101,8 +100,10 @@ import {
   LIFE_TILE_MIN_ZOOM,
 } from '../life/config';
 import { habitatOf } from '../life/birds';
-import { ROAD_RIBBON_ZOOM, RoadShape, type RoadMesh } from './road-records';
+import { ROAD_RIBBON_ZOOM, RoadRank, RoadShape, type RoadMesh } from './road-records';
 import { RoadBuilder, roadRank } from './roads';
+import { lotAisles } from './lot-aisles';
+import { markMallLots } from './lot-malls';
 import {
   bendRoads,
   buildingsNear,
@@ -116,7 +117,10 @@ import {
 } from './road-lines';
 import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } from './banks';
 import { tileMarks } from './tile-marks';
+import { bankClumps, CLUMPS } from './bank-trees';
 import { plantedSeed } from './groves';
+import { isHome } from './homes';
+import { GlowBuilder, litBy, Lit } from './glow';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
 import { crownTree, packTrees, type TreeRecord } from './tree-records';
 import {
@@ -296,6 +300,10 @@ export type TileGeometry = GroundGeometry & {
   woods?: true;
   /** Its crowns beside water (raster/shore-trees.ts), in the archive's finest tiles only. */
   shoreTrees?: Float32Array;
+  /** Its homes (raster/homes.ts), for the lights in their windows. */
+  homes?: Float32Array;
+  /** What of it is lit at night (raster/glow.ts), for the city's glow from afar. */
+  glow?: Float32Array;
   /**
    * Region-only features (the pipeline's `region` flag), kept apart: they are tiled only to
    * `REGION_TILE_MAX_ZOOM`, and deeper views draw them from that zoom's tile under the
@@ -516,9 +524,22 @@ const EARLY_SHOP_KIND = 'shop=bakery';
 
 /** Direction the light comes from, in tile coordinates (y down): from the south-east. */
 
-/** Sides of the polygon a tree's crown is drawn as. */
-export const CROWN_SIDES = 24;
-const CROWN_CIRCUMSCRIPTION = 1 / Math.cos(Math.PI / CROWN_SIDES);
+/** Sides of a tree's crown. */
+const CROWN_SIDES = 24;
+/**
+ * Sides of the polygon it is drawn as in the cells, by every other point of its outline. Few: a city
+ * has tens of thousands of crowns, and what people see of them is drawn by drawings/trees.ts.
+ */
+export const CROWN_CELL_SIDES = CROWN_SIDES / 2;
+/**
+ * What a crown keeps parked cars out of: a ring of straight sides around a circle of 1. The bats and
+ * the pigeons know a crown by its count of points (wildlife/roost-trees.ts, wildlife/plaza-ground.ts).
+ */
+const CROWN_CIRCLE = Array.from({ length: CROWN_SIDES + 1 }, (_, i) => {
+  const angle = (i * 2 * Math.PI) / CROWN_SIDES,
+    r = 1 / Math.cos(Math.PI / CROWN_SIDES);
+  return { x: r * Math.cos(angle), y: r * Math.sin(angle) };
+});
 
 /** Mulberry32: a small seeded generator of numbers in [0, 1). */
 function random(seed: number): () => number {
@@ -536,20 +557,15 @@ function random(seed: number): () => number {
  * repeated last), lobed and a little oval like a real canopy, its shape picked by `seed`. Its
  * mean radius is `radius`, so the crown keeps the tree's diameter.
  */
-export function crownRing(
-  center: TilePoint,
-  radius: number,
-  seed: number,
-  sides = CROWN_SIDES,
-): TilePoint[] {
+export function crownRing(center: TilePoint, radius: number, seed: number): TilePoint[] {
   const next = random(seed);
   const lobes = 3 + Math.floor(next() * 3);
   const phase1 = next() * 2 * Math.PI;
   const phase2 = next() * 2 * Math.PI;
   const stretch = 0.88 + next() * 0.24;
   const axis = next() * Math.PI;
-  const shape = Array.from({ length: sides }, (_, i) => {
-    const a = (-2 * Math.PI * i) / sides;
+  const shape = Array.from({ length: CROWN_SIDES }, (_, i) => {
+    const a = (-2 * Math.PI * i) / CROWN_SIDES;
     const lumps =
       1 +
       0.14 * Math.sin(lobes * a + phase1) +
@@ -567,107 +583,6 @@ export function crownRing(
     y: center.y + (radius * r * Math.sin(a)) / mean,
   }));
   return [...ring, ring[0]!];
-}
-
-/** Sides of a leaf mass on a crown. */
-export const CROWN_MASS_SIDES = 12;
-
-/** One leaf mass on a crown: an open outline around `center`, on `tier` (1 to `CROWN_MASS.top`). */
-export type CrownMass = { center: TilePoint; ring: TilePoint[]; tier: number };
-
-const PALM_VARIANT = TREE_KINDS.indexOf('palm') + 1;
-
-/**
- * The leaf masses over a tree's crown, inside its `base` ring (`crownRing`, whose silhouette is the
- * crown's), by `seed`: 5 to 9 lobed banks staggered around the trunk on three tiers, or for a palm
- * (`variant`, classes.ts `TREE_KINDS`) 9 to 13 fronds around a small crownshaft.
- */
-export function crownMasses(
-  trunk: TilePoint,
-  radius: number,
-  base: readonly TilePoint[],
-  seed: number,
-  variant = 0,
-): CrownMass[] {
-  const next = random(seed ^ 0x5bd1e995);
-  const between = (low: number, high: number) => low + next() * (high - low);
-  // The base's reach toward a point, from the trunk: its sides are evenly spaced by angle, so the
-  // ray leaves through a known side.
-  const sides = base.length - 1;
-  const reachAt = (q: TilePoint) => {
-    const dx = q.x - trunk.x;
-    const dy = q.y - trunk.y;
-    const turn = -Math.atan2(dy, dx) / (2 * Math.PI);
-    const i = Math.floor((turn - Math.floor(turn)) * sides) % sides;
-    const ax = base[i]!.x - trunk.x;
-    const ay = base[i]!.y - trunk.y;
-    const ex = base[i + 1]!.x - base[i]!.x;
-    const ey = base[i + 1]!.y - base[i]!.y;
-    const length = Math.hypot(dx, dy) || 1;
-    return (ax * ey - ay * ex) / ((dx * ey - dy * ex) / length || 1);
-  };
-  const inside = (q: TilePoint, margin = 0.97): TilePoint => {
-    const r = Math.hypot(q.x - trunk.x, q.y - trunk.y);
-    if (r === 0) return q;
-    const limit = reachAt(q) * margin;
-    return r <= limit
-      ? q
-      : { x: trunk.x + ((q.x - trunk.x) * limit) / r, y: trunk.y + ((q.y - trunk.y) * limit) / r };
-  };
-  const polar = (angle: number, r: number): TilePoint => ({
-    x: trunk.x + Math.cos(angle) * r,
-    y: trunk.y + Math.sin(angle) * r,
-  });
-  const banks = (
-    tier: number,
-    count: number,
-    [nearest, farthest]: readonly [number, number],
-    [smallest, largest]: readonly [number, number],
-  ): CrownMass[] => {
-    const phase = next() * 2 * Math.PI;
-    return Array.from({ length: count }, (_, i) => {
-      const angle = phase + ((i + (next() - 0.5) * 0.7) * 2 * Math.PI) / count;
-      const center = inside(polar(angle, between(nearest, farthest) * radius), 0.8);
-      const shapeSeed = Math.floor(next() * 0x100000000);
-      const size = between(smallest, largest) * radius;
-      const ring = crownRing(center, size, shapeSeed, CROWN_MASS_SIDES)
-        .slice(0, -1)
-        .map((q) => inside(q));
-      return { center, ring, tier };
-    });
-  };
-  if (variant === PALM_VARIANT) {
-    const count = 9 + Math.floor(next() * 5);
-    const phase = next() * 2 * Math.PI;
-    const fronds = Array.from({ length: count }, (_, i): CrownMass => {
-      const tier = i % 2 === 0 ? 1 : 2;
-      const angle = phase + ((i + (next() - 0.5) * 0.5) * 2 * Math.PI) / count;
-      const length = (tier === 1 ? between(0.92, 1) : between(0.7, 0.82)) * radius;
-      const width = between(0.13, 0.17) * radius;
-      const at = (along: number, across: number) => {
-        const r = 0.06 * radius + along * length;
-        return inside({
-          x: trunk.x + Math.cos(angle) * r - Math.sin(angle) * across * width,
-          y: trunk.y + Math.sin(angle) * r + Math.cos(angle) * across * width,
-        });
-      };
-      return {
-        center: at(0.45, 0),
-        ring: [at(0, 0), at(0.4, 1), at(0.75, 0.6), at(1, 0), at(0.75, -0.6), at(0.4, -1)],
-        tier,
-      };
-    });
-    return [...fronds, ...banks(CROWN_MASS.top, 1, [0, 0.03], [0.14, 0.18])];
-  }
-  const count = 5 + Math.floor(next() * 5);
-  const top = count >= 8 ? 2 : 1;
-  const middle = count >= 7 ? 2 : 1;
-  // Most go around the outside, so the base shows only in the crevices between them.
-  return [
-    ...banks(1, count - top - middle, [0.5, 0.66], [0.44, 0.56]),
-    ...banks(2, middle, [0.24, 0.4], [0.36, 0.46]),
-    ...banks(CROWN_MASS.top, top, [0.04, 0.2], [0.26, 0.36]),
-  ];
 }
 
 /** Triangles over a closed ring's points (indices into the ring; the lobes aren't convex). */
@@ -861,6 +776,60 @@ const standing = (features: readonly TileFeature[]) =>
     )
     .map(({ rings }) => rings);
 
+/** The layer of what no tile has: the bamboo along the rivers. */
+const PLANTED = 'planted';
+/** Where nobody would let bamboo grow, besides under a roof. */
+const KEPT: ReadonlySet<string> = new Set(['paving', 'parking', 'pitch', 'pool', 'playground']);
+/** The bamboo along a tile's rivers, as trees that it might have had. */
+function bamboosIn(
+  features: readonly TileFeature[],
+  share: number,
+  tile: TileAddress,
+  unitMeters: number,
+): TileFeature[] {
+  const city = features.filter(({ feature }) => feature.properties.region !== true);
+  const of = (is: (className: string, type: number) => boolean) =>
+    city.filter(({ feature }) => is(String(feature.properties.class), feature.type));
+  const halfOf = ({ feature }: TileFeature) => Number(feature.properties.width ?? 0) / 2;
+  const lines = of((className, type) => type === 2 && className === 'water_river');
+  const wet = of((className, type) => type === 3 && className.startsWith('water_')).map(
+    ({ rings }) => rings,
+  );
+  const rivers = wet.filter((rings) =>
+    lines.some((line) => line.rings.some((points) => points.some((p) => insidePolygon(rings, p)))),
+  );
+  const { house, street } = CLUMPS;
+  const clumps = bankClumps(
+    rivers.flat().map((line) => ({ line, half: 0 })),
+    {
+      wet,
+      taken: of((className, type) => type === 3 && KEPT.has(className)).map(({ rings }) => rings),
+      blocks: [
+        ...standing(features).flatMap((rings) =>
+          rings.map((line) => ({ line, keeps: house, half: 0 })),
+        ),
+        ...of((className, type) => type === 2 && /^(road|rail)/.test(className)).flatMap((one) =>
+          one.rings.map((line) => ({ line, keeps: street, half: halfOf(one) / unitMeters })),
+        ),
+      ],
+    },
+    share,
+    tile,
+    unitMeters,
+  );
+  return clumps.map(({ x, y, radius, high }) => {
+    const properties = {
+      id: `bamboo:${tile.x * EXTENT + Math.round(x)}/${tile.y * EXTENT + Math.round(y)}`,
+      class: 'tree',
+      variant: 'bamboo',
+      crown: 2 * radius * unitMeters,
+      height: high,
+    };
+    const rings = [[{ x, y }]];
+    return { feature: { type: 1, properties, loadGeometry: () => rings }, rings };
+  });
+}
+
 /** Where it is quiet in a tile (raster/shore-trees.ts). */
 const quietIn = (features: readonly TileFeature[], unitMeters: number) =>
   quietPlaces(
@@ -1033,6 +1002,10 @@ export function buildTileGeometry(
   risingRivers = false,
   /** Whether its lawns are told apart, for whatever has to keep off them. */
   lawns = false,
+  /** Whether cars come and go at the city's parking lots (`life.parking`): what they need to know. */
+  parking = false,
+  /** The share of its rivers' banks that has bamboo (raster/bank-trees.ts). */
+  bamboo = 0,
   /** Whether speed humps are placed by rule (life/hump-sites.ts). */
   humps = false,
 ): TileGeometry {
@@ -1062,12 +1035,15 @@ export function buildTileGeometry(
   const crownSurface: number[] = [];
   const trees: TreeRecord[] = [];
   const walls: number[] = [];
+  const homes: number[] = [];
+  const glow = unitMeters ? new GlowBuilder(tile!.z, unitMeters) : undefined;
   let woods = false;
   const shores: Shore[] = [];
   const groves: TilePoint[][][] = [];
   const labels: TileLabel[] = [];
   const life = new LifeBuilder();
   life.peddlerStreet();
+  if (parking) life.serviceStreet();
   // Append new walking lines after the original lines to retain their stable indices/seeds.
   const walkingLines: { points: TilePoint[]; width: number; id: number }[] = [];
   const inTileAt = (p: TilePoint) => p.x >= 0 && p.x < EXTENT && p.y >= 0 && p.y < EXTENT;
@@ -1102,6 +1078,10 @@ export function buildTileGeometry(
         ];
       }),
   );
+  if (parking && finest && unitMeters) {
+    const all = [...read.values()].flat();
+    for (const own of read.values()) own.push(...lotAisles(own, all, unitMeters));
+  }
   const features = [...read.values()].flat();
   const buildings = unitMeters ? buildingsNear(standing(features), unitMeters) : undefined;
   const streets = buildings && tileRoads(features, buildings, unitMeters!);
@@ -1121,9 +1101,13 @@ export function buildTileGeometry(
   const rivers: River[] = [];
   let brooks = false;
 
-  for (const [name, layer] of Object.entries(layers)) {
+  const bamboos = finest && bamboo > 0 && unitMeters;
+  read.set(PLANTED, bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : []);
+
+  for (const name of [...Object.keys(layers), PLANTED]) {
+    const layer = layers[name];
     if (name === 'seasons') {
-      if (tile && tile.z === maxZoom)
+      if (layer && finest)
         for (let i = 0; i < layer.length; i++) {
           const raw = layer.feature(i).properties.seasonal;
           if (typeof raw === 'string') rawSeasonal.push(raw);
@@ -1131,7 +1115,7 @@ export function buildTileGeometry(
       continue;
     }
     if (name === 'utilities') {
-      if (tile && tile.z === maxZoom)
+      if (layer && finest)
         for (let i = 0; i < layer.length; i++) {
           const record = parseUtilityRecord(layer.feature(i).properties.utility);
           if (record) utilities.push(record);
@@ -1292,49 +1276,28 @@ export function buildTileGeometry(
         const crownRadius = crown / 2 / unitMeters;
         const planted = plantedSeed(treeSeed >>> 0, tile!, p);
         trees.push([p.x, p.y, crownRadius, height, planted, variant]);
-        const ring = crownRing(p, crownRadius, treeSeed);
+        const ring = crownRing(p, crownRadius, treeSeed).slice(0, -1);
+        const reaches = ring.map((q) => Math.hypot(q.x - p.x, q.y - p.y));
         // A conservative swept crown envelope: branches lean and flutter in any wind direction.
         // The flutter bound follows swayOffset, including its wake term, independently of cells.
-        const radius = Math.max(...ring.map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
-        const sweptRadius = radius * CROWN_SWEEP_FACTOR;
-        const envelope = Array.from({ length: CROWN_SIDES + 1 }, (_, i) => {
-          const angle = (i * 2 * Math.PI) / CROWN_SIDES;
-          const r = sweptRadius * CROWN_CIRCUMSCRIPTION;
-          return { x: p.x + Math.cos(angle) * r, y: p.y + Math.sin(angle) * r };
-        });
-        life.area('parking-exclusion', [envelope]);
+        const swept = Math.max(...reaches) * CROWN_SWEEP_FACTOR;
+        life.area('parking-exclusion', [
+          CROWN_CIRCLE.map((q) => ({ x: p.x + q.x * swept, y: p.y + q.y * swept })),
+        ]);
         const crownCls = classId('tree_crown' satisfies RenderClass);
-        const reach = (q: TilePoint) => Math.hypot(q.x - p.x, q.y - p.y);
         // One tint per tree, the same in every tile (glyphs/select.ts CROWN_LIGHT).
-        const tint = (treeSeed >>> 0) % CROWN_LIGHT.tints.length;
-        const own = crownTree(tint, planted, variant);
-        // A fan around a center vertex, which gives lighting an interior, rather than interpolating
-        // only between rim vertices. Its surface is its own: 0 at its center, 1 around its rim.
-        const addFan = (center: TilePoint, outline: readonly TilePoint[], tier: number) => {
-          const first = crowns.count;
-          crowns.vertex(center.x, center.y, crownCls, height, flags, id, variant, reach(center));
-          crownSurface.push(0, 0, tier, own);
-          for (const q of outline) {
-            const r = Math.hypot(q.x - center.x, q.y - center.y);
-            crowns.vertex(q.x, q.y, crownCls, height, flags, id, variant, reach(q));
-            crownSurface.push((q.x - center.x) / (r || 1), (q.y - center.y) / (r || 1), tier, own);
-          }
-          const triangles: number[] = [];
-          for (let i = 0; i < outline.length; i++)
-            triangles.push(first, first + 1 + i, first + 1 + ((i + 1) % outline.length));
-          return triangles;
-        };
-        const base = addFan(p, ring.slice(0, -1), 0);
-        const masses = crownMasses(p, crownRadius, ring, treeSeed, variant)
-          .map(({ center, ring: outline, tier }) => ({
-            tier,
-            triangles: addFan(center, outline, tier),
-          }))
-          .sort((a, b) => b.tier - a.tier);
-        // Drawn top first: all of a crown has one depth, and the first drawn keeps a cell. So a
-        // crown's masses stack, and two crowns of a height overlap whole, not mass by mass.
-        for (const { triangles } of masses) crowns.indices.push(...triangles);
-        crowns.indices.push(...base);
+        const own = crownTree((treeSeed >>> 0) % CROWN_LIGHT.tints.length, planted, variant);
+        // A fan around the trunk, which gives lighting an interior, rather than interpolating only
+        // between rim vertices: its surface is 0 at its center, 1 around its rim.
+        const first = crowns.count;
+        crowns.vertex(p.x, p.y, crownCls, height, flags, id, variant);
+        crownSurface.push(0, 0, 0, own);
+        for (let i = 0; i < CROWN_CELL_SIDES; i++) {
+          const [q, reach] = [ring[2 * i]!, reaches[2 * i]!];
+          crowns.vertex(q.x, q.y, crownCls, height, flags, id, variant, reach);
+          crownSurface.push((q.x - p.x) / reach, (q.y - p.y) / reach, 0, own);
+          crowns.indices.push(first, first + 1 + i, first + 1 + ((i + 1) % CROWN_CELL_SIDES));
+        }
       };
       const isTree = className === 'tree' && !isRegion;
 
@@ -1540,6 +1503,9 @@ export function buildTileGeometry(
             if (landmark && !isRegion && unitMeters && inTileAt(p)) {
               life.flood(p, FLOOD.pointRadius / 2 / unitMeters);
             }
+            const lit =
+              !isRegion && litBy(className, String(feature.properties.kind), !!shopPosition, 0);
+            if (lit && lit[0] !== Lit.home) glow?.place(lit, p, 0, hashString(featureId));
             if (isTree) addCrown(p);
             // A tree birds can land in, in the tile that holds it.
             const inTile = p.x >= 0 && p.x < EXTENT && p.y >= 0 && p.y < EXTENT;
@@ -1694,6 +1660,8 @@ export function buildTileGeometry(
             !vendorRestricted
           )
             life.peddlerStreet(hashString(featureId));
+          if (parking && roadRank(className, kind) === RoadRank.service)
+            life.serviceStreet(hashString(featureId));
           const half = (width || DEFAULT_ROAD_WIDTH_M) / 2;
           for (const line of road?.rounded ?? [])
             for (const quad of sideBand(line, [half / unitMeters, -half / unitMeters]))
@@ -1741,8 +1709,12 @@ export function buildTileGeometry(
         }
         // Streetlights line major and secondary roads (life/lights.ts), placed once all are in.
         if (isLitRoad(className, isRegion)) {
-          for (const line of rings) litLines.push({ points: line, width });
+          const street = hashString(String(feature.properties.name ?? featureId));
+          for (const line of rings) litLines.push({ points: line, width, street });
         }
+        if (road && !isRegion)
+          for (const line of rings)
+            glow?.street(line, className === 'road_major' ? Lit.major : className === 'road_mid' ? Lit.mid : Lit.minor); // prettier-ignore
         const first = rings[0];
         if (landmark && first && first.length > 0) addMarkers(first[Math.floor(first.length / 2)]!);
       } else if (feature.type === 3) {
@@ -1795,7 +1767,7 @@ export function buildTileGeometry(
         const usePlan = !!plan && polygons.every((p) => p.pieces !== undefined);
         for (const { polygon, points, triangles, pieces: partition } of polygons) {
           if (ribbons && !isRegion && isBuilding(className) && height > 0)
-            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0)) walls.push(n);
+            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0, hashString(featureId) >>> 5)) walls.push(n); // prettier-ignore
           if (
             fireworks &&
             !isRegion &&
@@ -1835,6 +1807,8 @@ export function buildTileGeometry(
             else if (solid || standingWater || feature.properties.detail_blocked)
               life.area('blocked', polygon, standingWater, undefined, className === 'seating');
             else if (className === 'trees') life.area('parking-exclusion', polygon);
+            else if (parking && (className === 'planting' || className === 'shrubs'))
+              life.bed(polygon);
           }
           const river =
             className === 'water_area' && riverAreas.some(([outer]) => outer === polygon[0]);
@@ -1931,15 +1905,15 @@ export function buildTileGeometry(
                   break;
                 }
               }
-            if (insidePolygon(polygon, anchor)) life.roof(featureId, polygon, anchor);
+            if (insidePolygon(polygon, anchor)) life.roof(featureId, polygon, anchor, height);
           }
+          if (
+            !isRegion &&
+            className === 'grass' &&
+            ['landuse=cemetery', 'amenity=grave_yard'].includes(String(feature.properties.kind))
+          )
+            life.cemeteryArea(featureId, polygon, !finest);
           if (!isRegion && finest) {
-            if (
-              className === 'grass' &&
-              ['landuse=cemetery', 'amenity=grave_yard'].includes(String(feature.properties.kind))
-            ) {
-              life.cemeteryArea(featureId, polygon);
-            }
             if (
               className === 'building_part' &&
               String(feature.properties.kind).startsWith('burial=')
@@ -1973,6 +1947,12 @@ export function buildTileGeometry(
             life.cemetery(center, Math.sqrt(largest.area / 2 / Math.PI));
           }
           if (isBuilding(className)) addPoint(center, cls);
+          // `signedArea` is twice the area.
+          const area = (largest.area / 2) * (unitMeters ?? 0) ** 2;
+          if (!isRegion && inTileAt(center) && isHome(className, height, area))
+            homes.push(id, center.x, center.y, hashString(featureId) & 0xffffff);
+          const lit = !isRegion && height > 0 && litBy(className, String(feature.properties.kind), frontage >= 0, area); // prettier-ignore
+          if (lit) glow?.place(lit, center, area, hashString(featureId), largest.polygon);
           // One mark to a building, on its roof: where its name or its shop is, in the tile that holds
           // that, or else in the middle of its first piece, if neighboring tiles have others.
           const { label_lng, label_lat } = feature.properties;
@@ -2093,6 +2073,7 @@ export function buildTileGeometry(
       main.roads.mark({ shape: RoadShape.hump, at: { x, y }, bearing, width });
     }
   }
+  if (unitMeters && tile && tile.z >= LIFE_TILE_MIN_ZOOM) life.placeRoadTrees(trees, unitMeters);
 
   if (unitMeters && tile) {
     if (fireworks)
@@ -2100,7 +2081,9 @@ export function buildTileGeometry(
         ...neighborhoodSites(compactRoofs, residential, residentialStreets, unitMeters),
       );
     const origin = { x: tile.x * EXTENT, y: tile.y * EXTENT };
-    life.addLamps(placeTileLamps(litLines, unitMeters, EXTENT, origin));
+    const streets: number[] = [];
+    const lamps = placeTileLamps(litLines, unitMeters, EXTENT, origin, streets);
+    life.addLamps(lamps, false, 'streetlight', streets);
   }
 
   const roadsOf = new Map<ReturnType<typeof ground>, RoadMesh>();
@@ -2137,6 +2120,9 @@ export function buildTileGeometry(
       ? riverBanks(rivers, riverLines, tile, unitMeters)
       : [];
   const river = packBanks(banks);
+  const lights = glow?.finish();
+  const lived = life.finish();
+  if (parking && unitMeters) markMallLots(lived.areas, features, unitMeters);
   return {
     ...own,
     ...(marks ? { marks } : {}),
@@ -2150,10 +2136,12 @@ export function buildTileGeometry(
     ...(trees.length ? { trees: packTrees(trees) } : {}),
     ...(woods ? { woods } : {}),
     ...(byWater ? { shoreTrees: byWater } : {}),
+    ...(homes.length ? { homes: Float32Array.from(homes) } : {}),
+    ...(lights ? { glow: lights } : {}),
     region: finish(regional),
     labels,
     life: {
-      ...life.finish(),
+      ...lived,
       ...(river ? { banks: river } : {}),
       ...(seasonal ? { seasonalPayload: seasonal } : {}),
     },
@@ -2202,6 +2190,8 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
   if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);
   if (geometry.marks) out.push(geometry.marks.buffer as ArrayBuffer);
   if (geometry.shoreTrees) out.push(geometry.shoreTrees.buffer as ArrayBuffer);
+  if (geometry.homes) out.push(geometry.homes.buffer as ArrayBuffer);
+  if (geometry.glow) out.push(geometry.glow.buffer as ArrayBuffer);
   if (geometry.residential) out.push(geometry.residential.buffer as ArrayBuffer);
   return out;
 }

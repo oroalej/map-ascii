@@ -23,6 +23,7 @@ import { LETTERS } from '../shaders/ascii';
 import {
   From,
   Ground,
+  farFragment,
   groundFragment,
   Hung,
   Mark,
@@ -212,6 +213,23 @@ it('hangs wires and strings under the lamps, each string with what the season pu
     [Mark.string, Hung.christmas, 1],
   ]);
   expect(rows[1]!.to[0]! - rows[1]!.from[0]!).toBeGreaterThan(10);
+});
+
+it('stands a candle on its grave', () => {
+  const candle = { kind: 'season-candle', at: body.base, seed: 3 };
+  const fixtures = [candle, lamp()] as unknown as StreetFixture[];
+  const [all, less] = [fixtures, fixtures.slice(1)].map(
+    (some) => standing(some, tile).length / ROAD_STRIDE,
+  );
+  expect(all).toBe(less! + 1);
+});
+
+it('has a lamp that comes on shine by itself in a tint of its own, and one that is off stay dark', () => {
+  const head = (over: object) => standing([lamp(over)], tile).slice(-ROAD_STRIDE);
+  const [on, tint] = [5, 7];
+  expect([head({})[on], head({})[tint]]).toEqual([0, 0]);
+  expect([head({ glow: 0.5, tint: 3 })[on], head({ glow: 0.5, tint: 3 })[tint]]).toEqual([0.5, 3]);
+  expect(head({ out: true })[on]).toBe(-1);
 });
 
 it('gives what the wind or the night moves its looks, and a time of its own', () => {
@@ -417,7 +435,7 @@ const frame = (zoom: number, over: Partial<DrawingFrame> = {}) => {
     fixtures: [lamp()],
     clock: { at: 0 },
     theme: { uniforms: { fixtures: [] } },
-    lighting: { u_lampShow: 1, u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] },
+    lighting: { u_lampShow: 1, u_lampDay: 1, u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] },
     weather: { rain: 0, wind: null },
     daylight: 1,
     moon: 0,
@@ -515,6 +533,43 @@ it('asks for nothing in the ground shader that it is not given', () => {
   const given = vi.mocked(setChangedUniforms).mock.calls[0]![1];
   const asked = [...groundFragment.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!);
   expect(asked.filter((name) => !(name in given))).toEqual([]);
+});
+
+it('tells the ground, the marks and the far lines how high the flood stands, or that there is none', () => {
+  const flood = {
+    level: 0.75,
+    lowlands: [{ at: [100, 200] as [number, number], radius: 300 }],
+    mire: { peak: 0.9, age: 40 },
+  };
+  // The first uniforms each program is given are what it asks for once a frame.
+  const given = (zoom: number, over: Partial<DrawingFrame> = {}) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    (zoom > 17 ? drawStreets : drawFarStreets)(gl, programs(), targets, frame(zoom, over));
+    return vi.mocked(setChangedUniforms).mock.calls.filter(([, values]) => 'u_flood' in values);
+  };
+  const weather = { rain: 1, wind: null, flood };
+  const programsAt = [
+    [19, 2],
+    [16, 1],
+  ] as const;
+  for (const [zoom, times] of programsAt) {
+    const flooded = given(zoom, { weather });
+    expect(flooded).toHaveLength(times);
+    for (const [, values] of flooded) {
+      expect(values).toMatchObject({ u_flood: 0.75, u_mire: [0.9, 40], u_lowlandCount: 1 });
+      expect((values.u_lowlands as number[]).slice(0, 4)).toEqual([100, 200, 300, 0]);
+      expect(values).toMatchObject({ u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] });
+    }
+    for (const [, values] of given(zoom))
+      expect(values).toMatchObject({ u_flood: 0, u_mire: [0, 0] });
+  }
+});
+
+it('looks up the depth of a flood once for each character', () => {
+  for (const source of [groundFragment, markFragment, farFragment])
+    expect(source.match(/(?<!vec2 )floodAt\(/g)).toHaveLength(1);
+  for (const source of [groundFragment, markFragment])
+    expect(source.match(/(?<!float )floodOn\(/g)).toHaveLength(1);
 });
 
 it('leaves the streets and what stands there to their single marks from afar', () => {

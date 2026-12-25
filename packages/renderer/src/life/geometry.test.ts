@@ -5,6 +5,7 @@ import {
   LifeLine,
   lifeTransferables,
   unpackFootprints,
+  MAX_TILE_PERCHES,
   type LifeGeometry,
 } from './geometry';
 import { JUNCTION, ROAD_SPLIT_CLEARANCE_M, SIGNAL } from './config';
@@ -111,6 +112,27 @@ function crossing(x = 100, y = 100) {
   return b;
 }
 
+it('keeps trees for birds from all over a tile, the same ones in whatever order they come', () => {
+  const trees = Array.from({ length: 900 }, (_, i) => ({
+    x: 70 + 136 * (i % 30),
+    y: 70 + 136 * Math.floor(i / 30),
+  }));
+  const kept = (from: typeof trees) => {
+    const b = new LifeBuilder();
+    for (const p of from) b.perch(p);
+    return Array.from(b.finish().perches);
+  };
+  const perches = kept(trees);
+  expect(perches).toHaveLength(2 * MAX_TILE_PERCHES);
+  expect(kept([...trees].reverse())).toEqual(perches);
+  const quarters = [0, 0, 0, 0];
+  for (let i = 0; i < perches.length; i += 2)
+    quarters[+(perches[i]! > 2048) + 2 * +(perches[i + 1]! > 2048)]!++;
+  expect(Math.min(...quarters)).toBeGreaterThanOrEqual(3);
+  // The few of a tile with no more than that are all there.
+  expect(kept(trees.slice(0, 5))).toHaveLength(10);
+});
+
 describe('shared road junction splits', () => {
   it('covers linked route preparation plus the full front-bumper allowance', () => {
     for (const vehicle of [
@@ -119,6 +141,7 @@ describe('shared road junction splits', () => {
       'police',
       'firetruck',
       'garbagetruck',
+      'linetruck',
     ] as const) {
       expect(VEHICLES[vehicle].length).toBeLessThanOrEqual(11);
       expect(VEHICLES[vehicle].width).toBeLessThanOrEqual(2.5);

@@ -7,7 +7,12 @@ import { nameHides, pointedAgent } from './pointed';
 import { folkloreHit, type FolkloreQuad } from '../folklore-pass';
 import type { VisibleAgent } from './simulate';
 import { LIFE_AGENT_MASK } from './turn-signals';
-import { canReadLifeSurface, readLifeSurface, type LifeSurfaceFrame } from './surface-visibility';
+import {
+  canReadLifeSurface,
+  readLifeSurface,
+  surfaceOf,
+  type LifeSurfaceFrame,
+} from './surface-visibility';
 
 export type LifeHover =
   | { label: string; point: [number, number]; followable?: true; hold?: HoldAct }
@@ -23,6 +28,8 @@ export type HoverFrame = LifeSurfaceFrame & {
   revision: number;
   /** Whether a hold works here, so that it can be hinted at. */
   holds?: boolean;
+  /** What a thing there is called that nobody simulates, such as the water in a street or a broken wire. */
+  thing?: (point: readonly [number, number]) => string | undefined;
 };
 
 /** One bounded asynchronous visibility batch; no reads without a describable owner. */
@@ -168,7 +175,13 @@ export class LifeHoverController {
     }
     const c = this.candidate();
     if (!c || !frame) {
-      this.clear();
+      const thing = this.point && !frame?.labelsCover(this.point) && frame?.thing?.(this.point);
+      if (!thing) this.clear();
+      else {
+        this.held = this.pending = this.confirmed = undefined;
+        this.setInspection(false);
+        this.publish(thing);
+      }
       return;
     }
     if (this.pending && (this.pending.key !== c.key || now - this.pending.at >= validity)) {
@@ -193,9 +206,11 @@ export class LifeHoverController {
       held.identity === c.identity &&
       now - held.at < validity;
     this.setInspection(holding && !['bird', 'cat', 'dog'].includes(c.agent.kind), c.agent);
-    if (this.confirmed?.key === c.key)
-      this.publish(this.confirmed.visible ? c.label : null, c.agent);
-    else this.publish(holding ? held.label : null, c.agent);
+    const label =
+      this.confirmed?.key === c.key ? this.confirmed.visible && c.label : holding && held.label;
+    if (label) this.publish(label, c.agent);
+    // Until they are known to be seen, or while they aren't, it is on what lies under them.
+    else this.publish((this.point && frame.thing?.(this.point)) || null);
     if (this.pending) return;
     if (
       this.confirmed?.key === c.key &&
@@ -211,7 +226,7 @@ export class LifeHoverController {
     readLifeSurface(
       this.readback,
       this.attachment,
-      frame.targets,
+      surfaceOf(frame),
       {
         col: c.col,
         row: c.row,

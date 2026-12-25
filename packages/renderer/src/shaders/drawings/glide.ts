@@ -11,6 +11,7 @@
 import { LABEL_BOX } from '../../labels';
 import { overGlsl } from '../ascii';
 import { float } from '../float';
+import { beamGlsl } from './headlights';
 import { feetGlsl } from './shade';
 
 /** In the alpha of a pick: from here on it is a character of the drawings, and this one is blank. */
@@ -59,7 +60,6 @@ uniform sampler2D u_letters;
 uniform float u_height;
 uniform vec2 u_box;
 uniform vec2 u_offset;
-uniform ivec2 u_base;
 uniform int u_columns;
 uniform vec3 u_paper;
 uniform bool u_over;           // it goes over the names, not under them
@@ -69,6 +69,7 @@ flat in ivec4 v_on;
 out vec4 o_color;
 ${overGlsl}
 ${feetGlsl}
+${beamGlsl}
 ivec2 boxOf(ivec2 at) { return ivec2(floor(vec2(at) / u_box)); }
 int codeOf(vec4 pick) { return int(pick.a * 255.0 + 0.5); }
 // What it has in one of its characters: nothing (0), cleared ground, or more.
@@ -123,30 +124,22 @@ void main() {
     if (any(lessThanEqual(share, slack)) || any(lessThan(on, ivec2(0))) || any(greaterThanEqual(on, textureSize(u_picks, 0)))) continue;
     if ((codeOf(texelFetch(u_picks, on, 0)) & ${DRAWN - 1}) != 0) discard;
   }
-  // So is rain: a drop takes the place of the character it falls on.
   ivec2 under = boxOf(corner + box / 2);
-  bool wet = dropAt((u_base + under) & 4095);
-  if (wet && !u_over) discard;
   vec3 color = shown.rgb;
   float lit = litAt(under);
   if (u_stands) code = heavier(code, color, lit);
   code -= ${DRAWN};
   ivec2 letter = ivec2(code % u_columns, code / u_columns) * box;
-  float ink = wet ? 0.0 : texelFetch(u_letters, letter + at - corner, 0).r, falls = 0.0;
-  if (dropAt((u_base + boxOf(at)) & 4095)) {
-    ivec2 drop = ivec2(u_rainGlyph % u_columns, u_rainGlyph / u_columns) * box;
-    falls = texelFetch(u_letters, drop + at - boxOf(at) * box, 0).r;
-  }
+  float ink = texelFetch(u_letters, letter + at - corner, 0).r;
   // As lit as the ground under its middle.
+  // What stands is among the ground's characters, and those are lit by now.
+  if (!u_stands) color = inBeam(color, under);
   color = flashed(relit(color, lit));
   if (u_over) {
-    // The drops that were printed there stay.
-    bool blank = blankAt(cell, at - corner, box, slack);
-    o_color = blank ? vec4(mix(u_paper, color, ink), 1.0 - falls) : vec4(color, ink * (1.0 - falls));
+    o_color = blankAt(cell, at - corner, box, slack) ? vec4(mix(u_paper, color, ink), 1.0) : vec4(color, ink);
     if (o_color.a == 0.0) discard;
     return;
   }
-  ink *= 1.0 - falls;
   vec2 on = screen + u_labelShift, label = labelInk(on);
   if (label.y > 0.0) {
     color *= ${float(LABEL_BOX.dim)};

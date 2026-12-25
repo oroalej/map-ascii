@@ -7,13 +7,14 @@
  */
 
 import { filter, seeded, SOUND_RATE } from './dsp';
+import { FESTIVE_LOOPS, FESTIVE_SHOTS, type FestiveLoop, type FestiveShot } from './festive/tables';
 import { LOOPS } from './loops';
 import { SHOTS } from './shots';
 import { takesOf } from './takes';
 
 export { SOUND_RATE };
 
-export const LOOP_NAMES = [
+const LOOPED = [
   'rain',
   'wind',
   'water',
@@ -42,6 +43,10 @@ export const LOOP_NAMES = [
   'stream',
   'waves',
   'pond',
+  'flood',
+  'wade',
+  'whirl',
+  'generator',
   'homes',
   'schoolyard',
   'lesson',
@@ -71,8 +76,11 @@ export const LOOP_NAMES = [
   'mixer',
   'flock',
   'gabble',
+  // A line that is down.
+  'buzz',
+  'tarpRain',
 ] as const;
-export const SHOT_NAMES = [
+const SINGLE = [
   'bell',
   'rooster',
   'bark',
@@ -128,6 +136,14 @@ export const SHOT_NAMES = [
   'rattle',
   'plop',
   'shake',
+  'limbFall',
+  'limbDrag',
+  'sheetRattle',
+  'sheetClang',
+  'sputter',
+  'crank',
+  'restart',
+  'hup',
   'swish',
   'whoosh',
   'kiteLoop',
@@ -146,6 +162,7 @@ export const SHOT_NAMES = [
   'stepLeaves',
   'stepMud',
   'stepWet',
+  'stepWade',
   'lift',
   'cluck',
   'cackle',
@@ -154,6 +171,8 @@ export const SHOT_NAMES = [
   'lampSwitch',
   'ballast',
   'clunk',
+  'bang',
+  'arc',
   'aww',
   'hum',
   'relay',
@@ -174,6 +193,7 @@ export const SHOT_NAMES = [
   'batFlurry',
   'batScold',
   'truckBell',
+  'reverseBeep',
   'bagThud',
   'compactor',
   'jackhammer',
@@ -185,6 +205,7 @@ export const SHOT_NAMES = [
   'snort',
   'castNet',
   'haul',
+  'lap',
   'wingsFlock',
   'gate',
   'squelch',
@@ -192,18 +213,45 @@ export const SHOT_NAMES = [
   'sickle',
   'quacks',
   'sweep',
+  // A line that is down.
+  'snap',
+  'backBeep',
+  'carDoor',
+  'tarpPull',
+  'tarpFlap',
 ] as const;
 
-export type MadeLoop = (typeof LOOP_NAMES)[number];
-export type MadeShot = (typeof SHOT_NAMES)[number];
+export type MadeLoop = (typeof LOOPED)[number] | FestiveLoop;
+export type MadeShot = (typeof SINGLE)[number] | FestiveShot;
+export const LOOP_NAMES: readonly MadeLoop[] = [
+  ...LOOPED,
+  ...(Object.keys(FESTIVE_LOOPS) as FestiveLoop[]),
+];
+export const SHOT_NAMES: readonly MadeShot[] = [
+  ...SINGLE,
+  ...(Object.keys(FESTIVE_SHOTS) as FestiveShot[]),
+];
 /** What only recordings do justice (recordings.ts), and what is made if one can't be loaded. */
 const LOOP_STAND_INS = {
+  drizzle: 'rain',
+  downpour: 'rain',
   carols: 'hymn',
   chant: 'hymn',
   organ: 'hymn',
   reading: 'openMass',
   response: 'rosary',
   peace: 'crowd',
+  // A family at a grave talks among themselves.
+  graveTalk: 'homes',
+  swarm: 'flock',
+  television: 'homes',
+  heights: 'wind',
+  torrent: 'stream',
+  drain: 'whirl',
+  tinDrops: 'tinRoof',
+  rainLeaves: 'rain',
+  rainWater: 'rain',
+  rainStreet: 'rain',
 } as const satisfies Record<string, MadeLoop>;
 const SHOT_STAND_INS = {
   applause: 'cheer',
@@ -213,13 +261,23 @@ const SHOT_STAND_INS = {
   pour: 'splash',
   saw: 'broom',
   drip: 'plop',
+  bamboo: 'creak',
   dogYawn: 'yawn',
+  // Children on a ride, and a whole city as the year is over.
+  carnivalLaugh: 'squeal',
+  newYearRoar: 'cheer',
+  shiver: 'grumble',
+  waft: 'whoosh',
+  gurgle: 'splash',
+  thunderclap: 'thunder',
+  farThunder: 'thunder',
+  thunderTail: 'thunder',
 } as const satisfies Record<string, MadeShot>;
 const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,
   ...SHOT_STAND_INS,
 };
-export type RecordedLoop = keyof typeof LOOP_STAND_INS;
+type RecordedLoop = keyof typeof LOOP_STAND_INS;
 type RecordedShot = keyof typeof SHOT_STAND_INS;
 export const RECORDED_LOOPS = Object.keys(LOOP_STAND_INS) as RecordedLoop[];
 export const RECORDED_SHOTS = Object.keys(SHOT_STAND_INS) as RecordedShot[];

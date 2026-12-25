@@ -67,6 +67,7 @@ export class TileCache {
     harvest = false,
     roosters = false,
     lawns = false,
+    parking = false,
     humps = false,
   ) {
     this.meshes = this.createCache();
@@ -115,6 +116,7 @@ export class TileCache {
       harvest,
       roosters,
       lawns,
+      parking,
       humps,
     );
   }

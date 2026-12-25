@@ -18,10 +18,14 @@ import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
 
 /**
  * What someone at work on the street is doing: `lift` and `load`, once, pick a bag up from the ground
- * and throw it into the truck; a flagger holds out red or green.
+ * and throw it into the truck; a flagger holds out red or green. Who hauls has both hands on something
+ * and pulls it along, walking backward (life/branches.ts); who pushes leans on it and walks on
+ * (life/stalled.ts).
  */
 export type StreetWork =
-  'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'lift' | 'load' | 'stop' | 'go';
+  'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'lift' | 'load' | 'stop' | 'go' | 'haul' | 'push';
+/** What of that is done with something in their hands. */
+export type Tool = Exclude<StreetWork, 'haul' | 'push'>;
 
 /**
  * What lies or stands where the street is dug up. Its place is its middle, `ahead` its length and

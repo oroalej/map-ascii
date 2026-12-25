@@ -49,7 +49,7 @@ export class RoadTalk {
 
   private moodOf(life: TileLife, m: Mover, day: number): EmojiMood | undefined {
     const id = life.geo.lineIds?.[m.line];
-    if (!id || m.kind !== 'vehicle' || m.train || this.asked.get(m) === id) return;
+    if (!id || m.kind !== 'vehicle' || m.train || m.offRoad || this.asked.get(m) === id) return;
     if ((m.v ?? m.speed) < ROAD_TALK.drives * life.perMeter) return;
     this.asked.set(m, id);
     const kind = life.geo.kinds[m.line]!;

@@ -6,12 +6,15 @@ import type {
 import * as z from 'zod';
 import { PEDDLER_PROPS, PEDDLER_SERVINGS, peddlerHourParts, SHOUT_SYLLABLE } from './peddlers';
 import { isEmergencyData, type EmergencyData } from './emergency-network';
+import { isRunoffData, type RunoffData } from './runoff';
 import type { EmergencyConfig } from './rhythm';
 import { OsmId, OsmAreaId, OsmWayId, MercatorPosition } from './schema-primitives';
 export { OsmId } from './schema-primitives';
 import { isDetailSelection, type DetailSelection } from './detail-selection';
 import { SignalPosition } from './signal-layout';
 import {
+  RAIN_KINDS,
+  WIND_MANNERS,
   WIND_STRENGTHS,
   CROP_STAGES,
   FIELD_PLANTS,
@@ -20,10 +23,12 @@ import {
   type FieldCropConfig,
   type CropCalendar,
   type ClimateConfig,
+  MAX_LOWLANDS,
   type TreeSpecies,
   MOST_TREE_SPECIES,
   TREE_LOOKS,
 } from './climate';
+import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
 import {
   DEFAULT_RHYTHM,
   FLYWAY_SPECIES,
@@ -38,13 +43,18 @@ import {
 } from './rhythm';
 import {
   FIREWORK_VARIANTS,
+  SEASON_SHOWS,
   validMonthDay,
+  epochDay,
   occurrence,
   seasonContains,
   composeSeasonInstallations,
   type FireworksConfig,
+  type MonthDay,
+  type SeasonChristmas,
   type SeasonConfig,
   type SeasonGrounds,
+  type SeasonShow,
   type SeasonWindow,
 } from './seasons';
 import {
@@ -52,9 +62,14 @@ import {
   EMOJI_MOODS,
   DRINKING_MOODS,
   EMOJI_EVENING,
+  THINGS_MOODS,
   type SeasonEmojiEntry,
 } from './emoji';
-import { BuntingCorridorSchema, CarnivalComponentSchema } from './seasonal-schema';
+import {
+  BuntingCorridorSchema,
+  CarnivalComponentSchema,
+  CarnivalRideSchema,
+} from './seasonal-schema';
 export {
   BuntingCorridorSchema,
   SeasonalRecordSchema,
@@ -62,6 +77,9 @@ export {
   SeasonalTileRecordSchema,
 } from './seasonal-schema';
 import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-sites';
+import type { MountainConfig } from './mountain';
+import { isRelief, type Relief } from './relief';
+import { isSilt, type Silt } from './silt';
 import {
   artChars,
   ART_CHARACTERS,
@@ -1380,6 +1398,7 @@ const PrevailingWindSchema = z.strictObject({
   /** Where the wind blows from, in compass degrees (0 north, 90 east). */
   from: Compass,
   strength: z.enum(WIND_STRENGTHS),
+  manner: z.enum(WIND_MANNERS).optional(),
 });
 
 /** A span of the day in hours, starting before it ends. */
@@ -1406,10 +1425,85 @@ const MistSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const MapView = z.strictObject({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  zoom: z.number().min(0).max(22),
+});
+/** The mountain that makes its own clouds (mountain.ts). */
+const MountainSchema = z.strictObject({
+  name: LocalizedText,
+  altNames: z.array(z.string().min(1)).min(1).optional(),
+  view: MapView,
+  foot: z.number().min(0).max(9000),
+  clouds: z.strictObject({
+    hours: z
+      .array(
+        z.tuple([z.number().min(0).lt(24), z.number().min(0).max(1), z.number().min(0).max(9000)]),
+      )
+      .min(2)
+      .refine((points) => points.every(([hour], i) => i === 0 || hour > points[i - 1]![0]), {
+        message: 'hours must be ascending',
+      }),
+    months: z.array(z.number().min(0).max(1)).length(12),
+    cap: z.array(z.number().min(0).max(1)).length(12),
+  }),
+  rain: z
+    .strictObject({
+      river: z.strictObject({ name: LocalizedText, view: MapView }),
+      meets: z.strictObject({ name: LocalizedText, view: MapView }).optional(),
+      source: z.string().min(1),
+      notes: z.string().optional(),
+    })
+    .optional(),
+  falls: z
+    .array(
+      z.strictObject({
+        name: LocalizedText,
+        lip: LngLat,
+        pool: LngLat,
+        out: LngLat,
+        half: z.tuple([z.number().positive().max(100), z.number().positive().max(100)]),
+        view: MapView,
+        source: z.string().min(1),
+        notes: z.string().optional(),
+      }),
+    )
+    .min(1)
+    .optional(),
+  source: z.string().min(1),
+  notes: z.string().optional(),
+}) satisfies z.ZodType<MountainConfig>;
+
+/** `<city>.relief.json`: how high the ground lies (relief.ts). */
+export const CityRelief = z.custom<Relief>(isRelief, 'invalid relief');
+
+/** `<city>.silt.json`: the rivers that carry the mountain's mud (silt.ts). */
+export const CitySilt = z.custom<Silt>(isSilt, 'invalid silt');
+
 const share = z.number().min(0).max(1);
 /** A value for the middle of each month (climate.ts `monthlyAt`). */
 const monthly = (value = share) => z.array(value).length(12);
 const dye = z.string().regex(/^#[0-9a-f]{6}$/i, 'expected a color as #rrggbb');
+
+/** What a building's walls look like, for one that somebody described (facades.ts). */
+export const Facade = z.strictObject({
+  building: OsmAreaId,
+  /** Whose walls they are, for whoever reads the pack. */
+  name: z.string().min(1),
+  color: dye.optional(),
+  trim: dye.optional(),
+  material: z.enum(FACADE_MATERIALS).optional(),
+  style: z.enum(FACADE_STYLES).optional(),
+  storeys: z.int().min(1).max(60).optional(),
+  sign: z
+    .string()
+    .regex(/^[A-Z]+( [A-Z]+)*$/, 'expected words in capitals')
+    .max(FACADE_SIGN)
+    .optional(),
+  /** Who says so, or shows it. */
+  source: Source,
+});
 
 const TreeSpeciesSchema = z
   .strictObject({
@@ -1418,10 +1512,17 @@ const TreeSpeciesSchema = z
     share: z.number().gt(0).max(1),
     flowers: z.strictObject({ color: dye, months: monthly(), carpet: share }).optional(),
     leaves: monthly().optional(),
+    young: dye.optional(),
     turning: z.strictObject({ color: dye, months: monthly() }).optional(),
     source: z.string().min(1),
   })
   .superRefine((kind, ctx) => {
+    if (kind.young && !kind.leaves)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['young'],
+        message: 'only a tree that loses its leaves grows new ones',
+      });
     if (kind.look !== 'palm' && kind.look !== 'needle') return;
     for (const field of ['flowers', 'leaves', 'turning'] as const)
       if (kind[field])
@@ -1448,7 +1549,33 @@ const SpeciesListSchema = z
 
 const ShowersSchema = z.strictObject({
   rainyDays: z.array(z.number().min(0).max(31)).length(12),
+  kinds: z
+    .strictObject({
+      shares: z
+        .record(z.enum(RAIN_KINDS), monthly())
+        .refine(
+          (shares) => shares.drizzle.every((_, i) => RAIN_KINDS.some((kind) => shares[kind][i]!)),
+          { message: 'needs a kind with a weight above 0 in every month' },
+        ),
+      source: z.string().min(1),
+    })
+    .optional(),
   source: z.string().min(1),
+});
+
+const FloodsSchema = z.strictObject({
+  lowlands: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1),
+        at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+        radius: z.number().min(10).max(3000),
+      }),
+    )
+    .min(1)
+    .max(MAX_LOWLANDS),
+  source: z.string().min(1),
+  notes: z.string().optional(),
 });
 
 const calendarOf = <Stage extends string>(stages: readonly Stage[]) =>
@@ -1519,6 +1646,7 @@ export const Climate = z
       PrevailingWindSchema.extend({
         name: z.string().min(1).optional(),
         months: z.array(z.int().min(1).max(12)).min(1),
+        cool: z.boolean().optional(),
       }),
     ),
     default: PrevailingWindSchema,
@@ -1535,6 +1663,8 @@ export const Climate = z
       .optional(),
     mist: MistSchema.optional(),
     showers: ShowersSchema.optional(),
+    floods: FloodsSchema.optional(),
+    mountain: MountainSchema.optional(),
     trees: z
       .strictObject({
         mix: z
@@ -1543,6 +1673,14 @@ export const Climate = z
             message: 'needs a look with a weight above 0',
           }),
         kinds: SpeciesListSchema.optional(),
+        banks: z
+          .strictObject({
+            name: z.string().min(1),
+            look: z.literal('bamboo'),
+            share: z.number().gt(0).max(1),
+            source: z.string().min(1),
+          })
+          .optional(),
         source: z.string().min(1),
       })
       .optional(),
@@ -1550,8 +1688,16 @@ export const Climate = z
     rivers: z
       .strictObject({ level: monthly(z.number().min(-1).max(1)), source: z.string().min(1) })
       .optional(),
+    termites: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
+    runoff: z.strictObject({ source: z.string().min(1) }).optional(),
   })
   .superRefine((climate, ctx) => {
+    if (climate.mountain?.rain && !climate.rivers)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['mountain', 'rain'],
+        message: 'rain on the mountain raises the rivers: climate.rivers is missing',
+      });
     const seen = new Set<number>();
     climate.wind.forEach((season, i) => {
       for (const month of season.months) {
@@ -1574,6 +1720,21 @@ const RhythmCurve = z
   .refine((points) => points.every(([hour], i) => i === 0 || hour > points[i - 1]![0]), {
     message: 'hours must be ascending',
   });
+
+/**
+ * How many homes have come so far in an evening (rhythm.ts `EveningConfig`): [hour 12–36, share]
+ * points, both ascending.
+ */
+const EveningCurve = z
+  .array(z.tuple([z.number().min(12).max(36), z.number().min(0).max(1)]))
+  .min(2)
+  .refine((points) => points.every(([hour], i) => i === 0 || hour > points[i - 1]![0]), {
+    message: 'hours must be ascending',
+  });
+const RisingCurve = EveningCurve.refine(
+  (points) => points.every(([, share], i) => i === 0 || share >= points[i - 1]![1]),
+  { message: 'shares must not fall' },
+);
 
 /** Curves by agent kind, and by district as factors on the people out (rhythm.ts). */
 const CityRhythm = z.partialRecord(z.enum([...RHYTHM_KINDS, ...RHYTHM_DISTRICTS]), RhythmCurve);
@@ -1627,6 +1788,10 @@ export const SeasonEmojiEntrySchema = z
       .array(EmojiSubjectSchema)
       .min(1)
       .refine((subjects) => !subjects.includes('bird'), 'birds do not support seasonal emoji')
+      .refine(
+        (subjects) => !subjects.some((subject) => THINGS_MOODS[subject]),
+        'clouds and water do not support seasonal emoji',
+      )
       .refine((subjects) => new Set(subjects).size === subjects.length, 'duplicate emoji subject'),
     hours: z
       .tuple([z.int().min(0).max(1439), z.int().min(0).max(1440)])
@@ -1703,16 +1868,59 @@ export const FireworksSchema = z.strictObject({
     .max(FIREWORK_VARIANTS.length)
     .refine((v) => new Set(v).size === v.length, 'duplicate firework variants'),
 }) satisfies z.ZodType<FireworksConfig>;
+export const SeasonShowSchema = z
+  .strictObject({
+    id: SeasonGeometryId,
+    kind: z.enum(SEASON_SHOWS),
+    label: z.string().trim().min(1),
+    path: z.array(MercatorPosition).min(1).max(64),
+    hours: z.tuple([z.int().min(0).max(1440), z.int().min(0).max(1440)]),
+    days: z.array(z.int().min(-60).max(60)).min(1).optional(),
+    count: z.int().min(1).max(400).optional(),
+    grounds: z.array(SiteStructure.shape.ring.max(64)).min(1).max(8).optional(),
+    sources: Sources,
+  })
+  .refine(({ hours: [from, to] }) => from < to, 'a show ends after it begins, on the same day')
+  .refine((v) => v.kind === 'dance' || v.path.length > 1, 'only dancers may stay in one place')
+  .refine((v) => (v.kind === 'concert') === !!v.grounds, 'a concert, and nothing else, has grounds')
+  .refine((v) => v.kind !== 'concert' || v.path.length === 2, 'a concert has a stage and an end') satisfies z.ZodType<SeasonShow>; // prettier-ignore
 const SeasonId = z
   .string()
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a lowercase slug')
   .refine((id) => id !== 'auto', 'auto is reserved');
+/** From one minute of the day to another, over midnight if the second is the smaller. */
+const DayMinutes = z
+  .tuple([z.int().min(0).max(1439), z.int().min(0).max(1439)])
+  .refine(([from, to]) => from !== to, 'hours must describe a nonempty window');
+const ChristmasSchema = z.strictObject({
+  carolers: z.strictObject({ hours: DayMinutes }).optional(),
+  pastoras: z.strictObject({ hours: DayMinutes }).optional(),
+  dawn: z
+    .strictObject({
+      from: MonthDaySchema,
+      to: MonthDaySchema,
+      mass: DayMinutes.refine(([from, to]) => from < to, 'a Mass ends after it begins'),
+      landmarks: z
+        .array(z.string().regex(/^landmark\/[a-z0-9-]+$/, 'expected landmark/<slug>'))
+        .min(1)
+        .max(16)
+        .refine((v) => new Set(v).size === v.length, 'duplicate landmarks'),
+    })
+    .optional(),
+  feast: z.strictObject({ eve: MonthDaySchema, hours: DayMinutes }).optional(),
+}) satisfies z.ZodType<SeasonChristmas>;
 const MAX_SEASON_INSTALLATIONS = 32;
+/** How many days a season's last is after its first, in a leap year if that makes more. */
+function lengthOf({ from, to }: Extract<SeasonWindow, { from: MonthDay }>) {
+  const wraps = from.month * 32 + from.day > to.month * 32 + to.day;
+  return epochDay(2000, to.month, to.day) - epochDay(2000 - Number(wraps), from.month, from.day);
+}
 export const Season = z
   .strictObject({
     id: SeasonId,
     title: LocalizedText,
     window: SeasonWindowSchema,
+    moment: z.strictObject({ day: z.int(), at: z.int().min(0).max(1439) }).optional(),
     includes: z.array(SeasonId).min(1).optional(),
     emoji: z.array(SeasonEmojiEntrySchema).min(1).max(20).optional(),
     fireworks: FireworksSchema.optional(),
@@ -1766,6 +1974,12 @@ export const Season = z
                 'duplicate carnival components',
               )
               .refine((v) => v.filter((c) => c.style === 'midway').length <= 1, 'only one midway'),
+            rides: z
+              .array(CarnivalRideSchema)
+              .min(1)
+              .max(16)
+              .refine((v) => new Set(v.map((c) => c.id)).size === v.length, 'duplicate rides')
+              .optional(),
           }),
           z.strictObject({
             ...SeasonInstallationBase,
@@ -1853,9 +2067,71 @@ export const Season = z
         hours: RhythmCurve,
       })
       .optional(),
+    revels: z
+      .strictObject({
+        label: z.string().trim().min(1),
+        eve: MonthDaySchema,
+        hours: RhythmCurve,
+        gathers: z
+          .array(z.strictObject({ at: LngLat, radius_m: z.number().min(6).max(60) }))
+          .max(12)
+          .optional(),
+      })
+      .optional(),
+    vigils: z
+      .array(
+        z.strictObject({
+          eve: MonthDaySchema,
+          until_min: z.int().min(1).max(360),
+          share: z.number().gt(0).max(1),
+        }),
+      )
+      .min(1)
+      .max(8)
+      .optional(),
+    shows: z
+      .array(SeasonShowSchema)
+      .min(1)
+      .max(16)
+      .refine((v) => new Set(v.map((show) => show.id)).size === v.length, 'duplicate shows')
+      .optional(),
+    christmas: ChristmasSchema.optional(),
     sources: Sources,
   })
   .superRefine((season, ctx) => {
+    const { window, christmas } = season;
+    const days = [
+      ...[season.revels?.eve, ...(season.vigils ?? []).map(({ eve }) => eve)],
+      ...[christmas?.feast?.eve, christmas?.dawn?.from, christmas?.dawn?.to],
+    ];
+    for (const date of days) {
+      const day = date && occurrence(2001, date);
+      if (day !== undefined && !seasonContains(window, 2001, day))
+        ctx.addIssue({ code: 'custom', message: "an eve must be one of the season's days" });
+    }
+    const { from, to } = christmas?.dawn ?? {};
+    if (from && to && from.month * 32 + from.day > to.month * 32 + to.day)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['christmas', 'dawn'],
+        message: 'the dawn Masses end after they begin, in the same year',
+      });
+    // The first and the last day of the season, counted as a show's are (`seasonDay`).
+    const [first, last] =
+      'from' in window ? [-lengthOf(window), 0] : [-window.days_before, window.days_after];
+    if (season.moment && (season.moment.day < first || season.moment.day > last))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['moment', 'day'],
+        message: "a season's moment must be on one of its days",
+      });
+    for (const [index, show] of (season.shows ?? []).entries())
+      if (show.days?.some((day) => day < first || day > last))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['shows', index, 'days'],
+          message: "a show's days must be days of its season",
+        });
     for (const [index, entry] of (season.emoji ?? []).entries())
       for (const date of entry.days ?? [])
         for (let year = 2000; year < 2400; year++) {
@@ -1913,7 +2189,10 @@ export const Season = z
       !season.emoji?.length &&
       !season.candles &&
       !season.visitors &&
-      !season.congregations
+      !season.congregations &&
+      !season.revels &&
+      !season.shows &&
+      !season.christmas
     )
       ctx.addIssue({ code: 'custom', message: 'a season needs at least one decoration' });
   }) satisfies z.ZodType<SeasonConfig>;
@@ -1966,6 +2245,8 @@ export const EmergencyConfigSchema = z
   ) satisfies z.ZodType<EmergencyConfig>;
 /** The runtime codec validates the bounded packed graph, including every cross-reference. */
 export const CityEmergency = z.custom<EmergencyData>(isEmergencyData, 'invalid emergency network');
+/** The same for the streams that rain makes in the streets. */
+export const CityRunoff = z.custom<RunoffData>(isRunoffData, 'invalid runoff');
 
 /** Local hours (0–24), wrapping midnight when `to` comes before `from`. */
 const LocalHours = z
@@ -2040,6 +2321,43 @@ const Flyway = z.strictObject({
   dawn: FlywayWindow,
   source: z.string().min(1),
 });
+
+/** When lots and curbs fill, and who waves cars into their bays (rhythm.ts `ParkingConfig`). */
+const Parking = z
+  .strictObject({
+    lot: RhythmCurve,
+    /** Lots of malls and big stores; without it they keep `lot`'s hours. */
+    mall: RhythmCurve.optional(),
+    /** Busier or quieter days at those lots, as a factor on `mall`. */
+    mall_days: z
+      .array(z.strictObject({ weekdays: Weekdays, factor: z.number().min(0.5).max(1.5) }))
+      .min(1)
+      .optional(),
+    centre: RhythmCurve,
+    home: RhythmCurve,
+    attendant: z.strictObject({ hours: LocalHours, source: z.string().min(1) }).optional(),
+    source: z.string().min(1),
+  })
+  .superRefine((parking, ctx) => {
+    if (parking.mall_days && !parking.mall)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['mall_days'],
+        message: 'mall_days needs a mall curve to change',
+      });
+    const days = new Set<number>();
+    parking.mall_days?.forEach(({ weekdays }, index) => {
+      for (const weekday of weekdays) {
+        if (days.has(weekday))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['mall_days', index, 'weekdays'],
+            message: `weekday ${weekday} has two factors`,
+          });
+        days.add(weekday);
+      }
+    });
+  });
 
 /** What only the pack can place or time for the ambient sound (rhythm.ts `LifeSoundsConfig`). */
 const LifeSounds = z.strictObject({
@@ -2150,9 +2468,27 @@ const TransitRoutes = z
     });
   });
 
+const StallRows = z
+  .array(
+    z.strictObject({
+      id: PackId,
+      roads: z
+        .array(OsmWayId)
+        .min(1)
+        .refine((ids) => new Set(ids).size === ids.length, 'duplicate road'),
+      hours: LocalHours,
+      spacing_m: z.number().min(4).max(60),
+      source: z.union([Source, z.array(Source).min(1)]),
+    }),
+  )
+  .min(1)
+  .max(12)
+  .refine((rows) => new Set(rows.map(({ id }) => id)).size === rows.length, 'duplicate stall row');
+
 export const CityLife = z
   .strictObject({
     routes: TransitRoutes.optional(),
+    stalls: StallRows.optional(),
     peddlers: z
       .array(Peddler)
       .max(8)
@@ -2309,15 +2645,21 @@ export const CityLife = z
         source: z.string().min(1),
       })
       .optional(),
-    /** How full lots, commercial curbs and home curbs are through the day. */
-    parking: z
+    /** What the houses do in the evening, which lights their windows one by one (rhythm.ts). */
+    evening: z
       .strictObject({
-        lot: RhythmCurve,
-        centre: RhythmCurve,
-        home: RhythmCurve,
+        home: RisingCurve,
+        bed: RisingCurve,
+        rise: RisingCurve,
+        dinner: z
+          .tuple([z.number().min(12).max(36), z.number().min(12).max(36)])
+          .refine(([from, to]) => from < to, { message: 'dinner must end after it starts' }),
+        tv: EveningCurve,
         source: z.string().min(1),
       })
       .optional(),
+    /** How full lots, commercial curbs and home curbs are through the day. */
+    parking: Parking.optional(),
     flyways: z.array(Flyway).max(8).optional(),
     /** Students walking home from schools on school days (`schedules.school`). */
     dismissal: z.strictObject({ source: z.string().min(1) }).optional(),
@@ -2455,6 +2797,41 @@ export const City = z
         source: z.string().trim().min(1),
       })
       .optional(),
+    /**
+     * Give buildings whose height nobody mapped the one Google's Open Buildings 2.5D Temporal
+     * measured from satellite pictures. Without it, they have their class's default.
+     */
+    building_heights: z
+      .strictObject({
+        /** The year's picture to read. */
+        year: z.int().min(2016).max(2023),
+        /** Buildings whose height in OSM is plainly mistyped: the picture's replaces it. */
+        mistyped: z.array(OsmId).default([]),
+        /**
+         * Buildings that the picture reads wrong: they keep their mapped storeys, or else get the
+         * usual height of others like them.
+         */
+        misread: z
+          .array(z.union([OsmId, z.string().regex(/^open:[0-9a-f]{12}$/, 'expected open:<id>')]))
+          .default([]),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
+    /**
+     * Fill in the trees and woods that OSM and the pack lack from Meta and WRI's canopy height map.
+     * Without it, the city shows mapped and curated trees only.
+     */
+    canopy: z
+      .strictObject({
+        /** Leave out whatever is lower: shrubs, crops, and the map's own noise. */
+        min_height_m: z.number().min(2).max(20),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
     region: z.union([
       z.strictObject({
         name: z.string().min(1),
@@ -2508,6 +2885,14 @@ export const City = z
     traffic: Traffic.optional(),
     /** The winds by season (default: a breeze from the east all year). */
     climate: Climate.optional(),
+    /** The walls of buildings somebody described, for the tilted map (facades.ts). */
+    facades: z
+      .array(Facade)
+      .max(MOST_FACADES)
+      .refine((all) => new Set(all.map((one) => one.building)).size === all.length, {
+        message: 'duplicate building',
+      })
+      .optional(),
     /**
      * The city's time zone: the clock its daily rhythm, fixed times of day, and seasons follow
      * (default: the sun's time at the city's longitude).
@@ -2523,6 +2908,17 @@ export const City = z
     const fields = [
       [['name'], city.name],
       [['subdivision', 'label'], city.subdivision.label],
+      ...(city.climate?.mountain
+        ? ([[['climate', 'mountain', 'name'], city.climate.mountain.name]] as const)
+        : []),
+      ...(city.climate?.mountain?.rain
+        ? ([
+            [
+              ['climate', 'mountain', 'rain', 'river', 'name'],
+              city.climate.mountain.rain.river.name,
+            ],
+          ] as const)
+        : []),
     ] as const;
     for (const [path, value] of fields) {
       for (const issue of text.safeParse(value).error?.issues ?? []) {

@@ -74,6 +74,15 @@ describe('season client payload', () => {
     ).toEqual(groups.candles);
   });
 
+  it('keeps the moment of a season, which one that includes it does not take over', () => {
+    const [own, other] = life.seasons!.filter(({ includes }) => !includes);
+    const preview = { ...runtimeSeason({ ...other!, moment: undefined }), includes: [own!.id] };
+    expect(runtimeSeason(own!).moment).toEqual(own!.moment);
+    expect(own!.moment).toBeDefined();
+    const expanded = expandSeasons([preview, runtimeSeason(own!)]);
+    expect(expanded.map(({ moment }) => moment)).toEqual([undefined, own!.moment]);
+  });
+
   it('keeps calendar and admission fields while omitting pipeline geometry', () => {
     expect(RuntimeCityLifeSchema.parse(cityPack.life)).toEqual(runtime);
     expect(runtime.schedules).toEqual(life.schedules);

@@ -16,6 +16,7 @@ import {
   fireworkSparkWidth,
   fireworkVisibility,
   fireworkVariantCodes,
+  requestFirework,
 } from './fireworks-layout';
 import { placeGrid, type View } from './grid';
 import { mapGlyphs, themes } from './theme';
@@ -45,6 +46,19 @@ const shells = () => new Float32Array(FIREWORKS.shells * 4);
 const grid = (v = view) => placeGrid(v, v.cellDev, 202, 92).grid;
 
 describe('bounded New Year shells', () => {
+  it("lets as many go off by themselves as the hour has, and a visitor's in any case", () => {
+    const count = (share: number, requested = false) => {
+      const display = createFireworkDisplay(4);
+      if (requested) requestFirework(display, { id: 1, at: [123.185, 13.625], zoom: 17, time: 0 });
+      const away = { ...view, camera: { ...view.camera, zoom: 17 } };
+      return fireworkShells(away, grid(away), shells(), display, 1, false, testSites, share);
+    };
+    expect(count(0)).toBe(0);
+    expect(count(0.2)).toBeGreaterThan(0);
+    expect(count(0.2)).toBeLessThan(0.4 * count(1));
+    expect(count(0, true)).toBe(1);
+  });
+
   it('uses a fixed particle cap with smoke underneath trails and tips', () => {
     const instances = fireworkInstances();
     expect(instances.length).toBe(FIREWORK_INSTANCE_COUNT * 4);
