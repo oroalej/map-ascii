@@ -1,4 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
+import { BILLBOARD } from '@atlas/shared';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
 import { FALL } from '../sunlight';
@@ -58,5 +59,17 @@ it('casts none on a flat map, without a sun, or from where none would come into 
   const reach = FALL.leaning.ratio * POLE.top;
   const at = (lng: number) => cast({ fixtures: [pole(lng)] });
   expect(at(-20 - reach + 1)).toHaveLength(2);
+  expect(at(-20 - reach - 1)).toEqual([]);
+});
+
+it('casts the shadow of a billboard as long as it is, from its lower edge up, and of its two posts', () => {
+  const board = (lng: number) => ({ at: [lng, 0], along: [1, 0], half: 7, posts: 5 });
+  const at = (lng: number) => cast({ fixtures: [], boards: [board(lng)] });
+  const [panel, ...feet] = at(0);
+  expect([panel![0], panel![2], panel![3]]).toEqual([20, 7, 0]);
+  expect(panel!.slice(6, 8)).toEqual([BILLBOARD.low, BILLBOARD.top]);
+  expect(feet.map(([x, , , , , , from, to]) => [x, from, to])).toEqual([15, 25].map((x) => [x, 0, BILLBOARD.low])); // prettier-ignore
+  const reach = FALL.leaning.ratio * BILLBOARD.top + 7;
+  expect(at(-20 - reach + 1)).toHaveLength(3);
   expect(at(-20 - reach - 1)).toEqual([]);
 });

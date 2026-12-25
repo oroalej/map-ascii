@@ -1,4 +1,5 @@
 /** What every ASCII drawing is given (drawings.ts), and what its shader asks for. */
+import type { Board } from './pole-shadows';
 import type { FacadeLook, Quarters } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
 import type { FireLight } from '../fire/blaze';
@@ -82,6 +83,8 @@ export type DrawingFrame = PickGrid & {
   waterLit?: number | undefined;
   /** Draws the billboards, on a map that leans (billboards/). */
   billboards?: Drawing | undefined;
+  /** Those that stand there, for what they shade (pole-shadows.ts). */
+  boards?: readonly Board[] | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
   /** The city's rivers rise and fall, and are told from its ponds, canals and the sea (`climate.rivers`). */

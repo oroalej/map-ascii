@@ -7,12 +7,13 @@ import { BILLBOARD, utilitySeed, type BillboardLook } from '@atlas/shared';
 import type { Drawing } from '../drawings/frame';
 import { drawUprights, tileAround, Uprights } from '../drawings/upright';
 import { gustAt } from '../life/gusts';
+import type { Board as Standing } from '../drawings/pole-shadows';
 import type { LngLatBounds } from '../life/procession';
 import type { Meters } from '../life/sky';
 import type { SightScene } from '../storm/sights';
 import { metersOf, placeOf } from '../storm/below';
 import { ADS, adOf, BOARD_PICTURES } from './ads';
-import { raiseBoard, waysOf, type Side, type Tarp } from './raise';
+import { raiseBoard, STEEL, waysOf, type Side, type Tarp } from './raise';
 
 export const TORN = {
   /** Of so many boards in 1 the tarps are rolled down before the worst, and of so many one tears. */
@@ -63,21 +64,22 @@ export type BoardScene = Pick<SightScene, 'time' | 'gustOffset' | 'anchor' | 'ag
 export type BoardSound = 'flaps' | 'tears' | 'lands';
 export type BoardHeard = { did: BoardSound; at: readonly [number, number] };
 
-type Board = Omit<BillboardLook, 'id'> & {
-  id: string;
-  nth: number;
-  /** Tears off since then, from that side, over there; and what of it has been heard. */
-  torn?: { since: number; side: Side; to: Meters; heard: number } | undefined;
-  /** What it does in the storm that blows, or has blown until lately. */
-  fate?: 'rolled' | 'holds' | 'tears' | undefined;
-  /** In view since then. */
-  seen?: number | undefined;
-  /** Was clicked then, and was last heard. */
-  pressed: number;
-  heard: number;
-  /** How many tarps either side has had. */
-  had: [number, number];
-};
+type Board = Omit<BillboardLook, 'id'> &
+  Standing & {
+    id: string;
+    nth: number;
+    /** Tears off since then, from that side, over there; and what of it has been heard. */
+    torn?: { since: number; side: Side; to: Meters; heard: number } | undefined;
+    /** What it does in the storm that blows, or has blown until lately. */
+    fate?: 'rolled' | 'holds' | 'tears' | undefined;
+    /** In view since then. */
+    seen?: number | undefined;
+    /** Was clicked then, and was last heard. */
+    pressed: number;
+    heard: number;
+    /** How many tarps either side has had. */
+    had: [number, number];
+  };
 const share = (id: string) => utilitySeed(id) / 0x1_0000_0000;
 const within = ([from, to]: readonly [number, number], by: number) => from + (to - from) * by;
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -103,6 +105,9 @@ export class Billboards {
   ) {
     this.boards = looks.map((look, nth) => ({
       ...look,
+      along: waysOf(look).along,
+      half: (look.width ?? BILLBOARD.width) / 2,
+      posts: ((look.width ?? BILLBOARD.width) / 2) * STEEL.posts,
       nth,
       pressed: -9,
       heard: -99,
@@ -110,6 +115,10 @@ export class Billboards {
     }));
   }
 
+  /** Those that stand in or near the view, for what they shade (drawings/pole-shadows.ts). */
+  get standing(): readonly Standing[] {
+    return this.shown;
+  }
   get any() {
     return this.shown.length > 0;
   }

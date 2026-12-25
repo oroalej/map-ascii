@@ -1,8 +1,9 @@
 /**
- * What the poles and lamps of the streets shade once the map leans and they stand up (poles.ts): a thin
+ * What the poles, lamps and billboards of the streets shade once the map leans and they stand up (poles.ts): a thin
  * line over the ground, long when the sun is low, and up a wall that is in its way
  * (shaders/drawings/clouds.ts). Laid out with what whoever moves shades (shade.ts).
  */
+import { BILLBOARD } from '@atlas/shared';
 import { LONE_LAMP } from '../life/config';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
@@ -49,18 +50,42 @@ export function posts(fixtures: readonly StreetFixture[]): readonly Standing[] {
   return all;
 }
 
+/** A billboard: where its middle is, the way along it, how far it goes to each side, and its posts do, m. */
+export type Board = {
+  at: readonly [number, number];
+  along: readonly [number, number];
+  half: number;
+  posts: number;
+};
+
 /** Adds what those shade that are in the view, or so near to it that their shadow comes in. */
 export function castPosts(frame: DrawingFrame) {
-  const { shown, fixtures, view, grid, placement, box, offset, slots, metersPerPx, sun } = frame;
+  const { shown, fixtures, boards = [], view, grid, placement, box, offset, slots, metersPerPx, sun } = frame; // prettier-ignore
   if (!shown || sunShade(view.camera, frame) <= 0) return;
-  const reach = (Math.max(shadowFall(sun, true)[2], SHADE.least) * POLE.top) / metersPerPx;
-  const [aside, down] = [reach / box[0], reach / box[1]];
-  for (const { at, parts } of posts(fixtures)) {
+  const falls = Math.max(shadowFall(sun, true)[2], SHADE.least);
+  const [across, down] = [metersPerPx * box[0], metersPerPx * box[1]];
+  /** Where a place is in characters, if a shadow so long, m, comes into the view from there. */
+  const placed = (at: readonly [number, number], long: number) => {
     const [col, row] = placement.toCell(...at);
     const x = (col * view.cellDev.w - grid.shiftX + offset[0]!) / box[0];
     const y = (row * view.cellDev.h - grid.shiftY + offset[1]!) / box[1];
-    if (x > -aside && y > -down && x < slots[0] + aside && y < slots[1] + down)
-      for (const { from, to, wide } of parts)
-        casters.add(-1, 0, x, y, wide, 0, 0, HALF.post, from, to);
+    const [aside, off] = [long / across, long / down];
+    return x > -aside && y > -off && x < slots[0] + aside && y < slots[1] + off ? { x, y } : undefined; // prettier-ignore
+  };
+  for (const { at, parts } of posts(fixtures)) {
+    const spot = placed(at, falls * POLE.top);
+    if (!spot) continue;
+    for (const { from, to, wide } of parts)
+      casters.add(-1, 0, spot.x, spot.y, wide, 0, 0, HALF.post, from, to);
+  }
+  const { low, top } = BILLBOARD;
+  for (const { at, along, half, posts: apart } of boards) {
+    const spot = placed(at, falls * top + half);
+    if (!spot) continue;
+    const { x, y } = spot;
+    const [right, under] = [along[0] / across, along[1] / down];
+    casters.add(-1, 0, x, y, right * half, under * half, -along[1] * HALF.post, along[0] * HALF.post, low, top); // prettier-ignore
+    for (const by of [-apart, apart])
+      casters.add(-1, 0, x + right * by, y + under * by, HALF.post, 0, 0, HALF.post, 0, low);
   }
 }
