@@ -14179,6 +14179,101 @@
       "delivery": "utterance"
     },
     {
+      "id": "weather-clouds-like-falls",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo busay an panganuron!",
+          "en": "The clouds are like a waterfall!",
+          "fil": "Parang talon ang mga ulap!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hilinga an panganuron, garo salog!",
+            "en": "Look at the clouds, like a river!",
+            "fil": "Tingnan mo ang mga ulap, parang ilog!"
+          },
+          {
+            "bcl": "Kagayon kan panganuron sa Isarog!",
+            "en": "How lovely the clouds on Isarog are!",
+            "fil": "Ang ganda ng mga ulap sa Isarog!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: busay (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/busay",
+          "note": "Busay is a waterfall. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "daylight",
+        "clouds": ["pouring"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-clouds-is-it-falls",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Busay iyan?",
+          "en": "Is that a waterfall?",
+          "fil": "Talon ba 'yan?"
+        },
+        {
+          "bcl": "Dai, panganuron!",
+          "en": "No, clouds!",
+          "fil": "Hindi, ulap!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "May bagong busay sa Isarog?",
+            "en": "Is there a new waterfall on Isarog?",
+            "fil": "May bagong talon ba sa Isarog?"
+          }
+        ],
+        [
+          {
+            "bcl": "Dai, panganuron sana iyan!",
+            "en": "No, that's only clouds!",
+            "fil": "Hindi, ulap lang 'yan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: busay (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/busay",
+          "note": "Busay is a waterfall. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "daylight",
+        "clouds": ["pouring"]
+      },
+      "delivery": "exchange"
+    },
+    {
       "id": "weather-mountain-rain-dark",
       "kind": "talk",
       "lines": [
