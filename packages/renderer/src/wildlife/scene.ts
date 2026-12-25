@@ -153,6 +153,8 @@ export type WildSound =
   | 'rustle'
   // An axle that comes down from a speed hump.
   | 'hump'
+  // One that goes over the joint at the end of a bridge.
+  | 'joint'
   // A streetlight that comes on at dusk (power/wave.ts).
   | 'lamp'
   // The waves of a boat reach the bank (river/).
