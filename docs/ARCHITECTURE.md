@@ -22,6 +22,7 @@ ascii-atlas/
 │                             <city>.search-index.json, <city>.detail-layouts.json,
 │                             optional <city>.processions.json, <city>.emergency.json,
 │                             <city>.relief.json, <city>.silt.json, <city>.runoff.json,
+│                             <city>.lay.json,
 │                             imagery/<city>/ (all generated)
 ├─ packages/
 │  ├─ renderer/               WebGL2 ASCII engine (no React)
@@ -393,7 +394,8 @@ Someone lifted is in no tile. `TileLife.release` ends their talks, visits and re
 
 **The rice fields.** `fields/` divides the farmland into plots and has whoever works them. Like the wild animals it lives on the main thread and loads by itself, and only for a city whose pack has a rice calendar. No tile knows of a plot:
 
-- **Land** (`land.ts`): a lattice of blocks of 102.4 m over the whole map, two farms to a block and six plots to a farm, with borders that a hash moves and lines that sway a little. `Cover` (`cover.ts`) says from the tiles' own polygons which plots lie on farmland; `Farms.recover` asks again only for farms around tiles that came or went.
+- **Land** (`land.ts`): a lattice of blocks of 102.4 m over the whole map, two farms to a block and six plots to a farm, with borders that a hash moves and lines that sway a little. One plot in a fifth of the farms is not worked but has the hut (`Farm.home`, `hutIn`). `Cover` (`cover.ts`) says from the tiles' own polygons which plots lie on farmland; `Farms.recover` asks again only for farms around tiles that came or went.
+- **Lay** (`lay.ts`, `lay-glsl.ts`): with `<city>.lay.json` (`options.lay`) the lattice is laid out along roads and creeks instead. Each of those lines is a chain of arcs, so that a point's place along it (`u`) and away from it (`v`) takes a few sums and no steps, there and back. Each ground point goes by its nearest arc, on the arc's own side, and a block is known by its line, side and place there (`Block`). `onArc` in `packages/shared` and `layGlsl` are twins, and `lay-glsl.test.ts` holds them to the same numbers. The shader gets the arcs in one texture and, in another, the eight nearest ones for each square of 64 m, sent as squares come into view. Where the fields of two lines meet is a dike. In the middle of a tight bend's circle no place can be found back, and nothing stands there. A plot cut by a dike or a bend, and so not wholly on farmland, isn't worked. Farther than 420 m from any line, and without the file, the lattice lies along the map.
 - **Farms** (`farms.ts`): what a farm grows, its stage and its job are sums over its hash and the calendar. `WORK` has how long each job takes. `workClock` gives every farm a clock of its own from shared seconds, and `plotLook` says from it how each plot looks and how far its front has come.
 - **Fronts** (`fronts.ts`) are the one sum that both sides go by: `frontGlsl` draws on which side of it the ground is already dug, planted, cut or under water, and its twin in TS (`laneAt`, with `laneTimes` in `farms.ts`) says where the people stand. So nothing has to tell the ground where a plow is.
 - **Ground** (`plots.ts`, `shader.ts`, `drawing.ts`): two texels for each plot of the blocks in view and two for how each row is cut, sent only when they change, and one program after the other drawings that writes characters over the farmland's own, up to 12 m a character. The long waves are the shader's own noise (`waveAt`), carried along with the gusts, and `gustOverMap`'s gusts go over them, as in grass.
@@ -762,6 +764,7 @@ Static event crowds do not occupy simulated agents or receive worker ticks. Figu
 | `<city>.emergency.json` (gzipped) | ≤ 32 KiB; contracted directed graph and compact roadside targets |
 | `<city>.relief.json` (gzipped) | < 8 KiB; one height for each 230 m of ground (Naga: 1.8 KiB) |
 | `<city>.silt.json` (gzipped) | < 16 KiB; the rivers that turn brown (Naga: 10.2 KiB, 62 stretches) |
+| `<city>.lay.json` (gzipped) | < 8 KiB; the roads and creeks that fields lie along (Naga: 4.3 KiB, 142 lines) |
 | `<city>.runoff.json` (gzipped) | < 60 KiB; packed columns, coordinates in steps of 5e-6° (about half a meter), fetched only in hard rain |
 | Tile decode | off main thread; < 16 ms per tile on desktop. The river banks take up to 8 ms of it at z14, 6 ms at z15 and 4 ms at z16 (Naga, 2026-12-23, on a shared machine) |
 

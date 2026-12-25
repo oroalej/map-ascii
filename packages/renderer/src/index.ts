@@ -135,6 +135,7 @@ import {
   hasCrowns,
   lifePass,
   lifeRaster,
+  emptyRaster,
   labelsCoverPoint,
   labelCovers,
   labelObstacles,
@@ -5561,7 +5562,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** Who is where in the picture on screen, for a click or a hold. */
   const shownFrame = (): TapCaptureFrame | undefined => {
     const target = targets,
-      raster = target && lifeRaster(target);
+      raster = target && (lifeRaster(target) ?? emptyRaster(target));
     if (
       !raster ||
       playbill.story?.quiet ||

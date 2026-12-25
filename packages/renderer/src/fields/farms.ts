@@ -135,7 +135,7 @@ const CHORES: Readonly<Record<CropStage, readonly Chore[]>> = {
     ['reap', 0.4, 0.3, 1],
   ],
   harvested: [
-    ['herd', 0.4, 0, 0.9],
+    ['herd', 0.6, 0, 0.9],
     ['burn', 0.25, 0.05, 0.8],
   ],
 };

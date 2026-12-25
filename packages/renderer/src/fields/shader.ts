@@ -66,7 +66,7 @@ int stroke(vec2 way, vec2 wide, int flat_, int up) {
 float thick(vec2 across, vec2 wide) { return max(abs(across.x) * wide.x, abs(across.y) * wide.y); }
 // A plant that is all leaves round its middle, seen from above: which way its leaf there points, and
 // how far out that is, 0-1, or beyond.
-float crownAt(vec2 at, float apart_, float reach_, float leaves, float sway, out vec2 to, out bool leaf, out float own) {
+float crownAt(vec2 at, float apart_, float reach_, float leaves, float sway, float coarse, out vec2 to, out bool leaf, out float own) {
   float out_ = 9.0;
   leaf = false; to = vec2(1.0, 0.0); own = 0.0;
   // One that stands off its place may reach over from beside.
@@ -78,7 +78,8 @@ float crownAt(vec2 at, float apart_, float reach_, float leaves, float sway, out
     float size = reach_ * (0.72 + 0.4 * float(dice >> 16u & 255u) / 255.0), far = length(off) / size;
     if (far >= out_ || far >= 1.0) continue;
     out_ = far; to = off; own = float(dice >> 24u) / 255.0;
-    leaf = far < 0.3 || cos(leaves * atan(off.y, off.x) + 6.28 * own + sway * (1.0 + 2.0 * far)) > mix(-0.75, 0.25, far);
+    // Of a few characters each is a leaf, or no star would be left of it.
+    leaf = far < 0.3 || size < 2.8 * coarse || cos(leaves * atan(off.y, off.x) + 6.28 * own + sway * (1.0 + 2.0 * far)) > mix(-0.75, 0.25, far);
   }
   return out_;
 }
@@ -205,7 +206,7 @@ void main() {
     vec2 ground_ = along * hut.x + away * hut.y - cell, shade = vec2(dot(ground_, along), dot(ground_, away));
     vec2 to_;
     bool leaf;
-    float own_, out_ = crownAt(inside + 40.0, 5.6, 2.1, 7.0, 0.0, to_, leaf, own_);
+    float own_, out_ = crownAt(inside + 40.0, 5.6, 2.1, 7.0, 0.0, max(cell.x, cell.y), to_, leaf, own_);
     if (all(lessThan(abs(hut), eave))) {
       vec2 left_ = eave - abs(hut);
       bool top = abs(hut.y) < 0.5 * wide.y * stretch.y, sunny = dot(away * hut.y, vec2(-0.6, -1.0)) > 0.0;
@@ -225,7 +226,7 @@ void main() {
       color = vec3(0.68, 0.5, 0.33) * (0.7 + 0.3 * speck);
       // Light falls out of its door at night.
       float glow = u_home * smoothstep(6.0, 2.6, length(hut - vec2(0.0, 2.6)));
-      if (glow > 0.12) { glyph = grain < 0.6 ? '.' : ':'; color = mix(color, vec3(1.0, 0.72, 0.36) * 1.6, glow); }
+      if (glow > 0.12) { glyph = grain < 0.6 ? '.' : ':'; color = mix(color, vec3(1.0, 0.68, 0.32) * 0.85 / light, glow); }
     } else {
       // Beds of greens, a kind to a bed, with a path between them.
       int bed = int(floor((p.x - from.x) * stretch.x / 3.4));
@@ -242,14 +243,14 @@ void main() {
     float grown = smoothstep(0.02, 0.6, tone);
     bool bush = ridge && (close ? row_.x % 3 != 2 : true) || grown > 0.75 && speck < 0.5;
     glyph = bush ? (grown < 0.3 ? ',' : grain < 0.42 ? '*' : grain < 0.8 ? '%' : 'x') : grain < 0.3 ? '.' : ' ';
-    color = bush ? mix(vec3(0.62, 0.9, 0.42), vec3(0.26, 0.64, 0.3), grown) * (0.72 + 0.28 * speck) : vec3(0.62, 0.42, 0.28) * 0.75;
+    color = bush ? mix(vec3(0.7, 1.0, 0.46), vec3(0.36, 0.82, 0.36), grown) * (0.72 + 0.28 * speck) : vec3(0.62, 0.42, 0.28) * 0.75;
     if (bush && grown > 0.3 && speck > 0.9) color = vec3(0.82, 0.42, 0.3);
   } else if (look == ${Look.camote}) {
     // Vines that creep over the ridges until no earth is left between them, some of them purple.
     float grown = smoothstep(0.02, 0.45, tone);
     bool vine = ridge || speck < 1.3 * grown - 0.2;
     glyph = vine ? (grain < 0.36 ? '~' : grain < 0.66 ? ',' : grain < 0.84 ? 's' : '&') : grain < 0.4 ? '.' : ' ';
-    color = vine ? mix(vec3(0.38, 0.74, 0.36), vec3(0.2, 0.56, 0.32), plot) * (0.7 + 0.3 * speck) : vec3(0.6, 0.42, 0.29) * 0.75;
+    color = vine ? mix(vec3(0.46, 0.9, 0.42), vec3(0.28, 0.74, 0.4), plot) * (0.7 + 0.3 * speck) : vec3(0.6, 0.42, 0.29) * 0.75;
     if (vine && grain > 0.92) color = vec3(0.68, 0.42, 0.72);
   } else if (look == ${Look.abaca} || look == ${Look.coconut}) {
     bool palm = look == ${Look.coconut};
@@ -257,8 +258,8 @@ void main() {
     bool leaf;
     float own_, sway = 0.5 * wave * sin(u_time * 2.2 + 9.0 * plot);
     float out_ = palm
-      ? crownAt(inside + 60.0, ${float(CROWNS.coconut.apart)}, ${float(CROWNS.coconut.reach)}, ${float(CROWNS.coconut.leaves)}, sway, to_, leaf, own_)
-      : crownAt(inside + 60.0, ${float(CROWNS.abaca.apart)}, ${float(CROWNS.abaca.reach)}, ${float(CROWNS.abaca.leaves)}, sway, to_, leaf, own_);
+      ? crownAt(inside + 60.0, ${float(CROWNS.coconut.apart)}, ${float(CROWNS.coconut.reach)}, ${float(CROWNS.coconut.leaves)}, sway, max(cell.x, cell.y), to_, leaf, own_)
+      : crownAt(inside + 60.0, ${float(CROWNS.abaca.apart)}, ${float(CROWNS.abaca.reach)}, ${float(CROWNS.abaca.leaves)}, sway, max(cell.x, cell.y), to_, leaf, own_);
     to_ = along * to_.x + away * to_.y;
     if (max(cell.x, cell.y) > (palm ? 3.2 : 1.6)) {
       // From farther off a crown is a character or two.
@@ -268,8 +269,8 @@ void main() {
       bool heart = out_ < 0.1 || all(lessThanEqual(abs(to_), 0.5 * cell));
       glyph = heart ? (palm ? 'o' : '@') : stroke(to_, cell, '-', '|');
       color = palm
-        ? (heart ? vec3(0.8, 0.6, 0.3) : mix(vec3(0.36, 0.62, 0.24), vec3(0.7, 0.86, 0.4), out_ * out_))
-        : mix(vec3(0.3, 0.68, 0.28), vec3(0.64, 0.95, 0.42), out_);
+        ? (heart ? vec3(0.8, 0.6, 0.3) : mix(vec3(0.44, 0.76, 0.3), vec3(0.8, 0.98, 0.46), out_ * out_))
+        : mix(vec3(0.38, 0.84, 0.34), vec3(0.72, 1.0, 0.48), out_);
       color *= 0.76 + 0.24 * own_;
     } else {
       // Weeds and fallen leaves in the shade between them.
