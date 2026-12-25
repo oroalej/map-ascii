@@ -110,34 +110,34 @@ void main() {
   ivec2 at = ivec2(floor(screen + u_offset)), cell = boxOf(at - v_place);
   int code = codeAt(cell);
   if (code <= ${DRAWN}) discard;
-  // Leaves, and what is parked, are in front of it: what it clears is blank by now.
-  ivec2 corner = v_place + cell * box, slot = boxOf(corner), into = corner - slot * box;
+  ivec2 corner = v_place + cell * box, slot = boxOf(corner), into = corner - slot * box, under = boxOf(corner + box / 2);
   vec4 shown = texelFetch(u_movers, v_on.xy + cell, 0);
+  float lit = litAt(under);
   if (u_stands) {
     // It is there itself, unless leaves or one that drives by are in front of it.
     if (any(lessThan(slot, ivec2(0))) || any(greaterThanEqual(slot, textureSize(u_picks, 0)))) discard;
     shown = texelFetch(u_picks, slot, 0);
     if (codeOf(shown) != code) discard;
-  } else for (int i = 0; i < 4; i++) {
+    code = heavier(code, shown.rgb, lit);
+  }
+  code -= ${DRAWN};
+  float ink = inkOf(code, at - corner);
+  bool blank = u_over && blankAt(cell, at - corner, box, slack);
+  // Most of it is not a stroke: what follows is only worked out for those.
+  if (ink == 0.0 && !blank) discard;
+  // Leaves, and what is parked, are in front of it: what it clears is blank by now.
+  if (!u_stands) for (int i = 0; i < 4; i++) {
     ivec2 next = ivec2(i & 1, i >> 1), share = next * into + (1 - next) * (box - into);
     ivec2 on = slot + next;
     if (any(lessThanEqual(share, slack)) || any(lessThan(on, ivec2(0))) || any(greaterThanEqual(on, textureSize(u_picks, 0)))) continue;
     if ((codeOf(texelFetch(u_picks, on, 0)) & ${DRAWN - 1}) != 0) discard;
   }
-  ivec2 under = boxOf(corner + box / 2);
-  vec3 color = shown.rgb;
-  float lit = litAt(under);
-  if (u_stands) code = heavier(code, color, lit);
-  code -= ${DRAWN};
-  ivec2 letter = ivec2(code % u_columns, code / u_columns) * box;
-  float ink = texelFetch(u_letters, letter + at - corner, 0).r;
   // As lit as the ground under its middle.
   // What stands is among the ground's characters, and those are lit by now.
-  if (!u_stands) color = inBeam(color, under);
+  vec3 color = u_stands ? shown.rgb : inBeam(shown.rgb, under);
   color = flashed(relit(color, lit));
   if (u_over) {
-    o_color = blankAt(cell, at - corner, box, slack) ? vec4(mix(u_paper, color, ink), 1.0) : vec4(color, ink);
-    if (o_color.a == 0.0) discard;
+    o_color = blank ? vec4(mix(u_paper, color, ink), 1.0) : vec4(color, ink);
     return;
   }
   vec2 on = screen + u_labelShift, label = labelInk(on);
