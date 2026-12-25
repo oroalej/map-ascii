@@ -303,6 +303,18 @@ describe('seasonal cemetery and worship sidecars', () => {
   });
 });
 
+it('tells the river which lines are creeks, of the city itself and never of its canals', () => {
+  const line = (id: string, properties: object, y: number) =>
+    feature(2, { id, ...properties }, [[[100, y], [900, y]]]); // prettier-ignore
+  const built = (lines: ReturnType<typeof feature>[]) =>
+    buildTileGeometry({ water: layer(lines) }, createIdRegistry(), { z: 16, x: 55192, y: 30266 });
+  const creeks = built([
+    line('creek', { class: 'water_stream', kind: 'waterway=stream' }, 100),
+    line('canal', { class: 'water_stream', kind: 'waterway=canal' }, 200),
+  ]).life.creeks;
+  expect([...creeks!]).toEqual([100, 100, 1, 900, 100, 0]);
+  expect(built([]).life).not.toHaveProperty('creeks');
+});
 it('keeps authored low curbs out of walking obstacles while retaining their vehicle clearance', () => {
   const g = buildTileGeometry(
     {

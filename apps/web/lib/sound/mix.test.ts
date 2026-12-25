@@ -845,3 +845,15 @@ it('hears the birds sing the rain out from the trees, by day, for a minute or so
   expect(chirps({ wet: 1 }, 0.05)).toBeLessThan(0.5 * after[0]!);
   expect(chirps({ wet: 1, sunAltitude: -12, minutes: 1380 })).toBe(0);
 });
+
+it('rushes by a creek or a street in flood, the loudest of them only, and not from afar', () => {
+  const by = (meters: number, force = 1, zoom = 19) => {
+    const place = { kind: 'torrent' as const, force, lng: (meters / 111) * HALF, lat: 0 };
+    return gain('torrent', scene({ zoom, places: [place] }));
+  };
+  expect(by(0)).toBeGreaterThan(0.1);
+  expect(by(0, 0.4)).toBeLessThan(0.6 * by(0));
+  expect(by(60)).toBeLessThan(0.5 * by(0));
+  expect(by(120)).toBe(0);
+  expect(by(0, 1, 16)).toBe(0);
+});

@@ -68,8 +68,13 @@ export function standingIn(wide: WideStreets): readonly Obstacle[] {
     out.push({ at, half, seed: hashString(`swirl:${at[0].toFixed(5)},${at[1].toFixed(5)}`) });
   };
   for (const { kind, rings, water, seating } of areasOf(life) ?? []) {
-    const ring = rings[0];
-    if (kind !== 'blocked' || water || seating || !ring || ring.length < 3) continue;
+    if (kind !== 'blocked' || water || seating) continue;
+    // Some rings end where they begin.
+    const ring = (rings[0] ?? []).filter(({ x, y }, i, all) => {
+      const next = all[(i + 1) % all.length]!;
+      return x !== next.x || y !== next.y;
+    });
+    if (ring.length < 3) continue;
     ring.forEach(({ x, y }, i) => {
       const [a, b] = [ring.at(i - 1)!, ring[(i + 1) % ring.length]!];
       const [ax, ay, bx, by] = [x - a.x, y - a.y, b.x - x, b.y - y];
@@ -101,7 +106,10 @@ const PAINTS = [FOAM.crest, 0xb08a5a, 0xc8a878] as const;
 const STEPS = 8;
 
 /** The curl number `turn` behind one, with the water having gone so far: where, how large, which way round. */
-export function curlAt({ half, went, seed }: Pick<Curling, 'half' | 'went' | 'seed'>, turn: number) {
+export function curlAt(
+  { half, went, seed }: Pick<Curling, 'half' | 'went' | 'seed'>,
+  turn: number,
+) {
   const on = went - turn * SWIRLS.next;
   const grown = Math.min(1, on / (0.45 * SWIRLS.long));
   const hand = (turn + seed) & 1 ? 1 : -1;
