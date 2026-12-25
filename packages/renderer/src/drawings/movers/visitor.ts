@@ -9,7 +9,7 @@ import { CellBit } from '../../life/config';
 import type { VisibleAgent } from '../../life/simulate';
 import { Together } from '../../rise/calm';
 import { Flag } from '../../shaders/drawings/agents';
-import { seenAt } from '../../tilt';
+import { raisedOf, seenAt } from '../../tilt';
 import { gliderOf, GLIDES } from '../glide';
 import { artStamp, type Stamp } from '../stamps';
 import { WINGS } from './animals';
@@ -109,13 +109,14 @@ export function touched(pen: Pen, over: boolean) {
       pen.glides = slides;
       pen.standing = !over && !slides;
       pen.flat = pen.standing && pen.below;
+      pen.base = touch.up ?? 0;
     };
     touch.draw({
       age: touch.age,
       wide: pen.wide,
       tall: pen.tall,
       night: 1 - frame.daylight,
-      mark(glyph, across, down, color, glows = false) {
+      mark(glyph, across, down, color, glows = false, up) {
         if (touch.calm) {
           const [col, row] = at(across, down).map((px, i) => Math.round((px + pen.offset[i]!) / box[i]! - 0.5)) as [number, number]; // prettier-ignore
           if (col >= 0 && row >= 0 && col < pen.slots[0] && row < pen.slots[1])
@@ -124,7 +125,9 @@ export function touched(pen: Pen, over: boolean) {
         }
         lie();
         if (touch.glides === 'apart') pen.anchor = undefined;
-        mark(pen, glyph, ...at(across, down), color, glows);
+        const place = at(across, down);
+        const seen = up ? seenAt(frame.tilt, place, raisedOf(up)) : place;
+        mark(pen, glyph, ...seen, color, glows);
       },
       art({ key, art, bare }, across, down, [paint, accent = paint, crown = paint]) {
         lie();
@@ -145,6 +148,7 @@ export function touched(pen: Pen, over: boolean) {
     });
   }
   pen.below = pen.flat = pen.mingles = false;
+  pen.base = 0;
   if (!over) return;
   pen.flags = LAID.over;
   pen.body = pen.followed = pen.glides = pen.standing = false;

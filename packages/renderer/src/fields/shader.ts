@@ -42,8 +42,12 @@ const CROWNS = {
   abaca: { apart: 3.1, reach: 1.9, leaves: 7 },
   coconut: { apart: 7.6, reach: 4.1, leaves: 11 },
 } as const;
+/** Those numbers, as `crownAt` takes them. */
+export const crownOf = (kind: keyof typeof CROWNS) =>
+  Object.values(CROWNS[kind]).map(float).join(', ');
 
-export const paddyFragment = letters(/* glsl */ `${drawingGlsl}
+/** What a shader of the fields starts with: all that `plotGlsl` and the like below ask for. */
+export const fieldsGlsl = /* glsl */ `${drawingGlsl}
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 uniform float u_time;
@@ -98,8 +102,9 @@ float crownAt(vec2 at, float apart_, float reach_, float leaves, float sway, flo
   }
   return out_;
 }
-void main() {
-  vec2 at = middle();
+`;
+/** Finds the plot under a character: where in it that is, what covers it, how far along that is, and the wind in it. */
+export const plotGlsl = /* glsl */ `  vec2 at = middle();
   if (classAt(at) != ${classId('farmland')}) discard;
   vec4 seen = sceneAt(at, log2(u_box.x));
   if (sparked(seen)) discard;
@@ -171,7 +176,35 @@ void main() {
     // A stalk here and there is ahead of the others.
     wave = clamp(wave + (speck - 0.5) * 0.25 * wave, 0.0, 1.0);
   }
-  // As the wind turns through north or south they come round one after another.
+`;
+/** Of a yard: how far from the middle of the hut it is, and from there to its eaves. */
+export const hutGlsl = /* glsl */ `    vec2 hut = inside - (vec2(plot, fract(plot * 7.3)) - 0.5) * 0.4 * size;
+    vec2 eave = 0.5 * max(vec2(${float(HUT.long)}, ${float(HUT.deep)}), wide * stretch);
+`;
+/** Of corn and cane: whether a plant stands there, and how far that is grown. */
+export const rowsGlsl = /* glsl */ `    bool cane = look == ${Look.cane} || look == ${Look.plumes}, old = look == ${Look.tassels} || look == ${Look.plumes};
+    float grown = old ? 1.0 : tone;
+    bool top = close ? row_.y % 3 != 2 : ridge;
+    bool plant = cane ? grain < 0.35 + 0.9 * grown : ((row_.x + row_.y) & 1) == 0 || grown > 0.55;
+`;
+/** Near enough for dikes, and whether one is there. */
+export const dikesNear = `max(wide.x, wide.y) < ${float(PATCHWORK * 1.65)}`;
+export const dikesGlsl = /* glsl */ `    // A dike is at least a character wide, and always just one from farther off.
+    vec2 reach_ = 0.5 * wide;
+    float ends = min(p.x, ${float(LAND.block)} - p.x), sides = min(p.y, ${float(LAND.deep)} - p.y);
+    bool path = ends < max(${float(DIKES.farm)}, reach_.x), side = sides < max(${float(DIKES.farm)}, reach_.y);
+    bool bank = min(abs(p.x - cuts.x), abs(p.x - cuts.y)) < max(${float(DIKES.plot)}, reach_.x);
+    bool shelf = abs(p.y - border) < max(${float(DIKES.plot)}, reach_.y);
+    // Where the fields of the next road or creek begin.
+    bool seam = lies.seam < max(${float(DIKES.farm)}, 0.5 * thick(lies.across, cell));
+    if (seam) path = side = bank = shelf = false;
+    bool rim = false;
+    for (int i = 0; i < 4; i++)
+      rim = rim || classAt(at + vec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5) * u_box) != ${classId('farmland')};
+`;
+
+export const paddyFragment = letters(/* glsl */ `${fieldsGlsl}void main() {
+${plotGlsl}  // As the wind turns through north or south they come round one after another.
   int over = (abs(press.x) > 0.0 ? press.x : u_windDir.x + 0.3 * (grain - 0.5)) < 0.0 ? '\\' : '/';
 
   // How far from the plot's middle it is, and how large that is, as the map lies.
@@ -228,9 +261,7 @@ void main() {
   } else if (look == ${Look.yard}) {
     // The hut, a ridge along its roof of nipa leaves, with swept earth round it, beds and banana plants.
     // Where it stands: twin of hutIn (land.ts).
-    vec2 hut = inside - (vec2(plot, fract(plot * 7.3)) - 0.5) * 0.4 * size;
-    vec2 eave = 0.5 * max(vec2(${float(HUT.long)}, ${float(HUT.deep)}), wide * stretch);
-    float far = length(hut / vec2(1.25, 1.0));
+${hutGlsl}    float far = length(hut / vec2(1.25, 1.0));
     // Its shadow, away from the light at the map's upper left.
     vec2 ground_ = along * hut.x + away * hut.y - cell, shade = vec2(dot(ground_, along), dot(ground_, away));
     vec2 to_;
@@ -288,8 +319,8 @@ void main() {
     bool leaf;
     float own_, sway = 0.5 * wave * sin(u_time * 2.2 + 9.0 * plot);
     float out_ = palm
-      ? crownAt(inside + 60.0, ${float(CROWNS.coconut.apart)}, ${float(CROWNS.coconut.reach)}, ${float(CROWNS.coconut.leaves)}, sway, max(cell.x, cell.y), to_, leaf, own_)
-      : crownAt(inside + 60.0, ${float(CROWNS.abaca.apart)}, ${float(CROWNS.abaca.reach)}, ${float(CROWNS.abaca.leaves)}, sway, max(cell.x, cell.y), to_, leaf, own_);
+      ? crownAt(inside + 60.0, ${crownOf('coconut')}, sway, max(cell.x, cell.y), to_, leaf, own_)
+      : crownAt(inside + 60.0, ${crownOf('abaca')}, sway, max(cell.x, cell.y), to_, leaf, own_);
     to_ = along * to_.x + away * to_.y;
     if (max(cell.x, cell.y) > (palm ? 3.2 : 1.6)) {
       // From farther off a crown is a character or two.
@@ -363,11 +394,7 @@ void main() {
     }
   } else if (tall) {
     // Corn stands in rows with earth between them until its leaves meet; cane closes over them.
-    bool cane = look == ${Look.cane} || look == ${Look.plumes}, old = look == ${Look.tassels} || look == ${Look.plumes};
-    float grown = old ? 1.0 : tone;
-    bool top = close ? row_.y % 3 != 2 : ridge;
-    bool plant = cane ? grain < 0.35 + 0.9 * grown : ((row_.x + row_.y) & 1) == 0 || grown > 0.55;
-    vec3 leaf = cane ? mix(vec3(0.6, 0.95, 0.42), vec3(0.42, 0.78, 0.4), grown) : mix(vec3(0.5, 1.0, 0.4), vec3(0.22, 0.82, 0.34), grown);
+${rowsGlsl}    vec3 leaf = cane ? mix(vec3(0.6, 0.95, 0.42), vec3(0.42, 0.78, 0.4), grown) : mix(vec3(0.5, 1.0, 0.4), vec3(0.22, 0.82, 0.34), grown);
     if (!top || !plant) {
       // Between the rows.
       glyph = grown > 0.7 ? (grain < 0.5 ? (cane ? '|' : '/') : ',') : grain < 0.35 ? '.' : ' ';
@@ -413,20 +440,8 @@ void main() {
     color = mix(color, tip, 0.85 * wave * (top ? 1.0 : 0.7));
   }
 
-  if (max(wide.x, wide.y) < ${float(PATCHWORK * 1.65)}) {
-    // A dike is at least a character wide, and always just one from farther off.
-    vec2 reach_ = 0.5 * wide;
-    float ends = min(p.x, ${float(LAND.block)} - p.x), sides = min(p.y, ${float(LAND.deep)} - p.y);
-    bool path = ends < max(${float(DIKES.farm)}, reach_.x), side = sides < max(${float(DIKES.farm)}, reach_.y);
-    bool bank = min(abs(p.x - cuts.x), abs(p.x - cuts.y)) < max(${float(DIKES.plot)}, reach_.x);
-    bool shelf = abs(p.y - border) < max(${float(DIKES.plot)}, reach_.y);
-    // Where the fields of the next road or creek begin.
-    bool seam = lies.seam < max(${float(DIKES.farm)}, 0.5 * thick(lies.across, cell));
-    if (seam) path = side = bank = shelf = false;
-    bool rim = false;
-    for (int i = 0; i < 4; i++)
-      rim = rim || classAt(at + vec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5) * u_box) != ${classId('farmland')};
-    if (path || side || bank || shelf || seam || rim) {
+  if (${dikesNear}) {
+${dikesGlsl}    if (path || side || bank || shelf || seam || rim) {
       bool cross_ = (path || bank) && (side || shelf), only = rim && !path && !side && !bank && !shelf && !seam;
       bool broad = path || side || seam || rim;
       bool grassy = grain < (broad ? 0.4 : 0.22);

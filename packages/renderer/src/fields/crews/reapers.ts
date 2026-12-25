@@ -22,11 +22,12 @@ import { cornerOf, laneTimes, shiftOf, WORK, type Farm } from '../farms';
 import { REAPER } from '../figures/reapers';
 import { inFarm, LAND, ofFarm, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
+import { atMachine, heaped, threshedAt } from './threshing';
 
 type Task = 'reap' | 'pick' | 'cut';
 const sizeOf = (wide: number) => SIZES.filter((from) => wide >= from).length;
 /** Up to how much ground to a character, m, each is there; and so far out of the view, m, they are not. */
-const FAR = { people: 5, sheaves: 1.2, stack: 2.4, straw: 0.9 } as const;
+export const FAR = { people: 5, sheaves: 1.2, stack: 2.4, straw: 0.9 } as const;
 const OUTSIDE = 6;
 
 const GANG = {
@@ -41,6 +42,8 @@ const GANG = {
   behind: { least: 0.6, usual: 0.9, most: 1.6, across: 2, down: 1.1 },
   /** And how unevenly, m. */
   uneven: 0.25,
+  /** On a map that leans, whoever picks corn goes in among it this far, m, for so many of a hundred ears. */
+  into: { far: 2.4, share: 0.4 },
   /** How fast they walk, m/s, with a load as well. */
   walk: 1.2,
   laden: 1.05,
@@ -80,8 +83,8 @@ type Style = {
    * and how many the carrier takes at a time: that many, or up to so many if more lies there already.
    */
   lays: { every: number; across: readonly number[]; load: number; most: number };
-  /** Of the stack: how wide it gets, m, and how far from the dikes its middle is. */
-  stack: { radius: number; inset: number };
+  /** Of the stack: how wide it gets, m, how far from the dikes its middle is, and how high it gets. */
+  stack: { radius: number; inset: number; high: number };
   /** Of what they carry, and of the straw that flies off it. */
   paints: Paints;
 };
@@ -95,7 +98,7 @@ const STYLES: Readonly<Record<Task, Style>> = {
     toolColor: 0xdfe6ea,
     accent: 0x9a8a78,
     lays: { every: 9, across: [-0.24, 0.24], load: 10, most: 24 },
-    stack: { radius: 2.3, inset: 3 },
+    stack: { radius: 2.3, inset: 3, high: 1.7 },
     paints: [0xf2c552, 0xa9803a],
   },
   pick: {
@@ -107,7 +110,7 @@ const STYLES: Readonly<Record<Task, Style>> = {
     toolColor: 0,
     accent: 0xb98a58,
     lays: { every: 0, across: [], load: 3, most: 3 },
-    stack: { radius: 1.7, inset: 2.7 },
+    stack: { radius: 1.7, inset: 2.7, high: 0.8 },
     paints: [0xb98a58, 0xffd84a],
   },
   cut: {
@@ -119,13 +122,15 @@ const STYLES: Readonly<Record<Task, Style>> = {
     toolColor: 0xdfe6ea,
     accent: 0xb7c04e,
     lays: { every: 6, across: [0], load: 5, most: 15 },
-    stack: { radius: 2.2, inset: 3.2 },
+    stack: { radius: 2.2, inset: 3.2, high: 0.8 },
     paints: [0xb7c04e, 0x8f9a42],
   },
 };
 /** Long sleeves, against the sun and the leaves; the salakot; and the carrier's trousers. */
-const SHIRTS = [0xe0705c, 0x7fa9ea, 0xefe4cc, 0x73c48a, 0xe893b0, 0xe39a4a, 0xb79ce8] as const;
-const STRAW = 0xf0c040,
+export const SHIRTS = [
+  0xe0705c, 0x7fa9ea, 0xefe4cc, 0x73c48a, 0xe893b0, 0xe39a4a, 0xb79ce8,
+] as const;
+export const STRAW = 0xf0c040,
   TROUSERS = 0x9a8a78;
 
 const GATHER = {
@@ -154,12 +159,19 @@ const MOST = 70;
 /** Whom a click is close enough to, m and characters: all in their row look up, one after another, s a m. */
 const WAVE = { near: 1.3, characters: 2.5, seconds: 3.4, spreads: 0.12, late: 6, makesUp: 10 } as const; // prettier-ignore
 /** Straw off the stack: how many bits, how fast, m/s, how long, s, and how far the wind takes them, m/s. */
-const BURST = { bits: 16, few: 5, speed: [1.2, 3.4], seconds: 1.7, soon: 0.9, wind: 2.2 } as const;
+export const BURST = {
+  bits: 16,
+  few: 5,
+  speed: [1.2, 3.4],
+  seconds: 1.7,
+  soon: 0.9,
+  wind: 2.2,
+} as const;
 const BITS = ["'", ',', '/', '-', '\\', '"'] as const;
 /** The chance of being heard at a stroke; how far apart, s; and a longer gap between frames than this tells of none. */
 const CUES = { chance: 0.2, hush: 0.9, gap: 1.5 } as const;
 /** What the dice are for. */
-const Dice = { gang: 401, shirt: 402, along: 404, across: 405, lies: 406, phase: 407, breather: 408, uneven: 409, cue: 410, bit: 411, seat: 412 } as const; // prettier-ignore
+const Dice = { gang: 401, shirt: 402, along: 404, across: 405, lies: 406, phase: 407, breather: 408, uneven: 409, cue: 410, bit: 411, seat: 412, into: 413 } as const; // prettier-ignore
 
 const smooth = (at: number) => clamp(at) ** 2 * (3 - 2 * clamp(at));
 const less = ([a, b]: Spot, [c, d]: Spot): Spot => [a - c, b - d];
@@ -736,8 +748,8 @@ export function stackArt(task: Task, across: number, down: number, turned: boole
 }
 
 /** Straw, ears or leaves that fly off the stack. */
-type Burst = { map: LngLat; since: number; seed: number; bits: number; seconds: number; paints: Paints; wind: Spot }; // prettier-ignore
-function scatter(
+export type Burst = { map: LngLat; since: number; seed: number; bits: number; seconds: number; paints: Paints; wind: Spot }; // prettier-ignore
+export function scatter(
   { wide, tall, mark }: Pen,
   { seed, bits, seconds, paints, wind }: Burst,
   age: number,
@@ -759,16 +771,16 @@ function scatter(
 }
 
 /** When somebody was clicked, s, and how far behind their work they were then. */
-type Wave = { since: number; lag: number };
+export type Wave = { since: number; lag: number };
 /** How far behind their work somebody is after they have waved, s: they make up for it bit by bit. */
-function lagOf(wave: Wave | undefined, time: number): number {
+export function lagOf(wave: Wave | undefined, time: number): number {
   if (!wave || time < wave.since) return wave?.lag ?? 0;
   const age = time - wave.since;
   const most = Math.min(WAVE.late, wave.lag + WAVE.seconds);
   if (age < WAVE.seconds) return Math.min(most, wave.lag + age);
   return most * (1 - smooth((age - WAVE.seconds) / WAVE.makesUp));
 }
-const waves = (wave: Wave | undefined, time: number) =>
+export const waves = (wave: Wave | undefined, time: number) =>
   !!wave && time >= wave.since && time < wave.since + WAVE.seconds;
 
 export class Reapers implements Crew {
@@ -822,7 +834,7 @@ export class Reapers implements Crew {
   }
 
   /** The farms are made anew as more of the map comes in, but most are what they were. */
-  private planOf(farm: Farm, task: Task): Plan {
+  planOf(farm: Farm, task: Task): Plan {
     const { plans } = this;
     const { key, order } = farm;
     const known = plans.get(key);
@@ -871,7 +883,9 @@ export class Reapers implements Crew {
         touches.push(touchOf(drawSeedOf(seed, 100 + i), map, 'ground', draw));
       }
     }
-    const share = stackAt(plan, theirs);
+    // On a map that leans a thresher eats its way through it (threshers.ts).
+    const threshes = scene.leans && task === 'reap';
+    const share = threshes ? threshedAt(plan, now).left : stackAt(plan, theirs);
     if (share <= 0.01 || wide > FAR.stack) return count;
     const map = ground.mapIn(farm, stack);
     if (!inView(map)) return count;
@@ -883,15 +897,19 @@ export class Reapers implements Crew {
     const [across, down] = turned ? [half(deep / wide), half(along / tall)] : [half(along / wide), half(deep / tall)]; // prettier-ignore
     const heap: Paints = task === 'pick' ? [paints[1]!, paints[1]!] : paints;
     const drawing = art(`stack-${task}${+turned}/${across}x${down}`, () => stackArt(task, across, down, turned)); // prettier-ignore
-    touches.push(
-      touchOf(drawSeedOf(seed, 99), map, 'ground', (pen) => pen.art(drawing, 0, 0, heap)),
-    );
+    // It stands up where the map leans, all but the canes: those lie flat.
+    if (scene.leans && task !== 'cut')
+      touches.push(...heaped(drawSeedOf(seed, 99), map, { radius: reach, high: STYLES[task].stack.high * Math.sqrt(share), key: task, paints: heap }, scene, (across, down) => stackArt(task, across, down, turned))); // prettier-ignore
+    else
+      touches.push(
+        touchOf(drawSeedOf(seed, 99), map, 'ground', (pen) => pen.art(drawing, 0, 0, heap)),
+      );
 
     const blows: Spot = [wind.dir[0] * wind.strength, wind.dir[1] * wind.strength];
     const burst = { map, paints: heap, wind: blows };
     const near = Math.max(reach + 0.4, 2 * wide);
     this.stacks.push({ at: inFarm(farm, stack), near });
-    if (click && apart(click, stack) < near) {
+    if (click && apart(click, stack) < near && !(threshes && atMachine(plan, click))) {
       const { bits, seconds } = BURST;
       this.bursts.push({ ...burst, since: time, seed: drawSeedOf(seed, Math.floor(time * 8)), bits, seconds }); // prettier-ignore
     }
@@ -937,9 +955,14 @@ export class Reapers implements Crew {
         pose: { ...pose, ...onTrip(trip, pose.at, pose.way), does: 'walks', walked },
       };
     });
-    const places = hands.map(({ k, pose: { at, back } }) => {
+    const places = hands.map(({ k, pose: { at, back, does }, turn, stroke }) => {
       const own = k === CARRIER ? 0 : GANG.uneven * sample(seed, k, Dice.uneven);
-      return plus(at, back, reach + own);
+      const goes = scene.leans && task === 'pick' && k !== CARRIER && does === 'works';
+      const into =
+        goes && sample(seed + k, turn, Dice.into) < GANG.into.share
+          ? GANG.into.far * Math.sin(Math.PI * stroke) ** 2
+          : 0;
+      return plus(at, back, reach + own - into);
     });
     if (click) {
       const near = Math.max(WAVE.near, WAVE.characters * wide);
@@ -1100,4 +1123,4 @@ function drawnOf(
 }
 
 /** Something drawn in single characters that is there for as long as it is asked for. */
-const touchOf = (id: number, at: LngLat, layer: 'ground' | 'over', draw: (pen: Pen) => void): LiveTouch => ({ id, at, seconds: Infinity, age: 0, layer, draw, ...(layer === 'ground' && { under: true }) }); // prettier-ignore
+export const touchOf = (id: number, at: LngLat, layer: 'ground' | 'over', draw: (pen: Pen) => void): LiveTouch => ({ id, at, seconds: Infinity, age: 0, layer, draw, ...(layer === 'ground' && { under: true }) }); // prettier-ignore
