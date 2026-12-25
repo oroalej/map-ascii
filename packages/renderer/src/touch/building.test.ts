@@ -218,6 +218,54 @@ it('knows who is where at what hour', () => {
     expect(answers({ kind }) || answers({ kind }, NIGHT)).toBe(false);
 });
 
+it('has whoever works at the pumps of a gas station come out, and no window in its roof', () => {
+  const pumps = house({ kind: 'amenity=fuel' });
+  const { touches, reply } = click({}, pumps);
+  expect(reply).toMatchObject({ kind: 'knock', visitor: { mood: 'refuel', temper: 0 } });
+  expect(pictureAt(touches, 2)).toMatch(/o[/-]/);
+  expect(pictureAt(touches, 2)).not.toContain('[');
+  expect(touches.find(({ bubble }) => bubble)!.bubble!.mood).toBe('refuel');
+  // Its concrete is a part of it, and that is where they stand: before the roof, not beyond it all.
+  const [, stands] = placeOf(
+    touches.find(({ bubble }) => bubble),
+    pumps,
+  );
+  const paved = { ...pumps, sameAt: () => true };
+  const there = placeOf(
+    click({}, paved).touches.find(({ bubble }) => bubble),
+    paved,
+  );
+  expect(there[1]).toBeCloseTo(stands);
+  expect(stands).toBeGreaterThan(3);
+  // Also in the evening, but not in the middle of the night, and crosser with every click.
+  expect(click({ ...NIGHT, minutes: 20 * 60 }, pumps).reply).toHaveProperty('visitor');
+  expect(click({ ...NIGHT, minutes: 2 * 60 }, pumps).reply).not.toHaveProperty('visitor');
+  expect(click({ again: 2 }, pumps).reply).toMatchObject({ visitor: { mood: 'furious' } });
+});
+
+it('finds a school at its books', () => {
+  const school = house({ class: 'building_school', kind: 'building=school' });
+  expect(click({}, school).reply).toMatchObject({ visitor: { mood: 'study' } });
+  // A plain wing in a school's grounds too, but not the house next door.
+  const beside = (sides: (east: number) => boolean) => {
+    const wing = house();
+    return { ...wing, classAt: (east: number, south: number) => (wing.kindAt(east, south) === 'building' ? 'building' : sides(east) ? 'building_school' : undefined) } as const; // prettier-ignore
+  };
+  expect(
+    click(
+      {},
+      beside(() => true),
+    ).reply,
+  ).toMatchObject({ visitor: { mood: 'study' } });
+  expect(
+    click(
+      NIGHT,
+      beside(() => true),
+    ).reply,
+  ).not.toHaveProperty('visitor');
+  expect(click({}, beside((east) => east > 9)).reply).not.toMatchObject({ visitor: { mood: 'study' } }); // prettier-ignore
+});
+
 it('rings the bell of a listed church, and leaves the rest to their facts', () => {
   const church = house({ id: 'osm:way/7', class: 'building_religious', kind: 'building=church' });
   const listed = { rings: () => true, factual: () => true };

@@ -178,6 +178,8 @@ const drawnNow = (
         figures: events.folkloreQuads,
       },
       species: species(atlas),
+      quarters: source.quarters,
+      past: inPast(atlas),
       tilt: tiltOf(atlas.tilt, v),
       facades: options.facades,
       indexOf: source.indexOf.bind(source),

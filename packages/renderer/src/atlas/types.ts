@@ -118,6 +118,8 @@ export type AtlasOptions = {
   utilities?: { derive: boolean };
   /** Whether speed humps are placed by rule (life/hump-sites.ts); omitted means none. */
   humps?: { derive: boolean };
+  /** Where `<city>.quarters.json` is, in a city whose neighborhoods differ (raster/roof-looks.ts). */
+  quartersUrl?: string | undefined;
   /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeUnpaved` writes them). */
   unpaved?: string | undefined;
   /**
