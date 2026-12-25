@@ -467,6 +467,7 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   const { kind, vehicle } = agent;
   const { mood, temper } = reply ?? {};
   // Parked, it can only sound its alarm, but for one that is at work with its lights on.
+  if (kind === 'vehicle' && agent.parked && mood === 'hush') return [{ name: 'keyFob' }];
   if (kind === 'vehicle' && agent.parked && reply && vehicle !== 'bicycle')
     return [(agent.beacon && vehicle && HORNS[vehicle]) || { name: 'alarm' }];
   // A sleeping dog wakes with a yawn.

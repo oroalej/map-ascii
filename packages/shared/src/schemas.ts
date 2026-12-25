@@ -1855,6 +1855,7 @@ export const Climate = z
       })
       .optional(),
     termites: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
+    swallows: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
     runoff: z.strictObject({ source: z.string().min(1) }).optional(),
   })
   .superRefine((climate, ctx) => {

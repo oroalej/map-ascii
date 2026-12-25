@@ -32,6 +32,8 @@ export type YearNow = {
   sheds?: number;
   /** The share of the floor of its woods that lies under dry leaves, 0–1; what is left is green. */
   fallen?: number;
+  /** How many swallows spend the night in town, 0–1; left out where none do. */
+  swallows?: number;
   kinds: readonly KindNow[];
 };
 
@@ -58,6 +60,7 @@ export function yearAt(
     river: at(climate?.rivers?.level, 0),
     ...(climate?.trees?.shower && { sheds: at(climate.trees.shower.months, 0) }),
     ...(climate?.trees?.floor && { fallen: at(climate.trees.floor.leaves, 0) }),
+    ...(climate?.swallows && { swallows: at(climate.swallows.months, 0) }),
     kinds: treeKinds(climate?.trees).map(({ flowers, leaves, turning }) => ({
       flowers: at(flowers?.months, 0),
       leaves: at(leaves, 1),
@@ -69,13 +72,23 @@ export function yearAt(
 }
 
 const SHARES = ['flowers', 'leaves', 'turning', 'lately', 'before'] as const;
-const values = ({ dry, river, rush = 0, own = river, sheds = 0, fallen = 0, kinds }: YearNow) => [
+const values = ({
+  dry,
+  river,
+  rush = 0,
+  own = river,
+  sheds = 0,
+  fallen = 0,
+  swallows = 0,
+  kinds,
+}: YearNow) => [
   dry,
   river,
   rush,
   own,
   sheds,
   fallen,
+  swallows,
   ...kinds.flatMap((kind) => SHARES.map((share) => kind[share])),
 ];
 /**
@@ -100,6 +113,9 @@ export function betweenYears(from: YearNow, to: YearNow, t: number): YearNow {
     own: mix(from.own ?? from.river, to.own ?? to.river),
     ...(to.sheds !== undefined && { sheds: mix(from.sheds ?? to.sheds, to.sheds) }),
     ...(to.fallen !== undefined && { fallen: mix(from.fallen ?? to.fallen, to.fallen) }),
+    ...(to.swallows !== undefined && {
+      swallows: mix(from.swallows ?? to.swallows, to.swallows),
+    }),
     kinds: to.kinds.map((kind, i) => {
       const was = from.kinds[i] ?? kind;
       return {

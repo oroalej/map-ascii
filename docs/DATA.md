@@ -502,7 +502,7 @@ LandmarkFact {
 
 **Clouds and gray days** (`climate.clouds`; SPEC.md §4 "Clouds" and "Gray days"). Optional, with a `source`. `looks` has the clouds of each month, January first: `puffs` (small, apart), `heaps` (large and slow) or `rows` (in long bands along the month's wind). `gray` is the share of each month's days, 0–1, on which the sky stays closed and dry.
 
-**The year** (`climate.trees`, `climate.grass`, `climate.rivers`, `climate.termites`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
+**The year** (`climate.trees`, `climate.grass`, `climate.rivers`, `climate.termites`, `climate.swallows`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
 
 | Field | Unit | What it means |
 |---|---|---|
@@ -511,6 +511,7 @@ LandmarkFact {
 | `termites.months` | 0–1 | The share of the month's evenings on which winged termites fly to the streetlights. It is the month's own value, with nothing in between |
 | `trees.floor.leaves` | 0–1 | The share of the floor of the woods that lies under dry leaves; green plants grow on the rest |
 | `trees.places` | shares | `highway` is the verge of a trunk, primary or secondary road, `estate` a subdivision and `yard` the rest of the town, by the quarters file; without one, and in the center and the country, trees keep the city's mix. What the shares leave over does too |
+| `swallows.months` | 0–1 | How many swallows sleep on the wires in the middle of town in that month. It needs the city's quarters; without it, or at 0, they come down in the fields |
 | `kinds[].look` | one of the six looks | Which trees of the map it may be. A kind that looks `palm` or `needle` takes no `flowers`, `leaves` or `turning`, because those are drawn the same all year |
 | `kinds[].share` | 0–1 | How many of the trees with that `look` are of this kind. The shares of one look add up to at most 1, and what they leave over stays green all year |
 | `kinds[].flowers.months` | 0–1 | The share of its trees that are in flower |

@@ -1,6 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { BRAKE, brakeHold, FLASH, flashAt, flashLit, headlightsOn, visibleLamps } from './lamps';
+import {
+  BRAKE,
+  brakeHold,
+  doused,
+  FLASH,
+  hazard,
+  flashAt,
+  flashLit,
+  headlightsOn,
+  visibleLamps,
+} from './lamps';
 import { visibleTurnSignal } from './turn-signals';
+
+it('keeps whatever blinks dark while lightning is on the map, and touches nobody else', () => {
+  const at = { kind: 'vehicle', lng: 0, lat: 0, flap: 0 } as const;
+  const [blinks, dark, brakes] = [
+    { ...at, lamps: hazard(0) },
+    { ...at, lamps: hazard(0.4) },
+    { ...at, lamps: { kind: 'brake' } as const },
+  ];
+  expect([blinks.lamps, dark.lamps]).toMatchObject([{ on: true }, { on: false }]);
+  const out = doused([blinks, dark, brakes]);
+  expect(out[0]!.lamps).toEqual({ kind: 'hazard', on: false });
+  expect(out[1]).toBe(dark);
+  expect(out[2]).toBe(brakes);
+});
 
 describe('vehicle lamps', () => {
   it('lights on accepted deceleration, holds, and stays lit in a queue', () => {
