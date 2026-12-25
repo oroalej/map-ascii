@@ -21,7 +21,7 @@ const lightsOf = (over: object) => {
   return list;
 };
 const car = (over: Partial<VisibleAgent>, lng = 0): VisibleAgent =>
-  ({ kind: 'vehicle', lng, lat: 0, flap: 0, ahead: [lng + 1, 0], side: [lng, -1], ...over }) as VisibleAgent; // prettier-ignore
+  ({ kind: 'vehicle', lng, lat: 0, flap: 0, ahead: [lng + 1, 0], side: [lng, -1], ...over }); // prettier-ignore
 const police = (id: number, lng = 0) =>
   car({ vehicle: 'police', beacon: { half: 0, colors: [0, 1] }, inspectionId: id }, lng);
 
@@ -66,8 +66,8 @@ describe('a train', () => {
 describe('sirens', () => {
   it('turn a red and a blue beam, back to back', () => {
     const [red, blue] = lightsOf({ agents: [police(3)] });
-    expect(red!.colors[0]![0]).toBeGreaterThan(red!.colors[0]![2]!);
-    expect(blue!.colors[0]![2]).toBeGreaterThan(blue!.colors[0]![0]!);
+    expect(red!.colors[0][0]).toBeGreaterThan(red!.colors[0][2]!);
+    expect(blue!.colors[0][2]).toBeGreaterThan(blue!.colors[0][0]!);
     expect(red!.way![0]).toBeCloseTo(-blue!.way![0]);
     expect(red!.way![1]).toBeCloseTo(-blue!.way![1]);
   });
@@ -121,6 +121,9 @@ describe('sirens', () => {
       [15, 4],
       [-5, 1],
       [6, 0.5],
+      [3, 2],
+      [9, -5],
+      [18, 1],
     ] as const) {
       // prettier-ignore
       const ups: number[] = [];
@@ -137,9 +140,9 @@ describe('sirens', () => {
           low = rises ? Math.max(low, now) : now;
         } else low = Math.min(low, now);
       }
-      expect(ups.length, `${place}`).toBeGreaterThan(4);
+      expect(ups.length, place.join()).toBeGreaterThan(4);
       // The third one never comes within a second of the first.
-      for (let i = 2; i < ups.length; i++) expect(ups[i]! - ups[i - 2]!, `${place}`).toBeGreaterThan(1); // prettier-ignore
+      for (let i = 2; i < ups.length; i++) expect(ups[i]! - ups[i - 2]!, place.join()).toBeGreaterThan(1); // prettier-ignore
     }
   });
 });

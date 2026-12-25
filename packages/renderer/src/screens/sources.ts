@@ -112,7 +112,7 @@ function sirenLights(
   // Each at an angle of its own.
   const angle = 2 * Math.PI * ((time - (beacon!.late ?? 0)) / turn + ((inspectionId * 0.618) % 1));
   beacon!.colors.forEach((which, i) => {
-    const color = BEACON_COLORS[which]!;
+    const color = BEACON_COLORS[which];
     const to = angle + i * Math.PI;
     shine({ at: [lng, lat], way: [Math.cos(to), Math.sin(to)], ahead: from, half, reach, widens, high, bright: bright * share, colors: [color, color] }); // prettier-ignore
   });
