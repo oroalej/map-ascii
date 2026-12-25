@@ -23,7 +23,13 @@ export type WorldGroundGuard = ((
 ) => boolean) &
   Required<YieldHooks<[life: TileLife]>> & {
     eventDenied(owner: object): boolean;
-    parkedAhead(life: TileLife, trial: Mover): boolean;
+    parkedAhead(life: TileLife, trial: Mover, standing?: boolean): boolean;
+    makeRoomBehind(life: TileLife, trial: Mover): void;
+    /**
+     * Has whoever stands in the way of that pose in the next tile back up, if it waits behind `m` or
+     * for the junction that `m` is in, or else `m` itself.
+     */
+    makeWayOut(life: TileLife, trial: Mover, m: Mover, source: TileLife): void;
     remove(owner: object): void;
     reserveSeam(life: TileLife, preview: Mover, identity: Mover): void;
     clearSeam(

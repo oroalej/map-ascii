@@ -197,6 +197,32 @@ describe('junction arbitration', () => {
     table.begin(new Set());
     expect(table.snapshot()).toEqual([]);
   });
+  it('keeps nobody waiting for room that only those behind it have asked for', () => {
+    const table = new JunctionTable(),
+      first = mover(),
+      behind = [mover(), mover(), mover()];
+    const step = (clock: number, ready: boolean) => {
+      table.begin(new Set([life]));
+      [first, ...behind].forEach((m, index) =>
+        table.request({
+          m,
+          life,
+          tileKey: 'a',
+          index,
+          movement: { ...east, ahead: index * 6 * life.perMeter },
+          ready: index > 0 || ready,
+          inside: false,
+          atLine: index === 0,
+          room: 20,
+        }),
+      );
+      table.resolve(clock);
+    };
+    step(0, false);
+    expect(behind.some((m) => table.granted(m))).toBe(true);
+    step(1, true);
+    expect(table.granted(first)).toBe(true);
+  });
   it('never times out an occupied box or bypasses red after prolonged waiting', () => {
     const table = new JunctionTable(),
       a = mover(),

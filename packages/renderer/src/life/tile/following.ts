@@ -188,6 +188,7 @@ export function followLimits(
       caps[i] = room / dt;
     }
   }
+  life.zipper.prepare(table, dt);
   const limit = (i: number, j: number, separation: number) => {
     const previous = speeds[i]!;
     const m = movers[i]!,
@@ -332,6 +333,7 @@ export function followLimits(
   const overlaps = (i: number, j: number, lane = offsets[i]!) => {
     const a = movers[i]!,
       b = movers[j]!;
+    if (life.zipper.leads(a, b)) return false;
     const behind = a.line === b.line ? life.passing.follows(a, b, lane, offsets[j]!) : undefined;
     if (behind !== undefined) return behind;
     const width =
@@ -423,6 +425,7 @@ export function followLimits(
       for (const { movement } of table.holds(m)) {
         if (!table.canEnter(m, movement.key)) capJunction(life, i, movement, dt);
       }
+      life.zipper.limit(m, speeds, caps, i, dt);
     }
   return speeds;
 }

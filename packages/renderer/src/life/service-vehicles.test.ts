@@ -729,7 +729,11 @@ describe('one that only drives by', () => {
     t.until(() => !!run.mover && (t.world.service.wayLeft(run) ?? 0) > 0, 15, 0.1);
     const { service } = t.world,
       left = service.wayLeft(run)!;
+    // It may know already which way it goes at the corners after that, as they are close together.
+    const m = run.mover!;
+    m.junctionRoute = { key: '', exits: [m.routing!.plan?.exit ?? m.routing!.route!.exits[0]!] };
     expect(service.goesElsewhere(run)).toBe(true);
+    expect(m.junctionRoute).toBeUndefined();
     expect(run.shuns).toBeDefined();
     t.until(() => service.wayLeft(run) !== undefined, 2, 0.1);
     expect(service.wayLeft(run)!).toBeGreaterThan(left + 50);
@@ -741,8 +745,11 @@ describe('one that only drives by', () => {
     const t = town([{ id: 'lane', points: [[60, 300], [540, 300]] }]); // prettier-ignore
     const run = passes(t, 'a');
     t.until(() => !!run.mover && (t.world.service.wayLeft(run) ?? 0) > 0, 15, 0.1);
-    const left = t.world.service.wayLeft(run);
+    const left = t.world.service.wayLeft(run),
+      route = (run.mover!.junctionRoute = { key: '', exits: [] });
     expect(t.world.service.goesElsewhere(run)).toBe(false);
+    expect(run.mover!.junctionRoute).toBe(route);
+    run.mover!.junctionRoute = undefined;
     expect([run.shuns, t.world.service.wayLeft(run)]).toEqual([undefined, left]);
     // Nor does it think again about anything once it has gone, or if it is not known.
     t.until(() => !!run.over, 150, 0.1);
