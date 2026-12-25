@@ -17,8 +17,7 @@ import { inside } from '../wildlife/plane';
 import type { LngLat } from '../wildlife/scene';
 import type { LngLatBounds } from '../life/procession';
 import type { Creek, LaidCreeks } from './creeks';
-import { streakVertex } from './current';
-import { fanFragment } from './fan-shader';
+import { fanFragment, fanVertex } from './fan-shader';
 import { slotOf, Strips } from './strips';
 import { WAYS, type Step, type Way } from './ways';
 
@@ -191,7 +190,7 @@ export class Fans {
     mud: WebGLTexture | undefined,
   ): WebGLTexture | undefined {
     if (frame.focused || !this.lay(frame, bounds)) return mud;
-    const info = optionalProgram(gl, programs, 'fans', streakVertex, fanFragment);
+    const info = optionalProgram(gl, programs, 'fans', fanVertex, fanFragment);
     if (!info) return mud;
     const { slots, box, metersPerPx } = frame;
     let target = targets.get(info);

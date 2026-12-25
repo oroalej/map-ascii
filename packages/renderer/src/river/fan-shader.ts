@@ -5,6 +5,10 @@
  */
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
+import { streakVertex } from './current';
+
+/** It is drawn along the river's ways, as the streaks are. */
+export const fanVertex = streakVertex;
 
 export const FAN = {
   /** How wide it is at the mouth, m, and which part of the river it takes in the end. */
