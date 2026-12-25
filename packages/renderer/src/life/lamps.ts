@@ -1,6 +1,7 @@
 import { daylight } from './sun';
 import { blinkOn, hasTurnSignals, type VehicleRouting } from './turn-signals';
 import type { CraftType } from './vehicles';
+import type { VisibleAgent } from './visible-agent';
 
 /** Acceleration/velocity in SI units; hold in simulation seconds. */
 export const BRAKE = { on: 0.8, against: 2.5, hold: 0.3, stopped: 0.3 } as const;
@@ -77,5 +78,10 @@ export function visibleLamps(
   if (!held) return brake && brake > 1e-9 ? BRAKING : undefined;
   return hazard(clock, routing?.seed);
 }
+/** The same with every blinking light dark: nothing may brighten with it while lightning does. */
+export const doused = (agents: readonly VisibleAgent[]): VisibleAgent[] =>
+  agents.map((agent) =>
+    agent.lamps?.kind === 'hazard' && agent.lamps.on ? { ...agent, lamps: HAZARD_OFF } : agent,
+  );
 export const hazard = (clock: number, seed = 0): VehicleLamps =>
   blinkOn(seed, clock) ? HAZARD_ON : HAZARD_OFF;
