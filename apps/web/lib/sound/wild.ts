@@ -173,6 +173,8 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   creak: { name: 'bamboo', rate: [0.86, 1.08] },
   // A surge of a creek or a river in flood that breaks on its bank: a boat's, lower and louder.
   torrent: { name: 'lap', rate: [0.6, 0.75], gain: 1.5 },
+  // Earth that slides into the water: a carabao that lets itself fall in, heavier still.
+  slump: { name: 'wallow', rate: [0.6, 0.72], gain: 1.3 },
   // Lower than rice on open ground, or a handful every few seconds would be a hiss.
   grain: { name: 'grains', rate: [0.68, 0.8], gain: 0.45 },
   coo: { name: 'coo', rate: [0.92, 1.08], gain: 0.7 },

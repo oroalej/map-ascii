@@ -90,7 +90,7 @@ it('has weeds to show in the months that they grow, close up, until a flood tear
   const shows = (weeds: number, rush = 0, wide = 0.4) => {
     const year = { dry: 0, river: 0, kinds: [], weeds };
     river.flow({ clock: 0, moment: undefined, rush, year });
-    return river.hasWeeds(wide);
+    return river.seen(wide).includes('river-weeds');
   };
   expect(shows(0.9)).toBe(true);
   expect(shows(0.05)).toBe(false);

@@ -63,6 +63,8 @@ export const HERDS = {
   snorts: [3.5, 8],
   near: 2,
 } as const;
+/** How far from its place in the lattice a way over is at most, m. */
+const ASIDE = Math.max(...HERD_WAY.tries);
 /** Their wet tracks: how far apart, m, how long they take to dry, s, and up to what zoom, m to a character. */
 const TRACKS = { every: 0.62, dries: 46, far: 1.1, wide: 0.42 } as const;
 const WET = 0x86bfe8;
@@ -221,7 +223,7 @@ export class HerdCrossing implements Troop {
     let count = [...this.herds.values()].filter(Boolean).length;
     for (const spot of this.lattice.spots) {
       if (count >= most || this.herds.has(spot.key)) continue;
-      if (pick(spot.seed, 0) >= share || !inside(bounds, spot.at, comes)) continue;
+      if (pick(spot.seed, 0) >= share || !inside(bounds, spot.at, comes + ASIDE)) continue;
       const crossing = this.find(spot, agents);
       // That can't be told yet: again in the next frame.
       if (crossing === undefined) this.looked = undefined;
@@ -249,11 +251,11 @@ export class HerdCrossing implements Troop {
     };
     const crossing = crossingAt(spot, this.rivers, this.shore, landAt);
     if (!crossing) return late ? undefined : null;
-    const bath = this.baths.isBy(spot.at, HERDS.baths, 4);
+    const bath = this.baths.isBy(crossing.at, HERDS.baths, 4);
     if (bath === undefined) return undefined;
     const lies = agents.some(
       ({ kind, line, wake, lng, lat }) =>
-        kind === 'boat' && !line && !wake && inside([lng, lat, lng, lat], spot.at, HERDS.lies),
+        kind === 'boat' && !line && !wake && inside([lng, lat, lng, lat], crossing.at, HERDS.lies),
     );
     return bath || lies ? null : crossing;
   }

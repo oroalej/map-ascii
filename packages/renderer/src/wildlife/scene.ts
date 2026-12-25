@@ -181,6 +181,8 @@ export type WildSound =
   | 'creak'
   // Water in flood that breaks on the bank by somebody's feet (river/danger.ts).
   | 'torrent'
+  // A piece of a steep bank that slides into the water (river/slumps.ts).
+  | 'slump'
   // A cloud of old leaves that a gust takes off the trees (wildlife/leaf-showers.ts).
   | 'shower'
   // Birds that squabble in the tree they sleep in, and that something sends up from it (wildlife/roosting.ts).

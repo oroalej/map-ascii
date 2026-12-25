@@ -4,6 +4,7 @@
  * the other bank, and there slowly back up along it, grazing, to where they go in again.
  */
 import { sample } from '../life/exhaust';
+import { BankKind } from '../life/river-look';
 import { between } from '../touch/ink';
 import { flowBy, from, SPOTS, type Spot } from './fishing-spots';
 import type { Rivers } from './river';
@@ -17,6 +18,8 @@ export const HERD_WAY = {
   /** How far from the water they graze, m, and how far apart along the bank that is tried. */
   graze: 5.5,
   along: [-9, 0, 9, 18],
+  /** How far from the place itself it may be, m down the river, the first of these that will do. */
+  tries: [0, 12, -12, 24, -24, 36, -36],
   /** How much room there is round that, m: they go under the trees; and how far from a bridge it is. */
   room: { built: 3.2, field: 0, trees: 0 },
   bridge: 26,
@@ -40,7 +43,12 @@ export type Crossing = {
   edges: readonly [number, number];
 };
 
-/** Whether a herd can go over there: open ground by the water on both sides, for as far as they need. */
+/** What they can't climb. */
+const STEEP = new Set<number | undefined>([BankKind.cut, BankKind.stone]);
+/**
+ * Where a herd can go over by a place: flat banks and open ground by the water on both sides, for as far
+ * as they need; a little up or down the river if not right there.
+ */
 export function crossingAt(
   spot: Spot,
   rivers: Rivers,
@@ -48,13 +56,31 @@ export function crossingAt(
   landAt: (at: LngLat) => BankLand | undefined,
 ): Crossing | undefined {
   const flow = flowBy(rivers, spot.at, 1, SPOTS.bank);
-  const edges = flow && shore.reach(spot.at, flow.out, SPOTS.bank);
+  if (!flow) return undefined;
+  const [east, north] = flow.along;
+  for (const off of HERD_WAY.tries) {
+    const crossing = wayOver(spot, from(spot.at, east! * off, north! * off), rivers, shore, landAt);
+    if (crossing) return crossing === 'unknown' ? undefined : crossing;
+  }
+  return undefined;
+}
+function wayOver(
+  spot: Spot,
+  middle: LngLat,
+  rivers: Rivers,
+  shore: Shore,
+  landAt: (at: LngLat) => BankLand | undefined,
+): Crossing | 'unknown' | undefined {
+  // Whether it is any good may show with the next tile, and it is not to be another one then.
+  if (!shore.knows(middle)) return 'unknown';
+  const flow = flowBy(rivers, middle, 1, SPOTS.bank);
+  const edges = flow && shore.reach(middle, flow.out, SPOTS.bank);
   if (!edges) return undefined;
   const wide = edges[1] - edges[0];
   if (wide < HERD_WAY.wide[0] || wide > HERD_WAY.wide[1]) return undefined;
-  if (shore.bridged(spot.at, HERD_WAY.bridge)) return undefined;
+  if (shore.bridged(middle, HERD_WAY.bridge)) return undefined;
   const crossing: Crossing = {
-    ...{ spot, at: spot.at, edges },
+    ...{ spot, at: middle, edges },
     down: [flow.along[0]!, flow.along[1]!],
     right: [flow.out[0]!, flow.out[1]!],
   };
@@ -62,8 +88,11 @@ export function crossingAt(
     for (const along of HERD_WAY.along)
       for (const far of [1.5, HERD_WAY.graze]) {
         const at = placeOf(crossing, along, edge + (i ? far : -far));
-        if (shore.wet(at) || !shore.knows(at) || !landAt(at)?.open(at, HERD_WAY.room))
-          return undefined;
+        const land = shore.knows(at) && landAt(at);
+        if (!land) return 'unknown';
+        if (shore.wet(at) || !land.open(at, HERD_WAY.room)) return undefined;
+        // Where they go in and, with a weak current, come out.
+        if (!along && STEEP.has(shore.bankAt(at))) return undefined;
       }
   // And water all the way between.
   for (const along of HERD_WAY.along)

@@ -215,7 +215,7 @@ Where to see them (the Month is in the menu under "Sky and season"):
 | Lines of leaves on the river | Month December, Wind Gusty | `/naga?lat=13.62955&lng=123.19175&z=19.5&month=12` |
 | Bamboo tips that trail in the river | any month | `/naga?lat=13.63336&lng=123.19695&z=21` |
 | Ducks on the river | by day | `/naga?lat=13.63652&lng=123.20152&z=20` |
-| Carabaos swimming over (every few minutes) | by day, dry | `/naga?lat=13.63384&lng=123.20964&z=19.8` |
+| Carabaos swimming over (every few minutes) | by day, dry | `/naga?lat=13.63266&lng=123.21307&z=19.8` |
 | Leaves on roofs, swept down by a gust | Month March, Wind Gusty | `/naga?lat=13.62027&lng=123.18125&z=20&month=3` |
 
 - **Fire trees are rare in Naga.** The [Ateneo de Naga roadside census](https://shanebimeda.github.io/treesinDcity/) of December 2017 to May 2019 counted 2 of them among 1,191 trees in Liboton, San Felipe and Pacol, and none among 146 in Del Rosario. It covered main roads due for widening, not parks, campuses or yards. The map shows many more because the owner asked for whole streets of them, and the pack's `source` says so.
@@ -916,6 +916,28 @@ For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 | A generator at the mall in the dark, at 22:00, 25 to 45 seconds after the cut | `/naga?lat=13.6146&lng=123.1936&z=18` |
 | A sheet that tears off a roof, after 50 to 80 seconds, and the tarp | `/naga?lat=13.62603&lng=123.18208&z=19.5` |
 | Leaves in the gusts, and on the ground after two minutes | `/naga?lat=13.63155&lng=123.18407&z=19.5` |
+
+## River banks, creeks and rapids
+
+Asked for by the owner on 2026-12-25 (SPEC §4 "Water"). The river, the creeks, the ponds and how steep the land is are mapped; what the banks are made of, where the rocks lie and which piece of a bank falls in are illustrative.
+
+- *Bends.* A river cuts the outer bank of a bend steep and lays sand and mud down along the inner one ([cut bank](https://en.wikipedia.org/wiki/Cut_bank), [bank erosion](https://en.wikipedia.org/wiki/Bank_erosion)). The map follows that rule at Naga's own bends; no survey of them was found.
+- *Stones.* Parts of the Naga River have built banks: a 1.08 km revetment with sheet piles and riprap at Barangay Tabuco was finished in early 2025 ([Context.ph](https://context.ph/?p=35696)). Where exactly it runs was not found, so the stony stretches on the map are not that one, nor any other.
+- *Rapids.* Streams have rapids at slopes of about 1 to 5 %, and steps and pools above that ([channel types](https://en.wikipedia.org/wiki/Channel_types)). The map goes by the relief, which knows the land in steps of some 100 m, so a short drop is missed.
+- *Left out: a river that moves over the years.* No map or survey of how the Naga or the Bicol River has shifted in recent times was found. Drawn on the year slider it would pass for history, so pieces of the banks only fall in after floods and heal again. The one change that is sourced, the cut of the old bend, stays ("The old river bend").
+- *Waiting for map data.* The fish ponds by the Bicol River (about 13.6186, 123.173) are not on OpenStreetMap, so the map has no water there to lie still.
+
+For owner review in `pnpm dev`:
+
+| What | Where |
+| --- | --- |
+| Steep, stony and grassy banks at a bend, trees in the water, noon | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
+| The same at Magsaysay Bridge | `/naga?lat=13.6328&lng=123.1953&z=19.2&month=8` |
+| Rapids below Isarog | `/naga?lat=13.65693&lng=123.32247&z=19` |
+| A creek on the plain | `/naga?lat=13.6170&lng=123.2017&z=19.2` |
+| A still pond | `/naga?lat=13.61685&lng=123.22684&z=19.5` |
+| A creek that pours into the Bicol River: pick Downpour and wait three minutes | `/naga?lat=13.6112&lng=123.1858&z=18.3` |
+| Banks that give way: pick Downpour, wait two minutes | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
 
 ## Traffic lights: brownouts, nights and motorcycles
 

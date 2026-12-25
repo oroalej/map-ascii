@@ -4,7 +4,7 @@ import { classesIn, classTally } from '../classes';
 import type * as DrawingsModule from '../drawings';
 import { fireworkShellCount } from '../fireworks-layout';
 import { screenArea } from '../grid';
-import type { ClassRead, Seen } from '../in-view';
+import type { ClassRead } from '../in-view';
 import { SKY, skyGrid } from '../life/sky';
 import { lifeRaster, metersPerCssPx } from '../passes';
 import {
@@ -31,14 +31,6 @@ import { species } from './year';
 
 /** The on-screen classes are read back at most this often. */
 const CLASS_READ_MS = 250;
-
-/** What the legend is told of besides the characters read back. */
-const wildSeen = (atlas: AtlasState) => {
-  const seen: Seen[] = [...(atlas.wild.wildlife?.seen ?? [])];
-  if (screensSeen(atlas)) seen.push('screens');
-  if (watered(atlas)?.hasWeeds(characterMeters(atlas.camera))) seen.push('river-weeds');
-  return seen;
-};
 
 /** What is on screen, read back from the cells: for the legend, the sound and whoever goes by the ground. */
 export class ReadsState {
@@ -186,7 +178,11 @@ export const lookInView = (atlas: AtlasState, now: number) => {
     fireflies: answers.fireflies?.shown(now),
     frogs: !!wild.wildlife?.chorus.count,
     runoff: waterInReach(atlas)?.shows(viewBounds(atlas), characterMeters(atlas.camera)),
-    wild: wildSeen(atlas),
+    wild: [
+      ...(wild.wildlife?.seen ?? []),
+      ...(watered(atlas)?.seen(characterMeters(atlas.camera)) ?? []),
+      ...(screensSeen(atlas) ? (['screens'] as const) : []),
+    ],
     festive: events.festive?.seen,
     crops: inPast(atlas) ? undefined : wild.fields?.crops(characterMeters(atlas.camera)),
     ages: !!picture.programs?.roads && !inPast(atlas),
