@@ -175,6 +175,9 @@ export function createInlineHost(
       view = retainOrdinary(view);
       acceptedPost = undefined;
     },
+    setFarmland(farmland) {
+      if (!disposed) world.setFarmland(farmland);
+    },
     setEmergency(data) {
       if (disposed) return;
       world.setEmergency(data);

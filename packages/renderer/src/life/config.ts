@@ -1688,6 +1688,8 @@ export const STREETLIGHT = {
   dead: 0.1,
   flicker: 0.1,
 } as const;
+/** The light of a lone lamp (raster/lone-lamps.ts): smaller than a streetlight's, dimmer, and lower, m. */
+export const LONE_LAMP = { radius: 10, strength: 0.75, high: 3.4 } as const;
 
 /**
  * Headlight beams (life/lights.ts `packBeams`): a moving vehicle's lights reach `length` m ahead,

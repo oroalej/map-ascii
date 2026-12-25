@@ -8,7 +8,8 @@ import { SKY } from '../../life/sky';
 import { float } from '../float';
 
 const cells = (meters: number) => Math.round(SKY.wrap / meters);
-const is = (quarter: Quarter) => QUARTER_NAMES.indexOf(quarter);
+/** A quarter's number, as `quarterAt` tells it. */
+export const is = (quarter: Quarter) => QUARTER_NAMES.indexOf(quarter);
 
 /** What an open spot is laid with; 0 is as it is in the country, earth with weeds. */
 export const Yard = { wild: 0, lawn: 1, slab: 2, swept: 3, trodden: 4 } as const;
@@ -49,17 +50,25 @@ export const YARDS = {
 const SAME = `meters = mod(meters, ${float(SKY.wrap)});`;
 
 /** Needs `placeGlsl` and `wetGlsl` before it. */
-export const quarterGlsl = /* glsl */ `
+export const quarterAtGlsl = /* glsl */ `
 uniform sampler2D u_quarters;  // which kind of quarter, a texel to a cell of the city's grid
 uniform vec4 u_quarterPlace;   // its corner on the canvas, px, and one over its size: 0 where nobody knows
-const float SLABS[4] = float[4](${YARDS.slabs.map(float).join(', ')});
-int yardAt(vec2 at, vec2 meters) {
-  if (u_quarterPlace.z == 0.0) return ${Yard.wild};
+// Which kind of quarter a place is in, -1 where nobody knows.
+int quarterAt(vec2 at, vec2 meters) {
+  if (u_quarterPlace.z == 0.0) return -1;
   vec2 stray = vec2(skyNoise(meters, ${cells(YARDS.bays)}, ${utilitySeed('yards:x')}u), skyNoise(meters, ${cells(YARDS.bays)}, ${utilitySeed('yards:y')}u)) - 0.5;
   vec2 uv = (at + stray * ${float(2 * YARDS.strays)} * u_perMeter - u_quarterPlace.xy) * u_quarterPlace.zw;
-  if (clamp(uv, 0.0, 1.0) != uv) return ${Yard.wild};
-  int quarter = int(textureLod(u_quarters, uv, 0.0).r * 255.0 + 0.5);
-  if (quarter == ${is('country')}) return ${Yard.wild};
+  if (clamp(uv, 0.0, 1.0) != uv) return ${is('country')};
+  return int(textureLod(u_quarters, uv, 0.0).r * 255.0 + 0.5);
+}
+`;
+
+/** Needs `quarterAtGlsl` before it, and what that needs. */
+export const quarterGlsl = /* glsl */ `
+const float SLABS[4] = float[4](${YARDS.slabs.map(float).join(', ')});
+int yardAt(vec2 at, vec2 meters) {
+  int quarter = quarterAt(at, meters);
+  if (quarter < 0 || quarter == ${is('country')}) return ${Yard.wild};
   float plot = skyNoise(meters, ${cells(YARDS.plot)}, ${utilitySeed('yards:plot')}u);
   if (quarter == ${is('estate')}) return plot < ${YARDS.estate.lawn} ? ${Yard.lawn} : plot < ${YARDS.estate.slab} ? ${Yard.slab} : ${Yard.wild};
   if (quarter == ${is('center')}) return plot < ${YARDS.center.slab} ? ${Yard.slab} : ${Yard.trodden};

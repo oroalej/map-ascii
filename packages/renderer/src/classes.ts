@@ -6,6 +6,7 @@ import {
   ROOF_BUILDING_CLASSES,
   RoofShape,
   type AtlasClass,
+  OLD_TREE_LOOKS,
 } from '@atlas/shared';
 
 /** Point markers the renderer adds on top of features (SPEC.md §4). */
@@ -255,6 +256,8 @@ export function groundDepth(): number {
 
 /** Opt-in paving above coarse ground fills, below planted islands and higher surfaces. */
 export const PavingVariant = { terrace: 1, override: 2, /** Not laid but poured. */ concrete: 3 } as const; // prettier-ignore
+/** A walk's: a sidewalk that nothing maps but the pipeline has put beside a large street, and what is beside the street on a bridge. */
+export const WalkVariant = { derived: 1, deck: 2 } as const;
 export function pavingOverrideDepth(): number {
   const depths = classDepths();
   return (depths[classId('park')]! + depths[classId('planting')]!) / 2;
@@ -318,7 +321,14 @@ export const markingOf = (byte: number) => ({
 });
 
 /** Tree kinds by variant byte (the pipeline's `variant`); 0 is unknown. */
-export const TREE_KINDS = ['palm', 'needleleaved', 'broadleaved', 'bamboo'] as const;
+export const TREE_KINDS = [
+  'palm',
+  'needleleaved',
+  'broadleaved',
+  // What the tile worker plants (raster/bank-trees.ts), and what it lets grow old (raster/old-trees.ts).
+  'bamboo',
+  ...OLD_TREE_LOOKS,
+] as const;
 
 /**
  * The per-vertex variant byte from the pipeline's `variant` property: which furniture glyph to

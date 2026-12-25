@@ -41,15 +41,17 @@ import {
   markFragment,
   markVertex,
   Moves,
+  NEAR,
 } from '../shaders/drawings/streets';
 import { signalPool } from '../fixture-pass';
 import { rippleUniforms } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
+import { drawBridges } from './bridges';
 import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
-import { quarterUniforms } from './quarters';
+import { quarterPlace, quarterUniforms } from './quarters';
 import { castShelter, shelterUniforms } from './shelter';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 import { tiltUniforms } from './tilt';
@@ -154,12 +156,17 @@ export function standing(
     }
   for (const fixture of fixtures)
     if (fixture.kind === 'streetlight') {
-      const { out, glow = 0, tint, style, state, base, tip } = fixture;
+      const { out, glow = 0, tint, style, state, base, tip, seed } = fixture;
       const on = out ? -1 : glow;
       if (style === 'lantern') stand('lantern', base, on, tint);
       else if (state !== LampState.dead) {
         line(Mark.arm, base, tip);
-        stand('lamp', tip, on, tint);
+        stand(
+          style === 'bulb' ? 'bulb' : 'lamp',
+          tip,
+          on,
+          tint ?? (style === 'bulb' ? seed >> 3 : 0),
+        );
       }
     } else if (fixture.kind === 'flagpole') move('flag', fixture.base, Moves.flies, fixture.seed);
     else if (fixture.kind === 'utility-pole') stand('pole', fixture.pole.at);
@@ -313,6 +320,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       ...windUniforms(frame),
       ...poolUniforms(targets, frame),
       ...tiltUniforms(targets, frame),
+      ...quarterPlace(gl, program, frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
       u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
@@ -334,17 +342,18 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
 }
 
 export const drawStreets: Drawing = (gl, programs, targets, frame) => {
-  const { view, layers, weather } = frame;
+  const { view, layers, weather, metersPerPx, box } = frame;
   // From farther away a street is one line of the ground's own.
   if (isFar(view.camera) || !programs.roads) return;
   const ground = linkGround(gl, programs);
   if (!ground) return;
   castShelter(gl, programs, targets, frame);
+  const place = placeUniforms(programs.roads, targets, frame);
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,
     {
-      ...placeUniforms(programs.roads, targets, frame),
+      ...place,
       ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
       u_decked: !!frame.decked,
@@ -368,14 +377,21 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   gl.bindVertexArray(programs.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-  const draw = marks(gl, programs, targets, frame);
-  if (!draw) return;
+  let draw = marks(gl, programs, targets, frame);
   const meshes = [
     ...layers.region.map(({ tile, mesh }) => ({ tile, mesh: mesh.region })),
     ...layers.tiles,
   ];
-  for (const { tile, mesh } of meshes) draw(From.lines, tile, instances(gl, mesh.lines, 2));
+  // Creeks and footpaths are lines of the ground's own, and go under the bridges.
+  if (draw)
+    for (const { tile, mesh } of meshes) draw(From.lines, tile, instances(gl, mesh.lines, 2));
+  // These have a program and textures of their own, so the marks are set up again after them.
+  if (drawBridges(gl, programs, targets, frame, place)) draw = marks(gl, programs, targets, frame);
+  if (!draw) return;
   for (const { tile, mesh } of meshes) if (mesh.roads) draw(From.records, tile, mesh.roads);
+  if (metersPerPx * box[0] <= NEAR)
+    for (const { tile, mesh } of meshes)
+      if (mesh.roads?.drives) draw(From.records, tile, mesh.roads.drives);
   for (const { tile, mesh } of meshes)
     if (mesh.roads?.rails) draw(From.records, tile, mesh.roads.rails);
 };

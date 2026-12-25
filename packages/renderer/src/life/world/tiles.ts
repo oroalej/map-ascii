@@ -573,6 +573,9 @@ export function* prepareActivation(
     const sandbox = new LifeWorld();
     for (const [key, life] of next) sandbox.tiles.set(key, life);
     sandbox.groundTerrain = terrain;
+    sandbox.metricTerrain = world.metricTerrain;
+    // The lanes planned here are the ones they will have: nobody plans them twice.
+    sandbox.laneReaders = world.laneReaders;
     sandbox.seasonalConfig = world.seasonalConfig;
     sandbox.seasonalTerrainKey = terrain.seasonalKey;
     sandbox.lastLevels = world.lastLevels;

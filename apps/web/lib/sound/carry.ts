@@ -32,6 +32,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   swish: 45,
   haul: 45,
   sickle: 45,
+  bees: 30,
   frogPip: 45,
   // The streetlight right here; the rest of its street is only seen to come on.
   ballast: 45,
@@ -56,6 +57,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   snort: 60,
   thump: 60,
   hup: 60,
+  jingle: 60,
   coo: 60,
   sweep: 60,
   backBeep: 50,

@@ -12,6 +12,7 @@ import {
   buildResidentialSites,
   createIdRegistry,
   transferables,
+  type OldTreesHere,
 } from './raster/geometry';
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
 import { prepareMemorialSites } from './life/seasonal-candles';
@@ -39,11 +40,12 @@ let lawns = false;
 let unpaved: ReadonlySet<string> | undefined;
 let humps = false;
 let bamboo = 0;
+let old: OldTreesHere | undefined;
 /** What kind of place each part of the city is, once it is known; tiles wait for it, but no longer than this, ms. */
 const QUARTERS_WAIT = 4000;
 let quarters: Promise<Quarters | undefined> | undefined;
 let eras: EraTiles | undefined;
-/** Before this year nothing is known of the quarters. */
+/** The first year whose tiles are today's, less what came later; before it nothing is known of the quarters. */
 let mapFrom = -Infinity;
 const registry = createIdRegistry();
 
@@ -85,6 +87,10 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'bamboo') {
     bamboo = request.share;
+    return;
+  }
+  if (request.type === 'old') {
+    old = request.old;
     return;
   }
   if (request.type === 'quarters') {
@@ -131,6 +137,8 @@ async function handle(request: WorkerRequest) {
     ]);
     return;
   }
+  /** Before today's map: little is known of it but where its streets and houses stood. */
+  const past = era !== undefined && era < mapFrom;
   const geometry = buildTileGeometry(
     layers,
     registry,
@@ -145,7 +153,11 @@ async function handle(request: WorkerRequest) {
     bamboo,
     humps,
     unpaved,
-    era !== undefined && era < mapFrom ? false : parts,
+    past ? false : parts,
+    // Nobody knows which trees stood in the country round the town of long ago.
+    past ? undefined : old,
+    era !== undefined ? present : undefined,
+    !past,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

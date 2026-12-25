@@ -19,16 +19,25 @@ import {
   CROP_STAGES,
   FIELD_PLANTS,
   FIELD_STAGES,
+  UPLAND_PLANTS,
   cropDate,
   type FieldCropConfig,
+  type UplandConfig,
+  type GardenConfig,
+  type PastureConfig,
+  type HedgeConfig,
   type CropCalendar,
   type ClimateConfig,
   MAX_LOWLANDS,
+  type OldTrees,
   type TreeSpecies,
   MOST_TREE_SPECIES,
+  OLD_TREE_LOOKS,
+  treeKinds,
   TREE_LOOKS,
 } from './climate';
 import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
+import { MOST_SCREENS } from './screens';
 import {
   DEFAULT_RHYTHM,
   FLYWAY_SPECIES,
@@ -81,6 +90,7 @@ import type { MountainConfig } from './mountain';
 import { isRelief, type Relief } from './relief';
 import { isQuarters, type Quarters } from './quarters';
 import { isSilt, type Silt } from './silt';
+import { decodeLay, type LayFile } from './lay';
 import {
   artChars,
   ART_CHARACTERS,
@@ -1482,6 +1492,14 @@ export const CityRelief = z.custom<Relief>(isRelief, 'invalid relief');
 /** `<city>.quarters.json`: what kind of place each part of the city is (quarters.ts). */
 export const CityQuarters = z.custom<Quarters>(isQuarters, 'invalid quarters');
 
+/** `<city>.lay.json`: which way the plots of its fields lie (lay.ts). */
+export const CityLay = z.custom<LayFile>((value) => {
+  try {
+    return !!decodeLay(value);
+  } catch {
+    return false;
+  }
+}, 'invalid lay');
 /** `<city>.silt.json`: the rivers that carry the mountain's mud (silt.ts). */
 export const CitySilt = z.custom<Silt>(isSilt, 'invalid silt');
 
@@ -1509,24 +1527,54 @@ export const Facade = z.strictObject({
   source: Source,
 });
 
+/** A big LED screen beside a street (screens.ts). */
+export const Screen = z.strictObject({
+  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a slug'),
+  /** The middle of its foot: off the street, and clear of the houses. */
+  at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+  facing: z.number().min(0).lt(360),
+  width: z.number().min(3).max(20).optional(),
+  high: z.number().min(4).max(25).optional(),
+  hours: z
+    .tuple([z.string().regex(CLOCK_TIME_PATTERN), z.string().regex(CLOCK_TIME_PATTERN)])
+    .refine(([from, to]) => from !== to, { message: 'it is never on' })
+    .optional(),
+  /** Who says that it stands there, or that nobody does: "Illustrative: …". */
+  source: z.string().min(1),
+});
+
+const treeYear = {
+  flowers: z
+    .strictObject({
+      color: dye,
+      months: monthly(),
+      carpet: share,
+      fluff: z.literal(true).optional(),
+    })
+    .optional(),
+  leaves: monthly().optional(),
+  young: dye.optional(),
+  turning: z.strictObject({ color: dye, months: monthly() }).optional(),
+};
+/** What is wrong with a kind whose new leaves have a color but never come out. */
+const sproutsUnseen = (kind: Pick<TreeSpecies, 'young' | 'leaves'>, ctx: z.RefinementCtx) => {
+  if (kind.young && !kind.leaves)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['young'],
+      message: 'only a tree that loses its leaves grows new ones',
+    });
+};
 const TreeSpeciesSchema = z
   .strictObject({
     name: z.string().min(1),
     look: z.enum(TREE_LOOKS),
     share: z.number().gt(0).max(1),
-    flowers: z.strictObject({ color: dye, months: monthly(), carpet: share }).optional(),
-    leaves: monthly().optional(),
-    young: dye.optional(),
-    turning: z.strictObject({ color: dye, months: monthly() }).optional(),
+    ...treeYear,
     source: z.string().min(1),
   })
   .superRefine((kind, ctx) => {
-    if (kind.young && !kind.leaves)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['young'],
-        message: 'only a tree that loses its leaves grows new ones',
-      });
+    sproutsUnseen(kind, ctx);
     if (kind.look !== 'palm' && kind.look !== 'needle') return;
     for (const field of ['flowers', 'leaves', 'turning'] as const)
       if (kind[field])
@@ -1550,6 +1598,31 @@ const SpeciesListSchema = z
         });
     }
   });
+
+/** Each has a crown and a part of the shaders' kinds to itself, by its look. */
+const OldTreesSchema = z.strictObject({
+  share: z.number().gt(0).max(1),
+  kinds: z
+    .array(
+      z
+        .strictObject({
+          name: z.string().min(1),
+          look: z.enum(OLD_TREE_LOOKS),
+          share: z.number().gt(0).max(1),
+          ...treeYear,
+          source: z.string().min(1),
+        })
+        .superRefine(sproutsUnseen),
+    )
+    .min(1)
+    .refine((kinds) => new Set(kinds.map(({ look }) => look)).size === kinds.length, {
+      message: 'each look is one kind of old tree',
+    })
+    .refine((kinds) => kinds.reduce((sum, kind) => sum + kind.share, 0) <= 1 + 1e-9, {
+      message: 'the old trees have shares above 1',
+    }),
+  roosts: z.strictObject({ source: z.string().min(1) }).optional(),
+}) satisfies z.ZodType<OldTrees>;
 
 const ShowersSchema = z.strictObject({
   rainyDays: z.array(z.number().min(0).max(31)).length(12),
@@ -1614,19 +1687,35 @@ const startsYearly = (
       message: 'needs an annually occurring stage start',
     });
 };
+const CropAreas = z
+  .array(
+    z.strictObject({
+      share: z.number().min(0).max(1),
+      bounds: BBox.refine(([west, , east]) => west < east, {
+        message: 'west must be less than east',
+      }).optional(),
+    }),
+  )
+  .min(1);
+export const UplandSchema = z.strictObject({
+  areas: CropAreas,
+  plants: z
+    .partialRecord(z.enum(UPLAND_PLANTS), z.number().min(0))
+    .refine((plants) => Object.values(plants).some((weight) => weight > 0), {
+      message: 'needs a plant with a weight above 0',
+    }),
+  source: z.string().min(1),
+  notes: z.string().optional(),
+}) satisfies z.ZodType<UplandConfig>;
+const sourced = { source: z.string().min(1), notes: z.string().optional() };
+const fieldShare = z.number().min(0).max(1);
+export const GardenSchema = z.strictObject({ share: fieldShare, ...sourced }) satisfies z.ZodType<GardenConfig>; // prettier-ignore
+export const PastureSchema = z.strictObject({ areas: CropAreas, ...sourced }) satisfies z.ZodType<PastureConfig>; // prettier-ignore
+export const HedgeSchema = z.strictObject({ share: fieldShare, tree: z.string().min(1), ...sourced }) satisfies z.ZodType<HedgeConfig>; // prettier-ignore
 export const FieldCropSchema = z
   .strictObject({
     plant: z.enum(FIELD_PLANTS),
-    areas: z
-      .array(
-        z.strictObject({
-          share: z.number().min(0).max(1),
-          bounds: BBox.refine(([west, , east]) => west < east, {
-            message: 'west must be less than east',
-          }).optional(),
-        }),
-      )
-      .min(1),
+    areas: CropAreas,
     calendar: calendarOf(FIELD_STAGES),
     stagger: StaggerSchema.optional(),
     source: z.string().min(1),
@@ -1659,10 +1748,20 @@ export const Climate = z
       .strictObject({
         rice: CropCalendarSchema.optional(),
         others: z.array(FieldCropSchema).min(1).optional(),
+        upland: UplandSchema.optional(),
+        gardens: GardenSchema.optional(),
+        pastures: PastureSchema.optional(),
+        hedges: HedgeSchema.optional(),
+        whirls: z.strictObject(sourced).optional(),
+        lay: z.literal(true).optional(),
       })
-      .refine(({ rice, others }) => !others || !!rice, {
-        path: ['others'],
+      .refine(({ rice, ...others }) => Object.values(others).every((of) => !of) || !!rice, {
+        path: ['rice'],
         message: 'needs rice, whose farms they take some of',
+      })
+      .refine(({ gardens, lay }) => !gardens || !!lay, {
+        path: ['gardens'],
+        message: 'needs lay, which says what lies beside water',
       })
       .optional(),
     mist: MistSchema.optional(),
@@ -1682,10 +1781,19 @@ export const Climate = z
             name: z.string().min(1),
             look: z.literal('bamboo'),
             share: z.number().gt(0).max(1),
+            leaves: treeYear.leaves,
+            young: treeYear.young,
+            turning: treeYear.turning,
             source: z.string().min(1),
           })
+          .superRefine(sproutsUnseen)
           .optional(),
+        old: OldTreesSchema.optional(),
+        shower: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
         source: z.string().min(1),
+      })
+      .refine((trees) => treeKinds(trees).length <= MOST_TREE_SPECIES, {
+        message: `more than ${MOST_TREE_SPECIES} kinds of tree, with those of the banks and the old ones`,
       })
       .optional(),
     grass: z.strictObject({ dry: monthly(), source: z.string().min(1) }).optional(),
@@ -1714,6 +1822,13 @@ export const Climate = z
     runoff: z.strictObject({ source: z.string().min(1) }).optional(),
   })
   .superRefine((climate, ctx) => {
+    const tree = climate.crops?.hedges?.tree;
+    if (tree && !climate.trees?.kinds?.some(({ name }) => name === tree))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['crops', 'hedges', 'tree'],
+        message: `${tree} is none of climate.trees.kinds`,
+      });
     if (climate.mountain?.rain && !climate.rivers)
       ctx.addIssue({
         code: 'custom',
@@ -2978,6 +3093,14 @@ export const City = z
       .max(MOST_FACADES)
       .refine((all) => new Set(all.map((one) => one.building)).size === all.length, {
         message: 'duplicate building',
+      })
+      .optional(),
+    /** Its big LED screens (screens.ts). */
+    screens: z
+      .array(Screen)
+      .max(MOST_SCREENS)
+      .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, {
+        message: 'duplicate id',
       })
       .optional(),
     /**

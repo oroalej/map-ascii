@@ -90,15 +90,25 @@ export type Seen =
   | 'puddles'
   | 'drifts'
   | 'treads'
+  | 'fluff'
+  | 'roost'
   | 'flood'
   | 'mud'
   | 'runoff'
   | 'fireflies'
   | 'frogs'
   | 'termites'
+  | 'screens'
   | Known
   | 'corn'
   | 'sugarcane'
+  | 'upland'
+  | 'huts'
+  | 'burnt'
+  | 'vegetables'
+  | 'pasture'
+  | 'hedges'
+  | 'whirls'
   | 'mist'
   | 'valley-fog'
   | 'clouds'
@@ -112,6 +122,8 @@ export type Seen =
   | 'sidewalks'
   | 'verges'
   | 'dirt-roads'
+  | 'bridges'
+  | 'driveways'
   | 'crosswalks'
   | 'stop-lines'
   | 'humps'
@@ -124,12 +136,12 @@ export type Seen =
   | 'weeds';
 /**
  * All of it on screen, the names of the season's installations there, and the kinds of tree in flower
- * with the color of their flowers, 0xRRGGBB.
+ * with the color of their flowers, 0xRRGGBB, or of the fluff in their pods.
  */
 export type InView = {
   seen: readonly Seen[];
   installations: readonly string[];
-  blooms?: readonly { name: string; color: number }[];
+  blooms?: readonly { name: string; color: number; fluff?: boolean }[];
   /** And those that have come into new leaves, with the color of these. */
   sprouts?: readonly { name: string; color: number }[];
   /** How much of the city's grass is dry by now, in tenths; left out while none is (life/year.ts). */
@@ -313,6 +325,8 @@ const MARKS: Readonly<Record<number, readonly [Seen, number, typeof awning]>> = 
   [TileMark.pad]: ['verges', Infinity, lies(Ground.walk)],
   [TileMark.awning]: ['shops', FITS.awnings, awning],
   [TileMark.hedge]: ['plants', Infinity, open],
+  [TileMark.bridge]: ['bridges', Infinity, (cls) => !covered(cls)],
+  [TileMark.drive]: ['driveways', FITS.standing, lies(Ground.earth)],
   [TileMark.dirt]: ['dirt-roads', Infinity, lies(Ground.street, Ground.walk)],
 };
 /** How many cells apart a mark is looked for along its line. */
@@ -347,7 +361,7 @@ function findMarks(
       const cells = !streets && (kind === TileMark.furniture || kind === TileMark.arrow);
       if ((meters > most && !cells) || seen.has(name)) continue;
       if (
-        kind === TileMark.verge || kind === TileMark.dirt
+        kind >= TileMark.dirt || kind === TileMark.verge
           ? !streets
           : kind === TileMark.hedge && !hedges
       )
@@ -552,7 +566,8 @@ function driftsShow({ tiles, bounds, read, streets, species, year, lay }: LookFr
       const [x, y, r, seed] = [records[i]!, records[i + 1]!, records[i + 2]!, records[i + 4]!];
       if (x < from.x || x > to.x || y < from.y || y > to.y) continue;
       const { kind } = treeLook(species, seed, records[i + 5]!);
-      if (driftUnder(season, treeNow(year, kind, seed).leaves) < STREWN) continue;
+      if (driftUnder(season, treeNow(year, kind, seed).leaves, species.kinds[kind]?.fluff) < STREWN)
+        continue;
       const rim = r + DRIFTS.spill / 3 / unit;
       for (const [dx, dy] of SIDES) {
         const beside = tileToLngLat(tile, { x: x + dx * rim, y: y + dy * rim });
@@ -796,7 +811,11 @@ export function lookAround(frame: LookFrame): InView {
     species && year && treesShow(camera) ? sproutsWithin(frame.tiles, bounds, species, year) : [];
   const kinds = {
     ...(flowering.length > 0 && {
-      blooms: flowering.map(({ name, flowers }) => ({ name, color: flowers! })),
+      blooms: flowering.map(({ name, flowers, fluff }) => ({
+        name,
+        color: flowers!,
+        ...(fluff && { fluff }),
+      })),
     }),
     ...(sprouting.length > 0 && {
       sprouts: sprouting.map(({ name, young }) => ({ name, color: young })),
@@ -839,7 +858,7 @@ const PASSING: readonly Seen[] = [
   'potholes', 'branches', 'construction', 'enforcers', 'stalls', 'tarps', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist', 'valley-fog',
   'clouds', 'mountain-clouds', 'mountain-shade', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
-  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'treads', 'termites',
+  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'treads', 'fluff', 'roost', 'termites',
   'accident', 'officer', 'towtruck', 'firefighters',
   ...FESTIVE.map(([name]) => name),
 ]; // prettier-ignore

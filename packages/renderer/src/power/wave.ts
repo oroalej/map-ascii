@@ -11,7 +11,7 @@
 import { localMetricProjection, type EmojiMood } from '@atlas/shared';
 import type { StreetFixture } from '../life/fixtures';
 import { DUSK } from '../life/lamp-day';
-import { LampState, type VisibleLamp } from '../life/lights';
+import { LampState, tinted, type VisibleLamp } from '../life/lights';
 import { sample } from '../life/random';
 import type { Touch } from '../touch/touches';
 import type { WildCue } from '../wildlife/scene';
@@ -481,8 +481,8 @@ export class LampWave {
             {
               ...lamp,
               state: LampState.working,
-              seed: (lamp.seed & 7) | (mine.tint << 3),
-              level: mine.pool,
+              seed: mine.tint ? (lamp.seed & 7) | (mine.tint << 3) : tinted(lamp),
+              level: mine.pool * (lamp.level ?? 1),
             },
           ];
         });
@@ -511,9 +511,14 @@ export class LampWave {
         : fixtures.map((fixture, i) => {
             const lamp = own[i];
             if (looks[i] === LIT_LOOK || !lamp) return fixture;
+            const lone = fixture.kind === 'streetlight' && fixture.style === 'bulb';
             return {
               ...fixture,
-              ...(lamp.head ? { glow: lamp.head, tint: lamp.tint } : { out: true as const }),
+              // The light on the ground goes by the lamp itself, which only grows.
+              ...(lone && { rising: lamp }),
+              ...(lamp.head
+                ? { glow: lamp.head, tint: lamp.tint || (lone ? fixture.seed >> 3 : 0) }
+                : { out: true as const }),
             };
           });
     this.hardware = { of: fixtures, known, own, version, looks, out };

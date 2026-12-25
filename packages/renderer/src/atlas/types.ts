@@ -1,11 +1,13 @@
 import type {
   BBox,
+  LayFile,
   CameraState,
   CityHistory,
   ClimateConfig,
   DialogueChoice,
   EmergencyData,
   FacadeLook,
+  ScreenLook,
   HistoryScene,
   MountainRain,
   ProcessionRoute,
@@ -203,11 +205,15 @@ export type AtlasOptions = {
   climate?: ClimateConfig;
   /** What some buildings' walls look like (its pack's `facades`), once the map is tilted. */
   facades?: readonly FacadeLook[];
+  /** Its big LED screens (its pack's `screens`). */
+  screens?: readonly ScreenLook[];
   /**
    * Fetches where rainwater runs down its streets (`<slug>.runoff.json`), asked for once it rains
    * hard; without it, rain only makes puddles.
    */
   runoff?: () => Promise<RunoffData>;
+  /** Fetches how its fields lie (`<slug>.lay.json`); without it, their plots lie along the map. */
+  lay?: () => Promise<LayFile>;
   /**
    * The city's IANA time zone (its pack's `timezone`), which its clock follows; default: the
    * sun's time at the middle of `bounds`.

@@ -82,6 +82,35 @@
         "lng": 123.1859,
         "zoom": 20.5
       }
+    },
+    {
+      "id": "bridge",
+      "shows": "A bridge from close up: railings, walks and its shadow on the water",
+      "camera": {
+        "lat": 13.6328,
+        "lng": 123.1953,
+        "zoom": 19.5
+      }
+    },
+    {
+      "id": "subdivision",
+      "shows": "Driveways, concrete walks and lawns between like houses",
+      "camera": {
+        "lat": 13.63665,
+        "lng": 123.1906,
+        "zoom": 20
+      },
+      "timed": ["day"]
+    },
+    {
+      "id": "roadside",
+      "shows": "A country road without kerbs: gravel and grass along it",
+      "camera": {
+        "lat": 13.62718,
+        "lng": 123.20612,
+        "zoom": 19.7
+      },
+      "timed": ["day"]
     }
   ]
 }

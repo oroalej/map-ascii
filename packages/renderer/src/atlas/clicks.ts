@@ -10,7 +10,7 @@ import { skyMeters } from '../life/sky';
 import { TapQueue } from '../life/tap';
 import { captureTap, type TapCaptureFrame } from '../life/tap-capture';
 import { tapCandleFixture, tapCarnivalFixture } from '../life/tap-fixtures';
-import { lifeRaster, metersPerCssPx } from '../passes';
+import { emptyRaster, lifeRaster, metersPerCssPx } from '../passes';
 import type { LampFixture } from '../power';
 import type { FeatureInfo } from '../raster/geometry';
 import type { TiltRead } from '../tilt-read';
@@ -22,6 +22,7 @@ import { tapFestive } from './events';
 import { dropHold } from './holds';
 import { isDark, lampAnswers, lampAt, reportOutage, signalAt } from './mains';
 import { cellDev } from './picture';
+import { pressScreen } from './screens';
 import { blowCloud, clearFog, splashFalls } from './slopes';
 import { type AtlasState, lifeActive } from './state';
 import { answerDrain, waterInReach } from './storm';
@@ -99,7 +100,7 @@ export const clearTaps = (atlas: AtlasState) => {
 export const shownFrame = (atlas: AtlasState): TapCaptureFrame | undefined => {
   const { people, cells } = atlas;
   const target = atlas.picture.targets,
-    raster = target && lifeRaster(target);
+    raster = target && (lifeRaster(target) ?? emptyRaster(target));
   if (
     !raster ||
     atlas.timeline.playbill.story?.quiet ||
@@ -169,13 +170,13 @@ const tapGround = (
   const { modules, cells, answers, clicks, weather, day, year } = atlas;
   if (!modules.touch || !cells.placement || atlas.camera.zoom < modules.touch.TOUCH_ZOOM)
     return false;
-  readTapped(atlas, tap.at, target, (ground, feature) => {
+  readTapped(atlas, tap.at, target, (clicked, feature) => {
     // A lamp's own switch is at its head; what the season has hung beside that answers for itself.
     if (lamp && standing() && tapFestive(atlas, { at: tap.at, lamp: true })) return;
     if (lampAnswers(atlas, lamp, feature) || !standing()) return;
     const at = performance.now();
     // A crown hides whatever is under it, and is what was clicked.
-    if (light && ground?.kind !== 'crown') {
+    if (light && clicked?.kind !== 'crown') {
       if (feature && factual(atlas, feature)) return;
       const { seed, midBlock, base } = light.signal;
       // It shows the click before its junction answers.
@@ -188,9 +189,13 @@ const tapGround = (
     }
     const [lng, lat] = tap.at;
     // On a farm the water ripples and whoever is out waves, all by themselves (fields/).
-    const field = ground?.kind === 'grass' ? atlas.wild.fields?.under(tap.at) : undefined;
-    if (!field && tapFestive(atlas, { at: tap.at, ground: ground?.kind, feature })) return;
-    if (field && field !== 'crop') {
+    const { fields } = atlas.wild;
+    const field = clicked?.kind === 'grass' ? fields?.under(tap.at) : undefined;
+    if (!field && tapFestive(atlas, { at: tap.at, ground: clicked?.kind, feature })) return;
+    // Whoever lives in a hut there looks out as from any house.
+    const hut = field && field !== 'somebody' ? fields?.hutAt(tap.at) : undefined;
+    const ground = hut ? modules.touch!.hutGround(hut) : clicked;
+    if (!hut && field && field !== 'crop') {
       const wet = field === 'water';
       if (wet) atlas.emit('interact', { kind: 'water', lng, lat });
       clicks.taps.add(wet ? { ...tap, ground: field } : tap);
@@ -291,7 +296,7 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
   const lamp = light ? undefined : lampAt(atlas, point, pointerType);
   const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
   clicks.tapFollowed = clicks.tapFactual = false;
-  if (blowCloud(atlas, point)) return;
+  if (blowCloud(atlas, point) || pressScreen(atlas, point, pointerType)) return;
   const falls = splashFalls(atlas, [at[0], at[1]]);
   wild.wildlife?.poke(at);
   wild.fields?.poke(at);

@@ -237,6 +237,41 @@ describe('crops beside rice', () => {
     expect(climate({ rice: { calendar, source: 'S' }, others: [] })).toBe(false);
     // The farms they grow on are those of the rice.
     expect(climate({ others: [corn] })).toBe(false);
+    // And so for what else is about their fields.
+    const upland = { areas: [{ share: 0.3 }], plants: { abaca: 3, cassava: 0 }, source: 'S' };
+    const palay = { calendar, source: 'S' };
+    expect(climate({ rice: palay, upland, lay: true })).toBe(true);
+    expect(climate({ upland })).toBe(false);
+    expect(climate({ lay: true })).toBe(false);
+    expect(climate({ rice: palay, lay: false })).toBe(false);
+    for (const wrong of [
+      { plants: {} },
+      { plants: { abaca: 0 } },
+      { plants: { mango: 1 } },
+      { areas: [] },
+      { source: '' },
+    ])
+      expect(climate({ rice: palay, upland: { ...upland, ...wrong } })).toBe(false);
+  });
+
+  it('may have vegetables by the water, pastures, hedges and whirls of dust among them', () => {
+    const problems = (crops: object, kinds: object[] = []) => {
+      const { error } = Climate.safeParse({ wind: [], default: { from: 90, strength: 'breeze' }, source: 'S', crops: { rice: palay, ...crops }, ...(kinds.length && { trees: { mix: { dome: 1 }, kinds, source: 'S' } }) }); // prettier-ignore
+      return (error?.issues ?? []).map(({ path }) => path.join('.'));
+    };
+    const palay = { ...rice([{ from: '03-01', stage: 'growing' }, { from: '12-01', stage: 'flooded' }])!.rice! }; // prettier-ignore
+    const gardens = { share: 0.8, source: 'S' };
+    expect(problems({ gardens, lay: true })).toEqual([]);
+    // Only the lay knows what lies beside water.
+    expect(problems({ gardens })).toEqual(['crops.gardens']);
+    expect(problems({ gardens: { ...gardens, share: 2 }, lay: true })).toEqual(['crops.gardens.share']); // prettier-ignore
+    expect(problems({ pastures: { areas: [{ share: 0.1 }], source: 'S' }, whirls: { source: 'S' } })).toEqual([]); // prettier-ignore
+    expect(problems({ pastures: { areas: [], source: 'S' }, whirls: {} })).toEqual(['crops.pastures.areas', 'crops.whirls.source']); // prettier-ignore
+    const hedges = { share: 0.5, tree: 'Kakawate', source: 'S' };
+    const kind = { name: 'Kakawate', look: 'dome', share: 1, source: 'S' };
+    expect(problems({ hedges }, [kind])).toEqual([]);
+    expect(problems({ hedges: { ...hedges, tree: 'Narra' } }, [kind])).toEqual(['crops.hedges.tree']); // prettier-ignore
+    expect(problems({ hedges })).toEqual(['crops.hedges.tree']);
   });
 });
 
@@ -405,7 +440,7 @@ describe('the year in a pack', () => {
     expect(parses(trees({ ...kind, flowers: { ...flowers, color: 'red' } }))).toBe(false);
     expect(parses(trees(kind, { ...kind, share: 0.5 }))).toBe(false);
     expect(parses(trees(kind, { ...kind, look: 'palm' }))).toBe(true);
-    expect(parses(trees(...Array.from({ length: 9 }, () => ({ ...kind, share: 0.1 }))))).toBe(
+    expect(parses(trees(...Array.from({ length: 13 }, () => ({ ...kind, share: 0.07 }))))).toBe(
       false,
     );
   });
@@ -428,6 +463,18 @@ describe('the year in a pack', () => {
     expect(parses(along({}))).toBe(true);
     for (const wrong of [{ share: 0 }, { share: 1.2 }, { look: 'dome' }, { source: undefined }])
       expect(parses(along(wrong)), JSON.stringify(wrong)).toBe(false);
+  });
+  it('takes a few old giants, each look once, with a source for each', () => {
+    const giant = { name: 'Old balete', look: 'dense', share: 0.5, source: 'Synthetic' };
+    const with_ = (...kinds: object[]) => ({
+      trees: { ...trees(kind).trees, old: { share: 0.3, kinds } },
+    });
+    const flowers = { color: '#ffffff', months, carpet: 0.1, fluff: true };
+    expect(parses(with_(giant, { ...giant, look: 'lofty', flowers, leaves: months }))).toBe(true);
+    expect(parses(with_(giant, giant))).toBe(false);
+    expect(parses(with_())).toBe(false);
+    for (const wrong of [{ look: 'dome' }, { share: 1.1 }, { source: undefined }])
+      expect(parses(with_({ ...giant, ...wrong })), JSON.stringify(wrong)).toBe(false);
   });
   it('gives palms and conifers no year, which their drawings have no room for', () => {
     const turning = { color: '#e8532a', months };
@@ -487,6 +534,8 @@ describe('the year in words', () => {
   it('lists the things that change, for packs that tell of them', () => {
     expect(yearlyThings(undefined)).toEqual([]);
     expect(yearlyThings({ ...base, ...trees() })).toEqual([]);
+    const shower = { ...trees().trees, shower: { months: months(1), source } };
+    expect(yearlyThings({ ...base, trees: shower })).toEqual(['trees']);
     const crops = rice([{ from: '01-01', stage: 'fallow' }]);
     const rivers = { level: months(0), source };
     const grass = { dry: months(0), source };
