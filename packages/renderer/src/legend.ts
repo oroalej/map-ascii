@@ -67,7 +67,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'roost' | 'swallows' | 'screens' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -227,7 +227,7 @@ const FROG = 0x8fdc4c;
  * an accident (life/crash.ts) or stands at a checkpoint (life/checkpoint.ts): its name, what it is drawn with, and its color.
  */
 const WILD: readonly (readonly [
-  Known | AtCrash | 'termites' | 'fluff' | 'roost' | 'swallows' | 'screens',
+  Known | AtCrash | 'termites' | 'fluff' | 'roost' | 'swallows' | 'screens' | 'billboards',
   string,
   string,
   number,
@@ -243,6 +243,7 @@ const WILD: readonly (readonly [
   ['roost', 'Birds at their sleeping tree (simulated)', '>v<^', 0xc8eede],
   ['swallows', 'Swallows that sleep in town (simulated)', '^v^v', 0xb9c4f4],
   ['screens', 'LED screens (illustrative)', '@#%*@', 0x5aa8ff],
+  ['billboards', 'Billboards (illustrative)', '|SALE|', 0xe04838],
   ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],
   ['officer', 'Police officers (simulated)', '#@)', 0x3f68d0],
   ['checkpoint', 'Police checkpoint (simulated)', '*==[#]', 0xff9a3c],
