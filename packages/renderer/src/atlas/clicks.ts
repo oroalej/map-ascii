@@ -231,6 +231,7 @@ const tapGround = (
         wind: worldWind(atlas, (at - atlas.start) / 1000),
         past: inPast(atlas),
         straw: { share: year.nature.dry, at: skyMeters(atlas.sky, tap.at) },
+        fallen: year.nature.fallen,
         dark: isDark(atlas, tap.at),
         mud: atlas.slopes.mud?.at([lng, lat], sharedTime(atlas)) ?? 0,
         tree: modules.surfaces?.treeAt(cells.crownTiles, tap.at, species(atlas), year.nature),

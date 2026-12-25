@@ -44,10 +44,7 @@ export async function naturalSpeech(
     const cols = Math.ceil(size.width / cell.w) + 2,
       rows = Math.ceil(size.height / cell.h) + 2;
     const { grid, toCell } = placeGrid({ camera, dpr: 1, ...size }, cell, cols, rows);
-    const [[west, south], [east, north]] = viewportFor(camera, size).getBounds() as [
-      [number, number],
-      [number, number],
-    ];
+    const [[west, south], [east, north]] = viewportFor(camera, size).getBounds();
     const bounds: [number, number, number, number] = [west, south, east, north];
     const levels = activityLevels(1, { minutes: 720, weekday: 4, life: city.life });
     const owners = new Uint32Array(cols * rows),

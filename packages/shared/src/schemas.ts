@@ -36,6 +36,7 @@ import {
   OLD_TREE_LOOKS,
   treeKinds,
   TREE_LOOKS,
+  TREE_PLACES,
 } from './climate';
 import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
 import { MOST_SCREENS } from './screens';
@@ -88,6 +89,7 @@ export {
 } from './seasonal-schema';
 import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-sites';
 import type { MountainConfig } from './mountain';
+import { isHills, type Hills } from './hills';
 import { isRelief, type Relief } from './relief';
 import { isQuarters, type Quarters } from './quarters';
 import { isSilt, type Silt } from './silt';
@@ -1460,6 +1462,20 @@ const MountainSchema = z.strictObject({
     months: z.array(z.number().min(0).max(1)).length(12),
     cap: z.array(z.number().min(0).max(1)).length(12),
   }),
+  pours: z
+    .strictObject({
+      over: z.number().min(0).max(9000),
+      hours: z
+        .array(z.tuple([z.number().min(0).lt(24), z.number().min(0).max(1)]))
+        .min(2)
+        .refine((points) => points.every(([hour], i) => i === 0 || hour > points[i - 1]![0]), {
+          message: 'hours must be ascending',
+        }),
+      months: z.array(z.number().min(0).max(1)).length(12),
+      source: z.string().min(1),
+      notes: z.string().optional(),
+    })
+    .optional(),
   rain: z
     .strictObject({
       river: z.strictObject({ name: LocalizedText, view: MapView }),
@@ -1489,6 +1505,9 @@ const MountainSchema = z.strictObject({
 
 /** `<city>.relief.json`: how high the ground lies (relief.ts). */
 export const CityRelief = z.custom<Relief>(isRelief, 'invalid relief');
+
+/** `<city>.hills.json`: the ridges and ravines of its mountain (hills.ts). */
+export const CityHills = z.custom<Hills>(isHills, 'invalid hills');
 
 /** `<city>.quarters.json`: what kind of place each part of the city is (quarters.ts). */
 export const CityQuarters = z.custom<Quarters>(isQuarters, 'invalid quarters');
@@ -1624,6 +1643,16 @@ const OldTreesSchema = z.strictObject({
     }),
   roosts: z.strictObject({ source: z.string().min(1) }).optional(),
 }) satisfies z.ZodType<OldTrees>;
+
+const PlaceMixSchema = z.strictObject({
+  of: z
+    .record(z.string().min(1), z.number().gt(0).max(1))
+    .refine((of) => Object.values(of).reduce((sum, share) => sum + share, 0) <= 1 + 1e-9, {
+      message: 'the trees of a place have shares above 1',
+    }),
+  planted: share.optional(),
+  source: z.string().min(1),
+});
 
 const ShowersSchema = z.strictObject({
   rainyDays: z.array(z.number().min(0).max(31)).length(12),
@@ -1798,10 +1827,27 @@ export const Climate = z
           .optional(),
         old: OldTreesSchema.optional(),
         shower: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
+        floor: z.strictObject({ leaves: monthly(), source: z.string().min(1) }).optional(),
+        creeks: z
+          .strictObject({ share: z.number().gt(0).max(1), source: z.string().min(1) })
+          .optional(),
+        places: z.partialRecord(z.enum(TREE_PLACES), PlaceMixSchema).optional(),
         source: z.string().min(1),
       })
       .refine((trees) => treeKinds(trees).length <= MOST_TREE_SPECIES, {
         message: `more than ${MOST_TREE_SPECIES} kinds of tree, with those of the banks and the old ones`,
+      })
+      .superRefine(({ mix, kinds = [], places = {} }, ctx) => {
+        for (const [place, { of }] of Object.entries(places))
+          for (const name of Object.keys(of)) {
+            const look = kinds.find((kind) => kind.name === name)?.look ?? name;
+            if (!((mix as Record<string, number | undefined>)[look]! > 0))
+              ctx.addIssue({
+                code: 'custom',
+                path: ['places', place, 'of', name],
+                message: 'neither one of the kinds nor a look in the mix',
+              });
+          }
       })
       .optional(),
     grass: z.strictObject({ dry: monthly(), source: z.string().min(1) }).optional(),

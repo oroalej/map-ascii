@@ -3527,6 +3527,31 @@
         "months": [0.8, 0.35, 0, 0, 0, 0, 0, 0, 0, 0, 0.45, 1],
         "source": "Illustrative. Talisay sheds most in November and December: Avrotor, 2009. https://avrotor.blogspot.com/2009/11/its-autumn-with-talisay-tree.html ; the northeast monsoon (amihan) comes in surges in those months: PAGASA. https://pagasa.dost.gov.ph/press-release/190 . No source ties the two together for Naga, so when the leaves come down in clouds, and how many, is made up."
       },
+      "floor": {
+        "leaves": [0.45, 0.65, 0.85, 0.9, 0.6, 0.25, 0.1, 0.08, 0.08, 0.1, 0.15, 0.28],
+        "source": "Illustrative. In the seasonal forests of western Thailand most leaves fall in the cool, dry season, over 28 years of litter traps, as a web search quotes the study: Mahidol University. https://repository.li.mahidol.ac.th/handle/123456789/90929 . No monthly counts from Mount Isarog or elsewhere in Bicol were found, so the months, set to Naga's driest ones from February to April, and the shares are made up."
+      },
+      "creeks": {
+        "share": 0.88,
+        "source": "Illustrative: where the trees along the creeks stand and how wide the bands are is made up, as no survey or map has them. Trees are planted along creeks in Naga against erosion: narra, rarang, alibangbang, pili and others at a creek in San Alfonso, October 2025, as a web search quotes Pasugo. https://www.pasugo.com.ph/?p=147635 ; and bamboo along the river in Panicuason, 2022, as it quotes Bicol Mail. https://www.bicolmail.net/single-post/naga-city-joins-national-simultaneous-tree-planting"
+      },
+      "places": {
+        "highway": {
+          "of": { "Acacia (rain tree)": 0.62, "Narra": 0.12, "Mango": 0.08, "Talisay": 0.08 },
+          "planted": 0.6,
+          "source": "Illustrative: which trees stand where is made up, but for the mapped ones. A city council resolution of 2013 calls the acacia, narra, mango, mahogany and talisay along the highway giant trees, 40 to 60 years old. https://www2.naga.gov.ph/wp-content/uploads/2021/06/reso2013-167.pdf"
+        },
+        "estate": {
+          "of": { "palm": 0.66, "Banaba": 0.07, "Golden shower": 0.05, "Fire tree": 0.03 },
+          "planted": 0.35,
+          "source": "Illustrative: no list of the trees in Naga's subdivisions was found. National rules on planting trees in subdivisions (HLURB, 1994, for P.D. 953) have ornamental trees and palms along minor roads, and no coconuts, as a web search quotes them. https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/10/48498"
+        },
+        "yard": {
+          "of": { "Mango": 0.45, "dome": 0.2, "layered": 0.05 },
+          "planted": 0.12,
+          "source": "Illustrative: no count of the trees in Naga's yards was found. Fruit trees are among the most common plants of home gardens in Inopacan, Leyte, as a web search quotes the study. https://atr.vsu.edu.ph/article/view/249 ; mango leads in upland gardens in Iloilo, as it quotes West Visayas State University."
+        }
+      },
       "source": "Illustrative: a mix of shapes for trees whose species OpenStreetMap does not record, after common Philippine town trees (mango, rain tree, talisay, fire tree, coconut). Not a tree survey."
     },
 
@@ -3897,6 +3922,23 @@
         ],
         "months": [0.8, 0.65, 0.65, 0.65, 0.75, 0.8, 0.9, 0.8, 0.9, 1, 1, 0.95],
         "cap": [0.25, 0.18, 0.15, 0.15, 0.15, 0.18, 0.2, 0.2, 0.2, 0.22, 0.28, 0.3]
+      },
+      "pours": {
+        "over": 1000,
+        "hours": [
+          [0, 0.5],
+          [4, 0.75],
+          [6, 1],
+          [9, 1],
+          [10.5, 0.45],
+          [11.5, 0],
+          [17.5, 0],
+          [19, 0.35],
+          [21, 0.5]
+        ],
+        "months": [1, 1, 0.8, 0.35, 0.15, 0, 0, 0, 0, 0.2, 0.8, 1],
+        "source": "Climbers' account, TransitPinas (https://transitpinas.com/nagas-last-refuge-mt-isarog-1966-camarines-sur/); Hong Kong Observatory, waterfall-like orographic clouds (https://www.hko.gov.hk/en/education/weather/clouds/00484-waterfalllike-orographic-clouds.html)",
+        "notes": "Climbers at the crater saw cloud break up over its ridges at dawn and swoop down from them again. The Observatory describes how such a cloud forms on the windward side and dissolves as it sinks on the other. The hours, the months and the height are illustrative: no record of how often it happens on Isarog was found."
       },
       "rain": {
         "river": {

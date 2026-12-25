@@ -6,33 +6,26 @@
  */
 import { MAX_CLASSES } from '../classes';
 import { trailGlsl } from '../life/mist';
-import { SKY, skyNoiseGlsl } from '../life/sky';
+import { skyNoiseGlsl } from '../life/sky';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 import { SHADOW } from './horizon';
 import { overGlsl } from './shadow-shader';
+import { cells, streaksGlsl, type Streaks } from './streaks';
 import { FIELD } from './valley-fog';
 
-const cells = (meters: number) => Math.round(SKY.wrap / meters);
-
 const LIES = {
-  /**
-   * How fast its streaks go by, in characters a second, and within which m/s: cold air runs at 1 to 4,
-   * which nobody would see from afar. One lasts so long, s.
-   */
+  /** Cold air runs at 1 to 4 m/s, which nobody would see from afar. */
   speed: 0.9,
   pace: [2.2, 12],
   lasts: 36,
-  /** How many characters wide the streaks are, from afar and close up; the widest have so many to the sky's wrap. */
   streaks: [5, 9],
   widest: 128,
-  /** How much longer than wide, to either side, and how far they wind, m. */
   long: 1.8,
+  looks: 1,
   winds: 90,
-  /** How far they turn aside, radians. */
   sways: 1.1,
-  /** The strokes it is drawn with: how long, in characters, and how many of them they slide on in a s. */
   stroke: 7,
   slides: [0.6, 1.3],
   /** How far the front is frayed, m. */
@@ -45,7 +38,7 @@ const LIES = {
   /** The plain is below this, and what lies above that is none, m; its banks. */
   plain: [16, 34],
   banks: [430, 150],
-} as const;
+} as const satisfies Streaks & Record<string, unknown>;
 
 export const valleyFragment = letters(/* glsl */ `${drawingGlsl}
 ${cellHashGlsl}
@@ -71,53 +64,7 @@ uniform vec3 u_sunlit;         // and where the first sun falls on it
 uniform int u_open[${MAX_CLASSES}];  // 1: open ground; 2: a roof, 3: a street
 ${overGlsl}
 float dieOf(uint hash, uint shift) { return float(hash >> shift & 255u) / 255.0; }
-// How often noise of the streaks' width is halved from the widest, and how many of it go into the wrap.
-float finenessOf(float part) {
-  float wide = mix(${LIES.streaks.map(float).join(', ')}, u_close) * u_characters / part;
-  return clamp(log2(${float(SKY.wrap / LIES.widest)} / wide), 0.0, 4.0);
-}
-int sizeOf(float part) { return ${LIES.widest} << int(finenessOf(part)); }
-// Noise drawn out along a way.
-float streak(vec2 at, vec2 way, int size, uint seed) {
-  vec2 off = way * ${float(LIES.long)} * ${float(SKY.wrap)} / float(size);
-  return (skyNoise(at - off, size, seed) + skyNoise(at, size, seed) + skyNoise(at + off, size, seed)) / 3.0;
-}
-// How thick the air is that goes by, 0-1. It goes along for a while, and another takes over before that
-// has torn it, another each time: what is left of both together is stretched again, or the fog would pale each time.
-float flowing(vec2 at, vec2 way) {
-  at += vec2(-way.y, way.x) * ${float(LIES.winds)} * (skyNoise(at, ${cells(380)}, 27u) - 0.5);
-  float level = finenessOf(1.0);
-  int size = ${LIES.widest} << int(level);
-  float finer = fract(level);
-  float speed = clamp(${float(LIES.speed)} * u_characters, ${LIES.pace.map(float).join(', ')});
-  float turn = u_time / ${float(LIES.lasts)}, sum = 0.0, spread = 0.0;
-  for (int i = 0; i < 2; i++) {
-    float round = floor(turn + 0.5 * float(i)), phase = fract(turn + 0.5 * float(i));
-    float weight = 1.0 - abs(2.0 * phase - 1.0);
-    vec2 from = at - way * speed * ${float(LIES.lasts)} * (phase - 0.5) + vec2(1733.0 * float(i) + 613.0 * round, 911.0 * round);
-    float n = streak(from, way, size, 21u) - 0.5;
-    if (finer > 0.0) n = mix(n, streak(from, way, 2 * size, 21u) - 0.5, finer);
-    sum += n * weight;
-    spread += weight * weight;
-  }
-  return 0.5 + sum / sqrt(spread * (1.0 - 2.0 * finer * (1.0 - finer)));
-}
-// Which strokes lie along a way: 0 level, 1 upright, 2 as a slash, 3 as a backslash. A character is
-// higher than it is wide, which makes a slanted way look steeper: no matter, it is ground.
-int leaning(vec2 way) {
-  float up = abs(way.y), side = abs(way.x);
-  return up < 0.5 * side ? 0 : side < 0.45 * up ? 1 : way.x * way.y > 0.0 ? 3 : 2;
-}
-// Which of them a character is in: its luck, 0-1. They slide on with the air, each row by its own pace.
-float strokeAt(ivec2 at, vec2 way, int lean) {
-  int row = lean == 0 ? at.y : lean == 1 ? at.x : lean == 3 ? at.x - at.y : at.x + at.y;
-  float on = lean == 1 ? float(at.y) * sign(way.y) : float(at.x) * sign(way.x);
-  uint own = cellHash(ivec2(row, 91));
-  float pace = mix(${LIES.slides.map(float).join(', ')}, dieOf(own, 0u));
-  int piece = int(floor((on - floor(u_time * pace)) / ${float(LIES.stroke)} + dieOf(own, 8u)));
-  return float(cellHash(ivec2(piece, row + 4096)) & 255u) / 255.0;
-}
-int strokeOf(int lean, float luck, float thick) {
+${streaksGlsl(LIES)}int strokeOf(int lean, float luck, float thick) {
   if (lean == 0) return thick > 0.8 ? '=' : luck + 0.5 * thick > 0.75 ? '~' : '-';
   if (lean == 1) return luck < 0.6 ? '|' : luck < 0.8 ? '(' : ')';
   return luck < 0.12 ? '~' : lean == 3 ? '\\' : '/';
@@ -178,8 +125,7 @@ void main() {
   if (plain) way = vec2(1.0, 0.0);
   else {
     // It winds a little, or there would be a straight seam wherever a valley turns to the next stroke.
-    float wind = ${float(LIES.sways)} * (skyNoise(at, sizeOf(0.5), 28u) - 0.5);
-    way = way * cos(wind) + vec2(-way.y, way.x) * sin(wind);
+    way = swayed(at, way);
     lean = leaning(way);
   }
   float luck = strokeAt(here, way, lean);

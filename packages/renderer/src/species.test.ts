@@ -12,7 +12,6 @@ import {
   bareTrees,
   bloomsWithin,
   cityTrees,
-  lookShares,
   OLD,
   speciesGlsl,
   speciesUniforms,
@@ -20,6 +19,7 @@ import {
   treeLook,
   treeNow,
 } from './species';
+import { lookShares } from './species-dice';
 
 const flat = (share: number) => new Array<number>(12).fill(share);
 const TREES: NonNullable<ClimateConfig['trees']> = {
