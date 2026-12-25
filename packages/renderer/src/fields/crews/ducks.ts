@@ -10,6 +10,7 @@ import { BirdPose } from '../../life/birds';
 import { drawSeedOf, sample } from '../../life/exhaust';
 import { SHIRT_PAINTS, walkFlap } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
+import { mod, smooth } from '../../math';
 import { between } from '../../touch/ink';
 import type { LiveTouch, Pen } from '../../touch/touches';
 import type { LngLat, WildCue } from '../../wildlife/scene';
@@ -164,10 +165,6 @@ const COLORS = {
 const TAU = 2 * Math.PI;
 /** A longer gap than this, s, is somewhere else in time. */
 const AWAY = 1.5;
-const smooth = (t: number) => {
-  const at = Math.min(1, Math.max(0, t));
-  return at * at * (3 - 2 * at);
-};
 const bump = (far: number, wide: number) => Math.exp(-((far / wide) ** 2));
 /** What is around the place `at` in a round of numbers, up to `half` of them to both sides. */
 const meanOf = (all: readonly number[], at: number, half: number) => {
@@ -175,7 +172,6 @@ const meanOf = (all: readonly number[], at: number, half: number) => {
   for (let by = -half; by <= half; by++) sum += all[(at + by + all.length) % all.length]!;
   return sum / (2 * half + 1);
 };
-const round = (at: number, whole: number) => ((at % whole) + whole) % whole;
 
 /** Where two plots touch. */
 const touch = (a: Plot, b: Plot) => Math.abs(a.row - b.row) + Math.abs(a.col - b.col) === 1;
@@ -339,14 +335,14 @@ export function wayOf({ seed, order }: Pick<Farm, 'seed' | 'order'>): Way {
   const dikes = far.slice(0, steps).filter((_, i) => on[i] !== on[(i + 1) % steps]);
 
   // How wide it is all along, and so how much of the flock there is room for up to there.
-  const off = (a: number, b: number) => Math.abs(round(a - b + length / 2, length) - length / 2);
+  const off = (a: number, b: number) => Math.abs(mod(a - b + length / 2, length) - length / 2);
   const heads = line.map((_, i) => {
     const [a, b] = [line[(i + steps - 2) % steps]!, line[(i + 2) % steps]!];
     return Math.atan2(b[1] - a[1], b[0] - a[0]);
   });
   const roomy = line.map((_, i) => {
     const turn = heads[(i + 3) % steps]! - heads[(i + steps - 3) % steps]!;
-    const bend = Math.abs(round(turn + Math.PI, TAU) - Math.PI) / (6 * WAY.step);
+    const bend = Math.abs(mod(turn + Math.PI, TAU) - Math.PI) / (6 * WAY.step);
     const over = Math.max(...dikes.map((at) => bump(off(far[i]!, at), WAY.soon.dike)));
     const food = Math.max(...feeds.map((at) => bump(off(far[i]!, at), WAY.soon.feeds)));
     const wide = WAY.wide + over * WAY.dike + (1 - over) * food * WAY.feeds;
@@ -400,7 +396,7 @@ export function wayOf({ seed, order }: Pick<Farm, 'seed' | 'order'>): Way {
 /** What is there of the way, `flock` m² into the round. */
 export function placeOf({ places, whole }: Way, flock: number, to: Place): Place {
   const last = places.length / STRIDE - 1;
-  const at = (round(flock, whole) / whole) * last;
+  const at = (mod(flock, whole) / whole) * last;
   const i = Math.min(last - 1, Math.floor(at)) * STRIDE;
   const share = at - i / STRIDE;
   const here = (part: number) =>
@@ -416,7 +412,7 @@ export function placeOf({ places, whole }: Way, flock: number, to: Place): Place
 
 /** How far the middle of the flock is, in m² of it, and how much they are feeding, 0-1. */
 export function flowAt({ legs, seconds }: Way, time: number): [flock: number, feeds: number] {
-  const at = round(time, seconds);
+  const at = mod(time, seconds);
   let i = legs.length - 1;
   while (i > 0 && legs[i]!.at > at) i--;
   const { from, to, at: starts, walks, stays } = legs[i]!;
@@ -723,7 +719,7 @@ export class Ducks implements Crew {
           (soon.y - at.y) / SOON + off.vy + STANDS * at.gy,
           (soon.x - at.x) / SOON + off.vx + STANDS * at.gx,
         );
-      const turn = round(way - off.way + Math.PI, TAU) - Math.PI;
+      const turn = mod(way - off.way + Math.PI, TAU) - Math.PI;
       const quick = seconds ? TURNS * seconds : Infinity;
       off.way = Number.isNaN(off.way) ? way : off.way + Math.min(quick, Math.max(-quick, turn));
       const speed = Math.hypot(off.vx, off.vy);

@@ -12,12 +12,12 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@atlas/content": "workspace:^"
+    "@atlas/content": "workspace:^",
+    "@math.gl/web-mercator": "^4.1.0"
   },
   "dependencies": {
     "@atlas/shared": "workspace:^",
     "@mapbox/vector-tile": "^3.0.0",
-    "@math.gl/web-mercator": "^4.1.0",
     "comlink": "^4.4.2",
     "earcut": "^3.2.4",
     "pbf": "^5.1.2",
