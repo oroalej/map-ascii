@@ -14861,6 +14861,205 @@
       "delivery": "exchange"
     },
     {
+      "id": "weather-sunset-lovely",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kagayon kan pagsulnop kan saldang!",
+          "en": "What a beautiful sunset!",
+          "fil": "Ang ganda ng paglubog ng araw!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Magayon an pagsulnop kan saldang.",
+            "en": "The sunset is beautiful.",
+            "fil": "Maganda ang paglubog ng araw."
+          },
+          {
+            "bcl": "Kagayon kan langit ngunyan!",
+            "en": "The sky is so lovely now!",
+            "fil": "Ang ganda ng langit ngayon!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "sunset"
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-sunset-goodbye",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Paaram, saldang! Sa aga giraray!",
+          "en": "Goodbye, sun! Tomorrow again!",
+          "fil": "Paalam, araw! Bukas ulit!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige, saldang, maghilingan kita sa aga.",
+            "en": "All right, sun, see you tomorrow.",
+            "fil": "Sige, araw, magkita tayo bukas."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "sunset"
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-sunset-gold",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hilinga an langit! Garo bulawan!",
+          "en": "Look at the sky! Like gold!",
+          "fil": "Tingnan mo ang langit! Parang ginto!"
+        },
+        {
+          "bcl": "Iyo, kagayon! Digdi nguna kita.",
+          "en": "Yes, so beautiful! Let's stay a while.",
+          "fil": "Oo, ang ganda! Dito muna tayo."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Nahiling mo an langit? Garo bulawan!",
+            "en": "Have you seen the sky? Like gold!",
+            "fil": "Nakita mo ang langit? Parang ginto!"
+          }
+        ],
+        [
+          {
+            "bcl": "Kagayon! Halat, saro pang ritrato!",
+            "en": "Lovely! Wait, one more photo!",
+            "fil": "Ang ganda! Teka, isa pang litrato!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "sunset"
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-sunrise-lovely",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kagayon kan pagsirang kan saldang!",
+          "en": "What a beautiful sunrise!",
+          "fil": "Ang ganda ng pagsikat ng araw!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Magayon an pagsirang kan saldang.",
+            "en": "The sunrise is beautiful.",
+            "fil": "Maganda ang pagsikat ng araw."
+          },
+          {
+            "bcl": "Marhay na aga, saldang!",
+            "en": "Good morning, sun!",
+            "fil": "Magandang umaga, araw!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "sunrise"
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-sunrise-here",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hilinga, yaon na an saldang!",
+          "en": "Look, here comes the sun!",
+          "fil": "Tingnan mo, nandiyan na ang araw!"
+        },
+        {
+          "bcl": "Iyo, aga na palan!",
+          "en": "Yes, it's morning already!",
+          "fil": "Oo, umaga na pala!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Yaon na an saldang! Kagayon!",
+            "en": "Here comes the sun! Lovely!",
+            "fil": "Nandiyan na ang araw! Ang ganda!"
+          }
+        ],
+        [
+          {
+            "bcl": "Kagayon! Marhay na aga, saldang!",
+            "en": "Lovely! Good morning, sun!",
+            "fil": "Ang ganda! Magandang umaga, araw!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "sunrise"
+      },
+      "delivery": "exchange"
+    },
+    {
       "id": "noticed-who-me",
       "kind": "talk",
       "lines": [
@@ -27198,6 +27397,40 @@
       "conditions": {
         "anchor": "river"
       }
+    },
+    {
+      "id": "look-river-gold",
+      "kind": "look",
+      "lines": [
+        {
+          "bcl": "Garo bulawan an salog!",
+          "en": "The river looks like gold!",
+          "fil": "Parang ginto ang ilog!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kagayon kan salog ngunyan!",
+            "en": "The river is so lovely now!",
+            "fil": "Ang ganda ng ilog ngayon!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "place-reaction",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "weather": "sunset"
+      },
+      "delivery": "utterance"
     },
     {
       "id": "talk-river-mind-the-edge",

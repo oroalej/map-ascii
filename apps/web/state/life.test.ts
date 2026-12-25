@@ -42,8 +42,12 @@ describe('life preferences', () => {
       return lifeSettings(loadLifePrefs('city')).time;
     });
     expect(live).toBe('live');
-    expect(fixed).toEqual([6, 8, 12, 15, 18, 22].map((hour) => hour * 60));
-    expect(TIME_MINUTES.afternoon).toBe(15 * 60);
+    expect(fixed).toEqual([360, 'sunrise', 480, 720, 900, 'sunset', 1080, 1320]);
+    // What only asks about when it is gets the hours in that order too.
+    const hours = TIME_CHOICES.slice(1).map(
+      (time) => TIME_MINUTES[time as keyof typeof TIME_MINUTES],
+    );
+    expect(hours).toEqual([...hours].sort((a, b) => a - b));
   });
 
   it('shows a month without remembering it, so that whoever comes back sees today', () => {
@@ -52,6 +56,16 @@ describe('life preferences', () => {
     saveLifePrefs('city', { ...DEFAULTS, month: 5 });
     expect(window.localStorage.getItem(KEY)).not.toContain('month');
     expect(loadLifePrefs('city').month).toBeUndefined();
+  });
+
+  it('remembers a sunrise or sunset, but not that it was just picked, and has no hour for it', () => {
+    for (const time of ['sunrise', 'sunset'] as const) {
+      saveLifePrefs('city', { ...DEFAULTS, time, picked: 3 });
+      expect(loadLifePrefs('city')).toEqual({ ...DEFAULTS, time });
+      expect(lifeSettings({ ...DEFAULTS, time, picked: 3 })).toMatchObject({ time, picked: 3 });
+    }
+    expect(lifeSettings({ ...DEFAULTS, time: 'night' }).time).toBe(22 * 60);
+    expect(lifeSettings(DEFAULTS).time).toBe('live');
   });
 
   it('moves a time of day saved as daylight to an hour', () => {

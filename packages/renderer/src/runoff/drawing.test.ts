@@ -70,6 +70,8 @@ const frameAt = (zoom: number, more: Partial<DrawingFrame> = {}) => {
     placement,
     theme: { uniforms: themeUniforms(themes.dark) } as ThemeResources,
     lighting: { u_lampShow: 0.5 },
+    layers: { region: [], tiles: [] },
+    fixtures: [],
     weather: { rain: 0.9, wind: null },
     species: { kinds: [] },
     daylight: 0.4,

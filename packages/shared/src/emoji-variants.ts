@@ -91,6 +91,8 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   chilly: '🥶 🧣 🌫️ 🥶🥶 🧥 🥶💨 ☕',
   raining: '🌧️ 💧 🌧️🌧️ ⛰️🌧️ ☔ 💦',
   flooding: '🌊 👀 😮 🌊🌊 👀🌊 🤔 🚣',
+  sunrise: '🌅 🌅😊 📸 🌅😍 🌄 🌅🧡',
+  sunset: '🌇 🌇😍 📸 🌇🧡 🌆 🌇📸',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -160,6 +162,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'chilly',
   ]),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
+  ...moving('sway', ['sunrise', 'sunset']),
   ...moving('drift', [
     'sleeping',
     'sleepy',
@@ -204,6 +207,8 @@ const BY_WEATHER: Record<NonNullable<NonNullable<Exchange['conditions']>['weathe
   heat: '🥵 ☀️ 💦 😓',
   clearing: '🌤️ 🌈 😄 🙌',
   'after-rain': '💦 💧 😌 ✨ 🌿',
+  sunrise: '🌅 😊 🌄 🧡',
+  sunset: '🌇 😍 🌆 🧡',
 };
 /** On the slopes of the mountain, by what its clouds do. */
 const BY_CLOUDS: Record<CloudsHere, string> = {

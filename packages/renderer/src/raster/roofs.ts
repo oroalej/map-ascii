@@ -3,8 +3,6 @@ export { RoofShape, foldRoofAngle } from '@atlas/shared';
 
 export type RoofVertex = { x: number; y: number };
 export type RoofSurface = [along: number, across: number, ridgeHalf: number, endScale: number];
-/** A roof's half width goes into the vertex buffer in steps of 1 / this m. */
-export const ROOF_REACH = 8;
 /** Precomputed once per roof, then written directly into the vertex buffer. */
 export type RoofSurfaceFrame = {
   cx: number;

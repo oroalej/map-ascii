@@ -50,10 +50,10 @@ import {
   packRoofSurface,
   RoofShape,
   partitionRoofTriangles,
-  ROOF_REACH,
   plannedRoofFrame,
   type RoofSurfaceFrame,
 } from './roofs';
+import { ROOF_REACH } from '../glyphs/roofs';
 import {
   cellClassName,
   classId,

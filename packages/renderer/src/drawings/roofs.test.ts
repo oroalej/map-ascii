@@ -19,7 +19,6 @@ import {
   ROOF_LOOKS,
   ROOF_STAMPS,
   slabPaints,
-  sunward,
   washingOut,
 } from './roofs';
 
@@ -222,17 +221,6 @@ it('takes the paints without a color for bare concrete, and leaves the rest tin'
     const share = slabs.filter(Boolean).length;
     expect(share).toBeGreaterThan(0);
     expect(share).toBeLessThan(ROOF_PAINT_COUNT / 2);
-  }
-});
-
-it('lights the roofs from the sun, and from the north-west without one', () => {
-  const [x, y] = sunward({ azimuth: 90, altitude: 30 });
-  expect(x).toBeCloseTo(1);
-  expect(y).toBeCloseTo(0);
-  for (const sun of [null, { azimuth: 90, altitude: -5 }]) {
-    const [left, up] = sunward(sun);
-    expect(left).toBeLessThan(0);
-    expect(up).toBeLessThan(0);
   }
 });
 

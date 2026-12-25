@@ -90,6 +90,7 @@ import * as FireworkSites from './fireworks-sites';
 import { fireworksPass } from './fireworks-pass';
 import { createConePackingScratch, LampState } from './life/lights';
 import { cityTime, atCityMinutes } from './life/clock';
+import { GOLDEN } from './life/golden';
 import type * as FolklorePassModule from './folklore-pass';
 import type { FolkloreQuad } from './folklore-pass';
 import { folklorePass } from './folklore-pass';
@@ -3463,6 +3464,64 @@ describe('live motion preference', () => {
     atlas.setYear(1950);
     for (let at = 1000; at <= 3000; at += 1000) draw(1000 * WETNESS.start + at);
     expect(weather()).not.toHaveProperty('storms');
+  });
+  it('plays a sunset for each time it is picked, in which only the sun moves, and opens at its end', async () => {
+    const step = vi.spyOn(LifeWorld.prototype, 'step');
+    const weather = () => step.mock.calls.at(-1)![5]!;
+    const suns = () => vi.mocked(glyphPass).mock.calls.map((call) => call[14]!.altitude);
+    const [from, to] = GOLDEN.sunset;
+    atlas.destroy();
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/tiles/test.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lat: 0, lng: 0, zoom: 19 },
+      year: 2026,
+      lifeWorker: false,
+      now: () => new Date('2026-12-24T12:00:00Z'),
+      life: { time: 'sunset', wind: 'calm' },
+    });
+    await vi.dynamicImportSettled();
+    draw(10);
+    expect(weather().sunAltitude).toBeCloseTo(to, 2);
+    const { minutes } = weather();
+    expect(minutes).toBeGreaterThan(17 * 60);
+    expect(minutes).toBeLessThan(18 * 60);
+
+    // The page hands over every setting, whichever of them changed.
+    atlas.setLife({ ...atlas.getLife(), picked: 1 });
+    let at = 20;
+    draw(at);
+    expect(weather().sunAltitude).toBeGreaterThan(from - 0.2);
+    vi.mocked(glyphPass).mockClear();
+    for (const end = at + 2000; at < end;) draw((at += 16));
+    const seen = suns();
+    expect(seen).toEqual([...seen].sort((a, b) => b - a));
+    // About ten times a second, and not in every frame.
+    expect(new Set(seen).size).toBeGreaterThan(15);
+    expect(new Set(seen).size).toBeLessThan(25);
+    expect(weather().minutes).toBe(minutes);
+    atlas.setLife({ ...atlas.getLife(), wind: 'breeze' });
+    draw((at += 16));
+    expect(weather().sunAltitude).toBeGreaterThan(seen.at(-1)! - 0.2);
+    expect(weather().sunAltitude).toBeLessThanOrEqual(seen.at(-1)!);
+
+    // It waits for whoever looks elsewhere for a while.
+    draw((at += 60_000));
+    expect(weather().sunAltitude).toBeGreaterThan(from - 1);
+    for (const end = at + GOLDEN.seconds * 1000; at < end;) draw((at += 250));
+    expect(weather().sunAltitude).toBeCloseTo(to, 2);
+    expect(weather().minutes).toBe(minutes);
+
+    atlas.setLife({ ...atlas.getLife(), picked: 2 });
+    draw((at += 250));
+    expect(weather().sunAltitude).toBeGreaterThan(from - 0.2);
+    // With less motion it is over at once, and does not begin again without.
+    atlas.setReducedMotion(true);
+    draw((at += 250));
+    atlas.setReducedMotion(false);
+    draw((at += 250));
+    draw((at += 250));
+    expect(suns().at(-1)).toBeCloseTo(to, 2);
   });
   it('compiles residential samplers only while a fireworks season is selected', async () => {
     atlas.destroy();

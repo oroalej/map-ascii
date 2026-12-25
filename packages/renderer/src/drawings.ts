@@ -14,6 +14,8 @@ import { drawFog } from './drawings/fog';
 import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
 import { drawDrips } from './drawings/drips';
+import { drawGold } from './drawings/gold';
+import { drawLeafShadows } from './drawings/leaf-shadows';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
 import { linkShade } from './drawings/shade';
 import { drawSteam } from './drawings/steam';
@@ -57,6 +59,7 @@ const GROUND: readonly Drawing[] = [
   drawFarStreets,
   (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,
+  drawLeafShadows,
   drawFurniture,
   drawDrips,
   drawLeaves,
@@ -66,13 +69,16 @@ const GROUND: readonly Drawing[] = [
  * All that stands where it is. The trees are over whoever moves, who is drawn after them and more
  * often (ascii.ts): they mark their characters in the stencil, and the rest keep off those.
  */
-export const drawGround: Drawing = (gl, programs, targets, frame) => {
+export const drawGround: Drawing = (gl, programs, targets, shown) => {
+  // What has set still says which side of a roof is the bright one (sunlight.ts `sunward`).
+  const frame = { ...shown, sun: shown.sunAt ?? shown.sun };
   for (const draw of GROUND) draw(gl, programs, targets, frame);
   gl.enable(gl.STENCIL_TEST);
   gl.stencilFunc(gl.ALWAYS, Marked.trees, Marked.trees);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
+  drawGold(gl, programs, targets, frame);
   drawBlackout(gl, programs, targets, frame);
 };
 
