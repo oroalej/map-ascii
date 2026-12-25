@@ -14,6 +14,9 @@ import { mixed } from './looks';
 import type { Pen } from './pen';
 import { mark } from './stamp';
 
+/** How high up smoke and steam begin, m, and how much higher they get. */
+const HIGH = { stack: 4, fire: 1, pipe: 0.4, goods: 1, rises: 1.5 } as const;
+
 /** Smoke, from fresh to thin: it swells as it goes, a thick puff up close to as much as a car is wide. */
 const SMOKE: readonly Art[] = [
   [['o', 'p']],
@@ -105,7 +108,10 @@ export function smoke(
   pen.body = pen.standing = pen.followed = false;
   pen.glides = pen.gliding && GLIDES.vehicles;
   pen.anchor = undefined;
+  // It rises.
+  pen.base = (train ? HIGH.stack : thick ? HIGH.fire : HIGH.pipe) + HIGH.rises * age;
   add(pen, `${name}${stage}`, () => artStamp(puff[stage]!), x, y, paint, paint, paint);
+  pen.base = 0;
 }
 
 /** The smoke a locomotive leaves over its train: it stays where that was, but for what the wind does. */
@@ -171,6 +177,7 @@ export function steam(pen: Pen, agent: VisibleAgent, x: number, y: number) {
   const [right, ahead] = [reach(rx, ry), stand?.ready && prop !== 'basket' ? reach(fx, fy) : 0];
   const wisps = STEAM.wisps[+!!stand?.ready]!;
   const before = pen.flags;
+  pen.base = HIGH.goods;
   for (const side of prop === 'basket' ? [1] : [-1, 1])
     for (let i = 0; i < wisps; i++) {
       const turn = pen.time / STEAM.life + ownOf(idOf(agent), 41 + side) + i / wisps;
@@ -186,5 +193,6 @@ export function steam(pen: Pen, agent: VisibleAgent, x: number, y: number) {
         mixed(...STEAM.colors, age),
       );
     }
+  pen.base = 0;
   pen.flags = before;
 }

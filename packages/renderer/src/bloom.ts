@@ -16,6 +16,7 @@ import { ARC_LIGHT, BEACON_LIGHT, FIRE_LIGHT } from './power/mark';
 import { float } from './shaders/float';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { lampGlsl } from './shaders/glyph';
+import { shopPoolGlsl } from './shaders/drawings/lamplight';
 import { cellHashGlsl } from './shaders/hash';
 import { optionalProgram } from './optional-programs';
 import type { ProgramInfo } from './program-info';
@@ -87,7 +88,7 @@ out vec4 o_color;
 
 ${cellHashGlsl}
 ${lampGlsl}
-
+${shopPoolGlsl}
 void main() {
   ivec2 cell = ivec2(int(gl_FragCoord.x), u_rows - 1 - int(gl_FragCoord.y));
   vec4 light = texelFetch(u_light, cell, 0);
@@ -99,7 +100,7 @@ void main() {
   float on = lampOn(g, clock, vec2(cell) + 0.5) * switchedOn(g) * u_lampShow;
   if (on <= 0.0) return;
   vec3 color = state == ${LampState.flood} ? vec3(1.0, 0.9, 0.7)
-    : state == ${LampState.shop} ? vec3(1.0, 0.74, 0.42)
+    : state == ${LampState.shop} ? shopPool(g)
     : g == ${lightByte(LampState.beam, FLASH_BEAM.seed)} ? vec3(${FLASH_COLOR.road.map(float).join(', ')})
     : g == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')})
     : g == ${lightByte(LampState.beam, FIRE_LIGHT.seed)} ? vec3(${FIRE_LIGHT.color.join(', ')})

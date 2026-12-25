@@ -172,6 +172,9 @@ export class River {
   readonly heaves = (at: LngLat): Heave | undefined => this.trails.heaveAt(at, this.apart);
   private readonly apart = (speed: number) => crestsApart(speed, this.tall);
 
+  /** `DrawingFrame.afloat` */
+  readonly afloat = (at: LngLat) => ({ high: this.currents.risen(at), heave: this.heaves(at) });
+
   /** `WildScene.current` */
   get current(): (at: LngLat) => number {
     return this.currents.at;

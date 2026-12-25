@@ -48,7 +48,7 @@ import { drawLife } from './draw-life';
 import { stepFestive } from './events';
 import { drawLights, lampShow, tellHomes } from './lights';
 import { currentOutage, signalShifts, stepPower } from './mains';
-import { mapSettled } from './modules';
+import { mapSettled, standOf } from './modules';
 import { chooseTier } from './pace';
 import { agentsShown, posed, scheduleHost } from './people';
 import { beginMorph, cellDev, prebuildGlyphs, resize, stepShaders } from './picture';
@@ -63,7 +63,7 @@ import { updateSun } from './sun';
 import { inPast, sceneNow, showEra } from './timeline';
 import { advanceFlight, advanceRide } from './travel';
 import { cssSize, view, viewBounds, viewTiles } from './view';
-import { stepSky, weatherNow, worldWind } from './weather';
+import { stepSky, storming, weatherNow, worldWind } from './weather';
 import { flowWater, watered } from './wild';
 import { advanceNature, species } from './year';
 
@@ -96,6 +96,7 @@ const drawnNow = (
     source,
   } = atlas;
   const { lighting, shadows } = picture.still!;
+  const tilt = tiltOf(atlas.tilt, v);
   return (
     modules.drawings &&
     cells.placement &&
@@ -154,7 +155,9 @@ const drawnNow = (
         : told || atlas.weather.shower
           ? false
           : undefined,
+      storms: storming(atlas),
       fire: fire.shining,
+      fieldFires: wild.fields?.fires,
       screens: atlas.screens.all?.lit,
       unpowered: atlas.mains.isDark,
       theme: picture.themeRes,
@@ -188,7 +191,9 @@ const drawnNow = (
       species: species(atlas),
       quarters: source.quarters,
       past: inPast(atlas),
-      tilt: tiltOf(atlas.tilt, v),
+      tilt,
+      stand: tilt && standOf(atlas),
+      afloat: tilt && wild.water?.afloat,
       facades: options.facades,
       indexOf: source.indexOf.bind(source),
       time: atlas.reducedMotion ? 0 : time,

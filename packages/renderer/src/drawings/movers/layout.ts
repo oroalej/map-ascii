@@ -12,6 +12,7 @@ import type { VisibleAgent } from '../../life/simulate';
 import type { DrawingFrame } from '../frame';
 import { GLIDES } from '../glide';
 import { layTrails } from '../spray';
+import type { Stand } from '../stand';
 import { stepAside } from './aside';
 import { held, pxOf } from './facing';
 import { LAID, LAMPED } from './figures';
@@ -46,19 +47,21 @@ export function layOut(
   frame: DrawingFrame,
   gliding: boolean,
   poles: boolean,
+  stand?: Stand,
 ) {
   const { slots, box, puffs = [] } = frame;
   // The tail of the sheet is for what a frame can still add; then it starts over.
   let fresh = FRESH;
   if (sheet.next.y > HEIGHT * 0.75) {
     sheet.slots.clear();
+    sheet.raised.clear();
     sheet.next = { x: 0, y: 0, tallest: 0 };
     fresh = Infinity;
   }
   startOver();
   const parasols = parasolsOn(targets);
   parasols.clear();
-  const pen = new Pen(gl, sheet, frame, gliding, poles, parasols, fresh);
+  const pen = new Pen(gl, sheet, frame, gliding, poles, parasols, fresh, stand);
   const { time, wide, size, metersPerPx, lng0, lat0, origin, east, south } = pen;
   clearTaken(slots);
   forget();
@@ -87,7 +90,8 @@ export function layOut(
     .filter((agent) => isPut(agent) && wide <= TINY.parked)
     .sort((a, b) => +!!b.beacon - +!!a.beacon || (a.inspectionId ?? 0) - (b.inspectionId ?? 0))
     .forEach((agent) => layOne(pen, agent));
-  again(count, slots);
+  // Those who stand up are all painted once more anyway (draw.ts).
+  if (!stand) again(count, slots);
   for (const agent of frame.agents)
     if (
       !isPut(agent) &&
