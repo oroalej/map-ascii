@@ -20,11 +20,18 @@ export type Done = {
   out?: { at: LngLat; from: number; own: number; gale: boolean } | undefined;
   boat?: { hull: string; from: number; own: number } | undefined;
 };
+/** How near the barge nobody speaks up by themselves where it stands up, m. */
+const BESIDE = 13;
+const metersOf = (a: LngLat, b: LngLat) =>
+  Math.hypot((a[0] - b[0]) * Math.cos((b[1] * Math.PI) / 180), a[1] - b[1]) * 111_320;
 const shows = (since: number) => since >= 0 && since < SHOWS;
+
+/** So high up is what is said on the barge, m: over its canopy (festive/stand/pagoda.ts). */
+const OVER = 8.8;
 
 /** What is said on a boat of its kind: the crews who tow call out, and others pray or wave. */
 function saidOn({ of, n, at }: Hull, id: string, turn: number): FestiveBubble {
-  if (of === 'barge') return { id, at, topic: 'fluvial', turn };
+  if (of === 'barge') return { id, at, topic: 'fluvial', turn, high: OVER };
   if (of === 'towing') return { id, at, topic: 'paddlers', turn };
   return { id, at, mood: MOODS[(n + turn) % MOODS.length]! };
 }
@@ -35,7 +42,7 @@ function nearest(hulls: readonly Hull[], [lng, lat]: LngLat) {
 }
 
 export function voicesOf(
-  { time, bounds: [west, south, east, north] }: FestiveFrame,
+  { time, bounds: [west, south, east, north], stands }: FestiveFrame,
   hulls: readonly Hull[],
   { candle, cheer, boat, out: gone }: Done,
 ): FestiveBubble[] {
@@ -43,11 +50,12 @@ export function voicesOf(
   if (candle && shows(time - candle.from)) {
     const { at, own } = candle;
     const id = `candle-${own}`;
+    const lies = { id, at, high: 0 };
     // Most say a word with it, and some only pray.
-    out.push(own % 3 === 0 ? { id, at, mood: 'pray' } : { id, at, topic: 'river-candle', turn: own - 1 }); // prettier-ignore
+    out.push(own % 3 === 0 ? { ...lies, mood: 'pray' } : { ...lies, topic: 'river-candle', turn: own - 1 }); // prettier-ignore
   }
   // The wind has blown it out, or the rain.
-  if (gone && shows(time - gone.from)) out.push({ id: `out-${gone.own}`, at: gone.at, mood: gone.gale ? 'windy' : 'rained' }); // prettier-ignore
+  if (gone && shows(time - gone.from)) out.push({ id: `out-${gone.own}`, at: gone.at, high: 0, mood: gone.gale ? 'windy' : 'rained' }); // prettier-ignore
   if (boat && shows(time - boat.from)) {
     const hull = hulls.find(({ name }) => name === boat.hull);
     if (hull) out.push(saidOn(hull, `boat-${boat.own}`, boat.own));
@@ -74,8 +82,11 @@ export function voicesOf(
   if (time - turn * EVERY >= SHOWS) return out;
   let first: Hull | undefined;
   let least = Infinity;
+  const barge = stands && hulls.find(({ of }) => of === 'barge');
   for (const hull of hulls) {
     const [lng, lat] = hull.at;
+    // Where the barge stands up a bubble right beside it would be in front of the images.
+    if (barge && metersOf(hull.at, barge.at) < BESIDE) continue;
     if (lng < west || lng > east || lat < south || lat > north) continue;
     const drawn = sample(hashString(hull.name), turn, 43);
     if (drawn >= least) continue;

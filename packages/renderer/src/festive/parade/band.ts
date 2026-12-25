@@ -16,16 +16,16 @@ const HAIR: Ink = 0xc98a54;
 /** A fanfare: how often its notes run through the ranks, s and m/s, and how long it lasts, s. */
 export const FANFARE = { every: 1, runs: 26, lasts: 4.6 } as const;
 /** When the majorettes throw their batons in it, s, and how long those are in the air. */
-const THROWS = [0.25, 2.3] as const,
+export const THROWS = [0.25, 2.3] as const,
   FLIGHT = 1.7;
 
-type Plays = 'slide' | 'horn' | 'snare' | 'drum';
+export type Plays = 'slide' | 'horn' | 'snare' | 'drum';
 /** The melody goes ahead and the drums go last. */
-const playsOf = (rank: number, ranks: number): Plays =>
+export const playsOf = (rank: number, ranks: number): Plays =>
   rank === ranks - 1 ? 'drum' : rank === ranks - 2 ? 'snare' : rank & 1 ? 'horn' : 'slide';
 
 /** How bright the notes that run through a band are `d` m behind its front, 0-1. */
-function noteAt(d: number, age: number | undefined) {
+export function noteAt(d: number, age: number | undefined) {
   if (age === undefined || age > FANFARE.lasts) return 0;
   const wave = Math.floor(age / FANFARE.every);
   let most = 0;
@@ -48,6 +48,11 @@ export function band(
   const { stage } = track;
   const { bandLead, bandRank } = PROCESSION.street;
   const { cover, gale } = weather;
+  const { stand } = stage;
+  if (stand) {
+    if (age !== undefined && age < FANFARE.lasts) sounds(track, front, part.length, age);
+    return stand.band(stand.relief, track, part, front, age, weather);
+  }
   const young = gale > 0 && isYoung(part.index, track.layout.bands);
   const [color, cap] = colorsOf(part.index);
   // Clear capes, through which their school's color shows.
@@ -73,7 +78,7 @@ export function band(
       const middle = each < 3 ? k % each === 0 : k % each === 1;
       const file = Math.floor(k / each);
       let dot: readonly [string, Ink] | undefined;
-      if (r === lead) dot = middle ? instrument(plays, file, k / count, step, stage.beat(9), note, cover) : undefined; // prettier-ignore
+      if (r === lead) dot = middle ? instrumentOf(plays, file, k / count, step, stage.beat(9), note, cover) : undefined; // prettier-ignore
       else if (r === lead + 1) dot = middle ? ['@', cap] : ['#', coat];
       else if (r === lead + 2)
         dot = upright
@@ -90,7 +95,7 @@ export function band(
 }
 
 /** What one of them holds before them: brass, a snare drum, or the big drum and the cymbals. */
-function instrument(
+export function instrumentOf(
   plays: Plays,
   file: number,
   share: number,

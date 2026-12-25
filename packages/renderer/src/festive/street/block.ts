@@ -45,6 +45,20 @@ export function block(
       const n = (at >> 1) * 61 + row * 7;
       const head = !(at & 1);
       const own = stage.dice(n, 71);
+      const { stand } = stage;
+      if (stand) {
+        // Every other one of them, in full: a row of heads over the shoulders of the row before.
+        if (at & 3) continue;
+        const { relief } = stand;
+        const faces = relief.stand(col, row).faces(place.cos, place.sin) > 0.3;
+        const cap = caps[Math.floor(own * 53) % caps.length]!;
+        const coat = coats[Math.floor(own * 97) % coats.length]!;
+        const head = stand.figure(relief, { coat, hair: cap, face: faces ? stand.SKIN : undefined, hat: ['_', cap], on: On.land }); // prettier-ignore
+        // What they hold is before them: seen from behind only a little of it shows.
+        if (holds && (at >> 2) % 5 < 5 * holds.share + 1)
+          relief.put(head.across - head.x + (head.x ? 0 : 1), head.down - head.y + (head.x ? 1 : 0), 1.45, holds.glyphs[(at >> 2) % holds.glyphs.length]!, holds.ink, On.land); // prettier-ignore
+        continue;
+      }
       if (holds && !head && own < holds.share) {
         const { glyphs, ink } = holds;
         const glyph = glyphs[Math.floor(own * 991 + (stage.dice(n, beat) < 0.3 ? 1 : 0)) % glyphs.length]!; // prettier-ignore

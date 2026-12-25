@@ -6,7 +6,7 @@
 import type { StreetRoute } from '@atlas/shared';
 import { formationLayout } from '../life/formation-layout';
 import { PROCESSION } from '../life/procession';
-import { band, FANFARE } from './parade/band';
+import { band, FANFARE, FLIGHT } from './parade/band';
 import { banner, DIP, guard } from './parade/flags';
 import { EYES, LEADER, officers, platoon, SALUTE } from './parade/ranks';
 import { confetti, isOver, lane, stand, type Burst, type Cheer } from './parade/street';
@@ -14,10 +14,13 @@ import { Talk } from './parade/talk';
 import { lineOf, tracker } from './parade/track';
 import { nearest, placeOn, viewOn } from './parade/where';
 import { isYoung } from './parade/schools';
+import { BATONS, whistleOf } from './parade/whistle';
+import type { FestiveBubble } from './bubbles';
 import type { FestiveFrame, FestiveSound, Festivity } from './types';
 import type { WeatherSeen } from './weather';
 
-export type ParadeSound = 'parade-cadence' | 'parade-flags' | 'parade-whistle' | 'parade-eyes';
+export type ParadeSound =
+  'parade-cadence' | 'parade-flags' | 'parade-whistle' | 'parade-batons' | 'parade-eyes';
 /** A band strikes up, a contingent salutes, the flags dip, the crowd cheers. */
 export type ParadeTap = 'parade-fanfare' | 'parade-salute' | 'parade-colors' | 'parade-cheer';
 export type ParadeSeen =
@@ -27,17 +30,19 @@ export type ParadeSeen =
 const FROM_ZOOM = 14.5;
 /** How far beside the road a click still means those who watch, m. */
 const CROWD = 9;
-/** A drum major whistles about this often, s, and so many of them, the nearest, are heard. */
-const WHISTLES = 23,
-  WHISTLERS = 3;
+/** So many drum majors, the nearest, are heard as they whistle. */
+const WHISTLERS = 3;
 
 type Part = 'band' | 'contingent' | 'colors';
 
-/** How long the call at the stand shows, s. */
-const CALLS = 3.4;
+/** How long the call at the stand shows, s, and what is felt as the batons are caught. */
+const CALLS = 3.4,
+  CATCHES = 3;
 /** Whether a contingent has gone home by now, from a storm. */
 const left = ({ event, weather }: FestiveFrame, index: number) =>
   weather.gale > 0.5 && isYoung(index, formationLayout(event!.route as StreetRoute).bands);
+/** Whether the majorettes throw their batons at each whistle: only where one sees how high (festive/stand). */
+const throwsThem = ({ stands, weather }: FestiveFrame) => stands && weather.cover < 0.5;
 /** The contingent whose officers came last to the stand, where they call "eyes right" by themselves. */
 function atStand({
   route,
@@ -59,6 +64,26 @@ function atStand({
   return { id: last.index, s: front - last.back - 4.4, age: past(last) / speed };
 }
 
+/** Somebody at the rope is glad that the majorettes of a band have caught their batons, `far` m from `middle` at most. */
+function caught(
+  frame: FestiveFrame,
+  route: StreetRoute,
+  front: number,
+  middle: number,
+  far: number,
+): FestiveBubble[] | undefined {
+  for (const { back, index } of formationLayout(route).bands) {
+    const s = front - back - 1.6;
+    const { nth, age } = whistleOf(frame.time, index);
+    const since = age - BATONS - FLIGHT;
+    if (since < 0 || since > CATCHES || Math.abs(s - middle) > far || left(frame, index)) continue;
+    const at = placeOn(route, s + 5, nearest(route, placeOn(route, s)).half + 2);
+    const says = nth & 1 ? { mood: 'thumbs' as const } : { topic: 'parade' as const, turn: nth };
+    return [{ id: `parade/caught/${index}/${nth}`, at, own: true, ...says }];
+  }
+  return undefined;
+}
+
 export function parade(): Festivity {
   const trackOf = tracker();
   let answers = new Map<string, number>();
@@ -75,6 +100,7 @@ export function parade(): Festivity {
   };
 
   return {
+    stands: true,
     on: (frame) => !!of(frame) && frame.zoom >= FROM_ZOOM,
     // But for what drives along with them.
     draws: ({ eventGround, vehicle }, frame) => !vehicle && eventGround === of(frame)?.route.id,
@@ -195,9 +221,12 @@ export function parade(): Festivity {
       const drummed = here.find(({ simulated }) => !simulated);
       if (drummed) add('parade-cadence', drummed.back + drummed.length, { level });
       for (const { back, index } of here.slice(0, WHISTLERS)) {
-        const turn = frame.time / WHISTLES + index * 0.37;
-        const id = Math.floor(turn) * 128 + index;
-        add('parade-whistle', back + 9.6, { id, age: (turn % 1) * WHISTLES, level });
+        const { nth, age } = whistleOf(frame.time, index);
+        const id = nth * 128 + index;
+        add('parade-whistle', back + 9.6, { id, age, level });
+        // A roll of the drums while the batons are in the air.
+        if (throwsThem(frame) && age >= BATONS)
+          add('parade-batons', back + 1.6, { id, age: age - BATONS, level });
       }
       const calls = atStand(event);
       const saluting = calls && !left(frame, calls.id) ? calls : undefined;
@@ -213,11 +242,14 @@ export function parade(): Festivity {
       const { route, progress } = event;
       const { head, tail } = formationLayout(route);
       const front = head(progress);
-      const out = talk.bubbles(frame, route, front, front - tail);
+      const { reach, s: middle } = viewOn(route, frame.bounds);
+      let out = talk.bubbles(frame, route, front, front - tail);
+      // Whoever answers the visitor has the word first.
+      if (throwsThem(frame) && out.every(({ own }) => own))
+        out = caught(frame, route, front, middle, 0.8 * reach) ?? out;
       const saluting = atStand(event);
       if (!saluting || saluting.age > CALLS || left(frame, saluting.id)) return out;
       const { id, s } = saluting;
-      const { reach, s: middle } = viewOn(route, frame.bounds);
       if (Math.abs(s - middle) > reach) return out;
       return [
         { id: `parade/stand/${id}`, at: placeOn(route, s), topic: 'salute', turn: id },

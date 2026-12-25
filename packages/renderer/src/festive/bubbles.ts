@@ -13,13 +13,17 @@ export type FestiveBubble = {
   first?: boolean;
   /** Nobody asked them: they speak up by themselves, and in the rain now and then of that (weather.ts). */
   own?: boolean;
+  /** How high up whoever it is over reaches on a map that leans, m, if not as high as anybody. */
+  high?: number;
 } & ({ topic: BubbleTopic; turn: number } | { mood: EmojiMood });
 
 /** The same, as it goes to the app: over a place, with a line's `exchangeId` or a mood. */
-export type ToldBubble = { id: string; at: LngLat } & (
+export type ToldBubble = { id: string; at: LngLat; high?: number | undefined } & (
   { exchangeId: string } | { mood: EmojiMood }
 );
 
+/** How high up a bubble is over somebody who stands, m. */
+const HEAD = 1.8;
 /** More at once would hide the picture. */
 export const BUBBLES = 5;
 
@@ -35,21 +39,26 @@ export function linesByTopic(choices: readonly DialogueChoice[] | undefined) {
   return out;
 }
 
-/** What shows of them: on the screen, and not too many. A topic the pack has no line on is silent. */
+/**
+ * What shows of them: on the screen, and not too many. A topic the pack has no line on is silent.
+ * `stands`: they stand up in the picture, so each is told with how high.
+ */
 export function tellBubbles(
   bubbles: readonly FestiveBubble[],
   lines: ReturnType<typeof linesByTopic>,
   [west, south, east, north]: readonly [number, number, number, number],
+  stands = false,
 ): ToldBubble[] {
   const out: ToldBubble[] = [];
   const first = bubbles.filter((bubble) => bubble.first);
   for (const bubble of first.length ? first : bubbles) {
     const { id, at } = bubble;
     if (at[0] < west || at[0] > east || at[1] < south || at[1] > north) continue;
-    if ('mood' in bubble) out.push({ id, at, mood: bubble.mood });
+    const over = stands ? { id, at, high: bubble.high ?? HEAD } : { id, at };
+    if ('mood' in bubble) out.push({ ...over, mood: bubble.mood });
     else {
       const said = lines.get(bubble.topic);
-      if (said) out.push({ id, at, exchangeId: said[Math.abs(bubble.turn) % said.length]! });
+      if (said) out.push({ ...over, exchangeId: said[Math.abs(bubble.turn) % said.length]! });
     }
     if (out.length === BUBBLES) break;
   }

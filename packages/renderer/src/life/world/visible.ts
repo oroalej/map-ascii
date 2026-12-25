@@ -27,7 +27,7 @@ import { dismissalLife } from '../dismissal';
 import { emergencyParked, sirenBeacon } from '../emergency';
 import { EMOJI } from '../emoji';
 import { eventActor, identifyEventActor } from '../event-actors';
-import { assignEventCues, eventCheers } from '../event-cues';
+import { assignEventCues, eventCheers, hushNearImages } from '../event-cues';
 import { PUFF, PUFF_STRIDE } from '../exhaust';
 import { feedCrumbs } from '../feed';
 import { workAnimal } from '../field-life';
@@ -854,6 +854,7 @@ export function visible(
     world.repair.show(result, zoom, bounds, maxAgents);
     world.branches.show(result, zoom, bounds, maxAgents);
     world.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
+    hushNearImages(result, staged);
     const admitted = inspection?.finish(result) ?? result;
     diagnostics?.admitted(admitted);
     tapOwners?.finish(admitted);
@@ -902,6 +903,7 @@ export function visible(
   world.repair.show(result, zoom, bounds, maxAgents);
   world.branches.show(result, zoom, bounds, maxAgents);
   world.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
+  hushNearImages(result, staged);
   const admitted = inspection?.finish(result, true) ?? result;
   diagnostics?.admitted(admitted);
   tapOwners?.finish(admitted);

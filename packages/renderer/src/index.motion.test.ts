@@ -529,6 +529,9 @@ describe('live motion preference', () => {
   });
 
   it('turns the tide at once with reduced motion, too', async () => {
+    // The moon's own tide runs down at this hour. At others the visitor may turn one that is about to.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-10T00:00:00Z') });
+    onTestFinished(() => void vi.useRealTimers());
     atlas.destroy();
     const [river, at] = [{ name: { en: 'River' }, view: { lat: 0, lng: 0, zoom: 18 } }, [0, 0]];
     const tide = { lag: 0, reach: { at, full: 1000, none: 2000 }, river, source: 'test' };

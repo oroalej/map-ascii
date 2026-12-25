@@ -145,6 +145,11 @@ export class PeddlerCaller {
       break;
     }
   }
+  /** What they call now, if anything, answers the visitor. */
+  asked(owner: PeddlerOwner) {
+    const { cue } = this.state(owner);
+    if (cue) cue.asked = true;
+  }
   cue(owner: PeddlerOwner, zoom?: number) {
     return zoom === undefined || zoom >= SPEECH_ZOOM ? this.state(owner).cue : undefined;
   }

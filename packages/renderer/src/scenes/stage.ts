@@ -6,6 +6,7 @@
  * so a scene can be tested, and looked at, without one.
  */
 import type { HistoryPosition } from '@atlas/shared';
+import type { FestiveStand } from '../festive/stand';
 import { SIZES } from '../characters';
 import { artStamp, Role, type Art, type Stamp } from '../drawings/stamps';
 import { sample } from '../life/exhaust';
@@ -31,6 +32,8 @@ export const On = {
   over: 8,
   /** It gives its own light, so night doesn't dim it. */
   lit: 16,
+  /** It stands up on a map that leans (festive/stand/relief.ts): its ground is that under its heart. */
+  stands: 32,
 } as const;
 
 /** Each character's number in the atlas plus one, by its code. */
@@ -169,6 +172,8 @@ export class Stage {
   light = new Uint8ClampedArray(0);
   /** What acts are on now draws in the air, over the crowns of trees. */
   aloft = false;
+  /** What stands up on it, while the map leans and is near enough (festive.ts). */
+  stand: FestiveStand | undefined;
   private heart: readonly [col: number, row: number] | undefined;
   private view: StageView | undefined;
   private readonly stamps = new Map<string, Stamp>();

@@ -18,14 +18,17 @@ const MEN = 0.72,
   EAVES = 0.49,
   UPPER = 0.38,
   ROOF = 0.22;
-/** Corners a little round, so it looks the same whichever way it heads. */
-const SQUARE = 3;
-const SHIRTS: readonly Ink[] = [0xffd21f, 0xffe04a, 0xffd21f, 0xfff6dc];
+/**
+ * How far out a place is that is such shares of its half length and half width out, 1 at its edge. Its
+ * corners are a little round, so it looks the same whichever way it heads.
+ */
+export const outOf = (a: number, b: number) => Math.cbrt(Math.abs(a * a * a) + Math.abs(b * b * b));
+export const SHIRTS: readonly Ink[] = [0xffd21f, 0xffe04a, 0xffd21f, 0xfff6dc];
 /** Yellow raincoats over yellow shirts: in the rain too it is a ring of gold from afar. */
-const COATS: readonly Ink[] = [0xf0d460, 0xffe04a, 0xf6e6a0, 0xcfe2ee];
-const GARLAND: readonly Ink[] = [0xff6fa8, 0xffffff, 0xffd84a, 0x8cc8ff, 0xff7a50, 0xc89cff];
+export const COATS: readonly Ink[] = [0xf0d460, 0xffe04a, 0xf6e6a0, 0xcfe2ee];
+export const GARLAND: readonly Ink[] = [0xff6fa8, 0xffffff, 0xffd84a, 0x8cc8ff, 0xff7a50, 0xc89cff];
 /** So many bulbs round its eaves. */
-const BULBS = 24;
+export const BULBS = 24;
 
 export type Shown = {
   /** How much of what shines is lit, 0-1, and which way the wind takes its flags. */
@@ -70,13 +73,15 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
   const runs = stage.beat(2.4);
   const { weather } = shown;
   const umbrellas = up ? 0 : umbrellasOf(0.16, weather);
+  // On a map that leans it towers over the water it takes up (festive/stand/pagoda.ts).
+  const towers = !plain && !!stage.stand;
   for (let row = middle - down; row <= middle + down; row++)
     for (let col = mid - across; col <= mid + across; col++) {
       const [dx, dy] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
       const [u, v] = [dx * cos + dy * sin, dy * cos - dx * sin];
-      const [a, b] = [Math.abs(u) / (length / 2), Math.abs(v) / (width / 2)];
-      const out = (a ** SQUARE + b ** SQUARE) ** (1 / SQUARE);
+      const out = outOf((2 * u) / length, (2 * v) / width);
       const [c, r] = [col - mid, row - middle];
+      if (towers && out <= 1) continue;
       if (out > 1) {
         if (out > 1 + margin / (width / 2)) continue;
         if (high) stage.set(col, row, '=', mix(WARM, GOLD, glim), floating(stage));
@@ -112,6 +117,7 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
       } else if (out > ROOF) stage.set(col, row, '#', mix(WHITE, WARM, 0.12 * glim), AFLOAT);
       else stage.set(col, row, '%', mix(0xffb014, FLAME, flare), AFLOAT);
     }
+  if (towers) return stage.stand!.pagoda(stage.stand!.relief, pose, shown, flare, up);
   if (!plain && weather.cover > 0.05)
     covered(stage, pose, mid, middle, across, down, weather, glim);
   // Both images on top: hers under a crown, and his in a frame.
@@ -167,8 +173,7 @@ function covered(
     for (let col = mid - across; col <= mid + across; col++) {
       const [dx, dy] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
       const [u, v] = [dx * cos + dy * sin, dy * cos - dx * sin];
-      const [a, b] = [Math.abs(u) / (BARGE.length / 2), Math.abs(v) / (BARGE.width / 2)];
-      const out = (a ** SQUARE + b ** SQUARE) ** (1 / SQUARE);
+      const out = outOf((2 * u) / BARGE.length, (2 * v) / BARGE.width);
       if (out > edge) continue;
       const fold = Math.sin((u + v * 0.8) * 1.3 - time * (0.8 + 2.6 * gale));
       if (out > edge - thick) stage.set(col, row, Math.abs(dy) * wide > Math.abs(dx) * tall ? '=' : '|', mix(SHEET, WHITE, 0.3 + 0.3 * fold), AFLOAT); // prettier-ignore

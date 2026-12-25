@@ -12,7 +12,7 @@ import type { Track } from './track';
 const WHITE: Ink = 0xffffff,
   ROPE: Ink = 0x7a6c48;
 /** The small flags the spectators have with them, and the paper that is thrown. */
-const FLAGS: readonly Ink[] = [0xff4a3e, 0xffffff, 0x5a8cff, 0xffd23f];
+export const FLAGS: readonly Ink[] = [0xff4a3e, 0xffffff, 0x5a8cff, 0xffd23f];
 const PAPER: readonly Ink[] = [0xff5f8a, 0xffe05a, 0x6fd0ff, 0x8cf08a, 0xffffff];
 /** How many of those at the rope have a flag. */
 const WAVERS = 0.3;
@@ -85,7 +85,14 @@ export function lane(
       const flaps = stage.beat(up || gale > 0.5 ? 6 : 2.4, stage.dice(own, 14)) & 1;
       // Wet ones hang from their sticks, but for a storm.
       const hangs = up <= 0.3 && cover * (1 - gale) > 0.5;
-      track.put(i, beside, hangs ? '|' : up > 0.3 ? (flaps ? '*' : '#') : flaps ? '/' : '\\', mix(ink, WHITE, 0.6 * up)); // prettier-ignore
+      const [glyph, color] = [hangs ? '|' : up > 0.3 ? (flaps ? '*' : '#') : flaps ? '/' : '\\', mix(ink, WHITE, 0.6 * up)]; // prettier-ignore
+      if (stage.stand) {
+        // Held up over the rope, and over their heads as they cheer.
+        track.put(i, beside, track.upright[i] ? '|' : '-', ROPE);
+        stage.stand.relief.stand(...track.cell(i, beside)).dot(up > 0.3 ? 2.4 : 1.8, glyph, color, On.land); // prettier-ignore
+        continue;
+      }
+      track.put(i, beside, glyph, color);
       // With all their might they reach out over the rope.
       if (up > 0.45 && stage.dice(own, 15) < 0.7) track.put(i, beside + (beside < from ? 1 : -1), flaps ? "'" : '^', ink); // prettier-ignore
     }
@@ -128,14 +135,15 @@ export function confetti(track: Track, bursts: readonly Burst[], wind: WindNow) 
 
 /** How long the colors at the head of a parade take up, with the large flag, m. */
 const COLORS = 40;
-const CANOPY: readonly Ink[] = [0xf6f8ff, 0xe04038, 0xf6f8ff, 0x3f6be8];
+export const CANOPY: readonly Ink[] = [0xf6f8ff, 0xe04038, 0xf6f8ff, 0x3f6be8];
 /** Suits, uniforms and dresses of those who are asked to sit there. */
-const GUESTS: readonly Ink[] = [0xffffff, 0xf0d8a8, 0x9fc0ff, 0xd6e89a, 0xffb0c8];
+export const GUESTS: readonly Ink[] = [0xffffff, 0xf0d8a8, 0x9fc0ff, 0xd6e89a, 0xffb0c8];
 /** The stand: striped cloth over rows of chairs. Whoever sits in front stands up as the colors and officers pass. */
 export function stand(track: Track, head: number, { cover, gale }: FestiveWeather = DRY) {
   const { stage, layout } = track;
   const place = layout.stand;
   if (!place) return false;
+  const up = stage.stand;
   let seen = false;
   const ripples = gale > 0.5 ? 3.6 : 1.1;
   const salutes =
@@ -155,6 +163,10 @@ export function stand(track: Track, head: number, { cover, gale }: FestiveWeathe
     for (let k = 0; k < count; k++) {
       const row = facesFirst ? k : count - 1 - k;
       const put = (glyph: string, ink: Ink) => track.put(i, from + k, glyph, ink);
+      if (up) {
+        up.tribune(up.relief, track.cell(i, from + k), { row, n, end, count, salutes, upright: track.upright[i]! }); // prettier-ignore
+        continue;
+      }
       // In the rain its roof is let down over those in front as well, who look out from under it.
       const roofed = row === 1 && count > 2 && stage.dice(n >> 2, 23) < cover;
       if (roofed && !(salutes && n % 3 === 0)) {

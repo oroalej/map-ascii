@@ -21,6 +21,7 @@ import type * as TouchModule from '../touch';
 import { reportTouchMoods } from './bubbles';
 import { labelOver } from './cells';
 import { sharedTime } from './day';
+import type { FestiveClick } from '../festive/types';
 import { tapFestive } from './events';
 import { dropHold } from './holds';
 import { isDark, lampAnswers, lampAt, reportOutage, signalAt } from './mains';
@@ -172,6 +173,8 @@ const tapGround = (
   lamp: LampFixture | undefined,
   light: ReturnType<typeof signalAt>,
   seen?: Seen,
+  /** The same for what stands up at an event (festive/types.ts). */
+  inView?: FestiveClick['seen'],
   stands?: RaisedThing,
 ): boolean => {
   const { modules, cells, answers, clicks, weather, day, year } = atlas;
@@ -199,7 +202,8 @@ const tapGround = (
     // On a farm the water ripples and whoever is out waves, all by themselves (fields/).
     const { fields } = atlas.wild;
     const field = clicked?.kind === 'grass' ? fields?.under(tap.at) : undefined;
-    if (!field && tapFestive(atlas, { at: tap.at, ground: clicked?.kind, feature })) return;
+    if (!field && tapFestive(atlas, { at: tap.at, ground: clicked?.kind, feature, seen: inView }))
+      return;
     // Whoever lives in a hut there looks out as from any house.
     const hut = field && field !== 'somebody' ? fields?.hutAt(tap.at) : undefined;
     const ground = hut ? modules.touch!.hutGround(hut) : clicked;
@@ -292,7 +296,8 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
   // seen there, or where the building seen there stands.
   const ground = groundAt(atlas, point),
     seen = atlas.modules.tiltRead?.at(point),
-    at = groundAt(atlas, seen?.foot ?? point);
+    at = groundAt(atlas, seen?.foot ?? point),
+    inView = seen && { at: ground, high: seen.high, leaves: seen.leaves };
   const epoch = clicks.tapEpoch;
   const geometry = cells.speechGeometry;
   const capturedCamera = atlas.camera;
@@ -393,6 +398,7 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
               at: tap.at,
               agent,
               crowd: !!tap.crowd,
+              seen: inView,
               placed: tap.candle ? 'candle' : tap.carnival ? 'carnival' : undefined,
             })
           : undefined;
@@ -402,7 +408,10 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
         if (!lit && (of === 'ride-rocks' || of === 'canvas')) return;
         // What is drawn there says whether it is the light's.
         const open = { ...tap, signal: undefined };
-        if ((placed && !lit) || !tapGround(atlas, open, target, standing, lamp, lit, seen, stands))
+        if (
+          (placed && !lit) ||
+          !tapGround(atlas, open, target, standing, lamp, lit, seen, inView, stands)
+        )
           clicks.taps.add(tap);
         return;
       }

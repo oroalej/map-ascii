@@ -272,23 +272,27 @@ export function river(): Festivity {
   }
 
   return {
+    stands: true,
     on: (frame) => !!routeOf(frame) && frame.zoom >= FROM_ZOOM,
     draws: isOurs,
     draw,
     tap(click: FestiveClick, frame) {
       const route = routeOf(frame);
       const { at, agent, ground } = click;
-      if (!route || click.crowd) return undefined;
+      if (!route || (click.crowd && !click.stands)) return undefined;
       const { hulls } = boatsOf(frame, courseOf(route));
       // A click on a boat comes with whoever it is, but the barge is broader here than the simulation
       // has it, and it knows nothing of the outer files.
+      const { stands } = click;
+      // Whoever stands on the bank is not on the river, however near a boat is.
+      const wet = stands ? courseOf(route).holds(courseOf(route).find(at)) : ground === 'water';
       // In a storm none of them is where the simulation has it, so only what is drawn there counts.
-      const blown = frame.weather.gale > 0 && (agent ? isOurs(agent) : ground === 'water');
+      const blown = frame.weather.gale > 0 && (agent ? isOurs(agent) : wet);
       const boat = blown
         ? hullAt(at, hulls, 0)
         : agent
         ? isOurs(agent) && hullAt([agent.lng, agent.lat], hulls, 2)
-        : ground === 'water' && hullAt(at, hulls.filter((hull) => hull.of === 'barge' || isOuter(hull)), 0); // prettier-ignore
+        : wet && hullAt(at, stands ? hulls : hulls.filter((hull) => hull.of === 'barge' || isOuter(hull)), 0); // prettier-ignore
       if (boat) {
         if (boat.of !== 'barge') {
           greeted.set(boat.name, frame.time);
@@ -299,7 +303,7 @@ export function river(): Festivity {
         done = { cheer: { from: frame.time, own: ++cheers } };
         return 'river-barge';
       }
-      if (!blown && (agent || ground !== 'water')) return undefined;
+      if (stands || (!blown && (agent || ground !== 'water'))) return undefined;
       const [s, off] = courseOf(route).find(at);
       candle.push({ s, off, at, from: frame.time, own: ++set, worn: 0 });
       if (candle.length > MOST) candle.shift();

@@ -204,6 +204,7 @@ export class SceneSpeech {
       exchangeId: a.dialogue.id,
       line,
       member: speaker.member,
+      ...(a.scene.requested && { asked: true as const }),
     };
   }
   pose(owner: object, member: number): PersonPose | undefined {

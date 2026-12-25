@@ -19,6 +19,7 @@ export const PARADE_HEARD: FestiveVoices<ParadeSound> = {
   'parade-cadence': { loop: 'paradeCadence' },
   'parade-flags': { loop: 'paradeFlags' },
   'parade-whistle': { shot: 'paradeWhistle' },
+  'parade-batons': { shot: 'paradeRuffle' },
   // An officer at the stand, whose contingent looks up to it as it passes.
   'parade-eyes': { shot: 'paradeCommand' },
 };
