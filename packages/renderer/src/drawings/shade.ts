@@ -115,7 +115,7 @@ export function sunShade(
   if (focused || !sun) return 0;
   const open = 1 - closedSky(weather.cloudCover ?? 0);
   const near = 1 - ramp(characterMeters(camera), SHADE.far);
-  return ramp(sun.altitude, FALL.low) * daylight * near * open * throughFog(weather) * (1 - 0.7 * Math.min(1, weather.gloom ?? weather.rain)); // prettier-ignore
+  return ramp(sun.altitude, FALL.low) * daylight * near * open * (1 - (weather.shaded ?? 0)) * throughFog(weather) * (1 - 0.7 * Math.min(1, weather.gloom ?? weather.rain)); // prettier-ignore
 }
 
 /** What `feetGlsl` asks for; `none` is any texture, for a frame without shadows. */

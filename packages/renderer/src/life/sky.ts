@@ -273,6 +273,23 @@ export function morningMist(
 }
 
 /**
+ * How foggy a night is, 0–1: as much as the fields' fog comes to in the morning that it ends in, for
+ * what comes down from the mountain before (mountain/valley-fog.ts).
+ */
+export const nightFog = (
+  months: readonly number[] | undefined,
+  { month, day, minutes }: { month: number; day: number; minutes: number },
+  seed: number,
+  storm: boolean,
+): number => {
+  const monthOf = (days: number) => new Date(days * 86_400_000).getUTCMonth() + 1;
+  const next = minutes < 720 ? day : day + 1;
+  // The last night of a month ends in the next one, but not where the visitor chose the month.
+  const ends = month === monthOf(day) ? monthOf(next) : month;
+  return morningMist(months, { month: ends, day: next, minutes: 0 }, FOG.full, seed, storm, FOG);
+};
+
+/**
  * How far the fog has crept by a time, in seconds since 1970: worked out rather than added up, so
  * every visitor sees the same banks at the same moment.
  */

@@ -1563,6 +1563,20 @@ describe('emoji ambient eligibility', () => {
       for (const mood of ['hot', 'melting']) expect(moods(o, inside)).not.toContain(mood);
     }
   });
+  it('is chilly in the fog of the valleys and before the sun is over the mountain', () => {
+    const dawn = { rain: 0, minutes: 380, sunAltitude: 4 };
+    const person = fixture().o;
+    const [flowing, shaded] = [
+      moods(person, { ...dawn, slopes: 'flowing' }),
+      moods(person, { ...dawn, slopes: 'shaded' }),
+    ];
+    for (const got of [flowing, shaded]) {
+      expect(got).toContain('chilly');
+      expect(got).not.toContain('cloudy');
+    }
+    expect(flowing).toContain('foggy');
+    expect(shaded).not.toContain('foggy');
+  });
   it('leaves silly to children, above all to those playing at a place', () => {
     const { o, g } = worshipper();
     g.behavior = 'play';

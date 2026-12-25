@@ -11,6 +11,7 @@ import {
   mistAmount,
   moonThrough,
   morningMist,
+  nightFog,
   shadowAt,
   SKY,
   skyAnchor,
@@ -277,4 +278,31 @@ describe('dawn mist', () => {
     const held = [5, 5] as const;
     expect(driftClouds(held, wind, 0.2, true, MIST.speed)).toBe(held);
   });
+});
+
+it('knows in the evening how foggy the morning after it will be', () => {
+  const months = Array<number>(12).fill(0.6);
+  const at = (day: number, minutes: number, storm = false) =>
+    nightFog(months, { month: 1, day, minutes }, 7, storm);
+  const nights = [...Array(12).keys()].map((day) => at(day, 1300));
+  nights.forEach((foggy, day) => {
+    expect(at(day + 1, 200)).toBe(foggy);
+    // As much as the fields get when their fog is at its most.
+    const best = morningMist(months, { month: 1, day: day + 1, minutes: 350 }, FOG.full, 7, false, FOG); // prettier-ignore
+    expect(foggy).toBeCloseTo(best);
+  });
+  expect(new Set(nights).size).toBe(12);
+  expect(at(3, 1300, true)).toBe(0);
+  expect(nightFog(undefined, { month: 1, day: 3, minutes: 0 }, 7, false)).toBe(0);
+});
+
+it('has no other fog after midnight than before it, also as a month ends', () => {
+  const months = [0.7, 0.7, 0.55, 0.2, ...Array<number>(8).fill(0.5)];
+  // 31 March 2026, and 1 April.
+  const last = Date.UTC(2026, 2, 31) / 86_400_000;
+  const at = (month: number, day: number, minutes: number) =>
+    nightFog(months, { month, day, minutes }, 7, false);
+  expect(at(3, last, 1439)).toBe(at(4, last + 1, 0));
+  // A month that the visitor chose stays.
+  expect(at(1, last, 1439)).toBe(at(1, last + 1, 0));
 });

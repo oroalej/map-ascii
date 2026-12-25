@@ -73,7 +73,9 @@ export function goldShown({
   if (focused) return 0;
   const open = 1 - ramp(weather.cloudCover ?? 0, [SKY.maxCover, 1]);
   const dry = 1 - (1 - WET) * Math.min(1, 2 * (weather.gloom ?? weather.rain));
-  return open * dry * (1 - ramp(characterMeters(view.camera), FAR));
+  // The mountain is still in the way of it.
+  const up = 1 - (weather.shaded ?? 0);
+  return open * dry * up * (1 - ramp(characterMeters(view.camera), FAR));
 }
 
 /** What stands how high, by its class (`Tall`). */

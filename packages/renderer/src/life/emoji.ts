@@ -457,8 +457,11 @@ export function ambientPool(
       // Whoever goes under a tree for its shade is dripped on.
       if (o.visit?.state === 'shade') add('rained');
     }
-    if (inside) add('chilly');
-    else if (
+    if (inside || env.slopes === 'shaded') add('chilly');
+    else if (env.slopes === 'flowing') {
+      add('chilly');
+      add('foggy');
+    } else if (
       env.slopes &&
       env.slopes !== 'few' &&
       (env.sunAltitude ?? -90) > 0 &&
