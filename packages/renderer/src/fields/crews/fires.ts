@@ -7,6 +7,7 @@
  * smoke is kept from frame to frame, as each puff goes where the air has taken it so far; whoever
  * comes by finds a plume that has been there for a while.
  */
+import { turnFrom } from '../../math';
 import type { LngLat } from '../../wildlife/scene';
 import type { LiveTouch } from '../../touch/touches';
 import { drawSeedOf, sample } from '../../life/exhaust';
@@ -131,7 +132,6 @@ type Tender = {
 /** `clock` is that of the last frame, s: none at first sight. */
 type Site = { farm: Farm; heaps: Heap[]; tender: Tender; clock: number | undefined };
 
-const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 const upwind = ({ dir }: WindNow) => Math.atan2(-dir[1], -dir[0]);
 /** Something that flickers, 0-1: another height `rate` times a second, and even in between. */
@@ -274,7 +274,7 @@ export class Fires implements Crew {
   private tend({ farm, heaps, tender }: Site, scene: FieldScene, dt: number) {
     const { wind, time, clock, rain } = scene;
     const from = upwind(wind);
-    if (Math.abs(turnTo(tender.up, from)) > radians(TENDS.leeway)) tender.up = from;
+    if (Math.abs(turnFrom(tender.up, from)) > radians(TENDS.leeway)) tender.up = from;
     const task = taskOf(farm, heaps.length, time, wind.strength);
     const heap = heaps[task.at]!;
     const works = task.pokes && clock >= tender.wary && rain <= FIRE.rain;
@@ -283,7 +283,7 @@ export class Fires implements Crew {
     const [far, round] = [Math.hypot(dx, dy) || 0.01, Math.atan2(dy, dx)];
     // Both are counted from the way the wind comes from, so between them is never the smoke.
     const out = goal.far - far;
-    const along = (goal.off - turnTo(tender.up, round)) * Math.min(far, TENDS.stands);
+    const along = (goal.off - turnFrom(tender.up, round)) * Math.min(far, TENDS.stands);
     const left = Math.hypot(out, along);
     tender.moves = left > 0.04;
     let way = round + Math.PI;
@@ -305,7 +305,7 @@ export class Fires implements Crew {
       [tender.x, tender.y] = [x, y];
       tender.walked += step;
     }
-    const turn = turnTo(tender.way, way);
+    const turn = turnFrom(tender.way, way);
     tender.way += Math.max(-TENDS.turns * dt, Math.min(TENDS.turns * dt, turn));
     tender.pokes = works && !tender.moves && heap.heat > FIRE.glows;
     const beat = Math.floor(time / TENDS.beat);

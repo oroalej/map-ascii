@@ -5,6 +5,7 @@
 import { METERS_PER_DEGREE } from '@atlas/shared';
 import type { LngLatBounds } from '../life/procession';
 import type { LngLat } from './scene';
+export { turnFrom as turnTo } from '../math';
 
 export type Spot = { x: number; y: number };
 export type Range = readonly [number, number];
@@ -17,9 +18,6 @@ export const off = ({ x, y }: Spot, way: number, far: number): Spot => ({
   x: x + Math.cos(way) * far,
   y: y + Math.sin(way) * far,
 });
-/** How far it is to turn from one way to another, -π to π. */
-export const turnTo = (from: number, to: number) =>
-  Math.atan2(Math.sin(to - from), Math.cos(to - from));
 export const clamp = (by: number, most: number) => Math.max(-most, Math.min(most, by));
 
 /** Whether a place is in the view, or no more than so many m outside it. */

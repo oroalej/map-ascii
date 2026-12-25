@@ -10,7 +10,14 @@ import { setChangedUniforms, type CellTargets, type GL } from './gpu';
 import { deletePrograms, type Programs } from './gpu-context';
 import { placeGrid, type View } from './grid';
 import type { SceneTarget } from './scene';
-import { asciiFragment, dropsFragment, LETTERS, SHAPES } from './shaders/ascii';
+import {
+  asciiFragment,
+  dropsFragment,
+  LETTERS,
+  overRainGlsl,
+  PRINTED,
+  SHAPES,
+} from './shaders/ascii';
 import { roofFragment } from './shaders/drawings/roofs';
 import { markFragment } from './shaders/drawings/streets';
 import { inkTreeFragment } from './shaders/drawings/trees';
@@ -361,7 +368,7 @@ it('lights the printed characters with the flashlight, and picks none anew for i
 it('prints what is thin with heavier characters in the light, and keeps every other', () => {
   const [, count, codes] = /const int HEAVIER\[(\d+)\] = int\[\1\]\(([^)]+)\)/.exec(asciiFragment)!;
   const heavier = codes!.split(', ').map((code) => LETTERS[Number(code)]!);
-  expect([Number(count), heavier.length]).toEqual([LETTERS.length, LETTERS.length]);
+  expect([Number(count), heavier.length]).toEqual([PRINTED.length, PRINTED.length]);
   const lit = (letters: string) => [...letters].map((c) => heavier[LETTERS.indexOf(c)]).join('');
   expect(lit(' .,:"')).toBe(':+v*w');
   // The lines of streets and roofs, crowns, vehicles and people.
@@ -568,4 +575,14 @@ it('goes with the programs', () => {
   expect(calls.deleteFramebuffer).toHaveBeenCalledWith(framebuffer);
   expect(programs.ascii).toBeUndefined();
   expect(programs.scene).toBeUndefined();
+});
+
+it('has letters that no drop of the rain hides, which look and weigh the same', () => {
+  const copies = PRINTED.slice(LETTERS.length);
+  expect(copies.length).toBeGreaterThan(0);
+  expect(PRINTED.length).toBeLessThanOrEqual(256);
+  expect(copies.every((letter) => LETTERS.includes(letter))).toBe(true);
+  expect(new Set(copies).size).toBe(copies.length);
+  const [, codes] = /const int OVER_RAIN\[\d+\] = int\[\d+\]\(([^)]+)\)/.exec(overRainGlsl)!;
+  codes!.split(', ').forEach((code, i) => expect(PRINTED[Number(code)]).toBe(LETTERS[i]));
 });

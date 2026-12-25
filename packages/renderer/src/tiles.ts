@@ -1,6 +1,7 @@
 /** Tile selection, the tile cache, and the client side of the tile worker. */
 import type { BBox, CameraState, CityHistory, Quarters } from '@atlas/shared';
 import { project, TILE_SIZE, type Size } from './camera';
+import { clamp } from './math';
 import type { FeatureInfo, OldTreesHere, TileGeometry } from './raster/geometry';
 import type { ResidentialSites } from './fireworks-sites';
 
@@ -72,8 +73,6 @@ export const parentOf = (tile: TileId): TileId => ({
   x: tile.x >> 1,
   y: tile.y >> 1,
 });
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** Tile zoom for a camera zoom: the archive's nearest level, overzoomed past its max. */
 export const tileZoom = (zoom: number, header: Pick<TileHeader, 'minZoom' | 'maxZoom'>) =>

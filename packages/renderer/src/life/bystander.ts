@@ -1,6 +1,7 @@
 /**
  * Whoever is nearest to what is heard at a bank (SPEC.md §4 "Water"): a boat's waves that come in, or
- * bamboo that creaks in a gust. They stop and look; bamboo that creaks in the dark hurries them on.
+ * bamboo that creaks in a gust. They stop and look; bamboo that creaks in the dark hurries them on. From
+ * a creek or a river in flood they back away, and warn the others.
  * Simulate.ts knows who they are and what they are at (`notice`).
  */
 import { METERS_PER_DEGREE } from '@atlas/shared';
@@ -8,9 +9,9 @@ import { inside } from '../wildlife/plane';
 import type { LngLatBounds } from './procession';
 
 /** What the simulation is told with a step was heard since the last one, and where. */
-export type Heard = { kind: 'lap' | 'creak'; lng: number; lat: number; calm?: true };
+export type Heard = { kind: 'lap' | 'creak' | 'torrent'; lng: number; lat: number; calm?: true };
 export const isHeard = <T extends { kind: string }>(cue: T): cue is T & Heard =>
-  cue.kind === 'lap' || cue.kind === 'creak';
+  cue.kind === 'lap' || cue.kind === 'creak' || cue.kind === 'torrent';
 
 /**
  * From so far off it is noticed, m, and by one of them every so many seconds. Few people walk right at
@@ -19,9 +20,12 @@ export const isHeard = <T extends { kind: string }>(cue: T): cue is T & Heard =>
 export const NOTICED: Readonly<Record<Heard['kind'], { reach: number; apart: number }>> = {
   lap: { reach: 35, apart: 11 },
   creak: { reach: 45, apart: 9 },
+  torrent: { reach: 16, apart: 5 },
 };
 /** How long they stop to look, s, where there is so much room to stand, m; and when it is dark, degrees. */
 export const LOOKS = { seconds: 1.8, room: 1, dark: -4 } as const;
+/** How long they hurry off from water in flood, s. */
+export const BACKS_AWAY = 4;
 /** The same one looks up only so often, s. */
 const AGAIN = 40;
 

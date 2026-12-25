@@ -12,6 +12,7 @@ import { utilitySeed, type Lay } from '@atlas/shared';
 import { project, unproject } from '../camera';
 import { sample } from '../life/exhaust';
 import { type skyAnchor } from '../life/sky';
+import { between } from '../math';
 import { BLOCK, FieldLay, OPEN, type Block } from './lay';
 
 export const LAND = {
@@ -121,7 +122,6 @@ export const apart = (
   return at - Math.floor(at);
 };
 
-const among = ([from, to]: readonly [number, number], at: number) => from + (to - from) * at;
 /** To the half meter, as the texture has them. */
 const half = (meters: number) => Math.round(meters * 2) / 2;
 
@@ -130,10 +130,13 @@ export function farmShape(lay: FieldLay, block: Block, of: 0 | 1): FarmShape {
   const [strip, i, j] = block;
   const name = `paddies:${strip === OPEN ? '' : `${strip}:`}${i}/${j}`;
   const [whole, seed] = [utilitySeed(name), utilitySeed(`${name}/${of}`)];
-  const border = half(among(LAND.border, sample(seed, 0, 1)));
+  const border = half(between(LAND.border, sample(seed, 0, 1)));
   const cuts = ([0, 1] as const).map(
     (row) =>
-      LAND.cuts.map((cut, i) => half(among(cut, sample(seed, 2 * row + i, 2)))) as [number, number],
+      LAND.cuts.map((cut, i) => half(between(cut, sample(seed, 2 * row + i, 2)))) as [
+        number,
+        number,
+      ],
   );
   const plots = ([0, 1] as const).flatMap((row) =>
     ([0, 1, 2] as const).map((col): Plot => {

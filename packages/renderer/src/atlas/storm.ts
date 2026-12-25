@@ -47,6 +47,7 @@ export const loadStorm = (atlas: AtlasState) =>
         atlas.storm.drains,
         new storm.Whirls(atlas.storm.drains.stuck),
         new storm.Rafts(),
+        new storm.Swirls(),
         new storm.Wire(),
         new storm.Generators(),
         new storm.Sparks(),
@@ -98,6 +99,10 @@ export const stepWaters = (atlas: AtlasState, dt: number) => {
     };
 };
 
+/** How far the rain on the city has swollen its creeks and the river, 0-1 (river/). */
+export const swollen = (atlas: AtlasState) =>
+  (stormsHere(atlas) && !atlas.reducedMotion && atlas.storm.waters?.swell) || 0;
+
 export const stepCuts = (atlas: AtlasState, at: number) => {
   const here = stormsHere(atlas);
   const changed = atlas.storm.cuts?.step({
@@ -115,6 +120,13 @@ export const stepCuts = (atlas: AtlasState, at: number) => {
     receipt: lifeView(atlas)?.repair,
   });
   if (changed) atlas.drawDirty = true;
+};
+
+/** How the flood goes there (storm/sights.ts `SightScene`), by the lie of the streets (runoff/). */
+const flowAt = (atlas: AtlasState, lng: number, lat: number, beside: number) => {
+  const { runoff, waters } = atlas.storm;
+  const down = runoff?.reach.down(lng, lat, beside);
+  return down && { ...down, pace: runoff!.pace(waters!.depth(lng, lat), down.slope) };
 };
 
 /** `dt` seconds later, once it is known where the water stands. */
@@ -139,6 +151,7 @@ export const stepSights = (atlas: AtlasState, at: number, dt: number, wind: Wind
     rain: cityRain(atlas),
     level: flooding(atlas)?.level ?? 0,
     depth: storm.waters?.depth ?? (() => 0),
+    flow: (...at) => flowAt(atlas, ...at),
     wind,
     gustOffset: atlas.weather.gustOffset,
     anchor: atlas.sky,
