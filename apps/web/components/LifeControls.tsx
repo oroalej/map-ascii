@@ -9,13 +9,12 @@ import { setSound, useSoundStore } from '@/state/sound';
 import { useSpeechStore } from '@/state/speech';
 import { useAtlasStore } from '@/state/store';
 import { usePastShown } from '@/state/timeline';
-import { BrownoutToggle } from './BrownoutToggle';
 import { MenuSection, Toggle } from './MenuControls';
 import styles from './MenuPanel.module.css';
 
 /**
  * The simulated life (SPEC.md §4 "Life layer"): the traffic, people, boats and birds themselves,
- * their sound, and in the present their speech and moods, which show only close up, and a brownout.
+ * their sound, and in the present their speech and moods, which show only close up.
  */
 export function LifeControls({ dialogue }: { dialogue?: RuntimeDialogueCatalog | undefined }) {
   const noteId = useId();
@@ -34,7 +33,7 @@ export function LifeControls({ dialogue }: { dialogue?: RuntimeDialogueCatalog |
     : past
       ? undefined
       : !life
-        ? `${dialogue ? 'Speech, emoji' : 'Emoji'} and the brownout need Life on.`
+        ? `${bubbles} ${dialogue ? 'need' : 'needs'} Life on.`
         : !near
           ? `Zoom in to z ${SPEECH_ZOOM} for ${bubbles.toLowerCase()}.`
           : undefined;
@@ -76,7 +75,6 @@ export function LifeControls({ dialogue }: { dialogue?: RuntimeDialogueCatalog |
             onToggle={() => useEmojiStore.setState({ enabled: !emoji })}
           />
         )}
-        {!past && <BrownoutToggle describedBy={reduced || !life ? noteId : undefined} />}
       </div>
       {note && (
         <p id={noteId} className={styles.note}>
