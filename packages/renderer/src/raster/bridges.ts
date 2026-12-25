@@ -193,7 +193,10 @@ function distanceTo(points: readonly TilePoint[], { x, y }: TilePoint): number {
     const a = points[i - 1]!,
       b = points[i]!;
     const [dx, dy] = [b.x - a.x, b.y - a.y];
-    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    const t = Math.max(
+      0,
+      Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)),
+    );
     least = Math.min(least, Math.hypot(a.x + dx * t - x, a.y + dy * t - y));
   }
   return least;
@@ -250,6 +253,29 @@ export function packDecks(
     });
   }
   if (out.length % ROAD_STRIDE) throw new Error('A bridge has records as long as a street’s');
+  return out.length ? Float32Array.from(out) : undefined;
+}
+
+/** Where a road comes onto its bridge and leaves it: the two ends of a line across it, tile units. */
+export function deckJoints(
+  decks: readonly Deck[],
+  unitMeters: number,
+  extent: number,
+): Float32Array | undefined {
+  const out: number[] = [];
+  for (const { kind, slab, points, ends, half } of decks) {
+    if (kind !== DeckKind.road || slab) continue;
+    for (const [own, at, next] of [
+      [ends[0], points[0]!, points[1]!],
+      [ends[1], points.at(-1)!, points.at(-2)!],
+    ] as const) {
+      // Of two tiles that both have it, the one it is in.
+      if (!own || at.x < 0 || at.y < 0 || at.x >= extent || at.y >= extent) continue;
+      const long = Math.hypot(next.x - at.x, next.y - at.y) || 1;
+      const [nx, ny] = [-(next.y - at.y) / long, (next.x - at.x) / long].map((n) => (n * half) / unitMeters) as [number, number]; // prettier-ignore
+      out.push(at.x - nx, at.y - ny, at.x + nx, at.y + ny);
+    }
+  }
   return out.length ? Float32Array.from(out) : undefined;
 }
 

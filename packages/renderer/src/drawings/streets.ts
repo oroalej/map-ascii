@@ -41,6 +41,7 @@ import {
   markFragment,
   markVertex,
   Moves,
+  NEAR,
 } from '../shaders/drawings/streets';
 import { signalPool } from '../fixture-pass';
 import { rippleUniforms } from '../passes';
@@ -50,7 +51,7 @@ import type { TileId } from '../tiles';
 import { drawBridges } from './bridges';
 import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
-import { quarterUniforms } from './quarters';
+import { quarterPlace, quarterUniforms } from './quarters';
 import { castShelter, shelterUniforms } from './shelter';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 import { tiltUniforms } from './tilt';
@@ -314,6 +315,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       ...windUniforms(frame),
       ...poolUniforms(targets, frame),
       ...tiltUniforms(targets, frame),
+      ...quarterPlace(gl, program, frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
       u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
@@ -337,7 +339,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
 }
 
 export const drawStreets: Drawing = (gl, programs, targets, frame) => {
-  const { view, layers, weather } = frame;
+  const { view, layers, weather, metersPerPx, box } = frame;
   // From farther away a street is one line of the ground's own.
   if (isFar(view.camera) || !programs.roads) return;
   const ground = linkGround(gl, programs);
@@ -378,10 +380,14 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
     ...layers.tiles,
   ];
   // Creeks and footpaths are lines of the ground's own, and go under the bridges.
-  if (draw) for (const { tile, mesh } of meshes) draw(From.lines, tile, instances(gl, mesh.lines, 2));
+  if (draw)
+    for (const { tile, mesh } of meshes) draw(From.lines, tile, instances(gl, mesh.lines, 2));
   drawBridges(gl, programs, targets, frame, place);
   if (!draw) return;
   for (const { tile, mesh } of meshes) if (mesh.roads) draw(From.records, tile, mesh.roads);
+  if (metersPerPx * box[0] <= NEAR)
+    for (const { tile, mesh } of meshes)
+      if (mesh.roads?.drives) draw(From.records, tile, mesh.roads.drives);
   for (const { tile, mesh } of meshes)
     if (mesh.roads?.rails) draw(From.records, tile, mesh.roads.rails);
 };

@@ -28,7 +28,6 @@ import { DRIES, strawGlsl } from '../../life/year';
 import { BAY } from '../../raster/lot-bays';
 import { GRAY } from '../../pavement';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
-import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
 import { asVec3, drawingGlsl, letters } from '../drawings';
 import { dirtAtGlsl, dirtBandGlsl, dirtGlsl } from './dirt';
@@ -37,7 +36,8 @@ import { cellHashGlsl } from '../hash';
 import { pavedGlsl, ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { leaningGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
-import { quarterGlsl, Yard } from './quarters';
+import { quarterAtGlsl, quarterGlsl, Yard } from './quarters';
+import { Side, SIDES, sidewalkGlsl } from './sidewalks';
 import { soilGlsl } from './soil';
 import { waterGlsl } from './wet';
 import { miredGlsl, miryGlsl } from './mire';
@@ -257,7 +257,7 @@ uniform float u_mirrors;       // 0-1: less where the lamps' light and the rain 
 uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${weedDustGlsl}${soilGlsl}${quarterGlsl}// Patches of ground a few characters wide, 0-1.
+${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${weedDustGlsl}${soilGlsl}${quarterAtGlsl}${quarterGlsl}${sidewalkGlsl}// Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
   vec2 part = vec2(at & ivec2(7, 3)) / vec2(8.0, 4.0);
@@ -503,8 +503,20 @@ void main() {
     if (glyph >= 0) {
       // Under water it is dimmer, but still says where the street is.
       float above = 1.0 - 0.55 * smoothstep(${UNDER.kerb.map(float).join(', ')}, under);
-      // Between parking bays there is no kerb, but the end of their lines.
-      put(glyph, pooled(max(quiet(vec3(0.9, 0.87, 0.8), 3.4), 0.45) * above * (madeAt(mid - n * 1.4 * u_box) == ${Ground.parking} ? 0.6 : 1.0), pool), seen);
+      // Between parking bays there is no kerb, but the end of their lines; and on a bridge it is
+      // the railing that one is to see.
+      vec2 out_ = mid - n * 1.4 * u_box;
+      int beside = madeAt(out_);
+      bvec2 walk = beside == ${Ground.walk} ? sidewalkAt(out_) : bvec2(false);
+      bool loose = (beside != ${Ground.walk} || walk.y) && sideOf(quarterAt(mid, meters), asphaltAt(mid + n * u_box).x > 1.5) >= ${Side.gravel};
+      vec3 stone = quiet(vec3(0.9, 0.87, 0.8), 3.4);
+      if (loose) {
+        // Without a kerb it is where the asphalt breaks off into the gravel.
+        uint chip = cellHash(site() + 1900) & 7u;
+        if (chip > 4u) glyph = chip == 5u ? ';' : ':';
+        stone *= vec3(0.88, 0.79, 0.62);
+      } else stone = max(stone, 0.45);
+      put(glyph, pooled(stone * above * (beside == ${Ground.parking} || (beside == ${Ground.walk} && !walk.x) ? 0.6 : 1.0), pool), seen);
       return;
     }
   }
@@ -614,8 +626,14 @@ void main() {
     glyph = mud.g > 0.5 ? (dice < 0.5 ? 'o' : '~') : rough > 0.55 && dice < 0.5 ? '^' : run < 0.28 + rough + 0.4 * mud.r ? '~' : run < 0.75 || thick ? '-' : ' ';
     ink = mix(clear(mix(mix(vec3(0.2, 0.62, 1.0), own, 0.35), turn, turned)) * (glyph == '-' && !thick ? 0.7 : 1.1), mix(vec3(0.1, 0.45, 0.95), 0.75 * turn, turned), 0.6 * rough);
   } else if (made == ${Ground.walk}) {
-    glyph = ':';
-    ink = quiet(vec3(0.78, 0.69, 0.55), 3.6) * (0.75 + 0.25 * tone);
+    bvec2 walk = sidewalkAt(mid);
+    int quarter = walk.x ? quarterAt(mid, meters) : -1, side = sideOf(quarter, true);
+    // One that is on the map is there wherever it is.
+    if (!walk.y && side >= ${Side.gravel}) side = ${Side.concrete};
+    if (side == ${Side.same}) {
+      glyph = ':';
+      ink = quiet(vec3(0.78, 0.69, 0.55), 3.6) * (0.75 + 0.25 * tone);
+    } else glyph = sidePart(side, meters, at, -d / u_perMeter, ink);
   } else if (yard == ${Yard.slab}) {
     glyph = slabPart(meters, at, dice, tone, ink);
   } else if (made == ${Ground.paving} || made == ${Ground.yard}) {
@@ -714,6 +732,8 @@ export const Mark = {
   string: 14,
   /** A strip of palay on the roadside (life/gather.ts). */
   palay: 15,
+  /** From a house to its street (raster/driveways.ts). */
+  drive: 16,
 } as const;
 /** From here on a record's code is a mark's, with its shape in the high byte; a road's stays below. */
 export const MARK_CODE = Mark.fence << 8;
@@ -730,6 +750,8 @@ export const Moves = { none: 0, flies: 1, runs: 2, glows: 3, counts: 4 } as cons
 export const NEAR = FITS.standing;
 /** How high over the street wires and strings hang, m. */
 const OVER = { wire: 8, string: 5 } as const;
+/** From wheel to wheel on a drive, m. */
+const TRACKS = 1.5;
 /** From a track's middle to its rails, m. */
 const GAUGE = 0.53;
 
@@ -917,6 +939,7 @@ void main() {
     vec2 dir = span > 0.0 ? (b - a) / span : vec2(1.0, 0.0);
     if (shape <= ${RoadShape.arrow} || shape == ${RoadShape.hump}) wide = max(v_half.x, v_half.y);
     if (shape == ${Mark.palay}) wide = ${float(PALAY.reach)} * u_perMeter;
+    if (shape == ${Mark.drive}) wide = v_half.x * u_perMeter;
     if (shape == ${RoadShape.rail}) wide = ${float(GAUGE)} * u_perMeter + past;
     wide += past;
     // Bays lie beside service streets, and a row may start behind the edge of one.
@@ -950,7 +973,7 @@ uniform vec3 u_flags[3];       // the season's colors
 uniform float u_river;         // how high the rivers stand, and the color of their water
 uniform vec4 u_riverTone;
 uniform float u_wet;           // how wet the streets are, 0-1
-${siltGlsl}${muddyGlsl}${dirtAtGlsl}${dirtBandGlsl}
+${siltGlsl}${muddyGlsl}${dirtAtGlsl}${dirtBandGlsl}${quarterAtGlsl}${sidewalkGlsl}
 // How many characters from the one that point is in, to this one.
 ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor((at + u_offset) / u_box)); }
 ${palayGlsl}${lampTintGlsl}// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
@@ -966,6 +989,25 @@ bool bayed(vec2 at, vec2 up, float past) {
   if (past < ${float(BAY.depth)}) return true;
   return past < ${float(BAY.depth + BAY.beside)} && madeAt(at + up * (${float(BAY.beside)} - past) * u_perMeter) == ${Ground.parking} &&
     madeAt(at + up * (max(past - ${float(BAY.depth)}, 0.5) - past) * u_perMeter) != ${Ground.parking};
+}
+// From a house to the kerb: poured, or two tracks through what grows there.
+void drive(float x, float y, float span, float d, int made, vec2 n, vec2 up, float pace) {
+  if (x < 0.0 || x > span + pace || d > -0.4 * pace || made != ${Ground.earth}) discard;
+  float wide = v_half.x * u_perMeter;
+  uint hash = cellHash(site() + 2700);
+  float dice = float(hash & 255u) / 255.0, tone = 0.8 + 0.4 * float(hash >> 8u & 255u) / 255.0;
+  if (v_half.y > 0.5) {
+    // Where there is no room for two of them, they are one.
+    float apart = max(pace, ${float(TRACKS)} * u_perMeter);
+    int track = stroke(3.0 * pace > 2.0 * apart ? y : abs(y) - 0.5 * apart, 3.0 * pace > 2.0 * apart ? n : up);
+    if (track < 0) discard;
+    mark(dice < 0.6 ? ':' : '.', quiet(vec3(0.72, 0.57, 0.4), 5.6) * tone);
+    return;
+  }
+  int rim = stroke(abs(y) - wide + 0.5 * pace, up);
+  if (abs(y) > wide) discard;
+  if (rim >= 0 && 2.0 * wide > 3.5 * pace) mark(rim, quiet(vec3(0.8, 0.79, 0.74), 4.8));
+  else mark(dice < 0.8 ? ':' : '.', quiet(vec3(0.74, 0.73, 0.69), 4.8) * tone);
 }
 void draw(vec2 mid) {
   int shape = v_code.x;
@@ -1031,6 +1073,8 @@ void draw(vec2 mid) {
     // It keeps off the kerb beside it, and off the water.
     if (d > -0.4 * pace || made == ${Ground.water}) discard;
     palay(x, y, span, dir, n, pace, next);
+  } else if (shape == ${Mark.drive}) {
+    drive(x, y, span, d, made, n, up, pace);
   } else if (street) {
     // A dirt road has nothing painted on it, laid into it or beside it.
     bool dirt = painting == ${RoadLine.dirt};
@@ -1043,9 +1087,17 @@ void draw(vec2 mid) {
     if (dirt) discard;
     if (side > wide) {
       if (d > -0.75 * pace) discard;
-      // Ground nothing is mapped on, right by a street, is its sidewalk.
-      if (rank > 0 && made == ${Ground.earth} && meters < ${float(BAND)} && side < wide + max(${float(WALK)} * u_perMeter, 1.75 * pace))
-        mark(':', quiet(vec3(0.7, 0.63, 0.52), 4.0));
+      // Ground nothing is mapped on, right by a street, is its sidewalk, or its shoulder.
+      if (rank > 0 && made == ${Ground.earth} && meters < ${float(BAND)} && side < wide + max(${float(Math.max(...SIDES))} * u_perMeter, 1.75 * pace)) {
+        vec2 place = metersAt(mid);
+        int laid = sideOf(quarterAt(mid, place), rank > ${RoadRank.minor});
+        bool loose = laid >= ${Side.gravel};
+        if (side >= wide + max(SIDES[laid] * u_perMeter, loose ? pace : 1.75 * pace)) discard;
+        vec3 ink;
+        int part = sidePart(laid, place, site(), (side - wide) / u_perMeter, ink);
+        if (loose && part == ' ') discard;
+        mark(part, ink);
+      }
       // From where there is room for a car between two lines: a row is taller than a column is wide.
       else if (rank == 0 && made == ${Ground.parking} && along && bay > (steep ? 2.8 : 3.5) * next && bayed(mid, up, (side - wide) / u_perMeter))
         mark(other, paint * 0.6);

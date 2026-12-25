@@ -55,6 +55,9 @@ export const roadCode = (shape: number, rank = 0, line = 0, edged = false, lanes
  */
 export const ROAD_STRIDE = 10;
 
+/** The code of a drive's record: a mark's, over a road's shapes (shaders/drawings/streets.ts `Mark.drive`). */
+export const DRIVE_CODE = 16 << 8;
+
 export type RoadMesh = {
   /** The streets' and their paint's, then the tracks'. */
   records: Float32Array;
@@ -64,6 +67,8 @@ export type RoadMesh = {
   keys?: Uint32Array;
   /** Its bridges, each as long as a record (raster/deck-records.ts). */
   bridges?: Float32Array;
+  /** The drives from the houses to them (raster/driveways.ts). */
+  drives?: Float32Array;
   /** Ground meters in a tile unit. */
   unitMeters: number;
 };

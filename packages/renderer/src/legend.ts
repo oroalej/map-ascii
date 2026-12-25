@@ -59,6 +59,8 @@ export type LegendEntryId =
   | 'info:drifts'
   | 'info:treads'
   | 'info:dirt-roads'
+  | 'info:bridges'
+  | 'info:driveways'
   | `info:${Known | AtCrash | FestiveSeen}`
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
@@ -752,9 +754,29 @@ export function legendEntries(
     entries.push({
       id: 'info:sidewalks',
       classes: [],
-      label: sidewalksDerived || verges ? 'Sidewalks (partly derived)' : 'Sidewalks (mapped)',
+      label: verges
+        ? 'Sidewalks and shoulders (partly derived)'
+        : sidewalksDerived
+          ? 'Sidewalks (partly derived)'
+          : 'Sidewalks (mapped)',
       glyphs: SAMPLES.path!,
       color: css(Stuff.paving, theme.styles.path!.color),
+    });
+  if (painted && inView && has('driveways'))
+    entries.push({
+      id: 'info:driveways',
+      classes: [],
+      label: 'Driveways (illustrative)',
+      glyphs: ':::',
+      color: css(Stuff.paving, theme.styles.path!.color),
+    });
+  if (painted && inView && has('bridges'))
+    entries.push({
+      id: 'info:bridges',
+      classes: [],
+      label: 'Bridges (illustrative railings)',
+      glyphs: '#=#=',
+      color: css(Stuff.road, theme.styles.road_mid!.color),
     });
   if (painted && has('stop-lines'))
     entries.push({

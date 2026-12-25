@@ -357,6 +357,17 @@ it('tells of a dirt road where one shows, and not under the trees or on a low ti
   expect(seen(frame('road_minor', { tiles: along, streets: false }))).toEqual([]);
 });
 
+it('tells of a bridge as soon as streets are drawn, and of a driveway up close on open ground', () => {
+  const bridge = tiles(mark(TileMark.bridge, [-200, 28], [200, 28]));
+  expect(seen(frame('road_mid', { tiles: bridge }, [], 18))).toEqual(['bridges']);
+  expect(seen(frame('rail', { tiles: bridge }, [], 18))).toEqual(['bridges']);
+  expect(seen(frame('road_mid', { tiles: bridge, streets: false }))).toEqual([]);
+  const drive = tiles(mark(TileMark.drive, [20, 28], [40, 28]));
+  expect(seen(frame('terrain', { tiles: drive }, [], 20))).toEqual(['driveways']);
+  expect(seen(frame('building', { tiles: drive }, [], 20))).toEqual([]);
+  expect(seen(frame('terrain', { tiles: drive }, [], 17.5))).toEqual([]);
+});
+
 it('tells a sidewalk that is drawn from one that has no room, and from a path', () => {
   // A street along the row of cells at 30, much longer than the view, and the ground beside it.
   const beside = tiles(mark(TileMark.verge, [-200, 28], [200, 28]));

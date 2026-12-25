@@ -184,6 +184,8 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   jolt: { name: 'jolt', rate: [0.88, 1.1], from: STREETS_FROM },
   // Two of them, one after the other: rubber and springs, lower and softer than a hole's.
   hump: { name: 'thump', rate: [0.62, 0.76], gain: 0.55 },
+  // A slab of concrete on its edge: harder than a hump, and over sooner.
+  joint: { name: 'thump', rate: [0.98, 1.16], gain: 0.4, from: STREETS_FROM },
   scatter: { name: 'scatter', rate: [0.9, 1.1], from: STREETS_FROM },
   // The same leaves, slower and softer: nobody drives through them.
   rustle: { name: 'scatter', rate: [0.72, 0.86], gain: 0.4, from: STREETS_FROM },

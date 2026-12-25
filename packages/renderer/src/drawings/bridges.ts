@@ -10,16 +10,22 @@ import { roadPlace } from '../roads';
 import { bridgeFragment, bridgeVertex } from '../shaders/drawings/bridges';
 import { shadowFall } from '../sunlight';
 import type { DrawingFrame } from './frame';
-import { SHADE, sunShade } from './shade';
+import { sunShade } from './shade';
 
 export const linkBridges = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-bridges', bridgeVertex, bridgeFragment);
 
-/** How far a shadow falls to a m of height, m: `SHADE.least` of it at noon, and none without a sun. */
-export function deckFall({ sun, view, ...frame }: Pick<DrawingFrame, 'sun' | 'view' | 'daylight' | 'focused' | 'weather'>) {
+/** Of its height: how long a deck's shadow is at least, so that one sees at noon too that it is high up. */
+const LEAST = 0.75;
+/** How far a shadow falls to a m of height, m: `LEAST` of it at noon, and none without a sun. */
+export function deckFall({
+  sun,
+  view,
+  ...frame
+}: Pick<DrawingFrame, 'sun' | 'view' | 'daylight' | 'focused' | 'weather'>) {
   const strength = sun ? sunShade(view.camera, { sun, ...frame }) : 0;
   const [east, south, ratio] = shadowFall(sun);
-  const far = Math.max(ratio, SHADE.least) * ramp(strength, [0, 0.2]);
+  const far = Math.max(ratio, LEAST) * ramp(strength, [0, 0.2]);
   return { east: east * far, south: south * far, strength };
 }
 

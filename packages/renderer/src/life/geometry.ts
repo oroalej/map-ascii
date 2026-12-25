@@ -276,6 +276,8 @@ export type LifeGeometry = {
   drying?: Float32Array;
   /** Its speed humps (life/hump-sites.ts `HUMP_STRIDE`), in the archive's finest tiles only. */
   humps?: Float32Array;
+  /** The two ends of each joint between a road and its bridge (raster/bridges.ts): x, y, x, y. */
+  joints?: Float32Array;
   /** The trees beside streets, where there are any (raster/road-trees.ts `ROAD_TREE_STRIDE`). */
   roadTrees?: Float32Array;
   /** Where chickens are kept (life/chicken-yards.ts `YARD_STRIDE`); only in a city with roosters. */
@@ -1124,6 +1126,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ...(g.packedAreas ? areaTransferables(g.packedAreas) : []),
   ...(g.drying ? [g.drying.buffer as ArrayBuffer] : []),
   ...(g.humps ? [g.humps.buffer as ArrayBuffer] : []),
+  ...(g.joints ? [g.joints.buffer as ArrayBuffer] : []),
   ...(g.roadTrees ? [g.roadTrees.buffer as ArrayBuffer] : []),
   ...(g.yards ? [g.yards.buffer as ArrayBuffer] : []),
   ...(g.banks ? [g.banks.buffer as ArrayBuffer] : []),

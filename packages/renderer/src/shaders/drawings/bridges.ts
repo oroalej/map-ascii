@@ -16,7 +16,7 @@ import { BAND, Ground, placeGlsl } from './streets';
 
 export const BRIDGE = {
   /** How far apart the railing's posts are, m, and at least so many characters. */
-  posts: [3, 3],
+  posts: [2.4, 2],
   /** And the joints between two pieces of the deck. */
   joints: 12,
   /** How wide the dark is right beside the deck, m, wherever the sun stands. */
@@ -91,8 +91,8 @@ void main() {
     if (made != ${Ground.water} || d > 0.0) discard;
     float rim = half_ + ${float(BRIDGE.beside)} - side;
     if (rim < dice * min(pace, 0.6)) discard;
-    vec3 ink = mix(vec3(0.16, 0.36, 0.56), vec3(0.09, 0.2, 0.34), u_sunny);
-    put(dice < 0.3 ? '~' : dice < 0.72 ? '-' : ' ', dice < 0.72 ? ink * (0.8 + 0.4 * float(hash >> 8u & 255u) / 255.0) : vec3(0.0), seen);
+    vec3 ink = mix(vec3(0.12, 0.28, 0.46), vec3(0.07, 0.15, 0.27), u_sunny);
+    put(dice < 0.12 ? '~' : dice < 0.34 ? '-' : ' ', dice < 0.34 ? ink * (0.8 + 0.4 * float(hash >> 8u & 255u) / 255.0) : vec3(0.0), seen);
     return;
   }
   vec2 up = y < 0.0 ? -n : n;
@@ -107,7 +107,9 @@ void main() {
     float apart = max(${float(BRIDGE.posts[0])}, ${float(BRIDGE.posts[1])} * next);
     bool post = last || abs(fract(s / apart + 0.5) - 0.5) * apart <= 0.5 * next;
     vec3 stone = kind == ${DeckKind.rail} ? vec3(0.6, 0.66, 0.78) : slab ? vec3(0.8, 0.78, 0.72) : vec3(1.0, 0.95, 0.82);
-    put(kind == ${DeckKind.rail} ? (post ? '+' : line) : post ? '#' : line == '-' ? '=' : line, clear(stone) * (post || band ? 1.0 : 0.8), seen);
+    // From farther up it is one row of posts.
+    post = post || (band && !slab && kind == ${DeckKind.road});
+    put(kind == ${DeckKind.rail} ? (post ? '+' : line) : post ? '#' : line == '-' ? '=' : line, clear(stone) * (post || band ? 1.3 : 1.05), seen);
     return;
   }
   if (side > rail || band) discard;
