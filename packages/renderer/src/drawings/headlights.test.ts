@@ -13,7 +13,14 @@ import {
 } from '../shaders/drawings/headlights';
 import { glideFragment } from '../shaders/drawings/glide';
 import type { DrawingFrame } from './frame';
-import { beamUniforms, drawHeadlights, MOST, packHeadlights, tellGlare } from './headlights';
+import {
+  beamUniforms,
+  drawHeadlights,
+  MOST,
+  packHeadlights,
+  tellGlare,
+  washed,
+} from './headlights';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -137,7 +144,15 @@ it('asks for no program and no target without a beam', () => {
   expect(optionalProgram).not.toHaveBeenCalled();
   expect(spies.draw).not.toHaveBeenCalled();
   const none = 'none' as unknown as WebGLTexture;
-  expect(beamUniforms(none)).toEqual({ u_beams: none, u_beamed: 0 });
+  expect(beamUniforms(none)).toEqual({ u_beams: none, u_beamed: 0, u_wash: none, u_washed: 0 });
+});
+
+it('passes on the colored light of the screens, for the one frame that has it', () => {
+  const none = 'none' as unknown as WebGLTexture;
+  washed.by = 'wash';
+  expect(beamUniforms(none)).toMatchObject({ u_wash: 'wash', u_washed: 1 });
+  drawHeadlights(gl, programs, targets, frame([]));
+  expect(beamUniforms(none)).toMatchObject({ u_wash: none, u_washed: 0 });
 });
 
 it('draws all beams in one go, lights the picks from a copy, and leaves them bound', () => {

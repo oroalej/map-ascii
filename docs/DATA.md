@@ -222,6 +222,10 @@ City {                           // cities/<slug>/city.json
   facades?: { building: string; name: string; color?: string; trim?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
     style?: 'house' | 'block' | 'balcony' | 'ribbon' | 'curtain' | 'blank' | 'school' | 'hospital' | 'church' | 'arcade' | 'hall';
     storeys?: number; sign?: string; source: Source }[];
+  // Big LED screens (SPEC.md §4), at most 12. `at` is the middle of the foot, off the street and clear of houses; `facing` is where
+  // it shines, degrees clockwise from north; `high` its middle, m (default 9, as `width`); `hours` from when to when it is on.
+  // `source` says who saw it there, or starts with "Illustrative:".
+  screens?: { id: string; at: [number, number]; facing: number; width?: number; high?: number; hours?: [string, string]; source: string }[];
   region: { name: string; osm_relation?: string } | { bbox: [number, number, number, number]; include_boundary?: true };
   subdivision: { admin_level: number; label: LocalizedText };        // e.g. 10, "barangay"
   languages: string[];           // extra content languages besides "en", e.g. ["fil", "bcl"]
@@ -311,7 +315,10 @@ City {                           // cities/<slug>/city.json
     // one above 0. Illustrative unless a survey backs it, and `source` says which.
     trees?: {
       mix: Partial<Record<Look, number>>; // Look: 'dome' | 'spreading' | 'layered' | 'flowering' | 'palm' | 'needle'
-      kinds?: TreeSpecies[]; // the trees behind the looks and their year (below); at most 8
+      kinds?: TreeSpecies[]; // the trees behind the looks and their year (below); at most 12 with those of the next two
+      banks?: BankTrees;     // what grows along the rivers
+      old?: OldTrees;        // a few that have grown huge
+      shower?: LeafShowers;  // when old leaves come down in clouds
       source: string;
     };
     // The year (below): the share of the grass that is straw, 0–1, and how high the rivers stand, −1 to 1.
@@ -421,7 +428,7 @@ TreeSpecies {                    // climate.trees.kinds
   name: string;                  // the common name, e.g. "Narra"; the menu's hints use it
   look: Look;                    // which of the six looks its trees have
   share: number;                 // its share of the trees that take that look, in (0, 1]
-  flowers?: { color: "#rrggbb"; months: Monthly; carpet: number };  // carpet 0–1
+  flowers?: { color: "#rrggbb"; months: Monthly; carpet: number; fluff?: true };  // carpet 0–1; fluff: open pods
   leaves?: Monthly;              // absent: evergreen
   young?: "#rrggbb";             // the color of its new leaves, only with `leaves`; absent: bright green
   turning?: { color: "#rrggbb"; months: Monthly };
@@ -430,8 +437,16 @@ TreeSpecies {                    // climate.trees.kinds
 BankTrees = {                    // climate.trees.banks: what the map plants along its rivers by itself
   name: string; look: "bamboo";
   share: number;                 // how much of the banks has them, in (0, 1]
+  leaves?; young?; turning?;     // as for the kinds
   source: string;                // for the plant and its place by a river; where each stands is illustrative
 };
+OldTrees = {                     // climate.trees.old: a few of the mapped trees, grown huge
+  share: number;                 // how many of the places with room for one have one, in (0, 1]
+  kinds: { name: string; look: "grand" | "dense" | "lofty"; share: number;   // each look once; shares add up to at most 1
+           flowers?; leaves?; young?; turning?; source: string }[];
+  roosts?: { source: string };   // birds come home to them at dusk
+};
+LeafShowers = { months: Monthly; source: string };  // climate.trees.shower: how often old leaves come down in clouds
 
 LocalizedText = { en: string } & { [lang: string]: string };  // keys limited to "en" + city.languages
 Weights = { car?: number; motorcycle?: number; tricycle?: number; jeepney?: number; bus?: number; truck?: number; bicycle?: number };  // ≥ 0, at least one > 0
@@ -461,7 +476,7 @@ LandmarkFact {
 
 ```
 
-**The year** (`climate.trees.kinds`, `climate.grass`, `climate.rivers`, `climate.termites`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
+**The year** (`climate.trees`, `climate.grass`, `climate.rivers`, `climate.termites`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
 
 | Field | Unit | What it means |
 |---|---|---|
@@ -474,8 +489,10 @@ LandmarkFact {
 | `kinds[].flowers.carpet` | 0–1 | How thickly its petals lie on the ground under a tree in full flower |
 | `kinds[].leaves` | 0–1 | The share of its leaves that are on its trees. Leave it out for an evergreen. Where it rises, the leaves that come are new ones and drawn bright: nothing else says when |
 | `kinds[].turning.months` | 0–1 | The share of its leaves that have changed color before they fall |
+| `kinds[].flowers.fluff` | true | They are open pods, not flowers: white tufts on bare boughs that the wind carries off |
+| `shower.months` | 0–1 | How often the season's wind takes the old leaves off in clouds; 1 is about every 45 seconds in a view with trees |
 
-- **A pack names at most eight kinds** (`MOST_TREE_SPECIES`: the trees' shader has room for these). They divide the looks of `trees.mix`, which stays the mix of shapes. The validator refuses shares above 1 for one look, a list that is not twelve long, values out of range, and a year for palms and conifers. Colors are `#rrggbb`.
+- **A pack names at most twelve kinds** (`MOST_TREE_SPECIES`: the trees' shader has room for these), counting the banks' and the old ones. They divide the looks of `trees.mix`, which stays the mix of shapes. The validator refuses shares above 1 for one look, a list that is not twelve long, values out of range, and a year for palms and conifers. Colors are `#rrggbb`.
 - **What needs a source:** when a kind flowers, sheds and turns, that the city or its country has it, and when the rains and the rivers are low and high. Prefer local sources, and say in `source` when one is from elsewhere.
 - **What may be illustrative**, if the `source` says so: which tree on the map is of which kind (OpenStreetMap seldom records species), the shares, and the twelve numbers themselves where a source has only words ("from April to June"). Where a survey contradicts the shares, the `source` says that too.
 - **Names** are common nouns with a capital, such as "Fire tree". The menu's hints make "Fire trees and narra" of them: anything in brackets at the end is left out, "tree" becomes "trees", and all but the first start with a small letter.

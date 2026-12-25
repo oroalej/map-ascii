@@ -32,3 +32,8 @@ export function inside(
   const across = up / Math.cos((lat * Math.PI) / 180);
   return lng > west - across && lng < east + across && lat > south - up && lat < north + up;
 }
+/** A place so many m east and south of another. */
+export function placed([lng, lat]: LngLat, [east, south]: readonly [number, number]): LngLat {
+  const across = METERS_PER_DEGREE * Math.cos((lat * Math.PI) / 180);
+  return [lng + east / across, lat - south / METERS_PER_DEGREE];
+}

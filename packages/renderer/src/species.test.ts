@@ -7,11 +7,13 @@ import { crownTree, packTrees } from './raster/tree-records';
 import { castVertex } from './shaders/shadows';
 import { inkTreeVertex, leafVertex } from './shaders/drawings/trees';
 import {
+  BAMBOO,
   BARE,
   bareTrees,
   bloomsWithin,
   cityTrees,
   lookShares,
+  OLD,
   speciesGlsl,
   speciesUniforms,
   treeAt,
@@ -171,7 +173,7 @@ describe('the shaders', () => {
   it('make bananas and bamboo of what is left of a look only where the city has kinds of it', () => {
     const { u_species } = speciesUniforms(city);
     const looks = u_species.filter((_, i) => i % 4 === 0).map(Math.trunc);
-    expect(looks).toEqual([1, 1, 0, 2, -1, -1, -1, -1]);
+    expect(looks).toEqual([1, 1, 0, 2, ...Array<number>(MOST_TREE_SPECIES - 4).fill(-1)]);
     expect(inkTreeVertex).toContain('rest = rest || int(u_species[i].x) == tree.look;');
   });
 });
@@ -213,6 +215,55 @@ describe('bare trees', () => {
     expect(bareTrees(city, EVERGREEN)).toEqual([]);
     expect(bareTrees(city, year([1, 0.9, 0]))).toEqual([]);
     expect(bareTrees(cityTrees(), EVERGREEN)).toEqual([]);
+  });
+});
+
+describe('old giants', () => {
+  const OLD_ONES = cityTrees({
+    ...TREES,
+    old: {
+      share: 1,
+      kinds: [
+        { name: 'Old balete', source: 'test', look: 'dense', share: 0.5 },
+        { name: 'Old kapok', source: 'test', look: 'lofty', share: 0.5, leaves: flat(0), flowers: { months: flat(1), color: '#ffffff', carpet: 0, fluff: true } }, // prettier-ignore
+      ],
+    },
+  });
+  const [balete, kapok] = [6, 7];
+  const giant = (mapped: number) => treeLook(OLD_ONES, SEEDS[7]!, mapped);
+
+  it('are of the kind that the tile worker says, whatever their dice', () => {
+    expect(giant(balete)).toEqual({ look: OLD + 1, kind: 4 });
+    expect(giant(kapok)).toEqual({ look: OLD + 2, kind: 5 });
+    // One that the pack has none of is of no kind, and no other tree is one.
+    expect(giant(5)).toEqual({ look: OLD, kind: -1 });
+    expect(SEEDS.every((seed) => treeLook(OLD_ONES, seed, 0).look < OLD)).toBe(true);
+  });
+
+  it('leave the other trees their made-up flowers where the city names no kinds of these', () => {
+    const { kinds: _, ...unnamed } = TREES;
+    const banks = { name: 'Bamboo', look: 'bamboo', share: 1, source: 'test' } as const;
+    const tiles = [{ tile: { z: 16, x: 55_247, y: 30_252 }, mesh: {} }];
+    const named = (trees: typeof TREES) => treeAt(tiles, [123.4, 13.6], cityTrees(trees), EVERGREEN).named; // prettier-ignore
+    expect(named({ ...unnamed, banks })).toBe(false);
+    expect(named({ ...TREES, banks })).toBe(true);
+    // The shaders tell by the first kind, whose look is none that has dice.
+    expect(speciesUniforms(cityTrees({ ...unnamed, banks }), EVERGREEN).u_species[0]).toBe(BAMBOO);
+    expect(speciesGlsl).toContain(`u_species[0].x < ${BAMBOO}.0`);
+  });
+
+  it('tell the shaders of their fluff, which hides nobody under their bare boughs', () => {
+    const now = year(...Array.from({ length: 5 }, (): [number, number, number] => [0, 1, 0]), [1, 0, 0]); // prettier-ignore
+    const { u_dyes } = speciesUniforms(OLD_ONES, now);
+    expect(u_dyes[4 * 5 + 3]).toBeLessThan(0);
+    expect(u_dyes[4 * 4 + 3]).toBeGreaterThanOrEqual(0);
+    const at = crownTree(0, SEEDS[7]!, kapok);
+    const own = ((at >> 2) & 2047) / 1024;
+    const [from, to, least, most] = bareTrees(OLD_ONES, now).slice(4 * 5) as [number, number, number, number]; // prettier-ignore
+    expect(own).toBeGreaterThanOrEqual(from);
+    expect(own).toBeLessThan(to);
+    // Whatever its own dice are.
+    expect([least < 0, most > 1]).toEqual([true, true]);
   });
 });
 

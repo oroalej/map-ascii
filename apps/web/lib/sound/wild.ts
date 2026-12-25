@@ -190,9 +190,17 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   // The same leaves, slower and softer: nobody drives through them.
   rustle: { name: 'scatter', rate: [0.72, 0.86], gain: 0.4, from: STREETS_FROM },
   gravel: { name: 'gravel', rate: [0.88, 1.08], from: STREETS_FROM },
+  // A whole street of trees shaken at once: a shaken tree, long and low.
+  shower: { name: 'shake', rate: [0.5, 0.6], from: [16.5, 18.5] },
+  // Starlings, not swallows: harsher and lower, and all at once.
+  roost: { name: 'twitter', rate: [0.6, 0.82], from: [16.8, 18.6] },
+  startle: { name: 'wingsFlock', rate: [0.9, 1.05], hand: true },
+  bees: { name: 'bees', rate: [0.92, 1.1], from: [18.6, 20] },
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },
+  // From up on its post: softer than what goes by under it.
+  jingle: { name: 'jingle', rate: [0.94, 1.06] },
   // Through a window: softer than a streetlight's under the visitor's own finger.
   lampswitch: { name: 'lampSwitch', rate: [0.86, 1.02], gain: 0.6 },
 };
@@ -208,6 +216,7 @@ const GAP: Partial<Record<ShotName, number>> = {
   coo: 5,
   splash: 0.7,
   ballast: 1.2,
+  jingle: 1,
   lampSwitch: 1.2,
   lap: 4,
   bamboo: 2.5,
@@ -215,6 +224,9 @@ const GAP: Partial<Record<ShotName, number>> = {
   jolt: 4,
   scatter: 3,
   gravel: 4,
+  shake: 1,
+  twitter: 1.1,
+  bees: 3,
 };
 
 /** What wheels will do to the holes in sight: loaded before they get there, or it is heard too late. */
@@ -327,6 +339,7 @@ export class Swarms {
     }
     const carry = carryOf('flock');
     const [heard] = s.swarms
+      .filter(({ roosts }) => !roosts)
       .map((swarm) => ({ swarm, from: hearFrom(s, swarm, true) }))
       .filter(({ from }) => closeness(from, carry) > 0);
     if (!heard) this.twitters = undefined;

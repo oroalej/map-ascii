@@ -156,12 +156,17 @@ export function standing(
     }
   for (const fixture of fixtures)
     if (fixture.kind === 'streetlight') {
-      const { out, glow = 0, tint, style, state, base, tip } = fixture;
+      const { out, glow = 0, tint, style, state, base, tip, seed } = fixture;
       const on = out ? -1 : glow;
       if (style === 'lantern') stand('lantern', base, on, tint);
       else if (state !== LampState.dead) {
         line(Mark.arm, base, tip);
-        stand('lamp', tip, on, tint);
+        stand(
+          style === 'bulb' ? 'bulb' : 'lamp',
+          tip,
+          on,
+          tint ?? (style === 'bulb' ? seed >> 3 : 0),
+        );
       }
     } else if (fixture.kind === 'flagpole') move('flag', fixture.base, Moves.flies, fixture.seed);
     else if (fixture.kind === 'utility-pole') stand('pole', fixture.pole.at);
