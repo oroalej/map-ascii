@@ -318,6 +318,12 @@ const openTiles = (atlas: AtlasState) => {
   if (options.climate?.rivers) source.setRivers();
   const banked = options.climate?.trees?.banks;
   if (banked) source.setBamboo(banked.share);
+  const old = options.climate?.trees?.old;
+  if (old) {
+    let to = 0;
+    const kinds = old.kinds.map(({ look, share }) => ({ look, to: (to += share) }));
+    source.setOldTrees({ share: old.share, kinds });
+  }
   if (options.unpaved) source.setUnpaved(options.unpaved);
   if (options.quartersUrl) source.setQuarters(new URL(options.quartersUrl, atlas.canvas.ownerDocument.baseURI).href); // prettier-ignore
   return cache;

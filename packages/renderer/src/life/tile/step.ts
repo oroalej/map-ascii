@@ -97,6 +97,7 @@ import {
 import {
   backUpToTurn,
   bodyCentresOwned,
+  makesRoom,
   recoverySearchReady,
   stoppedForGood,
   trafficTooClose,
@@ -107,7 +108,7 @@ import {
   commitBackoff,
   finishLateral,
   makeRoomBehind,
-  reverseOnLine,
+  reverse,
   steerForward,
   steerMoved,
   steerOut,
@@ -447,6 +448,7 @@ export function stepFrame(
       maneuver &&
       maneuver !== m &&
       maneuver.dir !== m.dir &&
+      makesRoom(life, maneuver) &&
       Math.hypot(m.x - maneuver.x, m.y - maneuver.y) <
         ((VEHICLES[m.vehicle!].length + VEHICLES[maneuver.vehicle!].length) / 2 + 2) * life.perMeter
     ) {
@@ -571,10 +573,10 @@ export function stepFrame(
         if (life.narrows?.vehicleLimit(m, dt, limit, env?.diagnostics)) intentionalHold = true;
         if (life.oncoming.vehicleLimit(m, dt, limit, env?.diagnostics)) intentionalHold = true;
         turnsBack = !!life.wading?.halt(m, dt, limit) && !m.maneuver;
-        if (life.detours?.turnsBack(m)) {
+        if (life.detours?.turnsBack(m) || life.oncoming.turnsBack(m)) {
           turnsBack = true;
           intentionalHold = false;
-        }
+        } else if (life.recoveryApproaches.get(m)?.leaves) intentionalHold = false;
         const stalled = env?.stalled?.get(m);
         if (stalled !== undefined) {
           limit.target = Math.min(limit.target, stalled * life.perMeter);
@@ -915,7 +917,10 @@ export function stepFrame(
       m.v = 0;
       continue;
     }
-    if (turnsBack || life.recoveryApproaches.has(m)) {
+    const turning = life.recoveryApproaches.get(m);
+    // As long as it is kept from making that room, others may pass.
+    if (turning) turning.held = intentionalHold;
+    if (turnsBack || turning) {
       // Retain the selected retreat instead of returning to the blocked nose
       // between attempts. Signal/service holds freeze it. A following cap
       // limits forward travel, while this already selected retreat stays swept.
@@ -925,6 +930,7 @@ export function stepFrame(
           pass?.recovered?.(m);
           env?.diagnostics?.recovery(m, 'vehicle');
           life.wading?.turned(m);
+          life.oncoming.turned(m);
           // A driver minds it who has to turn round for the water.
           const mood = turnsBack && turnedBy(m);
           if (mood && env?.emojiTime)
@@ -1118,7 +1124,10 @@ export function stepFrame(
         const trial = snapshotMover(m);
         restoreMover(m, before);
         guard.contact(m, trial);
+        // It may be the one that has to back up.
+        const { roadBackoff } = m;
         restoreMover(m, trial);
+        if (roadBackoff !== undefined) before.roadBackoff = m.roadBackoff = roadBackoff;
       }
       const correctingCurve =
         m.curveLengthM !== undefined &&
@@ -1290,11 +1299,12 @@ export function stepFrame(
             if (lateral < 1e-8 || lateral > dt * steeringSpeed + 1e-8) continue;
           }
           if (!walking && share! < 0) {
-            const retreat = reverseOnLine(
+            const retreat = reverse(
               life,
               m,
               dt *
                 life.perMeter *
+                swung *
                 Math.min(ROAD_AVOID.reverse, m.speed / life.perMeter / Math.SQRT2),
             );
             if (retreat <= 1e-8 * life.perMeter || life.railCrossings.backsOnto(m)) continue;
@@ -1345,10 +1355,16 @@ export function stepFrame(
         moved = 0;
         // Nowhere left to reverse into: steer out from here with the room it made.
         if (backing) {
-          m.roadBackoff = undefined;
           life.cornered.set(m, life.time);
           life.turnsAfter.delete(m);
           makeRoomBehind(life, i);
+          if (guard?.makeRoomBehind) {
+            reverse(life, m, FOLLOW.minGap * life.perMeter);
+            life.advance(m, 0, false);
+            guard.makeRoomBehind(m);
+            restoreMover(m, before);
+          }
+          m.roadBackoff = undefined;
         }
       } else if (m.kind === 'vehicle') clearPastCurve(life, m);
       if (m.kind === 'vehicle') finishLateral(life, m, before);
@@ -1377,7 +1393,8 @@ export function stepFrame(
           // Having reversed, it tries again from scratch.
           m.guardWait = undefined;
         else if (pinned(life, m)) {
-          for (const r of [...table.holds(m)]) table.release(m, r.movement.key);
+          // Whoever is in a box keeps it: others would drive into it there.
+          for (const r of [...table.holds(m)]) if (!r.inside) table.release(m, r.movement.key);
           if (m.roadBackoff === undefined && m.guardWait! >= 2 * LANE.yieldAfter)
             m.roadBackoff = ROAD_AVOID.room;
         }
@@ -1386,8 +1403,15 @@ export function stepFrame(
         // Pinned both ways: whoever queued up behind backs off to give it room.
         if (!fits && !m.maneuver && (m.terrainWait ?? 0) >= LANE.yieldAfter)
           makeRoomBehind(life, i);
-        if ((m.terrainWait ?? 0) >= SQUEEZE.after) life.squeezes.add(m);
-        else if (fits && life.squeezes.has(m) && !touchesTerrain(life, m)) life.squeezes.delete(m);
+        // Two that have got caught on each other rub past as well.
+        if (Math.max(m.terrainWait ?? 0, m.guardWait ?? 0) >= SQUEEZE.after) life.squeezes.add(m);
+        else if (
+          fits &&
+          life.squeezes.has(m) &&
+          !touchesTerrain(life, m) &&
+          !guard?.parkedAhead?.(m, true)
+        )
+          life.squeezes.delete(m);
       }
       const commanded = distance;
       let ordinaryForward = false;

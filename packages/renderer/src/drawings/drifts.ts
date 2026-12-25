@@ -21,7 +21,7 @@ export const driftsLie = ({
   if (!year || !lay) return false;
   const season = driftSeason(year);
   return species.kinds.some(
-    (_, kind) => driftUnder(season, treeNow(year, kind, 0).leaves) > DRIFTS.least,
+    ({ fluff }, kind) => driftUnder(season, treeNow(year, kind, 0).leaves, fluff) > DRIFTS.least,
   );
 };
 

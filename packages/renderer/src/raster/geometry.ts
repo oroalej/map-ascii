@@ -21,6 +21,7 @@ import {
   FRONTAGE_KINDS,
   vendorAccessRestricted,
   type FrontageKind,
+  type OldTreeLook,
 } from '@atlas/shared';
 import { parseSignalLayout } from '@atlas/shared';
 import {
@@ -123,6 +124,7 @@ import { bankClumps, CLUMPS } from './bank-trees';
 import { plantedSeed } from './groves';
 import { isHome } from './homes';
 import { GlowBuilder, litBy, Lit } from './glow';
+import { giantsAmong } from './old-trees';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
 import { dustNear, TRACK_M, type DirtRoad } from './dirt';
 import { crownTree, dustyKind, packTrees, type TreeRecord } from './tree-records';
@@ -800,18 +802,77 @@ function humpStreet({ kind, past }: TileFeature['feature']['properties']): HumpS
       : undefined;
 }
 
-/** The city's buildings that stand on the ground. */
+/** Whether it is one of the city's buildings that stand on the ground. */
+const stands = ({ type, properties: p }: TileFeatureLike) =>
+  type === 3 &&
+  isBuilding(String(p.class)) &&
+  Number(p.height) > 0 &&
+  p.region !== true &&
+  p.detail_overhead !== true;
 const standing = (features: readonly TileFeature[]) =>
-  features
-    .filter(
-      ({ feature: { type, properties: p } }) =>
-        type === 3 &&
-        isBuilding(String(p.class)) &&
-        Number(p.height) > 0 &&
-        p.region !== true &&
-        p.detail_overhead !== true,
-    )
-    .map(({ rings }) => rings);
+  features.filter(({ feature }) => stands(feature)).map(({ rings }) => rings);
+
+/** How many of a city's trees are old giants, and up to which share of these each look goes, in their order. */
+export type OldTreesHere = { share: number; kinds: readonly { look: OldTreeLook; to: number }[] };
+/** What a tile's layers have, by layer, in its own units; or only those `of` them. */
+const featuresOf = (
+  layers: Record<string, TileLayerLike>,
+  of?: (feature: TileFeatureLike) => boolean,
+) =>
+  new Map(
+    Object.entries(layers)
+      .filter(([name]) => !['seasons', 'utilities'].includes(name) && !skippedLayers.has(name))
+      .map(([name, layer]): [string, TileFeature[]] => {
+        const scale = EXTENT / layer.extent;
+        return [
+          name,
+          Array.from({ length: layer.length }, (_, f) => layer.feature(f))
+            .filter((feature) => !of || of(feature))
+            .map((feature) => {
+              const rings = feature
+                .loadGeometry()
+                .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
+              return { feature, rings };
+            }),
+        ];
+      }),
+  );
+/** A tree that has grown old: its look, its crown's radius in tile units, and its height, m. */
+type Old = { variant: OldTreeLook; radius: number; high: number };
+/** Those of a tile, by their features. What the map or a curator says more of stays as it is. */
+function oldTreesIn(
+  features: readonly TileFeature[],
+  old: OldTreesHere,
+  tile: TileAddress,
+  unitMeters: number,
+  today: readonly TileFeature[] = features,
+): Map<TileFeatureLike, Old> {
+  const trees = features.filter(
+    ({ feature: { type, properties: p }, rings }) =>
+      type === 1 &&
+      p.class === 'tree' &&
+      p.region !== true &&
+      p.landmark !== true &&
+      p.past === undefined &&
+      Number(p.crown) > 0 &&
+      (p.variant === undefined || p.variant === 'broadleaved') &&
+      rings.length === 1 &&
+      rings[0]!.length === 1,
+  );
+  const giants = giantsAmong(
+    trees.map(({ rings }) => rings[0]![0]!),
+    standing(today),
+    { share: old.share, kinds: old.kinds.map(({ to }) => to) },
+    tile,
+    unitMeters,
+  );
+  return new Map(
+    giants.map(({ index, kind, radius, high }) => [
+      trees[index]!.feature,
+      { variant: old.kinds[kind]!.look, radius, high },
+    ]),
+  );
+}
 
 /** The layer of what no tile has: the bamboo along the rivers. */
 const PLANTED = 'planted';
@@ -1052,6 +1113,13 @@ export function buildTileGeometry(
    * in a past year, whose roofs keep to what is known of them.
    */
   quarters?: Quarters | false,
+  /** Which of its trees have grown old and huge (raster/old-trees.ts), if any. */
+  old?: OldTreesHere,
+  /**
+   * The tile as it is today, where `layers` are of a year not long ago: its houses say which trees have
+   * room to be old, so that none is large in one year and small in the next.
+   */
+  today?: Record<string, TileLayerLike>,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1108,23 +1176,7 @@ export function buildTileGeometry(
   const selections = new Map<string, ReturnType<typeof parseDetailSelection>>();
 
   // Read before anything is built: how a street is drawn depends on the others and the buildings.
-  const read = new Map(
-    Object.entries(layers)
-      .filter(([name]) => !['seasons', 'utilities'].includes(name) && !skippedLayers.has(name))
-      .map(([name, layer]): [string, TileFeature[]] => {
-        const scale = EXTENT / layer.extent;
-        return [
-          name,
-          Array.from({ length: layer.length }, (_, f) => {
-            const feature = layer.feature(f);
-            const rings = feature
-              .loadGeometry()
-              .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
-            return { feature, rings };
-          }),
-        ];
-      }),
-  );
+  const read = featuresOf(layers);
   if (parking && finest && unitMeters) {
     const all = [...read.values()].flat();
     for (const own of read.values()) own.push(...lotAisles(own, all, unitMeters));
@@ -1162,6 +1214,16 @@ export function buildTileGeometry(
   let brooks = false;
 
   const bamboos = finest && bamboo > 0 && unitMeters;
+  const giants =
+    finest && old && unitMeters
+      ? oldTreesIn(
+          features,
+          old,
+          tile,
+          unitMeters,
+          today && [...featuresOf(today, stands).values()].flat(),
+        )
+      : undefined;
   read.set(PLANTED, bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : []);
 
   for (const name of [...Object.keys(layers), PLANTED]) {
@@ -1205,7 +1267,8 @@ export function buildTileGeometry(
       const id = registry.index(featureId, () =>
         featureInfo(featureId, className, feature.properties),
       );
-      const rawHeight = Number(feature.properties.height ?? 0);
+      const giant = giants?.get(feature);
+      const rawHeight = giant?.high ?? Number(feature.properties.height ?? 0);
       const height = Number.isFinite(rawHeight)
         ? Math.max(rawHeight > 0 ? 1 : 0, Math.min(255, Math.round(rawHeight)))
         : 0;
@@ -1256,7 +1319,7 @@ export function buildTileGeometry(
           Flags.frontage |
           (frontage & 1 ? Flags.frontageLow : 0) |
           (frontage & 2 ? Flags.frontageHigh : 0);
-      const variant = variantCode(className, feature.properties.variant);
+      const variant = variantCode(className, giant?.variant ?? feature.properties.variant);
       const { shop_lng, shop_lat, shop_radius_m } = feature.properties;
       const shopPosition =
         tile &&
@@ -1333,14 +1396,15 @@ export function buildTileGeometry(
       const addCrown = (p: TilePoint, index = 0) => {
         if (!unitMeters || !(crown > 0)) return;
         const treeSeed = ownSeed + Math.imul(index, 0x9e3779b9);
-        const crownRadius = crown / 2 / unitMeters;
+        const crownRadius = giant?.radius ?? crown / 2 / unitMeters;
         const planted = plantedSeed(treeSeed >>> 0, tile!, p);
         trees.push([p.x, p.y, crownRadius, height, planted, variant]);
         const ring = crownRing(p, crownRadius, treeSeed).slice(0, -1);
         const reaches = ring.map((q) => Math.hypot(q.x - p.x, q.y - p.y));
-        // A conservative swept crown envelope: branches lean and flutter in any wind direction.
+        // A conservative swept crown envelope: branches lean and flutter in any wind direction. An old
+        // giant is high enough to park under, but for what its own trunk takes.
         // The flutter bound follows swayOffset, including its wake term, independently of cells.
-        const swept = Math.max(...reaches) * CROWN_SWEEP_FACTOR;
+        const swept = (giant ? crown / 2 / unitMeters : Math.max(...reaches)) * CROWN_SWEEP_FACTOR;
         life.area('parking-exclusion', [
           CROWN_CIRCLE.map((q) => ({ x: p.x + q.x * swept, y: p.y + q.y * swept })),
         ]);

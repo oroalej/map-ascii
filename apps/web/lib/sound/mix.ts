@@ -307,6 +307,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   squelch: 0.14,
   seedling: 0.08,
   sickle: 0.14,
+  bees: 0.05,
   quacks: 0.24,
   sweep: 0.15,
   applause: 0.2,
@@ -967,12 +968,14 @@ export function loopLevels(
   // The field behind them takes note: with one in eight hushed, it is down to a third.
   const calm = (1 - hush) ** 8;
   set('frogs', calm * calling * ramp(15, 18, s.zoom) * Math.sqrt(2 * share(s, FIELDS)));
-  // Two flocks are too far apart to be heard at once.
+  // The loudest of them: at sunset the birds of an old tree are out as well as the swallows.
   for (const swarm of s.swarms) {
     const from = hearFrom(s, swarm, true);
     const close = closeness(from, carryOf('flock'));
     const turns = FULL.straight + (1 - FULL.straight) * ramp(0, FULL.turns, swarm.turns);
+    const here = out.get('flock');
     set('flock', swarming(swarm, s.zoom) * fade(close) * turns, from.pan, close);
+    if (here && here.gain > (out.get('flock')?.gain ?? 0)) out.set('flock', here);
   }
   for (const [name, { level, pan, near: close, rate }] of festiveLoops(s)) {
     // One hymn at a time, and one drum line: the band waits while the devotees sing, and the

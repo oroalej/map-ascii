@@ -51,7 +51,37 @@ function croak(out: Float32Array, time: number, seconds: number, c: Croak, rand:
   }
 }
 
+/** Bees round a tree in flower: how many come close at most, and how long it lasts, s. */
+const HUMS = [
+  { seconds: 2.4, bees: 5 },
+  { seconds: 2, bees: 3 },
+  { seconds: 2.5, bees: 6 },
+] as const;
+
 export const CRITTER_SHOTS = {
+  // Each bee comes by, hangs before a flower and goes on: its note, some 230 beats of its wings a
+  // second, rises as it nears and sinks again, and is never quite steady.
+  bees(rand, take) {
+    const { seconds, bees } = nth(HUMS, take);
+    const out = buffer(seconds);
+    for (let k = 0; k < bees; k++) {
+      const lasts = between(rand, 0.9, 1.7);
+      const from = (seconds - lasts - 0.05) * (k / Math.max(1, bees - 1));
+      const note = between(rand, 195, 262);
+      const wobble = () => note * between(rand, 0.96, 1.05);
+      const near = between(rand, 0.3, 1);
+      tone(
+        out,
+        from,
+        lasts,
+        [0, note * 1.05, 0.2, wobble(), 0.4, wobble(), 0.6, wobble(), 0.8, wobble(), 1, note * 0.9],
+        [0, 0, 0.35, near, 0.55, near * 0.7, 0.7, near * 0.9, 1, 0],
+        [1, 0.62, 0.42, 0.3, 0.2, 0.13, 0.08],
+      );
+    }
+    return filter(out, 'low', 1500, 0.6, false);
+  },
+
   // A rice-field frog, "krrok": low and round, a few slow pulses that run together. It is over about
   // when the throat is seen to sink again.
   frogCroak(rand, take) {

@@ -11,6 +11,7 @@ import type { LngLatBounds } from './procession';
 import type { Mover, TileLife } from './simulate';
 
 export { spawnMargin } from './config';
+import { trapped } from './tile/way-round';
 export type LifeViewContext = { bounds: LngLatBounds; spawnMarginM: number };
 export type PendingSeed = {
   mover: Mover;
@@ -291,7 +292,10 @@ export function birthFits(
   guard: BirthGuard,
   reject?: (reason: ContinuityRejection) => void,
 ) {
-  if (m.kind === 'vehicle' && (!life.junctionIndex.canSpawnVehicle(m) || life.narrows?.inside(m))) {
+  if (
+    m.kind === 'vehicle' &&
+    (trapped(life, m) || !life.junctionIndex.canSpawnVehicle(m) || life.narrows?.inside(m))
+  ) {
     reject?.('geometry');
     return false;
   }

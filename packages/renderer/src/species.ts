@@ -1,14 +1,21 @@
 /**
- * Which of a city's kinds of tree (the pack's `climate.trees.kinds`) each tree is, and how it stands
+ * Which of a city's kinds of tree (the pack's `climate.trees`) each tree is, and how it stands
  * today: in flower, bare or turned. All of it comes from the tree's seed, so whatever draws it, casts
  * its shadow or shakes it agrees: in GLSL here for the shaders (`speciesGlsl`), and as functions for
  * the legend (in-view.ts) and the taps (touch/tree.ts). Part of the surfaces' module.
  */
-import { MOST_TREE_SPECIES, TREE_LOOKS, type ClimateConfig, type TreeMix } from '@atlas/shared';
+import {
+  MOST_TREE_SPECIES,
+  OLD_TREE_LOOKS,
+  TREE_LOOKS,
+  treeKinds,
+  type ClimateConfig,
+  type TreeMix,
+} from '@atlas/shared';
 import type { LngLatBounds } from './life/procession';
 import { EVERGREEN, TURN, turned, turnedGlsl, type KindNow, type YearNow } from './life/year';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from './raster/tile-space';
-import { mappedKind, TREE_STRIDE, treeDust } from './raster/tree-records';
+import { mappedKind, ownDice, TREE_STRIDE, treeDust } from './raster/tree-records';
 import type { TileId } from './tiles';
 
 /** How common each look is among trees the map gives no kind, unless the city's pack says. */
@@ -36,6 +43,8 @@ export type TreeKind = {
   /** Colors, 0xRRGGBB; and how thickly its petals lie, 0–1. */
   flowers: number | undefined;
   carpet: number;
+  /** They are the fluff of its pods: white tufts here and there on its bare boughs. */
+  fluff?: boolean;
   turning: number | undefined;
   young: number;
 };
@@ -49,16 +58,16 @@ export function cityTrees(trees?: ClimateConfig['trees']): CityTrees {
   const hex = (color?: string) => (color ? parseInt(color.slice(1), 16) : undefined);
   return {
     looks: lookShares(trees?.mix),
-    kinds: (trees?.kinds ?? []).map(({ name, look, share, flowers, turning, young }) => {
-      const at = TREE_LOOKS.indexOf(look);
-      const from = at + taken[at]!;
-      taken[at]! += share;
+    kinds: treeKinds(trees).map(({ name, look, share, flowers, turning, young }) => {
+      const at = lookOf(look);
+      // What the map or the worker names is of its one kind, whatever its dice.
+      const from = at < BAMBOO ? at + taken[at]! : at;
+      const to = at < BAMBOO ? at + Math.min(1, (taken[at]! += share)) : at + 1;
       return {
-        name,
-        from,
-        to: at + Math.min(1, taken[at]!),
+        ...{ name, from, to },
         flowers: hex(flowers?.color),
         carpet: flowers?.carpet ?? 0,
+        ...(flowers?.fluff && { fluff: true }),
         turning: hex(turning?.color),
         young: hex(young) ?? YOUNG,
       };
@@ -71,7 +80,19 @@ export function cityTrees(trees?: ClimateConfig['trees']): CityTrees {
  * by its dice: where it is among the kinds of crown (shaders/drawings/trees.ts).
  */
 export const BAMBOO = 9;
+/** And that of the first of the old giants (`OLD_TREE_LOOKS`), which come after it. */
+export const OLD = BAMBOO + 1;
+/** What a mapped kind's number (`TREE_KINDS` + 1) is past its look, from bamboo's on. */
+const MAPPED = BAMBOO - 4;
+const lookOf = (look: ReturnType<typeof treeKinds>[number]['look']): number =>
+  look === 'bamboo'
+    ? BAMBOO
+    : (TREE_LOOKS as readonly string[]).includes(look)
+      ? (TREE_LOOKS as readonly string[]).indexOf(look)
+      : OLD + (OLD_TREE_LOOKS as readonly string[]).indexOf(look);
 
+/** Whether a city says of which kinds its trees are, and not only what grows on its banks or has grown old. */
+const namesKinds = ({ kinds }: CityTrees) => kinds.some(({ from }) => from < BAMBOO);
 /** How differently one kind's trees go through its year, and from how little left they are bare. */
 const APART = 4;
 export const BARE = 0.45;
@@ -87,7 +108,7 @@ export const dyeGlsl = /* glsl */ `vec3 dyeOf(float hex) {
 export const speciesGlsl = /* glsl */ `
 uniform float u_mix[6];                // up to which share of the dice each look goes
 uniform vec4 u_species[${MOST_TREE_SPECIES}];             // each kind's part of its look's dice; how many are in flower; their leaves
-uniform vec4 u_dyes[${MOST_TREE_SPECIES}];                // its flowers' color, and what its leaves turn; how many have; its petals
+uniform vec4 u_dyes[${MOST_TREE_SPECIES}];                // its flowers' color, and what its leaves turn; how many have; its petals, below 0 its fluff
 ${turnedGlsl}
 // A tree's look and, or -1, its kind: by the low dice of its seed, unless the map says what it is.
 // Blossom and palms are rarer in the woods than in town, and so are the kinds. A mapped broadleaf
@@ -99,8 +120,8 @@ ivec2 treeLook(uint seed, int mapped, bool wood) {
     if (dice >= u_mix[i]) { look = i + 1; from = u_mix[i]; }
   float into = min((dice - from) / max(u_mix[look] - from, 0.0001), 0.9999);
   if (wood && look > 2 && (seed >> 10u & 3u) > 0u) look = int(seed >> 12u & 1u);
-  if (mapped == 4) return ivec2(${BAMBOO}, -1);
-  if (mapped == 1) look = 4;
+  if (mapped > 3) { look = mapped + ${MAPPED}; into = 0.5; }
+  else if (mapped == 1) look = 4;
   else if (mapped == 2) look = 5;
   else if (mapped == 3 && look > 3) return ivec2(int(seed >> 10u & 1u), -1);
   if (wood && (seed >> 14u & 3u) > 0u) return ivec2(look, -1);
@@ -116,8 +137,12 @@ vec4 treeNow(int kind, uint seed) {
   if (kind < 0) return vec4(0.0, 1.0, 0.0, 0.0);
   float own = float(seed >> 14u & 1023u) / 1023.0;
   float bloom = turned(u_species[kind].z, own);
-  return vec4(bloom, ownShare(u_species[kind].w, own), ownShare(u_dyes[kind].z, 1.0 - own), bloom * u_dyes[kind].w);
+  return vec4(bloom, ownShare(u_species[kind].w, own), ownShare(u_dyes[kind].z, 1.0 - own), bloom * abs(u_dyes[kind].w));
 }
+// As the function of that name does: the kinds of the looks come first.
+bool namesKinds() { return u_species[0].y > 0.0 && u_species[0].x < ${float(BAMBOO)}; }
+// Whether its flowers are fluff, which hides nothing.
+bool fluffy(int kind) { return kind >= 0 && u_dyes[kind].w < 0.0; }
 ${dyeGlsl}
 `;
 
@@ -146,7 +171,12 @@ export function speciesUniforms({ looks, kinds }: CityTrees, year: YearNow = EVE
     const kind = kinds[i];
     const { flowers, leaves, turning, lately, before } = nowOf(year, i);
     u_species.push(...(kind ? [kind.from, kind.to] : [-1, -1]), flowers, leaves);
-    u_dyes.push(kind?.flowers ?? 0, kind?.turning ?? 0, turning, kind?.carpet ?? 0);
+    u_dyes.push(
+      kind?.flowers ?? 0,
+      kind?.turning ?? 0,
+      turning,
+      kind?.fluff ? -Math.max(kind.carpet, 0.001) : (kind?.carpet ?? 0),
+    );
     u_sprouts.push(lately, before, kind?.young ?? 0, 0);
   }
   return { u_mix: looks, u_species, u_dyes, u_sprouts };
@@ -159,9 +189,9 @@ export function treeLook({ looks, kinds }: CityTrees, seed: number, stored: numb
   let look = 0,
     from = 0;
   for (let i = 0; i < 5; i++) if (dice >= looks[i]!) [look, from] = [i + 1, looks[i]!];
-  const into = Math.min((dice - from) / Math.max(looks[look]! - from, 0.0001), 0.9999);
-  if (mapped === 4) return { look: BAMBOO, kind: -1 };
-  if (mapped === 1) look = 4;
+  let into = Math.min((dice - from) / Math.max(looks[look]! - from, 0.0001), 0.9999);
+  if (mapped > 3) [look, into] = [mapped + MAPPED, 0.5];
+  else if (mapped === 1) look = 4;
   else if (mapped === 2) look = 5;
   else if (mapped === 3 && look > 3) return { look: (seed >> 10) & 1, kind: -1 };
   const at = look + into;
@@ -191,10 +221,14 @@ export const newLeaves = ({ leaves, lately }: KindNow) => Math.max(0, leaves - l
  * neither flowers nor leaves stand. Empty while no kind has any.
  */
 export function bareTrees({ looks, kinds }: CityTrees, year: YearNow): number[] {
-  const out = kinds.flatMap(({ from, to }, i) => {
-    const { flowers, leaves } = nowOf(year, i);
+  const out = kinds.flatMap(({ from, to, fluff }, i) => {
+    const now = nowOf(year, i);
     const look = Math.floor(from);
-    const [first, last] = [looks[look - 1] ?? 0, looks[look]!];
+    // Fluff hides nothing, and the culms of bamboo do without their leaves.
+    const [flowers, leaves] = [fluff ? 0 : now.flowers, look === BAMBOO ? 1 : now.leaves];
+    const dice = ownDice(look - MAPPED);
+    const [first, last] =
+      look < BAMBOO ? [looks[look - 1] ?? 0, looks[look]!] : [dice / 1024, (dice + 8) / 1024];
     // Where a tree's own share of leaves (`ownShare`) and of flowers (`turned`) pass `BARE`.
     const least = flowers * (1 + TURN) - TURN * BARE;
     const most =
@@ -293,7 +327,7 @@ export function treeAt(
       const { look, kind } = treeLook(city, seed, records[i + 5]!);
       there = {
         seed,
-        named: city.kinds.length > 0,
+        named: namesKinds(city),
         kind: city.kinds[kind],
         now: treeNow(year, kind, seed),
         dusty: treeDust(records[i + 5]!),
@@ -307,5 +341,5 @@ export function treeAt(
       };
     }
   }
-  return there ?? { seed: 0, named: city.kinds.length > 0, now: nowOf(year, -1) };
+  return there ?? { seed: 0, named: namesKinds(city), now: nowOf(year, -1) };
 }

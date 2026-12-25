@@ -58,6 +58,15 @@ const squeezed = (bodies: readonly Body[]): Body[] =>
     length: Math.max(0.4, b.length - SQUEEZE.length),
   }));
 
+/** Whether a body on the ground is that of a parked vehicle. */
+const isParked = (owner: object) => !('kind' in owner) && 'vehicle' in owner && 'paint' in owner;
+
+/** Whether it is a vehicle that is parked, or stands just now. */
+const stands = (owner: object) => {
+  const { kind, v } = owner as Partial<Mover>;
+  return isParked(owner) || (kind === 'vehicle' && v !== undefined && Math.abs(v) < 1e-6);
+};
+
 /** `LifeWorld.groundGuardSteps`. */
 export function* groundGuardSteps(
   world: LifeWorld,
@@ -455,11 +464,17 @@ export function* groundGuardSteps(
     identity: GroundAgent,
     ignore?: object,
     cached?: Body[],
+    shape = physicalShape,
   ) => {
     const physical = physicalSample(life, owner, previous, cached);
-    const score = occupied.conflicts(identity, physical, ignore, physicalShape);
+    const score = occupied.conflicts(identity, physical, ignore, shape);
     return { physical, score, before: physical.map((b) => ({ ...b })) };
   };
+  /** Vehicles that stand, as they count for whoever squeezes past them. */
+  const lean = (owner: object, b: Body): Body => (stands(owner) ? squeezed([b])[0]! : b);
+  const leanShape = (owner: object, b: Body): Body => lean(owner, b);
+  const leanPhysical = (owner: object, b: Body, i: number): Body =>
+    lean(owner, physicalShape(owner, b, i));
   const check = (
     life: TileLife,
     owner: GroundAgent,
@@ -476,6 +491,9 @@ export function* groundGuardSteps(
     if (!life.crossingWaits.permits(owner, before, world.clock, minimum, crossingTrial))
       return false;
     const onFoot = !('kind' in owner) || isWalker(owner.kind);
+    const squeezes = !onFoot && (life.squeezes.has(identity) || world.seamSqueezes.has(identity));
+    const shape = squeezes ? leanShape : undefined,
+      physicalOf = squeezes ? leanPhysical : physicalShape;
     const pair = buffer(owner);
     const next = bodies(life, owner, pair.trial);
     // All cart admission paths, including shopfront commerce, share campus exclusion.
@@ -487,10 +505,11 @@ export function* groundGuardSteps(
       return false;
     const previous = before ? bodies(previousLife, before, world.groundPrevious, identity) : next;
     let physical: Body[] | undefined;
-    const endScore = occupied.conflicts(identity, next, ignore);
+    const endScore = occupied.conflicts(identity, next, ignore, shape);
     // A clear destination needs no inherited-overlap score. Intermediate
     // poses still compare against the complete previous bodies below.
-    const oldScore = before && endScore > 0 ? occupied.conflicts(identity, previous, ignore) : 0;
+    const oldScore =
+      before && endScore > 0 ? occupied.conflicts(identity, previous, ignore, shape) : 0;
     let physicalOnly = false;
     let oldPhysicalScore = 0;
     let physicalBefore: Body[] | undefined;
@@ -501,12 +520,12 @@ export function* groundGuardSteps(
           physical,
           score: oldPhysicalScore,
           before: physicalBefore,
-        } = previousPhysical(life, owner, previous, identity, ignore, physical));
+        } = previousPhysical(life, owner, previous, identity, ignore, physical, physicalOf));
         const score = occupied.conflicts(
           identity,
           (physical = physicalSample(life, owner, next, physical)),
           ignore,
-          physicalShape,
+          physicalOf,
         );
         physicalOnly = score === 0 || (oldPhysicalScore > 0 && score < oldPhysicalScore - 1e-6);
       }
@@ -557,7 +576,6 @@ export function* groundGuardSteps(
     // Raster spacing is a preference, while physical terrain and swept collision
     // clearance are mandatory. Resolve inflation-only denials on the reject path.
     let escape: ((sample: readonly Body[]) => boolean) | undefined;
-    const squeezes = !onFoot && life.squeezes.has(identity);
     for (let step = 1; step <= steps; step++) {
       const t = step / steps;
       const sample = world.groundSample;
@@ -642,7 +660,7 @@ export function* groundGuardSteps(
             physical,
             score: oldPhysicalScore,
             before: physicalBefore,
-          } = previousPhysical(life, owner, previous, identity, ignore, physical));
+          } = previousPhysical(life, owner, previous, identity, ignore, physical, physicalOf));
         }
       }
       // The endpoint's complete inflated bodies were checked above. A clear
@@ -655,7 +673,7 @@ export function* groundGuardSteps(
               identity,
               physicalOnly ? (physical = physicalSample(life, owner, sample, physical)) : sample,
               ignore,
-              physicalOnly ? physicalShape : undefined,
+              physicalOnly ? physicalOf : shape,
               physicalOnly ? physicalBefore : previous,
             );
       if (increased > 0 && !physicalOnly && before && minimum > 0) {
@@ -663,12 +681,12 @@ export function* groundGuardSteps(
           physical,
           score: oldPhysicalScore,
           before: physicalBefore,
-        } = previousPhysical(life, owner, previous, identity, ignore, physical));
+        } = previousPhysical(life, owner, previous, identity, ignore, physical, physicalOf));
         const end = occupied.conflicts(
           identity,
           (physical = physicalSample(life, owner, next, physical)),
           ignore,
-          physicalShape,
+          physicalOf,
         );
         if (end === 0 || (oldPhysicalScore > 0 && end < oldPhysicalScore - 1e-6)) {
           physicalOnly = true;
@@ -676,7 +694,7 @@ export function* groundGuardSteps(
             identity,
             (physical = physicalSample(life, owner, sample, physical)),
             ignore,
-            physicalShape,
+            physicalOf,
             physicalBefore,
           );
         }
@@ -736,12 +754,13 @@ export function* groundGuardSteps(
     const physical = life.groundBodies(preview).map((b) => toRef(origin(life), b));
     // The predicted boundary is future space, so it cannot inherit conflicts
     // from another predicted pose through the ordinary escape exception.
-    if (blocked.hits(physical)) {
+    if (blocked.hits(world.seamSqueezes.has(identity) ? squeezed(physical) : physical)) {
       diagnostics?.reject(identity, 'building');
       reject?.('terrain');
       return false;
     }
-    if (occupied.firstConflict(identity, physical, undefined, physicalShape)) {
+    const shape = world.seamSqueezes.has(identity) ? leanPhysical : physicalShape;
+    if (occupied.firstConflict(identity, physical, undefined, shape)) {
       diagnoseOccupancy?.(identity, physical, undefined, true);
       reject?.('occupancy');
       return false;
@@ -781,10 +800,32 @@ export function* groundGuardSteps(
       0
     );
   };
-  const parkedAhead = (life: TileLife, trial: Mover) => {
+  const parkedAhead = (life: TileLife, trial: Mover, standing = false) => {
     const physical = life.groundBodies(trial).map((b) => toRef(origin(life), b));
     const blocker = occupied.firstConflict(trial, physical);
-    return !!blocker && !('kind' in blocker) && 'vehicle' in blocker && 'paint' in blocker;
+    return !!blocker && (standing ? stands(blocker) : isParked(blocker));
+  };
+  /** The vehicle that stands in the way of that pose, if any. */
+  const standsAt = (life: TileLife, trial: Mover, identity = trial) => {
+    const physical = life.groundBodies(trial).map((b) => toRef(origin(life), b));
+    const m = occupied.firstConflict(identity, physical) as Mover | undefined,
+      other = m && owners.get(m);
+    return other && m.kind === 'vehicle' && stands(m) ? { m, life: other } : undefined;
+  };
+  const makeRoomBehind = (life: TileLife, trial: Mover) => {
+    const at = standsAt(life, trial);
+    if (!at || at.life === life) return;
+    if (trial.hx * at.m.hx + trial.hy * at.m.hy > MEET.across) at.life.askBack(at.m);
+  };
+  const makeWayOut = (life: TileLife, trial: Mover, m: Mover, source: TileLife) => {
+    const at = standsAt(life, trial, m);
+    if (!at) return;
+    const { movers, followLeaders } = at.life,
+      behind = movers[followLeaders[movers.indexOf(at.m)]!] === m;
+    if (!behind && !world.junctions.waitsFor(at.m, m)) return;
+    const tried = at.life.time - (at.life.cornered.get(at.m) ?? -Infinity) < MEET.retry;
+    if (tried) source.askBack(m);
+    else at.life.askBack(at.m);
   };
   const contact = (life: TileLife, m: Mover, trial = m) => {
     if (world.inspection?.owner === m || m.speed <= 0) return;
@@ -1098,6 +1139,8 @@ export function* groundGuardSteps(
     clearSeam,
     roadQueue,
     contact,
+    makeRoomBehind,
+    makeWayOut,
     yielding,
     holding,
     holdingCorridor,
