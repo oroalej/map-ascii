@@ -23,6 +23,7 @@ import {
   type NearBuildings,
   type RoadPath,
 } from './road-lines';
+import { paveKey } from '../pavement';
 import { cornerReach } from '../life/curves';
 import { FILLET } from '../life/config';
 import { roadLanes } from '../road-lanes';
@@ -46,8 +47,12 @@ export type RoadLineInput = RoadPath & {
   width: number;
   rank: RoadRank;
   oneway: boolean;
+  /** A dirt road: it has no paint. */
+  dirt?: boolean;
   /** The caller's own, handed back by `outlines`. */
   tag: number;
+  /** Its feature's, which its asphalt's age is told from (pavement.ts); without one it is gray. */
+  id?: number;
 };
 export type RoadMark = {
   shape: number;
@@ -70,7 +75,9 @@ export function roadPaint({
   rank,
   width,
   oneway,
-}: Pick<RoadLineInput, 'rank' | 'width' | 'oneway'>): { line: number; lanes: number } {
+  dirt,
+}: Pick<RoadLineInput, 'rank' | 'width' | 'oneway' | 'dirt'>): { line: number; lanes: number } {
+  if (dirt) return { line: RoadLine.dirt, lanes: 1 };
   const lanes = roadLanes(width, oneway);
   if (rank < RoadRank.mid || width < 5 || (oneway && lanes < 2))
     return { line: RoadLine.none, lanes: 1 };
@@ -121,6 +128,10 @@ export class RoadBuilder {
   mark(mark: RoadMark) {
     this.marks.push(mark);
   }
+  /** Where there is paint in the street so far. */
+  get marked(): readonly Point[] {
+    return this.marks.map(({ at }) => at);
+  }
   /** A railway's track. */
   rail(points: readonly Point[]) {
     this.rails.push(distinct(points));
@@ -132,7 +143,13 @@ export class RoadBuilder {
    * keep off the `buildings`.
    */
   finish(unitMeters: number, extent: number, buildings: NearBuildings = () => []): RoadMesh {
-    const out: number[] = [];
+    const out: number[] = [],
+      keys: number[] = [];
+    /** The records since the last ones are this street's. */
+    const own = ({ id, rank }: Pick<Street, 'id' | 'rank'>) => {
+      const key = id === undefined ? 0 : paveKey(id, rank >= RoadRank.mid);
+      while (keys.length < out.length / ROAD_STRIDE) keys.push(key);
+    };
     const streets = this.lines.map(street).filter((s) => s.points.length > 1);
     taper(nodes(streets), unitMeters);
     for (const s of streets) measure(s);
@@ -141,19 +158,25 @@ export class RoadBuilder {
       // Where a street only bends, its curve is all there is to round.
       if (curved(arms)) continue;
       if (arms.length > 2 || turns(arms)) interrupt(arms, unitMeters);
-      this.fans.push(...corners(arms, unitMeters, extent, buildings, out));
+      this.fans.push(...corners(arms, unitMeters, extent, buildings, out, own));
     }
     tuck(nodes(streets), unitMeters);
     for (const mark of this.marks)
       if (mark.shape !== RoadShape.stop)
         clearMark(streets, mark.at, ROAD_DESIGN.clear[mark.shape]! / unitMeters, unitMeters);
     this.ribbons = streets.map((s) => ribbon(s, unitMeters, extent));
-    for (const r of this.ribbons) carriageway(r, unitMeters, extent, out);
+    for (const r of this.ribbons) {
+      carriageway(r, unitMeters, extent, out);
+      own(r.street);
+    }
     for (const mark of this.marks) addMark(mark, unitMeters, out);
     const streetsEnd = out.length;
     tracks(this.rails, unitMeters, extent, out);
     const rails = (out.length - streetsEnd) / ROAD_STRIDE;
-    return { records: Float32Array.from(out), rails, unitMeters };
+    return {
+      ...{ records: Float32Array.from(out), rails, unitMeters },
+      ...(keys.some((key) => key) && { keys: Uint32Array.from(keys) }),
+    };
   }
 
   /** After `finish`: the streets as convex fans around their first point, for the cell pass. */
@@ -335,6 +358,7 @@ function corners(
   extent: number,
   buildings: NearBuildings,
   out: number[],
+  own: (street: Street) => void,
 ) {
   const fans: { points: Point[]; tag: number }[] = [];
   const around = [...arms].sort(
@@ -389,9 +413,12 @@ function corners(
     const { radius, center, ground } = roundest(rounded, Math.min(usual, most), most, buildings);
     const lesser = a.street.rank < b.street.rank ? a.street : b.street;
     const both = edged(a.street) && edged(b.street);
-    const code = roadCode(RoadShape.corner, lesser.rank, 0, both);
+    // Where one of the two is dirt, that is what the other's wheels cut the corner over.
+    const line = a.street.dirt || b.street.dirt ? RoadLine.dirt : RoadLine.none;
+    const code = roadCode(RoadShape.corner, lesser.rank, line, both);
     const r = radius * unitMeters;
     out.push(from.x, from.y, center.x, center.y, r, r, code, 0, 0, 0);
+    own(lesser);
     fans.push({ points: ground, tag: lesser.tag });
   });
   return fans;
@@ -435,8 +462,9 @@ function clearMark(streets: readonly Street[], at: Point, reach: number, unitMet
     }
 }
 
-const edged = (s: Pick<Street, 'rank' | 'width'>) =>
-  s.rank === RoadRank.major || (s.rank === RoadRank.mid && s.width >= ROAD_DESIGN.edgedWidth);
+const edged = (s: Pick<Street, 'rank' | 'width' | 'dirt'>) =>
+  !s.dirt &&
+  (s.rank === RoadRank.major || (s.rank === RoadRank.mid && s.width >= ROAD_DESIGN.edgedWidth));
 
 /** Points along an arc, close enough together to look round. */
 const arc = (
@@ -510,7 +538,7 @@ function ribbon(s: Street, unitMeters: number, extent: number): Ribbon {
   return {
     street: s,
     stretches: within(line, unitMeters, extent),
-    painted: roadPaint(s).line === RoadLine.none ? [] : painted(),
+    painted: s.dirt || roadPaint(s).line === RoadLine.none ? [] : painted(),
   };
 
   function painted() {
@@ -650,7 +678,9 @@ function addMark({ shape, at, bearing, width }: RoadMark, unitMeters: number, ou
       ? ROAD_DESIGN.crosswalk
       : shape === RoadShape.stop
         ? ROAD_DESIGN.stop
-        : ROAD_DESIGN.arrow[0];
+        : shape === RoadShape.hump
+          ? ROAD_DESIGN.hump
+          : ROAD_DESIGN.arrow[0];
   const dx = (Math.sin(theta) * length) / 2 / unitMeters,
     dy = (-Math.cos(theta) * length) / 2 / unitMeters;
   const across = shape === RoadShape.arrow ? Math.min(width, ROAD_DESIGN.arrow[1]) : width;

@@ -215,6 +215,23 @@ it('hangs wires and strings under the lamps, each string with what the season pu
   expect(rows[1]!.to[0]! - rows[1]!.from[0]!).toBeGreaterThan(10);
 });
 
+it('stands a candle on its grave', () => {
+  const candle = { kind: 'season-candle', at: body.base, seed: 3 };
+  const fixtures = [candle, lamp()] as unknown as StreetFixture[];
+  const [all, less] = [fixtures, fixtures.slice(1)].map(
+    (some) => standing(some, tile).length / ROAD_STRIDE,
+  );
+  expect(all).toBe(less! + 1);
+});
+
+it('has a lamp that comes on shine by itself in a tint of its own, and one that is off stay dark', () => {
+  const head = (over: object) => standing([lamp(over)], tile).slice(-ROAD_STRIDE);
+  const [on, tint] = [5, 7];
+  expect([head({})[on], head({})[tint]]).toEqual([0, 0]);
+  expect([head({ glow: 0.5, tint: 3 })[on], head({ glow: 0.5, tint: 3 })[tint]]).toEqual([0.5, 3]);
+  expect(head({ out: true })[on]).toBe(-1);
+});
+
 it('gives what the wind or the night moves its looks, and a time of its own', () => {
   const at = body.base;
   const star = (seed: number) => ({ kind: 'season-lantern', lamp: lamp({ seed }) });
@@ -447,7 +464,7 @@ const frame = (zoom: number, over: Partial<DrawingFrame> = {}) => {
     fixtures: [lamp()],
     clock: { at: 0 },
     theme: { uniforms: { fixtures: [] } },
-    lighting: { u_lampShow: 1, u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] },
+    lighting: { u_lampShow: 1, u_lampDay: 1, u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] },
     weather: { rain: 0, wind: null },
     daylight: 1,
     moon: 0,

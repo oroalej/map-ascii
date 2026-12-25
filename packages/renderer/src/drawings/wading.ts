@@ -43,7 +43,7 @@ const settled = (at: number) => {
 };
 /** Whole steps, so that a mark doesn't shimmer through a hundred colors. */
 const FADES = [0, 0.2, 0.38, 0.55, 0.75].map(settled);
-const fade = (at: number) =>
+export const fade = (at: number) =>
   FADES[Math.max(0, Math.min(FADES.length - 1, Math.floor(at * FADES.length)))]!;
 
 /** What a crest looks like so far from the middle of what made it: an arc of a ring round that. */

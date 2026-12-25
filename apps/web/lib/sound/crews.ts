@@ -18,6 +18,8 @@ const JOBS = {
   hammering: { first: [0.5, 6], every: [7, 15], apart: 4 },
   clank: { first: [1, 8], every: [10, 22], apart: 7 },
   compactor: { first: [8, 15], every: [25, 45], apart: 10 },
+  // Two beeps, a second apart, and on like that for as long as it backs up.
+  reverseBeep: { first: [0, 0], every: [1.9, 1.9], apart: 1.8 },
   kids: { first: [0, 2], every: [4, 8], apart: 2.5 },
 } as const satisfies Partial<Record<ShotName, { first: Span; every: Span; apart: number }>>;
 type Job = keyof typeof JOBS;
@@ -34,6 +36,8 @@ const FASTEST = 25;
 /** So long after a collector began to swing a bag, s, it lands in the truck (`TOSS`,
  * drawings/works.ts). */
 const LANDS = 1.2;
+/** And after a neighbor began to swing a bucket the water is out of it (`WORK.bucket`). */
+const SPLASHES = 0.75;
 /** Nothing quieter than this is worth a voice. */
 const FAINT = 0.004;
 /** Whoever wasn't looked at for this long, s, may have done anything since. */
@@ -44,7 +48,8 @@ type Truck = { lng: number; lat: number; at: number; speed: number | undefined }
 
 /**
  * Those at work on the streets: the garbage truck and its crew, those who mend the road, and those
- * who build a house. And the children who cheer at a train.
+ * who build a house. And the children who cheer at a train, the neighbors at a fire, and whoever
+ * backs up a bus or truck.
  */
 export class Crews {
   private looked = -Infinity;
@@ -70,7 +75,7 @@ export class Crews {
     const threw: typeof this.threw = new Set();
     const due: typeof this.due = new Map();
 
-    const hear = (agent: SoundingAgent, name: ShotName, rate: number) => {
+    const hear = (agent: SoundingAgent, name: ShotName, rate: number, who?: number) => {
       const from = hearFrom(s, agent);
       const close = closeness(from, carryOf(name));
       const gain = SHOT_GAIN[name] * nearness(s.zoom) * fade(close);
@@ -78,7 +83,7 @@ export class Crews {
       // The rattle of a jackhammer is the first thing that distance takes away.
       const near = name === 'jackhammer' ? fade(close) : close;
       const level = { gain, pan: 0.7 * from.pan, near };
-      out.push({ name, rate, level });
+      out.push({ name, rate, level, ...(who !== undefined && { who }) });
       return true;
     };
     const goesOn = (agent: SoundingAgent, id: number, job: Job) => {
@@ -99,13 +104,17 @@ export class Crews {
     for (const agent of s.agents) {
       const id = agent.inspectionId ?? agent.drawSeed;
       if (id === undefined || agent.prop) continue;
+      if (agent.backing) goesOn(agent, id, 'reverseBeep');
       if (agent.work === 'drill') goesOn(agent, id, 'jackhammer');
       if (agent.work === 'dig') goesOn(agent, id, 'shovel');
       if (agent.work === 'hammer')
         goesOn(agent, id, stageBy(agent, s.agents) === 'steel' ? 'clank' : 'hammering');
-      if (agent.work === 'load' && (agent.worked ?? 0) >= LANDS) {
+      const falls = agent.work === 'load' ? LANDS : agent.work === 'bucket' ? SPLASHES : Infinity;
+      if ((agent.worked ?? 0) >= falls) {
         threw.add(id);
-        if (!this.threw.has(id)) hear(agent, 'bagThud', 0.93 + 0.14 * Math.random());
+        if (!this.threw.has(id))
+          if (agent.work === 'load') hear(agent, 'bagThud', 0.93 + 0.14 * Math.random());
+          else hear(agent, 'splash', 0.8 + 0.25 * Math.random());
       }
       if (agent.people?.some(({ pose, figure }) => pose === 'wave' && figure === 'child'))
         goesOn(agent, id, 'kids');
@@ -123,7 +132,7 @@ export class Crews {
           ? now - this.rang > again
           : goes(speed) && speed! < slow && now > this.rings;
       // A bell is cast to its note, and each truck has its own.
-      if (rings && hear(agent, 'truckBell', 0.95 + 0.1 * ((id * 0.618) % 1))) {
+      if (rings && hear(agent, 'truckBell', 0.95 + 0.1 * ((id * 0.618) % 1), id)) {
         this.rang = now;
         this.rings = now + within(every);
       }

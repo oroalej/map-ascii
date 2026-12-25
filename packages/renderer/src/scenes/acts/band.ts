@@ -41,7 +41,14 @@ const DRUM = 0.8,
   FLASH = 4;
 
 /** An instrument in the hands of whoever stands at a place, facing `angle`. */
-function instrument(stage: Stage, plays: Plays, x: number, y: number, angle: number, n: number) {
+export function instrument(
+  stage: Stage,
+  plays: Plays,
+  x: number,
+  y: number,
+  angle: number,
+  n: number,
+) {
   const beat = stage.beat(TEMPO);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const glints = (beat + n) % 3 === 0;

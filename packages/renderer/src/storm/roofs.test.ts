@@ -133,6 +133,10 @@ it('leaves a hole, over which somebody unrolls a tarp with a stone on each corne
   // Each stone is heard as it is put down, over the hole.
   expect(sounds().slice(-5)).toEqual(['lands', ...Array<string>(4).fill('weighs')]);
   expect(heard.mock.calls.at(-1)![1]).toEqual(heard.mock.calls[0]![1]);
+  // It is hard work at first, and well done at last; nobody is there before.
+  const moods = heard.mock.calls.map(([, , mood]) => mood as string | undefined);
+  expect(moods.slice(-4)).toEqual(['working', undefined, undefined, 'thumbs']);
+  expect(moods.slice(0, -4).filter(Boolean)).toEqual([]);
   // They came with a ladder and have gone again.
   expect([...shown]).toEqual([2, 4]);
   const tarp = glyphs([step(calm)[0]!]);

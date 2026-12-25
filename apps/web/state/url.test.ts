@@ -12,12 +12,13 @@ describe('serializeViewParams', () => {
     expect(serializeViewParams(view)).toBe('lat=13.624012&lng=123.185139&z=17.23');
   });
 
-  it('writes year, month, selection, and tour only when set', () => {
+  it('writes year, month, tilt, selection, and tour only when set', () => {
     const q = new URLSearchParams(
       serializeViewParams({
         ...view,
         year: 1990,
         month: 5,
+        tilt: 15,
         sel: 'osm:way/23666715',
         tour: { id: 'heritage-centro-walk', step: 2 },
       }),
@@ -25,10 +26,12 @@ describe('serializeViewParams', () => {
     expect(Object.fromEntries(q)).toMatchObject({
       year: '1990',
       month: '5',
+      tilt: '15',
       sel: 'osm:way/23666715',
       tour: 'heritage-centro-walk',
       step: '2',
     });
+    expect(serializeViewParams({ ...view, tilt: 0 })).not.toContain('tilt');
   });
 
   it('keeps feature ids readable', () => {
@@ -46,6 +49,7 @@ describe('parseViewParams', () => {
       camera: { lat: 13.5, lng: 123.25, zoom: 15.5 },
       year: 1990,
       month: 12,
+      tilt: 30,
       sel: 'osm:node/9',
       tour: { id: 't', step: 1 },
     };
@@ -53,6 +57,7 @@ describe('parseViewParams', () => {
       camera: full.camera,
       year: 1990,
       month: 12,
+      tilt: 30,
       sel: 'osm:node/9',
       tour: 't',
       step: 1,
@@ -69,6 +74,14 @@ describe('parseViewParams', () => {
 
   it.each(['0', '13', '4.5', '-1', 'may', ''])('takes no month of %j', (month) => {
     expect(parseViewParams(`month=${month}`)).toEqual({ camera: {} });
+  });
+
+  it('takes a tilt of 0 from a link, to turn it off', () => {
+    expect(parseViewParams('tilt=0')).toEqual({ camera: {}, tilt: 0 });
+  });
+
+  it.each(['10', '100', '-15', '15.0', 'on', ''])('takes no tilt of %j', (tilt) => {
+    expect(parseViewParams(`tilt=${tilt}`)).toEqual({ camera: {} });
   });
 
   it('ignores the pitch, bearing, and mode of links from before the map went flat', () => {

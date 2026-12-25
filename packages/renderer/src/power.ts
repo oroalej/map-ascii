@@ -37,6 +37,7 @@ import { beginsAt } from './power/wish';
 export type { Mains } from './power/junction';
 export type { LampFixture } from './power/lamps';
 export type { Wish } from './power/wish';
+export { LampWave } from './power/wave';
 
 type LngLat = readonly [number, number];
 type Unlit = NonNullable<VisitorActs['unlit']>;
@@ -374,8 +375,8 @@ export class Power {
    * By day no streetlight burns, and by the next dusk they all do again. A brownout goes on: a traffic
    * light has none by day either.
    */
-  dawn(daylight: number) {
-    const day = 1 - daylight < DUSK;
+  dawn(lampDay: number) {
+    const day = 1 - lampDay < DUSK;
     const turned = day !== this.day && !!this.outage;
     this.day = day;
     if (day && this.switched.length) this.switched = [];
@@ -402,7 +403,7 @@ export class Power {
       const switched = this.of(at);
       if (!switched) return [lamp];
       if (!switched.on || blinksDark(now - switched.since)) return [];
-      return [{ ...lamp, state: LampState.working }];
+      return [{ ...lamp, state: LampState.working, seed: lamp.seed & 7 }];
     });
     for (const generator of outage?.generators ?? [])
       if (lights(generator, outage!, now))
@@ -494,6 +495,9 @@ export class Power {
 
   readonly lampAt = lampUnder;
   readonly beginsAt = beginsAt;
+  /** Whether one of the `fixtures` given out burns by now; one that flickers does. */
+  readonly burning = ({ out, state }: LampFixture, lampDay: number) =>
+    !out && state !== LampState.dead && 1 - lampDay >= DUSK;
 
   /** Whether anyone on foot is close enough to the lamp a brownout began at to say what they think. */
   crowd(agents: readonly VisibleAgent[]) {

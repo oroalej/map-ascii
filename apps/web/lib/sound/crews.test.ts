@@ -128,11 +128,23 @@ it('rings the bell of a garbage truck that rolls along slowly, now and then', ()
   expect(Math.min(...gaps(heard))).toBeGreaterThanOrEqual(15);
   // It has one bell, on one note.
   expect(new Set(heard.map(({ rate }) => rate)).size).toBe(1);
+  expect(new Set(heard.map(({ who }) => who)).size).toBe(1);
+  expect(heard[0]!.who).toBeDefined();
   // In a hurry it doesn't, nor while it just stands there.
   expect(rolling(9, 20)).toEqual([]);
   expect(rolling(0, 60)).toEqual([]);
   expect(listen((t) => [truck(t - 10, { vehicle: 'truck' })], 20)).toEqual([]);
   expect(listen((t) => [truck(t - 10, { parked: true })], 20)).toEqual([]);
+});
+
+it('beeps evenly for as long as a truck backs up', () => {
+  const heard = listen(
+    (t) => [truck(0, { vehicle: 'truck', ...(t < 8 && { backing: true }) })],
+    20,
+  );
+  expect(new Set(heard.map(({ name }) => name))).toEqual(new Set(['reverseBeep']));
+  expect(heard[0]!.time).toBe(0);
+  expect(gaps(heard)).toEqual([2, 2, 2]);
 });
 
 it('rings when it has just stopped, once, unless it has only just rung', () => {
@@ -193,4 +205,15 @@ it('has children cheer while they wave at a train, a few at a time', () => {
   expect(heard.at(-1)!.time).toBeLessThan(12);
   expect(Math.min(...gaps(heard))).toBeGreaterThanOrEqual(2.5);
   expect(listen(() => [waver(1, 'adult')], 40)).toEqual([]);
+});
+
+it('hears each bucket that is thrown at a fire once, as the water flies', () => {
+  // They have it in their hands on the way there too, and stand there for a while with it empty.
+  const heard = listen((t) => [{ ...worker(t % 8 < 4 ? 'bucket' : undefined, 1), worked: Math.max(0, (t % 8) - 2) }, worker(undefined, 2)], 32); // prettier-ignore
+  expect(heard.map(({ name, time }) => [name, time])).toEqual(
+    [0, 8, 16, 24].map((time) => ['splash', time + 2.75]),
+  );
+  // Two who throw at once are two splashes.
+  const thrown = { worked: 1 };
+  expect(listen(() => [{ ...worker('bucket', 1), ...thrown }, { ...worker('bucket', 2, 5), ...thrown }], 3)).toHaveLength(2); // prettier-ignore
 });

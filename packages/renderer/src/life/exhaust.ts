@@ -1,4 +1,5 @@
 import { VEHICLES, type CraftType } from './vehicles';
+import { EMPTY_PUFFS } from './agent-frame';
 import { frameBetween } from './frames';
 import { lngLatToTile, tileToLngLat } from '@atlas/shared';
 import type { TileId } from '../tiles';
@@ -24,7 +25,6 @@ export const PUFF = {
 } as const;
 /** Reply-owned packet: final actor index, position, age and look (`puffLook`). */
 export const PUFF_STRIDE = 5;
-export const EMPTY_PUFFS = new Float64Array(0);
 /** What burns, in the order of `puffLook`: straw only in the fields (fields/crews/fires.ts). */
 export const PUFF_KINDS = ['diesel', 'twoStroke', 'petrol', 'straw'] as const;
 export type PuffKind = Exclude<(typeof PUFF_KINDS)[number], 'straw'>;
@@ -74,6 +74,7 @@ const EXHAUST: Record<
   firetruck: { kind: 'diesel', trail: 0.5, heavy: 0 },
   garbagetruck: { kind: 'diesel', trail: 0.9, heavy: 0.4 },
   linetruck: { kind: 'diesel', trail: 0.5, heavy: 0 },
+  towtruck: { kind: 'diesel', trail: 0.7, heavy: 0.2 },
 };
 export const exhaustKind = (vehicle: CraftType | undefined): PuffKind | undefined =>
   hasTurnSignals(vehicle) ? EXHAUST[vehicle].kind : undefined;

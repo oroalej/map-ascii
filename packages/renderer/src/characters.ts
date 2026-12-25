@@ -69,8 +69,11 @@ export const WORKS = {
   soil: 0xc8985c,
   gravel: 0xa3a9b3,
   patch: 0x5d6b8c,
+  pothole: 0x957a60,
   cone: 0xff7a1c,
   sack: 0x808594,
+  skid: 0x4a4d54,
+  shards: 0xdfe8f0,
   lot: 0xb89468,
   sand: 0xe0bc78,
   blocks: 0x9aa2ae,
@@ -87,6 +90,8 @@ export const ENFORCER = {
   cap: 0x5a72b8,
   gloves: 0xe6ede6,
 } as const;
+/** The water in a pothole: as muddy as the street, with some of the sky in it. */
+export const MUDDY = 0x748b90;
 /** How far a crane's jib sticks out behind its mast, and over the site, how high up and how thick it is, m. */
 export const JIB = { back: 6, out: 20, up: 22, thick: 1.4 } as const;
 /** How many columns a building has along a side of so many m, but for the first, and how far apart. */

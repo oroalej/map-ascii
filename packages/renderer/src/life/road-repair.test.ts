@@ -6,7 +6,7 @@ import { activityLevels } from './config';
 import type { LifeArea } from './geometry';
 import { LifeWorld, type Mover, type TileLife, type VisibleAgent } from './simulate';
 import { REPAIR, REPAIR_LABELS, RoadRepair, repairAt } from './road-repair';
-import { narrowOf, REPAIR_SITES, repairSite, type RepairSite } from './road-repair-sites';
+import { lookedAround, narrowOf, repairSite, type RepairSite } from './road-repair-sites';
 import type { LngLatBounds } from './procession';
 import {
   driver,
@@ -24,7 +24,7 @@ const config = { hours, share: 1 };
 /** An hour at which they do each part. */
 const AT = { cut: 7.5, dig: 10, fill: 13.5, roll: 15.5, open: 16.8 };
 
-type Env = { today: number | undefined; since?: number; flying?: boolean; minutes: number; rain: number }; // prettier-ignore
+type Env = { today: number | undefined; flying?: boolean; minutes: number; rain: number }; // prettier-ignore
 function crewAt(hour = AT.dig, { past = false, rain = 0 } = {}) {
   const life = town();
   const { world, tiles, narrows } = worldOf(life);
@@ -36,7 +36,7 @@ function crewAt(hour = AT.dig, { past = false, rain = 0 } = {}) {
   };
   const site = repairSite(life, DAY, 1, { routes: [] })!;
   const narrow = narrowOf(life, site);
-  /** What there is at today's place; the patches of the last two days are elsewhere. */
+  /** What there is at today's place. */
   const show = (zoom = 18, east = 0, at = narrow.at) => {
     const [lng, lat] = [at[0] + east / 111_000, at[1]];
     const bounds = [lng, lat, lng, lat] as const;
@@ -122,7 +122,7 @@ describe('a crew that repairs a street', () => {
     expect(flaggers.map(({ work }) => work)).toEqual(['go', 'stop']);
     narrows.placed = false;
     step(60);
-    expect(things(show())).toEqual(['patch']);
+    expect(things(show())).toEqual([]);
   });
 
   it('comes out of a house before it begins, and closes the lane step by step', () => {
@@ -446,29 +446,6 @@ describe('a crew that repairs a street', () => {
     }
   });
 
-  it('leaves a dark patch, which fades over the next two days', () => {
-    const { narrows, step, show, repair, narrow } = crewAt(AT.roll);
-    narrows.placed = false;
-    const patchOn = (hour: number, today: number) => {
-      step(0.5, { minutes: hour * 60, today });
-      const agents = show();
-      expect(things(agents).every((kind) => kind === 'patch')).toBe(true);
-      // After three days they are in the same street again, right beside it.
-      const here = ({ lng, lat }: VisibleAgent) =>
-        Math.hypot(lng - narrow.at[0], lat - narrow.at[1]) * 111_000 < 4;
-      return agents.find(here)?.works?.amount ?? 0;
-    };
-    const amounts = [[18, 0], [8, 1], [8, 2], [20, 3]].map(([hour, d]) => patchOn(hour!, DAY + d!)); // prettier-ignore
-    expect(amounts).toEqual([...new Set(amounts)].sort((x, y) => y - x));
-    expect(amounts[0]).toBeGreaterThan(0.9);
-    expect(amounts[2]).toBeGreaterThan(0.2);
-    expect(amounts[3]).toBe(0);
-    // At midnight it is as it was, though nobody has looked round the tiles for the new day yet.
-    const late = patchOn(23.99, DAY);
-    repair.step(0, { today: DAY + 1, minutes: 0.6, rain: 0 });
-    expect(show()[0]?.works?.amount).toBeCloseTo(late, 2);
-  });
-
   it('shows only the hole from afar, and nobody out of view', () => {
     const { show } = crewAt();
     expect(things(show(17))).toEqual(['pit']);
@@ -494,111 +471,31 @@ describe('a crew that repairs a street', () => {
 });
 
 describe('on a day months ahead', () => {
-  const MONTHS = [1, 2, 3, 11];
-  const patchesOf = (agents: VisibleAgent[]) =>
-    agents.flatMap(({ lng, lat, ahead, works }) => {
-      if (works?.kind !== 'patch') return [];
-      const [at, to] = [lngLatToTile(TILE, lng, lat), lngLatToTile(TILE, ...ahead!)];
-      return [{ ...at, east: Math.sign(to.x - at.x), ...works, amount: works.amount! }];
-    });
-  type Patches = ReturnType<typeof patchesOf>;
-  const long = (patches: Patches) => patches.reduce((sum, { length }) => sum + length, 0);
   const siteOn = (life: TileLife, day: number) => repairSite(life, day, 1, { routes: [] })!;
-  /** The patch that covers the middle of where they dug on a day. */
-  const over = (patches: Patches, { x, y, hx }: RepairSite, { perMeter }: TileLife) =>
-    patches.find(
-      (patch) =>
-        Math.abs(patch.y - y) < 3 * perMeter &&
-        patch.east === Math.sign(hx) &&
-        Math.abs(x - hx * perMeter - patch.x) < (patch.length / 2) * perMeter,
-    );
 
-  it('has the crew further along, and new asphalt wherever they have been', () => {
+  it('has the crew further along, and nobody at work while the days fly by', () => {
     const { step, everywhere, narrows, life } = crewAt();
-    let last = long(patchesOf(everywhere()));
-    for (const months of MONTHS) {
-      const today = DAY + months * 30;
-      step(0.1, { today, since: DAY, flying: true });
-      step(0.1, { flying: false });
-      const site = siteOn(life, today);
-      expect(narrows.wanted).toEqual([narrowOf(life, site)]);
-      expect(crewOf(everywhere())).toHaveLength(3);
-      const patches = patchesOf(everywhere());
-      // They are digging here again, if they had been before.
-      expect(over(patches, site, life)).toBeUndefined();
-      for (let day = DAY; day < today; day++) {
-        const been = siteOn(life, day),
-          patch = over(patches, been, life);
-        if (been.section === site.section) continue;
-        expect(patch).toBeDefined();
-        // The last month is the darkest.
-        if (today - day <= 30) expect(patch!.amount).toBe(1);
-        else expect(patch!.amount).toBeGreaterThanOrEqual(REPAIR.older);
-      }
-      expect(patches.some(({ amount }) => amount < 1)).toBe(months > 1);
-      // 5 m a day at the least, and longer than wide where they lie in a row.
-      if (months < 4) expect(long(patches)).toBeGreaterThan(last + 30 * 5);
-      last = long(patches);
-      expect(patches.length).toBeLessThan((months * 30) / 2);
-    }
-  });
-
-  it('has its new asphalt in the lane they dug up, and nowhere twice', () => {
-    const { step, everywhere, life } = crewAt();
-    step(0.1, { today: DAY + 330, since: DAY });
-    const patches = patchesOf(everywhere());
-    for (const { y, x, east, length, width } of patches) {
-      const street = [800, 1700, 2500, 3300].find((at) => Math.abs(at - y) < 100)!;
-      const across = ((y - street) / life.perMeter) * east;
-      expect(across - width / 2).toBeGreaterThan(0);
-      // The street is 6 m wide.
-      expect(across + width / 2).toBeLessThan(3);
-      expect(length).toBeLessThanOrEqual(REPAIR_SITES.joined);
-      const beside = patches.filter((other) => other.y === y && other.x > x);
-      for (const other of beside)
-        expect((other.x - x) / life.perMeter).toBeGreaterThan((length + other.length) / 2);
-    }
-  });
-
-  it('shows nothing but the asphalt while the days fly by, and it only grows', () => {
-    const { step, everywhere, narrows, life } = crewAt();
-    const today = everywhere();
-    const seen = new Map<number, number>();
-    const fly = (ahead: number) => {
-      step(0.1, { today: DAY + ahead, since: DAY, flying: true });
+    const today = things(everywhere()).sort();
+    for (const months of [1, 2, 11, 0]) {
+      const day = DAY + months * 30;
+      step(0.1, { today: day, flying: true });
       expect(narrows.wanted).toEqual([]);
-      const agents = everywhere();
-      expect(new Set(things(agents))).toEqual(new Set(['patch']));
-      return long(patchesOf(agents));
-    };
-    let last = 0;
-    for (let ahead = 3; ahead < 60; ahead += 2) {
-      const here = fly(ahead);
-      expect(here).toBeGreaterThan(last);
-      seen.set(ahead, (last = here));
-      // All that was done by then is there in the same step.
-      expect(over(patchesOf(everywhere()), siteOn(life, DAY + ahead - 1), life)).toBeDefined();
+      expect(everywhere()).toEqual([]);
+      step(0.1, { flying: false });
+      expect(narrows.wanted).toEqual([narrowOf(life, siteOn(life, day))]);
+      expect(crewOf(everywhere())).toHaveLength(3);
     }
-    // Back the same way, and today everything is as it was.
-    for (const [ahead, then] of [...seen].reverse()) expect(fly(ahead)).toBe(then);
-    fly(0);
-    step(0.1, { today: DAY, since: undefined, flying: false });
-    const kinds = (agents: VisibleAgent[]) => things(agents).sort();
-    expect(kinds(everywhere())).toEqual(kinds(today));
-    expect(patchesOf(everywhere())).toEqual(patchesOf(today));
-    expect(narrows.wanted).toEqual([narrowOf(life, siteOn(life, DAY))]);
+    expect(things(everywhere()).sort()).toEqual(today);
   });
 
-  it('is there at once in a tile that comes in later, and in a page that opens so', () => {
+  it('knows its streets at once in a tile that comes in later, and in a page that opens so', () => {
     const life = town();
     vi.spyOn(life, 'present', 'get').mockReturnValue(0);
     const { world, narrows } = worldOf(life);
     const repair = new RoadRepair({ ...config, share: 0.36 }, world);
-    repair.step(0.1, { today: DAY + 90, since: DAY, minutes: 60, rain: 0 });
-    const agents: VisibleAgent[] = [];
-    repair.show(agents, 18, undefined);
+    repair.step(0.1, { today: DAY + 90, minutes: 60, rain: 0 });
     expect(narrows.wanted).toEqual([]);
-    expect(long(patchesOf(agents))).toBeGreaterThan(100);
+    expect(lookedAround(life)).toBe(true);
   });
 
   it('waits until an event is over before it looks for room, and only there', () => {
@@ -841,12 +738,12 @@ it('gets through a whole day on a street full of traffic', () => {
   });
   expect(wrong).toBe(0);
   expect(went.size).toBe(2);
-  expect([...seen].sort()).toEqual(['cone', 'gravel', 'other', 'patch', 'pit', 'soil']);
+  expect([...seen].sort()).toEqual(['cone', 'gravel', 'other', 'pit', 'soil']);
   expect(Math.min(through.east, through.west)).toBeGreaterThan(4);
   expect(sideways).toBeLessThan(1.5);
-  // Everyone has gone home, and the street is whole again but for its patches.
+  // Everyone has gone home, and the street is whole again.
   expect(world.narrows.size).toBe(0);
   const after: VisibleAgent[] = [];
   repair.show(after, 18, undefined);
-  expect(new Set(things(after))).toEqual(new Set(['patch']));
+  expect(things(after)).toEqual([]);
 });

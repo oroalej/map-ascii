@@ -43,6 +43,17 @@ it('hears a flock leave: the nearest few, one after another, and a scolding', ()
   expect(gone).toEqual([]);
 });
 
+it('hears those that burst out of the leaves after the rain, and hardly those that bathe', () => {
+  const [hidden, out] = looks({}, [], flock({ ...FLEES, flutters: true }));
+  expect(hidden).toEqual([]);
+  expect(out!.filter(({ name }) => name === 'wingsSmall')).toHaveLength(5);
+  // But not those that are in view as it opens.
+  expect(looks({}, flock({ ...FLEES, flutters: true }))[0]).toEqual([]);
+  const [, bathing] = looks({}, flock(SITS), flock({ pose: 1, flutters: true }));
+  expect(bathing).toHaveLength(1);
+  expect(bathing![0]!.level.gain).toBeLessThan(0.5 * out![0]!.level.gain);
+});
+
 describe('a big flock of little birds', () => {
   /** Mayas in a field, side by side: one after another is off, `seconds` from the first to the last. */
   const wave = (

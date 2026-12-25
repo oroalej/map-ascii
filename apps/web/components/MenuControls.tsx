@@ -27,6 +27,7 @@ export function Choices<T extends string>({
   note,
   layout,
   onChoose,
+  onAgain,
 }: {
   label: string;
   /** Shown after the label, and left out of its accessible name. */
@@ -46,6 +47,8 @@ export function Choices<T extends string>({
   /** A class that lays the choices out another way than one after the other. */
   layout?: string | undefined;
   onChoose: (value: T) => void;
+  /** The chosen one was picked once more. */
+  onAgain?: ((value: T) => void) | undefined;
 }) {
   const id = useId();
   return (
@@ -71,6 +74,7 @@ export function Choices<T extends string>({
               aria-label={option.name}
               title={option.title}
               onChange={() => onChoose(option.value)}
+              onClick={option.value === value ? () => onAgain?.(value) : undefined}
             />
             <span className={styles.choice} aria-hidden={option.name ? true : undefined}>
               {option.label}

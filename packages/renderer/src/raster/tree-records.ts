@@ -1,9 +1,22 @@
 /**
  * What a tree record is: the layout the tile worker writes (raster/geometry.ts) and the tree layer
  * reads (trees.ts). One per crown: its trunk and mean radius in tile units, its height in meters,
- * a 24-bit seed, the same in every tile, and its mapped kind (classes.ts `TREE_KINDS` + 1, or 0).
+ * a 24-bit seed, the same in every tile, and its mapped kind (classes.ts `TREE_KINDS` + 1, or 0),
+ * which also says how dusty it is (`dustyKind`).
  */
 export const TREE_STRIDE = 6;
+
+/** The part of a kind's number that dust takes at most: less than half, for a kind to round to itself. */
+const DUSTY = 0.4;
+/** A tree's kind with how much dust of a dirt road lies on it, 0-1 (life/dust.ts `dustAt`). */
+export const dustyKind = (kind: number, dust: number): number => kind + DUSTY * dust;
+/** The two again. The shaders have the kind as `int(a_kind.y + 0.5)`, and its dust by `treeDustGlsl`. */
+export const mappedKind = (stored: number): number => Math.floor(stored + 0.5);
+export const treeDust = (stored: number): number =>
+  Math.min(1, Math.max(0, (stored - mappedKind(stored)) / DUSTY));
+export const treeDustGlsl = /* glsl */ `
+float treeDust(float stored) { return clamp((stored - floor(stored + 0.5)) / ${DUSTY}, 0.0, 1.0); }
+`;
 
 export type TreeRecord = [
   x: number,

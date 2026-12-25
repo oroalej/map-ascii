@@ -23,8 +23,8 @@ export function headwear(
   kind: PersonLook['kind'],
   who: number,
 ): 'straw' | 'cap' | undefined {
-  // An enforcer has a cap of their own.
-  if (kind === 'elder' || kind === 'enforcer') return;
+  // An enforcer has a cap of their own, and a firefighter a helmet.
+  if (kind === 'elder' || kind === 'enforcer' || kind === 'firefighter') return;
   if (kind === 'farmer') return 'straw';
   const head = sample(who, 2, 11);
   if (figure !== 'child' && head < (LOADED.has(figure) ? 0.4 : 0.08)) return 'straw';

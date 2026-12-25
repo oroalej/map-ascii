@@ -21,6 +21,8 @@ it('lets whoever works on the street be on the road, where others may not', () =
   const crew = { figure: 'adult', kind: 'crew', paint: 0, flap: 0, lateral: 0, back: 0 } as const;
   expect(allows({ people: [crew] })).toBe(true);
   expect(allows({ people: [{ ...crew, kind: undefined }] })).toBe(false);
+  expect(allows({ people: [{ ...crew, kind: 'firefighter' }] })).toBe(true);
+  expect(allows({ work: 'bucket' })).toBe(true);
   expect(allows({ bag: true })).toBe(true);
   expect(allows({ prop: 'works', works: { kind: 'pit', length: 3, width: 2 } })).toBe(true);
 });

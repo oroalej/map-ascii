@@ -75,6 +75,25 @@ it('has a rider before a red light, or whoever lets others go first, show someth
   expect(new Set(stops)).toEqual(new Set([0]));
   expect(stops.length).toBeGreaterThan(20);
 });
+it('has one of two at a narrow place show something now and then, and who backs up more often', () => {
+  const other = { rank: 0.5 } as Mover;
+  const asked = shown((moods, m) => moods.turn(m, other)),
+    theirs = asked.filter(({ owner }) => owner === other);
+  expect(share(theirs)).toBeCloseTo(OVERTAKING.waited, 1);
+  expect(share(asked)).toBeCloseTo(OVERTAKING.turn + OVERTAKING.waited, 1);
+  const backs = shown((moods, m) => moods.retreat(m));
+  expect(share(backs)).toBeCloseTo(OVERTAKING.retreat, 1);
+  // Backing up bit by bit, it shows that once.
+  const moods = new OvertakingMoods(),
+    m = crowd()[7]!;
+  let times = 0;
+  for (let clock = 0; clock < 100; clock += 5) {
+    moods.retreat(m);
+    times += moods.drain(clock).length;
+  }
+  expect(times).toBeLessThanOrEqual(1);
+  expect(new Set(backs.map(({ mood }) => mood))).toEqual(new Set(OVERTAKING.moods.retreat));
+});
 
 it('sounds a horn on the street as it pulls out, and nothing where nobody is overtaken', () => {
   const horns = (theirs: number) => {

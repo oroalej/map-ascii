@@ -9,6 +9,11 @@ vi.mock('./recordings.json', () => ({
   default: {
     bark: [['aa'], ['bb'], ['cc']],
     rain: [['dd', 9]],
+    water: [
+      ['ii', 8],
+      ['jj', 8],
+      ['kk', 8],
+    ],
     siren: [
       ['gg', 5],
       ['hh', 6],
@@ -189,6 +194,14 @@ it('sings a song from its beginning to its end, once, and another one after it',
   await listen('hymn', 42, 50);
   expect(sources).toHaveLength(2);
   expect(sources[1]!.buffer.name).not.toBe(first.buffer.name);
+});
+
+it('keeps to the take it is asked for, and goes on to the next one that it is', async () => {
+  await listen('water', 0, 100, { take: 1 });
+  await listen('water', 100, 102, { take: 2 });
+  await listen('water', 102, 104, { take: 2 });
+  const files = sources.map(({ buffer }) => buffer.name);
+  expect(files).toEqual(['/sounds/water-2.mp3?v=jj', '/sounds/water-3.mp3?v=kk']);
 });
 
 it('sings the song it is asked for, and starts none for whoever comes late', async () => {

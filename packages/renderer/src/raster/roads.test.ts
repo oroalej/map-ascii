@@ -204,6 +204,19 @@ describe('road records', () => {
     expect(zebra!.half).toBe(4);
   });
 
+  it('lays a hump across the street, and stops the paint for it', () => {
+    const { mesh } = build(
+      [line([p(100, 100), p(200, 100)])],
+      [{ shape: RoadShape.hump, at: p(150, 100), bearing: 90, width: 6 }],
+    );
+    const [hump] = of(mesh, RoadShape.hump);
+    expect(hump!.b.x - hump!.a.x).toBeCloseTo(ROAD_DESIGN.hump);
+    expect(hump!.half).toBe(3);
+    expect(of(mesh, RoadShape.carriageway)[0]!.paint[1]).toBeCloseTo(
+      50 - ROAD_DESIGN.clear[RoadShape.hump]!,
+    );
+  });
+
   it('paints only its own tile, whose neighbour counts its dashes from another end', () => {
     const roads = new RoadBuilder();
     add(roads, [line([p(-50, 50), p(150, 50)])]);

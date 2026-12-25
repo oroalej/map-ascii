@@ -340,7 +340,7 @@ export class Enforcers {
           break;
         }
         if (post.since >= ENFORCER.restored && post.since - dt < ENFORCER.restored)
-          world.voices.says(how!, { profile: 'junction', act: 'restored' }, 'happy');
+          world.voices.says(how!, { profile: 'power' }, 'happy');
         if (post.since < ENFORCER.leaves) break;
         outings.recall(how!);
         world.voices.feels(how!, sample(post.seed, post.words, WORDS) < 0.5 ? 'wave' : 'thumbs');

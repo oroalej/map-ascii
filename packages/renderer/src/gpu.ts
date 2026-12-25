@@ -481,6 +481,9 @@ export type TileMesh = GroundMesh & {
   marks?: Float32Array;
   /** Its crowns beside water (raster/shore-trees.ts), where fireflies gather. */
   shoreTrees?: Float32Array;
+  /** Its homes (raster/homes.ts), and all that is lit in it at night (raster/glow.ts). */
+  homes?: Float32Array;
+  glow?: Float32Array;
 };
 
 /** A tile's trees or walls, an instance each (shaders/trees.ts, shaders/shadows.ts). */
@@ -497,6 +500,9 @@ export type RoadBuffer = {
   buffer: WebGLBuffer | null;
   count: number;
   unitMeters: number;
+  /** Which street each is of (`RoadMesh.keys`), and how worn it is on a day (roads.ts). */
+  keys?: Uint32Array;
+  wear?: { buffer: WebGLBuffer | null; for?: unknown };
 };
 
 /** A vertex array over the bound buffer's road records, from the given one on. */
@@ -517,7 +523,7 @@ export function roadRecords(gl: GL, first = 0): WebGLVertexArrayObject | null {
   return vao;
 }
 
-function uploadRoads(gl: GL, { records, rails, unitMeters }: RoadMesh): RoadBuffer {
+function uploadRoads(gl: GL, { records, rails, keys, unitMeters }: RoadMesh): RoadBuffer {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_DRAW);
@@ -528,6 +534,7 @@ function uploadRoads(gl: GL, { records, rails, unitMeters }: RoadMesh): RoadBuff
     buffer,
     count,
     unitMeters,
+    ...(keys && { keys }),
   };
 }
 
@@ -628,6 +635,8 @@ export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
     ...(geometry.woods && { woods: geometry.woods }),
     ...(geometry.marks && { marks: geometry.marks }),
     ...(geometry.shoreTrees && { shoreTrees: geometry.shoreTrees }),
+    ...(geometry.homes && { homes: geometry.homes }),
+    ...(geometry.glow && { glow: geometry.glow }),
   };
 }
 
@@ -657,6 +666,7 @@ export function deleteTile(gl: GL, mesh: TileMesh) {
       gl.deleteVertexArray(roads.vao);
       if (roads.rails) gl.deleteVertexArray(roads.rails.vao);
       gl.deleteBuffer(roads.buffer);
+      if (roads.wear) gl.deleteBuffer(roads.wear.buffer);
     }
 }
 

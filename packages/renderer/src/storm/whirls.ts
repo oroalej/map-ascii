@@ -20,6 +20,8 @@ export const WHIRLS = {
   strays: 0.33,
   /** How far its middle is from the kerb, and how far it keeps from junctions and the tile's edge, m. */
   kerb: 1.9,
+  /** And the middle of its grate, m. */
+  grate: 0.4,
   clear: 5,
   edge: 14,
   /** How deep the water has to stand for it to turn, and where it does so with all its force, m. */
@@ -55,7 +57,15 @@ export const WHIRLS = {
 } as const;
 
 type LngLat = readonly [number, number];
-type Drain = { at: LngLat; seed: number };
+export type Drain = {
+  /** Over it, where a whirlpool has room to turn, and at the kerb, where its grate is. */
+  at: LngLat;
+  kerb: LngLat;
+  /** Which way the street runs there, and which way its middle is, east and south. */
+  way: readonly [number, number];
+  out: readonly [number, number];
+  seed: number;
+};
 const known = new WeakMap<WideStreets['life'], readonly Drain[]>();
 
 /** Where a tile's storm drains are. */
@@ -72,13 +82,21 @@ export function drainsOf(tile: WideStreets): readonly Drain[] {
     for (let k = 0; (k + 0.5) * every < long; k++) {
       const far = (k + 0.5 + strays * (sample(seed, k, 501) - 0.5)) * every;
       const side = sample(seed, k, 502) < 0.5 ? -1 : 1;
-      const place = beside(placeOn(street, far), side * Math.max(0.4, street.half - kerb));
+      const middle = placeOn(street, far);
+      const place = beside(middle, side * Math.max(0.4, street.half - kerb));
       if (!onTile(tile.tile, place, edge) || crossed(streets, street, place, clear)) continue;
       const near = (other: { x: number; y: number }) =>
         Math.hypot(other.x - place.x, other.y - place.y) < every * (1 - strays);
       if (drains.some(near)) continue;
-      const own = Math.floor(sample(seed, k, 503) * 0x100000000);
-      drains.push({ ...place, at: lngLatOf(tile.tile, place), seed: own });
+      const { x: east, y: south } = middle.way;
+      drains.push({
+        ...place,
+        at: lngLatOf(tile.tile, place),
+        kerb: lngLatOf(tile.tile, beside(middle, side * (street.half - WHIRLS.grate))),
+        way: [east, south],
+        out: [side * south, -side * east],
+        seed: Math.floor(sample(seed, k, 503) * 0x100000000),
+      });
     }
   }
   known.set(tile.life, drains);
@@ -138,10 +156,10 @@ function reachOf({ wide, tall }: Pen, seed: number, force: number): [number, num
   return [size / wide, size / tall];
 }
 const spinOf = (seed: number) => (sample(seed, 0, 512) < 0.5 ? -1 : 1);
-/** The foam of one of them, `force` strong, at a moment `time`, s. */
-export function drawWhirl(pen: Pen, seed: number, force: number, time: number) {
+/** The foam of one of them, `force` strong, at a moment `time`, s; it may reach only so far, m. */
+export function drawWhirl(pen: Pen, seed: number, force: number, time: number, only?: number) {
   const { turn, arms } = WHIRLS;
-  const [across, down] = reachOf(pen, seed, force);
+  const [across, down] = only ? [only / pen.wide, only / pen.tall] : reachOf(pen, seed, force);
   // Never less than the drain with water on both of its sides.
   const [cols, rows] = [Math.max(1, Math.round(across)), Math.round(down + 0.1)];
   const spin = spinOf(seed);
@@ -174,14 +192,45 @@ export function drawLeaf(pen: Pen, seed: number, force: number, time: number, i:
   );
 }
 
+/** The storm drains in view, looked for only now and then. */
+export class NearDrains {
+  all: readonly Drain[] = [];
+  private looked = { at: -Infinity, view: '' };
+
+  look({ now, bounds, streets }: Pick<SightScene, 'now' | 'bounds' | 'streets'>) {
+    const view = bounds.map((side) => side.toFixed(5)).join();
+    const { looks, margin } = WHIRLS;
+    if (view === this.looked.view && now - this.looked.at < looks * 1000) return this.all;
+    this.looked = { at: now, view };
+    const [west, south, east, north] = bounds;
+    this.all = streets()
+      .filter(({ tile }) => inView(tile, bounds))
+      .flatMap(drainsOf)
+      .filter(
+        ({ at: [lng, lat] }) =>
+          lng > west - margin &&
+          lng < east + margin &&
+          lat > south - margin &&
+          lat < north + margin,
+      );
+    return this.all;
+  }
+  clear() {
+    this.all = [];
+    this.looked = { at: -Infinity, view: '' };
+  }
+}
+
 export class Whirls implements Sight {
   places: SoundingPlace[] = [];
-  private near: readonly Drain[] = [];
-  private looked = { at: -Infinity, view: '' };
+  private readonly near = new NearDrains();
   private level = 0;
   private moved = { at: -Infinity, by: 0 };
   /** How strong the water turns by which way it goes, eased. */
   private pull: number = WHIRLS.force.still;
+
+  /** Down a clogged drain nothing goes (storm/drains.ts). */
+  constructor(private readonly stuck: (drain: Drain) => boolean = () => false) {}
 
   step(scene: SightScene): LiveTouch[] {
     const { now, time, dt, level, depth } = scene;
@@ -189,9 +238,10 @@ export class Whirls implements Sight {
     this.places = [];
     const [wide] = characterMeters({ at: [scene.camera.lng, scene.camera.lat] }, scene.camera);
     if (!level || !scene.lively || wide > WHIRLS.far) return [];
-    this.look(scene);
     const touches: LiveTouch[] = [];
-    for (const { at, seed } of this.near) {
+    for (const drain of this.near.look(scene)) {
+      const { at, seed } = drain;
+      if (this.stuck(drain)) continue;
       const force = this.pull * ramp(depth(...at), ...WHIRLS.deep);
       if (force <= 0.05) continue;
       this.places.push({ kind: 'whirl', lng: at[0], lat: at[1], force });
@@ -206,8 +256,8 @@ export class Whirls implements Sight {
     return touches;
   }
   clear() {
-    this.near = this.places = [];
-    this.looked = { at: -Infinity, view: '' };
+    this.places = [];
+    this.near.clear();
   }
 
   private feel(now: number, dt: number, level: number) {
@@ -219,23 +269,5 @@ export class Whirls implements Sight {
     const by = now - this.moved.at > stands * 1000 ? 0 : this.moved.by;
     const to = by < 0 ? force.falling : by > 0 ? force.rising : force.still;
     this.pull += (to - this.pull) * Math.min(1, dt / settles);
-  }
-  /** Those in view, looked for only now and then. */
-  private look({ now, bounds, streets }: SightScene) {
-    const view = bounds.map((side) => side.toFixed(5)).join();
-    const { looks, margin } = WHIRLS;
-    if (view === this.looked.view && now - this.looked.at < looks * 1000) return;
-    this.looked = { at: now, view };
-    const [west, south, east, north] = bounds;
-    this.near = streets()
-      .filter(({ tile }) => inView(tile, bounds))
-      .flatMap(drainsOf)
-      .filter(
-        ({ at: [lng, lat] }) =>
-          lng > west - margin &&
-          lng < east + margin &&
-          lat > south - margin &&
-          lat < north + margin,
-      );
   }
 }

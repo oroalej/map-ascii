@@ -33,11 +33,21 @@ const LONG: Partial<Record<SoundName, number>> = {
   videoke: 10,
   waves: 10,
   march: 10,
+  bandHymn: 10,
+  paradeCadence: 10,
+  paradeFanfare: 5,
+  corps: 10,
+  tambol: 10,
+  eveningShow: 10,
   throng: 10,
   rosary: 10,
+  nightGuitar: 10,
   devotees: 10,
   paddles: 10,
   openMass: 10,
+  caroling: 10,
+  pastoras: 10,
+  carolVerse: 7,
   leaves: 9,
   rice: 9,
   grass: 8,
@@ -172,7 +182,7 @@ describe('synthesize', () => {
   });
 
   it('keeps the parade in step: a whole number of beats in every loop', () => {
-    for (const [name, take] of all(['march', 'marching', 'drums'])) {
+    for (const [name, take] of all(['march', 'marching', 'drums', 'paradeCadence'])) {
       const beats = ((sound(name, take).length / SOUND_RATE) * MARCH_TEMPO) / 60;
       expect(beats).toBeCloseTo(Math.round(beats), 3);
       // One part takes the place of another.
@@ -347,6 +357,46 @@ describe('synthesize', () => {
     }
   });
 
+  it('backs up with two or three round beeps, swelling and ever softer, and never a hiss', () => {
+    const beeps = sounds.get('backBeep')!.map((x) => {
+      const n = Math.round(SOUND_RATE / 50);
+      const loud = Array.from({ length: Math.floor(x.length / n) }, (_, i) =>
+        rms(x.slice(i * n, i * n + n)),
+      );
+      const on = loud.map((level) => level > 0.05);
+      // Each as loud as it gets.
+      return on.flatMap((is, i) => (is && !on[i - 1] ? [Math.max(...loud.slice(i, i + 12))] : []));
+    });
+    expect(beeps.map(({ length }) => length)).toEqual([3, 2, 3]);
+    for (const levels of beeps)
+      levels.slice(1).forEach((level, i) => expect(level).toBeLessThan(0.9 * levels[i]!));
+    for (const [name, take] of all(['backBeep'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeGreaterThan(800);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(1000);
+      expect(over(x, 2500), `take ${take}`).toBeLessThan(0.001);
+      // It isn't switched on, it comes up.
+      expect(peak(x.slice(0, 0.015 * SOUND_RATE)), `take ${take}`).toBeLessThan(0.1);
+    }
+    // No louder than a horn down the street is, by half.
+    expect(loudest('backBeep')).toBeLessThan(0.7 * loudest('carHorn'));
+  });
+
+  it('shuts two padded doors, one after the other, low and without a rattle', () => {
+    for (const [name, take] of all(['carDoor'])) {
+      const x = sound(name, take);
+      const part = (from: number, to: number) => peak(x.slice(from * SOUND_RATE, to * SOUND_RATE));
+      const second = [0.31, 0.46, 0.24][take]!;
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(250);
+      expect(over(x, 1000), `take ${take}`).toBeLessThan(0.002);
+      expect(part(second, second + 0.1), `take ${take}`).toBeGreaterThan(
+        2 * part(second - 0.05, second),
+      );
+      expect(part(second, second + 0.1), `take ${take}`).toBeLessThan(0.75 * part(0, 0.1));
+    }
+    expect(loudest('carDoor')).toBeLessThan(0.6 * loudest('thump'));
+  });
+
   it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {
     const engines = [
       'tricycle',
@@ -401,6 +451,25 @@ describe('synthesize', () => {
     }
   });
 
+  it('has wheels splash, thump and scatter leaves without a hiss, and all of it at once', () => {
+    for (const [name, take] of all(['puddle', 'jolt', 'scatter'])) {
+      const loud = course(sound(name, take));
+      const first = Math.max(...loud.slice(0, name === 'scatter' ? 9 : 5));
+      expect(first, `${name} ${take}`).toBeGreaterThan(0.7 * Math.max(...loud));
+      expect(over(sound(name, take), 5000), `${name} ${take}`).toBeLessThan(0.05);
+    }
+    for (const [name, take] of all(['jolt'])) {
+      expect(pitchOfEnergy(sound(name, take)), `take ${take}`).toBeLessThan(300);
+      // Duller than the water, which is duller than dry leaves.
+      expect(pitchOfEnergy(sound('puddle', take)), `take ${take}`).toBeLessThan(1500);
+      expect(pitchOfEnergy(sound('scatter', take)), `take ${take}`).toBeGreaterThan(
+        1.3 * pitchOfEnergy(sound('puddle', take)),
+      );
+    }
+    for (const name of ['puddle', 'jolt', 'scatter'] as const)
+      expect(loudest(name), name).toBeLessThan(loudest('splash'));
+  });
+
   it('clanks brighter than boards and duller than a crossing’s bell, and soon lies still', () => {
     for (const [name, take] of all(['clank'])) {
       const x = sound(name, take);
@@ -409,6 +478,34 @@ describe('synthesize', () => {
       expect(over(x, 3000), `take ${take}`).toBeLessThan(0.005);
       expect(rms(x.slice(-0.4 * SOUND_RATE)), `take ${take}`).toBeLessThan(0.02);
     }
+  });
+
+  it('screeches without a whistle or a hiss, for less than a second', () => {
+    for (const [name, take] of all(['skid'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeGreaterThan(900);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(1700);
+      expect(over(x, 4000), `take ${take}`).toBeLessThan(0.01);
+      expect(course(x).filter((v) => v > 0.05).length / 20, `take ${take}`).toBeLessThan(1);
+    }
+  });
+
+  it('bumps dully, and then a little glass falls', () => {
+    for (const [name, take] of all(['bump'])) {
+      const x = sound(name, take);
+      const [hit, after] = [x.slice(0, 0.2 * SOUND_RATE), x.slice(0.5 * SOUND_RATE)];
+      expect(pitchOfEnergy(hit), `take ${take}`).toBeLessThan(700);
+      expect(pitchOfEnergy(after), `take ${take}`).toBeGreaterThan(1500);
+      expect(peak(after), `take ${take}`).toBeLessThan(0.15);
+    }
+    expect(loudest('bump')).toBeLessThan(loudest('bang'));
+    for (const x of sounds.get('carDoor')!) expect(pitchOfEnergy(x)).toBeLessThan(500);
+  });
+
+  it('beeps once a second as a truck backs, and rests longer than it beeps', () => {
+    const loud = course(sound('beeper')).map((v) => v > 0.03);
+    expect(loud.filter((is, i) => is && !loud.at(i - 1))).toHaveLength(sound('beeper').length / SOUND_RATE); // prettier-ignore
+    expect(loud.filter(Boolean).length).toBeLessThanOrEqual(loud.length / 2);
   });
 
   it('tumbles gravel in the mixer, slump after slump', () => {
@@ -454,6 +551,12 @@ describe('synthesize', () => {
       expect(Math.min(...gaps)).toBeGreaterThan(0.48);
       // Out, and a little slower back.
       expect(gaps[1]!).toBeGreaterThan(gaps[0]! + 0.05);
+    }
+    // Whoever backs up beeps twice, on a note that is no bell's and no horn's.
+    for (const [name, take] of all(['reverseBeep'])) {
+      const pitch = pitchOfEnergy(sound(name, take));
+      expect(pitch, `take ${take}`).toBeGreaterThan(900);
+      expect(pitch, `take ${take}`).toBeLessThan(1250);
     }
     const register = pitchOfEnergy(sound('truckBell'));
     expect(register).toBeLessThan(0.6 * pitchOfEnergy(sound('crossingBell')));

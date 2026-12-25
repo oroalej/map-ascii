@@ -105,6 +105,10 @@ it('extracts drawable sites only when active, while finishing queued supplementa
       false,
       false,
       false,
+      false,
+      0,
+      false,
+      undefined,
     );
   }
   send({ type: 'residential', key: 'residential/12/1/2', z: 12, x: 1, y: 2 });
@@ -116,7 +120,7 @@ it('extracts drawable sites only when active, while finishing queued supplementa
 });
 
 it.each([false, true])(
-  'passes the folklore=%s pack capability and its lawns into tile extraction',
+  'passes the folklore=%s pack capability, its lawns and dirt roads into tile extraction',
   async (folklore) => {
     fixtures.fetch.mockResolvedValue({ data: new Uint8Array() });
     const scope = {
@@ -126,9 +130,17 @@ it.each([false, true])(
     vi.stubGlobal('self', scope);
     await import('./tiles.worker');
     const send = (data: WorkerRequest) => scope.onmessage!({ data } as MessageEvent<WorkerRequest>);
-    send({ type: 'init', url: '/test.pmtiles', folklore, harvest: !folklore, lawns: !folklore });
+    const own = !folklore;
+    send({
+      ...{ type: 'init', url: '/test.pmtiles' },
+      ...{ folklore, harvest: own, lawns: own, parking: own, humps: folklore },
+    });
     // Even while the archive's header is on its way.
-    if (folklore) send({ type: 'rivers' });
+    if (folklore) {
+      send({ type: 'rivers' });
+      send({ type: 'bamboo', share: 0.4 });
+      send({ type: 'unpaved', ways: '7,3' });
+    }
     await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalledTimes(1));
     send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
     await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledOnce());
@@ -142,6 +154,10 @@ it.each([false, true])(
       !folklore,
       folklore,
       !folklore,
+      !folklore,
+      folklore ? 0.4 : 0,
+      folklore,
+      folklore ? new Set(['osm:way/7', 'osm:way/10']) : undefined,
     );
   },
 );

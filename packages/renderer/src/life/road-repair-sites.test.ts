@@ -9,7 +9,6 @@ import {
   lookAround,
   narrowOf,
   REPAIR_SITES,
-  repaired,
   repairSite,
   type KeptClear,
 } from './road-repair-sites';
@@ -289,36 +288,6 @@ describe('how a crew works its way along a street', () => {
       return months.filter((site) => site).length;
     });
     expect(new Set(digs)).toEqual(new Set([0, 6]));
-  });
-
-  it('tells what they have repaired in runs of neighbors, by when that was', () => {
-    const rules = { share: ALWAYS, kept: FREE };
-    const all = (from: number, to: number) => repaired(LIFE, [from, to], rules, () => 1);
-    expect(all(DAY, DAY - 1)).toEqual([]);
-    const index = new Map(sections(LIFE).flatMap((list) => list.map((s, i) => [s, { list, i }] as const))); // prettier-ignore
-    const covered = (runs: ReturnType<typeof all>) =>
-      runs.flatMap(({ first, last }) => {
-        const { list, i } = index.get(first)!;
-        return list.slice(i, index.get(last)!.i + 1);
-      });
-    for (const to of [0, 40, 330]) {
-      const runs = all(DAY, DAY + to);
-      const been = Array.from({ length: to + 1 }, (_, i) => placeOn(LIFE, DAY + i)!.section);
-      expect(new Set(covered(runs))).toEqual(new Set(been));
-      for (const { first, last } of runs) {
-        expect(Math.hypot(last.x - first.x, last.y - first.y) / perMeter).toBeLessThanOrEqual(
-          REPAIR_SITES.joined - section + 0.01,
-        );
-        expect([last.y, last.hx]).toEqual([first.y, first.hx]);
-      }
-      if (to > 100) expect(runs.length).toBeLessThan(been.length / 3);
-    }
-    // What was done at different times is kept apart, by the last time.
-    const days = repaired(LIFE, [DAY, DAY + 400], rules, (day) => day);
-    for (const { first, last, as } of days) {
-      expect(last).toBe(first);
-      expect(placeOn(LIFE, as)!.section).toBe(first);
-    }
   });
 });
 

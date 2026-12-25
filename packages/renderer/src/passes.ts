@@ -11,13 +11,15 @@ import {
   type ThrongPayload,
 } from './life/throng';
 import { LIFE_AGENT_MASK } from './life/turn-signals';
-import type { ProcessionRoute } from '@atlas/shared';
+import type { ProcessionRoute, RainKind } from '@atlas/shared';
 import { project } from './camera';
 import type { FolklorePacket } from './life/folklore';
 import { EMPTY_FOLKLORE } from './life/folklore-config';
 import type { CarnivalUniforms } from './life/carnival-boost';
 import type { CandleFlareUniforms } from './life/candle-flare';
+import type { RainFall } from './life/shelter';
 import type { SignalOffsets } from './life/signals';
+import type { FogLies } from './life/street-fog';
 import type { cropTint } from './glyphs/select';
 
 export type CropPass = { stage: number; progress: number } & ReturnType<typeof cropTint>;
@@ -67,6 +69,7 @@ import {
   SUB,
   subcellAreas,
 } from './glyphs/select';
+import { risen } from './life/river-look';
 import type { Programs, ThemeResources } from './gpu-context';
 import { glyphProgram } from './gpu-context';
 import {
@@ -115,6 +118,9 @@ import {
   type LightGrid,
   type VisibleLamp,
 } from './life/lights';
+import type { WakePoint } from './life/drifts';
+import type { Washed } from './life/dust';
+import type { MudView } from './life/mud';
 import type { TrailPoint } from './life/mist';
 import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
@@ -327,6 +333,7 @@ export function cellPass(
     u_crownClass: crownClass,
     u_wind: 0,
     u_river: river,
+    u_flood: risen(river),
     // Bind separate cached textures even during the base draw: no framebuffer feedback.
     u_crownBaseClass: targets.classTex,
     u_crownBaseAttr: targets.attrTex,
@@ -632,6 +639,7 @@ export function frameLighting(
 ) {
   return {
     u_daylight: daylight,
+    u_lampDay: weather.lampDay ?? daylight,
     u_lampShow: lampShow,
     u_lifeTime: lifeTime,
     u_shimmer: !reducedMotion,
@@ -671,6 +679,7 @@ export type FrameLighting = ReturnType<typeof frameLighting>;
 /** A clear noon with no lamps: open grass keeps its resting ink (glyphs/select.ts LIGHT_INK). */
 const NOON: FrameLighting = {
   u_daylight: 1,
+  u_lampDay: 1,
   u_lampShow: 0,
   u_lifeTime: 0,
   u_shimmer: false,
@@ -981,7 +990,7 @@ export function lightPass(
   lamps: readonly VisibleLamp[],
   agents: readonly VisibleAgent[],
   repack: boolean,
-  /** Marks the cells a brownout has (power/pack.ts), once all else is packed. */
+  /** Adds a fire's light (fire/light.ts) and marks the cells a brownout has (power/pack.ts), once all else is packed. */
   mark?: (texels: Uint8Array, grid: LightGrid) => void,
   /** Whether vehicles throw light too, or only what people carry does. */
   headlights = true,
@@ -1038,8 +1047,14 @@ export type Weather = {
   ripples?: readonly Ripple[];
   cursorWind?: CursorWind;
   rain: number;
+  /** What kind of rain it is, and how much of the light it takes, 0–1 (life/showers.ts). */
+  kind?: RainKind | undefined;
+  gloom?: number;
   /** How wet the streets are, 0–1: they soak in the rain and dry slowly (life/rain.ts). */
   wet?: number;
+  /** How far the rain has got under trees and roofs, 0–1, and how it falls (life/shelter.ts). */
+  under?: number;
+  fall?: RainFall;
   /** The water that stands in the low streets (life/flood.ts); absent while they are dry. */
   flood?: FloodView;
   /** Where the visitor's little clouds rain, besides (life/cloudburst.ts). */
@@ -1058,6 +1073,8 @@ export type Weather = {
   cloudCover?: number;
   cloudSeed?: number;
   cloudDetail?: boolean;
+  /** How dark the clouds' shadows may be here, 0–1; as dark as they are if it doesn't say. */
+  cloudShadows?: number;
   meterOrigin?: readonly [number, number];
   meterStep?: readonly [number, number];
   cloudOffset?: readonly [number, number];
@@ -1068,12 +1085,31 @@ export type Weather = {
   /** The same morning's fog over the fields (drawings/fog.ts), and how far it has crept, m. */
   fog?: number;
   fogOffset?: readonly [number, number];
+  /** Where it lies, for whoever only knows places (life/street-fog.ts); none while there is no fog. */
+  fogLies?: FogLies | undefined;
   /** Where the visitor's cursor has cleared them (wildlife/mist-trail.ts). */
   mistTrail?: readonly TrailPoint[];
+  /**
+   * Which way the season's own wind blows, x east and y south, for the leaves that pile up along the
+   * curbs (life/drifts.ts); not set where quality leaves them out.
+   */
+  lay?: readonly [number, number] | undefined;
+  /** Where vehicles have just been through them (wildlife/leaf-wakes.ts). */
+  leafWakes?: readonly WakePoint[];
+  /**
+   * How much dust lies beside the dirt roads, 0-1 (life/dust.ts): none where rain has washed it off,
+   * and not set in a past year; and where the visitor's little clouds have.
+   */
+  dust?: number | undefined;
+  washed?: readonly Washed[];
+  /** What tires have brought from the dirt roads onto the pavement (wildlife/mud-tracks.ts). */
+  mud?: MudView | undefined;
   /** Water depth, sun glints and wakes (quality.ts `waterDetail`). */
   waterFeatures?: boolean;
   /** The sun's glitter on water, 0–1 (life/sun.ts `sunGlint`); zero without `waterFeatures`. */
   sunGlint?: number;
+  /** How much daylight the lamps go by (life/lamp-day.ts), 0–1; the sun's own without it. */
+  lampDay?: number;
   /** Windows lit per group (life/config.ts `windowShareUniform`); a default share without it. */
   windowShare?: Float32Array;
   /** Which spell the rooms behind them are in (life/rooms.ts `roomSpell`). */
@@ -1406,6 +1442,7 @@ export function glyphPass(
     u_vehicleOccluders: LIFE_OCCLUDERS,
     u_awningPaints: themeRes.uniforms.awnings,
     u_rain: weather.rain,
+    u_gloom: weather.gloom ?? weather.rain,
     u_mist: weather.mist ?? 0,
     u_mistOffset: weather.mistOffset ?? [0, 0],
     u_mistDetail: weather.mistDetail ?? false,

@@ -337,6 +337,7 @@ test('tree canopies compare roof heights, and an inspected candle keeps its own 
           u_colors: colors,
           u_fillColors: colors,
           u_daylight: daylight,
+          u_lampDay: daylight,
           u_focus: focused ? 1 : 0,
           u_lifeTime: lifeTime,
           u_shimmer: clocks ? 1 : 0,

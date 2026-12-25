@@ -7,14 +7,33 @@
  */
 import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
-import { layMoving, linkAgents } from './drawings/agents';
+import { drawMoving as drawMovers, layMoving, linkAgents } from './drawings/agents';
 import { drawBlackout } from './drawings/blackout';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
+import { drawDrifts } from './drawings/drifts';
+import { drawFirelight } from './drawings/firelight';
 import { drawFog } from './drawings/fog';
-import { Marked, type Drawing } from './drawings/frame';
+import { drawMud } from './drawings/mud';
+import { Marked, type Drawing, type DrawingFrame } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
-import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
+import { drawDrips } from './drawings/drips';
+import { drawGlow } from './drawings/glow';
+import { drawGold } from './drawings/gold';
+import { drawHeadlightShadows } from './drawings/headlight-shadows';
+import { drawHeadlights } from './drawings/headlights';
+import { drawLeafShadows } from './drawings/leaf-shadows';
+import {
+  drawRoofs,
+  linkRoofs,
+  linkTiltedRoofs,
+  linkTiltedWalls,
+  linkFacades,
+  linkWalls,
+  looksOf,
+} from './drawings/roofs';
 import { linkShade } from './drawings/shade';
+import { drawSteam } from './drawings/steam';
+import { drawStreaks } from './drawings/streaks';
 import {
   drawFarStreets,
   drawFurniture,
@@ -31,54 +50,122 @@ import {
   linkBeds,
   linkTrees,
 } from './drawings/trees';
+import { findShown, linkLeans, linkTilt, markLeans, shownOf } from './drawings/tilt';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
-export { drawMoving, printMoving } from './drawings/agents';
+export { printMoving } from './drawings/agents';
+export { Homes } from './drawings/homes';
 export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
+export { fogAround } from './life/street-fog';
 export { sunShade } from './drawings/shade';
+export { beamUniforms, tellGlare } from './drawings/headlights';
+export { tellSplashes } from './drawings/spray';
 export { treesReady } from './drawings/trees';
+export { TiltRead } from './tilt-read';
+
+/** What is drawn after the roofs and yet lies on the ground, or falls there: not on one that leans. */
+const grounded =
+  (draw: Drawing): Drawing =>
+  (gl, programs, targets, frame) => {
+    if (!frame.shown) return draw(gl, programs, targets, frame);
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilFunc(gl.EQUAL, 0, Marked.leans);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+    draw(gl, programs, targets, frame);
+    gl.disable(gl.STENCIL_TEST);
+  };
 
 /** In the order they lie over each other. */
 const GROUND: readonly Drawing[] = [
   drawStreets,
+  (gl, programs, targets, frame) => frame.runoff?.near(gl, programs, targets, frame),
   drawBeds,
+  drawMud,
+  drawDrifts,
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   drawFog,
   drawRoofs,
   drawFarStreets,
+  (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,
+  grounded(drawLeafShadows),
   drawFurniture,
+  grounded(drawDrips),
   drawLeaves,
 ];
+
+/** The frame of a map whose buildings lean, once all that takes has linked. */
+const tilted = (...[gl, programs, targets, frame]: Parameters<Drawing>): DrawingFrame => {
+  const ready =
+    frame.tilt &&
+    [linkTilt, linkLeans, linkTiltedRoofs, linkTiltedWalls, linkFacades].every((link) =>
+      link(gl, programs),
+    );
+  return ready
+    ? {
+        ...frame,
+        shown: findShown(gl, programs, targets, frame, looksOf(frame.theme.map.tables.colors)),
+      }
+    : frame;
+};
 
 /**
  * All that stands where it is. The trees are over whoever moves, who is drawn after them and more
  * often (ascii.ts): they mark their characters in the stencil, and the rest keep off those.
  */
-export const drawGround: Drawing = (gl, programs, targets, frame) => {
+export const drawGround: Drawing = (gl, programs, targets, shown) => {
+  // What has set still says which side of a roof is the bright one (sunlight.ts `sunward`).
+  const frame = tilted(gl, programs, targets, { ...shown, sun: shown.sunAt ?? shown.sun });
+  markLeans(gl, programs, targets, frame);
   for (const draw of GROUND) draw(gl, programs, targets, frame);
   gl.enable(gl.STENCIL_TEST);
   gl.stencilFunc(gl.ALWAYS, Marked.trees, Marked.trees);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
+  drawGold(gl, programs, targets, frame);
+  drawGlow(gl, programs, targets, frame);
   drawBlackout(gl, programs, targets, frame);
+  drawFirelight(gl, programs, targets, frame);
 };
 
+/**
+ * The frame with what the ground last drawn shows, which may be an earlier frame's (ascii.ts), for
+ * `drawMoving` and the scenes.
+ */
+export const leaning = (programs: Programs, frame: DrawingFrame): DrawingFrame => ({
+  ...frame,
+  shown: frame.tilt && shownOf(programs)?.texture,
+});
+
 /** The shadows on it, also of whoever moves, who are laid out for them first (drawings/clouds.ts). */
-export const shadeGround: typeof shadeCharacters = (gl, programs, targets, frame, ...rest) => {
+export const shadeGround: typeof shadeCharacters = (gl, programs, targets, given, ...rest) => {
+  const frame = leaning(programs, given);
   layMoving(gl, programs, targets, frame);
   return shadeCharacters(gl, programs, targets, frame, ...rest);
 };
 
+/** What wet ground shows, in every frame. */
+export const drawWet: Drawing = (gl, programs, targets, frame) => {
+  drawStreaks(gl, programs, targets, frame);
+  drawSteam(gl, programs, targets, frame);
+};
+
+/** Whoever moves, and then their headlights, on all that is there by now, and who shades those. */
+export const drawMoving: Drawing = (gl, programs, targets, frame) => {
+  drawMovers(gl, programs, targets, frame);
+  drawHeadlights(gl, programs, targets, frame);
+  drawHeadlightShadows(gl, programs, targets, frame);
+};
+
 /**
  * What there is to link, in the order it should come onto the map. Loose leaves ask for theirs once
- * there is wind enough for them, and the fog on a morning that has some.
+ * there is wind enough for them, the fog on a morning that has some, and headlights in the dark.
  */
 const FAR = [linkLines, linkTrees, linkRoofs];
 const NEAR = [

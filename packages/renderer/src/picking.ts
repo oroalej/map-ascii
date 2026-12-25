@@ -60,7 +60,9 @@ export type PickResult = {
   click: boolean;
   /** The id-buffer feature index under the point (0 = none). */
   index: number;
-  /** The camera and view size (CSS px) when the texel was drawn, for unprojecting the point. */
+  /** The point it was looked up at: where what is seen there stands (`PickFrame.footOf`). */
+  foot: readonly [number, number];
+  /** The camera and view size (CSS px) when the texel was drawn, for unprojecting the foot. */
   camera: CameraState;
   size: Size;
 };
@@ -73,6 +75,8 @@ export type PickFrame = {
   rows: number;
   dpr: number;
   grid: GridPlacement;
+  /** Where on the ground what is seen at a point stands, while buildings lean (tilt-read.ts). */
+  footOf?: (point: readonly [number, number]) => readonly [number, number];
   camera: CameraState;
   size: Size;
   /** Bumped whenever the cell targets are recreated; reads from older targets are dropped. */
@@ -111,9 +115,10 @@ export class Picker {
     const { point, click } = this.queued;
     this.queued = null;
     const { camera, size, generation } = frame;
-    const [col, row] = pointerCell(point, frame.dpr, frame.grid);
+    const foot = frame.footOf?.(point) ?? point;
+    const [col, row] = pointerCell(foot, frame.dpr, frame.grid);
     if (col < 0 || row < 0 || col >= frame.cols || row >= frame.rows) {
-      this.onResult({ point, click, index: 0, camera, size });
+      this.onResult({ point, foot, click, index: 0, camera, size });
       return;
     }
     this.readback.request(
@@ -122,7 +127,7 @@ export class Picker {
       { x: col, y: row, width: 1, height: 1 },
       (data) => {
         if (generation !== this.generation()) return;
-        this.onResult({ point, click, index: featureIndex(unpackId(data)), camera, size });
+        this.onResult({ point, foot, click, index: featureIndex(unpackId(data)), camera, size });
       },
     );
   }

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { Mover } from './simulate';
+import { continuityMover } from './testing/continuity';
 import { addPet, petPointer } from './testing/pet-pointer';
 import { Thunder, THUNDER } from './thunder';
 
@@ -11,9 +12,9 @@ function yard(...along: number[]) {
   for (const dog of dogs) Object.assign(dog, { lying: true, pause: 60 });
   const [lng, lat] = at();
   const [west, south, east, north] = [lng - 0.001, lat - 0.001, lng + 0.001, lat + 0.001];
-  const step = (thunder?: number, zoom = 19) => {
+  const step = (thunder?: number, zoom = 19, bolt = false) => {
     world.setEmojiView([zoom, 1, [lng, lat]]);
-    const weather = { rain: 0, minutes: 720, thunder };
+    const weather = { rain: 0, minutes: 720, thunder, bolt };
     world.step(0.05, undefined, zoom, [west, south, east, north], undefined, weather, 1);
   };
   const asked = vi.spyOn(life, 'requestEmoji');
@@ -75,4 +76,28 @@ it('stirs no dog that is too far down to be drawn', () => {
   const { pet, step, barks } = yard();
   step(1, 16);
   expect([pet.lying, barks()]).toEqual([true, []]);
+});
+
+it('startles the people nearest to a bolt that strikes right here, and nobody by a far one', () => {
+  const { world, life, pet, at, step } = yard();
+  world.enableTaps();
+  const people = [30, 4, 12, 20, 70].map((meters) => {
+    const person = addPet(life, pet, meters, 0);
+    return Object.assign(person, { kind: 'person', group: continuityMover(life, 0).group });
+  });
+  const asked = vi.spyOn(life, 'requestEmoji');
+  const startled = () =>
+    asked.mock.calls
+      .filter(([, , mood]) => mood === 'scared')
+      .map(([who]) => people.indexOf(who as (typeof people)[number]));
+  const look = () => world.visible(19, 1, at());
+  look();
+  step(1);
+  expect(startled()).toEqual([]);
+  look();
+  step(2, 19, true);
+  expect(startled()).toEqual([1, 2, 3]);
+  look();
+  step(2, 19, true);
+  expect(startled()).toHaveLength(THUNDER.people);
 });

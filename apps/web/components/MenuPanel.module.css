@@ -48,6 +48,8 @@
 
 .label {
   color: var(--fg-dim);
+  /* The name of a mountain may be longer than the column. */
+  overflow-wrap: anywhere;
 }
 
 /* The boxes share their edges. */
@@ -117,6 +119,7 @@
 
 .option input:disabled + .choice,
 .action:disabled,
+.action[aria-disabled='true'],
 .toggle:disabled {
   opacity: 0.5;
 }
@@ -126,7 +129,7 @@
   cursor: pointer;
 }
 
-.action:enabled:hover,
+.action:enabled:not([aria-disabled='true']):hover,
 .select:hover {
   border-color: var(--fg-dim);
 }
@@ -136,6 +139,7 @@
 }
 
 .action:disabled,
+.action[aria-disabled='true'],
 .toggle:disabled {
   cursor: not-allowed;
 }
@@ -195,6 +199,11 @@
   margin-top: 4px;
 }
 
+/* Two lines, however short the note is: nothing below it moves while it tells how the rain goes on. */
+.steady {
+  min-height: 3em;
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;
@@ -204,17 +213,13 @@
   white-space: nowrap;
 }
 
-/* All in one row, equally wide: on the smallest phone too, just as wide as an hour. */
-.hours {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(calc(5ch + 2px), 1fr));
+/* Two lines, which they fill: the morning, and below it the rest of the day. */
+.times .option {
+  flex: 1 1 18%;
 }
 
-.hours .choice {
-  flex: 1;
-  justify-content: center;
-  min-width: 0;
-  padding: 0;
+.times .choice {
+  padding: 0 2px;
 }
 
 /* Today, and beside it the two halves of the year. */
@@ -227,7 +232,8 @@
   grid-row: span 2;
 }
 
-.months .choice {
+.months .choice,
+.times .choice {
   flex: 1;
   justify-content: center;
 }
@@ -284,7 +290,12 @@
   }
 
   /* Seven of them share the width of the smallest phone. */
-  .months .choice {
+  .months .choice,
+  .times .choice {
     min-width: 0;
+  }
+
+  .times .choice {
+    padding: 0;
   }
 }

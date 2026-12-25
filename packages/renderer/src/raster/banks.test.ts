@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { BANK_STRIDE, isBed } from '../life/river-level';
+import { BANK_STRIDE, FLOOD_REACH, isBed } from '../life/river-level';
 import { bankMesh, BANKS, isRiver, packBanks, riverBanks, type Bank } from './banks';
 import { EXTENT, insidePolygon, metersPerUnit, type TilePoint } from './tile-space';
 
@@ -124,7 +124,7 @@ it('lays a strip along both banks, but not where the tile cuts the river', () =>
       expect(insidePolygon(polygon, low)).toBe(true);
       expect(insidePolygon(polygon, high)).toBe(false);
       expect(apart(at, high)).toBeGreaterThan(1);
-      expect(apart(at, high)).toBeLessThanOrEqual(BANKS.over[1] * 1.5);
+      expect(apart(at, high)).toBeLessThanOrEqual(BANKS.over[1] * FLOOD_REACH * 1.5);
     }
   }
 });

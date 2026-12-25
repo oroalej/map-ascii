@@ -54,7 +54,7 @@
     {
       "title": "Daily Tribune: 2026 Traslación",
       "url": "https://tribune.net.ph/2026/09/11/traslacion-procession-draws-over-800000-devotees-to-naga-city-as-opinions-clash-over-no-liquor-ban-decision",
-      "note": "Reports both images reaching Porta Mariae around 18:30, followed by Holy Mass, with about 820,000 devotees. The number drawn is illustrative."
+      "note": "Reports both images reaching Porta Mariae around 18:30, followed by Holy Mass, with about 820,000 devotees; wheels under the domed andas; voyadores in orange shirts. The number drawn is illustrative."
     },
     {
       "title": "Bicol Mail: 2026 Traslación streets",
@@ -65,6 +65,21 @@
       "title": "Project owner: Archbishop's Residence grounds",
       "url": "https://www.openstreetmap.org/way/1314309818",
       "note": "On 2026-10-08 the project owner asked for no crowd in the Archbishop's Residence grounds; the roadside and Cathedral Grounds crowds stop at the mapped garden outline."
+    },
+    {
+      "title": "Daily Tribune: Devotion in motion in Naga City (2026)",
+      "url": "https://tribune.net.ph/2026/09/14/devotion-in-motion-in-naga-city-pagbalyo-ki-in%C3%A2-and-the-traslaci%C3%B3n-during-the-festivities-of-el-divino-rostro-and-our-lady-of-pe%C3%B1afrancia",
+      "note": "Barefoot voyadores press round the andas and climb up to touch the images or take a flower from them; white handkerchiefs over \"a sea of yellow\"; bands play hymns; shouts of \"Viva El Divino Rostro!\" and \"Viva la Virgen!\"; thousands raise candles and wave handkerchiefs at the Cathedral. How many do so in the drawing, and when, is illustrative."
+    },
+    {
+      "title": "Inquirer: 'Ina' devotees divided on drunken voyadores (older year)",
+      "url": "https://newsinfo.inquirer.net/638766/ina-devotees-divided-on-drunken-voyadores",
+      "note": "The wooden andas was replaced by a \"wheeled dome-like metal\" platform; groups have color codes; soldiers form an outer human chain. Its size is not given, so the one drawn is illustrative."
+    },
+    {
+      "title": "Tanghal-Kultura: Performing the Masculine in the Peñafrancia (2018)",
+      "url": "https://tanghal-kultura.org/2018/09/25/performing-the-masculine-in-the-penafrancia/",
+      "note": "Each group of voyadores wears one shirt, one of them orange; the andas is pulled by a group; a member is lifted up and walks over the shoulders of the others to the images, a \"human bridge\"."
     }
   ],
   "crowd_areas": ["osm:way/724187419", "osm:way/1203045057"],

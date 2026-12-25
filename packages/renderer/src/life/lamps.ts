@@ -6,6 +6,13 @@ import type { CraftType } from './vehicles';
 export const BRAKE = { on: 0.8, against: 2.5, hold: 0.3, stopped: 0.3 } as const;
 /** A lit brake lamp, whatever the paint round it, and the light it throws at night. */
 export const BRAKE_COLOR = { lamp: [1, 0.07, 0.06], night: [1, 0.32, 0.2], glow: 1.4 } as const;
+/** A headlight, and what an emergency vehicle flashes, in the order of `Beacon`: red, blue, white. */
+export const HEAD_COLOR = [1, 0.95, 0.74] as const;
+export const BEACON_COLORS = [
+  [1, 0.25, 0.2],
+  [0.35, 0.5, 1],
+  [1, 1, 1],
+] as const;
 /** Rear road glow in metres; seed 1 distinguishes it from ordinary headlight beams. */
 export const BRAKE_GLOW = { length: 4, spread: 0.5, strength: 0.3, minCells: 1, seed: 1 } as const;
 /**
@@ -34,7 +41,11 @@ export function flashAt(from: number | undefined, clock: number): number | undef
 export const flashLit = (since: number | undefined) =>
   since !== undefined && since < FLASH.times * FLASH.every && since % FLASH.every < FLASH.on;
 
-export type VehicleLamps = Readonly<{ kind: 'brake' } | { kind: 'hazard'; on: boolean }>;
+export type VehicleLamps = Readonly<
+  { kind: 'brake' } | { kind: 'reverse' } | { kind: 'hazard'; on: boolean }
+>;
+/** White at the back while it reverses (lots/). */
+export const REVERSING: VehicleLamps = Object.freeze({ kind: 'reverse' });
 const BRAKING: VehicleLamps = Object.freeze({ kind: 'brake' });
 const HAZARD_ON: VehicleLamps = Object.freeze({ kind: 'hazard', on: true });
 const HAZARD_OFF: VehicleLamps = Object.freeze({ kind: 'hazard', on: false });

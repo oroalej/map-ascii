@@ -80,27 +80,6 @@ it("has a margin hide only those that are no vehicle's neighbors, and none if it
   expect(left({}, { stands: true })).toBe(6);
 });
 
-it('has the blinker of a vehicle give way to whoever is beside it, never the other way round', () => {
-  const stamp = artStamp([
-    ['###', 'ppp'],
-    ['  *', '  p'],
-  ]);
-  const cells = stamp.cells.slice();
-  const blinker = cells.findIndex((glyph, i) => !(i & 1) && glyph === 42 && !!cells[i + 1]);
-  cells[blinker + 1] = Role.signal;
-  toLetters(cells);
-  const blinks = (y: number) =>
-    seen(mover(50, 40, { stamp: { ...stamp, cells }, solid: true }), mover(50, y, { solid: true })).map(({ length }) => length); // prettier-ignore
-  // Its blinker is where the other one is, or just clear of it.
-  expect(blinks(40 + box[1])).toEqual([3, 6]);
-  expect(blinks(40 + 2 * box[1])).toEqual([4, 6]);
-  // The ones a turning vehicle really has are told apart from the rest of it, once it is on the sheet.
-  const lit = lamped(stamp, 0, box[1] / box[0], { left: true, right: true });
-  toLetters(lit.cells);
-  const count = lit.cells.length / 2;
-  expect(Array.from({ length: count }, (_, at) => isBlinker(lit, at)).filter(Boolean)).toHaveLength(4); // prettier-ignore
-});
-
 it('has whoever stands beside a car over its blinkers, which are over any ripple', () => {
   const stamp = lamped(block, 0, box[1] / box[0], { left: true, right: true, ends: 2 });
   toLetters(stamp.cells);
@@ -115,6 +94,27 @@ it('has whoever stands beside a car over its blinkers, which are over any ripple
     3,
   ]);
   expect(left(mover(x, y, { stamp: artStamp([['~', 'p']]) }))).toEqual([6 + 4, 0]);
+});
+
+it('has the blinker of a vehicle give way to whoever is beside it, never the other way round', () => {
+  const stamp = artStamp([
+    ['###', 'ppp'],
+    ['  *', '  p'],
+  ]);
+  const cells = stamp.cells.slice();
+  const blinker = cells.findIndex((glyph, i) => !(i & 1) && glyph === 42 && !!cells[i + 1]);
+  cells[blinker + 1] = Role.signal;
+  toLetters(cells);
+  const blinks = (y: number) =>
+    seen(mover(50, 40, { stamp: { ...stamp, cells }, solid: true }), mover(50, y, { solid: true })).map(({ length }) => length); // prettier-ignore
+  // Its blinker is where the other one is, or just clear of it.
+  expect(blinks(40 + box[1])).toEqual([3, 6]);
+  expect(blinks(40 + 2 * box[1])).toEqual([4, 6]);
+  // The ones a turning vehicle really has are told apart from the rest of it.
+  const lit = lamped(stamp, 0, box[1] / box[0], { left: true, right: true });
+  toLetters(lit.cells);
+  const count = lit.cells.length / 2;
+  expect(Array.from({ length: count }, (_, at) => isBlinker(lit, at)).filter(Boolean)).toHaveLength(4); // prettier-ignore
 });
 
 it('has smoke hide as many characters as it has, however a train lies under it', () => {
@@ -134,6 +134,13 @@ it('has birds of a flock pass each other whole, but nobody else', () => {
   expect(left(mark('G'), mark('p'))).toBe(0);
   expect(left(mark('G', { bare: false }), mark('G'))).toBe(0);
   expect(left(mark('G'), mover(50, 40))).toBeLessThan(6);
+});
+
+it('has the leaves of a whirl pass each other whole, but not whoever goes by over them', () => {
+  const leaf = (over: Partial<Mover> = {}) => mover(50, 40, { stamp: artStamp([['%', 'p']]), bare: true, mingles: true, ...over }); // prettier-ignore
+  expect(seen(leaf(), leaf())[1]).toHaveLength(1);
+  expect(seen(leaf(), leaf({ mingles: false }))[1]).toHaveLength(0);
+  expect(seen(mover(50, 40), leaf({ x: 57, y: 52 }))[1]).toHaveLength(0);
 });
 
 it('takes those at the edge of the screen', () => {

@@ -38,6 +38,17 @@ export const LampState = {
 } as const;
 export type LampState = (typeof LampState)[keyof typeof LampState];
 
+/**
+ * The light of a lamp that comes on (power/wave.ts), by its tint: 1 the amber of one that warms up, 2
+ * a pale one, and 3 the bluish white in which it starts. 0 is its own.
+ */
+export const LAMP_TINTS = [[1, 0.6, 0.2], [1, 0.84, 0.74], [0.55, 0.78, 1]]; // prettier-ignore
+export const lampTintGlsl = /* glsl */ `
+vec3 lampTint(vec3 own, int tint) {
+  return ${LAMP_TINTS.map((color, i) => `tint == ${i + 1} ? vec3(${color.join(', ')}) : `).join('')}own;
+}
+`;
+
 /** A light's byte in the texture's G channel: its state (bits 0–2) and seed (3–7, 0–31). */
 export const lightByte = (state: LampState, seed: number) => (state & 7) | ((seed & 31) << 3);
 
@@ -71,16 +82,21 @@ export function lampCondition(x: number, y: number): { state: LampState; seed: n
 
 export type { LitLine } from '@atlas/shared';
 
-/** Legacy lamp packing; shared placement retains the original ordering and arithmetic. */
+/**
+ * Legacy lamp packing; shared placement retains the original ordering and arithmetic. `streets`
+ * takes the street of each lamp, 0 where its line tells none.
+ */
 export function placeTileLamps(
   lines: readonly LitLine[],
   unitMeters: number,
   extent: number,
   origin: TilePoint = { x: 0, y: 0 },
+  streets?: number[],
 ): number[] {
   const out: number[] = [];
   const inward = STREETLIGHT.reach / unitMeters;
-  for (const { x, y, cx, cy } of placeLampSupports(lines, unitMeters, extent, origin)) {
+  for (const { x, y, cx, cy, line } of placeLampSupports(lines, unitMeters, extent, origin)) {
+    streets?.push(lines[line]!.street ?? 0);
     const toCenter = Math.hypot(cx - x, cy - y);
     const k = toCenter > 0 ? Math.min(1, inward / toCenter) : 0;
     const { state, seed } = lampCondition((origin.x + x) * unitMeters, (origin.y + y) * unitMeters);
@@ -107,7 +123,11 @@ export type VisibleLamp = {
   east: [number, number];
   north: [number, number];
   state: LampState;
+  /** Of a streetlight that works only the lowest three bits; the two above are its tint, `lampTint`. */
   seed: number;
+  /** The street it comes on with, if any, and how far it has come on, 0-1 (power/wave.ts); all without. */
+  street?: number;
+  level?: number;
 };
 
 export type LightGrid = {
@@ -124,8 +144,8 @@ export type LightGrid = {
  */
 export const SIDE_CELLS = 1.5;
 
-/** At most this many cells per pool (a lamp at the closest zoom is well under). */
-const MAX_POOL_CELLS = 20_000;
+/** At most this many cells per pool: a streetlight has 55,000 at the closest zoom, 45 degrees north. */
+const MAX_POOL_CELLS = 60_000;
 
 /**
  * A pool of light centered at (`cx`, `cy`) (cells), `rx` by `ry` cells across, `strength` at its
@@ -268,7 +288,7 @@ export function packLights(
         ? FLOOD.strength
         : lamp.state === LampState.shop
           ? SHOP.strength
-          : 1;
+          : (lamp.level ?? 1);
     if (candle) {
       if (!batch) {
         batch = candleBatches.get(out);
@@ -468,7 +488,10 @@ export function packBeams(
   return cast;
 }
 
-/** Rear light only from braking vehicles admitted as detailed stamps in this same frame. */
+/**
+ * Rear light only from vehicles that brake, red, or back up, as white as their beams, and are admitted as
+ * detailed stamps in this same frame.
+ */
 export function packBrakeGlow(
   out: Uint8Array,
   grid: LightGrid,
@@ -477,18 +500,20 @@ export function packBrakeGlow(
   scratch?: ConePackingScratch,
 ): number {
   prepareCones(scratch, grid, agents.length, -1, BRAKE_GLOW);
-  const g = lightByte(LampState.beam, BRAKE_GLOW.seed);
+  const [red, white] = [BRAKE_GLOW.seed, 0].map((seed) => lightByte(LampState.beam, seed));
   let cast = 0;
   for (let i = 0; i < agents.length; i++) {
     const agent = agents[i]!;
+    const lamps = agent.lamps?.kind;
     if (
       !stampedVehicles[i] ||
       agent.kind !== 'vehicle' ||
       agent.parked ||
       !hasTurnSignals(agent.vehicle) ||
-      agent.lamps?.kind !== 'brake'
+      (lamps !== 'brake' && lamps !== 'reverse')
     )
       continue;
+    const g = lamps === 'brake' ? red! : white!;
     if (cachedCone(out, grid, agent, -1, BRAKE_GLOW, BRAKE_GLOW.minCells, g, scratch, i)) cast++;
   }
   return cast;

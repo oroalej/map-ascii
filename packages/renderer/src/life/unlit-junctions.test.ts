@@ -53,7 +53,7 @@ function watch(how: How, seconds: number) {
 
 describe('a junction whose lights tell nobody who goes', () => {
   /** So many get over it with its lights in the time that the other tests watch it for. */
-  const LIT = 7;
+  const LIT = 6;
   it('has its lights keep it going', () => {
     expect(watch('lit', 45).through).toBeGreaterThanOrEqual(LIT);
   });

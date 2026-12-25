@@ -1,9 +1,10 @@
 /**
  * Google's Open Buildings 2.5D Temporal rasters: one picture per year (2016 on) of how sure a
- * model is, from 0 to 1, that a spot is a building. They are Cloud-Optimized GeoTIFFs in UTM in a
- * public bucket covering much of the world, so only the blocks over the city are read, with range
- * requests, and only the presence band, at 1 m: the files hold that as a ready-made average of
- * their 0.5 m cells, and the pictures behind them are coarser still.
+ * model is, from 0 to 1, that a spot is a building, and of how high it stands above the ground.
+ * They are Cloud-Optimized GeoTIFFs in UTM in a public bucket covering much of the world, so only
+ * the blocks over the city are read, with range requests, and only the bands asked for, at 1 m:
+ * the files hold that as a ready-made average of their 0.5 m cells, and the pictures behind them
+ * are coarser still.
  */
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -15,9 +16,14 @@ import { getJson, openRemoteTiff, readDownload, saveDownload } from './remote-ra
 
 const api = 'https://storage.googleapis.com/storage/v1/b/open-buildings-temporal-data/o';
 const bucket = 'https://storage.googleapis.com/open-buildings-temporal-data';
-const PRESENCE_BAND = 'building_presence';
-/** Grid cells hold presence as 0–200, so half a percent per step. */
-const SCALE = 200;
+/** What a grid can hold, each as whole steps of 1/`scale` in a byte, up to `most`. */
+const BANDS = {
+  /** From 0 to 1, half a percent per step. */
+  presence: { id: 'building_presence', scale: 200, most: 1 },
+  /** Meters, 0.4 per step. The files stop at 100 m. */
+  height: { id: 'building_height', scale: 2.5, most: 100 },
+} as const;
+export type Band = keyof typeof BANDS;
 const NO_DATA = 255;
 /** The years in the data set's first (and so far only) version. */
 export const YEARS = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023] as const;
@@ -75,9 +81,14 @@ export type Manifest = {
 export type RasterSource = { url: string; band: number; bbox: BBox };
 
 /** A manifest's files over `bbox` (meters in the manifest's own zone). */
-export function sourcesOver(manifest: Manifest, bbox: BBox): RasterSource[] {
-  const presence = manifest.bands.find((b) => b.id === PRESENCE_BAND);
-  if (!presence) throw new Error(`Open Buildings Temporal: no ${PRESENCE_BAND} band`);
+export function sourcesOver(
+  manifest: Manifest,
+  bbox: BBox,
+  band: Band = 'presence',
+): RasterSource[] {
+  const { id } = BANDS[band];
+  const found = manifest.bands.find((b) => b.id === id);
+  if (!found) throw new Error(`Open Buildings Temporal: no ${id} band`);
   const prefix = manifest.uriPrefix.replace(/^gs:\/\/[^/]+\//, '');
   return manifest.tilesets.flatMap(({ sources }) =>
     sources.flatMap(({ uris, affineTransform: t, dimensions: d }) => {
@@ -89,14 +100,15 @@ export function sourcesOver(manifest: Manifest, bbox: BBox): RasterSource[] {
       ];
       if (!bboxesOverlap(box, bbox)) return [];
       return [
-        { url: `${bucket}/${prefix}${uris[0]!}`, band: presence.tilesetBandIndex ?? 0, bbox: box },
+        { url: `${bucket}/${prefix}${uris[0]!}`, band: found.tilesetBandIndex ?? 0, bbox: box },
       ];
     }),
   );
 }
 
-/** Building presence over `bbox` in one year, in 1 m cells, row 0 at the north edge. */
-export type PresenceGrid = {
+/** One band over `bbox` in one year, in 1 m cells, row 0 at the north edge. */
+export type TemporalGrid = {
+  band: Band;
   year: number;
   epsg: number;
   /** Whole meters, [west, south, east, north]. */
@@ -108,7 +120,7 @@ export type PresenceGrid = {
 
 /** The index of the cell whose south-west corner is (x, y) in UTM meters; -1 outside the grid. */
 export function cellAt(
-  { bbox: [west, , , north], width, height }: PresenceGrid,
+  { bbox: [west, , , north], width, height }: TemporalGrid,
   x: number,
   y: number,
 ) {
@@ -117,38 +129,45 @@ export function cellAt(
   return column < 0 || row < 0 || column >= width || row >= height ? -1 : row * width + column;
 }
 
-/** The presence (0–1) in a cell, or undefined where the pictures have none. */
-export function presenceAt({ values }: PresenceGrid, cell: number): number | undefined {
+/** A cell's presence (0–1) or height (meters), or undefined where the pictures have none. */
+export function valueAt({ band, values }: TemporalGrid, cell: number): number | undefined {
   const value = values[cell];
-  return value === undefined || value === NO_DATA ? undefined : value / SCALE;
+  return value === undefined || value === NO_DATA ? undefined : value / BANDS[band].scale;
 }
 
 /** An empty grid over `bbox`, grown to whole meters. */
-export function emptyGrid(year: number, epsg: number, [w, s, e, n]: BBox): PresenceGrid {
+export function emptyGrid(
+  year: number,
+  epsg: number,
+  [w, s, e, n]: BBox,
+  band: Band = 'presence',
+): TemporalGrid {
   const bbox: BBox = [Math.floor(w), Math.floor(s), Math.ceil(e), Math.ceil(n)];
   const width = bbox[2] - bbox[0];
   const height = bbox[3] - bbox[1];
-  return { year, epsg, bbox, width, height, values: new Uint8Array(width * height).fill(NO_DATA) };
+  const values = new Uint8Array(width * height).fill(NO_DATA);
+  return { band, year, epsg, bbox, width, height, values };
 }
 
 /** Copy raster values (1 m, north-up, `width` wide, from `west`/`north`) into the grid. */
 export function paste(
-  grid: PresenceGrid,
+  grid: TemporalGrid,
   raster: ArrayLike<number>,
   { west, north, width }: { west: number; north: number; width: number },
 ) {
+  const { scale, most } = BANDS[grid.band];
   for (let i = 0; i < raster.length; i++) {
     const value = raster[i]!;
     // No-data is -99; NaN fails the comparison too.
     if (!(value >= 0)) continue;
     const cell = cellAt(grid, west + (i % width), north - Math.floor(i / width) - 1);
-    if (cell >= 0) grid.values[cell] = Math.round(Math.min(1, value) * SCALE);
+    if (cell >= 0) grid.values[cell] = Math.round(Math.min(most, value) * scale);
   }
 }
 
 /** The part of a grid over `bbox`, which it must contain. */
-export function cropGrid(grid: PresenceGrid, bbox: BBox): PresenceGrid {
-  const part = emptyGrid(grid.year, grid.epsg, bbox);
+export function cropGrid(grid: TemporalGrid, bbox: BBox): TemporalGrid {
+  const part = emptyGrid(grid.year, grid.epsg, bbox, grid.band);
   if (part.bbox.every((edge, i) => edge === grid.bbox[i])) return grid;
   for (let row = 0; row < part.height; row++) {
     const start = cellAt(grid, part.bbox[0], part.bbox[3] - row - 1);
@@ -186,8 +205,8 @@ async function meterImage({ url, bbox }: RasterSource): Promise<GeoTIFFImage> {
   throw new Error(`Open Buildings Temporal ${url}: no image with 1 m cells`);
 }
 
-/** Read one file's presence over the grid into it. */
-async function readSource(source: RasterSource, grid: PresenceGrid): Promise<void> {
+/** Read one file's part of the grid into it. */
+async function readSource(source: RasterSource, grid: TemporalGrid): Promise<void> {
   const image = await meterImage(source);
   const [west, , , north] = source.bbox;
   const left = Math.max(0, grid.bbox[0] - west);
@@ -218,59 +237,71 @@ async function readSource(source: RasterSource, grid: PresenceGrid): Promise<voi
 /** A file's own name, which is the same in every year's folder. */
 const tileName = ({ url }: RasterSource) => url.slice(url.lastIndexOf('/') + 1);
 
-const savedPaths = (dir: string, year: number) => ({
-  header: join(dir, `presence-${year}.json`),
-  values: join(dir, `presence-${year}.bin.gz`),
+const savedPaths = (dir: string, band: Band, year: number) => ({
+  header: join(dir, `${band}-${year}.json`),
+  values: join(dir, `${band}-${year}.bin.gz`),
 });
 
-/** A saved year covering `bbox`, or undefined. */
-async function readSaved(
+/** A saved band of a year, over whatever area it was saved for, or undefined. */
+export async function savedGrid(
   dir: string,
+  band: Band,
   year: number,
-  epsg: number,
-  bbox: BBox,
-): Promise<PresenceGrid | undefined> {
-  const path = savedPaths(dir, year);
+  fits: (header: { epsg: number; bbox: BBox }) => boolean = () => true,
+): Promise<TemporalGrid | undefined> {
+  const path = savedPaths(dir, band, year);
   const saved = await readDownload(path.header);
   if (!saved) return undefined;
-  const header = JSON.parse(saved.toString()) as Omit<PresenceGrid, 'values'>;
-  if (header.epsg !== epsg || !bboxContains(header.bbox, bbox)) return undefined;
-  const values = await readDownload(path.values);
-  return values && cropGrid({ ...header, values: new Uint8Array(await expand(values)) }, bbox);
+  const header = JSON.parse(saved.toString()) as Omit<TemporalGrid, 'band' | 'values'>;
+  if (!fits(header)) return undefined;
+  const packed = await readDownload(path.values);
+  const values = packed && new Uint8Array(await expand(packed));
+  // Of another size, they are another download's: a new one was stopped before its header.
+  if (values?.length !== header.width * header.height) return undefined;
+  return { band, ...header, values };
 }
 
 /** Save a year; the header goes last, so an interrupted write isn't taken for a download. */
-async function save(dir: string, { values, ...header }: PresenceGrid): Promise<void> {
-  const path = savedPaths(dir, header.year);
+async function save(dir: string, { band, values, ...header }: TemporalGrid): Promise<void> {
+  const path = savedPaths(dir, band, header.year);
   await saveDownload(path.values, await compress(values));
   await saveDownload(path.header, JSON.stringify(header) + '\n');
 }
 
 /**
- * Building presence over `bbox` (meters in UTM zone `epsg`) for each of `years`, one at a time:
- * a year is a few hundred megabytes for a large city. Each is saved in `dir` and reused (the pictures
- * don't change); a saved year covering more is cut down.
+ * One band over `bbox` (meters in UTM zone `epsg`) for each of `years`, one at a time: a year is
+ * a few hundred megabytes for a large city. Each is saved in `dir` and reused (the pictures don't
+ * change) unless `refresh` asks for it again; a saved year covering more is cut down.
  */
-export async function* presenceGrids(
+export async function* temporalGrids(
+  band: Band,
   bbox: BBox,
   epsg: number,
   years: readonly number[],
   dir: string,
-  { offline }: { offline: boolean },
-): AsyncGenerator<PresenceGrid> {
+  { offline, refresh }: { offline: boolean; refresh?: boolean },
+): AsyncGenerator<TemporalGrid> {
   let manifests: Map<number, string[]> | undefined;
   for (const year of years) {
-    const saved = await readSaved(dir, year, epsg, bbox);
+    const saved =
+      refresh && !offline
+        ? undefined
+        : await savedGrid(
+            dir,
+            band,
+            year,
+            (header) => header.epsg === epsg && bboxContains(header.bbox, bbox),
+          );
     if (saved) {
-      yield saved;
+      yield cropGrid(saved, bbox);
       continue;
     }
-    if (offline) throw new Error(`--offline: no saved presence for ${year} covering the city`);
+    if (offline) throw new Error(`--offline: no saved ${band} for ${year} covering the city`);
     manifests ??= await listManifests(epsg);
     const sources = (
       await Promise.all(
         (manifests.get(year) ?? []).map(async (name) =>
-          sourcesOver(await getJson<Manifest>(`${bucket}/${name}`), bbox),
+          sourcesOver(await getJson<Manifest>(`${bucket}/${name}`), bbox, band),
         ),
       )
     )
@@ -278,8 +309,8 @@ export async function* presenceGrids(
       .sort((a, b) => (tileName(a) < tileName(b) ? -1 : 1));
     if (!sources.length)
       throw new Error(`Open Buildings Temporal: nothing over the city in ${year}`);
-    console.log(`  downloading ${year} (${sources.length} rasters)…`);
-    const grid = emptyGrid(year, epsg, bbox);
+    console.log(`  downloading ${band} ${year} (${sources.length} rasters)…`);
+    const grid = emptyGrid(year, epsg, bbox, band);
     // Where files of neighboring manifests overlap, the last one wins: the same one every year.
     for (const source of sources) await readSource(source, grid);
     await save(dir, grid);

@@ -3,13 +3,14 @@ import * as fs from 'node:fs/promises';
 import {
   EMOJI_MOODS,
   EMOJI_SUBJECTS,
+  MOUNTAIN_RAIN,
   TRAITS,
   VEHICLE_TYPES,
   type EmojiMood,
   type EmojiSubject,
   type VehicleType,
 } from '@atlas/shared';
-import { DialogueConditions, GreetingPeriod } from '@atlas/shared/schemas';
+import { DialogueClouds, DialogueConditions, GreetingPeriod } from '@atlas/shared/schemas';
 import { describe, expect, it, vi } from 'vitest';
 import { contentRoot, loadCityPacks } from './validate';
 
@@ -91,6 +92,34 @@ describe('loadCityPacks', () => {
           'demo.tour: no tour "tour/nowhere" in this city',
         ].map((message) => ({ file: 'cities/naga/city.json', message })),
       );
+    } finally {
+      vi.mocked(fs.readFile).mockImplementation(original);
+    }
+  });
+  it('takes no line about the clouds, or about rain up there, in a city without a mountain', async () => {
+    const original = (await vi.importActual<typeof fs>('node:fs/promises')).readFile;
+    vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {
+      const text = await original(...args);
+      if (
+        typeof args[0] !== 'string' ||
+        !args[0].replaceAll('\\', '/').endsWith('/cities/naga/city.json')
+      )
+        return text;
+      const city = JSON.parse(String(text)) as { climate: { mountain?: unknown } };
+      delete city.climate.mountain;
+      return JSON.stringify(city);
+    });
+    try {
+      const { errors } = await loadCityPacks(contentRoot, { only: 'naga' });
+      expect(errors).toContainEqual({
+        file: 'cities/naga/dialogue.json',
+        message: 'weather-clouds-coming: clouds need a mountain (climate.mountain) in this city',
+      });
+      expect(errors).toContainEqual({
+        file: 'cities/naga/dialogue.json',
+        message:
+          'weather-mountain-rain-dark: mountainRain needs rain on a mountain (climate.mountain.rain) in this city',
+      });
     } finally {
       vi.mocked(fs.readFile).mockImplementation(original);
     }
@@ -340,6 +369,12 @@ describe('what the people of Naga say', async () => {
         openings((e) => e.profile === profile),
         profile,
       ).toBeGreaterThanOrEqual(20);
+    // At a parking lot somebody says one of these a few times a minute at most.
+    for (const profile of ['parking-full', 'parking-guide', 'parking-in', 'parking-out'])
+      expect(
+        openings((e) => e.profile === profile),
+        profile,
+      ).toBeGreaterThanOrEqual(5);
     for (const period of GreetingPeriod.options)
       expect(
         openings((e) => e.profile === 'greeting' && e.period === period),
@@ -350,6 +385,34 @@ describe('what the people of Naga say', async () => {
         openings((e) => e.profile === 'weather' && e.conditions?.weather === weather),
         weather,
       ).toBeGreaterThanOrEqual(4);
+    for (const clouds of DialogueClouds.options) {
+      const about = (e: Exchange) => !!e.conditions?.clouds?.includes(clouds);
+      expect(openings(about), clouds).toBeGreaterThanOrEqual(4);
+      // Something for one, and something for two.
+      expect(
+        openings((e) => about(e) && e.lines.length === 1),
+        clouds,
+      ).toBeGreaterThan(0);
+      expect(
+        openings((e) => about(e) && e.lines.length > 1),
+        clouds,
+      ).toBeGreaterThan(0);
+    }
+    for (const now of MOUNTAIN_RAIN)
+      for (const river of [false, true]) {
+        // The river has nothing to show for it yet.
+        if (river && (now === 'darkening' || now === 'raining')) continue;
+        for (const alone of [true, false])
+          expect(
+            openings(
+              ({ conditions: when, lines }) =>
+                !!when?.mountainRain?.includes(now) &&
+                (when.anchor === 'river') === river &&
+                (lines.length === 1) === alone,
+            ),
+            `${now} ${river ? 'by the river' : ''} ${alone ? 'one' : 'two'}`,
+          ).toBeGreaterThanOrEqual(2);
+      }
   });
   it('has something to call out for whoever is at it in a storm, in more than one way', () => {
     const storm = exchanges.filter((e) => ['heave', 'rescue', 'power'].includes(e.profile!));
@@ -364,7 +427,7 @@ describe('what the people of Naga say', async () => {
   });
   it('has enough to say for whoever directs the traffic, who says it at every turn', () => {
     const junction = exchanges.filter((e) => e.profile === 'junction');
-    expect(junction.map((e) => e.conditions?.act)).toEqual(['stop', 'go', 'restored']);
+    expect(junction.map((e) => e.conditions?.act)).toEqual(['stop', 'go']);
     for (const e of junction) expect(turns(e)[0]!.length, e.id).toBeGreaterThan(5);
   });
   it('gives every peddler calls of their own, and none that sells to the one who buys', () => {
@@ -430,10 +493,22 @@ describe('what the people of Naga say', async () => {
         expect(wordsFor(mood, 'driver', { ride }), `${ride} ${mood}`).not.toEqual([]);
     for (const ride of ['jeepney', 'tricycle', 'bus'] as const)
       expect(wordsFor('calling', 'driver', { ride }), ride).not.toEqual([]);
+    // Fog, headlights and the streetlights at dusk show these over whoever is there.
+    for (const figure of ['adult', 'child'] as const)
+      for (const mood of ['foggy', 'lit', 'dazzled'] as const)
+        expect(wordsFor(mood, 'person', { figure }), `${figure} ${mood}`).not.toEqual([]);
+    for (const ride of VEHICLE_TYPES)
+      for (const mood of ['foggy', 'rained'] as const)
+        expect(wordsFor(mood, 'driver', { ride }), `${ride} ${mood}`).not.toEqual([]);
     for (const subject of ['dog', 'cat'] as const)
       for (const mood of ['happy', 'love', 'scared', 'angry'] as const)
         expect(wordsFor(mood, subject), `${subject} ${mood}`).not.toEqual([]);
     expect(wordsFor('scared', 'bird')).not.toEqual([]);
+    for (const figure of ['adult', 'child'] as const)
+      for (const mood of ['cloudy', 'chilly', 'flooding'] as const)
+        expect(wordsFor(mood, 'person', { figure }).length, mood).toBeGreaterThanOrEqual(6);
+    for (const mood of ['cloudy', 'raining'] as const)
+      expect(wordsFor(mood, 'cloud').length, mood).toBeGreaterThanOrEqual(6);
   });
   it('has calls for every end of a route, by whatever goes there, and none for anywhere else', () => {
     const { ends, lines } = naga.city.life!.routes!;

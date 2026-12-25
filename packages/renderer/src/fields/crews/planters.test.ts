@@ -190,6 +190,29 @@ describe('a row of planters', () => {
     for (const x of xs) expect(Math.min(...edges.map((edge) => Math.abs(edge - x)))).toBeLessThan(0.1); // prettier-ignore
   });
 
+  it('takes in the colors around them now and then while the sun is low, but not bent over or in rain', () => {
+    const moods = (more: Partial<FieldScene>) => {
+      const seen = new Map<string, number>();
+      const crew = new Planters();
+      for (let into = 0; into < 5 * TURN; into += 1)
+        for (const agent of rowOf(at(into, { clock: into, ...more }), crew))
+          if (agent.emoji) {
+            expect(agent.emoji.mood).toBe('love');
+            expect(figureOf(agent)).not.toBe(PLANTER.plants);
+            seen.set(agent.emoji.id, (seen.get(agent.emoji.id) ?? 0) + 1);
+          }
+      return seen;
+    };
+    const low = moods({ sunAltitude: 2, rain: 0 });
+    expect(low.size).toBeGreaterThan(3);
+    expect(Math.max(...low.values())).toBeLessThanOrEqual(4);
+    for (const more of [
+      { sunAltitude: 30, rain: 0 },
+      { sunAltitude: 2, rain: 0.5 },
+    ])
+      expect(moods(more).size).toBe(0);
+  });
+
   it('keeps to the farmland where a road cuts a corner off it, and waits at its edge', () => {
     const { at: from, size } = farm.order[0]!;
     // Aslant over the far end of the first plot.

@@ -8,7 +8,7 @@
 import type { BBox, LngLat } from '@atlas/shared';
 import type { FirstSeen } from '@atlas/shared/schemas';
 import type { Footprint } from './first-seen-footprints';
-import { cellAt, presenceAt, toUtm, type PresenceGrid } from './first-seen-rasters';
+import { cellAt, toUtm, valueAt, type TemporalGrid } from './first-seen-rasters';
 
 /** How far a year's picture is looked for around the map's position, in meters each way. */
 export const MAX_SHIFT_M = 12;
@@ -83,14 +83,14 @@ export function cellsBbox(buildings: readonly BuildingCells[]): BBox {
 
 /** Average presence over a building's cells, shifted; NaN where the pictures have no data. */
 export function meanPresence(
-  grid: PresenceGrid,
+  grid: TemporalGrid,
   cells: readonly LngLat[],
   [dx, dy]: Shift,
 ): number {
   let sum = 0;
   let count = 0;
   for (const [x, y] of cells) {
-    const presence = presenceAt(grid, cellAt(grid, x + dx, y + dy));
+    const presence = valueAt(grid, cellAt(grid, x + dx, y + dy));
     if (presence === undefined) continue;
     sum += presence;
     count++;
@@ -111,7 +111,7 @@ const thin = <T>(items: readonly T[], most: number) => {
  */
 export function measureShifts(
   buildings: readonly BuildingCells[],
-  grid: PresenceGrid,
+  grid: TemporalGrid,
 ): (building: BuildingCells) => Shift {
   const side = 2 * MAX_SHIFT_M + 1;
   const shifts = Array.from({ length: side * side }, (_, i): Shift => [

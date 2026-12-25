@@ -16,6 +16,7 @@ import {
   WINDOW_GROUPS,
   type WindowGroup,
   type CityLifeConfig,
+  type ParkingConfig,
   type ParkingSlot,
   type PlaceKind,
   type RhythmDistrict,
@@ -160,6 +161,24 @@ export const FOLLOW = {
 /** Road cruising factors; wet following targets leave the physical safety gap unchanged. */
 export const DRIVE = {
   rain: { pace: [0.8, 0.85], headway: 1.8, gap: 2.5, lateral: 0.8 },
+  /** Rain this hard (0-1) starts to hide the road, and the hardest as much as fog does at `blind`. */
+  downpour: { from: 0.6, blind: 0.7 },
+  /** Where a driver sees nothing (sight.ts): halfway there it does half of it. */
+  fog: {
+    pace: [0.56, 0.64],
+    /** On a bicycle, which goes no faster than one can see anyway. */
+    pedalled: [0.85, 0.9],
+    /** Seconds behind whoever is ahead: over `FOLLOW.headway / pace`, or slowing down would close them up. */
+    headway: 3.5,
+    /** Behind whoever stands, m. */
+    gap: 3,
+    /** From how blind on nobody hurries or passes who drives. */
+    blind: 0.2,
+    /** It comes over a driver, and lifts, no faster than this, s: easing off, no brake lamps. */
+    seconds: 7,
+    /** How often a driver looks how thick it is, s. */
+    look: 0.5,
+  },
   rush: {
     chance: 0.001,
     seconds: [5, 12],
@@ -328,6 +347,8 @@ export const MEET = {
   /** Whoever waited in vain for so long goes on anyway for a while. */
   enough: 60,
   rest: 20,
+  /** So near each other, m, one who comes through thanks whoever waited. */
+  thanks: 20,
   /** Out of its lane for any other reason than passing, one is back in it after so far. */
   back: 6,
   /** Who turns by more than this cosine into a street swings out so far, m, over its own length. */
@@ -382,6 +403,11 @@ export const FILTER = {
  */
 export const STALL = { terrainSeconds: 8, anySeconds: 20 } as const;
 /**
+ * A vehicle that a wall or something parked has kept from getting on for so many seconds in view
+ * squeezes past: until it is clear of it, only this much less of its body counts, m.
+ */
+export const SQUEEZE = { after: 20, width: 0.7, length: 1 } as const;
+/**
  * Turn back after this many active seconds attempting a blocked walking route; from fixed
  * obstacles at once, once at least `terrainMinWalkM` has been walked since the last turn back.
  * Someone shut in, who turned back less than `pocketM` ago, stands about for `linger` seconds
@@ -395,9 +421,9 @@ export const WALK_RECOVERY = {
 } as const;
 /**
  * People wait at the curb while a vehicle moving faster than `movingMs` (m/s) couldn't stop
- * `marginM` short of the crossing.
+ * `marginM` short of the crossing; and for one that comes out of thick fog, `fogM` more.
  */
-export const WALK_GAP = { movingMs: 0.5, marginM: 2 } as const;
+export const WALK_GAP = { movingMs: 0.5, marginM: 2, fogM: 4 } as const;
 /** People turn round on the spot over this many seconds. */
 export const TURN_AROUND = { seconds: 0.4 } as const;
 /**
@@ -591,6 +617,7 @@ export const KINEMATICS: Readonly<Record<string, Kinematics>> = {
   firetruck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 10 },
   garbagetruck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 8 },
   linetruck: { accel: 1, brake: 1.8, maxBrake: 4.5, lateral: 1.4, turnRadius: 8 },
+  towtruck: { accel: 1, brake: 1.8, maxBrake: 4.5, lateral: 1.4, turnRadius: 8 },
 };
 export const kinematicsOf = (craft?: string): Kinematics =>
   KINEMATICS[craft ?? ''] ?? KINEMATICS.default!;
@@ -840,6 +867,29 @@ export function hotAt(minutes: number | undefined, rain: number, sunAltitude: nu
 }
 
 /**
+ * The low sun whose light people look up at: its altitudes, degrees, and the most `cover` of the sky,
+ * a little more than fair weather's (life/sky.ts `SKY.maxCover`), before a shower closes it.
+ */
+export const LOW_SUN = { altitude: [-2, 7], cover: 0.85 } as const;
+
+/** Whether the sun can be seen to come up or go down now, and which of the two. */
+export function lowSun({
+  minutes = 0,
+  rain,
+  sunAltitude = -90,
+  cover = 0,
+}: {
+  minutes?: number;
+  rain: number;
+  sunAltitude?: number;
+  cover?: number;
+}): 'sunrise' | 'sunset' | undefined {
+  const [from, to] = LOW_SUN.altitude;
+  if (rain > 0 || cover > LOW_SUN.cover || sunAltitude < from || sunAltitude > to) return;
+  return minutes < 720 ? 'sunrise' : 'sunset';
+}
+
+/**
  * Street dogs (askals, life/pet-motion.ts). Sniffs come in clusters: one begins with `chance` per
  * second, after slowing for `slow` s to `pace` of its walk, lasts `seconds`, and with the chance
  * `again` another follows `apart` s on. Now and then a stop is a long lie down (`lie.chance` of
@@ -956,10 +1006,18 @@ export const PET_COMPANY = {
 export const PEOPLE = { groups: [0.62, 0.88, 0.97, 1] as const, child: 0.4, stride: 0.7 };
 
 /**
- * Umbrellas (payong): the share of adults carrying one open, at least `base`, `rain` in the rain,
- * and against the sun from `sunFrom` degrees of solar altitude, up to `sun` by `sunFull`.
+ * Umbrellas (payong): the share of adults carrying one open, at least `base`, `rain` in rain from
+ * `full` on (a drizzle brings out most of them too: it is said to give you a cold), and against the
+ * sun from `sunFrom` degrees of solar altitude, up to `sun` by `sunFull`.
  */
-export const UMBRELLA = { base: 0.02, rain: 0.75, sun: 0.3, sunFrom: 35, sunFull: 65 } as const;
+export const UMBRELLA = {
+  base: 0.02,
+  rain: 0.75,
+  full: 0.45,
+  sun: 0.3,
+  sunFrom: 35,
+  sunFull: 65,
+} as const;
 
 /** Close-up canopy timing (seconds) and widths; distant figures keep their instant look. */
 export const UMBRELLA_MOTION = {
@@ -979,7 +1037,8 @@ export function umbrellaShare(rain: number, sunAltitude: number): number {
     1,
     Math.max(0, (sunAltitude - UMBRELLA.sunFrom) / (UMBRELLA.sunFull - UMBRELLA.sunFrom)),
   );
-  return Math.max(UMBRELLA.base, rain * UMBRELLA.rain, sun * UMBRELLA.sun);
+  const wet = Math.min(1, rain / UMBRELLA.full);
+  return Math.max(UMBRELLA.base, wet * UMBRELLA.rain, sun * UMBRELLA.sun);
 }
 
 /** Whether this adult carries an umbrella for the current share. */
@@ -1055,6 +1114,12 @@ export const VENDORS = {
   curb: 0.9,
   beside: 1.2,
 } as const;
+/**
+ * Streets lined with stalls (a pack's `life.stalls`). `curb`: how far off the road the middle of each
+ * is, m; `rank`: they are all out in the quieter hours too, unlike a lone vendor. `maxPerTile` counts
+ * those as well that turn out to have a building in the way.
+ */
+export const STALL_ROWS = { curb: 1.2, maxPerTile: 160, rank: 0.4 } as const;
 export const COMMERCE = { reach: 60, perShop: 0.5, max: 2 } as const;
 
 /**
@@ -1244,11 +1309,41 @@ export const BIRD_FLIGHT = {
 } as const;
 
 /**
- * Birds and the weather: from `shelter` rain (0–1) flocks that perch head for the trees and sit
- * it out; a flock's circle drifts `drift` m downwind at full wind strength, and circling it
+ * Birds and the weather: from `shelter` rain (0–1) they stay in, or at least stop feeding; a flock's
+ * circle drifts `drift` m downwind at full wind strength, and circling it
  * speeds up by up to `push` on the downwind side.
  */
 export const BIRD_WEATHER = { shelter: 0.5, drift: 12, push: 0.5 } as const;
+
+/**
+ * Birds that perch sit the rain out in the crown of the nearest tree, out of sight, and burst out
+ * of it once it is over (`Flock.cover`).
+ * - `rain`: 0–1, from where on they go in, which a drizzle never reaches, and below which it is over.
+ * - `leaves`, `closes`: so close to the trunk the leaves hide them, and so far from it they close up
+ *   on their way in, m.
+ * - `starts`, `leaving`, `apart`: a flock is off up to so many s after it first minds the rain, and
+ *   out again so many s after the last of it, its birds up to so many s after each other.
+ * - `round`: it goes round for so many s, and then comes down on the wet grass.
+ * - `peeks`: every so many s one of a flock looks out of the leaves and shakes itself, for so many s.
+ * - `cloud`: a visitor's little cloud sends in those up to so many m around it, and keeps those
+ *   within so many m in there.
+ * - `sings`: the share of flocks of which one is seen to sing once they are out.
+ */
+export const BIRD_COVER = {
+  rain: [0.4, 0.1],
+  leaves: 2,
+  closes: 14,
+  starts: 3,
+  leaving: [1, 9],
+  apart: 1.1,
+  round: [7, 14],
+  peeks: [24, 1.8],
+  cloud: [6, 40],
+  sings: 0.4,
+} as const;
+
+/** How often a bird on wet ground bathes, a beat of its wings and a shake: every so many s, for so long. */
+export const BIRD_BATH = { wet: 0.25, every: 6, lasts: 1.3 } as const;
 
 /**
  * A flying bird's shadow (life/draw.ts): it flies `altitude` m up, so its shadow falls that
@@ -1364,7 +1459,7 @@ export type Activity = Readonly<Record<AgentKind, number>> & {
   /** The harvest scene (climate.ts `harvestAt`), when the city has one and the crop has a stage. */
   harvest?: HarvestNow;
   /** Share of parked cars showing per slot, when the city's parking follows the day. */
-  parking?: Readonly<Record<ParkingSlot, number>>;
+  parking?: Readonly<Record<ParkingSlot, number> & { mall?: number }>;
   /** Of those, the share that is drawn at a lower quality, which may be more for some. */
   drawn?: (owner: object) => number;
 };
@@ -1397,6 +1492,15 @@ export function cropWork(stage: CropStage, progress: number): number {
     case 'harvested':
       return progress < 0.4 ? 1 : 0.25;
   }
+}
+
+/** How full the lots of malls and big stores are on this day of the week, at this hour. */
+function mallParking(
+  { mall, mall_days }: ParkingConfig,
+  { minutes, weekday }: { minutes: number; weekday: number },
+): number {
+  const day = mall_days?.find(({ weekdays }) => weekdays.includes(weekday));
+  return Math.min(1, curveAt(mall!, minutes) * (day?.factor ?? 1));
 }
 
 export function activityLevels(
@@ -1448,12 +1552,21 @@ export function activityLevels(
     ...(clock?.life?.parking && {
       parking: {
         lot: curveAt(clock.life.parking.lot, clock.minutes),
+        ...(clock.life.parking.mall && { mall: mallParking(clock.life.parking, clock) }),
         centre: curveAt(clock.life.parking.centre, clock.minutes),
         home: curveAt(clock.life.parking.home, clock.minutes),
       },
     }),
   };
 }
+
+/** How many of those who visit the graves stay at home in the rain (festive/undas/hours.ts). */
+const SOAKED = 0.35;
+/** The same hour while it rains, 0-1. Whoever goes to church goes, and has an umbrella. */
+export const rainedOn = (levels: Activity, rain: number): Activity =>
+  rain && levels.season?.visitors
+    ? { ...levels, season: { ...levels.season, visitors: levels.season.visitors * (1 - SOAKED * rain) } } // prettier-ignore
+    : levels;
 
 /** Whether two activities differ by more than `epsilon` for any kind or place. */
 export function activityChanged(a: Activity, b: Activity, epsilon = 0.001): boolean {
@@ -1471,7 +1584,8 @@ export function activityChanged(a: Activity, b: Activity, epsilon = 0.001): bool
     a.harvest?.spread !== b.harvest?.spread ||
     PARKING_SLOTS.some(
       (slot) => Math.abs((a.parking?.[slot] ?? 1) - (b.parking?.[slot] ?? 1)) > epsilon,
-    )
+    ) ||
+    Math.abs((a.parking?.mall ?? 1) - (b.parking?.mall ?? 1)) > epsilon
   );
 }
 

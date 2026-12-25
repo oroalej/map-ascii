@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { birthFits, type BirthContext } from './births';
 import { activityLevels } from './config';
-import { FLOOD, floodOverMap, WADE, type Flood } from './flood';
+import { FLOOD, floodOverMap, metersFrom, WADE, type Flood } from './flood';
 import { LifeBuilder, LifeLine } from './geometry';
 import { LocalScenes } from './interactions';
 import { LifeWorld, type Mover, type Walker } from './simulate';
@@ -10,6 +10,7 @@ import { hollowAt } from './testing/hollow';
 import { worldTiles } from './testing/scenarios';
 import { makeTown } from './testing/town';
 import { drivingShare, Wading, wadingPace } from './wade';
+import { turnedBy } from './waders';
 
 const tile = { z: 16, x: 55192, y: 30266 };
 const pm = 1 / metersPerUnit(tile);
@@ -91,7 +92,7 @@ describe('the pace in water', () => {
   it('knows the same depths as the map', () => {
     const { life, flood, depth } = road();
     const wading = new Wading(life, new Float64Array([0, 400 * pm]), flood);
-    wading.rise(flood.level);
+    wading.rise(flood);
     for (const x of [-60, -33, 0, 21, 48]) {
       const at = point(x, 3);
       expect(Math.abs(wading.depth(at.x, at.y) - depth(at as Mover))).toBeLessThan(0.04);
@@ -106,7 +107,7 @@ it('knows how far it is out of the water, and to the next junction', () => {
     b.line([point(90), point(90, 190)], LifeLine.roadMid, 9, 3);
   });
   const wading = new Wading(life, new Float64Array([0, 280 * pm, 0, 100 * pm, 0, 190 * pm]), flood);
-  wading.rise(flood.level);
+  wading.rise(flood);
   const m = add(point(20), { d: 210 * pm });
   const { shore, room } = wading.ahead(m, 0.07, 60, 40);
   const there = point(20 + shore!);
@@ -124,7 +125,7 @@ it('and that there are rails across it', () => {
     b.line([point(60, -190), point(60, 190)], LifeLine.rail, 0, 2);
   });
   const wading = new Wading(life, new Float64Array([0, 380 * pm, 0, 380 * pm]), flood);
-  wading.rise(flood.level);
+  wading.rise(flood);
   // Not even to where whoever waits for a train stands.
   const { room } = wading.ahead(add(point(20), { d: 210 * pm }), 0.07, 60, 7);
   expect(room).toBeGreaterThan(20);
@@ -157,6 +158,23 @@ describe('vehicles and deep water', () => {
     expect(stood).toBeGreaterThan(5);
     expect(stood).toBeLessThan(50);
     expect(life.movers).toEqual([m]);
+  });
+
+  it('some of those who drive one show that they mind, and nobody says a word', () => {
+    const shown = [0.05, 0.4, 0.7, 0.9].map((rank) => {
+      const { add, step, life } = road();
+      const m = add(point(-120), { d: 80 * pm, rank });
+      const asked = vi.spyOn(life, 'requestEmoji');
+      for (let i = 0; i < 400; i++) step();
+      expect(m.dir).toBe(-1);
+      expect(asked.mock.calls.every(([who, subject]) => who === m && subject === 'driver')).toBe(
+        true,
+      );
+      expect(asked.mock.calls.length).toBeLessThan(2);
+      return asked.mock.calls[0]?.[2];
+    });
+    expect(shown).toEqual([0.05, 0.4, 0.7, 0.9].map((rank) => turnedBy({ rank } as Mover)));
+    expect(new Set(shown).size).toBeGreaterThan(1);
   });
 
   it.each([
@@ -286,6 +304,37 @@ it('lets no light vehicle appear in deep water', () => {
     true,
     true,
   ]);
+});
+
+it('water over a clogged drain slows the lane that it covers, and no other', () => {
+  // How long a car takes for the 60 m past it, on the left or right half of the street.
+  const takes = (lane: number, dir: 1 | -1, wet = true) => {
+    const { life, world, flood, add } = road();
+    const m = add(point(-30 * dir), {
+      d: (200 - 30 * dir) * pm,
+      dir,
+      hx: dir,
+      lane,
+      vehicle: 'car',
+    });
+    const right = life.offsetOf(m) * dir;
+    const [x, y] = metersFrom(flood.anchor, ...tileToLngLat(tile, point(0, 2.6)));
+    const pond = { at: [x, y] as const, way: [1, 0] as const, long: 7, deep: 0.2 };
+    const dry: Flood = { ...flood, level: 0, lowlands: [], ponds: wet ? [pond] : [] };
+    let time = 0;
+    for (; (m.x - middle.x) * dir < 30 * pm && time < 60; time += 0.1)
+      world.step(0.1, undefined, 18, undefined, undefined, { rain: 1, minutes: 600, flood: dry });
+    return { time, right };
+  };
+  const [with_, against] = [1, -1].map((dir) => ({
+    wet: takes(0, dir as 1 | -1),
+    dry: takes(0, dir as 1 | -1, false),
+  }));
+  // One of the two drives on the side of the street where it stands.
+  const [through, past] = with_!.wet.right > 0 ? [with_!, against!] : [against!, with_!];
+  expect(through.wet.right).toBeGreaterThan(0.5);
+  expect(through.wet.time).toBeGreaterThan(1.1 * through.dry.time);
+  expect(past.wet.time).toBeCloseTo(past.dry.time, 0);
 });
 
 describe('people and animals in the water', () => {

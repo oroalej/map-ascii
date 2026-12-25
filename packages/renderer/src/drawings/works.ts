@@ -6,7 +6,9 @@ import { WORKS } from '../characters';
 import { sample } from '../life/exhaust';
 import type { StreetWork, Tool, WorksThing } from '../life/street-works';
 import { siteStamp } from './construction';
+import { potholeStamp } from './potholes';
 import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
+import { leftStamp } from './wreck';
 
 /** What a crew wears and carries, and the red and green a flagger holds out. */
 export const CREW = {
@@ -16,6 +18,17 @@ export const CREW = {
   steel: 0xc4ced8,
   stop: 0xff4438,
   go: 0x46e06c,
+} as const;
+/**
+ * What a firefighter wears: a yellow helmet and a dark coat with bright bands, never the orange or the
+ * lime of a road crew. And their nozzle, and the hoses on the reels of their truck.
+ */
+export const FIRE_CREW = {
+  helmet: 0xffe04a,
+  coat: 0x5f6a8c,
+  band: 0xe4ff6a,
+  nozzle: 0xff7a4a,
+  reels: 0xf0d27a,
 } as const;
 /** What is as small as a person, for each of `SIZES` (characters.ts). */
 const SMALL: Partial<Record<WorksThing['kind'], readonly Art[]>> = {
@@ -38,8 +51,8 @@ export const WORKS_TALL: Partial<Record<WorksThing['kind'], number>> = {
 };
 /** What stands about on a building site: what each is filled with. */
 const STACKS: Partial<Record<WorksThing['kind'], string>> = { hut: '=', blocks: '#', bars: '=' };
-/** From thin at its edge to thick in its middle; and a patch from old to fresh. */
-const THICK = { soil: '.:%%#', sand: '.::%%', gravel: '.:oo8', patch: '.:=#' } as const;
+/** From thin at its edge to thick in its middle. */
+const THICK = { soil: '.:%%#', sand: '.::%%', gravel: '.:oo8' } as const;
 
 /**
  * One of them, `angle` radians clockwise from facing right, a character covering `wide` by `tall` m:
@@ -53,6 +66,8 @@ export function worksStamp(
 ): Stamp {
   const { kind, length, width, amount = 1 } = thing;
   if (kind === 'lot' || kind === 'building') return siteStamp(thing, angle, [wide, tall]);
+  if (kind === 'skid' || kind === 'shards') return leftStamp(thing, angle, [wide, tall]);
+  if (kind === 'pothole') return potholeStamp(thing, angle, [wide, tall]);
   const small = SMALL[kind];
   if (small) return artStamp(small[size] ?? small.at(-1)!);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -78,14 +93,12 @@ export function worksStamp(
     const dice = sample(col, row, 5);
     const stack = STACKS[kind];
     if (stack) return [(kind === 'bars' ? row + col : row) & 1 ? Role.roof : Role.lit, stack];
-    if (heap || kind === 'patch') {
+    if (heap) {
       const ramp = THICK[kind];
-      const at = heap
-        ? (deep * (0.7 + 0.6 * amount) + dice * 0.25) * ramp.length
-        : amount * (ramp.length - 1);
+      const at = (deep * (0.7 + 0.6 * amount) + dice * 0.25) * ramp.length;
       const glyph = ramp[Math.min(ramp.length - 1, Math.floor(at))]!;
       // The light comes from the upper left.
-      const side = heap ? (col + 0.5) / cols + (row + 0.5) / rows - 1 : 0;
+      const side = (col + 0.5) / cols + (row + 0.5) / rows - 1;
       return [side < -0.2 ? Role.lit : side > 0.3 ? Role.shade : Role.paint, glyph];
     }
     const [left, right, up, down] = [
@@ -108,7 +121,14 @@ export function worksStamp(
 /** Whether it is done with a tool: whoever hauls, pushes or directs traffic has a figure of their own. */
 export const isTool = (work: StreetWork | undefined): work is Tool =>
   work !== undefined && work in WORK;
-type Step = readonly [turned: number, reach: number, end: string, color?: number];
+type Step = readonly [
+  turned: number,
+  reach: number,
+  end: string,
+  color?: number,
+  /** Water on its way from there: how many m off, and what is seen of it there, side by side. */
+  water?: readonly (readonly [far: number, drops: string])[],
+];
 type Work = {
   rate: number;
   pose: number;
@@ -120,12 +140,16 @@ type Work = {
   /** Done once, from when they began: `worked` tells for how many s they are at it. */
   once?: true;
 };
+/** A bucket from above, full and empty, and the water that flies out of it. */
+export const BUCKET = { water: 0x9fd8ff, empty: 0xff9a5c } as const;
+const thrown = (...water: NonNullable<Step[4]>): Step => [0, 1.1, 'O', BUCKET.empty, water];
 /**
  * What each work looks like from above: so many steps a second, as which step of `idle`
  * (figures/people.ts) whoever does it is drawn, and step by step how many eighths they have turned to
  * their right, or their arm if they are at rest, how many m that reaches, and what is at its end:
  * `T` is a bar across it. From one step to the next it all moves on evenly. Whoever throws something
- * somewhere (`VisibleAgent.throws`) has turned there after two eighths, however far that is.
+ * somewhere (`VisibleAgent.throws`) has turned there after two eighths, however far that is; water
+ * flies on over whatever is before them.
  */
 export const WORK: Readonly<Record<Tool | 'carry', Work>> = {
   dig: {
@@ -179,6 +203,36 @@ export const WORK: Readonly<Record<Tool | 'carry', Work>> = {
   // A sign out to their right; to let them go they beckon with the other arm.
   stop: { rate: 0, pose: 0, does: [[2, 1.4, '##', CREW.stop]] },
   go: { rate: 0, pose: 0, does: [[2, 1.4, '##', CREW.go]] },
+  // The nozzle in both hands, right ahead of them, and it pushes back.
+  hose: {
+    rate: 1.6,
+    pose: 10,
+    does: [1, 1.15].map((reach): Step => [0, reach, '#', FIRE_CREW.nozzle]),
+  },
+  // Full before them, far back to their left, and out it goes: the water flies on in a widening bow
+  // while they stand there with the empty bucket. All of that within the 1.5 s they stop for
+  // (life/fire-crew.ts).
+  bucket: {
+    rate: 4,
+    pose: 10,
+    once: true,
+    does: [
+      [0, 0.8, '0', BUCKET.water],
+      [-3, 0.9, '0', BUCKET.water],
+      [-3, 0.9, '0', BUCKET.water],
+      thrown([1.9, ':~:']),
+      thrown([2, '~'], [2.6, ':~:']),
+      thrown([2.6, ':'], [3.2, "'.'"]),
+      [0, 0.8, 'O', BUCKET.empty],
+    ],
+  },
+  // A hand at their ear, with the phone in it (drawings/wreck.ts `HELD`).
+  phone: { rate: 0, pose: 3, does: [[0, 0, '']] },
+  // The pen goes over the pad and back.
+  note: { rate: 2, pose: 10, does: ['[]', '[/'].map((end): Step => [0, 0.6, end, 0xfff6da]) },
+  // A broom from one side to the other.
+  sweep: { rate: 1.6, pose: 10, does: [1, 0, -1, 0].map((way): Step => [way, 1.4, 'T', 0xe0b45c]) },
+  hook: { rate: 1.5, pose: 10, does: [0.6, 0.9].map((reach): Step => [0, reach, 'J']) },
 };
 /**
  * A bag on its way into the truck: when they let go of it and for how long it flies, s, from where,

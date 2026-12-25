@@ -9,6 +9,9 @@ export const SPEECH_ZOOM = 18;
 /** From here in the visitor's flashlight shines at its full. */
 export const FLASHLIGHT_ZOOM = 17;
 
+/** From the Street level in, the visitor can have something happen in the city, such as a house fire. */
+export const HAPPENING_ZOOM = 15.5;
+
 /**
  * When a class is shown. It fades in over `[min − ZOOM_FADE, min]` and, with a `max`, fades out
  * over `[max, max + ZOOM_FADE]`.
@@ -20,7 +23,7 @@ export const UTILITY_ZOOM: ZoomBand = { min: 18.5 };
 /** From where each shows; installation light pools start at 18, and flags once a street has room for them. */
 export const SEASON_ZOOM = {
   lanterns: { min: 17 },
-  bunting: { min: 19 },
+  bunting: { min: 17 },
   installations: { min: 18 },
   installationLights: { min: 18 },
 } as const satisfies Record<string, ZoomBand>;

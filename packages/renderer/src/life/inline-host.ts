@@ -1,3 +1,4 @@
+import { EMPTY_PUFFS } from './agent-frame';
 import { LifeWorld } from './simulate';
 import { configureLifeWorld, runLifeFrame } from './worker-api';
 import { simulationSeasons } from './seasonal-simulation';
@@ -5,7 +6,6 @@ import { EMPTY_FOLKLORE, runtimeFolklore } from './folklore-config';
 import { makeCellGuard } from './cell-guard';
 import { spawnMargin } from './config';
 import { LifePreparation } from './preparation';
-import { EMPTY_PUFFS } from './exhaust';
 import { isEmergencyCraft } from './emergency';
 import type { FrameProfiler } from '../profile';
 import { restoreAreas } from './areas';
@@ -37,7 +37,9 @@ export function createConfiguredInlineHost(
     seasons: simulationSeasons(options.cityLife?.seasons),
     shopSchedule: options.cityLife?.schedules?.shops,
     routes: options.cityLife?.routes,
+    stallRows: options.cityLife?.stalls,
     flyways: options.cityLife?.flyways,
+    parking: options.cityLife?.parking,
     farmland: options.farmland,
     peddlers: options.cityLife?.peddlers,
     works: options.cityLife?.works,
@@ -83,6 +85,7 @@ export function createInlineHost(
           tapReceipts: undefined,
           hold: undefined,
           repair: undefined,
+          fire: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };
@@ -130,6 +133,7 @@ export function createInlineHost(
       const terrain = world.cellTerrain();
       view = {
         ...result,
+        asphalt: world.crewAsphalt,
         generation,
         at: input.at,
         throngRun: result.procession,

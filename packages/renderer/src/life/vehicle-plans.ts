@@ -4,7 +4,7 @@
  * string per row across the craft, its left side first. Letters are parts as in a coarse plan, and
  * then some (drawings/stamps.ts `PARTS`): `V` windshield, `Q` side window, `W` wheel, `E` empty bed,
  * `P` chrome, `I` rail, `F` and `N` machinery, `C` cross, and loads: `X` crates, `K` fruit, `O`
- * sacks, `Y` bamboo, `Z` tarp. Small ones are thin, one character at any size, and never the last of
+ * sacks, `Y` bamboo, `Z` tarp, and `J` a ladder. Small ones are thin, one character at any size, and never the last of
  * a row: `s` seam, `r` rib, `n` rung, `d` door, `m` mirror, `h` hatch, `v` fan, `o` head, `e` elbow.
  * A craft with several entries varies between individuals (`lookOf`); its first is the plain one,
  * and repeating one makes it commoner.
@@ -247,11 +247,12 @@ export const FINE_PLANS = {
     car(CAR_WINDOWS, 'BBBsGGRRRRLLRRRVVVsBBBBB', 'BBBWWWAAAAAAdAAmBBWWWBBB'),
   ],
   firetruck: [
-    // A ladder over the hose bed, a light bar and the crew cab's windows ahead of it.
+    // Two hose reels at its tail, a white ladder down its red back, and the light bar behind a white
+    // cab. Yellow marks down its sides.
     both(
-      'BBWWWBBdBBdBBdBBdBBBWWWmBBBB',
-      'BBrIIIIIIIIIIIIIIrRLLVVVBBBB',
-      'BErnEEnEEnEEnEEnErRLLVVVBBBB',
+      'BBWWWWBAdBAdBAdBAdBBWWWmBBBBBB',
+      'BBOOsRRRRRRRRRRRRRsLLLFFFFVVBB',
+      'BBOOsJJJJJJJJJJJJJsLLLFFFFVVBB',
     ),
   ],
   garbagetruck: [
@@ -279,6 +280,15 @@ export const FINE_PLANS = {
       'BBWWWAAdAAAdAAAdBBBWWWBmBBBB',
       'BrRRRrRRRRRRRRrDDDsLLRVVVBBB',
       'BrEEErEEEEEEEErDhDsLLRVVVBBB',
+    ),
+  ],
+  towtruck: [
+    // A flat bed with ribs across it, a rail down each side and the winch at its front, over the rear
+    // wheels; then the cab, the light bar right across its roof.
+    both(
+      'IIIIIIIIIIIIIIIIIIIIBWWWBmBB',
+      'nEEEErEEEEErEEEEErEEsLLRVVBB',
+      'nEEEErEEEEErEEEEErNNsLLRVVBB',
     ),
   ],
   roller: [

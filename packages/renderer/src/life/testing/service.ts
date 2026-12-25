@@ -1,6 +1,7 @@
 /** Empty streets for vehicles the city sends to work: a grid of blocks, or whatever lines one gives. */
 import { EXTENT, metersPerUnit, tileToLngLat } from '../../raster/geometry';
 import { LifeBuilder, LifeLine } from '../geometry';
+import type { MomentOptions } from '../moments-host';
 import { hashString } from '../random';
 import type { ServiceOrder, ServiceRun, ServiceStop } from '../service-vehicles';
 import { LifeWorld, type LifeTile, type Mover } from '../simulate';
@@ -91,8 +92,10 @@ export function serviceTown(
   view: readonly [left: number, top: number, right: number, bottom: number],
   tiles: readonly TileId[] = [home],
   houses?: readonly House[],
+  /** What people there may say. */
+  speech?: MomentOptions,
 ) {
-  const world = new LifeWorld(undefined, undefined, undefined, true);
+  const world = new LifeWorld(undefined, undefined, speech, true);
   world.sync(tiles.map((tile) => streetTile(streets, tile, undefined, houses)));
   const lives = () => [...worldTiles(world).values()];
   const empty = () => {

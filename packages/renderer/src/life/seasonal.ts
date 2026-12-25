@@ -460,7 +460,9 @@ const surfaceOrderCache = new WeakMap<readonly SeasonalFixture[], readonly Seaso
 const DRAWN: ReadonlySet<number> = new Set([
   SeasonalPart.festiveTree,
   SeasonalPart.festiveWire,
+  SeasonalPart.festiveOrnament,
   SeasonalPart.buildingWire,
+  SeasonalPart.buildingLight,
   SeasonalPart.accessSurface,
 ]);
 /** Add decorations after all existing hardware. */

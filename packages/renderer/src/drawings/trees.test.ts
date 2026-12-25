@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { characterMeters, FITS } from '../characters';
 import { classId } from '../classes';
+import { dropsOf } from '../life/drips';
 import { FixturePart } from '../life/fixtures';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 import type * as GpuModule from '../gpu';
@@ -18,13 +19,15 @@ import {
   LEAF_CORNERS,
   LEAF_WIND,
   leafVertex,
+  QUADS,
   inkTreeVertex,
   SHAKEN,
 } from '../shaders/drawings/trees';
 import { Grow } from '../shaders/trees';
-import { cityTrees } from '../species';
+import { BAMBOO, cityTrees } from '../species';
 import { FLOOR, OPEN } from '../trees';
 import { STAMPS } from './foliage';
+import { drawDrips } from './drips';
 import type { DrawingFrame } from './frame';
 import { drawBeds, drawFarPetals, drawLeaves, drawTrees, linkTrees, treesReady } from './trees';
 
@@ -102,7 +105,7 @@ const frame = (zoom: number, counts: readonly number[], over: Partial<DrawingFra
     picks: {},
     framebuffer: { of: 'everyone' },
     ground: { of: 'ground' },
-    lighting: { u_meterOrigin: [0, 0], u_meterStep: [8 * metersPerPx, 14 * metersPerPx], u_lampShow: 1, u_daylight: 1 }, // prettier-ignore
+    lighting: { u_meterOrigin: [0, 0], u_meterStep: [8 * metersPerPx, 14 * metersPerPx], u_lampShow: 1, u_daylight: 1, u_lampDay: 1 }, // prettier-ignore
     weather: { rain: 0 },
     theme: { uniforms: {} },
     sun: null,
@@ -303,10 +306,39 @@ describe('the wind', () => {
     // One for each kind, and for what grows low.
     expect(sway).toHaveLength(kindUniforms.u_hues.length * 2 + 4);
     const [leans, turns] = [0, 3].map((k) => sway.filter((_, i) => i % 4 === k));
-    // In the order of the city's looks: a dome, an umbrella, ... and bamboo the last kind.
+    // In the order of the city's looks: a dome, an umbrella, ... and bamboo the last kind, where a tree
+    // that the map calls bamboo is looked up (species.ts).
+    expect(kindUniforms.u_hues.length / 2 - 1).toBe(BAMBOO);
     expect(Math.max(...leans!)).toBe(leans!.at(-2));
     expect(Math.min(...leans!)).toBe(leans![1]);
     expect(Math.max(...turns!)).toBe(turns![1]);
+  });
+
+  it('drips off each tile’s trees after the rain, and off those under a cloud of the visitor’s', () => {
+    const after = (over: object = {}, more: Partial<DrawingFrame> = {}) =>
+      blowing(1, { ...more, weather: { rain: 0, wet: 0.8, wind: null, ...over } });
+    drawDrips(context, programs(), targets, after());
+    const corners = 6 * dropsOf(7 * after().metersPerPx);
+    expect(gl.drawArraysInstanced.mock.calls).toEqual([
+      [gl.TRIANGLES, 0, corners, 3],
+      [gl.TRIANGLES, 0, corners, 7],
+    ]);
+    expect(given()).toMatchObject({ u_wet: 0.8, u_rain: 0, u_wind: 0, u_time: 40 });
+    gl.drawArraysInstanced.mockClear();
+    const { view } = frame(16, []);
+    for (const none of [
+      after({ wet: 0 }),
+      after({ rain: 0.8 }),
+      after({}, { time: 0 }),
+      after({}, { crowned: true }),
+      after({}, { view }),
+    ])
+      drawDrips(context, programs(), targets, none);
+    expect(gl.drawArraysInstanced).not.toHaveBeenCalled();
+    const placement = { ...after().placement, toCell: () => [40, 20] as [number, number] };
+    const burst = { id: 1, at: [123.2, 13.6], radiusM: 9, rain: 0, wet: 0.9 } as const;
+    drawDrips(context, programs(), targets, after({ wet: 0, bursts: [burst] }, { placement }));
+    expect(gl.drawArraysInstanced).toHaveBeenCalled();
   });
 
   it('takes leaves off each tile’s trees, but none in a calm, from afar or where nothing moves', () => {
@@ -371,6 +403,20 @@ it('has the season’s lights in a crown go out with the power, but not a carniv
 
 it('keeps those lights in a crown that has dropped its leaves', () => {
   expect(inkTreeFragment).toContain('else if (gone && shine.r <= 0.0) {');
+});
+
+it('has room for all of each stamp on its quad', () => {
+  for (const [name, sizes] of Object.entries(STAMPS))
+    for (const [size, art] of sizes.entries()) {
+      const lines = art.split('\n');
+      const crown = /crown|palm|cane/.test(name);
+      // What grows low stands on its own row, and a crown is around it.
+      const under = crown ? 2 - size : 0;
+      const [across, down] = crown ? QUADS.small[size]! : [QUADS.low, QUADS.low];
+      const wide = Math.floor(Math.max(...lines.map((line) => line.length)) / 2);
+      expect(wide, `${name} ${size}`).toBeLessThan(across);
+      expect(Math.max(under, lines.length - 1 - under), `${name} ${size}`).toBeLessThan(down);
+    }
 });
 
 describe('a small crown without a leaf', () => {

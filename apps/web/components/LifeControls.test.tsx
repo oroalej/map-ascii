@@ -13,7 +13,6 @@ import { LifeControls } from './LifeControls';
 const dialogue: RuntimeDialogueCatalog = {
   native: { code: 'bcl', label: 'Bikol' },
   translations: [{ code: 'en', label: 'English' }],
-  choices: [],
 };
 let container: HTMLDivElement, root: Root, reduced: boolean;
 beforeEach(() => {

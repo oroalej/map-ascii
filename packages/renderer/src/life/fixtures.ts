@@ -36,8 +36,11 @@ export type LegacyStreetFixture = FixtureBody &
         kind: 'streetlight';
         supportKey?: string;
         state: LampState;
-        /** Switched off, or without power (power.ts). */
+        /** Switched off, without power (power.ts), or not on yet (power/wave.ts). */
         out?: true;
+        /** While it comes on, how bright its head is, 0-1, and in which color (lights.ts `lampTint`). */
+        glow?: number;
+        tint?: number;
         roadCenter: Point;
         site?: boolean;
         style?: 'streetlight' | 'lantern';
@@ -201,7 +204,7 @@ export function tileFixtures(tile: TileId, geo: LifeGeometry): LegacyStreetFixtu
     const dx = geo.lamps[i + 4]! - x,
       dy = geo.lamps[i + 5]! - y;
     const fixture = body(x, y, dx || dy ? dx : 0, dx || dy ? dy : -1, Math.hypot(dx, dy));
-    // Lamp flicker and the staggered switch-on use the original five-bit seed.
+    // Lamp flicker uses the original five-bit seed.
     out.push({
       ...fixture,
       kind: 'streetlight',

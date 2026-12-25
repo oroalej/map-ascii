@@ -4,6 +4,7 @@
  * where nobody is, on a roof if need be. A while later somebody climbs up and unrolls a blue tarp over the hole. Nobody
  * simulates it: which house, where to and when is hashed, and all else follows from how long ago it was.
  */
+import type { EmojiMood } from '@atlas/shared';
 import { SIZES } from '../characters';
 import { slabPaints } from '../drawings/roofs';
 import { sizesOf } from '../drawings/stamps';
@@ -11,6 +12,7 @@ import { sample } from '../life/exhaust';
 import { gustAt } from '../life/gusts';
 import type { Meters } from '../life/sky';
 import { between, characterMeters, easeOut, faded } from '../touch/ink';
+import { raisedOf } from '../tilt';
 import type { LiveTouch, Paints, Pen } from '../touch/touches';
 import { type Below, inWindow, metersOf, placeOf } from './below';
 import { type House, housesIn, type Landing, landingFor } from './roof-places';
@@ -87,6 +89,10 @@ const DUST = 0xd8d2c0;
 
 /** What is heard of it, and of each stone on the tarp. */
 export type RoofSound = 'flaps' | 'tears' | 'lands' | 'weighs';
+/** With how whoever is at it takes it, if they show it. */
+export type RoofHeard = (sound: RoofSound, at: readonly [number, number], mood?: EmojiMood) => void;
+/** It is work as they put down the first stone, and done with the last. */
+const MOODS: readonly (EmojiMood | undefined)[] = ['working', undefined, undefined, 'thumbs'];
 type Flight = House &
   Landing & {
     id: number;
@@ -167,7 +173,7 @@ function takenIn({ anchor, agents, depth }: SightScene) {
     people.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < LOOSE.clear);
 }
 
-type Shown = Partial<Pick<LiveTouch, 'layer' | 'glides' | 'under'>>;
+type Shown = Partial<Pick<LiveTouch, 'layer' | 'glides' | 'under' | 'high'>>;
 
 export class Roofs implements Sight {
   private flights: Flight[] = [];
@@ -183,7 +189,7 @@ export class Roofs implements Sight {
   constructor(
     private readonly below: Pick<Below, 'lie' | 'window'>,
     private readonly seed: number,
-    private readonly heard: (sound: RoofSound, at: readonly [number, number]) => void,
+    private readonly heard: RoofHeard,
   ) {}
 
   step(scene: SightScene): readonly LiveTouch[] {
@@ -293,16 +299,16 @@ export class Roofs implements Sight {
     }
     const { at, dir, distance } = flight;
     const there: Meters = [at[0] + dir[0] * distance, at[1] + dir[1] * distance];
-    const sounds: readonly (readonly [number, RoofSound, Meters])[] = [
+    const sounds: readonly (readonly [number, RoofSound, Meters, EmojiMood?])[] = [
       ...LOOSE.flaps.map((after) => [after, 'flaps', at] as const),
       [LOOSE.tears, 'tears', at],
       [LOOSE.tears + airborne(distance), 'lands', there],
-      ...stonesOf(flight).map((on) => [flight.climbs - flight.since + on, 'weighs', at] as const),
+      ...stonesOf(flight).map((on, n) => [flight.climbs - flight.since + on, 'weighs', at, MOODS[n]] as const), // prettier-ignore
     ];
-    for (const [after, sound, place] of sounds.slice(flight.heard)) {
+    for (const [after, sound, place, mood] of sounds.slice(flight.heard)) {
       if (age < after) break;
       flight.heard++;
-      this.heard(sound, placeOf(scene.anchor, place));
+      this.heard(sound, placeOf(scene.anchor, place), mood);
     }
   }
 
@@ -331,8 +337,9 @@ export class Roofs implements Sight {
     const { at, way, edge, climbs, since } = flight;
     const { unrolled, stones, doing } = workOf(flight, time - climbs);
     const paints = fadedAll(SHEET_PAINTS.tarp, fading(climbs + LOOSE.stays - time));
+    const high = raisedOf(flight.height);
     const out = [
-      this.touch(flight, 0, scene, at, {}, ({ wide, tall, art }) => {
+      this.touch(flight, 0, scene, at, { high }, ({ wide, tall, art }) => {
         const size: Size = [wide, tall];
         const { cols, rows } = patchSize(size);
         const tarp = Math.ceil(unrolled * cols);
@@ -349,10 +356,10 @@ export class Roofs implements Sight {
     // They come out of the shade under the eave, and go back into it.
     const dim = near < 0.2 ? 2 : near < 0.4 ? 1 : 0;
     out.push(
-      this.touch(flight, 1, scene, at, {}, ({ mark, wide }) => {
+      this.touch(flight, 1, scene, at, { high }, ({ mark, wide }) => {
         for (const off of [0.8, 1.8]) mark('H', way * (edge / wide + off), 0, faded(LADDER, dim));
       }),
-      this.touch(flight, 2, scene, at, { glides: true }, ({ wide, tall, art }) => {
+      this.touch(flight, 2, scene, at, { glides: true, high }, ({ wide, tall, art }) => {
         const { cols, rows } = patchSize([wide, tall]);
         // They walk over the battens to the far side, come back right before the roll, and go.
         const eave = edge / wide + 0.5,
@@ -395,18 +402,25 @@ export class Roofs implements Sight {
       const comes = Math.ceil(2 * Math.max(0, 1 - age / LOOSE.loose));
       const paints = fadedAll(SHEET_PAINTS[over < -0.3 ? 'back' : 'dull'], dark + comes);
       return [
-        this.touch(flight, 3, scene, at, {}, ({ wide, tall, art }) => {
-          const size: Size = [wide, tall];
-          const { cols, rows } = patchSize(size);
-          const [whole, up] = [rows - 1, over < 0];
-          const seen = Math.round(Math.abs(over) * whole);
-          const middle = Math.max(0, seen - 1) / 2;
-          const down = -whole / 2 + (up && seen ? -1 - middle : middle);
-          const key = `flap/${cols}/${whole}/${seen}/${+up}`;
-          // Its rim of dark shows from where it first lifts: until then it lies among the others.
-          const bare = age < LOOSE.loose;
-          art({ key, art: () => flapArt(size, seen, up), bare }, 0, down, paints);
-        }),
+        this.touch(
+          flight,
+          3,
+          scene,
+          at,
+          { high: raisedOf(flight.height) },
+          ({ wide, tall, art }) => {
+            const size: Size = [wide, tall];
+            const { cols, rows } = patchSize(size);
+            const [whole, up] = [rows - 1, over < 0];
+            const seen = Math.round(Math.abs(over) * whole);
+            const middle = Math.max(0, seen - 1) / 2;
+            const down = -whole / 2 + (up && seen ? -1 - middle : middle);
+            const key = `flap/${cols}/${whole}/${seen}/${+up}`;
+            // Its rim of dark shows from where it first lifts: until then it lies among the others.
+            const bare = age < LOOSE.loose;
+            art({ key, art: () => flapArt(size, seen, up), bare }, 0, down, paints);
+          },
+        ),
       ];
     }
     const { speed, gathers, slides, slid, hops } = LOOSE;
@@ -458,15 +472,22 @@ export class Roofs implements Sight {
       this.touch(flight, 5, scene, shade, { glides: true }, (pen) =>
         draw(pen, look, more, SHADE, true),
       ),
-      this.touch(flight, 4, scene, place, { glides: true }, (pen) => {
-        draw(pen, look, more, fadedAll(hopped < 1 ? look.paints : SHEET_PAINTS.dull, dark));
-        if (lain < 0 || lain >= 0.45) return;
-        // What it stirs up as it slaps down.
-        for (let k = 0; k < 8; k++) {
-          const [turn, off] = [(k * Math.PI) / 4, 1.8 + 5 * easeOut(lain / 0.45) * 0.5];
-          pen.mark(k % 2 ? "'" : '.', (Math.cos(turn) * off) / pen.wide, (Math.sin(turn) * off) / pen.tall, DUST); // prettier-ignore
-        }
-      }),
+      this.touch(
+        flight,
+        4,
+        scene,
+        place,
+        { glides: true, high: raisedOf(flight.height) * (1 - t) },
+        (pen) => {
+          draw(pen, look, more, fadedAll(hopped < 1 ? look.paints : SHEET_PAINTS.dull, dark));
+          if (lain < 0 || lain >= 0.45) return;
+          // What it stirs up as it slaps down.
+          for (let k = 0; k < 8; k++) {
+            const [turn, off] = [(k * Math.PI) / 4, 1.8 + 5 * easeOut(lain / 0.45) * 0.5];
+            pen.mark(k % 2 ? "'" : '.', (Math.cos(turn) * off) / pen.wide, (Math.sin(turn) * off) / pen.tall, DUST); // prettier-ignore
+          }
+        },
+      ),
     ];
   }
 

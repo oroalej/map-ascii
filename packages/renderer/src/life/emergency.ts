@@ -1,6 +1,11 @@
 import type { EmergencyCraft } from './vehicles';
 
 export type EmergencyKind = 'ambulance' | 'police' | 'fire';
+/**
+ * A vehicle that the city sends out with its siren on (life/service-vehicles.ts): on its way, or
+ * standing at its stop with only the lights on.
+ */
+export type Siren = 'on' | 'stands';
 export type EmergencyPhase =
   | 'responding'
   | 'arriving'
@@ -40,6 +45,10 @@ export const EMERGENCY = {
   creepMps: 3,
   yieldMps: 2.5,
   stopBehindM: 12,
+  /** What each of those beside it takes of a street with the room round them, m. */
+  carM: 2.4,
+  /** Whoever makes way leaves so much of the street behind it free, after a corner. */
+  outOfCornerM: 5,
   arrivalM: 0.3,
   curbToleranceM: 0.2,
   approachM: 60,
@@ -50,8 +59,14 @@ export const emergencyCraft = (kind: EmergencyKind): EmergencyCraft =>
   kind === 'fire' ? 'firetruck' : kind;
 export const isEmergencyCraft = (craft: string | undefined): craft is EmergencyCraft =>
   craft === 'ambulance' || craft === 'police' || craft === 'firetruck';
-export const isUrgent = (m: { emergency?: EmergencyState }) => m.emergency?.lights === true;
-export const emergencyParked = (m: { emergency?: EmergencyState }) =>
+type Urgent = { emergency?: EmergencyState; siren?: Siren };
+/**
+ * Whether others make way for it. One that the city has sent no longer asks for that once it stands
+ * at its stop, though its lights go on: whoever is beside it then would wait for as long as it does.
+ */
+export const isUrgent = (m: Urgent) => m.emergency?.lights === true || m.siren === 'on';
+export const emergencyParked = (m: Urgent) =>
+  m.siren === 'stands' ||
   m.emergency?.phase === 'parked' ||
   m.emergency?.phase === 'onscene' ||
   m.emergency?.phase === 'held';
@@ -63,7 +78,7 @@ export function beaconPhase(seed: number, clock: number): 0 | 1 {
   return phase < EMERGENCY.period / 2 ? 0 : 1;
 }
 export function emergencyBeacon(
-  state: EmergencyState,
+  state: Pick<EmergencyState, 'lights' | 'kind'>,
   seed: number,
   clock: number,
 ): Beacon | undefined {
@@ -71,3 +86,6 @@ export function emergencyBeacon(
     ? { half: beaconPhase(seed, clock), colors: state.kind === 'fire' ? [0, 2] : [0, 1] }
     : undefined;
 }
+/** The same for one with a siren, by what kind of vehicle it is. */
+export const sirenBeacon = (craft: string | undefined, seed: number, clock: number) =>
+  emergencyBeacon({ lights: true, kind: craft === 'firetruck' ? 'fire' : 'police' }, seed, clock);

@@ -6,7 +6,7 @@
 import { classId, Flags } from '../classes';
 import { cellHash } from '../glyphs/select';
 import type { TileGeometry } from './geometry';
-import { ROAD_CODE, ROAD_STRIDE, RoadRank, RoadShape } from './road-records';
+import { ROAD_CODE, ROAD_STRIDE, RoadLine, RoadRank, RoadShape } from './road-records';
 import { WALL_STRIDE } from './wall-records';
 
 /** How wide a sidewalk is that nothing maps, m (shaders/drawings/streets.ts). */
@@ -36,6 +36,10 @@ export const TileMark = {
   hedge: 9,
   /** On the end of a crosswalk, which is drawn as sidewalk whether or not one is mapped there. */
   pad: 10,
+  /** Across the street, on top of a speed hump (life/hump-sites.ts). */
+  hump: 11,
+  /** Down the middle of a dirt road. */
+  dirt: 12,
 } as const;
 /** The variants of furniture that have a drawing: benches, fountains, stops and shelters. */
 const DRAWN = new Set([1, 2, 4, 5, 6]);
@@ -88,13 +92,19 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
     const [ax = 0, ay = 0, bx = 0, by = 0, half = 0, last = 0, code = 0] = records.subarray(at);
     const shape = code & 7;
     if (shape === RoadShape.arrow) out.push(shape, ax, ay, bx, by);
-    else if (shape === RoadShape.crosswalk || shape === RoadShape.stop) {
+    else if (shape === RoadShape.crosswalk || shape === RoadShape.stop || shape === RoadShape.hump) {
       // Its record runs along the street, and it lies across.
       const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
       const across = half / unitMeters / (Math.hypot(bx - ax, by - ay) || 1);
       const [dx, dy] = [(by - ay) * across, (ax - bx) * across];
-      out.push(shape, x - dx, y - dy, x + dx, y + dy);
+      const kind = shape === RoadShape.hump ? TileMark.hump : shape;
+      out.push(kind, x - dx, y - dy, x + dx, y + dy);
     } else if (
+      shape === RoadShape.carriageway &&
+      ((code >> ROAD_CODE.line) & 3) === RoadLine.dirt
+    )
+      out.push(TileMark.dirt, ax, ay, bx, by);
+    else if (
       shape === RoadShape.carriageway &&
       ((code >> ROAD_CODE.rank) & 3) !== RoadRank.service
     )
@@ -103,9 +113,9 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
   }
   // A wall has its building on the right.
   for (let at = 0; walls && at < walls.length; at += WALL_STRIDE) {
-    const [ax = 0, ay = 0, bx = 0, by = 0, , shop] = walls.subarray(at);
+    const [ax = 0, ay = 0, bx = 0, by = 0, , shop = 0] = walls.subarray(at);
     const wall = [ax, ay, bx, by];
-    if (shop) out.push(TileMark.awning, ...wall);
+    if (shop & 1) out.push(TileMark.awning, ...wall);
     if (
       Math.hypot(bx - ax, by - ay) * unitMeters >= HEDGE.least &&
       (cellHash(bx - ax, by - ay) & 255) <= HEDGE.share

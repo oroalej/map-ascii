@@ -55,7 +55,8 @@ beforeEach(() => {
   vi.stubGlobal('Worker', undefined);
   context = new FakeContext();
   atlas.getSurroundings.mockClear();
-  s = scene({ zoom: 18, rain: 1 });
+  // As hard as it rains with one loop.
+  s = scene({ zoom: 18, rain: 0.6 });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -181,6 +182,34 @@ it('answers a click once, and sounds the horn when its bubble shows on another',
   expect(played()).toBe(3);
   stop();
   expect(handlers.size).toBe(0);
+});
+
+it('has a driver at a junction in fog tap the horn twice, softly, where another leans on it', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const honk = async (id: string, fog: number) => {
+    play.mockClear();
+    const emoji = { id, subject: 'driver' as const, mood: 'honk' as const };
+    const car = { kind: 'vehicle' as const, vehicle: 'car' as const, inspectionId: 1 };
+    s = { ...s, fog, agents: [{ ...car, lng: 0, lat: 0, emoji }] };
+    await vi.advanceTimersByTimeAsync(11_000);
+    return play.mock.calls.filter(([name]) => name === 'carHorn');
+  };
+  const [clear, ...more] = await honk('a', 0);
+  expect(more).toEqual([]);
+  expect(clear![5]).toBeUndefined();
+  const taps = await honk('b', 0.6);
+  expect(taps).toHaveLength(2);
+  for (const [, { gain }, , rate, who, seconds] of taps) {
+    expect(gain).toBeLessThan(0.7 * clear![1].gain);
+    expect([rate, who]).toEqual([clear![3], clear![4]]);
+    expect(seconds).toBeLessThan(0.2);
+  }
+  expect(taps[1]![2]).toBeGreaterThan(taps[0]![5]!);
+  stop();
+  play.mockRestore();
 });
 
 it('sounds each loop of a kite in turn, until it comes down or nobody watches', async () => {
@@ -362,6 +391,59 @@ it('hears those who mend the road for as long as they are on the map', async () 
   play.mockRestore();
 });
 
+it('hears a bump as it is seen, has it at hand from the first screech, and ends the screech', async () => {
+  s = { ...s, zoom: 19, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const prepare = vi.spyOn(Player.prototype, 'prepare');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const car = { kind: 'vehicle' as const, vehicle: 'car' as const, lng: 0, lat: 0 };
+  const heard = () => play.mock.calls.map(([name]) => name);
+  const screech = () => play.mock.calls[0]?.[6];
+  await vi.advanceTimersByTimeAsync(1000);
+  // It looks no more often than ever while nothing happens.
+  expect(atlas.getSurroundings).toHaveBeenCalledTimes(4);
+  expect(prepare).not.toHaveBeenCalledWith('bump');
+  s = { ...s, agents: [{ ...car, skids: true }] };
+  await vi.advanceTimersByTimeAsync(300);
+  expect(heard()).toEqual(['skid']);
+  expect(prepare).toHaveBeenCalledWith('bump');
+  s = { ...s, agents: [{ ...car, skids: true, wreck: { end: 'nose', since: 0.02 } }] };
+  await vi.advanceTimersByTimeAsync(70);
+  expect(heard()).toEqual(['skid', 'bump']);
+  expect(screech()?.aborted).toBe(false);
+  s = { ...s, agents: [{ ...car, wreck: { end: 'nose', since: 0.1 } }] };
+  await vi.advanceTimersByTimeAsync(70);
+  expect(screech()?.aborted).toBe(true);
+  atlas.getSurroundings.mockClear();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(atlas.getSurroundings).toHaveBeenCalledTimes(4);
+  expect(heard()).toEqual(['skid', 'bump']);
+  stop();
+  play.mockRestore();
+  prepare.mockRestore();
+});
+
+it('shuts the doors of a car that has parked, and ticks its hazard lights while it waits', () => {
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const look = (parking: SoundingAgent['parking'], on = false) => {
+    const at = { kind: 'vehicle', vehicle: 'car', inspectionId: 3, lng: 0, lat: 0 } as const;
+    const lamps = { kind: 'hazard', on } as const;
+    s = scene({ zoom: 20.5, agents: [{ ...at, parking, ...(parking === 'waits' && { lamps }) }] });
+    play.mockClear();
+    vi.advanceTimersByTime(250);
+    return play.mock.calls.map(([name, , delay]) => [name, delay]);
+  };
+  expect([look('waits'), look('waits', true).length]).toEqual([[], 6]);
+  const delays = play.mock.calls.map(([, , delay]) => delay!);
+  expect(delays).toEqual([...new Set(delays)].sort((a, b) => a - b));
+  expect([look('turns'), look('doors'), look('doors')]).toEqual([[], [['carDoor', undefined]], []]);
+  stop();
+  play.mockRestore();
+});
+
 it('ends what is left of an answer when the same one is clicked again, or nobody watches', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';
@@ -386,12 +468,36 @@ it('ends what is left of an answer when the same one is clicked again, or nobody
   stop();
 });
 
+it('has a choir start again rather than sing over itself, and every candle a flame of its own', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const tap = async (of: string) => {
+    const before = context.sources.length;
+    emit('interact', { kind: 'festive', of, lng: 0, lat: 0 });
+    await vi.advanceTimersByTimeAsync(100);
+    return context.sources.slice(before);
+  };
+  const cut = (sources: typeof context.sources) =>
+    sources.some(({ stop: end }) => end.mock.calls.length > 0);
+  const verse = await tap('carolers');
+  expect(verse.length).toBeGreaterThan(0);
+  const candle = await tap('river-candle');
+  expect(cut(verse)).toBe(false);
+  await tap('river-candle');
+  expect(cut(candle)).toBe(false);
+  await tap('carolers');
+  expect(cut(verse)).toBe(true);
+  stop();
+});
+
 it('follows a strike with its thunder, which nobody hears later once they looked away', async () => {
   s = { ...s, rain: 0, strike: { id: 1, since: 0.1, far: 0, side: 0, thunder: 1.5, twice: false } };
   context.state = 'running';
   const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(played()).toBe(1);
+  // It rolls on to the other side.
+  expect(played()).toBe(2);
   const [peal] = context.sources;
   expect(peal!.stop).not.toHaveBeenCalled();
   s = { ...s, watched: false };
@@ -420,6 +526,30 @@ it('ends the hum of a lamp that is switched off again, or whose block goes dark'
   await click({ kind: 'lamp' }, true);
   await click({ kind: 'outage', crowd: false }, true);
   expect(cut()).toEqual([true, true, true, true, true, false]);
+  stop();
+});
+
+it('lets the breath of one cloud go as the next is blown open', async () => {
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const cut = () => context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  for (const again of [0, 1]) {
+    const at = { lng: again, lat: 0 };
+    emit('interact', { kind: 'cloud', again, rains: false, ...at } satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+  }
+  expect(cut()).toEqual([true, false]);
+  stop();
+});
+
+it('hears the mountain as rain begins on it', async () => {
+  context.state = 'running';
+  s = scene({ zoom: 15, mountainRain: { dark: 0.6, rain: 0, rise: 0 } });
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  for (const now of ['darkening', 'raining', 'rising', 'high', 'sinking', null] as const) {
+    emit('mountainrainchange', now);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(played()).toBe(now === 'darkening' ? 0 : 1);
+  }
   stop();
 });
 
@@ -845,4 +975,27 @@ it('has one egret cry at a click, whether its flock is off before the answer com
   stop();
   play.mockRestore();
   chance.mockRestore();
+});
+
+it('sings a verse of the song the carolers are at, who are softer meanwhile', async () => {
+  const levels = vi.spyOn(Player.prototype, 'setLoops');
+  const plays = vi.spyOn(Player.prototype, 'play');
+  vi.spyOn(Player.prototype, 'takeOf').mockReturnValue(2);
+  s = { ...s, rain: 0, festive: [{ of: 'carolers', lng: 0, lat: 0 }] };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const loud = () => levels.mock.lastCall![0].get('caroling')!.gain;
+  vi.advanceTimersByTime(500);
+  const before = loud();
+  emit('interact', { kind: 'festive', of: 'carolers', lng: 0, lat: 0 } satisfies Interaction);
+  await vi.advanceTimersByTimeAsync(500);
+  const verse = plays.mock.calls.find(([name]) => name === 'carolVerse')!;
+  expect(verse[4]).toBe(2);
+  // In the key of the song they were heard at.
+  expect(verse[3]).toBe(1);
+  expect(loud()).toBeLessThan(0.3 * before);
+  vi.advanceTimersByTime(6000);
+  expect(loud()).toBeCloseTo(before);
+  stop();
+  vi.restoreAllMocks();
 });

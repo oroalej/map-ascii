@@ -16,7 +16,7 @@ import { boundsOf } from '../life/occupancy';
 import { EXTENT, insidePolygon, type TilePoint } from './tile-space';
 
 /** How far past its edge a tile's lines run before the archive cuts them, units. */
-const BUFFER = 80;
+export const BUFFER = 80;
 
 export type Bend = {
   curve: Curve;

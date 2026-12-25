@@ -26,16 +26,19 @@ import { BREEZE_LOOPS } from './breeze';
 import { DEVOTION_LOOPS } from './devotion';
 import { DUCK_LOOPS } from './ducks';
 import { ENGINE_LOOPS } from './engines';
+import { FESTIVE_LOOP_BUILDS } from './festive/synth';
 import { GENERATOR_LOOPS } from './generator';
 import { HAND_LOOPS } from './hands';
 import { PARADE_LOOPS } from './parade';
 import { PLACE_LOOPS } from './places';
 import { POWER_LOOPS } from './power';
+import { TARP_LOOPS } from './tarps';
 import { VEHICLE_LOOPS } from './vehicles';
 import { WADING_LOOPS } from './wading';
 import { WATER } from './water';
 import { WING_LOOPS } from './wings';
 import { WORK_LOOPS } from './works';
+import { WRECK_LOOPS } from './wrecks';
 import type { MadeLoop } from './synth';
 
 const TAU = 2 * Math.PI;
@@ -530,6 +533,9 @@ export const LOOPS: Record<MadeLoop, Build> = {
   ...BREEZE_LOOPS,
   ...HAND_LOOPS,
   ...WORK_LOOPS,
+  ...WRECK_LOOPS,
   ...WING_LOOPS,
   ...DUCK_LOOPS,
+  ...FESTIVE_LOOP_BUILDS,
+  ...TARP_LOOPS,
 };

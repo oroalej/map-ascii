@@ -16,7 +16,7 @@ import { FINE_PLANS, lookOf } from './vehicle-plans';
 import { VEHICLES, type CraftType } from './vehicles';
 
 /** A thin part, a small letter, has something ahead of it. */
-const LETTERS = /^[BRGVQHTDALWEPIXKOYZCFNsrzxnvhoedm.]*[A-Z.]$/;
+const LETTERS = /^[BRGVQHTDALWEPIXKOYZCFNJsrzxnvhoedm.]*[A-Z.]$/;
 
 describe('close-up plans', () => {
   it('gives every craft a rectangular plan of known letters, about twice as fine', () => {

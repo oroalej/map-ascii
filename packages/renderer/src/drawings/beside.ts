@@ -2,7 +2,8 @@
  * Vehicles beside each other: whoever passes or meets another is often closer to it than their
  * characters have room for, and one of the two would lose some of its own (glide.ts `hide`). So they
  * are drawn a little further apart, across their way, by no more than their characters take. Where
- * they really are stays the same, and so does everybody else's place.
+ * they really are stays the same, and so does everybody else's place. Those on foot who are there for
+ * a while (`VisibleAgent.stays`) step out from under them the same way.
  */
 import { letter } from '../shaders/drawings';
 import { Role, type Stamp } from './stamps';
@@ -20,6 +21,8 @@ export const BESIDE = {
   soon: 0.75,
   /** How fast they part and close up again, s. */
   seconds: 0.1,
+  /** The most someone on foot steps out from under a vehicle, in characters. */
+  afoot: 1.4,
 } as const;
 
 /** A vehicle as it is laid out: its drawing, and the px of its top left on the canvas. */
@@ -106,6 +109,35 @@ export function asides(
     by[i + 1]! *= most / far;
   }
   return by;
+}
+
+/** How far someone on foot is drawn from where they are for the vehicles beside them, px across and down. */
+export function stepOut(
+  one: Pick<Beside, 'stamp' | 'x' | 'y'>,
+  vehicles: readonly Beside[],
+  [w, h]: readonly [number, number],
+): readonly [number, number] {
+  const own = placesOf(one.stamp),
+    x = one.x + (one.stamp.cols * w) / 2,
+    y = one.y + (one.stamp.rows * h) / 2;
+  let [ox, oy] = [0, 0];
+  // Out from under one they may be under the next.
+  for (let again = 0; again < 2; again++)
+    for (const { stamp, way, reach, ...at } of vehicles) {
+      const dx = x + ox - at.x - (stamp.cols * w) / 2,
+        dy = y + oy - at.y - (stamp.rows * h) / 2;
+      if (Math.abs(dx) > reach + 3 * w || Math.abs(dy) > reach + 3 * h) continue;
+      const [tx, ty] = way,
+        along = dx * tx + dy * ty,
+        // Off its side, or off its end where they are past that.
+        turned = (Math.abs(along) > reach ? along : dy * tx - dx * ty) < 0 ? -1 : 1;
+      const [nx, ny] = Math.abs(along) > reach ? [tx * turned, ty * turned] : [-ty * turned, tx * turned]; // prettier-ignore
+      const most = BESIDE.afoot * (Math.abs(nx) * w + Math.abs(ny) * h);
+      const by = partingOf(placesOf(stamp), own, [dx, dy], [nx, ny], [w, h], most);
+      ox += nx * by;
+      oy += ny * by;
+    }
+  return [ox, oy];
 }
 
 /** How far the second goes the way `n` until none of its characters is on one of the first's, but no more than `most`. */
