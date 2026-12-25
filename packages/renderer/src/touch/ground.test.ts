@@ -48,6 +48,7 @@ function read(
       cellMeters: [1, 1.5],
       attachments: [100, 102],
       featureAt: (index) => FEATURES[index - 1] ?? null,
+      meters: [0, 0],
       flooded,
     },
     done,

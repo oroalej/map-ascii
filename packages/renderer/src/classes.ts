@@ -328,6 +328,9 @@ export const TREE_KINDS = [
   ...OLD_TREE_LOOKS,
 ] as const;
 
+/** The variant byte of a wood that is only the band along a creek (raster/creek-trees.ts). */
+export const CREEK_BAND = 64;
+
 /**
  * The per-vertex variant byte from the pipeline's `variant` property: which furniture glyph to
  * draw, a tree's or wood's kind (`TREE_KINDS` + 1), a building's roof (1 = flat,

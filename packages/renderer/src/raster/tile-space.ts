@@ -119,3 +119,19 @@ export function placeOn(polygon: readonly (readonly TilePoint[])[]): TilePoint {
   }
   return { x, y };
 }
+
+export type TileBox = { west: number; north: number; east: number; south: number };
+/** What lines take up, and `off` more on every side. */
+export function boxOf(lines: readonly (readonly TilePoint[])[], off = 0): TileBox {
+  const box = { west: Infinity, north: Infinity, east: -Infinity, south: -Infinity };
+  for (const line of lines)
+    for (const { x, y } of line) {
+      box.west = Math.min(box.west, x - off);
+      box.east = Math.max(box.east, x + off);
+      box.north = Math.min(box.north, y - off);
+      box.south = Math.max(box.south, y + off);
+    }
+  return box;
+}
+export const boxHolds = ({ west, north, east, south }: TileBox, { x, y }: TilePoint) =>
+  x >= west && x <= east && y >= north && y <= south;

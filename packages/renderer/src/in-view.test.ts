@@ -425,10 +425,11 @@ it('finds flowers and shrubs where the ground is open and near enough to grow th
   const grows = (...of: Parameters<typeof frame>) =>
     lookAround(frame(...of)).seen.includes('plants');
   expect(grows('park')).toBe(true);
-  // Unmapped ground grows them too; a street, a roof and a wood do not.
+  // Unmapped ground grows them too; a street and a roof do not. A wood has bushes.
   expect(grows(undefined)).toBe(true);
-  for (const cls of ['road_mid', 'building', 'trees', 'water_area'] as const)
+  for (const cls of ['road_mid', 'building', 'water_area'] as const)
     expect(grows(cls), cls).toBe(false);
+  expect(grows('trees')).toBe(true);
   // Too far for one to have a drawing.
   expect(grows('park', {}, [], 18)).toBe(false);
   // By a house there are pots where elsewhere only grass comes up.

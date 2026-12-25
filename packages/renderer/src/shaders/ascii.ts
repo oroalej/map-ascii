@@ -101,6 +101,9 @@ export const dropUniforms = ({ turn, step, splash, long, along, far, stroke, lan
 
 const ints = (list: readonly number[]) => `int[${list.length}](${list.join(', ')})`;
 
+/** The trees along the creeks, darker than any other green. */
+const CREEK_GREEN = [0.16, 0.78, 0.4] as const;
+
 export const pickFragment = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
@@ -173,8 +176,16 @@ void main() {
   uint hash = cellHash(site);
   // Dry grass, in its patches. Of the weeds on open ground only the dry ones show from here, and none
   // where it is no more than a gap between houses.
-  int cls = classAt(mid);
-  bool wood = stuff == ${Stuff.tree} && cls == ${classId('trees')}, lawn = stuff == ${Stuff.grass} && u_straw > 0.0, weeds = stuff == ${Stuff.earth} && cls == 0 && u_weeds > 0.0;
+  vec2 own_ = cellAt(mid).rg;
+  // The trees along a creek are a strip that a character may be wider than, and it is what tells the
+  // creek from here: one that has any of it on open ground is of them.
+  if (u_far > ${FAR.from} && (stuff == ${Stuff.earth} || stuff == ${Stuff.grass} || stuff == ${Stuff.crop}))
+    for (int i = 0; i < 6; i++) {
+      vec2 found = cellAt(corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0)).rg;
+      if (found.g > 0.5 && int(found.r * 255.0 + 0.5) == ${classId('trees')}) { own_ = found; stuff = ${Stuff.tree}; }
+    }
+  int cls = int(own_.r * 255.0 + 0.5);
+  bool wood = stuff == ${Stuff.tree} && cls == ${classId('trees')}, band = wood && own_.g > 0.5, lawn = stuff == ${Stuff.grass} && u_straw > 0.0, weeds = stuff == ${Stuff.earth} && cls == 0 && u_weeds > 0.0;
   float stands = 1.0, thick = 1.0;
   if (lawn || weeds || wood) {
     vec2 x = vec2(2.0 * u_box.x, 0.0), y = vec2(0.0, 1.3 * u_box.y);
@@ -184,8 +195,8 @@ void main() {
       // Its trees stand dense and thin, and are fewer at its edge.
       ivec4 out_ = ivec4(notEqual(beside, ivec4(${Stuff.tree})));
       thick = woodsAt(meters);
-      stands = woodsStand(thick);
-      if (float(hash >> 8u & 255u) / 255.0 < 0.18 * float(out_.x + out_.y + out_.z + out_.w)) stands *= 0.3;
+      stands = band ? 1.0 : woodsStand(thick);
+      if (!band && float(hash >> 8u & 255u) / 255.0 < 0.18 * float(out_.x + out_.y + out_.z + out_.w)) stands *= 0.3;
     }
     float late = lawn || weeds ? driesAt(meters) : 1.0, own = 0.1 + 0.8 * float(hash >> 16u & 255u) / 255.0;
     // Water keeps its banks green.
@@ -215,6 +226,8 @@ void main() {
   if (here == ${Stuff.roof}) light = mix(light, 0.3 + 0.55 * light, u_far);
   if (here == ${Stuff.earth}) light *= 1.0 - 0.2 * u_far;
   if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
+  float afar = min(2.0 * u_far, 1.0);
+  if (wood) light = max(light, (band ? 0.7 : 0.5) * afar);
   if (wood) light *= mix(0.4, 0.8, stands) + 0.4 * thick;
   if (here == ${Stuff.straw}) light = clamp(1.3 * light, 0.75 * u_far, 1.0);
   if (weeds) light *= 0.75;
@@ -281,6 +294,7 @@ void main() {
     if (mud.r > 0.0) tint = vec4(mudInk(mud), 0.95);
     else if (silty(site, u_riverTone.a)) tint = vec4(u_riverTone.rgb, 0.85);
   }
+  if (band) tint = vec4(${CREEK_GREEN.join(', ')}, 0.75 * afar);
   hue = mix(hue, tint.rgb, tint.a);
   // Only a firework's sparks leave the scene see-through, the less the more they have burnt out.
   if (u_focus) {

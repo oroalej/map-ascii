@@ -15,25 +15,9 @@ import {
 import type { LngLatBounds } from './life/procession';
 import { EVERGREEN, TURN, turned, turnedGlsl, type KindNow, type YearNow } from './life/year';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from './raster/tile-space';
+import { kindDice, lookShares } from './species-dice';
 import { mappedKind, ownDice, TREE_STRIDE, treeDust } from './raster/tree-records';
 import type { TileId } from './tiles';
-
-/** How common each look is among trees the map gives no kind, unless the city's pack says. */
-export const TREE_MIX: TreeMix = {
-  dome: 5,
-  spreading: 3,
-  layered: 2,
-  flowering: 1.5,
-};
-
-/** A mix as the shader reads it: up to which share of the dice each look goes. */
-export function lookShares(mix: TreeMix = TREE_MIX): number[] {
-  const weights = TREE_LOOKS.map((look) => mix[look] ?? 0);
-  const total = weights.reduce((sum, w) => sum + w, 0);
-  if (!(total > 0)) return lookShares();
-  let sum = 0;
-  return weights.map((w) => (sum += w) / total);
-}
 
 export type TreeKind = {
   name: string;
@@ -54,15 +38,13 @@ const YOUNG = 0x74ff24;
 export type CityTrees = { looks: readonly number[]; kinds: readonly TreeKind[] };
 
 export function cityTrees(trees?: ClimateConfig['trees']): CityTrees {
-  const taken = TREE_LOOKS.map(() => 0);
+  const dice = kindDice(trees?.kinds);
   const hex = (color?: string) => (color ? parseInt(color.slice(1), 16) : undefined);
   return {
     looks: lookShares(trees?.mix),
-    kinds: treeKinds(trees).map(({ name, look, share, flowers, turning, young }) => {
-      const at = lookOf(look);
+    kinds: treeKinds(trees).map(({ name, look, flowers, turning, young }, i) => {
       // What the map or the worker names is of its one kind, whatever its dice.
-      const from = at < BAMBOO ? at + taken[at]! : at;
-      const to = at < BAMBOO ? at + Math.min(1, (taken[at]! += share)) : at + 1;
+      const { from, to } = dice[i] ?? { from: lookOf(look), to: lookOf(look) + 1 };
       return {
         ...{ name, from, to },
         flowers: hex(flowers?.color),

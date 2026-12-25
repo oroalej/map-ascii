@@ -33,11 +33,12 @@ const among = (...names: RenderClass[]) =>
  */
 export const woodsPlaceGlsl = /* glsl */ `${skyNoiseGlsl}
 ${woodsGlsl}
-// The ground's class there; off the screen, what is at its edge.
-int groundAt(vec2 at) {
+// The ground there, off the screen what is at its edge: its class, and more about it (shaders/cell.ts).
+vec2 groundOf(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
-  return int(texelFetch(u_baseClass, clamp(ivec2(sub), ivec2(0), textureSize(u_baseClass, 0) - 1), 0).r * 255.0 + 0.5);
+  return texelFetch(u_baseClass, clamp(ivec2(sub), ivec2(0), textureSize(u_baseClass, 0) - 1), 0).rg;
 }
+int groundAt(vec2 at) { return int(groundOf(at).r * 255.0 + 0.5); }
 bool isWood(int cls) { return ${among('trees', 'shrubs')}; }
 bool isOpen(int cls) { return cls == 0 || ${among('grass', 'park')}; }
 // How much of the ground around is woods, 0-1, so far out in px: near and farther. A creek that runs
@@ -66,12 +67,15 @@ WoodTree woodTree(ivec2 site, float apart, float come) {
   float share = fresh ? come : 2.0 - come, room = apart * u_perMeter * (fresh ? 1.0 : share);
   vec2 meters = (vec2(site) + (dice.xy - 0.5) * ${float(WOOD.off)} * (fresh ? 1.0 : share)) * apart;
   WoodTree tree = WoodTree((meters - u_meterOrigin) / u_meterStep * u_cell - u_shift, 0.0, h & 0xffffffu);
-  int cls = groundAt(tree.trunk);
+  vec2 ground = groundOf(tree.trunk);
+  int cls = int(ground.r * 255.0 + 0.5);
   bool within = isWood(cls);
   if (!within && !isOpen(cls)) return tree;
   float deep = woodsRound(tree.trunk, vec2(${WOOD.round.map(float).join()}) * room, within);
   if (deep == 0.0) return tree;
+  // The band along a creek has no clearings, being as narrow as one.
   float thick = woodsAt(meters);
+  if (within && ground.g > 0.5) { thick = 0.5 + 0.5 * thick; deep = 0.5 + 0.5 * deep; }
   float stands = within ? woodsStand(thick) * (0.35 + 0.65 * deep) : ${float(WOOD.young[0])} * smoothstep(0.0, 0.5, deep);
   // The last to stand at a thin place are the smallest there.
   float grown = smoothstep(0.0, 0.3, stands * 1.02 - dice.w);
