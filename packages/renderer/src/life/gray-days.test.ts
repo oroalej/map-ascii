@@ -1,5 +1,6 @@
 import type { ClimateConfig } from '@atlas/shared';
 import { expect, it } from 'vitest';
+import { dustiness } from '../fields/crews/whirls';
 import { hotAt, umbrellaShare, UMBRELLA } from './config';
 import { feltSun, GRAY, grayAt } from './gray-days';
 
@@ -61,6 +62,12 @@ it('keeps parasols shut and nobody hot under it, though it is as light as day', 
   expect(hotAt(720, 0, 70)).toBe(true);
   expect(hotAt(720, 0, felt)).toBe(false);
   expect(felt).toBeGreaterThan(30);
+  // Nor does dust whirl over the dry fields, on an afternoon that would have it.
+  const still = { minutes: 14 * 60, rain: 0, wet: 0, wind: { strength: 0 }, storm: false };
+  const dusty = (sunAltitude: number) =>
+    dustiness({ ...still, sunAltitude, year: { dry: 1 } } as Parameters<typeof dustiness>[0]);
+  expect(dusty(70)).toBe(1);
+  expect(dusty(felt)).toBe(0);
   expect(feltSun(5, 1)).toBe(5);
   expect(feltSun(-20, 1)).toBe(-20);
 });

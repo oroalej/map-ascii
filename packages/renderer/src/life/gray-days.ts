@@ -4,7 +4,6 @@
  * says which, so every browser has the same ones.
  */
 import { utilitySeed, type ClimateConfig } from '@atlas/shared';
-import { UMBRELLA } from './config';
 import { hashed, ramp } from './sky';
 
 export const GRAY = {
@@ -17,6 +16,8 @@ export const GRAY = {
   night: 60,
   /** How much of a storm's dark it brings to the lamps: as much as a drizzle's clouds (showers.ts). */
   gloom: 0.3,
+  /** How high the sun stands at most for whoever feels it then, degrees (`feltSun`). */
+  felt: 31,
 } as const;
 const DAY = 24 * 60;
 
@@ -56,7 +57,8 @@ export function grayAt(
 
 /**
  * How high the sun stands for whoever is out in it, degrees: under a gray sky never so high that they
- * open a parasol, look for shade or say that it is hot.
+ * open a parasol, look for shade or say that it is hot, nor that a carabao wallows from the heat or
+ * dust whirls rise off the fields.
  */
 export const feltSun = (altitude: number, gray: number): number =>
-  gray > 0.5 ? Math.min(altitude, UMBRELLA.sunFrom - 1) : altitude;
+  gray > 0.5 ? Math.min(altitude, GRAY.felt) : altitude;
