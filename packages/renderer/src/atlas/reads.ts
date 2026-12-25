@@ -184,6 +184,7 @@ export const lookInView = (atlas: AtlasState, now: number) => {
       ...(watered(atlas)?.seen(characterMeters(atlas.camera)) ?? []),
       ...(screensSeen(atlas) ? (['screens'] as const) : []),
       ...(billboardsSeen(atlas) ? (['billboards'] as const) : []),
+      ...(atlas.raised.all?.names(viewBounds(atlas)) ?? []),
     ],
     festive: events.festive?.seen,
     crops: inPast(atlas) ? undefined : wild.fields?.crops(characterMeters(atlas.camera)),

@@ -489,3 +489,11 @@ describe('holes, leaves and loose stones in the street', () => {
     expect(awaited(scene({ agents: [lies('cone'), lies('pothole')] }))).toEqual(['puddle', 'jolt']);
   });
 });
+
+it('has a ball on the floor of a court, and a cheer when it goes in, only near by', () => {
+  const heard = (kind: 'dribble' | 'basket', zoom: number) =>
+    new Cues().hear(scene({ zoom }), { kind, lng: 0, lat: 0, id: 1 }, 0)?.name;
+  expect(heard('dribble', 20)).toBe('bounce');
+  expect(heard('basket', 20)).toBe('cheer');
+  expect(heard('dribble', 17.8)).toBeUndefined();
+});

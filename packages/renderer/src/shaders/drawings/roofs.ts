@@ -23,7 +23,7 @@ import { candlesGlsl, cutGlsl, ownGlsl } from '../../power/mark';
 import { AWNING } from '../../raster/tile-marks';
 import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
-import { Shown, leaningGlsl, tiltGlsl } from '../tilt';
+import { beamsGlsl, Shown, leaningGlsl, openGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
 import { homeGlowGlsl, homeGlsl, homeRoomGlsl } from './homes';
 import { lampQuarterGlsl, roomLampGlsl } from './lamplight';
@@ -64,6 +64,8 @@ const SHEET = { wide: 2.1, long: 2.6 } as const;
  */
 const RUNS = { hall: [12, 9, 15], room: 9 } as const;
 const VENT = { half: 1.3, clear: 6, least: 5, piece: 16, gap: 5 } as const;
+/** Under a roof on columns: how far apart the joints of its floor are, m, and how light it is by day and at night. */
+const FLOOR = { slab: 4, shade: 0.62, lamps: 0.8 } as const;
 /** A gas station's canopy, m: how wide its painted edge is, and how far apart the lights under it. */
 const CANOPY = { edge: 1.1, lights: 5 } as const;
 
@@ -297,11 +299,46 @@ void plainWall(vec2 foot, vec4 seen) {
 }
 `;
 
+/**
+ * The ground under a roof on columns (raster/raised-records.ts), where that leans off it: slabs in its
+ * shade, and after dark in the light of the lamps under it. What is painted and stands on it is the
+ * main thread's (raised/).
+ */
+const floorGlsl = /* glsl */ `
+void floorUnder(vec2 mid, ivec2 sub, vec4 seen, uint die) {
+  float turn = texelFetch(u_subAttr, sub, 0).b * 3.14159265, pitch = max(${FLOOR.slab}.0, 5.0 * metersAcross());
+  vec2 ridge = vec2(cos(turn), sin(turn)), side = vec2(-ridge.y, ridge.x), slab = metersAt(mid) * mat2(ridge, side) / pitch;
+  vec2 off = (slab - floor(slab + 0.5)) * pitch * u_perMeter;
+  glyph = stroke(off.x, ridge);
+  if (glyph < 0) glyph = stroke(off.y, side);
+  bool joint = glyph >= 0;
+  if (!joint) glyph = (die & 3u) == 0u ? ':' : '.';
+  // As much light as gets in below it, or as its own lamps give.
+  float lit = u_cut && ${cutGlsl('texelFetch(u_light, sub / ivec2(SUBS), 0).b')} ? 0.0 : u_night * u_awake[classOf(sub)];
+  float light = max(${FLOOR.shade} * mix(0.6, 1.0, smoothstep(0.06, 0.5, lightOf(seen.rgb))) * (1.0 - 0.6 * u_night), ${FLOOR.lamps} * lit);
+  ink = mix(air, vec3(1.0, 0.95, 0.82), lit) * vec3(0.8, 0.8, 0.76) * light * (joint ? 0.6 : 0.85 + 0.3 * float(die >> 4u & 15u) / 15.0);
+}
+`;
+
+/** What is left of such a roof from close by, but for its edge: its beams, in its own color. */
+const frameGlsl = /* glsl */ `
+void beamOver(vec2 mid, ivec2 sub, vec4 seen) {
+  vec2 ridge = ridgeAt(sub), off = beamsAt(mid, ridge);
+  glyph = stroke(off.x, ridge);
+  int other = stroke(off.y, vec2(-ridge.y, ridge.x));
+  if (glyph >= 0 && other >= 0) glyph = '+';
+  else glyph = max(glyph, other);
+  if (glyph < 0) discard;
+  vec4 paint = paintOf(sub, seen);
+  ink = paint.rgb * paint.a * 0.7;
+}
+`;
+
 export const roofFragment = (kits: Kits, kinds: number, tilted = false) =>
   letters(/* glsl */ `${drawingGlsl}
 ${builtGlsl}
 ${paintGlsl}
-${tiltOnly(tilted, tiltGlsl + leaningGlsl)}
+${tiltOnly(tilted, tiltGlsl + leaningGlsl + openGlsl)}
 ${skyNoiseGlsl}
 ${gustGlsl}
 ${roomGlsl}
@@ -331,8 +368,8 @@ ${lampQuarterGlsl}int quarterOf(uint room) { return lampQuarter(middle(), room);
 ${lampGlsl}${overgrownGlsl}// Which face of its roof a record is on.
 bvec2 faceOf(vec4 record) { return greaterThan(record.ga, vec2(0.5)); }
 
-${tilted ? '' : standingGlsl(kits)}${tiltOnly(tilted, plainWallGlsl)}
-void draw(vec2 mid, vec4 seen) {
+${tilted ? '' : standingGlsl(kits)}${tiltOnly(tilted, beamsGlsl + plainWallGlsl + floorGlsl + frameGlsl)}
+void draw(vec2 mid, vec4 seen${tilted ? ', bool roof' : ''}) {
   ivec2 sub = subOf(mid);
   vec4 record = texelFetch(u_subClass, sub, 0);
   vec4 attr = texelFetch(u_subAttr, sub, 0);
@@ -341,6 +378,17 @@ void draw(vec2 mid, vec4 seen) {
   if (sparked(seen) || (u_far && high == 0.0 && u_lamps == 0.0)) discard;
   ivec2 at = (u_base + slot) & 4095;
   uint die = cellHash(at);
+  ${tiltOnly(
+    tilted,
+    `if (!roof && openAt(sub)) {
+    floorUnder(mid, sub, seen, die);
+    return;
+  }
+  if (beamed(sub) && withinRoof(mid, high)) {
+    beamOver(mid, sub, seen);
+    return;
+  }`,
+  )}
 
   // The map is seen a little from the south east: whatever stands higher shows its wall there, more
   // of it the higher it is. It is a wall in the sun or not, with lamps behind its windows at night.
@@ -585,7 +633,7 @@ void main() {
   seen = sceneAt(foot, 2.5);`,
   )}
   air = moonlit(u_air, lightOf(seen.rgb));
-  ${tilted ? `if (shown.what == ${Shown.wall}) plainWall(foot, seen); else draw(foot, seen);` : 'draw(mid, seen);'}
+  ${tilted ? `if (shown.what == ${Shown.wall}) plainWall(foot, seen); else draw(foot, seen, shown.what == ${Shown.roof});` : 'draw(mid, seen);'}
   if (glyph < 0) discard;
   if (open_.x >= 0.0) ${tilted ? 'wetRoof(foot, metersAt(foot), seen)' : 'wetRoof(mid, metersAt(mid), seen)'};
   put(glyph, ink, seen);

@@ -7,7 +7,7 @@
 import { classId } from '../../classes';
 import { raisedOf, TILT } from '../../tilt';
 import { drawingGlsl } from '../drawings';
-import { HIGH, SHOWN, Shown, tiltGlsl } from '../tilt';
+import { beamsGlsl, HIGH, openGlsl, SHOWN, Shown, tiltGlsl } from '../tilt';
 import { lowGlsl, seenDownGlsl } from './low';
 import { builtGlsl } from './roofs';
 
@@ -20,7 +20,10 @@ const TOP = raisedOf(TILT.tallest).toFixed(3);
 
 export const tiltFragment = () => /* glsl */ `${drawingGlsl}
 ${builtGlsl}
-${tiltGlsl}
+${tiltGlsl}${openGlsl}
+uniform vec2 u_meterOrigin;
+uniform vec2 u_meterStep;
+${beamsGlsl}
 ${lowGlsl}
 ${seenDownGlsl}
 uniform sampler2D u_crowns;    // the sub-cells with the trees' crowns
@@ -59,11 +62,13 @@ void main() {
     if (crown > below && crown > 0.0 && (crown <= eye || i == steps) && crownAt(from(mid, crown)) > 0.0) leaves = max(leaves, crown);
     float high = highAt(subOf(at)), raised = raisedOf(high);
     if (raised <= max(below, 0.0)) continue;
-    if (stands(from(mid, raised), high)) {
+    vec2 roof = from(mid, raised);
+    if (stands(roof, high)) {
+      if (throughRoof(roof, high)) continue;
       what = ${Shown.roof};
       seen = raised;
       by = riseAt(mid, raised);
-    } else if (raised >= eye) {
+    } else if (raised >= eye && !openAt(subOf(at))) {
       what = ${Shown.wall};
       seen = eye;
       by = riseAt(mid, eye);

@@ -252,6 +252,8 @@ export type Mover = {
   guardWait?: number;
   /** Seconds that somebody on foot has kept this driver standing (in-the-way.ts). */
   behindSomeone?: number | undefined;
+  /** For how many seconds it still goes by closer than that. */
+  squeezes?: number | undefined;
   /** People turning round where they stand: the facing they turned from, and seconds left. */
   turning?: { hx: number; hy: number; left: number };
   /** Vehicles and boats: still drawn coming about to where they are (life/swing.ts). */

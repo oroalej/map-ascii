@@ -5,6 +5,7 @@ import { CAR_ALARMS } from './car-alarms';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { Visit } from './interactions';
 import { IN_THE_WAY } from './in-the-way';
+import { bodiesOverlap } from './occupancy';
 import { POKED } from './pokes';
 import { signalState } from './signals';
 import { LifeWorld, type Gatherer, type Mover, type VisibleAgent, type Walker } from './simulate';
@@ -558,6 +559,21 @@ describe('poking whoever drives', () => {
     expect([...moods]).toContain('rushing');
     f.run(ASIDE.stay + 2);
     expect(f.place(g).y).toBeGreaterThan(HALF + CURB + 1);
+  });
+
+  it('squeezes by whoever stays beside its lane, without touching them', () => {
+    const f = street({ path: 40, cell: 2.3 });
+    const car = f.vehicle(-12, { lane: 1.5, chosenLane: 1.5 });
+    const g = f.stander(0, HALF + CURB - 0.05);
+    g.buys = {};
+    const from = { ...f.place(g) };
+    f.run(6);
+    expect(f.place(car).x).toBeLessThan(-3);
+    f.run(IN_THE_WAY.after + IN_THE_WAY.past, () =>
+      expect(bodiesOverlap(f.life.groundBodies(car)[0]!, f.life.groundBodies(g)[0]!)).toBe(false),
+    );
+    expect(f.place(car).x).toBeGreaterThan(2);
+    expect(f.place(g)).toEqual(from);
   });
 
   it('hurries those on foot before a horn, wherever it sounds', () => {

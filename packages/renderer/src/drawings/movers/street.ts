@@ -81,7 +81,7 @@ export function tarp(
 /** What lies where the city works: on the ground's own characters, under all who move. */
 export function works(
   pen: Pen,
-  { lng, lat }: VisibleAgent,
+  agent: VisibleAgent,
   thing: WorksThing,
   x: number,
   y: number,
@@ -89,6 +89,7 @@ export function works(
 ) {
   const { size, tall, time, wide } = pen;
   const { kind, amount = 1, stage, high = 0, gate } = thing;
+  const { lng, lat } = agent;
   const site = kind === 'lot' || kind === 'building';
   const lies = !['cone', 'sack', 'mixer', 'floodlight'].includes(kind);
   // From afar only what fills some of the street; from z17.5 on, all of it.
@@ -115,6 +116,19 @@ export function works(
   const [length, width, much] = [thing.length, thing.width, amount].map(
     (of) => Math.ceil(of * 4) / 4,
   ) as [number, number, number];
+  if (kind === 'building' && pen.stand && pen.frame.shown && pen.frame.raised?.raises(agent)) {
+    // It stands there floor by floor (raised/sites.ts), and only its shadow is on the ground.
+    const { box, offset } = pen;
+    cast(
+      pen,
+      { height: high, length: thing.length, width: thing.width, dims: true },
+      (x + offset[0]!) / box[0],
+      (y + offset[1]!) / box[1],
+      0,
+      0,
+    );
+    return;
+  }
   const before = count;
   // How full one is, and how far a building is, come in steps already.
   const step = site || hole ? amount : much;
@@ -267,6 +281,11 @@ function crane(
   // Close up its two chords show, and the braces between them.
   const near = pen.wide < 0.75,
     sides = near ? [-1, 0, 1] : [0];
+  // On a map that leans it is as high up as it is, and its hook comes down from there on a rope.
+  const lift = (to: number) => {
+    if (pen.stand) pen.base = to;
+  };
+  lift(JIB.up);
   for (let i = -back; i <= out; i++)
     for (const beside of sides) {
       const brace = near ? (i & 1 ? '\\' : '/') : i & 1 ? 'X' : rail(i);
@@ -277,14 +296,23 @@ function crane(
       else put(brace, i * step, near ? mixed(paint, 0, 0.35) : paint);
     }
   // Its hook runs along it, with what hangs there sticking out on both sides, smaller on its way down.
+  if (pen.stand)
+    for (let up = JIB.up - 3; up > high + 1; up -= 3) {
+      lift(up);
+      put('|', hook, CREW.steel);
+    }
+  lift(high);
   const glyph = high > JIB.up * 0.6 ? '#' : high > JIB.up * 0.25 ? '%' : ':';
   for (const beside of !load ? [] : near ? [-2, -1, 1, 2] : [-1, 1])
     put(glyph, hook, WORKS[load as keyof typeof WORKS], beside, false, false);
   put('0', hook, CREW.steel);
-  if (!powered || pen.frame.daylight >= 0.5) return;
-  put('*', out * step, CREW.stop, 0, true);
-  // The yard is lit from its mast.
-  put('*', 0, 0xffe0a0, 0, true);
+  if (powered && pen.frame.daylight < 0.5) {
+    lift(JIB.up);
+    put('*', out * step, CREW.stop, 0, true);
+    // The yard is lit from its mast.
+    put('*', 0, 0xffe0a0, 0, true);
+  }
+  lift(0);
 }
 
 /** What a storm broke off a tree, drier by and by; its crown hides what hasn't come out from under it. */

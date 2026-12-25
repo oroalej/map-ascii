@@ -2,6 +2,7 @@
  * What is drawn by hand and has a body of its own, stood up: motorcycles and tricycles with their
  * riders, a vendor's cart, and animals on their four legs.
  */
+import { letter } from '../../shaders/drawings';
 import { type FigureName, Role, type Stamp } from '../stamps';
 import {
   extrude,
@@ -111,20 +112,38 @@ const parasol = ({ flat, post }: Setting): Solid => ({
     at === (flat.rows >> 1) * flat.cols + (flat.cols >> 1) ? [Role.pale, post] : undefined,
 });
 
-/** The awning of a stall on its posts, and the table under it. */
-const stall = ({ flat, post }: Setting): Solid => ({
-  top: (_, role) => (role === Role.clear ? 0 : 1),
-  side(at, role, share) {
-    const [col, row] = [at % flat.cols, Math.floor(at / flat.cols)];
-    if (share > 0.85) return [role === Role.accent ? Role.accent : Role.shade, 'v'];
-    const inside = col > 2 && col < flat.cols - 3 && row > 1 && row < flat.rows - 2;
-    if (!inside) {
-      const corner = (col === 1 || col === flat.cols - 2) && (row === 1 || row === flat.rows - 2);
-      return corner ? [Role.trim, post] : undefined;
-    }
-    return share > 0.45 ? undefined : share > 0.35 ? [Role.crown, '%'] : [Role.trim, '='];
-  },
-});
+/** Of a stall's height, how high its table is, and how much of its awning hangs down. */
+const TABLE = 0.36,
+  HEM = 0.12;
+const OPENS = letter('{');
+/**
+ * An awning on four posts, and before it and on under it the table with what it sells, so that one
+ * looks in below the awning, at the goods and at whoever stands there.
+ */
+const stall = ({ flat: { cols, rows, cells }, post }: Setting): Solid => {
+  // Where it is in its drawing, and its table there: the first of those rows opens with a brace.
+  let [left, right, front] = [cols, 0, rows];
+  for (let at = 0; at < cols * rows; at++) {
+    if (cells[at * 2 + 1]! <= Role.clear) continue;
+    const [col, row] = [at % cols, Math.floor(at / cols)];
+    [left, right] = [Math.min(left, col), Math.max(right, col)];
+    if (cells[at * 2] === OPENS) front = Math.min(front, row);
+  }
+  return {
+    top: (at, role) => (role === Role.clear ? 0 : at >= front * cols ? TABLE : 1),
+    side(at, role, share) {
+      const [col, row] = [at % cols, Math.floor(at / cols)];
+      const ends = col === left || col === right;
+      if (row >= front) return share > TABLE / 2 ? [Role.trim, '='] : ends ? [Role.trim, post] : undefined; // prettier-ignore
+      if (share > 1 - HEM) return [role === Role.accent ? Role.accent : Role.shade, 'v'];
+      if (ends && row === front - 1) return [Role.trim, post];
+      if (ends || share > TABLE || row < front - 1) return undefined;
+      // The table goes on under it a little, with more of the same.
+      const sold = front < rows ? cells[(front * cols + col) * 2 + 1]! : Role.crown;
+      return share > TABLE / 2 ? [sold, col % 2 ? 'o' : '%'] : [Role.trim, '='];
+    },
+  };
+};
 
 /** How much of an animal's height is its legs, and which of its parts are its body. */
 const LEGS = 0.45;

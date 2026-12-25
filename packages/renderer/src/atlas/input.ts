@@ -10,6 +10,7 @@ import { dropHold, handsOn } from './holds';
 import { lampAt, signalAt } from './mains';
 import { clearHover, clearLifePointer, cursorRipplesEnabled, lifePointer } from './pointer';
 import { billboardAt } from './billboards';
+import { raisedAt } from './raised';
 import { screenAt } from './screens';
 import { cloudAt } from './slopes';
 import { type AtlasState, lifeRunning } from './state';
@@ -72,6 +73,7 @@ export const listen = (atlas: AtlasState) => {
       cloudAt(atlas, point) ||
       screenAt(atlas, point, pointerType) ||
       !!billboardAt(atlas, point) ||
+      !!raisedAt(atlas, point) ||
       (!clicks.tapFactual &&
         !!(lampAt(atlas, point, pointerType) || signalAt(atlas, point, pointerType))),
     flick: ({ from, to, speed }) => blow(atlas, { from, to, speed }),

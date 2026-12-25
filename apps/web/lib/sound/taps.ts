@@ -89,6 +89,7 @@ const PLACES: Record<
     | 'outage'
     | 'roofing'
     | 'billboard'
+    | 'stands'
     | 'fire'
     | 'drain'
     | 'pet'
@@ -140,6 +141,17 @@ const BILLBOARD: Record<Extract<Interaction, { kind: 'billboard' }>['did'], Answ
   flaps: { name: 'tarpFlap', rate: 0.8, gain: 1.1 },
   tears: { name: 'tarpPull', rate: 0.7, gain: 1.4 },
   lands: { name: 'tarpFlap', rate: 0.6, gain: 1.2 },
+};
+
+/** What stands on a map that leans: a gate that is rattled has a dog behind it. */
+const STANDS: Record<Extract<Interaction, { kind: 'stands' }>['of'], readonly Answer[]> = {
+  gate: [{ name: 'gate' }, { name: 'bark', after: 0.5, gain: 0.6 }],
+  wall: [{ name: 'knock', rate: 0.8 }],
+  fence: [{ name: 'gate', rate: 1.25, gain: 0.7 }],
+  hedge: [{ name: 'swish' }],
+  court: [{ name: 'bounce' }],
+  pumps: [{ name: 'clank', rate: 1.2 }],
+  roof: [{ name: 'clank', rate: 0.9 }],
 };
 
 /** What breaks in a house on fire: a beam, or the glass of a window. */
@@ -312,6 +324,7 @@ export function answer(
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'roofing') return past ? [] : [ROOFING[tap.did]];
   if (tap.kind === 'billboard') return past ? [] : [BILLBOARD[tap.did]];
+  if (tap.kind === 'stands') return past ? [] : [...STANDS[tap.of]];
   if (tap.kind === 'fire') return past ? [] : [BLAZE[tap.did]];
   if (tap.kind === 'drain') return [DRAIN[tap.did]];
   if (tap.kind === 'sparks') return [arcOf(tap.loud)];

@@ -107,6 +107,8 @@ export type Seen =
   | 'termites'
   | 'screens'
   | 'billboards'
+  | 'courts'
+  | 'pumps'
   | Known
   | 'corn'
   | 'sugarcane'

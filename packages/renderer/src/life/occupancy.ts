@@ -5,7 +5,7 @@ import { CAT_LENGTH_M } from './cats';
 import { DOG_LENGTH_M } from './dogs';
 import { complete } from './cooperate';
 
-const ADULT_BODY = { length: 0.9, width: 1 } as const;
+export const ADULT_BODY = { length: 0.9, width: 1 } as const;
 const CHILD_BODY = { length: 0.5, width: 0.5 } as const;
 /** Physical clearance dimensions; umbrellas and rowers use the adult footprint. */
 export const memberSize = (figure: PersonFigure) =>
