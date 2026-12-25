@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { Browser, Page } from '@playwright/test';
 import type { CameraState, City, MapSpots } from '@atlas/shared/schemas';
 import { atCityMinutes } from '../../../packages/renderer/src/life/clock';
@@ -61,10 +63,17 @@ export type OpenOptions = {
 const noonAt = ({ city, spot }: Pick<OpenOptions, 'city' | 'spot'>) =>
   atCityMinutes(DAY, { lng: spot.camera.lng, timezone: city.timezone }, 12 * 60);
 
+/** How this file takes a picture is part of what the picture shows. */
+const method = readFileSync(fileURLToPath(import.meta.url));
+
 /** What a picture depends on besides the code of the map: pictures with another key don't compare. */
-export const pictureKey = (city: City, spot: Spot, look: Look, scale: number) =>
+export const pictureKey = (
+  { city, spot, look, scale }: { city: City; spot: Spot; look: Look; scale: number },
+  browserVersion: string,
+) =>
   createHash('sha256')
-    .update(JSON.stringify([city.slug, spot.camera, LOOKS[look], VIEW, DAY, LIVED, STEP_MS, scale]))
+    .update(method)
+    .update(JSON.stringify([city.slug, city.timezone, spot.camera, look, scale, browserVersion]))
     .digest('hex')
     .slice(0, 16);
 

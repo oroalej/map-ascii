@@ -28,7 +28,7 @@ if (!existsSync(out)) {
 const slugs = readdirSync(citiesDir).filter((slug) =>
   existsSync(join(citiesDir, slug, 'city.json')),
 );
-const { rows, notes } = exportSizes(out, slugs);
+const { rows, notes } = exportSizes(out, slugs, join(root, 'public', 'tiles'));
 
 let over = false;
 for (const { what, size, budget } of rows) {

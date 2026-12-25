@@ -25,11 +25,13 @@ export type SizeRow = { what: string; size: number; budget: number };
 export const human = (n: number) =>
   n >= MB ? `${(n / MB).toFixed(1)} MB` : `${(n / KB).toFixed(0)} KB`;
 
-/** Every size that has a budget in ARCHITECTURE.md §8, in the static export at `out`. */
-export function exportSizes(out: string, slugs: readonly string[]) {
+/**
+ * Every size that has a budget in ARCHITECTURE.md §8, in the static export at `out`. Its tiles are
+ * the export's own copy, unless `tiles` names another folder.
+ */
+export function exportSizes(out: string, slugs: readonly string[], tiles = join(out, 'tiles')) {
   const rows: SizeRow[] = [];
   const notes: string[] = [];
-  const tiles = join(out, 'tiles');
   const chunks = join(out, '_next', 'static', 'chunks');
   assertZodFreeChunks(chunks);
   const rendererChunks = readdirSync(chunks)

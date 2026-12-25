@@ -14,7 +14,7 @@
 import { chromium, type Browser } from '@playwright/test';
 import { loadCityPacks } from '@atlas/content';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -145,15 +145,18 @@ await withHeavySlot(async () => {
       for (let shot = waiting.shift(); shot; shot = waiting.shift()) {
         const { origin } = servers[shot.arm === 'before' ? 0 : 1]!;
         // An earlier commit always looks the same: its pictures are kept beside its export.
-        const kept =
-          shot.arm === 'before'
-            ? join(`${before}-pictures`, `${pictureKey(city, shot.spot, shot.look, scale)}.png`)
-            : undefined;
+        const key = pictureKey({ ...shot, city, scale }, browser.version());
+        const kept = shot.arm === 'before' && join(`${before}-pictures`, `${key}.png`);
         const known = kept && existsSync(kept);
         const picture = known
           ? await readFile(kept)
           : await shootSpot(browser, { ...shot, origin, city, scale });
-        if (kept && !known) await writeFile(kept, picture);
+        if (kept && !known) {
+          // Whole or not at all: a run can be stopped, and another may be reading.
+          const partial = `${kept}.${process.pid}`;
+          await writeFile(partial, picture);
+          await rename(partial, kept);
+        }
         pictures.set(name(shot), picture);
         await writeFile(join(output, name(shot)), picture);
       }

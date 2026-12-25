@@ -44,7 +44,14 @@ jobs:
 
       - run: pnpm --filter @atlas/web exec playwright install --with-deps chromium
 
-      - run: pnpm check:weekly
+      # Last week's report has last week's flaky tests. There is none the first time, or after 90 days.
+      - name: Download the last report
+        continue-on-error: true
+        run: |
+          run=$(gh run list --workflow weekly-check.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$run" --name weekly-check --dir test-results/previous
+
+      - run: pnpm check:weekly --previous test-results/previous/weekly-check.json
 
       - uses: actions/upload-artifact@v7
         if: always()

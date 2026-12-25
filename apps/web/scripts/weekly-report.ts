@@ -6,7 +6,8 @@ export type Timing = { what: string; before: number[]; after: number[] };
 export type WeeklyInput = {
   sizes?: { before: SizeRow[]; after: SizeRow[] };
   timings: Timing[];
-  tests: { before: CiHealth; after: CiHealth };
+  /** This week, and the week before if its report is there. */
+  tests?: { before?: CiHealth; after: CiHealth };
   /** Parts that could not be measured, and why. */
   missing: string[];
 };
@@ -54,34 +55,44 @@ function timingLines(timings: readonly Timing[]) {
   });
 }
 
-function testLines({ before, after }: WeeklyInput['tests']) {
-  const lines = after.flaky.map(({ test, times }) => {
-    const old = before.flaky.find((one) => one.test === test)?.times ?? 0;
-    return {
-      // More often than the busier week alone explains.
-      worse: times > old && times * before.runs >= old * after.runs,
-      text: `Flaky test: ${test}, ${times} of ${after.runs} CI runs this week, ${old} of ${before.runs} the week before`,
-    };
+/** More often than a busier week alone explains. */
+const moreOften = (now: number, runs: number, old: number, oldRuns: number) =>
+  now > old && now * oldRuns > old * runs;
+
+function testLines({ before, after }: NonNullable<WeeklyInput['tests']>) {
+  const line = (what: string, now: number, old: number) => ({
+    // Without a week to compare with, nothing got worse.
+    worse: !!before?.runs && moreOften(now, after.runs, old, before.runs),
+    text: `${what}: ${now} of ${after.runs} CI runs this week, ${
+      before?.runs ? `${old} of ${before.runs} the week before` : 'nothing to compare with yet'
+    }`,
   });
-  if (after.slowShards || before.slowShards)
-    lines.push({
-      worse: after.slowShards > before.slowShards,
-      text: `Browser test jobs over their time limit: ${after.slowShards} this week, ${before.slowShards} the week before`,
-    });
+  const lines = after.flaky.map(({ test, times }) =>
+    line(`Flaky test ${test}`, times, before?.flaky.find((one) => one.test === test)?.times ?? 0),
+  );
+  if (after.slowShards || before?.slowShards)
+    lines.push(
+      line('Browser test jobs over their time limit', after.slowShards, before?.slowShards ?? 0),
+    );
   return lines;
 }
 
 /** Every line of the report, and those that got worse. */
 export function weeklyReport(input: WeeklyInput) {
+  // A measurement that is gone from one of the versions must not pass for a good one.
+  const timed = input.timings.filter(({ before, after }) => before.length && after.length);
+  const untimed = input.timings.filter((timing) => !timed.includes(timing));
   const lines = [
     ...(input.sizes ? sizeLines(input.sizes) : []),
-    ...timingLines(input.timings),
-    ...testLines(input.tests),
+    ...timingLines(timed),
+    ...(input.tests ? testLines(input.tests) : []),
   ];
   return {
     worse: [
       ...lines.filter((line) => line.worse).map((line) => line.text),
-      ...input.missing.map((what) => `Not measured: ${what}`),
+      ...[...input.missing, ...untimed.map(({ what }) => what)].map(
+        (what) => `Not measured: ${what}`,
+      ),
     ],
     fine: lines.filter((line) => !line.worse).map((line) => line.text),
   };

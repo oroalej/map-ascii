@@ -51,16 +51,26 @@ export async function revisionExport(root: string, revision: string): Promise<st
   const temporary = await mkdtemp(join(cache, 'build-'));
   const checkout = join(temporary, 'checkout');
   try {
+    // A run that was stopped halfway leaves its worktree registered.
+    run('git', ['worktree', 'prune'], root);
     run('git', ['worktree', 'add', '--detach', checkout, commit], root);
     pnpm(['install', '--frozen-lockfile', '--prefer-offline'], checkout);
     const built = currentExport(checkout);
     // Copied under another name first: a stopped run must not leave half an export behind.
     const partial = join(temporary, 'out');
     await cp(built, partial, { recursive: true });
-    await rename(partial, kept);
+    try {
+      await rename(partial, kept);
+    } catch (error) {
+      // Another session built the same commit meanwhile.
+      if (!existsSync(kept)) throw error;
+    }
     return kept;
   } finally {
     spawnSync('git', ['worktree', 'remove', '--force', checkout], { cwd: root, stdio: 'ignore' });
-    await rm(temporary, { recursive: true, force: true });
+    // Windows can hold on to a file for a moment; a leftover folder is no reason to fail.
+    await rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(
+      (error: unknown) => console.warn(`Could not remove ${temporary}: ${String(error)}`),
+    );
   }
 }

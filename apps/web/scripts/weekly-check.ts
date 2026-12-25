@@ -3,7 +3,8 @@
  * GitHub once a week (.github/workflows/weekly-check.yml), changes nothing, and fails only when it
  * could not run at all.
  *
- *   pnpm check:weekly [--base <revision>] [--days <count>] [--runs <count>] [--output <report.json>]
+ *   pnpm check:weekly [--base <revision>] [--days <count>] [--runs <count>]
+ *     [--previous <report.json>] [--output <report.json>]
  *
  * It builds the site of `--days` ago and today's on the same machine and measures them in turns,
  * because times from two machines don't compare. There is no graphics card, so the times are only
@@ -13,6 +14,7 @@
 import { chromium, type Browser } from '@playwright/test';
 import { loadCityPacks } from '@atlas/content';
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -26,12 +28,13 @@ import { exportSizes } from './export-sizes';
 import { openSpot } from './map-spots';
 import { currentExport, revisionExport } from './revision-export';
 import { serveExport } from './serve-export';
+import { timeFrames } from './time-frames';
 import { daysBack, weeklyReport, type Timing, type WeeklyInput } from './weekly-report';
 
 const DAY_MS = 86_400_000;
 /** Seconds the map runs before its frames are counted, and seconds they are counted for. */
 const WARM_UP = 5;
-const COUNTED = 10;
+const COUNTED = 15;
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const { values } = parseArgs({
@@ -40,9 +43,14 @@ const { values } = parseArgs({
     base: { type: 'string' },
     days: { type: 'string' },
     runs: { type: 'string', default: '4' },
+    /** The report of the week before, for its flaky tests. */
+    previous: { type: 'string' },
     output: { type: 'string', default: 'test-results/weekly-check.json' },
   },
 });
+/** pnpm runs this in the web app's folder, not where it was called. */
+const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? root, path);
+const previous = values.previous && fromCaller(values.previous);
 const now = new Date();
 const days = Number(values.days ?? daysBack(now));
 const runs = Number(values.runs);
@@ -66,18 +74,7 @@ const base = values.base
   : git(root, 'rev-list', '-1', '--first-parent', `--before=${before}`, 'HEAD');
 if (!base) throw new Error(`No commit from before ${before}: is this a shallow clone?`);
 
-const input: WeeklyInput = {
-  timings: [],
-  missing: [],
-  tests: {
-    after: await readCiHealth(repo, new Date(now.getTime() - 7 * DAY_MS), now),
-    before: await readCiHealth(
-      repo,
-      new Date(now.getTime() - 14 * DAY_MS),
-      new Date(now.getTime() - 7 * DAY_MS),
-    ),
-  },
-};
+const input: WeeklyInput = { timings: [], missing: [] };
 
 /** Measure a part; what goes wrong in it must not hide the others. */
 async function part(what: string, measure: () => void | Promise<void>) {
@@ -89,8 +86,18 @@ async function part(what: string, measure: () => void | Promise<void>) {
   }
 }
 
+await part('flaky tests', async () => {
+  const after = await readCiHealth(repo, new Date(now.getTime() - 7 * DAY_MS), now);
+  input.tests = { after };
+  // The last report has the week before: GitHub allows too few requests to read both.
+  if (previous && existsSync(previous)) {
+    const last = JSON.parse(await readFile(previous, 'utf8')) as { input?: WeeklyInput };
+    if (last.input?.tests) input.tests.before = last.input.tests.after;
+  }
+});
+
 /** How long the traffic and the people take to move, on real streets. */
-async function simulation(): Promise<Timing> {
+async function simulation(): Promise<Timing[]> {
   const temporary = await mkdtemp(join(tmpdir(), 'atlas-weekly-'));
   try {
     const output = join(temporary, 'world.json');
@@ -105,17 +112,19 @@ async function simulation(): Promise<Timing> {
       { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] },
     );
     if (result.status !== 0) throw new Error('perf:world failed');
-    type Run = { stages: { step: { median: number } } };
+    type Run = { stages: Record<'step' | 'syncFrame', { median: number | null }> };
     const report = JSON.parse(await readFile(output, 'utf8')) as {
       oldRuns: Run[];
       currentRuns: Run[];
     };
-    const steps = (all: Run[]) => all.map((run) => run.stages.step.median);
-    return {
-      what: 'Moving the traffic and the people',
-      before: steps(report.oldRuns),
-      after: steps(report.currentRuns),
+    const timing = (what: string, stage: keyof Run['stages']): Timing => {
+      const medians = (all: Run[]) => all.flatMap((run) => run.stages[stage].median ?? []);
+      return { what, before: medians(report.oldRuns), after: medians(report.currentRuns) };
     };
+    return [
+      timing('Moving the traffic and the people', 'step'),
+      timing('Bringing in new streets while the map is dragged', 'syncFrame'),
+    ];
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
@@ -150,20 +159,7 @@ async function browserTimes(browser: Browser, origins: readonly [string, string]
             );
             if (ready !== undefined) opening[arm].push(ready);
             await page.waitForTimeout(WARM_UP * 1000);
-            let frames = 0;
-            for (let second = 0; second < COUNTED; second++) {
-              await page.waitForTimeout(1000);
-              // The debug panel's count of the last second.
-              frames += await page.evaluate(() =>
-                Number(
-                  /fps\s+(\d+)/.exec(
-                    document.querySelector('[class*="stats"]')?.textContent ?? '',
-                  )?.[1] ?? 0,
-                ),
-              );
-            }
-            if (!frames) throw new Error(`${spot.id}: the map drew nothing`);
-            drawing[arm].push((COUNTED * 1000) / frames);
+            drawing[arm].push(await page.evaluate(timeFrames, COUNTED * 1000));
           } finally {
             await page.close();
           }
@@ -181,7 +177,10 @@ if (base !== head)
     });
     await withHeavySlot(
       async () => {
-        await part('traffic and people', async () => void input.timings.push(await simulation()));
+        await part(
+          'traffic and people',
+          async () => void input.timings.push(...(await simulation())),
+        );
         await part('drawing', async () => {
           const servers: Awaited<ReturnType<typeof serveExport>>[] = [];
           const browser = await chromium.launch();
@@ -204,7 +203,7 @@ if (base !== head)
 const { worse, fine } = weeklyReport(input);
 const since = git(root, 'log', '-1', '--date=short', '--format=%cd (%h)', base);
 const title = `${worse.length ? `${worse.length} worse` : 'Nothing got worse'} since ${since}`;
-const output = resolve(process.env.INIT_CWD ?? root, values.output);
+const output = fromCaller(values.output);
 await mkdir(dirname(output), { recursive: true });
 await writeFile(
   output,

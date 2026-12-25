@@ -57,6 +57,10 @@ export function failedTests(annotations: readonly Annotation[]): string[] {
   ];
 }
 
+const jobKey = (job: CiJob) => `${job.sha} ${job.name}`;
+const passedJobs = (jobs: readonly CiJob[]) =>
+  new Set(jobs.filter((job) => job.conclusion === 'success').map(jobKey));
+
 export function ciHealth(
   runs: number,
   jobs: readonly CiJob[],
@@ -64,16 +68,14 @@ export function ciHealth(
 ): CiHealth {
   const times = new Map<string, number>();
   const count = (test: string) => times.set(test, (times.get(test) ?? 0) + 1);
-  const passed = new Set(
-    jobs.filter((job) => job.conclusion === 'success').map((job) => `${job.sha} ${job.name}`),
-  );
+  const passed = passedJobs(jobs);
   let slowShards = 0;
   for (const job of jobs) {
     const said = annotations.get(job.id) ?? [];
     for (const { title, message } of said)
       if (title.includes(PLAYWRIGHT_SUMMARY)) summaryTests(message, 'flaky').forEach(count);
     if (job.conclusion !== 'failure') continue;
-    if (passed.has(`${job.sha} ${job.name}`)) failedTests(said).forEach(count);
+    if (passed.has(jobKey(job))) failedTests(said).forEach(count);
     if (job.failedSteps.length === 1 && job.failedSteps[0] === SHARD_STEP) slowShards++;
   }
   const flaky = [...times]
@@ -84,8 +86,15 @@ export function ciHealth(
 
 const exec = promisify(execFile);
 async function api<T>(path: string): Promise<T> {
-  const { stdout } = await exec('gh', ['api', path], { maxBuffer: 64 * 1024 * 1024 });
-  return JSON.parse(stdout) as T;
+  for (let attempt = 1; ; attempt++)
+    try {
+      const { stdout } = await exec('gh', ['api', path], { maxBuffer: 64 * 1024 * 1024 });
+      return JSON.parse(stdout) as T;
+    } catch (error) {
+      // GitHub hiccups now and then, and slows down whoever asks a lot.
+      if (attempt === 4) throw error;
+      await new Promise((done) => setTimeout(done, attempt * 10_000));
+    }
 }
 
 /** Every page of a list; `gh api --paginate` can stop early. */
@@ -110,7 +119,7 @@ async function each<T>(items: readonly T[], work: (item: T) => Promise<void>, at
   );
 }
 
-type Run = { id: number; head_sha: string; conclusion: string | null };
+type Run = { id: number; event: string; conclusion: string | null; run_attempt: number };
 type Job = {
   id: number;
   name: string;
@@ -128,33 +137,43 @@ type RawAnnotation = {
 /** What CI (ci.yml) went through between two times. Needs `gh`, signed in or with GH_TOKEN. */
 export async function readCiHealth(repo: string, from: Date, to: Date): Promise<CiHealth> {
   const when = `${from.toISOString().slice(0, 19)}Z..${to.toISOString().slice(0, 19)}Z`;
-  const runs = await pages(
+  const all = await pages(
     `repos/${repo}/actions/workflows/ci.yml/runs?status=completed&created=${when}`,
     (page: { workflow_runs: Run[] }) => page.workflow_runs,
   );
+  // GitHub allows 1,000 requests an hour, so skip what can't tell anything: runs that a newer push
+  // replaced, and those of main that passed at once, which have no browser tests.
+  const runs = all.filter((run) => run.conclusion !== 'cancelled');
   const jobs: CiJob[] = [];
-  await each(runs, async (run) => {
-    // Every attempt: a re-run that passes hides the failure before it.
-    const all = await pages(
-      `repos/${repo}/actions/runs/${run.id}/jobs?filter=all`,
-      (page: { jobs: Job[] }) => page.jobs,
-    );
-    for (const { id, name, head_sha, conclusion, steps } of all)
-      jobs.push({
-        id,
-        name,
-        sha: head_sha,
-        conclusion,
-        failedSteps: (steps ?? [])
-          .filter((step) => step.conclusion === 'failure')
-          .map((step) => step.name),
-      });
-  });
+  await each(
+    runs.filter(
+      (run) => !(run.event === 'push' && run.conclusion === 'success' && run.run_attempt === 1),
+    ),
+    async (run) => {
+      // Every attempt: a re-run that passes hides the failure before it.
+      const attempts = await pages(
+        `repos/${repo}/actions/runs/${run.id}/jobs?filter=all`,
+        (page: { jobs: Job[] }) => page.jobs,
+      );
+      for (const { id, name, head_sha, conclusion, steps } of attempts)
+        jobs.push({
+          id,
+          name,
+          sha: head_sha,
+          conclusion,
+          failedSteps: (steps ?? [])
+            .filter((step) => step.conclusion === 'failure')
+            .map((step) => step.name),
+        });
+    },
+  );
   const annotations = new Map<number, Annotation[]>();
-  // A passed browser job can still list a test that needed its second try.
-  const telling = jobs.filter(
-    (job) =>
-      job.conclusion === 'failure' || (job.conclusion === 'success' && job.name.startsWith('e2e')),
+  const passed = passedJobs(jobs);
+  const telling = jobs.filter((job) =>
+    job.conclusion === 'failure'
+      ? passed.has(jobKey(job))
+      : // A passed browser job can still list a test that needed its second try.
+        job.conclusion === 'success' && job.name.startsWith('e2e'),
   );
   await each(telling, async (job) => {
     const said = await api<RawAnnotation[]>(`repos/${repo}/check-runs/${job.id}/annotations`);

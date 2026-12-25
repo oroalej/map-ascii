@@ -49,23 +49,37 @@ describe('weeklyReport', () => {
     expect(report({ timings }).worse).toHaveLength(worse ? 1 : 0);
   });
 
-  it('counts a flaky test as worse when it fails more often than the week before', () => {
-    const week = (runs: number, times: number): CiHealth => ({
-      runs,
-      flaky: times ? [{ test: 'sound', times }] : [],
-      slowShards: 0,
-    });
-    const worse = (before: CiHealth, after: CiHealth) => report({ tests: { before, after } }).worse;
-    expect(worse(week(100, 0), week(100, 1))).toHaveLength(1);
-    expect(worse(week(100, 2), week(100, 2))).toEqual([]);
-    expect(worse(week(100, 2), week(300, 3))).toEqual([]);
-    expect(worse(week(0, 0), week(300, 3))).toHaveLength(1);
+  it('says so when a measurement is gone from one version', () => {
+    const timings = [{ what: 'Opening the map', before: [1050], after: [] }];
+    expect(report({ timings })).toEqual({ worse: ['Not measured: Opening the map'], fine: [] });
   });
 
-  it('reports more browser jobs over their time limit, and what was not measured', () => {
-    const tests = { before: quiet, after: { ...quiet, slowShards: 2 } };
-    expect(report({ tests, missing: ['drawing: no browser'] }).worse).toEqual([
-      'Browser test jobs over their time limit: 2 this week, 0 the week before',
+  it.each([
+    ['a new one', [100, 0], [100, 1], true],
+    ['as often as before', [100, 2], [100, 2], false],
+    ['more only because the week was busier', [40, 1], [340, 8], false],
+    ['more than the busier week explains', [100, 1], [200, 5], true],
+    ['nothing to compare with', [0, 0], [300, 3], false],
+  ])('flaky tests and slow browser jobs: %s', (_, before, after, worse) => {
+    const week = ([runs, times]: number[]): CiHealth => ({
+      runs: runs!,
+      flaky: times ? [{ test: 'sound', times }] : [],
+      slowShards: times!,
+    });
+    const tests = { before: week(before), after: week(after) };
+    expect(report({ tests }).worse).toHaveLength(worse ? 2 : 0);
+  });
+
+  it('lists the tests of a first week without calling them worse', () => {
+    const after = { runs: 9, flaky: [{ test: 'sound', times: 1 }], slowShards: 0 };
+    expect(report({ tests: { after } })).toEqual({
+      worse: [],
+      fine: ['Flaky test sound: 1 of 9 CI runs this week, nothing to compare with yet'],
+    });
+  });
+
+  it('reports what was not measured', () => {
+    expect(report({ missing: ['drawing: no browser'] }).worse).toEqual([
       'Not measured: drawing: no browser',
     ]);
   });

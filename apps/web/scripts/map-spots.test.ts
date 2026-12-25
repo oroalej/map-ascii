@@ -9,16 +9,18 @@ it('picks names in their own order, and rejects unknown ones', () => {
   expect(() => pick('look', LOOK_NAMES, 'day,fog')).toThrow('Unknown look: fog');
 });
 
-it('keeps apart pictures of another place, look or size', () => {
+it('keeps apart pictures of another place, look, size or browser', () => {
   const city = { slug: 'test' } as City;
   const spot: Spot = { id: 'a', shows: 'A place', camera: { lat: 1, lng: 2, zoom: 18 } };
   const moved: Spot = { ...spot, camera: { ...spot.camera, zoom: 19 } };
+  const of = { city, spot, look: 'day', scale: 1 } as const;
   const keys = [
-    pictureKey(city, spot, 'day', 1),
-    pictureKey(city, spot, 'night', 1),
-    pictureKey(city, spot, 'day', 2),
-    pictureKey(city, moved, 'day', 1),
+    pictureKey(of, '140'),
+    pictureKey({ ...of, look: 'night' }, '140'),
+    pictureKey({ ...of, scale: 2 }, '140'),
+    pictureKey({ ...of, spot: moved }, '140'),
+    pictureKey(of, '141'),
   ];
-  expect(new Set(keys).size).toBe(4);
-  expect(pictureKey(city, { ...spot, shows: 'Other words' }, 'day', 1)).toBe(keys[0]);
+  expect(new Set(keys).size).toBe(5);
+  expect(pictureKey({ ...of, spot: { ...spot, shows: 'Other words' } }, '140')).toBe(keys[0]);
 });
