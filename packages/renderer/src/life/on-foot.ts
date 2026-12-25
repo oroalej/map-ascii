@@ -3,6 +3,7 @@
  * comes to a vendor (life/buyers.ts), or out with the garbage (life/outings.ts). `FreeGround` finds
  * them the way; here they follow it, round whoever is in it.
  */
+import { dist } from '../math';
 import { steerGatherer, turnToward } from './gatherer-motion';
 import { bodiesOverlap, type Body, type Point } from './occupancy';
 import { SHIRT_PAINTS, UMBRELLA_PAINTS } from './people';
@@ -59,7 +60,6 @@ export type Walk = {
 };
 export const walkAlong = (path: Point[]) => ({ path, next: 1, least: Infinity });
 
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const scaled = ({ x, y }: Point, by: number): Point => ({ x: x * by, y: y * by });
 
 /** Whether there is room for someone at a place, beside whatever is `taken`: for `FreeGround`. */

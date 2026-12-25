@@ -9,6 +9,7 @@ import type { EmojiMood } from '@atlas/shared';
 import type { Switched } from '../drawings/homes';
 import type { LngLatBounds } from '../life/procession';
 import { sample } from '../life/random';
+import { between } from '../math';
 import type { Touch } from './touches';
 
 type LngLat = readonly [number, number];
@@ -24,8 +25,6 @@ export const LIGHTS_OUT = {
   /** Those in the street: so often, s, one of them at a lamp with at least so many insects, so near to it, m. */
   street: { every: [6, 11], strength: 0.3, reach: 9 },
 } as const;
-
-const between = ([from, to]: readonly [number, number], t: number) => from + (to - from) * t;
 
 export type LightsOutScene = {
   /** Real s. */

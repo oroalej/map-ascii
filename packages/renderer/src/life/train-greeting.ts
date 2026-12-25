@@ -4,6 +4,7 @@
  * with it, and go home. Now and then only, by day, at a place or two of those in view.
  */
 import { tileToLngLat, type RuntimeWaving } from '@atlas/shared';
+import { between, dist } from '../math';
 import { viewRect, type LifeViewContext } from './births';
 import { homely } from './errands';
 import { nearestOnSegment } from './folklore-geometry';
@@ -69,10 +70,6 @@ const SALT = 0x77617665;
 const SHIRTS = [
   ...[Paint.red, Paint.yellow, Paint.orange, Paint.pink, Paint.sky, Paint.white],
 ] as const;
-
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const spread = ([least, most]: readonly [number, number], share: number) =>
-  least + (most - least) * share;
 
 /** What they need of the world (life/simulate.ts `LifeWorld`). */
 export type GreetingWorld = {
@@ -239,12 +236,12 @@ export class TrainGreeting {
     const name = `${seed}/${Math.round(track.x)}/${Math.round(track.y)}`,
       here = hashString(name) >>> 0;
     const own = (i: number, tag: number) => sample(here, i, tag);
-    const wanted = Math.round(spread(WAVING.people, own(0, 3)));
+    const wanted = Math.round(between(WAVING.people, own(0, 3)));
     const people: Waver[] = [];
     for (let i = 0; i < WAVING.people[1] + 4 && people.length < wanted; i++) {
       // One in the middle, then to either side by turns.
       const along = ((i % 2 ? 1 : -1) * Math.ceil(i / 2) + 0.5 * (own(i, 4) - 0.5)) * WAVING.beside,
-        out = side * spread(WAVING.stands, own(i, 5));
+        out = side * between(WAVING.stands, own(i, 5));
       const to = { x: track.x + hx * along - hy * out, y: track.y + hy * along + hx * out };
       // With room to turn round, which there isn't right by a wall.
       const roomy = [-WAVING.turns, WAVING.turns].every((x) =>
@@ -253,7 +250,7 @@ export class TrainGreeting {
       if (!roomy || nearTracks(life, to, WAVING.clear)) continue;
       const door = doors[Math.floor((people.length * Math.min(3, doors.length)) / wanted)]!;
       const child = own(i, 6) < WAVING.children;
-      const pace = spread(WAVING.hurry, own(i, 7)) + (child ? WAVING.child : 0);
+      const pace = between(WAVING.hurry, own(i, 7)) + (child ? WAVING.child : 0);
       // Whoever would only see the end of it stays in.
       const spare = left - (door.way + Math.abs(along)) / pace;
       if (spare < 0) continue;
@@ -266,18 +263,18 @@ export class TrainGreeting {
       people.push({
         ...{ eye, looks, seed: person },
         wait: Math.min(WAVING.within * own(i, 9), Math.max(0, spare - WAVING.early)),
-        from: spread(WAVING.waves, (((i + here) % wanted) + own(i, 11)) / wanted),
-        until: spread(WAVING.until, own(i, 10)),
-        patience: spread(WAVING.patience, own(i, 12)),
+        from: between(WAVING.waves, (((i + here) % wanted) + own(i, 11)) / wanted),
+        until: between(WAVING.until, own(i, 10)),
+        patience: between(WAVING.patience, own(i, 12)),
         waved: 0,
         go: () =>
           outings.send({
             ...{ life, seed: person, from: door },
-            ...{ pace: spread(WAVING.home, own(i, 13)), who: 'neighbor' },
+            ...{ pace: between(WAVING.home, own(i, 13)), who: 'neighbor' },
             looks,
             stops: [
               ...[stop, { ...stop, pose: 'wave' } as const],
-              { ...stop, stay: spread(WAVING.after, own(i, 14)) },
+              { ...stop, stay: between(WAVING.after, own(i, 14)) },
             ],
           }),
       });
