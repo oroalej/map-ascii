@@ -45,7 +45,14 @@ const find = (over: Partial<DrawingFrame> = {}, of = programs) =>
     gl as unknown as GL,
     of,
     targets as unknown as CellTargets,
-    { slots: [40, 30], ground: 'ground', marks: 'marks', tilt, ...over } as DrawingFrame,
+    {
+      slots: [40, 30],
+      ground: 'ground',
+      marks: 'marks',
+      tilt,
+      lighting: {},
+      ...over,
+    } as DrawingFrame,
     [],
   );
 beforeEach(() => {

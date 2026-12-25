@@ -221,6 +221,8 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' | 'weighs' }
     /** The tarp of a billboard (billboards/) flaps, tears off in a storm, and comes down. */
     | { kind: 'billboard'; did: 'flaps' | 'tears' | 'lands' }
+    /** What stands on a map that leans (raised/) was clicked: a gate or a wall, or a thing under a roof on columns. */
+    | { kind: 'stands'; of: 'court' | 'pumps' | 'roof' | 'gate' | 'wall' | 'fence' | 'hedge' }
     /** Something in a burning house breaks: a beam, or a window (fire/sight.ts). */
     | { kind: 'fire'; did: 'cracks' | 'bursts' }
     /** A wave slaps against a wall or a fence (storm/swells.ts), more or less hard, 0-1. */
