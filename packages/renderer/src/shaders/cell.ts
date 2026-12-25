@@ -17,11 +17,10 @@ import {
   PavingVariant,
   pavingOverrideDepth,
 } from '../classes';
-import { ROOF_HALF, RoofBit } from '../glyphs/roofs';
+import { ROOF_HALF, ROOF_REACH, RoofBit } from '../glyphs/roofs';
 import { CROWN_MASS, ROAD_AREA_ZOOM } from '../glyphs/select';
 import { cellHashGlsl } from './hash';
 import { vegetationGlsl } from './vegetation';
-import { ROOF_REACH } from '../raster/roofs';
 import { BED_RISE_M, BROOK_GRAVEL, RiverPart } from '../life/river-look';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 

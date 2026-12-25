@@ -451,20 +451,21 @@ import {
   type RailCraft,
   type ResolvedTraffic,
 } from './vehicles';
-import { PROCESSION, ProcessionScene, type LngLatBounds } from './procession';
+import { PROCESSION, type LngLatBounds } from './procession';
+import { ProcessionScene } from './procession-scene';
 import { hashString, random } from './random';
 import { hazard, headlightsOn, visibleLamps, type VehicleLamps } from './lamps';
 import { SPRAY, VehicleEffectTracker, vehicleEffects } from './vehicle-effects';
 import {
   PuffStore,
   PuffSelector,
-  EMPTY_PUFFS,
   PUFF,
   PUFF_STRIDE,
   sample as hashSample,
   exhaustKind,
   spawnPuff,
 } from './exhaust';
+import { EMPTY_PUFFS } from './agent-frame';
 import { STAMP_MIN_CELLS } from './vehicles';
 import {
   collectSeasonAnchors,

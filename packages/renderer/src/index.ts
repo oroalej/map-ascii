@@ -97,16 +97,8 @@ import {
   type ShaderTiming,
   type ThemeResources,
 } from './gpu-context';
-import {
-  bloomCompositePass,
-  bloomExtractPass,
-  bloomPrograms,
-  bloomStrength,
-  createBloomTarget,
-  releaseBloom,
-  sparkViewport,
-  type BloomTarget,
-} from './bloom';
+import type { BloomTarget } from './bloom';
+import { late } from './late-loader';
 import { startFlight, stepFlight, type Flight } from './flight';
 import { FOLLOW, followable, POKE, Ride, type FollowState } from './follow';
 import {
@@ -3371,7 +3363,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     }
   };
   const endBloom = () => {
-    if (bloomTarget && !gl.isContextLost()) releaseBloom(gl, bloomTarget);
+    if (bloomTarget && !gl.isContextLost()) late()!.releaseBloom(gl, bloomTarget);
     bloomTarget = undefined;
   };
   /** The surfaces' module (surfaces.ts), fetched after the first full frame; the map draws without. */
@@ -3665,22 +3657,24 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     lighting: FrameLighting,
     time: number,
   ) => {
+    const bloom = late();
     const strength =
-      knobs.bloom && theme === themes.dark
-        ? bloomStrength(daylight, lampShow(), rain, !!season?.fireworks)
+      bloom && knobs.bloom && theme === themes.dark
+        ? bloom.bloomStrength(daylight, lampShow(), rain, !!season?.fireworks)
         : 0;
-    if (strength <= 0 || !programs) {
+    if (!bloom || strength <= 0 || !programs) {
       endBloom();
       return undefined;
     }
-    const linked = bloomPrograms(gl, programs);
+    const linked = bloom.bloomPrograms(gl, programs);
     if (!linked) return undefined;
     if (bloomTarget?.cols !== frameTargets.cols || bloomTarget.rows !== frameTargets.rows) {
       endBloom();
-      bloomTarget = createBloomTarget(gl, frameTargets.cols, frameTargets.rows);
+      bloomTarget = bloom.createBloomTarget(gl, frameTargets.cols, frameTargets.rows);
     }
-    bloomExtractPass(gl, programs, linked, bloomTarget, frameTargets.lightTex, lighting, time);
-    return { programs: linked, target: bloomTarget, strength };
+    const { lightTex } = frameTargets;
+    bloom.bloomExtractPass(gl, programs, linked, bloomTarget, lightTex, lighting, time);
+    return { bloom, programs: linked, target: bloomTarget, strength };
   };
   const drawGlyphPass = (input: GlyphPassInput, snapshot?: WebGLFramebuffer) =>
     glyphPass(
@@ -4388,13 +4382,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               requestedFireworks,
               glow && {
                 framebuffer: glow.target.lit.framebuffer,
-                viewport: sparkViewport(glow.target, whole, grid),
+                viewport: glow.bloom.sparkViewport(glow.target, whole, grid),
                 rows: glow.target.rows,
               },
             );
             requestedFireworks = undefined;
             if (glow)
-              bloomCompositePass(
+              glow.bloom.bloomCompositePass(
                 gl,
                 programs,
                 glow.programs,
