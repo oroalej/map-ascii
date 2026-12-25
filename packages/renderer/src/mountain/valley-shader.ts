@@ -95,7 +95,8 @@ float flowing(vec2 at, vec2 way) {
     float round = floor(turn + 0.5 * float(i)), phase = fract(turn + 0.5 * float(i));
     float weight = 1.0 - abs(2.0 * phase - 1.0);
     vec2 from = at - way * speed * ${float(LIES.lasts)} * (phase - 0.5) + vec2(1733.0 * float(i) + 613.0 * round, 911.0 * round);
-    float n = mix(streak(from, way, size, 21u), streak(from, way, 2 * size, 21u), finer) - 0.5;
+    float n = streak(from, way, size, 21u) - 0.5;
+    if (finer > 0.0) n = mix(n, streak(from, way, 2 * size, 21u) - 0.5, finer);
     sum += n * weight;
     spread += weight * weight;
   }
@@ -131,17 +132,21 @@ void main() {
   bool lined = open >= 2;
   vec2 at = (mid - u_corner) * u_metersPerPx;
   uint hash = cellHash(site());
-  float die = dieOf(hash, 0u), other = dieOf(hash, 8u);
+  float other = dieOf(hash, 8u);
+  // Close up one sees the ground through it, and more of it where that has more to tell.
+  if (other < u_close * (open == 3 ? 0.62 : 0.4)) discard;
   vec4 valley = textureLod(u_valleys, at / u_span, 0.0) * 255.0;
   float low = 1.0 - smoothstep(${LIES.plain.map(float).join(', ')}, textureLod(u_relief, at / u_span, 0.0).r * u_top);
   float thick = 0.0;
   vec2 way = vec2(1.0, 0.0);
-  if (u_amount > 0.0 && valley.x > ${float(128 - Math.floor(FIELD.past / FIELD.edge))}) {
+  float behind = u_front - valley.y * ${float(FIELD.run)};
+  // Not so far ahead of its front, which is most of a valley for half the night.
+  if (u_amount > 0.0 && behind > ${float(-LIES.front - 100)} && valley.x > ${float(128 - Math.floor(FIELD.past / FIELD.edge))}) {
     way = normalize(valley.zw - 127.9);
     float fray = skyNoise(at, ${cells(300)}, 24u) - 0.5;
     float n = flowing(at, way) - 0.5;
     float inside = (valley.x - 128.0) * ${float(FIELD.edge)} + mix(${LIES.wide.map(float).join(', ')}, u_amount) + ${float(LIES.frayed)} * fray;
-    float come = (u_front - valley.y * ${float(FIELD.run)}) / ${float(LIES.front)} + 0.9 * fray + 1.2 * n;
+    float come = behind / ${float(LIES.front)} + 0.9 * fray + 1.2 * n;
     // The thickest of it comes to the sides, and all but its thinnest to the middle.
     float bed = clamp(inside / ${float(LIES.deep)}, 0.0, 1.0);
     thick = mix(-0.55, 0.5, bed * (2.0 - bed)) + 2.3 * n;
@@ -153,12 +158,13 @@ void main() {
     thick -= 0.55 * (1.0 - u_amount) + 0.12 * u_close + 0.9 * low;
   }
   bool plain = false;
-  if (u_pool * u_afar * low > 0.0) {
+  // Roofs and streets stay out of that.
+  if (open < 2 && u_pool * u_afar * low > 0.0) {
     vec2 lying = (at - u_creep) * vec2(1.0, 2.0);
     float banks = mix(skyNoise(lying, ${cells(LIES.banks[0])}, 25u), skyNoise(lying, ${cells(LIES.banks[1])}, 26u), 0.4);
-    // Thinner over a town, whose roofs and streets stay out of it.
+    // Thinner over a town.
     float pool = (banks - 1.0 + low - (open == 1 ? 0.0 : 0.09) - mix(0.75, 0.24, u_pool * u_afar)) / 0.36;
-    if (pool > thick && open < 2) { thick = pool; plain = true; }
+    if (pool > thick) { thick = pool; plain = true; }
   }
   if (thick <= 0.0) discard;
   float lit = u_shade > 0.0 ? 1.0 - clamp(overAt(at) / ${float(SHADOW.sun)} + 0.5, 0.0, 1.0) : 1.0;
@@ -180,9 +186,7 @@ void main() {
   thick += 0.3 * (luck - 0.5);
   // Where it is thin whole strokes of it are missing.
   if (!plain && luck > 0.3 + 1.1 * thick) discard;
-  // Close up one sees the ground through it, and more of it where that has more to tell.
-  if (thick <= 0.0 || other < u_close * (open == 3 ? 0.62 : 0.4)) discard;
-  if (lined && thick < 0.8) discard;
+  if (thick <= 0.0 || (lined && thick < 0.8)) discard;
   thick = min(thick, 1.1);
   int glyph = plain
     ? (thick < 0.2 ? '.' : thick < 0.5 ? '-' : thick < 0.9 ? '~' : '=')

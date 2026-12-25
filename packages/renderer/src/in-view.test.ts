@@ -709,13 +709,13 @@ it('sees the clouds on the mountain from near and far, while there are any in vi
   }
 });
 
-it("sees the mountain's shadow, and the fog down its valleys as mist, from near and far", () => {
+it("sees the mountain's shadow, and the fog down its valleys, from near and far", () => {
   for (const zoom of [15, 19]) {
     expect(seen(frame('park', { mountainShade: true }, [], zoom))).toContain('mountain-shade');
-    expect(seen(frame('park', { valleyFog: true }, [], zoom))).toContain('mist');
+    expect(seen(frame('park', { valleyFog: true }, [], zoom))).toContain('valley-fog');
     const none = seen(frame('park', { mountainShade: false, valleyFog: false }, [], zoom));
     expect(none).not.toContain('mountain-shade');
-    expect(none).not.toContain('mist');
+    expect(none).not.toContain('valley-fog');
   }
 });
 

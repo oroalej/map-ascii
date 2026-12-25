@@ -100,6 +100,7 @@ export type Seen =
   | 'corn'
   | 'sugarcane'
   | 'mist'
+  | 'valley-fog'
   | 'clouds'
   | 'mountain-clouds'
   | 'mountain-shade'
@@ -785,7 +786,8 @@ export function lookAround(frame: LookFrame): InView {
   if (cloudsShow(frame)) seen.add('clouds');
   if (frame.mountainClouds) seen.add('mountain-clouds');
   if (frame.mountainShade) seen.add('mountain-shade');
-  if (frame.valleyFog || mistShows(frame)) seen.add('mist');
+  if (frame.valleyFog) seen.add('valley-fog');
+  if (mistShows(frame)) seen.add('mist');
   const { species, year } = frame;
   // A past year's trees are in tiles that show from farther than each tree does.
   const flowering =
@@ -834,7 +836,7 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
-  'potholes', 'branches', 'construction', 'enforcers', 'stalls', 'tarps', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist',
+  'potholes', 'branches', 'construction', 'enforcers', 'stalls', 'tarps', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist', 'valley-fog',
   'clouds', 'mountain-clouds', 'mountain-shade', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'treads', 'termites',

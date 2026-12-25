@@ -6,6 +6,7 @@
  */
 import { reliefAt, type Heights, type Relief } from '@atlas/shared';
 import { ramp } from '../life/sky';
+import type { LngLatBounds } from '../life/procession';
 import type { Sun } from '../life/sun';
 
 export const SHADOW = {
@@ -87,8 +88,6 @@ export class MountainShadow {
   readonly over: Uint8Array;
   /** Changes with `over`. */
   version = 0;
-  /** Whether any of the land is in it, or so nearly that its ragged edge is. */
-  falls = false;
 
   constructor(private relief: Relief) {
     this.over = new Uint8Array(relief.cols * relief.rows);
@@ -114,17 +113,33 @@ export class MountainShadow {
     }) as [Float32Array, Float32Array];
     for (const degree of this.known.keys())
       if (this.known.size > SHADOW.kept) this.known.delete(degree);
-    let changed = false,
-      most = 0;
+    let changed = false;
     for (let i = 0; i < this.over.length; i++) {
       const by = (a[i]! + (b[i]! - a[i]!) * t - altitude) / SHADOW.span;
       const next = Math.round(128 + 127 * Math.max(-1, Math.min(1, by)));
       changed ||= next !== this.over[i];
       this.over[i] = next;
-      if (next > most) most = next;
     }
-    this.falls = ((most - 128) / 127) * SHADOW.span > -SHADOW.near;
     if (changed) this.version++;
+  }
+
+  /** Whether any of the land in a view is in it, or so nearly that its ragged edge is: most of a morning only gorges are. */
+  fallsIn([west, south, east, north]: LngLatBounds): boolean {
+    if (this.strength <= 0) return false;
+    const { bounds, cols, rows } = this.relief;
+    const [perLng, perLat] = [cols / (bounds[2] - bounds[0]), rows / (bounds[3] - bounds[1])];
+    // Between the cells' middles it is read smoothly, so one more on every side counts, and past the relief its last.
+    const cell = (at: number, count: number) => Math.max(0, Math.min(count - 1, Math.floor(at)));
+    const [left, right] = [
+      cell((west - bounds[0]) * perLng - 1, cols),
+      cell((east - bounds[0]) * perLng + 1, cols),
+    ];
+    const lowest = cell((bounds[3] - south) * perLat + 1, rows);
+    const least = 128 - (127 * SHADOW.near) / SHADOW.span;
+    for (let row = cell((bounds[3] - north) * perLat - 1, rows); row <= lowest; row++)
+      for (let col = left; col <= right; col++)
+        if (this.over[row * cols + col]! > least) return true;
+    return false;
   }
 
   /** How far a place is in it, 0–1. */

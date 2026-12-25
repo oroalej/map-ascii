@@ -210,7 +210,7 @@ it('loads delayed selected facts before readiness, gates cues/agent tooltips, an
       useAtlasInstance.setState({ atlas });
     });
     expect(container.querySelector('[data-lazy=CueBubbles]')).toBeNull();
-    for (const one of ['mountain-clouds', 'mist']) {
+    for (const one of ['mountain-clouds', 'valley-fog']) {
       act(() => look!({ seen: [one] }));
       expect(container.querySelector('[data-lazy=CueBubbles]')).not.toBeNull();
     }

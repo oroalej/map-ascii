@@ -799,7 +799,8 @@ describe('legendEntries life', () => {
       legendEntries('dark', 15, ['park'], { life: false, inView: looking(...seen) })
         .filter((entry) => legendGroup(entry) === 'Simulated')
         .map(({ id }) => id);
-    expect(of('mist', 'mountain-shade')).toEqual(['info:mist', 'info:mountain-shade']);
+    expect(of('valley-fog', 'mountain-shade')).toEqual(['info:mist', 'info:mountain-shade']);
+    expect(of('mist', 'valley-fog')).toEqual(['info:mist']);
     expect(of()).toEqual([]);
   });
 

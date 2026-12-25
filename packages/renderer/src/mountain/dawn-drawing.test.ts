@@ -23,7 +23,8 @@ vi.mock('../optional-programs', () => ({
 
 const drawArrays = vi.fn(),
   blend = vi.fn(),
-  deleteTexture = vi.fn();
+  deleteTexture = vi.fn(),
+  texSubImage2D = vi.fn();
 const gl = {
   TRIANGLES: 'TRIANGLES',
   DST_COLOR: 'DST_COLOR',
@@ -34,6 +35,9 @@ const gl = {
   bindVertexArray: vi.fn(),
   activeTexture: vi.fn(),
   texParameteri: vi.fn(),
+  bindTexture: vi.fn(),
+  pixelStorei: vi.fn(),
+  texSubImage2D,
   deleteTexture,
   enable: vi.fn(),
   disable: vi.fn(),
@@ -89,8 +93,8 @@ const asked = (shader: string) =>
   [...shader.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!);
 
 describe("the mountain's shadow", () => {
-  const draw = (altitude: number, zoom = 16, shadow = shadowAt(altitude)) =>
-    drawShadow(gl, programs, targets, frame(zoom), relief, shadow);
+  const draw = (altitude: number, zoom = 16, shadow = shadowAt(altitude), falls = true) =>
+    drawShadow(gl, programs, targets, frame(zoom), relief, shadow, falls);
   it('changes only colors, and is not drawn by night or by day', () => {
     draw(3);
     expect(drawArrays).toHaveBeenCalledOnce();
@@ -107,16 +111,13 @@ describe("the mountain's shadow", () => {
     draw(16, 15);
     expect(given().u_warm).toBe(0);
   });
-  it('takes no pass once the sun is over all land, unless its light is warm', () => {
-    const low = { ...relief, heights: [0, 0, 0, 0] };
-    const over = new MountainShadow(low);
-    over.follow({ azimuth: 90, altitude: 5 }, 1);
-    draw(5, 19, over);
+  it('takes no pass where the sun is over all land in view, unless its light is warm', () => {
+    draw(5, 19, shadowAt(5), false);
     expect(drawArrays).not.toHaveBeenCalled();
-    draw(5, 15, over);
+    draw(5, 15, shadowAt(5), false);
     expect(drawArrays).toHaveBeenCalledOnce();
   });
-  it('sends the shadow again only once it has moved', () => {
+  it('sends the shadow again only once it has moved, in the texture it has', () => {
     const shadow = shadowAt(3);
     draw(3, 16, shadow);
     vi.clearAllMocks();
@@ -124,7 +125,12 @@ describe("the mountain's shadow", () => {
     expect(createTexture).not.toHaveBeenCalled();
     shadow.follow({ azimuth: 90, altitude: 3.5 }, 1);
     draw(3, 16, shadow);
-    expect(createTexture).toHaveBeenCalledOnce();
+    expect(texSubImage2D).toHaveBeenCalledOnce();
+    // Which is the fog's as well.
+    drawValleyFog(gl, programs, targets, frame(16), fog({ shadow }));
+    expect(texSubImage2D).toHaveBeenCalledOnce();
+    // Another city's takes the place of it.
+    draw(3);
     expect(deleteTexture).toHaveBeenCalledOnce();
   });
 });
@@ -160,13 +166,13 @@ describe('the fog in the valleys', () => {
 
 it('draws nothing until the programs have linked', () => {
   vi.mocked(optionalProgram).mockReturnValueOnce(undefined).mockReturnValueOnce(undefined);
-  drawShadow(gl, programs, targets, frame(16), relief, shadowAt(3));
+  drawShadow(gl, programs, targets, frame(16), relief, shadowAt(3), true);
   drawValleyFog(gl, programs, targets, frame(16), fog());
   expect(drawArrays).not.toHaveBeenCalled();
 });
 
 it.each([
-  ['shadow', mountainShadeFragment, () => drawShadow(gl, programs, targets, frame(16), relief, shadowAt(3)), 'u_over'],
+  ['shadow', mountainShadeFragment, () => drawShadow(gl, programs, targets, frame(16), relief, shadowAt(3), true), 'u_over'],
   ['fog', valleyFragment, () => drawValleyFog(gl, programs, targets, frame(16), fog()), 'u_valleys'],
 ] as const)('gives the %s all that its shader asks for, and names no character it leaves open', (_, shader, draw, one) => {
   draw();

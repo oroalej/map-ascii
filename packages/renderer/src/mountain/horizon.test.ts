@@ -64,6 +64,19 @@ describe('the shadow through a morning', () => {
     shadow.follow({ azimuth: 270, altitude: 3 }, lit);
     expect(shadow.strength).toBe(0);
   });
+  it('knows whether any of it falls in a view', () => {
+    const shadow = new MountainShadow(relief);
+    const around = ([lng, lat]: readonly [number, number]) =>
+      shadow.fallsIn([lng - 0.004, lat - 0.004, lng + 0.004, lat + 0.004]);
+    expect(around(EAST_END)).toBe(false);
+    shadow.follow({ azimuth: EAST, altitude: 8 }, lit);
+    expect([around(EAST_END), around(WEST_END)]).toEqual([true, false]);
+    expect(shadow.fallsIn([122, 13, 124, 14])).toBe(true);
+    // Past the relief it is as at its edge.
+    expect(around([123.3, 13.65])).toBe(true);
+    shadow.follow({ azimuth: EAST, altitude: 60 }, lit);
+    expect(around(EAST_END)).toBe(false);
+  });
   it('is as plain as the sky is open', () => {
     const shadow = new MountainShadow(relief);
     shadow.follow({ azimuth: EAST, altitude: 3 }, 0.4);

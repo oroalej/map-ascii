@@ -104,7 +104,9 @@ export function valleyField(relief: Relief): ValleyField | undefined {
       lng += line[2 * i]!;
       lat += line[2 * i + 1]!;
       const b: Meters = placeOf(relief, lng * VALLEY_STEP, lat * VALLEY_STEP);
-      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const [ax, ay] = a;
+      const dx = b[0] - ax,
+        dy = b[1] - ay;
       const long = Math.sqrt(dx * dx + dy * dy);
       if (long === 0) continue;
       const [ha, hb] = [half[i - 1]! * 10, half[i]! * 10];
@@ -115,15 +117,18 @@ export function valleyField(relief: Relief): ValleyField | undefined {
         row1 = Math.min(rows - 1, Math.ceil((Math.max(a[1], b[1]) + reach) / ch));
       for (let row = row0; row <= row1; row++)
         for (let col = col0; col <= col1; col++) {
-          const [px, py] = [(col + 0.5) * cw - a[0], (row + 0.5) * ch - a[1]];
+          const px = (col + 0.5) * cw - ax,
+            py = (row + 0.5) * ch - ay;
           const along = Math.max(0, Math.min(1, (px * dx + py * dy) / (long * long)));
-          const [ox, oy] = [px - along * dx, py - along * dy];
+          const ox = px - along * dx,
+            oy = py - along * dy;
           const off = Math.sqrt(ox * ox + oy * oy);
           const wideHere = ha + (hb - ha) * along;
           if (off > wideHere + FIELD.past) continue;
           const at = row * cols + col;
           inside[at] = Math.max(inside[at]!, wideHere - off);
-          const weight = 1 / (30 + off) ** 4;
+          const near = (30 + off) * (30 + off),
+            weight = 1 / (near * near);
           sums[4 * at]! += weight;
           sums[4 * at + 1]! += weight * (run + along * long);
           sums[4 * at + 2]! += (weight * dx) / long;

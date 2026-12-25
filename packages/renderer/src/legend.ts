@@ -694,7 +694,7 @@ export function legendEntries(
       color: SILT,
       colors: [SILT, SILT, SILT, FRONT, SILT],
     });
-  if (inView && has('mist'))
+  if (inView && (has('mist') || has('valley-fog')))
     simulated({
       id: 'info:mist',
       classes: [],

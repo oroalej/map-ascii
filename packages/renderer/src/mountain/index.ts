@@ -161,9 +161,14 @@ export class MountainClouds {
   fogAround = (bounds: LngLatBounds): number =>
     this.flow.amount > 0 ? this.flow.amount * this.share(bounds, WAY.middle, this.fogOn) : 0;
   /** Whether any of a view is in that shadow, and whether there is any of its fog. */
-  shades = (bounds: LngLatBounds) => this.places(bounds, 1).some((at) => this.shaded(at) > 0.3);
+  shades = (bounds: LngLatBounds) =>
+    this.shadow.fallsIn(bounds) && this.places(bounds, 1).some((at) => this.shaded(at) > 0.3);
   foggy = (bounds: LngLatBounds, camera: CameraState) =>
-    this.places(bounds, 1).some((at) => this.fogOn(at) || this.fogAfar(at, camera));
+    this.lies && this.places(bounds, 1).some((at) => this.fogOn(at) || this.fogAfar(at, camera));
+  /** Whether there is any of that fog at all. */
+  private get lies(): boolean {
+    return this.flow.amount > 0 || this.flow.pool > 0;
+  }
   /** Where the sun has come it soon dries up. */
   private fogOn = (at: LngLat) =>
     !!this.field &&
@@ -281,7 +286,7 @@ export class MountainClouds {
       turns: turnsAt(clock),
     };
     const { flow, flowing } = this;
-    if (!flowing) return;
+    if (!flowing || (flowing.amount <= 0 && !this.lies)) return;
     const eased = (part: 'amount' | 'pool' | 'burnt') =>
       toward(flow[part], flowing[part], 1 / WAY.flows);
     // It sets out from the top again, and what goes thins out where it lies.
@@ -437,9 +442,11 @@ export class MountainClouds {
   private drawDawn([gl, programs, targets, frame, now]: DrawnAt) {
     const { relief, shadow, field, flow } = this;
     if (frame.focused) return;
-    drawShadow(gl, programs, targets, frame, relief, shadow);
-    if (!field) return;
-    const near = flow.amount > 0 && nearValleys(relief, field, boundsOf(frame));
+    if (shadow.strength <= 0 && !this.lies) return;
+    const bounds = boundsOf(frame);
+    drawShadow(gl, programs, targets, frame, relief, shadow, shadow.fallsIn(bounds));
+    if (!field || !this.lies) return;
+    const near = flow.amount > 0 && nearValleys(relief, field, bounds);
     const trail = this.trail.project(frame.placement, now);
     drawValleyFog(gl, programs, targets, frame, { relief, field, flow, shadow, trail, near });
   }

@@ -26,14 +26,23 @@ const CLOSE = [6, 1.6] as const;
 /** The first sun has its color until it stands so high, degrees. */
 const GOLDEN = [7, 15] as const;
 
-/** Goes with the program, and so with the context: the shadow is told anew as the sun moves. */
-const shades = new WeakMap<ProgramInfo, { texture: WebGLTexture; of: MountainShadow; version: number }>(); // prettier-ignore
-function overTexture(gl: GL, info: ProgramInfo, { cols, rows }: Relief, shadow: MountainShadow) {
-  const known = shades.get(info);
-  if (known?.of === shadow && known.version === shadow.version) return known.texture;
+/** Goes with the context, as its programs do: one for the shadow and the fog, told anew as the sun moves. */
+const shades = new WeakMap<Programs, { texture: WebGLTexture; of: MountainShadow; version: number }>(); // prettier-ignore
+function overTexture(gl: GL, programs: Programs, { cols, rows }: Relief, shadow: MountainShadow) {
+  const { over, version } = shadow;
+  const known = shades.get(programs);
+  if (known?.of === shadow) {
+    if (known.version === version) return known.texture;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, known.texture);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RED, gl.UNSIGNED_BYTE, over);
+    known.version = version;
+    return known.texture;
+  }
   if (known) gl.deleteTexture(known.texture);
-  const texture = smoothTexture(gl, gl.R8, gl.RED, cols, rows, shadow.over);
-  shades.set(info, { texture, of: shadow, version: shadow.version });
+  const texture = smoothTexture(gl, gl.R8, gl.RED, cols, rows, over);
+  shades.set(programs, { texture, of: shadow, version });
   return texture;
 }
 const fields = new WeakMap<ProgramInfo, { texture: WebGLTexture; of: ValleyField }>();
@@ -41,7 +50,6 @@ function valleyTexture(gl: GL, info: ProgramInfo, field: ValleyField) {
   const known = fields.get(info);
   if (known?.of === field) return known.texture;
   if (known) gl.deleteTexture(known.texture);
-  gl.activeTexture(gl.TEXTURE0);
   const texture = smoothTexture(gl, gl.RGBA8, gl.RGBA, field.cols, field.rows, field.data);
   fields.set(info, { texture, of: field });
   return texture;
@@ -54,11 +62,13 @@ export function drawShadow(
   frame: DrawingFrame,
   relief: Relief,
   shadow: MountainShadow,
+  /** Whether any of the land in view is in it (horizon.ts `fallsIn`). */
+  falls: boolean,
 ): void {
   const { strength } = shadow;
   const wide = characterMeters(frame.view.camera);
   const warm = strength * ramp(wide, WARM) * (1 - ramp(shadow.sun, GOLDEN));
-  if (strength <= 0 || !(shadow.falls || warm > 0)) return;
+  if (strength <= 0 || !(falls || warm > 0)) return;
   const info = optionalProgram(gl, programs, 'ascii-mountain-shadow', fullscreenVertex, mountainShadeFragment); // prettier-ignore
   if (!info) return;
   gl.useProgram(info.program);
@@ -67,7 +77,7 @@ export function drawShadow(
     {
       ...drawingUniforms(targets, frame),
       ...lies(relief, frame),
-      u_over: overTexture(gl, info, relief, shadow),
+      u_over: overTexture(gl, programs, relief, shadow),
       u_shade: strength,
       u_warm: warm,
       u_near: ramp(wide, NEAR),
@@ -124,7 +134,7 @@ export function drawValleyFog(
       u_relief: reliefTexture(gl, info, relief),
       u_top: relief.unit * 255,
       u_valleys: valleyTexture(gl, info, field),
-      u_over: overTexture(gl, info, relief, shadow),
+      u_over: overTexture(gl, programs, relief, shadow),
       u_shade: shadow.strength,
       u_characters: wide,
       u_amount: flow.amount,
