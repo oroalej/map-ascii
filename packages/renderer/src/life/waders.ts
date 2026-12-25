@@ -5,6 +5,7 @@
  * drawn from for it.
  */
 import type { EmojiMood } from '@atlas/shared';
+import { between } from '../math';
 import { lngLatToTile } from '../raster/tile-space';
 import { share } from './driving';
 import type { LngLatBounds } from './procession';
@@ -31,9 +32,6 @@ const MOODS: readonly EmojiMood[] = ['sideeye', 'tired', 'scared', 'confused'];
 /** What a driver makes of it who has to turn round at the water; every fourth or so nothing. */
 const TURNED: readonly (EmojiMood | undefined)[] = ['sideeye', 'confused', 'impatient', undefined];
 export const turnedBy = (m: Mover) => TURNED[Math.floor(share(m, [0, TURNED.length], 2917.713))];
-
-const between = ([from, to]: readonly [number, number], share: number) =>
-  from + (to - from) * share;
 
 /** What it asks of the world. */
 export type WadersWorld = {

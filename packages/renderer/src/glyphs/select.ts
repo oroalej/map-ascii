@@ -15,6 +15,7 @@ import {
   roofClasses,
   type RenderClass,
 } from '../classes';
+import { mod, smoothstep } from '../math';
 import {
   arrowGlyphs,
   doubleWall,
@@ -685,8 +686,6 @@ export function cellHash(x: number, y: number): number {
   return h >>> 0;
 }
 
-const mod = (a: number, n: number) => ((a % n) + n) % n;
-
 /** Water's short crests drift east along each row. `time` is 0 with reduced motion. */
 export function waterVariant(x: number, y: number, time: number, gust = 0): number {
   // A gust ruffles the water in its bands: the strong part one glyph, the edges the other, so
@@ -736,11 +735,6 @@ export function waterStrokeVariant(
   if (water(-1, -1) || water(1, 1)) return WaterStroke.falling;
   return null;
 }
-
-const smoothstep = (edge0: number, edge1: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-};
 
 /**
  * Value noise over world cells, 0–1: hashed values on a lattice every `scale` cells, smoothly

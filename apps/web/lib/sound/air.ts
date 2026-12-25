@@ -63,8 +63,11 @@ export function airOf(
   };
 }
 
-/** Fog hushes the traffic and what comes from down the street; the birds sing on in it. */
-const HUSHED = { fog: 0.65 } as const;
+/**
+ * What has no one place it comes from is hushed in fog. The rest of it is fainter the farther off it
+ * is (view.ts `thicken`), and the birds sing on in it.
+ */
+const HUSHED = { fog: 0.45 } as const;
 /** How many times more (or less) each sound is heard when that part of the air is at its full. */
 const HABITS: Partial<
   Record<LoopName | ShotName, Partial<Record<Exclude<keyof Air, 'gust'>, number>>>
@@ -78,15 +81,9 @@ const HABITS: Partial<
   gabble: { late: 0.2, rain: 1.3 },
   // Dogs answer each other over quiet streets, and bark at what the wind moves; everyone shelters
   // from the rain.
-  bark: { noon: 0.5, dusk: 1.3, late: 2, rain: 0.3, windy: 1.6, ...HUSHED },
+  bark: { noon: 0.5, dusk: 1.3, late: 2, rain: 0.3, windy: 1.6 },
   meow: { noon: 0.5, late: 2.5, rain: 0.3, windy: 0.6 },
   moo: { dawn: 1.5, noon: 0.6, late: 0.3, windy: 1.3 },
-  car: HUSHED,
-  tricycle: HUSHED,
-  motorcycle: HUSHED,
-  diesel: HUSHED,
-  bus: HUSHED,
-  truck: HUSHED,
   cityHum: HUSHED,
   // Drivers lean on the horn in rush hour and in the rain, and hardly at night. In fog they keep it
   // for the junctions (taps.ts `fogHorn`).
@@ -94,12 +91,12 @@ const HABITS: Partial<
   tricycleHorn: { busy: 1.8, late: 0.25, rain: 1.4, fog: 0.3 },
   bikeBell: { busy: 1.5, late: 0.4, rain: 0.5 },
   airBrake: { busy: 1.4 },
-  vendorBell: { noon: 1.4, late: 0.1, rain: 0.1, windy: 0.7, ...HUSHED },
+  vendorBell: { noon: 1.4, late: 0.1, rain: 0.1, windy: 0.7 },
   takatak: { busy: 1.4, late: 0.4, rain: 0.3, windy: 0.7 },
   bounce: { rain: 0.2, windy: 0.5 },
   ghost: { late: 1.6 },
   // Whoever can stays in when it blows, and the rest walk faster.
-  crowd: { late: 0.6, rain: 0.5, windy: 0.7, ...HUSHED },
+  crowd: { late: 0.6, rain: 0.5, windy: 0.7 },
   kids: { windy: 0.5 },
   broom: { windy: 0.4 },
   steps: { late: 1.3, rain: 0.7, windy: 1.3 },
@@ -122,8 +119,8 @@ const HABITS: Partial<
   // Evenings are spent at home; the small hours are for sleep.
   homes: { dusk: 1.4, late: 0, rain: 0.7, ...HUSHED },
   videoke: { rain: 0.7 },
-  television: { rain: 0.7, ...HUSHED },
-  market: { dawn: 1.4, rain: 0.7, ...HUSHED },
+  television: { rain: 0.7 },
+  market: { dawn: 1.4, rain: 0.7 },
 };
 
 /** How many times more (or less) `name` is heard in this air than on a plain, dry day. */
@@ -135,11 +132,11 @@ export function habit(name: LoopName | ShotName, air: Air): number {
 }
 
 /**
- * The highest pitch that comes through, Hz: rain swallows the bright end of the street, and so do
- * fog and distance from far up.
+ * The highest pitch that comes through, Hz: rain swallows the bright end of the street, and so does
+ * distance from far up, the more so in fog. What is right here stays clear in it.
  */
 export const clearness = (near: number, { rain, fog }: Air) =>
-  (3500 + 14_500 * Math.sqrt(near)) * (1 - 0.65 * rain) * (1 - 0.5 * fog);
+  (3500 + 14_500 * Math.sqrt(near)) * (1 - 0.65 * rain) * (1 - 0.5 * fog * (1 - near));
 
 /** The same for one sound on its own: how `near` it is of its reach, 0-1, 1 right here. */
 export const brightness = (near = 1) => 700 * 28 ** near;

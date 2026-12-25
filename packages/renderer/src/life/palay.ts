@@ -11,6 +11,7 @@ import {
   utilitySeed,
   type TileAddress,
 } from '@atlas/shared';
+import { dist } from '../math';
 import type { TilePoint } from '../raster/geometry';
 import { LifeLine, type LifeField } from './geometry';
 
@@ -44,14 +45,12 @@ export type DryingLines = {
 type Field = { rings: readonly (readonly TilePoint[])[]; box: readonly number[] };
 type Run = { key: string; line: number; points: TilePoint[]; length: number };
 
-const distance = (a: TilePoint, b: TilePoint) => Math.hypot(b.x - a.x, b.y - a.y);
-
 const pointAlong = (points: readonly TilePoint[], along: number): TilePoint => {
   let left = along;
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!,
       b = points[i]!;
-    const step = distance(a, b);
+    const step = dist(a, b);
     if (left <= step && step > 0) {
       const t = left / step;
       return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
@@ -66,7 +65,7 @@ const between = (points: readonly TilePoint[], from: number, to: number): TilePo
   const out = [pointAlong(points, from)];
   let at = 0;
   for (let i = 1; i < points.length; i++) {
-    at += distance(points[i - 1]!, points[i]!);
+    at += dist(points[i - 1]!, points[i]!);
     if (at > from && at < to) out.push(points[i]!);
   }
   out.push(pointAlong(points, to));
@@ -116,7 +115,7 @@ function latticeRuns(tile: TileAddress, lines: DryingLines, cell: number): Map<s
     // A run in the tile's buffer belongs to the neighbor.
     if (cx < tileX || cy < tileY || cx >= tileX + perTile || cy >= tileY + perTile) return;
     let length = 0;
-    for (let i = 1; i < points.length; i++) length += distance(points[i - 1]!, points[i]!);
+    for (let i = 1; i < points.length; i++) length += dist(points[i - 1]!, points[i]!);
     const key = `${cx}/${cy}/${lines.lineIds[line]}`;
     const known = runs.get(key);
     if (!known || length > known.length) runs.set(key, { key, line, points, length });
@@ -222,7 +221,7 @@ export function dryingStrips(
       b = piece.at(-1)!;
     // The same road makes the same sides, whichever way it was digitized.
     if (a.x > b.x || (a.x === b.x && a.y > b.y)) [a, b] = [b, a];
-    const chord = distance(a, b);
+    const chord = dist(a, b);
     if (chord === 0) continue;
     const ux = (b.x - a.x) / chord,
       uy = (b.y - a.y) / chord;

@@ -3,6 +3,7 @@
  * again once trees draw themselves (drawings/trees.ts). Part of the surfaces' module (surfaces.ts),
  * so it is outside the startup download; until then, and from afar, the cells draw the crowns.
  */
+import { clamp } from './math';
 import { bindFrame } from './scene';
 import { Stuff, STUFFS } from './characters';
 import { classId, MAX_CLASSES, renderClasses } from './classes';
@@ -126,7 +127,7 @@ export function treeStands(
   const perMeter = step[0] > 0 ? view.cellDev.w / step[0] : 1;
   const cells: [number, number] = [targets.cols, targets.rows];
   const [few, all] = BUSHES.from;
-  const come = clamp01((perMeter / view.dpr - few) / (all - few));
+  const come = clamp((perMeter / view.dpr - few) / (all - few));
   const records = (u_grow: number, kind: 'trees' | 'walls', corners = 0) => {
     for (const { tile, mesh } of layers.tiles) {
       const held = mesh[kind];
@@ -182,11 +183,9 @@ export function treeStands(
   };
 }
 
-const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-
 /** 0-1: how far the lamps are lit, for a crown's leaves. */
 export const lampGlow = ({ u_lampShow, u_lampDay }: FrameLighting) =>
-  u_lampShow * clamp01((1 - u_lampDay - 0.25) / 0.55);
+  u_lampShow * clamp((1 - u_lampDay - 0.25) / 0.55);
 
 /** Toward the sun, or from the northwest as maps are lit without one. */
 export const sunOver = (frame: Parameters<typeof lightWay>[0]): [number, number, number] => [

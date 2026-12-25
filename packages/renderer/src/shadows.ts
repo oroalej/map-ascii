@@ -3,6 +3,7 @@
  * screen-size target when the view or the sun has moved, and lays it over each frame. Loaded with
  * the road layer; until its programs link, and without it, the cells draw the shadows (`cellShade`).
  */
+import { clamp } from './math';
 import { bindFrame } from './scene';
 import { characterWidth } from './characters';
 import { classId, MAX_CLASSES } from './classes';
@@ -46,9 +47,7 @@ export const SHADOWS = {
   least: 2.5,
 } as const;
 
-const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-const ramp = ([from, to]: readonly [number, number], t: number) =>
-  clamp01((t - from) / (to - from));
+const ramp = ([from, to]: readonly [number, number], t: number) => clamp((t - from) / (to - from));
 
 /** 0–1: how much of the shadows this layer draws at a camera zoom. */
 export const shadowStrength = (zoom: number): number => ramp(SHADOWS.zoom, zoom);

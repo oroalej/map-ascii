@@ -292,15 +292,17 @@ function pathDistance(points: readonly Sample[], x: number, y: number, reach: nu
 /**
  * Pure prepass, like `trainLimits`: open or close every crossing for this frame, from where the
  * trains are now and nothing remembered, so a crossing with no train near it is always open. Trains
- * in neighbouring tiles count; a tile without crossings pays for nothing.
+ * in neighbouring tiles count; a tile without crossings pays for nothing. Returns the trains that
+ * have just come so near to one that they blow their horns.
  */
 export function crossingStates(
   lives: readonly TileLife[],
   owns?: (life: TileLife, p: { x: number; y: number }) => boolean,
   inspecting?: object,
-): void {
+): RunningTrain[] {
+  const horns: RunningTrain[] = [];
   const guarded = lives.filter((life) => life.railCrossings.crossings.length);
-  if (!guarded.length) return;
+  if (!guarded.length) return horns;
   for (const life of guarded)
     for (const crossing of life.railCrossings.crossings) crossing.closed = crossing.firm = false;
   const ordered = owns ? [...lives].sort((a, b) => b.tile.z - a.tile.z) : lives;
@@ -322,7 +324,9 @@ export function crossingStates(
           headY = f.y + (m.y / pm) * f.scale;
         const back = metricFrame(guardedLife, life);
         for (const crossing of guardedLife.railCrossings.crossings) {
-          if (crossing.firm) continue;
+          // One that comes the other way meanwhile blows, too.
+          const blows = crossing.owned && !crossing.blown?.includes(m);
+          if (crossing.firm && !blows) continue;
           const cx = crossing.x / guardedLife.perMeter,
             cy = crossing.y / guardedLife.perMeter;
           const dx = cx - headX,
@@ -344,8 +348,15 @@ export function crossingStates(
           if (seconds > RAIL_CROSSING.warnSeconds) continue;
           crossing.closed = true;
           if (seconds <= RAIL_CROSSING.firmSeconds) crossing.firm = true;
+          if (seconds > RAIL_CROSSING.hornSeconds || !blows) continue;
+          (crossing.blown ??= []).push(m);
+          horns.push({ life, m });
         }
       }
     }
   }
+  for (const { railCrossings } of guarded)
+    for (const crossing of railCrossings.crossings)
+      if (!crossing.closed) crossing.blown = undefined;
+  return horns;
 }

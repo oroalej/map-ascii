@@ -9,7 +9,7 @@ import { deletePrograms } from '../gpu-context';
 import { gustOverMap } from '../life/gusts';
 import { labelObstacles, metersPerCssPx } from '../passes';
 import { MAX_HIGHLIGHT } from '../picking';
-import { density, fireworkBursts, fixturePlaces, soundingActs } from '../surroundings';
+import { density, fireworkBursts, fixturePlaces, soundingActs, tallAround } from '../surroundings';
 import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
 import { placeNames } from './cells';
@@ -17,7 +17,7 @@ import { clearTaps } from './clicks';
 import { fogLies, nightCame, updateSeason } from './day';
 import { clearFolklore, endOtherReplay, eventNow, reportProcession } from './events';
 import { dropHold } from './holds';
-import { isDark, powerOut, reportOutage, stepWish } from './mains';
+import { isDark, powerOut, reportOutage, stepWish, streetsAround } from './mains';
 import { agentsShown, cancelHostTurn } from './people';
 import { dropGlyphs, endBloom, endMorph } from './picture';
 import { clearLifePointer } from './pointer';
@@ -263,6 +263,11 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       cover: reads.classShares,
       ...reads.classesAround(),
       underfoot: reads.underfoot,
+      wallsTo: reads.wallsTo,
+      tall: () => tallAround(streetsAround(atlas), atlas.camera.lng, atlas.camera.lat),
+      ringing: answers.bells?.ringing,
+      trainHorns:
+        (lifeActive(atlas) && !timeline.playbill.story?.quiet && people.drawnLife?.horns) || [],
       past: inPast(atlas),
       dark: isDark(atlas),
       shops: density(

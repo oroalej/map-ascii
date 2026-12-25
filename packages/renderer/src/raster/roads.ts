@@ -4,6 +4,7 @@
  * two of them, and the shader works out how far inside it a pixel is, so bends are smooth and
  * joints need no triangles of their own. Built in the tile worker.
  */
+import { dist } from '../math';
 import {
   ROAD_DESIGN,
   ROAD_STRIDE,
@@ -111,7 +112,6 @@ type Ribbon = {
   painted: [number, number][];
 };
 
-const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 const key = (p: Point) => `${Math.round(p.x)},${Math.round(p.y)}`;
 
 /** Collects a tile's streets and markings while its features are read. */
@@ -205,7 +205,7 @@ function street({ points: line, bends: curves, ...rest }: RoadLineInput): Street
 function measure(s: Street) {
   s.along = [0];
   for (let i = 1; i < s.points.length; i++)
-    s.along.push(s.along[i - 1]! + distance(s.points[i - 1]!, s.points[i]!));
+    s.along.push(s.along[i - 1]! + dist(s.points[i - 1]!, s.points[i]!));
 }
 
 /** Every point streets share, with the arms leaving it. */
@@ -218,7 +218,7 @@ function nodes(streets: readonly Street[]): Map<string, Arm[]> {
       for (const step of [-1, 1]) {
         const next = s.points[index + step];
         if (!next) continue;
-        const length = distance(p, next);
+        const length = dist(p, next);
         const dir = { x: (next.x - p.x) / length, y: (next.y - p.y) / length };
         // The same street mapped twice is one arm.
         if (arms.some((a) => a.dir.x * dir.x + a.dir.y * dir.y > 0.996)) continue;
@@ -251,7 +251,7 @@ function taper(byNode: ReadonlyMap<string, readonly Arm[]>, unitMeters: number) 
         next = side === 'start' ? 1 : at - 1;
       const a = s.points[at]!,
         b = s.points[next]!;
-      const share = ROAD_DESIGN.taper / unitMeters / distance(a, b);
+      const share = ROAD_DESIGN.taper / unitMeters / dist(a, b);
       s.half[at] = half;
       if (share >= 0.8) continue;
       const into = Math.max(at, next);
@@ -316,7 +316,7 @@ function straight(arm: Arm, unitMeters: number): number {
   // The archive's own point at the tile's border is no end to it: the street only goes on there.
   if (!bend && beyond && border(next) && onSegment(next, street.points[index]!, beyond).off < 1)
     return (
-      length + straight({ ...arm, index: index + step, length: distance(next, beyond) }, unitMeters)
+      length + straight({ ...arm, index: index + step, length: dist(next, beyond) }, unitMeters)
     );
   if (!bend) return length;
   // A curve is as far off its tangent as the square of the way along it.
@@ -529,7 +529,7 @@ function ribbon(s: Street, unitMeters: number, extent: number): Ribbon {
   });
   const along = [0];
   for (let i = 1; i < points.length; i++)
-    along.push(along[i - 1]! + distance(points[i - 1]!, points[i]!));
+    along.push(along[i - 1]! + dist(points[i - 1]!, points[i]!));
   const half = at.map((d) => level(d, s.along, s.half));
   const total = s.along.at(-1)!;
   const mapped = (d: number) =>
@@ -653,7 +653,7 @@ function tracks(
         back = angle(b, a);
       const before = i > 1 ? angle(line[i - 2]!, a) : flip(other(a, heading));
       const after = i < line.length - 1 ? angle(b, line[i + 1]!) : other(b, back);
-      const length = distance(a, b);
+      const length = dist(a, b);
       // The next tile draws its own, and counts its ties from another end.
       const [first, last] = inside(a, b, extent);
       if (last > first)

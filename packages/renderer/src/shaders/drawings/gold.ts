@@ -13,6 +13,7 @@ import { ROOF_HALF } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
 import { skyNoiseGlsl } from '../../life/sky';
 import { drawingGlsl, letter, letters } from '../drawings';
+import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { Marked } from '../../drawings/frame';
 import { TILT } from '../../tilt';
@@ -21,8 +22,6 @@ import { CROWN } from './tilt';
 
 /** What stands how high: by its own record, a roof and a crown by where in it, and a wood by a guess. */
 export const Tall = { ground: 0, roof: 1, slab: 2, crown: 3, wood: 4 } as const;
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 const WAY = {
   /** How many looks toward the sun: the first one, m, and each so many times as far as the last. */

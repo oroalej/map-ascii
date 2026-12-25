@@ -19,6 +19,7 @@ import {
 } from '../classes';
 import { ROOF_HALF, ROOF_REACH, RoofBit } from '../glyphs/roofs';
 import { ROAD_AREA_ZOOM } from '../glyphs/select';
+import { float } from './float';
 import { cellHashGlsl } from './hash';
 import { vegetationGlsl } from './vegetation';
 import { BED_RISE_M, BROOK_GRAVEL, RiverPart } from '../life/river-look';
@@ -27,8 +28,6 @@ import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 /** Matches the strength used by raster geometry's reserved crown sweep. */
 export const CROWN_WIND_MAX =
   Math.max(...Object.values(WIND_PRESETS)) * (1 + WIND_VARIATION.breathe);
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 export const cellVertex = /* glsl */ `#version 300 es
 layout(location = 0) in vec2 a_pos;

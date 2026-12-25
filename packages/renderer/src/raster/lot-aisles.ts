@@ -4,6 +4,7 @@
  * but that a lot of this size has one is not, and without it nobody could drive in.
  */
 import { segmentCrossing } from '../life/occupancy';
+import { dist } from '../math';
 import type { TileFeatureLike } from './geometry';
 import { BAY } from './lot-bays';
 import { stretchesInside } from './lot-outline';
@@ -54,10 +55,9 @@ const SOLID = new Set([
 ]);
 const SOFT = new Set(['planting', 'shrubs', 'pitch']);
 
-const apart = (a: TilePoint, b: TilePoint) => Math.hypot(b.x - a.x, b.y - a.y);
 /** The point `by` along the way from `a` to `b`. */
 const onWay = (a: TilePoint, b: TilePoint, by: number): TilePoint => {
-  const t = by / (apart(a, b) || 1);
+  const t = by / (dist(a, b) || 1);
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 };
 
@@ -83,7 +83,7 @@ function fourCorners(ring: readonly TilePoint[]): TilePoint[] | undefined {
 
 /** A side of a lot, moved in by some units. */
 function inwards([a, b]: readonly [TilePoint, TilePoint], by: number): [TilePoint, TilePoint] {
-  const length = apart(a, b);
+  const length = dist(a, b);
   const x = (-(b.y - a.y) / length) * by,
     y = ((b.x - a.x) / length) * by;
   return [
@@ -113,7 +113,7 @@ function streetAhead(a: TilePoint, b: TilePoint, streets: readonly Street[]) {
   for (const street of streets)
     for (let i = 1; i < street.points.length; i++) {
       const at = segmentCrossing(a, b, street.points[i - 1]!, street.points[i]!);
-      const way = at ? apart(a, at) : Infinity;
+      const way = at ? dist(a, at) : Infinity;
       if (at && way < (found?.way ?? Infinity)) found = { at, street, way };
     }
   return found;
@@ -158,7 +158,7 @@ function laneIn(
       const far = [meeting(one, end), meeting(other, end)] as const;
       const edge = [meeting(one, front), meeting(other, front)] as const;
       if (!far[0] || !far[1] || !edge[0] || !edge[1]) continue;
-      const sides = [apart(far[0], edge[0]), apart(far[1], edge[1])];
+      const sides = [dist(far[0], edge[0]), dist(far[1], edge[1])];
       if (Math.min(...sides) < LANE.least * m) break;
       const mouths = [0, 1].map((i) =>
         streetAhead(
@@ -184,7 +184,7 @@ function laneIn(
         streets.every(
           (street) =>
             street === from.street ||
-            [street.points[0]!, street.points.at(-1)!].every((p) => apart(p, at) > LANE.mouth * m),
+            [street.points[0]!, street.points.at(-1)!].every((p) => dist(p, at) > LANE.mouth * m),
         ),
       );
       if (!free || !clear(lane)) continue;

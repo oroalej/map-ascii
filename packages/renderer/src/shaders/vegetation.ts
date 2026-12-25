@@ -25,8 +25,7 @@ import {
   WIND,
 } from '../glyphs/select';
 import { cursorWindGlsl } from '../life/cursor-wind';
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+import { float } from './float';
 
 export const vegetationGlsl = /* glsl */ `
 uniform vec2 u_windDir; // where the wind blows: a unit vector in cells (x east, y south)

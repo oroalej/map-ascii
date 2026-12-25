@@ -29,6 +29,7 @@ import { PALAY_STRIP } from '../../life/palay';
 import { walkFlap } from '../../life/people';
 import type { LifeTile, VisibleAgent } from '../../life/simulate';
 import { Paint } from '../../life/vehicles';
+import { apart, clamp } from '../../math';
 import type { LngLat, WildCue } from '../../wildlife/scene';
 import { FIGURES } from '../figures/drying';
 import type { Spot } from '../land';
@@ -107,13 +108,11 @@ const LABELS = {
 /** What the dice are for. */
 const Dice = { shirt: 401, thieves: 402, hop: 403, seat: 404 } as const;
 
-const clamp = (at: number, least = 0, most = 1) => Math.min(most, Math.max(least, at));
 const smooth = (at: number) => clamp(at) ** 2 * (3 - 2 * clamp(at));
 const mix = ([a, b]: Spot, [c, d]: Spot, share: number): Spot => [
   a + (c - a) * share,
   b + (d - b) * share,
 ];
-const apart = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** Part of the way, 0-1, of whoever sets off, goes at one speed and stops. */
 function going(at: number): number {
   const { eases } = GO;

@@ -4,6 +4,7 @@
  * house, stands at the curb by it to wait for a ride, or goes along the street past it and back.
  * How they get about is up to outings.ts, and what the water does to them to soaked.ts.
  */
+import { between, dist } from '../math';
 import type { Point } from './occupancy';
 import type { Call, OutingState, Outings } from './outings';
 import type { Hole } from './potholes';
@@ -40,8 +41,6 @@ export const PASSERS = {
 } as const;
 
 const TAGS = { every: 901, waits: 902, long: 903, far: 904, pace: 905, which: 906 } as const;
-const between = ([least, most]: readonly [number, number], share: number) =>
-  least + (most - least) * share;
 
 export type PasserWorld = {
   readonly outings: Pick<Outings, 'send' | 'recall' | 'callOut'>;
@@ -162,7 +161,6 @@ function comers({ movers, perMeter }: TileLife, hole: Hole): number {
   }
   return many;
 }
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 /** A place at the curb on the hole's side of the street, so many m further along it; m in the tile. */
 function beside({ perMeter }: TileLife, hole: Hole, along: number): Point {
   const { x, y, hx, hy, across, section } = hole;

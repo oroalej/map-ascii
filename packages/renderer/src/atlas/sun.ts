@@ -28,6 +28,7 @@ import { daylight as daylightAt, solarPosition, sunGlint } from '../life/sun';
 import { yearAt } from '../life/year';
 import { stillDue } from '../pacing';
 import { FALL } from '../sunlight';
+import { ringBells } from './bells';
 import { nightCame, sharedTime, updateSeason, vigilNow } from './day';
 import { eventRun } from './events';
 import { clearLifePointer } from './pointer';
@@ -253,6 +254,7 @@ export const updateSun = (atlas: AtlasState, at: number) => {
   if (hour !== undefined || playedTime) day.midnight = undefined;
   else if (Math.abs(began - (day.midnight ?? Infinity)) > 1) day.midnight = began;
   day.cityWeekday = local.weekday;
+  ringBells(atlas, local, at);
   day.dismissal = dismissalNow(local, options.cityLife);
   day.cityDay = real.day;
   const nextActivity = activityLevels(
