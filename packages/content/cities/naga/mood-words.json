@@ -9380,6 +9380,69 @@
       ]
     },
     {
+      "moods": ["bigscreen"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakula kan TV!",
+          "en": "What a big TV!",
+          "fil": "Ang laki ng TV!"
+        },
+        {
+          "bcl": "Garo sinehan!",
+          "en": "Like a movie house!",
+          "fil": "Parang sinehan!"
+        },
+        {
+          "bcl": "Uy, sale!",
+          "en": "Hey, a sale!",
+          "fil": "Uy, sale!"
+        },
+        {
+          "bcl": "Ads giraray.",
+          "en": "Ads again.",
+          "fil": "Ads na naman."
+        },
+        {
+          "bcl": "Hilinga, bago ini!",
+          "en": "Look, this one's new!",
+          "fil": "Tingnan mo, bago ito!"
+        },
+        {
+          "bcl": "Halat, igwang video!",
+          "en": "Wait, a video!",
+          "fil": "Teka, may video!"
+        },
+        {
+          "bcl": "Kagayon kan kolor!",
+          "en": "Such pretty colors!",
+          "fil": "Ang ganda ng kulay!"
+        },
+        {
+          "bcl": "Igwang bago!",
+          "en": "There's a new one!",
+          "fil": "May bago!"
+        }
+      ]
+    },
+    {
+      "moods": ["bigscreen"],
+      "subjects": ["person"],
+      "figure": "child",
+      "lines": [
+        {
+          "bcl": "Wow, dakulang TV!",
+          "en": "Wow, a big TV!",
+          "fil": "Wow, malaking TV!"
+        },
+        {
+          "bcl": "Cartoons tabi!",
+          "en": "Cartoons, please!",
+          "fil": "Cartoons po!"
+        }
+      ]
+    },
+    {
       "moods": ["alarm"],
       "subjects": ["driver"],
       "lines": [

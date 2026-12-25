@@ -41,7 +41,10 @@ it('matches renderer retained support keys and positions, preserving layer order
   const catalog = await utilityLampCatalog(reader);
   const parsed = new VectorTile(new PbfReader(encodeTile(scaled)));
   const geometry = buildTileGeometry(parsed.layers, createIdRegistry(), tile, 16);
-  const fixtures = tileFixtures(tile, geometry.life).filter((f) => f.kind === 'streetlight');
+  // Lone lamps are no part of the wires' supports.
+  const fixtures = tileFixtures(tile, geometry.life)
+    .filter((f) => f.kind === 'streetlight')
+    .filter((f) => f.style !== 'bulb');
   expect(catalog.length).toBeGreaterThan(0);
   expect(new Set(catalog.map((l) => l.road))).toEqual(new Set(['osm:way/1', 'osm:way/2']));
   expect(catalog.map((l) => ({ key: l.key, at: l.at }))).toEqual(

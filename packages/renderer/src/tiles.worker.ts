@@ -137,6 +137,8 @@ async function handle(request: WorkerRequest) {
     ]);
     return;
   }
+  /** Before today's map: little is known of it but where its streets and houses stood. */
+  const past = era !== undefined && era < mapFrom;
   const geometry = buildTileGeometry(
     layers,
     registry,
@@ -151,10 +153,11 @@ async function handle(request: WorkerRequest) {
     bamboo,
     humps,
     unpaved,
-    era !== undefined && era < mapFrom ? false : parts,
+    past ? false : parts,
     // Nobody knows which trees stood in the country round the town of long ago.
-    era !== undefined && era < mapFrom ? undefined : old,
+    past ? undefined : old,
     era !== undefined ? present : undefined,
+    !past,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

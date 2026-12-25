@@ -53,6 +53,7 @@ import { FogMoods } from '../fog-moods';
 import { FolkloreObserver } from '../folklore';
 import type { RuntimeFolklore } from '../folklore-config';
 import { frameBetween, masked } from '../frames';
+import type { MetricFrame } from '../frames';
 import { gathererShare } from '../gatherer-share';
 import { inTile } from '../geometry';
 import { groundsForRoutes, trafficRings } from '../ground-events';
@@ -135,6 +136,7 @@ import { inWater } from './holds';
 import { ordinaryPeddlerBodies, stepPeddlers } from './peddlers';
 import type {
   GroundTerrain,
+  LaneReader,
   LifeDonor,
   LifeHistory,
   LifeTile,
@@ -324,7 +326,7 @@ export class LifeWorld {
   readonly vendorGrounds = new WeakMap<GroundTerrain, PolygonIndex>();
   /** Per step: each actor's bodies in the reference tile's metres, worked out on first use. */
   peddlerOrdinarySnapshot?: {
-    ref: TileLife;
+    ref: MetricFrame;
     bodies: Map<object, Body[]>;
   };
   /**
@@ -722,7 +724,7 @@ export class LifeWorld {
   readonly dirtyCrossingConsumers = new Set<TileLife>();
 
   roadCache = new WorldRoadCache();
-  readonly metricTerrain = new WeakMap<
+  metricTerrain = new WeakMap<
     TileLife,
     {
       origin: string;
@@ -734,18 +736,10 @@ export class LifeWorld {
       trees: Polygon[];
     }
   >();
-  readonly laneReaders = new WeakMap<
-    TileLife,
-    {
-      ref: TileLife | undefined;
-      origin: string;
-      sources: TileLife[];
-      seasonal: string;
-      parking: string;
-      closure: PolygonIndex | undefined;
-      reader: LaneTerrain;
-    }
-  >();
+  /** What the terrain of all tiles is measured in (world/ground.ts `sharedFrame`). */
+  sharedFrame?: MetricFrame;
+  /** What each tile's lanes were planned round. A private world shares its owner's. */
+  laneReaders = new WeakMap<TileLife, LaneReader>();
   /** Weak ownership releases evicted agents. A stored body never aliases the next trial. */
   groundBuffers = new WeakMap<object, { live: Body[]; trial: Body[] }>();
   readonly groundPrevious: Body[] = [];

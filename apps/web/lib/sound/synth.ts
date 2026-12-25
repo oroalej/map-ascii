@@ -182,6 +182,7 @@ const SINGLE = [
   'thump',
   'lampSwitch',
   'ballast',
+  'jingle',
   'clunk',
   'bang',
   'arc',

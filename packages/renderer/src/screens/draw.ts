@@ -1,0 +1,215 @@
+/**
+ * Draws the LED screens and the colored light by night, theirs and the lone lamps' (screens/shaders.ts):
+ * in every frame, over the ground and whoever moves on it. Those who glide are lit as they are
+ * printed (shaders/drawings/headlights.ts `inBeam`). Without a light in view there is no target.
+ */
+import { ramp } from '../characters';
+import { coverUniforms } from '../drawings/cover';
+import { drawingUniforms, type Drawing, type DrawingFrame } from '../drawings/frame';
+import { washed } from '../drawings/headlights';
+import { tiltUniforms } from '../drawings/tilt';
+import { createTexture, setChangedUniforms, type GL } from '../gpu';
+import { LONE_LAMP } from '../life/config';
+import type { StreetFixture } from '../life/fixtures';
+import { LampState, LAMP_TINTS } from '../life/lights';
+import { STREAK } from '../life/streaks';
+import { optionalProgram } from '../optional-programs';
+import type { ProgramInfo } from '../program-info';
+import { fullscreenVertex } from '../shaders/fullscreen';
+import { raisedOf } from '../tilt';
+import { castFragment, castVertex, faceFragment, faceVertex, washedFragment } from './shaders';
+
+export const LIGHT = {
+  /** How far a screen lights the street, m, and how brightly. */
+  reach: 46,
+  bright: 1.25,
+  /** The light goes as a character comes to cover so much ground, m; so does the screen itself. */
+  far: [2.6, 4.2],
+  /** At most so many lights a frame: those nearest to the middle of the view. */
+  most: 40,
+} as const;
+/** Numbers a light: `a_at`, `a_size`, `a_left` and `a_right`. */
+const PARTS = [4, 4, 3, 3] as const;
+const STRIDE = 14;
+const list = new Float32Array(LIGHT.most * STRIDE);
+
+const averageOf = (colors: readonly (readonly number[])[]) =>
+  [0, 1, 2].map((k) => colors.reduce((sum, color) => sum + color[k]!, 0) / colors.length);
+
+type Spot = { x: number; y: number };
+/** Where a place is on the canvas, px. */
+const placed =
+  ({ view: { cellDev }, grid, placement }: DrawingFrame) =>
+  (at: readonly [number, number]): Spot => {
+    const [col, row] = placement.toCell(...at);
+    return { x: col * cellDev.w - grid.shiftX, y: row * cellDev.h - grid.shiftY };
+  };
+
+type Lamp = Extract<StreetFixture, { kind: 'streetlight' }>;
+/** The lone lamps of a list of hardware, which is the same one until something changes. */
+const lone = new WeakMap<readonly StreetFixture[], readonly Lamp[]>();
+const loneOf = (fixtures: readonly StreetFixture[]) => {
+  let own = lone.get(fixtures);
+  if (!own) {
+    own = fixtures.filter((one): one is Lamp => one.kind === 'streetlight' && one.style === 'bulb');
+    lone.set(fixtures, own);
+  }
+  return own;
+};
+
+/** Packs the frame's lights into `out`; returns how many. */
+export function packLights(out: Float32Array, frame: DrawingFrame): number {
+  const { view, metersPerPx, weather, daylight, box, fixtures, screens = [] } = frame;
+  const size = metersPerPx * box[0];
+  const shows = (1 - ramp(size, LIGHT.far)) * (1 - ramp(weather.lampDay ?? daylight, [0.25, 0.75]));
+  if (frame.focused || frame.beams === false || shows <= 0) return 0;
+  const place = placed(frame);
+  const lights: { off: number; parts: readonly number[] }[] = [];
+  const beside = ({ x, y }: Spot, reach: number) => {
+    const far = reach / metersPerPx;
+    return x < -far || y < -far || x > view.width + far || y > view.height + far;
+  };
+  const add = ({ x, y }: Spot, parts: readonly number[]) =>
+    lights.push({ off: Math.hypot(x - view.width / 2, y - view.height / 2), parts });
+  for (const { at, way, width, high, columns } of screens) {
+    if (!columns) continue;
+    const [spot, half] = [place(at), columns.length / 2];
+    if (beside(spot, LIGHT.reach + width / 2)) continue;
+    add(spot, [
+      ...[spot.x, spot.y, ...way],
+      ...[LIGHT.reach, width / 2, high, LIGHT.bright * shows],
+      ...averageOf(columns.slice(0, half)),
+      ...averageOf(columns.slice(half)),
+    ]);
+  }
+  for (const { out: off, state, tip, seed, rising } of loneOf(fixtures)) {
+    if ((off && !rising) || state === LampState.dead) continue;
+    // One that comes on may blink; its light on the ground only grows.
+    const { pool, tint } = rising ?? { pool: 1, tint: 0 };
+    if (!pool) continue;
+    const spot = place(tip);
+    if (beside(spot, LONE_LAMP.radius) || frame.unpowered?.(tip)) continue;
+    const color = LAMP_TINTS[(tint || seed >> 3) - 1] ?? STREAK.colors.lamp;
+    add(spot, [
+      ...[spot.x, spot.y, 0, 0],
+      ...[LONE_LAMP.radius, 0, LONE_LAMP.high, LONE_LAMP.strength * pool * shows],
+      ...color,
+      ...color,
+    ]);
+  }
+  lights.sort((a, b) => a.off - b.off).splice(LIGHT.most);
+  lights.forEach(({ parts }, i) => out.set(parts, i * STRIDE));
+  return lights.length;
+}
+
+type Target = {
+  slots: string;
+  /** What reaches each character, and a copy of the picks to light them from. */
+  wash: WebGLTexture;
+  was: WebGLTexture;
+  framebuffer: WebGLFramebuffer;
+  vao: WebGLVertexArrayObject;
+  buffer: WebGLBuffer;
+};
+/** Goes with the program, and so with the context. */
+const held = new WeakMap<ProgramInfo, Target>();
+
+/** The light, and then the screens over it. */
+export const drawScreens: Drawing = (gl, programs, targets, frame) => {
+  const count = programs.lite ? 0 : packLights(list, frame);
+  const cast = count
+    ? optionalProgram(gl, programs, 'ascii-cast', castVertex, castFragment)
+    : undefined;
+  const lit = cast && optionalProgram(gl, programs, 'ascii-washed', fullscreenVertex, washedFragment); // prettier-ignore
+  if (cast && lit) {
+    const uniforms = { ...drawingUniforms(targets, frame), u_slots: frame.slots };
+    const target = readyTarget(gl, cast, frame.slots);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    gl.viewport(0, 0, ...frame.slots);
+    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
+    gl.bindVertexArray(target.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, target.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, list.subarray(0, count * STRIDE), gl.DYNAMIC_DRAW);
+    gl.useProgram(cast.program);
+    setChangedUniforms(cast, { ...uniforms, ...coverUniforms(targets, frame) }, programs.fullUniforms); // prettier-ignore
+    // Lights add up, and what a character is made of stays that.
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.blendEquationSeparate(gl.FUNC_ADD, gl.MAX);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.disable(gl.BLEND);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame.framebuffer);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, target.was);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, ...frame.slots);
+    gl.useProgram(lit.program);
+    setChangedUniforms(lit, { ...uniforms, u_wash: target.wash, u_was: target.was }, programs.fullUniforms); // prettier-ignore
+    gl.bindVertexArray(programs.emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    washed.by = target.wash;
+  }
+  drawFaces(gl, programs, targets, frame);
+};
+
+const drawFaces: Drawing = (gl, programs, targets, frame) => {
+  const { view, metersPerPx, box, daylight, screens = [] } = frame;
+  if (metersPerPx * box[0] > LIGHT.far[1]) return;
+  const place = placed(frame);
+  const near = screens.flatMap((screen) => {
+    const [{ x, y }, reach] = [place(screen.at), screen.width / metersPerPx + 40];
+    return x > -reach && y > -reach && x < view.width + reach && y < view.height + reach
+      ? [{ ...screen, x, y }]
+      : [];
+  });
+  if (!near.length) return;
+  const face = optionalProgram(gl, programs, 'ascii-screens', faceVertex, faceFragment);
+  if (!face) return;
+  gl.useProgram(face.program);
+  gl.bindVertexArray(programs.emptyVao);
+  for (const { x, y, way, width, high, columns } of near) {
+    setChangedUniforms(
+      face,
+      {
+        ...drawingUniforms(targets, frame),
+        ...tiltUniforms(targets, frame),
+        u_slots: frame.slots,
+        u_at: [x, y, ...way],
+        u_half: width / 2,
+        u_raised: raisedOf(high),
+        u_on: columns ? 1 : 0,
+        u_lit: 0.65 + 0.35 * daylight,
+        ...(columns && { u_columns: columns.flat() }),
+      },
+      programs.fullUniforms,
+    );
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+};
+
+function readyTarget(gl: GL, info: ProgramInfo, slots: readonly [number, number]): Target {
+  let target = held.get(info);
+  if (!target) {
+    const [vao, buffer] = [gl.createVertexArray(), gl.createBuffer()];
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    let from = 0;
+    PARTS.forEach((parts, i) => {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribDivisor(i, 1);
+      gl.vertexAttribPointer(i, parts, gl.FLOAT, false, STRIDE * 4, from);
+      from += parts * 4;
+    });
+    held.set(info, (target = { slots: '', wash: {}, was: {}, framebuffer: gl.createFramebuffer(), vao, buffer })); // prettier-ignore
+  }
+  if (target.slots !== slots.join()) {
+    if (target.slots) for (const old of [target.wash, target.was]) gl.deleteTexture(old);
+    target.slots = slots.join();
+    target.wash = createTexture(gl, gl.RGBA8, gl.RGBA, ...slots);
+    target.was = createTexture(gl, gl.RGBA8, gl.RGBA, ...slots);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.wash, 0);
+  }
+  return target;
+}

@@ -611,6 +611,7 @@ export class TileNarrows {
   /** Something came or went, so lanes run differently. */
   rebend() {
     this.bends.clear();
+    this.life.memos.changed();
   }
   /** The same, but for what is there for good: whoever isn't placed yet looks again. */
   reground() {

@@ -2,10 +2,11 @@ import { bandVisibility, shopHours, type ShopHours, shopOpen } from '@atlas/shar
 import { sameReferenceMembers } from '../cache-inputs';
 import type { Homes } from '../drawings/homes';
 import { late } from '../late-loader';
-import { FLOOD, LIFE_TILE_MIN_ZOOM, rainedOn, SHOP, STREETLIGHT } from '../life/config';
+import { FLOOD, LIFE_TILE_MIN_ZOOM, rainedOn, LONE_LAMP, SHOP, STREETLIGHT } from '../life/config';
 import {
   FLOOD_STRIDE,
   LAMP_STRIDE,
+  LAMP_STYLES,
   LampState,
   type LampState as LampStateValue,
   placeSeed,
@@ -209,8 +210,9 @@ const lightsOf = (atlas: AtlasState, tile: TileId, life: LoadedTile['life']) => 
     });
   }
   const found = life.lamps;
-  const radius = STREETLIGHT.radius / metersPerUnit(tile);
   for (let i = 0; i < found.length; i += LAMP_STRIDE) {
+    const lone = LAMP_STYLES[life.lampStyles?.[i / LAMP_STRIDE] ?? 0] === 'bulb';
+    const radius = (lone ? LONE_LAMP : STREETLIGHT).radius / metersPerUnit(tile);
     const [lng, lat] = tileToLngLat(tile, { x: found[i]!, y: found[i + 1]! });
     // The pool, centered out over the road.
     const x = found[i + 4]!;
@@ -224,8 +226,9 @@ const lightsOf = (atlas: AtlasState, tile: TileId, life: LoadedTile['life']) => 
       north: tileToLngLat(tile, { x, y: y - radius }),
       state: found[i + 2]! as LampStateValue,
       // The other bits of one that works are its tint (lights.ts `lampTint`).
-      seed: found[i + 2] ? found[i + 3]! : found[i + 3]! & 7,
+      seed: found[i + 2] || lone ? found[i + 3]! : found[i + 3]! & 7,
       street: life.lampStreets?.[i / LAMP_STRIDE],
+      ...(lone && { level: LONE_LAMP.strength }),
     });
   }
   const placed = { shops: tileShops, lamps: tileLamps };

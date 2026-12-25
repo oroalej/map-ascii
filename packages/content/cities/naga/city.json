@@ -446,6 +446,43 @@
       }
     }
   ],
+  "screens": [
+    {
+      "id": "panganiban-ninoy-cory",
+      "at": [123.189669, 13.622566],
+      "facing": 54,
+      "hours": ["05:30", "00:00"],
+      "source": "Illustrative: a screen beside the junction of Panganiban Drive and Ninoy and Cory Avenue. No source for any LED screen in Naga was found (searched 2026-12-25). Its place, size, hours and ads are made up."
+    },
+    {
+      "id": "panganiban-mayon",
+      "at": [123.194716, 13.621867],
+      "facing": 354,
+      "hours": ["05:30", "00:00"],
+      "source": "Illustrative: a screen beside the junction of Panganiban Drive and Mayon Avenue. No source for any LED screen in Naga was found (searched 2026-12-25). Its place, size, hours and ads are made up."
+    },
+    {
+      "id": "naga-rotonda",
+      "at": [123.201218, 13.620916],
+      "facing": 315,
+      "hours": ["05:30", "00:00"],
+      "source": "Illustrative: a screen beside the Naga Rotonda, where Panganiban Drive, Magsaysay Avenue and the highway meet. No source for any LED screen in Naga was found (searched 2026-12-25). Its place, size, hours and ads are made up."
+    },
+    {
+      "id": "magsaysay-riverdale",
+      "at": [123.200892, 13.627624],
+      "facing": 216,
+      "hours": ["05:30", "00:00"],
+      "source": "Illustrative: a screen beside the junction of Magsaysay Avenue and Riverdale Street. No source for any LED screen in Naga was found (searched 2026-12-25). Its place, size, hours and ads are made up."
+    },
+    {
+      "id": "elias-angeles-plaza",
+      "at": [123.185212, 13.623628],
+      "facing": 108,
+      "hours": ["05:30", "00:00"],
+      "source": "Illustrative: a screen beside Elias Angeles Street, by Plaza Rizal. No source for any LED screen in Naga was found (searched 2026-12-25). Its place, size, hours and ads are made up."
+    }
+  ],
   "region": {
     "bbox": [123.1695, 13.602, 123.213, 13.64],
     "include_boundary": true
