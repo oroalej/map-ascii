@@ -357,7 +357,9 @@ export function MenuPanel({
         )}
         <MonthControl {...{ climate, streetWorks, timezone, seasons }} />
         {past ? (
-          <p className={styles.note}>Seasons, events, speech and emoji belong to the city today.</p>
+          <p className={styles.note}>
+            Seasons, events, speech, emoji and brownouts belong to the city today.
+          </p>
         ) : (
           <>
             <SeasonControl seasons={seasons} timezone={timezone} />

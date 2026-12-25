@@ -44,12 +44,13 @@ beforeEach(async () => {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60);
   useSpeechStore.setState({ enabled: true, translation: null });
   const on: Atlas['on'] = (event, handler) => {
-    if (event === 'speechchange') listener = handler as (cues: SpeechInView[]) => void;
+    if (event !== 'speechchange') return () => {};
+    listener = handler as (cues: SpeechInView[]) => void;
     return () => {
       listener = undefined;
     };
   };
-  useAtlasInstance.setState({ atlas: { on } as Atlas });
+  useAtlasInstance.setState({ atlas: { on, isBrownout: () => false } as Atlas });
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);

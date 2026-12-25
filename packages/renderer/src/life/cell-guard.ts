@@ -45,7 +45,8 @@ export function makeCellGuard(
     // Whoever works on the street, or brings out their garbage, is on the road where others may not.
     // So is whoever fights a fire from there (life/fire-crew.ts).
     const kind = agent.people?.[0]?.kind;
-    const crew = kind === 'crew' || kind === 'firefighter' || agent.work === 'bucket';
+    const crew =
+      kind === 'crew' || kind === 'enforcer' || kind === 'firefighter' || agent.work === 'bucket';
     if (agent.aboard || crew || agent.works || agent.bag) return true;
     if (agent.eventGround) {
       const base = grounds?.get(agent.eventGround);

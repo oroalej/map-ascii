@@ -743,6 +743,55 @@ it('lets a rooster and whom he wakes have their say when a hen is clicked while 
   play.mockRestore();
 });
 
+it('has whoever directs a dark junction heard over the jam, which honks ever more seldom', async () => {
+  s = { ...s, zoom: 19, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const prepare = vi.spyOn(Player.prototype, 'prepareFor');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const METER = 1 / 111_200;
+  const person = { figure: 'adult' as const, kind: 'enforcer' as const, paint: 0 };
+  /** A queue of jeepneys, one of which honks every other second, and an enforcer who comes at 60 s. */
+  const junction = (second: number): SoundingAgent[] => [
+    ...Array.from({ length: 8 }, (_, i) => ({
+      ...{ kind: 'vehicle' as const, vehicle: 'jeepney' as const, inspectionId: i },
+      ...{ lng: (10 + 7 * i) * METER, lat: 0 },
+      ...(second % 16 === 2 * i && {
+        emoji: { id: `${second}`, subject: 'driver' as const, mood: 'honk' as const },
+      }),
+    })),
+    ...(second < 55
+      ? []
+      : [
+          {
+            ...{ kind: 'person' as const, inspectionId: 99, lng: 0, lat: 0 },
+            people: [{ ...person, lateral: 0, back: 0, flap: 0 }],
+            ...(second >= 60 && {
+              work: second % 20 < 6 ? ('halt' as const) : ('beckon' as const),
+            }),
+          },
+        ]),
+  ];
+  const heard: (readonly [name: string, second: number])[] = [];
+  for (let second = 0; second < 180; second++) {
+    s = { ...s, agents: junction(second) };
+    play.mockClear();
+    await vi.advanceTimersByTimeAsync(1000);
+    for (const [name] of play.mock.calls) heard.push([name, second]);
+    if (second === 56) expect(prepare).toHaveBeenCalledWith('haltWhistle', expect.any(Number));
+  }
+  const when = (sound: string) => heard.flatMap(([name, at]) => (name === sound ? [at] : []));
+  const horns = when('jeepHorn');
+  // The first half a minute as ever, and then not even three a minute.
+  expect(horns.filter((at) => at < 30).length).toBe(3);
+  expect(horns.filter((at) => at >= 90).length).toBeLessThanOrEqual(3);
+  expect(when('haltWhistle')).toEqual([60, 80, 100, 120, 140, 160]);
+  expect(when('goWhistle').every((at) => at % 20 === 6)).toBe(true);
+  stop();
+  play.mockRestore();
+  prepare.mockRestore();
+});
+
 it('has one voice for a kite and each of its children, and one answer at a time', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';

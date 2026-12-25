@@ -13,6 +13,7 @@ import type {
   RuntimeAccidents,
   RuntimeStreetWorks,
   RuntimeWaving,
+  SignalRestConfig,
 } from '@atlas/shared';
 import type { DialogueChoice, GreetingPeriods, RuntimeRoutes, StallRow } from '@atlas/shared';
 import type { CrewAsphalt } from '../pavement';
@@ -108,6 +109,8 @@ export type LifeInit = {
   works?: RuntimeStreetWorks;
   accidents?: RuntimeAccidents;
   waving?: RuntimeWaving;
+  /** The hours in which the traffic lights only blink. */
+  signalRest?: SignalRestConfig['hours'];
   parking?: LotConfig;
   farmland?: Parameters<LifeWorld['setFarmland']>[0];
   folklore?: RuntimeFolklore;
@@ -152,6 +155,7 @@ export function configureLifeWorld(
     | 'works'
     | 'accidents'
     | 'waving'
+    | 'signalRest'
     | 'parking'
     | 'farmland'
     | 'staged'
@@ -160,6 +164,7 @@ export function configureLifeWorld(
   world.setProcessions(options.processions);
   world.setShopSchedule(options.shopSchedule);
   world.setRoutes(options.routes);
+  world.setSignalRest(options.signalRest);
   world.setStallRows(options.stallRows);
   // A street that is dug up is so from the start; nobody is to see it happen.
   world.setWorks(options.works);

@@ -92,6 +92,7 @@ export const DialogueProfile = z.enum([
   'heave',
   'rescue',
   'power',
+  'junction',
   'flood',
   'drain',
   'drained',
@@ -108,7 +109,7 @@ export const DialogueProfile = z.enum([
 ]);
 export type DialogueProfile = z.infer<typeof DialogueProfile>;
 /** What somebody is at who says a line of a scene that has several (`conditions.act`). */
-export const DialogueAct = z.enum(['push', 'pull', 'call', 'water', 'thanks']);
+export const DialogueAct = z.enum(['push', 'pull', 'call', 'water', 'thanks', 'stop', 'go']);
 export type DialogueAct = z.infer<typeof DialogueAct>;
 /** The scenes whose lines are said by one alone, only when the scene asks for them, and at what. */
 const SOLO_SCENES: Partial<Record<DialogueProfile, readonly DialogueAct[]>> = {
@@ -116,6 +117,7 @@ const SOLO_SCENES: Partial<Record<DialogueProfile, readonly DialogueAct[]>> = {
   rescue: ['call', 'thanks'],
   fire: ['call', 'water'],
   power: [],
+  junction: ['stop', 'go'],
   flood: [],
   drain: [],
   drained: [],

@@ -23,14 +23,7 @@ import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';
 import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
-import {
-  isBroken,
-  pedestrianState,
-  signalIdentity,
-  signalLeft,
-  signalLight,
-  signalState,
-} from '../life/signals';
+import { pedestrianState, signalLeft, signalLight, signalState } from '../life/signals';
 import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
@@ -224,10 +217,11 @@ export function signaling(
   for (const fixture of fixtures)
     if (fixture.kind === 'signal') {
       const { seed, group, midBlock, base, forward, right } = fixture;
-      const light = signalLight(signalState(seed, at, midBlock, offsets), group);
+      const phase = signalState(seed, at, midBlock, offsets);
+      const light = signalLight(phase, group);
       stand(light, base, 1);
-      if (!counting || light === 'dark' || isBroken(offsets?.[signalIdentity(seed, midBlock)], at))
-        continue;
+      // One that only blinks, for a fault or for the night, has nothing to count.
+      if (!counting || light === 'dark' || phase[group] === 'blink') continue;
       const left = signalLeft(seed, at, midBlock, group, offsets);
       if (left === Infinity) continue;
       const digits = `${Math.min(99, Math.ceil(left))}`;

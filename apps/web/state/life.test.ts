@@ -47,7 +47,7 @@ describe('life preferences', () => {
       return lifeSettings(loadLifePrefs('city')).time;
     });
     expect(live).toBe('live');
-    expect(fixed).toEqual([360, 'sunrise', 480, 720, 900, 'sunset', 1080, 1320]);
+    expect(fixed).toEqual([120, 360, 'sunrise', 480, 720, 900, 'sunset', 1080, 1320]);
     // What only asks about when it is gets the hours in that order too.
     const hours = TIME_CHOICES.slice(1).map(
       (time) => TIME_MINUTES[time as keyof typeof TIME_MINUTES],

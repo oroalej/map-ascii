@@ -56,8 +56,6 @@ export class Crews {
   private trucks = new Map<number, Truck>();
   /** Whose bag has landed. */
   private threw = new Set<number>();
-  /** Whose sign lets the traffic go. */
-  private waving = new Set<number>();
   /** When each of them is heard next, by what they do and who they are, s. */
   private due = new Map<string, number>();
   private last = new Map<Job, number>();
@@ -69,14 +67,12 @@ export class Crews {
     if (now - this.looked > STALE) {
       this.trucks.clear();
       this.threw.clear();
-      this.waving.clear();
       this.due.clear();
     }
     this.looked = now;
     const out: Cry[] = [];
     const trucks: typeof this.trucks = new Map();
     const threw: typeof this.threw = new Set();
-    const waving: typeof this.waving = new Set();
     const due: typeof this.due = new Map();
 
     const hear = (agent: SoundingAgent, name: ShotName, rate: number, who?: number) => {
@@ -120,9 +116,6 @@ export class Crews {
           if (agent.work === 'load') hear(agent, 'bagThud', 0.93 + 0.14 * Math.random());
           else hear(agent, 'splash', 0.8 + 0.25 * Math.random());
       }
-      if (agent.work === 'go') waving.add(id);
-      // As a sign turns to stop. The traffic takes turns seldom enough (narrows.ts) for each of them.
-      if (agent.work === 'stop' && this.waving.has(id)) hear(agent, 'flagWhistle', 1);
       if (agent.people?.some(({ pose, figure }) => pose === 'wave' && figure === 'child'))
         goesOn(agent, id, 'kids');
     }
@@ -147,7 +140,6 @@ export class Crews {
     }
     this.trucks = trucks;
     this.threw = threw;
-    this.waving = waving;
     this.due = due;
     return out;
   }

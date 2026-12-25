@@ -260,6 +260,9 @@ describe('life worker protocol', () => {
           laneSignal: 'left',
         });
         life.movers.push(m);
+        // Somebody it goes past.
+        if (kind === 'filter')
+          life.movers.push({ ...continuityMover(life, 2100), lane: 0.9, vehicle: 'car', speed: 0, v: 0 }); // prettier-ignore
       }
       const center = tileToLngLat(left, { x: 2000, y: 2000 });
       let indicating = false;

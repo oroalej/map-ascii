@@ -66,14 +66,15 @@ export function signalJunction(away: readonly number[], crowd = 0) {
   const light = { seed: life.signals.signals[0]!.seed, midBlock: false };
   world.setEmojiView([19, 1, at]);
   world.visible(19, 1, at);
-  const step = (dt: number, taps?: LifeTap[], acts?: VisitorActs) =>
+  /** `minutes`: the time of the day, if it matters. */
+  const step = (dt: number, taps?: LifeTap[], acts?: VisitorActs, minutes?: number) =>
     world.step(
       dt,
       undefined,
       19,
       undefined,
       undefined,
-      { rain: 0 },
+      { rain: 0, ...(minutes !== undefined && { minutes }) },
       1,
       1.8,
       1,

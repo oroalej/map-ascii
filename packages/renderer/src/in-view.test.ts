@@ -158,6 +158,14 @@ it('sees road works while there is a pit or a cone, but not for a bag', () => {
   expect(seen(frame('tree_crown', { agents: [thing('pit')] }))).toEqual([]);
 });
 
+it('sees a traffic enforcer on the street, but not under a tree', () => {
+  const look = { figure: 'adult', kind: 'enforcer', paint: 0, flap: 0, lateral: 0, back: 0 } as const; // prettier-ignore
+  const enforcer = agent(30, 30, 'person', { people: [look], work: 'halt' });
+  expect(seen(frame('road_mid', { agents: [enforcer] }))).toEqual(['enforcers']);
+  expect(seen(frame('tree_crown', { agents: [enforcer] }))).toEqual([]);
+  expect(seen(frame('road_mid', { agents: [agent(30, 30, 'person')] }))).toEqual(['people']);
+});
+
 it('sees an accident by what it did and left, with its cones, and who comes to it', () => {
   const thing = (kind: 'skid' | 'shards' | 'cone', x = 30) =>
     agent(x, 30, 'person', { prop: 'works', works: { kind, length: 1, width: 1 } });

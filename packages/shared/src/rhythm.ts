@@ -213,6 +213,14 @@ export type WindowCurves = Record<WindowGroup, RhythmCurve> & { source: string }
 export type WavingConfig = { hours: WorkHours; source: string };
 export type RuntimeWaving = Omit<WavingConfig, 'source'>;
 
+/** When traffic lights rest and only blink amber, in local hours of one day. */
+export type SignalRestConfig = { hours: WorkHours; source: string };
+/** Where the pack itself has lights, and when all of them rest; the others are in the tiles alone. */
+export type RuntimeSignals = {
+  add?: { position: [number, number] }[];
+  rest?: Omit<SignalRestConfig, 'source'>;
+};
+
 export type CityLifeConfig = {
   peddlers?: PeddlerConfig[];
   folklore?: FolkloreConfig;
@@ -228,6 +236,8 @@ export type CityLifeConfig = {
       source: string;
     }[];
     remove?: { id: string; osm_id?: number; position?: [number, number]; source: string }[];
+    /** When all of them only blink amber, late at night; without it, they never do. */
+    rest?: SignalRestConfig;
   };
   /** Sourced transit-mode overrides and missing stops or shelters. */
   sites?: LifeSiteConfig[];
@@ -266,12 +276,21 @@ export type CityLifeConfig = {
 export type RuntimeEvening = Omit<EveningConfig, 'source'>;
 export type RuntimeCityLife = Omit<
   CityLifeConfig,
-  'evening' | 'routes' | 'seasons' | 'sounds' | 'stalls' | 'works' | 'accidents' | 'waving'
+  | 'evening'
+  | 'routes'
+  | 'seasons'
+  | 'signals'
+  | 'sounds'
+  | 'stalls'
+  | 'works'
+  | 'accidents'
+  | 'waving'
 > & {
   evening?: RuntimeEvening;
   routes?: RuntimeRoutes;
   stalls?: StallRow[];
   seasons?: RuntimeSeasonConfig[];
+  signals?: RuntimeSignals;
   sounds?: RuntimeLifeSounds;
   works?: RuntimeStreetWorks;
   accidents?: RuntimeAccidents;
@@ -298,6 +317,10 @@ function runtimeLifeSounds({
     ...(videoke && { videoke: { hours: videoke.hours } }),
   };
 }
+const runtimeSignals = ({ add, rest }: NonNullable<CityLifeConfig['signals']>): RuntimeSignals => ({
+  ...(add && { add: add.map(({ position }) => ({ position })) }),
+  ...(rest && { rest: { hours: rest.hours } }),
+});
 const runtimeEvening = ({ home, bed, rise, dinner, tv }: EveningConfig): RuntimeEvening => ({
   home,
   bed,
@@ -306,13 +329,25 @@ const runtimeEvening = ({ home, bed, rise, dinner, tv }: EveningConfig): Runtime
   tv,
 });
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { evening, routes, seasons, sounds, stalls, works, accidents, waving, ...general } = life;
+  const {
+    evening,
+    routes,
+    seasons,
+    signals,
+    sounds,
+    stalls,
+    works,
+    accidents,
+    waving,
+    ...general
+  } = life;
   return {
     ...general,
     ...(evening && { evening: runtimeEvening(evening) }),
     ...(routes && { routes: runtimeRoutes(routes) }),
     ...(stalls && { stalls: runtimeStallRows(stalls) }),
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
+    ...(signals && { signals: runtimeSignals(signals) }),
     ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
     ...(works && { works: runtimeStreetWorks(works) }),
     ...(accidents && { accidents: { every: accidents.every } }),

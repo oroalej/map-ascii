@@ -15,10 +15,12 @@ import {
   packCandles,
   packLights,
   packTorches,
+  packWands,
   createConePackingScratch,
   placeTileLamps,
   SIDE_CELLS,
   TORCH_LIGHT,
+  WAND,
   type LightGrid,
   type LitLine,
   type VisibleLamp,
@@ -569,6 +571,37 @@ describe('packBeams', () => {
     expect(at(out, 14, 10)).toEqual([0, LampState.dead, 255, 0]);
     expect(at(out, 16, 10)[1]).toBe(LampState.working);
   });
+});
+
+it('has the wand of an enforcer light the street a little, before them as they halt it', () => {
+  const grid: LightGrid = { cols: 30, rows: 20, toCell: (lng, lat) => [lng, lat] };
+  const lit = (work: VisibleAgent['work'], wand = true) => {
+    const out = new Uint8Array(grid.cols * grid.rows * 4);
+    const them: VisibleAgent = { kind: 'person', lng: 10.5, lat: 10.5, ahead: [11.5, 10.5], flap: 0, work, ...(wand && { wand }) }; // prettier-ignore
+    packWands(out, grid, [them], 1);
+    return Array.from({ length: grid.cols }, (_, col) => [
+      ...out.subarray((10 * grid.cols + col) * 4).subarray(0, 2),
+    ]);
+  };
+  const brightest = (row: number[][]) => Math.max(...row.map(([light]) => light!));
+  expect(brightest(lit('halt', false))).toBe(0);
+  const [halts, waves] = [lit('halt'), lit('beckon')];
+  // Amber as the beacon of a crew's truck, and no brighter than a streetlight.
+  const amber = lightByte(LampState.beam, BEACON_LIGHT.seed);
+  for (const row of [halts, waves]) {
+    expect(new Set(row.filter(([light]) => light).map(([, what]) => what))).toEqual(
+      new Set([amber]),
+    );
+    expect(brightest(row)).toBeGreaterThan(80);
+    expect(brightest(row)).toBeLessThan(160);
+  }
+  const middle = (row: number[][]) =>
+    row.reduce((sum, [light], col) => sum + light! * col, 0) /
+    row.reduce((sum, [light]) => sum + light!, 0);
+  expect(middle(waves)).toBeCloseTo(10, 0);
+  expect(middle(halts) - middle(waves)).toBeCloseTo(WAND.ahead, 0);
+  // Their arms move, but the light on the street does not: `packWands` knows no time.
+  expect(lit('beckon-both')).toEqual(waves);
 });
 
 it('throws the light of a flashlight before whoever holds it, and none for the others', () => {

@@ -169,6 +169,31 @@ describe('those that are out', () => {
   });
 });
 
+describe('those that rest at night', () => {
+  const fixtures = [head(5, 0), head(7, 0, { kind: 'pedestrian-signal' })];
+  const key = signalIdentity(1, false);
+  const view = [0, 0, 10, 10] as const;
+
+  it('blink with nothing wrong: they neither tick nor spark, and nobody mends them', () => {
+    const lights = new TrafficLights();
+    const offsets: Record<string, SignalShift> = { [key]: { ahead: 0, rests: true } };
+    const told = (clock: number) => [
+      ...lights.faults(fixtures, offsets, clock, view),
+      ...lights.crackles(fixtures, offsets, clock, view),
+      ...lights.mended(fixtures, offsets, clock, view),
+    ];
+    for (let clock = 50; clock < 90; clock += 0.1) expect(told(clock)).toEqual([]);
+    // In the morning they go on from all red, as one that was broken does.
+    offsets[key] = { ahead: 0, broken: 90 };
+    for (let clock = 90; clock < 100; clock += 0.1) expect(told(clock)).toEqual([]);
+  });
+
+  it('spark and tick as others where one of them breaks down', () => {
+    const offsets = { [key]: { ahead: 0, rests: true, broken: 100 } } as const;
+    expect(new TrafficLights().faults(fixtures, offsets, 60, view)).toHaveLength(1);
+  });
+});
+
 describe('the sparks of a broken one', () => {
   const dice = (tag: number) => (tag * 0.37 + 0.21) % 1;
   it('jump from its lens every way, and die out on the road', () => {

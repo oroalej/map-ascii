@@ -133,6 +133,8 @@ const SINGLE = [
   'chime',
   'whistle',
   'flagWhistle',
+  'haltWhistle',
+  'goWhistle',
   'viva',
   'amen',
   'handbells',

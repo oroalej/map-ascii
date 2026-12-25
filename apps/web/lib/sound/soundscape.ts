@@ -28,13 +28,16 @@ import {
 import { Branches } from './branches';
 import { carryOf } from './carry';
 import { Crews } from './crews';
+import { Whistles } from './whistles';
 import { FestiveShots } from './festive';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
 import { Lots } from './lots';
+import { Standstill } from './standstill';
+import { Stranded } from './stranded';
+import type { ShotName } from './synth';
 import { Mass } from './mass';
 import { Passing } from './passing';
-import { Stranded } from './stranded';
 import { CLOSE, Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
 import { Tarps } from './tarps';
@@ -53,10 +56,10 @@ const BURST_AGE = 0.8;
 const BURST_GAP_MS = { near: 700, far: 2500 };
 /** What a click wakes stands out from the street around it. */
 const TAP_GAIN = 1.6;
+/** What drivers sound of their own accord: together no more often than `Standstill` lets them. */
+const HORNS: ReadonlySet<ShotName> = new Set<ShotName>(['jeepHorn', 'tricycleHorn']);
 /** Bubbles that show at once: more are seen, not heard. */
 const MOODS_A_TICK = 2;
-/** Drivers who honk of their own accord are heard only this long after another, in ms. */
-const HONK_GAP_MS = 10_000;
 /** From this much fog on they only tap it (taps.ts `fogHorn`). */
 const FOGGY = 0.15;
 /** Whoever was clicked has answered: their bubble is silent for this long. */
@@ -109,6 +112,7 @@ export function startSoundscape(
   context: AudioContext,
 ): () => void {
   const player = new Player(context);
+  const standstill = new Standstill();
   const { bells: ringing, market, ...timed } = life?.sounds ?? {};
   const local: LocalSounds = {
     ...timed,
@@ -116,6 +120,7 @@ export function startSoundscape(
     ...(life?.rhythm_days && { rhythm_days: life.rhythm_days }),
     schedules: life?.schedules,
     mass: new Mass(),
+    standstill,
     bellRingers: new Set(life?.peddlers?.filter((p) => p.call === 'bell').map((p) => p.id)),
     shouts: new Map(
       life?.peddlers?.flatMap(({ id, shout }) => (shout ? [[id, shout.join('-')]] : [])),
@@ -293,6 +298,7 @@ export function startSoundscape(
   const flasher = new Flasher();
   const vendors = new Vendors();
   const crews = new Crews();
+  const whistles = new Whistles();
   const accidents = new Accidents();
   const festivities = new FestiveShots();
   const lots = new Lots();
@@ -338,7 +344,6 @@ export function startSoundscape(
     const { name, level, rate } = heard;
     void player.answer(name, { ...level, gain: level.gain * TAP_GAIN }, 0, rate);
   });
-  let lastHonk = -Infinity;
   const playMoods = (s: Surroundings, now: number) => {
     for (const [id, at] of answered) if (now - at > ANSWERED_MS) answered.delete(id);
     const showing = new Set<string>();
@@ -353,10 +358,7 @@ export function startSoundscape(
       const near = closeness(hearFrom(s, agent), carryOf(sound.name));
       const gain = nearness(s.zoom) * fade(near);
       if (gain < 0.05) continue;
-      if (agent.kind === 'vehicle') {
-        if (now - lastHonk < HONK_GAP_MS) continue;
-        lastHonk = now;
-      }
+      if (agent.kind === 'vehicle' && !standstill.honks(now / 1000)) continue;
       played++;
       const horn = agent.kind === 'vehicle' && agent.emoji.mood === 'honk';
       for (const part of horn && s.fog > FOGGY ? fogHorn(sound) : [sound])
@@ -402,6 +404,7 @@ export function startSoundscape(
       looping = false;
     }
     const now = performance.now();
+    standstill.step(s, now / 1000);
     const heard = crowds(s, local);
     const hushed = hush.step(s.frogs.hush, now / 1000);
     const pitches = passing.step(s, now / 1000, heard.values());
@@ -431,6 +434,9 @@ export function startSoundscape(
     for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
       say(sound, level, who);
     crews.step(s, now / 1000).forEach(cry);
+    whistles.step(s, now / 1000).forEach(cry);
+    // The first blast comes as they raise a hand, and would come late otherwise.
+    for (const [name, who] of whistles.ready) player.prepareFor(name, who);
     playAccidents(s, now / 1000);
     festivities.step(s, now / 1000).forEach(cry);
     lots.step(s, now / 1000).forEach(cry);
@@ -468,6 +474,7 @@ export function startSoundscape(
     for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
       if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;
+      if (HORNS.has(name) && !standstill.honks(now / 1000)) continue;
       if (!cues.spaced(name, now / 1000)) continue;
       lastCall = now;
       player.play(

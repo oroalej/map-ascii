@@ -90,6 +90,8 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   clank: 80,
   hammering: 90,
   flagWhistle: 90,
+  haltWhistle: 100,
+  goWhistle: 90,
   bagThud: 80,
   ghost: 80,
   twitter: 90,

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { runtimeCityLife } from './rhythm';
 import { CityLife } from './schemas';
 import { SignalLayout } from './signal-layout';
 it('validates linked junction positions and resolved approach payloads', () => {
@@ -46,4 +47,33 @@ it('validates sourced signal additions and unambiguous removal targets', () => {
       signals: { add: [{ id: 'x', position: [181, 0], source: '' }] },
     }).success,
   ).toBe(false);
+});
+it('takes sourced hours of one night in which the lights rest', () => {
+  const rest = { hours: { from: 0, to: 5 }, source: 'Survey' };
+  const parse = (rest: unknown) => CityLife.safeParse({ source: 'x', signals: { rest } });
+  expect(parse(rest).success).toBe(true);
+  for (const wrong of [
+    { hours: rest.hours },
+    { ...rest, source: '' },
+    { source: rest.source },
+    { ...rest, hours: { from: 5, to: 0 } },
+    { ...rest, hours: { from: 23, to: 5 } },
+    { ...rest, hours: { from: 5, to: 5 } },
+    { ...rest, hours: { from: 0, to: 25 } },
+    { ...rest, blink: 'red' },
+  ])
+    expect(parse(wrong).success, JSON.stringify(wrong)).toBe(false);
+});
+it('gives the page where the lights of the pack are and when they rest, without the sources', () => {
+  const position = [123, 13];
+  const add = [{ id: 'main', position, source: 'Survey' }];
+  const rest = { hours: { from: 0, to: 5 }, source: 'Survey' };
+  const runtime = (signals?: unknown) =>
+    runtimeCityLife(CityLife.parse({ source: 'x', signals })).signals;
+  expect(runtime({ derive: false, add, rest })).toEqual({
+    add: [{ position }],
+    rest: { hours: rest.hours },
+  });
+  expect(runtime({ rest })).toEqual({ rest: { hours: rest.hours } });
+  expect(runtime()).toBeUndefined();
 });

@@ -213,6 +213,7 @@ beforeEach(() => {
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
       getRain: () => sky.falls,
       isBurning: () => false,
+      isBrownout: () => false,
       isDark: () => sky.dark,
       getMountainRain: () => sky.rain,
       canRainOnMountain: () => sky.clouds,
@@ -538,6 +539,7 @@ it('counts each pick of a sunrise or sunset, once more of the same too, and of a
   expect(picks('12:00')).toEqual(['noon', 4]);
   expect([...group('Time')!.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
     'Live',
+    '02:00',
     '06:00',
     'Sunrise',
     '08:00',
@@ -588,7 +590,7 @@ it('has the hour of a season as one more choice, in order, until another is chos
   await mount(DESKTOP);
   const times = () => [...group('Time')!.querySelectorAll('label')].map((l) => l.textContent);
   expect(times()).toEqual([
-    ...['Live', '06:00', 'Sunrise', '08:00', '12:00', '15:00', 'Sunset', '18:00'],
+    ...['Live', '02:00', '06:00', 'Sunrise', '08:00', '12:00', '15:00', 'Sunset', '18:00'],
     ...['19:00', '22:00'],
   ]);
   expect(radio('Time', '19:00').checked).toBe(true);
@@ -639,7 +641,7 @@ it('says why the wind, life, speech, emoji and events cannot be used', async () 
   act(() => useAtlasStore.getState().setCamera({ zoom: SPEECH_ZOOM - 1 }));
   expect(bubbles()).toBe(`Zoom in to z ${SPEECH_ZOOM} for speech and emoji.`);
   click('Life');
-  expect(bubbles()).toBe('Speech and emoji need Life on.');
+  expect(bubbles()).toBe('Speech, emoji and the brownout need Life on.');
   expect(events()).toBe('Turn Life on to play one.');
   expect(button('▶ Illustrative event').disabled).toBe(true);
   click('Life');
@@ -969,7 +971,17 @@ it('lists the events in order, keeps the caption across seasons and restores the
     );
   // Its clock is the chosen one, after Live, and moves none of the others.
   const times = () => [...group('Time')!.querySelectorAll('label')].map((l) => l.textContent);
-  const others = ['06:00', 'Sunrise', '08:00', '12:00', '15:00', 'Sunset', '18:00', '22:00'];
+  const others = [
+    '02:00',
+    '06:00',
+    'Sunrise',
+    '08:00',
+    '12:00',
+    '15:00',
+    'Sunset',
+    '18:00',
+    '22:00',
+  ];
   expect(times()).toEqual(['Live', '12:00', ...others]);
   expect(group('Time')!.querySelectorAll('label')[1]!.querySelector('input')!.checked).toBe(true);
   // Under what started it, so nothing moves away from the pointer.
@@ -1011,8 +1023,8 @@ it('opens the timeline, and leaves modern things out of the years before the map
   useLifeStore.setState({ season: 'feast' });
   useUiStore.setState({ processions: [{ ...eventFixtures[0]!, season: undefined }] });
   await mount(DESKTOP);
-  const modern = ['▶ Illustrative event', 'Speech', 'Emoji', 'House fire'];
-  const note = 'Seasons, events, speech and emoji belong to the city today.';
+  const modern = ['▶ Illustrative event', 'Speech', 'Emoji', 'Brownout', 'House fire'];
+  const note = 'Seasons, events, speech, emoji and brownouts belong to the city today.';
   const present = () => {
     expect(names()).toEqual(expect.arrayContaining(modern));
     expect(radio('Season', 'Feast').checked).toBe(true);

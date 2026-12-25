@@ -7,6 +7,7 @@ import {
   type DialogueWork,
   type WorksMoment,
 } from '@atlas/shared';
+import { DialogueAct } from '@atlas/shared/schemas';
 import { Moments, type MomentActor, type MomentContext } from './moments';
 import { SceneSpeech } from './scene-speech';
 import { dialogueEligible, type DialogueContext } from './dialogue';
@@ -35,8 +36,8 @@ const entries = packs.flatMap(({ city, dialogue }) =>
     : [],
 );
 const choices = entries.map(({ entry }) => entry);
-/** The scenes of a storm and of a house fire, whose lines are only ever said on request. */
-const ASKED = ['heave', 'rescue', 'power', 'fire'];
+/** The scenes of a storm, a house fire and an enforcer, whose lines are only ever said on request. */
+const ASKED = ['heave', 'rescue', 'power', 'fire', 'junction'];
 // Event cheers are called out by running events (event-cues.ts), not by street moments.
 const cheers = entries.filter(({ entry }) => entry.conditions?.occasions);
 // And these at the street works alone (works-cues.ts), or where two cars have bumped (crash.ts).
@@ -386,7 +387,7 @@ it('never enables school, vendor, transit or sheltered scripts for an ordinary m
   ).toBe(false);
 });
 
-it('keeps the lines of a storm and of a fire for those who are at it', () => {
+it('keeps the lines of a storm, a fire and an enforcer for those who are at it', () => {
   const lines = choices.filter((entry) => ASKED.includes(entry.profile!));
   expect(lines.length).toBeGreaterThan(0);
   const { profiles, base } = {
@@ -402,8 +403,8 @@ it('keeps the lines of a storm and of a fire for those who are at it', () => {
           false,
         );
     expect(dialogueEligible(entry, { ...asked, act })).toBe(true);
-    // Nobody who pulls tells the others to push.
-    for (const other of ['push', 'pull', 'call', 'water', 'thanks'] as const)
+    // Nobody who pulls tells the others to push, and nobody who stops the traffic waves it on.
+    for (const other of DialogueAct.options)
       expect(dialogueEligible(entry, { ...asked, act: other })).toBe(other === act);
   }
 });

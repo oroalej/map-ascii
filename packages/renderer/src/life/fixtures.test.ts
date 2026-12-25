@@ -16,7 +16,13 @@ import {
   type FixtureGrid,
   type StreetFixture,
 } from './fixtures';
-import { signalLight, signalState, SignalPresses } from './signals';
+import {
+  pedestrianState,
+  signalIdentity,
+  signalLight,
+  signalState,
+  SignalPresses,
+} from './signals';
 import { LifeWorld } from './simulate';
 
 const grid: FixtureGrid = {
@@ -173,6 +179,21 @@ describe('street fixtures', () => {
       [3, 3],
       [1, 1],
     ]);
+  });
+  it('blinks the lamps of one that rests at night together, and none of its walkers', () => {
+    const other: StreetFixture = { ...signal, group: 'b', base: [70.5, 60.5] };
+    const packed = pack([signal, other]);
+    const offsets = { [signalIdentity(signal.seed, false)]: { ahead: 0, rests: true } } as const;
+    const lamps = (clock: number) => {
+      updateFixtureSignals(packed, clock, offsets);
+      return packed.signals.map(({ color }) => color);
+    };
+    // Amber and out in turn, each for half a second.
+    expect([7, 7.4, 7.5, 7.9, 8].map(lamps)).toEqual(
+      [1, 1, 3, 3, 1].map((color) => [color, color]),
+    );
+    for (const group of ['a', 'b'] as const)
+      expect(pedestrianState(signal.seed, 7, false, group, offsets)).toBe('dark');
   });
   it('owns flagpoles in one tile and accepts worker geometry without flags', () => {
     const tile = { z: 16, x: 55192, y: 30266 };

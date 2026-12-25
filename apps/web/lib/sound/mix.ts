@@ -12,6 +12,7 @@ import { cloudFalls, rainfall } from './rainfall';
 import { festiveLoops } from './festive';
 import { FESTIVE_LOOP_GAIN, FESTIVE_SHOT_GAIN } from './festive/tables';
 import { batch, mixes } from './sites';
+import type { Standstill } from './standstill';
 import {
   atHand,
   clamp,
@@ -204,6 +205,9 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   chime: 0.12,
   whistle: 0.08,
   flagWhistle: 0.05,
+  // Whoever directs the traffic: under any horn, though the drivers are meant to hear it.
+  haltWhistle: 0.05,
+  goWhistle: 0.04,
   viva: 0.3,
   amen: 0.3,
   handbells: 0.12,
@@ -508,13 +512,15 @@ export type LocalSounds = Omit<RuntimeLifeSounds, 'bells' | 'market'> &
     bellRingers?: ReadonlySet<string>;
     /** The syllables of each peddler's call, as in `he-yo`. */
     shouts?: ReadonlyMap<string, string>;
+    /** Who of the traffic stands, and is heard less for it. */
+    standstill?: Standstill;
   };
 
 /** Tell `hear` each sound an agent makes, and how many times over. */
 function listen(
   agent: SoundingAgent,
   s: Pick<Surroundings, 'event' | 'flooded' | 'agents'>,
-  { bellRingers }: LocalSounds,
+  { bellRingers, standstill }: LocalSounds,
   hear: (name: Heard, times?: number) => void,
 ) {
   const { kind, vehicle, peddler } = agent;
@@ -583,9 +589,10 @@ function listen(
     const loop = CRAFT_LOOPS[vehicle];
     // An event's flotilla idles along behind the prayer, and whoever waits for a bay under all who pass.
     // An engine that has died is heard only as it coughs and is tried (stranded.ts).
-    if (loop && !agent.engine) hear(loop, agent.event || agent.parking === 'waits' ? 0.1 : 1);
+    const drives = standstill?.drives(agent) ?? 1;
+    if (loop && !agent.engine) hear(loop, agent.event || agent.parking === 'waits' ? 0.1 : drives);
     const call = VEHICLE_CALLS[vehicle];
-    if (call) hear(call);
+    if (call) hear(call, drives);
     const push = kind === 'vehicle' && pushes(agent, s);
     if (push) hear('wade', push);
     // What it throws up of the water that is still on the street (life/vehicle-effects.ts).

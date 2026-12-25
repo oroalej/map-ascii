@@ -87,6 +87,14 @@ const person = (i: number, x: number, over: Partial<VisibleAgent> = {}): Visible
 const lit = (agents: readonly VisibleAgent[]) =>
   agents.filter(({ candle, torch }) => candle || torch).map(({ inspectionId }) => inspectionId);
 
+it('gives none to whoever directs the traffic', () => {
+  const { join } = crowdOf();
+  const look = { paint: 0, lateral: 0, back: 0, flap: 0 };
+  const people = [{ ...look, figure: 'adult', kind: 'enforcer' } as const];
+  const agents = Array.from({ length: 20 }, (_, i) => person(i, i - 10, { people }));
+  expect(join(agents, s(6))).toEqual(agents);
+});
+
 it('puts a light in the hands of some, and leaves everyone in their place', () => {
   const { join } = crowdOf();
   const passers = Array.from({ length: 20 }, (_, i) => person(i, i - 10));

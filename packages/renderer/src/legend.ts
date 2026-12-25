@@ -30,6 +30,7 @@ import {
 } from './classes';
 import {
   characterMeters,
+  ENFORCER,
   FAR,
   inked,
   isFar,
@@ -560,6 +561,16 @@ export function legendEntries(
       color: thing(WORKS.crane),
       colors: [WORKS.crane, WORKS.building, WORKS.hut].map(thing),
     });
+  if (life && inView && has('enforcers'))
+    simulated({
+      id: 'life:enforcers',
+      classes: [],
+      label: 'Traffic enforcer (simulated)',
+      // A glove, the vest and the cap.
+      glyphs: 'O#@',
+      color: thing(ENFORCER.vest),
+      colors: [ENFORCER.gloves, ENFORCER.vest, ENFORCER.cap].map(thing),
+    });
   if (life && inView && has('firefighters')) {
     const red = theme.vehiclePaints[Paint.red]!;
     simulated({
@@ -881,6 +892,7 @@ export function legendEntries(
     if (entry.id === 'life:potholes') life.push('potholes');
     if (entry.id === 'life:branches') life.push('branches');
     if (entry.id === 'life:construction') life.push('construction');
+    if (entry.id === 'life:enforcers') life.push('enforcers');
     if (entry.id === 'life:firefighters') life.push('firefighters');
     if (classes.length || life.length) entry.focus = { classes, life };
     if (entry.id === 'info:folklore') entry.focus = { classes: [], life: [], folklore: true };

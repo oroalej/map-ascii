@@ -33043,6 +33043,152 @@
           "note": "Every word is in other lines of this catalog: AGI (to pass), TUBIG (water), MALINIG (clean), DAKULA (big) and TABANG (help). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
         }
       ]
+    },
+    {
+      "id": "junction-stop",
+      "kind": "talk",
+      "profile": "junction",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Pundo nguna tabi!",
+          "en": "Stop for now, please!",
+          "fil": "Hinto muna po!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Halat, boss! Sinda nguna.",
+            "en": "Wait, boss! Them first.",
+            "fil": "Teka, boss! Sila muna."
+          },
+          {
+            "bcl": "Dai nguna mag-abante!",
+            "en": "Don't move up yet!",
+            "fil": "Huwag munang umabante!"
+          },
+          {
+            "bcl": "Pundo! Pundo nguna!!",
+            "en": "Stop! Stop for now!!",
+            "fil": "Hinto! Hinto muna!!"
+          },
+          {
+            "bcl": "Sa balyo naman tabi!",
+            "en": "The other side's turn, please!",
+            "fil": "Sa kabila naman po!"
+          },
+          {
+            "bcl": "Kadikit na halat sana tabi!",
+            "en": "Just a short wait, please!",
+            "fil": "Kaunting hintay lang po!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
+          "note": "PUNDÓ, MAG-: to stop, to pause, to halt. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/23a65277-f39a-401f-b5e0-fe22d32916fd",
+          "note": "HALÁT, MAG-: to wait for; HALÁT MÚ'NA: wait a minute. The line has nguna, the Bikol word for the same."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/588542b2-1072-424f-a6c7-f44842fd3f90",
+          "note": "BALYÓ, SA: across, on the other side. BOS: boss."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DA'Í before a verb with MAG-: don't (\"Da'í ka magdumán. Don't go.\")."
+        }
+      ],
+      "conditions": {
+        "act": "stop"
+      }
+    },
+    {
+      "id": "junction-go",
+      "kind": "talk",
+      "profile": "junction",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Sige, abante!",
+          "en": "Okay, forward!",
+          "fil": "Sige, abante!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dagos, dagos!",
+            "en": "Go, go!",
+            "fil": "Tuloy, tuloy!"
+          },
+          {
+            "bcl": "Sige na tabi, luway-luway sana!",
+            "en": "Go on please, nice and slow!",
+            "fil": "Sige na po, dahan-dahan lang!"
+          },
+          {
+            "bcl": "Kamo naman! Dagos na!",
+            "en": "Your turn! Go ahead!",
+            "fil": "Kayo naman! Tuloy na!"
+          },
+          {
+            "bcl": "Saro-saro sana, boss!",
+            "en": "One at a time, boss!",
+            "fil": "Isa-isa lang, boss!"
+          },
+          {
+            "bcl": "Abante, abante! Sige pa!!",
+            "en": "Forward, forward! Keep going!!",
+            "fil": "Abante, abante! Sige pa!!"
+          },
+          {
+            "bcl": "Salamat sa paghalat! Abante na!",
+            "en": "Thanks for waiting! Move up now!",
+            "fil": "Salamat sa paghihintay! Abante na!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/4ed21412-d403-4d98-a0bb-fa48c1dade48",
+          "note": "ABÁNTE, MAG-: to go forward, to drive forward. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/059b63d8-9669-4b9f-a3c7-73fd7cec8f83",
+          "note": "SÍGE: OK, all right; SÍGE NA: go on; SÍGE PA: keep on doing it. SARÓ'-SARÓ': to take turns, to go one at a time."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DÁGOS, MAG-: to keep on with, to proceed with."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/7fe7d144-a266-4d98-9e5f-6c562cdaf0a4",
+          "note": "LÚWAY-LÚWAY: slowly, carefully."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/5baa5261-bf83-4d41-8cc0-aa4aee95e77f",
+          "note": "MAN: \"Iká na man. Now it's your turn.\" Here with kamo, to several."
+        }
+      ],
+      "conditions": {
+        "act": "go"
+      }
     }
   ]
 }

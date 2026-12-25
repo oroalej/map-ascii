@@ -49,8 +49,9 @@ export type PersonLook = {
   /** Grey, with a cane; with a cap and a bag of tools (life/walker-kinds.ts); at work on the street,
    * in a vest and a hard hat (life/street-works.ts); in the cap and shirt of the police
    * (life/crash.ts); in a straw hat; right out of their house, with no bag of their own
-   * (life/garbage-round.ts); or in a firefighter's coat and helmet (life/fire-crew.ts). */
-  kind?: 'elder' | 'worker' | 'crew' | 'officer' | 'farmer' | 'home' | 'firefighter';
+   * (life/garbage-round.ts); in a firefighter's coat and helmet (life/fire-crew.ts); or a traffic
+   * enforcer, in a vest and a cap (life/enforcers.ts). */
+  kind?: 'elder' | 'worker' | 'crew' | 'officer' | 'farmer' | 'home' | 'firefighter' | 'enforcer';
   /** What they have in their hands or on them that is their own (drawings/stamps.ts `layered`). */
   wears?: readonly Figure[];
   /** A partly open canopy over the person's own figure and shirt. */

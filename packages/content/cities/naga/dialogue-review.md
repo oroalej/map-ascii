@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 798 entries: 612 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 309 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 800 entries: 612 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 309 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -391,6 +391,28 @@ Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULO
 - "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".
 - "May kuryente na!" would do for the power as well. Mintz has only the spelling KORIENTE, for electric current, so the line stays with "ilaw", which he has for a lamp and its light.
 - Counting off to a bare root (tulod, guyod) follows how such calls work in Tagalog ("Isa, dalawa, tulak!"). No source attests it for Bikol; it is the first thing to ask a native speaker about.
+
+## Lines at a dead traffic light (2026-12-24)
+
+Two one-speaker utterances for the traffic enforcer who steps in where a brownout has put the lights out, each with five or six other wordings (`also`), and 12 short words for drivers (`mood-words.json`): eight for one near a light that has just gone out (`confused`) and four for one who is waved on (`thumbs`). The enforcer's belong to a scene (`junction`) that asks for them, so nobody ever says one in passing. All are original, fictional simulated speech with English and Tagalog. **No native speaker has checked them.**
+
+| ID | Bikol | English | Said by |
+| --- | --- | --- | --- |
+| junction-stop | Pundo nguna tabi! | Stop for now, please! | an enforcer who stops a street |
+| junction-go | Sige, abante! | Okay, forward! | the same one, who waves a street on |
+| power-back | May ilaw na! | The light is back! | the same one, when the lights are back; the line is the storm's, with its other wordings |
+| (`confused`) | Siisay an enot? | Who goes first? | a driver near a light that has just gone out |
+| (`thumbs`) | Dios mabalos, boss! | Thank you, boss! | a driver whom the enforcer has waved on |
+
+The entries were read on their own Manifold pages of Mintz's 1971 dictionary, which each line links to: PUNDÓ (to stop, to halt), HALÁT (to wait for), BALYÓ (across, on the other side), DA'Í with MAG- (don't), ABÁNTE (to drive forward), SÍGE NA and SÍGE PA (go on, keep on doing it), DÁGOS (to proceed with), SARÓ'-SARÓ' (to take turns, to go one at a time), LÚWAY-LÚWAY (slowly, carefully), SÍ'ISAY (who), MÁYO' (none), RA'ÓT (damaged). "Kamo naman!" follows his "Iká na man", "now it's your turn". Pages were read through a tool that shortens them, so quote him from the page, not from the notes.
+
+- Least certain, and first to ask a Naga speaker about: "Sa balyo naman tabi!" for the other street's turn, "Kadikit na halat sana tabi!" and "saro-saro" for cars in a row.
+- "Para!" is what he has for telling a driver to stop, but it is what a passenger calls out, so the enforcer says "pundo".
+- "Traffic light" and "enforcer" are the English words. [Bombo Radyo Naga](https://naga.bomboradyo.com/pagpapakarhay-sa-mga-traffic-lights-sa-naga-city-padagos-na-pigtututukan-kan-pso-naga/) writes "traffic lights" and "traffic enforcers" in a Bikol text of 2024-09-28.
+- "Parong" (to put out a light) also means a smell, so nobody says that the light is "parong".
+- The words of a confused driver go by the mood alone. They fit because only a light that goes out confuses a driver. They say "no lights" and never "brownout", since five clicks break a light too.
+- A driver also gives a thumbs-up in an overtaking, to thank for it or to let it be. The four lines are worded for both, though a thank-you from the one who was passed is a little odd.
+- What the enforcer calls out loud ends in `!!`.
 
 ## Lines at a house fire (2026-12-24)
 

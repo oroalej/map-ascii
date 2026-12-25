@@ -62,7 +62,7 @@ export const Role = {
   /** A fan, turning; and cloth in its third color, which ripples as it drives. */
   spin: 25,
   cloth: 26,
-  /** A blinker while it is lit, beside whom it belongs to, and a brake lamp (`lamped`). */
+  /** A blinker while it is lit, beside whom it belongs to, or a lit wand, and a brake lamp (`lamped`). */
   signal: 27,
   brake: 28,
   /** Its paint, shining by itself: a window that has just been lit. */
@@ -439,6 +439,7 @@ const ROLES: Readonly<Record<string, Role>> = {
   G: Role.glow,
   e: Role.food,
   o: Role.pool,
+  A: Role.signal,
   // Takes away what is under it, whatever its character (`layered`).
   x: Role.clear,
 };

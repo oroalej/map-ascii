@@ -130,6 +130,28 @@ export function clearLength(
 }
 /** How far it looks ahead for that, m and in how many steps. */
 const CLEAR = { dx: 0.75, steps: 80 } as const;
+/**
+ * Road that one takes to get `delta` m aside and straight again while it brakes from `v` m/s to `pace`,
+ * at `brake` m/s²: the slower it goes, the tighter it steers.
+ */
+export function squeezeLength(
+  vehicle: string | undefined,
+  delta: number,
+  slope: number,
+  v: number,
+  pace: number,
+  brake: number,
+): number {
+  let [aside, road] = [0, 0];
+  for (let i = 0; i < CLEAR.steps && (aside < delta || slope); i++) {
+    const now = Math.max(Math.min(v, pace), Math.sqrt(Math.max(0, v * v - 2 * brake * road)));
+    const step = steerStep(slope, delta - aside, CLEAR.dx, steerLimits(vehicle, now));
+    aside += step.sideways;
+    road += CLEAR.dx;
+    slope = step.slope;
+  }
+  return road;
+}
 
 /**
  * How fast one goes, m/s, that pulls out from behind someone at `lead`, `gap` m before its bumper

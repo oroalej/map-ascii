@@ -2,7 +2,6 @@
 import type { SoundingAgent, Surroundings } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Crews } from './crews';
-import { SHOT_GAIN } from './mix';
 import { scene } from './scene.test-utils';
 
 type BuildingStage = NonNullable<NonNullable<SoundingAgent['works']>['stage']>;
@@ -105,26 +104,6 @@ it('clanks now and then instead where steel is set', () => {
   const far = crew.map((who) => ({ ...who, lng: 60 * METER }));
   const apart = listen(() => [...site('steel'), ...far], 60);
   expect(new Set(apart.map(({ name }) => name))).toEqual(new Set(['hammering']));
-});
-
-it('whistles as a sign turns to stop, whosever it is, and softly', () => {
-  // One flagger's stop, and the other's some 15 to 40 s later, as on the street (life/narrows.ts).
-  const turns = (every: number) => (t: number) => {
-    const first = Math.floor(t / every) % 2 === 0;
-    return [worker(first ? 'go' : 'stop', 1), worker(first ? 'stop' : 'go', 2, 9)];
-  };
-  for (const every of [15, 26, 38]) {
-    const heard = listen(turns(every), 10 * every);
-    expect(heard.map(({ name, time }) => [name, time])).toEqual(
-      Array.from({ length: 9 }, (_, i) => ['flagWhistle', (i + 1) * every]),
-    );
-    // By turns to the left and to the right: both are heard.
-    expect(new Set(heard.map(({ level }) => level.pan.toFixed(3))).size).toBe(2);
-  }
-  expect(SHOT_GAIN.flagWhistle).toBeLessThan(0.7 * SHOT_GAIN.whistle);
-  // Not for a sign that was red already when it came into view, nor as it turns to go.
-  expect(listen(() => [worker('stop')], 60)).toEqual([]);
-  expect(listen((t) => [worker(t < 5 ? 'stop' : 'go')], 30)).toEqual([]);
 });
 
 it('is heard only from close by, a jackhammer duller than it is far', () => {

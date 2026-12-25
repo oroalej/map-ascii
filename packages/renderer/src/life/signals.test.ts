@@ -129,6 +129,14 @@ describe('signals', () => {
     expect(at(back).left).toBeCloseTo(SIGNAL.greenA[0], 5);
     expect(presses.press(0, false, back)).toBe('changed');
   });
+  it('has nothing to give for a click on one that rests at night, however often', () => {
+    const presses = new SignalPresses();
+    presses.rest(0, false, true, 0);
+    for (let i = 0; i < 8; i++) expect(presses.press(0, false, 1 + i * 0.3)).toBe('busy');
+    expect(presses.broken.size).toBe(0);
+    expect(isBroken(presses.offsets[signalIdentity(0, false)], 4)).toBe(false);
+    expect(signalState(0, 4, false, presses.offsets).a).toBe('blink');
+  });
   it('takes five clicks within a few seconds for that, on one controller', () => {
     const slow = new SignalPresses();
     for (let i = 0; i < 12; i++) expect(slow.press(0, false, i * 1.6)).not.toBe('broke');

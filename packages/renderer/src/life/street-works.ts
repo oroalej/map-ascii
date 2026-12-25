@@ -22,7 +22,9 @@ import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
  * and pulls it along, walking backward (life/branches.ts); who pushes leans on it and walks on
  * (life/stalled.ts). After an accident (life/crash.ts) someone calls for help, the police write down
  * what happened and sweep up, and the driver of the tow truck bends down to hook it on. At a house on
- * fire (life/fire-crew.ts) some hold a hose, and some throw a bucket of water, once.
+ * fire (life/fire-crew.ts) some hold a hose, and some throw a bucket of water, once. A traffic enforcer
+ * (life/enforcers.ts) faces a street and halts it with the palm of a hand, beckons it on with one arm,
+ * or both of its ways with two.
  */
 export type StreetWork =
   | (
@@ -39,9 +41,10 @@ export type StreetWork =
       | 'push'
     )
   | ('phone' | 'note' | 'sweep' | 'hook')
-  | ('hose' | 'bucket');
-/** What of that is done with something in their hands. */
-export type Tool = Exclude<StreetWork, 'haul' | 'push'>;
+  | ('hose' | 'bucket')
+  | ('halt' | 'beckon' | 'beckon-both');
+/** What of that is done with something in their hands; the others have a figure of their own. */
+export type Tool = Exclude<StreetWork, 'haul' | 'push' | 'halt' | 'beckon' | 'beckon-both'>;
 
 /**
  * What lies or stands where the street is dug up. Its place is its middle, `ahead` its length and

@@ -9,7 +9,8 @@ import {
 import { create } from 'zustand';
 
 type SunTime = 'sunrise' | 'sunset';
-type NamedTime = 'live' | 'dawn' | 'morning' | 'noon' | 'afternoon' | 'dusk' | 'night' | SunTime;
+type NamedTime =
+  'live' | 'late' | 'dawn' | 'morning' | 'noon' | 'afternoon' | 'dusk' | 'night' | SunTime;
 /**
  * The menu's time-of-day choices, in the order of the day: the city's clock now, or a fixed hour in
  * the city, lit by the sun at that hour and with the traffic of that hour (the city's daily rhythm).
@@ -19,6 +20,7 @@ type NamedTime = 'live' | 'dawn' | 'morning' | 'noon' | 'afternoon' | 'dusk' | '
 export type TimeChoice = NamedTime | number;
 export const TIME_CHOICES: readonly NamedTime[] = [
   'live',
+  'late',
   'dawn',
   'sunrise',
   'morning',
@@ -30,6 +32,8 @@ export const TIME_CHOICES: readonly NamedTime[] = [
 ];
 /** Each fixed choice's local time, in minutes past midnight; the renderer finds the sun's own. */
 export const TIME_MINUTES: Record<Exclude<NamedTime, 'live'>, number> = {
+  // The small hours, when hardly anyone is out and traffic lights may only blink.
+  late: 2 * 60,
   // Around sunrise all year, when the mist lies out: half an hour earlier winter has none yet.
   dawn: 6 * 60,
   sunrise: 6 * 60 + 15,

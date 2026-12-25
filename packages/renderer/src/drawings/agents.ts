@@ -7,6 +7,7 @@
 import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
 import {
+  ENFORCER,
   FITS,
   isFar,
   JIB,
@@ -34,6 +35,7 @@ import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { FallenBranch } from '../life/branches';
 import type { Towed, Towing, Wreck } from '../life/crash-look';
 import { FLOOD, floodUniforms } from '../life/flood';
+import { WAND } from '../life/lights';
 import { BOOM } from '../life/line-repair';
 import type { RescueLook } from '../life/rescue-boat';
 import type { VisibleAgent } from '../life/simulate';
@@ -124,8 +126,26 @@ import {
   type Worn,
 } from './stamps';
 import { marksDrawn } from './streets';
+import {
+  directingFigure,
+  isDirecting,
+  isEnforcer,
+  LIT_WAND,
+  SIGNS,
+  type Directing,
+} from './enforcers';
 import { tarpDraw } from './tarps';
-import { between, BUCKET, CREW, FIRE_CREW, TOSS, WORK, WORKS_TALL, worksStamp } from './works';
+import {
+  between,
+  BUCKET,
+  CREW,
+  FIRE_CREW,
+  isTool,
+  TOSS,
+  WORK,
+  WORKS_TALL,
+  worksStamp,
+} from './works';
 import { deepIn, wades, WADING, Wash, type Ripple } from './wading';
 import {
   BED,
@@ -290,8 +310,12 @@ const PARASOL = {
   room: [[8.5, 5.5], [5.5, 4.5], [4, 2.5], [1, 1]], // prettier-ignore
   colors: [[0xff2a36, MANGO], [0x1f8cff, MANGO], [0xff3f9a, 0x3fd08c]], // prettier-ignore
 } as const;
-/** The light round a vendor's lamp: how far it falls, m, and how many characters across and down at least. */
+/**
+ * The light round a vendor's lamp, and what an enforcer's wand throws on the street: how far it falls,
+ * m, and how many characters across and down at least.
+ */
 const LAMPLIGHT = { reach: 4.2, least: [17, 9], colors: [0xffd98a, 0xd08434] } as const;
+const WANDLIGHT = { reach: 2.6, least: [9, 5], colors: [0xc87416, 0x8a4a0c] } as const;
 /**
  * What steams from a vendor's goods: how many wisps at a time, and while they serve; for how long, s;
  * how many characters they get in still air, and how many more in a wind of strength 1 or above.
@@ -583,6 +607,18 @@ function courseOf(agent: VisibleAgent): Course | undefined {
   course.frame = frames;
   return course;
 }
+/**
+ * What each traffic enforcer in view does with their arms, and since when, s: a turn begins with its
+ * first wave.
+ */
+const signing = new Map<number, { work: Directing; since: number; frame: number }>();
+function signingFor(who: number, work: Directing, time: number): number {
+  const known = signing.get(who);
+  const goes = known?.work === work && known.frame >= frames - GONE && time >= known.since;
+  const since = goes ? known.since : time;
+  signing.set(who, { work, since, frame: frames });
+  return time - since;
+}
 /** How far aside each vehicle is drawn for whoever is beside it (beside.ts), px. */
 type Aside = { x: number; y: number; time: number; frame: number };
 const moved = new Map<number, Aside>();
@@ -592,7 +628,7 @@ const trails = new Map<number, { stacks: Stack[]; frame: number }>();
 /** Forgets who has left the view, now and then. */
 function forget() {
   if (++frames % 256) return;
-  for (const known of [rests, courses, moved, trails])
+  for (const known of [rests, courses, moved, signing, trails])
     for (const [id, { frame }] of known) if (frame < frames - 256) known.delete(id);
 }
 /** What all who go through the flood have stirred up in it. */
@@ -793,8 +829,9 @@ const folk: { id: number; from: number; end: number }[] = [];
 const lingers = (one: number) => folk.some(({ from, end }) => one >= from && one < end);
 /** The steam of damaged cars. */
 const vapor: number[] = [];
-/** What birds are drawn after. */
-const OVER_ALL = 1 << 12;
+/** What birds are drawn after, and by how many rows whoever is over all vehicles is before them. */
+const OVER_ALL = 1 << 12,
+  OVER_CARS = 1000;
 /**
  * Two parts of one mover that are exactly half a character apart are always rounded the same way,
  * wherever it is, by this much of one.
@@ -1250,16 +1287,33 @@ function layOut(
     hand?: Worn,
     at?: VisibleAgent,
   ) => {
-    const { work } = at ?? {};
-    const { canopy, flap, pose, kind, wears } = look;
+    const { work, wand = false } = at ?? {};
+    const { canopy, flap, pose, kind, wears = [] } = look;
     if (!(flags & CellBit.boat)) casting = { height: FIGURE_HEIGHT_M[look.figure] };
     // An umbrella hardly open yet is still whoever carries it, and half open it is a small one.
     const open = canopy?.open ?? 1;
     const [crew, officer, fights] = [kind === 'crew', kind === 'officer', kind === 'firefighter'];
+    const enforcer = kind === 'enforcer';
     const { figure: name, paint } = canopy && (aloft || open < 0.35) ? canopy : look;
     if (name === 'umbrella' && !aloft) {
       const spun = Math.floor(time / 2.4 + 8 * ownOf(who, 7));
       figure(name, spun, x, y, paintOf(paint), CREAM, 0, HAIR, 0, size + (open < 0.75 ? 1 : 0));
+      return;
+    }
+    // Among cars that stand there they would be lost under one, so they are over all of them.
+    if (enforcer && !aloft) [body, nearer] = [true, OVER_CARS];
+    if (enforcer && !aloft && size < 3 && isDirecting(work)) {
+      const way = (wayOf(8) + spin) & 7;
+      const since = time && signingFor(who, work, time);
+      const signs = directingFigure(work, since, !!(+TURNS[FACINGS]![way]![1]! & 1), wand);
+      flags |= Flag.bare;
+      casting = {
+        height: FIGURE_HEIGHT_M.adult,
+        length: 2 * tall,
+        width: SIGNS.spans[size]! * tall,
+      };
+      figure(signs, 0, x, y, ENFORCER.vest, ENFORCER.sleeves, 0, ENFORCER.cap);
+      [body, nearer] = [false, 0];
       return;
     }
     const child = name === 'child',
@@ -1288,11 +1342,13 @@ function layOut(
       if (hat === 'straw' && load !== WORN['head-tray']) worn |= WORN.hat;
     }
     if (crew) crown = CREW.hat;
+    else if (enforcer) crown = ENFORCER.cap;
     else if (officer) crown = OFFICER.cap;
     else if (fights) [crown, worn] = [FIRE_CREW.helmet, worn | WORN.bands];
     else if (kind === 'worker') worn |= WORN.bag;
     else if (
       !load &&
+      !enforcer &&
       hand !== 'buckets' &&
       hand !== 'sack' &&
       !seated &&
@@ -1310,7 +1366,7 @@ function layOut(
     else if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
     else if (work === 'haul' || work === 'push') drawn = child || aboard ? drawn : 'haul';
     // They may take a step to the side meanwhile.
-    else if (work && !flap) {
+    else if (isTool(work) && !flap) {
       // Who lets the traffic go beckons with the other arm, and rests it now and then.
       const beckons = work === 'go' && time * 1.3 + ownOf(who, 20) * 97;
       [drawn, step] = ['idle', beckons && beckons % 5 < 3 && beckons % 1 < 0.5 ? 6 : WORK[work].pose]; // prettier-ignore
@@ -1332,7 +1388,7 @@ function layOut(
       if (load) step = step > 2 ? 0 : step;
       // A child hops where a grown-up would use their hands.
       else if (child) step = step > 6 && step !== 8 ? 0 : Math.min(step, 3);
-      else if (!pose && kind !== 'farmer' && (hand || ownOf(who, 4) < 0.2)) {
+      else if (!pose && !enforcer && kind !== 'farmer' && (hand || ownOf(who, 4) < 0.2)) {
         step = 10;
         if (!hand) worn |= WORN.phone;
       }
@@ -1350,19 +1406,22 @@ function layOut(
       ? size > 2
         ? CREW.hat
         : CREW.vests[+(ownOf(who, 9) > 0.7)]!
-      : officer
-        ? OFFICER.shirt
-        : fights
-          ? FIRE_CREW[size > 2 ? 'helmet' : 'coat']
-          : damp(paintOf(paint));
+      : enforcer
+        ? ENFORCER.vest
+        : officer
+          ? OFFICER.shirt
+          : fights
+            ? FIRE_CREW[size > 2 ? 'helmet' : 'coat']
+            : damp(paintOf(paint));
     // A margin round each of a crew would wipe out the pit they stand in; and none is left out for
     // being close to another, or to the roller.
     // Who pushes or drags something is right up against it, and who pushes leans over a car
     // (life/stalled.ts). A hose runs on into the hands of who holds it.
     const leans = work === 'push';
-    if (crew || officer || leans || work === 'haul' || work === 'hose') flags |= Flag.bare;
+    if (crew || officer || enforcer || leans || work === 'haul' || work === 'hose')
+      flags |= Flag.bare;
     const single = size > 2 && (hand === 'sack' || work === 'lift');
-    const tool = work === 'haul' || leans ? undefined : work;
+    const tool = isTool(work) ? work : undefined;
     const { carries, worked, throws } = at ?? {};
     const held: Held | undefined = single
       ? { carries: 'carry' }
@@ -1374,11 +1433,13 @@ function layOut(
     const own = [
       ...(officer ? [HELD.cap] : []),
       ...(work === 'phone' ? [HELD.call] : work === 'hook' ? [HELD.bent] : []),
+      ...(enforcer && wand && size < 3 ? [LIT_WAND] : []),
     ];
     const all = own.length ? [...(wears ?? []), ...own] : wears;
     figure(drawn, step, x, y, shirt, officer ? OFFICER.legs : legs, 0, crown, worn, size, undefined, all); // prettier-ignore
     if (leans) [body, nearer] = [false, 0];
     does?.();
+    if (enforcer) [body, nearer] = [false, 0];
     aside = 0;
     if (!hat || hatAt === undefined) return;
     // It hops along ahead of them, until they have it again.
@@ -2350,7 +2411,7 @@ function layOut(
       flags = over;
       mark(glyph, px, py, color);
     };
-    nearer = 1000;
+    nearer = OVER_CARS;
     const [left, top] = [x + fx * BOOM.turns, y + fy * BOOM.turns];
     const [tipX, tipY] = pxOf(...to);
     const reach = [(tipX - left) / box[0], (tipY - top) / box[1]] as const;
@@ -2565,16 +2626,21 @@ function layOut(
     if (time >= (stacks.at(-1)?.[0] ?? 0) + PLUME.every) stacks.push(now);
   };
 
-  /** The ground round a vendor's lamp: it lies on the map's own characters, under everybody. */
-  const lamplight = (x: number, y: number, glow: number) => {
+  /** The ground round a lamp: it lies on the map's own characters, under everybody. */
+  const lamplight = (
+    x: number,
+    y: number,
+    glow: number,
+    { reach, least, colors }: typeof LAMPLIGHT | typeof WANDLIGHT = LAMPLIGHT,
+  ) => {
     const [cols, rows] = [wide, tall].map(
-      (size, i) => Math.max(LAMPLIGHT.least[i]!, Math.round((2 * LAMPLIGHT.reach) / size)) | 1,
+      (size, i) => Math.max(least[i]!, Math.round((2 * reach) / size)) | 1,
     ) as [number, number];
     const before = [flags, standing, glides] as const;
     flags = CellBit.person | CellBit.vehicle | Flag.bare | (flags & Flag.held);
     standing = below = flat = true;
     glides = false;
-    const [near, far] = LAMPLIGHT.colors.map((color) => mixed(0, color, glow));
+    const [near, far] = colors.map((color) => mixed(0, color, glow));
     add(`pool${cols}x${rows}`, () => pool(cols, rows), x, y, near!, far!, far!);
     [flags, standing, glides] = before;
     below = flat = false;
@@ -2635,6 +2701,8 @@ function layOut(
     const own = (holder = size);
     if (own > 1 && agent.kite) size = 1;
     else if (own > 2 && agent.kiting) size = 2;
+    // What an enforcer's hands say has to be read from wherever the jam is.
+    else if (own > 2 && wide < SIGNS.far && isEnforcer(agent)) size = 2;
     else if (own > 2 && agent.peddler) size = own - 1;
     lay(agent);
     size = own;
@@ -2814,6 +2882,11 @@ function layOut(
     }
     flags |= Flag.whole;
     if (peddler?.lamp && !aloft && wide < SIZES[3]) lamplight(x, y, peddler.lamp);
+    if (agent.wand && !aloft && wide < SIGNS.far) {
+      // Under the wand where they hold it out, and else round their feet, wherever their arms are.
+      const ahead = agent.work === 'halt' ? Math.max(WAND.ahead, 1.5 * tall) : 0;
+      lamplight(x + fx * ahead, y + fy * ahead, 1, WANDLIGHT);
+    }
     if (peddler && isPeddlerCart(peddler.prop)) {
       const far = Math.hypot(fx, fy) || 1;
       const least = peddlerCartOffset(peddler.prop);

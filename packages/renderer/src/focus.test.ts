@@ -58,6 +58,10 @@ it('separates vendor attendants, pets, paddlers and carabao from their drawing c
   expect(lifeFocusOf({ ...base, people: [crew] })).toBe('works');
   expect(lifeFocusOf({ ...base, people: [crew], inspectionId: 7 })).toBe('people');
   expect(lifeFocusOf({ ...base, people: [crew], builds: true })).toBe('construction');
+  // An enforcer is one of their own, whether they direct or are on their way.
+  const enforcer = { ...crew, kind: 'enforcer' } as const;
+  for (const work of ['halt', undefined] as const)
+    expect(lifeFocusOf({ ...base, people: [enforcer], work, inspectionId: 7 })).toBe('enforcers');
   expect(lifeFocusOf({ ...base, kind: 'vehicle', vehicle: 'roller' })).toBe('works');
   expect(lifeFocusOf({ ...base, kind: 'vehicle', vehicle: 'garbagetruck' })).toBe('traffic');
   // Whoever comes to a fire goes with the truck; a neighbor with a bucket is one of the people.

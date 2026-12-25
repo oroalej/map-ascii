@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_STEER_SLOPE, steerLength, steerLimits, steerStep, steerStraight } from './lane-steer';
+import {
+  MAX_STEER_SLOPE,
+  squeezeLength,
+  steerLength,
+  steerLimits,
+  steerStep,
+  steerStraight,
+} from './lane-steer';
 
 function drive(delta: number, dx: number, limits = steerLimits('car', 11), slope = 0) {
   let remaining = delta,
@@ -124,5 +131,18 @@ describe('steerLength', () => {
 
   it('is zero when already there and straight', () => {
     expect(steerLength(0, 0, steerLimits('car', 8))).toBe(0);
+  });
+});
+
+describe('squeezeLength', () => {
+  const at = (v: number) => steerLength(1.6, 0, steerLimits('motorcycle', v));
+  it('is the road that steering takes at the pace it goes on at', () => {
+    expect(Math.abs(squeezeLength('motorcycle', 1.6, 0, 3, 3, 3.5) - at(3))).toBeLessThan(1);
+    expect(squeezeLength('motorcycle', 0, 0, 3, 3, 3.5)).toBe(0);
+  });
+  it('is less than at speed for a rider who brakes meanwhile', () => {
+    const out = squeezeLength('motorcycle', 1.6, 0, 7, 3, 3.5);
+    expect(out).toBeLessThan(at(7) - 1);
+    expect(out).toBeGreaterThan(at(3));
   });
 });

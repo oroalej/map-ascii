@@ -4,7 +4,7 @@
  */
 import { WORKS } from '../characters';
 import { sample } from '../life/exhaust';
-import type { Tool, WorksThing } from '../life/street-works';
+import type { StreetWork, Tool, WorksThing } from '../life/street-works';
 import { siteStamp } from './construction';
 import { potholeStamp } from './potholes';
 import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
@@ -118,6 +118,9 @@ export function worksStamp(
   });
 }
 
+/** Whether it is done with a tool: whoever hauls, pushes or directs traffic has a figure of their own. */
+export const isTool = (work: StreetWork | undefined): work is Tool =>
+  work !== undefined && work in WORK;
 type Step = readonly [
   turned: number,
   reach: number,
@@ -146,7 +149,7 @@ const thrown = (...water: NonNullable<Step[4]>): Step => [0, 1.1, 'O', BUCKET.em
  * their right, or their arm if they are at rest, how many m that reaches, and what is at its end:
  * `T` is a bar across it. From one step to the next it all moves on evenly. Whoever throws something
  * somewhere (`VisibleAgent.throws`) has turned there after two eighths, however far that is; water
- * flies on over whatever is before them. Who hauls has a figure of their own.
+ * flies on over whatever is before them.
  */
 export const WORK: Readonly<Record<Tool | 'carry', Work>> = {
   dig: {

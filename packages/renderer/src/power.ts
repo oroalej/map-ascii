@@ -1,19 +1,20 @@
 /**
  * Which electric lights burn just now (SPEC.md §4 "Taps"): the streetlights a visitor has switched,
- * and the block a brownout has darkened, and how the light comes back to it. Loaded with the
- * drawings, after the first frame. index.ts packs the lights again whenever `version` has gone up;
- * while nothing is switched it costs nothing.
+ * and the block a brownout has darkened, with the traffic lights at its corners, and how the light
+ * comes back to it. Loaded with the drawings, after the first frame. index.ts packs the lights again
+ * whenever `version` has gone up; while nothing is switched it costs nothing.
  */
 import { localMetricProjection, type UtilitySpan } from '@atlas/shared';
 import type { StreetFixture } from './life/fixtures';
 import type { VisitorActs } from './life/hold';
-import { signalIdentity } from './life/signals';
+import { signalIdentity, type SignalOffsets } from './life/signals';
 import type { VisibleAgent } from './life/simulate';
 import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
 import { areaAround } from './power/area';
 import { packBeacon } from './power/beacon';
-import { blockAround, type StreetTile } from './power/block';
+import { blockAround, CELL, type StreetTile } from './power/block';
 import { lights, packGenerators, runs, turnsOf, type Generator } from './power/generators';
+import { junctionsOf, mainsAt, type Mains } from './power/junction';
 import { BLINK_MS, blinks, blinksDark, DUSK, lampUnder, type LampFixture } from './power/lamps';
 import { ARC_LIGHT, markOf } from './power/mark';
 import {
@@ -22,6 +23,7 @@ import {
   diedIn,
   glareOf,
   orderAt,
+  orderNear,
   outAt,
   OUTAGE,
   outNow,
@@ -30,12 +32,16 @@ import {
   type Outage,
 } from './power/outage';
 import { packOutage } from './power/pack';
+import { beginsAt } from './power/wish';
 
+export type { Mains } from './power/junction';
 export type { LampFixture } from './power/lamps';
+export type { Wish } from './power/wish';
 export { LampWave } from './power/wave';
 
 type LngLat = readonly [number, number];
 type Unlit = NonNullable<VisitorActs['unlit']>;
+type Light = Unlit[number];
 type Switched = {
   at: LngLat;
   on: boolean;
@@ -51,8 +57,16 @@ const SAME = 3;
 const FUSE = { times: 5, ms: 5000 } as const;
 /** Nobody who clicks that quickly stops at the very click that did it: so long the rest do nothing, ms. */
 const GRACE_MS = 1500;
-/** How long the power is away, ms, unless someone brings it back. */
-const LASTS_MS = 40_000;
+/**
+ * How long the power is away, ms, unless someone brings it back: with a traffic light in the dark for as
+ * long as its streets take to jam and an enforcer to have them take a few turns (life/enforcers.ts).
+ */
+const LASTS_MS = { block: 40_000, junction: 110_000 } as const;
+/**
+ * A visitor's block ends in the middle of a junction, whose lights stand round it on the other corners as
+ * well: one within so many m of the dark has none of them.
+ */
+const CORNER_M = 10;
 /** So long after it began to come back a brownout is over, for whoever still puts a candle out. */
 const AFTER_MS = 8000;
 /** Not seen for so long, ms, nobody waits for the light to come back street by street. */
@@ -130,16 +144,25 @@ export class Power {
   private switched: Switched[] = [];
   private now = -Infinity;
   private blinksUntil = -Infinity;
-  /** When the power comes back by itself, and since when candles are being lit. */
-  private until = Infinity;
+  /** How long the power has been away, ms, by the clock it goes by (`tick`), and Life's when last asked. */
+  private away = 0;
+  private lived: number | undefined;
+  /** Since when candles are being lit. */
   private candlesFrom = Infinity;
+  /** By day there is nothing to darken but the traffic lights. */
+  private day = false;
   /** `picture` as `version` has it. */
   private shown = 0;
   /** The fixtures last given out, for those given in, and which of them stood dark. */
   private hardware:
     | { of: readonly StreetFixture[]; version: number; dark: string; out: readonly StreetFixture[] }
     | undefined;
-  /** The traffic lights without power, as last asked for. */
+  /**
+   * The traffic lights in the brownout, and the orders of the ground that each goes by: whatever comes into
+   * view or leaves it, they are in it until its end.
+   */
+  private readonly junctions = new Map<string, { light: Light; orders: readonly number[] }>();
+  /** Those without power, as last asked for. */
   private signals: { of: readonly StreetFixture[]; version: number; out: Unlit } | undefined;
 
   /** Whether time changes anything: a lamp blinks, or there is a brownout. */
@@ -191,16 +214,22 @@ export class Power {
 
   /**
    * On to `now`. Whether the power has begun to come back by itself. `still`: with nothing moving on
-   * the map, what changes does so at once.
+   * the map, what changes does so at once. `lived` is Life's clock, ms: with a traffic light in the
+   * dark the power is away by that, as whoever drives there stands still while it does.
    */
-  tick(now: number, still: boolean): boolean {
-    const away = now - this.now > AWAY_MS;
+  tick(now: number, still: boolean, lived = now): boolean {
+    const passed = now - this.now;
+    const { outage, junctions } = this;
+    const jams = junctions.size > 0 && !still;
+    this.away += jams && this.lived !== undefined ? lived - this.lived : passed;
+    this.lived = lived;
     this.now = now;
-    const { outage } = this;
-    if (outage && outage.back === undefined && now >= this.until) {
-      if (away) this.end();
+    const lasts = jams ? LASTS_MS.junction : LASTS_MS.block;
+    if (outage && !outage.fault && outage.back === undefined && this.away >= lasts) {
+      const missed = passed > AWAY_MS;
+      if (missed) this.end();
       else this.restore(now, still);
-      return !away;
+      return !missed;
     }
     // Shown once more, as whoever was away meanwhile still sees some of the lamps dark.
     if (outage?.back !== undefined && now >= outage.back + Math.max(AFTER_MS, this.front(outage)))
@@ -221,6 +250,13 @@ export class Power {
   mayCut(lamp: LampFixture) {
     return this.whole && this.burns(lamp.base);
   }
+  /** Where a traffic light, for vehicles or for people, may take that of the block at its corner, at any hour. */
+  mainsOf({ base, seed, midBlock }: Light & { base: LngLat }, fixtures: readonly StreetFixture[]) {
+    if (!this.whole) return undefined;
+    const key = signalIdentity(seed, midBlock);
+    const junction = junctionsOf(fixtures).find((one) => one.key === key);
+    return junction && mainsAt(junction, base);
+  }
 
   /**
    * Someone clicked a lamp: it goes `on` or `off`, or the light comes `back` to its block, or it was
@@ -229,13 +265,7 @@ export class Power {
    */
   press({ base: at }: LampFixture, now: number, still: boolean) {
     const { outage } = this;
-    if (outage && outAt(outage, at, now)) {
-      // What a storm did is for the crew.
-      if (outage.fault || outage.back !== undefined || now - outage.since < GRACE_MS)
-        return undefined;
-      this.restore(now, still);
-      return 'back';
-    }
+    if (outage && outAt(outage, at, now)) return this.revive(now, still) ? 'back' : undefined;
     let lamp = this.of(at);
     if (!lamp) this.switched.push((lamp = { at, on: true, since: -Infinity, times: [] }));
     lamp.times = [...lamp.times.filter((time) => now - time <= FUSE.ms), now];
@@ -250,13 +280,27 @@ export class Power {
     return lamp.on ? 'on' : 'off';
   }
 
+  /** Someone clicked a traffic light: whether the light comes back for that, as at a click on a dark lamp. */
+  pressLight({ seed, midBlock }: Light, now: number, still: boolean): boolean {
+    const dark = this.outage && this.junctions.get(signalIdentity(seed, midBlock));
+    if (!dark?.orders.some((order) => outNow(this.outage!, order, now))) return false;
+    return this.revive(now, still);
+  }
+  /** At a click on what is dark. */
+  private revive(now: number, still: boolean): boolean {
+    const { fault, since } = this.outage!;
+    // What a storm did is for the crew.
+    return !fault && now - since >= GRACE_MS && this.relight(now, still);
+  }
+
   /**
-   * Take the power of the block round a lamp, by the streets of the tiles about it. With a `line` that
-   * a storm brought down there it is that of the whole neighborhood, where nobody lights a candle,
-   * and it stays away until the line is `repaired`. `block`: that ground, where it is known already.
+   * Take the power of the block beside a lamp or a traffic light, by the streets of the tiles about it.
+   * With a `line` that a storm brought down there it is that of the whole neighborhood, where nobody
+   * lights a candle, and it stays away until the line is `repaired`. `block`: that ground, where it is
+   * known already.
    */
   cut(
-    lamp: LampFixture,
+    lamp: Mains,
     tiles: readonly StreetTile[],
     now: number,
     still: boolean,
@@ -270,7 +314,10 @@ export class Power {
       since: line ? now + FLARE.dark : still ? now - OUTAGE.darkMs : now,
       ...(line && { fault: { ...line, since: now } }),
     };
-    this.until = line ? Infinity : now + LASTS_MS;
+    this.away = 0;
+    this.lived = undefined;
+    this.junctions.clear();
+    this.signals = undefined;
     this.candlesFrom = line ? Infinity : still ? -Infinity : now;
     this.changed(now);
   }
@@ -305,7 +352,11 @@ export class Power {
   }
   /** The line a storm brought down is up again. Whether the light comes back for that. */
   repaired(now: number, still: boolean): boolean {
-    if (!this.outage?.fault || this.outage.back !== undefined) return false;
+    return !!this.outage?.fault && this.relight(now, still);
+  }
+  /** The power is on again, whatever took it. Whether the light comes back only now. */
+  relight(now: number, still: boolean): boolean {
+    if (!this.outage || this.outage.back !== undefined) return false;
     this.restore(now, still);
     return true;
   }
@@ -317,14 +368,19 @@ export class Power {
   end() {
     if (!this.outage) return;
     this.outage = undefined;
+    this.junctions.clear();
     this.changed(this.now);
   }
-  /** By day no streetlight burns, and by the next dusk they all do again; but a line that is down is down. */
+  /**
+   * By day no streetlight burns, and by the next dusk they all do again. A brownout goes on: a traffic
+   * light has none by day either.
+   */
   dawn(lampDay: number) {
-    if (1 - lampDay >= DUSK) return;
-    if (!this.outage?.fault) this.end();
-    if (!this.switched.length) return;
-    this.switched = [];
+    const day = 1 - lampDay < DUSK;
+    const turned = day !== this.day && !!this.outage;
+    this.day = day;
+    if (day && this.switched.length) this.switched = [];
+    else if (!turned) return;
     this.changed(this.now);
   }
 
@@ -404,22 +460,41 @@ export class Power {
     return out;
   }
 
-  /** Which of the traffic lights a storm has left without power. A visitor's own brownout leaves them theirs. */
+  /** Looks for the traffic lights in the brownout among those that have come with their tiles. */
+  private find(fixtures: readonly StreetFixture[]) {
+    const { block, fault } = this.outage!;
+    for (const { key, seed, midBlock, heads, middle } of junctionsOf(fixtures)) {
+      if (this.junctions.has(key)) continue;
+      const orders = heads.map((head) => orderAt(block, head)).filter((order) => order > 0);
+      const beside = !orders.length && !fault && orderNear(block, middle, CORNER_M / CELL);
+      if (beside) orders.push(beside);
+      if (orders.length) this.junctions.set(key, { light: { seed, midBlock }, orders });
+    }
+  }
+  /** Which of the traffic lights are without power: all of a junction, once one of them is. */
   unlit(fixtures: readonly StreetFixture[]): Unlit | undefined {
-    const { outage, version, signals } = this;
-    if (!outage?.fault) return undefined;
-    if (signals?.of === fixtures && signals.version === version) return signals.out;
-    const out = new Map<string, Unlit[number]>();
-    for (const fixture of fixtures)
-      if (fixture.kind === 'signal' && outAt(outage, fixture.base, this.now)) {
-        const { seed, midBlock } = fixture;
-        out.set(signalIdentity(seed, midBlock), { seed, midBlock });
-      }
-    this.signals = { of: fixtures, version, out: [...out.values()] };
-    return this.signals.out;
+    const { outage, version, signals, now } = this;
+    if (!outage) return undefined;
+    if (signals?.of !== fixtures) this.find(fixtures);
+    else if (signals.version === version) return signals.out;
+    const out = [...this.junctions.values()].flatMap(({ light, orders }) =>
+      orders.some((order) => outNow(outage, order, now)) ? [light] : [],
+    );
+    this.signals = { of: fixtures, version, out };
+    return out;
+  }
+  /** `offsets` with these lights dark, as the simulation has it once it is told of them. */
+  shifts(offsets: SignalOffsets | undefined, fixtures: readonly StreetFixture[]) {
+    const unlit = this.unlit(fixtures);
+    if (!unlit?.length) return offsets;
+    const dark: Record<string, SignalOffsets[string]> = { ...offsets };
+    for (const { seed, midBlock } of unlit)
+      dark[signalIdentity(seed, midBlock)] = { ahead: 0, broken: Infinity };
+    return dark;
   }
 
   readonly lampAt = lampUnder;
+  readonly beginsAt = beginsAt;
   /** Whether one of the `fixtures` given out burns by now; one that flickers does. */
   readonly burning = ({ out, state }: LampFixture, lampDay: number) =>
     !out && state !== LampState.dead && 1 - lampDay >= DUSK;
@@ -436,7 +511,8 @@ export class Power {
   /** The brownout on the light texture (power/pack.ts), last of all. */
   readonly mark = (texels: Uint8Array, grid: LightGrid) => {
     const { outage, now } = this;
-    if (!outage) return;
+    // A visitor's darkens nothing in a sunny street.
+    if (!outage || (this.day && !outage.fault)) return;
     if (outage.beacon) packBeacon(texels, grid, outage.beacon);
     packOutage(texels, grid, outage, now, this.candles());
     packGenerators(texels, grid, outage, now);

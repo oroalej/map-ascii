@@ -14,15 +14,32 @@ import type { Mover } from './simulate';
 import { VEHICLES } from './vehicles';
 import { complete } from './cooperate';
 import type { LifeDiagnostics } from './diagnostics';
-import type { Movement } from './junctions';
+import type { Junction, Movement } from './junctions';
+import type { UnlitJunctions } from './unlit-junctions';
 
-/** `blink`: the controller has broken down, and all of its heads blink amber together. */
+/** `blink`: the controller has broken down, or rests late at night, and all of its heads blink amber together. */
 export type SignalColor = 'green' | 'amber' | 'red' | 'blink';
 /**
- * What visitors did to a controller: how far ahead its cycle runs, s, and until when it is broken. One
- * without power is so forever, until it is back: that one doesn't blink, but is dark.
+ * A traffic enforcer has the streets of a controller take turns by hand (life/enforcers.ts): `go` has
+ * its turn from `since` until `until`, by the clock, and then the time an amber takes to come to a stop.
+ * Without `go`, and before and after that, nobody has.
  */
-export type SignalShift = { readonly ahead: number; readonly broken?: number };
+export type Directed = {
+  readonly go?: 'a' | 'b' | undefined;
+  readonly since: number;
+  readonly until: number;
+};
+/**
+ * What keeps a controller from its cycle: how far ahead visitors made it run, s, and until when it is
+ * broken. One without power is so forever, until it is back: that one doesn't blink, but is dark, and
+ * may be `directed`. One that `rests` blinks amber late at night, as nothing is wrong with it.
+ */
+export type SignalShift = {
+  readonly ahead: number;
+  readonly broken?: number;
+  readonly directed?: Directed;
+  readonly rests?: true;
+};
 export type SignalOffsets = Readonly<Record<string, SignalShift>>;
 /** What came of a click on a head: the green ended, it was clearing, it broke, or it was broken. */
 export type SignalWent = 'changed' | 'busy' | 'broke' | 'dead';
@@ -44,6 +61,8 @@ export class SignalPresses {
   readonly offsets: Record<string, SignalShift> = {};
   /** Those broken down at the clock last asked for (`mend`). */
   readonly broken = new Set<string>();
+  /** Those that tell nobody who goes, and no enforcer does either: broken, without power or at rest. */
+  readonly mute = new Set<string>();
   private readonly clicks = new Map<string, number[]>();
   /**
    * Ends the green. Amber and clearance, and the mid-block pedestrian window, always finish in full,
@@ -52,7 +71,8 @@ export class SignalPresses {
   press(seed: number, midBlock: boolean, clock: number): SignalWent {
     const key = signalIdentity(seed, midBlock);
     const phase = signalState(seed, clock, midBlock, this.offsets);
-    if (phase.a === 'blink') return 'dead';
+    // The button of one that rests works, but there is no turn to end.
+    if (phase.a === 'blink') return isBroken(this.offsets[key], clock) ? 'dead' : 'busy';
     const clicks = (this.clicks.get(key) ?? []).filter((at) => clock - at <= FAULT.within);
     clicks.push(clock);
     this.clicks.set(key, clicks);
@@ -62,7 +82,7 @@ export class SignalPresses {
       return 'broke';
     }
     if (phase.a !== 'green' && phase.b !== 'green') return 'busy';
-    this.offsets[key] = { ahead: (this.offsets[key]?.ahead ?? 0) + phase.left };
+    this.put(key, { ahead: (this.offsets[key]?.ahead ?? 0) + phase.left });
     return 'changed';
   }
   private fail(seed: number, midBlock: boolean, broken: number) {
@@ -70,17 +90,44 @@ export class SignalPresses {
     const cycle = cycleOf(stagesOf(seed, midBlock));
     // The normal cycle starts again with its first green.
     const ahead = broken < Infinity ? -(broken + SIGNAL.amber + FAULT.red + (seed % cycle)) : 0;
-    this.offsets[key] = { ahead, broken };
     this.broken.add(key);
+    this.put(key, { ahead, broken, ...(this.offsets[key]?.rests && { rests: true }) });
+  }
+  private put(key: string, shift: SignalShift) {
+    this.offsets[key] = shift;
+    if ((this.broken.has(key) && !shift.directed) || shift.rests) this.mute.add(key);
+    else this.mute.delete(key);
   }
   /** Its power goes, or is back at `clock`: then it comes up as one does that was broken. */
   power(seed: number, midBlock: boolean, clock?: number) {
     this.fail(seed, midBlock, clock ?? Infinity);
   }
+  /** Someone directs the streets of one without power, or nobody does any more. */
+  direct(seed: number, midBlock: boolean, directed?: Directed) {
+    const key = signalIdentity(seed, midBlock),
+      shift = this.offsets[key];
+    if (shift?.broken !== Infinity) return;
+    const { directed: _before, ...dark } = shift;
+    this.put(key, directed ? { ...dark, directed } : dark);
+  }
+  /** It goes to rest for the night, or comes up again at `clock` like one that was broken. */
+  rest(seed: number, midBlock: boolean, rests: boolean, clock: number) {
+    const key = signalIdentity(seed, midBlock),
+      shift = this.offsets[key];
+    if (rests === !!shift?.rests) return;
+    const { rests: _before, ...awake } = shift ?? { ahead: 0 };
+    this.offsets[key] = awake;
+    if (rests) this.put(key, { ...awake, rests });
+    else if (this.broken.has(key)) this.put(key, awake);
+    else this.fail(seed, midBlock, clock);
+  }
   /** Those that work again by `clock`. */
   mend(clock: number): string[] {
     const mended = [...this.broken].filter((key) => !isBroken(this.offsets[key], clock));
-    for (const key of mended) this.broken.delete(key);
+    for (const key of mended) {
+      this.broken.delete(key);
+      this.put(key, this.offsets[key]!);
+    }
     return mended;
   }
   snapshot(): SignalOffsets | undefined {
@@ -126,6 +173,8 @@ export function signalState(
     const phase = faultAt(shift.broken - clock);
     if (phase) return phase;
   }
+  if (shift?.rests)
+    return { a: 'blink', b: 'blink', walkA: false, walkB: false, left: restsFor(clock) };
   if (shift) clock += shift.ahead;
   const stages = stagesOf(seed, midBlock);
   const cycle = cycleOf(stages);
@@ -142,6 +191,34 @@ export function signalState(
     phase -= stage.length;
   }
   throw new Error('invalid signal clock');
+}
+/** One at rest is lit in the first half of every beat, all of them together: until the next one, s. */
+const restsFor = (clock: number) =>
+  2 / BLINKS - (((clock % (2 / BLINKS)) + 2 / BLINKS) % (2 / BLINKS));
+/**
+ * What traffic goes by: the lights, or whoever directs it while they are dark. Heads show
+ * `signalState`; the two differ only there.
+ */
+export function trafficState(
+  seed: number,
+  clock: number,
+  midBlock = false,
+  offsets?: SignalOffsets,
+): SignalPhase {
+  const shift = offsets?.[signalIdentity(seed, midBlock)];
+  if (shift?.broken !== Infinity || !shift.directed)
+    return signalState(seed, clock, midBlock, offsets);
+  const { go, since, until } = shift.directed;
+  const halt: SignalPhase = { a: 'red', b: 'red', walkA: false, walkB: false, left: Infinity };
+  if (!go || clock < since || clock >= until + SIGNAL.amber) return halt;
+  const goes = clock < until;
+  return {
+    ...halt,
+    [go]: goes ? 'green' : 'amber',
+    walkA: goes && go === 'a' && !midBlock,
+    walkB: goes && go === 'b',
+    left: until - clock + (goes ? 0 : SIGNAL.amber),
+  };
 }
 /** Broken for `left` s more, then amber and red all round until everyone is out of the way. */
 function faultAt(left: number): SignalPhase | undefined {
@@ -191,7 +268,19 @@ export function pedestrianState(
   group: 'a' | 'b',
   offsets?: SignalOffsets,
 ): 'walk' | 'flash' | 'dont' | 'dark' {
-  const phase = signalState(seed, clock, midBlock, offsets);
+  return walkingIn(signalState(seed, clock, midBlock, offsets), group);
+}
+/** Whether people on foot may go, by the lights or by whoever directs them (`trafficState`). */
+export function walkState(
+  seed: number,
+  clock: number,
+  midBlock: boolean,
+  group: 'a' | 'b',
+  offsets?: SignalOffsets,
+) {
+  return walkingIn(trafficState(seed, clock, midBlock, offsets), group);
+}
+function walkingIn(phase: SignalPhase, group: 'a' | 'b') {
   if (phase.a === 'blink') return 'dark';
   if (!(group === 'a' ? phase.walkA : phase.walkB)) return 'dont';
   return phase.left >= SIGNAL.walkMin ? 'walk' : 'flash';
@@ -215,6 +304,9 @@ export class SignalControl {
   offsets?: SignalOffsets;
   /** Controllers that have broken down (`SignalPresses.broken`). */
   broken?: ReadonlySet<string>;
+  /** Those that leave it to the traffic who goes (`SignalPresses.mute`), and how it gets on then. */
+  mute?: ReadonlySet<string>;
+  unlit?: UnlitJunctions;
   readonly signals: Signal[] = [];
   private readonly stops = new Map<number, Stop[]>();
   constructor(
@@ -305,17 +397,52 @@ export class SignalControl {
         TILE_QUANTIZATION_TOLERANCE,
     );
   }
-  /** Whether the lights of a crossing have broken down. */
+  /** Whether nothing tells people at a crossing with lights when to go. */
   crossingOut(centre: Point): boolean {
-    const controller = this.broken?.size && this.crossingAt(centre)?.controller;
-    return !!controller && this.broken!.has(signalIdentity(controller.seed, controller.midBlock));
+    const controller = this.mute?.size && this.crossingAt(centre)?.controller;
+    return !!controller && this.mute!.has(signalIdentity(controller.seed, controller.midBlock));
   }
-  /** Whether those of a junction have, so that it goes by the rules of one without. */
+  /** The controllers of a junction, kept as every vehicle there asks for them while any is mute. */
+  private readonly governing = new WeakMap<Junction, { id: string; seed: number }[]>();
+  private muteAt(movement: Movement) {
+    const { mute } = this;
+    if (!mute?.size) return undefined;
+    let found = this.governing.get(movement.junction);
+    if (!found) {
+      found = this.controllersOf(movement).map(({ seed, a }) => ({
+        id: signalIdentity(seed, a < 0),
+        seed,
+      }));
+      this.governing.set(movement.junction, found);
+    }
+    return found.find(({ id }) => mute.has(id));
+  }
+  /** Nor the vehicles at a junction, so that it goes by the rules of one without. */
   junctionOut(movement: Movement): boolean {
-    return (
-      !!this.broken?.size &&
-      this.controllersOf(movement).some((s) => this.broken!.has(signalIdentity(s.seed, s.a < 0)))
-    );
+    return this.muteAt(movement) !== undefined;
+  }
+  /** The seed of the lights of a junction that have no power, and that nobody directs. */
+  darkAt(movement: Movement): number | undefined {
+    const light = this.muteAt(movement);
+    return light && this.offsets?.[light.id]?.broken === Infinity ? light.seed : undefined;
+  }
+  /** How far, m, a vehicle is before the next line whose lights tell it nothing, and if they are dark. */
+  muteAhead(m: Mover): { far: number; dark: boolean } | undefined {
+    const stops = this.mute?.size ? this.stops.get(m.line) : undefined;
+    if (!stops) return undefined;
+    const progress = this.along[m.from]! + m.dir * m.d;
+    let next: { far: number; dark: boolean } | undefined;
+    for (const stop of stops) {
+      if (stop.dir !== undefined && stop.dir !== m.dir) continue;
+      const far = this.stopAhead(m, stop, progress) / this.perMeter;
+      if (far < 0 || far >= Math.min(SIGNAL.lookahead, next?.far ?? Infinity)) continue;
+      const midBlock = stop.signal.a < 0,
+        id = signalIdentity(stop.signal.seed, midBlock);
+      // Where nobody drives across there is nobody to take turns with.
+      if (this.mute!.has(id))
+        next = { far, dark: !midBlock && this.offsets?.[id]?.broken === Infinity };
+    }
+    return next;
   }
   find(seed: number, midBlock: boolean): Readonly<Signal> | undefined {
     return this.signals.find((s) => s.seed === seed && s.a < 0 === midBlock);
@@ -358,7 +485,7 @@ export class SignalControl {
       if (clearing?.has(stop.signal.key ?? `legacy:${stop.signal.x}/${stop.signal.y}`)) continue;
       const ahead = this.stopAhead(m, stop, progress);
       if (ahead < -0.5 * this.perMeter || ahead >= SIGNAL.lookahead * this.perMeter) continue;
-      const state = signalState(stop.signal.seed, clock, stop.signal.a < 0, this.offsets)[
+      const state = trafficState(stop.signal.seed, clock, stop.signal.a < 0, this.offsets)[
         stop.group
       ];
       const brake = (m.vehicle ? kinematicsOf(m.vehicle).brake : SIGNAL.brake) * this.perMeter;
@@ -379,7 +506,7 @@ export class SignalControl {
         driver &&
         state === 'green' &&
         v < DRIVER.standing * this.perMeter &&
-        signalState(stop.signal.seed, clock - driver.reaction, stop.signal.a < 0, this.offsets)[
+        trafficState(stop.signal.seed, clock - driver.reaction, stop.signal.a < 0, this.offsets)[
           stop.group
         ] !== 'green'
       ) {
@@ -401,7 +528,9 @@ export class SignalControl {
       )
         continue;
       const ahead = this.stopAhead(m, stop, progress) / this.perMeter;
-      if (ahead >= -0.5 && ahead < SIGNAL.lookahead) return { ahead, group: stop.group };
+      // Whoever nosed in while they were dark is still before it, too.
+      if (ahead >= -Math.max(0.5, 0.1 + (this.unlit?.nosed(m) ?? 0)) && ahead < SIGNAL.lookahead)
+        return { ahead, group: stop.group };
     }
     return undefined;
   }
@@ -412,7 +541,7 @@ export class SignalControl {
     return (
       !!at &&
       (v * v) / (2 * kinematicsOf(m.vehicle).brake) <= at.ahead &&
-      signalState(seed, clock, midBlock, this.offsets)[at.group] === 'amber'
+      trafficState(seed, clock, midBlock, this.offsets)[at.group] === 'amber'
     );
   }
   /** Whether a point `along` a line (tile units) is within `reach` of a light on it. */
@@ -437,9 +566,22 @@ export class SignalControl {
     return (
       m.dir * (stop.along - progress) -
       ((stop.exact ? 0 : stop.signal.radius + SIGNAL.gap) +
-        (m.vehicle ? VEHICLES[m.vehicle].length / 2 : 2)) *
+        (m.vehicle ? VEHICLES[m.vehicle].length / 2 : 2) -
+        (m.maneuver?.front ?? 0)) *
         this.perMeter
     );
+  }
+  /** Whether the light before a vehicle is red, or whoever directs traffic has it wait. */
+  redAhead(m: Mover, clock: number): boolean {
+    const progress = this.along[m.from]! + m.dir * m.d;
+    for (const stop of this.stops.get(m.line) ?? []) {
+      if (stop.dir !== undefined && stop.dir !== m.dir) continue;
+      const ahead = this.stopAhead(m, stop, progress) / this.perMeter;
+      if (ahead < -0.5 || ahead >= SIGNAL.lookahead) continue;
+      const { seed, a } = stop.signal;
+      if (trafficState(seed, clock, a < 0, this.offsets)[stop.group] === 'red') return true;
+    }
+    return false;
   }
   allows(
     m: Mover,
@@ -463,14 +605,14 @@ export class SignalControl {
             Math.hypot(a.x - x, a.y - y) <= TILE_QUANTIZATION_TOLERANCE,
         );
         if (!entry) continue;
-        const state = signalState(s.seed, clock, s.a < 0, this.offsets)[entry.arm.group];
+        const state = trafficState(s.seed, clock, s.a < 0, this.offsets)[entry.arm.group];
         const brake = kinematicsOf(m.vehicle).brake * this.perMeter;
         if (state === 'red' || (state === 'amber' && (m.v ?? m.speed) ** 2 / (2 * brake) <= ahead))
           return false;
         continue;
       }
       if (Math.hypot(s.x - x, s.y - y) > (s.radius + 2) * this.perMeter) continue;
-      const state = signalState(s.seed, clock, s.a < 0, this.offsets)[
+      const state = trafficState(s.seed, clock, s.a < 0, this.offsets)[
         group(s, movement?.inHx ?? m.hx, movement?.inHy ?? m.hy)
       ];
       const brake = kinematicsOf(m.vehicle).brake * this.perMeter;

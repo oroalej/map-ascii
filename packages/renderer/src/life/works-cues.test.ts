@@ -278,6 +278,16 @@ describe('when they keep quiet', () => {
     expect(says(0)).toEqual([]);
   });
 
+  it('is not of anyone who directs the traffic next to a truck', () => {
+    const [look] = person(0).people!;
+    const enforcer = (clock: number) => {
+      const agent = person(3, { work: 'halt', people: [{ ...look!, kind: 'enforcer' }] });
+      const truck = thing(0, { kind: 'vehicle', vehicle: 'garbagetruck' });
+      return frameOf(clock, [], [sent(agent, { work: 'halt' }, true)], {}, [truck]);
+    };
+    expect(bubbles(cuesOf(), enforcer)).toEqual([]);
+  });
+
   it('is thanks from one of the crew who takes a bag to the truck, not that they are late', () => {
     const { agent, ...one } = sent(worker(1, undefined, { ahead: [0, 0] }), { bag: true });
     const truck = thing(0, { kind: 'vehicle', vehicle: 'garbagetruck' });
