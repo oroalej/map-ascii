@@ -616,7 +616,7 @@ Two entries (`weather-clouds-like-falls`, `weather-clouds-is-it-falls`, five wor
 
 ## Crowds (2026-12-25)
 
-Four original one-speaker calls with fifteen other wordings, for the crowds of `life.crowds`. They are cheers with `conditions.works`, so nobody else says them. **No native speaker has checked them.** With these the catalog has 772 of 800 entries. The drivers in line say what the `calling` mood of a tricycle has already ("Trike! Trike!").
+Four original one-speaker calls with fifteen other wordings, for the crowds of `life.crowds`. They are cheers with `conditions.works`, so nobody else says them. **No native speaker has checked them.** With these the catalog has 774 of 800 entries. The drivers in line say what the `calling` mood of a tricycle has already ("Trike! Trike!").
 
 | ID | Bikol | Said by |
 | --- | --- | --- |
