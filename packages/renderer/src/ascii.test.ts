@@ -10,7 +10,7 @@ import { setChangedUniforms, type CellTargets, type GL } from './gpu';
 import { deletePrograms, type Programs } from './gpu-context';
 import { placeGrid, type View } from './grid';
 import type { SceneTarget } from './scene';
-import { asciiFragment, LETTERS, SHAPES } from './shaders/ascii';
+import { asciiFragment, dropsFragment, LETTERS, SHAPES } from './shaders/ascii';
 import { roofFragment } from './shaders/drawings/roofs';
 import { markFragment } from './shaders/drawings/streets';
 import { inkTreeFragment } from './shaders/drawings/trees';
@@ -177,6 +177,7 @@ const setup = () => {
     emptyVao: 'vao',
     streetText: {},
     glyphVariants: new Map(),
+    optional: new Map([['drops', { info: program('drops') }]]),
   } as unknown as Programs;
   for (const name of ['labels', 'cell', 'select', 'glyph'] as const) programs[name] = programs.pick;
   const scene = { width: 321, height: 200, texture: 'scene' } as unknown as SceneTarget;
@@ -203,8 +204,10 @@ const setup = () => {
 };
 /** What the last pass gave each program. */
 const uniforms = () => {
-  const [pick, print] = vi.mocked(setChangedUniforms).mock.calls.slice(-2);
-  return { pick: pick![1], print: print![1] };
+  const given = vi.mocked(setChangedUniforms).mock.calls;
+  const of = (name: string) =>
+    given.filter(([info]) => (info.program as unknown) === name).at(-1)?.[1] ?? {};
+  return { pick: of('pick'), drops: of('drops'), print: of('print') };
 };
 
 it('reads the ground without the crowns once trees draw themselves', () => {
@@ -261,6 +264,39 @@ it('darkens the roofs of whoever sleeps, and none before it is known who does', 
   expect(uniforms().pick.u_awake).toBe(awake);
 });
 
+const POURS = { weather: { rain: 1, wind: null }, rainColor: [1, 1, 1] } as const;
+
+it('works out the rain once a character, for the print to read', () => {
+  const { programs, pass } = setup();
+  const v = view();
+  const { slots, box, offset } = asciiGrid(v, gridFor(v));
+  pass(v);
+  expect(uniforms().print).toMatchObject({ u_rains: false });
+  calls.useProgram!.mockClear();
+  calls.viewport!.mockClear();
+  pass(v, 'Mono', { ...POURS, fresh: false });
+  expect(calls.useProgram!.mock.calls).toEqual([['drops'], ['print']]);
+  expect(calls.viewport!.mock.calls.slice(-2)).toEqual([
+    [0, 0, ...slots],
+    [0, 0, v.width, v.height],
+  ]);
+  const { drops } = programs.ascii!;
+  expect(uniforms().drops).toMatchObject({ u_box: box, u_offset: offset });
+  expect(uniforms().print).toMatchObject({ u_rains: true, u_drops: drops!.picks });
+  // It goes with the characters it is for.
+  pass(view({ width: v.width + 100 }), 'Mono', POURS);
+  expect(calls.deleteTexture).toHaveBeenCalledWith(drops!.picks);
+  expect(programs.ascii!.drops).not.toBe(drops);
+});
+
+it('prints the map without rain while the program for that links', () => {
+  const { programs, pass } = setup();
+  programs.optional!.set('drops', { failed: true });
+  pass(view(), 'Mono', POURS);
+  expect(calls.useProgram!.mock.calls).toEqual([['pick'], ['print']]);
+  expect(uniforms().print).toMatchObject({ u_rains: false });
+});
+
 it('lets rain fall as characters that lie along the wind, and in sheets only when it pours', () => {
   const { pass } = setup();
   const rainy = (dir: [number, number], more: Partial<AsciiFrame['weather']> = {}) => {
@@ -269,9 +305,9 @@ it('lets rain fall as characters that lie along the wind, and in sheets only whe
       rainColor: [1, 1, 1],
       time: 12,
     });
-    const { print } = uniforms();
-    expect(print.u_time).toBe(12);
-    return print as Record<string, number[]>;
+    const { drops } = uniforms();
+    expect(drops.u_time).toBe(12);
+    return drops as Record<string, number[]>;
   };
   const strokes = (
     [
@@ -284,27 +320,26 @@ it('lets rain fall as characters that lie along the wind, and in sheets only whe
   expect(strokes).toEqual(['-', '\\', '|', '/']);
   expect(rainy([1, 1]).u_dense![1]).toBeGreaterThan(0.1);
   expect(rainy([1, 1], { kind: 'drizzle' }).u_dense![1]).toBe(0);
-  expect(rainy([1, 1], { rain: 0 }).u_dense).toEqual([0, 0]);
 });
 
 it('shows the rain by night in the light of lamps and headlights', () => {
   const { pass } = setup();
-  pass(view());
+  pass(view(), 'Mono', POURS);
   // By day, and before the drawings have loaded, the lights count for nothing.
-  expect(uniforms().print).toMatchObject({ u_shines: [0, 0], u_beamed: 0 });
+  expect(uniforms().drops).toMatchObject({ u_shines: [0, 0], u_beamed: 0 });
   const drawMoving = vi.fn();
   const beams = vi.fn(() => {
     // What this frame's headlights light is known once whoever moves is drawn.
     expect(drawMoving).toHaveBeenCalledOnce();
     return { u_beams: 'beams', u_beamed: 1 };
   });
-  pass(view(), 'Mono', { dark: [1, 0.5], beams, drawMoving });
-  const { print } = uniforms();
-  expect(print).toMatchObject({ u_shines: [1, 0.5], u_beams: 'beams', u_beamed: 1 });
-  // All that the print asks for of the lights and their grid is there.
+  pass(view(), 'Mono', { ...POURS, dark: [1, 0.5], beams, drawMoving });
+  const { drops } = uniforms();
+  expect(drops).toMatchObject({ u_shines: [1, 0.5], u_beams: 'beams', u_beamed: 1 });
+  // All that the rain asks for of the lights and their grid is there.
   for (const name of ['u_lights', 'u_shift', 'u_cell']) {
-    expect(asciiFragment).toMatch(new RegExp(`uniform \\w+ ${name};`));
-    expect(print).toHaveProperty(name);
+    expect(dropsFragment).toMatch(new RegExp(`uniform \\w+ ${name};`));
+    expect(drops).toHaveProperty(name);
   }
 });
 

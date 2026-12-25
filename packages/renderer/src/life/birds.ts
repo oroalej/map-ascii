@@ -162,7 +162,7 @@ export const HABITAT_NAMES = ['water', 'field', 'park', 'trees'] as const;
 
 /**
  * A day species for a flock over a roost of `habitat`, by the species' weights for it (night
- * creatures are spawned apart, simulate.ts `spawnFlocks`).
+ * creatures are spawned apart, tile/spawn.ts `spawnFlocks`).
  */
 export function pickSpecies(habitat: Habitat, rng: () => number): BirdSpecies {
   const key = HABITAT_NAMES[habitat];

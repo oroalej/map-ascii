@@ -1,0 +1,161 @@
+import { asciiBox } from '../ascii';
+import type { Fields } from '../fields';
+import { isHeard } from '../life/bystander';
+import { eventGroundAllows, groundForRoute } from '../life/ground-events';
+import { gustOverMap } from '../life/gusts';
+import type { VisibleAgent } from '../life/simulate';
+import type { WindNow } from '../life/wind';
+import { metersPerCssPx } from '../passes';
+import type { River } from '../river';
+import type { MistTrail, Wildlife } from '../wildlife';
+import type { WildScene } from '../wildlife/scene';
+import { rollingGust } from './answers';
+import { lampsDay, sharedTime } from './day';
+import type { AtlasState } from './state';
+import { shownFixtures } from './street';
+import { inPast } from './timeline';
+import { viewBounds } from './view';
+import { currentRain, leavesLie } from './weather';
+import { species } from './year';
+
+/** Wild animals, the rice fields and the river's own water. */
+export class WildState {
+  /** The wild animals, and the way the cursor cleared through the mist (wildlife/). */
+  wildlife: Wildlife | undefined;
+  mistTrail: MistTrail | undefined;
+
+  /** The light and the boats' waves on the water (river/), and where it is drawn: on the city of today. */
+  water: River | undefined;
+
+  /** The rice fields, for a city that has them (fields/). */
+  fields: Fields | undefined;
+}
+
+/** What the wild animals and the rice fields go by, for a cursor there (wildlife/scene.ts). */
+const wildScene = (
+  atlas: AtlasState,
+  agents: VisibleAgent[],
+  cursor: readonly [number, number] | undefined,
+): WildScene => {
+  const { people, year, day, weather } = atlas;
+  const perPx = metersPerCssPx(atlas.camera) / atlas.dpr;
+  const [wide, tall] = asciiBox(atlas.camera.zoom, atlas.dpr);
+  const crowd = people.drawnLife?.throngRun;
+  const event = crowd && atlas.events.processions.find(({ id }) => id === crowd.id);
+  const ground = event && groundForRoute(event);
+  return {
+    clock: people.lifePause.time,
+    time: sharedTime(atlas),
+    drawn: people.glide?.drawnClock ?? people.drawnLife?.signalClock,
+    zoom: atlas.camera.zoom,
+    bounds: viewBounds(atlas),
+    wide: wide * perPx,
+    tall: tall * perPx,
+    agents,
+    cursor,
+    tiles: people.lifeInputs,
+    river: year.restRiver,
+    rush: year.nature.rush,
+    heaves: watered(atlas)?.heaves,
+    read: atlas.reads.classRead,
+    fixtures: shownFixtures(atlas),
+    lit: atlas.lights.lampsShown,
+    burns: (lamp) => !!atlas.mains.power?.burning(lamp, lampsDay(atlas)),
+    flights: {
+      months: atlas.options.climate?.termites?.months,
+      month: atlas.life.month ?? day.cityMonth,
+      chosen: !!atlas.life.month,
+      day: day.cityDay,
+      seed: atlas.sky.seed,
+    },
+    sunAltitude: day.emojiSunAltitude ?? 90,
+    minutes: day.cityMinutes,
+    rain: weather.wetness?.rain ?? currentRain(atlas),
+    wet: weather.wetness?.wet ?? 0,
+    mud: weather.dirtMud,
+    showers: atlas.answers.showers,
+    front: rollingGust(atlas, performance.now()),
+    crowded: ground && ((at) => eventGroundAllows(ground, [[...at]])),
+    year: year.nature,
+    trees: atlas.cells.crownTiles,
+    ...(atlas.modules.surfaces && { species: species(atlas) }),
+    lay: leavesLie(atlas),
+    crowd: atlas.knobs.crowd,
+    past: inPast(atlas),
+    quiet: !!atlas.timeline.playbill.story?.quiet,
+  };
+};
+
+/** The frame's agents with those of the fields after them, and then the wild ones. */
+export const withWildlife = (
+  atlas: AtlasState,
+  agents: VisibleAgent[],
+  cursor: readonly [number, number] | undefined,
+  wind: WindNow,
+) => {
+  const { weather, wild, people } = atlas;
+  let all = agents;
+  const gust = gustOverMap({ anchor: atlas.sky, offset: weather.gustOffset }, wind);
+  // In the past the farmland has its plain rows, and nobody goes about in a quiet story.
+  if (inPast(atlas) || atlas.timeline.playbill.story?.quiet) wild.fields?.clear();
+  else if (wild.fields)
+    all = wild.fields.update({
+      ...wildScene(atlas, all, cursor),
+      wind,
+      gust,
+      storm: weather.stormy,
+    });
+  // They know those of the fields as they do everyone else: an egret goes with a plow as well.
+  // The waves of the boats, before what floats is rocked by them.
+  if (watered(atlas)) wild.water!.update(wildScene(atlas, all, cursor));
+  else wild.water?.clear();
+  if (wild.wildlife)
+    all = wild.wildlife.update({
+      ...wildScene(atlas, all, cursor),
+      wind,
+      gust,
+      trees: atlas.cells.crownTiles,
+    });
+  for (const cues of [wild.fields?.cues, wild.water?.cues, wild.wildlife?.cues])
+    for (const cue of cues ?? []) {
+      atlas.emit('cue', cue);
+      if (isHeard(cue) && people.heard.length < 4) people.heard.push(cue);
+    }
+  return all;
+};
+
+export const loadWildlife = (atlas: AtlasState) =>
+  void import('../wildlife').then(
+    (wild) => {
+      atlas.wild.wildlife = new wild.Wildlife();
+      atlas.wild.mistTrail = new wild.MistTrail();
+    },
+    // The map does without.
+    () => {},
+  );
+
+export const watered = (atlas: AtlasState) =>
+  inPast(atlas) || atlas.timeline.playbill.story ? undefined : atlas.wild.water;
+
+export const loadWater = (atlas: AtlasState) =>
+  void import('../river').then(
+    (of) => {
+      atlas.wild.water = new of.River();
+      atlas.drawDirty = true;
+    },
+    // The water stays as the ground has it.
+    () => {},
+  );
+
+export const loadFields = (atlas: AtlasState) => {
+  const rice = atlas.options.climate?.crops?.rice;
+  if (!rice) return;
+  void import('../fields').then(
+    (of) => {
+      atlas.wild.fields = new of.Fields(atlas.sky, rice);
+      atlas.drawDirty = true;
+    },
+    // Farmland keeps its plain rows.
+    () => {},
+  );
+};

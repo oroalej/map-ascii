@@ -154,7 +154,8 @@ export class Trails {
     let trail = this.trails.get(key);
     const last = trail?.marks.at(-1);
     if (last && Math.hypot(x - last.x, y - last.y) > TRAILS.leap) trail = undefined;
-    if (!trail) {
+    // One that has lain still for so long that the water has forgotten it starts anew.
+    if (!trail?.marks.length) {
       const { width } = VEHICLES[boat.vehicle!];
       // A wake says no more than that it is fast; a motorboat is faster still (life/vehicles.ts).
       const pace = (boat.wake ?? 0) * WAKE.fullSpeed;
