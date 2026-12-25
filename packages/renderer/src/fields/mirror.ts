@@ -252,9 +252,8 @@ vec3 skyOver(vec2 off, vec2 size, ivec2 plot) {
 }
 // Whether this is a piece of the sun or the moon in it: nothing grows so tall that it would hide that.
 bool ofOrb(int glyph) { return glyph == 'O' || glyph == '0' || glyph == '(' || glyph == ')'; }
-// The character on the water there, and its color. A character is so wide on the ground, m, and lean says
-// how much the dikes there run aslant: down the map to a meter across it, and across to one down.
-int mirrored(vec2 meters, vec2 off, vec2 size, vec2 lean, ivec2 plot, vec2 wide, vec2 press, out vec3 ink) {
+// The character on the water there, and its color. A character is so wide on the ground, m.
+int mirrored(vec2 meters, vec2 off, vec2 size, ivec2 plot, vec2 wide, vec2 press, out vec3 ink) {
   ivec2 here = site();
   uint own = cellHash(plot + 4099), row = cellHash(ivec2(here.y, 411));
   float tilt = ${die('own')};
@@ -286,8 +285,6 @@ int mirrored(vec2 meters, vec2 off, vec2 size, vec2 lean, ivec2 plot, vec2 wide,
   if (u_orb.a > 0.0 && tilt < u_orbWay.z) {
     vec2 center = (vec2(${die('own', 8)}, ${die('own', 16)}) - 0.5) * 0.5 * size + 0.12 * size * u_orbWay.xy;
     vec2 to = off - center;
-    // On the screen's rows, not along the dikes, or it would come apart between two of them.
-    to -= lean * to.yx;
     vec2 side = vec2(-u_orbWay.y, u_orbWay.x);
     float thin = max(mix(${float(PATH.across[0])}, ${float(PATH.across[1])}, rough), 0.5 * dot(abs(side), wide));
     vec2 far = vec2(dot(to, u_orbWay.xy) / mix(${float(PATH.along[0])}, ${float(PATH.along[1])}, rough), dot(to, side) / thin);

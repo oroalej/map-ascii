@@ -1,5 +1,6 @@
 import type {
   BBox,
+  LayFile,
   CameraState,
   CityHistory,
   ClimateConfig,
@@ -213,6 +214,8 @@ export type AtlasOptions = {
    * hard; without it, rain only makes puddles.
    */
   runoff?: () => Promise<RunoffData>;
+  /** Fetches how its fields lie (`<slug>.lay.json`); without it, their plots lie along the map. */
+  lay?: () => Promise<LayFile>;
   /**
    * Fetches the ridges and ravines of its mountain (`<slug>.hills.json`), asked for once those are in
    * view; without it, no light or shade falls on its slopes.

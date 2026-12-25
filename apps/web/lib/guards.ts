@@ -6,6 +6,7 @@
 import {
   isEmergencyShape,
   isHills,
+  isLayShape,
   isRelief,
   isRunoffShape,
   isSilt,
@@ -41,6 +42,7 @@ export const isCityHills = isHills;
 export const isCitySilt = isSilt;
 /** The same, for the part of the renderer that draws it. */
 export const isCityRunoff = isRunoffShape;
+export const isCityLay = isLayShape;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
