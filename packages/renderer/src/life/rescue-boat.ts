@@ -5,6 +5,7 @@
  * at a door, and it turns round for others. There is one at most, near the view, and without a storm
  * and enough water nothing here runs. Places are in meters of the tile, unless they say otherwise.
  */
+import { dist, turnFrom } from '../math';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import { WADE } from './flood';
 import { bodiesOverlap, BODY_KIND, type Body, type Point } from './occupancy';
@@ -174,7 +175,6 @@ type Boat = {
 };
 
 const { length: LONG, width: WIDE } = VEHICLES.rescueboat;
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Whether two views have nothing in common. */
 const apart = (a: LngLatBounds, b: LngLatBounds) =>
   a[0] > b[2] || b[0] > a[2] || a[1] > b[3] || b[1] > a[3];
@@ -184,8 +184,6 @@ const from = ({ x, y }: Point, heading: Point, ahead: number, right: number): Po
   y: y + heading.y * ahead + heading.x * right,
 });
 const wayOf = (heading: number): Point => ({ x: Math.cos(heading), y: Math.sin(heading) });
-/** The way from one angle to another, the short way round. */
-const between = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const toward = (was: number, to: number, by: number) =>
   Math.abs(to - was) <= by ? to : was + Math.sign(to - was) * by;
 
@@ -512,7 +510,7 @@ export class RescueBoat {
     if (boat.aground && Math.abs(boat.off) > 0.3) boat.berth = sideOf(boat.off > 0);
     const goal = boat.pickup?.far ?? (dir === 1 ? lengthOf(channel) : 0);
     const left = Math.max(0, (goal - boat.far) * dir);
-    const astray = between(boat.heading, this.courseOf(boat));
+    const astray = turnFrom(boat.heading, this.courseOf(boat));
     const turns = Math.abs(astray) > (boat.swings ? 0.25 : 0.6);
     // It turns on the spot before it sets off, in the middle, as soon as nobody is near.
     boat.swings = turns && (boat.swings || !this.meets(boat, this.swing(boat)));

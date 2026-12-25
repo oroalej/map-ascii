@@ -13,6 +13,7 @@ import { LampState } from '../../life/lights';
 import { skyNoiseGlsl } from '../../life/sky';
 import { cutGlsl } from '../../power/mark';
 import { asVec3, drawingGlsl, letters } from '../drawings';
+import { float } from '../float';
 import { lampSwitchGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
 import { SHADED } from './clouds';
@@ -42,8 +43,6 @@ const LEAN = { far: 1.9, most: 0.42 } as const;
 /** The light between the leaves, and the leaves' shadows. */
 const LIGHT = [1, 0.8, 0.46] as const;
 const INK = [0.13, 0.15, 0.24] as const;
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 /** Where a crown's leaves are thrown: m from the lamp's foot, up in the crown and on the ground. */
 const throwGlsl = /* glsl */ `

@@ -4,6 +4,7 @@
  * to stand, and all that has come loose.
  */
 import type { SceneWinds } from '@atlas/shared';
+import { mod } from '../../math';
 import type { Act } from '../act';
 import { strip } from '../crafts';
 import { blowing, frontsOf, homeOf, type Blow } from '../gusts';
@@ -369,8 +370,8 @@ function flying(
     if (long < wide * TELLS) continue;
     const gone = time * (GOES[0] + GOES[1] * stage.dice(own, 41));
     const bob = Math.sin(time * (2 + 2 * stage.dice(own, 42)) + own) * 2.5;
-    const x = wrap(homeX * wide + stage.dice(own, 43) * across + wind[0] * gone - wind[1] * bob, across) - MARGIN; // prettier-ignore
-    const y = wrap(homeY * tall + stage.dice(own, 44) * down + wind[1] * gone + wind[0] * bob, down) - MARGIN; // prettier-ignore
+    const x = mod(homeX * wide + stage.dice(own, 43) * across + wind[0] * gone - wind[1] * bob, across) - MARGIN; // prettier-ignore
+    const y = mod(homeY * tall + stage.dice(own, 44) * down + wind[1] * gone + wind[0] * bob, down) - MARGIN; // prettier-ignore
     const ink = inks[Math.floor(stage.dice(own, 47) * inks.length)]!;
     // It turns over and over; on its edge there is less of it to see.
     const turn = Math.floor(time * (4 + 5 * stage.dice(own, 46)) + own) * 0.9;
@@ -379,4 +380,3 @@ function flying(
       strip(stage, [x - Math.sin(turn) * side * wide, y + Math.cos(turn) * side * tall], turn, shows, glyphs, dimmed(ink, side * 0.3)); // prettier-ignore
   }
 }
-const wrap = (at: number, size: number) => ((at % size) + size) % size;

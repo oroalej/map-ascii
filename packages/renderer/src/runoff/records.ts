@@ -4,6 +4,7 @@
  * coarse tile, so they are sent once.
  */
 import type { RunoffNetwork } from '@atlas/shared';
+import { apart } from '../math';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import type { TileId } from '../tiles';
 
@@ -30,13 +31,12 @@ export function homeOf([lng, lat]: Point): TileId {
   return { z: ZOOM, x: Math.floor(x / EXTENT), y: Math.floor(y / EXTENT) };
 }
 
-const away = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const toward = (a: Point, b: Point, t: number): Point => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
 ];
 const unit = (a: Point, b: Point): Point => {
-  const span = away(a, b) || 1;
+  const span = apart(a, b) || 1;
   return [(b[0] - a[0]) / span, (b[1] - a[1]) / span];
 };
 /** Across the middle of a bend: whatever is past it belongs to the next stretch. */
@@ -46,7 +46,7 @@ const between = (a: Point, b: Point): Point => {
   return sum < 0.2 ? a : [(a[0] + b[0]) / sum, (a[1] + b[1]) / sum];
 };
 const lengthOf = (line: readonly Point[]) =>
-  line.slice(1).reduce((sum, to, i) => sum + away(line[i]!, to), 0);
+  line.slice(1).reduce((sum, to, i) => sum + apart(line[i]!, to), 0);
 
 /** The line without its last `units`; none of it where it is no longer than that. */
 function cutShort(line: readonly Point[], units: number): Point[] {
@@ -54,7 +54,7 @@ function cutShort(line: readonly Point[], units: number): Point[] {
   let left = units;
   while (out.length > 1) {
     const [a, b] = [out.at(-2)!, out.at(-1)!];
-    const span = away(a, b);
+    const span = apart(a, b);
     if (span > left) {
       out[out.length - 1] = toward(b, a, left / span);
       return out;
@@ -95,7 +95,7 @@ export function runoffRecords(
     let left = at === undefined ? 0 : togo[at]!;
     for (const k of way.reverse()) {
       const mouth = mouthOf.get(k);
-      if (mouth) left = away(lines[k]!.at(-1)!, place(mouth.at)) / perMeter;
+      if (mouth) left = apart(lines[k]!.at(-1)!, place(mouth.at)) / perMeter;
       left += lengthOf(lines[k]!) / perMeter;
       togo[k] = left;
     }
@@ -125,7 +125,7 @@ export function runoffRecords(
         : cutShort(lines[i]!, Math.max(0, streams[next]!.half - 0.6) * perMeter);
     if (line.length < 2) continue;
     const before = main.get(i);
-    const spans = line.slice(1).map((b, k) => away(line[k]!, b));
+    const spans = line.slice(1).map((b, k) => apart(line[k]!, b));
     const whole = spans.reduce((sum, span) => sum + span, 0) || 1;
     const ways = spans.map((_, k) => unit(line[k]!, line[k + 1]!));
     const first = before === undefined ? undefined : lines[before]!;
@@ -159,7 +159,7 @@ export function runoffRecords(
       const own = [slope, part, (from * 0.618) % 1, 0];
       add(a, b, [width, area, area, s], [straight, straight], own);
     };
-    const span = away(end, bank);
+    const span = apart(end, bank);
     const back = into === 'water' ? BANK * perMeter : 0;
     // A creek is no wider than a character: past its bank is its other one.
     const far = into === 'creek' ? 0 : BANK * perMeter;

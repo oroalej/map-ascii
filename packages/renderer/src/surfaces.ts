@@ -6,6 +6,7 @@
 import { classId, MAX_CLASSES, type RenderClass } from './classes';
 import { CROP_STAGE } from './glyphs/select';
 import { KEEP_SHIFT } from './life/config';
+import { smoothstep } from './math';
 import { lifeCellBits } from './passes';
 
 export { clearCrowns } from './trees';
@@ -50,13 +51,9 @@ export function surfaceCellBits(stage: number): Int32Array {
   return kept[Number(green)]!;
 }
 
-const smooth = (from: number, to: number, value: number) => {
-  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-};
-
 /** 0–1: how far a layer has faded in, this long after it first drew. */
-export const surfaceArrival = (ms: number): number => smooth(0, SURFACES.arriveMs, ms);
+export const surfaceArrival = (ms: number): number => smoothstep(0, SURFACES.arriveMs, ms);
 
 /** How strongly the surfaces draw at a camera zoom; 0 skips them. */
-export const surfaceStrength = (zoom: number) => smooth(SURFACES.zoom[0], SURFACES.zoom[1], zoom);
+export const surfaceStrength = (zoom: number) =>
+  smoothstep(SURFACES.zoom[0], SURFACES.zoom[1], zoom);

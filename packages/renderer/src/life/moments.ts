@@ -10,6 +10,7 @@ import {
   type Trait,
   type RainKind,
 } from '@atlas/shared';
+import { dist } from '../math';
 import type { PersonPose } from './people';
 import { between, random } from './random';
 import {
@@ -148,9 +149,7 @@ const kinds: readonly MomentKind[] = ['greet', 'talk', 'ball', 'look'];
 const social = new Set<PlaceKind>(['monument', 'fountain', 'worship', 'school']);
 /** From somebody to the edge of what they look at, m. */
 const lookDistance = (a: { x: number; y: number }, anchor: MomentAnchor, perMeter: number) =>
-  distance(a, anchor) / perMeter - (anchor.radius ?? 0);
-const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
-  Math.hypot(a.x - b.x, a.y - b.y);
+  dist(a, anchor) / perMeter - (anchor.radius ?? 0);
 
 export class Moments<Owner extends object = object> {
   private readonly rng: () => number;
@@ -393,8 +392,7 @@ export class Moments<Owner extends object = object> {
           m.members
             .slice(i + 1)
             .some(
-              (b) =>
-                distance(a, b) / context.perMeter < context.clearance(a) + context.clearance(b),
+              (b) => dist(a, b) / context.perMeter < context.clearance(a) + context.clearance(b),
             ),
         )
       ) {
@@ -527,7 +525,7 @@ export class Moments<Owner extends object = object> {
       return false;
     return p.members.every((b, i) =>
       p.members.slice(i + 1).every((d) => {
-        const separation = distance(b, d) / c.perMeter;
+        const separation = dist(b, d) / c.perMeter;
         return (
           separation >= c.clearance(b) + c.clearance(d) &&
           separation <= this.reach(b, d, MOMENTS[p.kind].reach, c) &&
@@ -555,7 +553,7 @@ export class Moments<Owner extends object = object> {
       if (
         !alive(approach.a) ||
         ('owner' in approach.b && !alive(approach.b)) ||
-        distance(approach.a, approach.b) > approach.radius * c.perMeter
+        dist(approach.a, approach.b) > approach.radius * c.perMeter
       )
         this.approaches.delete(key);
     for (const [owner, end] of this.cooldown) if (end <= this.time) this.cooldown.delete(owner);
@@ -658,7 +656,7 @@ export class Moments<Owner extends object = object> {
         const anchor = visitor
           ? lookAnchors.find((entry) => entry.source === a.source)
           : this.inReach(a, lookAnchors, this.neighbors[k]!++, c.perMeter);
-        if (!anchor || distance(a, anchor) <= 0) continue;
+        if (!anchor || dist(a, anchor) <= 0) continue;
         const d = lookDistance(a, anchor, c.perMeter);
         if (d > MOMENTS.look.reach || !this.available(a, c)) continue;
         if (visitor) {
@@ -687,7 +685,7 @@ export class Moments<Owner extends object = object> {
       }
       const b = neighbor(a, k);
       if (!b || a === b || !this.free(b)) continue;
-      const d = distance(a, b) / c.perMeter;
+      const d = dist(a, b) / c.perMeter;
       if (d <= 0 || d < c.clearance(a) + c.clearance(b)) continue;
       if (kind === 'greet') {
         if (
@@ -741,8 +739,8 @@ export class Moments<Owner extends object = object> {
                 this.available(third, c) &&
                 members.every(
                   (p) =>
-                    distance(p, third) / c.perMeter >= c.clearance(p) + c.clearance(third) &&
-                    distance(p, third) / c.perMeter <= this.reach(p, third, MOMENTS.talk.reach, c),
+                    dist(p, third) / c.perMeter >= c.clearance(p) + c.clearance(third) &&
+                    dist(p, third) / c.perMeter <= this.reach(p, third, MOMENTS.talk.reach, c),
                 )
               )
                 members.push(third);
@@ -787,7 +785,7 @@ export class Moments<Owner extends object = object> {
     };
     const admitted: MomentActor<Owner>[] = [];
     for (const a of members) {
-      const d = distance(a, center);
+      const d = dist(a, center);
       if (d <= 1e-9 || !c.face(a, (center.x - a.x) / d, (center.y - a.y) / d)) {
         for (let i = admitted.length - 1; i >= 0; i--) c.release(admitted[i]!);
         return false;
@@ -825,7 +823,7 @@ export class Moments<Owner extends object = object> {
       : undefined;
     if (focus && dialogue?.profile === 'directions') {
       const respondent = members[1]!;
-      const d = distance(respondent, focus);
+      const d = dist(respondent, focus);
       if (
         d <= 1e-9 ||
         !c.face(respondent, (focus.x - respondent.x) / d, (focus.y - respondent.y) / d)
