@@ -21,6 +21,8 @@ const gl = {
   createFramebuffer: vi.fn(() => `buffer ${made}`),
   bindFramebuffer: vi.fn(),
   framebufferTexture2D: vi.fn(),
+  framebufferRenderbuffer: vi.fn(),
+  DEPTH_STENCIL_ATTACHMENT: 'depth and stencil',
   deleteTexture: vi.fn(),
   deleteFramebuffer: vi.fn(),
   useProgram: vi.fn(),
@@ -43,7 +45,7 @@ const find = (over: Partial<DrawingFrame> = {}, of = programs) =>
     gl as unknown as GL,
     of,
     targets as unknown as CellTargets,
-    { slots: [40, 30], ground: 'ground', tilt, ...over } as DrawingFrame,
+    { slots: [40, 30], ground: 'ground', marks: 'marks', tilt, ...over } as DrawingFrame,
     [],
   );
 beforeEach(() => {
@@ -74,10 +76,14 @@ it('keeps one texel a character, made again only for another size, and leaves th
     u_crowns: 'sub class',
   });
   expect(find()).toBe('40x30 1');
+  // It shares the depth and the stencil of the picks, for what else stands (upright.ts).
+  expect(gl.framebufferRenderbuffer).toHaveBeenCalledTimes(1);
+  expect(gl.framebufferRenderbuffer.mock.lastCall!.at(-1)).toBe('marks');
   expect(gl.deleteTexture).not.toHaveBeenCalled();
   expect(find({ slots: [41, 30] })).toBe('41x30 2');
   expect(gl.deleteTexture).toHaveBeenCalledExactlyOnceWith('40x30 1');
   expect(gl.deleteFramebuffer).toHaveBeenCalledExactlyOnceWith('buffer 1');
+  expect(gl.framebufferRenderbuffer).toHaveBeenCalledTimes(2);
   expect(shownOf(programs)).toMatchObject({ texture: '41x30 2', framebuffer: 'buffer 2' });
   // Another context has its own.
   expect(shownOf({} as Programs)).toBeUndefined();
