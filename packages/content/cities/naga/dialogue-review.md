@@ -255,6 +255,14 @@ Nine scenes, 30 wordings in all, for the minutes in which the streets dry (`weat
 - All of it is original and fictional. "Espeho" (mirror) is used for a road that shines, because "salming" can also mean glasses or a window pane. "Nag-aaso" (it smokes) stands for steam.
 - **No native speaker has checked these lines.** First to ask about: "nag-aaso" for steam, "maglukso" (jump), "irarom kan kahoy" (under the tree), and "gamgam" (bird), which was already in doubt.
 
+## Home for the evening, and winged termites (2026-12-24)
+
+Four sets of short words, 22 lines: `home` for whoever comes home in the evening, `bedtime` for a home that puts out its last light, `lightsout` for a home that puts its lights out because of the insects at a lamp, and `swarmed` for those in the street under it. All of it is original and fictional, checked word by word against Mintz's dictionary and Epstein's grammar, and **not** by a native speaker.
+
+- **No Bikol word for the winged termite was found.** Gamu-gamo is Tagalog, so the Bikol lines say "layog-layog", which Mintz has as "flying insects". This is the first thing to ask a Naga speaker about here.
+- "Paronga an ilaw!" is a command by Epstein's rule (-A without a pronoun, -ON with "mo"), from "parong", to put out a light. It is composed, not attested. "Parong" is also a smell, so "ilaw" always goes with it. "Gadanon an ilaw" is left out: Mintz has "gadan" only as to kill.
+- Also not confirmed: "tig-uran" (rainy season) and "pamanggihan" (supper).
+
 ## Storm drains (2026-12-25)
 
 Two one-speaker utterances with their other wordings, ten in all, for the storm drains along the curbs. Each belongs to a scene that asks for it, so nobody says it in passing.

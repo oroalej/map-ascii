@@ -55,7 +55,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -206,13 +206,14 @@ const POOL = ':(*):';
 /** A frog's green (wildlife/frog-look.ts). */
 const FROG = 0x8fdc4c;
 /** The rest of what lives by the water (wildlife/) or is out in the fields (fields/): its name, what it is drawn with, and its color. */
-const WILD: readonly (readonly [Known, string, string, number])[] = [
+const WILD: readonly (readonly [Known | 'termites', string, string, number])[] = [
   ['bathers', 'Bathing carabaos (simulated)', '(##)~', 0x9a8f86],
   ['net-fishing', 'Net fishing (simulated)', '.:*:.', 0xdfe8ee],
   ['lamp-fishing', 'Lamp fishing (simulated)', '=(*)=', 0xffd58a],
   ['hyacinths', 'Water hyacinths (simulated)', '&%*&', 0x6fbf4a],
   ['scarecrows', 'Scarecrows (simulated)', '-/#\\-', 0xd8a860],
   ['straw-fires', 'Straw fires (simulated)', '~+*^~', 0xff8c3a],
+  ['termites', 'Winged termites (simulated)', "v'^`x", 0xffdc9a],
 ];
 /** What else grows on the farmland (fields/shader.ts), the same way. */
 const CROPS = [

@@ -9,7 +9,7 @@ import { optionalProgram } from '../optional-programs';
 import { blackoutFragment } from '../shaders/drawings/blackout';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
-import { nightAt } from './roofs';
+import { nightAt } from './night';
 
 const link = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-blackout', fullscreenVertex, blackoutFragment);

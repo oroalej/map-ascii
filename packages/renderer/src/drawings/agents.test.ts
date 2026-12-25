@@ -39,7 +39,7 @@ import { WADING } from './wading';
 import { Marked, type DrawingFrame } from './frame';
 import { GLIDES } from './glide';
 import { KITE_FORMS } from './kites';
-import { nightAt } from './roofs';
+import { nightAt } from './night';
 import { casters, DIMS } from './shade';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
 import { CREW } from './works';
@@ -2435,6 +2435,23 @@ it('slides what drifts by itself, in one piece, and lets boats and people go ove
     expect(stays.map(whole)).toEqual([true, true, false]);
     expect(stays.map(({ hidden }) => hidden)).toEqual([false, false, !under]);
   }
+});
+
+it('slides each mark of a swarm by itself', () => {
+  glide();
+  const swarm = (glides: true | 'apart'): LiveTouch => ({
+    ...{ id: 1, at: at(0.31, 0.13), age: 0, seconds: 1, layer: 'over', glides },
+    draw({ mark }) {
+      for (let i = 0; i < 8; i++) mark("'", 2.13 * i, 0.4 * i, 0xffffff, true);
+    },
+  });
+  const offsets = (glides: true | 'apart') =>
+    new Set(
+      draw(frameOf([], {}, { touches: [swarm(glides)] })).map(({ col }) => (col % 1).toFixed(3)),
+    ).size;
+  // In one piece they are whole characters apart.
+  expect(offsets(true)).toBe(1);
+  expect(offsets('apart')).toBeGreaterThan(4);
 });
 
 it('has whoever hangs in the hand kick, and a vehicle swing', () => {

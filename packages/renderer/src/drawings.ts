@@ -14,6 +14,7 @@ import { drawFog } from './drawings/fog';
 import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
 import { drawDrips } from './drawings/drips';
+import { drawGlow } from './drawings/glow';
 import { drawGold } from './drawings/gold';
 import { drawLeafShadows } from './drawings/leaf-shadows';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
@@ -42,6 +43,7 @@ import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
 export { drawMoving, printMoving } from './drawings/agents';
+export { Homes } from './drawings/homes';
 export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
@@ -79,6 +81,7 @@ export const drawGround: Drawing = (gl, programs, targets, shown) => {
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
   drawGold(gl, programs, targets, frame);
+  drawGlow(gl, programs, targets, frame);
   drawBlackout(gl, programs, targets, frame);
 };
 

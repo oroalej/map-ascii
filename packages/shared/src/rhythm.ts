@@ -137,6 +137,25 @@ export type FlywayConfig = {
   source: string;
 };
 
+/**
+ * An evening at home, which lights the windows of the houses one by one (renderer drawings/homes.ts).
+ * The curves are shares of all homes by the hour, from 12 to 36 (25 is one in the morning), and every
+ * home has a place of its own in each.
+ */
+export type EveningConfig = {
+  /** By when so many have come home and switched the lights on, */
+  home: RhythmCurve;
+  /** and by when so many have gone to bed; the others leave a lamp on all night. */
+  bed: RhythmCurve;
+  /** By when so many are up again before it is light. */
+  rise: RhythmCurve;
+  /** When they sit down to dinner, from the first to the last. */
+  dinner: readonly [from: number, to: number];
+  /** In how many a television is on. */
+  tv: RhythmCurve;
+  source: string;
+};
+
 /** Ambient sounds only the pack can place or time; the rest follow what is in view. */
 export type LifeSoundsConfig = {
   /** Churches that ring (OSM ids), at `schedules.worship` times and at each `angelus` time. */
@@ -209,6 +228,8 @@ export type CityLifeConfig = {
   sounds?: LifeSoundsConfig;
   /** How many windows show lit through the night, per kind of building; default all the same. */
   windows?: WindowCurves;
+  /** What the houses do in the evening; without it, their windows go by `windows` alone. */
+  evening?: EveningConfig;
   /** The garbage round and road repairs; a city without them has none. */
   works?: StreetWorksConfig;
   /** When people who live beside the railway come out to wave at trains; without it, nobody does. */
@@ -216,10 +237,13 @@ export type CityLifeConfig = {
   /** Where the rhythm comes from (content rule: claims carry a source). */
   source: string;
 };
+/** The part that a map in the browser goes by. */
+export type RuntimeEvening = Omit<EveningConfig, 'source'>;
 export type RuntimeCityLife = Omit<
   CityLifeConfig,
-  'routes' | 'seasons' | 'sounds' | 'works' | 'waving'
+  'evening' | 'routes' | 'seasons' | 'sounds' | 'works' | 'waving'
 > & {
+  evening?: RuntimeEvening;
   routes?: RuntimeRoutes;
   seasons?: RuntimeSeasonConfig[];
   sounds?: RuntimeLifeSounds;
@@ -247,10 +271,18 @@ function runtimeLifeSounds({
     ...(videoke && { videoke: { hours: videoke.hours } }),
   };
 }
+const runtimeEvening = ({ home, bed, rise, dinner, tv }: EveningConfig): RuntimeEvening => ({
+  home,
+  bed,
+  rise,
+  dinner,
+  tv,
+});
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { routes, seasons, sounds, works, waving, ...general } = life;
+  const { evening, routes, seasons, sounds, works, waving, ...general } = life;
   return {
     ...general,
+    ...(evening && { evening: runtimeEvening(evening) }),
     ...(routes && { routes: runtimeRoutes(routes) }),
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
     ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
