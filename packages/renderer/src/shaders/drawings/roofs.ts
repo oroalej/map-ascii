@@ -356,7 +356,7 @@ void draw(vec2 mid, vec4 seen) {
   if (rise == 0.0 && high == 0.0) {
     // Ground at a roof's edge is left bare, so each stands clear of what is round it.
     for (int i = 0; i < 4 && built == ${Built.ground} && across < ${CLOSE}; i++)
-      if (${tilted ? 'seenIn(slot + ivec2(i & 1, i >> 1) * 2 - 1).what != 0' : 'highAt(subOf(mid + u_box * 0.5 * cornerOf(i))) > 0.0'}) glyph = ' ';
+      if (${tilted ? `seenIn(slot + ivec2(i & 1, i >> 1) * 2 - 1).what % ${Shown.thing} != 0` : 'highAt(subOf(mid + u_box * 0.5 * cornerOf(i))) > 0.0'}) glyph = ' ';
     if (spill >= 0 && lamp.b > 0.0 && lightOf(seen.rgb) < 0.5) {
       glyph = across > ${CLOSE} ? ':' : int(SPILL[spill].z);
       ink = lamp * SPILL[spill].y * mix(0.6, 1.0, u_night);
@@ -556,6 +556,8 @@ void main() {
     tilted,
     `if (sparked(seen)) discard;
   Seen shown = seenIn(slot);
+  // Crops, which are there already (fields/stand/).
+  if (shown.what == ${Shown.thing}) discard;
   vec2 foot = mid - vec2(shown.by) * u_box;
   slot -= shown.by;
   seen = sceneAt(foot, 2.5);`,

@@ -51,6 +51,13 @@ function squaresOf(life: LifeGeometry): Uint8Array {
   return squares;
 }
 
+const farmed = new WeakMap<LifeGeometry, boolean>();
+const hasFields = (life: LifeGeometry) => {
+  let has = farmed.get(life);
+  if (has === undefined) farmed.set(life, (has = squaresOf(life).includes(1)));
+  return has;
+};
+
 export class Cover {
   private tiles: ReadonlyMap<string, LifeTile>;
   /** Tiles of several zooms lie over each other while they load: the closest know best. */
@@ -59,20 +66,27 @@ export class Cover {
     this.zooms = [...new Set(tiles.map(({ tile }) => tile.z))].sort((a, b) => b - a);
     this.tiles = new Map(tiles.map((at) => [`${at.tile.z}/${at.tile.x}/${at.tile.y}`, at]));
   }
+  /** Whether there is any farmland in the tiles at these places, or it isn't known yet. */
+  near(places: readonly Spot[]): boolean {
+    return places.some((at) => {
+      const life = this.tileAt(at)?.found.life;
+      return !life || hasFields(life);
+    });
+  }
   /** Whether it is farmland there, or undefined where no tile says so yet. */
-  at([lng, lat]: Spot): boolean | undefined {
+  at(place: Spot): boolean | undefined {
+    const tile = this.tileAt(place);
+    if (!tile) return undefined;
+    const [col, row] = tile.into.map((at) => Math.min(SQUARES - 1, Math.floor(at / UNITS))) as [number, number]; // prettier-ignore
+    return squaresOf(tile.found.life)[row * SQUARES + col] === 1;
+  }
+  /** The closest tile that has a place, and where in it that is. */
+  private tileAt([lng, lat]: Spot): { found: LifeTile; into: Spot } | undefined {
     for (const z of this.zooms) {
       const world = lngLatToTile({ z, x: 0, y: 0 }, lng, lat);
       const [x, y] = [Math.floor(world.x / TILE_EXTENT), Math.floor(world.y / TILE_EXTENT)];
       const found = this.tiles.get(`${z}/${x}/${y}`);
-      if (!found) continue;
-      const [col, row] = [world.x - x * TILE_EXTENT, world.y - y * TILE_EXTENT];
-      return (
-        squaresOf(found.life)[
-          Math.min(SQUARES - 1, Math.floor(row / UNITS)) * SQUARES +
-            Math.min(SQUARES - 1, Math.floor(col / UNITS))
-        ] === 1
-      );
+      if (found) return { found, into: [world.x - x * TILE_EXTENT, world.y - y * TILE_EXTENT] };
     }
     return undefined;
   }

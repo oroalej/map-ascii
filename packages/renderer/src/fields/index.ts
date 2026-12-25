@@ -46,7 +46,18 @@ import {
   type Calendar,
   type Farm,
 } from './farms';
-import { around, cornersOf, Ground, HUT, hutIn, meet, ofFarm, type Box, type Plot } from './land';
+import {
+  around,
+  cornersOf,
+  Ground,
+  HUT,
+  hutIn,
+  meet,
+  ofFarm,
+  type Box,
+  type Plot,
+  type Spot,
+} from './land';
 import type { Hut } from '../touch/building';
 import { BLOCK, type Block } from './lay';
 import { HEDGE, hedgesOf, underHedge } from './hedges';
@@ -109,6 +120,12 @@ function boundsOf(tile: TileId): LngLatBounds {
   const [east, south] = tileToLngLat(tile, { x: EXTENT, y: EXTENT });
   return [west, south, east, north];
 }
+/** Places all over a view, no two neighbors in tiles with another one between them. */
+const lattice = ([west, south, east, north]: LngLatBounds): Spot[] =>
+  Array.from({ length: 25 }, (_, i) => [
+    west + ((east - west) * (i % 5)) / 4,
+    south + ((north - south) * Math.floor(i / 5)) / 4,
+  ]);
 /** So many lines of fire light what is round them, the nearest to the middle of the view. */
 const FIRES = 8;
 /** After so long without a frame, s, nobody asks what the fires did meanwhile. */
@@ -249,7 +266,7 @@ export class Fields {
   /** The ground, among the other drawings (drawings.ts). */
   draw = (gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) => {
     const { view, ground } = this;
-    if (view) drawPaddies(gl, programs, targets, frame, (wide) => this.patches(view, wide), view, ground, this.reach(view.bounds), { nature: view.nature, hedge: this.grows.hedges?.tree, heat: this.heat?.now ?? 0 }); // prettier-ignore
+    if (view) drawPaddies(gl, programs, targets, frame, (wide) => this.patches(view, wide), view, ground, this.reach(view.bounds), { nature: view.nature, hedge: this.grows.hedges?.tree, heat: this.heat?.now ?? 0 }, () => this.cover.near(lattice(view.bounds))); // prettier-ignore
   };
 
   /** The farms in view with anything to do, the nearest to its middle first. */

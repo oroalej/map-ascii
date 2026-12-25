@@ -18,6 +18,7 @@ import { ARCS, packArcs, SQUARES } from './lay-glsl';
 import type { Box, Ground } from './land';
 import { PATCH, placeOf, sheetOf } from './plots';
 import { paddyFragment } from './shader';
+import { drawStanding } from './stand/drawing';
 
 /** Up to so much ground to a character, m, a plot is still a patch of more than one. */
 export const FARTHEST = 12;
@@ -95,6 +96,8 @@ export function drawPaddies(
   view: Box,
   /** How the plants stand, of which kind of tree the hedges are, and how well straw burns, 0-1. */
   { nature, hedge, heat = 0 }: { nature: YearNow; hedge?: string | undefined; heat?: number } = { nature: EVERGREEN }, // prettier-ignore
+  /** Whether any of the ground in view may be farmland: asked only where crops stand. */
+  farmed: () => boolean = () => true,
 ): void {
   const wide = characterMeters(frame.view.camera);
   if (wide > FARTHEST) return;
@@ -125,27 +128,26 @@ export function drawPaddies(
   }
   held.last = now;
   gl.useProgram(info.program);
-  setChangedUniforms(
-    info,
-    {
-      ...drawingUniforms(targets, frame),
-      ...windUniforms(frame),
-      ...mirrorUniforms(frame, moment),
-      u_rain: frame.time && !frame.weather.front ? frame.weather.rain : 0,
-      ...frontUniforms(frame),
-      u_plots: texture,
-      u_arcs: arcs,
-      u_near: near,
-      u_lay: [...lay.corner, lay.cols, lay.rows],
-      ...hedgeUniforms(hedge, frame.species, nature),
-      u_dry: nature.dry,
-      u_heat: heat,
-      u_home: homeLight(frame.daylight, moment.minutes),
-      u_ground: unwrapped(frame.lighting.u_meterOrigin, view),
-      ...soilUniforms(gl, info, frame),
-    },
-    programs.fullUniforms,
-  );
+  const uniforms = {
+    ...drawingUniforms(targets, frame),
+    ...windUniforms(frame),
+    ...mirrorUniforms(frame, moment),
+    u_rain: frame.time && !frame.weather.front ? frame.weather.rain : 0,
+    ...frontUniforms(frame),
+    u_plots: texture,
+    u_arcs: arcs,
+    u_near: near,
+    u_lay: [...lay.corner, lay.cols, lay.rows],
+    ...hedgeUniforms(hedge, frame.species, nature),
+    u_dry: nature.dry,
+    u_heat: heat,
+    u_home: homeLight(frame.daylight, moment.minutes),
+    u_ground: unwrapped(frame.lighting.u_meterOrigin, view),
+    ...soilUniforms(gl, info, frame),
+  };
+  setChangedUniforms(info, uniforms, programs.fullUniforms);
   gl.bindVertexArray(programs.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // On a map that leans they stand up.
+  if (frame.shown && farmed()) drawStanding(gl, programs, targets, frame, now, uniforms);
 }
