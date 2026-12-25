@@ -465,7 +465,7 @@ void main() {
   }
   if (d <= 0.0) askShore();
   vec4 pool = poolAt(mid);
-  bool paved = d > 0.0 || pavedAt(made), band = u_box.x > ${float(BAND)} * u_perMeter;
+  bool paved = d > 0.0 || pavedAt(made), band = u_box.x > ${float(BAND)} * u_perMeter, small = band;
   bool soil = made == ${Ground.earth} || made == ${Ground.spot};
   vec2 across = vec2(1.0, 0.0);
   float damp = 0.0;
@@ -477,6 +477,12 @@ void main() {
     damp = water.y;
     // What has dried is paler until all of it has; by night that hardly shows.
     if (damp == 0.0 && dirt == 0.0) fresh = min(1.0, 5.0 * soaking) * (1.0 - min(1.0, 10.0 * raining)) * (1.0 - 0.7 * u_lamps);
+  }
+  if (band && dirt == 0.0 && d > -1.5 * u_box.y) {
+    // A main street has its kerbs from farther out, so that it is an open strip between two lines.
+    vec2 r = vec2(0.6 * u_box.x, 0.0);
+    vec2 n = vec2(inside(mid + r) - inside(mid - r), inside(mid + r.yx) - inside(mid - r.yx));
+    band = max(asphaltAt(mid).x, asphaltAt(mid + n / max(length(n), 0.001) * u_box).x) < ${RoadRank.mid}.0;
   }
   if (band) {
     // Too small for two kerbs: a street is a band, the lighter the larger it is.
@@ -523,6 +529,7 @@ void main() {
         if (chip > 4u) glyph = chip == 5u ? ';' : ':';
         stone *= vec3(0.88, 0.79, 0.62);
       } else stone = max(stone, 0.45);
+      if (small) stone = min(1.3 * stone, 1.0);
       float green = u_moss > 0.0 && flood <= 0.0 && walk != ${Walk.deck} ? mossAt(mid, meters) : 0.0;
       if (green > 0.0) {
         uint tuft = cellHash(site() + 2900);
@@ -616,7 +623,7 @@ void main() {
     float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps)) + 1.4 * pool.a;
     vec3 top = asphaltAt(mid);
     bool slabs = top.z > 0.5;
-    glyph = dice < lit - 1.3 || dice > 1.02 - 0.2 * patchy ? ':' : ((at.x + at.y) & 1) == 0 ? '.' : dice < 0.06 ? ''' : ' ';
+    glyph = dice < lit - 1.3 || (dice > 1.02 - 0.2 * patchy && !small) ? ':' : ((at.x + at.y) & 1) == 0 && (!small || dice > 0.6) ? '.' : dice < 0.06 ? ''' : ' ';
     float wear = top.y, young = youth(wear), old = slabs ? max(0.0, (wear - ${float(CONCRETE.cracks)}) / ${float(1 - CONCRETE.cracks)}) : oldness(wear);
     // New asphalt is black and smooth: fewer and darker grains, until the sun has bleached it.
     if (young > 0.0 && glyph != ':' && float(hash >> 20u & 255u) / 255.0 < 0.75 * young) glyph = ' ';
@@ -1361,6 +1368,7 @@ flat in vec4 v_ends;
 flat in int v_rank;
 flat in int v_dirt;
 uniform vec2 u_gustOffset;
+uniform float u_clears;        // 0-1: this only clears the ground beside a street, and how much of it
 void main() {
   vec2 mid = middle(), way = v_ends.zw - v_ends.xy;
   float span = length(way);
@@ -1376,6 +1384,12 @@ void main() {
   vec4 seen = sceneAt(mid, 2.0);
   // Under water it is three characters wide where it is steep, or it would be lost among the houses.
   bool wide = u_flood > 0.0 && steep && abs(off) < 1.5 * abs(n.x) * u_box.x;
+  if (u_clears > 0.0) {
+    float past = abs(off) / max(abs(n.x) * u_box.x, abs(n.y) * u_box.y);
+    if (past > 1.5 || sparked(seen) || float(cellHash(site() + 612) & 255u) / 255.0 >= u_clears) discard;
+    put(' ', vec3(0.0), seen);
+    return;
+  }
   if ((glyph < 0 && !wide) || sparked(seen)) discard;
   vec3 ink = v_rank == ${RoadRank.major} ? ${asVec3(FAR_INK[2])} : v_rank == ${RoadRank.mid} ? ${asVec3(FAR_INK[1])} : ${asVec3(FAR_INK[0])};
   if (v_dirt == 1) ink = vec3(0.72, 0.53, 0.34);

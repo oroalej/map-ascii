@@ -57,6 +57,7 @@ import { castShelter, shelterUniforms } from './shelter';
 import { castShore, shoreUniforms } from './shore';
 import { signalsAt } from './signals';
 import { createPoles, leansOver, raisePoles, raiseSignals } from './poles';
+import { sunshine } from './shade';
 import { drawUprights, tileAround } from './upright';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 import { tiltUniforms } from './tilt';
@@ -489,14 +490,18 @@ export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
     },
     programs.fullUniforms,
   );
-  for (const u_ranks of [
-    [leastRank(metersPerPx * box[0]), RoadRank.minor],
-    [RoadRank.mid, RoadRank.major],
-  ])
+  const main = [RoadRank.mid, RoadRank.major];
+  const sun = sunshine(frame);
+  for (const [u_clears, u_ranks] of [
+    // On bright ground the main streets lie in a dark strip.
+    ...(sun > 0 ? [[sun, main] as const] : []),
+    [0, [leastRank(metersPerPx * box[0]), RoadRank.minor]],
+    [0, main],
+  ] as const)
     for (const { tile, mesh } of layers.tiles) {
       if (!mesh.roads?.count) continue;
       const u_place = roadPlace(placement.tileMatrix(tile), targets, view, grid);
-      setChangedUniforms(program, { u_ranks, u_place }, programs.fullUniforms);
+      setChangedUniforms(program, { u_clears, u_ranks, u_place }, programs.fullUniforms);
       gl.bindVertexArray(mesh.roads.vao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mesh.roads.count);
     }

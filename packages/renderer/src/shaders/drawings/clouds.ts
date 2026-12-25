@@ -51,6 +51,8 @@ export const THINNER: readonly (readonly [string, string, number])[] = [
   ['"', "'", 1],
   ['w', 'v', 1],
   ['W', 'w', 1],
+  ['+', ':', 0.4],
+  ['v', ',', 0.4],
 ];
 
 /** The clouds over the ground, for whoever knows a place on it in meters. Needs `skyNoiseGlsl`. */

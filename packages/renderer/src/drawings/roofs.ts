@@ -25,6 +25,7 @@ import { quarterPlace } from './quarters';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { knownFacades } from './facades';
 import { nightAt } from './night';
+import { sunshine } from './shade';
 import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './furniture';
 import { tiltUniforms } from './tilt';
 import { drawEachWall } from './walls';
@@ -302,6 +303,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_roofs: theme.uniforms.roofs,
     u_awnings: theme.uniforms.awnings,
     u_sun: lightWay(frame),
+    u_high: sunshine(frame),
     u_air: airOf(frame.daylight),
     u_night: nightAt(frame.daylight),
     u_slabs: slabPaints(theme.uniforms.roofs),
