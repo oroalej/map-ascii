@@ -576,6 +576,24 @@ Building-mounted Christmas strings carry an optional `mount: "building"` on the 
 
 The renderer deduplicates buffered copies and builds static fixtures from those explicit endpoints. It memoizes by unordered contributing payload references; no neighboring-tile search or runtime topology reconstruction is needed. Poles and spans are records of the marks program: a stamp and a line each, drawn before the lamps so that these stay on top. `fixtureschange.utilities` says that one is in view, independently of Life and illumination.
 
+### Where new code goes
+
+The map is built from small files of functions round a few objects that hold state. Put new code in a file for its subject, not in a file that is there already because it is near. Keep a file under about 700 lines.
+
+| What you add | Where | How it looks |
+| --- | --- | --- |
+| A rule for whoever moves on one tile | `life/tile/<subject>.ts` | `export function roomToDeadEnd(life: TileLife, m: Mover)` |
+| A rule across tiles, or an answer to a click | `life/world/<subject>.ts` | `export function syncSeason(world: LifeWorld, season)` |
+| Something the map keeps between frames | a state class in `atlas/<subject>.ts`, listed in `AtlasState` | `atlas.holds.carried`, read by `(atlas: AtlasState) => …` |
+| How somebody or something that moves is drawn | `drawings/movers/<subject>.ts` | `export function pet(pen: Pen, agent: VisibleAgent, …)` |
+| A drawing that the first picture does without | its own file, exported from `late.ts` or fetched by `atlas/modules.ts` | `late()?.fixturePass(…)` |
+
+- The object with the state comes first, and the function reads from it what it needs: `const { tall, wide } = pen`. A value that changes on the way is read when it is needed (`pen.flags`), not taken out at the start.
+- `TileLife`, `LifeWorld` and `AtlasState` get a new field when there is new state, and no new methods. A one-line method that only calls a function is there for tests and older callers.
+- `index.ts`, `life/simulate.ts` and `drawings/agents.ts` only export. Nothing is written there.
+- Nothing is made anew every frame that can be kept: no closures, no arrays for each mover. What the last frame worked out and nothing has changed is used again.
+- Before writing a small helper, search for it: distances, blends and clamps exist many times already.
+
 ### Human speech
 
 Emoji uses a Zod-free shared vocabulary and plain seasonal projection. `emojichange` carries `{id,subject,mood,pair?,point}` in canvas-relative CSS pixels, independently of a dialogue catalog. The worker's read-only observer owns weak tracks, an independent salted RNG and stable reset-generation episode/group IDs. Each accepted step samples transitions and elapsed rest, wait, stop and cruise; fixed half-second evaluation admits at most four leaders per tile, with a pair counting once. Transfers keep tracks and IDs; retirement freezes observation, disposal removes active indexing and hard reset clears weak memory. Normal actually voiced completion records are separate from physical moment snapshots. Seasonal ambient pools are cached by immutable table identity and selected ID. Observer-only `env.date` contains the real city epoch day, weekday and valid explicit preview flag; `sunAltitude` and `windPreset` arrive with the same frame's time/weather choice. They do not alter physical streams. The `bird` subject observes only pointer startles: `stepFlocks` records transient tile-local `startled` events, delivered before observation on the next frame and latched until the half-second evaluation. Pending/active flock owners retain observations while eligible; suppression drops them, retirement freezes them but clears undelivered events. Birds bypass conditions, voice follow-ups and ambient/seasonal moods. After global agent admission, one retained bird per cued flock anchors the fear bubble, preferring an in-view bird.

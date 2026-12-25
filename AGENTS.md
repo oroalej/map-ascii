@@ -80,6 +80,7 @@ If one fails, fix it and rerun only that check.
 ## Conventions
 
 - TypeScript strict everywhere; no `any` without a comment explaining why.
+- New renderer code goes in a file for its subject, as functions that take the object with the state first (`docs/ARCHITECTURE.md` "Where new code goes"). `index.ts`, `life/simulate.ts` and `drawings/agents.ts` only export.
 - The renderer package must not import React or Next. The web app consumes it through a small imperative API (`createAtlas(canvas, options)`).
 - All geographic data flows through the pipeline — never hand-edit generated tiles. Curated facts (dates, stories, name history) live in the city's pack in `packages/content` and are merged by the pipeline.
 - Every shared data shape has a zod schema in `packages/shared`; validate content at build time and fail loudly.
