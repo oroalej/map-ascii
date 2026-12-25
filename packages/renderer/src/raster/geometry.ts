@@ -65,6 +65,7 @@ import {
   PAINTED_CLASSES,
   OLD_ROOF_PAINTS,
   PastBit,
+  PavingVariant,
   ROOF_PAINT_COUNT,
   variantCode,
   type RenderClass,
@@ -1364,7 +1365,7 @@ export function buildTileGeometry(
       // A gas station's ground is concrete all round its canopy, and a part of it.
       const addForecourt = (ring: readonly TilePoint[]) => {
         const first = fills.count;
-        for (const { x, y } of ring) fills.vertex(x, y, classId('paving'), 0, flags, id);
+        for (const { x, y } of ring) fills.vertex(x, y, classId('paving'), 0, flags, id, PavingVariant.concrete); // prettier-ignore
         fills.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
       };
 
@@ -1924,7 +1925,7 @@ export function buildTileGeometry(
             ridges &&
             isRoofBuilding(className) &&
             height > 0 &&
-            variant !== RoofShape.flat
+            shape !== RoofShape.flat
               ? roofRidge(polygon[0]!, shape, unitMeters ?? 1)
               : undefined;
           // A flat roof has no ridge, but its letters still run along its walls.

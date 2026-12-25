@@ -695,6 +695,8 @@ Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
 
 `naga.quarters.json` sorts the city into 40 m cells: 2,670 of them subdivisions, 209 downtown, 654 by the rivers and 18,690 older barangays (SPEC §4 "Neighborhoods"). It is worked out from how the buildings on the map stand. The pack names nine subdivisions by their place nodes in OpenStreetMap, whose houses have been rebuilt too much to be found by their rows; how far each goes is an estimate. Everything that follows from it is illustrative, not surveyed: paints, patched roofs, roof shapes, lawns, swept yards and slabs. The nine gas stations, the warehouse, the industrial halls and the school grounds are mapped in OpenStreetMap, but what their roofs look like is not.
 
+How such roofs and yards look from above was compared with 30 cm satellite pictures of Cebu City and Mandaue of March 4, 2025, from Vantor's (Maxar's) [open data for Typhoon Kalmaegi](https://maxar-opendata.s3.amazonaws.com/events/Typhoon-Kalmaegi-Nov-2025/collection.json): raised vents along the ridges of halls, clear sheets in runs, patched roofs by the creeks, and stained concrete between buildings. Nothing was traced from them, and none of them shows Naga.
+
 Bare earth is gray on the plain and dark red in the uplands (`quarters.soils`):
 
 - *Uplands.* The Bureau of Soils and Water Management's catalog "Soils of the Philippines: The Soil Monolith Exhibition" (National Science Museum, Tokyo, December 2000, [copy](https://www.academia.edu/14906416/SOILS_OF_THE_PHILIPPINES_THE_SOIL_MONOLITH_EXHIBITION)) calls the soil of Barangay Carolina, Naga City, dark reddish brown clay loam.

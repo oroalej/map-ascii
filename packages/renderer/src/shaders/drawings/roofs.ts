@@ -55,10 +55,13 @@ const SHEETS = ['0.95, 0.42, 0.16', '0.62, 0.3, 0.2', '0.78, 0.86, 0.94', '0.36,
 /** How large its sheets are, m. */
 const SHEET = { wide: 2.1, long: 2.6 } as const;
 /**
- * A long roof has a run of clear sheets every so many m, to let the day in, and a vent on its ridge
- * between them; a school's has a joint where one classroom ends and the next begins, 9 m on.
+ * A long roof has a run of clear sheets every so many m, to let the day in: from the ridge to the
+ * eaves, or only a short one, or none. Along most ridges stands a vent, so far to each side, m, and
+ * so far from the gables, in one piece or in several. A school's roof has a joint where one classroom
+ * ends and the next begins, 9 m on.
  */
-const RUNS = { hall: 12, room: 9 } as const;
+const RUNS = { hall: [12, 9, 15], room: 9 } as const;
+const VENT = { half: 1.3, clear: 6, least: 5, piece: 16, gap: 5 } as const;
 /** A gas station's canopy, m: how wide its painted edge is, and how far apart the lights under it. */
 const CANOPY = { edge: 1.1, lights: 5 } as const;
 
@@ -253,6 +256,7 @@ vec3 ink = vec3(0.0);
 ${roofWetGlsl}
 
 const vec3 SHEETS[4] = vec3[4](${SHEETS.map((sheet) => `vec3(${sheet})`).join(', ')});
+const float HALLS[4] = float[4](${[...RUNS.hall, RUNS.hall[0]].map((run) => `${run}.0`).join(', ')});
 const vec2 SIDES[4] = vec2[4](vec2(0.0, -1.0), vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, 1.0));
 const vec3 SPILL[${SPILL.length}] = vec3[${SPILL.length}](${SPILL.map(({ far, light, glyph }) => `vec3(${far}, ${light}, ${glyph})`).join(', ')});
 float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(place); }
@@ -376,7 +380,7 @@ void draw(vec2 mid, vec4 seen) {
     float lit = u_night * (u_cut && ${cutGlsl('texelFetch(u_light, sub / ivec2(SUBS), 0).b')} ? 0.0 : 1.0), shine = max(paint.a, 0.95 * lit);
     bool edge = false;
     vec2 rim = max(vec2(${CANOPY.edge} * u_perMeter), 1.7 * u_box);
-    for (int i = 0; i < 4; i++) edge = edge || !stands(mid + SIDES[i] * rim, high);
+    for (int i = 0; i < 4; i++) edge = edge || !stands(mid + SIDES[i] * rim, high) || idAt(subOf(mid + SIDES[i] * rim)) != idAt(sub);
     // The one character that has the nearest lamp in it.
     vec2 on = metersAt(mid) * walls, lamp = walls * (on - (floor(on / ${CANOPY.lights}.0) + 0.5) * ${CANOPY.lights}.0) * u_perMeter;
     bool lights = !edge && !u_far && abs(lamp.x) <= 0.5 * u_box.x && abs(lamp.y) <= 0.5 * u_box.y;
@@ -451,6 +455,35 @@ void draw(vec2 mid, vec4 seen) {
   }
   // The ridge, and the hips down from its ends, from how far off the record says they are.
   vec2 aside = mid - ((vec2(sub) + 0.5) / SUBS * u_cell - u_shift);
+  bool rooms = make == ${RoofMake.hall} && (paintByte(sub) & ${RoofMake.rooms}) != 0, hall = make == ${RoofMake.hall} && !rooms;
+  // Which hall it is, by what every tile and visitor knows of it.
+  uint kind = cellHash(ivec2(int(half_ * 4.0 + 0.5), paintAt(sub) + 900));
+  uint clear_ = (kind & 3u) == 0u ? 2u : kind >> 3u & 3u;
+  // From farther away it is as wide as it takes to see it.
+  float lid = max(${VENT.half} * u_perMeter, dot(abs(side), u_box));
+  if (hall && (kind & 3u) != 0u && hip + abs(ac) < 0.0 && half_ * u_perMeter > max(${VENT.least}.0 * u_perMeter, 4.0 * lid) && abs(ac) * half_ * u_perMeter < lid + length(u_box)
+    && ((kind & 4u) == 0u || mod(lies.x, ${VENT.piece}.0) > ${VENT.gap}.0)
+    && idAt(subOf(mid + ridge * ${VENT.clear}.0 * u_perMeter)) == idAt(sub) && idAt(subOf(mid - ridge * ${VENT.clear}.0 * u_perMeter)) == idAt(sub)) {
+    // It stands above the ridge: a pale lid between two edges, and its shadow on the side away from the sun.
+    float past = ac * half_ * u_perMeter + dot(aside, side), edge = lid;
+    glyph = stroke(past - edge, side);
+    if (glyph < 0) glyph = stroke(past + edge, side);
+    if (glyph >= 0) {
+      ink = mix(paint.rgb, air, 0.6) * paint.a * (sunny ? 1.0 : 0.6);
+      open_ = vec3(-1.0);
+      return;
+    }
+    if (abs(past) < edge) {
+      glyph = '=';
+      ink = mix(paint.rgb, air, 0.35) * paint.a * 0.7;
+      return;
+    }
+    if (!sunny) {
+      glyph = ' ';
+      ink = vec3(0.0);
+      return;
+    }
+  }
   if (hip + abs(ac) < 0.0) {
     glyph = stroke(ac * half_ * u_perMeter + dot(aside, side), side);
     if (glyph == '-') glyph = '=';
@@ -465,13 +498,14 @@ void draw(vec2 mid, vec4 seen) {
     open_ = vec3(-1.0);
     return;
   }
-  if (make == ${RoofMake.hall}) {
-    bool rooms = (paintByte(sub) & ${RoofMake.rooms}) != 0;
-    float run = rooms ? ${RUNS.room}.0 : ${RUNS.hall}.0, along = (fract(lies.x / run) - 0.5) * run * u_perMeter;
+  if (rooms || (hall && clear_ != 0u)) {
+    float run = rooms ? ${RUNS.room}.0 : HALLS[kind >> 5u & 3u], way = lies.x / run, along = (fract(way) - 0.5) * run * u_perMeter;
+    // Short ones lie by turns nearer to the ridge and to the eaves.
+    float from = clear_ == 1u ? ((int(floor(way)) & 1) == 0 ? 0.22 : 0.52) : 0.16, to = clear_ == 1u ? from + 0.3 : 1.0;
     if (rooms) glyph = stroke(along, ridge);
-    else if (abs(along) < 0.6 * dot(abs(ridge), u_box) && abs(ac) > 0.16) glyph = ':';
+    else if (abs(along) < 0.6 * dot(abs(ridge), u_box) && abs(ac) > from && abs(ac) < to) glyph = ':';
     if (glyph >= 0) {
-      ink = rooms ? ink * 0.55 : mix(vec3(0.75, 0.95, 1.0) * air, paint.rgb, 0.25) * (light + 0.12);
+      ink = rooms ? mix(paint.rgb, air, 0.3) * light * 0.85 : mix(vec3(0.75, 0.95, 1.0) * air, paint.rgb, 0.25) * (light + 0.12);
       return;
     }
   }

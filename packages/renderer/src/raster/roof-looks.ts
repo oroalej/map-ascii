@@ -163,7 +163,7 @@ export function roofLook(of: RoofedBuilding): RoofLook {
       length > WING.least;
   const boxed = box.fills > 0.9;
   if (kind === FUEL)
-    return { shape: RoofShape.gabled, paint: pick(CANOPIES, dice(0)) | RoofMake.canopy };
+    return { shape: RoofShape.flat, paint: pick(CANOPIES, dice(0)) | RoofMake.canopy };
 
   const hall = cut ? HALL_KINDS.has(kind) : area >= (HALL_KINDS.has(kind) ? HALL.said : HALL.any);
   let paint: number | undefined;

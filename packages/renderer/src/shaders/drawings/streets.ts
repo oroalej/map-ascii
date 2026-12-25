@@ -9,7 +9,7 @@
  *   that stand on the ground, each as a few characters of its own (drawings/furniture.ts).
  */
 import { FITS } from '../../characters';
-import { classId, MAX_CLASSES } from '../../classes';
+import { classId, MAX_CLASSES, PavingVariant } from '../../classes';
 import { stampIndex } from '../../drawings/furniture';
 import { SUB } from '../../glyphs/select';
 import { FixturePart as Part } from '../../life/fixtures';
@@ -164,6 +164,11 @@ int madeAt(vec2 at) {
   int made = u_made[classAt(at)];
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   return made == ${Ground.yard} && texelFetch(u_subAttr, ivec2(sub), 0).r > 0.0 ? ${Ground.none} : made;
+}
+// Whether paving is poured concrete, as before a gas station.
+bool pouredAt(vec2 at) {
+  ivec2 sub = ivec2((at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0));
+  return classAt(at) == ${classId('paving')} && int(texelFetch(u_subAttr, sub, 0).b * 255.0 + 0.5) == ${PavingVariant.concrete};
 }
 // What rain stands on: not the soil, which drinks it.
 bool pavedAt(int made) { return ((${PAVED} >> made) & 1) == 1; }
@@ -441,6 +446,7 @@ void main() {
   // What people have made of the ground round their houses.
   int yard = ${Yard.wild};
   if (made == ${Ground.earth} && d <= 0.0 && dirt <= 0.0 && classAt(mid) != ${classId('rail')}) yard = yardAt(mid, meters);
+  else if (made == ${Ground.paving} && d <= 0.0 && pouredAt(mid)) yard = ${Yard.slab};
   if (yard == ${Yard.lawn}) made = ${Ground.grass};
   if (yard == ${Yard.slab}) made = ${Ground.paving};
   float puddle = -1.0, flood = floodOn(mid, made, d);
@@ -659,7 +665,7 @@ void main() {
     glyph = sweptPart(meters, dice, tone, ink);
     ink = mix(ink, soiled(ink, mid), 0.35);
   } else if (yard == ${Yard.trodden}) {
-    glyph = troddenPart(dice, tone, ink);
+    glyph = troddenPart(meters, dice, tone, ink);
     ink = mix(ink, soiled(ink, mid), 0.5);
   } else {
     glyph = dice < 0.4 ? '.' : dice < 0.52 ? ',' : dice < 0.6 ? ':' : dice < 0.615 ? 'o' : ' ';

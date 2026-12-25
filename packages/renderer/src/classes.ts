@@ -254,7 +254,7 @@ export function groundDepth(): number {
 }
 
 /** Opt-in paving above coarse ground fills, below planted islands and higher surfaces. */
-export const PavingVariant = { terrace: 1, override: 2 } as const;
+export const PavingVariant = { terrace: 1, override: 2, /** Not laid but poured. */ concrete: 3 } as const; // prettier-ignore
 export function pavingOverrideDepth(): number {
   const depths = classDepths();
   return (depths[classId('park')]! + depths[classId('planting')]!) / 2;
