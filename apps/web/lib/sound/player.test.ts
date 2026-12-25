@@ -19,6 +19,7 @@ const context = {
   createGain: () => node({ gain: param() }),
   createStereoPanner: () => node({ pan: param() }),
   createBiquadFilter: () => node({ frequency: param() }),
+  createDelay: vi.fn(() => node({ delayTime: param() })),
   createDynamicsCompressor: () => node({ threshold: param(), knee: param(), ratio: param() }),
   createBuffer: () => ({ duration: 4, length: 4, copyToChannel: vi.fn(), made: last }),
   createBufferSource: () => {
@@ -63,8 +64,22 @@ function listen(name: LoopName, seconds: number) {
 it('never plays the same take of a call twice in a row', () => {
   for (let i = 0; i < 60; i++) player.play('bark', LEVEL);
   const names = sources.map(({ name }) => name);
-  expect(names).toHaveLength(16);
+  expect(names).toHaveLength(24);
   names.slice(1).forEach((name, i) => expect(name).not.toBe(names[i]));
+});
+
+it('has tall buildings throw a horn back, and nothing else', () => {
+  const { createDelay } = context;
+  createDelay.mockClear();
+  player.play('carHorn', LEVEL);
+  player.setSetting({ echo: 1, open: 0 });
+  player.play('stepConcrete', LEVEL);
+  expect(createDelay).not.toHaveBeenCalled();
+  player.play('carHorn', LEVEL);
+  expect(createDelay).toHaveBeenCalledTimes(3);
+  // They all share one echo.
+  player.play('carHorn', LEVEL);
+  expect(createDelay).toHaveBeenCalledTimes(3);
 });
 
 it('leaves everyone the horn they have', () => {

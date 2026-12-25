@@ -16,6 +16,7 @@ export function reliefOf(
   { values, width, height, west, north, step }: DemGrid,
   bounds: BBox,
   perDegree = RELIEF_CELLS,
+  least = UNIT,
 ): Relief {
   const [w, s, e, n] = bounds;
   const cols = Math.max(2, Math.round((e - w) * perDegree));
@@ -34,7 +35,7 @@ export function reliefOf(
   }
   const means = Array.from(sums, (sum, i) => sum / counts[i]!);
   const highest = means.reduce((most, mean) => Math.max(most, mean), 0);
-  const unit = Math.max(UNIT, Math.ceil(highest / 255));
+  const unit = Math.max(least, Math.ceil(highest / 255));
   return {
     bounds: [w, s, e, n],
     cols,

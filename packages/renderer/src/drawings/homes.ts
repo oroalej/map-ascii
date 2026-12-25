@@ -8,6 +8,7 @@ import { tileToLngLat, type CameraState, type RuntimeEvening } from '@atlas/shar
 import { createTexture, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { sample } from '../life/random';
+import { between } from '../math';
 import type { TileDraw } from '../passes';
 import { HOME_STRIDE } from '../raster/homes';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
@@ -158,8 +159,6 @@ export function lightsOf(
 
 /** A home with insects at a lamp close by: since when, real s, and when they were last there. */
 type Hushed = { readonly seed: number; readonly since: number; seen: number; off?: boolean };
-
-const between = ([from, to]: readonly [number, number], t: number) => from + (to - from) * t;
 
 /** Whether it keeps its lights off because of them. */
 export function hushed({ seed, since, seen }: Hushed, now: number): boolean {

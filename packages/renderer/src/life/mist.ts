@@ -8,6 +8,8 @@
  */
 import { utilitySeed } from '@atlas/shared';
 import { cellHash } from '../glyphs/select';
+import { lerp } from '../math';
+import { float } from '../shaders/float';
 import { ramp, SKY, skyNoise, type Meters } from './sky';
 
 const cells = (meters: number) => Math.round(SKY.wrap / meters);
@@ -114,7 +116,7 @@ const FROM_AFAR = { wisps: [4, 12], share: 0.8, thins: [9, 14] } as const;
 export const fogFrom = (meters: number) => ({
   lay: {
     ...FOG_BANKS,
-    share: mix(FOG_BANKS.share, FROM_AFAR.share, ramp(meters, ...FROM_AFAR.wisps)),
+    share: lerp(FOG_BANKS.share, FROM_AFAR.share, ramp(meters, ...FROM_AFAR.wisps)),
   },
   left: 1 - ramp(meters, ...FROM_AFAR.thins),
   reach: Math.min(LOW.reach, LOW.most * meters),
@@ -157,7 +159,6 @@ export const TRAIL = {
  */
 export type TrailPoint = readonly [x: number, y: number, age: number, reach: number];
 
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (a: number, b: number, v: number) => {
   const t = ramp(v, a, b);
   return t * t * (3 - 2 * t);
@@ -169,7 +170,7 @@ const NIGHT = [0.5, 0.55, 0.62],
 /** How thick it still gets lighter, beside a way. */
 const PILED = 1.4;
 export const mistInk = (daylight: number): number[] =>
-  NIGHT.map((night, i) => mix(night, DAY[i]!, daylight));
+  NIGHT.map((night, i) => lerp(night, DAY[i]!, daylight));
 
 const lying = (meters: Meters, offset: Meters, { flat }: Banks): Meters => [
   meters[0] - offset[0],
@@ -189,9 +190,9 @@ export function mistAt(
   const at = lying(meters, offset, lay);
   const { share, edge, last, depth } = lay;
   const noise =
-    mix(skyNoise(at, lay.wisps, lay.wisp), skyNoise(at, lay.banks, lay.bank), share) +
+    lerp(skyNoise(at, lay.wisps, lay.wisp), skyNoise(at, lay.banks, lay.bank), share) +
     lay.low * (low - 1);
-  return (noise - mix(...edge, amount) - last * Math.max(0, 1 - amount / last)) / depth;
+  return (noise - lerp(...edge, amount) - last * Math.max(0, 1 - amount / last)) / depth;
 }
 
 /** How far the way is open at a place, how high the mist is piled beside it, and where that curls. */
@@ -211,16 +212,16 @@ export function clearedAt(
     const long = Math.max(0.01, run[0] ** 2 + run[1] ** 2);
     const along = ramp(away[0] * run[0] + away[1] * run[1], 0, long);
     const off = [away[0] - run[0] * along, away[1] - run[1] * along] as const;
-    const age = mix(from[2], to[2], along);
+    const age = lerp(from[2], to[2], along);
     const shut = ramp(age, TRAIL.hold, TRAIL.gone);
     const reach =
-      Math.max(mix(Math.abs(from[3]), Math.abs(to[3]), along), TRAIL.least * box[0]) *
-      mix(TRAIL.slit, 1, smooth(0, TRAIL.open, age)) *
+      Math.max(lerp(Math.abs(from[3]), Math.abs(to[3]), along), TRAIL.least * box[0]) *
+      lerp(TRAIL.slit, 1, smooth(0, TRAIL.open, age)) *
       (1 - TRAIL.narrow * shut);
     // How many characters past its rim.
     const far = Math.hypot(...off),
       past = (far - reach) / box[0];
-    const back = mix(TRAIL.back[1], TRAIL.back[0], wisp);
+    const back = lerp(TRAIL.back[1], TRAIL.back[0], wisp);
     open = Math.max(open, (1 - smooth(-0.5, 0, past)) * (1 - ramp(shut, back, back + TRAIL.fill)));
     if (past < 0) return;
     const piled = (1 - smooth(TRAIL.rim / 2, TRAIL.rim, past)) * (1 - smooth(0.1, 0.6, shut));
@@ -262,7 +263,7 @@ export function mistPart(
   const fold = ramp(skyNoise(lying(meters, offset, lay), lay.folds, lay.fold), 0.15, 0.85);
   const { open, pile, curl } = clearedAt(place.at, trail, place.box, fold);
   let thick = Math.min(lies, 1.1);
-  if (thick > lay.heart) thick = mix(lay.heart, thick, 0.1 + 1.1 * fold);
+  if (thick > lay.heart) thick = lerp(lay.heart, thick, 0.1 + 1.1 * fold);
   const held = smooth(lay.near, 0.1, thick);
   // Neighbours in a row share their luck, so it lies in strokes.
   const piece = Math.floor((site[0] + (cellHash(site[1], 91) & 7)) / 5);
@@ -283,8 +284,6 @@ export function mistPart(
   }
   return { glyph: RAMP.find(([, most]) => thick < most)?.[0] ?? THICKEST, thick };
 }
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 /** The way the cursor cleared, for whatever it can clear. Needs `drawingGlsl`. */
 export const trailGlsl = /* glsl */ `

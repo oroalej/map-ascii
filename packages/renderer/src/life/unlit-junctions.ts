@@ -5,6 +5,7 @@
  * these. In whose turn it is it goes by the rules of any junction without lights (junctions.ts): all
  * there is here only puts a turn off, or slows down who has it, so nobody goes without one.
  */
+import { between } from '../math';
 import { EXTENT } from '../raster/tile-space';
 import { COS20, JUNCTION, kinematicsOf } from './config';
 import { isUrgent } from './emergency';
@@ -60,8 +61,6 @@ const TAG = {
   haltFor: 0x51d3aa,
 } as const;
 
-const within = ([least, most]: readonly [number, number], share: number) =>
-  least + (most - least) * share;
 /** Drivers are told apart by their `rank`, which goes with them everywhere (temperament.ts). */
 const chance = (m: Mover, seed: number, turn: number, tag: number) =>
   sample(((m.rank * 0x1_0000_0000) >>> 0) ^ seed, turn, tag);
@@ -137,14 +136,14 @@ export class UnlitJunctions {
       { asked } = turns;
     if (clock - asked.at < OVER && hx * asked.hx + hy * asked.hy < COS20) turns.rivals = clock;
     turns.asked = { hx, hy, at: clock };
-    const pause = within(
+    const pause = between(
       clock - turns.rivals < OVER ? UNLIT.pause.rivals : UNLIT.pause.alone,
       sample(dark, turns.count, TAG.pause),
     );
     this.inch(life, m, movement, clock - turns.busy, pause, first, dark);
     return (
       clock < turns.busy + pause + (first ? 0 : UNLIT.after) ||
-      waited < within(UNLIT.look, chance(m, dark, 0, TAG.look))
+      waited < between(UNLIT.look, chance(m, dark, 0, TAG.look))
     );
   }
   private at(seed: number, key: string): Turns {
@@ -215,7 +214,7 @@ export class UnlitJunctions {
     const x = m.x + m.hx * nose.most * pm,
       y = m.y + m.hy * nose.most * pm;
     if (x < 0 || y < 0 || x > EXTENT || y > EXTENT) return;
-    const by = within(nose.by, chance(m, dark, count, TAG.noseBy));
+    const by = between(nose.by, chance(m, dark, count, TAG.noseBy));
     this.noses.set(m, {
       key: movement.key,
       far: Math.max(far, Math.min(nose.most, stripesFrom(life, movement) + nose.onto, far + by)),
@@ -265,12 +264,12 @@ export class UnlitJunctions {
       const { count } = this.at(dark, movement.key),
         { halt } = UNLIT;
       const share = (tag: number) => chance(m, dark, count, tag);
-      const from = since + within(halt.at, share(TAG.haltAt));
+      const from = since + between(halt.at, share(TAG.haltAt));
       const halts =
         share(TAG.halt) < halt.chance &&
         clock >= from &&
-        clock < from + within(halt.for, share(TAG.haltFor));
-      return halts ? 0 : within(UNLIT.across, share(TAG.across));
+        clock < from + between(halt.for, share(TAG.haltFor));
+      return halts ? 0 : between(UNLIT.across, share(TAG.across));
     }
     return undefined;
   }

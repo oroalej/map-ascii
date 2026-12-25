@@ -18,6 +18,15 @@ export const metersBetween = (a: Place, b: Place) =>
   METERS_PER_DEGREE *
   Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180));
 
+/** Thick fog swallows sound, which carries half as far: this much is added to how far off it is. */
+const FOG = 1;
+export const thicken = (meters: number, fog: number) => meters * (1 + FOG * fog);
+/**
+ * Buildings in between take this much off how near something sounds, half of it with so many meters
+ * of them. From farther up it is heard over the roofs: from none of it at the first zoom to all.
+ */
+const WALLS = { most: 0.6, half: 8, zooms: [16, 18] } as const;
+
 /** A place as the visitor hears it, who stands in the middle of the view. */
 export type Heard = {
   meters: number;
@@ -25,8 +34,18 @@ export type Heard = {
   pan: number;
   /** 1 on the screen, fading to 0 past its edge, but not for what is still close by. */
   seen: number;
+  /** What the fog makes of its distance, m. */
+  heavy: number;
+  /** How much of it comes round the buildings in between, 0-1; looked up once it matters. */
+  through: () => number;
 };
-export function hearFrom({ bounds }: Pick<Surroundings, 'bounds'>, { lng, lat }: Place): Heard {
+/** `aloft`: up in the air, where no building is in the way. */
+export function hearFrom(
+  s: Pick<Surroundings, 'bounds' | 'zoom' | 'fog' | 'wallsTo'>,
+  { lng, lat }: Place,
+  aloft = false,
+): Heard {
+  const { bounds } = s;
   const [west, south, east, north] = bounds;
   const [x, y] = offset(bounds, lng, lat);
   const across = Math.cos((((south + north) / 2) * Math.PI) / 180) * METERS_PER_DEGREE;
@@ -35,12 +54,29 @@ export function hearFrom({ bounds }: Pick<Surroundings, 'bounds'>, { lng, lat }:
     (y * (north - south) * METERS_PER_DEGREE) / 2,
   );
   const edge = ramp(1.25, 1, Math.max(Math.abs(x), Math.abs(y)));
-  return { meters, pan: clamp(x, -1, 1), seen: Math.max(edge, ramp(170, 90, meters)) };
+  let through = aloft ? 1 : undefined;
+  return {
+    meters,
+    pan: clamp(x, -1, 1),
+    seen: Math.max(edge, ramp(170, 90, meters)),
+    heavy: thicken(meters, s.fog),
+    through: () => (through ??= throughWalls(s, { lng, lat })),
+  };
+}
+function throughWalls({ zoom, wallsTo }: Pick<Surroundings, 'zoom' | 'wallsTo'>, at: Place) {
+  const low = ramp(...WALLS.zooms, zoom);
+  const walls = low && wallsTo(at.lng, at.lat);
+  return 1 - (WALLS.most * low * walls) / (walls + WALLS.half);
 }
 
-/** How near something is that carries `reach` meters: 1 right here, 0 out of earshot. */
-export const closeness = ({ meters, seen }: Heard, reach: number) =>
-  seen * clamp(1 - meters / reach);
+/**
+ * How near something is that carries `reach` meters: 1 right here, 0 out of earshot. Fog and the
+ * buildings in between make it sound farther off.
+ */
+export function closeness({ heavy, seen, through }: Heard, reach: number) {
+  const near = seen * clamp(1 - heavy / reach);
+  return near && near * through();
+}
 
 /** Whatever the visitor points at or has a hand in is heard as if it were at least this close. */
 const AT_HAND = 0.65;

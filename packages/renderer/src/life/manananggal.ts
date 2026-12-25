@@ -1,3 +1,4 @@
+import { smooth } from '../math';
 import { FOLKLORE } from './folklore-config';
 import {
   distance,
@@ -14,10 +15,6 @@ export function manananggalTiming(candidate: Candidate, night: number) {
     landing = between(rng, FOLKLORE.landing);
   return { flight, landing, span: flight + landing + FOLKLORE.departure };
 }
-const smooth = (t: number) => {
-  const v = Math.max(0, Math.min(1, t));
-  return v * v * (3 - 2 * v);
-};
 const share = (time: number, period: number) => (((time / period) % 1) + 1) % 1;
 
 /** How the wings beat: a burst of flaps, then a glide held on the sheet's first frame. */

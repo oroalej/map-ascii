@@ -3,6 +3,7 @@
  * little behind it, on the way from where one answer has them to where the next does, so they go
  * evenly however few the answers are and however late one comes.
  */
+import { lerp } from '../math';
 import type { FrameView } from './host';
 import type { PersonLook } from './people';
 import type { VisibleAgent } from './simulate';
@@ -38,8 +39,6 @@ type Eased = VisibleAgent & { people?: PersonLook[] };
 /** Sets what goes from one value to another by itself: a walker's place in a group, a speed. */
 type Part = (share: number) => void;
 
-const between = (from: number, to: number, share: number) => from + (to - from) * share;
-
 /** Only a line and a ball are known without an identity. */
 const keyOf = ({ inspectionId, drawSeed, line, prop }: VisibleAgent) =>
   inspectionId ?? drawSeed ?? (line ? 'line' : prop === 'ball' ? prop : undefined);
@@ -71,7 +70,7 @@ type Place = Pick<VisibleAgent, 'lng' | 'lat' | 'ahead' | 'side'>;
 type Stay = { id: number; places: Place[]; since?: number };
 type Point = [number, number];
 const mixed = (from: Point | undefined, to: Point | undefined, share: number): Point | undefined =>
-  from && to ? [between(from[0], to[0], share), between(from[1], to[1], share)] : from;
+  from && to ? [lerp(from[0], to[0], share), lerp(from[1], to[1], share)] : from;
 
 /** An answer with whom it is about kept there, or part of the way back; none once that is over. */
 const keep = (view: FrameView, at: number, { id, places, since = Infinity }: Stay) => {
@@ -87,8 +86,8 @@ const keep = (view: FrameView, at: number, { id, places, since = Infinity }: Sta
     far = Math.max(far, Math.abs(place.lng - lng), Math.abs(place.lat - lat));
     return {
       ...agent,
-      lng: between(lng, place.lng, share),
-      lat: between(lat, place.lat, share),
+      lng: lerp(lng, place.lng, share),
+      lat: lerp(lat, place.lat, share),
       ahead: mixed(ahead, place.ahead, share),
       side: mixed(side, place.side, share),
       // Nobody blinks in the pointer's hold.
@@ -163,7 +162,7 @@ export class Glide {
     const [from, next] = this.answers;
     if (!from || !next) return from?.view.signalClock;
     const share = Math.max(0, (this.clock - from.at) / (next.at - from.at));
-    return between(from.view.signalClock, next.view.signalClock, share);
+    return lerp(from.view.signalClock, next.view.signalClock, share);
   }
 
   clear() {
@@ -361,7 +360,7 @@ export class Glide {
       const [from, to] = [moved[key], next[key]];
       if (key === 'worked' && moved.work !== next.work) continue;
       if (from !== undefined && to !== undefined && from !== to)
-        this.parts.push((share) => (moved[key] = between(from, to, share)));
+        this.parts.push((share) => (moved[key] = lerp(from, to, share)));
     }
     // What a wheel does to a pothole is known on the way there, and starts right as it gets there.
     const hit = next.works?.hit;
@@ -373,7 +372,7 @@ export class Glide {
     const [near, far] = [kite?.off, next.kite?.off];
     if (near !== undefined && far !== undefined && near !== far) {
       const flown = (moved.kite = { ...kite! });
-      this.parts.push((share) => (flown.off = between(near, far, share)));
+      this.parts.push((share) => (flown.off = lerp(near, far, share)));
     }
     const [tip, there] = [boom?.to, next.boom?.to];
     if (tip && there && (tip[0] !== there[0] || tip[1] !== there[1])) {
@@ -388,8 +387,8 @@ export class Glide {
         if (moved.people === people) moved.people = people.slice();
         const look = (moved.people![i] = { ...people[i]! });
         this.parts.push((share) => {
-          look.lateral = between(lateral, to.lateral, share);
-          look.back = between(back, to.back, share);
+          look.lateral = lerp(lateral, to.lateral, share);
+          look.back = lerp(back, to.back, share);
         });
       });
     const to = next.line?.points;
@@ -400,8 +399,8 @@ export class Glide {
       moved.line = { ...line, points };
       this.parts.push((share) => {
         for (let i = 0; i < points.length; i++) {
-          points[i]![0] = between(from[i]![0], to[i]![0], share);
-          points[i]![1] = between(from[i]![1], to[i]![1], share);
+          points[i]![0] = lerp(from[i]![0], to[i]![0], share);
+          points[i]![1] = lerp(from[i]![1], to[i]![1], share);
         }
       });
     }

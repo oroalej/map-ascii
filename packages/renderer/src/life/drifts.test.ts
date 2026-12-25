@@ -25,6 +25,8 @@ it('has as many of them under a tree as that has shed, and none under one in ful
   // Half bare is as many as there can be.
   expect([0.5, 0].map((leaves) => driftUnder(1, leaves))).toEqual([1, 1]);
   expect(driftUnder(0.5, 0)).toBe(0.5);
+  // Under a tree that lets its fluff go, most of them are long gone.
+  expect(driftUnder(1, 0, true)).toBe(DRIFTS.fluff);
 });
 
 it('thins them out with the way from the tree, and piles them at the curb the wind blows against', () => {

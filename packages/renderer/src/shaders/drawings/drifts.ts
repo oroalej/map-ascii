@@ -61,6 +61,7 @@ void main() {
   Tree tree = placeTree();
   vec4 now = treeNow(tree.kind, tree.seed);
   float shed = u_season * min(1.0, (1.0 - now.y) / ${float(DRIFTS.bare)});
+  if (fluffy(tree.kind)) shed *= ${float(DRIFTS.fluff)};
   if (shed <= ${float(DRIFTS.least)}) return;
   vec2 canvas = u_size * ${SCENE}.0, heart = tree.trunk + 0.5 * ${float(DRIFTS.blown)} * u_perMeter * u_lay;
   vec2 size = vec2(tree.radius + ${float(DRIFTS.spill)} * u_perMeter) + 0.5 * ${float(DRIFTS.blown)} * u_perMeter * abs(u_lay) + u_box;

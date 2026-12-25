@@ -6,6 +6,7 @@
  * let go, and they step aside for one that takes another (life/enforcer-spot.ts). Without dark lights
  * nothing here runs, and nobody's day is any different. Places are in meters of the tile.
  */
+import { clamp, dist } from '../math';
 import { lngLatToTile } from '../raster/tile-space';
 import { SIGNAL } from './config';
 import { isUrgent } from './emergency';
@@ -171,9 +172,6 @@ type Post = {
 };
 
 const other = (street: Street): Street => (street === 'a' ? 'b' : 'a');
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const clamp = (value: number, least: number, most: number) =>
-  Math.max(least, Math.min(most, value));
 /** A street's axis from its bearing, degrees; one the lights don't know runs across the first. */
 const runOf = (bearing: number, first: number): Heading => {
   const angle = ((bearing < 0 ? first + 90 : bearing) * Math.PI) / 180;

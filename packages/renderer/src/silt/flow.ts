@@ -4,6 +4,7 @@
  * it, and it clears from the mountain down once the rain is over.
  */
 import { mixedPart, type SiltReach, type SiltWater } from '@atlas/shared';
+import { smooth } from '../math';
 
 /** Seconds, but for the first. A real river takes hours to come and days to clear. */
 export const MUD = {
@@ -25,10 +26,6 @@ export type Fall = { from: number; until: number };
 /** How long after its start such water arrives, by how far it has come, in ways to the city. */
 export const lagOf = (ways: number) => Math.min(MUD.most, MUD.way * Math.max(0, ways) ** MUD.slows);
 
-const smooth = (t: number) => {
-  const x = Math.min(1, Math.max(0, t));
-  return x * x * (3 - 2 * x);
-};
 /** How muddy a river's water is so many ways from the mountain, 0–1. */
 export const mudAt = (falls: readonly Fall[], seconds: number, ways: number): number =>
   falls.reduce((most, { from, until }) => {

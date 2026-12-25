@@ -71,6 +71,12 @@ type Settled = {
 };
 const monthOf = (day: number) => new Date(day * 86_400_000).getUTCMonth();
 
+/** Nobody drives round holes there any more. */
+function withoutHoles(life: TileLife) {
+  life.holes = undefined;
+  life.memos.changed();
+}
+
 export class Potholes {
   private readonly tiles = new Map<TileLife, Settled>();
   private readonly hits: PotholeHits;
@@ -109,7 +115,7 @@ export class Potholes {
     const loaded = new Set(world.tiles.values());
     for (const life of tiles.keys())
       if (!loaded.has(life)) {
-        life.holes = undefined;
+        withoutHoles(life);
         tiles.delete(life);
       }
     for (const life of loaded) {
@@ -210,7 +216,7 @@ export class Potholes {
   }
 
   clear() {
-    for (const life of this.tiles.keys()) life.holes = undefined;
+    for (const life of this.tiles.keys()) withoutHoles(life);
     this.tiles.clear();
     this.hits.clear();
     this.walks.clear();

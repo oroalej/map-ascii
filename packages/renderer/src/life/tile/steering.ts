@@ -336,3 +336,36 @@ export function curbside(life: TileLife, { road: line, along, x, y }: CurbSpot):
     )
   );
 }
+
+/** The same, and on round the corner into the street it came from. Returns how far it went. */
+export function reverse(life: TileLife, m: Mover, distance: number): number {
+  const gone = reverseOnLine(life, m, distance),
+    left = distance - gone;
+  return left > 1e-8 * life.perMeter && backRound(life, m)
+    ? gone + reverseOnLine(life, m, left)
+    : gone;
+}
+
+/** Puts a vehicle at the very start of its street back at the end of the one before, if it can. */
+function backRound(life: TileLife, m: Mover): boolean {
+  const { came, line, dir } = m;
+  if (came === undefined || m.entered || life.junctionIndex.linkedOn(came >> 1)) return false;
+  // Whoever is sent somewhere goes by the turns it has made (`ServiceVehicles`).
+  if (m.routing?.route && m.routing.turns <= m.routing.route.from) return false;
+  const exit = line * 2 + (dir === 1 ? 0 : 1);
+  m.line = came >> 1;
+  m.dir = came & 1 ? 1 : -1;
+  m.from = (m.dir === 1 ? lastVertex(life, m.line) : life.first(m.line)) - m.dir;
+  m.d = segment(life, m.from, m.from + m.dir);
+  // It means to take the same turn again.
+  m.next = exit;
+  m.junctionRoute = {
+    key: m.junctionRoute?.key ?? '',
+    exits: [exit, ...(m.junctionRoute?.exits ?? [])],
+  };
+  if (m.routing) m.routing = { ...m.routing, turns: m.routing.turns - 1, plan: undefined };
+  m.chosenLane = m.laneBefore ?? m.chosenLane;
+  m.laneBefore = undefined;
+  m.came = undefined;
+  return true;
+}

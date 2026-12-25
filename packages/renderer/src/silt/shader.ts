@@ -7,6 +7,7 @@
  * a muddy creek meets clear water it stays on its own side, along a seam that curls ever wider: over
  * some seven widths of the river it comes to reach across, and after fifteen both are one.
  */
+import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 import { MUD } from './flow';
 
@@ -34,8 +35,6 @@ const SEAM = {
 const STREAKS = { long: 26, wide: 3.2, pace: 1.6 } as const;
 /** Over so many m the last of a river fades, where the map knows no more of it. */
 const FADE = 500;
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 const uniforms = /* glsl */ `
 uniform vec2 u_box;            // a character's box, canvas px

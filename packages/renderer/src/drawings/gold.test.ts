@@ -77,6 +77,8 @@ it('is not there under a closed sky, hardly in the rain, and never in the legend
   // Rain while the sun shines leaves it its light.
   expect(given({ rain: 0.3, gloom: 0 })).toBe(1);
   expect(given({}, 19, true)).toBe(0);
+  // Nor while the sun is still behind the mountain.
+  expect(given({ shaded: 1 })).toBe(0);
   // Wherever houses are drawn; from far above there is nothing for it to be on.
   expect(given({}, 17.5)).toBe(1);
   expect(given({}, 15)).toBe(0);

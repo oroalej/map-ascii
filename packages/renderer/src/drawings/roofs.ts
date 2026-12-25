@@ -8,6 +8,7 @@ import { characterMeters, isFar, ramp } from '../characters';
 import { WINDOW_GROUP_OF, windowShareUniform } from '../life/config';
 import { showerUniforms } from '../life/cloudburst';
 import { glareNow } from '../life/roof-wet';
+import { clamp } from '../math';
 import { optionalProgram } from '../optional-programs';
 import { roadPlace } from '../roads';
 import { facadeFragment, facadeVertex } from '../shaders/drawings/facades';
@@ -151,11 +152,10 @@ export function slabPaints(roofs: ArrayLike<number>): number {
   return bits;
 }
 
-const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 /** The color the hour gives every character: warm as the sun goes, and cool by night. */
 export function airOf(daylight: number): [number, number, number] {
   const dusk = 0.5 * (1 - Math.abs(daylight - 0.5) * 2);
-  const night = 0.7 * clamp01((0.7 - daylight) / 0.7);
+  const night = 0.7 * clamp((0.7 - daylight) / 0.7);
   return ([1.1, 0.88, 0.7] as const).map(
     (warm, i) => (1 + (warm - 1) * dusk) * (1 + ([0.62, 0.72, 0.95][i]! - 1) * night),
   ) as [number, number, number];
@@ -237,9 +237,9 @@ export function awakeRoofs(
  */
 export const washingOut = ({ daylight, weather }: Pick<DrawingFrame, 'daylight' | 'weather'>) =>
   Math.min(
-    clamp01((daylight - 0.35) / 0.4),
-    clamp01(1 - 3 * weather.rain),
-    clamp01((0.75 - (weather.wet ?? 0)) / 0.6),
+    clamp((daylight - 0.35) / 0.4),
+    clamp(1 - 3 * weather.rain),
+    clamp((0.75 - (weather.wet ?? 0)) / 0.6),
   );
 
 const marked = Object.keys(MARKS).length;
@@ -320,7 +320,10 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       u_far: far,
       u_rain: rain,
       u_wet: wet,
-      u_glare: glareNow({ altitude: frame.sun?.altitude ?? 0, daylight, cloudCover, rain }),
+      // None in a mountain's morning shadow, as with the gold (gold.ts).
+      u_glare:
+        glareNow({ altitude: frame.sun?.altitude ?? 0, daylight, cloudCover, rain }) *
+        (1 - (frame.weather.shaded ?? 0)),
       ...showerUniforms(frame),
     },
     programs.fullUniforms,

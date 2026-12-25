@@ -121,9 +121,9 @@ it('rings a listed church from its place in the search index, made in the worker
   const entry = { id: 'osm:way/1', name: 'Church', altNames: [], type: 'worship', lng: 0, lat: 0 };
   const file = { version: 1, index: {}, entries: [{ ...entry, approximate: false, zoomHint: 17 }] };
   vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, json: () => Promise.resolve(file) }));
-  s = { ...s, rain: 0 };
+  s = { ...s, rain: 0, ringing: { at: performance.now(), strokes: [0, 2.2, 4.4, 9] } };
   context.state = 'running';
-  const life = { sounds: { bells: { places: ['osm:way/1'], angelus: ['12:00'] } } };
+  const life = { sounds: { bells: { places: ['osm:way/1'] } } };
   const stop = startSoundscape(atlas, 'bells', life, context as unknown as AudioContext);
   await vi.advanceTimersByTimeAsync(300);
   expect(new Set(wanted)).toEqual(new Set(['bell']));
