@@ -13,8 +13,11 @@ import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawFog } from './drawings/fog';
 import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
+import { drawDrips } from './drawings/drips';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
 import { linkShade } from './drawings/shade';
+import { drawSteam } from './drawings/steam';
+import { drawStreaks } from './drawings/streaks';
 import {
   drawFarStreets,
   drawFurniture,
@@ -55,6 +58,7 @@ const GROUND: readonly Drawing[] = [
   (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,
   drawFurniture,
+  drawDrips,
   drawLeaves,
 ];
 
@@ -76,6 +80,12 @@ export const drawGround: Drawing = (gl, programs, targets, frame) => {
 export const shadeGround: typeof shadeCharacters = (gl, programs, targets, frame, ...rest) => {
   layMoving(gl, programs, targets, frame);
   return shadeCharacters(gl, programs, targets, frame, ...rest);
+};
+
+/** What wet ground shows, in every frame. */
+export const drawWet: Drawing = (gl, programs, targets, frame) => {
+  drawStreaks(gl, programs, targets, frame);
+  drawSteam(gl, programs, targets, frame);
 };
 
 /**

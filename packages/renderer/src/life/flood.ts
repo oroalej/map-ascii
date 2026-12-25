@@ -16,10 +16,12 @@ const cells = (meters: number) => Math.round(SKY.wrap / meters);
 export const FLOOD = {
   /**
    * What the ground and the drains take, and what fills every low place, s of a shower's hardest rain.
-   * No shower lasts for the latter: only a long downpour brings the water about a third of the way.
+   * No shower fills them: however long a downpour lasts, it is taken for `shower` s at most, which
+   * bring the water about a third of the way.
    */
   from: 150,
   full: 540,
+  shower: 285,
   /** A storm pours so much harder than a shower at its hardest. */
   storm: 3.75,
   /** Rain up to this hard, 0-1, runs off as it falls: only a downpour's water rises, or a storm's. */
@@ -61,11 +63,11 @@ export const WADE = {
 /** What the flood looks like by day, 0xRRGGBB: murky, and nearly white where something stirs it up. */
 export const FOAM = { water: 0x8c856b, crest: 0xf2efe6 } as const;
 
-/** `dt` seconds later, where it pours as hard as `pour`: how much rain the ground still holds. */
-export function stepSoak(was: number, pour: number, dt: number): number {
+/** `dt` seconds later, where it pours as hard as `pour`: how much rain the ground still holds, `most` at most. */
+export function stepSoak(was: number, pour: number, dt: number, most: number = FLOOD.full): number {
   const { full, from, drain, runsOff } = FLOOD;
   return pour > runsOff
-    ? Math.min(full, was + pour * dt)
+    ? Math.max(was, Math.min(most, was + pour * dt))
     : // The drains are the slower the more they have to take meanwhile.
       Math.max(0, was - ((full - from) / drain) * (1 - (0.6 * pour) / runsOff) * dt);
 }

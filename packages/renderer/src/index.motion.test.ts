@@ -983,6 +983,8 @@ describe('live motion preference', () => {
     expect(raining.rain).toBe(passing(start)!.rain);
     expect(raining.wet).toBeGreaterThan(0.3);
     expect(atlas.getRain()).toBeDefined();
+    // Under the trees it is still dry.
+    expect(raining.under).toBeLessThan(raining.wet!);
     expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, strike: undefined });
     const { gust } = atlas.getSurroundings();
     expect(gust).toBeGreaterThanOrEqual(0);
@@ -1406,6 +1408,8 @@ describe('live motion preference', () => {
       return step.mock.calls.at(-1)![5]!.thunder;
     };
     expect([0, strike!.thunder].map(thunder)).toEqual([undefined, strike!.id]);
+    // And the people of how wet the streets are, to speak of it.
+    expect(step.mock.calls.at(-1)![5]!.wetStreets).toBeGreaterThan(0);
     expect(flash()).toBe(lit);
     // A strike that never lit the map has none, whatever the map shows by the time it would come.
     const strikes = () => {
@@ -4430,7 +4434,7 @@ describe('live motion preference', () => {
       bounds: [-1, -1, 1, 1],
       initialCamera: { lng: 0, lat: 0, zoom: 17 },
       year: 2026,
-      dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
+      dialogue: { native: { code: 'en', label: 'English' }, translations: [] },
     });
     await vi.dynamicImportSettled();
     vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([
@@ -4453,7 +4457,7 @@ describe('live motion preference', () => {
       bounds: [-1, -1, 1, 1],
       initialCamera: { lng: 0, lat: 0, zoom: 18 },
       year: 2026,
-      dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
+      dialogue: { native: { code: 'en', label: 'English' }, translations: [] },
     });
     await vi.dynamicImportSettled();
     vi.mocked(lifePass).mockImplementation((_gl, targets) => {
@@ -4498,7 +4502,7 @@ describe('live motion preference', () => {
       bounds: [-1, -1, 1, 1],
       initialCamera: { lng: 0, lat: 0, zoom: 18 },
       year: 2026,
-      dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
+      dialogue: { native: { code: 'en', label: 'English' }, translations: [] },
     });
     await vi.dynamicImportSettled();
     vi.mocked(lifePass).mockImplementation((_gl, targets) => {
@@ -5306,7 +5310,7 @@ describe('label focus in the renderer frame', () => {
         bounds: [-1, -1, 1, 1],
         initialCamera: { lng: 0, lat: 0, zoom: 18 },
         year: 2026,
-        dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
+        dialogue: { native: { code: 'en', label: 'English' }, translations: [] },
       });
       await vi.dynamicImportSettled();
       input.intents!.hover([20, 20]);

@@ -24,6 +24,7 @@ import { AWNING } from '../../raster/tile-marks';
 import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { flagGlsl } from './flags';
+import { roofWetGlsl } from './roof-wet';
 
 /**
  * How the shaders know a class: what stands (a roof, a slab, a part of a landmark), the ground it
@@ -158,7 +159,7 @@ vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_mete
 // What is drawn here. A compiler writes a function out wherever it is called: put, only once.
 int glyph = -1;
 vec3 ink = vec3(0.0);
-
+${roofWetGlsl}
 float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(place); }
 // The light in the room behind a window, or none (life/rooms.ts). A room is known by where it is and
 // by its roof's paint, which are the same for every visitor: idAt goes by which tile came first.
@@ -282,6 +283,8 @@ void draw(vec2 mid, vec4 seen) {
   bool past = (paintByte(sub) & ${PastBit.past}) != 0;
   if (!u_far && !past && (slab || !plain) && standing(mid, sub, walls, slab, paint.a)) return;
 
+  open_ = vec3(0.0);
+  plainly = u_far || plain;
   if (slab) {
     if (u_far) {
       glyph = '#';
@@ -325,6 +328,8 @@ void draw(vec2 mid, vec4 seen) {
   if (sunny) paint.rgb = clamp(mix(vec3(dot(paint.rgb, vec3(0.33))), paint.rgb, 1.35), 0.0, 1.0);
   float light = paint.a * (sunny ? 0.8 + 0.2 * lit : 0.44 + 0.1 * lit);
   ink = paint.rgb * light;
+  falls = down;
+  open_ = vec3(clamp(abs(ac) + max(hip, 0.0), 0.0, 1.0), sunny ? 0.0 : 1.0, 0.0);
   if (plain || u_far) {
     glyph = u_far || across > ${CLOSE} ? (sunny || u_far ? '#' : '=') : (sunny ? '=' : '-');
     return;
@@ -342,15 +347,18 @@ void draw(vec2 mid, vec4 seen) {
   }
   if (glyph >= 0) {
     ink = mix(paint.rgb, air, 0.6) * paint.a;
+    open_ = vec3(-1.0);
     return;
   }
   // Sheets lie in rows down the slope, every other row a little darker, and here and there one has
   // rusted or is new.
-  float row = floor((abs(ac) + max(hip, 0.0)) * half_ / max(2.2, 2.0 * u_box.y / u_perMeter));
+  float rows = (abs(ac) + max(hip, 0.0)) * half_ / max(2.2, 2.0 * u_box.y / u_perMeter), row = floor(rows);
   if (mod(row, 2.0) > 0.5) light *= 0.7;
   float column = floor(dot(metersAt(mid), vec2(-down.y, down.x)) / 1.7);
   uint sheet = cellHash(ivec2(column, int(row) + 64 * int(idAt(sub) & 63u) + (sunny ? 0 : 2048))) & 63u;
   if (across < 0.75 && sheet < 3u) paint.rgb = sheet < 2u ? mix(paint.rgb, vec3(0.85, 0.36, 0.14) * air, 0.7) : mix(paint.rgb, air, 0.5);
+  // Rust, and where one row laps over the next, keep the water longest.
+  open_.z = sheet < 2u || rows - row > 0.55 ? 1.0 : 0.0;
   // They run down it, close together in the sun.
   vec2 run = down / u_box;
   float lean = abs(run.y) / max(abs(run.x), 0.001);
@@ -366,6 +374,7 @@ void main() {
   air = moonlit(u_air, lightOf(seen.rgb));
   draw(mid, seen);
   if (glyph < 0) discard;
+  if (open_.x >= 0.0) wetRoof(mid, metersAt(mid), seen);
   put(glyph, ink, seen);
 }
 `);

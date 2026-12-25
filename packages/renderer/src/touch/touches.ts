@@ -97,6 +97,8 @@ export type TouchScene = {
   rings: (feature: FeatureInfo) => boolean;
   /** The tree there, by what the map drew it from (species.ts). */
   tree?: TreeThere | undefined;
+  /** How much the trees there still drip from the rain, 0-1 (life/drips.ts). */
+  drips?: number;
   /** Whether a brownout has taken the power there (power/outage.ts). */
   dark: boolean;
   /** How many times the same thing was clicked just before this. */
@@ -107,7 +109,9 @@ export type TouchScene = {
 
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
-  | { kind: 'crown' | 'water' | 'flood' | 'bed' | 'grass' }
+  | { kind: 'water' | 'flood' | 'bed' | 'grass' }
+  /** `drips`: how much water still sat in the tree after the rain, 0-1. */
+  | { kind: 'crown'; drips?: number }
   /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
   | { kind: 'gust'; trees: number; blades: number; again: number }
   /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */

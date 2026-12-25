@@ -76,7 +76,6 @@ const mountain: MountainConfig = {
 const dialogue: RuntimeDialogueCatalog = {
   native: { code: 'bcl', label: 'Bikol' },
   translations: [{ code: 'en', label: 'English' }],
-  choices: [{ id: 'chat', kind: 'talk', turns: 2 }],
 };
 const tour: Tour = {
   id: 'tour/walk',

@@ -144,6 +144,8 @@ export type AsciiFrame = {
   drawGround?: (grid: PickGrid) => void;
   /** Copies them (a texture), moved by `shake`, into the bound picks under the clouds' shadows; false where there are none. */
   shadeGround?: (grid: PickGrid, ground: WebGLTexture, shake: readonly [number, number]) => boolean;
+  /** What wet ground shows, over the shadows and under whoever moves (drawings/streaks.ts, drawings/steam.ts). */
+  drawWet?: (grid: PickGrid) => void;
   drawMoving?: (grid: PickGrid) => void;
   /** How many characters what stands still is off its place, while the ground shakes (scenes.ts). */
   shake?: readonly [number, number];
@@ -317,6 +319,7 @@ export function asciiPass(
       );
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   }
+  frame.drawWet?.(at);
   frame.drawMoving?.(at);
   gl.bindVertexArray(programs.emptyVao);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);

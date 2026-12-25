@@ -2363,7 +2363,9 @@ function layOut(
         const deep = depthOf(agent);
         flags = CellBit.vehicle | held('traffic') | (flags & Flag.still);
         if (wades(deep)) wade(agent, vehicle, deep, x, y);
-        else if (agent.speed) spray(agent, vehicle, x, y, agent.speed);
+        // Drops would be as large as itself behind one that is hardly a character.
+        else if (agent.speed && VEHICLES[vehicle].length >= 2 * wide)
+          spray(agent, vehicle, x, y, agent.speed);
         flags = terrain;
       }
       if (agent.people) people(agent, x, y, true);

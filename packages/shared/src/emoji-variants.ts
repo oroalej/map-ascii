@@ -134,7 +134,11 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
     beauty: '💅 ✨ 😽 😼✨ 🐾',
     sleepy: '😪 😽💤 💤 🌙',
   }),
-  bird: split({ scared: '😨 ❗ 💨 😱 🐦💨 🐤❗ ❗❗' }),
+  bird: split({
+    scared: '😨 ❗ 💨 😱 🐦💨 🐤❗ ❗❗',
+    // They are out again after the rain.
+    music: '🎶 🎵 🐦🎶 🎶💦 🐤🎵 ☀️🎶',
+  }),
   cloud: split({
     cloudy: '💨 ☁️ 💨☁️ 🌬️ ☁️💨 💤',
     raining: '🌧️ 💧 🌧️💦 😤🌧️ 💦 ⛈️',
@@ -199,6 +203,7 @@ const BY_WEATHER: Record<NonNullable<NonNullable<Exchange['conditions']>['weathe
   'evening-calm': '🌙 ✨ 😌 🌃',
   heat: '🥵 ☀️ 💦 😓',
   clearing: '🌤️ 🌈 😄 🙌',
+  'after-rain': '💦 💧 😌 ✨ 🌿',
 };
 /** On the slopes of the mountain, by what its clouds do. */
 const BY_CLOUDS: Record<CloudsHere, string> = {

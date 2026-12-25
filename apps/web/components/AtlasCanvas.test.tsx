@@ -297,7 +297,7 @@ it.each([
 );
 
 it.each([true, false])(
-  'leaves the file of the rainwater to the first hard rain, in a city that has it (%s)',
+  'leaves the files of the rainwater and of the scenes to the renderer, in a city that has them (%s)',
   async (has) => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('matchMedia', () => ({
@@ -365,6 +365,9 @@ it.each([true, false])(
               source: 'Synthetic',
               ...(has && { runoff: { source: 'Synthetic' } }),
             }),
+            ...(has && {
+              dialogue: { native: { code: 'en', label: 'English' }, translations: [] },
+            }),
           }),
         );
         await Promise.resolve();
@@ -376,10 +379,12 @@ it.each([true, false])(
       // What is fetched by itself once the map stands has come by now, and this is no part of it.
       expect(requests).toContain(`/tiles/${slug}.processions.json`);
       expect(requests.filter((url) => url.includes('runoff'))).toEqual([]);
-      const { runoff } = mock.createAtlas.mock.calls[0]![1] as {
+      const { runoff, scenes } = mock.createAtlas.mock.calls[0]![1] as {
         runoff?: () => Promise<RunoffData>;
+        scenes?: () => Promise<unknown>;
       };
-      if (!has) return expect(runoff).toBeUndefined();
+      if (!has) return expect([runoff, scenes]).toEqual([undefined, undefined]);
+      await expect(scenes!()).rejects.toThrow(`/scenes/${slug}.json`);
       await expect(runoff!()).rejects.toThrow('503');
       // The next rain asks anew.
       await expect(runoff!()).resolves.toEqual(data);

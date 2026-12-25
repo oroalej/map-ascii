@@ -95,7 +95,6 @@ it('decodes inline Life and dialogue before the canvas, the server menu and HUD 
   const dialogue: RuntimeDialogueCatalog = {
     native: { code: 'en', label: 'English' },
     translations: [],
-    choices: [],
   };
   const render = (runtimeGzip: string) =>
     renderToString(createElement(CityAtlas, { ...props, runtimeGzip }));

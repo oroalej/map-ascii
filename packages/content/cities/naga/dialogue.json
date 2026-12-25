@@ -13072,6 +13072,377 @@
       }
     },
     {
+      "id": "weather-after-road",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Basa pa an dalan.",
+          "en": "The road's still wet.",
+          "fil": "Basa pa ang daan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Luway sana, mahalnas an dalan.",
+            "en": "Easy, the road is slippery.",
+            "fil": "Dahan-dahan, madulas ang daan."
+          },
+          {
+            "bcl": "Puro tubig pa an dalan.",
+            "en": "The road's still all water.",
+            "fil": "Puro tubig pa ang daan."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain"
+      }
+    },
+    {
+      "id": "weather-after-cool",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Malipot na, salamat sa uran.",
+          "en": "It's cool now, thanks to the rain.",
+          "fil": "Malamig na, salamat sa ulan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kahamot kan daga kun basa!",
+            "en": "The soil smells so good when it's wet!",
+            "fil": "Ang bango ng lupa 'pag basa!"
+          },
+          {
+            "bcl": "Kapresko kun tapos na an uran!",
+            "en": "So fresh when the rain is over!",
+            "fil": "Ang presko 'pag tapos na ang ulan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain"
+      }
+    },
+    {
+      "id": "weather-after-tree",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo nag-uuran pa sa irarom kan kahoy!",
+          "en": "It's like it's still raining under the tree!",
+          "fil": "Parang umuulan pa sa ilalim ng puno!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "May tubig pa an mga dahon.",
+            "en": "There's still water on the leaves.",
+            "fil": "May tubig pa ang mga dahon."
+          },
+          {
+            "bcl": "Tapos na an uran, basa pa an mga kahoy.",
+            "en": "The rain's over, but the trees are wet.",
+            "fil": "Tapos na ang ulan, basa pa ang mga puno."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain"
+      }
+    },
+    {
+      "id": "weather-after-smoke",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo nag-aaso an dalan!",
+          "en": "It's like the road is smoking!",
+          "fil": "Parang umuusok ang daan!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An init na naman, garo nag-aaso an dalan.",
+            "en": "Hot again, it's like the road is smoking.",
+            "fil": "Ang init na naman, parang umuusok ang daan."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [540, 960]
+      }
+    },
+    {
+      "id": "weather-after-lights",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kagayon kan mga ilaw sa basang dalan!",
+          "en": "The lights are lovely on the wet road!",
+          "fil": "Ang ganda ng mga ilaw sa basang daan!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Garo espeho an dalan!",
+            "en": "The road's like a mirror!",
+            "fil": "Parang salamin ang daan!"
+          },
+          {
+            "bcl": "Hilinga, yaon sa dalan an mga ilaw!",
+            "en": "Look, the lights are in the road!",
+            "fil": "Tingnan mo, nasa daan ang mga ilaw!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [1110, 300]
+      }
+    },
+    {
+      "id": "weather-after-seat",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Basa an tukawan!",
+          "en": "The seat's wet!",
+          "fil": "Basa ang upuan!"
+        },
+        {
+          "bcl": "Dai bale, maalang man iyan.",
+          "en": "Never mind, it'll dry.",
+          "fil": "Hayaan mo, matutuyo rin 'yan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Uy, basa pa palan an tukawan!",
+            "en": "Oh, the seat's still wet!",
+            "fil": "Uy, basa pa pala ang upuan!"
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo ngani, basa na ako!",
+            "en": "I know, I'm wet already!",
+            "fil": "Oo nga, basa na ako!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "anchor": "seat"
+      }
+    },
+    {
+      "id": "companion-after-lights",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hilinga an mga ilaw sa dalan.",
+          "en": "Look at the lights in the road.",
+          "fil": "Tingnan mo ang mga ilaw sa daan."
+        },
+        {
+          "bcl": "Kagayon! Garo espeho.",
+          "en": "So pretty! Like a mirror.",
+          "fil": "Ang ganda! Parang salamin."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An mga ilaw, garo yaon sa tubig.",
+            "en": "It's like the lights are in water.",
+            "fil": "Ang mga ilaw, parang nasa tubig."
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo, magayon kun tapos an uran.",
+            "en": "Yes, it's pretty after the rain.",
+            "fil": "Oo, maganda pagkatapos ng ulan."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "companion",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [1110, 300]
+      }
+    },
+    {
+      "id": "companion-after-birds",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Dangoga, an mga gamgam!",
+          "en": "Listen, the birds!",
+          "fil": "Pakinggan mo, ang mga ibon!"
+        },
+        {
+          "bcl": "Iyo, tapos na an uran.",
+          "en": "Yes, the rain is over.",
+          "fil": "Oo, tapos na ang ulan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Maribok na naman an mga gamgam.",
+            "en": "The birds are noisy again.",
+            "fil": "Maingay na naman ang mga ibon."
+          }
+        ],
+        [
+          {
+            "bcl": "Maogma sinda, mayo nang uran!",
+            "en": "They're happy, no more rain!",
+            "fil": "Masaya sila, wala nang ulan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "companion",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [360, 1050]
+      }
+    },
+    {
+      "id": "companion-after-shoes",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Mababasa an sapatos mo!",
+          "en": "Your shoes will get wet!",
+          "fil": "Mababasa ang sapatos mo!"
+        },
+        {
+          "bcl": "Saro na sana!",
+          "en": "Just one more!",
+          "fil": "Isa na lang po!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dai ka maglukso sa tubig!",
+            "en": "Don't jump in the water!",
+            "fil": "Huwag kang tumalon sa tubig!"
+          }
+        ],
+        [
+          {
+            "bcl": "Basa na baga ako!",
+            "en": "But I'm wet already!",
+            "fil": "Basa na po ako, e!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "companion",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "audience": "adult-child"
+      }
+    },
+    {
       "id": "weather-clouds-coming",
       "kind": "talk",
       "lines": [

@@ -1,5 +1,6 @@
 /** Read-only moods. All randomness, timers and identities belong to this observer. */
 import {
+  DIALOGUE_WEATHER,
   EMOJI_ZOOM,
   EMOJI_EVENING,
   traitOf,
@@ -395,6 +396,15 @@ export function ambientPool(
   const afoot = subject === 'person' ? (m ?? g) : undefined;
   if (afoot && o.wading && o.wading.afoot(afoot) >= EMOJI.knees) add('tired', 3);
   if (subject === 'person') {
+    if ((env.wetStreets ?? 0) > DIALOGUE_WEATHER.wet && env.rain < EMOJI.rainThreshold) {
+      // The rain is over: puddles are for children, and the lights in the street for a picture.
+      if (o.figure === 'child') {
+        add('playful', 1);
+        add('silly', 1);
+      } else if (still && (env.sunAltitude ?? 90) < -6) add('photo');
+      // Whoever goes under a tree for its shade is dripped on.
+      if (o.visit?.state === 'shade') add('rained');
+    }
     if (inside) add('chilly');
     else if (
       env.slopes &&

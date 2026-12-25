@@ -107,6 +107,8 @@ export const DialogueConditions = z
         'evening-calm',
         'heat',
         'clearing',
+        // It is over, and the streets are still wet.
+        'after-rain',
       ])
       .optional(),
     audience: z.enum(['adults', 'adult-child']).optional(),
@@ -400,13 +402,16 @@ export const DialogueChoice = z
   .refine((entry) => peddlerMetadata(entry, entry.turns), 'invalid peddler metadata');
 export type DialogueChoice = z.infer<typeof DialogueChoice>;
 
-/** What the page hands to the renderer. The words come later, in `Voices`; sources stay behind. */
+/**
+ * What the page itself knows of the catalog. What can be said when comes in a file of its own, as
+ * `DialogueScenes`, and the words later, in `Voices`; sources stay behind.
+ */
 export const RuntimeDialogueCatalog = z
   .object({
     native: language,
     periods: GreetingPeriods.optional(),
     translations: z.array(language).max(6),
-    choices: z.array(DialogueChoice).min(1).max(MAX_EXCHANGES),
   })
   .strict();
 export type RuntimeDialogueCatalog = z.infer<typeof RuntimeDialogueCatalog>;
+export const DialogueScenes = z.array(DialogueChoice).min(1).max(MAX_EXCHANGES);

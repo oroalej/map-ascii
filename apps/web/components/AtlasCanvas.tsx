@@ -35,6 +35,7 @@ import { isPickable, useUiStore } from '@/state/ui';
 import { parseViewParams } from '@/state/url';
 import { scheduleAutomaticJson } from '@/lib/startup';
 import { cityJson } from '@/lib/city-json';
+import { loadScenes } from '@/lib/content';
 import { installProcessions } from '@/lib/processions';
 import type { MetaState } from '@/lib/city-meta';
 import styles from './AtlasCanvas.module.css';
@@ -231,6 +232,7 @@ export function AtlasCanvas({
         timezone,
         cityLife,
         dialogue,
+        scenes: dialogue && (() => loadScenes(slug)),
         speech: speechPrefs.enabled,
         emoji: emojiPrefs.enabled,
         flashlight: flashlight.enabled,

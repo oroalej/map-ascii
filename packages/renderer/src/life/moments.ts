@@ -81,6 +81,8 @@ export type MomentContext<Owner extends object = object> = {
   zoom: number;
   rain: number;
   falls?: RainKind | undefined;
+  /** How wet the streets still are once it is over, 0-1. */
+  wetStreets?: number | undefined;
   minutes?: number;
   wind?: number;
   clock?: number;
@@ -799,6 +801,7 @@ export class Moments<Owner extends object = object> {
         minutes: c.minutes,
         rain: c.rain,
         falls: c.falls,
+        wetStreets: c.wetStreets,
         wind: c.wind,
       },
       anchor,

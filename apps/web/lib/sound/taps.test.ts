@@ -186,6 +186,18 @@ it('answers for trees, water and grass', () => {
   expect(touch('grass')).toEqual(['swish']);
 });
 
+it('lets the drops patter down off a wet tree', () => {
+  const [shake, ...drops] = answer({ kind: 'crown', drips: 0.6, ...at });
+  expect(shake).toEqual({ name: 'shake' });
+  expect(new Set(names(drops))).toEqual(new Set(['drip']));
+  expect(drops.length).toBeGreaterThan(3);
+  const after = drops.map((drop) => drop.after!);
+  expect(after).toEqual([...after].sort((a, b) => a - b));
+  // They fall first, and all of it is over in a moment.
+  expect(after[0]).toBeGreaterThan(0.2);
+  expect(after.at(-1)).toBeLessThan(1.5);
+});
+
 it('blows softly, through leaves and grass where there are any, and quieter gust upon gust', () => {
   const gust = (trees: number, blades: number, again = 0) =>
     answer({ kind: 'gust', trees, blades, again, ...at });

@@ -49,6 +49,25 @@ export function showerOver(
   return most;
 }
 
+const DEGREE_M = 111_320;
+/** What falls on a place, or lies there: the city's own, or more under a little cloud. */
+export function fallsAt(
+  [lng, lat]: readonly [number, number],
+  bursts: readonly Cloudburst[],
+  { rain, wet }: Falls,
+): Falls {
+  if (!bursts.length) return { rain, wet };
+  const across = DEGREE_M * Math.cos((lat * Math.PI) / 180);
+  const rounds = bursts.map(({ at, radiusM, ...falls }) => ({
+    ...falls,
+    x: (at[0] - lng) * across,
+    y: (lat - at[1]) * DEGREE_M,
+    reach: radiusM,
+  }));
+  const most = (what: keyof Falls) => showerOver(rounds, { x: 0, y: 0 }, what);
+  return { rain: Math.max(rain, most('rain')), wet: Math.max(wet, most('wet')) };
+}
+
 const DRY = { u_showerCount: 0, u_showers: Array<number>(16).fill(0), u_soaked: [0, 0, 0, 0] };
 /**
  * What `showerGlsl` asks for. Where it rains nowhere else, `u_rain` and `u_wet` come with it as next

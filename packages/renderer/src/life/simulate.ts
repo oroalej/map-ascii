@@ -176,6 +176,8 @@ import {
   activityLevels,
   type Activity,
   BIRD_SWAY,
+  BIRD_BATH,
+  BIRD_COVER,
   BIRD_WEATHER,
   BIRDS,
   FORAGE,
@@ -983,6 +985,10 @@ export type LifeEnv = {
   rain: number;
   /** What kind of rain falls: `rain` only says how much whoever is out in it minds. */
   falls?: RainKind | undefined;
+  /** How wet the streets are, 0–1 (rain.ts): what people say of them goes by it, not what they do. */
+  wetStreets?: number;
+  /** How hard it really rains, for the birds: a drizzle doesn't send them in. Without it, `rain`. */
+  rainfall?: number;
   /** The water in the low streets (life/flood.ts); absent while they are dry. */
   flood?: Flood;
   /** How fast a car goes at most that has died in it, m/s (life/stalled.ts). */
@@ -1233,6 +1239,10 @@ export type Flock = {
   takeoff?: Point & { age: number; seconds: number; extent: number };
   /** Where it was just clicked, which it keeps clear of like the mouse for a moment. */
   fright?: FlockPointer & { left: number };
+  /** The tree whose leaves hide it from the rain (config.ts `BIRD_COVER`), in tile units. */
+  cover?: BirdCover;
+  /** Just out of the leaves, it goes round once and then comes down where it is wet. */
+  bathes?: 'soon' | 'now';
   /** Bounds of independently flying members; absent during ordinary flock flight. */
   flightBounds?: { minX: number; minY: number; maxX: number; maxY: number };
   /** Seconds left of scattering, after a gust flushed it out of a tree. */
@@ -1244,6 +1254,38 @@ export type Flock = {
   rank: number;
   birds: Bird[];
 };
+
+/** `x`, `y` is the trunk, and up to `reach` from it a bird can't be seen for the leaves. */
+export type BirdCover = {
+  x: number;
+  y: number;
+  reach: number;
+  /** About to go there; on its way or in there; and on its way out. */
+  stage: 'soon' | 'in' | 'out';
+  /** Seconds until it goes, and once the rain is over, until it leaves. */
+  wait: number;
+  /** How far it still is from closing up, 1 to 0. */
+  open: number;
+};
+
+/** A flock's own number, 0-1, for what no other flock should do at the same moment. */
+const ownOf = (flock: Flock, what: number) => (flock.rank * 97.13 + what * 0.61803398875) % 1;
+
+/** Whether the leaves of the tree it shelters in are over a place. */
+const isCovered = ({ cover }: Flock, x: number, y: number) =>
+  !!cover &&
+  cover.stage !== 'soon' &&
+  (x - cover.x) ** 2 + (y - cover.y) ** 2 < cover.reach * cover.reach;
+
+/** Which of a flock in the leaves looks out of them at `time`, s, and how far through that, 0-1. */
+function peeking(flock: Flock, time: number) {
+  const [every, lasts] = BIRD_COVER.peeks;
+  const turn = time / every + ownOf(flock, 3);
+  const at = ((turn % 1) * every) / lasts;
+  return flock.perched && flock.cover?.stage === 'in' && at < 1
+    ? { bird: flock.birds[Math.floor(turn) % flock.birds.length], at }
+    : undefined;
+}
 
 /** Smooth acceleration after this bird's own mouse-flush reaction delay. */
 function takeoffProgress(flock: Flock, bird: Bird) {
@@ -1257,12 +1299,17 @@ function takeoffProgress(flock: Flock, bird: Bird) {
 
 /** Scale of the current resting or scattered flight formation. */
 function birdSpread(flock: Flock) {
-  return flock.perched
-    ? PERCH.spread / BIRD_SPECIES[flock.species].spread[1]
+  const spread = flock.perched
+    ? perchSpread(flock)
     : flock.landed
       ? 1
       : 1 + (3 * flock.scatter) / PERCH.scatter;
+  const { cover } = flock;
+  if (cover?.stage !== 'in') return spread;
+  const far = Math.hypot(flock.x - cover.x, flock.y - cover.y) / cover.reach;
+  return spread * Math.max(cover.open, Math.min(1, far / (BIRD_COVER.closes / BIRD_COVER.leaves)));
 }
+const perchSpread = ({ species }: Flock) => PERCH.spread / BIRD_SPECIES[species].spread[1];
 
 function birdTurn(flock: Flock, bird: Bird, wobble: number) {
   return flock.perched || flock.landed ? bird.phase * 6 : wobble + bird.phase * 6;
@@ -10884,6 +10931,13 @@ export class TileLife {
     flock.home = -1;
     flock.landingAttempted = false;
     flock.landingBlend = 0;
+    // Those that are fresh out of the leaves come down to bathe, right where they went round.
+    const bathes = flock.bathes === 'soon' && spec.ground > 0 && prepare;
+    delete flock.bathes;
+    if (bathes && this.prepareLanding(flock)) {
+      flock.bathes = 'now';
+      return;
+    }
     if (perches > 0 && !spec.nocturnal && (roosts === 0 || this.birdRng() < spec.perch)) {
       flock.perch = Math.floor(this.birdRng() * perches);
     } else {
@@ -10905,7 +10959,12 @@ export class TileLife {
     flock.landingBlend = 0;
     flock.scatter = PERCH.scatter;
     delete flock.tapLanding;
+    delete flock.cover;
+    delete flock.bathes;
     flock.stay = 20 + (flock.birds[0]?.phase ?? 0) * 10;
+    this.toNearestRoost(flock);
+  }
+  private toNearestRoost(flock: Flock) {
     let closest = Infinity;
     for (let i = 0; i < this.geo.roosts.length / 2; i++) {
       const distance = Math.hypot(
@@ -11208,11 +11267,98 @@ export class TileLife {
     return kinds.length - 1;
   }
 
+  /** Whether one of the visitor's little clouds rains on a flock, or so close to it that it minds. */
+  private isRainedOn(flock: Flock) {
+    const minds = +!!flock.cover;
+    const beyond = BIRD_COVER.cloud[minds]! * this.perMeter;
+    return this.scenes.clouds.some(
+      ({ x, y, reach, rain }) =>
+        rain >= BIRD_COVER.rain[minds]! && Math.hypot(flock.x - x, flock.y - y) < reach + beyond,
+    );
+  }
+
+  /** It makes for the nearest tree, or stays in its own; none that the pointer is over. */
+  private chooseCover(flock: Flock, pointer?: FlockPointer) {
+    const { perches } = this.geo;
+    let [closest, tree] = [Infinity, flock.perched ? flock.perch : -1];
+    if (tree < 0)
+      for (let i = 0; i < perches.length / 2; i++) {
+        const at = { x: perches[i * 2]!, y: perches[i * 2 + 1]! };
+        const distance = Math.hypot(at.x - flock.x, at.y - flock.y);
+        if (distance >= closest || (pointer && this.pointerNear(flock, pointer, at, true)))
+          continue;
+        [closest, tree] = [distance, i];
+      }
+    if (tree < 0) return;
+    flock.cover = {
+      x: perches[tree * 2]!,
+      y: perches[tree * 2 + 1]!,
+      reach: BIRD_COVER.leaves * this.perMeter,
+      stage: 'soon',
+      wait: BIRD_COVER.starts * ownOf(flock, 1),
+      open: 1,
+    };
+    return tree;
+  }
+
+  /**
+   * From the first drops on, whoever perches is in the leaves of a tree, and nothing brings it out
+   * until the rain is over and it is day: then the whole flock bursts out, one bird after another.
+   * Whether it sits in there, and the rest of its step is off.
+   */
+  private stepCover(flock: Flock, dt: number, sheltering: boolean, env?: LifeEnv) {
+    const cover = flock.cover!;
+    if (cover.stage === 'soon') {
+      if (!sheltering) delete flock.cover;
+      else if ((cover.wait -= dt) <= 0) {
+        const { perches } = this.geo;
+        for (let i = 0; i < perches.length / 2; i++)
+          if (perches[i * 2] === cover.x && perches[i * 2 + 1] === cover.y) {
+            this.beginDeparture(flock);
+            flock.landing = flock.landed = flock.feeding = false;
+            flock.home = -1;
+            flock.perched &&= flock.perch === i;
+            flock.perch = i;
+          }
+        const [least, most] = BIRD_COVER.leaving;
+        cover.wait = least + (most - least) * ownOf(flock, 2);
+        cover.stage = 'in';
+        delete flock.bathes;
+      }
+      return false;
+    }
+    if (cover.stage === 'out') return false;
+    cover.open = Math.max(0, cover.open - dt);
+    if (!flock.perched) return false;
+    if (!sheltering && (env?.levels?.bird ?? 1) > flock.rank && (cover.wait -= dt) <= 0)
+      this.burstOut(flock);
+    return true;
+  }
+
+  private burstOut(flock: Flock) {
+    this.beginPointerTakeoff(flock, BIRD_COVER.apart);
+    flock.perched = false;
+    flock.perch = flock.home = -1;
+    flock.landingAttempted = false;
+    flock.scatter = PERCH.scatter;
+    flock.cover!.stage = 'out';
+    flock.bathes = 'soon';
+    const [least, most] = BIRD_COVER.round;
+    flock.stay = least + (most - least) * ownOf(flock, 4);
+    this.toNearestRoost(flock);
+    const { roosts } = this.geo;
+    if (roosts.length)
+      flock.angle = Math.atan2(
+        flock.y - roosts[flock.roost * 2 + 1]!,
+        flock.x - roosts[flock.roost * 2]!,
+      );
+  }
+
   /**
    * Move the flocks on. A sitting flock (in a tree, or on the ground) stays its while, unless a
-   * gust through the crown or someone coming near flushes it; in the rain (`env`) it sits it out,
-   * and flying flocks that perch head for the trees, those that land seek a safe ground patch. The
-   * wind pushes circling flocks downwind, and faster round the downwind side. Bats flit.
+   * gust through the crown or someone coming near flushes it; from the rain (`env`) flocks that
+   * perch hide in the trees (`stepCover`), and those that only land sit it out on a safe ground
+   * patch. The wind pushes circling flocks downwind, and faster round the downwind side. Bats flit.
    */
   private stepFlocks(
     dt: number,
@@ -11224,7 +11370,8 @@ export class TileLife {
     const { roosts, perches } = this.geo;
     this.river = env?.river ?? 0;
     const count = roosts.length / 2;
-    const sheltering = (env?.rain ?? 0) >= BIRD_WEATHER.shelter;
+    const rains = env?.rainfall ?? env?.rain ?? 0;
+    const [hard, over] = BIRD_COVER.rain;
     // The wind, scaled by its strength, in tile axes.
     const wind = env?.wind;
     const wx = wind ? wind.dir[0] * wind.strength : 0;
@@ -11259,8 +11406,20 @@ export class TileLife {
       if (near && !near(flock.x, flock.y) && !flyingBirdNear(flock, near)) continue;
       if (this.ownership && !this.ownership(flock)) continue;
       if (flock.fright && (flock.fright.left -= dt) <= 0) delete flock.fright;
+      const spec = BIRD_SPECIES[flock.species];
+      const sheltering =
+        rains >= (flock.cover ? over : hard) ||
+        (this.scenes.clouds.length > 0 && this.isRainedOn(flock));
+      const hides = sheltering && spec.perch > 0 && perches.length > 0;
+      if (hides && !flock.cover && !flock.takeoff && flock.scatter === 0)
+        this.chooseCover(flock, pointer);
+      if (flock.cover && this.stepCover(flock, dt, sheltering, env)) {
+        if (flock.flightBounds) this.stepBirdFlights(flock);
+        continue;
+      }
       if (
         feed &&
+        !flock.cover &&
         !feed.inhibited &&
         FORAGE_SPECIES[flock.species] &&
         !flock.landing &&
@@ -11277,17 +11436,22 @@ export class TileLife {
         if (flock.takeoff.age >= flock.takeoff.seconds) {
           delete flock.takeoff;
           for (const bird of flock.birds) delete bird.takeoff;
+          if (flock.cover?.stage === 'out') {
+            delete flock.cover;
+            if (observing && ownOf(flock, 5) < BIRD_COVER.sings) this.sing(flock, env);
+          }
         }
       }
       if (flock.departureBlend)
         flock.departureBlend = Math.max(0, flock.departureBlend - dt / FORAGE.settleSeconds);
-      const spec = BIRD_SPECIES[flock.species];
       const speed = spec.speed * this.perMeter;
       const sitting = flock.perched || flock.landed;
       if (pointer && !sitting && !flock.takeoff) this.beginBirdFlights(flock, pointer, observing);
       flock.scatter = Math.max(0, flock.scatter - dt);
       // Sitting out the rain, a flock doesn't count down its stay.
-      const committed = flock.landing || (flock.home >= 0 && flock.perch >= 0 && !flock.perched);
+      const committed =
+        flock.landing ||
+        (flock.perch >= 0 && !flock.perched && (flock.home >= 0 || flock.cover?.stage === 'in'));
       if (!(sheltering && sitting) && !committed) flock.stay -= dt;
       if (sitting) {
         // On the ground they mind only the visitor's gust.
@@ -11336,13 +11500,9 @@ export class TileLife {
       ) {
         this.pickDestination(flock);
       }
-      // Rain: those that perch head for the trees, those that land seek a safe ground patch.
-      if (sheltering && flock.scatter === 0 && flock.perch < 0 && !flock.landing) {
-        if (spec.perch > 0 && perches.length > 0) {
-          flock.perch = Math.floor(this.birdRng() * (perches.length / 2));
-        } else if (spec.ground > 0 && count > 0 && !flock.landingAttempted) {
-          this.prepareLanding(flock);
-        }
+      // Rain, and no tree to hide in: those that land seek a safe ground patch.
+      if (sheltering && !hides && flock.scatter === 0 && flock.perch < 0 && !flock.landing) {
+        if (spec.ground > 0 && count > 0 && !flock.landingAttempted) this.prepareLanding(flock);
       }
       if (flock.landing)
         flock.landingBlend = Math.min(1, flock.landingBlend + dt / FORAGE.settleSeconds);
@@ -11359,6 +11519,7 @@ export class TileLife {
         this.beginDeparture(flock);
         flock.scatter = PERCH.scatter;
         this.pickDestination(flock, { prepare: false });
+        delete flock.cover;
         flock.perch = -1;
         flock.landing = false;
         flock.landingAttempted = false;
@@ -11447,7 +11608,9 @@ export class TileLife {
       const dx = tx - flock.x;
       const dy = ty - flock.y;
       const distance = Math.hypot(dx, dy);
-      const reach = Math.min(distance, speed * 1.4 * dt);
+      // Not off yet while some are still in the leaves.
+      const off = flock.cover?.stage === 'out' && flock.takeoff ? flock.takeoff.age / flock.takeoff.seconds : 1; // prettier-ignore
+      const reach = Math.min(distance, speed * 1.4 * dt * Math.min(1, off));
       if (distance > 0) {
         flock.x += (dx / distance) * reach;
         flock.y += (dy / distance) * reach;
@@ -11533,8 +11696,14 @@ export class TileLife {
     if (bounds.minX === Infinity) delete flock.flightBounds;
   }
 
+  /** One of a flock that is out again sings, next to those that show how scared they are. */
+  private sing(flock: Flock, env?: LifeEnv) {
+    this.birdEmojiOwners.add(flock);
+    this.requestEmoji(flock, 'bird', 'music', env?.emojiTime?.clock ?? env?.clock ?? this.time);
+  }
+
   /** Preserve each bird's position through a staggered, smoothly accelerated mouse flush. */
-  private beginPointerTakeoff(flock: Flock) {
+  private beginPointerTakeoff(flock: Flock, stagger: number = BIRD_TAKEOFF.stagger) {
     const spread = birdSpread(flock);
     const wobble = this.time * 0.8;
     let seconds = 0;
@@ -11546,7 +11715,7 @@ export class TileLife {
       birdOffset(flock, bird, turn, spread, this.birdOffset);
       // Existing phase plus slot identity separates even coincident birds without RNG draws.
       const reaction = (bird.phase + i * 0.61803398875) % 1;
-      const delay = reaction * BIRD_TAKEOFF.stagger;
+      const delay = reaction * stagger;
       const duration =
         BIRD_TAKEOFF.seconds[0] +
         (BIRD_TAKEOFF.seconds[1] - BIRD_TAKEOFF.seconds[0]) * ((reaction * 1.7) % 1);
@@ -11806,7 +11975,10 @@ export type VisibleAgent = {
   lat: number;
   /** A point 1 m ahead, for the heading on screen (movers only). */
   ahead?: [number, number];
-  /** How fast it goes, m/s: a locomotive, a motor vehicle throwing up spray, and all who go through water. */
+  /**
+   * How fast it goes, m/s: a locomotive, all who go through water, and a motor vehicle that throws up
+   * spray, which is heard (`Surroundings`) also where it is too small to be seen.
+   */
   speed?: number;
   /** A moving boat's wake, 0–1 by its speed (life/wakes.ts); absent when it leaves none. */
   wake?: number;
@@ -16185,6 +16357,8 @@ export class LifeWorld {
       LifeEnv,
       | 'rain'
       | 'falls'
+      | 'wetStreets'
+      | 'rainfall'
       | 'river'
       | 'minutes'
       | 'season'
@@ -17833,7 +18007,8 @@ export class LifeWorld {
           if (m.roadBackoff && (m.vehicle === 'bus' || m.vehicle === 'truck')) agent.backing = true;
           const speed = (m.v ?? m.speed) / perMeter;
           if (
-            motor &&
+            m.kind === 'vehicle' &&
+            hasTurnSignals(m.vehicle) &&
             speed > SPRAY.from &&
             inspection?.owner !== m &&
             (soaked || showerOver(life.scenes.clouds, m, 'wet') > SPRAY.wet)
@@ -18128,19 +18303,36 @@ export class LifeWorld {
         const heading = Math.atan2(flock.hy, flock.hx);
         // Tree perching and scattered flight keep their original spread; ground has its own layout.
         const spread = birdSpread(flock);
+        const peeks = peeking(flock, life.elapsed);
+        const wet = (weather.wet ?? weather.rain) > BIRD_BATH.wet && weather.rain === 0;
         for (const bird of flock.birds) {
           const turn = birdTurn(flock, bird, wobble);
           const ground = isForager(bird) && flock.landed && !bird.flight;
-          birdOffset(flock, bird, turn, spread, this.birdOffset);
+          const peeker = peeks?.bird === bird;
+          birdOffset(flock, bird, turn, peeker ? perchSpread(flock) : spread, this.birdOffset);
           const x = this.birdOffset.x + flock.x;
           const y = this.birdOffset.y + flock.y;
+          if (!peeker && isCovered(flock, x, y)) continue;
           const [lng, lat] = tileToLngLat(tile, { x, y });
           const birdTime = life.elapsed;
           const waiting = bird.takeoff !== undefined && takeoffProgress(flock, bird) === 0;
           const resting = (sitting && !bird.flight) || waiting;
           const flap = resting ? 0 : Math.floor(birdTime * spec.flap + bird.phase * 2) & 1;
-          const pose = resting ? BirdPose.perched : flap === 1 ? BirdPose.raised : BirdPose.spread;
           const flees = !resting && !!(bird.flight ?? bird.takeoff);
+          // It bursts out of the leaves, or shakes the drops off as it looks out; and it bathes.
+          const { every, lasts } = BIRD_BATH;
+          const bath = wet && ground && flock.bathes === 'now' && resting;
+          const flutters =
+            (flees && flock.cover?.stage === 'out') ||
+            (peeker && Math.abs(peeks.at - 0.5) < 0.25) ||
+            (bath && (birdTime + bird.phase * 7 * every) % every < lasts);
+          const pose = flutters
+            ? BirdPose.raised
+            : resting
+              ? BirdPose.perched
+              : flap === 1
+                ? BirdPose.raised
+                : BirdPose.spread;
           // Flying, each faces a little off the flock's way; sitting, each its own way.
           const peck =
             ground && flock.feeding && bird.wait > 0 && weather.rain < BIRD_WEATHER.shelter
@@ -18169,7 +18361,12 @@ export class LifeWorld {
             lat,
             ahead,
             flap,
-            bird: { species: flock.species, pose, ...(flees && { flees }) },
+            bird: {
+              species: flock.species,
+              pose,
+              ...(flees && { flees }),
+              ...(flutters && { flutters }),
+            },
           });
           if (flockCue) (birdCues ??= new Map()).set(out[n - 1]!, flock);
         }
