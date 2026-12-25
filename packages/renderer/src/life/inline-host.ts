@@ -38,6 +38,7 @@ export function createConfiguredInlineHost(
     shopSchedule: options.cityLife?.schedules?.shops,
     routes: options.cityLife?.routes,
     flyways: options.cityLife?.flyways,
+    parking: options.cityLife?.parking,
     farmland: options.farmland,
     peddlers: options.cityLife?.peddlers,
     works: options.cityLife?.works,

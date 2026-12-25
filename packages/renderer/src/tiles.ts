@@ -25,6 +25,7 @@ export type WorkerRequest =
       harvest?: boolean;
       roosters?: boolean;
       lawns?: boolean;
+      parking?: boolean;
     }
   | { type: 'fireworks'; active: boolean }
   /** The city's rivers fall and rise (raster/banks.ts), before any tile is asked for. */
@@ -314,6 +315,7 @@ export class TileSource {
     harvest = false,
     roosters = false,
     lawns = false,
+    parking = false,
   ) {
     this.fireworksActive = fireworks && active;
     this.requests = new RequestQueue((tile, key, group) =>
@@ -353,6 +355,7 @@ export class TileSource {
       ...(harvest && { harvest }),
       ...(roosters && { roosters }),
       ...(lawns && { lawns }),
+      ...(parking && { parking }),
     });
   }
 

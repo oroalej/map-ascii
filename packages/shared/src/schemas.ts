@@ -2137,6 +2137,43 @@ const Flyway = z.strictObject({
   source: z.string().min(1),
 });
 
+/** When lots and curbs fill, and who waves cars into their bays (rhythm.ts `ParkingConfig`). */
+const Parking = z
+  .strictObject({
+    lot: RhythmCurve,
+    /** Lots of malls and big stores; without it they keep `lot`'s hours. */
+    mall: RhythmCurve.optional(),
+    /** Busier or quieter days at those lots, as a factor on `mall`. */
+    mall_days: z
+      .array(z.strictObject({ weekdays: Weekdays, factor: z.number().min(0.5).max(1.5) }))
+      .min(1)
+      .optional(),
+    centre: RhythmCurve,
+    home: RhythmCurve,
+    attendant: z.strictObject({ hours: LocalHours, source: z.string().min(1) }).optional(),
+    source: z.string().min(1),
+  })
+  .superRefine((parking, ctx) => {
+    if (parking.mall_days && !parking.mall)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['mall_days'],
+        message: 'mall_days needs a mall curve to change',
+      });
+    const days = new Set<number>();
+    parking.mall_days?.forEach(({ weekdays }, index) => {
+      for (const weekday of weekdays) {
+        if (days.has(weekday))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['mall_days', index, 'weekdays'],
+            message: `weekday ${weekday} has two factors`,
+          });
+        days.add(weekday);
+      }
+    });
+  });
+
 /** What only the pack can place or time for the ambient sound (rhythm.ts `LifeSoundsConfig`). */
 const LifeSounds = z.strictObject({
   bells: z
@@ -2412,14 +2449,7 @@ export const CityLife = z
       })
       .optional(),
     /** How full lots, commercial curbs and home curbs are through the day. */
-    parking: z
-      .strictObject({
-        lot: RhythmCurve,
-        centre: RhythmCurve,
-        home: RhythmCurve,
-        source: z.string().min(1),
-      })
-      .optional(),
+    parking: Parking.optional(),
     flyways: z.array(Flyway).max(8).optional(),
     /** Students walking home from schools on school days (`schedules.school`). */
     dismissal: z.strictObject({ source: z.string().min(1) }).optional(),

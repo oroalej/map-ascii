@@ -132,7 +132,9 @@ const WIDTH = 1024,
  * size they had, or wait a frame, so no frame has to draw a whole street of them.
  */
 const FRESH = 4000;
-/** What a parked one may step aside to keep clear of its neighbors, in characters. */
+/** How much of a parked one its neighbors may have, 0-1. */
+const PACKED = 0.25;
+/** What it may step aside to keep clear of them, in characters. */
 const ASIDE = [
   [0, 0],
   [1, 0],
@@ -151,7 +153,7 @@ const GLARES = 32,
   GLARING = [0xffffff, 0xffeecc] as const;
 const burning = (lamps?: Lamps) =>
   lamps
-    ? `/${+!!lamps.left}${+!!lamps.right}${lamps.ends ?? 2}${lamps.brake ? 'b' : (lamps.tails ?? 0)}${lamps.flash ? 'f' : ''}`
+    ? `/${+!!lamps.left}${+!!lamps.right}${lamps.ends ?? 2}${lamps.brake ? 'b' : lamps.reverse ? 'r' : (lamps.tails ?? 0)}${lamps.flash ? 'f' : ''}`
     : '';
 /** Smoke, from fresh to thin: it swells as it goes, a thick puff up close to as much as a car is wide. */
 const SMOKE: readonly Art[] = [
@@ -510,11 +512,12 @@ function restOf(agent: VisibleAgent, time: number): number {
   }
   return time - rest.since;
 }
-/** How each vehicle was drawn last: heading which of so many `ways`. */
+/** How each vehicle was drawn last: heading which of so many `ways`, and whether without its margin. */
 type Course = {
   ways: number;
   way: number;
   frame: number;
+  bare?: boolean;
   /** Since when it has kept that, and since when it has been off it by enough to change, s. */
   since: number;
   off?: number;
@@ -753,8 +756,13 @@ let list = new Float32Array(512 * STRIDE);
 let order = new Float64Array(512);
 let sorted = new Float32Array(0);
 let count = 0;
+/** Whether these are the flags of a parked vehicle. */
+const isParkedCar = (flags: number) => !!(flags & Flag.off) && !!(flags & CellBit.vehicle);
 /** The characters of the screen that are somebody's (2), with a margin round them (1). */
 let taken = new Uint8Array(0);
+/** What `taken` has of one: a character of the margin round it, or of its own. */
+const MARGIN = 1,
+  OWN = 2;
 /**
  * Takes the ground a drawing covers; `own`, only counts how much of it somebody has, 0-1, with their
  * margins or, from 2, without.
@@ -771,13 +779,59 @@ function covered(
     const role = cells[at * 2 + 1]!;
     const [c, r] = [col + (at % cols), row + Math.floor(at / cols)];
     if (role === Role.none || c < 0 || r < 0 || c >= wide || r >= tall) continue;
-    if (!own) taken[r * wide + c] = Math.max(taken[r * wide + c]!, role === Role.clear ? 1 : 2);
+    if (!own) taken[r * wide + c]! |= role === Role.clear ? MARGIN : OWN;
     else if (role !== Role.clear) {
       all++;
       lost += +(taken[r * wide + c]! >= own);
     }
   }
   return lost / Math.max(1, all);
+}
+
+/** Whether a drawing there would keep the ground clear right where somebody already is. */
+function wipes({ cols, rows, cells }: Slot, col: number, row: number, wide: number, tall: number) {
+  for (let at = 0; at < cols * rows; at++) {
+    const [c, r] = [col + (at % cols), row + Math.floor(at / cols)];
+    if (cells[at * 2 + 1] !== Role.clear || c < 0 || r < 0 || c >= wide || r >= tall) continue;
+    if (taken[r * wide + c]! & OWN) return true;
+  }
+  return false;
+}
+/** Makes room for one more. */
+function grow() {
+  if (count < order.length) return;
+  const [shorter, less] = [list, order];
+  (list = new Float32Array(shorter.length * 2)).set(shorter);
+  (order = new Float64Array(less.length * 2)).set(less);
+}
+/**
+ * On a full lot the margin of one is right where the next one's own characters are. Of the first `most`
+ * that are laid out, whoever is parked and has lost some that way is drawn once more, over all margins.
+ */
+function again(most: number, [wide, tall]: readonly [number, number]) {
+  for (let one = 0; one < most; one++) {
+    const from = one * STRIDE;
+    if (!isParkedCar(list[from + 9]!) || list[from + 9]! & Flag.bare) continue;
+    const { cols, rows, cells } = drawn[one]!;
+    const [col, row] = [list[from]!, list[from + 1]!];
+    let met = false;
+    for (let at = 0; at < cols * rows && !met; at++) {
+      const [c, r] = [col + (at % cols), row + Math.floor(at / cols)];
+      if (cells[at * 2 + 1]! <= Role.clear || c < 0 || r < 0 || c >= wide || r >= tall) continue;
+      met = !!(taken[r * wide + c]! & MARGIN);
+    }
+    if (!met) continue;
+    grow();
+    order[count] = count;
+    drawn[count] = drawn[one]!;
+    solid[count] = stands[count] = true;
+    lowest[count] = false;
+    rides[count] = -1;
+    longs[count] = 0;
+    [owners[count], opens[count]] = [owners[one]!, opens[one]!];
+    list.copyWithin(count * STRIDE, from, from + STRIDE);
+    list[count++ * STRIDE + 9]! |= Flag.bare;
+  }
 }
 
 /**
@@ -831,6 +885,8 @@ function layOut(
     glides = false,
     /** Whether the camera follows it. */
     followed = false,
+    /** Whether it turns into a bay of a lot or out of one, right between those that are parked. */
+    squeezes = false,
     /** How long its shadow is in the visitor's flashlight. */
     long = 0,
     /**
@@ -944,26 +1000,27 @@ function layOut(
       if (casts) cast(casts, col, row, cols, rows);
       return;
     }
-    const parked = flags & Flag.off && flags & CellBit.vehicle;
+    const parked = isParkedCar(flags);
     if (alarmed) {
       const under = (count - 1) * STRIDE;
       col = list[under]! - ((cols - list[under + 4]!) >> 1);
       row = list[under + 1]! - ((rows - list[under + 5]!) >> 1);
     } else if (parked) {
-      // A lot full of cars would be one clump: they step aside, and from afar the ones that find no
-      // room are left out.
-      const by = ASIDE.find(([dx, dy]) => !covered(slot, col + dx, row + dy, slots, 1));
+      // On a full lot they share the clear ground between them, and each stays where it is while most of
+      // it is to be seen; from afar they step aside, and the ones that find no room are left out.
+      const by = ASIDE.find(([dx, dy]) => covered(slot, col + dx, row + dy, slots, OWN) <= PACKED);
       if (!by && wide > 0.4) return;
       col += by?.[0] ?? 0;
       row += by?.[1] ?? 0;
       covered(slot, col, row, slots);
     }
     if (casts) cast(casts, col, row, cols, rows, count);
-    if (count === order.length) {
-      const [shorter, less] = [list, order];
-      (list = new Float32Array(shorter.length * 2)).set(shorter);
-      (order = new Float64Array(less.length * 2)).set(less);
-    }
+    // Its margin would take the sides off the cars it squeezes in between. Once it has met one, it goes
+    // without to the end of its turn: a blinker makes it wider, and the ground would blink with it.
+    const bare =
+      squeezes && (course?.bare || wipes(slot, Math.round(col), Math.round(row), ...slots));
+    if (course) course.bare = bare;
+    grow();
     // What moves over what is parked, and people after both, always in the same order: each clears
     // a margin round itself, so the last is whole.
     const over =
@@ -988,7 +1045,7 @@ function layOut(
     list[at++] = paint;
     list[at++] = accent;
     list[at++] = crown;
-    list[at++] = flags;
+    list[at++] = bare ? flags | Flag.bare : flags;
     list[at++] = list[at++] = 0;
     list[at] = -1;
   };
@@ -1769,14 +1826,16 @@ function layOut(
         if (left) flags |= Flag.left;
         if (right) flags |= Flag.right;
         const brake = lamps?.kind === 'brake',
+          reverse = lamps?.kind === 'reverse',
           flash = !agent.parked && flashLit(agent.flash);
-        // Seen from further away, its brakes are all it has room for.
+        // Seen from further away, what burns behind it is all it has room for.
         const near = size <= LAMPED;
-        if (brake || flash || (near && (left || right)))
+        if (brake || reverse || flash || (near && (left || right)))
           lit = {
             left: near && left,
             right: near && right,
             brake,
+            reverse,
             ...(flash && { flash }),
             ...(size > TAILED && { ends: 1 }),
           };
@@ -2319,8 +2378,11 @@ function layOut(
       const terrain = flags,
         before = count;
       course = courseOf(agent);
-      const { lamps } = agent;
-      const alarm = agent.parked && size <= LAMPED && lamps?.kind === 'hazard' && lamps.on;
+      const { lamps, parking } = agent;
+      squeezes = !agent.parked && (parking === 'turns' || parking === 'backs');
+      const alarm =
+        agent.parked &&
+        (lamps?.kind === 'hazard' ? size <= LAMPED && lamps.on : lamps?.kind === 'reverse');
       // It finds its room as if its lamps were off, or it and its neighbors would move each time they
       // go on; and then they shine over all of them.
       craft(alarm ? { ...agent, lamps: undefined } : agent, vehicle, x, y);
@@ -2344,7 +2406,7 @@ function layOut(
         alarmed = false;
       }
       flags = terrain;
-      body = false;
+      body = squeezes = false;
       course = undefined;
       if (agent.cones) {
         body = true;
@@ -2423,12 +2485,12 @@ function layOut(
   /** Brackets round whom the camera follows, clear of what is drawn of them. */
   const bracket = (agent: VisibleAgent) => {
     // Laid out once more, for its size only: without the drops its wheels throw up, a hat ahead, or
-    // the light and the steam round a vendor.
+    // the light and the steam round a vendor; and as if it drove, for its bay is taken: by itself.
     const [from, sunny] = [count, shines];
     shines = false;
     const peddler = agent.peddler && { ...agent.peddler, lamp: 0, steams: undefined };
     measured = true;
-    one({ ...agent, peddler, speed: 0, hat: undefined, dropped: undefined });
+    one({ ...agent, peddler, parked: false, speed: 0, hat: undefined, dropped: undefined });
     measured = false;
     shines = sunny;
     let left = Infinity,
@@ -2617,6 +2679,7 @@ function layOut(
     .filter((agent) => agent.parked && wide <= TINY.parked)
     .sort((a, b) => (a.inspectionId ?? 0) - (b.inspectionId ?? 0))
     .forEach(one);
+  again(count, slots);
   const afoot = (agent: VisibleAgent) => !['vehicle', 'boat', 'train'].includes(agent.kind);
   for (const agent of frame.agents)
     if (
@@ -2863,8 +2926,8 @@ function shown(slots: readonly [number, number]) {
         const [c, r] = [col + (cols >> 1), row + (rows >> 1)];
         const under = !vehicles && c >= 0 && r >= 0 && c < wide && r < tall && bodies[r * wide + c];
         // A vehicle beside another one is told from it without a margin (glide.ts `hide`).
-        const least = vehicles && !stands[one] && flags & CellBit.vehicle ? 2 : 1;
-        if (under || covered(...who, least) >= 0.5) {
+        const beside = vehicles && !stands[one] && flags & CellBit.vehicle;
+        if (under || covered(...who, beside || isParkedCar(flags) ? OWN : MARGIN) >= 0.5) {
           gone.add(one);
           continue;
         }

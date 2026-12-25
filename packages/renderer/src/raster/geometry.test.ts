@@ -2571,6 +2571,34 @@ describe('local scene geometry', () => {
   });
 });
 
+it('says what its lots need to know only in a city where cars come and go there', () => {
+  const road = (id: string, kind: string, y: number) =>
+    feature(2, { class: 'road_minor', id, kind }, [
+      [
+        [100, y],
+        [900, y],
+      ],
+    ]);
+  const ground = (className: string, x: number) =>
+    feature(3, { class: className, id: className }, [square(x, 2000, 300)]);
+  const build = (parking: boolean) =>
+    buildTileGeometry(
+      {
+        ground: layer([ground('planting', 100), ground('shrubs', 500), ground('grass', 900)]),
+        roads: layer([road('aisle', 'highway=service', 500), road('street', '', 900)]),
+      },
+      ...([createIdRegistry(), { z: 16, x: 55192, y: 30266 }, undefined] as const),
+      ...([false, false, false, false, false, parking] as const),
+    );
+  const { serviceStreetIds, beds, ...rest } = build(true).life;
+  expect(serviceStreetIds).toEqual([hashString('aisle') >>> 0]);
+  expect(beds!.map(([outer]) => outer![0]!.x)).toEqual([100, 500]);
+  const plain = build(false).life;
+  expect(plain).toEqual(rest);
+  expect(plain).not.toHaveProperty('serviceStreetIds');
+  expect(plain).not.toHaveProperty('beds');
+});
+
 it('emits field footprints, drying strips and lawns only for a city that has a use for them', () => {
   const layers = {
     map: layer([

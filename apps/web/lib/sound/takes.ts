@@ -104,6 +104,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   seedling: 4,
   sickle: 3,
   sweep: 3,
+  // Parking lots.
+  backBeep: 3,
+  carDoor: 3,
   // What answers a touch.
   plop: 3,
   shake: 3,

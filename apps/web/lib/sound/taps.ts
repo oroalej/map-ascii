@@ -402,6 +402,8 @@ export function moodSound(agent: SoundingAgent): Answer | undefined {
   const mood = agent.emoji?.mood;
   // The visitor's flashlight has found it, and it wonders.
   if (mood === 'scared' && (agent.rest === 'hop' || agent.rest === 'stare')) return { name: 'mrr' };
+  // Whoever looks for a bay, or has just found one, keeps their hands off the horn.
+  if (mood === 'honk' && agent.parking) return;
   // Someone leans out of a jeepney and calls for passengers.
   if (mood === 'calling') return { name: 'greeting', rate: 0.9 };
   if (mood === 'honk' || mood === 'bark') return voiceOf(agent);

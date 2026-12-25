@@ -280,6 +280,10 @@ export type LifeGeometry = {
   banks?: Float32Array;
   /** Public street feature ids; service/compound roads are deliberately absent. */
   peddlerStreetIds?: number[];
+  /** Service street feature ids: only those have bays beside them. Only in a city with parking hours. */
+  serviceStreetIds?: number[];
+  /** Planted ground, which only the plan of the lots (life/lots) reads; in such a city as well. */
+  beds?: TilePoint[][][];
   /** Restricted walking/street identities, also inherited by derived sidewalks. */
   vendorRestrictedLineIds?: number[];
   /** Original population line per routing piece; splitting must not reshuffle spawn streams. */
@@ -366,6 +370,8 @@ export type LifeArea = {
   rings: TilePoint[][];
   water?: boolean;
   seating?: boolean;
+  /** A parking lot of a mall or a big store. */
+  mall?: boolean;
 };
 
 export const PLACE_STRIDE = 5;
@@ -565,6 +571,15 @@ export class LifeBuilder {
   peddlerStreet(id?: number) {
     this.peddlerStreetIds ??= new Set();
     if (id !== undefined) this.peddlerStreetIds.add(id >>> 0);
+  }
+  private serviceStreetIds?: Set<number>;
+  serviceStreet(id?: number) {
+    this.serviceStreetIds ??= new Set();
+    if (id !== undefined) this.serviceStreetIds.add(id >>> 0);
+  }
+  private beds: TilePoint[][][] = [];
+  bed(rings: readonly (readonly TilePoint[])[]) {
+    this.beds.push(rings.map((ring) => ring.map((p) => ({ ...p }))));
   }
   private vendorRestrictedLineIds?: Set<number>;
   restrictVendors(id: number) {
@@ -1028,6 +1043,8 @@ export class LifeBuilder {
       ...(this.placeLandmarks.length && { placeLandmarks: this.placeLandmarks }),
       ...(this.worshipIds.length && { worshipIds: this.worshipIds }),
       ...(this.hospitals.length && { hospitals: this.hospitals }),
+      ...(this.serviceStreetIds && { serviceStreetIds: [...this.serviceStreetIds] }),
+      ...(this.beds.length && { beds: this.beds }),
       ...(this.fields.length && { fields: this.fields.finish() }),
       ...(this.lawns.length && { lawns: this.lawns.finish() }),
       ...(this.drying && { drying: this.drying }),

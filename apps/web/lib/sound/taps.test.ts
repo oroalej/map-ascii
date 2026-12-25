@@ -361,6 +361,8 @@ it('sounds only the bubbles that make a noise', () => {
   const mood = (over: Partial<SoundingAgent>, mood: string) =>
     moodSound(agent({ ...over, emoji: { id: 'm', subject: 'driver', mood: mood as never } }))?.name;
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'honk')).toBe('jeepHorn');
+  // Nobody honks for a parking space.
+  expect(mood({ kind: 'vehicle', vehicle: 'car', parking: 'waits' }, 'honk')).toBeUndefined();
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'happy')).toBeUndefined();
   expect(mood({ kind: 'dog' }, 'bark')).toBe('bark');
   // A jeepney that waits is called out by someone, and doesn't blow its horn for it.

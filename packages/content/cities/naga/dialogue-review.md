@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 725 entries: 598 short, fictional ordinary scenes in 18 categories (296 one-speaker utterances and 302 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works and 7 for a storm. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 736 entries: 598 short, fictional ordinary scenes in 18 categories (296 one-speaker utterances and 302 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works 7 for a storm, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -68,6 +68,40 @@ Every word was checked against Mintz's 1971 dictionary, downloaded from its Univ
 ## Requested event cheer
 
 A tap near a running event reuses the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps). Its authored wording and source remain those of the selected event entry. English and Tagalog translations are illustrative. A request-only adapter retains that entry's id and text while ordinary conversation never selects it. No duplicate catalog line is added. The existing 104 scenes and all fifteen ordinary profile counts remain unchanged. Jeepney riders are not available, so no transit-call line is added.
+
+## Parking attendant calls (2026-12-24)
+
+Four original one-speaker lines for whoever waves cars about at a mall's parking lot, with seven other wordings. The profiles `parking-full` and `parking-guide` are request-only, so nobody else says them; the second is for a car that backs up. The attendant is illustrative: no source was found that says the malls of Naga have one.
+
+| ID | Bikol | Context |
+| --- | --- | --- |
+| parking-full-no-room | Pano na! / Mayo nang bakante! / Pano na digdi, pasensya na! | no free bay |
+| parking-full-wait | Halat nguna, pano pa! / Mayo pang bakante, halat nguna! / Halat nguna, dikit na sana! | no free bay |
+| parking-guide-back | Sige, atras! Luway-luway sana! / Atras pa, dikit na sana! / Luway sana... sige, diretso! | a car backs up |
+| parking-guide-hold | Halat nguna, igwa nin nag-aatras! / Halat, may nag-aatras digdi! | a car backs up |
+
+- **Pano**, not the Tagalog "puno": Mintz has PANO' as "full, crowded". Without its accent it is spelled like "pano" (how), which the exclamation keeps apart. That people of Naga shout it at a parking lot is not verified.
+- **Nguna**, not the Tagalog "muna", though Mintz has HALAT MU'NA for "wait a minute": a Bikol line has no Tagalog word where Bikol has its own. HALAT, ATRAS with MAG- ("to back up") and LUWAY-LUWAY ("slowly, carefully") are in Mintz. "Nag-aatras" follows the pack's other progressive forms (naglalakaw); that form of this loanword is not attested.
+- "Halat nguna, igwa nin nag-aatras!" takes its situation, not its words, from a [2025 Daily Tribune column](https://tribune.net.ph/2025/04/13/tales-from-the-guardian-of-the-slot), whose attendant wears a reflective vest, whistles, waves and stops traffic with "Wala munang dadaan. May umaatras dito." The column names no city.
+- The other wordings use only words that the rest of the catalog has already (bakante, diretso, dikit na sana, pasensya na).
+- Native-speaker review has not occurred. With these the catalog has 654 of 800 entries.
+
+### Those who came by car (2026-12-25)
+
+Seven original one-speaker lines, with ten other wordings, for people on foot at any parking lot who aren't alone. The profiles are request-only: `parking-in` on the way from the car, `parking-out` on the way back to it, and `parking-bags` for those who carry something.
+
+| ID | Bikol | Context |
+| --- | --- | --- |
+| parking-in-found | Hay salamat, may bakante palan! / Marhay ta may bakante pa digdi! / Hay salamat, nakaparada na kita! | just parked |
+| parking-in-remember | Dai ta paglingawan, digdi an awto! / Digdi kita nagparada, ha? Dai paglingawan! | just parked |
+| parking-in-forgot | Nalingawan ko an listahan sa awto! / Halat, nalingawan ko an eco bag! | just parked |
+| parking-out-where | Hain na daw an awto ta? / Garo yaon duman an awto ta... / Digdi daw kita nagparada? | back to the car |
+| parking-out-there | Uy, yaon palan duman an awto ta! | back to the car |
+| parking-out-home | Puli na kita, pagal na ako! / Lunad na kita, puli na! | back to the car |
+| parking-bags-heavy | Kagabat kan mga binakal ta! / Kadakul kan binakal ta! / Saro sana an yaon sa listahan ta! | with what they bought |
+
+- Bikol's own words throughout: paglingawan (not kalimutan), hain (nasaan), digdi (dito), binakal (binili), kagabat (bigat), puli (uwi), lunad (sakay). "Awto", "nagparada", "bakante" and "eco bag" are loans.
+- "Nakaparada" and "nagparada" follow the pack's other verb forms; for this loanword they are not attested. Native-speaker review has not occurred. With these the catalog has 661 of 800 entries.
 
 ## Street peddler calls (2026-10-08)
 

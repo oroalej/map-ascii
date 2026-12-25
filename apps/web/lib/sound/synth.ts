@@ -212,6 +212,8 @@ export const SHOT_NAMES = [
   'sweep',
   // A line that is down.
   'snap',
+  'backBeep',
+  'carDoor',
 ] as const;
 
 export type MadeLoop = (typeof LOOP_NAMES)[number];
