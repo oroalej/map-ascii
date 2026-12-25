@@ -5,7 +5,7 @@ import { SHOP_STRIDE } from '../lights';
 import type { Place, Plan, Streets, StreetTile, WayTo } from './streets';
 import { waysTo } from './streets';
 
-/** `work`: shops and markets; `eat`: the same on a day off; `rest`: a plaza. */
+/** `work`: shops and markets; `plaza`: monuments and fountains as well. */
 export type GoalKind = 'school' | 'work' | 'plaza' | 'church' | 'station';
 export type Goal = Point & {
   kind: GoalKind;

@@ -11,6 +11,7 @@ import type { TileLife } from '../tile/tile-life';
 import { walkState, type SignalOffsets } from '../signals';
 import { goOn, onFoot, type Afoot } from './afoot';
 import { alone, family, pupils } from './company';
+import type { Doing } from './cues';
 import type { Goal } from './goals';
 import type { CrowdNet, View } from './net';
 import { doorFrom } from './trails';
@@ -256,11 +257,11 @@ export class Waves {
     wave.across.push({ one, to });
   }
 
-  *people(): Generator<Afoot> {
+  *people(): Generator<readonly [Afoot, Doing?]> {
     for (const { waits, across, off } of this.all) {
-      for (const line of waits) for (const { who } of line) yield who;
-      for (const { one } of across) yield one.who;
-      yield* off;
+      for (const line of waits) for (const { who } of line) yield [who, 'curb'];
+      for (const { one } of across) yield one.who.hurry > 1 ? [one.who, 'late'] : [one.who];
+      for (const who of off) yield [who];
     }
   }
 }

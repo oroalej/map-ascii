@@ -9,6 +9,7 @@ import type { TileLife } from '../tile/tile-life';
 import { goOn, onFoot, type Afoot, type Company } from './afoot';
 import { Cabs, type Cab, type CabTraffic } from './cabs';
 import { alone, family } from './company';
+import type { Doing } from './cues';
 import type { Goal } from './goals';
 import type { CrowdNet, View } from './net';
 import { laneAt, STANDS, standNear, waitsAt, type Craft, type Stand } from './stands';
@@ -279,18 +280,21 @@ export class Lines {
     line.fares.push(who);
   }
   /** Everybody on foot at the stands. */
-  *people(): Generator<Afoot> {
+  *people(): Generator<readonly [Afoot, Doing?]> {
     for (const { fares, gone, boarding } of this.all) {
-      yield* fares;
-      yield* gone;
+      for (const who of fares) yield [who, 'line'];
+      for (const who of gone) yield [who];
       // Once they are in nobody sees them.
-      if (boarding && boarding.gone === undefined) yield boarding.who;
+      if (boarding && boarding.gone === undefined) yield [boarding.who];
     }
   }
-  *vehicles(): Generator<{ cab: Cab; craft: Craft; moves: boolean }> {
-    for (const { cabs, stand } of this.all) {
-      for (const cab of cabs.line) yield { cab, craft: stand.craft, moves: !!cab.curve };
-      for (const cab of cabs.leaving) yield { cab, craft: stand.craft, moves: true };
+  /** `calls`: the first in line, while nobody gets in. */
+  *vehicles(): Generator<{ cab: Cab; craft: Craft; moves: boolean; calls: boolean }> {
+    for (const { cabs, stand, boarding } of this.all) {
+      const { craft } = stand,
+        ready = boarding ? undefined : cabs.ready;
+      for (const cab of cabs.line) yield { cab, craft, moves: !!cab.curve, calls: cab === ready };
+      for (const cab of cabs.leaving) yield { cab, craft, moves: true, calls: false };
     }
   }
 }

@@ -16,6 +16,7 @@ import type { RunningTrain } from '../train-motion';
 import { VEHICLES } from '../vehicles';
 import { goOn, onFoot, type Afoot } from './afoot';
 import { alone, family } from './company';
+import type { Doing } from './cues';
 import type { CrowdGround } from './ground';
 import type { Goal } from './goals';
 import type { CrowdNet, View } from './net';
@@ -30,12 +31,12 @@ export const TRAINS = {
   /** A train belongs to the station that is no farther from it than this, m. */
   near: TRAIN.stationReach + 45,
   /** How many come out of a coach, by how busy the hour is, and within how many s. */
-  out: [7, 15],
-  within: 11,
+  out: [12, 22],
+  within: 8,
   /** Those who get in begin so long after it stopped, s: they don't wait for the last one. */
   squeezes: 3.5,
   /** How many wait for the next train, and how long it is from one of them to the next, s. */
-  waits: [6, 16],
+  waits: [8, 20],
   comes: [2, 7],
   /** Doors are so far from the middle of a coach, as a share of its length. */
   doors: [-0.36, 0.36],
@@ -339,11 +340,11 @@ export class TrainCrowds {
     );
   }
 
-  *people(): Generator<Afoot> {
+  *people(): Generator<readonly [Afoot, Doing?]> {
     for (const { waiting, getIn, off } of this.stations.values()) {
-      yield* waiting;
-      yield* getIn;
-      for (const { who } of off) yield who;
+      for (const who of waiting) yield [who, 'platform'];
+      for (const who of getIn) yield [who, 'boards'];
+      for (const { who } of off) yield [who, 'arrives'];
     }
   }
 }

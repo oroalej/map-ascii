@@ -16,7 +16,16 @@ import { afterMass, Mass } from './mass';
 import { CrowdNets, View, type CrowdNet } from './net';
 import { Tide } from './tide';
 import { TrainCrowds } from './trains';
-import { CrowdWalkers, stands, type Driven, type Traffic } from './walkers';
+import {
+  CrowdWalkers,
+  soaks,
+  stands,
+  WALKERS,
+  type CrowdWalker,
+  type Driven,
+  type Traffic,
+} from './walkers';
+import type { CrowdCues, Doing, Shown } from './cues';
 import { Waves } from './waves';
 import { figureOf, type Figure } from './afoot';
 import type { CabTraffic } from './cabs';
@@ -74,6 +83,8 @@ export class Crowds {
   private rain = 0;
   /** What keeps bodies apart in this step. */
   private guard?: WorldGroundGuard | undefined;
+  /** What they say, from where bubbles are. */
+  cues?: CrowdCues | undefined;
   /** Where the view was when they were last put all over it, and how long ago that is, s. */
   private from?: Point | undefined;
   private age = 0;
@@ -100,6 +111,7 @@ export class Crowds {
   }
   clear() {
     this.empty();
+    this.cues?.clear();
     this.net = undefined;
     this.minutes = undefined;
     this.from = undefined;
@@ -177,7 +189,7 @@ export class Crowds {
   }
 
   /** Those out in the street, for the drivers: in meters of a tile. */
-  *inStreet(ref: TileLife): Generator<[object, Body]> {
+  *inStreet(ref: Pick<TileLife, 'tile' | 'perMeter'>): Generator<[object, Body]> {
     const { net } = this;
     if (!net) return;
     const body = (one: Point & { hx: number; hy: number }, length: number, width: number): Body => {
@@ -189,26 +201,28 @@ export class Crowds {
     };
     for (const one of this.walkers.all)
       if (one.crossing && one.phase === 'way') yield [one, body(one, 0.6, 0.6)];
-    for (const one of this.waves.people()) if (one.inStreet) yield [one, body(one, 0.6, 0.6)];
+    for (const [one] of this.waves.people()) if (one.inStreet) yield [one, body(one, 0.6, 0.6)];
     // Whoever turns out of the line or into it is given way like somebody on foot.
     for (const { cab, craft, moves } of this.lines.vehicles())
       if (moves) yield [cab, body(cab, VEHICLES[craft].length, VEHICLES[craft].width)];
   }
 
-  /** Everyone on foot, and whether they stand. */
-  private *people(): Generator<readonly [Figure, boolean]> {
+  /** Everyone on foot, whether they stand, and what they are at. */
+  private *people(): Generator<readonly [Figure, boolean, Doing?]> {
     for (const part of [this.trains, this.lines, this.waves])
-      for (const one of part.people()) yield [one, !one.path.length];
-    for (const one of this.walkers.all) yield [one, stands(one)];
+      for (const [one, doing] of part.people()) yield [one, !one.path.length, doing];
+    const wet = this.rain >= WALKERS.rain;
+    for (const one of this.walkers.all) yield [one, stands(one), doingOf(one, wet)];
   }
 
-  show(bounds: LngLatBounds | undefined, crowd: number): { owner: object; agent: VisibleAgent }[] {
+  /** Whoever is in view, as many of them as are shown at this quality. */
+  show(bounds: LngLatBounds | undefined, crowd: number): Shown[] {
     const { net, rain } = this;
     if (!net) return [];
     const { plan } = net,
       view = bounds && new View(plan, bounds);
-    const shown: { owner: object; agent: VisibleAgent }[] = [];
-    for (const { cab, craft, moves } of this.lines.vehicles()) {
+    const shown: Shown[] = [];
+    for (const { cab, craft, moves, calls } of this.lines.vehicles()) {
       if (view && !view.near(cab, 5)) continue;
       const { x, y, hx, hy, mover } = cab,
         [lng, lat] = plan.lngLat(cab);
@@ -219,15 +233,23 @@ export class Crowds {
         ...(!moves && { parked: true }),
         fieldLabel: WAITS[craft],
       };
-      shown.push({ owner: mover, agent });
+      shown.push({ owner: mover, agent, doing: calls ? 'cab' : undefined });
     }
-    for (const [one, still] of this.people()) {
+    for (const [one, still, doing] of this.people()) {
       if (shown.length >= CROWDS.most) break;
       if (one.rank >= crowd || (view && !view.near(one, 2))) continue;
-      shown.push({ owner: one, agent: figureOf(one, still, plan, rain) });
+      shown.push({ owner: one, agent: figureOf(one, still, plan, rain), doing });
     }
     return shown;
   }
+}
+
+/** What somebody on their way is at. */
+function doingOf(one: CrowdWalker, wet: boolean): Doing | undefined {
+  if (one.phase === 'stands') return 'cover';
+  if (wet && soaks(one)) return 'soaked';
+  const { scene } = one;
+  return scene === 'train' ? 'arrives' : scene === 'crossing' ? undefined : scene;
 }
 
 function driven(plan: Plan, life: TileLife, m: Mover): Driven {

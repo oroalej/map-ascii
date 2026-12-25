@@ -581,3 +581,17 @@ Two moods are new for the dirt roads: `dusty` for whoever is behind a vehicle in
 ## The attendant at a gas station
 
 One mood is new: `refuel`, for whoever comes out from under the roof of a gas station when a visitor taps it. It has four lines: "Full tank tabi?", "Pira tabi an ikakarga?" (how much shall I put in?), "Diesel o gasolina?" and "Salamat tabi, ingat!". All are original and fictional, and **no native speaker has checked them**. *Ikakarga* is from *karga* (load, fill), shared with Tagalog; the rest are words the pack has already.
+
+## Crowds (2026-12-25)
+
+Four original one-speaker calls with fifteen other wordings, for the crowds of `life.crowds`. They are cheers with `conditions.works`, so nobody else says them. **No native speaker has checked them.** With these the catalog has 769 of 800 entries. The drivers in line say what the `calling` mood of a tricycle has already ("Trike! Trike!").
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| crowd-got-off | Hay salamat, yaon na sa Naga! / Hain an mga tricycle? / Digdi kita maluwas! | whoever just got off the train |
+| crowd-after-mass | Sain kita makakan? / Madya na, gutom na ako! / Yaon na kita gabos? | a family coming from church |
+| crowd-under-cover | Digdi nguna kita! / Makusog pa an uran! / May lugar pa digdi! | somebody who waits for the rain to stop |
+| crowd-next-ride | Ako na an sunod! / Haloy pa daw an tricycle? | somebody in line for a tricycle |
+
+- Bikol's own words throughout: nguna (not muna), lunad (sakay), sain and hain (saan, nasaan), gabos (lahat), uran (ulan), makusog (malakas), digdi (dito). "Bag", "boss" and "tricycle" are loans.
+- Least certain: "Digdi kita maluwas!" for "we go out this way", and "Lindong nguna" for "take cover": LINDÓNG is shade, also of a tree in the sun.

@@ -23,9 +23,10 @@ export const WALKERS = {
   rain: 0.3,
   /**
    * How far ahead a place by a wall may be, m; how many stand at one, and how far apart, m; and how
-   * much farther they rather run for a shed or a tree, m.
+   * much farther they rather run for a shed or a tree, m. With no place near they look again after so
+   * many m.
    */
-  shelter: { reach: 70, most: 7, apart: 0.62, rather: 25 },
+  shelter: { reach: 70, again: 5, most: 7, apart: 0.62, rather: 25 },
   /** They don't all go on in the same moment once it is over, s. */
   after: [1, 14],
 } as const;
@@ -54,10 +55,12 @@ export type CrowdWalker = Trip &
     /** The place by a wall they run to, and until when they stay there once it is dry, s. */
     shelter?: Shelter | undefined;
     stays: number;
+    /** With no place near they look for one again so far along the way, m. */
+    seeks: number;
     /** The point of the way they were at last (`placeOn`). */
     hint: number;
   };
-type Shelter = Point & { at: number; key: string };
+type Shelter = Point & { at: number };
 
 /** Whatever drives there, in the frame of the streets, m and m/s. */
 export type Driven = Point & {
@@ -116,7 +119,7 @@ export class CrowdWalkers {
       ...trip,
       phase: at === undefined ? 'out' : 'way',
       at: at ?? 0,
-      ...{ x: out.x, y: out.y, hx: 1, hy: 0, walked: 0, waited: 0, stays: 0, hint: 0 },
+      ...{ x: out.x, y: out.y, hx: 1, hy: 0, walked: 0, waited: 0, stays: 0, seeks: 0, hint: 0 },
     };
     const there = placeOn(trail, at ?? from, 0);
     if (at !== undefined) Object.assign(walker, there);
@@ -150,7 +153,7 @@ export class CrowdWalkers {
 
   /** False once they have gone in. */
   private move(one: CrowdWalker, dt: number, wet: boolean, traffic: Traffic, dry: DryBy): boolean {
-    const soaked = wet && !one.umbrella;
+    const soaked = wet && soaks(one);
     const pace = one.pace * (soaked ? WALKERS.dash : 1);
     if (one.phase === 'stands') {
       if (wet) one.stays = between(WALKERS.after, (one.seed % 997) / 997);
@@ -158,7 +161,11 @@ export class CrowdWalkers {
       return true;
     }
     if (one.phase !== 'way') return this.straight(one, pace * dt, dt);
-    if (soaked && !one.shelter) one.shelter = this.shelterFor(one, dry);
+    if (!soaked) one.seeks = 0;
+    else if (!one.shelter && one.at >= one.seeks) {
+      one.shelter = this.shelterFor(one, dry);
+      one.seeks = one.at + WALKERS.shelter.again;
+    }
     let step = pace * dt;
     const end = one.shelter?.at ?? one.to;
     const { crossing } = one;
@@ -241,29 +248,41 @@ export class CrowdWalkers {
    * along the wall on both sides.
    */
   private shelterFor(one: CrowdWalker, dry: DryBy): Shelter | undefined {
-    const { reach, most, apart } = WALKERS.shelter,
-      last = Math.min(one.at + reach, one.to);
-    const there = (key: string) =>
-      this.all.reduce((all, { shelter }) => all + +(shelter?.key === key), 0);
-    const cover = dry(one.trail).find(
-      (it) => it.at > one.at + 1 && it.at <= last && there(keyOf(it)) < it.most,
-    );
-    const door = one.trail.doors.find(
-      ({ at, ...it }) => at > one.at + 1 && at <= last && there(keyOf(it)) < most,
-    );
-    if (cover && (!door || cover.at < door.at + WALKERS.shelter.rather)) {
-      const key = keyOf(cover);
-      return { ...under(cover, there(key)), at: cover.at, key };
-    }
-    if (!door) return;
-    const key = keyOf(door),
-      n = there(key),
-      { hx, hy } = placeOn(one.trail, door.at, one.hint),
-      by = Math.ceil(n / 2) * (n % 2 ? 1 : -1) * apart;
-    return { x: door.x + hx * by, y: door.y + hy * by, at: door.at, key };
+    const { reach, most, apart, rather } = WALKERS.shelter,
+      last = Math.min(one.at + reach, one.to),
+      ahead = ({ at }: { at: number }) => at > one.at + 1 && at <= last;
+    const free = (p: Point) =>
+      !this.all.some(({ shelter }) => shelter && dist(shelter, p) < apart * 0.9);
+    /** The first of its places that nobody has taken. */
+    const placeAt = (at: number, many: number, place: (i: number) => Point) => {
+      for (let i = 0; i < many; i++) {
+        const p = place(i);
+        if (free(p)) return { x: p.x, y: p.y, at };
+      }
+      return;
+    };
+    const first = <T extends { at: number }>(
+      all: readonly T[],
+      to: (it: T) => Shelter | undefined,
+    ) => {
+      for (const it of all) {
+        const place = ahead(it) && to(it);
+        if (place) return place;
+      }
+      return;
+    };
+    const cover = first(dry(one.trail), (it) => placeAt(it.at, it.most, (i) => under(it, i)));
+    const door = first(one.trail.doors, ({ x, y, at }) => {
+      const { hx, hy } = placeOn(one.trail, at, one.hint);
+      return placeAt(at, most, (i) => {
+        const by = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * apart;
+        return { x: x + hx * by, y: y + hy * by };
+      });
+    });
+    return cover && (!door || cover.at < door.at + rather) ? cover : door;
   }
 }
-const keyOf = ({ x, y }: Point) => `${Math.round(x)}/${Math.round(y)}`;
-
+/** Whether the rain has them run. */
+export const soaks = ({ umbrella }: CrowdWalker) => !umbrella;
 /** Whether they stand, at a curb or by a wall. */
 export const stands = ({ phase, waited }: CrowdWalker) => phase === 'stands' || waited > 0;

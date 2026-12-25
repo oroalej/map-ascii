@@ -22,6 +22,7 @@ import {
   umbrellaShare,
   underUmbrella,
 } from '../config';
+import { CrowdCues } from '../crowds/cues';
 import { dismissalLife } from '../dismissal';
 import { emergencyBeacon, emergencyParked, sirenBeacon } from '../emergency';
 import { EMOJI } from '../emoji';
@@ -940,7 +941,7 @@ function withDismissal(
   return admitted;
 }
 
-/** Those who go somewhere in a crowd. */
+/** Those who go somewhere in a crowd, and what they say. */
 function withCrowds(
   world: LifeWorld,
   admitted: VisibleAgent[],
@@ -949,11 +950,20 @@ function withCrowds(
   crowd: number,
   maxAgents: number,
 ) {
-  if (!world.crowds || bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
-  for (const { owner, agent } of world.crowds.show(bounds, crowd)) {
-    if (admitted.length >= maxAgents) break;
+  const { crowds, tapSources, emojiClock } = world;
+  if (!crowds || bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
+  // The vehicles come first, as others drive around those.
+  const shown = crowds.show(bounds, crowd).slice(0, Math.max(0, maxAgents - admitted.length));
+  if (zoom >= MOMENTS.zoom)
+    (crowds.cues ??= new CrowdCues(
+      world.momentOptions,
+      world.emojiMemory,
+      world.emojiObserver,
+    )).show(shown, admitted, emojiClock);
+  else crowds.cues?.clear();
+  for (const { owner, agent } of shown) {
     admitted.push(agent);
-    world.tapSources?.present(owner, agent);
+    tapSources?.present(owner, agent);
   }
 }
 
