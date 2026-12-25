@@ -25,6 +25,8 @@ export const TREE_TALK = {
   yellow: 0.5,
   /** How far a crown reaches whose shade is as deep as an old giant's, m. */
   wide: 5.5,
+  /** How often those are asked for theirs: along a highway they would leave no turn to any other. */
+  common: 0.35,
   /** How high the sun is while its shade is welcome, degrees. */
   high: 35,
   /** Bees: how high the sun has to be, how near one has to look, m to a character, and how often, s. */
@@ -72,6 +74,7 @@ export class TreeTalk implements Troop {
     if (talks || hums) {
       const dice = (tag: number) => sample(this.serial, tag, TAG);
       this.serial++;
+      const common = dice(4) < TREE_TALK.common;
       const sightOf = (crown: Crown, now: KindNow): Sight | undefined =>
         now.flowers >= TREE_TALK.blooms && !species.kinds[crown.kind]?.fluff
           ? 'blossom'
@@ -79,7 +82,9 @@ export class TreeTalk implements Troop {
             ? now.turning >= TREE_TALK.yellow
               ? 'strawy'
               : undefined
-            : shades && (crown.look >= OLD || crown.radius >= TREE_TALK.wide) && now.leaves > 0.6
+            : shades &&
+                (crown.look >= OLD || (common && crown.radius >= TREE_TALK.wide)) &&
+                now.leaves > 0.6
               ? 'shady'
               : undefined;
       const found: { crown: Crown; sight: Sight }[] = [];

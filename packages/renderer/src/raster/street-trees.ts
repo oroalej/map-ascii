@@ -11,7 +11,16 @@ import type { TileId } from '../tiles';
 import { stretchAt, toLine } from './bank-trees';
 import { toHouse } from './old-trees';
 import type { NearBuildings } from './road-lines';
-import { boxHolds, boxOf, EXTENT, insidePolygon, type TilePoint } from './tile-space';
+import {
+  boxHolds,
+  boxOf,
+  EXTENT,
+  insidePolygon,
+  mercatorAt,
+  mercatorUnit,
+  metersPerUnit,
+  type TilePoint,
+} from './tile-space';
 
 /** What grows in a place: up to which share of its trees each kind goes, and that kind's dice (species.ts `treePlaces`). */
 export type PlaceTrees = {
@@ -105,8 +114,8 @@ export function streetTrees(
   placeAt: (p: TilePoint) => TreePlace | undefined,
   seedAt: (hash: number, p: TilePoint) => number,
   tile: TileId,
-  unitMeters: number,
 ): PlantedTree[] {
+  const unitMeters = metersPerUnit(tile);
   const m = 1 / unitMeters;
   const { crowns, palm, least, over, trunk, kerb, apart, stretch, high } = STREET_TREES;
   const reach = (crowns.highway[0] + crowns.highway[1]) * m;
@@ -134,7 +143,9 @@ export function streetTrees(
 
   const planted: PlantedTree[] = [];
   const plant = (p: TilePoint, place: TreePlace, hash: number): boolean => {
-    if (p.x < 0 || p.y < 0 || p.x >= EXTENT || p.y >= EXTENT || placeAt(p) !== place) return false;
+    // As far out as one may touch the crown of one in this tile, so that both tiles know of both.
+    if (p.x < -side || p.y < -side || p.x >= EXTENT + side || p.y >= EXTENT + side) return false;
+    if (placeAt(p) !== place) return false;
     const own = places[place]!;
     const seed = placedSeed(seedAt(hash, p), own, true);
     const palms = isPalm(seed, own);
@@ -157,10 +168,11 @@ export function streetTrees(
   };
 
   /** Rows along both sides of streets, whose sites are the same in every tile that has the street. */
+  const world = mercatorUnit(tile.z);
   const rows = (lines: readonly Street[], place: 'highway' | 'estate') => {
     const share = places[place]?.planted ?? 0;
     if (!share) return;
-    const gap = 0.85 * apart[place] * m;
+    const gap = (0.85 * apart[place]) / world;
     for (const { line, half } of lines)
       for (let i = 1; i < line.length; i++) {
         const [a, b] = [line[i - 1]!, line[i]!];
@@ -175,13 +187,12 @@ export function streetTrees(
           const along = (k * gap - whole - start) / run;
           const foot = { x: a.x + dx * along, y: a.y + dy * along };
           for (const bank of [1, -1]) {
-            const across = Math.floor((tile.x * EXTENT + foot.x + (tile.y * EXTENT + foot.y)) * unitMeters / 40); // prettier-ignore
+            const [wx, wy] = mercatorAt(tile, foot);
+            const across = Math.floor((wx + wy) / 40); // prettier-ignore
             const hash = cellHash(k * 2 + (bank + 1) / 2, across ^ (flat ? 0x2f1 : 0x5b7));
             const off = (hash & 255) / 255;
-            const wide = tile.x * EXTENT + foot.x + bank * 7e5;
-            const lattice = unitMeters / stretch;
             // Half of it by the stretch of the street, half by chance.
-            const thick = stretchAt(wide * lattice, (tile.y * EXTENT + foot.y) * lattice);
+            const thick = stretchAt((wx + bank * 1e5) / stretch, wy / stretch);
             if (0.6 * thick + (0.4 * ((hash >>> 8) & 255)) / 255 > 0.15 + 0.7 * share) continue;
             const [near, chance] = kerb[place];
             const out = half + (near + chance * off) * m;
@@ -199,8 +210,8 @@ export function streetTrees(
       const { west, north, east, south } = boxOf([outer!], 0);
       const middle = { x: (west + east) / 2, y: (north + south) / 2 };
       const hash = cellHash(
-        Math.round((tile.x * EXTENT + middle.x) * unitMeters),
-        Math.round((tile.y * EXTENT + middle.y) * unitMeters),
+        Math.round(tile.x * EXTENT + middle.x),
+        Math.round(tile.y * EXTENT + middle.y),
       );
       if ((hash & 255) / 255 >= yards || placeAt(middle) !== 'yard') continue;
       const far = 0.5 * Math.hypot(east - west, south - north) + 2.4 * m;
@@ -209,5 +220,5 @@ export function streetTrees(
         if (plant({ x: middle.x + far * Math.cos(turn), y: middle.y + far * Math.sin(turn) }, 'yard', hash)) break; // prettier-ignore
       }
     }
-  return planted;
+  return planted.filter(({ x, y }) => x >= 0 && y >= 0 && x < EXTENT && y < EXTENT);
 }

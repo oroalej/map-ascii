@@ -87,13 +87,15 @@ Tree placeTree() {
     float lush = float(cellHash((same >> 2) + ivec2(${BUSH.lush.join()})) & 255u) / 255.0;
     float share = ${BUSH.share[0]} + ${BUSH.share[1]} * lush * lush * lush;
     int cls = groundAt(trunk);
-    if (!u_wooded[cls]) radius = 0.0;
+    // Most sites have none, whatever is around them: only the others look.
+    float die = float(h >> 24u) / 255.0;
+    if (!u_wooded[cls] || die > (isWood(cls) ? ${BUSH.floor[0]} : share + ${BUSH.edge})) radius = 0.0;
     else {
       // A wood fades into them at its edge, on both sides, and its clearings are full of them.
       float deep = woodsRound(trunk, vec2(${BUSH.round.map(float).join()}) * u_perMeter, false);
       if (isWood(cls)) share = mix(${BUSH.edge}, mix(${BUSH.floor.join(', ')}, woodsStand(woodsAt(meters))), deep);
       else share += ${BUSH.edge} * min(2.0 * deep, 1.0);
-      if (float(h >> 24u) / 255.0 > share || wooded(trunk + radius) + wooded(trunk - radius) < 2.0) radius = 0.0;
+      if (die > share || wooded(trunk + radius) + wooded(trunk - radius) < 2.0) radius = 0.0;
     }
     seed = h & 0xffffffu;
     kind = 0;

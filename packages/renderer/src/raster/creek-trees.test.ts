@@ -1,11 +1,10 @@
 import { expect, it } from 'vitest';
 import { creekBands } from './creek-trees';
-import { EXTENT, insidePolygon, type TilePoint } from './tile-space';
+import { EXTENT, insidePolygon, metersPerUnit, type TilePoint } from './tile-space';
 
-/** Meters in a unit, as in the finest tiles; and as many units as so many meters are. */
-const UNIT = 0.14;
-const m = (meters: number) => meters / UNIT;
 const TILE = { z: 16, x: 55200, y: 30180 };
+/** As many units of a tile as so many meters are. */
+const m = (meters: number, tile = TILE) => meters / metersPerUnit(tile);
 const creek = (y: number, from = -200, to = EXTENT + 200): TilePoint[] => [{ x: from, y }, { x: to, y }]; // prettier-ignore
 const box = (x: number, y: number, wide: number, high: number): TilePoint[] => [
   { x, y },
@@ -14,9 +13,8 @@ const box = (x: number, y: number, wide: number, high: number): TilePoint[] => [
   { x, y: y + high },
   { x, y },
 ];
-type Ground = Partial<Parameters<typeof creekBands>[1]>;
-const bands = (lines: TilePoint[][], share = 1, ground: Ground = {}, tile = TILE) =>
-  creekBands(lines, { taken: [], fields: [], ...ground }, share, tile, UNIT);
+const bands = (lines: TilePoint[][], share = 1, taken: TilePoint[][][] = [], tile = TILE) =>
+  creekBands(lines, taken, share, tile);
 /** How far a band reaches from a creek along y, m, on the bank that lies that way. */
 const reach = (pieces: TilePoint[][], x: number, y: number, way: 1 | -1) => {
   let far = 0;
@@ -37,22 +35,34 @@ it('keeps to both banks, wide enough to be seen from afar, and wider in one plac
   }
 });
 
-it('leaves out the rest of its share, none at a pitch, and stays narrow beside a field', () => {
+it('leaves out the rest of its share, and has none at a pitch', () => {
   const some = (share: number) => bands([creek(2000)], share).length;
   expect(some(0)).toBe(0);
   expect(some(0.5)).toBeLessThan(0.9 * some(1));
-  const all = [[box(-300, 1000, EXTENT + 600, 2000)]];
-  expect(bands([creek(2000)], 1, { taken: all })).toEqual([]);
-  const beside = bands([creek(2000)], 1, { fields: all });
-  for (const x of along) expect(reach(beside, x, 2000, 1)).toBeLessThanOrEqual(5.5);
+  expect(bands([creek(2000)], 1, [[box(-300, 1000, EXTENT + 600, 2000)]])).toEqual([]);
 });
 
-it('goes on in the next tile where this one ends', () => {
-  const next = { ...TILE, x: TILE.x + 1 };
-  // The same creek, as either tile has it: the steps begin elsewhere, the place decides.
-  const [west, east] = [bands([creek(2000)]), bands([creek(2000)], 1, {}, next)];
-  for (const way of [1, -1] as const)
-    expect(reach(west, EXTENT, 2000, way)).toBeCloseTo(reach(east, 0, 2000, way), -0.5);
+/** How far to the west of a creek along x its band reaches, m. */
+const west = (pieces: TilePoint[][], tile: typeof TILE, x: number, y: number) => {
+  let far = 0;
+  for (let off = 0.25; off < 30; off += 0.25)
+    if (pieces.some((piece) => insidePolygon([[...piece, piece[0]!]], { x: x - m(off, tile), y }))) far = off; // prettier-ignore
+  return far;
+};
+
+it('goes on in the next tile where this one ends, below it too, and in the coarser one', () => {
+  const down = (x: number): TilePoint[] => [{ x, y: -200 }, { x, y: EXTENT + 200 }]; // prettier-ignore
+  // Rows of tiles are not quite as many meters high, and their steps along the creek begin elsewhere.
+  for (let row = 0; row < 12; row++) {
+    const tile = { ...TILE, y: TILE.y + 2 * row };
+    const below = { ...tile, y: tile.y + 1 };
+    const parent = { z: 15, x: tile.x / 2, y: tile.y / 2 };
+    const own = west(bands([down(2000)], 1, [], tile), tile, 2000, EXTENT);
+    const next = west(bands([down(2000)], 1, [], below), below, 2000, 0);
+    const coarse = west(bands([down(1000)], 1, [], parent), parent, 1000, EXTENT / 2);
+    expect(Math.abs(own - next)).toBeLessThan(3);
+    expect(Math.abs(own - coarse)).toBeLessThan(3);
+  }
 });
 
 it('takes a creek that turns, and one with the same point twice', () => {

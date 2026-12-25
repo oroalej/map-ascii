@@ -6,15 +6,22 @@
  */
 import type { TileId } from '../tiles';
 import { stretchAt } from './bank-trees';
-import { boxHolds, boxOf, EXTENT, insidePolygon, type TilePoint } from './tile-space';
+import {
+  boxHolds,
+  boxOf,
+  insidePolygon,
+  mercatorAt,
+  metersPerUnit,
+  type TilePoint,
+} from './tile-space';
 
 /** Meters. */
 const BAND = {
-  /** How far apart a band's width is measured. */
+  /** How far apart a band's width is measured, and by how many units of a tile at least. */
   step: 7,
-  /** From the water to its edge, at least and at most; and no farther than that into a field. */
+  units: 24,
+  /** From the water to its edge, at least and at most. */
   wide: [6, 16],
-  field: 5,
   /** How long a stretch of one width is, and how long the bays in its edge are and how deep. */
   stretch: 58,
   bays: 17,
@@ -30,23 +37,23 @@ const within = (areas: readonly ReturnType<typeof boxed>[], p: TilePoint) =>
 
 /**
  * The bands along a tile's creeks, in convex pieces. `share` of their banks have one, but none where
- * the ground is `taken`, and only a narrow one beside `fields`.
+ * the ground is `taken`.
  */
 export function creekBands(
   creeks: readonly (readonly TilePoint[])[],
-  { taken, fields }: Record<'taken' | 'fields', readonly Area[]>,
+  taken: readonly Area[],
   share: number,
   tile: TileId,
-  unitMeters: number,
 ): TilePoint[][] {
   if (!creeks.length) return [];
+  const unitMeters = metersPerUnit(tile);
   const m = 1 / unitMeters;
-  const [kept, farmed] = [taken.map(boxed), fields.map(boxed)];
-  const noise = ({ x, y }: TilePoint, size: number, bank: number) =>
-    stretchAt(
-      ((tile.x * EXTENT + x) * unitMeters) / size + (bank < 0 ? OTHER : 0),
-      ((tile.y * EXTENT + y) * unitMeters) / size,
-    );
+  const stride = Math.max(BAND.step * m, BAND.units);
+  const kept = taken.map(boxed);
+  const noise = (p: TilePoint, size: number, bank: number) => {
+    const [x, y] = mercatorAt(tile, p);
+    return stretchAt(x / size + (bank < 0 ? OTHER : 0), y / size);
+  };
   /** How wide the band is there, on the bank to the left (1) or the right (-1) of the way (dx, dy). */
   const wide = (p: TilePoint, dx: number, dy: number, bank: 1 | -1): number => {
     const own = noise(p, BAND.stretch, bank);
@@ -54,12 +61,8 @@ export function creekBands(
     const [least, most] = BAND.wide;
     const bay = (noise(p, BAND.bays, bank) - 0.5) * BAND.deep;
     const far = least + (most - least) * (1 - own / share) + bay;
-    const middle = (off: number) => ({
-      x: p.x + dy * bank * off * m,
-      y: p.y - dx * bank * off * m,
-    });
-    if (within(kept, middle(far / 2))) return 0;
-    return (within(farmed, middle(far)) ? Math.min(far, BAND.field) : far) * m;
+    const middle = { x: p.x + (dy * bank * far * m) / 2, y: p.y - (dx * bank * far * m) / 2 };
+    return within(kept, middle) ? 0 : far * m;
   };
 
   const pieces: TilePoint[][] = [];
@@ -91,7 +94,7 @@ export function creekBands(
       const [mx, my] = [dx + before.dx, dy + before.dy];
       const turn = Math.hypot(mx, my) || 1;
       next(a, mx / turn, my / turn);
-      const steps = Math.max(1, Math.round((long * unitMeters) / BAND.step));
+      const steps = Math.max(1, Math.round(long / stride));
       for (let k = 1; k < steps; k++)
         next({ x: a.x + dx * ((long * k) / steps), y: a.y + dy * ((long * k) / steps) }, dx, dy);
     });

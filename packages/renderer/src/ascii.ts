@@ -123,6 +123,8 @@ export type AsciiFrame = {
   crowned: boolean;
   /** Whether the streets are drawn as lines (drawings/streets.ts), and left out of the ground. */
   lined: boolean;
+  /** Its creeks have bands of trees (raster/creek-trees.ts), which show from afar. */
+  creeks?: boolean;
   weather: Weather;
   /** How much the moon lights the ground (life/moon.ts `moonShown`). */
   moonlight: number;
@@ -343,6 +345,7 @@ export function asciiPass(
         u_focus: frame.focused,
         u_accent: frame.accent,
         u_lined: frame.lined,
+        u_creeks: frame.creeks ?? false,
         u_moonlight: frame.moonlight,
         u_awake: frame.awake ?? ALL_UP,
         u_stuff: stuffs,

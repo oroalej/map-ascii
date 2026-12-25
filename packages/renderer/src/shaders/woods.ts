@@ -74,7 +74,7 @@ WoodTree woodTree(ivec2 site, float apart, float come) {
   float deep = woodsRound(tree.trunk, vec2(${WOOD.round.map(float).join()}) * room, within);
   if (deep == 0.0) return tree;
   // The band along a creek has no clearings, being as narrow as one.
-  float thick = woodsAt(meters);
+  float thick = within ? woodsAt(meters) : 1.0;
   if (within && ground.g > 0.5) { thick = 0.5 + 0.5 * thick; deep = 0.5 + 0.5 * deep; }
   float stands = within ? woodsStand(thick) * (0.35 + 0.65 * deep) : ${float(WOOD.young[0])} * smoothstep(0.0, 0.5, deep);
   // The last to stand at a thin place are the smallest there.

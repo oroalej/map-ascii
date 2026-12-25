@@ -613,7 +613,7 @@ void main() {
       if (!leafy) discard;
       if ((off < 1.4 * u_box.x || shaded) && v_year.x > 0.6) glyph = ' ';
       else if (grain < 0.36 + 0.5 * u_fallen - 0.5 * formAt(v_form.y, still).r) {
-        glyph = grain < 0.05 ? ''' : grain < 0.1 + 0.3 * u_fallen ? ',' : '.';
+        glyph = grain < 0.05 ? ''' : grain < 0.1 + 0.4 * max(u_fallen - 0.3, 0.0) ? ',' : '.';
         bloom = max(-v_tree.z, 0.0);
         wood = 1.0 - bloom;
         light = 0.4;

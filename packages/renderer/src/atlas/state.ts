@@ -325,7 +325,7 @@ const openTiles = (atlas: AtlasState) => {
   if (banked) source.setBamboo(banked.share);
   const trees = options.climate?.trees;
   if (trees?.creeks || trees?.places)
-    source.setPlanting({ creeks: trees.creeks?.share, places: treePlaces(trees) });
+    source.setPlanting({ creeks: trees.creeks?.share, places: trees.places && treePlaces(trees) });
   const old = options.climate?.trees?.old;
   if (old) {
     let to = 0;

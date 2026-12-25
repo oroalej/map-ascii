@@ -982,6 +982,9 @@ function placesIn(
 /** The trees along a tile's streets and in its yards, as trees that it might have had. */
 function streetTreesIn(
   features: readonly TileFeature[],
+  /** The bamboo planted before them. */
+  bamboos: readonly TileFeature[],
+  giants: ReturnType<typeof oldTreesIn> | undefined,
   places: TreePlaces,
   placeAt: (p: TilePoint) => TreePlace | undefined,
   near: NearBuildings,
@@ -990,11 +993,12 @@ function streetTreesIn(
 ): TileFeature[] {
   const rings = (type: number, is: (className: string) => boolean) =>
     features.filter((one) => isOf(one, type, is)).map((one) => one.rings);
-  const trees = features
+  const trees = [...features, ...bamboos]
     .filter((one) => [1, 2].some((type) => isOf(one, type, (name) => name === 'tree')))
     .flatMap(({ feature, rings }) => {
-      const radius = Number(feature.properties.crown ?? 0) / 2 / unitMeters;
-      const at = feature.type === 1 ? rings.flat() : rings.flatMap((line) => pointsAlong(line, 2 * radius)); // prettier-ignore
+      const own = Number(feature.properties.crown ?? 0) / 2 / unitMeters;
+      const radius = giants?.get(feature)?.radius ?? own;
+      const at = feature.type === 1 ? rings.flat() : rings.flatMap((line) => pointsAlong(line, 2 * own)); // prettier-ignore
       return at.map(({ x, y }) => ({ x, y, radius }));
     });
   const planted = streetTrees(
@@ -1014,7 +1018,6 @@ function streetTreesIn(
     placeAt,
     (hash, p) => plantedSeed(hash, tile, p),
     tile,
-    unitMeters,
   );
   return planted.map(({ x, y, radius, high, seed }) => {
     const properties = {
@@ -1342,9 +1345,10 @@ export function buildTileGeometry(
     finest && unitMeters && planting.places && quarters
       ? placesIn(features, planting.places, (p) => quarterOn(p).quarter, unitMeters)
       : undefined;
+  const culms = bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : [];
   read.set(PLANTED, [
-    ...(bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : []),
-    ...(placeAt ? streetTreesIn(features, planting.places!, placeAt, buildings!, tile!, unitMeters!) : []), // prettier-ignore
+    ...culms,
+    ...(placeAt ? streetTreesIn(features, culms, giants, planting.places!, placeAt, buildings!, tile!, unitMeters!) : []), // prettier-ignore
   ]);
 
   for (const name of [...Object.keys(layers), PLANTED]) {
@@ -2438,8 +2442,9 @@ export function buildTileGeometry(
   }
 
   if (planting.creeks && unitMeters) {
-    const areas = (is: (className: string) => boolean) =>
-      features.filter((one) => isOf(one, 3, is)).flatMap(({ rings }) => classifyRings(rings));
+    const areas = features
+      .filter((one) => isOf(one, 3, (name) => KEPT.has(name)))
+      .flatMap(({ rings }) => classifyRings(rings));
     const bands = creekBands(
       features
         .filter(
@@ -2448,10 +2453,9 @@ export function buildTileGeometry(
             one.feature.properties.kind !== CANAL_KIND,
         ) // prettier-ignore
         .flatMap(({ rings }) => rings),
-      { taken: areas((name) => KEPT.has(name)), fields: areas((name) => name === 'farmland') },
+      areas,
       planting.creeks,
       tile!,
-      unitMeters,
     );
     if (bands.length) {
       woods = true;

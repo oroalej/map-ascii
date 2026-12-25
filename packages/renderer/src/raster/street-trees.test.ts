@@ -8,11 +8,11 @@ import {
   vergeOf,
   type PlantingGround,
 } from './street-trees';
-import { EXTENT, insidePolygon, type TilePoint } from './tile-space';
+import { EXTENT, insidePolygon, metersPerUnit, type TilePoint } from './tile-space';
 
-const UNIT = 0.14;
-const m = (meters: number) => meters / UNIT;
 const TILE = { z: 16, x: 55200, y: 30180 };
+const UNIT = metersPerUnit(TILE);
+const m = (meters: number) => meters / UNIT;
 const PLACES = treePlaces({
   mix: { dome: 2, spreading: 1, palm: 1 },
   kinds: [{ name: 'Acacia', look: 'spreading', share: 0.5, source: 'Synthetic' }],
@@ -35,7 +35,12 @@ const box = (x: number, y: number, side: number): TilePoint[] => [
 ];
 const street = (y: number) => ({ line: [{ x: -200, y }, { x: EXTENT + 200, y }], half: m(4) }); // prettier-ignore
 const HOUSES = Array.from({ length: 12 }, (_, i) => [box(200 + 320 * i, 2000 + m(9), m(9))]);
-function planted(place: TreePlace, more: Partial<PlantingGround> = {}, places = PLACES) {
+function planted(
+  place: TreePlace,
+  more: Partial<PlantingGround> = {},
+  places = PLACES,
+  tile = TILE,
+) {
   const ways = [street(2000)];
   const houses = more.houses ?? [];
   const ground = {
@@ -48,7 +53,7 @@ function planted(place: TreePlace, more: Partial<PlantingGround> = {}, places = 
     ...more,
   };
   const rows = { highways: place === 'highway' ? ways : [], streets: place === 'estate' ? ways : [] }; // prettier-ignore
-  return streetTrees(rows, ground, places, () => place, (hash) => hash, TILE, UNIT); // prettier-ignore
+  return streetTrees(rows, ground, places, () => place, (hash) => hash, tile); // prettier-ignore
 }
 
 describe('the kinds of a place', () => {
@@ -118,6 +123,20 @@ describe('what is planted', () => {
     });
     expect(crossed.length).toBeLessThan(all);
     expect(planted('highway', { creeks: [[{ x: tree!.x, y: 0 }, { x: tree!.x, y: 4000 }]] }).length).toBeLessThan(all); // prettier-ignore
+  });
+  it('knows of the trees across the border of its tile, and stands on in the same rows there', () => {
+    // A street from one tile down into the next.
+    const ways = [{ line: [{ x: 900, y: -200 }, { x: 900, y: EXTENT + 200 }], half: m(4) }]; // prettier-ignore
+    for (let row = 0; row < 8; row++) {
+      const tile = { ...TILE, y: TILE.y + row };
+      const own = planted('highway', { ways }, PLACES, tile);
+      const next = planted('highway', { ways }, PLACES, { ...tile, y: tile.y + 1 });
+      const below = next.map((tree) => ({ ...tree, y: tree.y + EXTENT }));
+      expect(own.length * below.length).toBeGreaterThan(0);
+      for (const a of own)
+        for (const b of below)
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.8 * (a.radius + b.radius));
+    }
   });
   it('is none where the pack plants none', () => {
     const none = { highway: { ...PLACES.highway!, planted: 0 } };

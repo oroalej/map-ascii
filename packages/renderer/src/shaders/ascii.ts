@@ -119,6 +119,7 @@ uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform float u_far;           // 0-1: how far houses and lanes have shrunk to a character or two
 uniform float u_wide;          // 0-1: how far lanes have shrunk to less than one
+uniform bool u_creeks;         // the city has bands of trees along its creeks
 uniform bool u_lined;          // streets are lines of their own (drawings/streets.ts)
 uniform bool u_focus;          // the legend has something in focus: the scene is opaque only there
 uniform vec3 u_accent;
@@ -163,27 +164,28 @@ void main() {
     weight += w;
   }
   vec2 mid = corner + 0.5 * u_box;
-  int stuff = stuffAt(mid);
-  // From afar a street is thinner than a character: one that crosses the box anywhere has it.
-  if (u_far > ${FAR.from} && !u_lined)
+  vec2 own_ = cellAt(mid).rg;
+  int stuff = u_stuff[int(own_.r * 255.0 + 0.5)];
+  // From afar a street is thinner than a character: one that crosses the box anywhere has it. So are
+  // the trees along a creek, which tell it from here: they have what is open ground otherwise.
+  bool open = stuff == ${Stuff.earth} || stuff == ${Stuff.grass} || stuff == ${Stuff.crop};
+  int was = stuff;
+  vec2 creek = vec2(0.0);
+  if (u_far > ${FAR.from} && (!u_lined || (u_creeks && open)))
     for (int i = 0; i < 6; i++) {
-      int found = stuffAt(corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0));
+      vec2 there = cellAt(corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0)).rg;
+      int class_ = int(there.r * 255.0 + 0.5), found = u_stuff[class_];
+      if (there.g > 0.5 && class_ == ${classId('trees')}) creek = there;
+      if (u_lined) continue;
       if (found == ${Stuff.road} || (found == ${Stuff.lane} && stuff != ${Stuff.road} && u_wide < 0.5)) stuff = found;
     }
+  if (open && stuff == was && creek.r > 0.0) { own_ = creek; stuff = ${Stuff.tree}; }
   // Farther still, a character is a whole block: its houses, not the lanes between them.
   if (stuff == ${Stuff.lane} && u_wide >= 0.5) stuff = ${Stuff.roof};
   ivec2 site = (u_base + slot) & 4095;
   uint hash = cellHash(site);
   // Dry grass, in its patches. Of the weeds on open ground only the dry ones show from here, and none
   // where it is no more than a gap between houses.
-  vec2 own_ = cellAt(mid).rg;
-  // The trees along a creek are a strip that a character may be wider than, and it is what tells the
-  // creek from here: one that has any of it on open ground is of them.
-  if (u_far > ${FAR.from} && (stuff == ${Stuff.earth} || stuff == ${Stuff.grass} || stuff == ${Stuff.crop}))
-    for (int i = 0; i < 6; i++) {
-      vec2 found = cellAt(corner + (vec2(i & 1, i >> 1) + 0.5) * u_box / vec2(2.0, 3.0)).rg;
-      if (found.g > 0.5 && int(found.r * 255.0 + 0.5) == ${classId('trees')}) { own_ = found; stuff = ${Stuff.tree}; }
-    }
   int cls = int(own_.r * 255.0 + 0.5);
   bool wood = stuff == ${Stuff.tree} && cls == ${classId('trees')}, band = wood && own_.g > 0.5, lawn = stuff == ${Stuff.grass} && u_straw > 0.0, weeds = stuff == ${Stuff.earth} && cls == 0 && u_weeds > 0.0;
   float stands = 1.0, thick = 1.0;

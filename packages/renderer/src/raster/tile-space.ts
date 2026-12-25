@@ -10,6 +10,8 @@ export {
   lngLatToTile,
 } from '@atlas/shared';
 
+import { MERCATOR_METERS, TILE_EXTENT, type TileAddress } from '@atlas/shared';
+
 /** Structural subset of `@mapbox/vector-tile`, so tests can pass plain objects. */
 export type TilePoint = { x: number; y: number };
 
@@ -119,6 +121,18 @@ export function placeOn(polygon: readonly (readonly TilePoint[])[]): TilePoint {
   }
   return { x, y };
 }
+
+/** Mercator meters in a unit of a tile. */
+export const mercatorUnit = (z: number) => MERCATOR_METERS / 2 ** z / TILE_EXTENT;
+/**
+ * A place in a tile on the whole world's plane, Mercator meters. What goes by the place alone has to go
+ * by these: a tile's own meters (`metersPerUnit`) differ from one row of tiles to the next, and so far
+ * from the world's corner that moves a pattern by hundreds of them.
+ */
+export const mercatorAt = ({ z, x, y }: TileAddress, p: TilePoint): [number, number] => [
+  (x * TILE_EXTENT + p.x) * mercatorUnit(z),
+  (y * TILE_EXTENT + p.y) * mercatorUnit(z),
+];
 
 export type TileBox = { west: number; north: number; east: number; south: number };
 /** What lines take up, and `off` more on every side. */

@@ -439,6 +439,9 @@ function plantsShow({ camera, read }: LookFrame): boolean {
     const [col, row] = [site[0] & wrap, site[1] & wrap];
     const h = cellHash(col + BUSH.site[0], row + BUSH.site[1]);
     const lush = (cellHash((col >> 2) + BUSH.lush[0], (row >> 2) + BUSH.lush[1]) & 255) / 255;
+    const die = (h >>> 24) / 255;
+    const thin = BUSH.share[0] + BUSH.share[1] * lush ** 3;
+    if (die > Math.max(BUSH.floor[0], thin + BUSH.edge)) continue;
     const one = (cellHash(h & 0xffffff, BUSH.sort) >>> 24) & 15;
     const [x, y] = [0, 8].map(
       (by, k) => (site[k]! + BUSH.off[0] + (BUSH.off[1] * ((h >>> by) & 255)) / 255) * apart,
@@ -456,8 +459,8 @@ function plantsShow({ camera, read }: LookFrame): boolean {
     const [clear, dense] = BUSH.floor;
     const share = wood
       ? BUSH.edge + (clear + (dense - clear) * woodsStand([x, y]) - BUSH.edge) * deep
-      : BUSH.share[0] + BUSH.share[1] * lush ** 3 + BUSH.edge * Math.min(2 * deep, 1);
-    if ((h >>> 24) / 255 > share) continue;
+      : thin + BUSH.edge * Math.min(2 * deep, 1);
+    if (die > share) continue;
     // By a house it is tended: a pot, or a plant of the garden.
     const house = [1, -1].some(
       (by) => roofs[at(x + BUSH.house[0] * by, y + BUSH.house[1] * by) ?? 0] === 1,
