@@ -103,6 +103,13 @@ export type Seen =
   | Known
   | 'corn'
   | 'sugarcane'
+  | 'upland'
+  | 'huts'
+  | 'burnt'
+  | 'vegetables'
+  | 'pasture'
+  | 'hedges'
+  | 'whirls'
   | 'mist'
   | 'valley-fog'
   | 'clouds'

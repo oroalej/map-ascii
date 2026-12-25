@@ -632,7 +632,7 @@ export function rowOf(plan: Omit<Plan, 'rows'>, n: number): Track[] {
 /** How many of a row there is room for with characters of that size. */
 function shownOf(
   { gang, task }: Pick<Plan, 'gang' | 'task'>,
-  { turned }: Pick<Farm, 'turned'>,
+  { down: turned }: Pick<Farm, 'down'>,
   { wide, tall, crowd }: Pick<FieldScene, 'wide' | 'tall' | 'crowd'>,
 ): number {
   const room = GANG.room[task === 'reap' ? 'reap' : 'other'][sizeOf(wide)]![+turned]!;
@@ -798,7 +798,7 @@ export class Reapers implements Crew {
     const added: VisibleAgent[] = [];
     const touches: LiveTouch[] = [];
     const cues: WildCue[] = [];
-    const click = this.poked && ground.land(this.poked);
+    const click = this.poked && ground.meters(this.poked);
     this.poked = undefined;
     [this.stacks, this.ground] = [[], ground];
     let room = Math.round(MOST * scene.crowd);
@@ -848,7 +848,7 @@ export class Reapers implements Crew {
   ): number {
     const { ground, wide, tall, time, wind } = scene;
     const { task, sheaves, stack, loads } = plan;
-    const { seed, turned } = farm;
+    const { seed, down: turned } = farm;
     const { paints } = STYLES[task];
     const now = roundAt(farm, task, worked);
     // The carrier may be a little behind, and then so is what they pick up.
@@ -918,7 +918,7 @@ export class Reapers implements Crew {
     click: Spot | undefined,
   ) {
     const { time, wide, tall, ground } = scene;
-    const { seed, turned } = farm;
+    const { seed, down: turned } = farm;
     const { task } = plan;
     const { label, carries } = STYLES[task];
     const n = shownOf(plan, farm, scene);
@@ -1000,7 +1000,7 @@ export class Reapers implements Crew {
 
   /** A stack: a click there makes the straw fly. */
   minds(at: LngLat): boolean {
-    const land = this.ground?.land(at);
+    const land = this.ground?.meters(at);
     return !!land && this.stacks.some((stack) => apart(stack.at, land) < stack.near);
   }
   poke(at: LngLat) {

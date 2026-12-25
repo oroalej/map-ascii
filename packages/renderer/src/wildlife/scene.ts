@@ -141,6 +141,9 @@ export type WildSound =
   | 'sickle'
   | 'quacks'
   | 'sweep'
+  // Water out of a can over the beds, and a whirl of dust.
+  | 'sprinkle'
+  | 'dustwhirl'
   // The tune of an ad on an LED screen (screens/).
   | 'jingle'
   // Someone puts the light out at home.

@@ -3605,6 +3605,36 @@
           "source": "Road drying with covering at night (Philippine Star 2010, 2013; DPWH via GMA News 2018; PalayCheck, DA/PhilRice; FAO, Natural and solar drying), hand tractors for tilling and hauling (DOST 2026; PIDS), ducks herded on newly harvested paddies (UPLB, Half a century of progress in breeding and management of ducks) and straw burning, illegal under RA 9003 Sec. 48(3) (PhilRice 2016) are documented for the Philippines, not for Naga. All hours, shares and locations here are illustrative."
         }
       },
+      "lay": true,
+      "gardens": {
+        "share": 0.85,
+        "source": "Farmers of Panicuason grow water spinach, eggplant, string beans, tomatoes and chayote: Bicol Mail, Farmers' association reaps P500K in sales. https://www.bicolmail.net/single-post/farmers-association-reaps-p500k-in-sales ; the Naga River waters the upland barangays where vegetables thrive: Philippine Daily Inquirer, Saving a river flowing through Bicol's heart. https://newsinfo.inquirer.net/?p=15238",
+        "notes": "Read as web searches quote them. Neither says that the beds lie right on the banks: where they are, their share, what grows in which and when are illustrative."
+      },
+      "pastures": {
+        "areas": [
+          { "share": 0.14, "bounds": [123.2725, 13.63, 123.335, 13.69] },
+          { "share": 0.04 }
+        ],
+        "source": "The city still has much land for pasture, particularly in the upper barangays, though raising cattle had declined: Bicol Mail, 25 January 2018, City to start a cattle breeding program. https://www.bicolmail.net/single-post/2018/01/25/city-to-start-a-cattle-breeding-program",
+        "notes": "Read as web searches quote it. The shares, the places and how fast the cattle graze are illustrative."
+      },
+      "hedges": {
+        "share": 0.5,
+        "tree": "Kakawate",
+        "source": "Kakawate is planted in hedgerows between crops and as a living fence in the Philippines: Philippine Star, 11 July 2004, Kakawate hedgerows increase farm yield. https://philstar.com/business/real-estate/2004/07/11/257141/kakawate-hedgerows-increase-farm-yield ; ECHO Community, Living Fence. https://www.echocommunity.org/resources/5ee6afc7-aafd-4178-81c4-c219c54f6633",
+        "notes": "Read as web searches quote them; neither is about Bicol. Which edges have a hedge is illustrative."
+      },
+      "whirls": {
+        "source": "Dust devils form in fair, hot weather with light winds over bare ground, and last for minutes: University of Arkansas, 13 October 2022, over its rice fields. https://uaex.uada.edu/media-resources/news/2022/october/10-13-2022-ark-giant-dust-devil.aspx ; they are a few to tens of meters wide: Remote Sensing 10 (1), 65. https://www.mdpi.com/2072-4292/10/1/65",
+        "notes": "Read as web searches quote them. No source for any in Naga: illustrative."
+      },
+      "upland": {
+        "areas": [{ "share": 0.3, "bounds": [123.2725, 13.63, 123.335, 13.69] }],
+        "plants": { "cassava": 3, "camote": 3, "abaca": 3, "coconut": 2 },
+        "source": "Naga City, CLUP 2016-2030, Ecological Profile: in the uplands abaca is the most common, and farmers also grow coconut, corn, vegetables and other crops; Carolina, San Isidro, Pacol and Panicuason are upland and hilly farmland. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; root crops: the plan says that the soil suits them, and its zoning ordinance lists camote and cassava among the crops of the farm zone. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Zoning-Ordinance.pdf",
+        "notes": "Read as web searches quote them; the plan has no hectares for these crops by barangay. The share of the farms, the mix of plants and which plot grows what are illustrative."
+      },
       "others": [
         {
           "plant": "corn",

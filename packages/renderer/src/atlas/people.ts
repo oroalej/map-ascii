@@ -107,7 +107,9 @@ export const awaitScenes = (atlas: AtlasState) => {
 const openHost = (atlas: AtlasState, moments: Moments, itemInspection: boolean) => {
   const { options, events } = atlas;
   const { crops } = options.climate ?? {};
-  const farmland: LifeInit['farmland'] = crops?.rice && [crops, options.bounds];
+  // With a lay it is told once that is there (`loadFields`).
+  const farmland: LifeInit['farmland'] =
+    crops?.rice && !options.lay ? [crops, options.bounds] : undefined;
   const hostOptions = { ...options, farmland, itemInspection, moments, staged: true };
   return deferredHost(
     () =>

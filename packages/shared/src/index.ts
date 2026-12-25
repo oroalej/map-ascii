@@ -16,6 +16,7 @@ export * from './mountain';
 export * from './relief';
 export * from './quarters';
 export * from './silt';
+export * from './lay';
 export * from './rhythm';
 export * from './bells';
 export * from './peddlers';

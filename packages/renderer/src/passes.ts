@@ -761,6 +761,8 @@ const texels = (targets: CellTargets): Texels => {
 
 /** The CPU raster belonging to these targets, without allocating or resetting it. */
 export const lifeRaster = (targets: CellTargets) => texelsOf.get(targets) ?? null;
+/** The same where nobody has been drawn yet: with nobody on it. */
+export const emptyRaster = texels;
 export type LabelObstacle = { left: number; top: number; width: number; height: number };
 /** Detached current collision footprints, including halos and rotated bounds. */
 export function labelObstacles(

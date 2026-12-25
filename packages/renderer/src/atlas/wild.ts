@@ -182,14 +182,22 @@ export const loadWater = (atlas: AtlasState) =>
   );
 
 export const loadFields = (atlas: AtlasState) => {
-  const rice = atlas.options.climate?.crops?.rice;
-  if (!rice) return;
-  void import('../fields').then(
-    (of) => {
-      atlas.wild.fields = new of.Fields(atlas.sky, rice);
+  const { climate, bounds, lay: fetched } = atlas.options;
+  const crops = climate?.crops;
+  if (!crops?.rice) return;
+  // Without it they lie straight, rather than not at all.
+  const lay = fetched?.().catch(() => undefined);
+  void Promise.all([import('../fields'), lay])
+    .then(([of, file]) => {
+      // Nor does one that cannot be read keep them, or the simulation, from going on.
+      const found = of.readable(file);
+      atlas.wild.fields = new of.Fields(atlas.sky, crops, undefined, found);
       atlas.drawDirty = true;
-    },
+      return found && file;
+    })
     // Farmland keeps its plain rows.
-    () => {},
-  );
+    .catch(() => undefined)
+    .then((found) => {
+      if (lay) atlas.people.host.setFarmland([crops, bounds, found]);
+    });
 };

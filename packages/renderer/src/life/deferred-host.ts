@@ -22,11 +22,13 @@ export function deferredHost(
     emergency = initial.emergency;
   let live: Parameters<LifeHost['setLive']> = [undefined];
   let toPlay: Parameters<LifeHost['play']> | undefined;
+  let farmland: Parameters<LifeHost['setFarmland']>[0];
   const start = () => {
     if (disposed || !active() || waits()) return undefined;
     if (!host) {
       host = create(routes);
       if (emergency !== initial.emergency) host.setEmergency(emergency);
+      if (farmland) host.setFarmland(farmland);
       if (tiles) host.sync(...tiles);
       host.setLive(...live);
       if (toPlay) host.play(...toPlay);
@@ -60,6 +62,11 @@ export function deferredHost(
         emergency = data;
         host?.setEmergency(data);
       }
+    },
+    setFarmland: (next: typeof farmland) => {
+      if (disposed) return;
+      farmland = next;
+      host?.setFarmland(next);
     },
     setProcessions: (next: readonly ProcessionRoute[]) => {
       if (disposed) return;
