@@ -15,7 +15,7 @@ const UNIT = metersPerUnit(TILE);
 /** A roof so many m long and wide, with its middle there in its tile. */
 const box = (long: number, wide: number, [x, y] = [2000, 2000], tile = TILE) => {
   const [a, b] = [long / 2 / UNIT, wide / 2 / UNIT];
-  return { tile, points: [[-a, -b], [a, -b], [a, b], [-a, b]].map(([dx, dy]) => ({ x: x + dx, y: y + dy })) }; // prettier-ignore
+  return { tile, points: [[-a, -b], [a, -b], [a, b], [-a, b]].map(([dx, dy]) => ({ x: x + dx!, y: y + dy! })) }; // prettier-ignore
 };
 const roof = (kind: RaisedKind, long: number, wide: number, own = 7): Roof => {
   const raised = packRaised([{ kind, own, size: 6, points: box(long, wide).points }])!;

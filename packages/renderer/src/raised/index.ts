@@ -172,15 +172,14 @@ export class RaisedThings {
     return { of, at: [...place] };
   }
 
-  /** What of it is in view, for the legend. */
-  names(bounds: LngLatBounds): readonly ('courts' | 'pumps' | 'walls')[] {
+  /** What of it is in view that a flat map doesn't show, for the legend. */
+  names(bounds: LngLatBounds): readonly ('courts' | 'pumps')[] {
     if (!this.shows) return [];
-    const { roofs, barriers } = this.layout;
+    const { roofs } = this.layout;
     const has = (kind: number) => roofs.some((roof) => roof.kind === kind && within(roof.plot.middle, bounds, 0)); // prettier-ignore
     return [
       ...(has(Raised.court) ? (['courts'] as const) : []),
       ...(has(Raised.fuel) ? (['pumps'] as const) : []),
-      ...(barriers.some(({ points }) => within(points[0]!, bounds, 0)) ? (['walls'] as const) : []),
     ];
   }
 
