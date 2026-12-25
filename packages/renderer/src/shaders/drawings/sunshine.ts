@@ -51,7 +51,7 @@ const LIT: Partial<Record<keyof typeof Ground, readonly [number, number, number,
   seat: [1, 0.85, 0.6, 0.3],
   bed: [1, 0.88, 0.64, 0.4],
 };
-const kinds = Object.keys(Ground) as (keyof typeof Ground)[];
+const kinds = Object.keys(LIT) as (keyof typeof LIT)[];
 
 export const sunshineFragment = letters(/* glsl */ `${drawingGlsl}${placeGlsl}
 uniform sampler2D u_picks;     // the characters as they are
@@ -60,9 +60,10 @@ uniform bool u_shades;         // whether that is there
 uniform bool u_afar;           // streets are lines there, and have no strips
 uniform float u_sunny;         // 0-1: how much of the sun there is
 ${cellHashGlsl}
-const vec4 LIT[${kinds.length}] = vec4[${kinds.length}](${kinds
-  .map((kind) => `vec4(${(LIT[kind] ?? [0, 0, 0, -1]).map(float).join(', ')})`)
-  .join(', ')});
+vec4 litAs(int made) {
+${kinds.map((kind) => `  if (made == ${Ground[kind]}) return vec4(${LIT[kind]!.map(float).join(', ')});`).join('\n')}
+  return vec4(-1.0);
+}
 ${Object.entries(SUNLIT)
   .map(
     ([name, all]) => `int ${name}(int glyph, float dice) {
@@ -75,7 +76,7 @@ void main() {
   vec2 mid = middle();
   int made = madeAt(mid);
   bool street = !u_afar && inside(mid) > 0.0;
-  vec4 to = LIT[made];
+  vec4 to = litAs(made);
   if (to.a < 0.0 && !street) discard;
   vec4 pick = texelFetch(u_picks, ivec2(gl_FragCoord.xy), 0);
   if (sparked(sceneAt(mid, 1.5))) discard;
