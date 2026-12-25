@@ -255,7 +255,8 @@ export const publicApi = (atlas: AtlasState): Atlas => {
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
         ...(mains.power?.running() ?? []),
         ...(storm.sights?.places ?? []),
-        ...(watered(atlas)?.eddies ?? []),
+        // The water runs with Life's clock.
+        ...((lifeActive(atlas) && watered(atlas)?.eddies) || []),
         ...(fire.fireSight?.places ?? []),
       ],
       cover: reads.classShares,

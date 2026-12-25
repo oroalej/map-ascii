@@ -74,7 +74,7 @@ it('finds them turned already, where the river runs back up', () => {
 
 it('lies still on still water, and turns the faster the more water goes by', () => {
   const round = (runs: number) => {
-    const boat = { seed: 5, turn: Math.PI, turning: 0 };
+    const boat = { pace: 1, turn: Math.PI, turning: 0 };
     let seconds = 0;
     for (; boat.turn > 0.5 && seconds < 600; seconds += 0.1) swing(boat, runs, 0.1);
     return seconds;

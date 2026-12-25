@@ -10,6 +10,7 @@
 import { METERS_PER_DEGREE, type TideConfig, type TideNow } from '@atlas/shared';
 import { moonHourAngle, moonIllumination } from '../life/moon';
 import { RUNS } from '../wildlife/river';
+import { turnTo } from '../wildlife/plane';
 import type { LngLat } from '../wildlife/scene';
 
 const TURN = 2 * Math.PI;
@@ -54,10 +55,8 @@ export function speedOf({ level = 0, rush = 0, tide }: RiverNow, share: number):
 /** Where the tide of a moment is on its round, radians: 0 at high water, less than that as it rises. */
 export function tidePhase(date: Date, lng: number, lag: number): number {
   const phase = 2 * moonHourAngle(date, lng) - (lag / CYCLE) * TURN;
-  return wrapped(phase);
+  return turnTo(0, phase);
 }
-/** The same turn as one between -π and π. */
-const wrapped = (turn: number) => turn - TURN * Math.round(turn / TURN);
 
 /** How much of the tide gets to a place, 0-1. */
 export function reaching({ reach: { at, full, none } }: TideConfig, [lng, lat]: LngLat): number {
@@ -85,6 +84,8 @@ export class Currents {
   private strong = 1;
   private asked: Date | undefined;
   private clock = 0;
+  /** What the tide does, in a city that has one. */
+  tide: TideNow | undefined;
 
   constructor(private readonly config?: TideConfig) {}
 
@@ -93,38 +94,41 @@ export class Currents {
     this.clock = clock;
     const { config } = this;
     this.now = { rush, level: year?.own ?? year?.river ?? 0 };
+    this.tide = undefined;
     if (!config || !moment) return;
-    // Another hour has the moon's own tide again.
-    if (this.asked && Math.abs(+moment - +this.asked) > 600_000) this.ahead = 0;
-    this.asked = moment;
-    this.moon = tidePhase(moment, config.reach.at[0], config.lag);
+    if (moment !== this.asked) this.ask(moment, config);
     const goal = this.moon + this.ahead;
     if (this.phase === undefined || still) this.phase = goal;
     else {
       // The nearer way round, but for a half turn: that is a tide which comes in or goes out.
-      const left = wrapped(goal - this.phase - 0.2) + 0.2;
+      const left = turnTo(0, goal - this.phase - 0.2) + 0.2;
       const most = (Math.PI / CURRENT.turns) * passed;
       this.phase += Math.max(-most, Math.min(most, left));
     }
+    this.now.tide = this.tideAt(this.phase);
+    this.tide = this.said(this.now.tide);
+  }
+  /** Asks the moon, whenever the map comes to another moment. */
+  private ask(moment: Date, config: TideConfig) {
+    // Another hour has the moon's own tide again.
+    if (this.asked && Math.abs(+moment - +this.asked) > 600_000) this.ahead = 0;
+    this.asked = moment;
+    this.moon = tidePhase(moment, config.reach.at[0], config.lag);
     const moonlit = 2 * moonIllumination(moment) - 1;
     this.strong = 1 + CURRENT.springs * (2 * moonlit * moonlit - 1);
-    this.now.tide = this.tideAt(this.phase);
   }
 
   /** The visitor turns it: a river that runs down, or is about to, up with the tide at its fastest. */
   turn() {
     const goal = this.moon + this.ahead;
     const back = speedOf({ ...this.now, tide: this.tideAt(goal) }, 1) < 0;
-    this.ahead = wrapped((back ? 1 : -1) * (Math.PI / 2) - this.moon);
+    this.ahead = turnTo(0, (back ? 1 : -1) * (Math.PI / 2) - this.moon);
   }
   private tideAt(phase: number): Tide {
     return { height: this.strong * Math.cos(phase), rate: -this.strong * Math.sin(phase) };
   }
 
-  /** What the tide does, in a city that has one. */
-  get tide(): TideNow | undefined {
-    const { tide } = this.now;
-    if (!tide) return undefined;
+  private said(tide: Tide): TideNow {
     if (speedOf(this.now, 1) < -CURRENT.turned) return 'turned';
     // Rain from the mountain comes down too hard for any tide to turn it.
     if (speedOf({ ...this.now, tide: this.tideAt(-Math.PI / 2) }, 1) >= 0) return 'washed';

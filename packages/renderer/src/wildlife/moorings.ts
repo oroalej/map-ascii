@@ -7,14 +7,13 @@
  * Which places have some is always the same: a lattice of its own like the fishers' (fishing-spots.ts).
  */
 import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
-import { project } from '../camera';
 import { drawSeedOf, sample } from '../life/exhaust';
 import type { LngLatBounds } from '../life/procession';
 import type { VisibleAgent } from '../life/simulate';
 import { VEHICLES } from '../life/vehicles';
 import { between } from '../touch/ink';
 import type { LiveTouch } from '../touch/touches';
-import { flowBy, from, SPOTS, spotIn, type Spot } from './fishing-spots';
+import { flowBy, from, Lattice, SPOTS, type Spot } from './fishing-spots';
 import { Underfoot } from './frog-sites';
 import { SWELLS } from './hyacinth-swell';
 import { drawLine } from './net';
@@ -67,6 +66,7 @@ const STEP = 0.1,
 const POST = 0xc9a46a,
   LABEL = 'Tied boat (simulated)';
 const NOTHING: Wild = {};
+const AT_POST: Place = { x: 0, y: 0 };
 
 /** A post and the boat on it; ways are radians from the east to the north. */
 type Mooring = {
@@ -84,6 +84,16 @@ type Mooring = {
   turning: number;
   /** When the water is next heard along it. */
   laps: number;
+  /** What is its own and stays so: how soon it comes round, how it yaws, and its paint. */
+  pace: number;
+  yaws: { by: number; lasts: number; since: number };
+  paint: number;
+  /** The place so many m east and north of its post. */
+  from: (at: Place) => [number, number];
+  /** Where its bow is, from the post, and whether the rope is taut; and post and rope as drawn. */
+  bow: Place;
+  taut: boolean;
+  lines: LiveTouch[];
 };
 type Row = { spot: Spot; boats: Mooring[] };
 
@@ -120,10 +130,23 @@ function rowAt(spot: Spot, rivers: Rivers, shore: Shore): Mooring[] {
     );
     if (!shore.knows(post) || shore.bridged(post, reach + 3)) break;
     const way = Math.atan2(flow.along[1], flow.along[0]);
-    boats.push({
+    const { paints } = VEHICLES[vehicle];
+    const metric = localMetricProjection([...post]);
+    const boat: Mooring = {
       ...{ seed: own, post, way, open: side, vehicle, long: rope + length / 2, rope },
-      ...{ turn: 0, turning: 0, laps: 0 },
-    });
+      ...{ turn: 0, turning: 0, laps: 0, bow: { x: 0, y: 0 }, taut: true, lines: [] },
+      // No two of them take the same time over it.
+      pace: between([0.8, 1.2], pick(own, 3)),
+      yaws: {
+        by: between(YAWS.by, pick(own, 5)),
+        lasts: between(YAWS.lasts, pick(own, 4)),
+        since: 7 * pick(own, 6),
+      },
+      paint: paints[Math.floor(paints.length * pick(own, 7))]!,
+      from: ({ x, y }) => metric.from([x, y]),
+    };
+    boat.lines = lines(boat);
+    boats.push(boat);
     // Neither they nor the next one may reach the other's post, whichever way round they lie.
     const next = wished(drawSeedOf(seed, i + 1), () => true);
     const beam = Math.max(width, VEHICLES[next.vehicle].width) / 2;
@@ -134,10 +157,9 @@ function rowAt(spot: Spot, rivers: Rivers, shore: Shore): Mooring[] {
 }
 
 /** One step of a boat's way round its post, in water that runs so fast, m/s, less than 0 up the river. */
-export function swing(boat: Pick<Mooring, 'seed' | 'turn' | 'turning'>, runs: number, dt: number) {
+export function swing(boat: Pick<Mooring, 'pace' | 'turn' | 'turning'>, runs: number, dt: number) {
   const round = Math.max(SWINGS.least, SWINGS.most * Math.sin(boat.turn));
-  // No two of them take the same time over it.
-  const wants = -runs * round * between([0.8, 1.2], pick(boat.seed, 3));
+  const wants = -runs * round * boat.pace;
   boat.turning += (wants - boat.turning) * (1 - Math.exp(-SWINGS.soon * dt));
   boat.turn += boat.turning * dt;
   if (boat.turn > 0 && boat.turn < Math.PI) return;
@@ -152,8 +174,8 @@ export class Moorings implements Troop {
   private readonly rivers = new Rivers();
   private readonly shore = new Shore();
   private readonly baths = new WallowSites();
-  /** The lattice as far as it is known, and the places in view whose boats are out. */
-  private cells = new Map<number, Spot | null | undefined>();
+  private readonly lattice = new Lattice(this.rivers, this.shore, MOORINGS.cells, SALT);
+  /** The places in view whose boats are out. */
   private rows = new Map<number, Row>();
   private clock = -Infinity;
   private looked: LngLatBounds | undefined;
@@ -185,57 +207,53 @@ export class Moorings implements Troop {
         for (let i = 0; i < steps; i++) swing(boat, runs, gone / steps);
         const place = this.placeOf(boat, scene, runs);
         const [lng, lat] = place.middle;
-        const seen = inside(bounds, [lng, lat]);
-        const tell = (kind: 'creak' | 'lap', asks = false) => {
-          if (seen)
-            cues.push({ kind, id: boat.seed, lng, lat, calm: true, ...(asks && { asked: true }) });
-        };
+        const heard = { id: boat.seed, lng, lat, calm: true } as const;
+        const seen = inside(bounds, place.middle);
         // Its rope and post creak as it is halfway round, right across the current.
-        if (before > Math.PI / 2 !== boat.turn > Math.PI / 2) tell('creak');
+        if (seen && before > Math.PI / 2 !== boat.turn > Math.PI / 2)
+          cues.push({ kind: 'creak', ...heard });
         if (Math.abs(runs) < HEARD.from) boat.laps = 0;
         else if (clock >= boat.laps) {
-          if (boat.laps) tell('lap');
+          if (boat.laps && seen) cues.push({ kind: 'lap', ...heard });
           boat.laps = clock + between(HEARD.every, pick(boat.seed, Math.floor(clock)));
         }
-        if (asked && this.pushed(boat, place, asked)) tell('creak', true);
+        if (asked && this.pushed(boat, place, asked) && seen)
+          cues.push({ kind: 'creak', ...heard, asked: true });
         added.push(place.agent);
-        if (inside(bounds, boat.post, 4)) touches.push(...lines(boat, place));
+        if (inside(bounds, boat.post, 4)) touches.push(...boat.lines);
         fastest = Math.max(fastest, SWELLS.pace * place.size, Math.abs(boat.turning) * boat.long);
       }
     }
     return { added, touches, ...(cues.length && { cues }), ...(fastest && { fastest }) };
   }
 
-  /** Where a boat lies now, with what the waves do to it. */
+  /** Where a boat lies now, with what the waves do to it, and where its rope goes. */
   private placeOf(boat: Mooring, { clock, heaves }: WildScene, runs: number) {
-    const { seed, post, way, open, turn, long, vehicle } = boat;
-    const metric = localMetricProjection([...post]);
-    const to = ({ x, y }: Place): [number, number] => metric.from([x, y]);
-    const period = between(YAWS.lasts, pick(seed, 4));
-    const yaws =
-      between(YAWS.by, pick(seed, 5)) *
-      Math.sin((2 * Math.PI * clock) / period + 7 * pick(seed, 6));
+    const { seed, way, open, turn, long, vehicle, paint } = boat;
+    const { by, lasts, since } = boat.yaws;
+    const yaws = by * Math.sin((2 * Math.PI * clock) / lasts + since);
     // At either end the bank is right beside it: it only yaws away from there.
     const round = Math.min(Math.PI - 0.02, Math.max(0.02, turn + yaws + (turn < 1 ? 0.06 : turn > 2 ? -0.06 : 0))); // prettier-ignore
     let lies = way + open * round;
-    const heave = heaves?.(to(off({ x: 0, y: 0 }, lies, long)));
+    const heave = heaves?.(boat.from(off(AT_POST, lies, long)));
     if (heave) lies += open * clamp((heave.east * Math.sin(lies) + heave.south * Math.cos(lies)) / long, YAWS.waves); // prettier-ignore
     // On a slack rope it lies a little closer.
     const taut = Math.min(1, Math.abs(runs) / TAUT);
     const near = boat.rope * 0.3 * (1 - taut);
-    const middle = off({ x: 0, y: 0 }, lies, long - near);
+    const middle = off(AT_POST, lies, long - near);
     const { length } = VEHICLES[vehicle];
-    const bow = off({ x: 0, y: 0 }, lies, long - near - length / 2);
+    boat.bow = off(AT_POST, lies, long - near - length / 2);
+    boat.taut = taut === 1;
     const [cos, sin] = [-Math.cos(lies), -Math.sin(lies)];
-    const [lng, lat] = to(middle);
+    const [lng, lat] = boat.from(middle);
     const agent: VisibleAgent = {
       ...{ kind: 'boat', vehicle, lng, lat, flap: 0, fieldLabel: LABEL },
-      ahead: to({ x: middle.x + cos, y: middle.y + sin }),
-      side: to({ x: middle.x + sin, y: middle.y - cos }),
-      paint: VEHICLES[vehicle].paints[Math.floor(VEHICLES[vehicle].paints.length * pick(seed, 7))]!,
+      ahead: boat.from({ x: middle.x + cos, y: middle.y + sin }),
+      side: boat.from({ x: middle.x + sin, y: middle.y - cos }),
+      paint,
       drawSeed: seed,
     };
-    return { agent, middle: [lng, lat] as const, bow, taut: taut === 1, size: heave?.size ?? 0 };
+    return { agent, middle: [lng, lat] as const, size: heave?.size ?? 0 };
   }
 
   /** The visitor clicked there: they push it off, if it is this one. */
@@ -251,7 +269,7 @@ export class Moorings implements Troop {
     if (this.shore.update(tiles, river)) {
       this.rivers.update(tiles);
       this.baths.update(tiles, river);
-      for (const [key, spot] of this.cells) if (!spot) this.cells.delete(key);
+      this.lattice.retry();
       this.looked = undefined;
       // Everyone looks at new tiles at once: the rest has time until the next frame.
       return;
@@ -271,13 +289,14 @@ export class Moorings implements Troop {
     }
     for (const [key, { spot }] of this.rows)
       if (!inside(bounds, spot.at, MOORINGS.stays)) this.rows.delete(key);
-    if (!this.survey(bounds)) return;
+    if (!this.lattice.survey(bounds)) return;
     this.looked = [...bounds];
     this.lookedAt = time;
     let count = [...this.rows.values()].reduce((sum, row) => sum + row.boats.length, 0);
     const most = Math.round(MOORINGS.most * Math.min(1, scene.crowd));
-    for (const [key, spot] of this.cells) {
-      if (!spot || this.rows.has(key) || pick(spot.seed, 8) >= MOORINGS.share) continue;
+    for (const spot of this.lattice.spots) {
+      const { key } = spot;
+      if (this.rows.has(key) || pick(spot.seed, 8) >= MOORINGS.share) continue;
       if (!inside(bounds, spot.at, MOORINGS.comes)) continue;
       const bath = this.baths.isBy(spot.at, MOORINGS.room, SITES.atOnce[0]);
       if (bath === undefined) {
@@ -306,42 +325,27 @@ export class Moorings implements Troop {
       return true;
     });
   }
-  /** Looks at a few more cells of the lattice: true once all of them in the view are known. */
-  private survey([west, south, east, north]: LngLatBounds): boolean {
-    const [x0, y0] = project(west, north, SPOTS.zoom),
-      [x1, y1] = project(east, south, SPOTS.zoom);
-    if (this.cells.size > 400) this.cells.clear();
-    let left: number = MOORINGS.cells;
-    for (let row = Math.floor(y0 - 0.2); row < y1 + 0.2; row++)
-      for (let col = Math.floor(x0 - 0.2); col < x1 + 0.2; col++) {
-        const key = row * 2 ** 20 + col;
-        if (this.cells.has(key)) continue;
-        if (!left--) return false;
-        this.cells.set(key, spotIn(col, row, this.rivers, this.shore, SALT));
-      }
-    return true;
-  }
 
   poke(at: LngLat) {
     this.asked = at;
   }
   clear() {
     this.rows.clear();
-    this.cells.clear();
+    this.lattice.clear();
     this.clock = this.lookedAt = -Infinity;
     this.looked = this.asked = undefined;
     this.shore.update([]);
   }
 }
 
-/** Its post, and the rope from there to its bow. */
-function lines({ seed, post }: Mooring, { bow, taut }: { bow: Place; taut: boolean }): LiveTouch[] {
-  const at = { at: post, seconds: Infinity, age: 0, layer: 'water', glides: true } as const;
+/** Its post, and the rope from there to its bow, wherever that is as they are drawn. */
+function lines(boat: Mooring): LiveTouch[] {
+  const at = { at: boat.post, seconds: Infinity, age: 0, layer: 'water', glides: true } as const;
   return [
-    { ...at, id: seed, draw: (pen) => drawLine(pen, [bow.x, -bow.y], !taut) },
     {
-      ...{ ...at, id: seed + 1 },
-      draw: ({ mark }) => mark('o', 0, 0, POST),
+      ...{ ...at, id: boat.seed },
+      draw: (pen) => drawLine(pen, [boat.bow.x, -boat.bow.y], !boat.taut),
     },
+    { ...at, id: boat.seed + 1, draw: ({ mark }) => mark('o', 0, 0, POST) },
   ];
 }
