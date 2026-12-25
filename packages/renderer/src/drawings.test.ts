@@ -46,7 +46,6 @@ it('asks for the streets, the trees, the roofs and whoever moves, in that order'
     'shade',
     'ascii-walls',
     'ascii-marks',
-    'ascii-bridges',
     'ink-beds',
   ]);
   // From afar, or for a tier without the streets' strips, only what is drawn there.
@@ -56,7 +55,7 @@ it('asks for the streets, the trees, the roofs and whoever moves, in that order'
 
 it('waits for the one that compiles, but not for one that failed', () => {
   expect(asked(20, { pending: 'ascii-ground' })).toEqual(['road-strips', 'ascii-ground']);
-  expect(asked(20, { failed: 'ascii-ground' })).toHaveLength(13);
+  expect(asked(20, { failed: 'ascii-ground' })).toHaveLength(12);
 });
 
 it('leans nothing until all that takes has linked, and asks for none of it while the map is flat', () => {

@@ -37,7 +37,7 @@ import { pavedGlsl, ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { leaningGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
 import { quarterAtGlsl, quarterGlsl, Yard } from './quarters';
-import { Side, SIDES, sidewalkGlsl } from './sidewalks';
+import { Side, SIDES, sidewalkGlsl, Walk } from './sidewalks';
 import { soilGlsl } from './soil';
 import { waterGlsl } from './wet';
 import { miredGlsl, miryGlsl } from './mire';
@@ -507,8 +507,8 @@ void main() {
       // the railing that one is to see.
       vec2 out_ = mid - n * 1.4 * u_box;
       int beside = madeAt(out_);
-      bvec2 walk = beside == ${Ground.walk} ? sidewalkAt(out_) : bvec2(false);
-      bool loose = (beside != ${Ground.walk} || walk.y) && sideOf(quarterAt(mid, meters), asphaltAt(mid + n * u_box).x > 1.5) >= ${Side.gravel};
+      int walk = beside == ${Ground.walk} ? walkAt(out_) : ${Walk.path};
+      bool loose = walk != ${Walk.mapped} && walk != ${Walk.deck} && sideOf(quarterAt(mid, meters), asphaltAt(mid + n * u_box).x > 1.5) >= ${Side.gravel};
       vec3 stone = quiet(vec3(0.9, 0.87, 0.8), 3.4);
       if (loose) {
         // Without a kerb it is where the asphalt breaks off into the gravel.
@@ -516,7 +516,7 @@ void main() {
         if (chip > 4u) glyph = chip == 5u ? ';' : ':';
         stone *= vec3(0.88, 0.79, 0.62);
       } else stone = max(stone, 0.45);
-      put(glyph, pooled(stone * above * (beside == ${Ground.parking} || (beside == ${Ground.walk} && !walk.x) ? 0.6 : 1.0), pool), seen);
+      put(glyph, pooled(stone * above * (beside == ${Ground.parking} || walk == ${Walk.deck} ? 0.6 : 1.0), pool), seen);
       return;
     }
   }
@@ -626,10 +626,11 @@ void main() {
     glyph = mud.g > 0.5 ? (dice < 0.5 ? 'o' : '~') : rough > 0.55 && dice < 0.5 ? '^' : run < 0.28 + rough + 0.4 * mud.r ? '~' : run < 0.75 || thick ? '-' : ' ';
     ink = mix(clear(mix(mix(vec3(0.2, 0.62, 1.0), own, 0.35), turn, turned)) * (glyph == '-' && !thick ? 0.7 : 1.1), mix(vec3(0.1, 0.45, 0.95), 0.75 * turn, turned), 0.6 * rough);
   } else if (made == ${Ground.walk}) {
-    bvec2 walk = sidewalkAt(mid);
-    int quarter = walk.x ? quarterAt(mid, meters) : -1, side = sideOf(quarter, true);
+    int walk = walkAt(mid);
+    bool beside = walk == ${Walk.mapped} || walk == ${Walk.derived};
+    int side = beside ? sideOf(quarterAt(mid, meters), true) : ${Side.same};
     // One that is on the map is there wherever it is.
-    if (!walk.y && side >= ${Side.gravel}) side = ${Side.concrete};
+    if (walk == ${Walk.mapped} && side >= ${Side.gravel}) side = ${Side.concrete};
     if (side == ${Side.same}) {
       glyph = ':';
       ink = quiet(vec3(0.78, 0.69, 0.55), 3.6) * (0.75 + 0.25 * tone);
@@ -1030,7 +1031,7 @@ void draw(vec2 mid) {
   if (made == ${Ground.none} && (shape < ${Mark.wire} || shape == ${Mark.palay} || v_half.y == 0.0)) discard;
   float d = inside(mid);
   // Nor is there of what is painted or lies on it, under water.
-  if ((shape <= ${RoadShape.arrow} || shape == ${Mark.path}) && floodOn(mid, made, d) > ${float(UNDER.covers)}) discard;
+  if ((shape <= ${RoadShape.arrow} || shape == ${Mark.path} || shape == ${Mark.drive}) && floodOn(mid, made, d) > ${float(UNDER.covers)}) discard;
   // Mud covers it where it is thick.
   if (mired(stood, site())) discard;
   vec2 a = v_ends.xy, b = v_ends.zw;

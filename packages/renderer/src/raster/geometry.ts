@@ -58,7 +58,6 @@ import { forecourt, FUEL, roofLook } from './roof-looks';
 import {
   cellClassName,
   classId,
-  DERIVED_WALK,
   Flags,
   Marking,
   markingByte,
@@ -69,6 +68,7 @@ import {
   PavingVariant,
   ROOF_PAINT_COUNT,
   variantCode,
+  WalkVariant,
   type RenderClass,
 } from '../classes';
 import { LabelRank, LANDMARK_LABEL_BAND, labelText, MONUMENT_LABEL_BAND } from '../labels';
@@ -104,7 +104,7 @@ import {
 } from '../life/config';
 import { habitatOf } from '../life/birds';
 import { DRIVE_CODE, ROAD_RIBBON_ZOOM, RoadRank, RoadShape, type RoadMesh } from './road-records';
-import { deckGround, deckJoints, findDecks, packDecks, type Creek, type Crossing } from './bridges';
+import { deckBands, deckJoints, findDecks, packDecks, type Creek, type Crossing } from './bridges';
 import { DECK, DeckKind } from './deck-records';
 import { RoadBuilder, roadRank } from './roads';
 import { lotAisles } from './lot-aisles';
@@ -1739,7 +1739,7 @@ export function buildTileGeometry(
                     ...([p.x, p.y, classId('path'), 0] as const),
                     flags | Flags.corridor | Flags.sidewalk,
                     id,
-                    feature.properties.sidewalk_src === 'derived' ? DERIVED_WALK : 0,
+                    feature.properties.sidewalk_src === 'derived' ? WalkVariant.derived : 0,
                   ),
                 );
           }
@@ -2235,6 +2235,11 @@ export function buildTileGeometry(
   }
 
   const roadsOf = new Map<ReturnType<typeof ground>, RoadMesh>();
+  /** What no drive goes over. */
+  const barred = () => [
+    ...main.crossings.flatMap(({ kind, points }) => (kind === DeckKind.rail ? [points] : [])),
+    ...creeks.map(({ points }) => points),
+  ];
   let joints: Float32Array | undefined;
   for (const g of unitMeters && ribbons ? [main, regional] : []) {
     const mesh = g.roads.finish(unitMeters!, EXTENT, buildings);
@@ -2252,20 +2257,18 @@ export function buildTileGeometry(
       mesh.records = Float32Array.from([...records, ...mesh.records]);
     }
     const decks = findDecks(g.crossings, waters, creeks, unitMeters!);
-    const bridges = packDecks(decks, unitMeters!, EXTENT, {
-      x: tile!.x * EXTENT,
-      y: tile!.y * EXTENT,
-    });
+    const bridges = packDecks(decks, unitMeters!, EXTENT, tile!);
     if (bridges) mesh.bridges = bridges;
     if (bridges && g === main) joints = deckJoints(decks, unitMeters!, EXTENT);
     for (const deck of strips ? decks : []) {
       const [flags, id] = deckCells[deck.tag]!;
       const cls = classId(deck.kind === DeckKind.rail ? 'rail' : 'path');
-      deckGround(deck, unitMeters!, (polygon) =>
-        addFan(g.fills, polygon, (p) => g.fills.vertex(p.x, p.y, cls, 0, flags, id)),
-      );
+      const variant = deck.kind === DeckKind.road ? WalkVariant.deck : 0;
+      for (const [inner, outer] of deckBands(deck))
+        for (const quad of sideBand(deck.points, [inner / unitMeters!, outer / unitMeters!]))
+          addFan(g.fills, quad, (p) => g.fills.vertex(p.x, p.y, cls, 0, flags, id, variant));
     }
-    const drives = g === main && buildings && driveways(houses, fronts, buildings, unitMeters!, DRIVE_CODE); // prettier-ignore
+    const drives = g === main && buildings && driveways(houses, fronts, buildings, barred(), unitMeters!, DRIVE_CODE); // prettier-ignore
     if (drives) mesh.drives = drives;
     if (mesh.records.length === 0 && !bridges) continue;
     roadsOf.set(g, mesh);

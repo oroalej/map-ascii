@@ -330,8 +330,6 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
   return (from: number, tile: TileId, { vao, count }: Records) => {
     if (!count) return;
     const u_place = roadPlace(placement.tileMatrix(tile), targets, view, grid);
-    // What else is drawn between two of these has a program of its own.
-    gl.useProgram(program.program);
     setChangedUniforms(program, { u_from: from, u_place }, programs.fullUniforms);
     gl.bindVertexArray(vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
@@ -374,7 +372,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   gl.bindVertexArray(programs.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-  const draw = marks(gl, programs, targets, frame);
+  let draw = marks(gl, programs, targets, frame);
   const meshes = [
     ...layers.region.map(({ tile, mesh }) => ({ tile, mesh: mesh.region })),
     ...layers.tiles,
@@ -382,7 +380,8 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   // Creeks and footpaths are lines of the ground's own, and go under the bridges.
   if (draw)
     for (const { tile, mesh } of meshes) draw(From.lines, tile, instances(gl, mesh.lines, 2));
-  drawBridges(gl, programs, targets, frame, place);
+  // These have a program and textures of their own, so the marks are set up again after them.
+  if (drawBridges(gl, programs, targets, frame, place)) draw = marks(gl, programs, targets, frame);
   if (!draw) return;
   for (const { tile, mesh } of meshes) if (mesh.roads) draw(From.records, tile, mesh.roads);
   if (metersPerPx * box[0] <= NEAR)

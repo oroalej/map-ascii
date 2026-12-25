@@ -5,6 +5,7 @@
  * them by the house's own id, so they are the same in every tile and visit. An impression.
  */
 import type { Quarter } from '@atlas/shared';
+import { meeting } from './bridges';
 import { ROAD_STRIDE } from './road-records';
 import type { NearBuildings } from './road-lines';
 import { insidePolygon, ringCentroid, signedArea, type TilePoint } from './tile-space';
@@ -37,7 +38,8 @@ export type House = { ring: readonly TilePoint[]; quarter: Quarter; seed: number
 /** A street's line and half its width, m. */
 export type DriveStreet = { line: readonly TilePoint[]; half: number };
 
-type Front = { x: number; y: number; far: number; half: number };
+/** The nearest place in the middle of a street, on its stretch from `a` to `b`. */
+type Front = { x: number; y: number; far: number; half: number; a: TilePoint; b: TilePoint };
 
 /** Where the way out of a ring along `dir` leaves it for the last time, units; -1 if it never does. */
 function wayOut(ring: readonly TilePoint[], from: TilePoint, dir: TilePoint): number {
@@ -60,6 +62,8 @@ export function driveways(
   houses: readonly House[],
   streets: readonly DriveStreet[],
   buildings: NearBuildings,
+  /** Tracks and creeks: no drive goes over one. */
+  barred: readonly (readonly TilePoint[])[],
   unitMeters: number,
   code: number,
 ): Float32Array | undefined {
@@ -88,21 +92,26 @@ export function driveways(
         const t = Math.min(1, Math.max(0, ((at.x - a.x) * dx + (at.y - a.y) * dy) / long));
         const [x, y] = [a.x + dx * t, a.y + dy * t];
         const far = Math.hypot(x - at.x, y - at.y);
-        if (!house.front || far < house.front.far) house.front = { x, y, far, half };
+        if (!house.front || far < house.front.far) house.front = { x, y, far, half, a, b };
       }
     }
+  const bars = barred.flatMap((line) => line.slice(1).map((b, i) => [line[i]!, b] as const));
   const out: number[] = [];
   for (const [ring, { at, front, quarter, seed }] of due) {
     if (!front?.far) continue;
     const dir = { x: (front.x - at.x) / front.far, y: (front.y - at.y) / front.far };
-    // To one side of the front, where that is wide enough.
+    // To one side of the front, where that is wide enough and still looks out on this stretch.
     let wide = 0;
     for (const { x, y } of ring) wide = Math.max(wide, Math.abs((y - at.y) * dir.x - (x - at.x) * dir.y)); // prettier-ignore
-    const aside = Math.max(0, wide * DRIVES.aside) * (seed & 1024 ? 1 : -1);
-    const from = { x: at.x - dir.y * aside, y: at.y + dir.x * aside };
+    const aside = wide * DRIVES.aside * (seed & 1024 ? 1 : -1);
+    let from = { x: at.x - dir.y * aside, y: at.y + dir.x * aside };
+    const past = { x: from.x + dir.x * 2 * front.far, y: from.y + dir.y * 2 * front.far };
+    const met = meeting(from, past, front.a, front.b);
+    if (!met) from = at;
     const starts = wayOut(ring, from, dir);
     if (starts < 0) continue;
-    const ends = front.far - front.half / unitMeters;
+    const ends =
+      (met ? met.t * 2 * front.far : front.far) - front.half / unitMeters / (met?.sin ?? 1);
     const long = (ends - starts) * unitMeters;
     if (long < DRIVES.long[0] || long > DRIVES.long[1]) continue;
     const on = (far: number, side: number): TilePoint => ({
@@ -110,6 +119,7 @@ export function driveways(
       y: from.y + dir.y * far + (dir.x * side) / unitMeters,
     });
     const [start, end] = [on(starts, 0), on(ends, 0)];
+    if (bars.some(([a, b]) => meeting(start, end, a, b))) continue;
     const others = [...buildings([start, end], DRIVES.half / unitMeters)].filter(([own]) => own !== ring); // prettier-ignore
     const steps = others.length ? Math.ceil(long / DRIVES.step) : 0;
     let clear = true;

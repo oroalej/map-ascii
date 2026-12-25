@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { deckGround, deckJoints, findDecks, packDecks, type Crossing } from './bridges';
-import { DECK, DECK_CODE, DeckKind, FAR_END } from './deck-records';
+import { deckBands, deckJoints, findDecks, packDecks, type Crossing } from './bridges';
+import { DECK, DeckKind, FAR_END } from './deck-records';
 import { ROAD_STRIDE } from './road-records';
 import type { TilePoint } from './tile-space';
 
@@ -61,14 +61,14 @@ describe('findDecks', () => {
 it('packs what is in the tile, and says where the bridge goes on past its edge', () => {
   const water = [[at(-300, 0), at(200, 0), at(200, 1000), at(-300, 1000)]];
   const decks = find([over(500, { points: [at(-150, 500), at(600, 500)] })], [water]);
-  const records = packDecks(decks, UNIT, EXTENT, at(4096, 0))!;
+  const records = packDecks(decks, UNIT, EXTENT, { z: 16, x: 1, y: 0 })!;
   expect(records).toHaveLength(ROAD_STRIDE);
   const [ax, , bx, , half, road, code, , since, left] = records;
   expect([ax, bx! > 200, half, road, code]).toEqual([0, true, 5, 3.5, DeckKind.road]);
   // Its way starts on it, 75 m before the tile.
   expect(since).toBeCloseTo(75 + FAR_END);
   expect(left).toBeCloseTo(0);
-  expect(packDecks([], UNIT, EXTENT, at(0, 0))).toBeUndefined();
+  expect(packDecks([], UNIT, EXTENT, { z: 16, x: 0, y: 0 })).toBeUndefined();
 });
 
 it('has a joint at each end of a road bridge that is in the tile, and none on a slab', () => {
@@ -81,16 +81,50 @@ it('has a joint at each end of a road bridge that is in the tile, and none on a 
   expect(deckJoints([{ ...deck!, ends: [true, false] }], UNIT, EXTENT)).toHaveLength(4);
 });
 
+it('goes on from one tile to the next with its posts, and to another zoom', () => {
+  // A bridge that goes a little down over the edge of two tiles, each with a rounding of its own.
+  const water = (x: number) => [[at(x - 700, 0), at(x + 700, 0), at(x + 700, 4096), at(x - 700, 4096)]]; // prettier-ignore
+  const pack = (x0: number, points: TilePoint[], z = 16, x = 55200) =>
+    packDecks(find([over(0, { points })], [water(x0)]), UNIT, EXTENT, { z, x, y: 30250 })!;
+  const one = pack(4096, [at(3200, 500), at(4160, 541)]),
+    other = pack(0, [at(-64, 537), at(900, 579)], 16, 55201);
+  const ends = one[7]! + (one[2]! - one[0]!) * UNIT;
+  expect(one[2]).toBe(4096);
+  expect(other[0]).toBe(0);
+  const starts = other[7]!;
+  // Counted from the same place, or anew at the edge where the count starts again.
+  const wrap = 24_000 * UNIT;
+  expect(Math.abs(((((ends - starts) % wrap) + wrap * 1.5) % wrap) - wrap / 2)).toBeLessThan(0.5);
+  // The same places in a tile twice as large.
+  const far = packDecks(
+    findDecks([over(0, { points: [at(1600, 250), at(2080, 270)] })], [[[at(1700, 0), at(2048, 0), at(2048, 900), at(1700, 900)]]], [], 2 * UNIT), // prettier-ignore
+    2 * UNIT,
+    EXTENT,
+    { z: 15, x: 27600, y: 15125 }, // prettier-ignore
+  )!;
+  const near = packDecks(
+    find([over(0, { points: [at(3200, 500), at(4160, 540)] })], [[[at(3400, 0), at(4096, 0), at(4096, 1800), at(3400, 1800)]]]), // prettier-ignore
+    UNIT,
+    EXTENT,
+    { z: 16, x: 55200, y: 30250 }, // prettier-ignore
+  )!;
+  expect(far[7]! - far[0]! * 2 * UNIT).toBeCloseTo(near[7]! - near[0]! * UNIT, 1);
+});
+
+it('is whole where its way stops on the bank, and goes on where that stops over the water', () => {
+  const ends = (from: number, to: number) =>
+    find([over(0, { points: [at(from, 500), at(to, 500)] })])[0]?.ends;
+  expect(ends(800, 1081)).toEqual([true, true]);
+  expect(ends(999, 1300)).toEqual([true, true]);
+  expect(ends(800, 1060)).toEqual([true, false]);
+});
+
 it('fills the cells beside the street, and all of a footbridge', () => {
-  const bands = (kind: DeckKind, half: number) => {
-    const out: (readonly TilePoint[])[] = [];
-    for (const deck of find([over(500, { kind, half })])) deckGround(deck, UNIT, (ring) => out.push(ring)); // prettier-ignore
-    return out.map((ring) => ring.map(({ y }) => (y - 500) * UNIT));
-  };
-  const [one, other] = bands(DeckKind.road, 3.5);
-  expect(Math.max(...one!.map(Math.abs))).toBeCloseTo(5);
-  expect(Math.min(...one!.map(Math.abs))).toBeCloseTo(3.3);
-  expect(Math.sign(one![0]!)).toBe(-Math.sign(other![0]!));
-  expect(bands(DeckKind.foot, 0.9)).toHaveLength(1);
-  expect(DECK_CODE.kinds & DECK_CODE.slab).toBe(0);
+  const [road] = find([over(500)]),
+    [foot] = find([over(500, { kind: DeckKind.foot, half: 0.9 })]);
+  expect(deckBands(road!)).toEqual([
+    [3.3, 5],
+    [-5, -3.3],
+  ]);
+  expect(deckBands(foot!)).toEqual([[-0.9, 0.9]]);
 });

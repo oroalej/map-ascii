@@ -29,22 +29,22 @@ export function deckFall({
   return { east: east * far, south: south * far, strength };
 }
 
-/** `place` is what `placeUniforms` gives (streets.ts), which draws these between its own. */
+/** `place` is what `placeUniforms` gives (streets.ts), which draws these between its own. Whether there were any. */
 export function drawBridges(
   gl: GL,
   programs: Programs,
   targets: CellTargets,
   frame: DrawingFrame,
   place: Record<string, unknown>,
-) {
+): boolean {
   const { layers, view, grid, placement, slots, metersPerPx } = frame;
   const all = [
     ...layers.region.map(({ tile, mesh }) => ({ tile, bridges: mesh.region.roads?.bridges })),
     ...layers.tiles.map(({ tile, mesh }) => ({ tile, bridges: mesh.roads?.bridges })),
   ].filter(({ bridges }) => bridges);
-  if (!all.length) return;
+  if (!all.length) return false;
   const program = linkBridges(gl, programs);
-  if (!program) return;
+  if (!program) return false;
   const { east, south, strength } = deckFall(frame);
   gl.useProgram(program.program);
   setChangedUniforms(program, { ...place, u_slots: slots, u_sunny: strength }, programs.fullUniforms); // prettier-ignore
@@ -58,4 +58,5 @@ export function drawBridges(
       gl.bindVertexArray(bridges!.vao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, bridges!.count);
     }
+  return true;
 }

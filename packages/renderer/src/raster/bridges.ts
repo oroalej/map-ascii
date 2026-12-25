@@ -5,6 +5,7 @@
  */
 import { DECK, DECK_CODE, DeckKind, FAR_END } from './deck-records';
 import { ROAD_STRIDE } from './road-records';
+import type { TileAddress } from './geometry';
 import { insidePolygon, type TilePoint } from './tile-space';
 
 const BRIDGES = {
@@ -61,8 +62,8 @@ function boxOf(points: readonly TilePoint[], by = 0): Box {
 }
 const apart = (a: Box, b: Box) => a[0] > b[2] || b[0] > a[2] || a[1] > b[3] || b[1] > a[3];
 
-/** Where a–b meets c–d, as the share of each; undefined if they don't. */
-function meeting(a: TilePoint, b: TilePoint, c: TilePoint, d: TilePoint) {
+/** Where a–b meets c–d, as the share of a–b, and the sine of the angle there; undefined if they don't. */
+export function meeting(a: TilePoint, b: TilePoint, c: TilePoint, d: TilePoint) {
   const [ux, uy, vx, vy] = [b.x - a.x, b.y - a.y, d.x - c.x, d.y - c.y];
   const over = ux * vy - uy * vx;
   if (!over) return undefined;
@@ -173,7 +174,11 @@ export function findDecks(
         road: half,
         points: at.map(pose).map(({ x, y }) => ({ x, y })),
         along: at,
-        ends: [from >= 0, to <= total],
+        // A way that stops on the bank has all of its bridge, also where the deck reaches past it.
+        ends: [
+          from >= 0 || (!slab && !over(pose(0))),
+          to <= total || (!slab && !over(pose(total))),
+        ],
       });
     }
   }
@@ -229,24 +234,29 @@ function eachPiece(
   }
 }
 
-/** Their records (deck-records.ts). `origin` is the tile's corner, units, for what repeats along them. */
+/** From how many units of a tile of zoom 16 on the places along the bridges are counted anew. */
+const WRAP = 24_000;
+/** Their records (deck-records.ts). */
 export function packDecks(
   decks: readonly Deck[],
   unitMeters: number,
   extent: number,
-  origin: TilePoint,
+  tile: TileAddress,
 ): Float32Array | undefined {
   const out: number[] = [];
+  /** Units to one of zoom 16. */
+  const scale = 2 ** (tile.z - 16);
   for (const deck of decks) {
     const [first, last] = [deck.along[0]!, deck.along.at(-1)!];
     const code = deck.kind | (deck.slab ? DECK_CODE.slab : 0);
     eachPiece(deck, extent, (a, b, from, to) => {
-      // Counted along its own direction from one corner of the map, it is the same in the next tile.
-      const long = to - from || 1;
-      const phase = ((a.x + origin.x) * (b.x - a.x) + (a.y + origin.y) * (b.y - a.y)) / long;
+      // How far east or south it is, whichever it goes more, so that it is the same in the next tile,
+      // whose rounding turns the way a little.
+      const steep = Math.abs(b.y - a.y) > Math.abs(b.x - a.x);
+      const east = ((steep ? tile.y * extent + a.y : tile.x * extent + a.x) / scale) % WRAP;
       out.push(...[a.x, a.y, b.x, b.y, deck.half, deck.road, code]);
       out.push(
-        (phase * unitMeters) % 3600,
+        east * scale * unitMeters,
         (from - first) * unitMeters + (deck.ends[0] ? 0 : FAR_END),
         (last - to) * unitMeters + (deck.ends[1] ? 0 : FAR_END),
       );
@@ -280,26 +290,8 @@ export function deckJoints(
 }
 
 /**
- * The ground under a deck beside what is driven on, as polygons for the cells: there it is no water, and
- * whoever goes by on the river goes under it.
+ * The ground under a deck beside what is driven on, from how far to how far off its middle, m: in the
+ * cells it is no water, and whoever goes by on the river goes under it.
  */
-export function deckGround(
-  { points, half, road, kind }: Deck,
-  unitMeters: number,
-  polygon: (points: readonly TilePoint[]) => void,
-) {
-  const bands = kind === DeckKind.road ? [[road - 0.2, half], [-half, 0.2 - road]] : [[-half, half]]; // prettier-ignore
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]!,
-      b = points[i]!,
-      long = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const [nx, ny] = [-(b.y - a.y) / long / unitMeters, (b.x - a.x) / long / unitMeters];
-    for (const [inner, outer] of bands as [number, number][])
-      polygon([
-        { x: a.x + nx * inner, y: a.y + ny * inner },
-        { x: a.x + nx * outer, y: a.y + ny * outer },
-        { x: b.x + nx * outer, y: b.y + ny * outer },
-        { x: b.x + nx * inner, y: b.y + ny * inner },
-      ]);
-  }
-}
+export const deckBands = ({ half, road, kind }: Deck): [number, number][] =>
+  kind === DeckKind.road ? [[road - 0.2, half], [-half, 0.2 - road]] : [[-half, half]]; // prettier-ignore

@@ -100,12 +100,13 @@ void main() {
   // The railing's line is drawn just inside the edge, and never on the kerb's.
   float rail = max(half_ - 0.15, band ? road + 0.6 * pace : kind == ${DeckKind.road} ? road + pace : 0.0);
   int line = stroke((side - rail) * u_perMeter, up);
-  float s = v_runs.x + x, since = v_runs.y + x, left = v_runs.z + span / u_perMeter - x;
+  // What repeats goes by how far east or south it is (packDecks, raster/bridges.ts).
+  float turn = abs(dir.y) > abs(dir.x) ? dir.y : dir.x, s = v_runs.x + x * turn, since = v_runs.y + x, left = v_runs.z + span / u_perMeter - x;
   bool last = min(since, left) < next;
   // Where another street comes onto the deck there is no railing, nor on the street itself.
   if (line >= 0 && (d <= 0.0 || kind != ${DeckKind.road})) {
     float apart = max(${float(BRIDGE.posts[0])}, ${float(BRIDGE.posts[1])} * next);
-    bool post = last || abs(fract(s / apart + 0.5) - 0.5) * apart <= 0.5 * next;
+    bool post = last || abs(fract(s / apart + 0.5) - 0.5) * apart <= 0.5 * next * abs(turn);
     vec3 stone = kind == ${DeckKind.rail} ? vec3(0.6, 0.66, 0.78) : slab ? vec3(0.8, 0.78, 0.72) : vec3(1.0, 0.95, 0.82);
     // From farther up it is one row of posts.
     post = post || (band && !slab && kind == ${DeckKind.road});
@@ -127,7 +128,7 @@ void main() {
   bool walk = side > road && d <= 0.0;
   if (!walk && d <= 0.0) discard;
   // The joints, and one at either end where the road comes onto the deck.
-  float joint = (fract(s / ${float(BRIDGE.joints)} + 0.5) - 0.5) * ${float(BRIDGE.joints)};
+  float joint = (fract(s / ${float(BRIDGE.joints)} + 0.5) - 0.5) * ${float(BRIDGE.joints)} / turn;
   if (min(since, left) < 0.4 * ${float(BRIDGE.joints)}) joint = since < left ? since - 0.5 * next : 0.5 * next - left;
   int part = slab ? -1 : stroke(joint * u_perMeter, dir);
   if (part >= 0) {

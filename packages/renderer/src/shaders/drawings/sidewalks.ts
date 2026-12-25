@@ -4,7 +4,7 @@
  * no kerb at all, but gravel that thins out into weeds. The width of a shoulder goes by what the public
  * works department asks for (docs/cities/naga.md); the tiles and all else are an impression.
  */
-import { DERIVED_WALK, Flags } from '../../classes';
+import { Flags, WalkVariant } from '../../classes';
 import { SUB } from '../../glyphs/select';
 import { WALK } from '../../raster/tile-marks';
 import { float } from '../float';
@@ -26,6 +26,9 @@ const TILES = {
   slab: 2,
 } as const;
 
+/** What a cell of a walk is (`walkAt`): a footpath, a sidewalk that is mapped or only a guess, or beside a bridge's street. */
+export const Walk = { path: 0, mapped: 1, derived: 2, deck: 3 } as const;
+
 /** Needs `placeGlsl`, `wetGlsl` and `quarterAtGlsl` before it. */
 export const sidewalkGlsl = /* glsl */ `
 const float SIDES[5] = float[5](${SIDES.map(float).join(', ')});
@@ -34,11 +37,9 @@ int sideOf(int quarter, bool large) {
     quarter == ${is('estate')} || (large && quarter == ${is('town')}) ? ${Side.concrete} :
     large && quarter == ${is('country')} ? ${Side.shoulder} : ${Side.gravel};
 }
-// Of a sidewalk's fill: whether it is one, and whether it is only a guess.
-bvec2 sidewalkAt(vec2 at) {
+int walkAt(vec2 at) {
   ivec2 own = ivec2(texelFetch(u_subAttr, ivec2((at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0)), 0).gb * 255.0 + 0.5);
-  bool walk = (own.x & ${Flags.sidewalk}) != 0;
-  return bvec2(walk, walk && own.y == ${DERIVED_WALK});
+  return own.y == ${WalkVariant.deck} ? ${Walk.deck} : (own.x & ${Flags.sidewalk}) == 0 ? ${Walk.path} : own.y == ${WalkVariant.derived} ? ${Walk.derived} : ${Walk.mapped};
 }
 // What lies there, past m from the street's edge.
 int sidePart(int side, vec2 meters, ivec2 at, float past, out vec3 ink) {

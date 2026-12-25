@@ -255,8 +255,8 @@ export function groundDepth(): number {
 
 /** Opt-in paving above coarse ground fills, below planted islands and higher surfaces. */
 export const PavingVariant = { terrace: 1, override: 2, /** Not laid but poured. */ concrete: 3 } as const; // prettier-ignore
-/** A sidewalk's: nothing maps it, but the pipeline has put it beside a large street. */
-export const DERIVED_WALK = 1;
+/** A walk's: a sidewalk that nothing maps but the pipeline has put beside a large street, and what is beside the street on a bridge. */
+export const WalkVariant = { derived: 1, deck: 2 } as const;
 export function pavingOverrideDepth(): number {
   const depths = classDepths();
   return (depths[classId('park')]! + depths[classId('planting')]!) / 2;

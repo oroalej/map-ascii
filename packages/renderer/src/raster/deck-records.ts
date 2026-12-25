@@ -2,7 +2,7 @@
  * What a bridge's record is: the layout the tile worker writes (raster/bridges.ts) and the drawing
  * reads (drawings/bridges.ts). As long as a street's, for the same vertex array (gpu.ts `roadRecords`):
  * from x, y, to x, y (tile units); half the deck and half of what is driven on, m, and the code; how far
- * along the line it starts, m, for whatever repeats; and how far it is from either end of the bridge to
+ * east on the map it starts, m, or south where it goes more that way, for whatever repeats; and how far it is from either end of the bridge to
  * the record's own, m, or `FAR_END` where the bridge goes on in another record's line or tile.
  */
 export const DeckKind = { road: 0, foot: 1, rail: 2 } as const;

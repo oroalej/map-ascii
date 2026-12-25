@@ -15,11 +15,17 @@ const house = (far: number, more: Partial<House> = {}, x = 500): House => ({
   ...{ ring: box(x, 200 + (3 + far) / UNIT, 40, 40), quarter: 'estate', seed: 0 },
   ...more,
 });
-const drives = (houses: House[], others: TilePoint[][] = []) =>
+const drives = (
+  houses: House[],
+  others: TilePoint[][] = [],
+  barred: TilePoint[][] = [],
+  line: TilePoint[] = street.line,
+) =>
   driveways(
     houses,
-    [street],
+    [{ ...street, line }],
     buildingsNear([...houses.map(({ ring }) => [ring]), ...others.map((ring) => [ring])], UNIT),
+    barred,
     UNIT,
     DRIVE_CODE,
   );
@@ -39,6 +45,26 @@ describe('driveways', () => {
     expect(drives([house(1)])).toBeUndefined();
     expect(drives([house(DRIVES.long[1] + 1)])).toBeUndefined();
     expect(drives([house(10)], [box(500, 200 + 6 / UNIT, 40, 12)])).toBeUndefined();
+  });
+
+  it('cross no track', () => {
+    const track = [0, 2000].map((x) => ({ x, y: 224 }));
+    expect(drives([house(10)], [], [track])).toBeUndefined();
+    expect(drives([house(10)], [], [track.map(({ x }) => ({ x, y: 180 }))])).toBeDefined();
+  });
+
+  it('reach the edge of a street that bends or stops beside the house', () => {
+    const ends = (line: TilePoint[]) => {
+      const [, , x, y] = drives([house(6)], [], [], line)!;
+      const [a, b] = [line[0]!, line[1]!];
+      const long = Math.hypot(b.x - a.x, b.y - a.y);
+      const off = Math.abs((b.x - a.x) * (y! - a.y) - (b.y - a.y) * (x! - a.x)) / long;
+      const past = Math.max(0, x! - Math.max(a.x, b.x), Math.min(a.x, b.x) - x!);
+      return Math.hypot(off, past) * UNIT;
+    };
+    // On a slant, and ending before the middle of its front.
+    expect(ends([{ x: 0, y: 150 }, { x: 2000, y: 250 }])).toBeCloseTo(3, 1); // prettier-ignore
+    expect(ends([{ x: 0, y: 200 }, { x: 515, y: 200 }])).toBeLessThan(3.1); // prettier-ignore
   });
 
   it('are for no hut and no hall, and as many as the quarter has', () => {
