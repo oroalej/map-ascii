@@ -196,6 +196,7 @@ export class Roosting implements Troop {
   }
   clear() {
     this.roosts.clear();
+    this.poked = undefined;
     this.swarms = [];
     this.asked = -Infinity;
     this.others.clear();

@@ -270,7 +270,7 @@ export function monthlyAt(values: Monthly, year: number, dayOfYear: number): num
 /** What changes through the city's year, in plain words; nothing in a pack that has no year. */
 export const yearlyThings = (climate: ClimateConfig | undefined): string[] =>
   Object.entries({
-    trees: climate?.trees?.kinds?.length,
+    trees: treeKinds(climate?.trees).length || climate?.trees?.shower,
     grass: climate?.grass,
     rivers: climate?.rivers,
     fields: climate?.crops?.rice,

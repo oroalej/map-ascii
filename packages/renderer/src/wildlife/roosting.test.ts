@@ -53,6 +53,11 @@ it('leaves only those in the crown once all are home, and sends some up when it 
   const { cues, last } = played(them, night, 2, 5);
   expect(cues.filter(({ kind }) => kind === 'startle')).toHaveLength(1);
   expect(last.marks.filter((one) => away(one) > 14.5).length).toBeGreaterThan(10);
+  // A click made while they were not there, as in a past year, is forgotten.
+  const later = new Roosting();
+  later.poke(placeAt(3, 2));
+  later.clear();
+  expect(played(later, night, 1).cues.some(({ kind }) => kind === 'startle')).toBe(false);
   // They come down again by and by.
   const after = played(them, night, 45, 7).last.marks;
   expect(after.every((one) => away(one) < 14.5)).toBe(true);

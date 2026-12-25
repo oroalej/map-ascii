@@ -42,6 +42,8 @@ let humps = false;
 let bamboo = 0;
 let old: OldTreesHere | undefined;
 let eras: EraTiles | undefined;
+/** The first year whose tiles are today's, less what came later. */
+let mapFrom = -Infinity;
 const registry = createIdRegistry();
 
 async function handle(request: WorkerRequest) {
@@ -90,6 +92,7 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'history') {
     eras = createEraTiles(request.history);
+    mapFrom = request.history.mapFrom;
     return;
   }
   const { key, z, x, y, era } = request;
@@ -135,7 +138,9 @@ async function handle(request: WorkerRequest) {
     bamboo,
     humps,
     unpaved,
-    old,
+    // Nobody knows which trees stood in the country round the town of long ago.
+    era !== undefined && era < mapFrom ? undefined : old,
+    era !== undefined ? present : undefined,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

@@ -2648,6 +2648,10 @@ it('lets a tree with room round it grow old, in the finest tiles alone, unless t
   expect(grown[3]).toBeGreaterThan(plain[3]!);
   expect(grown[4]).toBe(plain[4]);
   expect(planted(trees(), 17, old)).toEqual(planted(trees(), 17));
+  // In a year not long ago as it is today, though a house beside it wasn't there yet.
+  const beside = { map: trees().map, homes: layer([feature(3, { id: 'osm:way/9', class: 'building', height: 5 }, [square(1010, 1010, 60)])]) }; // prettier-ignore
+  const then = buildTileGeometry(trees(), createIdRegistry(), tile, 16, true, false, false, false, false, false, 0, false, undefined, old, beside).trees!; // prettier-ignore
+  expect(then[5]).toBe(0);
   for (const more of [{ variant: 'palm' }, { landmark: true }, { region: true }])
     expect(planted(trees(more), 16, old), JSON.stringify(more)).toEqual(planted(trees(more), 16));
 });

@@ -781,6 +781,25 @@ const standing = (features: readonly TileFeature[]) =>
 
 /** How many of a city's trees are old giants, and up to which share of these each look goes, in their order. */
 export type OldTreesHere = { share: number; kinds: readonly { look: OldTreeLook; to: number }[] };
+/** What a tile's layers have, by layer, in its own units. */
+const featuresOf = (layers: Record<string, TileLayerLike>) =>
+  new Map(
+    Object.entries(layers)
+      .filter(([name]) => !['seasons', 'utilities'].includes(name) && !skippedLayers.has(name))
+      .map(([name, layer]): [string, TileFeature[]] => {
+        const scale = EXTENT / layer.extent;
+        return [
+          name,
+          Array.from({ length: layer.length }, (_, f) => {
+            const feature = layer.feature(f);
+            const rings = feature
+              .loadGeometry()
+              .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
+            return { feature, rings };
+          }),
+        ];
+      }),
+  );
 /** A tree that has grown old: its look, its crown's radius in tile units, and its height, m. */
 type Old = { variant: OldTreeLook; radius: number; high: number };
 /** Those of a tile, by their features. What the map or a curator says more of stays as it is. */
@@ -789,6 +808,7 @@ function oldTreesIn(
   old: OldTreesHere,
   tile: TileAddress,
   unitMeters: number,
+  today: readonly TileFeature[] = features,
 ): Map<TileFeatureLike, Old> {
   const trees = features.filter(
     ({ feature: { type, properties: p }, rings }) =>
@@ -804,7 +824,7 @@ function oldTreesIn(
   );
   const giants = giantsAmong(
     trees.map(({ rings }) => rings[0]![0]!),
-    standing(features),
+    standing(today),
     { share: old.share, kinds: old.kinds.map(({ to }) => to) },
     tile,
     unitMeters,
@@ -1053,6 +1073,11 @@ export function buildTileGeometry(
   unpaved?: ReadonlySet<string>,
   /** Which of its trees have grown old and huge (raster/old-trees.ts), if any. */
   old?: OldTreesHere,
+  /**
+   * The tile as it is today, where `layers` are of a year not long ago: its houses say which trees have
+   * room to be old, so that none is large in one year and small in the next.
+   */
+  today?: Record<string, TileLayerLike>,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1109,23 +1134,7 @@ export function buildTileGeometry(
   const selections = new Map<string, ReturnType<typeof parseDetailSelection>>();
 
   // Read before anything is built: how a street is drawn depends on the others and the buildings.
-  const read = new Map(
-    Object.entries(layers)
-      .filter(([name]) => !['seasons', 'utilities'].includes(name) && !skippedLayers.has(name))
-      .map(([name, layer]): [string, TileFeature[]] => {
-        const scale = EXTENT / layer.extent;
-        return [
-          name,
-          Array.from({ length: layer.length }, (_, f) => {
-            const feature = layer.feature(f);
-            const rings = feature
-              .loadGeometry()
-              .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
-            return { feature, rings };
-          }),
-        ];
-      }),
-  );
+  const read = featuresOf(layers);
   if (parking && finest && unitMeters) {
     const all = [...read.values()].flat();
     for (const own of read.values()) own.push(...lotAisles(own, all, unitMeters));
@@ -1151,7 +1160,9 @@ export function buildTileGeometry(
 
   const bamboos = finest && bamboo > 0 && unitMeters;
   const giants =
-    finest && old && unitMeters ? oldTreesIn(features, old, tile, unitMeters) : undefined;
+    finest && old && unitMeters
+      ? oldTreesIn(features, old, tile, unitMeters, today && [...featuresOf(today).values()].flat())
+      : undefined;
   read.set(PLANTED, bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : []);
 
   for (const name of [...Object.keys(layers), PLANTED]) {

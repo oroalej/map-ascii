@@ -549,7 +549,8 @@ function driftsShow({ tiles, bounds, read, streets, species, year, lay }: LookFr
       const [x, y, r, seed] = [records[i]!, records[i + 1]!, records[i + 2]!, records[i + 4]!];
       if (x < from.x || x > to.x || y < from.y || y > to.y) continue;
       const { kind } = treeLook(species, seed, records[i + 5]!);
-      if (driftUnder(season, treeNow(year, kind, seed).leaves) < STREWN) continue;
+      if (driftUnder(season, treeNow(year, kind, seed).leaves, species.kinds[kind]?.fluff) < STREWN)
+        continue;
       const rim = r + DRIFTS.spill / 3 / unit;
       for (const [dx, dy] of SIDES) {
         const beside = tileToLngLat(tile, { x: x + dx * rim, y: y + dy * rim });

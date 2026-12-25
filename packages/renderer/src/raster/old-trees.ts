@@ -16,7 +16,7 @@ export const GIANTS = {
   /** How far it reaches over the houses beside it, and how far its trunk is from them at least. */
   over: 4,
   trunk: 3.5,
-  /** One at most to a square of so many to a tile's side, and none closer to the next than that. */
+  /** One at most to a square of so many to a tile's side, and none closer to the next in its tile than that, m. */
   blocks: 2,
   apart: 110,
   /**

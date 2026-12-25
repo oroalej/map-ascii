@@ -53,6 +53,13 @@ it('happens only in its season, in a hard dry wind, and to trees that have leave
   none(viewOf(grown([0, 0, 14, KAPOK]), 0.9, { year: bare }));
 });
 
+it('waits for the next swell of the wind', () => {
+  const them = new LeafShowers();
+  const lull = viewOf(grove, 0.7, season);
+  expect(played(them, lull, 15).frames.every(({ touches }) => !touches)).toBe(true);
+  expect(played(them, blown, 1, 15).last.touches).toBeTruthy();
+});
+
 it('ends a shower when nobody has looked for a while', () => {
   const them = new LeafShowers();
   expect(played(them, blown, 14).last.touches).toBeTruthy();

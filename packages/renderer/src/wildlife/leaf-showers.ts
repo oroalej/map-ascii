@@ -16,9 +16,10 @@ import { inside, placed } from './plane';
 import type { LngLat, Troop, Wild, WildCue, WildScene } from './scene';
 
 export const SHOWERS = {
-  /** From how much of the season on there are any (`YearNow.sheds`), and from how hard a wind. */
+  /** From how much of the season on there are any (`YearNow.sheds`), and from how hard a wind: the swells
+   * of a steady breeze, or more. */
   season: 0.1,
-  wind: 0.55,
+  wind: 0.82,
   /** Until the next, s, at the height of the season; later in it more. The first comes sooner. */
   every: [32, 62],
   first: [3, 9],
@@ -107,16 +108,15 @@ export class LeafShowers implements Troop {
     if (this.shower && clock > this.shower.ends) this.shower = undefined;
     const cues: WildCue[] = [];
     if (!this.shower) {
-      const blows = this.blows(scene);
-      if (!blows || !trees?.length || !species || !year || !wind) {
+      if (!this.may(scene) || !trees?.length || !species || !year || !wind) {
         this.due = undefined;
         this.others.clear();
         return NOTHING;
       }
-      const dice = sample(++this.serial, Math.floor(clock), TAGS.wait);
+      const dice = sample(this.serial + 1, 0, TAGS.wait);
       this.due ??= clock + between(SHOWERS.first, dice);
-      if (clock < this.due) {
-        this.serial--;
+      // It waits for the next swell of the wind.
+      if (clock < this.due || wind.strength < SHOWERS.wind) {
         const changed = this.others.show(scene);
         return changed ? { changed } : NOTHING;
       }
@@ -147,14 +147,9 @@ export class LeafShowers implements Troop {
     this.others.clear();
   }
 
-  private blows({ year, wind, wet, rain, wide }: WildScene): boolean {
-    return (
-      (year?.sheds ?? 0) >= SHOWERS.season &&
-      (wind?.strength ?? 0) >= SHOWERS.wind &&
-      wet <= SPRAY.wet &&
-      !rain &&
-      wide <= SHOWERS.far
-    );
+  /** Whether the season, the street and the view are right for one. */
+  private may({ year, wet, rain, wide }: WildScene): boolean {
+    return (year?.sheds ?? 0) >= SHOWERS.season && wet <= SPRAY.wet && !rain && wide <= SHOWERS.far;
   }
 
   private begin(scene: WildScene): Shower | undefined {

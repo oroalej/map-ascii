@@ -91,6 +91,8 @@ const lookOf = (look: ReturnType<typeof treeKinds>[number]['look']): number =>
       ? (TREE_LOOKS as readonly string[]).indexOf(look)
       : OLD + (OLD_TREE_LOOKS as readonly string[]).indexOf(look);
 
+/** Whether a city says of which kinds its trees are, and not only what grows on its banks or has grown old. */
+const namesKinds = ({ kinds }: CityTrees) => kinds.some(({ from }) => from < BAMBOO);
 /** How differently one kind's trees go through its year, and from how little left they are bare. */
 const APART = 4;
 export const BARE = 0.45;
@@ -137,6 +139,8 @@ vec4 treeNow(int kind, uint seed) {
   float bloom = turned(u_species[kind].z, own);
   return vec4(bloom, ownShare(u_species[kind].w, own), ownShare(u_dyes[kind].z, 1.0 - own), bloom * abs(u_dyes[kind].w));
 }
+// As the function of that name does: the kinds of the looks come first.
+bool namesKinds() { return u_species[0].y > 0.0 && u_species[0].x < ${float(BAMBOO)}; }
 // Whether its flowers are fluff, which hides nothing.
 bool fluffy(int kind) { return kind >= 0 && u_dyes[kind].w < 0.0; }
 ${dyeGlsl}
@@ -323,7 +327,7 @@ export function treeAt(
       const { look, kind } = treeLook(city, seed, records[i + 5]!);
       there = {
         seed,
-        named: city.kinds.length > 0,
+        named: namesKinds(city),
         kind: city.kinds[kind],
         now: treeNow(year, kind, seed),
         dusty: treeDust(records[i + 5]!),
@@ -337,5 +341,5 @@ export function treeAt(
       };
     }
   }
-  return there ?? { seed: 0, named: city.kinds.length > 0, now: nowOf(year, -1) };
+  return there ?? { seed: 0, named: namesKinds(city), now: nowOf(year, -1) };
 }

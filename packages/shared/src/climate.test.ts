@@ -499,6 +499,8 @@ describe('the year in words', () => {
   it('lists the things that change, for packs that tell of them', () => {
     expect(yearlyThings(undefined)).toEqual([]);
     expect(yearlyThings({ ...base, ...trees() })).toEqual([]);
+    const shower = { ...trees().trees, shower: { months: months(1), source } };
+    expect(yearlyThings({ ...base, trees: shower })).toEqual(['trees']);
     const crops = rice([{ from: '01-01', stage: 'fallow' }]);
     const rivers = { level: months(0), source };
     const grass = { dry: months(0), source };

@@ -195,7 +195,7 @@ void main() {
   vec4 dice = vec4(uvec4(more, more >> 6u, more >> 12u, more >> 18u) & 63u) / 64.0;
   int kind = tree.look, way, form;
   vec4 now = treeNow(tree.kind, tree.seed);
-  bool own = tree.kind >= 0, named = u_species[0].y > 0.0;
+  bool own = tree.kind >= 0, named = namesKinds() || own;
   float high = u_grow == ${Grow.mapped} ? a_tree.w : 0.0;
   // Fewer under some than under others, and few under a palm.
   if (u_shed.x > 0.0) now.w = u_shed.x * u_shed.x * now.y * (kind == ${Is.palm} ? 0.05 : 0.2 + 0.4 * dice.x);
@@ -856,7 +856,7 @@ void main() {
   vec2 at = tree.trunk + tree.radius * (0.8 * u_windDir + 1.4 * (dice.y - 0.5) * side)
     + u_perMeter * (4.5 * gust * life * gone * (2.0 - gone) * u_windDir + sin(age * 3.0 + dice.w * 6.3) * (dice.z - 0.5) * 1.6 * side);
   vec4 now = treeNow(tree.kind, tree.seed);
-  bool kin = tree.kind >= 0, petal = kin ? now.x > dice.z : tree.look == ${Is.flowering} && u_species[0].y <= 0.0;
+  bool kin = tree.kind >= 0, petal = kin ? now.x > dice.z : tree.look == ${Is.flowering} && !namesKinds();
   // A tree without leaves or flowers has none to lose.
   if (!petal && now.y < 0.2) return;
   int tumble = int(age * 5.0 + dice.w * 4.0) & 3;
