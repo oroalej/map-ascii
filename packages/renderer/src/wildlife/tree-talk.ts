@@ -1,7 +1,7 @@
 /**
  * What passers-by think of the trees through the year (SPEC.md §4 "Trees through the year"): somebody
  * beside one in full flower, beside bamboo that has turned yellow, or in the deep shade of an old giant
- * while it is hot shows it in a bubble now and then. Up close, bees are heard in the flowers.
+ * or of another wide crown, like those along a highway, while it is hot shows it in a bubble now and then. Up close, bees are heard in the flowers.
  */
 import { sample } from '../life/random';
 import { BAMBOO, OLD } from '../species';
@@ -23,6 +23,10 @@ export const TREE_TALK = {
   /** From how many flowers on, and how much yellow, 0-1. */
   blooms: 0.45,
   yellow: 0.5,
+  /** How far a crown reaches whose shade is as deep as an old giant's, m. */
+  wide: 5.5,
+  /** How often those are asked for theirs: along a highway they would leave no turn to any other. */
+  common: 0.35,
   /** How high the sun is while its shade is welcome, degrees. */
   high: 35,
   /** Bees: how high the sun has to be, how near one has to look, m to a character, and how often, s. */
@@ -57,7 +61,7 @@ export class TreeTalk implements Troop {
     const { bees } = TREE_TALK;
     const { kinds } = species;
     // Most of the year there is nothing to say, and no tree has to be asked.
-    const shades = sunAltitude > TREE_TALK.high && kinds.some(({ from }) => from >= OLD);
+    const shades = sunAltitude > TREE_TALK.high && kinds.length > 0;
     let [blooms, yellows] = [false, false];
     for (const [i, { flowers, turning }] of year.kinds.entries()) {
       blooms ||= flowers > 0 && !kinds[i]?.fluff;
@@ -70,6 +74,7 @@ export class TreeTalk implements Troop {
     if (talks || hums) {
       const dice = (tag: number) => sample(this.serial, tag, TAG);
       this.serial++;
+      const common = dice(4) < TREE_TALK.common;
       const sightOf = (crown: Crown, now: KindNow): Sight | undefined =>
         now.flowers >= TREE_TALK.blooms && !species.kinds[crown.kind]?.fluff
           ? 'blossom'
@@ -77,7 +82,9 @@ export class TreeTalk implements Troop {
             ? now.turning >= TREE_TALK.yellow
               ? 'strawy'
               : undefined
-            : shades && crown.look >= OLD && now.leaves > 0.6
+            : shades &&
+                (crown.look >= OLD || (common && crown.radius >= TREE_TALK.wide)) &&
+                now.leaves > 0.6
               ? 'shady'
               : undefined;
       const found: { crown: Crown; sight: Sight }[] = [];

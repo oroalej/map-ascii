@@ -242,6 +242,8 @@ it.each([false, true])(
       const old = { share: 0.5, kinds: [{ look: 'grand', to: 1 }] } as const;
       source.setOldTrees(old);
       expect(post).toHaveBeenLastCalledWith({ type: 'old', old });
+      source.setPlanting({ creeks: 0.5 });
+      expect(post).toHaveBeenLastCalledWith({ type: 'planting', planting: { creeks: 0.5 } });
       const sites = new Float64Array([1, 100, 200]);
       workers[0]!.onmessage!({
         data: {

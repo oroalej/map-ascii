@@ -131,6 +131,7 @@ const drawnNow = (
             ]
           : answers.touching,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
+      hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
       brooks: watered(atlas)?.drawBrooks,
       waterLit: watered(atlas)?.lit({ view: v, weather, focused: isFocused(atlas.focus) }),
@@ -224,6 +225,7 @@ const drawOver = (
     rainColor: picture.themeRes.uniforms.rain,
     crowned,
     lined,
+    creeks: !!atlas.options.climate?.trees?.creeks,
     fresh,
     weather,
     moonlight: moonShown(day.moon, day.daylight),

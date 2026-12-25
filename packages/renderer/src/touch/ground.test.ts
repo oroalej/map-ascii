@@ -2,6 +2,8 @@ import { expect, it, vi } from 'vitest';
 import { classId } from '../classes';
 import type { FeatureInfo } from '../raster/geometry';
 import type { ReadRect } from '../readback';
+import type { Meters } from '../life/sky';
+import { woodsStand } from '../life/woods';
 import { readGround, readPatch, type Patch, type TouchedGround } from './ground';
 
 const [WIDTH, HEIGHT] = [40, 60];
@@ -17,11 +19,12 @@ const FEATURES = [HOUSE, PART, CAMPUS];
 
 /** Reads of a ground where `at` says which class and feature each sample has: of a click by default. */
 function read(
-  at: (x: number, y: number) => readonly [string, number],
+  at: (x: number, y: number) => readonly [cls: string, index: number, told?: number],
   cell: readonly [number, number] = [10, 10],
   dropped = -1,
   reading: typeof readGround = readGround,
   flooded = 0,
+  meters: Meters = [0, 0],
 ) {
   const rects: ReadRect[] = [];
   const answers: (() => void)[] = [];
@@ -33,8 +36,12 @@ function read(
         answers.push(() => {
           const texels = new Uint8Array(rect.width * rect.height * 4);
           for (let i = 0; i < texels.length / 4; i++) {
-            const [cls, index] = at(rect.x + (i % rect.width), rect.y + Math.floor(i / rect.width));
+            const [cls, index, told = 0] = at(
+              rect.x + (i % rect.width),
+              rect.y + Math.floor(i / rect.width),
+            );
             texels[i * 4] = attachment === 100 ? classId(cls) : index;
+            if (attachment === 100) texels[i * 4 + 1] = told;
           }
           if (attachment !== dropped) data(texels);
           retired?.();
@@ -48,6 +55,7 @@ function read(
       cellMeters: [1, 1.5],
       attachments: [100, 102],
       featureAt: (index) => FEATURES[index - 1] ?? null,
+      meters,
       flooded,
     },
     done,
@@ -133,4 +141,14 @@ it('reads as much round a place as is asked, whether or not anything there answe
   ]);
   expect(patch!.classAt(7, 0)).toBeUndefined();
   for (const { width, height } of rects) expect([width, height]).toEqual([25, 13]);
+});
+
+it('takes the clearing of a wood for grass, but not the band along a creek', () => {
+  const places = Array.from({ length: 4000 }, (_, i): Meters => [(i % 80) * 6, Math.floor(i / 80) * 6]); // prettier-ignore
+  const [clearing, thick] = [0, 1].map((stands) => places.find((at) => woodsStand(at) === stands)!);
+  const kind = (meters: Meters, told = 0) =>
+    read(() => ['trees', 0, told], [10, 10], -1, readGround, 0, meters).ground?.kind;
+  expect(kind(clearing!)).toBe('grass');
+  expect(kind(thick!)).toBe('crown');
+  expect(kind(clearing!, 255)).toBe('crown');
 });

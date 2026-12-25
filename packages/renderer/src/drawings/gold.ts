@@ -7,6 +7,7 @@
 import { characterMeters, ramp } from '../characters';
 import { classId, roofClasses } from '../classes';
 import { setChangedUniforms } from '../gpu';
+import { fogHueUniforms } from '../life/fog-hues';
 import { SKY } from '../life/sky';
 import { optionalProgram } from '../optional-programs';
 import { sunVector } from '../passes';
@@ -104,6 +105,7 @@ export const drawGold: Drawing = (gl, programs, targets, frame) => {
     {
       ...drawingUniforms(targets, frame),
       ...tiltUniforms(targets, frame),
+      ...fogHueUniforms(frame),
       u_picks: frame.picks,
       u_baseClass: under.classTex,
       u_baseAttr: under.attrTex,

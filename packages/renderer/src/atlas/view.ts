@@ -1,4 +1,5 @@
 import type { CameraState } from '@atlas/shared';
+import { skyMeters } from '../life/sky';
 import { asciiBox } from '../ascii';
 import { viewportFor } from '../camera';
 import { cellStep, detailZoom, stepCell } from '../density';
@@ -63,7 +64,7 @@ export const onScreen = (atlas: AtlasState, at: readonly [number, number], high?
   const { view } = atlas;
   const shown = view.drawnCamera ?? atlas.camera,
     size = view.drawnCamera ? view.drawnSize : cssSize(atlas);
-  const foot = viewportFor(shown, size).project([...at]) as [number, number];
+  const foot = viewportFor(shown, size).project(at);
   return seenAt(tiltOf(atlas.tilt, { camera: shown, dpr: 1, ...size }), foot, high);
 };
 
@@ -78,7 +79,7 @@ export const viewBounds = (atlas: AtlasState): LngLatBounds => {
     const [[west, south], [east, north]] = viewportFor(atlas.camera, {
       width,
       height,
-    }).getBounds() as [[number, number], [number, number]];
+    }).getBounds();
     view.bounds = { camera: atlas.camera, width, height, at: [west, south, east, north] };
   }
   return view.bounds.at;
@@ -99,7 +100,7 @@ export const groundAt = (atlas: AtlasState, point: readonly [number, number]) =>
   viewportFor(
     atlas.view.drawnCamera ?? atlas.camera,
     atlas.view.drawnCamera ? atlas.view.drawnSize : cssSize(atlas),
-  ).unproject([...point]) as [number, number];
+  ).unproject(point);
 
 /** The picture round a place, to be read back from these cells (touch/ground.ts). */
 export const groundFrame = (
@@ -114,6 +115,7 @@ export const groundFrame = (
     cellMeters: [cellDev(atlas).w * perPx, cellDev(atlas).h * perPx],
     attachments: [atlas.gl.COLOR_ATTACHMENT0, atlas.gl.COLOR_ATTACHMENT2],
     featureAt: (index) => atlas.source.feature(index) ?? null,
+    meters: skyMeters(atlas.sky, at),
     flooded: flooding(atlas) ? atlas.storm.waters!.depth(...at) : 0,
   };
 };

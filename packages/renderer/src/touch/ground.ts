@@ -4,6 +4,8 @@ import { classId, PAINT_MASK, renderClasses, roofClasses, type RenderClass } fro
 import { SUB } from '../glyphs/select';
 import type { CellTargets } from '../gpu';
 import { FLOOD, WADE } from '../life/flood';
+import type { Meters } from '../life/sky';
+import { woodsStand } from '../life/woods';
 import { featureIndex, unpackId } from '../raster/tile-space';
 import type { Readback } from '../readback';
 
@@ -22,6 +24,10 @@ const kindOf = new Map<number, GroundKind>(
     KINDS[kind].map((cls) => [classId(cls), kind] as const),
   ),
 );
+
+const WOODS = classId('trees');
+/** So few of a wood's trees stand in what is one of its clearings. */
+const CLEARED = 0.15;
 
 /** What lies as low as a street does; everything else is a kerb higher. */
 const STREETS: readonly (RenderClass | undefined)[] = ['road_major', 'road_mid', 'road_minor'];
@@ -66,6 +72,8 @@ export type GroundFrame = {
   /** Of the class and the feature index attachments. */
   attachments: readonly [number, number];
   featureAt: (index: number) => FeatureInfo | null;
+  /** Where the click is on the ground, m, as the woods lie by it (life/woods.ts). */
+  meters: Meters;
   /** How deep the flood stands on a street there, m. */
   flooded?: number;
 };
@@ -77,7 +85,7 @@ export type GroundFrame = {
 export function readPatch(
   reads: Pick<Readback, 'request'>,
   at: readonly [number, number],
-  { targets: { sub }, cell, cellMeters, attachments, featureAt: featureOf }: GroundFrame,
+  { targets: { sub }, cell, cellMeters, attachments, featureAt: featureOf, meters }: GroundFrame,
   reachM: readonly [number, number],
   done: (patch: Patch | undefined) => void,
   most = SAMPLES,
@@ -117,7 +125,11 @@ export function readPatch(
     };
     done({
       kindAt(east, south) {
-        const kind = kindOf.get(classes[texelAt(east, south)] ?? 0);
+        const texel = texelAt(east, south);
+        const kind = kindOf.get(classes[texel] ?? 0);
+        // No crown is over a wood's clearing; the bands along the creeks have none (shaders/cell.ts).
+        if (classes[texel] === WOODS && !classes[texel + 1])
+          return woodsStand([meters[0] + east, meters[1] + south]) < CLEARED ? 'grass' : kind;
         // Without a height it is a campus or a churchyard, which is ground.
         return kind === 'building' && !featureAt(east, south)?.height ? undefined : kind;
       },
