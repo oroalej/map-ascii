@@ -184,6 +184,7 @@ export function updateLane(
     (m.guardWait ?? 0) > 0 ||
     life.scenes.merging(m) ||
     life.emergencyOffsets.has(m) ||
+    life.zipper.holds(m) ||
     roadSourceBlocked(life, index)
   ) {
     settleLane(life, m);

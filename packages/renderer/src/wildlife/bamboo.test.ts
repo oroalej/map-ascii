@@ -95,6 +95,17 @@ it('floats those that land on the water away with the river, until they are gone
   expect(last.some(({ id }) => landed.some((one) => one.id === id))).toBe(false);
 });
 
+it('lays a leaf where its last swing has taken it', () => {
+  const { touches } = play(sceneIn(1), 1);
+  const was = new Map(touches.map(({ id, at }) => [id, metersTo(at)]));
+  for (let clock = 1.02; clock < 6; clock += 0.02)
+    for (const { id, at } of them.update({ ...sceneIn(0), clock }).touches ?? []) {
+      const [now, before] = [metersTo(at), was.get(id)];
+      if (before) expect(Math.hypot(now[0] - before[0], now[1] - before[1])).toBeLessThan(0.4);
+      was.set(id, now);
+    }
+});
+
 it('turns a leaf over as it falls, and opens a ring where it lands', () => {
   const [leaf] = play(sceneIn(1), 1).touches;
   const looks = new Set<string>();

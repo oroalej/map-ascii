@@ -387,8 +387,8 @@ function makeTheme(background: number, c: Palette): Theme {
       marker_landmark: { kind: 'single', glyphs: ['◆'], color: c.landmark },
       marker_heritage: { kind: 'single', glyphs: ['◆'], color: c.landmark },
       monument: { kind: 'single', glyphs: ['▲'], color: c.monument },
-      // Variant 0 is an unknown kind; then palm, needleleaved, broadleaved, bamboo (classes.ts TREE_KINDS).
-      tree: { kind: 'variant', glyphs: ['♣', 'Ψ', '↑', '♣', 'Ψ'], color: c.tree },
+      // Variant 0 is an unknown kind; then palm, needleleaved, broadleaved, bamboo and the old giants (classes.ts TREE_KINDS).
+      tree: { kind: 'variant', glyphs: ['♣', 'Ψ', '↑', '♣', 'Ψ', '♣', '♣', '♣'], color: c.tree },
       barrier: { kind: 'road', glyphs: barrierLine, color: c.barrier },
       entrance: { kind: 'single', glyphs: ['▪'], color: c.monument },
       // Variant 0 is unknown furniture; then bench, fountain, flagpole (classes.ts variantCode).

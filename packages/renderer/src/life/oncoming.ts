@@ -53,6 +53,8 @@ type Driver = {
   /** It isn't on the line yet, and whether it can still wait elsewhere. */
   outside: boolean;
   committed: boolean;
+  /** It has driven out of a junction, but its tail is still in there. */
+  leaving: boolean;
   /** It stands at a junction, or is about to, for want of room beyond it. */
   knocks: boolean;
   /** It stays where it is for a while and wants nothing. */
@@ -85,6 +87,8 @@ type Retreat = {
   /** The way back is ours, and nobody else's idea. */
   backs: boolean;
 };
+/** Two who wait for each other: since when, and whether it is this one that gives in. */
+type Lock = { since: number; step: number; gives: boolean };
 type Knock = { m: Mover; at: number; aside: number; enters?: Swept };
 
 /** One line's traffic both ways, for a step. */
@@ -133,6 +137,10 @@ export class Oncoming {
   private readonly retreats = new Map<Mover, Retreat>();
   /** Who keeps someone out of the street it wants into, as they stand where it comes round. */
   private readonly keptOut = new Map<Mover, { by: Set<Mover>; step: number }>();
+  /** Who stands and lets someone come out of the stretch ahead first. */
+  private readonly awaits = new Map<Mover, Set<Mover>>();
+  /** Those who wait for one who waits for them, and who of the two gives in. */
+  private readonly locked = new Map<Mover, Map<Mover, Lock>>();
   /** Those at a junction who want into a line that is taken, by the line and direction. */
   private readonly knocks = new Map<number, Knock[]>();
   private readonly streets = new Map<number, Street>();
@@ -158,6 +166,7 @@ export class Oncoming {
     this.limits.clear();
     this.rooms.clear();
     this.streets.clear();
+    this.awaits.clear();
     this.gather();
     for (const list of this.knocks.values()) list.length = 0;
     for (const street of this.streets.values()) this.arbitrate(street);
@@ -177,6 +186,79 @@ export class Oncoming {
     }
     for (const [m, { step: last }] of this.stuck) if (last !== step) this.stuck.delete(m);
     for (const [m, { step: last }] of this.keptOut) if (last < step - 1) this.keptOut.delete(m);
+    this.unlock();
+  }
+
+  /**
+   * Two may wait at either end of a corner where they don't fit past each other, each for the street
+   * or the junction that the other stands in, and neither can back out of it. After a while one of
+   * them turns back, or the other where that one has no room to.
+   */
+  private unlock() {
+    const { step, life } = this;
+    const waitsFor = (m: Mover, other: Mover) =>
+      !!this.keptOut.get(m)?.by.has(other) ||
+      !!this.awaits.get(m)?.has(other) ||
+      !!life.junctionTable?.waitsFor(m, other);
+    for (const [m, { by }] of this.keptOut)
+      for (const other of by) {
+        if (!waitsFor(other, m)) continue;
+        const gives = this.givesIn(m, other);
+        for (const [one, two] of [
+          [m, other],
+          [other, m],
+        ] as const) {
+          let locks = this.locked.get(one);
+          if (!locks) this.locked.set(one, (locks = new Map<Mover, Lock>()));
+          const since = locks.get(two)?.since ?? life.time;
+          locks.set(two, { since, step, gives: gives === (one === m) });
+        }
+      }
+    for (const [m, locks] of this.locked) {
+      for (const [other, { step: last }] of locks) if (last < step) locks.delete(other);
+      if (!locks.size) this.locked.delete(m);
+      // Nobody turns round in a junction: it backs out of there first.
+      else if (this.gaveUp(m) && this.inJunction(m)) life.askBack(m);
+    }
+  }
+  private inJunction(m: Mover): boolean {
+    return [...(this.life.junctionTable?.holds(m) ?? [])].some((hold) => hold.inside);
+  }
+  /** Of two, whoever has room to, is not in the junction yet, is shorter, or came later. */
+  private givesIn(m: Mover, other: Mover): boolean {
+    if (isUrgent(m) || m.service) return false;
+    if (isUrgent(other) || other.service) return true;
+    const cornered = (one: Mover) =>
+      this.life.time - (this.failed.get(one) ?? -Infinity) < MEET.retry;
+    return (
+      (Number(cornered(m)) - Number(cornered(other)) ||
+        Number(this.inJunction(m)) - Number(this.inJunction(other)) ||
+        VEHICLES[m.vehicle!].length - VEHICLES[other.vehicle!].length ||
+        m.rank - other.rank) < 0
+    );
+  }
+  /** Whether one has waited long enough for somebody who waits for it too. */
+  private gaveUp(m: Mover): boolean {
+    return !m.maneuver && !m.service && !isUrgent(m) && !!this.givesUpFor(m);
+  }
+  private givesUpFor(m: Mover): Mover | undefined {
+    const locks = this.locked.get(m);
+    if (locks)
+      for (const [other, { since, gives }] of locks)
+        if (this.life.time - since >= MEET.locked * (gives ? 1 : 2)) return other;
+    return undefined;
+  }
+  /** Whether one turns back just now, as soon as there is room. */
+  turnsBack(m: Mover): boolean {
+    return this.gaveUp(m) && !this.inJunction(m);
+  }
+  /** It has: whoever wanted to come through may thank it. */
+  turned(m: Mover): void {
+    const other = this.givesUpFor(m);
+    if (!other) return;
+    this.locked.delete(m);
+    this.keptOut.delete(m);
+    this.life.overtakes.turn(other, m);
   }
 
   /** Has a vehicle slow down and stop where it gives way. Returns whether it stands held there. */
@@ -196,6 +278,11 @@ export class Oncoming {
     return (this.limits.get(m) ?? Infinity) <= MEET.held;
   }
 
+  /** Whether it stops for someone before a place so far ahead, m: it can't use a junction there. */
+  holdsBefore(m: Mover, ahead: number): boolean {
+    return (this.limits.get(m) ?? Infinity) < ahead;
+  }
+
   /** Road ahead of a vehicle until it has to give way or take a turn, m. */
   room(m: Mover): number {
     return this.rooms.get(m) ?? Infinity;
@@ -204,9 +291,9 @@ export class Oncoming {
   /**
    * Whether `m` must wait short of a junction: whoever comes against it beyond the exit doesn't fit
    * past it there, and there is no room to wait before that. It is among those who want to go, so it
-   * gets its turn too.
+   * gets its turn too, also when it is `held` at an earlier junction, as it can't wait in between.
    */
-  entryBlocked(m: Mover, movement: Movement): boolean {
+  entryBlocked(m: Mover, movement: Movement, held = false): boolean {
     const { exit, junction, ahead } = movement;
     const street = this.streets.get(exit.line);
     if (!street || !m.vehicle) return false;
@@ -236,6 +323,7 @@ export class Oncoming {
       pending: 0,
       outside: true,
       committed: false,
+      leaving: false,
       knocks: false,
       stands: false,
       passes: false,
@@ -253,7 +341,7 @@ export class Oncoming {
     if (by.size) this.keptOut.set(m, { by, step: this.step });
     if (!taken || (this.free.get(m) ?? 0) > this.life.time) return false;
     const allowed = this.rights.get(exit.line, m)?.side === side;
-    if (ahead / pm > this.notice(m, Math.max(0, (m.v ?? m.speed) / pm))) return !allowed;
+    if (!held && ahead / pm > this.notice(m, Math.max(0, (m.v ?? m.speed) / pm))) return !allowed;
     const at = Math.hypot((exit.x ?? junction.x) - m.x, (exit.y ?? junction.y) - m.y) / pm;
     const key = exit.line * 2 + (exit.out === 1 ? 1 : 0);
     const list = this.knocks.get(key) ?? [];
@@ -330,6 +418,7 @@ export class Oncoming {
         pending: 0,
         outside,
         committed,
+        leaving: false,
         knocks: false,
         passes: false,
         stands: m === life.inspected || emergencyParked(m) || life.scenes.held(m),
@@ -347,6 +436,7 @@ export class Oncoming {
             own = m.dir === 1 ? at : life.lineLength(m.line) / pm - at,
             next = exitOf(m);
           this.setAside(driver, life.offsets[i]!, m, at);
+          for (const { inside } of life.junctionTable?.holds(m) ?? []) driver.leaving ||= inside;
           if (next !== undefined && next >= 0 && life.lineLength(m.line) / pm - own < MEET.look)
             driver.leaves = life.turnSweep(m, m.line * 2 + (m.dir === 1 ? 1 : 0), next)?.in;
           if (m.came !== undefined && m.came >= 0 && own < MEET.queue)
@@ -369,7 +459,14 @@ export class Oncoming {
         if (left > MEET.look / 2 || !this.shared(code >> 1)) continue;
         const vertex = life.geo.starts[m.line + (m.dir === 1 ? 1 : 0)]! - (m.dir === 1 ? 1 : 0),
           entry = life.directedExit(code, vertex);
-        const driver = add(code >> 1, entry.dir, m, entry.along / pm - entry.dir * left, true);
+        // One that is in the junction already, as it drove in from another tile, can't wait either.
+        const x = life.geo.coords[vertex * 2]!,
+          y = life.geo.coords[vertex * 2 + 1]!,
+          committed = [...(life.junctionTable?.holds(m) ?? [])].some(
+            ({ inside, movement: { junction } }) =>
+              inside && Math.hypot(junction.x - x, junction.y - y) <= junction.radius,
+          );
+        const driver = add(code >> 1, entry.dir, m, entry.along / pm - entry.dir * left, true, committed); // prettier-ignore
         driver.enters = life.turnSweep(m, m.line * 2 + (m.dir === 1 ? 1 : 0), code)?.out;
       }
     const total = (line: number) => life.lineLength(line) / pm;
@@ -635,7 +732,7 @@ export class Oncoming {
         continue;
       }
       if (!full && waited >= MEET.patience) claims.push({ ...block, side: d.side });
-      if (taken && d.knocks && waited >= MEET.patience)
+      if (taken && (d.knocks || d.committed || d.leaving) && waited >= MEET.patience)
         this.letOut(
           street,
           sides,
@@ -656,8 +753,11 @@ export class Oncoming {
       const right = this.rights.get(street.line, d.m);
       for (const s of list) {
         if (this.inside(d, s) || (right && overlap(right, s))) continue;
-        const wait = this.waitBefore(street.line, d, s);
-        const theirs = this.rights.get(street.line, (s.a === d ? s.b : s.a).m);
+        const wait = this.waitBefore(street.line, d, s),
+          other = s.a === d ? s.b : s.a;
+        const theirs = this.rights.get(street.line, other.m);
+        if (wait <= MEET.held && d.v < MEET.standing)
+          (this.awaits.get(d.m) ?? this.awaits.set(d.m, new Set()).get(d.m)!).add(other.m);
         if (theirs && d.v < MEET.standing) theirs.waited = d.m;
         this.stop(d, wait > -MEET.past ? wait : this.before(d, s) - MEET.clear);
       }
@@ -905,6 +1005,8 @@ export class Oncoming {
     const retreat = { line, side, since, step: this.step, backs: same && known.backs };
     this.retreats.set(m, retreat);
     this.rights.forget(m);
+    // Whoever makes way has not waited yet, or it would want the other out as soon as it has.
+    this.waits.forget(m);
     if (d.v > MEET.standing) {
       this.stop(d, 0);
       return;

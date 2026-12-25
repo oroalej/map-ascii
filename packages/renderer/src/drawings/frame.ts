@@ -9,6 +9,7 @@ import type { Grid, GridPlacement, View } from '../grid';
 import type { StreetFixture } from '../life/fixtures';
 import type { SignalOffsets } from '../life/signals';
 import type { VisibleAgent } from '../life/simulate';
+import type { LitScreen } from '../life/streaks';
 import { gustUniforms } from '../life/gusts';
 import { moonShown } from '../life/moon';
 import type { MoonCast } from '../life/moon';
@@ -98,6 +99,8 @@ export type DrawingFrame = PickGrid & {
   blackout?: boolean | undefined;
   /** The house on fire and how far and brightly it shines by night, if one does (fire/light.ts). */
   fire?: FireLight | undefined;
+  /** The LED screens as they are now (screens/). */
+  screens?: readonly LitScreen[] | undefined;
   /** Whether a place is without power just now, for lights that only a drawing knows of. */
   unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;

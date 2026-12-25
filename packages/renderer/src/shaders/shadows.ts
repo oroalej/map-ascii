@@ -126,7 +126,7 @@ void main() {
     bool palm = look == 4;
     // The barer it is, the more of the sun comes through.
     vec4 now = treeNow(is.y, seed);
-    float leaves = max(now.y, now.x);
+    float leaves = fluffy(is.y) ? now.y : max(now.y, now.x);
     float ratio = min(u_fall.z, u_reach / high);
     float mid = high * (palm ? ${float(CAST.palm[0])} : ${float(CAST.crown[0])}) * ratio;
     // A round crown's shadow is as much longer as the sun is low; a palm's fronds lie flat.

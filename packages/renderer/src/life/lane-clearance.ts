@@ -6,7 +6,15 @@ export type LaneTerrain = {
   near(x0: number, y0: number, x1: number, y1: number): boolean;
   /** Whether the body touches an obstacle. */
   hits(body: Body): boolean;
+  /**
+   * Which one it takes the place of, and the boxes, tile metres, outside which nothing is different:
+   * lanes that keep off those stay as they are. Read once (`TileLife.setLaneTerrain`).
+   */
+  since?: { terrain: LaneTerrain; boxes: readonly Box[] } | undefined;
 };
+
+/** x0, y0, x1, y1. */
+export type Box = readonly [number, number, number, number];
 
 /** How a lane bends around fixed obstacles: sample spacing, steepest bend, and clearances. */
 export const LANE_BEND = {
@@ -215,15 +223,23 @@ export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | u
     }
     return 0;
   };
+  // Each sample is asked for again and again: its segment, and whether anything is near it.
+  const pieces = new Int32Array(samples).fill(-1),
+    nears = new Uint8Array(samples);
+  /** How far along sample `i` is, if anything is near it; `at` goes by its segment from then on. */
   const near = (i: number) => {
     const s = Math.min(i * LANE_BEND.sampleM, total - 1e-6);
-    segment = 0;
-    while (segment < segments.length - 1 && s >= segments[segment + 1]!.start) segment++;
-    const g = segments[segment]!;
-    const px = g.x + g.hx * (s - g.start),
-      py = g.y + g.hy * (s - g.start);
-    const r = Math.max(Math.abs(lo), Math.abs(hi)) + width / 2 + length / 2;
-    return terrain.near(px - r, py - r, px + r, py + r) ? s : undefined;
+    if (pieces[i]! < 0) {
+      segment = 0;
+      while (segment < segments.length - 1 && s >= segments[segment + 1]!.start) segment++;
+      pieces[i] = segment;
+      const g = segments[segment]!;
+      const px = g.x + g.hx * (s - g.start),
+        py = g.y + g.hy * (s - g.start);
+      nears[i] = terrain.near(px - reach, py - reach, px + reach, py + reach) ? 1 : 0;
+    }
+    segment = pieces[i]!;
+    return nears[i] ? s : undefined;
   };
   /** The shift nearest `from` (and beyond it, away from the lane) that clears sample `i`. */
   const search = (i: number, s: number, from: number, yaw: number) => {

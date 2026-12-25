@@ -10,6 +10,7 @@ import {
   LANE,
   TRAIN,
   usableLines,
+  WAY_ROUND,
 } from '../config';
 import type { LifeLine } from '../geometry';
 import { laneIndex } from '../lane-choice';
@@ -32,6 +33,7 @@ import { lastVertex, segment } from './lines';
 import { pointerExit } from './pets';
 import { roundCorner } from './recovery';
 import type { TileLife } from './tile-life';
+import { leading } from './way-round';
 
 /** Room before a one-way endpoint with no legal continuation, including the front bumper. */
 export function oneWayEndRoom(life: TileLife, m: Mover, junctions = true): number | undefined {
@@ -213,27 +215,39 @@ export function advance(
   return moved;
 }
 
-/** The exits a vehicle chooses from: a light one shuns deep water, and many a street that is blocked. */
+/**
+ * The exits a vehicle chooses from: a long one leaves dead ends alone, a light one deep water, and
+ * many a one a street that is blocked.
+ */
 function openExits(
   life: TileLife,
   m: Mover,
   vertex: number,
   options: readonly number[] = life.exitOptions(m, vertex),
 ): readonly number[] {
-  const dry = life.wading?.open(m, options, vertex) ?? options;
+  const through =
+    options.length > 1 ? options.filter((code) => !life.deadEnds.traps(m.vehicle!, code)) : options;
+  const some = life.secondThoughts.open(m, through.length ? through : options);
+  const dry = life.wading?.open(m, some, vertex) ?? some;
   return life.detours?.open(m, dry) ?? dry;
 }
 
 /** A street that has filled up since a light vehicle chose it, with water or with a queue, is no longer its choice. */
 export function replan(life: TileLife, m: Mover) {
   const exit = m.routing?.plan?.exit ?? m.next;
-  if (exit === undefined || exit < 0 || m.junctionRoute || onCall(m)) return;
+  if (exit === undefined || exit < 0 || m.junctionRoute?.key || onCall(m)) return;
   const vertex = m.dir === 1 ? lastVertex(life, m.line) : life.first(m.line);
   if (life.junctionTable?.granted(m)) return;
   const options = life.exitOptions(m, vertex);
   if (!life.wading?.shut(m, exit, vertex) && !life.detours?.shut(m, exit, options)) return;
   if (openExits(life, m, vertex, options).includes(exit)) return;
+  forgetWay(life, m);
+}
+
+/** Has a vehicle choose anew where it goes at the end of its street. */
+export function forgetWay(life: TileLife, m: Mover) {
   m.next = undefined;
+  m.junctionRoute = undefined;
   if (m.routing?.plan)
     m.routing = { ...m.routing, plan: undefined, signal: undefined, indicating: false };
 }
@@ -288,7 +302,11 @@ function vehicleExitDraw(life: TileLife, m: Mover, vertex: number): number {
   return hashString(`${life.routingSeed}/${m.rank}/${m.line}/${m.dir}`) / 0x1_0000_0000;
 }
 
-function hasExit(life: TileLife, m: Mover, vertex: number): boolean {
+export function hasExit(
+  life: TileLife,
+  m: Pick<Mover, 'kind' | 'line' | 'dir'>,
+  vertex: number,
+): boolean {
   const arrived = m.line * 2 + (m.dir === 1 ? 1 : 0);
   if (m.kind === 'vehicle') {
     for (const arm of life.roadVertices.get(life.endKey(vertex)) ?? [])
@@ -363,13 +381,12 @@ export function plannedExit(
     open = openExits(life, m, vertex, options);
   const arrived = m.line * 2 + (m.dir === 1 ? 1 : 0);
   const back = life.endHeading(arrived, vertex);
-  let exit = routed
-    ? routed.option
-    : called !== undefined && options.includes(called)
-      ? called
-      : open[Math.floor((pick / 0x1_0000_0000) * open.length)]!;
+  const reserved = m.junctionRoute?.exits[0],
+    committed = reserved !== undefined && options.includes(reserved);
   const { count, width } = life.directionalLanes(m.line);
-  if (count > 1 && open.length > 1 && !intended && exit !== called && !routed) {
+  const choose = (from: readonly number[]) => {
+    const exit = from[Math.floor((pick / 0x1_0000_0000) * from.length)]!;
+    if (count < 2 || from.length < 2 || intended) return exit;
     const lane = laneIndex(m.chosenLane ?? m.lane, count);
     const crosses = (code: number) => {
       const side = turnSide([-back[0], -back[1]], life.endHeading(code, vertex));
@@ -379,9 +396,17 @@ export function plannedExit(
     // can.
     const left = (m.dir * (life.along[vertex]! - life.along[m.from]!) - m.d) / life.perMeter;
     const limits = steerLimits(m.vehicle, m.speed / life.perMeter);
-    if (left - LANE.clear < crosses(exit) * steerLength(width, 0, limits))
-      exit = open.reduce((best, code) => (crosses(code) < crosses(best) ? code : best), exit);
-  }
+    return left - LANE.clear < crosses(exit) * steerLength(width, 0, limits)
+      ? from.reduce((best, code) => (crosses(code) < crosses(best) ? code : best), exit)
+      : exit;
+  };
+  const exit = committed
+    ? reserved
+    : routed
+      ? routed.option
+      : called !== undefined && options.includes(called)
+        ? called
+        : leading(life, m, open, choose);
   const outward = [arrived, ...options].map((code) => life.endHeading(code, vertex));
   const arms = new Set(
     outward
@@ -429,11 +454,11 @@ export function prepareTurn(
     if (remaining <= reach && m.next === undefined) {
       const options = openExits(life, m, vertex);
       const key = m.line * 2 + (m.dir === 1 ? 1 : 0);
-      m.next =
-        enteredExits?.get(key) ??
-        (options.length
-          ? options[Math.floor(vehicleExitDraw(life, m, vertex) * options.length)]!
-          : -1);
+      const drawn = () => {
+        const share = vehicleExitDraw(life, m, vertex);
+        return leading(life, m, options, (from) => from[Math.floor(share * from.length)]!);
+      };
+      m.next = enteredExits?.get(key) ?? (options.length ? drawn() : -1);
       enteredExits?.set(key, m.next);
     }
     return;
@@ -446,14 +471,19 @@ export function prepareTurn(
   if (plan && (plan.line !== m.line || plan.dir !== m.dir))
     m.routing = { ...m.routing, plan: undefined, signal: undefined, indicating: false };
   const lead = Math.max(TURN_SIGNAL.leadMeters * life.perMeter, TURN_SIGNAL.leadSeconds * m.speed);
-  if (remaining <= Math.max(reach, lead) && !m.routing.plan)
+  if (
+    !m.routing.plan &&
+    remaining <= Math.max(reach, lead) &&
+    // Whoever is not at the corner yet waits until the ones before it have tried theirs.
+    (life.roundsLeft > 0 || index === undefined || remaining <= WAY_ROUND.before * life.perMeter)
+  )
     m.routing = { ...m.routing, plan: plannedExit(life, m, vertex, life.exitOptions(m, vertex)) };
   if (remaining <= lead && !m.routing.indicating) m.routing = { ...m.routing, indicating: true };
 }
 
 /** `TileLife.prepareSignalRoute`. */
 export function prepareSignalRoute(life: TileLife, m: Mover) {
-  if (!life.junctionIndex.hasLinked || m.kind !== 'vehicle' || m.junctionRoute) return;
+  if (!life.junctionIndex.hasLinked || m.kind !== 'vehicle' || m.junctionRoute?.key) return;
   const movement = life.junctionIndex.movement(m, JUNCTION.linkedLookaheadM * life.perMeter);
   if (!movement?.junction.linked || movement.ahead < 0) return;
   const end = m.dir === 1 ? lastVertex(life, m.line) : life.first(m.line);
@@ -561,7 +591,10 @@ export function turn(life: TileLife, m: Mover) {
     }
     return;
   }
-  const open = m.kind === 'vehicle' ? openExits(life, m, vertex, options) : options;
+  const drawn = () => {
+    const open = openExits(life, m, vertex, options);
+    return open[Math.floor(vehicleExitDraw(life, m, vertex) * open.length)]!;
+  };
   const code =
     committedExit(
       life,
@@ -574,7 +607,7 @@ export function turn(life: TileLife, m: Mover) {
     (m.train
       ? straightest(life, m, options)
       : m.vehicle
-        ? open[Math.floor(vehicleExitDraw(life, m, vertex) * open.length)]!
+        ? drawn()
         : walkerExit(
             life,
             m,

@@ -1,7 +1,7 @@
 /** Tile selection, the tile cache, and the client side of the tile worker. */
 import type { BBox, CameraState, CityHistory, Quarters } from '@atlas/shared';
 import { project, TILE_SIZE, type Size } from './camera';
-import type { FeatureInfo, TileGeometry } from './raster/geometry';
+import type { FeatureInfo, OldTreesHere, TileGeometry } from './raster/geometry';
 import type { ResidentialSites } from './fireworks-sites';
 
 /** `era`: the tile as it was in that year of the city's timeline (history/era.ts), else as it is. */
@@ -35,6 +35,8 @@ export type WorkerRequest =
   | { type: 'unpaved'; ways: string }
   /** The share of its rivers' banks that has bamboo (raster/bank-trees.ts), before that as well. */
   | { type: 'bamboo'; share: number }
+  /** Which of its trees are old giants (raster/old-trees.ts), before that as well. */
+  | { type: 'old'; old: OldTreesHere }
   /** Where `<city>.quarters.json` is, before any tile is asked for. */
   | { type: 'quarters'; url: string }
   /** The city's past, before any tile of another year is asked for. */
@@ -390,6 +392,10 @@ export class TileSource {
     this.post({ type: 'unpaved', ways });
   }
 
+  /** Has them let some of the city's trees have grown old. */
+  setOldTrees(old: OldTreesHere) {
+    this.post({ type: 'old', old });
+  }
   /** Has them bring the bamboo along so much of the rivers' banks. */
   setBamboo(share: number) {
     this.post({ type: 'bamboo', share });

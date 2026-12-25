@@ -10,6 +10,7 @@ import { between, type Mover, onDuty } from '../tile/actors';
 import { arrive } from '../tile/population';
 import { newcomer } from '../tile/spawn';
 import type { TileLife } from '../tile/tile-life';
+import { trapped } from '../tile/way-round';
 import { runningTrains, secondsToView } from '../train-motion';
 import { releaseEmergency } from './emergencies';
 import type { LifeWorld } from './life-world';
@@ -105,6 +106,7 @@ export function newcomerWorld(
         !m ||
         !inTile(m) ||
         !world.owns(life, m) ||
+        trapped(life, m) ||
         !life.junctionIndex.canSpawnVehicle(m) ||
         life.narrows?.inside(m) ||
         !outsideView(life, life.groundBodies(m), { bounds, spawnMarginM: 0 }, RIM.near) ||

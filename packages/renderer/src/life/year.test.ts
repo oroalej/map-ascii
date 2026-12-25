@@ -68,6 +68,16 @@ describe('the year of what grows', () => {
     expect(sameYear(april, betweenYears(april, april, 0.5))).toBe(true);
     expect(sameYear(EVERGREEN, may)).toBe(false);
   });
+  it('has the season of its leaf showers, in a city that has one', () => {
+    const shower = { months: months({ 12: 1 }), source: 'Synthetic' };
+    const with_ = { ...climate, trees: { ...climate.trees!, shower } };
+    const [december, june] = [349, 165].map((day) => yearAt(with_, 2026, day));
+    expect(december!.sheds).toBeCloseTo(1, 1);
+    expect(june!.sheds).toBe(0);
+    expect(yearAt(climate, 2026, 349).sheds).toBeUndefined();
+    expect(betweenYears(june!, december!, 0.5).sheds).toBeCloseTo(december!.sheds! / 2);
+    expect(sameYear(december!, { ...december!, sheds: 0 })).toBe(false);
+  });
   it('turns about the share of the plants that is asked for, each by its dice', () => {
     const dice = Array.from({ length: 200 }, (_, i) => (i + 0.5) / 200);
     for (const share of [0, 0.25, 0.6, 1]) {

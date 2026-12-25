@@ -9118,6 +9118,365 @@
       ]
     },
     {
+      "moods": ["leafy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Garo uran nin dahon!",
+          "en": "It's raining leaves!",
+          "fil": "Parang umuulan ng dahon!"
+        },
+        {
+          "bcl": "Hala, an mga dahon!",
+          "en": "Whoa, the leaves!",
+          "fil": "Hala, ang mga dahon!"
+        },
+        {
+          "bcl": "Kagayon kan mga dahon!",
+          "en": "The leaves are lovely!",
+          "fil": "Ang ganda ng mga dahon!"
+        },
+        {
+          "bcl": "Amihan na nanggad.",
+          "en": "It really is amihan now.",
+          "fil": "Amihan na talaga."
+        },
+        {
+          "bcl": "Naglalayog an mga dahon!",
+          "en": "The leaves are flying!",
+          "fil": "Lumilipad ang mga dahon!"
+        },
+        {
+          "bcl": "May dahon sa buhok ko!",
+          "en": "There's a leaf in my hair!",
+          "fil": "May dahon sa buhok ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["leafy"],
+      "subjects": ["person"],
+      "figure": "adult",
+      "lines": [
+        {
+          "bcl": "Kasisighid ko pa sana!",
+          "en": "I just swept!",
+          "fil": "Kakawalis ko lang!"
+        },
+        {
+          "bcl": "Masighid na naman ako.",
+          "en": "Time to sweep again.",
+          "fil": "Magwawalis na naman ako."
+        }
+      ]
+    },
+    {
+      "moods": ["leafy"],
+      "subjects": ["person"],
+      "figure": "child",
+      "lines": [
+        {
+          "bcl": "Dakupon ta an dahon!",
+          "en": "Let's catch the leaves!",
+          "fil": "Saluhin natin ang dahon!"
+        },
+        {
+          "bcl": "Igwa akong duwa!",
+          "en": "I've got two!",
+          "fil": "May dalawa ako!"
+        }
+      ]
+    },
+    {
+      "moods": ["leafy", "love"],
+      "subjects": ["person"],
+      "to": ["leafy"],
+      "lines": [
+        {
+          "bcl": "Iyo, kagayon!",
+          "en": "Yes, lovely!",
+          "fil": "Oo, ang ganda!"
+        },
+        {
+          "bcl": "Igwa ka nin dahon sa payo.",
+          "en": "You have a leaf on your head.",
+          "fil": "May dahon ka sa ulo."
+        },
+        {
+          "bcl": "Ritratohan ta!",
+          "en": "Let's take a picture!",
+          "fil": "Kunan natin ng litrato!"
+        }
+      ]
+    },
+    {
+      "moods": ["fluffy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Garo niyebe!",
+          "en": "It's like snow!",
+          "fil": "Parang niyebe!"
+        },
+        {
+          "bcl": "Bulak na naglalayog!",
+          "en": "Flying cotton!",
+          "fil": "Lumilipad na bulak!"
+        },
+        {
+          "bcl": "Ano ini, bulak?",
+          "en": "What's this, cotton?",
+          "fil": "Ano ito, bulak?"
+        },
+        {
+          "bcl": "Panahon na nin kapok.",
+          "en": "It's kapok season.",
+          "fil": "Panahon na ng kapok."
+        },
+        {
+          "bcl": "Kaluway maghulog!",
+          "en": "It falls so slowly!",
+          "fil": "Ang bagal mahulog!"
+        },
+        {
+          "bcl": "Hatsing! Sa dungo ko!",
+          "en": "Achoo! Up my nose!",
+          "fil": "Hatsing! Sa ilong ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["fluffy"],
+      "subjects": ["person"],
+      "figure": "child",
+      "lines": [
+        {
+          "bcl": "Hinuyop ko!",
+          "en": "I blew on it!",
+          "fil": "Hinipan ko!"
+        },
+        {
+          "bcl": "Nanay, may niyebe!",
+          "en": "Mom, there's snow!",
+          "fil": "Nanay, may niyebe!"
+        }
+      ]
+    },
+    {
+      "moods": ["fluffy", "sneeze"],
+      "subjects": ["person"],
+      "to": ["fluffy"],
+      "lines": [
+        {
+          "bcl": "Pang-ulunan iyan kadto.",
+          "en": "That used to fill pillows.",
+          "fil": "Pang-unan iyan dati."
+        },
+        {
+          "bcl": "Hatsing! Iyo man.",
+          "en": "Achoo! Same here.",
+          "fil": "Hatsing! Ako rin."
+        }
+      ]
+    },
+    {
+      "moods": ["flocking"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakul na gamgam!",
+          "en": "So many birds!",
+          "fil": "Ang daming ibon!"
+        },
+        {
+          "bcl": "Mapuli na an mga gamgam.",
+          "en": "The birds are going home.",
+          "fil": "Uuwi na ang mga ibon."
+        },
+        {
+          "bcl": "Karibok ninda!",
+          "en": "They're so noisy!",
+          "fil": "Ang ingay nila!"
+        },
+        {
+          "bcl": "Hilinga, sa may kahoy!",
+          "en": "Look, by the tree!",
+          "fil": "Tingnan mo, sa may puno!"
+        },
+        {
+          "bcl": "Banggi na palan.",
+          "en": "Oh, it's night already.",
+          "fil": "Gabi na pala."
+        },
+        {
+          "bcl": "Dai ka magtindog diyan!",
+          "en": "Don't stand there!",
+          "fil": "Huwag kang tumayo diyan!"
+        }
+      ]
+    },
+    {
+      "moods": ["flocking"],
+      "subjects": ["person"],
+      "to": ["flocking"],
+      "lines": [
+        {
+          "bcl": "Aroaldaw iyan digdi.",
+          "en": "That's every day here.",
+          "fil": "Araw-araw iyan dito."
+        },
+        {
+          "bcl": "Mapuli na man kita.",
+          "en": "Let's go home too.",
+          "fil": "Uwi na rin tayo."
+        },
+        {
+          "bcl": "Dai ka maghiling sa itaas!",
+          "en": "Don't look up!",
+          "fil": "Huwag kang tumingala!"
+        }
+      ]
+    },
+    {
+      "moods": ["blossom"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kagayon kan burak!",
+          "en": "Such lovely flowers!",
+          "fil": "Ang ganda ng bulaklak!"
+        },
+        {
+          "bcl": "Hilinga, may burak na!",
+          "en": "Look, it's in flower!",
+          "fil": "Tingnan mo, may bulaklak na!"
+        },
+        {
+          "bcl": "Kadakul na burak!",
+          "en": "So many flowers!",
+          "fil": "Ang daming bulaklak!"
+        },
+        {
+          "bcl": "Garo bulawan an kahoy!",
+          "en": "The tree looks like gold!",
+          "fil": "Parang ginto ang puno!"
+        },
+        {
+          "bcl": "Ritratohan ta!",
+          "en": "Let's take a picture!",
+          "fil": "Kunan natin ng litrato!"
+        }
+      ]
+    },
+    {
+      "moods": ["blossom", "love"],
+      "subjects": ["person"],
+      "to": ["blossom"],
+      "lines": [
+        {
+          "bcl": "Iyo, kagayon!",
+          "en": "Yes, lovely!",
+          "fil": "Oo, ang ganda!"
+        },
+        {
+          "bcl": "Kadakul nganing burak!",
+          "en": "So many flowers indeed!",
+          "fil": "Ang dami ngang bulaklak!"
+        }
+      ]
+    },
+    {
+      "moods": ["strawy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Garo bulawan an kawayan!",
+          "en": "The bamboo looks like gold!",
+          "fil": "Parang ginto ang kawayan!"
+        },
+        {
+          "bcl": "Mainit na, mayo pang uran.",
+          "en": "It's hot, and still no rain.",
+          "fil": "Mainit na, wala pang ulan."
+        },
+        {
+          "bcl": "Kadakul na dahon sa salog!",
+          "en": "So many leaves in the river!",
+          "fil": "Ang daming dahon sa ilog!"
+        },
+        {
+          "bcl": "Halaton ta an uran.",
+          "en": "Let's wait for the rain.",
+          "fil": "Hintayin natin ang ulan."
+        }
+      ]
+    },
+    {
+      "moods": ["strawy", "hot"],
+      "subjects": ["person"],
+      "to": ["strawy"],
+      "lines": [
+        {
+          "bcl": "Iyo, kainit!",
+          "en": "Yes, it's so hot!",
+          "fil": "Oo, ang init!"
+        },
+        {
+          "bcl": "Kun mag-uran, berde na giraray.",
+          "en": "When it rains, it's green again.",
+          "fil": "Pag umulan, berde na ulit."
+        }
+      ]
+    },
+    {
+      "moods": ["shady"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakula kan kahoy!",
+          "en": "Such a big tree!",
+          "fil": "Ang laki ng puno!"
+        },
+        {
+          "bcl": "Digdi sa lindong, presko!",
+          "en": "Cool here in the shade!",
+          "fil": "Dito sa lilim, presko!"
+        },
+        {
+          "bcl": "Digdi nguna kita sa lindong.",
+          "en": "Let's stay in the shade a bit.",
+          "fil": "Dito muna tayo sa lilim."
+        },
+        {
+          "bcl": "Hay salamat, lindong!",
+          "en": "Ah, shade at last!",
+          "fil": "Hay salamat, lilim!"
+        },
+        {
+          "bcl": "Mas gurang pa ini ki Lolo!",
+          "en": "It's even older than Grandpa!",
+          "fil": "Mas matanda pa ito kay Lolo!"
+        }
+      ]
+    },
+    {
+      "moods": ["shady", "relaxed"],
+      "subjects": ["person"],
+      "to": ["shady"],
+      "lines": [
+        {
+          "bcl": "Iyo, presko digdi.",
+          "en": "Yes, it's cool here.",
+          "fil": "Oo, presko rito."
+        },
+        {
+          "bcl": "Sa lindong sana ako.",
+          "en": "I'll be in the shade.",
+          "fil": "Sa lilim lang ako."
+        }
+      ]
+    },
+    {
       "moods": ["refuel"],
       "subjects": ["person"],
       "lines": [
@@ -9140,6 +9499,69 @@
           "bcl": "Salamat tabi, ingat!",
           "en": "Thank you, take care!",
           "fil": "Salamat po, ingat!"
+        }
+      ]
+    },
+    {
+      "moods": ["bigscreen"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakula kan TV!",
+          "en": "What a big TV!",
+          "fil": "Ang laki ng TV!"
+        },
+        {
+          "bcl": "Garo sinehan!",
+          "en": "Like a movie house!",
+          "fil": "Parang sinehan!"
+        },
+        {
+          "bcl": "Uy, sale!",
+          "en": "Hey, a sale!",
+          "fil": "Uy, sale!"
+        },
+        {
+          "bcl": "Ads giraray.",
+          "en": "Ads again.",
+          "fil": "Ads na naman."
+        },
+        {
+          "bcl": "Hilinga, bago ini!",
+          "en": "Look, this one's new!",
+          "fil": "Tingnan mo, bago ito!"
+        },
+        {
+          "bcl": "Halat, igwang video!",
+          "en": "Wait, a video!",
+          "fil": "Teka, may video!"
+        },
+        {
+          "bcl": "Kagayon kan kolor!",
+          "en": "Such pretty colors!",
+          "fil": "Ang ganda ng kulay!"
+        },
+        {
+          "bcl": "Igwang bago!",
+          "en": "There's a new one!",
+          "fil": "May bago!"
+        }
+      ]
+    },
+    {
+      "moods": ["bigscreen"],
+      "subjects": ["person"],
+      "figure": "child",
+      "lines": [
+        {
+          "bcl": "Wow, dakulang TV!",
+          "en": "Wow, a big TV!",
+          "fil": "Wow, malaking TV!"
+        },
+        {
+          "bcl": "Cartoons tabi!",
+          "en": "Cartoons, please!",
+          "fil": "Cartoons po!"
         }
       ]
     }

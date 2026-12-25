@@ -22,17 +22,19 @@ export const LEAVES = {
   /** Where a character covers more ground than this, m, a leaf is no longer drawn: from zoom 18 on. */
   far: 1.95,
   /** How many there are at most. */
-  most: 80,
+  most: 120,
   /** How many a clump lets go in a second: in still air, and more by the square of how hard it blows. */
-  still: 0.06,
-  blown: 3.2,
+  still: 0.1,
+  blown: 6.5,
   /** From where in its crown, in radii, and how far around it the wind takes them, m/s in a wind of 1. */
   from: [0.35, 1.02],
   drift: 1.7,
   /** How long one falls, s; how far it swings to either side as it does, m, and how often a second. */
   falls: [2.6, 4.6],
-  swings: 0.8,
-  turns: 0.75,
+  swings: [0.4, 1.2],
+  turns: [0.5, 1.1],
+  /** How often a second it spins about its length. */
+  spins: [3.4, 7.2],
   /** How long it floats, and lies on the ground, s; and how long before the end it goes dim. */
   floats: [24, 42],
   lies: [4, 8],
@@ -44,7 +46,7 @@ export const LEAVES = {
   ring: 0.9,
   widens: 1.9,
   /** Straw yellow and pale green. */
-  colors: [0xffe978, 0xf4f08a, 0xffd45c, 0xd2f07a],
+  colors: [0xffee8a, 0xf6ff9a, 0xffdc62, 0xcfff70],
 } as const;
 export const CREAKS = {
   /** From how hard a gust presses on a clump it creaks, and down to where it has to ease off first. */
@@ -59,8 +61,8 @@ const RING = 0xbfe4f2;
 const STEP = 0.25,
   GAP = 5;
 const BAMBOO = TREE_KINDS.indexOf('bamboo') + 1;
-/** Every way a leaf turns as it falls, one after the other; and how it lies, by the way it points. */
-const TUMBLES = ["'/-\\", '~/,\\', "-\\'/"] as const;
+/** Not the strokes that the culms are made of: every way a leaf turns as it falls, one after the other; and how it lies, by the way it points. */
+const TUMBLES = ["*~'~", 'x~+-', "~*,'"] as const;
 const LIES = ['-', '/', '|', '\\'] as const;
 
 /** A clump: where it stands, how far its tips reach, m, and which one it is. */
@@ -101,6 +103,13 @@ type Leaf = Spot & {
 
 const share = (dice: number, tag: number) => (cellHash(dice, tag) & 0xffff) / 0xffff;
 const NOTHING: Wild = {};
+/** How far to its side one that falls has swung, m. */
+const asideOf = ({ dice, born }: Leaf, clock: number) =>
+  between(LEAVES.swings, share(dice, 8)) *
+  Math.sin(
+    2 * Math.PI * (between(LEAVES.turns, share(dice, 10)) * (clock - born) + share(dice, 6)),
+  ) *
+  Math.min(1, clock - born);
 
 export class Bamboo implements Troop {
   readonly today = true;
@@ -197,6 +206,8 @@ export class Bamboo implements Troop {
     clock: number,
   ) {
     if (!leaf.lies && clock >= leaf.down) {
+      // It lies where its last swing has taken it.
+      leaf.x += asideOf(leaf, leaf.down);
       leaf.lies = waters.ground(leaf) === 'water' ? 'water' : 'ground';
       const lasts = leaf.lies === 'water' ? LEAVES.floats : LEAVES.lies;
       leaf.ends = leaf.down + between(lasts, share(leaf.dice, 5));
@@ -222,16 +233,15 @@ export class Bamboo implements Troop {
 
   private touch(leaf: Leaf, waters: Waters, { clock, heaves }: WildScene): LiveTouch {
     const { id, dice, born, down, ends, lies } = leaf;
-    const turning = 2 * Math.PI * (LEAVES.turns * (clock - born) + share(dice, 6));
-    const aside = lies ? 0 : LEAVES.swings * Math.sin(turning) * Math.min(1, clock - born);
-    const place = { x: leaf.x + aside, y: leaf.y };
+    const place = { x: leaf.x + (lies ? 0 : asideOf(leaf, clock)), y: leaf.y };
     const heave = lies === 'water' ? heaves?.(waters.from(place)) : undefined;
     const at = waters.from({ x: place.x + (heave?.east ?? 0), y: place.y + (heave?.south ?? 0) });
     const color = LEAVES.colors[dice % LEAVES.colors.length]!;
     const draw: LiveTouch['draw'] = (pen) => {
       if (!lies) {
         const tumble = TUMBLES[dice % TUMBLES.length]!;
-        const step = Math.floor((clock - born) * 5 + share(dice, 7) * 4) % tumble.length;
+        const spins = between(LEAVES.spins, share(dice, 9));
+        const step = Math.floor((clock - born) * spins + share(dice, 7) * 4) % tumble.length;
         return pen.mark(tumble[step]!, 0, 0, color);
       }
       const since = clock - down;

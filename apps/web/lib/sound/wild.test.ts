@@ -175,6 +175,11 @@ describe('the flock at sunset', () => {
     expect(rustle(swarm({ birds: 80 }))!.gain).toBeCloseTo(calm / 2, 1);
     expect(rustle(swarm(), 16.5)!.gain).toBeLessThan(0.5 * calm);
     expect(loopLevels(scene({ swarms: [swarm(), swarm({}, 400)] })).get('flock')!.gain).toBe(calm);
+    // A few birds that come home to a tree farther off never quiet it, and do not twitter as it does.
+    const home = swarm({ birds: 40, turns: 0.25, roosts: true }, 60);
+    expect(loopLevels(scene({ swarms: [swarm(), home] })).get('flock')!.gain).toBe(calm);
+    const minute = looks(...Array.from({ length: 240 }, () => [home])).flat();
+    expect(names(minute)).not.toContain('twitter');
   });
 
   it('rushes off to both sides once for each split, wherever on the screen it is', () => {
@@ -226,10 +231,36 @@ describe('the river and the plaza', () => {
 
   it('have a sound of their own each, none of them as loud as when it is clicked', () => {
     const heard = (
-      ['flop', 'snort', 'net', 'haul', 'fish', 'grain', 'coo', 'lap', 'creak'] as const
+      [
+        'flop',
+        'snort',
+        'net',
+        'haul',
+        'fish',
+        'grain',
+        'coo',
+        'lap',
+        'creak',
+        'shower',
+        'roost',
+        'startle',
+      ] as const
     ).map((kind) => new Cues().hear(scene({ zoom: 20 }), at(0, 1, kind), 0)!);
     expect(names(heard)).toEqual([
-      ...['wallow', 'snort', 'castNet', 'haul', 'plop', 'grains', 'coo', 'lap', 'bamboo'],
+      ...[
+        'wallow',
+        'snort',
+        'castNet',
+        'haul',
+        'plop',
+        'grains',
+        'coo',
+        'lap',
+        'bamboo',
+        'shake',
+        'twitter',
+        'wingsFlock',
+      ],
     ]);
     for (const { name, rate, level } of heard) {
       expect(level.gain, name).toBeLessThanOrEqual(SHOT_GAIN[name]);
@@ -285,6 +316,15 @@ describe('the river and the plaza', () => {
     );
     expect(creaks).toEqual([0, 3, 6]);
   });
+});
+
+it('plays the tune of an LED screen close by, and of one that was clicked wherever it is', () => {
+  const s = scene({ zoom: 20 });
+  const tune = { kind: 'jingle', id: 3, lng: 0, lat: 0 } as const;
+  expect(new Cues().hear(s, tune, 0)?.name).toBe('jingle');
+  const far = { ...tune, lng: 65 * METER };
+  expect(new Cues().hear(s, far, 0)).toBeUndefined();
+  expect(new Cues().hear(s, { ...far, asked: true }, 0)?.name).toBe('jingle');
 });
 
 describe('the streetlights at dusk', () => {

@@ -14,6 +14,17 @@ import { hasTurnSignals, TURN_SIGNAL_COLOR } from './turn-signals';
 import { VEHICLES } from './vehicles';
 
 type Color = readonly number[];
+/** An LED screen as it is now (screens/). */
+export type LitScreen = {
+  at: readonly [lng: number, lat: number];
+  /** Which way it shines, east and south. */
+  way: readonly [number, number];
+  /** How wide it is, and how high up its middle, m. */
+  width: number;
+  high: number;
+  /** Its colors from its left to its right as one looks at it, 0-1; none while it is off. */
+  columns: readonly Color[] | undefined;
+};
 /** One that shines all round: how long it is down the screen and up it, half as wide as it is, m. */
 type Round = { down: number; up: number; half: number; glow: number };
 /** One that goes one way: ahead of a vehicle, or behind it. */
@@ -30,6 +41,8 @@ export const STREAK = {
   tail: { length: 6, half: 0.4, glow: 0.75 },
   brake: { length: 10, half: 0.45, glow: 1.3 },
   blinker: { length: 5, half: 0.4, glow: 1.1 },
+  /** One for each color of an LED screen, from its foot the way it shines, as wide as that color is. */
+  screen: { length: 26, glow: 1.1 },
   /** How far from the middle of a vehicle its two lamps are, as a share of its width. */
   apart: 0.36,
   /** In characters wider than this, m, both make one streak; and from the second of these on none. */
@@ -142,7 +155,8 @@ export class Streaks {
       if (fixture.kind === 'streetlight') {
         if (fixture.out || fixture.state === LampState.dead) continue;
         const { style, base, tip, seed } = fixture;
-        hang(style === 'lantern' ? base : tip, STREAK.lamp, colors.lamp, seed * 7, Source.lamp);
+        const kind = style === 'bulb' ? STREAK.bulb : STREAK.lamp;
+        hang(style === 'lantern' ? base : tip, kind, colors.lamp, seed * 7, Source.lamp);
       } else if (fixture.kind === 'signal') {
         const { seed, group, midBlock, base } = fixture;
         const light = signalLight(signalState(seed, clock.at, midBlock, clock.offsets), group);
@@ -155,6 +169,20 @@ export class Streaks {
         if (record.kind === 'christmas-tree')
           hang(record.at, STREAK.hung, colors.lamp, record.seed, Source.drawn);
       }
+    }
+    return this;
+  }
+
+  screens(screens: readonly LitScreen[]): this {
+    const { toPx, metersPerPx } = this.view;
+    for (const { at, way, width, columns = [] } of screens) {
+      const [x, y] = toPx(...at);
+      const wide = width / columns.length;
+      columns.forEach((color, i) => {
+        const side = ((i + 0.5) * wide - width / 2) / metersPerPx;
+        const beam = { ...STREAK.screen, half: wide / 2 };
+        this.add(x + way[1] * side, y - way[0] * side, ...way, beam, color, i * 41);
+      });
     }
     return this;
   }
