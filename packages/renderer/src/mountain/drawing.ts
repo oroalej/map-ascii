@@ -5,18 +5,17 @@ import { drawingUniforms, type DrawingFrame } from '../drawings/frame';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import type { View } from '../grid';
+import { dropsOf } from '../life/drops';
 import { trailUniforms, type TrailPoint } from '../life/mist';
-import { rainGlyphIndex } from '../life/wind';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
-import { LETTERS } from '../shaders/ascii';
+import { dropUniforms } from '../shaders/ascii';
 import { fullscreenVertex } from '../shaders/fullscreen';
-import { rainGlyphs } from '../theme';
 import type { Billows } from './billows';
 import { spanOf } from './ground';
 import type { CloudLight } from './light';
 import { rainFoot, type Pour } from './rain';
-import { billowFragment, Layer, type CloudLayer } from './shader';
+import { billowFragment, Layer, SHEETS, type CloudLayer } from './shader';
 
 /**
  * How much ground a character covers, m, while one comes down through them: all of them from the
@@ -110,9 +109,11 @@ export function drawBillows(
       u_dim: light.dim,
       u_pour: pour.rain,
       u_rainFoot: rainFoot(pour.rain),
-      u_drop: LETTERS.indexOf(rainGlyphs[rainGlyphIndex(frame.weather.wind?.dir ?? [0, 0])]!),
-      u_slant: frame.weather.wind?.dir[0] ?? 0,
-      u_seconds: frame.time,
+      // As a downpour in the city, only that it says by itself where there is more of it.
+      ...dropUniforms(dropsOf('downpour', 1, frame.weather.wind ?? null)),
+      u_dense: [0, SHEETS.dense],
+      u_sheets: [0, 0, 0, 0],
+      u_time: frame.time,
     },
     programs.fullUniforms,
   );

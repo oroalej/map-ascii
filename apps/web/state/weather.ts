@@ -1,14 +1,14 @@
-import type { MountainRain } from '@atlas/shared';
+import type { MountainRain, RainKind } from '@atlas/shared';
 import { useSyncExternalStore } from 'react';
 import { useAtlasInstance } from './store';
 
-/** Whether a shower that came by itself is raining on the map. */
-export function useShowering(): boolean {
+/** The kind of rain that falls on the map now; a storm's isn't one. */
+export function useRain(): RainKind | undefined {
   const atlas = useAtlasInstance((s) => s.atlas);
   return useSyncExternalStore(
     (change) => atlas?.on('showerchange', change) ?? (() => {}),
-    () => atlas?.isShowering() ?? false,
-    () => false,
+    () => atlas?.getRain(),
+    () => undefined,
   );
 }
 

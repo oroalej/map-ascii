@@ -17,7 +17,6 @@ const catalog: RuntimeDialogueCatalog = {
     { code: 'en', label: 'English' },
     { code: 'fil', label: 'Tagalog' },
   ],
-  choices: [{ id: 'chat', kind: 'talk', turns: 2 }],
 };
 const voices = {
   lines: {

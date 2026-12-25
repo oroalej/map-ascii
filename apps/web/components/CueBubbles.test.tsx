@@ -26,7 +26,6 @@ const voices: Partial<Voices> = {
 const catalog: RuntimeDialogueCatalog = {
   native: { code: 'bcl', label: 'Bikol' },
   translations: [{ code: 'en', label: 'English' }],
-  choices: [{ id: 'chat', kind: 'talk', turns: 2 }],
 };
 let frames: Map<number, FrameRequestCallback>, nextFrame: number;
 beforeEach(() => {

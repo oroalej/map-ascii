@@ -64,9 +64,10 @@ export function runtimeDialogueCatalog(
 ): RuntimeDialogueCatalog | undefined {
   if (!catalog) return undefined;
   const { native, periods, translations } = catalog;
-  return { native, ...(periods && { periods }), translations, choices: dialogueChoices(catalog) };
+  return { native, ...(periods && { periods }), translations };
 }
 
+/** What the simulation needs of each scene to choose it: no words, and no sources. */
 export const dialogueChoices = (catalog: DialogueCatalog): DialogueChoice[] =>
   catalog.exchanges.map((exchange) => {
     const { id, kind, period, lines, profile, conditions, speakers, delivery, ends } = exchange;

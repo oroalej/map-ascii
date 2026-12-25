@@ -67,7 +67,7 @@ uniform vec2 u_box;
 uniform vec2 u_offset;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
-uniform float u_rain;          // how hard it rains, 0-1
+uniform float u_rain;          // how dark it is with rain, 0-1
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 flat out ivec2 v_from;

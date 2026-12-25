@@ -59,7 +59,6 @@ uniform sampler2D u_letters;
 uniform float u_height;
 uniform vec2 u_box;
 uniform vec2 u_offset;
-uniform ivec2 u_base;
 uniform int u_columns;
 uniform vec3 u_paper;
 uniform bool u_over;           // it goes over the names, not under them

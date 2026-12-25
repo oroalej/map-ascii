@@ -5,6 +5,7 @@ import { around, ramp } from './view';
 
 /** The weather and the parts of the day that change what is heard, each 0-1. */
 export type Air = {
+  /** How much of it keeps life in: little of what falls while the sun is out. */
   rain: number;
   /** The sun coming up, and going down. */
   dawn: number;
@@ -26,7 +27,15 @@ export type Air = {
 export function airOf(
   s: Pick<
     Surroundings,
-    'minutes' | 'weekday' | 'sunAltitude' | 'rain' | 'mountainRain' | 'wind' | 'gust' | 'cloud'
+    | 'minutes'
+    | 'weekday'
+    | 'sunAltitude'
+    | 'rain'
+    | 'rainKind'
+    | 'mountainRain'
+    | 'wind'
+    | 'gust'
+    | 'cloud'
   >,
   life?: Pick<RuntimeCityLife, 'rhythm' | 'rhythm_days'>,
 ): Air {
@@ -34,7 +43,7 @@ export function airOf(
   const low = around(s.sunAltitude, -5, 10, 5);
   return {
     // Whoever lives on a mountain's slopes minds the rain there, also while it is seen from above.
-    rain: Math.max(s.rain, s.mountainRain.rain),
+    rain: Math.max(s.rain * (s.rainKind === 'sunshower' ? 0.3 : 1), s.mountainRain.rain),
     dawn: hour < 12 ? low : 0,
     dusk: hour >= 12 ? low : 0,
     noon: around(hour, 11.5, 14.5),

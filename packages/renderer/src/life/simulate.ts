@@ -19,6 +19,7 @@ import {
   type EmergencyData,
   type FlywayConfig,
   type ParkingSlot,
+  type RainKind,
 } from '@atlas/shared';
 import {
   traitOf,
@@ -982,6 +983,8 @@ export type LifeEnv = {
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
   levels?: Activity;
   rain: number;
+  /** What kind of rain falls: `rain` only says how much whoever is out in it minds. */
+  falls?: RainKind | undefined;
   /** How wet the streets are, 0–1 (rain.ts): what people say of them goes by it, not what they do. */
   wetStreets?: number;
   /** How hard it really rains, for the birds: a drizzle doesn't send them in. Without it, `rain`. */
@@ -16353,6 +16356,7 @@ export class LifeWorld {
     weather?: Pick<
       LifeEnv,
       | 'rain'
+      | 'falls'
       | 'wetStreets'
       | 'rainfall'
       | 'river'

@@ -253,6 +253,30 @@ describe('contextual dialogue', () => {
       true,
     );
   });
+  it('remarks on a drizzle and on rain in sunshine while they fall, and then on no fair weather', () => {
+    const said = (weather: 'drizzle' | 'sun-and-rain' | 'daylight' | 'calm', c: object) =>
+      dialogueEligible({ ...entries[0]!, conditions: { weather } }, { ...context, ...c });
+    // Nobody shelters from either, so neither counts as `rain`.
+    const [drizzle, sunny] = [
+      { falls: 'drizzle', rain: 0.3 },
+      { falls: 'sunshower', rain: 0.3 },
+    ];
+    expect([said('drizzle', drizzle), said('sun-and-rain', sunny)]).toEqual([true, true]);
+    expect([said('drizzle', sunny), said('sun-and-rain', drizzle)]).toEqual([false, false]);
+    expect([said('drizzle', {}), said('sun-and-rain', {})]).toEqual([false, false]);
+    expect([said('daylight', drizzle), said('calm', sunny)]).toEqual([false, false]);
+    expect([said('daylight', {}), said('calm', {})]).toEqual([true, true]);
+  });
+  it('remarks on rain that strong wind drives in under the roof, not on either alone', () => {
+    const said = (c: object) =>
+      dialogueEligible(
+        { ...entries[0]!, conditions: { weather: 'wind-and-rain' } },
+        { ...context, falls: 'steady', rain: 0.6, wind: 1, sheltered: true, ...c },
+      );
+    expect(said({})).toBe(true);
+    for (const less of [{ wind: 0.5 }, { rain: 0.3 }, { sheltered: false }])
+      expect(said(less)).toBe(false);
+  });
   it('allows rain remarks only from shelters and easing only after observed decline', () => {
     const entry = {
       ...entries[0]!,

@@ -37,12 +37,12 @@ import type { ProcessionRun, VisibleAgent } from './life/simulate';
 import * as LabelCandidates from './label-candidates';
 import { LifePreparation } from './life/preparation';
 
-import { SIGN_ZOOM, type FluvialRoute, type ClimateConfig } from '@atlas/shared';
+import { encodeRunoff, SIGN_ZOOM, type FluvialRoute, type ClimateConfig } from '@atlas/shared';
 import { CROP_STAGE } from './glyphs/select';
 import { activityLevels } from './life/config';
 import { LifeInspection } from './life/inspection';
 import { asciiPass } from './ascii';
-import { drawMoving } from './drawings';
+import { drawGround, drawMoving } from './drawings';
 import {
   cellPass,
   crownPass,
@@ -98,9 +98,11 @@ import { focusPulse } from './focus';
 import type { FolklorePacket } from './life/folklore';
 import { daylight, solarPosition } from './life/sun';
 import { cloudCover, driftClouds, MIST, moonThrough, SKY, skyAnchor } from './life/sky';
-import { WETNESS } from './life/rain';
+import { soaksTo, WETNESS } from './life/rain';
 import { LIGHTNING, strikeAt } from './life/lightning';
-import { showerAt, showerChance } from './life/showers';
+import { RUNOFF } from './life/runoff';
+import type { Runoff } from './runoff';
+import { RAINS, showerAt, showerChance } from './life/showers';
 import { moonlight } from './life/moon';
 import { viewportFor } from './camera';
 import type { createLookout, InView } from './in-view';
@@ -970,7 +972,7 @@ describe('live motion preference', () => {
     expect(gathering.cloudCover).toBeGreaterThan(before.cloudCover!);
     expect(gathering.cloudCover).toBeLessThan(1);
     expect(gathering.wind!.strength).toBeGreaterThan(before.wind!.strength);
-    expect(atlas.isShowering()).toBe(false);
+    expect(atlas.getRain()).toBeUndefined();
     // It starts with a few drops and then rains as hard as this shower does.
     for (const seconds of [-1, 0]) at(seconds);
     const drops = at(2);
@@ -980,9 +982,9 @@ describe('live motion preference', () => {
     const raining = at(30);
     expect(raining.rain).toBe(passing(start)!.rain);
     expect(raining.wet).toBeGreaterThan(0.3);
+    expect(atlas.getRain()).toBeDefined();
     // Under the trees it is still dry.
     expect(raining.under).toBeLessThan(raining.wet!);
-    expect(atlas.isShowering()).toBe(true);
     expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, strike: undefined });
     const { gust } = atlas.getSurroundings();
     expect(gust).toBeGreaterThanOrEqual(0);
@@ -1013,26 +1015,304 @@ describe('live motion preference', () => {
     // Whoever opens the map in the middle of it finds it raining, on wet streets.
     clock = start + 60;
     await open();
-    expect(at(60)).toMatchObject({ rain: raining.rain, wet: 1, cloudCover: 1 });
+    expect(at(60)).toMatchObject({
+      rain: raining.rain,
+      wet: soaksTo(raining.rain),
+      cloudCover: 1,
+    });
     // A wind picked by hand is dry, and a storm is a storm.
     atlas.setLife({ wind: 'breeze' });
     for (const seconds of [61, 70, 80]) at(seconds);
     expect(at(81)).toMatchObject({ rain: 0, cloudCover: before.cloudCover });
-    expect(atlas.isShowering()).toBe(false);
+    expect(atlas.getRain()).toBeUndefined();
+    // Unless a rain is picked too, which then never ends. In sunshine it takes no light.
+    for (const [rain, gloom] of [
+      ['downpour', 1],
+      ['sunshower', 0],
+    ] as const) {
+      atlas.setLife({ rain });
+      for (const seconds of [82, 90, 98, 106]) at(seconds);
+      expect(at(107)).toMatchObject({ kind: rain, rain: RAINS[rain].rain[1], gloom });
+      expect(atlas.getSurroundings().rainKind).toBe(rain);
+      expect(atlas.getRain()).toBe(rain);
+    }
+    atlas.setLife({ wind: 'live', rain: 'none' });
+    for (const seconds of [108, 120]) at(seconds);
+    expect(at(130)).toMatchObject({ rain: 0, kind: undefined });
     atlas.setLife({ wind: 'storm' });
-    for (const seconds of [82, 90]) at(seconds);
-    expect(at(95).rain).toBe(1);
-    expect(atlas.isShowering()).toBe(false);
+    for (const seconds of [131, 140]) at(seconds);
+    expect(at(145)).toMatchObject({ rain: 1, kind: 'downpour', gloom: 1 });
+    expect(atlas.getRain()).toBeUndefined();
     // With reduced motion the picture is a dry one at once, and stays so.
-    atlas.setLife({ wind: 'live' });
+    atlas.setLife({ wind: 'live', rain: 'live' });
     atlas.setReducedMotion(true);
-    expect(at(96)).toMatchObject({ rain: 0, wet: 0, cloudCover: before.cloudCover });
+    expect(at(146)).toMatchObject({ rain: 0, wet: 0, cloudCover: before.cloudCover });
     expect(atlas.getSurroundings().gust).toBe(0);
-    expect(atlas.isShowering()).toBe(false);
+    expect(atlas.getRain()).toBeUndefined();
 
     // No showers in the pack, no showers on the map.
     await open({ climate: { wind: [], default: { from: 90, strength: 'calm' }, source: 'test' } });
     expect(at(60)).toMatchObject({ rain: 0, wet: 0 });
+  });
+
+  describe('the rainwater that runs down the streets', () => {
+    const bounds: [number, number, number, number] = [123.1, 13.5, 123.3, 13.7];
+    const data = encodeRunoff({
+      streams: [
+        {
+          line: [
+            [123.2, 13.6],
+            [123.201, 13.6],
+          ],
+          area: [1, 2],
+          slope: 8,
+          half: 3,
+        },
+      ],
+      mouths: [],
+      source: 'Synthetic',
+    });
+    const load = vi.fn(() => Promise.resolve(data));
+    let at = 0;
+    const open = async (options: Partial<AtlasOptions> = {}) => {
+      atlas.destroy();
+      load.mockReset().mockImplementation(() => Promise.resolve(data));
+      labelFixture.enabled = true;
+      const life = new LifeBuilder().finish();
+      labelFixture.region = { mesh: { crowns: { count: 0 } } as TileMesh, labels: [], life };
+      labelFixture.requests.mockImplementation((_fbo, _attachment, _rect, done) =>
+        (done as (bytes: Uint8Array) => void)(new Uint8Array(4)),
+      );
+      onTestFinished(() => void labelFixture.requests.mockReset());
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds,
+        initialCamera: { lat: 13.6, lng: 123.2, zoom: 18 },
+        year: 2026,
+        lifeWorker: false,
+        life: { time: 720, enabled: false, wind: 'calm' },
+        now: () => new Date('2026-06-01T04:00:00Z'),
+        runoff: load,
+        ...options,
+      });
+      // The drawings are fetched after the first frame.
+      draw((at = 100));
+      // The streets come first, whatever the weather.
+      expect(load).not.toHaveBeenCalled();
+      expect(atlas.getStats().readyMs).not.toBeNull();
+      labelFixture.enabled = false;
+      await vi.dynamicImportSettled();
+    };
+    /** Draws `seconds` of it, and a frame with what was asked for by then. */
+    const run = async (seconds: number) => {
+      for (const end = at + seconds * 1000; at < end;) draw((at += 500));
+      await vi.dynamicImportSettled();
+      draw((at += 20));
+    };
+    /** What the last frame draws of it. */
+    const streams = () => {
+      vi.mocked(drawGround).mockClear();
+      const { drawGround: ground } = vi.mocked(asciiPass).mock.lastCall![4];
+      ground!({} as never);
+      return vi.mocked(drawGround).mock.lastCall![3].runoff as Runoff | undefined;
+    };
+    const past = (year: number) => {
+      atlas.setHistory({ stops: [{ year: 1950 }, { year: 2026 }], mapFrom: 2016 } as never);
+      atlas.setYear(year);
+    };
+    const story = { name: '', still: 0, length: 1e6, acts: [{ kind: 'storm', winds: [] }] };
+
+    it('is fetched once, when it first rains hard, and gathers from then on', async () => {
+      await open();
+      await run(5);
+      atlas.setLife({ wind: 'storm' });
+      // A storm's first drops are nothing yet.
+      await run(WETNESS.start * RUNOFF.rain[0] - 1);
+      expect(load).not.toHaveBeenCalled();
+      expect(streams()).toBeUndefined();
+      await run(3);
+      expect(load).toHaveBeenCalledTimes(1);
+      const { flow } = streams()!;
+      expect(flow!.small).toBeGreaterThan(0);
+      expect(flow!.small).toBeLessThan(0.2);
+      await run(10);
+      expect(streams()!.flow!.small).toBeGreaterThan(flow!.small + 0.2);
+      expect(streams()!.flow!.large).toBeLessThan(streams()!.flow!.small);
+      await run(120);
+      expect(streams()!.flow).toEqual({ small: 1, large: expect.closeTo(1) as number });
+      // And runs off again, to be there at once in the next rain.
+      atlas.setLife({ wind: 'calm' });
+      await run(200);
+      expect(streams()!.flow).toEqual({ small: 0, large: 0 });
+      atlas.setLife({ wind: 'storm' });
+      await run(20);
+      expect(streams()!.flow!.small).toBeGreaterThan(0);
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('runs full where the map opens in a storm, but only in a city that has it', async () => {
+      await open({ life: { time: 720, enabled: false, wind: 'storm' } });
+      await run(1);
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(streams()!.flow).toEqual({ small: 1, large: 1 });
+      await open({ life: { time: 720, enabled: false, wind: 'storm' }, runoff: undefined });
+      await run(1);
+      expect(load).not.toHaveBeenCalled();
+      expect(streams()).toBeUndefined();
+    });
+
+    it('takes a downpour, not any rain', async () => {
+      const showers = { rainyDays: Array<number>(12).fill(28), source: 'test' };
+      const { seed } = skyAnchor(bounds);
+      const first = (hard: boolean) => {
+        const rains = (ms: number) =>
+          showerAt(new Date(ms), seed, () => showerChance(showers, 6))?.rain ?? 0;
+        let ms = Date.UTC(2026, 5, 3);
+        while (!rains(ms) || rains(ms) > RUNOFF.rain[0] !== hard) ms += 60_000;
+        return new Date(ms);
+      };
+      const climate: ClimateConfig = {
+        ...{ wind: [], default: { from: 90, strength: 'calm' }, source: 'test' },
+        showers,
+      };
+      for (const hard of [false, true]) {
+        const now = first(hard);
+        await open({
+          life: { time: 720, enabled: false, wind: 'live' },
+          timezone: 'Asia/Manila',
+          now: () => now,
+          climate,
+        });
+        await run(20);
+        expect(vi.mocked(glyphPass).mock.lastCall![11]!.rain).toBeGreaterThan(0.1);
+        expect(load).toHaveBeenCalledTimes(hard ? 1 : 0);
+      }
+    });
+
+    it.each<[string, () => void, () => void]>([
+      ['a past year', () => past(1950), () => past(2026)],
+      ['a story', () => atlas.setScene(story as never), () => atlas.setScene(null)],
+      ['a still map', () => atlas.setReducedMotion(true), () => atlas.setReducedMotion(false)],
+    ])('is not asked for nor drawn in %s, whatever the weather', async (_, begin, end) => {
+      await open();
+      begin();
+      atlas.setLife({ wind: 'storm' });
+      await run(20);
+      expect(load).not.toHaveBeenCalled();
+      end();
+      await run(20);
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(streams()!.flow!.small).toBeGreaterThan(0);
+      begin();
+      await run(1);
+      expect(streams()?.flow?.small ?? 0).toBe(0);
+      end();
+      await run(1);
+      expect(streams()!.flow!.small).toBeGreaterThan(0);
+    });
+
+    it('is dry at once on a still map, and as full as it would be once that moves again', async () => {
+      await open({ life: { time: 720, enabled: false, wind: 'storm' } });
+      await run(1);
+      atlas.setReducedMotion(true);
+      await run(0.5);
+      expect(streams()!.flow).toEqual({ small: 0, large: 0 });
+      atlas.setReducedMotion(false);
+      await run(0.5);
+      expect(streams()!.flow).toEqual({ small: 1, large: 1 });
+    });
+
+    it.each([
+      ['could not be fetched', () => Promise.reject(new Error('offline'))],
+      ['cannot be read', () => Promise.resolve({ ...data, streams: '!' })],
+    ])('is asked for again in the next hard rain if it %s, and not before', async (_, fails) => {
+      await open();
+      load.mockImplementationOnce(fails);
+      atlas.setLife({ wind: 'storm' });
+      await run(20);
+      await run(20);
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(streams()).toBeUndefined();
+      atlas.setLife({ wind: 'calm' });
+      await run(20);
+      expect(load).toHaveBeenCalledTimes(1);
+      atlas.setLife({ wind: 'storm' });
+      await run(20);
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(streams()!.flow!.small).toBeGreaterThan(0);
+    });
+
+    it('answers the mouse, a click and the ear, and is listed, while it runs', async () => {
+      await open({ life: { time: 720, wind: 'storm' } });
+      // They lie on the drawn streets, which a low tier goes without.
+      vi.mocked(asciiPass).mockImplementation((_gl, programs) => {
+        programs.roads ??= {} as never;
+      });
+      onTestFinished(() => void vi.mocked(asciiPass).mockReset());
+      const update = vi.spyOn(LifeHoverController.prototype, 'update');
+      vi.spyOn(TapCapture, 'captureTap').mockImplementation(
+        (_point, tap, _frame, _reads, _attachment, _current, done) => {
+          done(tap);
+          return true;
+        },
+      );
+      vi.mocked(lifeRaster).mockReturnValue({
+        owners: new Uint32Array(0),
+        life: new Uint8Array(0),
+        revision: 1,
+      } as NonNullable<ReturnType<typeof lifeRaster>>);
+      const kind = vi.fn((): 'crown' | undefined => undefined);
+      vi.spyOn(TouchModule, 'readGround').mockImplementation((_reads, place, _frame, done) =>
+        done(kind() && ({ kind: kind(), at: place, feature: null } as never), null),
+      );
+      vi.spyOn(TouchModule, 'react').mockReturnValue(undefined);
+      const ripple = vi.spyOn(TouchModule, 'ripple');
+      const heard = vi.fn();
+      atlas.on('interact', heard);
+      // The stream starts in the middle of the view and runs east.
+      const [water, house] = [[205, 150], [205, 20]] as const; // prettier-ignore
+      const tap = () => input.intents!.tap([...water], 'touch');
+      const named = (point: readonly [number, number]) => {
+        input.intents!.hover([...point]);
+        draw((at += 20));
+        // Not before it is known what is there.
+        expect(update.mock.lastCall![0]!.thing!(point)).toBeUndefined();
+        const [camera, size] = [atlas.getCamera(), { width: 400, height: 300 }];
+        labelFixture.reply!({ point: [...point], click: false, index: 0, camera, size });
+        return update.mock.lastCall![0]!.thing!(point);
+      };
+      // Once for the streams to load, and once for the legend to look.
+      await run(1);
+      await run(1);
+      expect(atlas.getSurroundings().runoff!.loud).toBeGreaterThan(0);
+      expect(lookFixture.look.mock.lastCall![1].runoff).toBe(true);
+      expect(named(water)).toBe('Rainwater running down the street (simulated)');
+      expect(named(house)).toBeUndefined();
+      tap();
+      expect(heard).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'water' }));
+      expect(ripple.mock.lastCall![1].way[0]).toBeCloseTo(1);
+      // What stands over it answers instead.
+      kind.mockReturnValue('crown');
+      tap();
+      expect(ripple).toHaveBeenCalledTimes(1);
+      kind.mockReturnValue(undefined);
+
+      const dry = async () => {
+        await run(1);
+        expect(atlas.getSurroundings().runoff).toBeUndefined();
+        expect(lookFixture.look.mock.lastCall![1].runoff).toBeFalsy();
+        tap();
+        expect(ripple).toHaveBeenCalledTimes(1);
+      };
+      past(1950);
+      await dry();
+      past(2026);
+      await run(1);
+      expect(atlas.getSurroundings().runoff).toBeDefined();
+      atlas.setLife({ wind: 'calm' });
+      await run(200);
+      await dry();
+    });
   });
 
   it("lights the characters in a storm's lightning, and only while someone watches it", async () => {
@@ -1090,7 +1370,7 @@ describe('live motion preference', () => {
     ] as const) {
       atlas.setLife({ wind });
       expect(flash()).toBe(0);
-      expect(atlas.isShowering()).toBe(shower);
+      expect(!!atlas.getRain()).toBe(shower);
       expect(atlas.getSurroundings().strike).toBeUndefined();
     }
     atlas.setLife({ wind: 'storm' });
@@ -4154,7 +4434,7 @@ describe('live motion preference', () => {
       bounds: [-1, -1, 1, 1],
       initialCamera: { lng: 0, lat: 0, zoom: 17 },
       year: 2026,
-      dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
+      dialogue: { native: { code: 'en', label: 'English' }, translations: [] },
     });
     await vi.dynamicImportSettled();
     vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([
@@ -4177,7 +4457,7 @@ describe('live motion preference', () => {
       bounds: [-1, -1, 1, 1],
       initialCamera: { lng: 0, lat: 0, zoom: 18 },
       year: 2026,
-      dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
+      dialogue: { native: { code: 'en', label: 'English' }, translations: [] },
     });
     await vi.dynamicImportSettled();
     vi.mocked(lifePass).mockImplementation((_gl, targets) => {
@@ -4222,7 +4502,7 @@ describe('live motion preference', () => {
       bounds: [-1, -1, 1, 1],
       initialCamera: { lng: 0, lat: 0, zoom: 18 },
       year: 2026,
-      dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
+      dialogue: { native: { code: 'en', label: 'English' }, translations: [] },
     });
     await vi.dynamicImportSettled();
     vi.mocked(lifePass).mockImplementation((_gl, targets) => {
@@ -5030,7 +5310,7 @@ describe('label focus in the renderer frame', () => {
         bounds: [-1, -1, 1, 1],
         initialCamera: { lng: 0, lat: 0, zoom: 18 },
         year: 2026,
-        dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
+        dialogue: { native: { code: 'en', label: 'English' }, translations: [] },
       });
       await vi.dynamicImportSettled();
       input.intents!.hover([20, 20]);

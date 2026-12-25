@@ -66,6 +66,8 @@ export const files = {
   rawRegion: 'region.osm.json',
   /** Copernicus DEM tiles for the region. */
   rawDem: 'dem',
+  /** Finer ones of the detail area, for a city whose rainwater runs off (10-runoff.ts). */
+  rawStreetDem: 'dem-30',
   boundary: 'boundary.geojson',
   osm: 'osm.geojson',
   regionOsm: 'region-osm.geojson',

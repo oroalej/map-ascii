@@ -1,5 +1,5 @@
-import type { LifeSettings, WindChoice } from '@atlas/renderer';
-import { WIND_STRENGTHS } from '@atlas/shared';
+import type { LifeSettings, RainChoice, WindChoice } from '@atlas/renderer';
+import { RAIN_KINDS, WIND_STRENGTHS } from '@atlas/shared';
 import { create } from 'zustand';
 
 /**
@@ -38,6 +38,9 @@ const timeChoice = (saved: unknown): TimeChoice => {
 /** The menu's wind choices: the season's wind, or a strength (from the season's direction). */
 export const WIND_CHOICES: readonly WindChoice[] = ['live', ...WIND_STRENGTHS];
 
+/** The menu's choices of rain: the city's showers as they come, none, or one kind that stays. */
+export const RAIN_CHOICES: readonly RainChoice[] = ['live', 'none', ...RAIN_KINDS];
+
 /**
  * The life layer's settings (SPEC.md §4 "Life layer"): a viewer preference, not view state, so
  * it is remembered in this browser rather than mirrored in the URL. Only the month is the other way
@@ -47,6 +50,7 @@ export type LifePrefs = {
   enabled: boolean;
   time: TimeChoice;
   wind: WindChoice;
+  rain?: RainChoice;
   season?: string;
   /**
    * The month (1–12) whose trees, grass, rivers and fields show, and by which the street works are
@@ -55,7 +59,13 @@ export type LifePrefs = {
   month?: number | undefined;
 };
 
-const DEFAULTS: LifePrefs = { enabled: true, time: 'live', wind: 'live', season: 'auto' };
+const DEFAULTS: LifePrefs = {
+  enabled: true,
+  time: 'live',
+  wind: 'live',
+  rain: 'live',
+  season: 'auto',
+};
 
 export const useLifeStore = create<LifePrefs>()(() => ({ ...DEFAULTS }));
 
@@ -90,6 +100,7 @@ export function loadLifePrefs(slug: string, seasons: readonly { id: string }[] =
       enabled: typeof saved.enabled === 'boolean' ? saved.enabled : true,
       time: timeChoice(saved.time),
       wind: WIND_CHOICES.includes(saved.wind as WindChoice) ? (saved.wind as WindChoice) : 'live',
+      rain: RAIN_CHOICES.includes(saved.rain!) ? saved.rain! : 'live',
       season: seasons.some((s) => s.id === preview) ? preview! : 'auto',
     };
   } catch {
@@ -108,6 +119,7 @@ export function saveLifePrefs(slug: string, prefs: LifePrefs) {
         enabled: prefs.enabled,
         time: prefs.time,
         wind: prefs.wind,
+        rain: prefs.rain,
         ...(typeof legacy === 'string' ? { season: legacy } : {}),
       }),
     );
@@ -117,10 +129,18 @@ export function saveLifePrefs(slug: string, prefs: LifePrefs) {
 }
 
 /** The renderer's settings for the preferences. */
-export const lifeSettings = ({ enabled, time, wind, season, month }: LifePrefs): LifeSettings => ({
+export const lifeSettings = ({
+  enabled,
+  time,
+  wind,
+  rain,
+  season,
+  month,
+}: LifePrefs): LifeSettings => ({
   enabled,
   time: time === 'live' ? 'live' : TIME_MINUTES[time],
   wind,
+  rain: rain ?? 'live',
   season: season ?? 'auto',
   month,
 });

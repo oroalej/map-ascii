@@ -50,7 +50,7 @@ import {
 } from '../glyphs/select';
 import { CellState } from '../picking';
 import { GROUND_TEXTURE } from '../glyphs/roofs';
-import { RAIN } from '../life/wind';
+import { RAIN_DIM } from '../life/drops';
 import { MIST, SKY, skyNoiseGlsl } from '../life/sky';
 import { cellHashGlsl } from './hash';
 import { waterEffectGlsl } from '../life/water';
@@ -284,6 +284,7 @@ uniform vec3 u_noonLift;
 uniform ivec3 u_vehicleOccluders; // trunks, crowns, and woods
 uniform vec3 u_awningPaints[8];
 uniform float u_rain;
+uniform float u_gloom;         // 0-1: how much of the light the rain takes (life/showers.ts)
 ${
   field
     ? `uniform float u_mist;
@@ -491,14 +492,15 @@ float groundMask(vec2 at) {
   return mix(top, bottom, f.y);
 }
 
-// How much direct sun reaches the ground: none at night, nor under cloud, nor in rain.
+// How much direct sun reaches the ground: none at night, nor under cloud, nor in rain but for one in
+// sunshine.
 float directSun() {
-  return u_daylight * clamp((sunThrough - 1.0) / ${float(SKY.shadow)} + 1.0, 0.0, 1.0) * (1.0 - u_rain);
+  return u_daylight * clamp((sunThrough - 1.0) / ${float(SKY.shadow)} + 1.0, 0.0, 1.0) * (1.0 - u_gloom);
 }
 
 // Rain dims the map; its drops are characters of their own (shaders/ascii.ts).
 vec3 rainOver(vec3 color) {
-  return mix(color, color * 0.75 + vec3(0.01, 0.02, 0.04), u_rain * ${float(RAIN.dim)} / 0.25);
+  return mix(color, color * 0.75 + vec3(0.01, 0.02, 0.04), u_gloom * ${float(RAIN_DIM)} / 0.25);
 }
 
 ${

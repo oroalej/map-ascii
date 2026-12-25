@@ -173,6 +173,7 @@ export class SceneSpeechHost {
           reach: MOMENTS.look.reach,
           minutes: env?.minutes,
           rain: env?.rain,
+          falls: env?.falls,
           wetStreets: wetAfterRain(env),
           wind: env?.wind?.strength,
         }).context,

@@ -6,12 +6,14 @@ import type {
 import * as z from 'zod';
 import { PEDDLER_PROPS, PEDDLER_SERVINGS, peddlerHourParts, SHOUT_SYLLABLE } from './peddlers';
 import { isEmergencyData, type EmergencyData } from './emergency-network';
+import { isRunoffData, type RunoffData } from './runoff';
 import type { EmergencyConfig } from './rhythm';
 import { OsmId, OsmAreaId, OsmWayId, MercatorPosition } from './schema-primitives';
 export { OsmId } from './schema-primitives';
 import { isDetailSelection, type DetailSelection } from './detail-selection';
 import { SignalPosition } from './signal-layout';
 import {
+  RAIN_KINDS,
   WIND_STRENGTHS,
   CROP_STAGES,
   FIELD_PLANTS,
@@ -1488,6 +1490,17 @@ const SpeciesListSchema = z
 
 const ShowersSchema = z.strictObject({
   rainyDays: z.array(z.number().min(0).max(31)).length(12),
+  kinds: z
+    .strictObject({
+      shares: z
+        .record(z.enum(RAIN_KINDS), monthly())
+        .refine(
+          (shares) => shares.drizzle.every((_, i) => RAIN_KINDS.some((kind) => shares[kind][i]!)),
+          { message: 'needs a kind with a weight above 0 in every month' },
+        ),
+      source: z.string().min(1),
+    })
+    .optional(),
   source: z.string().min(1),
 });
 
@@ -1607,6 +1620,7 @@ export const Climate = z
     rivers: z
       .strictObject({ level: monthly(z.number().min(-1).max(1)), source: z.string().min(1) })
       .optional(),
+    runoff: z.strictObject({ source: z.string().min(1) }).optional(),
   })
   .superRefine((climate, ctx) => {
     if (climate.mountain?.rain && !climate.rivers)
@@ -2030,6 +2044,8 @@ export const EmergencyConfigSchema = z
   ) satisfies z.ZodType<EmergencyConfig>;
 /** The runtime codec validates the bounded packed graph, including every cross-reference. */
 export const CityEmergency = z.custom<EmergencyData>(isEmergencyData, 'invalid emergency network');
+/** The same for the streams that rain makes in the streets. */
+export const CityRunoff = z.custom<RunoffData>(isRunoffData, 'invalid runoff');
 
 /** Local hours (0–24), wrapping midnight when `to` comes before `from`. */
 const LocalHours = z

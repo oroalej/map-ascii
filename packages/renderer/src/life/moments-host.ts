@@ -353,6 +353,7 @@ export class MomentHost {
     const c: MomentContext<Owner> = {
       zoom,
       rain: env?.rain ?? 0,
+      falls: env?.falls,
       wetStreets: wetAfterRain(env),
       minutes: env?.minutes,
       wind: env?.wind?.strength,

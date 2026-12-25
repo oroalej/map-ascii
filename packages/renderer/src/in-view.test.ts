@@ -526,6 +526,12 @@ it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass 
   expect(first(narrow)).toBeLessThan(first([]));
 });
 
+it('sees the rainwater that runs down a street, also from afar', () => {
+  expect(seen(frame('road_mid', { runoff: true }))).toEqual(['runoff']);
+  expect(seen(frame('road_mid', { runoff: false }))).toEqual([]);
+  expect(seen(frame('road_mid', { runoff: true }, [], 13))).toEqual(['runoff']);
+});
+
 it('sees a flood in the streets and beside them, instead of puddles, and from afar only in them', () => {
   // Low ground all over the view, where it stands deep on the street and just over the kerb.
   const flood = (level: number, radius = 1e4) => ({

@@ -4,6 +4,7 @@ import { airOf, habit } from './air';
 import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
 import { kiteHeard } from './kites';
 import { carryOf, FARTHEST } from './carry';
+import { rainLoops } from './rain-kinds';
 import { floodAbout, pushes } from './wading';
 import { EVENTS, TURNS, turnAt } from './events';
 import { batch, mixes } from './sites';
@@ -43,6 +44,8 @@ type Heard = LoopName | ShotName;
 /** Gains that make the sounds equally loud to the ear, then set how far each stands out. */
 const LOOP_GAIN: Record<LoopName, number> = {
   rain: 0.55,
+  drizzle: 0.24,
+  downpour: 0.47,
   wind: 0.6,
   heights: 0.55,
   gale: 0.42,
@@ -686,21 +689,29 @@ export function loopLevels(
   const wash = 0.6 * ramp(0.35, 1, s.wet) * loudness(passing?.power ?? 0);
   if (wash > hiss) set('wetRoad', near * wash, passing!.pan, passing!.near);
   else set('wetRoad', near * hiss);
-  let rain: { level: number; pan: number; near?: number; take?: number } = {
-    level: s.rain * (0.6 + 0.4 * near),
+  const away = 0.6 + 0.4 * near;
+  const falls = rainLoops(s.rain, s.zoom);
+  // Its bright end hardly fades from afar, or it is a waterfall.
+  const bright = 0.75 + 0.25 * near;
+  let rain: { level: number; pan: number; near: number; take?: number } = {
+    level: falls.rain * away,
     pan: 0,
+    near: bright,
   };
+  let loudest = s.rain * away;
   // On a mountain's slopes it is the same rain, heard from above until the visitor is down in it.
   const slopes = SLOPES.level * s.mountainRain.rain * ramp(...SLOPES.zooms, s.zoom);
-  if (slopes > rain.level) {
+  const above = slopes > loudest;
+  if (above) {
     const take = SLOPES.takes[Math.floor(seconds / SLOPES.turn) % SLOPES.takes.length]!;
     rain = { level: slopes, pan: 0, near: Math.max(SLOPES.near, near), take };
+    loudest = slopes;
   }
   // The visitor's little clouds are softer, and only heard where the city's own rain is not louder.
   for (const shower of s.showers) {
     const from = hearFrom(s, shower);
     const level = 0.45 * shower.rain * near * fade(atHand(from, carryOf('rain')));
-    if (level > rain.level) rain = { level, pan: from.pan };
+    if (level > loudest) [rain, loudest] = [{ level, pan: from.pan, near: bright }, level];
   }
   const { take } = rain;
   set(
@@ -711,6 +722,12 @@ export function loopLevels(
     undefined,
     take === undefined ? undefined : { take },
   );
+  // Of the slopes' rain and the city's only the louder is heard.
+  const city = above ? 0 : away;
+  set('drizzle', falls.drizzle * city);
+  // In strong wind it comes in sheets: each is heard as it sweeps past with its gust.
+  const lull = near * s.wind * (1 - ramp(0.2, 1, air.gust));
+  set('downpour', falls.downpour * city * (1 - 0.4 * lull), 0, bright);
   set('tinRoof', s.rain * ramp(15.5, 19, s.zoom) * Math.sqrt(2 * share(s, ROOFS)));
   const { cicadas } = local;
   if (
@@ -735,6 +752,8 @@ export function loopLevels(
     // In a lull they only whisper: the top of the sound opens up as they bend.
     set(name, low * bends * clamp(more * share) ** 0.75, pan, 0.6 + 0.4 * ramp(0.05, 0.6, bends));
   }
+  const { loud = 0, side = 0 } = s.runoff ?? {};
+  const runoff = loud * ramp(15.5, 18.5, s.zoom);
   const { rise } = s.mountainRain;
   const river = !!s.nearby.water_river;
   let bank = { near: 0, pan: 0 };
@@ -747,7 +766,9 @@ export function loopLevels(
       bank = { near, pan };
       level *= 1 - (1 - SPATE.lapping) * rise;
     }
-    set(name, level, pan, 0.3 + 0.7 * near);
+    // Rainwater in the streets sounds like a creek. Only the louder of the two is heard.
+    if (name === 'stream' && runoff > level) set(name, runoff, side, 0.3 + 0.7 * loud);
+    else set(name, level, pan, 0.3 + 0.7 * near);
   }
   if (rise > 0) {
     // So much water is heard wherever it is in view, and most of all from its bank.
@@ -882,7 +903,7 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
       gain: SHOT_GAIN.drip * under,
     });
   const { roosters, geckos } = local;
-  if (air.rain === 0 && close > 0) {
+  if (air.rain < 0.25 && close > 0) {
     // Roosters live around houses, whether or not one is drawn.
     const dawn = roosters && inHours(roosters.hours, s.minutes / 60);
     if (roosters && homes > 0.1 && (dawn || day > 0.5))
