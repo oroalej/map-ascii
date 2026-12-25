@@ -788,6 +788,8 @@ For owner review in `pnpm dev`:
 
 `streets.unpaved` lists 97 ways: the 62 roads that OpenStreetMap tags `surface=unpaved`, `compacted` or `ground` and the 35 farm tracks (`highway=track`) in the download of October 8, 2026. None was checked on site, and a road without a tag is not claimed to be paved. 11 of them lie outside the published map. What happens on them is illustrative: the dust on the trees, the mud on the tires, and how soon rain and sun change either.
 
+`streets.concrete` lists the 417 ways that OpenStreetMap tags as concrete in the same download. None was checked on site, and a road without a tag is not claimed to be of asphalt, though it is drawn so.
+
 For owner review in `pnpm dev` (`&month=4` is dry, and with the Wind set to Storm it rains):
 
 | What | Where |
@@ -802,14 +804,16 @@ For owner review in `pnpm dev` (`&month=4` is dry, and with the Wind set to Stor
 
 ## Street works
 
-The pack's `life.works` has a garbage round from 05:00 to 11:00, and road repairs and construction sites from 07:00 to 17:00 (SPEC §4 "Street works"). All are illustrative simulations, not the city's collection schedule or a record of real projects.
+The pack's `life.works` has a garbage round from 05:00 to 11:00, road repairs, new concrete and construction sites from 07:00 to 17:00, and checkpoints of the police from 21:00 to 04:00 (SPEC §4 "Street works"). All are illustrative simulations, not the city's collection schedule or a record of real projects.
 
 - **Garbage round.** [Ordinance No. 2001-056](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-056/) has each garbage truck carry a bell or a sound system to announce that it is coming, and people bring their garbage to the pick-up point only at the scheduled time. [Naga City holds truck blessing to boost waste and emergency services](https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/) shows that the trucks are the city's own. The morning hours, the way the truck takes, where it stops, the sound of its bell, its crew and how many neighbors come out are illustrative.
 - **Road repairs.** Manila Bulletin, December 20, 2024, [DPWH to open 2 lanes on Andaya Highway to ease heavy traffic](https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic): "A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan". It shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, the short turns, the crew, its tools and how fast it gets done are illustrative.
+- **New concrete.** Manila Bulletin, December 18, 2024, [DPWH, PNP move to ease heavy traffic in Camarines Sur](https://mb.com.ph/2024/12/18/dpwh-pnp-move-to-ease-heavy-traffic-in-camarines-sur): reblocking, the breaking up and recasting of concrete slabs, had closed a lane of the highway in the province. How it is done follows the Department of Public Works and Highways ([Department Order No. 29, 1999](https://www.dpwh.gov.ph/DPWH/sites/default/files/issuances/DO_029_S1999.pdf)). No report of such a job on a street in Naga was found: where they are, how long each day's work takes, the 15 days a half is closed, the 4.5 m from joint to joint and the paw prints are illustrative.
+- **Night checkpoints.** [Executive Order No. 2010-031](https://www2.naga.gov.ph/wp-content/uploads/2021/07/eo2010-031.pdf) of the city ordered daily checkpoints in its 27 barangays, at places and times that the police and the Public Safety Office set. It is old, and whether it still applies wasn't found. News of checkpoints since: [GMA, June 2024](https://gmanetwork.com/news/topstories/regions/911713/rider-flees-checkpoint-hits-police-vehicle/story), and [Bicol Mail, April 2025](https://www.bicolmail.net/single-post/city-eyed-as-hot-car-gateway-naga-police-roll-out-holy-week-summer-security). What one looks like follows the rules of the national police as [Rappler](https://www.rappler.com/nation/3692-scared-of-checkpoints-know-your-rights) and [GMA](https://gmanetwork.com/news/topstories/specialreports/290336/infographic-what-a-police-checkpoint-should-look-like/story) explain them: a lit place, officers in uniform, a marked car, headlights dimmed, and only a look from outside. Where they stand on which night, their hours, and how long they look are made up, and the officers stand for nobody in particular.
 - **Potholes.** Bicol Mail, April 21, 2023, [DPWH Cam. Norte fixing road potholes in rush](https://www.bicolmail.net/single-post/dpwh-cam-norte-fixing-road-potholes-in-rush): in the province next to this one potholes came in the long rainy days since December, and were patched once it was dry. How many open in each month follows the rainy days at Daet (`climate.showers`). Where they are, how large, how full, and how long until a crew comes are illustrative: none is a report of a real pothole.
 - **Construction sites.** They are made up and cite nothing: no building that goes up on the map is a real project, planned or under way, and the land it stands on is only land where OpenStreetMap has nothing. Where they are, how long they take, their size, the crew and the crane are illustrative.
 
-With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 77% of days, two on 13% and none on 10% (120 days from December 24, 2026, in the simulation).
+With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 80% of days, two on 10% and none on 10% (120 days from December 24, 2026, in the simulation).
 
 For owner review in `pnpm dev`, one place for each day, in today's city. Crews and building sites only take land and streets that are free, so they stand elsewhere with older map files: `pnpm data:fetch --force` gets the pinned ones. The Time decides how far they are: 07:30 cutting, 10:00 digging, 13:30 filling, 15:30 rolling, 18:00 only the patch.
 
@@ -818,13 +822,24 @@ For owner review in `pnpm dev`, one place for each day, in today's city. Crews a
 | December 24, 2026 | `/naga?lat=13.62870&lng=123.18796&z=19` |
 | December 25 | `/naga?lat=13.62675&lng=123.18382&z=19` |
 | December 26 | `/naga?lat=13.62536&lng=123.18444&z=19` |
-| December 27 | `/naga?lat=13.61985&lng=123.18249&z=19` |
+| December 27 | `/naga?lat=13.62870&lng=123.18796&z=19` |
 | December 28 | `/naga?lat=13.62391&lng=123.18798&z=19` |
 | December 29 | `/naga?lat=13.62351&lng=123.18843&z=19` |
 | December 30 | `/naga?lat=13.62668&lng=123.18277&z=19` |
 | December 31 | `/naga?lat=13.62669&lng=123.18378&z=19` |
 | January 1, 2027 | `/naga?lat=13.62542&lng=123.18446&z=19` |
 | January 2 | `/naga?lat=13.62357&lng=123.18846&z=19` |
+
+New concrete on December 24, 2026: `/naga?lat=13.62673&lng=123.19656&z=20` (its first half dries; the other half is broken up from January 1), `/naga?lat=13.61970&lng=123.16848&z=20` (gravel), `/naga?lat=13.60806&lng=123.20138&z=20` and `/naga?lat=13.61460&lng=123.21337&z=20` (their second halves dry). Checkpoints, from 21:00 on:
+
+| Night of | Where |
+| --- | --- |
+| December 24, 2026 | `/naga?lat=13.62815&lng=123.19107&z=19.5` |
+| December 25 | `/naga?lat=13.62683&lng=123.18279&z=19.5` |
+| December 26 | `/naga?lat=13.62398&lng=123.18801&z=19.5` |
+| December 27 | `/naga?lat=13.62391&lng=123.18798&z=19.5` |
+| December 28 | `/naga?lat=13.62964&lng=123.19997&z=19.5` |
+| December 29 | `/naga?lat=13.62014&lng=123.19016&z=19.5` |
 
 There are about 57 potholes to a square kilometer in December and 32 in May (the 49 tiles around the center). To see them full, set the Wind to Storm and wait a minute: `/naga?lat=13.62904&lng=123.19227&z=19.4` and `/naga?lat=13.62608&lng=123.20247&z=19.4` have several, with neighbors at the curb and somebody splashed every few minutes.
 
