@@ -2,6 +2,7 @@ import type { RainKind } from '@atlas/shared';
 import { isFocused } from '../focus';
 import { windFrom } from '../glyphs/select';
 import { cityTime } from '../life/clock';
+import { type CloudsNow, cloudSeason } from '../life/cloud-looks';
 import { dustSeason, stepDust, stepWashed, type Washed } from '../life/dust';
 import { carryGusts } from '../life/gusts';
 import { glowOf, LIGHTNING, strikeAt } from '../life/lightning';
@@ -19,18 +20,18 @@ import {
   SHOWERS,
   showersBetween,
 } from '../life/showers';
-import { creptFog, driftClouds, type Meters, MIST, SKY, skyGrid } from '../life/sky';
+import { creptFog, driftClouds, type Meters, MIST, SAME_CLOUDS, SKY, skyGrid } from '../life/sky';
 import { prevailingWind, rainFor, stillWind, windAt, type WindNow, windVane } from '../life/wind';
 import type { Weather } from '../passes';
 import { fogLies, lampsDay, sharedTime } from './day';
 import { soak } from './lights';
 import { cursorRipplesEnabled } from './pointer';
-import { cloudDetail, fishLeap } from './reads';
+import { cloudDetail, cloudShadows, fishLeap } from './reads';
 import { shadeHere } from './slopes';
 import { type AtlasState, lifeRunning } from './state';
 import { askForRunoff, floodHere, stepSights, stepWaters } from './storm';
 import { inPast } from './timeline';
-import { groundAt, viewBounds } from './view';
+import { groundAt } from './view';
 
 /** Wind, showers and storms, and how wet, dusty and muddy they leave the city. */
 export class WeatherState {
@@ -68,6 +69,10 @@ export class WeatherState {
    */
   readonly vane = windVane();
 
+  /** The clouds of the month (life/cloud-looks.ts), as `stepSky` last had them. */
+  readonly cloudsIn: ReturnType<typeof cloudSeason>;
+  clouds: CloudsNow = { base: SAME_CLOUDS, share: 1 };
+
   /** `wetness` of the city and of the slopes: whoever flies from one to the other leaves it there. */
   cityWet: Wetness | undefined;
   slopesWet: Wetness | undefined;
@@ -94,6 +99,7 @@ export class WeatherState {
 
   constructor(atlas: AtlasState) {
     this.wetAt = this.lastCloudAt;
+    this.cloudsIn = cloudSeason(atlas.options.climate);
     this.showerChanceAt = (at) => showerChanceAt(atlas, at);
     this.rainKindAt = (at, roll) => rainKindAt(atlas, at, roll);
   }
@@ -140,9 +146,13 @@ export const cityRain = (atlas: AtlasState): number =>
 export const falling = (atlas: AtlasState) =>
   atlas.weather.shower?.rain ? atlas.weather.shower.kind : undefined;
 
+/** The same for whoever tells the visitor, with a dry gray day besides. */
+export const skyNow = (atlas: AtlasState) =>
+  falling(atlas) ?? (atlas.day.gray > 0.5 && atlas.day.sun ? 'overcast' : undefined);
+
 /** The shower there is at `at`, while the wind is live, or the rain the visitor picked. */
 export const passingShower = (atlas: AtlasState, at: Date, sunny = true): Shower | undefined =>
-  atlas.life.rain === 'none'
+  atlas.life.rain === 'none' || atlas.life.rain === 'overcast'
     ? undefined
     : atlas.life.rain !== 'live'
       ? chosenRain(atlas.life.rain, sunny)
@@ -256,12 +266,14 @@ const rainedBefore = (atlas: AtlasState): Mud | undefined => {
 /** Clouds, rain and the water it leaves, lightning, mist and the mountain, up to now. */
 export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: boolean) => {
   const { weather, storm, slopes, pointer, travel } = atlas;
+  weather.clouds = weather.cloudsIn(atlas.day.weatherMonth, now / 1000, atlas.reducedMotion);
   if (atlas.watch.watched() && !atlas.reducedMotion)
     weather.cloudOffset = driftClouds(
       weather.cloudOffset,
       wind,
       (now - weather.lastCloudAt) / 1000,
       false,
+      weather.clouds.base.speed,
     );
   if (atlas.watch.watched() && !atlas.reducedMotion)
     weather.gustOffset = carryGusts(weather.gustOffset, wind, (now - weather.lastCloudAt) / 1000);
@@ -353,10 +365,11 @@ export const weatherNow = (
     detail: cursorRipplesEnabled(atlas),
     fish: fishLeap(atlas),
     cloudCover: day.cover,
+    gray: day.gray,
     cloudSeed: sky.seed,
     cloudDetail: cloudDetail(atlas),
-    // Where the mountain's own clouds stand, the ground is dark below those.
-    cloudShadows: 1 - (atlas.slopes.mountain?.high(viewBounds(atlas)) ?? 0),
+    cloudShadows: cloudShadows(atlas),
+    clouds: weather.clouds.base,
     cloudOffset: weather.cloudOffset,
     shaded,
     ...(cells.placement?.world ? skyGrid(sky, cells.placement.world) : {}),

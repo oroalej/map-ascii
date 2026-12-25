@@ -1,6 +1,7 @@
 import type { TideNow } from '@atlas/shared';
 import { asciiBox } from '../ascii';
 import type { Fields } from '../fields';
+import { feltSun } from '../life/gray-days';
 import { isHeard } from '../life/bystander';
 import { eventGroundAllows, groundForRoute } from '../life/ground-events';
 import { gustOverMap } from '../life/gusts';
@@ -78,7 +79,7 @@ const wildScene = (
       day: day.cityDay,
       seed: atlas.sky.seed,
     },
-    sunAltitude: day.emojiSunAltitude ?? 90,
+    sunAltitude: feltSun(day.emojiSunAltitude ?? 90, day.gray),
     minutes: day.cityMinutes,
     rain: weather.wetness?.rain ?? currentRain(atlas),
     wet: weather.wetness?.wet ?? 0,

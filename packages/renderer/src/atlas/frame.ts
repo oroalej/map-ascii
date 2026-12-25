@@ -157,6 +157,7 @@ const drawnNow = (
       weather,
       sun: day.sun,
       sunAt: day.sunAt,
+      moonCast: day.moonCast,
       shadows,
       daylight: day.daylight,
       moon: day.moon,
