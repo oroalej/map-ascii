@@ -25,6 +25,7 @@ import {
   farmShape,
   inFarm,
   LAND,
+  type Box,
   type FarmShape,
   type Ground,
   type Plot,
@@ -417,6 +418,9 @@ function keep<Of>(all: Map<number, Of>, key: number, one: Of) {
   if (all.size > KEPT) all.delete(all.keys().next().value!);
 }
 
+/** How far a farm reaches from its middle at the most, m: on the outside of a sharp bend it is drawn out. */
+const REACH = 300;
+
 /** The farms there are, each worked out once a day, and again when more of the map has come in. */
 export class Farms {
   private shapes = new Map<number, FarmShape>();
@@ -436,12 +440,21 @@ export class Farms {
     private lay = new FieldLay(),
   ) {}
 
-  /** More of the map is in, or less: forgets the farms of these blocks. */
-  recover(covered: (farm: FarmShape, at: Spot) => boolean | undefined, blocks: readonly Block[]) {
+  /** More of the map is in, or less: forgets the farms that reach into these parts of it, m. */
+  recover(covered: (farm: FarmShape, at: Spot) => boolean | undefined, parts: readonly Box[]) {
     this.covered = covered;
     this.news++;
-    for (const block of blocks)
-      for (const half of [0, 1] as const) this.farms.delete(keyOf(block, half));
+    for (const [key, farm] of this.farms) {
+      const [x, y] = middleOf(farm);
+      if (
+        parts.some(
+          ([x0, y0, x1, y1]) =>
+            x > x0 - REACH && x < x1 + REACH && y > y0 - REACH && y < y1 + REACH,
+        )
+      )
+        // prettier-ignore
+        this.farms.delete(key);
+    }
   }
   /** The city's date, and what grows there when. */
   update(calendar: Calendar) {

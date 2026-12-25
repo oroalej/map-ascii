@@ -47,6 +47,15 @@ describe('the file', () => {
     ])
       expect(() => decodeLay(wrong)).toThrow('lay');
   });
+
+  it('has no more than the shader has room for', () => {
+    const line = { from: [123.2, 13.62] as [number, number], heading: 0, bends: [0, 0, 0] };
+    const lines = (count: number) =>
+      encodeLay({ ...LAID, lines: Array.from({ length: count }, () => line) });
+    expect(decodeLay(lines(400)).lines).toHaveLength(400);
+    expect(() => decodeLay(lines(500))).toThrow('room');
+    expect(() => decodeLay({ ...encodeLay(LAID), cols: 1025 })).toThrow('squares');
+  });
 });
 
 describe('arcs', () => {

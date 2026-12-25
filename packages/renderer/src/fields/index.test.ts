@@ -1,4 +1,4 @@
-import { lngLatToTile, TILE_EXTENT } from '@atlas/shared';
+import { encodeLay, lngLatToTile, TILE_EXTENT } from '@atlas/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DrawingFrame } from '../drawings/frame';
 import type { CellTargets, GL } from '../gpu';
@@ -16,11 +16,11 @@ import { Planters } from './crews/planters';
 import { Till } from './crews/till';
 import { Reapers } from './crews/reapers';
 import { atWork, Farms, isToil, middleOf, type Farm, type Job } from './farms';
-import { Fields, type FieldView } from './index';
+import { Fields, readable, type FieldView } from './index';
 import { HUT, hutIn, LAND, ofFarm } from './land';
 import { PATCH } from './plots';
 import type { Crew, FieldScene, Harvest } from './scene';
-import { CROPS, farmsOn, farmWith, fieldOn, ground } from './testing';
+import { BENDS, CROPS, farmsOn, farmWith, fieldOn, ground } from './testing';
 
 /** What the ground was drawn from last. */
 let patches: readonly Patch[] = [];
@@ -455,6 +455,13 @@ describe('what a click is on', () => {
     expect(fields.under(spot)).toBe('water');
   });
 
+  it('goes by no lay that is broken', () => {
+    const file = encodeLay(BENDS);
+    expect(readable(file)).toBe(file);
+    expect(readable({ ...file, farmed: '' })).toBeUndefined();
+    expect(readable(undefined)).toBeUndefined();
+  });
+
   it('is the hut of whoever lives there, and only right on it', () => {
     const fields = fieldsWith();
     fields.update(scene);
@@ -478,6 +485,13 @@ describe('what a click is on', () => {
       expect(at[1] + size[1] - y).toBeGreaterThan(HUT.deep / 2);
     }
     expect(fields.hutAt(spot)).toBeUndefined();
+    // In the past the farmland has its plain rows, and none of them.
+    const [one] = homes;
+    const door = ground.mapIn(one!, hutIn(one!.home!));
+    fields.clear();
+    expect([fields.hutAt(door), fields.under(door)]).toEqual([undefined, undefined]);
+    fields.update(scene);
+    expect(fields.hutAt(door)).toBeDefined();
   });
 
   it('is nothing off the farmland, or from where there are only patches', () => {

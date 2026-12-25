@@ -29,7 +29,13 @@ export const LAY = { arc: 48, square: 64 } as const;
 const UNITS = { place: 1e-5, heading: 1e-3, bend: 1e-5 } as const;
 /** No arc bends more sharply than this, 1/m, or plots inside the bend would have no room. */
 export const SHARPEST = 1 / 100;
-const MOST = { arcs: 60_000, squares: 400_000 } as const;
+/**
+ * What the shader's textures have room for (fields/drawing.ts), 2048 a side at the least: `arcs` with
+ * the two at each line's ends, `blocks` of plots along all the lines, and squares.
+ */
+const MOST = { arcs: 60_000, blocks: 5900, cols: 1024, rows: 2048 } as const;
+/** The blocks along a line, at the most: they are 102.4 m long, and there are some past its ends. */
+const blocksOf = (arcs: number) => Math.ceil((arcs * LAY.arc) / 102.4) + 11;
 
 /** A line as the file has it, so whoever makes one can go on from where it really is. */
 export const layUnits = {
@@ -79,17 +85,18 @@ export function decodeLay(value: unknown): Lay {
   };
   if (!isLayShape(value)) return fail('not one');
   const { lines: packed, corner, cols, rows, farmed: runs } = value;
-  if (!(cols > 0 && rows > 0) || cols * rows > MOST.squares) return fail('squares');
+  if (!(cols > 0 && rows > 0) || cols > MOST.cols || rows > MOST.rows) return fail('squares');
 
   const lines: LayLine[] = [];
   const numbers = unpackVarints(packed);
   let [x, y] = corner.map((v) => Math.round(v / UNITS.place)) as [number, number];
-  let arcs = 0;
+  let [arcs, blocks] = [0, 0];
   for (let at = 0; at < numbers.length;) {
     const [east, north, heading, count] = numbers.slice(at, at + 4) as [number, number, number, number]; // prettier-ignore
     at += 4;
-    arcs += count;
-    if (!(count > 0) || at + count > numbers.length || arcs > MOST.arcs) return fail('a line that ends early'); // prettier-ignore
+    if (!(count > 0) || at + count > numbers.length) return fail('a line that ends early');
+    [arcs, blocks] = [arcs + count + 2, blocks + blocksOf(count)];
+    if (arcs > MOST.arcs || blocks > MOST.blocks) return fail('more lines than there is room for');
     [x, y] = [x + east, y + north];
     const bends = numbers.slice(at, (at += count)).map((bend) => bend * UNITS.bend);
     if (bends.some((bend) => Math.abs(bend) > SHARPEST * 1.01)) return fail('too sharp a bend');

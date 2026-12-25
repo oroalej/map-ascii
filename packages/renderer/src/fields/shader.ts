@@ -219,6 +219,7 @@ void main() {
       glyph = grain < 0.5 ? ':' : '.';
       color = vec3(0.24, 0.2, 0.17);
     } else if (out_ < 1.0 && leaf && far > 4.5) {
+      to_ = along * to_.x + away * to_.y;
       glyph = out_ < 0.16 ? '@' : stroke(to_, cell, '-', '|');
       color = mix(vec3(0.46, 0.8, 0.3), vec3(0.72, 0.96, 0.44), out_) * (0.8 + 0.2 * own_);
     } else if (far < 6.2) {

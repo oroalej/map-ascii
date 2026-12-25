@@ -252,7 +252,7 @@ City {                           // cities/<slug>/city.json
       // calendar, and the share `offSeason` of them at any time of the year. Without it all are alike.
       stagger?: { days: number; offSeason: number; source: string };
     };
-    lay?: boolean; // the plots lie along roads and creeks (step 12-lay); without it, along the map
+    lay?: true; // the plots lie along roads and creeks (step 12-lay); without it, along the map
     // Farms on the slopes with small mixed plots (SPEC.md §4 "Upland farms"): the share of the farms in
     // each area, and how often each plant is on a plot, as weights.
     upland?: {

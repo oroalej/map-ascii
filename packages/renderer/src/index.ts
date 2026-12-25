@@ -4174,15 +4174,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!rice) return;
     // Without it they lie straight, rather than not at all.
     const lay = options.lay?.().catch(() => undefined);
-    if (lay) void lay.then((found) => host.setFarmland([crops!, options.bounds, found]));
-    void Promise.all([import('./fields'), lay]).then(
-      ([of, found]) => {
+    void Promise.all([import('./fields'), lay])
+      .then(([of, file]) => {
+        // Nor does one that cannot be read keep them, or the simulation, from going on.
+        const found = of.readable(file);
         fields = new of.Fields(sky, rice, undefined, found);
         drawDirty = true;
-      },
+        return found;
+      })
       // Farmland keeps its plain rows.
-      () => {},
-    );
+      .catch(() => undefined)
+      .then((found) => {
+        if (lay) host.setFarmland([crops!, options.bounds, found]);
+      });
   };
   /** The streams that hard rain makes in the streets (runoff/), once it has rained that hard. */
   let runoff: Runoff | undefined;
@@ -5901,7 +5905,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const field = clicked?.kind === 'grass' ? fields?.under(tap.at) : undefined;
       if (!field && tapFestive({ at: tap.at, ground: clicked?.kind, feature })) return;
       // Whoever lives in a hut there looks out as from any house.
-      const hut = field && fields?.hutAt(tap.at);
+      const hut = field && field !== 'somebody' ? fields?.hutAt(tap.at) : undefined;
       const ground = hut ? touch!.hutGround(hut) : clicked;
       if (!hut && field && field !== 'crop') {
         const wet = field === 'water';

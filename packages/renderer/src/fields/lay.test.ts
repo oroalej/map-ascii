@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { sample } from '../life/exhaust';
 import { Ground } from './land';
 import { BLOCK, FieldLay, NEAR, OPEN, ROUND } from './lay';
+import { sheetOf } from './plots';
 import { ANCHOR, BENDS, bent } from './testing';
 
 const { lay } = bent;
@@ -102,6 +103,23 @@ describe('land that lies by roads and creeks', () => {
       if (one && two) other += +(one.strip !== two.strip || Math.hypot(one.u - two.u, one.v - two.v) > 3); // prettier-ignore
     }
     expect(other / 500).toBeLessThan(0.02);
+  });
+
+  it('fits a texture of 2048 a side, with as many lines as a file may have', () => {
+    const line = { from: BENDS.corner, heading: 0, bends: [0, 0, 0] };
+    const holds = (count: number) =>
+      decodeLay(encodeLay({ ...BENDS, lines: Array.from({ length: count }, () => line) }));
+    let count = 1;
+    while (count < 5000) {
+      try {
+        holds(count + 1);
+        count++;
+      } catch {
+        break;
+      }
+    }
+    expect(count).toBeGreaterThan(300);
+    expect(sheetOf(new Ground(ANCHOR, holds(count)).lay.slots).rows).toBeLessThanOrEqual(2048);
   });
 });
 

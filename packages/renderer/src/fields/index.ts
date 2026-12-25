@@ -93,6 +93,15 @@ function boundsOf(tile: TileId): LngLatBounds {
 /** People set off so long before their day begins, minutes, and are there when it does. */
 const AHEAD = 0.75;
 
+/** How the fields lie, unless that is broken, as where a page that is still open gets a newer one. */
+export function readable(lay: LayFile | undefined): LayFile | undefined {
+  try {
+    return lay && decodeLay(lay) && lay;
+  } catch {
+    return undefined;
+  }
+}
+
 /** What the fields are asked for the ground's sake, in every frame. */
 export type FieldView = {
   bounds: LngLatBounds;
@@ -153,7 +162,7 @@ export class Fields {
     this.cover = new Cover(view.tiles);
     this.farms.recover(
       (farm, at) => this.cover.at(this.ground.mapIn(farm, at)),
-      news.flatMap(({ tile }) => this.blocks(boundsOf(tile))),
+      news.map(({ tile }) => this.ground.boxOf(boundsOf(tile))),
     );
   }
 
@@ -337,6 +346,8 @@ export class Fields {
     for (const crew of this.crews) crew.poke?.(at);
   }
   clear() {
+    // Nor is there anything to click.
+    this.wide = Infinity;
     this.touches = this.cues = this.puffs = this.folk = [];
     this.fastest = 0;
     this.commute.clear();

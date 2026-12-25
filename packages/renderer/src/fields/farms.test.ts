@@ -30,6 +30,7 @@ import {
   type Job,
   type PlotLook,
   type Toil,
+  middleOf,
 } from './farms';
 import { Front } from './fronts';
 import { FieldLay, OPEN } from './lay';
@@ -156,14 +157,15 @@ describe('jobs', () => {
       () => true,
     );
     farms.update({ crops: CROPS, year: 2026, dayOfYear: 10 });
-    const [here, there] = [farms.at([OPEN, 1, 1], 0), farms.at([OPEN, 2, 1], 0)];
+    const [here, there] = [farms.at([OPEN, 1, 1], 0), farms.at([OPEN, 6, 1], 0)];
     expect(here).toMatchObject({ order: [], job: undefined });
     // Once that part of it is in, its farms are worked out anew.
     const { news } = farms;
-    farms.recover(() => true, [[OPEN, 1, 1]]);
+    const [x, y] = middleOf(here);
+    farms.recover(() => true, [[x - 1, y - 1, x + 1, y + 1]]);
     expect(farms.news).toBeGreaterThan(news);
     expect(farms.at([OPEN, 1, 1], 0).order).toHaveLength(6);
-    expect(farms.at([OPEN, 2, 1], 0)).toBe(there);
+    expect(farms.at([OPEN, 6, 1], 0)).toBe(there);
   });
 
   it('keeps only so many of them', () => {
