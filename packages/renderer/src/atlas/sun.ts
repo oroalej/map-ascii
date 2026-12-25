@@ -26,6 +26,7 @@ import { cloudCover, FOG, moonThrough, morningMist, nightFog, SKY } from '../lif
 import { daylight as daylightAt, solarPosition, sunGlint } from '../life/sun';
 import { yearAt } from '../life/year';
 import { stillDue } from '../pacing';
+import { ringBells } from './bells';
 import { nightCame, sharedTime, updateSeason, vigilNow } from './day';
 import { eventRun } from './events';
 import { clearLifePointer } from './pointer';
@@ -118,6 +119,7 @@ export const updateSun = (atlas: AtlasState, at: number) => {
     : hour === undefined && !daysAway
       ? atlas.now()
       : atCityMinutes(atlas.now(), atlas.zone, hour ?? real.minutes, daysAway);
+  day.moment = moment;
   const local = cityTime(moment, atlas.zone);
   // Only the sun moves as it plays: people, shops and the sky have the hour that it comes to.
   const position = solarPosition(
@@ -236,6 +238,7 @@ export const updateSun = (atlas: AtlasState, at: number) => {
   if (hour !== undefined || playedTime) day.midnight = undefined;
   else if (Math.abs(began - (day.midnight ?? Infinity)) > 1) day.midnight = began;
   day.cityWeekday = local.weekday;
+  ringBells(atlas, local, at);
   day.dismissal = dismissalNow(local, options.cityLife);
   day.cityDay = real.day;
   const nextActivity = activityLevels(

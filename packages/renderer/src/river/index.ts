@@ -10,17 +10,29 @@ import type { LifeTile } from '../life/simulate';
 import type { Heave, LngLat, WildCue, WildScene } from '../wildlife/scene';
 import { inside } from '../wildlife/plane';
 import { Shore } from '../wildlife/shore';
+import type { SoundingPlace } from '../surroundings';
+import type { TideConfig, TideNow } from '@atlas/shared';
 import { crestsApart, drawRiver, RIVER, waterLit } from './draw';
 import { Glints } from './glints';
+import { WAKES } from './current';
+import { Currents } from './tide';
 import { Trails } from './trails';
+import { Ways } from './ways';
 
 /** Waves are heard at a bank from this height on, 0-1, and those of one boat there only so often, s. */
 const LAPS = { from: 0.12, apart: 4.2 } as const;
+
+/** At so many m/s the water is loudest at a bridge's post; less than this share of it is not heard. */
+const EDDIES = { full: 1.6, from: 0.1, near: 40 } as const;
+/** How long the ways of the water may take of a frame, ms. */
+const LAYS = 3;
 
 export class River {
   private readonly shore = new Shore();
   private readonly trails = new Trails(this.shore);
   private readonly glints = new Glints(this.shore);
+  private readonly currents: Currents;
+  private readonly ways: Ways;
   private readonly heard = new Map<number, number>();
   private bounds: LngLatBounds = [0, 0, 0, 0];
   private clock = 0;
@@ -29,16 +41,35 @@ export class River {
   /** What was heard of the waves in the last `update`. */
   cues: readonly WildCue[] = [];
 
+  /** `tide` is the city's, if the sea gets to its rivers. */
+  constructor(tide?: TideConfig) {
+    this.currents = new Currents(tide);
+    this.ways = new Ways(this.currents.share);
+  }
+
   /** The water in the view, also where nobody lives, and how high the rivers stand (`WildScene.river`). */
   settle(tiles: readonly LifeTile[], river: number, bounds: LngLatBounds) {
     this.bounds = bounds;
-    if (this.shore.update(tiles, river)) this.glints.clear();
+    if (!this.shore.update(tiles, river)) return;
+    this.glints.clear();
+    this.ways.update(tiles, river);
+  }
+
+  /**
+   * The current of a frame, also where nobody lives and nothing moves: then it is `still`, and what
+   * would turn it does so at once.
+   */
+  flow(scene: Pick<WildScene, 'clock' | 'moment' | 'rush' | 'year'>, still = false) {
+    const passed = Math.min(1, Math.max(0, scene.clock - this.clock));
+    this.clock = scene.clock;
+    this.currents.update(scene, still);
+    for (const post of this.ways.posts)
+      post.went += Math.abs(this.currents.speed(post.share)) * WAKES.pace * passed;
   }
 
   /** The boats of a frame, before those that their waves rock (wildlife/). */
   update(scene: WildScene) {
     const { clock, bounds, tall } = scene;
-    this.clock = clock;
     this.tall = tall;
     this.trails.update(scene);
     const cues: WildCue[] = [];
@@ -58,17 +89,53 @@ export class River {
   readonly heaves = (at: LngLat): Heave | undefined => this.trails.heaveAt(at, this.apart);
   private readonly apart = (speed: number) => crestsApart(speed, this.tall);
 
+  /** `WildScene.current` */
+  get current(): (at: LngLat) => number {
+    return this.currents.at;
+  }
+  /** What the water sounds like behind the posts of the bridges, in view or close to it. */
+  get eddies(): SoundingPlace[] {
+    return this.ways.posts.flatMap(({ at, share }) => {
+      const force = Math.min(1, Math.abs(this.currents.speed(share)) / EDDIES.full);
+      if (force < EDDIES.from || !inside(this.bounds, at, EDDIES.near)) return [];
+      return [{ kind: 'eddy', lng: at[0], lat: at[1], force }];
+    });
+  }
+  /** The river's place closest to the middle of the view, of those in it that the tide gets to. */
+  get tidal(): LngLat | undefined {
+    const [west, south, east, north] = this.bounds;
+    const wide = Math.cos((south * Math.PI) / 180);
+    let [nearest, found]: [number, LngLat | undefined] = [Infinity, undefined];
+    for (const { steps } of this.ways.ways)
+      for (const { at, share } of steps) {
+        if (share < 0.5 || !inside(this.bounds, at)) continue;
+        const far = Math.hypot((at[0] - (west + east) / 2) * wide, at[1] - (south + north) / 2);
+        if (far < nearest) [nearest, found] = [far, at];
+      }
+    return found;
+  }
+  /** What the tide does just now, in a city that has one; and the visitor turns it. */
+  get tide(): TideNow | undefined {
+    return this.currents.tide;
+  }
+  turnTide() {
+    this.currents.turn();
+  }
+
   /** `DrawingFrame.waterLit`: 0 where there is no water in the view, too. */
   readonly lit = (frame: Parameters<typeof waterLit>[0]) =>
     this.shore.around(this.bounds) ? waterLit(frame) : 0;
   readonly draw: Drawing = (gl, programs, targets, frame) => {
     const { fixtures, agents, daylight, weather, time, clock } = frame;
     const lampDay = weather.lampDay ?? daylight;
+    // A little with each frame, or the map would halt whenever a tile comes; all of it on one at rest.
+    if (waterLit(frame)) this.ways.lay(this.shore, time ? LAYS : undefined);
     drawRiver(gl, programs, targets, frame, {
       glints: () =>
         this.glints.of({ fixtures, agents, lampDay, bounds: this.bounds, time, clock }, RIVER.most),
       trails: this.trails,
       clock: this.clock,
+      flowing: { ways: this.ways.ways, posts: this.ways.posts, speed: this.currents.speed },
       water: this.shore.around(this.bounds),
     });
   };

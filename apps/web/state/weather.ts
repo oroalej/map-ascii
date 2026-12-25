@@ -1,4 +1,4 @@
-import type { MountainRain, RainKind } from '@atlas/shared';
+import type { MountainRain, RainKind, TideNow } from '@atlas/shared';
 import { useSyncExternalStore } from 'react';
 import { useAtlasInstance } from './store';
 
@@ -28,6 +28,16 @@ export function useMountainRain(): MountainRain | null {
   return useSyncExternalStore(
     (change) => atlas?.on('mountainrainchange', change) ?? (() => {}),
     () => atlas?.getMountainRain() ?? null,
+    () => null,
+  );
+}
+
+/** What the tide does in the city's rivers, in a city that it gets to. */
+export function useTide(): TideNow | null {
+  const atlas = useAtlasInstance((s) => s.atlas);
+  return useSyncExternalStore(
+    (change) => atlas?.on('tidechange', change) ?? (() => {}),
+    () => atlas?.getTide() ?? null,
     () => null,
   );
 }

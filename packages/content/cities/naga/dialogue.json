@@ -26838,6 +26838,11 @@
             "bcl": "Dai nagpapahingalo an tubig.",
             "en": "The water never takes a rest.",
             "fil": "Hindi nagpapahinga ang tubig."
+          },
+          {
+            "bcl": "Taob daw ngunyan, o hunas?",
+            "en": "Is it high tide now, or low?",
+            "fil": "High tide kaya ngayon, o low tide?"
           }
         ]
       ],
@@ -27070,6 +27075,11 @@
             "bcl": "Kun may baroto ako, mayong traffic!",
             "en": "If I had a boat, there'd be no traffic!",
             "fil": "Kung may bangka ako, walang traffic!"
+          },
+          {
+            "bcl": "An mga baroto, garo naghahalat nin taob.",
+            "en": "The boats look like they're waiting for high tide.",
+            "fil": "Ang mga bangka, parang naghihintay ng high tide."
           }
         ]
       ],

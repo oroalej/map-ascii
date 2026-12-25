@@ -13,6 +13,7 @@ import { festiveLoops } from './festive';
 import { FESTIVE_LOOP_GAIN, FESTIVE_SHOT_GAIN } from './festive/tables';
 import { batch, mixes } from './sites';
 import type { Standstill } from './standstill';
+import { heights, roadside } from './travel';
 import {
   atHand,
   clamp,
@@ -93,7 +94,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   carnival: 0.24,
   musicBox: 0.16,
   drums: 0.6,
-  cityHum: 0.16,
+  cityHum: 0.2,
   wetRoad: 0.09,
   stream: 0.4,
   torrent: 0.7,
@@ -390,7 +391,6 @@ const CALLS_A_MINUTE = {
   bikeBell: 0.6,
   vendorBell: 5,
   takatak: 5,
-  trainHorn: 1.5,
   moo: 1.5,
   bounce: 14,
   airBrake: 0.3,
@@ -443,6 +443,7 @@ const PLACE_SOUNDS: Record<Surroundings['places'][number]['kind'], Heard | undef
   generator: 'generator',
   whirl: 'whirl',
   drain: 'drain',
+  eddy: 'whirl',
   wire: 'buzz',
   fire: 'fireCrackle',
   hose: 'hose',
@@ -565,9 +566,8 @@ function listen(
   } else if (kind === 'cat') hear(agent.rest === 'purr' ? 'purr' : 'meow');
   else if (kind === 'train') {
     if (agent.parked) return;
+    // Its horn is heard at the crossings (trains.ts).
     hear('train');
-    // Its cars come one by one, and only the first of them blows.
-    if (vehicle === 'locomotive') hear('trainHorn');
   } else if (agent.bird) {
     const { species, mark } = agent.bird;
     // The pigeons of a plaza, which nobody can inspect, are heard as they coo (wild.ts `Cues`), and
@@ -637,8 +637,8 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
     crowd.power += power;
   };
   const moveTo = (at: { lng: number; lat: number }) => {
-    from = hearFrom(s, at);
-    return closeness(from, FARTHEST) > 0;
+    from = hearFrom(s, at, !!agent?.bird);
+    return from.seen > 0 && from.heavy < FARTHEST;
   };
   for (agent of s.agents) if (moveTo(agent)) listen(agent, s, local, hear);
   agent = undefined;
@@ -818,7 +818,10 @@ export function loopLevels(
   const night = ramp(-3, -9, s.sunAltitude);
   const dry = 1 - 0.8 * air.rain;
   // The city as a whole, from too far up to tell one engine from another; by its own rhythm.
-  if (!s.past) set('cityHum', (1 - 0.8 * near) * air.busy * built(s));
+  // Down there it is what is left of the main road in the next alley (travel.ts).
+  const { low: street, high } = heights(s.zoom);
+  const town = s.past ? 0 : (1 - 0.8 * street) * (1 - 0.9 * high) * air.busy * built(s);
+  set('cityHum', town * (1 - street * (1 - roadside(s))));
   const wheels = ROAD_LOOPS.reduce((sum, name) => sum + (heard.get(name)?.power ?? 0), 0);
   // In the rain all the wheels hiss together, and while the street dries only whoever is nearest.
   const hiss = s.rain * loudness(wheels);
@@ -883,11 +886,14 @@ export function loopLevels(
     set('cicadas', dry * ramp(15, 18, s.zoom) * Math.sqrt(2 * share(s, TREES)));
   // Up high there is little but wind. On the ground a gust is heard as it crosses the view (it is
   // the one that bends what is drawn there), and most of all in what it bends.
-  const blows = s.wind * (0.5 - 0.15 * near);
+  // Zoomed all the way out there is always some, unless there is none at all (reduced motion).
+  const least = s.wind > 0 ? 0.6 * high : 0;
+  const blows = Math.max(s.wind, least) * (0.5 - 0.15 * near);
   // Around the clouds on a mountain it is another wind, far off and calm, most of all inside them. The
   // street's own makes room for it: together they are no louder than that one was.
   const aloft = s.cloud * ramp(...ALOFT.clouds, s.zoom) * (1 - 0.4 * ramp(...ALOFT.ground, s.zoom));
-  set('wind', blows * (1 - 0.4 * aloft));
+  // Where the city hums it makes room for that.
+  set('wind', blows * (1 - 0.4 * aloft) * (1 - 0.6 * town));
   set('heights', blows * 0.6 * aloft);
   const low = ramp(14.5, 18, s.zoom);
   set('gale', low * ramp(0.2, 1.4, air.gust));
@@ -963,7 +969,7 @@ export function loopLevels(
   set('frogs', calm * calling * ramp(15, 18, s.zoom) * Math.sqrt(2 * share(s, FIELDS)));
   // Two flocks are too far apart to be heard at once.
   for (const swarm of s.swarms) {
-    const from = hearFrom(s, swarm);
+    const from = hearFrom(s, swarm, true);
     const close = closeness(from, carryOf('flock'));
     const turns = FULL.straight + (1 - FULL.straight) * ramp(0, FULL.turns, swarm.turns);
     set('flock', swarming(swarm, s.zoom) * fade(close) * turns, from.pan, close);

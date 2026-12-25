@@ -8,7 +8,7 @@ import { inside } from '../wildlife/plane';
 import type { LngLatBounds } from './procession';
 
 /** What the simulation is told with a step was heard since the last one, and where. */
-export type Heard = { kind: 'lap' | 'creak'; lng: number; lat: number };
+export type Heard = { kind: 'lap' | 'creak'; lng: number; lat: number; calm?: true };
 export const isHeard = <T extends { kind: string }>(cue: T): cue is T & Heard =>
   cue.kind === 'lap' || cue.kind === 'creak';
 

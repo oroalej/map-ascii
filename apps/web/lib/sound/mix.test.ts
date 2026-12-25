@@ -180,6 +180,13 @@ it('runs down a storm drain in hard rain, softer than a whirlpool, and only from
   expect(by(0, 1, 'drain', 17.5)).toBe(0);
 });
 
+it('curls softly behind the posts of a bridge, and louder the faster the river runs', () => {
+  const by = (force: number) =>
+    gain('whirl', scene({ zoom: 20, places: [{ kind: 'eddy', force, lng: 0, lat: 0 }] }));
+  expect(by(0.4)).toBeGreaterThan(0.02);
+  expect(by(1)).toBeGreaterThan(1.5 * by(0.4));
+});
+
 it('hums low beside a generator, the nearest only, and is gone down the street', () => {
   const beside = (...lngs: number[]) =>
     scene({ places: lngs.map((lng) => ({ kind: 'generator' as const, lng, lat: 0 })) });
@@ -366,7 +373,8 @@ it('takes the agents as the simulation packs them', () => {
   expect(names({ people: [look] })).toEqual(['crowd']);
   expect(names({ people: [look, { ...look, flap: 1 }] })).toEqual(['crowd', 'steps']);
   const train = { kind: 'train', vehicle: 'locomotive' } as const;
-  expect(names(train)).toEqual(['train', 'trainHorn']);
+  // It blows for the crossings (trains.ts).
+  expect(names(train)).toEqual(['train']);
   expect(names({ ...train, parked: true })).toEqual([]);
 });
 
@@ -422,12 +430,16 @@ it('hums like a city from afar by its own rhythm, and hisses over wet streets', 
   expect(gain('wetRoad', { ...street, rain: 1 })).toBeGreaterThan(0);
 });
 
-it('hears the traffic softer in fog, and its horns only now and then', () => {
+it('hears the traffic farther off in fog, but not what is right here, and horns only now and then', () => {
   const street = { agents: [agent('jeepney'), agent('car')] };
+  const down = { agents: [agent('jeepney', 0.3), agent('car', 0.3)] };
   const horns = (fog: number) =>
     calls(scene({ ...street, fog })).find(({ name }) => name === 'jeepHorn')!.perMinute;
-  for (const name of ['diesel', 'car'] as const)
-    expect(gain(name, scene({ ...street, fog: 1 })) / gain(name, scene(street))).toBeCloseTo(0.65);
+  const left = (name: Parameters<typeof gain>[0], s: Partial<Surroundings>) =>
+    gain(name, scene({ ...s, fog: 1 })) / gain(name, scene(s));
+  expect(left('diesel', street)).toBeCloseTo(1);
+  expect(left('diesel', down)).toBeLessThan(0.6);
+  expect(left('car', down)).toBeLessThan(left('diesel', down));
   expect(horns(1) / horns(0)).toBeCloseTo(0.3);
 });
 
@@ -837,4 +849,44 @@ it('hears the birds sing the rain out from the trees, by day, for a minute or so
   expect(chirps({ wet: 0.75 })).toBeGreaterThan(3 * usual);
   expect(chirps({ wet: 1 }, 0.05)).toBeLessThan(0.5 * after[0]!);
   expect(chirps({ wet: 1, sunAltitude: -12, minutes: 1380 })).toBe(0);
+});
+
+it('gives way from the street to the hum of the city and then to the wind, zooming out', () => {
+  const at = (zoom: number) =>
+    scene({ zoom, ...ground({ building: 0.4 }), agents: [agent('jeepney')], wind: 0.5 });
+  const loudest = (zoom: number) =>
+    (['diesel', 'cityHum', 'wind'] as const)
+      .map((name) => ({ name, level: gain(name, at(zoom)) }))
+      .sort((a, b) => b.level - a.level)[0]!.name;
+  expect([19, 16.2, 15].map(loudest)).toEqual(['diesel', 'cityHum', 'wind']);
+  // Without a sudden step on the way.
+  for (const name of ['diesel', 'cityHum', 'wind'] as const)
+    for (let zoom = 15; zoom < 19; zoom += 0.1)
+      expect(Math.abs(gain(name, at(zoom + 0.1)) - gain(name, at(zoom))), name).toBeLessThan(0.03);
+  // On a still day it blows up there all the same, but not with reduced motion.
+  expect(gain('wind', { ...at(15), wind: 0.1 })).toBeGreaterThan(
+    3 * gain('wind', { ...at(17), wind: 0.1 }),
+  );
+  expect(gain('wind', { ...at(15), wind: 0 })).toBe(0);
+});
+
+it('is quieter behind the houses than on the main road', () => {
+  const agents = [agent('jeepney', 0.4)];
+  const open = scene({ agents });
+  const behind = scene({ agents, wallsTo: () => 20 });
+  expect(gain('diesel', behind)).toBeLessThan(0.45 * gain('diesel', open));
+  expect(gain('diesel', behind)).toBeGreaterThan(0);
+  expect(loopLevels(behind).get('diesel')!.near).toBeLessThan(
+    loopLevels(open).get('diesel')!.near!,
+  );
+  // From higher up it is heard over the roofs.
+  const above = { zoom: 16, bounds: [-0.01, -0.01, 0.01, 0.01] } as Partial<Surroundings>;
+  expect(gain('diesel', { ...behind, ...above })).toBe(gain('diesel', { ...open, ...above }));
+  // The city's hum sinks away in the alley, too.
+  const hum = (cls: 'road_major' | 'path') =>
+    gain(
+      'cityHum',
+      scene({ zoom: 18.5, minutes: 7.5 * 60, ...ground({ building: 0.5, [cls]: 0.2 }) }),
+    );
+  expect(hum('path')).toBeLessThan(0.75 * hum('road_major'));
 });
