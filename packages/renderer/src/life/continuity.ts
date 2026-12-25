@@ -271,6 +271,7 @@ export function projectMover(
     paint: m.paint,
     lane: m.lane,
     chosenLane: m.chosenLane,
+    laneBefore: m.laneBefore,
     lat: m.lat,
     latYaw: m.latYaw,
     maneuver: m.maneuver,
@@ -293,6 +294,9 @@ export function projectMover(
   if (m.roadSteering !== undefined) preview.roadSteering = m.roadSteering;
   if (m.roadBackoff !== undefined) preview.roadBackoff = m.roadBackoff;
   if (m.emergency) preview.emergency = m.emergency;
+  if (m.service) preview.service = m.service;
+  // A crew's stop goes along with its vehicle, and is known by the vehicle itself (`takeOver`).
+  const stopped = m.service ? m : preview;
   if (m.curveLengthM !== undefined) preview.curveLengthM = m.curveLengthM;
   if (m.curveCorner) {
     const x = frame.x + m.curveCorner.x * frame.scale;
@@ -365,6 +369,13 @@ export function projectMover(
       signal: m.routing.signal,
       indicating: false,
     };
+    const crew = m.service?.next,
+      on = crew?.life === target ? crew.streets.indexOf(s.line * 2 + (dir === 1 ? 0 : 1)) : -1;
+    if (on >= 0)
+      preview.routing = {
+        ...preview.routing,
+        route: { from: m.routing.turns, exits: crew!.streets.slice(on + 1) },
+      };
     const plan = m.routing.plan;
     const exitId = plan && source.geo.lineIds?.[plan.exit >> 1];
     if (plan && exitId && plan.line === m.line && plan.dir === m.dir) {
@@ -428,13 +439,23 @@ export function projectMover(
       stopY: frame.y + m.train.stopY * frame.scale,
       edge: false,
     };
-  if (m.chosenLane !== undefined || m.lat !== undefined || m.latYaw !== undefined || m.maneuver) {
+  const steered =
+    m.chosenLane !== undefined || m.lat !== undefined || m.latYaw !== undefined || !!m.maneuver;
+  /** How far from where it was drawn it would be, m. */
+  const apart = () => {
+    const at = target.pose(preview, undefined, stopped);
+    return Math.hypot(at.x - oldX, at.y - oldY) / target.perMeter;
+  };
+  // The other tile may not know all that moved it across the road here (the line it came by, or
+  // something in its way), so it steers back from where it was.
+  const hop = steered || m.kind !== 'vehicle' || m.train ? 0 : apart();
+  if (steered || hop > ADOPT.apartM) {
     // Lane intent remaps by fraction; metre-valued displacement never scales with tile units.
     // Rebase against the destination's routed lane to retain the accepted physical pose.
     preview.lat = undefined;
     const offset =
       ((oldX - preview.x) * -preview.hy + (oldY - preview.y) * preview.hx) / target.perMeter;
-    preview.lat = offset - target.offsetOf(preview);
+    preview.lat = offset - target.offsetOf(preview, stopped);
     const layout = target.directionalLanes(preview.line);
     const chosen = Math.min(
       layout.count - 1,
@@ -470,6 +491,13 @@ export function projectMover(
             corridor: undefined,
             returning: true,
           };
+    } else if (state.kind === 'pass' && layout.count > 1) {
+      // It uses the other lane of its own side from here on.
+      preview.maneuver = {
+        kind: 'return',
+        target: preview.chosenLane ?? preview.lane,
+        returning: true,
+      };
     } else if (
       state.kind === 'lane' &&
       (layout.count === 1 ||
@@ -483,10 +511,13 @@ export function projectMover(
       };
     }
   }
+  // Partway round a corner that is no help, so there it goes on as it did.
+  if (hop > ADOPT.apartM && apart() >= hop)
+    preview.lat = preview.maneuver = preview.laneSignal = undefined;
   if (m.kind === 'boat' && m.boatShift !== undefined)
     preview.boatShift =
       ((oldX - preview.x) * -preview.hy + (oldY - preview.y) * preview.hx) / target.perMeter;
-  const pose = target.pose(preview);
+  const pose = target.pose(preview, undefined, stopped);
   if (
     !m.train &&
     (Math.hypot(pose.x - oldX, pose.y - oldY) > reach ||

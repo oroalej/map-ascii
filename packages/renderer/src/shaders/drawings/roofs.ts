@@ -19,12 +19,14 @@ import { TORCH_LIGHT } from '../../life/lights';
 import { ROOM, roomGlsl } from '../../life/rooms';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
-import { candlesGlsl, cutGlsl } from '../../power/mark';
+import { candlesGlsl, cutGlsl, ownGlsl } from '../../power/mark';
 import { AWNING } from '../../raster/tile-marks';
 import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { Shown, leaningGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
+import { homeGlowGlsl, homeGlsl, homeRoomGlsl } from './homes';
+import { roofWetGlsl } from './roof-wet';
 
 /**
  * How the shaders know a class: what stands (a roof, a slab, a part of a landmark), the ground it
@@ -36,6 +38,17 @@ export const Built = { none: 0, roof: 1, slab: 2, part: 3, ground: 4, street: 5 
 const CLOSE = 1.25;
 /** A roof fewer characters across than this is only its two slopes. */
 const PLAIN = 11;
+/**
+ * The light that falls out of a lit window onto the ground before it: so far, m, how much of it is
+ * left there, and with which character. Up to how many m a character covers it shows.
+ */
+const SPILL = [
+  { far: 0.8, light: 1, glyph: "'*'" },
+  { far: 1.6, light: 0.8, glyph: "'+'" },
+  { far: 2.6, light: 0.66, glyph: "':'" },
+  { far: 3.6, light: 0.5, glyph: "'.'" },
+] as const;
+const SPILLS = 2.4;
 
 /** Where a point of the screen is in the cells' record, and what stands there. */
 export const builtGlsl = /* glsl */ `
@@ -68,13 +81,10 @@ ivec2 slot;                    // which character it is of the roof: where it wo
 uniform float u_night;
 uniform int u_slabs;           // which paints are bare concrete, a bit each
 uniform float u_awake[${MAX_CLASSES}]; // how bright a class's roofs are, by who is up (drawings/roofs.ts)
+uniform sampler2D u_light;     // the cells' lights, and which have no power (power/mark.ts)
+uniform bool u_cut;            // whether there are any without
 ${cellHashGlsl}
 float metersAcross() { return u_box.x / u_perMeter; }
-// How much of a roof's light is left by who is up under it. What falls on it from outside, a street's
-// lamp or a landmark's floodlights, stays.
-float awakeAt(ivec2 sub, vec4 seen) {
-  return mix(u_awake[classOf(sub)], 1.0, smoothstep(0.25, 0.5, lightOf(seen.rgb)));
-}
 // The character a line draws in this box, or -1: off is how far (px) the box's middle is past the
 // line, along n across it. One to a row where it is steep, one to a column where it is flat.
 int stroke(float off, vec2 n) {
@@ -90,6 +100,13 @@ float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
 uint idAt(ivec2 sub) {
   uvec3 id = uvec3(texelFetch(u_subId, sub, 0).rgb * 255.0 + 0.5);
   return id.r | id.g << 8u | id.b << 16u;
+}
+${homeGlsl}
+// How much of a roof's light is left by who is up under it: a home knows, any other goes by its class.
+// What falls on it from outside, a street's lamp or a landmark's floodlights, stays.
+float awakeAt(ivec2 sub, vec4 seen) {
+  vec4 home = homeAt(idAt(sub));
+  return mix(home.a > 0.0 ? home.a : u_awake[classOf(sub)], 1.0, smoothstep(0.25, 0.5, lightOf(seen.rgb)));
 }
 // Which paint a roof has, from 1; 0 where its class says its color.
 int paintByte(ivec2 sub) { return int(texelFetch(u_subId, sub, 0).a * 255.0 + 0.5); }
@@ -140,14 +157,22 @@ const packed = (kit: readonly number[]) =>
 /** Whatever only a map that leans has (tilt.ts); the other's program stays without it. */
 const tiltOnly = (tilted: boolean, glsl: string) => (tilted ? glsl : '');
 
-/** Needs `u_lit`, `u_light`, `u_cut`, `u_lamps` and `u_time`. */
+/** Needs `u_lit`, `u_lamps` and what the rooms of homes.ts need. */
 export const lampGlsl = /* glsl */ `// The light in the room behind a window, or none (life/rooms.ts). A room is known by where it is and
 // by its roof's paint, which are the same for every visitor: idAt goes by which tile came first.
 vec3 lampAt(ivec2 of, vec2 meters) {
   vec2 lit = u_lit[classOf(of)];
-  uint room = cellHash(ivec2(mod(meters, ${SKY.wrap}.0) / ${ROOM.size}) + ivec2(paintAt(of) * 4096, 0));
-  if (!roomLit(room, lit.x * u_lamps)) return vec3(0.0);
+  ivec2 place = ivec2(mod(meters, ${SKY.wrap}.0) / ${ROOM.size});
+  uint room = cellHash(place + ivec2(paintAt(of) * 4096, 0));
+  vec4 home = homeAt(idAt(of));
+  // From afar they go out one by one.
+  bool shows = float(room >> 8u & 255u) < 256.0 * u_lamps / u_night;
   float power = u_cut ? texelFetch(u_light, of / ivec2(SUBS), 0).b : 0.0;
+  bool supplied = ${ownGlsl('power')};
+  if (home.a > 0.0 ? !shows || !homeLit(place, room, home) : !roomLit(room, (supplied ? max(lit.x, 0.8) : lit.x) * u_lamps)) return vec3(0.0);
+  // By a generator of its own the light is warm, and never quite steady; any faster it would rise
+  // more than twice a second.
+  if (supplied) return vec3(1.0, 0.7, 0.26) * (0.88 + 0.12 * sin(u_time * 9.0) * sin(u_time * 2.7));
   if (${cutGlsl('power')}) {
     // Candles are lit in one room after another. Here and there someone looks for theirs, and a
     // flashlight goes by behind the window.
@@ -157,7 +182,8 @@ vec3 lampAt(ivec2 of, vec2 meters) {
     return vec3(1.0, 0.56, 0.2) * (0.62 + 0.18 * sin(u_time * 7.0 + beat) * sin(u_time * 3.1 + own));
   }
   bool past = (paintByte(of) & ${PastBit.past}) != 0;
-  if (past || float(room >> 8u & 255u) / 256.0 >= lit.y) return vec3(1.0, 0.78, 0.36);
+  if (home.a > 0.0) return !past && home.b > 0.0 && livingRoom(place, home) ? televisionOf(home) : LAMP;
+  if (past || float(room >> 8u & 255u) / 256.0 >= lit.y) return LAMP;
   // What a television shows is another blue every second or so.
   uint shown = cellHash(ivec2(room, int(u_time * 0.9 + float(room >> 16u & 255u) / 256.0)));
   return mix(vec3(0.24, 0.42, 1.0), vec3(0.7, 0.92, 1.0), float(shown & 3u) / 3.0);
@@ -198,11 +224,10 @@ ${tiltOnly(tilted, tiltGlsl + leaningGlsl)}
 ${skyNoiseGlsl}
 ${gustGlsl}
 ${roomGlsl}
-uniform float u_time;
+${homeGlowGlsl}
+${homeRoomGlsl}
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
-uniform sampler2D u_light;     // the cells' lights, and which have no power (power/mark.ts)
-uniform bool u_cut;            // whether there are any without
 uniform vec2 u_lit[${MAX_CLASSES}];    // of a class's windows by night, how many are lit, and of those by a television
 uniform float u_washing;       // how many of the washing lines have their clothes out
 uniform bool u_far;            // a house is a character or two (characters.ts)
@@ -213,7 +238,10 @@ vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_mete
 // What is drawn here. A compiler writes a function out wherever it is called: put, only once.
 int glyph = -1;
 vec3 ink = vec3(0.0);
+${roofWetGlsl}
 
+const vec2 SIDES[4] = vec2[4](vec2(0.0, -1.0), vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, 1.0));
+const vec3 SPILL[${SPILL.length}] = vec3[${SPILL.length}](${SPILL.map(({ far, light, glyph }) => `vec3(${far}, ${light}, ${glyph})`).join(', ')});
 float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(place); }
 ${lampGlsl}// Which face of its roof a record is on.
 bvec2 faceOf(vec4 record) { return greaterThan(record.ga, vec2(0.5)); }
@@ -291,13 +319,27 @@ void draw(vec2 mid, vec4 seen) {
   // only its lamps, as from afar.
   ${tiltOnly(tilted, 'wall = false; if (riseAt(mid, raisedOf(rise)) != ivec2(0)) rise = 0.0;')}
   bool window = rise > 2.4 && (at.x & 1) == 0;
-  vec3 lamp = window && u_lamps > 0.0 ? lampAt(of, metersAt(mid - u_box * off)) : vec3(0.0);
+  // The ground before a window has its light, whichever side of the house it is on.
+  vec2 by = mid - u_box * off;
+  int spill = -1;
+  if (rise == 0.0 && high == 0.0 && u_lamps > 0.0 && built >= ${Built.ground} && across < ${SPILLS})
+    for (int i = 0; i < ${SPILL.length * 4} && spill < 0; i++) {
+      vec2 to = mid + SIDES[i & 3] * max(vec2(SPILL[i >> 2].x * u_perMeter), i < 4 ? 0.8 * u_box : vec2(0.0));
+      if (highAt(subOf(to)) < 2.4) continue;
+      spill = i >> 2;
+      of = subOf(by = to);
+    }
+  vec3 lamp = (window || spill >= 0) && u_lamps > 0.0 ? lampAt(of, metersAt(by)) : vec3(0.0);
   // From farther a low house has no room for its wall, but its lamps still show beside it.
   if (!wall && lamp.b == 0.0) rise = 0.0;
   if (rise == 0.0 && high == 0.0) {
     // Ground at a roof's edge is left bare, so each stands clear of what is round it.
     for (int i = 0; i < 4 && built == ${Built.ground} && across < ${CLOSE}; i++)
       if (${tilted ? 'seenIn(slot + ivec2(i & 1, i >> 1) * 2 - 1).what != 0' : 'highAt(subOf(mid + u_box * 0.5 * cornerOf(i))) > 0.0'}) glyph = ' ';
+    if (spill >= 0 && lamp.b > 0.0 && lightOf(seen.rgb) < 0.5) {
+      glyph = across > ${CLOSE} ? ':' : int(SPILL[spill].z);
+      ink = lamp * SPILL[spill].y * mix(0.6, 1.0, u_night);
+    }
     return;
   }
   vec4 paint = paintOf(of, seen);
@@ -317,6 +359,8 @@ void draw(vec2 mid, vec4 seen) {
   bool past = (paintByte(sub) & ${PastBit.past}) != 0;
   if (!u_far && !past && (slab || !plain) && standing(mid, sub, walls, slab, paint.a)) return;
 
+  open_ = vec3(0.0);
+  plainly = u_far || plain;
   if (slab) {
     if (u_far) {
       glyph = '#';
@@ -360,6 +404,8 @@ void draw(vec2 mid, vec4 seen) {
   if (sunny) paint.rgb = clamp(mix(vec3(dot(paint.rgb, vec3(0.33))), paint.rgb, 1.35), 0.0, 1.0);
   float light = paint.a * (sunny ? 0.8 + 0.2 * lit : 0.44 + 0.1 * lit);
   ink = paint.rgb * light;
+  falls = down;
+  open_ = vec3(clamp(abs(ac) + max(hip, 0.0), 0.0, 1.0), sunny ? 0.0 : 1.0, 0.0);
   if (plain || u_far) {
     glyph = u_far || across > ${CLOSE} ? (sunny || u_far ? '#' : '=') : (sunny ? '=' : '-');
     return;
@@ -377,15 +423,18 @@ void draw(vec2 mid, vec4 seen) {
   }
   if (glyph >= 0) {
     ink = mix(paint.rgb, air, 0.6) * paint.a;
+    open_ = vec3(-1.0);
     return;
   }
   // Sheets lie in rows down the slope, every other row a little darker, and here and there one has
   // rusted or is new.
-  float row = floor((abs(ac) + max(hip, 0.0)) * half_ / max(2.2, 2.0 * u_box.y / u_perMeter));
+  float rows = (abs(ac) + max(hip, 0.0)) * half_ / max(2.2, 2.0 * u_box.y / u_perMeter), row = floor(rows);
   if (mod(row, 2.0) > 0.5) light *= 0.7;
   float column = floor(dot(metersAt(mid), vec2(-down.y, down.x)) / 1.7);
   uint sheet = cellHash(ivec2(column, int(row) + 64 * int(idAt(sub) & 63u) + (sunny ? 0 : 2048))) & 63u;
   if (across < 0.75 && sheet < 3u) paint.rgb = sheet < 2u ? mix(paint.rgb, vec3(0.85, 0.36, 0.14) * air, 0.7) : mix(paint.rgb, air, 0.5);
+  // Rust, and where one row laps over the next, keep the water longest.
+  open_.z = sheet < 2u || rows - row > 0.55 ? 1.0 : 0.0;
   // They run down it, close together in the sun.
   vec2 run = down / u_box;
   float lean = abs(run.y) / max(abs(run.x), 0.001);
@@ -410,6 +459,7 @@ void main() {
   air = moonlit(u_air, lightOf(seen.rgb));
   ${tilted ? `if (shown.what == ${Shown.wall}) plainWall(foot, seen); else draw(foot, seen);` : 'draw(mid, seen);'}
   if (glyph < 0) discard;
+  if (open_.x >= 0.0) ${tilted ? 'wetRoof(foot, metersAt(foot), seen)' : 'wetRoof(mid, metersAt(mid), seen)'};
   put(glyph, ink, seen);
 }
 `);
@@ -511,7 +561,7 @@ flat in vec4 v_wall;
 flat in float v_high;
 flat in int v_mark;
 flat in ivec3 v_stamp;
-${awningGlsl}
+${homeGlowGlsl}${awningGlsl}
 void main() {
   vec2 mid = middle();
   slot = ivec2(gl_FragCoord.xy);
@@ -564,6 +614,10 @@ void main() {
   // A slab has a wall round it; a landmark's parts, often one on another, a line each.
   if (slabAt(inside) && !part) glyph = '#';
   vec3 color = mix(paint.rgb, air, sunny ? 0.4 : 0.15) * paint.a * (sunny ? 1.0 : 0.8);
+  // Under the eaves shows that somebody is home.
+  vec4 home = homeAt(idAt(inside));
+  float power = u_cut ? texelFetch(u_light, inside / ivec2(SUBS), 0).b : 0.0;
+  if (home.r > 0.0 && u_night > 0.0 && !${cutGlsl('power')}) color = mix(color, home.b > 0.0 ? televisionOf(home) : LAMP, u_night * (0.7 + 0.4 * home.r));
   // Where its wall shows, it hangs from that (\`facade\`).
   if (${tilted ? 'by == ivec2(0) && ' : ''}awned(on, -inward, inside, lies, glyph, color)) color *= paint.a;
   put(glyph, color, seen);

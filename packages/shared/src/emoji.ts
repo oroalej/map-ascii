@@ -2,8 +2,11 @@
 import { SPEECH_ZOOM } from './zoom';
 
 export const EMOJI_ZOOM = SPEECH_ZOOM;
+/** A sign over something that has gone wrong shows from farther out. */
+export const SIGN_ZOOM = 17;
 export const EMOJI_EVENING = { start: 16 * 60, end: 6 * 60 } as const;
-export const EMOJI_SUBJECTS = ['person', 'driver', 'dog', 'cat', 'bird'] as const;
+/** `cloud`: one on the pack's mountain that was blown open. `water`: its falls, and a muddy river. */
+export const EMOJI_SUBJECTS = ['person', 'driver', 'dog', 'cat', 'bird', 'cloud', 'water'] as const;
 export type EmojiSubject = (typeof EMOJI_SUBJECTS)[number];
 export const EMOJI_MOODS = [
   'impatient',
@@ -68,13 +71,41 @@ export const EMOJI_MOODS = [
   'bell',
   'bark',
   'dizzy',
+  'zap',
+  'halt',
   'hungry',
   'phone',
   'laugh',
   'curious',
   'calling',
+  'tarp',
+  'cleared',
+  'cloudy',
+  'chilly',
+  'raining',
+  'flooding',
+  'trickling',
+  'splashing',
+  'roaring',
+  'muddy',
+  'sunrise',
+  'sunset',
+  'home',
+  'lightsout',
+  'swarmed',
+  'bedtime',
+  'foggy',
+  'lit',
+  'dazzled',
+  'cold',
+  'sprout',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
+/** What is nobody has words of its own, and only these moods. */
+export const THINGS_MOODS: Readonly<Partial<Record<EmojiSubject, readonly EmojiMood[]>>> = {
+  cloud: ['cloudy', 'raining'],
+  water: ['trickling', 'splashing', 'roaring', 'muddy'],
+};
 export const DRINKING_MOODS = ['cheers', 'beer'] as const;
 export type SeasonEmojiEntry = {
   mood: EmojiMood;
@@ -149,11 +180,34 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   bell: '🔔',
   bark: '📢',
   dizzy: '😵',
+  zap: '⚡',
+  halt: '✋',
   hungry: '🍚',
   phone: '📱',
   laugh: '😂',
   curious: '🧐',
   calling: '📣',
+  tarp: '⛱️',
+  cleared: '🌤️',
+  cloudy: '☁️',
+  chilly: '🥶',
+  raining: '🌧️',
+  flooding: '🌊',
+  trickling: '💧',
+  splashing: '💦',
+  roaring: '🌊',
+  muddy: '🟤',
+  sunrise: '🌅',
+  sunset: '🌇',
+  home: '🏠',
+  lightsout: '💡',
+  swarmed: '😖',
+  bedtime: '🌙',
+  foggy: '🌫️',
+  lit: '💡',
+  dazzled: '😣',
+  cold: '🥶',
+  sprout: '🌿',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},
@@ -161,6 +215,8 @@ export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiM
   driver: { rained: '😣' },
   dog: { angry: '💢', happy: '💕', hot: '💦', scared: '❗', bark: '💢', hungry: '🦴' },
   cat: { angry: '😾', happy: '😺', hot: '💦', scared: '🙀', hungry: '🐟', playful: '🧶' },
+  cloud: { cloudy: '💨' },
+  water: {},
 };
 export const emojiGlyph = (subject: EmojiSubject, mood: EmojiMood): string =>
   SUBJECT_GLYPHS[subject][mood] ?? MOOD_GLYPHS[mood];

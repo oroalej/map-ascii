@@ -6,16 +6,19 @@
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
-import { tiltFragment } from '../shaders/drawings/tilt';
+import { leansFragment, tiltFragment } from '../shaders/drawings/tilt';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import type { Tilt } from '../tilt';
-import { drawingUniforms, type DrawingFrame } from './frame';
+import { drawingUniforms, Marked, type Drawing, type DrawingFrame } from './frame';
 
 export type ShownTarget = { texture: WebGLTexture; framebuffer: WebGLFramebuffer; size: string };
 const held = new WeakMap<Programs, ShownTarget>();
 
 export const linkTilt = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-tilt', fullscreenVertex, tiltFragment);
+
+export const linkLeans = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-leans', fullscreenVertex, leansFragment);
 
 /** The last one worked out, for whoever reads it back. */
 export const shownOf = (programs: Programs): ShownTarget | undefined => held.get(programs);
@@ -72,3 +75,19 @@ export function findShown(
   gl.bindFramebuffer(gl.FRAMEBUFFER, frame.ground);
   return target.texture;
 }
+
+/** Marks where a building is seen that leans, for what lies on the ground there to keep off. */
+export const markLeans: Drawing = (gl, programs, _targets, { shown }) => {
+  const program = shown && linkLeans(gl, programs);
+  if (!program) return;
+  gl.useProgram(program.program);
+  setChangedUniforms(program, { u_shown: shown }, programs.fullUniforms);
+  gl.bindVertexArray(programs.emptyVao);
+  gl.colorMask(false, false, false, false);
+  gl.enable(gl.STENCIL_TEST);
+  gl.stencilFunc(gl.ALWAYS, Marked.leans, Marked.leans);
+  gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.disable(gl.STENCIL_TEST);
+  gl.colorMask(true, true, true, true);
+};

@@ -10,6 +10,7 @@ import {
   type LifeSurfaceFrame,
 } from './surface-visibility';
 import type { SpeakerGrid } from './draw';
+import { overNames } from './pointed';
 
 const CONFIRMATION_MS = 1000;
 const RECHECK_MS = 400;
@@ -122,7 +123,7 @@ export class CueController<C extends { id: string }> {
         point[1] < 8 ||
         point[0] > frame.size.width - 8 ||
         point[1] > frame.size.height - 8 ||
-        frame.labelsCover(point) ||
+        (!overNames(agent) && frame.labelsCover(point)) ||
         (!isAloft(agent) && frame.hidden?.(point))
       )
         continue;

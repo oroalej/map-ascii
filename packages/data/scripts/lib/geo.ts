@@ -15,6 +15,31 @@ export function localFrame([lng0, lat0]: LngLat, latitude = lat0) {
   };
 }
 
+/** Douglas–Peucker: the line without the points that are within `tolerance` meters of it anyway. */
+export function simplifyLine(points: LngLat[], tolerance = 0.5): LngLat[] {
+  if (points.length < 3) return points;
+  const frame = localFrame(points[0]!),
+    [bx, by] = frame.toMeters(points.at(-1)!);
+  const length2 = bx * bx + by * by;
+  let score = tolerance * tolerance,
+    selected = -1;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = frame.toMeters(points[i]!);
+    const t = length2 ? Math.max(0, Math.min(1, (x * bx + y * by) / length2)) : 0;
+    const distance2 = (x - t * bx) ** 2 + (y - t * by) ** 2;
+    if (distance2 > score) {
+      selected = i;
+      score = distance2;
+    }
+  }
+  return selected < 0
+    ? [points[0]!, points.at(-1)!]
+    : [
+        ...simplifyLine(points.slice(0, selected + 1), tolerance).slice(0, -1),
+        ...simplifyLine(points.slice(selected), tolerance),
+      ];
+}
+
 /** Full corridor width; cemetery callers explicitly add their clearance margin. */
 export const clearanceWidth = (properties: { class: string; width?: number }, padding = 0) =>
   (properties.width ?? (properties.class === 'path' ? 2 : DEFAULT_ROAD_WIDTH_M)) + padding;
@@ -89,14 +114,14 @@ export function intersectBbox(a: BBox, b: BBox): BBox {
 }
 
 /**
- * Where a city is mapped in detail: its boundary and `detail_buffer_km` around it, but not outside
- * the region, where the camera never goes.
+ * Where a city's detail layers are fetched: its boundary, buffered. What is outside the region can't
+ * be seen (the camera is clamped to it).
  */
 export const detailBounds = (
-  city: Pick<City, 'detail_buffer_km'>,
+  { detail_buffer_km }: Pick<City, 'detail_buffer_km'>,
   boundary: BBox,
   region: BBox,
-): BBox => intersectBbox(bufferBbox(boundary, city.detail_buffer_km), region);
+): BBox => intersectBbox(bufferBbox(boundary, detail_buffer_km), region);
 
 /** Whether a point lies inside a bbox (edges included). */
 export const inBbox = (lng: number, lat: number, [w, s, e, n]: BBox) =>

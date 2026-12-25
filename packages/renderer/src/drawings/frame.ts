@@ -18,6 +18,8 @@ import type { CityTrees } from '../species';
 import type { Tilt } from '../tilt';
 import type { Beam } from '../touch/flashlight';
 import type { LiveTouch } from '../touch/touches';
+import type { GlowScene } from './glow';
+import type { Homes } from './homes';
 
 /** The characters of a frame: how large, how many, and where on the ground (ascii.ts). */
 export type PickGrid = {
@@ -36,10 +38,16 @@ export type PickGrid = {
   /** What draws into those of what stands still, and they themselves. */
   ground: WebGLFramebuffer;
   groundPicks: WebGLTexture;
+  /** How muddy the rivers are, a texel each, while any of them is (life/river-look.ts `muddyGlsl`). */
+  mud?: WebGLTexture | undefined;
+  /** Whether that has just been drawn anew. */
+  fresh?: boolean;
 };
 
 /** What has marked its characters in the stencil, for those drawn later to keep off, a bit each. */
-export const Marked = { trees: 1, stands: 2 } as const;
+export const Marked = { trees: 1, stands: 2, leans: 4 } as const;
+/** All of those: what lies on the ground stays under what stands on it, and behind a building that leans. */
+export const OFF_GROUND = Marked.trees | Marked.stands | Marked.leans;
 
 export type DrawingFrame = PickGrid & {
   /** The canvas's own, not the scene's. */
@@ -59,23 +67,39 @@ export type DrawingFrame = PickGrid & {
   light?: Beam | undefined;
   /** Whom the visitor carries: drawn from this, and not where the simulation has them. */
   carried?: CarriedLook | undefined;
+  /** 0-1: how much of the lamps' light on the water is drawn by itself, over the ground (river/). */
+  waterLit?: number | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
+  /** Draw the rainwater that runs down the streets, while there is any: near, and from afar (runoff/). */
+  runoff?: { readonly near: Drawing; readonly far: Drawing } | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock, if it `runs`. */
   fixtures: readonly StreetFixture[];
   clock: { at: number; runs?: boolean; offsets?: SignalOffsets | undefined };
+  /** Whether this machine draws headlight beams (quality.ts). */
+  beams?: boolean;
   /** Whether a brownout has its marks among the cells' lights (power/mark.ts). */
   cut: boolean;
+  /** Whether it is a storm's, that leaves no light at all (drawings/blackout.ts); undefined without a storm. */
+  blackout?: boolean | undefined;
+  /** Whether a place is without power just now, for lights that only a drawing knows of. */
+  unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;
   lighting: FrameLighting;
   weather: Weather;
   sun: Sun | null;
+  /** Where it is, below the horizon too: its last light is still on the treetops (drawings/gold.ts). */
+  sunAt?: Sun | undefined;
   /** 0-1: how much of what buildings and trees cast is in its target now (shadows.ts). */
   shadows?: number | undefined;
   daylight: number;
   moon: number;
   /** How bright each class's roofs are (`awakeRoofs`); without it, as they are with all awake. */
   awake?: Float32Array | undefined;
+  /** What the homes have on (drawings/homes.ts), in a city that says how its evenings go. */
+  homes?: Homes | undefined;
+  /** What the city's lights from afar go by (drawings/glow.ts). */
+  glow?: GlowScene | undefined;
   /** Which trees the city has (species.ts). */
   species: CityTrees;
   time: number;
@@ -86,6 +110,8 @@ export type DrawingFrame = PickGrid & {
   facades?: readonly FacadeLook[] | undefined;
   indexOf?: ((feature: string) => number) | undefined;
   focused: boolean;
+  /** How deep the flood stands on a street at a place, m, while there is one (life/flood.ts). */
+  flooded?: ((lng: number, lat: number) => number) | undefined;
   /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */
   held: Uint32Array;
   heldLife: ReadonlySet<LifeFocus>;
@@ -99,12 +125,16 @@ export type Drawing = (
   frame: DrawingFrame,
 ) => void;
 
-/** Draws over the printed map, with what the print was `given` (ascii.ts). */
+/**
+ * Draws over the printed map, with what the print was `given` (ascii.ts): those who are under its names,
+ * or the vehicles, which go `over` them.
+ */
 export type Printing = (
   gl: GL,
   programs: Programs,
   frame: DrawingFrame,
   given: Record<string, unknown>,
+  over: boolean,
 ) => void;
 
 /** What `drawingGlsl` asks for. */
@@ -133,3 +163,13 @@ export const windUniforms = ({ weather, view, grid, box, lighting, time }: Drawi
   u_meterOrigin: lighting.u_meterOrigin,
   u_meterStep: lighting.u_meterStep,
 });
+
+/**
+ * Lets a drawing read, from `picks`, the characters that it draws over: those are of whoever moves,
+ * and start as a copy of these anyway (ascii.ts).
+ */
+export function copyPicks(gl: GL, { slots: [width, height], ground, framebuffer }: DrawingFrame) {
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, framebuffer);
+  gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, ground);
+}

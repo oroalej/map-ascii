@@ -4,7 +4,7 @@ import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
 import type { DrawingFrame } from './frame';
-import { findShown, shownOf, tiltUniforms } from './tilt';
+import { findShown, markLeans, shownOf, tiltUniforms } from './tilt';
 
 vi.mock('../optional-programs', () => ({ optionalProgram: vi.fn() }));
 let made = 0;
@@ -15,7 +15,7 @@ vi.mock('../gpu', async (load) => ({
     (_gl, _internal, _format, ...size: number[]) => `${size.join('x')} ${++made}`,
   ),
 }));
-vi.mock('./frame', () => ({ drawingUniforms: () => ({}) }));
+vi.mock('./frame', () => ({ drawingUniforms: () => ({}), Marked: { leans: 4 } }));
 
 const gl = {
   createFramebuffer: vi.fn(() => `buffer ${made}`),
@@ -26,6 +26,13 @@ const gl = {
   useProgram: vi.fn(),
   bindVertexArray: vi.fn(),
   drawArrays: vi.fn(),
+  enable: vi.fn(),
+  disable: vi.fn(),
+  colorMask: vi.fn(),
+  stencilFunc: vi.fn(),
+  stencilOp: vi.fn(),
+  ALWAYS: 'always',
+  STENCIL_TEST: 'stencil',
 };
 const programs = {} as Programs;
 const raster = (name: string) => ({ classTex: `${name} class`, attrTex: `${name} attr` });
@@ -82,4 +89,21 @@ it('leans nothing in a frame that does not say what it shows', () => {
   expect(given({ tilt })).toEqual({ u_tilt: [0, 0, 0], u_shown: 'glyphs' });
   expect(given({ shown: 'shown' })).toEqual({ u_tilt: [0, 0, 0], u_shown: 'shown' });
   expect(given({ tilt, shown: 'shown' })).toEqual({ u_tilt: [700, 450, 0.01], u_shown: 'shown' });
+});
+
+it('marks where a building leans without drawing anything there, and nothing on a flat map', () => {
+  const mark = (shown?: string) =>
+    markLeans(gl as unknown as GL, programs, targets as unknown as CellTargets, { shown } as unknown as DrawingFrame); // prettier-ignore
+  mark();
+  expect(gl.drawArrays).not.toHaveBeenCalled();
+  mark('shown');
+  expect(gl.stencilFunc).toHaveBeenCalledExactlyOnceWith('always', 4, 4);
+  expect(gl.colorMask.mock.calls).toEqual([
+    [false, false, false, false],
+    [true, true, true, true],
+  ]);
+  const [off, on] = gl.colorMask.mock.invocationCallOrder;
+  expect(gl.drawArrays.mock.invocationCallOrder[0]).toBeGreaterThan(off!);
+  expect(gl.drawArrays.mock.invocationCallOrder[0]).toBeLessThan(on!);
+  expect(gl.disable).toHaveBeenCalledWith('stencil');
 });

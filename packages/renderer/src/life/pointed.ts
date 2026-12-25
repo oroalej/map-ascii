@@ -34,6 +34,16 @@ export function parasolsOn(targets: object): Map<number, Parasol> {
   return found;
 }
 
+/** Whether someone goes over the map's names, not under them: vehicles do (drawings/agents.ts). */
+export const overNames = ({ kind, vehicle }: VisibleAgent) =>
+  kind === 'train' || (!!vehicle && kind !== 'boat');
+/** Whether a name lies over whoever is at a point. */
+export function nameHides(point: readonly [number, number], frame: LifeSurfaceFrame): boolean {
+  if (!frame.labelsCover(point)) return false;
+  const { agent } = pointedAgent(point, frame);
+  return !agent || !overNames(agent);
+}
+
 const part = (at: number, cell: number, count: number) =>
   Math.min(count - 1, Math.max(0, Math.floor((at - cell) * count)));
 

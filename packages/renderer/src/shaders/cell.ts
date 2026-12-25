@@ -17,11 +17,10 @@ import {
   PavingVariant,
   pavingOverrideDepth,
 } from '../classes';
-import { ROOF_HALF, RoofBit } from '../glyphs/roofs';
+import { ROOF_HALF, ROOF_REACH, RoofBit } from '../glyphs/roofs';
 import { ROAD_AREA_ZOOM } from '../glyphs/select';
 import { cellHashGlsl } from './hash';
 import { vegetationGlsl } from './vegetation';
-import { ROOF_REACH } from '../raster/roofs';
 import { BED_RISE_M, BROOK_GRAVEL, RiverPart } from '../life/river-look';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 
@@ -143,6 +142,7 @@ flat in float v_half;
 flat in int v_river;
 
 uniform float u_river;  // how high the rivers stand (life/year.ts)
+uniform float u_flood;  // how much of the strips beside them is under water (life/river-look.ts)
 uniform ivec2 u_origin; // world cell of texel (0, 0)
 uniform ivec2 u_sub;    // samples per cell: 1 x 1, or SUB for the sub-cell targets
 uniform sampler2D u_crownBaseClass;
@@ -178,7 +178,7 @@ void main() {
   }
   // A river's banks: as much of their strips as it has drawn back, or risen over them.
   if (v_river == ${RiverPart.bed} && v_surface.x > -u_river) discard;
-  if (v_river == ${RiverPart.flood} && v_surface.x > u_river) discard;
+  if (v_river == ${RiverPart.flood} && v_surface.x > u_flood) discard;
   o_class = vec4(v_meta.x / 255.0, v_river == 0 ? 0.0 : 1.0, 0.0, 1.0);
   // Where on a pitched roof this is (glyphs/roofs.ts): what the roofs are drawn from.
   float roof = 0.0;

@@ -39,6 +39,7 @@ export const followable = (agent: VisibleAgent): boolean =>
   agent.inspectionId !== undefined &&
   !agent.parked &&
   !agent.eventScenery &&
+  !agent.prop &&
   describeAgent(agent) !== null;
 
 type Spring = { at: number; v: number };
@@ -80,7 +81,10 @@ export class Ride {
   ) {
     this.id = agent.inspectionId!;
     this.kind = agent.kind;
-    this.label = describeAgent(agent)!;
+    // What a vehicle is up to is soon over: its name for the whole ride is the plain one.
+    this.label = describeAgent(
+      agent.kind === 'vehicle' ? { ...agent, fieldLabel: undefined } : agent,
+    )!;
     const [x, y] = project(camera.lng, camera.lat, 0);
     this.x = { at: x, v: 0 };
     this.y = { at: y, v: 0 };

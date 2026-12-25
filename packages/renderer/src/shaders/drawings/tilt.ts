@@ -76,3 +76,14 @@ void main() {
   o_pick = vec4(vec2(by + 128), floor(seen * ${HIGH}.0 + 0.5), code) / 255.0;
 }
 `;
+
+/** Only where a building is seen: the rest is the ground's own (drawings/tilt.ts `markLeans`). */
+export const leansFragment = /* glsl */ `#version 300 es
+precision highp float;
+uniform highp sampler2D u_shown;
+out vec4 o_color;
+void main() {
+  if ((int(texelFetch(u_shown, ivec2(gl_FragCoord.xy), 0).a * 255.0 + 0.5) & 3) == ${Shown.ground}) discard;
+  o_color = vec4(0.0);
+}
+`;

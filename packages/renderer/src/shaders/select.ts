@@ -101,6 +101,7 @@ uniform vec2 u_sunStep;           // cells per meter toward the sun
 uniform vec2 u_sunSide;           // a penumbra ray's offset across the sun line, in cells
 // The frame's lighting, as the glyph pass gets it (passes.ts frameLighting): grass ink follows it.
 uniform float u_daylight;
+uniform float u_lampDay;
 uniform sampler2D u_light;
 uniform float u_lampShow;
 uniform float u_lifeTime;
@@ -469,8 +470,9 @@ float densityLight(ivec2 p, float light) {
   if (!u_shadows) return ${float(LIGHT_INK.neutral)};
   float day = clamp(u_daylight, 0.0, 1.0);
   float sun = day > 0.0 ? light * cloudAt(vec2(p) + 0.5) : 0.0;
-  float lamp = day < 1.0 ? lampInk(p) : 0.0;
-  return clamp(mix(lamp, sun, day), 0.0, 1.0);
+  float lamp = u_lampDay < 1.0 ? lampInk(p) : 0.0;
+  // Under a dark sky the lamps show by day too.
+  return clamp(max(mix(lamp, sun, day), lamp * (1.0 - u_lampDay)), 0.0, 1.0);
 }
 
 // The cell's light texel (glyphs/select.ts shadeTexel): x the ground's, y its own; 1 with shadows

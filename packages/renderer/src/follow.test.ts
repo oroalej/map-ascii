@@ -21,6 +21,8 @@ describe('followable', () => {
     expect(followable(jeepney(0, { parked: true }))).toBe(false);
     expect(followable(jeepney(0, { inspectionId: undefined }))).toBe(false);
     expect(followable(jeepney(0, { prop: 'ball' }))).toBe(false);
+    const works = { kind: 'pit', length: 3, width: 2 } as const;
+    expect(followable(jeepney(0, { prop: 'works', works }))).toBe(false);
   });
 });
 
@@ -93,6 +95,15 @@ describe('Ride', () => {
     ride.see([jeepney(205), jeepney(405), jeepney(5)], 1, 0.1);
     expect(ride.find(moved)?.agent).toBe(moved[1]);
     expect(ride.find([])).toBeUndefined();
+  });
+
+  it('goes by what a vehicle is, not by what it was up to when it was clicked', () => {
+    const label = (over: Partial<VisibleAgent>) => new Ride(jeepney(0, over), 1, camera, 21).label;
+    expect(label({ vehicle: 'car', fieldLabel: 'Car backing out (simulated)' })).toBe(
+      'Car (simulated)',
+    );
+    const fieldLabel = 'Parking attendant (simulated)';
+    expect(label({ kind: 'person', vehicle: undefined, fieldLabel })).toBe(fieldLabel);
   });
 
   it('waits a little for someone who is missing, and not at all for another world', () => {

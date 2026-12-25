@@ -4,6 +4,7 @@ import type {
   HistoryPosition,
   HistoryScene,
   ProcessionRoute,
+  RainKind,
   SceneAct,
   SceneActKind,
 } from '@atlas/shared';
@@ -38,14 +39,36 @@ export type Surroundings = {
   /** How hard it rains, 0-1, and the wind's strength, both 0 with reduced motion. */
   rain: number;
   wind: number;
+  /** What kind of rain it is, until its last drop is down. */
+  rainKind?: RainKind | undefined;
   /** How wet the streets are, 0-1: they dry slowly after the rain (life/rain.ts). */
   wet: number;
+  /** How thick the morning's fog is around the middle of the view, 0-1 (life/street-fog.ts). */
+  fog: number;
+  /** How deep the water stands on a street at a place after long rain, m; 0 where it is dry (life/flood.ts). */
+  flooded: (lng: number, lat: number) => number;
+  /** Whether that has left mud at a place, on a street or `beside` it, where less of it lies (life/mire.ts). */
+  muddy: (lng: number, lat: number, beside: boolean) => boolean;
   /** How far into a gust the middle of the view is, 0 in a lull to 1 at its crest (life/gusts.ts). */
   gust: number;
+  /** How much of the middle of the view lies under the clouds on the mountain, 0-1 (mountain/). */
+  cloud: number;
+  /**
+   * Rain on that mountain, 0-1 each: how much of the view its dark clouds are over, how hard it rains
+   * on the slopes in view, and how far the river in the city has risen from it.
+   */
+  mountainRain: { dark: number; rain: number; rise: number };
+  /** How near the view is to a waterfall on it, 0-1, and how much water comes down that (mountain/falls.ts). */
+  falls: { near: number; flow: number };
   /** The last lightning of a storm, whose thunder is on its way or has rolled away. */
   strike?: Strike | undefined;
   /** Where it rains from the visitor's little clouds, and how hard, 0-1 (touch/cloud.ts). */
   showers: readonly { lng: number; lat: number; rain: number }[];
+  /**
+   * How loud the rainwater is that runs down the streets near the middle of the view, 0-1, and on
+   * which side, -1 (left) to 1 (right); left out while there is none (runoff/reach.ts).
+   */
+  runoff?: { loud: number; side: number } | undefined;
   /** Traffic lights in view that have broken down, and blink amber; how long ago one lit up, s. */
   faults: readonly { lng: number; lat: number; lit: number }[];
   /** The agents last drawn; none with Life off. */
@@ -72,12 +95,18 @@ export type Surroundings = {
   shops: number;
   /** What covers the ground within `EARSHOT_M` of the view's middle, the nearer the more of it. */
   nearby: Nearby;
+  /** The same of the ground right below the visitor, within `BELOW_M`. */
+  below: Nearby;
   /** What is underfoot at a place on the ground; nothing outside the view. */
   underfoot: (lng: number, lat: number) => Underfoot | undefined;
   /** The frogs drawn after rain (wildlife/frogs.ts): who has called, and how far they are hushed. */
   frogs: Chorus;
   /** The flocks at sunset that are in the air (wildlife/swallows.ts), in view or close to it. */
   swarms: readonly Swarm[];
+  /** The streetlights that winged termites whirl around (wildlife/termites.ts), and how many do, 0-1. */
+  lampSwarms?: readonly { at: readonly [number, number]; strength: number }[] | undefined;
+  /** Homes in view where a television is on now, the nearest first and only a few (drawings/homes.ts). */
+  televisions?: readonly (readonly [number, number])[] | undefined;
 };
 /** Each class's share (0-1), and where it lies across the view on average, -1 (left) to 1 (right). */
 export type Nearby = Readonly<Partial<Record<RenderClass, { share: number; side: number }>>>;
@@ -94,6 +123,7 @@ export type SoundingAgent = Pick<
   | 'bird'
   | 'people'
   | 'prop'
+  | 'branch'
   | 'event'
   | 'line'
   | 'beacon'
@@ -103,12 +133,26 @@ export type SoundingAgent = Pick<
   | 'fowl'
   | 'emoji'
   | 'rider'
+  | 'bag'
+  | 'hails'
+  | 'work'
+  | 'worked'
+  | 'works'
+  | 'builds'
+  | 'loading'
+  | 'engine'
+  | 'backing'
   | 'inspectionId'
   | 'drawSeed'
   | 'aboard'
+  /** How fast a motor vehicle or whoever wades goes, m/s, where it is told. */
+  | 'speed'
   | 'resting'
   | 'rest'
   | 'known'
+  | 'tarp'
+  | 'parking'
+  | 'lamps'
 >;
 /** Something on the map answered a click or tap (`AtlasEventMap.interact`). */
 export type Interaction = { lng: number; lat: number } &
@@ -117,10 +161,36 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'agent'; agent: SoundingAgent; reply?: TapReply }
     | GroundReply
     | { kind: 'folklore'; figure: FolkloreSprite['kind'] }
+    /**
+     * A cloud on the mountain was blown open; `again`: so many times just before, there; `rains`:
+     * that has made it rain, or it did already.
+     */
+    | { kind: 'cloud'; again: number; rains: boolean }
+    /** A waterfall on it; `flow`: how much comes down, 0-1. */
+    | { kind: 'falls'; flow: number }
     /** A streetlight went on or off. */
     | { kind: 'lamp'; on: boolean }
-    /** The power of a block went out, or came back; `crowd`: with anyone near to say so. */
-    | { kind: 'outage'; on: boolean; crowd: boolean }
+    /**
+     * The power of a block went out, or came back; `crowd`: with anyone near to say so. A storm that
+     * is the cause of it brings down the line there (storm/cuts.ts), which gives off `sparks` until
+     * it is mended: one burst after another, more or less `loud`, 0-1.
+     */
+    | { kind: 'outage'; on: boolean; crowd: boolean; cause?: 'storm' }
+    | { kind: 'sparks'; loud: number }
+    /**
+     * A storm takes a sheet of iron off a roof (storm/roofs.ts): it flaps, tears off and lands. Later
+     * a stone `weighs` down the tarp over the hole, one after another.
+     */
+    | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' | 'weighs' }
+    /** A wave slaps against a wall or a fence (storm/swells.ts), more or less hard, 0-1. */
+    | { kind: 'slap'; force: number; fence: boolean }
+    /** So many houses of a block cheer, as its light is back (storm/cheers.ts). */
+    | { kind: 'cheers'; houses: number }
+    /**
+     * A storm drain was clicked (storm/drains.ts): its leaves are out, and the water over it goes down
+     * or there was none, or it was open and something drops into it.
+     */
+    | { kind: 'drain'; did: 'cleared' | 'raked' | 'plop' }
     /**
      * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
      * and nothing changes; or its controller breaks down, is dead to more clicks, and later works
@@ -148,9 +218,16 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: Exclude<TapAction, 'agent' | 'folklore' | 'signal'> }
   );
 export type SoundingPlace = {
-  kind: 'carnival' | 'christmas-tree' | 'ghost';
+  /**
+   * A `generator` runs beside a building without power (storm/generators.ts), the `wire` of a line
+   * that is down has power (storm/cuts.ts), a `whirl` turns over a storm drain (storm/whirls.ts),
+   * and rainwater runs down a `drain` (storm/drains.ts).
+   */
+  kind: 'carnival' | 'christmas-tree' | 'drain' | 'ghost' | 'generator' | 'whirl' | 'wire';
   lng: number;
   lat: number;
+  /** How strong it is, 0-1, where that isn't always the same. */
+  force?: number;
 };
 
 /** Something that happens in a scene: where, and how many seconds ago it began. */
@@ -299,16 +376,19 @@ export function classCover(tally: Uint32Array): Surroundings['cover'] {
 
 /** How far from the middle of the view the ground itself is heard: water, leaves, homes. */
 export const EARSHOT_M = 120;
+/** The same for what they are right above, and hear the rain fall on. */
+export const BELOW_M = 35;
 
 /** What lies around the middle of a class-buffer read `width` cells wide, `cell` meters each. */
 export function classesNearby(
   texels: Uint8Array,
   width: number,
   cell: { w: number; h: number },
+  reach = EARSHOT_M,
 ): Nearby {
   const height = texels.length / 4 / width;
   const [midX, midY] = [(width - 1) / 2, (height - 1) / 2];
-  const [reachX, reachY] = [EARSHOT_M / cell.w, EARSHOT_M / cell.h];
+  const [reachX, reachY] = [reach / cell.w, reach / cell.h];
   const weights = new Float64Array(256);
   const sides = new Float64Array(256);
   let total = 0;

@@ -159,6 +159,8 @@ test('brake lamps redden the road by night, under canopies too, and nothing else
             u_glyphs: selectedTex,
             u_subClass: subTex,
             u_daylight: daylight,
+            // What the lamps go by (life/lamp-day.ts): no storm here.
+            u_lampDay: daylight,
             u_light: activeLight ?? blank,
           });
           gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -242,6 +244,7 @@ test('brake lamps redden the road by night, under canopies too, and nothing else
             u_subClass: waterSubTex,
             u_light: reflectionTex,
             u_daylight: 0,
+            u_lampDay: 0,
             u_moon: 0,
           });
           gl.drawArrays(gl.TRIANGLES, 0, 3);

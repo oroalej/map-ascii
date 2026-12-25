@@ -121,7 +121,7 @@ describe('closing a crossing for a train', () => {
     const { life } = setup();
     place(life, train(CROSS_X + 60 * pm, -1));
     expect(state(life).closed).toBe(true);
-    place(life, train(CROSS_X + 150 * pm, -1));
+    place(life, train(CROSS_X + 250 * pm, -1));
     expect(state(life).closed).toBe(false);
   });
 

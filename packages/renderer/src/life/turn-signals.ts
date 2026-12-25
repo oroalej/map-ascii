@@ -11,6 +11,8 @@ export const SIGNAL_VEHICLES = [
   'ambulance',
   'police',
   'firetruck',
+  'garbagetruck',
+  'linetruck',
 ] as const satisfies readonly CraftType[];
 type MotorVehicle = (typeof SIGNAL_VEHICLES)[number];
 const motorVehicles = new Set<CraftType>(SIGNAL_VEHICLES);

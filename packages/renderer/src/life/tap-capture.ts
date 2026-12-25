@@ -2,7 +2,7 @@ import { cellAt } from '../grid';
 import { unpackGlyph } from '../glyphs/select';
 import { folkloreHit } from '../folklore-pass';
 import { describeAgent } from './describe';
-import { pointedAgent } from './pointed';
+import { nameHides, pointedAgent } from './pointed';
 import { LIFE_AGENT_MASK } from './turn-signals';
 import { readLifeSurface, surfaceOf, type LifeSurfaceFrame } from './surface-visibility';
 import type { Readback } from '../readback';
@@ -38,7 +38,7 @@ export function captureTap(
     size: 0,
     request: (...read) => readback.request(...read),
   };
-  if (f.labelsCover(point)) return false;
+  if (nameHides(point, f)) return false;
   const folklore = folkloreHit(f.folklore, point, f.dpr);
   if (folklore && folklore.kind !== 'lower-half') {
     if (current()) done({ ...tap, folklore: folklore.id });

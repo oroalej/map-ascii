@@ -204,7 +204,7 @@ describe('cross-zoom continuity', () => {
       frame = frameBetween(left, right),
       preview = target.projectFrom(m, source)!;
     expect(target.pose(preview).y).toBeCloseTo(frame.y + pose.y * frame.scale);
-    expect(preview.lat).toBeCloseTo(-2.95);
+    expect(preview.lat).toBeCloseTo(-5.25 + 9.2 / 3);
     expect(preview.maneuver?.kind).toBe('return');
     expect(target.adoptFrom(m, source, {}, () => false)).toBe(false);
     expect(m).toEqual(before);
@@ -214,7 +214,7 @@ describe('cross-zoom continuity', () => {
     expect(m.lat).toBeUndefined();
     expect(m.latYaw).toBeUndefined();
     expect(m.laneSignal).toBeUndefined();
-    expect(target.offsetOf(m)).toBeCloseTo(-2.3);
+    expect(target.offsetOf(m)).toBeCloseTo(-9.2 / 3);
   });
 
   it('does not retain floating-point lateral noise on identical geometry', () => {
@@ -232,8 +232,8 @@ describe('cross-zoom continuity', () => {
   });
 
   it.each([
-    { width: 5.5, oneway: 1 as const, offset: 2.15 },
-    { width: 11, oneway: 0 as const, offset: 4.9 },
+    { width: 4.9, oneway: 1 as const, offset: 1.85 },
+    { width: 9.6, oneway: 0 as const, offset: 4.2 },
   ])(
     'preserves a legal single-lane edge filter on a $width m road',
     ({ width, oneway, offset }) => {
@@ -287,7 +287,7 @@ describe('cross-zoom continuity', () => {
   it('converts an unsupported corridor to a guarded return while refusal preserves the source', () => {
     const a = continuityTile(left, LifeLine.roadMajor, 77, 0, 1),
       b = continuityTile(right, LifeLine.roadMajor, 77, 0, 1);
-    a.life.widths[0] = 5.5;
+    a.life.widths[0] = 4.9;
     b.life.widths[0] = 0.9;
     const source = new TileLife(left, a.life, 2),
       target = new TileLife(right, b.life, 1),

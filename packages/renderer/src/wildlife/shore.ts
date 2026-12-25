@@ -19,7 +19,13 @@ type Water = { box: Box; rings: readonly Float64Array[] };
 /** A piece of a road, a path or a track that is over water. */
 type Bridge = readonly [LngLat, LngLat];
 /** A tile's own square and its water; what crosses that is only looked for when somebody asks. */
-type Basin = { box: Box; waters: readonly Water[]; bridges: readonly Bridge[] | undefined };
+type Basin = {
+  box: Box;
+  waters: readonly Water[];
+  /** What is round each of those, and round each river's line: some have nothing but that. */
+  round: readonly Box[];
+  bridges: readonly Bridge[] | undefined;
+};
 
 /** What crosses water on a bridge. */
 const CROSSES: ReadonlySet<number> = new Set([
@@ -30,6 +36,10 @@ const CROSSES: ReadonlySet<number> = new Set([
   LifeLine.rail,
   LifeLine.siding,
 ]);
+/** The lines that a river has, too. */
+const LINES: ReadonlySet<number> = new Set([LifeLine.river, LifeLine.canal]);
+/** How far over its mapped banks a high river may stand, degrees: some 30 m. */
+const SPILLS = 0.0003;
 /** Two shapes of water that come this close to each other are one, m: a tile's edge runs between them. */
 const SEAM = 0.6;
 /** How closely a low river's edge is looked for, m, and how often what is left of that is halved. */
@@ -76,7 +86,20 @@ function basinFrom({ tile, life }: LifeTile): Basin {
     return [{ box: boxOf(points.flat()), rings: points.map((r) => Float64Array.from(r.flat())) }];
   });
   const corners = [0, EXTENT].map((at) => tileToLngLat(tile, { x: at, y: at }));
-  return { box: boxOf(corners), waters, bridges: undefined };
+  const round = waters.map((water) => water.box);
+  const { coords: points, starts: ends, kinds } = life;
+  kinds.forEach((kind, line) => {
+    if (!LINES.has(kind)) return;
+    const [from, to] = [ends[line]!, ends[line + 1]!];
+    round.push(
+      boxOf(
+        Array.from({ length: to - from }, (_, i) =>
+          tileToLngLat(tile, { x: points[2 * (from + i)]!, y: points[2 * (from + i) + 1]! }),
+        ),
+      ),
+    );
+  });
+  return { box: boxOf(corners), waters, round, bridges: undefined };
 }
 
 /** Whether a piece of a line is over the water, all or some of it. */
@@ -153,6 +176,26 @@ export class Shore {
       return false;
     this.basins = tiles.map(basinOf);
     return true;
+  }
+  /** The box round all the water that may be in these bounds, if there is any. */
+  around([west, south, east, north]: Box): Box | undefined {
+    let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { round } of this.basins)
+      for (const [x0, y0, x1, y1] of round) {
+        if (x0 - SPILLS > east || x1 + SPILLS < west || y0 - SPILLS > north || y1 + SPILLS < south)
+          continue;
+        w = Math.min(w, x0);
+        s = Math.min(s, y0);
+        e = Math.max(e, x1);
+        n = Math.max(n, y1);
+      }
+    if (w > e) return undefined;
+    return [
+      Math.max(west, w - SPILLS),
+      Math.max(south, s - SPILLS),
+      Math.min(east, e + SPILLS),
+      Math.min(north, n + SPILLS),
+    ];
   }
   /** Whether a place is in one of the tiles: beyond them there may be water nobody knows of. */
   knows(at: LngLat): boolean {

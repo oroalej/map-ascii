@@ -16,6 +16,7 @@ import {
   WINDOW_GROUPS,
   type WindowGroup,
   type CityLifeConfig,
+  type ParkingConfig,
   type ParkingSlot,
   type PlaceKind,
   type RhythmDistrict,
@@ -34,8 +35,9 @@ import {
   type LifeClass,
   type RenderClass,
 } from '../classes';
+import { roadLanes } from '../road-lanes';
 import { LifeLine } from './geometry';
-import { VEHICLES } from './vehicles';
+import { VEHICLES, type CraftType } from './vehicles';
 
 export type AgentKind = 'vehicle' | 'person' | 'boat' | 'bird' | 'train' | 'dog' | 'cat';
 
@@ -82,22 +84,27 @@ export const ADOPT = {
   bearing: 35,
   /** Quantized vertex matching tolerance in the destination tile's units. */
   vertexSnap: 2,
+  /** A vehicle this far beside its lane in the next tile, m, steers back to it. */
+  apartM: 0.1,
 } as const;
 /** Two CSS cells in meters; admission alone applies the minimum protected margin (births.ts). */
 export const spawnMargin = (cellMeters: number, aspect: number) =>
   2 * cellMeters * Math.max(1, aspect);
-/** A lane's width, m (the pipeline's, for roads tagged with lanes but no width). */
-export const LANE_WIDTH_M = 3.2;
+export { LANE_WIDTH_M } from '../road-lanes';
 /** The width of a road line without one, m. */
 export { DEFAULT_ROAD_WIDTH_M } from '@atlas/shared';
 /** Vehicles keep at least this far inside the road's edge, m. */
 export const ROAD_MARGIN_M = 0.2;
+/** And so far off the middle of a two-way street, m, even where that takes them onto its verge. */
+export const MIDDLE_GAP_M = 0.15;
 
-/** Travel-relative directional carriageway; reverse one-way flow uses the same offsets. */
+/**
+ * Travel-relative directional carriageway, with the lanes that are painted on it; reverse one-way
+ * flow uses the same offsets.
+ */
 export function laneLayout(roadWidth: number, oneway = 0) {
-  const span = oneway ? roadWidth : roadWidth / 2;
-  // Decimal 9.6 / 3.2 can land just below 3 in a JS number; preserve the two-way formula.
-  const count = Math.max(1, Math.floor((span + (oneway ? 1e-8 : 0)) / LANE_WIDTH_M));
+  const span = oneway ? roadWidth : roadWidth / 2,
+    count = roadLanes(roadWidth, !!oneway);
   return { count, start: oneway ? -roadWidth / 2 : 0, span, width: span / count };
 }
 
@@ -124,7 +131,12 @@ export function laneOffset(
   }
   const index = Math.min(lanes - 1, Math.floor(lane * lanes));
   const offset = ((index + 0.5) * half) / lanes;
-  return Math.max(0, Math.min(offset, half - vehicleWidth / 2 - ROAD_MARGIN_M));
+  // On a narrow street everyone keeps off the middle first, on the verge if need be.
+  const own = Math.min(
+    vehicleWidth / 2 + MIDDLE_GAP_M,
+    half - vehicleWidth / 2 + ROAD_AVOID.shoulder,
+  );
+  return Math.max(0, own, Math.min(offset, half - vehicleWidth / 2 - ROAD_MARGIN_M));
 }
 
 /**
@@ -137,13 +149,36 @@ export const FOLLOW = {
   headway: 1.2,
   squeeze: 0.3,
   roadGap: 0.15,
+  /** Someone who is suddenly closer than the gap is braked for this hard, m/s², down to `least` m. */
+  hard: 8,
+  least: 0.5,
   lateralPad: 0.3,
   /** Where a lane moves sideways, following compares lanes this far ahead too, m. */
   laneAheadM: 10,
+  /** Nearer than this, m, and so much along (cosine), the gap goes by how two really stand. */
+  footprint: { near: 15, along: 0.94 },
 } as const;
 /** Road cruising factors; wet following targets leave the physical safety gap unchanged. */
 export const DRIVE = {
   rain: { pace: [0.8, 0.85], headway: 1.8, gap: 2.5, lateral: 0.8 },
+  /** Rain this hard (0-1) starts to hide the road, and the hardest as much as fog does at `blind`. */
+  downpour: { from: 0.6, blind: 0.7 },
+  /** Where a driver sees nothing (sight.ts): halfway there it does half of it. */
+  fog: {
+    pace: [0.56, 0.64],
+    /** On a bicycle, which goes no faster than one can see anyway. */
+    pedalled: [0.85, 0.9],
+    /** Seconds behind whoever is ahead: over `FOLLOW.headway / pace`, or slowing down would close them up. */
+    headway: 3.5,
+    /** Behind whoever stands, m. */
+    gap: 3,
+    /** From how blind on nobody hurries or passes who drives. */
+    blind: 0.2,
+    /** It comes over a driver, and lifts, no faster than this, s: easing off, no brake lamps. */
+    seconds: 7,
+    /** How often a driver looks how thick it is, s. */
+    look: 0.5,
+  },
   rush: {
     chance: 0.001,
     seconds: [5, 12],
@@ -168,6 +203,7 @@ export const DRIVER: {
   readonly brake: readonly [number, number];
   readonly moveOff: readonly [number, number];
   readonly green: readonly [number, number];
+  readonly eager: readonly [number, number];
   readonly launch: { readonly from: number; readonly full: number };
   readonly drift: {
     readonly depth: readonly [number, number];
@@ -187,6 +223,7 @@ export const DRIVER: {
   brake: [0.85, 1],
   moveOff: [0.1, 0.4],
   green: [0.15, 0.5],
+  eager: [0.6, 1.6],
   launch: { from: 0.65, full: 0.8 },
   drift: { depth: [0.03, 0.07], seconds: [20, 45] },
   coast: 0.4,
@@ -216,10 +253,23 @@ export const ROAD_AVOID = {
   backoffLook: [0.5, 3, 6, 10],
   room: 6,
   shoulder: 0.5,
+  /** Backing up to where it can turn round, it gets back into its lane by so much a metre. */
+  straighten: 0.1,
 } as const;
 /**
- * Passing uses actor-active seconds and metre/m/s limits, with deterministic lane preference.
- * `lateral` is the peak sideways speed of a lane change, m/s; `comfort` its sideways
+ * Where not even a bent lane gets past what stands by the road: vehicles come up to it braking at
+ * `brake`, m/s², and go on at `pace`, m/s. Looked for every `sampleM`, m, but within `end` of the
+ * line's ends; spots no further apart than `gap` are one.
+ */
+export const TIGHT = { pace: 1.6, brake: 2.5, sampleM: 0.5, end: 4, gap: 3 } as const;
+/**
+ * A line shorter than `within`, m, at whose end a vehicle turns more than `angle` degrees: it is
+ * down to `pace`, m/s, `before` metres before that end, braking at `brake`, m/s².
+ */
+export const SHARP = { within: 25, angle: 45, before: 4, pace: 3, brake: 3 } as const;
+/**
+ * Changing lanes on a street with several one way (lane-choice.ts), in actor-active seconds, metres
+ * and m/s. `lateral` is the peak sideways speed of a lane change, m/s; `comfort` its sideways
  * acceleration, m/s² (lane-steer.ts); `rolling` the lead speed, m/s, under which a leader
  * no longer opens the road a vehicle needs to steer out; `yieldAfter` the seconds a vehicle
  * between lanes stays refused before it gives way at a junction.
@@ -229,10 +279,97 @@ export const LANE = {
   comfort: 1,
   rolling: 0.5,
   yieldAfter: 1.5,
-  gain: 1.5,
-  patience: 2,
-  clear: 30,
-  cooldown: 6,
+  /** Less than `within` m beside its lane, a vehicle drifts back: by `share` of that a metre. */
+  drift: { within: 0.5, share: 0.12, least: 0.02 },
+  /** Another lane is worth it if one gets on this much faster in it. */
+  gain: 1.2,
+  /** Back to the right they go once that costs them no more than this, and before a turn, this. */
+  lose: 0.4,
+  turnLose: 3,
+  /** How far off someone slower holds a driver up: as if they were to catch up in this long. */
+  horizon: 8,
+  /** Nobody further ahead than this matters. */
+  look: 60,
+  /** How often a driver looks for a better lane. */
+  every: 0.4,
+  /** How long they put up with being held up, by kind. */
+  patience: { motorcycle: 0.3, tricycle: 0.8, bus: 2, truck: 2, default: 1 } as Partial<
+    Record<CraftType | 'default', number>
+  >,
+  /** Road that is left before a junction, a light or the like once across. */
+  clear: 3,
+  /** So far before a turn they get into its lane. */
+  turn: 60,
+  /** A crawling driver picks up this much on the way across. */
+  pace: 3,
+  /** Headway to whoever they are pulling out from behind of. */
+  headway: 0.4,
+  /** They speed up to this share of the pace at which they would only just be out in time. */
+  sure: 0.8,
+  /** And if they go hardly faster than that, by this, they don't brake for it. */
+  near: 1.1,
+  /** Less than this from its lane it is as good as there: it settles, and signals no other way. */
+  settles: 0.3,
+  /** One this long swings its tail out over the next lane in a bend, by this much of its length. */
+  long: 4,
+  swing: 0.3,
+  cooldown: 2,
+} as const;
+/** Two that meet where they don't fit side by side (life/oncoming.ts). Metres, m/s and seconds. */
+export const MEET = {
+  /** Two fit past each other with this much between them; a lane this far off its usual place is. */
+  gap: 0.2,
+  noise: 0.05,
+  /** How far they look out for each other. */
+  look: 80,
+  /** Whoever waits stops so far before the stretch, and up to so far into it nobody is in it yet. */
+  clear: 1,
+  past: 0.25,
+  /** Standing within this much of where it is to stop, one is held there. */
+  held: 0.5,
+  /** One asks for its turn so long before it would have to brake, and always this near. */
+  notice: 1.5,
+  near: 4,
+  /** Slower than these someone stands, and is in a queue. */
+  standing: 0.3,
+  crawl: 1,
+  /** Whoever would have to brake this much harder than usual to stop goes on. */
+  hardBrake: 1.6,
+  /** After so long the one who waits is next, however many come the other way, unless it has not
+   * asked for some time. */
+  patience: 6,
+  lapse: 5,
+  /** Whoever has the turn and stands there for so long loses it, for a while. At a junction it takes
+   * them longer to get through. */
+  dawdle: 3,
+  through: 10,
+  next: 4,
+  /** Whoever waited in vain for so long goes on anyway for a while. */
+  enough: 60,
+  rest: 20,
+  /** So near each other, m, one who comes through thanks whoever waited. */
+  thanks: 20,
+  /** Out of its lane for any other reason than passing, one is back in it after so far. */
+  back: 6,
+  /** Who turns by more than this cosine into a street swings out so far, m, over its own length. */
+  straight: 0.85,
+  swing: 0.6,
+  /** So near the end of a street a queue for the junction may stand in the stretch. */
+  queue: 15,
+  /** Two that face each other keep this far apart, so either can steer out again. */
+  apart: 3,
+  /** What it costs that one more has to back up, in metres of backing up. */
+  each: 8,
+  /** After so long in each other's way elsewhere, as at a corner, one of two backs up. */
+  impasse: 3,
+  /** Someone who overtakes and stands nose to nose with whoever comes backs up after so long. */
+  nose: 1.5,
+  /** Headings with less than this in common go across each other, or against. */
+  across: 0.5,
+  /** Who can't back up asks again so soon, gives up after so long, and tries again so late. */
+  again: 1,
+  stuck: 8,
+  retry: 20,
 } as const;
 /**
  * Two-wheelers retain a physically clear queue corridor until a safe return. Above `max` m/s a
@@ -253,6 +390,11 @@ export const FILTER = {
  */
 export const STALL = { terrainSeconds: 8, anySeconds: 20 } as const;
 /**
+ * A vehicle that a wall or something parked has kept from getting on for so many seconds in view
+ * squeezes past: until it is clear of it, only this much less of its body counts, m.
+ */
+export const SQUEEZE = { after: 20, width: 0.7, length: 1 } as const;
+/**
  * Turn back after this many active seconds attempting a blocked walking route; from fixed
  * obstacles at once, once at least `terrainMinWalkM` has been walked since the last turn back.
  * Someone shut in, who turned back less than `pocketM` ago, stands about for `linger` seconds
@@ -266,18 +408,26 @@ export const WALK_RECOVERY = {
 } as const;
 /**
  * People wait at the curb while a vehicle moving faster than `movingMs` (m/s) couldn't stop
- * `marginM` short of the crossing.
+ * `marginM` short of the crossing; and for one that comes out of thick fog, `fogM` more.
  */
-export const WALK_GAP = { movingMs: 0.5, marginM: 2 } as const;
+export const WALK_GAP = { movingMs: 0.5, marginM: 2, fogM: 4 } as const;
 /** People turn round on the spot over this many seconds. */
 export const TURN_AROUND = { seconds: 0.4 } as const;
 /**
  * A vehicle or boat whose heading goes round past `cos` in one step, as where its road ends, is
  * drawn swinging round (life/swing.ts): half a turn takes `seconds` s and
  * `perMeter` more for each metre of its length. Within `about` radians of half a turn it goes by
- * the side it comes out on. It comes about within `reach` metres.
+ * the side it comes out on. It comes about within `reach` metres,
+ * and drives on at `pace` m/s at most until it has.
  */
-export const SWING = { cos: 0.5, seconds: 1.4, perMeter: 0.08, about: 0.6, reach: 15 } as const;
+export const SWING = {
+  cos: 0.5,
+  seconds: 2.2,
+  perMeter: 0.1,
+  about: 0.6,
+  reach: 15,
+  pace: 1,
+} as const;
 /**
  * Where walkers keep on a line (life/walking.ts), metres unless noted: at least `margin` inside its
  * edges and at most `reach` from its middle, `rightShare` of them on the right, wandering by `drift`
@@ -397,6 +547,8 @@ export const RECOVERY = {
   visitReturnSeconds: 8,
   vehicleApproachSeconds: 8,
   contactRetrySeconds: 0.5,
+  /** How long one that found no room to back into isn't asked again. */
+  backoffRetrySeconds: 1,
   reciprocalSeconds: 0.25,
   walkerRetreats: [0, 0.05, 0.15, 0.3, 0.5],
   bypassOffsets: [1.2, 1, 0.8, 0.65],
@@ -408,6 +560,14 @@ export const RECOVERY = {
   bypassRetreatMinM: 0.75,
   bypassRetreatMaxM: 2,
   retreats: [0, 0.5, 1, 2, 3, 4],
+  /**
+   * A vehicle that a wall or a parked one still stops at the same place, within `sameStopM`, after
+   * so many seconds of backing up and steering round it turns back.
+   */
+  fixedSeconds: 10,
+  sameStopM: 3,
+  /** Further back, in reverse, for one that can't turn round where it is stuck, m. */
+  longRetreats: [6, 9, 12, 16, 20, 25, 30, 40],
 } as const;
 
 export const COS20 = Math.cos(Math.PI / 9),
@@ -442,6 +602,8 @@ export const KINEMATICS: Readonly<Record<string, Kinematics>> = {
   ambulance: { accel: 1.6, brake: 2.5, maxBrake: 5.5, lateral: 2, turnRadius: 6 },
   police: { accel: 2, brake: 3, maxBrake: 6, lateral: 2.5, turnRadius: 5.5 },
   firetruck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 10 },
+  garbagetruck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 8 },
+  linetruck: { accel: 1, brake: 1.8, maxBrake: 4.5, lateral: 1.4, turnRadius: 8 },
 };
 export const kinematicsOf = (craft?: string): Kinematics =>
   KINEMATICS[craft ?? ''] ?? KINEMATICS.default!;
@@ -473,6 +635,11 @@ export const FILLET_RUN_ON_M = 2 * FILLET.maxM;
 export const JUNCTION = {
   insideToleranceM: 0.05,
   atLine: 3,
+  /** Nobody slower than this, m/s, and further off than that, m, takes a turn. */
+  standing: 0.3,
+  near: 12,
+  /** How hard one brakes that is past its stop when its turn is taken back, m/s². */
+  brake: 6,
   linkedLookaheadM: 60,
   gap: 1.5,
   margin: 1,
@@ -481,6 +648,8 @@ export const JUNCTION = {
   giveUp: 30,
   holdMax: 20,
   exitHalfWidth: 4,
+  /** Two that turn right, one into the street the other comes from, both fit on one this wide, m. */
+  cornersAbreast: 8,
   crossingReach: 30,
 } as const;
 export const TRAIN_FOLLOW = { minGap: 30, lookahead: 400, tolerance: 2.5 } as const;
@@ -488,7 +657,8 @@ export const TRAIN_FOLLOW = { minGap: 30, lookahead: 400, tolerance: 2.5 } as co
 /**
  * Parked vehicles: shown from `zoom`; along both curbs of about `chance` of secondary/minor roads at least
  * `minWidth` m wide, in a strip `strip` m wide, one every vehicle length plus `gap` m with
- * `taken` of the places filled; and on `lotTaken` of parking lots' stalls.
+ * `taken` of the places filled; and on `lotTaken` of parking lots' stalls. Where a street runs through
+ * a lot, its middle stays free, at least `way` m wide: a car may stand on its edge, not in the way.
  */
 export const PARKED = {
   classes: [LifeLine.roadMid, LifeLine.roadMinor],
@@ -499,6 +669,7 @@ export const PARKED = {
   gap: 1.5,
   taken: 0.6,
   lotTaken: 0.65,
+  way: 3.2,
   junctionGap: 5,
 } as const;
 
@@ -523,9 +694,15 @@ export const TRAIN_SPACING_M = 3000;
  * track, where it pulls back out the way it came.
  */
 export const TRAIN = {
+  /** So long after the last one left the next one comes, s; the first one comes sooner. */
   arrivals: [60, 120] as const,
+  first: [10, 40] as const,
+  /** It sets off out of sight, so long before it comes into view, s. */
+  approach: [12, 30] as const,
   coaches: [2, 4] as const,
   coupling: 1,
+  /** How far from either end of a car it stands on the track, as a share of its length. */
+  bogies: 0.15,
   dwell: [20, 40] as const,
   stationReach: 25,
   stationGap: 150,
@@ -676,6 +853,29 @@ export function hotAt(minutes: number | undefined, rain: number, sunAltitude: nu
 }
 
 /**
+ * The low sun whose light people look up at: its altitudes, degrees, and the most `cover` of the sky,
+ * a little more than fair weather's (life/sky.ts `SKY.maxCover`), before a shower closes it.
+ */
+export const LOW_SUN = { altitude: [-2, 7], cover: 0.85 } as const;
+
+/** Whether the sun can be seen to come up or go down now, and which of the two. */
+export function lowSun({
+  minutes = 0,
+  rain,
+  sunAltitude = -90,
+  cover = 0,
+}: {
+  minutes?: number;
+  rain: number;
+  sunAltitude?: number;
+  cover?: number;
+}): 'sunrise' | 'sunset' | undefined {
+  const [from, to] = LOW_SUN.altitude;
+  if (rain > 0 || cover > LOW_SUN.cover || sunAltitude < from || sunAltitude > to) return;
+  return minutes < 720 ? 'sunrise' : 'sunset';
+}
+
+/**
  * Street dogs (askals, life/pet-motion.ts). Sniffs come in clusters: one begins with `chance` per
  * second, after slowing for `slow` s to `pace` of its walk, lasts `seconds`, and with the chance
  * `again` another follows `apart` s on. Now and then a stop is a long lie down (`lie.chance` of
@@ -792,10 +992,18 @@ export const PET_COMPANY = {
 export const PEOPLE = { groups: [0.62, 0.88, 0.97, 1] as const, child: 0.4, stride: 0.7 };
 
 /**
- * Umbrellas (payong): the share of adults carrying one open, at least `base`, `rain` in the rain,
- * and against the sun from `sunFrom` degrees of solar altitude, up to `sun` by `sunFull`.
+ * Umbrellas (payong): the share of adults carrying one open, at least `base`, `rain` in rain from
+ * `full` on (a drizzle brings out most of them too: it is said to give you a cold), and against the
+ * sun from `sunFrom` degrees of solar altitude, up to `sun` by `sunFull`.
  */
-export const UMBRELLA = { base: 0.02, rain: 0.75, sun: 0.3, sunFrom: 35, sunFull: 65 } as const;
+export const UMBRELLA = {
+  base: 0.02,
+  rain: 0.75,
+  full: 0.45,
+  sun: 0.3,
+  sunFrom: 35,
+  sunFull: 65,
+} as const;
 
 /** Close-up canopy timing (seconds) and widths; distant figures keep their instant look. */
 export const UMBRELLA_MOTION = {
@@ -815,7 +1023,8 @@ export function umbrellaShare(rain: number, sunAltitude: number): number {
     1,
     Math.max(0, (sunAltitude - UMBRELLA.sunFrom) / (UMBRELLA.sunFull - UMBRELLA.sunFrom)),
   );
-  return Math.max(UMBRELLA.base, rain * UMBRELLA.rain, sun * UMBRELLA.sun);
+  const wet = Math.min(1, rain / UMBRELLA.full);
+  return Math.max(UMBRELLA.base, wet * UMBRELLA.rain, sun * UMBRELLA.sun);
 }
 
 /** Whether this adult carries an umbrella for the current share. */
@@ -891,6 +1100,12 @@ export const VENDORS = {
   curb: 0.9,
   beside: 1.2,
 } as const;
+/**
+ * Streets lined with stalls (a pack's `life.stalls`). `curb`: how far off the road the middle of each
+ * is, m; `rank`: they are all out in the quieter hours too, unlike a lone vendor. `maxPerTile` counts
+ * those as well that turn out to have a building in the way.
+ */
+export const STALL_ROWS = { curb: 1.2, maxPerTile: 160, rank: 0.4 } as const;
 export const COMMERCE = { reach: 60, perShop: 0.5, max: 2 } as const;
 
 /**
@@ -1080,11 +1295,41 @@ export const BIRD_FLIGHT = {
 } as const;
 
 /**
- * Birds and the weather: from `shelter` rain (0–1) flocks that perch head for the trees and sit
- * it out; a flock's circle drifts `drift` m downwind at full wind strength, and circling it
+ * Birds and the weather: from `shelter` rain (0–1) they stay in, or at least stop feeding; a flock's
+ * circle drifts `drift` m downwind at full wind strength, and circling it
  * speeds up by up to `push` on the downwind side.
  */
 export const BIRD_WEATHER = { shelter: 0.5, drift: 12, push: 0.5 } as const;
+
+/**
+ * Birds that perch sit the rain out in the crown of the nearest tree, out of sight, and burst out
+ * of it once it is over (`Flock.cover`).
+ * - `rain`: 0–1, from where on they go in, which a drizzle never reaches, and below which it is over.
+ * - `leaves`, `closes`: so close to the trunk the leaves hide them, and so far from it they close up
+ *   on their way in, m.
+ * - `starts`, `leaving`, `apart`: a flock is off up to so many s after it first minds the rain, and
+ *   out again so many s after the last of it, its birds up to so many s after each other.
+ * - `round`: it goes round for so many s, and then comes down on the wet grass.
+ * - `peeks`: every so many s one of a flock looks out of the leaves and shakes itself, for so many s.
+ * - `cloud`: a visitor's little cloud sends in those up to so many m around it, and keeps those
+ *   within so many m in there.
+ * - `sings`: the share of flocks of which one is seen to sing once they are out.
+ */
+export const BIRD_COVER = {
+  rain: [0.4, 0.1],
+  leaves: 2,
+  closes: 14,
+  starts: 3,
+  leaving: [1, 9],
+  apart: 1.1,
+  round: [7, 14],
+  peeks: [24, 1.8],
+  cloud: [6, 40],
+  sings: 0.4,
+} as const;
+
+/** How often a bird on wet ground bathes, a beat of its wings and a shake: every so many s, for so long. */
+export const BIRD_BATH = { wet: 0.25, every: 6, lasts: 1.3 } as const;
 
 /**
  * A flying bird's shadow (life/draw.ts): it flies `altitude` m up, so its shadow falls that
@@ -1200,7 +1445,9 @@ export type Activity = Readonly<Record<AgentKind, number>> & {
   /** The harvest scene (climate.ts `harvestAt`), when the city has one and the crop has a stage. */
   harvest?: HarvestNow;
   /** Share of parked cars showing per slot, when the city's parking follows the day. */
-  parking?: Readonly<Record<ParkingSlot, number>>;
+  parking?: Readonly<Record<ParkingSlot, number> & { mall?: number }>;
+  /** Of those, the share that is drawn at a lower quality, which may be more for some. */
+  drawn?: (owner: object) => number;
 };
 
 /** Share of drying slots that hold palay at the peak of the harvest (life/palay.ts). */
@@ -1231,6 +1478,15 @@ export function cropWork(stage: CropStage, progress: number): number {
     case 'harvested':
       return progress < 0.4 ? 1 : 0.25;
   }
+}
+
+/** How full the lots of malls and big stores are on this day of the week, at this hour. */
+function mallParking(
+  { mall, mall_days }: ParkingConfig,
+  { minutes, weekday }: { minutes: number; weekday: number },
+): number {
+  const day = mall_days?.find(({ weekdays }) => weekdays.includes(weekday));
+  return Math.min(1, curveAt(mall!, minutes) * (day?.factor ?? 1));
 }
 
 export function activityLevels(
@@ -1282,6 +1538,7 @@ export function activityLevels(
     ...(clock?.life?.parking && {
       parking: {
         lot: curveAt(clock.life.parking.lot, clock.minutes),
+        ...(clock.life.parking.mall && { mall: mallParking(clock.life.parking, clock) }),
         centre: curveAt(clock.life.parking.centre, clock.minutes),
         home: curveAt(clock.life.parking.home, clock.minutes),
       },
@@ -1305,7 +1562,8 @@ export function activityChanged(a: Activity, b: Activity, epsilon = 0.001): bool
     a.harvest?.spread !== b.harvest?.spread ||
     PARKING_SLOTS.some(
       (slot) => Math.abs((a.parking?.[slot] ?? 1) - (b.parking?.[slot] ?? 1)) > epsilon,
-    )
+    ) ||
+    Math.abs((a.parking?.mall ?? 1) - (b.parking?.mall ?? 1)) > epsilon
   );
 }
 

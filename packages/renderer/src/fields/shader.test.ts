@@ -286,8 +286,8 @@ describe('its text', () => {
     expect(code).toContain('if (own.a == 0) discard;');
   });
 
-  it('asks for no wave in a calm or from afar, and for a ragged edge only of water', () => {
-    expect(main).toContain('if (u_wind > 0.0 && near > 0.0) wave = max(waveAt(meters)');
+  it('asks for no wave in a calm, from afar or on water, and for a ragged edge only of that', () => {
+    expect(main).toContain('if (u_wind > 0.0 && near > 0.0 && !wet) wave = max(waveAt(meters)');
     expect(main).toContain(`float rough = (work.g & 3) == ${Front.flow} ? 2.0 * skyNoise(`);
     // What stands on none of it does without the wind altogether.
     expect(main.indexOf('pressAt(')).toBeGreaterThan(main.indexOf('if (rice || wet || tall) {'));

@@ -1,4 +1,12 @@
-import type { CityMeta } from '@atlas/shared';
+import {
+  encodeRunoff,
+  runtimeClimate,
+  type CityMeta,
+  type ClimateConfig,
+  type Relief,
+  type RunoffData,
+  type Silt,
+} from '@atlas/shared';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -13,6 +21,41 @@ import { loadLandmarks } from '@/lib/content';
 import { attachUrlSync } from '@/state/useUrlSync';
 
 const mock = vi.hoisted(() => ({ createAtlas: vi.fn() }));
+/** Two by two cells of ground, and a climate with a mountain on it. */
+const reliefFixture: Relief = {
+  bounds: [0, 1, 4, 5],
+  cols: 2,
+  rows: 2,
+  unit: 10,
+  heights: [0, 90, 0, 40],
+};
+/** And a river on it. */
+const siltFixture: Silt = {
+  reaches: [{ line: [0, 0, 1, 1], half: [50, 50], own: { from: 0, part: 1 } }],
+};
+const mountainClimate: ClimateConfig = {
+  wind: [],
+  default: { from: 90, strength: 'breeze' },
+  source: 'Fixture',
+  mountain: {
+    name: { en: 'Fixture Mountain' },
+    view: { lat: 3, lng: 2, zoom: 15 },
+    foot: 100,
+    clouds: {
+      hours: [
+        [6, 0.1, 1500],
+        [15, 0.9, 700],
+      ],
+      months: Array<number>(12).fill(1),
+      cap: Array<number>(12).fill(0.2),
+    },
+    rain: {
+      river: { name: { en: 'Fixture River' }, view: { lat: 0, lng: 0, zoom: 17 } },
+      source: 'Fixture',
+    },
+    source: 'Fixture',
+  },
+};
 vi.mock('@atlas/renderer', () => ({ createAtlas: mock.createAtlas, DEFAULT_CELLS: { steps: [] } }));
 afterEach(() => {
   vi.restoreAllMocks();
@@ -66,6 +109,7 @@ it.each([
     const emergency = new Promise<Response>((done) => {
       finishEmergency = done;
     });
+    const mountain = ['late', 'recovery', '404', 'malformed'].includes(mode);
     const cityLife =
       mode === 'absent'
         ? undefined
@@ -89,7 +133,19 @@ it.each([
             ? Promise.resolve({ ok: true, json: () => Promise.resolve([]) })
             : url.endsWith('.emergency.json')
               ? emergency
-              : events,
+              : url.endsWith('.relief.json') || url.endsWith('.silt.json')
+                ? Promise.resolve({
+                    ok: mode !== '404',
+                    json: () =>
+                      Promise.resolve(
+                        mode === 'malformed'
+                          ? {}
+                          : url.endsWith('.silt.json')
+                            ? siltFixture
+                            : reliefFixture,
+                      ),
+                  })
+                : events,
       ),
     );
     const atlas = {
@@ -103,6 +159,8 @@ it.each([
       },
       setProcessions: vi.fn(),
       setEmergency: vi.fn(),
+      setRelief: vi.fn(),
+      setSilt: vi.fn(),
       destroy: vi.fn(),
       setQuality: vi.fn(),
       setTilt: vi.fn(),
@@ -142,6 +200,7 @@ it.each([
             name: 'Fixture',
             subdivisionLabel: 'district',
             cityLife,
+            climate: mountain ? mountainClimate : undefined,
           }),
         );
         await Promise.resolve();
@@ -224,6 +283,8 @@ it.each([
       expect(requests.some((url) => url.endsWith('.emergency.json'))).toBe(
         mode !== 'absent' && mode !== 'zero',
       );
+      for (const file of ['.relief.json', '.silt.json'])
+        expect(requests.filter((url) => url.endsWith(file))).toHaveLength(mountain ? 1 : 0);
       expect(useUiStore.getState().processions).toEqual([]);
       await act(async () => {
         finishEvents({
@@ -233,6 +294,12 @@ it.each([
         await events;
       });
       expect(atlas.setProcessions).toHaveBeenLastCalledWith(routes);
+      expect(atlas.setRelief.mock.calls).toEqual(
+        mode === 'late' || mode === 'recovery' ? [[reliefFixture]] : [],
+      );
+      expect(atlas.setSilt.mock.calls).toEqual(
+        mode === 'late' || mode === 'recovery' ? [[siltFixture]] : [],
+      );
       expect(useUiStore.getState().processions).toEqual(routes);
       expect(mock.createAtlas.mock.calls[0]![1]).toMatchObject({ tilesVersion: '1234abcd' });
       expect(mock.createAtlas).toHaveBeenCalledTimes(1);
@@ -257,6 +324,107 @@ it.each([
       detachUrlSync?.();
       act(() => root.unmount());
       container.remove();
+    }
+  },
+);
+
+it.each([true, false])(
+  'leaves the files of the rainwater and of the scenes to the renderer, in a city that has them (%s)',
+  async (has) => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      {} as WebGL2RenderingContext,
+    );
+    const slug = `rain-${has}`;
+    const data = encodeRunoff({ streams: [], mouths: [], source: 'Synthetic' });
+    const answers = [
+      { ok: false, status: 503 },
+      { ok: true, status: 200, json: () => Promise.resolve(data) },
+    ];
+    const requests: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        requests.push(url);
+        return Promise.resolve(
+          url.endsWith('.runoff.json') ? answers.shift() : { ok: false, status: 404 },
+        );
+      }),
+    );
+    const handlers = new Map<string, () => void>();
+    mock.createAtlas.mockReturnValue({
+      getStats: () => ({ hasDrawnTileFrame: true, readyMs: null }),
+      getCamera: () => ({ lat: 3, lng: 2, zoom: 14 }),
+      on: (event: string, handler: () => void) => {
+        handlers.set(event, handler);
+        return () => {};
+      },
+      setProcessions: vi.fn(),
+      setReducedMotion: vi.fn(),
+      destroy: vi.fn(),
+    });
+    useAtlasInstance.setState({ atlas: null });
+    useAtlasStore.setState({ camera: null });
+    const root = createRoot(document.createElement('div'));
+    const meta: CityMeta = {
+      slug,
+      name: { en: 'Fixture' },
+      subdivisionLabel: { en: 'district' },
+      languages: ['en'],
+      bounds: [1, 2, 3, 4],
+      regionBounds: [0, 1, 4, 5],
+      defaultCamera: { lat: 3, lng: 2, zoom: 14 },
+      yearRange: [1900, 2026],
+      attribution: [],
+    };
+    try {
+      await act(async () => {
+        root.render(
+          createElement(AtlasCanvas, {
+            slug,
+            name: 'Fixture',
+            subdivisionLabel: 'district',
+            metaState: { status: 'ready', meta },
+            // As a page carries it: switched on, without what its source says.
+            climate: runtimeClimate({
+              wind: [],
+              default: { from: 90, strength: 'breeze' },
+              source: 'Synthetic',
+              ...(has && { runoff: { source: 'Synthetic' } }),
+            }),
+            ...(has && {
+              dialogue: { native: { code: 'en', label: 'English' }, translations: [] },
+            }),
+          }),
+        );
+        await Promise.resolve();
+      });
+      await act(async () => {
+        handlers.get('ready')!();
+        await new Promise((done) => setTimeout(done));
+      });
+      // What is fetched by itself once the map stands has come by now, and this is no part of it.
+      expect(requests).toContain(`/tiles/${slug}.processions.json`);
+      expect(requests.filter((url) => url.includes('runoff'))).toEqual([]);
+      const { runoff, scenes } = mock.createAtlas.mock.calls[0]![1] as {
+        runoff?: () => Promise<RunoffData>;
+        scenes?: () => Promise<unknown>;
+      };
+      if (!has) return expect([runoff, scenes]).toEqual([undefined, undefined]);
+      await expect(scenes!()).rejects.toThrow(`/scenes/${slug}.json`);
+      await expect(runoff!()).rejects.toThrow('503');
+      // The next rain asks anew.
+      await expect(runoff!()).resolves.toEqual(data);
+      expect(requests.filter((url) => url.includes('runoff'))).toEqual(
+        Array(2).fill(`/tiles/${slug}.runoff.json`),
+      );
+    } finally {
+      act(() => root.unmount());
     }
   },
 );

@@ -24,10 +24,14 @@ export type WorkerRequest =
       folklore?: boolean;
       harvest?: boolean;
       roosters?: boolean;
+      lawns?: boolean;
+      parking?: boolean;
     }
   | { type: 'fireworks'; active: boolean }
   /** The city's rivers fall and rise (raster/banks.ts), before any tile is asked for. */
   | { type: 'rivers' }
+  /** The share of its rivers' banks that has bamboo (raster/bank-trees.ts), before that as well. */
+  | { type: 'bamboo'; share: number }
   /** The city's past, before any tile of another year is asked for. */
   | { type: 'history'; history: CityHistory }
   | ({ type: 'tile' | 'residential'; key: string } & TileId);
@@ -312,6 +316,8 @@ export class TileSource {
     folklore = false,
     harvest = false,
     roosters = false,
+    lawns = false,
+    parking = false,
   ) {
     this.fireworksActive = fireworks && active;
     this.requests = new RequestQueue((tile, key, group) =>
@@ -350,6 +356,8 @@ export class TileSource {
       ...(folklore && { folklore }),
       ...(harvest && { harvest }),
       ...(roosters && { roosters }),
+      ...(lawns && { lawns }),
+      ...(parking && { parking }),
     });
   }
 
@@ -363,6 +371,11 @@ export class TileSource {
   /** Has the tiles from now on bring what their rivers bare and cover. */
   setRivers() {
     this.post({ type: 'rivers' });
+  }
+
+  /** Has them bring the bamboo along so much of the rivers' banks. */
+  setBamboo(share: number) {
+    this.post({ type: 'bamboo', share });
   }
 
   setHistory(history: CityHistory) {

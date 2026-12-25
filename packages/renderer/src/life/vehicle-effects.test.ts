@@ -94,6 +94,28 @@ describe('accepted vehicle effects', () => {
     ).toEqual({ kind: 'hazard', on });
   });
 
+  it('tells how fast a vehicle goes while the street is wet, for its spray and the sound of it', () => {
+    const { world, lives } = fixture();
+    const life = lives[0]!;
+    const m = continuityMover(life, 1000);
+    life.movers.push(m);
+    const speed = (mps: number, wet: number, vehicle: typeof m.vehicle = 'bus') => {
+      m.vehicle = vehicle;
+      m.v = mps * life.perMeter;
+      const at = tileToLngLat(left, m);
+      const seen = world.visible(20, 1, at, { rain: 0, wet, sunAltitude: 0 });
+      return seen.find((a) => a.kind === 'vehicle' && !a.parked)!.speed;
+    };
+    expect(speed(8, 1)).toBeCloseTo(8);
+    expect(speed(8, 0.5)).toBeCloseTo(8);
+    expect(speed(8, 0.3)).toBeUndefined();
+    expect(speed(1, 1)).toBeUndefined();
+    // Heard, also from so far that it is hardly a character.
+    Object.assign(world, { effectCellMeters: 5 });
+    expect(speed(8, 1, 'motorcycle')).toBeCloseTo(8);
+    expect(speed(8, 1, 'bicycle')).toBeUndefined();
+  });
+
   it('retains brake lamps and emitter deadlines while inspecting a vehicle', () => {
     const { world, lives } = fixture(true);
     const life = lives[0]!;

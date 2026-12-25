@@ -13,6 +13,7 @@ import { cutGlsl } from '../../power/mark';
 import { EXTENT } from '../../raster/tile-space';
 import { asVec3, drawingGlsl, letter, letters } from '../drawings';
 import { leaningGlsl, Shown, tiltGlsl } from '../tilt';
+import { homeGlowGlsl, homeRoomGlsl } from './homes';
 import { awningGlsl, Built, builtGlsl, lampGlsl, paintGlsl } from './roofs';
 
 /** What a character of a wall is made of: what color it has, and whether a lamp shines in it. */
@@ -196,11 +197,10 @@ flat in vec4 v_wall;
 flat in float v_high;
 flat in int v_die;
 flat in ivec3 v_own;
-uniform float u_time;
+${homeGlowGlsl}
+${homeRoomGlsl}
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
-uniform sampler2D u_light;     // as in drawings/roofs.ts, like the next four
-uniform bool u_cut;
 uniform vec2 u_lit[${MAX_CLASSES}];
 uniform float u_lamps;
 uniform ivec4 u_known[${MOST_FACADES * 2}]; // buildings whose walls somebody described (drawings/facades.ts)

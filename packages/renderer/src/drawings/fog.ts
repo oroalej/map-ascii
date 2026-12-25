@@ -1,15 +1,16 @@
 /**
- * The dawn's fog in low places (shaders/drawings/fog.ts): over the fields and all that grows low
- * there, and under roofs, trees, names and whoever moves. Its program is asked for only on a morning
- * that has some, and once there was low ground on screen (index.ts `lowSeen`).
+ * The dawn's fog (shaders/drawings/fog.ts): over the fields and all that grows low there, over the
+ * streets and their paint, and under roofs, trees, names and whoever moves. Its program is asked for
+ * only on a morning that has some.
  */
 import { characterMeters, isFar } from '../characters';
 import { setChangedUniforms } from '../gpu';
 import { fogFrom, mistUniforms } from '../life/mist';
+import { STREET_BANKS, streetLow } from '../life/street-fog';
 import { optionalProgram } from '../optional-programs';
 import { fogFragment } from '../shaders/drawings/fog';
 import { fullscreenVertex } from '../shaders/fullscreen';
-import type { Drawing } from './frame';
+import { copyPicks, type Drawing } from './frame';
 import { placeUniforms } from './streets';
 
 export const drawFog: Drawing = (gl, programs, targets, frame) => {
@@ -23,20 +24,26 @@ export const drawFog: Drawing = (gl, programs, targets, frame) => {
   if (mist <= 0 || focused || !strips) return;
   const info = optionalProgram(gl, programs, 'ascii-fog', fullscreenVertex, fogFragment);
   if (!info) return;
+  // The lines on the streets stay, so it has to know what is under it.
+  if (!far) copyPicks(gl, frame);
   gl.useProgram(info.program);
   setChangedUniforms(
     info,
     {
+      ...lighting,
       ...placeUniforms(strips, targets, frame),
       ...mistUniforms(
         { mist, mistOffset: weather.fogOffset, mistTrail: weather.mistTrail },
         daylight,
       ),
       u_fixtures: targets.fixtureTex,
-      u_meterOrigin: lighting.u_meterOrigin,
-      u_meterStep: lighting.u_meterStep,
+      u_light: targets.lightTex,
+      u_time: frame.time,
+      u_picks: frame.picks,
       u_afar: far,
       u_share: lay.share,
+      u_streetShare: STREET_BANKS.share,
+      u_streetLow: streetLow(mist),
       u_reach: reach / frame.metersPerPx,
     },
     programs.fullUniforms,

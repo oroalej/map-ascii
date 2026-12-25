@@ -48,7 +48,8 @@ const expectSound = (stamp: Stamp) => {
   for (let i = 0; i < cols * rows; i++) {
     const [glyph, role] = [String.fromCharCode(cells[i * 2]!), cells[i * 2 + 1]!];
     const edge = i < cols || i >= cols * (rows - 1) || i % cols === 0 || i % cols === cols - 1;
-    if (edge ? role > Role.clear : role > Role.food) wrong.push(`${role} at ${i}`);
+    if (edge ? role > Role.clear : role > Role.food && role !== Role.reverse && role !== Role.flash)
+      wrong.push(`${role} at ${i}`);
     if (role && !letters.has(glyph)) wrong.push(glyph);
     if (role > Role.clear) drawn++;
   }
@@ -61,6 +62,18 @@ it('draws every craft, turned any way, from its plan in the characters of the ma
     for (const size of sizes)
       for (const angle of [0, 0.4, 2.2, -1.57])
         expectSound(craftStamp(craft, 0, angle, size, true));
+});
+
+it('keeps the load a truck has while it turns', () => {
+  const roles = (size: (typeof sizes)[number], look: number, angle: number) => {
+    const { cells } = craftStamp('truck', look, angle, size);
+    return new Set(cells.filter((_, i) => i % 2));
+  };
+  for (const size of sizes)
+    for (const look of [0, 1, 3]) {
+      const loaded = [0, 0.4, 0.8, 1.2, Math.PI / 2].map((angle) => roles(size, look, angle).has(Role.crown)); // prettier-ignore
+      expect(new Set(loaded).size, `${size.join(' by ')}, load ${look}`).toBe(1);
+    }
 });
 
 it('lights a blinker front and rear, beside the vehicle on the side it turns to', () => {
@@ -116,6 +129,64 @@ it('lights the whole rear edge as it brakes, and the road right behind it', () =
   }
 });
 
+it('lights its two front corners as its headlights blink, and the road right before them', () => {
+  for (const craft of ['car', 'jeepney', 'truck'] as const)
+    for (const size of sizes.slice(0, 3)) {
+      const plain = craftStamp(craft, 0, 0, size);
+      const lit = lamped(plain, 0, size[1] / size[0], { flash: true });
+      expectSound(lit);
+      const lamps = having(lit, (role) => role === Role.flash);
+      expect(lamps.length).toBeGreaterThan(0);
+      expect(lamps.length).toBeLessThanOrEqual(2);
+      expect(new Set(lamps.map(([, , glyph]) => glyph))).toEqual(new Set('*'));
+      const road = having(lit, (role) => role === Role.clear).filter(
+        ([, , glyph]) => glyph !== ' ',
+      );
+      expect(road).toEqual(lamps.map(([col, row]) => [col + 1, row, '+']));
+      // The rest of it is as it was.
+      const body = (stamp: Stamp) => having(stamp, (role) => role > Role.clear).length;
+      expect(body(lit)).toBe(body(plain));
+    }
+});
+
+it('keeps the load of a truck and the racks of a jeepney out of the way of their brake lamps', () => {
+  for (const [craft, look] of [
+    ['truck', 0],
+    ['truck', 3],
+    ['jeepney', 0],
+  ] as const)
+    for (const size of sizes.slice(0, 3)) {
+      const lit = lamped(craftStamp(craft, look, 0, size), 0, size[1] / size[0], { brake: true });
+      const rear = Math.min(...having(lit, (role) => role > Role.clear).map(([col]) => col));
+      const [end, lamps] =
+        [(role: number) => role > Role.clear, (role: number) => role === Role.brake] // prettier-ignore
+          .map((which) => having(lit, which).filter(([col]) => col === rear).length);
+      expect(lamps, `${craft} ${look} ${size[0]} m`).toBe(end);
+    }
+});
+
+it('has two of the crew ride at the back of a garbage truck, or bags in it while it is open', () => {
+  for (const size of sizes.slice(0, 3))
+    for (let turn = 0; turn < 8; turn++) {
+      const angle = (turn * Math.PI) / 4;
+      const [shut, open] = [0, 1].map((look) => craftStamp('garbagetruck', look, angle, size));
+      const label = `${size[0]} m, ${turn}`;
+      const heads = (stamp: Stamp) =>
+        having(stamp, (role) => role === Role.crown).map(([, , glyph]) => glyph);
+      // One line of characters has room for one.
+      const riders = ['', '@', '@@'][Math.min(2, shut!.rows - 2)]!;
+      const drawn = size[0] < 0.9 ? riders : riders.replaceAll('@', 'o');
+      expect(heads(shut!).join(''), label).toBe(drawn);
+      const bags = having(open!, () => true).filter(([, , glyph]) => glyph === '&');
+      expect(bags.length, label).toBeGreaterThanOrEqual(riders.length);
+      // Up close they stay there as it brakes; smaller, its whole rear is those two characters.
+      if (size[0] > 0.9) continue;
+      const lit = lamped(shut!, angle, size[1] / size[0], { brake: true, left: true, right: true });
+      expect(heads(lit).join(''), label).toBe(drawn);
+      expect(having(lit, (role) => role === Role.brake).length, label).toBeGreaterThan(0);
+    }
+});
+
 it('never turns a vehicle red all over as it brakes, however few characters it has', () => {
   const red: string[] = [];
   for (const craft of ['car', 'motorcycle', 'tricycle', 'jeepney', 'bus', 'truck'] as const)
@@ -129,6 +200,33 @@ it('never turns a vehicle red all over as it brakes, however few characters it h
         if (lamps === body.length || (body.length > 1 && !lamps)) red.push(`${craft} ${wide} ${turn}`); // prettier-ignore
       }
   expect(red).toEqual([]);
+});
+
+it('has a white lamp at each rear corner as it backs up, on what is large enough to have a rear', () => {
+  for (const [row, size] of sizes.entries())
+    for (let turn = 0; turn < 16; turn++) {
+      const angle = (turn * Math.PI) / 8;
+      const plain = craftStamp('car', 0, angle, size);
+      const lit = lamped(plain, angle, size[1] / size[0], { reverse: true });
+      expectSound(lit);
+      const body = having(lit, (role) => role > Role.clear);
+      const lamps = having(lit, (role) => role === Role.reverse);
+      // It keeps its shape, and the rest of its colors.
+      expect(body).toHaveLength(having(plain, (role) => role > Role.clear).length);
+      expect(lamps.length).toBe(body.length < 2 ? 0 : row < 2 ? 2 : Math.max(1, lamps.length));
+      expect(lamps.length).toBeLessThan(Math.max(2, body.length));
+      for (const [col, row, glyph] of lamps) {
+        expect(glyph).toBe('*');
+        const [x, y] = [col - (lit.cols - 1) / 2, ((row - (lit.rows - 1) / 2) * size[1]) / size[0]];
+        expect(x * Math.cos(angle) + y * Math.sin(angle)).toBeLessThanOrEqual(0);
+      }
+    }
+  // Its light falls on the road, in a character of its own.
+  const road = having(
+    lamped(craftStamp('car', 0, 0, sizes[0]), 0, sizes[0][1] / sizes[0][0], { reverse: true }),
+    (role) => role === Role.clear,
+  ).filter(([, , glyph]) => glyph !== ' ');
+  expect(road.map(([, , glyph]) => glyph)).toEqual(['.', '.']);
 });
 
 it('has small tail lamps on a tricycle, heavy ones as it brakes', () => {
@@ -236,7 +334,8 @@ it('marks a craft far away with one character', () => {
 it('has every drawing by hand in full, and says what each character of it is', () => {
   for (const [name, sizes] of Object.entries(ARTS as Record<FigureName, Art[][]>)) {
     const facings = facingsOf(name as FigureName);
-    for (const arts of sizes)
+    // A stall's are what it sells: it looks the same whichever way it faces.
+    for (const arts of name === 'cart' ? [] : sizes)
       if (arts.length >= facings) expect(arts.length % facings, name).toBe(0);
   }
   for (const art of Object.values(ARTS as Record<string, Art[][]>).flat(2)) {
@@ -295,7 +394,17 @@ it('draws people from above: a head between two shoulders, across the way they w
     [1, 0],
     [1, 1],
   ] as const;
-  for (const name of ['adult', 'idle', 'child', 'child-idle', 'seated', 'drum', 'bugle'] as const)
+  for (const name of [
+    'adult',
+    'idle',
+    'child',
+    'child-idle',
+    'haul',
+    'seated',
+    'drum',
+    'bugle',
+  ] as const)
+    // prettier-ignore
     for (const arts of ARTS[name].filter((all) => all.length >= FACINGS))
       arts.forEach((art, i) => {
         const roles = art.map(([, line]) => line);
@@ -313,7 +422,7 @@ it('draws people from above: a head between two shoulders, across the way they w
 });
 
 it('has a head in the middle of whoever walks or waits, so it stays put from step to step', () => {
-  for (const name of ['adult', 'idle', 'child', 'child-idle', 'seated'] as const)
+  for (const name of ['adult', 'idle', 'child', 'child-idle', 'haul', 'seated'] as const)
     for (const art of ARTS[name].slice(0, 2).flat()) {
       const [cols, rows] = [art[0]![0].length, art.length];
       expect([cols % 2, rows % 2]).toEqual([1, 1]);

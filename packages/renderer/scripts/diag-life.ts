@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCityPacks } from '@atlas/content';
-import { activeSeason, runtimeDialogueCatalog } from '@atlas/shared';
+import { activeSeason, dialogueChoices, runtimeDialogueCatalog } from '@atlas/shared';
 import { CityMeta, CityProcessions } from '@atlas/shared/schemas';
 import * as workingCamera from '../src/camera';
 import * as workingDensity from '../src/density';
@@ -127,6 +127,7 @@ const dt = 1 / 30,
   warmup = 30,
   seconds = probe ? Number(probe) : 300;
 const runtime = runtimeDialogueCatalog(pack.dialogue);
+const scenes = pack.dialogue && dialogueChoices(pack.dialogue);
 const revision = execFileSync('git', ['rev-parse', baseline ?? 'HEAD'], {
   cwd: root,
   encoding: 'utf8',
@@ -142,7 +143,7 @@ const inputs = {
   archive: archive.hash,
   metadata: hash(metadata),
   config: hash(JSON.stringify(config)),
-  dialogue: hash(JSON.stringify(runtime ?? null)),
+  dialogue: hash(JSON.stringify(runtime ? { ...runtime, choices: scenes } : null)),
   processions: processionData ? hash(processionData) : null,
   date: '2026-10-04',
   worldConfiguration: {
@@ -382,7 +383,7 @@ try {
     const profiler = new FrameProfiler(() => 0, diagnostics);
     requireDiagnosticProfiler(profiler, diagnostics);
     const world = new LifeWorld(config.traffic, profiler, {
-      dialogue: runtime?.choices,
+      dialogue: scenes,
       periods: runtime?.periods,
     });
     if (typeof world.setShopSchedule === 'function')

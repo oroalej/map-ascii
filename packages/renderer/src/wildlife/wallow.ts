@@ -167,7 +167,7 @@ export class Wallow implements Troop {
    * it, or not at all.
    */
   private lookRound(scene: WildScene, dt: number) {
-    const { clock, tiles, river, crowd, minutes, sunAltitude, rain } = scene;
+    const { clock, tiles, river, rush = 0, crowd, minutes, sunAltitude, rain } = scene;
     const { places, sites } = this;
     const bounds = scene.bounds.join();
     const changed = sites.update(tiles, river);
@@ -193,7 +193,9 @@ export class Wallow implements Troop {
     this.looked = clock;
     for (const site of found) {
       if (places.has(site.key)) continue;
-      const comes = hot && rain <= HEAT.rain && site.late < crowd && room > 0;
+      // What comes down from the mountain is no water to lie in.
+      const calm = Math.max(rain, site.pool ? 0 : rush) <= HEAT.rain;
+      const comes = hot && calm && site.late < crowd && room > 0;
       if (comes) room--;
       places.set(site.key, { site, herd: comes ? settle(site, clock) : undefined });
     }

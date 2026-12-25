@@ -1,7 +1,7 @@
 /**
- * What is heard of whoever is in the river (wild.ts `Cues`): a carabao that bathes, and a fisher with
- * a cast net. All of it is water that gives way and closes again, so the top is dulled everywhere:
- * drops, never a hiss.
+ * What is heard of whoever is in the river (wild.ts `Cues`): a carabao that bathes, a fisher with a
+ * cast net, and a boat, whose waves come ashore after it. All of it is water that gives way and closes
+ * again, so the top is dulled everywhere: drops, never a hiss.
  */
 import {
   at,
@@ -140,6 +140,45 @@ const HAULS: readonly (readonly Pull[])[] = [
   ],
 ];
 
+/** A boat's wave that runs out on the bank. */
+interface Landing {
+  /** It washes up over mud and grass, and then slaps there a few more times, ever more softly. */
+  washes: readonly Push[];
+  laps: readonly Push[];
+  /** The air that each lap lets go under the bank's edge, Hz. */
+  gulps: readonly number[];
+}
+const LANDINGS: readonly Landing[] = [
+  // A long wash, and two laps after it.
+  {
+    washes: [[0.01, 0.24, 0.16, 1]],
+    laps: [
+      [0.62, 0.07, 0.07, 0.7],
+      [1.06, 0.08, 0.08, 0.45],
+    ],
+    gulps: [430, 520, 360],
+  },
+  // Three small ones in a row, the second of them the strongest.
+  {
+    washes: [[0.01, 0.17, 0.12, 0.7]],
+    laps: [
+      [0.44, 0.08, 0.08, 0.95],
+      [0.84, 0.07, 0.07, 0.6],
+      [1.2, 0.08, 0.07, 0.35],
+    ],
+    gulps: [500, 390, 460],
+  },
+  // It runs up in two goes, and one lap is left of it.
+  {
+    washes: [
+      [0.01, 0.18, 0.1, 0.8],
+      [0.36, 0.16, 0.16, 0.85],
+    ],
+    laps: [[1.02, 0.08, 0.08, 0.5]],
+    gulps: [340, 440],
+  },
+];
+
 /** Water that `pushes` move, out of noise around `f` Hz. */
 function shove(out: Float32Array, f: number, pushes: readonly Push[], gain: number, rand: Rand) {
   const water = filter(filter(noise(16384, rand), 'band', f, 0.6), 'low', 2.6 * f, 0.6);
@@ -234,5 +273,20 @@ export const RIVER_SHOTS = {
       });
     }
     return filter(out, 'low', 2200, 0.6, false);
+  },
+
+  // The waves of a boat reach the bank: water runs up over mud and grass, and laps at it a few times,
+  // with a gulp of air at each.
+  lap(rand, take) {
+    const { washes, laps, gulps } = nth(LANDINGS, take);
+    const out = buffer(1.6);
+    shove(out, 420, washes, 1, rand);
+    shove(out, 620, laps, 0.9, rand);
+    laps.forEach(([time, rise, , level], i) => {
+      const f = nth(gulps, i);
+      bubble(out, time + rise, f, 0.3 * level);
+      bubble(out, time + rise + between(rand, 0.05, 0.1), 1.3 * f, 0.16 * level);
+    });
+    return filter(out, 'low', 1900, 0.6, false);
   },
 } satisfies Record<string, Build>;
