@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LifeLine, type LifeBuilder } from './geometry';
 import { bodiesOverlap } from './occupancy';
 import type { Mover } from './simulate';
@@ -112,6 +112,15 @@ it.each([15, 35, 50])('settles it with a car that is %i m from the corner', (at)
   const car = comesUp(street, at);
   const { stood } = turnOff(street, [from(street, 'truck'), car]);
   expect(stood).toBeLessThan(15);
+});
+
+it('has the car thank a truck that waited for it', () => {
+  const street = corner(6);
+  const truck = from(street, 'truck'),
+    car = comesUp(street, 50);
+  const turn = vi.spyOn(street.life.overtakes, 'turn');
+  expect(turnOff(street, [truck, car]).stood).toBeGreaterThan(1);
+  expect(turn.mock.calls).toEqual([[car, truck]]);
 });
 
 it('keeps a car that turns left out of the lane of whoever waits at the corner', () => {
