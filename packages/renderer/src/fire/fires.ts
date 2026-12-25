@@ -8,7 +8,9 @@ import { HAPPENING_ZOOM, localMetricProjection } from '@atlas/shared';
 import { sample } from '../life/exhaust';
 import type { FireCall, FireReceipt } from '../life/fire-call';
 import type { LngLatBounds } from '../life/procession';
+import { RAINS } from '../life/showers';
 import type { Meters } from '../life/sky';
+import { raisedOf } from '../tilt';
 import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
 import type { Blaze, Break, FireLight, House, LngLat } from './blaze';
@@ -24,6 +26,8 @@ export const FIRES = {
   next: [480, 840],
   /** The view has to be at rest for so long, or nobody would see where it began. */
   still: 3,
+  /** None begins by itself in steady rain, or a harder one; a drizzle is no matter. */
+  wet: RAINS.steady.rain[0],
   /** Where there is no house for it, it looks again later. */
   again: 20,
   /** How much of the view at each edge is left out, as there may be a menu over it; and for the visitor, who gets the nearest. */
@@ -193,7 +197,7 @@ export class Fires {
 
   private due({ time, camera, bounds, open, quiet, rain }: FireScene): boolean {
     if (this.wish) return true;
-    if (!open || !quiet || camera.zoom < FIRES.zoom || rain > 0) {
+    if (!open || !quiet || camera.zoom < FIRES.zoom || rain >= FIRES.wet) {
       this.over = undefined;
       return false;
     }
@@ -372,7 +376,7 @@ export class Fires {
     const { sign } = FIRES;
     if (age < this.signs || !this.blazes.some(({ heat }) => heat >= sign.heat)) return;
     this.signs = age + sign.shows + between(sign.again, sample(seed, Math.floor(age), 9));
-    this.grid.stir({ at: house.at, seconds: sign.shows, layer: 'over', key: 'fire', bubble: { mood: 'fire', from: 0, to: sign.shows, up: 4, sign: true } }); // prettier-ignore
+    this.grid.stir({ at: house.at, high: raisedOf(house.high), seconds: sign.shows, layer: 'over', key: 'fire', bubble: { mood: 'fire', from: 0, to: sign.shows, up: 4, sign: true } }); // prettier-ignore
   }
   /** What breaks in it. */
   private breaks(blaze: Blaze) {

@@ -12,6 +12,7 @@ import { SCENE } from '../../scene';
 import { asVec3, drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { leanGlsl } from '../lean';
+import { leaningGlsl, tiltGlsl } from '../tilt';
 import { FROM } from './shade';
 
 /** What is left of a color in a shadow: less of the warm light than of the sky's. */
@@ -70,6 +71,8 @@ ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${cloudyGlsl}
 ${leanGlsl}
+${tiltGlsl}
+${leaningGlsl}
 int thinned(int glyph, float dice) {
 ${THINNER.map(([from, to, share]) => `  if (glyph == ${letter(from)}) return dice < ${share.toFixed(2)} ? ${letter(to)} : glyph;`).join('\n')}
   return glyph;
@@ -98,7 +101,8 @@ void main() {
   if (from != clamp(from, ivec2(0), textureSize(u_ground, 0) - 1)) from = at;
   vec4 pick = texelFetch(u_ground, from, 0);
   o_pick = pick;
-  int own = u_grows[classAt(middle())];
+  // A building may lean over it (tilt.ts).
+  int own = behindHouse(at, 0.0) ? 2 : u_grows[classAt(middle())];
   int code = int(pick.a * 255.0 + 0.5), drawn = code & 128, glyph = code - drawn;
   vec2 meters = u_meterOrigin + (middle() + u_shift) / u_cell * u_meterStep;
   float shade = cloudedAt(meters), level = 0.0;

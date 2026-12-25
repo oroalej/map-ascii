@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { loadHistory } from '@/lib/content';
 import { SMALL_SCREEN } from '@/lib/screen';
 import { cameraFor, isPastId, isThere, momentsAt, PRESENT_YEAR, stopIndex } from '@/lib/timeline';
+import { momentShown, setMoment, useLifeStore } from './life';
 import { menuControls } from './menu';
 import { selectPlace } from './selection';
 import { useAtlasInstance, useAtlasStore } from './store';
@@ -228,6 +229,20 @@ export const timelineControls = {
 /** Whether the map shows a year before the present-day map begins, so nothing modern is on it. */
 export const pastShown = (history: CityHistory | null, year: number) =>
   history !== null && history.stops[stopIndex(history.stops, year)]!.year < history.mapFrom;
+
+export const isPastShown = () =>
+  pastShown(useTimelineStore.getState().history, useAtlasStore.getState().year);
+
+/** The time and the month that the map shows, and what sets them by hand. */
+export function useMoment() {
+  const past = usePastShown();
+  return {
+    time: useLifeStore((s) => momentShown(s, past).time),
+    month: useLifeStore((s) => momentShown(s, past).month),
+    set: (moment: Partial<ReturnType<typeof momentShown>>) =>
+      useLifeStore.setState((s) => setMoment(s, past, moment)),
+  };
+}
 
 export function usePastShown() {
   const history = useTimelineStore((s) => s.history);

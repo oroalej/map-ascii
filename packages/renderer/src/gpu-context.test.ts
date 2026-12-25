@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProgram, prepareProgram, type GL } from './gpu';
 import {
   BOOT_GRACE_MS,
@@ -9,6 +9,8 @@ import {
   glyphProgram,
   SLOW_LINK_MS,
 } from './gpu-context';
+import { late, loadLate } from './late-loader';
+import type * as Loader from './late-loader';
 import { linking } from './optional-programs';
 import { coarse } from './scene';
 import { asciiFragment, pickFragment } from './shaders/ascii';
@@ -23,6 +25,10 @@ vi.mock('./gpu', () => ({
   createTexture: vi.fn(),
   prepareProgram: vi.fn(),
 }));
+vi.mock('./late-loader', async (load) => {
+  const loader = await load<typeof Loader>();
+  return { ...loader, late: vi.fn(loader.late) };
+});
 
 type Info = ReturnType<typeof createProgram>;
 const baseGlyph = coarse(
@@ -70,6 +76,7 @@ let made: Map<string, Link>;
 let done: Set<string>;
 const order = () => [...made.keys()];
 
+beforeAll(loadLate);
 beforeEach(() => {
   vi.clearAllMocks();
   gl.getExtension.mockReturnValue({ COMPLETION_STATUS_KHR: 123 });
@@ -147,6 +154,20 @@ describe('boot shaders', () => {
     expect(programs.glyph).toBe(made.get('glyph')!.info);
     // The two boot programs are released at the swap.
     expect(gl.deleteProgram).toHaveBeenCalledTimes(2);
+  });
+
+  it('draws the boot shaders until the large ones are downloaded, which says nothing of the machine', () => {
+    vi.mocked(late).mockReturnValue(undefined);
+    const programs = createPrograms(context);
+    const start = performance.now();
+    expect(programs.boot!.poll(start)).toBe('grace');
+    for (let waited = BOOT_GRACE_MS + 1; waited <= 2 * SLOW_LINK_MS; waited += 500)
+      expect(programs.boot!.poll(start + waited)).toBe('boot');
+    expect(order()).toEqual(SMALL);
+    vi.mocked(late).mockReset();
+    done.add('glyph').add('selectLite');
+    expect(programs.boot!.poll(start + 2 * SLOW_LINK_MS)).toBe('full');
+    expect(programs.weak).toBe(false);
   });
 
   it('starts the full select only when it is wanted and nothing else compiles', () => {

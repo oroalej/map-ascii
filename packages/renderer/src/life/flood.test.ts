@@ -11,10 +11,13 @@ import {
   leaves,
   lowAt,
   lowlandsOf,
+  pondAt,
   stepSoak,
   stoodAt,
   type Flood,
+  type Pond,
 } from './flood';
+import { RAINS } from './showers';
 import { SKY, skyAnchor, skyGrid, type Meters } from './sky';
 
 const anchor = skyAnchor([123.1, 13.5, 123.3, 13.7]);
@@ -26,18 +29,23 @@ const share = (level: number, deeper = 0) =>
   places.filter((at) => floodAt(at, level, []) > deeper).length / places.length;
 
 describe('how much rain the ground holds', () => {
-  it('floods after minutes of hard rain, in a storm within one, and never in a short drizzle', () => {
+  it('floods after minutes of hard rain, in a storm within one, and never in lighter rain', () => {
     expect(floodLevel(stepSoak(0, 1, FLOOD.from))).toBe(0);
     expect(floodLevel(stepSoak(0, 1, 300))).toBeGreaterThan(0.3);
     expect(floodLevel(stepSoak(0, FLOOD.storm, 60))).toBeGreaterThan(0.1);
     expect(floodLevel(stepSoak(0, FLOOD.storm, 150))).toBe(1);
-    expect(floodLevel(stepSoak(0, 0.5, 200))).toBe(0);
+    for (const { rain } of [RAINS.drizzle, RAINS.sunshower, RAINS.steady])
+      expect(stepSoak(0, rain[1], 3600)).toBe(0);
   });
   it('drains when the rain is over', () => {
     let soak: number = FLOOD.full;
     for (let i = 0; i < FLOOD.drain; i += 10) soak = stepSoak(soak, 0, 10);
     expect(floodLevel(soak)).toBeCloseTo(0);
     expect(stepSoak(soak, 0, 1e6)).toBe(0);
+    // Slower while lighter rain goes on.
+    const [dry, wet] = [0, 0.5].map((rain) => stepSoak(FLOOD.full, rain, 60));
+    expect(wet!).toBeGreaterThan(dry!);
+    expect(wet!).toBeLessThan(FLOOD.full);
   });
 });
 
@@ -106,6 +114,26 @@ describe('where the water stands', () => {
   });
 });
 
+describe('the water over a clogged drain', () => {
+  const pond: Pond = { at: [40, 25], way: [1, 0], long: 7, deep: 0.2 };
+  it('is deepest in its middle, longer than wide, and dry past its edge', () => {
+    const deep = (x: number, y: number) => pondAt([40 + x, 25 + y], [pond]);
+    expect(deep(0, 0)).toBeCloseTo(0.2);
+    expect(deep(3, 0)).toBeGreaterThan(0.08);
+    expect(deep(3, 0)).toBeLessThan(0.2);
+    expect(deep(0, 5.5)).toBeLessThanOrEqual(0);
+    expect(deep(5, 0)).toBeGreaterThan(deep(0, 5));
+    for (const [x, y] of [[12, 0], [0, 12], [-300, 5]] as const) expect(deep(x, y)).toBeLessThanOrEqual(0); // prettier-ignore
+    expect(pondAt([40, 25])).toBeLessThanOrEqual(0);
+  });
+  it('stands on the street where no flood does', () => {
+    const at = unproject(anchor.point[0] + 40 / anchor.meters, anchor.point[1] + 25 / anchor.meters, 0); // prettier-ignore
+    const dry: Flood = { level: 0, anchor, lowlands: [], ponds: [pond] };
+    expect(floodOverMap(dry)(...at)).toBeCloseTo(0.2, 3);
+    expect(floodOverMap({ ...dry, ponds: [] })(...at)).toBeLessThanOrEqual(0);
+  });
+});
+
 describe('what the shaders are told', () => {
   const world = [2 ** 19 / 10, 2 ** 19 / 16, 0, 0] as [number, number, number, number];
   // Its first cell is some 9.6 km east of the anchor, past the wrap.
@@ -146,6 +174,22 @@ describe('what the shaders are told', () => {
         3,
       );
     }
+  });
+  it('is of the water over a clogged drain too, though there is no flood', () => {
+    const pond: Pond = { at: [9640, -260], way: [0.8, 0.6], long: 6, deep: 0.2 };
+    const far = { ...pond, at: [9000, -260] as const };
+    const dry: Flood = { level: 0, anchor, lowlands: [], ponds: [far, pond] };
+    const { ponds = [], ...rest } = floodInView(dry, world, [200, 80]);
+    expect(ponds).toHaveLength(1);
+    const { meterOrigin } = skyGrid(anchor, world);
+    const moved = ([x, y]: Meters): Meters => [x - 9600 + meterOrigin[0], y + 300 + meterOrigin[1]];
+    for (const at of [pond.at, [9643, -258], [9636, -263]] as Meters[])
+      expect(pondAt(moved(at), ponds)).toBeCloseTo(pondAt(at, [pond]), 3);
+    const told = floodUniforms({ ...rest, ponds });
+    expect(told).toMatchObject({ u_flood: 0, u_pondCount: 1 });
+    expect(told.u_ponds.slice(2, 4)).toEqual([0.8 / 6, 0.6 / 6]);
+    expect(told.u_ponds).toHaveLength(floodUniforms(undefined).u_ponds.length);
+    expect(told.u_pondDepths[0]).toBe(0.2);
   });
   it('is always as many numbers', () => {
     expect(floodUniforms(undefined).u_flood).toBe(0);

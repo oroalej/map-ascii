@@ -92,6 +92,7 @@ export function serviceTown(
   view: readonly [left: number, top: number, right: number, bottom: number],
   tiles: readonly TileId[] = [home],
   houses?: readonly House[],
+  /** What people there may say. */
   speech?: MomentOptions,
 ) {
   const world = new LifeWorld(undefined, undefined, speech, true);

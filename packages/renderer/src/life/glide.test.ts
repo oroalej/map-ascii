@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asAnswered, GLIDE, Glide, sameOrder } from './glide';
 import type { FrameView } from './host';
+import { flashLit } from './lamps';
 import type { VisibleAgent } from './simulate';
 
 const METER = 1 / 111_320;
@@ -253,6 +254,20 @@ describe('Glide', () => {
     expect(from.people![0]!.lateral).toBe(1);
   });
 
+  it('blinks by the clock between two answers, however far apart, and never in the pointer\u2019s hold', () => {
+    // The second blink ends, and is seen to, between two answers a quarter of a second apart.
+    const { glide, on } = between([agent(1, 0, { flash: 0.5 })], [agent(1, 2, { flash: 0.75 })], 0.25); // prettier-ignore
+    const [first] = on(0.2);
+    expect(first!.flash).toBeCloseTo(0.55);
+    expect(flashLit(first!.flash)).toBe(true);
+    expect(on(0.4).map(({ flash }) => [flash! > 0.6, flashLit(flash)])).toEqual([[true, false]]);
+    // What an answer said stays as it was.
+    expect(glide.view!.agents[0]!.flash).toBe(0.5);
+    glide.hold(1);
+    expect(glide.agents[0]!.flash).toBeUndefined();
+    expect(on(0.1)[0]!.flash).toBeUndefined();
+  });
+
   it('takes and adds at once whoever a command does, and has the rest go on as they were', () => {
     const { glide, on } = between([agent(1, 0), agent(2, 5)], [agent(1, 1), agent(2, 6)]);
     on(0.5);
@@ -374,4 +389,39 @@ it('tells whether two lists have the same agents in the same order', () => {
   expect(sameOrder(list, [agent(1, 5), agent(2, 6)])).toBe(true);
   expect(sameOrder(list, [agent(2, 0), agent(1, 0)])).toBe(false);
   expect(sameOrder(list, [agent(1, 0)])).toBe(false);
+});
+
+describe('the clock whoever moves is drawn by', () => {
+  it('goes on between two answers as they do', () => {
+    const glide = new Glide();
+    expect(glide.drawnClock).toBeUndefined();
+    glide.accept(view(0, [agent(1, 0)], { signalClock: 40 }), 0);
+    glide.advance(0.05);
+    expect(glide.drawnClock).toBe(40);
+    glide.accept(view(0.05, [agent(1, 1)], { signalClock: 40.05 }), 0.05);
+    let was = 40;
+    for (let now = 0.05; now < 0.1; now += 0.01) {
+      glide.advance(now);
+      const clock = glide.drawnClock!;
+      expect(clock).toBeGreaterThanOrEqual(was);
+      // A car at 20 m/s is just as far as that says.
+      expect(east(glide.agents[0]!)).toBeCloseTo((clock - 40) * 20, 4);
+      was = clock;
+    }
+    expect(was).toBeGreaterThan(40.02);
+  });
+
+  it('has the splash out of a pothole known before the wheel is drawn in it', () => {
+    const works = { kind: 'pothole', length: 1, width: 1 } as const;
+    const hit = { at: 0.03, speed: 8, way: 1, full: 1, reach: 2 } as const;
+    const hole = (more = {}) =>
+      agent(undefined, 0, { prop: 'works', drawSeed: -5, works: { ...works, ...more } });
+    const { glide, on } = between([hole()], [hole({ hit })]);
+    expect(on(0.1)[0]!.works!.hit).toEqual(hit);
+    expect(glide.view!.agents[0]!.works!.hit).toBeUndefined();
+    // One that still shows is over first.
+    const last = { ...hit, at: -0.6 };
+    const again = between([hole({ hit: last })], [hole({ hit })]);
+    expect(again.on(0.1)[0]!.works!.hit).toEqual(last);
+  });
 });

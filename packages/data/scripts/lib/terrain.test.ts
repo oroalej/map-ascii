@@ -37,8 +37,9 @@ describe('terrainBands', () => {
 });
 
 describe('DEM tiles', () => {
-  it('names GLO-90 tiles by their south-west corner', () => {
+  it('names tiles by their south-west corner', () => {
     expect(demTileName(123, 13)).toBe('Copernicus_DSM_COG_30_N13_00_E123_00_DEM');
+    expect(demTileName(123, 13, 30)).toBe('Copernicus_DSM_COG_10_N13_00_E123_00_DEM');
     expect(demTileName(-5, -1)).toBe('Copernicus_DSM_COG_30_S01_00_W005_00_DEM');
     expect(demCells([122.3, 11.5, 124.6, 12.2])).toEqual([
       [122, 11],

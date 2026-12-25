@@ -250,17 +250,20 @@ export async function loadCityPacks(
           });
       });
     for (const [index, season] of (city.life?.seasons ?? []).entries())
-      for (const id of season.congregations?.landmarks ?? [])
-        if (!landmarks.has(id))
-          errors.push({
-            file: configFile,
-            message: `life.seasons.${index}.congregations.landmarks: no landmark "${id}"`,
-          });
-        else if (landmarks.get(id)!.type !== 'church')
-          errors.push({
-            file: configFile,
-            message: `life.seasons.${index}.congregations.landmarks: landmark "${id}" is not a church`,
-          });
+      for (const [where, ids = []] of [
+        ['congregations', season.congregations?.landmarks],
+        ['christmas.dawn', season.christmas?.dawn?.landmarks],
+      ] as const)
+        for (const id of ids) {
+          const wrong = !landmarks.has(id)
+            ? `no landmark "${id}"`
+            : landmarks.get(id)!.type !== 'church' && `landmark "${id}" is not a church`;
+          if (wrong)
+            errors.push({
+              file: configFile,
+              message: `life.seasons.${index}.${where}.landmarks: ${wrong}`,
+            });
+        }
 
     for (const [sound, type] of [
       ['bells', 'church'],
@@ -309,13 +312,24 @@ export async function loadCityPacks(
         });
     });
     const seasons = new Set(city.life?.seasons?.map((season) => season.id));
-    for (const { id, conditions } of dialogue?.exchanges ?? [])
+    for (const { id, conditions } of dialogue?.exchanges ?? []) {
       for (const season of conditions?.seasons ?? [])
         if (!seasons.has(season))
           errors.push({
             file: toFile(dialoguePath),
             message: `${id}: no season "${season}" in this city`,
           });
+      if (conditions?.clouds && !city.climate?.mountain)
+        errors.push({
+          file: toFile(dialoguePath),
+          message: `${id}: clouds need a mountain (climate.mountain) in this city`,
+        });
+      if (conditions?.mountainRain && !city.climate?.mountain?.rain)
+        errors.push({
+          file: toFile(dialoguePath),
+          message: `${id}: mountainRain needs rain on a mountain (climate.mountain.rain) in this city`,
+        });
+    }
     const lockPath = join(dir, 'tiles.lock.json');
     const tilesLock = (await exists(lockPath))
       ? await readValid(lockPath, TilesLock, toFile(lockPath), errors)

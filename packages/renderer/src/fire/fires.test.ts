@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FireReceipt } from '../life/fire-call';
+import { RAINS } from '../life/showers';
 import type { House } from './blaze';
 import { FIRES, Fires, type FireGrid, type FireScene } from './fires';
 
@@ -73,7 +74,7 @@ describe('when one begins by itself', () => {
   });
 
   it.each<[string, Partial<FireScene>]>([
-    ['the rain', { rain: 0.1 }],
+    ['steady rain', { rain: 0.45 }],
     ['a storm or a procession', { quiet: false }],
     ['a flight, or while nobody watches', { open: false }],
     ['a year of the past, or with Life off', { lively: false }],
@@ -87,6 +88,12 @@ describe('when one begins by itself', () => {
     // Nor right after it: the visitor has only now come to look.
     for (const key of Object.keys(scene)) delete now[key as keyof FireScene];
     expect(run(400, began)).toBeGreaterThanOrEqual(FIRES.first[0]);
+  });
+
+  it('may be in a drizzle, or while the sun shines on in the rain', () => {
+    const { run, began, now } = city();
+    now.rain = RAINS.sunshower.rain[1];
+    expect(run(400, began)).toBeLessThan(FIRES.first[1] + 2);
   });
 
   it('is not while the map moves, nor soon after it went elsewhere', () => {

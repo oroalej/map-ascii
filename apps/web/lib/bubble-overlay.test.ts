@@ -37,6 +37,18 @@ it('places speech first and includes thought dots when avoiding map labels', () 
   const blocked = layoutBubbles([cue('emoji')], viewport, [], labels);
   expect(blocked.get('emoji')!.below).toBe(true);
 });
+it('lays the emoji of something that happens over a name rather than leave it out', () => {
+  const event = { ...cue('event'), event: true };
+  const [above, name] = [
+    { left: 0, top: 0, width: 800, height: 290 },
+    { left: 0, top: 0, width: 800, height: 600 },
+  ];
+  expect(layoutBubbles([cue('any')], viewport, [], [name]).size).toBe(0);
+  expect(layoutBubbles([event], viewport, [], [name]).get('event')!.below).toBe(false);
+  // It still keeps off the name where it can, and off everything else.
+  expect(layoutBubbles([event], viewport, [], [above]).get('event')!.below).toBe(true);
+  expect(layoutBubbles([event], viewport, [name], []).size).toBe(0);
+});
 it.each(['panel', 'speech', 'label', 'edge'])(
   'commits neither pair half when one is blocked by %s',
   (kind) => {

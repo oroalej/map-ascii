@@ -24,8 +24,10 @@ import {
 } from '../shaders/drawings/trees';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { clearProgram, crownOver, FLOOR, lampGlow, OPEN, sunOver, treeStands } from '../trees';
+import { dustUniforms, stripUniforms } from './dust';
 import { formPart, SHEET, stampPart, type Part } from './foliage';
-import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { copyPicks, drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { tiltUniforms } from './tilt';
 
 const TREE = classId('tree');
 /** How much petals color a line of the street they lie on, near and from afar. */
@@ -111,7 +113,10 @@ function planted(
       ...stands.uniforms,
       ...windUniforms(frame),
       ...kindUniforms,
+      ...tiltUniforms(targets, frame),
       ...strawUniforms(frame.weather.year),
+      ...dustUniforms(frame),
+      ...stripUniforms(programs, targets, frame),
       u_shaken: shaken(frame),
       u_slots: frame.slots,
       u_forms: foliage.get(programs)!.texture,
@@ -146,14 +151,11 @@ function strew(
   programs: Programs,
   program: ProgramInfo,
   stands: ReturnType<typeof treeStands>,
-  { slots: [width, height], ground, framebuffer }: DrawingFrame,
+  frame: DrawingFrame,
   u_petals: number,
   u_shed: readonly number[] = NO_LEAVES,
 ) {
-  // Read from the characters of whoever moves, which start as a copy of these anyway (ascii.ts).
-  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, framebuffer);
-  gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, ground);
+  copyPicks(gl, frame);
   setChangedUniforms(program, { u_petals, u_shed, u_wooded: FLOOR }, programs.fullUniforms);
   stands.mapped();
   setChangedUniforms(program, { u_petals: 0, u_shed: NO_LEAVES }, programs.fullUniforms);

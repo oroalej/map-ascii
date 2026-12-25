@@ -6,9 +6,10 @@ import type { Meters } from '../life/sky';
 import type { Sight, SightScene } from '../storm/sights';
 import { metersOf } from '../storm/below';
 import type { SoundingPlace } from '../surroundings';
+import { growthAt, liftOf, raisedOf } from '../tilt';
 import type { LiveTouch } from '../touch/touches';
 import { drawAshes } from './ashes';
-import type { Blaze, LngLat, Stream } from './blaze';
+import type { Blaze, House, LngLat, Stream } from './blaze';
 import { Calm, Cells } from './cells';
 import type { Fires } from './fires';
 import { drawFlames } from './flames';
@@ -49,7 +50,7 @@ export class FireSight implements Sight {
     const { blazes } = this.fires;
     const [blaze] = blazes;
     if (!blaze) return (this.clear(), []);
-    const { time, wind, night, camera, bounds, anchor, gustOffset, agents } = scene;
+    const { time, wind, night, camera, bounds, tilt, anchor, gustOffset, agents } = scene;
     if (this.of !== blaze.id) {
       this.clear();
       this.clock = time;
@@ -90,11 +91,28 @@ export class FireSight implements Sight {
     const press = Math.min(1, strength + 0.5 * gustOver([0, 0]));
     const view: View = { time, zoom: camera.zoom, night, lean: [dir[0] * press, dir[1] * press] };
     const it = { at, age: blaze.age, seconds: Infinity };
-    const within = (wide: number, tall: number) => (col: number, row: number) =>
-      (col + 2) * wide > left &&
-      (col - 2) * wide < right &&
-      (row + 2) * tall > top &&
-      (row - 2) * tall < bottom;
+    // A house that leans has its roof elsewhere, and all that burns on it; the street stays put.
+    const middle = off([camera.lng, camera.lat]);
+    const lift = (place: Meters, { high }: House): Meters =>
+      tilt ? liftOf({ ...tilt, middle }, place, raisedOf(high)) : [0, 0];
+    const up = lift([0, 0], blaze.house);
+    /** Where what is on the roof of a house is seen, counted from where the first one's is. */
+    const onRoof = ([x, y]: Meters, house: House): Meters => {
+      const [east, south] = lift([x, y], house);
+      return [x + east - up[0], y + south - up[1]];
+    };
+    const within =
+      (wide: number, tall: number, [east, south]: Meters = [0, 0]) =>
+      (col: number, row: number) =>
+        (col + 2) * wide > left - east &&
+        (col - 2) * wide < right - east &&
+        (row + 2) * tall > top - south &&
+        (row - 2) * tall < bottom - south;
+    const jets = streams.map(({ from: [x, y], to }): Stream => {
+      const far = asides.map(([east, south]) => Math.hypot(to[0] - east, to[1] - south));
+      const { house } = blazes[far.indexOf(Math.min(...far))]!;
+      return { from: [x - up[0], y - up[1]], to: onRoof(to, house) };
+    });
     let ground: Cells | undefined;
     const laid = { hoses: hoses.map(({ way, to }) => ({ way: way.map(off), runs: !!to })), pool };
     return [
@@ -109,16 +127,18 @@ export class FireSight implements Sight {
       },
       {
         ...it,
-        ...{ id: 1, layer: 'over' },
+        ...{ id: 1, layer: 'over', high: raisedOf(blaze.house.high) },
         draw: (pen) => {
-          const cells = new Cells(pen.wide, pen.tall, within(pen.wide, pen.tall));
+          const cells = new Cells(pen.wide, pen.tall, within(pen.wide, pen.tall, up));
           blazes.forEach((one, i) => {
-            const its = i ? cells.beside(asides[i]!) : cells;
+            const { house } = one;
+            const larger = tilt ? growthAt(tilt, raisedOf(house.high)) : 1;
+            const its = cells.beside(onRoof(asides[i]!, house), larger);
             if (camera.zoom >= SEEN.roof) drawAshes(its, one, view);
             drawFlames(its, one, view);
             this.smokes[i]!.draw(its, one, view);
           });
-          drawJets(cells, streams, view);
+          drawJets(cells, jets, view);
           cells.draw(pen, this.calm, time, ground);
         },
       },

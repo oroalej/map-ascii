@@ -7,6 +7,7 @@
  */
 import type { DialogueCatalog } from './dialogue';
 import type { EmojiMood, EmojiSubject } from './emoji';
+import type { CloudsHere, MountainRain } from './mountain';
 import type { EmojiMove } from './voices';
 
 type Table = Partial<Record<EmojiMood, string>>;
@@ -80,6 +81,10 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   bark: '📢 💢 ❗ 🗯️',
   dizzy: '😵 💫 😵💫 🥴 🌀',
   zap: '⚡ ⚡⚡ ⚡😨 ⚡💥 ⚠️⚡',
+  bumped: '😬 😵 😖 😱 🥴 💫',
+  slowly: '🐢 🐌 ✋ 😌 🙂',
+  newroad: '👌 😎 ✨ 😍 🤩',
+  badroad: '😖 🙄 😩 😒 🥴',
   halt: '✋ 🛑 ✋😊 ✋🛑 ✋😅',
   fire: '🔥 🔥🔥 🚒 🧯 🔥😨',
   hungry: '🍚 😋 🤤 🍜 🍛 🍢 🥘 🍳',
@@ -87,6 +92,35 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   laugh: '😂 🤣 😂😂 😆 🤣🤣 😂👏 🤭',
   curious: '🧐 👀 🤔 🔍 😮 ❔ 💡 🤨',
   calling: '📣 🙋 📣📣 ☝️ 👋 🚏',
+  tarp: '⛱️ ☔ 🏃💨 😅 🌧️💪 😮💨 🙆',
+  cleared: '🌤️ 😌 🌈 🙌 😄👍 ✨',
+  cloudy: '☁️ ⛅ 👀 🌥️ ☁️☁️ 😮 ⛰️☁️',
+  chilly: '🥶 🧣 🌫️ 🥶🥶 🧥 🥶💨 ☕',
+  raining: '🌧️ 💧 🌧️🌧️ ⛰️🌧️ ☔ 💦',
+  flooding: '🌊 👀 😮 🌊🌊 👀🌊 🤔 🚣',
+  trickling: '💧 💧💧 😴💧 🍂 ☀️💧',
+  splashing: '💦 🌿💦 💧💦 😌💦 🌈',
+  roaring: '🌊 💦💦 💨💦 🌊💨 📢🌊 💥',
+  muddy: '🟤 🍫 ☕ 🌊🟤 🐟❓ 🟤💦',
+  sunrise: '🌅 🌅😊 📸 🌅😍 🌄 🌅🧡',
+  sunset: '🌇 🌇😍 📸 🌇🧡 🌆 🌇📸',
+  home: '🏠 🏠😌 🏡 👋🏠 😊 🍚 🛋️',
+  lightsout: '💡 💡❌ 🤚💡 🙈 😖💡 🤫',
+  swarmed: '😖 🙈 ✋😖 😵 🏃💨 😫',
+  bedtime: '🌙 😴 🛏️ 🥱🌙 😴💤 👋🌙',
+  foggy: '🌫️ 😬 🌫️👀 😶 🌫️❓ 🥶',
+  lit: '💡 😮 💡✨ 🙌 😊 🌃',
+  dazzled: '😣 💡😣 😖 ✋😣 😎 😵 🔦',
+  cold: '🥶 🥶💨 ❄️ 🧣 ☕ 🧥 🥶🥶',
+  sprout: '🌿 🌱 🍃 🌳 🌿😊 🍃✨ 😍🌿',
+  soaked: '💦 😫💦 😠💦 😖 😤💦 😱💦 👕💦',
+  jolted: '🤕 😖 💥 😣 😬 😵 😱',
+  dusty: '😷 🤧 😣💨 😷💨 😖 🤧💨 🌫️😣',
+  mired: '😖 👟😖 😬 😫 👟😱 🥴 🙄',
+  crash: '💥 💥😵 💥😱 💥❗ 😵💥',
+  call: '📞 📱 📞❗ 📱🚓 🚨 🚓❓',
+  ticket: '📝 📋 🖊️ 📝🤔 🚓📝',
+  idea: '💡 💡😏 ↪️ 🔀 💡↩️ 🗺️',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -100,6 +134,7 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
     happy: '😊 😁 👌 💵 🙂 😃',
     hungry: '🍚 🍜 🤤 🍲 🥪 😋',
     sleepy: '😪 🥱 ☕ 😴 🌙',
+    foggy: '🌫️ 😬 🐢 🌫️👀 🌫️😬 🚦',
   }),
   dog: split({
     angry: '💢 🗯️ 💢💢 😤 ❗',
@@ -130,12 +165,46 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
     beauty: '💅 ✨ 😽 😼✨ 🐾',
     sleepy: '😪 😽💤 💤 🌙',
   }),
-  bird: split({ scared: '😨 ❗ 💨 😱 🐦💨 🐤❗ ❗❗' }),
+  bird: split({
+    scared: '😨 ❗ 💨 😱 🐦💨 🐤❗ ❗❗',
+    // They are out again after the rain.
+    music: '🎶 🎵 🐦🎶 🎶💦 🐤🎵 ☀️🎶',
+  }),
+  cloud: split({
+    cloudy: '💨 ☁️ 💨☁️ 🌬️ ☁️💨 💤',
+    raining: '🌧️ 💧 🌧️💦 😤🌧️ 💦 ⛈️',
+  }),
 };
 
 export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
-  ...moving('shake', ['angry', 'furious', 'impatient', 'honk', 'bark', 'bell', 'sneeze', 'laugh']),
-  ...moving('hop', ['happy', 'playful', 'party', 'festive', 'basketball', 'calling', 'yummy']),
+  bumped: 'hop',
+  slowly: 'nod',
+  newroad: 'beat',
+  badroad: 'shake',
+  ...moving('shake', [
+    'angry',
+    'furious',
+    'impatient',
+    'honk',
+    'bark',
+    'bell',
+    'sneeze',
+    'laugh',
+    'soaked',
+    'dusty',
+  ]),
+  ...moving('hop', [
+    'happy',
+    'playful',
+    'party',
+    'festive',
+    'basketball',
+    'calling',
+    'yummy',
+    'jolted',
+    'home',
+    'sprout',
+  ]),
   ...moving('sway', ['wave', 'music', 'karaoke', 'silly', 'dizzy', 'confused', 'cheers', 'beer']),
   ...moving('tremble', [
     'scared',
@@ -146,9 +215,28 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'mosquito',
     'rushing',
     'hungry',
+    'chilly',
+    'cold',
+    'roaring',
+    'swarmed',
   ]),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
-  ...moving('drift', ['sleeping', 'sleepy', 'yawn', 'relaxed', 'smoke', 'windy', 'balloon']),
+  ...moving('sway', ['sunrise', 'sunset']),
+  ...moving('drift', [
+    'sleeping',
+    'sleepy',
+    'yawn',
+    'bedtime',
+    'relaxed',
+    'smoke',
+    'windy',
+    'balloon',
+    'cloudy',
+    'raining',
+    'flooding',
+    'trickling',
+    'muddy',
+  ]),
   ...moving('nod', [
     'thumbs',
     'gossip',
@@ -159,7 +247,11 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'tired',
     'coffee',
     'halt',
+    'muddy',
   ]),
+  foggy: 'drift',
+  lit: 'hop',
+  dazzled: 'tremble',
 };
 function moving(move: EmojiMove, moods: readonly EmojiMood[]) {
   return Object.fromEntries(moods.map((mood) => [mood, move]));
@@ -171,12 +263,34 @@ const BY_WEATHER: Record<NonNullable<NonNullable<Exchange['conditions']>['weathe
   calm: '😌 🍃 🙂',
   breeze: '🍃 😌 🌬️ 😊',
   gust: '💨 😮 🌀 😣',
+  drizzle: '🌦️ 🌂 🙂 💧',
+  'sun-and-rain': '🌦️ 🌈 😄 ☀️',
   rain: '☔ 🌧️ 😅 💦',
   'heavy-rain': '⛈️ 😨 🌧️ 😮',
+  'wind-and-rain': '💨 😖 ☔ 🌧️',
   easing: '🌦️ 🙏 🙂 ☔',
   'evening-calm': '🌙 ✨ 😌 🌃',
   heat: '🥵 ☀️ 💦 😓',
   clearing: '🌤️ 🌈 😄 🙌',
+  'after-rain': '💦 💧 😌 ✨ 🌿',
+  sunrise: '🌅 😊 🌄 🧡',
+  sunset: '🌇 😍 🌆 🧡',
+};
+/** On the slopes of the mountain, by what its clouds do. */
+const BY_CLOUDS: Record<CloudsHere, string> = {
+  gathering: '☁️ ⛅ 👀 😮',
+  covered: '☁️ 🌥️ 🙈 😮',
+  thinning: '🌤️ ⛰️ 😍 🙌',
+  few: '⛰️ 😍 🌤️ 📸',
+  inside: '🌫️ 🥶 ☁️ 🧣',
+};
+/** Anywhere in the city, by what rain on that mountain has come to. */
+const BY_MOUNTAIN_RAIN: Record<MountainRain, string> = {
+  darkening: '☁️ ⛰️ 👀 😮',
+  raining: '🌧️ ⛰️ 👀 😮',
+  rising: '🌊 👀 😮 💧',
+  high: '🌊 👀 😮 ⏳',
+  sinking: '🌤️ 😌 🙌 🙏',
 };
 const BY_PROFILE: Partial<Record<NonNullable<Exchange['profile']>, string>> = {
   greeting: '👋 😊 😄 🙂 🤗',
@@ -199,7 +313,11 @@ const BY_PROFILE: Partial<Record<NonNullable<Exchange['profile']>, string>> = {
 };
 /** The emoji that may go with what is said in a conversation, if any do. */
 export function flairOf({ profile, conditions }: Exchange): string[] | undefined {
-  const { weather } = conditions ?? {};
+  const { weather, clouds, mountainRain } = conditions ?? {};
+  const mountain = clouds
+    ? clouds.map((here) => BY_CLOUDS[here])
+    : mountainRain?.map((now) => BY_MOUNTAIN_RAIN[now]);
+  if (mountain) return [...new Set(mountain.flatMap((all) => all.split(' ')))];
   const all =
     profile === 'weather' && weather ? BY_WEATHER[weather] : profile && BY_PROFILE[profile];
   return all?.split(' ');

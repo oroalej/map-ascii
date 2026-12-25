@@ -9,7 +9,8 @@ import {
 import { inTile, SITE_STRIDE, type LifeGeometry, type LifeLine } from './geometry';
 import { WalkingGraph, type WalkPoint } from './navigation';
 import { moverShare, peopleShare } from './mover-share';
-import { between, random, hashString } from './random';
+import { between, random, hashString, sample } from './random';
+import { setsOff, stepTarp, TARP, waveAt } from './tarps';
 import { VEHICLES } from './vehicles';
 import {
   isWalker,
@@ -23,6 +24,7 @@ import {
   POINTER,
   ERRANDS,
   hotAt,
+  inHours,
   TURN_AROUND,
   underUmbrella,
   umbrellaShare,
@@ -253,6 +255,8 @@ export class LocalScenes {
 
   /** Normal purchase outcomes, bounded and replaced on every accepted step. */
   readonly purchaseCompletions: { mover: Mover; stall: Stall; key: object }[] = [];
+  /** Whose tarps have just begun to go out, or back. */
+  readonly tarpsMoved: Stall[] = [];
   /** Bounded, frame-local entry notifications; observers cannot mutate service ownership. */
   readonly speechEvents: {
     kind: 'purchase' | 'wait' | 'shelter' | 'arrival' | 'shade' | 'clearing';
@@ -443,6 +447,18 @@ export class LocalScenes {
       x: site.x - site.hx * 2 * perMeter,
       y: site.y - site.hy * 2 * perMeter,
     });
+  }
+
+  /** `dt` seconds of a stall's tarp, where it rains on it (`wet`) or not. */
+  private tarp(stall: Stall, wet: boolean, dt: number) {
+    // Folded away, on a dry day.
+    if (!wet && stall.tarp && !stall.tarp.out && !stall.tarp.open) return;
+    const { origin = { x: 0, y: 0 }, perMeter } = this;
+    const turn = waveAt((origin.x + stall.x) / perMeter, (origin.y + stall.y) / perMeter);
+    const now = stepTarp(stall.tarp, wet, dt, turn, sample(Math.floor(stall.rank * 0xffff), 0, 72));
+    if (setsOff(stall.tarp, now)) this.tarpsMoved.push(stall);
+    stall.tarp = now;
+    stall.covered = now.open >= TARP.covers;
   }
 
   /** Removed placements must not leave reservable vendor/rest sites behind. */
@@ -1794,6 +1810,7 @@ export class LocalScenes {
     this.returnSteps.clear();
     const rain = env.rain ?? 0;
     this.rain = rain;
+    this.levels = env.levels;
     this.pointerPeople = env.pointerPeople;
     this.cursorCatFlee = env.cursorCatFlee;
     this.pointerShade = (env.pointerRest ?? 0) >= 1 && hotAt(env.minutes, rain, env.sunAltitude);
@@ -1843,6 +1860,7 @@ export class LocalScenes {
       }
     this.speechEvents.length = 0;
     this.purchaseCompletions.length = 0;
+    this.tarpsMoved.length = 0;
     const poured = this.pours;
     this.wet = this.wet ? rain > INTERACTIONS.rainOff : rain >= INTERACTIONS.rainOn;
     this.pours = this.wet || this.clouds.some((cloud) => cloud.rain > INTERACTIONS.rainOff);
@@ -1859,7 +1877,7 @@ export class LocalScenes {
           this.hoursDirty = true;
           continue;
         }
-        site.stall.covered = this.wets(site);
+        this.tarp(site.stall, this.wets(site), dt);
         if (hoursChanged || site.stall.open === undefined)
           site.stall.open =
             env.minutes === undefined ||
@@ -1867,6 +1885,8 @@ export class LocalScenes {
               shopHours(Math.floor(site.stall.rank * 0xffffffff), env.cityLife),
               env.minutes,
             );
+        if (site.stall.hours && env.minutes !== undefined)
+          site.stall.open = inHours(env.minutes, site.stall.hours);
       }
     if (hoursChanged) this.errands.schedule(env.minutes, env.cityLife);
     this.errands.tick(dt);
@@ -2611,6 +2631,8 @@ export class LocalScenes {
     return site;
   }
 
+  /** Who is out in this step. */
+  private levels?: Activity;
   /** Whether this vehicle can pull over at a curb here without jamming the road behind it. */
   private pullsOver(m: Mover, movers: readonly Mover[]): boolean {
     const { behind } = HAILING;
@@ -2628,6 +2650,7 @@ export class LocalScenes {
     if (standing >= HAILING.stops) return false;
     for (const other of movers) {
       if (other.line !== m.line || other.dir !== m.dir || other === m || !other.vehicle) continue;
+      if (this.levels && other.rank >= moverShare(other, this.levels)) continue;
       const back = -ahead(other, m) / this.perMeter;
       if (back <= 0 || back > behind.reach) continue;
       if (

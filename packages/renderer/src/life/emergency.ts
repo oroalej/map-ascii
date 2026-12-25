@@ -45,6 +45,10 @@ export const EMERGENCY = {
   creepMps: 3,
   yieldMps: 2.5,
   stopBehindM: 12,
+  /** What each of those beside it takes of a street with the room round them, m. */
+  carM: 2.4,
+  /** Whoever makes way leaves so much of the street behind it free, after a corner. */
+  outOfCornerM: 5,
   arrivalM: 0.3,
   curbToleranceM: 0.2,
   approachM: 60,

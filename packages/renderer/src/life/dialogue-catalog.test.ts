@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import { loadCityPacks } from '@atlas/content';
-import { dialogueChoices, SCENE_PROFILES } from '@atlas/shared';
+import {
+  dialogueChoices,
+  SCENE_PROFILES,
+  type AccidentMoment,
+  type DialogueWork,
+  type WorksMoment,
+} from '@atlas/shared';
 import { Moments, type MomentActor, type MomentContext } from './moments';
 import { SceneSpeech } from './scene-speech';
 import { dialogueEligible, type DialogueContext } from './dialogue';
@@ -8,6 +14,7 @@ import { peddlerFixture, peddlerConfig, peddlerWeather, peddlerPM } from './test
 import { LifeBuilder, LifeLine } from './geometry';
 import { PeddlerCaller } from './peddler-calls';
 import { assignEventCues, eventCheers } from './event-cues';
+import { linesByTopic } from '../festive/bubbles';
 import type { VisibleAgent } from './simulate';
 import { EmojiMemory } from './emoji';
 import { WorksCues } from './works-cues';
@@ -32,8 +39,23 @@ const choices = entries.map(({ entry }) => entry);
 const ASKED = ['heave', 'rescue', 'power', 'fire'];
 // Event cheers are called out by running events (event-cues.ts), not by street moments.
 const cheers = entries.filter(({ entry }) => entry.conditions?.occasions);
-// And these at the street works alone (works-cues.ts).
-const works = entries.filter(({ entry }) => entry.conditions?.works);
+// And these at the street works alone (works-cues.ts), or where two cars have bumped (crash.ts).
+const atWorks = (moment: DialogueWork): moment is WorksMoment => moment in WORKS_MOMENTS;
+const works = entries.flatMap(({ city, entry }) => {
+  const moment = entry.conditions?.works;
+  return moment && atWorks(moment) ? [{ city, entry, moment }] : [];
+});
+const ACCIDENT: Record<AccidentMoment, true> = {
+  bumped: true,
+  sorry: true,
+  unhurt: true,
+  'call-police': true,
+  'police-here': true,
+  queued: true,
+  detour: true,
+  towing: true,
+  'road-open': true,
+};
 
 it.each(['heat', 'clearing', 'hover'] as const)(
   'excludes sales-only dialogue for the actual buyer in %s',
@@ -89,7 +111,9 @@ it.each(['heat', 'clearing', 'hover'] as const)(
   },
 );
 
-it.each(cheers)('$city/$entry.id is called out by each of its events', ({ entry }) => {
+it.each(cheers)('$city/$entry.id is called out by each of its events and seasons', ({ entry }) => {
+  const { occasions = [], festive = [] } = entry.conditions!;
+  for (const topic of festive) expect(linesByTopic(choices).get(topic)).toContain(entry.id);
   const byEvent = eventCheers(choices);
   const people = Array.from({ length: 200 }, (_, i): VisibleAgent => ({
     kind: 'person',
@@ -98,7 +122,7 @@ it.each(cheers)('$city/$entry.id is called out by each of its events', ({ entry 
     flap: 0,
     candleSeed: i,
   }));
-  for (const occasion of entry.conditions!.occasions!) {
+  for (const occasion of occasions) {
     expect(byEvent[occasion]).toContain(entry.id);
     const said = new Set<string>();
     for (let clock = 0; clock < 600; clock += 3) {
@@ -109,23 +133,39 @@ it.each(cheers)('$city/$entry.id is called out by each of its events', ({ entry 
     expect(said).toContain(entry.id);
   }
 });
-it.each(works)('$city/$entry.id is said at its moment of the street works', ({ entry }) => {
+it.each(works)('$city/$entry.id is said at its moment of the street works', ({ entry, moment }) => {
   const cues = new WorksCues(undefined, { dialogue: choices }, new EmojiMemory(), true);
   const said = new Set<string>();
   for (let clock = 0; clock < 600; clock += 0.5) {
-    const frame = WORKS_MOMENTS[entry.conditions!.works!](clock);
+    const frame = WORKS_MOMENTS[moment](clock);
     cues.show(frame);
     for (const { speech } of frame.agents) if (speech) said.add(speech.exchangeId);
   }
   expect(said).toContain(entry.id);
 });
+it.each(
+  packs
+    .filter(({ city, dialogue }) => city.life?.accidents && dialogue)
+    .map(({ city, dialogue }) => ({ slug: city.slug, dialogue: dialogue! })),
+)('$slug has something to say at each moment of a road accident', ({ dialogue }) => {
+  const moments = new Set(dialogueChoices(dialogue).map((entry) => entry.conditions?.works));
+  for (const moment of Object.keys(ACCIDENT) as AccidentMoment[])
+    expect(moments, moment).toContain(moment);
+  // An officer who directs the traffic around it says what a flagger says.
+  for (const moment of ['flag-stop', 'flag-go'] as const) expect(moments).toContain(moment);
+});
 it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
   '$city/$entry.id can emit every intended turn with its declared roles and legal context',
   ({ entry, periods }) => {
     const weather = entry.conditions?.weather;
-    const rainScene = ['rain', 'heavy-rain', 'easing'].includes(weather ?? '');
+    const rainScene = ['rain', 'heavy-rain', 'wind-and-rain', 'easing'].includes(weather ?? '');
+    const clouds = entry.conditions?.clouds?.[0];
+    const mountainRain = entry.conditions?.mountainRain?.[0];
+    // Street moments know nothing of the clouds on the mountain, or of the rain there.
     const sceneOwned =
       rainScene ||
+      !!clouds ||
+      !!mountainRain ||
       weather === 'heat' ||
       weather === 'clearing' ||
       SCENE_PROFILES.includes(entry.profile!);
@@ -147,13 +187,18 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
             ? 1200
             : 720,
       rain: rainScene ? 0.9 : 0,
+      ...(weather === 'drizzle' && { falls: 'drizzle' }),
+      ...(weather === 'sun-and-rain' && { falls: 'sunshower' }),
+      wetStreets: weather === 'after-rain' ? 1 : 0,
       sheltered: rainScene || weather === 'clearing',
       shaded: weather === 'heat',
       clearing: weather === 'clearing',
-      sunAltitude: 60,
+      sunAltitude: weather === 'sunrise' || weather === 'sunset' ? 3 : 60,
       easing: weather === 'easing',
       arrival: entry.conditions?.event === 'arrival',
-      wind: weather === 'breeze' ? 0.7 : weather === 'gust' ? 1 : 0,
+      wind: weather === 'breeze' ? 0.7 : weather === 'gust' || weather === 'wind-and-rain' ? 1 : 0,
+      clouds,
+      mountainRain,
       place: entry.profile === 'school' ? 'school' : entry.kind === 'ball' ? 'pitch' : 'monument',
       anchors: [entry.conditions?.anchor ?? 'monument'],
       figures:
@@ -276,8 +321,11 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       const c: MomentContext = {
         zoom: 21,
         rain: context.rain,
+        falls: context.falls,
+        wetStreets: context.wetStreets,
         minutes: context.minutes,
         wind: context.wind,
+        sunAltitude: context.sunAltitude,
         day: context.day,
         perMeter: 1,
         actors: () => actors,
@@ -323,11 +371,18 @@ it('never enables school, vendor, transit or sheltered scripts for an ordinary m
         'companion',
         'transit-call',
         'procession-cheer',
+        'parking-full',
+        'parking-guide',
+        'parking-in',
+        'parking-out',
+        'parking-bags',
       ].includes(e.profile!),
     ),
   ).toBe(false);
   expect(
-    selected.some((e) => ['rain', 'heavy-rain', 'easing'].includes(e.conditions?.weather ?? '')),
+    selected.some((e) =>
+      ['rain', 'heavy-rain', 'wind-and-rain', 'easing'].includes(e.conditions?.weather ?? ''),
+    ),
   ).toBe(false);
 });
 
@@ -348,7 +403,7 @@ it('keeps the lines of a storm and of a fire for those who are at it', () => {
         );
     expect(dialogueEligible(entry, { ...asked, act })).toBe(true);
     // Nobody who pulls tells the others to push.
-    for (const other of ['push', 'pull', 'call', 'water', 'hose', 'thanks'] as const)
+    for (const other of ['push', 'pull', 'call', 'water', 'thanks'] as const)
       expect(dialogueEligible(entry, { ...asked, act: other })).toBe(other === act);
   }
 });

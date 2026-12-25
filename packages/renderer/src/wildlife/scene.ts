@@ -6,18 +6,32 @@
 import type { ClassRead, Seen } from '../in-view';
 import type { Cloudburst } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
+import type { Mud } from '../life/mud';
 import type { CursorGust } from '../life/pointer';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { WindNow } from '../life/wind';
+import type { YearNow } from '../life/year';
+import type { LampFixture } from '../power/lamps';
+import type { CityTrees, TreeTile } from '../species';
 import type { LiveTouch } from '../touch/touches';
+import type { Evening } from './termites';
 
 export type LngLat = readonly [number, number];
+
+/**
+ * What the waves of a boat do to whatever floats somewhere (river/swell.ts): how far they have moved
+ * it just now, m east and south, and how high they go there, 0-1.
+ */
+export type Heave = { east: number; south: number; size: number };
 
 export type WildScene = {
   /** Life's own clock, s, which stands still while nobody watches or Life is held. */
   clock: number;
   /** Shared real seconds: whatever goes by them alone is the same for every visitor. */
   time: number;
+  /** The simulation's own clock where whoever it shows is drawn, s (life/glide.ts `drawnClock`). */
+  drawn?: number | undefined;
   zoom: number;
   bounds: LngLatBounds;
   /** Ground meters in a character, across and down. */
@@ -28,24 +42,43 @@ export type WildScene = {
   /** Where on the ground the visitor's cursor is, if anywhere. */
   cursor?: LngLat | undefined;
   tiles: readonly LifeTile[];
-  /** How high the rivers stand, −1 to 1 (life/river-level.ts): while they rise or fall, how they did before. */
+  /** How high the rivers stand (life/river-level.ts): while they rise or fall, how they did before. */
   river?: number;
+  /** How much rain from the mountain comes down them, 0-1 (life/year.ts `YearNow.rush`). */
+  rush?: number | undefined;
+  /** The waves that boats have left on them, once their part has loaded (river/). */
+  heaves?: ((at: LngLat) => Heave | undefined) | undefined;
   /** The classes on screen as last read (in-view.ts), if they have been. */
   read?: ClassRead | undefined;
+  /** The tiles with the trees that stand in them. */
+  trees?: readonly TreeTile[];
   /** What stands in the streets, and whether the streetlights are on. */
   fixtures: readonly StreetFixture[];
   lit: boolean;
+  /** Whether one of the streetlights burns: each comes on at a moment of its own, and may be switched off. */
+  burns?: (lamp: LampFixture) => boolean;
+  /** What says whether winged termites fly this evening (termites.ts). */
+  flights?: Evening;
   /** Degrees above the horizon, and minutes past midnight. */
   sunAltitude: number;
   minutes: number;
   /** How hard it rains, and how wet the streets are, 0-1. */
   rain: number;
   wet: number;
+  /** How deep the dirt roads are in mud, in a city that has some (life/mud.ts). */
+  mud?: Mud | undefined;
   /** The visitor's own little clouds, and the front of the gust they made, while there are any. */
   showers?: readonly Cloudburst[];
   front?: CursorGust | undefined;
   /** Whether a place is of the ground that an event's crowd stands on, while there is one. */
   crowded?: ((at: LngLat) => boolean) | undefined;
+  /** How the city's plants stand (life/year.ts), what its trees are, and which way its own wind blows. */
+  year?: YearNow;
+  species?: CityTrees;
+  lay?: readonly [number, number] | undefined;
+  /** The wind now, and how hard one of its gusts blows at a place (life/gusts.ts `gustOverMap`). */
+  wind?: WindNow;
+  gust?: (lng: number, lat: number) => number;
   /** The share of a crowd to show (quality.ts `crowd`). */
   crowd: number;
   /** Whether the map shows a year before its own, which has an everyday life of its own (scenes/). */
@@ -91,7 +124,27 @@ export type WildSound =
   | 'seedling'
   | 'sickle'
   | 'quacks'
-  | 'sweep';
+  | 'sweep'
+  // Someone puts the light out at home.
+  | 'lampswitch'
+  // A wheel that goes through a puddle (drawings/spray.ts).
+  | 'puddle'
+  // Or through a dry pothole; and leaves that it scatters.
+  | 'jolt'
+  | 'scatter'
+  // Off the pavement: wheels on the loose stones of a dirt road, and muddy tires that come off it.
+  | 'gravel'
+  | 'mire'
+  // Leaves that go round in the wind.
+  | 'rustle'
+  // An axle that comes down from a speed hump.
+  | 'hump'
+  // A streetlight that comes on at dusk (power/wave.ts).
+  | 'lamp'
+  // The waves of a boat reach the bank (river/).
+  | 'lap'
+  // Culms of bamboo that rub and knock together as a gust bends them (wildlife/bamboo.ts).
+  | 'creak';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

@@ -101,6 +101,7 @@ uniform vec2 u_sunStep;           // cells per meter toward the sun
 uniform vec2 u_sunSide;           // a penumbra ray's offset across the sun line, in cells
 // The frame's lighting, as the glyph pass gets it (passes.ts frameLighting): grass ink follows it.
 uniform float u_daylight;
+uniform float u_lampDay;
 uniform sampler2D u_light;
 uniform float u_lampShow;
 uniform float u_lifeTime;
@@ -401,9 +402,7 @@ float castsAt(ivec2 q) {
   q = clamp(q, ivec2(0), textureSize(u_class, 0) - 1);
   int k = u_kind[classAt(q)];
   bool standing = ${STANDING_KINDS.map((kind) => `k == ${kind}`).join(' || ')};
-  if (!standing) return 0.0;
-  vec4 attr = texelFetch(u_attr, q, 0);
-  return k == ${kindCodes.foliage} ? crownCastHeight(attr.r * 255.0, attr.a) : attr.r * 255.0;
+  return standing ? texelFetch(u_attr, q, 0).r * 255.0 : 0.0;
 }
 
 // How much of the cell is in shadow, 0–1 (glyphs/select.ts shadowAmount): three rays toward the
@@ -471,8 +470,9 @@ float densityLight(ivec2 p, float light) {
   if (!u_shadows) return ${float(LIGHT_INK.neutral)};
   float day = clamp(u_daylight, 0.0, 1.0);
   float sun = day > 0.0 ? light * cloudAt(vec2(p) + 0.5) : 0.0;
-  float lamp = day < 1.0 ? lampInk(p) : 0.0;
-  return clamp(mix(lamp, sun, day), 0.0, 1.0);
+  float lamp = u_lampDay < 1.0 ? lampInk(p) : 0.0;
+  // Under a dark sky the lamps show by day too.
+  return clamp(max(mix(lamp, sun, day), lamp * (1.0 - u_lampDay)), 0.0, 1.0);
 }
 
 // The cell's light texel (glyphs/select.ts shadeTexel): x the ground's, y its own; 1 with shadows
@@ -611,7 +611,7 @@ void main() {
       // Crown lighting is applied across its rounded surface in the glyph pass.
       bool rim = false;
       for (int i = 0; i < 4; i++) rim = rim || classAt(p + sideStep(i)) != cls;
-      v = foliageVariant(w, u_time, front.x, rim, attr.gb * 2.0 - 1.0, int(attr.a * 255.0 + 0.5) & 3, sunDir());
+      v = foliageVariant(w, u_time, front.x, rim, attr.gb * 2.0 - 1.0, sunDir());
       tone = crownIsDry(unpackId(id)) ? ${Tone.dry} : ${Tone.none};
     }
     if (kind != ${kindCodes.road} && kind != ${kindCodes.water} && kind != ${kindCodes.building})

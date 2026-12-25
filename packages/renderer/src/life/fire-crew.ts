@@ -800,7 +800,7 @@ class Scene {
     const opens = here && truck.stands > CREW.opens && on;
     const first = opens && !this.jets;
     if (opens && !truck.flow) {
-      if (first) voices.says(holder, { profile: 'fire', act: 'hose' }, 'working');
+      if (first) voices.says(holder, { profile: 'fire', act: 'water' }, 'working');
       else voices.feels(holder, 'working');
     }
     truck.flow = opens ? Math.min(1, truck.flow + dt / 1.2) : 0;
@@ -913,7 +913,7 @@ class Scene {
     const moods = ['happy', 'thumbs', 'pray'] as const;
     out.forEach((how, i) => {
       voices.hush(how);
-      if (how === speaker) voices.says(how, { profile: 'fire', act: 'thanks' }, 'happy');
+      if (how === speaker) voices.says(how, { profile: 'rescue', act: 'thanks' }, 'happy');
       else voices.feels(how, moods[i % 3]!, 0.4 + 0.7 * i);
     });
     for (const { mates } of this.trucks) if (mates[0]) voices.feels(mates[0], 'thumbs', 1.6);
@@ -931,6 +931,11 @@ export class FireCrew {
   private count = 0;
 
   constructor(private readonly world: FireWorld) {}
+
+  /** Whether anybody is out because of one. */
+  get busy() {
+    return this.scenes.length > 0;
+  }
 
   /** The fire there is just now, if there is one. */
   answer(call: FireCall | undefined) {

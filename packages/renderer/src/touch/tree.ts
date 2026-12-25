@@ -1,8 +1,11 @@
 /**
  * A click on a crown shakes the tree under it (shaders/drawings/trees.ts `u_shaken`): leaves flutter
- * off it, at times the birds that sat in it fly out, and once in a while a fruit comes down.
+ * off it, at times the birds that sat in it fly out, and once in a while a fruit comes down. After the
+ * rain it comes down as a short shower first, and in the dry months one by a dirt road lets go of its dust.
  */
 import { cellHash } from '../glyphs/select';
+import { DUST_INKS } from '../life/dust';
+import { eachOfRing, RINGS } from '../life/rings';
 import type { TouchedGround } from './ground';
 import { between, characterMeters, easeOut, faded } from './ink';
 import type { Pen, React, TouchScene } from './touches';
@@ -36,16 +39,25 @@ const LEAVES = {
 const [RED, YELLOW, PINK, VIOLET] = [0xff5733, 0xffd140, 0xff6bb8, 0xcc99ff];
 const PETALS = [RED, RED, RED, YELLOW, YELLOW, PINK, PINK, VIOLET];
 
-/** What a tree has to lose: its petals and the leaves that have turned, and how much of what falls each is. */
-type Loose = { petals: number; petal: number; turned: number; turning: number };
+/** What a tree has to lose: petals, leaves that have turned and new ones, and how much of what falls each is. */
+type Loose = {
+  petals: number;
+  petal: number;
+  turned: number;
+  turning: number;
+  fresh: number;
+  young: number;
+};
 function looseOf({ tree, chance }: TouchScene): Loose {
-  const { kind, now, named, seed } = tree ?? { seed: 0, named: false };
-  const wild = !named && chance(2) < LEAVES.petals[0];
+  const { kind, now, named, bamboo, seed } = tree ?? { seed: 0, named: false };
+  const wild = !named && !bamboo && chance(2) < LEAVES.petals[0];
   return {
     petals: wild ? LEAVES.petals[1] : kind?.flowers === undefined ? 0 : LEAVES.blaze * now!.flowers,
     petal: kind?.flowers ?? PETALS[(cellHash(seed, 5) >>> 9) & 7]!,
     turned: kind?.turning === undefined ? 0 : now!.turning,
     turning: kind?.turning ?? 0,
+    fresh: kind ? Math.max(0, now!.leaves - now!.lately) : 0,
+    young: kind?.young ?? 0,
   };
 }
 /** Every way a leaf turns as it falls, one after the other; the last is how it lies. */
@@ -62,6 +74,19 @@ const FRUIT = {
   rolls: 0.9,
   lies: 1.6,
   colors: [0xffb03a, 0xff6a3c, 0xb8e04a],
+} as const;
+
+/**
+ * The drops that a wet crown lets go of when it is shaken, next to its leaves, and of those `left` the
+ * next time; how long after the click they come, and how long they fall and splash, s.
+ */
+const DROPS = {
+  count: 26,
+  left: 0.4,
+  after: 0.6,
+  falls: 0.35,
+  splash: 0.55,
+  color: 0xc9e6ff,
 } as const;
 
 /** At once as far as it goes, and then back and forth less and less. */
@@ -94,7 +119,7 @@ export function leaf(
   { wind }: Pick<TouchScene, 'wind'>,
   wide: number,
   side: number,
-  { petals, petal, turned, turning }: Loose,
+  { petals, petal, turned, turning, fresh, young }: Loose,
   dice: (k: number) => number,
 ): Part {
   const turn = Math.PI * (1.25 * side - 0.125);
@@ -111,7 +136,13 @@ export function leaf(
   const [after, falls] = [LEAVES.after * dice(4) ** 1.5, between(LEAVES.falls, dice(5))];
   const flower = dice(6) < petals;
   const turns = flower ? PETAL_TURNS : one(TURNS, dice(7));
-  const color = flower ? petal : dice(10) < turned ? turning : one(LEAVES.greens, dice(6));
+  const color = flower
+    ? petal
+    : dice(10) < turned
+      ? turning
+      : dice(11) < fresh
+        ? young
+        : one(LEAVES.greens, dice(6));
   return {
     until: after + falls + 2 * LEAVES.rests,
     draw({ age, wide, tall, mark }) {
@@ -178,6 +209,60 @@ function fruit({ east, south, radius }: Crown, dice: (k: number) => number): Par
   };
 }
 
+/** What a dusty one lets go of: how many grains, when the last does, how long each hangs, s, and how far it gets, m. */
+const PUFF = { grains: 16, least: 0.12, after: 0.35, seconds: [1.1, 2.2], far: [0.5, 1.8], blown: 0.7, looks: ["%o*:'", '&*:.', "o*+:'"], light: [1, 0.42] } as const; // prettier-ignore
+
+/** One grain of its dust: off the crown to its own side, on with the wind, and ever thinner. */
+function dustGrain(
+  { east, south, radius }: Crown,
+  { wind }: TouchScene,
+  turn: number,
+  dice: (k: number) => number,
+): Part {
+  // prettier-ignore
+  const [after, hangs] = [PUFF.after * dice(0), between(PUFF.seconds, dice(1))];
+  const [from, far] = [radius * (0.55 + 0.5 * dice(2)), between(PUFF.far, dice(3))];
+  const blown = PUFF.blown * (wind?.strength ?? 0);
+  const [look, ink] = [one(PUFF.looks, dice(4)), one(DUST_INKS, dice(5))];
+  return {
+    until: after + hangs,
+    draw({ age, wide, tall, mark }) {
+      const t = (age - after) / hangs;
+      if (t < 0 || t >= 1) return;
+      const out = from + far * easeOut(t);
+      const on = blown * hangs * t * t;
+      mark(
+        look[Math.floor(t * look.length)]!,
+        (east + out * Math.cos(turn) + on * (wind?.dir[0] ?? 0)) / wide,
+        (south + out * Math.sin(turn) + on * (wind?.dir[1] ?? 0)) / tall,
+        // Never darker than the crown behind it, where it would look like a hole.
+        thinned(ink, between(PUFF.light, Math.max(t, 1 - 10 * t))),
+      );
+    },
+  };
+}
+const thinned = (ink: number, share: number) =>
+  [16, 8, 0].reduce((out, shift) => out * 256 + Math.round(((ink >> shift) & 255) * share), 0);
+/** A drop that comes down anywhere from under the crown to a little past its rim, and splashes. */
+function drop({ east, south, radius }: Crown, turn: number, dice: (k: number) => number): Part {
+  const after = DROPS.after * dice(0) ** 1.5;
+  const far = radius * (0.75 + 0.7 * dice(1));
+  const [x, y] = [east + far * Math.cos(turn), south + far * Math.sin(turn)];
+  return {
+    until: after + DROPS.falls + DROPS.splash,
+    draw({ age, wide, tall, mark }) {
+      const [t, open] = [age - after, age - after - DROPS.falls];
+      if (t < 0 || open >= DROPS.splash) return;
+      const [col, row] = [Math.round(x / wide), Math.round(y / tall)];
+      if (open < 0) mark(t < DROPS.falls / 2 ? "'" : '.', col, row, DROPS.color);
+      else
+        eachOfRing(open * RINGS.drop, (part, dx, dy) => {
+          if (part !== ' ') mark(part, col + dx, row + dy, faded(DROPS.color, open < 0.35 ? 0 : 1));
+        });
+    },
+  };
+}
+
 /** What comes out of the crown: with each click fewer leaves, and birds only the first time. */
 function falling(ground: TouchedGround, scene: TouchScene): Part[] {
   const { again, chance } = scene;
@@ -187,13 +272,24 @@ function falling(ground: TouchedGround, scene: TouchScene): Part[] {
   const most = between(LEAVES.count, chance(1)) * LEAVES.left ** again;
   // Fewer off a tree that has dropped most of its leaves, unless it is in flower.
   const { leaves = 1, flowers = 0 } = scene.tree?.now ?? {};
-  const has = Math.max(0.3, leaves, flowers) * Math.min(1, crown.radius / wide / LEAVES.full);
+  const room = Math.min(1, crown.radius / wide / LEAVES.full);
+  const has = Math.max(0.3, leaves, flowers) * room;
   const count = Math.max(2, Math.round(most * has));
   const loose = looseOf(scene);
   const parts = Array.from({ length: count }, (_, i) =>
     leaf(crown, scene, wide, (i + chance(50 + i)) / count, loose, diceOf(i + 1)),
   );
-  if (chance(3) < FRUIT.share) parts.push(fruit(crown, diceOf(40)));
+  // As many as there is room for round it.
+  const drops = Math.round(DROPS.count * (scene.drips ?? 0) * room * DROPS.left ** again);
+  for (let i = 0; i < drops; i++) {
+    const dice = diceOf(60 + i);
+    parts.push(drop(crown, ((i + dice(2)) / drops) * 2 * Math.PI, dice));
+  }
+  if (chance(3) < FRUIT.share && !scene.tree?.bamboo) parts.push(fruit(crown, diceOf(40)));
+  const dust = (scene.dust ?? 0) * (scene.tree?.dusty ?? 0) * LEAVES.left ** again;
+  const grains = dust < PUFF.least ? 0 : Math.round(PUFF.grains * dust);
+  for (let i = 0; i < grains; i++)
+    parts.push(dustGrain(crown, scene, ((i + chance(400 + i)) * 2 * Math.PI) / grains, diceOf(90 + i))); // prettier-ignore
   if (!again && chance(4) < BIRDS.share) {
     const birds = Math.round(between(BIRDS.count, chance(5)));
     for (let i = 0; i < birds; i++) {
@@ -207,6 +303,7 @@ function falling(ground: TouchedGround, scene: TouchScene): Part[] {
 
 export const shakeTree: React = (ground, scene) => {
   const parts = falling(ground, scene);
+  const { leaves = 1, flowers = 0 } = scene.tree?.now ?? {};
   const first = scene.chance(7) < 0.5 ? -1 : 1;
   return {
     touches: [
@@ -228,6 +325,10 @@ export const shakeTree: React = (ground, scene) => {
         },
       },
     ],
-    reply: { kind: 'crown' },
+    reply: {
+      kind: 'crown',
+      leaves: Math.max(leaves, flowers),
+      ...(scene.drips && { drips: scene.drips }),
+    },
   };
 };

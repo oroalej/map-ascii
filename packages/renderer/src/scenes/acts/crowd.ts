@@ -162,7 +162,11 @@ function placesOf(stage: Stage, act: SceneActOf<'crowd'>): Places {
 /** Heads and shoulders that turn a little; most of the time they are still. */
 const STILL: readonly Shoulders[] = ['##', '##', '##', '##', '/#', '#\\', '()'];
 
-export const crowd: Act<'crowd'> = (stage, act, time, seed) => {
+/** Draws one of them itself, or leaves them out: then it says so. */
+export type Instead = (own: number, x: number, y: number) => boolean;
+export const crowd = (
+  ...[stage, act, time, seed, instead]: [...Parameters<Act<'crowd'>>, instead?: Instead]
+) => {
   const { at, radius, who, count, faces, holds = 0, gathers = 0 } = act;
   const does = time < holds && !stage.still ? 'stands' : (act.does ?? 'stands');
   const [cx, cy] = stage.spot(at);
@@ -193,6 +197,7 @@ export const crowd: Act<'crowd'> = (stage, act, time, seed) => {
     const own = seed * 4096 + n;
     let [x, y] = [(midCol + col + 0.5) * wide, (midRow + row + 0.5) * tall];
     const [dx, dy] = [x - cx, y - cy];
+    if (instead?.(own, x, y)) return;
     const turn = stage.beat(0.13 + 0.1 * stage.dice(own, 14), stage.dice(own, 15));
     const mood = stage.dice(own * 17 + turn, 16);
 

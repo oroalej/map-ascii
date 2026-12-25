@@ -11,6 +11,12 @@ const WRITTEN_FOR: Record<string, unknown[]> = {
   roofFragment: [KITS, 40],
   wallVertex: [40],
 };
+/** The same for a map that leans (tilt.ts), whose roofs and walls have programs of their own. */
+const TILTED: Record<string, unknown[]> = {
+  roofFragment: [KITS, 40, true],
+  wallVertex: [40, true],
+  wallFragment: [true],
+};
 
 /** Every shader the renderer exports, by its name: `…Vertex` or `…Fragment`. */
 async function rendererShaders() {
@@ -27,8 +33,12 @@ async function rendererShaders() {
     );
     // One that isn't exported, or not by such a name, would go unseen.
     expect(exported.length, `shaders exported from ${file}`).toBeGreaterThanOrEqual(mains);
-    for (const [name, shader] of exported)
+    for (const [name, shader] of exported) {
       shaders.set(name, typeof shader === 'string' ? shader : shader(...(WRITTEN_FOR[name] ?? [])));
+      const tilted = TILTED[name];
+      if (tilted && typeof shader !== 'string')
+        shaders.set(name.replace(/(Vertex|Fragment)$/, 'Tilted$1'), shader(...tilted));
+    }
   }
   return shaders;
 }

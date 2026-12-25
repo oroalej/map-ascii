@@ -8,6 +8,7 @@ import type { LifeHold } from './hold';
 import { LocalScenes } from './interactions';
 import { PETTING } from './petting';
 import type { LifeWorld, Mover, Stall, Walker } from './simulate';
+import { TARP } from './tarps';
 import { birdFixture, birdLngLat } from './testing/bird-fixture';
 import { continuityMover } from './testing/continuity';
 import { petPointer } from './testing/pet-pointer';
@@ -88,7 +89,10 @@ describe('where a cloud rains', () => {
     expect(scene.purchase(under, [person(32)])).toBe(false);
     expect(scene.purchase(beside, [person(98)])).toBe(true);
     scene.clouds = [];
+    // Its vendor waits for the last drops, and then folds the tarp away.
     run(scene, [], 0.1);
+    expect(under).toMatchObject({ covered: true, tarp: { out: false } });
+    run(scene, [], TARP.trust + TARP.late + TARP.wave.back + TARP.fold);
     expect([under, beside]).toMatchObject([{ covered: false }, { covered: false }]);
   });
 });

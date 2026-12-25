@@ -6,6 +6,7 @@ import { LIFE_OCCLUDERS } from '../life/surface-visibility';
 import { lifeCellBits } from '../passes';
 import { COVER } from '../shaders/drawings/shown';
 import type { DrawingFrame } from './frame';
+import { tiltUniforms } from './tilt';
 
 /** The kinds of ground each class is (config.ts `CellBit`); trees and roofs hide who is under them. */
 export const groundBits = Int32Array.from({ length: MAX_CLASSES }, (_, id) => {
@@ -16,8 +17,9 @@ export const groundBits = Int32Array.from({ length: MAX_CLASSES }, (_, id) => {
 });
 
 /** What `shownGlsl` asks for, besides `drawingUniforms`. */
-export const coverUniforms = (targets: CellTargets, { crowned }: DrawingFrame) => ({
-  u_subAttr: (crowned ? targets.sub : targets.subBase).attrTex,
+export const coverUniforms = (targets: CellTargets, frame: DrawingFrame) => ({
+  ...tiltUniforms(targets, frame),
+  u_subAttr: (frame.crowned ? targets.sub : targets.subBase).attrTex,
   u_crowns: targets.sub.classTex,
   u_bits: groundBits,
 });

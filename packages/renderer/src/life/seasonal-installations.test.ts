@@ -290,7 +290,7 @@ it('deduplicates buffered displays, filters unknown definitions and caches tile/
   const wrong = { ...tree, anchor: 'osm:way/999' };
   expect(seasonalFixtures([{ ...groups[0]!, seasonal: [wrong] }], season, 13.6)).toEqual([]);
 });
-it('packs colored bulbs and centered stars, and leaves the tree and its cords to the drawing', () => {
+it('packs the bulbs that hang in crowns, and leaves a tree, its star and all cords to the drawing', () => {
   const fixtures = seasonalFixtures(
     [{ tile, life: new LifeBuilder().finish(), fixtures: [], seasonal: [tree, string] }],
     season,
@@ -302,11 +302,10 @@ it('packs colored bulbs and centered stars, and leaves the tree and its cords to
   const parts = new Set(
     Array.from({ length: buffer.length / 4 }, (_, i) => buffer[i * 4 + 1]! & 63),
   );
-  expect(parts.has(FixturePart.festiveOrnament)).toBe(true);
+  expect(parts.has(FixturePart.festiveLight)).toBe(true);
+  expect(parts.has(FixturePart.festiveOrnament)).toBe(false);
   expect(parts.has(FixturePart.festiveTree)).toBe(false);
   expect(parts.has(FixturePart.festiveWire)).toBe(false);
-  const center = (40 * grid.cols + 40) * 4;
-  expect(buffer[center + 1]! & 63).toBe(FixturePart.festiveOrnament);
   expect(
     packFixtures(buffer, grid, fixtures, 16, index, 0).visibility.seasonal?.installations,
   ).not.toBe(true);
@@ -326,7 +325,7 @@ it('twinkles asynchronously within bounds and remains constant with reduced moti
     expect(festivePulse(t, 19, true)).toBe(1);
   }
 });
-it('admits explicit roof mounting only for matching building layouts and packs its own lights', () => {
+it('admits explicit roof mounting only for matching building layouts, whose lights are drawn', () => {
   const mounted: SeasonalLightStringRecord = { ...string, mount: 'building' };
   const roofSeason: SeasonConfig = {
     ...season,
@@ -358,8 +357,9 @@ it('admits explicit roof mounting only for matching building layouts and packs i
   const parts = new Set(
     Array.from({ length: packed.texels.length / 4 }, (_, i) => packed.texels[i * 4 + 1]! & 63),
   );
-  expect(parts.has(FixturePart.buildingLight)).toBe(true);
-  expect(parts.has(FixturePart.festiveOrnament)).toBe(false);
+  // It is seen, but no cell is written for it.
+  expect(packed.visibility.seasonal?.installations).toBe(true);
+  expect([...parts]).toEqual([0]);
   expect(
     installationLamps(
       fixtures.filter((f) => f.kind === 'season-installation'),

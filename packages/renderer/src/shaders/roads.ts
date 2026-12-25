@@ -1,10 +1,16 @@
 /**
  * The streets' strips (roads.ts): every road record (raster/roads.ts) drawn into a screen-size
  * target, blended by MAX, so overlapping streets join into one outline with no seams. Red is how far
- * inside a street the pixel lies, and alpha the street's rank. The streets' own characters are drawn
- * from it (drawings/streets.ts).
+ * inside a street the pixel lies, green how close to the middle of a lane, where tires dry it first
+ * (life/damp.ts), and alpha the street's rank and how worn its asphalt is, or how wide a dirt road is
+ * (drawings/dirt.ts), which any paved street goes over. Blue is red again, but only for paved streets,
+ * so where the two meet each knows its own edge. The streets' own characters are drawn from it
+ * (drawings/streets.ts).
  */
-import { ROAD_CODE, RoadShape } from '../raster/road-records';
+import { DAMP, laneGlsl } from '../life/damp';
+import { GRAY } from '../pavement';
+import { ROAD_CODE, RoadLine, RoadShape } from '../raster/road-records';
+import { float } from './float';
 
 export const ROAD_LOOK = {
   /** The strips' reach past a road's edge, CSS px: enough for the characters of its kerb. */
@@ -23,11 +29,34 @@ float packInside(float d) { d += u_outside; return d <= 0.0 ? 0.0 : d / (d + u_s
 float unpackInside(float r) { return r * u_scale / (1.0 - min(r, 0.998)) - u_outside; }
 `;
 
+/**
+ * The rank of the street at a pixel and how worn it is there, in one channel, so that where streets
+ * cross MAX leaves both of the greater one: that is 0-3, or `patch` for what a crew has laid or is
+ * due to dig up, which goes over any street.
+ */
+export const PAVED = { levels: 48, patch: 4 } as const;
+/**
+ * Under all of those, half the width of a dirt road, m: from the least on in so many steps, so that
+ * most of them are drawn as wide as they are.
+ */
+export const DIRT_WIDTH = { least: 0.75, step: 0.25, codes: 10 } as const;
+export const pavedGlsl = /* glsl */ `
+float packPaved(int rank, float wear) { return (${DIRT_WIDTH.codes + 1}.0 + float(rank * ${PAVED.levels + 1}) + floor(clamp(wear, 0.0, 1.0) * ${PAVED.levels}.0 + 0.5)) / 255.0; }
+// Rank and wear, 0-1; -1 where there is no paved street.
+vec2 unpackPaved(float a) {
+  int all = int(a * 255.0 + 0.5) - ${DIRT_WIDTH.codes + 1};
+  return all < 0 ? vec2(-1.0, ${GRAY}) : vec2(all / ${PAVED.levels + 1}, float(all % ${PAVED.levels + 1}) / ${PAVED.levels}.0);
+}
+float packDirt(float half_) { return (1.0 + clamp(floor((half_ - ${float(DIRT_WIDTH.least)}) / ${float(DIRT_WIDTH.step)} + 0.5), 0.0, ${DIRT_WIDTH.codes - 1}.0)) / 255.0; }
+float unpackDirt(float a) { return ${float(DIRT_WIDTH.least)} + ${float(DIRT_WIDTH.step)} * clamp(a * 255.0 - 1.0, 0.0, ${DIRT_WIDTH.codes - 1}.0); }
+`;
+
 export const roadStripVertex = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 layout(location = 0) in vec4 a_ends;   // tile units
 layout(location = 1) in vec3 a_shape;  // half width at each end in m, code
+layout(location = 3) in float a_wear;  // how worn its asphalt is, 0-1
 uniform vec4 u_place;                  // tile units to device px: scale, offset
 uniform vec2 u_size;
 uniform float u_perMeter;              // device px
@@ -36,20 +65,24 @@ uniform float u_outside;
 out vec2 v_at;                         // device px along the record and across it
 flat out float v_length;
 flat out vec2 v_half;
-flat out ivec2 v_code;                 // shape, and rank
+flat out ivec3 v_code;                 // shape, rank, and how many lanes the paint makes of all of it: -1 on dirt
+flat out float v_wear;
 
 void main() {
   int code = int(a_shape.z + 0.5);
   int shape = code & 7, rank = (code >> ${ROAD_CODE.rank}) & 3;
   // What is painted on a street has characters of its own.
   gl_Position = vec4(-9.0, -9.0, 0.0, 1.0);
-  if (shape > ${RoadShape.corner}) return;
+  bool patch_ = shape == ${RoadShape.patch};
+  if (shape > ${RoadShape.corner} && !patch_) return;
   vec2 a = a_ends.xy * u_place.xy + u_place.zw, b = a_ends.zw * u_place.xy + u_place.zw;
   float span = length(b - a);
   vec2 dir = span > 0.0 ? (b - a) / span : vec2(1.0, 0.0);
   vec2 wide = a_shape.xy * u_perMeter;
   if (shape == ${RoadShape.carriageway}) wide = max(wide, vec2(u_least[rank]));
   float across = max(wide.x, wide.y) + u_outside, past = across;
+  // Cut straight at its ends and sides, and no part of a street's outline.
+  if (patch_) across = wide.x, past = 0.0;
   if (shape == ${RoadShape.corner}) {
     // It reaches past its own point into the street, for the distance to follow its arc.
     past = max(u_outside, 1.5 * u_perMeter);
@@ -60,7 +93,9 @@ void main() {
   v_at = vec2(mix(-past, span + past, q.x), mix(-across, across, q.y));
   v_length = span;
   v_half = wide;
-  v_code = ivec2(shape, rank);
+  int line = (code >> ${ROAD_CODE.line}) & 3, lanes = ((code >> ${ROAD_CODE.lanes}) & 7) + 1;
+  v_code = ivec3(shape, patch_ ? ${PAVED.patch} : rank, line == ${RoadLine.dirt} ? -1 : line == ${RoadLine.none} ? 0 : line == ${RoadLine.solid} ? 2 * lanes : lanes);
+  v_wear = a_wear;
   vec2 p = (a + dir * v_at.x + vec2(-dir.y, dir.x) * v_at.y) / u_size;
   gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
 }
@@ -72,18 +107,27 @@ precision highp int;
 in vec2 v_at;
 flat in float v_length;
 flat in vec2 v_half;
-flat in ivec2 v_code;
+flat in ivec3 v_code;
+flat in float v_wear;
 uniform float u_perMeter;
 uniform float u_outside;
 uniform float u_scale;
 out vec4 o_road;
-${roadDistanceGlsl}
+${roadDistanceGlsl}${laneGlsl}${pavedGlsl}
 
 void main() {
-  float x = v_at.x, y = abs(v_at.y), d = -1e4;
+  if (v_code.x == ${RoadShape.patch}) {
+    // Under the water that lies on its street.
+    o_road = vec4(0.0, 0.0, 0.0, packPaved(${PAVED.patch}, v_wear));
+    return;
+  }
+  float x = v_at.x, y = abs(v_at.y), d = -1e4, lane = 0.0;
   float wide = mix(v_half.x, v_half.y, clamp(x / max(v_length, 1e-3), 0.0, 1.0));
-  if (v_code.x == ${RoadShape.carriageway}) d = wide - length(vec2(x - clamp(x, 0.0, v_length), y));
-  else {
+  if (v_code.x == ${RoadShape.carriageway}) {
+    d = wide - length(vec2(x - clamp(x, 0.0, v_length), y));
+    // Past its ends only as far as the wedge that a bend leaves open: MAX would draw rings there.
+    if (v_code.z >= 0 && d > 0.0 && max(-x, x - v_length) < 0.5 * u_perMeter) lane = 1.0 - laneAway(y / u_perMeter, wide / u_perMeter, float(v_code.z)) / ${float(DAMP.reach)};
+  } else {
     // The sector the arc covers, seen from its middle; beside it the streets' own edges are nearer.
     float slope = wide / v_length, flat_ = sqrt(max(0.0, 1.0 - slope * slope));
     float away = length(vec2(v_length - x, y));
@@ -92,7 +136,9 @@ void main() {
   float inside = packInside(d);
   if (inside <= 0.0) discard;
   // The greater street's rank wins where two overlap; none in its margin.
-  o_road = vec4(inside, 0.0, 0.0, d > -1.0 ? float(1 + v_code.y) / 4.0 : 0.0);
+  bool dirt = v_code.z < 0;
+  o_road = vec4(inside, clamp(lane, 0.0, 1.0), dirt ? 0.0 : inside,
+    dirt ? packDirt(v_code.x == ${RoadShape.carriageway} ? wide / u_perMeter : 0.0) : d > -1.0 ? packPaved(v_code.y, v_wear) : 0.0);
 }
 `;
 

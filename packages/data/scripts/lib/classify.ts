@@ -299,8 +299,19 @@ const defaultHeights: Partial<Record<AtlasClass, number>> = {
   building_station: 8,
 };
 
+/** The height somebody mapped, in meters, by its tag: `height`, else `building:levels` × 3. */
+export function mappedHeight(
+  tags: Tags,
+): { meters: number; from: 'height' | 'levels' } | undefined {
+  const height = Number.parseFloat(tags.height ?? '');
+  if (Number.isFinite(height) && height > 0)
+    return { meters: Math.round(height * 10) / 10, from: 'height' };
+  const levels = Number.parseFloat(tags['building:levels'] ?? '');
+  return Number.isFinite(levels) && levels > 0 ? { meters: levels * 3, from: 'levels' } : undefined;
+}
+
 /**
- * Building height in meters: `height`, else `building:levels` × 3, else a class default.
+ * Building height in meters: the mapped one (`mappedHeight`), else a class default.
  * Only actual buildings have one: a school or church *ground* (e.g. `amenity=school` on a
  * campus polygon without `building=*`) shares the building class but gets no height, which
  * is how the renderer tells grounds from buildings.
@@ -308,11 +319,7 @@ const defaultHeights: Partial<Record<AtlasClass, number>> = {
 export function buildingHeight(tags: Tags, atlasClass: AtlasClass): number | undefined {
   if (!atlasClass.startsWith('building')) return undefined;
   if (!tags.building || tags.building === 'no') return undefined;
-  const height = Number.parseFloat(tags.height ?? '');
-  if (Number.isFinite(height) && height > 0) return Math.round(height * 10) / 10;
-  const levels = Number.parseFloat(tags['building:levels'] ?? '');
-  if (Number.isFinite(levels) && levels > 0) return levels * 3;
-  return defaultHeights[atlasClass];
+  return mappedHeight(tags)?.meters ?? defaultHeights[atlasClass];
 }
 
 /** Tags whose value says what a feature is, most telling first. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CityLife } from './schemas';
+import { runtimeCityLife } from './rhythm';
 import { daysAhead, monthlyWorks, runtimeStreetWorks } from './works';
 
 const source = [{ title: 'Practice' }];
@@ -59,6 +60,31 @@ describe('street works in a city pack', () => {
       repairs: { hours: { from: 7, to: 17 }, share: 0.4 },
     });
     expect(runtimeStreetWorks({ repairs })).not.toHaveProperty('collection');
+  });
+});
+
+describe('road accidents in a city pack', () => {
+  const accidents = { every: [5, 9], source };
+  const parse = (accidents: unknown) => CityLife.safeParse({ source: 'Practice', accidents });
+
+  it('come after a wait of so many minutes, the longest of them not shorter than the shortest', () => {
+    for (const every of [
+      [5, 9],
+      [7, 7],
+      [1, 240],
+    ])
+      expect(parse({ ...accidents, every }).success, String(every)).toBe(true);
+    for (const every of [[9, 5], [0, 9], [5, 241], [5], [5, 7, 9], 5, undefined])
+      expect(parse({ ...accidents, every }).success, String(every)).toBe(false);
+  });
+
+  it('say where they come from, which the page leaves out', () => {
+    for (const none of [[], undefined, 'Practice'])
+      expect(parse({ ...accidents, source: none }).success).toBe(false);
+    // Nor can a pack ask for something the map doesn't know, such as someone who is hurt.
+    expect(parse({ ...accidents, hurt: 1 }).success).toBe(false);
+    expect(runtimeCityLife(parse(accidents).data!).accidents).toEqual({ every: [5, 9] });
+    expect(runtimeCityLife(parse(undefined).data!)).not.toHaveProperty('accidents');
   });
 });
 

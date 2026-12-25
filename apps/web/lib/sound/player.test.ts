@@ -155,6 +155,8 @@ it('runs a loop as fast as it is told, and every other at about its own pace', (
     return playbackRate.setTargetAtTime.mock.calls.map(([rate]) => rate as number);
   };
   for (const rate of rates({}, 'purr')) expect(Math.abs(rate - 1)).toBeLessThanOrEqual(0.041);
+  // A band keeps to its pitch.
+  for (const rate of rates({}, 'bandHymn')) expect(rate).toBe(1);
   const quick = rates({ rate: 1.15 }, 'kite');
   expect(quick.length).toBeGreaterThan(10);
   for (const rate of quick) expect(Math.abs(rate / 1.15 - 1)).toBeLessThanOrEqual(0.041);
@@ -177,6 +179,24 @@ it('changes the parts of a tune where a lap ends', () => {
   expect(third!.start).toHaveBeenCalledWith(16, 0);
   expect(new Set([first!.name, second!.name])).toEqual(new Set(['march/0', 'march/1']));
   expect(third!.name).toBe(first!.name);
+});
+
+it('tells which take of a loop is heard, and only while it is', () => {
+  expect(player.takeOf('bandHymn')).toBeUndefined();
+  listen('bandHymn', 1);
+  expect(`bandHymn/${player.takeOf('bandHymn')}`).toBe(sources[0]!.name);
+  player.setLoops(new Map(), 1000);
+  player.setLoops(new Map(), 9000);
+  expect(player.takeOf('bandHymn')).toBeUndefined();
+});
+
+it('tells the part of a tune that is heard, not the next one that waits for its beat', () => {
+  // The next is put up half a lap before it starts, at 8 s.
+  listen('march', 7);
+  expect(sources).toHaveLength(2);
+  expect(`march/${player.takeOf('march')}`).toBe(sources[0]!.name);
+  context.currentTime = 8.1;
+  expect(`march/${player.takeOf('march')}`).toBe(sources[1]!.name);
 });
 
 it('lets a neighbor finish the song', () => {

@@ -1,19 +1,47 @@
 import { z } from 'zod';
 import { dialogueDelivery, SCENE_PROFILES } from './dialogue-options';
 import { EMOJI_MOODS } from './emoji';
+import { MOUNTAIN_RAIN, type CloudsHere } from './mountain';
 import { LanguageCode, localizedText, Source } from './schemas';
 import { TRAITS } from './traits';
 
-/** `cheer`: a one-line call from people at a running event (`conditions.occasions`) or at a moment
- * of the street works (`conditions.works`). */
+/** `cheer`: a one-line call from people at a running event or season (`conditions.occasions`, `festive`)
+ * or at a moment of the street works (`conditions.works`). */
 export const DialogueKind = z.enum(['greet', 'talk', 'ball', 'look', 'cheer']);
 export const DialogueOccasion = z.enum(['procession', 'parade', 'fluvial', 'mass']);
 export type DialogueOccasion = z.infer<typeof DialogueOccasion>;
+/**
+ * What people call out about in a season, where the events have their `occasions`; `salute` is what an
+ * officer of a parade calls to their own.
+ */
+export const FestiveTopic = z.enum([
+  'carols',
+  'pastoras',
+  'dawn-mass',
+  'noche-buena',
+  'christmas',
+  'new-year',
+  'midnight',
+  'undas',
+  'fiesta',
+  'carnival',
+  'salute',
+  // Whoever sets a candle on the river, and those who paddle in its procession.
+  'river-candle',
+  'paddlers',
+  // Whatever the event, in the rain and in a storm.
+  'rain',
+  'gale',
+]);
+export type FestiveTopic = z.infer<typeof FestiveTopic>;
 /** The moments of the street works that somebody says something at. `truck-here`: whoever hurries out
  * with a bag; `bag-taken`: the collector who takes one; `flag-stop` and `flag-go`: the flagger as the
  * sign turns; `nearly-done`: a road crew at its last work; `pouring`: whoever pours concrete;
- * `train-coming` and `train-passing`: the people who came out to wave at a train. */
-export const DialogueWork = z.enum([
+ * `train-coming` and `train-passing`: the people who came out to wave at a train. Where two cars have
+ * bumped (`life.accidents`), `bumped` and `sorry`: their drivers; `unhurt`: whoever of them tells the
+ * police; `call-police` and `police-here`: those who look on; `queued` and `detour`: whoever waits in line behind
+ * it; `towing`: the driver of the tow truck; `road-open`: the police once it is all cleared. */
+const WORKS = [
   'truck-here',
   'bag-taken',
   'flag-stop',
@@ -22,8 +50,23 @@ export const DialogueWork = z.enum([
   'pouring',
   'train-coming',
   'train-passing',
-]);
+] as const;
+const ACCIDENT = [
+  'bumped',
+  'sorry',
+  'unhurt',
+  'call-police',
+  'police-here',
+  'queued',
+  'detour',
+  'towing',
+  'road-open',
+] as const;
+export const DialogueWork = z.enum([...WORKS, ...ACCIDENT]);
 export type DialogueWork = z.infer<typeof DialogueWork>;
+/** Those of them that have to do with an accident, and all others. */
+export type AccidentMoment = (typeof ACCIDENT)[number];
+export type WorksMoment = (typeof WORKS)[number];
 export const DialogueDelivery = z.enum(['exchange', 'utterance']);
 export type DialogueDelivery = z.infer<typeof DialogueDelivery>;
 export const DialogueProfile = z.enum([
@@ -49,6 +92,15 @@ export const DialogueProfile = z.enum([
   'heave',
   'rescue',
   'power',
+  'flood',
+  'drain',
+  'drained',
+  'waves',
+  'parking-full',
+  'parking-guide',
+  'parking-in',
+  'parking-out',
+  'parking-bags',
   'noticed',
   'chat',
   'times',
@@ -56,14 +108,18 @@ export const DialogueProfile = z.enum([
 ]);
 export type DialogueProfile = z.infer<typeof DialogueProfile>;
 /** What somebody is at who says a line of a scene that has several (`conditions.act`). */
-export const DialogueAct = z.enum(['push', 'pull', 'call', 'water', 'hose', 'thanks']);
+export const DialogueAct = z.enum(['push', 'pull', 'call', 'water', 'thanks']);
 export type DialogueAct = z.infer<typeof DialogueAct>;
 /** The scenes whose lines are said by one alone, only when the scene asks for them, and at what. */
 const SOLO_SCENES: Partial<Record<DialogueProfile, readonly DialogueAct[]>> = {
   heave: ['push', 'pull'],
   rescue: ['call', 'thanks'],
-  fire: ['call', 'water', 'hose', 'thanks'],
+  fire: ['call', 'water'],
   power: [],
+  flood: [],
+  drain: [],
+  drained: [],
+  waves: [],
 };
 export const DialogueAnchor = z.enum([
   'monument',
@@ -78,6 +134,13 @@ export const DialogueAnchor = z.enum([
   'river',
 ]);
 export type DialogueAnchor = z.infer<typeof DialogueAnchor>;
+export const DialogueClouds = z.enum([
+  'gathering',
+  'covered',
+  'thinning',
+  'few',
+  'inside',
+]) satisfies z.ZodType<CloudsHere>;
 const minute = z.int().min(0).max(1439);
 export const DialogueConditions = z
   .object({
@@ -88,12 +151,21 @@ export const DialogueConditions = z
         'calm',
         'breeze',
         'gust',
+        // Too little to shelter from, and rain while the sun is out: said on the way.
+        'drizzle',
+        'sun-and-rain',
         'rain',
         'heavy-rain',
+        // Driven sideways, in under the roof.
+        'wind-and-rain',
         'easing',
         'evening-calm',
         'heat',
         'clearing',
+        // It is over, and the streets are still wet.
+        'after-rain',
+        'sunrise',
+        'sunset',
       ])
       .optional(),
     audience: z.enum(['adults', 'adult-child']).optional(),
@@ -105,6 +177,8 @@ export const DialogueConditions = z
       .optional(),
     /** The events a cheer belongs to (event kinds: river, street, parade or Mass). */
     occasions: z.array(DialogueOccasion).min(1).optional(),
+    /** Or what of a season it is about (festive.ts of the renderer). */
+    festive: z.array(FestiveTopic).min(1).optional(),
     act: DialogueAct.optional(),
     /** From this minute of the day until that one, past midnight if need be. */
     hours: z.tuple([minute, minute]).optional(),
@@ -116,6 +190,12 @@ export const DialogueConditions = z
     weekdays: z.array(z.int().min(0).max(6)).min(1).optional(),
     /** Only where participant 0 is like that. */
     trait: z.enum(TRAITS).optional(),
+    /** Only while no street is under water. */
+    dry: z.literal(true).optional(),
+    /** On the slopes of the pack's mountain, while its clouds are like that for whoever is there. */
+    clouds: z.array(DialogueClouds).min(1).optional(),
+    /** Anywhere in the city, while rain on that mountain has come to one of these. */
+    mountainRain: z.array(z.enum(MOUNTAIN_RAIN)).min(1).optional(),
     /** The moment of the street works a cheer belongs to. */
     works: DialogueWork.optional(),
   })
@@ -168,6 +248,8 @@ function peddlerMetadata(
     count === 1 &&
     entry.speakers?.length === 1 &&
     entry.speakers[0] === 0 &&
+    !entry.conditions?.clouds &&
+    !entry.conditions?.mountainRain &&
     (!entry.conditions?.event || ['hover', 'leaving'].includes(entry.conditions.event)) &&
     (!entry.conditions?.weather || ['heat', 'rain', 'clearing'].includes(entry.conditions.weather))
   );
@@ -287,7 +369,10 @@ export function dialogueCatalog(languages?: readonly string[]) {
           });
         if (
           (profile === 'directions' && !exchange.conditions?.anchor) ||
-          (profile === 'weather' && !exchange.conditions?.weather) ||
+          (profile === 'weather' &&
+            !exchange.conditions?.weather &&
+            !exchange.conditions?.clouds &&
+            !exchange.conditions?.mountainRain) ||
           (profile === 'character' && !exchange.conditions?.trait) ||
           (profile === 'times' && !TIMES.some((when) => exchange.conditions?.[when])) ||
           (exchange.conditions?.event === 'arrival' && profile !== 'transit') ||
@@ -318,8 +403,8 @@ export function dialogueCatalog(languages?: readonly string[]) {
             path: ['exchanges', i, 'lines'],
             message: 'invalid speaking turn count',
           });
-        const { occasions, works, ...others } = exchange.conditions ?? {};
-        const moments = Number(occasions !== undefined) + Number(works !== undefined);
+        const { occasions, festive, works, ...others } = exchange.conditions ?? {};
+        const moments = Number(!!(occasions || festive)) + Number(works !== undefined);
         if (
           moments !== Number(exchange.kind === 'cheer') ||
           (exchange.kind === 'cheer' &&
@@ -328,7 +413,8 @@ export function dialogueCatalog(languages?: readonly string[]) {
           ctx.addIssue({
             code: 'custom',
             path: ['exchanges', i, 'conditions'],
-            message: 'cheers take either occasions or works and nothing else, and only cheers do',
+            message:
+              'cheers take either occasions and festive topics or works and nothing else, and only cheers do',
           });
         if ((exchange.kind === 'greet') !== (exchange.period !== undefined))
           ctx.addIssue({
@@ -376,13 +462,16 @@ export const DialogueChoice = z
   .refine((entry) => peddlerMetadata(entry, entry.turns), 'invalid peddler metadata');
 export type DialogueChoice = z.infer<typeof DialogueChoice>;
 
-/** What the page hands to the renderer. The words come later, in `Voices`; sources stay behind. */
+/**
+ * What the page itself knows of the catalog. What can be said when comes in a file of its own, as
+ * `DialogueScenes`, and the words later, in `Voices`; sources stay behind.
+ */
 export const RuntimeDialogueCatalog = z
   .object({
     native: language,
     periods: GreetingPeriods.optional(),
     translations: z.array(language).max(6),
-    choices: z.array(DialogueChoice).min(1).max(MAX_EXCHANGES),
   })
   .strict();
 export type RuntimeDialogueCatalog = z.infer<typeof RuntimeDialogueCatalog>;
+export const DialogueScenes = z.array(DialogueChoice).min(1).max(MAX_EXCHANGES);

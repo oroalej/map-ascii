@@ -9,18 +9,13 @@ export const STORM_LINES: readonly DialogueChoice[] = (
     ['rescue', 'call'],
     ['rescue', 'thanks'],
     ['power'],
+    ['flood'],
+    ['drain'],
+    ['waves'],
   ] as const satisfies readonly (readonly [DialogueProfile, DialogueAct?])[]
 ).map(([profile, act]) => ({
   ...{ id: act ?? profile, kind: 'talk', profile, delivery: 'utterance', speakers: [0], turns: 1 },
   ...(act && { conditions: { act } }),
-}));
-
-/** The lines at a house fire: `fire-` and what whoever says it is at. */
-export const FIRE_LINES: readonly DialogueChoice[] = (
-  ['call', 'water', 'hose', 'thanks'] as const satisfies readonly DialogueAct[]
-).map((act) => ({
-  ...{ id: `fire-${act}`, kind: 'talk', profile: 'fire', delivery: 'utterance' },
-  ...{ speakers: [0], turns: 1, conditions: { act } },
 }));
 
 /** One that has come up over somebody: when, s, who that is, and the line or the mood it shows. */

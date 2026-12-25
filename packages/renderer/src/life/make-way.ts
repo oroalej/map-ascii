@@ -312,7 +312,11 @@ export class MakeWay {
     if (life.scenes.services.has(siren) || life.narrows?.ahead(siren)) return;
     // Until it is back in its lane it looks where it goes.
     if (at > home - MAKE_WAY.tight) this.over.delete(siren);
-    if (!near.some((o) => o.same && o.at > 0) && !this.over.has(siren)) return;
+    const first = near.find((o) => o.same && o.at > 0);
+    if (!first && !this.over.has(siren)) return;
+    // In a narrow street it stays behind whoever drives, and only gets past those who stand.
+    if (first && first.v >= MAKE_WAY.still && !this.over.has(siren) && life.staysInLine(siren))
+      return;
     const { length, width } = VEHICLES[siren.vehicle!],
       half = length / 2,
       clear = width / 2 + MAKE_WAY.side,

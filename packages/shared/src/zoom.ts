@@ -23,7 +23,7 @@ export const UTILITY_ZOOM: ZoomBand = { min: 18.5 };
 /** From where each shows; installation light pools start at 18, and flags once a street has room for them. */
 export const SEASON_ZOOM = {
   lanterns: { min: 17 },
-  bunting: { min: 19 },
+  bunting: { min: 17 },
   installations: { min: 18 },
   installationLights: { min: 18 },
 } as const satisfies Record<string, ZoomBand>;

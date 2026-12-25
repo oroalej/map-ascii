@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { SIZES } from '../characters';
 import { VEHICLES } from '../life/vehicles';
 import { letter } from '../shaders/drawings';
-import { asides, BESIDE, type Beside } from './beside';
+import { asides, BESIDE, stepOut, type Beside } from './beside';
 import { hide } from './glide';
 import { ARTS, artStamp, craftStamp, facingsOf, lamped, Role, type Stamp } from './stamps';
 
@@ -139,4 +139,31 @@ it('has whoever goes by what is parked make all the room', () => {
   expect(by).toBeGreaterThan(0);
   const both = asides([car(0, false), car(1.9, false)], box);
   expect(both[3]! - both[1]!).toBeCloseTo(by!);
+});
+
+it('draws someone on foot beside a vehicle, and not under it', () => {
+  // m to a character, from close by and from where a car is only a few of them long.
+  for (const wide of [0.6, 1, 1.4])
+    for (const way of [0, 1, 2, 3, 4, 6]) {
+      const degrees = (way / 16) * 360,
+        car = placed(stampOf('jeepney', way, wide), 'jeepney', degrees, 0, 0, wide, true);
+      const person = (along: number, out: number) =>
+        placed(artStamp([['@', 'p']]), 'car', degrees, along, out, wide);
+      const under = ({ stamp, x, y }: Pick<Beside, 'stamp' | 'x' | 'y'>) => {
+        const { cols, rows, cells } = car.stamp;
+        const col = Math.floor((x - car.x) / box[0] + stamp.cols / 2),
+          row = Math.floor((y - car.y) / box[1] + stamp.rows / 2);
+        const within = col >= 0 && row >= 0 && col < cols && row < rows;
+        return within && cells[(row * cols + col) * 2 + 1]! > Role.clear;
+      };
+      for (const side of [1, -1])
+        for (const along of [-2.5, -1, 0.4, 2]) {
+          const one = person(along, side * (VEHICLES.jeepney.width / 2 + 0.4));
+          const [x, y] = stepOut(one, [car], box);
+          expect(under({ ...one, x: one.x + x, y: one.y + y }), `${wide} ${way} ${side} ${along}`).toBe(false); // prettier-ignore
+          expect(Math.hypot(x / box[0], y / box[1])).toBeLessThan(2);
+        }
+      // Whoever is farther off stays where they are.
+      expect(stepOut(person(0, 6), [car], box)).toEqual([0, 0]);
+    }
 });

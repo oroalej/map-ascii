@@ -54,7 +54,7 @@ export const fade = (near: number) => near ** 2;
 type RenderClass = keyof Surroundings['cover'];
 
 /** The share of the ground within earshot these classes cover, and on which side, -1 to 1. */
-export function spread({ nearby }: Surroundings, classes: readonly RenderClass[]) {
+export function spread({ nearby }: Pick<Surroundings, 'nearby'>, classes: readonly RenderClass[]) {
   let share = 0;
   let pan = 0;
   for (const cls of classes) {

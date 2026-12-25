@@ -30,7 +30,7 @@ const gl = {
 const programs = { emptyVao: 'empty' } as unknown as Programs;
 const targets = { sub: {}, subBase: {} } as unknown as CellTargets;
 const FIRE: FireLight = { at: [123, 13], reach: 20, strength: 0.8 };
-const frame = (fire?: FireLight, u_daylight = 0, focused = false) =>
+const frame = (fire?: FireLight, u_lampDay = 0, focused = false) =>
   ({
     metersPerPx: 0.25,
     box: [7, 12],
@@ -41,7 +41,7 @@ const frame = (fire?: FireLight, u_daylight = 0, focused = false) =>
     grid: { shiftX: 3, shiftY: 5 },
     placement: { toCell: () => [10, 20] },
     theme: { uniforms: { accent: [1, 1, 1] } },
-    lighting: { u_lampShow: 1, u_daylight },
+    lighting: { u_lampShow: 1, u_lampDay },
     focused,
     fire,
   }) as unknown as DrawingFrame;

@@ -83,9 +83,9 @@ describe('a fire, from the cry for help until everybody is home', () => {
     [X + 14 * i, Y, WIDE, DEEP] as const,
     [X + 1 + 14 * i, Y + 19, 9, 9] as const,
   ]);
-  const dialogue = (['call', 'water', 'hose', 'thanks'] as const).map((act): DialogueChoice => ({
-    ...{ id: act, kind: 'talk', profile: 'fire', conditions: { act }, delivery: 'utterance' },
-    ...{ speakers: [0], turns: 1 },
+  const dialogue = (['call', 'water', 'thanks'] as const).map((act): DialogueChoice => ({
+    ...{ id: act, kind: 'talk', profile: act === 'thanks' ? 'rescue' : 'fire' },
+    ...{ conditions: { act }, delivery: 'utterance', speakers: [0], turns: 1 },
   }));
 
   type Seen = { id: number; at: P; crew: boolean; work?: string; hose?: Hose };
@@ -259,7 +259,7 @@ describe('a fire, from the cry for help until everybody is home', () => {
   });
 
   it('is told of in their own words', () => {
-    expect([...said].sort()).toEqual(['call', 'hose', 'thanks', 'water']);
+    expect([...said].sort()).toEqual(['call', 'thanks', 'water']);
   });
 });
 

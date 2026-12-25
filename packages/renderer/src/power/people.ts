@@ -4,26 +4,17 @@
  * knows nothing of it, so whoever it sent stay where they are in the list, and the neighbors follow.
  */
 import { localMetricProjection, type EmojiMood } from '@atlas/shared';
-import { areasOf } from '../life/areas';
 import { PEOPLE } from '../life/config';
-import { homely } from '../life/errands';
 import { drawSeedOf, sample } from '../life/exhaust';
 import { placeSeed } from '../life/lights';
-import { boundsOf } from '../life/occupancy';
 import { SHIRT_PAINTS, walkFlap, type PersonLook } from '../life/people';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { Feel } from '../life/tap';
-import {
-  EXTENT,
-  insidePolygon,
-  lngLatToTile,
-  metersPerUnit,
-  signedArea,
-  type TilePoint,
-} from '../raster/tile-space';
+import { insidePolygon, signedArea, type TilePoint } from '../raster/tile-space';
 import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
 import { AREA } from './area';
+import { homesRound } from './homes';
 import { DUSK } from './lamps';
 import { orderAt, outAt, OUTAGE, type Outage } from './outage';
 
@@ -171,27 +162,9 @@ export function neighborsOf(
   tiles: readonly Pick<LifeTile, 'tile' | 'life'>[],
   minutes: number,
 ): Neighbor[] {
-  const { to, from } = localMetricProjection(lamp);
-  // All of it in meters east and south of the lamp.
-  const lngLat = ({ x, y }: TilePoint) => from([x, -y]);
-  const solid: { outline: TilePoint[][]; bounds: readonly number[] }[] = [];
-  const homes: TilePoint[][] = [];
-  for (const { tile, life } of tiles) {
-    const meters = metersPerUnit(tile),
-      reach = ((fault ? AREA.reach : DOORS.reach) + DOORS.outside) / meters,
-      { x, y } = lngLatToTile(tile, ...lamp);
-    const beyond = ([west, north, east, south]: readonly number[]) =>
-      west! > x + reach || north! > y + reach || east! < x - reach || south! < y - reach;
-    if (beyond([0, 0, EXTENT, EXTENT])) continue;
-    for (const { kind, rings, water, seating } of areasOf(life) ?? []) {
-      if (kind !== 'blocked' || !rings[0]?.length || beyond(boundsOf(rings[0]))) continue;
-      const outline = rings.map((ring) =>
-        ring.map((p) => ({ x: (p.x - x) * meters, y: (p.y - y) * meters })),
-      );
-      solid.push({ outline, bounds: boundsOf(outline[0]!) });
-      if (!water && !seating && homely(outline[0]!, 1)) homes.push(outline[0]!);
-    }
-  }
+  const { to } = localMetricProjection(lamp);
+  const reach = (fault ? AREA.reach : DOORS.reach) + DOORS.outside;
+  const { solid, homes, lngLat } = homesRound(lamp, tiles, reach);
   const [east, north] = fault ? to(fault.at) : [0, 0];
   const live = fault ? [[0, 0] as const, ...(fault.wire?.way ?? [])] : [];
   const clear = (spot: TilePoint) =>
@@ -199,10 +172,10 @@ export function neighborsOf(
     live.every(([x, y]) => Math.hypot(spot.x - east - x, spot.y + north - y) > DOORS.off) &&
     !solid.some(
       ({ outline, bounds: [west, north, east, south] }) =>
-        spot.x >= west! &&
-        spot.x <= east! &&
-        spot.y >= north! &&
-        spot.y <= south! &&
+        spot.x >= west &&
+        spot.x <= east &&
+        spot.y >= north &&
+        spot.y <= south &&
         insidePolygon(outline, spot),
     );
   const doors: Door[] = [];

@@ -331,15 +331,23 @@ describe('speech visibility', () => {
     expect(lifeVisibleOnSurface(person, 128, classId('paving'), classId('paving'), 0)).toBe(false);
   });
   it('does not query rejected, label-covered or offscreen actors, or exceed the shared queue', () => {
-    for (const block of ['owner', 'label', 'edge', 'queue']) {
+    for (const block of ['owner', 'label', 'roof', 'edge', 'queue']) {
       const f = fixture();
       if (block === 'owner') f.frame.owners.fill(0);
       if (block === 'label') f.frame.labelsCover = () => true;
+      if (block === 'roof') f.frame.hidden = () => true;
       if (block === 'edge') f.frame.size = { width: 50, height: 50 };
       if (block === 'queue') f.readback.size = 4;
       f.controller.update(f.frame, 0);
       expect(f.readback.request).not.toHaveBeenCalled();
     }
+  });
+  it('lets those speak under a name who go over it, as they are part of what happens there', () => {
+    const f = fixture();
+    f.frame.labelsCover = () => true;
+    f.frame.agents[0]!.stays = true;
+    f.controller.update(f.frame, 0);
+    expect(f.readback.request).toHaveBeenCalled();
   });
   it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])('reserves two queue slots with %s reads pending', (size) => {
     const f = fixture();

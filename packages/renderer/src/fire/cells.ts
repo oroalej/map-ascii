@@ -49,11 +49,15 @@ export class Cells {
     const [cols, rows] = this.off;
     return this.marks.get((row + rows + 4096) * 8192 + col + cols + 4096);
   }
-  /** The same characters for another house, counted from its middle, so many m east and south. */
-  beside([east, south]: Meters): Cells {
+  /**
+   * The same characters for one of the houses, counted from its middle, so many m east and south, and
+   * covering less ground each where it is seen so many times larger.
+   */
+  beside([east, south]: Meters, larger = 1): Cells {
     const off = [Math.round(east / this.wide), Math.round(south / this.tall)] as const;
     const sees = (col: number, row: number) => this.sees(col + off[0], row + off[1]);
-    return Object.assign(new Cells(this.wide, this.tall, sees), { marks: this.marks, off });
+    const [wide, tall] = [this.wide / larger, this.tall / larger];
+    return Object.assign(new Cells(wide, tall, sees), { marks: this.marks, off });
   }
   get size() {
     return this.marks.size;

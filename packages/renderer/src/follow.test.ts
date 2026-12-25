@@ -97,6 +97,15 @@ describe('Ride', () => {
     expect(ride.find([])).toBeUndefined();
   });
 
+  it('goes by what a vehicle is, not by what it was up to when it was clicked', () => {
+    const label = (over: Partial<VisibleAgent>) => new Ride(jeepney(0, over), 1, camera, 21).label;
+    expect(label({ vehicle: 'car', fieldLabel: 'Car backing out (simulated)' })).toBe(
+      'Car (simulated)',
+    );
+    const fieldLabel = 'Parking attendant (simulated)';
+    expect(label({ kind: 'person', vehicle: undefined, fieldLabel })).toBe(fieldLabel);
+  });
+
   it('waits a little for someone who is missing, and not at all for another world', () => {
     const ride = new Ride(jeepney(0), 1, camera, 21);
     expect(ride.see([], 1, FOLLOW.missingS - 0.1)).toBe(true);

@@ -2,7 +2,7 @@
  * What the map does where the visitor clicks it (SPEC.md §4 "Taps"): short things of their own, drawn
  * in single characters over the picture (drawings/agents.ts), which nothing simulates.
  */
-import type { EmojiMood } from '@atlas/shared';
+import type { DialogueProfile, EmojiMood, EmojiSubject } from '@atlas/shared';
 import type { Art } from '../drawings/stamps';
 import type { FeatureInfo } from '../raster/geometry';
 import type { Dryness } from '../life/patches';
@@ -52,10 +52,27 @@ export type Touch = {
   shake?: (age: number) => number;
   /** That tree's crown, whose shadow swings with it: its middle, how far it reaches and how high it is, m. */
   crown?: { at: readonly [number, number]; radius: number; high: number; palm?: boolean };
+  /** What it counts as high, on a building or a tree (`raisedOf`): it is seen where that leans to (tilt.ts). */
+  high?: number;
   /** A new one takes the place of the one with the same key. */
   key?: string;
-  /** An emoji bubble over `at`, between two ages, so many characters up; a `sign` shows from farther out. */
-  bubble?: { mood: EmojiMood; from: number; to: number; up?: number; sign?: true };
+  /**
+   * An emoji bubble over `at`, between two ages, so many characters up: somebody's, unless it says
+   * whose, and only close up. A `sign` shows from farther out, one with `afar` from anywhere, and a
+   * `wordless` one where the words for such a mood make no sense. Those of one that `says` something
+   * are a line of that scene.
+   */
+  bubble?: {
+    mood: EmojiMood;
+    from: number;
+    to: number;
+    up?: number;
+    subject?: EmojiSubject;
+    sign?: true;
+    afar?: boolean;
+    wordless?: true;
+    says?: DialogueProfile;
+  };
   /**
    * It goes over the ground by itself, all in one piece: it slides between the ground's characters as
    * whoever moves does (drawings/glide.ts), instead of from one to the next. `apart`: each of its
@@ -64,6 +81,8 @@ export type Touch = {
   glides?: boolean | 'apart';
   /** It lies under whoever moves, boats too, where the rest of its layer goes over them. */
   under?: boolean;
+  /** One that glides among others like it, over and under them: each stays whole where two of them meet. */
+  mingles?: boolean;
 };
 export type LiveTouch = Touch & { id: number; age: number };
 
@@ -84,8 +103,14 @@ export type TouchScene = {
   rings: (feature: FeatureInfo) => boolean;
   /** The tree there, by what the map drew it from (species.ts). */
   tree?: TreeThere | undefined;
+  /** How much of the dirt roads' dust lies there now, 0-1 of a tree right beside one (life/dust.ts). */
+  dust?: number;
+  /** How much the trees there still drip from the rain, 0-1 (life/drips.ts). */
+  drips?: number;
   /** Whether a brownout has taken the power there (power/outage.ts). */
   dark: boolean;
+  /** How muddy the river is there, 0-1 (silt/). */
+  mud: number;
   /** How many times the same thing was clicked just before this. */
   again: number;
   /** New for each click, 0-1, another one for each `tag`. */
@@ -94,7 +119,14 @@ export type TouchScene = {
 
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
-  | { kind: 'crown' | 'water' | 'flood' | 'bed' | 'grass' }
+  | { kind: 'flood' | 'bed' | 'grass' }
+  /** `muddy`: a river brown with the mountain's soil. */
+  | { kind: 'water'; muddy?: boolean }
+  /**
+   * A shaken tree, and how full its crown is, with `leaves` or flowers, 0-1. `drips`: how much water
+   * still sat in it after the rain, 0-1.
+   */
+  | { kind: 'crown'; leaves: number; drips?: number }
   /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
   | { kind: 'gust'; trees: number; blades: number; again: number }
   /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */

@@ -1,4 +1,10 @@
-import { searchOptions, type SearchEntry, type SearchType } from '@atlas/shared';
+import {
+  searchOptions,
+  type GeographicSearchEntry,
+  type MountainConfig,
+  type SearchEntry,
+  type SearchType,
+} from '@atlas/shared';
 import type MiniSearch from 'minisearch';
 import type { AsPlainObject } from 'minisearch';
 import { isSearchIndexFile } from './guards';
@@ -37,6 +43,30 @@ export function loadSearch(city: string): Promise<CitySearch> {
     loaded.set(city, promise);
   }
   return promise;
+}
+
+/** The pack's mountain (`climate.mountain`) as a result. It is no feature of the map, nor in an index. */
+export function mountainEntry({
+  name,
+  altNames = [],
+  view,
+}: MountainConfig): GeographicSearchEntry {
+  const { en = '', ...others } = name;
+  return {
+    id: 'mountain/clouds',
+    name: en,
+    altNames: [...Object.values(others), ...altNames],
+    type: 'landmark',
+    lat: view.lat,
+    lng: view.lng,
+    zoomHint: view.zoom,
+  };
+}
+
+/** The loaded index with a place of the pack's own in it. The index is shared, so it goes in once. */
+export function withEntry({ entries, index }: CitySearch, entry: SearchEntry): CitySearch {
+  if (!index.has(entry.id)) index.add(entry);
+  return { entries: new Map(entries).set(entry.id, entry), index };
 }
 
 /** Result groups, in the order the results list shows them (SPEC.md §5: grouped by type). */

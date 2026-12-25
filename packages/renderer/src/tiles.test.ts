@@ -208,6 +208,7 @@ it.each([false, true])(
         !folklore,
         folklore,
         !folklore,
+        !folklore,
       );
       expect(post).toHaveBeenCalledWith({
         type: 'init',
@@ -217,7 +218,7 @@ it.each([false, true])(
         ...(folklore && { folklore }),
         ...(!folklore && { harvest: true }),
         ...(folklore && { roosters: true }),
-        ...(!folklore && { lawns: true }),
+        ...(!folklore && { lawns: true, parking: true }),
       });
       source.setFireworksActive(true);
       expect(post).toHaveBeenLastCalledWith({ type: 'fireworks', active: true });
@@ -236,6 +237,8 @@ it.each([false, true])(
       });
       source.setRivers();
       expect(post).toHaveBeenLastCalledWith({ type: 'rivers' });
+      source.setBamboo(0.4);
+      expect(post).toHaveBeenLastCalledWith({ type: 'bamboo', share: 0.4 });
       const sites = new Float64Array([1, 100, 200]);
       workers[0]!.onmessage!({
         data: {

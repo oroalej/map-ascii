@@ -20,7 +20,7 @@ const street: WideStreets = {
 };
 const [lng, lat] = tileToLngLat(tile, { x: 200 / scale, y: 300 / scale });
 const scene = (time: number, over: Partial<SightScene> = {}): SightScene => ({
-  ...{ now: 1000 * time, time, dt: 0.2, night: 0, lively: true, storm: true, level: 1 },
+  ...{ now: 1000 * time, time, dt: 0.2, night: 0, lively: true, storm: true, rain: 1, level: 1 },
   camera: { lng, lat, zoom: 19.5 },
   bounds: [lng - 0.0008, lat - 0.0004, lng + 0.0008, lat + 0.0004],
   depth: () => 0.4,

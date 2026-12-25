@@ -13,8 +13,10 @@ import {
   PEDDLER_SERVINGS,
   type AtlasClass,
 } from '@atlas/shared';
+import { FESTIVE } from './festive/rows';
+import type { FestiveSeen } from './festive/types';
 import type { LegendFocus, LifeFocus } from './focus';
-import type { InView, Seen } from './in-view';
+import type { AtCrash, InView, Seen } from './in-view';
 import {
   classDepths,
   classId,
@@ -32,6 +34,7 @@ import {
   inked,
   isFar,
   LINES,
+  MUDDY,
   RAMPS,
   FITS,
   SERVED,
@@ -45,17 +48,21 @@ import type { SeasonState } from './index';
 import type { Known } from './life/simulate';
 import { fireworkShellCount } from './fireworks-layout';
 import { Paint } from './life/vehicles';
+import { TARP_SIDES } from './life/tarps';
 import { driesHow } from './life/year';
 import { CLASS_LABELS, themes, type ClassStyle, type Theme, type ThemeName } from './theme';
 
 export type LegendEntryId =
   | 'info:emoji'
   | 'info:folklore'
-  | `info:${Known}`
+  | 'info:drifts'
+  | 'info:treads'
+  | 'info:dirt-roads'
+  | `info:${Known | AtCrash | FestiveSeen}`
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'flood' | 'mud' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -81,13 +88,16 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:fish' ||
     entry.id === 'info:frogs' ||
     WILD.some(([what]) => entry.id === `info:${what}`) ||
+    FESTIVE.some(([what]) => entry.id === `info:${what}`) ||
     entry.id === 'info:puddles' ||
     entry.id === 'info:flood' ||
     entry.id === 'info:mud' ||
+    entry.id === 'info:runoff' ||
     entry.id === 'info:fireflies' ||
     entry.id === 'info:servings' ||
     entry.id === 'info:mist' ||
     entry.id === 'info:clouds' ||
+    entry.id === 'info:mountain-clouds' ||
     entry.id === 'info:season-visitors' ||
     entry.id === 'info:season-congregations' ||
     entry.id === 'info:season-stalls' ||
@@ -198,19 +208,28 @@ const vendorsEntry = (theme: Theme, far: boolean): LegendEntry => ({
   color: css(Stuff.thing, theme.vehiclePaints[Paint.orange]!),
 });
 
+/** The yellow on a speed hump (shaders/drawings/streets.ts). */
+const HUMP_PAINT = 0xffc729;
 /** A streetlight's light (shaders/glyph.ts `LAMP`): a pool on the street, brightest in its middle. */
 const LAMP = 0xffc773;
 const POOL = ':(*):';
 /** A frog's green (wildlife/frog-look.ts). */
 const FROG = 0x8fdc4c;
-/** The rest of what lives by the water (wildlife/) or is out in the fields (fields/): its name, what it is drawn with, and its color. */
-const WILD: readonly (readonly [Known, string, string, number])[] = [
+/**
+ * The rest of what lives by the water (wildlife/) or is out in the fields (fields/), and what comes with
+ * an accident (life/crash.ts): its name, what it is drawn with, and its color.
+ */
+const WILD: readonly (readonly [Known | AtCrash | 'termites', string, string, number])[] = [
   ['bathers', 'Bathing carabaos (simulated)', '(##)~', 0x9a8f86],
   ['net-fishing', 'Net fishing (simulated)', '.:*:.', 0xdfe8ee],
   ['lamp-fishing', 'Lamp fishing (simulated)', '=(*)=', 0xffd58a],
   ['hyacinths', 'Water hyacinths (simulated)', '&%*&', 0x6fbf4a],
   ['scarecrows', 'Scarecrows (simulated)', '-/#\\-', 0xd8a860],
   ['straw-fires', 'Straw fires (simulated)', '~+*^~', 0xff8c3a],
+  ['termites', 'Winged termites (simulated)', "v'^`x", 0xffdc9a],
+  ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],
+  ['officer', 'Police officers (simulated)', '#@)', 0x3f68d0],
+  ['towtruck', 'Tow truck (simulated)', '[==]*=)', 0xf2f4f7],
 ];
 /** What else grows on the farmland (fields/shader.ts), the same way. */
 const CROPS = [
@@ -219,6 +238,15 @@ const CROPS = [
 ] as const;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
+/** A wheel's track in a dirt road (shaders/drawings/dirt.ts). */
+const DIRT_ROAD = '#e0a05c';
+/** What muddy tires leave on the pavement, half dry (shaders/drawings/mud.ts). */
+const TREADS = '#c28f59';
+/** Dry leaves on the ground (shaders/drawings/drifts.ts). */
+const DRY_LEAVES = 0xd98c3c;
+/** Rainwater that runs down it: silt, and the pale front of a wave (runoff/shader.ts `LOOK`). */
+const SILT = '#d1a165';
+const FRONT = '#ebe6d5';
 /** The muddy water of a flood there, where it is not deep. */
 const FLOOD = '#cca878';
 /** The mud that it leaves, before that has dried. */
@@ -233,6 +261,8 @@ const FIREFLIES = '#e2f56a';
 const MIST = '#99a6b5';
 /** A roof and a street in a cloud's shadow (shaders/drawings/clouds.ts `SHADED`). */
 const CLOUDED = '#69748f';
+/** The clouds on a mountain, between their light and their shade by day (mountain/light.ts). */
+const BILLOWS = '#ccd4e6';
 /** The roads streetlights line. */
 const litRoads: readonly RenderClass[] = ['road_major', 'road_mid'];
 
@@ -391,11 +421,36 @@ export function legendEntries(
       });
   }
   const entries = [...byId.values()];
+  // They are streets of any class, or farm tracks, and come after the streets.
+  if (inView && has('dirt-roads'))
+    entries.splice(entries.map(({ id }) => id.startsWith('class:road_')).lastIndexOf(true) + 1, 0, {
+      id: 'info:dirt-roads',
+      classes: [],
+      label: 'Dirt roads',
+      glyphs: '":|.|:"',
+      color: DIRT_ROAD,
+    });
+  if (inView && has('treads'))
+    entries.push({
+      id: 'info:treads',
+      classes: [],
+      label: 'Muddy tracks (simulated)',
+      glyphs: '=#:=',
+      color: TREADS,
+    });
   // Vendors show from the zoom people do, and come after them.
   if (life && visibleAt('life_person', zoom) && has('vendors')) {
     const people = entries.findIndex((e) => e.id === 'life:people');
     entries.splice(people < 0 ? entries.length : people + 1, 0, vendorsEntry(theme, far));
   }
+  if (life && visibleAt('life_person', zoom) && has('tarps'))
+    entries.push({
+      id: 'info:tarps',
+      classes: [],
+      label: 'Tarps over market stalls (simulated)',
+      glyphs: far ? '###' : '|%#%|',
+      color: thing(TARP_SIDES.blue),
+    });
   if (inView?.blooms?.length)
     entries.push({
       id: 'info:blooms',
@@ -404,6 +459,14 @@ export function legendEntries(
       glyphs: '*%&@',
       color: thing(inView.blooms[0]!.color),
     });
+  if (inView?.sprouts?.length)
+    entries.push({
+      id: 'info:sprouts',
+      classes: [],
+      label: `New leaves: ${inView.sprouts.map(({ name }) => name).join(', ')} (illustrative)`,
+      glyphs: '":%',
+      color: thing(inView.sprouts[0]!.color),
+    });
   if (inView && has('weeds'))
     entries.push({
       id: 'info:weeds',
@@ -411,6 +474,14 @@ export function legendEntries(
       label: 'Dry weeds on open ground (illustrative)',
       glyphs: ground(Stuff.straw),
       color: css(Stuff.straw, theme.styles.grass!.color),
+    });
+  if (inView && has('drifts'))
+    entries.push({
+      id: 'info:drifts',
+      classes: [],
+      label: 'Fallen leaves (illustrative)',
+      glyphs: '%&*;',
+      color: css(Stuff.straw, DRY_LEAVES),
     });
   if (inView && has('plants'))
     entries.push({
@@ -468,6 +539,16 @@ export function legendEntries(
       glyphs: 'o#%',
       color: thing(WORKS.cone),
       colors: [WORKS.cone, WORKS.pit, WORKS.soil].map(thing),
+    });
+  if (life && inView && has('potholes'))
+    simulated({
+      id: 'life:potholes',
+      classes: [],
+      label: 'Potholes (simulated)',
+      // Its broken rim, and the water in it.
+      glyphs: '{~}',
+      color: thing(WORKS.pothole),
+      colors: [WORKS.pothole, MUDDY, WORKS.pothole].map(thing),
     });
   if (life && inView && has('construction'))
     simulated({
@@ -547,7 +628,7 @@ export function legendEntries(
       color: thing(FROG),
     });
   if (life && inView)
-    for (const [what, label, glyphs, hex] of WILD)
+    for (const [what, label, glyphs, hex] of [...WILD, ...FESTIVE])
       if (has(what))
         simulated({ id: `info:${what}`, classes: [], label, glyphs, color: thing(hex) });
   if (life && emoji && zoom >= EMOJI_ZOOM && has('moods'))
@@ -590,6 +671,15 @@ export function legendEntries(
       glyphs: '%:;%',
       color: MUD,
     });
+  if (inView && has('runoff'))
+    simulated({
+      id: 'info:runoff',
+      classes: [],
+      label: 'Rainwater in the streets (simulated)',
+      glyphs: '.-~/~',
+      color: SILT,
+      colors: [SILT, SILT, SILT, FRONT, SILT],
+    });
   if (inView && has('mist'))
     simulated({
       id: 'info:mist',
@@ -605,6 +695,14 @@ export function legendEntries(
       label: 'Cloud shadows (simulated)',
       glyphs: '=#:.',
       color: CLOUDED,
+    });
+  if (inView && has('mountain-clouds'))
+    simulated({
+      id: 'info:mountain-clouds',
+      classes: [],
+      label: 'Mountain clouds (simulated)',
+      glyphs: '(oO@~',
+      color: BILLOWS,
     });
   // What is painted and stands on the streets has no drawing from afar; only the light of a lamp
   // reaches there. A low tier has no more of it than the map's cells make.
@@ -654,6 +752,22 @@ export function legendEntries(
       label: 'Stop lines',
       glyphs: '===',
       color: css(Stuff.road, theme.styles.road_mid!.color),
+    });
+  if (near && inView && roads && has('asphalt'))
+    entries.push({
+      id: 'info:asphalt',
+      classes: [],
+      label: 'Asphalt, black when new, cracked when old (illustrative)',
+      glyphs: '.:/%',
+      color: css(Stuff.road, theme.styles.road_mid!.color),
+    });
+  if (painted && inView && has('humps'))
+    entries.push({
+      id: 'info:humps',
+      classes: [],
+      label: 'Speed humps (illustrative)',
+      glyphs: '>#<',
+      color: css(Stuff.road, HUMP_PAINT),
     });
   if (painted && room('arrows', 'one-way'))
     entries.push({
@@ -764,6 +878,7 @@ export function legendEntries(
     if (entry.id === 'life:kites') life.push('kites');
     if (entry.id === 'life:chickens') life.push('chickens');
     if (entry.id === 'life:works') life.push('works');
+    if (entry.id === 'life:potholes') life.push('potholes');
     if (entry.id === 'life:branches') life.push('branches');
     if (entry.id === 'life:construction') life.push('construction');
     if (entry.id === 'life:firefighters') life.push('firefighters');

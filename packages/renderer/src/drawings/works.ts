@@ -6,7 +6,9 @@ import { WORKS } from '../characters';
 import { sample } from '../life/exhaust';
 import type { Tool, WorksThing } from '../life/street-works';
 import { siteStamp } from './construction';
+import { potholeStamp } from './potholes';
 import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
+import { leftStamp } from './wreck';
 
 /** What a crew wears and carries, and the red and green a flagger holds out. */
 export const CREW = {
@@ -49,8 +51,8 @@ export const WORKS_TALL: Partial<Record<WorksThing['kind'], number>> = {
 };
 /** What stands about on a building site: what each is filled with. */
 const STACKS: Partial<Record<WorksThing['kind'], string>> = { hut: '=', blocks: '#', bars: '=' };
-/** From thin at its edge to thick in its middle; and a patch from old to fresh. */
-const THICK = { soil: '.:%%#', sand: '.::%%', gravel: '.:oo8', patch: '.:=#' } as const;
+/** From thin at its edge to thick in its middle. */
+const THICK = { soil: '.:%%#', sand: '.::%%', gravel: '.:oo8' } as const;
 
 /**
  * One of them, `angle` radians clockwise from facing right, a character covering `wide` by `tall` m:
@@ -64,6 +66,8 @@ export function worksStamp(
 ): Stamp {
   const { kind, length, width, amount = 1 } = thing;
   if (kind === 'lot' || kind === 'building') return siteStamp(thing, angle, [wide, tall]);
+  if (kind === 'skid' || kind === 'shards') return leftStamp(thing, angle, [wide, tall]);
+  if (kind === 'pothole') return potholeStamp(thing, angle, [wide, tall]);
   const small = SMALL[kind];
   if (small) return artStamp(small[size] ?? small.at(-1)!);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -89,14 +93,12 @@ export function worksStamp(
     const dice = sample(col, row, 5);
     const stack = STACKS[kind];
     if (stack) return [(kind === 'bars' ? row + col : row) & 1 ? Role.roof : Role.lit, stack];
-    if (heap || kind === 'patch') {
+    if (heap) {
       const ramp = THICK[kind];
-      const at = heap
-        ? (deep * (0.7 + 0.6 * amount) + dice * 0.25) * ramp.length
-        : amount * (ramp.length - 1);
+      const at = (deep * (0.7 + 0.6 * amount) + dice * 0.25) * ramp.length;
       const glyph = ramp[Math.min(ramp.length - 1, Math.floor(at))]!;
       // The light comes from the upper left.
-      const side = heap ? (col + 0.5) / cols + (row + 0.5) / rows - 1 : 0;
+      const side = (col + 0.5) / cols + (row + 0.5) / rows - 1;
       return [side < -0.2 ? Role.lit : side > 0.3 ? Role.shade : Role.paint, glyph];
     }
     const [left, right, up, down] = [
@@ -221,6 +223,13 @@ export const WORK: Readonly<Record<Tool | 'carry', Work>> = {
       [0, 0.8, 'O', BUCKET.empty],
     ],
   },
+  // A hand at their ear, with the phone in it (drawings/wreck.ts `HELD`).
+  phone: { rate: 0, pose: 3, does: [[0, 0, '']] },
+  // The pen goes over the pad and back.
+  note: { rate: 2, pose: 10, does: ['[]', '[/'].map((end): Step => [0, 0.6, end, 0xfff6da]) },
+  // A broom from one side to the other.
+  sweep: { rate: 1.6, pose: 10, does: [1, 0, -1, 0].map((way): Step => [way, 1.4, 'T', 0xe0b45c]) },
+  hook: { rate: 1.5, pose: 10, does: [0.6, 0.9].map((reach): Step => [0, reach, 'J']) },
 };
 /**
  * A bag on its way into the truck: when they let go of it and for how long it flies, s, from where,

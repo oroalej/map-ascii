@@ -60,12 +60,18 @@ export const files = {
   rawDetailWaterfalls: 'detail-waterfalls.osm.json',
   /** Overture's buildings that OSM lacks (lib/open-buildings-fetch.ts). */
   rawOpenBuildings: 'open-buildings.json',
+  /** Google's yearly pictures of building presence and height (lib/first-seen-rasters.ts). */
+  rawTemporal: 'open-buildings-temporal',
+  /** Meta and WRI's canopy heights (lib/canopy-fetch.ts). */
+  rawCanopy: 'canopy',
   /** The region relation lookup (tags and bounds only). */
   rawRegionRelation: 'region-relation.osm.json',
   /** Region-wide low-detail layers: coastline, major roads, rivers, lakes, places. */
   rawRegion: 'region.osm.json',
   /** Copernicus DEM tiles for the region. */
   rawDem: 'dem',
+  /** Finer ones of the detail area, for a city whose rainwater runs off (10-runoff.ts). */
+  rawStreetDem: 'dem-30',
   boundary: 'boundary.geojson',
   osm: 'osm.geojson',
   regionOsm: 'region-osm.geojson',

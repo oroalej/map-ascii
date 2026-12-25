@@ -13,11 +13,14 @@ import type { StreetTile } from '../power/block';
 import type { Outage } from '../power/outage';
 import type { Readback } from '../readback';
 import type { SoundingPlace } from '../surroundings';
+import type { Tilt } from '../tilt';
 import type { GroundFrame } from '../touch/ground';
 import type { LiveTouch } from '../touch/touches';
 import { type Shed, stepShed } from './carpet';
 
-export type WideStreets = StreetTile & { life: Pick<LifeGeometry, 'widths'> };
+export type WideStreets = StreetTile & {
+  life: Pick<LifeGeometry, 'widths' | 'areas' | 'packedAreas'>;
+};
 /** What the map is like in this frame, for whatever a storm shows there. */
 export type SightScene = {
   /** `performance.now()`, ms; Life's clock, s; and how long the last frame was ago, s. */
@@ -26,11 +29,15 @@ export type SightScene = {
   dt: number;
   camera: { lng: number; lat: number; zoom: number };
   bounds: LngLatBounds;
+  /** How far buildings lean away from the middle, if they do. */
+  tilt?: Tilt | undefined;
   /** 0 by day, 1 in the dark. */
   night: number;
   /** Life goes on, in today's city; and a storm blows. */
   lively: boolean;
   storm: boolean;
+  /** How hard it rains, 0-1. */
+  rain: number;
   /** How high the water stands in the low streets, 0-1, and how deep at a place, m, 0 where it is dry. */
   level: number;
   depth: (lng: number, lat: number) => number;

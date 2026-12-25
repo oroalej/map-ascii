@@ -99,6 +99,19 @@ it('names who puts out a fire, and never calls a truck parked while its lights a
     'Fire truck (simulated)',
   );
 });
+it('names what an accident did, who comes to it and what the tow truck takes away', () => {
+  const wreck = { end: 'nose', since: 3 } as const;
+  const car = { ...person, kind: 'vehicle', vehicle: 'car', wreck, parked: true } as const;
+  expect(describeAgent(car)).toBe('Damaged car (simulated)');
+  const truck = { ...person, kind: 'vehicle', vehicle: 'towtruck' } as const;
+  expect(describeAgent({ ...truck, tow: { bed: 0 } })).toBe('Tow truck (simulated)');
+  const load = { vehicle: 'jeepney', paint: 1, back: 1, right: 0, turn: 0, wreck } as const;
+  expect(describeAgent({ ...truck, tow: { bed: 0, load } })).toBe(
+    'Tow truck with a damaged jeepney (simulated)',
+  );
+  const people = [{ figure: 'adult', kind: 'officer', paint: 0, flap: 0, lateral: 0, back: 0 }] as const; // prettier-ignore
+  expect(describeAgent({ ...person, people: [...people] })).toBe('Police officer (simulated)');
+});
 it('omits airborne props from independent inspection', () => {
   expect(describeAgent({ ...person, prop: 'ball' })).toBeNull();
 });

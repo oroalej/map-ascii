@@ -14,11 +14,12 @@ import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
 import { SUB } from '../glyphs/select';
 import { LIGHTNING } from '../life/lightning';
+import { LampState } from '../life/lights';
 import { moonlitGlsl } from '../life/moon';
 import { patchGlsl } from '../life/patches';
-import { siltGlsl } from '../life/river-look';
+import { muddyGlsl, siltGlsl } from '../life/river-look';
+import { dropsGlsl, SHEET, type Drops } from '../life/drops';
 import { skyNoiseGlsl } from '../life/sky';
-import { RAIN } from '../life/wind';
 import { strawGlsl, TURN } from '../life/year';
 import { float } from './float';
 import { cellHashGlsl } from './hash';
@@ -71,10 +72,29 @@ const BEAM = {
   },
 } as const;
 
+/** Rain in the light of a lamp by night, where it sparkles. */
+const GLINT = {
+  /** How much a streetlight's pool and a headlight's beam count, and from how much on it does. */
+  pool: 1.1,
+  beam: 1.4,
+  from: 0.4,
+  color: [0.94, 0.98, 1],
+  /** One in four drops in it is one of these. */
+  sparks: ['*', '+', "'"],
+  among: 12,
+} as const;
+
 /** What each character is in the light. */
 const HEAVIER = LETTERS.map((letter) =>
   LETTERS.indexOf((BEAM.heavier as Partial<Record<string, string>>)[letter] ?? letter),
 );
+
+/** What `dropsGlsl` asks for of the drops themselves; the rest is where they fall. */
+export const dropUniforms = ({ turn, step, splash, long, along, far, stroke, lands }: Drops) => ({
+  u_drop: [turn, step, splash, long],
+  u_dropWay: [...along, far],
+  u_dropGlyphs: [LETTERS.indexOf(stroke), LETTERS.indexOf(lands)],
+});
 
 const ints = (list: readonly number[]) => `int[${list.length}](${list.join(', ')})`;
 
@@ -105,8 +125,7 @@ uniform vec2 u_meterStep;
 uniform float u_weeds;         // 0-1: how late the weeds on open ground may dry and be straw by now
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 out vec4 o_pick;               // color, and which character
-${cellHashGlsl}${moonlitGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${siltGlsl}
-// Streets and lanes run into each other without a line between them.
+${cellHashGlsl}${moonlitGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${siltGlsl}${muddyGlsl}// Streets and lanes run into each other without a line between them.
 int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
 vec4 cellAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
@@ -244,7 +263,11 @@ void main() {
   vec3 hue = color / max(peak, 0.001);
   hue = clamp(mix(vec3(dot(hue, vec3(0.33))), hue, tone.z), 0.0, 1.0);
   vec4 tint = u_tint[stuff];
-  if (stuff == ${Stuff.water} && cellAt(mid).g > 0.5 && silty(site, u_riverTone.a)) tint = vec4(u_riverTone.rgb, 0.85);
+  if (stuff == ${Stuff.water} && cellAt(mid).g > 0.5) {
+    vec2 mud = mudHere();
+    if (mud.r > 0.0) tint = vec4(mudInk(mud), 0.95);
+    else if (silty(site, u_riverTone.a)) tint = vec4(u_riverTone.rgb, 0.85);
+  }
   hue = mix(hue, tint.rgb, tint.a);
   // Only a firework's sparks leave the scene see-through, the less the more they have burnt out.
   if (u_focus) {
@@ -264,8 +287,7 @@ void main() {
 `;
 
 /**
- * What lies over the map's characters: the names, rain, the flashlight's light, and a storm's
- * lightning. The print of the map and that of whoever glides over it (shaders/drawings/glide.ts) share
+ * What lies over the map's characters: the names, the flashlight's light, and a storm's lightning. The print of the map and that of whoever glides over it (shaders/drawings/glide.ts) share
  * it.
  */
 export const overGlsl = /* glsl */ `
@@ -276,10 +298,7 @@ uniform sampler2D u_labels;
 uniform int u_labelColumns;
 uniform float u_dpr;
 uniform float u_time;
-uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
-uniform float u_rainSlant;
-uniform int u_rainGlyph;
-uniform vec3 u_rainColor;
+uniform ivec2 u_base;
 uniform vec4 u_light;          // the flashlight (touch/flashlight.ts): its middle, how far it reaches, canvas px, and how strongly
 uniform vec3 u_lightDay;       // what takes the night off a color
 uniform float u_flash;         // 0-1: how bright lightning is (life/lightning.ts glowOf)
@@ -302,15 +321,6 @@ float rimAt(vec2 on, float ink) {
     rim = max(rim, labelInk(on + ${float(LABEL_BOX.rim)} * u_dpr * vec2(cos(angle), sin(angle))).x);
   }
   return rim;
-}
-// Whether a drop of rain is in this character of the ground. It falls down the screen in front of
-// everything but those who glide, drifting with the wind.
-bool dropAt(ivec2 site) {
-  if (u_rain <= 0.0) return false;
-  int row = site.y % ${RAIN.wrap};
-  uint column = cellHash(ivec2(site.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5)), 7919));
-  float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
-  return float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)};
 }
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
 // How much of the flashlight falls on a character of the ground, and on whoever is over it: in steps,
@@ -362,9 +372,23 @@ uniform vec2 u_offset;
 uniform vec3 u_paper;
 uniform int u_columns;
 uniform vec3 u_labelColor;
-uniform ivec2 u_base;
+uniform vec3 u_rainColor;
+uniform float u_dark;          // 0-1: how much of the night it is
+uniform vec2 u_shines;         // 0-1: how dark it is for lamps to show the rain, and how far the streetlights are on
+uniform sampler2D u_lights;    // the cells' lights (life/lights.ts), and their grid
+uniform vec2 u_shift;
+uniform vec2 u_cell;
+uniform sampler2D u_beams;     // how strongly headlights light each character (shaders/drawings/headlights.ts)
+uniform float u_beamed;        // 1 while there are any
 out vec4 o_color;
-${overGlsl}
+${overGlsl}${skyNoiseGlsl}${dropsGlsl}
+// How much lamps and headlights shine on what falls through this character, 0-1.
+float shineAt(ivec2 slot) {
+  vec2 cells = ((vec2(slot) + 0.5) * u_box - u_offset + u_shift) / u_cell;
+  int lamp = int(texelFetch(u_lights, ivec2(cells), 0).g * 255.0 + 0.5) & 7;
+  float pool = lamp == ${LampState.dead} ? 0.0 : textureLod(u_lights, cells / vec2(textureSize(u_lights, 0)), 0.0).r;
+  return min(max(${float(GLINT.pool)} * pool * u_shines.y, ${float(GLINT.beam)} * texelFetch(u_beams, slot, 0).r * u_beamed), 1.0);
+}
 // The pick's color at one of its strokes: as the scene there differs from the box as a whole.
 vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
   vec2 all = u_size * ${SCENE}.0;
@@ -389,9 +413,18 @@ void main() {
   // color of what is under them, so a character carries more than one.
   if (glyph >= 128) glyph -= 128;
   else pick.rgb = mix(stroked(pick.rgb, screen, (vec2(at / box) + 0.5) * u_box - u_offset), pick.rgb, 0.8 * max(lit, 0.0));
-  if (!theirs && dropAt((u_base + at / box) & 4095)) {
-    glyph = u_rainGlyph;
-    pick.rgb = relit(u_rainColor * ${float(RAIN.ink)}, lit);
+  // Less is seen through a sheet of the rain. Its drops come down in front of everything but those who glide.
+  float deep = sheetAt(at / box);
+  pick.rgb *= 1.0 - ${float(SHEET.dim)} * deep;
+  int drop = theirs ? -1 : dropOn(at / box, deep);
+  if (drop >= 0) {
+    // In the dark it only shows where a lamp or a headlight shines on it, and there it sparkles.
+    float shone = peakOf(textureLod(u_scene, vec2(screen.x, u_size.y * ${SCENE}.0 - screen.y) / (u_size * ${SCENE}.0), 4.0).rgb);
+    float shine = u_shines.x > 0.0 ? u_shines.x * shineAt(at / box) : 0.0;
+    uint spark = cellHash(((u_base + at / box) & 4095).yx) % ${GLINT.among}u;
+    glyph = shine > ${float(GLINT.from)} && spark < 3u ? ${ints(GLINT.sparks.map((spark) => LETTERS.indexOf(spark)))}[spark] : drop;
+    vec3 rain = u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark);
+    pick.rgb = relit(mix(rain, vec3(${GLINT.color.map(float).join(', ')}), shine), lit);
   }
   float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;
   vec3 color = mix(u_paper, flashed(pick.rgb), ink);

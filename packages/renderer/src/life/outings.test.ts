@@ -622,6 +622,23 @@ describe('a crew', () => {
     expect([free.state, off < 0.7]).toEqual(['over', true]);
   });
 
+  it.each([1.1, 1.25])('get out from between a truck and a wall, %s m apart', (gap) => {
+    const { y, width } = truck().body;
+    // A long house right by the curb, and what they have to do is behind it.
+    const wall = y + width / 2 + gap;
+    town([290, wall, 20, 6]);
+    truck();
+    const from = { x: 301, y: wall - gap / 2 };
+    // None of the meters that ways are looked for in is in the middle of that gap.
+    const to = { x: 301, y: from.y + 8.5 };
+    const how = world.outings.send(crew(from, to));
+    const { onFoot } = world as unknown as { onFoot: FootWorld };
+    finish(how, () => {
+      if (how.out) expect(onFoot.open(life, how, 0.2, true)).toBe(true);
+    });
+    expect(how.state).toBe('over');
+  });
+
   const drive = (seconds: number, m: Mover) => {
     let slowest = Infinity;
     run(seconds, () => {
@@ -655,6 +672,24 @@ describe('a crew', () => {
     drive(8, car);
     finish(how);
     expect(how.state).toBe('over');
+  });
+
+  it('do not wait for one that is not out', () => {
+    const over = () => {
+      const from = world.outings.send(crew({ x: 305, y: STREET + 5 }, { x: 305, y: STREET - 5 }));
+      let steps = 0;
+      while (from.state !== 'over' && steps < 600) {
+        step();
+        steps++;
+      }
+      return steps;
+    };
+    const free = over(),
+      car = vehicle(303);
+    Object.assign(car, { rank: 2, v: 8 * life.perMeter });
+    drawn();
+    expect(over()).toBeLessThan(free + 5);
+    expect(life.movers).toContain(car);
   });
 });
 

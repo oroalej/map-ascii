@@ -75,5 +75,5 @@ it('asks for nothing in its shader that it is not given', () => {
   const own = blackoutFragment.slice(blackoutFragment.indexOf('uniform sampler2D u_light'));
   const asked = [...own.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!);
   expect(asked.filter((name) => !(name in given()))).toEqual([]);
-  expect(asked).toHaveLength(2);
+  expect(asked).toEqual(['u_light', 'u_night', 'u_tilt', 'u_shown']);
 });

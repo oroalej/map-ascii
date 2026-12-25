@@ -4,6 +4,7 @@ import { ASCII, characterMeters } from '../characters';
 import type { Hose } from '../life/fire-call';
 import { skyAnchor, type Meters } from '../life/sky';
 import type { SightScene } from '../storm/sights';
+import { raisedOf, type Tilt } from '../tilt';
 import type { LiveTouch, Pen } from '../touch/touches';
 import type { Blaze } from './blaze';
 import { Calm, Cells, Over } from './cells';
@@ -235,6 +236,46 @@ describe('the whole of it', () => {
     expect(roof).toMatchObject({ layer: 'over', at: HOUSE });
     expect(shown([ground!], now).size).toBeGreaterThan(20);
     expect(shown([roof!], now).size).toBeGreaterThan(80);
+  });
+
+  it('goes with the roof of a house that leans, while the water still comes from the street', () => {
+    const now = { hoses: hoses(true) };
+    // Two that burnt down, seen by their walls, 20 m and 36 m from the middle of the view.
+    const blaze = blazeOf({ burnt: 1, heat: 0, out: 100 });
+    const other = { ...blaze, house: { ...blaze.house, at: place([16, 0]), high: 8 } };
+    const [west, north] = place([-60, -40]);
+    const [east, south] = place([60, 40]);
+    const [lng, lat] = place([-20, 0]);
+    const each = 0.008;
+    const seen = (tilt?: Tilt) => {
+      const [, roof] = new FireSight({ blazes: [blaze, other] }).step({
+        ...{ ...sceneOf(now), bounds: [west, south, east, north] },
+        ...{ camera: { lng, lat, zoom: 19.5 }, tilt },
+      });
+      const wide = characterMeters({ lng: HOUSE[0], lat: HOUSE[1], zoom: 19.5 });
+      const marks = [...shown([roof!], now)].map(([at, { glyph }]) => {
+        const [col, row] = at.split(' ').map(Number) as [number, number];
+        return { glyph, x: col * wide, y: row * wide * ASCII.tall };
+      });
+      const walls = marks.flatMap(({ glyph, x }) => (glyph === '#' ? [x] : []));
+      return {
+        ...{ high: roof!.high, near: Math.min(...walls), far: Math.max(...walls) },
+        nozzle: Math.max(...marks.map(({ y }) => y)),
+      };
+    };
+    const [flat, leant] = [seen(), seen({ middle: [500, 500], each })];
+    // A wall is drawn within a character or so of where it stands.
+    expect(Math.abs(flat.near + 5) + Math.abs(flat.far - 21)).toBeLessThan(2);
+    /** Where something so far east and so high up is seen. */
+    const at = (x: number, high: number) => (x + 20) / (1 - each * raisedOf(high)) - 20;
+    // All of it counts from the first one's roof.
+    const roof = at(0, 4);
+    expect([leant.high, roof > 2]).toEqual([raisedOf(4), true]);
+    expect(Math.abs(leant.near - (at(-5, 4) - roof))).toBeLessThan(0.7);
+    expect(Math.abs(leant.far - (at(21, 8) - roof))).toBeLessThan(0.7);
+    expect(leant.far - flat.far).toBeGreaterThan(4);
+    // They lean to the east, and whoever holds the hose stands as far south as ever.
+    expect(Math.abs(leant.nozzle - flat.nozzle)).toBeLessThan(0.5);
   });
 
   it('is heard where each of them is, for as long as it is there', () => {

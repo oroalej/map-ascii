@@ -10,6 +10,7 @@ import { firelightFragment } from '../shaders/drawings/firelight';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { lampGlow } from '../trees';
 import { drawingUniforms, type Drawing } from './frame';
+import { tiltUniforms } from './tilt';
 
 const link = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-firelight', fullscreenVertex, firelightFragment);
@@ -27,6 +28,7 @@ export const drawFirelight: Drawing = (gl, programs, targets, frame) => {
     info,
     {
       ...drawingUniforms(targets, frame),
+      ...tiltUniforms(targets, frame),
       u_fire: [
         col * view.cellDev.w - grid.shiftX,
         row * view.cellDev.h - grid.shiftY,

@@ -10,6 +10,28 @@ const season = {
   sources: [{ title: 'Calendar', url: 'https://example.org/' }],
 };
 describe('season content validation', () => {
+  it('takes shows with a source each, and grounds for a concert only', () => {
+    const path = [
+      [123.18, 13.62],
+      [123.181, 13.62],
+    ];
+    const ring = [...path, [123.181, 13.621], path[0]];
+    const band = { id: 'band', kind: 'band', label: 'A band', path, hours: [390, 690] };
+    const shown = { ...band, sources: season.sources };
+    const takes = (...shows: object[]) => Season.safeParse({ ...season, shows }).success;
+    expect(takes(shown, { ...shown, id: 'late', days: [-1, 0], count: 12 })).toBe(true);
+    expect(takes({ ...shown, id: 'stage', kind: 'concert', grounds: [ring] })).toBe(true);
+    for (const wrong of [
+      ...[band, { ...shown, hours: [690, 390] }, { ...shown, path: path.slice(1) }],
+      ...[
+        { ...shown, kind: 'concert' },
+        { ...shown, grounds: [ring] },
+        { ...shown, kind: 'duel' },
+      ],
+    ])
+      expect(takes(wrong)).toBe(false);
+    expect(takes(shown, shown)).toBe(false);
+  });
   it('validates optional pipeline-only tree crown clipping on light strings', () => {
     const installation = {
       id: 'yard',
@@ -138,6 +160,53 @@ describe('season content validation', () => {
       Season.safeParse({ ...only, fireworks: { label: 'Ring', variants: ['ring'] } }).success,
     ).toBe(true);
   });
+  it("takes the hours of an eve and its vigils only on the season's own days", () => {
+    const eve = { month: 12, day: 31 };
+    const revels = { label: 'Eve', eve, hours: [[0, 1], [2, 0]] }; // prettier-ignore
+    const vigils = [{ eve, until_min: 120, share: 0.2 }];
+    const only = { ...season, lanterns: undefined, revels, vigils };
+    expect(Season.safeParse(only).success).toBe(true);
+    const never = { month: 7, day: 14 };
+    for (const wrong of [
+      { revels: { ...revels, eve: never } },
+      { vigils: [{ ...vigils[0], eve: never }] },
+      { vigils: [{ ...vigils[0], share: 2 }] },
+      { revels: { ...revels, gathers: [{ at: [123.18, 13.62], radius_m: 900 }] } },
+    ])
+      expect(Season.safeParse({ ...only, ...wrong }).success).toBe(false);
+  });
+
+  it("takes a moment on one of the season's own days, at a minute of it", () => {
+    const sources = [{ title: 'Calendar', url: 'https://example.com/calendar' }];
+    const takes = (window: object, moment: object) =>
+      Season.safeParse({
+        ...{ id: 'feast', title: { en: 'Feast' }, sources, window, moment },
+        lanterns: { label: 'Stars', shape: 'star' },
+      }).success;
+    const winter = { from: { month: 12, day: 1 }, to: { month: 1, day: 6 } };
+    const feast = { anchor: { month: 9, weekday: 0, nth: 3, offset_days: 0 }, days_before: 9, days_after: 2 }; // prettier-ignore
+    expect([-36, 0, -37, 1].map((day) => takes(winter, { day, at: 0 }))).toEqual([true, true, false, false]); // prettier-ignore
+    expect([-9, 2, -10, 3].map((day) => takes(feast, { day, at: 1439 }))).toEqual([true, true, false, false]); // prettier-ignore
+    for (const at of [-1, 1440, 9.5]) expect(takes(winter, { day: 0, at })).toBe(false);
+  });
+  it("takes a Christmas and shows only on the season's own days", () => {
+    const [mass, landmarks] = [[240, 300], ['landmark/church']];
+    const day = (month: number, day: number) => ({ month, day });
+    const takes = (over: object) => Season.safeParse({ ...season, ...over }).success;
+    const dawn = (from: object, to: object) => takes({ christmas: { dawn: { from, to, mass, landmarks } } }); // prettier-ignore
+    const feast = (eve: object) => takes({ christmas: { feast: { eve, hours: [1320, 90] } } });
+    expect([dawn(day(12, 16), day(12, 24)), feast(day(12, 24))]).toEqual([true, true]);
+    expect([dawn(day(11, 16), day(12, 24)), dawn(day(12, 16), day(1, 9)), feast(day(11, 24))]).toEqual([false, false, false]); // prettier-ignore
+    // They end after they begin.
+    expect(dawn(day(12, 24), day(12, 16))).toBe(false);
+    const { sources } = season;
+    const shown = (...days: number[]) => ({ shows: [{ id: 'dancers', kind: 'dance', label: 'Dancers', path: [[123, 13]], hours: [600, 900], days, sources }] }); // prettier-ignore
+    // From the first of December to the sixth of January.
+    expect([takes(shown(-36, 0)), takes(shown(-37)), takes(shown(1))]).toEqual([true, false, false]); // prettier-ignore
+    const window = { anchor: { month: 9, weekday: 0, nth: 3, offset_days: 0 }, days_before: 9, days_after: 1 }; // prettier-ignore
+    expect([takes({ window, ...shown(-9, 1) }), takes({ window, ...shown(-10) }), takes({ window, ...shown(2) })]).toEqual([true, false, false]); // prettier-ignore
+  });
+
   it('requires simple sourced property grounds and matching installation references', () => {
     const grounds = {
       id: 'forecourt',

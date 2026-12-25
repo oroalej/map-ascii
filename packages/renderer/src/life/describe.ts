@@ -34,6 +34,7 @@ const crafts: Record<CraftType, string> = {
   'flatbed-cart': 'Flatbed cart',
   garbagetruck: 'Garbage truck',
   linetruck: 'Repair truck',
+  towtruck: 'Tow truck',
   roller: 'Road roller',
   rescueboat: 'Rescue boat',
 };
@@ -84,8 +85,11 @@ export function describeAgent(agent: VisibleAgent): string | null {
   let name = kinds[agent.kind];
   if (agent.vehicle && ['vehicle', 'boat', 'train'].includes(agent.kind)) {
     name = crafts[agent.vehicle];
+    const load = agent.tow?.load;
+    if (load) name += ` with a damaged ${crafts[load.vehicle].toLowerCase()}`;
+    if (agent.wreck) name = `Damaged ${name.toLowerCase()}`;
     // One that stands there with its lights on is at work.
-    if (agent.parked && agent.kind === 'vehicle' && !agent.beacon)
+    else if (agent.parked && agent.kind === 'vehicle' && !agent.beacon)
       name = `Parked ${name.toLowerCase()}`;
   } else if (agent.kind === 'person') {
     const group = (agent.people?.length ?? 0) > 1;
@@ -96,6 +100,7 @@ export function describeAgent(agent: VisibleAgent): string | null {
     else if (agent.candle) name = group ? 'People with candles' : 'Person with a candle';
     else if (group) name = 'People together';
     else if (agent.bag) name = 'Person with a bag of garbage';
+    else if (agent.people?.[0]?.kind === 'officer') name = 'Police officer';
     else if (agent.people?.[0]?.kind === 'firefighter') name = 'Firefighter';
     else if (agent.work === 'bucket') name = 'Neighbor with a bucket';
     else name = figures[agent.people?.[0]?.figure ?? 'adult'];
