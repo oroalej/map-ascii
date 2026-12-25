@@ -5,11 +5,12 @@ import type { Noise } from '../life/noise';
 import { LIFE_TILE_MIN_ZOOM, spawnMargin } from '../life/config';
 import { deferredHost } from '../life/deferred-host';
 import type { Glide } from '../life/glide';
-import { createInlineHostLazy, createWorkerHost, type FrameView } from '../life/host';
+import type { FrameView } from '../life/host';
 import { LifePause, LivePauseOffset } from '../life/pause';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { createThrongPool } from '../life/throng-pool';
 import type { LifeInit } from '../life/worker-api';
+import { lateLife } from '../late-loader';
 import { metersPerCssPx } from '../passes';
 import { type TileId, tileKey } from '../tiles';
 import { clearTaps } from './clicks';
@@ -114,11 +115,11 @@ const openHost = (atlas: AtlasState, moments: Moments, itemInspection: boolean) 
   return deferredHost(
     () =>
       options.lifeWorker !== false && typeof Worker !== 'undefined'
-        ? createWorkerHost(hostOptions, events.processions, atlas.profiler)
-        : createInlineHostLazy(hostOptions, events.processions, atlas.profiler),
+        ? lateLife()!.createWorkerHost(hostOptions, events.processions, atlas.profiler)
+        : lateLife()!.createInlineHostLazy(hostOptions, events.processions, atlas.profiler),
     () => atlas.life.enabled && !atlas.reducedMotion && !atlas.lost && !atlas.destroyed,
     { processions: events.processions, emergency: options.emergency },
-    () => atlas.people.scenesAwaited,
+    () => atlas.people.scenesAwaited || !lateLife(),
   );
 };
 

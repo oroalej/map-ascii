@@ -10,6 +10,8 @@ import {
   vi,
   type MockInstance,
 } from 'vitest';
+// First, or the file it loads would see the real passes.
+import { loadLate } from './late-loader';
 import {
   createAtlas as createRenderer,
   type Atlas,
@@ -59,7 +61,6 @@ import {
   selectPass,
 } from './passes';
 import { fixturePass } from './fixture-pass';
-import { loadLate } from './late-loader';
 import { classId, type RenderClass } from './classes';
 import type * as InputModule from './input';
 import type { InputIntents } from './input';
