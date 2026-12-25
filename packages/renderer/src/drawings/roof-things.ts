@@ -8,8 +8,11 @@ import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
 import { SKY } from '../life/sky';
-import { roofSitesFragment, roofThingsVertex } from '../shaders/drawings/roof-things';
-import { uprightFragment } from '../shaders/drawings/upright';
+import {
+  roofSitesFragment,
+  roofThingsFragment,
+  roofThingsVertex,
+} from '../shaders/drawings/roof-things';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { lattice } from '../trees';
 import { drawingUniforms, type Drawing } from './frame';
@@ -128,7 +131,7 @@ const vertex = roofThingsVertex({ kinds, aerial, dish, parts: PARTS, washing: NA
 const linkRoofSites = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-roof-sites', fullscreenVertex, sitesFragment);
 const linkThings = (gl: GL, programs: Programs) =>
-  optionalProgram(gl, programs, 'ascii-roof-things', vertex, uprightFragment);
+  optionalProgram(gl, programs, 'ascii-roof-things', vertex, roofThingsFragment);
 
 /**
  * How far apart the places are that ask, m, for each size of a block (`chosenGlsl` pitch): so near that
@@ -201,6 +204,8 @@ export const drawRoofThings: Drawing = (gl, programs, targets, frame) => {
       u_slabs: slabPaints(theme.uniforms.roofs),
       u_things,
       u_lattice: [...first, apart],
+      u_meterOrigin: lighting.u_meterOrigin,
+      u_meterStep: lighting.u_meterStep,
     },
     programs.fullUniforms,
   );
@@ -223,6 +228,8 @@ export const drawRoofThings: Drawing = (gl, programs, targets, frame) => {
       u_row: places[0],
       u_things,
       u_washing: washingOut(frame),
+      // As large as the sides under it, which go by the flat roofs' limits.
+      u_large: size,
     },
   );
 };

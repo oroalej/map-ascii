@@ -125,6 +125,49 @@ it('rolls some down in a storm and tears others off, one after another, and hang
   expect(after).not.toContain('frame');
 });
 
+it('tears none that is out of view, though what flies off it could be seen', () => {
+  const boards = new Billboards(looks, 7);
+  const bounds: BoardScene['bounds'] = [LNG - 0.001, LAT - 0.002, LNG + 0.006, LAT - 0.0003];
+  expect(run(boards, 100, { storm: true, bounds })).toEqual([]);
+  expect(boards.any).toBe(true);
+});
+
+it('keeps what one storm has done if another comes before it is mended', () => {
+  const boards = new Billboards(looks, 7);
+  run(boards, 60, { storm: true });
+  run(boards, 10, {}, 60);
+  const left = () => pictured(boards).names.filter((name) => /^(heap|frame)$/.test(name));
+  const before = left();
+  expect(before.length).toBeGreaterThan(1);
+  run(boards, 1, { storm: true }, 70);
+  expect(left()).toEqual(before);
+});
+
+it('leaves the ad of a side that was not torn as it was', () => {
+  const boards = new Billboards(looks, 7);
+  boards.step(scene());
+  const ads = () => pictured(boards).names.filter((name) => /^ad\d$/.test(name));
+  const before = ads();
+  const torn = run(boards, 100, { storm: true }).filter(({ did }) => did === 'tears').length;
+  expect(torn).toBeGreaterThan(0);
+  run(boards, 200, {}, 100);
+  const after = ads();
+  expect(after.filter((ad, i) => ad !== before[i])).toHaveLength(torn);
+});
+
+it('stands still where nothing is to move, or time does not', () => {
+  const boards = new Billboards(looks, 7);
+  let time = 0;
+  while (!boards.lively && time < 60) boards.step(scene({ time: (time += 0.1), storm: true }));
+  expect(boards.lively).toBe(true);
+  boards.step(scene({ time, storm: true }));
+  expect(boards.lively).toBe(false);
+  // With reduced motion all is whole, whatever the storm has done.
+  boards.step(scene({ time: time + 1, storm: true, still: true }));
+  const { names } = pictured(boards);
+  expect(names.filter((name) => /^ad\d$/.test(name))).toHaveLength(2 * looks.length);
+});
+
 it('lets none down on somebody', () => {
   const boards = new Billboards(looks.slice(0, 6), 7);
   const [first] = [metersOf(anchor, [LNG, LAT])];

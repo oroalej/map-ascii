@@ -106,4 +106,6 @@ it('has the traffic lights on posts, with what they count under their heads', ()
   expect(digits(5)).toEqual([['stops', 5]]);
   const walker = { fixture: made({ kind: 'pedestrian-signal' }) as Shown['fixture'], shows: 'walk' } as const; // prettier-ignore
   expect(signals(walker)[1]).toMatchObject({ picture: 'walk', from: POLE.walker });
+  // One that is out, as while it blinks, still has its post.
+  expect(signals({ fixture: walker.fixture })).toMatchObject([{ from: 0, to: POLE.walker }]);
 });

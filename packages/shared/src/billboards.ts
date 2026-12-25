@@ -1,5 +1,5 @@
 /**
- * The big billboards along a city's highways (the city pack's `billboards`, SPEC.md §4 "Billboards"):
+ * The big billboards along a city's highways (the city pack's `billboards`, SPEC.md §3 "Tilt"):
  * where each stands and which way it faces. What is on it is made up by the renderer. Zod-free, like
  * `constants.ts`: `Billboard` in `schemas.ts` validates it.
  */

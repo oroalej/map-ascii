@@ -35,6 +35,8 @@ const WIDE = 32;
 /** How many straight pieces a wire that sags is of. */
 const PIECES = 6;
 const PALE = 0xd8d2c4;
+/** More records than a list ever has. */
+const MOST = 2 ** 20;
 
 /** What flat pieces and stamps are drawn with, by name: each in three sizes, as `Stamp`s are. */
 export type Pictures<Name extends string = string> = {
@@ -89,23 +91,26 @@ export class Uprights<Name extends string = string> {
    */
   sort() {
     const count = this.length / UPRIGHT_STRIDE, { list } = this; // prettier-ignore
-    const ends = Array.from({ length: count }, (_, i) => {
-      const [, y, , , along, , , up, , look] = list.subarray(i * UPRIGHT_STRIDE);
-      const kind = look! % KINDS;
-      const ys = [0, kind === Upright.stamp ? 0 : along!, kind === Upright.sheet ? up! : 0];
-      return [y! + Math.min(...ys), y! + Math.max(...ys)] as const;
-    });
-    const order = ends.map((_, i) => i).sort((a, b) => ends[a]![0] - ends[b]![0]);
-    const sorted = new Float32Array(list.length);
-    order.forEach(
-      (from, to) =>
-      sorted.set(list.subarray(from * UPRIGHT_STRIDE, (from + 1) * UPRIGHT_STRIDE), to * UPRIGHT_STRIDE), // prettier-ignore
-    );
+    const [tops, order] = [new Float32Array(count), new Float64Array(count)];
+    let longest = 0;
+    for (let i = 0, at = 0; i < count; i++, at += UPRIGHT_STRIDE) {
+      const [y, kind] = [list[at + 1]!, list[at + 9]! % KINDS];
+      const along = kind === Upright.stamp ? 0 : list[at + 4]!;
+      const up = kind === Upright.sheet ? list[at + 7]! : 0;
+      tops[i] = y + Math.min(0, along, up);
+      longest = Math.max(longest, y + Math.max(0, along, up) - tops[i]!);
+      // Numbers sort many times faster than whatever has to be compared: the top, and then which it is.
+      order[i] = Math.round(tops[i]! * 8) * MOST + i;
+    }
+    order.sort();
+    const sorted = new Float32Array(list.length), from = new Float32Array(count); // prettier-ignore
+    for (let to = 0; to < count; to++) {
+      const i = ((order[to]! % MOST) + MOST) % MOST;
+      from[to] = tops[i]!;
+      sorted.set(list.subarray(i * UPRIGHT_STRIDE, (i + 1) * UPRIGHT_STRIDE), to * UPRIGHT_STRIDE);
+    }
     this.list = sorted;
-    this.tops = {
-      from: Float32Array.from(order, (i) => ends[i]![0]),
-      longest: ends.reduce((most, [top, end]) => Math.max(most, end - top), 0),
-    };
+    this.tops = { from, longest };
   }
 
   /** The first record that may reach into a strip of the ground, and how many from there on: all, unless `sorted`. */
@@ -332,13 +337,13 @@ export function raise(
       ...drawingUniforms(targets, frame),
       ...windUniforms(frame),
       ...tiltUniforms(targets, frame),
-      ...given,
       u_slots: frame.slots,
       u_sun: sunward(frame.sun),
       u_large: Math.min(stampSize(frame.metersPerPx * frame.box[0]), 2),
       u_lamps: lighting.u_lampShow * Math.min(1, Math.max(0, 1.5 - 2 * lighting.u_lampDay)),
       u_day: frame.daylight * (1 - 0.4 * (frame.weather.gloom ?? frame.weather.rain)),
       u_tells: false,
+      ...given,
     },
     programs.fullUniforms,
   );
@@ -352,6 +357,7 @@ export function raise(
   draw();
   gl.disable(gl.STENCIL_TEST);
   if (tells) {
+    shown.told = (shown.told ?? 0) + count;
     // The same characters once more, those that nothing else of it was drawn over.
     gl.bindFramebuffer(gl.FRAMEBUFFER, shown.framebuffer);
     gl.depthFunc(gl.EQUAL);

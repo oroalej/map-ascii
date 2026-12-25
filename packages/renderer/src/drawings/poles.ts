@@ -157,7 +157,7 @@ export function raiseSignals(signals: Poles, shown: readonly Shown[], tile: Tile
     const high = fixture.kind === 'signal' ? POLE.signal : POLE.walker;
     const at = signals.at(fixture.base, high);
     signals.line(signals.at(fixture.base), at, { ink: INK.rod, thick: true });
-    signals.stamp(at, shows as 'red', { on: 1 });
+    if (shows) signals.stamp(at, shows as 'red', { on: 1 });
     if (!counts) continue;
     const tens = Math.floor(left / 10);
     if (tens) signals.stamp(at, counts as 'stops', { on: 1, look: tens });
