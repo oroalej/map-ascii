@@ -1339,6 +1339,18 @@ describe('emoji ambient eligibility', () => {
     expect(moods({ ...o, subject: 'dog' }, { rain: 0, minutes: 1200 })).not.toContain('karaoke');
     expect(moods(fixture().o, { rain: 0, minutes: 1200 })).not.toContain('karaoke');
   });
+  it('is tired of wading only on foot, and where the water is up to the knees', () => {
+    const deep = (m: number) => ({ wading: { afoot: () => m } });
+    const { o } = worshipper();
+    const env = { rain: 0, minutes: 600 };
+    for (const one of [o, fixture().o]) {
+      expect(moods(one, env)).not.toContain('tired');
+      expect(moods({ ...one, ...deep(EMOJI.knees - 0.01) }, env)).not.toContain('tired');
+      expect(moods({ ...one, ...deep(EMOJI.knees) }, env)).toContain('tired');
+    }
+    for (const kind of ['vehicle', 'dog'] as const)
+      expect(moods({ ...fixture(kind).o, ...deep(1) }, env)).not.toContain('tired');
+  });
   it('sneezes in exposed rain or resolved storm, without a time restriction', () => {
     const f = fixture();
     expect(

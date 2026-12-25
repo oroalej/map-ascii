@@ -94,6 +94,26 @@ it('greets a grouped walker explicitly, retains owner exclusion and uses a separ
   expect(f.host.request(f.person, 4, 780)).toBe(false);
   expect(f.host.request(f.person, 5, 780)).toBe(true);
 });
+it('says the line for what somebody is at, for as long as that lasts, and nobody chats about it', () => {
+  const f = fixture({
+    ...{ id: 'push', kind: 'talk', profile: 'heave', delivery: 'utterance' },
+    ...{ conditions: { act: 'push' }, speakers: [0], turns: 1 },
+  });
+  let lasts = true;
+  const asks = (clock: number, act?: 'push' | 'pull') =>
+    f.host.request(f.person, clock, 780, 'heave', { ...(act && { act }), lasts: () => lasts });
+  expect([asks(0), asks(5, 'pull')]).toEqual([false, false]);
+  const { speech } = f.host;
+  expect(asks(10, 'push')).toBe(true);
+  for (let i = 0; i < 4; i++) speech.step(1, true);
+  expect([speech.size, speech.voiceCompletions]).toEqual([0, []]);
+  expect(asks(20, 'push')).toBe(true);
+  speech.step(1, true);
+  expect(speech.speech(f.person)?.exchangeId).toBe('push');
+  lasts = false;
+  speech.step(0.1, true);
+  expect(speech.speech(f.person)).toBeUndefined();
+});
 describe('the clouds on the mountain', () => {
   const clouds: DialogueChoice = {
     id: 'clouds',

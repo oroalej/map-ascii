@@ -2533,6 +2533,82 @@
       "months": [0.7, 0.7, 0.55, 0.35, 0.25, 0.35, 0.5, 0.45, 0.6, 0.6, 0.65, 0.75],
       "source": "No monthly fog record exists for Bicol, so these densities are illustrative, scaled from 1991-2020 PAGASA humidity and minimum temperature at Daet and Legazpi. https://en.wikipedia.org/wiki/Daet ; https://en.wikipedia.org/wiki/Legazpi,_Albay"
     },
+    "floods": {
+      "lowlands": [
+        {
+          "name": "Mabolo",
+          "at": [123.1853, 13.60967],
+          "radius": 615
+        },
+        {
+          "name": "Triangulo",
+          "at": [123.19358, 13.61457],
+          "radius": 409
+        },
+        {
+          "name": "Tabuco",
+          "at": [123.18475, 13.61733],
+          "radius": 295
+        },
+        {
+          "name": "Sabang",
+          "at": [123.17827, 13.61784],
+          "radius": 290
+        },
+        {
+          "name": "Lerma",
+          "at": [123.18768, 13.62169],
+          "radius": 221
+        },
+        {
+          "name": "Igualdad Interior",
+          "at": [123.18104, 13.62128],
+          "radius": 164
+        },
+        {
+          "name": "Peñafrancia",
+          "at": [123.19488, 13.63374],
+          "radius": 155
+        },
+        {
+          "name": "San Francisco",
+          "at": [123.18881, 13.62677],
+          "radius": 154
+        },
+        {
+          "name": "Dinaga",
+          "at": [123.18522, 13.62191],
+          "radius": 125
+        },
+        {
+          "name": "Tinago",
+          "at": [123.19266, 13.62425],
+          "radius": 109
+        },
+        {
+          "name": "Santa Cruz",
+          "at": [123.18173, 13.6274],
+          "radius": 68
+        },
+        {
+          "name": "Bagumbayan Sur",
+          "at": [123.18513, 13.63162],
+          "radius": 51
+        },
+        {
+          "name": "Abella",
+          "at": [123.18011, 13.62371],
+          "radius": 21
+        },
+        {
+          "name": "Ninoy and Cory Avenue",
+          "at": [123.1891, 13.6204],
+          "radius": 120
+        }
+      ],
+      "source": "City Government of Naga, Contingency Plan 2023-2028, Table 10, Estimated Population at Risk from Regular to Frequent Flooding: the hectares at risk in each of 13 barangays. https://www2.naga.gov.ph/wp-content/uploads/2025/01/CONTINGENCY-PLAN-2023-2028.pdf ; Ninoy and Cory Avenue: Executive Order No. 051 s. 2025, on recurrent flooding there. https://www2.naga.gov.ph/wp-content/uploads/2025/01/EXECUTIVE-ORDER-NO.-2025-051.pdf",
+      "notes": "Each circle is as large as the hectares the plan gives, round the middle of its barangay, because the plan does not say where in it the water stands; the avenue's is 120 m. Which streets flood within and between them is illustrative."
+    },
     "showers": {
       "rainyDays": [19, 13, 12, 8, 10, 12, 15, 12, 15, 21, 23, 23],
       "source": "PAGASA, Climatological Normals 1991-2020, Daet (Camarines Norte): days a month with at least 1 mm of rain. PAGASA publishes no normals for Naga; Daet, about 60 km to the north-northwest, is the nearest station it does publish. The showers themselves are illustrative: shorter and far more frequent than real ones. https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"

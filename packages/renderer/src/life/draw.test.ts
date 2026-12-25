@@ -689,6 +689,37 @@ describe('packLife dogs and shadows', () => {
     expect(cellOf(out, 20, 15)[2]).toBe(agentBit.person);
   });
 
+  it('picks a fallen branch all along it, and nothing beside it', () => {
+    const out = new Uint8Array(big.cols * big.rows * 4);
+    const owners = new Uint32Array(big.cols * big.rows);
+    const m = 1 / 111_320;
+    const branch: VisibleAgent = {
+      ...{ kind: 'vehicle', prop: 'branch', lng: 0, lat: 0, ahead: [m, 0], flap: 0 },
+      branch: { length: 5, width: 2, seed: 7, fallen: 1, withered: 0, tree: [0, 0], crown: 4 },
+    };
+    packLife(out, metric, [branch], themes.dark, () => 1, undefined, undefined, { owners });
+    const picked = [...owners].flatMap((owner, i) => (owner ? [[i % big.cols, Math.floor(i / big.cols)]] : [])); // prettier-ignore
+    expect(new Set(picked.map(([, row]) => row))).toEqual(new Set([15]));
+    expect(picked.length).toBeGreaterThanOrEqual(4);
+    expect(picked.length).toBeLessThanOrEqual(6);
+    expect(picked.some(([col]) => col === 20)).toBe(true);
+  });
+
+  it('picks a branch around whoever holds it as well', () => {
+    const owners = new Uint32Array(big.cols * big.rows);
+    const m = 1 / 111_320;
+    const holds: VisibleAgent = { kind: 'person', lng: 0, lat: 0, flap: 0, work: 'haul' };
+    const branch: VisibleAgent = {
+      ...{ kind: 'vehicle', prop: 'branch', lng: 2 * m, lat: 0, ahead: [3 * m, 0], flap: 0 },
+      branch: { length: 5, width: 2, seed: 7, fallen: 1, withered: 0, tree: [0, 0], crown: 4 },
+    };
+    const out = new Uint8Array(big.cols * big.rows * 4);
+    packLife(out, metric, [holds, branch], themes.dark, () => 1, undefined, undefined, { owners });
+    const [person, wood] = [1, 2].map((n) => owners.filter((owner) => owner === n).length);
+    expect(person).toBeGreaterThan(0);
+    expect(wood).toBeGreaterThan(2);
+  });
+
   it('never casts a shadow over an agent', () => {
     const out = new Uint8Array(big.cols * big.rows * 4);
     const sun = { azimuth: 180, altitude: 45 };

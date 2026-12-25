@@ -4,6 +4,7 @@ import { airOf, habit } from './air';
 import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
 import { kiteHeard } from './kites';
 import { carryOf, FARTHEST } from './carry';
+import { floodAbout, pushes } from './wading';
 import { EVENTS, TURNS, turnAt } from './events';
 import { batch, mixes } from './sites';
 import {
@@ -77,6 +78,10 @@ const LOOP_GAIN: Record<LoopName, number> = {
   torrent: 0.7,
   waves: 0.5,
   pond: 0.2,
+  flood: 0.16,
+  wade: 0.2,
+  whirl: 0.2,
+  generator: 0.13,
   homes: 0.22,
   schoolyard: 0.2,
   lesson: 0.2,
@@ -107,6 +112,8 @@ const LOOP_GAIN: Record<LoopName, number> = {
   mixer: 0.16,
   flock: 0.5,
   gabble: 0.14,
+  // A line that is down (power.ts): lower than a generator, right beside it.
+  buzz: 0.09,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -167,6 +174,16 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   rattle: 0.2,
   plop: 0.2,
   shake: 0.2,
+  // A branch that a storm breaks off (branches.ts), over the wind, and whoever drags it under it.
+  limbFall: 0.34,
+  limbDrag: 0.12,
+  sheetRattle: 0.12,
+  sheetClang: 0.24,
+  // A car that dies in the flood, and those who push it (stranded.ts).
+  sputter: 0.2,
+  crank: 0.15,
+  restart: 0.14,
+  hup: 0.17,
   swish: 0.14,
   whoosh: 0.16,
   waft: 0.16,
@@ -187,11 +204,14 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   stepLeaves: 0.17,
   stepMud: 0.14,
   stepWet: 0.22,
+  stepWade: 0.17,
   lift: 0.12,
   thump: 0.3,
   lampSwitch: 0.1,
   ballast: 0.06,
   clunk: 0.2,
+  bang: 0.34,
+  arc: 0.06,
   aww: 0.14,
   hum: 0.12,
   relay: 0.25,
@@ -235,6 +255,8 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   sickle: 0.14,
   quacks: 0.24,
   sweep: 0.15,
+  // A line that is down: most of its arcs are heard no more than a twig.
+  snap: 0.05,
   applause: 0.2,
   // Life behind the walls stays there.
   laugh: 0.11,
@@ -259,12 +281,14 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   firetruck: 'truck',
   garbagetruck: 'truck',
   roller: 'roller',
+  linetruck: 'truck',
   bicycle: 'bicycle',
   motorboat: 'motorboat',
   banca: 'paddle',
   rowboat: 'paddle',
   baroto: 'paddle',
   voyador: 'paddle',
+  rescueboat: 'paddle',
 };
 /** The side of the nearest rooster that is drawn, if one is: whoever sees it expects that one to crow. */
 function sideOfRooster(s: Surroundings): number | null {
@@ -338,6 +362,9 @@ const PLACE_SOUNDS = {
   carnival: 'carnival',
   'christmas-tree': 'musicBox',
   ghost: 'ghost',
+  generator: 'generator',
+  whirl: 'whirl',
+  wire: 'buzz',
 } as const;
 
 /** Each water sounds by what holds it; the smaller, the less of the view it needs. */
@@ -362,8 +389,18 @@ const ROOFS = [
   'building_station',
 ] as const;
 const ROAD_LOOPS = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] as const;
-/** Heard by the nearest of its kind, however many there are: a street of engines is a drone. */
-const ENGINES: ReadonlySet<Heard> = new Set([...ROAD_LOOPS, 'motorboat', 'roller', 'mixer']);
+/**
+ * Heard by the nearest of its kind, however many there are: a street of engines is a drone. So is the
+ * water they push through.
+ */
+const ENGINES: ReadonlySet<Heard> = new Set([
+  ...ROAD_LOOPS,
+  'motorboat',
+  'roller',
+  'mixer',
+  'wade',
+  'generator',
+]);
 const TREES = ['trees', 'tree', 'tree_crown'] as const;
 const LAWNS = ['grass', 'park'] as const;
 const FIELDS = ['farmland'] as const;
@@ -405,11 +442,12 @@ export type LocalSounds = Omit<RuntimeLifeSounds, 'bells' | 'market'> &
 /** Tell `hear` each sound an agent makes, and how many times over. */
 function listen(
   agent: SoundingAgent,
-  { event, agents }: Pick<Surroundings, 'event' | 'agents'>,
+  s: Pick<Surroundings, 'event' | 'flooded' | 'agents'>,
   { bellRingers }: LocalSounds,
   hear: (name: Heard, times?: number) => void,
 ) {
   const { kind, vehicle, peddler } = agent;
+  const { event, agents } = s;
   // Only the nearest is heard, by how hard it pulls (kites.ts).
   if (agent.kite) return;
   // Up to its back in the river it is content, and mostly heard as it flops over (wild.ts).
@@ -468,10 +506,13 @@ function listen(
     // A boat is heard while it makes way; an event's boats leave no wake.
     if (kind === 'boat' && !agent.wake && !agent.event) return;
     const loop = CRAFT_LOOPS[vehicle];
-    // An event's flotilla idles along behind the prayer.
-    if (loop) hear(loop, agent.event ? 0.1 : 1);
+    // An event's flotilla idles along behind the prayer. An engine that has died is heard only as it
+    // coughs and is tried (stranded.ts).
+    if (loop && !agent.engine) hear(loop, agent.event ? 0.1 : 1);
     const call = VEHICLE_CALLS[vehicle];
     if (call) hear(call);
+    const push = kind === 'vehicle' && pushes(agent, s);
+    if (push) hear('wade', push);
   }
 }
 
@@ -501,7 +542,8 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
     return closeness(from, FARTHEST) > 0;
   };
   for (const agent of s.agents) if (moveTo(agent)) listen(agent, s, local, hear);
-  for (const place of s.places) if (moveTo(place)) hear(PLACE_SOUNDS[place.kind]);
+  for (const place of s.places)
+    if (moveTo(place)) hear(PLACE_SOUNDS[place.kind], (place.force ?? 1) ** 2);
   for (const part of s.formation) {
     if (!moveTo(part)) continue;
     hear('throng', part.people);
@@ -594,6 +636,9 @@ export function loopLevels(
       level = near * loudness(Math.max(0, power - GABBLE.from) / GABBLE.half);
     // Music is for those who come close.
     else if (name === 'carnival') level = ramp(16, 19, s.zoom) * loudness(power);
+    else if (name === 'generator') level = ramp(16.5, 19, s.zoom) * loudness(power);
+    else if (name === 'whirl') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
+    else if (name === 'buzz') level = ramp(17, 19.5, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (name === 'mixer') level = near * loudness(power) * batch(seconds);
@@ -698,6 +743,10 @@ export function loopLevels(
     const level = Math.sqrt(rise) * ramp(...SPATE.zooms, s.zoom) * close;
     set('torrent', level, bank.pan, 0.3 + 0.7 * close, slow + (fast - slow) * rise);
   }
+  const flood = floodAbout(s);
+  // A puddle or two make no sound.
+  const stands = ramp(0.12, 0.7, flood.share);
+  set('flood', ramp(15, 18.5, s.zoom) * stands, flood.pan, 0.3 + 0.7 * stands);
   // The crowd of an event drowns out what goes on behind the walls.
   for (const [name, level, pan, near, turn] of groundLoops(s, local, air, seconds))
     set(name, level * (1 - event), pan, near, undefined, turn);

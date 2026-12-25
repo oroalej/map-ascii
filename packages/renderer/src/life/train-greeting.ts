@@ -316,15 +316,15 @@ export class TrainGreeting {
     }
   }
 
-  /** The looks of those who are out for a train that is still to come. */
-  waiting(): Set<Outing['looks']> {
-    const all = new Set<Outing['looks']>();
+  /** By their looks, those who are out for a train, and whether it is still to come. */
+  wavers(): Map<Outing['looks'], boolean> {
+    const all = new Map<Outing['looks'], boolean>();
     for (const { train, spots } of this.passings.values())
       for (const { track, people } of spots) {
         const { far } = nearest(trainIn(train, track.life), track);
         for (const { how, looks, from } of people)
-          if (how?.stop === 0 && (how.state === 'going' || how.state === 'there') && far >= from)
-            all.add(looks);
+          if (how?.state === 'going' || how?.state === 'there')
+            all.set(looks, how.stop === 0 && far >= from);
       }
     return all;
   }

@@ -64,6 +64,10 @@ export type DrawingFrame = PickGrid & {
   clock: { at: number; runs?: boolean; offsets?: SignalOffsets | undefined };
   /** Whether a brownout has its marks among the cells' lights (power/mark.ts). */
   cut: boolean;
+  /** Whether it is a storm's, that leaves no light at all (drawings/blackout.ts); undefined without a storm. */
+  blackout?: boolean | undefined;
+  /** Whether a place is without power just now, for lights that only a drawing knows of. */
+  unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;
   lighting: FrameLighting;
   weather: Weather;
@@ -78,6 +82,8 @@ export type DrawingFrame = PickGrid & {
   species: CityTrees;
   time: number;
   focused: boolean;
+  /** How deep the flood stands on a street at a place, m, while there is one (life/flood.ts). */
+  flooded?: ((lng: number, lat: number) => number) | undefined;
   /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */
   held: Uint32Array;
   heldLife: ReadonlySet<LifeFocus>;

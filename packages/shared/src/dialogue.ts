@@ -46,12 +46,26 @@ export const DialogueProfile = z.enum([
   'play',
   'place-reaction',
   'peddler-call',
+  'heave',
+  'rescue',
+  'power',
+  'flood',
   'noticed',
   'chat',
   'times',
   'character',
 ]);
 export type DialogueProfile = z.infer<typeof DialogueProfile>;
+/** What somebody is at who says a line of a scene that has several (`conditions.act`). */
+export const DialogueAct = z.enum(['push', 'pull', 'call', 'thanks']);
+export type DialogueAct = z.infer<typeof DialogueAct>;
+/** The scenes whose lines are said by one alone, only when the scene asks for them, and at what. */
+const SOLO_SCENES: Partial<Record<DialogueProfile, readonly DialogueAct[]>> = {
+  heave: ['push', 'pull'],
+  rescue: ['call', 'thanks'],
+  power: [],
+  flood: [],
+};
 export const DialogueAnchor = z.enum([
   'monument',
   'fountain',
@@ -99,6 +113,7 @@ export const DialogueConditions = z
       .optional(),
     /** The events a cheer belongs to (event kinds: river, street, parade or Mass). */
     occasions: z.array(DialogueOccasion).min(1).optional(),
+    act: DialogueAct.optional(),
     /** From this minute of the day until that one, past midnight if need be. */
     hours: z.tuple([minute, minute]).optional(),
     /** 1 to 12; it also fits in one of the `seasons`, if both are given. */
@@ -109,6 +124,8 @@ export const DialogueConditions = z
     weekdays: z.array(z.int().min(0).max(6)).min(1).optional(),
     /** Only where participant 0 is like that. */
     trait: z.enum(TRAITS).optional(),
+    /** Only while no street is under water. */
+    dry: z.literal(true).optional(),
     /** On the slopes of the pack's mountain, while its clouds are like that for whoever is there. */
     clouds: z.array(DialogueClouds).min(1).optional(),
     /** Anywhere in the city, while rain on that mountain has come to one of these. */
@@ -261,6 +278,17 @@ export function dialogueCatalog(languages?: readonly string[]) {
             message: 'invalid participant roles',
           });
         const profile = exchange.profile;
+        const acts = profile && SOLO_SCENES[profile],
+          act = exchange.conditions?.act;
+        if (
+          (acts && delivery !== 'utterance') ||
+          (acts?.length ? !act || !acts.includes(act) : act)
+        )
+          ctx.addIssue({
+            code: 'custom',
+            path: ['exchanges', i, 'conditions'],
+            message: 'unsupported act',
+          });
         if (
           profile &&
           ((profile === 'greeting' && exchange.kind !== 'greet') ||

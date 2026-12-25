@@ -6,6 +6,7 @@ import {
   SCENE_PROFILES,
   LOOK_ANCHORS,
   DIALOGUE_WEATHER as WEATHER,
+  type DialogueAct,
   type CloudsHere,
   type DialogueAnchor,
   type DialogueChoice,
@@ -56,6 +57,8 @@ export type DialogueContext = {
   /** What rain on that mountain has come to, for everybody in the city. */
   mountainRain?: MountainRain;
   arrival?: boolean;
+  /** Streets are under water. */
+  flooded?: boolean;
   place?: string;
   anchors?: readonly DialogueAnchor[];
   figures: readonly string[];
@@ -63,6 +66,8 @@ export type DialogueContext = {
   traits?: readonly (Trait | undefined)[];
   day?: DialogueDay;
   profiles?: readonly DialogueProfile[];
+  /** What they are at, in a scene that has a line for each. */
+  act?: DialogueAct;
   delivery?: DialogueChoice['delivery'];
   peddler?: { goods: string; event?: 'hover' | 'leaving'; tier?: 'event' | 'weather' | 'plain' };
 };
@@ -250,6 +255,7 @@ export function dialogueEligible(
   if (p === 'school' && c.place !== 'school') return false;
   if (p === 'daily-plans' && c.figures.some((f) => f === 'child')) return false;
   if (p === 'place-reaction' && !c.anchors?.some((a) => LOOK_ANCHORS.includes(a))) return false;
+  if (q?.act !== c.act) return false;
   if (p === 'peddler-call') {
     if (!c.peddler || (q?.goods && !q.goods.includes(c.peddler.goods))) return false;
     if (q?.event && q.event !== c.peddler.event) return false;
@@ -287,6 +293,7 @@ export function dialogueEligible(
   )
     return false;
   if (q.event === 'arrival' && !c.arrival) return false;
+  if (q.dry && c.flooded) return false;
   switch (q.weather) {
     case 'heat':
       return !!c.shaded && hotAt(c.minutes, c.rain, c.sunAltitude);

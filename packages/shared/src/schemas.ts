@@ -20,6 +20,7 @@ import {
   type FieldCropConfig,
   type CropCalendar,
   type ClimateConfig,
+  MAX_LOWLANDS,
   type TreeSpecies,
   MOST_TREE_SPECIES,
   TREE_LOOKS,
@@ -1490,6 +1491,21 @@ const ShowersSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const FloodsSchema = z.strictObject({
+  lowlands: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1),
+        at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+        radius: z.number().min(10).max(3000),
+      }),
+    )
+    .min(1)
+    .max(MAX_LOWLANDS),
+  source: z.string().min(1),
+  notes: z.string().optional(),
+});
+
 const calendarOf = <Stage extends string>(stages: readonly Stage[]) =>
   z
     .array(
@@ -1574,6 +1590,7 @@ export const Climate = z
       .optional(),
     mist: MistSchema.optional(),
     showers: ShowersSchema.optional(),
+    floods: FloodsSchema.optional(),
     mountain: MountainSchema.optional(),
     trees: z
       .strictObject({

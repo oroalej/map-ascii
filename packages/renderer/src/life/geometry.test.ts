@@ -119,6 +119,7 @@ describe('shared road junction splits', () => {
       'police',
       'firetruck',
       'garbagetruck',
+      'linetruck',
     ] as const) {
       expect(VEHICLES[vehicle].length).toBeLessThanOrEqual(11);
       expect(VEHICLES[vehicle].width).toBeLessThanOrEqual(2.5);

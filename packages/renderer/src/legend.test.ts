@@ -545,6 +545,29 @@ describe('legendEntries life', () => {
     expect(ids).not.toContain('info:puddles');
   });
 
+  it('lists flooded streets near and from afar, with Life on or off, once there are some', () => {
+    const of = (zoom: number, life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', zoom, ['road_mid'], { life, inView: looking(...seen) }).find(
+        ({ id }) => id === 'info:flood',
+      );
+    const flood = { label: 'Flooded streets (simulated)', classes: [] };
+    for (const zoom of [20, 16]) {
+      expect(of(zoom, true, 'flood')).toMatchObject(flood);
+      expect(of(zoom, false, 'flood')).toMatchObject(flood);
+      expect(of(zoom, true, 'puddles')).toBeUndefined();
+    }
+    expect(legendGroup(of(20, true, 'flood')!)).toBe('Simulated');
+  });
+  it('lists the mud after a flood while some is on the screen', () => {
+    const of = (...seen: Seen[]) =>
+      legendEntries('dark', 20, ['road_mid'], { life: false, inView: looking(...seen) }).find(
+        ({ id }) => id === 'info:mud',
+      );
+    expect(of('mud')).toMatchObject({ label: 'Mud after the flood (simulated)', classes: [] });
+    expect(legendGroup(of('mud')!)).toBe('Simulated');
+    expect(of('flood')).toBeUndefined();
+  });
+
   it('lists kites while one is in the air, which light up with their strings', () => {
     const of = (life: boolean, ...seen: Seen[]) =>
       legendEntries('dark', 18, [], { life, inView: looking(...seen) }).find(
@@ -559,6 +582,21 @@ describe('legendEntries life', () => {
     // Before anything has looked, none are promised.
     const ids = legendEntries('dark', 18, undefined, { life: true }).map((e) => e.id);
     expect(ids).not.toContain('life:kites');
+  });
+
+  it('lists fallen branches while one is in view, and lights them up', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 19, [], { life, inView: looking(...seen) }).find(
+        ({ id }) => id === 'life:branches',
+      );
+    expect(of(true, 'branches')).toMatchObject({
+      label: 'Fallen branches (simulated)',
+      focus: { classes: [], life: ['branches'] },
+    });
+    expect(of(true, 'traffic', 'people')).toBeUndefined();
+    expect(of(false, 'branches')).toBeUndefined();
+    const ids = legendEntries('dark', 19, undefined, { life: true }).map((e) => e.id);
+    expect(ids).not.toContain('life:branches');
   });
 
   it('lists fireflies while some are out, and only with Life on', () => {

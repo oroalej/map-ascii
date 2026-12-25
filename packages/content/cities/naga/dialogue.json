@@ -12359,7 +12359,8 @@
       "speakers": [0],
       "delivery": "utterance",
       "conditions": {
-        "weather": "heavy-rain"
+        "weather": "heavy-rain",
+        "dry": true
       }
     },
     {
@@ -28885,6 +28886,288 @@
       },
       "delivery": "utterance",
       "speakers": [0]
+    },
+    {
+      "id": "heave-push",
+      "kind": "talk",
+      "profile": "heave",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Saro, duwa, tulod!",
+          "en": "One, two, push!",
+          "fil": "Isa, dalawa, tulak!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige pa, tulod!",
+            "en": "Keep going, push!",
+            "fil": "Sige pa, tulak!"
+          },
+          {
+            "bcl": "Kadikit pa, tulod!",
+            "en": "A little more, push!",
+            "fil": "Kaunti pa, tulak!"
+          },
+          {
+            "bcl": "Tulod! Sige, tulod!",
+            "en": "Push! Come on, push!",
+            "fil": "Tulak! Sige, tulak!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries SARO (one), DUWA (two) and TULOD (to push something); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "push"
+      }
+    },
+    {
+      "id": "heave-pull",
+      "kind": "talk",
+      "profile": "heave",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Saro, duwa, guyod!",
+          "en": "One, two, pull!",
+          "fil": "Isa, dalawa, hila!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige pa, guyod!",
+            "en": "Keep going, pull!",
+            "fil": "Sige pa, hila!"
+          },
+          {
+            "bcl": "Kadikit pa, guyod!",
+            "en": "A little more, pull!",
+            "fil": "Kaunti pa, hila!"
+          },
+          {
+            "bcl": "Guyod! Sige, guyod!",
+            "en": "Pull! Come on, pull!",
+            "fil": "Hila! Sige, hila!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries SARO (one), DUWA (two) and GUYOD (to drag); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Austronesian Comparative Dictionary: *guyud",
+          "url": "https://acd.clld.org/cognatesets/30878",
+          "note": "Bikol mag-guyod: to drag, to pull; from a word for pulling a heavy object along. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "pull"
+      }
+    },
+    {
+      "id": "rescue-call",
+      "kind": "talk",
+      "profile": "rescue",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Digdi! Tabang!",
+          "en": "Over here! Help!",
+          "fil": "Dito! Tulong!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Digdi tabi! Digdi!!",
+            "en": "Over here, please! Here!!",
+            "fil": "Dito po! Dito!!"
+          },
+          {
+            "bcl": "Boss, digdi kami!!",
+            "en": "Boss, we are over here!!",
+            "fil": "Boss, nandito kami!!"
+          },
+          {
+            "bcl": "Halat tabi! Digdi pa!",
+            "en": "Wait, please! Here too!",
+            "fil": "Teka po! Dito pa!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "\"Tabang!\" is given for \"Help!\". Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries DIGDI (here) and TABANG (to help); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "call"
+      }
+    },
+    {
+      "id": "rescue-thanks",
+      "kind": "talk",
+      "profile": "rescue",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Dios mabalos saindo gabos!",
+          "en": "Thank you, all of you!",
+          "fil": "Maraming salamat sa inyong lahat!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dios mabalos nanggad!",
+            "en": "Thank you so much!",
+            "fil": "Maraming salamat talaga!"
+          },
+          {
+            "bcl": "Salamat tabi! Ingat kamo!",
+            "en": "Thank you! Take care!",
+            "fil": "Salamat po! Ingat kayo!"
+          },
+          {
+            "bcl": "Salamat, boss!",
+            "en": "Thanks, boss!",
+            "fil": "Salamat, boss!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol phrasebook (Sygic Travel)",
+          "url": "https://guides.travel.sygic.com/production/en/Bikol_phrasebook/",
+          "note": "Gives \"Dyos mábalos\" for thank you and \"saindo gabos\" for to you all; put together here, and Dios is spelled as elsewhere in this catalog. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entry MABALOS (thank you); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "thanks"
+      }
+    },
+    {
+      "id": "power-back",
+      "kind": "talk",
+      "profile": "power",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "May ilaw na!",
+          "en": "The light is back!",
+          "fil": "May ilaw na!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Uy, may kuryente na!",
+            "en": "Hey, the power is back!",
+            "fil": "Uy, may kuryente na!"
+          },
+          {
+            "bcl": "Salamat, may ilaw na!",
+            "en": "Thank goodness, there's light!",
+            "fil": "Salamat, may ilaw na!"
+          },
+          {
+            "bcl": "Hay, may ilaw na naman!",
+            "en": "Whew, there's light again!",
+            "fil": "Hay, may ilaw na naman!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries MAY (there is), ILAW (light, lamp, bulb) and NA (now); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
+    },
+    {
+      "id": "flood-wade",
+      "kind": "talk",
+      "profile": "flood",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Baha na naman!",
+          "en": "Flooded again!",
+          "fil": "Baha na naman!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Garo na salog an dalan!",
+            "en": "The road is a river now!",
+            "fil": "Parang ilog na ang daan!"
+          },
+          {
+            "bcl": "Hain na an dalan?",
+            "en": "Where did the road go?",
+            "fil": "Nasaan na ang daan?"
+          },
+          {
+            "bcl": "Nawara an tsinelas ko!",
+            "en": "I lost my slipper!",
+            "fil": "Nawala ang tsinelas ko!"
+          },
+          {
+            "bcl": "Hala, basa na an gabos!",
+            "en": "Oh no, everything is wet!",
+            "fil": "Hala, basa na ang lahat!"
+          },
+          {
+            "bcl": "Kadakul nin tubig digdi!",
+            "en": "So much water here!",
+            "fil": "Ang daming tubig dito!"
+          },
+          {
+            "bcl": "Luway-luway, dai nahihiling an dalan!",
+            "en": "Slowly, you can't see the road!",
+            "fil": "Dahan-dahan, hindi makita ang daan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Every word is in other lines of this catalog: BAHA (flood, in MAGBAHA), SALOG (river), DALAN (road), NAWARA (lost), BASA (wet) and TUBIG (water). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
     }
   ]
 }

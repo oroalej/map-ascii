@@ -249,6 +249,12 @@ describe('contextual dialogue', () => {
   });
 });
 
+it('hopes for no flood only while streets are dry', () => {
+  const entry = { ...entries[0]!, conditions: { dry: true as const } };
+  expect(dialogueEligible(entry, context)).toBe(true);
+  expect(dialogueEligible(entry, { ...context, flooded: true })).toBe(false);
+});
+
 describe('lines for a moment', () => {
   const line = (conditions: DialogueChoice['conditions'], id = 'line'): DialogueChoice => ({
     ...entries[0]!,

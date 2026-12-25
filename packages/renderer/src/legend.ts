@@ -55,7 +55,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'mountain-clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -82,6 +82,8 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:frogs' ||
     WILD.some(([what]) => entry.id === `info:${what}`) ||
     entry.id === 'info:puddles' ||
+    entry.id === 'info:flood' ||
+    entry.id === 'info:mud' ||
     entry.id === 'info:fireflies' ||
     entry.id === 'info:servings' ||
     entry.id === 'info:mist' ||
@@ -218,6 +220,12 @@ const CROPS = [
 ] as const;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
+/** The muddy water of a flood there, where it is not deep. */
+const FLOOD = '#cca878';
+/** The mud that it leaves, before that has dried. */
+const MUD = '#9c6a44';
+/** The leaves of a branch that a storm broke off (drawings/branch.ts). */
+const LEAVES = '#7fc24b';
 /** Fireflies, as they are drawn (touch/fireflies.ts). */
 const FIREFLIES = '#e2f56a';
 /** The dawn's mist and fog, half way from night to day (life/mist.ts `mistInk`). */
@@ -480,6 +488,14 @@ export function legendEntries(
       glyphs: '<+>~',
       color: thing(theme.vehiclePaints[Paint.red]!),
     });
+  if (life && inView && has('branches'))
+    simulated({
+      id: 'life:branches',
+      classes: [],
+      label: 'Fallen branches (simulated)',
+      glyphs: '==-<%&',
+      color: LEAVES,
+    });
   if (life && inView && has('fish'))
     simulated({
       id: 'info:fish',
@@ -546,6 +562,22 @@ export function legendEntries(
       label: 'Puddles (simulated)',
       glyphs: '-~~-',
       color: PUDDLE,
+    });
+  if (inView && has('flood'))
+    simulated({
+      id: 'info:flood',
+      classes: [],
+      label: 'Flooded streets (simulated)',
+      glyphs: '~~-~',
+      color: FLOOD,
+    });
+  if (inView && has('mud'))
+    simulated({
+      id: 'info:mud',
+      classes: [],
+      label: 'Mud after the flood (simulated)',
+      glyphs: '%:;%',
+      color: MUD,
     });
   if (inView && has('mist'))
     simulated({
@@ -729,6 +761,7 @@ export function legendEntries(
     if (entry.id === 'life:kites') life.push('kites');
     if (entry.id === 'life:chickens') life.push('chickens');
     if (entry.id === 'life:works') life.push('works');
+    if (entry.id === 'life:branches') life.push('branches');
     if (entry.id === 'life:construction') life.push('construction');
     if (classes.length || life.length) entry.focus = { classes, life };
     if (entry.id === 'info:folklore') entry.focus = { classes: [], life: [], folklore: true };

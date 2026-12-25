@@ -109,6 +109,26 @@ const vehicle = (x: number, over: Partial<Mover> = {}) => {
 
 beforeEach(() => town());
 
+it('takes them longer through water, and nobody gives up for that', () => {
+  const [dry, deep] = [Infinity, 0.45].map((most) => {
+    town();
+    life.stride = () => most * pm;
+    let fastest = 0,
+      last: Point | undefined;
+    const how = world.outings.send(neighbor());
+    const time = finish(how, () => {
+      const here = { x: how.x, y: how.y };
+      if (last) fastest = Math.max(fastest, dist(here, last) / 0.1);
+      last = here;
+    });
+    expect(how.state).toBe('over');
+    return { time, fastest };
+  }) as [Record<'time' | 'fastest', number>, Record<'time' | 'fastest', number>];
+  expect(dry.fastest).toBeGreaterThan(2);
+  expect(deep.fastest).toBeLessThan(0.5);
+  expect(deep.time).toBeGreaterThan(2 * dry.time);
+});
+
 describe('a neighbor with a bag', () => {
   it('comes out of the door, leaves the bag at the curb and goes in again', () => {
     const how = world.outings.send(neighbor());
@@ -229,6 +249,30 @@ describe('a neighbor with a bag', () => {
     });
     expect(how).toMatchObject({ state: 'over', stop: 2, bag: false });
     expect(stood.map((s) => Math.round(s))).toEqual([0, 1, 2]);
+  });
+
+  it('goes along with what they have their hands on, and is gone once they get into it', () => {
+    const how = world.outings.send(
+      neighbor({ stops: [{ to: { x: 304.5, y: CURB }, pace: 1.2, stay: Infinity, work: 'push' }] }),
+    );
+    // Not before they are there.
+    world.outings.follow(how, { x: 400, y: CURB, hx: 1, hy: 0 }, 0.1);
+    expect(run(30, () => how.state === 'there')).toBeLessThan(30);
+    expect(how.y).toBeCloseTo(CURB, 0);
+    const from = { x: how.x, y: how.y };
+    let at = 0;
+    run(10, () => {
+      at += 0.05;
+      world.outings.follow(how, { x: from.x + at, y: from.y, hx: 1, hy: 0 }, 0.1);
+    });
+    expect(dist(how, { x: from.x + at, y: from.y })).toBeLessThan(0.1);
+    expect([how.hx, how.hy]).toEqual([1, 0]);
+    expect(people()[0]!.sent).toMatchObject({ work: 'push' });
+    expect(people()[0]!.pause).toBe(0);
+    world.outings.dismiss(how);
+    step();
+    expect(how).toMatchObject({ out: false, state: 'over' });
+    expect(people()).toHaveLength(0);
   });
 
   it('does what comes next at the same place without a step', () => {

@@ -27,6 +27,7 @@ function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions) {
   return atlas;
 }
 import type { EmojiInView } from './life/emoji-view';
+import { LineRepair, type RepairCall, type RepairReceipt } from './life/line-repair';
 import { LifeWorld } from './life/simulate';
 import { Wildlife } from './wildlife';
 import { TapQueue } from './life/tap';
@@ -36,7 +37,7 @@ import type { ProcessionRun, VisibleAgent } from './life/simulate';
 import * as LabelCandidates from './label-candidates';
 import { LifePreparation } from './life/preparation';
 
-import type { FluvialRoute, ClimateConfig } from '@atlas/shared';
+import { SIGN_ZOOM, type FluvialRoute, type ClimateConfig } from '@atlas/shared';
 import { CROP_STAGE } from './glyphs/select';
 import { activityLevels } from './life/config';
 import { LifeInspection } from './life/inspection';
@@ -1887,7 +1888,7 @@ describe('live motion preference', () => {
   });
   describe('what answers a click on the ground', () => {
     const mood = { mood: 'wave', from: 0.1, to: 0.5 } as const;
-    const answers = async (kind: 'grass' | 'building') => {
+    const answers = async (kind: 'grass' | 'building', zoom = 20, sign?: true) => {
       vi.spyOn(TapCapture, 'captureTap').mockImplementation(
         (_point, tap, _frame, _reads, _attachment, _current, done) => {
           done(tap);
@@ -1903,10 +1904,12 @@ describe('live motion preference', () => {
         done({ kind, at, feature: null } as never, null),
       );
       vi.spyOn(TouchModule, 'react').mockImplementation(({ at }) => ({
-        touches: [{ at, seconds: 1, layer: 'over', key: 'it', bubble: mood }],
+        touches: [
+          { at, seconds: 1, layer: 'over', key: 'it', bubble: { ...mood, ...(sign && { sign }) } },
+        ],
         reply: kind === 'grass' ? { kind } : ({ kind: 'knock' } as never),
       }));
-      atlas.setCamera({ zoom: 20 });
+      atlas.setCamera({ zoom });
       draw(100);
       await vi.dynamicImportSettled();
       draw(400);
@@ -1927,6 +1930,15 @@ describe('live motion preference', () => {
       draw(950);
       expect(shown.mock.lastCall![0]).toEqual([]);
       expect(heard).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['has no bubble from farther out', undefined, 0],
+      ['has one there if it is a sign', true, 1],
+    ] as const)('%s', async (_name, sign, times) => {
+      const { shown } = await answers('building', SIGN_ZOOM, sign);
+      draw(600);
+      expect(shown).toHaveBeenCalledTimes(times);
     });
 
     it('waits on a lawn for what else may answer', async () => {
@@ -2194,8 +2206,8 @@ describe('live motion preference', () => {
       atlas.on('interact', heard);
       return heard;
     };
-    const run = (ms: number) => {
-      for (const end = at + ms; at < end;) draw((at += 40));
+    const run = (ms: number, frame = 40) => {
+      for (const end = at + ms; at < end;) draw((at += frame));
     };
     const past = () => {
       atlas.setHistory({ stops: [{ year: 1950 }, { year: 2026 }], mapFrom: 2016 } as never);
@@ -2203,7 +2215,8 @@ describe('live motion preference', () => {
     };
     const tap = (point = lamp) => input.intents!.tap(point, 'mouse');
     const drawn = () => vi.mocked(lightPass).mock.lastCall!;
-    const lit = () => drawn()[4].length;
+    /** Of the lamps: what arcs at a line that is down has none. */
+    const lit = () => drawn()[4].filter(({ headless }) => !headless).length;
 
     it('go off and on again at a click, and are heard', async () => {
       const heard = await night();
@@ -2337,6 +2350,41 @@ describe('live motion preference', () => {
       expect(lit()).toBe(1);
       expect(atlas.getSurroundings().dark).toBe(false);
       expect(heard).toHaveBeenCalledTimes(2);
+    });
+
+    it('lose their power to a storm, until whoever is sent has mended the line', async () => {
+      const calls: (RepairCall | undefined)[] = [];
+      let state: RepairReceipt['state'] = 'coming';
+      vi.spyOn(LineRepair.prototype, 'answer').mockImplementation(function (
+        this: LineRepair,
+        call,
+      ) {
+        calls.push(call);
+        this.receipt = call && { id: call.id, state: call.scout ? 'able' : state };
+      });
+      // No line comes down while lightning lights the map, so the day's clock has to go on as well.
+      const now = () => new Date(Date.UTC(2026, 11, 24, 14) + (at ?? 0));
+      const heard = await night({ now, life: { time: 1320, wind: 'storm' } });
+      const outages = () => heard.mock.calls.map(([what]) => what as Interaction).filter(({ kind }) => kind === 'outage'); // prettier-ignore
+      run(20_000, 100);
+      expect([outages(), lit()]).toEqual([[], 1]);
+      run(30_000, 100);
+      expect(outages()).toMatchObject([{ on: true, cause: 'storm' }]);
+      expect([lit(), atlas.getSurroundings().dark]).toEqual([0, true]);
+      // A click brings nothing back.
+      tap();
+      run(15_000, 100);
+      expect(lit()).toBe(0);
+      const call = calls.at(-1)!;
+      atlas.project([...call.at]).forEach((px, i) => expect(px).toBeCloseTo(lamp[i]!, 1));
+
+      state = 'done';
+      run(4000);
+      expect(outages()).toMatchObject([{ on: true }, { on: false, cause: 'storm' }]);
+      expect([lit(), atlas.getSurroundings().dark]).toEqual([1, false]);
+      expect(calls.at(-1)).toBeUndefined();
+      // First whether they could come, and then they are called.
+      expect([...new Set(calls)]).toEqual([undefined, { ...call, id: -1, scout: true }, call]);
     });
 
     it.each([
@@ -3125,8 +3173,12 @@ describe('live motion preference', () => {
     expect(weather().sunAltitude).toBe(
       solarPosition(atCityMinutes(date, zone, 1380), 0, 0).altitude,
     );
-    expect(weather().windPreset).toBe('storm');
-    expect(weather().rain).toBe(1);
+    expect(weather()).toMatchObject({ windPreset: 'storm', storms: true, rain: 1 });
+    // It leaves its marks on today's streets alone.
+    atlas.setHistory({ stops: [{ year: 1950 }, { year: 2026 }], mapFrom: 2016 } as never);
+    atlas.setYear(1950);
+    for (let at = 1000; at <= 3000; at += 1000) draw(1000 * WETNESS.start + at);
+    expect(weather()).not.toHaveProperty('storms');
   });
   it('compiles residential samplers only while a fireworks season is selected', async () => {
     atlas.destroy();

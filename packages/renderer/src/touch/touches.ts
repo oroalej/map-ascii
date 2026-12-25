@@ -37,10 +37,10 @@ export type Drawn = { key: string; art: () => Art; bare?: boolean };
 export type Paints = readonly [paint: number, accent?: number, crown?: number];
 
 /**
- * Where its characters show: on water only, on open ground only (both under the trees and whoever
- * is there), or over everything.
+ * Where its characters show: on water only, on open ground only, on streets as well (all under the
+ * trees and whoever is there), or over everything.
  */
-export type TouchLayer = 'water' | 'ground' | 'over';
+export type TouchLayer = 'water' | 'ground' | 'flood' | 'over';
 
 export type Touch = {
   at: readonly [number, number];
@@ -56,7 +56,8 @@ export type Touch = {
   key?: string;
   /**
    * An emoji bubble over `at`, between two ages, so many characters up: somebody's, unless it says
-   * whose, and only close up, unless it is of something that shows from `afar`.
+   * whose, and only close up. A `sign` shows from farther out, one with `afar` from anywhere, and a
+   * `wordless` one where the words for such a mood make no sense.
    */
   bubble?: {
     mood: EmojiMood;
@@ -64,13 +65,16 @@ export type Touch = {
     to: number;
     up?: number;
     subject?: EmojiSubject;
+    sign?: true;
     afar?: boolean;
+    wordless?: true;
   };
   /**
    * It goes over the ground by itself, all in one piece: it slides between the ground's characters as
-   * whoever moves does (drawings/glide.ts), instead of from one to the next.
+   * whoever moves does (drawings/glide.ts), instead of from one to the next. `apart`: each of its
+   * characters does so by itself.
    */
-  glides?: boolean;
+  glides?: boolean | 'apart';
   /** It lies under whoever moves, boats too, where the rest of its layer goes over them. */
   under?: boolean;
 };
@@ -103,7 +107,7 @@ export type TouchScene = {
 
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
-  | { kind: 'crown' | 'water' | 'bed' | 'grass' }
+  | { kind: 'crown' | 'water' | 'flood' | 'bed' | 'grass' }
   /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
   | { kind: 'gust'; trees: number; blades: number; again: number }
   /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */
