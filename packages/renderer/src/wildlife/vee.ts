@@ -23,13 +23,13 @@ export type Vee = {
 };
 /**
  * The stroke that lies the way an arm goes on the screen. Where it hardly climbs, how high in its character
- * it is there tells which: `"=_` and on in the next row, so that it reads as one line.
+ * it is there tells which: `"-_` and on in the next row, so that it reads as one line.
  */
 const strokeOf = (x: number, y: number, down: number) => {
   const [across, falls] = [Math.abs(x), Math.abs(y)];
   if (across > 2 * falls) {
     const low = down - Math.round(down);
-    return low < -0.17 ? '"' : low > 0.17 ? '_' : '=';
+    return low < -0.17 ? '"' : low > 0.17 ? '_' : '-';
   }
   return falls > 2.2 * across ? '|' : x * y > 0 ? '\\' : '/';
 };

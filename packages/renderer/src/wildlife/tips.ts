@@ -31,8 +31,8 @@ export const TIPS = {
   /** From what speed of the water on it draws a V, m/s, and how long that is in a slow one, for each
    *  m/s more, and at most, m. */
   runs: 0.1,
-  vee: [2.2, 4.5],
-  longest: 7,
+  vee: [2.2, 3.4],
+  longest: 5.5,
   opens: 0.42,
   /** How often the trees are looked at, s, and how far the view moves before that, degrees. */
   looks: 3,
