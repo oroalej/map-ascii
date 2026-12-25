@@ -40,7 +40,7 @@ export type StreetWork =
       | 'haul'
       | 'push'
     )
-  | ('phone' | 'note' | 'sweep' | 'hook')
+  | ('phone' | 'note' | 'sweep' | 'mow' | 'hook')
   | ('hose' | 'bucket')
   | ('halt' | 'beckon' | 'beckon-both');
 /** What of that is done with something in their hands; the others have a figure of their own. */

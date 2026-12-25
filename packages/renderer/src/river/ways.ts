@@ -313,6 +313,11 @@ export class Ways {
     this.gather();
   }
 
+  /** Whether all of them are laid. */
+  get done(): boolean {
+    return !this.todo.length;
+  }
+
   /** Lays what is left, for so many ms at the most but always some: true once there is nothing more to do. */
   lay(shore: Shore, most = Infinity): boolean {
     if (!this.todo.length) return true;
@@ -331,7 +336,7 @@ export class Ways {
       this.laid.set(tile.life, { tile, ...from, ways, posts });
     } while (this.todo.length && performance.now() < until);
     this.gather();
-    return !this.todo.length;
+    return this.done;
   }
 
   private gather() {

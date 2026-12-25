@@ -176,6 +176,7 @@ Bamboo along the river (2026-12-24, the owner's wish): `climate.trees.banks` put
 | Kapok fluff | March and April | The pods open after the leaves have fallen ([Wikipedia](https://en.wikipedia.org/wiki/Ceiba_pentandra)); it drifts over [UP Los Baños](https://www.gmanetwork.com/news/hashtag/content/687826/floating-fiber-from-kapok-tree-in-uplb-makes-for-a-serene-4pm-scene/story/) in those months | All of it for Naga |
 | Birds at dusk | All year | Asian glossy starlings come by the thousand to the square of [Tagbilaran, Bohol](https://www.birding2asia.com/InFocus/AsianGlossyStarling.html) | **No such roost was found described in Naga** |
 | Leaf showers | November to February, most in December | Talisay sheds most in November and December ([Avrotor, 2009](https://avrotor.blogspot.com/2009/11/its-autumn-with-talisay-tree.html)), when the amihan comes in surges ([PAGASA](https://pagasa.dost.gov.ph/press-release/190)) | That the two make clouds of leaves in Naga, and how often |
+| Empty lots, moss and vines (`climate.overgrowth`) | Highest from September to December, lowest in April | Rain falls on 19 to 23 days a month from September to January and on 8 to 13 from February to May in Daet ([PAGASA normals 1991-2020](https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf)); plant cover as for grass | All of it but the months: which lots, corners, fences and houses, what lies on a lot and when it is cut. No empty lot or empty house in Naga was looked up |
 | The floor of the woods | Brown leaves most in March and April, green plants from June to November | In seasonal forests of western Thailand most leaves fall in the cool, dry season ([Mahidol University](https://repository.li.mahidol.ac.th/handle/123456789/90929), as a web search quotes it) | The months and shares for Naga: **no count from Bicol was found** |
 | Trees by area | Acacias along the highways, palms in the subdivisions, mangoes in old yards | The council's resolution of 2013 ("Old giants", above) for the highway; national rules for subdivisions ([HLURB, 1994](https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/10/48498)) and a study of home gardens in [Inopacan, Leyte](https://atr.vsu.edu.ph/article/view/249), both as a web search quotes them | Which tree stands where, how many there are, and all of it for the subdivisions and yards of Naga itself |
 | Trees along the creeks | All year | Trees are planted along Naga's creeks against erosion ([Pasugo, 2025](https://www.pasugo.com.ph/?p=147635), as a web search quotes it) | Where the bands are, how wide, and that most creeks have one |
@@ -200,6 +201,12 @@ Where to see them (the Month is in the menu under "Sky and season"):
 | An old balete | any month | `/naga?lat=13.62010&lng=123.17981&z=20` |
 | An old kapok and its fluff | Month March or April | `/naga?lat=13.62371&lng=123.18328&z=19.3&month=3` |
 | A leaf shower, within a minute or so | Month December or January, Wind Gusty | `/naga?lat=13.62375&lng=123.18300&z=19.2&month=12` |
+| Empty lots, high and green, then low and yellow | Month October, then April | `/naga?lat=13.62838&lng=123.1781&z=20&month=10` |
+| A man cutting a lot (which lots have one changes by the day) | by day, Month July or October | `/naga?lat=13.62901&lng=123.17827&z=19&month=7` |
+| Moss along the shaded side of General Luna Street | Month October, then April | `/naga?lat=13.6229&lng=123.1845&z=20&month=10` |
+| Vines on a fence, and on a wall | Month October, then April | `/naga?lat=13.62793&lng=123.19636&z=20&month=10`, `/naga?lat=13.63234&lng=123.20801&z=20.5&month=10` |
+| An empty house under vines | Month October, then April | `/naga?lat=13.61873&lng=123.18635&z=20&month=10` |
+| Leaves on roofs, swept down by a gust | Month March, Wind Gusty | `/naga?lat=13.62027&lng=123.18125&z=20&month=3` |
 
 - **Fire trees are rare in Naga.** The [Ateneo de Naga roadside census](https://shanebimeda.github.io/treesinDcity/) of December 2017 to May 2019 counted 2 of them among 1,191 trees in Liboton, San Felipe and Pacol, and none among 146 in Del Rosario. It covered main roads due for widening, not parks, campuses or yards. The map shows many more because the owner asked for whole streets of them, and the pack's `source` says so.
 - **Real trees by species.** The same census mapped positions and species. No licence was found, so its data is not used. With the institute's permission it could put real acacias and narras on those roads.
@@ -899,6 +906,28 @@ For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 | A generator at the mall in the dark, at 22:00, 25 to 45 seconds after the cut | `/naga?lat=13.6146&lng=123.1936&z=18` |
 | A sheet that tears off a roof, after 50 to 80 seconds, and the tarp | `/naga?lat=13.62603&lng=123.18208&z=19.5` |
 | Leaves in the gusts, and on the ground after two minutes | `/naga?lat=13.63155&lng=123.18407&z=19.5` |
+
+## River banks, creeks and rapids
+
+Asked for by the owner on 2026-12-25 (SPEC §4 "Water"). The river, the creeks, the ponds and how steep the land is are mapped; what the banks are made of, where the rocks lie and which piece of a bank falls in are illustrative.
+
+- *Bends.* A river cuts the outer bank of a bend steep and lays sand and mud down along the inner one ([cut bank](https://en.wikipedia.org/wiki/Cut_bank), [bank erosion](https://en.wikipedia.org/wiki/Bank_erosion)). The map follows that rule at Naga's own bends; no survey of them was found.
+- *Stones.* Parts of the Naga River have built banks: a 1.08 km revetment with sheet piles and riprap at Barangay Tabuco was finished in early 2025 ([Context.ph](https://context.ph/?p=35696)). Where exactly it runs was not found, so the stony stretches on the map are not that one, nor any other.
+- *Rapids.* Streams have rapids at slopes of about 1 to 5 %, and steps and pools above that ([channel types](https://en.wikipedia.org/wiki/Channel_types)). The map goes by the relief, which knows the land in steps of some 100 m, so a short drop is missed.
+- *Left out: a river that moves over the years.* No map or survey of how the Naga or the Bicol River has shifted in recent times was found. Drawn on the year slider it would pass for history, so pieces of the banks only fall in after floods and heal again. The one change that is sourced, the cut of the old bend, stays ("The old river bend").
+- *Waiting for map data.* The fish ponds by the Bicol River (about 13.6186, 123.173) are not on OpenStreetMap, so the map has no water there to lie still.
+
+For owner review in `pnpm dev`:
+
+| What | Where |
+| --- | --- |
+| Steep, stony and grassy banks at a bend, trees in the water, noon | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
+| The same at Magsaysay Bridge | `/naga?lat=13.6328&lng=123.1953&z=19.2&month=8` |
+| Rapids below Isarog | `/naga?lat=13.65693&lng=123.32247&z=19` |
+| A creek on the plain | `/naga?lat=13.6170&lng=123.2017&z=19.2` |
+| A still pond | `/naga?lat=13.61685&lng=123.22684&z=19.5` |
+| A creek that pours into the Bicol River: pick Downpour and wait three minutes | `/naga?lat=13.6112&lng=123.1858&z=18.3` |
+| Banks that give way: pick Downpour, wait two minutes | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
 
 ## Traffic lights: brownouts, nights and motorcycles
 

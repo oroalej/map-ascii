@@ -69,6 +69,8 @@ export type RoadMesh = {
   bridges?: Float32Array;
   /** The drives from the houses to them (raster/driveways.ts). */
   drives?: Float32Array;
+  /** The empty lots along them (raster/empty-lots.ts). */
+  lots?: Float32Array;
   /** Ground meters in a tile unit. */
   unitMeters: number;
 };

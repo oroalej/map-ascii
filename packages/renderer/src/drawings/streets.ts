@@ -22,6 +22,7 @@ import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { fogLight } from '../life/fog-light';
 import { mistUniforms } from '../life/mist';
+import { mossiness } from '../life/moss';
 import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import { pedestrianState, signalLeft, signalLight, signalState } from '../life/signals';
@@ -54,6 +55,7 @@ import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { quarterPlace, quarterUniforms } from './quarters';
 import { castShelter, shelterUniforms } from './shelter';
+import { castShore, shoreUniforms } from './shore';
 import { createPoles, leansOver, raisePoles } from './poles';
 import { drawUprights, tileAround } from './upright';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
@@ -334,6 +336,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       u_riverTone: riverTone(frame.weather.year),
       ...muddyUniforms(frame.mud, frame.scene.texture),
       u_wet: frame.weather.wet ?? 0,
+      u_vines: frame.weather.year?.overgrown ?? -1,
     },
     programs.fullUniforms,
   );
@@ -353,6 +356,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   const ground = linkGround(gl, programs);
   if (!ground) return;
   castShelter(gl, programs, targets, frame);
+  castShore(gl, programs, targets, frame);
   const place = placeUniforms(programs.roads, targets, frame);
   gl.useProgram(ground.program);
   setChangedUniforms(
@@ -371,9 +375,11 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),
       ...shelterUniforms(programs, frame, programs.roads.texture),
+      ...shoreUniforms(programs, frame, programs.roads.texture),
       u_ripples: rippleUniforms(weather.ripples),
       ...mistUniforms(weather, frame.daylight, weather.mist ? fogLight(frame) : undefined),
       ...strawUniforms(weather.year),
+      u_moss: mossiness(weather.year, metersPerPx * box[0]),
       ...dustUniforms(frame),
       ...quarterUniforms(gl, ground, frame),
     },
@@ -390,8 +396,10 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   // Creeks and footpaths are lines of the ground's own, and go under the bridges.
   if (draw)
     for (const { tile, mesh } of meshes) draw(From.lines, tile, instances(gl, mesh.lines, 2));
-  // These have a program and textures of their own, so the marks are set up again after them.
-  if (drawBridges(gl, programs, targets, frame, place)) draw = marks(gl, programs, targets, frame);
+  // These have programs and textures of their own, so the marks are set up again after them.
+  const brooks = !!draw && !frame.focused && frame.brooks?.(gl, programs, targets, frame);
+  if (drawBridges(gl, programs, targets, frame, place) || brooks)
+    draw = marks(gl, programs, targets, frame);
   if (!draw) return;
   for (const { tile, mesh } of meshes) if (mesh.roads) draw(From.records, tile, mesh.roads);
   if (metersPerPx * box[0] <= NEAR)

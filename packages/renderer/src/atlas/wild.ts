@@ -21,7 +21,7 @@ import { swollen } from './storm';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
 import { view, viewBounds } from './view';
-import { rainIn, leavesLie } from './weather';
+import { rainIn, leavesLie, lotsNow } from './weather';
 import { species } from './year';
 
 /** Wild animals, the rice fields and the river's own water. */
@@ -95,6 +95,8 @@ const wildScene = (
     trees: atlas.cells.crownTiles,
     ...(atlas.modules.surfaces && { species: species(atlas) }),
     lay: leavesLie(atlas),
+    // Where the streets are not drawn, the lots along them aren't either.
+    lotDay: atlas.picture.programs?.roads && lotsNow(atlas, performance.now())?.day,
     roosts: !!atlas.options.climate?.trees?.old?.roosts,
     quarters: atlas.tileCache.source.quarters,
     swallows: year.nature.swallows,
@@ -165,6 +167,7 @@ export const flowWater = (atlas: AtlasState) => {
     {
       ...{ clock, moment: day.moment, rush, swell: swollen(atlas), year: year.nature },
       wide: characterMeters(atlas.camera),
+      relief: atlas.slopes.heights,
       mud: atlas.slopes.mud?.runs
         ? (at) => {
             const mud = atlas.slopes.mud!.gauge([...at], 12);
