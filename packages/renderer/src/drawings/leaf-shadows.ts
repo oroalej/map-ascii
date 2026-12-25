@@ -63,8 +63,11 @@ export function leafPairs(
   const lamps = fixtures.flatMap((fixture) => {
     if (fixture.kind !== 'streetlight' || fixture.out || fixture.state === LampState.dead)
       return [];
+    const { style = 'streetlight' } = fixture;
+    // A lone bulb is too dim for one.
+    if (style === 'bulb') return [];
     const { x, y } = lngLatToTile(on, ...fixture.tip);
-    const past = PAIR.past[fixture.style ?? 'streetlight'];
+    const past = PAIR.past[style];
     return [{ x, y, past, byte: lightByte(fixture.state, fixture.seed) }];
   });
   const out: number[] = [];

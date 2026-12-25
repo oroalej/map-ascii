@@ -52,7 +52,7 @@ vec3 lampTint(vec3 own, int tint) {
 /** A light's byte in the texture's G channel: its state (bits 0–2) and seed (3–7, 0–31). */
 export const lightByte = (state: LampState, seed: number) => (state & 7) | ((seed & 31) << 3);
 
-export { LAMP_STRIDE } from './geometry';
+export { LAMP_STRIDE, LAMP_STYLES } from './geometry';
 
 /** Floats per floodlight in a tile's `floods`: its center x, y and radius (tile units). */
 export const FLOOD_STRIDE = 3;

@@ -145,6 +145,8 @@ export const STAMPS = {
   goes: COUNTS.green[0]!,
   // On a grave, which the ground's own pass is under.
   candle: ['L', '', "'", "'", "'", "'"],
+  // A lone lamp on a post or a wall.
+  bulb: ['m', '@L*L', '-@', '*', '*'],
 } satisfies Record<string, Stamp>;
 export type StampKind = keyof typeof STAMPS;
 const KINDS = Object.keys(STAMPS);

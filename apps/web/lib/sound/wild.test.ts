@@ -287,6 +287,15 @@ describe('the river and the plaza', () => {
   });
 });
 
+it('plays the tune of an LED screen close by, and of one that was clicked wherever it is', () => {
+  const s = scene({ zoom: 20 });
+  const tune = { kind: 'jingle', id: 3, lng: 0, lat: 0 } as const;
+  expect(new Cues().hear(s, tune, 0)?.name).toBe('jingle');
+  const far = { ...tune, lng: 65 * METER };
+  expect(new Cues().hear(s, far, 0)).toBeUndefined();
+  expect(new Cues().hear(s, { ...far, asked: true }, 0)?.name).toBe('jingle');
+});
+
 describe('the streetlights at dusk', () => {
   /** What is heard of so many lamps a second along a street, 30 m apart, for so many seconds. */
   const wave = (rate: number, seconds: number, east = 0) => {

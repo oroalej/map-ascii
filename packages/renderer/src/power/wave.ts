@@ -482,7 +482,7 @@ export class LampWave {
               ...lamp,
               state: LampState.working,
               seed: (lamp.seed & 7) | (mine.tint << 3),
-              level: mine.pool,
+              level: mine.pool * (lamp.level ?? 1),
             },
           ];
         });

@@ -63,7 +63,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'blooms' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'screens' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -220,7 +220,12 @@ const FROG = 0x8fdc4c;
  * The rest of what lives by the water (wildlife/) or is out in the fields (fields/), and what comes with
  * an accident (life/crash.ts): its name, what it is drawn with, and its color.
  */
-const WILD: readonly (readonly [Known | AtCrash | 'termites', string, string, number])[] = [
+const WILD: readonly (readonly [
+  Known | AtCrash | 'termites' | 'screens',
+  string,
+  string,
+  number,
+])[] = [
   ['bathers', 'Bathing carabaos (simulated)', '(##)~', 0x9a8f86],
   ['net-fishing', 'Net fishing (simulated)', '.:*:.', 0xdfe8ee],
   ['lamp-fishing', 'Lamp fishing (simulated)', '=(*)=', 0xffd58a],
@@ -228,6 +233,7 @@ const WILD: readonly (readonly [Known | AtCrash | 'termites', string, string, nu
   ['scarecrows', 'Scarecrows (simulated)', '-/#\\-', 0xd8a860],
   ['straw-fires', 'Straw fires (simulated)', '~+*^~', 0xff8c3a],
   ['termites', 'Winged termites (simulated)', "v'^`x", 0xffdc9a],
+  ['screens', 'LED screens (illustrative)', '@#%*@', 0x5aa8ff],
   ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],
   ['officer', 'Police officers (simulated)', '#@)', 0x3f68d0],
   ['towtruck', 'Tow truck (simulated)', '[==]*=)', 0xf2f4f7],

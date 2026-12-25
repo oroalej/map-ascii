@@ -3,7 +3,13 @@ import { WALL_STRIDE } from './wall-records';
 import { ROAD_STRIDE } from './road-records';
 import { describe, expect, it } from 'vitest';
 import { classId, Flags, Marking, markingOf, TREE_KINDS, variantCode } from '../classes';
-import { graveSeed, LAMP_STRIDE, lifeTransferables, unpackFootprints } from '../life/geometry';
+import {
+  graveSeed,
+  LAMP_STRIDE,
+  LAMP_STYLES,
+  lifeTransferables,
+  unpackFootprints,
+} from '../life/geometry';
 import { LabelRank } from '../labels';
 import { LifeLine, PLACE_CODES, PLACE_STRIDE } from '../life/geometry';
 import { curvePose, fillet } from '../life/curves';
@@ -2085,7 +2091,7 @@ describe('buildTileGeometry life', () => {
     expect(past(6, { detail_overhead: true })).toBeCloseTo(open);
   });
 
-  it('lines major and secondary roads with streetlights, not side streets', () => {
+  it('lines major and secondary roads with streetlights, and side streets with a lone lamp or two', () => {
     const road = (cls: string, id: string, y: number) =>
       feature(2, { class: cls, id }, [
         [
@@ -2093,12 +2099,21 @@ describe('buildTileGeometry life', () => {
           [2000, y],
         ],
       ]);
-    const lampsOn = (cls: string) =>
-      buildTileGeometry({ roads: layer([road(cls, 'r', 500)]) }, createIdRegistry(), tile).life
-        .lamps.length;
-    expect(lampsOn('road_major')).toBeGreaterThan(0);
-    expect(lampsOn('road_mid')).toBeGreaterThan(0);
-    expect(lampsOn('road_minor')).toBe(0);
+    const lampsOn = (cls: string) => {
+      const { lampStyles } = buildTileGeometry(
+        { roads: layer([road(cls, 'r', 500)]) },
+        createIdRegistry(),
+        tile,
+      ).life;
+      const styles = [...lampStyles!].map((style) => LAMP_STYLES[style]);
+      return { all: styles.length, lone: styles.filter((style) => style === 'bulb').length };
+    };
+    const [major, mid, minor] = ['road_major', 'road_mid', 'road_minor'].map(lampsOn);
+    expect(major).toMatchObject({ lone: 0 });
+    expect(mid).toMatchObject({ lone: 0 });
+    expect(Math.min(major!.all, mid!.all)).toBeGreaterThan(2 * minor!.all);
+    expect(minor!.lone).toBe(minor!.all);
+    expect(minor!.lone).toBeGreaterThan(0);
   });
 
   it('tells each streetlight its street: by its name, or as a way of its own', () => {

@@ -15,7 +15,7 @@ import {
   lngLatToTile,
 } from '../raster/tile-space';
 import type { TileId } from '../tiles';
-import { SIGNAL_STRIDE, type LifeGeometry } from './geometry';
+import { LAMP_STYLES, SIGNAL_STRIDE, type LampStyle, type LifeGeometry } from './geometry';
 import { LAMP_STRIDE, LampState, lightByte, placeSeed, SIDE_CELLS, type LightGrid } from './lights';
 import { signalLight, signalState, type SignalOffsets } from './signals';
 import { boundsOf } from './occupancy';
@@ -43,7 +43,7 @@ export type LegacyStreetFixture = FixtureBody &
         tint?: number;
         roadCenter: Point;
         site?: boolean;
-        style?: 'streetlight' | 'lantern';
+        style?: LampStyle;
       }
     | { kind: 'signal'; group: 'a' | 'b'; midBlock: boolean }
     | {
@@ -204,13 +204,16 @@ export function tileFixtures(tile: TileId, geo: LifeGeometry): LegacyStreetFixtu
     const dx = geo.lamps[i + 4]! - x,
       dy = geo.lamps[i + 5]! - y;
     const fixture = body(x, y, dx || dy ? dx : 0, dx || dy ? dy : -1, Math.hypot(dx, dy));
+    const style = LAMP_STYLES[geo.lampStyles?.[i / LAMP_STRIDE] ?? 0]!;
     // Lamp flicker uses the original five-bit seed.
     out.push({
       ...fixture,
       kind: 'streetlight',
-      ...(geo.lampSites?.[i / LAMP_STRIDE] !== 1 ? { supportKey: lampSupportKey(tile, x, y) } : {}),
+      ...(geo.lampSites?.[i / LAMP_STRIDE] !== 1 && style !== 'bulb'
+        ? { supportKey: lampSupportKey(tile, x, y) }
+        : {}),
       site: geo.lampSites?.[i / LAMP_STRIDE] === 1,
-      style: geo.lampStyles?.[i / LAMP_STRIDE] === 1 ? 'lantern' : 'streetlight',
+      style,
       state: geo.lamps[i + 2]! as LampState,
       seed: geo.lamps[i + 3]!,
       roadCenter: tileToLngLat(tile, { x: geo.lamps[i + 6]!, y: geo.lamps[i + 7]! }),
@@ -514,7 +517,7 @@ export function packFixtures(
   }
   for (const fixture of fixtures) {
     if (fixture.kind !== 'streetlight') continue;
-    const min = fixture.site ? 18 : 15;
+    const min = fixture.site ? 18 : fixture.style === 'bulb' ? 16 : 15;
     const opacity = zoom < min ? 0 : bandVisibility({ min }, zoom);
     if (opacity <= 0) continue;
     let [x, y] = grid.toCell(...fixture.base);

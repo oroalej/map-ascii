@@ -42,6 +42,7 @@ import type {
   RuntimeCityLife,
   ClimateConfig,
   FacadeLook,
+  ScreenLook,
   RuntimeDialogueCatalog,
   ProcessionRoute,
   MountainRain,
@@ -220,6 +221,7 @@ import {
   FLOOD,
   SHOP,
   spawnMargin,
+  LONE_LAMP,
   STREETLIGHT,
   windowShareUniform,
   type Activity,
@@ -227,6 +229,7 @@ import {
 import {
   FLOOD_STRIDE,
   LAMP_STRIDE,
+  LAMP_STYLES,
   LampState,
   placeSeed,
   SHOP_STRIDE,
@@ -359,6 +362,7 @@ import type { SightScene } from './storm/sights';
 import type { Runoff } from './runoff';
 import type { Cuts, Drains, DrainTap, Sights, Waters } from './storm';
 import type { River } from './river';
+import type { Screens } from './screens';
 import type { MistTrail, Wildlife } from './wildlife';
 import type { WildCue, WildScene } from './wildlife/scene';
 import type { Calendar } from './fields/farms';
@@ -564,6 +568,8 @@ export type AtlasOptions = {
   climate?: ClimateConfig;
   /** What some buildings' walls look like (its pack's `facades`), once the map is tilted. */
   facades?: readonly FacadeLook[];
+  /** Its big LED screens (its pack's `screens`). */
+  screens?: readonly ScreenLook[];
   /**
    * Fetches where rainwater runs down its streets (`<slug>.runoff.json`), asked for once it rains
    * hard; without it, rain only makes puddles.
@@ -1780,7 +1786,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       fireflies: fireflies?.shown(now),
       frogs: !!wildlife?.chorus.count,
       runoff: waterInReach()?.shows(viewBounds(), characterMeters(camera)),
-      wild: wildlife?.seen,
+      wild:
+        !isFar(camera) && screens?.within(viewBounds())
+          ? [...(wildlife?.seen ?? []), 'screens']
+          : wildlife?.seen,
       festive: festive?.seen,
       crops: inPast() ? undefined : fields?.crops(characterMeters(camera)),
       ages: !!programs?.roads && !inPast(),
@@ -2852,8 +2861,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       });
     }
     const found = life.lamps;
-    const radius = STREETLIGHT.radius / metersPerUnit(tile);
     for (let i = 0; i < found.length; i += LAMP_STRIDE) {
+      const lone = LAMP_STYLES[life.lampStyles?.[i / LAMP_STRIDE] ?? 0] === 'bulb';
+      const radius = (lone ? LONE_LAMP : STREETLIGHT).radius / metersPerUnit(tile);
       const [lng, lat] = tileToLngLat(tile, { x: found[i]!, y: found[i + 1]! });
       // The pool, centered out over the road.
       const x = found[i + 4]!;
@@ -2867,8 +2877,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         north: tileToLngLat(tile, { x, y: y - radius }),
         state: found[i + 2]! as LampStateValue,
         // The other bits of one that works are its tint (lights.ts `lampTint`).
-        seed: found[i + 2] ? found[i + 3]! : found[i + 3]! & 7,
+        seed: found[i + 2] || lone ? found[i + 3]! : found[i + 3]! & 7,
         street: life.lampStreets?.[i / LAMP_STRIDE],
+        ...(lone && { level: LONE_LAMP.strength }),
       });
     }
     const placed = { shops: tileShops, lamps: tileLamps };
@@ -4162,6 +4173,38 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // The water stays as the ground has it.
       () => {},
     );
+  /** The LED screens, and the colored light by night (screens/). */
+  let screens: Screens | undefined;
+  const loadScreens = () =>
+    void import('./screens').then(
+      (of) => {
+        screens = new of.Screens(options.screens ?? []);
+        drawDirty = true;
+      },
+      // The streets have the light of their lamps alone.
+      () => {},
+    );
+  /** What the screens show now: they are of our own day, and no story is told with them. */
+  const stepScreens = (time: number) => {
+    const scene = { time: reducedMotion ? 0 : time, minutes: cityMinutes, still: reducedMotion, unpowered: isDark }; // prettier-ignore
+    const cues = screens?.step(stormsHere() ? scene : undefined);
+    if (lifeActive()) for (const cue of cues ?? []) emit('cue', cue);
+  };
+  /** How far beside a screen a click still counts, m: a character or so, and more under a finger. */
+  const screenSlack = (pointerType: string) =>
+    (pointerType === 'mouse' ? 1 : 2) * characterMeters(camera);
+  const screenAt = (point: readonly [number, number], pointerType: string) =>
+    !isFar(camera) && !!screens?.at(groundAt(point), screenSlack(pointerType));
+  /** The visitor clicked a screen: it goes on to its next ad, and whoever is before it looks up. */
+  const pressScreen = (point: readonly [number, number], pointerType: string) => {
+    if (isFar(camera)) return false;
+    const pressed = screens?.press(groundAt(point), screenSlack(pointerType));
+    if (!pressed) return false;
+    drawDirty = true;
+    emit('cue', pressed.cue);
+    feelAt(pressed.at, ['bigscreen'], 22, 2);
+    return true;
+  };
   /** The rice fields, for a city that has them (fields/). */
   let fields: Fields | undefined;
   const loadFields = () => {
@@ -4307,6 +4350,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             loadFire();
             loadFields();
             loadWater();
+            loadScreens();
           },
           // Offline or a stale deploy: the cells alone still make the map.
           () => (surfacesLoaded = true),
@@ -5138,6 +5182,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           };
         }
         const { scene, lighting, crowned, lined, shadows } = still!;
+        stepScreens(time);
         const drawn = drawings &&
           placement &&
           roadLayers && {
@@ -5186,6 +5231,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             beams: knobs.beams,
             blackout: currentOutage()?.fault ? true : stormy || shower ? false : undefined,
             fire: shining,
+            screens: screens?.lit,
             unpowered: isDark,
             theme: themeRes,
             lighting,
@@ -5262,6 +5308,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               festive?.draw(gl, programs!, targets!, all);
               mountain?.drawUnder(gl, programs!, targets!, all, now);
               drawings!.drawMoving(gl, programs!, targets!, all);
+              screens?.draw(gl, programs!, targets!, all);
               drawings!.tellSplashes(lifeAgents, now, {
                 cue: (cue) => emit('cue', cue),
                 feel: feelAt,
@@ -5997,6 +6044,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     poking: (point, pointerType) =>
       poking(point, performance.now()) ||
       cloudAt(point) ||
+      screenAt(point, pointerType) ||
       (!tapFactual && !!(lampAt(point, pointerType) || signalAt(point, pointerType))),
     flick: blow,
     press: (point, pointerType) => {
@@ -6032,7 +6080,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const lamp = light ? undefined : lampAt(point, pointerType);
       const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
       tapFollowed = tapFactual = false;
-      if (blowCloud(point)) return;
+      if (blowCloud(point) || pressScreen(point, pointerType)) return;
       const falls = splashFalls([at[0], at[1]]);
       wildlife?.poke(at);
       fields?.poke(at);

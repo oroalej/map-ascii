@@ -29,6 +29,7 @@ import {
   TREE_LOOKS,
 } from './climate';
 import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
+import { MOST_SCREENS } from './screens';
 import {
   DEFAULT_RHYTHM,
   FLYWAY_SPECIES,
@@ -1505,6 +1506,22 @@ export const Facade = z.strictObject({
   source: Source,
 });
 
+/** A big LED screen beside a street (screens.ts). */
+export const Screen = z.strictObject({
+  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a slug'),
+  /** The middle of its foot: off the street, and clear of the houses. */
+  at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+  facing: z.number().min(0).lt(360),
+  width: z.number().min(3).max(20).optional(),
+  high: z.number().min(4).max(25).optional(),
+  hours: z
+    .tuple([z.string().regex(CLOCK_TIME_PATTERN), z.string().regex(CLOCK_TIME_PATTERN)])
+    .refine(([from, to]) => from !== to, { message: 'it is never on' })
+    .optional(),
+  /** Who says that it stands there, or that nobody does: "Illustrative: …". */
+  source: z.string().min(1),
+});
+
 const TreeSpeciesSchema = z
   .strictObject({
     name: z.string().min(1),
@@ -2912,6 +2929,14 @@ export const City = z
       .max(MOST_FACADES)
       .refine((all) => new Set(all.map((one) => one.building)).size === all.length, {
         message: 'duplicate building',
+      })
+      .optional(),
+    /** Its big LED screens (screens.ts). */
+    screens: z
+      .array(Screen)
+      .max(MOST_SCREENS)
+      .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, {
+        message: 'duplicate id',
       })
       .optional(),
     /**

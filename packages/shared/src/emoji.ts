@@ -112,6 +112,7 @@ export const EMOJI_MOODS = [
   'call',
   'ticket',
   'idea',
+  'bigscreen',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
 /** What is nobody has words of its own, and only these moods. */
@@ -234,6 +235,7 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   call: '📞',
   ticket: '📝',
   idea: '💡',
+  bigscreen: '📺',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},

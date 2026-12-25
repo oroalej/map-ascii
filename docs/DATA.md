@@ -212,6 +212,10 @@ City {                           // cities/<slug>/city.json
   facades?: { building: string; name: string; color?: string; trim?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
     style?: 'house' | 'block' | 'balcony' | 'ribbon' | 'curtain' | 'blank' | 'school' | 'hospital' | 'church' | 'arcade' | 'hall';
     storeys?: number; sign?: string; source: Source }[];
+  // Big LED screens (SPEC.md §4), at most 12. `at` is the middle of the foot, off the street and clear of houses; `facing` is where
+  // it shines, degrees clockwise from north; `high` its middle, m (default 9, as `width`); `hours` from when to when it is on.
+  // `source` says who saw it there, or starts with "Illustrative:".
+  screens?: { id: string; at: [number, number]; facing: number; width?: number; high?: number; hours?: [string, string]; source: string }[];
   region: { name: string; osm_relation?: string } | { bbox: [number, number, number, number]; include_boundary?: true };
   subdivision: { admin_level: number; label: LocalizedText };        // e.g. 10, "barangay"
   languages: string[];           // extra content languages besides "en", e.g. ["fil", "bcl"]

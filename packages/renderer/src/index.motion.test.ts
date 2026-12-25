@@ -43,6 +43,7 @@ import { activityLevels } from './life/config';
 import { LifeInspection } from './life/inspection';
 import { asciiPass } from './ascii';
 import { drawGround, drawMoving } from './drawings';
+import { drawScreens } from './screens/draw';
 import {
   cellPass,
   crownPass,
@@ -174,6 +175,7 @@ vi.mock('./scene', async (load) => {
 vi.mock('./ascii', async (load) => ({ ...(await load<object>()), asciiPass: vi.fn() }));
 const leaning = vi.hoisted(() => ({ shown: undefined as object | undefined }));
 const planted = vi.hoisted(() => ({ ready: false }));
+vi.mock('./screens/draw', () => ({ drawScreens: vi.fn() }));
 vi.mock('./drawings/tilt', () => ({ shownOf: () => leaning.shown }));
 vi.mock('./drawings', async () => ({
   TiltRead: (await import('./tilt-read')).TiltRead,
@@ -1887,6 +1889,43 @@ describe('live motion preference', () => {
     expect(trees()).toEqual([]);
     atlas.setLife({ time: 1200, enabled: false });
     expect(trees()).toEqual([]);
+  });
+  it('has an LED screen go on to its next ad where it is clicked, and none in the past', async () => {
+    atlas.destroy();
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lng: 0, lat: 0, zoom: 19 },
+      year: 2026,
+      lifeWorker: false,
+      life: { time: 1200, wind: 'calm' },
+      screens: [{ id: 'corner', at: [0, 0], facing: 180 }],
+      now: () => new Date('2026-06-01T12:00:00Z'),
+    });
+    const cues = vi.fn();
+    atlas.on('cue', cues);
+    await vi.dynamicImportSettled();
+    draw(100);
+    await vi.dynamicImportSettled();
+    draw(400);
+    const shown = () => {
+      vi.mocked(asciiPass).mock.lastCall![4].drawMoving!({} as never);
+      return vi.mocked(drawScreens).mock.lastCall![3].screens!;
+    };
+    expect(shown()).toHaveLength(1);
+    const middle = [200, 150] as const;
+    input.intents!.tap([middle[0] + 90, middle[1]], 'mouse');
+    expect(cues).not.toHaveBeenCalled();
+    input.intents!.tap([...middle], 'mouse');
+    expect(cues).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: 'jingle', asked: true, lng: 0, lat: 0 }),
+    );
+    atlas.setHistory({ stops: [{ year: 1950 }, { year: 2026 }], mapFrom: 2016 } as never);
+    atlas.setYear(1950);
+    draw(800);
+    expect(shown()).toEqual([]);
+    input.intents!.tap([...middle], 'mouse');
+    expect(cues).toHaveBeenCalledOnce();
   });
   const defaultGetExtension = vi.fn(() => null);
   let canvas: HTMLCanvasElement,

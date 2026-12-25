@@ -9,6 +9,7 @@ import {
   type RuntimeDialogueCatalog,
   type ClimateConfig,
   type FacadeLook,
+  type ScreenLook,
   type TrafficMix,
 } from '@atlas/shared';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
@@ -82,6 +83,7 @@ export function AtlasCanvas({
   traffic,
   climate,
   facades,
+  screens,
   timezone,
   cityLife,
   dialogue,
@@ -101,6 +103,7 @@ export function AtlasCanvas({
   traffic?: TrafficMix | undefined;
   climate?: ClimateConfig | undefined;
   facades?: readonly FacadeLook[] | undefined;
+  screens?: readonly ScreenLook[] | undefined;
   timezone?: string | undefined;
   cityLife?: RuntimeCityLife | undefined;
   dialogue?: RuntimeDialogueCatalog | undefined;
@@ -255,6 +258,7 @@ export function AtlasCanvas({
         traffic,
         climate,
         facades,
+        screens,
         runoff: climate?.runoff && (() => loadRunoff(slug)),
         timezone,
         cityLife,
@@ -349,6 +353,7 @@ export function AtlasCanvas({
     traffic,
     climate,
     facades,
+    screens,
     timezone,
     cityLife,
     dialogue,
