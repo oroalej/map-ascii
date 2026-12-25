@@ -148,6 +148,7 @@ import {
   committedExit,
   directedVertex,
   endpointRoom,
+  oneWayEndRoom,
   prepareSignalRoute,
   prepareTurn,
   turn,
@@ -1314,6 +1315,11 @@ export class TileLife {
   /** Only route geometry is cached; pedestrian positions and crossing timers stay live. */
   pedestrianSegments(m: Mover, range: number, physicalRange: number) {
     return pedestrianSegments(this, m, range, physicalRange);
+  }
+
+  /** `exits.ts` `oneWayEndRoom`, where the diagnostics find it in every revision. */
+  oneWayEndRoom(m: Mover) {
+    return oneWayEndRoom(this, m);
   }
 
   /** Target-only limits from the live post-walker index, leaving safety caps to the guard. */

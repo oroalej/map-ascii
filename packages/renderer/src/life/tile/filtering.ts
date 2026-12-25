@@ -112,7 +112,9 @@ export function roadGapSafe(
   m: Mover,
   target: number,
   continuing = false,
+  /** Someone ahead whose side it is past by the time it gets there (`clearsLeader`). */
   cleared?: Mover,
+  /** It isn't turned yet, but would be all the way over. */
   turned = false,
 ): boolean {
   const at = life.offsetOf(m),

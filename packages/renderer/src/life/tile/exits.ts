@@ -342,6 +342,7 @@ export function plannedExit(
   m: Mover,
   vertex: number,
   options: readonly number[],
+  /** Where it means to go, whichever lane it is in. */
   intended = false,
 ): VehicleTurnPlan | undefined {
   if (!options.length || !m.routing) return;

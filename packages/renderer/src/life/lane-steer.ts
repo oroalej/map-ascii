@@ -13,7 +13,7 @@ export type SteerLimits = {
   maxSlope: number;
 };
 
-/** The steepest heading a vehicle may hold; `roadEnvelope` in tile/filtering.ts assumes this bound. */
+/** The steepest heading a vehicle may hold; `TileLife.roadEnvelope` assumes this bound. */
 export const MAX_STEER_SLOPE = Math.tan(Math.PI / 12);
 
 const SPEED_FLOOR = 1e-3;

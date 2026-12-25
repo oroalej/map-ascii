@@ -1,6 +1,11 @@
 /**
- * The life of the city, as the rest of the renderer imports it. The code is in two folders:
- * `tile/` has the agents of one map tile (`TileLife`), `world/` all tiles together (`LifeWorld`).
+ * The life layer's simulation (SPEC.md §4 "Life layer"), as the rest of the renderer imports it:
+ * vehicles, people, and boats moving along the lines of the tiles on screen, and flocks of birds
+ * circling over parks, trees, and water. The code is in two folders: `tile/` has the agents of one
+ * map tile (`TileLife`), `world/` all tiles together (`LifeWorld`). Agents live in tile units, per
+ * tile; a tile's agents are spawned from a seed made of its key when it comes into view, so the same
+ * tile always starts with the same agents. Pure TS: the renderer projects the agents onto the cell
+ * grid (passes.ts `lifePass`).
  */
 export { hashString, random } from './random';
 export {
