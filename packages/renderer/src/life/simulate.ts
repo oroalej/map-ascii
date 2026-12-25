@@ -462,6 +462,7 @@ import {
 import { JunctionTraffic } from './junction-traffic';
 import { JunctionCrossings } from './junction-crossings';
 import { TrainGreeting } from './train-greeting';
+import { TrainHorns } from './train-horns';
 import { RoadTalk } from './road-talk';
 import {
   crossingStates,
@@ -12896,6 +12897,8 @@ export class LifeWorld {
       people: (at, reach, moods) => this.tapPeople({ at }, reach, moods.length, moods),
     };
   }
+  /** The trains that blow for a crossing, for the sound. */
+  readonly horns = new TrainHorns();
   private fogMoods = new FogMoods();
   /** The same for whatever only happens where the visitor looks. */
   private streetsIn(bounds: LngLatBounds | undefined): SignalStreets {
@@ -17620,11 +17623,12 @@ export class LifeWorld {
       this.mixedZoom ? (life, m) => this.owns(life, m) : undefined,
       env.inspecting,
     );
-    crossingStates(
+    const blows = crossingStates(
       [...this.tiles.values()],
       this.mixedZoom ? (life, m) => this.owns(life, m) : undefined,
       env.inspecting,
     );
+    this.horns.step(blows, this.clock);
     for (const life of this.tiles.values()) life.railCrossings.sweep(clamped);
     const seamLimits = new Map<Mover, SeamLimit>();
     const intents: {

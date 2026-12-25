@@ -74,6 +74,8 @@ import {
   fireworkBursts,
   fixturePlaces,
   groundUnder,
+  tallAround,
+  wallsBetween,
   groupsInView,
   soundingActs,
   type Interaction,
@@ -1421,8 +1423,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     options.cityLife?.seasons?.some((season) => !!season.fireworks) === true,
     !!season?.fireworks && camera.zoom < FIREWORKS.hideZoom,
     options.cityLife?.seasons?.some((season) => !!(season.candles || season.visitors)) === true,
-    // Which roof is where: at Christmas some have bulbs round them.
-    !!options.cityLife?.folklore || options.cityLife?.seasons?.some((season) => !!season.christmas) === true, // prettier-ignore
+    // Which roof is where: at Christmas some have bulbs round them, and tall ones throw sounds back.
+    !!options.cityLife?.sounds || !!options.cityLife?.folklore || options.cityLife?.seasons?.some((season) => !!season.christmas) === true, // prettier-ignore
     // Where the farmland is: palay dries beside it, and fields/ divides it.
     !!options.climate?.crops?.rice,
     !!options.cityLife?.sounds?.roosters,
@@ -1693,6 +1695,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     below: {},
   });
   let underfoot: Surroundings['underfoot'] = () => undefined;
+  let wallsTo: Surroundings['wallsTo'] = () => 0;
 
   const readClasses = (now: number) => {
     if (!classesStale || !targets || !placement || now - lastClassRead < CLASS_READ_MS) return;
@@ -1731,6 +1734,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         underfoot = (lng, lat) => {
           const [col, row] = toCell(lng, lat);
           return groundUnder(texels, width, cellMeters, [col - left, row - top]);
+        };
+        wallsTo = (lng, lat) => {
+          const [col, row] = toCell(lng, lat);
+          return wallsBetween(texels, width, cellMeters, [col - left, row - top]);
         };
         const classes = classesIn(tally);
         const key = classes.join(',');
@@ -6316,6 +6323,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cover: classShares,
       ...classesAround(),
       underfoot,
+      wallsTo,
+      tall: () => tallAround(streetsAround(), camera.lng, camera.lat),
+      trainHorns: (lifeActive() && !playbill.story?.quiet && drawnLife?.horns) || [],
       past: inPast(),
       dark: isDark(),
       shops: density(

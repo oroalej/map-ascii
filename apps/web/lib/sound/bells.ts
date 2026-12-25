@@ -2,8 +2,8 @@ import type { Surroundings } from '@atlas/renderer';
 import { minutesOf, type WorshipSchedule } from '@atlas/shared';
 import { SHOT_GAIN, type Level } from './mix';
 import type { Site } from './grounds';
-import { carryOf } from './carry';
-import { closeness, fade, hearFrom, ramp } from './view';
+import { across } from './travel';
+import { hearFrom, ramp } from './view';
 
 export type BellPlan = {
   towers: readonly Site[];
@@ -41,25 +41,33 @@ export const castOf = (id: string) => 2 ** (CASTS[numberOf(id) % CASTS.length]! 
 type Ring = Level & { delay: number; rate: number; who: number };
 type Stroke = { at: number; tower: Site; gain: number };
 
-/** The strokes of the nearest church's bell, by the clock and by where the visitor looks. */
+/** So many churches are heard at once: the loudest. */
+const AT_ONCE = 4;
+/** No two sextons pull alike: one is so much slower than another at the most. */
+const PACE = 0.06;
+
+/**
+ * The strokes of the churches' bells, by the clock and by where the visitor looks. They all begin at
+ * their time, and the farther ones are heard later and softer.
+ */
 export class Bells {
+  /** The ones that have yet to get here, and when they are struck, ms. */
   private strokes: Stroke[] = [];
   /** The due time already rung, until its minutes pass: a held clock rings it once. */
   private rung: string | undefined;
   /** The church the visitor is at. */
   private at: string | undefined;
-  /** Whose bell would be heard, if it rang now. */
-  nearest: number | undefined;
+  /** Whose bells would be heard, if they rang now. */
+  near: readonly number[] = [];
   private readonly greeted = new Map<string, number>();
 
   constructor(private readonly plan: BellPlan) {}
 
-  /** The bell heard from here, if any. */
-  private hear(s: Surroundings, tower: Site): Level & { distance: number } {
-    const from = hearFrom(s, tower);
-    const near = closeness(from, carryOf('bell'));
-    const gain = SHOT_GAIN.bell * fade(near) * ramp(FROM_ZOOM - 0.5, 18, s.zoom);
-    return { gain, near, pan: 0.7 * from.pan, distance: from.meters };
+  /** A bell as it is heard from here. */
+  private hear(s: Surroundings, tower: Site): Level & { late: number } {
+    const { loud, near, pan, late } = across(s, tower, 'bell');
+    const gain = SHOT_GAIN.bell * loud * ramp(FROM_ZOOM - 0.5, 18, s.zoom);
+    return { gain, near, pan: 0.7 * pan, late };
   }
 
   private due({ minutes, weekday }: Surroundings) {
@@ -75,27 +83,34 @@ export class Bells {
     }
   }
 
-  private ring(tower: Site, now: number, pattern: readonly number[], gain = 1) {
-    this.strokes = pattern.map((s) => ({ at: now + s * 1000, tower, gain }));
+  private ring(towers: readonly Site[], now: number, pattern: readonly number[], gain = 1) {
+    this.strokes = towers.flatMap((tower) => {
+      const pace = 1 + PACE * ((numberOf(tower.id) % 10) / 9 - 0.5);
+      return pattern.map((s) => ({ at: now + s * pace * 1000, tower, gain }));
+    });
   }
 
-  /** The strokes that fall before `now + ahead` ms, `delay` seconds from now, at each bell's `rate`. */
+  /** The strokes that get here before `now + ahead` ms, `delay` seconds from now, at each bell's `rate`. */
   step(s: Surroundings, now: number, ahead: number): Ring[] {
-    const nearest = this.plan.towers
-      .map((tower) => ({ tower, ...this.hear(s, tower) }))
-      .sort((a, b) => b.gain - a.gain || a.distance - b.distance)[0];
-    this.nearest = nearest && nearest.gain > 0.01 ? numberOf(nearest.tower.id) : undefined;
+    const levels = new Map(this.plan.towers.map((tower) => [tower, this.hear(s, tower)]));
+    const heard = [...levels]
+      .map(([tower, { gain }]) => ({ tower, gain }))
+      .filter(({ gain }) => gain > 0.01)
+      .sort((a, b) => b.gain - a.gain)
+      .slice(0, AT_ONCE);
+    this.near = heard.map(({ tower }) => numberOf(tower.id));
     const due = this.due(s);
     const time = due && `${s.weekday}/${due.time}`;
     if (time !== this.rung) this.rung = undefined;
+    const nearest = heard[0]?.tower;
     const here =
-      nearest && s.zoom >= 17 && nearest.distance < AT_CHURCH ? nearest.tower : undefined;
+      nearest && s.zoom >= 17 && hearFrom(s, nearest).meters < AT_CHURCH ? nearest : undefined;
     const arrived = here && here.id !== this.at;
     this.at = here?.id;
-    if (due && !this.rung && nearest && nearest.gain > 0.01) {
+    if (due && !this.rung && nearest) {
       this.rung = time;
-      this.greeted.set(nearest.tower.id, now);
-      this.ring(nearest.tower, now, due.pattern);
+      for (const { id } of this.plan.towers) this.greeted.set(id, now);
+      this.ring(this.plan.towers, now, due.pattern);
     } else if (
       arrived &&
       this.strokes.length === 0 &&
@@ -104,23 +119,24 @@ export class Bells {
       now - (this.greeted.get(here.id) ?? -Infinity) > GREET_AGAIN_MS
     ) {
       this.greeted.set(here.id, now);
-      this.ring(here, now, GREETING, GREETING_GAIN);
+      this.ring([here], now, GREETING, GREETING_GAIN);
     }
     const out: Ring[] = [];
-    while (this.strokes[0] && this.strokes[0].at < now + ahead) {
-      const { at, tower, gain } = this.strokes.shift()!;
-      if (at < now - LATE_MS) continue;
-      const level = this.hear(s, tower);
-      if (level.gain * gain > 0.005)
+    this.strokes = this.strokes.filter(({ at, tower, gain }) => {
+      const { late, ...level } = levels.get(tower)!;
+      const due = at + 1000 * late;
+      if (due >= now + ahead) return true;
+      const strong = level.gain * gain;
+      if (due >= now - LATE_MS && strong > 0.005 && heard.some((one) => one.tower === tower))
         out.push({
-          gain: level.gain * gain,
-          pan: level.pan,
-          near: level.near,
+          ...level,
+          gain: strong,
           rate: castOf(tower.id),
           who: numberOf(tower.id),
-          delay: Math.max(0, at - now) / 1000,
+          delay: Math.max(0, due - now) / 1000,
         });
-    }
+      return false;
+    });
     return out;
   }
 }

@@ -41,6 +41,8 @@ import { Passing } from './passing';
 import { CLOSE, Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
 import { Tarps } from './tarps';
+import { TrainHorns } from './trains';
+import { settingOf } from './travel';
 import { Vendors } from './vendors';
 import { Walkers } from './walkers';
 import { awaited, Bats, Cues, Frogs, Hush, Swarms, type Cry } from './wild';
@@ -49,6 +51,8 @@ import { awaited, Bats, Cues, Frogs, Hush, Swarms, type Cry } from './wild';
 const TICK_MS = 250;
 /** And how often for what must be heard as it is seen: frogs that croak, and a bump. */
 const SOON_MS = 60;
+/** How often it looks what stands around the visitor, for the echoes, in ms. */
+const SETTING_MS = 1000;
 /** No two calls start within this long of each other. */
 const CALL_GAP_MS = 400;
 /** A burst is heard if it broke this recently, s, and only this long after another, in ms. */
@@ -305,6 +309,9 @@ export function startSoundscape(
   const tarps = new Tarps();
   const blaze = new Blaze();
   const thunder = new Thunder();
+  const trains = new TrainHorns();
+  /** When the place around the visitor was last looked at, ms. */
+  let placedAt = -Infinity;
   const offRain = atlas.on('mountainrainchange', (now) => thunder.rainOnMountain(now));
   const passing = new Passing();
   const bats = new Bats();
@@ -417,6 +424,10 @@ export function startSoundscape(
     if (song !== undefined) player.prepareFor('carolVerse', song);
     // There is only one midnight to roar at.
     if (s.festive.some(({ of }) => of === 'new-year-count')) player.prepare('newYearRoar');
+    if (now - placedAt > SETTING_MS) {
+      placedAt = now;
+      player.setSetting(settingOf(s));
+    }
     player.setAir(clearness(nearness(s.zoom), airOf(s, local)));
     for (const { name, level, delay, rate, take } of walkers.step(
       s,
@@ -469,8 +480,9 @@ export function startSoundscape(
       bells?.step(s, now, TICK_MS)) ||
       [])
       player.play('bell', level, delay, rate, who);
-    // Its first stroke would come late otherwise.
-    if (bells?.nearest !== undefined) player.prepareFor('bell', bells.nearest);
+    // Their first strokes would come late otherwise.
+    for (const who of bells?.near ?? []) player.prepareFor('bell', who);
+    trains.step(s, now, TICK_MS).forEach(cry);
     for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
       if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;
