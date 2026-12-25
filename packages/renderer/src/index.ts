@@ -60,6 +60,7 @@ import {
 import { classesIn, classTally, type RenderClass } from './classes';
 import {
   classCover,
+  BELOW_M,
   classesNearby,
   density,
   fireworkBursts,
@@ -168,7 +169,7 @@ import {
 import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
 import { kiteDay } from './life/kite-day';
-import { glowOf, rollingIn, strikeAt } from './life/lightning';
+import { glowOf, isHere, rollingIn, strikeAt } from './life/lightning';
 import { feltRain, stepWetness, type Wetness } from './life/rain';
 import { RUNOFF, stepFlow, type Flow } from './life/runoff';
 import { eventGroundAllows, groundForRoute } from './life/ground-events';
@@ -1573,7 +1574,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lookout: ReturnType<typeof DrawingsModule.createLookout> | undefined;
   let lastLook = -Infinity;
   /** What lies around the middle of the last read, worked out when it is first asked for. */
-  let classesAround: () => Surroundings['nearby'] = () => ({});
+  let classesAround: () => Pick<Surroundings, 'nearby' | 'below'> = () => ({
+    nearby: {},
+    below: {},
+  });
   let underfoot: Surroundings['underfoot'] = () => undefined;
 
   const readClasses = (now: number) => {
@@ -1605,8 +1609,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         const tally = classTally(texels);
         classShares = classCover(tally);
         lowSeen ||= LOW_CLASSES.some((name) => classShares[name]);
-        let around: Surroundings['nearby'] | undefined;
-        classesAround = () => (around ??= classesNearby(texels, width, cellMeters));
+        let around: ReturnType<typeof classesAround> | undefined;
+        classesAround = () =>
+          (around ??= {
+            nearby: classesNearby(texels, width, cellMeters),
+            below: classesNearby(texels, width, cellMeters, BELOW_M),
+          });
         underfoot = (lng, lat) => {
           const [col, row] = toCell(lng, lat);
           return groundUnder(texels, width, cellMeters, [col - left, row - top]);
@@ -2164,6 +2172,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               ...(stormsHere() && { storms: true as const }),
               ...(flood && { flood }),
               thunder: rollingIn(thundering()),
+              bolt: isHere(thundering()),
               slopes: mountain?.talk([camera.lng, camera.lat]),
               mountainRain: riverTold(),
             },
@@ -5661,7 +5670,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         ...(sights?.places ?? []),
       ],
       cover: classShares,
-      nearby: classesAround(),
+      ...classesAround(),
       underfoot,
       past: inPast(),
       dark: isDark(),

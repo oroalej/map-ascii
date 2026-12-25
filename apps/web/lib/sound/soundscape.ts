@@ -16,7 +16,8 @@ import { Flights } from './flights';
 import { Stranded } from './stranded';
 import { Lots } from './lots';
 import { Mass } from './mass';
-import { Thunder } from './thunder';
+import { Passing } from './passing';
+import { CLOSE, Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
 import { Vendors } from './vendors';
 import { Walkers } from './walkers';
@@ -243,6 +244,7 @@ export function startSoundscape(
   const lots = new Lots();
   const thunder = new Thunder();
   const offRain = atlas.on('mountainrainchange', (now) => thunder.rainOnMountain(now));
+  const passing = new Passing();
   const bats = new Bats();
   const swarms = new Swarms();
   const frogs = new Frogs();
@@ -328,7 +330,8 @@ export function startSoundscape(
     const now = performance.now();
     const heard = crowds(s, local);
     const hushed = hush.step(s.frogs.hush, now / 1000);
-    player.setLoops(loopLevels(s, local, heard, now / 1000, hushed), now);
+    const pitches = passing.step(s, now / 1000, heard.values());
+    player.setLoops(loopLevels(s, local, heard, now / 1000, hushed, pitches), now);
     player.setAir(clearness(nearness(s.zoom), airOf(s, local)));
     for (const { name, level, delay, rate, take } of walkers.step(
       s,
@@ -347,6 +350,8 @@ export function startSoundscape(
       say(sound, level, who);
     crews.step(s, now / 1000).forEach(cry);
     lots.step(s, now / 1000).forEach(cry);
+    // A bolt right here cracks at once, so what it plays must be there.
+    if (s.strike) for (const name of CLOSE) player.prepare(name, true);
     // Whoever looks away before it comes doesn't hear it later.
     for (const { name, level, delay, rate, take } of thunder.step(s))
       player.play(

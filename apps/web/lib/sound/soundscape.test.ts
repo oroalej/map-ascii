@@ -412,7 +412,8 @@ it('follows a strike with its thunder, which nobody hears later once they looked
   context.state = 'running';
   const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(played()).toBe(1);
+  // It rolls on to the other side.
+  expect(played()).toBe(2);
   const [peal] = context.sources;
   expect(peal!.stop).not.toHaveBeenCalled();
   s = { ...s, watched: false };

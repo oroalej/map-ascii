@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { glowOf, LIGHTNING, rollingIn, strikeAt, type Strike } from './lightning';
+import { glowOf, isHere, LIGHTNING, rollingIn, strikeAt, type Strike } from './lightning';
 
 const { slot, over, nearest, farthest, sound, flicker } = LIGHTNING;
 const from = Date.UTC(2026, 11, 23) / 1000;
@@ -38,10 +38,13 @@ it('strikes about twice a minute, near and far, on either side', () => {
     expect(Math.abs(side)).toBeLessThanOrEqual(1);
     // The farther, the later.
     expect(thunder).toBeCloseTo((nearest + far * (farthest - nearest)) / 343);
-    expect(thunder).toBeGreaterThan(1.4);
-    expect(thunder).toBeLessThan(8.8);
+    expect(thunder).toBeGreaterThan(0.1);
+    expect(thunder).toBeLessThan(11.8);
   }
   const share = (test: (strike: Strike) => boolean) => day.filter(test).length / day.length;
+  // Some crack at once, and some rumble on their way for seconds.
+  expect(share(({ thunder }) => thunder < 0.75)).toBeGreaterThan(0.08);
+  expect(share(({ thunder }) => thunder > 6)).toBeGreaterThan(0.25);
   expect(share(({ side }) => side < 0)).toBeCloseTo(0.5, 1);
   expect(share(({ twice }) => twice)).toBeCloseTo(LIGHTNING.twice, 1);
 });
@@ -67,6 +70,8 @@ it('tells of a thunder as it comes in, and for a moment more', () => {
   ]);
   expect([thunder + 0.1, thunder + 1].map(told)).toEqual([id, id]);
   expect(rollingIn(undefined)).toBeUndefined();
+  const strike = strikeAt((at + 0.1) * 1000, 5)!;
+  expect([0.2, 2].map((thunder) => isHere({ ...strike, thunder }))).toEqual([true, false]);
 });
 
 // WCAG 2.3.1 allows three flashes in a second. This is what keeps the map safe for those whom
