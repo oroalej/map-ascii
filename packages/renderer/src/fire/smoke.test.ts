@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Pen } from '../touch/touches';
 import type { Blaze } from './blaze';
-import { Calm, Cells, type Mark, Over } from './cells';
+import { Calm } from '../rise/calm';
+import { Cells, type Mark, Over } from './cells';
 import { Smoke } from './smoke';
 import { luminance } from './testing';
 
@@ -160,7 +161,7 @@ describe('Smoke', () => {
   ])(
     'lights up no place more than twice a second at %s m a character, night %s, wind %s',
     (wide, night, wind) => {
-      const calm = new Calm();
+      const calm = new Calm<Mark>();
       const places = new Map<string, { up: boolean; edge: number; ups: number[] }>();
       let [shown, held] = [0, 0];
       burn({ wide, night, blow: [wind, -0.4 * wind] }, [30, 48], (cells, now) => {
