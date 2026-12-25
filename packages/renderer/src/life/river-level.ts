@@ -10,7 +10,7 @@
  * undefined where a tile has no river. A tile has the banks that lie in it, and what they bare or
  * cover may reach into the next: near an edge, ask that one too.
  */
-import { BANK_STRIDE, risen } from './river-look';
+import { BANK_KIND, BANK_STRIDE, risen } from './river-look';
 export {
   BANK_KIND,
   BANK_STRIDE,
@@ -98,6 +98,38 @@ export const isBed = (banks: Float32Array | undefined, x: number, y: number, riv
 export const isFlooded = (banks: Float32Array | undefined, x: number, y: number, river: number) =>
   river > 0 && across(banks, x, y, HIGH) <= risen(river);
 
+/** The piece of a bank nearest to a place: where in `banks` it ends, and how far along it that is, 0–1. */
+function nearestBank(banks: Float32Array, x: number, y: number, reach: number) {
+  const bins = indexOf(banks);
+  let nearest = reach * reach,
+    found: { b: number; t: number } | undefined;
+  for (let i = Math.floor((x - reach) / BIN) * BIN; i <= x + reach; i += BIN)
+    for (let j = Math.floor((y - reach) / BIN) * BIN; j <= y + reach; j += BIN)
+      for (const b of bins.get(binOf(i, j)) ?? []) {
+        const a = b - BANK_STRIDE;
+        const dx = banks[b]! - banks[a]!,
+          dy = banks[b + 1]! - banks[a + 1]!;
+        const along = ((x - banks[a]!) * dx + (y - banks[a + 1]!) * dy) / (dx * dx + dy * dy || 1);
+        const t = Math.min(1, Math.max(0, along));
+        const far = (x - banks[a]! - t * dx) ** 2 + (y - banks[a + 1]! - t * dy) ** 2;
+        if (far >= nearest) continue;
+        nearest = far;
+        found = { b, t };
+      }
+  return found;
+}
+
+/** What the bank nearest to a place is made of, if there is one within `reach`. */
+export function bankKind(
+  banks: Float32Array | undefined,
+  x: number,
+  y: number,
+  reach = BIN,
+): number | undefined {
+  const near = banks?.length ? nearestBank(banks, x, y, reach) : undefined;
+  return near && banks![near.b - (near.t < 0.5 ? BANK_STRIDE : 0) + BANK_KIND];
+}
+
 /**
  * How far the water's edge has gone from the mapped bank, at the bank nearest to a place: into the
  * river when it is low, over the land, below 0, when it is high; 0 with no bank within `reach`. In
@@ -111,25 +143,11 @@ export function edgeShift(
   river: number,
   reach = BIN,
 ): number {
-  if (!banks?.length || river === 0) return 0;
-  const bins = indexOf(banks);
-  let nearest = reach * reach,
-    shift = 0;
-  for (let i = Math.floor((x - reach) / BIN) * BIN; i <= x + reach; i += BIN)
-    for (let j = Math.floor((y - reach) / BIN) * BIN; j <= y + reach; j += BIN)
-      for (const b of bins.get(binOf(i, j)) ?? []) {
-        const a = b - BANK_STRIDE;
-        const dx = banks[b]! - banks[a]!,
-          dy = banks[b + 1]! - banks[a + 1]!;
-        const along = ((x - banks[a]!) * dx + (y - banks[a + 1]!) * dy) / (dx * dx + dy * dy || 1);
-        const t = Math.min(1, Math.max(0, along));
-        const far = (x - banks[a]! - t * dx) ** 2 + (y - banks[a + 1]! - t * dy) ** 2;
-        if (far >= nearest) continue;
-        nearest = far;
-        const part = river < 0 ? LOW : HIGH;
-        const most = (at: number) =>
-          Math.hypot(banks[at + part]! - banks[at]!, banks[at + part + 1]! - banks[at + 1]!);
-        shift = (river < 0 ? -river : -risen(river)) * (most(a) * (1 - t) + most(b) * t);
-      }
-  return shift;
+  const near = banks?.length && river !== 0 ? nearestBank(banks, x, y, reach) : undefined;
+  if (!near) return 0;
+  const { b, t } = near;
+  const part = river < 0 ? LOW : HIGH;
+  const most = (at: number) =>
+    Math.hypot(banks![at + part]! - banks![at]!, banks![at + part + 1]! - banks![at + 1]!);
+  return (river < 0 ? -river : -risen(river)) * (most(b - BANK_STRIDE) * (1 - t) + most(b) * t);
 }

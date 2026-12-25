@@ -799,6 +799,7 @@ export function step(
   if (!world.outings.idle) world.outings.step(clamped, guard, near);
   world.works?.step(clamped, env, zoom, world.viewContext);
   world.greeting?.step(clamped, env, zoom);
+  world.crowds?.step(clamped, env, guard, !shows || shows('person'));
   if (zoom === undefined || zoom >= MOMENTS.zoom)
     world.roadTalk.step(world.tiles.values(), {
       ...(env.today !== undefined && { day: env.today + (env.ahead ?? 0) }),

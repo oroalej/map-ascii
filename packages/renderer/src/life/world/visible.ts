@@ -22,6 +22,7 @@ import {
   umbrellaShare,
   underUmbrella,
 } from '../config';
+import { CrowdCues } from '../crowds/cues';
 import { dismissalLife } from '../dismissal';
 import { emergencyParked, sirenBeacon } from '../emergency';
 import { EMOJI } from '../emoji';
@@ -845,6 +846,7 @@ export function visible(
       maxAgents,
     );
     withDismissal(world, result, zoom, weather, center, bounds, crowd, maxAgents);
+    withCrowds(world, result, zoom, bounds, crowd, maxAgents);
     withFlyways(world, result, zoom, weather, center, bounds, crowd, maxAgents);
     withKites(world, result, zoom, weather, bounds, maxAgents);
     withLots(world, result, zoom, weather, bounds, maxAgents);
@@ -893,6 +895,7 @@ export function visible(
     maxAgents,
   );
   withDismissal(world, result, zoom, weather, center, bounds, crowd, maxAgents);
+  withCrowds(world, result, zoom, bounds, crowd, maxAgents);
   withFlyways(world, result, zoom, weather, center, bounds, crowd, maxAgents);
   withKites(world, result, zoom, weather, bounds, maxAgents);
   withLots(world, result, zoom, weather, bounds, maxAgents);
@@ -939,6 +942,36 @@ function withDismissal(
     admitted.push(agent);
   }
   return admitted;
+}
+
+/** Those who go somewhere in a crowd, and what they say. */
+function withCrowds(
+  world: LifeWorld,
+  admitted: VisibleAgent[],
+  zoom: number,
+  bounds: LngLatBounds | undefined,
+  crowd: number,
+  maxAgents: number,
+) {
+  const { crowds, tapSources, emojiClock, inspection } = world;
+  if (!crowds || bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
+  // The vehicles are there however many others are, as those drive around them.
+  const cabs = crowds.cabs(bounds),
+    room = maxAgents - admitted.length - cabs.length,
+    shown = [...cabs, ...crowds.onFoot(bounds, crowd, room)];
+  if (zoom >= MOMENTS.zoom)
+    (crowds.cues ??= new CrowdCues(
+      world.momentOptions,
+      world.emojiMemory,
+      world.emojiObserver,
+    )).show(shown, admitted, emojiClock);
+  else crowds.cues?.clear();
+  for (const { owner, agent } of shown) {
+    // Those on foot are nobody to follow, but whoever is in line was in the traffic, or will be.
+    const one = agent.kind === 'vehicle' ? (inspection?.present(owner, agent) ?? agent) : agent;
+    admitted.push(one);
+    tapSources?.present(owner, one);
+  }
 }
 
 /** Birds commuting to and from their roosts, seen from the same zoom as other birds. */

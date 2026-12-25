@@ -16,7 +16,7 @@ import type { LifeTile } from '../life/simulate';
 import { between } from '../touch/ink';
 import type { LngLat } from './scene';
 import { Shore } from './shore';
-import { BankLand, type Room } from './wallow-ground';
+import { landKnown, landOf, type BankLand, type Room } from './wallow-ground';
 
 export const SITES = {
   /** A px of the map at this zoom is a cell of the lattice, about 74 m a side in the tropics. */
@@ -255,9 +255,10 @@ export class WallowSites {
       // Most of the world is dry, and there nobody has to know the land.
       if (!shore.wet(start)) continue;
       if (!ground.land) {
-        ground.land = new BankLand(tile);
+        const known = landKnown(tile);
+        ground.land = landOf(tile);
         // That was enough for one frame.
-        if (this.left < Infinity) {
+        if (!known && this.left < Infinity) {
           this.left = 0;
           return undefined;
         }

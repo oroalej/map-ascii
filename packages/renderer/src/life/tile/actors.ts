@@ -250,6 +250,8 @@ export type Mover = {
   terrainWait?: number;
   /** Consecutive guard refusals, independent of the recovery progress timer. */
   guardWait?: number;
+  /** Seconds that somebody on foot has kept this driver standing (in-the-way.ts). */
+  behindSomeone?: number | undefined;
   /** People turning round where they stand: the facing they turned from, and seconds left. */
   turning?: { hx: number; hy: number; left: number };
   /** Vehicles and boats: still drawn coming about to where they are (life/swing.ts). */
@@ -273,6 +275,8 @@ export type Mover = {
   rush?: number;
   /** Shows while this is below the kind's activity (config.ts `activity`). */
   rank: number;
+  /** Came out of a line of tricycles: nobody drives in for it once it leaves (life/crowds/). */
+  extra?: true;
   /** People: whose hours they keep (life/mover-share.ts). */
   district?: Belonging;
   /** Position and heading (a unit vector), in tile units. */

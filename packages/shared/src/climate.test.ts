@@ -434,6 +434,12 @@ describe('the year in a pack', () => {
     expect(parses({ grass: { dry: months.slice(1), source: 'Synthetic' } })).toBe(false);
     expect(parses({ rivers: { level: months.map(() => -1), source: 'Synthetic' } })).toBe(true);
     expect(parses({ rivers: { level: months.map(() => -2), source: 'Synthetic' } })).toBe(false);
+    const level = months.map(() => 0);
+    const planted = (plants: object) => parses({ rivers: { level, plants, source: 'Synthetic' } });
+    const plants = { bloom: level, jams: level, weeds: level, source: 'Synthetic' };
+    expect(planted(plants)).toBe(true);
+    expect(planted({ ...plants, weeds: months.map(() => 1.2) })).toBe(false);
+    expect(planted({ bloom: level, jams: level, weeds: level })).toBe(false);
   });
   it('takes kinds of tree that share a look', () => {
     const flowers = { color: '#ff4a1f', months, carpet: 0.5 };

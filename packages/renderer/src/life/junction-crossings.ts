@@ -214,14 +214,19 @@ export class JunctionCrossings {
     }
     return associated ? (this.arms(j).get(associated) ?? NO_CROSSINGS) : NO_CROSSINGS;
   }
-  clear(p: Movement, view: PedestrianView, controlled: boolean): boolean {
+  /** `tired`: they have waited at the line for long (config.ts `PEDESTRIAN.patience`). */
+  clear(p: Movement, view: PedestrianView, controlled: boolean, tired = false): boolean {
     if (view.empty) return true;
-    if (!controlled && this.blocked(this.forArm(p.junction, p.entry), view)) return false;
+    if (!controlled && this.blocked(this.forArm(p.junction, p.entry), view, tired)) return false;
     const turning = p.inHx * p.outHx + p.inHy * p.outHy < COS30;
-    return !(!controlled || turning) || !this.blocked(this.forArm(p.junction, p.exit), view);
+    return !(!controlled || turning) || !this.blocked(this.forArm(p.junction, p.exit), view, tired);
   }
-  private blocked(list: readonly PedestrianCrossing[], view: PedestrianView): boolean {
-    for (const c of list) if (this.life.pedestrianCrossings.blocked(c, view)) return true;
+  private blocked(
+    list: readonly PedestrianCrossing[],
+    view: PedestrianView,
+    tired: boolean,
+  ): boolean {
+    for (const c of list) if (this.life.pedestrianCrossings.blocked(c, view, tired)) return true;
     return false;
   }
   /** A denied car must leave the entrance stripes usable by the people it is yielding to. */
