@@ -27,6 +27,7 @@ import { knownFacades } from './facades';
 import { nightAt } from './night';
 import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './furniture';
 import { tiltUniforms } from './tilt';
+import { drawEachWall } from './walls';
 
 /** The most m a character covers and still has a roof's own color. */
 const FARTHEST = 9;
@@ -74,7 +75,7 @@ const MARKS = {
  * A washing line: as it hangs, with the clothes taken in, and blown to the right and to the left:
  * their hems swing out first, and then the whole of them.
  */
-const WASHING = looksFrom(
+export const WASHING = looksFrom(
   'k',
   '%r#b=y"s',
   [
@@ -89,7 +90,7 @@ const WASHING = looksFrom(
   [...'~-~\\~/'],
 );
 /** What stands on roofs. The first is the washing, which the shader knows by that. */
-const ROOFTOP = {
+export const ROOFTOP = {
   clothes: WASHING[0]!,
   tank: ['c', '', ".---.\n(·O·)\n'---'", '(O)', 'o'],
   tanks: ['c', '=m', ".-. .-.\n(o)=(o)\n'-' '-'", '(o)(o)', '8'],
@@ -115,6 +116,11 @@ export const ROOF_LOOKS: Looks = { clothes: WASHING, marker_school: SCHOOL_FLAGS
 const { texels, places } = stampSheet(ROOF_STAMPS, ROOF_LOOKS);
 /** By size, where the things are in the sheet; and each mark's large and small. */
 const things = places.map((all) => all.slice(0, THINGS.length * 3));
+/** Those where a character covers so many m, and which size that is (`chosenGlsl`). */
+export function thingsAt(across: number) {
+  const size = across < 0.6 ? 0 : across < 1.25 ? 1 : 2;
+  return { size, u_things: things[size]! };
+}
 const sizes = Object.keys(MARKS).flatMap((_, i) =>
   [0, 1].flatMap((size) =>
     places[size]!.slice((THINGS.length + i) * 3, (THINGS.length + i + 1) * 3),
@@ -317,7 +323,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       ...shared,
       ...rooms,
       ...quarterPlace(gl, roof, frame),
-      u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
+      u_things: thingsAt(across).u_things,
       u_washing: washingOut(frame),
       u_vines: frame.weather.year?.overgrown ?? -1,
       u_far: far,
@@ -351,13 +357,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       },
       programs.fullUniforms,
     );
-    for (const { tile, mesh } of frame.layers.tiles) {
-      if (!mesh.walls?.count) continue;
-      const u_place = roadPlace(frame.placement.tileMatrix(tile), targets, view, grid);
-      setChangedUniforms(facade, { u_place }, programs.fullUniforms);
-      gl.bindVertexArray(mesh.walls.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mesh.walls.count);
-    }
+    drawEachWall(gl, programs, facade, targets, frame);
   }
   gl.useProgram(wall.program);
   setChangedUniforms(

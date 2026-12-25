@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { paveKey, pavingOf, wearOn, type CrewAsphalt } from '../pavement';
+import { paveKey, pavingOf, slabWear, wearOn, type CrewAsphalt } from '../pavement';
 import { ROAD_TALK, RoadTalk } from './road-talk';
 import type { Mover, TileLife } from './simulate';
 import { driver, streetGeometry, streetWorld } from './testing/narrow-street';
@@ -63,4 +63,24 @@ it('says nothing while it stands, and only a driver says it', () => {
   const { life, laid, step } = talk();
   life.movers.forEach((m: Mover, i) => (i % 2 ? (m.v = 0) : (m.kind = 'person')));
   expect(step(laid)).toEqual([]);
+});
+
+it('goes by the slabs where a street is of concrete, which last far longer', () => {
+  const { life, laid, old, step } = talk();
+  life.geo.concreteLineIds = [4242];
+  const key = paveKey(4242, life.geo.kinds[0]! < 2);
+  const { lasts } = pavingOf(key);
+  // A round of asphalt later the slabs are hardly any older.
+  const plain = (day: number) =>
+    slabWear(key, day) > ROAD_TALK.fresh && slabWear(key, day) < ROAD_TALK.worn;
+  const days = [laid, old].map((first) =>
+    Array.from({ length: 9 }, (_, i) => first + i * lasts).find(plain)!,
+  );
+  expect(days.flatMap((day) => step(day))).toEqual([]);
+  const worn = Array.from({ length: 400 }, (_, i) => laid + 30 * i).find(
+    (day) => slabWear(key, day) >= ROAD_TALK.worn,
+  )!;
+  const other = talk();
+  other.life.geo.concreteLineIds = [4242];
+  expect(new Set(other.step(worn))).toEqual(new Set(['badroad']));
 });

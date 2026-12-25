@@ -4,7 +4,7 @@ import { skyAnchor, type Meters } from '../life/sky';
 import type { CraftType } from '../life/vehicles';
 import { patchFrom } from '../touch/testing';
 import type { LiveTouch, Pen } from '../touch/touches';
-import { placeOf } from './below';
+import { metersOf, placeOf } from './below';
 import type { SightScene } from './sights';
 import { SWELLS, Swells, type SlapHeard } from './swells';
 
@@ -107,6 +107,20 @@ it('slaps against a wall, goes no farther and runs back from there', () => {
     expect(force).toBeLessThanOrEqual(1);
     expect(fence).toBe(false);
   }
+});
+
+it('tells the walls where a wave breaks on them, for as long as its foam lasts', () => {
+  drive(6, {}, () => {
+    for (const { at, age, force } of swells.slapping) {
+      expect(Math.abs(metersOf(anchor, at)[1] - WALL)).toBeLessThan(2);
+      expect(age).toBeLessThan(SWELLS.slap);
+      expect(age).toBeGreaterThanOrEqual(0);
+      expect(force).toBeGreaterThan(0);
+    }
+  });
+  expect(swells.slapping.length).toBeGreaterThan(1);
+  swells.clear();
+  expect(swells.slapping).toEqual([]);
 });
 
 it('comes from what is large and drives through deep water', () => {

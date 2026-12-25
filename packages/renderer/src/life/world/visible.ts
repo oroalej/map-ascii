@@ -384,6 +384,7 @@ export function visible(
           world.actorSources.set(agent, effects.sourceId);
         if (world.still.has(m)) agent.dizzy = true;
         world.lots.dress(m, agent);
+        world.works?.dress(m, agent);
         world.crash?.dress(m, agent, inspection?.clock(m, world.clock) ?? world.clock);
         push(m, agent);
         // Those who wait behind an accident have something to say as well.

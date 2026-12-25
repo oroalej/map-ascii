@@ -286,7 +286,9 @@ export function leftStamp(
 }
 
 /** What the police wear: their shirt, what is under it, and a dark cap. */
-export const OFFICER = { shirt: 0x3f68d0, legs: 0x35509c, cap: 0x3148a0 } as const;
+export const OFFICER = {
+  ...{ shirt: 0x3f68d0, sleeves: 0x6a90e8, legs: 0x35509c, cap: 0x3148a0 },
+} as const;
 /**
  * The bright peak of that cap; a phone at the ear; and the legs of who bends down, behind them. Each for
  * those of the `SIZES` (characters.ts) it can be told at.

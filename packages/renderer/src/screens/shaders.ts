@@ -29,7 +29,7 @@ export const WASH = {
 export const FACE = { colors: 1.4, steel: 0.8, foot: 0.32 } as const;
 
 /** What a character is that is lit, in the target's alpha. */
-const Made = { ground: 0.3, leaf: 0.6, roof: 1 } as const;
+export const Made = { ground: 0.3, leaf: 0.6, roof: 1 } as const;
 
 export const castVertex = /* glsl */ `#version 300 es
 precision highp float;

@@ -10,44 +10,43 @@ import { lampTintGlsl } from '../../life/lights';
 import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { HIGH, leaningGlsl, Shown, tiltGlsl } from '../tilt';
-import { strokeGlsl } from './streets';
+import { flagGlsl } from './flags';
+import { Moves, strokeGlsl } from './streets';
 
 /** What a record is, in the low bits of its first look. */
 export const Upright = { sheet: 0, line: 1, stamp: 2 } as const;
 /** How many kinds there are; the number over that is how often a picture repeats, or a lamp's tint. */
 export const KINDS = 4;
+/** In place of how often a picture repeats: it is as large as it is drawn, in the middle, and round it goes on what is in its first corner. */
+export const FITTED = 255;
 /** What a side has no picture by, in the second look: it is seen through from there. */
 export const NOTHING = 255;
 
-export const uprightVertex = /* glsl */ `#version 300 es
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-layout(location = 0) in vec3 a_at;     // a corner, an end or a stamp's middle: tile units, and m up
-layout(location = 1) in vec3 a_along;  // from there to the next corner, or to the other end
-layout(location = 2) in vec3 a_up;     // and to the one beside; of a line, from where to where of it this is, and its sag, m
-layout(location = 3) in vec4 a_look;   // its kind, its pictures, how it shines, its color
-uniform vec4 u_place;                  // tile units to canvas px: scale, offset
+/** What finds where a record is seen, in a vertex shader: `raise`. Also of what is on roofs (roof-things.ts). */
+export const raiseGlsl = /* glsl */ `
 uniform vec2 u_slots;
 uniform vec2 u_box;
 uniform vec2 u_offset;
+uniform vec2 u_shift;
+uniform vec2 u_cell;
 uniform vec2 u_sun;                    // the way to it over the ground, east and south
 uniform sampler2D u_places;            // a picture's columns, rows and first row in the sheet, by its size
+uniform float u_lamps;                 // how far the streetlights are on
 uniform int u_large;                   // which size stamps are
 flat out int v_kind;
 flat out ivec4 v_picture;              // columns, rows, first row; how often it repeats
-flat out ivec2 v_first;                // a stamp's first character
+flat out ivec2 v_first;                // a stamp's first character; more than 0 for a flat piece whose picture isn't stretched
 flat out vec3 v_ink;
 flat out float v_light;                // how much of the day a side has
 flat out float v_shine;
 flat out int v_tint;
-flat out vec4 v_ends;                  // of a line, canvas px
+flat out vec4 v_ends;                  // of a line, canvas px; or where the middle of an unstretched picture is, characters, and how its rows go on
 flat out vec4 v_feet;                  // and where its ends are over
 flat out vec2 v_high;                  // and how high they count as
 out vec4 v_on;                         // along and up a flat piece, how high that counts as
 out vec2 v_foot;                       // and what it is over
 ${tiltGlsl}
-vec2 groundOf(vec2 at) { return at * u_place.xy + u_place.zw; }
+${flagGlsl}
 // Where what is so high over a place is seen: by whole characters, so that it keeps still.
 vec2 seenOf(vec2 foot, float high) { return foot + vec2(liftAt(foot, raisedOf(high))) * u_box; }
 // As a wire hangs: as near as it can be told, without steps.
@@ -65,12 +64,14 @@ void line(vec2 q, vec2 a, vec2 b) {
   vec2 to = mix(min(a, b) - 1.5 * u_box, max(a, b) + 1.5 * u_box, q);
   gl_Position = vec4((to + u_offset) / u_box / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
-void main() {
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  int look = int(a_look.x + 0.5), more = look / ${KINDS}, pictures = int(a_look.y + 0.5), color = int(a_look.w + 0.5);
+// A record (\`Uprights\`): one of its \`units\` is so many canvas px, counted from \`origin\` and \`floor_\` m up. \`corner_\` of the four that it is drawn with.
+void raise(int corner_, mat2 units, vec2 origin, float floor_, vec3 at, vec3 along_, vec3 up_, vec4 look_) {
+  vec2 q = vec2(corner_ & 1, corner_ >> 1);
+  int look = int(look_.x + 0.5), more = look / ${KINDS}, pictures = int(look_.y + 0.5), color = int(look_.w + 0.5);
+  at.z += floor_;
   v_kind = look % ${KINDS};
   v_ink = vec3(color >> 16, color >> 8 & 255, color & 255) / 255.0;
-  v_shine = a_look.z;
+  v_shine = look_.z;
   v_tint = 0;
   v_light = 1.0;
   v_picture = ivec4(0);
@@ -82,13 +83,13 @@ void main() {
   gl_Position = vec4(-9.0, -9.0, 0.0, 1.0);
 
   if (v_kind == ${Upright.line}) {
-    vec2 from = groundOf(a_at.xy), to = groundOf(a_at.xy + a_along.xy);
-    vec2 a = seenOf(from, a_at.z), b = seenOf(to, a_at.z + a_along.z);
+    vec2 from = origin + units * at.xy, to = from + units * along_.xy;
+    vec2 a = seenOf(from, at.z), b = seenOf(to, at.z + along_.z);
     vec2 ends[2];
     for (int i = 0; i < 2; i++) {
-      float t = i == 0 ? a_up.x : a_up.y, high = a_at.z + a_along.z * t, hangs = raisedOf(high - 4.0 * a_up.z * t * (1.0 - t));
+      float t = i == 0 ? up_.x : up_.y, high = at.z + along_.z * t, hangs = raisedOf(high - 4.0 * up_.z * t * (1.0 - t));
       vec2 foot = mix(from, to, t);
-      ends[i] = mix(a, b, t) + (a_up.z > 0.0 ? leansTo(foot, hangs) - leansTo(foot, raisedOf(high)) : vec2(0.0));
+      ends[i] = mix(a, b, t) + (up_.z > 0.0 ? leansTo(foot, hangs) - leansTo(foot, raisedOf(high)) : vec2(0.0));
       v_high[i] = hangs;
       if (i == 0) v_feet.xy = foot;
       else v_feet.zw = foot;
@@ -98,15 +99,22 @@ void main() {
     return;
   }
 
-  vec2 foot = groundOf(a_at.xy);
+  vec2 foot = origin + units * at.xy;
   if (v_kind == ${Upright.stamp}) {
     v_picture = pictureOf(pictures & 255, u_large);
     if (v_picture.x == 0) return;
-    v_picture.z += (pictures >> 8) * v_picture.y;
+    // One that moves has the look of its moment (shaders/drawings/streets.ts \`Moves\`).
+    int shows = pictures >> 8, moves = int(along_.x + 0.5);
+    if (moves == ${Moves.flies}) shows = flagLook(airAt(foot), int(along_.y));
+    else if (moves != ${Moves.none}) {
+      v_shine = 0.0;
+      if (u_lamps > 0.0) shows = int(u_time * (moves == ${Moves.runs} ? 1.6 : 0.7) + 0.3 * along_.y) % int(along_.z + 0.5);
+    }
+    v_picture.z += shows * v_picture.y;
     v_tint = more;
     vec2 size = vec2(v_picture.xy);
-    v_first = ivec2(floor((seenOf(foot, a_at.z) + u_offset) / u_box) - floor(size * 0.5));
-    v_high = vec2(raisedOf(a_at.z));
+    v_first = ivec2(floor((seenOf(foot, at.z) + u_offset) / u_box) - floor(size * 0.5));
+    v_high = vec2(raisedOf(at.z));
     v_feet = foot.xyxy;
     gl_Position = vec4((vec2(v_first) + q * size) / u_slots * 2.0 - 1.0, 0.0, 1.0);
     return;
@@ -116,10 +124,10 @@ void main() {
   vec2 seen[4], feet[4];
   float raised[4];
   for (int i = 0; i < 4; i++) {
-    vec3 at = a_at + a_along * float(i & 1) + a_up * float(i >> 1);
-    feet[i] = groundOf(at.xy);
-    raised[i] = raisedOf(at.z);
-    seen[i] = seenOf(feet[i], at.z);
+    vec3 corner = at + along_ * float(i & 1) + up_ * float(i >> 1);
+    feet[i] = origin + units * corner.xy;
+    raised[i] = raisedOf(corner.z);
+    seen[i] = seenOf(feet[i], corner.z);
   }
   vec2 along = (seen[1] - seen[0]) / u_box, up = (seen[2] - seen[0]) / u_box;
   float turn = along.x * up.y - along.y * up.x, wide = max(length(along), length(up));
@@ -146,24 +154,52 @@ void main() {
   bool front = turn < 0.0;
   int picture = front ? pictures & 255 : pictures >> 8;
   if (picture == ${NOTHING}) return;
-  int times = max(more, 1);
+  bool fitted = more == ${FITTED};
+  int times = fitted ? 1 : max(more, 1);
   vec2 room = vec2(max(abs(along.x), abs(along.y)) / float(times), max(abs(up.x), abs(up.y)));
+  // A picture that isn't stretched has its rows on the screen's, or on its columns.
+  bool lies = abs(along.x) >= abs(along.y);
+  if (fitted) {
+    room = abs(turn) / max(max(abs(along.yx), abs(up.yx)), 0.01);
+    if (!lies) room = room.yx;
+  }
   // As large a picture as there is room for.
   for (int size = 0; size < 3; size++) {
     v_picture = pictureOf(picture, size);
-    if (all(greaterThan(room, 0.75 * vec2(v_picture.xy)))) break;
+    if (all(greaterThan(room, (fitted ? 0.98 : 0.75) * vec2(v_picture.xy)))) break;
+  }
+  if (fitted) {
+    // From its middle on: how far each row is moved on from the last, and which way they follow.
+    v_first = ivec2(1);
+    vec2 heart = ((seen[0] + seen[3]) * 0.5 + u_offset) / u_box, way = lies ? up : along;
+    v_ends = vec4(heart, lies ? way.x / (abs(way.y) < 0.01 ? 0.01 : way.y) : way.x / way.y, lies ? 0.0 : up.x > 0.0 ? -1.0 : 1.0);
   }
   v_picture.w = times;
-  if (a_up.x == 0.0 && a_up.y == 0.0) {
-    vec2 out_ = normalize(vec2(-a_along.y, a_along.x)) * (front ? 1.0 : -1.0);
+  if (up_.x == 0.0 && up_.y == 0.0) {
+    vec2 run = units * along_.xy, out_ = normalize(vec2(-run.y, run.x)) * (front ? 1.0 : -1.0);
     v_light = 0.8 + 0.3 * dot(out_, u_sun);
   }
   // Its picture reads from left to right, and from the top, whichever way the piece lies.
-  int at = int(q.x) + 2 * int(q.y);
+  int corner = int(q.x) + 2 * int(q.y);
   bool back = abs(along.x) > abs(along.y) * 0.5 ? along.x < 0.0 : along.y < 0.0;
-  v_on = vec4(back ? 1.0 - q.x : q.x, 1.0 - q.y, raised[at], 0.0);
-  v_foot = feet[at];
-  gl_Position = vec4((seen[at] + u_offset) / u_box / u_slots * 2.0 - 1.0, 0.0, 1.0);
+  v_on = vec4(back ? 1.0 - q.x : q.x, 1.0 - q.y, raised[corner], 0.0);
+  v_foot = feet[corner];
+  gl_Position = vec4((seen[corner] + u_offset) / u_box / u_slots * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+
+export const uprightVertex = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+layout(location = 0) in vec3 a_at;     // a corner, an end or a stamp's middle: tile units, and m up
+layout(location = 1) in vec3 a_along;  // from there to the next corner, or to the other end; how a stamp moves, its seed and how many looks it has
+layout(location = 2) in vec3 a_up;     // and to the one beside; of a line, from where to where of it this is, and its sag, m
+layout(location = 3) in vec4 a_look;   // its kind, its pictures, how it shines, its color
+uniform vec4 u_place;                  // tile units to canvas px: scale, offset
+${raiseGlsl}
+void main() {
+  raise(gl_VertexID, mat2(u_place.x, 0.0, 0.0, u_place.y), u_place.zw, 0.0, a_at, a_along, a_up, a_look);
 }
 `;
 
@@ -217,10 +253,21 @@ void main() {
     if (v_kind == ${Upright.stamp}) {
       raised = v_high.x + 0.4;
       foot = v_feet.xy;
-    } else at = clamp(ivec2(vec2(fract(v_on.x * float(v_picture.w)), v_on.y) * vec2(v_picture.xy)), ivec2(0), v_picture.xy - 1);
+    } else {
+      if (v_first.x > 0) {
+        at = slot - ivec2(floor(v_ends.xy));
+        at.x -= int(floor(float(at.y) * v_ends.z + 0.5));
+        if (v_ends.w != 0.0) at = ivec2(at.y, at.x * int(v_ends.w));
+        at += v_picture.xy / 2;
+        // Around it goes on what is in its corner.
+        if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, v_picture.xy))) at = ivec2(0);
+      } else at = ivec2(vec2(fract(v_on.x * float(v_picture.w)), v_on.y) * vec2(v_picture.xy));
+      at = clamp(at, ivec2(0), v_picture.xy - 1);
+    }
     one = texelFetch(u_stamps, ivec2(at.x, v_picture.z + at.y), 0);
     glyph = int(one.a * 255.0 + 0.5);
     if (glyph == 0) discard;
+    if (v_kind == ${Upright.sheet}) raised += 0.15;
     if (one.r > 0.99 && one.g == 0.0 && one.b == 1.0) one.rgb = v_ink * (one.r == 1.0 ? 1.0 : 0.6);
   }
   if (u_tells) {
@@ -232,6 +279,8 @@ void main() {
     vec4 seen = sceneAt(foot, 1.5);
     if (sparked(seen)) discard;
     float light = lightOf(seen.rgb), day = clamp(0.35 + light * 1.8, mix(0.45, 0.95, u_day), 1.1) * v_light;
+    // A flat piece that is lit, as a board by its lamps, is turned to the light by day.
+    if (v_kind == ${Upright.sheet} && v_shine > 0.0) day = max(day, v_shine * max(u_lamps, u_day));
     if (glyph < 128) put(glyph, blank ? vec3(0.0) : one.rgb * day, seen);
     else {
       // As a lamp on a flat map is (shaders/drawings/streets.ts).

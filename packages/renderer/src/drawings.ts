@@ -33,6 +33,7 @@ import {
   looksOf,
 } from './drawings/roofs';
 import { drawRoofLeaves } from './drawings/roof-leaves';
+import { drawRoofThings } from './drawings/roof-things';
 import { linkShade } from './drawings/shade';
 import { drawSheen } from './drawings/sheen';
 import { drawSplashLine } from './drawings/splash-line';
@@ -54,8 +55,10 @@ import {
   linkBeds,
   linkTrees,
 } from './drawings/trees';
+import { castPosts } from './drawings/pole-shadows';
 import { linkUprights } from './drawings/upright';
 import { findShown, linkLeans, linkTilt, markLeans, shownOf } from './drawings/tilt';
+import { drawWallWeather } from './drawings/wall-weather';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { linking } from './optional-programs';
@@ -96,17 +99,20 @@ const GROUND: readonly Drawing[] = [
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   drawFog,
   drawRoofs,
+  drawWallWeather,
   drawRoofLeaves,
+  drawRoofThings,
   drawFarStreets,
   (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,
   grounded(drawLeafShadows),
   drawFurniture,
+  (gl, programs, targets, frame) => frame.shown && frame.billboards?.(gl, programs, targets, frame),
   grounded(drawDrips),
   drawLeaves,
 ];
 
-/** The frame of a map whose buildings lean, once all that takes has linked. */
+/** The frame of a map whose buildings lean, once all that takes has linked. What stands on the roofs comes after it. */
 const tilted = (...[gl, programs, targets, frame]: Parameters<Drawing>): DrawingFrame => {
   const ready =
     frame.tilt &&
@@ -155,6 +161,7 @@ export const leaning = (programs: Programs, frame: DrawingFrame): DrawingFrame =
 export const shadeGround: typeof shadeCharacters = (gl, programs, targets, given, ...rest) => {
   const frame = leaning(programs, given);
   layMoving(gl, programs, targets, frame);
+  castPosts(frame);
   return shadeCharacters(gl, programs, targets, frame, ...rest);
 };
 

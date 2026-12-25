@@ -85,6 +85,7 @@ export class Lanes {
       waiting: [0, 0],
       inside: [0, 0],
       stops: [25, 25],
+      checking: [undefined, undefined],
     };
   }
 }
