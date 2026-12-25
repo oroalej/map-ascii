@@ -907,6 +907,28 @@ For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 | A sheet that tears off a roof, after 50 to 80 seconds, and the tarp | `/naga?lat=13.62603&lng=123.18208&z=19.5` |
 | Leaves in the gusts, and on the ground after two minutes | `/naga?lat=13.63155&lng=123.18407&z=19.5` |
 
+## River banks, creeks and rapids
+
+Asked for by the owner on 2026-12-25 (SPEC §4 "Water"). The river, the creeks, the ponds and how steep the land is are mapped; what the banks are made of, where the rocks lie and which piece of a bank falls in are illustrative.
+
+- *Bends.* A river cuts the outer bank of a bend steep and lays sand and mud down along the inner one ([cut bank](https://en.wikipedia.org/wiki/Cut_bank), [bank erosion](https://en.wikipedia.org/wiki/Bank_erosion)). The map follows that rule at Naga's own bends; no survey of them was found.
+- *Stones.* Parts of the Naga River have built banks: a 1.08 km revetment with sheet piles and riprap at Barangay Tabuco was finished in early 2025 ([Context.ph](https://context.ph/?p=35696)). Where exactly it runs was not found, so the stony stretches on the map are not that one, nor any other.
+- *Rapids.* Streams have rapids at slopes of about 1 to 5 %, and steps and pools above that ([channel types](https://en.wikipedia.org/wiki/Channel_types)). The map goes by the relief, which knows the land in steps of some 100 m, so a short drop is missed.
+- *Left out: a river that moves over the years.* No map or survey of how the Naga or the Bicol River has shifted in recent times was found. Drawn on the year slider it would pass for history, so pieces of the banks only fall in after floods and heal again. The one change that is sourced, the cut of the old bend, stays ("The old river bend").
+- *Waiting for map data.* The fish ponds by the Bicol River (about 13.6186, 123.173) are not on OpenStreetMap, so the map has no water there to lie still.
+
+For owner review in `pnpm dev`:
+
+| What | Where |
+| --- | --- |
+| Steep, stony and grassy banks at a bend, trees in the water, noon | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
+| The same at Magsaysay Bridge | `/naga?lat=13.6328&lng=123.1953&z=19.2&month=8` |
+| Rapids below Isarog | `/naga?lat=13.65693&lng=123.32247&z=19` |
+| A creek on the plain | `/naga?lat=13.6170&lng=123.2017&z=19.2` |
+| A still pond | `/naga?lat=13.61685&lng=123.22684&z=19.5` |
+| A creek that pours into the Bicol River: pick Downpour and wait three minutes | `/naga?lat=13.6112&lng=123.1858&z=18.3` |
+| Banks that give way: pick Downpour, wait two minutes | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
+
 ## Traffic lights: brownouts, nights and motorcycles
 
 Researched on December 24, 2026. All pages below were opened, through a tool that shortens them, so read a page again before you quote more of it than is here.

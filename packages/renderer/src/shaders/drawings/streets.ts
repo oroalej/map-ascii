@@ -22,7 +22,14 @@ import { BANKS, mistGlsl } from '../../life/mist';
 import { patchGlsl } from '../../life/patches';
 import { PALAY_STRIP } from '../../life/palay';
 import { DROPS, LEAPS, RINGS, ringGlsl } from '../../life/rings';
-import { BED_RISE_M, BROOK_GRAVEL, RiverPart, muddyGlsl, siltGlsl } from '../../life/river-look';
+import {
+  BankKind,
+  BED_RISE_M,
+  BROOK_GRAVEL,
+  muddyGlsl,
+  RiverPart,
+  siltGlsl,
+} from '../../life/river-look';
 import { skyNoiseGlsl } from '../../life/sky';
 import { DRIES, strawGlsl } from '../../life/year';
 import { BAY } from '../../raster/lot-bays';
@@ -38,6 +45,7 @@ import { leaningGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
 import { quarterAtGlsl, quarterGlsl, Yard } from './quarters';
 import { Side, SIDES, sidewalkGlsl, Walk } from './sidewalks';
+import { shoreGlsl } from './shore';
 import { soilGlsl } from './soil';
 import { bladesGlsl } from './blades';
 import { waterGlsl } from './wet';
@@ -260,7 +268,7 @@ uniform float u_mirrors;       // 0-1: less where the lamps' light and the rain 
 uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${weedDustGlsl}${soilGlsl}${quarterAtGlsl}${quarterGlsl}${sidewalkGlsl}${mossGlsl}${bladesGlsl}// Patches of ground a few characters wide, 0-1.
+${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${weedDustGlsl}${soilGlsl}${quarterAtGlsl}${quarterGlsl}${sidewalkGlsl}${shoreGlsl(Ground.none)}${mossGlsl}${bladesGlsl}// Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
   vec2 part = vec2(at & ivec2(7, 3)) / vec2(8.0, 4.0);
@@ -454,6 +462,7 @@ void main() {
     put(glyph, own / max(max(own.r, max(own.g, own.b)), 0.3), seen);
     return;
   }
+  if (d <= 0.0) askShore();
   vec4 pool = poolAt(mid);
   bool paved = d > 0.0 || pavedAt(made), band = u_box.x > ${float(BAND)} * u_perMeter;
   bool soil = made == ${Ground.earth} || made == ${Ground.spot};
@@ -527,18 +536,23 @@ void main() {
   if (d <= 0.0 && (made == ${Ground.water} || (made == ${Ground.court} && flood <= 0.0))) {
     // Where it ends within the box is its shore, or a court's line; the way out of it is across that.
     vec2 past = vec2(0.0);
+    bool bared = false;
     for (int i = 0; i < 12; i++) {
       float turn = float(i) * 0.5235988;
       vec2 way = vec2(cos(turn), sin(turn));
       int beside = madeAt(mid + way * u_box * 0.66);
       if (beside != made && beside != ${Ground.none}) past += way;
+      bared = bared || beside == ${Ground.bed};
     }
     if (dot(past, past) > 1.0) {
       float lean = abs(past.y) / (abs(past.x) + 0.0001);
       // Mist over a shore only veils its line, or the water would lose its shape.
       float veiled = made == ${Ground.water} && veil >= 0 ? 0.8 * min(misted, 1.0) : 0.0;
-      put(lean < 0.45 ? '|' : lean > 2.6 ? (past.y > 0.0 ? '_' : '-') : past.x * past.y > 0.0 ? '/' : '\\',
-        mix(clear(vec3(0.85, 0.82, 0.7)), 0.8 * mistInk(), veiled), seen);
+      int line = lean < 0.45 ? '|' : lean > 2.6 ? (past.y > 0.0 ? '_' : '-') : past.x * past.y > 0.0 ? '/' : '\\';
+      vec3 rim = vec3(0.85, 0.82, 0.7);
+      // At its foot the bank says what it is made of; where the bed lies bare that is farther off.
+      if (made == ${Ground.water} && !bared && bankOff < 5.0) line = shoreLine(site(), line, rim);
+      put(line, mix(clear(rim), 0.8 * mistInk(), veiled), seen);
       return;
     }
   }
@@ -574,6 +588,8 @@ void main() {
   glyph = flood > 0.0 ? muddy(flood, d > 0.0 || made == ${Ground.street}, band, at, dice, ink) : -1;
   // Under water there is no mud to be seen, but right at its edge, nor in a puddle until that has dried.
   if (glyph < 0 && puddle <= 0.0 && u_mire.x > 0.0 && flood < ${float(UNDER.shore)} && !(d <= 0.0 && made == ${Ground.water})) glyph = miry(stood, slope, d > 0.0 || made == ${Ground.street}, d, across, cellHash(at + 311), patchy, ink);
+  vec3 slopeInk;
+  int sloped = glyph < 0 && d <= 0.0 && dirt <= 0.0 && (made == ${Ground.grass} || soil) ? bankPart(at, patchy, slopeInk) : -1;
   bool covered = glyph >= 0 || puddle > 0.0;
   if (glyph >= 0) {
     blades = false;
@@ -620,10 +636,15 @@ void main() {
       }
     }
     ink = dirtCarried(ink, road, float(hash >> 22u & 255u) / 255.0);
+  } else if (sloped >= 0) {
+    glyph = sloped;
+    ink = moonlit(clear(slopeInk) * tone, light);
+    blades = bank == ${BankKind.grass};
+    if (blades) ink = strawed(ink, 0.7 * dry);
   } else if (made == ${Ground.water}) {
     // Under a gust the waves crowd together, choppy and dark: a cat's paw.
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);
-    bool river = riverAt(mid);
+    bool river = riverAt(mid), still = u_rivers && !river && classAt(mid) == ${classId('water_area')};
     // Mud from the mountain is thicker than water: it has no gaps, and an even color.
     vec2 mud = river ? mudHere() : vec2(0.0);
     bool thick = mud.r > 0.0;
@@ -631,6 +652,24 @@ void main() {
     vec3 turn = thick ? mudInk(mud) : u_riverTone.rgb;
     glyph = mud.g > 0.5 ? (dice < 0.5 ? 'o' : '~') : rough > 0.55 && dice < 0.5 ? '^' : run < 0.28 + rough + 0.4 * mud.r ? '~' : run < 0.75 || thick ? '-' : ' ';
     ink = mix(clear(mix(mix(vec3(0.2, 0.62, 1.0), own, 0.35), turn, turned)) * (glyph == '-' && !thick ? 0.7 : 1.1), mix(vec3(0.1, 0.45, 0.95), 0.75 * turn, turned), 0.6 * rough);
+    // By day the open water has the sky in it, a piece in each wave, and at the bank whatever stands
+    // there; a gust and the rain break that up.
+    if (still) {
+      // A pond only lies there: a glint in it here and there, that is another every few seconds.
+      ivec2 run_ = ivec2(at.x >> 2, at.y);
+      uint own_ = cellHash(run_), now_ = cellHash(run_ + int(floor(u_time * 0.22 + float(own_ & 255u) / 256.0)) * ivec2(7919, 104729));
+      if (rough < 0.62) glyph = (now_ & 255u) < 34u ? '-' : (now_ & 255u) < 44u ? '=' : ' ';
+      run = float((own_ >> 8) & 255u) / 255.0;
+    }
+    float sky = skyward() * (1.0 - u_lamps) * (1.0 - 0.8 * turned) * (1.0 - 0.6 * rough) * (still ? 0.75 : 0.6);
+    if (sky > 0.0) ink = mix(ink, clear(skyHere(fract(run * 1.7 + 0.13 * float((hash >> 17) & 7u)))) * (glyph == '-' ? 0.85 : 1.05), sky);
+    vec3 lies;
+    float lain = lying(mid, lies) * (1.0 - 0.5 * rough) * (1.0 - 0.5 * u_rain) * (thick ? 0.55 : 1.0);
+    // Its rim shimmers with the waves that carry it.
+    if (lain > 0.12 + 0.75 * run) {
+      ink = mix(ink * 0.55, clear(lies) * 1.3, 0.75);
+      glyph = dice < 0.3 ? '~' : dice < 0.55 ? '-' : ' ';
+    }
   } else if (made == ${Ground.walk}) {
     int walk = walkAt(mid);
     bool beside = walk == ${Walk.mapped} || walk == ${Walk.derived};
