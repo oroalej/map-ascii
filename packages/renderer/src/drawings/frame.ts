@@ -19,6 +19,7 @@ import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
 import type { CityTrees } from '../species';
+import type { Slapping } from '../storm/sights';
 import type { Tilt } from '../tilt';
 import type { Beam } from '../touch/flashlight';
 import type { LiveTouch } from '../touch/touches';
@@ -142,6 +143,8 @@ export type DrawingFrame = PickGrid & {
   focused: boolean;
   /** How deep the flood stands on a street at a place, m, while there is one (life/flood.ts). */
   flooded?: ((lng: number, lat: number) => number) | undefined;
+  /** The waves that break against its walls just now (storm/swells.ts). */
+  slapping?: readonly Slapping[] | undefined;
   /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */
   held: Uint32Array;
   heldLife: ReadonlySet<LifeFocus>;

@@ -65,9 +65,13 @@ export type SightScene = {
   fixtures: () => readonly StreetFixture[];
   roofPaints: () => ArrayLike<number>;
 };
+/** A wave that breaks against a wall or a fence: where, for how long it has, s, and how hard, 0-1. */
+export type Slapping = { at: readonly [number, number]; age: number; force: number };
 export interface Sight {
   /** Where any of it is to be heard in this frame, too. */
   readonly places?: readonly SoundingPlace[];
+  /** What of it runs up the walls of a map that leans (drawings/wall-weather.ts). */
+  readonly slapping?: readonly Slapping[];
   /** On to this frame, and what is to be drawn in it. */
   step: (scene: SightScene) => readonly LiveTouch[];
   /** The map is elsewhere or shows another time: nothing of it is left. */
@@ -86,6 +90,9 @@ export class Sights {
 
   get places() {
     return this.all.flatMap(({ places = [] }) => places);
+  }
+  get slapping() {
+    return this.all.flatMap(({ slapping = [] }) => slapping);
   }
 
   step(scene: SightScene) {

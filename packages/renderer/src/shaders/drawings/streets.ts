@@ -102,7 +102,7 @@ export const UNDER = {
   shore: 0.03,
 } as const;
 /** Mud in it, where it is shallow and deep, and the sky on it; and all of it from afar. */
-const MUD = {
+export const MUD = {
   shallow: 'vec3(1.0, 0.8, 0.54)',
   deep: 'vec3(0.72, 0.56, 0.38)',
   sky: 'vec3(0.74, 0.82, 0.9)',

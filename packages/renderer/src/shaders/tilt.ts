@@ -35,6 +35,14 @@ ivec2 liftAt(vec2 foot, float raised) {
 }
 `;
 
+/** The way back. */
+export const heightGlsl = /* glsl */ `// How high on a building it is, m, that counts as so high: turned round from \`raisedOf\`.
+float heightOf(float raised) {
+  float b = ${float(TILT.relief * TILT.walls[1] + TILT.walls[0])} - raised;
+  return (sqrt(b * b + ${float(4 * TILT.relief * TILT.walls[1])} * raised) - b) / ${float(2 * TILT.relief)};
+}
+`;
+
 /** What each character shows, from drawings/tilt.ts, where `u_tilt` says that anything leans. */
 export const leaningGlsl = /* glsl */ `
 uniform sampler2D u_shown;     // how far off what is seen stands, and how high; and what it is

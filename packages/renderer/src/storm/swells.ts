@@ -13,7 +13,7 @@ import type { Patch } from '../touch/ground';
 import { between, characterMeters } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { type Below, inWindow, metersOf, placeOf } from './below';
-import type { Sight, SightScene } from './sights';
+import type { Sight, SightScene, Slapping } from './sights';
 
 export const SWELLS = {
   /** How deep the water has to stand for one, and where it takes all of it, m. */
@@ -60,7 +60,14 @@ type Crest = {
 };
 /** Which way it faces, a meter long, and whether it is a fence or a gate. */
 type Wall = { out: Meters; fence: boolean };
-type Slap = { at: Meters; out: Meters; born: number; force: number; own: number };
+type Slap = {
+  at: Meters;
+  place: readonly [number, number];
+  out: Meters;
+  born: number;
+  force: number;
+  own: number;
+};
 type Pusher = { at: Meters; time: number; left: Meters; since: number };
 
 /** A wall, or a fence or a gate. */
@@ -90,6 +97,7 @@ export type SlapHeard = (
 export class Swells implements Sight {
   private crests: Crest[] = [];
   private slaps: Slap[] = [];
+  slapping: readonly Slapping[] = [];
   private readonly pushers = new Map<number | string, Pusher>();
   private time = 0;
   private heard = -Infinity;
@@ -115,6 +123,7 @@ export class Swells implements Sight {
     this.push(scene, cell);
     this.crests = this.crests.filter((crest) => this.goes(crest, scene));
     this.slaps = this.slaps.filter(({ born }) => time < born + SWELLS.slap);
+    this.slapping = this.slaps.map(({ place, born, force }) => ({ at: place, age: time - born, force })); // prettier-ignore
     const middle = metersOf(anchor, at);
     const all = { at, age: time, seconds: Infinity, glides: 'apart' } as const;
     const touches: LiveTouch[] = [];
@@ -128,6 +137,7 @@ export class Swells implements Sight {
     this.heard = this.minded = -Infinity;
     this.crests = [];
     this.slaps = [];
+    this.slapping = [];
     this.pushers.clear();
   }
 
@@ -225,7 +235,7 @@ export class Swells implements Sight {
     const left = this.leftOf(crest, far);
     const { out, fence } = wall;
     const { share, pace: slower, reach, least } = SWELLS.back;
-    this.slaps.push({ at, out, born: this.time, force: left, own: (this.serial * 0.382 + this.slaps.length * 0.618) % 1 }); // prettier-ignore
+    this.slaps.push({ at, place, out, born: this.time, force: left, own: (this.serial * 0.382 + this.slaps.length * 0.618) % 1 }); // prettier-ignore
     if (left > least) {
       const into = way[0] * out[0] + way[1] * out[1];
       const turned: Meters = [way[0] - 2 * into * out[0], way[1] - 2 * into * out[1]];

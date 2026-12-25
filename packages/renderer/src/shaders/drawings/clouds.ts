@@ -12,7 +12,7 @@ import { SCENE } from '../../scene';
 import { asVec3, drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { leanGlsl } from '../lean';
-import { leaningGlsl, tiltGlsl } from '../tilt';
+import { heightGlsl, leaningGlsl, Shown, SHOWN, tiltGlsl } from '../tilt';
 import { FROM } from './shade';
 
 /** What is left of a color in a shadow: less of the warm light than of the sky's. */
@@ -73,6 +73,7 @@ uniform int u_grows[${MAX_CLASSES}];   // whether a class has the characters bel
 uniform sampler2D u_shade;     // how much of a character whoever moves shades (drawings/shade.ts)
 uniform sampler2D u_casts;     // what trees do, in blue, for each px of the scene (shadows.ts)
 uniform vec2 u_dark;           // how dark the one's shadow is, and the other's, 0-1
+uniform float u_long;          // how far the one's falls, m to a m of height, where it is not cut short
 uniform float u_moonDark;      // and what stands shades under the moon
 uniform float u_gray;          // 0-1: how gray the day is
 ${cellHashGlsl}
@@ -81,7 +82,7 @@ ${cloudyGlsl}
 ${leanGlsl}
 ${tiltGlsl}
 ${leaningGlsl}
-int thinned(int glyph, float dice) {
+${heightGlsl}int thinned(int glyph, float dice) {
 ${THINNER.map(([from, to, share]) => `  if (glyph == ${letter(from)}) return dice < ${share.toFixed(2)} ? ${letter(to)} : glyph;`).join('\n')}
   return glyph;
 }
@@ -102,6 +103,22 @@ float shadeAt(vec2 at, vec2 meters, float dice) {
   // Only past the edge: a trunk's is thinner than a character, and would come apart.
   float still = max(own, wide + (dice - 0.5) * wide * (1.0 - wide));
   return max(moving * u_dark.x, still * u_dark.y);
+}
+// What falls on a wall that is seen from the side: whoever's shadow would reach the ground behind it,
+// had the wall not been in its way, is up on it instead.
+float wallShadeAt(ivec2 at, vec2 mid) {
+  Seen seen = seenIn(at);
+  if (seen.what != ${Shown.wall}) return 0.0;
+  float turn = float(seen.turn) * ${(6.2831853 / SHOWN.turns).toFixed(7)};
+  vec2 out_ = vec2(cos(turn), sin(turn)), foot = mid - vec2(seen.by) * u_box;
+  // Not on its own shaded side, nor where another building has all of the sun.
+  float faces = -dot(out_, u_sunFall.xy);
+  if (faces < 0.08 || u_dark.y > 0.0 && castAt(foot + 1.2 * out_ * u_perMeter).r > 0.5) return 0.0;
+  vec2 fall = u_sunFall.xy * heightOf(seen.raised) * u_perMeter;
+  ivec2 on = ivec2(floor((foot + fall * u_long + u_offset) / u_box));
+  float moving = on == clamp(on, ivec2(0), textureSize(u_shade, 0) - 1) ? texelFetch(u_shade, on, 0).r : 0.0;
+  float still = u_dark.y > 0.0 ? castAt(foot + fall * u_sunFall.z).b : 0.0;
+  return max(moving * u_dark.x, still * u_dark.y) * smoothstep(0.08, 0.3, faces);
 }
 // How much of a character what stands shades: the buildings, in red, and the trees.
 float moonShadeAt(vec2 at, vec2 meters, float light) {
@@ -148,6 +165,11 @@ void main() {
       glyph = dark > ${SHADED.from} ? ${letter(SHADED.deep)} : ${letter(SHADED.fill)};
       pick.rgb = mix(pick.rgb * 0.35, ${asVec3(SHADED.ink)}, 0.55 + 0.45 * dark);
     } else pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.sun)}, dark);
+  }
+  if (own == 2 && u_tilt.z > 0.0 && max(u_dark.x, u_dark.y) > 0.0) {
+    // A wall is brighter than the ground: its own characters show the shadow, and what they are of.
+    float up = wallShadeAt(at, middle()) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
+    pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.sun)}, up);
   }
   o_pick = vec4(pick.rgb, float(glyph + drawn) / 255.0);
 }
