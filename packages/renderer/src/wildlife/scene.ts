@@ -46,6 +46,13 @@ export type WildScene = {
   river?: number;
   /** How much rain from the mountain comes down them, 0-1 (life/year.ts `YearNow.rush`). */
   rush?: number | undefined;
+  /**
+   * How fast the river there runs in its middle, m/s: more than 0 down it, less while the tide turns it
+   * round (river/tide.ts). Whatever floats goes by this, once that part has loaded; see `currentAt`.
+   */
+  current?: ((at: LngLat) => number) | undefined;
+  /** The moment the map shows, for the tide. */
+  moment?: Date | undefined;
   /** The waves that boats have left on them, once their part has loaded (river/). */
   heaves?: ((at: LngLat) => Heave | undefined) | undefined;
   /** The classes on screen as last read (in-view.ts), if they have been. */
@@ -152,7 +159,15 @@ export type WildSound =
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.
  */
-export type WildCue = { kind: WildSound; id: number; lng: number; lat: number; asked?: true };
+export type WildCue = {
+  kind: WildSound;
+  id: number;
+  lng: number;
+  lat: number;
+  asked?: true;
+  /** It frightens nobody, also in the dark: a boat's rope is no bamboo that creaks by itself. */
+  calm?: true;
+};
 export type Troop = {
   /** It is of our own day: in a past year there is none of it. */
   readonly today?: true;

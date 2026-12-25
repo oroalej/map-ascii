@@ -9,7 +9,7 @@ import type { ClassRead } from '../in-view';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile } from '../life/simulate';
 import { Underfoot, type Ground } from './frog-sites';
-import { Rivers } from './river';
+import { currentAt, Rivers } from './river';
 import type { LngLat, WildScene } from './scene';
 
 export const BED = {
@@ -33,8 +33,11 @@ const SEA = classId('water_sea');
 export type Spot = { x: number; y: number };
 /** West, north, east and south, m. */
 export type Box = readonly [number, number, number, number];
-/** A river's flow, as a step of one meter, and how far to the right of its middle line that is, m. */
-export type Course = Spot & { aside: number };
+/**
+ * How the water goes, as a step of one meter, how far to the right of the river's middle line that is, m,
+ * and how fast it is there, m/s. While the tide takes a river `back` up, that is the way up it.
+ */
+export type Course = Spot & { aside: number; speed: number; back: boolean };
 /** How far the bank is on the left and on the right of a place, m; undefined off the screen. */
 type Banks = readonly [left: number | undefined, right: number | undefined];
 /** Somewhere at the edge that a river flows in: how much of it, and the room to its left and right. */
@@ -55,12 +58,15 @@ export class Waters {
   private under: Underfoot | undefined;
   private middle: Spot = { x: 0, y: 0 };
   private readonly metric: ReturnType<typeof localMetricProjection>;
-  /** What `halves` found, by the patch of ground it was asked for: undefined where it found nothing. */
+  /** What `halves` found, as one goes down the river, by the patch of ground: undefined where it found nothing. */
   private halvesAt = new Map<number, readonly [number, number] | undefined>();
   /** Where the view was when it was last tried again where nothing had been found. */
   private sought: Spot = { x: 0, y: 0 };
   /** Whether there are tiles that came after the last read, which can't know of them. */
   private unread = false;
+
+  /** What the last scene says of the current. */
+  private runs: Pick<WildScene, 'current' | 'rush'> = {};
 
   constructor([west, south, east, north]: LngLatBounds) {
     this.metric = localMetricProjection([(west + east) / 2, (south + north) / 2]);
@@ -107,9 +113,20 @@ export class Waters {
   sea({ x, y }: Spot): boolean {
     return this.under?.classAt(x - this.middle.x, y - this.middle.y) === SEA;
   }
+  /** How the rivers run from now on; whether one there has turned round since is for `course` to say. */
+  run({ current, rush }: WildScene) {
+    this.runs = { current, rush };
+  }
   course(at: Spot): Course | undefined {
-    const flow = this.rivers.flowAt(this.from(at), BED.far);
-    return flow && { x: flow.east, y: flow.south, aside: flow.aside };
+    const place = this.from(at);
+    const flow = this.rivers.flowAt(place, BED.far);
+    if (!flow) return undefined;
+    const speed = currentAt(this.runs, place);
+    const [back, way] = [speed < 0, speed < 0 ? -1 : 1];
+    return {
+      ...{ x: flow.east * way, y: flow.south * way, aside: flow.aside * way },
+      ...{ speed: Math.abs(speed), back },
+    };
   }
 
   banks(at: Spot, flow: Spot): Banks {
@@ -158,13 +175,15 @@ export class Waters {
   /** How far the banks are from the middle line, where both of them are on screen nearest to a place. */
   halves(at: Spot, course: Course): readonly [number, number] {
     const key = Math.round(at.x / 15) * 0x10000 + Math.round(at.y / 15);
-    if (!this.halvesAt.has(key)) this.halvesAt.set(key, this.findHalves(at, course));
-    return this.halvesAt.get(key) ?? [BED.half, BED.half];
+    const swapped = (halves: readonly [number, number] | undefined) =>
+      halves && course.back ? ([halves[1], halves[0]] as const) : halves;
+    if (!this.halvesAt.has(key)) this.halvesAt.set(key, swapped(this.findHalves(at, course)));
+    return swapped(this.halvesAt.get(key)) ?? [BED.half, BED.half];
   }
   private findHalves(at: Spot, course: Course): readonly [number, number] | undefined {
     const start = rightOf(at, course, -course.aside);
     // Down the river and up it at the same time.
-    const walk = (way: number): { way: number; at: Spot; course?: Course } => ({
+    const walk = (way: number): { way: number; at: Spot; course?: Course | undefined } => ({
       way,
       at: start,
       course,

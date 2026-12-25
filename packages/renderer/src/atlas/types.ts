@@ -16,6 +16,7 @@ import type {
   RuntimeCityLife,
   RuntimeDialogueCatalog,
   Silt,
+  TideNow,
   TrafficMix,
 } from '@atlas/shared';
 import type { RenderClass } from '../classes';
@@ -299,6 +300,8 @@ export type AtlasEventMap = {
   firechange: boolean;
   /** What rain on the pack's mountain has come to (null: none). */
   mountainrainchange: MountainRain | null;
+  /** What the tide does in the city's rivers, or null where none does. */
+  tidechange: TideNow | null;
   /** It is dark enough for the flashlight now, or no longer. */
   darkchange: boolean;
   /** Hardware packed inside the viewport, independent of Life and illumination. */
@@ -454,6 +457,14 @@ export type Atlas = {
   canRainOnMountain(): boolean;
   /** What rain there has come to, by itself, asked for or in a storm (`mountainrainchange`). */
   getMountainRain(): MountainRain | null;
+  /** What the tide does in the city's rivers now (`tidechange`); null without `climate.rivers.tide`. */
+  getTide(): TideNow | null;
+  /**
+   * Turn it: a river that runs down is made to run back up, and the other way round, within half a
+   * minute; not while rain from the mountain comes down hard (`washed`). The moon has it again once
+   * the map shows another hour.
+   */
+  turnTide(): void;
   /** Whether it is dark enough on the map for the flashlight to shine (`darkchange`). */
   isDark(): boolean;
   /**
