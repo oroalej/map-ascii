@@ -7,7 +7,7 @@
 import { between, clamp, dist, type Point } from '../../math';
 import { turnTo, type CrowdScene, type Figure } from './afoot';
 import { under, type Aside } from './covers';
-import type { Trail } from './trails';
+import type { Crossing, Trail } from './trails';
 
 export const WALKERS = {
   /** They step out into a street once nothing gets to them within so many s of being across. */
@@ -73,6 +73,8 @@ export type Driven = Point & {
 
 /** The sheds and trees by a way. */
 export type DryBy = (trail: Trail) => readonly Aside[] | undefined;
+/** Whether those who wait at a crossing with its middle there may set off (`Turns`). */
+export type Lets = (crossing: Crossing, middle: Point) => boolean;
 /** Whatever drives near a place. */
 export type Traffic = (at: Point) => readonly Driven[];
 
@@ -146,13 +148,20 @@ export class CrowdWalkers {
     this.all.length = 0;
   }
 
-  step(dt: number, rain: number, traffic: Traffic, dry: DryBy = () => []) {
+  step(dt: number, rain: number, traffic: Traffic, lets: Lets, dry: DryBy = () => []) {
     const wet = rain >= WALKERS.rain;
-    this.keep((one) => this.move(one, dt, wet, traffic, dry));
+    this.keep((one) => this.move(one, dt, wet, traffic, lets, dry));
   }
 
   /** False once they have gone in. */
-  private move(one: CrowdWalker, dt: number, wet: boolean, traffic: Traffic, dry: DryBy): boolean {
+  private move(
+    one: CrowdWalker,
+    dt: number,
+    wet: boolean,
+    traffic: Traffic,
+    lets: Lets,
+    dry: DryBy,
+  ): boolean {
     const soaked = wet && soaks(one);
     const pace = one.pace * (soaked ? WALKERS.dash : 1);
     if (one.phase === 'stands') {
@@ -186,7 +195,7 @@ export class CrowdWalkers {
           middle = placeOn(one.trail, next.from + half, one.hint);
         const tired = one.waited > WALKERS.waits;
         const seconds = (tired ? 0.55 : 1) * ((2 * half) / (pace * WALKERS.across) + WALKERS.spare);
-        if (streetClear(traffic(middle), middle, half, seconds)) {
+        if (lets(next, middle) && streetClear(traffic(middle), middle, half, seconds)) {
           one.crossing = next;
           one.waited = 0;
         } else {

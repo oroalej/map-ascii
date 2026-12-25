@@ -23,9 +23,11 @@ import {
   WALKERS,
   type CrowdWalker,
   type Driven,
+  type Lets,
   type Traffic,
 } from './walkers';
 import type { CrowdCues, Doing, Shown } from './cues';
+import { Turns } from './turns';
 import { Waves } from './waves';
 import { figureOf, type Figure } from './afoot';
 import type { CabTraffic } from './cabs';
@@ -82,6 +84,7 @@ export class Crowds {
   private readonly lines: Lines;
   private readonly trains: TrainCrowds;
   private readonly waves: Waves;
+  private readonly turns: Turns;
   private net?: CrowdNet | undefined;
   /** The sheds and trees by each way that somebody took in the rain. */
   private dry = new WeakMap<Trail, Aside[]>();
@@ -109,6 +112,7 @@ export class Crowds {
     });
     this.trains = new TrainCrowds(this.walkers, this.lines, tiles, () => world.tracks.trains());
     this.waves = new Waves(tiles);
+    this.turns = new Turns(tiles);
   }
 
   private empty() {
@@ -169,13 +173,16 @@ export class Crowds {
     this.lines.step(dt, { minutes: now.minutes, rush: Math.abs(level), rain }, net, view, traffic);
     this.trains.step(dt, busy, net, view, fresh);
     const { clock, signalOffsets: offsets } = this.world;
-    this.waves.step(dt, busy, { clock, offsets }, net, view, traffic, fresh);
+    const lights = { clock, offsets };
+    this.waves.step(dt, busy, lights, net, view, traffic, fresh);
     let more: number = CROWDS.drier;
-    this.walkers.step(dt, rain, traffic, (trail) => {
+    const dryBy = (trail: Trail) => {
       let dry = this.dry.get(trail);
       if (!dry && more-- > 0) this.dry.set(trail, (dry = coversBy(trail, net.covers, net.ground)));
       return dry;
-    });
+    };
+    const lets: Lets = (crossing, middle) => this.turns.lets(crossing, middle, net.plan, lights);
+    this.walkers.step(dt, rain, traffic, lets, dryBy);
     this.walkers.keep((one) => view.near(one, CROWDS.forgets));
   }
 

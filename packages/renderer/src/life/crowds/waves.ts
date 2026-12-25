@@ -8,13 +8,14 @@ import type { ControlledCrossingAnchor } from '../geometry';
 import { inTile } from '../geometry';
 import { hashString, random } from '../random';
 import type { TileLife } from '../tile/tile-life';
-import { walkState, type SignalOffsets } from '../signals';
+import { walkState } from '../signals';
 import { goOn, onFoot, type Afoot } from './afoot';
 import { alone, family, pupils } from './company';
 import type { Doing } from './cues';
 import type { Goal } from './goals';
 import type { CrowdNet, View } from './net';
 import { doorFrom } from './trails';
+import { justTurned, type Lights } from './turns';
 import { streetClear, type Traffic } from './walkers';
 
 export const WAVES = {
@@ -26,11 +27,6 @@ export const WAVES = {
   comes: [0.6, 4],
   /** They stand in rows behind the curb, m. */
   rows: { first: 0.5, deep: 0.62, wide: 0.7 },
-  /**
-   * Whoever gets to the curb later than so many s after it turned waits for the next pack: a trickle
-   * of people all through the green would keep everybody who turns there from going at all.
-   */
-  opens: 4,
   /** So long after one another they step off, s, for each row. */
   steps: [0.1, 0.55],
   pace: [1.15, 1.6],
@@ -64,8 +60,6 @@ type Wave = {
   across: { one: Pedestrian; to: Curb }[];
   off: Afoot[];
   next: [number, number];
-  /** For how long people may go already, s. */
-  open: number;
 };
 
 export class Waves {
@@ -84,7 +78,7 @@ export class Waves {
   step(
     dt: number,
     busy: number,
-    lights: { clock: number; offsets?: SignalOffsets | undefined },
+    lights: Lights,
     net: CrowdNet,
     view: View,
     traffic: Traffic,
@@ -153,7 +147,7 @@ export class Waves {
     if (curbs.some(({ doors }) => !doors.length)) return;
     return {
       ...{ key: crossing.id, life, crossing, curbs, long, waits: [[], []], across: [], off: [] },
-      ...{ next: [0, 0], open: 0 },
+      next: [0, 0],
     };
   }
 
@@ -161,19 +155,18 @@ export class Waves {
     wave: Wave,
     dt: number,
     busy: number | undefined,
-    { clock, offsets }: { clock: number; offsets?: SignalOffsets | undefined },
+    lights: Lights,
     traffic: Traffic,
     fresh: boolean,
   ) {
     const { rng } = this,
       { curbs, waits, across, long } = wave;
     const { seed, midBlock, walk } = wave.crossing.controller;
-    const state = walkState(seed, clock, midBlock, walk, offsets);
+    const state = walkState(seed, lights.clock, midBlock, walk, lights.offsets);
     const size =
       busy === undefined
         ? 0
         : Math.round(between(WAVES.pack, busy) * (0.7 + 0.6 * ((hashString(wave.key) % 89) / 89)));
-    wave.open = state === 'walk' ? wave.open + dt : 0;
     for (const side of [0, 1] as const) {
       const curb = curbs[side],
         line = waits[side];
@@ -187,7 +180,7 @@ export class Waves {
       }
       const middle = { x: curb.at.x + (curb.hx * long) / 2, y: curb.at.y + (curb.hy * long) / 2 };
       const goes =
-        (state === 'walk' && wave.open < WAVES.opens) ||
+        justTurned(wave.crossing.controller, lights) ||
         (state === 'dark' &&
           line.length >= size &&
           streetClear(traffic(middle), middle, long / 2, WAVES.dark));

@@ -600,7 +600,7 @@ Two moods are new: `gray`, for a dry day under a closed sky, and `moonlit`, for 
 
 ## Crowds (2026-12-25)
 
-Four original one-speaker calls with fifteen other wordings, for the crowds of `life.crowds`. They are cheers with `conditions.works`, so nobody else says them. **No native speaker has checked them.** With these the catalog has 769 of 800 entries. The drivers in line say what the `calling` mood of a tricycle has already ("Trike! Trike!").
+Four original one-speaker calls with fifteen other wordings, for the crowds of `life.crowds`. They are cheers with `conditions.works`, so nobody else says them. **No native speaker has checked them.** With these the catalog has 770 of 800 entries. The drivers in line say what the `calling` mood of a tricycle has already ("Trike! Trike!").
 
 | ID | Bikol | Said by |
 | --- | --- | --- |

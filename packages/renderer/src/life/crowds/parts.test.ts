@@ -1,3 +1,5 @@
+import { walkState } from '../signals';
+import { justTurned, Turns, TURNS } from './turns';
 import { describe, expect, it } from 'vitest';
 import { dist } from '../../math';
 import { LifeLine } from '../geometry';
@@ -183,5 +185,33 @@ describe('the ways of a crowd', () => {
       expect(them.some(({ figure }) => figure === 'adult')).toBe(true);
     }
     expect(family(7)).toEqual(family(7));
+  });
+});
+
+describe('when they set off over a street', () => {
+  const tile = { tile: { z: 14, x: 0, y: 0 }, geo: { controlledCrossings: [] } } as never;
+  const plan = { from: () => ({ x: 0, y: 0 }) } as never;
+
+  it('all of them at once, and the rest of the time is for whoever drives', () => {
+    const turns = new Turns(() => [tile]);
+    const crossing = { from: 0, to: 8 };
+    const open = Array.from({ length: 280 }, (_, i) =>
+      turns.lets(crossing, { x: 5, y: 5 }, plan, { clock: i / 10 }),
+    );
+    expect(open.filter(Boolean).length / open.length).toBeCloseTo(TURNS.opens / TURNS.every, 1);
+    // In one go each time, not now and then.
+    expect(open.filter((now, i) => i && now !== open[i - 1]).length).toBeLessThanOrEqual(4);
+  });
+
+  it('at a light only as it turns', () => {
+    const light = { id: 'a', at: [0, 0], seed: 7, midBlock: false, walk: 'a' } as never;
+    let [walks, sets] = [0, 0];
+    for (let clock = 10; clock < 400; clock += 0.1) {
+      walks += +(walkState(7, clock, false, 'a') === 'walk');
+      sets += +justTurned(light, { clock });
+      if (justTurned(light, { clock })) expect(walkState(7, clock, false, 'a')).toBe('walk');
+    }
+    expect(sets).toBeGreaterThan(0);
+    expect(sets).toBeLessThan(walks / 2);
   });
 });
