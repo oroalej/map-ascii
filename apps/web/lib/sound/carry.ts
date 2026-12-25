@@ -58,6 +58,8 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   paddle: 70,
   plop: 70,
   gurgle: 70,
+  lap: 80,
+  bamboo: 90,
   gate: 70,
   knock: 70,
   chirp: 70,

@@ -41,7 +41,7 @@ export type LampState = (typeof LampState)[keyof typeof LampState];
  * The light of a lamp that comes on (power/wave.ts), by its tint: 1 the amber of one that warms up, 2
  * a pale one, and 3 the bluish white in which it starts. 0 is its own.
  */
-const LAMP_TINTS = [[1, 0.6, 0.2], [1, 0.84, 0.74], [0.55, 0.78, 1]]; // prettier-ignore
+export const LAMP_TINTS = [[1, 0.6, 0.2], [1, 0.84, 0.74], [0.55, 0.78, 1]]; // prettier-ignore
 export const lampTintGlsl = /* glsl */ `
 vec3 lampTint(vec3 own, int tint) {
   return ${LAMP_TINTS.map((color, i) => `tint == ${i + 1} ? vec3(${color.join(', ')}) : `).join('')}own;

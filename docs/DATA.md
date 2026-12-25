@@ -360,6 +360,11 @@ TreeSpecies {                    // climate.trees.kinds
   turning?: { color: "#rrggbb"; months: Monthly };
   source: string;
 }
+BankTrees = {                    // climate.trees.banks: what the map plants along its rivers by itself
+  name: string; look: "bamboo";
+  share: number;                 // how much of the banks has them, in (0, 1]
+  source: string;                // for the plant and its place by a river; where each stands is illustrative
+};
 
 LocalizedText = { en: string } & { [lang: string]: string };  // keys limited to "en" + city.languages
 Weights = { car?: number; motorcycle?: number; tricycle?: number; jeepney?: number; bus?: number; truck?: number; bicycle?: number };  // ≥ 0, at least one > 0

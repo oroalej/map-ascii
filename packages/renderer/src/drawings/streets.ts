@@ -345,6 +345,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
       u_riverTone: riverTone(weather.year?.river ?? 0, weather.year?.rush),
+      u_mirrors: 1 - (frame.waterLit ?? 0),
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),
       ...shelterUniforms(programs, frame, programs.roads.texture),

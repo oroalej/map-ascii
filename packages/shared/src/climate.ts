@@ -320,7 +320,7 @@ export type ClimateConfig = {
   /** The mountain that clouds gather on; it needs the city's relief. Absent means none. */
   mountain?: MountainConfig;
   /** Which trees the city grows; absent means the engine's own mix. */
-  trees?: { mix: TreeMix; kinds?: TreeSpecies[]; source: string };
+  trees?: { mix: TreeMix; kinds?: TreeSpecies[]; banks?: BankTrees; source: string };
   /** When its grass browns; absent means it is green all year. */
   grass?: GrassConfig;
   /** When its rivers are low and full; absent means they keep to their mapped banks. */
@@ -329,6 +329,15 @@ export type ClimateConfig = {
   runoff?: { source: string };
   /** The share of its evenings by month on which winged termites fly to the lamps; absent means none do. */
   termites?: { months: Monthly; source: string };
+};
+
+/** What stands in clumps along a city's rivers, where the map has no trees of its own. */
+export type BankTrees = {
+  name: string;
+  look: 'bamboo';
+  /** The share of the banks that has them, 0–1, where nothing else is in their way. */
+  share: number;
+  source: string;
 };
 
 /**

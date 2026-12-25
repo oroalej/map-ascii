@@ -167,6 +167,7 @@ import {
   skyMeters,
   type Meters,
 } from './life/sky';
+import { isHeard, type Heard } from './life/bystander';
 import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
 import { kiteDay } from './life/kite-day';
@@ -340,6 +341,7 @@ import { tileKey, type TileId } from './tiles';
 import type { Fields } from './fields';
 import type { Runoff } from './runoff';
 import type { Cuts, Drains, DrainTap, Sights, Waters } from './storm';
+import type { River } from './river';
 import type { MistTrail, Wildlife } from './wildlife';
 import type { WildCue, WildScene } from './wildlife/scene';
 import type { Calendar } from './fields/farms';
@@ -1322,6 +1324,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   );
   const { source } = tileCache;
   if (options.climate?.rivers) source.setRivers();
+  const banked = options.climate?.trees?.banks;
+  if (banked) source.setBamboo(banked.share);
 
   const names = new AtlasLabels();
   let labelsForReport: TileLabel[] | undefined;
@@ -1865,6 +1869,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       tiles: lifeInputs,
       river: restRiver,
       rush: nature.rush,
+      heaves: watered()?.heaves,
       read: classRead,
       fixtures: shownFixtures(),
       lit: lampsShown,
@@ -1888,6 +1893,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       quiet: !!playbill.story?.quiet,
     };
   };
+  /** What the banks let be heard since the simulation last took a step (life/bystander.ts). */
+  let heard: Heard[] = [];
   /** The frame's agents with those of the fields after them, and then the wild ones. */
   const withWildlife = (
     agents: VisibleAgent[],
@@ -1895,19 +1902,27 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     wind: WindNow,
   ) => {
     let all = agents;
+    const gust = gustOverMap({ anchor: sky, offset: gustOffset }, wind);
     // In the past the farmland has its plain rows, and nobody goes about in a quiet story.
     if (inPast() || playbill.story?.quiet) fields?.clear();
     else if (fields)
       all = fields.update({
         ...wildScene(all, cursor),
         wind,
-        gust: gustOverMap({ anchor: sky, offset: gustOffset }, wind),
+        gust,
         storm: stormy,
       });
     // They know those of the fields as they do everyone else: an egret goes with a plow as well.
-    if (wildlife) all = wildlife.update(wildScene(all, cursor));
-    for (const cues of [fields?.cues, wildlife?.cues])
-      for (const cue of cues ?? []) emit('cue', cue);
+    // The waves of the boats, before what floats is rocked by them.
+    if (watered()) water!.update(wildScene(all, cursor));
+    else water?.clear();
+    if (wildlife)
+      all = wildlife.update({ ...wildScene(all, cursor), wind, gust, trees: crownTiles });
+    for (const cues of [fields?.cues, water?.cues, wildlife?.cues])
+      for (const cue of cues ?? []) {
+        emit('cue', cue);
+        if (isHeard(cue) && heard.length < 4) heard.push(cue);
+      }
     return all;
   };
   const dropHold = () => {
@@ -1927,6 +1942,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       chickens?.clear();
       homecoming?.clear();
       wildlife?.clear();
+      water?.clear();
       fields?.clear();
       touching = [];
       clouds?.clear();
@@ -2186,13 +2202,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             ...(breeze && { gust: breeze }),
             ...(tapBatch && { taps: tapBatch }),
             ...(tapPointer.revision !== acceptedPointerRevision ? { tapPointer } : {}),
-            ...((held || showers.length > 0 || light || repair || unlit?.length) && {
+            ...((held ||
+              showers.length > 0 ||
+              light ||
+              repair ||
+              unlit?.length ||
+              heard.length > 0) && {
               acts: {
                 ...(held && { hold: held }),
                 ...(showers.length > 0 && { showers }),
                 ...(light && { light }),
                 ...(repair && { repair }),
                 ...(unlit?.length && { unlit }),
+                ...(heard.length > 0 && {
+                  heard: heard.map(({ kind, lng, lat }) => ({ kind, lng, lat })),
+                }),
               },
             }),
           },
@@ -2228,6 +2252,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         if (stepDelta > 0) acceptedPointerRevision = tapPointer.revision;
         lifePause.accept();
         taps.accepted(tapBatch);
+        heard = [];
       }
       easeLife();
       drawnLife = posed().view;
@@ -2428,7 +2453,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             bounds: coreCells(grid, cellDev(), view()),
           }
         : undefined,
-      knobs.waterDetail,
+      // Where the water's own part draws them they are not in the cells (river/).
+      knobs.waterDetail &&
+        !watered()?.lit({
+          view: view(),
+          weather: { waterFeatures: !programs?.lite },
+          focused: isFocused(focus),
+        }),
     );
     lifeShown = agents.length > 0 || !!crowdEvent;
     lifeAgents = eased;
@@ -3732,6 +3763,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     placement?.world && targets
       ? watersHere()?.view(placement.world, [targets.cols, targets.rows])
       : undefined;
+  /** The light and the boats' waves on the water (river/), and where it is drawn: on the city of today. */
+  let water: River | undefined;
+  const watered = () => (inPast() || playbill.story ? undefined : water);
+  const loadWater = () =>
+    void import('./river').then(
+      (of) => {
+        water = new of.River();
+        drawDirty = true;
+      },
+      // The water stays as the ground has it.
+      () => {},
+    );
   /** The rice fields, for a city that has them (fields/). */
   let fields: Fields | undefined;
   const loadFields = () => {
@@ -3858,6 +3901,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             loadWildlife();
             loadStorm();
             loadFields();
+            loadWater();
           },
           // Offline or a stale deploy: the cells alone still make the map.
           () => (surfacesLoaded = true),
@@ -4377,6 +4421,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         minutes: cityMinutes,
         midnight,
       });
+      water?.settle(landTiles, restRiver, viewBounds());
       gatherPalay();
       // Life, then its lights and candle clocks, before select: grass ink follows this frame's
       // lamps (passes.ts frameLighting). Neither reads the select pass's output.
@@ -4687,6 +4732,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 : touching,
             paddies: inPast() ? undefined : fields?.draw,
             runoff: stormsHere() ? runoff : undefined,
+            waterLit: watered()?.lit({ view: v, weather, focused: isFocused(focus) }),
             light: flashlight?.beam,
             carried,
             fixtures: shownFixtures(),
@@ -4755,6 +4801,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             shadeGround: (at, ground, shake) =>
               drawings!.shadeGround(gl, programs!, targets!, { ...drawn, ...at }, ground, shake),
             drawWet: (at) => drawings!.drawWet(gl, programs!, targets!, { ...drawn, ...at }),
+            ...(drawn.waterLit !== undefined && {
+              drawRiver: (at) => water!.draw(gl, programs!, targets!, { ...drawn, ...at }),
+            }),
             drawMoving: (at) => {
               const all = { ...drawn, ...at };
               mountain?.drawUnder(gl, programs!, targets!, all, now);

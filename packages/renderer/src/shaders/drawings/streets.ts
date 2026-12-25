@@ -228,6 +228,7 @@ export const groundFragment = letters(
 uniform float u_time;
 uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
 uniform float u_wet;
+uniform float u_mirrors;       // 0-1: less where the lamps' light and the rain on the water are drawn over this (river/)
 uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
@@ -394,8 +395,8 @@ bool ashore(vec2 at) {
     madeAt(at + y) == ${Ground.water} || madeAt(at - y) == ${Ground.water};
 }
 // Whether a lamp near by lies in the water here: broken into streaks, that shimmer in their turn.
-bool mirrored(ivec2 at) {
-  float lamp = u_lamps * smoothstep(0.18, 0.4, light) * smoothstep(0.55, 1.2, seen.r / max(seen.b, 0.02));
+bool mirrored(ivec2 at, float share) {
+  float lamp = share * u_lamps * smoothstep(0.18, 0.4, light) * smoothstep(0.55, 1.2, seen.r / max(seen.b, 0.02));
   ivec2 streak = ivec2(at.x >> 1, at.y);
   int turn = int(floor(u_time * 0.6 + float(cellHash(streak) & 255u) / 256.0));
   return float(cellHash(streak + turn * ivec2(7919, 104729)) & 255u) / 255.0 < 0.7 * lamp;
@@ -498,6 +499,7 @@ void main() {
   if (u_rain > 0.0) {
     float shower = showerAt(mid), rain = max(u_rain, shower) * open;
     light *= 1.0 - 0.25 * shower;
+    if (water) rain *= u_mirrors;
     if (rain > 0.001 && (water || paved || flood > 0.0)) {
       // A drop opens its ring on water, and only splashes on a street.
       vec3 drop = dropAt(at, rain);
@@ -588,7 +590,7 @@ void main() {
     glyph = bent(glyph, press, 1.4 * soft * push / max(1.0, u_wind));
     ink *= 1.0 + 0.5 * min(push, 1.0);
   }
-  if (u_lamps > 0.0 && water && mirrored(at)) {
+  if (u_lamps > 0.0 && water && mirrored(at, u_mirrors)) {
     glyph = dice < 0.5 ? '=' : dice < 0.7 ? '~' : '-';
     ink = vec3(1.0, 0.68, 0.28) * u_lamps * (veil < 0 ? 1.0 : 1.0 - 0.6 * min(misted, 1.0));
   }

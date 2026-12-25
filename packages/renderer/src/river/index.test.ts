@@ -1,0 +1,66 @@
+import { expect, it } from 'vitest';
+import type { VisibleAgent } from '../life/simulate';
+import { riverOn } from '../wildlife/fishing-testing';
+import { placeAt } from '../wildlife/frog-testing';
+import type { WildCue, WildScene } from '../wildlife/scene';
+import { River } from '.';
+
+/** A river 40 m wide that flows to the east, and all that is within so many m of its middle. */
+const settled = (reach = 60) => {
+  const river = new River();
+  const [west, north] = placeAt(-reach, -reach),
+    [east, south] = placeAt(reach, reach);
+  const bounds = [west, south, east, north] as const;
+  river.settle([riverOn({ wide: 40 }).tile], 0, [...bounds]);
+  /** A boat goes by, 3 m/s, for so many seconds: what is heard of its waves, and when. */
+  const passes = (from: number, seconds: number, at = 0) => {
+    const heard: (WildCue & { at: number })[] = [];
+    for (let i = 0; i <= seconds * 10; i++) {
+      const along = from + 0.3 * i,
+        clock = at + i / 10;
+      const [lng, lat] = placeAt(along, 0);
+      const boat = {
+        kind: 'boat',
+        vehicle: 'motorboat',
+        lng,
+        lat,
+        ahead: placeAt(along + 1, 0),
+        side: placeAt(along, 1),
+        wake: 1,
+        inspectionId: 7,
+      } as unknown as VisibleAgent;
+      river.update({ clock, bounds, tall: 1.5, agents: [boat] } as unknown as WildScene);
+      for (const cue of river.cues) heard.push({ ...cue, at: clock });
+    }
+    return heard;
+  };
+  return { river, passes };
+};
+
+it('lets the waves be heard at both banks, a few seconds apart', () => {
+  const heard = settled().passes(-50, 40);
+  expect(new Set(heard.map(({ kind }) => kind))).toEqual(new Set(['lap']));
+  const banks = new Map<number, number[]>();
+  for (const { id, at } of heard) banks.set(id, [...(banks.get(id) ?? []), at]);
+  expect(banks.size).toBe(2);
+  for (const at of banks.values()) {
+    expect(at.length).toBeGreaterThan(3);
+    for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThan(4);
+  }
+});
+
+it('hears none that come ashore out of the view', () => {
+  expect(settled(12).passes(-50, 40)).toEqual([]);
+});
+
+it('rocks what floats once the waves are there, and nothing after it was cleared', () => {
+  const { river, passes } = settled();
+  const beside = placeAt(0, 12);
+  passes(-3, 2);
+  expect(river.heaves(beside)?.size ?? 0).toBeLessThan(0.05);
+  passes(3, 11, 2);
+  expect(river.heaves(beside)!.size).toBeGreaterThan(0.3);
+  river.clear();
+  expect(river.heaves(beside)).toBeUndefined();
+  expect(river.cues).toEqual([]);
+});

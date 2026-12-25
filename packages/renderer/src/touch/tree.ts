@@ -41,8 +41,8 @@ const PETALS = [RED, RED, RED, YELLOW, YELLOW, PINK, PINK, VIOLET];
 /** What a tree has to lose: its petals and the leaves that have turned, and how much of what falls each is. */
 type Loose = { petals: number; petal: number; turned: number; turning: number };
 function looseOf({ tree, chance }: TouchScene): Loose {
-  const { kind, now, named, seed } = tree ?? { seed: 0, named: false };
-  const wild = !named && chance(2) < LEAVES.petals[0];
+  const { kind, now, named, bamboo, seed } = tree ?? { seed: 0, named: false };
+  const wild = !named && !bamboo && chance(2) < LEAVES.petals[0];
   return {
     petals: wild ? LEAVES.petals[1] : kind?.flowers === undefined ? 0 : LEAVES.blaze * now!.flowers,
     petal: kind?.flowers ?? PETALS[(cellHash(seed, 5) >>> 9) & 7]!,
@@ -235,7 +235,7 @@ function falling(ground: TouchedGround, scene: TouchScene): Part[] {
     const dice = diceOf(60 + i);
     parts.push(drop(crown, ((i + dice(2)) / drops) * 2 * Math.PI, dice));
   }
-  if (chance(3) < FRUIT.share) parts.push(fruit(crown, diceOf(40)));
+  if (chance(3) < FRUIT.share && !scene.tree?.bamboo) parts.push(fruit(crown, diceOf(40)));
   if (!again && chance(4) < BIRDS.share) {
     const birds = Math.round(between(BIRDS.count, chance(5)));
     for (let i = 0; i < birds; i++) {

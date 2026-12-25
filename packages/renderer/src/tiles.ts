@@ -30,6 +30,8 @@ export type WorkerRequest =
   | { type: 'fireworks'; active: boolean }
   /** The city's rivers fall and rise (raster/banks.ts), before any tile is asked for. */
   | { type: 'rivers' }
+  /** The share of its rivers' banks that has bamboo (raster/bank-trees.ts), before that as well. */
+  | { type: 'bamboo'; share: number }
   /** The city's past, before any tile of another year is asked for. */
   | { type: 'history'; history: CityHistory }
   | ({ type: 'tile' | 'residential'; key: string } & TileId);
@@ -369,6 +371,11 @@ export class TileSource {
   /** Has the tiles from now on bring what their rivers bare and cover. */
   setRivers() {
     this.post({ type: 'rivers' });
+  }
+
+  /** Has them bring the bamboo along so much of the rivers' banks. */
+  setBamboo(share: number) {
+    this.post({ type: 'bamboo', share });
   }
 
   setHistory(history: CityHistory) {

@@ -35,6 +35,7 @@ let roosters = false;
 let parking = false;
 let rivers = false;
 let lawns = false;
+let bamboo = 0;
 let eras: EraTiles | undefined;
 const registry = createIdRegistry();
 
@@ -67,6 +68,10 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'rivers') {
     rivers = true;
+    return;
+  }
+  if (request.type === 'bamboo') {
+    bamboo = request.share;
     return;
   }
   if (request.type === 'history') {
@@ -113,6 +118,7 @@ async function handle(request: WorkerRequest) {
     rivers,
     lawns,
     parking,
+    bamboo,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

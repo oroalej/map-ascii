@@ -36,6 +36,8 @@ export type PickGrid = {
   /** What draws into those of what stands still, and they themselves. */
   ground: WebGLFramebuffer;
   groundPicks: WebGLTexture;
+  /** Whether that has just been drawn anew. */
+  fresh?: boolean;
 };
 
 /** What has marked its characters in the stencil, for those drawn later to keep off, a bit each. */
@@ -59,6 +61,8 @@ export type DrawingFrame = PickGrid & {
   light?: Beam | undefined;
   /** Whom the visitor carries: drawn from this, and not where the simulation has them. */
   carried?: CarriedLook | undefined;
+  /** 0-1: how much of the lamps' light on the water is drawn by itself, over the ground (river/). */
+  waterLit?: number | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
   /** Draw the rainwater that runs down the streets, while there is any: near, and from afar (runoff/). */

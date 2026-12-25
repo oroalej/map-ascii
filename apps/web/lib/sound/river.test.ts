@@ -6,9 +6,11 @@ import { takesOf } from './takes';
 
 const takes = (name: ShotName) =>
   Array.from({ length: takesOf(name) }, (_, take) => synthesize(name, take));
-const [wallow, snort, castNet, haul] = (['wallow', 'snort', 'castNet', 'haul'] as const).map(
-  takes,
-) as [Float32Array[], Float32Array[], Float32Array[], Float32Array[]];
+const wallow = takes('wallow');
+const snort = takes('snort');
+const castNet = takes('castNet');
+const haul = takes('haul');
+const lap = takes('lap');
 
 const rms = (x: Float32Array) => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
 /** The sound between two moments, s. */
@@ -34,13 +36,13 @@ const over = (x: Float32Array, share: number) => {
 describe('the river', () => {
   it('never hisses: what is up there is drops', () => {
     for (const x of [...wallow, ...snort]) expect(register(x)).toBeLessThan(850);
-    for (const x of haul) expect(register(x)).toBeLessThan(1000);
+    for (const x of [...haul, ...lap]) expect(register(x)).toBeLessThan(1000);
     const oar = Math.min(...takes('splash').map(register));
     for (const x of castNet) expect(register(x)).toBeLessThan(0.8 * oar);
   });
 
   it('starts and ends without a click', () => {
-    for (const x of [...wallow, ...snort, ...castNet, ...haul]) {
+    for (const x of [...wallow, ...snort, ...castNet, ...haul, ...lap]) {
       // Nothing is there at once, not even the first weights of a net.
       expect(rms(during(x, 0, 0.004))).toBeLessThan(0.03);
       expect(rms(x.slice(-0.02 * SOUND_RATE))).toBeLessThan(0.003);
@@ -83,12 +85,26 @@ describe('the river', () => {
     }
   });
 
+  it('comes ashore after a boat: it washes up slowly, and laps there a few times', () => {
+    for (const x of lap) {
+      expect(rms(during(x, 0, 0.05))).toBeLessThan(0.35 * loudest(x));
+      const levels = Array.from({ length: 40 }, (_, i) =>
+        rms(during(x, i * 0.04, i * 0.04 + 0.04)),
+      );
+      const comes = levels.map((level) => level > 0.3 * Math.max(...levels));
+      const waves = comes.filter((here, i) => here && !comes[i - 1]).length;
+      expect(waves).toBeGreaterThanOrEqual(2);
+      expect(waves).toBeLessThanOrEqual(4);
+      expect(over(x, 0.9)).toBeLessThan(1.5);
+    }
+  });
+
   it('makes no fuss beside the animals and the oars', () => {
     const played = (name: ShotName) => Math.max(...takes(name).map(loudest)) * SHOT_GAIN[name];
     // The low end of it is felt more than heard.
     expect(played('wallow')).toBeLessThan(1.6 * played('moo'));
     expect(played('castNet')).toBeLessThan(1.1 * played('splash'));
-    for (const name of ['snort', 'haul'] as const) {
+    for (const name of ['snort', 'haul', 'lap'] as const) {
       expect(played(name), name).toBeLessThan(0.85 * played('castNet'));
       expect(played(name), name).toBeGreaterThan(0.3 * played('castNet'));
     }
