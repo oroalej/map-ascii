@@ -60,7 +60,7 @@ export const owners: number[] = [];
 /** The frame's vehicles, as beside.ts asks for them. */
 export const abreast: Beside[] = [];
 
-/** Which of the instances are drops that fell off somebody (drips.ts). */
+/** Which of the instances are drops that fell off somebody (soaked-drips.ts). */
 export const dripped: number[] = [];
 
 /** Which of the instances each of `abreast` is. */

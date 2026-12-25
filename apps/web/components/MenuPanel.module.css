@@ -194,6 +194,11 @@
   line-height: 1.5;
 }
 
+/* A switch among buttons keeps as far from the next one as they are wide of their frames. */
+.options .toggle {
+  margin-right: 8px;
+}
+
 .options .note {
   flex-basis: 100%;
   margin-top: 4px;

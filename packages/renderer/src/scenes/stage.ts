@@ -11,6 +11,9 @@ import { artStamp, Role, type Art, type Stamp } from '../drawings/stamps';
 import { sample } from '../life/exhaust';
 import { LETTERS } from '../shaders/ascii';
 import { raisedOf, seenAt, type Tilt } from '../tilt';
+import { clamp } from '../math';
+
+export { clamp };
 
 /** A color as 0xRRGGBB. */
 export type Ink = number;
@@ -52,7 +55,6 @@ const part = (from: number, to: number, share: number) => Math.round(from + (to 
 /** A color `share` of the way to black. */
 export const dimmed = (color: Ink, share: number) => mix(color, 0, share);
 
-export const clamp = (value: number, least = 0, most = 1) => Math.min(most, Math.max(least, value));
 /** 0 before `from`, 1 after `to`, and eased between them. */
 export const ease = (from: number, to: number, at: number) => {
   const share = clamp((at - from) / (to - from || 1e-6));

@@ -8,6 +8,7 @@ import { useSmallScreen } from '@/lib/screen';
 import { useLifeStore } from '@/state/life';
 import { menuControls } from '@/state/menu';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
+import { BrownoutToggle } from './BrownoutToggle';
 import { MenuSection } from './MenuControls';
 import styles from './MenuPanel.module.css';
 
@@ -100,7 +101,7 @@ function HappeningButton({ of, why }: { of: Happening; why: string | undefined }
   );
 }
 
-/** What the visitor can have happen in today's city (SPEC.md §4 "House fires"). */
+/** What the visitor can have happen in today's city (SPEC.md §4 "House fires", and a brownout). */
 export function Happenings() {
   const noteId = useId();
   const reduced = useReducedMotion();
@@ -112,7 +113,7 @@ export function Happenings() {
       ? 'Turn Life on first.'
       : near
         ? undefined
-        : 'Zoom in to a street first.';
+        : 'Zoom in to a street for a house fire.';
   return (
     <MenuSection title="Make something happen">
       <div
@@ -121,6 +122,7 @@ export function Happenings() {
         aria-label="Make something happen"
         aria-describedby={why && noteId}
       >
+        <BrownoutToggle describedBy={reduced || !life ? noteId : undefined} />
         {HAPPENINGS.map((of) => (
           <HappeningButton key={of.label} of={of} why={why} />
         ))}

@@ -16,6 +16,9 @@ import {
 } from './geometry';
 import { hashString, random } from './random';
 import { FOLKLORE } from './folklore-config';
+import { dist as distance } from '../math';
+
+export { distance };
 
 export type Point = { x: number; y: number };
 export type FolkloreTile = {
@@ -101,7 +104,6 @@ class RoofIndex {
     }
   }
 }
-export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const mixPoint = (a: Point, b: Point, t: number): Point => ({
   x: a.x + (b.x - a.x) * t,
   y: a.y + (b.y - a.y) * t,

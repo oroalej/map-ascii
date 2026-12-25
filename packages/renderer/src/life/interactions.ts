@@ -6,6 +6,7 @@ import {
   type CityLifeConfig,
   type LifeSiteKind,
 } from '@atlas/shared';
+import { dist } from '../math';
 import { inTile, SITE_STRIDE, type LifeGeometry, type LifeLine } from './geometry';
 import { WalkingGraph, type WalkPoint } from './navigation';
 import { moverShare, peopleShare } from './mover-share';
@@ -183,7 +184,6 @@ export type YieldHooks<Prefix extends unknown[] = []> = {
   cancelYield?: (mover: Mover) => void;
 };
 type MoveGuard = ((mover: Mover, before: Mover, reserve?: boolean) => boolean) & YieldHooks;
-const dist = (a: WalkPoint, b: WalkPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 /** The length of a way, tile units. */
 const wayLeft = (path: readonly WalkPoint[]) =>
   path.reduce((length, p, i) => length + (i ? dist(path[i - 1]!, p) : 0), 0);
