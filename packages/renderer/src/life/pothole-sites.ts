@@ -5,6 +5,7 @@
  * comes from are smooth, any day can be told without the days before it, and every visitor finds the
  * same ones.
  */
+import { between } from '../math';
 import { sample } from './random';
 import { laneOf, PIT, spotIn } from './road-repair';
 import { lookedAround, visits, type Rules, type Section } from './road-repair-sites';
@@ -54,7 +55,6 @@ export type Pothole = {
   depth: number;
 };
 
-const mix = ([lo, hi]: readonly [number, number], share: number) => lo + (hi - lo) * share;
 const TAGS = { rough: 41, slot: 42, lead: 43, month: 44, large: 45, shape: 46, along: 47, across: 48, id: 49 } as const; // prettier-ignore
 
 /** When the crew comes to each section of a tile, day by day, within a window of days. */
@@ -112,14 +112,14 @@ export function holesOn(
     if (next - day > wait) continue;
     const { seed, dig, width: street, line, at, side } = section;
     // Neighbors in a row are as rough as each other, and each has a little of its own.
-    const wears = mix(rough, sample(seedOfTile, section.row, TAGS.rough)) * share;
+    const wears = between(rough, sample(seedOfTile, section.row, TAGS.rough)) * share;
     const slots = Math.floor(dig / slot);
     const { lane, width: asphalt } = laneOf(street);
     for (let n = 0; n < slots; n++) {
       // Each visit has holes of its own.
       const own = (tag: number) => sample(seed ^ Math.imul(next, 0x9e3779b1), n, tag);
       if (own(TAGS.slot) >= wears) continue;
-      const opened = next - Math.ceil(mix([0.05, 0.95], own(TAGS.lead) ** 0.7) * wait);
+      const opened = next - Math.ceil(between([0.05, 0.95], own(TAGS.lead) ** 0.7) * wait);
       if (opened > day) continue;
       if (own(TAGS.month) >= months[monthOf(opened)]!) continue;
       const large = own(TAGS.large) ** 2,
@@ -127,8 +127,11 @@ export function holesOn(
       const grown = opens + (1 - opens) * Math.min(1, (day - opened) / grows);
       // As large as it gets: where it is doesn't change while it grows.
       const [longest, widest] = [
-        mix(POTHOLE_SITES.length, large * 0.75 + shape * 0.25),
-        Math.min(mix(POTHOLE_SITES.width, large * 0.75 + (1 - shape) * 0.25), asphalt - 2 * rim),
+        between(POTHOLE_SITES.length, large * 0.75 + shape * 0.25),
+        Math.min(
+          between(POTHOLE_SITES.width, large * 0.75 + (1 - shape) * 0.25),
+          asphalt - 2 * rim,
+        ),
       ];
       const [length, width] = [longest * grown, widest * grown];
       // Inside its slot, and inside the asphalt to come. Most lie where the outer wheels go.

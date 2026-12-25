@@ -5,6 +5,7 @@
  * side and its entrails trailing behind. The legs it left behind are a single frame, since they
  * don't move, with the raw waist uppermost.
  */
+import { lerp } from '../math';
 import { SPRITE_COLUMNS, SPRITE_ROWS, SPRITE_SIZE, SpriteFrame } from './manananggal-frames';
 
 export const Ink = {
@@ -45,8 +46,10 @@ const PALETTE: readonly (readonly [number, number, number, number])[] = [
 ];
 
 type Point = readonly [number, number];
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const mixPoint = (a: Point, b: Point, t: number): Point => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
+const mixPoint = (a: Point, b: Point, t: number): Point => [
+  lerp(a[0], b[0], t),
+  lerp(a[1], b[1], t),
+];
 /** From `from`, along `angle` above +x (so toward the head), with its x narrowed by `span`. */
 const polar = (from: Point, angle: number, length: number, span = 1): Point => [
   from[0] + Math.cos(angle) * length * span,
@@ -100,7 +103,7 @@ class Canvas {
     for (let i = 0; i <= steps; i++) {
       const t = i / steps,
         [x, y] = mixPoint(a, b, t),
-        r = mix(r0, r1, t);
+        r = lerp(r0, r1, t);
       if (r <= 0.5) this.dot(x, y, ink);
       else this.ellipse(x, y, r, r, ink);
     }
