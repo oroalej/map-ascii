@@ -6,6 +6,7 @@ import type { CarriedLook } from '../../carry';
 import { TINY } from '../../characters';
 import { BIRD_SPECIES_ORDER } from '../../life/birds';
 import { CellBit } from '../../life/config';
+import { isAfloat } from '../../life/pointed';
 import type { VisibleAgent } from '../../life/simulate';
 import { Flag } from '../../shaders/drawings/agents';
 import { seenAt } from '../../tilt';
@@ -71,7 +72,9 @@ export function bracket(pen: Pen, agent: VisibleAgent) {
   takeBack(from);
   if (left > right) return;
   // Half way up whoever stands up.
+  pen.low = isAfloat(agent) ? lowAt(pen, [agent.lng, agent.lat]) : 0;
   const y = pxOf(pen, agent.lng, agent.lat)[1] + Math.round(down / 2) * box[1];
+  pen.low = 0;
   pen.flags = agent.kind === 'bird' ? CellBit.bird : CellBit.person | Flag.whole;
   mark(pen, '[', (left - 0.5) * box[0] - pen.offset[0]!, y, FOLLOWED);
   mark(pen, ']', (right + 0.5) * box[0] - pen.offset[0]!, y, FOLLOWED);

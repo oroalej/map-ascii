@@ -295,13 +295,10 @@ export function drawRiver(
   gl: GL,
   programs: Programs,
   targets: CellTargets,
-  given: DrawingFrame,
+  frame: DrawingFrame,
   { glints, trails, clock, water, flowing }: RiverScene,
 ): void {
-  // Where it lies under the streets, all of this is drawn on the flat river, and then seen as that is.
-  const flat = water && waterLit(given) ? flatRiver(gl, programs, given) : undefined;
-  const frame = flat ?? given;
-  const { box, slots, metersPerPx, framebuffer, weather, lighting } = frame;
+  const { box, slots, metersPerPx, weather, lighting } = frame;
   const near = waterLit(frame);
   if (!near || !programs.roads || !water) return;
   const banks = optionalProgram(gl, programs, 'river-banks', fullscreenVertex, banksFragment);
@@ -344,6 +341,9 @@ export function drawRiver(
     return;
   }
 
+  // Where it lies under the streets, all of this is drawn on the flat river, and then seen as that is.
+  const flat = flatRiver(gl, programs, frame);
+  const { framebuffer, groundPicks: u_ground } = flat ?? frame;
   const scissors = boxed(frame, water);
   gl.disable(gl.BLEND);
   gl.viewport(0, 0, ...slots);
@@ -364,7 +364,7 @@ export function drawRiver(
         // Windows keep to the sun, not to the lamps (life/lamp-day.ts).
         u_windows: nightAt(frame.daylight) * near,
         // The windows are where the houses are seen.
-        u_ground: given.groundPicks,
+        u_ground: frame.groundPicks,
         u_subId: (frame.crowned ? targets.sub : targets.subBase).idTex,
         u_light: targets.lightTex,
         u_cut: frame.cut,
@@ -432,7 +432,7 @@ export function drawRiver(
         ...muddyUniforms(frame.mud, held.banks.texture),
         u_wash: held.wash.texture,
         u_waves: waves,
-        u_ground: frame.groundPicks,
+        u_ground,
         // A storm that has the lamps on by day leaves the water as it is.
         u_night: near * nightfall(frame.daylight),
         u_rain: frame.time ? rainMid(frame) : 0,
@@ -446,11 +446,7 @@ export function drawRiver(
   }
   if (waves) {
     gl.useProgram(crest.program);
-    setChangedUniforms(
-      crest,
-      { ...place, ...lit, u_ground: frame.groundPicks },
-      programs.fullUniforms,
-    );
+    setChangedUniforms(crest, { ...place, ...lit, u_ground }, programs.fullUniforms);
     gl.bindVertexArray(held.strips.vao);
     for (const strip of strips) gl.drawArrays(gl.TRIANGLE_STRIP, ...strip);
   }
@@ -463,7 +459,7 @@ export function drawRiver(
       {
         ...place,
         ...lit,
-        u_ground: frame.groundPicks,
+        u_ground,
         u_time: frame.time,
         u_near: near,
         u_rain: weather.rain,
@@ -482,7 +478,7 @@ export function drawRiver(
       ...lit,
       ...muddyUniforms(frame.mud, held.banks.texture),
       ...toneUniforms(weather.year),
-      u_ground: frame.groundPicks,
+      u_ground,
       u_clock: frame.time ? clock : 0,
       u_rain: frame.time ? rainMid(frame) : 0,
     };
@@ -496,5 +492,5 @@ export function drawRiver(
   }
   gl.disable(gl.STENCIL_TEST);
   gl.bindVertexArray(null);
-  if (flat) layRiver(gl, programs, targets, given);
+  if (flat) layRiver(gl, programs, targets, frame);
 }

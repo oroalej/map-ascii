@@ -9,7 +9,7 @@ import { whoIs } from '../../life/headwear';
 import { flashLit } from '../../life/lamps';
 import { WAND } from '../../life/lights';
 import { FIGURE_HEIGHT_M } from '../../life/people';
-import { isAloft } from '../../life/pointed';
+import { isAfloat, isAloft } from '../../life/pointed';
 import { ProcessionGlyph } from '../../life/procession-glyphs';
 import type { VisibleAgent } from '../../life/simulate';
 import { isPeddlerCart, peddlerCartOffset, VEHICLES } from '../../life/vehicles';
@@ -143,9 +143,8 @@ function lay(pen: Pen, agent: VisibleAgent) {
   if (agent.works || agent.branch || (agent.parked && !agent.beacon)) pen.flags |= Flag.still;
   pen.body = false;
   pen.base = (agent.up ?? 0) + (agent.aboard ? DECK : 0);
-  const afloat = kind === 'boat' || !!agent.aboard;
-  if (pen.stand && afloat) tips(pen, agent);
-  pen.low = afloat || agent.floats ? lowAt(pen, [agent.lng, agent.lat]) : 0;
+  if (pen.stand && (kind === 'boat' || agent.aboard)) tips(pen, agent);
+  pen.low = isAfloat(agent) ? lowAt(pen, [agent.lng, agent.lat]) : 0;
   // A stall stays where it is as well, with its vendor, and so does an animal in its mud.
   const stuck = agent.bathes !== undefined && kind !== 'boat';
   pen.standing =

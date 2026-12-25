@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { LEVEL, sunkOf } from './level';
+import { LEVEL, sinks, stepped, sunkOf } from './level';
 
 it('lies as far under the streets as its bridges are high, lower in the dry months and at low water', () => {
   expect(sunkOf({})).toBe(LEVEL.banks);
@@ -18,6 +18,13 @@ it('climbs its banks in the rain, and leaves nothing of them once it stands over
 });
 
 it('moves in steps, so that a slow tide redraws the map only now and then', () => {
-  expect(sunkOf({ tide: 0.001 })).toBe(sunkOf({}));
-  expect(sunkOf({ river: 0.37, tide: 0.21 }) % LEVEL.step).toBe(0);
+  expect(stepped(sunkOf({ tide: 0.001 }))).toBe(stepped(sunkOf({})));
+  expect(stepped(sunkOf({ river: 0.37, tide: 0.21 })) % LEVEL.step).toBe(0);
+});
+
+it('is there at once at first, and then takes its time to another level', () => {
+  expect(sinks(undefined, 4.5, 0)).toBe(4.5);
+  expect(sinks(4.5, 0, 1)).toBeCloseTo(4.5 - LEVEL.pace);
+  expect(sinks(0, 4.5, 1)).toBeCloseTo(LEVEL.pace);
+  expect(sinks(4.4, 4.5, 1)).toBe(4.5);
 });

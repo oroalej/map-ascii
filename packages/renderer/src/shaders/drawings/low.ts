@@ -235,8 +235,11 @@ uniform sampler2D u_ground;
 void main() {
   ivec2 slot = ivec2(gl_FragCoord.xy);
   Seen shown = seenIn(slot);
-  if (shown.what != ${Shown.ground} || shown.turn != ${Low.water}) discard;
-  ivec2 at = waterOf(middle());
+  if (shown.what != ${Shown.ground}) discard;
+  // A pond or a brook is where it is; what else is no water of a river's has nothing to run on it.
+  bool level = shown.turn == ${Low.ground} && !lowAt(middle());
+  if (!level && shown.turn != ${Low.water}) discard;
+  ivec2 at = level ? slot : waterOf(middle());
   vec4 was = texelFetch(u_flat, at, 0), now = texelFetch(u_run, at, 0);
   if (was == now) discard;
   if (was.a != now.a) { o_pick = now; return; }

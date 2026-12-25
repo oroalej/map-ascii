@@ -22,11 +22,20 @@ export const LEVEL = {
   drowns: [1, 1.5],
   /** It moves by steps of so much, m: less than a character even at the edge of the screen. */
   step: 1 / 16,
+  /** How fast it gets to another level that is there all at once, as when a procession begins, m/s. */
+  pace: 0.8,
 } as const;
 
 /** `river` is the year's own level with what the mountain adds, `tide` how high that stands, m, less than 0 at low water. */
 export function sunkOf({ river = 0, swell = 0, tide = 0 }): number {
   const by = river < 0 ? -LEVEL.low * river : -LEVEL.full * clamp(river);
   const under = (LEVEL.banks + by - LEVEL.swell * swell - tide) * (1 - ramp(river, LEVEL.drowns));
-  return Math.max(0, Math.round(under / LEVEL.step) * LEVEL.step);
+  return Math.max(0, under);
 }
+/** In whole steps. */
+export const stepped = (sunk: number) => Math.round(sunk / LEVEL.step) * LEVEL.step;
+/** How low it lies so many s later, on its way to another level; there at once if it was nowhere yet. */
+export const sinks = (from: number | undefined, to: number, passed: number) =>
+  from === undefined
+    ? to
+    : from + Math.min(LEVEL.pace * passed, Math.max(-LEVEL.pace * passed, to - from));

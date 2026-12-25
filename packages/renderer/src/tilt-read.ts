@@ -145,6 +145,23 @@ export class TiltRead {
     };
   }
 
+  /**
+   * Where the water of a river under the streets lies that is seen at a point, null where that is the
+   * face of its bank or a bridge's side, and undefined off the river; none without a copy.
+   */
+  get river(): ((point: Point) => Point | null | undefined) | undefined {
+    if (!this.current?.low) return undefined;
+    return (point) => {
+      const seen = this.at(point);
+      if (!seen || seen.high >= 0) return undefined;
+      return seen.high <= -this.current!.low ? seen.foot : null;
+    };
+  }
+  /** How low the rivers lie in the picture on screen, as much as that counts. */
+  get low(): number {
+    return this.drawn?.low ?? 0;
+  }
+
   /** Where the names of a view go: a building's is on its roof, and all others are of the ground. */
   nameLift(
     tilt: Tilt | undefined,

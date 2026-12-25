@@ -121,6 +121,9 @@ describe('what is seen where buildings lean', () => {
     // The lens goes by canvas px: its middle is 20 CSS px from the corner.
     expect(water.foot[0] - at[0]).toBeCloseTo((at[0] - 20) * 0.14);
     expect(seen.at(px(7, 2))!.high).toBeGreaterThan(-2);
+    // Whoever is pointed at is there on the water, and nobody on the bank's face or off the river.
+    const places = [at, px(7, 2), px(2, 2), px(5, 1)].map((point) => seen.river!(point));
+    expect(places).toEqual([water.foot, null, undefined, undefined]);
     // A river that rises is another picture.
     const asked = vi.fn();
     seen.drew({} as Programs, grid(), near, tilt, 1, 13);

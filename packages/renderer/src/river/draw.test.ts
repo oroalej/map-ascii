@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { asciiGrid } from '../ascii';
 import { characterMeters } from '../characters';
 import type { DrawingFrame } from '../drawings/frame';
+import { flatRiver, layRiver } from '../drawings/low';
 import type * as GpuModule from '../gpu';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs, ThemeResources } from '../gpu-context';
@@ -25,6 +26,7 @@ vi.mock('../gpu', async (load) => ({
   setChangedUniforms: vi.fn(),
 }));
 vi.mock('../optional-programs', () => ({ optionalProgram: vi.fn() }));
+vi.mock('../drawings/low', () => ({ flatRiver: vi.fn(), layRiver: vi.fn() }));
 
 /** Any call of the context's, and those that draw: with which program, and what. */
 const drawn: [name: string, call: string, ...args: number[]][] = [];
@@ -283,4 +285,23 @@ it('keeps the crests rows apart, and changes that only in steps as the view zoom
     steps.add(long);
   }
   expect(steps.size).toBeLessThanOrEqual(3);
+});
+
+it('draws on the flat river where that lies under the streets, and then has it seen', () => {
+  vi.mocked(flatRiver).mockImplementation(
+    (_gl, _programs, frame) => ({ ...frame, framebuffer: 'flat', groundPicks: 'flat picks' }) as unknown as DrawingFrame, // prettier-ignore
+  );
+  const bound = calls.bindFramebuffer as ReturnType<typeof vi.fn>;
+  const day = { daylight: 1, framebuffer: 'movers', groundPicks: 'picks' } as unknown as Partial<DrawingFrame>; // prettier-ignore
+  draw(frameAt(19, day), wake());
+  expect(bound).toHaveBeenLastCalledWith(1, 'flat');
+  const grounds = vi.mocked(setChangedUniforms).mock.calls.map(([, { u_ground }]) => u_ground);
+  // The banks look for the windows where the houses are seen.
+  expect([grounds[0], grounds.at(-1)]).toEqual(['picks', 'flat picks']);
+  expect(layRiver).toHaveBeenCalledTimes(1);
+  // With nothing to draw it leaves the picks bound that whoever comes next draws on.
+  vi.mocked(flatRiver).mockClear();
+  expect(draw(frameAt(19, day))).toEqual([]);
+  expect(flatRiver).not.toHaveBeenCalled();
+  vi.mocked(flatRiver).mockReset();
 });

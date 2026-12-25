@@ -189,6 +189,13 @@ describe('whoever moves, while the map leans', () => {
     // In front of a wall that is lower there, however much of that is seen all round.
     const wall = { ...surface, hidden: (_: unknown, high = 0) => high < 1 } as LifeSurfaceFrame;
     expect(pointedAgent(seen, wall).agent).toBe(bus);
+    // Nor is anyone on the face of a river's bank, whoever is in the cells there; and on its water only
+    // who is where that lies.
+    const cell = (col: number, row: number) => [4 * col + 2, 6 * row + 3] as const;
+    expect(pointedAgent(cell(5, 3), surface).agent).toBe(bus);
+    expect(pointedAgent(cell(5, 3), { ...surface, river: () => null }).agent).toBeNull();
+    expect(pointedAgent(cell(5, 3), { ...surface, river: () => cell(6, 3) }).agent).toBeNull();
+    expect(pointedAgent(cell(4, 3), { ...surface, river: () => cell(5, 3) }).agent).toBe(bus);
     // Not where a building is seen over it.
     const behind = { ...surface, hidden: () => true };
     expect(pointedAgent(seen, behind).agent).toBeNull();
