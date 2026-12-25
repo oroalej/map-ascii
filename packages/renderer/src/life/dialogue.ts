@@ -18,7 +18,7 @@ import {
   type RainKind,
 } from '@atlas/shared';
 import { random } from './random';
-import { hotAt } from './config';
+import { hotAt, lowSun } from './config';
 import type { VoiceCompletion } from './emoji';
 import type { LifeEnv } from './simulate';
 
@@ -55,6 +55,7 @@ export type DialogueContext = {
   easing?: boolean;
   sheltered?: boolean;
   sunAltitude?: number;
+  cover?: number;
   shaded?: boolean;
   clearing?: boolean;
   /** The clouds on the mountain, for somebody on its slopes. */
@@ -226,6 +227,8 @@ const apt = ({ conditions: q }: DialogueChoice) =>
     q.seasons ||
     q.weekdays ||
     q.trait ||
+    q.weather === 'sunrise' ||
+    q.weather === 'sunset' ||
     q.clouds ||
     q.mountainRain ||
     (q.anchor && NEARBY.includes(q.anchor))
@@ -337,6 +340,9 @@ export function dialogueEligible(
       return !!c.sheltered && c.rain > WEATHER.easing && !!c.easing;
     case 'evening-calm':
       return greetingPeriod(c.minutes, periods) === 'evening' && c.wind < WEATHER.breeze && dry;
+    case 'sunrise':
+    case 'sunset':
+      return lowSun(c) === q.weather;
     case 'after-rain':
       return c.rain <= WEATHER.easing && !c.falls && (c.wetStreets ?? 0) > WEATHER.wet;
     default:

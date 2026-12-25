@@ -452,20 +452,21 @@ import {
   type RailCraft,
   type ResolvedTraffic,
 } from './vehicles';
-import { PROCESSION, ProcessionScene, type LngLatBounds } from './procession';
+import { PROCESSION, type LngLatBounds } from './procession';
+import { ProcessionScene } from './procession-scene';
 import { hashString, random } from './random';
 import { hazard, headlightsOn, visibleLamps, type VehicleLamps } from './lamps';
 import { SPRAY, VehicleEffectTracker, vehicleEffects } from './vehicle-effects';
 import {
   PuffStore,
   PuffSelector,
-  EMPTY_PUFFS,
   PUFF,
   PUFF_STRIDE,
   sample as hashSample,
   exhaustKind,
   spawnPuff,
 } from './exhaust';
+import { EMPTY_PUFFS } from './agent-frame';
 import { STAMP_MIN_CELLS } from './vehicles';
 import {
   collectSeasonAnchors,
@@ -971,6 +972,8 @@ export type LifeEnv = {
   ahead?: number;
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
+  /** How much of the sky is clouded, 0–1 (life/sky.ts `cloudCover`). */
+  cover?: number;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
   /** Whether a storm may leave its marks here: it is today's city, and nothing of its past is told. */
   storms?: true;
@@ -2278,6 +2281,7 @@ export class TileLife {
             y: m.y + m.hy * this.perMeter,
           }),
         ),
+      outlook: (at) => this.momentHost.outlook(at),
     });
     if (!deferred) complete(this.prepare());
   }
@@ -16367,6 +16371,7 @@ export class LifeWorld {
       | 'today'
       | 'ahead'
       | 'sunAltitude'
+      | 'cover'
       | 'windPreset'
       | 'storms'
       | 'flood'

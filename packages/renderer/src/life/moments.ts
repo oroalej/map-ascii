@@ -85,6 +85,8 @@ export type MomentContext<Owner extends object = object> = {
   wetStreets?: number | undefined;
   minutes?: number;
   wind?: number;
+  sunAltitude?: number;
+  cover?: number;
   clock?: number;
   day?: DialogueDay;
   reserved?: number;
@@ -808,7 +810,13 @@ export class Moments<Owner extends object = object> {
     );
     const dialogue = this.selector.choose(
       kind,
-      { ...context, traits: members.map((a) => a.trait), day: c.day },
+      {
+        ...context,
+        traits: members.map((a) => a.trait),
+        day: c.day,
+        sunAltitude: c.sunAltitude,
+        cover: c.cover,
+      },
       members.map((a) => a.owner),
       false,
     );

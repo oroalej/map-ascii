@@ -55,6 +55,29 @@ describe('contextual dialogue', () => {
       dialogueEligible({ ...heat, conditions: undefined }, { ...context, profiles: ['weather'] }),
     ).toBe(true);
   });
+  it('speaks of the sunrise and the sunset while the sun is low, each on its side of noon', () => {
+    const [sunrise, sunset] = (['sunrise', 'sunset'] as const).map((weather): DialogueChoice => ({
+      id: weather,
+      kind: 'talk',
+      profile: 'weather',
+      turns: 2,
+      conditions: { weather },
+    })) as [DialogueChoice, DialogueChoice];
+    const dawn = { ...context, minutes: 375, sunAltitude: 3 },
+      dusk = { ...dawn, minutes: 1035 };
+    expect(dialogueEligible(sunrise, dawn)).toBe(true);
+    expect(dialogueEligible(sunset, dawn)).toBe(false);
+    expect(dialogueEligible(sunset, dusk)).toBe(true);
+    expect(dialogueEligible(sunrise, dusk)).toBe(false);
+    for (const change of [
+      { sunAltitude: 20 },
+      { sunAltitude: undefined },
+      { rain: 0.1 },
+      { cover: 1 },
+    ])
+      expect(dialogueEligible(sunset, { ...dusk, ...change })).toBe(false);
+  });
+
   it('talks about wet streets only once the rain is over, and mostly about them then', () => {
     const wet: DialogueChoice[] = [0, 1, 2].map((i) => ({
       ...entries[0]!,

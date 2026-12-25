@@ -109,6 +109,8 @@ export const DialogueConditions = z
         'clearing',
         // It is over, and the streets are still wet.
         'after-rain',
+        'sunrise',
+        'sunset',
       ])
       .optional(),
     audience: z.enum(['adults', 'adult-child']).optional(),

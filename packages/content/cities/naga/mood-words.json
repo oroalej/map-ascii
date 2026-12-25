@@ -2294,6 +2294,54 @@
       ]
     },
     {
+      "moods": ["sunrise", "sunset"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kagayon kan langit!",
+          "en": "What a lovely sky!",
+          "fil": "Ang ganda ng langit!"
+        },
+        {
+          "bcl": "Garo bulawan!",
+          "en": "Like gold!",
+          "fil": "Parang ginto!"
+        }
+      ]
+    },
+    {
+      "moods": ["sunset"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Paaram, saldang!",
+          "en": "Goodbye, sun!",
+          "fil": "Paalam, araw!"
+        },
+        {
+          "bcl": "Kagayon kan pagsulnop!",
+          "en": "What a sunset!",
+          "fil": "Ang ganda ng paglubog ng araw!"
+        }
+      ]
+    },
+    {
+      "moods": ["sunrise"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Marhay na aga, saldang!",
+          "en": "Good morning, sun!",
+          "fil": "Magandang umaga, araw!"
+        },
+        {
+          "bcl": "Yaon na an saldang!",
+          "en": "Here comes the sun!",
+          "fil": "Nandiyan na ang araw!"
+        }
+      ]
+    },
+    {
       "moods": ["harvest"],
       "subjects": ["person"],
       "lines": [
