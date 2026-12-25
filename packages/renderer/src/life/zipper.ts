@@ -283,6 +283,6 @@ export class Zipper {
     if (free >= 0 || turn.ahead <= 0 || turn.ahead > ZIPPER.opens || lead < ZIPPER.rolling * pm)
       return;
     const pace = lead * (1 + free / Math.max(turn.ahead, -free));
-    speeds[index] = Math.min(speeds[index]!, Math.max(pace, ZIPPER.rolling * pm));
+    speeds[index] = Math.min(speeds[index], Math.max(pace, ZIPPER.rolling * pm));
   }
 }

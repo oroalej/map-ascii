@@ -143,7 +143,7 @@ describe('two who each want into the street the other comes from', () => {
     for (let i = 0; i < 60 && !inside(); i++) stepStreet(world, 0.1);
     expect(inside()).toBe(true);
     // As after a handover, when the lines of the hold are those of the tile it came from.
-    life.junctionTable!.rebind(jeepney, life, [...worldTiles(world).keys()][0]!, life);
+    life.junctionTable.rebind(jeepney, life, [...worldTiles(world).keys()][0]!, life);
     const tricycle = down(life, 'tricycle', 8, { rank: 0.1, v: 0 });
     life.movers.push(tricycle);
     let time = 0,

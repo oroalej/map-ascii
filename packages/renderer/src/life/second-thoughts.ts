@@ -13,6 +13,8 @@ export const SECOND_THOUGHTS = {
   lapse: 0.5,
 } as const;
 
+type Wait = { since: number; seen: number };
+
 /**
  * Drivers who take another way. Whoever wants into a street that is full, or that somebody keeps
  * coming out of, may stand in the way of just those it waits for. After a while it goes somewhere
@@ -20,7 +22,7 @@ export const SECOND_THOUGHTS = {
  */
 export class SecondThoughts {
   /** Since when somebody waits for an exit: for two at once where junctions are close together. */
-  private readonly waits = new WeakMap<Mover, Map<number, { since: number; seen: number }>>();
+  private readonly waits = new WeakMap<Mover, Map<number, Wait>>();
   constructor(private readonly life: TileLife) {}
 
   /** The exits left to one that has given up on some of them. */
@@ -39,7 +41,7 @@ export class SecondThoughts {
       code = exit.line * 2 + (exit.out === 1 ? 0 : 1);
     if (m.emergency || m.service || onCall(m)) return false;
     let waits = this.waits.get(m);
-    if (!waits) this.waits.set(m, (waits = new Map()));
+    if (!waits) this.waits.set(m, (waits = new Map<number, Wait>()));
     for (const [exit, { seen }] of waits)
       if (time - seen > SECOND_THOUGHTS.lapse) waits.delete(exit);
     let wait = waits.get(code);

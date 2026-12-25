@@ -109,7 +109,6 @@ import {
   finishLateral,
   makeRoomBehind,
   reverse,
-  reverseOnLine,
   steerForward,
   steerMoved,
   steerOut,

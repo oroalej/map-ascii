@@ -87,6 +87,8 @@ type Retreat = {
   /** The way back is ours, and nobody else's idea. */
   backs: boolean;
 };
+/** Two who wait for each other: since when, and whether it is this one that gives in. */
+type Lock = { since: number; step: number; gives: boolean };
 type Knock = { m: Mover; at: number; aside: number; enters?: Swept };
 
 /** One line's traffic both ways, for a step. */
@@ -138,10 +140,7 @@ export class Oncoming {
   /** Who stands and lets someone come out of the stretch ahead first. */
   private readonly awaits = new Map<Mover, Set<Mover>>();
   /** Those who wait for one who waits for them, and who of the two gives in. */
-  private readonly locked = new Map<
-    Mover,
-    Map<Mover, { since: number; step: number; gives: boolean }>
-  >();
+  private readonly locked = new Map<Mover, Map<Mover, Lock>>();
   /** Those at a junction who want into a line that is taken, by the line and direction. */
   private readonly knocks = new Map<number, Knock[]>();
   private readonly streets = new Map<number, Street>();
@@ -210,7 +209,7 @@ export class Oncoming {
           [other, m],
         ] as const) {
           let locks = this.locked.get(one);
-          if (!locks) this.locked.set(one, (locks = new Map()));
+          if (!locks) this.locked.set(one, (locks = new Map<Mover, Lock>()));
           const since = locks.get(two)?.since ?? life.time;
           locks.set(two, { since, step, gives: gives === (one === m) });
         }
