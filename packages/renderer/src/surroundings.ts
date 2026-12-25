@@ -26,6 +26,7 @@ import type { VisibleAgent } from './life/simulate';
 import type { TapAction, TapReply } from './life/tap';
 import type { Ringing } from './church-bells';
 import type { TrainHorn } from './life/train-horns';
+import type { DogVoice } from './life/barking';
 import type { Playing } from './playbill';
 import { tileToLngLat } from './raster/tile-space';
 import { isShown, since } from './scenes/when';
@@ -92,8 +93,8 @@ export type Surroundings = {
   replay: boolean;
   /** Its people who are drawn but aren't agents (life/formation-places.ts). */
   formation: readonly FormationPlace[];
-  /** Fireworks in the air: where, in half-views from the center, and seconds since they broke. */
-  bursts: readonly { id: number; x: number; age: number }[];
+  /** Fireworks in the air: where, in half-views from the center to the right and down, and seconds since they broke. */
+  bursts: readonly { id: number; x: number; y: number; age: number }[];
   /** What today's events and seasons sound like beyond their people (festive.ts), in view or not. */
   festive: readonly FestiveSound[];
   /** What a scene of the timeline, or an old year's everyday life, is showing now. */
@@ -120,6 +121,8 @@ export type Surroundings = {
   tall: () => number;
   /** The horns that trains have blown in the last moments, in view or not (life/train-horns.ts). */
   trainHorns: readonly TrainHorn[];
+  /** The dogs that have just barked in a round at night, or howled at a siren (life/barking.ts), in view or not. */
+  dogs: readonly DogVoice[];
   /** The church bells that ring by the city's clock, all of them at once (church-bells.ts). */
   ringing?: Ringing | undefined;
   /** The frogs drawn after rain (wildlife/frogs.ts): who has called, and how far they are hushed. */
@@ -142,6 +145,7 @@ export type SoundingAgent = Pick<
   | 'lat'
   | 'vehicle'
   | 'parked'
+  | 'wails'
   | 'dim'
   | 'wake'
   | 'bird'
@@ -385,13 +389,19 @@ export function fireworkBursts(
   shells: Float32Array,
   flights: Float32Array,
   width: number,
+  height: number,
 ): Surroundings['bursts'][number][] {
   const out = [];
   for (let i = 0; i * 2 + 1 < flights.length; i++) {
     const rise = flights[i * 2 + 1]!;
     const age = flights[i * 2]! - rise;
     if (rise > 0 && age >= 0)
-      out.push({ id: shells[i * 4 + 2]!, x: (2 * shells[i * 4]!) / width - 1, age });
+      out.push({
+        id: shells[i * 4 + 2]!,
+        x: (2 * shells[i * 4]!) / width - 1,
+        y: (2 * shells[i * 4 + 1]!) / height - 1,
+        age,
+      });
   }
   return out;
 }

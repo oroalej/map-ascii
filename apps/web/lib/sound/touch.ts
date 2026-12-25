@@ -16,6 +16,7 @@ import {
   tone,
   voice,
 } from './dsp';
+import { ALARM_BARS } from './takes';
 import { crackle, type Hit, knock, type Line, replay, say, tune } from './places';
 
 /** Noise made of separate grains over a faint hiss: `share` is how many samples hold one. */
@@ -133,6 +134,10 @@ const GRUMBLES: readonly { clicks: readonly Hit[]; line: Line }[] = [
     ],
   },
 ];
+
+/** It is there at once and gone at once, and a cheap speaker makes it thin. */
+const SOUNDS = [0, 0, 0.04, 0.5, 0.9, 0.46, 1, 0];
+const REEDY = [1, 0.25, 0.34, 0.1, 0.12];
 
 export const TOUCH_SHOTS = {
   // Something drops into the water: the hole it makes closes over a pocket of air, whose note
@@ -304,6 +309,33 @@ export const TOUCH_SHOTS = {
       1300,
       false,
     );
+  },
+
+  // One bar of an alarm that something has set off, by the kind of alarm: a siren that whoops up and
+  // up, two notes to and fro, or the horn itself, on and off.
+  carAlarm(_rand, take) {
+    const seconds = nth(ALARM_BARS, take);
+    const out = buffer(seconds);
+    const kind = take % ALARM_BARS.length;
+    if (kind === 0)
+      for (let k = 0; k < 4; k++)
+        tone(out, (k * seconds) / 4, (0.94 * seconds) / 4, [0, 640, 0.85, 1420, 1, 1300], SOUNDS, REEDY); // prettier-ignore
+    else if (kind === 1)
+      for (let k = 0; k < 4; k++)
+        tone(out, (k * seconds) / 4, (0.97 * seconds) / 4, k % 2 ? 760 : 1010, SOUNDS, REEDY);
+    else
+      for (let k = 0; k < 3; k++)
+        for (const [note, loud] of [[405, 0.6], [508, 0.5]] as const) // prettier-ignore
+          tone(out, (k * seconds) / 3, (0.56 * seconds) / 3, note, SOUNDS.map((v, i) => (i % 2 ? loud * v : v)), [1, 0.7, 0.55, 0.4, 0.25, 0.15]); // prettier-ignore
+    return echo(filter(out, 'low', 2300, 0.6, false), [[0.08, 0.16]], 1300, false);
+  },
+
+  // The key's own two chirps as it turns the alarm off.
+  keyFob() {
+    const out = buffer(0.42);
+    for (const time of [0.01, 0.17])
+      tone(out, time, 0.075, [0, 1900, 1, 2150], [0, 0, 0.1, 0.6, 0.8, 0.5, 1, 0], [1, 0, 0.2]);
+    return filter(out, 'low', 2600, 0.6, false);
   },
 
   // A frightened cat: it spits, hisses through its teeth, and yowls as it goes.

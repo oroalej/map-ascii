@@ -14,6 +14,7 @@ import type { MistTrail, Wildlife } from '../wildlife';
 import type { WildScene } from '../wildlife/scene';
 import { rollingGust, showBubble } from './answers';
 import { lampsDay, sharedTime } from './day';
+import { listen } from './noises';
 import { type AtlasState, lifeActive } from './state';
 import { swollen } from './storm';
 import { shownFixtures } from './street';
@@ -94,6 +95,8 @@ const wildScene = (
     ...(atlas.modules.surfaces && { species: species(atlas) }),
     lay: leavesLie(atlas),
     roosts: !!atlas.options.climate?.trees?.old?.roosts,
+    quarters: atlas.tileCache.source.quarters,
+    swallows: year.nature.swallows,
     crowd: atlas.knobs.crowd,
     past: inPast(atlas),
     quiet: !!atlas.timeline.playbill.story?.quiet,
@@ -128,7 +131,7 @@ export const withWildlife = (
       ...wildScene(atlas, all, cursor),
       wind,
       gust,
-      trees: atlas.cells.crownTiles,
+      noises: listen(atlas, agents),
     });
   for (const cues of [wild.fields?.cues, wild.water?.cues, wild.wildlife?.cues])
     for (const cue of cues ?? []) {
