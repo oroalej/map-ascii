@@ -97,8 +97,9 @@ export class Uprights<Name extends string = string> {
       const [y, kind] = [list[at + 1]!, list[at + 9]! % KINDS];
       const along = kind === Upright.stamp ? 0 : list[at + 4]!;
       const up = kind === Upright.sheet ? list[at + 7]! : 0;
-      tops[i] = y + Math.min(0, along, up);
-      longest = Math.max(longest, y + Math.max(0, along, up) - tops[i]!);
+      // A sheet that lies flat goes both ways, and its far corner as far as the two together.
+      tops[i] = y + Math.min(0, along) + Math.min(0, up);
+      longest = Math.max(longest, Math.abs(along) + Math.abs(up));
       // Numbers sort many times faster than whatever has to be compared: the top, and then which it is.
       order[i] = Math.round(tops[i]! * 8) * MOST + i;
     }

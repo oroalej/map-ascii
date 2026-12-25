@@ -677,7 +677,7 @@ class Site {
     }
     if (near)
       for (const [i, hand] of (this.hands ?? []).entries())
-        if (!hand.inside && !hand.way[0]?.[2]) yield this.person(hand, 16 + i);
+        if (!hand.inside && !hand.way[0]?.[2]) yield this.person(hand, 16 + i, high);
   }
 
   /** Where a spot is on the map, with a point 1 m ahead of it and one to its right. */
@@ -710,18 +710,24 @@ class Site {
       ...{ builds: true, fieldLabel: `${name} (simulated)` },
     };
   }
-  private person({ at, faces, turn, way, work, walked, bag }: Hand, ordinal: number): VisibleAgent {
+  private person(
+    { at, faces, turn, way, work, walked, bag, top }: Hand,
+    ordinal: number,
+    high: number,
+  ): VisibleAgent {
     const flap = way.length ? walkFlap(walked, BUILDING.stride) : 0;
     // Nobody begins before they have turned to it.
     const begins = !way.length && Math.abs(turnFrom(turn, faces)) < 0.4;
     const look: PersonLook = {
       ...{ figure: 'adult', paint: Paint.orange, lateral: 0, back: 0, flap, kind: 'crew' },
     };
+    // Up on the floor that is being built, unless they are at its foot already.
+    const up = top && at[1] > this.front ? high : 0;
     const { side: _side, ...place } = this.at(at, [Math.cos(turn), Math.sin(turn)], ordinal);
     return {
       ...{ ...place, kind: 'person', flap, people: [look], stays: true },
       ...{ builds: true, fieldLabel: 'Construction worker (simulated)' },
-      ...{ ...(begins && work && { work }), ...(bag && { bag }) },
+      ...{ ...(begins && work && { work }), ...(bag && { bag }), ...(up && { up }) },
     };
   }
 }

@@ -10,6 +10,7 @@ import { ROOF_HALF } from '../../glyphs/roofs';
 import { SKY } from '../../life/sky';
 import { SCENE } from '../../scene';
 import { cellHashGlsl } from '../hash';
+import { openGlsl } from '../tilt';
 import { builtGlsl, chosenGlsl, fitsGlsl, idGlsl, slabGlsl, PLAIN, type Kits } from './roofs';
 import { raiseGlsl, Upright } from './upright';
 export { uprightFragment as roofThingsFragment } from './upright';
@@ -44,6 +45,7 @@ uniform vec3 u_lattice;          // its first place, and how far apart they are,
 layout(location = 0) out uvec4 site;
 ${cellHashGlsl}
 ${builtGlsl}
+${openGlsl}
 ${idGlsl}
 ${slabGlsl}
 float metersAcross() { return u_box.x / u_perMeter; }
@@ -72,7 +74,7 @@ void main() {
   if (high == 0.0) return;
   int byte_ = paintByte(sub), make = byte_ & ${RoofMake.canopy};
   bool slab = slabAt(sub);
-  if ((byte_ & ${PastBit.past}) != 0 || make == ${RoofMake.canopy} || make == ${RoofMake.hall}) return;
+  if ((byte_ & ${PastBit.past}) != 0 || make == ${RoofMake.canopy} || make == ${RoofMake.hall} || openAt(sub)) return;
   if (!slab && 2.0 * texelFetch(u_subClass, sub, 0).b * ${ROOF_HALF} < ${PLAIN}.0 * metersAcross()) return;
   float turn = texelFetch(u_subAttr, sub, 0).b * 3.14159265;
   vec2 ridge = vec2(cos(turn), sin(turn));
