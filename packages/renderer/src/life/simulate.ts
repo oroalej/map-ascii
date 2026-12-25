@@ -46,6 +46,7 @@ import {
 import type { SimulationSeason } from './seasonal-simulation';
 import { gustStrength, metricGust, type CursorGust } from './pointer';
 import { Blown, BLOWN, hatOn, outInWind } from './blown';
+import { Bystanders, LOOKS, type Heard } from './bystander';
 import { FolkloreObserver, type FolkloreCalendar, type FolkloreBody } from './folklore';
 import type { RuntimeFolklore } from './folklore-config';
 import { FOLKLORE } from './folklore-config';
@@ -11226,6 +11227,30 @@ export class LifeWorld {
       if (++count >= 8) break;
     }
   }
+  private bystanders?: Bystanders;
+  /** Someone near to what was heard at the banks looks up (life/bystander.ts). */
+  private notice(heard: readonly Heard[] = [], sunAltitude = 90, view?: LngLatBounds) {
+    for (const cue of heard) {
+      const bystanders = (this.bystanders ??= new Bystanders());
+      const people = this.tapSources?.latest() ?? [];
+      for (const { owner } of bystanders.near(cue, people, this.emojiClock, view)) {
+        const found = this.tapPerson(owner);
+        if (!found || this.keepsStill(owner)) continue;
+        const { life, person } = found;
+        if (life.momentHost.moments.busy(person) || person.crossingWait?.waiting) continue;
+        const spooked = sunAltitude < LOOKS.dark && cue.kind === 'creak';
+        // Whoever sits, works or waits for something only looks up from it.
+        if (!life.engaged(person)) {
+          if (spooked && 'kind' in person) life.hurry(person, this.clock);
+          else if (life.canIdle(person, LOOKS.room))
+            person.pause = Math.max(person.pause, LOOKS.seconds);
+        }
+        life.requestEmoji(person, 'person', spooked ? 'scared' : 'curious', this.emojiClock);
+        bystanders.noticed(cue, owner, this.emojiClock);
+        break;
+      }
+    }
+  }
   /** Whom the visitor's gusts have caught, while it shows. */
   private blown?: Blown;
   private blow(gust: CursorGust, roll: number) {
@@ -14527,6 +14552,7 @@ export class LifeWorld {
     this.stepEventTaps(Math.max(0, dt), zoom);
     this.shower(acts?.showers, zoom, cellMeters);
     this.shine(acts?.light, weather?.minutes);
+    this.notice(acts?.heard, weather?.sunAltitude, bounds);
     this.pruneRetired();
     if (!this.tiles.size) {
       this.folklore.clear(true);

@@ -165,6 +165,7 @@ import {
   skyMeters,
   type Meters,
 } from './life/sky';
+import { isHeard, type Heard } from './life/bystander';
 import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
 import { kiteDay } from './life/kite-day';
@@ -1717,6 +1718,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       quiet: !!playbill.story?.quiet,
     };
   };
+  /** What the banks let be heard since the simulation last took a step (life/bystander.ts). */
+  let heard: Heard[] = [];
   /** The frame's agents with those of the fields after them, and then the wild ones. */
   const withWildlife = (
     agents: VisibleAgent[],
@@ -1741,7 +1744,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (wildlife)
       all = wildlife.update({ ...wildScene(all, cursor), wind, gust, trees: crownTiles });
     for (const cues of [fields?.cues, water?.cues, wildlife?.cues])
-      for (const cue of cues ?? []) emit('cue', cue);
+      for (const cue of cues ?? []) {
+        emit('cue', cue);
+        if (isHeard(cue) && heard.length < 4) heard.push(cue);
+      }
     return all;
   };
   const dropHold = () => {
@@ -2005,11 +2011,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             ...(breeze && { gust: breeze }),
             ...(tapBatch && { taps: tapBatch }),
             ...(tapPointer.revision !== acceptedPointerRevision ? { tapPointer } : {}),
-            ...((held || showers.length > 0 || light) && {
+            ...((held || showers.length > 0 || light || heard.length > 0) && {
               acts: {
                 ...(held && { hold: held }),
                 ...(showers.length > 0 && { showers }),
                 ...(light && { light }),
+                ...(heard.length > 0 && {
+                  heard: heard.map(({ kind, lng, lat }) => ({ kind, lng, lat })),
+                }),
               },
             }),
           },
@@ -2045,6 +2054,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         if (stepDelta > 0) acceptedPointerRevision = tapPointer.revision;
         lifePause.accept();
         taps.accepted(tapBatch);
+        heard = [];
       }
       easeLife();
       drawnLife = posed().view;

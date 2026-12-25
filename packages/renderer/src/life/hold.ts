@@ -1,4 +1,5 @@
 /** Whoever the visitor holds, pets or carries, as the main thread and the simulation tell each other. */
+import type { Heard } from './bystander';
 import type { Cloudburst } from './cloudburst';
 import type { LifeLight } from './dazzle';
 import type { VisibleAgent } from './simulate';
@@ -35,6 +36,8 @@ export type VisitorActs = {
   showers?: readonly Cloudburst[];
   /** Where their flashlight shines. */
   light?: LifeLight;
+  /** What boats and bamboo let be heard at the banks since the last step (life/bystander.ts). */
+  heard?: readonly Heard[];
 };
 
 /** The main thread's end of a hold: it is sent with every step until the simulation is done with it. */
