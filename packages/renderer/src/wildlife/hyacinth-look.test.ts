@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { clumpArt, SHAPES, turnsOf, type Kind } from './hyacinth-look';
+import type { Pen } from '../touch/touches';
+import { clumpArt, drawClump, SHAPES, turnsOf, type Kind, type Washed } from './hyacinth-look';
 
 /** The characters of one by where they are from its middle, and what each is. */
 const cellsOf = (kind: Kind, shape: number, cols: number, turn: number, step = 0) => {
@@ -63,4 +64,26 @@ it('is dense leaves in one piece, with a flower or two at most on a small one', 
         });
         expect(alone).toEqual([]);
       }
+});
+
+it('draws a branch the way it lies and foam along the river, with characters of their own', () => {
+  const drawn = (washed: Washed, way: number, flow = { x: 1, y: 0 }, size = 4) => {
+    const marks: { glyph: string; col: number; row: number }[] = [];
+    const mark = (glyph: string, col: number, row: number) => marks.push({ glyph, col, row });
+    const pen = { wide: 0.7, tall: 1.2, mark } as unknown as Pen;
+    const spot = { x: 0, y: 0, seed: 5, kind: 1 as const, size, grown: 1, torn: undefined };
+    drawClump(pen, { ...spot, flow, way, washed } as Parameters<typeof drawClump>[1], 0);
+    return marks;
+  };
+  const glyphs = (...of: Parameters<typeof drawn>) => new Set(drawn(...of).map((m) => m.glyph));
+  expect(glyphs('branch', 0)).toContain('=');
+  expect(glyphs('branch', Math.PI / 2)).toContain('|');
+  expect(glyphs('foam', 1)).toContain('~');
+  // A long straight row of `=` would be a roof: it stays short, and ends thin.
+  const long = drawn('branch', 0, undefined, 7.5).filter(({ row }) => row === 0);
+  expect(long.map(({ glyph }) => glyph).join('')).toBe('-====-');
+  // Foam lies along the river whichever way it has turned.
+  const rows = (of: readonly { row: number }[]) => new Set(of.map(({ row }) => row)).size;
+  expect(rows(drawn('foam', 1))).toBe(1);
+  expect(rows(drawn('foam', 0, { x: 0, y: 1 }))).toBeGreaterThan(3);
 });

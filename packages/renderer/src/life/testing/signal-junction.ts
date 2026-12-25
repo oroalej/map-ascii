@@ -1,5 +1,6 @@
 import { hashString } from '../../raster/geometry';
 import { tileToLngLat } from '../../raster/tile-space';
+import type { VisitorActs } from '../hold';
 import { LifeWorld, type Mover } from '../simulate';
 import type { SignalWent } from '../signals';
 import type { LifeTap } from '../tap';
@@ -65,7 +66,7 @@ export function signalJunction(away: readonly number[], crowd = 0) {
   const light = { seed: life.signals.signals[0]!.seed, midBlock: false };
   world.setEmojiView([19, 1, at]);
   world.visible(19, 1, at);
-  const step = (dt: number, taps?: LifeTap[]) =>
+  const step = (dt: number, taps?: LifeTap[], acts?: VisitorActs) =>
     world.step(
       dt,
       undefined,
@@ -80,6 +81,8 @@ export function signalJunction(away: readonly number[], crowd = 0) {
       undefined,
       undefined,
       taps,
+      undefined,
+      acts,
     );
   let id = 0;
   /** A click on its light, answered in a step that takes no time. */

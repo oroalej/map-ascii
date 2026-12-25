@@ -9,14 +9,18 @@ import { sample } from '../life/exhaust';
 import type { VisibleAgent } from '../life/simulate';
 import { VEHICLES } from '../life/vehicles';
 import { between } from '../touch/ink';
-import type { Kind } from './hyacinth-look';
+import type { Kind, Washed } from './hyacinth-look';
+import type { Swell } from './hyacinth-swell';
 import { rightOf, type Course, type Spot, type Waters } from './hyacinth-waters';
 import { clamp, type Range } from './plane';
+import type { Heave } from './scene';
 
 export const DRIFT = {
   /** In the middle of the river, m/s, and the share of it right at a bank. */
   pace: [0.35, 0.6],
   slow: 0.45,
+  /** How many times as fast more it is while rain from the mountain comes down. */
+  rush: 3,
   /** The river itself, for what is seen to go through it or to be let go on it, m/s. */
   river: 0.45,
   /** How soon one goes with the water around it, and turns with the river, 1/s. */
@@ -43,7 +47,8 @@ export const DRIFT = {
 /**
  * One is caught at a bank: how often one tries, s, from how far off, m, how fast it goes there, m/s,
  * for how long it stays, s, and how fast it turns there, rad/s. The share by a bank that are at first
- * sight, and how hard a push frees one, m/s.
+ * sight, and how hard a push frees one, m/s; and from how high on, 0-1, the waves of a boat do too, and
+ * how likely that is each second.
  */
 export const CAUGHT = {
   tries: [70, 260],
@@ -53,6 +58,7 @@ export const CAUGHT = {
   spin: [0.02, 0.045],
   share: 0.4,
   frees: 0.4,
+  waves: [0.5, 0.06],
 } as const;
 /**
  * A boat under way: from how far ahead of its bow it moves them, m, and how long before they meet, s,
@@ -74,8 +80,9 @@ const BOATS = {
 const POKE = { reach: 5, push: 1.3 } as const;
 /** How close to the bank a push takes its middle, of its length, and how soon it stops there, 1/s. */
 const SHORE = { near: 0.32, soon: 1.6 } as const;
-/** What a push leaves: how long the rocking takes to die down, s. */
-const CALMS = 2.2;
+/** What a push leaves: how long the rocking takes to die down, s; and how the highest waves shake one. */
+const CALMS = 2.2,
+  ROCKS = 0.7;
 /** How close two of them come, of what they measure, and how fast they part, m/s. */
 const APART = { room: 0.92, most: 0.4 } as const;
 
@@ -86,6 +93,8 @@ export type Clump = Spot & {
   rank: number;
   size: number;
   kind: Kind;
+  /** What the rain has washed into the river, and is no hyacinth. */
+  washed?: Washed | undefined;
   /** m/s, and which way the river goes here as it feels it, a step of one meter. */
   vx: number;
   vy: number;
@@ -113,6 +122,12 @@ export type Clump = Spot & {
   way: number;
   bobs: number;
   stir: number;
+  /**
+   * How far the waves of boats have moved it just now, m, and how high they are, 0-1. Only what is drawn
+   * of it goes there: it floats on as if there were none. And how they go through it, once that is known.
+   */
+  sways: Spot & { size: number };
+  swell: Swell | undefined;
   /** How much of it is there, 0-1; and whether it goes, for the river does. */
   grown: number;
   goes: boolean;
@@ -152,14 +167,15 @@ export function hullsIn(agents: readonly VisibleAgent[], waters: Waters): Hull[]
 }
 
 /** How fast it goes by itself where it is, down the river. */
-function pace(clump: Clump): number {
+function pace(clump: Clump, rush: number): number {
   const [left, right] = clump.room;
   const off = (left - right) / Math.max(1, left + right);
-  return own(clump, 0, DRIFT.pace) * (1 - (1 - DRIFT.slow) * off * off);
+  const fast = 1 + DRIFT.rush * rush;
+  return fast * own(clump, 0, DRIFT.pace) * (1 - (1 - DRIFT.slow) * off * off);
 }
 /** Going with the river from the start. */
-export function launch(clump: Clump) {
-  const speed = clump.caught ? 0 : pace(clump);
+export function launch(clump: Clump, rush: number) {
+  const speed = clump.caught ? 0 : pace(clump, rush);
   [clump.vx, clump.vy] = [clump.flow.x * speed, clump.flow.y * speed];
 }
 
@@ -220,8 +236,11 @@ export function feel(clump: Clump, waters: Waters, clock: number) {
 const roomTo = ({ room, size }: Clump, way: number) =>
   Math.max(0, (way < 0 ? room[0] : room[1]) - SHORE.near * size);
 
-/** One step of its way. `hulls` are those of the boats near by. */
-export function drift(clump: Clump, hulls: readonly Hull[], clock: number, dt: number) {
+/**
+ * One step of its way. `hulls` are those of the boats near by, and `rush` is how much rain from the
+ * mountain comes down the river, 0-1.
+ */
+export function drift(clump: Clump, hulls: readonly Hull[], clock: number, dt: number, rush = 0) {
   const { flow, course, room, felt, size } = clump;
   const reach = size / 2;
   // Round the bends with the river.
@@ -245,7 +264,7 @@ export function drift(clump: Clump, hulls: readonly Hull[], clock: number, dt: n
         aside += (1 - 2 * side) * Math.min(DRIFT.off, 0.35 * (need - room[side]));
     aside += clump.dodges * 0.25;
   }
-  const speed = clump.caught ? 0 : pace(clump);
+  const speed = clump.caught ? 0 : pace(clump, rush);
   if (clump.caught) aside = 0;
   const ease = share(DRIFT.ease, dt);
   clump.vx += (flow.x * speed - flow.y * aside - clump.vx) * ease;
@@ -279,10 +298,7 @@ function catches(clump: Clump, clock: number): number {
   const { room, size } = clump;
   if (clump.caught) {
     const pushed = Math.hypot(clump.vx, clump.vy) > CAUGHT.frees;
-    if (clock < clump.until && !pushed) return 0;
-    clump.caught = false;
-    clump.lane = own(clump, 8, [-0.6, 0.6], Math.floor(clock));
-    clump.until = clock + own(clump, 7, CAUGHT.tries, Math.floor(clock));
+    if (clock >= clump.until || pushed) loosen(clump, clock);
     return 0;
   }
   if (clump.seeks) {
@@ -304,6 +320,12 @@ function catches(clump: Clump, clock: number): number {
   return 0;
 }
 
+function loosen(clump: Clump, clock: number) {
+  clump.caught = false;
+  clump.lane = own(clump, 8, [-0.6, 0.6], Math.floor(clock));
+  clump.until = clock + own(clump, 7, CAUGHT.tries, Math.floor(clock));
+}
+
 /** Brings its speed one way, a step of one meter, up to so many m/s. */
 function push(clump: Clump, way: Spot, speed: number, soon: number, dt: number) {
   const now = clump.vx * way.x + clump.vy * way.y;
@@ -316,6 +338,27 @@ function shake(clump: Clump, stir: number, clock: number) {
   if (clump.kind === 2 && stir > 0.6 && !clump.torn)
     clump.torn = { x: clump.x, y: clump.y, since: clock };
   clump.stir = Math.max(clump.stir, Math.min(1, stir));
+}
+
+/**
+ * The waves of boats rock it, and now and then high ones wash it off a bank. How far they move it at a
+ * moment is no way that it goes, and it is never moved ashore.
+ */
+export function rock(clump: Clump, heave: Heave | undefined, clock: number) {
+  const { sways, flow } = clump;
+  sways.x = heave?.east ?? 0;
+  sways.y = heave?.south ?? 0;
+  sways.size = heave?.size ?? 0;
+  if (!heave) return;
+  const over = sways.y * flow.x - sways.x * flow.y;
+  const less = over - clamp(over, roomTo(clump, over));
+  sways.x += flow.y * less;
+  sways.y -= flow.x * less;
+  shake(clump, ROCKS * heave.size, clock);
+  const [high, often] = CAUGHT.waves;
+  // One throw of the dice a second, however many frames that has.
+  if (clump.caught && heave.size > high && own(clump, 17, [0, 1], Math.floor(clock)) < often)
+    loosen(clump, clock);
 }
 
 /** How far something round lies in a hull, m, which is as round at its ends as it is broad; and the way out. */

@@ -81,8 +81,11 @@ export const INTERACTIONS = {
   visitChance: 0.12,
 } as const;
 export type Site = WalkPoint & {
-  /** `curb` is a passing stop of its own: where someone waves down a ride, or gets off. */
-  kind: LifeSiteKind | 'vendor' | 'rest' | 'shade' | 'door' | 'curb';
+  /**
+   * `curb` is a passing stop of its own: where someone waves down a ride, or gets off. At `work` a
+   * crew's vehicle stands (life/service-vehicles.ts), for as long as whoever sent it has it stay.
+   */
+  kind: LifeSiteKind | 'vendor' | 'rest' | 'shade' | 'door' | 'curb' | 'work';
   modes: number;
   covered: boolean;
   queue: Mover[];
@@ -223,6 +226,15 @@ const curbSite = (spot: CurbSpot, capacity: number, facing?: Site['facing']): Si
   facing,
 });
 
+/** A stop of a crew's vehicle, from where it begins to come over to the curb, m. */
+const workAt = (spot: CurbSpot, from: number): Service => ({
+  site: { ...curbSite(spot, 0), kind: 'work', modes: 0 },
+  arriving: true,
+  boarded: 0,
+  from,
+  time: Infinity,
+});
+
 /** Reservations and small local scenes, using the tile's existing inhabitants. */
 export class LocalScenes {
   private returningToRoute?: Mover;
@@ -307,6 +319,8 @@ export class LocalScenes {
   cell: () => number = () => 0;
   /** Forget what a walker was held up by, now that they are somewhere else; set by the tile. */
   relocated: (m: Mover) => void = () => {};
+  /** How fast someone gets on at most where they are, tile units per second. */
+  stride: (m: Mover) => number = () => Infinity;
   private readonly hailing: Hailing;
   private readonly landings: Landings;
   /** The `curb` sites people wait at, which are in `sites` too. */
@@ -458,9 +472,18 @@ export class LocalScenes {
       }
   }
 
-  /** Service/passenger relationships cannot be separated by a tile transfer. */
+  /**
+   * Service/passenger relationships cannot be separated by a tile transfer. A crew's vehicle takes
+   * its stop along (`takeOver`).
+   */
   transferable(m: Mover): boolean {
-    if (this.busy?.(m) || this.services.has(m) || this.visits.has(m) || this.yielding.has(m))
+    const service = this.services.get(m);
+    if (
+      this.busy?.(m) ||
+      (service && service.site.kind !== 'work') ||
+      this.visits.has(m) ||
+      this.yielding.has(m)
+    )
       return false;
     for (const service of this.services.values()) if (service.passenger === m) return false;
     return true;
@@ -1020,6 +1043,9 @@ export class LocalScenes {
 
   /** Exposed people run on scene approaches and returns while it rains; everyone else walks. */
   private pace(m: Mover, visit: Visit): number {
+    return Math.min(this.dryPace(m, visit), this.stride(m));
+  }
+  private dryPace(m: Mover, visit: Visit): number {
     if (m.kind === 'cat' && this.cursorCatFlee?.(m))
       return Math.max(m.speed, POINTER.fleePace * this.perMeter);
     if (m.pointerDog) return Math.max(m.speed, leadPace(m.kind) * this.perMeter);
@@ -1784,6 +1810,7 @@ export class LocalScenes {
     this.returnSteps.clear();
     const rain = env.rain ?? 0;
     this.rain = rain;
+    this.levels = env.levels;
     this.pointerPeople = env.pointerPeople;
     this.cursorCatFlee = env.cursorCatFlee;
     this.pointerShade = (env.pointerRest ?? 0) >= 1 && hotAt(env.minutes, rain, env.sunAltitude);
@@ -2086,7 +2113,7 @@ export class LocalScenes {
           const visit = this.visits.get(person);
           if (visit?.state === 'wait') this.speechEvent('arrival', person, visit);
         }
-        m.pause = service.time;
+        if (service.site.kind !== 'work') m.pause = service.time;
       }
       // Drivers wait for whoever is on the last steps to them, but not forever.
       if (
@@ -2341,7 +2368,55 @@ export class LocalScenes {
   /** A driver told to move on leaves the stop there and then, unless someone is just getting in. */
   cutShort(m: Mover) {
     const service = this.services.get(m);
-    if (service && !service.passenger) this.pullAway(m, service);
+    if (service && !service.passenger && service.site.kind !== 'work') this.pullAway(m, service);
+  }
+
+  /**
+   * Has a crew's vehicle come over to a curb ahead on its road, once it is near enough for that, and
+   * stand there until `driveOn`. `missed`: it can no longer stop for it.
+   */
+  pullOver(m: Mover, spot: CurbSpot, dt: number): 'ahead' | 'pulling' | 'missed' {
+    const least = Math.max(
+        this.brakingRoom(m, dt) / this.perMeter + INTERACTIONS.stopPad,
+        INTERACTIONS.curbTightest * this.curbShift(m),
+      ),
+      from = this.fromStop(m, spot);
+    if (ahead(spot, m) <= 0 || from < least) return 'missed';
+    // One curb move at a time, as for the others.
+    if (from > Math.max(this.curbReach(m), least + INTERACTIONS.stopPad) || this.merging(m))
+      return 'ahead';
+    this.services.set(m, workAt(spot, from));
+    return 'pulling';
+  }
+  /** What `see` makes of one that comes over to that curb within `from` m, or goes back from it. */
+  asPulledOver<T>(m: Mover, spot: CurbSpot, from: number, see: () => T): T {
+    this.services.set(m, workAt(spot, from));
+    try {
+      return see();
+    } finally {
+      this.services.delete(m);
+    }
+  }
+  /** The work is done, or called off: back into the lane and on. */
+  driveOn(m: Mover) {
+    const service = this.services.get(m);
+    if (service) this.pullAway(m, service);
+  }
+  /**
+   * Has the stop a crew's vehicle is at, or its way back from one, here too before it moves to this
+   * tile from another, so that it keeps its place by the curb. `release` undoes it.
+   */
+  takeOver(m: Mover, from: LocalScenes, place: (p: WalkPoint) => WalkPoint) {
+    const service = from.services.get(m),
+      leaving = from.pullingOut.get(m);
+    const here = (site: Site): Site => ({ ...site, ...place(site) });
+    if (service) this.services.set(m, { ...service, site: here(service.site) });
+    else if (leaving) this.pullingOut.set(m, { ...leaving, site: here(leaving.site) });
+  }
+  /** It is in this tile now: its stop is by the road it is on. */
+  settleStop(m: Mover) {
+    const site = this.services.get(m)?.site;
+    if (site) Object.assign(site, { road: m.line, direction: m.dir });
   }
 
   private pullAway(m: Mover, service: Service) {
@@ -2360,10 +2435,14 @@ export class LocalScenes {
       // corner, the way back is as short as it can be.
       from: service.arriving
         ? service.from
-        : service.site.kind === 'curb'
-          ? Math.max(HAILING.turned, INTERACTIONS.curbTightest * this.curbShift(m))
+        : service.site.kind === 'curb' || service.site.kind === 'work'
+          ? this.curbBack(m)
           : undefined,
     });
+  }
+  /** And the way back into its lane from one, at the least. */
+  curbBack(m: Mover): number {
+    return Math.max(HAILING.turned, INTERACTIONS.curbTightest * this.curbShift(m));
   }
 
   /** Riders whose own corner is out of sight are back at it, and curbs nobody uses are gone. */
@@ -2552,6 +2631,8 @@ export class LocalScenes {
     return site;
   }
 
+  /** Who is out in this step. */
+  private levels?: Activity;
   /** Whether this vehicle can pull over at a curb here without jamming the road behind it. */
   private pullsOver(m: Mover, movers: readonly Mover[]): boolean {
     const { behind } = HAILING;
@@ -2569,6 +2650,7 @@ export class LocalScenes {
     if (standing >= HAILING.stops) return false;
     for (const other of movers) {
       if (other.line !== m.line || other.dir !== m.dir || other === m || !other.vehicle) continue;
+      if (this.levels && other.rank >= moverShare(other, this.levels)) continue;
       const back = -ahead(other, m) / this.perMeter;
       if (back <= 0 || back > behind.reach) continue;
       if (
@@ -2766,7 +2848,7 @@ export class LocalScenes {
     return normal + (curb - normal) * u * u * (3 - 2 * u);
   }
   /** Road a curb move takes for this vehicle, m. */
-  private curbReach(m: Mover): number {
+  curbReach(m: Mover): number {
     return Math.max(INTERACTIONS.curbBlend, INTERACTIONS.curbRun * this.curbShift(m));
   }
   /**

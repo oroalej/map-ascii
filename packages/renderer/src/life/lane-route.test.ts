@@ -45,8 +45,11 @@ function route(
   /** Where a vehicle is drawn every `STEP` along the whole route. */
   const drive = (vehicle: CraftType, lane = 0.3) => {
     const poses: { x: number; y: number; h: number; line: number }[] = [];
-    let left = 0;
+    let left = 0,
+      last: Mover | undefined;
     lines.forEach(({ points }, line) => {
+      // What it takes along from the line before.
+      const taken = last && life.arrival(last, line - 1, 1, line * 2);
       const first = lines.slice(0, line).reduce((sum, l) => sum + l.points.length, 0);
       points.slice(1).forEach((to, i) => {
         const from = points[i]!,
@@ -70,9 +73,10 @@ function route(
             lane,
             pause: 0,
             rank: 0,
-            came: line ? (line - 1) * 2 + 1 : undefined,
+            ...taken,
             next: line + 1 < lines.length ? (line + 1) * 2 : undefined,
           };
+          last = m;
           const pose = life.pose(m);
           poses.push({ x: pose.x / pm, y: pose.y / pm, h: Math.atan2(pose.hy, pose.hx), line });
         }

@@ -9,6 +9,7 @@ import { sample } from '../life/exhaust';
 import { faded } from '../touch/ink';
 import type { Pen } from '../touch/touches';
 import { DRIFT } from './hyacinth-drift';
+import { stepOf, type Swell } from './hyacinth-swell';
 
 /** A few rosettes, a patch of them, or a whole mat. */
 export type Kind = 0 | 1 | 2;
@@ -199,8 +200,56 @@ export function clumpArt({ kind, shape, cols, turn, step }: ClumpArt): Art {
   });
 }
 
+/** Those that a wave goes through, as they are without it: it changes them often. No more than so many. */
+const calm = new Map<string, Art>();
+const KEPT = 32;
+function calmArt(key: string, look: ClumpArt): Art {
+  const known = calm.get(key);
+  if (known) return known;
+  if (calm.size >= KEPT) calm.clear();
+  const art = clumpArt(look);
+  calm.set(key, art);
+  return art;
+}
+
+/** The tones of the leaves, from the dark up, and what one leans like that a wave takes along, by its way. */
+const TONES = 'dpl';
+const LEANS = [')', '\\', 'v', '/', '(', '\\', '^', '/'] as const;
+
+/**
+ * One `cols` characters long as a wave goes through it: its leaves are in the light on a crest, and at the
+ * front of that they lean the way it goes; in a trough they are dark. A low one takes them a step that way.
+ */
+export function rocked(art: Art, cols: number, { way, crests, full }: Swell): Art {
+  const [east, south] = stepOf(way);
+  const [wide, rows] = [art[0]![0].length, art.length];
+  return art.map(([glyphs, roles], row) => {
+    let [leaves, tones] = ['', ''];
+    for (let col = 0; col < wide; col++) {
+      const [glyph, role] = [glyphs[col]!, roles[col]!];
+      const x = col + 0.5 - wide / 2,
+        y = (row + 0.5 - rows / 2) * ASPECT;
+      const along = Math.floor(((x * east + y * south) / cols + 0.5) * crests.length);
+      const at = Math.min(crests.length - 1, Math.max(0, along));
+      const [here, tone] = [crests[at], TONES.indexOf(role)];
+      if (tone < 0 || here === '-') {
+        leaves += glyph;
+        tones += role;
+        continue;
+      }
+      const up = here === '^';
+      tones += full ? (up ? 'l' : 'd') : TONES[Math.min(2, Math.max(0, tone + (up ? 1 : -1)))]!;
+      const inner = glyph === '&' || glyph === '%';
+      const front = up && full && at + 1 < crests.length && crests[at + 1] !== '^';
+      leaves += inner ? (front ? LEANS[way]! : up ? '&' : '%') : glyph;
+    }
+    return [leaves, tones] as const;
+  });
+}
+
 /** What of a clump is seen (wildlife/hyacinth-drift.ts `Clump`). */
 type Floating = Spot & {
+  washed?: Washed | undefined;
   seed: number;
   kind: Kind;
   size: number;
@@ -210,6 +259,8 @@ type Floating = Spot & {
   flow: Spot;
   way: number;
   bobs: number;
+  sways: Spot;
+  swell: Swell | undefined;
   grown: number;
   torn: (Spot & { since: number }) | undefined;
 };
@@ -225,9 +276,46 @@ const TORN = {
   glyphs: ['%', '&'],
 } as const; // prettier-ignore
 
+/** What rain on the mountain washes down the river: branches that turn as they go, and streaks of foam. */
+export type Washed = 'branch' | 'foam';
+/** Darker and redder than any roof, for a straight row of `=` is one of those (theme.ts). */
+const BARKS = [0xc0642c, 0xa85426, 0xc87238] as const;
+const SCUM = 0xfff4dc;
+/** How long they are, of a hyacinth in their place, and in characters at most. */
+const LONG = { branch: 1.4, foam: 2.4 } as const;
+const MOST = { branch: 6, foam: 24 } as const;
+/** Characters along a way, by how steep it is on the screen. */
+const alongs = (x: number, y: number) =>
+  Math.abs(y) < 0.4 * Math.abs(x) ? '=' : Math.abs(x) < 0.4 * Math.abs(y) ? '|' : x * y > 0 ? '\\' : '/'; // prettier-ignore
+function drawWashed(pen: Pen, { seed, size, grown, flow, way }: Floating, washed: Washed) {
+  const { wide, tall } = pen;
+  const foam = washed === 'foam';
+  // Foam lies along the river, a branch as it has turned.
+  const [x, y] = foam ? [flow.x, flow.y] : [Math.cos(way), Math.sin(way)];
+  const next = 1 / Math.max(Math.abs(x) / wide, Math.abs(y) / tall);
+  const count = Math.max(
+    2,
+    Math.min(MOST[washed], Math.round((LONG[washed] * size * grown) / next)),
+  );
+  const glyph = alongs(x / wide, y / tall);
+  for (let i = 0; i < count; i++) {
+    const far = (i - (count - 1) / 2) * next;
+    const [col, row] = [(x * far) / wide, (y * far) / tall];
+    const end = i === 0 || i === count - 1;
+    const luck = sample(seed, i, 306);
+    if (foam) pen.mark(end || luck < 0.25 ? '-' : '~', col, row, faded(SCUM, end ? 1 : 0));
+    // It is thickest in the middle.
+    else pen.mark(end && glyph === '=' ? '-' : glyph, col, row, BARKS[(seed >>> 8) % BARKS.length]!); // prettier-ignore
+    // A twig to one side of it, now and then.
+    if (!foam && i > 0 && count > 2 && luck < 0.45)
+      pen.mark(luck < 0.22 ? "'" : ',', col - Math.sign(y || 1), row + (luck < 0.22 ? -1 : 1), BARKS[1]); // prettier-ignore
+  }
+}
+
 /** One where it is, on the water. */
 export function drawClump(pen: Pen, clump: Floating, clock: number) {
-  const { seed, kind, size, grown, flow, torn } = clump;
+  if (clump.washed) return drawWashed(pen, clump, clump.washed);
+  const { seed, kind, size, grown, flow, torn, sways, swell } = clump;
   const { wide, tall } = pen;
   const cols = Math.max(1, Math.round((size * grown) / wide));
   const turns = turnsOf(cols);
@@ -241,7 +329,14 @@ export function drawClump(pen: Pen, clump: Floating, clock: number) {
   };
   const green = GREENS[(seed >>> 8) % GREENS.length]!;
   const key = `hyacinth/${kind}/${look.shape}/${cols}/${look.turn}/${look.step}`;
-  pen.art({ key, art: () => clumpArt(look) }, 0, 0, [green, FLOWER]);
+  const waves = swell && /[v^]/.test(swell.crests) ? swell : undefined;
+  const art = waves
+    ? {
+        key: `${key}/${waves.way}${waves.crests}${waves.full ? '!' : ''}`,
+        art: () => rocked(calmArt(key, look), cols, waves),
+      }
+    : { key, art: () => clumpArt(look) };
+  pen.art(art, 0, 0, [green, FLOWER]);
 
   // How it goes through the water, not along with it.
   const [dx, dy] = [clump.vx - DRIFT.river * flow.x, clump.vy - DRIFT.river * flow.y];
@@ -261,8 +356,8 @@ export function drawClump(pen: Pen, clump: Floating, clock: number) {
     TORN.to.forEach(([east, south], i) => {
       // They spread at first, and then only drift.
       const off = 1.6 * (1 - Math.exp(-0.7 * age));
-      const x = torn.x + east * off + flow.x * DRIFT.river * age - clump.x,
-        y = torn.y + south * off + flow.y * DRIFT.river * age - clump.y;
+      const x = torn.x + east * off + flow.x * DRIFT.river * age - clump.x - sways.x,
+        y = torn.y + south * off + flow.y * DRIFT.river * age - clump.y - sways.y;
       if (Math.hypot(x, y) < size / 2 + 0.3) return;
       pen.mark(TORN.glyphs[i]!, x / wide, y / tall, faded(green, age > 0.7 * TORN.seconds ? 2 : 1));
     });

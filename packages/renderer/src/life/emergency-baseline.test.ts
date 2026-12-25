@@ -33,7 +33,7 @@ it('pins ordinary state and preserves absent/all-zero complete property sets thr
     createHash('sha256')
       .update(JSON.stringify(completeScenarioState(a.world)))
       .digest('hex'),
-  ).toBe('d35526c4e3005925b55618e4fa18afc48b10755c80a442bd25262aa9a3ef0484');
+  ).toBe('c647dbac950d28dd00bc9fa992a83135191fa9bb4838d604f741a017120bd693');
   b.world.configureEmergency(zero, emergencyFixture().data);
   for (let i = 0; i < 20; i++) {
     if (i === 5 || i === 10) {

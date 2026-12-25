@@ -15,15 +15,19 @@ export const LIGHTNING = {
   slot: 24,
   chance: 0.75,
   /** within this long of their start: about two a minute. */
-  within: 14,
+  within: 12,
   /**
    * How far away the nearest and the farthest strike, meters, from whatever the visitor looks at. The
    * thunder of the farthest comes before the next strike, so only one is ever on its way.
    */
-  nearest: 500,
-  farthest: 3000,
+  nearest: 60,
+  farthest: 4000,
+  /** More of them are close than far: 1 would spread them evenly. One in six is under 300 m off. */
+  spread: 1.5,
   /** The speed of its thunder, meters a second. */
   sound: 343,
+  /** One whose thunder comes within this long, seconds, is right here: people jump at it. */
+  here: 0.75,
   /** The simulation is told of a thunder for so long, seconds: it may skip a step (`rollingIn`). */
   told: 2,
   /**
@@ -75,14 +79,14 @@ export type Strike = {
 
 /** The last strike before `ms` (epoch), unless it is long gone. Called every frame. */
 export function strikeAt(ms: number, seed: number): Strike | undefined {
-  const { slot, chance, within, nearest, farthest, sound, twice } = LIGHTNING;
+  const { slot, chance, within, nearest, farthest, spread, sound, twice } = LIGHTNING;
   const seconds = ms / 1000;
   const current = Math.floor(seconds / slot);
   for (const id of [current, current - 1]) {
     const draw = (what: keyof typeof DRAWS) => hashed(id, DRAWS[what] ^ seed);
     const since = seconds - id * slot - within * draw('start');
     if (since < 0 || draw('comes') >= chance) continue;
-    const far = draw('far');
+    const far = draw('far') ** spread;
     return {
       id,
       since,
@@ -100,6 +104,9 @@ export const rollingIn = (strike: Strike | undefined): number | undefined =>
   strike && strike.since >= strike.thunder && strike.since < strike.thunder + LIGHTNING.told
     ? strike.id
     : undefined;
+
+/** Whether it struck right here. */
+export const isHere = (strike: Strike | undefined) => !!strike && strike.thunder < LIGHTNING.here;
 
 /** How bright the characters are in a strike's light now, 0–1. */
 export function glowOf({ since, far, twice }: Strike, daylight: number, zoom: number): number {

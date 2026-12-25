@@ -10,6 +10,12 @@ import {
 import { runtimeRoutes, type RoutesConfig, type RuntimeRoutes } from './routes';
 import { runtimeStallRows, type StallRow, type StallRowConfig } from './stall-rows';
 import type { Source } from './schemas';
+import {
+  runtimeStreetWorks,
+  type RuntimeStreetWorks,
+  type StreetWorksConfig,
+  type WorkHours,
+} from './works';
 
 /**
  * A city's daily rhythm, as far as the map shows it (SPEC.md §4 "Life layer"): how much of each
@@ -111,8 +117,25 @@ export type EmergencyConfig = {
 export const PARKING_SLOTS = ['lot', 'centre', 'home'] as const;
 export type ParkingSlot = (typeof PARKING_SLOTS)[number];
 
-/** How full each kind of parking is through the day, as a share of the cars already placed. */
-export type ParkingConfig = Record<ParkingSlot, RhythmCurve> & { source: string };
+/**
+ * How full each kind of parking is through the day: `centre` and `home` as a share of the cars already
+ * placed at those curbs, `lot` and `mall` as the share of a lot's bays that are taken.
+ */
+export type ParkingConfig = Record<ParkingSlot, RhythmCurve> & {
+  /** Lots of malls and big stores, where they fill at hours of their own; else as `lot`. */
+  mall?: RhythmCurve;
+  /** On these days those lots are so much fuller, times `mall` (0 is Sunday). */
+  mall_days?: { weekdays: number[]; factor: number }[];
+  attendant?: ParkingAttendant;
+  source: string;
+};
+
+/** Someone who waves cars into and out of their bays at the lots of malls and big stores. */
+export type ParkingAttendant = {
+  /** When they are there, in local hours; `to` before `from` wraps midnight. */
+  hours: { from: number; to: number };
+  source: string;
+};
 
 export const FLYWAY_SPECIES = ['egret', 'bat'] as const;
 export type FlywaySpecies = (typeof FLYWAY_SPECIES)[number];
@@ -129,6 +152,25 @@ export type FlywayConfig = {
   distance_m: number;
   dusk: [string, string];
   dawn: [string, string];
+  source: string;
+};
+
+/**
+ * An evening at home, which lights the windows of the houses one by one (renderer drawings/homes.ts).
+ * The curves are shares of all homes by the hour, from 12 to 36 (25 is one in the morning), and every
+ * home has a place of its own in each.
+ */
+export type EveningConfig = {
+  /** By when so many have come home and switched the lights on, */
+  home: RhythmCurve;
+  /** and by when so many have gone to bed; the others leave a lamp on all night. */
+  bed: RhythmCurve;
+  /** By when so many are up again before it is light. */
+  rise: RhythmCurve;
+  /** When they sit down to dinner, from the first to the last. */
+  dinner: readonly [from: number, to: number];
+  /** In how many a television is on. */
+  tv: RhythmCurve;
   source: string;
 };
 
@@ -163,6 +205,10 @@ export const WINDOW_GROUPS = [
 ] as const;
 export type WindowGroup = (typeof WINDOW_GROUPS)[number];
 export type WindowCurves = Record<WindowGroup, RhythmCurve> & { source: string };
+
+/** People beside the railway who wave at passing trains, in local hours of one day. */
+export type WavingConfig = { hours: WorkHours; source: string };
+export type RuntimeWaving = Omit<WavingConfig, 'source'>;
 
 export type CityLifeConfig = {
   peddlers?: PeddlerConfig[];
@@ -202,14 +248,28 @@ export type CityLifeConfig = {
   sounds?: LifeSoundsConfig;
   /** How many windows show lit through the night, per kind of building; default all the same. */
   windows?: WindowCurves;
+  /** What the houses do in the evening; without it, their windows go by `windows` alone. */
+  evening?: EveningConfig;
+  /** The garbage round and road repairs; a city without them has none. */
+  works?: StreetWorksConfig;
+  /** When people who live beside the railway come out to wave at trains; without it, nobody does. */
+  waving?: WavingConfig;
   /** Where the rhythm comes from (content rule: claims carry a source). */
   source: string;
 };
-export type RuntimeCityLife = Omit<CityLifeConfig, 'routes' | 'seasons' | 'sounds' | 'stalls'> & {
+/** The part that a map in the browser goes by. */
+export type RuntimeEvening = Omit<EveningConfig, 'source'>;
+export type RuntimeCityLife = Omit<
+  CityLifeConfig,
+  'evening' | 'routes' | 'seasons' | 'sounds' | 'stalls' | 'works' | 'waving'
+> & {
+  evening?: RuntimeEvening;
   routes?: RuntimeRoutes;
   stalls?: StallRow[];
   seasons?: RuntimeSeasonConfig[];
   sounds?: RuntimeLifeSounds;
+  works?: RuntimeStreetWorks;
+  waving?: RuntimeWaving;
 };
 function runtimeLifeSounds({
   bells,
@@ -232,14 +292,24 @@ function runtimeLifeSounds({
     ...(videoke && { videoke: { hours: videoke.hours } }),
   };
 }
+const runtimeEvening = ({ home, bed, rise, dinner, tv }: EveningConfig): RuntimeEvening => ({
+  home,
+  bed,
+  rise,
+  dinner,
+  tv,
+});
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { routes, seasons, sounds, stalls, ...general } = life;
+  const { evening, routes, seasons, sounds, stalls, works, waving, ...general } = life;
   return {
     ...general,
+    ...(evening && { evening: runtimeEvening(evening) }),
     ...(routes && { routes: runtimeRoutes(routes) }),
     ...(stalls && { stalls: runtimeStallRows(stalls) }),
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
     ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
+    ...(works && { works: runtimeStreetWorks(works) }),
+    ...(waving && { waving: { hours: waving.hours } }),
   };
 }
 

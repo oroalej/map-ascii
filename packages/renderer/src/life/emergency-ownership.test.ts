@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { tileToLngLat } from '../raster/tile-space';
+import { activityLevels } from './config';
 import { LifeWorld } from './simulate';
 import { continuityMover, continuityTile, left, parent } from './testing/continuity';
 import { emergencyConfig, emergencyFixture } from './testing/emergency';
@@ -102,4 +104,20 @@ it('expires only completed continuous off-view runs and resets release time on r
   removed.length = 0;
   step(31, true);
   expect(removed).toEqual([]);
+});
+it('lets those whom the hour hides stand in nobody’s way, in a city with emergencies as well', () => {
+  const world = new LifeWorld();
+  world.configureEmergency(emergencyConfig, emergencyFixture().data);
+  const source = continuityTile(parent);
+  world.sync([source]);
+  const life = worldTiles(world).get(source.key)!;
+  const moving = continuityMover(life, 1000),
+    hidden = continuityMover(life, 1000 + 20 * life.perMeter);
+  Object.assign(moving, { rank: 0.1 });
+  Object.assign(hidden, { rank: 0.95 });
+  life.movers.splice(0, life.movers.length, hidden, moving);
+  world.visible(18, { ...activityLevels(1), vehicle: 0.5 }, tileToLngLat(source.tile, moving));
+  const from = life.travelled(moving);
+  for (let i = 0; i < 80; i++) world.step(0.1);
+  expect(life.travelled(moving)).toBeGreaterThan(from + 30);
 });

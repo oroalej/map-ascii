@@ -1,27 +1,35 @@
 /**
  * How far a river has drawn back from its mapped banks, or stands over them, on one day of the year
- * (`YearNow.river`, life/year.ts): −1 at its lowest, 0 at the banks, 1 at its fullest. The tile
- * worker lays a strip of quads along each bank for both (raster/banks.ts); the map draws them as far
- * as the level goes (shaders/cell.ts), and what is not drawn from the map's cells asks here, of the
- * very same quads, so that a bird, whoever is set down there and the picture agree on where the water
- * ends.
+ * (`YearNow.river`, life/year.ts): −1 at its lowest, 0 at the banks, 1 at its fullest, and up to 2
+ * after rain on the mountain. The tile worker lays a strip of quads along each bank for
+ * both (raster/banks.ts); the map draws them as far as the level goes (shaders/cell.ts), and what is
+ * not drawn from the map's cells asks here, of the very same quads, so that a bird, whoever is set
+ * down there and the picture agree on where the water ends.
  *
  * Everything is in a tile's own units and has no state: `banks` is `LifeGeometry.banks`, or
  * undefined where a tile has no river. A tile has the banks that lie in it, and what they bare or
  * cover may reach into the next: near an edge, ask that one too.
  */
-export { BED_RISE_M, BROOK_GRAVEL, RiverPart, riverTone, siltGlsl } from './river-look';
+import { risen } from './river-look';
+export {
+  BED_RISE_M,
+  BROOK_GRAVEL,
+  FLOOD_REACH,
+  RiverPart,
+  risen,
+  riverTone,
+  siltGlsl,
+} from './river-look';
 
 /**
  * Numbers a sample of a bank: the bank itself, x and y; the water's edge at its lowest, and at its
- * fullest; how much of a sandbar it is there, 0–1; and 1 where no strip leads to it from the sample
+ * highest; how much of a sandbar it is there, 0–1; and 1 where no strip leads to it from the sample
  * before, at the start of a bank and in the tile's margin.
  */
 export const BANK_STRIDE = 8;
 
-/** How much of a strip is out of the water, and how much of the land beside it is under, 0–1. */
+/** How much of a strip is out of the water, 0–1; of the land beside it so much is under (`risen`). */
 export const drawnBack = (river: number): number => Math.min(1, Math.max(0, -river));
-export const risen = (river: number): number => Math.min(1, Math.max(0, river));
 
 /** Where in a sample the far edge of each strip is. */
 const LOW = 2;
@@ -128,7 +136,7 @@ export function edgeShift(
         const part = river < 0 ? LOW : HIGH;
         const most = (at: number) =>
           Math.hypot(banks[at + part]! - banks[at]!, banks[at + part + 1]! - banks[at + 1]!);
-        shift = -river * (most(a) * (1 - t) + most(b) * t);
+        shift = (river < 0 ? -river : -risen(river)) * (most(a) * (1 - t) + most(b) * t);
       }
   return shift;
 }

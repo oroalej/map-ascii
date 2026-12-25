@@ -195,7 +195,7 @@ export function mistAt(
 }
 
 /** How far the way is open at a place, how high the mist is piled beside it, and where that curls. */
-function clearedAt(
+export function clearedAt(
   [x, y]: readonly [number, number],
   trail: readonly TrailPoint[],
   box: readonly [number, number],
@@ -286,25 +286,10 @@ export function mistPart(
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
-/**
- * How one of the two lies: one to a shader. Needs `drawingGlsl`, `cellHashGlsl` and `skyNoiseGlsl`
- * before it, and to go through `letters`.
- */
-export const mistGlsl = (lay: Banks) => /* glsl */ `
-uniform float u_mist;          // 0-1: the dawn's, and how far it has drifted, m
-uniform vec2 u_mistOffset;
-uniform vec3 u_mistInk;
+/** The way the cursor cleared, for whatever it can clear. Needs `drawingGlsl`. */
+export const trailGlsl = /* glsl */ `
 uniform int u_trailCount;      // the way the visitor's cursor cleared (life/mist.ts \`TrailPoint\`)
 uniform vec4 u_trail[${TRAIL.most}];
-// How low it is here, 0-1, and how much of the thickness is the banks'.
-float low = 1.0, share = ${lay.share};
-vec2 lying(vec2 meters) { return (meters - u_mistOffset) * vec2(1.0, ${float(lay.flat)}); }
-// How thick it lies at a place: none from 0 down, 1 amid a bank.
-float mistAt(vec2 meters) {
-  vec2 at = lying(meters);
-  float noise = mix(skyNoise(at, ${lay.wisps}, ${lay.wisp}u), skyNoise(at, ${lay.banks}, ${lay.bank}u), share) + ${float(lay.low)} * (low - 1.0);
-  return (noise - mix(${lay.edge.join(', ')}, u_mist) - ${lay.last} * max(0.0, 1.0 - u_mist / ${lay.last})) / ${lay.depth};
-}
 // How far the way is open here, how high the mist is piled beside it, and in zw where that curls.
 vec4 clearedAt(vec2 at, float wisp) {
   float open = 0.0, pile = 0.0;
@@ -328,7 +313,26 @@ vec4 clearedAt(vec2 at, float wisp) {
   }
   return vec4(open, pile * (1.0 - open), open < 0.5 ? curl : vec2(0.0));
 }
-// How thick it is over this character, once \`mistPart\` has found any, and its color there.
+`;
+
+/**
+ * How one of the two lies: one to a shader. Needs `drawingGlsl`, `cellHashGlsl` and `skyNoiseGlsl`
+ * before it, and to go through `letters`.
+ */
+export const mistGlsl = (lay: Banks) => /* glsl */ `
+uniform float u_mist;          // 0-1: the dawn's, and how far it has drifted, m
+uniform vec2 u_mistOffset;
+uniform vec3 u_mistInk;
+// How low it is here, 0-1, and how much of the thickness is the banks'.
+float low = 1.0, share = ${lay.share};
+vec2 lying(vec2 meters) { return (meters - u_mistOffset) * vec2(1.0, ${float(lay.flat)}); }
+// How thick it lies at a place: none from 0 down, 1 amid a bank.
+float mistAt(vec2 meters) {
+  vec2 at = lying(meters);
+  float noise = mix(skyNoise(at, ${lay.wisps}, ${lay.wisp}u), skyNoise(at, ${lay.banks}, ${lay.bank}u), share) + ${float(lay.low)} * (low - 1.0);
+  return (noise - mix(${lay.edge.join(', ')}, u_mist) - ${lay.last} * max(0.0, 1.0 - u_mist / ${lay.last})) / ${lay.depth};
+}
+${trailGlsl}// How thick it is over this character, once \`mistPart\` has found any, and its color there.
 float misted = 0.0;
 vec3 mistInk() { return u_mistInk * mix(${lay.thin}, 1.0, min(misted, ${PILED})); }
 // Which character of the mist lies over a place, or -1.
@@ -366,14 +370,17 @@ export function mistUniforms(
   { mist = 0, mistOffset = [0, 0], mistTrail = [] }: MistWeather,
   daylight: number,
 ) {
-  mistTrail.forEach((point, i) => point.forEach((value, j) => (flat[4 * i + j] = value)));
   return {
     u_mist: mist,
     u_mistOffset: mistOffset,
     u_mistInk: mistInk(daylight),
-    u_trailCount: mistTrail.length,
-    u_trail: flat,
+    ...trailUniforms(mistTrail),
   };
+}
+/** What `trailGlsl` asks for. */
+export function trailUniforms(trail: readonly TrailPoint[]) {
+  trail.forEach((point, i) => point.forEach((value, j) => (flat[4 * i + j] = value)));
+  return { u_trailCount: trail.length, u_trail: flat };
 }
 type MistWeather = {
   mist?: number | undefined;

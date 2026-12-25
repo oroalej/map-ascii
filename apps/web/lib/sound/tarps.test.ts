@@ -44,9 +44,10 @@ it('hears them snap in a strong wind only', () => {
 });
 
 it('hears the rain on those that are out, close by', () => {
-  const gain = (tarp: Tarp, east = 0) =>
-    loopLevels(scene({ rain: 1, agents: [stall(tarp, 1, east)] })).get('tarpRain')?.gain ?? 0;
+  const gain = (tarp: Tarp, east = 0, rain = 1) =>
+    loopLevels(scene({ rain, agents: [stall(tarp, 1, east)] })).get('tarpRain')?.gain ?? 0;
   expect(gain({ open: 1 })).toBeGreaterThan(gain({ open: 0.3 }));
   expect(gain({ open: 1 })).toBeGreaterThan(2 * gain({ open: 1 }, 30));
+  expect(gain({ open: 1 })).toBeGreaterThan(1.3 * gain({ open: 1 }, 0, 0.6));
   expect([gain({ open: 1 }, 60), gain({ open: 1, folds: true }), gain(undefined)]).toEqual([0, 0, 0]); // prettier-ignore
 });

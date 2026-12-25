@@ -1,5 +1,8 @@
 import type { VisibleAgent } from './simulate';
 
+/** No exhaust (exhaust.ts), as a frame has it. Here, so that the page can do without all of that. */
+export const EMPTY_PUFFS = new Float64Array(0);
+
 /**
  * The worker's visible agents as transferable columns (ARCHITECTURE.md §6 "Packed Life
  * frames"). Scalar fields travel in typed arrays; strings through a per-frame table; every

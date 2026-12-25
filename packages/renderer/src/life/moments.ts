@@ -8,6 +8,7 @@ import {
   type GreetingPeriods,
   type PlaceKind,
   type Trait,
+  type RainKind,
 } from '@atlas/shared';
 import type { PersonPose } from './people';
 import { between, random } from './random';
@@ -79,8 +80,13 @@ export type MomentAnchor = {
 export type MomentContext<Owner extends object = object> = {
   zoom: number;
   rain: number;
+  falls?: RainKind | undefined;
+  /** How wet the streets still are once it is over, 0-1. */
+  wetStreets?: number | undefined;
   minutes?: number;
   wind?: number;
+  sunAltitude?: number;
+  cover?: number;
   clock?: number;
   day?: DialogueDay;
   reserved?: number;
@@ -796,13 +802,21 @@ export class Moments<Owner extends object = object> {
         reach: MOMENTS.look.reach,
         minutes: c.minutes,
         rain: c.rain,
+        falls: c.falls,
+        wetStreets: c.wetStreets,
         wind: c.wind,
       },
       anchor,
     );
     const dialogue = this.selector.choose(
       kind,
-      { ...context, traits: members.map((a) => a.trait), day: c.day },
+      {
+        ...context,
+        traits: members.map((a) => a.trait),
+        day: c.day,
+        sunAltitude: c.sunAltitude,
+        cover: c.cover,
+      },
       members.map((a) => a.owner),
       false,
     );
