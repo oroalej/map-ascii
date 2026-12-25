@@ -1568,6 +1568,15 @@ export function stepFrame(
               (snapshot.walked ?? 0) + Math.hypot(at.x - start.x, at.y - start.y) / life.perMeter;
           }
         }
+        if (!recovered && m.kind === 'dog') {
+          // Nose to nose with a car that waits for it, each would wait for the other for good.
+          // Turned round it takes up the same square, so it may, as a cat does, without asking.
+          restoreMover(m, snapshot);
+          life.beginTurn(m);
+          life.turnBack(m);
+          life.advance(m, 0, false);
+          recovered = true;
+        }
         if (recovered) {
           if (
             m.kind === 'person' &&
