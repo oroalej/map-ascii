@@ -106,6 +106,7 @@ export type Seen =
   | 'sugarcane'
   | 'upland'
   | 'huts'
+  | 'thresher'
   | 'burnt'
   | 'vegetables'
   | 'pasture'

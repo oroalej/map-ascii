@@ -8,7 +8,7 @@ import { BIRD_SPECIES_ORDER } from '../../life/birds';
 import { CellBit } from '../../life/config';
 import type { VisibleAgent } from '../../life/simulate';
 import { Flag } from '../../shaders/drawings/agents';
-import { seenAt } from '../../tilt';
+import { raisedOf, seenAt } from '../../tilt';
 import { gliderOf, GLIDES } from '../glide';
 import { artStamp, type Stamp } from '../stamps';
 import { WINGS } from './animals';
@@ -106,10 +106,12 @@ export function touched(pen: Pen, over: boolean) {
       wide: pen.wide,
       tall: pen.tall,
       night: 1 - frame.daylight,
-      mark(glyph, across, down, color, glows) {
+      mark(glyph, across, down, color, glows, up) {
         lie();
         if (touch.glides === 'apart') pen.anchor = undefined;
-        mark(pen, glyph, ...at(across, down), color, glows);
+        const place = at(across, down);
+        const seen = up ? seenAt(frame.tilt, place, raisedOf(up)) : place;
+        mark(pen, glyph, ...seen, color, glows);
       },
       art({ key, art, bare }, across, down, [paint, accent = paint, crown = paint]) {
         lie();

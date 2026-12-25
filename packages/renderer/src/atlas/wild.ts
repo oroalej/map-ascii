@@ -19,7 +19,7 @@ import { type AtlasState, lifeActive } from './state';
 import { swollen } from './storm';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
-import { viewBounds } from './view';
+import { tiltSeen, viewBounds } from './view';
 import { rainIn, leavesLie, lotsNow } from './weather';
 import { species } from './year';
 
@@ -122,6 +122,7 @@ export const withWildlife = (
       wind,
       gust,
       storm: weather.stormy,
+      leans: !!tiltSeen(atlas),
     });
   // They know those of the fields as they do everyone else: an egret goes with a plow as well.
   // The waves of the boats, before what floats is rocked by them.

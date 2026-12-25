@@ -265,7 +265,7 @@ export type SoundingPlace = {
    * and rainwater runs down a `drain` (storm/drains.ts). The river curls in an
    * `eddy` behind a bridge's post (river/index.ts), and a creek or a street in flood is a `torrent`.
    * A house is on `fire` (fire/sight.ts), a line of fire creeps through `stubble`
-   * (fields/burning.ts), a `hose` and the `pump` of a fire truck run, and it all steams.
+   * (fields/burning.ts), a `thresher` runs at the edge of a harvest (fields/crews/threshers.ts), a `hose` and the `pump` of a fire truck run, and it all steams.
    */
   kind:
     | 'carnival'
@@ -278,6 +278,7 @@ export type SoundingPlace = {
     | 'wire'
     | 'fire'
     | 'stubble'
+    | 'thresher'
     | 'hose'
     | 'steam'
     | 'torrent'

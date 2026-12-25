@@ -265,6 +265,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
         ...((lifeActive(atlas) && watered(atlas)?.places) || []),
         ...(fire.fireSight?.places ?? []),
         ...(wild.fields?.fires ?? []).map(({ at: [lng, lat], strength }) => ({ kind: 'stubble' as const, lng, lat, force: strength })), // prettier-ignore
+        ...(wild.fields?.places ?? []),
       ],
       cover: reads.classShares,
       ...reads.classesAround(),

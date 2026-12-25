@@ -19,12 +19,15 @@ import type { TileId } from '../tiles';
 import type { LiveTouch } from '../touch/touches';
 import type { LngLat, WildCue } from '../wildlife/scene';
 import type { Seen } from '../in-view';
+import type { SoundingPlace } from '../surroundings';
 import { burnClock, burnsAt, burnsLate, fieldFire, heatAfter, heatFound, linesOn, type FieldFire } from './burning'; // prettier-ignore
 import { Commute } from './commute';
 import { Cover } from './cover';
 import { Till } from './crews/till';
 import { Planters } from './crews/planters';
 import { Reapers } from './crews/reapers';
+import { RowWalkers, walked } from './crews/rows';
+import { Threshers } from './crews/threshers';
 import { Ducks } from './crews/ducks';
 import { Mayas } from './crews/mayas';
 import { Fires } from './crews/fires';
@@ -79,10 +82,12 @@ const NEAR = { meters: 1.3, characters: 2 } as const;
  * Whoever is out in the fields, in the order they are drawn and clicked in: birds come after those
  * they keep to.
  */
-const everybody = (): Crew[] => [
+const everybody = (reapers = new Reapers()): Crew[] => [
   new Till(),
   new Planters(),
-  new Reapers(),
+  reapers,
+  new Threshers(reapers),
+  new RowWalkers(),
   new Growers(),
   new Cattle(),
   new Ducks(),
@@ -172,6 +177,8 @@ export class Fields {
   touches: readonly LiveTouch[] = [];
   cues: readonly WildCue[] = [];
   puffs: readonly number[] = [];
+  /** What is heard of them for as long as it is there. */
+  places: readonly SoundingPlace[] = [];
   /** The lines of fire in the straw, for the light they throw and what is heard of them. */
   fires: readonly FieldFire[] = [];
   /** How well they burn after the rain, 0-1, and when that was, s; and at this hour. */
@@ -184,7 +191,9 @@ export class Fields {
   private wide = Infinity;
   private commute = new Commute();
   /** The farms of the last frame's view, for as long as neither it nor what is known changes. */
-  private listed: { bounds: LngLatBounds; news: number; farms: readonly Farm[] } | undefined;
+  private listed:
+    | { bounds: LngLatBounds; news: number; farms: readonly Farm[]; standing?: readonly Farm[] }
+    | undefined;
 
   constructor(
     anchor: ReturnType<typeof skyAnchor>,
@@ -270,9 +279,9 @@ export class Fields {
   };
 
   /** The farms in view with anything to do, the nearest to its middle first. */
-  private inView(bounds: LngLatBounds): readonly Farm[] {
+  private inView(bounds: LngLatBounds) {
     const { listed, farms, ground } = this;
-    if (listed?.bounds === bounds && listed.news === farms.news) return listed.farms;
+    if (listed?.bounds === bounds && listed.news === farms.news) return listed;
     const [west, south, east, north] = bounds;
     const [x, y] = ground.meters([(west + east) / 2, (south + north) / 2]);
     const all = this.blocks(bounds)
@@ -281,8 +290,14 @@ export class Fields {
       .map((farm) => ({ farm, away: (farm.middle[0] - x) ** 2 + (farm.middle[1] - y) ** 2 }))
       .sort((a, b) => a.away - b.away)
       .map(({ farm }) => farm);
-    this.listed = { bounds, news: farms.news, farms: all };
-    return all;
+    return (this.listed = { bounds, news: farms.news, farms: all });
+  }
+  /** Those where somebody goes about in the crop, for a map that leans. */
+  private standing(bounds: LngLatBounds): readonly Farm[] {
+    const listed: NonNullable<Fields['listed']> = this.inView(bounds);
+    return (listed.standing ??= this.blocks(bounds)
+      .flatMap((block) => [this.farms.at(block, 0), this.farms.at(block, 1)])
+      .filter(walked));
   }
 
   /** The frame's agents, with those of the fields after them; the same list if there are none. */
@@ -290,6 +305,7 @@ export class Fields {
     scene: Omit<
       FieldScene,
       | 'farms'
+      | 'standing'
       | 'ground'
       | 'cover'
       | 'covers'
@@ -307,12 +323,14 @@ export class Fields {
     const touches: LiveTouch[] = [];
     const cues: WildCue[] = [];
     const puffs: number[] = [];
+    const places: SoundingPlace[] = [];
     const seen: Seen[] = [];
     let { agents } = scene;
     let fires: readonly FieldFire[] = [];
     this.fastest = 0;
     if (view && this.crews.length) {
-      const farms = scene.wide > NOBODY ? [] : this.inView(view.bounds);
+      const farms = scene.wide > NOBODY ? [] : this.inView(view.bounds).farms;
+      const standing = scene.leans && scene.wide <= NOBODY ? this.standing(view.bounds) : [];
       const { storm, minutes, rain } = scene;
       const harvest = this.grows.rice?.harvest;
       const [lit, out] = (harvest?.burningHours ?? []).map((hour) => hour * 60);
@@ -332,7 +350,7 @@ export class Fields {
       fires = lines.filter(({ strength }) => strength > 0.02).slice(0, FIRES).map((line) => fieldFire(line, ground)); // prettier-ignore
       const works = (farm: Farm) => !storm && (busy(farm, minutes) || busy(farm, minutes + AHEAD));
       const { commute } = this;
-      commute.step(farms, works, {
+      commute.step(standing.length ? [...farms, ...standing] : farms, works, {
         view: ground.boxOf(view.bounds),
         clock: scene.clock,
         minutes,
@@ -341,6 +359,7 @@ export class Fields {
       const now: FieldScene = {
         ...scene,
         farms,
+        standing,
         ground,
         cover,
         covers: (at) => this.lookThere(at),
@@ -367,10 +386,11 @@ export class Fields {
         if (more.touches) touches.push(...more.touches);
         if (more.cues) cues.push(...more.cues);
         if (more.puffs) puffs.push(...more.puffs);
+        if (more.places) places.push(...more.places);
         if (more.seen) seen.push(...more.seen);
       }
     }
-    Object.assign(this, { touches, cues, puffs, seen, fires, wide: scene.wide });
+    Object.assign(this, { touches, cues, puffs, places, seen, fires, wide: scene.wide });
     this.folk = agents.slice(scene.agents.length).filter(({ kind }) => kind !== 'bird');
     return agents;
   }
@@ -491,7 +511,7 @@ export class Fields {
   clear() {
     // Nor is there anything to click.
     this.wide = Infinity;
-    this.touches = this.cues = this.puffs = this.folk = this.seen = this.fires = [];
+    this.touches = this.cues = this.puffs = this.places = this.folk = this.seen = this.fires = [];
     this.heat = undefined;
     this.fastest = 0;
     this.commute.clear();

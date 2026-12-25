@@ -11,6 +11,7 @@ import type { Trip } from './commute';
 import type { Farm, Job, Look } from './farms';
 import { meet, type FarmShape, type Ground, type Spot } from './land';
 import type { VisibleAgent } from '../life/simulate';
+import type { SoundingPlace } from '../surroundings';
 
 export type FieldScene = WildScene & {
   /** The farms in view and right round it, nearest to its middle first. */
@@ -38,11 +39,20 @@ export type FieldScene = WildScene & {
   night: boolean;
   /** A storm: nobody stays out. */
   storm: boolean;
+  /**
+   * Whether the map leans (tilt.ts), so that crops stand up (stand/): then there is more to see. And of
+   * the farms in view that nobody has anything to do at, those where they stand so high that they hide
+   * somebody; none on a flat map.
+   */
+  leans?: boolean | undefined;
+  standing?: readonly Farm[];
 };
 
 export type Harvest = Wild & {
   /** Smoke (life/exhaust.ts `PUFF_STRIDE`). */
   puffs?: readonly number[];
+  /** What of theirs is heard for as long as it is there. */
+  places?: readonly SoundingPlace[];
 };
 export type Crew = Omit<Troop, 'update'> & {
   update(scene: FieldScene): Harvest;
