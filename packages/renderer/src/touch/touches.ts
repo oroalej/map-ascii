@@ -20,8 +20,15 @@ export type Pen = {
   tall: number;
   /** 0 by day, 1 in the dark. */
   night: number;
-  /** `glows`: it shines by itself in the dark, like a lit window. */
-  mark: (glyph: string, across: number, down: number, color: number, glows?: boolean) => void;
+  /** `glows`: it shines by itself in the dark, like a lit window. `up`: so high over its place, m. */
+  mark: (
+    glyph: string,
+    across: number,
+    down: number,
+    color: number,
+    glows?: boolean,
+    up?: number,
+  ) => void;
   /** A small brown bird on the wing, heading so far east and south; `wings` counts their beats. */
   bird: (across: number, down: number, heading: readonly [number, number], wings: number) => void;
   /** A small drawing in one piece, its middle so far from its place. */
@@ -85,6 +92,8 @@ export type Touch = {
   fore?: boolean;
   /** It billows: all such touches together get no place brighter more than twice a second (rise/calm.ts). */
   calm?: boolean;
+  /** How high over the ground all of it is, m, where the map leans: in front of what is lower there. */
+  up?: number | undefined;
   /** It lies under whoever moves, boats too, where the rest of its layer goes over them. */
   under?: boolean;
   /** One that glides among others like it, over and under them: each stays whole where two of them meet. */

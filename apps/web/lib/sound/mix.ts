@@ -458,6 +458,8 @@ const PLACE_SOUNDS: Record<Surroundings['places'][number]['kind'], Heard | undef
   wire: 'buzz',
   fire: 'fireCrackle',
   stubble: 'fireCrackle',
+  // The same small diesel as a boat's or a hand tractor's.
+  thresher: 'motorboat',
   hose: 'hose',
   steam: 'steam',
   pump: undefined,

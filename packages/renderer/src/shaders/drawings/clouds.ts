@@ -89,8 +89,8 @@ ${THINNER.map(([from, to, share]) => `  if (glyph == ${letter(from)}) return dic
 vec4 castAt(vec2 at) {
   return textureLod(u_casts, vec2(at.x, u_size.y * ${SCENE}.0 - at.y) / (u_size * ${SCENE}.0), 0.0);
 }
-float shadeAt(vec2 at, vec2 meters, float dice) {
-  float moving = texelFetch(u_shade, ivec2(gl_FragCoord.xy), 0).r;
+float shadeAt(vec2 at, ivec2 slot, vec2 meters, float dice) {
+  float moving = texelFetch(u_shade, clamp(slot, ivec2(0), textureSize(u_shade, 0) - 1), 0).r;
   if (u_dark.y <= 0.0) return moving * u_dark.x;
   float own = 0.0, wide = 0.0;
   at -= leanAt(at, meters, castAt(at).g);
@@ -140,7 +140,15 @@ void main() {
   vec4 pick = texelFetch(u_ground, from, 0);
   o_pick = pick;
   // A building may lean over it (tilt.ts).
-  int own = behindHouse(at, 0.0) ? 2 : u_grows[classAt(middle())];
+  int own = u_grows[classAt(middle())];
+  // How far off the ground is whose shadow it is in, characters: a crop's is what it stands on.
+  ivec2 off = ivec2(0);
+  if (behindHouse(at, 0.0)) {
+    Seen seen = seenIn(at);
+    if (seen.what == ${Shown.thing} && seen.turn == 1) off = seen.by;
+    else own = 2;
+  }
+  vec2 under = middle() - vec2(at - from + off) * u_box;
   int code = int(pick.a * 255.0 + 0.5), drawn = code & 128, glyph = code - drawn;
   vec2 meters = u_meterOrigin + (middle() + u_shift) / u_cell * u_meterStep;
   float shade = cloudedAt(meters), level = 0.0;
@@ -153,13 +161,13 @@ void main() {
     if (other < level && own == 1) glyph = thinned(glyph, dice);
     pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.color)}, level);
   }
-  float moon = u_moonDark > 0.0 && own != 2 ? moonShadeAt(middle() - vec2(at - from) * u_box, meters, lightOf(pick.rgb)) : 0.0;
+  float moon = u_moonDark > 0.0 && own != 2 ? moonShadeAt(under, meters, lightOf(pick.rgb)) : 0.0;
   if (moon > ${FROM}) {
     glyph = ${letter(SHADED.fill)};
     pick.rgb = mix(pick.rgb, ${asVec3(SHADED.night)}, moon);
   } else pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.moon)}, moon);
   if (u_gray > 0.0) pick.rgb = mix(pick.rgb, vec3(lightOf(pick.rgb)) * ${asVec3(GRAYED.light)}, ${GRAYED.share} * u_gray);
-  float dark = own == 2 ? 0.0 : shadeAt(middle() - vec2(at - from) * u_box, meters, other) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
+  float dark = own == 2 ? 0.0 : shadeAt(under, at - off, meters, other) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
   if (dark > 0.0) {
     if (dark > ${FROM} && lightOf(pick.rgb) < ${SHADED.light.toFixed(2)}) {
       glyph = dark > ${SHADED.from} ? ${letter(SHADED.deep)} : ${letter(SHADED.fill)};

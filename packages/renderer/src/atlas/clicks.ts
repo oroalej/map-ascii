@@ -15,6 +15,7 @@ import { emptyRaster, lifeRaster, metersPerCssPx } from '../passes';
 import type { LampFixture } from '../power';
 import type { RaisedThing } from '../raised';
 import type { FeatureInfo } from '../raster/geometry';
+import { heightOf } from '../tilt';
 import type { TiltRead } from '../tilt-read';
 import type * as TouchModule from '../touch';
 import { reportTouchMoods } from './bubbles';
@@ -258,8 +259,10 @@ const tapGround = (
       clicks.taps.add(tap);
       return;
     }
+    // What a crop does that stands up, it does at its top, however low the click was on its side.
+    const up = field === 'crop' && seen?.thing ? Math.max(heightOf(seen.high), fields!.tallAt(tap.at)) : undefined; // prettier-ignore
     answers.touches!.add(
-      reaction.touches.map((one) => (one.layer === 'over' ? { ...one, high: seen?.high } : one)),
+      reaction.touches.map((one) => (one.layer === 'over' ? { ...one, high: seen?.high } : { ...one, up })), // prettier-ignore
       at,
     );
     if (ground.kind === 'crown') answers.fireflies?.scatter({ at: tap.at, radius: 2 }, at);

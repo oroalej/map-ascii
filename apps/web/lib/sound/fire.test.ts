@@ -38,6 +38,12 @@ it('crackles in the stubble, but never roars there', () => {
   expect(gain('fireRoar', [place('stubble', 1)])).toBe(0);
 });
 
+it('has a thresher chug at the edge of its field, no louder than a boat', () => {
+  expect(gain('motorboat', [place('thresher', 1)])).toBeGreaterThan(0.02);
+  expect(gain('motorboat', [place('thresher', 1)])).toBeLessThan(0.3);
+  expect(gain('fireCrackle', [place('thresher', 1)])).toBe(0);
+});
+
 it('has the water patter below the fire it is for, and leaves out the pump', () => {
   const hoses = [place('hose', 1), place('hose', 1, 8)];
   expect(gain('hose', hoses)).toBeGreaterThan(0.05);
