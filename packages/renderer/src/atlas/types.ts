@@ -10,6 +10,7 @@ import type {
   MountainRain,
   ProcessionRoute,
   RainKind,
+  Hills,
   Relief,
   RunoffData,
   RuntimeCityLife,
@@ -209,6 +210,11 @@ export type AtlasOptions = {
    * hard; without it, rain only makes puddles.
    */
   runoff?: () => Promise<RunoffData>;
+  /**
+   * Fetches the ridges and ravines of its mountain (`<slug>.hills.json`), asked for once those are in
+   * view; without it, no light or shade falls on its slopes.
+   */
+  hills?: () => Promise<Hills>;
   /**
    * The city's IANA time zone (its pack's `timezone`), which its clock follows; default: the
    * sun's time at the middle of `bounds`.

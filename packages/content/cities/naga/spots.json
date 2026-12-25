@@ -82,6 +82,15 @@
         "lng": 123.1859,
         "zoom": 20.5
       }
+    },
+    {
+      "id": "slopes",
+      "shows": "Isarog's ridges and ravines, and its clouds",
+      "camera": {
+        "lat": 13.655,
+        "lng": 123.3545,
+        "zoom": 15
+      }
     }
   ]
 }

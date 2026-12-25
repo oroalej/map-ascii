@@ -25,6 +25,7 @@ import { roomSpell } from '../life/rooms';
 import { RAINS, SHOWERS, showersBetween, skyUnder } from '../life/showers';
 import { cloudCover, FOG, moonThrough, morningMist, nightFog, SKY } from '../life/sky';
 import { daylight as daylightAt, solarPosition, sunGlint } from '../life/sun';
+import { prevailingWind, windStrength } from '../life/wind';
 import { yearAt } from '../life/year';
 import { stillDue } from '../pacing';
 import { FALL } from '../sunlight';
@@ -32,7 +33,7 @@ import { ringBells } from './bells';
 import { nightCame, sharedTime, updateSeason, vigilNow } from './day';
 import { eventRun } from './events';
 import { clearLifePointer } from './pointer';
-import { rainOverMountain } from './slopes';
+import { askForHills, rainOverMountain } from './slopes';
 import type { AtlasState } from './state';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
@@ -300,6 +301,7 @@ export const updateSun = (atlas: AtlasState, at: number) => {
     atlas.drawDirty = true;
   }
   day.windowSpell = atlas.reducedMotion ? 0 : roomSpell(atlas.now());
+  const prevailing = prevailingWind(atlas.life.wind, options.climate, day.cityMonth);
   const slopes = {
     month: day.cityMonth,
     minutes: local.minutes,
@@ -309,9 +311,11 @@ export const updateSun = (atlas: AtlasState, at: number) => {
     gathered: closed ? 1 : gathered,
     river: year.monthRiver,
     seconds: sharedTime(atlas),
+    wind: { from: prevailing.from, strength: windStrength(prevailing) },
     foggy: atlas.slopes.mountain ? nightFog(months, shownAt, sky.seed, storm) : 0,
   };
   if (atlas.slopes.mountain?.sky(slopes, atlas.reducedMotion)) atlas.drawDirty = true;
+  askForHills(atlas);
   // Always the latest, so that it burns off character by character. What comes down from the
   // mountain by night has gathered there before.
   day.fog = Math.max(mistNow(FOG), atlas.slopes.mountain?.pooled ?? 0);

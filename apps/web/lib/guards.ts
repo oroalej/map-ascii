@@ -5,6 +5,7 @@
  */
 import {
   isEmergencyShape,
+  isHills,
   isRelief,
   isRunoffShape,
   isSilt,
@@ -36,6 +37,7 @@ import {
 export const isCityEmergency = isEmergencyShape;
 /** The schemas of steps 09 and 11 are these very checks. */
 export const isCityRelief = isRelief;
+export const isCityHills = isHills;
 export const isCitySilt = isSilt;
 /** The same, for the part of the renderer that draws it. */
 export const isCityRunoff = isRunoffShape;

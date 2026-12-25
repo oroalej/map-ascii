@@ -12,7 +12,7 @@ import {
   type TrafficMix,
 } from '@atlas/shared';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { isCityEmergency, isCityRelief, isCityRunoff, isCitySilt } from '@/lib/guards';
+import { isCityEmergency, isCityHills, isCityRelief, isCityRunoff, isCitySilt } from '@/lib/guards';
 import {
   cropDateRequested,
   fullUniformsRequested,
@@ -71,6 +71,8 @@ const loadRelief = cityJson('relief', isCityRelief);
 const loadSilt = cityJson('silt', isCitySilt);
 /** Asked for by the renderer in the first hard rain. */
 const loadRunoff = cityJson('runoff', isCityRunoff);
+/** And this one with the mountain in view. */
+const loadHills = cityJson('hills', isCityHills);
 
 export function AtlasCanvas({
   metaState,
@@ -259,6 +261,7 @@ export function AtlasCanvas({
         climate,
         facades,
         runoff: climate?.runoff && (() => loadRunoff(slug)),
+        hills: climate?.mountain && (() => loadHills(slug)),
         timezone,
         cityLife,
         dialogue,

@@ -50,6 +50,7 @@ const sky = (hour: number, over: Partial<SkyNow> = {}): SkyNow => ({
   gathered: 0,
   river: 0,
   seconds: 0,
+  wind: { from: 90, strength: 0.7 },
   foggy: 0,
   ...over,
 });
@@ -225,6 +226,44 @@ describe('in the morning', () => {
       expect(none.foggy(around(bed, 0.004), camera(18))).toBe(false);
       expect(none.pooled).toBe(0);
     }
+  });
+});
+
+describe('pouring over the ridge', () => {
+  // All day, on the west side of a ridge that stands in the wind from the east.
+  const pours = { over: 1000, hours: [[0, 1]] as [number, number][], months: twelve(1), source: 'Fixture' }; // prettier-ignore
+  const LEE: LngLat = [123.055, 13.65];
+  const spills = (over: Partial<SkyNow> = {}, own: MountainConfig = { ...config, pours }) => {
+    const mountain = new MountainClouds(own, relief);
+    mountain.sky(sky(6, over), true);
+    return mountain;
+  };
+  it('comes down on the side that the wind goes to, and is a cloud there', () => {
+    const mountain = spills();
+    expect(mountain.over(LEE, camera(15))).toBe(true);
+    expect(mountain.shown(around(LEE), camera(15))).toBe(true);
+    // Farther down one sees it, and higher up one is in it.
+    expect(mountain.talk([123.041, 13.65])).toBe('pouring');
+    expect(mountain.talk(LEE)).toBe('inside');
+    expect(mountain.over(PLAIN, camera(15))).toBe(false);
+  });
+  it('needs a wind, an open sky and a pack that has it', () => {
+    for (const none of [spills({ wind: { from: 90, strength: 0.1 } }), spills({}, config)])
+      expect(none.over(LEE, camera(15))).toBe(false);
+    expect(spills({ gathered: 1 })['pouring']).toBe(0);
+  });
+  it('turns with the season’s wind at once where nothing moves, else once it has stopped', () => {
+    const [still, moving] = [spills(), spills()];
+    const other = sky(6, { wind: { from: 270, strength: 0.7 } });
+    still.sky(other, true);
+    expect(still['spill']!.from).toBe(270);
+    moving.sky(other, false);
+    expect(moving['spill']!.from).toBe(90);
+    for (let s = 0; s < 9; s += 0.1) {
+      moving.sky(other, false);
+      moving.step(0.1, wind, s);
+    }
+    expect(moving['spill']!.from).toBe(270);
   });
 });
 

@@ -79,6 +79,9 @@ uniform vec3 u_gold;
 uniform vec2 u_strong;         // 0-1: how strong the light is, and the shade
 uniform float u_altitude;
 uniform float u_across;        // m of ground a character covers
+uniform float u_fog;           // 0-1: how much of the sun's color the fog has already, and between which two it is
+uniform vec3 u_fogDim;
+uniform vec3 u_fogGlow;
 uniform int u_part;            // what is drawn here: a tree's leaves, what stands in the street, or neither
 ${cellHashGlsl}
 ${skyNoiseGlsl}${tiltGlsl}${leaningGlsl}
@@ -256,6 +259,11 @@ void main() {
   float pool = textureLod(u_light, (mid + u_shift) / u_cell / vec2(textureSize(u_light, 0)), 0.0).r * u_lamps;
   float keeps = pane && peak > 0.45 ? 1.0 : lit ? 0.0 : smoothstep(0.08, 0.4, pool);
   vec3 hue = pick.rgb / max(peak, 0.01), ink;
+  // The fog has the light of its own (life/fog-light.ts): it stands over the shadows on the ground.
+  if (u_fog > 0.0 && u_part == 0 && own <= 0.0 && !wall) {
+    vec3 span = u_fogGlow - u_fogDim, off = hue - u_fogDim;
+    if (length(off - span * clamp(dot(off, span) / dot(span, span), 0.0, 1.0)) < 0.05) keeps = max(keeps, min(1.0, 2.0 * u_fog));
+  }
   // Signals and the season's lights shine by themselves, and those that hang in a tree by dusk.
   if (u_part == ${Marked.stands}) keeps = max(keeps, smoothstep(0.55, 0.8, peak));
   else if (tree && (glyph == '*' || glyph == '+') && hue.g < 0.8) keeps = max(keeps, u_lamps);

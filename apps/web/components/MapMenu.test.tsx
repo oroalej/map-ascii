@@ -765,6 +765,19 @@ describe('the mountain', () => {
     }
   });
 
+  it('says that they pour over its ridge while the wind drives them there', async () => {
+    cityTime(7);
+    const pours = { over: 900, hours: [[7, 1], [12, 0], [20, 0]] as [number, number][], months: Array<number>(12).fill(1), source: 'Synthetic' }; // prettier-ignore
+    await mount(DESKTOP, { mountain: { ...mountain, pours } });
+    act(() => radio('Wind', 'Breeze').click());
+    expect(described(row())).toBe('Clouds pour over its ridge.');
+    act(() => radio('Wind', 'Calm').click());
+    expect(described(row())).toBe(FEW);
+    act(() => radio('Wind', 'Breeze').click());
+    act(() => radio('Time', '15:00').click());
+    expect(described(row())).toBe('In the clouds.');
+  });
+
   it('keeps to the month it is, whatever month the trees and the rivers show', async () => {
     cityTime(15);
     await mount(DESKTOP, { mountain });

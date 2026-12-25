@@ -8,6 +8,7 @@ import { coreCells } from '../grid';
 import { CandleFlare } from '../life/candle-flare';
 import { CarnivalBoosts, carnivalKey } from '../life/carnival-boost';
 import { EMPTY_FOLKLORE } from '../life/folklore-config';
+import { goldenFog } from '../life/fog-light';
 import { feltSun } from '../life/gray-days';
 import { kiteDay } from '../life/kite-day';
 import { isHere, rollingIn } from '../life/lightning';
@@ -36,9 +37,15 @@ import { currentRain, rainOnLife, thundering, worldWind } from './weather';
 import { watered, withWildlife } from './wild';
 import { daysOn } from './year';
 
-/** What people see of the sky, if it is anything to talk about: a gray day, or a bright moon. */
+/** What people see of the sky, if it is anything to talk about: a gray day, a bright moon, or golden fog. */
 const skyTold = ({ day }: AtlasState) =>
-  day.gray > 0.5 && day.sun ? 'gray' : (day.moonCast?.shade ?? 0) > 0.4 ? 'moonlit' : undefined;
+  day.gray > 0.5 && day.sun
+    ? 'gray'
+    : (day.moonCast?.shade ?? 0) > 0.4
+      ? 'moonlit'
+      : day.fog > 0.25 && goldenFog(day.sunAt, day.cover)
+        ? 'goldfog'
+        : undefined;
 
 export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
   const {

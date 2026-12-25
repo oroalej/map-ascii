@@ -97,6 +97,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   cloudy: '☁️ ⛅ 👀 🌥️ ☁️☁️ 😮 ⛰️☁️',
   gray: '🌥️ ☁️ 🌥️😌 ☁️☁️ 😌 🌥️👀 ☁️🥱',
   moonlit: '🌕 🌝 🌕✨ 😍🌕 👀🌕 🌕😮 🌌',
+  goldfog: '🌅 🌫️✨ 😍🌅 🌅🌫️ 📸 🌅☕ 🤩',
   chilly: '🥶 🧣 🌫️ 🥶🥶 🧥 🥶💨 ☕',
   raining: '🌧️ 💧 🌧️🌧️ ⛰️🌧️ ☔ 💦',
   flooding: '🌊 👀 😮 🌊🌊 👀🌊 🤔 🚣',
@@ -240,6 +241,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'cloudy',
     'gray',
     'moonlit',
+    'goldfog',
     'raining',
     'flooding',
     'trickling',
@@ -294,6 +296,7 @@ const BY_CLOUDS: Record<CloudsHere, string> = {
   inside: '🌫️ 🥶 ☁️ 🧣',
   flowing: '🌫️ 🥶 🌙 🧣',
   shaded: '🌄 ⛰️ 🥶 ☕',
+  pouring: '☁️ 😮 🤩 📸',
 };
 /** Anywhere in the city, by what rain on that mountain has come to. */
 const BY_MOUNTAIN_RAIN: Record<MountainRain, string> = {
