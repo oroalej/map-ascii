@@ -1,6 +1,7 @@
 /** Small WebGL2 helpers: programs, textures, framebuffers, and per-tile meshes. */
 import { createProgramInfo, setUniforms, type ProgramInfo } from './program-info';
 import { SUB } from './glyphs/select';
+import { BANK_KIND, BANK_STRIDE } from './life/river-look';
 import type { GeometryArrays, GroundGeometry, TileGeometry } from './raster/geometry';
 import { ROAD_STRIDE, type RoadMesh } from './raster/road-records';
 import { TREE_STRIDE } from './raster/tree-records';
@@ -470,6 +471,8 @@ export type TileMesh = GroundMesh & {
   crowns: Mesh;
   /** Its rivers' banks (raster/banks.ts), and how many of the indices are the bed's. */
   banks?: Mesh & { bed: number };
+  /** A record for each stretch of those banks, for the ground (drawings/shore.ts). */
+  shore?: RecordBuffer;
   region: GroundMesh & { roads?: RoadBuffer };
   roads?: RoadBuffer;
   /** Its trees, and their records as well, to look one up (species.ts `treesOf`). */
@@ -508,6 +511,8 @@ export type RoadBuffer = {
   unitMeters: number;
   /** Which street each is of (`RoadMesh.keys`), and how worn it is on a day (roads.ts). */
   keys?: Uint32Array;
+  /** Which are of concrete. */
+  concrete?: Uint8Array;
   wear?: { buffer: WebGLBuffer | null; for?: unknown };
 };
 
@@ -531,7 +536,7 @@ export function roadRecords(gl: GL, first = 0): WebGLVertexArrayObject | null {
 
 function uploadRoads(
   gl: GL,
-  { records, rails, keys, bridges, drives, lots, unitMeters }: RoadMesh,
+  { records, rails, keys, concrete, bridges, drives, lots, unitMeters }: RoadMesh,
 ): RoadBuffer {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -548,6 +553,7 @@ function uploadRoads(
     count,
     unitMeters,
     ...(keys && { keys }),
+    ...(concrete && { concrete }),
   };
 }
 
@@ -578,6 +584,28 @@ function uploadRecords(gl: GL, records: Float32Array | Int16Array, stride: numbe
   }
   gl.bindVertexArray(null);
   return { vao, buffer, count: records.length / stride };
+}
+
+/** The banks as Life has them (life/river-level.ts `BANK_STRIDE`): an instance to a sample and the next. */
+function uploadShore(gl: GL, banks: Float32Array): RecordBuffer {
+  const vao = gl.createVertexArray(),
+    buffer = gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, banks, gl.STATIC_DRAW);
+  for (const next of [0, 1])
+    for (const [index, size, at] of [
+      [0, 4, 0],
+      [1, 4, 4],
+      [2, 1, BANK_KIND],
+    ] as const) {
+      const slot = next * 3 + index;
+      gl.enableVertexAttribArray(slot);
+      gl.vertexAttribPointer(slot, size, gl.FLOAT, false, BANK_STRIDE * 4, (next * BANK_STRIDE + at) * 4); // prettier-ignore
+      gl.vertexAttribDivisor(slot, 1);
+    }
+  gl.bindVertexArray(null);
+  return { vao, buffer, count: Math.max(0, banks.length / BANK_STRIDE - 1) };
 }
 
 function uploadMesh(gl: GL, arrays: GeometryArrays, indices?: Uint32Array): Mesh {
@@ -644,6 +672,7 @@ export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
     ...(geometry.banks && {
       banks: { ...uploadMesh(gl, geometry.banks, geometry.banks.indices), bed: geometry.banks.bed },
     }),
+    ...(geometry.life.banks && { shore: uploadShore(gl, geometry.life.banks) }),
     region: {
       ...uploadGround(gl, geometry.region),
       ...(geometry.region.roads && { roads: uploadRoads(gl, geometry.region.roads) }),
@@ -677,7 +706,7 @@ export function deleteTile(gl: GL, mesh: TileMesh) {
     if (m.instances) gl.deleteVertexArray(m.instances);
     for (const b of m.buffers) gl.deleteBuffer(b);
   }
-  for (const records of [mesh.trees, mesh.walls])
+  for (const records of [mesh.trees, mesh.walls, mesh.shore])
     if (records) {
       gl.deleteVertexArray(records.vao);
       gl.deleteBuffer(records.buffer);

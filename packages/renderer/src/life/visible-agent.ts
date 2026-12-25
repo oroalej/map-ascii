@@ -150,7 +150,8 @@ export type VisibleAgent = {
   backing?: true;
   /** People: holding a candle (lit at dusk and night). */
   candle?: boolean;
-  /** People: holding a flashlight, given to them on the main thread only (power/people.ts). */
+  /** People: holding a flashlight, given to them on the main thread (power/people.ts), and
+   * an officer who has a look into a car (life/checkpoint.ts). */
   torch?: true;
   /**
    * People walking together, or a vendor beside their cart (life/draw.ts `drawPeople`). Without

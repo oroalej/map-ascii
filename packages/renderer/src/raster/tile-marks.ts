@@ -45,6 +45,8 @@ export const TileMark = {
   drive: 14,
   /** From the front of an empty lot to its back. */
   lot: 15,
+  /** Down the middle of a street of concrete. */
+  concrete: 16,
 } as const;
 /** The variants of furniture that have a drawing: benches, fountains, stops and shelters. */
 const DRAWN = new Set([1, 2, 4, 5, 6]);
@@ -86,7 +88,7 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
   }
   if (!roads) return out.length ? Float32Array.from(out) : undefined;
 
-  const { records, bridges, drives, lots, unitMeters } = roads;
+  const { records, bridges, concrete, drives, lots, unitMeters } = roads;
   for (const [kind, lines] of [
     [TileMark.bridge, bridges],
     [TileMark.drive, drives],
@@ -104,24 +106,25 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
     const [ax = 0, ay = 0, bx = 0, by = 0, half = 0, last = 0, code = 0] = records.subarray(at);
     const shape = code & 7;
     if (shape === RoadShape.arrow) out.push(shape, ax, ay, bx, by);
-    else if (shape === RoadShape.crosswalk || shape === RoadShape.stop || shape === RoadShape.hump) {
+    else if (
+      shape === RoadShape.crosswalk ||
+      shape === RoadShape.stop ||
+      shape === RoadShape.hump
+    ) {
       // Its record runs along the street, and it lies across.
       const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
       const across = half / unitMeters / (Math.hypot(bx - ax, by - ay) || 1);
       const [dx, dy] = [(by - ay) * across, (ax - bx) * across];
       const kind = shape === RoadShape.hump ? TileMark.hump : shape;
       out.push(kind, x - dx, y - dy, x + dx, y + dy);
-    } else if (
-      shape === RoadShape.carriageway &&
-      ((code >> ROAD_CODE.line) & 3) === RoadLine.dirt
-    )
+    } else if (shape === RoadShape.carriageway && ((code >> ROAD_CODE.line) & 3) === RoadLine.dirt)
       out.push(TileMark.dirt, ax, ay, bx, by);
-    else if (
-      shape === RoadShape.carriageway &&
-      ((code >> ROAD_CODE.rank) & 3) !== RoadRank.service
-    )
+    else if (shape === RoadShape.carriageway) {
+      if (concrete?.[at / ROAD_STRIDE]) out.push(TileMark.concrete, ax, ay, bx, by);
+      if (((code >> ROAD_CODE.rank) & 3) === RoadRank.service) continue;
       for (const side of [1, -1])
         beside(TileMark.verge, [ax, ay, bx, by], side * (half + WALK / 2), side * (last + WALK / 2)); // prettier-ignore
+    }
   }
   // A wall has its building on the right.
   for (let at = 0; walls && at < walls.length; at += WALL_STRIDE) {

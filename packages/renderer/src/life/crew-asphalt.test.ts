@@ -3,7 +3,8 @@ import { GRAY, PATCH_STRIDE, PAVEMENT, type CrewAsphalt } from '../pavement';
 import { lngLatToTile } from '../raster/tile-space';
 import { complete } from './cooperate';
 import { CrewStreets, crewWear } from './crew-asphalt';
-import { PIT, spotIn } from './road-repair';
+import { spotIn } from './crew-look';
+import { PIT } from './road-repair';
 import {
   lookAround,
   REPAIR_SITES,

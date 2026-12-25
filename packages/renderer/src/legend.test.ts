@@ -552,6 +552,24 @@ describe('legendEntries life', () => {
     expect(ids).not.toContain('info:runoff');
   });
 
+  it('lists the banks, the rapids and the mud of a creek only where they are drawn', () => {
+    const of = (...seen: Seen[]) =>
+      legendEntries('dark', 20, ['water_river'], { inView: looking(...seen) })
+        .filter(({ id }) => /banks|rapids|creek/.test(id))
+        .map((entry) => [entry.label, legendGroup(entry)]);
+    expect(of()).toEqual([]);
+    expect(of('banks', 'rapids', 'creek-mouths')).toEqual([
+      ['River banks (illustrative)', 'Map'],
+      ['Rapids (illustrative)', 'Map'],
+      ['Mud from a creek (simulated)', 'Simulated'],
+    ]);
+    for (const { glyphs, colors } of legendEntries('dark', 20, [], {
+      inView: looking('banks', 'rapids'),
+    }))
+      // prettier-ignore
+      if (colors) expect(colors).toHaveLength(glyphs.length);
+  });
+
   it('shows the pale front of a wave among the silt of the rainwater', () => {
     const [entry] = legendEntries('dark', 13, [], { inView: looking('runoff') }).filter(
       ({ id }) => id === 'info:runoff',
@@ -730,13 +748,14 @@ describe('legendEntries life', () => {
       legendEntries('dark', 20, ['road_mid'], { life, inView: looking(...seen) }).filter(
         (entry) => legendGroup(entry) === 'Simulated',
       );
-    const all = of(true, 'accident', 'officer', 'towtruck');
+    const all = of(true, 'accident', 'officer', 'towtruck', 'checkpoint');
     expect(all.map(({ label }) => label)).toEqual([
       'Road accident (simulated)',
       'Police officers (simulated)',
+      'Police checkpoint (simulated)',
       'Tow truck (simulated)',
     ]);
-    expect(new Set(all.map(({ color }) => color)).size).toBe(3);
+    expect(new Set(all.map(({ color }) => color)).size).toBe(4);
     expect(of(true)).toEqual([]);
     expect(of(false, 'accident', 'towtruck')).toEqual([]);
   });
@@ -962,6 +981,15 @@ it('lists fallen leaves with what lies on the map, in brown', () => {
   const [red, green, blue] = [1, 3, 5].map((i) => parseInt(line.color.slice(i, i + 2), 16));
   expect(red).toBeGreaterThan(green!);
   expect(green).toBeGreaterThan(blue!);
+});
+
+it('lists streets of concrete after the other streets, only where there are some', () => {
+  const ids = (...seen: Seen[]) =>
+    legendEntries('dark', 18, ['road_minor', 'building'], { inView: looking(...seen) }).map(({ id }) => id); // prettier-ignore
+  expect(ids()).not.toContain('info:concrete-streets');
+  const all = ids('concrete-streets', 'dirt-roads');
+  expect(all[all.indexOf('info:concrete-streets') - 1]).toBe('class:road_minor');
+  expect(all).toContain('info:dirt-roads');
 });
 
 it('lists the tracks of muddy tires while there are some, with what lies on the map', () => {

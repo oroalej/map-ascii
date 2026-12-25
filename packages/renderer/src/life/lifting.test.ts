@@ -233,7 +233,7 @@ it('takes a river’s bar for land, also one of the next tile’s that reaches i
     return [p.x, p.y];
   };
   const banks = Float32Array.from(
-    [580, 600].flatMap((x, i) => [...at(x, 410), ...at(x, 398), ...at(x, 413), 1, Number(!i)]),
+    [580, 600].flatMap((x, i) => [...at(x, 410), ...at(x, 398), ...at(x, 413), 1, Number(!i), 0]),
   );
   const next = town(right);
   world.sync([town(), { ...next, life: { ...next.life, banks } }]);

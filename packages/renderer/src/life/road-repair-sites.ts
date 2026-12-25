@@ -114,9 +114,13 @@ export type KeptClear = {
   targets?: ReadonlyMap<string, EmergencyTarget> | undefined;
 };
 
+/** What a tile is known by to those who work in the streets, whichever time it came in. */
+export const keyOf = ({ tile: { x, y } }: TileLife) => `${x}/${y}`;
+
 const SALT = 0x5d1c72e9;
 /** Raw hashes of neighboring days and tiles lie close together: never use one as it is. */
-const seedOf = (value: string) => Math.floor(random(hashString(value) ^ SALT)() * 0x1_0000_0000);
+export const seedOf = (value: string) =>
+  Math.floor(random(hashString(value) ^ SALT)() * 0x1_0000_0000);
 
 /** Which day of a round one is. */
 const slotOf = (day: number) =>
@@ -151,10 +155,10 @@ type Side = 1 | -1;
 /** m from a street's start, and on which side of it. */
 type Place = { at: number; side: Side };
 /** A piece of street between two junctions, say, with room for a crew at some of its places. */
-type Stretch = { seed: number; line: number; quiet: 0 | 1; places: Place[] };
+export type Stretch = { seed: number; line: number; quiet: 0 | 1; places: Place[] };
 type Line = { points: Point[]; along: number[] };
 
-function lineOf({ geo, perMeter }: TileLife, line: number): Line {
+export function lineOf({ geo, perMeter }: TileLife, line: number): Line {
   const points: Point[] = [],
     along: number[] = [];
   for (let v = geo.starts[line]!; v < geo.starts[line + 1]!; v++) {
@@ -165,7 +169,7 @@ function lineOf({ geo, perMeter }: TileLife, line: number): Line {
   }
   return { points, along };
 }
-function pointAt({ points, along }: Line, meters: number): Point {
+export function pointAt({ points, along }: Line, meters: number): Point {
   let i = 1;
   while (i < along.length - 1 && along[i]! < meters) i++;
   const [a, b] = [points[i - 1]!, points[i]!];
@@ -173,7 +177,12 @@ function pointAt({ points, along }: Line, meters: number): Point {
   return { x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share };
 }
 /** The way of a street at a place, if it is straight enough there. */
-function straightAt(road: Line, at: number, half: number, perMeter: number): Point | undefined {
+export function straightAt(
+  road: Line,
+  at: number,
+  half: number,
+  perMeter: number,
+): Point | undefined {
   const [from, to] = [pointAt(road, at - half), pointAt(road, at + half)];
   const length = Math.hypot(to.x - from.x, to.y - from.y);
   const [hx, hy] = [(to.x - from.x) / length, (to.y - from.y) / length];
@@ -186,7 +195,8 @@ function straightAt(road: Line, at: number, half: number, perMeter: number): Poi
 }
 
 const SIDES: readonly Side[] = [1, -1];
-const LONGEST = REPAIR_SITES.dig[1] + REPAIR_SITES.around;
+/** How long all that is fenced off is at most, m. */
+export const LONGEST = REPAIR_SITES.dig[1] + REPAIR_SITES.around;
 
 type Wall = { rings: Polygon; box: ReturnType<typeof boundsOf> };
 const wallOf = (rings: Polygon): Wall => ({ rings, box: boundsOf(rings[0]!) });
@@ -290,19 +300,28 @@ function* sectionsOf(
   }
   return out;
 }
-/** Every stretch of public two-way street in a tile with places for a crew, busy ones first. */
-function* stretchesIn(life: TileLife): Generator<void, Stretch[], void> {
+/**
+ * Every stretch of public two-way street in a tile with places for a crew, busy ones first: either
+ * of asphalt, or of concrete. `long` is how much of it they fence off, m.
+ */
+export function* stretchesIn(
+  life: TileLife,
+  concrete = false,
+  long: number = LONGEST,
+): Generator<void, Stretch[], void> {
   const { geo, perMeter } = life;
   let looks = 0;
   const { width, every, queue, clear, breath } = REPAIR_SITES;
   const streets = new Set(geo.peddlerStreetIds);
-  // They lay asphalt: a dirt road is none of theirs.
+  // A dirt road is nobody's, and whoever lays asphalt leaves the slabs to others (concrete-sites.ts).
   for (const id of geo.dirtLineIds ?? []) streets.delete(id);
+  const slabs = new Set(geo.concreteLineIds);
   const lines = [...geo.kinds.keys()].filter((line) => {
     const wide = geo.widths[line]!;
     return (
       geo.kinds[line]! <= LifeLine.roadMinor &&
       streets.has(geo.lineIds?.[line] ?? -1) &&
+      slabs.has(geo.lineIds?.[line] ?? -1) === concrete &&
       !geo.oneway?.[line] &&
       !geo.navigationOnly?.[line] &&
       wide >= width[0] &&
@@ -318,7 +337,7 @@ function* stretchesIn(life: TileLife): Generator<void, Stretch[], void> {
       const road = lineOf(life, line),
         wide = geo.widths[line]!;
       let stretch: Stretch | undefined;
-      for (let at = LONGEST; at <= road.along.at(-1)! - LONGEST; at += every) {
+      for (let at = long; at <= road.along.at(-1)! - long; at += every) {
         if (
           life.junctionIndex.near(line, at * perMeter, queue * perMeter) ||
           life.signals.near(line, at * perMeter, queue * perMeter) ||
@@ -328,12 +347,12 @@ function* stretchesIn(life: TileLife): Generator<void, Stretch[], void> {
           continue;
         }
         const p = pointAt(road, at),
-          way = straightAt(road, at, LONGEST / 2, perMeter);
+          way = straightAt(road, at, long / 2, perMeter);
         if (!way) continue;
         if (++looks % breath === 0) yield;
         const body = (beyond: number): Body => ({
           ...{ ...p, hx: way.x, hy: way.y },
-          ...{ length: (LONGEST + 2 * beyond) * perMeter, width: wide * perMeter },
+          ...{ length: (long + 2 * beyond) * perMeter, width: wide * perMeter },
         });
         if (occupied(life, body(clear.bridge), rivers)) continue;
         if (!stretch) {
@@ -437,7 +456,7 @@ function groundsOf(routes: KeptClear['routes']): Grounds {
   return out;
 }
 /** Whether a crew at a place would be in the way of an event or an emergency crew. */
-function inTheWay({ tile, perMeter }: TileLife, kept: KeptClear) {
+export function inTheWay({ tile, perMeter }: TileLife, kept: KeptClear, long: number = LONGEST) {
   const { clear } = REPAIR_SITES;
   const inTile = (at: readonly [number, number]) => lngLatToTile(tile, ...at);
   // Only what is in the tile, or beside it.
@@ -449,10 +468,10 @@ function inTheWay({ tile, perMeter }: TileLife, kept: KeptClear) {
   const stations = [...(kept.targets?.values() ?? [])]
     .filter(({ kind }) => kind !== 'building')
     .map(({ at }) => inTile(at));
-  return ({ x, y, hx, hy, width }: Section) =>
+  return ({ x, y, hx, hy, width }: Pick<Section, 'x' | 'y' | 'hx' | 'hy' | 'width'>) =>
     stations.some((s) => Math.hypot(s.x - x, s.y - y) < clear.station * perMeter) ||
     meets(
-      { x, y, hx, hy, length: (LONGEST + 2 * clear.event) * perMeter, width: width * perMeter },
+      { x, y, hx, hy, length: (long + 2 * clear.event) * perMeter, width: width * perMeter },
       events,
     );
 }

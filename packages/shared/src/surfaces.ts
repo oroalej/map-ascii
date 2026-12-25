@@ -1,5 +1,8 @@
-/** Which of a city's roads are dirt (the pack's `streets.unpaved`), by their OpenStreetMap ways. */
-export type UnpavedStreets = { ways: string[]; source: string };
+/**
+ * What a city's roads are made of (the pack's `streets.unpaved` and `streets.concrete`), by their
+ * OpenStreetMap ways.
+ */
+export type SurfaceStreets = { ways: string[]; source: string };
 
 const WAY = 'osm:way/';
 
@@ -7,7 +10,7 @@ const WAY = 'osm:way/';
  * The same for the page, which has little room: their numbers in order, each as how far it is past
  * the one before, in base 36. Ways that were mapped together are only a character or two apart.
  */
-export function runtimeUnpaved({ ways }: Pick<UnpavedStreets, 'ways'>): string {
+export function runtimeWays({ ways }: Pick<SurfaceStreets, 'ways'>): string {
   let last = 0;
   return ways
     .map((way) => Number(way.slice(WAY.length)))
@@ -20,8 +23,8 @@ export function runtimeUnpaved({ ways }: Pick<UnpavedStreets, 'ways'>): string {
     .join();
 }
 
-/** The feature ids that `runtimeUnpaved` wrote down. */
-export function unpavedWays(runtime: string): Set<string> {
+/** The feature ids that `runtimeWays` wrote down. */
+export function waysOf(runtime: string): Set<string> {
   let last = 0;
   return new Set(
     runtime.split(',').flatMap((past) => {
