@@ -151,7 +151,9 @@ export type WildSound =
   | 'shower'
   // Birds that squabble in the tree they sleep in, and that something sends up from it (wildlife/roosting.ts).
   | 'roost'
-  | 'startle';
+  | 'startle'
+  // Bees in a tree in full flower (wildlife/tree-talk.ts).
+  | 'bees';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

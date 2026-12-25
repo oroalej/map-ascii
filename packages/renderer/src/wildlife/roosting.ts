@@ -40,6 +40,14 @@ export const ROOSTING = {
   /** The ring they wheel in: how far past the rim, m, and how many times they go round. */
   ring: [2, 11],
   rounds: [0.5, 2.1],
+  /** The ring is no circle: how far it bulges on two sides, m, how fast those go round, radians a
+   * second, and by how much all of it opens and closes. */
+  bulges: { far: 2.6, turns: 0.45, opens: 0.09 },
+  /** How often a second one beats its wings, and for which share of the time it only glides, 0-1. */
+  beats: [5.2, 8.4],
+  glides: 0.28,
+  /** Where a character covers less than this, m, its wings are characters of their own. */
+  wings: 0.32,
   /** How soon one that turns in is down, s, and how fast it is by then. */
   lands: 2.6,
   slow: 0.35,
@@ -251,6 +259,13 @@ export class Roosting implements Troop {
       } else this.band(one, clock);
     }
     const { radius } = one.crown;
+    const { bulges } = ROOSTING;
+    const opens = 1 + bulges.opens * Math.sin(0.62 * clock);
+    const gone = one.way * bulges.turns * clock;
+    const [cos, sin] = [Math.cos(gone), Math.sin(gone)];
+    /** How far the ring bulges on that side, m. */
+    const bulgeAt = (x: number, y: number) =>
+      bulges.far * ((x * x - y * y) * cos + 2 * x * y * sin);
     let left = 0;
     for (const bird of one.birds) {
       const { x, y, since, phase, ring } = bird;
@@ -273,7 +288,7 @@ export class Roosting implements Troop {
       const wanders = 2.2 * Math.sin(clock * 1.3 + bird.dice);
       const pull =
         phase === 'wheels'
-          ? Math.max(-1.2, Math.min(1.2, (ring + wanders - far) / 5))
+          ? Math.max(-1.2, Math.min(1.2, (ring * opens + bulgeAt(out, down) + wanders - far) / 5))
           : phase === 'leaves'
             ? 1
             : -Math.sqrt(Math.max(0.05, 1 - along * along));
@@ -340,10 +355,23 @@ export class Roosting implements Troop {
         for (const { x, y, east, south, phase, dice } of birds) {
           // A wing that catches the last light in the west.
           const glints = sunAltitude > -1 && east < -0.8 && dice % 3 === 0;
-          const beats = Math.floor(clock * 7 + dice) & 1;
+          // Each beats its wings in its own time, and between two bouts of that glides for a moment.
+          const own = (dice % 97) / 97;
+          const glides = (clock * (0.5 + 0.4 * own) + own * 7) % 1 < ROOSTING.glides;
+          const beats =
+            !glides && (Math.floor(clock * between(ROOSTING.beats, own) + own * 9) & 1) > 0;
           const low = phase === 'drops' && Math.sqrt(x * x + y * y) < crown.radius * 0.8;
-          const glyph = dots ? (dice % 5 ? '.' : ':') : low ? "'" : beats ? markOf(east, -south, false) : markOf(east, -south, true); // prettier-ignore
-          pen.mark(glyph, x / pen.wide, y / pen.tall, glints ? BODY.glint : color);
+          const ink = glints ? BODY.glint : color;
+          const [column, row] = [x / pen.wide, y / pen.tall];
+          const wing = markOf(east, -south, true);
+          if (dots || low) pen.mark(low ? "'" : dice % 5 ? '.' : ':', column, row, ink);
+          else if (pen.wide > ROOSTING.wings)
+            pen.mark(beats ? markOf(east, -south, false) : wing, column, row, ink); // prettier-ignore
+          else {
+            if (!beats)
+              for (const side of [-1, 1]) pen.mark(wing, column - side * south, row + side * east, faded(ink, 1)); // prettier-ignore
+            pen.mark(markOf(east, -south, false), column, row, ink);
+          }
         }
       },
     };

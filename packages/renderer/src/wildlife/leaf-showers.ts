@@ -8,7 +8,7 @@ import { localMetricProjection, TREE_LOOKS } from '@atlas/shared';
 import { sample } from '../life/random';
 import { SPRAY } from '../life/vehicle-effects';
 import { BAMBOO, treeNow } from '../species';
-import { between, faded } from '../touch/ink';
+import { between, easeOut, faded } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { crownsIn, type Crown } from './crowns';
 import { Onlookers } from './onlookers';
@@ -26,8 +26,8 @@ export const SHOWERS = {
   /** From so many m to a character on nobody could tell the leaves apart. */
   far: 2.2,
   /** How many leaves one has at most, and a tree for each m of its crown's radius. */
-  leaves: 170,
-  each: 9,
+  leaves: 320,
+  each: 17,
   /** Which trees take part: how far from the first, m, how many, how wide they are at least, m. */
   round: 34,
   trees: 7,
@@ -42,8 +42,18 @@ export const SHOWERS = {
   goes: [20, 46],
   /** How it slows down as it sinks; how far it swings aside, m, and how often a second it does. */
   sinks: 1.55,
-  swings: [0.5, 2.4],
-  turns: [0.22, 0.55],
+  swings: [0.3, 1.5],
+  turns: [0.22, 0.7],
+  /** How soon the wind has a leaf that came off at its own pace, s. */
+  takes: 0.45,
+  /** The eddies that all of them ride in: how far those carry one, m, and how wide they are, m, and
+   * how long they last, s. */
+  eddies: { far: 2.3, wide: 13, lasts: 4.6 },
+  /** How often a second one turns over, and from which share of its way down on it looks small. */
+  tumbles: [2.2, 5.6],
+  small: [0.45, 0.8],
+  /** How many of those that lie there are blown on once more, 0-1, how far, m, and how long that takes, s. */
+  scuds: { share: 0.4, far: [0.8, 3.4], takes: 1.1 },
   /** How long it lies there, s, and is dim before it is gone. */
   lies: [3, 9],
   dims: 1.5,
@@ -55,7 +65,15 @@ export const SHOWERS = {
 } as const;
 /** Yellow first of all, then brown, orange and a few that are still green. */
 const COLORS = [0xffd84a, 0xffd84a, 0xf2b437, 0xe39a35, 0xd8662c, 0xc9e058];
-const TUMBLES = ["'~,*", '`-.~', "*'`,", '~+-,'] as const;
+/**
+ * What one looks like as it turns over: its face, its edge, its other face and its edge again. From
+ * straight above the high ones are the nearest: they look big, and smaller as they sink.
+ */
+const TUMBLES = [
+  ['&~%-', '%/&~', '@-&\\', '%~@/'],
+  ['*~o-', '%~*\\', 'o-*/', '*-%~'],
+  ["*~'-", "+'~,", "~*,'", "'-+`"],
+] as const;
 const LIES = [',', '.', "'", '`', '~'] as const;
 const TAGS = { wait: 621, tree: 622, leaf: 623 } as const;
 
@@ -73,6 +91,10 @@ type Leaf = {
   phase: number;
   color: number;
   look: number;
+  /** How often a second it turns over; and how far it is blown on as it lies there, m, and when, s. */
+  tumbles: number;
+  scuds: number;
+  again: number;
 };
 type Shower = { at: LngLat; born: number; ends: number; id: number; leaves: Leaf[]; asked?: true };
 
@@ -83,14 +105,28 @@ const NOTHING: Wild = {};
 /** Where a leaf is so many s after the shower began, m east and south of its first tree. */
 export function leafAt(leaf: Leaf, t: number): [number, number] {
   const age = Math.min(t, leaf.down) - leaf.off;
-  const share = age / (leaf.down - leaf.off);
-  const gone = 1 - (1 - share) ** SHOWERS.sinks;
+  const gone = 1 - (1 - caught(age) / caught(leaf.down - leaf.off)) ** SHOWERS.sinks;
   const [east, south] = leaf.way;
   const far = Math.hypot(east, south) || 1;
-  // It leaves its twig where that is, and only then begins to swing.
-  const aside = (leaf.swing * Math.min(1, age) * Math.sin(leaf.phase + leaf.turn * age)) / far;
-  return [leaf.from[0] + east * gone - south * aside, leaf.from[1] + south * gone + east * aside];
+  // It leaves its twig where that is, and only then begins to swing; near the ground the air is calmer.
+  const loose = Math.min(1, age / 1.4) * Math.min(1, 0.25 + (leaf.down - leaf.off - age) / 2);
+  const scud = SHOWERS.scuds;
+  const on = leaf.scuds * easeOut((t - leaf.again) / scud.takes);
+  const aside = (leaf.swing * loose * Math.sin(leaf.phase + leaf.turn * age)) / far;
+  const x = leaf.from[0] + east * (gone + on / far) - south * aside,
+    y = leaf.from[1] + south * (gone + on / far) + east * aside;
+  // Those that are near each other are carried round by the same eddy.
+  const { eddies } = SHOWERS;
+  const [k, w] = [(2 * Math.PI) / eddies.wide, (2 * Math.PI) / eddies.lasts];
+  const when = w * (leaf.off + age);
+  const carried = eddies.far * loose;
+  return [
+    x + carried * Math.sin(k * leaf.from[1] + 0.6 * k * leaf.from[0] + when),
+    y + carried * Math.cos(k * leaf.from[0] - 0.4 * k * leaf.from[1] + 0.8 * when),
+  ];
 }
+/** For how long the wind has had a leaf that is off for so long, s: it takes a moment to catch it. */
+const caught = (age: number) => age - SHOWERS.takes * (1 - Math.exp(-age / SHOWERS.takes));
 
 export class LeafShowers implements Troop {
   readonly today = true;
@@ -196,12 +232,14 @@ export class LeafShowers implements Troop {
         const [round, far] = [2 * Math.PI * dice(0), crown.radius * Math.sqrt(dice(1))];
         const off = reached + SHOWERS.pours[1] * dice(2) ** 1.7 + SHOWERS.pours[0] * dice(3);
         const down = off + between(SHOWERS.falls, dice(4));
+        const ends = down + between(SHOWERS.lies, dice(7));
+        const { scuds } = SHOWERS;
         const goes = between(SHOWERS.goes, dice(5)) * Math.min(1.5, strength);
         // They spread out as they go.
         const veer = 0.5 * (dice(6) - 0.5);
         const [cos, sin] = [Math.cos(veer) * goes, Math.sin(veer) * goes];
         leaves.push({
-          ...{ off, down, ends: down + between(SHOWERS.lies, dice(7)) },
+          ...{ off, down, ends },
           from: [east + Math.cos(round) * far, south + Math.sin(round) * far],
           way: [dir[0] * cos - dir[1] * sin, dir[1] * cos + dir[0] * sin],
           swing: between(SHOWERS.swings, dice(8)),
@@ -212,6 +250,9 @@ export class LeafShowers implements Troop {
               ? turning
               : COLORS[Math.floor(dice(12) * COLORS.length)]!,
           look: Math.floor(dice(13) * 1000),
+          tumbles: between(SHOWERS.tumbles, dice(14)),
+          scuds: dice(15) < scuds.share ? between(scuds.far, dice(16)) : 0,
+          again: between([down, Math.max(down, ends - scuds.takes)], dice(17)),
         });
       }
     });
@@ -228,11 +269,15 @@ function touchesOf({ at, id, leaves }: Shower, t: number): LiveTouch[] {
       if (t < leaf.off || t >= leaf.ends || t >= leaf.down !== lie) continue;
       const [east, south] = leafAt(leaf, t);
       const left = leaf.ends - t;
-      const tumble = TUMBLES[leaf.look % TUMBLES.length]!;
+      const sunk = (t - leaf.off) / (leaf.down - leaf.off) + (leaf.look % 7) / 40;
+      const big = pen.wide > 1 ? 1 : 0;
+      const size = Math.max(big, sunk < SHOWERS.small[0] ? 0 : sunk < SHOWERS.small[1] ? 1 : 2);
+      const turn = Math.floor((t - leaf.off) * leaf.tumbles + leaf.look) & 3;
       const glyph = lie
         ? LIES[leaf.look % LIES.length]!
-        : tumble[Math.floor((t - leaf.off) * 4 + leaf.look) % tumble.length]!;
-      const dim = !lie ? 0 : left < SHOWERS.dims ? 2 : 1;
+        : TUMBLES[size]![leaf.look % TUMBLES[size]!.length]![turn]!;
+      // Its face shines, and its edge does not.
+      const dim = lie ? (left < SHOWERS.dims ? 2 : 1) : turn & 1;
       pen.mark(glyph, east / pen.wide, south / pen.tall, faded(leaf.color, dim));
     }
   };

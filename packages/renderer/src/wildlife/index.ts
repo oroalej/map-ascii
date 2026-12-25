@@ -16,6 +16,7 @@ import { DustTrails } from './dust-trails';
 import { Egrets } from './egrets';
 import { Fishers } from './fishers';
 import { KapokFluff } from './fluff';
+import { TreeTalk } from './tree-talk';
 import { Frogs } from './frogs';
 import { HoleSounds } from './hole-sounds';
 import { HumpSounds } from './hump-sounds';
@@ -79,6 +80,7 @@ export class Wildlife {
       new DustTrails(),
       new LeafShowers(),
       new KapokFluff(),
+      new TreeTalk(),
       this.roosting,
     ];
   }

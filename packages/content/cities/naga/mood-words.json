@@ -9182,6 +9182,145 @@
           "fil": "Huwag kang tumingala!"
         }
       ]
+    },
+    {
+      "moods": ["blossom"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kagayon kan burak!",
+          "en": "Such lovely flowers!",
+          "fil": "Ang ganda ng bulaklak!"
+        },
+        {
+          "bcl": "Hilinga, may burak na!",
+          "en": "Look, it's in flower!",
+          "fil": "Tingnan mo, may bulaklak na!"
+        },
+        {
+          "bcl": "Kadakul na burak!",
+          "en": "So many flowers!",
+          "fil": "Ang daming bulaklak!"
+        },
+        {
+          "bcl": "Garo bulawan an kahoy!",
+          "en": "The tree looks like gold!",
+          "fil": "Parang ginto ang puno!"
+        },
+        {
+          "bcl": "Ritratohan ta!",
+          "en": "Let's take a picture!",
+          "fil": "Kunan natin ng litrato!"
+        }
+      ]
+    },
+    {
+      "moods": ["blossom", "love"],
+      "subjects": ["person"],
+      "to": ["blossom"],
+      "lines": [
+        {
+          "bcl": "Iyo, kagayon!",
+          "en": "Yes, lovely!",
+          "fil": "Oo, ang ganda!"
+        },
+        {
+          "bcl": "Kadakul nganing burak!",
+          "en": "So many flowers indeed!",
+          "fil": "Ang dami ngang bulaklak!"
+        }
+      ]
+    },
+    {
+      "moods": ["strawy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Garo bulawan an kawayan!",
+          "en": "The bamboo looks like gold!",
+          "fil": "Parang ginto ang kawayan!"
+        },
+        {
+          "bcl": "Mainit na, mayo pang uran.",
+          "en": "It's hot, and still no rain.",
+          "fil": "Mainit na, wala pang ulan."
+        },
+        {
+          "bcl": "Kadakul na dahon sa salog!",
+          "en": "So many leaves in the river!",
+          "fil": "Ang daming dahon sa ilog!"
+        },
+        {
+          "bcl": "Halaton ta an uran.",
+          "en": "Let's wait for the rain.",
+          "fil": "Hintayin natin ang ulan."
+        }
+      ]
+    },
+    {
+      "moods": ["strawy", "hot"],
+      "subjects": ["person"],
+      "to": ["strawy"],
+      "lines": [
+        {
+          "bcl": "Iyo, kainit!",
+          "en": "Yes, it's so hot!",
+          "fil": "Oo, ang init!"
+        },
+        {
+          "bcl": "Kun mag-uran, berde na giraray.",
+          "en": "When it rains, it's green again.",
+          "fil": "Pag umulan, berde na ulit."
+        }
+      ]
+    },
+    {
+      "moods": ["shady"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakula kan kahoy!",
+          "en": "Such a big tree!",
+          "fil": "Ang laki ng puno!"
+        },
+        {
+          "bcl": "Digdi sa lindong, presko!",
+          "en": "Cool here in the shade!",
+          "fil": "Dito sa lilim, presko!"
+        },
+        {
+          "bcl": "Digdi nguna kita sa lindong.",
+          "en": "Let's stay in the shade a bit.",
+          "fil": "Dito muna tayo sa lilim."
+        },
+        {
+          "bcl": "Hay salamat, lindong!",
+          "en": "Ah, shade at last!",
+          "fil": "Hay salamat, lilim!"
+        },
+        {
+          "bcl": "Mas gurang pa ini ki Lolo!",
+          "en": "It's even older than Grandpa!",
+          "fil": "Mas matanda pa ito kay Lolo!"
+        }
+      ]
+    },
+    {
+      "moods": ["shady", "relaxed"],
+      "subjects": ["person"],
+      "to": ["shady"],
+      "lines": [
+        {
+          "bcl": "Iyo, presko digdi.",
+          "en": "Yes, it's cool here.",
+          "fil": "Oo, presko rito."
+        },
+        {
+          "bcl": "Sa lindong sana ako.",
+          "en": "I'll be in the shade.",
+          "fil": "Sa lilim lang ako."
+        }
+      ]
     }
   ]
 }

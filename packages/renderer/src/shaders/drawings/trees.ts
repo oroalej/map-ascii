@@ -675,6 +675,8 @@ void main() {
   if (turned) tone = min(tone + 1, 2);
   float flower = float(speck >> 10u & 255u) / 255.0;
   bool gone = foliage && v_year.x < 0.99 && stays < bareTo(v_year.x);
+  // On an old giant's bare boughs they hang in bunches, each a few characters with a ragged edge.
+  if (giant && gone) flower = float(speck >> 10u & 3u) > 0.0 ? float(spray >> 8u & 255u) / 255.0 : 1.0;
   float fresh = foliage && !gone && min(v_sprout.x, v_sprout.y) < 0.99 ? freshness(stays, float(fate >> 8u & 255u) / 255.0) : 0.0;
   // New leaves let the light through: no deep shade between them.
   // Of an old giant's bare boughs none is hidden, and what hangs on them hangs far out.
@@ -689,8 +691,9 @@ void main() {
     if (leaves) glyph = glyphOf(bottom(${BLOSSOM * 12} + tone * 4 + int(speck >> 8u & 3u), 0));
     bloom = 1.0;
   } else if (gone && shine.r <= 0.0) {
-    if (bough < 0) discard;
-    glyph = bough;
+    // Between the boughs of a giant a net of twigs keeps the ground dark, so that its limbs stand out.
+    if (bough < 0 && !(giant && (fate >> 3u & 7u) < 5u)) discard;
+    glyph = bough < 0 ? ' ' : bough;
     wood = 1.0;
     tone = 1;
     turned = false;
@@ -707,7 +710,7 @@ void main() {
   color = mix(color, v_turned * (0.6 + 0.2 * float(tone)), straw);
   color = mix(color, dyeOf(v_sprout.z) * (0.7 + 0.15 * float(tone)), fresh);
   color = mix(color, v_bloom * (0.6 + 0.2 * float(tone)), bloom);
-  color = mix(color, dot(v_mid, vec3(1.0)) * (gone ? vec3(0.37, 0.32, 0.28) * (giant ? 1.7 : 1.0) : vec3(0.42, 0.31, 0.22)) * (0.6 + 0.4 * float(tone)), wood);
+  color = mix(color, dot(v_mid, vec3(1.0)) * (gone ? vec3(0.37, 0.32, 0.28) * (giant ? 2.1 : 1.0) : vec3(0.42, 0.31, 0.22)) * (0.6 + 0.4 * float(tone)), wood);
   // Less of the dust shows on what has a color of its own, or has just been turned over.
   if (v_dust.a > 0.0) color = dusted(color, way == ${Way.row} ? at : (v_trunk + vec2(own) + 0.5) * u_box - u_offset, way == ${Way.row} ? vec2(0.5) : vec2(own) * u_box / v_tree.x, v_form.w, tone, grain, bloom > 0.0 ? 0.35 : wood > 0.0 ? 0.6 : turned ? 0.4 : 1.0);
   color *= lamplit(inCells, cell);

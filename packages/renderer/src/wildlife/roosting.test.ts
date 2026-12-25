@@ -72,3 +72,12 @@ it('is of old giants only, and of cities where it is so', () => {
   none(viewOf(old, 0.2, { ...dusk, rain: 0.8 }));
   none(viewOf(old, 0.2, { ...dusk, wide: 2.5 }));
 });
+
+it('lets each beat its wings in its own time', () => {
+  const { frames } = played(new Roosting(), viewOf(old, 0.2, dusk), 6);
+  // How many wings are spread changes little from frame to frame, as they don't beat in step.
+  const spread = frames.slice(60).map(({ marks }) => marks.filter(({ glyph }) => '-|/\\'.includes(glyph)).length); // prettier-ignore
+  const mean = spread.reduce((sum, one) => sum + one, 0) / spread.length;
+  expect(mean).toBeGreaterThan(10);
+  expect(Math.min(...spread)).toBeGreaterThan(0.5 * mean);
+});

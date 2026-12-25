@@ -306,6 +306,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   squelch: 0.14,
   seedling: 0.08,
   sickle: 0.14,
+  bees: 0.05,
   quacks: 0.24,
   sweep: 0.15,
   applause: 0.2,
