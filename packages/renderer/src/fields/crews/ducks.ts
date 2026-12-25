@@ -14,6 +14,7 @@ import { mod, smooth } from '../../math';
 import { between } from '../../touch/ink';
 import type { LiveTouch, Pen } from '../../touch/touches';
 import type { LngLat, WildCue } from '../../wildlife/scene';
+import { DUCK_COLORS } from '../duck-colors';
 import type { Farm } from '../farms';
 import { DUCKS } from '../figures/ducks';
 import { ofFarm, type Plot, type Spot } from '../land';
@@ -150,16 +151,6 @@ const LABELS = {
   duck: 'Duck of a herded flock (simulated)',
   feeds: 'Duck feeding in the stubble (simulated)',
   herder: 'Duck herder (simulated)',
-} as const;
-/** The body, the head and the bill: brown ones, drakes and white ones. */
-const COLORS = {
-  brown: [
-    [0xb9814c, 0x9a6a40, 0xffa53c],
-    [0xa8764a, 0x8f6440, 0xf59a3a],
-    [0xc99a66, 0xa87850, 0xffa53c],
-  ],
-  drake: [0x9c8a74, 0x37b070, 0xffc84a],
-  white: [0xf4f1e6, 0xfffdf4, 0xffa53c],
 } as const;
 
 const TAU = 2 * Math.PI;
@@ -523,10 +514,10 @@ function ducksOf(seed: number): Duck[] {
       foot: own(172),
       colors:
         look < FLOCK.white
-          ? COLORS.white
+          ? DUCK_COLORS.white
           : look < FLOCK.white + FLOCK.drakes
-            ? COLORS.drake
-            : COLORS.brown[Math.floor(own(163) * COLORS.brown.length)]!,
+            ? DUCK_COLORS.drake
+            : DUCK_COLORS.brown[Math.floor(own(163) * DUCK_COLORS.brown.length)]!,
     };
   });
 }
