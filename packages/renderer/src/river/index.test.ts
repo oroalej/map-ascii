@@ -73,7 +73,7 @@ it('is heard behind the posts of a bridge, the louder the faster it runs, and no
     // As the first frame does that draws it.
     river['ways'].lay(river['shore']);
     river.flow({ clock: 0, moment: undefined, rush, year: undefined });
-    return river.eddies;
+    return river.places;
   };
   const calm = heard(0);
   expect(calm).toHaveLength(3);

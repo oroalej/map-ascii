@@ -150,6 +150,41 @@ export class Reach {
     return best;
   }
 
+  /**
+   * Which way the water of a flood goes there, wherever the rain has stopped by then: that of the
+   * nearest street that has a way down, `beside` it or on it, and how steeply it falls, per mille.
+   */
+  down(
+    lng: number,
+    lat: number,
+    beside = 0,
+  ): Pick<StreamHere, 'way' | 'slope' | 'aside'> | undefined {
+    const { to, stretches: s } = this.laid;
+    const [x, y] = to([lng, lat]);
+    let best: Pick<StreamHere, 'way' | 'slope' | 'aside'> | undefined;
+    let least = Infinity;
+    for (let i = 0; i < s.length; i += STRIDE) {
+      const half = s[i + 7]!,
+        reach = half + beside;
+      const ax = s[i]! - x,
+        ay = s[i + 1]! - y,
+        bx = s[i + 2]! - x,
+        by = s[i + 3]! - y;
+      if (!half || (ax > reach && bx > reach) || (ax < -reach && bx < -reach)) continue;
+      if ((ay > reach && by > reach) || (ay < -reach && by < -reach)) continue;
+      const [dx, dy] = [bx - ax, by - ay];
+      const span = Math.hypot(dx, dy) || 1;
+      const t = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / span ** 2));
+      const [east, north] = [ax + dx * t, ay + dy * t];
+      const off = Math.hypot(east, north) - half;
+      if (off > beside || off >= least) continue;
+      least = off;
+      const way = [dx / span, -dy / span] as const;
+      best = { way, slope: s[i + 6]!, aside: way[1] * east + way[0] * north };
+    }
+    return best;
+  }
+
   /** How the water in the streets sounds from a place: the loudest of it, never all of it together. */
   heard(lng: number, lat: number): RunoffHeard | undefined {
     const { stretches } = this.laid;

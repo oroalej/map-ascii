@@ -13,6 +13,7 @@ import type { Art, Drawn, Figure } from '../../drawings/stamps';
 import { drawSeedOf, sample } from '../../life/exhaust';
 import { walkFlap } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
+import { apart, clamp, mod } from '../../math';
 import { easeOut, faded } from '../../touch/ink';
 import type { LiveTouch, Paints, Pen } from '../../touch/touches';
 import type { LngLat, WildCue } from '../../wildlife/scene';
@@ -160,12 +161,9 @@ const CUES = { chance: 0.2, hush: 0.9, gap: 1.5 } as const;
 /** What the dice are for. */
 const Dice = { gang: 401, shirt: 402, along: 404, across: 405, lies: 406, phase: 407, breather: 408, uneven: 409, cue: 410, bit: 411, seat: 412 } as const; // prettier-ignore
 
-const clamp = (at: number, least = 0, most = 1) => Math.min(most, Math.max(least, at));
 const smooth = (at: number) => clamp(at) ** 2 * (3 - 2 * clamp(at));
-const mod = (at: number, by: number) => ((at % by) + by) % by;
 const less = ([a, b]: Spot, [c, d]: Spot): Spot => [a - c, b - d];
 const plus = ([a, b]: Spot, [c, d]: Spot, times = 1): Spot => [a + c * times, b + d * times];
-const apart = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const unit = ([x, y]: Spot): Spot => {
   const far = Math.hypot(x, y) || 1;
   return [x / far, y / far];

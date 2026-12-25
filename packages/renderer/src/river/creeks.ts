@@ -1,0 +1,258 @@
+/**
+ * Creeks in flood (SPEC.md §4 "Storms"): the map has them as lines only, and that is all there is to see
+ * of one, until it pours. Then what runs off the streets and the hills makes a torrent of it within half a
+ * minute, brown and full of foam, that spills over its banks, and over the paths and the footbridges
+ * that cross it; streets go over it on their culverts. A few minutes after the rain it is a line again.
+ *
+ * How high they stand is the city's rain (life/flood.ts `swellOf`), and up from the city that on the
+ * mountain, as its mud comes by (silt/). Here are their ways, and what of them is on screen;
+ * `creekFragment` draws it.
+ */
+import type { DrawingFrame } from '../drawings/frame';
+import { Marked } from '../drawings/frame';
+import { placeUniforms } from '../drawings/streets';
+import type { CellTargets, GL } from '../gpu';
+import type { Programs } from '../gpu-context';
+import { CREEK_STRIDE, type LifeGeometry } from '../life/geometry';
+import type { LngLatBounds } from '../life/procession';
+import type { LifeTile } from '../life/simulate';
+import { ramp } from '../life/sky';
+import { optionalProgram } from '../optional-programs';
+import { tileToLngLat } from '../raster/tile-space';
+import { inside } from '../wildlife/plane';
+import type { LngLat } from '../wildlife/scene';
+import { creekFragment, creekVertex } from './creek-shader';
+import { slotOf, Strips } from './strips';
+import { joined, ownOf, seedOf, stepsAlong, type Step, type Way } from './ways';
+
+export const CREEKS = {
+  /** How far it is from one point of a creek's way to the next, m. */
+  step: 6,
+  /** How far one in flood reaches to either side of its line, m, and in how many m it is wider and narrower. */
+  half: [3, 5.4],
+  uneven: 26,
+  /** How fast its water goes, m/s. */
+  pace: 2.7,
+  /** How much mud from the mountain comes by where one begins to rise from that, and stands at its highest. */
+  mud: [0.12, 0.55],
+  /** How long it takes at least to rise and to drop, s, and how often it is asked how high it should stand. */
+  rises: 14,
+  falls: 50,
+  asks: 0.5,
+  /** From how much of it on people mind it, and how far from its water they still do, m. */
+  minds: 0.35,
+  near: 9,
+} as const;
+
+type Creek = Way & {
+  /** What it spans. */
+  box: LngLatBounds;
+  /** How high it stands, 0-1. */
+  risen: number;
+  /** How much of the mountain's mud is in its middle, once that was asked for. */
+  mud?: () => number;
+};
+/** How muddy a place is just now, 0-1: where that is on the rivers is looked up only once. */
+export type MudAt = (place: LngLat) => () => number;
+/** Where a creek is close to somebody: its water, and how far off that is, m. */
+export type CreekSide = { at: LngLat; away: number };
+
+function boxOf(steps: readonly Step[]): LngLatBounds {
+  const [lngs, lats] = [steps.map(({ at }) => at[0]), steps.map(({ at }) => at[1])];
+  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+}
+const meet = (a: LngLatBounds, b: LngLatBounds, by: number) =>
+  a[0] < b[2] + by && b[0] < a[2] + by && a[1] < b[3] + by && b[1] < a[3] + by;
+/** More than any creek reaches from its line, in degrees. */
+const MARGIN = 0.0004;
+
+/** A bank's distance, the same whichever tile asks: up and down between the two of `half`, m. */
+function bankAt([lng, lat]: LngLat, side: number): number {
+  const [least, most] = CREEKS.half;
+  const round = (2 * Math.PI * 111_320) / CREEKS.uneven;
+  const wave = Math.sin(lng * round + side) * Math.cos(1.3 * lat * round - side);
+  return least + (most - least) * (0.5 + 0.5 * wave);
+}
+
+/** Every creek of a tile, down its line, in the tile's own square. */
+export function creeksOf(tile: LifeTile): Creek[] {
+  const { creeks } = tile.life;
+  if (!creeks) return [];
+  const all: Creek[] = [];
+  let line: LngLat[] = [];
+  const add = () => {
+    if (line.length < 2) return;
+    const steps = stepsAlong(line, CREEKS.step, (at) => ({ left: bankAt(at, 0), right: bankAt(at, 2), share: 0 })); // prettier-ignore
+    for (const own of ownOf(tile, steps))
+      if (own.length > 1)
+        all.push({ seed: seedOf(own[0]!.at), start: 0, steps: own, box: boxOf(own), risen: 0 });
+  };
+  for (let i = 0; i < creeks.length; i += CREEK_STRIDE) {
+    if (creeks[i + 2]) {
+      add();
+      line = [];
+    }
+    line.push(tileToLngLat(tile.tile, { x: creeks[i]!, y: creeks[i + 1]! }));
+  }
+  add();
+  return all;
+}
+
+const strips = new Strips();
+
+export class Creeks {
+  private tiles: readonly LifeTile[] = [];
+  private known = new Map<LifeGeometry, Creek[]>();
+  private went = 0;
+  private asked = -Infinity;
+  /** Whether tiles have come since. */
+  private anew = true;
+  /** Whether any in the tiles there are stands higher than it always does. */
+  private up = false;
+  get high() {
+    return this.up;
+  }
+
+  update(tiles: readonly LifeTile[]) {
+    this.tiles = tiles;
+    const old = this.known;
+    this.known = new Map();
+    for (const { life } of tiles) {
+      const had = old.get(life);
+      if (had) this.known.set(life, had);
+    }
+    this.anew = true;
+  }
+
+  /**
+   * On to this frame, `dt` s later: `swell` is the city's rain in them, 0-1, and `mud` how much of the
+   * mountain's is at a place. At first they stand as high as they should, and else they take their time.
+   */
+  step(clock: number, dt: number, swell: number, mud?: MudAt) {
+    if (!swell && !mud && !this.up) return;
+    this.went += CREEKS.pace * dt;
+    if (!this.anew && Math.abs(clock - this.asked) < CREEKS.asks) return;
+    const passed = Math.max(0, clock - this.asked);
+    this.asked = clock;
+    this.anew = false;
+    this.up = false;
+    for (const tile of this.tiles) {
+      let creeks = this.known.get(tile.life);
+      const fresh = !creeks;
+      if (!creeks) {
+        creeks = creeksOf(tile);
+        const others = [...this.known.values()].flat();
+        for (const creek of creeks) {
+          joined(creek, [], others);
+          others.push(creek);
+        }
+        this.known.set(tile.life, creeks);
+      }
+      for (const creek of creeks) {
+        const { steps } = creek;
+        if (mud) creek.mud ??= mud(steps[steps.length >> 1]!.at);
+        const to = Math.max(swell, mud ? ramp(creek.mud!(), ...CREEKS.mud) : 0);
+        const most = passed / (to > creek.risen ? CREEKS.rises : CREEKS.falls);
+        creek.risen = fresh ? to : creek.risen + Math.max(-most, Math.min(most, to - creek.risen));
+        this.up ||= creek.risen > 0;
+      }
+    }
+  }
+  /** A still map has none. */
+  clear() {
+    this.known.clear();
+    this.up = false;
+    this.anew = true;
+    this.asked = -Infinity;
+  }
+
+  /** The nearest water of a creek in flood within so many m of a place, if there is any. */
+  beside(place: LngLat, within: number = CREEKS.near): CreekSide | undefined {
+    if (!this.up) return undefined;
+    const perLat = 111_320,
+      perLng = perLat * Math.cos((place[1] * Math.PI) / 180);
+    let best: CreekSide | undefined;
+    for (const creeks of this.known.values())
+      for (const { risen, box, steps } of creeks) {
+        if (risen < CREEKS.minds || !meet(box, [...place, ...place], MARGIN)) continue;
+        for (const { at, left, right } of steps) {
+          const [x, y] = [(at[0] - place[0]) * perLng, (at[1] - place[1]) * perLat];
+          const reach = (0.5 * (left + right) + 0.5 * CREEKS.step) * risen;
+          if (Math.abs(x) > within + reach || Math.abs(y) > within + reach) continue;
+          const away = Math.max(0, Math.hypot(x, y) - reach);
+          if (away <= (best?.away ?? within)) best = { at, away };
+        }
+      }
+    return best;
+  }
+  /** Those in view, a place every so many m, for sound: how high the creek stands there. */
+  places(bounds: LngLatBounds, apart = 36): { at: LngLat; risen: number }[] {
+    const found: { at: LngLat; risen: number }[] = [];
+    if (!this.up) return found;
+    const every = Math.round(apart / CREEKS.step);
+    for (const creeks of this.known.values())
+      for (const { risen, box, steps } of creeks)
+        if (risen > 0.1 && meet(box, bounds, MARGIN))
+          for (let i = every >> 1; i < steps.length; i += every)
+            if (inside(bounds, steps[i]!.at, 40)) found.push({ at: steps[i]!.at, risen });
+    return found;
+  }
+
+  /** Lays those out that are on screen: whether there are any. */
+  private lay(frame: DrawingFrame, bounds: LngLatBounds): boolean {
+    const [wide, tall] = frame.box.map((px) => px * frame.metersPerPx) as [number, number];
+    strips.clear();
+    for (const creeks of this.known.values())
+      for (const { risen, box, seed, start, steps } of creeks) {
+        if (!risen || !meet(box, bounds, MARGIN)) continue;
+        for (const { at, east, south, along, left, right } of steps) {
+          if (!inside(bounds, at, 30)) {
+            strips.end();
+            continue;
+          }
+          const [x, y] = slotOf(frame, at[0], at[1]);
+          strips.room(2);
+          for (let side = 0; side < 2; side++) {
+            const half = (side ? right : left) * risen;
+            // Its edge runs in and out, and it is never thinner than a character.
+            const off = (side ? 1 : -1) * (1.25 * half + Math.max(wide, tall));
+            strips.point(x - (south * off) / wide, y + (east * off) / tall, start + along, off, left * risen, right * risen, east, south, risen, seed); // prettier-ignore
+          }
+        }
+        strips.end();
+      }
+    return strips.all.length > 0;
+  }
+
+  /** `near`, 0-1: how far the water is drawn at all at this zoom (river/draw.ts `waterLit`). */
+  draw(
+    gl: GL,
+    programs: Programs,
+    targets: CellTargets,
+    frame: DrawingFrame,
+    bounds: LngLatBounds,
+    near: number,
+  ) {
+    if (!this.up || !near || !programs.roads || !this.lay(frame, bounds)) return;
+    const info = optionalProgram(gl, programs, 'creeks', creekVertex, creekFragment);
+    if (!info) return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame.framebuffer);
+    gl.viewport(0, 0, ...frame.slots);
+    gl.disable(gl.BLEND);
+    // Not over the crowns that hang over it, nor over a building that leans.
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+    gl.stencilFunc(gl.EQUAL, 0, Marked.trees | Marked.leans);
+    strips.draw(gl, programs, info, {
+      ...placeUniforms(programs.roads, targets, frame),
+      u_slots: frame.slots,
+      // Only ever doubled, or the lanes would slide as the zoom changes.
+      u_lane: 1.4 * 2 ** Math.round(Math.log2(frame.box[1] * frame.metersPerPx)),
+      u_unit: 2 ** Math.ceil(Math.log2(Math.max(frame.box[0] * frame.metersPerPx, 0.25))),
+      u_went: this.went,
+      u_near: near,
+    });
+    gl.disable(gl.STENCIL_TEST);
+    gl.bindVertexArray(null);
+  }
+}

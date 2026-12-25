@@ -126,3 +126,18 @@ it('leaves alone who is further off, who just looked, and everybody for a while'
   const dog = { owner: {}, agent: { ...near.agent, kind: 'dog' } };
   expect(bystanders.near(at, [driver, dog], 100)).toEqual([]);
 });
+
+it('backs away from water in flood, and turns round on the way to it', () => {
+  const { people, run } = bank(0, 40);
+  const [near, away] = people;
+  run(0.5, 40);
+  const shown = run(0.3, 40, heardAt('torrent', 8, 12));
+  // There is no catalog here to say it with.
+  expect(shown(near!)).toMatchObject({ emoji: { mood: 'scared' } });
+  expect(shown(away!)).not.toHaveProperty('emoji');
+  expect(near!.dir).toBe(-1);
+  const from = near!.x;
+  run(2, 40);
+  expect((near!.x - from) / pm / 2).toBeLessThan(-1.4);
+  expect(away!.dir).toBe(1);
+});

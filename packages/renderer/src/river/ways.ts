@@ -60,9 +60,9 @@ export type Post = {
 };
 type Share = (at: LngLat) => number;
 
-type Meters = readonly [east: number, south: number];
+export type Meters = readonly [east: number, south: number];
 /** A line without its corners: each is cut off, twice. */
-function smooth(line: readonly Meters[]): readonly Meters[] {
+export function smooth(line: readonly Meters[]): readonly Meters[] {
   let points = line;
   for (let turn = 0; turn < 2 && points.length > 2; turn++) {
     const cut: Meters[] = [points[0]!];
@@ -78,7 +78,7 @@ function smooth(line: readonly Meters[]): readonly Meters[] {
   return points;
 }
 /** Points along it, about so far from one to the next, and both of its ends. */
-function evenly(line: readonly Meters[], step: number): Meters[] {
+export function evenly(line: readonly Meters[], step: number): Meters[] {
   const long = line.reduce(
     (sum, [x, y], i) => sum + (i ? Math.hypot(x - line[i - 1]![0], y - line[i - 1]![1]) : 0),
     0,
@@ -103,6 +103,33 @@ function evenly(line: readonly Meters[], step: number): Meters[] {
   return out;
 }
 
+/** A line of the map, in even steps down it, without its corners; `banks` says how far each is from there. */
+export function stepsAlong(
+  mapped: readonly LngLat[],
+  step: number,
+  banks: (at: LngLat, way: Meters) => Pick<Step, 'left' | 'right' | 'share'>,
+): Step[] {
+  const metric = localMetricProjection([...mapped[0]!]);
+  const points = evenly(
+    smooth(
+      mapped.map((at): Meters => {
+        const [x, y] = metric.to([...at]);
+        return [x, -y];
+      }),
+    ),
+    step,
+  );
+  let along = 0;
+  return points.map(([x, y], i): Step => {
+    const [a, b] = [points[Math.max(0, i - 1)]!, points[Math.min(points.length - 1, i + 1)]!];
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [east, south] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+    if (i) along += Math.hypot(x - points[i - 1]![0], y - points[i - 1]![1]);
+    const at = metric.from([x, -y]);
+    return { at, east, south, along, ...banks(at, [east, south]) };
+  });
+}
+
 const pointsOf = ({ tile, life: { coords, starts } }: LifeTile, line: number): LngLat[] =>
   Array.from({ length: starts[line + 1]! - starts[line]! }, (_, i) => {
     const at = 2 * (starts[line]! + i);
@@ -110,7 +137,7 @@ const pointsOf = ({ tile, life: { coords, starts } }: LifeTile, line: number): L
   });
 
 /** Those that lie in the tile's own square, which its lines go beyond: cut off right at its edge. */
-function ownOf({ tile }: LifeTile, steps: readonly Step[]): Step[][] {
+export function ownOf({ tile }: LifeTile, steps: readonly Step[]): Step[][] {
   const pieces: Step[][] = [];
   const outside = ({ at }: Step): number => {
     const { x, y } = lngLatToTile(tile, ...at);
@@ -143,7 +170,7 @@ function ownOf({ tile }: LifeTile, steps: readonly Step[]): Step[][] {
   return pieces;
 }
 /** The same number for a river's piece whichever tiles have come. */
-const seedOf = ([lng, lat]: LngLat) => 1 + (Math.abs(Math.round(lng * 1e5) * 31 + Math.round(lat * 1e5)) % 997); // prettier-ignore
+export const seedOf = ([lng, lat]: LngLat) => 1 + (Math.abs(Math.round(lng * 1e5) * 31 + Math.round(lat * 1e5)) % 997); // prettier-ignore
 
 /** Every river of a tile that is wide enough, down its line; the banks are where `shore` has them. */
 export function waysOf(tile: LifeTile, shore: Shore, share: Share): Way[] {
@@ -153,26 +180,10 @@ export function waysOf(tile: LifeTile, shore: Shore, share: Share): Way[] {
     if (kind !== LifeLine.river) return;
     const mapped = pointsOf(tile, line);
     if (mapped.length < 2) return;
-    const metric = localMetricProjection([...mapped[0]!]);
-    const points = evenly(
-      smooth(
-        mapped.map((at): Meters => {
-          const [x, y] = metric.to([...at]);
-          return [x, -y];
-        }),
-      ),
-      WAYS.step,
-    );
-    let along = 0;
-    const steps = points.map(([x, y], i): Step => {
-      const [a, b] = [points[Math.max(0, i - 1)]!, points[Math.min(points.length - 1, i + 1)]!];
-      const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      const [east, south] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
-      if (i) along += Math.hypot(x - points[i - 1]![0], y - points[i - 1]![1]);
-      const at = metric.from([x, -y]);
+    const steps = stepsAlong(mapped, WAYS.step, (at, [east, south]) => {
       // To its right, in steps of one meter east and north.
       const [left, right] = shore.reach(at, [-south, -east], WAYS.far) ?? [0, 0];
-      return { at, east, south, along, left: -left, right, share: share(at) };
+      return { left: -left, right, share: share(at) };
     });
     // Where another river comes in, or beside a pond, the bank is as far as it is before and after.
     for (const side of ['left', 'right'] as const) {
@@ -330,7 +341,7 @@ export class Ways {
   }
 }
 /** Has the streaks of a way go on over a tile's edge: as they were there, or from the way it joins. */
-function joined(way: Way, before: readonly Way[], others: readonly Way[]) {
+export function joined(way: Way, before: readonly Way[], others: readonly Way[]) {
   const [first, last] = [way.steps[0]!, way.steps.at(-1)!];
   const { to } = localMetricProjection([...first.at]);
   const meets = (a: LngLat, b: LngLat) => {

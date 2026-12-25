@@ -6,7 +6,7 @@ import type {
   RuntimeDialogueCatalog,
   ScreenLook,
 } from '@atlas/shared';
-import { gunzipSync, strFromU8 } from 'fflate';
+import { gunzip } from './inflate';
 
 /** Validated pack data transported inline, with the same values consumed by the renderer/HUD. */
 export type InlineRuntime = {
@@ -24,5 +24,5 @@ export type InlineRuntime = {
 /** Decode synchronously before rendering consumers; no network or delayed initialization. */
 export function decodeInlineRuntime(gzipBase64: string): InlineRuntime {
   const bytes = Uint8Array.from(atob(gzipBase64), (char) => char.charCodeAt(0));
-  return JSON.parse(strFromU8(gunzipSync(bytes))) as InlineRuntime;
+  return JSON.parse(new TextDecoder().decode(gunzip(bytes))) as InlineRuntime;
 }

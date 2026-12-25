@@ -48,6 +48,8 @@ export type WildScene = {
   river?: number;
   /** How much rain from the mountain comes down them, 0-1 (life/year.ts `YearNow.rush`). */
   rush?: number | undefined;
+  /** How far the rain on the city itself has swollen them and its creeks, 0-1 (life/flood.ts `swellOf`). */
+  swell?: number | undefined;
   /**
    * How fast the river there runs in its middle, m/s: more than 0 down it, less while the tide turns it
    * round (river/tide.ts). Whatever floats goes by this, once that part has loaded; see `currentAt`.
@@ -168,6 +170,8 @@ export type WildSound =
   | 'lap'
   // Culms of bamboo that rub and knock together as a gust bends them (wildlife/bamboo.ts).
   | 'creak'
+  // Water in flood that breaks on the bank by somebody's feet (river/danger.ts).
+  | 'torrent'
   // A cloud of old leaves that a gust takes off the trees (wildlife/leaf-showers.ts).
   | 'shower'
   // Birds that squabble in the tree they sleep in, and that something sends up from it (wildlife/roosting.ts).
