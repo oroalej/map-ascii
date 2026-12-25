@@ -28,7 +28,8 @@ import {
   type FieldScene,
   type Harvest,
 } from '../scene';
-import { blend, drawSparks, puffsOf, send, smoke, SMOKE, SPARKS, viewed, type Burst, type Fume } from './smoke'; // prettier-ignore
+import { fumesOf } from './columns';
+import { blend, drawSparks, send, smoke, SMOKE, SPARKS, viewed, type Burst, type Fume } from './smoke'; // prettier-ignore
 
 const HEAPS = {
   /** How many of the farms that burn show at once. */
@@ -429,11 +430,12 @@ export class Fires implements Crew {
       });
     }
 
-    const smoke = puffsOf(
+    const { columns, ...smoke } = fumesOf(
       sites.flatMap(({ heaps }) => heaps),
       scene,
       inView,
     );
+    touches.push(...columns);
     fastest = Math.max(fastest, smoke.fastest);
     return { added, touches, puffs: smoke.puffs, ...(fastest > BRISK && { fastest }) };
   }

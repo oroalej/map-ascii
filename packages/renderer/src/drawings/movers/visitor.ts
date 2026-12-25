@@ -7,12 +7,13 @@ import { TINY } from '../../characters';
 import { BIRD_SPECIES_ORDER } from '../../life/birds';
 import { CellBit } from '../../life/config';
 import type { VisibleAgent } from '../../life/simulate';
+import { Together } from '../../rise/calm';
 import { Flag } from '../../shaders/drawings/agents';
 import { raisedOf, seenAt } from '../../tilt';
 import { gliderOf, GLIDES } from '../glide';
 import { artStamp, type Stamp } from '../stamps';
 import { WINGS } from './animals';
-import { pxOf } from './facing';
+import { middleOf, pxOf } from './facing';
 import { FOLLOWED, LAID } from './figures';
 import { layOne } from './lay';
 import { add, count, list, takeBack } from './list';
@@ -77,9 +78,13 @@ export function bracket(pen: Pen, agent: VisibleAgent) {
   mark(pen, ']', (right + 0.5) * box[0] - pen.offset[0]!, y, FOLLOWED);
 }
 
+/** The smoke and the dust that stand over a map that leans. */
+const rising = new Together();
+
 /** What answers the visitor's clicks: right on the ground, or `over` everyone. */
 export function touched(pen: Pen, over: boolean) {
   const { box, frame, metersPerPx } = pen;
+  const { base } = frame;
   pen.long = 0;
   pen.owner = -1;
   for (const touch of frame.touches ?? []) {
@@ -106,7 +111,13 @@ export function touched(pen: Pen, over: boolean) {
       wide: pen.wide,
       tall: pen.tall,
       night: 1 - frame.daylight,
-      mark(glyph, across, down, color, glows, up) {
+      mark(glyph, across, down, color, glows = false, up) {
+        if (touch.calm) {
+          const [col, row] = at(across, down).map((px, i) => Math.round((px + pen.offset[i]!) / box[i]! - 0.5)) as [number, number]; // prettier-ignore
+          if (col >= 0 && row >= 0 && col < pen.slots[0] && row < pen.slots[1])
+            rising.put(col + base[0]!, row + base[1]!, glyph, color, glows);
+          return;
+        }
         lie();
         if (touch.glides === 'apart') pen.anchor = undefined;
         const place = at(across, down);
@@ -132,6 +143,12 @@ export function touched(pen: Pen, over: boolean) {
     });
   }
   pen.below = pen.flat = pen.mingles = false;
+  if (!over) return;
+  pen.flags = LAID.over;
+  pen.body = pen.followed = pen.glides = pen.standing = false;
+  rising.show(pen.wide, pen.time, 1 - frame.daylight, ({ col, row, glyph, color, glows }) =>
+    mark(pen, glyph, ...middleOf(pen, col - base[0]!, row - base[1]!, 1, 1), color, glows),
+  );
 }
 
 export function stars(pen: Pen, agent: VisibleAgent) {
@@ -147,10 +164,8 @@ export function stars(pen: Pen, agent: VisibleAgent) {
     const [across, down] = [Math.cos(turn) * cols * wider, Math.sin(turn) * rows * wider];
     pen.flags = CellBit.bird;
     pen.anchor = undefined;
-    pen.base = STARS.high;
     mark(pen, star, x + across * box[0], y + down * box[1], STARS.color, true);
   });
-  pen.base = 0;
 }
 
 /** Until they are down again, the one in the hand is drawn from there, and not where the frame has them. */

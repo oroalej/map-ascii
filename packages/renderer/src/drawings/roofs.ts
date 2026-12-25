@@ -27,6 +27,7 @@ import { knownFacades } from './facades';
 import { nightAt } from './night';
 import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './furniture';
 import { tiltUniforms } from './tilt';
+import { drawEachWall } from './walls';
 
 /** The most m a character covers and still has a roof's own color. */
 const FARTHEST = 9;
@@ -356,13 +357,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       },
       programs.fullUniforms,
     );
-    for (const { tile, mesh } of frame.layers.tiles) {
-      if (!mesh.walls?.count) continue;
-      const u_place = roadPlace(frame.placement.tileMatrix(tile), targets, view, grid);
-      setChangedUniforms(facade, { u_place }, programs.fullUniforms);
-      gl.bindVertexArray(mesh.walls.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mesh.walls.count);
-    }
+    drawEachWall(gl, programs, facade, targets, frame);
   }
   gl.useProgram(wall.program);
   setChangedUniforms(

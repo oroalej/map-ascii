@@ -110,12 +110,12 @@ export const throughFog = ({ fog = 0 }: Pick<Weather, 'fog'>): number =>
 /** How dark a shadow is now, 0-1: as the sun stands and shines, and none where they would be specks. */
 export function sunShade(
   camera: CameraState,
-  { sun, daylight, focused, weather }: Pick<DrawingFrame, 'sun' | 'daylight' | 'focused' | 'weather'>, // prettier-ignore
+  { sun, daylight, focused, weather, shown }: Pick<DrawingFrame, 'sun' | 'daylight' | 'focused' | 'weather' | 'shown'>, // prettier-ignore
 ): number {
   if (focused || !sun) return 0;
   const open = 1 - closedSky(weather.cloudCover ?? 0);
   const near = 1 - ramp(characterMeters(camera), SHADE.far);
-  return ramp(sun.altitude, FALL.low) * daylight * near * open * (1 - (weather.shaded ?? 0)) * throughFog(weather) * (1 - 0.7 * Math.min(1, weather.gloom ?? weather.rain)); // prettier-ignore
+  return ramp(sun.altitude, (shown ? FALL.leaning : FALL).low) * daylight * near * open * (1 - (weather.shaded ?? 0)) * throughFog(weather) * (1 - 0.7 * Math.min(1, weather.gloom ?? weather.rain)); // prettier-ignore
 }
 
 /** What `feetGlsl` asks for; `none` is any texture, for a frame without shadows. */
@@ -146,7 +146,7 @@ export function castShade(
   frame: DrawingFrame,
 ): WebGLTexture | undefined {
   const { sun, box, slots, metersPerPx, framebuffer } = frame;
-  const [east, south, ratio] = shadowFall(sun);
+  const [east, south, ratio] = shadowFall(sun, !!frame.shown);
   if (!count || !ratio) return undefined;
   const info = linkShade(gl, programs);
   if (!info) return undefined;

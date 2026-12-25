@@ -17,7 +17,7 @@ import { cloudFragment } from '../shaders/drawings/clouds';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, Marked, type DrawingFrame } from './frame';
 import { swingUniforms } from '../touch/swing';
-import { castShade, sunShade, throughFog } from './shade';
+import { castShade, SHADE, sunShade, throughFog } from './shade';
 import { tiltUniforms } from './tilt';
 import { shadowFall } from '../sunlight';
 
@@ -110,6 +110,7 @@ export function shadeGround(
   if (!info) return false;
   const shade = moving > 0 ? castShade(gl, programs, targets, frame) : undefined;
   const fall = shadowFall(frame.sun ?? frame.moonCast);
+  const long = Math.max(shadowFall(frame.sun, !!frame.shown)[2], SHADE.least);
   gl.viewport(0, 0, ...frame.slots);
   gl.useProgram(info.program);
   setChangedUniforms(
@@ -124,6 +125,7 @@ export function shadeGround(
       u_shade: shade ?? ground,
       u_casts: still || moon ? programs.shadows!.texture : ground,
       u_dark: [shade ? moving : 0, still],
+      u_long: long,
       u_moonDark: moon,
       u_gray: gray,
       u_ground: ground,

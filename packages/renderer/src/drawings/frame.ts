@@ -1,4 +1,5 @@
 /** What every ASCII drawing is given (drawings.ts), and what its shader asks for. */
+import type { Board } from './pole-shadows';
 import type { FacadeLook, Quarters } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
 import type { FireLight } from '../fire/blaze';
@@ -20,6 +21,7 @@ import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
 import type { Heave, LngLat } from '../wildlife/scene';
 import type { CityTrees } from '../species';
+import type { Slapping } from '../storm/sights';
 import type { Tilt } from '../tilt';
 import type { Stand } from './stand';
 import type { Beam } from '../touch/flashlight';
@@ -81,6 +83,8 @@ export type DrawingFrame = PickGrid & {
   waterLit?: number | undefined;
   /** Draws the billboards, on a map that leans (billboards/). */
   billboards?: Drawing | undefined;
+  /** Those that stand there, for what they shade (pole-shadows.ts). */
+  boards?: readonly Board[] | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
   /** The city's rivers rise and fall, and are told from its ponds, canals and the sea (`climate.rivers`). */
@@ -156,6 +160,8 @@ export type DrawingFrame = PickGrid & {
   focused: boolean;
   /** How deep the flood stands on a street at a place, m, while there is one (life/flood.ts). */
   flooded?: ((lng: number, lat: number) => number) | undefined;
+  /** The waves that break against its walls just now (storm/swells.ts). */
+  slapping?: readonly Slapping[] | undefined;
   /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */
   held: Uint32Array;
   heldLife: ReadonlySet<LifeFocus>;

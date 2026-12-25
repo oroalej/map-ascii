@@ -10,6 +10,8 @@ export const FALL = {
   ratio: 1.3,
   /** The sun gives none below the first of these altitudes, and all of it from the second. */
   low: [2, 12],
+  /** On a map that leans they are seen to climb walls, and get longer: the most of one, and the altitudes. */
+  leaning: { ratio: 3.4, low: [1.5, 8] },
   /** The sun moves this far, in degrees, before they are drawn again. */
   step: 0.5,
 } as const;
@@ -55,12 +57,13 @@ export function lightWay({
 /**
  * The way shadows fall over the ground (x east, y south), and how far to a meter of height; none
  * without a sun or a moon. In steps, so that they are drawn again every couple of minutes, not every second.
+ * On a map that is `leaning`, those of whoever moves and of poles get longer.
  */
-export function shadowFall(sun: Sun | null | undefined): [number, number, number] {
+export function shadowFall(sun: Sun | null | undefined, leaning = false): [number, number, number] {
   if (!sun || sun.altitude <= 0) return [0, 1, 0];
   const [azimuth, altitude] = [sun.azimuth, sun.altitude].map(
     (degrees) => Math.round(degrees / FALL.step) * FALL.step,
   ) as [number, number];
   const [x, y, tan] = sunVector({ azimuth, altitude });
-  return [-x, -y, Math.min(FALL.ratio, 1 / tan)];
+  return [-x, -y, Math.min((leaning ? FALL.leaning : FALL).ratio, 1 / tan)];
 }
