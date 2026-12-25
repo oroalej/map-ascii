@@ -216,17 +216,20 @@ export class Oncoming {
           });
         }
       }
-    for (const [m, { step: last }] of this.locked) if (last < step) this.locked.delete(m);
+    for (const [m, { step: last }] of this.locked)
+      if (last < step) this.locked.delete(m);
+      // Nobody turns round in a junction: it backs out of there first.
+      else if (this.turnsBack(m) && this.inJunction(m)) life.askBack(m);
+  }
+  private inJunction(m: Mover): boolean {
+    return [...(this.life.junctionTable?.holds(m) ?? [])].some((hold) => hold.inside);
   }
   /** Of two, whoever is not in the junction yet, is shorter, or came later. */
   private givesIn(m: Mover, other: Mover): boolean {
-    const { life } = this;
     if (isUrgent(m) || m.service) return false;
     if (isUrgent(other) || other.service) return true;
-    const inside = (one: Mover) =>
-      Number([...(life.junctionTable?.holds(one) ?? [])].some((hold) => hold.inside));
     return (
-      (inside(m) - inside(other) ||
+      (Number(this.inJunction(m)) - Number(this.inJunction(other)) ||
         VEHICLES[m.vehicle!].length - VEHICLES[other.vehicle!].length ||
         m.rank - other.rank) < 0
     );

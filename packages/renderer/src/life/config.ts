@@ -409,8 +409,11 @@ export const STALL = { terrainSeconds: 8, anySeconds: 20 } as const;
  * squeezes past: until it is clear of it, only this much less of its body counts, m.
  */
 export const SQUEEZE = { after: 20, width: 0.7, length: 1 } as const;
-/** From how far before a corner to how far past it a vehicle has to find room to turn, in steps, m. */
-export const WAY_ROUND = { before: 8, past: 12, step: 0.5 } as const;
+/**
+ * Whether a vehicle gets round a corner: from how far before it to how far past it that is tried, in
+ * steps, m, for vehicles from what length, m, and how many streets on it is looked for ways out.
+ */
+export const WAY_ROUND = { before: 8, past: 12, step: 0.5, from: 3, streets: 2 } as const;
 /**
  * Turn back after this many active seconds attempting a blocked walking route; from fixed
  * obstacles at once, once at least `terrainMinWalkM` has been walked since the last turn back.

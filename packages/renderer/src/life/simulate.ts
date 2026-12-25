@@ -64,7 +64,7 @@ import { Crash, type CrashWorld } from './crash';
 import type { Towing, Wreck } from './crash-look';
 import { LineRepair, type Boom } from './line-repair';
 import { WADE, type Flood } from './flood';
-import { DeadEnds } from './dead-ends';
+import { DeadEnds, needsRoom } from './dead-ends';
 import type { Detours } from './detours';
 import { turnedBy, Waders } from './waders';
 import { onCall, Wading } from './wade';
@@ -6331,9 +6331,11 @@ export class TileLife {
   }
 
   readonly deadEnds = new DeadEnds(this);
-  /** Whether a vehicle on its way along a street, or into one, could not turn round where it ends. */
-  trapped(m: Mover, code = m.line * 2 + (m.dir === 1 ? 0 : 1)): boolean {
-    return m.kind === 'vehicle' && this.deadEnds.traps(m.vehicle, code);
+  /** Whether a vehicle that isn't sent there would never get out of the street that it drives along. */
+  trapped(m: Mover): boolean {
+    if (m.kind !== 'vehicle' || !m.vehicle || m.emergency || m.service || onCall(m)) return false;
+    const code = m.line * 2 + (m.dir === 1 ? 0 : 1);
+    return this.deadEnds.traps(m.vehicle, code) || this.deadEnds.walledIn(m.vehicle, code);
   }
 
   /** A vehicle by itself at the end of the street that `code` leads into, with nothing to steer round. */
@@ -6349,37 +6351,45 @@ export class TileLife {
     return m;
   }
 
+  /** Whether a vehicle gets round the corner to an exit, and out of the street behind it again. */
+  private leadsOn(m: Mover, exit: number): boolean {
+    const code = m.line * 2 + (m.dir === 1 ? 0 : 1);
+    return this.getsRound(m.vehicle!, code, exit) && !this.deadEnds.walledIn(m.vehicle!, exit);
+  }
+
   /**
    * Whether a vehicle gets from one street into another, and some way down that, without touching a
-   * wall. The ones without turn signals are small enough for any corner.
+   * wall, whichever lane it is in. Short ones get round any corner.
    */
-  getsRound(vehicle: CraftType, code: number, exit: number, lane = 0.5): boolean {
-    if (!this.laneTerrain || !hasTurnSignals(vehicle)) return true;
-    const key = `${vehicle}/${code}/${exit}/${lane}`;
+  getsRound(vehicle: CraftType, code: number, exit: number): boolean {
+    if (!this.laneTerrain || !needsRoom(vehicle)) return true;
+    const key = `${vehicle}/${code}/${exit}`;
     let round = this.rounds.get(key);
-    if (round === undefined) {
-      const m = this.arriving(vehicle, code, lane),
-        { before, past, step } = WAY_ROUND,
-        { line, dir, vertex } = this.directedExit(exit, m.from + m.dir),
+    if (round !== undefined) return round;
+    const { before, past, step } = WAY_ROUND,
+      { perMeter: pm } = this,
+      { count } = this.directionalLanes(code >> 1);
+    round = true;
+    for (let lane = 0; lane < count && round; lane++) {
+      const m = this.arriving(vehicle, code, (lane + 0.5) / count),
+        back = Math.min(before, m.d / pm);
+      const { line, dir, vertex } = this.directedExit(exit, m.from + m.dir),
         end = dir === 1 ? this.last(line) : this.first(line),
         // As far as the next corner at most: which way it goes there is not known.
-        on = Math.min(
-          past,
-          Math.abs(this.along[end]! - this.along[vertex]!) / this.perMeter - step,
-        );
-      const back = Math.min(before, m.d / this.perMeter);
-      m.d -= back * this.perMeter;
+        on = Math.min(past, Math.abs(this.along[end]! - this.along[vertex]!) / pm - step);
+      m.d -= back * pm;
       m.next = exit;
       this.advance(m, 0, false);
-      this.rounds.set(key, (round = !this.hitches(m, Math.max(0, back + on), step)));
+      round = !this.hitches(m, Math.max(0, back + on), step);
     }
+    this.rounds.set(key, round);
     return round;
   }
 
   /** Whether a vehicle has the room to turn round at the end of a street, or a little before it. */
   turnsRound(vehicle: CraftType, code: number): boolean {
     const terrain = this.laneTerrain;
-    if (!terrain) return true;
+    if (!terrain || !needsRoom(vehicle)) return true;
     const { length, width } = VEHICLES[vehicle],
       pm = this.perMeter;
     return [0, ...RECOVERY.retreats].some((back) => {
@@ -6402,18 +6412,19 @@ export class TileLife {
   }
 
   /**
-   * The exits a vehicle chooses from: a long one leaves dead ends alone and corners it can't get
-   * round, a light one deep water, and many a one a street that is blocked.
+   * The exits a vehicle chooses from: a long one leaves dead ends alone, a light one deep water, and
+   * many a one a street that is blocked.
    */
   private openExits(
     m: Mover,
     vertex: number,
     options: readonly number[] = this.exitOptions(m, vertex),
   ): readonly number[] {
-    const free = options.length > 1 ? options.filter((code) => !this.trapped(m, code)) : options;
-    const through = free.length ? free : options;
-    const wide = through.length > 1 ? through.filter((code) => this.getsRound(m.vehicle!, m.line * 2 + (m.dir === 1 ? 0 : 1), code, this.laneOf(m, m.line))) : through; // prettier-ignore
-    const some = this.secondThoughts.open(m, wide.length ? wide : through);
+    const through =
+      options.length > 1
+        ? options.filter((code) => !this.deadEnds.traps(m.vehicle!, code))
+        : options;
+    const some = this.secondThoughts.open(m, through.length ? through : options);
     const dry = this.wading?.open(m, some, vertex) ?? some;
     return this.detours?.open(m, dry) ?? dry;
   }
@@ -6579,15 +6590,10 @@ export class TileLife {
     const back = this.endHeading(arrived, vertex);
     const reserved = m.junctionRoute?.exits[0],
       committed = reserved !== undefined && options.includes(reserved);
-    let exit = committed
-      ? reserved
-      : routed
-        ? routed.option
-        : called !== undefined && options.includes(called)
-          ? called
-          : open[Math.floor((pick / 0x1_0000_0000) * open.length)]!;
     const { count, width } = this.directionalLanes(m.line);
-    if (count > 1 && open.length > 1 && !intended && exit !== called && !routed && !committed) {
+    const choose = (from: readonly number[]) => {
+      const exit = from[Math.floor((pick / 0x1_0000_0000) * from.length)]!;
+      if (count < 2 || from.length < 2 || intended) return exit;
       const lane = laneIndex(m.chosenLane ?? m.lane, count);
       const crosses = (code: number) => {
         const side = turnSide([-back[0], -back[1]], this.endHeading(code, vertex));
@@ -6597,8 +6603,24 @@ export class TileLife {
       // can.
       const left = (m.dir * (this.along[vertex]! - this.along[m.from]!) - m.d) / this.perMeter;
       const limits = steerLimits(m.vehicle, m.speed / this.perMeter);
-      if (left - LANE.clear < crosses(exit) * steerLength(width, 0, limits))
-        exit = open.reduce((best, code) => (crosses(code) < crosses(best) ? code : best), exit);
+      return left - LANE.clear < crosses(exit) * steerLength(width, 0, limits)
+        ? from.reduce((best, code) => (crosses(code) < crosses(best) ? code : best), exit)
+        : exit;
+    };
+    let exit = committed
+      ? reserved
+      : routed
+        ? routed.option
+        : called !== undefined && options.includes(called)
+          ? called
+          : undefined;
+    if (exit === undefined) {
+      exit = choose(open);
+      // Only its own choice is tried for walls, as that takes a while the first time.
+      if (open.length > 1 && !this.leadsOn(m, exit)) {
+        const wide = open.filter((code) => this.leadsOn(m, code));
+        if (wide.length) exit = choose(wide);
+      }
     }
     const outward = [arrived, ...options].map((code) => this.endHeading(code, vertex));
     const arms = new Set(

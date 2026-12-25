@@ -136,8 +136,8 @@ describe('a corner between two walls', () => {
         },
       }),
     );
-    expect(life.deadEnds.traps('truck', into(1))).toBe(true);
-    expect(life.deadEnds.traps('tricycle', into(1))).toBe(false);
+    expect(life.deadEnds.walledIn('truck', into(1))).toBe(true);
+    expect(life.deadEnds.walledIn('tricycle', into(1))).toBe(false);
   });
 });
 
