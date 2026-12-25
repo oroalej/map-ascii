@@ -153,6 +153,19 @@ export const strikeDown = (atlas: AtlasState, strike: Strike, now: number) => {
   );
 };
 
+/** What stands where a leaning map shows it (storm/sights.ts `SightScene.seen`). */
+const seenFrom = (atlas: AtlasState): SightScene['seen'] => {
+  const { tiltRead } = atlas.modules;
+  if (!atlas.tilt || !tiltRead?.leans) return undefined;
+  const { width, height } = cssSize(atlas);
+  const perPx = metersPerCssPx(atlas.camera);
+  return ([x, y]) => {
+    const there = tiltRead.at([width / 2 + x / perPx, height / 2 + y / perPx]);
+    if (!there?.built) return undefined;
+    return [(there.foot[0] - width / 2) * perPx, (there.foot[1] - height / 2) * perPx];
+  };
+};
+
 /** `dt` seconds later, once it is known where the water stands. */
 export const stepSights = (atlas: AtlasState, at: number, dt: number, wind: WindNow | null) => {
   const { storm, fire, people, picture } = atlas;
@@ -169,6 +182,7 @@ export const stepSights = (atlas: AtlasState, at: number, dt: number, wind: Wind
     camera: atlas.camera,
     bounds: viewBounds(atlas),
     tilt: tiltOf(atlas.tilt, view(atlas)),
+    seen: seenFrom(atlas),
     night: 1 - atlas.day.daylight,
     lively: lifeActive(atlas),
     storm: storming(atlas),

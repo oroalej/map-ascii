@@ -2,12 +2,13 @@
  * Whirls of dust on the dry fields (SPEC.md §4 "Rice plots"): on hot, still afternoons of the dry
  * months a column of dust gets up over a bare plot, turns, strays across the fields with what little
  * wind there is, and falls apart where they end, at a road or at water. From straight above it is a
- * spiral, with bits of straw round it.
+ * spiral, with bits of straw round it; on a map that leans its arms climb, and it stands as a funnel.
  * They come one now and then to wherever the visitor looks, by dice of their own.
  */
 import { utilitySeed } from '@atlas/shared';
 import { sample } from '../../life/exhaust';
 import { ramp } from '../../characters';
+import { type Lean, leanAt, seenFrom } from '../../rise/lean';
 import { between, easeOut } from '../../touch/ink';
 import type { LiveTouch, Pen } from '../../touch/touches';
 import { inside } from '../../wildlife/plane';
@@ -41,6 +42,8 @@ export const DUSTY = {
   falls: 3.5,
   /** m, how far it reaches; m/s, how fast it strays; and how far to either side, m. */
   reach: [3.2, 5.4],
+  /** How high it is where the map leans, for each m that it reaches. */
+  tall: 3.6,
   strays: [0.8, 1.6],
   sways: 2.4,
   /** How fast it turns, radians/s, and how often it is drawn anew, 1/s. */
@@ -90,7 +93,8 @@ export class DustWhirls implements Crew {
   private readonly others = new Onlookers('dusty');
 
   update(scene: FieldScene): Harvest {
-    const { clock, ground, wide, bounds } = scene;
+    const { clock, ground, wide, bounds, tilt } = scene;
+    const middle = ground.meters([(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2]);
     const click = this.poked && ground.meters(this.poked);
     this.poked = undefined;
     const share = scene.whirls && wide <= DUSTY.far ? dustiness(scene) : 0;
@@ -138,6 +142,7 @@ export class DustWhirls implements Crew {
       }
       whirl.beat = beat;
       const { falls = DUSTY.falls } = whirl;
+      const lean = tilt && leanAt(tilt, [at[0] - middle[0], at[1] - middle[1]]);
       touches.push({
         id,
         at: [lng, lat],
@@ -145,7 +150,7 @@ export class DustWhirls implements Crew {
         seconds: Infinity,
         layer: 'over',
         glides: true,
-        draw: spiral(whirl, age, easeOut(age / DUSTY.grows), Math.max(0, 1 - (whirl.ends - clock) / falls)), // prettier-ignore
+        draw: spiral(whirl, age, easeOut(age / DUSTY.grows), Math.max(0, 1 - (whirl.ends - clock) / falls), lean), // prettier-ignore
       });
     }
     const changed = this.others.show(scene);
@@ -193,7 +198,7 @@ export class DustWhirls implements Crew {
 const STROKES = ['|', '\\', '-', '/'] as const;
 /** Three arms round a bright middle, `up` 0-1 grown and `gone` 0-1 fallen apart. */
 const spiral =
-  ({ id, reach, dir }: Whirl, age: number, up: number, gone: number) =>
+  ({ id, reach, dir }: Whirl, age: number, up: number, gone: number, lean?: Lean) =>
   ({ mark, wide, tall }: Pen) => {
     const size =
       Math.max(reach * (0.35 + 0.65 * up), 1.5 * Math.max(wide, tall)) * (1 + 0.9 * gone);
@@ -203,7 +208,10 @@ const spiral =
       INKS.arms[Math.floor(sample(id, tag, Tag.look) * INKS.arms.length)]!;
     const put = (glyph: string, far: number, turn: number, color: number, tag: number) => {
       if (sample(id, tag, Tag.speck) < gone) return;
-      mark(glyph, (Math.cos(turn) * far) / wide, (Math.sin(turn) * far) / tall, color);
+      const flat = { x: Math.cos(turn) * far, y: Math.sin(turn) * far, size: 0 };
+      // Its arms wind up from its foot, and it sways the more the higher it is.
+      const { x, y } = lean ? seenFrom(lean, { ...flat, x: flat.x + Math.sin(age * 0.9) * 0.12 * far }, DUSTY.tall * far * (1 - gone)) : flat; // prettier-ignore
+      mark(glyph, x / wide, y / tall, color);
     };
     // The dust it leaves on its way.
     for (let n = 0; n < 18; n++) {

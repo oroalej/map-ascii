@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { ASCII, characterMeters } from '../characters';
 import type { Hose } from '../life/fire-call';
 import { skyAnchor, type Meters } from '../life/sky';
+import { Calm } from '../rise/calm';
 import type { SightScene } from '../storm/sights';
 import { raisedOf, type Tilt } from '../tilt';
 import type { LiveTouch, Pen } from '../touch/touches';
 import type { Blaze } from './blaze';
-import { Calm, Cells, Over } from './cells';
+import { Cells, type Mark, Over } from './cells';
 import { FireSight, SEEN } from './sight';
 import type { View } from './view';
 import { curved, drawJets, layWater, WATER } from './water';
@@ -63,42 +64,49 @@ const luminance = (color: number) =>
 
 describe('how safe it is', () => {
   it.each([
-    [17, 0],
-    [19.5, 0],
-    [19.5, 1],
-  ])('gets no place brighter more than twice a second at z%s, night %s', (zoom, night) => {
-    const blaze = blazeOf();
-    const sight = new FireSight({ blazes: [blaze] });
-    const places = new Map<string, { up: boolean; edge: number; ups: number[] }>();
-    let worst = 0;
-    for (let frame = 0; frame < 110; frame++) {
-      const time = 100 + frame / 25;
-      // It dies down meanwhile.
-      Object.assign(blaze, { heat: 0.9 - frame / 180, wet: Math.min(1, frame / 60), age: time });
-      const now = { time, zoom, night, hoses: hoses(frame > 20) };
-      const marks = shown(sight.step(sceneOf(now)), now);
-      for (const at of marks.keys())
-        if (!places.has(at)) places.set(at, { up: false, edge: 0, ups: [] });
-      for (const [at, was] of places) {
-        const mark = marks.get(at);
-        const bright = mark ? luminance(mark.color) * (night && !mark.glows ? 0.5 : 1) : 0.05;
-        if (was.up ? bright < was.edge - 0.1 : bright <= was.edge + 0.1) {
-          was.edge = was.up ? bright : Math.min(was.edge, bright);
-          was.up = false;
-        } else if (was.up) was.edge = Math.max(was.edge, bright);
-        else {
-          const ups = [...was.ups.filter((up) => time - up < 1), time];
-          places.set(at, { up: true, edge: bright, ups });
-          worst = Math.max(worst, ups.length);
+    [17, 0, false],
+    [19.5, 0, false],
+    [19.5, 1, false],
+    [19.5, 0, true],
+    [19.5, 1, true],
+  ])(
+    'gets no place brighter more than twice a second at z%s, night %s, leaning: %s',
+    (zoom, night, leans) => {
+      const blaze = blazeOf();
+      const sight = new FireSight({ blazes: [blaze] });
+      const places = new Map<string, { up: boolean; edge: number; ups: number[] }>();
+      let worst = 0;
+      for (let frame = 0; frame < 110; frame++) {
+        const time = 100 + frame / 25;
+        // It dies down meanwhile.
+        Object.assign(blaze, { heat: 0.9 - frame / 180, wet: Math.min(1, frame / 60), age: time });
+        const now = { time, zoom, night, hoses: hoses(frame > 20) };
+        const scene = sceneOf({ ...now, ...(leans && { middle: [-4, -17] }) });
+        const tilt = leans ? ({ middle: [400, 400], each: 0.008 } as const) : undefined;
+        const marks = shown(sight.step({ ...scene, tilt }), now);
+        for (const at of marks.keys())
+          if (!places.has(at)) places.set(at, { up: false, edge: 0, ups: [] });
+        for (const [at, was] of places) {
+          const mark = marks.get(at);
+          const bright = mark ? luminance(mark.color) * (night && !mark.glows ? 0.5 : 1) : 0.05;
+          if (was.up ? bright < was.edge - 0.1 : bright <= was.edge + 0.1) {
+            was.edge = was.up ? bright : Math.min(was.edge, bright);
+            was.up = false;
+          } else if (was.up) was.edge = Math.max(was.edge, bright);
+          else {
+            const ups = [...was.ups.filter((up) => time - up < 1), time];
+            places.set(at, { up: true, edge: bright, ups });
+            worst = Math.max(worst, ups.length);
+          }
         }
       }
-    }
-    expect(places.size).toBeGreaterThan(20);
-    expect(worst).toBe(2);
-  });
+      expect(places.size).toBeGreaterThan(20);
+      expect(worst).toBe(2);
+    },
+  );
 
   it('holds a place where it is until a second is over, and lets it get darker at any time', () => {
-    const calm = new Calm();
+    const calm = new Calm<Mark>();
     const seen: (number | undefined)[] = [];
     for (let frame = 0; frame < 24; frame++) {
       const cells = new Cells(1, 2);

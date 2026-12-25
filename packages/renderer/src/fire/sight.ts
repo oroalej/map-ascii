@@ -6,15 +6,18 @@ import type { Meters } from '../life/sky';
 import type { Sight, SightScene } from '../storm/sights';
 import { metersOf } from '../storm/below';
 import type { SoundingPlace } from '../surroundings';
+import { Calm } from '../rise/calm';
+import { leanAt } from '../rise/lean';
 import { growthAt, liftOf, raisedOf } from '../tilt';
 import type { LiveTouch } from '../touch/touches';
 import { drawAshes } from './ashes';
 import type { Blaze, House, LngLat, Stream } from './blaze';
-import { Calm, Cells } from './cells';
+import { Cells, type Mark } from './cells';
 import type { Fires } from './fires';
 import { drawFlames } from './flames';
 import { Smoke } from './smoke';
 import type { View } from './view';
+import { drawWalls, type Hit, hitOf, seenOn, type Stand } from './walls';
 import { drawJets, layWater, type Laid } from './water';
 
 export const SEEN = {
@@ -36,7 +39,7 @@ export class FireSight implements Sight {
   places: readonly SoundingPlace[] = [];
   /** One for each house, by where they are among them. */
   private smokes: Smoke[] = [];
-  private calm = new Calm();
+  private calm = new Calm<Mark>();
   private of: number | undefined;
   /** Life's clock at the last frame, and whether there was anything to be seen in it. */
   private clock = 0;
@@ -50,7 +53,7 @@ export class FireSight implements Sight {
     const { blazes } = this.fires;
     const [blaze] = blazes;
     if (!blaze) return (this.clear(), []);
-    const { time, wind, night, camera, bounds, tilt, anchor, gustOffset, agents } = scene;
+    const { time, wind, night, camera, bounds, tilt, seen, anchor, gustOffset, agents } = scene;
     if (this.of !== blaze.id) {
       this.clear();
       this.clock = time;
@@ -78,10 +81,16 @@ export class FireSight implements Sight {
       wind ? gustAt([here[0] + east, here[1] + south], gustOffset, dir) : 0;
     const asides = blazes.map(({ house }) => off(house.at));
     asides.forEach(([east, south], i) =>
-      (this.smokes[i] ??= new Smoke()).step(blazes[i]!, dt, ([x, y]) => {
-        const speed = SEEN.air + SEEN.wind * strength + SEEN.gust * gustOver([x + east, y + south]);
-        return [dir[0] * speed, dir[1] * speed];
-      }),
+      (this.smokes[i] ??= new Smoke()).step(
+        blazes[i]!,
+        dt,
+        ([x, y]) => {
+          const speed =
+            SEEN.air + SEEN.wind * strength + SEEN.gust * gustOver([x + east, y + south]);
+          return [dir[0] * speed, dir[1] * speed];
+        },
+        !!tilt,
+      ),
     );
     const streams = running.map((hose): Stream => ({ from: off(hose.way.at(-1)!), to: off(hose.to!) })); // prettier-ignore
     const { pool } = this;
@@ -108,10 +117,24 @@ export class FireSight implements Sight {
         (col - 2) * wide < right - east &&
         (row + 2) * tall > top - south &&
         (row - 2) * tall < bottom - south;
+    /** How each house stands there, seen from the middle of the screen; and where the water hits its walls. */
+    const stands = asides.map(
+      ([east, south]): Stand | undefined =>
+        tilt && { tilt: { ...tilt, middle }, from: [east - middle[0], south - middle[1]], seen },
+    );
+    const hits = blazes.map((): Hit[] => []);
     const jets = streams.map(({ from: [x, y], to }): Stream => {
       const far = asides.map(([east, south]) => Math.hypot(to[0] - east, to[1] - south));
-      const { house } = blazes[far.indexOf(Math.min(...far))]!;
-      return { from: [x - up[0], y - up[1]], to: onRoof(to, house) };
+      const i = far.indexOf(Math.min(...far));
+      const { house } = blazes[i]!;
+      const from: Meters = [x - up[0], y - up[1]];
+      const [stand, [east, south]] = [stands[i], asides[i]!];
+      const hit =
+        stand && hitOf(house, stand, [x - east, y - south], [to[0] - east, to[1] - south]);
+      if (!hit) return { from, to: onRoof(to, house) };
+      hits[i]!.push(hit);
+      const [u, v] = seenOn(hit.wall, stand, hit.u, hit.high);
+      return { from, to: [u + east - up[0], v + south - up[1]] };
     });
     let ground: Cells | undefined;
     const laid = { hoses: hoses.map(({ way, to }) => ({ way: way.map(off), runs: !!to })), pool };
@@ -136,7 +159,14 @@ export class FireSight implements Sight {
             const its = cells.beside(onRoof(asides[i]!, house), larger);
             if (camera.zoom >= SEEN.roof) drawAshes(its, one, view);
             drawFlames(its, one, view);
-            this.smokes[i]!.draw(its, one, view);
+            const stand = stands[i];
+            if (stand) {
+              const foot = [asides[i]![0] - up[0], asides[i]![1] - up[1]] as const;
+              const off = [pen.wide, pen.tall].map((each, axis) => Math.round(foot[axis]! / each) * each - foot[axis]!) as [number, number]; // prettier-ignore
+              drawWalls(cells.beside(foot), one, view, stand, off, hits[i]!);
+            }
+            const lean = tilt && leanAt(tilt, stand!.from, house.high);
+            this.smokes[i]!.draw(its, one, view, lean);
           });
           drawJets(cells, jets, view);
           cells.draw(pen, this.calm, time, ground);
@@ -168,7 +198,7 @@ export class FireSight implements Sight {
   }
   clear() {
     this.smokes = [];
-    this.calm = new Calm();
+    this.calm = new Calm<Mark>();
     this.places = [];
     this.of = undefined;
     this.shows = false;

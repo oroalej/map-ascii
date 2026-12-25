@@ -33,10 +33,10 @@ export type Tilt = {
 };
 
 /** How high a building of so many m counts as (`TILT.relief`, `TILT.walls`), and what is on a wall that high up. */
-export function raisedOf(height: number): number {
-  const high = Math.min(height, TILT.tallest);
-  return high * (TILT.relief + TILT.walls[0] / (high + TILT.walls[1]));
-}
+export const raisedOf = (height: number) => aloftOf(Math.min(height, TILT.tallest));
+/** The same for what is up in the air, which has no height it stops at: smoke over the roofs. */
+export const aloftOf = (height: number) =>
+  height * (TILT.relief + TILT.walls[0] / (height + TILT.walls[1]));
 
 /** The tilt of a view, or none where it would move nothing. */
 export function tiltOf(
