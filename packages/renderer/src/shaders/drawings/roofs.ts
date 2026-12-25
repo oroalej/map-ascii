@@ -88,6 +88,18 @@ bool stands(vec2 at, float high) { return abs(highAt(subOf(at)) - high) < 0.6; }
 vec2 cornerOf(int i) { return vec2(float(i & 1) * 2.0 - 1.0, float(i & 2) - 1.0); }
 `;
 
+export const strokeGlsl = /* glsl */ `// The character a line draws in this box, or -1: off is how far (px) the box's middle is past the
+// line, along n across it. One to a row where it is steep, one to a column where it is flat.
+int stroke(float off, vec2 n) {
+  vec2 s = n * u_box;
+  bool steep = abs(s.x) >= abs(s.y);
+  if (!steep) s = s.yx;
+  float at = -off / s.x, lean = -s.y / s.x, slope = abs(lean);
+  if (!steep && slope <= 0.68) return at <= -0.31 || at > 0.69 ? -1 : at > 0.19 ? '_' : '-';
+  if (at <= -0.5 || at > 0.5) return -1;
+  return steep && slope < 0.55 && abs(at) + 0.5 * slope < 0.52 ? '|' : lean > 0.0 ? '\\' : '/';
+}
+`;
 /** Which building stands there. Needs `u_subId`. */
 export const idGlsl = /* glsl */ `uint idAt(ivec2 sub) {
   uvec3 id = uvec3(texelFetch(u_subId, sub, 0).rgb * 255.0 + 0.5);
@@ -121,18 +133,7 @@ uniform sampler2D u_light;     // the cells' lights, and which have no power (po
 uniform bool u_cut;            // whether there are any without
 ${cellHashGlsl}
 float metersAcross() { return u_box.x / u_perMeter; }
-// The character a line draws in this box, or -1: off is how far (px) the box's middle is past the
-// line, along n across it. One to a row where it is steep, one to a column where it is flat.
-int stroke(float off, vec2 n) {
-  vec2 s = n * u_box;
-  bool steep = abs(s.x) >= abs(s.y);
-  if (!steep) s = s.yx;
-  float at = -off / s.x, lean = -s.y / s.x, slope = abs(lean);
-  if (!steep && slope <= 0.68) return at <= -0.31 || at > 0.69 ? -1 : at > 0.19 ? '_' : '-';
-  if (at <= -0.5 || at > 0.5) return -1;
-  return steep && slope < 0.55 && abs(at) + 0.5 * slope < 0.52 ? '|' : lean > 0.0 ? '\\' : '/';
-}
-float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
+${strokeGlsl}float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
 ${idGlsl}${homeGlsl}
 // How much of a roof's light is left by who is up under it: a home knows, any other goes by its class.
 // What falls on it from outside, a street's lamp or a landmark's floodlights, stays.

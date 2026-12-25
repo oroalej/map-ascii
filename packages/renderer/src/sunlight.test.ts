@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { lightWay, shadowFall, sunward } from './sunlight';
+import { FALL, lightWay, shadowFall, sunward } from './sunlight';
 
 it('lights the roofs from the sun, and from the north-west without one', () => {
   const [x, y] = sunward({ azimuth: 90, altitude: 30 });
@@ -61,4 +61,14 @@ it('lights the roofs from the moon once things have a shadow under it', () => {
     expect(Math.hypot(now[0] - before[0], now[1] - before[1])).toBeLessThan(0.05);
     before = now;
   }
+});
+
+it('lets the shadows of what moves get longer on a map that leans, where the sun is low', () => {
+  const long = (altitude: number, leaning?: boolean) =>
+    shadowFall({ azimuth: 270, altitude }, leaning)[2];
+  expect(long(60, true)).toBe(long(60));
+  expect(long(10)).toBe(FALL.ratio);
+  expect(long(10, true)).toBe(FALL.leaning.ratio);
+  expect(long(25, true)).toBeGreaterThan(FALL.ratio);
+  expect(long(-1, true)).toBe(0);
 });

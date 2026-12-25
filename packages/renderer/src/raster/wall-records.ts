@@ -9,6 +9,13 @@ import { signedArea, type TilePoint } from './tile-space';
 
 export const WALL_STRIDE = 6;
 
+/** Whether any of a tile's walls is a shop's. */
+export function haveShops(records: Int16Array): boolean {
+  for (let i = WALL_STRIDE - 1; i < records.length; i += WALL_STRIDE)
+    if (records[i]! & 1) return true;
+  return false;
+}
+
 /** A polygon's walls: its outer ring and its courtyards'. */
 export function wallRecords(
   polygon: readonly (readonly TilePoint[])[],
