@@ -240,6 +240,7 @@ const tapGround = (
           ? 0
           : (weather.dust ?? 0) * dustSeason(year.nature) * dustLeft(weather.washed, tap.at),
         factual: (feature) => factual(atlas, feature),
+        empty: ({ id }) => !!atlas.lights.homes?.empty(atlas.source.indexOf(id)),
         rings: ({ id, parentId }) =>
           !!atlas.options.cityLife?.sounds?.bells?.places.some(
             (at) => at === id || at === parentId,

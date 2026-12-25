@@ -125,6 +125,7 @@ it('extracts drawable sites only when active, while finishing queued supplementa
       undefined,
       undefined,
       true,
+      false,
       undefined,
     );
   }
@@ -156,6 +157,7 @@ it.each([false, true])(
     if (folklore) {
       send({ type: 'rivers' });
       send({ type: 'bamboo', share: 0.4 });
+      send({ type: 'overgrowth' });
       send({ type: 'unpaved', ways: '7,3' });
     }
     await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalledTimes(1));
@@ -179,6 +181,7 @@ it.each([false, true])(
       undefined,
       undefined,
       true,
+      folklore,
       undefined,
     );
   },
@@ -206,7 +209,7 @@ it('has tiles wait for the quarters, and does without them when they fail', asyn
     send({ type: 'quarters', url: '/test.quarters.json' });
     send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
     await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledOnce());
-    expect(fixtures.geometry.mock.lastCall!.at(-5)).toEqual(given);
+    expect(fixtures.geometry.mock.lastCall!.at(-6)).toEqual(given);
     const told = scope.postMessage.mock.calls.some(
       ([m]) => (m as { type: string }).type === 'quarters',
     );
@@ -239,9 +242,9 @@ it('builds a tile of another year even where the archive has none', async () => 
   expect(fixtures.geometry).toHaveBeenCalledOnce();
   expect(fixtures.geometry.mock.calls[0]![0]).toHaveProperty('history_poi');
   // Its roofs keep to what is known of them.
-  expect(fixtures.geometry.mock.lastCall!.at(-5)).toBe(false);
+  expect(fixtures.geometry.mock.lastCall!.at(-6)).toBe(false);
   // Nobody knows of a lone lamp then.
-  expect(fixtures.geometry.mock.lastCall!.at(-2)).toBe(false);
+  expect(fixtures.geometry.mock.lastCall!.at(-3)).toBe(false);
 });
 
 it('identifies failed drawable and residential requests so their queue slots can be released', async () => {
@@ -342,6 +345,6 @@ it('has old giants today and in the years just before, by the houses of today, a
     expect(args[14], `${era}`).toEqual(era === 1945 ? undefined : old);
     expect(args[15], `${era}`).toEqual(era ? {} : undefined);
     // Its creeks had their trees then too.
-    expect(args[17], `${era}`).toEqual({ creeks: 0.5, ...(era !== 1945 && { places: {} }) });
+    expect(args[18], `${era}`).toEqual({ creeks: 0.5, ...(era !== 1945 && { places: {} }) });
   }
 });

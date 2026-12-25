@@ -4,6 +4,7 @@ import { windFrom } from '../glyphs/select';
 import { cityTime } from '../life/clock';
 import { type CloudsNow, cloudSeason } from '../life/cloud-looks';
 import { dustSeason, stepDust, stepWashed, type Washed } from '../life/dust';
+import { LOT, type LotsNow } from '../life/empty-lots';
 import { carryGusts } from '../life/gusts';
 import { glowOf, LIGHTNING, strikeAt, type Strike } from '../life/lightning';
 import { type Mud, MUD, openMud, stepMud } from '../life/mud';
@@ -34,6 +35,7 @@ import { type AtlasState, lifeRunning } from './state';
 import { askForRunoff, floodHere, stepSights, strikeDown, stepWaters } from './storm';
 import { inPast } from './timeline';
 import { groundAt } from './view';
+import { daysOn } from './year';
 
 /** Wind, showers and storms, and how wet, dusty and muddy they leave the city. */
 export class WeatherState {
@@ -128,6 +130,14 @@ export const windNow = (atlas: AtlasState) =>
   worldWind(atlas, (performance.now() - atlas.start) / 1000);
 
 /** How far the fields' fog has crept by now; with reduced motion, by when the day began. */
+/** The day the empty lots go by, and which of them were cut before the visitor's eyes lately. */
+export const lotsNow = (atlas: AtlasState, now: number): LotsNow | undefined => {
+  if (inPast(atlas)) return undefined;
+  const day = atlas.day.folkloreDate.epochDay + daysOn(atlas, now);
+  const cuts = atlas.wild.wildlife?.lots.cuts.filter((cut) => Math.abs(cut.day - day) <= LOT.lies);
+  return { day, cuts: cuts ?? [] };
+};
+
 export const fogOffset = (atlas: AtlasState): Meters => {
   const { from } = prevailingWind(atlas.life.wind, atlas.options.climate, atlas.day.weatherMonth);
   return creptFog(
@@ -411,6 +421,7 @@ export const weatherNow = (
     lay: leavesLie(atlas),
     ...(cells.placement &&
       wild.wildlife && { leafWakes: wild.wildlife.leaves.project(cells.placement) }),
+    lots: lotsNow(atlas, now),
     mistDetail:
       atlas.knobs.clouds &&
       sky.meters / (2 ** atlas.camera.zoom * atlas.dpr) <=
