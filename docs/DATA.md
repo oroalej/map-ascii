@@ -340,6 +340,7 @@ City {                           // cities/<slug>/city.json
     };
     // The year (below): the share of the grass that is straw, 0–1, and how high the rivers stand, −1 to 1.
     grass?: { dry: Monthly; source: string };
+    overgrowth?: { months: Monthly; source: string };  // how far empty lots, moss and vines have grown, 0–1
     // Its `tide`, for a city that the sea reaches by river: hours from the moon's highest or lowest
     // to high water; how many meters from `at` it gets in full, and where it ends; and the river that
     // the menu names and flies to.
@@ -495,11 +496,12 @@ LandmarkFact {
 
 **Clouds and gray days** (`climate.clouds`; SPEC.md §4 "Clouds" and "Gray days"). Optional, with a `source`. `looks` has the clouds of each month, January first: `puffs` (small, apart), `heaps` (large and slow) or `rows` (in long bands along the month's wind). `gray` is the share of each month's days, 0–1, on which the sky stays closed and dry.
 
-**The year** (`climate.trees`, `climate.grass`, `climate.rivers`, `climate.termites`, `climate.swallows`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
+**The year** (`climate.trees`, `climate.grass`, `climate.overgrowth`, `climate.rivers`, `climate.termites`, `climate.swallows`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
 
 | Field | Unit | What it means |
 |---|---|---|
 | `grass.dry` | 0–1 | The share of the city's grass that has dried to straw. 0.4 is some of the patches brown and the others green, not all of them half brown |
+| `overgrowth.months` | 0–1 | How far what nobody looks after has grown over: the weeds on empty lots, moss on shaded road edges, and vines on fences and empty houses. Without it a city has none of these |
 | `rivers.level` | −1 to 1 | How high the rivers stand. 0 is the banks as mapped, −1 their lowest, with the beds bare along the banks, 1 full. It is no gauge reading and has no meters |
 | `termites.months` | 0–1 | The share of the month's evenings on which winged termites fly to the streetlights. It is the month's own value, with nothing in between |
 | `swallows.months` | 0–1 | How many swallows sleep on the wires in the middle of town in that month. It needs the city's quarters; without it, or at 0, they come down in the fields |
