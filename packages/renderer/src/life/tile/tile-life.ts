@@ -453,6 +453,8 @@ export class TileLife {
   /** Aggregate controller counters for deterministic regression/performance fixtures. */
   readonly motionStats = { steps: 0, hardCaps: 0, waiting: 0 };
   readonly recoveryProgress = new WeakMap<Mover, number>();
+  /** Those who had to back off, until they are back in their own lane (`goesStraight`). */
+  readonly backedOff = new WeakSet<Mover>();
   readonly blockedRestoration = new WeakMap<
     Mover,
     { line: number; dir: 1 | -1; x: number; y: number; hx: number; hy: number }

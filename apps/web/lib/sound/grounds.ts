@@ -1,16 +1,16 @@
 /** What the places in view sound like: homes, schools, churches, markets, shops and pitches. */
 import type { Surroundings } from '@atlas/renderer';
 import {
-  curveAt,
   DEFAULT_SCHOOL,
   DEFAULT_SHOPS,
   minutesOf,
   placeShare,
   type LifeSchedules,
-  type RhythmCurve,
   type RuntimeCityLife,
   type RuntimeLifeSounds,
   type SchoolSchedule,
+  shoppersAt,
+  type StallRow,
 } from '@atlas/shared';
 import type { Air } from './air';
 import type { LoopName, ShotName } from './synth';
@@ -24,7 +24,7 @@ export type Site = { id: string; lng: number; lat: number };
 type Markets = {
   sites: readonly Site[];
   hours: { from: number; to: number };
-  crowds?: readonly RhythmCurve[] | undefined;
+  crowds?: readonly Pick<StallRow, 'hours' | 'shoppers'>[] | undefined;
 };
 /** What the city pack says about the places in it. */
 export type LocalGrounds = Pick<RuntimeLifeSounds, 'videoke'> &
@@ -101,7 +101,7 @@ const open = ({ from, to }: { from: number; to: number }, hour: number) =>
 function marketDay(markets: Markets | undefined, minutes: number) {
   if (!markets) return { opens: 0, full: 0 };
   const { hours, crowds } = markets;
-  const full = crowds?.length ? Math.max(...crowds.map((of) => curveAt(of, minutes))) : 1;
+  const full = crowds?.length ? Math.max(...crowds.map((of) => shoppersAt(of, minutes))) : 1;
   return { opens: open(hours, minutes / 60), full };
 }
 

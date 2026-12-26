@@ -1,9 +1,9 @@
 import type { RhythmCurve, StallRow } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
-import { crowdTown, VIEW } from '../testing/crowd-town';
+import { crowdTown } from '../testing/crowd-town';
 import { home, homePm } from '../testing/service';
 import { fillMarkets, Market, MARKET, type MarketSigns } from './market';
-import { View } from './net';
+import { View, type CrowdNet } from './net';
 import type { Driven, Traffic } from './walkers';
 
 const MORNING = 8 * 60,
@@ -22,23 +22,29 @@ const row: StallRow = {
   shoppers: { per_100m: 50, hours: HOURS },
 };
 /** The main street of the town as a market, with a stall every 5 m on both of its sides. */
-function market(minutes = MORNING, rain = 0, closed?: () => boolean) {
+function market(minutes = MORNING, rain = 0, closed?: () => boolean, hours = row.hours) {
   const town = crowdTown(MORNING);
   town.until(() => false, 0.2);
   const { net } = town.parts();
-  const stalls = [];
+  const stalls: object[] = [];
   for (let x = 110; x < 490; x += 5)
     for (const side of [1, -1] as const)
-      stalls.push({ x: x * homePm, y: (250 + side * 7.5) * homePm, side, hours: [300, 1140] });
+      stalls.push({
+        x: x * homePm,
+        y: (250 + side * 7.5) * homePm,
+        side,
+        hours: [hours.from * 60, hours.to * 60],
+      });
   const tiles = () => [{ tile: home, stalls }] as never;
   const it = new Market(tiles, () => rows),
-    rows = [row];
+    rows = [{ ...row, hours }];
   const view = new View(net.plan, town.bounds, closed);
-  const signs: MarketSigns = { minutes, rain, busy: 1 };
-  const step = (dt: number, traffic: Traffic = () => [], fresh = false, now = net) =>
-    it.step(dt, signs, now, view, traffic, fresh);
-  step(0.1, undefined, true);
-  return { market: it, net, signs, step, folk: () => it.ways.flatMap(({ folk }) => folk) };
+  const signs: MarketSigns = { minutes, rain };
+  const step = (dt: number, traffic: Traffic = () => [], now: CrowdNet = net, seen = view) =>
+    it.step(dt, signs, now, seen, traffic);
+  step(0.1);
+  const { bounds } = town;
+  return { net, signs, stalls, bounds, step, folk: () => it.ways.flatMap(({ folk }) => folk) };
 }
 const later = (seconds: number, each: () => void) => {
   for (let t = 0; t < seconds; t += 0.05) each();
@@ -55,6 +61,10 @@ describe('how full it is', () => {
     expect(many(MORNING, 1) / full).toBeLessThan(0.55);
     expect(many(4 * 60)).toBe(0);
     expect(many(20 * 60)).toBe(0);
+    // Stalls that are open past midnight.
+    const night = { from: 18, to: 9 };
+    expect(many(MORNING, 0, undefined, night)).toBeGreaterThan(200);
+    expect(many(10 * 60, 0, undefined, night)).toBe(0);
     expect(many(MORNING, 0, () => true)).toBe(0);
   });
 
@@ -69,14 +79,45 @@ describe('how full it is', () => {
     expect(t.folk().some(({ phase }) => phase === 'goes')).toBe(true);
   });
 
+  it('is as full where the view has just come to', () => {
+    const t = market();
+    const [west, south, east, north] = t.bounds,
+      wide = (east - west) / 4;
+    const part = (from: number) =>
+      new View(t.net.plan, [west + from * wide, south, west + (from + 1) * wide, north]);
+    const there = (view: View) => t.folk().filter((one) => view.near(one)).length;
+    const look = (from: number) => {
+      const view = part(from);
+      t.step(0.05, undefined, undefined, view);
+      return there(view);
+    };
+    const [first, next, back] = [look(1), look(2), look(1)];
+    expect(first).toBeGreaterThan(30);
+    expect(next).toBeGreaterThan(0.6 * first);
+    expect(back).toBeGreaterThan(0.6 * first);
+    expect(back).toBeLessThan(1.5 * first);
+  });
+
+  it('empties without doors as well', () => {
+    const t = market();
+    const net = { ...t.net, ground: { at: () => 'open' as const } };
+    t.step(0.05, undefined, net);
+    const before = t.folk().length;
+    t.signs.minutes = 20 * 60;
+    // They have up to 240 m to go.
+    for (let i = 0; i < 1500; i++) t.step(0.12, undefined, net);
+    expect(t.folk().length).toBeLessThan(0.75 * before);
+    expect(t.folk().every(({ done }) => done)).toBe(true);
+  });
+
   it('slows the traffic by the same measure, and not in other years', () => {
-    const rows = [{ shoppers: row.shoppers!, full: 0 }];
+    const rows = [{ row, full: 0 }];
     const lives = [{ marketLines: new Map([[1, rows[0]!]]) }] as never;
-    fillMarkets(lives, { minutes: MORNING, rain: 0, busy: 1 }, true);
+    fillMarkets(lives, { minutes: MORNING, rain: 0 }, true);
     expect(rows[0]!.full).toBe(1);
-    fillMarkets(lives, { minutes: MORNING, rain: 1, busy: 1 }, true);
+    fillMarkets(lives, { minutes: MORNING, rain: 1 }, true);
     expect(rows[0]!.full).toBeCloseTo(MARKET.wet);
-    fillMarkets(lives, { minutes: MORNING, rain: 0, busy: 1 }, false);
+    fillMarkets(lives, { minutes: MORNING, rain: 0 }, false);
     expect(rows[0]!.full).toBe(0);
   });
 });
@@ -142,16 +183,27 @@ describe('the shoppers', () => {
     expect(middle.length).toBeGreaterThan(5);
   });
 
-  it('stay as they are when other streets are loaded', () => {
+  it('go on with what they are at when other streets are loaded', () => {
     const t = market();
-    later(5, () => t.step(0.05));
-    const before = new Map(t.folk().map((one) => [one, one.x]));
+    later(15, () => t.step(0.05));
+    const before = new Map(t.folk().map((one) => [one, { ...one }]));
     const again = crowdTown(MORNING);
     again.until(() => false, 0.2);
-    t.step(0.05, undefined, false, { ...t.net, streets: again.parts().net.streets });
-    const kept = t.folk().filter((one) => before.has(one));
-    expect(kept.length).toBeGreaterThan(before.size - 5);
-    for (const one of kept) expect(Math.abs(one.x - before.get(one)!)).toBeLessThan(0.2);
+    const net = { ...t.net, streets: again.parts().net.streets };
+    t.step(0.001, undefined, net);
+    expect(t.folk().length).toBe(before.size);
+    let busy = 0;
+    for (const one of t.folk()) {
+      const was = before.get(one)!;
+      expect(Math.abs(one.x - was.x)).toBeLessThan(0.1);
+      expect(one.front).toBe(was.front);
+      if (was.phase === 'looks' || was.phase === 'haggles') expect(one.phase, `${++busy}`).toBe(was.phase); // prettier-ignore
+    }
+    expect(busy).toBeGreaterThan(20);
+    // An event took the stalls away: nobody goes on haggling there.
+    t.stalls.length = 0;
+    t.step(0.001, undefined, { ...net, ground: { ...net.ground } });
+    expect(t.folk().every(({ front }) => !front)).toBe(true);
   });
 });
 

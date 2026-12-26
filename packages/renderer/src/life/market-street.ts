@@ -3,7 +3,7 @@
  * two vendors have alike, and how slowly the traffic pushes through them when they are full. Who
  * shops there: crowds/market.ts.
  */
-import type { Shoppers } from '@atlas/shared';
+import type { StallRow } from '@atlas/shared';
 import { lerp } from '../math';
 import type { Mover, Stall } from './tile/actors';
 import type { TileLife } from './tile/tile-life';
@@ -86,8 +86,12 @@ export function closeIn(stall: Stall, fits: () => boolean): boolean {
   return false;
 }
 
+/** Where whoever sells at a stall stands: so far along the street from its middle and to its right, m. */
+export const vendorAt = ({ tucked, side }: Pick<Stall, 'tucked' | 'side'>) =>
+  tucked ? ([-1.5, 0] as const) : ([0, side * 1.3] as const);
+
 /** The shoppers of one row of stalls, and how full its streets are just now, 0-1. */
-export type MarketRow = { readonly shoppers: Shoppers; full: number };
+export type MarketRow = { readonly row: StallRow; full: number };
 
 /** How fast somebody drives where they are, tile units/s, of the `pace` they would. */
 export function marketPace(life: TileLife, m: Mover, pace: number): number {

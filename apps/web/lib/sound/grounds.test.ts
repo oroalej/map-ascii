@@ -127,8 +127,9 @@ it('bustles at the market in its hours, and at malls in the shops’', () => {
 });
 
 it('bustles less at the market as its streets empty', () => {
-  const crowds = [[...[[5, 0.5], [8, 1], [14, 0.2]]]] as never; // prettier-ignore
-  const local = { markets: { sites: [site], hours: { from: 5, to: 19 }, crowds } };
+  const hours = { from: 5, to: 19 },
+    shoppers = { per_100m: 50, hours: [[5, 0.5], [8, 1], [14, 0.2]] as [number, number][] }; // prettier-ignore
+  const local = { markets: { sites: [site], hours, crowds: [{ hours, shoppers }] } };
   const at = (hour: number) => scene({ minutes: hour * 60, ...ground({ building_market: 0.2 }) });
   expect(loop('market', at(14), local).level).toBeLessThan(
     0.75 * loop('market', at(8), local).level,

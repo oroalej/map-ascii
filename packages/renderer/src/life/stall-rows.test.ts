@@ -112,7 +112,7 @@ describe('a market street', () => {
 
   it('slows whoever drives there the more the fuller it is, but for a siren', () => {
     const tile = life([market]);
-    const [[line, full]] = [...tile.marketLines] as [[number, { full: number }]];
+    const [[line, full]] = [...tile.marketLines] as unknown as [[number, { full: number }]];
     const on = { line } as Mover,
       fast = 9 * perMeter,
       pace = (m = on) => marketPace(tile, m, fast) / perMeter;

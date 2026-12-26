@@ -2,7 +2,7 @@
 import { COMMERCE, MAX_TILE_AGENTS, PEOPLE, VENDORS } from '../config';
 import type { CrossingCursor } from '../crossing-wait';
 import { inTile, LifeLine } from '../geometry';
-import { closeIn } from '../market-street';
+import { closeIn, vendorAt } from '../market-street';
 import { animalSize, type Body, BODY_KIND, memberSize } from '../occupancy';
 import { SHIRT_PAINTS, UMBRELLA_PAINTS } from '../people';
 import { Paint, VEHICLES } from '../vehicles';
@@ -36,11 +36,11 @@ export function groundBodies(
       });
     };
     put(0, a.x / life.perMeter, a.y / life.perMeter, cart.length, cart.width);
-    const [across, back] = a.tucked ? [0, 1.5] : [a.side * 1.3, 0];
+    const [along, across] = vendorAt(a);
     put(
       1,
-      a.x / life.perMeter - a.hy * across - a.hx * back,
-      a.y / life.perMeter + a.hx * across - a.hy * back,
+      a.x / life.perMeter - a.hy * across + a.hx * along,
+      a.y / life.perMeter + a.hx * across + a.hy * along,
       memberSize('adult').length,
       memberSize('adult').width,
     );
@@ -163,7 +163,7 @@ export function* settleGroundSteps(
     if (!guard(life.stalls[i]!)) {
       const stall = life.stalls[i]!;
       life.scenes.removeStall(stall);
-      if (closeIn(stall, () => guard(stall))) life.scenes.addStall(stall);
+      if (closeIn(stall, () => inTile(stall) && guard(stall))) life.scenes.addStall(stall);
       else life.stalls.splice(i, 1);
     }
   for (let i = life.movers.length - 1; i >= 0; i--) {
