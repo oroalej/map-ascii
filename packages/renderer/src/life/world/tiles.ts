@@ -174,24 +174,22 @@ export function pruneRetired(world: LifeWorld, cap = true) {
 }
 
 /**
- * `LifeWorld.setClosures`. Where other lanes are closed than before, a tile starts over with everybody
- * in it: they may be in the lanes that are closed now, or wait at a curb that no one can get to.
+ * Closes the outer lanes of streets there (life/rebuilding/), and opens all others. Where that changes
+ * anything a tile starts over with everybody in it: they may be in the lanes that are closed now, or
+ * wait at a curb that no one can get to.
  */
 export function closeLanes(world: LifeWorld, list: readonly Closure[]) {
-  const [old, now] = [world.closures, new Closures(list)];
-  world.closures = now;
+  const now = (world.closures = new Closures(list));
+  // Whatever is being prepared may be for the lanes there were.
+  world.laneEpoch++;
   const all = [...world.tiles].map(([key, { tile, geo }]) => ({ key, tile, life: geo }));
-  // One that a new set of them leaves as it was is only known to that one from now on.
   const others = new Set<string>();
+  // By their geometry: a tile that comes back shares it with the one that went.
   for (const [key, { tile, geo }] of [
     ...world.tiles,
     ...[...world.retired].map(([key, { life }]) => [key, life] as const),
-  ]) {
-    // prettier-ignore
-    const was = old?.widths(tile, geo) ?? '';
-    now.fit(tile, geo, old);
-    if (now.widths(tile, geo) !== was) others.add(key);
-  }
+  ])
+    if (now.fit(tile, geo)) others.add(key);
   if (!others.size) return;
   if (world.tiles.size) world.sync(all.filter(({ key }) => !others.has(key)));
   for (const key of others) {

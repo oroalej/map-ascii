@@ -408,8 +408,8 @@ export class LifeWorld {
     this.rebuilding = streets.length
       ? new Rebuilding(streets, (closed) => closeLanes(this, closed))
       : undefined;
-    if (!this.rebuilding) closeLanes(this, []);
-    else this.rebuilding.step(day);
+    if (this.closures) closeLanes(this, []);
+    this.rebuilding?.step(day, this.clock);
   }
   /** A button in the page: one comes about as soon as there is a street for it in view. */
   crashSoon() {
@@ -697,6 +697,8 @@ export class LifeWorld {
   readonly appliedCrowds = new WeakMap<TileLife, string>();
   readonly inspection?: LifeInspection;
   preparationEpoch = 0;
+  /** Goes up as other lanes are closed: what was prepared until then is for streets of other widths. */
+  laneEpoch = 0;
   hasBootstrapped() {
     return this.bootstrapped;
   }

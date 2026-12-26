@@ -46,9 +46,13 @@ void main() {
   float past = u_front - along;
   if (off > room || off < -${float(REBUILD.lane)} || (!done && !open_)) discard;
   if (off < 0.0 ? !open_ : !done && past < 0.0) discard;
+  // The lamp near by, if there is one: not where somebody comes in, nor without room for it.
+  float lamp = nearest(along, ${float(lamps.every)});
+  bool lamped = room >= ${float(2 * lamps.at)} && lamp < u_done - 2.0;
   for (int i = 0; i < ${REBUILT_LOOK.mouths}; i++) {
     vec3 mouth = u_mouths[i];
     if (mouth.z > 0.0 && mouth.y == side && abs(along - mouth.x) < mouth.z + 1.6) discard;
+    if (mouth.z > 0.0 && mouth.y == side && abs(lamp - mouth.x) < mouth.z + 1.6) lamped = false;
   }
 ${laidGlsl}  if (off > 0.0 && d > 0.0) discard;
   bool lines = wide < ${float(REBUILT_LOOK.lines)};
@@ -121,13 +125,12 @@ ${laidGlsl}  if (off > 0.0 && d > 0.0) discard;
       glyph = lines ? (odd ? '=' : ':') : ':';
       ink = odd ? vec3(0.84, 0.72, 0.6) : vec3(0.72, 0.64, 0.56);
     }
-    float lamp = nearest(along, ${float(lamps.every)});
     // Young trees between the lamps.
     float tree = nearest(along, ${float(trees.every)});
     uint own = cellHash(ivec2(int(tree) + 700, int(side) + 31));
     float crown = mix(${trees.crown.map(float).join()}, diceOf(own, 0));
     vec2 from = vec2(along - tree, off - ${float(trees.at)});
-    if (abs(tree - lamp) > 2.0 && room > 1.1 && past > ${float(REBUILD.window)} + 2.0) {
+    if (abs(tree - lamp) > 2.0 && room > 1.1 && tree < u_done - 2.0) {
       float far = length(from) / max(crown, 0.55 * max(reach.x, reach.y));
       if (far < 1.0) {
         // The light comes from the upper left.
@@ -140,9 +143,8 @@ ${laidGlsl}  if (off > 0.0 && d > 0.0) discard;
   }
   ink = sunned(ink * (1.0 - 0.25 * u_wet), sun, mix(5.0, 3.6, u_lamps)) * tone;
   // The new lamps shine as far as this, white.
-  float near_ = nearest(along, ${float(lamps.every)});
-  if (near_ < u_done - 2.0 && u_lamps > 0.0)
-    ink += u_lamps * ink * vec3(0.9, 0.97, 1.05) * 1.1 * (1.0 - smoothstep(0.0, ${float(lamps.shines)}, length(vec2(along - near_, off - ${float(lamps.at)}))));
+  if (lamped && u_lamps > 0.0)
+    ink += u_lamps * ink * vec3(0.9, 0.97, 1.05) * 1.1 * (1.0 - smoothstep(0.0, ${float(lamps.shines)}, length(vec2(along - lamp, off - ${float(lamps.at)}))));
   put(glyph, glyph == ' ' ? vec3(0.0) : ink, seen);
 }
 `);

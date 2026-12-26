@@ -12,7 +12,7 @@ const STREET: RebuiltStreet = {
   ...{ id: 'osm:way/1', name: 'Long Avenue', wide: 12, days: [100, 200], every: 24 },
   line: [placeAt(0, 0), placeAt(400, 0)],
   mouths: [[20, 1, 3], [100, -1, 3], [130, 1, 3], [250, 1, 3], [390, -1, 3]],
-  room: [Array(17).fill(3.6), Array(17).fill(3.6)],
+  room: [Array<number>(17).fill(3.6), Array<number>(17).fill(3.6)],
 }; // prettier-ignore
 const blocks = blocksOf(STREET, lengthOf(STREET));
 
@@ -33,26 +33,26 @@ it('moves on day by day, one block after the other, until all is done', () => {
     expect(front - done).toBeLessThanOrEqual(REBUILD.window);
     before = { done, front, from: block!.from };
   }
-  expect(worksOn(STREET, blocks, 200)).toMatchObject({ done: expect.closeTo(400, 0) });
+  expect(worksOn(STREET, blocks, 200)!.done).toBeCloseTo(400, 0);
   expect(worksOn(STREET, blocks, 200)!.block).toBeUndefined();
 });
 
 it('closes the outer lanes of one block at a time, and says so only as that changes', () => {
   const close = vi.fn();
   const works = new Rebuilding([STREET], close);
-  works.step(undefined);
-  works.step(90);
+  works.step(undefined, 0);
+  works.step(90, 1);
   expect(close).not.toHaveBeenCalled();
-  for (const day of [100, 100, 101, 101]) works.step(day);
+  for (const [day, clock] of [[100, 2], [100, 3], [101, 4], [101, 5]] as const) works.step(day, clock); // prettier-ignore
   expect(close).toHaveBeenCalledTimes(1);
   expect(close.mock.lastCall![0]).toMatchObject([{ id: 'osm:way/1', from: 0, to: 100, wide: 6 }]);
-  for (const day of [120, 140, 150]) works.step(day);
-  // The days still fly by.
+  // The days fly by, some for more than one frame.
+  for (const [day, clock] of [[120, 6], [140, 6.02], [140, 6.04], [150, 6.06], [150, 6.4]] as const) works.step(day, clock); // prettier-ignore
   expect(close).toHaveBeenCalledTimes(1);
-  works.step(150);
+  works.step(150, 6.6);
   expect(close.mock.lastCall![0]).toMatchObject([{ from: 100, to: 250 }]);
-  works.step(300);
-  works.step(300);
+  works.step(300, 7);
+  works.step(300, 8);
   expect(close.mock.lastCall![0]).toEqual([]);
   expect(worksDay({ today: 100, ahead: 30 })).toBe(130);
   expect(worksDay({})).toBeUndefined();
@@ -75,11 +75,12 @@ it('makes only the pieces of that block narrower, and as wide as before once the
   } as unknown as LifeGeometry;
   const { id, line } = STREET;
   const [first, second] = blocks.map((block) => new Closures([{ id, line, ...block, wide: 6 }]));
-  first!.fit(tile, geo);
-  first!.fit(tile, geo);
+  expect(first!.fit(tile, geo)).toBe(true);
+  expect(first!.fit(tile, geo)).toBe(false);
   expect(geo.widths).toEqual([6, 12, 8]);
-  second!.fit(tile, geo, first);
+  expect(second!.fit(tile, geo)).toBe(true);
   expect(geo.widths).toEqual([12, 6, 8]);
-  new Closures([]).fit(tile, geo, second);
+  // One that nobody asked about it, as its tile was out of view, still knows how wide it was.
+  expect(new Closures([]).fit(tile, geo)).toBe(true);
   expect(geo.widths).toEqual([12, 12, 8]);
 });

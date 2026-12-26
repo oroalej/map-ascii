@@ -20,13 +20,17 @@ export type Closure = {
   wide: number;
 };
 
+/**
+ * How wide each street was that has been made narrower, for as long as its tile's geometry is kept
+ * anywhere: that may be long after the world let the tile go, and after another block was closed.
+ */
+const before = new WeakMap<LifeGeometry, Map<number, number>>();
+
 export class Closures {
   private readonly all: readonly (Closure & {
     hash: number;
     along: (at: readonly [number, number]) => number;
   })[];
-  /** How wide each street was that has been made narrower. */
-  private readonly before = new WeakMap<LifeGeometry, Map<number, number>>();
 
   constructor(closures: readonly Closure[]) {
     this.all = closures.map((one) => {
@@ -52,21 +56,20 @@ export class Closures {
       }
   }
 
-  /** Which streets of a tile they have made narrower, and by how much. */
-  widths(tile: TileId, geo: LifeGeometry): string {
-    return this.before.has(geo) ? [...this.of(tile, geo)].join(' ') : '';
-  }
-
-  /** Has the streets of a tile be as wide as they are now; `old` are those that were closed until now. */
-  fit(tile: TileId, geo: LifeGeometry, old?: Closures) {
-    for (const [line, width] of old?.before.get(geo) ?? []) geo.widths[line] = width;
-    old?.before.delete(geo);
-    if (this.before.has(geo)) return;
-    const before = new Map<number, number>();
-    for (const [line, wide] of this.of(tile, geo)) {
-      before.set(line, geo.widths[line]!);
-      geo.widths[line] = wide;
+  /** Has the streets of a tile be as wide as they are now, and says whether any was not. */
+  fit(tile: TileId, geo: LifeGeometry): boolean {
+    const own = before.get(geo);
+    const now = new Map(this.of(tile, geo));
+    if (!own && !now.size) return false;
+    const widths = new Map(own);
+    for (const line of now.keys()) if (!widths.has(line)) widths.set(line, geo.widths[line]!);
+    let other = false;
+    for (const [line, width] of widths) {
+      const next = now.get(line) ?? width;
+      other ||= next !== geo.widths[line];
+      geo.widths[line] = next;
     }
-    if (before.size) this.before.set(geo, before);
+    before.set(geo, widths);
+    return other;
   }
 }

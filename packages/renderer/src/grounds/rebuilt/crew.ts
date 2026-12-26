@@ -78,7 +78,7 @@ export class Rebuilders implements Troop {
     const [east, south] = this.ground.meters([bounds[2], bounds[1]]);
     const added = this.all.flatMap(({ street, crew }) => {
       const { box } = street;
-      const near = wide <= CREW.far && box[0] < east! && box[2] > west! && box[1] < south! && box[3] > north!; // prettier-ignore
+      const near = wide <= CREW.far && box[0] < east && box[2] > west && box[1] < south && box[3] > north; // prettier-ignore
       crew.begin(scene, near);
       const works = near ? this.works(street) : undefined;
       if (works?.block) this.builds(street, works, crew, scene);
