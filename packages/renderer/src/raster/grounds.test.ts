@@ -60,8 +60,13 @@ it('is asked for only by the tiles that it lies in', () => {
 it('has hot springs as grass with pools of water, and their trees and lamps from close by', () => {
   const laid = { courses: [], ponds: [], springs: [{ ...SPRINGS, from: 1990 }] };
   const props = (z: number, era?: number) => all((withGrounds({}, laid, at(z), era) as Record<string, ReturnType<typeof layer> | undefined>)[LAYER]).map(({ properties }) => properties); // prettier-ignore
-  expect(props(14).map(({ class: name }) => name)).toEqual(['grass', 'water_area', 'water_area']);
-  expect(props(14)[1]!.kind).toBe(GroundKind.pool);
+  expect(props(14).map(({ class: name }) => name)).toEqual([
+    'grass',
+    'paving',
+    'water_area',
+    'water_area',
+  ]);
+  expect(props(14)[2]!.kind).toBe(GroundKind.pool);
   const close = props(16);
   expect(close.filter(({ class: name }) => name === 'tree')).toHaveLength(SPRINGS.trees.length);
   expect(close.find(({ class: name }) => name === 'furniture')).toMatchObject({ variant: 'lamp' });

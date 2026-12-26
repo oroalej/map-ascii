@@ -897,7 +897,7 @@ Static event crowds do not occupy simulated agents or receive worker ticks. Figu
 | `<city>.silt.json` (gzipped) | < 16 KiB; the rivers that turn brown (Naga: 10.2 KiB, 62 stretches) |
 | `<city>.quarters.json` (gzipped) | < 10 KiB, and part of the startup JSON; a letter for each 40 m of ground and the soils (Naga: 6.7 KiB) |
 | `<city>.roofs.json` (gzipped) | < 8 KiB, and part of the startup JSON; the large roofs' colors and a letter for each 120 m of ground (Naga: 7.5 KiB) |
-| `<city>.grounds.json` (gzipped) | < 8 KiB; the golf course, the ponds, the landfill, the large fields and the hot springs, fetched with the first tile that some of them may lie in (Naga: 5.2 KiB) |
+| `<city>.grounds.json` (gzipped) | < 8 KiB; the golf course, the ponds, the landfill, the large fields and the hot springs, fetched with the first tile that some of them may lie in (Naga: 5.3 KiB) |
 | `<city>.lay.json` (gzipped) | < 8 KiB; the roads and creeks that fields lie along (Naga: 7.9 KiB, 281 lines) |
 | `<city>.greens.pmtiles` | < 800 KiB, of which only the tiles in view are fetched (Naga: 695 KiB) |
 | `<city>.runoff.json` (gzipped) | < 60 KiB; packed columns, coordinates in steps of 5e-6° (about half a meter), fetched only in hard rain |

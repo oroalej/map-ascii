@@ -52,7 +52,7 @@ void main() {
   int made = madeAt(mid);
   float d = inside(mid);
   bool water = made == ${Ground.water};
-  if (d > 0.0 || (!water && made != ${Ground.earth} && made != ${Ground.spot} && made != ${Ground.grass} && made != ${Ground.field} && made != ${Ground.bed})) discard;
+  if (d > 0.0 || (!water && made != ${Ground.earth} && made != ${Ground.spot} && made != ${Ground.grass} && made != ${Ground.field} && made != ${Ground.paving} && made != ${Ground.bed})) discard;
   vec4 edge = edges(on);
   bool pool = u_pool.w > 0.0;
   float deck = max(edge.r, edge.b);
@@ -140,7 +140,7 @@ ${litGlsl}  float speck = diceOf(hash, 16), other = diceOf(hash, 24);
   }
   ink *= mix(1.0, tone, pool ? 0.35 : 1.0);
   // The water gives back what light there is, so that a pool is a pool in a downpour as well.
-  vec3 dim = pool ? ink * clamp(0.4 + 1.8 * light, 0.62, 1.0) : quiet(ink, 8.0);
+  vec3 dim = pool ? ink * clamp(0.45 + 1.8 * light, 0.72, 1.0) : quiet(ink, 8.0);
   put(glyph, mix(dim, ink * min(${float(LOOK.sunny)} + shines, 1.0 / max(ink.r, max(ink.g, ink.b))), sun), seen);
 }
 `);

@@ -81,8 +81,10 @@ function groundsIn(
   for (const [i, { ring, from = -Infinity }] of ponds.entries())
     if (era === undefined || era >= from)
       area(ring, { id: `grounds:pond-${i + 1}`, class: 'water_area', kind: GroundKind.pond });
-  for (const { id, lawn, pools, lamps, trees, from = -Infinity } of springs) {
+  for (const { id, lawn, decks, pools, lamps, trees, from = -Infinity } of springs) {
     if ((era !== undefined && era < from) || !area(lawn, { id: `grounds:${id}`, class: 'grass', kind: 'landuse=grass' })) continue; // prettier-ignore
+    for (const [i, ring] of decks.entries())
+      area(ring, { id: `grounds:${id}/deck-${i + 1}`, class: 'paving', kind: 'place=square' });
     for (const [i, { ring }] of pools.entries())
       area(ring, { id: `grounds:${id}/pool-${i + 1}`, class: 'water_area', kind: GroundKind.pool });
     plant(id, trees);

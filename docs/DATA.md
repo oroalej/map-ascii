@@ -1012,7 +1012,7 @@ A pack file `grounds/<slug>.json` with a `landfill` or with `tilled` fields (sch
 A pack file `grounds/<slug>.json` with `springs` (`SpringsGround`). Step 16 puts them into `<city>.grounds.json`.
 
 - `lawn` (the grass of the clearing), `decks` (paved ground), and `pools`, each with its `ring`, `heat_c`, `depth_m` and where its `steps` go in. Over 26 °C a pool steams, and the more the warmer it is.
-- `paths` are the ways people go. The first begins at the gate, they meet at corners that they share, and one leads to the steps of each pool. `bridges` are pairs of places from bank to bank.
+- `paths` are the ways people go. The first begins at the gate, they meet at corners that they share, and one leads to the steps of each pool, which validation checks. Where a path crosses mapped water it needs a bridge. `bridges` are pairs of places from bank to bank.
 - `lamps`, `trees` (place, height and crown), `hours` and, if a source has it, `from`.
 - Keep real and made-up parts apart in the notes of `sources`.
 

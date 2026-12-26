@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { VisibleAgent } from '../../life/simulate';
-import { metersTo, sceneOn } from '../../wildlife/frog-testing';
+import { metersTo, placeAt, sceneOn } from '../../wildlife/frog-testing';
 import type { WildScene } from '../../wildlife/scene';
 import { insideOf } from '../sheet';
 import { GROUND, SPRINGS } from '../testing';
@@ -95,8 +95,8 @@ it('has them lie in the pools, walk on land, and never jump or come out of nowhe
         const from = placeOf(before);
         expect(Math.hypot(at[0] - from[0], at[1] - from[1])).toBeLessThan(0.3);
       } else if (nth) expect(Math.hypot(at[0] - 11, at[1] - 40)).toBeLessThan(1);
-      expect(!!agent.bathing).toBe(inPool(agent));
-      if (agent.bathing) bathed++;
+      expect(!!agent.drawn).toBe(inPool(agent));
+      if (agent.drawn) bathed++;
       else walked++;
       last.set(agent.drawSeed!, agent);
     }
@@ -129,7 +129,7 @@ it('sends everybody home by the gate in a storm', () => {
 it('answers a click: whoever is there says how the water is, and the hot pool steams up', () => {
   const them = bathers();
   const [first] = play(them, 1);
-  const one = first!.added!.find(({ bathing }) => bathing)!;
+  const one = first!.added!.find(({ drawn }) => drawn)!;
   them.poke([one.lng, one.lat]);
   const now = play(them, 1, {}, 1)[1]!;
   const said = now.added!.find(({ drawSeed }) => drawSeed === one.drawSeed)!.emoji!;
@@ -142,4 +142,40 @@ it('shows nobody from far up, and nothing far from the view', () => {
   const away = sceneOn(() => 'grass', { middle: [3000, 0], minutes: 840 });
   const { added, touches, fastest } = bathers().update(away);
   expect([added, touches, fastest]).toEqual([[], [], 0]);
+});
+
+it('counts a stay from when all of them are in the pool, however far the gate is', () => {
+  const far = { ...SPRINGS, paths: [[placeAt(11, 190), placeAt(11, 0), SPRINGS.pools[0]!.steps], SPRINGS.paths[1]!] }; // prettier-ignore
+  const them = new Bathers([new Bath(far, GROUND)], GROUND);
+  const frames = play(them, 900);
+  const share = (from: number, to: number) => {
+    const all = frames.slice(from * 5, to * 5).flatMap(({ added = [] }) => added);
+    return all.filter((agent) => agent.fieldLabel?.startsWith('Bather')).length / all.length;
+  };
+  expect(share(300, 600)).toBeGreaterThan(0.3);
+  expect(share(600, 900)).toBeGreaterThan(0.3);
+});
+
+it('is no water that hides whoever is on a bridge or on the rim', () => {
+  for (const { added = [] } of play(bathers(), 60)) expect(added.every(({ bathing }) => bathing)).toBe(true); // prettier-ignore
+});
+
+it('has each of them go as they get to the gate, and steam only where some is in view', () => {
+  const them = bathers();
+  play(them, 20);
+  const leaving = play(them, 240, { storm: true }, 20);
+  for (const { added = [] } of leaving)
+    for (const agent of added) {
+      const [x, y] = placeOf(agent);
+      // Nobody stands at the gate and waits for the others.
+      if (Math.hypot(x - 11, y - 40) < 0.05) expect(agent.flap).not.toBe(0);
+    }
+  const aside = sceneOn(() => 'grass', {
+    size: [40, 40],
+    middle: [120, 0],
+    wide: 0.6,
+    minutes: 390,
+  });
+  expect(bathers().update(aside).seen).not.toContain('hot-springs');
+  expect(bathers().update({ ...VIEW, minutes: 390 }).seen).toContain('hot-springs');
 });

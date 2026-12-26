@@ -162,7 +162,9 @@ function isSprings(value: unknown): value is Springs {
       pools,
       ({ ring, heat, deep, steps }) => places(ring, 3) && numbers([heat, deep], 2) && numbers(steps, 2), // prettier-ignore
     ) &&
+    !!pools?.length &&
     all(paths, (line) => places(line, 2)) &&
+    !!paths?.length &&
     all(bridges, (line) => places(line, 2)) &&
     places(lamps, 0) &&
     all(trees, (one) => numbers(one, 4)) &&

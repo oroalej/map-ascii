@@ -38,6 +38,8 @@ it('takes only hot springs that are whole', () => {
     { lawn: ring.slice(1) },
     { pools: [{ ring, heat: 39, deep: 1.5 }] },
     { pools: undefined },
+    { pools: [] },
+    { paths: [] },
     { paths: [[place]] },
     { trees: [place] },
     { hours: [7] },

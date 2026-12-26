@@ -10,6 +10,7 @@ import { clamp } from '../../math';
 import { leanAt, type Climb, type Lean } from '../../rise/lean';
 import { type Head, type Look, Plume, viewFrom } from '../../rise/plume';
 import type { LiveTouch } from '../../touch/touches';
+import { inside } from '../../wildlife/plane';
 import type { WildScene } from '../../wildlife/scene';
 import { placeIn, type Bath, type Pool } from './plan';
 
@@ -123,6 +124,11 @@ export class Steam {
       ...{ layer: 'over', calm: true },
       draw: (pen) => this.plume.draw(pen, heads, air),
     };
+  }
+
+  /** Whether any of it is in a view. */
+  shows(bounds: WildScene['bounds']) {
+    return this.puffs.some(({ at }) => inside(bounds, this.ground.lngLat(at), STEAM.size));
   }
 
   private step(scene: WildScene, much: number, dt: number) {

@@ -35,7 +35,7 @@ export const BATHERS = {
   wades: 0.42,
   behind: 1.25,
   turns: 2.6,
-  /** How long they stay in a pool, and in one place of it, s; children sooner move on. */
+  /** How long they stay in a pool once they are all in it, and in one place of it, s; children sooner move on. */
   stays: [70, 170],
   rests: [14, 42],
   child: 0.45,
@@ -73,6 +73,8 @@ type Member = {
   /** Where they are going, after so many s; and until when they rest where they are. */
   way?: Way | undefined;
   waits: number;
+  /** Whether they have got to the party's pool. */
+  there: boolean;
   rests: number;
   /** The pool they are in, whether they sit on its rim, and how often they have moved. */
   pool: Pool | undefined;
@@ -83,7 +85,8 @@ type Member = {
   walked: number;
   tells?: { at: number; mood: EmojiCue['mood']; poke?: true } | undefined;
 };
-type Party = { seed: number; members: Member[]; pool: Pool; until: number; left: number; goes: boolean }; // prettier-ignore
+/** `until` is known once all of them are in the pool. */
+type Party = { seed: number; members: Member[]; pool: Pool; until?: number | undefined; left: number; goes: boolean }; // prettier-ignore
 type Place = { bath: Bath; seed: number; steam: Steam; parties: Party[]; next: number; made: number; steams: boolean; peopled: boolean }; // prettier-ignore
 
 const between = ([from, to]: readonly [number, number], share: number) =>
@@ -141,7 +144,7 @@ export class Bathers implements Troop {
       place.steams = !!cloud;
       if (cloud) {
         touches.push(cloud);
-        seen.add('hot-springs');
+        if (steam.shows(bounds)) seen.add('hot-springs');
       }
       if (scene.wide > BATHERS.far) {
         place.peopled = false;
@@ -186,7 +189,10 @@ export class Bathers implements Troop {
       this.decide(place, party, clock, most === 0);
       for (const member of party.members) this.move(place, party, member, clock, since, cues);
     }
-    place.parties = place.parties.filter(({ goes, members }) => !goes || members.some(({ way }) => way)); // prettier-ignore
+    // Each of them is gone once they are at the gate.
+    for (const party of place.parties)
+      if (party.goes) party.members = party.members.filter(({ way }) => way);
+    place.parties = place.parties.filter(({ members }) => members.length);
   }
 
   /** Some who come together: at the gate, or `there` already. */
@@ -200,17 +206,16 @@ export class Bathers implements Troop {
       return {
         ...{ id: drawSeedOf(seed & 0xffffff, i + 1), child, at: bath.gate, heads: [-1, 0], waits: i * (BATHERS.behind / BATHERS.walks) }, // prettier-ignore
         dress: DRESS[Math.floor(own(Dice.dress, i) * DRESS.length)]!,
-        ...{ rests: 0, pool: undefined, sits: false, moves: 0, walked: 0 },
+        ...{ rests: 0, pool: undefined, sits: false, there: false, moves: 0, walked: 0 },
       };
     });
     const pool = this.choose(place, members, seed, 0);
-    const party: Party = { seed, members, pool, until: 0, left: 1 + Math.floor(3 * own(Dice.pools)), goes: false }; // prettier-ignore
-    party.until = clock + between(BATHERS.stays, own(Dice.stay));
+    const party: Party = { seed, members, pool, left: 1 + Math.floor(3 * own(Dice.pools)), goes: false }; // prettier-ignore
     if (!there) {
       for (const member of members) this.send(place, party, member, pool);
       return party;
     }
-    party.until -= 0.8 * (party.until - clock) * own(Dice.stay, 1);
+    party.until = clock + between(BATHERS.stays, own(Dice.stay)) * (1 - 0.8 * own(Dice.stay, 1));
     for (const member of members) {
       member.waits = 0;
       this.settle(place, party, member, pool, clock);
@@ -237,7 +242,12 @@ export class Bathers implements Troop {
   private decide(place: Place, party: Party, clock: number, closed: boolean) {
     if (party.goes) return;
     const { bath } = place;
-    if (!closed && (clock < party.until || party.members.some(({ way }) => way))) return;
+    if (!closed) {
+      if (party.until === undefined && party.members.every(({ there }) => there))
+        party.until = clock + between(BATHERS.stays, sample(party.seed, party.left, Dice.stay));
+      if (party.until === undefined || clock < party.until || party.members.some(({ way }) => way))
+        return;
+    }
     party.left--;
     party.goes = closed || party.left <= 0;
     if (party.goes) {
@@ -256,13 +266,14 @@ export class Bathers implements Troop {
       this.send(place, party, member, next);
     });
     party.pool = next;
-    party.until = clock + between(BATHERS.stays, sample(party.seed, party.left, Dice.stay));
+    party.until = undefined;
   }
 
   /** Off to a place in a pool, by the paths. */
   private send(place: Place, party: Party, member: Member, pool: Pool) {
     const { bath } = place;
     const out = outOf(member, party);
+    member.there = false;
     member.moves++;
     const to = placeIn(pool, member.id, member.moves, BATHERS.rim, othersIn(place, member));
     this.lead(member, [...out, ...bath.way(out.at(-1)!, pool.steps), off(pool.steps, pool.enters, 0.9), to]); // prettier-ignore
@@ -278,6 +289,7 @@ export class Bathers implements Troop {
   /** They are at their place in it: lying there, or on the rim beside it. */
   private settle(place: Place, party: Party, member: Member, pool: Pool, clock: number) {
     member.pool = pool;
+    member.there = true;
     member.moves++;
     member.at = placeIn(pool, member.id, member.moves, BATHERS.rim, othersIn(place, member, party));
     const way = 2 * Math.PI * sample(member.id, member.moves, Dice.walking);
@@ -338,6 +350,7 @@ export class Bathers implements Troop {
     if (way.at < long) return;
     member.way = undefined;
     if (party.goes) return;
+    member.there = true;
     this.rest(member, clock);
     if (member.seat) member.sits = true;
     else if (!member.child && pool && sample(member.id, member.moves, Dice.sits) < BATHERS.dangles) this.sit(member, pool, false); // prettier-ignore
@@ -356,6 +369,8 @@ export class Bathers implements Troop {
     const said = tells && clock >= tells.at && clock < tells.at + (tells.poke ? BATHERS.minds : BATHERS.tells); // prettier-ignore
     const all: VisibleAgent = {
       ...{ kind: 'person', lng, lat, flap, drawSeed: id, stays: true },
+      // On the planks over the stream as well, and on the rim: no water hides them.
+      bathing: true,
       ahead: ground.lngLat(off(at, heads, 1)),
       side: ground.lngLat(off(at, heads, 0, 1)),
       fieldLabel: pool || sits ? 'Bather in the hot springs (simulated)' : 'On the way to the hot springs (simulated)', // prettier-ignore
@@ -369,7 +384,6 @@ export class Bathers implements Troop {
     const step = way ? 1 + (Math.floor(walked / 0.35) & 1) : child ? splashing(id, clock) : own < 0.25 ? 1 + (Math.floor(own * 16) & 1) : 0; // prettier-ignore
     return {
       ...all,
-      bathing: true,
       drawn: [{ figure: POOL_FIGURES[child ? 'kid' : 'soaks'], step, colors: [dress[1], SKIN, HAIR], bare: true, tall: 0.3 }], // prettier-ignore
     };
   }

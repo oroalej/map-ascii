@@ -491,35 +491,47 @@ export const TilledGround = z.strictObject({
  * Hot springs that people bathe in (grounds.ts): their pools, how warm each is and where its steps go in,
  * the paved ground round them, and the ways there. The first path begins at the gate.
  */
-export const SpringsGround = z.strictObject({
-  lawn: SimpleRing,
-  decks: z.array(SimpleRing).min(1),
-  pools: z
-    .array(
-      z.strictObject({
-        ring: SimpleRing,
-        heat_c: z.number().min(10).max(60),
-        depth_m: z.number().min(0.2).max(3),
-        steps: LngLat,
-      }),
-    )
-    .min(1)
-    .max(12),
-  paths: z.array(z.array(LngLat).min(2)).min(1),
-  bridges: z.array(z.tuple([LngLat, LngLat])).default([]),
-  lamps: z.array(LngLat).default([]),
-  trees: z
-    .array(
-      z.strictObject({
-        at: LngLat,
-        height_m: z.number().min(2).max(40),
-        crown_m: z.number().min(1).max(20),
-      }),
-    )
-    .default([]),
-  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
-  from: Year.optional(),
-});
+export const SpringsGround = z
+  .strictObject({
+    lawn: SimpleRing,
+    decks: z.array(SimpleRing).min(1),
+    pools: z
+      .array(
+        z.strictObject({
+          ring: SimpleRing,
+          heat_c: z.number().min(10).max(60),
+          depth_m: z.number().min(0.2).max(3),
+          steps: LngLat,
+        }),
+      )
+      .min(1)
+      .max(12),
+    paths: z.array(z.array(LngLat).min(2)).min(1),
+    bridges: z.array(z.tuple([LngLat, LngLat])).default([]),
+    lamps: z.array(LngLat).default([]),
+    trees: z
+      .array(
+        z.strictObject({
+          at: LngLat,
+          height_m: z.number().min(2).max(40),
+          crown_m: z.number().min(1).max(20),
+        }),
+      )
+      .default([]),
+    hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+    from: Year.optional(),
+  })
+  .refine(({ hours: [opens, closes] }) => opens < closes, 'hot springs open before they close')
+  .refine(({ paths, pools }) => {
+    // Every place that one gets to from the gate, by corners that paths share.
+    const met = new Set([String(paths[0]![0])]);
+    for (let before = 0; before < met.size;) {
+      before = met.size;
+      for (const path of paths)
+        if (path.some((at) => met.has(String(at)))) for (const at of path) met.add(String(at));
+    }
+    return pools.every(({ steps }) => met.has(String(steps)));
+  }, "paths lead from the gate to every pool's steps");
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */
 export const SiteStructure = z
