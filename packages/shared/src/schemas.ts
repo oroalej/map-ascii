@@ -103,7 +103,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, WORKS_THINGS, YARD_CRAFTS, YARD_PAINTS, type Grounds } from './grounds'; // prettier-ignore
+import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, WORKS_CRAFTS, WORKS_THINGS, YARD_CRAFTS, YARD_PAINTS, type Grounds } from './grounds'; // prettier-ignore
 import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
@@ -548,6 +548,8 @@ const Paint = z.string().regex(/^#[0-9a-f]{6}$/, 'expected a color such as #c824
 /** What stands in the open or on the roofs where something is made or raised (grounds.ts `Works`). */
 export const WorksGround = z.strictObject({
   bare: SimpleRing.optional(),
+  /** That ground is of pale gravel, not of earth. */
+  gravel: z.literal(true).optional(),
   things: z
     .array(
       Faced.extend({
@@ -556,20 +558,33 @@ export const WorksGround = z.strictObject({
         high_m: z.number().positive().max(30),
         /** How high the roof is that it stands on. */
         roof_m: z.number().positive().max(30).optional(),
-        /** A row of so many, evenly from there to here. */
+        /** A row of so many, evenly from there to here; or where a belt goes up to `high_m`, from `roof_m` at its near end. */
         to: LngLat.optional(),
         many: z.int().min(2).max(24).optional(),
         paint: Paint.optional(),
-      }).refine(({ to, many }) => !to === !many, {
-        message: 'a row needs both where it ends and how many it has',
+      }).refine(({ kind, to, many }) => (kind === 'belt' ? to && !many : !to === !many), {
+        message: 'a row needs both where it ends and how many it has, a belt only where it ends',
         path: ['many'],
       }),
     )
     .min(1),
   round: z.array(LngLat).min(2).optional(),
   parked: z
-    .array(Faced.extend({ craft: z.enum(YARD_CRAFTS), paint: z.enum(YARD_PAINTS).optional() }))
+    .array(Faced.extend({ craft: z.enum(WORKS_CRAFTS), paint: z.enum(YARD_PAINTS).optional() }))
     .default([]),
+  /** An excavator that loads a dump truck, which tips it elsewhere: `home` begins where it does and ends where it is loaded, as `there` begins. */
+  haul: z
+    .strictObject({
+      digger: Faced,
+      heap: LngLat,
+      there: z.array(LngLat).min(3),
+      home: z.array(LngLat).min(3),
+    }) // prettier-ignore
+    .refine(({ there, home }) => String(there[0]) === String(home.at(-1)), {
+      message: 'the way there begins where the way home ends',
+      path: ['there'],
+    })
+    .optional(),
   hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
 });
 /** A field that tractors work, along lines of this bearing. */

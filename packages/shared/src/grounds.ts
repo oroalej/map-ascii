@@ -126,15 +126,23 @@ export type YardPaint = (typeof YARD_PAINTS)[number];
  */
 export type Works = {
   id: string;
-  /** What of it is driven or walked bare. */
+  /** What of it is driven or walked bare, and whether pale gravel lies there instead of earth. */
   bare?: Place[];
+  gravel?: true;
   things: WorksThing[];
   /** The way that somebody who works there goes, over and over, and what is parked there meanwhile. */
   round?: Place[];
-  parked: { craft: (typeof YARD_CRAFTS)[number]; at: Facing; paint?: YardPaint }[];
+  parked: { craft: (typeof WORKS_CRAFTS)[number]; at: Facing; paint?: YardPaint }[];
+  haul?: WorksHaul;
   /** When anybody works there, and its vents steam, h. */
   hours: [number, number];
 };
+/**
+ * An excavator digs where a `heap` begins and loads a dump truck at the end of its way `home`. That
+ * drives `there`, stops, backs straight to where its way home starts, tips what it has, and comes back.
+ */
+export type WorksHaul = { digger: Facing; heap: Place; there: Place[]; home: Place[] };
+export const WORKS_CRAFTS = ['container', 'truck', 'dumptruck'] as const;
 export type WorksThing = {
   kind: (typeof WORKS_THINGS)[number];
   /** Its middle, and which way its longer side lies. */
@@ -144,14 +152,27 @@ export type WorksThing = {
   high: number;
   /** How high the roof is that it stands on, m; 0 on the ground. */
   on: number;
-  /** A row of so `many`, evenly from there `to` here. */
+  /** A row of so `many`, evenly from there `to` here; or where a belt goes, whose near end is `on` and whose far end `high`. */
   to?: Place;
   many?: number;
   /** 0xRRGGBB, if it has a color that is known. */
   paint?: number;
 };
-/** A fan that turns, a vent that steams, a silo, crates in stacks, and a lamp on a post that burns by night. */
-export const WORKS_THINGS = ['fan', 'vent', 'silo', 'crates', 'lamp'] as const;
+/**
+ * A fan that turns, a vent that steams, a silo, crates in stacks, a lamp on a post that burns by night,
+ * a heap of gravel or sand, a bin or a machine in its case, and a belt that climbs from its near end up
+ * to so high at its far end, with what the heap there is of.
+ */
+export const WORKS_THINGS = [
+  'fan',
+  'vent',
+  'silo',
+  'crates',
+  'lamp',
+  'heap',
+  'bin',
+  'belt',
+] as const;
 /** A field so large that tractors work it, along lines that lie `way`, radians from east round through south. */
 export type TilledField = {
   ring: Place[];
@@ -396,22 +417,29 @@ const isWorksThing = (value: unknown) => {
     WORKS_THINGS.includes(kind!) &&
     numbers(at, 3) &&
     [long, wide, high, on].every(Number.isFinite) &&
-    (to ? numbers(to, 2) && Number.isInteger(many) && many! > 1 : many === undefined) &&
+    (to ? numbers(to, 2) : kind !== 'belt') &&
+    (to && kind !== 'belt' ? Number.isInteger(many) && many! > 1 : many === undefined) &&
     Number.isInteger(paint)
   );
 };
 function isWorks(value: unknown): value is Works {
   if (!value || typeof value !== 'object') return false;
-  const { id, bare, round, things, parked, hours } = value as Partial<Works>;
+  const { id, bare, gravel, round, things, parked, haul, hours } = value as Partial<Works>;
   return (
     typeof id === 'string' &&
     (bare === undefined || places(bare, 3)) &&
+    (gravel === undefined || gravel === true) &&
     (round === undefined || places(round, 2)) &&
     every(things, isWorksThing) &&
     every(parked, (one) => {
       const { craft, at, paint } = one as Partial<Works['parked'][number]>;
-      return YARD_CRAFTS.includes(craft!) && numbers(at, 3) && (paint === undefined || YARD_PAINTS.includes(paint)); // prettier-ignore
+      return WORKS_CRAFTS.includes(craft!) && numbers(at, 3) && (paint === undefined || YARD_PAINTS.includes(paint)); // prettier-ignore
     }) &&
+    (haul === undefined ||
+      (numbers(haul.digger, 3) &&
+        numbers(haul.heap, 2) &&
+        places(haul.there, 2) &&
+        places(haul.home, 2))) && // prettier-ignore
     numbers(hours, 2)
   );
 }

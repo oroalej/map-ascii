@@ -19,6 +19,8 @@ export const Upright = { sheet: 0, line: 1, stamp: 2 } as const;
 export const KINDS = 4;
 /** In place of how often a picture repeats: it is as large as it is drawn, in the middle, and round it goes on what is in its first corner. */
 export const FITTED = 255;
+/** The same: only the half of the piece by its first corner is there, up to the line from its second to its third. */
+export const HALVED = 254;
 /** What a side has no picture by, in the second look: it is seen through from there. */
 export const NOTHING = 255;
 
@@ -155,8 +157,8 @@ void raise(int corner_, mat2 units, vec2 origin, float floor_, vec3 at, vec3 alo
   bool front = turn < 0.0;
   int picture = front ? pictures & 255 : pictures >> 8;
   if (picture == ${NOTHING}) return;
-  bool fitted = more == ${FITTED};
-  int times = fitted ? 1 : max(more, 1);
+  bool fitted = more == ${FITTED}, halved = more == ${HALVED};
+  int times = fitted || halved ? 1 : max(more, 1);
   vec2 room = vec2(max(abs(along.x), abs(along.y)) / float(times), max(abs(up.x), abs(up.y)));
   // A picture that isn't stretched has its rows on the screen's, or on its columns.
   bool lies = abs(along.x) >= abs(along.y);
@@ -183,7 +185,7 @@ void raise(int corner_, mat2 units, vec2 origin, float floor_, vec3 at, vec3 alo
   // Its picture reads from left to right, and from the top, whichever way the piece lies.
   int corner = int(q.x) + 2 * int(q.y);
   bool back = abs(along.x) > abs(along.y) * 0.5 ? along.x < 0.0 : along.y < 0.0;
-  v_on = vec4(back ? 1.0 - q.x : q.x, 1.0 - q.y, raised[corner], 0.0);
+  v_on = vec4(back ? 1.0 - q.x : q.x, 1.0 - q.y, raised[corner], halved ? q.x + q.y : 0.0);
   v_foot = feet[corner];
   gl_Position = vec4((seen[corner] + u_offset) / u_box / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
@@ -255,6 +257,7 @@ void main() {
       raised = v_high.x + 0.4;
       foot = v_feet.xy;
     } else {
+      if (v_on.w > 1.0) discard;
       if (v_first.x > 0) {
         at = slot - ivec2(floor(v_ends.xy));
         at.x -= int(floor(float(at.y) * v_ends.z + 0.5));

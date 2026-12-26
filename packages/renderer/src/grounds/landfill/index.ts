@@ -37,7 +37,7 @@ export class Fills {
       ...landfills.map((landfill) => fillOf(landfill, ground)),
       ...depots.map((depot) => yardOf(depot, ground)),
       ...docks.flatMap((yard) => docksOf(yard, ground)),
-      ...works.flatMap(({ bare }) => (bare ? [plainOf(bare, ground)] : [])),
+      ...works.flatMap((one) => (one.bare ? [plainOf(one, one.bare, ground)] : [])),
     ];
   }
 

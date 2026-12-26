@@ -243,13 +243,15 @@ const docksOf = (
 });
 const worksOf = (
   id: string,
-  { bare, things, round, parked, hours }: NonNullable<LaidGrounds['works']>,
+  { bare, gravel, things, round, parked, haul, hours }: NonNullable<LaidGrounds['works']>,
 ): Works => ({
   id: id.replace('grounds/', ''),
   ...(bare && { bare: toMeter(open(bare)) }),
-  things: things.map(({ kind, size_m: [long, wide], high_m, roof_m = 0, to, many, paint, ...at }) => ({ kind, at: faced(at), long, wide, high: high_m, on: roof_m, ...(to && { to, many: many! }), ...(paint && { paint: parseInt(paint.slice(1), 16) }) })),
+  ...(gravel && { gravel }),
+  things: things.map(({ kind, size_m: [long, wide], high_m, roof_m = 0, to, many, paint, ...at }) => ({ kind, at: faced(at), long, wide, high: high_m, on: roof_m, ...(to && { to }), ...(many && { many }), ...(paint && { paint: parseInt(paint.slice(1), 16) }) })),
   ...(round && { round: toMeter(round) }),
   parked: parked.map(({ craft, paint, ...at }) => ({ craft, at: faced(at), ...(paint && { paint }) })),
+  ...(haul && { haul: { ...haul, digger: faced(haul.digger) } }),
   hours,
 }); // prettier-ignore
 /** A road's pieces, each with a name of its own; those of one road that meet share the place where they do. */

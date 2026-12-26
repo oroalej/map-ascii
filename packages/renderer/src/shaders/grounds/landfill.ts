@@ -30,7 +30,7 @@ const BITS = ['0.93, 0.93, 0.9', '0.42, 0.62, 0.92', '0.9, 0.36, 0.3', '0.95, 0.
 
 export const landfillFragment = letters(/* glsl */ `${sheetGlsl}
 uniform vec4 u_face;           // where the face begins on the ground, m, and a meter along it
-uniform vec2 u_open;           // how long the face is and how far behind it garbage lies open, m; below 0 for a yard without a fence
+uniform vec2 u_open;           // how long the face is and how far behind it garbage lies open, m; -1 for a yard without a fence, -2 for one of pale gravel
 uniform vec4 u_push;           // where earth is pushed in the pit from, and a meter that way
 uniform sampler2D u_shade;     // what the cells shade by themselves (shaders/select.ts), in red
 uniform float u_sunny;         // 0-1: how much of the sun there is (drawings/shade.ts)
@@ -39,7 +39,7 @@ const vec3 bits[${BITS.length}] = vec3[](${BITS.map((bit) => `vec3(${bit})`).joi
 void main() {
 ${startGlsl}  uint edgy = cellHash(site() + 577);
   // One with no fence round it goes over into what lies beside it.
-  bool unfenced = u_open.x < 0.0;
+  bool unfenced = u_open.x < 0.0, gravel = u_open.x < -1.5;
   if (edge.r < (unfenced ? ${float(LANDFILL_LOOK.fades)} : 1.8) * diceOf(edgy, 8)) discard;
 ${litGlsl}  float speck = diceOf(hash, 16), other = diceOf(hash, 24);
   bool lines = wide < ${float(LANDFILL_LOOK.lines)};
@@ -102,9 +102,11 @@ ${litGlsl}  float speck = diceOf(hash, 16), other = diceOf(hash, 24);
     glyph = weed ? (dice < 0.5 ? '"' : ',') : scrap ? '*' : dice < 0.36 ? '.' : dice < 0.58 ? ':' : dice < 0.64 ? ',' : ' ';
     ink = weed ? vec3(0.5, 0.62, 0.28) : scrap ? bit * 0.8 : vec3(0.88, 0.7, 0.54) * 0.86;
     plain = !weed && !scrap;
+    if (gravel && !weed) glyph = dice < 0.3 ? ':' : dice < 0.5 ? 'o' : dice < 0.62 ? '%' : dice < 0.8 ? '.' : ' ';
   }
   if (plain && full) glyph = glyph == ' ' ? '.' : glyph == ':' && speck < 0.4 ? '+' : glyph == '.' || glyph == ',' ? ':' : glyph;
+  if (gravel) ink = mix(ink, vec3(0.92, 0.89, 0.82) * (plain ? 0.8 + 0.2 * speck : 0.75), 0.8);
   ink *= tone * (1.0 - 0.34 * u_wet);
-  put(glyph, mix(quiet(unfenced ? ink * ${float(LANDFILL_LOOK.dims)} : ink, 8.0), ink * min(${float(LANDFILL_LOOK.sunny)}, 1.0 / max(ink.r, max(ink.g, ink.b))), sun), seen);
+  put(glyph, mix(quiet(unfenced && !gravel ? ink * ${float(LANDFILL_LOOK.dims)} : ink, 8.0), ink * min(${float(LANDFILL_LOOK.sunny)}, 1.0 / max(ink.r, max(ink.g, ink.b))), sun), seen);
 }
 `);

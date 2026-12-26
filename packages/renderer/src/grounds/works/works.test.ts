@@ -1,13 +1,15 @@
 import type { Works } from '@atlas/shared';
 import { expect, it } from 'vitest';
-import { tileAround, Uprights } from '../../drawings/upright';
+import { tileAround, UPRIGHT_STRIDE, Uprights } from '../../drawings/upright';
 import { HERE, placeAt } from '../../wildlife/frog-testing';
 import type { WildScene } from '../../wildlife/scene';
+import type { VisibleAgent } from '../../life/simulate';
 import { Paint } from '../../life/vehicles';
 import { GROUND } from '../testing';
 import { AtWorks } from '.';
 import { WORKS_PICTURES, type WorksPicture } from './pictures';
 import { placesOf, raiseWorks, type Detail } from './raise';
+import { Hauler } from './haul';
 import { Steam, STEAM } from './steam';
 
 type Thing = Works['things'][number];
@@ -35,10 +37,10 @@ const scene = (over: Partial<WildScene> = {}) =>
     wind: { strength: 0.5, dir: [1, 0] },
     ...over,
   }) as unknown as WildScene;
-const raised = (works: Works, detail: Detail) => {
+const raised = (works: Works, detail: Detail, runs = true) => {
   const list = new Uprights<WorksPicture>(WORKS_PICTURES);
   list.begin(tileAround({ lng: HERE[0], lat: HERE[1] }));
-  raiseWorks(list, works, GROUND, detail);
+  raiseWorks(list, works, GROUND, detail, runs);
   return list.length;
 };
 
@@ -56,6 +58,69 @@ it('draws fans and vents only from close by, and no lamp, which the tiles have',
     expect(raised(one, 'close')).toBeGreaterThanOrEqual(raised(one, 'plain'));
   }
   expect(raised({ ...BARN, things: [thing('lamp', 0, 0)] }, 'close')).toBe(0);
+});
+
+const YARD: Works = {
+  ...{ id: 'yard', parked: [], hours: [6, 18] },
+  things: [
+    { ...thing('heap', 0, 40), long: 20, wide: 14, high: 5 },
+    { ...thing('belt', 20, 20), to: placeAt(4, 38), wide: 1, on: 2, high: 7 },
+    { ...thing('bin', 22, 18), long: 4, wide: 4, high: 3 },
+  ],
+  haul: {
+    digger: [...placeAt(60, 12), -Math.PI / 2],
+    heap: placeAt(60, 21),
+    there: [placeAt(60, 5), placeAt(40, 5), placeAt(25, 5)],
+    home: [placeAt(33, 5), placeAt(25, 5), placeAt(25, -10), placeAt(80, -10), placeAt(80, 5), placeAt(60, 5)], // prettier-ignore
+  },
+};
+
+it('has a heap that is there from afar, and belts only from close by, which stand by night', () => {
+  const heap = { ...YARD, things: [YARD.things[0]!] };
+  // A round one has as many sides; along a ridge there are two more.
+  expect(raised(heap, 'far') - raised({ ...YARD, things: [{ ...YARD.things[0]!, long: 14 }] }, 'far')).toBe(2 * UPRIGHT_STRIDE); // prettier-ignore
+  const belt = { ...YARD, things: [YARD.things[1]!] };
+  expect(raised(belt, 'far')).toBe(0);
+  expect(raised(belt, 'plain', false)).toBe(raised(belt, 'plain', true));
+  const all = new AtWorks([YARD], GROUND);
+  all.update(scene());
+  expect(all.places).toHaveLength(1);
+  all.update(scene({ minutes: 1300 }));
+  expect(all.places).toEqual([]);
+});
+
+it('loads its dump truck, which tips the load elsewhere and comes back for another', () => {
+  const haul = new Hauler(YARD.haul!, GROUND, 3);
+  const seen: string[] = [];
+  let [ways, laden] = [0, 0];
+  let before = haul.pose;
+  for (let i = 0; i < 6000 && ways < 2; i++) {
+    haul.step(0.1, true);
+    const [truck, digger] = haul.agents(i / 10) as [VisibleAgent, VisibleAgent];
+    if (seen.at(-1) !== haul.part) {
+      seen.push(haul.part);
+      if (haul.part === 'waits') ways++;
+      if (haul.part === 'there') expect(truck.hauls).toBe('gravel');
+      if (haul.part === 'home') expect(truck.hauls).toBeUndefined();
+    }
+    if (truck.tips) laden++;
+    expect(digger.vehicle).toBe('excavator');
+    // It never jumps, and turns no faster than a truck does.
+    const { at, way } = haul.pose;
+    expect(Math.hypot(at[0] - before.at[0], at[1] - before.at[1])).toBeLessThan(0.5);
+    expect(way[0] * before.way[0] + way[1] * before.way[1]).toBeGreaterThan(0.9);
+    before = haul.pose;
+  }
+  expect(seen.slice(0, 6)).toEqual(['waits', 'there', 'backs', 'tips', 'home', 'waits']);
+  expect(laden).toBeGreaterThan(40);
+  // At night it stays where it is loaded.
+  while (haul.part !== 'waits') haul.step(0.1, false);
+  for (let i = 0; i < 600; i++) haul.step(0.1, false);
+  expect(haul.part).toBe('waits');
+  expect(haul.agents(0)[1]!.parked).toBe(true);
+  expect(haul.wave(haul.pose.at, 5)).toBe(true);
+  expect(haul.agents(6)[0]!.emoji).toMatchObject({ mood: 'wave' });
+  expect(haul.agents(9)[0]!.emoji).toBeUndefined();
 });
 
 it('has somebody go round it by day, and a truck there at any hour', () => {

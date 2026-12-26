@@ -1,0 +1,34 @@
+{
+  "id": "roofs/san-isidro-white-hall",
+  "title": "White hall beside the pale yard in San Isidro",
+  "buildings": [
+    {
+      "id": "roof/san-isidro-white-hall",
+      "color": "white",
+      "halls": [
+        {
+          "ring": [
+            [123.284106, 13.641208],
+            [123.284294, 13.641133],
+            [123.284179, 13.640857],
+            [123.283991, 13.640932],
+            [123.284106, 13.641208]
+          ]
+        }
+      ]
+    }
+  ],
+  "status": "draft",
+  "sources": [
+    {
+      "title": "Copernicus Sentinel-2, August to December 2026",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "A patch of about 33 by 22 m as bright as the white roofs of the warehouses in Mabolo, 10 m to a pixel. That it is a roof is a guess from that; its size and which way it lies are measured from the same patch."
+    },
+    {
+      "title": "Google Open Buildings 2.5D Temporal",
+      "url": "https://sites.research.google/gr/open-buildings/temporal/",
+      "note": "Nothing stood there in its picture of 2023."
+    }
+  ]
+}
