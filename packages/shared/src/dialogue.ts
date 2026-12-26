@@ -80,7 +80,9 @@ const ACCIDENT = [
 const CROWD = [
   ...['got-off', 'after-mass', 'under-cover', 'next-ride', 'haggles', 'bought'],
 ] as const;
-export const DialogueWork = z.enum([...WORKS, ...ACCIDENT, ...CROWD]);
+/** At the landfill: whoever waves a truck back to its place (`backing-up`), and its driver once it is empty. */
+const LANDFILL = ['backing-up', 'emptied'] as const;
+export const DialogueWork = z.enum([...WORKS, ...ACCIDENT, ...CROWD, ...LANDFILL]);
 export type DialogueWork = z.infer<typeof DialogueWork>;
 /** Those of them that have to do with an accident, and all others. */
 export type AccidentMoment = (typeof ACCIDENT)[number];

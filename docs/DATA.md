@@ -1003,6 +1003,14 @@ A file in the pack's `grounds/` (`LaidGrounds`) traces a golf course (`golf`) or
 - Trace from openly licensed pictures only. Sentinel-2 has 10 m to a pixel, so an edge is good to some 5 m.
 - When OpenStreetMap gets the place, take it out here once the published tiles have it.
 
+### Landfills and large fields
+
+A pack file `grounds/<slug>.json` with a `landfill` or with `tilled` fields (schemas in `packages/shared`). Step 16 puts them into `<city>.grounds.json`. All places are `[lng, lat]`.
+
+- `landfill`: `osm_id`, `yard` (all of it, bare ground), `heap`, optional `pit`, `way` (the track in from the road, first point at the road), `face` (from one end to the other of where trucks tip; the heap lies behind it), `deep_m` (how far garbage lies open behind the face), optional `push` (where the second bulldozer works) and `hours`.
+- `tilled`: a list of fields, each with `ring`, `bearing_deg` (the way its strips run), `lies` (`plowed`, `harrowed` or `planted`: what it is like where nobody works) and `worked` for the ones that have tractors.
+- Farm plots, their crews and the mapped surface keep out of both (`Grounds.taken`, `raster/grounds.ts`).
+
 ### Food places and dishes
 
 City packs may add `dishes/<slug>.json`: `dish/<slug>` ID, localized name and description, origin (`local`, `regional`, `contested`, `elsewhere`, `unknown`), 3–5 sourced facts and sources. Local and regional origins are relative to the city pack; geographic names belong in curated text. Landmark `known_for` IDs must resolve within that city. Optional `signatures` and `pasalubong` items have a name, optional note and source index into the landmark's sources. Dish facts index their own sources.

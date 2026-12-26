@@ -1054,3 +1054,11 @@ A house fire on the map (SPEC §4 "House fires") is made up: which house burns i
 **The map shows far more fires than there are.** Whoever watches one neighborhood sees one within a few minutes and the next about ten minutes later: thousands of times as many as in the real city, and each is over in minutes, where the one of 2022 took an hour. Both are so that a visitor gets to see one, and say nothing about how safe Naga is. How fast the trucks come, how many, the people with buckets and those who look on are illustrative as well: no source on response times in Naga or on bucket lines was found.
 
 What people shout is in the [dialogue review](../../packages/content/cities/naga/dialogue-review.md) ("Lines at a house fire"): "Igwang sulo!", since a house that burns is a *sulo* in Bikol, and *kalayo* is the general word for fire.
+
+## The landfill and the red fields in San Isidro
+
+Asked for by the owner on 2026-12-26 (SPEC §4 "Landfill" and "Large fields"). Links: `/naga?lat=13.62&lng=123.258&z=19` and `/naga?lat=13.6226&lng=123.2556&z=17.6`.
+
+- **The landfill** is on OpenStreetMap as "Naga City Sanitary Landfill" ([way 1138241807](https://www.openstreetmap.org/way/1138241807)), with a road into it (way 907314310). The raw data of the pipeline doesn't have it, as no query asks for `landuse=landfill`. The council approved it in February 2017, on 4.85 hectares ([Bicol Mail](https://www.bicolmail.net/single-post/2017/02/23/sp-highlights-san-isidro-sanitary-landfill)); by September 2019 it was "newly opened" ([Bicol Mail](https://www.bicolmail.net/single-post/2019/09/05/court-denies-macaraig-petition)). Both articles were read as search summaries only.
+- **Heap, pit and track** follow a Sentinel-2 picture of 2026-04-18, 10 m to a pixel. No source was found for its bulldozers, birds, hours or where the trucks tip: all of that is illustrative.
+- **The red fields** are the bare red earth in the same picture. The largest was half dark and half pale, so probably just then being plowed. No source says who farms them, with what, or what grows there: tractors and cane are illustrative.

@@ -181,7 +181,7 @@ export const lookInView = (atlas: AtlasState, now: number) => {
     runoff: waterInReach(atlas)?.shows(viewBounds(atlas), characterMeters(atlas.camera)),
     wild: [
       ...(wild.wildlife?.seen ?? []),
-      ...(wild.grounds.now(atlas)?.seen ?? []),
+      ...(wild.grounds.now(atlas)?.names(viewBounds(atlas), atlas.camera) ?? []),
       ...(watered(atlas)?.seen(characterMeters(atlas.camera)) ?? []),
       ...(screensSeen(atlas) ? (['screens'] as const) : []),
       ...(billboardsSeen(atlas) ? (['billboards'] as const) : []),
