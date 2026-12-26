@@ -1,6 +1,6 @@
 'use client';
 
-import type { BBox, ClimateConfig, TrafficMix } from '@atlas/shared';
+import type { BBox, TrafficMix } from '@atlas/shared';
 import { SIGN_ZOOM } from '@atlas/shared';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useUiStore } from '@/state/ui';
@@ -79,6 +79,7 @@ function useMountainClouds(): boolean {
 }
 
 export type CityAtlasProps = {
+  /** Without its credits, which `runtimeGzip` has. */
   metaState: MetaState;
   hasTours: boolean;
   /** Whether the pack has a history, so the year timeline has something to show. */
@@ -91,11 +92,9 @@ export type CityAtlasProps = {
   subdivisionLabel: string;
   /** The simulated traffic's vehicle mix (the city pack's `traffic`). */
   traffic?: TrafficMix | undefined;
-  /** The winds by season (the city pack's `climate`). */
-  climate?: ClimateConfig | undefined;
   /** The city's IANA time zone (the city pack's `timezone`). */
   timezone?: string | undefined;
-  /** Lossless gzip/base64 transport for the existing runtime Life and dialogue objects. */
+  /** What of the pack and its credits is too long to stand in the page as it is (lib/inline-runtime.ts), as gzip in base64. */
   runtimeGzip: string;
   /** Whether the city's street layer supplements mapped sidewalks. */
   sidewalksDerived?: boolean;
@@ -120,7 +119,7 @@ export type CityAtlasProps = {
 
 /** One city's atlas: the map and everything around it, with the view mirrored in the URL. */
 export function CityAtlas({
-  metaState,
+  metaState: bareMeta,
   hasTours,
   hasHistory = false,
   tourGroups,
@@ -129,7 +128,6 @@ export function CityAtlas({
   name,
   subdivisionLabel,
   traffic,
-  climate,
   timezone,
   runtimeGzip,
   sidewalksDerived = true,
@@ -152,7 +150,16 @@ export function CityAtlas({
     facades,
     screens,
     billboards,
+    climate,
+    credits,
   } = useMemo(() => decodeInlineRuntime(runtimeGzip), [runtimeGzip]);
+  const metaState = useMemo<MetaState>(
+    () =>
+      bareMeta.status === 'ready' && credits
+        ? { status: 'ready', meta: { ...bareMeta.meta, attribution: [...credits] } }
+        : bareMeta,
+    [bareMeta, credits],
+  );
   const { landmarks, request, loaded } = useLandmarks(slug);
   const startup = useUiStore((s) => s.startup);
   const status =
