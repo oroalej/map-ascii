@@ -109,11 +109,18 @@ export type Seen =
   | 'screens'
   | 'billboards'
   | 'landfill'
+  | 'building-ground'
+  | 'machine-yard'
   | 'large-fields'
+  | 'open-country'
+  | 'power-station'
+  | 'closed-road'
   | 'courts'
   | 'pumps'
   | 'golf'
   | 'golfcart'
+  | 'night-tables'
+  | 'grills'
   | Known
   | 'corn'
   | 'sugarcane'
@@ -873,6 +880,7 @@ export function lookAround(frame: LookFrame): InView {
   if (frame.runoff) seen.add('runoff');
   // From afar a street is a line, and nothing small has a drawing.
   if (isFar(camera)) {
+    for (const name of frame.wild ?? []) if (FROM_AFAR.has(name)) seen.add(name);
     if (floodShows(frame, meters, true)) seen.add('flood');
     return { seen: [...seen], installations: [], ...kinds };
   }
@@ -900,6 +908,8 @@ export function lookAround(frame: LookFrame): InView {
  * not blink while someone walks under a tree.
  */
 const LINGER_MS = 2000;
+/** Large enough to have a look of its own where a house or a street is a single character (grounds/open/). */
+const FROM_AFAR: ReadonlySet<Seen> = new Set(['open-country', 'corn']);
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
   'potholes', 'branches', 'construction', 'enforcers', 'stalls', 'tarps', 'covers', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist', 'valley-fog',

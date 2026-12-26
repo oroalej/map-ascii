@@ -23,6 +23,7 @@ import {
 } from './first-seen-rasters';
 import { bboxContains } from './geo';
 import { isStandingBuilding } from './obstacles';
+import { onTheMap } from './seen-houses';
 
 const BANDS = ['presence', 'height'] as const satisfies readonly Band[];
 export type HeightGrids = Record<(typeof BANDS)[number], TemporalGrid>;
@@ -168,6 +169,20 @@ const footprint = ({ geometry, properties }: Area) => ({
     : geometry.coordinates) as LngLat[][][],
 });
 
+/** The cells of a grid's zone that standing buildings cover, parts of them left out. */
+export const standingCells = (
+  features: readonly AtlasFeature[],
+  { epsg }: Pick<TemporalGrid, 'epsg'>,
+): BuildingCells[] =>
+  inZone(
+    features
+      .filter(isArea)
+      .filter((feature) => isStandingBuilding(feature) && !isPart(feature))
+      .map(footprint),
+    epsg % 100,
+    epsg > 32_700,
+  );
+
 /** One number per cell: UTM meters stay below 2^20 east and 2^24 north. */
 const cellKey = ([x, y]: LngLat) => y * 2 ** 20 + x;
 
@@ -223,7 +238,7 @@ export function applyBuildingHeights(
     .filter(isArea)
     .filter((feature) => isStandingBuilding(feature) && !isPart(feature));
   const cells = cellsOf(buildings);
-  const shiftOf = measureShifts(cells, grids.presence);
+  const shiftOf = measureShifts(onTheMap(cells), grids.presence);
 
   const kept: BuildingHeightStats['kept'] = { mapped: 0, curated: 0, parts: 0, unseen: 0 };
   const all: number[] = [];

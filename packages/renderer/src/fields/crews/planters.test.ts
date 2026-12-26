@@ -51,7 +51,7 @@ describe('a row of planters', () => {
       for (let turn = 0; turn < of.order.length; turn++) {
         const plot = of.order[turn]!;
         const { wide } = lanesOf(plot.size, LANE);
-        const { count, takes, turn: wait } = laneTimes('plant', plot.size);
+        const { count, takes, turn: wait } = laneTimes(WORK.plant, plot.size);
         for (let lane = 0; lane < count; lane++)
           for (const share of [0.1, 0.35, 0.5, 0.85]) {
             const into = turn * TURN + BREAK + lane * (takes + wait) + share * takes;

@@ -10,6 +10,12 @@ import {
 } from './seasons';
 import { vigilShare, type SeasonVigil } from './revels';
 import { runtimeRoutes, type RoutesConfig, type RuntimeRoutes } from './routes';
+import {
+  runtimeNightStreets,
+  strollerRows,
+  type NightStreet,
+  type NightStreetConfig,
+} from './nightlife';
 import { runtimeStallRows, type StallRow, type StallRowConfig } from './stall-rows';
 import type { Source } from './schemas';
 import {
@@ -246,6 +252,8 @@ export type CityLifeConfig = {
   routes?: RoutesConfig;
   /** Streets lined with market stalls. */
   stalls?: StallRowConfig[];
+  /** Streets where people sit outside in the evening. */
+  nightlife?: NightStreetConfig[];
   /** Curves that replace the defaults, per kind. */
   rhythm?: Rhythm;
   /** Curves that replace `rhythm` on some days of the week; each must agree with it at midnight. */
@@ -285,6 +293,7 @@ export type RuntimeCityLife = Omit<
   | 'signals'
   | 'sounds'
   | 'stalls'
+  | 'nightlife'
   | 'works'
   | 'accidents'
   | 'waving'
@@ -293,6 +302,7 @@ export type RuntimeCityLife = Omit<
   evening?: RuntimeEvening;
   routes?: RuntimeRoutes;
   stalls?: StallRow[];
+  nightlife?: NightStreet[];
   seasons?: RuntimeSeasonConfig[];
   signals?: RuntimeSignals;
   sounds?: RuntimeLifeSounds;
@@ -348,6 +358,7 @@ export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
     signals,
     sounds,
     stalls,
+    nightlife,
     works,
     accidents,
     waving,
@@ -358,7 +369,10 @@ export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
     ...general,
     ...(evening && { evening: runtimeEvening(evening) }),
     ...(routes && { routes: runtimeRoutes(routes) }),
-    ...(stalls && { stalls: runtimeStallRows(stalls) }),
+    ...((stalls || nightlife) && {
+      stalls: [...runtimeStallRows(stalls ?? []), ...strollerRows(nightlife ?? [])],
+    }),
+    ...(nightlife && { nightlife: runtimeNightStreets(nightlife) }),
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
     ...(signals && { signals: runtimeSignals(signals) }),
     ...(sounds && { sounds: runtimeLifeSounds(sounds) }),

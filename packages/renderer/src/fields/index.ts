@@ -206,7 +206,7 @@ export class Fields {
     crews: readonly Crew[] = everybody(),
     lay?: Lay,
   ) {
-    this.ground = new Ground(anchor, lay);
+    this.ground = new Ground(anchor, lay, grows.strips);
     this.farms = new Farms(() => undefined, liesOn(this.ground), this.ground.lay);
     this.crews = crews;
   }
@@ -254,7 +254,8 @@ export class Fields {
 
   private hedges(block: Block): Hedges {
     const { hedges } = this.grows;
-    return hedges ? hedgesOf(block, hedges) : [0, 0];
+    // Long strips lie side by side, with nothing between them.
+    return hedges && !this.ground.lay.areaOf(block[0]) ? hedgesOf(block, hedges) : [0, 0];
   }
 
   /** The blocks in view, in the same array while nobody has got visibly further with their work. */
@@ -489,7 +490,7 @@ export class Fields {
           if (what && !seen.has(what) && among()) seen.add(what);
         };
         if (farm.mixed)
-          for (const plot of farm.plots) tell(STANDS[coverOf(farm, plot)], () => holds(plot) && farm.order.includes(plot)); // prettier-ignore
+          for (const plot of farm.plots) tell(STANDS[coverOf(farm, plot)], () => holds(plot) && (farm.order.includes(plot) || !!farm.idle?.includes(plot))); // prettier-ignore
         else tell(STANDS[farm.look], () => farm.plots.some(holds) && farm.order.some(holds));
         if (farm.home && wide < HUTS) tell('huts', () => holds(farm.home!));
       }

@@ -20,6 +20,8 @@ const JOBS = {
   compactor: { first: [8, 15], every: [25, 45], apart: 10 },
   // Bags and cartons slide out of it.
   bagThud: { first: [1.5, 3], every: [2.2, 4.5], apart: 1.6 },
+  // Earth and stones that slide out of a bed.
+  scatter: { first: [0.4, 1], every: [1.4, 2.6], apart: 1.2 },
   // Two beeps, a second apart, and on like that for as long as it backs up.
   reverseBeep: { first: [0, 0], every: [1.9, 1.9], apart: 1.8 },
   kids: { first: [0, 2], every: [4, 8], apart: 2.5 },
@@ -40,6 +42,11 @@ const FASTEST = 25;
 const LANDS = 1.2;
 /** And after a neighbor began to swing a bucket the water is out of it (`WORK.bucket`). */
 const SPLASHES = 0.75;
+/** Who beeps as it backs up. */
+const BEEPS: ReadonlySet<string | undefined> = new Set(['garbagetruck', 'dumptruck', 'grader']);
+/** Gravel and soil that fall into a truck or out of it, and an engine as large as that: deeper than what lies about, or a car. */
+const FALLS = 0.72;
+const LARGE = 0.8;
 /** Nothing quieter than this is worth a voice. */
 const FAINT = 0.004;
 /** Whoever wasn't looked at for this long, s, may have done anything since. */
@@ -48,9 +55,11 @@ const STALE = 1;
 /** Where it was, when, s, and how fast it went, m/s, once that is known. */
 type Truck = { lng: number; lat: number; at: number; speed: number | undefined };
 
+type Machine = { starts: boolean; hauls: SoundingAgent['hauls']; full: boolean };
+
 /**
  * Those at work on the streets: the garbage truck and its crew, those who mend the road, and those
- * who build a house. And the children who cheer at a train, the neighbors at a fire, and whoever
+ * who build a house, and the machines of the roads department. And the children who cheer at a train, the neighbors at a fire, and whoever
  * backs up a bus or truck.
  */
 export class Crews {
@@ -58,6 +67,8 @@ export class Crews {
   private trucks = new Map<number, Truck>();
   /** Whose bag has landed. */
   private threw = new Set<number>();
+  /** What each machine did, and had on it, at the last look. */
+  private machines = new Map<number, Machine>();
   /** When each of them is heard next, by what they do and who they are, s. */
   private due = new Map<string, number>();
   private last = new Map<Job, number>();
@@ -69,6 +80,7 @@ export class Crews {
     if (now - this.looked > STALE) {
       this.trucks.clear();
       this.threw.clear();
+      this.machines.clear();
       this.due.clear();
     }
     this.looked = now;
@@ -76,6 +88,7 @@ export class Crews {
     const trucks: typeof this.trucks = new Map();
     const threw: typeof this.threw = new Set();
     const due: typeof this.due = new Map();
+    const machines: typeof this.machines = new Map();
 
     const hear = (agent: SoundingAgent, name: ShotName, rate: number, who?: number) => {
       const from = hearFrom(s, agent);
@@ -106,11 +119,29 @@ export class Crews {
     for (const agent of s.agents) {
       const id = agent.inspectionId ?? agent.drawSeed;
       if (id === undefined || agent.prop) continue;
-      if (agent.backing || (agent.backs && agent.vehicle === 'garbagetruck'))
+      if (agent.backing || (agent.backs && BEEPS.has(agent.vehicle)))
         goesOn(agent, id, 'reverseBeep');
       // The tracks and the blade of a bulldozer, now and then.
       if (agent.vehicle === 'bulldozer' && !agent.parked) goesOn(agent, id, 'clank');
-      if (agent.tips) goesOn(agent, id, 'bagThud');
+      if (
+        agent.vehicle === 'excavator' ||
+        agent.vehicle === 'dumptruck' ||
+        agent.vehicle === 'grader'
+      ) {
+        // prettier-ignore
+        const { starts, hauls, arm } = agent,
+          is: Machine = { starts: !!starts, hauls, full: !!arm?.full },
+          was = this.machines.get(id);
+        machines.set(id, is);
+        const varied = 0.94 + 0.12 * Math.random();
+        if (is.starts && !was?.starts) hear(agent, 'restart', LARGE * varied);
+        // A bucket that empties, and a truck that brings gravel or gets soil; branches drag over its edge.
+        if (was?.full && !is.full) hear(agent, 'gravel', FALLS * varied);
+        if (was && !arm && was.hauls !== hauls)
+          if (hauls === 'branches') hear(agent, 'limbDrag', varied);
+          else if (hauls === 'soil' || (was.hauls === 'gravel' && !hauls)) hear(agent, 'gravel', 0.8 * FALLS * varied); // prettier-ignore
+      }
+      if (agent.tips) goesOn(agent, id, agent.vehicle === 'dumptruck' ? 'scatter' : 'bagThud');
       if (agent.work === 'drill') goesOn(agent, id, 'jackhammer');
       if (agent.work === 'dig') goesOn(agent, id, 'shovel');
       if (agent.work === 'hammer')
@@ -147,6 +178,7 @@ export class Crews {
       if (agent.loading) goesOn(agent, id, 'compactor');
     }
     this.trucks = trucks;
+    this.machines = machines;
     this.threw = threw;
     this.due = due;
     return out;

@@ -149,6 +149,9 @@ const LOOP_GAIN: Record<LoopName, number> = {
   television: 0.13,
   // A line that is down (power.ts): lower than a generator, right beside it.
   buzz: 0.055,
+  // A power station (power.ts): a low hum that lies under everything else, and what its wet wires add.
+  transformer: 0.05,
+  corona: 0.03,
   // A tow truck at work (`towing`). Between its beeps it is quiet, so they are louder than this.
   beeper: 0.1,
   hydraulics: 0.13,
@@ -370,6 +373,9 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   towtruck: 'truck',
   tractor: 'truck',
   bulldozer: 'truck',
+  excavator: 'truck',
+  dumptruck: 'truck',
+  grader: 'truck',
   bicycle: 'bicycle',
   motorboat: 'motorboat',
   banca: 'paddle',
@@ -382,6 +388,7 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
 const HUMS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, number>> = {
   tractor: 0.3,
   bulldozer: 0.35,
+  excavator: 0.3,
 };
 /** The side of the nearest rooster that is drawn, if one is: whoever sees it expects that one to crow. */
 function sideOfRooster(s: Surroundings): number | null {
@@ -427,6 +434,7 @@ const VEHICLE_CALLS: Partial<Record<string, ShotName>> = {
   bus: 'airBrake',
   truck: 'airBrake',
   garbagetruck: 'airBrake',
+  dumptruck: 'airBrake',
   // One without its farmer, however it is packed.
   carabao: 'moo',
 };
@@ -470,15 +478,24 @@ const PLACE_SOUNDS: Record<Surroundings['places'][number]['kind'], Heard | undef
   drain: 'drain',
   eddy: 'whirl',
   wire: 'buzz',
+  substation: 'transformer',
+  corona: 'corona',
   fire: 'fireCrackle',
   stubble: 'fireCrackle',
   // The same small diesel as a boat's or a hand tractor's.
   thresher: 'motorboat',
   hose: 'hose',
   steam: 'steam',
+  grill: 'sizzle',
+  tables: 'crowd',
   pump: undefined,
   torrent: undefined,
+  // Heard with the neighborhood's own (grounds.ts).
+  karaoke: undefined,
 };
+
+/** So many people talk where all the tables outside are taken (nightlife/). */
+const TABLES = 20;
 
 /** Each water sounds by what holds it; the smaller, the less of the view it needs. */
 const WATERS = [
@@ -678,7 +695,8 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
     const { kind, force = 1 } = place;
     const name = PLACE_SOUNDS[kind];
     if (!name || !moveTo(place)) continue;
-    hear(name, force ** 2);
+    // A front with all its tables taken is a crowd by itself.
+    hear(name, kind === 'tables' ? TABLES * force : force ** 2);
     // A small fire crackles; only a big one roars.
     if (kind === 'fire') hear('fireRoar', force ** 4);
   }
@@ -821,6 +839,8 @@ export function loopLevels(
       level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'hose') level = ramp(16, 19, s.zoom) * loudness(power);
     else if (name === 'buzz') level = ramp(17, 19.5, s.zoom) * loudness(power);
+    else if (name === 'transformer' || name === 'corona')
+      level = ramp(16, 18.5, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (name === 'mixer') level = near * loudness(power) * batch(seconds);

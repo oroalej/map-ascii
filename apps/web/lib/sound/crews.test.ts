@@ -173,6 +173,23 @@ it('has a truck on a landfill beep back, drop its load, and call nobody', () => 
   expect(dozer(true)).toEqual([]);
 });
 
+it('has the machines of a yard start, scoop, back up and empty their beds', () => {
+  const machine = (vehicle: 'dumptruck' | 'excavator', more: Partial<SoundingAgent>) => truck(0, { vehicle, ...more }); // prettier-ignore
+  const names = (look: (t: number) => SoundingAgent) => listen((t) => [look(t)], 30, { zoom: 18 }).map(({ name }) => name); // prettier-ignore
+  // Its engine starts once, however long that takes.
+  expect(names((t) => machine('dumptruck', t < 3 ? { starts: true } : {}))).toEqual(['restart']);
+  expect(new Set(names((t) => machine('dumptruck', t < 6 ? { backs: true } : {})))).toEqual(new Set(['reverseBeep'])); // prettier-ignore
+  const arm = (t: number) => ({ to: [0, 0] as [number, number], high: 0.5, full: t % 5 < 3 });
+  expect(names((t) => machine('excavator', { arm: arm(t) }))).toHaveLength(6);
+  const bed = (before?: 'gravel' | 'soil', after?: 'soil' | 'branches') => names((t) => machine('dumptruck', { hauls: t < 5 ? before : after })); // prettier-ignore
+  expect(bed('gravel')).toEqual(['gravel']);
+  expect(bed(undefined, 'soil')).toEqual(['gravel']);
+  expect(bed(undefined, 'branches')).toEqual(['limbDrag']);
+  expect(bed('soil')).toEqual([]);
+  // Where somebody builds its load slides out of it, as earth and stones.
+  expect(new Set(names(() => machine('dumptruck', { tips: true })))).toEqual(new Set(['scatter']));
+});
+
 it('rings when it has just stopped, once, unless it has only just rung', () => {
   /** It comes too fast to ring, stops at `s` seconds, and stands. */
   const stops = (s: number) => (t: number) => [truck(t < s ? 8 * (t - s) : 0)];

@@ -8,7 +8,7 @@
  * begin at, and a round of warm ripples lies below it already (wildlife/lamp-light.ts).
  */
 import { METERS_PER_DEGREE, offsetUtility } from '@atlas/shared';
-import type { StreetFixture } from '../life/fixtures';
+import { inRow, type StreetFixture } from '../life/fixtures';
 import type { LngLatBounds } from '../life/procession';
 import { sample } from '../life/random';
 import type { SignalOffsets } from '../life/signals';
@@ -61,6 +61,8 @@ export const GLINTS = {
   /** A light this near to the water has all of its strength in it, m, and one this far off none. */
   near: 3,
   far: 26,
+  /** The lanterns of a promenade have nothing before them but the bank: so near, and so far, m. */
+  row: [17, 42],
   /** How long the path of a weak light is, m, and of a strong one. */
   long: [14, 28],
   /** The furthest it goes over the water, 0-1 of the way: those of two banks never cross. */
@@ -70,7 +72,7 @@ export const GLINTS = {
   /** What is weaker than this isn't seen, 0-1. */
   faint: 0.02,
   /** How far out of the view a light still matters, m, and the glints themselves. */
-  beyond: 32,
+  beyond: 48,
   edge: 2,
   /** A star hangs from the lamp behind it: so far aside its own path lies, m. */
   aside: 1.7,
@@ -205,13 +207,14 @@ export class Glints {
 
   private lay(light: LightFixture, { head, foot, middle }: Stand): Path | undefined {
     const { shore } = this;
+    const [near, far] = inRow(light) ? GLINTS.row : [GLINTS.near, GLINTS.far];
     let outlet: Outlet | undefined;
     if (shore.wet(foot)) outlet = outletBelow(shore, foot, middle);
     // At the end of a bridge a lamp stands on the bank and leans out over the water.
-    else outlet = outletFrom(shore, shore.wet(head) ? foot : head, GLINTS.far);
+    else outlet = outletFrom(shore, shore.wet(head) ? foot : head, far);
     if (!outlet) return undefined;
     const { at, way, away, room } = outlet;
-    const strength = strengthOf(light) * (1 - gently(away, [GLINTS.near, GLINTS.far]));
+    const strength = strengthOf(light) * (1 - gently(away, [near, far]));
     const [weak, strong] = GLINTS.long;
     const long = Math.min(weak + (strong - weak) * strength, GLINTS.over * room);
     if (strength < GLINTS.faint || long < GLINTS.least) return undefined;

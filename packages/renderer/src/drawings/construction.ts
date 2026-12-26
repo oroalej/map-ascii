@@ -11,16 +11,19 @@ const BOARDS = 0xb07c44,
   RAFTERS = 0xf0ac4c;
 /** How high a floor is, m. */
 const FLOOR = 3.2;
+/** A flat roof of concrete, and the parapet round it. */
+const FLAT = 0xb4b8b4,
+  CREAMY = 0xe6dcc4;
 /** Roofs, in the colors the map has for them. */
 const ROOFS = [0xe0683c, 0x4ca4e0, 0x5cb86c, 0xd05a50];
 /**
  * The three colors of a building (`Role`): what is new at this stage, its walls and floors, and what
  * the next floor is cast on.
  */
-export const buildingColors = ({ stage = 'done', look = 0 }: WorksThing) => {
+export const buildingColors = ({ stage = 'done', look = 0, flat }: WorksThing) => {
   const roof = ROOFS[look % ROOFS.length]!,
     { building, bars, pit } = WORKS;
-  if (stage === 'done') return [roof, roof, roof];
+  if (stage === 'done') return flat ? [bars, FLAT, CREAMY] : [roof, roof, roof];
   if (stage === 'rafters' || stage === 'sheets') return [roof, building, RAFTERS];
   return [stage === 'pit' || stage === 'clear' ? pit : bars, building, BOARDS];
 };
@@ -29,7 +32,7 @@ type Cell = readonly [Role, string] | undefined;
 
 /** Either, `angle` radians clockwise from facing right; a character covers `wide` by `tall` m. */
 export function siteStamp(
-  { kind, length, width, amount = 1, stage, high = 0, gate = 0 }: WorksThing,
+  { kind, length, width, amount = 1, stage, high = 0, gate = 0, flat }: WorksThing,
   angle: number,
   [wide, tall]: readonly [number, number],
 ): Stamp {
@@ -144,6 +147,15 @@ export function siteStamp(
       if (Math.min(endU - Math.abs(u), endV - Math.abs(v)) < Math.max(1.1, tall * 0.7))
         return [dice < 0.4 ? Role.lit : Role.paint, dice < 0.6 ? '%' : '#'];
       return [Role.faint, dice < 0.1 ? '.' : ' '];
+    }
+    // A flat one has a parapet, the head of the stairs, and two tanks.
+    if (stage === 'done' && flat) {
+      if (edge) return [Role.crown, edge];
+      const [x, y] = [u - endU * 0.45, v];
+      if (Math.abs(x) < 3 && Math.abs(y) < 2.4) return [Role.wall, Math.abs(x) > 3 - wide || Math.abs(y) > 2.4 - tall ? '#' : '=']; // prettier-ignore
+      const tank = Math.hypot(Math.abs(u + endU * 0.4) - 2, v);
+      if (tank < 1.5) return [Role.pale, tank < 0.7 ? 'o' : '0'];
+      return [Role.under, dice < 0.7 ? ':' : '.'];
     }
     if (stage === 'done' || (stage === 'sheets' && done))
       return edge ? [Role.pale, edge] : roof(u, v, col, row);

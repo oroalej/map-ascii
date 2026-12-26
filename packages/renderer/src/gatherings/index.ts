@@ -21,13 +21,13 @@ export class Venues {
 
   constructor(private readonly venues: readonly RuntimeVenue[]) {}
 
-  /** Draws those that were there in a year, with grass so dry, 0-1. */
+  /** Draws those that are there, with grass so dry, 0-1. */
   draw(
     gl: GL,
     programs: Programs,
     targets: CellTargets,
     frame: DrawingFrame,
-    year: number,
+    isBuilt: (venue: RuntimeVenue) => boolean,
     dry: number,
   ) {
     const { stage, venues } = this;
@@ -37,14 +37,14 @@ export class Venues {
     const night = Math.round((1 - frame.daylight) * DRYNESS) / DRYNESS;
     // Its characters stay on the ground as the map is dragged, but for the last digits.
     const [x, y] = view.project(...venues[0]!.track.center).map((v) => v.toFixed(3));
+    const there = venues.filter(isBuilt);
     const { tilt } = view;
-    const key = [x, y, view.cols, view.rows, view.wide, year, turned, night, tilt?.each, tilt?.middle].join(); // prettier-ignore
+    const key = [x, y, view.cols, view.rows, view.wide, there.length, turned, night, tilt?.each, tilt?.middle].join(); // prettier-ignore
     const same = key === this.key;
     if (!same) {
       this.key = key;
       stage.open(view, 0, night, true);
-      for (const venue of venues) {
-        if (venue.since !== undefined && year < venue.since) continue;
+      for (const venue of there) {
         drawTrack(stage, venue, turned);
         drawStand(stage, venue);
       }

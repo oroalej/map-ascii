@@ -2174,6 +2174,24 @@ describe('buildTileGeometry life', () => {
     expect(buildTileGeometry(minorRoad, createIdRegistry(), far).life.lamps).toHaveLength(0);
   });
 
+  it('lines a promenade with lanterns on both sides, and with no other lamps', () => {
+    const roads = (cls: string) =>
+      layer([feature(2, { class: cls, id: 'osm:way/9' }, [[[500, 0], [500, 2000]]])]); // prettier-ignore
+    const lampsOf = (cls: string, at: typeof tile, ways?: ReadonlyMap<string, number>) => {
+      const between = Array.from({ length: 17 }, () => undefined);
+      const given = [{ roads: roads(cls) }, createIdRegistry(), at, 16, ...between, ways];
+      const { life } = buildTileGeometry(...(given as Parameters<typeof buildTileGeometry>));
+      return [...(life.lampStyles ?? [])].map((style) => LAMP_STYLES[style]);
+    };
+    const ways = new Map([['osm:way/9', 15]]);
+    const all = lampsOf('road_minor', tile, ways);
+    expect(all.length).toBeGreaterThan(20);
+    expect(all.length % 2).toBe(0);
+    for (const cls of ['road_minor', 'road_mid'])
+      expect(new Set(lampsOf(cls, tile, ways))).toEqual(new Set(['lantern']));
+    expect(lampsOf('road_minor', tile)).not.toContain('lantern');
+  });
+
   it('tells each streetlight its street: by its name, or as a way of its own', () => {
     const road = (id: string, y: number, name?: string) =>
       feature(2, { class: 'road_mid', id, ...(name && { name }) }, [
@@ -2758,4 +2776,25 @@ it('leaves the streets over what satellites see to those who park and sell there
     ).life.areas!.map(({ kind }) => kind);
   expect(kinds(false)).toEqual(['parking-exclusion', 'peddler-exclusion']);
   expect(kinds(true)).toEqual(['grove', 'field']);
+});
+
+it('gives a road that is not open yet nothing of a street but its surface', () => {
+  const road = (closed: boolean) => {
+    const properties = { class: 'road_minor', width: 14, ...(closed && { closed, made: 'concrete' }) }; // prettier-ignore
+    const roads = layer([feature(2, properties, [[[0, 2000], [4000, 2000]]])]); // prettier-ignore
+    const { life } = buildTileGeometry({ roads }, createIdRegistry(), {
+      z: 16,
+      x: 55192,
+      y: 30266,
+    });
+    return {
+      lines: life.starts.length - 1,
+      lamps: life.lamps?.length ?? 0,
+      ways: life.areas?.filter(({ kind }) => kind === 'carriageway').length ?? 0,
+    };
+  };
+  expect(road(false).lines).toBeGreaterThan(0);
+  expect(road(false).lamps).toBeGreaterThan(0);
+  expect(road(true)).toMatchObject({ lines: 0, lamps: 0 });
+  expect(road(true).ways).toBeGreaterThan(0);
 });

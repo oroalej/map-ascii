@@ -17,7 +17,7 @@ import { between, easeOut, faded } from '../../touch/ink';
 import type { LiveTouch, Pen } from '../../touch/touches';
 import { drawRing, RING } from '../../wildlife/frog-look';
 import type { LngLat, WildCue } from '../../wildlife/scene';
-import { cornerOf, shiftOf, WORK, type Farm } from '../farms';
+import { cornerOf, shiftOf, WORK, workOf, type Farm, type Work } from '../farms';
 import { FIGURES } from '../figures/till';
 import { lanesOf } from '../fronts';
 import { onTrip, type Trip } from '../commute';
@@ -275,12 +275,11 @@ export function gapsAt({ down }: Pick<Farm, 'down'>, wide: number, tall: number)
  * and how long it takes, s. To the first one it may take as long as it likes: they leave so many s
  * before the farm's rest is over.
  */
-function wayTo({ way, starts, ends }: Round, to: number) {
+function wayTo({ way, starts, ends }: Round, to: number, { walk, seconds, rest }: Work) {
   const from = ends.at(to - 1)!;
   const round = mod(starts[to]! - from, way.length);
   // Straight on into the next plot is no way at all, and not once round the farm.
   const far = round > way.length - 1 ? 0 : round;
-  const { walk, seconds, rest } = WORK.plow;
   const [room, takes] = [walk - TEAM.early, far / TEAM.walk + 1];
   return to
     ? { from, far, takes: Math.min(room, takes), lead: 0 }
@@ -291,10 +290,11 @@ function wayTo({ way, starts, ends }: Round, to: number) {
 export function teamAt(farm: Farm, round: Round, time: number, gaps: Gaps, lag = 0): Team {
   const { way, starts, ends } = round;
   const { turn, since, done, rests } = shiftOf(farm, 'plow', time);
-  const { walk, rest, seconds } = WORK.plow;
+  const work = workOf(farm, 'plow');
+  const { walk, rest, seconds } = work;
   const on = (along: number) => way.spot(mod(along, way.length));
   const works = rests === undefined && since >= walk;
-  const leg = wayTo(round, rests === undefined ? turn : 0);
+  const leg = wayTo(round, rests === undefined ? turn : 0, work);
   /** Until the farm's rest is over, s. */
   const left = rests === undefined ? 0 : (1 - rests) * rest * seconds;
   const along = works
@@ -520,7 +520,7 @@ export function watchOf(farm: Pick<Farm, 'order' | 'border'>): Watch {
 /** How far into its round the farm is, s. */
 export function roundAt(farm: Farm, job: 'fill' | 'plow', time: number): number {
   const { turn, since, rests } = shiftOf(farm, job, time);
-  const { seconds, rest } = WORK[job];
+  const { seconds, rest } = workOf(farm, job);
   return rests === undefined
     ? turn * seconds + since
     : (farm.order.length + rests * rest) * seconds;
@@ -831,7 +831,9 @@ export class Till implements Crew {
         ? LABELS.carabao
         : team.holds
           ? 'Carabao plowing (simulated)'
-          : 'Carabao wallowing (simulated)',
+          : farm.strips
+            ? 'Carabao resting (simulated)'
+            : 'Carabao wallowing (simulated)',
     });
     // The farmer waves too, whoever of them was clicked.
     const wave =
@@ -870,7 +872,8 @@ export class Till implements Crew {
     if (!small) added.push(lies());
 
     if (team.works && wide < FAR.clods) this.clods(touches, scene, farm, round, time, gaps);
-    if (team.wallows && wide < FAR.mire) {
+    // A strip is dry: no mud to lie in, nor to wade through.
+    if (team.wallows && wide < FAR.mire && !farm.strips) {
       const axes = axesOf(scene, farm, animal.at);
       const { wallows } = team;
       touches.push({
@@ -904,7 +907,12 @@ export class Till implements Crew {
     const [soon, odds] = NOISES.squelch;
     const step = Math.floor(time / soon);
     const squelch = (step + 0.1 + 0.8 * sample(seed, step, Dice.when + 10)) * soon;
-    if (sample(seed, step, Dice.noise + 10) < odds && time >= squelch && time - past < squelch)
+    if (
+      !farm.strips &&
+      sample(seed, step, Dice.noise + 10) < odds &&
+      time >= squelch &&
+      time - past < squelch
+    )
       this.hear(frame, 'squelch', id, at);
   }
 

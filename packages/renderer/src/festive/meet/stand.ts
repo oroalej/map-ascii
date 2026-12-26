@@ -2,7 +2,7 @@
  * The packed grandstand of a sports meet, from above: between two stairs sits a school with its color,
  * and a wave of raised arms goes along with whoever leads down the straight.
  */
-import type { RuntimeVenue } from '@atlas/shared';
+import type { MeetVenue } from '@atlas/shared';
 import { frameAt, standSide } from '../../gatherings/oval';
 import { sample } from '../../life/random';
 import { isMark } from '../../scenes/people';
@@ -39,7 +39,7 @@ export type Cheers = {
 
 export function drawCrowd(
   stage: Stage,
-  { stand, track }: RuntimeVenue,
+  { stand, track }: MeetVenue,
   weather: FestiveWeather,
   { passes, wave, won, joy, lively }: Cheers,
 ): { sits: boolean; covered: boolean } {
@@ -47,7 +47,7 @@ export function drawCrowd(
   const middle = stage.spot(stand.center);
   const reach = Math.hypot(stand.length_m, stand.depth_m) / 2;
   if (!stage.sees(...middle, reach + 60)) return seen;
-  const side = standSide({ stand, track } as RuntimeVenue);
+  const side = standSide({ stand, track } as MeetVenue);
   const frame = frameAt(middle, track.bearing);
   // As its tiers are drawn (gatherings/ground.ts).
   const from = stage.roofAt(0, 0, stand.height_m);

@@ -57,6 +57,8 @@ const KINDS = {
   grand: ['umbrella', 'grand', 6, 0.2, 0],
   dense: ['leaves', 'dense', 1, 0.9, 0],
   lofty: ['leaves', 'lofty', 3, 0.45, 0],
+  // A wall of trees between fields: tall, dark and one like the other.
+  wall: ['leaves', 'dense', 1, 0.9, 0],
 } as const satisfies Record<string, readonly [keyof typeof Way, Sort, number, number, number]>;
 const NAMES = Object.keys(KINDS) as (keyof typeof KINDS)[];
 /**
@@ -78,6 +80,7 @@ const SWAY: Record<keyof typeof KINDS | 'low', readonly [number, number, number,
   grand: [0.6, 0, 0, 1.2],
   dense: [0.5, -0.2, 0, 0.6],
   lofty: [1, -0.3, 0, 0.8],
+  wall: [2.4, -0.35, 0.06, 1],
   low: [1.5, -0.3, 0.2, 1],
 };
 /** A clump of bamboo bends over as a whole, its foot staying where it is: up to how far its tips go, radii. */
@@ -245,6 +248,7 @@ void main() {
     } else {
       // Woods are mostly round crowns: they are close enough together to be read as one.
       if (u_grow == ${Grow.woods} && kind != ${Is.palm} && (more & 3u) != 0u) kind = ${Is.dome};
+      if (tree.wall) kind = ${Is.wall};
       if (kind == ${Is.dome} && sort > 110u) kind = sort < 185u ? ${Is.round} : ${Is.crinkled};
       // Some of no kind are bananas and bamboo: all that are left of a look the city has kinds of,
       // but none that the map calls a broadleaf.
@@ -282,7 +286,7 @@ void main() {
   }
   // Yellow-green in the sun and blue-green in the shade; some trees olive, some fresh, some dark.
   vec2 looks = u_hues[kind];
-  float hue = clamp(looks.x + 0.7 * dice.w - 0.28, 0.0, 1.0), full = (0.82 + 0.3 * dice.x) * (kind == ${Is.dense} ? 0.72 : 1.0);
+  float hue = clamp(looks.x + 0.7 * dice.w - 0.28, 0.0, 1.0), full = (0.82 + 0.3 * dice.x) * (kind == ${Is.dense} || kind == ${Is.wall} ? 0.72 : 1.0);
   // Under a closed sky it is dimmer; a cloud's own shadow comes over it later (clouds.ts).
   cloudShade = closedSky();
   vec3 day = daylit(vec3(0.7)) / 0.7;

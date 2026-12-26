@@ -1,6 +1,7 @@
 import type {
   BillboardLook,
   CityNames,
+  ClimateConfig,
   Dish,
   FacadeLook,
   RuntimeCityLife,
@@ -22,6 +23,10 @@ export type InlineRuntime = {
   screens?: readonly ScreenLook[] | undefined;
   /** The billboards along its highways (the city pack's `billboards`). */
   billboards?: readonly BillboardLook[] | undefined;
+  /** Its weather, winds and crops by season (the city pack's `climate`). */
+  climate?: ClimateConfig | undefined;
+  /** Whom the map thanks, which the page's meta leaves out: they are long, and more with every ground. */
+  credits?: readonly string[] | undefined;
 };
 
 /** Decode synchronously before rendering consumers; no network or delayed initialization. */

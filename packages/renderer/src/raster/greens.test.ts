@@ -3,7 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createGreens, cutGreens } from './greens';
 import { EXTENT } from './tile-space';
 
-const { getHeader, getZxy } = vi.hoisted(() => ({ getHeader: vi.fn(), getZxy: vi.fn() }));
+const { getHeader, getZxy, traced } = vi.hoisted(() => ({
+  getHeader: vi.fn(),
+  getZxy: vi.fn(),
+  /** What its feature says besides. */
+  traced: { now: {} },
+}));
 vi.mock('pmtiles', async (load) => ({
   ...(await load<typeof Pmtiles>()),
   PMTiles: class {
@@ -20,7 +25,7 @@ vi.mock('@mapbox/vector-tile', () => ({
         length: 1,
         feature: () => ({
           type: 3,
-          properties: { id: 'green:trees/1/2', class: 'trees' },
+          properties: { id: 'green:trees/1/2', class: 'trees', ...traced.now },
           loadGeometry: () => [
             [[0, 0], [EXTENT / 2, 0], [EXTENT / 2, EXTENT / 2], [0, EXTENT / 2], [0, 0]].map(([x, y]) => ({ x, y })), // prettier-ignore
           ],
@@ -91,6 +96,14 @@ it('reads each of its tiles once for all the map tiles in it, and asks again for
   expect(getZxy.mock.lastCall!.slice(0, 3)).toEqual([12, 1, 2]);
   await expect(greens({ z: 11, x: 1, y: 2 })).resolves.toBeUndefined();
   expect(getZxy).toHaveBeenCalledTimes(3);
+});
+
+it('takes what somebody has traced for mapped', async () => {
+  traced.now = { traced: true, variant: 'wall' };
+  getZxy.mockResolvedValue({ data: new ArrayBuffer(0) });
+  const layer = await createGreens('/test.greens.pmtiles')({ z: 14, x: 2, y: 3 });
+  traced.now = {};
+  expect(layer!.feature(0).properties).toEqual({ id: 'green:trees/1/2', class: 'trees', traced: true, variant: 'wall' }); // prettier-ignore
 });
 
 it('keeps a hole open where the tile cuts through it', () => {
