@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest';
-import { PUFF_STRIDE } from '../../life/exhaust';
 import type { VisibleAgent } from '../../life/simulate';
 import { BURN, burnClock, burningOn, burnsLate, linesOn, strawOf } from '../burning';
 import type { FieldScene } from '../scene';
@@ -24,14 +23,17 @@ const at = (time: number, more: Partial<FieldScene> = {}, heat = 1): FieldScene 
     lines: linesOn([farm], { time, minutes }, HOURS, heat),
     ...more,
   });
+const puffsIn = ({ fumes }: Lines) => fumes.reduce((sum, { puffs }) => sum + puffs.length, 0);
 const people = ({ added = [] }: ReturnType<Lines['update']>) =>
   added.filter(({ people }) => people);
 
 it('has two farmers behind the line, and smoke over it', () => {
   const time = when(1, 0.5);
-  const shown = new Lines().update(at(time));
+  const lines = new Lines(),
+    shown = lines.update(at(time));
   expect(people(shown)).toHaveLength(2);
-  expect(shown.puffs!.length / PUFF_STRIDE).toBeGreaterThan(10);
+  expect(puffsIn(lines)).toBeGreaterThan(10);
+  expect(shown.touches!.filter(({ calm }) => calm)).toHaveLength(1);
   expect(shown.seen).toEqual(['straw-fires']);
   const [{ at: middle, way }] = at(time).lines as [FieldScene['lines'][number]];
   for (const { lng, lat } of people(shown)) {
@@ -95,9 +97,11 @@ it('has them say so as they light the next plot', () => {
 
 it('smokes less with the fire out, and nobody stirs it', () => {
   const time = when(1, 0.5);
-  const [burns, out] = [1, 0].map((heat) => new Lines().update(at(time, {}, heat)));
-  expect(out!.puffs!.length).toBeLessThan(burns!.puffs!.length / 3);
-  expect(out!.touches).toEqual([]);
+  const [burns, out] = [new Lines(), new Lines()];
+  burns.update(at(time));
+  const shown = out.update(at(time, {}, 0));
+  expect(puffsIn(out)).toBeLessThan(puffsIn(burns) / 3);
+  expect(shown.touches!.filter(({ calm }) => !calm)).toEqual([]);
 });
 
 it('lets the last smoke drift off once a line is burnt out, with the farmers still there', () => {
@@ -106,11 +110,11 @@ it('lets the last smoke drift off once a line is burnt out, with the farmers sti
   lines.update(at(when(last, 0.9)));
   const start = when(last, 1.001);
   let shown = lines.update(at(start, { clock: 0 }));
-  expect(shown.puffs!.length).toBeGreaterThan(0);
+  expect(puffsIn(lines)).toBeGreaterThan(0);
   expect(people(shown)).toHaveLength(2);
   const [{ flap }] = people(shown) as [VisibleAgent];
   for (let i = 1; i < 700; i++) shown = lines.update(at(start + i / 10, { clock: i / 10 }));
-  expect(shown.puffs).toHaveLength(0);
+  expect(puffsIn(lines)).toBe(0);
   expect(people(shown)).toHaveLength(2);
   expect(flap).toBeGreaterThan(1);
 });

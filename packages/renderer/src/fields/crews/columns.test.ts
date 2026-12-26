@@ -41,14 +41,16 @@ function smoke(
 }
 const mean = (all: readonly number[]) => all.reduce((sum, one) => sum + one, 0) / all.length;
 
-describe('burning straw on a map that leans', () => {
-  it('has the puffs of the flat map there, and columns only where it leans', () => {
-    const flat = new Fires().update(scene({ tilt: undefined }));
-    expect(flat.puffs!.length).toBeGreaterThan(0);
-    expect((flat.touches ?? []).filter(({ seconds }) => seconds === Infinity)).toEqual([]);
-    const { shown, marks } = smoke();
-    expect(shown.puffs).toEqual([]);
-    expect(marks.length).toBeGreaterThan(60);
+describe('the smoke of burning straw', () => {
+  it('is one body from straight above too, and thinner there than where the map leans', () => {
+    const [above, leaning] = [smoke({ tilt: undefined }), smoke()];
+    expect(above.many).toBe(leaning.many);
+    for (const { marks } of [above, leaning]) expect(marks.length).toBeGreaterThan(40);
+    const dense = ({ marks }: typeof above) =>
+      marks.filter(({ glyph }) => '8&%'.includes(glyph)).length / marks.length;
+    expect(dense(above)).toBeLessThan(dense(leaning));
+    // Nothing takes it away from its fire in a calm.
+    expect(Math.abs(mean(smoke({ tilt: undefined, wind: wind(0) }).marks.map(({ y }) => y)))).toBeLessThan(1.5); // prettier-ignore
   });
 
   it('stands away from the middle of the view, and farther with more wind', () => {
@@ -59,10 +61,11 @@ describe('burning straw on a map that leans', () => {
 
   it('gets no place brighter more than twice a second, where the columns of two heaps cross either', () => {
     let most = 0;
-    for (const night of [0, 1])
+    for (const [night, leans] of [[0, tilt], [1, tilt], [0], [1]] as const)
+      // prettier-ignore
       for (const farm of farmsThatBurn) {
         const flashes = new Flashes();
-        const gusts = { wind: wind(0.8), gust: (lng: number) => 0.5 + 0.5 * Math.sin(lng * 30000) };
+        const gusts = { tilt: leans, wind: wind(0.8), gust: (lng: number) => 0.5 + 0.5 * Math.sin(lng * 30000) };
         const { many } = smoke(gusts, 5, (seen, time) => flashes.see(seen, time, night), farm); // prettier-ignore
         most = Math.max(most, many);
         expect(flashes.worst, `${night} ${farm.seed}`).toBeLessThanOrEqual(2);
