@@ -630,6 +630,7 @@ export const KINEMATICS: Readonly<Record<string, Kinematics>> = {
   bus: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 10 },
   truck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 10 },
   bicycle: { accel: 1, brake: 2, maxBrake: 4, lateral: 2, turnRadius: 3, sway: 2.5 },
+  pedicab: { accel: 0.6, brake: 1.5, maxBrake: 3.5, lateral: 1.4, turnRadius: 3 },
   rowboat: { accel: 0.3, brake: 0.4, maxBrake: 0.8, lateral: 1, turnRadius: 10 },
   motorboat: { accel: 0.8, brake: 0.8, maxBrake: 1.5, lateral: 1.5, turnRadius: 15 },
   banca: { accel: 0.5, brake: 0.6, maxBrake: 1.2, lateral: 1.2, turnRadius: 15 },

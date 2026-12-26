@@ -35,6 +35,7 @@ function fixture() {
     setEmergency: vi.fn(() => {
       calls.push('emergency');
     }),
+    setAreas: vi.fn(),
     setFarmland: vi.fn(() => {
       calls.push('fields');
     }),

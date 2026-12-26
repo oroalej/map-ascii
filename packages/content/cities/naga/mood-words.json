@@ -3381,6 +3381,94 @@
     {
       "moods": ["honk"],
       "subjects": ["driver"],
+      "rides": ["pedicab"],
+      "lines": [
+        {
+          "bcl": "Kring kring!",
+          "en": "Ring ring!",
+          "fil": "Kring kring!"
+        },
+        {
+          "bcl": "Kling! Kling! Kling!",
+          "en": "Ding! Ding! Ding!",
+          "fil": "Kling! Kling! Kling!"
+        },
+        {
+          "bcl": "Kring! Padyak ini!",
+          "en": "Ring! Padyak here!",
+          "fil": "Kring! Padyak ito!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["pedicab"],
+      "lines": [
+        {
+          "bcl": "Padyak! Padyak!",
+          "en": "Padyak! Padyak!",
+          "fil": "Padyak! Padyak!"
+        },
+        {
+          "bcl": "Lunad na sa padyak!",
+          "en": "Hop on the padyak!",
+          "fil": "Sakay na sa padyak!"
+        },
+        {
+          "bcl": "Hatod ta ka sa harong!",
+          "en": "I'll take you home!",
+          "fil": "Hatid kita sa bahay!"
+        }
+      ]
+    },
+    {
+      "moods": ["impatient"],
+      "subjects": ["driver"],
+      "rides": ["pedicab"],
+      "lines": [
+        {
+          "bcl": "Padyak sana ini!",
+          "en": "It's only a padyak!",
+          "fil": "Padyak lang 'to!"
+        },
+        {
+          "bcl": "Tuhod ko an makina ko!",
+          "en": "My knees are my engine!",
+          "fil": "Tuhod ko ang makina ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["tired"],
+      "subjects": ["driver"],
+      "rides": ["pedicab"],
+      "lines": [
+        {
+          "bcl": "Kapagal magpadyak!",
+          "en": "Pedaling is tiring!",
+          "fil": "Kapagod pumadyak!"
+        },
+        {
+          "bcl": "Magabat ini!",
+          "en": "This is heavy!",
+          "fil": "Ang bigat nito!"
+        },
+        {
+          "bcl": "Kulog na an tuhod ko.",
+          "en": "My knees hurt already.",
+          "fil": "Masakit na ang tuhod ko."
+        },
+        {
+          "bcl": "Dikit na sana...",
+          "en": "Just a little more...",
+          "fil": "Konti na lang..."
+        }
+      ]
+    },
+    {
+      "moods": ["honk"],
+      "subjects": ["driver"],
       "rides": ["bus"],
       "lines": [
         {
@@ -3664,7 +3752,7 @@
     {
       "moods": ["angry"],
       "subjects": ["driver"],
-      "rides": ["bicycle", "motorcycle"],
+      "rides": ["bicycle", "pedicab", "motorcycle"],
       "lines": [
         {
           "bcl": "Hilinga man ako!",
@@ -4191,7 +4279,7 @@
     {
       "moods": ["cool"],
       "subjects": ["driver"],
-      "rides": ["bicycle"],
+      "rides": ["bicycle", "pedicab"],
       "lines": [
         {
           "bcl": "Mayong gasolina ini!",
@@ -4494,7 +4582,7 @@
     {
       "moods": ["hot"],
       "subjects": ["driver"],
-      "rides": ["bicycle"],
+      "rides": ["bicycle", "pedicab"],
       "lines": [
         {
           "bcl": "Mainit na, padyak pa!",
@@ -4574,7 +4662,7 @@
     {
       "moods": ["rained"],
       "subjects": ["driver"],
-      "rides": ["motorcycle", "bicycle"],
+      "rides": ["motorcycle", "bicycle", "pedicab"],
       "lines": [
         {
           "bcl": "Kapote! Kapote!",

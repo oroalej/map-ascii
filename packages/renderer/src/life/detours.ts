@@ -24,7 +24,7 @@ export const DETOUR = {
   back: { share: 0.6, after: [12, 34], every: 6, tries: 14 },
 } as const;
 /** Who can turn round in a street, or tries to. */
-const TURNS: ReadonlySet<CraftType> = new Set(['car', 'tricycle', 'motorcycle']);
+const TURNS: ReadonlySet<CraftType> = new Set(['car', 'tricycle', 'pedicab', 'motorcycle']);
 /** What somebody makes of something, 0-1: always the same. */
 const chance = ({ rank, routing }: Mover, about: number) =>
   sample(routing?.seed ?? (rank * 2 ** 32) >>> 0, about, 61);

@@ -3318,6 +3318,55 @@ const NightStreets = z
   .max(12)
   .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, 'duplicate night street');
 
+/** Tricycles by the color of their area, and pedicabs (rides.ts). */
+const Rides = z
+  .strictObject({
+    colors: z.record(z.string().min(1), z.string().regex(/^#[0-9a-f]{6}$/i, 'expected #rrggbb')),
+    tricycles: z
+      .array(
+        z.strictObject({
+          areas: z.array(z.string().min(1)).min(1),
+          colors: z
+            .record(z.string().min(1), z.number().positive())
+            .refine((all) => Object.keys(all).length > 0, 'at least one color'),
+          source: z.string().min(1),
+        }),
+      )
+      .min(1)
+      .optional(),
+    pedicabs: z
+      .strictObject({
+        label: z.string().trim().min(1).max(24),
+        share: z.number().min(0).max(1),
+        areas: z
+          .array(
+            z.strictObject({
+              name: z.string().min(1),
+              at: LngLat,
+              reach_m: z.number().min(60).max(2000),
+              colors: z.array(z.string().min(1)).min(1).max(2).optional(),
+              source: z.string().min(1),
+            }),
+          )
+          .min(1)
+          .max(60),
+        source: z.string().min(1),
+      })
+      .optional(),
+  })
+  .superRefine(({ colors, tricycles = [], pedicabs }, ctx) => {
+    const used = [
+      ...tricycles.flatMap((zone) => Object.keys(zone.colors)),
+      ...(pedicabs?.areas.flatMap((area) => area.colors ?? []) ?? []),
+    ];
+    for (const name of new Set(used))
+      if (!Object.hasOwn(colors, name))
+        ctx.addIssue({ code: 'custom', path: ['colors'], message: `no color "${name}"` });
+    const areas = tricycles.flatMap((zone) => zone.areas);
+    if (new Set(areas).size < areas.length)
+      ctx.addIssue({ code: 'custom', path: ['tricycles'], message: 'an area has one zone' });
+  });
+
 export const CityLife = z
   .strictObject({
     routes: TransitRoutes.optional(),
@@ -3515,6 +3564,8 @@ export const CityLife = z
         source: z.string().min(1),
       })
       .optional(),
+    /** Tricycles by the color of their area, and pedicabs (`rides.ts`). */
+    rides: Rides.optional(),
     source: z.string().min(1),
   })
   .superRefine((life, ctx) => {
