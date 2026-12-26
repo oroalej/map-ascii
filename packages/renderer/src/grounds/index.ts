@@ -29,7 +29,13 @@ import { Tilling } from './tilled';
 
 /** What the legend calls them. */
 type Name =
-  'large-fields' | 'open-country' | 'landfill' | 'machine-yard' | 'power-station' | 'closed-road';
+  | 'large-fields'
+  | 'open-country'
+  | 'landfill'
+  | 'machine-yard'
+  | 'loading-yard'
+  | 'power-station'
+  | 'closed-road';
 /** One of them, and its outline, m. */
 type Part = { name: Name; ring: Spot[]; box: Box };
 /** How far beside a road that isn't open yet nothing is grown, m. */
@@ -49,7 +55,7 @@ export class Grounds extends Troops {
     this.draws = [new Banks(laid.ponds, ground).draw, tilling.draw];
     const [mowing, fills] = [
       new Mowing(courses, ground),
-      new Fills(laid.landfills ?? [], laid.depots ?? [], ground),
+      new Fills(laid.landfills ?? [], laid.depots ?? [], laid.docks ?? [], ground),
     ];
     const open = (this.open = new Open(laid.open, ground));
     this.power = new PowerPeople(laid.stations ?? [], ground);
@@ -78,12 +84,20 @@ export class Grounds extends Troops {
         const ring = meters(places);
         return { name, ring, box: around(ring) };
       });
-    const { tilled = [], landfills = [], depots = [], stations = [], roads = [] } = laid;
+    const {
+      tilled = [],
+      landfills = [],
+      depots = [],
+      docks = [],
+      stations = [],
+      roads = [],
+    } = laid;
     this.parts = [
       ...those('large-fields', tilled.map(({ ring }) => ring)),
       ...those('open-country', (laid.open?.fields ?? []).map(({ ring }) => ring)),
       ...those('landfill', landfills.map(({ yard }) => yard)),
       ...those('machine-yard', depots.map(({ bare }) => bare)),
+      ...those('loading-yard', docks.map(({ bare, paved, row }) => bare ?? paved ?? [row.from, row.to, row.to])),
       ...those('power-station', stations.flatMap(({ yard, gravel }) => [yard, ...gravel])),
       ...roads.map(({ line, wide }): Part => {
         const ring = bandOf(meters(line), wide / 2 + VERGE);

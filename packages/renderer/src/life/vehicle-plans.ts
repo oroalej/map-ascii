@@ -359,6 +359,18 @@ export const FINE_PLANS = {
       ),
     ),
   ],
+  container: [
+    both(
+      'BBWWWWWWWWBBBBBBBBBBBBBB.FFWWWWFmFF',
+      'dBBrBBrBBrBBrBBrBBrBBrBBDFFFFFFVVFH',
+      'dBBrBBrBBrBBrBBrBBrBBrBBDFsRRRRVVFF',
+    ),
+  ],
+  forklift: [
+    // Nothing on its forks, and a pallet with boxes.
+    both('DDBBBWWN....', 'BBsRRRBNIIII', 'BBsRRRBN....'),
+    both('DDBBBWWNXXXX', 'BBsRRRBNXrXX', 'BBsRRRBNXrXX'),
+  ],
   grader: [
     // The engine between its rear wheels, the cab, the slim frame with the blade under it, and the
     // front wheels on their axle.

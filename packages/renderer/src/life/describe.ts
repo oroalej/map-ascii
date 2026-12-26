@@ -41,6 +41,8 @@ const crafts: Record<CraftType, string> = {
   excavator: 'Excavator',
   dumptruck: 'Dump truck',
   grader: 'Road grader',
+  container: 'Container truck',
+  forklift: 'Forklift',
   golfcart: 'Golf cart',
   rescueboat: 'Rescue boat',
 };

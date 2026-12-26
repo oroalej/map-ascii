@@ -41,7 +41,9 @@ const LANDS = 1.2;
 /** And after a neighbor began to swing a bucket the water is out of it (`WORK.bucket`). */
 const SPLASHES = 0.75;
 /** Who beeps as it backs up. */
-const BEEPS: ReadonlySet<string | undefined> = new Set(['garbagetruck', 'dumptruck', 'grader']);
+const BEEPS: ReadonlySet<string | undefined> = new Set(['garbagetruck', 'dumptruck', 'grader', 'container', 'truck']); // prettier-ignore
+/** Whose engine is heard as it starts, and what it does with what it has on it. */
+const MACHINES: ReadonlySet<string | undefined> = new Set(['excavator', 'dumptruck', 'grader', 'container', 'truck', 'forklift']); // prettier-ignore
 /** Gravel and soil that fall into a truck or out of it, and an engine as large as that: deeper than what lies about, or a car. */
 const FALLS = 0.72;
 const LARGE = 0.8;
@@ -57,7 +59,7 @@ type Machine = { starts: boolean; hauls: SoundingAgent['hauls']; full: boolean }
 
 /**
  * Those at work on the streets: the garbage truck and its crew, those who mend the road, and those
- * who build a house, and the machines of the roads department. And the children who cheer at a train, the neighbors at a fire, and whoever
+ * who build a house, the machines of the roads department, and the forklifts of a loading yard. And the children who cheer at a train, the neighbors at a fire, and whoever
  * backs up a bus or truck.
  */
 export class Crews {
@@ -121,11 +123,7 @@ export class Crews {
         goesOn(agent, id, 'reverseBeep');
       // The tracks and the blade of a bulldozer, now and then.
       if (agent.vehicle === 'bulldozer' && !agent.parked) goesOn(agent, id, 'clank');
-      if (
-        agent.vehicle === 'excavator' ||
-        agent.vehicle === 'dumptruck' ||
-        agent.vehicle === 'grader'
-      ) {
+      if (MACHINES.has(agent.vehicle)) {
         // prettier-ignore
         const { starts, hauls, arm } = agent,
           is: Machine = { starts: !!starts, hauls, full: !!arm?.full },
@@ -135,8 +133,11 @@ export class Crews {
         if (is.starts && !was?.starts) hear(agent, 'restart', LARGE * varied);
         // A bucket that empties, and a truck that brings gravel or gets soil; branches drag over its edge.
         if (was?.full && !is.full) hear(agent, 'gravel', FALLS * varied);
+        // The forks under a pallet as they lift it, and as they set it down.
+        const lifts = agent.vehicle === 'forklift';
         if (was && !arm && was.hauls !== hauls)
-          if (hauls === 'branches') hear(agent, 'limbDrag', varied);
+          if (lifts) hear(agent, 'bedClank', 1.25 * varied);
+          else if (hauls === 'branches') hear(agent, 'limbDrag', varied);
           else if (hauls === 'soil' || (was.hauls === 'gravel' && !hauls)) hear(agent, 'gravel', 0.8 * FALLS * varied); // prettier-ignore
       }
       if (agent.tips) goesOn(agent, id, 'bagThud');

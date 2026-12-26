@@ -103,7 +103,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, type Grounds } from './grounds'; // prettier-ignore
+import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, YARD_CRAFTS, type Grounds } from './grounds'; // prettier-ignore
 import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
@@ -522,6 +522,24 @@ export const DepotGround = z
     message: 'the first of its things is the gravel that its trucks are loaded with',
     path: ['things'],
   });
+/** Where trucks are unloaded behind a store or before a warehouse (grounds.ts `LoadingYard`). */
+export const LoadingYardGround = z.strictObject({
+  bare: SimpleRing.optional(),
+  paved: SimpleRing.optional(),
+  in: Faced,
+  out: Faced,
+  row: z.strictObject({
+    from: LngLat,
+    to: LngLat,
+    bays: z.number().int().min(2).max(12),
+    bearing_deg: z.number().min(0).lt(360),
+  }),
+  lane_m: z.number().min(7).max(14),
+  wall_m: z.number().min(4).max(20),
+  craft: z.enum(YARD_CRAFTS),
+  forklifts: z.number().int().min(1).max(4),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+});
 /** A field that tractors work, along lines of this bearing. */
 export const TilledGround = z.strictObject({
   ring: SimpleRing,
@@ -1306,6 +1324,7 @@ export function contentSchemas(languages?: readonly string[]) {
       ponds: z.array(PondGround).min(1).optional(),
       landfill: LandfillGround.optional(),
       depot: DepotGround.optional(),
+      docks: LoadingYardGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
       open: OpenGround.optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
@@ -1322,6 +1341,7 @@ export function contentSchemas(languages?: readonly string[]) {
           v.ponds,
           v.landfill,
           v.depot,
+          v.docks,
           v.tilled,
           v.open,
           v.roads,
@@ -1330,7 +1350,7 @@ export function contentSchemas(languages?: readonly string[]) {
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, a closed road, a power station or a power line',
+          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, tilled or open fields, a closed road, a power station or a power line',
         path: ['golf'],
       },
     );

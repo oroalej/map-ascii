@@ -1,7 +1,7 @@
 /**
  * What no map has of a city's grounds (`<city>.grounds.json`, @atlas/shared grounds.ts), as features of
  * the tiles they lie in: the tile worker adds the golf course, the ponds, the roads that aren't open
- * yet and the power station's yard beside those of the city's archive. It leaves out the fields that
+ * yet, the concrete that trucks are unloaded on and the power station's yard beside those of the city's archive. It leaves out the fields that
  * were taken for the course's own grass, and the trees that stood where there is a road or gravel now.
  * How the course is mown, the banks round the ponds and the station's steel are drawn over that
  * (grounds/).
@@ -27,6 +27,7 @@ export const GroundKind = {
   pond: 'water=pond',
   closed: 'highway=construction',
   power: 'power=substation',
+  docks: 'service=loading',
 } as const;
 /** How wide the carts' paths are, m, where the map only has a line. */
 const CARTS = 2.4;
@@ -67,7 +68,7 @@ const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
 
 /** The features of a tile of the year `era`, or of today, and the outlines of the courses there. */
 function groundsIn(
-  { courses, ponds, open, roads = [], stations = [] }: Grounds,
+  { courses, ponds, docks = [], open, roads = [], stations = [] }: Grounds,
   tile: TileAddress,
   era: number | undefined,
 ) {
@@ -124,6 +125,13 @@ function groundsIn(
         loadGeometry: () => pieces,
       }); // prettier-ignore
   }
+  // Since when a store has its yard nobody says.
+  if (era === undefined)
+    for (const { id, bare, paved } of docks) {
+      if (paved)
+        area(paved, { id: `grounds:${id}`, class: 'paving', kind: GroundKind.docks, closed: true });
+      cleared.push({ of: 'tree', in: [(paved ?? bare ?? []).map(put)] });
+    }
   for (const { id, name, yard, gravel, gates, units } of stations) {
     const rings = gravel.filter((ring) => area(ring, { id: `grounds:${id}`, class: 'paving', kind: GroundKind.power, name, closed: true })).map((ring) => ring.map(put)); // prettier-ignore
     // From the air its machines were taken for houses, and its frames for trees.

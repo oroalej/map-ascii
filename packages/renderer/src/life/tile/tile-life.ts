@@ -116,6 +116,7 @@ import { Wading } from '../wade';
 import { walkerFacing, wrapTurn } from '../walking';
 import { sweepOf, type TurnSweep } from '../wide-turns';
 import {
+  type Block,
   type Arrival,
   between,
   type FlockPointer,
@@ -445,6 +446,8 @@ export class TileLife {
   readonly trafficGroups = new Map<number, number[]>();
   roadRearReachM = 0;
   urgentCount = 0;
+  /** What stands or turns on its streets without being among the traffic, by whose it is: everyone stops before that (life/gate.ts `blocks`). */
+  readonly blocks = new Map<object, readonly Block[]>();
   readonly emergencyYielders = new Map<
     Mover,
     { source: Mover; behind: number; feasible: boolean }

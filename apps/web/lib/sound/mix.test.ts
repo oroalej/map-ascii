@@ -69,6 +69,10 @@ it('runs the city’s own vehicles on engines of their own, and hears none that 
       0.7 * gain('truck', scene({ agents: [agent('towtruck')] })),
     );
   }
+  expect(heard(agent('container'))).toEqual(['airBrake', 'truck']);
+  expect(gain('diesel', scene({ agents: [agent('forklift')] }))).toBeLessThan(
+    0.7 * gain('diesel', scene({ agents: [agent('jeepney')] })),
+  );
   // What lies about the pit makes no sound, and beside a truck a roller adds nothing.
   expect(heard({ kind: 'person', prop: 'works', lng: 0, lat: 0 })).toEqual([]);
   const both = loopLevels(scene({ agents: [agent('garbagetruck'), agent('roller')] }));

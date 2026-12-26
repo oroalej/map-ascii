@@ -2,6 +2,8 @@
 
 /** What a dump truck has on its bed: gravel for a street, earth or old asphalt from it, or what a storm broke off the trees. */
 export type Haul = 'gravel' | 'soil' | 'branches';
+/** The same of any truck, and of a forklift: also what is brought to a store or a warehouse (life/docks/). */
+export type Load = Haul | 'crates' | 'nothing';
 
 /** An excavator's arm, as it is seen from above: where its bucket is, [lng, lat], how high, 0-1, and whether anything is in it. */
 export type DiggerArm = { to: [number, number]; high: number; full: boolean };

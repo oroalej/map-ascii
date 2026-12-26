@@ -50,6 +50,8 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   excavator: { name: 'truckHorn', rate: 0.85 },
   dumptruck: { name: 'truckHorn', rate: 0.95 },
   grader: { name: 'truckHorn', rate: 0.82 },
+  container: { name: 'truckHorn', rate: 0.78 },
+  forklift: { name: 'carHorn', rate: 1.15 },
 };
 /** What is steel all over: with nobody in it, it only clanks. */
 const STEEL: ReadonlySet<string> = new Set(['tractor', 'bulldozer', 'excavator', 'dumptruck', 'grader', 'roller']); // prettier-ignore

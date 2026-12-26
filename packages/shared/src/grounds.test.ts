@@ -143,3 +143,22 @@ it('takes only a year of a field, and a gully, that can be drawn', () => {
   ).toBe(false);
   expect([8, 9].map((corners) => takes([['05-01', 'lush']], corners))).toEqual([true, false]);
 });
+
+it('takes only a loading yard that is whole', () => {
+  const facing = [...place, 0];
+  const yard = {
+    ...{ id: 'yard', in: facing, out: facing, lane: 9, wall: 11, craft: 'container' },
+    ...{ row: { from: place, to: place, bays: 4, way: 0 }, forklifts: 2, hours: [6, 20] },
+  };
+  const takes = (more: object) => isGrounds({ courses: [], ponds: [], docks: [{ ...yard, ...more }] }); // prettier-ignore
+  for (const right of [{}, { bare: ring }, { paved: ring, craft: 'truck' }]) expect(takes(right)).toBe(true); // prettier-ignore
+  for (const wrong of [
+    { in: place },
+    { paved: ring.slice(1) },
+    { craft: 'grader' },
+    { row: { ...yard.row, bays: undefined } },
+    { forklifts: 'two' },
+    { hours: [6] },
+  ])
+    expect(takes(wrong), JSON.stringify(wrong)).toBe(false);
+});

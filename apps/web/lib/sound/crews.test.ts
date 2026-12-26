@@ -188,6 +188,15 @@ it('has the machines of a yard start, scoop, back up and empty their beds', () =
   expect(bed('soil')).toEqual([]);
 });
 
+it('has the trucks of a loading yard start and back up, and its forklifts clank with each pallet', () => {
+  const names = (vehicle: 'container' | 'truck' | 'forklift', look: (t: number) => Partial<SoundingAgent>) => listen((t) => [truck(0, { vehicle, ...look(t) })], 30, { zoom: 18 }).map(({ name }) => name); // prettier-ignore
+  for (const vehicle of ['container', 'truck'] as const) {
+    expect(names(vehicle, (t) => (t < 3 ? { starts: true } : {}))).toEqual(['restart']);
+    expect(new Set(names(vehicle, (t) => (t < 6 ? { backs: true } : {})))).toEqual(new Set(['reverseBeep'])); // prettier-ignore
+  }
+  expect(names('forklift', (t) => (t > 5 && t < 12 ? { hauls: 'crates' } : {}))).toEqual(['bedClank', 'bedClank']); // prettier-ignore
+});
+
 it('rings when it has just stopped, once, unless it has only just rung', () => {
   /** It comes too fast to ring, stops at `s` seconds, and stands. */
   const stops = (s: number) => (t: number) => [truck(t < s ? 8 * (t - s) : 0)];

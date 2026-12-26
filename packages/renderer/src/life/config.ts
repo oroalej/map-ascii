@@ -157,6 +157,9 @@ export const FOLLOW = {
   laneAheadM: 10,
   /** Nearer than this, m, and so much along (cosine), the gap goes by how two really stand. */
   footprint: { near: 15, along: 0.94 },
+  /** Before what turns on the street without being among the traffic (`TileLife.blocks`), and beside it, m. */
+  blockAhead: 2,
+  blockAside: 0.3,
 } as const;
 /** Road cruising factors; wet following targets leave the physical safety gap unchanged. */
 export const DRIVE = {
@@ -641,6 +644,7 @@ export const KINEMATICS: Readonly<Record<string, Kinematics>> = {
   linetruck: { accel: 1, brake: 1.8, maxBrake: 4.5, lateral: 1.4, turnRadius: 8 },
   towtruck: { accel: 1, brake: 1.8, maxBrake: 4.5, lateral: 1.4, turnRadius: 8 },
   dumptruck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 8 },
+  container: { accel: 0.7, brake: 1.8, maxBrake: 4.5, lateral: 1.2, turnRadius: 9 },
   grader: { accel: 0.7, brake: 1.8, maxBrake: 4.5, lateral: 1.2, turnRadius: 8 },
 };
 export const kinematicsOf = (craft?: string): Kinematics =>

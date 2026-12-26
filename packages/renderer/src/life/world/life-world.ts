@@ -12,7 +12,7 @@ import {
   type RuntimeCrowds,
   type RuntimeRoutes,
   type Depot,
-  type Grounds,
+  type WorkedGrounds,
   type RuntimeStreetWorks,
   type RuntimeWaving,
   type ShopSchedule,
@@ -95,6 +95,7 @@ import { RescueBoat } from '../rescue-boat';
 import { SLABS } from '../concreting';
 import { REPAIRS } from '../road-repair';
 import { DepotWork } from '../depot';
+import { DocksWork } from '../docks';
 import { LandfillWork } from '../landfill';
 import { RoadTalk } from '../road-talk';
 import { RouteCalls } from '../route-calls';
@@ -402,10 +403,13 @@ export class LifeWorld {
   depot?: DepotWork | undefined;
   /** What stands in that yard, once somebody comes near. */
   private yard?: Depot | undefined;
-  setGrounds({ landfills, depots }: Pick<Grounds, 'landfills' | 'depots'>) {
-    for (const one of this.landfills ?? []) one.clear();
+  /** Where trucks are unloaded, once somebody comes near (life/docks/). */
+  docks?: readonly DocksWork[] | undefined;
+  setGrounds({ landfills, depots, docks }: WorkedGrounds) {
+    for (const one of [...(this.landfills ?? []), ...(this.docks ?? [])]) one.clear();
     const world = { ...crashWorld(this), service: this.service };
     this.landfills = landfills?.map((landfill) => new LandfillWork(landfill, world));
+    this.docks = docks?.map((yard) => new DocksWork(yard, world));
     this.yard = depots?.[0];
     this.depot?.setYard(this.yard);
   }

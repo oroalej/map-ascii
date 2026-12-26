@@ -1,11 +1,15 @@
 /** Where a yard off the streets opens onto one: how its trucks leave the traffic there and get back into it (depot/, docks/). */
+import type { Spot } from '../fields/land';
+import { plus, type Pose } from '../fields/way';
+import { apart } from '../math';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import type { LifeViewContext } from './births';
 import type { CrashWorld } from './crash';
 import { LifeLine } from './geometry';
 import type { LngLatBounds } from './procession';
 import { hashString } from './random';
-import type { ServiceStop } from './service-vehicles';
+import type { Row } from './row';
+import type { DrivingRun, ServiceStop, ServiceVehicles } from './service-vehicles';
 import type { Mover, TileLife } from './simulate';
 import type { CraftType } from './vehicles';
 
@@ -14,6 +18,32 @@ type Streets = Pick<CrashWorld, 'tiles' | 'owns'>;
 /** A place on a street, `on` its middle, going one way: so many m along it. */
 export type Lane = { life: TileLife; line: number; dir: 1 | -1; at: number; on: LngLat };
 export const METERS_PER_DEGREE = 111_320;
+/** What a yard needs of the world (life/world/works.ts). */
+export type YardWorld = Pick<
+  CrashWorld,
+  'tiles' | 'takeOver' | 'handBack' | 'forget' | 'view' | 'owns'
+> & {
+  readonly service: Pick<
+    ServiceVehicles,
+    'send' | 'cancel' | 'remove' | 'release' | 'thinkAgain' | 'wayLeft' | 'bodyOf'
+  >;
+};
+export const GATE = {
+  /** How fast they drive, and slowly, and while one has to wait before the yard, m/s. */
+  pace: 4.2,
+  slows: 2,
+  creeps: 0.05,
+  /** It leaves the street within so many m of where it turns off, waits so far before that, and turns only while nobody else drives nearer than this. */
+  within: 3,
+  waits: 24,
+  clears: 13,
+  joins: 20,
+  /** None sets off while one that comes is nearer than this. */
+  yields: 70,
+  /** How often one tries to get back among the traffic, s, and after how many times it is given up. */
+  retry: 0.5,
+  stuck: 120,
+} as const;
 
 export function boxOf(ring: readonly LngLat[]): LngLatBounds {
   const [lngs, lats] = [0, 1].map((axis) => ring.map((at) => at[axis]!)) as [number[], number[]];
@@ -97,4 +127,80 @@ export function leaving(
     },
     (dir === 1 ? at : life.lineLength(line) / pm - at) * pm,
   );
+}
+
+/** Has everyone on the streets stop before a truck that turns there, or no longer: it isn't among them itself. */
+export function blocks(
+  { tiles }: Streets,
+  owner: object,
+  row: Row,
+  trucks: readonly { pose: Pose; long: number; wide: number }[],
+) {
+  for (const life of tiles.values()) {
+    if (!trucks.length) {
+      life.blocks.delete(owner);
+      continue;
+    }
+    const { tile, perMeter: pm } = life;
+    life.blocks.set(
+      owner,
+      trucks.flatMap(({ pose: { at, way }, long, wide }) =>
+        // Three circles are as good as its outline.
+        [-1, 0, 1].map((by) => {
+          const [lng, lat] = row.lngLat(plus(at, way, (by * (long - wide)) / 2));
+          return { ...lngLatToTile(tile, lng, lat), reach: (wide / 2) * pm };
+        }),
+      ),
+    );
+  }
+}
+
+/** How far from where they turn off the street somebody on it is. */
+export const farFrom = (row: Row, { life, mover }: DrivingRun) =>
+  apart(row.meters(tileToLngLat(life.tile, mover)), row.in.at);
+
+/** Where one that is to turn off the street here is, and how far before that; none if it is past it, or on another street. */
+export function approach({ service }: YardWorld, row: Row, run: DrivingRun) {
+  const body = service.bodyOf(run),
+    { perMeter: pm, tile } = run.life;
+  if (!body) return undefined;
+  const pose: Pose = {
+    at: row.meters(tileToLngLat(tile, { x: body.x * pm, y: body.y * pm })),
+    way: [body.hx, body.hy],
+  };
+  const { at, way } = row.in;
+  const before = (at[0] - pose.at[0]) * way[0] + (at[1] - pose.at[1]) * way[1];
+  if (pose.way[0] * way[0] + pose.way[1] * way[1] < 0.9 || before < -GATE.within) return undefined;
+  return { pose, far: apart(pose.at, at) };
+}
+/** Has it wait on the street until the yard is `free` and nobody is in its way, and then takes it off that. */
+export function turnsOff(
+  world: YardWorld,
+  row: Row,
+  run: DrivingRun,
+  { pose, far }: { pose: Pose; far: number },
+  free: boolean,
+): { pose: Pose; v: number } | undefined {
+  const { life, mover } = run,
+    { at, way } = row.in;
+  const across: Spot = [at[0] + way[0] * 6, at[1] + way[1] * 6],
+    ready = free && roomAt(world, row.lngLat(across), GATE.clears, mover);
+  if (far < GATE.waits && !ready) run.pace = far < GATE.within + 3 ? GATE.creeps : GATE.slows;
+  if (far > GATE.within || !ready) return undefined;
+  const v = (mover.v ?? 0) / life.perMeter;
+  // Its run is over by itself once it is off the street, and whoever follows it with the camera stays with it.
+  world.takeOver(life, mover);
+  delete mover.service;
+  Object.assign(mover, { extra: true, speed: GATE.pace * life.perMeter });
+  return { pose, v };
+}
+/** Puts one that is at the street among the traffic: where it is now, `false` while there is no room, and nothing without a street. */
+export function rejoins(world: YardWorld, row: Row, id: string, mover: Mover, v: number) {
+  const { at, way } = row.out,
+    lane = laneAt(world, row.lngLat(at), way);
+  // One of the city's own may go where others would be stuck.
+  mover.service = { id };
+  if (!lane) return undefined;
+  const { life } = lane;
+  return world.handBack(life, mover, lane.line, lane.dir, lane.at, v) && { life, mover };
 }

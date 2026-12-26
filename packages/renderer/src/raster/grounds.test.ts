@@ -105,6 +105,17 @@ it('takes the machines of a power station for no houses', () => {
   expect(all(now[LAYER]).map(({ properties }) => properties.kind)).toEqual([GroundKind.power]);
 });
 
+it('lays the concrete of a loading yard, of today, without trees on it or on its earth', () => {
+  const ring = (x: number) => [placeAt(x, 0), placeAt(x + 40, 0), placeAt(x + 40, 40), placeAt(x, 40)] as [number, number][]; // prettier-ignore
+  const docks = [{ id: 'store', paved: ring(0) }, { id: 'warehouse', bare: ring(100) }] as Grounds['docks']; // prettier-ignore
+  const tree = (x: number): TileFeatureLike => ({ type: 1, properties: { class: 'tree' }, loadGeometry: () => [[put(x, 20)]] }); // prettier-ignore
+  const layers = { trees: layer(tree(20), tree(70), tree(120)) };
+  expect(withGrounds(layers, { courses: [], ponds: [], docks }, tile, 2020)).toBe(layers);
+  const now = withGrounds(layers, { courses: [], ponds: [], docks }, tile) as Record<string, ReturnType<typeof layer>>; // prettier-ignore
+  expect(all(now[LAYER]).map(({ properties }) => properties)).toMatchObject([{ class: 'paving', kind: GroundKind.docks }]); // prettier-ignore
+  expect(all(now.trees)).toEqual([layers.trees.feature(1)]);
+});
+
 it('leaves a fence open at its gates', () => {
   const line = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }]; // prettier-ignore
   expect(fenced(line, [], 5)).toEqual([line]);

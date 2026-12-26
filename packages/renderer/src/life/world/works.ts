@@ -169,7 +169,14 @@ export function withWorks(
   });
   // `owners` are there from where bubbles are.
   const talks =
-    owners && env && (works || greeting || crash?.scene || world.landfills?.length || world.depot);
+    owners &&
+    env &&
+    (works ||
+      greeting ||
+      crash?.scene ||
+      world.landfills?.length ||
+      world.docks?.length ||
+      world.depot);
   if (talks)
     world.worksCues ??= new WorksCues(
       works?.config,
@@ -184,6 +191,7 @@ export function withWorks(
   };
   const talk = talks ? { lines: world.worksCues!.lines, emoji: world.emojiObserver } : undefined;
   for (const landfill of world.landfills ?? []) landfill.show(agents, zoom, bounds, present, talk);
+  for (const yard of world.docks ?? []) yard.show(agents, zoom, bounds, present, talk);
   world.depot?.show(agents, zoom, bounds, present, talk, owners);
   if (!talks || !world.worksCues) return;
   crash?.speak(

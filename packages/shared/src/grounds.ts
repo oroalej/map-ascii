@@ -1,6 +1,6 @@
 /**
  * Grounds that somebody laid out and no map has (`<city>.grounds.json`, DATA.md): a golf course with
- * its holes, ponds with banks of earth round them, a landfill, a yard of road machines, fields
+ * its holes, ponds with banks of earth round them, a landfill, a yard of road machines, yards where trucks are unloaded, fields
  * that tractors work, open country with a year of its own, a road that isn't open yet, and a power
  * station with its lines. Traced from satellite pictures in the city's pack (`grounds/`) and put
  * together by the pipeline, trees and bunkers too. Zod-free: the tile worker reads and checks it with
@@ -90,6 +90,30 @@ export type Depot = {
   /** When anybody works there, h; after a storm they go at any hour. */
   hours: [number, number];
 };
+/**
+ * Where trucks are unloaded behind a store or before a warehouse: from the street into a lane, along
+ * that, and backward into a bay, where forklifts take what they bring in under the roof. Who that is
+ * for is not known, so nothing says it.
+ */
+export type LoadingYard = {
+  id: string;
+  /** What of it is driven bare, or has concrete, not closed. */
+  bare?: Place[];
+  paved?: Place[];
+  /** Where they turn off the street, and where they are back on it, as those of a depot. */
+  in: Facing;
+  out: Facing;
+  /** They stand along this line, so many side by side, and face away from the wall behind them. */
+  row: { from: Place; to: Place; bays: number; way: number };
+  /** How far before the row the lane is, and behind it the wall, m. */
+  lane: number;
+  wall: number;
+  craft: (typeof YARD_CRAFTS)[number];
+  forklifts: number;
+  /** When anybody works there, h. */
+  hours: [number, number];
+};
+export const YARD_CRAFTS = ['container', 'truck'] as const;
 /** A field so large that tractors work it, along lines that lie `way`, radians from east round through south. */
 export type TilledField = {
   ring: Place[];
@@ -187,12 +211,16 @@ export type Grounds = {
   ponds: Pond[];
   landfills?: Landfill[];
   depots?: Depot[];
+  docks?: LoadingYard[];
   tilled?: TilledField[];
   open?: OpenCountry;
   roads?: ClosedRoad[];
   stations?: PowerStation[];
   lines?: PowerLine[];
 };
+
+/** Those of them where somebody works who comes through the city's traffic. */
+export type WorkedGrounds = Pick<Grounds, 'landfills' | 'depots' | 'docks'>;
 
 /** How wide the banks of earth between the ponds are, m, from the water out. */
 export const DIKE = 2.2;
@@ -263,6 +291,22 @@ function isDepot(value: unknown): value is Depot {
       ({ kind, at, long, wide }) => DEPOT_THINGS.includes(kind) && numbers([...at, long, wide], 5),
     ) && // prettier-ignore
     !!things[heap!] &&
+    numbers(hours, 2)
+  );
+}
+function isLoadingYard(value: unknown): value is LoadingYard {
+  if (!value || typeof value !== 'object') return false;
+  const { id, bare, paved, row, lane, wall, craft, forklifts, hours, ...gate } = value as Partial<LoadingYard>; // prettier-ignore
+  return (
+    typeof id === 'string' &&
+    [bare, paved].every((ring) => ring === undefined || places(ring, 3)) &&
+    [gate.in, gate.out].every((at) => numbers(at, 3)) &&
+    !!row &&
+    places([row.from, row.to], 2) &&
+    Number.isInteger(row.bays) &&
+    row.bays > 1 &&
+    [row.way, lane, wall, forklifts].every(Number.isFinite) &&
+    YARD_CRAFTS.includes(craft!) &&
     numbers(hours, 2)
   );
 }
@@ -344,7 +388,7 @@ function isPowerLine(value: unknown): value is PowerLine {
 
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], depots = [], tilled = [], open, roads = [], stations = [], lines = [] } = value as Partial<Grounds>; // prettier-ignore
+  const { courses, ponds, landfills = [], depots = [], docks = [], tilled = [], open, roads = [], stations = [], lines = [] } = value as Partial<Grounds>; // prettier-ignore
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -356,6 +400,7 @@ export const isGrounds = (value: unknown): value is Grounds => {
     landfills.every(isLandfill) &&
     Array.isArray(depots) &&
     depots.every(isDepot) &&
+    every(docks, isLoadingYard) &&
     Array.isArray(tilled) &&
     tilled.every(isTilled) &&
     (open === undefined || isOpen(open)) &&

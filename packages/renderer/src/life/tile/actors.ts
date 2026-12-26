@@ -33,7 +33,7 @@ import type { CursorGust } from '../pointer';
 import type { LngLatBounds } from '../procession';
 import type { RouteCalls } from '../route-calls';
 import type { SimulationSeason } from '../seasonal-simulation';
-import type { Haul } from '../depot/haul';
+import type { Load } from '../depot/haul';
 import type { ServiceState } from '../service-vehicles';
 import type { FogLies } from '../street-fog';
 import type { Swing } from '../swing';
@@ -178,13 +178,16 @@ export type RoadManeuver = Readonly<{
   returning?: boolean;
 }>;
 
+/** A round piece of whatever is in the way of the traffic, tile units. */
+export type Block = { x: number; y: number; reach: number };
+
 /** Something that moves along lines: a vehicle, a person, a dog, or a boat. */
 export type Mover = {
   emergency?: EmergencyState;
   /** Only a vehicle the city has sent to work has it (life/service-vehicles.ts). */
   service?: ServiceState;
-  /** What a dump truck has on its bed (life/depot/). */
-  hauls?: Haul;
+  /** What a truck has on its bed (life/depot/, life/docks/). */
+  hauls?: Load;
   /** Whether that one has its siren on, and the red lights it crosses then (`EmergencyState.creep`). */
   siren?: Siren;
   creep?: EmergencyState['creep'];

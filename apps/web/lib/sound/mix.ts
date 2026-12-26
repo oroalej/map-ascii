@@ -376,6 +376,8 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   excavator: 'truck',
   dumptruck: 'truck',
   grader: 'truck',
+  container: 'truck',
+  forklift: 'diesel',
   bicycle: 'bicycle',
   motorboat: 'motorboat',
   banca: 'paddle',
@@ -384,11 +386,12 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   voyador: 'paddle',
   rescueboat: 'paddle',
 };
-/** How much of its engine is heard of one that works the same ground all day: it is no more than a hum. */
+/** How much of its engine is heard of one that works the same ground, or goes to and fro, all day: it is no more than a hum. */
 const HUMS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, number>> = {
   tractor: 0.3,
   bulldozer: 0.35,
   excavator: 0.3,
+  forklift: 0.2,
 };
 /** The side of the nearest rooster that is drawn, if one is: whoever sees it expects that one to crow. */
 function sideOfRooster(s: Surroundings): number | null {
@@ -435,6 +438,7 @@ const VEHICLE_CALLS: Partial<Record<string, ShotName>> = {
   truck: 'airBrake',
   garbagetruck: 'airBrake',
   dumptruck: 'airBrake',
+  container: 'airBrake',
   // One without its farmer, however it is packed.
   carabao: 'moo',
 };
