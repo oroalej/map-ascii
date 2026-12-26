@@ -13,6 +13,7 @@ import { HIGH } from '../../shaders/tilt';
 import { liftOf, raisedOf } from '../../tilt';
 import type { DrawingFrame } from '../frame';
 import { Concealed, type Mover } from '../glide';
+import { leaveOut } from '../movers/broken';
 import { count, flagsOf, forms, drawn, list, owners, rides } from '../movers/list';
 import { placeRaised, type RaisedSlot, type Sheet, type Slot, STRIDE } from '../movers/sheet';
 import { isBlinker, Role } from '../stamps';
@@ -113,7 +114,14 @@ export function standUp(
       const was = owner >= 0 ? before.get(mover) : undefined;
       if (fresh <= 0 && was && sheet.raised.has(was)) [slot, late] = [was, true];
       else {
-        slot = placeRaised(gl, sheet, form.make(flat, lean), flat, raisedOf(from));
+        let raised;
+        try {
+          raised = form.make(flat, lean);
+        } catch (error) {
+          leaveOut(error as Error, form.key);
+          continue;
+        }
+        slot = placeRaised(gl, sheet, raised, flat, raisedOf(from));
         fresh -= slot.cells.length / 2;
         all.set(key, slot);
       }

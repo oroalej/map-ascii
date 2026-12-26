@@ -9,6 +9,7 @@ import type { Beside } from '../beside';
 import { casters, DIMS } from '../shade';
 import type { Form } from '../stand';
 import { Role, type Stamp } from '../stamps';
+import { leaveOut } from './broken';
 import { inPx, middleOf } from './facing';
 import type { Casting, Pen } from './pen';
 import { place, type Slot, STRIDE } from './sheet';
@@ -238,6 +239,7 @@ export function add(
       ? (pen.form ?? pen.stand.liftedForm(pen, casts))
       : undefined;
   pen.casting = pen.form = undefined;
+  if (!Number.isFinite(x + y)) return leaveOut(new Error('It has no place on the screen'), key);
   let slot = sheet.slots.get(key);
   if (slot?.scale !== scale) {
     if (scale && pen.fresh <= 0) {
