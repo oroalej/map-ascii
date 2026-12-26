@@ -459,4 +459,186 @@ o@ : ws
 o' : wp
 =
 o : p
+$ pedicab
+  .--\    :   aaas   
+o-@'-|-o  : wpcuptpw 
+|######=. : lraarraag
+'--oo--'  : ddaawwdd 
+-
+  .--\    :   aaas   
+o-@,-|-o  : wpcuptpw 
+|######=. : lraarraag
+'--oo--'  : ddaawwdd 
+-
+ o  .--.  :  w  gggg 
+/+\ |##|  : sts laad 
+(@) |##|  : aca lrrd 
+'|  |##|o : up  laadw
+ o  '--'  :  w  dddd 
+-
+ o  .--.  :  w  gggg 
+/+\ |##|  : sts laad 
+(@) |##|  : aca lrrd 
+ |' |##|o :  pu laadw
+ o  '--'  :  w  dddd 
+-
+     o        :      w       
+  .-/  .-.    :   aat  ggg   
+ (@)| /##/    :  acas laad   
+ '/  /##/     :  up  lrrd    
+o   /##/o     : w   laadw    
+    '-'       :     ddd      
+-
+     o        :      w       
+  .-/  .-.    :   aat  ggg   
+ (@)| /##/    :  acas laad   
+  /' /##/     :   pu lrrd    
+o   /##/o     : w   laadw    
+    '-'       :     ddd      
+-
+    .-\-o     :     aaspw    
+ '-(@)|.-.    :  upacatlgg   
+o' .--'##)    : wp llllaag   
+  [##'##-'    :   laaarrdd   
+   '-oo'      :    ddwwd     
+-
+    .-\-o     :     aaspw    
+ ,-(@)|.-.    :  upacatlgg   
+o' .--'##)    : wp llllaag   
+  [##'##-'    :   laaarrdd   
+   '-oo'      :    ddwwd     
+-
+   o  .-.   :    w  ggg  
+ /+| /##/   :  sts laad  
+ (@)/##/    :  acalrrd   
+'/ /##/o    : up laadw   
+o  '-'      : w  ddd     
+-
+   o  .-.   :    w  ggg  
+ /+| /##/   :  sts laad  
+ (@)/##/    :  acalrrd   
+ /'/##/o    :  pulaadw   
+o  '-'      : w  ddd     
+-
+ o  .-.     :  w  ggg    
+/+\ \##\    : sts laad   
+ (@) \##\   :  aca lrrd  
+  \'  \##\o :   pu  laadw
+   o   '-'  :    w   ddd 
+-
+ o  .-.     :  w  ggg    
+/+\ \##\    : sts laad   
+ (@) \##\   :  aca lrrd  
+  '\  \##\o :   up  laadw
+   o   '-'  :    w   ddd 
+-
+    .-.       :     ggg      
+o   \##\      : w   laad     
+ \-. \##\o    :  taa lrrdw   
+ |(@) \##\    :  saca laad   
+   \'  '-'    :    pu  ddd   
+    o         :     w        
+-
+    .-.       :     ggg      
+o   \##\      : w   laad     
+ \-. \##\o    :  taa lrrdw   
+ |(@) \##\    :  saca laad   
+   '\  '-'    :    up  ddd   
+    o         :     w        
+-
+   .-oo.       :    llwwl      
+  (##'##--.    :   gaaalrrll   
+   '-.##'##]   :    dddrraaad  
+ o-|(@)'---'   :  wptacaudddd  
+    \-'  'o    :     aas  pw   
+-
+   .-oo.       :    llwwl      
+  (##'##--.    :   gaaalrrll   
+   '-.##'##]   :    dddrraaad  
+ o-|(@),---'   :  wptacaudddd  
+    \-'  'o    :     aas  pw   
+=
+o-@-o  : wpcpw 
+[###=) : lraagg
+-
+o .-. : w ggg
+@ |#| : c lad
+| |#| : p lrd
+o '-' : w ddd
+-
+   o .-. :    w ggg
+  @ /#/  :   c lad 
+ / /#/   :  p lrd  
+o  '-'   : w  ddd  
+-
+  .@-o   :   pcpw  
+o'.-##)  : wplaagg 
+ [##-'   :  lrrdd  
+-
+  o .-. :   w ggg
+ @ /#/  :  c lad 
+/ /#/   : p lrd  
+o '-'   : w ddd  
+-
+o .-.   : w ggg  
+ @ \#\  :  c lad 
+ \  \#\ :  p  lrd
+  o '-' :   w ddd
+-
+o  .-.   : w  ggg  
+ \ \#\   :  p lad  
+  @ \#\  :   c lrd 
+   \ '-' :    p ddd
+    o    :     w   
+-
+  .##-.   :   gaall  
+ ('-.##]  :  gdddrrd 
+ o-@.-'   :  wpcpdd  
+    'o    :     pw   
+=
+o@-o : wcpw
+[#=) : lrag
+-
+o.. : wgg
+@## : cra
+o'' : wdd
+-
+  o.. :   wgg
+ @/#  :  cra 
+o ''  : w dd 
+-
+ .@-o :  pcpw
+o.##) : wprag
+-
+ o.. :  wgg
+@/#  : cra 
+o''  : wdd 
+-
+o..  : wgg 
+@\#\ : crad
+ o'' :  wdd
+-
+o ..  : w gg 
+ @\#\ :  crad
+  o'' :   wdd
+-
+(#-.  : gaal 
+o@.#] : wcprd
+  'o  :   pw 
+=
+@#] : spa
+-
+@# : sp
+-
+@# : sp
+-
+@#] : spa
+-
+@# : sp
+-
+@# : sp
+-
+@# : sp
+-
+@#] : spa
 `;

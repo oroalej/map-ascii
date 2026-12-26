@@ -95,9 +95,9 @@ describe('browser shape guards agree with the schemas', () => {
     const broken = { reaches: [{ ...reach, half: [50] }] };
     expect(CitySilt.safeParse(broken).success).toBe(false);
     expect(isCitySilt(broken)).toBe(false);
-    const lay = { lines: '', corner: [123.2, 13.6], cols: 2, rows: 2, farmed: '' };
+    const lay = { corner: [123.2, 13.6], cols: 2, rows: 2, packed: '' };
     expect(isCityLay(lay)).toBe(true);
-    expect(isCityLay({ ...lay, farmed: undefined })).toBe(false);
+    expect(isCityLay({ ...lay, packed: undefined })).toBe(false);
   });
   it('accepts all event kinds and rejects cross-kind or misaligned geography', () => {
     const base = {

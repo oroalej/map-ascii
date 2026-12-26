@@ -18,6 +18,7 @@ export const HUMP_DRIVE = {
     bicycle: [2.6, 3.8],
     motorcycle: [2.8, 4.4],
     tricycle: [1.8, 2.8],
+    pedicab: [1.2, 1.9],
     jeepney: [1.7, 2.7],
     bus: [1.4, 2.1],
     truck: [1.4, 2.2],

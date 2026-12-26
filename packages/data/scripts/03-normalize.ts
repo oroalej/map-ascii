@@ -7,11 +7,11 @@ import {
   vendorAccessRestricted,
   tileZoomRange,
   type AtlasClass,
+  type RoofColor,
   type BBox,
   type SubdivisionArea,
   type TileLayer,
   type ZoomBand,
-  type RoofColor,
 } from '@atlas/shared';
 import { Frontage as FrontageSchema } from '@atlas/shared/schemas';
 import turfBbox from '@turf/bbox';
@@ -157,6 +157,10 @@ export type AtlasProperties = Partial<ShopAnchor> & {
   /** The subdivision comes from an approximate area, not a mapped boundary. */
   subdivision_approx?: boolean;
   start_year?: number;
+  /** The color of a roof, a street's surface, and ground that nobody strolls on, where a city's pack has them. */
+  roof?: RoofColor;
+  made?: 'concrete' | 'earth';
+  closed?: boolean;
   end_year?: number;
   certainty?: 'exact' | 'circa';
   landmark?: boolean;

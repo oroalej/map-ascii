@@ -1,0 +1,30 @@
+{
+  "id": "grounds/streets-without-houses",
+  "title": "A subdivision laid out without its houses",
+  "overgrown": {
+    "ring": [
+      [123.254581, 13.6465],
+      [123.254377, 13.646139],
+      [123.254359, 13.645958],
+      [123.254929, 13.643046],
+      [123.255352, 13.64093],
+      [123.25624, 13.641019],
+      [123.257017, 13.64138],
+      [123.25687, 13.642429],
+      [123.256649, 13.643695],
+      [123.256227, 13.646408],
+      [123.255228, 13.646626],
+      [123.254581, 13.6465]
+    ],
+    "clear": ["osm:way/231215217"]
+  },
+  "status": "draft",
+  "credit": "Newest neighborhoods: traced on Copernicus Sentinel-2 pictures of 2024 to 2026 (contains modified Copernicus Sentinel data 2026).",
+  "sources": [
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Pictures of 2024-03-09, 2026-04-18, 2026-08-03 and seven dates from October to December 2026. Its streets are on OpenStreetMap; the pictures show no house along them, a clear street down the middle and the side streets fading into the grass. The cattle are made up."
+    }
+  ]
+}

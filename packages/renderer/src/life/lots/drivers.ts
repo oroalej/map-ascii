@@ -29,7 +29,7 @@ export const DRIVERS = {
   mixed: 150,
 } as const;
 const SEED = hashString('parking-lots/drivers');
-type Craft = Pick<LotCar, 'vehicle' | 'paint'>;
+type Craft = Pick<LotCar, 'vehicle' | 'paint' | 'livery'>;
 
 export class LotDrivers {
   /** Vehicles the streets gave the lots, less those they got. */
@@ -95,7 +95,11 @@ export class LotDrivers {
   }
 
   /** Whoever drives a car on a street, if there is room for one more. */
-  driver({ vehicle, paint }: Craft, { line, dir, along }: LotPlace, seed = 0): Mover | undefined {
+  driver(
+    { vehicle, paint, livery }: Craft,
+    { line, dir, along }: LotPlace,
+    seed = 0,
+  ): Mover | undefined {
     const { life, world } = this;
     if (life.population >= MAX_TILE_AGENTS) return;
     const { perMeter } = life;
@@ -106,7 +110,7 @@ export class LotDrivers {
     const m = life.placeSeed(
       {
         ...{ kind: 'vehicle', line, from: 0, dir, d: 0, speed: speed * perMeter },
-        ...{ vehicle, paint, lane: Math.cbrt(of(4)), pause: 0 },
+        ...{ vehicle, paint, livery, lane: Math.cbrt(of(4)), pause: 0 },
         ...{ rank: of(5) * (world.levels()?.vehicle ?? 1), x: 0, y: 0, hx: 1, hy: 0 },
         routing: { seed: own, turns: 0 },
       },

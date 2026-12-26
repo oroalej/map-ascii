@@ -511,7 +511,7 @@ describe('what a click is on', () => {
   it('goes by no lay that is broken', () => {
     const file = encodeLay(BENDS);
     expect(readable(file)).toEqual(decodeLay(file));
-    expect(readable({ ...file, farmed: '' })).toBeUndefined();
+    expect(readable({ ...file, packed: '' })).toBeUndefined();
     expect(readable(undefined)).toBeUndefined();
   });
 

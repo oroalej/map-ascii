@@ -233,6 +233,13 @@ export async function loadCityPacks(
       }
     }
 
+    for (const { id, estate, overgrown } of content.grounds)
+      if ((estate || overgrown) && !city.seen_houses)
+        errors.push({
+          file: seenIds.get(id) ?? configFile,
+          message: 'estate and overgrown ground need seen_houses: they ship with those houses',
+        });
+
     const landmarks = new Map(content.landmarks.map((l) => [l.id, l]));
     const dishes = new Set(content.dishes.map((dish) => dish.id));
     const tourGroups = new Set(city.tour_groups?.map((group) => group.id));

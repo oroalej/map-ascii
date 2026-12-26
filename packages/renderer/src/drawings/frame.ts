@@ -107,6 +107,8 @@ export type DrawingFrame = PickGrid & {
   grounds?: Drawing | undefined;
   /** Draws how its golf courses are mown and the gravel of its power stations, over the sun on the ground: they have their own look in it. */
   lawns?: Drawing | undefined;
+  /** Draws the roads that are built there, over the lines that streets are from afar. */
+  byways?: Drawing | undefined;
   /** Draws what stands high on them: the steel of a power station and its lines. */
   steel?: Drawing | undefined;
   /** The city's rivers rise and fall, and are told from its ponds, canals and the sea (`climate.rivers`). */
@@ -115,6 +117,8 @@ export type DrawingFrame = PickGrid & {
   brooks?: ((...given: Parameters<Drawing>) => boolean) | undefined;
   /** Puts the light on a mountain's slopes on all that stands there (mountain/hills.ts). */
   hills?: Drawing | undefined;
+  /** Draw the streams on its slopes that run through woods: on their floor, and from afar over them (river/brooks.ts). */
+  streams?: { readonly near: Drawing; readonly far: Drawing } | undefined;
   /** Draw the rainwater that runs down the streets, while there is any: near, and from afar (runoff/). */
   runoff?: { readonly near: Drawing; readonly far: Drawing } | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock, if it `runs`. */

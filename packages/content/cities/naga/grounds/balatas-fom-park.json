@@ -1,0 +1,58 @@
+{
+  "id": "grounds/balatas-fom-park",
+  "title": "Forest on the old Balatas dump",
+  "forest": {
+    "name": "Balatas FOM Ecological Park",
+    "osm_id": "osm:way/746058000",
+    "ring": [
+      [123.211029, 13.632218],
+      [123.210787, 13.632286],
+      [123.209687, 13.631936],
+      [123.209081, 13.630713],
+      [123.209255, 13.630625],
+      [123.2092, 13.630498],
+      [123.210181, 13.630209],
+      [123.211029, 13.632218]
+    ],
+    "bearing_deg": 72,
+    "rows_m": 5,
+    "trees_m": 4,
+    "dump_until": 2019,
+    "planted": [
+      {
+        "by": 2020,
+        "share": 0.45
+      },
+      {
+        "by": 2022,
+        "share": 1
+      }
+    ],
+    "seen": 2026,
+    "gate": [123.210631, 13.631254]
+  },
+  "status": "draft",
+  "credit": "Young forest: © OpenStreetMap contributors; contains modified Copernicus Sentinel data 2019-2026",
+  "sources": [
+    {
+      "title": "OpenStreetMap: Balatas FOM Ecological Park",
+      "url": "https://www.openstreetmap.org/way/746058000",
+      "note": "Its outline and name."
+    },
+    {
+      "title": "Bicol Mail: MNWD supports LGU Naga's Forests in our Midst",
+      "url": "https://bicolmail.net/single-post/2019/10/24/mnwd-supports-lgu-naga-s-forests-in-our-midst",
+      "note": "The first trees of the city's Forests in our Midst were planted at the old city dumpsite on 3 October 2019. Read as a search summary; also at mnwd.gov.ph."
+    },
+    {
+      "title": "Bicol Mail: Naga City joins Int'l Day of Forests",
+      "url": "https://www.bicolmail.net/single-post/naga-city-joins-int-l-day-forest",
+      "note": "Opened as an ecological park on 21 March 2022, when 2,022 trees were planted. Read as a search summary."
+    },
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Bare in 2019, half under a pale cover in 2020, green since 2021 and greener in its south; in April 2026 the north is dry grass and reddish soil. Where each row runs, how high each tree is and who looks after them are illustrative."
+    }
+  ]
+}

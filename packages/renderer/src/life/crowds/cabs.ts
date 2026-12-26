@@ -10,6 +10,7 @@ import { trapped } from '../tile/way-round';
 import { VEHICLES } from '../vehicles';
 import { MAX_TILE_AGENTS } from '../config';
 import type { CrashWorld } from '../crash';
+import type { PedicabAreas } from './goals';
 import type { CrowdNet } from './net';
 import { pointOn, type Link } from './streets';
 import {
@@ -135,6 +136,8 @@ export class Cabs {
     private readonly tiles: () => Iterable<TileLife>,
     private readonly traffic: CabTraffic,
     private readonly rng: () => number,
+    /** Which of the pack's areas its pedicabs are of. */
+    private readonly from?: { area: number; of: PedicabAreas },
   ) {}
 
   /** The lane by a place of the street, m along that. It stays the same while its tile is there. */
@@ -164,7 +167,7 @@ export class Cabs {
       this.line.push(this.inPlace(this.another(lane), this.line.length));
   }
   /** The lanes that lead here (`leadingTo`), as far as their tiles are there. */
-  private approaches(): { lane: Lane; pull: number }[] {
+  private approaches(): { lane: Lane; pull: number; main: boolean }[] {
     const tiles = [...this.tiles()],
       ways: Approach[] = (this.leading ??= leadingTo(this.stand));
     return ways.flatMap((way) => {
@@ -172,13 +175,14 @@ export class Cabs {
         const p = pointOn(way.link, way.link.length / 2);
         way.lane = laneAt(this.net.plan, tiles, (life, q) => this.traffic.owns(life, q), p, p);
       }
-      return way.lane ? [{ lane: way.lane, pull: way.pull }] : [];
+      return way.lane ? [{ lane: way.lane, pull: way.pull, main: way.link.main }] : [];
     });
   }
   /** Has those that drive by somewhere near rather turn this way (`drawExit`). */
   calls() {
     for (const { lane, pull } of this.approaches()) {
-      const called = (lane.life.called ??= new Map<number, number>()),
+      const all = (lane.life.called ??= {}),
+        called = (all[this.stand.craft] ??= new Map<number, number>()),
         code = lane.line * 2 + +(lane.dir < 0);
       called.set(code, Math.max(pull, called.get(code) ?? 0));
     }
@@ -186,7 +190,8 @@ export class Cabs {
   /** Has another one come from out of view, on a street that leads here. */
   summon(seen: (at: Point) => boolean): boolean {
     const { rng, net } = this,
-      ways = this.approaches();
+      // Main roads are closed to pedicabs.
+      ways = this.approaches().filter(({ main }) => !main || this.stand.craft !== 'pedicab');
     for (let tries = 6; tries && ways.length; tries--) {
       const { life, line, dir, length } = ways[Math.floor(rng() * ways.length)]!.lane,
         on = rng() * length;
@@ -202,13 +207,16 @@ export class Cabs {
   private another(lane: Pick<Lane, 'life' | 'line' | 'dir'>): Mover {
     const { rng } = this,
       { craft } = this.stand,
-      { paints, speed } = VEHICLES[craft];
+      { paints, speed, maxSpeed = Infinity } = VEHICLES[craft],
+      { from } = this;
     return {
       ...{ kind: 'vehicle', vehicle: craft, paint: paints[Math.floor(rng() * paints.length)]! },
       ...{ line: lane.line, dir: lane.dir, from: 0, d: 0, x: 0, y: 0, hx: 1, hy: 0 },
-      speed: between([6, 8.5], rng()) * speed * lane.life.perMeter,
+      speed: Math.min(between([6, 8.5], rng()) * speed, maxSpeed) * lane.life.perMeter,
       ...{ lane: rng() * 0.6, pause: 0, rank: 0, extra: true },
-      routing: { seed: Math.floor(rng() * 2 ** 32), turns: 0 },
+      ...(from
+        ? { pedals: from.area, livery: from.of[from.area]!.livery ?? null }
+        : { routing: { seed: Math.floor(rng() * 2 ** 32), turns: 0 } }),
     };
   }
 

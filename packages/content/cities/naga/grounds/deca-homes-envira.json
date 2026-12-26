@@ -1,0 +1,261 @@
+{
+  "id": "grounds/deca-homes-envira",
+  "title": "Deca Homes Envira, the rows built since 2023",
+  "estate": {
+    "from": 2026,
+    "sites": [
+      [
+        [123.249502, 13.652211],
+        [123.251351, 13.652544],
+        [123.251637, 13.65154],
+        [123.251904, 13.650717],
+        [123.251673, 13.650608],
+        [123.250092, 13.650339],
+        [123.249851, 13.650339],
+        [123.249649, 13.651072],
+        [123.249502, 13.652211]
+      ]
+    ],
+    "streets": [
+      {
+        "line": [
+          [123.249732, 13.650927],
+          [123.250111, 13.650999],
+          [123.250397, 13.651053],
+          [123.250684, 13.651107],
+          [123.250962, 13.651152],
+          [123.251258, 13.651206],
+          [123.251535, 13.651251],
+          [123.251729, 13.651305]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.250111, 13.650999],
+          [123.250221, 13.65042],
+          [123.250517, 13.650474],
+          [123.250813, 13.650528],
+          [123.2511, 13.650573],
+          [123.251396, 13.650627],
+          [123.251673, 13.650672],
+          [123.251904, 13.650717]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.250397, 13.651053],
+          [123.250517, 13.650474]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.250684, 13.651107],
+          [123.250813, 13.650528]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.250962, 13.651152],
+          [123.2511, 13.650573]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.251258, 13.651206],
+          [123.251396, 13.650627]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.251535, 13.651251],
+          [123.251673, 13.650672]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      }
+    ],
+    "rows": [
+      {
+        "line": [
+          [123.249755, 13.652058],
+          [123.249867, 13.651234]
+        ],
+        "deep_m": 11,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.249993, 13.652104],
+          [123.250184, 13.6513]
+        ],
+        "deep_m": 16,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.250261, 13.652158],
+          [123.250452, 13.651359]
+        ],
+        "deep_m": 16,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.250521, 13.652208],
+          [123.250724, 13.651412]
+        ],
+        "deep_m": 16,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.250795, 13.652253],
+          [123.25101, 13.651466]
+        ],
+        "deep_m": 16,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.251086, 13.652302],
+          [123.251292, 13.651525]
+        ],
+        "deep_m": 16,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.251335, 13.652361],
+          [123.251542, 13.651579]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.249761, 13.652229],
+          [123.251166, 13.652499]
+        ],
+        "deep_m": 8,
+        "backs": 1,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.249871, 13.65109],
+          [123.251591, 13.651422]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.250266, 13.650964],
+          [123.250359, 13.6505]
+        ],
+        "deep_m": 16,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.250554, 13.651018],
+          [123.250654, 13.650554]
+        ],
+        "deep_m": 16,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.250837, 13.651068],
+          [123.250944, 13.650603]
+        ],
+        "deep_m": 16,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.251124, 13.651117],
+          [123.251235, 13.650653]
+        ],
+        "deep_m": 16,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.251411, 13.651167],
+          [123.251522, 13.650702]
+        ],
+        "deep_m": 16,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.249972, 13.650918],
+          [123.250064, 13.650502]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.251655, 13.651187],
+          [123.251766, 13.650753]
+        ],
+        "deep_m": 8,
+        "backs": 1,
+        "house_m": 9,
+        "roof": "red"
+      }
+    ]
+  },
+  "status": "draft",
+  "credit": "Newest neighborhoods: traced on Copernicus Sentinel-2 pictures of 2024 to 2026 (contains modified Copernicus Sentinel data 2026).",
+  "sources": [
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Pictures of 2024-03-09, 2026-04-18, 2026-08-03 and seven dates from October to December 2026. The pictures have 10 m to a pixel, so a row of houses is one strip in them: where the rows, the lanes and the colors are comes from the pictures, and how the rows are parted into houses and how tall these are is made up. The estate is mapped as osm:way/1478505141, with the streets of its northern part only."
+    }
+  ]
+}
