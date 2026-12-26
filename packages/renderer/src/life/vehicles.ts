@@ -126,7 +126,9 @@ export type CraftType =
   | EmergencyCraft
   | PeddlerCraft
   | ServiceCraft
-  | RescueCraft;
+  | RescueCraft
+  | GroundCraft
+  | ClubCraft;
 
 export type PeddlerCraft = 'box-cart' | 'fry-cart' | 'flatbed-cart';
 export const PEDDLER_GLYPHS = ['\uE0C9', '\uE0CA', '\uE0CB'] as const;
@@ -142,8 +144,14 @@ export type EmergencyCraft = 'ambulance' | 'police' | 'firetruck';
  * the one that takes a damaged car away on its bed (life/crash.ts). */
 export type ServiceCraft = 'garbagetruck' | 'roller' | 'linetruck' | 'towtruck';
 
+/** What goes round a golf course, with two players and their bags (grounds/golfers.ts). */
+export type ClubCraft = 'golfcart';
+
 /** The boat that fetches people out of flooded streets (life/rescue-boat.ts). */
 export type RescueCraft = 'rescueboat';
+
+/** What works a large field or a landfill, and never goes on a street (grounds/): `length` takes in what a tractor pulls. */
+export type GroundCraft = 'tractor' | 'bulldozer';
 
 /**
  * What a farmer leads along a field (life/simulate.ts `Gatherer`): a carabao, or in some crop
@@ -491,6 +499,39 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     mini: ['▪', '▪'],
     // A wide steel drum at each end, the driver between them; no lights.
     plan: ['DDBBBDD', 'DDBRBDD', 'DDBBBDD'],
+  },
+  tractor: {
+    fine: FINE_PLANS.tractor,
+    height: 2.6,
+    length: 6.6,
+    width: 3,
+    speed: 0,
+    paints: [P.blue, P.red, P.green],
+    mini: ['▪', '▪'],
+    // What it pulls, two wide wheels, the driver's roof between them, and a narrow hood.
+    plan: ['DD.DDD....', 'DDDRRRBBBH', 'DDDRRRBBBH', 'DD.DDD....'],
+  },
+  bulldozer: {
+    fine: FINE_PLANS.bulldozer,
+    height: 3,
+    length: 6.2,
+    width: 3.4,
+    speed: 0,
+    paints: [P.yellow],
+    mini: ['▪', '▪'],
+    // Tracks on both sides, the cab, the engine, and the blade ahead of them.
+    plan: ['DDDDDDDD.D', 'BRRRGBBBDD', 'BRRRGBBBDD', 'DDDDDDDD.D'],
+  },
+  golfcart: {
+    fine: FINE_PLANS.golfcart,
+    height: 1.8,
+    length: 2.4,
+    width: 1.2,
+    speed: 0,
+    paints: [P.white, P.cream, P.green],
+    mini: ['▪', '▪'],
+    // The bags at the back, a roof over the seat, the windshield and a short hood.
+    plan: ['DRRRRVB', 'XRRRRVB', 'DRRRRVB'],
   },
   rescueboat: {
     // Drawn with whoever is aboard, at any size (drawings/rescue-boat.ts).

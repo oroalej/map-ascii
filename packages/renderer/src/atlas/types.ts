@@ -1,5 +1,6 @@
 import type {
   BBox,
+  CityGatherings,
   LayFile,
   CameraState,
   CityHistory,
@@ -131,6 +132,11 @@ export type AtlasOptions = {
   greensUrl?: string | undefined;
   /** Where `<city>.roofs.json` is, in a city whose roofs' colors have been measured (raster/roof-paints.ts). */
   roofsUrl?: string | undefined;
+  /**
+   * Where `<city>.grounds.json` is, in a city with a golf course or ponds that no map has
+   * (raster/grounds.ts), and what they cover: it is fetched once a tile there is.
+   */
+  grounds?: { url: string; boxes: readonly BBox[] } | undefined;
   /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeWays` writes them). */
   unpaved?: string | undefined;
   /** Which streets are concrete (`streets.concrete`), written the same way. */
@@ -228,6 +234,11 @@ export type AtlasOptions = {
   runoff?: () => Promise<RunoffData>;
   /** Fetches how its fields lie (`<slug>.lay.json`); without it, their plots lie along the map. */
   lay?: () => Promise<LayFile>;
+  /**
+   * Fetches its sports complexes and where and when its schools gather (`<slug>.gatherings.json`),
+   * asked for close up; without it, nobody lines up and the complexes are bare ground.
+   */
+  gatherings?: () => Promise<CityGatherings>;
   /**
    * Fetches the ridges and ravines of its mountain (`<slug>.hills.json`), asked for once those are in
    * view; without it, no light or shade falls on its slopes.

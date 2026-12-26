@@ -244,6 +244,51 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       back: ['........', '........', '........', '........', 'RRttttRR', 'kWWkkWWk'],
     },
   ],
+  tractor: [
+    {
+      // What it pulls is low, and then come its high wheels, the driver's roof and the hood.
+      high: '22223339999995555550',
+      side: [
+        '.......bbbbbb.......',
+        '.......p....p.......',
+        '......kWWWWk.bbbbbb.',
+        'tttt..WWWWWWkbbbbbbH',
+        'TTTTTTWWWWWWkkkWWWkk',
+      ],
+      front: ['.bbbbbb.', '.p....p.', 'W.bbbb.W', 'WHbGGbHW', 'WkWkkWkW'],
+      back: ['.bbbbbb.', '.p....p.', 'WbbbbbbW', 'WTTTTTTW', 'TTTTTTTT'],
+    },
+  ],
+  bulldozer: [
+    {
+      high: '6699999966666644',
+      side: [
+        '..bbbbbb........',
+        '..pggggp........',
+        'bbpggggpbbbbbb..',
+        'bbbbbbbbbbbbbbtT',
+        'TTTTTTTTTTTTTTtT',
+        'WkWkWkWkWkWkWk.T',
+      ],
+      front: ['.bbbbbb.', '.gggggg.', '.bbbbbb.', 'TTTTTTTT', 'TTTTTTTT', 'TTTTTTTT'],
+      back: ['.bbbbbb.', '.gggggg.', '.bbbbbb.', 'kbbbbbbk', 'TTbbbbTT', 'TT....TT'],
+    },
+  ],
+  golfcart: [
+    {
+      high: '6699999999999444',
+      side: [
+        '..bbbbbbbbbbb...',
+        '..p........pp...',
+        'AAp........gp...',
+        'AAbbb..bb..gbbbb',
+        'bbbbbkkkkkkbbbbb',
+        'kWWkkkkkkkkkWWkk',
+      ],
+      front: ['bbbbbbbb', 'pggggggp', 'pggggggp', 'bbbbbbbb', 'bbbbbbbb', 'kWkkkkWk'],
+      back: ['bbbbbbbb', 'p......p', 'pAA..AAp', 'pAA..AAp', 'bbbbbbbb', 'kWkkkkWk'],
+    },
+  ],
   roller: [
     {
       high: '6666699999966666',

@@ -147,6 +147,9 @@ export function readable(lay: LayFile | undefined): Lay | undefined {
   }
 }
 
+/** Ground that no farm is on: whether a place is, and the boxes that all of it lies in, m. */
+export type Taken = { holds: (at: LngLat) => boolean; boxes: readonly Box[] };
+
 /** What the fields are asked for the ground's sake, in every frame. */
 export type FieldView = {
   bounds: LngLatBounds;
@@ -159,6 +162,8 @@ export type FieldView = {
   midnight: number | undefined;
   /** How the city's plants stand that day. */
   nature: YearNow;
+  /** Where the grounds that somebody laid out are, on which there are no farms (grounds/). */
+  taken?: Taken | undefined;
 };
 
 export class Fields {
@@ -168,6 +173,7 @@ export class Fields {
   private farms: Farms;
   private cover = new Cover([]);
   private tiles: readonly LifeTile[] = [];
+  private taken: Taken | undefined;
   private view: FieldView | undefined;
   private crews: readonly Crew[];
   /** The texels of the blocks that nobody works, by their first farm: they stay as they are. */
@@ -176,7 +182,6 @@ export class Fields {
   private laid: { bounds: LngLatBounds; until: string; patches: readonly Patch[] } | undefined;
   touches: readonly LiveTouch[] = [];
   cues: readonly WildCue[] = [];
-  puffs: readonly number[] = [];
   /** What is heard of them for as long as it is there. */
   places: readonly SoundingPlace[] = [];
   /** The lines of fire in the straw, for the light they throw and what is heard of them. */
@@ -216,12 +221,15 @@ export class Fields {
       ...view.tiles.filter(({ life }) => !known.has(life)),
       ...this.tiles.filter(({ life }) => !now.has(life)),
     ];
-    if (!news.length) return;
+    const { taken } = view;
+    const cleared = taken !== this.taken;
+    if (!news.length && !cleared) return;
     this.tiles = [...view.tiles];
-    this.cover = new Cover(view.tiles);
+    this.taken = taken;
+    this.cover = new Cover(view.tiles, taken?.holds);
     this.farms.recover(
       (at) => this.cover.at(this.ground.lngLat(at)),
-      news.map(({ tile }) => this.ground.boxOf(boundsOf(tile))),
+      [...news.map(({ tile }) => this.ground.boxOf(boundsOf(tile))), ...((cleared && taken?.boxes) || [])], // prettier-ignore
     );
   }
 
@@ -322,7 +330,6 @@ export class Fields {
     const { view, ground, cover } = this;
     const touches: LiveTouch[] = [];
     const cues: WildCue[] = [];
-    const puffs: number[] = [];
     const places: SoundingPlace[] = [];
     const seen: Seen[] = [];
     let { agents } = scene;
@@ -385,12 +392,11 @@ export class Fields {
         if (added?.length) agents.push(...(this.grows.hedges ? added.filter((one) => !this.hides(one, scene.wide)) : added)); // prettier-ignore
         if (more.touches) touches.push(...more.touches);
         if (more.cues) cues.push(...more.cues);
-        if (more.puffs) puffs.push(...more.puffs);
         if (more.places) places.push(...more.places);
         if (more.seen) seen.push(...more.seen);
       }
     }
-    Object.assign(this, { touches, cues, puffs, places, seen, fires, wide: scene.wide });
+    Object.assign(this, { touches, cues, places, seen, fires, wide: scene.wide });
     this.folk = agents.slice(scene.agents.length).filter(({ kind }) => kind !== 'bird');
     return agents;
   }
@@ -518,7 +524,7 @@ export class Fields {
   clear() {
     // Nor is there anything to click.
     this.wide = Infinity;
-    this.touches = this.cues = this.puffs = this.places = this.folk = this.seen = this.fires = [];
+    this.touches = this.cues = this.places = this.folk = this.seen = this.fires = [];
     this.heat = undefined;
     this.fastest = 0;
     this.commute.clear();

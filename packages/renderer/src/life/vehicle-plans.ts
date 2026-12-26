@@ -291,9 +291,43 @@ export const FINE_PLANS = {
       'nEEEErEEEEErEEEEErNNsLLRVVBB',
     ),
   ],
+  golfcart: [
+    // Two bags stand up behind a flat roof on four posts; a windshield, and a hood that slopes down.
+    both('DWsRRRRRRVBWB', 'XXsRRRRRRVBBB'),
+  ],
   roller: [
     // Two steel drums, and the seat between them.
     both('NNNsBBBBBsNNN', 'NNNsBAAABsNNN'),
+  ],
+  // What each pulls, by how the field lies behind it (grounds/tilled/): a plow of slanting discs, a
+  // harrow, and a planter with its box of cuttings.
+  tractor: [
+    [
+      'NN.....WWWWWW.......',
+      '.NN....WWWWWW..WWW..',
+      '..NN..BBBBBBBBBBBBB.',
+      'IIINNIBRRRRRBPBrBBBH',
+      'IIIINNBRRRRRBPBrBBBH',
+      '.....NNBBBBBBBBBBBB.',
+      '.......WWWWWW..WWW..',
+      '.......WWWWWW.......',
+    ],
+    ...['NFNF', 'KXXK'].map((tool) =>
+      both(
+        `${tool}...WWWWWW.......`,
+        `${tool}...WWWWWW..WWW..`,
+        `${tool}..BBBBBBBBBBBBB.`,
+        `${tool}IIBRRRRRBPBrBBBH`,
+      ),
+    ),
+  ],
+  bulldozer: [
+    both(
+      'DrDrDrDrDrDrDr..NN',
+      'DrDrDrDrDrDrDr..NN',
+      'FBBBBBBBBBBBBIIINN',
+      'FsRRRRRGGBrBBP..NN',
+    ),
   ],
   'box-cart': [
     // A closed box under a little roof, wheels and a lamp.

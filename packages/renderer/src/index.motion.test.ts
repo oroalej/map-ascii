@@ -573,9 +573,13 @@ describe('live motion preference', () => {
     story('rain');
     expect(cover(100)).toBeLessThan(1);
     story('storm');
-    expect(cover(200)).toBe(1);
+    // Bit by bit, and all of it within some seconds.
+    const soon = cover(200);
+    expect(soon).toBeLessThan(1);
+    expect(cover(1200)).toBeGreaterThan(soon!);
+    expect(cover(15_000)).toBe(1);
     atlas.setScene(null);
-    expect(cover(300)).toBeLessThan(1);
+    expect(cover(30_000)).toBeLessThan(1);
     await vi.dynamicImportSettled();
   });
 
@@ -1644,7 +1648,7 @@ describe('live motion preference', () => {
     atlas.on('showerchange', said);
     let at = 0;
     const sky = () => {
-      draw((at += 2000));
+      draw((at += 20_000));
       return vi.mocked(glyphPass).mock.calls.at(-1)![11]!;
     };
     expect(sky()).toMatchObject({ gray: 1, cloudCover: 1, rain: 0, wet: 0, kind: undefined });
@@ -4327,6 +4331,7 @@ describe('live motion preference', () => {
       setProcessions() {},
       setEmergency() {},
       setFarmland() {},
+      setLandfills() {},
       setLive() {},
       play: () => false,
       stop() {},
@@ -4748,6 +4753,7 @@ describe('live motion preference', () => {
         setProcessions() {},
         setEmergency() {},
         setFarmland() {},
+        setLandfills() {},
         setLive() {},
         play: () => false,
         stop() {},
@@ -4811,6 +4817,7 @@ describe('live motion preference', () => {
       setProcessions() {},
       setEmergency() {},
       setFarmland() {},
+      setLandfills() {},
       setLive,
       play: () => true,
       stop() {},
@@ -6072,6 +6079,7 @@ describe('label focus in the renderer frame', () => {
       setProcessions() {},
       setEmergency() {},
       setFarmland() {},
+      setLandfills() {},
       setLive() {},
       play: () => false,
       stop() {},
@@ -6135,6 +6143,7 @@ describe('label focus in the renderer frame', () => {
       setProcessions() {},
       setEmergency() {},
       setFarmland() {},
+      setLandfills() {},
       setLive() {},
       play: () => false,
       stop() {},

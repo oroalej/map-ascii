@@ -63,6 +63,7 @@ import {
   composeSeasonInstallations,
   type FireworksConfig,
   type MonthDay,
+  type NthWeekday,
   type SeasonChristmas,
   type SeasonConfig,
   type SeasonGrounds,
@@ -96,6 +97,8 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
+import { isGrounds, TILLED, type Grounds } from './grounds';
+import { GATHERINGS, isGatheringsShape, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
   ART_CHARACTERS,
@@ -433,6 +436,59 @@ export const SimpleRing = z
     }
     if (area === 0) fail();
   });
+
+/** An oval on the ground, by its middle: how long and wide it is, m, and which way its length lies, degrees clockwise from north. */
+const GroundOval = z.strictObject({
+  at: LngLat,
+  size_m: z.tuple([z.number().min(2).max(80), z.number().min(2).max(80)]),
+  bearing_deg: z.number().min(0).max(360).default(0),
+});
+/** A golf course (`LaidGrounds`): its holes in the order they are played, each from the tee to the middle of the green. */
+export const GolfGrounds = z.strictObject({
+  outline: SimpleRing,
+  fairway_m: z.number().min(8).max(60),
+  holes: z
+    .array(
+      z.strictObject({
+        par: z.int().min(3).max(6),
+        line: z.array(LngLat).min(2),
+        green: GroundOval.omit({ at: true }),
+      }),
+    )
+    .min(1)
+    .max(18),
+  /** Where its sand lies, if it could be made out; else the pipeline puts some by each green. */
+  bunkers: z.array(GroundOval).optional(),
+  /** The driving range, and the line that people hit from, its left end first. */
+  range: z.strictObject({ ring: SimpleRing, mats: z.tuple([LngLat, LngLat]) }).optional(),
+  /** The club's own roofs, where no map has them. */
+  buildings: z
+    .array(z.strictObject({ ring: SimpleRing, height_m: z.number().min(2).max(60) }))
+    .default([]),
+  rows: z.array(CuratedTreeRow).default([]),
+});
+/** One of a group of ponds, and the year it was dug if that is after the map begins. */
+export const PondGround = z.strictObject({ ring: SimpleRing, from: Year.optional() });
+/** A landfill, as satellites show it, and the lines along which its trucks and bulldozers work (grounds.ts). */
+export const LandfillGround = z.strictObject({
+  osm_id: OsmAreaId.optional(),
+  yard: SimpleRing,
+  heap: SimpleRing,
+  pit: SimpleRing.optional(),
+  way: z.array(LngLat).min(2),
+  face: z.tuple([LngLat, LngLat]),
+  deep_m: z.number().min(10).max(80),
+  push: z.tuple([LngLat, LngLat]).optional(),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+  from: Year.optional(),
+});
+/** A field that tractors work, along lines of this bearing. */
+export const TilledGround = z.strictObject({
+  ring: SimpleRing,
+  bearing_deg: z.number().min(0).lt(180),
+  worked: z.literal(true).optional(),
+  lies: z.enum(TILLED),
+});
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */
 export const SiteStructure = z
@@ -1102,6 +1158,27 @@ export function contentSchemas(languages?: readonly string[]) {
     });
 
   /**
+   * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
+   * group of ponds, a landfill or fields that tractors work. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   */
+  const LaidGrounds = z
+    .strictObject({
+      id: z.string().regex(/^grounds\/[a-z0-9-]+$/, 'expected grounds/<slug>'),
+      title: z.string().min(1),
+      golf: GolfGrounds.optional(),
+      ponds: z.array(PondGround).min(1).optional(),
+      landfill: LandfillGround.optional(),
+      tilled: z.array(TilledGround).min(1).optional(),
+      status: z.enum(['draft', 'verified']),
+      credit: z.string().min(1),
+      sources: Sources,
+    })
+    .refine((v) => v.golf || v.ponds || v.landfill || v.tilled, {
+      message: 'needs a golf course, ponds, a landfill or tilled fields',
+      path: ['golf'],
+    });
+
+  /**
    * Authored fluvial processions, street processions, parades and outdoor Masses (SPEC.md §4).
    * Step 07 resolves routes or safe exterior gathering grounds from complete OSM geography.
    * Events play on demand and run live on their annual schedule, or after a predecessor ends.
@@ -1228,6 +1305,7 @@ export function contentSchemas(languages?: readonly string[]) {
     LandmarkArt,
     LandmarkPlan,
     Landcover,
+    LaidGrounds,
     SiteDetail,
     Cemetery,
     Procession,
@@ -1245,11 +1323,13 @@ export const {
   LandmarkArt,
   LandmarkPlan,
   Landcover,
+  LaidGrounds,
   Procession,
 } = contentSchemas();
 export type Dish = z.infer<typeof Dish>;
 export type Procession = z.infer<typeof Procession>;
 export type Landcover = z.infer<typeof Landcover>;
+export type LaidGrounds = z.infer<typeof LaidGrounds>;
 export type LandmarkPlan = z.infer<typeof LandmarkPlan>;
 export type LandmarkArt = z.infer<typeof LandmarkArt>;
 export type LandmarkFact = z.infer<typeof LandmarkFact>;
@@ -1526,6 +1606,10 @@ export const CityLay = z.custom<LayFile>((value) => {
     return false;
   }
 }, 'invalid lay');
+/** `<city>.grounds.json`: a golf course, ponds, a landfill and large fields that no map has (grounds.ts). */
+export const CityGrounds = z.custom<Grounds>(isGrounds, 'invalid grounds');
+/** `<city>.gatherings.json`: where its schools gather, and when (gatherings.ts). */
+export const CityGatheringsFile = z.custom<CityGatherings>(isGatheringsShape, 'invalid gatherings');
 /** `<city>.silt.json`: the rivers that carry the mountain's mud (silt.ts). */
 export const CitySilt = z.custom<Silt>(isSilt, 'invalid silt');
 
@@ -2083,6 +2167,83 @@ export const SeasonWindowSchema = z.union([
     days_after: z.int().min(0).max(60),
   }),
 ]) satisfies z.ZodType<SeasonWindow>;
+const NthWeekdaySchema = z.strictObject({
+  month: z.int().min(1).max(12),
+  weekday: z.int().min(0).max(6),
+  nth: z.int().min(1).max(5),
+  offset_days: z.int().min(-31).max(31),
+}) satisfies z.ZodType<NthWeekday>;
+/** What the city's schools gather for, and when (gatherings.ts). */
+export const GatheringsSchema = z.strictObject({
+  calendar: z.strictObject({
+    terms: z
+      .array(z.strictObject({ from: MonthDaySchema, to: MonthDaySchema }))
+      .min(1)
+      .max(8),
+    holidays: z.array(z.union([MonthDaySchema, NthWeekdaySchema])).max(40),
+    sources: Sources,
+  }),
+  ceremony: z
+    .strictObject({
+      weekday: z.int().min(1).max(5),
+      at: z.int().min(300).max(1080),
+      flag: z.literal('PH'),
+      also: z
+        .array(z.strictObject({ school: OsmAreaId, near: LngLat }))
+        .min(1)
+        .optional(),
+      uniforms: z
+        .array(z.strictObject({ school: OsmAreaId, shirt: dye, legs: dye }))
+        .min(1)
+        .optional(),
+      sources: Sources,
+    })
+    .optional(),
+  venues: z
+    .array(
+      z
+        .strictObject({
+          id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+          title: LocalizedText,
+          stand: z.strictObject({
+            center: LngLat,
+            length_m: z.number().min(10).max(250),
+            depth_m: z.number().min(4).max(60),
+            height_m: z.number().min(1).max(40),
+          }),
+          track: z.strictObject({
+            center: LngLat,
+            bearing: z.number().min(0).lt(180),
+            length_m: z.number().min(60).max(220),
+            width_m: z.number().min(30).max(120),
+            lanes: z.int().min(4).max(10),
+            lane_m: z.number().min(0.9).max(1.5),
+          }),
+          field: z.strictObject({
+            center: LngLat,
+            length_m: z.number().min(20).max(120),
+            width_m: z.number().min(10).max(90),
+          }),
+          meets: z.strictObject({
+            starts: z.array(NthWeekdaySchema).min(1).max(12),
+            days: z.int().min(1).max(7),
+            hours: z
+              .tuple([z.int().min(0).max(1440), z.int().min(0).max(1440)])
+              .refine(([from, to]) => from < to, 'a meet ends after it begins, on the same day'),
+          }),
+          since: z.int().optional(),
+          sources: Sources,
+        })
+        .refine(
+          ({ track: { length_m, width_m, lanes, lane_m } }) =>
+            length_m > width_m && width_m > 2.5 * lanes * lane_m,
+          'an oval is longer than it is wide, and has ground within its lanes',
+        ),
+    )
+    .min(1)
+    .max(8)
+    .optional(),
+}) satisfies z.ZodType<GatheringsConfig>;
 const SeasonPlaces = z
   .array(z.enum(SEASON_ANCHOR_KINDS))
   .min(1)
@@ -2338,6 +2499,7 @@ export const Season = z
       .refine((v) => new Set(v.map((show) => show.id)).size === v.length, 'duplicate shows')
       .optional(),
     christmas: ChristmasSchema.optional(),
+    gathering: z.enum(GATHERINGS).optional(),
     sources: Sources,
   })
   .superRefine((season, ctx) => {
@@ -2434,7 +2596,8 @@ export const Season = z
       !season.congregations &&
       !season.revels &&
       !season.shows &&
-      !season.christmas
+      !season.christmas &&
+      !season.gathering
     )
       ctx.addIssue({ code: 'custom', message: 'a season needs at least one decoration' });
   }) satisfies z.ZodType<SeasonConfig>;
@@ -2734,16 +2897,24 @@ const Accidents = z.strictObject({
 
 const StallRows = z
   .array(
-    z.strictObject({
-      id: PackId,
-      roads: z
-        .array(OsmWayId)
-        .min(1)
-        .refine((ids) => new Set(ids).size === ids.length, 'duplicate road'),
-      hours: LocalHours,
-      spacing_m: z.number().min(4).max(60),
-      source: z.union([Source, z.array(Source).min(1)]),
-    }),
+    z
+      .strictObject({
+        id: PackId,
+        roads: z
+          .array(OsmWayId)
+          .min(1)
+          .refine((ids) => new Set(ids).size === ids.length, 'duplicate road'),
+        hours: LocalHours,
+        spacing_m: z.number().min(3).max(60).optional(),
+        shoppers: z
+          .strictObject({ per_100m: z.number().min(1).max(150), hours: RhythmCurve })
+          .optional(),
+        source: z.union([Source, z.array(Source).min(1)]),
+      })
+      .refine(
+        (row) => row.spacing_m ?? row.shoppers,
+        'a row needs stalls (spacing_m), shoppers or both',
+      ),
   )
   .min(1)
   .max(12)
@@ -3125,6 +3296,11 @@ export const City = z
           .optional(),
       })
       .optional(),
+    /**
+     * What its schools gather for: the flag ceremony in every school's yard, which the pipeline finds,
+     * and meets at a sports complex, by the school calendar (gatherings.ts). Without it there are none.
+     */
+    gatherings: GatheringsSchema.optional(),
     /**
      * Give its roofs the colors that they have in Sentinel-2's satellite pictures: large ones their
      * own, and small ones the mix of their block (roof-colors.ts). Without it they are made up.

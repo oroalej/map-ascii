@@ -1,5 +1,5 @@
 /** What the parts of today's events and seasons share (festive.ts): each has a file or folder of its own here. */
-import type { ProcessionRoute, RuntimeSeasonConfig } from '@atlas/shared';
+import type { ProcessionRoute, RuntimeSeasonConfig, RuntimeVenue, SchoolYard } from '@atlas/shared';
 import type { StreetFixture } from '../life/fixtures';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
@@ -9,9 +9,11 @@ import type { FireworkSiteSampler } from '../fireworks-sites';
 import type { FeatureInfo } from '../raster/geometry';
 import type { Stage } from '../scenes/stage';
 import type { GroundKind } from '../touch/ground';
+import type { AssemblySeen, AssemblySound, AssemblyTap } from './assembly';
 import type { FestiveBubble } from './bubbles';
 import type { ChristmasSeen, ChristmasSound, ChristmasTap } from './christmas';
 import type { FiestaSeen, FiestaSound, FiestaTap } from './fiesta';
+import type { MeetSeen, MeetSound, MeetTap } from './meet';
 import type { NewYearSeen, NewYearSound, NewYearTap } from './new-year';
 import type { ParadeSeen, ParadeSound, ParadeTap } from './parade';
 import type { RiverSeen, RiverSound, RiverTap } from './river';
@@ -23,8 +25,10 @@ export type LngLat = readonly [lng: number, lat: number];
 
 /** What is heard of them (`Surroundings.festive`). */
 export type FestiveSoundKind =
+  | AssemblySound
   | ChristmasSound
   | FiestaSound
+  | MeetSound
   | NewYearSound
   | ParadeSound
   | RiverSound
@@ -33,11 +37,21 @@ export type FestiveSoundKind =
   | WeatherSound;
 /** What a click on them did (`Interaction`). */
 export type FestiveTapKind =
-  ChristmasTap | FiestaTap | NewYearTap | ParadeTap | RiverTap | StreetTap | UndasTap;
+  | AssemblyTap
+  | ChristmasTap
+  | FiestaTap
+  | MeetTap
+  | NewYearTap
+  | ParadeTap
+  | RiverTap
+  | StreetTap
+  | UndasTap;
 /** What the legend lists of them (in-view.ts `Seen`). */
 export type FestiveSeen =
+  | AssemblySeen
   | ChristmasSeen
   | FiestaSeen
+  | MeetSeen
   | NewYearSeen
   | ParadeSeen
   | RiverSeen
@@ -60,6 +74,15 @@ export type FestiveSound = {
 /** The event under way: its route, how far it has got, 0-1, and whether it is a time-lapse. */
 export type FestiveEvent = { route: ProcessionRoute; progress: number; replay: boolean };
 
+/** A flag ceremony in school yards, a meet at a sports complex, or both (atlas/gatherings.ts). */
+export type Gathering = {
+  yards: readonly SchoolYard[];
+  /** By the city's clock, in shared seconds, the flag goes up then, `since` so many s; nothing while that stands still. */
+  from?: number | undefined;
+  since?: number;
+  venue?: RuntimeVenue | undefined;
+};
+
 export type FestiveFrame = {
   /** Seconds, which run only while Life does. */
   time: number;
@@ -79,6 +102,8 @@ export type FestiveFrame = {
   weather: FestiveWeather;
   season?: RuntimeSeasonConfig | undefined;
   event?: FestiveEvent | undefined;
+  /** What the schools in view have on. */
+  gathering?: Gathering | undefined;
   /** Whether the picture leans and its people stand up in it (festive/stand). */
   stands?: boolean;
   /** Everybody the simulation has out, an event's people (`event`) among them. */
@@ -125,6 +150,8 @@ export interface Festivity {
   on(frame: FestiveFrame): boolean;
   /** Puts its characters and light on the stage, about `FESTIVE.rate` times a second. */
   draw(stage: Stage, frame: FestiveFrame): void;
+  /** `draws` is asked of everybody, not only of an event's own people. */
+  anyone?: true;
   /** Whether it draws somebody of the simulation itself, whom the map leaves out then. */
   draws?(agent: VisibleAgent, frame: FestiveFrame): boolean;
   /** Whether it draws this one of the streets' and the season's fixtures itself, so the map doesn't. */

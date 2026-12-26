@@ -87,6 +87,7 @@ export const clearTaps = (atlas: AtlasState) => {
     answers.chickens?.clear();
     atlas.lights.homecoming?.clear();
     wild.wildlife?.clear();
+    wild.grounds.clear();
     wild.water?.clear();
     wild.fields?.clear();
     events.festive?.update(undefined);
@@ -129,6 +130,7 @@ export const shownFrame = (atlas: AtlasState): TapCaptureFrame | undefined => {
     crowdMask: raster.crowdMask,
     life: raster.life,
     agents: people.lifeAgents,
+    conceals: atlas.events.festive?.conceals,
     generation: people.drawnLife.generation,
     frame: people.drawnLife.tapFrame,
     folklore: atlas.events.folkloreQuads,
@@ -322,6 +324,7 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
     return;
   const falls = splashFalls(atlas, [at[0], at[1]]);
   wild.wildlife?.poke(at);
+  wild.grounds.now(atlas)?.poke(at);
   wild.fields?.poke(at);
   if (!atlas.reducedMotion) {
     wild.mistTrail?.clearing(ground, performance.now(), atlas.camera.zoom);

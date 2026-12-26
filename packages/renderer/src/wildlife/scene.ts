@@ -83,6 +83,9 @@ export type WildScene = {
   /** Degrees above the horizon, and minutes past midnight. */
   sunAltitude: number;
   minutes: number;
+  /** When that day began, shared s, if the map shows the real hour; and whether a storm keeps everybody in. */
+  midnight?: number | undefined;
+  storm?: boolean;
   /** How hard it rains, and how wet the streets are, 0-1. */
   rain: number;
   wet: number;
@@ -199,7 +202,10 @@ export type WildSound =
   | 'bees'
   // A ball on the floor of a covered court, and one that goes through the ring (raised/people.ts).
   | 'dribble'
-  | 'basket';
+  | 'basket'
+  // A golf ball that is hit, and one that drops into the cup (grounds/golfers.ts).
+  | 'golfhit'
+  | 'golfcup';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

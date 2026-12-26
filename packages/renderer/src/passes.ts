@@ -1037,6 +1037,8 @@ export type Weather = {
   rain: number;
   /** What kind of rain it is, and how much of the light it takes, 0–1 (life/showers.ts). */
   kind?: RainKind | undefined;
+  /** Which kind's drops are drawn, and how many of them, 0–1, while one kind gives way to another. */
+  drops?: { base: RainKind; share: number } | undefined;
   gloom?: number;
   /** How wet the streets are, 0–1: they soak in the rain and dry slowly (life/rain.ts). */
   wet?: number;

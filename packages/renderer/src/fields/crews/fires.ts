@@ -28,7 +28,7 @@ import {
   type FieldScene,
   type Harvest,
 } from '../scene';
-import { fumesOf } from './columns';
+import { columnsOf } from './columns';
 import { blend, drawSparks, send, smoke, SMOKE, SPARKS, viewed, type Burst, type Fume } from './smoke'; // prettier-ignore
 
 const HEAPS = {
@@ -179,6 +179,11 @@ export class Fires implements Crew {
   private cast = new Cast();
   private sites = new Map<number, Site>();
   private poked: LngLat | undefined;
+
+  /** All that smokes. */
+  get fumes(): Fume[] {
+    return [...this.sites.values()].flatMap(({ heaps }) => heaps);
+  }
 
   update(scene: FieldScene): Harvest {
     const hours = scene.harvest?.burningHours;
@@ -430,14 +435,8 @@ export class Fires implements Crew {
       });
     }
 
-    const { columns, ...smoke } = fumesOf(
-      sites.flatMap(({ heaps }) => heaps),
-      scene,
-      inView,
-    );
-    touches.push(...columns);
-    fastest = Math.max(fastest, smoke.fastest);
-    return { added, touches, puffs: smoke.puffs, ...(fastest > BRISK && { fastest }) };
+    touches.push(...columnsOf(this.fumes, scene));
+    return { added, touches, ...(fastest > BRISK && { fastest }) };
   }
 }
 /** Faster than anyone walks, m/s. */

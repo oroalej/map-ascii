@@ -25,11 +25,11 @@ export const PUFF = {
 } as const;
 /** Reply-owned packet: final actor index, position, age and look (`puffLook`). */
 export const PUFF_STRIDE = 5;
-/** What burns, in the order of `puffLook`: straw only in the fields (fields/crews/fires.ts). */
-export const PUFF_KINDS = ['diesel', 'twoStroke', 'petrol', 'straw'] as const;
-export type PuffKind = Exclude<(typeof PUFF_KINDS)[number], 'straw'>;
+/** What burns, in the order of `puffLook`. */
+export const PUFF_KINDS = ['diesel', 'twoStroke', 'petrol'] as const;
+export type PuffKind = (typeof PUFF_KINDS)[number];
 /** A puff's kind and whether it is a thick one, as the one number the packet has for them. */
-export const puffLook = (kind: (typeof PUFF_KINDS)[number], thick: boolean) =>
+export const puffLook = (kind: PuffKind, thick: boolean) =>
   PUFF_KINDS.indexOf(kind) + (thick ? PUFF_KINDS.length : 0);
 export type Puff = {
   sourceId: number;
