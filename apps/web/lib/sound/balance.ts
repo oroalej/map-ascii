@@ -203,8 +203,6 @@ const CALLS: ReadonlySet<string> = new Set<ShotName | 'shout'>([
   'creak',
   'rattle',
   'skitter',
-  'potBang',
-  'torotot',
 ]);
 const AGAIN = 4;
 /** All steps are one kind, and all shouts. */
