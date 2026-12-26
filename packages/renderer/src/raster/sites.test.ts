@@ -1,0 +1,63 @@
+import { expect, it } from 'vitest';
+import type { TileFeatureLike } from './geometry';
+import { SITES, withSites } from './sites';
+import { EXTENT, metersPerUnit, type TilePoint } from './tile-space';
+
+const tile = { z: 16, x: 55195, y: 30266 };
+const m = 1 / metersPerUnit(tile);
+const layer = (...features: TileFeatureLike[]) => ({ extent: EXTENT, length: features.length, feature: (i: number) => features[i]! }); // prettier-ignore
+const p = (x: number, y: number): TilePoint => ({ x: Math.round(x * m), y: Math.round(y * m) });
+const box = (x: number, y: number, size: number) => [p(x, y), p(x + size, y), p(x + size, y + size), p(x, y + size), p(x, y)]; // prettier-ignore
+const feature = (type: 1 | 2 | 3, properties: TileFeatureLike['properties'], line: TilePoint[]): TileFeatureLike => ({ type, properties, loadGeometry: () => [line] }); // prettier-ignore
+const all = (of: ReturnType<typeof layer> | undefined) => Array.from({ length: of?.length ?? 0 }, (_, i) => of!.feature(i)); // prettier-ignore
+type Now = Record<string, ReturnType<typeof layer>>;
+
+it('leaves a tile without sites as it is', () => {
+  const roads = layer();
+  const { layers, trucks } = withSites({ roads }, tile);
+  expect(layers).toEqual({ roads });
+  expect(layers.roads).toBe(roads);
+  expect(trucks).toBeUndefined();
+});
+
+it('clears the fields and trees that an estate was built on, and nothing else', () => {
+  const ground = layer(
+    feature(3, { class: 'farmland' }, box(120, 120, 20)),
+    feature(3, { class: 'farmland' }, box(400, 120, 20)),
+    feature(1, { class: 'tree' }, [p(130, 130)]),
+    feature(3, { class: 'building' }, box(120, 120, 9)),
+  );
+  const { layers } = withSites({ ground, [SITES]: layer(feature(3, { class: 'site' }, box(100, 100, 100))) }, tile); // prettier-ignore
+  expect(all((layers as Now).ground)).toEqual([ground.feature(1), ground.feature(3)]);
+  expect(layers[SITES]).toBeUndefined();
+});
+
+it('tells where trucks stand, and which way they face', () => {
+  const { trucks } = withSites({ [SITES]: layer(feature(1, { class: 'truck', bearing: 90 }, [p(50, 60)])) }, tile); // prettier-ignore
+  const { x, y } = p(50, 60);
+  expect([...trucks!]).toEqual([x, y, 1, expect.closeTo(0)]);
+});
+
+it('has the grass take the streets where no house came, but for the clear ones, for cattle', () => {
+  const roads = layer(
+    feature(2, { class: 'road_minor', id: 'osm:way/1', width: 6 }, [p(110, 150), p(400, 150)]),
+    feature(2, { class: 'road_minor', id: 'osm:way/2', width: 6 }, [p(250, 110), p(250, 400)]),
+    feature(2, { class: 'road_minor', id: 'osm:way/3', width: 6 }, [p(10, 50), p(400, 50)]),
+  );
+  const sites = layer(feature(3, { id: 'laid:a', class: 'overgrown', clear: 'osm:way/2 osm:way/9' }, box(100, 100, 310))); // prettier-ignore
+  const now = withSites({ roads, [SITES]: sites }, tile).layers as Now;
+  const [worn, clear, outside] = all(now.roads);
+  expect(worn!.properties).toMatchObject({ closed: true, made: 'earth' });
+  expect(worn!.properties.width).toBeLessThan(6);
+  const pieces = worn!.loadGeometry();
+  expect(pieces.length).toBeGreaterThan(1);
+  const left = pieces.reduce((sum, line) => sum + (line.at(-1)!.x - line[0]!.x), 0) / m;
+  expect(left).toBeGreaterThan(100);
+  expect(left).toBeLessThan(270);
+  expect(clear!.properties).toMatchObject({ closed: true, made: 'earth', width: 6 });
+  expect(clear!.loadGeometry()).toHaveLength(1);
+  expect(outside).toBe(roads.feature(2));
+  expect(all(now[SITES]).map(({ properties }) => properties)).toEqual([
+    { id: 'laid:a', class: 'farmland', wild: true },
+  ]);
+});
