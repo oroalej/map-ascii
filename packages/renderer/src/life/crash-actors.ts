@@ -78,6 +78,7 @@ export class Car {
     const agent: VisibleAgent = {
       ...{ ...street.pose(this.stand), kind: 'vehicle', vehicle: craft, flap: 0 },
       paint: mover.paint,
+      ...(mover.livery && { livery: mover.livery }),
       ...(this.hazards
         ? { lamps: hazard(clock, seed) }
         : this.brakes && !this.off && { lamps: { kind: 'brake' } as const }),

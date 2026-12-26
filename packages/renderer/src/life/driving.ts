@@ -1,3 +1,4 @@
+import { isPedalled } from '@atlas/shared';
 import { DRIVE } from './config';
 import type { Mover } from './simulate';
 
@@ -14,7 +15,7 @@ export function share(m: Mover, range: readonly [number, number], salt: number):
 /** How much of its pace a driver keeps who is this blind, 0-1 (sight.ts). */
 const foggyPace = (m: Mover, blind: number): number => {
   const { pace, pedalled } = DRIVE.fog;
-  return 1 - blind * (1 - share(m, m.vehicle === 'bicycle' ? pedalled : pace, FOG_PACE_SALT));
+  return 1 - blind * (1 - share(m, isPedalled(m.vehicle) ? pedalled : pace, FOG_PACE_SALT));
 };
 
 /** Seconds behind whoever is ahead for a driver this blind: they grow so that it only eases off. */

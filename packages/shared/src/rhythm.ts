@@ -1,4 +1,5 @@
 import type { CrowdsConfig, RuntimeCrowds } from './crowds';
+import { runtimeRides, type RidesConfig, type RuntimeRides } from './rides';
 import type { LifeSiteConfig } from './life-sites';
 import type { PeddlerConfig } from './peddlers';
 import {
@@ -280,6 +281,8 @@ export type CityLifeConfig = {
   waving?: WavingConfig;
   /** How crowds move through its day; without it, nobody comes or goes in one. */
   crowds?: CrowdsConfig;
+  /** The colors of tricycles by area, and pedicabs; without it, any color and none of them. */
+  rides?: RidesConfig;
   /** Where the rhythm comes from (content rule: claims carry a source). */
   source: string;
 };
@@ -298,6 +301,7 @@ export type RuntimeCityLife = Omit<
   | 'accidents'
   | 'waving'
   | 'crowds'
+  | 'rides'
 > & {
   evening?: RuntimeEvening;
   routes?: RuntimeRoutes;
@@ -310,6 +314,7 @@ export type RuntimeCityLife = Omit<
   accidents?: RuntimeAccidents;
   waving?: RuntimeWaving;
   crowds?: RuntimeCrowds;
+  rides?: RuntimeRides;
 };
 function runtimeLifeSounds({
   bells,
@@ -363,6 +368,7 @@ export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
     accidents,
     waving,
     crowds,
+    rides,
     ...general
   } = life;
   return {
@@ -380,6 +386,7 @@ export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
     ...(accidents && { accidents: { every: accidents.every } }),
     ...(waving && { waving: { hours: waving.hours } }),
     ...(crowds && { crowds: runtimeCrowds(crowds, life.schedules) }),
+    ...(rides && { rides: runtimeRides(rides) }),
   };
 }
 

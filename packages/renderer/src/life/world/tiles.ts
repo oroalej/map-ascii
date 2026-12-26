@@ -225,6 +225,7 @@ export function sync(
             'world',
             world.emojiOptions,
             world.stallRows,
+            world.rides,
           );
         world.retired.delete(key);
         if (world.emergencyRouter) fresh.emergencyRouter = world.emergencyRouter;

@@ -1,6 +1,7 @@
 /**
  * Who an agent is, as its drawing goes, and the colors that all of them share.
  */
+import type { Livery } from '@atlas/shared';
 import type { VisibleAgent } from '../../life/simulate';
 
 /** Whether an agent is a kite or its string. */
@@ -28,6 +29,17 @@ export const vivid = (paints: ArrayLike<number>, at: number) => {
     return all * 256 + Math.round(Math.min(1, Math.max(0, 0.05 + 0.95 * full)) * 255);
   }, 0);
 };
+
+const strengths = new Map<number, number>();
+/** The same of a color as one number, 0xRRGGBB. */
+export const strong = (rgb: number) => {
+  let own = strengths.get(rgb);
+  if (own === undefined)
+    strengths.set(rgb, (own = vivid([rgb >> 16, (rgb >> 8) & 255, rgb & 255].map((c) => c / 255), 0))); // prettier-ignore
+  return own;
+};
+/** What goes with the color of a ride: its second one, or bare metal. */
+export const secondOf = ([, second]: Livery) => strong(second ?? 0xc4ccd8);
 
 export const CREAM = 0xe9dcb8;
 

@@ -9,6 +9,7 @@ import {
   type ProcessionRoute,
   type TrafficMix,
   type EmergencyData,
+  type SubdivisionArea,
 } from '@atlas/shared';
 import type { MomentOptions } from './moments-host';
 import type { CrewAsphalt } from '../pavement';
@@ -112,6 +113,8 @@ export type FrameView = {
 };
 export interface LifeHost {
   setEmergency(data?: EmergencyData): void;
+  /** Where the city's subdivisions are, which tricycles are painted by (rides.ts). */
+  setAreas(areas: readonly SubdivisionArea[]): void;
   /** The city's farms, once it is known how they lie (fields/lay.ts). */
   setFarmland(farmland: LifeInit['farmland']): void;
   /** The landfill, the yard of road machines and where somebody builds, once somebody comes near one (life/landfill/, life/depot/, life/building-ground/). */
@@ -193,6 +196,7 @@ export function createInlineHostLazy(
     invalidateFrame: () => send((h) => h.invalidateFrame()),
     invalidateFolklore: () => send((h) => h.invalidateFolklore()),
     setEmergency: (data) => send((h) => h.setEmergency(data)),
+    setAreas: (areas) => send((h) => h.setAreas(areas)),
     setFarmland: (farmland) => send((h) => h.setFarmland(farmland)),
     setGrounds: (grounds) => send((h) => h.setGrounds(grounds)),
     setLive: (id, progress, occurrence) => send((h) => h.setLive(id, progress, occurrence)),
@@ -296,6 +300,7 @@ export function createWorkerHost(
   let played: string | undefined;
   let playedTiming: EventTiming | undefined;
   let farmland: LifeInit['farmland'];
+  let areas: readonly SubdivisionArea[] | undefined;
   let grounds: WorkedGrounds | undefined;
   /** Geometry the worker holds (recent-keys.ts), and the keys of the last sync. */
   const sent = new RecentKeys();
@@ -311,6 +316,7 @@ export function createWorkerHost(
     release();
     fallback = inline();
     if (farmland) fallback.setFarmland(farmland);
+    if (areas) fallback.setAreas(areas);
     if (grounds) fallback.setGrounds(grounds);
     fallback.sync(tiles, focus, viewContext);
     fallback.setLive(live.id, live.progress, live.occurrence);
@@ -336,6 +342,7 @@ export function createWorkerHost(
       accidents: options.cityLife?.accidents,
       waving: options.cityLife?.waving,
       crowds: options.cityLife?.crowds,
+      rides: options.cityLife?.rides,
       signalRest: options.cityLife?.signals?.rest?.hours,
       folklore: runtimeFolklore(options.cityLife),
       itemInspection: options.itemInspection,
@@ -600,6 +607,12 @@ export function createWorkerHost(
         };
       if (fallback) fallback.setEmergency(data);
       else void remote.setEmergency(data).catch(fail);
+    },
+    setAreas(next) {
+      if (disposed) return;
+      areas = next;
+      if (fallback) fallback.setAreas(next);
+      else void remote.setAreas(next).catch(fail);
     },
     setFarmland(next) {
       if (disposed) return;

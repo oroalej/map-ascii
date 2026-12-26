@@ -5,6 +5,7 @@ import type { WalkPoint } from './navigation';
 import { boundsOf } from './occupancy';
 import { between, random } from './random';
 import type { Mover } from './simulate';
+import type { CraftType } from './vehicles';
 
 /**
  * Waving down a ride anywhere along a road, and getting off anywhere (config.ts `HAILING`).
@@ -14,6 +15,9 @@ import type { Mover } from './simulate';
 
 /** Craft people wave down; buses keep to their stops. */
 export const HAILABLE = TRANSIT_BITS.jeepney | TRANSIT_BITS.tricycle;
+/** What kind of ride a vehicle is to those who want one: a pedicab does as well as a tricycle. */
+export const hailBits = (vehicle: CraftType): number =>
+  TRANSIT_BITS[(vehicle === 'pedicab' ? 'tricycle' : vehicle) as keyof typeof TRANSIT_BITS] ?? 0;
 
 /** A standing place at the curb of a road, for the traffic that keeps to that side of it. */
 export type CurbSpot = WalkPoint & {

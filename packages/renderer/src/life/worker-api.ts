@@ -13,8 +13,10 @@ import type {
   PeddlerConfig,
   RuntimeAccidents,
   RuntimeCrowds,
+  RuntimeRides,
   RuntimeStreetWorks,
   RuntimeWaving,
+  SubdivisionArea,
   SignalRestConfig,
 } from '@atlas/shared';
 import type { DialogueChoice, GreetingPeriods, RuntimeRoutes, StallRow } from '@atlas/shared';
@@ -118,6 +120,7 @@ export type LifeInit = {
   accidents?: RuntimeAccidents;
   waving?: RuntimeWaving;
   crowds?: RuntimeCrowds;
+  rides?: RuntimeRides;
   /** The hours in which the traffic lights only blink. */
   signalRest?: SignalRestConfig['hours'];
   parking?: LotConfig;
@@ -165,6 +168,7 @@ export function configureLifeWorld(
     | 'accidents'
     | 'waving'
     | 'crowds'
+    | 'rides'
     | 'signalRest'
     | 'parking'
     | 'farmland'
@@ -181,6 +185,7 @@ export function configureLifeWorld(
   world.setAccidents(options.accidents);
   // Before the first of them comes, or they would be somewhere else a moment later.
   world.setFarmland(options.farmland);
+  world.setRides(options.rides);
   if (options.parking) world.setParking(options.parking);
   const stages = new LifeStages([
     () => world.setSeasons(options.seasons ?? []),
@@ -384,6 +389,9 @@ export function createLifeWorkerApi(
     },
     setGrounds(grounds: WorkedGrounds) {
       world.setGrounds(grounds);
+    },
+    setAreas(areas: readonly SubdivisionArea[]) {
+      world.rides?.setAreas(areas);
     },
     setEmergency(data?: EmergencyData) {
       // Its stage may be still to come.

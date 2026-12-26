@@ -1106,6 +1106,18 @@ Researched on December 24, 2026. All pages below were opened, through a tool tha
 
 What the enforcer and the drivers say is original too, and no native speaker has checked it (`dialogue-review.md`, "Lines at a dead traffic light").
 
+## Tricycles and padyaks by area
+
+`life.rides` in `city.json` holds the colors, by name, and which area has which. To change one, edit it there; each entry has its source. All ordinances were read on the city's site on December 26, 2026.
+
+- **Tricycles** ("trimobiles") are painted by zone: [Ordinance 93-026](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/), articles 6, 8 and 9, has blue for Santa Cruz, Bagumbayan Sur and Norte, Calauag, Liboton, San Felipe and Peñafrancia, green for Abella, Igualdad and Sabang, and yellow for Tinago, Lerma, Dayangdang, Concepcion Pequeña and Grande and others. In the business district all four meet.
+- Later special franchises have their own: gray in Panicuason, violet in Carolina, brown in San Isidro and tangerine in Pacol ([98-107](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1998-107/)), maroon in Del Rosario and white in Balatas ([99-046](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1999-046/)).
+- The zones are still in use: [Resolution 2026-756](https://www2.naga.gov.ph/sp_resolutions/2026-756/) of November 24, 2026 corrects a franchise "from Red Zone to Blue Zone".
+- *Inferred:* red for Mabolo, Tabuco and Triangulo. The ordinance counts 179 red units, but the text on the city's site leaves out where they belong, and these are the only barangays it names nowhere.
+- **Padyaks** belong to associations, each with an area, a number of units and a color: section 134 of [Ordinance 2001-086](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-086/) and its changes up to 2005. The council still adds units ([2026-024](https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2026-024/)), but nothing newer than 2018 was found about their colors. Highways are forbidden to nearly all of them.
+- *Left out:* a color for St. James and for Mabolo and Tarosanan, which no text gives.
+- *Illustrative:* how many tricycles are padyaks, how far each area reaches around the streets it names, at which corners they wait, the exact shade of each color, and how many of each color drive where two are allowed.
+
 ## Noise and what it startles
 
 Links to look at them. Thunder needs Wind on Storm, and the first close strike comes within a minute or two.
