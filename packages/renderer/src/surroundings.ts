@@ -271,6 +271,7 @@ export type SoundingPlace = {
    * `eddy` behind a bridge's post (river/index.ts), and a creek or a street in flood is a `torrent`.
    * A house is on `fire` (fire/sight.ts), a line of fire creeps through `stubble`
    * (fields/burning.ts), a `thresher` runs at the edge of a harvest (fields/crews/threshers.ts), a `hose` and the `pump` of a fire truck run, and it all steams.
+   * The transformers of a `substation` hum, and its wet wires crackle with a `corona` (grounds/power/).
    */
   kind:
     | 'carnival'
@@ -287,7 +288,9 @@ export type SoundingPlace = {
     | 'hose'
     | 'steam'
     | 'torrent'
-    | 'pump';
+    | 'pump'
+    | 'substation'
+    | 'corona';
   lng: number;
   lat: number;
   /** How strong it is, 0-1, where that isn't always the same. */

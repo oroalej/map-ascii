@@ -41,6 +41,15 @@ export class Way {
     return plus(from, unit(less(to, from)), along - far[low]!);
   }
 }
+/** The ground up to `half` m to both sides of a line. */
+export function bandOf(line: readonly Spot[], half: number): Spot[] {
+  const side = (off: number) =>
+    line.map((at, i) => {
+      const [x, y] = unit(less(line[Math.min(line.length - 1, i + 1)]!, line[Math.max(0, i - 1)]!));
+      return plus(at, [-y, x], off);
+    });
+  return [...side(half), ...side(-half).reverse()];
+}
 /** Whoever is `body` m long either way lies along the line they go. */
 export const poseOn = (spot: (along: number) => Spot, along: number, body: number): Pose => ({
   at: spot(along),

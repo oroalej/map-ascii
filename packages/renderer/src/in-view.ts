@@ -111,6 +111,8 @@ export type Seen =
   | 'landfill'
   | 'large-fields'
   | 'open-country'
+  | 'power-station'
+  | 'closed-road'
   | 'courts'
   | 'pumps'
   | 'golf'

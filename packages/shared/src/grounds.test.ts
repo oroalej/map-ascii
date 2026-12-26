@@ -1,5 +1,13 @@
 import { expect, it } from 'vitest';
-import { isGrounds, type Grounds } from './grounds';
+import {
+  groundsFrom,
+  isGrounds,
+  packGrounds,
+  type ClosedRoad,
+  type Grounds,
+  type PowerLine,
+  type PowerStation,
+} from './grounds';
 
 const place = [123.2, 13.6] as [number, number];
 const ring = [place, [123.21, 13.6], [123.21, 13.61]] as [number, number][];
@@ -29,4 +37,45 @@ it('takes only grounds that are whole', () => {
     { ...open(), open: { fields: [], gullies: [{ line: [place], wide: 15 }], tracks: [] } },
   ])
     expect(isGrounds(wrong)).toBe(false);
+});
+
+it('takes only roads, stations and power lines that are whole', () => {
+  const line = [place, [123.21, 13.6]] as [number, number][];
+  const road: ClosedRoad = {
+    id: 'new',
+    line,
+    wide: 14,
+    made: 'concrete',
+    from: 2021,
+    shut: ['end'],
+  };
+  const power: PowerLine = { id: 'far', name: 'Far', kv: 230, towers: line, high: 40, wires: 6, tied: ['start'] }; // prettier-ignore
+  const station: PowerStation = {
+    ...{ id: 'yard', name: 'Yard', yard: ring, gravel: [ring], gates: [place], frames: [line] },
+    ...{ buses: [line], banks: [ring], units: [[...place, 1]], high: 15 },
+  };
+  const whole = { courses: [], ponds: [], roads: [road], stations: [station], lines: [power] };
+  expect(isGrounds(whole)).toBe(true);
+  for (const wrong of [
+    { ...whole, roads: [{ ...road, line: [place] }] },
+    { ...whole, roads: [{ ...road, made: 'gold' }] },
+    { ...whole, roads: [{ ...road, shut: ['middle'] }] },
+    { ...whole, stations: [{ ...station, yard: line }] },
+    { ...whole, stations: [{ ...station, units: [place] }] },
+    { ...whole, lines: [{ ...power, towers: [place] }] },
+    { ...whole, lines: [{ ...power, high: undefined }] },
+  ])
+    expect(isGrounds(wrong)).toBe(false);
+});
+
+it('packs its places for the file, and has them back to the last digit', () => {
+  const laid = open({ ring: [[123.2895, 13.64435], [123.28982, 13.64506], [123.28987, 13.64521], [123.29008, 13.64578], [123.29062, 13.6472]], palms: [[123.29176, 13.64944]] }); // prettier-ignore
+  const all = { ...laid, courses: [{ ...course, trees: [[123.265993, 13.64647, 11, 6.8], [123.265948, 13.646346, 12.4, 7.6], [123.265913, 13.646276, 14.1, 8.7]] }] }; // prettier-ignore
+  const file = JSON.stringify(packGrounds(all));
+  expect(file.length).toBeLessThan(JSON.stringify(all).length);
+  expect(groundsFrom(JSON.parse(file))).toEqual(all);
+  // As they are is fine, too; and what isn't whole is nothing.
+  expect(groundsFrom(all)).toEqual(all);
+  for (const wrong of [undefined, { courses: [] }, { courses: { of: 1e5, at: [] }, ponds: [] }])
+    expect(groundsFrom(wrong)).toBeUndefined();
 });

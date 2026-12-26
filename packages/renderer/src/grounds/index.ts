@@ -8,7 +8,8 @@ import type { CameraState, Grounds as Laid } from '@atlas/shared';
 import { characterMeters, isFar } from '../characters';
 import { OPEN_LOOK } from '../shaders/grounds/open';
 import type { Drawing } from '../drawings/frame';
-import { Ground, meet, type Box } from '../fields/land';
+import { Ground, meet, type Box, type Spot } from '../fields/land';
+import { bandOf } from '../fields/way';
 import type { LngLatBounds } from '../life/procession';
 import type { skyAnchor } from '../life/sky';
 import type { LngLat, Troop } from '../wildlife/scene';
@@ -21,7 +22,17 @@ import { Banks } from './ponds';
 import { around, insideOf } from './sheet';
 import { Fills } from './landfill';
 import { Open, type OpenDay } from './open';
+import { Power } from './power';
+import { PowerPeople } from './power/people';
+import { RoadWork } from './roadwork';
 import { Tilling } from './tilled';
+
+/** What the legend calls them. */
+type Name = 'large-fields' | 'open-country' | 'landfill' | 'power-station' | 'closed-road';
+/** One of them, and its outline, m. */
+type Part = { name: Name; ring: Spot[]; box: Box };
+/** How far beside a road that isn't open yet nothing is grown, m. */
+const VERGE = 1.5;
 
 export class Grounds extends Troops {
   protected readonly troops: readonly Troop[];
@@ -37,14 +48,15 @@ export class Grounds extends Troops {
     this.draws = [new Banks(laid.ponds, ground).draw, tilling.draw];
     const [mowing, fills] = [new Mowing(courses, ground), new Fills(laid.landfills ?? [], ground)];
     const open = (this.open = new Open(laid.open, ground));
+    this.power = new PowerPeople(laid.stations ?? [], ground);
+    const steel = new Power(laid.stations ?? [], laid.lines ?? [], ground);
+    this.stand = steel.draw;
     this.lawns = (...given) => {
       open.draw(...given);
       mowing.draw(...given);
       fills.draw(...given);
+      steel.lay(...given);
     };
-    const fields = (laid.tilled ?? []).map(({ ring }) => ring),
-      yards = (laid.landfills ?? []).map(({ yard }) => yard),
-      country = (laid.open?.fields ?? []).map(({ ring }) => ring);
     this.troops = [
       new Golfers(courses, ground),
       new PondLife(
@@ -53,17 +65,32 @@ export class Grounds extends Troops {
       ),
       tilling,
       open,
+      new RoadWork(laid.roads ?? [], ground),
+      this.power,
     ];
-    const rings = [...fields, ...yards, ...country].map((ring) =>
-      ring.map((at) => ground.meters(at)),
-    );
-    const boxes = rings.map((ring) => around(ring));
-    this.named = [...fields.map(() => 'large-fields' as const), ...yards.map(() => 'landfill' as const), ...country.map(() => 'open-country' as const)]; // prettier-ignore
+    const meters = (places: readonly LngLat[]) => places.map((at) => ground.meters(at));
+    const those = (name: Name, all: readonly LngLat[][]): Part[] =>
+      all.map((places) => {
+        const ring = meters(places);
+        return { name, ring, box: around(ring) };
+      });
+    const { tilled = [], landfills = [], stations = [], roads = [] } = laid;
+    this.parts = [
+      ...those('large-fields', tilled.map(({ ring }) => ring)),
+      ...those('open-country', (laid.open?.fields ?? []).map(({ ring }) => ring)),
+      ...those('landfill', landfills.map(({ yard }) => yard)),
+      ...those('power-station', stations.flatMap(({ yard, gravel }) => [yard, ...gravel])),
+      ...roads.map(({ line, wide }): Part => {
+        const ring = bandOf(meters(line), wide / 2 + VERGE);
+        return { name: 'closed-road', ring, box: around(ring) };
+      }),
+    ]; // prettier-ignore
+    const { parts } = this;
     this.taken = {
-      boxes,
+      boxes: parts.map(({ box }) => box),
       holds: (at) => {
         const [x, y] = ground.meters(at);
-        return boxes.some((box, i) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && insideOf(rings[i]!, x, y) > 0); // prettier-ignore
+        return parts.some(({ box, ring }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && insideOf(ring, x, y) > 0); // prettier-ignore
       },
     };
   }
@@ -76,28 +103,31 @@ export class Grounds extends Troops {
   tallAt(at: LngLat) {
     return this.open.tallAt(at);
   }
-  /** What is heard of them for as long as it is there. */
-  get places() {
-    return this.open.places;
-  }
-
-  /** Where there are no farms: the large fields, and the bare ground of a landfill. */
+  /** All that no farm lies on. */
+  private readonly parts: readonly Part[];
+  /** Where there are no farms: the large fields, the bare ground of a landfill, open country, a power station and a road that isn't open yet. */
   readonly taken: Taken;
 
-  /** What the ring of each of `taken` is called in the legend. */
-  private readonly named: readonly ('large-fields' | 'landfill' | 'open-country')[];
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */
   names([west, south, east, north]: LngLatBounds, camera: CameraState) {
-    if (!this.named.length || characterMeters(camera) > OPEN_LOOK.far) return [];
-    const { ground, named, taken } = this;
+    if (!this.parts.length || characterMeters(camera) > OPEN_LOOK.far) return [];
+    const { ground, parts } = this;
     const view: Box = [...ground.meters([west, north]), ...ground.meters([east, south])];
     const far = isFar(camera);
-    const names = named.filter((name, i) => (!far || name === 'open-country') && meet(taken.boxes[i]!, view)); // prettier-ignore
-    return [...new Set(names), ...(this.open.cornIn(view) ? (['corn'] as const) : [])];
+    const seen = parts.filter(({ box, name }) => (!far || name === 'open-country') && meet(box, view)); // prettier-ignore
+    return [...new Set(seen.map(({ name }) => name)), ...(this.open.cornIn(view) ? (['corn'] as const) : [])]; // prettier-ignore
   }
 
   /** What of them has a look of its own in the sun, and is drawn over it (drawings/sunshine.ts). */
   readonly lawns: Drawing;
+  /** What stands there, over whatever else does: called for once in a frame (drawings.ts). */
+  readonly stand: Drawing;
+  private readonly power: PowerPeople;
+  /** What hums there, and the gullies while they run. */
+  get places() {
+    return [...this.power.places, ...this.open.places];
+  }
+
   /** What lies on the ground, among the other drawings (drawings.ts). */
   draw: Drawing = (...given) => {
     for (const draw of this.draws) draw(...given);

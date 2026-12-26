@@ -1,10 +1,10 @@
 /** Puts a sheet's characters on the map, over the ground's own (shaders/grounds/). */
 import { isFar } from '../characters';
-import type { Drawing, DrawingFrame } from '../drawings/frame';
+import type { Drawing } from '../drawings/frame';
 import { windUniforms } from '../drawings/frame';
 import { sunshine } from '../drawings/shade';
 import { placeUniforms } from '../drawings/streets';
-import type { Box, Ground, Spot } from '../fields/land';
+import { meet, type Box, type Ground, type Spot } from '../fields/land';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import { floodUniforms } from '../life/flood';
 import { SKY } from '../life/sky';
@@ -53,19 +53,21 @@ function textureOf(gl: GL, info: ProgramInfo, sheet: Sheet): WebGLTexture {
 const unwrapped = (origin: readonly number[], near: Spot) =>
   near.map((at, axis) => origin[axis]! + SKY.wrap * Math.round((at - origin[axis]!) / SKY.wrap)) as [number, number]; // prettier-ignore
 
-/** Those that are in view. */
-export function sheetsIn<One extends Painted>(
-  sheets: readonly One[],
+/** The ground in view, m. */
+export function viewOf(
   ground: Ground,
-  { view, slots, box, metersPerPx }: DrawingFrame,
-): One[] {
-  // prettier-ignore
+  { view, slots, box, metersPerPx }: Parameters<Drawing>[3],
+): Box {
   const [x, y] = ground.meters([view.camera.lng, view.camera.lat]);
   const [w, h] = [slots[0] * box[0] * metersPerPx * 0.6, slots[1] * box[1] * metersPerPx * 0.6];
-  return sheets.filter(
-    ({ box: at }) => at[0] < x + w && at[2] > x - w && at[1] < y + h && at[3] > y - h,
-  );
+  return [x - w, y - h, x + w, y + h];
 }
+
+/** Those that are in view. */
+export function sheetsIn<One extends Painted>(sheets: readonly One[], ground: Ground, frame: Parameters<Drawing>[3]): One[] {
+  const there = viewOf(ground, frame);
+  return sheets.filter(({ box }) => meet(box, there));
+} // prettier-ignore
 
 /** Draws those of the sheets that are in view, and says whether there were any and it could. */
 export function drawSheets(

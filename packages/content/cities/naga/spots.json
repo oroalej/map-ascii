@@ -242,6 +242,34 @@
       "id": "ponds",
       "shows": "Ponds between banks of earth by the Bicol River",
       "camera": { "lat": 13.6187, "lng": 123.1728, "zoom": 18 }
+    },
+    {
+      "id": "estate",
+      "shows": "Rows of houses that no map has, seen by a satellite",
+      "camera": {
+        "lat": 13.647,
+        "lng": 123.2205,
+        "zoom": 18
+      }
+    },
+    {
+      "id": "tombs",
+      "shows": "A cemetery's tomb roofs in a bend of the river",
+      "camera": {
+        "lat": 13.6363,
+        "lng": 123.2018,
+        "zoom": 18.5
+      }
+    },
+    {
+      "id": "bypass",
+      "shows": "The unfinished Almeda-Mabolo bypass: its bridge, new concrete, bare earth, barriers and crew",
+      "camera": { "lat": 13.6065, "lng": 123.1866, "zoom": 18 }
+    },
+    {
+      "id": "power-station",
+      "shows": "The Naga Converter Station: steel frames, wires, gravel and the pylons that run out of it",
+      "camera": { "lat": 13.6135, "lng": 123.2382, "zoom": 18 }
     }
   ]
 }

@@ -4,7 +4,18 @@
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
-import { cropDate, type GolfCourse, type Grounds, type Landfill, type LngLat, type OpenField, type Oval } from '@atlas/shared'; // prettier-ignore
+import {
+  cropDate,
+  type ClosedRoad,
+  type GolfCourse,
+  type Grounds,
+  type Landfill,
+  type LngLat,
+  type OpenField,
+  type Oval,
+  type PowerLine,
+  type PowerStation,
+} from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
 
@@ -181,7 +192,45 @@ const dayOf = (date: string) => {
   const { month, day } = cropDate(date)!;
   return Math.round((Date.UTC(2001, month - 1, day) - Date.UTC(2001, 0, 0)) / 86_400_000);
 };
-const lineOf = ({ line, wide_m }: { line: LngLat[]; wide_m: number }) => ({ line, wide: wide_m });
+/** To a meter: satellite pictures are good to some 10. */
+const toMeter = (places: LngLat[]) =>
+  places.map(([lng, lat]): LngLat => [round(lng, 5), round(lat, 5)]);
+const lineOf = ({ line, wide_m }: { line: LngLat[]; wide_m: number }) => ({
+  line: toMeter(line),
+  wide: wide_m,
+});
+/** A road's pieces, each with a name of its own; those of one road that meet share the place where they do. */
+const roadsOf = (id: string, roads: NonNullable<LaidGrounds['roads']>): ClosedRoad[] =>
+  roads.flatMap(({ name, width_m, pieces }, r) =>
+    pieces.map(({ line, made, from, shut }, i) => ({
+      id: `${id.replace('grounds/', '')}/${r + 1}-${i + 1}`,
+      ...(name && { name }),
+      line,
+      wide: width_m,
+      made,
+      ...(from !== undefined && { from }),
+      ...(shut && { shut }),
+    })),
+  );
+const stationOf = (id: string, station: NonNullable<LaidGrounds['station']>): PowerStation => {
+  const { name, yard, gravel, gates, frames, buses, banks, transformers, height_m } = station;
+  return {
+    id: id.replace('grounds/', ''),
+    name,
+    yard: open(yard),
+    gravel: gravel.map(open),
+    ...{ gates, frames, buses },
+    banks: banks.map(open),
+    units: transformers.map(({ at: [lng, lat], bearing_deg }) => [lng, lat, wayOf(bearing_deg)]),
+    high: height_m,
+  };
+};
+const linesOf = (id: string, lines: NonNullable<LaidGrounds['power_lines']>): PowerLine[] =>
+  lines.map(({ name, kv, towers, height_m, wires, tied }, i) => ({
+    id: `${id.replace('grounds/', '')}/line-${i + 1}`,
+    ...{ name, kv, towers, high: height_m, wires },
+    ...(tied && { tied }),
+  }));
 
 /** What the map file of a city has, by its pack and what is mapped round it. */
 export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Feature[]): Grounds => ({
@@ -190,12 +239,17 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
   tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
   open: {
-    fields: packs.flatMap(({ open: all }) =>
-      (all?.fields ?? []).map(({ ring, bearing_deg, year, ...life }) => ({ ring: open(ring), way: wayOf(bearing_deg), year: year.map(({ from, is }): OpenField['year'][number] => [dayOf(from), is]), ...life })),
-    ), // prettier-ignore
+    fields: packs.flatMap(({ open: all }) => all?.fields ?? []).map(({ ring, bearing_deg, year, palms, ...life }) => ({
+      ...{ ring: toMeter(open(ring)), way: wayOf(bearing_deg), ...life },
+      year: year.map(({ from, is }): OpenField['year'][number] => [dayOf(from), is]),
+      ...(palms && { palms: toMeter(palms) }),
+    })), // prettier-ignore
     gullies: packs.flatMap(({ open: all }) => all?.gullies ?? []).map(lineOf),
     tracks: packs.flatMap(({ open: all }) => all?.tracks ?? []).map(lineOf),
   },
+  roads: packs.flatMap(({ id, roads }) => (roads ? roadsOf(id, roads) : [])),
+  stations: packs.flatMap(({ id, station }) => (station ? [stationOf(id, station)] : [])),
+  lines: packs.flatMap(({ id, power_lines }) => (power_lines ? linesOf(id, power_lines) : [])),
 });
 
 /** What of them says where nothing else may be drawn (`takenBy`, greens.ts): mown ground, and water. */

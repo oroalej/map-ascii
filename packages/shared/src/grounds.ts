@@ -1,8 +1,9 @@
 /**
  * Grounds that somebody laid out and no map has (`<city>.grounds.json`, DATA.md): a golf course with
- * its holes, ponds with banks of earth round them, a landfill, fields that tractors work, and open country with a year of its own. Traced from satellite pictures in the city's
- * pack (`grounds/`) and put together by the pipeline, trees and bunkers too. Zod-free: the tile
- * worker checks it with `isGrounds`.
+ * its holes, ponds with banks of earth round them, a landfill, fields that tractors work, open country
+ * with a year of its own, a road that isn't open yet, and a power station with its lines. Traced from
+ * satellite pictures in the city's pack (`grounds/`) and put together by the pipeline, trees and
+ * bunkers too. Zod-free: the tile worker reads and checks it with `groundsFrom`.
  */
 type Place = [lng: number, lat: number];
 
@@ -94,13 +95,62 @@ export type OpenCountry = {
 /** How wide the bed of a gully is between its trees, m, so that their crowns leave some of it to be seen. */
 export const bedOf = (wide: number) => Math.min(7, 0.45 * wide);
 
-/** `landfills`, `tilled` and `open` are missing from a file older than they are. */
+/** A piece of a road that isn't open yet: it is drawn as any other, but nobody drives on it. */
+export type ClosedRoad = {
+  id: string;
+  name?: string;
+  line: Place[];
+  /** m. */
+  wide: number;
+  /** What it is so far: slabs, or the earth that they will be laid on. */
+  made: 'concrete' | 'earth';
+  /** The first year a satellite saw it. */
+  from?: number;
+  /** Which of its ends have a barrier across: its first point, its last. */
+  shut?: ('start' | 'end')[];
+};
+/** A yard of a power grid: steel frames that carry its wires, and what stands under them. */
+export type PowerStation = {
+  id: string;
+  name: string;
+  /** All of its ground, fenced; and of that what is gravel. Not closed. */
+  yard: Place[];
+  gravel: Place[][];
+  /** Where the fence is open: the middle of each gate. */
+  gates: Place[];
+  /** The beams of its frames, with a post at each point; and the wires from one to the next. */
+  frames: Place[][];
+  buses: Place[][];
+  /** Where its filters stand in rows. */
+  banks: Place[][];
+  /** Its transformers, and which way their length lies, radians from east round through south. */
+  units: [lng: number, lat: number, way: number][];
+  /** How high the beams are, m. */
+  high: number;
+};
+/** A line of pylons, from one to the next; one of its points may be a frame of a station. */
+export type PowerLine = {
+  id: string;
+  name: string;
+  /** Thousands of volts. */
+  kv: number;
+  towers: Place[];
+  /** How high they are, m, and how many wires hang on them. */
+  high: number;
+  wires: number;
+  /** Whether each of its ends is a frame of a station and no pylon: its first point, its last. */
+  tied?: ('start' | 'end')[];
+};
+/** All but the courses and ponds are missing from a file older than they are. */
 export type Grounds = {
   courses: GolfCourse[];
   ponds: Pond[];
   landfills?: Landfill[];
   tilled?: TilledField[];
   open?: OpenCountry;
+  roads?: ClosedRoad[];
+  stations?: PowerStation[];
+  lines?: PowerLine[];
 };
 
 /** How wide the banks of earth between the ponds are, m, from the water out. */
@@ -180,9 +230,54 @@ const isOpen = (value: unknown): value is OpenCountry => {
   );
 };
 
+const every = (value: unknown, is: (one: unknown) => boolean): boolean =>
+  Array.isArray(value) && value.every(is);
+const ends = (value: unknown): boolean =>
+  value === undefined || every(value, (one) => one === 'start' || one === 'end');
+function isRoad(value: unknown): value is ClosedRoad {
+  if (!value || typeof value !== 'object') return false;
+  const { id, name, line, wide, made, from, shut } = value as Partial<ClosedRoad>;
+  return (
+    typeof id === 'string' &&
+    (name === undefined || typeof name === 'string') &&
+    places(line, 2) &&
+    Number.isFinite(wide) &&
+    (made === 'concrete' || made === 'earth') &&
+    (from === undefined || Number.isInteger(from)) &&
+    ends(shut)
+  );
+}
+function isStation(value: unknown): value is PowerStation {
+  if (!value || typeof value !== 'object') return false;
+  const { id, name, yard, gravel, gates, frames, buses, banks, units, high } =
+    value as Partial<PowerStation>;
+  return (
+    typeof id === 'string' &&
+    typeof name === 'string' &&
+    places(yard, 3) &&
+    every(gravel, (one) => places(one, 3)) &&
+    places(gates, 0) &&
+    [frames, buses].every((all) => every(all, (one) => places(one, 2))) &&
+    every(banks, (one) => places(one, 3)) &&
+    every(units, (one) => numbers(one, 3)) &&
+    Number.isFinite(high)
+  );
+}
+function isPowerLine(value: unknown): value is PowerLine {
+  if (!value || typeof value !== 'object') return false;
+  const { id, name, kv, towers, high, wires, tied } = value as Partial<PowerLine>;
+  return (
+    typeof id === 'string' &&
+    typeof name === 'string' &&
+    [kv, high, wires].every(Number.isFinite) &&
+    places(towers, 2) &&
+    ends(tied)
+  );
+}
+
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], tilled = [], open } = value as Partial<Grounds>;
+  const { courses, ponds, landfills = [], tilled = [], open, roads = [], stations = [], lines = [] } = value as Partial<Grounds>; // prettier-ignore
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -194,6 +289,61 @@ export const isGrounds = (value: unknown): value is Grounds => {
     landfills.every(isLandfill) &&
     Array.isArray(tilled) &&
     tilled.every(isTilled) &&
-    (open === undefined || isOpen(open))
+    (open === undefined || isOpen(open)) &&
+    every(roads, isRoad) &&
+    every(stations, isStation) &&
+    every(lines, isPowerLine)
   );
 };
+
+/** Places as `<city>.grounds.json` has them: how far each is from the one before it, in so many parts of a degree, and then whatever else goes with each, column by column. */
+type Packed = { of: number; at: number[][] };
+/** The fewest parts of a degree that say all of them exactly. */
+const PARTS = [1e5, 1e6, 1e7] as const;
+const isPlaces = (value: unknown): value is number[][] => {
+  if (!Array.isArray(value) || value.length < 2) return false;
+  const all: unknown[] = value;
+  const [first] = all;
+  return Array.isArray(first) && first.length > 1 && all.every((one) => Array.isArray(one) && one.length === first.length && one.every(Number.isFinite)); // prettier-ignore
+};
+
+function packPlaces(places: readonly number[][]): Packed | readonly number[][] {
+  const of = PARTS.find((of) => places.every(([a, b]) => Math.round(a! * of) / of === a && Math.round(b! * of) / of === b)); // prettier-ignore
+  if (!of) return places;
+  const at = places[0]!.map((_, column) =>
+    places.map((one, i) => {
+      if (column > 1) return one[column]!;
+      return Math.round(one[column]! * of) - (i ? Math.round(places[i - 1]![column]! * of) : 0);
+    }),
+  );
+  // Two or three are shorter as they are.
+  return JSON.stringify({ of, at }).length < JSON.stringify(places).length ? { of, at } : places;
+}
+function unpackPlaces({ of, at }: Packed): number[][] {
+  const last = [0, 0];
+  return at[0]!.map((_, i) => at.map((column, c) => (c > 1 ? column[i]! : (last[c]! += column[i]!) / of))); // prettier-ignore
+}
+const isPacked = (value: object): value is Packed => 'at' in value && 'of' in value;
+
+/** What the pipeline writes of them: the same, with its places in a third of the space. */
+export function packGrounds(value: unknown): unknown {
+  if (isPlaces(value)) return packPlaces(value);
+  if (Array.isArray(value)) return value.map(packGrounds);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, packGrounds(part)]));
+}
+const unpack = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(unpack);
+  if (!value || typeof value !== 'object') return value;
+  if (isPacked(value)) return unpackPlaces(value);
+  return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, unpack(part)]));
+};
+/** What a file of them says, or nothing where it isn't whole. */
+export function groundsFrom(file: unknown): Grounds | undefined {
+  try {
+    const grounds = unpack(file);
+    return isGrounds(grounds) ? grounds : undefined;
+  } catch {
+    return undefined;
+  }
+}

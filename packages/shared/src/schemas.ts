@@ -96,6 +96,7 @@ import type { MountainConfig } from './mountain';
 import { ringsOverlap } from './flat-geometry';
 import { isHills, type Hills } from './hills';
 import { isRelief, type Relief } from './relief';
+import type { OverlayCover } from './overlay-cover';
 import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
@@ -529,6 +530,50 @@ export const OpenGround = z.strictObject({
   /** Lines of trees with a bed between them, from uphill down. */
   gullies: z.array(GroundLine.extend({ wide_m: z.number().min(8).max(40) })).optional(),
   tracks: z.array(GroundLine).optional(),
+});
+/** One of the ends of a line of places. */
+const LineEnd = z.enum(['start', 'end']);
+/** A road that isn't open yet, in the pieces that satellites saw one after the other (grounds.ts). */
+export const ClosedRoadGround = z.strictObject({
+  name: z.string().min(1).optional(),
+  osm_ids: z.array(OsmWayId).min(1).optional(),
+  width_m: z.number().min(2).max(40),
+  pieces: z
+    .array(
+      z.strictObject({
+        line: z.array(LngLat).min(2),
+        made: z.enum(['concrete', 'earth']),
+        from: Year.optional(),
+        /** Where a barrier stands across it. */
+        shut: z.array(LineEnd).min(1).optional(),
+      }),
+    )
+    .min(1),
+});
+/** A yard of the power grid, as OpenStreetMap has its frames and wires (grounds.ts). */
+export const PowerStationGround = z.strictObject({
+  name: z.string().min(1),
+  osm_id: OsmAreaId.optional(),
+  yard: SimpleRing,
+  gravel: z.array(SimpleRing).min(1),
+  gates: z.array(LngLat).default([]),
+  frames: z.array(z.array(LngLat).min(2)).min(1),
+  buses: z.array(z.array(LngLat).min(2)).default([]),
+  banks: z.array(SimpleRing).default([]),
+  transformers: z
+    .array(z.strictObject({ at: LngLat, bearing_deg: z.number().min(0).lt(180) }))
+    .default([]),
+  height_m: z.number().min(4).max(60),
+});
+/** A line of pylons (grounds.ts), as far as the map reaches. */
+export const PowerLineGround = z.strictObject({
+  name: z.string().min(1),
+  osm_id: OsmWayId.optional(),
+  kv: z.number().min(0).max(1200),
+  towers: z.array(LngLat).min(2),
+  height_m: z.number().min(6).max(120),
+  wires: z.int().min(1).max(12),
+  tied: z.array(LineEnd).min(1).optional(),
 });
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */
@@ -1211,14 +1256,24 @@ export function contentSchemas(languages?: readonly string[]) {
       landfill: LandfillGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
       open: OpenGround.optional(),
+      roads: z.array(ClosedRoadGround).min(1).optional(),
+      station: PowerStationGround.optional(),
+      power_lines: z.array(PowerLineGround).min(1).optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
     })
-    .refine((v) => v.golf || v.ponds || v.landfill || v.tilled || v.open, {
-      message: 'needs a golf course, ponds, a landfill, or tilled or open fields',
-      path: ['golf'],
-    });
+    .refine(
+      (v) =>
+        [v.golf, v.ponds, v.landfill, v.tilled, v.open, v.roads, v.station, v.power_lines].some(
+          Boolean,
+        ),
+      {
+        message:
+          'needs a golf course, ponds, a landfill, tilled or open fields, a closed road, a power station or a power line',
+        path: ['golf'],
+      },
+    );
 
   /**
    * Authored fluvial processions, street processions, parades and outdoor Masses (SPEC.md §4).
@@ -1636,6 +1691,20 @@ export const CityHills = z.custom<Hills>(isHills, 'invalid hills');
 
 /** `<city>.quarters.json`: what kind of place each part of the city is (quarters.ts). */
 export const CityQuarters = z.custom<Quarters>(isQuarters, 'invalid quarters');
+
+/** `<city>.houses.json`, `<city>.beyond.json`: the map tiles that the archive beside it has something in (overlay-cover.ts). */
+export const CityOverlayCover: z.ZodType<OverlayCover> = z
+  .strictObject({
+    z: z.int().nonnegative(),
+    x: z.int().nonnegative(),
+    y: z.int().nonnegative(),
+    rows: z.array(z.string().regex(/^[.#]+$/)).min(1),
+    from: z.int().nonnegative(),
+  })
+  .refine(
+    ({ rows }) => rows.every((row) => row.length === rows[0]!.length),
+    'rows differ in length',
+  );
 
 /** `<city>.roofs.json`: what color its roofs are (roof-colors.ts). */
 export const CityRoofs = z.custom<RoofColorsFile>((value) => !!readRoofColors(value), 'invalid roof colors'); // prettier-ignore
@@ -3433,8 +3502,25 @@ export const City = z
          * usual height of others like them.
          */
         misread: z
-          .array(z.union([OsmId, z.string().regex(/^open:[0-9a-f]{12}$/, 'expected open:<id>')]))
+          .array(
+            z.union([
+              OsmId,
+              z.string().regex(/^(open|seen):[0-9a-f]{12}$/, 'expected open:<id> or seen:<id>'),
+            ]),
+          )
           .default([]),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
+    /**
+     * Add the houses that neither OSM nor `open_buildings` has a footprint of, where the picture that
+     * `building_heights` reads shows a roof (seen-houses.ts), and the tombs of mapped cemeteries.
+     * They ship in a file of their own, `<city>.houses.pmtiles`.
+     */
+    seen_houses: z
+      .strictObject({
         /** Shown with the map attribution. */
         credit: z.string().trim().min(1),
         source: z.string().trim().min(1),
@@ -3599,6 +3685,12 @@ export const City = z
     streets: CityStreets.optional(),
   })
   .superRefine((city, ctx) => {
+    if (city.seen_houses && !city.building_heights)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['seen_houses'],
+        message: 'needs building_heights: the houses are read from its picture',
+      });
     // The city's own localized fields follow the same language rule as its content.
     const text = localizedText(city.languages);
     const fields = [

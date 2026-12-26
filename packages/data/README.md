@@ -29,8 +29,9 @@ pnpm data:build -- --city naga --from 03     # rerun from a step (earlier output
 | `13-greens` | For a pack with `greens`, bake `<city>.greens.pmtiles`: woods, grass and fields where the map has nothing, from Sentinel-2 pictures. Needs step 04's features in `build/`, `<city>.meta.json` and tippecanoe; behind a proxy, set `NODE_USE_ENV_PROXY=1` |
 | `14-lay` | For a pack with `climate.crops.lay`, bake `<city>.lay.json`: the roads and creeks that the fields' plots lie along. Needs step 04's features in `build/` and `<city>.meta.json` |
 | `15-roofs` | For a pack with `roof_colors`, bake `<city>.roofs.json`: the measured color of each large roof, and the usual mix of each block. Needs step 01's `raw/<city>/roof-picture/`, step 04's features in `build/` and `<city>.meta.json`; `--offline --from 15` runs it alone |
-| `16-grounds` | For a pack with `grounds/`, bake `<city>.grounds.json`: the golf course and the ponds that no map has, with trees along the rows and sand by the greens. Needs step 04's features in `build/`; `--offline --from 16` runs it alone |
+| `16-grounds` | For a pack with `grounds/`, bake `<city>.grounds.json`: the golf course and the ponds that no map has, with trees along the rows and sand by the greens, and the landfill, large fields, roads being built and power stations. Needs step 04's features in `build/`; `--offline --from 16` runs it alone |
 | `17-gatherings` | For a pack with `gatherings`, bake `<city>.gatherings.json`: where each school can line its pupils up for the flag, its sports complexes, and the school calendar. Needs step 04's features in `build/` and `<city>.meta.json`; `--offline --from 17` runs it alone |
+| `18-houses` | For a pack with `seen_houses`, bake `<city>.houses.pmtiles` and `<city>.houses.json`: the houses that only the satellite picture shows, and the tombs. Needs step 04's features in `build/` and tippecanoe |
 
 `raw/` and `build/` are gitignored. Never hand-edit generated tiles.
 
