@@ -5,7 +5,7 @@ import { drawUprights, tileAround, Uprights } from '../../drawings/upright';
 import { meet, type Box, type Ground } from '../../fields/land';
 import type { LngLat } from '../../wildlife/scene';
 import { GRAVEL_LOOK, gravelFragment, gravelVertex } from '../../shaders/grounds/gravel';
-import { drawSheets, viewed, viewOf, type Laid } from '../drawing';
+import { drawSheets, viewOf, type Laid, type Painted } from '../drawing';
 import { around, Sheet } from '../sheet';
 import { STEEL_PICTURES, type SteelPicture } from './pictures';
 import { raiseLine, raiseStation, type Detail } from './raise';
@@ -25,10 +25,9 @@ const GRAVEL: Laid = {
 export class Power {
   /** By how much of it there is, each made once it is needed. */
   private readonly lists: Partial<Record<Detail, Uprights<SteelPicture>>> = {};
-  /** Where the stations lie; and those with each stretch of a line, from a pylon to the next. */
-  private readonly yards: readonly Box[];
+  /** Where the stations lie, and each stretch of a line, from a pylon to the next. */
   private readonly boxes: readonly Box[];
-  private sheets: { sheet: Sheet }[] | undefined;
+  private readonly sheets: readonly Painted[];
 
   constructor(
     private readonly stations: readonly PowerStation[],
@@ -37,24 +36,25 @@ export class Power {
   ) {
     const boxOf = (places: readonly LngLat[]) => around(places.map((at) => ground.meters(at)), LEANS); // prettier-ignore
     // Some of a station may lie outside of its fence.
-    this.yards = stations.map(({ yard, gravel, frames, buses, banks }) => boxOf([yard, ...gravel, ...frames, ...buses, ...banks].flat())); // prettier-ignore
-    this.boxes = [...this.yards, ...lines.flatMap(({ towers }) => towers.slice(1).map((at, i) => boxOf([towers[i]!, at])))]; // prettier-ignore
+    const yards = stations.map(({ yard, gravel, frames, buses, banks }) => boxOf([yard, ...gravel, ...frames, ...buses, ...banks].flat())); // prettier-ignore
+    this.sheets = stations.flatMap(({ gravel }) =>
+      gravel.map((places) => {
+        const ring = places.map((at) => ground.meters(at));
+        const box = around(ring, 2);
+        const paint = () => {
+          const sheet = new Sheet(box, GRAIN);
+          sheet.ring(0, ring);
+          return sheet;
+        };
+        return { box, paint };
+      }),
+    );
+    this.boxes = [...yards, ...lines.flatMap(({ towers }) => towers.slice(1).map((at, i) => boxOf([towers[i]!, at])))]; // prettier-ignore
   }
 
   /** The gravel under it, among what else lies on the ground. */
   lay: Drawing = (...given) => {
-    // The sheets are only made for who comes by.
-    const there = this.yards.length && viewed(GRAVEL, this.ground, given[3]);
-    if (!there || !this.yards.some((yard) => meet(yard, there))) return;
-    this.sheets ??= this.stations.flatMap(({ gravel }) =>
-      gravel.map((places) => {
-        const ring = places.map((at) => this.ground.meters(at));
-        const sheet = new Sheet(around(ring, 2), GRAIN);
-        sheet.ring(0, ring);
-        return { sheet };
-      }),
-    );
-    drawSheets(GRAVEL, this.ground, this.sheets, ...given);
+    if (this.sheets.length) drawSheets(GRAVEL, this.ground, this.sheets, ...given);
   };
 
   draw: Drawing = (gl, programs, targets, frame) => {

@@ -116,8 +116,6 @@ export type WildScene = {
   crowd: number;
   /** Whether the map shows a year before its own, which has an everyday life of its own (scenes/). */
   past?: boolean;
-  /** That year, unless it is today's. */
-  era?: number | undefined;
   /** Whether a story keeps today's city off the map (playbill.ts), and with it all of them. */
   quiet?: boolean;
 };

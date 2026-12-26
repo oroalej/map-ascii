@@ -70,7 +70,7 @@ const MOODS = {
 
 export class RoadWork implements Troop {
   readonly today = true;
-  private laid: { era: number | undefined; of: Laid } | undefined;
+  private readonly laid: Laid;
   private readonly strollers = new Strollers();
   /** West, south, east and north of all of them, with who is just out of view. */
   private readonly around: LngLatBounds | undefined;
@@ -78,9 +78,10 @@ export class RoadWork implements Troop {
   private readonly waved = new Map<number, number>();
 
   constructor(
-    private readonly roads: readonly ClosedRoad[],
+    roads: readonly ClosedRoad[],
     private readonly ground: Ground,
   ) {
+    this.laid = layRoads(roads, (at) => ground.meters(at));
     const all = roads.flatMap(({ line }) => line);
     const [lngs, lats] = [all.map(([lng]) => lng), all.map(([, lat]) => lat)];
     if (all.length)
@@ -88,16 +89,14 @@ export class RoadWork implements Troop {
   }
 
   update(scene: WildScene): Wild {
-    const { wide, bounds, time, minutes, midnight, storm, rain, era } = scene;
+    const { wide, bounds, time, minutes, midnight, storm, rain } = scene;
     const { ground } = this;
     const poked = this.poked && ground.meters(this.poked);
     this.poked = undefined;
     const { around } = this;
     if (!around || wide > ROADWORK.far) return {};
     if (around[0] > bounds[2] || around[2] < bounds[0] || around[1] > bounds[3] || around[3] < bounds[1]) return {}; // prettier-ignore
-    if (!this.laid || this.laid.era !== era)
-      this.laid = { era, of: layRoads(this.roads, (at) => ground.meters(at), era) };
-    const { ends, stocks, site, walks } = this.laid.of;
+    const { ends, stocks, site, walks } = this.laid;
     const added: VisibleAgent[] = [];
     let serial = 0;
     /** Something or somebody at a place, facing a way, if that is in view. */

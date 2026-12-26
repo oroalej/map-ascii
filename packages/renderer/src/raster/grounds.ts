@@ -42,8 +42,12 @@ type Cleared = { of: 'building' | 'tree' } & (
 /** From where a tree is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
 const CLOSE = { from: 16, past: EXTENT / 16 } as const;
 
+/** At tiles smaller than this they are a character or two, and nothing waits for them. */
+const SEEN = 12;
+
 /** Whether anything in those boxes may reach into a tile, with the crowns of its trees. */
 export function mayHold(boxes: readonly BBox[], tile: TileAddress): boolean {
+  if (tile.z < SEEN) return false;
   return boxes.some(([west, south, east, north]) => {
     const [from, to] = [lngLatToTile(tile, west, north), lngLatToTile(tile, east, south)];
     return Math.max(from.x, from.y) < EXTENT + CLOSE.past && Math.min(to.x, to.y) > -CLOSE.past;

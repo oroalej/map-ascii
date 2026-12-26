@@ -16,6 +16,7 @@ const ROADS: ClosedRoad[] = [
   { id: 'b', name: 'New Road', line: places(300, 700), wide: 14, made: 'concrete', from: 2023, shut: ['end'] },
   { id: 'c', name: 'New Road', line: places(780, 900), wide: 14, made: 'earth', from: 2026, shut: ['start', 'end'] },
 ]; // prettier-ignore
+const by = (year: number) => ROADS.filter(({ from = 0 }) => from <= year);
 const meters = (at: Spot) => GROUND.meters(at);
 const scene = (over: Partial<WildScene> = {}) =>
   ({
@@ -31,11 +32,11 @@ it('has barriers, a crew and somewhere to walk only where there is a road by the
   expect(now.stocks).toHaveLength(1);
   expect(now.walks.map(({ way }) => Math.round(way.length))).toEqual([700]);
   expect(apart(now.site!.end.at, meters(placeAt(900, 0)))).toBeLessThan(1);
-  const then = layRoads(ROADS, meters, 2022);
-  expect(then.ends).toHaveLength(1);
+  const then = layRoads(by(2023), meters);
+  expect(then.ends).toHaveLength(2);
   expect(then.site).toBeUndefined();
-  expect(then.walks.map(({ way }) => Math.round(way.length))).toEqual([300]);
-  expect(layRoads(ROADS, meters, 2020)).toEqual({ ends: [], stocks: [], site: undefined, walks: [] }); // prettier-ignore
+  expect(layRoads(by(2022), meters).walks.map(({ way }) => Math.round(way.length))).toEqual([300]); // prettier-ignore
+  expect(layRoads([], meters)).toEqual({ ends: [], stocks: [], site: undefined, walks: [] });
 });
 
 it('has the roller go up and down without a jump', () => {

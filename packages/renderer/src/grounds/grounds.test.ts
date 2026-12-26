@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import type { WildScene } from '../wildlife/scene';
 import { skyAnchor } from '../life/sky';
 import { clamp } from '../math';
+import { thereBy } from '../atlas/grounds';
 import { Grounds } from './index';
 import { around, insideOf, REACH, Sheet } from './sheet';
 
@@ -62,7 +63,7 @@ it('has a tractor’s driver wave to a click, and nobody once they rest', () => 
   const tractors = (over?: Partial<WildScene>) =>
     all.update(scene(over)).filter(({ vehicle }) => vehicle === 'tractor');
   const [first] = tractors();
-  expect(first).toMatchObject({ kind: 'vehicle', dusty: expect.any(Number) });
+  expect(first).toMatchObject({ kind: 'vehicle', dusty: 0.7 });
   expect(first!.emoji).toBeUndefined();
   all.poke([first!.lng, first!.lat]);
   expect(tractors({ clock: 10.1 })[0]!.emoji).toMatchObject({ mood: 'wave', poke: true });
@@ -73,18 +74,14 @@ it('has a tractor’s driver wave to a click, and nobody once they rest', () => 
   expect(tractors({ clock: 15.1, minutes: 1300 })[0]!.emoji).toBeUndefined();
 });
 
-it('has a road that is being built only since the year it was seen', () => {
-  const all = new Grounds(skyAnchor([122.99, 12.99, 123.01, 13.01]), {
-    ...{ courses: [], ponds: [] },
-    roads: [{ id: 'new', line: [place(0, 0), place(200, 0)], wide: 14, made: 'earth', from: 2024 }],
-  });
+it('has no farm on a road that is being built, which the legend names, and none before its year', () => {
+  const road = { id: 'new', line: [place(0, 0), place(200, 0)], wide: 14, made: 'earth' as const, from: 2024 }; // prettier-ignore
+  const roads = { courses: [], ponds: [], roads: [road] };
+  expect(thereBy(roads).roads).toEqual([road]);
+  expect(thereBy(roads, 2023).roads).toEqual([]);
+  const all = new Grounds(skyAnchor([122.99, 12.99, 123.01, 13.01]), roads);
   const view: [number, number, number, number] = [...place(-50, 50), ...place(250, -50)];
-  const names = () => all.names(view, { lng: 123, lat: 13, zoom: 18 });
-  const { taken } = all;
-  expect(names()).toEqual(['closed-road']);
-  expect(taken.holds(place(100, 5))).toBe(true);
-  expect(all.in(2025).taken).toBe(taken);
-  expect(all.in(2023).taken.holds(place(100, 5))).toBe(false);
-  expect(names()).toEqual([]);
-  expect(all.in(undefined).taken.holds(place(100, 5))).toBe(true);
+  expect(all.names(view, { lng: 123, lat: 13, zoom: 18 })).toEqual(['closed-road']);
+  expect(all.taken.holds(place(100, 5))).toBe(true);
+  expect(all.taken.holds(place(100, 12))).toBe(false);
 });

@@ -22,28 +22,22 @@ export type Laid = {
 /** Two pieces that touch are one road, m. */
 const TOUCH = 1;
 
-/** What there is of them in the year `era`, or today. */
-export function layRoads(
-  roads: readonly ClosedRoad[],
-  meters: (at: Spot) => Spot,
-  era?: number,
-): Laid {
-  const there = roads.filter(({ from = -Infinity }) => era === undefined || from <= era);
-  const lines = new Map(there.map((road) => [road, road.line.map((at) => meters(at))]));
+export function layRoads(roads: readonly ClosedRoad[], meters: (at: Spot) => Spot): Laid {
+  const lines = new Map(roads.map((road) => [road, road.line.map((at) => meters(at))]));
   const endOf = (road: ClosedRoad, which: 'start' | 'end'): End => {
     const spots = lines.get(road)!;
     const [at, next] = which === 'start' ? [spots[0]!, spots[1]!] : [spots.at(-1)!, spots.at(-2)!];
     return { at, into: unit(less(next, at)), wide: road.wide, name: road.name ?? road.id };
   };
-  const ends = there.flatMap((road) => (road.shut ?? []).map((which) => endOf(road, which)));
-  const stocks = there.flatMap((road) => (road.made === 'concrete' && road.shut?.includes('end') ? [endOf(road, 'end')] : [])); // prettier-ignore
+  const ends = roads.flatMap((road) => (road.shut ?? []).map((which) => endOf(road, which)));
+  const stocks = roads.flatMap((road) => (road.made === 'concrete' && road.shut?.includes('end') ? [endOf(road, 'end')] : [])); // prettier-ignore
 
-  // They are at the newest piece of all, and only in the year that it is of or later.
+  // They are at the newest piece, unless that is done already.
   const newest = roads.reduce<ClosedRoad | undefined>((best, road) => ((road.from ?? -Infinity) > (best?.from ?? -Infinity) ? road : best), undefined); // prettier-ignore
-  const site = newest && lines.has(newest) ? { way: new Way([...lines.get(newest)!].reverse()), end: endOf(newest, 'end') } : undefined; // prettier-ignore
+  const site = newest?.made === 'earth' ? { way: new Way([...lines.get(newest)!].reverse()), end: endOf(newest, 'end') } : undefined; // prettier-ignore
 
   const walks: { spots: Spot[]; wide: number; name: string }[] = [];
-  for (const road of there) {
+  for (const road of roads) {
     if (road.made !== 'concrete') continue;
     const spots = lines.get(road)!;
     const before = walks.find((one) => apart(one.spots.at(-1)!, spots[0]!) < TOUCH);
