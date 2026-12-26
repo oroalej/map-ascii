@@ -8,6 +8,7 @@ import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
 import { LifeLine, type LifeGeometry } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import { EXTENT, lngLatToTile, tileToLngLat } from '../raster/tile-space';
+import type { LngLatBounds } from '../life/procession';
 import type { LngLat } from '../wildlife/scene';
 import type { Shore } from '../wildlife/shore';
 
@@ -181,6 +182,11 @@ export function ownOf({ tile }: LifeTile, steps: readonly Step[]): Step[][] {
     else pieces.push((piece = [step]));
   });
   return pieces;
+}
+/** What so many steps span: west, south, east and north. */
+export function spanOf(steps: readonly Step[]): LngLatBounds {
+  const [lngs, lats] = [steps.map(({ at }) => at[0]), steps.map(({ at }) => at[1])];
+  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
 }
 /** The same number for a river's piece whichever tiles have come. */
 export const seedOf = ([lng, lat]: LngLat) => 1 + (Math.abs(Math.round(lng * 1e5) * 31 + Math.round(lat * 1e5)) % 997); // prettier-ignore

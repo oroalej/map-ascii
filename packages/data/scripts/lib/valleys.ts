@@ -77,7 +77,7 @@ class Lowest {
 }
 
 /** Which cell each drains to (-1 at the edge), and the cells in the order that they were reached. */
-function drained({ values, across, down }: Heights) {
+export function drained({ values, across, down }: Heights) {
   const size = across * down;
   const level = Float64Array.from(values);
   const next = new Int32Array(size).fill(-1);

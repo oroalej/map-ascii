@@ -11,13 +11,14 @@ import { copyPicks, drawingUniforms, type Drawing, type DrawingFrame } from '../
 import { setChangedUniforms, type GL } from '../gpu';
 import { fogHueUniforms } from '../life/fog-hues';
 import type { LngLatBounds } from '../life/procession';
+import { clamp } from '../math';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { lightWay } from '../sunlight';
 import { overUniforms } from './dawn-drawing';
 import { lies, smoothTexture } from './drawing';
-import { anyIn, blocksOf, spanOf, type Blocks } from './ground';
+import { anyIn, blocksOf, placeOf, spanOf, type Blocks } from './ground';
 import { hillFragment } from './hills-shader';
 import type { MountainShadow } from './horizon';
 
@@ -25,21 +26,22 @@ export const HILLS = {
   /** The steepest that a texel tells, m to a m. */
   steepest: 1.5,
   /**
-   * How much of the lie of the whole mountainside is left, and how many cells to each side that is
-   * looked at over: with all of it one side of a mountain would be black all morning and bright all
+   * How much of the lie of the whole mountainside is left, and how far to each side that is looked at
+   * over, m: with all of it one side of a mountain would be black all morning and bright all
    * afternoon, and its ridges and ravines lost in that. They stand out so much more for it.
    */
-  broad: 0.3,
-  over: 4,
-  fine: 2.1,
+  broad: 0.35,
+  over: 180,
+  fine: 2.6,
   /**
    * By day a ravine is darker than a ridge wherever the sun stands, as less of the sky lights it: with
-   * the sun overhead that is all there is. How much, how many m higher or lower than the land around
-   * makes all of it, and how many cells to each side that is.
+   * the sun overhead that is all there is. How much, and of the land around and of the very crest or
+   * bed: how much of it is by that, how many m higher or lower make all of it, and how far to each side
+   * that is looked at, m.
    */
-  sky: 0.55,
-  deep: 45,
-  wide: 5,
+  sky: 0.95,
+  around: { part: 0.55, deep: 25, wide: 150 },
+  crest: { part: 0.45, deep: 9, wide: 60 },
   /** Ground no steeper than this anywhere is not worth a pass. */
   least: 0.1,
   /**
@@ -47,13 +49,13 @@ export const HILLS = {
    * any more, and all of the mountain would be black or white.
    */
   low: 0.4,
-  gain: 1.35,
+  gain: 1.2,
   /** What the moon does, of what the sun does. */
   moon: 0.7,
   /** The sun is as gold as its light on the clouds up to so high, degrees. */
   gold: [4, 16],
   /** From where one looks at trees and houses to where one looks at slopes, m to a character. */
-  afar: [5, 16],
+  afar: [2, 7.5],
 } as const;
 
 /** Four bytes a texel, 128 at none: how far the ground rises to the east and to the south, and how far it stands out of the land around; the last is spare. */
@@ -68,26 +70,38 @@ export type HillField = {
 export function hillField(hills: Hills): HillField {
   const { bounds, cols, rows } = hills;
   const [wide, high] = spanOf(hills);
-  // The steps of the heights would show as terraces.
-  const heights = blurred(hillHeights(hills), cols, rows, 1);
-  const rise = (dx: number, dy: number, cell: number) =>
-    heights.map((_, i) => {
-      const [col, row] = [i % cols, Math.floor(i / cols)];
-      const [west, east] = [Math.max(0, col - dx), Math.min(cols - 1, col + dx)],
-        [north, south] = [Math.max(0, row - dy), Math.min(rows - 1, row + dy)];
-      const far = (east - west + south - north) * cell;
-      return (heights[south * cols + east]! - heights[north * cols + west]!) / far;
-    });
+  const heights = hillHeights(hills);
+  const cells = (far: number) => Math.round((far * cols) / wide);
+  const rise = (dx: number, dy: number, cell: number) => {
+    const slope = new Float32Array(heights.length);
+    for (let row = 0, i = 0; row < rows; row++)
+      for (let col = 0; col < cols; col++, i++) {
+        const west = Math.max(0, col - dx),
+          east = Math.min(cols - 1, col + dx),
+          north = Math.max(0, row - dy),
+          south = Math.min(rows - 1, row + dy);
+        slope[i] =
+          (heights[south * cols + east]! - heights[north * cols + west]!) /
+          ((east - west + south - north) * cell);
+      }
+    return slope;
+  };
   const data = new Uint8Array(cols * rows * 4).fill(128);
   [rise(1, 0, wide / cols), rise(0, 1, high / rows)].forEach((slope, channel) => {
-    const broad = blurred(blurred(slope, cols, rows, HILLS.over), cols, rows, HILLS.over);
+    const over = cells(HILLS.over);
+    const broad = blurred(blurred(slope, cols, rows, over), cols, rows, over);
     slope.forEach((own, i) => {
       const seen = HILLS.broad * broad[i]! + HILLS.fine * (own - broad[i]!);
       data[4 * i + channel] = signed(seen / HILLS.steepest);
     });
   });
-  const around = blurred(heights, cols, rows, HILLS.wide);
-  heights.forEach((own, i) => (data[4 * i + 2] = signed((own - around[i]!) / HILLS.deep)));
+  const { around, crest } = HILLS;
+  const [land, side] = [around, crest].map((of) => blurred(heights, cols, rows, cells(of.wide)));
+  for (let i = 0; i < heights.length; i++) {
+    const own = heights[i]!;
+    const [far, near] = [(own - land![i]!) / around.deep, (own - side![i]!) / crest.deep];
+    data[4 * i + 2] = signed(around.part * clamp(far, -1, 1) + crest.part * clamp(near, -1, 1));
+  }
   const least = (127 * HILLS.least) / HILLS.steepest;
   return {
     bounds,
@@ -99,30 +113,37 @@ export function hillField(hills: Hills): HillField {
 }
 
 /** -1 to 1 as a byte. */
-const signed = (value: number) => 128 + Math.round(127 * Math.max(-1, Math.min(1, value)));
+const signed = (value: number) => 128 + Math.round(127 * clamp(value, -1, 1));
 
 /** The mean of `over` cells to every side, by rows and then by columns; at the edge of those there are. */
 function blurred(values: Float32Array, cols: number, rows: number, over: number): Float32Array {
-  const along = (from: Float32Array, count: number, lines: number, step: number, line: number) => {
-    const to = new Float32Array(from.length);
-    for (let l = 0; l < lines; l++) {
-      let sum = 0,
-        held = 0;
-      for (let i = -over; i < count; i++) {
-        if (i + over < count) {
-          sum += from[l * line + (i + over) * step]!;
-          held++;
-        }
-        if (i - over - 1 >= 0) {
-          sum -= from[l * line + (i - over - 1) * step]!;
-          held--;
-        }
-        if (i >= 0) to[l * line + i * step] = sum / held;
-      }
+  const across = new Float32Array(values.length),
+    all = new Float32Array(values.length);
+  for (let start = 0; start < values.length; start += cols) {
+    let sum = 0,
+      held = 0;
+    for (let i = -over; i < cols; i++) {
+      if (i + over < cols) ((sum += values[start + i + over]!), held++);
+      if (i - over > 0) ((sum -= values[start + i - over - 1]!), held--);
+      if (i >= 0) across[start + i] = sum / held;
     }
-    return to;
-  };
-  return along(along(values, cols, rows, 1, cols), rows, cols, cols, 1);
+  }
+  // Row by row here as well, which is some times as fast as down each column.
+  const sums = new Float64Array(cols);
+  let held = 0;
+  for (let row = -over; row < rows; row++) {
+    const [comes, goes] = [(row + over) * cols, (row - over - 1) * cols];
+    if (row + over < rows) {
+      for (let i = 0; i < cols; i++) sums[i]! += across[comes + i]!;
+      held++;
+    }
+    if (goes >= 0) {
+      for (let i = 0; i < cols; i++) sums[i]! -= across[goes + i]!;
+      held--;
+    }
+    if (row >= 0) for (let i = 0; i < cols; i++) all[row * cols + i] = sums[i]! / held;
+  }
+  return all;
 }
 
 /** Whether a view has any slope that shows. */
@@ -166,7 +187,7 @@ function hillTexture(gl: GL, info: ProgramInfo, field: HillField) {
   return texture;
 }
 
-/** `shadow` is the mountain's own (horizon.ts), over the same bounds: no sun falls on a slope that lies in it. */
+/** `shadow` is the mountain's own (horizon.ts), over the relief's bounds: no sun falls on a slope that lies in it. */
 export function drawHills(
   [gl, programs, targets, frame]: Parameters<Drawing>,
   field: HillField,
@@ -177,13 +198,16 @@ export function drawHills(
   if (frame.focused || Math.hypot(...way) + sky < 0.05) return;
   const info = optionalProgram(gl, programs, 'ascii-hills', fullscreenVertex, hillFragment);
   if (!info) return;
+  const [left, top] = placeOf(relief, field.bounds[0], field.bounds[3]),
+    [right, bottom] = placeOf(relief, field.bounds[2], field.bounds[1]);
   copyPicks(gl, frame);
   gl.useProgram(info.program);
   setChangedUniforms(
     info,
     {
       ...drawingUniforms(targets, frame),
-      ...lies(field, frame),
+      ...lies(relief, frame),
+      u_part: [left, top, right - left, bottom - top],
       ...overUniforms(gl, programs, relief, shadow),
       ...fogHueUniforms(frame),
       u_picks: frame.picks,

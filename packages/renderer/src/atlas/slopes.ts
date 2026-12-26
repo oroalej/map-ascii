@@ -1,4 +1,4 @@
-import { SPEECH_ZOOM, type MountainRain, type Relief, type Silt } from '@atlas/shared';
+import { SPEECH_ZOOM, type Hills, type MountainRain, type Relief, type Silt } from '@atlas/shared';
 import { isFocused } from '../focus';
 import { cityTime } from '../life/clock';
 import type { MountainClouds } from '../mountain';
@@ -20,6 +20,8 @@ export class SlopesState {
   heights: Relief | undefined;
   /** From when on its ridges and ravines may be asked for, ms: never again once they are, unless that failed. */
   hillsFrom = 0;
+  /** Those, with the streams in them (river/ravines.ts). */
+  hills: Hills | undefined;
 
   /** The mud that its rain washes into the city's rivers, once those have come (silt/). */
   mud: MuddyWater | undefined;
@@ -169,6 +171,7 @@ export const askForHills = (atlas: AtlasState) => {
     (hills) => {
       if (mountain !== slopes.mountain) return;
       mountain.setHills(hills);
+      slopes.hills = hills;
       atlas.drawDirty = true;
     },
     // Its slopes stay as flat as they were for now.

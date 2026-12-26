@@ -18,6 +18,10 @@ export const BROOK = {
   pools: 24,
   /** How much of a creek is bare stones when it is at its lowest. */
   bare: 0.42,
+  /** Rapids of so much are on the slopes, and not down in the plain. */
+  slopes: 0.3,
+  /** How much wider those get while it pours on the mountain. */
+  swells: 0.9,
 } as const;
 
 export const brookVertex = /* glsl */ `#version 300 es
@@ -30,12 +34,15 @@ uniform vec2 u_box;
 uniform vec2 u_offset;
 uniform vec2 u_slots;
 uniform float u_perMeter;
+uniform float u_pours;                 // 0-1: how hard it rains on the mountain
 out vec4 v_way;                        // how far down it, how far to the right of its line, and its half widths, m
 out vec4 v_flow;                       // the way it goes; how much of it is rapids; which creek
 void main() {
+  // Rain on the mountain has those of its slopes rise.
+  vec2 wide = a_half.xy * (a_half.z < ${float(BROOK.slopes)} ? 1.0 : 1.0 + ${float(BROOK.swells)} * u_pours);
   // Room for its ragged edge, and never less than a character.
-  float off = a_at.w * (1.3 * max(a_half.x, a_half.y) + 1.5 * length(u_box) / u_perMeter);
-  v_way = vec4(a_at.z, off, a_half.xy);
+  float off = a_at.w * (1.3 * max(wide.x, wide.y) + 1.5 * length(u_box) / u_perMeter);
+  v_way = vec4(a_at.z, off, wide);
   v_flow = vec4(a_flow, a_half.zw);
   vec2 at = a_at.xy * u_place.xy + u_place.zw + vec2(-a_flow.y, a_flow.x) * off * u_perMeter;
   gl_Position = vec4((at + u_offset) / u_box / u_slots * 2.0 - 1.0, 0.0, 1.0);
@@ -48,6 +55,9 @@ ${cellHashGlsl}
 ${muddyGlsl}
 uniform float u_time;
 uniform float u_dry;           // 0-1: how low the rivers stand
+uniform bool u_woods;          // only what is on a wood's floor
+uniform float u_through;       // over the woods, 0-1: how far their crowns part; 0 on the ground
+uniform float u_pours;         // 0-1: how hard it rains on the mountain
 uniform float u_unit;          // a step along it, m
 uniform vec4 u_riverTone;
 in vec4 v_way;
@@ -59,12 +69,17 @@ float along(float at, int seed) {
   float f = fract(at);
   return mix(die(cellHash(ivec2(i & 4095, seed)), 0), die(cellHash(ivec2((i + 1) & 4095, seed)), 0), f * f * (3.0 - 2.0 * f));
 }
+// It would be lost in the shade of its trees, and from afar, where it is a thread, in that of its ravine.
+vec3 lit(vec3 ink) { return mix(clear(ink), ink, u_woods ? 0.8 : 0.7 * u_through); }
 void main() {
   vec2 mid = middle(), way = normalize(v_flow.xy), side = vec2(-way.y, way.x);
-  int made = madeAt(mid);
+  int made = madeAt(mid), cls = classAt(mid);
+  bool woods = cls == ${classId('trees')};
   // Its own line is water too, a waterway's; the river or pond that it runs into is an area.
-  if (made == ${Ground.none} || made == ${Ground.street} || classAt(mid) == ${classId('water_area')} || inside(mid) > 0.0) discard;
+  if ((made == ${Ground.none} && !woods) || made == ${Ground.street} || cls == ${classId('water_area')} || inside(mid) > 0.0) discard;
+  if (u_woods && (!woods || v_flow.z < ${float(BROOK.slopes)})) discard;
   float s = v_way.x, off = v_way.y;
+  if (u_through > 0.0 && (v_flow.z < ${float(BROOK.slopes)} || die(cellHash(site() + 7100), 0) > u_through)) discard;
   int seed = int(v_flow.w + 0.5);
   // Where it is not so steep there is more calm water between the rocks.
   float steep = v_flow.z, white = steep * smoothstep(0.62 - 0.6 * steep, 0.8 - 0.5 * steep, along(s / ${float(BROOK.pools)}, seed + 40));
@@ -80,10 +95,17 @@ void main() {
   bool rim = abs(off) > 0.62 * half_;
   vec2 mud = mudHere();
   vec3 water = mix(vec3(0.3, 0.68, 0.95), mud.r > 0.0 ? mudInk(vec2(mud.r, 0.0)) : u_riverTone.rgb, mud.r > 0.0 ? 0.9 : 0.6 * u_riverTone.a);
+  // The water of the slopes is clear and cold.
+  if (mud.r <= 0.0) water = mix(water, vec3(0.34, 0.8, 1.12), (0.4 + 0.5 * u_through) * smoothstep(0.2, 0.6, v_flow.z));
+  // Rain up there makes them brown and wild.
+  float wild = v_flow.z < ${float(BROOK.slopes)} ? 0.0 : u_pours;
+  water = mix(water, mudInk(vec2(0.8, 0.0)), 0.85 * wild);
+  white = max(white, 0.7 * wild);
+  vec3 froth = mix(vec3(1.0, 1.04, 1.06), vec3(0.95, 0.76, 0.53), wild);
   float night = mix(1.0, 0.55 + 0.35 * u_moonlight, u_lamps);
   if (white > 0.12) {
     // Rocks stand in it, more by its edge, dark on the side that the water comes down.
-    if (dice < (rim ? 0.34 : 0.16) * (0.5 + 0.5 * white)) {
+    if (dice < (rim ? 0.34 : 0.16) * (0.5 + 0.5 * white) * (1.0 - u_through)) {
       put(other < 0.35 ? 'o' : other < 0.65 ? 'O' : other < 0.85 ? '0' : '@', clear(mix(vec3(0.34, 0.36, 0.38), vec3(0.66, 0.65, 0.62), die(own, 16))) * night, seen);
       return;
     }
@@ -95,10 +117,10 @@ void main() {
     float bright = die(foam, 0);
     if (bright < 0.3 + 0.55 * white) {
       float kind = die(foam, 8);
-      put(kind < 0.24 ? '*' : kind < 0.42 ? '%' : kind < 0.6 ? '=' : kind < 0.78 ? '~' : kind < 0.9 ? '"' : ':', clear(mix(water, vec3(1.0, 1.04, 1.06), 0.7 + 0.3 * white)) * (1.15 + 0.35 * bright) * night, seen);
+      put(kind < 0.24 ? '*' : kind < 0.42 ? '%' : kind < 0.6 ? '=' : kind < 0.78 ? '~' : kind < 0.9 ? '"' : ':', lit(mix(water, froth, mix(0.7 + 0.3 * white, bright < 0.45 ? 0.9 : 0.3, u_through))) * (1.15 + 0.35 * bright) * night, seen);
       return;
     }
-    put(dice < 0.6 ? '~' : '-', clear(mix(water, vec3(0.75, 0.95, 1.0), 0.25)) * 0.8 * night, seen);
+    put(dice < 0.6 ? '~' : '-', lit(mix(water, vec3(0.75, 0.95, 1.0), 0.25 * (1.0 - wild))) * (u_woods ? 1.0 : 0.8 + 0.2 * u_through) * night, seen);
     return;
   }
   // What the water has left bare, more of it by the edge.

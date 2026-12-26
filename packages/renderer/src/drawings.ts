@@ -98,6 +98,10 @@ const GROUND: readonly Drawing[] = [
   drawLots,
   (gl, programs, targets, frame) => frame.runoff?.near(gl, programs, targets, frame),
   drawBeds,
+  (gl, programs, targets, frame) =>
+    !frame.focused &&
+    !isFar(frame.view.camera) &&
+    frame.streams?.near(gl, programs, targets, frame),
   drawMud,
   drawDrifts,
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
@@ -153,6 +157,7 @@ export const drawGround: Drawing = (gl, programs, targets, shown) => {
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
   frame.hills?.(gl, programs, targets, frame);
+  if (!frame.focused && frame.streams) grounded(frame.streams.far)(gl, programs, targets, frame);
   drawGold(gl, programs, targets, frame);
   drawGlow(gl, programs, targets, frame);
   drawBlackout(gl, programs, targets, frame);

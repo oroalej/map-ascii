@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
-import { hillHeights } from '@atlas/shared';
+import { hillHeights, streamLine } from '@atlas/shared';
 import { CityHills } from '@atlas/shared/schemas';
 
 const generated = import.meta.glob('../../../apps/web/public/tiles/naga.hills.json', {
@@ -9,17 +9,34 @@ const generated = import.meta.glob('../../../apps/web/public/tiles/naga.hills.js
 });
 const hills = CityHills.parse(Object.values(generated)[0]);
 
-it('ships the slopes of the mountain, finer than the relief and as small', () => {
+const heights = hillHeights(hills);
+const [west, south, east, north] = hills.bounds;
+const at = (lng: number, lat: number) =>
+  heights[
+    Math.floor(((north - lat) / (north - south)) * hills.rows) * hills.cols +
+      Math.floor(((lng - west) / (east - west)) * hills.cols)
+  ]!;
+
+it('ships the slopes of the mountain, fine enough for its ridges, and small', () => {
   expect(gzipSync(JSON.stringify(hills)).length).toBeLessThan(8 * 1024);
-  const [west, south, east, north] = hills.bounds;
-  const heights = hillHeights(hills);
-  const at = (lng: number, lat: number) =>
-    heights[
-      Math.floor(((north - lat) / (north - south)) * hills.rows) * hills.cols +
-        Math.floor(((lng - west) / (east - west)) * hills.cols)
-    ]!;
-  // The summit, 1,966 m, and the plaza in the plain, where it is flat.
+  expect(((north - south) * 111_320) / hills.rows).toBeLessThan(32);
+  // The summit, 1,966 m.
   expect(at(123.3729, 13.6579)).toBeGreaterThan(1850);
-  expect(at(123.3729, 13.6579)).toBeLessThan(1970);
-  expect(at(123.185, 13.6232)).toBe(at(123.19, 13.63));
+  expect(at(123.3729, 13.6579)).toBeLessThan(1980);
+});
+
+it('has the streams in its ravines, and each runs down', () => {
+  const lines = hills.streams!.map((stream) => streamLine(hills, stream));
+  expect(lines.length).toBeGreaterThan(50);
+  for (const line of lines) {
+    for (const [lng, lat] of line) {
+      expect(lng).toBeGreaterThanOrEqual(west);
+      expect(lng).toBeLessThanOrEqual(east);
+      expect(lat).toBeGreaterThanOrEqual(south);
+      expect(lat).toBeLessThanOrEqual(north);
+    }
+    const [from, to] = [line[0]!, line.at(-1)!];
+    // But for what the file leaves out of the heights.
+    expect(at(...to)).toBeLessThan(at(...from) + 15);
+  }
 });

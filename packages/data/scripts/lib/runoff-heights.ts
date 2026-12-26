@@ -81,29 +81,37 @@ const NEAR = [-2, -1, 0, 1, 2].flatMap((y) =>
 /** Then a blur, by how many of them. */
 const BLUR = 1.5;
 
+/** The one so many to the side and down, or the last there is that way. */
+const reader =
+  ({ across, down }: Heights) =>
+  (values: Float64Array, x: number, y: number) =>
+    values[Math.max(0, Math.min(down - 1, y)) * across + Math.max(0, Math.min(across - 1, x))]!;
+const each = ({ across, down }: Heights, value: (x: number, y: number) => number) =>
+  Float64Array.from({ length: across * down }, (_, i) => value(i % across, Math.floor(i / across)));
+
 /** The ground as well as it can be told: the steps that a roof makes gone, the lie of the land not. */
 export function smoothed(heights: Heights): Heights {
-  const { across, down } = heights;
-  const at = (values: Float64Array, x: number, y: number) =>
-    values[Math.max(0, Math.min(down - 1, y)) * across + Math.max(0, Math.min(across - 1, x))]!;
-  const each = (value: (x: number, y: number) => number) =>
-    Float64Array.from({ length: across * down }, (_, i) =>
-      value(i % across, Math.floor(i / across)),
-    );
+  const at = reader(heights);
   const near = new Float64Array(NEAR.length);
-  const middle = each((x, y) => {
+  const middle = each(heights, (x, y) => {
     NEAR.forEach(([dx, dy], i) => (near[i] = at(heights.values, x + dx, y + dy)));
     return near.sort()[(NEAR.length - 1) / 2]!;
   });
-  const reach = Math.ceil(4 * BLUR);
+  return blurred({ ...heights, values: middle }, BLUR);
+}
+
+/** Only the blur: where nobody has built, and a gully is not much wider than a tree. */
+export function blurred(heights: Heights, by: number): Heights {
+  const at = reader(heights);
+  const reach = Math.ceil(4 * by);
   const weights = Array.from({ length: 2 * reach + 1 }, (_, i) =>
-    Math.exp(-((i - reach) ** 2) / (2 * BLUR ** 2)),
+    Math.exp(-((i - reach) ** 2) / (2 * by ** 2)),
   );
   const total = weights.reduce((sum, w) => sum + w, 0);
   const sum = (value: (offset: number) => number) =>
     weights.reduce((all, w, i) => all + w * value(i - reach), 0) / total;
-  const rows = each((x, y) => sum((d) => at(middle, x + d, y)));
-  return { ...heights, values: each((x, y) => sum((d) => at(rows, x, y + d))) };
+  const rows = each(heights, (x, y) => sum((d) => at(heights.values, x + d, y)));
+  return { ...heights, values: each(heights, (x, y) => sum((d) => at(rows, x, y + d))) };
 }
 
 /** The height at a place, between the four around it. */

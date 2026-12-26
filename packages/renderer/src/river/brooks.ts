@@ -30,6 +30,10 @@ export const BROOKS = {
   /** Half as wide as it is on the flat, m, and more in rapids. */
   half: [1.4, 2.2],
   foams: 1.7,
+  /** A stream in a ravine is so many times as wide where it is white. */
+  rough: 1.3,
+  /** From how much ground a character covers, m, streams of the slopes are seen through the woods, and from how much all of them. */
+  through: [1.1, 2.6],
 } as const;
 
 /** How far the water of a creek is rapids at a place, 0-1. */
@@ -51,12 +55,13 @@ const POINT = [4, 4, 2] as const;
 export function brookPoints({ tile, creeks }: LaidCreeks) {
   const list: number[] = [];
   const strips: [first: number, points: number][] = [];
-  for (const { steps, start, seed } of creeks) {
+  for (const { steps, start, seed, half: own } of creeks) {
     strips.push([list.length / 10, steps.length * 2]);
     for (const { at, along, east, south, share, left, right } of steps) {
       const { x, y } = lngLatToTile(tile.tile, ...at);
       // The banks of its flood, on another scale (creeks.ts `CREEKS.half`): they go in and out alike.
       const half = (bank: number) => {
+        if (own) return own * (1 + (BROOKS.rough - 1) * share);
         const [least, most] = BROOKS.half;
         return least + (most - least) * ramp(bank, 3, 5.4) + BROOKS.foams * share;
       };
@@ -73,14 +78,22 @@ export class Brooks {
   /** By the program set, and so by the context; and there by the creeks that they were laid for. */
   private readonly held = new WeakMap<Programs, Map<LaidCreeks, Held>>();
 
-  /** Among the ground's own characters, under the bridges; whether there were any. */
+  /**
+   * Among the ground's own characters, under the bridges; whether there were any. `pours` is how hard it
+   * rains on the mountain, 0-1. Those of its slopes run on through the `woods`: once more on their floor,
+   * for the crowns to hang over, and from afar `over` those, as they part them.
+   */
   draw(
     gl: GL,
     programs: Programs,
     targets: CellTargets,
     frame: DrawingFrame,
     all: readonly LaidCreeks[],
+    { pours = 0, where }: { pours?: number; where?: 'woods' | 'over' } = {},
   ): boolean {
+    const over = where === 'over';
+    const through = over ? ramp(frame.box[0] * frame.metersPerPx, ...BROOKS.through) : 0;
+    if (over && !through) return false;
     let held = this.held.get(programs);
     if (!held) this.held.set(programs, (held = new Map<LaidCreeks, Held>()));
     for (const [creeks, { vao, buffer }] of held)
@@ -102,6 +115,9 @@ export class Brooks {
         u_riverTone: riverTone(weather.year),
         u_slots: slots,
         u_time: frame.time,
+        u_woods: where === 'woods',
+        u_through: through,
+        u_pours: pours,
         u_dry: Math.max(0, -(weather.year?.river ?? 0)),
         // Only ever doubled, or what drifts would slide as the zoom changes.
         u_unit: 2 ** Math.ceil(Math.log2(Math.max(frame.box[0] * frame.metersPerPx, 0.25))),
