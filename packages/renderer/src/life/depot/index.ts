@@ -43,9 +43,10 @@ export const DEPOT = {
   /** With nobody who needs one, one leaves the yard after so long, s, and is back after so long. */
   rounds: [28, 70],
   away: [25, 60],
-  /** How fast they drive, to a line that is down, slowly by a crew, and while one has to wait at the yard or stands beside a crew, m/s. */
+  /** How fast they drive, to a line that is down until so many m before it, slowly by a crew, and while one has to wait at the yard or stands beside a crew, m/s. */
   pace: 4.2,
   hurries: 8,
+  calms: 35,
   slows: 2,
   creeps: 0.05,
   /** So near a crew it slows down, m, and there it stands, s; at a branch, longer, and so far from it at most, m. */
@@ -394,7 +395,8 @@ export class DepotWork {
     if (!life || !mover) return;
     if (trip.hauls) mover.hauls = trip.hauls;
     else delete mover.hauls;
-    run.pace = trip.errand && !trip.done ? DEPOT.hurries : DEPOT.pace;
+    const hurries = trip.errand && !trip.done && (world.service.wayLeft(run) ?? Infinity) > DEPOT.calms; // prettier-ignore
+    run.pace = hurries ? DEPOT.hurries : DEPOT.pace;
     if (trip.back) return this.comesHome(trip, run as DrivingRun);
     if (!call || trip.done) return;
     world.tell(call, run.standing === undefined ? 'comes' : 'there');
