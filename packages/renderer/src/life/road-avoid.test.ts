@@ -327,6 +327,29 @@ describe('terrain-blocked road vehicles', () => {
     expect(queries.laneBends.size).toBe(0);
   });
 
+  it('gets back into its lane on a street that is all corners, once it has had to back off', () => {
+    const shiftAfter = (backedOff: boolean) => {
+      const p = (x: number, y = 0) => ({ x: 1000 + x * pm, y: 2000 + y * pm });
+      const b = new LifeBuilder();
+      b.line([p(0, -60), p(0)], LifeLine.roadMinor, 6, 1, 1);
+      b.line([p(0), p(16)], LifeLine.roadMinor, 6, 2, 1);
+      b.line([p(16), p(16, 60)], LifeLine.roadMinor, 8, 3, 1);
+      const { world, life } = bareRoad(b);
+      const m: Mover = {
+        ...{ kind: 'vehicle', vehicle: 'tricycle', line: 1, from: 2, dir: 1, d: 4 * pm, ...p(4) },
+        ...{ hx: 1, hy: 0, speed: 2 * pm, v: 0, paint: 0, lane: 0.4, pause: 0, rank: 0 },
+        ...{ next: 4, roadShift: 1 },
+      };
+      life.movers.push(m);
+      if (backedOff) life.backedOff.add(m);
+      for (let i = 0; i < 400 && m.line === 1 && 16 * pm - m.d > 5 * pm; i++) world.step(0.05);
+      expect(m.d).toBeGreaterThan(10 * pm);
+      return m.roadShift ?? 0;
+    };
+    expect(shiftAfter(false)).toBeGreaterThan(0.95);
+    expect(shiftAfter(true)).toBeLessThan(0.5);
+  });
+
   it('reuses an unchanged shifted corner and rechecks a changed trial shift', () => {
     const p = (x: number, y = 0) => ({ x: 1000 + x * pm, y: 2000 + y * pm });
     const b = new LifeBuilder();
