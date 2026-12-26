@@ -12,21 +12,25 @@ import type { TileFeatureLike, TileLayerLike } from './geometry';
 import { patiently } from './patient';
 
 export type Layers = Readonly<Record<string, TileLayerLike>>;
-export type Overlay = (tile: TileAddress) => Promise<Layers | undefined>;
+/** An overlay that failed or was too late: the tile goes without it for now. */
+export const MISSED = 'missed' as const;
+export type Overlay = (tile: TileAddress) => Promise<Layers | typeof MISSED | undefined>;
 
-/** Nothing is asked for outside of `cover`, nor any archive before a tile inside it. */
+/** Nothing is asked for outside of `cover` or from further out than it begins. */
 export function createOverlay(url: string, cover: OverlayCover): Overlay {
   let archive: PMTiles | undefined;
-  const look = patiently(async ({ z, x, y }: TileAddress): Promise<Layers | undefined> => {
-    const asked = (archive ??= new PMTiles(archiveSource(url)));
-    const { minZoom } = await asked.getHeader().catch((error: unknown) => {
-      // An archive keeps to its first answer, so the next tile asks a new one.
-      if (archive === asked) archive = undefined;
-      throw error;
-    });
-    const response = z < minZoom ? undefined : await asked.getZxy(z, x, y);
-    return response && new VectorTile(new PbfReader(new Uint8Array(response.data))).layers;
-  });
+  const look = patiently<TileAddress, Layers, typeof MISSED>(
+    async ({ z, x, y }: TileAddress): Promise<Layers | undefined> => {
+      const asked = (archive ??= new PMTiles(archiveSource(url)));
+      const response = await asked.getZxy(z, x, y).catch((error: unknown) => {
+        // An archive keeps to its first answer, so the next tile asks a new one.
+        if (archive === asked) archive = undefined;
+        throw error;
+      });
+      return response && new VectorTile(new PbfReader(new Uint8Array(response.data))).layers;
+    },
+    MISSED,
+  );
   return (tile) => (isCovered(cover, tile) ? look(tile) : Promise.resolve(undefined));
 }
 

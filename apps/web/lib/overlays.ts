@@ -7,7 +7,7 @@ import { join } from 'node:path';
 export type CityOverlay = { name: string; cover: OverlayCover };
 
 /** The ones there are, in the order that they are laid over the map. */
-const OVERLAYS = ['beyond'] as const;
+const OVERLAYS = ['houses', 'beyond'] as const;
 
 /** A city's overlays. Build time only: what each covers goes into the page, so that no view asks for one in vain. */
 export async function cityOverlays(

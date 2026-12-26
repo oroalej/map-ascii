@@ -1,12 +1,11 @@
 import type * as Pmtiles from 'pmtiles';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { TileLayerLike } from './geometry';
-import { createOverlay, overlaid } from './overlay';
+import { createOverlay, MISSED, overlaid } from './overlay';
 import { EXTENT } from './tile-space';
 
-const { opened, getHeader, getZxy } = vi.hoisted(() => ({
+const { opened, getZxy } = vi.hoisted(() => ({
   opened: vi.fn(),
-  getHeader: vi.fn(),
   getZxy: vi.fn(),
 }));
 vi.mock('pmtiles', async (load) => ({
@@ -15,7 +14,6 @@ vi.mock('pmtiles', async (load) => ({
     constructor() {
       opened();
     }
-    getHeader = getHeader;
     getZxy = getZxy;
   },
 }));
@@ -27,11 +25,10 @@ vi.mock('@mapbox/vector-tile', () => ({
 
 beforeEach(() => {
   opened.mockReset();
-  getHeader.mockReset().mockResolvedValue({ minZoom: 12, maxZoom: 16 });
   getZxy.mockReset().mockResolvedValue({ data: new ArrayBuffer(1) });
 });
 
-const cover = { z: 15, x: 10, y: 20, rows: ['#.'] };
+const cover = { z: 15, x: 10, y: 20, rows: ['#.'], from: 13 };
 
 it('opens the archive with the first tile that it has something in', async () => {
   const overlay = createOverlay('/tiles/x.beyond.pmtiles', cover);
@@ -42,10 +39,10 @@ it('opens the archive with the first tile that it has something in', async () =>
   expect(opened).toHaveBeenCalledOnce();
 });
 
-it('leaves a tile as it is where the archive fails, and asks again with the next one', async () => {
+it('says when the archive fails, and asks again with the next tile', async () => {
   const overlay = createOverlay('/tiles/x.beyond.pmtiles', cover);
-  getHeader.mockRejectedValueOnce(new Error('offline'));
-  expect(await overlay({ z: 15, x: 10, y: 20 })).toBeUndefined();
+  getZxy.mockRejectedValueOnce(new Error('offline'));
+  expect(await overlay({ z: 15, x: 10, y: 20 })).toBe(MISSED);
   expect(await overlay({ z: 15, x: 10, y: 20 })).toEqual({ roads: 'some' });
   expect(opened).toHaveBeenCalledTimes(2);
 });

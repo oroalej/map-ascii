@@ -83,7 +83,10 @@ export const step: Step = {
     }
     await mkdir(outDir, { recursive: true });
     await copyFile(done, outputs.tiles);
-    await writeJson(outputs.cover, CityOverlayCover.parse(coverOf(COVER_ZOOM, covered)));
+    await writeJson(
+      outputs.cover,
+      CityOverlayCover.parse(coverOf(COVER_ZOOM, covered, BEYOND_ZOOM)),
+    );
     const across = features.filter(({ properties }) => properties.whole).length;
     console.log(
       `  ${features.length} features past the line, ${across} of them across it; ` +

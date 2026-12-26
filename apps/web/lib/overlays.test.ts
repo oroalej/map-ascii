@@ -11,7 +11,7 @@ beforeAll(async () => {
 afterAll(() => rm(folder, { recursive: true }));
 
 it('finds what a city has past its line, and nothing for a city without', async () => {
-  const cover = { z: 15, x: 27595, y: 15139, rows: ['#'] };
+  const cover = { z: 15, x: 27595, y: 15139, rows: ['#'], from: 15 };
   await writeFile(join(folder, 'made-up.beyond.json'), JSON.stringify(cover));
   expect(await cityOverlays('made-up', folder)).toEqual([{ name: 'beyond', cover }]);
   expect(await cityOverlays('elsewhere', folder)).toBeUndefined();

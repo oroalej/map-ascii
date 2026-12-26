@@ -1569,13 +1569,14 @@ export const CityHills = z.custom<Hills>(isHills, 'invalid hills');
 /** `<city>.quarters.json`: what kind of place each part of the city is (quarters.ts). */
 export const CityQuarters = z.custom<Quarters>(isQuarters, 'invalid quarters');
 
-/** `<city>.beyond.json`: the map tiles that the archive beside it has something in (overlay-cover.ts). */
+/** `<city>.houses.json`, `<city>.beyond.json`: the map tiles that the archive beside it has something in (overlay-cover.ts). */
 export const CityOverlayCover: z.ZodType<OverlayCover> = z
   .strictObject({
     z: z.int().nonnegative(),
     x: z.int().nonnegative(),
     y: z.int().nonnegative(),
     rows: z.array(z.string().regex(/^[.#]+$/)).min(1),
+    from: z.int().nonnegative(),
   })
   .refine(
     ({ rows }) => rows.every((row) => row.length === rows[0]!.length),

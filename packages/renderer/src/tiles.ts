@@ -1,10 +1,10 @@
 /** Tile selection, the tile cache, and the client side of the tile worker. */
 import type {
   BBox,
+  OverlayCover,
   CameraState,
   CityHistory,
   Grounds,
-  OverlayCover,
   Quarters,
 } from '@atlas/shared';
 import { project, TILE_SIZE, type Size } from './camera';
@@ -74,6 +74,8 @@ export type WorkerResponse =
       newFeatures: FeatureInfo[];
       /** Time to decode and triangulate the tile (0 when the archive has none). */
       decodeMs?: number;
+      /** What another archive adds to it didn't come: it is worth asking for once more. */
+      partial?: boolean;
     }
   | { type: 'error'; key: string | null; message: string };
 
@@ -240,7 +242,7 @@ export class LruCache<V> {
 export type TileSourceHandlers = {
   header: (header: TileHeader) => void;
   /** `geometry` is null when the archive has no tile there. */
-  tile: (key: string, geometry: TileGeometry | null) => void;
+  tile: (key: string, geometry: TileGeometry | null, partial?: boolean) => void;
   /** `key` is the tile that failed, or null for archive-level errors. */
   error: (message: string, key: string | null) => void;
   residential?: (key: string, sites: ResidentialSites) => void;
@@ -376,7 +378,7 @@ export class TileSource {
           if (info.heritage) this.heritageIndices.push(this.features.length);
           if (info.notable) this.notableIndices.push(this.features.length);
         }
-        if (message.type === 'tile') handlers.tile(message.key, message.geometry);
+        if (message.type === 'tile') handlers.tile(message.key, message.geometry, message.partial);
         else handlers.residential?.(message.key, message.sites);
       } else {
         handlers.error(message.message, message.key);
