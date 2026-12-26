@@ -100,6 +100,7 @@ const FAMILIES = {
   ],
   work: [
     'generator',
+    'trimmer',
     'roller',
     'mixer',
     'beeper',

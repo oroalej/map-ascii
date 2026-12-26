@@ -232,7 +232,6 @@ const SINGLE = [
   'quacks',
   'sweep',
   'bees',
-  'trimmer',
   // A line that is down.
   'snap',
   // A road accident.
@@ -279,6 +278,8 @@ const LOOP_STAND_INS = {
   fireCrackle: 'sizzle',
   fireRoar: 'gale',
   hose: 'stream',
+  // A grass cutter in an empty lot.
+  trimmer: 'motorcycle',
 } as const satisfies Record<string, MadeLoop>;
 const SHOT_STAND_INS = {
   applause: 'cheer',
