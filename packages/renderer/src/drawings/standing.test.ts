@@ -133,6 +133,15 @@ describe('whoever moves, while the map leans', () => {
     expect(drawn).toEqual(flat);
   });
 
+  it('stands somebody up who looks only at where they are', () => {
+    const lost = agent(5, 4, { ahead: at(5, 4), side: undefined });
+    for (const tilt of [0, 30]) {
+      const { all } = draw([lost], tilt);
+      expect(all).toHaveLength(1);
+      expect(all[0]!.col).toBeGreaterThan(0);
+    }
+  });
+
   it('leans outward, the more the farther out, and hardly in the middle', () => {
     const long = (x: number, tilt: number) => Math.max(...draw([vehicle(x, 0)], tilt).all.map(({ cols }) => cols)); // prettier-ignore
     const [near, out, farther] = [0, 9, 17].map((x) => long(x, 30) - long(x, 0));
