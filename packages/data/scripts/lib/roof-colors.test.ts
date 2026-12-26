@@ -33,7 +33,7 @@ const SIZE = 60;
 /** What the satellite would see of these roofs, m from the corner: each pixel the light of its surroundings. */
 function pictureOf(boxes: readonly Box[], [east, south] = [0, 0]): RoofPicture {
   const values = new Uint16Array(SIZE * SIZE * BAND_COUNT);
-  // Every 2 m, as step 14 counts.
+  // Every 2 m, as step 15 counts.
   const seen = (x: number, y: number) =>
     PALETTE[boxes.find((b) => x > b.x && y > b.y && x < b.x + b.wide && y < b.y + b.high)?.color ?? 'ground']; // prettier-ignore
   for (let i = 0; i < SIZE * SIZE; i++) {
