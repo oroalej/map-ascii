@@ -1,0 +1,148 @@
+{
+  "id": "grounds/coca-cola-plant",
+  "title": "Yard of the Coca-Cola plant",
+  "docks": {
+    "paved": [
+      [123.206936, 13.621801],
+      [123.207089, 13.62181],
+      [123.207124, 13.621507],
+      [123.20696, 13.621507],
+      [123.206936, 13.621801]
+    ],
+    "in": {
+      "at": [123.206923, 13.621412],
+      "bearing_deg": 355.5
+    },
+    "out": {
+      "at": [123.206923, 13.621412],
+      "bearing_deg": 175.5
+    },
+    "row": {
+      "from": [123.207006, 13.621532],
+      "to": [123.206978, 13.621745],
+      "bays": 7,
+      "bearing_deg": 262.8
+    },
+    "lane_m": 7.6,
+    "wall_m": 13.8,
+    "craft": "truck",
+    "loads": true,
+    "paint": "red",
+    "forklifts": 2,
+    "hours": [6, 20]
+  },
+  "works": {
+    "things": [
+      {
+        "kind": "vent",
+        "at": [123.20725, 13.622262],
+        "bearing_deg": 172.2,
+        "size_m": [1.6, 1.6],
+        "high_m": 2,
+        "to": [123.207277, 13.622063],
+        "many": 2,
+        "roof_m": 11.5
+      },
+      {
+        "kind": "vent",
+        "at": [123.207328, 13.621765],
+        "bearing_deg": 0,
+        "size_m": [1.6, 1.6],
+        "high_m": 2,
+        "roof_m": 11.5
+      },
+      {
+        "kind": "fan",
+        "at": [123.207111, 13.62228],
+        "bearing_deg": 173.7,
+        "size_m": [1.4, 1.4],
+        "high_m": 0.5,
+        "to": [123.207203, 13.621466],
+        "many": 6,
+        "roof_m": 11.5
+      },
+      {
+        "kind": "fan",
+        "at": [123.206968, 13.62228],
+        "bearing_deg": 174.2,
+        "size_m": [1.4, 1.4],
+        "high_m": 0.5,
+        "to": [123.207009, 13.621882],
+        "many": 3,
+        "roof_m": 11.5
+      },
+      {
+        "kind": "crates",
+        "at": [123.207056, 13.622434],
+        "bearing_deg": 0,
+        "size_m": [8, 3.9],
+        "high_m": 2,
+        "paint": "#d23a34"
+      },
+      {
+        "kind": "crates",
+        "at": [123.207107, 13.622436],
+        "bearing_deg": 0,
+        "size_m": [8, 3.9],
+        "high_m": 2,
+        "paint": "#d23a34"
+      },
+      {
+        "kind": "crates",
+        "at": [123.207157, 13.622438],
+        "bearing_deg": 0,
+        "size_m": [8, 3.9],
+        "high_m": 2,
+        "paint": "#4fa85a"
+      },
+      {
+        "kind": "lamp",
+        "at": [123.206945, 13.621765],
+        "bearing_deg": 90.0,
+        "size_m": [0.3, 0.3],
+        "high_m": 7
+      },
+      {
+        "kind": "lamp",
+        "at": [123.206971, 13.621516],
+        "bearing_deg": 60.0,
+        "size_m": [0.3, 0.3],
+        "high_m": 7
+      },
+      {
+        "kind": "lamp",
+        "at": [123.20719, 13.622393],
+        "bearing_deg": 300.0,
+        "size_m": [0.3, 0.3],
+        "high_m": 7
+      }
+    ],
+    "round": [
+      [123.207023, 13.622485],
+      [123.207193, 13.622489],
+      [123.207192, 13.622386],
+      [123.207023, 13.622382]
+    ],
+    "parked": [],
+    "hours": [6, 20]
+  },
+  "status": "draft",
+  "credit": "Coca-Cola plant: Google Open Buildings 2.5D Temporal, Copernicus Sentinel-2, OpenStreetMap contributors",
+  "sources": [
+    {
+      "title": "Google Open Buildings 2.5D Temporal",
+      "url": "https://sites.research.google/gr/open-buildings/temporal/",
+      "note": "The west wall of the largest hall and the open ground before it, in its picture of 2023; the shed that OSM has there is hardly to be seen."
+    },
+    {
+      "title": "Copernicus Sentinel-2, August to December 2026",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Its white roof, 10 m to a pixel."
+    },
+    {
+      "title": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/",
+      "note": "The plant and its roads. That trucks are loaded here, how many, which way they come, the crates, fans, steam, lamps and hours are illustrative."
+    }
+  ]
+}

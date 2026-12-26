@@ -1,0 +1,69 @@
+{
+  "id": "roofs/panicuason-long-roofs",
+  "title": "Long roofs in Panicuason",
+  "buildings": [
+    {
+      "id": "roof/panicuason-long-1",
+      "color": "white",
+      "halls": [
+        {
+          "ring": [
+            [123.308246, 13.650072],
+            [123.309605, 13.650514],
+            [123.309661, 13.650378],
+            [123.308283, 13.649964],
+            [123.308246, 13.650072]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roof/panicuason-long-2",
+      "color": "tan",
+      "halls": [
+        {
+          "ring": [
+            [123.308403, 13.649891],
+            [123.309587, 13.650261],
+            [123.309623, 13.650143],
+            [123.308449, 13.649792],
+            [123.308403, 13.649891]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roof/panicuason-long-3",
+      "color": "green",
+      "halls": [
+        {
+          "ring": [
+            [123.308476, 13.649701],
+            [123.30966, 13.650062],
+            [123.309688, 13.649953],
+            [123.308513, 13.649593],
+            [123.308476, 13.649701]
+          ]
+        }
+      ]
+    }
+  ],
+  "status": "draft",
+  "sources": [
+    {
+      "title": "Google Open Buildings 2.5D Temporal",
+      "url": "https://sites.research.google/gr/open-buildings/temporal/",
+      "note": "The outlines, and the lines where one roof ends and the next begins, traced by eye in its picture of 2023 and moved 3 m west and 7 m south onto the map. CC BY 4.0."
+    },
+    {
+      "title": "Copernicus Sentinel-2, August to December 2026",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "The colors, 10 m to a pixel."
+    },
+    {
+      "title": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/",
+      "note": "OSM has none of these roofs, and the footprints made by machine have them in pieces. What they are for isn't known."
+    }
+  ]
+}

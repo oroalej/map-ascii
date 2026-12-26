@@ -1,0 +1,123 @@
+{
+  "id": "roofs/carolina-long-roofs",
+  "title": "Long roofs in Carolina",
+  "buildings": [
+    {
+      "id": "roof/carolina-long-1",
+      "color": "blue",
+      "halls": [
+        {
+          "ring": [
+            [123.272812, 13.666858],
+            [123.272988, 13.666858],
+            [123.272921, 13.665583],
+            [123.272764, 13.665592],
+            [123.272812, 13.666858]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roof/carolina-long-2",
+      "color": "white",
+      "halls": [
+        {
+          "ring": [
+            [123.273043, 13.666496],
+            [123.273181, 13.666496],
+            [123.273161, 13.66523],
+            [123.273014, 13.66523],
+            [123.273043, 13.666496]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roof/carolina-long-3",
+      "color": "red",
+      "halls": [
+        {
+          "ring": [
+            [123.273274, 13.666378],
+            [123.27338, 13.666378],
+            [123.273384, 13.666039],
+            [123.273273, 13.666039],
+            [123.273274, 13.666378]
+          ]
+        },
+        {
+          "ring": [
+            [123.273236, 13.666035],
+            [123.273384, 13.666035],
+            [123.273383, 13.665239],
+            [123.273235, 13.665239],
+            [123.273236, 13.666035]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roof/carolina-long-4",
+      "color": "blue",
+      "halls": [
+        {
+          "ring": [
+            [123.273431, 13.666378],
+            [123.27356, 13.666378],
+            [123.27355, 13.665239],
+            [123.27342, 13.665239],
+            [123.273431, 13.666378]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roof/carolina-long-5",
+      "color": "blue",
+      "halls": [
+        {
+          "ring": [
+            [123.273616, 13.666378],
+            [123.273736, 13.666378],
+            [123.273707, 13.66523],
+            [123.273605, 13.66523],
+            [123.273616, 13.666378]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roof/carolina-short",
+      "color": "pale",
+      "halls": [
+        {
+          "ring": [
+            [123.272653, 13.665583],
+            [123.272755, 13.665583],
+            [123.272736, 13.66514],
+            [123.272625, 13.66514],
+            [123.272653, 13.665583]
+          ]
+        }
+      ]
+    }
+  ],
+  "status": "draft",
+  "sources": [
+    {
+      "title": "Google Open Buildings 2.5D Temporal",
+      "url": "https://sites.research.google/gr/open-buildings/temporal/",
+      "note": "The outlines, and the lines where one roof ends and the next begins, traced by eye in its picture of 2023 and moved 3 m west and 5 m south onto the map. CC BY 4.0."
+    },
+    {
+      "title": "Copernicus Sentinel-2, August to December 2026",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "The colors, 10 m to a pixel."
+    },
+    {
+      "title": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/",
+      "note": "OSM has none of these roofs, and the footprints made by machine have them in pieces, one of them not at all. What they are for isn't known."
+    }
+  ]
+}

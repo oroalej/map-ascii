@@ -6,7 +6,7 @@ const landmarks = import.meta.glob('../cities/naga/landmarks/*.json', {
   import: 'default',
 }) as Record<string, Landmark>;
 
-it('curates facts for thirty-four Naga landmarks besides food places, including heritage sites, the museum statue and falls', () => {
+it('curates facts for thirty-five Naga landmarks besides food places, including heritage sites, the museum statue, falls and a plant', () => {
   // Food places carry their own sourced facts (food-content.test.ts).
   const clickable = Object.values(landmarks).filter(
     (landmark) => landmark.facts && landmark.type !== 'food',
@@ -22,6 +22,7 @@ it('curates facts for thirty-four Naga landmarks besides food places, including 
       'ateneo-de-naga-university',
       'badiola-house',
       'bichara-theatre',
+      'coca-cola-naga-plant',
       'csnhs-gabaldon-building',
       'holy-rosary-minor-seminary-building',
       'immaculate-conception-parish',

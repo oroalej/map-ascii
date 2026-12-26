@@ -1,0 +1,172 @@
+{
+  "id": "grounds/panicuason-long-roofs",
+  "title": "Round the long roofs in Panicuason",
+  "works": {
+    "bare": [
+      [123.308209, 13.650091],
+      [123.309615, 13.650559],
+      [123.3098, 13.65055],
+      [123.30979, 13.649899],
+      [123.309697, 13.649908],
+      [123.308504, 13.649548],
+      [123.308375, 13.649774],
+      [123.308209, 13.650091]
+    ],
+    "things": [
+      {
+        "kind": "fan",
+        "at": [123.30832, 13.650036],
+        "bearing_deg": 72.3,
+        "size_m": [1.4, 1.4],
+        "high_m": 0.5,
+        "to": [123.309578, 13.650428],
+        "many": 10,
+        "roof_m": 5.5
+      },
+      {
+        "kind": "fan",
+        "at": [123.308477, 13.649857],
+        "bearing_deg": 72.6,
+        "size_m": [1.4, 1.4],
+        "high_m": 0.5,
+        "to": [123.30955, 13.650185],
+        "many": 8,
+        "roof_m": 5.5
+      },
+      {
+        "kind": "fan",
+        "at": [123.30855, 13.649665],
+        "bearing_deg": 72.6,
+        "size_m": [1.4, 1.4],
+        "high_m": 0.5,
+        "to": [123.309614, 13.649989],
+        "many": 8,
+        "roof_m": 5.5
+      },
+      {
+        "kind": "fan",
+        "at": [123.30824, 13.65005],
+        "bearing_deg": 160.7,
+        "size_m": [1.4, 1.4],
+        "high_m": 0.5,
+        "to": [123.308266, 13.649978],
+        "many": 3,
+        "roof_m": 2
+      },
+      {
+        "kind": "fan",
+        "at": [123.308403, 13.649868],
+        "bearing_deg": 155.4,
+        "size_m": [1.4, 1.4],
+        "high_m": 0.5,
+        "to": [123.308432, 13.649805],
+        "many": 3,
+        "roof_m": 2
+      },
+      {
+        "kind": "fan",
+        "at": [123.308475, 13.64968],
+        "bearing_deg": 160.3,
+        "size_m": [1.4, 1.4],
+        "high_m": 0.5,
+        "to": [123.3085, 13.649609],
+        "many": 3,
+        "roof_m": 2
+      },
+      {
+        "kind": "silo",
+        "at": [123.309568, 13.650303],
+        "bearing_deg": 0,
+        "size_m": [3.2, 3.2],
+        "high_m": 7
+      },
+      {
+        "kind": "silo",
+        "at": [123.309619, 13.650319],
+        "bearing_deg": 0,
+        "size_m": [3.2, 3.2],
+        "high_m": 7
+      },
+      {
+        "kind": "silo",
+        "at": [123.309549, 13.650074],
+        "bearing_deg": 0,
+        "size_m": [3.2, 3.2],
+        "high_m": 7
+      },
+      {
+        "kind": "silo",
+        "at": [123.3096, 13.650089],
+        "bearing_deg": 0,
+        "size_m": [3.2, 3.2],
+        "high_m": 7
+      },
+      {
+        "kind": "lamp",
+        "at": [123.309693, 13.650306],
+        "bearing_deg": 90,
+        "size_m": [0.3, 0.3],
+        "high_m": 6
+      },
+      {
+        "kind": "lamp",
+        "at": [123.309693, 13.650107],
+        "bearing_deg": 90,
+        "size_m": [0.3, 0.3],
+        "high_m": 6
+      },
+      {
+        "kind": "lamp",
+        "at": [123.308356, 13.649928],
+        "bearing_deg": 270,
+        "size_m": [0.3, 0.3],
+        "high_m": 6
+      },
+      {
+        "kind": "lamp",
+        "at": [123.308484, 13.649752],
+        "bearing_deg": 270,
+        "size_m": [0.3, 0.3],
+        "high_m": 6
+      }
+    ],
+    "round": [
+      [123.309716, 13.650369],
+      [123.309772, 13.650369],
+      [123.309771, 13.649935],
+      [123.30972, 13.649935]
+    ],
+    "parked": [
+      {
+        "craft": "truck",
+        "at": [123.309744, 13.650233],
+        "bearing_deg": 172
+      },
+      {
+        "craft": "truck",
+        "at": [123.309744, 13.650062],
+        "bearing_deg": 172
+      }
+    ],
+    "hours": [6, 18]
+  },
+  "status": "draft",
+  "credit": "Long roofs: Google Open Buildings 2.5D Temporal, Copernicus Sentinel-2, OpenStreetMap contributors",
+  "sources": [
+    {
+      "title": "Google Open Buildings 2.5D Temporal",
+      "url": "https://sites.research.google/gr/open-buildings/temporal/",
+      "note": "The long roofs and that nothing is built between them, in its picture of 2023."
+    },
+    {
+      "title": "Copernicus Sentinel-2, August to December 2026",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Their colors, and brown ground round them, 10 m to a pixel."
+    },
+    {
+      "title": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/",
+      "note": "The roads there. What the buildings are for isn't known. Long low roofs side by side suggest farm buildings, which is a guess; the fans, silos, lamps, trucks and the person are illustrative."
+    }
+  ]
+}
