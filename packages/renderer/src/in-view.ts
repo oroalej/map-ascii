@@ -114,6 +114,8 @@ export type Seen =
   | 'pumps'
   | 'golf'
   | 'golfcart'
+  | 'night-tables'
+  | 'grills'
   | Known
   | 'corn'
   | 'sugarcane'

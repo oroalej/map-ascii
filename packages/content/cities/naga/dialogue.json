@@ -30336,6 +30336,74 @@
       "speakers": [0]
     },
     {
+      "id": "night-at-table",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Masiram an sisig digdi!",
+          "en": "The sisig here is good!",
+          "fil": "Masarap ang sisig dito!"
+        }
+      ],
+      "also": [
+        [
+          { "bcl": "Saro pa, tabi!", "en": "One more, please!", "fil": "Isa pa po!" },
+          { "bcl": "Inom na kita!", "en": "Let's drink!", "fil": "Inom na tayo!" },
+          { "bcl": "Siisay an makanta?", "en": "Who's going to sing?", "fil": "Sino ang kakanta?" },
+          {
+            "bcl": "Dai pa kita mapuli!",
+            "en": "We're not going home yet!",
+            "fil": "Hindi pa tayo uuwi!"
+          },
+          { "bcl": "Kakan na kamo!", "en": "Eat, everyone!", "fil": "Kain na kayo!" },
+          {
+            "bcl": "Halat, may maabot pa!",
+            "en": "Wait, someone else is coming!",
+            "fil": "Teka, may darating pa!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original lines composed from words the catalog already had: masiram (good to eat), digdi (here), saro (one), siisay (who), mapuli (to go home), kakan (to eat), halat (wait) and maabot (to arrive). Not quotations; the owner confirmed \"Kakan na kamo!\" on 2026-12-26, and no native speaker has checked the others. Who says them, and when, is illustrative."
+        }
+      ],
+      "conditions": { "works": "at-table" },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "night-grill",
+      "kind": "cheer",
+      "lines": [
+        { "bcl": "Madali na ini, tabi!", "en": "It's nearly ready!", "fil": "Malapit na po ito!" }
+      ],
+      "also": [
+        [
+          { "bcl": "Mainit pa ini!", "en": "It's still hot!", "fil": "Mainit pa ito!" },
+          { "bcl": "Pira an saindo?", "en": "How many for you?", "fil": "Ilan po ang sa inyo?" },
+          { "bcl": "Abaanang aso!", "en": "So much smoke!", "fil": "Sobrang usok!" }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "maaso — Bikol Central, Wiktionary extract (kaikki.org)",
+          "url": "https://kaikki.org/dictionary/Bikol%20Central/meaning/m/ma/maaso.html",
+          "note": "MAASÓ, smoky, from ASO, smoke (read as a search excerpt on 2026-12-26). Original line composed from it, not a quotation; the owner confirmed it on 2026-12-26."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: ini (this), pira (how many), saindo (yours) and tabi (please). Who says the lines, and when, is illustrative."
+        }
+      ],
+      "conditions": { "works": "at-grill" },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
       "id": "crowd-haggles",
       "kind": "cheer",
       "lines": [
