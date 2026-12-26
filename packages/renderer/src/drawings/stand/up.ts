@@ -14,6 +14,7 @@ import { liftOf, raisedOf } from '../../tilt';
 import type { DrawingFrame } from '../frame';
 import { Concealed, type Mover } from '../glide';
 import { leaveOut } from '../movers/broken';
+import { dim, fits, lightOf } from '../movers/crowd';
 import { count, flagsOf, forms, drawn, list, owners, rides } from '../movers/list';
 import { placeRaised, type RaisedSlot, type Sheet, type Slot, STRIDE } from '../movers/sheet';
 import { isBlinker, Role } from '../stamps';
@@ -145,12 +146,11 @@ let whose = new Int32Array(0),
   front = new Int32Array(0);
 /** Birds, and whatever else is up in the air, are over all who stand. */
 const ALOFT = 1 << 9;
-/** Of somebody of whom less than this share is to be seen, nothing is, as in a crowd on a flat map. */
-const SCRAPS = 0.5;
 
 /**
  * Which characters are behind another mover's, as glide.ts `hide` finds it for a map that is seen from
- * straight above: `movers` come front to back, which decides between two that are as high.
+ * straight above: `movers` come front to back, which decides between two that are as high. Of a crowd
+ * whoever the others leave little of is not there at all (movers/crowd.ts), at this `time`, s.
  */
 export function hideStanding(
   movers: readonly Mover[],
@@ -158,6 +158,7 @@ export function hideStanding(
   [w, h]: readonly [number, number],
   [wide, tall]: readonly [number, number],
   starts: number[],
+  time = 0,
 ): Uint8Array {
   const [across, down] = [wide + 2, tall + 2];
   if (whose.length < across * down)
@@ -224,7 +225,12 @@ export function hideStanding(
         }
       seen++;
     });
-    if (whole && seen < all && seen < all * SCRAPS) each(one, (at) => concealed.add(one, at));
+    const column = ones[one]! * STRIDE + 2;
+    // Whoever is under something is on their way out already (movers/shown.ts).
+    if (!whole || !all || list[column]! % 1) return;
+    const light = lightOf(ones[one]!, fits(ones[one]!, 1 - seen / all, false, time), time);
+    if (!light) each(one, (at) => concealed.add(one, at));
+    else list[column] = dim(list[column]!, light);
   });
   told = { movers, ones, box: [w, h], across, down };
   return concealed.bytes;

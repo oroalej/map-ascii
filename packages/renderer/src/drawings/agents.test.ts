@@ -3834,4 +3834,26 @@ describe('who comes and goes', () => {
     const tilt = tiltOf(30, frameOf([]).view);
     check(fading({ tilt, stand, shown: {} }, 9100, 60), 60);
   });
+
+  it('fades whoever others stand in front of there, too', async () => {
+    glide();
+    const stand = await import('./stand');
+    const { tiltOf } = await import('../tilt');
+    const tilt = tiltOf(30, frameOf([]).view);
+    const them = agent(0, 0, { ...person(), inspectionId: 9200 });
+    // Three come up to them, and leave no more than scraps.
+    const others = [-0.3, 0, 0.3].map((x, i) => agent(x, 0.2, { ...person(), inspectionId: 9201 + i })); // prettier-ignore
+    const dimmed = Array.from({ length: 36 }, (_, i) => {
+      draw(frameOf(i > 17 ? [them, ...others] : [them], {}, { time: 700 + i / 60, tilt, stand, shown: {} })); // prettier-ignore
+      return sheetAt.map(([column]) => column! % 1);
+    });
+    expect(
+      dimmed
+        .slice(1, 18)
+        .flat()
+        .every((by) => !by),
+    ).toBe(true);
+    const partly = dimmed.slice(18).flat().filter((by) => by > 0); // prettier-ignore
+    expect(new Set(partly).size).toBeGreaterThan(6);
+  });
 });
