@@ -18,6 +18,7 @@ import { Golfers } from './golfers';
 import { PondLife } from './pond-life';
 import { Banks } from './ponds';
 import { around, insideOf } from './sheet';
+import { Cleared } from './building-ground';
 import { Fills } from './landfill';
 import { Tilling } from './tilled';
 
@@ -32,13 +33,16 @@ export class Grounds extends Troops {
     const courses = laid.courses.map((course) => courseOf(course, ground));
     const tilling = new Tilling(laid.tilled ?? [], ground);
     this.draws = [new Banks(laid.ponds, ground).draw, tilling.draw];
-    const [mowing, fills] = [new Mowing(courses, ground), new Fills(laid.landfills ?? [], ground)];
+    const { landfills = [], sites = [] } = laid;
+    const [mowing, fills, cleared] = [new Mowing(courses, ground), new Fills(landfills, ground), new Cleared(sites, ground)]; // prettier-ignore
     this.lawns = (...given) => {
       mowing.draw(...given);
       fills.draw(...given);
+      cleared.draw(...given);
     };
     const fields = (laid.tilled ?? []).map(({ ring }) => ring),
-      yards = (laid.landfills ?? []).map(({ yard }) => yard);
+      yards = landfills.map(({ yard }) => yard),
+      built = sites.map(({ ring }) => ring);
     this.troops = [
       new Golfers(courses, ground),
       new PondLife(
@@ -47,9 +51,11 @@ export class Grounds extends Troops {
       ),
       tilling,
     ];
-    const rings = [...fields, ...yards].map((ring) => ring.map((at) => ground.meters(at)));
+    const rings = [...fields, ...yards, ...built].map((ring) =>
+      ring.map((at) => ground.meters(at)),
+    );
     const boxes = rings.map((ring) => around(ring));
-    this.named = [...fields.map(() => 'large-fields' as const), ...yards.map(() => 'landfill' as const)]; // prettier-ignore
+    this.named = [...fields.map(() => 'large-fields' as const), ...yards.map(() => 'landfill' as const), ...built.map(() => 'building-ground' as const)]; // prettier-ignore
     this.taken = {
       boxes,
       holds: (at) => {
@@ -59,11 +65,11 @@ export class Grounds extends Troops {
     };
   }
 
-  /** Where there are no farms: the large fields, and the bare ground of a landfill. */
+  /** Where there are no farms: the large fields, and the bare ground of a landfill or where somebody builds. */
   readonly taken: Taken;
 
   /** What the ring of each of `taken` is called in the legend. */
-  private readonly named: readonly ('large-fields' | 'landfill')[];
+  private readonly named: readonly ('large-fields' | 'landfill' | 'building-ground')[];
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */
   names([west, south, east, north]: LngLatBounds, camera: CameraState) {
     if (!this.named.length || isFar(camera)) return [];

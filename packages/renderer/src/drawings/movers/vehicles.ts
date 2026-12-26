@@ -10,6 +10,7 @@ import { hasTurnSignals } from '../../life/turn-signals';
 import { lookOf } from '../../life/vehicle-plans';
 import { type CraftType, Paint, PAINT_COUNT, VEHICLES } from '../../life/vehicles';
 import { Flag } from '../../shaders/drawings/agents';
+import { EARTH } from '../boom';
 import {
   aboardMarks,
   hullStamp,
@@ -79,6 +80,7 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   towtruck: Paint.orange,
   tractor: Paint.white,
   bulldozer: Paint.graphite,
+  excavator: Paint.graphite,
   // Its hooves, nose and tail.
   carabao: Paint.graphite,
 };
@@ -127,6 +129,10 @@ function rescueBoat(pen: Pen, agent: VisibleAgent, look: RescueLook, x: number, 
   pen.open = pen.tying = false;
   pen.tied = undefined;
 }
+
+/** Which of its drawings a dump truck has: with nothing in its bed, some, all it can take, or that up. */
+const bedOf = ({ earth = 0 }: VisibleAgent) =>
+  earth === 'tips' ? 3 : earth > 0.7 ? 2 : earth > 0.1 ? 1 : 0;
 
 export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number, y: number) {
   const { paintOf, size, tall, time, wide } = pen;
@@ -247,11 +253,13 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
         ? +!!agent.parked
         : name === 'tractor'
           ? (agent.pulls ?? 0)
-          : agent.loading
-            ? 3
-            : id === undefined
-              ? 0
-              : lookOf(id) % (fine?.length ?? 1);
+          : name === 'dumptruck' || name === 'excavator'
+            ? bedOf(agent)
+            : agent.loading
+              ? 3
+              : id === undefined
+                ? 0
+                : lookOf(id) % (fine?.length ?? 1);
   const wake = (agent.wake ?? 0) > 0.25;
   const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
   // It is up on the bed of a tow truck, or a wheel of it is up from a pothole.
@@ -260,12 +268,19 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
   // Its bed is drawn by itself while it is off the frame, and each half of its lamps flashes in turn.
   const [bare, half] = [!!tow?.bed, tows ? beacon?.half : undefined];
   const dent = wreck && Math.floor(ownOf(id, 26) * 16);
+  // The tracks of an excavator stay as they are, and what turns on them is over them.
+  if (name === 'excavator' && agent.arm && !pen.stand) {
+    const under = (way - Math.round((agent.arm.tracks / (2 * Math.PI)) * ways) + 8 * ways) % ways;
+    add(pen, `tracks/${(under / ways) * 64}`, () => craftStamp(name, 1, (under / ways) * 2 * Math.PI, [wide, tall]), x, y, paintOf(paint), accent, 0, wide + tall); // prettier-ignore
+  }
   const load =
-    name === 'garbagetruck' || name === 'roller'
-      ? CREW[agent.loading ? 'bag' : 'hat']
-      : name === 'firetruck'
-        ? FIRE_CREW.reels
-        : LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
+    name === 'dumptruck'
+      ? EARTH
+      : name === 'garbagetruck' || name === 'roller'
+        ? CREW[agent.loading ? 'bag' : 'hat']
+        : name === 'firetruck'
+          ? FIRE_CREW.reels
+          : LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
   pen.base += up || 0;
   pen.form = pen.stand?.craftForm(pen, name, look, lit);
   add(

@@ -1,3 +1,4 @@
+import type { Grounds } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { COURSE, GROUNDS } from '../grounds/testing';
 import { HERE, placeAt } from '../wildlife/frog-testing';
@@ -55,4 +56,13 @@ it('is asked for only by the tiles that it lies in', () => {
   expect(mayHold([box], at(16, placeAt(3000, 0)))).toBe(false);
   expect(mayHold([box], at(16, placeAt(0, -3000)))).toBe(false);
   expect(mayHold([], tile)).toBe(false);
+});
+
+it('has bare ground where somebody builds, from the year it was cleared', () => {
+  const ring = [placeAt(0, -10), placeAt(80, -10), placeAt(80, -90), placeAt(0, -90)];
+  const cleared = { courses: [], ponds: [], sites: [{ id: 'site', ring, from: 2026 }] } as unknown as Grounds; // prettier-ignore
+  const kinds = (era?: number) => all((withGrounds({}, cleared, tile, era) as Record<string, ReturnType<typeof layer>>)[LAYER]).map(({ properties }) => [properties.class, properties.kind]); // prettier-ignore
+  expect(kinds()).toEqual([['paving', GroundKind.cleared]]);
+  expect(kinds(2026)).toHaveLength(1);
+  expect(kinds(2025)).toEqual([]);
 });

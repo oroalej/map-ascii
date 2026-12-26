@@ -173,6 +173,20 @@ it('has a truck on a landfill beep back, drop its load, and call nobody', () => 
   expect(dozer(true)).toEqual([]);
 });
 
+it('has a dump truck beep back and its load slide out, and an excavator dig and clank', () => {
+  const dump = (over: Partial<SoundingAgent>) =>
+    new Set(listen(() => [truck(0, { vehicle: 'dumptruck', ...over })], 60).map(({ name }) => name)); // prettier-ignore
+  expect(dump({ backs: true })).toEqual(new Set(['reverseBeep']));
+  expect(dump({ tips: true })).toEqual(new Set(['scatter']));
+  expect(dump({ parked: true })).toEqual(new Set());
+  const arm = { reach: 6, up: 0, full: false, tracks: 0 };
+  const digger = (digs: boolean, parked?: true) =>
+    new Set(listen(() => [truck(0, { vehicle: 'excavator', arm: { ...arm, digs }, ...(parked && { parked }) })], 60).map(({ name }) => name)); // prettier-ignore
+  expect(digger(true)).toEqual(new Set(['clank', 'shovel']));
+  expect(digger(false)).toEqual(new Set(['clank']));
+  expect(digger(false, true)).toEqual(new Set());
+});
+
 it('rings when it has just stopped, once, unless it has only just rung', () => {
   /** It comes too fast to ring, stops at `s` seconds, and stands. */
   const stops = (s: number) => (t: number) => [truck(t < s ? 8 * (t - s) : 0)];

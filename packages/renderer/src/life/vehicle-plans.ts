@@ -329,6 +329,35 @@ export const FINE_PLANS = {
       'FsRRRRRGGBrBBP..NN',
     ),
   ],
+  // What turns on its tracks, and those; the arm is drawn by itself (drawings/movers/street.ts).
+  excavator: [
+    [
+      '..BBBBBBBBBBBBB...',
+      '.BBFFFrBsGRRRGVB..',
+      '.DBFFFrBsGRRRGVB..',
+      '.DBNNNrBsGRRRGVB..',
+      '.DBNNNrBBBNNNN....',
+      '.DBFFFrBBBNNNN....',
+      '.BBFFFrBBBBBBB....',
+      '..BBBBBBBBBBB.....',
+    ],
+    both(
+      'rDrDrDrDrDrDrDrDrD',
+      'rDrDrDrDrDrDrDrDrD',
+      '......NNNNNN......',
+      '......NNNNNN......',
+    ),
+  ],
+  // Its bed empty, half full and full of earth, and up with that sliding out.
+  dumptruck: ['EEEEEsEEEEEsEEEEEsEE', 'EEEEKKKKKKKKKKKKEEEE', 'KKKKKKKKKKKKKKKKKKKK'].map((bed) =>
+    both('IIWWWWIWWWWIIIIIIIIIIIBWWWBmBBBB', `I${bed}sBRRRRRVVVB`, `I${bed}sBRRRRRVVVB`),
+  ).concat([
+    both(
+      'KKKKNNNNNNNNNNNNN.....BWWWBmBBBB',
+      'KKKKKsNNNNNNNNNNN..N..BRRRRRVVVB',
+      'KKKKKsNNNNNNNNNNNNNNN.BRRRRRVVVB',
+    ),
+  ]),
   'box-cart': [
     // A closed box under a little roof, wheels and a lamp.
     [

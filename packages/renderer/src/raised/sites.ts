@@ -18,6 +18,9 @@ export const FLOORS = {
   roof: 1,
   /** How far the bars stick out of the last columns, m. */
   bars: 1.1,
+  /** How many floors of a tower are still open below the one they work on. */
+  open: 3,
+  plaster: 0xaeb0aa,
   column: 0xb8bcc0,
   rust: 0xc8683c,
   edge: 0xd4d6d2,
@@ -35,13 +38,21 @@ export const plotOf = ({ lng, lat, ahead }: VisibleAgent) => {
   return new Plot(at, [x / far, y / far]);
 };
 
-/** How many floors of a building are done, how many stand on columns, and how far the next one is, 0-1. */
-export function floorsOf({ stage, high = 0, amount = 1 }: NonNullable<VisibleAgent['works']>) {
+/** How many floors of a building are done, how many stand on columns, how many have walls all round, and how far the next one is, 0-1. */
+export function floorsOf({
+  stage,
+  high = 0,
+  amount = 1,
+  flat,
+}: NonNullable<VisibleAgent['works']>) {
   const { high: each, roof } = FLOORS;
   const casting = stage === 'deck' || stage === 'steel' || stage === 'slab';
   const closed = stage === 'rafters' || stage === 'sheets' || stage === 'done';
-  const up = Math.round((closed ? high - roof : high) / each);
-  return { done: casting ? up - 1 : up, up, casting, closed, amount };
+  const up = Math.round((closed && !flat ? high - roof : high) / each);
+  const done = casting ? up - 1 : up;
+  // The lower floors of a tower are closed, not painted yet, while it goes up.
+  const shut = flat && stage !== 'done' ? Math.max(0, done - FLOORS.open) : 0;
+  return { done, up, shut, casting, closed, amount };
 }
 
 export function raiseSite(
@@ -56,12 +67,12 @@ export function raiseSite(
     const gate = lot.works!.gate ?? 0;
     raiseHoarding(list, [fenced.at(-long, -deep), fenced.at(long, -deep), fenced.at(long, deep), fenced.at(-long, deep)], [fenced.at(gate - 2, -deep), fenced.at(gate + 2, -deep)]); // prettier-ignore
   }
-  if (crane) list.line(list.at([crane.lng, crane.lat]), list.at([crane.lng, crane.lat], JIB.up + 2), { ink: 0xffc23a, thick: true }); // prettier-ignore
+  if (crane) list.line(list.at([crane.lng, crane.lat]), list.at([crane.lng, crane.lat], (crane.works!.top ?? JIB.up) + 2), { ink: 0xffc23a, thick: true }); // prettier-ignore
   if (stage === 'clear' || stage === 'pit') return;
   const put = spotsOf(list, plotOf(building));
   const [long, deep] = [length / 2, width / 2];
   const { high: each, bars, column, rust, edge, slab, wood, apart } = FLOORS;
-  const { done, up, casting, closed, amount } = floorsOf(works);
+  const { done, up, shut, casting, closed, amount } = floorsOf(works);
   const [roofInk] = buildingColors(works);
   /** So much of a floor, from its one end. */
   const floor = (high: number, from: number, to: number, front: StandPicture, ink?: number) => {
@@ -80,16 +91,22 @@ export function raiseSite(
     list.line(put(-long, -deep, high), put(-long, deep, high), { ink });
     list.line(put(end, -deep, high), put(end, deep, high), { ink });
   };
+  const ends = [[-long, -deep], [long, -deep], [long, deep], [-long, deep]] as const; // prettier-ignore
+  /** The outer walls of so many floors, with their windows. */
+  const walls = (floors: number, ink: number) => {
+    for (let i = 0; i < 4; i++)
+      for (let one = 0; one < floors; one++)
+        list.sheet(put(...ends[i]!, one * each), put(...ends[(i + 1) % 4]!, one * each), put(...ends[i]!, (one + 1) * each), { front: 'walls', every: 3.2, ink }); // prettier-ignore
+  };
   if (stage === 'done') {
     // It has its walls, and is painted.
-    const ends = [[-long, -deep], [long, -deep], [long, deep], [-long, deep]] as const; // prettier-ignore
-    for (let i = 0; i < 4; i++)
-      for (let one = 0; one < up; one++)
-        list.sheet(put(...ends[i]!, one * each), put(...ends[(i + 1) % 4]!, one * each), put(...ends[i]!, (one + 1) * each), { front: 'walls', every: 3.2, ink: 0xe6dcc4 }); // prettier-ignore
-    floor(up * each + FLOORS.roof, 0, 1, 'tiles', roofInk);
+    walls(up, 0xe6dcc4);
+    if (works.flat) floor(up * each, 0, 1, 'slab', slab);
+    else floor(up * each + FLOORS.roof, 0, 1, 'tiles', roofInk);
     return;
   }
-  for (let one = 0; one <= done; one++) {
+  walls(shut, FLOORS.plaster);
+  for (let one = shut; one <= done; one++) {
     floor(Math.max(0.05, one * each), 0, 1, 'slab', slab);
     if (one) rim(one * each, 1, edge);
   }
@@ -101,7 +118,7 @@ export function raiseSite(
       visit(Math.floor(i / (nv + 1)) * apartU + 0.4 - long, (i % (nv + 1)) * apartV + 0.4 - deep, i); // prettier-ignore
   };
   eachColumn((x, y, i) => {
-    for (let one = 0; one < up; one++)
+    for (let one = shut; one < up; one++)
       list.line(put(x, y, one * each), put(x, y, (one + 1) * each), { ink: column });
     const [from, stands] = [up * each, stage === 'columns' && i < amount * all];
     if (stands) list.line(put(x, y, from), put(x, y, from + each), { ink: column });
@@ -111,7 +128,7 @@ export function raiseSite(
     }
   });
   // The walls on its far side follow two floors behind.
-  for (let one = 0; one < Math.min(up, closed ? up : done - 1); one++) {
+  for (let one = shut; one < Math.min(up, closed ? up : done - 1); one++) {
     const foot = one * each;
     list.sheet(put(-long, deep, foot), put(long, deep, foot), put(-long, deep, foot + (closed ? each : each * 0.6)), { front: 'infill', every: 2 }); // prettier-ignore
   }

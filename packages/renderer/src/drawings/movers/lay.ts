@@ -32,7 +32,7 @@ import { people } from './people';
 import { STRIDE } from './sheet';
 import { steam } from './smoke';
 import { figure, mark } from './stamp';
-import { atWork, boom, limb, tarp, works } from './street';
+import { atWork, boom, digger, limb, tarp, works } from './street';
 import { kite, kiteString, line } from './strings';
 import { bumped, towing } from './towing';
 import { craft, RATES } from './vehicles';
@@ -295,6 +295,11 @@ function lay(pen: Pen, agent: VisibleAgent) {
     if (agent.cones) {
       pen.body = true;
       atWork(pen, agent);
+      pen.flags = terrain;
+      pen.body = false;
+    }
+    if (agent.arm) {
+      digger(pen, agent, agent.arm);
       pen.flags = terrain;
       pen.body = false;
     }

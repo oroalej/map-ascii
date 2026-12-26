@@ -16,6 +16,17 @@ export const BOOM_COLORS = {
   cone: 0xff7a1e,
   lamp: 0xffd27a,
 } as const;
+/** Dry earth, in the bed of a dump truck and in the bucket of an excavator. */
+export const EARTH = 0xc99f6a;
+/** The arm of an excavator: how far before its middle it has its foot and how high its elbow is, m; how wide its bucket is; its colors. */
+export const DIGGER = {
+  foot: 1.2,
+  high: 4.8,
+  bucket: 1.3,
+  arm: 0xffc02e,
+  joint: 0xfff0b8,
+  steel: 0xb9c0c6,
+} as const;
 /** Where the cones stand, m ahead of the truck's middle and to its right: by who stays below, and behind it. */
 export const CONES = [
   [4.9, 1],

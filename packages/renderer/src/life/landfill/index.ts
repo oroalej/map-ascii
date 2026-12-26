@@ -5,7 +5,7 @@
  * is driven from here, and going out it is one of the traffic again. Only in today's city, and only
  * near the view.
  */
-import { bandVisibility, type DialogueChoice, type DialogueWork, type EmojiMood, type Landfill } from '@atlas/shared'; // prettier-ignore
+import { bandVisibility, type DialogueWork, type EmojiMood, type Landfill } from '@atlas/shared'; // prettier-ignore
 import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import type { Pose } from '../../fields/way';
 import type { Spot } from '../../fields/land';
@@ -14,6 +14,7 @@ import { apart } from '../../math';
 import type { CrashWorld } from '../crash';
 import type { LngLatBounds } from '../procession';
 import { drawSeedOf, hashString, sample } from '../random';
+import type { GroundTalk, GroundWork } from '../ground-work';
 import type { TapReply } from '../tap';
 import type { ServiceRun, ServiceStop, ServiceVehicles } from '../service-vehicles';
 import type { LifeEnv, Mover, TileLife, VisibleAgent } from '../simulate';
@@ -79,7 +80,7 @@ export type LandfillWorld = Pick<
 /** The road that ends there: its line, which way along it leads in, and how long it is, m. */
 type Mouth = { life: TileLife; line: number; dir: 1 | -1; length: number };
 
-export class LandfillWork {
+export class LandfillWork implements GroundWork {
   private readonly yard: Yard;
   private readonly seed: number;
   private readonly dozers: { of: 'spreader' | 'digger'; dozer: Spreader | Digger }[] = [];
@@ -333,7 +334,7 @@ export class LandfillWork {
     zoom: number,
     bounds: LngLatBounds | undefined,
     present: (owner: object, agent: VisibleAgent) => VisibleAgent,
-    talk?: { lines: ReadonlyMap<DialogueWork, readonly DialogueChoice[]>; emoji: boolean },
+    talk?: GroundTalk,
   ) {
     for (const [owner, { until }] of this.bubbles) if (this.time > until) this.bubbles.delete(owner); // prettier-ignore
     const says = (owner: object, agent: VisibleAgent) => {

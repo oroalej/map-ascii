@@ -29,12 +29,12 @@ export const DOZES = {
 } as const;
 const HALF = VEHICLES.bulldozer.length / 2;
 /** Before the blade the middle of a heap is so far off, m. */
-const BLADE = HALF + 1.4;
+export const BLADE = HALF + 1.4;
 
 export type Load = { at: Spot; amount: number };
-type Task = Generator<void, void, void>;
+export type Task = Generator<void, void, void>;
 
-abstract class Dozer {
+export abstract class Dozer {
   at: Spot;
   /** Which way it faces, radians from east round through south. */
   facing: number;

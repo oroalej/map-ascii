@@ -1,5 +1,5 @@
 /** Works and accidents in the streets, as the world sees them. */
-import { lngLatToTile } from '../../raster/tile-space';
+import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { outsideView } from '../births';
 import type { CrashWorld } from '../crash';
 import { inTile } from '../geometry';
@@ -152,7 +152,7 @@ export function withWorks(
     return one;
   });
   // `owners` are there from where bubbles are.
-  const talks = owners && env && (works || greeting || crash?.scene || world.landfills?.length);
+  const talks = owners && env && (works || greeting || crash?.scene || world.groundWork?.length);
   if (talks)
     world.worksCues ??= new WorksCues(
       works?.config,
@@ -160,8 +160,8 @@ export function withWorks(
       world.emojiMemory,
       world.emojiObserver,
     );
-  for (const landfill of world.landfills ?? [])
-    landfill.show(
+  for (const ground of world.groundWork ?? [])
+    ground.show(
       agents,
       zoom,
       bounds,
@@ -209,6 +209,7 @@ export function openGround(
   const p = { x: at.x * life.perMeter, y: at.y * life.perMeter };
   if (!terrain || !frame || !inTile(p) || !world.owns(life, p)) return false;
   if (world.works?.fenced(life, at)) return false;
+  if (world.groundWork?.some((ground) => ground.covers?.(tileToLngLat(life.tile, p)))) return false;
   const side = wide * frame.scale;
   const { x, y } = { x: frame.x + at.x * frame.scale, y: frame.y + at.y * frame.scale };
   const body = [{ x, y, hx: 1, hy: 0, length: side, width: side }];

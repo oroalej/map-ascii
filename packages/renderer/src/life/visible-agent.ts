@@ -64,7 +64,14 @@ export type VisibleAgent = {
   builds?: true;
   /** A garbage truck with its hopper open, or a truck that brings sacks. */
   loading?: true;
-  /** A garbage truck on a landfill: whether it empties its load. */
+  /**
+   * An excavator's arm (life/building-ground/shovel.ts): how far from its middle its bucket is and how
+   * high, m, whether that is full, how far it has turned on its tracks, rad, and whether it digs.
+   */
+  arm?: { reach: number; up: number; full: boolean; tracks: number; digs: boolean };
+  /** How full of earth a dump truck is, 0-1, or that its bed is up. */
+  earth?: number | 'tips';
+  /** A garbage truck on a landfill or a dump truck: whether it empties its load. */
   tips?: boolean;
   /** A line truck with somebody in its basket; and on its job, with the light on its roof, whether its cones are out, the front one first. */
   boom?: Boom;

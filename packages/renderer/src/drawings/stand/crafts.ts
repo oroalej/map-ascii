@@ -274,6 +274,27 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       back: ['.bbbbbb.', '.gggggg.', '.bbbbbb.', 'kbbbbbbk', 'TTbbbbTT', 'TT....TT'],
     },
   ],
+  excavator: [
+    {
+      high: '666666699999944',
+      side: [
+        '.......bbbbbb..',
+        '.......pggggp..',
+        'bbbbbbbpggggpb.',
+        'BBBBBBBBBBBBBBb',
+        'TTTTTTTTTTTTTTT',
+        'WkWkWkWkWkWkWkW',
+      ],
+      front: ['bbbb....', 'gggg....', 'bggbbbbb', 'BBBBBBBB', 'TT....TT', 'TT....TT'],
+      back: ['........', 'bbbbbbbb', 'bGGGGGGb', 'BBBBBBBB', 'TT....TT', 'TT....TT'],
+    },
+  ],
+  dumptruck: [
+    truck(3, [NONE, NONE, NONE]),
+    truck(6, [NONE, ...piled('KKK', '..KKKKKKKKKKKKKKKK...', 'TTTTT').slice(1)] as Side),
+    truck(8, piled('..KKKKKKKKKKKKKKKKK..', 'KKKKK', 'TTTTT')),
+    { ...truck(9, piled('bbb', 'bbb', 'bbb')), high: '345566778888999999999899999999' },
+  ],
   golfcart: [
     {
       high: '6699999999999444',

@@ -58,6 +58,8 @@ export const BUILDING = {
   margin: 50,
   /** How many work on the building, and round it. */
   crew: { top: [2, 4], yard: [2, 3] },
+  /** How many times as many are on one longer than so many m, and how far its crane is above it, m. */
+  large: { long: 26, crew: 1.6, over: 12 },
   /** How long someone keeps at it in one place, s, or at most when all are to do something else. */
   keeps: [8, 26],
   /** The same where there is nothing for them to do but take something, or have a look. */
@@ -122,10 +124,11 @@ export type BuildingProgress = {
   high: number;
 };
 
-/** How far a building of so many storeys is, `at` 0-1 of the way through its days. */
-export function buildingAt(at: number, storeys: number): BuildingProgress {
+/** How far a building of so many storeys is, `at` 0-1 of the way through its days; a `flat` roof is its last floor. */
+export function buildingAt(at: number, storeys: number, flat = false): BuildingProgress {
   const { parts, storey, roof, high, steps } = BUILDING;
-  const top = storeys * high.storey + high.roof;
+  const top = storeys * high.storey + (flat ? 0 : high.roof),
+    rising = parts.storeys + (flat ? parts.roof : 0);
   // Every step of the work in its order: how long each takes, and how high it stands meanwhile.
   // Columns that don't stand yet are as low as the floor below them.
   const all: (readonly [BuildingStage, share: number, high: number])[] = [
@@ -135,10 +138,11 @@ export function buildingAt(at: number, storeys: number): BuildingProgress {
   for (let floor = 0; floor < storeys; floor++)
     for (const [stage, share] of Object.entries(storey) as [keyof typeof storey, number][]) {
       const up = stage === 'columns' ? floor : floor + 1;
-      all.push([stage, (share * parts.storeys) / storeys, up * high.storey]);
+      all.push([stage, (share * rising) / storeys, up * high.storey]);
     }
-  for (const [stage, share] of Object.entries(roof) as [keyof typeof roof, number][])
-    all.push([stage, share * parts.roof, top]);
+  if (!flat)
+    for (const [stage, share] of Object.entries(roof) as [keyof typeof roof, number][])
+      all.push([stage, share * parts.roof, top]);
   let left = at;
   for (const [stage, share, high] of all) {
     if (left < share) {
@@ -204,6 +208,27 @@ const OPEN: readonly Place[] = [
   [[BESIDE, 1], [1, 0.3], 'lean'],
 ];
 
+/** Where all that is on a site, which is farther apart on a larger one. */
+function layoutOf({ long, lot = SITES.lot }: BuildingSite) {
+  const down = (SITES.lot[1] - lot[1]) / 2,
+    aside = Math.max(0, (long - SITES.long[1]) / 2);
+  if (!down && !aside) return { place: PLACE, mixer: MIXER, blocks: BLOCKS, yard: YARD, open: OPEN, beside: BESIDE }; // prettier-ignore
+  // What is beside the building stays beside it, and the rest keeps to the front.
+  const moved = ([along, away]: Spot): Spot => [along <= BESIDE ? along - aside : along, away + down]; // prettier-ignore
+  const places = new Map([...YARD, ...OPEN].map((from) => [from, [moved(from[0]), ...from.slice(1)] as unknown as Place])); // prettier-ignore
+  const all = (some: readonly Place[]) => some.map((place) => places.get(place)!);
+  const { hut } = PLACE;
+  const things = (['sand', 'gravel', 'mixer', 'blocks', 'bars'] as const).map(
+    (kind) => [kind, { at: moved(PLACE[kind].at), size: PLACE[kind].size }] as const,
+  );
+  type Things = Record<(typeof things)[number][0], { at: Spot; size: Spot }>;
+  return {
+    place: { ...PLACE, ...(Object.fromEntries(things) as Things), hut: { ...hut, at: moved(hut.at), door: moved(hut.door) } }, // prettier-ignore
+    ...{ mixer: places.get(MIXER)!, blocks: all(BLOCKS), yard: all(YARD), open: all(OPEN) },
+    beside: BESIDE - aside,
+  };
+}
+
 /** A corner on somebody's way; `under` the floors nobody sees them until they are there. */
 type Stop = readonly [along: number, away: number, under?: true];
 type Hand = {
@@ -235,8 +260,11 @@ const toward = (now: number, wanted: number, most: number) =>
   now + Math.min(most, Math.max(-most, wanted - now));
 const apart = ([x, y]: Spot | Stop, [toX, toY]: Spot | Stop) => Math.hypot(toX - x, toY - y);
 
+/** What it goes by of the ground it is on. */
+type SiteGround = Pick<TileLife, 'tile' | 'perMeter' | 'wading'>;
 /** One building, with whoever and whatever is at work there. */
-class Site {
+export class Site<Life extends SiteGround = TileLife> {
+  private readonly lot: readonly [number, number];
   private readonly deep: number;
   /** The middle of the building, away from the street, and its front, m. */
   private readonly middle: number;
@@ -255,14 +283,17 @@ class Site {
   private works = false;
   private stocked: number;
   private truck?: Unloads | undefined;
+  private readonly plan: ReturnType<typeof layoutOf>;
 
   constructor(
-    readonly life: TileLife,
+    readonly life: Life,
     readonly site: BuildingSite,
     public age: number,
   ) {
     this.stocked = age;
-    this.deep = SITES.lot[1] / 2;
+    this.plan = layoutOf(site);
+    this.lot = site.lot ?? SITES.lot;
+    this.deep = this.lot[1] / 2;
     this.middle = this.deep - PLACE.back - site.deep / 2;
     this.front = this.middle - site.deep / 2;
     this.mast = [PLACE.mast[0], this.front - PLACE.mast[1]];
@@ -281,7 +312,7 @@ class Site {
     const { site, life } = this;
     const [dx, dy] = [x - site.x / life.perMeter, y - site.y / life.perMeter];
     return (
-      Math.abs(dx * site.hx + dy * site.hy) < SITES.lot[0] / 2 + room &&
+      Math.abs(dx * site.hx + dy * site.hy) < this.lot[0] / 2 + room &&
       Math.abs(dy * site.hx - dx * site.hy) < this.deep + room
     );
   }
@@ -302,7 +333,7 @@ class Site {
   /** Whether a way in its tile, in the tile's units, comes nearer to the fence than `room`, m. */
   crossed(from: Point, to: Point, room: number) {
     const { x, y, hx, hy } = this.site,
-      [length, width] = SITES.lot.map((m) => m * this.life.perMeter) as [number, number];
+      [length, width] = this.lot.map((m) => m * this.life.perMeter) as [number, number];
     const wide = 2 * room * this.life.perMeter;
     const way = { ...segmentBody(from, to, wide), width: wide };
     return bodiesOverlap({ x, y, hx, hy, length, width }, way, 0);
@@ -316,7 +347,8 @@ class Site {
   }
   /** Where the crane reaches to next: by turns to what is needed, and to the building with it. */
   private lift(stage?: BuildingStage) {
-    const { lifts, mast, truck, site } = this;
+    const { lifts, mast, truck, site } = this,
+      { place } = this.plan;
     const heaps = (['bars', 'blocks', 'sand', 'gravel'] as const).filter(
         (kind) => stage && lies(kind, stage) && (kind === 'bars' || !BARE.includes(stage)),
       ),
@@ -324,7 +356,7 @@ class Site {
     const [x, y] = !stage
       ? [mast[0] + 9, mast[1] + 6]
       : lifts & 1
-        ? (truck?.bed ?? PLACE[kind].at)
+        ? (truck?.bed ?? place[kind].at)
         : [
             (this.own(lifts, 32) - 0.5) * (site.long - 3),
             this.middle + (this.own(lifts, 33) - 0.5) * (site.deep - 3),
@@ -363,12 +395,15 @@ class Site {
     this.holds = 0;
     this.aim = this.lift(stage);
   }
-  /** How high its hook is, m. */
-  private get hook() {
+  /** How high its jib is, which goes up with a building of many floors, and its hook, m. */
+  private top({ high }: BuildingProgress) {
+    return Math.max(JIB.up, high + BUILDING.large.over);
+  }
+  private hook(top: number) {
     const { holds, lowers } = BUILDING.crane;
     const long = this.between(holds, this.lifts, 34);
     const down = Math.min(1, Math.max(0, Math.min(this.holds, long - this.holds) / lowers));
-    return JIB.up * (1 - 0.9 * down * down * (3 - 2 * down));
+    return top * (1 - 0.9 * down * down * (3 - 2 * down));
   }
 
   /** What someone on the building does next, and where: they are where the work has got to. */
@@ -439,27 +474,28 @@ class Site {
         )
       );
     } else {
-      const all = [...YARD.filter(([, , , by]) => !by || lies(by, progress.stage)), ...(BARE.includes(progress.stage) ? OPEN : [])]; // prettier-ignore
+      const { yard, open, blocks, mixer, beside } = this.plan;
+      const all = [...yard.filter(([, , , by]) => !by || lies(by, progress.stage)), ...(BARE.includes(progress.stage) ? open : [])]; // prettier-ignore
       // There are more places than hands, but beside the building there is room for one, and none
       // where a wall of two floors shows (drawings/construction.ts `walls`).
       const wall = progress.high > 4 && this.site.hx + this.site.hy < 0;
       const free = ([at]: Place) =>
-        !(wall && at[0] === BESIDE) &&
+        !(wall && at[0] === beside) &&
         !others.some(
           (other) =>
             other.goal === at ||
-            (at[0] === BESIDE && (other.goal[0] === BESIDE || other.at[0] < BESIDE + 0.5)),
+            (at[0] === beside && (other.goal[0] === beside || other.at[0] < beside + 0.5)),
         );
       let next = hand.been * 3 + i * 2;
       while (!free(all[next % all.length]!)) next++;
       let place = all[next % all.length]!;
       // Sacks go from the truck to the blocks, and from there into the mixer.
-      const [has, puts] = [truck?.at.includes(from), BLOCKS.some(([at]) => at === from)];
+      const [has, puts] = [truck?.at.includes(from), blocks.some(([at]) => at === from)];
       const more = truck && others.filter(({ goal, bag }) => bag || truck.at.includes(goal)).length < many; // prettier-ignore
-      if (has) place = BLOCKS.find(free) ?? BLOCKS[0]!;
+      if (has) place = blocks.find(free) ?? blocks[0]!;
       else if (more) place = truck.at.map((at): Place => [at, [0, -1]]).find(free)!;
-      else if (puts && lies('mixer', progress.stage) && free(MIXER)) place = MIXER;
-      hand.bag = has || (puts && place === MIXER);
+      else if (puts && lies('mixer', progress.stage) && free(mixer)) place = mixer;
+      hand.bag = has || (puts && place === mixer);
       const [at, [x, y], work] = place;
       goal = { at, faces: Math.atan2(y, x), work };
       if (!work) hand.left = this.between(has || more ? takes : BUILDING.looks, ordinal, 41);
@@ -513,8 +549,10 @@ class Site {
   }
   private comeIn(progress: BuildingProgress, works: boolean): Hand[] {
     const { top, yard } = BUILDING.crew,
-      { door } = PLACE.hut;
-    const many = [top, yard].map(([least, most], i) => Math.round(this.between([least, most], i, 51))); // prettier-ignore
+      { door } = this.plan.place.hut,
+      { large } = BUILDING;
+    const times = this.site.long > large.long ? large.crew : 1;
+    const many = [top, yard].map(([least, most], i) => Math.round(this.between([least, most], i, 51) * (i ? 1 : times))); // prettier-ignore
     const hands = Array.from({ length: many[0]! + many[1]! }, (_, i): Hand => ({
       ...{ top: i < many[0]!, at: door, way: [], goal: door, faces: 0, turn: 0, pace: 0 },
       ...{ left: 0, been: 0, walked: 0, bag: false, inside: !works },
@@ -609,12 +647,13 @@ class Site {
     calls(!!truck && !this.truck, ({ top }) => !top, 53);
     calls(works !== this.works, ({ inside }) => !inside, 54);
     // Whoever is only on the way to something turns back at once.
+    const { door } = this.plan.place.hut;
     if (this.works && !works)
       for (const hand of hands) {
         const { way, at, bag } = hand;
         const yard = at[1] < this.front - 0.6 && !way[0]?.[2];
         if (way.length && !bag && (yard || !way.some(([, , under]) => under)))
-          this.go(hand, PLACE.hut.door, progress);
+          this.go(hand, door, progress);
       }
     this.works = works;
     const gone = !truck && this.truck?.at;
@@ -627,7 +666,7 @@ class Site {
       if (works) {
         hand.inside = false;
         this.send(hands, i, progress);
-      } else if (hand.goal !== PLACE.hut.door) this.go(hand, PLACE.hut.door, progress);
+      } else if (hand.goal !== door) this.go(hand, door, progress);
       else {
         hand.inside = true;
         hand.left = this.after(i);
@@ -639,12 +678,13 @@ class Site {
   *agents(progress: BuildingProgress, zoom: number, fenced: boolean): Generator<VisibleAgent> {
     const { site } = this,
       { stage, amount, high } = progress;
-    if (fenced) yield this.thing('lot', [0, 0], SITES.lot, 1, { gate: PLACE.gate });
-    const { hut, sand, gravel, blocks, bars, mixer } = PLACE,
+    if (fenced) yield this.thing('lot', [0, 0], this.lot, 1, { gate: PLACE.gate });
+    const { hut, sand, gravel, blocks, bars, mixer } = this.plan.place,
       near = zoom >= BUILDING.near;
     if (near && lies('bars', stage)) yield this.thing('bars', bars.at, bars.size, 6);
     yield this.thing('building', [0, this.middle], [site.long, site.deep], 2, {
       ...{ stage, amount, high, look: Math.floor(this.own(0, 61) * 60) },
+      ...(site.flat && { flat: true }),
     });
     if (stage === 'done') return;
     if (near) {
@@ -653,7 +693,7 @@ class Site {
         // More comes every few days, and less is left each day until then.
         const left = (tag: number, every: number) =>
           1 - (0.75 * ((this.stocked + Math.floor(this.own(0, tag) * every)) % every)) / every;
-        const heap = ({ at, size }: typeof sand | typeof gravel, left: number) =>
+        const heap = ({ at, size }: { at: Spot; size: Spot }, left: number) =>
           [at, [size[0] * Math.sqrt(left), size[1] * Math.sqrt(left)]] as const;
         if (lies('sand', stage)) {
           yield this.thing('sand', ...heap(sand, left(62, 4)), 4, { amount: left(62, 4) });
@@ -664,14 +704,15 @@ class Site {
       }
     }
     if (craned(stage)) {
-      const { turn, out } = this.crane;
+      const { turn, out } = this.crane,
+        top = this.top(progress);
       const faces: Spot = [Math.cos(turn), Math.sin(turn)];
       yield this.thing(
         'crane',
         this.mast,
         [JIB.back + JIB.out, 1.5],
         9,
-        { amount: out / JIB.out, high: this.hook, ...(this.load && { load: this.load }) },
+        { amount: out / JIB.out, high: this.hook(top), ...(top > JIB.up && { top }), ...(this.load && { load: this.load }) }, // prettier-ignore
         faces,
       );
     }

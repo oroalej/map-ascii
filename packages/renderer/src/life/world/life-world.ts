@@ -11,7 +11,7 @@ import {
   type RuntimeAccidents,
   type RuntimeCrowds,
   type RuntimeRoutes,
-  type Landfill,
+  type WorkedGrounds,
   type RuntimeStreetWorks,
   type RuntimeWaving,
   type ShopSchedule,
@@ -93,6 +93,8 @@ import { hashString } from '../random';
 import { RescueBoat } from '../rescue-boat';
 import { SLABS } from '../concreting';
 import { REPAIRS } from '../road-repair';
+import { BuildingWork } from '../building-ground';
+import type { GroundWork } from '../ground-work';
 import { LandfillWork } from '../landfill';
 import { RoadTalk } from '../road-talk';
 import { RouteCalls } from '../route-calls';
@@ -391,12 +393,15 @@ export class LifeWorld {
     this.crash = config && new Crash(config, crashWorld(this));
     clearWorksCues(this);
   }
-  /** Where the city brings its garbage, once somebody comes near (life/landfill/). */
-  landfills?: readonly LandfillWork[] | undefined;
-  setLandfills(landfills: readonly Landfill[] | undefined) {
-    for (const one of this.landfills ?? []) one.clear();
+  /** What is worked on grounds of their own, once somebody comes near: a landfill, and where somebody builds. */
+  groundWork?: readonly GroundWork[] | undefined;
+  setGroundWork(grounds: WorkedGrounds | undefined) {
+    for (const one of this.groundWork ?? []) one.clear();
     const world = { ...crashWorld(this), service: this.service };
-    this.landfills = landfills?.map((landfill) => new LandfillWork(landfill, world));
+    this.groundWork = grounds && [
+      ...grounds.landfills.map((landfill) => new LandfillWork(landfill, world)),
+      ...grounds.sites.map((site) => new BuildingWork(site, world)),
+    ];
   }
   /** A button in the page: one comes about as soon as there is a street for it in view. */
   crashSoon() {

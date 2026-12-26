@@ -178,8 +178,8 @@ export function createInlineHost(
     setFarmland(farmland) {
       if (!disposed) world.setFarmland(farmland);
     },
-    setLandfills(landfills) {
-      if (!disposed) world.setLandfills(landfills);
+    setGroundWork(grounds) {
+      if (!disposed) world.setGroundWork(grounds);
     },
     setEmergency(data) {
       if (disposed) return;

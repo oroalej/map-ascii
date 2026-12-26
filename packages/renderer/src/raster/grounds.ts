@@ -1,5 +1,5 @@
 /**
- * The golf course and the ponds that no map has (`<city>.grounds.json`, @atlas/shared grounds.ts), as
+ * The golf course, the ponds and the ground cleared to build on that no map has (`<city>.grounds.json`, @atlas/shared grounds.ts), as
  * features of the tiles they lie in: the tile worker adds them beside those of the city's archive, and
  * leaves out the fields that were taken for the course's own grass. How the course is mown, and the
  * banks round the ponds, are drawn over that (grounds/).
@@ -16,6 +16,7 @@ export const GroundKind = {
   golf: 'leisure=golf_course',
   carts: 'golf=cartpath',
   pond: 'water=pond',
+  cleared: 'landuse=construction',
 } as const;
 /** How wide the carts' paths are, m, where the map only has a line. */
 const CARTS = 2.4;
@@ -43,7 +44,11 @@ const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
 });
 
 /** The features of a tile of the year `era`, or of today, and the outlines of the courses there. */
-function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number | undefined) {
+function groundsIn(
+  { courses, ponds, sites = [] }: Grounds,
+  tile: TileAddress,
+  era: number | undefined,
+) {
   const features: TileFeatureLike[] = [];
   const outlines: TilePoint[][] = [];
   const put = (place: readonly [number, number]) => lngLatToTile(tile, ...place);
@@ -71,6 +76,10 @@ function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number |
   for (const [i, { ring, from = -Infinity }] of ponds.entries())
     if (era === undefined || era >= from)
       area(ring, { id: `grounds:pond-${i + 1}`, class: 'water_area', kind: GroundKind.pond });
+  // No tree and no grass of before is left where the ground was cleared (cell.ts: what is `wild` lies under it).
+  for (const { id, ring, from = -Infinity } of sites)
+    if (era === undefined || era >= from)
+      area(ring, { id: `grounds:${id}`, class: 'paving', kind: GroundKind.cleared });
   return { features, outlines };
 }
 

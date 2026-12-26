@@ -18,7 +18,24 @@ export const HAUL = {
 } as const;
 const HALF = VEHICLES.garbagetruck.length / 2;
 
-type Leg = { way: Way; back?: boolean; most: number };
+export type Leg = { way: Way; back?: boolean; most: number };
+/** How a truck, `body` m from its middle to its axles, goes on along its leg: up to `until` m of it, where it is at `ends` m/s. */
+export function roll(
+  on: { at: number; v: number; pose: Pose },
+  { way, back, most }: Leg,
+  dt: number,
+  { ends = 0, until = way.length, body }: { ends?: number; until?: number; body: number },
+): void {
+  const left = until - on.at;
+  const { way: now } = poseOn((far) => way.spot(far), on.at, 1),
+    { way: then } = poseOn((far) => way.spot(far), Math.min(way.length - 1, on.at + 6), 1);
+  const bends = now[0] * then[0] + now[1] * then[1] < 0.95;
+  const target = Math.min(bends ? Math.min(most, HAUL.turns) : most, Math.max(until < way.length ? 0 : 0.12, Math.sqrt(Math.max(0, ends * ends + 2 * HAUL.slows * left)))); // prettier-ignore
+  on.v = target >= on.v ? Math.min(target, on.v + HAUL.picksUp * dt) : Math.max(target, on.v - 2 * HAUL.slows * dt); // prettier-ignore
+  on.at = Math.min(way.length, on.at + on.v * dt);
+  const pose = poseOn((far) => way.spot(far), on.at, body);
+  on.pose = back ? { at: pose.at, way: [-pose.way[0], -pose.way[1]] } : pose;
+}
 type Part = 'in' | 'backs' | 'tips' | 'shuts' | 'waits' | 'out' | 'gone';
 
 export class Truck {
@@ -26,7 +43,7 @@ export class Truck {
   pose: Pose;
   v: number;
   private leg: Leg | undefined;
-  private at = 0;
+  at = 0;
   private since = 0;
   private readonly tips: number;
   private back: Way | undefined;
@@ -95,19 +112,11 @@ export class Truck {
     this.since = 0;
   }
   /** Whether it is at the end of it. */
-  private drive({ way, back, most }: Leg, dt: number): boolean {
-    const left = way.length - this.at;
+  private drive(leg: Leg, dt: number): boolean {
     // It goes on by the road as fast as it comes there.
     const ends = this.part === 'out' ? HAUL.turns : 0;
-    const { way: now } = poseOn((far) => way.spot(far), this.at, 1),
-      { way: then } = poseOn((far) => way.spot(far), Math.min(way.length - 1, this.at + 6), 1);
-    const bends = now[0] * then[0] + now[1] * then[1] < 0.95;
-    const target = Math.min(bends ? Math.min(most, HAUL.turns) : most, Math.max(0.12, Math.sqrt(ends * ends + 2 * HAUL.slows * left))); // prettier-ignore
-    this.v = target >= this.v ? Math.min(target, this.v + HAUL.picksUp * dt) : Math.max(target, this.v - 2 * HAUL.slows * dt); // prettier-ignore
-    this.at = Math.min(way.length, this.at + this.v * dt);
-    const pose = poseOn((far) => way.spot(far), this.at, HALF * 0.55);
-    this.pose = back ? { at: pose.at, way: [-pose.way[0], -pose.way[1]] } : pose;
-    if (way.length - this.at > 0.02) return false;
+    roll(this, leg, dt, { ends, body: HALF * 0.55 });
+    if (leg.way.length - this.at > 0.02) return false;
     if (!ends) this.v = 0;
     return true;
   }

@@ -128,7 +128,7 @@ export class RaisedThings {
         works!.high,
         works!.amount,
         !!lot,
-        !!crane,
+        crane && (crane.works!.top ?? 0),
       ]) // prettier-ignore
       .join();
     if (rising !== this.keys.rising) {
