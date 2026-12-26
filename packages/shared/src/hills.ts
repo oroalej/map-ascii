@@ -41,10 +41,10 @@ const HALVINGS = 4,
 type Lines = [count: number, step: number, lines: number, line: number];
 /** The parts that are left of the grid at each halving, the whole of it first. */
 const partsOf = (cols: number, rows: number) =>
-  Array.from({ length: HALVINGS + 1 }, (_, i) => [
+  Array.from({ length: HALVINGS + 1 }, (_, i): [number, number] => [
     Math.ceil(cols / 2 ** i),
     Math.ceil(rows / 2 ** i),
-  ]) as [number, number][];
+  ]);
 
 /** Halves lines: what lies between the middles of others comes to be how far it is off them, behind all those. */
 function halve(cells: Float32Array, [count, step, lines, line]: Lines, back: boolean) {

@@ -123,8 +123,14 @@ function blurred(values: Float32Array, cols: number, rows: number, over: number)
     let sum = 0,
       held = 0;
     for (let i = -over; i < cols; i++) {
-      if (i + over < cols) ((sum += values[start + i + over]!), held++);
-      if (i - over > 0) ((sum -= values[start + i - over - 1]!), held--);
+      if (i + over < cols) {
+        sum += values[start + i + over]!;
+        held++;
+      }
+      if (i - over > 0) {
+        sum -= values[start + i - over - 1]!;
+        held--;
+      }
       if (i >= 0) across[start + i] = sum / held;
     }
   }
