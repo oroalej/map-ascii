@@ -1016,6 +1016,8 @@ A pack file `grounds/<slug>.json` with a `landfill` or with `tilled` fields (sch
 A pack file `grounds/<slug>.json` with a `site`: ground that was cleared to build on (SPEC §4 "Building grounds").
 
 - `ring` (its outline), optional `osm_id`, and `from`, the first year it is bare.
+- `regrown`, where grass came back: `from` what year, the `bare` patches that are left, and `hollows` of dark, wet ground, each a closed ring.
+- `work`, only where somebody works. Leave it out if pictures show none. It has all that follows.
 - `haul`: the middle of the trucks' track, from where they are loaded to where they tip. The last 30 m at either end have to be straight, with some 16 m free on one side to swing round. `push`: where to the bulldozer spreads it, at least 14 m off. `trucks`: 1 to 4. `digs`: more excavators, each `[where it stands, where it digs]`.
 - `buildings`: each with `at` (its middle), `front_deg` (which way its yard is), `size_m`, `storeys`, `began` (a date) and `days`.
 - `hours` of work. Say in the `sources`' notes what was seen and what is made up.

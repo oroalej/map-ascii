@@ -63,8 +63,7 @@ export type WorksThing = {
   high?: number;
   look?: number;
   flat?: true;
-  /** Of a crane: how high up its hook is, m (`high`), its jib if that is higher than most, and what hangs from it. */
-  top?: number;
+  /** Of a crane: how high up its hook is, m (`high`), and what hangs from it. */
   load?: BuildingThing;
   /** Of a cone or a floodlight: it is lit at night. */
   lamp?: true;

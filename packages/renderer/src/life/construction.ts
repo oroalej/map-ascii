@@ -58,8 +58,8 @@ export const BUILDING = {
   margin: 50,
   /** How many work on the building, and round it. */
   crew: { top: [2, 4], yard: [2, 3] },
-  /** How many times as many are on one longer than so many m, and how far its crane is above it, m. */
-  large: { long: 26, crew: 1.6, over: 12 },
+  /** How many times as many are on one longer than so many m. */
+  large: { long: 26, crew: 1.6 },
   /** How long someone keeps at it in one place, s, or at most when all are to do something else. */
   keeps: [8, 26],
   /** The same where there is nothing for them to do but take something, or have a look. */
@@ -395,15 +395,12 @@ export class Site<Life extends SiteGround = TileLife> {
     this.holds = 0;
     this.aim = this.lift(stage);
   }
-  /** How high its jib is, which goes up with a tower, and its hook, m. */
-  private top({ high }: BuildingProgress) {
-    return this.site.flat ? Math.max(JIB.up, high + BUILDING.large.over) : JIB.up;
-  }
-  private hook(top: number) {
+  /** How high its hook is, m. */
+  private get hook() {
     const { holds, lowers } = BUILDING.crane;
     const long = this.between(holds, this.lifts, 34);
     const down = Math.min(1, Math.max(0, Math.min(this.holds, long - this.holds) / lowers));
-    return top * (1 - 0.9 * down * down * (3 - 2 * down));
+    return JIB.up * (1 - 0.9 * down * down * (3 - 2 * down));
   }
 
   /** What someone on the building does next, and where: they are where the work has got to. */
@@ -704,15 +701,14 @@ export class Site<Life extends SiteGround = TileLife> {
       }
     }
     if (craned(stage)) {
-      const { turn, out } = this.crane,
-        top = this.top(progress);
+      const { turn, out } = this.crane;
       const faces: Spot = [Math.cos(turn), Math.sin(turn)];
       yield this.thing(
         'crane',
         this.mast,
         [JIB.back + JIB.out, 1.5],
         9,
-        { amount: out / JIB.out, high: this.hook(top), ...(top > JIB.up && { top }), ...(this.load && { load: this.load }) }, // prettier-ignore
+        { amount: out / JIB.out, high: this.hook, ...(this.load && { load: this.load }) },
         faces,
       );
     }

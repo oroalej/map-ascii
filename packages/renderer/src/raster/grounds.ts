@@ -4,7 +4,7 @@
  * leaves out the fields that were taken for the course's own grass. How the course is mown, and the
  * banks round the ponds, are drawn over that (grounds/).
  */
-import type { BBox, Grounds, TileAddress } from '@atlas/shared';
+import type { BBox, ClearedGround, Grounds, TileAddress } from '@atlas/shared';
 import { clipRing } from '../history/era';
 import type { TileFeatureLike, TileLayerLike } from './geometry';
 import { EXTENT, insidePolygon, lngLatToTile, ringCentroid, type TilePoint } from './tile-space';
@@ -34,6 +34,10 @@ export function mayHold(boxes: readonly BBox[], tile: TileAddress): boolean {
     return Math.max(from.x, from.y) < EXTENT + TREES.past && Math.min(to.x, to.y) > -TREES.past;
   });
 }
+
+/** Ground that was cleared as it was by then: all bare until grass came back. */
+export const clearedBy = ({ regrown, ...site }: ClearedGround, era = Infinity): ClearedGround =>
+  regrown && era >= regrown.from ? { ...site, regrown } : site;
 
 type Layers = Readonly<Record<string, TileLayerLike>>;
 
@@ -77,9 +81,11 @@ function groundsIn(
     if (era === undefined || era >= from)
       area(ring, { id: `grounds:pond-${i + 1}`, class: 'water_area', kind: GroundKind.pond });
   // No tree and no grass of before is left where the ground was cleared (cell.ts: what is `wild` lies under it).
-  for (const { id, ring, from = -Infinity } of sites)
-    if (era === undefined || era >= from)
-      area(ring, { id: `grounds:${id}`, class: 'paving', kind: GroundKind.cleared });
+  for (const site of sites) {
+    if (era !== undefined && era < (site.from ?? -Infinity)) continue;
+    const { id, ring, regrown } = clearedBy(site, era);
+    area(ring, { id: `grounds:${id}`, class: regrown ? 'grass' : 'paving', kind: GroundKind.cleared }); // prettier-ignore
+  }
   return { features, outlines };
 }
 

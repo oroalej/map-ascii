@@ -4,7 +4,7 @@
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
-import type { BuildingGround, GolfCourse, Grounds, Landfill, LngLat, Oval } from '@atlas/shared';
+import type { ClearedGround, GolfCourse, Grounds, Landfill, LngLat, Oval } from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
 
@@ -177,19 +177,20 @@ const landfillOf = (
 });
 type Cleared = NonNullable<LaidGrounds['site']>;
 const DAY = 86_400_000;
-const siteOf = (
-  id: string,
-  { ring, haul, push, trucks, digs, buildings, hours, from }: Cleared,
-): BuildingGround => ({
+const siteOf = (id: string, { ring, from, regrown, work }: Cleared): ClearedGround => ({
   id: id.replace('grounds/', ''),
   ring: open(ring),
-  ...{ haul, push, trucks, digs, hours },
+  ...(from !== undefined && { from }),
+  ...(regrown && { regrown: { ...regrown, bare: regrown.bare.map(open), hollows: regrown.hollows.map(open) } }), // prettier-ignore
+  ...(work && workOf(work)),
+});
+const workOf = ({ buildings, ...work }: NonNullable<Cleared['work']>) => ({
+  ...work,
   // Along its front, with that on the left.
   buildings: buildings.map(({ at, front_deg, size_m: [long, deep], storeys, began, days }) => ({
     ...{ at, way: wayOf((front_deg + 90) % 360), long, deep, storeys },
     ...{ began: Date.parse(began) / DAY, days },
   })),
-  ...(from !== undefined && { from }),
 });
 
 /** What the map file of a city has, by its pack and what is mapped round it. */

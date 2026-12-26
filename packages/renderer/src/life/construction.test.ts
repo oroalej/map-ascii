@@ -86,25 +86,25 @@ describe('how far a building is', () => {
   });
 
   it('has only floors where its roof is flat, and is done with the last of them', () => {
-    const all = Array.from({ length: 2000 }, (_, i) => buildingAt(i / 1999, 12, true));
+    const all = Array.from({ length: 2000 }, (_, i) => buildingAt(i / 1999, 4, true));
     const stages = new Set(all.map(({ stage }) => stage));
     expect(stages).toEqual(new Set(['clear', 'pit', 'columns', 'deck', 'steel', 'slab', 'done']));
-    expect(all.at(-1)).toMatchObject({ stage: 'done', high: 12 * BUILDING.high.storey });
+    expect(all.at(-1)).toMatchObject({ stage: 'done', high: 4 * BUILDING.high.storey });
     const high = all.map((one) => one.high);
     expect(high).toEqual([...high].sort((a, b) => a - b));
   });
 });
 
-describe('a tower on ground of its own', () => {
+describe('a larger building on ground of its own', () => {
   const long = 34,
     deep = 17,
     lot = [40, 25.5] as const;
   const at = (share: number, open = true) => {
-    const progress = buildingAt(share, 12, true);
+    const progress = buildingAt(share, 4, true);
     const life = { tile: TILE, perMeter: town().perMeter };
     const x = 4000,
       y = 4000;
-    const site = new Site(life, { ...{ id: 'tower', seed: 7, x, y, hx: 1, hy: 0 }, ...{ long, deep, storeys: 12, flat: true, lot } }, 0); // prettier-ignore
+    const site = new Site(life, { ...{ id: 'large', seed: 7, x, y, hx: 1, hy: 0 }, ...{ long, deep, storeys: 4, flat: true, lot } }, 0); // prettier-ignore
     const see = () => [...site.agents(progress, 19, true)];
     const spot = ({ lng, lat }: VisibleAgent) => {
       const p = lngLatToTile(TILE, lng, lat);
@@ -130,19 +130,6 @@ describe('a tower on ground of its own', () => {
     const front = spot(building)[1] - deep / 2;
     for (const kind of ['sand', 'gravel'])
       if (thing(all, kind)) expect(spot(thing(all, kind)!)[1], kind).toBeLessThan(front);
-  });
-  it('has its crane go up with it', () => {
-    const top = (share: number) => {
-      const { see, step } = at(share);
-      step(1);
-      const { high = 0 } = thing(see(), 'building')!.works!;
-      return [high, thing(see(), 'crane')?.works?.top ?? JIB.up] as const;
-    };
-    for (const share of [0.2, 0.5, 0.8]) {
-      const [high, crane] = top(share);
-      expect(crane).toBeGreaterThan(high + 8);
-    }
-    expect(top(0.8)[1]).toBeGreaterThan(top(0.2)[1]);
   });
 });
 
@@ -175,11 +162,6 @@ describe('a construction site', () => {
       works.show(agents, 19, undefined);
       expect(Math.sign(agents.length)).toBe(at);
     }
-  });
-
-  it('keeps its crane as high as it was, however far the building is', () => {
-    for (let age = 25; age < SITES.days; age += 9)
-      expect(thing(siteAt(age).show(), 'crane')?.works?.top, `day ${age}`).toBeUndefined();
   });
 
   it('is there while the shadow of its jib may reach into the view', () => {

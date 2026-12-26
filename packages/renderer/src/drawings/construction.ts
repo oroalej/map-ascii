@@ -14,8 +14,6 @@ const FLOOR = 3.2;
 /** A flat roof of concrete, and the parapet round it. */
 const FLAT = 0xb4b8b4,
   CREAMY = 0xe6dcc4;
-/** From how many floors on no more of its walls show: it is seen from straight above. */
-const SHOWS = 4.5;
 /** Roofs, in the colors the map has for them. */
 const ROOFS = [0xe0683c, 0x4ca4e0, 0x5cb86c, 0xd05a50];
 /**
@@ -43,7 +41,7 @@ export function siteStamp(
   const [endU, endV] = [length / 2, width / 2];
   /** How many characters of its walls show, away from the light: a floor more, a band longer. */
   const band = wide > 1.4 ? 0.6 : Math.max(1, 1 / Math.hypot(wide, tall)),
-    walls = Math.ceil(Math.min(high / FLOOR, SHOWS) * band - 0.5);
+    walls = Math.ceil((high / FLOOR) * band - 0.5);
   const more = walls + 3;
   const cols = Math.round((ax * length + ay * width) / wide) + 2 * more,
     rows = Math.round((ay * length + ax * width) / tall) + 2 * more;

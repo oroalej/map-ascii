@@ -11,7 +11,12 @@ const course = {
 it('takes only grounds that are whole', () => {
   expect(isGrounds({ courses: [], ponds: [] })).toBe(true);
   expect(isGrounds({ courses: [course], ponds: [{ ring }, { ring, from: 2016 }] })).toBe(true);
+  const site = { id: 'site', ring, from: 2023, regrown: { from: 2026, bare: [ring], hollows: [] } };
+  const work = { haul: [place, place], push: place, trucks: 2, digs: [], buildings: [], hours: [7, 17] }; // prettier-ignore
+  expect(isGrounds({ courses: [], ponds: [], sites: [site, { ...site, ...work }] })).toBe(true);
   for (const wrong of [
+    { courses: [], ponds: [], sites: [{ ...site, regrown: { from: 2026, bare: [ring] } }] },
+    { courses: [], ponds: [], sites: [{ ...site, ...work, push: undefined }] },
     undefined,
     { ponds: [] },
     { courses: [{ ...course, holes: [] }], ponds: [] },

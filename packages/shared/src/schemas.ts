@@ -489,10 +489,8 @@ export const TilledGround = z.strictObject({
   worked: z.literal(true).optional(),
   lies: z.enum(TILLED),
 });
-/** Ground cleared to build on, as satellites show it, with what is made up of the work there (grounds.ts). */
-export const BuildingSiteGround = z.strictObject({
-  osm_id: OsmAreaId.optional(),
-  ring: SimpleRing,
+/** The work on ground cleared to build on, most of it made up (grounds.ts). */
+const BuildingWork = z.strictObject({
   haul: z.array(LngLat).min(2),
   push: LngLat,
   trucks: z.int().min(1).max(4),
@@ -507,7 +505,7 @@ export const BuildingSiteGround = z.strictObject({
         /** Which way its yard and its crane are, degrees clockwise from north. */
         front_deg: z.number().min(0).lt(360),
         size_m: z.tuple([z.number().min(22).max(60), z.number().min(12).max(28)]),
-        storeys: z.int().min(1).max(30),
+        storeys: z.int().min(1).max(8),
         began: z.iso.date(),
         days: z.int().min(30).max(2000),
       }),
@@ -515,7 +513,20 @@ export const BuildingSiteGround = z.strictObject({
     .max(8)
     .default([]),
   hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+});
+/** Ground cleared to build on, as satellites show it: where grass came back, or who works there. */
+export const BuildingSiteGround = z.strictObject({
+  osm_id: OsmAreaId.optional(),
+  ring: SimpleRing,
   from: Year.optional(),
+  regrown: z
+    .strictObject({
+      from: Year,
+      bare: z.array(SimpleRing).max(12),
+      hollows: z.array(SimpleRing).max(4).default([]),
+    })
+    .optional(),
+  work: BuildingWork.optional(),
 });
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */

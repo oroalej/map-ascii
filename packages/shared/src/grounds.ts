@@ -78,14 +78,21 @@ export type GroundBuilding = {
   began: number;
   days: number;
 };
-/**
- * Ground that was cleared to build on: bare earth where machines dig, trucks haul what they dig to
- * where it is wanted, and buildings rise floor by floor.
- */
-export type BuildingGround = {
+/** Ground that was cleared to build on, and where nobody may be at work. */
+export type ClearedGround = {
   id: string;
-  /** All of its ground that is bare, not closed. */
+  /** All of its ground that was laid bare, not closed. */
   ring: Place[];
+  /** The year it was cleared. */
+  from?: number;
+  /** Since what year grass is back on it but for these patches, and where the ground is dug out and wet; none closed. */
+  regrown?: { from: number; bare: Place[][]; hollows: Place[][] };
+};
+/**
+ * Such ground with work on it: machines dig, trucks haul what they dig to where it is wanted, and
+ * buildings rise floor by floor.
+ */
+export type BuildingGround = ClearedGround & {
   /** From where trucks are loaded to where they tip, and which way a bulldozer pushes that on. */
   haul: Place[];
   push: Place;
@@ -96,9 +103,8 @@ export type BuildingGround = {
   buildings: GroundBuilding[];
   /** When anybody works there, h. */
   hours: [number, number];
-  /** The year it was cleared. */
-  from?: number;
 };
+export const isWorked = (site: ClearedGround): site is BuildingGround => 'haul' in site;
 /** Those of them that somebody works on in the city's traffic or beside it (the simulation). */
 export type WorkedGrounds = { landfills: Landfill[]; sites: BuildingGround[] };
 /** `landfills`, `tilled` and `sites` are missing from a file older than they are. */
@@ -107,7 +113,7 @@ export type Grounds = {
   ponds: Pond[];
   landfills?: Landfill[];
   tilled?: TilledField[];
-  sites?: BuildingGround[];
+  sites?: ClearedGround[];
 };
 
 /** How wide the banks of earth between the ponds are, m, from the water out. */
@@ -167,12 +173,24 @@ const isBuilding = (value: unknown): value is GroundBuilding => {
   const { at, way, long, deep, storeys, began, days } = value as Partial<GroundBuilding>;
   return numbers(at, 2) && numbers([way, long, deep, storeys, began, days], 6);
 };
-function isBuildingGround(value: unknown): value is BuildingGround {
+const isRegrown = (value: Partial<NonNullable<ClearedGround['regrown']>>) =>
+  Number.isInteger(value.from) &&
+  [value.bare, value.hollows].every(
+    (rings) => Array.isArray(rings) && rings.every((ring) => places(ring, 3)),
+  );
+function isClearedGround(value: unknown): value is ClearedGround {
   if (!value || typeof value !== 'object') return false;
-  const { id, ring, haul, push, trucks, digs, buildings, hours, from } = value as Partial<BuildingGround>; // prettier-ignore
+  const { id, ring, from, regrown } = value as Partial<ClearedGround>;
   return (
     typeof id === 'string' &&
     places(ring, 3) &&
+    (from === undefined || Number.isInteger(from)) &&
+    (regrown === undefined || isRegrown(regrown)) &&
+    (!('haul' in value) || isWork(value as Partial<BuildingGround>))
+  );
+}
+function isWork({ haul, push, trucks, digs, buildings, hours }: Partial<BuildingGround>) {
+  return (
     places(haul, 2) &&
     numbers(push, 2) &&
     Number.isInteger(trucks) &&
@@ -180,8 +198,7 @@ function isBuildingGround(value: unknown): value is BuildingGround {
     digs.every((one) => places(one, 2)) &&
     Array.isArray(buildings) &&
     buildings.every(isBuilding) &&
-    numbers(hours, 2) &&
-    (from === undefined || Number.isInteger(from))
+    numbers(hours, 2)
   );
 }
 
@@ -200,6 +217,6 @@ export const isGrounds = (value: unknown): value is Grounds => {
     Array.isArray(tilled) &&
     tilled.every(isTilled) &&
     Array.isArray(sites) &&
-    sites.every(isBuildingGround)
+    sites.every(isClearedGround)
   );
 };

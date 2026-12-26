@@ -2,7 +2,7 @@
  * The bare earth of ground where somebody builds (`Grounds.sites`), as it is drawn. Who works there, and
  * the buildings that rise there, come from the simulation (life/building-ground/).
  */
-import type { BuildingGround } from '@atlas/shared';
+import { isWorked, type BuildingGround, type ClearedGround } from '@atlas/shared';
 import type { Drawing } from '../../drawings/frame';
 import type { Ground, Spot } from '../../fields/land';
 import { less, plus, unit } from '../../fields/way';
@@ -29,10 +29,10 @@ const EARTHS: Laid = {
 export class Cleared {
   private readonly sheets: readonly Painted[];
   constructor(
-    sites: readonly BuildingGround[],
+    sites: readonly ClearedGround[],
     private readonly ground: Ground,
   ) {
-    this.sheets = sites.map((site) => earthOf(site, ground));
+    this.sheets = sites.map((site) => (isWorked(site) ? workedOf(site, ground) : earthOf(site, ground))); // prettier-ignore
   }
 
   draw: Drawing = (...given) => {
@@ -42,7 +42,26 @@ export class Cleared {
   };
 }
 
-function earthOf({ ring, haul, push, digs, buildings }: BuildingGround, ground: Ground): Painted {
+/** Where nobody works: all of it, or once grass has come back only the patches that are still bare. */
+function earthOf({ ring, regrown }: ClearedGround, ground: Ground): Painted {
+  const spots = (places: ClearedGround['ring']) => places.map((at) => ground.meters(at));
+  const outline = spots(ring),
+    box = around(outline, 2);
+  const paint = () => {
+    const sheet = new Sheet(box, GRAIN),
+      { bare = [], hollows = [] } = regrown ?? {};
+    for (const patch of regrown ? [...bare, ...hollows].map(spots) : [outline]) sheet.ring(0, patch); // prettier-ignore
+    for (const hollow of hollows) sheet.ring(2, spots(hollow));
+    return sheet;
+  };
+  return {
+    box,
+    paint,
+    uniforms: { u_way: unit(less(outline[1]!, outline[0]!)), u_regrown: +!!regrown },
+  };
+}
+
+function workedOf({ ring, haul, push, digs, buildings }: BuildingGround, ground: Ground): Painted {
   const spots = (places: BuildingGround['ring']) => places.map((at) => ground.meters(at));
   const outline = spots(ring),
     track = spots(haul);
@@ -79,5 +98,5 @@ function earthOf({ ring, haul, push, digs, buildings }: BuildingGround, ground: 
     }
     return sheet;
   };
-  return { box, paint, uniforms: { u_way: unit(less(to, track.at(-1)!)) } };
+  return { box, paint, uniforms: { u_way: unit(less(to, track.at(-1)!)), u_regrown: 0 } };
 }

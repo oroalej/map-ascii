@@ -1,6 +1,7 @@
-import type { BBox, Grounds as Laid, WorkedGrounds } from '@atlas/shared';
+import { isWorked, type BBox, type ClearedGround, type Grounds as Laid, type Landfill } from '@atlas/shared'; // prettier-ignore
 import type * as GroundsModule from '../grounds';
 import type { Grounds } from '../grounds';
+import { clearedBy } from '../raster/grounds';
 import type { AtlasState } from './state';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
@@ -56,9 +57,9 @@ export class GroundsState {
   /** Who works at a landfill comes through the city's traffic (life/landfill/), and builders have cranes and trucks (life/building-ground/). */
   private employ({ people, tileCache }: AtlasState) {
     const { landfills, sites } = tileCache.source.grounds ?? {};
-    if (landfills?.length || sites?.length)
+    if (landfills?.length || sites?.some(isWorked))
       people.host.setGroundWork(
-        this.laid && { landfills: this.laid.landfills, sites: this.laid.sites },
+        this.laid && { landfills: this.laid.landfills, sites: this.laid.sites.filter(isWorked) },
       );
   }
 
@@ -66,7 +67,7 @@ export class GroundsState {
     this.era = atlas.timeline.era;
     const laid = thereBy(grounds, this.era);
     const { courses, ponds, tilled = [], landfills, sites } = laid;
-    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && sites.length === this.laid.sites.length; // prettier-ignore
+    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && sites.length === this.laid.sites.length && overgrown(sites) === overgrown(this.laid.sites); // prettier-ignore
     if (same) return;
     this.laid = laid;
     this.all = undefined;
@@ -79,14 +80,20 @@ export class GroundsState {
   }
 }
 
+const overgrown = (sites: readonly ClearedGround[]) =>
+  sites.filter(({ regrown }) => regrown).length;
+
 /** What there was of them by then; undefined is today. */
-export function thereBy(grounds: Laid, era = Infinity): Laid & WorkedGrounds {
+export function thereBy(
+  grounds: Laid,
+  era = Infinity,
+): Laid & { landfills: Landfill[]; sites: ClearedGround[] } {
   const { ponds, landfills = [], sites = [] } = grounds;
   const there = ({ from = -Infinity }: { from?: number }) => era >= from;
   return {
     ...grounds,
     ponds: ponds.filter(there),
     landfills: landfills.filter(there),
-    sites: sites.filter(there),
+    sites: sites.filter(there).map((site) => clearedBy(site, era)),
   };
 }

@@ -31,6 +31,7 @@ export const buildingFragment = letters(/* glsl */ `${sheetGlsl}
 uniform vec2 u_way;            // which way the bulldozer goes, a meter
 uniform sampler2D u_shade;     // what the cells shade by themselves (shaders/select.ts), in red
 uniform float u_sunny;         // 0-1: how much of the sun there is (drawings/shade.ts)
+uniform float u_regrown;       // 1: only patches of it are still bare, with grass between them
 uniform float u_wet;           // 0-1: how wet the earth is
 // 0-1 over patches so many meters wide.
 float patchAt(vec2 on, float size) {
@@ -47,6 +48,8 @@ void main() {
   if (d > 0.0 || (made != ${Ground.paving} && made != ${Ground.earth} && made != ${Ground.spot} && made != ${Ground.grass} && made != ${Ground.field})) discard;
   vec4 edge = edges(on);
   uint edgy = cellHash(site() + 577);
+  // Grass comes in from all sides, farther here than there.
+  edge.r += u_regrown * (6.0 * patchAt(on + 30.0, 5.0) - 2.6);
   if (edge.r < 1.6 * diceOf(edgy, 8)) discard;
 ${litGlsl}  float speck = diceOf(hash, 16), other = diceOf(hash, 24);
   bool lines = wide < ${float(CLEARED_LOOK.lines)};

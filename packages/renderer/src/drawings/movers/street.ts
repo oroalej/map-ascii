@@ -235,7 +235,7 @@ function stir(pen: Pen, thing: WorksThing, x: number, y: number) {
 /** A tower crane: its mast, the jib that swings over everything, what hangs from it, and its lamps if they are `powered`. */
 function crane(
   pen: Pen,
-  { amount = 1, top = JIB.up, high = top, load }: WorksThing,
+  { amount = 1, high = JIB.up, load }: WorksThing,
   x: number,
   y: number,
   powered: boolean,
@@ -258,7 +258,7 @@ function crane(
       0,
       0,
     );
-  casts((JIB.out - JIB.back) / 2, JIB.back + JIB.out, JIB.thick, top);
+  casts((JIB.out - JIB.back) / 2, JIB.back + JIB.out, JIB.thick, JIB.up);
   if (load) casts(hook, 1.5, 1.5, high);
   /** Which row it is in there, or column. So it leans over bit by bit as it swings, not at once. */
   const lane = (i: number) => Math.round((from + by * i * step + off) / tall - 0.5);
@@ -285,7 +285,7 @@ function crane(
   const lift = (to: number) => {
     if (pen.stand) pen.base = to;
   };
-  lift(top);
+  lift(JIB.up);
   for (let i = -back; i <= out; i++)
     for (const beside of sides) {
       const brace = near ? (i & 1 ? '\\' : '/') : i & 1 ? 'X' : rail(i);
@@ -297,17 +297,17 @@ function crane(
     }
   // Its hook runs along it, with what hangs there sticking out on both sides, smaller on its way down.
   if (pen.stand)
-    for (let up = top - 3; up > high + 1; up -= 3) {
+    for (let up = JIB.up - 3; up > high + 1; up -= 3) {
       lift(up);
       put('|', hook, CREW.steel);
     }
   lift(high);
-  const glyph = high > top * 0.6 ? '#' : high > top * 0.25 ? '%' : ':';
+  const glyph = high > JIB.up * 0.6 ? '#' : high > JIB.up * 0.25 ? '%' : ':';
   for (const beside of !load ? [] : near ? [-2, -1, 1, 2] : [-1, 1])
     put(glyph, hook, WORKS[load as keyof typeof WORKS], beside, false, false);
   put('0', hook, CREW.steel);
   if (powered && pen.frame.daylight < 0.5) {
-    lift(top);
+    lift(JIB.up);
     put('*', out * step, CREW.stop, 0, true);
     // The yard is lit from its mast.
     put('*', 0, 0xffe0a0, 0, true);

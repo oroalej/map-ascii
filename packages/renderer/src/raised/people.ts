@@ -227,15 +227,15 @@ export const BELOW = {
   edge: 1.1,
   works: ['hammer', 'lean', 'rake', 'hammer'],
 } as const;
-/** Those at work on the open floors below, while the others are up on the last one. */
+/** Those at work on the floors below, while the others are up on the last one. */
 export function onFloors(building: VisibleAgent, time: number): Extra[] {
   const works = building.works!;
-  const { up, shut } = floorsOf(works);
+  const { up } = floorsOf(works);
   const own = building.drawSeed ?? 0,
     plot = plotOf(building);
   const [long, deep] = [works.length / 2 - BELOW.edge, works.width / 2 - BELOW.edge];
   const out: Extra[] = [];
-  for (let floor = shut; floor < up; floor++)
+  for (let floor = 0; floor < up; floor++)
     for (let one = 0; one < BELOW.each; one++) {
       const i = floor * 8 + one,
         dice = (n: number, tag: number) => sample(own + i * 977, n, tag);

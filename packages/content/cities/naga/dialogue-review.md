@@ -666,7 +666,7 @@ Two original one-speaker calls with five other wordings, for the trucks at the l
 
 ## Where somebody builds (2026-12-26)
 
-Three original one-speaker calls with six other wordings, for the dump trucks on the housing site and by Almeda Highway. They are cheers with `conditions.works`. The trucks there also use `works-backing-up`. **No native speaker has checked them.**
+Three original one-speaker calls with six other wordings, for the dump trucks on the ground by Almeda Highway. They are cheers with `conditions.works`. The trucks there also use `works-backing-up`. **No native speaker has checked them.**
 
 | ID | Bikol | Said by |
 | --- | --- | --- |

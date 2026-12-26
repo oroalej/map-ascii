@@ -12,68 +12,64 @@
       [123.196326, 13.624105],
       [123.196212, 13.623126]
     ],
-    "haul": [
-      [123.196482, 13.623509],
-      [123.196537, 13.623757],
-      [123.196681, 13.623847],
-      [123.196974, 13.623805],
-      [123.197145, 13.623699],
-      [123.197185, 13.623529],
-      [123.197126, 13.623126],
-      [123.197059, 13.622674]
-    ],
-    "push": [123.196857, 13.622698],
-    "trucks": 2,
-    "digs": [
-      [
-        [123.196387, 13.623249],
-        [123.196377, 13.623177]
+    "from": 2023,
+    "regrown": {
+      "from": 2026,
+      "bare": [
+        [
+          [123.196914, 13.624002],
+          [123.197293, 13.623947],
+          [123.197302, 13.623784],
+          [123.197126, 13.623793],
+          [123.196923, 13.623803],
+          [123.196914, 13.624002]
+        ],
+        [
+          [123.196294, 13.62364],
+          [123.196386, 13.623731],
+          [123.196553, 13.623721],
+          [123.196571, 13.623495],
+          [123.196682, 13.623342],
+          [123.19683, 13.623115],
+          [123.196774, 13.623043],
+          [123.196626, 13.623179],
+          [123.196478, 13.623342],
+          [123.196404, 13.623315],
+          [123.196367, 13.623206],
+          [123.196238, 13.623206],
+          [123.196257, 13.623532],
+          [123.196294, 13.62364]
+        ],
+        [
+          [123.196728, 13.623007],
+          [123.196922, 13.623043],
+          [123.197144, 13.622998],
+          [123.197125, 13.622844],
+          [123.197005, 13.622754],
+          [123.19682, 13.622817],
+          [123.196728, 13.623007]
+        ],
+        [
+          [123.196423, 13.623957],
+          [123.196627, 13.623947],
+          [123.196655, 13.623839],
+          [123.196497, 13.623812],
+          [123.196423, 13.623957]
+        ]
+      ],
+      "hollows": [
+        [
+          [123.197126, 13.623386],
+          [123.197329, 13.623377],
+          [123.197403, 13.623242],
+          [123.197384, 13.62297],
+          [123.197236, 13.622934],
+          [123.197162, 13.623115],
+          [123.197107, 13.623206],
+          [123.197126, 13.623386]
+        ]
       ]
-    ],
-    "buildings": [
-      {
-        "at": [123.196885, 13.623014],
-        "front_deg": 188,
-        "size_m": [33, 17],
-        "storeys": 12,
-        "began": "2026-01-10",
-        "days": 420
-      },
-      {
-        "at": [123.197324, 13.622952],
-        "front_deg": 188,
-        "size_m": [33, 17],
-        "storeys": 12,
-        "began": "2026-03-20",
-        "days": 420
-      },
-      {
-        "at": [123.196946, 13.623425],
-        "front_deg": 188,
-        "size_m": [33, 17],
-        "storeys": 12,
-        "began": "2026-05-25",
-        "days": 420
-      },
-      {
-        "at": [123.197385, 13.623363],
-        "front_deg": 188,
-        "size_m": [33, 17],
-        "storeys": 12,
-        "began": "2026-08-20",
-        "days": 420
-      },
-      {
-        "at": [123.197397, 13.623727],
-        "front_deg": 188,
-        "size_m": [33, 17],
-        "storeys": 12,
-        "began": "2026-11-10",
-        "days": 420
-      }
-    ],
-    "hours": [7, 17],
-    "from": 2023
+    }
   },
   "status": "draft",
   "credit": "Housing site: © OpenStreetMap contributors; contains modified Copernicus Sentinel data 2023-2026",
@@ -86,12 +82,12 @@
     {
       "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
       "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
-      "note": "Bare earth since March 2023, partly grown over since. No picture up to 2026-12-24 shows a tower: how many there are, how high, where they stand and how far they are is made up, as are the machines and the hours."
+      "note": "The north of it bare in March 2023, all of it by April 2024, about half of it in April 2026. In October and December 2026 grass covers it but for these patches and a dark, wet hollow. The palest patch, in the north, may be a slab or a low roof. No picture up to 2026-12-24 shows a building or fresh digging, 10 m to a pixel."
     },
     {
       "title": "Presidential Communications Office: PBBM leads 2 groundbreaking rites for 20K housing units for CamSur residents",
       "url": "https://pco.gov.ph/news_releases/pbbm-leads-2-groundbreaking-rites-for-20k-housing-units-for-camsur-residents/",
-      "note": "The groundbreaking of March 2023 on Panganiban Drive. Read as a search summary. Reports disagree on how many towers were planned."
+      "note": "The groundbreaking of March 2023 on Panganiban Drive. Read as a search summary. Reports disagree on what is planned, and none of it is drawn."
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localMetricProjection, type BuildingGround, type DialogueWork, type Grounds } from '@atlas/shared'; // prettier-ignore
+import { isWorked, localMetricProjection, type BuildingGround, type DialogueWork, type Grounds } from '@atlas/shared'; // prettier-ignore
 import { insideOf } from '../../grounds/sheet';
 import type { GroundTalk } from '../ground-work';
 import type { LifeEnv, VisibleAgent } from '../simulate';
@@ -64,7 +64,8 @@ const discs = (town: Town, agent: VisibleAgent) => {
   return [-off, -off / 2, 0, off / 2, off].map((by) => [x + hx * by, y + hy * by] as const);
 };
 
-describe.each(sites!.map((site) => [site.id, site] as const))('at %s', (_, ground) => {
+const worked = sites!.filter(isWorked);
+describe.each(worked.map((site) => [site.id, site] as const))('at %s', (_, ground) => {
   it('digs, loads, hauls, tips and spreads, and nobody touches, jumps or leaves', () => {
     const town = at(ground);
     const labels = new Set<string>();
@@ -136,7 +137,7 @@ describe.each(sites!.map((site) => [site.id, site] as const))('at %s', (_, groun
   });
 });
 
-const [ground] = sites!;
+const [ground] = worked;
 it('grows by the days, and has no more to do on a building once it is done', () => {
   const { began, days, storeys } = ground!.buildings[0]!;
   let before = -1;
