@@ -19,18 +19,18 @@ import { files, type Step } from './step';
 const FIRST_ZOOM = 15;
 
 // Build <city>.houses.pmtiles: the houses and tombs that no footprint of the published map has, for a
-// city whose pack asks for them (`seen_houses`). They are found in step 04, so that heights, trees and
+// city whose pack asks for them (`seen_houses`), and the roofs that it traces (`roofs/`). They are found in step 04, so that heights, trees and
 // quarters know of them; here they only get a file of their own, which needs no publishing.
 export const step: Step = {
   name: '18-houses',
-  async run({ city, buildDir, outDir }) {
+  async run({ city, content, buildDir, outDir }) {
     const archiveFile = join(outDir, `${city.slug}.houses.pmtiles`);
     const coverFile = join(outDir, `${city.slug}.houses.json`);
     // The page takes in whatever is there, so nothing may stay behind.
     const clear = () => Promise.all([archiveFile, coverFile].map((file) => rm(file, { force: true }))); // prettier-ignore
-    if (!city.seen_houses) {
+    if (!city.seen_houses && !content.roofs.length) {
       await clear();
-      console.log('  no seen houses');
+      console.log('  no seen houses, no traced roofs');
       return;
     }
     const territory = Territory.parse(await readJson(join(buildDir, files.territory)));

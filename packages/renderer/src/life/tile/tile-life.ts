@@ -446,7 +446,7 @@ export class TileLife {
   readonly trafficGroups = new Map<number, number[]>();
   roadRearReachM = 0;
   urgentCount = 0;
-  /** What stands or turns on its streets without being among the traffic, by whose it is: everyone stops before that (life/gate.ts `blocks`). */
+  /** What stands or turns on its streets without being among the traffic, by whose it is: the traffic stops before that (life/gate.ts `blocks`). */
   readonly blocks = new Map<object, readonly Block[]>();
   readonly emergencyYielders = new Map<
     Mover,

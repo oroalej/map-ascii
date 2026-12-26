@@ -234,6 +234,8 @@ export function sync(
         world.tiles.set(key, fresh);
         if (!saved) world.lots.adopt(fresh);
         fresh.cameIn = fresh.elapsed;
+        // Whoever still turns on its streets says so again (life/gate.ts).
+        fresh.blocks.clear();
         if (saved)
           for (const m of fresh.movers)
             if (world.rejectedSeams.get(m)?.queued) world.queuedSeams.set(m, fresh);

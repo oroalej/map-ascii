@@ -137,7 +137,7 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - Write validated `<city>.gatherings.json`. It changes no other output, so `--offline --from 17` runs over tiles that are published.
 
 18. **`18-houses`**
-   - Skip packs without `seen_houses`. Write step 04's `seen:` houses and the tombs to `<city>.houses.pmtiles`, with the layers of the city's archive from z15 on (the map shows nothing from further out), and to `<city>.houses.json` the z15 tiles that it has something in and the zoom it begins at, so that the page asks for no tile in vain. With nothing to write it removes both files. Step 05 leaves both out of `<city>.pmtiles`. It changes no other output. The houses do count for the steps that go by buildings, so after a change to them run 10, 12 to 15 and 17 again too, one by one where step 05 must not touch published tiles. Step 08 reads them as well; `<city>.emergency.json` takes them in with the next publication.
+   - Skip packs with neither `seen_houses` nor `roofs/`. Write step 04's `seen:` houses, the tombs and the traced roofs to `<city>.houses.pmtiles`, with the layers of the city's archive from z15 on (the map shows nothing from further out), and to `<city>.houses.json` the z15 tiles that it has something in and the zoom it begins at, so that the page asks for no tile in vain. With nothing to write it removes both files. Step 05 leaves both out of `<city>.pmtiles`. It changes no other output. The houses do count for the steps that go by buildings, so after a change to them run 10, 12 to 15 and 17 again too, one by one where step 05 must not touch published tiles. Step 08 reads them as well; `<city>.emergency.json` takes them in with the next publication.
 
 19. **`19-beyond`**
    - Skip packs without a void in `territory.geojson`. Take what step 05 leaves out of the city's archive, because it lies past the city's line but still where the camera goes: roads, railways, water, houses, trees and names, from step 04's `merged.geojsonl` and `past-houses.geojsonl`. Write `<city>.beyond.pmtiles`, with the layers of the city's archive for z15 and z16, the only ones that the camera's range asks for, its poles by the same rules, and its roof plans. Everything is from the same OpenStreetMap and Overture downloads, so there is nothing more to credit.
@@ -1018,10 +1018,10 @@ Rice-stage calendars are optional and carry their own sources. They follow the r
 
 ### Traced roofs
 
-A pack file `roofs/<slug>.json` (`TracedRoofs`) traces large roofs by eye that OpenStreetMap and the footprints made by machine draw wrong or not at all. Step 04 puts them on the map (`lib/traced-roofs.ts`), step 15 gives them their color, and step 18 ships them with the houses, so nothing needs publishing.
+A pack file `roofs/<slug>.json` (`TracedRoofs`) traces large roofs by eye that OpenStreetMap and the footprints made by machine draw wrong or not at all. Step 04 puts them on the map (`lib/traced-roofs.ts`), and step 18 ships them with the houses, so nothing needs publishing.
 
-- Each of its `buildings` has an `id`, either the mapped building that it is (`osm:way/…`), whose name and use it keeps, or `roof/<slug>`; a `color` of step 15's nine; and `halls`, each a `ring`, with `spans` where so many equal gables stand side by side, their ridges along the ring's first side. `class` says what it is where the map doesn't: `building_market` has a flat roof with machines.
-- Every footprint that lies under them for the most part goes, and the tile worker takes it out of the published tiles too (`replaces`).
+- Each of its `buildings` has an `id`, either the mapped building that it is (`osm:way/…`), whose name and use it keeps, or `roof/<slug>`; a `color`, one of step 15's nine, which that step then leaves alone; and `halls`, each a `ring`, with `spans` where so many equal gables stand side by side, their ridges along the ring's first side. `class` says what it is where the map doesn't: `building_market` has a flat roof with machines.
+- Every mapped building that lies under them for the most part goes, and so does every machine-made footprint with a tenth of it or more under them. The tile worker takes them out of the published tiles too (`replaces`).
 - A satellite's picture lies some meters off the map: move the outlines onto it before writing them down, and say so in `sources`.
 - After a change rerun 04, then 10, 12 to 15, 17 and 18, and `pnpm data:first-seen --offline`, as for the houses.
 

@@ -62,10 +62,13 @@ test('traced roofs take the place of what stands there, and keep what it is call
     [
       { id: 'abc-0', source: 'Google', ring: onMap(box(5, 105, 10, 10)) },
       { id: 'def-0', source: 'Google', ring: onMap(box(500, 500, 10, 10)) },
+      // Beside it as it is, and on it where the map has it.
+      { id: '123-0', source: 'Off', ring: onMap(box(32, 105, 10, 10)) },
     ],
     [],
+    { Off: [-6, 0] },
   );
-  expect(stats).toEqual({ traced: 2, replaced: 2 });
+  expect(stats).toEqual({ traced: 2, replaced: 3 });
   expect(features.map(({ properties: { id } }) => id)).toEqual([
     'osm:way/3',
     'osm:way/4',
@@ -74,7 +77,7 @@ test('traced roofs take the place of what stands there, and keep what it is call
   ]);
   const [mall, hall] = features.slice(2) as [AtlasFeature, AtlasFeature];
   expect(mall.properties).toMatchObject({ name: 'Mall', class: 'building_market', whole: true });
-  expect(mall.properties.replaces).toBe('open:abc0 osm:way/2');
+  expect(mall.properties.replaces).toBe('open:1230 open:abc0 osm:way/2');
   expect(hall.properties).toMatchObject({ class: 'building', roof_color: 'blue', height: 6 });
   expect([mall, hall].every(inHousesArchive)).toBe(true);
   // A mall is one slab; each gable of a hall has a ridge of its own.

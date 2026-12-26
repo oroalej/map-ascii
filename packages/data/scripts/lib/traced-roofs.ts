@@ -9,7 +9,6 @@ import {
   foldRoofAngle,
   roofFrame,
   tileZoomRange,
-  type LngLat,
   type RoofPlan,
   type RoofPoint,
   type SubdivisionArea,
@@ -121,6 +120,8 @@ export function mergeTracedRoofs(
   traced: readonly TracedRoofs[],
   open: readonly OpenBuilding[],
   subdivisions: readonly SubdivisionArea[],
+  /** How far each source of `open` lies off the map, m (`open_buildings.offsets_m`). */
+  offsets: Readonly<Record<string, readonly [number, number]>> = {},
 ): { features: AtlasFeature[]; stats: { traced: number; replaced: number } } {
   const gone = new Set<string>();
   const added: AtlasFeature[] = [];
@@ -155,9 +156,15 @@ export function mergeTracedRoofs(
         covered(polygonsOf(geometry as Polygon | MultiPolygon)) > MAPPED
       )
         here.add(properties.id);
-    for (const { id, ring } of open)
-      if (covered([[ring]]) > OPEN)
+    for (const { id, ring, source } of open) {
+      const [dx, dy] = offsets[source] ?? [0, 0];
+      const moved = ring.map((p): Position => {
+        const [x, y] = frame.toLocal(p);
+        return frame.toLngLat([x + dx, y + dy]);
+      });
+      if (covered([[moved]]) > OPEN)
         here.add(`${OPEN_ID_PREFIX}${id.replaceAll('-', '').slice(0, 12)}`);
+    }
     for (const { id } of buildings) here.delete(id);
     const replaces = [...here].sort().join(' ');
     replaced += here.size;
@@ -172,7 +179,7 @@ export function mergeTracedRoofs(
       const middle = frame.toLngLat([
         ring.reduce((sum, [x]) => sum + x, 0) / ring.length,
         ring.reduce((sum, [, y]) => sum + y, 0) / ring.length,
-      ]) as LngLat;
+      ]);
       const subdivision = subdivisions.find((a) =>
         booleanPointInPolygon(middle, a.geometry as Polygon | MultiPolygon),
       );

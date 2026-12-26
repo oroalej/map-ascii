@@ -169,7 +169,7 @@ export class DocksWork {
     this.trips = this.trips.filter((one) => one !== trip);
     this.lorries.push(new Lorry(trip.id, trip.paint, plan, bay, this.pallets(), run.mover, from));
   }
-  /** Who is on the street as one of them turns there waits. */
+  /** The traffic waits as one of them turns there. */
   private blocks() {
     const { length: long, width: wide } = VEHICLES[this.yard.craft],
       { lorries, plan, world } = this;

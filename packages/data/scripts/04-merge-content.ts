@@ -334,7 +334,13 @@ export const step: Step = {
         )
       : [];
     if (content.roofs.length) {
-      const roofs = mergeTracedRoofs(cemeteries.features, content.roofs, buildings, subdivisions);
+      const roofs = mergeTracedRoofs(
+        cemeteries.features,
+        content.roofs,
+        buildings,
+        subdivisions,
+        city.open_buildings?.offsets_m,
+      );
       cemeteries.features = roofs.features;
       console.log(`  traced roofs: ${JSON.stringify(roofs.stats)}`);
     }

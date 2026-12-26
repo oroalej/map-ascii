@@ -48,6 +48,8 @@ export class Forklift extends OffRoad {
     const { lorry, bay, part, leg } = this;
     this.wait -= dt;
     if (part === 'inside') {
+      // Nobody is at it any more; whoever starts again finds one.
+      if (!works) this.lorry = undefined;
       if (!lorry || !works || this.wait > 0) return false;
       this.sets({ way: bay.out, most: FORKLIFT.out });
       this.part = 'comes';

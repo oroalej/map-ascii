@@ -125,6 +125,7 @@ describe('a loading yard', () => {
       t.env = { rain: 0, today: 20_000, ...env };
       for (let i = 0; i < 80; i++) t.step(1);
       expect(seen().every(({ parked }) => parked)).toBe(true);
+      expect(seen().some(({ fieldLabel }) => fieldLabel!.includes('being unloaded'))).toBe(false);
       expect(trucks()).toEqual([]);
     }
     t.env = { rain: 0, minutes: 600 };
@@ -145,6 +146,18 @@ describe('a loading yard', () => {
     t.step();
     expect(seen()).toEqual([]);
     expect(trucks()).toEqual([]);
+  });
+
+  it('leaves nothing in the way on a street that comes back into view', () => {
+    const [life] = t.lives();
+    t.until(() => life!.blocks.size > 0, 90, 0.1);
+    const tiles = t.world.activeEntries();
+    expect(tiles).toHaveLength(1);
+    t.world.sync([]);
+    t.world.setGrounds({});
+    t.world.sync(tiles);
+    expect(t.lives()[0]).toBe(life);
+    expect(life!.blocks.size).toBe(0);
   });
 
   it('answers a click on a truck and on a forklift', () => {

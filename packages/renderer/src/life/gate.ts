@@ -129,7 +129,7 @@ export function leaving(
   );
 }
 
-/** Has everyone on the streets stop before a truck that turns there, or no longer: it isn't among them itself. */
+/** Has the traffic on the streets stop before a truck that turns there, or no longer: it isn't among them itself. */
 export function blocks(
   { tiles }: Streets,
   owner: object,
