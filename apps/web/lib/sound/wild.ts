@@ -209,8 +209,6 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   // Swallows side by side on a wire, a few at a time.
   wires: { name: 'twitter', rate: [0.98, 1.16], gain: 0.7, from: [18.2, 19.6] },
   bees: { name: 'bees', rate: [0.92, 1.1], from: [18.6, 20] },
-  // A small engine, some way off: one hum runs into the next.
-  trimmer: { name: 'trimmer', rate: [0.94, 1.06], from: [17.8, 19] },
   // A game under a roof: the ball on its floor, and those who watch when it goes in.
   dribble: { name: 'bounce', rate: [0.86, 0.98], gain: 0.55, from: [18.2, 19.4] },
   basket: { name: 'cheer', rate: [1.05, 1.2], gain: 0.5, from: [18, 19.2] },
