@@ -4,7 +4,7 @@
  * holds one character on near-black. The grid is pinned to the ground, so panning slides the same
  * characters along instead of picking new ones.
  */
-import { ASCII, characterWidth, ramp, STUFFS } from './characters';
+import { ASCII, bandShows, characterWidth, ramp, STUFFS } from './characters';
 import { classId, MAX_CLASSES } from './classes';
 import type { PickGrid } from './drawings/frame';
 import { context2d } from './glyphs/atlas';
@@ -369,6 +369,8 @@ export function asciiPass(
         u_cell: [view.cellDev.w, view.cellDev.h],
         u_far: ramp(meters, ASCII.far),
         u_wide: ramp(meters, ASCII.wide),
+        u_band: bandShows(view.camera),
+        u_day: frame.daylight,
         u_focus: frame.focused,
         u_accent: frame.accent,
         u_lined: frame.lined,

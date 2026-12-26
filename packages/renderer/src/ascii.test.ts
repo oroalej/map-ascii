@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { asciiBox, asciiGrid, asciiPass, type AsciiFrame } from './ascii';
-import { ASCII, RAMPS, Stuff } from './characters';
+import { ASCII, bandShows, RAMPS, Stuff } from './characters';
 import { project, unproject } from './camera';
 import { classId, markerClasses, priority } from './classes';
 import type { PickGrid } from './drawings/frame';
@@ -9,6 +9,7 @@ import { KITS } from './drawings/roofs';
 import { setChangedUniforms, type CellTargets, type GL } from './gpu';
 import { deletePrograms, type Programs } from './gpu-context';
 import { placeGrid, type View } from './grid';
+import { waterLit } from './river/draw';
 import type { SceneTarget } from './scene';
 import {
   asciiFragment,
@@ -259,6 +260,23 @@ it('gives the ground as much moonlight as there is, for the views from afar', ()
   for (const moonlight of [0, 0.5, 1]) {
     pass(view(), 'Mono', { moonlight });
     expect(uniforms().pick.u_moonlight).toBe(moonlight);
+  }
+});
+
+it('draws a river as one band from where its banks are too small, brighter by day', () => {
+  const { pass } = setup();
+  const at = (zoom: number) => view({ camera: { lat: 13.62, lng: 123.19, zoom } });
+  for (const [zoom, band] of [
+    [14, true],
+    [16.5, true],
+    [17, false],
+    [19, false],
+  ] as const) {
+    pass(at(zoom), 'Mono', { daylight: 0.25 });
+    expect(uniforms().pick, `${zoom}`).toMatchObject({ u_band: band, u_day: 0.25 });
+    expect(bandShows(at(zoom).camera)).toBe(band);
+    // Before that, whatever is drawn on the water up close is gone.
+    if (band) expect(waterLit({ view: at(zoom), weather: { waterFeatures: true }, focused: false })).toBe(0); // prettier-ignore
   }
 });
 

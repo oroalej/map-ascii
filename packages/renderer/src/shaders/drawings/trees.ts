@@ -27,6 +27,7 @@ import { HEDGE } from '../../raster/tile-marks';
 import { dyeGlsl, sproutGlsl } from '../../species';
 import { drawingGlsl, letter } from '../drawings';
 import { ambientGlsl, closedSkyGlsl } from '../glyph';
+import { bandGlsl } from '../band';
 import { cellHashGlsl } from '../hash';
 import { leaningGlsl, tiltGlsl } from '../tilt';
 import { BUSH, Grow, treePlaceGlsl } from '../trees';
@@ -387,6 +388,7 @@ ${tiltGlsl}
 ${leaningGlsl}
 ${dyeGlsl}
 ${crownDustFragment}
+${bandGlsl}
 // A form there, p in radii from the trunk: past its texels, nothing.
 vec4 formAt(int form, vec2 p) {
   vec2 at = (vec2(dot(p, v_turn.xy), dot(p, v_turn.zw)) * ${float(0.5 / FORMS.reach)} + 0.5) * ${FORMS.size}.0;
@@ -505,6 +507,7 @@ void main() {
     petalsAt(at, seen, inCells, cell);
     return;
   }
+  if (inBand(u_baseClass, floor(gl_FragCoord.xy) * u_box - u_offset)) discard;
   if (u_litter || u_grow >= ${Grow.bushes}) { if (!u_wooded[ground]) discard; }
   else {
     float roof = texelFetch(u_baseAttr, sub, 0).r * 255.0;

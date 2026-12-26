@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InView, Seen } from './in-view';
 import { legendEntries, legendGroup, type LegendEntryId } from './legend';
-import { FAR, inked, LINES, RAMPS, SERVED, Stuff, STUFFS } from './characters';
+import { BAND, FAR, inked, LINES, RAMPS, SERVED, Stuff, STUFFS } from './characters';
 import { classId, type RenderClass } from './classes';
 import { FIRE_CREW } from './drawings/works';
 import { normalizeFocus } from './focus';
@@ -390,6 +390,8 @@ describe("the map's characters", () => {
     expect(new Set(glyphs('class:building', 16))).toEqual(new Set(FAR.roof));
     expect(new Set(glyphs('class:building', 19)).size).toBeGreaterThan(1);
     expect(new Set(glyphs('class:road_major', 16))).toEqual(new Set([LINES.under, LINES.rising]));
+    expect(new Set(glyphs('class:water_river', 16))).toEqual(new Set([BAND.still, BAND.moves]));
+    expect(glyphs('class:water_river', 17)).not.toBe(glyphs('class:water_river', 16));
     expect(glyphs('life:traffic', 16).replaceAll(' ', '')).toMatch(/^o+$/);
     expect(glyphs('life:traffic', 19)).not.toContain(FAR.agent);
     // A character covers less ground away from the equator, so houses open up sooner there.
