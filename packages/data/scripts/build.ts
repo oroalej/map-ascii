@@ -15,6 +15,7 @@ import { step as silt } from './11-silt';
 import { step as quarters } from './12-quarters';
 import { step as lay } from './13-lay';
 import { step as roofs } from './14-roofs';
+import { step as gatherings } from './15-gatherings';
 import { cityContext } from './step';
 
 const steps = [
@@ -32,6 +33,7 @@ const steps = [
   quarters,
   lay,
   roofs,
+  gatherings,
 ];
 
 const usage = `Usage: pnpm data:build [-- --city <slug>] [--offline | --refresh] [--from <step>]
