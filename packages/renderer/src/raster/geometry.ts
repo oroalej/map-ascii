@@ -1477,6 +1477,7 @@ export function buildTileGeometry(
           Flags.frontage |
           (frontage & 1 ? Flags.frontageLow : 0) |
           (frontage & 2 ? Flags.frontageHigh : 0);
+      if (feature.properties.wild === true) flags |= Flags.wild;
       const variant = variantCode(className, giant?.variant ?? feature.properties.variant);
       const { shop_lng, shop_lat, shop_radius_m } = feature.properties;
       const shopPosition =
@@ -1991,7 +1992,7 @@ export function buildTileGeometry(
             !vendorRestricted
           )
             life.peddlerStreet(hashString(featureId));
-          if (parking && roadRank(className, kind) === RoadRank.service)
+          if (roadRank(className, kind) === RoadRank.service)
             life.serviceStreet(hashString(featureId));
           const half = (width || DEFAULT_ROAD_WIDTH_M) / 2;
           for (const line of road?.rounded ?? [])
@@ -2186,8 +2187,10 @@ export function buildTileGeometry(
           else if (!isRegion && className === 'building' && height > 0 && height <= COTTAGE_M)
             cottages.push({ ring: polygon[0]!, id: hashString(featureId) });
           if (!isRegion) {
+            const wild = feature.properties.wild === true;
+            if (wild && className === 'farmland') life.area('field', polygon);
             // Compound grounds stay walkable for their own population, but never host peddlers.
-            if (
+            else if (
               vendorRestricted ||
               (className === 'barrier' &&
                 ['barrier=fence', 'barrier=wall', 'barrier=hedge'].includes(
@@ -2203,7 +2206,8 @@ export function buildTileGeometry(
             else if (walkableStep) life.area('vehicle-blocked', [polygon[0]!]);
             else if (solid || standingWater || feature.properties.detail_blocked)
               life.area('blocked', polygon, standingWater, undefined, className === 'seating');
-            else if (className === 'trees') life.area('parking-exclusion', polygon);
+            else if (className === 'trees')
+              life.area(wild ? 'grove' : 'parking-exclusion', polygon);
             else if (parking && (className === 'planting' || className === 'shrubs'))
               life.bed(polygon);
           }
@@ -2286,7 +2290,14 @@ export function buildTileGeometry(
             life.field(featureId, className, polygon);
           if (folkloreSidecars && !isRegion && className === 'grass')
             life.field(featureId, className, polygon);
-          if (lawnSidecars && !isRegion && className === 'grass') life.lawn(polygon);
+          // Grass that nobody has mapped is no lawn: houses may be built there.
+          if (
+            lawnSidecars &&
+            !isRegion &&
+            className === 'grass' &&
+            feature.properties.wild !== true
+          )
+            life.lawn(polygon);
           if (folkloreSidecars && !isRegion && className === 'building_hospital') {
             const center = ringCentroid(outer);
             // signedArea is the doubled shoelace area, so divide by two before finding a radius.

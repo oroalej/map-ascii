@@ -1,4 +1,4 @@
-import { decodeLay, encodeLay } from '@atlas/shared';
+import { decodeLay, encodeLay, layUnits, type Lay } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { sample } from '../life/exhaust';
 import { Ground } from './land';
@@ -95,10 +95,14 @@ describe('land that lies by roads and creeks', () => {
   });
 
   it('is the same once it has been in the file', () => {
-    const again = new Ground(ANCHOR, decodeLay(JSON.parse(JSON.stringify(encodeLay(BENDS)))));
+    // Its bends are whole ones of the file's, as the pipeline makes them, arc by arc.
+    const lines = BENDS.lines.map((line) => ({ ...line, bends: line.bends.map(layUnits.bend) }));
+    const made: Lay = { ...BENDS, lines };
+    const first = new Ground(ANCHOR, made);
+    const again = new Ground(ANCHOR, decodeLay(JSON.parse(JSON.stringify(encodeLay(made)))));
     let other = 0;
     for (const [x, y] of places(500)) {
-      const [one, two] = [lay.find(x, y), again.lay.find(x, y)];
+      const [one, two] = [first.lay.find(x, y), again.lay.find(x, y)];
       expect(!one).toBe(!two);
       if (one && two) other += +(one.strip !== two.strip || Math.hypot(one.u - two.u, one.v - two.v) > 3); // prettier-ignore
     }

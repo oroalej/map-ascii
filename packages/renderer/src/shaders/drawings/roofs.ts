@@ -124,6 +124,7 @@ uniform sampler2D u_glyphs;
 uniform sampler2D u_stamps;    // drawings/furniture.ts stampSheet
 uniform vec3 u_roofs[${ROOF_PAINT_COUNT}];
 uniform vec2 u_sun;            // the way to it over the ground, east and south; shorter where the light is soft
+uniform float u_high;          // 0-1: how much of a high sun there is, which lights the far side of a roof too
 uniform vec3 u_air;            // the color the hour gives everything
 vec3 air;                      // and what the moon makes of it, where no lamp outshines it
 ivec2 slot;                    // which character it is of the roof: where it would be if nothing leaned
@@ -524,7 +525,7 @@ void draw(vec2 mid, vec4 seen${tilted ? ', bool roof' : ''}) {
   if (abs(lit) < 0.2) lit = 0.2 * (hip > 0.0 && !plain ? front : sign(ac));
   bool sunny = lit > 0.0;
   if (sunny) paint.rgb = clamp(mix(vec3(dot(paint.rgb, vec3(0.33))), paint.rgb, 1.0 + 0.35 * direct), 0.0, 1.0);
-  float light = paint.a * mix(0.7, sunny ? 0.8 + 0.2 * lit : 0.44 + 0.1 * lit, direct);
+  float light = paint.a * mix(0.7, sunny ? 0.8 + 0.2 * lit : 0.44 + 0.1 * lit + 0.2 * u_high, direct);
   vec2 lies = metersAt(mid) * walls;
   bool patched = make == ${RoofMake.patched} && !u_far;
   uint piece = 0u;

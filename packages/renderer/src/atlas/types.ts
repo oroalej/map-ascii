@@ -3,6 +3,7 @@ import type {
   LayFile,
   CameraState,
   CityHistory,
+  CityNames,
   ClimateConfig,
   DialogueChoice,
   EmergencyData,
@@ -126,6 +127,8 @@ export type AtlasOptions = {
   humps?: { derive: boolean };
   /** Where `<city>.quarters.json` is, in a city whose neighborhoods differ (raster/roof-looks.ts). */
   quartersUrl?: string | undefined;
+  /** Where `<city>.greens.pmtiles` is, in a city that has what grows where no map says (raster/greens.ts). */
+  greensUrl?: string | undefined;
   /** Where `<city>.roofs.json` is, in a city whose roofs' colors have been measured (raster/roof-paints.ts). */
   roofsUrl?: string | undefined;
   /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeWays` writes them). */
@@ -210,6 +213,8 @@ export type AtlasOptions = {
   traffic?: TrafficMix;
   /** The city's winds by season (its pack's `climate`); default: a breeze from the east. */
   climate?: ClimateConfig;
+  /** Which names show first and where they keep off (its pack's `names`). */
+  names?: CityNames | undefined;
   /** What some buildings' walls look like (its pack's `facades`), once the map is tilted. */
   facades?: readonly FacadeLook[];
   /** Its big LED screens (its pack's `screens`). */

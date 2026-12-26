@@ -11,7 +11,8 @@ The pipeline and schemas are city-agnostic. Each city gives its inputs through a
 | OpenHistoricalMap | Dated historical features | CC0 | Check coverage for each city; contribute back |
 | Copernicus DEM GLO-90 and GLO-30 | Terrain bands at Region level, and how high the ground lies under a mountain's clouds (`<city>.relief.json`; both GLO-90); the valleys that fog comes down (GLO-30, with `climate.mist`); which way rainwater runs down the streets (GLO-30, with `climate.runoff`) | Copernicus: free with attribution, the same for both (§6) | Global coverage. Heights from space, with roofs and trees on: no survey of the ground, and no flood model |
 | Esri World Imagery Wayback | Satellite snapshots by year (~2014+) | Esri terms — verify that deriving ASCII underlays is allowed before shipping; otherwise use Sentinel-2 | Timeline underlay; tracing curated trees and land cover that OSM lacks (`landcover/`, credited in the attribution; same terms check) |
-| [Sentinel-2](https://registry.opendata.aws/sentinel-2-l2a-cogs/) (Copernicus) | What color the roofs are (`roof_colors` in the city config); satellite underlay 2015+ | Free with attribution: "contains modified Copernicus Sentinel data [year]", credited under Sources | 10 m a pixel: enough for a roof of 300 m² or a block of houses, never for a single house |
+| [Sentinel-2](https://registry.opendata.aws/sentinel-2-l2a-cogs/) (Copernicus) | What color the roofs are (`roof_colors` in the city config); woods, grass and fields that OSM and the pack lack (`greens`); satellite underlay 2015+ | Free with attribution: "contains modified Copernicus Sentinel data [year]", credited under Sources | 10 m a pixel: enough for a roof of 300 m² or a block of houses, never for a single house |
+| [ESA WorldCover 2021](https://esa-worldcover.org/) | A second opinion for `greens`: where there are crops, built ground and water | CC BY 4.0, credited under Sources | 10 m, of 2021. Over Naga it calls gardens, tall grass and cane "tree cover" as well (54%, against 28% with canopy over 3 m), so it never decides alone |
 | Landsat (USGS) | The outline of a town in years no built-up data covers (Naga: 1976) | Public domain; credit "image courtesy of the U.S. Geological Survey" | 60 m before 1982, then 30 m: an outline, never single buildings |
 | [GHSL built-up surface](https://doi.org/10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA) (GHS-BUILT-S R2023A, European Commission JRC) | Ground built-up by 1990 and by 2000 (`history/built-up.json`) | CC BY 4.0, credited in the timeline's sources | About 90 m; its other early years are interpolated or leave out old centers |
 | [Google Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal) | Buildings first seen after 2016 (`history/first-seen.json`); the heights of buildings nobody measured (`building_heights` in the city config) | CC BY 4.0, credited in the timeline's sources and, for heights, under Sources | Yearly, 2016–2023, over Africa, South and South-East Asia, Latin America and the Caribbean only. Heights are a model's estimate above the ground, 1.5 m off on average where its authors could test it (North America, Europe and Japan) |
@@ -115,13 +116,16 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - With `quarters.soils`, add the two colors and, on the grid of `<city>.relief.json`, how much of the ground has the uplands' soil, 0 to 9 between the two heights. This needs step 11's file for the same ground.
    - An estate in the pack that is not among the map's place labels fails the step.
 
-13. **`13-lay`**
-   - Skip packs without `climate.crops.lay`. From step 04's features, take the roads, railways, rivers and creeks, follow each through all the pieces that OSM has it in, end it at sharp corners, and smooth it into arcs of 48 m that turn no tighter than a circle of 100 m. Keep the stretches of at least 110 m with enough farmland within 420 m. Write validated `<city>.lay.json`: those lines, which of them are rivers or creeks, and where there is farmland in squares of 64 m. `packages/shared/src/lay.ts` reads it. It changes no other output, so `--from 13` is enough after a change to the step. The lines are only how plots are laid out: nothing in the file is drawn as a road or a creek.
+13. **`13-greens`**
+   - Skip packs without `greens`. From step 04's features, `<city>.meta.json` and satellite pictures, find the woods, grass and fields where OSM and the pack have nothing ("Woods, grass and fields from satellites" below) and write them to `<city>.greens.pmtiles`: one layer of polygons with an `id` and a `class` (`trees`, `grass` or `farmland`), z12 to z14. It changes no other output, so `--from 13` runs beside published tiles. The first run reads its parts of the pictures over the network and saves what it needs in `raw/<city>/greens/`; later ones work `--offline`.
 
-14. **`14-roofs`**
+14. **`14-lay`**
+   - Skip packs without `climate.crops.lay`. From step 04's features, take the roads, railways, rivers and creeks, follow each through all the pieces that OSM has it in, end it at sharp corners, and smooth it into arcs of 48 m that turn no tighter than a circle of 100 m. Keep the stretches of at least 110 m with enough farmland within 420 m. Write validated `<city>.lay.json`: those lines, which of them are rivers or creeks, and where there is farmland in squares of 64 m, that of step 13 included. If they don't fit in the file, only lines with more farmland to each arc stay. `packages/shared/src/lay.ts` reads it. It changes no other output, so `--from 14` is enough after a change to the step. The lines are only how plots are laid out: nothing in the file is drawn as a road or a creek.
+
+15. **`15-roofs`**
    - Skip packs without `roof_colors`. From the picture of step 01 and step 04's buildings, work out what color the roofs are (`lib/roof-colors.ts`). A pixel holds bits of several roofs and of the ground between them, so all roofs are solved for at once: the colors that, spread over the pixels as the outlines lie and blurred as the satellite blurs, make the picture (least squares, held a little to what the roofs round about look like). `shift_m` first moves the outlines to where the picture has the roofs.
    - A roof of 300 m² or more gets its own color, one of nine names (`packages/shared/src/roof-colors.ts`), unless leaves hide it. Smaller ones are too uncertain and only count toward the mix of their 120 m block; the blocks' mixes are sorted into at most 14.
-   - Write validated `<city>.roofs.json`: per color the hashed ids of the large roofs, the mixes, and a letter for each block. It changes no other output, so `--offline --from 14` runs over tiles that are published, and a building that those lack does no harm.
+   - Write validated `<city>.roofs.json`: per color the hashed ids of the large roofs, the mixes, and a letter for each block. It changes no other output, so `--offline --from 15` runs over tiles that are published, and a building that those lack does no harm.
 
 Required CLI tools: `tippecanoe`, `gdal`, and optionally `osmium-tool` and the `pmtiles` CLI. Document the install steps in `packages/data/README.md`. Consider a Dockerfile so the pipeline is reproducible.
 
@@ -233,6 +237,11 @@ City {                           // cities/<slug>/city.json
   open_buildings?: { min_confidence: number; offsets_m?: Record<string, [number, number]>; credit: string; source: string };
   building_heights?: { year: number; mistyped?: string[]; misread?: string[]; credit: string; source: string }; // 2016–2023
   canopy?: { min_height_m: number; credit: string; source: string }; // 2–20 m
+  // The landmarks named in the first view (the others wait for z18) and the plazas and rotondas that names keep off
+  // (SPEC.md §4 "Labels"). `area` is [west, south, east, north] around the outline OpenStreetMap maps; `landmark` is whose ground it is.
+  names?: { first: string[]; clear?: { landmark?: string; area: [number, number, number, number] }[] };
+  // The Sentinel-2 L2A pictures (6–24 of one square of its grid, north of the equator) that woods, grass and fields are told from
+  greens?: { scenes: string[]; credit: string; source: string };
   // What some buildings' walls look like on the tilted map (SPEC.md §3 "Tilt"), at most 32. Colors are #rrggbb;
   // `sign` is up to 12 capitals; `source` says who describes it or shows it. What is left out goes by class and height.
   facades?: { building: string; name: string; color?: string; trim?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
@@ -284,7 +293,7 @@ City {                           // cities/<slug>/city.json
       // calendar, and the share `offSeason` of them at any time of the year. Without it all are alike.
       stagger?: { days: number; offSeason: number; source: string };
     };
-    lay?: true; // the plots lie along roads and creeks (step 13-lay); without it, along the map
+    lay?: true; // the plots lie along roads and creeks (step 14-lay); without it, along the map
     // Farms on the slopes with small mixed plots (SPEC.md §4 "Upland farms"): the share of the farms in
     // each area, and how often each plant is on a plot, as weights.
     upland?: {
@@ -846,7 +855,7 @@ What goes on in a season beside its decorations (SPEC.md §4 "Events and festive
 
 ## 6. Attribution
 
-"© OpenStreetMap contributors" is always shown. Additional map credits stay one click away under "Sources" in a bounded, keyboard-accessible scrolling popover above the footer. Credits for base-map geometry, including curated vegetation and landmark details, remain available there at every zoom and with Life off or on. DEM attribution is retained when the generated base map uses it. It names GLO-90 and GLO-30 together (`DEM_ATTRIBUTION`). A city's meta file keeps the credit it was built with, so a pack that adds `climate.runoff` shows GLO-30 under Sources only from its next build and publication; until then only `<city>.runoff.json` carries it, in `source`.
+"© OpenStreetMap contributors" is always shown. Additional map credits stay one click away under "Sources" in a bounded, keyboard-accessible scrolling popover above the footer. Credits for base-map geometry, including curated vegetation and landmark details, remain available there at every zoom and with Life off or on. DEM attribution is retained when the generated base map uses it. It names GLO-90 and GLO-30 together (`DEM_ATTRIBUTION`). A city's meta file keeps the credit it was built with, so a pack that adds `climate.runoff` shows GLO-30 under Sources only from its next build and publication; until then only `<city>.runoff.json` carries it, in `source`. The credit of `greens` doesn't wait: the page adds it to those of the meta file (`apps/web/lib/city-meta.ts`).
 
 The recordings heard with Sound on (`apps/web/public/sounds/`) are credited in `credits.json` beside them, which Sources lists after the map credits: for each source who recorded it, its title, link and license, what was changed, and the files it is heard in. Only CC0, CC BY, MIT and public domain sources are used, and a test refuses any other. Add a recording with its credit, its hash and, for a loop, its lap in `apps/web/lib/sound/recordings.json`.
 
@@ -899,7 +908,7 @@ Scenes may add a `profile` (scene category), `delivery`, `speakers` (one zero-ba
 Changes to lazy facts, drawings or tours require regeneration and publication, including updated `tiles.lock.json` entries for all three UI sidecars. Run `pnpm data:build -- --city <slug> --offline` (or `--from 04` when preceding intermediates exist), then `pnpm data:publish -- --city <slug>`, and commit the lock. Verify the locked downloads, not unlisted local outputs. Dialogue and city-Life configuration remain inline and still require a web build.
 
 
-`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json`, `<slug>.hills.json`, `<slug>.silt.json`, `<slug>.quarters.json` and `<slug>.roofs.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json` and `<slug>.lay.json` too.
+`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json`, `<slug>.hills.json`, `<slug>.silt.json`, `<slug>.quarters.json` and `<slug>.roofs.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json`, `<slug>.lay.json` and `<slug>.greens.pmtiles` too.
 
 Generated files are gitignored (never commit tiles), so builds get them from GitHub releases instead:
 
@@ -966,6 +975,17 @@ Rice-stage calendars are optional and carry their own sources. They follow the r
 - **Clouds** in the source are large blocks of exactly one height. They and their rims are left out.
 - **Ids** are the place in the height map's cells, so a rebuild gives the same tree the same id.
 - **Cost for Naga:** about 60,000 trees and 290 woods (300 ha), some 1.1 MB of the archive, about 12 s in step 04.
+
+### Woods, grass and fields from satellites
+
+`greens` in the city config (`scenes`, `credit`, `source`) fills in the open country that nobody mapped. It is worked out in cells of 10 m (`lib/greens-fetch.ts`, `lib/greens.ts`).
+
+- **How green a cell stays** through the year tells them apart. From the clear pictures of each cell, three numbers are kept: how green (NDVI) it is on one day in seven or less, on half of them, and on six in seven. Leaves stay green, a field is bare once it is plowed, and grass is in between. A cell with canopy over 3 m on at least 35% of it (`canopy`) is trees as well.
+- **Clouds** and what is within 30 m of them are left out. The pictures' own cloud mask takes bright roofs for clouds, so what is a cloud in most pictures is none.
+- **What it keeps off:** houses and 10 m around them, water, car parks, courts and paving, and for fields everything else that is mapped as ground. Patches of fewer than 10 cells (trees), 15 (grass) and 25 (fields) take what is round them. Edges are evened out over 11 m and lie within 2.5 m of that.
+- **All that is mapped goes over it.** The pieces are not cut to fit: the renderer draws them right above the bare ground (ARCHITECTURE "Greens").
+- **It is no survey.** A coconut grove, an orchard and a forest are all `trees`, and a field's crop isn't known. Pick pictures from all seasons, the dry one above all, or fallow fields pass for grass.
+- **For Naga:** 12 pictures of 2024 to 2026, about 1,330 woods and groves, 2,040 patches of grass and 980 fields, 695 KiB.
 
 ### Food places and dishes
 

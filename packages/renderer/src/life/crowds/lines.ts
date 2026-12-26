@@ -42,6 +42,8 @@ export const LINES = {
   /** With more than so many before them they go home again once it is dry, one every so many s. */
   patient: 3,
   gives: [2, 7],
+  /** How far off their place in the line passengers stand, m from one side to the other, and along it. */
+  loose: { aside: 0.6, along: 0.35 },
   /** For how long after a train more of them come, s. */
   after: 70,
 } as const;
@@ -88,6 +90,14 @@ export function longAs(
   if (rain >= LINES.rain) return 0;
   if (minutes < hours.from * 60 || minutes >= hours.to * 60) return Math.min(slots, LINES.night);
   return Math.round(slots * lerp(size, LINES.rush, rush));
+}
+
+/** Where somebody waits who is the `i`th: nobody stands quite behind the one before, nor as close. */
+function placeOf(stand: Stand, i: number, { rank }: Afoot) {
+  const { x, y, hx, hy } = waitsAt(stand, i);
+  const aside = (rank - 0.5) * LINES.loose.aside,
+    on = (((rank * 97) % 1) - 0.5) * LINES.loose.along;
+  return { x: x + hx * on - hy * aside, y: y + hy * on + hx * aside, hx, hy };
 }
 
 export class Lines {
@@ -244,7 +254,7 @@ export class Lines {
     }
     line.gone = line.gone.filter((who) => !goOn(who, dt));
     fares.forEach((one, i) => {
-      const at = waitsAt(stand, i);
+      const at = placeOf(stand, i, one);
       const [to] = one.path.slice(-1);
       if (dist(to ?? one, at) > 0.3)
         one.path = one.path.length > 1 ? [...one.path.slice(0, -1), at] : [at];
@@ -253,7 +263,7 @@ export class Lines {
     });
     const { ready } = cabs,
       [first] = fares;
-    if (!line.boarding && ready && first && dist(first, waitsAt(stand, 0)) < 0.5) {
+    if (!line.boarding && ready && first && dist(first, placeOf(stand, 0, first)) < 0.5) {
       fares.shift();
       const { x, y, hx, hy } = ready;
       first.path = [{ x: x - hy * 1 - hx * 0.3, y: y + hx * 1 - hy * 0.3 }];
@@ -284,7 +294,7 @@ export class Lines {
   joins(line: Line, who: Afoot) {
     who.scene = 'line';
     who.label = WAITS.fare;
-    who.path = [...who.path, waitsAt(line.stand, line.fares.length)];
+    who.path = [...who.path, placeOf(line.stand, line.fares.length, who)];
     line.fares.push(who);
   }
   /** Everybody on foot at the stands. */

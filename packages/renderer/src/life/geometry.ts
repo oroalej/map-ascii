@@ -297,7 +297,7 @@ export type LifeGeometry = {
   creeks?: Float32Array;
   /** Public street feature ids; service/compound roads are deliberately absent. */
   peddlerStreetIds?: number[];
-  /** Service street feature ids: only those have bays beside them. Only in a city with parking hours. */
+  /** Service street feature ids: only those have bays beside them, and from afar they aren't drawn. */
   serviceStreetIds?: number[];
   /** Planted ground, which only the plan of the lots (life/lots) reads; in such a city as well. */
   beds?: TilePoint[][][];
@@ -391,7 +391,10 @@ export type LifeArea = {
     | 'carriageway'
     | 'crossing'
     | 'parking-exclusion'
-    | 'peddler-exclusion';
+    | 'peddler-exclusion'
+    /** Woods and fields that no map has: they go on under the streets, where cars park and people sell. */
+    | 'grove'
+    | 'field';
   rings: TilePoint[][];
   water?: boolean;
   seating?: boolean;

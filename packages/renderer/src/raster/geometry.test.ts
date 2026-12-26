@@ -2548,12 +2548,11 @@ it('says what its lots need to know only in a city where cars come and go there'
       ...([createIdRegistry(), { z: 16, x: 55192, y: 30266 }, undefined] as const),
       ...([false, false, false, false, false, parking] as const),
     );
-  const { serviceStreetIds, beds, ...rest } = build(true).life;
-  expect(serviceStreetIds).toEqual([hashString('aisle') >>> 0]);
+  const { beds, ...rest } = build(true).life;
+  expect(rest.serviceStreetIds).toEqual([hashString('aisle') >>> 0]);
   expect(beds!.map(([outer]) => outer![0]!.x)).toEqual([100, 500]);
   const plain = build(false).life;
   expect(plain).toEqual(rest);
-  expect(plain).not.toHaveProperty('serviceStreetIds');
   expect(plain).not.toHaveProperty('beds');
 });
 
@@ -2727,4 +2726,36 @@ it('lets a tree with room round it grow old, in the finest tiles alone, unless t
   expect(then[5]).toBe(0);
   for (const more of [{ variant: 'palm' }, { landmark: true }, { region: true }])
     expect(planted(trees(more), 16, old), JSON.stringify(more)).toEqual(planted(trees(more), 16));
+});
+
+it('marks what satellites see growing, and lets houses be built on its grass', () => {
+  const grass = (id: string, x: number, more: TileFeatureLike['properties'] = {}) =>
+    feature(3, { id, class: 'grass', ...more }, [square(x, 200, 500)]);
+  const { fills, life } = buildTileGeometry(
+    { map: layer([grass('lawn', 0)]), greens: layer([grass('wild', 2000, { wild: true })]) },
+    createIdRegistry(),
+    { z: 16, x: 55_800, y: 30_200 },
+    ...([16, false, true, false, false, true] as const),
+  );
+  for (const v of vertices(fills)) expect(v.flags).toBe(v.x! < 1000 ? 0 : Flags.wild);
+  expect(unpackFootprints(life.fields)).toHaveLength(2);
+  expect(unpackFootprints(life.lawns).map(({ rings }) => rings[0]![0]!.x)).toEqual([0]);
+});
+
+it('leaves the streets over what satellites see to those who park and sell there', () => {
+  const kinds = (wild: boolean) =>
+    buildTileGeometry(
+      {
+        greens: layer(
+          ['trees', 'farmland'].map((cls, i) =>
+            feature(3, { id: cls, class: cls, ...(wild && { wild }) }, [square(2000 * i, 0, 900)]),
+          ),
+        ),
+      },
+      createIdRegistry(),
+      { z: 16, x: 55_800, y: 30_200 },
+      16,
+    ).life.areas!.map(({ kind }) => kind);
+  expect(kinds(false)).toEqual(['parking-exclusion', 'peddler-exclusion']);
+  expect(kinds(true)).toEqual(['grove', 'field']);
 });

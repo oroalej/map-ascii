@@ -28,6 +28,24 @@
     "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",
     "source": "High Resolution Canopy Height Maps v2 (CHMv2) by WRI and Meta, https://registry.opendata.aws/dataforgood-fb-forestsv2/ . Over Naga its pictures are from December 2015 to September 2019, so a tree may have been cut or planted since. Kinds are unknown."
   },
+  "greens": {
+    "scenes": [
+      "S2A_51PWR_20240223_0_L2A",
+      "S2B_51PWR_20240309_0_L2A",
+      "S2A_51PWR_20240324_0_L2A",
+      "S2A_51PWR_20240403_0_L2A",
+      "S2B_51PWR_20240408_0_L2A",
+      "S2A_51PWR_20240622_0_L2A",
+      "S2A_51PWR_20250331_0_L2A",
+      "S2B_51PWR_20260128_0_L2A",
+      "S2B_51PWR_20260418_0_L2A",
+      "S2C_51PWR_20261109_0_L2A",
+      "S2C_51PWR_20261209_0_L2A",
+      "S2C_51PWR_20261219_0_L2A"
+    ],
+    "credit": "Woods, grass and fields missing from OpenStreetMap: worked out from modified Copernicus Sentinel-2 data 2024–2026, ESA WorldCover 2021 (© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0) and the canopy heights.",
+    "source": "Sentinel-2 L2A cloud-optimized GeoTIFFs, https://registry.opendata.aws/sentinel-2-l2a-cogs/ ; ESA WorldCover 10 m 2021 v200, https://esa-worldcover.org/ . The twelve clearest pictures of the city between January 2024 and December 2026, in seven different months. What stays green through them is drawn as woods, what turns brown or bare as a field, and the rest as grass; no survey, and the kind of tree or crop is not known."
+  },
   "roof_colors": {
     "scenes": [
       "S2C_51PWR_20260304_0_L2A",
@@ -88,6 +106,45 @@
       "from_m": [60, 160],
       "source": "Uplands: the Bureau of Soils and Water Management's catalog 'Soils of the Philippines: The Soil Monolith Exhibition' (National Science Museum, Tokyo, December 2000) describes the soil of Barangay Carolina, Naga City, as dark reddish brown clay loam (https://www.academia.edu/14906416/SOILS_OF_THE_PHILIPPINES_THE_SOIL_MONOLITH_EXHIBITION). Plain: 'The Soils of the Philippines' (Carating, Galanta and Bacatio, Springer 2014), chapter 'The Soils of the Lowlands', has the Pili series, first described in the next town, as very dark brown to almost black, gray to light gray when dry, and Balongay clay, of which some 5,400 ha were mapped in Camarines Sur, as dark brown, grayish brown to nearly black (https://docplayer.net/65512724-The-soils-of-the-lowlands.html). Both were read as a web search quotes them. The heights between which one gives way to the other are an estimate: Carolina lies at about 190 m."
     }
+  },
+  "names": {
+    "first": [
+      "landmark/naga-metropolitan-cathedral",
+      "landmark/penafrancia-basilica",
+      "landmark/penafrancia-shrine",
+      "landmark/san-francisco-parish",
+      "landmark/plaza-rizal",
+      "landmark/plaza-quince-martires",
+      "landmark/plaza-quezon",
+      "landmark/universidad-de-santa-isabel",
+      "landmark/university-of-nueva-caceres",
+      "landmark/ateneo-de-naga-university",
+      "landmark/naga-city-hall",
+      "landmark/naga-city-civic-center",
+      "landmark/jesse-m-robredo-coliseum",
+      "landmark/naga-city-peoples-mall",
+      "landmark/naga-station",
+      "landmark/bicol-central-station",
+      "landmark/bicol-medical-center",
+      "landmark/malabsay-falls"
+    ],
+    "clear": [
+      { "landmark": "landmark/plaza-rizal", "area": [123.18458, 13.62295, 123.18518, 13.62377] },
+      { "landmark": "landmark/plaza-quezon", "area": [123.18485, 13.62378, 123.18544, 13.62421] },
+      {
+        "landmark": "landmark/plaza-quince-martires",
+        "area": [123.18571, 13.62423, 123.18614, 13.62477]
+      },
+      {
+        "landmark": "landmark/padre-jorge-barlin-plaza",
+        "area": [123.18519, 13.62543, 123.1853, 13.62561]
+      },
+      { "area": [123.18409, 13.62092, 123.1842, 13.62119] },
+      {
+        "landmark": "landmark/panganiban-rotonda",
+        "area": [123.20086, 13.62088, 123.20118, 13.62119]
+      }
+    ]
   },
   "facades": [
     {

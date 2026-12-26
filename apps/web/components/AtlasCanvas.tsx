@@ -8,6 +8,7 @@ import {
   type RuntimeCityLife,
   type RuntimeDialogueCatalog,
   type ClimateConfig,
+  type CityNames,
   type FacadeLook,
   type BillboardLook,
   type ScreenLook,
@@ -93,6 +94,7 @@ export function AtlasCanvas({
   subdivisionLabel,
   traffic,
   climate,
+  names,
   facades,
   screens,
   billboards,
@@ -103,6 +105,7 @@ export function AtlasCanvas({
   unpaved,
   concrete,
   quarters = false,
+  greens = false,
   roofs = false,
   humpsDerived = false,
 }: {
@@ -112,6 +115,7 @@ export function AtlasCanvas({
   unpaved?: string | undefined;
   concrete?: string | undefined;
   quarters?: boolean;
+  greens?: boolean;
   roofs?: boolean;
   humpsDerived?: boolean;
   slug: string;
@@ -120,6 +124,7 @@ export function AtlasCanvas({
   subdivisionLabel: string;
   traffic?: TrafficMix | undefined;
   climate?: ClimateConfig | undefined;
+  names?: CityNames | undefined;
   facades?: readonly FacadeLook[] | undefined;
   screens?: readonly ScreenLook[] | undefined;
   billboards?: readonly BillboardLook[] | undefined;
@@ -257,6 +262,7 @@ export function AtlasCanvas({
         unpaved,
         concrete,
         quartersUrl: quarters ? `/tiles/${slug}.quarters.json` : undefined,
+        greensUrl: greens ? `/tiles/${slug}.greens.pmtiles` : undefined,
         roofsUrl: roofs ? `/tiles/${slug}.roofs.json` : undefined,
         humps: { derive: humpsDerived },
         tilesUrl: `/tiles/${slug}.pmtiles`,
@@ -279,6 +285,7 @@ export function AtlasCanvas({
         life: lifeSettings(useLifeStore.getState(), past),
         traffic,
         climate,
+        names,
         facades,
         screens,
         billboards,
@@ -377,6 +384,7 @@ export function AtlasCanvas({
     tilesVersion,
     traffic,
     climate,
+    names,
     facades,
     screens,
     billboards,
@@ -387,6 +395,7 @@ export function AtlasCanvas({
     unpaved,
     concrete,
     quarters,
+    greens,
     roofs,
     humpsDerived,
   ]);
