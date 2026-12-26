@@ -7,8 +7,8 @@
 import { drawSeedOf, sample } from '../../life/exhaust';
 import { SHIRT_PAINTS, walkFlap } from '../../life/people';
 import { Paint } from '../../life/vehicles';
-import { mod } from '../../math';
 import type { Spot } from '../../fields/land';
+import { SettingOff } from '../setting-off';
 import { besideWay, type Laid } from './layout';
 
 export const STROLL = {
@@ -37,8 +37,6 @@ export const STROLL = {
   ],
   /** And the share of those who still set off in the rain; from how hard on it counts. */
   rain: { from: 0.08, share: 0.15 },
-  /** If another hour is picked than their walk would have got to, they are asked anew, min. */
-  leaps: 12,
 } as const;
 const Dice = { kind: 1, pace: 2, starts: 3, aside: 4, out: 5, shirt: 6, child: 7 } as const;
 const TAG = 0x5709;
@@ -59,8 +57,7 @@ export type Stroller = {
 };
 
 export class Strollers {
-  /** Who set off for the walk they are on, and at what minute of the day that was asked. */
-  private readonly asked = new Map<number, { trip: number; minutes: number; out: boolean }>();
+  private readonly asked = new SettingOff();
 
   /** Those on it now; an hour that was `picked` stands still while they walk. */
   on(
@@ -101,14 +98,8 @@ export class Strollers {
 
   /** Each makes up their mind at a barrier, and keeps to it until they are at the other. */
   private isOut(id: number, trip: number, minutes: number, since: number, rain: number): boolean {
-    const known = this.asked.get(id);
-    const began = mod(minutes - since, 24 * 60);
-    const leaps = known && Math.abs(mod(known.minutes - began + 720, 1440) - 720) > STROLL.leaps;
-    if (known?.trip === trip && !leaps) return known.out;
     const { from, share } = STROLL.rain;
-    const out = sample(id, trip, Dice.out) < outAt(began) * (rain > from ? share : 1);
-    this.asked.set(id, { trip, minutes: began, out });
-    return out;
+    return this.asked.isOut(id, trip, minutes, since, (began) => sample(id, trip, Dice.out) < outAt(began) * (rain > from ? share : 1)); // prettier-ignore
   }
   clear() {
     this.asked.clear();

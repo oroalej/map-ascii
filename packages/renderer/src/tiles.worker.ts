@@ -220,7 +220,8 @@ async function handle(request: WorkerRequest) {
     ]);
     return;
   }
-  const { layers: all, trucks } = withSites(grown ? { ...layers, [GREENS]: grown } : layers, {
+  // First, so what somebody has traced there wins from a park or a field of the same height under it.
+  const { layers: all, trucks } = withSites(grown ? { [GREENS]: grown, ...layers } : layers, {
     z,
     x,
     y,

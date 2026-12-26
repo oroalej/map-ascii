@@ -211,6 +211,11 @@ export type WildSound =
   // Somebody who goes down the steps into a pool or splashes in it, and children who laugh there (grounds/springs/).
   | 'dip'
   | 'frolic'
+  // A swing that goes to and fro, children at play, and a family that has found the middle of a maze
+  // (grounds/garden/).
+  | 'swing'
+  | 'giggle'
+  | 'found'
   // Glasses that meet at a table outside, and a laugh all around it (nightlife/tables.ts).
   | 'toast'
   | 'merry';

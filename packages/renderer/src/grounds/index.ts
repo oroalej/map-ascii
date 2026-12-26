@@ -16,6 +16,11 @@ import type { LngLat, Troop } from '../wildlife/scene';
 import { Troops } from '../wildlife/troops';
 import { courseOf, Mowing } from './course';
 import type { Taken } from '../fields';
+import { Mounds } from './forest';
+import { Tenders } from './forest/tenders';
+import { Gardens } from './garden';
+import { gardenPlan, SAND } from './garden/layout';
+import { Visitors } from './garden/visitors';
 import { Golfers } from './golfers';
 import { PondLife } from './pond-life';
 import { Banks } from './ponds';
@@ -45,11 +50,19 @@ type Name =
   | 'machine-yard'
   | 'power-station'
   | 'closed-road'
-  | 'road-lights';
+  | 'road-lights'
+  | 'maze'
+  | 'playground'
+  | 'young-forest';
 /** One of them, and its outline, m. */
 type Part = { name: Name; ring: Spot[]; box: Box };
 /** How far beside a road that isn't open yet nothing is grown, m. */
 const VERGE = 1.5;
+
+const playground = ([x, y]: Spot): Part => {
+  const ring: Spot[] = [[x - SAND, y - SAND], [x + SAND, y - SAND], [x + SAND, y + SAND], [x - SAND, y + SAND]]; // prettier-ignore
+  return { name: 'playground', ring, box: around(ring) };
+};
 
 export class Grounds extends Troops {
   protected readonly troops: readonly Troop[];
@@ -73,6 +86,8 @@ export class Grounds extends Troops {
     const open = (this.open = new Open(laid.open, ground));
     this.power = new PowerPeople(laid.stations ?? [], ground);
     const steel = new Power(laid.stations ?? [], laid.lines ?? [], ground);
+    const plans = (laid.gardens ?? []).map((garden) => gardenPlan(garden, ground));
+    const [gardens, mounds] = [new Gardens(plans, ground), new Mounds(laid.forests ?? [], ground)];
     const streets = (laid.streets ?? []).map((street) => streetOf(street, ground));
     const [day, roads] = [() => this.day, laid.roads ?? []];
     const works = dayOf(day);
@@ -85,6 +100,8 @@ export class Grounds extends Troops {
     this.stand = (...given) => {
       steel.draw(...given);
       rebuilt.stand(...given);
+      mounds.stand(...given);
+      gardens.stand(...given);
     };
     this.lawns = (...given) => {
       open.draw(...given);
@@ -95,6 +112,8 @@ export class Grounds extends Troops {
       steel.lay(...given);
       slabs.draw(...given);
       rebuilt.lay(...given);
+      mounds.draw(...given);
+      gardens.lay(...given);
     };
     this.troops = [
       new Golfers(courses, ground),
@@ -112,6 +131,8 @@ export class Grounds extends Troops {
       ...paved.map((road, i) => new RoadWork([road], ground, day, i + 1)),
       new Rebuilders(streets, ground, works),
       this.power,
+      new Visitors(plans, ground),
+      new Tenders(laid.forests ?? [], ground),
     ];
     const meters = (places: readonly LngLat[]) => places.map((at) => ground.meters(at));
     const those = (name: Name, all: readonly LngLat[][]): Part[] =>
@@ -119,7 +140,7 @@ export class Grounds extends Troops {
         const ring = meters(places);
         return { name, ring, box: around(ring) };
       });
-    const { tilled = [], landfills = [], depots = [], stations = [], sites = [] } = laid;
+    const { tilled = [], landfills = [], depots = [], stations = [], sites = [], forests = [] } = laid; // prettier-ignore
     this.parts = [
       ...those('large-fields', tilled.map(({ ring }) => ring)),
       ...those('open-country', (laid.open?.fields ?? []).map(({ ring }) => ring)),
@@ -131,6 +152,12 @@ export class Grounds extends Troops {
         const ring = bandOf(meters(line), wide / 2 + VERGE);
         return { name: 'closed-road', ring, box: around(ring) };
       }),
+      ...those('young-forest', forests.filter(({ seen, dump }) => seen >= dump).map(({ ring }) => ring)),
+      ...those('landfill', forests.filter(({ seen, dump }) => seen < dump).map(({ ring }) => ring)),
+      ...plans.flatMap(({ corners, play }): Part[] => [
+        { name: 'maze', ring: [...corners], box: around(corners) },
+        ...(play ? [playground(play.at)] : []),
+      ]),
     ]; // prettier-ignore
     const { parts } = this;
     this.taken = {
@@ -155,7 +182,7 @@ export class Grounds extends Troops {
   }
   /** All that no farm lies on. */
   private readonly parts: readonly Part[];
-  /** Where there are no farms: the large fields, the bare ground of a landfill, a yard of road machines or where somebody builds, open country, a power station and a road that isn't open yet. */
+  /** Where there are no farms: the large fields, the bare ground of a landfill, a yard of road machines or where somebody builds, open country, a power station, a road that isn't open yet, a garden's maze and a young forest. */
   readonly taken: Taken;
 
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */

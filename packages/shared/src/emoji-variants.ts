@@ -151,6 +151,9 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   humming: '⚡ ⚡👂 🔌 ⚡😮 👂 ⚡⚡ 🔌👀',
   pouring: '🧱 🧱😮 👷🧱 🚧 🧱👍 💪 😅',
   rebuilding: '🏗️ 🚧👀 🏗️😮 🚜 🔌👀 🚧⏳ 🌳😊',
+  lost: '🧭 🧭❓ 🌿🤔 😵 👀❓ 🧭😅 🔄',
+  found: '🎉 🎉😄 🙌 🏆 🌿🎉 😄🙌 👏',
+  sapling: '🌱 🌱💧 🌱😊 🌳 💧 🌱💚 🌱🌳',
   guided: '🛣️ 🛣️👀 💡👍 ✨ 🛣️😌 💡😮',
 });
 
@@ -305,6 +308,8 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'pouring',
     'rebuilding',
     'guided',
+    'lost',
+    'sapling',
   ]),
   foggy: 'drift',
   lit: 'hop',
