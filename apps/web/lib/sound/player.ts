@@ -1,4 +1,5 @@
 import { brightness } from './air';
+import { Balance, HELD, leads } from './balance';
 import type { Level } from './mix';
 import { load, PAD, recordingsOf } from './recordings';
 import {
@@ -28,10 +29,14 @@ const LAST_BREATH = { from: 0.6, ease: 0.15 } as const;
 const LET_GO_MS = 4000;
 /** A sound that was still being made when it was due plays if it is no later than this. */
 const LATE_MS = 1500;
-/** Shots sounding at once: more are dropped. Four churches that ring are up to fifteen of them. */
+/** Shots sounding at once: more are dropped, but for what leads (balance.ts). Four churches that ring are up to fifteen of them. */
 const MAX_SHOTS = 24;
 /** Whose last answers can still be ended. The ones before those are over, or as good as. */
 const MAX_ANSWERS = 12;
+/** How fast everything else dips under a sound that leads (balance.ts), and comes back, s. */
+const DIP = { down: 0.05, up: 0.4 } as const;
+/** So far ahead that is set, s: well past the next time `setLoops` is called. */
+const DIPS_AHEAD = 0.6;
 /** Seconds after which another take of a loop comes in, over so many: the next car, other drops. */
 const CHANGE_AFTER = [14, 32] as const;
 const CHANGE_EASE = 0.6;
@@ -273,6 +278,11 @@ export class Player {
   private readonly out: GainNode;
   /** What everything but the weather is heard through. */
   private readonly air: BiquadFilterNode;
+  /** The ways into those two for all that doesn't lead. */
+  private readonly beds: { out: GainNode; air: GainNode };
+  private readonly balance = new Balance();
+  /** What they dip to, and when: the first is where they are, or were last. */
+  private dips = [{ at: 0, level: 1 }];
   private readonly loops = new Map<
     string,
     Channel & { turn: Turn; drift: number; quietSince: number | null }
@@ -304,6 +314,9 @@ export class Player {
     this.air.type = 'lowpass';
     this.air.frequency.value = 18_000;
     this.air.connect(master);
+    this.beds = { out: this.context.createGain(), air: this.context.createGain() };
+    this.beds.out.connect(master);
+    this.beds.air.connect(this.air);
   }
 
   /** False until the browser lets the page make sound: after the visitor's first click or key. */
@@ -379,7 +392,7 @@ export class Player {
     return source;
   }
 
-  private channel(name: SoundName, { gain, pan, near }: Level): Channel {
+  private channel(name: SoundName, { gain, pan, near }: Level, inFull = false): Channel {
     const gainNode = this.context.createGain();
     gainNode.gain.value = gain;
     const panNode = this.context.createStereoPanner();
@@ -387,10 +400,11 @@ export class Player {
     const far = this.context.createBiquadFilter();
     far.type = 'lowpass';
     far.frequency.value = brightness(near);
+    const { out, air } = inFull ? { out: this.out, air: this.air } : this.beds;
     far
       .connect(gainNode)
       .connect(panNode)
-      .connect(OPEN.has(name) ? this.out : this.air);
+      .connect(OPEN.has(name) ? out : air);
     return { gain: gainNode, pan: panNode, far };
   }
 
@@ -459,11 +473,31 @@ export class Player {
     return (this.echo = into);
   }
 
-  /** Bring every loop to its level; the ones left out fade away. */
+  /** Have all else dip under what leads now or soon, on the beat, and come back after it. */
+  private dip() {
+    const time = this.context.currentTime;
+    let { level } = this.dips.filter(({ at }) => at <= time).at(-1) ?? this.dips[0]!;
+    const coming = this.balance.dips(time, time + DIPS_AHEAD);
+    // Nothing leads, or has just now.
+    if (level === 1 && this.dips.length === 1 && coming.every((dip) => dip.level === 1)) return;
+    this.dips = [{ at: time, level }];
+    const gains = [this.beds.out.gain, this.beds.air.gain];
+    for (const gain of gains) gain.cancelScheduledValues(time);
+    for (const dip of coming) {
+      if (dip.level === level) continue;
+      const ease = dip.level < level ? DIP.down : DIP.up;
+      for (const gain of gains) gain.setTargetAtTime(dip.level, dip.at, ease);
+      level = dip.level;
+      this.dips.push(dip);
+    }
+  }
+
+  /** Bring every loop to its level among the others; the ones left out fade away. */
   setLoops(levels: ReadonlyMap<LoopName, Level>, now: number) {
     const time = this.context.currentTime;
     const heard = new Set<string>();
-    for (const [name, level, side] of sides(levels)) {
+    this.dip();
+    for (const [name, level, side] of sides(this.balance.loops(levels))) {
       const { gain, pan, near, rate = 1, ending, pitch } = level;
       const key = `${name}${side}`;
       let loop = this.loops.get(key);
@@ -477,7 +511,7 @@ export class Player {
       if (!loop) {
         const made = this.bank.get(name, take);
         if (!made || ending) continue;
-        const channel = this.channel(name, { ...level, gain: 0 });
+        const channel = this.channel(name, { ...level, gain: 0 }, HELD.has(name));
         loop = {
           ...channel,
           turn: this.turn(name, take, made, channel.far),
@@ -529,7 +563,8 @@ export class Player {
   /**
    * Play a sound once, `delay` seconds from now: the next take of it, or the one that is always
    * `who`'s. Given `seconds`, it goes on that long, over and over if need be, and is cut short, as
-   * it is once `ended`, and then it doesn't start any more either.
+   * it is once `ended`, and then it doesn't start any more either. How loud it is among the others,
+   * and whether it is heard at all, is up to `Balance`, unless the visitor `wanted` it.
    */
   play(
     name: ShotName | Worded,
@@ -539,6 +574,7 @@ export class Player {
     who?: number,
     seconds?: number,
     ended?: AbortSignal,
+    wanted = false,
   ) {
     if (who !== undefined && name === 'grumble') who = GRUMBLERS[who % GRUMBLERS.length]!;
     const take = who === undefined ? this.next(name) : who % countOf(name);
@@ -548,9 +584,14 @@ export class Player {
     const start = (made: Take) => {
       if (ended?.aborted || !this.running || performance.now() - asked > 1000 * delay + LATE_MS)
         return;
-      if (this.shots.size >= MAX_SHOTS) return;
+      const inFull = leads(name, wanted);
+      if (this.shots.size >= MAX_SHOTS && !inFull) return;
       const { echo, ...here } = placed(name, level, this.setting);
-      const { far, gain, pan: end } = this.channel(name, here);
+      const at = this.context.currentTime + due();
+      const lasts = seconds ?? made.buffer.duration / rate;
+      const voice = this.balance.admit(name, here.gain, at, lasts, wanted);
+      if (!voice) return;
+      const { far, gain, pan: end } = this.channel(name, { ...here, gain: voice.gain }, inFull);
       const send = echo > 0 ? this.context.createGain() : undefined;
       if (send) {
         send.gain.value = echo;
@@ -565,14 +606,16 @@ export class Player {
         end.disconnect();
         send?.disconnect();
       };
-      const at = this.context.currentTime + due();
       source.start(at);
+      if (inFull) this.dip();
       const cut = (time: number) => {
         gain.gain.setTargetAtTime(0, time, FADE);
         source.stop(time + 8 * FADE);
       };
       ended?.addEventListener('abort', () => {
         cut(this.context.currentTime);
+        voice.to = Math.min(voice.to, this.context.currentTime);
+        if (inFull) this.dip();
         // What comes instead has its place at once.
         this.shots.delete(source);
       });
@@ -608,10 +651,11 @@ export class Player {
   }
 
   /** Play what answers a click, which may be the very one that lets the page make sound. */
-  async answer(...sound: Parameters<Player['play']>) {
+  async answer(...[name, level, delay, rate, who, seconds, ended]: Parameters<Player['play']>) {
     const asked = performance.now();
     await this.resume();
-    if (performance.now() - asked < LATE_MS) this.play(...sound);
+    if (performance.now() - asked < LATE_MS)
+      this.play(name, level, delay, rate, who, seconds, ended, true);
   }
 
   close() {
