@@ -4,12 +4,12 @@
  */
 import type { Landfill } from '@atlas/shared';
 import type { Drawing } from '../../drawings/frame';
-import type { Ground, Spot } from '../../fields/land';
+import { meet, type Box, type Ground, type Spot } from '../../fields/land';
 import { less, unit } from '../../fields/way';
 import { Yard, YARD } from '../../life/landfill/yard';
 import { apart } from '../../math';
 import { LANDFILL_LOOK, landfillFragment, landfillVertex } from '../../shaders/grounds/landfill';
-import { drawSheets, type Laid } from '../drawing';
+import { drawSheets, viewed, type Laid } from '../drawing';
 import { around, Sheet } from '../sheet';
 
 /** How much ground a texel is, m, and how wide the track is that the trucks drive on. */
@@ -23,26 +23,33 @@ const FILLS: Laid = {
 };
 
 export class Fills {
-  private laid: { sheet: Sheet; uniforms: NonNullable<Laid['uniforms']> }[] | undefined;
+  private readonly laid: {
+    box: Box;
+    made?: { sheet: Sheet; uniforms: NonNullable<Laid['uniforms']> };
+  }[];
   constructor(
     private readonly landfills: readonly Landfill[],
     private readonly ground: Ground,
-  ) {}
+  ) {
+    this.laid = landfills.map(({ yard }) => ({ box: around(yard.map((at) => ground.meters(at)), 2) })); // prettier-ignore
+  }
 
   draw: Drawing = (...given) => {
-    if (!this.landfills.length) return;
-    this.laid ??= this.landfills.map((landfill) => this.lay(landfill));
     const [, , , frame] = given;
+    const view = this.laid.length ? viewed(FILLS, this.ground, frame) : undefined;
+    // Each is laid out as it first comes into view.
+    const seen = view ? this.laid.flatMap((one, i) => (meet(one.box, view) ? [(one.made ??= this.lay(this.landfills[i]!, one.box))] : [])) : []; // prettier-ignore
+    if (!seen.length) return;
     const { wet = 0 } = frame.weather;
-    drawSheets({ ...FILLS, uniforms: { u_wet: wet } }, this.ground, this.laid, ...given);
+    drawSheets({ ...FILLS, uniforms: { u_wet: wet } }, this.ground, seen, ...given);
   };
 
-  private lay(landfill: Landfill) {
+  private lay(landfill: Landfill, box: Box) {
     const { ground } = this;
     const spots = (places: Landfill['yard']) => places.map((at) => ground.meters(at));
     const ends = ([a, b]: Landfill['face']): [Spot, Spot] => [ground.meters(a), ground.meters(b)];
     const { yard, heap, pit, way, face, deep, push = face } = landfill;
-    const sheet = new Sheet(around(spots(yard), 2), GRAIN);
+    const sheet = new Sheet(box, GRAIN);
     sheet.ring(0, spots(yard));
     sheet.ring(1, spots(heap));
     if (pit) sheet.ring(2, spots(pit));

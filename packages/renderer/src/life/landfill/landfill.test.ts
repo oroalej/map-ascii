@@ -83,6 +83,7 @@ it('has trucks come by the road, tip, and drive off, and nobody touches or jumps
   const labels = new Set<string>();
   let last = new Map<number, readonly [number, number]>();
   let [heaps, returned, came] = [0, 0, 0];
+  const speeds = new Set<number>();
   const dt = 0.1;
   for (let time = 0; time < 420; time += dt) {
     t.step(dt);
@@ -105,6 +106,12 @@ it('has trucks come by the road, tip, and drive off, and nobody touches or jumps
             expect(Math.hypot(x - ox, y - oy), `${one.fieldLabel} and ${other.fieldLabel} at ${time.toFixed(1)}`).toBeGreaterThan(2.6); // prettier-ignore
     const streets = t.lives()[0]!.movers.filter(({ vehicle }) => vehicle === 'garbagetruck');
     came = Math.max(came, streets.filter(({ service }) => service).length);
+    for (const { service, speed, extra } of streets)
+      if (!service) {
+        // Nor does anyone come for it once it has gone.
+        expect(extra).toBe(true);
+        speeds.add(Math.round((10 * speed) / homePm) / 10);
+      }
     returned = Math.max(returned, streets.filter(({ service }) => !service).length);
   }
   for (const part of [
@@ -118,6 +125,7 @@ it('has trucks come by the road, tip, and drive off, and nobody touches or jumps
     expect([...labels].some((one) => one.includes(part)), part).toBe(true);
   expect(heaps).toBeGreaterThan(0);
   expect(came).toBe(1);
+  expect([...speeds]).toEqual([4.2]);
   expect(returned).toBeGreaterThan(0);
 });
 
@@ -127,6 +135,12 @@ it('rests at night, in a storm and in the past', () => {
   const dark = seen();
   expect(dark.filter(({ vehicle }) => vehicle === 'garbagetruck')).toEqual([]);
   expect(dark.map(({ parked }) => parked)).toEqual([true, true]);
+  // Nobody sits in one of them, and a click has no answer.
+  const [landfill] = t.world.landfills!;
+  landfill!.show([], 19, undefined, (owner, agent) => {
+    expect(landfill!.tapped(owner)).toBeUndefined();
+    return agent;
+  });
   t.env = { ...t.env, minutes: 600, windPreset: 'storm' };
   t.step();
   expect(seen().every(({ parked }) => parked)).toBe(true);
@@ -145,6 +159,8 @@ it('is over once the view has moved on', () => {
   expect(landfills).toHaveLength(1);
   t.step();
   expect(seen().filter(({ vehicle }) => vehicle === 'garbagetruck')).toHaveLength(1);
+  t.world.clearTiles();
+  expect(seen()).toEqual([]);
 });
 
 it('calls a truck back to its place, has its driver say when it is empty, and answers a click', () => {

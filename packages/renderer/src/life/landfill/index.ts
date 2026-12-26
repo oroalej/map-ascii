@@ -39,9 +39,17 @@ export const LANDFILL = {
   /** None drives off while the next one has less than so far to go to there, m; that one waits so near. */
   clears: 90,
   waits: 26,
-  /** Where one that leaves is on its lane again, m from the end, and how often it tries to get in, s. */
+  /** How fast they drive on the street, and while the next one has to wait its turn, m/s. */
+  pace: 4.2,
+  creeps: 0.3,
+  /**
+   * Where one that leaves is on its lane again, m from the end, or this much along a shorter one; how
+   * often it tries to get in, s, and after how many times it is given up.
+   */
   joins: 15,
+  short: 0.6,
   tries: 0.5,
+  stuck: 120,
   /** A bubble shows for so long, s, and one says or shows something as often as this, 0-1. */
   bubble: 2.8,
   says: 0.6,
@@ -82,10 +90,12 @@ export class LandfillWork {
   private sent = 0;
   private away = 0;
   private joining = 0;
+  private tried = 0;
+  private open = false;
   private mouth: Mouth | undefined;
   private readonly box: LngLatBounds;
   /** What a driver says or shows, and until when. */
-  private readonly bubbles = new Map<object, { id: string; mood: EmojiMood; says?: DialogueWork; until: number }>(); // prettier-ignore
+  private readonly bubbles = new Map<object, { id: string; mood: EmojiMood; says?: DialogueWork; poke?: true; until: number }>(); // prettier-ignore
   private readonly told = new WeakMap<Truck, Truck['part']>();
   private time = 0;
 
@@ -113,7 +123,7 @@ export class LandfillWork {
     this.away = 0;
     this.time += dt;
     const [from, to] = this.yard.landfill.hours;
-    const open = minutes >= from * 60 && minutes < to * 60 && windPreset !== 'storm';
+    const open = (this.open = minutes >= from * 60 && minutes < to * 60 && windPreset !== 'storm');
     this.mouth = this.findMouth();
     if (!this.dozers.length) this.begin(open);
     this.coming(dt, open, zoom, today);
@@ -166,19 +176,31 @@ export class LandfillWork {
     if (mover) this.trucks.push(new Truck(mover, yard, yard.pads[Math.floor(sample(seed, 0, 2) * yard.pads.length)]!, undefined, seed)); // prettier-ignore
   }
   /** One on its lane on the way out, before it is among the traffic. */
-  private driver({ life, line, dir }: Mouth): Mover | undefined {
+  private driver({ life, line, dir, length }: Mouth): Mover | undefined {
     const { perMeter: pm } = life,
       seed = hashString(`${this.seed}/${this.sent}`) >>> 0,
       paint = PAINTS[Math.floor(sample(seed, 0, 1) * PAINTS.length)]!;
     const back = dir === 1 ? -1 : 1,
-      end = this.mouth!.length;
+      joins = joinsAt(length);
     return life.placeSeed(
       {
         ...{ kind: 'vehicle', vehicle: 'garbagetruck', line, dir: back, from: 0, d: 0 },
-        ...{ speed: 4.2 * pm, v: 0, paint, lane: 0, pause: 0, rank: 0, x: 0, y: 0, hx: 1, hy: 0 },
+        ...{
+          speed: LANDFILL.pace * pm,
+          v: 0,
+          extra: true,
+          paint,
+          lane: 0,
+          pause: 0,
+          rank: 0,
+          x: 0,
+          y: 0,
+          hx: 1,
+          hy: 0,
+        },
         routing: { seed, turns: 0 },
       },
-      (back === 1 ? LANDFILL.joins : end - LANDFILL.joins) * pm,
+      (back === 1 ? joins : length - joins) * pm,
     );
   }
 
@@ -219,8 +241,7 @@ export class LandfillWork {
     const pose = this.poseOf(run.life, body),
       far = apart(pose.at, [0, 0]),
       busy = !pad || trucks.some(({ moves }) => moves);
-    if (far < LANDFILL.waits && busy) run.pace = 0.3;
-    else delete run.pace;
+    run.pace = far < LANDFILL.waits && busy ? LANDFILL.creeps : LANDFILL.pace;
     if (run.life !== mouth?.life || run.mover.line !== mouth.line || run.mover.dir !== mouth.dir) return; // prettier-ignore
     if (far > LANDFILL.before + LANDFILL.within || busy) return;
     const { mover, life } = run,
@@ -228,6 +249,8 @@ export class LandfillWork {
     // Its run is over by itself once it is off the street, and whoever follows it with the camera stays with it.
     world.takeOver(life, mover);
     delete mover.service;
+    // Nobody comes for it once it has driven off.
+    Object.assign(mover, { extra: true, speed: LANDFILL.pace * life.perMeter });
     this.run = undefined;
     this.wait = this.between(LANDFILL.next, 5);
     trucks.push(new Truck(mover, this.yard, pad, { pose, v }, hashString(run.id) >>> 0));
@@ -263,19 +286,22 @@ export class LandfillWork {
       }
     }
     const gone = trucks.find(({ part }) => part === 'gone');
+    if (!gone) this.tried = 0;
     if (!gone || (this.joining -= dt) > 0) return;
     this.joining = LANDFILL.tries;
-    const { life, line, dir } = mouth ?? {};
-    // With its road out of reach nobody sees it, either.
+    const { life, line, dir, length } = mouth ?? {};
     if (
       life &&
-      !world.handBack(life, gone.mover, line!, dir === 1 ? -1 : 1, LANDFILL.joins, gone.v)
+      !world.handBack(life, gone.mover, line!, dir === 1 ? -1 : 1, joinsAt(length!), gone.v) &&
+      ++this.tried < LANDFILL.stuck
     ) {
       // prettier-ignore
       gone.v = 0;
       return;
     }
-    if (!life) world.forget(gone.mover);
+    // With its road out of reach nobody sees it, either; and one that never gets in is given up.
+    if (!life || this.tried >= LANDFILL.stuck) world.forget(gone.mover);
+    this.tried = 0;
     trucks.splice(trucks.indexOf(gone), 1);
   }
 
@@ -289,15 +315,15 @@ export class LandfillWork {
     if (part === 'backs') this.bubble(mover, 'slowly', 'backing-up');
     else this.bubble(mover, 'thumbs', 'emptied');
   }
-  private bubble(owner: object, mood: EmojiMood, says?: DialogueWork) {
+  private bubble(owner: object, mood: EmojiMood, says?: DialogueWork, poke?: true) {
     const id = `${this.yard.landfill.id}/${Math.round(this.time * 10)}`;
-    this.bubbles.set(owner, { id, mood, until: this.time + LANDFILL.bubble, ...(says && { says }) }); // prettier-ignore
+    this.bubbles.set(owner, { id, mood, until: this.time + LANDFILL.bubble, ...(says && { says }), ...(poke && { poke }) }); // prettier-ignore
   }
-  /** Somebody clicks on one of the vehicles there: its driver waves, or sweats at the levers. */
+  /** Somebody clicks on one of the vehicles there: its driver waves, or sweats at the levers. Nobody sits in one that rests. */
   tapped(owner: object): TapReply | undefined {
-    const mood = this.trucks.some(({ mover }) => mover === owner) ? 'wave' : this.dozers.some(({ dozer }) => dozer === owner) ? 'working' : undefined; // prettier-ignore
+    const mood = this.trucks.some(({ mover }) => mover === owner) ? 'wave' : this.open && this.dozers.some(({ dozer }) => dozer === owner) ? 'working' : undefined; // prettier-ignore
     if (!mood) return;
-    this.bubble(owner, mood);
+    this.bubble(owner, mood, undefined, true);
     return { mood, temper: 0 };
   }
 
@@ -317,7 +343,7 @@ export class LandfillWork {
         const all = (bubble.says && talk.lines.get(bubble.says)) ?? [];
         const line = all[Math.floor(sample(hashString(id), 0, 13) * all.length)];
         if (line) agent.speech = { id, exchangeId: line.id, line: 0 };
-        else if (talk.emoji) agent.emoji = { id, subject: 'driver', mood, event: true };
+        else if (talk.emoji) agent.emoji = { id, subject: 'driver', mood, event: true, ...(bubble.poke && { poke: true }) }; // prettier-ignore
       }
       return present(owner, agent);
     };
@@ -353,7 +379,7 @@ export class LandfillWork {
       admitted.push(
         says(dozer, {
           ...{ ...where, kind: 'vehicle', vehicle: 'bulldozer', paint: Paint.yellow },
-          ...(goes ? { dusty: dust[of] } : { parked: true }),
+          ...(goes ? { dusty: dust[of] } : !this.open && { parked: true }),
           ...(goes === 'back' && { backs: true }),
           fieldLabel: `Bulldozer ${does} (simulated)`,
         }),
@@ -380,8 +406,11 @@ export class LandfillWork {
     for (const { mover } of this.trucks) this.world.forget(mover);
     for (const pad of this.yard.pads) Object.assign(pad, { heap: 0, kept: undefined });
     this.run = this.wait = this.mouth = undefined;
+    this.tried = 0;
     this.trucks = [];
     this.dozers.length = 0;
     this.bubbles.clear();
   }
 }
+
+const joinsAt = (length: number) => Math.min(LANDFILL.joins, LANDFILL.short * length);
