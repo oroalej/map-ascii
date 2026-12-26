@@ -102,7 +102,7 @@ export class CueController<C extends { id: string }> {
       const agent = frame.agents[i]!;
       if (frame.carried !== undefined && agent.inspectionId === frame.carried) continue;
       const cue = this.config.pick(agent);
-      if (!cue) continue;
+      if (!cue || frame.conceals?.(agent)) continue;
       const pair = this.config.group?.(cue);
       if (pair) pairCounts!.set(pair, (pairCounts!.get(pair) ?? 0) + 1);
       if (this.config.requiresSpeakers(agent, cue) && !frame.speakers) continue;

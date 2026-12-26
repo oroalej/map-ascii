@@ -2,12 +2,15 @@ import type { BBox } from '@atlas/shared';
 import turfBbox from '@turf/bbox';
 import type { AtlasFeature } from '../03-normalize';
 import { OPEN_ID_PREFIX } from './open-buildings';
+import { SEEN_ID_PREFIX } from './seen-houses';
 import { inTerritory, removeVoid, type Territory } from './territory';
 
 /** From where it shows: the map's tiles are of no lower zoom, as the camera goes no farther out. */
 export const BEYOND_ZOOM = 15;
 
-/** The city's features, and apart from them the open buildings whose middle lies past its line. */
+const FOUND = [OPEN_ID_PREFIX, SEEN_ID_PREFIX];
+
+/** The city's features, and apart from them the houses of no map (`open:`, `seen:`) whose middle lies past its line. */
 export function splitHouses(
   features: readonly AtlasFeature[],
   territory: Territory,
@@ -17,7 +20,7 @@ export function splitHouses(
   for (const feature of features) {
     const [west, south, east, north] = turfBbox(feature) as BBox;
     const out =
-      String(feature.properties.id).startsWith(OPEN_ID_PREFIX) &&
+      FOUND.some((prefix) => String(feature.properties.id).startsWith(prefix)) &&
       !inTerritory((west + east) / 2, (south + north) / 2, territory);
     (out ? past : city).push(feature);
   }

@@ -1,4 +1,4 @@
-import type { BBox, Grounds as Laid } from '@atlas/shared';
+import type { BBox, Grounds as Laid, Landfill } from '@atlas/shared';
 import type * as GroundsModule from '../grounds';
 import type { Grounds } from '../grounds';
 import type { AtlasState } from './state';
@@ -10,25 +10,26 @@ const SOON = 0.003;
 /** From farther up nothing of theirs can be told apart, but for what the tiles have of it. */
 const FROM = 14.5;
 
-/** The golf courses and the ponds that no map has (grounds/), which only who comes near them needs. */
+/** The grounds that no map has (grounds/): golf courses, ponds, large fields and landfills, which only who comes near them needs. */
 export class GroundsState {
   private module: typeof GroundsModule | undefined;
   private asked = false;
   /** What there is of them in the year on the map, and what that was made from. */
   private all: Grounds | undefined;
   private laid: Laid | undefined;
+  private era: number | undefined;
   private boxes: readonly BBox[] = [];
 
   /** What there is of them in the year that the map shows, if the view is near any. */
   now(atlas: AtlasState): Grounds | undefined {
     const { grounds } = atlas.tileCache.source;
     if (!grounds || atlas.camera.zoom < FROM || inPast(atlas)) return undefined;
-    const dug = dugBy(grounds.ponds, atlas.timeline.era);
-    if (dug.length !== this.laid?.ponds.length) this.lay({ ...grounds, ponds: dug });
+    if (!this.laid || atlas.timeline.era !== this.era) this.lay(grounds, atlas);
     const [west, south, east, north] = viewBounds(atlas);
     if (!this.boxes.some((box) => box[0] < east && box[2] > west && box[1] < north && box[3] > south)) return undefined; // prettier-ignore
     if (!this.asked && atlas.modules.surfacesLoaded) {
       this.asked = true;
+      this.employ(atlas);
       void import('../grounds').then(
         (module) => {
           this.module = module;
@@ -52,10 +53,22 @@ export class GroundsState {
     this.all?.clear();
   }
 
-  private lay(laid: Laid) {
+  /** Who works at a landfill comes through the city's traffic (life/landfill/). */
+  private employ({ people, tileCache }: AtlasState) {
+    if (tileCache.source.grounds?.landfills?.length)
+      people.host.setLandfills(this.laid!.landfills ?? []);
+  }
+
+  private lay(grounds: Laid, atlas: AtlasState) {
+    this.era = atlas.timeline.era;
+    const laid = thereBy(grounds, this.era);
+    const { courses, ponds, tilled = [], landfills = [] } = laid;
+    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills?.length; // prettier-ignore
+    if (same) return;
     this.laid = laid;
     this.all = undefined;
-    const rings = [...laid.courses.map(({ outline }) => outline), ...laid.ponds.map(({ ring }) => ring)]; // prettier-ignore
+    if (this.asked) this.employ(atlas);
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...landfills.map(({ yard }) => yard)]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore
@@ -63,6 +76,9 @@ export class GroundsState {
   }
 }
 
-/** The ponds that were there by then; undefined is today. */
-export const dugBy = (ponds: Laid['ponds'], era = Infinity) =>
-  ponds.filter(({ from = -Infinity }) => era >= from);
+/** What there was of them by then; undefined is today. */
+export function thereBy(grounds: Laid, era = Infinity): Laid & { landfills: Landfill[] } {
+  const { ponds, landfills = [] } = grounds;
+  const there = ({ from = -Infinity }: { from?: number }) => era >= from;
+  return { ...grounds, ponds: ponds.filter(there), landfills: landfills.filter(there) };
+}

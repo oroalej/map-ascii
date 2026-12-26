@@ -16,6 +16,7 @@ import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import { contours } from 'd3-contour';
 import type { Geometry, MultiPolygon, Polygon, Position } from 'geojson';
 import { TILE_ZOOMS, type AtlasFeature, type AtlasProperties } from '../03-normalize';
+import { isCemetery } from './classify';
 import { cellMeters, fromCells, MOST_CELLS, toCells, type CanopyGrid } from './canopy-fetch';
 import { layerFor } from './classify';
 import { clearanceWidth } from './geo';
@@ -250,11 +251,7 @@ const LAID_OUT = 3;
 function curatedSites(features: readonly AtlasFeature[]): Position[][][] {
   const grounds = features.flatMap(({ geometry, properties }) => {
     const { id, class: cls, height, kind } = properties;
-    const plot =
-      cls === 'paving' ||
-      kind === 'landuse=cemetery' ||
-      kind === 'amenity=grave_yard' ||
-      (isBuilding(properties) && !height);
+    const plot = cls === 'paving' || isCemetery(kind) || (isBuilding(properties) && !height);
     if (curated.test(id) || !(plot || openGrounds.has(cls))) return [];
     return ringsOf(geometry).map((rings) => ({
       rings,

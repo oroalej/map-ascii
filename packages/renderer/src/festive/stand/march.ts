@@ -97,7 +97,7 @@ export function platoon(
       });
       // The men have rifles at their shoulders, which they spin overhead for those in the stand.
       if (drills) overhead(relief, head, 0.6, 0, TURNS[(stage.beat(8) + file + rank) & 3]!, STEEL, SHINES); // prettier-ignore
-      else if (!block.women && !up && scaleOf(stage) <= 1) overhead(relief, head, 0.1, -1, head.x ? '-' : '|', STEEL, LAND); // prettier-ignore
+      else if (!block.women && !up && scaleOf(stage) <= 1) overhead(relief, head, 0.1, -1, '|', STEEL, LAND); // prettier-ignore
     }
   }
   if (young && gale > 0.5) return seen;
@@ -112,7 +112,7 @@ function officer(relief: Relief, track: Track, s: number, off: number, cap: Ink,
   const faces = relief.at(at.x, at.y).faces(Math.cos(at.angle), Math.sin(at.angle)) > 0.2;
   const head = figure(relief, { coat: 0xe8ecf4, legs: 0x4a5a86, hair: cap, face: faces ? SKIN : undefined, hat: ['_', cap], arms: raised ? 'right' : 'down', sleeves: WHITE, step: strides(track, 0), on: LAND }); // prettier-ignore
   if (raised)
-    for (const more of [0.4, 1]) overhead(relief, head, more, 1, head.x ? '-' : '|', WHITE, SHINES); // prettier-ignore
+    for (const more of [0.4, 1]) overhead(relief, head, more, 1, '|', WHITE, SHINES); // prettier-ignore
   else overhead(relief, head, 0.1, 1, '/', STEEL, LAND);
   return true;
 }
@@ -209,8 +209,8 @@ export function band(
   return ahead(relief, track, part.index, front, age, { cover, gale }) || seen;
 }
 /** Puts what somebody holds beside their face, as high up as it is. */
-function beside(relief: Relief, { across, down, x }: Head, high: number, glyph: string, ink: Ink) {
-  relief.put(across + (x ? 0 : 1), down + (x ? 1 : 0), high + 0.2, glyph, ink, SHINES);
+function beside(relief: Relief, { across, down }: Head, high: number, glyph: string, ink: Ink) {
+  relief.put(across + 1, down, high + 0.2, glyph, ink, SHINES);
 }
 
 /** How tall a drum major is, m, with a shako and a plume over that; and how long the mace is held up. */
@@ -245,14 +245,15 @@ function ahead(
     const up = whistled < MAJOR.holds || (age !== undefined && age < MAJOR.holds);
     const head = figure(relief, { coat, legs: WHITE, hair: HAIR, face: faces ? SKIN : undefined, arms: 'right', sleeves: WHITE, step: beat & 1 ? 1 : 2, on: SHINES }, 0, MAJOR.tall); // prettier-ignore
     // Whoever is behind them is kept a character off, so all of them stands out.
-    for (const side of [-1, 1]) for (const least of [1, 2]) overhead(relief, head, MAJOR.shako, side, ' ', 0, LAND, least); // prettier-ignore
-    overhead(relief, head, MAJOR.shako, 0, 'H', cap, SHINES);
-    overhead(relief, head, MAJOR.plume, 0, head.x ? '=' : '|', WHITE, SHINES, 2);
+    if (!head.above) for (const side of [-1, 1]) for (const least of [1, 2]) overhead(relief, head, MAJOR.shako, side, ' ', 0, LAND, least); // prettier-ignore
+    // From above it covers their head.
+    const over = head.above ? 0 : 1;
+    overhead(relief, head, MAJOR.shako, 0, 'H', cap, SHINES, over);
+    overhead(relief, head, MAJOR.plume, 0, head.x ? '-' : '|', WHITE, SHINES, over + 1);
     // The mace goes up and down with the step, and is held high at the whistle.
     const lift = up ? 1.7 : beat & 1 ? 0.35 : 0;
     const side = Math.max(stage.wide * 2, 0.8);
-    const [hx, hy] = head.x ? [0, Math.max(stage.tall, 0.8)] : [side, 0];
-    const [mx, my] = [major.x + hx, major.y + hy];
+    const [mx, my] = [major.x + side, major.y];
     stick(relief, [mx, my, 0.7 + lift], [mx, my, 2.1 + lift], mix(GOLD, 0, 0.15), SHINES);
     const [tx, ty] = relief.seen(mx, my, 2.35 + lift);
     relief.put(Math.floor(tx / stage.wide) - relief.col, Math.floor(ty / stage.tall) - relief.row, 2.35 + lift, up || beat % 4 === 0 ? '*' : '0', mix(GOLD, WHITE, up ? 0.7 : 0.3), SHINES); // prettier-ignore

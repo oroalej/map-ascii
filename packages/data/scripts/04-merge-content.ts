@@ -9,7 +9,12 @@ import turfCentroid from '@turf/centroid';
 import type { Geography } from './02-convert';
 import type { AtlasFeature } from './03-normalize';
 import { placeArt } from './lib/art';
-import { applyBuildingHeights, curatedHeights, readBuildingHeights } from './lib/building-heights';
+import {
+  applyBuildingHeights,
+  curatedHeights,
+  readBuildingHeights,
+  standingCells,
+} from './lib/building-heights';
 import { canopyFeatures } from './lib/canopy';
 import { fetchCanopy } from './lib/canopy-fetch';
 import { planParts } from './lib/plan';
@@ -20,6 +25,7 @@ import { finalizeDetailSelections, mergeSiteDetails } from './lib/site-detail';
 import { mergeLifeSites } from './lib/life-sites';
 import { openBuildingFeatures } from './lib/open-buildings';
 import { splitHouses } from './lib/beyond';
+import { SEEN_ID_PREFIX, seenHouses } from './lib/seen-houses';
 import type { OpenBuildings } from './lib/open-buildings-fetch';
 import { mergeTraffic } from './lib/traffic';
 import { applyRoadExclusions } from './lib/streets';
@@ -315,6 +321,8 @@ export const step: Step = {
     const seasonal = (city.life?.seasons ?? []).flatMap((s) =>
       (s.grounds ?? []).map((g) => g.ring),
     );
+    // Houses past the city's line are found as well (19-beyond).
+    const everywhere = { ...territory, territory: null, void: null };
     // Late, so every mapped or curated feature has already taken its ground.
     if (city.open_buildings) {
       const { buildings } = await readJson<OpenBuildings>(
@@ -326,24 +334,46 @@ export const step: Step = {
         cemeteries.features,
         buildings,
         city.open_buildings,
-        // Past the city's line as well (step 18).
-        { ...territory, territory: null, void: null },
+        everywhere,
         subdivisions,
         seasonal,
+        { tombs: !!city.seen_houses },
       );
       for (const feature of open.features) cemeteries.features.push(feature);
       console.log(`  open buildings: ${JSON.stringify(open.stats)}`);
     }
-    // Once every building is on the map: they are what the picture is lined up with.
-    if (city.building_heights) {
-      const { year, mistyped, misread } = city.building_heights;
-      const heights = applyBuildingHeights(
+    const heights =
+      city.building_heights &&
+      (await readBuildingHeights(
+        detailBbox,
+        city.building_heights.year,
+        join(rawDir, files.rawTemporal),
+      ));
+    if (city.seen_houses && heights) {
+      const seen = openBuildingFeatures(
         cemeteries.features,
-        await readBuildingHeights(detailBbox, year, join(rawDir, files.rawTemporal)),
-        { curated: curatedHeights(content), mistyped, misread },
+        seenHouses(heights.presence, standingCells(cemeteries.features, heights.presence), (at) =>
+          inTerritory(...at, everywhere),
+        ),
+        { min_confidence: 0 },
+        everywhere,
+        subdivisions,
+        seasonal,
+        { idPrefix: SEEN_ID_PREFIX, tombs: true },
       );
-      for (const warning of heights.warnings) console.warn(`  warning: ${warning}`);
-      console.log(`  building heights: ${JSON.stringify(heights.stats)}`);
+      for (const feature of seen.features) cemeteries.features.push(feature);
+      console.log(`  seen houses: ${JSON.stringify(seen.stats)}`);
+    }
+    // Once every building is on the map: they are what the picture is lined up with.
+    if (city.building_heights && heights) {
+      const { mistyped, misread } = city.building_heights;
+      const applied = applyBuildingHeights(cemeteries.features, heights, {
+        curated: curatedHeights(content),
+        mistyped,
+        misread,
+      });
+      for (const warning of applied.warnings) console.warn(`  warning: ${warning}`);
+      console.log(`  building heights: ${JSON.stringify(applied.stats)}`);
     }
     for (const { properties } of cemeteries.features) delete properties.height_mapped;
     // Last, so that no trunk stands in a building or on anything mapped.

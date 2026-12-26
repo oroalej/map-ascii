@@ -28,6 +28,12 @@ it('finds who is in the pointed cell, and where in it', () => {
   expect([sx, sy]).toEqual([Math.floor(0.6 * SUB.cols), Math.floor(0.1 * SUB.rows)]);
 });
 
+it('finds nobody who has made room for an event', () => {
+  const conceals = (agent: VisibleAgent) => agent === ann;
+  expect(pointedAgent(px(5.6, 3.1), { ...frame([2, 2]), conceals }).agent).toBeNull();
+  expect(pointedAgent(px(8.5, 3.5), { ...frame([2, 2]), conceals }).agent).toBe(ben);
+});
+
 it('finds the nearest whose drawing reaches the pointer, and looks at the cell they are in', () => {
   expect(pointedAgent(px(6.5, 3.5), frame()).agent).toBeNull();
   const near = pointedAgent(px(6.5, 3.5), frame([2.5, 1.5]));

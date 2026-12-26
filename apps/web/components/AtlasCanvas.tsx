@@ -18,6 +18,7 @@ import {
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import {
   isCityEmergency,
+  isCityGatherings,
   isCityHills,
   isCityLay,
   isCityRelief,
@@ -83,6 +84,8 @@ const loadRelief = cityJson('relief', isCityRelief);
 const loadSilt = cityJson('silt', isCitySilt);
 /** Asked for by the renderer with the fields, and in the first hard rain. */
 const loadLay = cityJson('lay', isCityLay);
+/** With a school or its sports complex close by. */
+const loadGatherings = cityJson('gatherings', isCityGatherings);
 const loadRunoff = cityJson('runoff', isCityRunoff);
 /** And this one with the mountain in view. */
 const loadHills = cityJson('hills', isCityHills);
@@ -111,6 +114,7 @@ export function AtlasCanvas({
   overlays,
   roofs = false,
   grounds,
+  gatherings = false,
   humpsDerived = false,
 }: {
   metaState: MetaState;
@@ -124,6 +128,7 @@ export function AtlasCanvas({
   roofs?: boolean;
   /** What they cover (`<slug>.grounds.json`). */
   grounds?: readonly BBox[] | undefined;
+  gatherings?: boolean;
   humpsDerived?: boolean;
   slug: string;
   tilesVersion?: string | undefined;
@@ -243,7 +248,7 @@ export function AtlasCanvas({
     // The life layer's settings are remembered in this browser; its month is the URL's.
     const { day } = cityTime(new Date(), { timezone, lng: camera.lng });
     const month = useLifeStore.getState().month ?? linked.month;
-    restoreLife(slug, cityLife?.seasons, day, month);
+    restoreLife(slug, cityLife?.seasons, day, month, linked.season);
     const speechPrefs = dialogue
       ? loadSpeechPrefs(slug, dialogue)
       : { enabled: false, translation: null };
@@ -304,6 +309,7 @@ export function AtlasCanvas({
         runoff: climate?.runoff && (() => loadRunoff(slug)),
         hills: climate?.mountain && (() => loadHills(slug)),
         lay: climate?.crops?.lay && (() => loadLay(slug)),
+        gatherings: gatherings ? () => loadGatherings(slug) : undefined,
         timezone,
         cityLife,
         dialogue,
@@ -411,6 +417,7 @@ export function AtlasCanvas({
     overlays,
     roofs,
     grounds,
+    gatherings,
     humpsDerived,
   ]);
 

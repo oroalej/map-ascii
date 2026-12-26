@@ -19,9 +19,9 @@ const COVER_ZOOM = 15;
 
 // Build <city>.beyond.pmtiles: the roads, houses, water and names past the city's line, as far as the
 // camera goes. The city's own tiles end at the line (05-tiles). It needs step 04's features, and
-// changes no other output, so `--from 18` runs beside the published tiles.
+// changes no other output, so `--from 19` runs beside the published tiles.
 export const step: Step = {
-  name: '18-beyond',
+  name: '19-beyond',
   async run({ city, buildDir, outDir }) {
     const territory = Territory.parse(await readJson(join(buildDir, files.territory)));
     const past = beyondTerritory(territory);

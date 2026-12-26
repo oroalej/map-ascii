@@ -1,6 +1,6 @@
 /**
  * Grounds that somebody laid out and no map has (`<city>.grounds.json`, DATA.md): a golf course with
- * its holes, and ponds with banks of earth round them. Traced from satellite pictures in the city's
+ * its holes, ponds with banks of earth round them, a landfill, and fields that tractors work. Traced from satellite pictures in the city's
  * pack (`grounds/`) and put together by the pipeline, trees and bunkers too. Zod-free: the tile
  * worker checks it with `isGrounds`.
  */
@@ -34,7 +34,44 @@ export type Pond = {
   /** The year it was dug, where satellites saw that; without one it is older than today's map. */
   from?: number;
 };
-export type Grounds = { courses: GolfCourse[]; ponds: Pond[] };
+/** Where a city brings its garbage: trucks tip it along a line, and bulldozers push it over the edge. */
+export type Landfill = {
+  id: string;
+  /** All of its ground that is bare, not closed; and of that the covered heap, and where only earth is dug. */
+  yard: Place[];
+  heap: Place[];
+  pit?: Place[];
+  /** From the end of the road that leads there to where its trucks turn round. */
+  way: Place[];
+  /** Where they back up to, from its near end on; what they tip lies on the side of the heap, so deep, m. */
+  face: [Place, Place];
+  deep: number;
+  /** Where a second bulldozer pushes earth, from and to. */
+  push?: [Place, Place];
+  /** When anybody works there, h. */
+  hours: [number, number];
+  /** The year it opened. */
+  from?: number;
+};
+/** A field so large that tractors work it, along lines that lie `way`, radians from east round through south. */
+export type TilledField = {
+  ring: Place[];
+  way: number;
+  /** Whether they are at it; if not it lies as they have left it. */
+  worked?: true;
+  /** What it looks like then: plowed, harrowed, or planted. */
+  lies: TilledStage;
+};
+/** What a tractor makes of a field, one after the other. */
+export const TILLED = ['plowed', 'harrowed', 'planted'] as const;
+export type TilledStage = (typeof TILLED)[number];
+/** `landfills` and `tilled` are missing from a file older than they are. */
+export type Grounds = {
+  courses: GolfCourse[];
+  ponds: Pond[];
+  landfills?: Landfill[];
+  tilled?: TilledField[];
+};
 
 /** How wide the banks of earth between the ponds are, m, from the water out. */
 export const DIKE = 2.2;
@@ -66,15 +103,41 @@ function isCourse(value: unknown): value is GolfCourse {
   );
 }
 
+function isLandfill(value: unknown): value is Landfill {
+  if (!value || typeof value !== 'object') return false;
+  const { id, yard, heap, pit, way, face, deep, push, hours, from } = value as Partial<Landfill>;
+  return (
+    typeof id === 'string' &&
+    places(yard, 3) &&
+    places(heap, 3) &&
+    (pit === undefined || places(pit, 3)) &&
+    places(way, 2) &&
+    places(face, 2) &&
+    Number.isFinite(deep) &&
+    (push === undefined || places(push, 2)) &&
+    numbers(hours, 2) &&
+    (from === undefined || Number.isInteger(from))
+  );
+}
+const isTilled = (value: unknown): value is TilledField => {
+  if (!value || typeof value !== 'object') return false;
+  const { ring, way, lies } = value as Partial<TilledField>;
+  return places(ring, 3) && Number.isFinite(way) && TILLED.includes(lies as TilledStage);
+};
+
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds } = value as Partial<Grounds>;
+  const { courses, ponds, landfills = [], tilled = [] } = value as Partial<Grounds>;
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
     Array.isArray(ponds) &&
     ponds.every(
       ({ ring, from }) => places(ring, 3) && (from === undefined || Number.isInteger(from)),
-    )
+    ) &&
+    Array.isArray(landfills) &&
+    landfills.every(isLandfill) &&
+    Array.isArray(tilled) &&
+    tilled.every(isTilled)
   );
 };

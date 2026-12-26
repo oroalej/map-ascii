@@ -57,12 +57,13 @@ it('sets the open buildings past the line apart, and nothing else', () => {
     [
       feature('open:in', bboxPolygon([0.09, 0.05, 0.105, 0.06])),
       feature('open:out', bboxPolygon([0.095, 0.05, 0.12, 0.06])),
+      feature('seen:out', bboxPolygon([0.13, 0.05, 0.14, 0.06])),
       feature('osm:way/1', bboxPolygon([0.15, 0.05, 0.16, 0.06])),
     ],
     city,
   );
   expect(out.map((side) => side.map(({ properties }) => properties.id))).toEqual([
     ['open:in', 'osm:way/1'],
-    ['open:out'],
+    ['open:out', 'seen:out'],
   ]);
 });

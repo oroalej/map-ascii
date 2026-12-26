@@ -10,12 +10,13 @@ import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import type { Geometry, MultiPolygon, Polygon, Position } from 'geojson';
 import { difference } from 'polyclip-ts';
 import { TILE_ZOOMS, type AtlasFeature, type AtlasProperties } from '../03-normalize';
-import { buildingHeight, kindOf } from './classify';
+import { buildingHeight, isCemetery, kindOf } from './classify';
 import { clearanceWidth, localFrame } from './geo';
 import type { OpenBuilding } from './open-buildings-fetch';
+import { detailSelectionOf } from './site-detail';
 import { inTerritory, type Territory } from './territory';
 
-type Config = NonNullable<City['open_buildings']>;
+type Config = Pick<NonNullable<City['open_buildings']>, 'min_confidence' | 'offsets_m'>;
 type Ring = LngLat[];
 type Poly = Ring[];
 /**
@@ -25,7 +26,15 @@ type Poly = Ring[];
  * site the city pack sets things up on for a season, which must stay entirely clear.
  */
 type Kind = 'reserved' | 'wall' | 'way' | 'ground';
-type Obstacle = { kind: Kind; shape: Poly; bbox: BBox };
+type Obstacle = {
+  kind: Kind;
+  shape: Poly;
+  bbox: BBox;
+  /** The mapped cemetery that this ground is. */
+  cemetery?: AtlasProperties;
+  /** A row of graves, which a tomb's roof may cover. */
+  burial?: boolean;
+};
 
 /** The most of a footprint each obstacle may cover before the footprint is dropped. */
 const maxCovered: Record<Kind, number> = {
@@ -38,6 +47,11 @@ const maxCovered: Record<Kind, number> = {
 export const OPEN_ID_PREFIX = 'open:';
 /** Smaller footprints are sheds, vehicles, or what trimming left behind. */
 export const MIN_AREA_M2 = 12;
+/** What stands in a cemetery is a tomb, up to this size: a larger roof is something else. */
+const MAX_TOMB_M2 = 150;
+/** A family tomb with a roof on it: an estimate, for all of them. */
+const TOMB_HEIGHT_M = 3;
+export const TOMB_KIND = 'building=mausoleum';
 const CELL_M = 40;
 const RAIL_WIDTH_M = 4;
 /** Below this, a corner is rounding (tile coordinates are coarser at every zoom). */
@@ -264,7 +278,7 @@ function crossesItself(ring: Ring): boolean {
 function groundKind({ id, class: cls, height, kind }: AtlasProperties): Kind | undefined {
   // A campus or churchyard shares the building class without a height; it isn't a wall.
   if (cls.startsWith('building')) return height ? 'wall' : undefined;
-  if (openGround.has(cls) || kind === 'landuse=cemetery') return 'ground';
+  if (openGround.has(cls) || isCemetery(kind)) return 'ground';
   // Curated lawns were traced around the roofs that stand there. Farmland and OSM's broad
   // meadows weren't, and houses do stand in them.
   if (id.startsWith('cover:') && cls !== 'farmland') return 'ground';
@@ -275,14 +289,27 @@ export type OpenBuildingStats = {
   added: number;
   bySource: Record<string, number>;
   trimmed: number;
+  /** Of `added`: those in a mapped cemetery. */
+  tombs: number;
   dropped: Record<'outside' | 'confidence' | 'small' | Kind | 'tree' | 'malformed', number>;
 };
+
+/** A tomb belongs to its cemetery, as the rows of graves do (cemeteries.ts): a click selects that. */
+const tombOf = (cemetery: AtlasProperties) => ({
+  class: 'building_part' as const,
+  kind: TOMB_KIND,
+  height: TOMB_HEIGHT_M,
+  detail_blocked: true,
+  detail_parent: cemetery.id,
+  detail_selection: JSON.stringify(detailSelectionOf(cemetery)),
+});
 
 /**
  * Machine-mapped footprints (Overture's Google and Microsoft buildings) for the buildings OSM
  * lacks, as ordinary buildings with ids `open:<…>`. What is mapped or curated always wins: a
  * footprint on a mapped building, on open ground, or around a mapped tree trunk is dropped, and
- * one that grazes a road or river is trimmed to its edge.
+ * one that grazes a road or river is trimmed to its edge. With `tombs`, those in a mapped cemetery
+ * are added as the roofed tombs they are, a part of it, instead of being dropped.
  */
 export function openBuildingFeatures(
   features: readonly AtlasFeature[],
@@ -291,13 +318,14 @@ export function openBuildingFeatures(
   territory: Territory,
   subdivisions: readonly SubdivisionArea[],
   reserved: readonly LngLat[][] = [],
+  { idPrefix = OPEN_ID_PREFIX, tombs = false }: { idPrefix?: string; tombs?: boolean } = {},
 ): { features: AtlasFeature[]; stats: OpenBuildingStats } {
   const [west, south, east, north] = territory.regionBounds;
   const frame = localFrame([west, south], (south + north) / 2);
   const region = boundsOf([frame.toMeters([west, south]), frame.toMeters([east, north])]);
   const obstacles = new Grid<Obstacle>();
   const trunks = new Grid<{ bbox: BBox; at: LngLat }>();
-  const add = (kind: Kind, exact: Poly) => {
+  const add = (kind: Kind, exact: Poly, of?: Pick<Obstacle, 'cemetery' | 'burial'> | false) => {
     const shape = exact.map(snap);
     const bbox = boundsOf(shape[0]!);
     // Clip the index, not the shape: region-wide lakes and rivers reach far beyond the city.
@@ -308,7 +336,7 @@ export function openBuildingFeatures(
       Math.min(bbox[3], region[3]),
     ];
     if (inside[0] < inside[2] && inside[1] < inside[3])
-      obstacles.add({ kind, shape, bbox: inside });
+      obstacles.add({ kind, shape, bbox: inside, ...of });
   };
   for (const { geometry, properties } of features) {
     const cls = properties.class;
@@ -334,6 +362,10 @@ export function openBuildingFeatures(
         add(
           kind,
           rings.map((ring) => ring.map(frame.toMeters)),
+          tombs && {
+            ...(isCemetery(properties.kind) && { cemetery: properties }),
+            ...(properties.kind?.startsWith('burial=') && { burial: true }),
+          },
         );
   }
 
@@ -342,6 +374,7 @@ export function openBuildingFeatures(
   const stats: OpenBuildingStats = {
     added: 0,
     bySource: {},
+    tombs: 0,
     trimmed: 0,
     dropped: {
       outside: 0,
@@ -361,6 +394,10 @@ export function openBuildingFeatures(
   // past tippecanoe's size limit, which then thins out roads and labels to fit.
   const band = tileZoomRange(featureZoomBand('building'), TILE_ZOOMS);
   const tippecanoe = { layer: 'buildings' as const, ...band, minzoom: band.minzoom + 1 };
+  const tombTiles = {
+    layer: 'buildings' as const,
+    ...tileZoomRange(featureZoomBand('building_part'), TILE_ZOOMS),
+  };
   const properties = {
     class: 'building' as const,
     kind: kindOf({ building: 'yes' })!,
@@ -392,10 +429,19 @@ export function openBuildingFeatures(
     }
     let shape: Poly = [ring];
     const near = obstacles.near(bbox);
+    const middle = frame.toMeters(center);
+    const cemetery =
+      area <= MAX_TOMB_M2
+        ? near.find(
+            (o) =>
+              o.cemetery &&
+              booleanPointInPolygon(middle, { type: 'Polygon', coordinates: o.shape }),
+          )
+        : undefined;
     for (const kind of ['reserved', 'wall', 'ground', 'way'] as const) {
       const before = polyArea(shape);
       for (const o of near) {
-        if (o.kind !== kind) continue;
+        if (o.kind !== kind || o === cemetery || (cemetery && o.burial)) continue;
         const left = kind === 'way' ? cutAtEdge(shape, o.shape[0]!) : cutOut(shape, o.shape);
         if (!left) {
           stats.dropped[kind]++;
@@ -425,7 +471,7 @@ export function openBuildingFeatures(
     if (polyArea(shape) < area - 0.01) stats.trimmed++;
     add('wall', shape);
 
-    const id = `${OPEN_ID_PREFIX}${building.id.replaceAll('-', '').slice(0, 12)}`;
+    const id = `${idPrefix}${building.id.replaceAll('-', '').slice(0, 12)}`;
     if (ids.has(id)) throw new Error(`Duplicate open building id: ${id} (${building.id})`);
     ids.add(id);
     const subdivision = subdivisions.find((a) =>
@@ -441,13 +487,14 @@ export function openBuildingFeatures(
       },
       properties: {
         id,
-        ...properties,
+        ...(cemetery ? tombOf(cemetery.cemetery!) : properties),
         ...(subdivision && { subdivision: subdivision.name }),
         ...(subdivision?.approximate && { subdivision_approx: true }),
       },
-      tippecanoe: { ...tippecanoe },
+      tippecanoe: { ...(cemetery ? tombTiles : tippecanoe) },
     });
     stats.added++;
+    if (cemetery) stats.tombs++;
     stats.bySource[building.source] = (stats.bySource[building.source] ?? 0) + 1;
   }
   return { features: out, stats };
