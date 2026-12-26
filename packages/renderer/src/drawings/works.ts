@@ -59,12 +59,12 @@ const LIT_CONE: readonly Art[] = [[['(*)', 'pAp']], [['*', 'A']]];
 /** How tall each is, m, for its shadow, and those that grow when there is all of it. The rest is flat. */
 export const WORKS_TALL: Partial<Record<WorksThing['kind'], number>> = {
   ...{ cone: 0.7, sack: 0.5, mixer: 1.4, hut: 2.5, barrier: 0.9 },
-  ...{ soil: 1, sand: 1.2, gravel: 1, blocks: 1.4, bars: 0.4 },
+  ...{ dump: 1.3, soil: 1, sand: 1.2, gravel: 1, blocks: 1.4, bars: 0.4 },
 };
 /** What stands about on a building site: what each is filled with. */
 const STACKS: Partial<Record<WorksThing['kind'], string>> = { hut: '=', blocks: '#', bars: '=' };
 /** From thin at its edge to thick in its middle. */
-const THICK = { soil: '.:%%#', sand: '.::%%', gravel: '.:oo8' } as const;
+const THICK = { soil: '.:%%#', sand: '.::%%', gravel: '.:oo8', dump: '~%&#$' } as const;
 
 /**
  * One of them, `angle` radians clockwise from facing right, a character covering `wide` by `tall` m:
@@ -85,7 +85,7 @@ export function worksStamp(
   if (small) return artStamp(small[size] ?? small.at(-1)!);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const [ax, ay] = [Math.abs(cos), Math.abs(sin)];
-  const heap = kind === 'soil' || kind === 'sand' || kind === 'gravel';
+  const heap = kind === 'soil' || kind === 'sand' || kind === 'gravel' || kind === 'dump';
   // None is so narrow that it would have gaps.
   const long = Math.max(length, (ax * wide + ay * tall) * 0.95),
     broad = Math.max(width, (ax * tall + ay * wide) * 0.95);
@@ -114,6 +114,8 @@ export function worksStamp(
       const glyph = ramp[Math.min(ramp.length - 1, Math.floor(at))]!;
       // The light comes from the upper left.
       const side = (col + 0.5) / cols + (row + 0.5) / rows - 1;
+      // Bags, cartons and plastic, whatever color those are.
+      if (kind === 'dump') return [[Role.lit, Role.paint, Role.paint, Role.roof, Role.shade][Math.floor(sample(col, row, 6) * 5)]!, glyph]; // prettier-ignore
       return [side < -0.2 ? Role.lit : side > 0.3 ? Role.shade : Role.paint, glyph];
     }
     const [left, right, up, down] = [

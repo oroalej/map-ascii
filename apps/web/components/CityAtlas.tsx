@@ -108,6 +108,8 @@ export type CityAtlasProps = {
   greens?: boolean;
   /** Whether its roofs' colors have been measured (`<slug>.roofs.json`). */
   roofs?: boolean;
+  /** Whether it has a golf course or ponds that no map has (`<slug>.grounds.json`). */
+  grounds?: boolean;
   humpsDerived?: boolean;
 };
 
@@ -132,6 +134,7 @@ export function CityAtlas({
   quarters = false,
   greens = false,
   roofs = false,
+  grounds = false,
   humpsDerived = false,
 }: CityAtlasProps) {
   const {
@@ -234,6 +237,7 @@ export function CityAtlas({
         quarters={quarters}
         greens={greens}
         roofs={roofs}
+        grounds={grounds}
         humpsDerived={humpsDerived}
       />
       <MapMenu

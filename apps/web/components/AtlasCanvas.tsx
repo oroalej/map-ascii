@@ -105,6 +105,7 @@ export function AtlasCanvas({
   quarters = false,
   greens = false,
   roofs = false,
+  grounds = false,
   humpsDerived = false,
 }: {
   metaState: MetaState;
@@ -115,6 +116,7 @@ export function AtlasCanvas({
   quarters?: boolean;
   greens?: boolean;
   roofs?: boolean;
+  grounds?: boolean;
   humpsDerived?: boolean;
   slug: string;
   tilesVersion?: string | undefined;
@@ -261,6 +263,7 @@ export function AtlasCanvas({
         quartersUrl: quarters ? `/tiles/${slug}.quarters.json` : undefined,
         greensUrl: greens ? `/tiles/${slug}.greens.pmtiles` : undefined,
         roofsUrl: roofs ? `/tiles/${slug}.roofs.json` : undefined,
+        groundsUrl: grounds ? `/tiles/${slug}.grounds.json` : undefined,
         humps: { derive: humpsDerived },
         tilesUrl: `/tiles/${slug}.pmtiles`,
         tilesVersion,
@@ -392,6 +395,7 @@ export function AtlasCanvas({
     quarters,
     greens,
     roofs,
+    grounds,
     humpsDerived,
   ]);
 

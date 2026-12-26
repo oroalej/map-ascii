@@ -38,6 +38,7 @@ function fixture() {
     setFarmland: vi.fn(() => {
       calls.push('fields');
     }),
+    setLandfills: vi.fn(),
     setProcessions: vi.fn(() => {
       calls.push('routes');
     }),

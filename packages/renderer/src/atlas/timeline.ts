@@ -121,6 +121,7 @@ export const showEra = (
   answers.touches?.clear();
   answers.gusts?.clear();
   atlas.wild.wildlife?.clear();
+  atlas.wild.grounds.clear();
   atlas.storm.sights?.clear();
   fire.fires?.clear();
   fire.fireSight?.clear();

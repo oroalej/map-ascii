@@ -1,6 +1,7 @@
 /**
  * Egrets that go with a carabao (SPEC.md §4 "Wildlife"): they stalk after the animal for what its
- * feet stir up, and one rides on its back. They know the animal only by where the frame has it, and
+ * feet stir up, and one rides on its back. More of them go with a tractor, and with a bulldozer on a
+ * landfill. They know the animal only by where the frame has it, and
  * are forgotten soon after it is gone: whoever comes by finds the same party already at it.
  */
 import { localMetricProjection } from '@atlas/shared';
@@ -21,8 +22,6 @@ const PARTY = {
   size: [2, 4],
   most: 16,
   apart: 25,
-  /** Where a character covers more ground than this, m, there is no room for them. */
-  far: 2,
   /** How far behind the middle of the carabao one rides, m. */
   back: 0.3,
   /** Whoever leads the animal may be missing from the frames for so long, s, before they fly off. */
@@ -32,9 +31,18 @@ const PARTY = {
 const FAIR = { stay: [0, 0.5], come: [3, 0.3] } as const;
 /**
  * Around the animal, m: how much room it takes along its way and to its sides, how far off they like
- * to be, from where they fly after it, and how far they keep from each other.
+ * to be, from where they fly after it, and how far they keep from each other. Then up to how much
+ * ground to a character, m, there is room for them, and what is not as in `PARTY`.
  */
-const ROOM = { along: 2.9, across: 2.1, off: [2, 4], leash: [4.2, 5.8], apart: 2.3 } as const;
+type Room = { along: number; across: number; off: Range; leash: Range; apart: number; far: number; share?: number; size?: Range }; // prettier-ignore
+const ROOM: Room = { along: 2.9, across: 2.1, off: [2, 4], leash: [4.2, 5.8], apart: 2.3, far: 2 };
+/** Around a machine, which nobody rides: whatever it turns up is there for many. */
+const ROOMS: Partial<Record<Lead, Room>> = {
+  tractor: { along: 5, across: 3, off: [5, 12], leash: [11, 17], apart: 3, far: 3.4, share: 1, size: [5, 7] }, // prettier-ignore
+  bulldozer: { along: 5, across: 3.4, off: [5, 13], leash: [14, 20], apart: 2.4, far: 3.4, share: 1, size: [6, 8] }, // prettier-ignore
+};
+const roomOf = ({ lead }: Party) => ROOMS[lead] ?? ROOM;
+const FARTHEST = 3.4;
 /**
  * On foot: m/s, in no hurry and to keep up, and m/s²; how fast they turn, rad/s; how far they go at a
  * time, m, and stand in between, s, by the animal and behind it; and after how long they give up on
@@ -93,8 +101,12 @@ const STEP = 0.05,
 const LABELS = {
   carabao: 'Egret with a carabao (simulated)',
   'hand-tractor': 'Egret behind a hand tractor (simulated)',
+  tractor: 'Egret behind a tractor (simulated)',
+  bulldozer: 'Egret on the landfill (simulated)',
 } as const;
 type Lead = keyof typeof LABELS;
+const isLead = (vehicle: VisibleAgent['vehicle']): vehicle is Lead =>
+  !!vehicle && vehicle in LABELS;
 
 /** What they come down on: bare earth too; and the line of a boundary tells nothing of its ground. */
 const FIRM: ReadonlySet<number> = new Set([
@@ -166,8 +178,8 @@ function beside(party: Party, at: Spot): [number, number] {
   return [dx * cos + dy * sin, dy * cos - dx * sin];
 }
 /** How near a place is to under its feet: 1 is as close as they like. */
-const clear = ([ahead, left]: readonly [number, number]) =>
-  Math.hypot(ahead / ROOM.along, left / ROOM.across);
+const clear = (party: Party, [ahead, left]: readonly [number, number]) =>
+  Math.hypot(ahead / roomOf(party).along, left / roomOf(party).across);
 const saddle = (party: Party) => off(party, party.way, -PARTY.back);
 
 /** Whether it stands somewhere on the ground, or is about to. */
@@ -179,16 +191,17 @@ const BAR = 20;
 function against(party: Party, bird: Egret, at: Spot, { cursor, reach, firm }: Now): number {
   const place = beside(party, at);
   const [ahead, left] = place;
+  const room = roomOf(party);
   let sum = 0.8 * roll(bird);
-  sum += 8 * Math.max(0, 1.1 - clear(place));
+  sum += 8 * Math.max(0, 1.1 - clear(party, place));
   const far = Math.hypot(ahead, left);
-  sum += 0.6 * Math.max(0, far - ROOM.off[0]) + 1.5 * Math.max(0, far - ROOM.off[1]);
+  sum += 0.6 * Math.max(0, far - room.off[0]) + 1.5 * Math.max(0, far - room.off[1]);
   // Not in its way, nor to its right, where whoever leads it walks.
   sum += 0.6 * Math.max(0, ahead);
   if (left < -0.8 && ahead > -1.8) sum += 3;
   for (const other of party.birds)
     if (other !== bird && settles(other))
-      sum += 3 * Math.max(0, ROOM.apart - apart(other.goal, at));
+      sum += 3 * Math.max(0, room.apart - apart(other.goal, at));
   if (!firm(at) || (cursor && apart(cursor, at) < reach + 1)) sum += BAR;
   return sum;
 }
@@ -200,7 +213,7 @@ function placeBy(party: Party, bird: Egret, now: Now): [Spot, number] {
   let [best, least]: [Spot, number] = [bird, Infinity];
   for (let i = 0; i < 7 || (i < 14 && least >= BAR); i++) {
     const way = roll(bird, i < 7 ? [0.45, 1.25] : [0, 2]) * Math.PI;
-    const at = off(party, party.way + way, roll(bird, ROOM.off));
+    const at = off(party, party.way + way, roll(bird, roomOf(party).off));
     const sum = against(party, bird, at, now);
     if (sum < least) [best, least] = [at, sum];
   }
@@ -253,10 +266,11 @@ function walk(party: Party, bird: Egret, now: Now) {
   const { clock, dt } = now;
   const place = beside(party, bird);
   const far = Math.hypot(...place);
+  const { off: likes, leash: tied } = roomOf(party);
   const pause = far > 3 ? WALK.brief : WALK.pause;
   if (!bird.walks && clock >= bird.until) {
     // Whoever it comes towards waits for it.
-    const leash = own(bird, 0, ROOM.leash) * (place[0] > 0 ? 1.5 : 1);
+    const leash = own(bird, 0, tied) * (place[0] > 0 ? 1.5 : 1);
     if (far > leash) {
       const [goal, sum] = placeBy(party, bird, now);
       if (sum < BAR) {
@@ -291,7 +305,7 @@ function walk(party: Party, bird: Egret, now: Now) {
     if (left < 0.08 || clock >= bird.until) stand(bird, clock, pause);
     else {
       bird.bearing = bearing(bird, bird.goal);
-      const speed = far > ROOM.off[1] ? WALK.hurry : own(bird, 1, WALK.speed);
+      const speed = far > likes[1] ? WALK.hurry : own(bird, 1, WALK.speed);
       // It turns where it stands before it goes, and slows down as it gets there.
       most = Math.min(speed, 2 * left + 0.1) * Math.max(0, Math.cos(bird.bearing - bird.way));
     }
@@ -301,7 +315,7 @@ function walk(party: Party, bird: Egret, now: Now) {
   const pace = before + clamp(most - before, WALK.ease * dt);
   [bird.vx, bird.vy] = [Math.cos(bird.way) * pace, Math.sin(bird.way) * pace];
   let { x, y } = off(bird, bird.way, pace * dt);
-  const room = 0.9 - clear(place);
+  const room = 0.9 - clear(party, place);
   if (room > 0) {
     // It steps aside, to its left if it is right under it.
     const aside = far > 0.05 ? bearing(party, bird) : party.way + Math.PI / 2;
@@ -353,7 +367,7 @@ function comeDown(party: Party, bird: Egret, now: Now) {
     return;
   }
   // The animal has walked on since.
-  if (left > 6 && apart(party, bird.goal) > ROOM.off[1] + 1)
+  if (left > 6 && apart(party, bird.goal) > roomOf(party).off[1] + 1)
     [bird.goal] = placeBy(party, bird, now);
   const speed = Math.min(own(bird, 4, FLY.speed), 0.7 + 1.7 * left);
   steer(bird, bearing(bird, bird.goal), speed, left > 12 ? FLY.turn : FLY.down, now.dt);
@@ -467,8 +481,8 @@ export class Egrets implements Troop {
     const gone = clock - this.clock;
     this.clock = clock;
     this.poked = undefined;
-    if (wide > PARTY.far || gone < 0 || gone > GAP) parties.clear();
-    if (wide > PARTY.far) return NOBODY;
+    if (wide > FARTHEST || gone < 0 || gone > GAP) parties.clear();
+    if (wide > FARTHEST) return NOBODY;
     const [sun, wet] = this.fair ? FAIR.stay : FAIR.come;
     this.fair = sunAltitude > sun && rain < wet;
     if (!this.fair && !parties.size) {
@@ -493,10 +507,12 @@ export class Egrets implements Troop {
     };
     agents.forEach((agent, index) => {
       const { vehicle } = agent;
-      if (vehicle !== 'carabao' && vehicle !== 'hand-tractor') return;
+      if (!isLead(vehicle)) return;
+      const machine = ROOMS[vehicle];
+      if (wide > (machine ?? ROOM).far) return;
       // One that pulls a plow through the paddies (fields/crews/till.ts) has only its seed.
       const { kind, inspectionId, drawSeed: id = inspectionId, ahead } = agent;
-      if (kind !== 'person' || id === undefined || !ahead) return;
+      if (kind !== (machine ? 'vehicle' : 'person') || id === undefined || !ahead || agent.parked) return; // prettier-ignore
       const party = parties.get(id) ?? this.meet(id, agent, vehicle, scene, nowOf);
       const [x, y] = party.to([agent.lng, agent.lat]);
       const [ax, ay] = party.to(ahead);
@@ -545,6 +561,7 @@ export class Egrets implements Troop {
       any ||= out;
     }
     if (!this.fair && !any) parties.clear();
+    if (!any && !changed.size && !added.length) return NOBODY;
     return { changed, added, ...(flies && { fastest: FLY.speed[1] }) };
   }
 
@@ -564,14 +581,15 @@ export class Egrets implements Troop {
       ...{ seen: clock, index: undefined, turn: clock, stays: this.fair },
     };
     this.parties.set(id, party);
-    if (sample(seed, 0, 203) >= PARTY.share * crowd) return party;
+    const { share = PARTY.share, size: of = PARTY.size } = roomOf(party);
+    if (sample(seed, 0, 203) >= share * crowd) return party;
     let room = PARTY.most;
     for (const other of this.parties.values()) {
       if (!other.birds.length) continue;
       room -= other.birds.length;
       if (Math.hypot(...to(other.from([other.x, other.y]))) < PARTY.apart) return party;
     }
-    const [few, many] = PARTY.size;
+    const [few, many] = of;
     const size = Math.min(room, few + Math.floor((many - few + 1) * sample(seed, 0, 204)));
     const now = nowOf(party);
     const comes = this.asleep || !this.fair;

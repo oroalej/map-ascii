@@ -43,6 +43,7 @@ export default async function CityPage({ params }: Props) {
           await readCityMeta(city.slug),
           city.roof_colors?.credit,
           ...(city.greens ? [city.canopy?.credit, city.greens.credit] : []),
+          ...content.grounds.map(({ credit }) => credit),
         )}
         slug={city.slug}
         tilesVersion={await tilesVersion(pack)}
@@ -65,6 +66,7 @@ export default async function CityPage({ params }: Props) {
         quarters={!!city.quarters}
         greens={!!city.greens}
         roofs={!!city.roof_colors}
+        grounds={content.grounds.length > 0}
         humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}
         hasTours={content.tours.length > 0}

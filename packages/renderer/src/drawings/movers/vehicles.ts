@@ -77,6 +77,8 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   roller: Paint.graphite,
   linetruck: Paint.orange,
   towtruck: Paint.orange,
+  tractor: Paint.white,
+  bulldozer: Paint.graphite,
   // Its hooves, nose and tail.
   carabao: Paint.graphite,
 };
@@ -243,11 +245,13 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
       ? +!!(agent.loading ?? agent.boom)
       : name === 'roller'
         ? +!!agent.parked
-        : agent.loading
-          ? 3
-          : id === undefined
-            ? 0
-            : lookOf(id) % (fine?.length ?? 1);
+        : name === 'tractor'
+          ? (agent.pulls ?? 0)
+          : agent.loading
+            ? 3
+            : id === undefined
+              ? 0
+              : lookOf(id) % (fine?.length ?? 1);
   const wake = (agent.wake ?? 0) > 0.25;
   const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
   // It is up on the bed of a tow truck, or a wheel of it is up from a pothole.
