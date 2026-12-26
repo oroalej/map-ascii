@@ -1,14 +1,23 @@
 /**
  * What a city's pack says of the ground in its houses' archive (packages/data 18-houses.ts): where an
  * estate was built that the city's archive still has as fields, where trucks stand in a yard, and which
- * streets the grass has taken because no house was ever built along them.
+ * streets the grass has taken because no house was ever built along them. And which buildings are rows
+ * of houses that the map has as one: they are parted here (@atlas/shared row-houses.ts).
  */
-import type { TileAddress } from '@atlas/shared';
+import { rowHouses, unpackRing, type TileAddress } from '@atlas/shared';
 import { valueNoise } from '../glyphs/select';
-import { cutLine } from '../history/era';
+import { clipRing, cutLine } from '../history/era';
 import type { TileFeatureLike, TileLayerLike } from './geometry';
 import { without, type Cleared } from './grounds';
-import { EXTENT, insidePolygon, mercatorAt, metersPerUnit, type TilePoint } from './tile-space';
+import {
+  EXTENT,
+  insidePolygon,
+  lngLatToTile,
+  mercatorAt,
+  metersPerUnit,
+  signedArea,
+  type TilePoint,
+} from './tile-space';
 
 type Layers = Readonly<Record<string, TileLayerLike>>;
 
@@ -23,6 +32,8 @@ const WORN = { wide: 3.2, gone: 0.36, stretch: 24, step: 4, seed: 61 } as const;
 const FIELDS = ['tree', 'trees', 'farmland', 'grass'] as const,
   LOTS = ['farmland', 'grass'] as const;
 
+/** By the row's id: its houses, each with its number, of which those outside the tile are left out. */
+type Rows = ReadonlyMap<string, readonly { nth: number; ring: TilePoint[] }[]>;
 type Overgrown = { ring: TilePoint[]; clear: readonly string[] };
 
 /**
@@ -66,6 +77,43 @@ function wornIn(
     : { extent: layer.extent, length: features.length, feature: (i) => features[i]! };
 }
 
+/** A layer with the houses of each row in place of the one long building. */
+function parted(layer: TileLayerLike, rows: Rows): TileLayerLike {
+  let same = true;
+  const features: TileFeatureLike[] = [];
+  for (let i = 0; i < layer.length; i++) {
+    const feature = layer.feature(i);
+    const { type, properties } = feature;
+    const houses = type === 3 ? rows.get(String(properties.id)) : undefined;
+    if (!houses) {
+      features.push(feature);
+      continue;
+    }
+    same = false;
+    const { roof_plan: _, ...row } = properties;
+    const scale = layer.extent / EXTENT;
+    for (const { nth, ring } of houses)
+      features.push({
+        type,
+        properties: { ...row, id: `${String(row.id)}/${nth}` },
+        loadGeometry: () => [ring.map(({ x, y }) => ({ x: x * scale, y: y * scale }))],
+      });
+  }
+  return same
+    ? layer
+    : { extent: layer.extent, length: features.length, feature: (i) => features[i]! };
+}
+
+/** The houses of a row that lie in a tile, wound as the outlines in tiles are. */
+function rowIn(packed: string, long: number, tile: TileAddress) {
+  const outline = unpackRing(packed).map(([lng, lat]) => lngLatToTile(tile, lng, lat));
+  return rowHouses(outline, long, 1 / metersPerUnit(tile)).flatMap((house, nth) => {
+    const ring = clipRing(house);
+    if (ring.length < 4) return [];
+    return [{ nth, ring: signedArea(ring) < 0 ? ring.reverse() : ring }];
+  });
+}
+
 /** The layers of a tile as the sites in it have them, and where their trucks stand (`LifeGeometry.trucks`). */
 export function withSites(
   { [SITES]: sites, ...layers }: Layers,
@@ -77,9 +125,14 @@ export function withSites(
     grounds: Overgrown[] = [],
     meadows: TileFeatureLike[] = [],
     trucks: number[] = [];
+  const rows = new Map<string, ReturnType<typeof rowIn>>();
   for (let i = 0; i < sites.length; i++) {
     const feature = sites.feature(i);
     const { type, properties } = feature;
+    if (properties.class === 'row') {
+      rows.set(String(properties.id), rowIn(String(properties.ring), Number(properties.long), tile)); // prettier-ignore
+      continue;
+    }
     const rings = feature.loadGeometry().map((ring) => ring.map(({ x, y }) => ({ x: x * scale, y: y * scale }))); // prettier-ignore
     const [ring] = rings;
     if (!ring?.length) continue;
@@ -104,7 +157,8 @@ export function withSites(
     now[SITES] = { extent: EXTENT, length: meadows.length, feature: (i) => meadows[i]! };
   for (const [name, layer] of Object.entries(layers)) {
     const left = cleared.length ? without(layer, cleared) : layer;
-    now[name] = grounds.length ? wornIn(left, grounds, tile) : left;
+    const worn = grounds.length ? wornIn(left, grounds, tile) : left;
+    now[name] = rows.size ? parted(worn, rows) : worn;
   }
   return { layers: now, ...(trucks.length && { trucks: Float32Array.from(trucks) }) };
 }

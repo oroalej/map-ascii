@@ -1,23 +1,32 @@
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { isRoofBuilding } from '@atlas/shared';
+import { isRoofBuilding, type City } from '@atlas/shared';
 import { CityMeta, CityRoofs } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
+import type { AtlasFeature } from './03-normalize';
 import { detailBounds } from './lib/geo';
 import { readFeatures, readJson, writeJson } from './lib/io';
 import { LAID_ID_PREFIX } from './lib/laid-estates';
 import { roofColorsFrom, seeRoofs, type RoofHouse } from './lib/roof-colors';
 import { fetchRoofPicture } from './lib/roof-picture';
+import { housesOf, rowOf } from './lib/row-houses';
 import { files, type Step } from './step';
 
-/** The buildings that have a roof, of a city's merged features. */
-export async function roofedHouses(features: AsyncIterable<Feature> | Iterable<Feature>) {
+/** The buildings that have a roof, of a city's merged features, and the houses of a row one by one. */
+export async function roofedHouses(
+  features: AsyncIterable<Feature> | Iterable<Feature>,
+  rows?: City['row_houses'],
+) {
   const houses: RoofHouse[] = [];
-  for await (const { geometry, properties } of features) {
+  for await (const feature of features) {
+    const { geometry, properties } = feature;
     const { id, class: name = '', height = 0 } = (properties ?? {}) as { id?: string; class?: string; height?: number }; // prettier-ignore
     // Traced with the color that the pictures show.
     if (!id || id.startsWith(LAID_ID_PREFIX) || !isRoofBuilding(name) || !(height > 0)) continue;
-    if (geometry.type === 'Polygon') houses.push({ id, polygons: [geometry.coordinates] });
+    const row = rowOf(feature as AtlasFeature, rows);
+    if (row)
+      houses.push(...housesOf(row).map((ring, i) => ({ id: `${id}/${i}`, polygons: [[ring]] }))); // prettier-ignore
+    else if (geometry.type === 'Polygon') houses.push({ id, polygons: [geometry.coordinates] });
     else if (geometry.type === 'MultiPolygon') houses.push({ id, polygons: geometry.coordinates });
   }
   return houses;
@@ -40,7 +49,7 @@ export const step: Step = {
       join(rawDir, files.rawRoofPicture),
       { offline: true },
     );
-    const seen = seeRoofs(await roofedHouses(readFeatures(join(buildDir, files.merged))), picture, shift); // prettier-ignore
+    const seen = seeRoofs(await roofedHouses(readFeatures(join(buildDir, files.merged)), city.row_houses), picture, shift); // prettier-ignore
     const roofs = roofColorsFrom(seen, picture.zone, regionBounds);
     CityRoofs.parse(roofs);
     await writeJson(join(outDir, `${city.slug}.roofs.json`), roofs);

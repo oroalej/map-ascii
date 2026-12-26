@@ -3779,6 +3779,19 @@ export const City = z
       })
       .optional(),
     /**
+     * Part rows of houses that the map has as one long building into their houses (row-houses.ts):
+     * whatever OSM has as `building=terrace`, and in `areas` every long and narrow building. Tiles
+     * learn of them from `seen_houses`' archive.
+     */
+    row_houses: z
+      .strictObject({
+        /** How long a house is along its row. */
+        house_m: z.number().min(3).max(20),
+        areas: z.array(BBox).optional(),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
+    /**
      * Fill in the trees and woods that OSM and the pack lack from Meta and WRI's canopy height map.
      * Without it, the city shows mapped and curated trees only.
      */
@@ -3942,6 +3955,12 @@ export const City = z
         code: 'custom',
         path: ['seen_houses'],
         message: 'needs building_heights: the houses are read from its picture',
+      });
+    if (city.row_houses && !city.seen_houses)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['row_houses'],
+        message: 'needs seen_houses: the rows ship in its archive',
       });
     // The city's own localized fields follow the same language rule as its content.
     const text = localizedText(city.languages);

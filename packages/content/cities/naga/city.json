@@ -33,6 +33,14 @@
     "credit": "More houses missing from OpenStreetMap: Google Open Buildings 2.5D Temporal (CC BY 4.0), seen in 2023 satellite pictures; outlines straightened.",
     "source": "Google Research, Open Buildings 2.5D Temporal, https://sites.research.google/gr/open-buildings/temporal . Its picture of 2023 says how surely each square meter is under a roof. Where that shows a roof and neither OpenStreetMap nor Open Buildings v3 nor Microsoft has a footprint, a plain rectangle of the same size, place and direction stands for it. Houses built since 2023 are not in it. The roofs inside mapped cemeteries, from the same footprints and picture, are drawn as tombs; their height of 3 m is an estimate."
   },
+  "row_houses": {
+    "house_m": 7,
+    "areas": [
+      [123.2024, 13.6439, 123.2057, 13.6465],
+      [123.222, 13.6282, 123.2254, 13.6312]
+    ],
+    "source": "OpenStreetMap has these blocks as one building each (building=terrace, named Block 8 and so on), and the footprints of the areas in San Felipe and Concepcion Grande are as long. Sentinel-2 pictures of 2026 show roofs of many colors in each. How long a house is along its row, 7 m, is an estimate, and so is where one ends."
+  },
   "canopy": {
     "min_height_m": 4,
     "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",
