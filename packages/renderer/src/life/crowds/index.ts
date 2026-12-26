@@ -2,7 +2,7 @@
  * The crowds of a city (SPEC.md §4 "Crowds"), where its pack has them: who goes where together, by
  * the hour, the bells and the trains. Each of them has a file of its own beside this one.
  */
-import { tideAt, type RuntimeCrowds } from '@atlas/shared';
+import { tideAt, type RuntimeCrowds, type StallRow } from '@atlas/shared';
 import type { LifeViewContext } from '../births';
 import type { VisibleAgent } from '../visible-agent';
 import type { LngLatBounds } from '../procession';
@@ -13,6 +13,7 @@ import type { TileLife } from '../tile/tile-life';
 import { VEHICLES } from '../vehicles';
 import type { GroundTerrain, WorldGroundGuard } from '../world/shapes';
 import { afterMass, Mass } from './mass';
+import { fillMarkets, Market } from './market';
 import { CrowdNets, View, type CrowdNet } from './net';
 import { Tide } from './tide';
 import { TrainCrowds } from './trains';
@@ -71,6 +72,8 @@ export type CrowdWorld = {
   readonly lastLevels?: Activity | undefined;
   /** The share of the crowd that is drawn at this quality. */
   readonly lastCrowd: number;
+  /** The streets that are lined with stalls. */
+  readonly stallRows: readonly StallRow[];
   /** The streets that an event has for itself, in the frame of `groundTerrain`. */
   trafficClosure(): PolygonIndex | undefined;
   readonly tracks: { trains(): readonly RunningTrain[] };
@@ -85,6 +88,7 @@ export class Crowds {
   private readonly trains: TrainCrowds;
   private readonly waves: Waves;
   private readonly turns: Turns;
+  private readonly market: Market;
   private net?: CrowdNet | undefined;
   /** The sheds and trees by each way that somebody took in the rain. */
   private dry = new WeakMap<Trail, Aside[]>();
@@ -115,11 +119,12 @@ export class Crowds {
     this.trains = new TrainCrowds(this.walkers, this.lines, tiles, () => world.tracks.trains());
     this.waves = new Waves(tiles);
     this.turns = new Turns(tiles);
+    this.market = new Market(tiles, () => world.stallRows);
   }
 
   private empty() {
-    for (const part of [this.walkers, this.tide, this.mass, this.lines, this.trains, this.waves])
-      part.clear();
+    const { walkers, tide, mass, lines, trains, waves, market } = this;
+    for (const part of [walkers, tide, mass, lines, trains, waves, market]) part.clear();
   }
   clear() {
     this.empty();
@@ -154,6 +159,8 @@ export class Crowds {
       if (!drift) life.packed = undefined;
       else if (looks) life.packed = packedStreets(life, life.packed);
     }
+    const busy = clamp(this.world.lastLevels?.person ?? 1);
+    fillMarkets(tiles.values(), { minutes: minutes ?? 0, rain, busy }, !!now);
     if (!near || !viewContext || !now) {
       if (this.net) this.clear();
       return;
@@ -174,7 +181,6 @@ export class Crowds {
     Object.assign(this, { net, minutes, rain, guard });
     if (jumped) this.empty();
     const traffic = this.traffic(net),
-      busy = clamp(this.world.lastLevels?.person ?? 1),
       { classes } = this.config;
     const school = classes !== undefined && now.minutes < classes;
     this.tide.step(dt, { level, school, busy }, net, view, fresh);
@@ -184,6 +190,7 @@ export class Crowds {
     const { clock, signalOffsets: offsets } = this.world;
     const lights = { clock, offsets };
     this.waves.step(dt, busy, lights, net, view, traffic, fresh);
+    this.market.step(dt, { minutes: now.minutes, rain, busy }, net, view, traffic, fresh);
     let more: number = CROWDS.drier;
     const dryBy = (trail: Trail) => {
       let dry = this.dry.get(trail);
@@ -255,6 +262,7 @@ export class Crowds {
   private *people(): Generator<readonly [Figure, boolean, Doing?]> {
     for (const part of [this.trains, this.lines, this.waves])
       for (const [one, doing] of part.people()) yield [one, !one.path.length, doing];
+    yield* this.market.people();
     const wet = this.rain >= WALKERS.rain;
     for (const one of this.walkers.all) yield [one, stands(one), doingOf(one, wet)];
   }

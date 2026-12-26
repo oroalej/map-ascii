@@ -73,6 +73,7 @@ import { bendAt, type LaneTerrain } from '../lane-clearance';
 import { clearLength, steerLimits } from '../lane-steer';
 import type { LotTraffic } from '../lots/types';
 import { MakeWay } from '../make-way';
+import type { MarketRow } from '../market-street';
 import { MomentHost, type MomentOptions } from '../moments-host';
 import { stopBefore } from '../motion';
 import { turningFacing } from '../mover-pose';
@@ -803,6 +804,8 @@ export class TileLife {
   /** Which way the traffic of the hour drifts, and how strongly (`drawExit`), and how far each end of
    * a street is from a main one. */
   drift = 0;
+  /** Which of its lines are a market street (market-street.ts), by the row of stalls along them. */
+  readonly marketLines = new Map<number, MarketRow>();
   toMain?: Map<number, number>;
   /** Where it draws nobody, as they stand there already (`packedStreets`). */
   packed?: ReadonlySet<number> | undefined;

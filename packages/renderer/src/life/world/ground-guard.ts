@@ -45,7 +45,7 @@ import { activityNear } from './emergencies';
 import { eventScope, releaseEventActors } from './events';
 import { prepareGroundTerrain, revalidateTerrain } from './ground';
 import type { LifeWorld } from './life-world';
-import { vendorGroundIndex } from './peddlers';
+import { barsVendor } from './peddlers';
 import { reconcileSeasonalTerrain, terrainKey } from './seasons';
 import type { WorldGroundGuard } from './shapes';
 import { narrowIndex } from './works';
@@ -503,7 +503,7 @@ export function* groundGuardSteps(
     if (
       !('kind' in owner) &&
       !('walker' in owner) &&
-      vendorGroundIndex(world, world.groundTerrain!).hits(next)
+      barsVendor(world, world.groundTerrain!, owner, next)
     )
       return false;
     const previous = before ? bodies(previousLife, before, world.groundPrevious, identity) : next;

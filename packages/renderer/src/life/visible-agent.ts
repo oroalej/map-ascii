@@ -19,6 +19,7 @@ import type { PersonLook } from './people';
 import type { RescueLook } from './rescue-boat';
 import type { Engine } from './stalled';
 import type { StreetWork, Tool, WorksThing } from './street-works';
+import type { StallCover } from './market-street';
 import type { TarpLook } from './tarps';
 import type { TurnSignal } from './turn-signals';
 import type { CraftType } from './vehicles';
@@ -44,6 +45,8 @@ export type VisibleAgent = {
   dropped?: [number, number];
   /** People with a bag of garbage for the truck. */
   bag?: true;
+  /** How many bags somebody has from the market. */
+  bags?: number;
   /** People who wave for the rescue boat. */
   hails?: true;
   /** One of a crew at work on the street: what they do there, and what a flagger shows. */
@@ -267,6 +270,8 @@ export type VisibleAgent = {
   season?: 'visitors' | 'congregations' | 'stalls';
   /** A stall's tarp, while any of it is out. */
   tarp?: TarpLook;
+  /** What is up over a stall all day, where its street is a market. */
+  cover?: StallCover;
   /** What the legend lists it as, instead of by its kind (in-view.ts); the main thread's own only. */
   known?: Known;
 };
