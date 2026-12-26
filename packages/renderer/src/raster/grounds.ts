@@ -1,12 +1,15 @@
 /**
  * What no map has of a city's grounds (`<city>.grounds.json`, @atlas/shared grounds.ts), as features of
  * the tiles they lie in: the tile worker adds the golf course, the ponds, the roads that aren't open
- * yet and the power station's yard beside those of the city's archive. It leaves out the fields that
- * were taken for the course's own grass, and the trees that stood where there is a road or gravel now.
+ * yet, the power station's yard, a garden's paths and the trees of a young forest beside those of the
+ * city's archive. It leaves out the fields that were taken for the course's own grass, the trees that
+ * stood where there is a road, gravel or a maze now, and the grown wood where there is a young one.
  * How the course is mown, the banks round the ponds and the station's steel are drawn over that
  * (grounds/).
  */
-import type { BBox, Grounds, TileAddress } from '@atlas/shared';
+import type { BBox, Grounds, TileAddress, YoungForest } from '@atlas/shared';
+import { gardenPlan, SAND } from '../grounds/garden/layout';
+import { PLANTED, plantedTrees, type Planted } from '../grounds/forest/planted';
 import { clipLine, clipRing } from '../history/era';
 import type { TileFeatureLike, TileLayerLike } from './geometry';
 import {
@@ -27,6 +30,7 @@ export const GroundKind = {
   pond: 'water=pond',
   closed: 'highway=construction',
   power: 'power=substation',
+  garden: 'highway=footway',
 } as const;
 /** How wide the carts' paths are, m, where the map only has a line. */
 const CARTS = 2.4;
@@ -64,13 +68,15 @@ const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
 
 /** The features of a tile of the year `era`, or of today, and the outlines of the courses there. */
 function groundsIn(
-  { courses, ponds, roads = [], stations = [] }: Grounds,
+  { courses, ponds, roads = [], stations = [], gardens = [], forests = [] }: Grounds,
   tile: TileAddress,
   era: number | undefined,
 ) {
   const features: TileFeatureLike[] = [];
   const cleared: Cleared[] = [];
   const outlines: TilePoint[][] = [];
+  /** The woods on the map that are young forests, or once were no wood at all. */
+  const young = new Map<string, 'dump' | 'planted'>();
   const unit = 1 / metersPerUnit(tile);
   const put = (place: readonly [number, number]) => lngLatToTile(tile, ...place);
   const area = (ring: readonly (readonly [number, number])[], properties: TileFeatureLike['properties']) => {
@@ -79,6 +85,11 @@ function groundsIn(
     features.push({ type: 3, properties, loadGeometry: () => [cut] });
     return true;
   }; // prettier-ignore
+  const tree = (id: string, place: readonly [number, number], height: number, crown: number) => {
+    const at = put(place);
+    if (tile.z < CLOSE.from || Math.min(at.x, at.y) < -CLOSE.past || Math.max(at.x, at.y) > EXTENT + CLOSE.past) return;
+    features.push({ type: 1, properties: { id: `grounds:${id}`, class: 'tree', kind: 'natural=tree', height, crown }, loadGeometry: () => [[at]] });
+  }; // prettier-ignore
   for (const { id, outline, roofs, trees } of courses) {
     if (!area(outline, { id: `grounds:${id}`, class: 'grass', kind: GroundKind.golf })) continue;
     outlines.push(outline.map(put));
@@ -86,13 +97,7 @@ function groundsIn(
       ({ ring, high }, i) =>
       area(ring, { id: `grounds:${id}/roof-${i + 1}`, class: 'building', kind: 'building=civic', height: high }), // prettier-ignore
     );
-    if (tile.z < CLOSE.from) continue;
-    for (const [i, [lng, lat, height, crown]] of trees.entries()) {
-      const at = put([lng, lat]);
-      if (Math.min(at.x, at.y) < -CLOSE.past || Math.max(at.x, at.y) > EXTENT + CLOSE.past)
-        continue;
-      features.push({ type: 1, properties: { id: `grounds:${id}/tree-${i + 1}`, class: 'tree', kind: 'natural=tree', height, crown }, loadGeometry: () => [[at]] }); // prettier-ignore
-    }
+    trees.forEach(([lng, lat, height, crown], i) => tree(`${id}/tree-${i + 1}`, [lng, lat], height, crown)); // prettier-ignore
   }
   for (const [i, { ring, from = -Infinity }] of ponds.entries())
     if (era === undefined || era >= from)
@@ -133,7 +138,76 @@ function groundsIn(
         loadGeometry: () => fence,
       });
   }
-  return { features, outlines, cleared };
+  for (const garden of gardens) {
+    const box = around(garden.paths.flat());
+    if (!mayHold([box], tile)) continue;
+    const { id, paths, wide } = garden;
+    // Nobody from town strolls there by night, so Life has no line of it: who visits is grounds/garden/.
+    for (const [i, path] of paths.entries()) {
+      const along = path.map(put);
+      cleared.push({ of: 'tree', along, by: (wide / 2 + VERGE) * unit });
+      const pieces = clipLine(along);
+      if (pieces.length)
+        features.push({
+          type: 2,
+          properties: { id: `grounds:${id}/path-${i + 1}`, class: 'path', kind: GroundKind.garden, width: wide, closed: true }, // prettier-ignore
+          loadGeometry: () => pieces,
+        });
+    }
+    if (tile.z < CLOSE.from) continue;
+    const { corners, play } = gardenPlan(garden, { meters: ([lng, lat]) => pair(put([lng, lat]), 1 / unit) }); // prettier-ignore
+    const back = ([x, y]: readonly [number, number]) => ({ x: x * unit, y: y * unit });
+    cleared.push({ of: 'tree', in: [corners.map(back)] });
+    if (play) cleared.push({ of: 'tree', along: [back(play.at), back(play.at)], by: SAND * unit });
+  }
+  for (const forest of forests) {
+    if (!mayHold([around(forest.ring)], tile)) continue;
+    const year = Math.min(era ?? Infinity, forest.seen);
+    young.set(forest.of, year < forest.dump ? 'dump' : 'planted');
+    if (tile.z >= CLOSE.from)
+      treesOf(forest, year).forEach(({ at, high, crown }, i) => tree(`${forest.id}/tree-${i + 1}`, at, high, crown)); // prettier-ignore
+  }
+  return { features, outlines, cleared, young };
+}
+
+const pair = ({ x, y }: TilePoint, times: number): [number, number] => [x * times, y * times];
+function around(places: readonly (readonly [number, number])[]): BBox {
+  const [lngs, lats] = [places.map(([lng]) => lng), places.map(([, lat]) => lat)];
+  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+}
+/** A forest's trees in the year that was last asked for: every tile it lies in needs them. */
+const known = new WeakMap<YoungForest, { year: number; trees: Planted[] }>();
+function treesOf(forest: YoungForest, year: number): Planted[] {
+  let held = known.get(forest);
+  if (held?.year !== year)
+    known.set(
+      forest,
+      (held = {
+        year,
+        trees: plantedTrees(forest, year).filter(({ crown }) => crown > PLANTED.sapling),
+      }),
+    );
+  return held.trees;
+}
+
+/** A layer with grass under a young forest instead of the wood that it has there; itself if it has none of them. */
+function thinned(
+  layer: TileLayerLike,
+  young: ReadonlyMap<string, 'dump' | 'planted'>,
+): TileLayerLike {
+  if (!young.size) return layer;
+  let same = true;
+  const kept: TileFeatureLike[] = [];
+  for (let i = 0; i < layer.length; i++) {
+    const feature = layer.feature(i);
+    const now = young.get(String(feature.properties.id));
+    same &&= !now;
+    // A dump is bare ground, which the map has where it has nothing.
+    if (now === 'dump') continue;
+    const rings = now && feature.loadGeometry();
+    kept.push(rings ? { type: feature.type, properties: { ...feature.properties, class: 'grass' }, loadGeometry: () => rings } : feature); // prettier-ignore
+  }
+  return same ? layer : { extent: layer.extent, length: kept.length, feature: (i) => kept[i]! };
 }
 
 /** A line without what is nearer to a gate than so much. */
@@ -236,11 +310,11 @@ export function withGrounds(
   tile: TileAddress,
   era?: number,
 ): Layers {
-  const { features, outlines, cleared } = groundsIn(grounds, tile, era);
-  if (!features.length) return layers;
+  const { features, outlines, cleared, young } = groundsIn(grounds, tile, era);
+  if (!features.length && !young.size) return layers;
   const now =
-    outlines.length || cleared.length
-      ? Object.fromEntries(Object.entries(layers).map(([name, layer]) => [name, without(onCourses(layer, outlines), cleared)])) // prettier-ignore
+    outlines.length || cleared.length || young.size
+      ? Object.fromEntries(Object.entries(layers).map(([name, layer]) => [name, without(thinned(onCourses(layer, outlines), young), cleared)])) // prettier-ignore
       : layers;
   // Under all that is mapped there, as the carts' paths are.
   return { [GROUNDS]: layerOf(features), ...now };

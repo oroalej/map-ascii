@@ -1,5 +1,5 @@
-/** A made-up golf course and ponds for the tests, on the ground of the wild ones' (frog-testing.ts). */
-import type { GolfCourse, Grounds } from '@atlas/shared';
+/** A made-up golf course, ponds, a garden and a young forest for the tests, on the ground of the wild ones' (frog-testing.ts). */
+import type { Garden, GolfCourse, Grounds, YoungForest } from '@atlas/shared';
 import { Ground, type Spot } from '../fields/land';
 import { skyAnchor } from '../life/sky';
 import { HERE, placeAt } from '../wildlife/frog-testing';
@@ -28,3 +28,15 @@ export const COURSE: GolfCourse = {
 };
 export const POND = places([[200, 0], [300, 0], [300, 80], [200, 80]]); // prettier-ignore
 export const GROUNDS: Grounds = { courses: [COURSE], ponds: [{ ring: POND }] };
+/** Its maze is round `HERE`, with the way in to the east. */
+export const GARDEN: Garden = {
+  ...{ id: 'invented', maze: { at: placeAt(0, 0), way: 0, cells: [11, 9], pitch: 4 } },
+  ...{ paths: [places([[120, 0], [40, 0]]), places([[80, 0], [80, 60]])], wide: 2.4 }, // prettier-ignore
+  ...{ beds: [[...placeAt(60, 12), 4, 3, 0]], play: [...placeAt(80, -24), 0], hours: [8, 17] },
+};
+/** Its southern half was planted first; what was planted last does badly. */
+export const FOREST: YoungForest = {
+  ...{ id: 'invented', name: 'Wood', of: 'osm:way/1', way: 0, apart: [5, 4], gate: placeAt(50, 105) }, // prettier-ignore
+  ...{ ring: places([[0, 100], [100, 100], [100, 0], [0, 0]]), dump: 2019, seen: 2026 }, // prettier-ignore
+  planted: [[2020, 0.5], [2022, 1]], // prettier-ignore
+};

@@ -1060,6 +1060,14 @@ Both go into the pack's `grounds/<slug>.json` and through step 16 into `<city>.g
 - **`power_lines`**: `name`, `osm_id`, `kv`, `towers` one by one, `height_m` and how many `wires`. An end that is a frame of the station gets no pylon.
 - Say in the sources' notes which heights and places are estimates.
 
+### A garden with a maze, and a young forest
+
+Both go into the pack's files the same way.
+
+- **`garden`**: the `maze` (its middle `at`, `bearing_deg`, the way its columns run, with the way in at that end of the middle row, `cells` as columns and rows, `cell_m`), `paths` (the first one leads from the gate to the maze) and `path_m`, `beds` of flowers, an optional `playground` and the `hours` it is open. Which way the maze goes is made up from the file's id.
+- **`forest`**: `name`, the `osm_id` of the wood on the map that it is instead of, its `ring`, `bearing_deg` of the rows, `rows_m` and `trees_m` between them, `dump_until` (the year the dump was closed), `planted` (by which year which share, row by row from the side to the right of the bearing), `seen` (the year of the newest picture) and the `gate`.
+- `<city>.grounds.json` is close to its limit of 8 KiB, so keep rings and paths short.
+
 ### Food places and dishes
 
 City packs may add `dishes/<slug>.json`: `dish/<slug>` ID, localized name and description, origin (`local`, `regional`, `contested`, `elsewhere`, `unknown`), 3–5 sourced facts and sources. Local and regional origins are relative to the city pack; geographic names belong in curated text. Landmark `known_for` IDs must resolve within that city. Optional `signatures` and `pasalubong` items have a name, optional note and source index into the landmark's sources. Dish facts index their own sources.

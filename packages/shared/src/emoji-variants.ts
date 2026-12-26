@@ -147,6 +147,9 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   sliced: '🙈 😖 🌳😅 😬 🤦 😅 👀❓',
   unopened: '🚧 🚧🤔 🚧⏳ 👀🚧 🛣️ 🚧😅 🛣️😊',
   humming: '⚡ ⚡👂 🔌 ⚡😮 👂 ⚡⚡ 🔌👀',
+  lost: '🧭 🧭❓ 🌿🤔 😵 👀❓ 🧭😅 🔄',
+  found: '🎉 🎉😄 🙌 🏆 🌿🎉 😄🙌 👏',
+  sapling: '🌱 🌱💧 🌱😊 🌳 💧 🌱💚 🌱🌳',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -297,6 +300,8 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'muddy',
     'refuel',
     'unopened',
+    'lost',
+    'sapling',
   ]),
   foggy: 'drift',
   lit: 'hop',

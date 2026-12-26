@@ -1,0 +1,101 @@
+{
+  "id": "grounds/naga-city-ecology-park",
+  "title": "Naga City Ecology Park, San Felipe",
+  "garden": {
+    "osm_id": "osm:way/1044683912",
+    "maze": {
+      "at": [123.21067, 13.64195],
+      "bearing_deg": 90,
+      "cells": [13, 11],
+      "cell_m": 4.6
+    },
+    "paths": [
+      [
+        [123.213008, 13.641954],
+        [123.212664, 13.641895],
+        [123.21245, 13.641833],
+        [123.212107, 13.641681],
+        [123.211807, 13.641709],
+        [123.211603, 13.641908],
+        [123.211494, 13.642086],
+        [123.211163, 13.641937],
+        [123.210975, 13.64195]
+      ],
+      [
+        [123.211494, 13.642086],
+        [123.211476, 13.642349],
+        [123.211549, 13.642569],
+        [123.21141, 13.642743]
+      ],
+      [
+        [123.211603, 13.641908],
+        [123.211378, 13.641604],
+        [123.211086, 13.641436],
+        [123.211035, 13.641698],
+        [123.211163, 13.641937]
+      ]
+    ],
+    "path_m": 2.4,
+    "beds": [
+      {
+        "at": [123.211576, 13.642189],
+        "size_m": [8, 3.4],
+        "bearing_deg": 135
+      },
+      {
+        "at": [123.211406, 13.642174],
+        "size_m": [8, 3.4],
+        "bearing_deg": 45
+      },
+      {
+        "at": [123.211591, 13.642078],
+        "size_m": [8, 3.4],
+        "bearing_deg": 20
+      },
+      {
+        "at": [123.211447, 13.642015],
+        "size_m": [8, 3.4],
+        "bearing_deg": 75
+      },
+      {
+        "at": [123.211238, 13.641814],
+        "size_m": [9, 3],
+        "bearing_deg": 60
+      },
+      {
+        "at": [123.212268, 13.641814],
+        "size_m": [9, 3],
+        "bearing_deg": 65
+      }
+    ],
+    "playground": {
+      "at": [123.212416, 13.641694],
+      "bearing_deg": 90
+    },
+    "hours": [8, 17]
+  },
+  "status": "draft",
+  "credit": "Ecology Park: © OpenStreetMap contributors; canopy heights © Meta and World Resources Institute (CC BY 4.0)",
+  "sources": [
+    {
+      "title": "OpenStreetMap: Naga City Ecology Park",
+      "url": "https://www.openstreetmap.org/way/1044683912",
+      "note": "Its outline, name, trees, operator (Isarog Garden Society Foundation) and hours, 8:00 to 17:00. It has neither the maze nor the paths nor the playground."
+    },
+    {
+      "title": "City of Naga tourism: Naga City Ecology Park",
+      "url": "https://tourism.naga.gov.ph/attractions/naga-city-ecology-park/",
+      "note": "Five hectares with an eco-walk maze, a topiary garden, palms, orchids and a small forest. Read as a search summary."
+    },
+    {
+      "title": "Tripadvisor: Naga City Ecology Park",
+      "url": "https://www.tripadvisor.com/Attraction_Review-g317123-d1636318",
+      "note": "Visitors tell of a hedge maze that has grown tall, a playground for small children and picnics. Read as a search summary."
+    },
+    {
+      "title": "Meta and World Resources Institute: canopy height, 1 m",
+      "url": "https://registry.opendata.aws/dataforgood-fb-forests/",
+      "note": "Where in the park the greenery is low and even, as a tall hedge maze would be. That the maze lies there, how it goes, the paths, the beds and the playground are a guess."
+    }
+  ]
+}

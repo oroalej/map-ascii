@@ -216,6 +216,10 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   // On the golf course: the longer the club, the lower; a putt is `calm`, and only a tap.
   golfhit: { name: 'golfHit', rate: [0.9, 1.14], calm: 0.35, from: [17.6, 19.2] },
   golfcup: { name: 'golfCup', rate: [0.94, 1.08], from: [18.4, 19.8] },
+  // At a garden's playground, a hinge that is dry, and those who play; and a small cheer in the maze.
+  swing: { name: 'creak', rate: [1.55, 1.8], gain: 0.4, calm: 0.7, from: [18.4, 19.8] },
+  giggle: { name: 'kids', rate: [0.96, 1.12], gain: 0.8, from: [17.8, 19.2] },
+  found: { name: 'cheer', rate: [1.12, 1.26], gain: 0.4, from: [18, 19.4] },
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },

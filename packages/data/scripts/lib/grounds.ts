@@ -1,11 +1,12 @@
 /**
- * The golf course, the ponds, the landfill and the large fields that a city's pack has traced
+ * The golf course, the ponds, the landfill, the large fields and the rest that a city's pack has traced
  * (`grounds/`), put together for the map (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
 import type {
   ClosedRoad,
+  Garden,
   GolfCourse,
   Grounds,
   Landfill,
@@ -13,6 +14,7 @@ import type {
   Oval,
   PowerLine,
   PowerStation,
+  YoungForest,
 } from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
@@ -218,6 +220,26 @@ const linesOf = (id: string, lines: NonNullable<LaidGrounds['power_lines']>): Po
     ...(tied && { tied }),
   }));
 
+const gardenOf = (id: string, garden: NonNullable<LaidGrounds['garden']>): Garden => {
+  const { maze, paths, path_m, beds, playground, hours } = garden;
+  return {
+    id: id.replace('grounds/', ''),
+    maze: { at: maze.at, way: wayOf(maze.bearing_deg), cells: maze.cells, pitch: maze.cell_m },
+    ...{ paths, wide: path_m, hours },
+    beds: beds.map(({ at: [lng, lat], size_m: [long, wide], bearing_deg }) => [lng, lat, long / 2, wide / 2, wayOf(bearing_deg)]), // prettier-ignore
+    ...(playground && { play: [...playground.at, wayOf(playground.bearing_deg)] }),
+  };
+};
+const forestOf = (id: string, forest: NonNullable<LaidGrounds['forest']>): YoungForest => {
+  const { name, osm_id, ring, bearing_deg, rows_m, trees_m, dump_until, planted, seen, gate } =
+    forest;
+  return {
+    id: id.replace('grounds/', ''),
+    ...{ name, of: osm_id, ring: open(ring), way: wayOf(bearing_deg), apart: [rows_m, trees_m] },
+    ...{ dump: dump_until, planted: planted.map(({ by, share }) => [by, share]), seen, gate },
+  };
+};
+
 /** What the map file of a city has, by its pack and what is mapped round it. */
 export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Feature[]): Grounds => ({
   courses: packs.flatMap(({ id, golf }) => golf ? [courseOf(id.replace('grounds/', ''), golf, mapped)] : []), // prettier-ignore
@@ -227,6 +249,8 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   roads: packs.flatMap(({ id, roads }) => (roads ? roadsOf(id, roads) : [])),
   stations: packs.flatMap(({ id, station }) => (station ? [stationOf(id, station)] : [])),
   lines: packs.flatMap(({ id, power_lines }) => (power_lines ? linesOf(id, power_lines) : [])),
+  gardens: packs.flatMap(({ id, garden }) => (garden ? [gardenOf(id, garden)] : [])),
+  forests: packs.flatMap(({ id, forest }) => (forest ? [forestOf(id, forest)] : [])),
 });
 
 /** What of them says where nothing else may be drawn (`takenBy`, greens.ts): mown ground, and water. */

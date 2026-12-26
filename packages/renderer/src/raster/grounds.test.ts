@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { COURSE, GROUNDS } from '../grounds/testing';
+import { COURSE, FOREST, GARDEN, GROUNDS } from '../grounds/testing';
 import { HERE, placeAt } from '../wildlife/frog-testing';
 import type { TileFeatureLike } from './geometry';
 import { fenced, GroundKind, GROUNDS as LAYER, mayHold, withGrounds } from './grounds';
@@ -105,4 +105,29 @@ it('leaves a fence open at its gates', () => {
     [{ x: 45, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 45 }],
     [{ x: 100, y: 55 }, { x: 100, y: 100 }],
   ]); // prettier-ignore
+});
+
+it('lays the paths of a garden, and has no tree on them or in its maze', () => {
+  const near = at(16);
+  const spot = (x: number, y: number) => lngLatToTile(near, ...placeAt(x, y));
+  const tree = (x: number, y: number): TileFeatureLike => ({ type: 1, properties: { class: 'tree' }, loadGeometry: () => [[spot(x, y)]] }); // prettier-ignore
+  const layers = { trees: layer(tree(40, 1), tree(0, 0), tree(40, 30)) };
+  const now = withGrounds(layers, { courses: [], ponds: [], gardens: [GARDEN] }, near) as Record<string, ReturnType<typeof layer>>; // prettier-ignore
+  expect(all(now.trees)).toEqual([layers.trees.feature(2)]);
+  expect(all(now[LAYER]).map(({ properties }) => properties.kind)).toEqual(GARDEN.paths.map(() => GroundKind.garden)); // prettier-ignore
+});
+
+it('has a dump, then grass with trees that grow, instead of the wood on the map', () => {
+  const near = at(16);
+  const wood: TileFeatureLike = { type: 3, properties: { class: 'trees', id: FOREST.of }, loadGeometry: () => [[{ x: 0, y: 0 }]] }; // prettier-ignore
+  const other: TileFeatureLike = { ...wood, properties: { class: 'trees', id: 'osm:way/2' } };
+  const now = (era?: number) => {
+    const { land, [LAYER]: laid } = withGrounds({ land: layer(wood, other) }, { courses: [], ponds: [], forests: [FOREST] }, near, era) as Record<string, ReturnType<typeof layer>>; // prettier-ignore
+    return { land: all(land).map(({ properties }) => properties.class), trees: all(laid).length };
+  };
+  expect(now(2016)).toEqual({ land: ['trees'], trees: 0 });
+  // Saplings are too small to be trees yet.
+  expect(now(2020)).toEqual({ land: ['grass', 'trees'], trees: 0 });
+  expect(now()).toMatchObject({ land: ['grass', 'trees'] });
+  expect(now().trees).toBeGreaterThan(20);
 });

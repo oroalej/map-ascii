@@ -217,7 +217,8 @@ async function handle(request: WorkerRequest) {
     ]);
     return;
   }
-  const all = grown ? { ...layers, [GREENS]: grown } : layers;
+  // First, so what somebody has traced there wins from a park or a field of the same height under it.
+  const all = grown ? { [GREENS]: grown, ...layers } : layers;
   const geometry = buildTileGeometry(
     laid ? withGrounds(all, laid, { z, x, y }, era) : all,
     registry,

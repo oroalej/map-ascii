@@ -104,7 +104,7 @@ Fields through the year (2026-12-25): what else there is on the farmland beside 
 - **Vegetables by the creeks.** Farmers of Panicuason grow water spinach, eggplant, string beans, tomatoes and chayote ([Bicol Mail](https://www.bicolmail.net/single-post/farmers-association-reaps-p500k-in-sales)), and the Naga River waters the upland barangays where vegetables thrive ([Inquirer](https://newsinfo.inquirer.net/?p=15238)). Neither says that beds lie right on the banks.
 - **Pastures.** The city still has much land for pasture, most in the upper barangays, though fewer people raise cattle than before ([Bicol Mail, 2018](https://www.bicolmail.net/single-post/2018/01/25/city-to-start-a-cattle-breeding-program)). So the uplands have more of them on the map, 14 % of the farms against 4 %; the numbers are made up.
 - **Kakawate hedges.** Planted in hedgerows between crops ([Philippine Star, 2004](https://philstar.com/business/real-estate/2004/07/11/257141/kakawate-hedgerows-increase-farm-yield)) and as living fences ([ECHO](https://www.echocommunity.org/resources/5ee6afc7-aafd-4178-81c4-c219c54f6633)) in the Philippines. No source has any in Naga. They flower in the months that `climate.trees` gives that tree.
-- **Traced by eye.** Two places that the pictures alone get wrong (`greens.traced`): the fields below Mount Isarog with three walls of trees between them, 15 to 20 m wide on the canopy heights, which 10 m pixels blur into one wood; and the open field behind Vista Mall, which OpenStreetMap has as the mall's own lot. Sentinel-2 shows grass there that dries to bare earth by April. The crops, the kind of tree and the cattle are made up.
+- **Traced by eye.** Three places that the pictures alone get wrong (`greens.traced`): the fields below Mount Isarog with three walls of trees between them, 15 to 20 m wide on the canopy heights, which 10 m pixels blur into one wood; and the open field behind Vista Mall, which OpenStreetMap has as the mall's own lot. Sentinel-2 shows grass there that dries to bare earth by April. The third is the Ecology Park in San Felipe, which OpenStreetMap has as a park without its woods: these are what stands higher than about 3 m on the canopy heights. The crops, the kind of tree and the cattle are made up.
 - **Long strips.** South of Panicuason, and past the city line south and southwest of there, satellite pictures show long, narrow fields side by side: some 200 m long and 20 to 55 m wide, in rows, at a bearing of 161 degrees, or 148 in the southwest. Measured on the 12 Sentinel-2 pictures of `greens` (contains modified Copernicus Sentinel data 2024-2026). On those 13 to 19 % of the fields there are brown in December and January, 51 to 61 % in March and 75 to 93 % in April; the days in `strips` are set so that the map comes near that (5 to 14 %, 61 to 76 % and 80 %). In June half were still brown, but the map's corn is up by then. Which crop grows on which strip isn't known, so that and where one ends are illustrative.
 - **Dust whirls.** They form in fair, hot weather with light winds over bare ground and last for minutes ([University of Arkansas, 2022](https://uaex.uada.edu/media-resources/news/2022/october/10-13-2022-ark-giant-dust-devil.aspx)), and are a few to tens of meters wide ([Remote Sensing 10 (1), 65](https://www.mdpi.com/2072-4292/10/1/65)). No source reports one in Naga.
 - **Black fields that green up.** Cut rice sprouts again from its stubble ([Frontiers in Plant Science, 2024](https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2024.1402677)). How soon that happens after a fire, and that it runs in rows from plot to plot, is illustrative.
@@ -1034,6 +1034,27 @@ Picked by the owner on 2026-12-26 (SPEC §4 "Roads being built", "A power statio
 | Its transformers and wires | `/naga?lat=13.6139&lng=123.2389&z=19.6` |
 | The same with Tilt | `/naga?lat=13.6132&lng=123.2373&z=18.8&tilt=30` |
 | The lines from afar | `/naga?lat=13.6124&lng=123.2383&z=16.4` |
+
+## The Ecology Park's maze and the forest on the old dump
+
+Picked by the owner on 2026-12-26 (SPEC §4 "A garden with a maze", "A young forest"; files in `grounds/`). All pages but OpenStreetMap's are known here from search summaries only: read them before you quote more.
+
+- *Naga City Ecology Park*, San Felipe ([way 1044683912](https://www.openstreetmap.org/way/1044683912)), open 8:00 to 17:00. The city's tourism page tells of five hectares with an eco-walk maze, a topiary garden and a small forest; visitors on Tripadvisor of a hedge maze that has grown tall and a playground.
+  - A guess: where the maze lies, as no source or map says. It is put where the 1 m canopy heights show low, even greenery. How it goes, the paths, the beds and the playground are made up, and so are the visitors.
+- *The old Balatas dump* ([way 746058000](https://www.openstreetmap.org/way/746058000)) is wood on OpenStreetMap. The first trees of the city's "Forests in our Midst" were planted there on 3 October 2019 (Bicol Mail, 24 October 2019; also on mnwd.gov.ph), and it opened as an ecological park on 21 March 2022, when 2,022 trees were planted (Bicol Mail).
+  - Sentinel-2 shows it bare in 2019, half under a pale cover in 2020, green from 2021 on, and in April 2026 dry grass with reddish soil in the north and greener in the south. So the south counts as planted by 2020 and the north by 2022.
+  - Made up: where each row runs, how high each tree is, the footpath and the caretakers. No source names the species, so the map doesn't either.
+
+| What | Where |
+| --- | --- |
+| The maze and the gardens, by day | `/naga?lat=13.6419&lng=123.2115&z=18` |
+| Families in the maze | `/naga?lat=13.64193&lng=123.2108&z=19.6` |
+| The playground | `/naga?lat=13.6417&lng=123.2124&z=20.4` |
+| The hedges with Tilt | `/naga?lat=13.6418&lng=123.2109&z=19&tilt=30` |
+| The young forest | `/naga?lat=13.6313&lng=123.2101&z=18.2` |
+| Its caretakers: pick a time around 7:00 | `/naga?lat=13.6313&lng=123.2101&z=19.4` |
+| In 2016, still a dump | `/naga?lat=13.6313&lng=123.2101&z=18.2&year=2016` |
+| In 2022, just planted | `/naga?lat=13.6313&lng=123.2101&z=18.2&year=2022` |
 
 ## Traffic lights: brownouts, nights and motorcycles
 
