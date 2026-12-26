@@ -1,5 +1,6 @@
 import type {
   BBox,
+  CityGatherings,
   LayFile,
   CameraState,
   CityHistory,
@@ -225,6 +226,11 @@ export type AtlasOptions = {
   runoff?: () => Promise<RunoffData>;
   /** Fetches how its fields lie (`<slug>.lay.json`); without it, their plots lie along the map. */
   lay?: () => Promise<LayFile>;
+  /**
+   * Fetches its sports complexes and where and when its schools gather (`<slug>.gatherings.json`),
+   * asked for close up; without it, nobody lines up and the complexes are bare ground.
+   */
+  gatherings?: () => Promise<CityGatherings>;
   /**
    * Fetches the ridges and ravines of its mountain (`<slug>.hills.json`), asked for once those are in
    * view; without it, no light or shade falls on its slopes.

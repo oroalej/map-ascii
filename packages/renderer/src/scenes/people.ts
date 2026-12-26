@@ -277,7 +277,7 @@ export function parasol(stage: Stage, n: number, x: number, y: number, on = 0) {
 }
 
 /** How someone in the thick of a crowd holds their shoulders and arms, left and right. */
-export type Shoulders = '##' | '()' | '/#' | '#\\' | '\\/';
+export type Shoulders = '##' | '()' | '/#' | '#\\' | '\\/' | '#/' | '\\#';
 /**
  * Someone in the thick of a crowd: a head between two shoulders, three characters in a row; and
  * from further off only a mark, which is brighter with their arms up.
@@ -293,7 +293,7 @@ export function bust(
 ) {
   if (isGone(stage) || row < 0 || row >= stage.rows || col < -1 || col > stage.cols) return;
   const [{ paint, crown = 0 }, head] = dressOf(stage, who, n);
-  const up = shoulders === '\\/';
+  const up = shoulders === '\\/' || shoulders === '#/' || shoulders === '\\#';
   const over = BUSTS[who];
   // Even so their arms go up.
   const glyphs = over && !up ? over : shoulders[0]! + (over?.[1] ?? head) + shoulders[1]!;

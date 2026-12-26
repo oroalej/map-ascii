@@ -21,6 +21,7 @@ uniform sampler2D u_rules;             // where it shows (scenes/stage.ts On)
 uniform sampler2D u_hearts;            // how far on whoever it is part of has their middle
 uniform sampler2D u_crowns;            // the sub-cells with the trees' crowns, whoever draws them
 uniform sampler2D u_light;             // light to add, and how much is kept of what is there
+uniform sampler2D u_subAttr;           // how high what is there is
 uniform int u_pass;
 uniform int u_grounds[${MAX_CLASSES}]; // which of On's grounds each class is
 uniform float u_daylight;
@@ -38,6 +39,13 @@ bool covered(ivec2 at) {
   if (${LIFE_OCCLUDERS.map((id) => `cls == ${id}`).join(' || ')}) return true;
   vec2 sub = (middle + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   return int(texelFetch(u_crowns, clamp(ivec2(sub), ivec2(0), textureSize(u_crowns, 0) - 1), 0).r * 255.0 + 0.5) == ${classId('tree_crown')};
+}
+// Which of On's grounds a place is: a school's own, which are no building, are land.
+int groundAt(vec2 at) {
+  int ground = u_grounds[classAt(at)];
+  if (ground != ${On.roofs}) return ground;
+  vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
+  return texelFetch(u_subAttr, clamp(ivec2(sub), ivec2(0), textureSize(u_subAttr, 0) - 1), 0).r > 0.0 ? ground : ${On.land};
 }
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
@@ -67,7 +75,7 @@ void main() {
   vec2 foot = middle();
   if (stands) foot += vec2(heart - at) * u_box;
   else if (u_tilt.z > 0.0) foot -= vec2(seenIn(at).by) * u_box;
-  if (grounds != 0 && (grounds & u_grounds[classAt(foot)]) == 0) discard;
+  if (grounds != 0 && (grounds & groundAt(foot)) == 0) discard;
   vec3 color = mark.rgb;
   if ((rule & ${On.lit}) == 0) {
     color = min(color * mix(0.74, 1.0, u_daylight) * mix(0.35, 1.0, light.a) + color * light.rgb, vec3(1.0));

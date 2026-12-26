@@ -140,6 +140,7 @@ export const syncFixtures = (atlas: AtlasState, tiles: readonly TileId[]) => {
   const utilityGroups = showUtilities
     ? inputs.flatMap((t) => (t.utilities ? [t.utilities] : []))
     : [];
+  street.fixtures.push(...atlas.gatherings.poles);
   street.fixtures.push(...street.palayStrips);
   street.fixtures.push(...street.cachedUtilities(utilityGroups));
   const ornaments = street.cachedSeasonal(

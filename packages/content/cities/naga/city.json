@@ -4002,7 +4002,7 @@
           "days_before": 0,
           "days_after": 2
         },
-        "moment": { "day": 1, "at": 560 },
+        "moment": { "day": 1, "at": 900 },
         "gathering": "sports-meet",
         "sources": [
           {

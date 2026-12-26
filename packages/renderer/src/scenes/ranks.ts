@@ -1,12 +1,12 @@
 /** People in uniform for the parade and the games, and what somebody holds before them, from above. */
 import { ARTS } from '../drawings/stamps';
-import { facingOf, isGone, isMark, roomOf, stepsOf } from './people';
+import { facingOf, isGone, isMark, roomOf, stepsOf, type Shoulders } from './people';
 import { dimmed, mix, scaleOf, type Ink, type Stage } from './stage';
 
 /** What somebody wears: coat, legs or skirt, and cap. */
 export type Uniform = readonly [coat: Ink, legs: Ink, cap: Ink];
 
-/** One of them, drawn as the map draws people, `step` 0-3 through a stride; else they stand. */
+/** One of them, drawn as the map draws people, `step` 0-3 through a stride; else they stand. `bare`: with no ground kept clear round them. */
 export function uniformed(
   stage: Stage,
   [paint, accent, crown]: Uniform,
@@ -14,6 +14,7 @@ export function uniformed(
   y: number,
   angle: number,
   step?: number,
+  bare = false,
 ) {
   if (isGone(stage) || !stage.sees(x, y, stage.wide * 5)) return;
   if (isMark(stage)) return stage.mark(x, y, 'o', paint);
@@ -27,7 +28,7 @@ export function uniformed(
     x,
     y,
     () =>
-    stage.art(`${name}${scale}/${facing}/${at}`, steps[at]!, x, y, { paint, accent, crown }, { turn }), // prettier-ignore
+    stage.art(`${name}${scale}/${facing}/${at}`, steps[at]!, x, y, { paint, accent, crown }, { turn, bare }), // prettier-ignore
   );
 }
 
@@ -38,18 +39,18 @@ export const closeOf = (stage: Stage): readonly [number, number] => [
 ];
 /** Their shoulders through a stride. */
 const SWINGS = ['##', '/#', '##', '#\\'];
-/** One of many shoulder to shoulder: all one sees is a cap, and the coat to both sides of it. */
+/** One of many shoulder to shoulder, `step` 0-3 through a stride or as they hold their arms: all one sees is a cap, and the coat to both sides of it. */
 export function shouldered(
   stage: Stage,
   [coat, , cap]: Uniform,
   x: number,
   y: number,
-  step = 0,
+  step: number | Shoulders = 0,
   on = 0,
 ) {
   if (isGone(stage) || !stage.sees(x, y, stage.wide * 2)) return;
   if (isMark(stage)) return stage.mark(x, y, 'o', coat, on);
-  const [left, right] = SWINGS[step]!;
+  const [left, right] = typeof step === 'number' ? SWINGS[step]! : step;
   stage.whole(x, y, () => {
     stage.mark(x - stage.wide, y, left!, mix(coat, 0xffffff, 0.12), on);
     stage.mark(x, y, '@', cap, on);
