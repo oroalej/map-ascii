@@ -4,7 +4,16 @@
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
-import type { GolfCourse, Grounds, Landfill, LngLat, Oval } from '@atlas/shared';
+import type {
+  ClosedRoad,
+  GolfCourse,
+  Grounds,
+  Landfill,
+  LngLat,
+  Oval,
+  PowerLine,
+  PowerStation,
+} from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
 
@@ -176,12 +185,48 @@ const landfillOf = (
   ...(from !== undefined && { from }),
 });
 
+/** A road's pieces, each with a name of its own; those of one road that meet share the place where they do. */
+const roadsOf = (id: string, roads: NonNullable<LaidGrounds['roads']>): ClosedRoad[] =>
+  roads.flatMap(({ name, width_m, pieces }, r) =>
+    pieces.map(({ line, made, from, shut }, i) => ({
+      id: `${id.replace('grounds/', '')}/${r + 1}-${i + 1}`,
+      ...(name && { name }),
+      line,
+      wide: width_m,
+      made,
+      ...(from !== undefined && { from }),
+      ...(shut && { shut }),
+    })),
+  );
+const stationOf = (id: string, station: NonNullable<LaidGrounds['station']>): PowerStation => {
+  const { name, yard, gravel, gates, frames, buses, banks, transformers, height_m } = station;
+  return {
+    id: id.replace('grounds/', ''),
+    name,
+    yard: open(yard),
+    gravel: gravel.map(open),
+    ...{ gates, frames, buses },
+    banks: banks.map(open),
+    units: transformers.map(({ at: [lng, lat], bearing_deg }) => [lng, lat, wayOf(bearing_deg)]),
+    high: height_m,
+  };
+};
+const linesOf = (id: string, lines: NonNullable<LaidGrounds['power_lines']>): PowerLine[] =>
+  lines.map(({ name, kv, towers, height_m, wires, tied }, i) => ({
+    id: `${id.replace('grounds/', '')}/line-${i + 1}`,
+    ...{ name, kv, towers, high: height_m, wires },
+    ...(tied && { tied }),
+  }));
+
 /** What the map file of a city has, by its pack and what is mapped round it. */
 export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Feature[]): Grounds => ({
   courses: packs.flatMap(({ id, golf }) => golf ? [courseOf(id.replace('grounds/', ''), golf, mapped)] : []), // prettier-ignore
   ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: open(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
   tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
+  roads: packs.flatMap(({ id, roads }) => (roads ? roadsOf(id, roads) : [])),
+  stations: packs.flatMap(({ id, station }) => (station ? [stationOf(id, station)] : [])),
+  lines: packs.flatMap(({ id, power_lines }) => (power_lines ? linesOf(id, power_lines) : [])),
 });
 
 /** What of them says where nothing else may be drawn (`takenBy`, greens.ts): mown ground, and water. */

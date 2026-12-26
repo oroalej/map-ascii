@@ -1,13 +1,22 @@
 /**
- * The golf course and the ponds that no map has (`<city>.grounds.json`, @atlas/shared grounds.ts), as
- * features of the tiles they lie in: the tile worker adds them beside those of the city's archive, and
- * leaves out the fields that were taken for the course's own grass. How the course is mown, and the
- * banks round the ponds, are drawn over that (grounds/).
+ * What no map has of a city's grounds (`<city>.grounds.json`, @atlas/shared grounds.ts), as features of
+ * the tiles they lie in: the tile worker adds the golf course, the ponds, the roads that aren't open
+ * yet and the power station's yard beside those of the city's archive. It leaves out the fields that
+ * were taken for the course's own grass, and the trees that stood where there is a road or gravel now.
+ * How the course is mown, the banks round the ponds and the station's steel are drawn over that
+ * (grounds/).
  */
 import type { BBox, Grounds, TileAddress } from '@atlas/shared';
-import { clipRing } from '../history/era';
+import { clipLine, clipRing } from '../history/era';
 import type { TileFeatureLike, TileLayerLike } from './geometry';
-import { EXTENT, insidePolygon, lngLatToTile, ringCentroid, type TilePoint } from './tile-space';
+import {
+  EXTENT,
+  insidePolygon,
+  lngLatToTile,
+  metersPerUnit,
+  ringCentroid,
+  type TilePoint,
+} from './tile-space';
 
 /** The layer they are in, in a map tile. */
 export const GROUNDS = 'grounds';
@@ -16,11 +25,22 @@ export const GroundKind = {
   golf: 'leisure=golf_course',
   carts: 'golf=cartpath',
   pond: 'water=pond',
+  closed: 'highway=construction',
+  power: 'power=substation',
 } as const;
 /** How wide the carts' paths are, m, where the map only has a line. */
 const CARTS = 2.4;
+/** How wide the gates in a power station's fence are, m. */
+const GATE = 7;
+/** How far beside a road that is being built no tree is left, and so near to a transformer a house is that, m. */
+const VERGE = 1.5,
+  UNIT = 8;
+/** What the archive has of a class goes where its middle is inside one of the rings, or so near to a line, tile units. */
+type Cleared = { of: 'building' | 'tree' } & (
+  { in: readonly (readonly TilePoint[])[] } | { along: readonly TilePoint[]; by: number }
+);
 /** From where a tree is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
-const TREES = { from: 16, past: EXTENT / 16 } as const;
+const CLOSE = { from: 16, past: EXTENT / 16 } as const;
 
 /** At tiles smaller than this they are a character or two, and nothing waits for them. */
 const SEEN = 12;
@@ -30,7 +50,7 @@ export function mayHold(boxes: readonly BBox[], tile: TileAddress): boolean {
   if (tile.z < SEEN) return false;
   return boxes.some(([west, south, east, north]) => {
     const [from, to] = [lngLatToTile(tile, west, north), lngLatToTile(tile, east, south)];
-    return Math.max(from.x, from.y) < EXTENT + TREES.past && Math.min(to.x, to.y) > -TREES.past;
+    return Math.max(from.x, from.y) < EXTENT + CLOSE.past && Math.min(to.x, to.y) > -CLOSE.past;
   });
 }
 
@@ -43,9 +63,15 @@ const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
 });
 
 /** The features of a tile of the year `era`, or of today, and the outlines of the courses there. */
-function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number | undefined) {
+function groundsIn(
+  { courses, ponds, roads = [], stations = [] }: Grounds,
+  tile: TileAddress,
+  era: number | undefined,
+) {
   const features: TileFeatureLike[] = [];
+  const cleared: Cleared[] = [];
   const outlines: TilePoint[][] = [];
+  const unit = 1 / metersPerUnit(tile);
   const put = (place: readonly [number, number]) => lngLatToTile(tile, ...place);
   const area = (ring: readonly (readonly [number, number])[], properties: TileFeatureLike['properties']) => {
     const cut = clipRing(ring.map((place) => put(place as [number, number])));
@@ -60,10 +86,10 @@ function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number |
       ({ ring, high }, i) =>
       area(ring, { id: `grounds:${id}/roof-${i + 1}`, class: 'building', kind: 'building=civic', height: high }), // prettier-ignore
     );
-    if (tile.z < TREES.from) continue;
+    if (tile.z < CLOSE.from) continue;
     for (const [i, [lng, lat, height, crown]] of trees.entries()) {
       const at = put([lng, lat]);
-      if (Math.min(at.x, at.y) < -TREES.past || Math.max(at.x, at.y) > EXTENT + TREES.past)
+      if (Math.min(at.x, at.y) < -CLOSE.past || Math.max(at.x, at.y) > EXTENT + CLOSE.past)
         continue;
       features.push({ type: 1, properties: { id: `grounds:${id}/tree-${i + 1}`, class: 'tree', kind: 'natural=tree', height, crown }, loadGeometry: () => [[at]] }); // prettier-ignore
     }
@@ -71,7 +97,101 @@ function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number |
   for (const [i, { ring, from = -Infinity }] of ponds.entries())
     if (era === undefined || era >= from)
       area(ring, { id: `grounds:pond-${i + 1}`, class: 'water_area', kind: GroundKind.pond });
-  return { features, outlines };
+  for (const { id, name, line, wide, made, from = -Infinity } of roads) {
+    if (era !== undefined && era < from) continue;
+    const pieces = clipLine(line.map(put));
+    if (!pieces.length) continue;
+    // Of the least class, however wide: the larger ones are lit and loud with traffic wherever they are.
+    cleared.push({ of: 'tree', along: line.map(put), by: (wide / 2 + VERGE) * unit });
+    features.push({
+        type: 2,
+        properties: {
+          ...{ id: `grounds:${id}`, class: 'road_minor', kind: GroundKind.closed },
+          ...{ width: wide, closed: true, made },
+          ...(name && { name }),
+        },
+        loadGeometry: () => pieces,
+      }); // prettier-ignore
+  }
+  for (const { id, name, yard, gravel, gates, units } of stations) {
+    const rings = gravel.filter((ring) => area(ring, { id: `grounds:${id}`, class: 'paving', kind: GroundKind.power, name, closed: true })).map((ring) => ring.map(put)); // prettier-ignore
+    // From the air its machines were taken for houses, and its frames for trees.
+    cleared.push({ of: 'tree', in: rings }, { of: 'building', in: rings });
+    for (const [lng, lat] of units) {
+      const at = put([lng, lat]);
+      cleared.push({ of: 'building', along: [at, at], by: UNIT * unit });
+    }
+    if (tile.z < CLOSE.from) continue;
+    const fence = fenced([...yard, yard[0]!].map(put), gates.map(put), (GATE / 2) * unit).flatMap(clipLine); // prettier-ignore
+    if (fence.length)
+      features.push({
+        type: 2,
+        properties: { id: `grounds:${id}/fence`, class: 'barrier', kind: 'barrier=fence' },
+        loadGeometry: () => fence,
+      });
+  }
+  return { features, outlines, cleared };
+}
+
+/** A line without what is nearer to a gate than so much. */
+export function fenced(line: readonly TilePoint[], gates: readonly TilePoint[], half: number) {
+  const out: TilePoint[][] = [];
+  let piece: TilePoint[] = [line[0]!];
+  const close = () => {
+    if (piece.length > 1) out.push(piece);
+    piece = [];
+  };
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1]!, line[i]!];
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const long = Math.hypot(dx, dy);
+    if (!long) continue;
+    const at = (d: number) => ({ x: a.x + (dx * d) / long, y: a.y + (dy * d) / long });
+    // Those in this stretch of it, one after the other.
+    const cuts = gates
+      .map(({ x, y }) => ({
+        along: ((x - a.x) * dx + (y - a.y) * dy) / long,
+        off: Math.abs((x - a.x) * dy - (y - a.y) * dx) / long,
+      }))
+      .filter(({ along, off }) => off < half && along > 0 && along < long)
+      .sort((one, other) => one.along - other.along);
+    for (const { along } of cuts) {
+      piece.push(at(Math.max(0, along - half)));
+      close();
+      piece = [at(Math.min(long, along + half))];
+    }
+    piece.push(b);
+  }
+  close();
+  return out;
+}
+
+function isCleared(one: Cleared, at: TilePoint): boolean {
+  if ('in' in one) return one.in.some((ring) => insidePolygon([[...ring]], at));
+  const { along, by } = one;
+  return along.some((to, i) => i > 0 && offLine(at, along[i - 1]!, to) < by);
+}
+function offLine({ x, y }: TilePoint, a: TilePoint, b: TilePoint): number {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - a.x - t * dx, y - a.y - t * dy);
+}
+
+/** A layer without what was `cleared`; itself if it has none of that. */
+function without(layer: TileLayerLike, cleared: readonly Cleared[]): TileLayerLike {
+  const scale = EXTENT / layer.extent;
+  const all = Array.from({ length: layer.length }, (_, i) => layer.feature(i));
+  const kept = all.filter((feature) => {
+    const asked = cleared.filter(({ of }) => of === feature.properties.class);
+    if (!asked.length) return true;
+    const ring = feature.loadGeometry()[0];
+    if (!ring?.length) return true;
+    const { x, y } = feature.type === 3 ? ringCentroid(ring.slice(0, -1)) : ring[0]!;
+    return !asked.some((one) => isCleared(one, { x: x * scale, y: y * scale }));
+  });
+  return kept.length === all.length
+    ? layer
+    : { extent: layer.extent, length: kept.length, feature: (i) => kept[i]! };
 }
 
 /**
@@ -113,11 +233,12 @@ export function withGrounds(
   tile: TileAddress,
   era?: number,
 ): Layers {
-  const { features, outlines } = groundsIn(grounds, tile, era);
+  const { features, outlines, cleared } = groundsIn(grounds, tile, era);
   if (!features.length) return layers;
-  const now = outlines.length
-    ? Object.fromEntries(Object.entries(layers).map(([name, layer]) => [name, onCourses(layer, outlines)])) // prettier-ignore
-    : layers;
+  const now =
+    outlines.length || cleared.length
+      ? Object.fromEntries(Object.entries(layers).map(([name, layer]) => [name, without(onCourses(layer, outlines), cleared)])) // prettier-ignore
+      : layers;
   // Under all that is mapped there, as the carts' paths are.
   return { [GROUNDS]: layerOf(features), ...now };
 }

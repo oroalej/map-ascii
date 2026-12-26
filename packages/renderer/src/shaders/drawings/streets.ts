@@ -635,8 +635,9 @@ void main() {
     ink = mix(ink, dot(ink, vec3(0.34)) * vec3(1.14, 1.09, 1.0), old);
     if (slabs) {
       glyph = concretePart(at, wear, dice, patchy);
-      if (small && glyph == ':') glyph = ((at.x + at.y) & 1) == 0 ? '.' : ' ';
-      ink = moonlit(concreteInk(wear) * (0.6 + 0.3 * lit) * (0.84 + 0.16 * patchy), light);
+      // What nobody has driven on yet is pale all over.
+      if (small && glyph == ':') glyph = ((at.x + at.y) & 1) == 0 ? (wear < 0.03 ? ':' : '.') : wear < 0.03 ? '.' : ' ';
+      ink = moonlit(concreteInk(wear) * (wear < 0.03 ? 1.3 : 1.0) * (0.6 + 0.3 * lit) * (0.84 + 0.16 * patchy), light);
     }
     // Under water the grain is gone, but for a glint; where the tires have dried it, it is all there.
     if (damp > 0.0) glyph = slabs && dice < 0.75 ? '.' : dice < 0.3 ? '.' : dice > 0.96 ? ''' : ' ';

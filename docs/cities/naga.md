@@ -1007,6 +1007,30 @@ Picked by the owner on 2026-12-26 (SPEC §4 "Golf", "Ponds"; files in `grounds/`
 | The ponds | `/naga?lat=13.6187&lng=123.1728&z=18` |
 | The boat and egrets on the banks, by day | `/naga?lat=13.618&lng=123.17175&z=19.3` |
 
+## The unfinished bypass and the power station
+
+Picked by the owner on 2026-12-26 (SPEC §4 "Roads being built", "A power station"; files in `grounds/`). News is known here from search summaries only, as the pages could not be opened: read them before you quote more.
+
+- *The Almeda-Mabolo Bypass Road* is on OpenStreetMap as `highway=construction` ([way 1044689294](https://www.openstreetmap.org/way/1044689294), the bridge 1307186620, and the ways on to the west), four lanes of concrete, 2.1 km from Almeda Highway over the Bicol River.
+  - How far it was in each year comes from Sentinel-2 pictures of 2021 to 2026: concrete 220 m in 2021, 1,060 m in 2022 and 1,290 m in 2023, the bridge in 2025, and earthworks on the west bank from 2024. Among the houses there some 80 m had no road yet on 2026-12-24, so the map leaves them out too.
+  - The Department of Public Works and Highways aimed at the first quarter of 2027 in June 2026 (GMA News), and at the middle of 2027 in October (PIA).
+  - Made up: the crew, their roller and heaps, and who walks there. No source was found for people who use it on foot.
+- *The Naga Converter Station* ([way 168703936](https://www.openstreetmap.org/way/168703936)) belongs to the National Grid Corporation of the Philippines. The 350 kV HVDC Leyte-Luzon line, 440 MW, ends there since 1998 ([Wikipedia](https://en.wikipedia.org/wiki/HVDC_Leyte%E2%80%93Luzon)). Its frames, filters, wires and lines and each pylon are OpenStreetMap's.
+  - Estimated: heights (frames 15 m, pylons 18 to 45 m), how the gravel runs, and where the transformers stand. Two of them are where the footprints from the air have a building in the middle of the yard.
+  - Made up: the technician, and what is heard. That such yards hum at twice the grid's 60 Hz, and that wet wires crackle, is how they work anywhere.
+
+| What | Where |
+| --- | --- |
+| The bypass over the river | `/naga?lat=13.6065&lng=123.1866&z=18` |
+| Its barrier at Almeda Highway | `/naga?lat=13.6097&lng=123.1981&z=19` |
+| The crew at its west end, by day | `/naga?lat=13.6071&lng=123.1812&z=19.3` |
+| People out on it: pick a time around 17:00 | `/naga?lat=13.6066&lng=123.1885&z=19` |
+| In 2022, before the bridge | `/naga?lat=13.6065&lng=123.1866&z=17.5&year=2022` |
+| The station's frames | `/naga?lat=13.6135&lng=123.2382&z=18` |
+| Its transformers and wires | `/naga?lat=13.6139&lng=123.2389&z=19.6` |
+| The same with Tilt | `/naga?lat=13.6132&lng=123.2373&z=18.8&tilt=30` |
+| The lines from afar | `/naga?lat=13.6124&lng=123.2383&z=16.4` |
+
 ## Traffic lights: brownouts, nights and motorcycles
 
 Researched on December 24, 2026. All pages below were opened, through a tool that shortens them, so read a page again before you quote more of it than is here.

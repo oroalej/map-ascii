@@ -52,6 +52,8 @@ export type RoadLineInput = RoadPath & {
   dirt?: boolean;
   /** One of concrete slabs. */
   concrete?: boolean;
+  /** Not open yet: nothing is painted on it so far. */
+  bare?: boolean;
   /** The caller's own, handed back by `outlines`. */
   tag: number;
   /** Its feature's, which its asphalt's age is told from (pavement.ts); without one it is gray. */
@@ -79,8 +81,13 @@ export function roadPaint({
   width,
   oneway,
   dirt,
-}: Pick<RoadLineInput, 'rank' | 'width' | 'oneway' | 'dirt'>): { line: number; lanes: number } {
+  bare,
+}: Pick<RoadLineInput, 'rank' | 'width' | 'oneway' | 'dirt' | 'bare'>): {
+  line: number;
+  lanes: number;
+} {
   if (dirt) return { line: RoadLine.dirt, lanes: 1 };
+  if (bare) return { line: RoadLine.none, lanes: 1 };
   const lanes = roadLanes(width, oneway);
   if (rank < RoadRank.mid || width < 5 || (oneway && lanes < 2))
     return { line: RoadLine.none, lanes: 1 };
@@ -149,11 +156,16 @@ export class RoadBuilder {
       keys: number[] = [],
       concrete: number[] = [];
     /** The records since the last ones are this street's. */
-    const own = ({ id, rank, concrete: slabs }: Pick<Street, 'id' | 'rank' | 'concrete'>) => {
+    const own = ({
+      id,
+      rank,
+      concrete: slabs,
+      bare,
+    }: Pick<Street, 'id' | 'rank' | 'concrete' | 'bare'>) => {
       const key = id === undefined ? 0 : paveKey(id, rank >= RoadRank.mid);
       while (keys.length < out.length / ROAD_STRIDE) {
         keys.push(key);
-        concrete.push(slabs ? 1 : 0);
+        concrete.push(slabs ? (bare ? 2 : 1) : 0);
       }
     };
     const streets = this.lines.map(street).filter((s) => s.points.length > 1);
@@ -182,7 +194,7 @@ export class RoadBuilder {
     return {
       ...{ records: Float32Array.from(out), rails, unitMeters },
       ...(keys.some((key) => key) && { keys: Uint32Array.from(keys) }),
-      ...(concrete.includes(1) && { concrete: Uint8Array.from(concrete) }),
+      ...(concrete.some((slabs) => slabs) && { concrete: Uint8Array.from(concrete) }),
     };
   }
 
