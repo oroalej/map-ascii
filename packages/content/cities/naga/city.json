@@ -107,6 +107,45 @@
       "source": "Uplands: the Bureau of Soils and Water Management's catalog 'Soils of the Philippines: The Soil Monolith Exhibition' (National Science Museum, Tokyo, December 2000) describes the soil of Barangay Carolina, Naga City, as dark reddish brown clay loam (https://www.academia.edu/14906416/SOILS_OF_THE_PHILIPPINES_THE_SOIL_MONOLITH_EXHIBITION). Plain: 'The Soils of the Philippines' (Carating, Galanta and Bacatio, Springer 2014), chapter 'The Soils of the Lowlands', has the Pili series, first described in the next town, as very dark brown to almost black, gray to light gray when dry, and Balongay clay, of which some 5,400 ha were mapped in Camarines Sur, as dark brown, grayish brown to nearly black (https://docplayer.net/65512724-The-soils-of-the-lowlands.html). Both were read as a web search quotes them. The heights between which one gives way to the other are an estimate: Carolina lies at about 190 m."
     }
   },
+  "names": {
+    "first": [
+      "landmark/naga-metropolitan-cathedral",
+      "landmark/penafrancia-basilica",
+      "landmark/penafrancia-shrine",
+      "landmark/san-francisco-parish",
+      "landmark/plaza-rizal",
+      "landmark/plaza-quince-martires",
+      "landmark/plaza-quezon",
+      "landmark/universidad-de-santa-isabel",
+      "landmark/university-of-nueva-caceres",
+      "landmark/ateneo-de-naga-university",
+      "landmark/naga-city-hall",
+      "landmark/naga-city-civic-center",
+      "landmark/jesse-m-robredo-coliseum",
+      "landmark/naga-city-peoples-mall",
+      "landmark/naga-station",
+      "landmark/bicol-central-station",
+      "landmark/bicol-medical-center",
+      "landmark/malabsay-falls"
+    ],
+    "clear": [
+      { "landmark": "landmark/plaza-rizal", "area": [123.18458, 13.62295, 123.18518, 13.62377] },
+      { "landmark": "landmark/plaza-quezon", "area": [123.18485, 13.62378, 123.18544, 13.62421] },
+      {
+        "landmark": "landmark/plaza-quince-martires",
+        "area": [123.18571, 13.62423, 123.18614, 13.62477]
+      },
+      {
+        "landmark": "landmark/padre-jorge-barlin-plaza",
+        "area": [123.18519, 13.62543, 123.1853, 13.62561]
+      },
+      { "area": [123.18409, 13.62092, 123.1842, 13.62119] },
+      {
+        "landmark": "landmark/panganiban-rotonda",
+        "area": [123.20086, 13.62088, 123.20118, 13.62119]
+      }
+    ]
+  },
   "facades": [
     {
       "building": "osm:way/23666715",

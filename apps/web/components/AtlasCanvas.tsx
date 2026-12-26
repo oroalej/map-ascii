@@ -8,6 +8,7 @@ import {
   type RuntimeCityLife,
   type RuntimeDialogueCatalog,
   type ClimateConfig,
+  type CityNames,
   type FacadeLook,
   type BillboardLook,
   type ScreenLook,
@@ -93,6 +94,7 @@ export function AtlasCanvas({
   subdivisionLabel,
   traffic,
   climate,
+  names,
   facades,
   screens,
   billboards,
@@ -124,6 +126,7 @@ export function AtlasCanvas({
   subdivisionLabel: string;
   traffic?: TrafficMix | undefined;
   climate?: ClimateConfig | undefined;
+  names?: CityNames | undefined;
   facades?: readonly FacadeLook[] | undefined;
   screens?: readonly ScreenLook[] | undefined;
   billboards?: readonly BillboardLook[] | undefined;
@@ -285,6 +288,7 @@ export function AtlasCanvas({
         life: lifeSettings(useLifeStore.getState(), past),
         traffic,
         climate,
+        names,
         facades,
         screens,
         billboards,
@@ -383,6 +387,7 @@ export function AtlasCanvas({
     tilesVersion,
     traffic,
     climate,
+    names,
     facades,
     screens,
     billboards,

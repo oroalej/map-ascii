@@ -1,5 +1,6 @@
 import type {
   BillboardLook,
+  CityNames,
   Dish,
   FacadeLook,
   RuntimeCityLife,
@@ -13,6 +14,8 @@ export type InlineRuntime = {
   dishes?: readonly Dish[] | undefined;
   cityLife?: RuntimeCityLife | undefined;
   dialogue?: RuntimeDialogueCatalog | undefined;
+  /** Which names show first and where they keep off (the city pack's `names`). */
+  names?: CityNames | undefined;
   /** What some buildings' walls look like (the city pack's `facades`). */
   facades?: readonly FacadeLook[] | undefined;
   /** Its big LED screens (the city pack's `screens`). */

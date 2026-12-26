@@ -6,6 +6,7 @@
  */
 import { FITS } from '../characters';
 import { ringGlsl } from '../life/rings';
+import { RoadRank } from '../raster/road-records';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { Ground, placeGlsl, wetGlsl } from '../shaders/drawings/streets';
 import { float } from '../shaders/float';
@@ -164,7 +165,9 @@ void main() {
     // More of it runs along one kerb than the other, by turns.
     spread *= 1.0 + 0.4 * side * (2.0 * wave(s / 45.0, own) - 1.0);
     spread *= 1.0 + 0.12 * sin(s * 1.1 + 3.0 * side) + 0.08 * sin(s * 2.7 + 1.3 * u_time);
-    if (band ? spread < 0.5 || edge - 0.5 * pitch > spread : edge > spread || edge < 0.5 * pitch) discard;
+    // A main street has its kerbs from farther out, which it runs beside.
+    float kerb = band && asphaltAt(mid).x >= ${RoadRank.mid}.0 ? pitch : 0.0;
+    if (band ? spread < 0.5 || edge < 0.5 * kerb || edge - kerb - 0.5 * pitch > spread : edge > spread || edge < 0.5 * pitch) discard;
   } else {
     // Nothing holds it in: it spreads, and gets lost in the river or on the land.
     float wide = half_;
