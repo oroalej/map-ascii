@@ -2727,3 +2727,35 @@ it('lets a tree with room round it grow old, in the finest tiles alone, unless t
   for (const more of [{ variant: 'palm' }, { landmark: true }, { region: true }])
     expect(planted(trees(more), 16, old), JSON.stringify(more)).toEqual(planted(trees(more), 16));
 });
+
+it('marks what satellites see growing, and lets houses be built on its grass', () => {
+  const grass = (id: string, x: number, more: TileFeatureLike['properties'] = {}) =>
+    feature(3, { id, class: 'grass', ...more }, [square(x, 200, 500)]);
+  const { fills, life } = buildTileGeometry(
+    { map: layer([grass('lawn', 0)]), greens: layer([grass('wild', 2000, { wild: true })]) },
+    createIdRegistry(),
+    { z: 16, x: 55_800, y: 30_200 },
+    ...([16, false, true, false, false, true] as const),
+  );
+  for (const v of vertices(fills)) expect(v.flags).toBe(v.x! < 1000 ? 0 : Flags.wild);
+  expect(unpackFootprints(life.fields)).toHaveLength(2);
+  expect(unpackFootprints(life.lawns).map(({ rings }) => rings[0]![0]!.x)).toEqual([0]);
+});
+
+it('leaves the streets over what satellites see to those who park and sell there', () => {
+  const kinds = (wild: boolean) =>
+    buildTileGeometry(
+      {
+        greens: layer(
+          ['trees', 'farmland'].map((cls, i) =>
+            feature(3, { id: cls, class: cls, ...(wild && { wild }) }, [square(2000 * i, 0, 900)]),
+          ),
+        ),
+      },
+      createIdRegistry(),
+      { z: 16, x: 55_800, y: 30_200 },
+      16,
+    ).life.areas!.map(({ kind }) => kind);
+  expect(kinds(false)).toEqual(['parking-exclusion', 'peddler-exclusion']);
+  expect(kinds(true)).toEqual(['grove', 'field']);
+});

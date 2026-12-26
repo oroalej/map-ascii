@@ -76,7 +76,8 @@ function landFrom({ tile, life }: LifeTile): Land {
   const shapes: (Shape & { is: keyof Room })[] = [];
   const waters: Shape[] = [];
   kinds.forEach((kind, id) => {
-    if (!wet[id] && kind !== TREES && !BUILT.has(kind)) return;
+    const trees = kind === TREES || kind === 'grove';
+    if (!wet[id] && !trees && kind !== 'field' && !BUILT.has(kind)) return;
     const ring = polys[id]!;
     let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = starts[ring]! * 2, end = starts[ring + 1]! * 2; i < end; i += 2) {
@@ -88,7 +89,7 @@ function landFrom({ tile, life }: LifeTile): Land {
       if (y > south) south = y;
     }
     const box: Box = [west, north, east, south];
-    let farm = false;
+    let farm = kind === 'field';
     if (!wet[id] && kind === 'peddler-exclusion') {
       const at = starts[ring]! * 2;
       farm = corners.has(`${coords[at]}/${coords[at + 1]}`);
@@ -98,7 +99,7 @@ function landFrom({ tile, life }: LifeTile): Land {
       }
     }
     if (wet[id]) waters.push({ id, box });
-    else shapes.push({ id, box, is: farm ? 'field' : kind === TREES ? 'trees' : 'built' });
+    else shapes.push({ id, box, is: farm ? 'field' : trees ? 'trees' : 'built' });
   });
   return { meters: metersPerUnit(tile), rings, shapes, waters, farms };
 }

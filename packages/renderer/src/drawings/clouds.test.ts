@@ -5,7 +5,7 @@ import type * as GpuModule from '../gpu';
 import { prepareProgram, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { SKY } from '../life/sky';
-import { cloudFragment, THINNER } from '../shaders/drawings/clouds';
+import { cloudFragment, DIMMER, THINNER } from '../shaders/drawings/clouds';
 import { LETTERS } from '../shaders/ascii';
 import { leanGlsl } from '../shaders/lean';
 import { shadowFragment } from '../shaders/shadows';
@@ -64,7 +64,7 @@ it('thins only what grows and the bare earth, and never into a line', () => {
   // Roofs stand over what somebody on the street shades.
   expect(grows[classId('building')]).toBe(2);
   expect(grows[classId('road_minor')]).toBe(0);
-  for (const [from, to] of THINNER) {
+  for (const [from, to] of [...THINNER, ...DIMMER]) {
     expect(LETTERS).toContain(to);
     expect(Object.values(LINES), from).not.toContain(from);
     expect(Object.values(LINES), from).not.toContain(to);

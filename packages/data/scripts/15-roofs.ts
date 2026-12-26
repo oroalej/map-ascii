@@ -22,9 +22,9 @@ export async function roofedHouses(features: AsyncIterable<Feature> | Iterable<F
 }
 
 // Build <city>.roofs.json: what color its roofs are, measured in satellite pictures. It changes no
-// other output, so `--from 14` runs over the published tiles' meta.
+// other output, so `--from 15` runs over the published tiles' meta.
 export const step: Step = {
-  name: '14-roofs',
+  name: '15-roofs',
   async run({ city, buildDir, rawDir, outDir }) {
     if (!city.roof_colors) {
       console.log('  no roof colors');

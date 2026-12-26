@@ -13,6 +13,7 @@ import {
   classVisibility,
   crownSurfaces,
   groundDepth,
+  wildDepth,
   groundFlags,
   pavingOverrideBase,
   pavingOverrideDepth,
@@ -135,6 +136,9 @@ describe('classDepths', () => {
     for (const cls of ['grass', 'park', 'water_area', 'road_minor'])
       expect(ground).toBeGreaterThan(depth(cls));
     expect(ground).toBeLessThan(depth('terrain'));
+    // And under those what satellites see growing where no map says.
+    expect(wildDepth()).toBeGreaterThan(ground);
+    expect(wildDepth()).toBeLessThan(depth('terrain'));
   });
 
   it('draws the bed of a river over its water, and under what crosses it', () => {

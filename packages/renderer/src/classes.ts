@@ -256,6 +256,12 @@ export function groundDepth(): number {
   return (depths[classId('paving')]! + depths[classId('terrain')]!) / 2;
 }
 
+/** And for what grows where the map has nothing: under those too. */
+export function wildDepth(): number {
+  const depths = classDepths();
+  return (groundDepth() + depths[classId('terrain')]!) / 2;
+}
+
 /** Opt-in paving above coarse ground fills, below planted islands and higher surfaces. */
 export const PavingVariant = { terrace: 1, override: 2, /** Not laid but poured. */ concrete: 3 } as const; // prettier-ignore
 /** A walk's: a sidewalk that nothing maps but the pipeline has put beside a large street, and what is beside the street on a bridge. */
@@ -297,6 +303,8 @@ export const Flags = {
   /** A paved sidewalk band outside the carriageway; reuses the path class. */
   sidewalk: 128,
   frontage: 8,
+  /** The same bit on woods, grass and fields: no map has them (raster/greens.ts), and all that is mapped goes over them. */
+  wild: 8,
   frontageLow: 16,
   frontageHigh: 64,
   /** A pitched roof: the vertex carries its signed distance to the ridge, and the ridge angle. */
