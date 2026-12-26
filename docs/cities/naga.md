@@ -743,7 +743,9 @@ What the sources say (read as search excerpts on 2026-12-26):
 - [Naga City Guide](https://www.nagacityguide.com/best-restaurants-in-naga-city-12-places-locals-go-back-to/) calls it the city's main dining strip.
 - [Naga City Deck](https://www.nagacitydeck.com/search/label/Night%20Life%20in%20Naga%20City?m=0) (2010 to 2012) has a long stretch of lights whose restaurants fill the sidewalks at dinner time.
 
-What is illustrative: which fronts have tables, how many are taken at each hour, and all of the bulbs, grills, smoke, waiters, parked motorcycles, strollers and how slowly people drive. No photo of the avenue at night was found that could be opened.
+What is illustrative: which fronts have tables, how many are taken at each hour, and all of the bulbs, grills, smoke, waiters, parked motorcycles, strollers and how slowly people drive.
+
+One night photo from above was found, in [CoverStory](https://coverstory.ph/2025/11/24/under-nagas-carless-sunday-program-magsaysay-avenue-becomes-a-playground/) (24 November 2025, opened 2026-12-26): a dark street of four lanes with few, white streetlights, warm light only in front of the open places, a pub with rows of small lamps on its front, and wooden tables on the lawn between it and the curb. The map's look agrees with it. The same article is about car-free Sunday nights, 5 to 11 PM in November 2025, which the map does not have.
 
 For owner review, at 8:30 PM: `/naga?lat=13.6306&lng=123.1975&z=20` and `/naga?lat=13.6297&lng=123.1984&z=20.2&tilt=30`, and from farther up `/naga?lat=13.6308&lng=123.197&z=18.8`. Then at 1 AM, and with Rain set to Downpour.
 
