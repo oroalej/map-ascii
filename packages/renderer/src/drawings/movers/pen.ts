@@ -181,4 +181,13 @@ export class Pen {
     this.south = (corner[1] - origin[1]) * 1e3;
     this.shines = sunShade(view.camera, frame) > 0;
   }
+
+  /** Forgets whatever was meant for the rest of somebody who could not be laid out to the end. */
+  settle() {
+    this.body = this.open = this.riding = this.below = this.flat = this.squeezes = false;
+    this.alarmed = this.tying = this.measured = false;
+    this.anchor = this.course = this.casting = this.form = this.tied = undefined;
+    this.hatAt = this.braced = this.eyes = this.fishes = this.hauls = undefined;
+    this.nearer = this.long = this.aside = this.soaked = 0;
+  }
 }
