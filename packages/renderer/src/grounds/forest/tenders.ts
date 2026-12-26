@@ -20,8 +20,8 @@ import { PLANTED, plantedTrees, rowsOf } from './planted';
 
 export const TEND = {
   far: 3.2,
-  many: 5,
-  every: 1300,
+  many: 6,
+  every: 760,
   pace: [0.85, 1.05],
   stride: 0.65,
   /** Between such minutes of the day they set out, and how many of them, 0-1; nobody does while it rains. */

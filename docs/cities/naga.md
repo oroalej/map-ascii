@@ -1093,7 +1093,7 @@ Picked by the owner on 2026-12-26 (SPEC §4 "A garden with a maze", "A young for
 | The playground | `/naga?lat=13.6417&lng=123.2124&z=20.4` |
 | The hedges with Tilt | `/naga?lat=13.6418&lng=123.2109&z=19&tilt=30` |
 | The young forest | `/naga?lat=13.6313&lng=123.2101&z=18.2` |
-| Its caretakers: pick a time around 7:00 | `/naga?lat=13.6313&lng=123.2101&z=19.4` |
+| Its caretakers: pick Sunrise or Sunset | `/naga?lat=13.6313&lng=123.2100&z=18.9` |
 | In 2016, still a dump | `/naga?lat=13.6313&lng=123.2101&z=18.2&year=2016` |
 | In 2022, just planted | `/naga?lat=13.6313&lng=123.2101&z=18.2&year=2022` |
 
