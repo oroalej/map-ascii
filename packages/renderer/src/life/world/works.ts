@@ -1,5 +1,5 @@
 /** Works and accidents in the streets, as the world sees them. */
-import { lngLatToTile } from '../../raster/tile-space';
+import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { outsideView } from '../births';
 import type { CrashWorld } from '../crash';
 import type { Depot } from '@atlas/shared';
@@ -176,7 +176,12 @@ export function withWorks(
   const talks =
     owners &&
     env &&
-    (works || greeting || crash?.scene || world.landfills?.length || world.depots.length);
+    (works ||
+      greeting ||
+      crash?.scene ||
+      world.landfills?.length ||
+      world.depots.length ||
+      world.buildings?.length);
   if (talks)
     world.worksCues ??= new WorksCues(
       works?.config,
@@ -190,7 +195,8 @@ export function withWorks(
     return one;
   };
   const talk = talks ? { lines: world.worksCues!.lines, emoji: world.emojiObserver } : undefined;
-  for (const landfill of world.landfills ?? []) landfill.show(agents, zoom, bounds, present, talk);
+  for (const place of [...(world.landfills ?? []), ...(world.buildings ?? [])])
+    place.show(agents, zoom, bounds, present, talk);
   for (const depot of world.depots) depot.show(agents, zoom, bounds, present, talk, owners);
   if (!talks || !world.worksCues) return;
   crash?.speak(
@@ -229,6 +235,8 @@ export function openGround(
   const p = { x: at.x * life.perMeter, y: at.y * life.perMeter };
   if (!terrain || !frame || !inTile(p) || !world.owns(life, p)) return false;
   if (world.works?.fenced(life, at)) return false;
+  if (world.buildings?.some((building) => building.covers(tileToLngLat(life.tile, p))))
+    return false;
   const side = wide * frame.scale;
   const { x, y } = { x: frame.x + at.x * frame.scale, y: frame.y + at.y * frame.scale };
   const body = [{ x, y, hx: 1, hy: 0, length: side, width: side }];

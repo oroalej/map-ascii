@@ -63,6 +63,7 @@ export type WorksThing = {
   stage?: BuildingStage;
   high?: number;
   look?: number;
+  flat?: true;
   /** Of a crane: how high up its hook is, m (`high`), and what hangs from it. */
   load?: BuildingThing;
   /** Of a cone or a floodlight: it is lit at night. */

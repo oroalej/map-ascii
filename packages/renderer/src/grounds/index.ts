@@ -20,6 +20,7 @@ import { Golfers } from './golfers';
 import { PondLife } from './pond-life';
 import { Banks } from './ponds';
 import { around, insideOf } from './sheet';
+import { Cleared } from './building-ground';
 import { Fills } from './landfill';
 import { Open, type OpenDay } from './open';
 import { Power } from './power';
@@ -32,6 +33,7 @@ type Name =
   | 'large-fields'
   | 'open-country'
   | 'landfill'
+  | 'building-ground'
   | 'machine-yard'
   | 'power-yard'
   | 'power-station'
@@ -53,8 +55,9 @@ export class Grounds extends Troops {
     const courses = laid.courses.map((course) => courseOf(course, ground));
     const tilling = new Tilling(laid.tilled ?? [], ground);
     this.draws = [new Banks(laid.ponds, ground).draw, tilling.draw];
-    const [mowing, fills] = [
+    const [mowing, cleared, fills] = [
       new Mowing(courses, ground),
+      new Cleared(laid.sites ?? [], ground),
       new Fills(laid.landfills ?? [], laid.depots ?? [], ground),
     ];
     const open = (this.open = new Open(laid.open, ground));
@@ -65,6 +68,7 @@ export class Grounds extends Troops {
       open.draw(...given);
       mowing.draw(...given);
       fills.draw(...given);
+      cleared.draw(...given);
       steel.lay(...given);
     };
     this.troops = [
@@ -84,11 +88,19 @@ export class Grounds extends Troops {
         const ring = meters(places);
         return { name, ring, box: around(ring) };
       });
-    const { tilled = [], landfills = [], depots = [], stations = [], roads = [] } = laid;
+    const {
+      tilled = [],
+      landfills = [],
+      depots = [],
+      stations = [],
+      roads = [],
+      sites = [],
+    } = laid;
     this.parts = [
       ...those('large-fields', tilled.map(({ ring }) => ring)),
       ...those('open-country', (laid.open?.fields ?? []).map(({ ring }) => ring)),
       ...those('landfill', landfills.map(({ yard }) => yard)),
+      ...those('building-ground', sites.map(({ ring }) => ring)),
       ...depots.flatMap(({ serves, bare, store }) => those(serves ? 'power-yard' : 'machine-yard', store ? [bare, store] : [bare])),
       ...those('power-station', stations.flatMap(({ yard, gravel }) => [yard, ...gravel])),
       ...roads.map(({ line, wide }): Part => {
@@ -116,7 +128,7 @@ export class Grounds extends Troops {
   }
   /** All that no farm lies on. */
   private readonly parts: readonly Part[];
-  /** Where there are no farms: the large fields, the bare ground of a landfill or a yard of machines, open country, a power station and a road that isn't open yet. */
+  /** Where there are no farms: the large fields, the bare ground of a landfill, a yard of machines or where somebody builds, open country, a power station and a road that isn't open yet. */
   readonly taken: Taken;
 
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */

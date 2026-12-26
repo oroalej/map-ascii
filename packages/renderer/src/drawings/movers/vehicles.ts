@@ -262,7 +262,9 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
           : name === 'tractor'
             ? (agent.pulls ?? 0)
             : name === 'dumptruck'
-              ? HAULS.findIndex((one) => one === agent.hauls)
+              ? agent.tips
+                ? HAULS.length
+                : HAULS.findIndex((one) => one === agent.hauls)
               : agent.loading
                 ? 3
                 : id === undefined

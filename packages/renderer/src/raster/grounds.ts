@@ -1,12 +1,12 @@
 /**
  * What no map has of a city's grounds (`<city>.grounds.json`, @atlas/shared grounds.ts), as features of
- * the tiles they lie in: the tile worker adds the golf course, the ponds, the roads that aren't open
+ * the tiles they lie in: the tile worker adds the golf course, the ponds, the ground cleared to build on, the roads that aren't open
  * yet and the power station's yard beside those of the city's archive. It leaves out the fields that
  * were taken for the course's own grass, and the trees that stood where there is a road or gravel now.
  * How the course is mown, the banks round the ponds and the station's steel are drawn over that
  * (grounds/).
  */
-import type { BBox, Grounds, TileAddress } from '@atlas/shared';
+import type { BBox, ClearedGround, Grounds, TileAddress } from '@atlas/shared';
 import { clipLine, clipRing } from '../history/era';
 import type { TileFeatureLike, TileLayerLike } from './geometry';
 import {
@@ -25,6 +25,7 @@ export const GroundKind = {
   golf: 'leisure=golf_course',
   carts: 'golf=cartpath',
   pond: 'water=pond',
+  cleared: 'landuse=construction',
   closed: 'highway=construction',
   power: 'power=substation',
 } as const;
@@ -57,6 +58,10 @@ export function mayHold(boxes: readonly BBox[], tile: TileAddress): boolean {
   });
 }
 
+/** Ground that was cleared as it was by then: all bare until grass came back. */
+export const clearedBy = ({ regrown, ...site }: ClearedGround, era = Infinity): ClearedGround =>
+  regrown && era >= regrown.from ? { ...site, regrown } : site;
+
 type Layers = Readonly<Record<string, TileLayerLike>>;
 
 const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
@@ -67,7 +72,7 @@ const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
 
 /** The features of a tile of the year `era`, or of today, and the outlines of the courses there. */
 function groundsIn(
-  { courses, ponds, open, roads = [], stations = [] }: Grounds,
+  { courses, ponds, open, roads = [], stations = [], sites = [] }: Grounds,
   tile: TileAddress,
   era: number | undefined,
 ) {
@@ -105,6 +110,14 @@ function groundsIn(
   for (const [i, { ring, from = -Infinity }] of ponds.entries())
     if (era === undefined || era >= from)
       area(ring, { id: `grounds:pond-${i + 1}`, class: 'water_area', kind: GroundKind.pond });
+  // No tree and no grass of before is left where the ground was cleared (cell.ts: what is `wild` lies under it).
+  for (const site of sites) {
+    if (era !== undefined && era < (site.from ?? -Infinity)) continue;
+    const { id, ring, regrown } = clearedBy(site, era);
+    area(ring, { id: `grounds:${id}`, class: regrown ? 'grass' : 'paving', kind: GroundKind.cleared }); // prettier-ignore
+    // The pictures that its trees were found on are older.
+    if (!regrown) cleared.push({ of: 'tree', in: [ring.map(put)] });
+  }
   for (const { id, name, line, wide, made, from = -Infinity } of roads) {
     if (era !== undefined && era < from) continue;
     const pieces = clipLine(line.map(put));

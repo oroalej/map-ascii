@@ -11,7 +11,7 @@ import {
   type RuntimeAccidents,
   type RuntimeCrowds,
   type RuntimeRoutes,
-  type Grounds,
+  type WorkedGrounds,
   type RuntimeStreetWorks,
   type RuntimeWaving,
   type ShopSchedule,
@@ -93,6 +93,7 @@ import { hashString } from '../random';
 import { RescueBoat } from '../rescue-boat';
 import { SLABS } from '../concreting';
 import { REPAIRS } from '../road-repair';
+import { BuildingWork } from '../building-ground';
 import { DepotWork } from '../depot';
 import { LandfillWork } from '../landfill';
 import { RoadTalk } from '../road-talk';
@@ -396,11 +397,14 @@ export class LifeWorld {
   landfills?: readonly LandfillWork[] | undefined;
   /** The trucks of the roads department and of the power company, where the pack has their yards (life/depot/). */
   depots: readonly DepotWork[] = [];
-  setGrounds({ landfills, depots }: Pick<Grounds, 'landfills' | 'depots'>) {
-    for (const one of this.landfills ?? []) one.clear();
+  /** Where somebody builds on ground of its own (life/building-ground/). */
+  buildings?: readonly BuildingWork[] | undefined;
+  setGrounds({ landfills, depots, sites }: WorkedGrounds) {
+    for (const one of [...(this.landfills ?? []), ...(this.buildings ?? []), ...this.depots])
+      one.clear();
     const world = { ...crashWorld(this), service: this.service };
     this.landfills = landfills?.map((landfill) => new LandfillWork(landfill, world));
-    for (const one of this.depots) one.clear();
+    this.buildings = sites?.map((site) => new BuildingWork(site, world));
     this.depots = (depots ?? []).map((depot) => new DepotWork(depot, depotWorld(this, depot)));
   }
   /** A button in the page: one comes about as soon as there is a street for it in view. */

@@ -686,6 +686,18 @@ Two original one-speaker calls with five other wordings, for the trucks at the l
 - `Atras`, `hop` and `biyahe` are loans that drivers use all over the country.
 - To ask a Naga speaker: whether people say `hinay-hinay` or `luway-luway` to a driver.
 
+## Where somebody builds (2026-12-26)
+
+Two original one-speaker calls with four other wordings, for the dump trucks on the ground by Almeda Highway. They are cheers with `conditions.works`. The trucks there also use `works-backing-up` and `works-loaded`. **No native speaker has checked them.**
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| works-dusty | Kaalpog digdi! / Isara an bintana! / Alpog na naman! | its driver, on a dry day |
+| works-muddy | Kalaboy! / Hinay-hinay, mahalnas! / Dai lugod mabara! | its driver, in the mud after rain |
+
+- Bikol's own words: alpog (alikabok), laboy (putik), mahalnas (madulas).
+- Least certain: "Dai lugod mabara!" for "I hope we don't get stuck", and `Kalaboy` for "so muddy".
+
 ## In the highway department's yard (2026-12-26)
 
 Two original one-speaker calls with four other wordings, for the machines of the yard in Concepcion Grande. They are cheers with `conditions.works`, so nobody else says them. A truck that backs into its place there is called back with the landfill's `works-backing-up`. **No native speaker has checked them.**

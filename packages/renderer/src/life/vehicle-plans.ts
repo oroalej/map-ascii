@@ -364,6 +364,12 @@ export const FINE_PLANS = {
         `Ir${middle}rBRRRVVBB`,
       ),
     ),
+    // Its bed is up, and what was in it slides out behind.
+    both(
+      'KKKKNNNNNNNNNNNNN...BWWWBmBBB',
+      'KKKKKsNNNNNNNNNNN..N.BRRRVVBB',
+      'KKKKKsNNNNNNNNNNNNNN.BRRRVVBB',
+    ),
   ],
   grader: [
     // The engine between its rear wheels, the cab, the slim frame with the blade under it, and the
