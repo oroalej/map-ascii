@@ -315,6 +315,8 @@ export function* stretchesIn(
   const streets = new Set(geo.peddlerStreetIds);
   // A dirt road is nobody's, and whoever lays asphalt leaves the slabs to others (concrete-sites.ts).
   for (const id of geo.dirtLineIds ?? []) streets.delete(id);
+  // Nor does anybody else dig in a street that is rebuilt (life/rebuilding/).
+  for (const id of geo.openLineIds ?? []) streets.delete(id);
   const slabs = new Set(geo.concreteLineIds);
   const lines = [...geo.kinds.keys()].filter((line) => {
     const wide = geo.widths[line]!;

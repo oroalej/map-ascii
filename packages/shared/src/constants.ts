@@ -90,8 +90,12 @@ export const VEHICLE_TYPES = [
   'bus',
   'truck',
   'bicycle',
+  'pedicab',
 ] as const;
 export type VehicleType = (typeof VEHICLE_TYPES)[number];
+/** Those with nothing but a pair of legs to drive them. */
+export const isPedalled = (vehicle: string | undefined) =>
+  vehicle === 'bicycle' || vehicle === 'pedicab';
 
 /** The kinds of boat the life layer draws on rivers. */
 export const BOAT_TYPES = ['rowboat', 'motorboat', 'banca'] as const;

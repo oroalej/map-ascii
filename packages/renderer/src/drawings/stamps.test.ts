@@ -500,8 +500,8 @@ it('lays what someone wears over them, round the same middle', () => {
 /** What each facing faces: right, up the screen and between, then finer, and from there round to the left. */
 const faces = [0, 90, 45, 22.5, 67.5, 112.5, 135, 157.5];
 
-it('points what rides the roads the way it faces, with the sidecar of a tricycle on its right', () => {
-  for (const name of ['motorcycle', 'bicycle', 'tricycle'] as const) {
+it('points what rides the roads the way it faces, with a sidecar on its right', () => {
+  for (const name of ['motorcycle', 'bicycle', 'tricycle', 'pedicab'] as const) {
     const facings = facingsOf(name);
     for (const [size, arts] of ARTS[name].entries()) {
       // All of them turn, but for the last mark.
@@ -523,7 +523,7 @@ it('points what rides the roads the way it faces, with the sidecar of a tricycle
         };
         const [cos, sin] = [Math.cos, Math.sin].map((of) => of((faces[facing]! * Math.PI) / 180));
         const [x, y] = middle(Role.crown);
-        if (name === 'tricycle') {
+        if (name === 'tricycle' || name === 'pedicab') {
           const [rx, ry] = middle(Role.roof);
           expect((rx - x) * sin! - (ry - y) * cos!, `${size} ${i}`).toBeGreaterThan(1.5);
         }
@@ -538,7 +538,7 @@ it('points what rides the roads the way it faces, with the sidecar of a tricycle
 });
 
 it('keeps what rides the roads in its place as it turns', () => {
-  for (const name of ['motorcycle', 'bicycle', 'tricycle'] as const)
+  for (const name of ['motorcycle', 'bicycle', 'tricycle', 'pedicab'] as const)
     for (const [size, arts] of ARTS[name].slice(0, 3).entries()) {
       const facings = facingsOf(name);
       /** How far the middle of a drawing is from that of its box, in widths of a character. */
@@ -559,7 +559,7 @@ it('keeps what rides the roads in its place as it turns', () => {
         .sort((a, b) => faces[a]! - faces[b]!);
       const middles = round.map((facing) => middle(facing));
       // On to the left, and there it is the first again.
-      if (name === 'tricycle') middles.push(middle(0, 2));
+      if (name === 'tricycle' || name === 'pedicab') middles.push(middle(0, 2));
       middles.slice(1).forEach(([x, y], i) => {
         const [wasX, wasY] = middles[i]!;
         expect(Math.hypot(x - wasX, y - wasY), `${name} ${size} ${i}`).toBeLessThan(1);

@@ -1087,6 +1087,25 @@ Picked by the owner on 2026-12-26 (SPEC §4 "Roads being built", "A power statio
 | The same with Tilt | `/naga?lat=13.6132&lng=123.2373&z=18.8&tilt=30` |
 | The lines from afar | `/naga?lat=13.6124&lng=123.2383&z=16.4` |
 
+## The new road at Pacol and M.T. Villanueva Avenue
+
+Picked by the owner on 2026-12-26 (SPEC §4 "Roads being built", "A street that is rebuilt"; files in `grounds/`). News is known here from search summaries only.
+
+- *The road between Pacol and Cararayan* has no name, builder or purpose that was found, so the map states none. On Sentinel-2 pictures it isn't there on 2025-03-31, partly on 2025-04-23, and whole by 2025-08-18: about 1.07 km, estimated 8 m wide, along the course of a residential street without a name ([way 600052118](https://www.openstreetmap.org/way/600052118)).
+  - Up to 2026-12-24 its color is that of gravel or earth. **No concrete can be seen on it.** Made up: that it is paved at all, since 2 November 2026 from its east end at 3 m a day, and the barriers, the crew and their machines.
+- *M.T. Villanueva Avenue* ([way 596568225](https://www.openstreetmap.org/way/596568225), 807 m, four lanes) is rebuilt by the Department of Public Works and Highways for 31 million pesos since 30 September 2026, for six to seven months, with its cables put underground beside it: wider sidewalks, a lane for bicycles, waiting sheds, solar lights and trees (City of Naga, PIA and Bombo Radyo Naga; links in the pack file).
+  - Estimated: 12 m from curb to curb, and 1 May 2027 as the last day. OpenStreetMap has it 6 m wide.
+  - Made up: that they go from Peñafrancia Avenue west, block by block; the closed lanes; the crew and excavators; and where each lamp and tree stands. Waiting sheds are not shown yet.
+
+| What | Where |
+| --- | --- |
+| The road from afar | `/naga?lat=13.6385&lng=123.2355&z=17` |
+| Where they pour it, by day | `/naga?lat=13.6400&lng=123.2387&z=20` |
+| The street that was there before | `/naga?lat=13.6385&lng=123.2355&z=17&year=2024` |
+| The avenue's works | `/naga?lat=13.6338&lng=123.1913&z=20` |
+| Its finished stretch | `/naga?lat=13.6336&lng=123.1931&z=20.5` |
+| Both by March | the same with `&month=3` |
+
 ## Traffic lights: brownouts, nights and motorcycles
 
 Researched on December 24, 2026. All pages below were opened, through a tool that shortens them, so read a page again before you quote more of it than is here.
@@ -1115,6 +1134,18 @@ Researched on December 24, 2026. All pages below were opened, through a tool tha
 - Illustrative: how many do it, how fast, and through how narrow a gap.
 
 What the enforcer and the drivers say is original too, and no native speaker has checked it (`dialogue-review.md`, "Lines at a dead traffic light").
+
+## Tricycles and padyaks by area
+
+`life.rides` in `city.json` holds the colors, by name, and which area has which. To change one, edit it there; each entry has its source. All ordinances were read on the city's site on December 26, 2026.
+
+- **Tricycles** ("trimobiles") are painted by zone: [Ordinance 93-026](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/), articles 6, 8 and 9, has blue for Santa Cruz, Bagumbayan Sur and Norte, Calauag, Liboton, San Felipe and Peñafrancia, green for Abella, Igualdad and Sabang, and yellow for Tinago, Lerma, Dayangdang, Concepcion Pequeña and Grande and others. In the business district all four meet.
+- Later special franchises have their own: gray in Panicuason, violet in Carolina, brown in San Isidro and tangerine in Pacol ([98-107](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1998-107/)), maroon in Del Rosario and white in Balatas ([99-046](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1999-046/)).
+- The zones are still in use: [Resolution 2026-756](https://www2.naga.gov.ph/sp_resolutions/2026-756/) of November 24, 2026 corrects a franchise "from Red Zone to Blue Zone".
+- *Inferred:* red for Mabolo, Tabuco and Triangulo. The ordinance counts 179 red units, but the text on the city's site leaves out where they belong, and these are the only barangays it names nowhere.
+- **Padyaks** belong to associations, each with an area, a number of units and a color: section 134 of [Ordinance 2001-086](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-086/) and its changes up to 2005. The council still adds units ([2026-024](https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2026-024/)), but nothing newer than 2018 was found about their colors. Highways are forbidden to nearly all of them.
+- *Left out:* a color for St. James and for Mabolo and Tarosanan, which no text gives.
+- *Illustrative:* how many tricycles are padyaks, how far each area reaches around the streets it names, at which corners they wait, the exact shade of each color, and how many of each color drive where two are allowed.
 
 ## Noise and what it startles
 
@@ -1165,3 +1196,11 @@ Asked for by the owner on 2026-12-26 (SPEC §4 "Landfill" and "Large fields"). L
 - **The landfill** is on OpenStreetMap as "Naga City Sanitary Landfill" ([way 1138241807](https://www.openstreetmap.org/way/1138241807)), with a road into it (way 907314310). The raw data of the pipeline doesn't have it, as no query asks for `landuse=landfill`. The council approved it in February 2017, on 4.85 hectares ([Bicol Mail](https://www.bicolmail.net/single-post/2017/02/23/sp-highlights-san-isidro-sanitary-landfill)); by September 2019 it was "newly opened" ([Bicol Mail](https://www.bicolmail.net/single-post/2019/09/05/court-denies-macaraig-petition)). Both articles were read as search summaries only.
 - **Heap, pit and track** follow a Sentinel-2 picture of 2026-04-18, 10 m to a pixel. No source was found for its bulldozers, birds, hours or where the trucks tip: all of that is illustrative.
 - **The red fields** are the bare red earth in the same picture. The largest was half dark and half pale, so probably just then being plowed. No source says who farms them, with what, or what grows there: tractors and cane are illustrative.
+
+## The hot springs in Panicuason
+
+Picked by the owner on 2026-12-26 (SPEC §4 "Hot springs"; file `grounds/panicuason-hot-springs.json`). Links: `/naga?lat=13.6717&lng=123.3205&z=18.4` and `/naga?lat=13.67178&lng=123.3206&z=19.6`.
+
+- **The place** is OpenStreetMap's: the resort ([node 3417489683](https://www.openstreetmap.org/node/3417489683)), its parking, the road there and the stream that bends round it. It maps no pool. A Sentinel-2 picture of 2026-04-18 shows a clearing with a pale arc in that bend, 10 m to a pixel.
+- **The springs.** There are four hot springs of 25 to 39 °C and cold water from the Inarihan River ([Wanderlog](https://app.wanderlog.com/place/details/6292)); the pools are outdoors among tropical trees, open every day from 7 AM to 10 PM ([Naga City Tourism](https://tourism.naga.gov.ph/tr-establishments/panicuason-hot-spring-resort/)). Both were read as search summaries only.
+- **Made up:** the shape, size, depth and exact place of each pool, which of them is how warm, the deck, paths, footbridges, lamps and single trees, and who bathes when. No source was found for the year it opened, so the springs are there in every year of the map's tiles.

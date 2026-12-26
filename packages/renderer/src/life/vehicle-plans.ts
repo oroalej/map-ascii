@@ -106,6 +106,15 @@ export const FINE_PLANS = {
   truck: TRUCK_BEDS.map((bed) =>
     both('IIWWWWIIIIIIIIIIIIIIIIBWWWBmBBBB', `${bed}sBRRRRRVVVB`, `${bed}sBRRRRRVVVB`),
   ),
+  pedicab: [
+    // The bicycle on the left with its rider; the striped roof of the sidecar on the right.
+    [
+      'W.WBDRRBWH',
+      '....D.D...',
+      'RRAARRAARG',
+      'RRAARRAARG',
+    ],
+  ],
   bicycle: [
     // Two thin wheels, the rider's shoulders and head, handlebars.
     [
@@ -291,6 +300,12 @@ export const FINE_PLANS = {
       'nEEEErEEEEErEEEEErNNsLLRVVBB',
     ),
   ],
+  // The stripes wind round its drum: each plan is a third of a turn on (drawings/movers/vehicles.ts).
+  mixertruck: [
+    ['WWWWAAARRRAAARRRB.BWWWBmBB', 'BNNNRAAARRRAAARRRsBRRRVVBB', 'NNNNRRAAARRRAAARRsBRRRVVPB'],
+    ['WWWWRAAARRRAAARRB.BWWWBmBB', 'BNNNRRAAARRRAAARRsBRRRVVBB', 'NNNNRRRAAARRRAAARsBRRRVVPB'],
+    ['WWWWRRAAARRRAAARB.BWWWBmBB', 'BNNNRRRAAARRRAAARsBRRRVVBB', 'NNNNARRRAAARRRAAAsBRRRVVPB'],
+  ].map((half) => both(...half)),
   golfcart: [
     // Two bags stand up behind a flat roof on four posts; a windshield, and a hood that slopes down.
     both('DWsRRRRRRVBWB', 'XXsRRRRRRVBBB'),

@@ -1,5 +1,5 @@
 /** A few blocks with a main street, shops, a school, a church and a station, for the tests of crowds. */
-import type { DialogueChoice, RuntimeCrowds } from '@atlas/shared';
+import type { DialogueChoice, RuntimeCrowds, RuntimeRides } from '@atlas/shared';
 import { activityLevels } from '../config';
 import { LifeLine } from '../geometry';
 import type { Point } from '../occupancy';
@@ -52,26 +52,34 @@ const LINES = ['got-off', 'after-mass', 'under-cover', 'next-ride'].map(
   }),
 );
 
-export function crowdTown(minutes: number, weekday = 2, rain = 0) {
-  const town = serviceTown(STREETS, VIEW, undefined, HOUSES, { dialogue: LINES }, (b, place) => {
-    b.market(place(PLACES.market));
-    b.shop(place(PLACES.market), 20 * homePm);
-    b.shop(place(PLACES.shops), 12 * homePm);
-    b.place(place(PLACES.school), 'school', 15 * homePm, true);
-    b.place(place(PLACES.church), 'worship', 10 * homePm, true);
-    b.station(place(PLACES.station));
-    b.line([place([-30, TRACK]), place([690, TRACK])], LifeLine.rail, 3, 77);
-    const [x, y] = PLACES.crossing,
-      gate = (dy: number) => [place([x - 2, y + dy]), place([x + 2, y + dy])] as [Point, Point];
-    b.controlledCrossing({
-      ...{ id: 'crossing', anchor: place([x, y]), bearing: 0, width: 12, lineId: 0 },
-      controller: { id: 'light', at: at([x, y]), seed: 7, midBlock: false, walk: 'a' },
-      sides: [
-        { gate: gate(-7), pads: [] },
-        { gate: gate(7), pads: [] },
-      ] as never,
-    });
-  });
+export function crowdTown(minutes: number, weekday = 2, rain = 0, rides?: RuntimeRides) {
+  const town = serviceTown(
+    STREETS,
+    VIEW,
+    undefined,
+    HOUSES,
+    { dialogue: LINES },
+    (b, place) => {
+      b.market(place(PLACES.market));
+      b.shop(place(PLACES.market), 20 * homePm);
+      b.shop(place(PLACES.shops), 12 * homePm);
+      b.place(place(PLACES.school), 'school', 15 * homePm, true);
+      b.place(place(PLACES.church), 'worship', 10 * homePm, true);
+      b.station(place(PLACES.station));
+      b.line([place([-30, TRACK]), place([690, TRACK])], LifeLine.rail, 3, 77);
+      const [x, y] = PLACES.crossing,
+        gate = (dy: number) => [place([x - 2, y + dy]), place([x + 2, y + dy])] as [Point, Point];
+      b.controlledCrossing({
+        ...{ id: 'crossing', anchor: place([x, y]), bearing: 0, width: 12, lineId: 0 },
+        controller: { id: 'light', at: at([x, y]), seed: 7, midBlock: false, walk: 'a' },
+        sides: [
+          { gate: gate(-7), pads: [] },
+          { gate: gate(7), pads: [] },
+        ] as never,
+      });
+    },
+    rides,
+  );
   const { world, env } = town;
   Object.assign(env, {
     today: 20_000,

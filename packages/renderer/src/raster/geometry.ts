@@ -183,7 +183,6 @@ export * from './tile-space';
 
 /** What a crown can stand by (raster/shore-trees.ts), and what of it is no pond. */
 const SHORES: ReadonlySet<string> = new Set(['water_river', 'water_stream', 'water_area']);
-const POOL_KIND = 'leisure=swimming_pool';
 
 /** Layers the renderer doesn't draw yet: event pins arrive with the timeline (Phase 4). */
 export const skippedLayers: ReadonlySet<string> = new Set(['events']);
@@ -1613,7 +1612,7 @@ export function buildTileGeometry(
         !isRegion &&
         SHORES.has(className) &&
         feature.type !== 1 &&
-        feature.properties.kind !== POOL_KIND
+        feature.properties.kind !== GroundKind.pool
       )
         for (const line of rings)
           shores.push(
@@ -2034,6 +2033,7 @@ export function buildTileGeometry(
           if (vendorRestricted) life.restrictVendors(hashString(featureId));
           if (dirt) life.dirtRoad(hashString(featureId));
           if (slabs) life.concreteStreet(hashString(featureId));
+          if (feature.properties.parking === false) life.openStreet(hashString(featureId));
           const oneway =
             feature.properties.oneway === -1 ? -1 : feature.properties.oneway === 1 ? 1 : 0;
           for (const line of road?.lines ?? rings)

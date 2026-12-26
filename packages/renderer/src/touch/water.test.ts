@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { sample } from '../life/exhaust';
 import { letter } from '../shaders/drawings';
+import { GroundKind } from '../raster/grounds';
 import { groundFrom, marksAt, pictureAt, sceneOf, type Mark } from './testing';
 import { splash } from './water';
 
@@ -102,4 +103,20 @@ it('hides the fish in a river brown with mud, which says so', () => {
   expect(brown.reply).toEqual({ kind: 'water', muddy: true });
   expect(brown.touches[1]!.bubble).toMatchObject({ subject: 'water', mood: 'muddy' });
   for (const age of AGES) expect(fishIn(marksAt([brown.touches[0]!], age))).toBe(0);
+});
+
+it('has no fish in a pool that people bathe in, only the rings', () => {
+  const ground = groundFrom(LAKE);
+  const pool = {
+    ...ground,
+    feature: { ...ground.feature, kind: GroundKind.pool },
+  } as typeof ground;
+  for (const seed of SEEDS) {
+    const { touches } = splash(
+      pool,
+      sceneOf({ zoom: 19.6, chance: (tag) => sample(seed, tag, 0) }),
+    );
+    expect(fishIn(marksAt(touches, 0.5))).toBe(0);
+    expect(marksAt(touches, 0.8).length).toBeGreaterThan(0);
+  }
 });
