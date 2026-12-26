@@ -19,6 +19,7 @@ import {
   type Art,
   type FigureName,
   type Stamp,
+  trailed,
 } from './stamps';
 
 const lines = ({ cols, rows, cells }: Stamp) =>
@@ -366,8 +367,39 @@ it('lights what faces the upper left of a craft, whichever way it heads', () => 
   }
 });
 
-it('marks a craft far away with one character', () => {
-  expect(lines(craftStamp('car', 0, 0.7, sizes[3]))[1]!.trim()).toBe('o');
+/** What a craft is once it is one character, heading right, down, left and up. */
+const single = (craft: CraftType, size: readonly [number, number]) =>
+  [0, 1, 2, 3]
+    .map((quarter) => lines(craftStamp(craft, 0, (quarter * Math.PI) / 2, size)))
+    .map((rows) => rows.join('').replaceAll(' ', ''))
+    .join(' ');
+
+it('marks a craft far away with one character, and never as somebody on foot', () => {
+  expect(single('car', [6, 10])).toBe('0 0 0 0');
+  expect(single('motorcycle', sizes[3])).toBe('> v < ^');
+  // The motorcycle is the stem, and its cab the bowl on the right of it.
+  expect(single('tricycle', sizes[3])).toBe('d q p b');
+  expect(single('tricycle', [6, 10])).toBe('0 0 0 0');
+  for (const craft of crafts)
+    for (const size of [sizes[3], [6, 10], [9, 15]] as const)
+      expect(single(craft, size)).not.toMatch(/(^| )o( |$)/);
+});
+
+it('rounds the front of a small vehicle, so one sees which way it drives', () => {
+  expect(single('car', [2.4, 4])).toBe('[) 0 (] 0');
+  expect(single('jeepney', [2.4, 4])).toBe('[#) nv (#] ^u');
+});
+
+it('trails the color of a vehicle far away along the street behind it', () => {
+  const rows = (angle: number) =>
+    lines(trailed(craftStamp('car', 0, angle, [6, 10]), angle, 10 / 6));
+  const shape = (angle: number) => rows(angle).filter((row) => row.trim());
+  expect(shape(0).map((row) => row.trim())).toEqual(['--0']);
+  expect(shape(Math.PI).map((row) => row.trim())).toEqual(['0--']);
+  expect(shape(-Math.PI / 2).map((row) => row.trim())).toEqual(['0', '|', '|']);
+  // Its middle is where it was.
+  const { cols, rows: tall } = trailed(craftStamp('car', 0, 0, [6, 10]), 0, 10 / 6);
+  expect(rows(0)[(tall - 1) / 2]![(cols - 1) / 2]).toBe('0');
 });
 
 it('has every drawing by hand in full, and says what each character of it is', () => {

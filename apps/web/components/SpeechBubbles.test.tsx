@@ -50,7 +50,13 @@ beforeEach(async () => {
       listener = undefined;
     };
   };
-  useAtlasInstance.setState({ atlas: { on, isBrownout: () => false } as Atlas });
+  useAtlasInstance.setState({
+    atlas: {
+      on,
+      isBrownout: () => false,
+      getLabelObstacles: () => [] as never[],
+    } as unknown as Atlas,
+  });
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);

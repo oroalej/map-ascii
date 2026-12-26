@@ -152,6 +152,24 @@
 .glyph[data-move='nod'] {
   animation: nod 340ms 250ms 4 alternate ease-in-out;
 }
+/* On a phone a bubble is as much smaller as the map is. */
+@media (max-width: 600px) {
+  .bubble {
+    max-width: min(176px, 46vw);
+  }
+  .body {
+    padding: 4px 7px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .thought {
+    padding: 3px 7px;
+    border-radius: 12px;
+  }
+  .thought .glyph {
+    font-size: 15px;
+  }
+}
 @keyframes pop {
   from {
     opacity: 0;
