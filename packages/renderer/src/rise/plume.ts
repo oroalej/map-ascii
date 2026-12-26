@@ -12,7 +12,7 @@ import { type Climb, climbed, type Lean, seenFrom, spreadAt } from './lean';
 
 /** One of its heads: where it is by the ground, m from the plume's place, and how it climbs, s. */
 export type Head = Omit<Billow, 'lift'> & { climb: Climb; since: number; look: Look };
-/** From dark to light, and its characters from dense to thin; `lit` if a fire shines on it from below. */
+/** From dark to light, and its characters from dense to thin, a blank where nothing is seen of it; `lit` if a fire shines on it from below. */
 export type Look = { tones: readonly [dark: number, light: number]; glyphs: string; lit?: boolean };
 
 export type Air = {
@@ -97,9 +97,11 @@ function paint(
     const shade = Math.round(bright * (SHADES - 1));
     const close = look.lit && night > 0 ? Math.ceil(8 * clamp(1 - ups[i]! / PLUME.lit)) / 8 : 0;
     const key = i * SHADES + shade;
+    const glyph = inkOf(look.glyphs, dense, bright, PLUME.thin);
+    if (glyph === ' ') return;
     let color = known.get(key);
     if (color === undefined) known.set(key, (color = colorOf(i, shade, close)));
-    marks.push({ glyph: inkOf(look.glyphs, dense, bright, PLUME.thin), col, row, color, glows: close > 0 || gold > 0 }); // prettier-ignore
+    marks.push({ glyph, col, row, color, glows: close > 0 || gold > 0 }); // prettier-ignore
   });
   return marks;
 }

@@ -10,6 +10,7 @@ import type {
   TrafficMix,
   FlywayConfig,
   WorkedGrounds,
+  RebuiltStreet,
   PeddlerConfig,
   RuntimeAccidents,
   RuntimeCrowds,
@@ -384,6 +385,9 @@ export function createLifeWorkerApi(
     },
     setGrounds(grounds: WorkedGrounds) {
       world.setGrounds(grounds);
+    },
+    setStreets(streets: readonly RebuiltStreet[], day?: number) {
+      world.setStreets(streets, day);
     },
     setEmergency(data?: EmergencyData) {
       // Its stage may be still to come.

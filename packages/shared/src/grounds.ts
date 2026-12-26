@@ -2,7 +2,7 @@
  * Grounds that somebody laid out and no map has (`<city>.grounds.json`, DATA.md): a golf course with
  * its holes, ponds with banks of earth round them, a landfill, a yard of road machines, fields
  * that tractors work, open country with a year of its own, ground where
- * somebody builds, a road that isn't open yet, and a power station with its lines. Traced from satellite pictures in the city's pack (`grounds/`) and put
+ * somebody builds, a road that isn't open yet, and a power station with its lines, and hot springs with their pools. Traced from satellite pictures in the city's pack (`grounds/`) and put
  * together by the pipeline, trees and bunkers too. Zod-free: the tile worker reads and checks it with
  * `groundsFrom`.
  */
@@ -102,6 +102,29 @@ export type TilledField = {
 /** What a tractor makes of a field, one after the other. */
 export const TILLED = ['plowed', 'harrowed', 'planted'] as const;
 export type TilledStage = (typeof TILLED)[number];
+/** A pool people bathe in: how warm it is, °C, how deep, m, and where on its rim the steps go in. */
+export type SpringPool = { ring: Place[]; heat: number; deep: number; steps: Place };
+/** Hot springs that people bathe in. No ring of theirs is closed. */
+export type Springs = {
+  id: string;
+  /** The grass of the clearing, and the paved ground round the pools. */
+  lawn: Place[];
+  decks: Place[][];
+  pools: SpringPool[];
+  /**
+   * The ways people go: on the deck and off it, meeting at corners that they share. The first begins
+   * at the gate, and one leads to the steps of each pool.
+   */
+  paths: Place[][];
+  /** Where planks lead over water, from bank to bank. */
+  bridges: [Place, Place][];
+  lamps: Place[];
+  trees: [lng: number, lat: number, high: number, crown: number][];
+  /** When they are open, h. */
+  hours: [number, number];
+  /** The year they opened. */
+  from?: number;
+};
 /** A building that goes up there. What the pack does not know of it is made up. */
 export type GroundBuilding = {
   /** Its middle, and along its front, radians from east round through south: the yard is on its left. */
@@ -189,6 +212,29 @@ export type ClosedRoad = {
   from?: number;
   /** Which of its ends have a barrier across: its first point, its last. */
   shut?: ('start' | 'end')[];
+  /** The streets of the map that it takes the place of, by their ids. */
+  instead?: string[];
+  /** Concrete that is poured from its last point back, on top of what it is: from which day on (since 1970), and how many meters a day. */
+  paving?: { since: number; pace: number };
+};
+/**
+ * A street of the map that is rebuilt while traffic goes on: wider, with a new sidewalk on one side
+ * from its first point to its last, and then on the other side back.
+ */
+export type RebuiltStreet = {
+  /** The street's own id in the map. */
+  id: string;
+  name: string;
+  line: Place[];
+  /** From curb to curb, m. */
+  wide: number;
+  /** The first day of the works and the last one (since 1970). */
+  days: [from: number, to: number];
+  /** Where other streets come in: how far along, on its left (-1) or right (1), and half as wide as each is, m. */
+  mouths: [along: number, side: number, half: number][];
+  /** How much room there is beyond the curb, m, in each stretch of so many m along: on its left, on its right. */
+  every: number;
+  room: [left: number[], right: number[]];
 };
 /** A yard of a power grid: steel frames that carry its wires, and what stands under them. */
 export type PowerStation = {
@@ -229,10 +275,12 @@ export type Grounds = {
   landfills?: Landfill[];
   depots?: Depot[];
   tilled?: TilledField[];
+  springs?: Springs[];
   open?: OpenCountry;
   roads?: ClosedRoad[];
   stations?: PowerStation[];
   lines?: PowerLine[];
+  streets?: RebuiltStreet[];
   sites?: ClearedGround[];
 };
 
@@ -314,6 +362,29 @@ const isTilled = (value: unknown): value is TilledField => {
   return places(ring, 3) && Number.isFinite(way) && TILLED.includes(lies as TilledStage);
 };
 
+function isSprings(value: unknown): value is Springs {
+  if (!value || typeof value !== 'object') return false;
+  const { id, lawn, decks, pools, paths, bridges, lamps, trees, hours, from } = value as Partial<Springs>; // prettier-ignore
+  const all = <T>(list: readonly T[] | undefined, one: (value: T) => boolean) =>
+    Array.isArray(list) && (list as readonly T[]).every(one);
+  return (
+    typeof id === 'string' &&
+    places(lawn, 3) &&
+    all(decks, (ring) => places(ring, 3)) &&
+    all(
+      pools,
+      ({ ring, heat, deep, steps }) => places(ring, 3) && numbers([heat, deep], 2) && numbers(steps, 2), // prettier-ignore
+    ) &&
+    !!pools?.length &&
+    all(paths, (line) => places(line, 2)) &&
+    !!paths?.length &&
+    all(bridges, (line) => places(line, 2)) &&
+    places(lamps, 0) &&
+    all(trees, (one) => numbers(one, 4)) &&
+    numbers(hours, 2) &&
+    (from === undefined || Number.isInteger(from))
+  );
+}
 const isBuilding = (value: unknown): value is GroundBuilding => {
   if (!value || typeof value !== 'object') return false;
   const { at, way, long, deep, storeys, began, days } = value as Partial<GroundBuilding>;
@@ -378,7 +449,7 @@ const ends = (value: unknown): boolean =>
   value === undefined || every(value, (one) => one === 'start' || one === 'end');
 function isRoad(value: unknown): value is ClosedRoad {
   if (!value || typeof value !== 'object') return false;
-  const { id, name, line, wide, made, from, shut } = value as Partial<ClosedRoad>;
+  const { id, name, line, wide, made, from, shut, instead, paving } = value as Partial<ClosedRoad>;
   return (
     typeof id === 'string' &&
     (name === undefined || typeof name === 'string') &&
@@ -386,7 +457,26 @@ function isRoad(value: unknown): value is ClosedRoad {
     Number.isFinite(wide) &&
     (made === 'concrete' || made === 'earth') &&
     (from === undefined || Number.isInteger(from)) &&
-    ends(shut)
+    ends(shut) &&
+    (instead === undefined || every(instead, (one) => typeof one === 'string')) &&
+    (paving === undefined || (Number.isInteger(paving.since) && paving.pace > 0))
+  );
+}
+function isRebuilt(value: unknown): value is RebuiltStreet {
+  if (!value || typeof value !== 'object') return false;
+  const { id, name, line, wide, days, mouths, every: each, room } = value as Partial<RebuiltStreet>;
+  return (
+    typeof id === 'string' &&
+    typeof name === 'string' &&
+    places(line, 2) &&
+    Number.isFinite(wide) &&
+    numbers(days, 2) &&
+    days![0] < days![1] &&
+    every(mouths, (one) => numbers(one, 3) && Math.abs((one as number[])[1]!) === 1) &&
+    Number.isFinite(each) &&
+    Array.isArray(room) &&
+    room.length === 2 &&
+    room.every((side) => every(side, Number.isFinite))
   );
 }
 function isStation(value: unknown): value is PowerStation {
@@ -419,7 +509,7 @@ function isPowerLine(value: unknown): value is PowerLine {
 
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], depots = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [] } = value as Partial<Grounds>; // prettier-ignore
+  const { courses, ponds, landfills = [], depots = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [], springs = [], streets = [] } = value as Partial<Grounds>; // prettier-ignore
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -433,11 +523,14 @@ export const isGrounds = (value: unknown): value is Grounds => {
     depots.every(isDepot) &&
     Array.isArray(tilled) &&
     tilled.every(isTilled) &&
+    Array.isArray(springs) &&
+    springs.every(isSprings) &&
     (open === undefined || isOpen(open)) &&
     every(sites, isClearedGround) &&
     every(roads, isRoad) &&
     every(stations, isStation) &&
-    every(lines, isPowerLine)
+    every(lines, isPowerLine) &&
+    every(streets, isRebuilt)
   );
 };
 

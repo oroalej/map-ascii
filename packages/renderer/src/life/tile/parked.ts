@@ -159,7 +159,9 @@ export function* spawnParked(life: TileLife, rng: () => number): Generator<void,
     }
   }
   // Finish every legacy placement and conditional RNG draw before changing live parking.
-  const eligible = (line: number) => PARKED.classes.some((kind) => kind === geo.kinds[line]);
+  const eligible = (line: number) =>
+    PARKED.classes.some((kind) => kind === geo.kinds[line]) &&
+    !geo.openLineIds?.includes(geo.lineIds?.[line] ?? 0);
   const ways = yield* parkingWays(life);
   let kept = 0;
   for (const record of life.parked) {

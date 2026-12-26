@@ -347,6 +347,21 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       back: ['.bbbbbb.', '.gggggg.', '.gggggg.', 'bbbbbbbb', 'RGGGGGGR', 'WWbbbbWW', 'WWkkkkWW'],
     },
   ],
+  mixertruck: [
+    {
+      high: '4447799999999887.888888666',
+      side: [
+        '......AAbbbAAb............',
+        '....bbbAAbbbAAbbb.bbbbbb..',
+        'TTTbbbAAbbbAAbbbA.pgggggp.',
+        '.TTbbAAbbbAAbbbA..bbbbbbbb',
+        '.TTTTTTTTTTTTTTTTTbbbbbbbH',
+        '..WWWkWWWkkkkkkkkkkWWWkkkk',
+      ],
+      front: ['.AbbbbA.', 'bbbbbbbb', 'pggggggp', 'bbbbbbbb', 'HbGGGGbH', 'WWkkkkWW'],
+      back: ['..AbbA..', '.AbTTbA.', '.bbTTbb.', '...TT...', 'RTTTTTTR', 'WWkkkkWW'],
+    },
+  ],
   golfcart: [
     {
       high: '6699999999999444',

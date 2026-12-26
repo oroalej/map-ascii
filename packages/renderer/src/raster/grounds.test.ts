@@ -1,6 +1,6 @@
 import type { Grounds } from '@atlas/shared';
 import { expect, it } from 'vitest';
-import { COURSE, GROUNDS } from '../grounds/testing';
+import { COURSE, GROUNDS, SPRINGS } from '../grounds/testing';
 import { HERE, placeAt } from '../wildlife/frog-testing';
 import type { TileFeatureLike } from './geometry';
 import { fenced, GroundKind, GROUNDS as LAYER, mayHold, withGrounds } from './grounds';
@@ -56,6 +56,22 @@ it('is asked for only by the tiles that it lies in', () => {
   expect(mayHold([box], at(16, placeAt(3000, 0)))).toBe(false);
   expect(mayHold([box], at(16, placeAt(0, -3000)))).toBe(false);
   expect(mayHold([], tile)).toBe(false);
+});
+
+it('has hot springs as grass with pools of water, and their trees and lamps from close by', () => {
+  const laid = { courses: [], ponds: [], springs: [{ ...SPRINGS, from: 1990 }] };
+  const props = (z: number, era?: number) => all((withGrounds({}, laid, at(z), era) as Record<string, ReturnType<typeof layer> | undefined>)[LAYER]).map(({ properties }) => properties); // prettier-ignore
+  expect(props(14).map(({ class: name }) => name)).toEqual([
+    'grass',
+    'paving',
+    'water_area',
+    'water_area',
+  ]);
+  expect(props(14)[2]!.kind).toBe(GroundKind.pool);
+  const close = props(16);
+  expect(close.filter(({ class: name }) => name === 'tree')).toHaveLength(SPRINGS.trees.length);
+  expect(close.find(({ class: name }) => name === 'furniture')).toMatchObject({ variant: 'lamp' });
+  expect(props(16, 1980)).toEqual([]);
 });
 
 it('has bare ground where somebody builds, from the year it was cleared', () => {
@@ -130,4 +146,18 @@ it('leaves a fence open at its gates', () => {
     [{ x: 45, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 45 }],
     [{ x: 100, y: 55 }, { x: 100, y: 100 }],
   ]); // prettier-ignore
+});
+
+it('has a new road take the place of a street, and a rebuilt one as wide as it gets, with no cars at its curbs', () => {
+  const line = [placeAt(0, 0), placeAt(200, 0)] as [number, number][];
+  const street = (id: string): TileFeatureLike => ({ type: 2, properties: { id, class: 'road_minor', width: 6 }, loadGeometry: () => [line.map((at) => lngLatToTile(tile, ...at))] }); // prettier-ignore
+  const laid = {
+    ...{ courses: [], ponds: [] },
+    roads: [{ id: 'new', line, wide: 8, made: 'earth' as const, from: 2025, instead: ['old'] }],
+    streets: [{ id: 'avenue', name: 'Avenue', line, wide: 12, days: [100, 200] as [number, number], mouths: [], every: 24, room: [[], []] as [number[], number[]] }], // prettier-ignore
+  };
+  const layers = { roads: layer(street('old'), street('avenue'), street('other')) };
+  const now = (era?: number) => all((withGrounds(layers, laid, tile, era) as typeof layers).roads).map(({ properties }) => properties); // prettier-ignore
+  expect(now()).toMatchObject([{ id: 'avenue', width: 12, parking: false }, { id: 'other', width: 6 }]); // prettier-ignore
+  expect(now(2020).map(({ id }) => id)).toContain('old');
 });

@@ -325,6 +325,11 @@
       "camera": { "lat": 13.6187, "lng": 123.1728, "zoom": 18 }
     },
     {
+      "id": "hot-springs",
+      "shows": "Steaming pools, their paved deck and who bathes there, in a clearing below Mount Isarog",
+      "camera": { "lat": 13.67178, "lng": 123.3206, "zoom": 19.6 }
+    },
+    {
       "id": "estate",
       "shows": "Rows of houses that no map has, seen by a satellite",
       "camera": {
@@ -351,6 +356,16 @@
       "id": "power-station",
       "shows": "The Naga Converter Station: steel frames, wires, gravel and the pylons that run out of it",
       "camera": { "lat": 13.6135, "lng": 123.2382, "zoom": 18 }
+    },
+    {
+      "id": "new-road",
+      "shows": "The new road between Pacol and Cararayan, of gravel until they pour its concrete from November 2026 on",
+      "camera": { "lat": 13.6399, "lng": 123.2386, "zoom": 19.4 }
+    },
+    {
+      "id": "rebuilt-avenue",
+      "shows": "M. T. Villanueva Avenue with its four lanes, before it is dug up from September 30, 2026 on",
+      "camera": { "lat": 13.6338, "lng": 123.1914, "zoom": 19.4 }
     },
     {
       "id": "mountain-camp",

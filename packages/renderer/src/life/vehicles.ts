@@ -153,10 +153,10 @@ export type ClubCraft = 'golfcart';
 export type RescueCraft = 'rescueboat';
 
 /**
- * What works a large field, a landfill or a yard, and never goes on a street (grounds/, life/depot/):
+ * What works a large field, a landfill, a yard or a road that is built, and never goes on a street (grounds/, life/depot/):
  * `length` takes in what a tractor pulls, and leaves out the arm of an excavator.
  */
-export type GroundCraft = 'tractor' | 'bulldozer' | 'excavator';
+export type GroundCraft = 'tractor' | 'bulldozer' | 'excavator' | 'mixertruck';
 
 /**
  * What a farmer leads along a field (life/simulate.ts `Gatherer`): a carabao, or in some crop
@@ -567,6 +567,17 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
       'BBBBBRRGDDBBBBBBBB',
       'WWWWWWWWD.....WWW.',
     ],
+  },
+  mixertruck: {
+    fine: FINE_PLANS.mixertruck,
+    height: 3.6,
+    length: 8,
+    width: 2.5,
+    speed: 0,
+    paints: [P.white],
+    mini: BAR,
+    // The chute, the drum with its stripes, wider in the middle, and the cab.
+    plan: ['T..AARRAAB.BGGBH', 'DDDRAARRAABBRGBB', 'T..AARRAAB.BGGBH'],
   },
   golfcart: {
     fine: FINE_PLANS.golfcart,

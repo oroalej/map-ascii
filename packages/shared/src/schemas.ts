@@ -529,6 +529,51 @@ export const TilledGround = z.strictObject({
   worked: z.literal(true).optional(),
   lies: z.enum(TILLED),
 });
+/**
+ * Hot springs that people bathe in (grounds.ts): their pools, how warm each is and where its steps go in,
+ * the paved ground round them, and the ways there. The first path begins at the gate.
+ */
+export const SpringsGround = z
+  .strictObject({
+    lawn: SimpleRing,
+    decks: z.array(SimpleRing).min(1),
+    pools: z
+      .array(
+        z.strictObject({
+          ring: SimpleRing,
+          heat_c: z.number().min(10).max(60),
+          depth_m: z.number().min(0.2).max(3),
+          steps: LngLat,
+        }),
+      )
+      .min(1)
+      .max(12),
+    paths: z.array(z.array(LngLat).min(2)).min(1),
+    bridges: z.array(z.tuple([LngLat, LngLat])).default([]),
+    lamps: z.array(LngLat).default([]),
+    trees: z
+      .array(
+        z.strictObject({
+          at: LngLat,
+          height_m: z.number().min(2).max(40),
+          crown_m: z.number().min(1).max(20),
+        }),
+      )
+      .default([]),
+    hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+    from: Year.optional(),
+  })
+  .refine(({ hours: [opens, closes] }) => opens < closes, 'hot springs open before they close')
+  .refine(({ paths, pools }) => {
+    // Every place that one gets to from the gate, by corners that paths share.
+    const met = new Set([String(paths[0]![0])]);
+    for (let before = 0; before < met.size;) {
+      before = met.size;
+      for (const path of paths)
+        if (path.some((at) => met.has(String(at)))) for (const at of path) met.add(String(at));
+    }
+    return pools.every(({ steps }) => met.has(String(steps)));
+  }, "paths lead from the gate to every pool's steps");
 /** The work on ground cleared to build on, most of it made up (grounds.ts). */
 const BuildingWork = z.strictObject({
   haul: z.array(LngLat).min(2),
@@ -624,22 +669,48 @@ export const OpenGround = z.strictObject({
 /** One of the ends of a line of places. */
 const LineEnd = z.enum(['start', 'end']);
 /** A road that isn't open yet, in the pieces that satellites saw one after the other (grounds.ts). */
-export const ClosedRoadGround = z.strictObject({
-  name: z.string().min(1).optional(),
-  osm_ids: z.array(OsmWayId).min(1).optional(),
-  width_m: z.number().min(2).max(40),
-  pieces: z
-    .array(
-      z.strictObject({
-        line: z.array(LngLat).min(2),
-        made: z.enum(['concrete', 'earth']),
-        from: Year.optional(),
-        /** Where a barrier stands across it. */
-        shut: z.array(LineEnd).min(1).optional(),
-      }),
-    )
-    .min(1),
-});
+export const ClosedRoadGround = z
+  .strictObject({
+    name: z.string().min(1).optional(),
+    osm_ids: z.array(OsmWayId).min(1).optional(),
+    /** The streets that the map has there, which this one takes the place of. */
+    replaces: z.array(OsmWayId).min(1).optional(),
+    width_m: z.number().min(2).max(40),
+    /** Concrete that they pour from its last point back, over a last piece of earth. */
+    paving: z
+      .strictObject({ since: z.iso.date(), m_per_day: z.number().min(0.1).max(50) })
+      .optional(),
+    pieces: z
+      .array(
+        z.strictObject({
+          line: z.array(LngLat).min(2),
+          made: z.enum(['concrete', 'earth']),
+          from: Year.optional(),
+          /** Where a barrier stands across it. */
+          shut: z.array(LineEnd).min(1).optional(),
+        }),
+      )
+      .min(1),
+  })
+  .refine(({ paving, pieces }) => !paving || pieces.at(-1)!.made === 'earth', {
+    message: 'only a road whose last piece is earth is still to be paved',
+    path: ['paving'],
+  });
+/** A street of the map that is rebuilt while traffic goes on (grounds.ts). */
+export const RebuiltStreetGround = z
+  .strictObject({
+    name: z.string().min(1),
+    osm_id: OsmWayId,
+    width_m: z.number().min(5).max(40),
+    /** About where its two ends are, first the one that they begin at. */
+    line: z.tuple([LngLat, LngLat]),
+    since: z.iso.date(),
+    until: z.iso.date(),
+  })
+  .refine(({ since, until }) => since < until, {
+    message: 'ends before it begins',
+    path: ['until'],
+  });
 /** Two different places, as the ends of a straight row. */
 const LineOfTwo = z.tuple([LngLat, LngLat]).refine(([a, b]) => a[0] !== b[0] || a[1] !== b[1], 'expected two places'); // prettier-ignore
 /**
@@ -1400,7 +1471,7 @@ export function contentSchemas(languages?: readonly string[]) {
 
   /**
    * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
-   * group of ponds, a landfill, a yard of road machines, fields that tractors work, open country or ground cleared to build on. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2),
+   * group of ponds, a landfill, a yard of road machines, fields that tractors work, open country, hot springs or ground cleared to build on. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2),
    * and what was built or left to the grass since goes with the houses (steps 04 and 18).
    */
   const LaidGrounds = z
@@ -1412,8 +1483,10 @@ export function contentSchemas(languages?: readonly string[]) {
       landfill: LandfillGround.optional(),
       depot: DepotGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
+      springs: SpringsGround.optional(),
       open: OpenGround.optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
+      rebuilt: RebuiltStreetGround.optional(),
       station: PowerStationGround.optional(),
       power_lines: z.array(PowerLineGround).min(1).optional(),
       estate: EstateGround.optional(),
@@ -1431,9 +1504,11 @@ export function contentSchemas(languages?: readonly string[]) {
           v.landfill,
           v.depot,
           v.tilled,
+          v.springs,
           v.open,
           v.site,
           v.roads,
+          v.rebuilt,
           v.station,
           v.power_lines,
           v.estate,
@@ -1441,7 +1516,7 @@ export function contentSchemas(languages?: readonly string[]) {
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, a building site, a closed road, a power station, a power line, an estate or overgrown streets',
+          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, a power station, a power line, an estate or overgrown streets',
         path: ['golf'],
       },
     );
@@ -1888,7 +1963,7 @@ export const CityLay = z.custom<LayFile>((value) => {
     return false;
   }
 }, 'invalid lay');
-/** `<city>.grounds.json`: a golf course, ponds, a landfill, large fields and building sites that no map has (grounds.ts). */
+/** `<city>.grounds.json`: a golf course, ponds, a landfill, large fields, hot springs and building sites that no map has (grounds.ts). */
 export const CityGrounds = z.custom<Grounds>(isGrounds, 'invalid grounds');
 /** `<city>.gatherings.json`: where its schools gather, and when (gatherings.ts). */
 export const CityGatheringsFile = z.custom<CityGatherings>(isGatheringsShape, 'invalid gatherings');

@@ -8,6 +8,7 @@ import { Way } from '../../fields/way';
 import { GROUND } from '../testing';
 import { RoadWork, rollerAt } from './index';
 import { layRoads } from './layout';
+import { frontOn, PAVING } from './paving';
 import { outAt, STROLL, Strollers } from './strollers';
 
 const places = (...xs: number[]) => xs.map((x) => placeAt(x, 0));
@@ -109,4 +110,25 @@ it('lets nobody vanish on their way at an hour that was picked', () => {
         expect(Math.min(...ends.map((end) => Math.abs(end - at[0])))).toBeLessThan(15);
     before = now;
   }
+});
+
+it('has those who pour go along with the concrete, day by day, and nobody once it is done', () => {
+  const road: ClosedRoad = { ...ROADS[2]!, line: places(0, 600), paving: { since: 100, pace: 10 } };
+  expect(frontOn(road.paving!, 99)).toBeUndefined();
+  expect(frontOn(road.paving!, undefined)).toBeUndefined();
+  expect(frontOn(road.paving!, 110)).toBe(105);
+  const on = (day: number | undefined, over?: Partial<WildScene>) =>
+    new RoadWork([road], GROUND, () => day, 1).update(scene(over)).added ?? [];
+  const truck = (day: number, over?: Partial<WildScene>) =>
+    on(day, over).find(({ vehicle }) => vehicle === 'mixertruck');
+  // From its last point back.
+  const x = ({ lng, lat }: { lng: number; lat: number }) => meters([lng, lat])[0] - meters(placeAt(0, 0))[0]; // prettier-ignore
+  expect(x(truck(110)!)).toBeCloseTo(600 - 105 - PAVING.truck[0], 0);
+  expect(x(truck(120)!)).toBeCloseTo(600 - 205 - PAVING.truck[0], 0);
+  expect(on(110).filter(({ people }) => people?.[0]?.kind === 'crew')).toHaveLength(5);
+  expect(on(110).some(({ vehicle }) => vehicle === 'roller')).toBe(true);
+  expect(truck(110, { rain: 0.6 })).toBeUndefined();
+  expect(truck(110, { minutes: 1300 })).toBeUndefined();
+  for (const day of [undefined, 90, 300])
+    expect(on(day).every(({ works }) => works?.kind === 'barrier')).toBe(true);
 });

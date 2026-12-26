@@ -22,6 +22,7 @@ export class LifePreparation {
   private focus?: readonly [number, number];
   private view?: LifeViewContext;
   private epoch: number;
+  private lanes: number;
   private dirty = false;
   private timer?: ReturnType<typeof setTimeout>;
   constructor(
@@ -30,6 +31,7 @@ export class LifePreparation {
     private readonly now: () => number = () => performance.now(),
   ) {
     this.epoch = world.preparationEpoch;
+    this.lanes = world.laneEpoch;
   }
 
   private cancelActivation() {
@@ -60,8 +62,22 @@ export class LifePreparation {
     this.epoch = this.world.preparationEpoch;
   }
 
+  /** Begins again with the same tiles once other lanes are closed (world/tiles.ts `closeLanes`). */
+  private restart() {
+    this.lanes = this.world.laneEpoch;
+    if (this.idle) return;
+    this.cancelActivation();
+    for (const life of this.ready.values()) this.world.discardPreparation(life);
+    this.ready.clear();
+    this.queued = [];
+    this.running = undefined;
+    this.dirty = true;
+    this.fill();
+  }
+
   sync(entries: readonly LifeTile[], focus?: readonly [number, number], view?: LifeViewContext) {
     if (this.epoch !== this.world.preparationEpoch) this.clear();
+    if (this.lanes !== this.world.laneEpoch) this.restart();
     if (!view) {
       this.clear();
       this.world.sync(entries, focus);
@@ -150,6 +166,7 @@ export class LifePreparation {
       this.clear();
       return;
     }
+    if (this.lanes !== this.world.laneEpoch) this.restart();
     if (!this.view) return;
     this.world.updateView(this.view);
     for (const [key, life] of this.ready)
@@ -217,6 +234,7 @@ export class LifePreparation {
       this.clear();
       return;
     }
+    if (this.lanes !== this.world.laneEpoch) this.restart();
     if (!this.view || this.activationEntries) return;
     if (!this.running && !this.queued.length && !this.ready.size) return;
     const start = this.now();

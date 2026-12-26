@@ -26,7 +26,7 @@ const BUDGETS = {
   houses: 800 * KB,
   beyond: 2 * MB,
   roofs: 8 * KB,
-  grounds: 8 * KB,
+  grounds: 16 * KB,
   gatherings: 8 * KB,
 };
 
