@@ -222,11 +222,13 @@ type Yard = NonNullable<LaidGrounds['depot']>;
 const faced = ({ at, bearing_deg }: Yard['in']): Depot['in'] => [...at, wayOf(bearing_deg)];
 const depotOf = (
   id: string,
-  { yard, bare, row, lane_m, stands, things, hours, ...gate }: Yard,
+  { serves, yard, bare, store, row, lane_m, stands, things, hours, ...gate }: Yard,
 ): Depot => ({
   id: id.replace('grounds/', ''),
+  ...(serves && { serves }),
   yard: open(yard),
   bare: open(bare),
+  ...(store && { store: open(store) }),
   ...{ in: faced(gate.in), out: faced(gate.out), loads: faced(gate.loads), digger: faced(gate.digger) }, // prettier-ignore
   row: { from: row.from, to: row.to, crafts: row.crafts, way: wayOf(row.bearing_deg) },
   ...{ lane: lane_m, hours, heap: 0 },

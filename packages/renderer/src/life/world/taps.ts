@@ -567,7 +567,7 @@ function tapAgent(
       ...(world.landfills ?? []),
       ...(world.docks ?? []),
       ...(world.buildings ?? []),
-      ...(world.depot ? [world.depot] : []),
+      ...world.depots,
     ]) {
       const reply = place.tapped(target.owner);
       if (reply) return reply;

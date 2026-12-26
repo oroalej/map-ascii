@@ -1,4 +1,4 @@
-/** A dump truck or a grader in the yard: out of its bay, under the excavator, off to the street, and back. */
+/** A truck or a grader in the yard: out of its bay, under the excavator or the crane, off to the street, and back. */
 import type { Pose } from '../../fields/way';
 import { DRIVE, OffRoad } from '../off-road';
 import type { Mover } from '../simulate';
@@ -22,7 +22,7 @@ export class Rig extends OffRoad {
     readonly mover: Mover,
     private readonly plan: Plan,
     readonly bay: Bay,
-    readonly craft: 'dumptruck' | 'grader',
+    readonly craft: 'dumptruck' | 'grader' | 'linetruck',
     /** What is on its bed. */
     public hauls: Haul | undefined,
     /** From the street, or out of its bay: `under` the excavator first, or there already. */

@@ -6,6 +6,7 @@ import { WORKS } from '../characters';
 import { sample } from '../life/exhaust';
 import type { StreetWork, Tool, WorksThing } from '../life/street-works';
 import { siteStamp } from './construction';
+import { isStore, storeStamp } from './stores';
 import { potholeStamp } from './potholes';
 import { isSlab, slabStamp } from './slabs';
 import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
@@ -60,6 +61,7 @@ const LIT_CONE: readonly Art[] = [[['(*)', 'pAp']], [['*', 'A']]];
 export const WORKS_TALL: Partial<Record<WorksThing['kind'], number>> = {
   ...{ cone: 0.7, sack: 0.5, mixer: 1.4, hut: 2.5, barrier: 0.9 },
   ...{ dump: 1.3, soil: 1, sand: 1.2, gravel: 1, blocks: 1.4, bars: 0.4 },
+  ...{ poles: 1.1, reels: 1.8, transformers: 1.4 },
 };
 /** What stands about on a building site: what each is filled with. */
 const STACKS: Partial<Record<WorksThing['kind'], string>> = { hut: '=', blocks: '#', bars: '=' };
@@ -81,6 +83,7 @@ export function worksStamp(
   if (kind === 'skid' || kind === 'shards') return leftStamp(thing, angle, [wide, tall]);
   if (kind === 'pothole') return potholeStamp(thing, angle, [wide, tall]);
   if (isSlab(kind)) return slabStamp(thing, angle, [wide, tall]);
+  if (isStore(kind)) return storeStamp({ ...thing, kind }, angle, [wide, tall]);
   const small = kind === 'cone' && thing.lamp ? LIT_CONE : SMALL[kind];
   if (small) return artStamp(small[size] ?? small.at(-1)!);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];

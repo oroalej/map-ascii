@@ -31,7 +31,6 @@ export class GroundsState {
     if (!this.boxes.some((box) => box[0] < east && box[2] > west && box[1] < north && box[3] > south)) return undefined; // prettier-ignore
     if (!this.asked && atlas.modules.surfacesLoaded) {
       this.asked = true;
-      this.employ(atlas);
       void import('../grounds').then(
         (module) => {
           this.module = module;
@@ -56,7 +55,7 @@ export class GroundsState {
     this.all?.clear();
   }
 
-  /** Who works at a landfill, in a yard of road machines or where trucks are unloaded comes through the city's traffic (life/landfill/, life/depot/, life/docks/), and builders have trucks of their own (life/building-ground/). */
+  /** Who works at a landfill, in a yard or where trucks are unloaded comes through the city's traffic, from wherever that is (life/landfill/, life/depot/, life/docks/), and builders have trucks of their own (life/building-ground/). */
   private employ({ people, tileCache }: AtlasState) {
     const { grounds } = tileCache.source,
       { landfills, depots, docks, sites } = this.laid!;
@@ -86,7 +85,7 @@ export class GroundsState {
     if (!this.laid && streets.length) atlas.people.host.setStreets(streets, this.day(atlas));
     this.laid = laid;
     this.all = undefined;
-    if (this.asked) this.employ(atlas);
+    this.employ(atlas);
     const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...sites, ...(open?.fields ?? []), ...forests].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...docks.map(({ row }) => [row.from, row.to]), ...[...roads, ...streets].map(({ line }) => line), ...lines.map(({ towers }) => towers), ...springs.map(({ lawn, paths }) => [lawn, ...paths].flat()), ...gardens.map(({ maze, paths, play }) => reachOf(maze, paths, play && [play[0], play[1]]))]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];

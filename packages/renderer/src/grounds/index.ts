@@ -47,6 +47,7 @@ type Name =
   | 'landfill'
   | 'building-ground'
   | 'machine-yard'
+  | 'power-yard'
   | 'loading-yard'
   | 'power-station'
   | 'closed-road'
@@ -144,7 +145,7 @@ export class Grounds extends Troops {
       ...those('open-country', (laid.open?.fields ?? []).map(({ ring }) => ring)),
       ...those('landfill', landfills.map(({ yard }) => yard)),
       ...those('building-ground', sites.map(({ ring }) => ring)),
-      ...those('machine-yard', depots.map(({ bare }) => bare)),
+      ...depots.flatMap(({ serves, bare, store }) => those(serves ? 'power-yard' : 'machine-yard', store ? [bare, store] : [bare])),
       ...those('loading-yard', docks.map(({ bare, paved, row }) => bare ?? paved ?? [row.from, row.to, row.to])),
       ...those('power-station', stations.flatMap(({ yard, gravel }) => [yard, ...gravel])),
       ...roads.map(({ line, wide }): Part => {
@@ -181,7 +182,7 @@ export class Grounds extends Troops {
   }
   /** All that no farm lies on. */
   private readonly parts: readonly Part[];
-  /** Where there are no farms: the large fields, the bare ground of a landfill, a yard of road machines or where somebody builds, open country, a power station, a road that isn't open yet, a garden's maze and a young forest. */
+  /** Where there are no farms: the large fields, the bare ground of a landfill, a yard of machines or where somebody builds, open country, a power station, a road that isn't open yet, a garden's maze and a young forest. */
   readonly taken: Taken;
 
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */
