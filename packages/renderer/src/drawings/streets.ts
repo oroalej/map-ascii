@@ -3,7 +3,7 @@
  * first (`drawStreets`), and once the roofs are drawn, the small things (`drawFurniture`).
  */
 import type { CameraState } from '@atlas/shared';
-import { isFar, ramp } from '../characters';
+import { characterMeters, isFar, ramp } from '../characters';
 import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes';
 import {
   createTexture,
@@ -27,7 +27,7 @@ import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
-import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
+import { leastRank, ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { roadPlace, type RoadTarget } from '../roads';
 import { SCENE } from '../scene';
@@ -468,13 +468,9 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
 export const streetsLined = (gl: GL, programs: Programs, camera: CameraState): boolean =>
   isFar(camera) && !!linkLines(gl, programs);
 
-/** The smallest streets there is room for from afar, where a character covers so many m. */
-export const leastRank = (meters: number): RoadRank =>
-  meters < 10 ? RoadRank.service : meters < 20 ? RoadRank.minor : RoadRank.mid;
-
 /** The streets from afar, the larger ones over the smaller, and all of them over the houses. */
 export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
-  const { view, grid, layers, placement, slots, metersPerPx, box, lighting, weather } = frame;
+  const { view, grid, layers, placement, slots, lighting, weather } = frame;
   const program = isFar(view.camera) ? linkLines(gl, programs) : undefined;
   if (!program) return;
   gl.useProgram(program.program);
@@ -495,7 +491,7 @@ export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
   for (const [u_clears, u_ranks] of [
     // On bright ground the main streets lie in a dark strip.
     ...(sun > 0 ? [[sun, main] as const] : []),
-    [0, [leastRank(metersPerPx * box[0]), RoadRank.minor]],
+    [0, [leastRank(characterMeters(view.camera)), RoadRank.minor]],
     [0, main],
   ] as const)
     for (const { tile, mesh } of layers.tiles) {

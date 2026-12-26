@@ -62,6 +62,9 @@ export const longs: number[] = [];
 /** Whom each of them belongs to, by what they are known by, or -1. */
 export const owners: number[] = [];
 
+/** The same of anybody, those of a crowd too, who are known by nothing else (known.ts `idOf`). */
+export const ids: (number | undefined)[] = [];
+
 /** The frame's vehicles, as beside.ts asks for them. */
 export const abreast: Beside[] = [];
 
@@ -78,6 +81,9 @@ export const lingers = (one: number) => folk.some(({ from, end }) => one >= from
 
 /** The steam of damaged cars. */
 export const vapor: number[] = [];
+
+/** Into how many parts of a row those on foot are told apart by how far down they are. */
+const ROW_PARTS = 16;
 
 /** What birds are drawn after, and by how many rows whoever is over all vehicles is before them. */
 export const OVER_ALL = 1 << 12,
@@ -172,7 +178,7 @@ export function again(most: number, [wide, tall]: readonly [number, number]) {
     lowest[count] = false;
     rides[count] = -1;
     longs[count] = 0;
-    [owners[count], opens[count]] = [owners[one]!, opens[one]!];
+    [owners[count], opens[count], ids[count]] = [owners[one]!, opens[one]!, ids[one]];
     list.copyWithin(count * STRIDE, from, from + STRIDE);
     list[count++ * STRIDE + 9]! |= Flag.bare;
   }
@@ -292,7 +298,8 @@ export function add(
   const over =
       pen.tied ?? (pen.flags & CellBit.bird ? OVER_ALL : pen.body ? (parked && !pen.alarmed ? 0 : 1 + pen.nearer) : pen.flags & Flag.whole ? row + rows + 1 + pen.nearer : pen.below ? 0 : 1); // prettier-ignore
   if (pen.tying) pen.tied = over;
-  order[count] = Math.floor(over) * 65536 + count;
+  // By parts of a row: of two who go down a street side by side, the same one stays in front.
+  order[count] = Math.floor(over * ROW_PARTS) * 65536 + count;
   drawn[count] = slot!;
   forms[count] = form;
   solid[count] = pen.body;
@@ -304,6 +311,7 @@ export function add(
   mixes[count] = pen.mingles;
   longs[count] = pen.flags & (Flag.bare | CellBit.bird) ? 0 : pen.long;
   owners[count] = pen.owner;
+  ids[count] = pen.who;
   let at = count++ * STRIDE;
   list[at++] = col;
   list[at++] = row;

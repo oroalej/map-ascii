@@ -154,6 +154,9 @@ import { carry, clearSeamRecovery, clearTiles, prepareActivation, sync } from '.
 import { visible } from './visible';
 import { clearWorksCues, crashWorld, dismiss, openGround, trainOwner } from './works';
 
+/** How long a live event goes on by itself, s: it is told how far it is about once a second. */
+const LIVE_AHEAD = 1.5;
+
 export class LifeWorld {
   /** The traffic lights visitors have clicked (life/signal-taps.ts). */
   signalTaps?: SignalTaps;
@@ -843,7 +846,8 @@ export class LifeWorld {
       gatherers: number;
     }
   >();
-  live: { id: string; progress: number; occurrence?: string } | undefined;
+  /** `since`: how long ago, s, it was told how far through it is. */
+  live: { id: string; progress: number; occurrence?: string; since: number } | undefined;
   /** Who is out and how hard it rains, as last drawn (`visible`): the flocks react to them. */
   lastLevels: Activity | undefined;
   lastCrowd = 1;
@@ -1258,9 +1262,26 @@ export class LifeWorld {
       }
       this.suspendedLiveOwners = undefined;
     }
-    this.live = id && this.scenes.has(id) ? { id, progress, occurrence } : undefined;
+    if (this.live && id === this.live.id && occurrence === this.live.occurrence) {
+      // The clock that says so and the one that steps differ a little: nobody walks back for that.
+      const shown = this.liveProgress();
+      if (shown > progress && shown - progress < this.liveShare(LIVE_AHEAD)) progress = shown;
+    }
+    this.live = id && this.scenes.has(id) ? { id, progress, occurrence, since: 0 } : undefined;
     syncEventTaps(this);
     reconcileEventTraffic(this);
+  }
+
+  /** What `seconds` are of the live procession, 0–1. */
+  private liveShare(seconds: number) {
+    return seconds / (this.scenes.get(this.live!.id)!.route.schedule.duration_min * 60);
+  }
+
+  /** How far through the live procession is now: it goes on between the times it is told. */
+  private liveProgress() {
+    if (!this.live) return 0;
+    const { progress, since } = this.live;
+    return Math.min(1 - 1e-9, progress + this.liveShare(Math.min(LIVE_AHEAD, since)));
   }
 
   /** The procession to show: one being played, else a live one. */
@@ -1281,7 +1302,7 @@ export class LifeWorld {
       }
       finishPlayback(this);
     }
-    return this.live && { id: this.live.id, progress: this.live.progress, live: true };
+    return this.live && { id: this.live.id, progress: this.liveProgress(), live: true };
   }
 
   get size() {

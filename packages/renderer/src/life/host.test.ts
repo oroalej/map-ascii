@@ -146,7 +146,7 @@ describe('pipelined Life host', () => {
         });
       host.request(s.input);
       await flush();
-      expect(host.latest()?.throngRun?.progress).toBe(0.2);
+      expect(host.latest()?.throngRun?.progress).toBeCloseTo(0.2, 4);
       host.play(event.id);
       if (kind === 'worker')
         mock.frame.mockResolvedValueOnce({

@@ -65,7 +65,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 layout(location = 0) in vec2 a_place;  // its top left, in characters
-layout(location = 1) in vec4 a_stamp;  // where its drawing is in u_stamps, and how large
+layout(location = 1) in vec4 a_stamp;  // where its drawing is in u_stamps, less how dim it is (movers/crowd.ts), and how large
 layout(location = 2) in vec4 a_look;   // its paint, its second color, its third, and Flag
 layout(location = 3) in vec3 a_apart;  // its place on the sheet, and where what hides it starts, or -1
 uniform sampler2D u_subClass;
@@ -87,6 +87,7 @@ flat out vec3 v_paint;
 flat out vec3 v_accent;
 flat out vec3 v_crown;
 flat out int v_flags;
+flat out float v_light;        // how much of its light it has, 0-1
 flat out float v_rain;         // the same where it stands
 flat out float v_clouded;      // how far it is in a cloud's shadow, 0-1
 ${cellHashGlsl}
@@ -107,6 +108,7 @@ void main() {
   v_accent = unpacked(a_look.y);
   v_crown = unpacked(a_look.z);
   v_flags = int(a_look.w);
+  v_light = 1.0 - fract(a_stamp.x);
   vec2 middle = 0.5 * a_stamp.zw;
   bool up = (v_flags & ${Flag.stands}) != 0;
   if (up) {
@@ -145,6 +147,7 @@ flat in vec3 v_paint;
 flat in vec3 v_accent;
 flat in vec3 v_crown;
 flat in int v_flags;
+flat in float v_light;
 flat in float v_rain;
 flat in float v_clouded;
 ${shownGlsl}
@@ -303,6 +306,6 @@ void main() {
   if ((v_flags & ${Flag.candle}) != 0) ink = max(ink, color * mix(vec3(0.7), vec3(1.0, 0.8, 0.5), night));
   seen.a = (v_flags & ${Flag.held}) != 0 ? 1.0 : 0.0;
   if ((v_flags & ${Flag.fore}) != 0) glyph = overRain(glyph);
-  put(glyph, max(ink, glow), seen);
+  put(glyph, max(ink, glow) * v_light, seen);
 }
 `;

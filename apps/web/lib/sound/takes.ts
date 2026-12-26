@@ -114,8 +114,6 @@ const TAKES: Partial<Record<SoundName, number>> = {
   sweep: 3,
   // In a tree in flower.
   bees: 3,
-  // In an empty lot.
-  trimmer: 3,
   // Parking lots.
   backBeep: 3,
   carDoor: 3,
@@ -224,6 +222,7 @@ export const PARTS: ReadonlySet<SoundName> = new Set([
   'musicBox',
   'devotees',
   'march',
+  'marching',
   'drums',
   'paradeCadence',
   'corps',
