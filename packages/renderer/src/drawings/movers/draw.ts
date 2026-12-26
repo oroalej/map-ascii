@@ -123,9 +123,15 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   // On a full lot the margin of one is where the next one stands, so they are painted once more without.
   const twice = turned?.some((one) => isParkedCar(flagsOf(one))) ? turned : over.filter(stays);
   const groups = [kept.filter(lies), turned ?? upright, twice];
-  if (glide)
-    for (const body of [false, true])
-      groups.push(kept.filter((one) => !stands[one] && solid[one] === body && !flies(one)));
+  const inTurn = kept.filter((one) => !stands[one] && !solid[one] && !flies(one));
+  const [below, above]: [number[], number[]] = [[], []];
+  for (const one of inTurn) (opens[one] || lingers(one) ? above : below).push(one);
+  if (glide) {
+    // Those under the names and those over them are printed apart, each in one go. Over them go those
+    // of a boat one climbs into, and whoever stays at something in the street.
+    groups.push([...below, ...above]);
+    groups.push(kept.filter((one) => !stands[one] && solid[one] && !flies(one)));
+  }
   // A vehicle that somebody has lifted is as high up as a bird, and as much over the names as others.
   groups.push(
     birds.filter((one) => !solid[one]),
@@ -133,7 +139,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   );
   // Vehicles that are parked have their places already, but names lie over those.
   if (glide) groups.push((turned ?? kept).filter((one) => stands[one] && isParked(one)));
-  if (glide) seat(gl, sheet, groups, frame, !!standing);
+  if (glide) seat(gl, sheet, groups, inTurn, below.length, frame, !!standing);
   if (standing) frame.stand!.tellStanding(targets, frame.offset as [number, number]);
   else standingOn.delete(targets);
   const total = groups.reduce((sum, group) => sum + group.length, 0) * STRIDE;
@@ -243,21 +249,6 @@ const spanOf = (groups: readonly (readonly number[])[], group: number): Span => 
   return { from, end: from + groups[group]!.length };
 };
 
-/**
- * Those of a group in turn, from one instance on, by whether they go over the names: those of a boat
- * one climbs into do, and whoever stays at something in the street.
- */
-function runs(group: readonly number[], from: number) {
-  const found: (Span & { above: boolean })[] = [];
-  group.forEach((one, i) => {
-    const above = opens[one]! || lingers(one);
-    const last = found.at(-1);
-    if (last?.above === above) last.end++;
-    else found.push({ above, from: from + i, end: from + i + 1 });
-  });
-  return found;
-}
-
 /** Draws so many of the instances, which are bound. */
 function drawFrom(gl: GL, from: number, count: number) {
   let at = from * STRIDE * 4;
@@ -268,11 +259,16 @@ function drawFrom(gl: GL, from: number, count: number) {
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
 }
 
-/** Gives those that glide their places on the tray, and finds who of them hides whom. */
+/**
+ * Gives those that glide their places on the tray, and finds who of them hides whom; `inTurn` has the
+ * `others` in the order in which they are over each other, and so many of them are `below` the names.
+ */
 function seat(
   gl: GL,
   sheet: Sheet,
   groups: readonly number[][],
+  inTurn: readonly number[],
+  below: number,
   { box, slots, stand }: DrawingFrame,
   standing: boolean,
 ) {
@@ -282,15 +278,15 @@ function seat(
   sheet.gliding = { from, count: all.length };
   const spans = (...which: number[]) => which.map((group) => spanOf(groups, group));
   // The rescue boat is no body, nor is anyone on foot, but as much over the names as vehicles are.
-  const loose = runs(others, from);
+  const names = from + below;
   sheet.prints = {
-    under: [...loose.filter(({ above }) => !above), ...spans(5)],
-    over: [...loose.filter(({ above }) => above), ...spans(4, 6)],
+    under: [{ from, end: names }, ...spans(5)],
+    over: [{ from: names, end: from + others.length }, ...spans(4, 6)],
     parked: spans(7),
   };
   if (!all.length) return;
   // Front to back.
-  const front = [lifted, birds, vehicles, still, others].flatMap((group) => [...group].reverse());
+  const front = [lifted, birds, vehicles, still, inTurn].flatMap((group) => [...group].reverse());
   const movers = front.map((one): Mover => {
     const at = one * STRIDE,
       bare = !!(flagsOf(one) & Flag.bare);
