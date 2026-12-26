@@ -7,7 +7,7 @@
  * map without a tilt, and their body goes back from there to their feet (`raise`).
  */
 import { FIGURE_HEIGHT_M } from '../../life/people';
-import { raisedOf } from '../../tilt';
+import { isUpright, raisedOf } from '../../tilt';
 import { WORN } from '../movers/wear';
 import { type FigureName, Role, type Stamp } from '../stamps';
 import {
@@ -72,9 +72,6 @@ const HELD: readonly (readonly [bit: number, mark: Mark])[] = [
   [WORN.stick, [Role.food, '-']],
   [WORN.egg, [Role.food, '0']],
 ];
-
-/** Whether somebody who leans like that stands upright on the screen, or as good as. */
-const isUpright = ([dx, dy]: Lean) => 1.4 * -dy >= Math.abs(dx);
 
 /** Draws somebody from their feet up to `lean`, a character for each step of the way. */
 class Body {
@@ -240,7 +237,7 @@ function raise(flat: Stamp, { way, cell }: Look, lean: Lean, reach: Reach): Rais
     Math.max(Math.abs((at % flat.cols) - x), Math.abs(Math.floor(at / flat.cols) - y));
   const theirs = (role: Role) =>
     role === Role.paint || role === Role.crown || role === Role.lit || role === Role.shade;
-  const [faces, legs] = [isUpright(lean), leg(postOf(lean))];
+  const [faces, legs] = [isUpright(...lean), leg(postOf(lean))];
   // Beyond their shoulders their back is in the shade, or it would be one more of them.
   const body: Mark = faces ? shirt : [Role.shade, '#'];
   return extrude(flat, lean, reach, {
@@ -263,7 +260,7 @@ export function standPerson(flat: Stamp, look: Look, lean: Lean, reach: Reach): 
   const { name, cell } = look;
   const steps = Math.max(Math.abs(lean[0]), Math.abs(lean[1]));
   if (!steps) return lifted(flat, lean, raisedOf(reach[1]));
-  if (!name || !UPRIGHT.has(name) || !isUpright(lean)) return raise(flat, look, lean, reach);
+  if (!name || !UPRIGHT.has(name) || !isUpright(...lean)) return raise(flat, look, lean, reach);
   // Room for what they carry, and for a hat.
   const [x, y] = [(flat.cols - 1) >> 1, (flat.rows - 1) >> 1],
     room = name === 'umbrella' ? Math.max(x, y) : 5;
