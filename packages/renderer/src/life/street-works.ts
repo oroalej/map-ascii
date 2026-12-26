@@ -55,7 +55,7 @@ export type Tool = Exclude<StreetWork, 'haul' | 'push' | 'halt' | 'beckon' | 'be
  * a pile.
  */
 export type WorksThing = {
-  kind: RepairThing | SlabThing | 'sack' | 'dump' | CheckpointThing | BuildingThing | CrashThing;
+  kind: RepairThing | SlabThing | 'sack' | 'dump' | CheckpointThing | BuildingThing | CrashThing | StoreThing; // prettier-ignore
   length: number;
   width: number;
   amount?: number;
@@ -68,6 +68,8 @@ export type WorksThing = {
   load?: BuildingThing;
   /** Of a cone or a floodlight: it is lit at night. */
   lamp?: true;
+  /** It lies in a yard (life/depot/), and nobody works on a street there. */
+  yard?: true;
   /** Of what is fenced off: how far along the street from its middle its gate is, m. */
   gate?: number;
   /** Of a pothole, whose `amount` is how full of water it is: how deep, 0-1, and what a wheel just did. */
@@ -85,6 +87,8 @@ export type SlabThing = 'rubble' | 'bed' | 'mesh' | 'slab';
 export type CheckpointThing = 'barrier' | 'floodlight';
 /** After an accident: the black marks of tires that braked, and the bits that broke off. */
 export type CrashThing = 'skid' | 'shards';
+/** In the yard of a power company (depot/). */
+export type StoreThing = 'poles' | 'reels' | 'transformers';
 /** On a building site: all that is fenced off, the building, and what stands about. */
 export type BuildingThing =
   'lot' | 'building' | 'sand' | 'gravel' | 'blocks' | 'bars' | 'hut' | 'mixer' | 'crane';

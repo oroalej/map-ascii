@@ -14,7 +14,7 @@ import type { SightScene } from './sights';
 const POLE = [123, 13] as const;
 const { from } = localMetricProjection(POLE);
 const truck = (east: number): VisibleAgent =>
-  ({ kind: 'vehicle', vehicle: 'linetruck', lng: from([east, 0])[0], lat: 13, ahead: from([east + 1, 0]) }) as VisibleAgent; // prettier-ignore
+  ({ kind: 'vehicle', vehicle: 'linetruck', flap: 0, lng: from([east, 0])[0], lat: 13, ahead: from([east + 1, 0]), cones: [false, false] }); // prettier-ignore
 const outageOf = () => ({ id: 1, since: 0, fault: { at: POLE, since: 0 } }) as unknown as Outage;
 const step = (outage: Outage | undefined, agents: VisibleAgent[], time = 0, zoom = 19) =>
   new CrewLight().step({ time, outage, agents, camera: { zoom } } as unknown as SightScene);
@@ -29,6 +29,11 @@ it('turns on the crew’s truck near the pole, and nowhere else', () => {
   // One that is still on its way home from another line doesn't count.
   expect(step(outage, [truck(400), truck(30)])).toHaveLength(1);
   expect(outage.beacon!.at[0]).toBeCloseTo(from([30 + BOOM.lamp, 0])[0], 8);
+  // Nor do those that are only on a round, or stand in their yard.
+  const { cones: _, ...other } = truck(10);
+  expect(step(outage, [other, truck(30)])).toHaveLength(1);
+  expect(outage.beacon!.at[0]).toBeCloseTo(from([30 + BOOM.lamp, 0])[0], 8);
+  expect(step(outage, [other])).toEqual([]);
   expect(step(outage, [truck(30)], 0, 17)).toEqual([]);
   expect(step(undefined, [truck(30)])).toEqual([]);
 });

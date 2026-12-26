@@ -1,4 +1,4 @@
-/** The excavator of a yard: it lifts gravel from the heap onto a truck, and else keeps the heap together. */
+/** The excavator of a yard, or its crane: it lifts gravel or reels onto a truck, and else keeps the heap together. */
 import type { Spot } from '../../fields/land';
 import { less, plus, unit, type Pose } from '../../fields/way';
 import { apart } from '../../math';
@@ -6,7 +6,7 @@ import { sample } from '../random';
 import { ARM } from './haul';
 
 export const LOADS = {
-  /** So many buckets fill a truck, and how long it digs, swings over, empties it and swings back, s. */
+  /** So many buckets of gravel fill a truck, and how long it digs, swings over, empties it and swings back, s. */
   buckets: 4,
   digs: 1.6,
   over: 1.5,
@@ -18,7 +18,7 @@ export const LOADS = {
   /** With no truck there it moves gravel about after so long, s: from and to. */
   rests: [9, 24],
 } as const;
-const { buckets, digs, over, tips, back } = LOADS;
+const { digs, over, tips, back } = LOADS;
 const ROUND = digs + over + tips + back;
 const smooth = (share: number) => share * share * (3 - 2 * share);
 const share = (at: number, from: number, long: number) =>
@@ -44,6 +44,8 @@ export class Loader {
     readonly pose: Pose,
     heap: Spot,
     private readonly seed: number,
+    /** How many times it goes to and fro for a truck. */
+    private readonly goes: number,
   ) {
     this.foot = plus(pose.at, pose.way, ARM.foot);
     this.heap = plus(heap, unit(less(pose.at, heap)), LOADS.edge);
@@ -62,7 +64,7 @@ export class Loader {
   step(dt: number, truck: Pose | undefined, works: boolean): boolean {
     if (!truck) this.given = 0;
     if (!this.over) {
-      if (truck && this.given >= buckets) return true;
+      if (truck && this.given >= this.goes) return true;
       if (!truck && (!works || (this.wait -= dt) > 0)) return false;
       this.at = 0;
       this.turns++;

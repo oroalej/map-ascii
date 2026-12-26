@@ -1,0 +1,46 @@
+{
+  "id": "grounds/robinsons-loading-yard",
+  "title": "Loading yard behind Robinsons Place",
+  "docks": {
+    "paved": [
+      [123.193351, 13.613613],
+      [123.193656, 13.613679],
+      [123.193685, 13.613608],
+      [123.193348, 13.613519],
+      [123.193351, 13.613613]
+    ],
+    "in": {
+      "at": [123.193178, 13.613432],
+      "bearing_deg": 74.9
+    },
+    "out": {
+      "at": [123.193696, 13.613568],
+      "bearing_deg": 74.9
+    },
+    "row": {
+      "from": [123.193389, 13.613573],
+      "to": [123.193556, 13.613609],
+      "bays": 3,
+      "bearing_deg": 167.5
+    },
+    "lane_m": 8.5,
+    "wall_m": 5.5,
+    "craft": "truck",
+    "forklifts": 1,
+    "hours": [7, 20]
+  },
+  "status": "draft",
+  "credit": "Loading yards: Google Open Buildings 2.5D Temporal, Copernicus Sentinel-2, OpenStreetMap contributors",
+  "sources": [
+    {
+      "title": "Google Open Buildings 2.5D Temporal",
+      "url": "https://sites.research.google/gr/open-buildings/temporal/",
+      "note": "The back wall of the largest of its halls, and the strip between that and the road."
+    },
+    {
+      "title": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/",
+      "note": "The mall and the road behind it. That trucks are unloaded here, how many, their kinds and the hours are illustrative."
+    }
+  ]
+}

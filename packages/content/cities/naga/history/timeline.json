@@ -6108,6 +6108,43 @@
       ]
     },
     {
+      "id": "history/landers-naga",
+      "class": "building",
+      "kind": "shop=supermarket",
+      "name": { "en": "Landers Superstore Naga" },
+      "start_year": 2024,
+      "certainty": "exact",
+      "placement": "mapped",
+      "replaces": ["osm:way/1301036062"],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.191071, 13.617783],
+            [123.192032, 13.617674],
+            [123.19193, 13.616824],
+            [123.191855, 13.616724],
+            [123.191014, 13.616815],
+            [123.191117, 13.617679],
+            [123.191061, 13.617683],
+            [123.191071, 13.617783]
+          ]
+        ]
+      },
+      "sources": [
+        {
+          "title": "Inquirer Lifestyle: Landers Superstore opens 13th store in Naga (2024)",
+          "url": "https://lifestyle.inquirer.net/?p=512038",
+          "note": "Opened to the public on July 31, 2024. Read as a search summary only."
+        },
+        {
+          "title": "OpenStreetMap way/1301036062",
+          "url": "https://www.openstreetmap.org/way/1301036062",
+          "note": "Present footprint, used for the outline only."
+        }
+      ]
+    },
+    {
       "id": "history/robinsons-naga",
       "class": "building",
       "kind": "shop=mall",
@@ -6118,7 +6155,7 @@
       "certainty": "exact",
       "placement": "mapped",
       "height": 16,
-      "replaces": ["osm:way/515672435"],
+      "replaces": ["osm:way/515672435", "roof/roxas-mall-oval", "roof/roxas-mall-box"],
       "geometry": {
         "type": "Polygon",
         "coordinates": [

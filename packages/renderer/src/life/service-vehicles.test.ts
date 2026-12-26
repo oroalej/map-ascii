@@ -205,6 +205,36 @@ describe('one that is sent to a place', () => {
     expect(run.over).toBe('done');
   });
 
+  it('goes over a place at the end of a street only if it leaves the street there', () => {
+    // East of the last corner the street only ends, and nobody gets back out of it.
+    const stub = [...grid(60, 420, 120), { id: 'stub', points: [[420, 300], [520, 300]] as const, oneway: 1 as const }]; // prettier-ignore
+    for (const leaves of [undefined, true] as const) {
+      const t = town(stub, [280, 200, 560, 400]);
+      const run = t.world.service.send(round('a', [{ at: at([500, 300]), heading: [1, 0], seconds: 0, through: true, ...(leaves && { leaves }) }])); // prettier-ignore
+      let near = Infinity;
+      t.until(() => !!run.over || near < 3, 200, 0.05, () => { if (run.mover) near = Math.min(near, Math.abs(t.where(run)!.x - 500)); }); // prettier-ignore
+      expect(near < 3).toBe(!!leaves);
+    }
+  });
+
+  it('stops before what stands on the street without being among the traffic, until that is gone', () => {
+    const t = town([{ id: 'lane', points: [[20, 300], [580, 300]] }]); // prettier-ignore
+    const run = t.world.service.send(
+      round('a', [{ at: at([460, 302]), heading: [1, 0], seconds: 3 }]),
+    );
+    t.until(() => !!run.mover, 5);
+    const [life] = t.lives(),
+      reach = 1.2;
+    life!.blocks.set({}, [{ x: 200 * life!.perMeter, y: 302 * life!.perMeter, reach: reach * life!.perMeter }]); // prettier-ignore
+    for (let i = 0; i < 60 * 45; i++) t.step(1 / 60);
+    const gap = 200 - reach - (t.where(run)!.x + VEHICLES.garbagetruck.length / 2);
+    expect(speed(run)).toBeLessThan(0.05);
+    expect(gap).toBeGreaterThan(1);
+    expect(gap).toBeLessThan(4);
+    life!.blocks.clear();
+    t.until(() => run.standing !== undefined, 60);
+  });
+
   it('stands the way it was told to, though the other curb of a narrow lane is nearer by road', () => {
     // A lane without a way out at its end, off a street.
     const lane = { id: 'lane', points: [[300, 60], [300, 400]], width: 4 } as const; // prettier-ignore

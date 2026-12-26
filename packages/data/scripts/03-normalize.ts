@@ -182,6 +182,10 @@ export type AtlasProperties = Partial<ShopAnchor> & {
   label_lat?: number;
   /** It goes over the city's line, so what is drawn past that takes the place of the city's piece (lib/beyond.ts). */
   whole?: boolean;
+  /** A roof traced for the city pack (lib/traced-roofs.ts): its color, */
+  roof_color?: RoofColor;
+  /** and the ids of the footprints that it takes the place of, with spaces between. */
+  replaces?: string;
   /** From the region download (or derived from it): tiled only to `REGION_TILE_MAX_ZOOM`. */
   region?: boolean;
 } & { [tag in (typeof detailTags)[number]]?: string };

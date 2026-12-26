@@ -10,7 +10,7 @@ import type { AgentKind } from './config';
 import type { Towing, Wreck } from './crash-look';
 import type { Beacon } from './emergency';
 import type { EmojiCue } from './emoji';
-import type { DiggerArm, Haul } from './depot/haul';
+import type { DiggerArm, Load } from './depot/haul';
 import type { Hose } from './fire-call';
 import type { VehicleLamps } from './lamps';
 import type { Boom } from './line-repair';
@@ -76,8 +76,8 @@ export type VisibleAgent = {
   boom?: Boom;
   /** The arm of an excavator (life/depot/digger.ts). */
   arm?: DiggerArm;
-  /** What a dump truck has on its bed; nothing without it. */
-  hauls?: Haul;
+  /** What a dump truck has on its bed, or a forklift on its forks, nothing without it; and one of a loading yard. */
+  hauls?: Load;
   /** Whoever holds the end of a fire hose. */
   hose?: Hose;
   cones?: readonly boolean[];

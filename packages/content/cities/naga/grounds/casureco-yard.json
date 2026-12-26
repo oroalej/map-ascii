@@ -1,0 +1,226 @@
+{
+  "id": "grounds/casureco-yard",
+  "title": "CASURECO II's yard",
+  "depot": {
+    "osm_id": "osm:way/1306713771",
+    "serves": "power",
+    "yard": [
+      [123.231201, 13.619308],
+      [123.231468, 13.618075],
+      [123.233603, 13.618417],
+      [123.233578, 13.619201],
+      [123.232898, 13.619809],
+      [123.231201, 13.619308]
+    ],
+    "bare": [
+      [123.23176, 13.618371],
+      [123.232524, 13.618509],
+      [123.232557, 13.618331],
+      [123.232248, 13.618229],
+      [123.231829, 13.618154],
+      [123.23176, 13.618371]
+    ],
+    "store": [
+      [123.231929, 13.619217],
+      [123.232151, 13.619262],
+      [123.232179, 13.619027],
+      [123.232234, 13.618764],
+      [123.232022, 13.618719],
+      [123.231929, 13.618719],
+      [123.231929, 13.619217]
+    ],
+    "in": {
+      "at": [123.232269, 13.618514],
+      "bearing_deg": 259.6
+    },
+    "out": {
+      "at": [123.23242, 13.618512],
+      "bearing_deg": 79.6
+    },
+    "row": {
+      "from": [123.232129, 13.618309],
+      "to": [123.231829, 13.618255],
+      "crafts": [
+        "linetruck",
+        "linetruck",
+        null,
+        "linetruck",
+        "linetruck",
+        "linetruck",
+        null,
+        "linetruck",
+        "linetruck"
+      ],
+      "bearing_deg": 349.6
+    },
+    "lane_m": 8,
+    "loads": {
+      "at": [123.23227, 13.618408],
+      "bearing_deg": 79.6
+    },
+    "digger": {
+      "at": [123.23231, 13.618346],
+      "bearing_deg": 259.6
+    },
+    "stands": [],
+    "things": [
+      {
+        "at": [123.232387, 13.618337],
+        "bearing_deg": 79.6,
+        "kind": "reels",
+        "size_m": [9, 2]
+      },
+      {
+        "at": [123.231907, 13.618191],
+        "bearing_deg": 79.6,
+        "kind": "poles",
+        "size_m": [12, 3.5]
+      },
+      {
+        "at": [123.232071, 13.61822],
+        "bearing_deg": 79.6,
+        "kind": "poles",
+        "size_m": [12, 3.5]
+      },
+      {
+        "at": [123.23204, 13.61918],
+        "bearing_deg": 79.6,
+        "kind": "poles",
+        "size_m": [12, 4]
+      },
+      {
+        "at": [123.23205, 13.619117],
+        "bearing_deg": 79.6,
+        "kind": "poles",
+        "size_m": [11, 3]
+      },
+      {
+        "at": [123.231994, 13.619009],
+        "bearing_deg": 79.6,
+        "kind": "transformers",
+        "size_m": [8, 5]
+      },
+      {
+        "at": [123.232105, 13.619027],
+        "bearing_deg": 79.6,
+        "kind": "transformers",
+        "size_m": [8, 5]
+      },
+      {
+        "at": [123.232022, 13.618918],
+        "bearing_deg": 79.6,
+        "kind": "reels",
+        "size_m": [11, 2]
+      },
+      {
+        "at": [123.232031, 13.618877],
+        "bearing_deg": 79.6,
+        "kind": "reels",
+        "size_m": [11, 2]
+      },
+      {
+        "at": [123.232077, 13.618791],
+        "bearing_deg": 79.6,
+        "kind": "poles",
+        "size_m": [10, 3]
+      },
+      {
+        "at": [123.232202, 13.618322],
+        "bearing_deg": 349.6,
+        "kind": "hut",
+        "size_m": [4, 3]
+      },
+      {
+        "at": [123.232172, 13.61828],
+        "bearing_deg": 349.6,
+        "kind": "floodlight",
+        "size_m": [1, 1]
+      },
+      {
+        "at": [123.231948, 13.619081],
+        "bearing_deg": 79.6,
+        "kind": "floodlight",
+        "size_m": [1, 1]
+      },
+      {
+        "at": [123.232477, 13.618408],
+        "bearing_deg": 349.6,
+        "kind": "floodlight",
+        "size_m": [1, 1]
+      }
+    ],
+    "hours": [7, 17]
+  },
+  "station": {
+    "name": "CASURECO II substation",
+    "osm_id": "osm:way/1306713772",
+    "yard": [
+      [123.233241, 13.618431],
+      [123.233578, 13.618445],
+      [123.233568, 13.618688],
+      [123.23323, 13.618674],
+      [123.233241, 13.618431]
+    ],
+    "gravel": [
+      [
+        [123.23326, 13.618461],
+        [123.233552, 13.618472],
+        [123.233542, 13.61866],
+        [123.233256, 13.618649],
+        [123.23326, 13.618461]
+      ]
+    ],
+    "gates": [[123.23326, 13.618675]],
+    "frames": [
+      [
+        [123.233307, 13.61862],
+        [123.233408, 13.618624],
+        [123.23351, 13.618629]
+      ],
+      [
+        [123.233312, 13.618493],
+        [123.233414, 13.618498],
+        [123.233516, 13.618502]
+      ]
+    ],
+    "buses": [
+      [
+        [123.233334, 13.618621],
+        [123.23334, 13.618494]
+      ],
+      [
+        [123.233408, 13.618624],
+        [123.233414, 13.618498]
+      ],
+      [
+        [123.233482, 13.618627],
+        [123.233488, 13.6185]
+      ]
+    ],
+    "transformers": [
+      {
+        "at": [123.233373, 13.618558],
+        "bearing_deg": 88
+      },
+      {
+        "at": [123.233455, 13.618562],
+        "bearing_deg": 88
+      }
+    ],
+    "height_m": 8
+  },
+  "status": "draft",
+  "credit": "Power company's yard and substation: © OpenStreetMap contributors",
+  "sources": [
+    {
+      "title": "OpenStreetMap: CASURECO II",
+      "url": "https://www.openstreetmap.org/way/1306713771",
+      "note": "The name and outline of its ground, Casureco Road in it, the roofs, and the ground of the substation (way 1306713772). As of 2026-12-26. Which trucks stand where, the poles, reels and transformers, the lane and the hours are illustrative, and so are the frames and transformers of the substation."
+    },
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Bare ground between the roofs and south of the road, trees in the middle, 10 m to a pixel: what lies there lies on the bare ground."
+    }
+  ]
+}

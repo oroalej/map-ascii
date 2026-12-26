@@ -346,6 +346,35 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       back: ['BBBBBBBB', 'bpbbbbpb', 'bpbbbbpb', 'BBBBBBBB', 'RRbbbbRR', 'kWWkkWWk'],
     },
   ],
+  container: [
+    {
+      high: `${'9'.repeat(22)}5888888`,
+      side: [
+        'bbbpbbbpbbbpbbbpbbbpbb.......',
+        'bbbpbbbpbbbpbbbpbbbpbb.wwwwww',
+        'bbbpbbbpbbbpbbbpbbbpbb.pggggg',
+        'bbbpbbbpbbbpbbbpbbbpbb.wwwwww',
+        'RTTTTTTTTTTTTTTTTTTTTTTwwwwwH',
+        'kkWWWWkWWWWkkkkkkkkkkkkWWWWkk',
+      ],
+      front: ['bbbbbbbb', 'wwwwwwww', 'pggggggp', 'wwwwwwww', 'HHGGGGHH', 'kWWkkWWk'],
+      // Its two doors, with the rods that lock them.
+      back: ['bbppbppb', 'bbppbppb', 'bbppbppb', 'bbppbppb', 'RRTTTTRR', 'kWWkkWWk'],
+    },
+  ],
+  // Nothing on its forks, and a pallet with boxes.
+  forklift: [0, 6].map((load): Body => ({
+    high: `66999999${String(load).repeat(4)}`,
+    side: [
+      '..bbbbbT....',
+      '..p.o.pT....',
+      load ? 'bbbsbbbTXXXX' : 'bbbsbbbT....',
+      load ? 'bbbbbbbTXXXX' : 'bbbbbbbTtttt',
+      'WWkkkWWT....',
+    ],
+    front: ['.bbbbbb.', '.p.oo.p.', load ? '.XXXXXX.' : '.p.ss.p.', load ? '.XXXXXX.' : 'TbbbbbbT', 'WW....WW'],
+    back: ['.bbbbbb.', '.p.ss.p.', 'bbbbbbbb', 'bbbbbbbb', 'WWkkkkWW'],
+  })), // prettier-ignore
   grader: [
     {
       high: '666666666669999999444444443333333333333',
