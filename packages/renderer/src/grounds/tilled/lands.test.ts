@@ -34,7 +34,7 @@ describe('tillageAt', () => {
   });
 
   it('has them turn inside the field, also where its edge runs aslant', () => {
-    const ring: Spot[] = [[0, 90], [70, 0], [230, 25], [260, 120], [150, 210], [20, 170]]; // prettier-ignore
+    const ring: [number, number][] = [[0, 90], [70, 0], [230, 25], [260, 120], [150, 210], [20, 170]]; // prettier-ignore
     for (const way of [0.2, 1, 2.3]) {
       const one = layField({ ring, way, worked: true, lies: 'plowed' }, (at) => at);
       let least = Infinity;
