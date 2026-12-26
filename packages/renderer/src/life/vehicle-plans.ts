@@ -353,7 +353,7 @@ export const FINE_PLANS = {
       ['KYKKYKYKKYKKYKYKKY', 'YKYKKYKKYKYKKYKKYK'],
     ].map(([side, middle]) =>
       both(
-        'BBWWWWWWBrBBrBBrBBBBWWWBmBBB',
+        'BBWWWWWWBrBBrBBrBBBBBWWWBmBBB',
         `Ir${side}rBRRRVVBB`,
         `Ir${middle}rBRRRVVBB`,
       ),
