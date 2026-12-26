@@ -7,9 +7,11 @@ import {
   isQuarters,
   readRoofColors,
   waysOf,
+  type BBox,
   type Grounds,
   type Quarters,
   type RoofColors,
+  type TileAddress,
 } from '@atlas/shared';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
@@ -25,7 +27,7 @@ import {
 } from './raster/geometry';
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
 import { createGreens, GREENS, type GreensSource } from './raster/greens';
-import { withGrounds } from './raster/grounds';
+import { mayHold, withGrounds } from './raster/grounds';
 import { prepareMemorialSites } from './life/seasonal-candles';
 import { packAreas } from './life/areas';
 import { placeChickens } from './life/chicken-yards';
@@ -58,8 +60,20 @@ let old: OldTreesHere | undefined;
 /** What kind of place each part of the city is, once it is known; tiles wait for it, but no longer than this, ms. */
 const QUARTERS_WAIT = 4000;
 let quarters: Promise<Quarters | undefined> | undefined;
-/** Its golf course and ponds that no map has; tiles wait as long for them. */
-let grounds: Promise<Grounds | undefined> | undefined;
+/**
+ * Its golf course and ponds that no map has: fetched with the first tile that some of them may lie in,
+ * and those tiles wait as long for them.
+ */
+let grounds: { url: string; boxes: readonly BBox[] } | undefined;
+let laidOut: Promise<Grounds | undefined> | undefined;
+function groundsAt(tile: TileAddress): Promise<Grounds | undefined> | undefined {
+  if (!grounds || !mayHold(grounds.boxes, tile)) return undefined;
+  laidOut ??= awaited(grounds.url, (data) => (isGrounds(data) ? data : undefined)).then((of) => {
+    if (of) scope.postMessage({ type: 'grounds', grounds: of });
+    return of;
+  });
+  return laidOut;
+}
 /** The woods, grass and fields that no map has. */
 let greens: GreensSource | undefined;
 /** What color its roofs are, waited for in the same way. */
@@ -137,9 +151,7 @@ async function handle(request: WorkerRequest) {
     return;
   }
   if (request.type === 'grounds') {
-    grounds = awaited(request.url, (data) => (isGrounds(data) ? data : undefined));
-    const of = await grounds;
-    if (of) scope.postMessage({ type: 'grounds', grounds: of });
+    grounds = request;
     return;
   }
   if (request.type === 'greens') {
@@ -166,7 +178,7 @@ async function handle(request: WorkerRequest) {
     roofColors,
     // Seen by satellites of today, and so in the few years that the map goes back.
     request.type === 'residential' || past ? undefined : greens?.({ z, x, y }),
-    request.type === 'residential' || past ? undefined : grounds,
+    request.type === 'residential' || past ? undefined : groundsAt({ z, x, y }),
   ]);
   // Another year has ground of its own where the archive has none, and so has what grows in the country.
   if (!response && !grown && era === undefined) {

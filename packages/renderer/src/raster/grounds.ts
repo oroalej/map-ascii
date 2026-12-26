@@ -4,7 +4,7 @@
  * leaves out the fields that were taken for the course's own grass. How the course is mown, and the
  * banks round the ponds, are drawn over that (grounds/).
  */
-import type { Grounds, TileAddress } from '@atlas/shared';
+import type { BBox, Grounds, TileAddress } from '@atlas/shared';
 import { clipRing } from '../history/era';
 import type { TileFeatureLike, TileLayerLike } from './geometry';
 import { EXTENT, insidePolygon, lngLatToTile, ringCentroid, type TilePoint } from './tile-space';
@@ -21,6 +21,14 @@ export const GroundKind = {
 const CARTS = 2.4;
 /** From where a tree is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
 const TREES = { from: 16, past: EXTENT / 16 } as const;
+
+/** Whether anything in those boxes may reach into a tile, with the crowns of its trees. */
+export function mayHold(boxes: readonly BBox[], tile: TileAddress): boolean {
+  return boxes.some(([west, south, east, north]) => {
+    const [from, to] = [lngLatToTile(tile, west, north), lngLatToTile(tile, east, south)];
+    return Math.max(from.x, from.y) < EXTENT + TREES.past && Math.min(to.x, to.y) > -TREES.past;
+  });
+}
 
 type Layers = Readonly<Record<string, TileLayerLike>>;
 

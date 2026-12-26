@@ -127,6 +127,9 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - A roof of 300 m² or more gets its own color, one of nine names (`packages/shared/src/roof-colors.ts`), unless leaves hide it. Smaller ones are too uncertain and only count toward the mix of their 120 m block; the blocks' mixes are sorted into at most 14.
    - Write validated `<city>.roofs.json`: per color the hashed ids of the large roofs, the mixes, and a letter for each block. It changes no other output, so `--offline --from 15` runs over tiles that are published, and a building that those lack does no harm.
 
+16. **`16-grounds`**
+   - Skip packs without `grounds/`. Put together what they traced: the golf course with its holes, range and roofs, a tree at each place along its rows, sand by its greens, and the ponds (`lib/grounds.ts`). Trees keep off the fairways, the carts' paths and trees that the map has. Write validated `<city>.grounds.json` (`packages/shared/src/grounds.ts`). It changes no other output, so `--offline --from 16` is enough after a change to them, but for `13-greens`, which leaves out what they cover.
+
 Required CLI tools: `tippecanoe`, `gdal`, and optionally `osmium-tool` and the `pmtiles` CLI. Document the install steps in `packages/data/README.md`. Consider a Dockerfile so the pipeline is reproducible.
 
 ## 3. Class mapping (starter)
@@ -905,7 +908,7 @@ Scenes may add a `profile` (scene category), `delivery`, `speakers` (one zero-ba
 Changes to lazy facts, drawings or tours require regeneration and publication, including updated `tiles.lock.json` entries for all three UI sidecars. Run `pnpm data:build -- --city <slug> --offline` (or `--from 04` when preceding intermediates exist), then `pnpm data:publish -- --city <slug>`, and commit the lock. Verify the locked downloads, not unlisted local outputs. Dialogue and city-Life configuration remain inline and still require a web build.
 
 
-`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json`, `<slug>.hills.json`, `<slug>.silt.json`, `<slug>.quarters.json` and `<slug>.roofs.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json`, `<slug>.lay.json` and `<slug>.greens.pmtiles` too.
+`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json`, `<slug>.hills.json`, `<slug>.silt.json`, `<slug>.quarters.json`, `<slug>.roofs.json` and `<slug>.grounds.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json`, `<slug>.lay.json` and `<slug>.greens.pmtiles` too.
 
 Generated files are gitignored (never commit tiles), so builds get them from GitHub releases instead:
 
@@ -983,6 +986,15 @@ Rice-stage calendars are optional and carry their own sources. They follow the r
 - **All that is mapped goes over it.** The pieces are not cut to fit: the renderer draws them right above the bare ground (ARCHITECTURE "Greens").
 - **It is no survey.** A coconut grove, an orchard and a forest are all `trees`, and a field's crop isn't known. Pick pictures from all seasons, the dry one above all, or fallow fields pass for grass.
 - **For Naga:** 12 pictures of 2024 to 2026, about 1,330 woods and groves, 2,040 patches of grass and 980 fields, 695 KiB.
+
+### Grounds that no map has
+
+A file in the pack's `grounds/` (`LaidGrounds`) traces a golf course (`golf`) or `ponds` that OpenStreetMap lacks. It needs a `credit`, which the map's Sources list shows, and its `sources`.
+
+- **`golf`**: the `outline`, `fairway_m`, one entry a hole with its `par`, the `line` from the tee to the green and the green's size and bearing; the driving `range` with the line of its mats; `buildings`; and `rows` of trees. `bunkers` are optional: without them the pipeline makes some up by the greens.
+- **`ponds`**: a `ring` each, and `from`, the year from which satellites show water there.
+- Trace from openly licensed pictures only. Sentinel-2 has 10 m to a pixel, so an edge is good to some 5 m.
+- When OpenStreetMap gets the place, take it out here once the published tiles have it.
 
 ### Food places and dishes
 

@@ -20,9 +20,10 @@ export const ROUND = {
   stands: { tee: 26, way: 40, green: 50 },
   /** When either of them hits, s after it has stopped. */
   hits: { tee: [9, 16], way: [16, 24], green: [15, 22, 29, 36] },
-  /** They get off after so long, walk so fast, m/s, and stay so long after the last ball. */
+  /** They get off after so long, walk so fast, m/s, stand by their ball so long before they hit it, and stay so long after. */
   off: 0.6,
   walks: 1.4,
+  aims: 1.2,
   stays: 2,
   /** How far from their ball they stand, m. */
   stance: 0.75,
@@ -273,9 +274,10 @@ export function playerAt(
   for (let i = 1; i < places.length; i++) {
     const [a, b] = [places[i - 1]!, places[i]!];
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    // Back in time for the cart to go on.
+    // There in time to hit it, and back in time for the cart to go on.
     const back = i === places.length - 1;
-    const pace = back ? Math.max(ROUND.walks, long / (stop.lasts - over - 0.4)) : ROUND.walks;
+    const due = back ? stop.lasts - over - 0.4 : own[i - 1]!.at - ROUND.aims - leaves;
+    const pace = Math.max(ROUND.walks, long / due);
     const comes = leaves + long / pace;
     if (since < comes) {
       const t = (since - leaves) / (comes - leaves);
