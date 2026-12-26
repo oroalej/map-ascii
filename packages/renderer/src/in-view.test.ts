@@ -191,6 +191,10 @@ it('sees an accident by what it did and left, with its cones, and who comes to i
   // The cones of a checkpoint are its own, though there are officers.
   expect(at(thing('barrier'), thing('cone'), one('officer'))).toEqual(['checkpoint', 'officer', 'people']); // prettier-ignore
   expect(at(thing('floodlight'), thing('cone', 50))).toEqual(['checkpoint', 'works']);
+  // What lies in a yard is neither: that has a name of its own.
+  const inYard = thing('floodlight');
+  inYard.works = { ...inYard.works!, yard: true };
+  expect(at(inYard)).toEqual([]);
   expect(at(agent(5, 30, 'vehicle', { vehicle: 'car', wreck }), thing('cone', 50))).toEqual(['accident', 'traffic', 'works']); // prettier-ignore
   expect(seen(frame('tree_crown', { agents: [hit, thing('shards')] }))).toEqual([]);
 });

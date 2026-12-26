@@ -74,3 +74,13 @@ it('refuses an overlay in another tile format', () => {
     overlaid({ roads: layer({ id: 'a' }) }, { roads: { ...layer({ id: 'b' }), extent: 512 } }),
   ).toThrow('extent');
 });
+
+it('leaves out every footprint that a traced roof takes the place of', () => {
+  const city = { buildings: layer({ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'house' }) };
+  const roof = { id: 'a', whole: true, replaces: 'b c' };
+  expect(idsIn(overlaid(city, { buildings: layer(roof, roof) }).buildings)).toEqual([
+    'house',
+    'a',
+    'a',
+  ]);
+});

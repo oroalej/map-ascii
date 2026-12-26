@@ -388,9 +388,24 @@
       "camera": { "lat": 13.62235, "lng": 123.22, "zoom": 19 }
     },
     {
+      "id": "power-yard",
+      "shows": "The power company's yard: repair trucks in a row, poles, reels of wire, transformers and a crane truck",
+      "camera": { "lat": 13.6186, "lng": 123.232, "zoom": 19 }
+    },
+    {
       "id": "beyond",
       "shows": "Past the city line: roads, houses and fields go on into the next town",
       "camera": { "lat": 13.6605, "lng": 123.186, "zoom": 16.5 }
+    },
+    {
+      "id": "malls",
+      "shows": "The malls and stores on Roxas Avenue: their roofs, machines and trucks",
+      "camera": { "lat": 13.6152, "lng": 123.1918, "zoom": 17 }
+    },
+    {
+      "id": "warehouses",
+      "shows": "The warehouses in Mabolo, with container trucks and forklifts",
+      "camera": { "lat": 13.6104, "lng": 123.1803, "zoom": 17.6 }
     },
     {
       "id": "maze",

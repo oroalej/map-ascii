@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { isRoofBuilding } from '@atlas/shared';
 import { CityMeta, CityRoofs } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
+import type { AtlasProperties } from './03-normalize';
 import { detailBounds } from './lib/geo';
 import { readFeatures, readJson, writeJson } from './lib/io';
 import { LAID_ID_PREFIX } from './lib/laid-estates';
@@ -14,9 +15,9 @@ import { files, type Step } from './step';
 export async function roofedHouses(features: AsyncIterable<Feature> | Iterable<Feature>) {
   const houses: RoofHouse[] = [];
   for await (const { geometry, properties } of features) {
-    const { id, class: name = '', height = 0 } = (properties ?? {}) as { id?: string; class?: string; height?: number }; // prettier-ignore
+    const { id, class: name = '', height = 0, roof_color: traced } = (properties ?? {}) as Partial<AtlasProperties>; // prettier-ignore
     // Traced with the color that the pictures show.
-    if (!id || id.startsWith(LAID_ID_PREFIX) || !isRoofBuilding(name) || !(height > 0)) continue;
+    if (!id || traced || id.startsWith(LAID_ID_PREFIX) || !isRoofBuilding(name) || !(height > 0)) continue; // prettier-ignore
     if (geometry.type === 'Polygon') houses.push({ id, polygons: [geometry.coordinates] });
     else if (geometry.type === 'MultiPolygon') houses.push({ id, polygons: geometry.coordinates });
   }

@@ -14,6 +14,7 @@ import {
   type Grounds,
   type Landfill,
   type LngLat,
+  type LoadingYard,
   type OpenField,
   type Oval,
   type PowerLine,
@@ -221,16 +222,29 @@ type Yard = NonNullable<LaidGrounds['depot']>;
 const faced = ({ at, bearing_deg }: Yard['in']): Depot['in'] => [...at, wayOf(bearing_deg)];
 const depotOf = (
   id: string,
-  { yard, bare, row, lane_m, stands, things, hours, ...gate }: Yard,
+  { serves, yard, bare, store, row, lane_m, stands, things, hours, ...gate }: Yard,
 ): Depot => ({
   id: id.replace('grounds/', ''),
+  ...(serves && { serves }),
   yard: open(yard),
   bare: open(bare),
+  ...(store && { store: open(store) }),
   ...{ in: faced(gate.in), out: faced(gate.out), loads: faced(gate.loads), digger: faced(gate.digger) }, // prettier-ignore
   row: { from: row.from, to: row.to, crafts: row.crafts, way: wayOf(row.bearing_deg) },
   ...{ lane: lane_m, hours, heap: 0 },
   stands: stands.map((one) => ({ craft: one.craft, at: faced(one) })),
   things: things.map(({ kind, size_m: [long, wide], ...one }) => ({ kind, at: faced(one), long, wide })), // prettier-ignore
+});
+const docksOf = (
+  id: string,
+  { bare, paved, row, lane_m, wall_m, ...yard }: NonNullable<LaidGrounds['docks']>,
+): LoadingYard => ({
+  ...yard,
+  id: id.replace('grounds/', ''),
+  ...(bare && { bare: toMeter(open(bare)) }),
+  ...(paved && { paved: toMeter(open(paved)) }),
+  ...{ in: faced(yard.in), out: faced(yard.out), lane: lane_m, wall: wall_m },
+  row: { from: row.from, to: row.to, bays: row.bays, way: wayOf(row.bearing_deg) },
 });
 /** A road's pieces, each with a name of its own; those of one road that meet share the place where they do. */
 const roadsOf = (id: string, roads: NonNullable<LaidGrounds['roads']>): ClosedRoad[] =>
@@ -386,6 +400,7 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: open(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
   depots: packs.flatMap(({ id, depot }) => (depot ? [depotOf(id, depot)] : [])),
+  docks: packs.flatMap(({ id, docks }) => (docks ? [docksOf(id, docks)] : [])),
   tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
   springs: packs.flatMap(({ id, springs }) => (springs ? [springsOf(id, springs)] : [])),
   open: {

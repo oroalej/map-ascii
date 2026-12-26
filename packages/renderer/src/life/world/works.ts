@@ -2,6 +2,7 @@
 import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { outsideView } from '../births';
 import type { CrashWorld } from '../crash';
+import type { Depot } from '@atlas/shared';
 import type { DepotWorld } from '../depot';
 import { inTile } from '../geometry';
 import { nearTracks } from '../lifting';
@@ -132,11 +133,15 @@ export function crashWorld(world: LifeWorld): CrashWorld {
 }
 
 /** Who in the streets needs a truck of the roads department, and all else that has to do with it. */
-export function depotWorld(world: LifeWorld): DepotWorld {
+export function depotWorld(world: LifeWorld, { serves, id }: Depot): DepotWorld {
   return {
     ...crashWorld(world),
     service: world.service,
     *calls() {
+      // The power company's trucks are sent by whoever mends a line (life/line-repair.ts).
+      if (serves) return;
+      // Of two yards for the roads only the first one answers, or two trucks would come.
+      if (world.depots.find(({ depot }) => !depot.serves)?.depot.id !== id) return;
       yield* world.branches.calls();
       if (world.works) yield* world.works.calls();
     },
@@ -175,7 +180,8 @@ export function withWorks(
       greeting ||
       crash?.scene ||
       world.landfills?.length ||
-      world.depot ||
+      world.depots.length ||
+      world.docks?.length ||
       world.buildings?.length);
   if (talks)
     world.worksCues ??= new WorksCues(
@@ -190,9 +196,13 @@ export function withWorks(
     return one;
   };
   const talk = talks ? { lines: world.worksCues!.lines, emoji: world.emojiObserver } : undefined;
-  for (const place of [...(world.landfills ?? []), ...(world.buildings ?? [])])
+  for (const place of [
+    ...(world.landfills ?? []),
+    ...(world.docks ?? []),
+    ...(world.buildings ?? []),
+  ])
     place.show(agents, zoom, bounds, present, talk);
-  world.depot?.show(agents, zoom, bounds, present, talk, owners);
+  for (const depot of world.depots) depot.show(agents, zoom, bounds, present, talk, owners);
   if (!talks || !world.worksCues) return;
   crash?.speak(
     (one) => cast!.get(one) ?? owners.get(one),

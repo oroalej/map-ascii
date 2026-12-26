@@ -106,7 +106,12 @@ export const WORKS = {
   slab: 0xf4efe0,
   barrier: 0xff4a3c,
   floodlight: 0x8f98a6,
+  poles: 0xd8ccb4,
+  reels: 0xc9813f,
+  transformers: 0x8fc4b8,
 } as const;
+/** The wire on a reel. */
+export const WIRE = 0x6d7488;
 /** Concrete that has just been poured, dark and wet, and the joints between its slabs. */
 export const WET_SLAB = 0x6d7a86;
 export const JOINT = 0x5c5650;

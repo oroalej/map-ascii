@@ -290,6 +290,12 @@ export const FINE_PLANS = {
       'BrRRRrRRRRRRRRrDDDsLLRVVVBBB',
       'BrEEErEEEEEEEErDhDsLLRVVVBBB',
     ),
+    // With a reel of wire behind the cab, the boom folded beside it.
+    both(
+      'BBWWWAAdAAAdAAAdBBBWWWBmBBBB',
+      'BrRRRrRRRRXKKXrRRRsLLRVVVBBB',
+      'XXXrAAAAAAXKKXAAAPsLLRVVVBBB',
+    ),
   ],
   towtruck: [
     // A flat bed with ribs across it, a rail down each side and the winch at its front, over the rear
@@ -393,6 +399,18 @@ export const FINE_PLANS = {
       'KKKKKsNNNNNNNNNNN..N.BRRRVVBB',
       'KKKKKsNNNNNNNNNNNNNN.BRRRVVBB',
     ),
+  ],
+  container: [
+    both(
+      'BBWWWWWWWWBBBBBBBBBBBBBB.FFWWWWFmFF',
+      'dBBrBBrBBrBBrBBrBBrBBrBBDFFFFFFVVFH',
+      'dBBrBBrBBrBBrBBrBBrBBrBBDFsRRRRVVFF',
+    ),
+  ],
+  forklift: [
+    // Nothing on its forks, and a pallet with boxes.
+    both('DDBBBWWN....', 'BBsRRRBNIIII', 'BBsRRRBN....'),
+    both('DDBBBWWNXXXX', 'BBsRRRBNXrXX', 'BBsRRRBNXrXX'),
   ],
   grader: [
     // The engine between its rear wheels, the cab, the slim frame with the blade under it, and the

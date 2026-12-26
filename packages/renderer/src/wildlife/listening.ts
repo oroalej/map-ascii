@@ -27,6 +27,7 @@ const HEAVY = new Set<VisibleAgent['vehicle']>([
   'garbagetruck',
   'dumptruck',
   'grader',
+  'container',
 ]);
 
 export type Sounding = {

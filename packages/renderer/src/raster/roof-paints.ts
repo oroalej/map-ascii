@@ -1,5 +1,5 @@
 /** Which paint a roof gets for the color that it has in satellite pictures (packages/shared/src/roof-colors.ts). */
-import { type RoofColor, type RoofColors } from '@atlas/shared';
+import { ROOF_COLORS, type RoofColor, type RoofColors } from '@atlas/shared';
 
 /** Theme.ts `roofPaints`, by number. */
 export const Paint = { rust: 1, orange: 2, tan: 3, straw: 4, concrete: 5, iron: 6, clay: 7, teal: 8, blue: 9, red: 10, white: 11, cobalt: 12 } as const; // prettier-ignore
@@ -16,6 +16,10 @@ const PAINTS: Readonly<Record<RoofColor, readonly [number, number]>> = {
   cobalt: [Paint.cobalt, Paint.cobalt],
   green: [Paint.teal, Paint.teal],
 };
+
+/** The color that a traced roof carries, if this is one. */
+export const tracedColor = (value: unknown): RoofColor | undefined =>
+  ROOF_COLORS.find((color) => color === value);
 
 /** What is known of the colors round a roof. */
 export type RoofPlace = {
