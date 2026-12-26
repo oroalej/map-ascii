@@ -100,7 +100,10 @@ export type DepotWorld = Pick<
   CrashWorld,
   'tiles' | 'takeOver' | 'handBack' | 'forget' | 'view' | 'owns'
 > & {
-  readonly service: Pick<ServiceVehicles, 'send' | 'cancel' | 'remove' | 'wayLeft' | 'bodyOf'>;
+  readonly service: Pick<
+    ServiceVehicles,
+    'send' | 'cancel' | 'remove' | 'release' | 'thinkAgain' | 'wayLeft' | 'bodyOf'
+  >;
   /** Who needs a truck now, and tells them how far that is: on its way, or there. */
   calls(): Iterable<Call>;
   tell(call: Call, truck: 'comes' | 'there'): void;
@@ -125,8 +128,9 @@ type Trip = {
   /** How long it has been on its way, and beside whom it is for, s. */
   age: number;
   there: number;
-  /** It goes back to the yard. */
+  /** It goes back to the yard, into this bay, which nobody else gets. */
   back?: boolean;
+  bay?: Bay | undefined;
 };
 
 /** The machines in view of the yard. */
@@ -216,7 +220,7 @@ export class DepotWork {
 
   /** As one comes there they are at it: a truck is being loaded, or has just been. */
   private opens(yard: Yard, works: boolean) {
-    if (!works) return;
+    if (!works || this.out >= DEPOT.out) return;
     const trip = this.trip('dumptruck');
     if (!this.sends(yard, trip, 'loaded')) this.drop(trip);
   }
@@ -225,6 +229,10 @@ export class DepotWork {
     const trip: Trip = { id, craft, call, done: !call, hauls: undefined, age: 0, there: 0 };
     this.trips.push(trip);
     return trip;
+  }
+  /** How many are in the yard or on the streets now. */
+  private get out() {
+    return this.trips.filter(({ away }) => away === undefined).length;
   }
   private drop(trip: Trip) {
     this.trips = this.trips.filter((one) => one !== trip);
@@ -236,23 +244,38 @@ export class DepotWork {
   private answers(dt: number) {
     if ((this.asks -= dt) > 0) return;
     this.asks = DEPOT.asks;
-    const { world, trips, served, time, yard } = this,
+    this.recalls();
+    const { world, served, time, yard } = this,
       view = world.view();
-    if (!view || trips.filter(({ away }) => away === undefined).length >= DEPOT.out) return;
+    if (!view || this.out >= DEPOT.out) return;
     const [west, south, east, north] = view.bounds;
     for (const call of world.calls()) {
       const [lng, lat] = call.at;
       if (lng < west || lng > east || lat < south || lat > north) continue;
-      const key = `${call.id}/${call.hauls}`;
+      const key = keyOf(call);
       if ((served.get(key) ?? -Infinity) > time - DEPOT.again) continue;
       // While one drives about in the yard the next one waits.
       if (yard && this.near && yard.rigs.length) return;
+      for (const [one, at] of served) if (at <= time - DEPOT.again) served.delete(one);
       served.set(key, time);
       const trip = this.trip('dumptruck', call);
+      world.tell(call, 'comes');
       if (yard && this.near && this.sends(yard, trip, call.takes ? 'bay' : 'under')) return;
       trip.hauls = call.takes ? undefined : call.hauls;
       trip.run = world.service.send(this.order(trip));
       return;
+    }
+  }
+  /** Whoever is on its way to someone who no longer needs it doesn't stop there. */
+  private recalls() {
+    const { world, trips } = this;
+    const onTheirWay = trips.filter(({ call, done, there, run }) => call && !done && !there && run?.standing === undefined); // prettier-ignore
+    if (!onTheirWay.length) return;
+    const wanted = new Set([...world.calls()].map(keyOf));
+    for (const trip of onTheirWay) {
+      if (wanted.has(keyOf(trip.call!))) continue;
+      trip.done = true;
+      if (trip.run?.mover && !world.service.thinkAgain(trip.run)) world.service.release(trip.id);
     }
   }
   private order(trip: Trip) {
@@ -337,9 +360,10 @@ export class DepotWork {
 
   // The yard ----------------------------------------------------------------------------------
 
-  /** The bay that is empty for one, or that it left. */
-  private bayFor({ plan, empty }: Yard, { craft }: Trip): Bay | undefined {
-    return plan.bays.find((bay) => bay.craft === craft && empty.has(bay));
+  /** The bay that it left, or an empty one that nobody comes back to: it is kept for it from now on. */
+  private bayFor({ plan, empty }: Yard, trip: Trip): Bay | undefined {
+    const kept = new Set(this.trips.map(({ bay }) => bay));
+    return (trip.bay ??= plan.bays.find((bay) => bay.craft === trip.craft && empty.has(bay) && !kept.has(bay))); // prettier-ignore
   }
   /** Has one leave its bay; false if none can. */
   private sends(yard: Yard, trip: Trip, from: 'bay' | 'under' | 'loaded'): boolean {
@@ -352,6 +376,7 @@ export class DepotWork {
     const mover = bay && this.driver(yard, trip);
     if (!mover) return false;
     empty.add(bay);
+    trip.bay = bay;
     left.delete(bay);
     rigs.push({ rig: new Rig(mover, plan, bay, trip.craft, undefined, from), trip });
     return true;
@@ -423,6 +448,8 @@ export class DepotWork {
       { world } = this,
       { out } = yard.plan,
       lane = this.laneAt(yard.plan.lngLat(out.at), out.way);
+    // One of the city's own may go where others would be stuck.
+    rig.mover.service = { id: trip.id };
     const back =
       !!lane && world.handBack(lane.life, rig.mover, lane.line, lane.dir, lane.at, rig.v);
     if (!back && lane && ++this.tried < DEPOT.stuck) {
@@ -458,7 +485,12 @@ export class DepotWork {
     if (pose.way[0] * way[0] + pose.way[1] * way[1] < 0.9 || before < -DEPOT.within) return;
     const across: Spot = [at[0] + way[0] * 6, at[1] + way[1] * 6];
     const bay = this.bayFor(yard, trip),
-      ready = !!bay && !this.moving(yard) && this.free(yard, { at: across, way }, DEPOT.clears, mover); // prettier-ignore
+      ready = !this.moving(yard) && this.free(yard, { at: across, way }, DEPOT.clears, mover); // prettier-ignore
+    // With no place for it there, it doesn't wait for one.
+    if (!bay) {
+      trip.back = false;
+      return world.service.cancel(trip.id);
+    }
     if (far < DEPOT.waits && !ready) run.pace = far < DEPOT.within + 3 ? DEPOT.creeps : DEPOT.slows;
     if (far > DEPOT.within || !ready) return;
     const v = (mover.v ?? 0) / pm;
@@ -530,7 +562,7 @@ export class DepotWork {
   /** Somebody clicks on a machine in the yard: its driver waves, or who is in the cab sweats at the levers. */
   tapped(owner: object): TapReply | undefined {
     const { yard } = this;
-    const mood = yard?.rigs.some(({ rig }) => rig.mover === owner) ? 'wave' : yard?.loader === owner ? 'working' : undefined; // prettier-ignore
+    const mood = yard?.rigs.some(({ rig }) => rig.mover === owner) ? 'wave' : yard?.loader === owner && yard.loader.busy ? 'working' : undefined; // prettier-ignore
     if (!mood) return;
     this.bubbles.give(owner, this.time, mood, undefined, true);
     return { mood, temper: 0 };
@@ -624,8 +656,12 @@ export class DepotWork {
       this.drop(trip);
     }
     for (const trip of [...this.trips]) {
+      trip.bay = undefined;
       if (trip.away !== undefined) this.drop(trip);
-      else if (trip.back) world.service.cancel(trip.id);
+      else if (trip.back) {
+        trip.back = false;
+        world.service.cancel(trip.id);
+      }
     }
     this.yard = new Yard(yard.depot, yard.seed);
   }
@@ -638,3 +674,5 @@ export class DepotWork {
     this.asks = DEPOT.first;
   }
 }
+/** What somebody needs is another thing once they need something else. */
+const keyOf = ({ id, hauls }: Call) => `${id}/${hauls}`;

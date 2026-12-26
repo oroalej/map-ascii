@@ -1067,7 +1067,7 @@ export class ServiceVehicles {
    * into a corner that nobody gets out of. None, too, if `roads.spent`: the next step goes on with it.
    */
   private past(job: Driving, find: () => Way | undefined): Way | undefined {
-    const leaves = this.leaves(job, this.world.view()!);
+    const leaves = this.leaves(job, this.world.view()!, false);
     const goesOn = (place: Place, cost: number) =>
       cost > SERVICE.on || this.roads.leavesMap(place)
         ? 0
@@ -1150,15 +1150,26 @@ export class ServiceVehicles {
     return goal && { goal, way };
   }
 
-  /** How far it is along a street until one is out of the view, m, if that is before its end. */
-  private leaves(job: Driving, view: LifeViewContext) {
-    const { craft, home } = job.order,
-      clear = VEHICLES[craft].length + 5;
+  /**
+   * How far it is along a street until one is out of the view, m, if that is before its end, and by how
+   * much that is a detour if it has a home to go to: never less than 0, and small, or the search for
+   * the way out would go through every street.
+   */
+  private leaves(job: Driving, view: LifeViewContext, homeward = true) {
+    const [west, south, east, north] = view.bounds,
+      home = homeward ? job.order.home : undefined,
+      here = home && metresTo(home, tileToLngLat(job.life.tile, job.mover)),
+      nearest = here === undefined ? 0 : here - metresTo([west, south], [east, north]),
+      clear = VEHICLES[job.order.craft].length + 5;
     return ({ street, at }: Place) => {
       const end = this.roads.endOf(street, at);
       for (let there = at; there <= end; there += 5)
         if (this.outside(street.life, this.roads.pointAt(street, there), view) >= clear)
-          return there - at + (home ? metresTo(home, this.lngLatAt({ street, at: there })) : 0);
+          return (
+            there -
+            at +
+            (home ? Math.max(0, metresTo(home, this.lngLatAt({ street, at: there })) - nearest) : 0)
+          );
       return;
     };
   }

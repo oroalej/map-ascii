@@ -87,10 +87,12 @@ describe('the yard', () => {
     const labels = new Set<string>(),
       loads = new Set<string>();
     const wrong: string[] = [];
+    const on = new Set<string | undefined>();
     let last = new Map<number, readonly [number, number]>();
     for (let time = 0; time < 240; time += 0.2) {
       t.step(0.1);
       t.step(0.1);
+      for (const { service, vehicle } of trucks()) if (service) on.add(vehicle);
       const all = seen().filter(({ vehicle }) => vehicle && vehicle in LONG);
       const here: typeof last = new Map();
       for (const agent of all) {
@@ -119,6 +121,8 @@ describe('the yard', () => {
     ])
       // prettier-ignore
       expect([...labels].some((one) => one.includes(part)), part).toBe(true);
+    // Graders get out on the streets as well, for all that these end nowhere.
+    expect(on).toEqual(new Set(['dumptruck', 'grader']));
     // It leaves full, and comes back empty.
     expect(loads).toContain('on the streets gravel');
     expect([...loads].filter((one) => one.includes('back'))).toEqual([]);
@@ -131,6 +135,25 @@ describe('the yard', () => {
     t.env = { rain: 0, minutes: 600 };
     t.step();
     expect(seen()).toEqual([]);
+  });
+
+  it('has nobody in an excavator that rests, for a click', () => {
+    t.env = { ...t.env, minutes: 1300 };
+    for (let i = 0; i < 80; i++) t.step(0.1);
+    const { depot } = t.world,
+      { loader } = (depot as unknown as { yard: { loader: Loader } }).yard;
+    expect(loader.busy).toBe(false);
+    expect(depot!.tapped(loader)).toBeUndefined();
+  });
+
+  it('leaves nobody behind when it is turned off with trucks in it and out', () => {
+    t.until(() => trucks().some(({ service }) => service), 60, 0.1);
+    t.world.setGrounds({});
+    t.step();
+    expect(seen()).toHaveLength(1);
+    t.world.setWorks(undefined);
+    t.step();
+    expect(trucks()).toEqual([]);
   });
 
   it('starts over once nobody has looked for a while', () => {
@@ -182,10 +205,51 @@ describe('who needs a truck', () => {
     );
     expect(came[0]).toBeGreaterThan(200);
     expect(Math.min(...came)).toBeLessThan(120);
+    expect(came.at(-1)).toBeGreaterThan(200);
     expect(trucks()).toEqual([]);
     // The same crew isn't asked again at once.
     for (let i = 0; i < 60; i++) t.step(0.1);
     expect(trucks()).toEqual([]);
+  });
+
+  it('has none stand before the gate when there is no place for it in the yard', () => {
+    // Two were sent while nobody saw the yard, so there all places are taken.
+    t.world.setGrounds({});
+    t.look([20, 40, 200, 180]);
+    needs({ ...crew, at: place(120, 98.5) }, { ...crew, id: 'repair/2', at: place(60, 98.5) });
+    t.until(() => trucks().length > 0, 60, 0.1);
+    t.look(YARD);
+    t.world.setGrounds({ depots: [{ ...DEPOT, row: { ...DEPOT.row, crafts: ['dumptruck', 'roller'] } }] }); // prettier-ignore
+    const slow = new Map<unknown, number>();
+    let most = 0;
+    t.until(() => false, 200, 0.1, () => {
+      for (const m of trucks()) {
+        const stands = (m.v ?? 0) < 0.3 * homePm ? (slow.get(m) ?? 0) + 0.1 : 0;
+        slow.set(m, stands);
+        most = Math.max(most, stands);
+      }
+    }); // prettier-ignore
+    expect(most).toBeLessThan(30);
+  });
+
+  it('drives on if it is no longer needed once it gets there', () => {
+    t.world.setGrounds({});
+    t.look([20, 40, 200, 180]);
+    const world = (t.world.depot as unknown as { world: { calls: () => Call[] } }).world;
+    needs({ ...crew, at: place(100, 98.5) });
+    t.until(() => trucks().length > 0, 60, 0.1);
+    world.calls = () => [];
+    const loads: unknown[] = [];
+    let slowest = Infinity;
+    t.until(() => !trucks().length, 120, 0.1, () => {
+      for (const { x, v, hauls } of trucks()) {
+        loads.push(hauls);
+        if (Math.abs(x / homePm - 100) < 8) slowest = Math.min(slowest, v! / homePm);
+      }
+    }); // prettier-ignore
+    expect(trucks()).toEqual([]);
+    expect(loads.filter(Boolean)).toEqual([]);
+    expect(slowest).toBeGreaterThan(1);
   });
 
   it('has a branch lifted at the curb', () => {
