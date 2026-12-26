@@ -98,6 +98,7 @@ const content: ContentBundle = {
   details: [],
   cemeteries: [],
   grounds: [],
+  roofs: [],
   dishes: [],
 };
 

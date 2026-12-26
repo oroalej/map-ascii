@@ -2,7 +2,7 @@ import type { Quarter, RoofColors } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { GUESSED_PAINTS, PAINT_MASK, RoofMake } from '../classes';
 import { FUEL, forecourt, roofLook, type RoofedBuilding } from './roof-looks';
-import { Paint } from './roof-paints';
+import { Paint, tracedColor } from './roof-paints';
 import { RoofShape } from './roofs';
 
 const ORIGIN = [123.19, 13.62] as const;
@@ -137,4 +137,16 @@ it("roofs a school's wings alike, with a covered walk on the side of its yard", 
     house(1, { ring: box(5, 4), campus: { seed: 7, yard: { x: 0, y: 300 } } }),
   );
   expect((small.paint ?? 0) & RoofMake.rooms).toBe(0);
+});
+
+it('roofs a traced hall in its own color, whatever its size and with or without measured ones', () => {
+  const looks = many({ traced: true, place: { id: 2, color: tracedColor('blue') } }, 40);
+  for (const { paint = 0, plan } of looks) {
+    expect([madeOf(paint), paint & PAINT_MASK, plan]).toEqual([
+      RoofMake.hall,
+      Paint.blue,
+      undefined,
+    ]);
+  }
+  expect(tracedColor('mauve')).toBeUndefined();
 });

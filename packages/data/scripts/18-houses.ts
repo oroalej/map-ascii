@@ -8,6 +8,7 @@ import { readFeatures, readJson, writeFeatures, writeJson } from './lib/io';
 import { openOverlayArchive, overlayArchiveTiles } from './lib/overlay-tiles';
 import { inHousesArchive } from './lib/seen-houses';
 import { Territory } from './lib/territory';
+import { gablesOf } from './lib/traced-roofs';
 import { tippecanoe } from './lib/tippecanoe';
 import { files, type Step } from './step';
 
@@ -41,7 +42,10 @@ export const step: Step = {
       console.log('  every house has a footprint already');
       return;
     }
-    await writeFeatures(join(buildDir, files.houses), tileRecords(houses, territory));
+    await writeFeatures(
+      join(buildDir, files.houses),
+      tileRecords(houses.flatMap(gablesOf), territory),
+    );
 
     const built = join(buildDir, `${city.slug}.houses.pmtiles`);
     tippecanoe(join(buildDir, files.houses), built, [

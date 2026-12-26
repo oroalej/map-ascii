@@ -42,7 +42,13 @@ export function overlaid(layers: Layers, more: Layers): Layers {
   );
   const whole = new Set<unknown>();
   for (const [, , features] of added)
-    for (const { properties } of features) if (properties.whole) whole.add(properties.id);
+    for (const { properties } of features)
+      if (properties.whole) {
+        whole.add(properties.id);
+        // A traced roof often stands for several footprints (packages/data/scripts/lib/traced-roofs.ts).
+        if (typeof properties.replaces === 'string')
+          for (const id of properties.replaces.split(' ')) whole.add(id);
+      }
   const out: Record<string, TileLayerLike> = { ...layers };
   if (whole.size)
     for (const [name, layer] of Object.entries(layers))

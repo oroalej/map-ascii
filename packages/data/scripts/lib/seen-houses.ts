@@ -25,10 +25,13 @@ export const onTheMap = (buildings: readonly BuildingCells[]): BuildingCells[] =
 
 /**
  * What `<city>.houses.pmtiles` holds (18-houses.ts) and `<city>.pmtiles` leaves out: the houses seen
- * here, and the tombs, which only a city with `seen_houses` has.
+ * here, the tombs, which only a city with `seen_houses` has, and the roofs traced for the city pack.
  */
-export const inHousesArchive = ({ properties: { id, class: cls, kind } }: AtlasFeature): boolean =>
+export const inHousesArchive = ({
+  properties: { id, class: cls, kind, roof_color: traced },
+}: AtlasFeature): boolean =>
   id.startsWith(SEEN_ID_PREFIX) ||
+  traced !== undefined ||
   // OSM has mausoleums too, which stay with the rest of its buildings.
   (id.startsWith(OPEN_ID_PREFIX) && cls === 'building_part' && kind === TOMB_KIND);
 

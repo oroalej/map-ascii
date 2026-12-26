@@ -8,6 +8,7 @@ import { PEDDLER_PROPS, PEDDLER_SERVINGS, peddlerHourParts, SHOUT_SYLLABLE } fro
 import { isEmergencyData, type EmergencyData } from './emergency-network';
 import { isRunoffData, type RunoffData } from './runoff';
 import type { EmergencyConfig } from './rhythm';
+import { ROOF_COLORS } from './roof-colors';
 import { OsmId, OsmAreaId, OsmWayId, MercatorPosition } from './schema-primitives';
 export { OsmId } from './schema-primitives';
 import { isDetailSelection, type DetailSelection } from './detail-selection';
@@ -1350,7 +1351,44 @@ export function contentSchemas(languages?: readonly string[]) {
         });
     });
 
+  /**
+   * The true roofs of large buildings that OSM draws wrong or not at all, traced from a picture
+   * (DATA.md "Traced roofs"). They take the place of every footprint that they cover.
+   */
+  const TracedRoofs = z
+    .strictObject({
+      id: z.string().regex(/^roofs\/[a-z0-9-]+$/, 'expected roofs/<slug>'),
+      title: z.string().min(1),
+      buildings: z
+        .array(
+          z.strictObject({
+            /** The mapped building that this is, whose name and use it keeps, or a name of its own. */
+            id: z.union([OsmId, z.string().regex(/^roof\/[a-z0-9-]+$/, 'expected roof/<slug>')]),
+            /** What it is, unless OSM has it right: a mall's roof is a slab with machines on it. */
+            class: z.enum(['building', 'building_market']).optional(),
+            color: z.enum(ROOF_COLORS),
+            halls: z
+              .array(
+                z.strictObject({
+                  ring: SimpleRing,
+                  /** So many equal gables side by side, their ridges along the ring's first side. */
+                  spans: z.int().min(2).max(12).optional(),
+                }),
+              )
+              .min(1),
+          }),
+        )
+        .min(1),
+      status: z.enum(['draft', 'verified']),
+      sources: Sources,
+    })
+    .refine(({ buildings }) => new Set(buildings.map(({ id }) => id)).size === buildings.length, {
+      message: 'a building is traced twice',
+      path: ['buildings'],
+    });
+
   return {
+    TracedRoofs,
     Dish,
     LandmarkFact,
     Landmark,
@@ -1380,12 +1418,14 @@ export const {
   LandmarkPlan,
   Landcover,
   LaidGrounds,
+  TracedRoofs,
   Procession,
 } = contentSchemas();
 export type Dish = z.infer<typeof Dish>;
 export type Procession = z.infer<typeof Procession>;
 export type Landcover = z.infer<typeof Landcover>;
 export type LaidGrounds = z.infer<typeof LaidGrounds>;
+export type TracedRoofs = z.infer<typeof TracedRoofs>;
 export type LandmarkPlan = z.infer<typeof LandmarkPlan>;
 export type LandmarkArt = z.infer<typeof LandmarkArt>;
 export type LandmarkFact = z.infer<typeof LandmarkFact>;
