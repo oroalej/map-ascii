@@ -315,6 +315,7 @@ export function* spawnStallRows(life: TileLife): Generator<void, void, void> {
           if (market) stall.room = (STALL_ROWS.curb + more - MARKET_STREET.close) * perMeter;
           if (
             inTile(stall) &&
+            !(market && life.junctionIndex.near(line, ahead, MARKET_STREET.corner * perMeter)) &&
             life.roadTerrain.access.allows(life.groundBodies(stall), false) &&
             life.stalls.every(
               (s) => Math.hypot(s.x - stall.x, s.y - stall.y) > (market ? least : 0.8) * spacing,

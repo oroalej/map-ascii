@@ -15,6 +15,8 @@ export const MARKET_STREET = {
   /** Two stalls are no nearer than this, of the usual; and some stand so much farther back, m. */
   least: 0.62,
   back: 0.8,
+  /** So far from a junction there is none, m: whoever turns there swings out over the curb. */
+  corner: 2.5,
   /** Where a wall is in the way it is nearer to the curb, m from its middle, if it fits there. */
   close: 0.55,
   /** How many of them have a big umbrella, and how many a sheet; the others only their awning. */
