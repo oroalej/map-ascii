@@ -46,6 +46,8 @@ export type WorkerRequest =
   | { type: 'quarters'; url: string }
   /** Where `<city>.greens.pmtiles` is, before that as well. */
   | { type: 'greens'; url: string }
+  /** Where `<city>.roofs.json` is, before any tile is asked for. */
+  | { type: 'roofs'; url: string }
   /** The city's past, before any tile of another year is asked for. */
   | { type: 'history'; history: CityHistory }
   | ({ type: 'tile' | 'residential'; key: string } & TileId);
@@ -424,6 +426,10 @@ export class TileSource {
   /** Has them show the woods, grass and fields that no map has. */
   setGreens(url: string) {
     this.post({ type: 'greens', url });
+  }
+  /** Has them give their roofs the colors that were measured. */
+  setRoofs(url: string) {
+    this.post({ type: 'roofs', url });
   }
 
   setHistory(history: CityHistory) {

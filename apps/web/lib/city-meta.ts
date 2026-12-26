@@ -26,23 +26,16 @@ export async function readCityMeta(
   return { status: 'ready', meta };
 }
 
-/**
- * With the credits of what is made apart from the published tiles and may be newer than they are
- * (`<slug>.greens.pmtiles`); one the meta has already is not said twice.
- */
-export const withCredits = (
+/** The credits of files that are shipped beside the tiles, whose own credits are in their meta. */
+export function withCredits(
   state: MetaState,
-  credits: readonly (string | undefined)[],
-): MetaState =>
-  state.status === 'ready'
-    ? {
-        ...state,
-        meta: {
-          ...state.meta,
-          attribution: normalizeCredits([
-            ...state.meta.attribution,
-            ...credits.filter((credit) => credit !== undefined),
-          ]),
-        },
-      }
-    : state;
+  ...credits: readonly (string | undefined)[]
+): MetaState {
+  const given = credits.filter((credit) => credit !== undefined);
+  if (state.status !== 'ready' || !given.length) return state;
+  const { meta } = state;
+  return {
+    status: 'ready',
+    meta: { ...meta, attribution: normalizeCredits([...meta.attribution, ...given]) },
+  };
+}

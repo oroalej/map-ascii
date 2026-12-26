@@ -35,13 +35,17 @@ it.each(['{', '{}', JSON.stringify({ ...meta, slug: 'other' })])(
     await expect(readCityMeta('fixture', readFile)).rejects.toThrow();
   },
 );
-it('adds the credits of what is newer than the published tiles, once', () => {
-  const state = {
-    status: 'ready',
-    meta: { ...meta, attribution: [OSM_ATTRIBUTION, 'Canopy'] },
-  } as MetaState;
-  expect(withCredits(state, ['Canopy', undefined, 'Greens'])).toMatchObject({
-    meta: { attribution: [OSM_ATTRIBUTION, 'Canopy', 'Greens'] },
-  });
-  expect(withCredits({ status: 'missing' }, ['Greens'])).toEqual({ status: 'missing' });
+it('adds the credit of a file beside the tiles, once', () => {
+  const ready = { status: 'ready', meta: { ...meta, attribution: ['© OpenStreetMap contributors (ODbL)'] } } as unknown as MetaState; // prettier-ignore
+  const credits = (state: MetaState) => state.status === 'ready' && state.meta.attribution;
+  const once = withCredits(ready, 'Roofs: X');
+  expect(credits(once)).toEqual(['© OpenStreetMap contributors (ODbL)', 'Roofs: X']);
+  expect(credits(withCredits(once, 'Roofs: X'))).toEqual(credits(once));
+  expect(credits(withCredits(once, undefined, 'Woods: Y', 'Roofs: X'))).toEqual([
+    '© OpenStreetMap contributors (ODbL)',
+    'Roofs: X',
+    'Woods: Y',
+  ]);
+  expect(withCredits(ready, undefined)).toBe(ready);
+  expect(withCredits({ status: 'missing' }, 'Roofs: X')).toEqual({ status: 'missing' });
 });

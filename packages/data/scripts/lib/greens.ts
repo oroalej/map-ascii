@@ -54,7 +54,7 @@ export function takenBy(extent: GreensExtent, features: Iterable<Feature>): Uint
   const mark = (rings: readonly Position[][], how: number, round: number) => {
     const at = rings.map((ring) =>
       ring.map((place) => {
-        const [x, y] = toUtm(place as LngLat, zone);
+        const [x, y] = toUtm(place, { zone, south: false });
         return [x / GREENS_CELL - left, top - y / GREENS_CELL] as const;
       }),
     );

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { roofFrame, type RoofPlan } from '@atlas/shared';
+import { readRoofColors, ROOF_COLORS, roofFrame, roofNumber, type RoofPlan } from '@atlas/shared';
 import {
   buildTileGeometry,
   cutBySome,
@@ -22,6 +22,7 @@ import {
   RoofMake,
   variantCode,
 } from '../classes';
+import { Paint } from './roof-paints';
 import { plannedSurface, packRoofSurface, roofSurface, RoofShape, type RoofSurface } from './roofs';
 
 const tile = { z: 16, x: 55193, y: 30264 };
@@ -338,6 +339,31 @@ it('roofs both halves of a house alike whose quarters end at the border of two t
   // Those that lie in one of them go by their own quarter.
   const [west, east] = [ids.map((id) => paintOf(id, tile.x, 1000, 1100)), ids.map((id) => paintOf(id, tile.x + 1, 1000, 1100))]; // prettier-ignore
   expect(west).not.toEqual(east);
+});
+
+it('roofs what has been measured in its own color, and the rest as is usual on the block', () => {
+  const colors = readRoofColors({
+    bounds: [123, 13, 124, 14],
+    own: { white: roofNumber('osm:way/1').toString(36), cobalt: roofNumber('osm:way/2').toString(36) }, // prettier-ignore
+    mixes: [ROOF_COLORS.map((color) => Number(color === 'red'))],
+    rows: ['.'],
+  })!;
+  const paints = (feature: TileFeatureLike, known = true) => {
+    const layer = { extent: 4096, length: 1, feature: () => feature };
+    const { fills } = buildTileGeometry({ buildings: layer }, createIdRegistry(), tile, 16, false, false, false, false, false, false, 0, false, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, known ? colors : undefined); // prettier-ignore
+    return [...new Set(Array.from(fills.ids, (id) => (id >>> ID_BITS) & PAINT_MASK))];
+  };
+  const of = (id: string, extra: TileFeatureLike['properties'] = {}): TileFeatureLike => ({
+    ...building(undefined, { id, ...extra }),
+    loadGeometry: () => [[[2000, 2000], [2300, 2000], [2300, 2200], [2000, 2200], [2000, 2000]].map(([x, y]) => ({ x: x!, y: y! }))], // prettier-ignore
+  });
+  expect(paints(of('osm:way/1'))).toEqual([Paint.white]);
+  expect(paints(of('osm:way/2'))).toEqual([Paint.cobalt]);
+  for (let i = 3; i < 20; i++) expect(paints(of(`osm:way/${i}`))).toEqual([Paint.red]);
+  // A landmark keeps its shape and class, but has the color it really has.
+  const landmark = { landmark: true, class: 'building_market', height: 15 };
+  expect(paints(of('osm:way/2', landmark))).toEqual([Paint.cobalt]);
+  expect(paints(of('osm:way/2', landmark), false)).toEqual([0]);
 });
 
 it('gives a gas station a paved ground, and a roof that says it is one', () => {

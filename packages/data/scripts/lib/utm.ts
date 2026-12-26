@@ -1,20 +1,12 @@
-/**
- * Universal Transverse Mercator on the northern half of the world (WGS 84), which Sentinel-2's
- * pictures are laid out on: Krüger's series, good to well under a millimeter in a zone.
- */
-import type { LngLat } from '@atlas/shared';
-
-const EQUATOR_M = 6_378_137;
-const FLATTENING = 1 / 298.257223563;
-const SCALE = 0.9996;
-const FALSE_EAST = 500_000;
-
-const N = FLATTENING / (2 - FLATTENING);
-const RADIUS = (EQUATOR_M / (1 + N)) * (1 + N ** 2 / 4 + N ** 4 / 64);
+/** Universal Transverse Mercator, the grid that Sentinel-2's pictures are on: Krüger's series on WGS 84, good to a millimeter. */
+const A = 6_378_137;
+const F = 1 / 298.257_223_563;
+const N = F / (2 - F);
+const RECTIFYING = (A / (1 + N)) * (1 + N ** 2 / 4 + N ** 4 / 64);
 const ALPHA = [
-  N / 2 - (2 / 3) * N ** 2 + (5 / 16) * N ** 3,
-  (13 / 48) * N ** 2 - (3 / 5) * N ** 3,
-  (61 / 240) * N ** 3,
+  N / 2 - (2 * N ** 2) / 3 + (5 * N ** 3) / 16,
+  (13 * N ** 2) / 48 - (3 * N ** 3) / 5,
+  (61 * N ** 3) / 240,
 ];
 const BETA = [
   N / 2 - (2 / 3) * N ** 2 + (37 / 96) * N ** 3,
@@ -26,29 +18,39 @@ const DELTA = [
   (7 / 3) * N ** 2 - (8 / 5) * N ** 3,
   (56 / 15) * N ** 3,
 ];
-const ROOT = (2 * Math.sqrt(N)) / (1 + N);
-const radians = Math.PI / 180;
-const middleOf = (zone: number) => (zone * 6 - 183) * radians;
+const SCALE = 0.9996;
+const FALSE_EAST = 500_000;
+const FALSE_NORTH = 10_000_000;
 
-/** Meters east and north in a zone. */
-export function toUtm([lng, lat]: LngLat, zone: number): LngLat {
-  const sine = Math.sin(lat * radians);
-  const t = Math.sinh(Math.atanh(sine) - ROOT * Math.atanh(ROOT * sine));
-  const off = lng * radians - middleOf(zone);
-  const xi = Math.atan2(t, Math.cos(off));
-  const eta = Math.atanh(Math.sin(off) / Math.hypot(1, t));
-  let [x, y] = [eta, xi];
-  ALPHA.forEach((a, i) => {
-    const k = 2 * (i + 1);
-    x += a * Math.cos(k * xi) * Math.sinh(k * eta);
-    y += a * Math.sin(k * xi) * Math.cosh(k * eta);
+export type UtmZone = { zone: number; south: boolean };
+
+/** East and north on the grid of a zone, m. */
+export function toUtm([lng, lat]: readonly number[], { zone, south }: UtmZone): [number, number] {
+  const phi = (lat! * Math.PI) / 180;
+  const lambda = ((lng! - (zone * 6 - 183)) * Math.PI) / 180;
+  const k = (2 * Math.sqrt(N)) / (1 + N);
+  const t = Math.sinh(Math.atanh(Math.sin(phi)) - k * Math.atanh(k * Math.sin(phi)));
+  const xi = Math.atan2(t, Math.cos(lambda));
+  const eta = Math.atanh(Math.sin(lambda) / Math.sqrt(1 + t * t));
+  let [east, north] = [eta, xi];
+  ALPHA.forEach((alpha, i) => {
+    const j = 2 * (i + 1);
+    east += alpha * Math.cos(j * xi) * Math.sinh(j * eta);
+    north += alpha * Math.sin(j * xi) * Math.cosh(j * eta);
   });
-  return [FALSE_EAST + SCALE * RADIUS * x, SCALE * RADIUS * y];
+  return [
+    FALSE_EAST + SCALE * RECTIFYING * east,
+    (south ? FALSE_NORTH : 0) + SCALE * RECTIFYING * north,
+  ];
 }
 
-export function fromUtm([east, north]: LngLat, zone: number): LngLat {
-  const y = north / (SCALE * RADIUS);
-  const x = (east - FALSE_EAST) / (SCALE * RADIUS);
+/** The longitude and latitude of what `toUtm` gives. */
+export function fromUtm(
+  [east, north]: readonly number[],
+  { zone, south }: UtmZone,
+): [number, number] {
+  const y = (north! - (south ? FALSE_NORTH : 0)) / (SCALE * RECTIFYING);
+  const x = (east! - FALSE_EAST) / (SCALE * RECTIFYING);
   let [xi, eta] = [y, x];
   BETA.forEach((b, i) => {
     const k = 2 * (i + 1);
@@ -58,6 +60,6 @@ export function fromUtm([east, north]: LngLat, zone: number): LngLat {
   const conformal = Math.asin(Math.sin(xi) / Math.cosh(eta));
   let lat = conformal;
   DELTA.forEach((d, i) => (lat += d * Math.sin(2 * (i + 1) * conformal)));
-  const lng = middleOf(zone) + Math.atan2(Math.sinh(eta), Math.cos(xi));
-  return [lng / radians, lat / radians];
+  const lambda = Math.atan2(Math.sinh(eta), Math.cos(xi));
+  return [zone * 6 - 183 + (lambda * 180) / Math.PI, (lat * 180) / Math.PI];
 }

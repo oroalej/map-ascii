@@ -128,6 +128,8 @@ export type AtlasOptions = {
   quartersUrl?: string | undefined;
   /** Where `<city>.greens.pmtiles` is, in a city that has what grows where no map says (raster/greens.ts). */
   greensUrl?: string | undefined;
+  /** Where `<city>.roofs.json` is, in a city whose roofs' colors have been measured (raster/roof-paints.ts). */
+  roofsUrl?: string | undefined;
   /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeWays` writes them). */
   unpaved?: string | undefined;
   /** Which streets are concrete (`streets.concrete`), written the same way. */

@@ -390,7 +390,7 @@ ${layWallGlsl}
   float lit = dot(n, u_sun), light = paint.a * (lit > 0.0 ? 0.8 + 0.2 * lit : 0.7 + 0.1 * lit);
   // What it is built of: most walls are plastered; houses are of boards, bare blocks or woven bamboo too.
   uint built = own >> 9u & 7u;
-  vec3 plaster = mix(PLASTER[own & 7u] * air, paint.rgb, church ? 0.6 : 0.15), ink;
+  vec3 plaster = church ? mix(PLASTER[own & 7u], fullOf(u_look[cls].rgb), 0.6) * air : mix(PLASTER[own & 7u] * air, paint.rgb, 0.15), ink;
   if (house && built == 5u && level != 0 || house && built == 6u) plaster = vec3(0.85, 0.55, 0.3) * air;
   if (house && built == 7u) plaster = vec3(0.7, 0.72, 0.75) * air;
   if (fill == ${FACADE_MATERIALS.indexOf('wood') + 1}) plaster = vec3(0.85, 0.55, 0.3) * air;

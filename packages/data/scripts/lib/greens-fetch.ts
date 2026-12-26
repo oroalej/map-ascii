@@ -53,13 +53,13 @@ export const GREENEST = 250;
 
 /** Where the middle of a cell is. */
 export const cellAt = ({ zone, left, top }: GreensExtent, col: number, row: number): LngLat =>
-  fromUtm([(left + col) * GREENS_CELL, (top - row) * GREENS_CELL], zone);
+  fromUtm([(left + col) * GREENS_CELL, (top - row) * GREENS_CELL], { zone, south: false });
 
 const zoneOf = (scenes: readonly string[]) => {
   const zones = new Set(scenes.map((scene) => SCENE.exec(scene)?.slice(1, 4).join('/')));
   const [square] = zones;
   if (zones.size !== 1 || !square) throw new Error('Greens: the pictures must be of one square');
-  // Bands from N on are north of the equator, which is all that utm.ts knows.
+  // Bands from N on are north of the equator, where the grid counts from the equator up.
   if (square.split('/')[1]! < 'N')
     throw new Error('Greens: only for the northern half of the world');
   return Number(square.split('/')[0]);
@@ -71,7 +71,7 @@ function extentOver([west, south, east, north]: BBox, zone: number): GreensExten
     [west, north],
     [east, south],
     [east, north],
-  ].map((at) => toUtm(at as LngLat, zone));
+  ].map((at) => toUtm(at, { zone, south: false }));
   const xs = corners.map(([x]) => x / GREENS_CELL),
     ys = corners.map(([, y]) => y / GREENS_CELL);
   const left = Math.floor(Math.min(...xs)),

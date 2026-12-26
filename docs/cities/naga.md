@@ -779,7 +779,13 @@ Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
 
 ## Neighborhoods
 
-`naga.quarters.json` sorts the city into 40 m cells: 2,670 of them subdivisions, 209 downtown, 654 by the rivers and 18,690 older barangays (SPEC §4 "Neighborhoods"). It is worked out from how the buildings on the map stand. The pack names nine subdivisions by their place nodes in OpenStreetMap, whose houses have been rebuilt too much to be found by their rows; how far each goes is an estimate. Everything that follows from it is illustrative, not surveyed: paints, patched roofs, roof shapes, lawns, swept yards and slabs. The nine gas stations, the warehouse, the industrial halls and the school grounds are mapped in OpenStreetMap, but what their roofs look like is not.
+`naga.quarters.json` sorts the city into 40 m cells: 2,670 of them subdivisions, 209 downtown, 654 by the rivers and 18,690 older barangays (SPEC §4 "Neighborhoods"). It is worked out from how the buildings on the map stand. The pack names nine subdivisions by their place nodes in OpenStreetMap, whose houses have been rebuilt too much to be found by their rows; how far each goes is an estimate. Everything that follows from it is illustrative, not surveyed: patched roofs, roof shapes, lawns, swept yards and slabs. The nine gas stations, the warehouse, the industrial halls and the school grounds are mapped in OpenStreetMap, but what their roofs look like is not.
+
+**Roof colors** (`naga.roofs.json`, 2026-12-26) are measured, from seven clear passes of the Sentinel-2 satellites between March 4 and April 28, 2026 (`roof_colors` in `city.json`; contains modified Copernicus Sentinel data 2026). A pixel is 10 m wide.
+
+- *Real, roof by roof:* the 1,609 roofs of 300 m² and more that no tree hides. 321 are white, 253 red, 213 pale, 195 gray, 170 tan, 158 green, 145 rust, 120 blue and 34 deep blue (`cobalt`). SM City is white, the Jesse M. Robredo Coliseum and Immaculate Conception deep blue, the cathedral and the Universidad de Santa Isabel red, City Hall rust, the Basilica green, as its record in the pack says too.
+- *Real only as a mix:* all other roofs, some 54,000. How many of a block of 120 m are of which color is measured; which house has which is by dice.
+- *Limits.* Each roof has one color, the average of all of it, so a roof in two colors shows neither. Bare concrete, old iron sheets and pale paint look nearly alike from space: "gray", "pale" and "tan" say how light and how warm a roof is, not what it is made of. Roofs painted or built since April 2026 are not known.
 
 How such roofs and yards look from above was compared with 30 cm satellite pictures of Cebu City and Mandaue of March 4, 2025, from Vantor's (Maxar's) [open data for Typhoon Kalmaegi](https://maxar-opendata.s3.amazonaws.com/events/Typhoon-Kalmaegi-Nov-2025/collection.json): raised vents along the ridges of halls, clear sheets in runs, patched roofs by the creeks, and stained concrete between buildings. Nothing was traced from them, and none of them shows Naga.
 
@@ -794,9 +800,12 @@ For owner review in `pnpm dev`:
 
 | What | Where |
 | --- | --- |
-| A subdivision with teal hipped roofs and lawns (Naga City Subdivision) | `/naga?lat=13.6196&lng=123.1964&z=19` |
+| A subdivision with hipped roofs and lawns (Naga City Subdivision) | `/naga?lat=13.6196&lng=123.1964&z=19` |
 | Rust and patches by the river | `/naga?lat=13.6185&lng=123.1812&z=19.4` |
-| Gray roofs and concrete downtown | `/naga?lat=13.6235&lng=123.1862&z=18.8` |
+| SM City white and the Coliseum blue | `/naga?lat=13.6203&lng=123.1896&z=17.6` |
+| The Coliseum with Tilt | `/naga?lat=13.6200&lng=123.1886&z=19.3&tilt=30` |
+| City Hall and the houses round it | `/naga?lat=13.6263&lng=123.2000&z=18.6` |
+| Large roofs and concrete downtown | `/naga?lat=13.6235&lng=123.1862&z=18.8` |
 | Swept yards in an older barangay | `/naga?lat=13.6300&lng=123.1880&z=20.6` |
 | Gas station, by day and at night | `/naga?lat=13.62115&lng=123.2105&z=19.6` |
 | Warehouse and halls | `/naga?lat=13.62194&lng=123.21645&z=19.6` |

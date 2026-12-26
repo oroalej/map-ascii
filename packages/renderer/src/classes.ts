@@ -57,12 +57,14 @@ export const roofClasses: readonly (AtlasClass | PartClass)[] = [
 export const PAINTED_CLASSES: ReadonlySet<string> = new Set(['building', 'building_daytime']);
 /** Roof paints a theme has (theme.ts `roofPaints`). */
 export const ROOF_PAINT_COUNT = 12;
+/** Of those, from the first, as many as a roof may get by dice alone: white and cobalt are too loud for a guess. */
+export const GUESSED_PAINTS = 10;
 /**
  * The paints of roofs before the present-day map: dry palm thatch, clay tile or rusting iron, and
  * the bare stone of a building in ruins.
  */
 export const OLD_ROOF_PAINTS = {
-  thatch: [2, 3, 4, 12],
+  thatch: [2, 3, 4, 3],
   old: [1, 1, 10, 6],
   broken: [5],
 } as const;
