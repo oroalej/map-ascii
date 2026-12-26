@@ -3,7 +3,7 @@
  * first (`drawStreets`), and once the roofs are drawn, the small things (`drawFurniture`).
  */
 import type { CameraState } from '@atlas/shared';
-import { calmOf, isFar, ramp } from '../characters';
+import { isFar, ramp } from '../characters';
 import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes';
 import {
   createTexture,
@@ -52,6 +52,7 @@ import type { TileId } from '../tiles';
 import { drawBridges } from './bridges';
 import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { calmShown } from './calm';
 import { quarterPlace, quarterUniforms } from './quarters';
 import { castShelter, shelterUniforms } from './shelter';
 import { castShore, shoreUniforms } from './shore';
@@ -476,7 +477,7 @@ export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
   const { view, grid, layers, placement, slots, lighting, weather } = frame;
   const program = isFar(view.camera) ? linkLines(gl, programs) : undefined;
   if (!program) return;
-  const u_calm = calmOf(view.camera);
+  const u_calm = calmShown(gl, programs, view.camera);
   gl.useProgram(program.program);
   setChangedUniforms(
     program,
@@ -488,6 +489,8 @@ export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
       u_meterOrigin: lighting.u_meterOrigin,
       u_meterStep: lighting.u_meterStep,
       u_calm,
+      u_glyphs: targets.glyphTex,
+      ...quarterPlace(gl, program, frame),
     },
     programs.fullUniforms,
   );
@@ -496,9 +499,7 @@ export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
   for (const [u_clears, u_ranks] of [
     // On bright ground, and between blocks, the main streets lie in a dark strip.
     ...(clears > 0 ? [[clears, main] as const] : []),
-    ...(u_calm < 1 || (weather.flood?.level ?? 0) > 0
-      ? [[0, [RoadRank.service, RoadRank.minor]] as const]
-      : []),
+    [0, [RoadRank.service, RoadRank.minor]],
     [0, main],
   ] as const)
     for (const { tile, mesh } of layers.tiles) {

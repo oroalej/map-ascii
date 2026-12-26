@@ -619,10 +619,10 @@ it('leaves the streets and what stands there to their single marks from afar', (
   expect(optionalProgram).not.toHaveBeenCalled();
 });
 
-it('draws the streets as lines from afar, the larger over the smaller, and only those where the houses are blocks', () => {
-  const ranks = (zoom: number, over: Partial<DrawingFrame> = {}) => {
+it('draws the streets as lines from afar, the larger over the smaller, in a strip where the houses are blocks', () => {
+  const ranks = (zoom: number) => {
     vi.mocked(setChangedUniforms).mockClear();
-    drawFarStreets(gl, programs(), targets, frame(zoom, over));
+    drawFarStreets(gl, programs(), targets, frame(zoom));
     return vi
       .mocked(setChangedUniforms)
       .mock.calls.flatMap(([, values]) => ('u_ranks' in values ? [values.u_ranks] : []));
@@ -632,12 +632,8 @@ it('draws the streets as lines from afar, the larger over the smaller, and only 
   const small = [RoadRank.service, RoadRank.minor];
   expect(ranks(17)).toEqual([small, large]);
   expect(drawn()).toEqual([4, 4]);
-  // Once houses run together the main ones clear a strip beside them first, and soon are alone.
-  expect(ranks(16.6)).toEqual([large, small, large]);
-  expect(ranks(15)).toEqual([large, large]);
-  // But a small street under water still shows.
-  const weather = { rain: 0, wind: null, flood: { level: 0.5, lowlands: [] } };
-  expect(ranks(15, { weather })).toEqual([large, small, large]);
+  // Where houses run together the main ones clear a strip beside them first.
+  for (const zoom of [16.6, 15]) expect(ranks(zoom), `${zoom}`).toEqual([large, small, large]);
   // The ground leaves them out only once they are drawn.
   const { camera } = frame(16).view;
   expect(streetsLined(gl, programs(), camera)).toBe(true);

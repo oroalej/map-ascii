@@ -6,7 +6,8 @@ import { optionalProgram } from '../optional-programs';
 
 import { BLOCK, BLOCK_TONES, blocksFragment } from '../shaders/drawings/blocks';
 import { FAR_INK } from '../shaders/drawings/streets';
-import { drawBlocks, linkBlocks } from './blocks';
+import { drawBlocks } from './blocks';
+import { calmShown, linkBlocks } from './calm';
 import type { DrawingFrame } from './frame';
 
 vi.mock('../gpu', async (original) => ({
@@ -67,6 +68,13 @@ it('asks for its program, and draws, only where there are blocks', () => {
   expect(optionalProgram).not.toHaveBeenCalled();
   expect(draw(15).u_calm).toBe(1);
   expect(gl.drawArrays).toHaveBeenCalledOnce();
+});
+
+it('has nothing give way to blocks that cannot be drawn', () => {
+  const shown = () => calmShown(gl as unknown as GL, {} as Programs, cameraAt(15));
+  expect(shown()).toBe(1);
+  vi.mocked(optionalProgram).mockReturnValueOnce(undefined);
+  expect(shown()).toBe(0);
 });
 
 it('is brightest in the sun, dimmer under a gray sky and darkest at night', () => {

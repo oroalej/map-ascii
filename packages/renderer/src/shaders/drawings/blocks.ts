@@ -25,6 +25,11 @@ export const BLOCK = {
   /** How bright the thinnest and the fullest is, and what lies between its houses. */
   light: [0.28, 0.6],
   between: 0.8,
+  /** That of a house by itself, and how many others around it there are few to many. */
+  lone: 0.75,
+  few: [0.08, 0.35],
+  /** How much brighter one is that the visitor points at. */
+  pointed: 1.6,
   /** How much brighter a roof is that keeps its color. */
   stands: 1.3,
 } as const;
@@ -74,8 +79,9 @@ void main() {
   int c = classAt(mid);
   bool house = roofed(c), gap = c == 0 || ${among(GAPS)};
   if (!house && !gap) discard;
-  // Whoever was picked keeps the color of that.
-  if ((int(texelFetch(u_glyphs, sub / SUBS, 0).b * 255.0 + 0.5) & 3) > ${CellState.hover}) discard;
+  // Whatever was picked, or is in focus, keeps the color of that.
+  int state = int(texelFetch(u_glyphs, sub / SUBS, 0).b * 255.0 + 0.5) & 3;
+  if (state > ${CellState.hover} || (house && u_focus && seen.a > 0.4)) discard;
   float own = 0.0, near = 0.0;
   for (int i = 0; i < 6; i++) {
     vec4 is = texelFetch(u_subClass, subOf(mid + (vec2(i & 1, i >> 1) + 0.5 - vec2(1.0, 1.5)) * u_box / vec2(2.0, 3.0)), 0);
@@ -92,7 +98,7 @@ void main() {
   vec4 pick = texelFetch(u_picks, ivec2(gl_FragCoord.xy), 0);
   int glyph = int(pick.a * 255.0 + 0.5) & 127;
   bool roof = glyph == '#';
-  if (!roof && float(cellHash(site() + ivec2(77, 5)) & 255u) / 255.0 >= u_calm) discard;
+  if (!roof && float(cellHash(site() + ivec2(77, 5)) & 255u) / 256.0 >= u_calm) discard;
   if (!roof && built < ${float(BLOCK.built[0])}) {
     // Grains of bare earth beside the last houses say nothing from here.
     if (near == 0.0 || (glyph != '.' && glyph != ',' && glyph != ${letter('`')})) discard;
@@ -106,13 +112,21 @@ void main() {
     stands = true;
     for (int i = 0; i < 4; i++) if (idAt(subOf(mid + vec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5) * ${float(BLOCK.around[0])} * u_perMeter)) != whose) stands = false;
   }
+  // What was drawn before is as dim already as a focus on something else leaves it, so put() is not for it.
+  o_pick.a = float('#' + 128) / 255.0;
   if (stands) {
-    put('#', min(pick.rgb * mix(1.0, ${float(BLOCK.stands)}, u_calm), 1.0), seen);
+    o_pick.rgb = min(pick.rgb * mix(1.0, ${float(BLOCK.stands)}, u_calm), 1.0);
     return;
   }
+  // Nobody knows the quarters of a past year.
   int quarter = quarterAt(mid, u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep);
-  vec3 tone = ${(['center', 'estate', 'waterside', 'town'] as const).map((q) => `quarter == ${is(q)} ? ${asVec3(BLOCK_TONES[q])} : `).join('')}${asVec3(BLOCK_TONES.country)};
-  tone *= u_air * mix(${BLOCK.light.map(float).join(', ')}, smoothstep(${BLOCK.built.map(float).join(', ')}, built));
-  put('#', roof ? mix(pick.rgb, tone, u_calm) : ${float(BLOCK.between)} * tone, seen);
+  vec3 tone = ${(['center', 'estate', 'waterside', 'town'] as const).map((q) => `quarter == ${is(q)}${q === 'town' ? ' || quarter < 0' : ''} ? ${asVec3(BLOCK_TONES[q])} : `).join('')}${asVec3(BLOCK_TONES.country)};
+  float light = mix(${BLOCK.light.map(float).join(', ')}, smoothstep(${BLOCK.built.map(float).join(', ')}, built));
+  // With few others around, a house is what there is to see.
+  if (roof) light = max(light, mix(${float(BLOCK.lone)}, ${float(BLOCK.light[0])}, smoothstep(${BLOCK.few.map(float).join(', ')}, near)));
+  tone *= u_air * light;
+  if (u_focus) tone *= 0.35;
+  if (state == ${CellState.hover}) tone *= ${float(BLOCK.pointed)};
+  o_pick.rgb = roof ? mix(pick.rgb, tone, u_calm) : ${float(BLOCK.between)} * tone;
 }
 `);

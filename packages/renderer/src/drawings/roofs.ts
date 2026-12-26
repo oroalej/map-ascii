@@ -4,7 +4,7 @@ import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes'
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { ALL_UP } from '../ascii';
-import { ASCII, characterMeters, isFar, ramp } from '../characters';
+import { characterMeters, isFar, ramp } from '../characters';
 import { WINDOW_GROUP_OF, windowShareUniform } from '../life/config';
 import { showerUniforms } from '../life/cloudburst';
 import { glareNow } from '../life/roof-wet';
@@ -22,6 +22,7 @@ import {
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { lightWay } from '../sunlight';
 import { quarterPlace } from './quarters';
+import { calmShown } from './calm';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { knownFacades } from './facades';
 import { nightAt } from './night';
@@ -30,8 +31,8 @@ import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './fu
 import { tiltUniforms } from './tilt';
 import { drawEachWall } from './walls';
 
-/** The most m a character covers and still has a roof's own color: from there all is blocks (blocks.ts). */
-const FARTHEST = ASCII.calm[1];
+/** The most m a character covers and still has a roof's own color: from there a character is several. */
+const FARTHEST = 9;
 /** From where the lit windows go out, the early sleepers first, to where none is left: m a character. */
 const LAMPS = [3.3, 5.5] as const;
 
@@ -286,7 +287,8 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   // From afar a house is a block of its roof's color, and from farther still a block is (ascii.ts).
   const far = isFar(view.camera);
   const across = box[0] * metersPerPx;
-  if (across > FARTHEST) return;
+  // Where all is blocks they keep what they need of the roofs (blocks.ts).
+  if (across > FARTHEST || calmShown(gl, programs, view.camera) >= 1) return;
   const { shown } = frame;
   const roof = roofsOf(gl, programs, !!shown);
   if (!roof) return;
