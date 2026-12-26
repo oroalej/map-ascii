@@ -135,6 +135,7 @@
           "days": 3,
           "hours": [450, 1050]
         },
+        "practice": { "joggers": [300, 420], "games": [930, 1080] },
         "since": 1997,
         "sources": [
           {
@@ -156,6 +157,55 @@
             "title": "City Government of Naga: Palarong Bicol reels off in Naga February 7-13 (2016)",
             "url": "https://www.naga.gov.ph/news/sports/palarong-bicol-reels-off-in-naga-february-7-13/",
             "note": "Teams from all over the region paraded and competed here. The days in October and November stand for the meets of the city's own schools; their dates, the races and all people are simulated."
+          }
+        ]
+      },
+      {
+        "id": "naga-central-school-oval",
+        "title": { "en": "Naga Central School track oval" },
+        "track": {
+          "center": [123.1909598, 13.6316408],
+          "bearing": 129,
+          "length_m": 164,
+          "width_m": 88,
+          "lanes": 5,
+          "lane_m": 1.2,
+          "surface": "dirt"
+        },
+        "field": { "center": [123.1909598, 13.6316408], "length_m": 75, "width_m": 46 },
+        "practice": { "joggers": [300, 420], "classes": [450, 690], "games": [930, 1080] },
+        "sources": [
+          {
+            "title": "OpenStreetMap way 23521660, from Naga City GIS data",
+            "url": "https://www.openstreetmap.org/way/23521660",
+            "note": "An unpaved athletics track, 6 m wide and some 410 m round, between Naga Central School I and II. The oval is fitted to its line. Nobody says when it was laid out."
+          },
+          {
+            "title": "Copernicus Sentinel-2, April 18, 2026",
+            "url": "https://browser.dataspace.copernicus.eu/",
+            "note": "Contains modified Copernicus Sentinel data 2026. Grass within, and brown, bare ground toward the ends. Where exactly it is worn, the lanes, the football field, and everybody who jogs, has a class or plays there, with their hours, are illustrative."
+          }
+        ]
+      },
+      {
+        "id": "naga-hope-oval",
+        "title": { "en": "Naga Hope Christian School track oval" },
+        "track": {
+          "center": [123.198213, 13.6194932],
+          "bearing": 108,
+          "length_m": 88,
+          "width_m": 43,
+          "lanes": 4,
+          "lane_m": 1.43,
+          "surface": "concrete"
+        },
+        "field": { "center": [123.198213, 13.6194932], "length_m": 42, "width_m": 22 },
+        "practice": { "joggers": [300, 420], "classes": [480, 660], "games": [960, 1080] },
+        "sources": [
+          {
+            "title": "OpenStreetMap relation 8412006, and the school's drawing in this pack (details/naga-hope-christian-school.json)",
+            "url": "https://www.openstreetmap.org/relation/8412006",
+            "note": "The oval lies where the pack's drawing has it, fitted by hand to an overhead picture from the owner; OpenStreetMap has it some 10 m farther south. That it is paved is from the same drawing. Its lanes, the field within it, and everybody who trains there are illustrative."
           }
         ]
       }

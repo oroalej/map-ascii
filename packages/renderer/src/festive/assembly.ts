@@ -8,13 +8,14 @@ import type { SchoolYard } from '@atlas/shared';
 import { sample } from '../life/random';
 import type { VisibleAgent } from '../life/simulate';
 import { isGone, isMark } from '../scenes/people';
-import { shouldered, type Uniform } from '../scenes/ranks';
+import type { Uniform } from '../scenes/ranks';
 import { clamp, mix, On, type Ink, type Stage } from '../scenes/stage';
 import { lngLatOf, metersOf, poleAt, wayOf, type Meters } from '../yards';
 import { courseAt, OPENS, phaseAt, type Course, type Phase } from './assembly/hours';
 import { bareRod, raiseFlag } from './assembly/flag';
 import { atPole, rowsOf, whereIs, type Rows } from './assembly/rows';
 import type { FestiveBubble } from './bubbles';
+import { PUPIL_HAIR, pupil, type Arms } from './pupils';
 import { brolly } from './shelter';
 import type { FestiveFrame, FestiveSound, Festivity } from './types';
 import { RAINCOATS, raincoatsOf, umbrellasOf, type WeatherSeen } from './weather';
@@ -36,7 +37,6 @@ const SPEAKS = 7;
 
 const SHIRT: Ink = 0xf6f8fc;
 const SKIRTS: readonly Ink[] = [0x5f86d0, 0x5f86d0, 0xb0584f];
-const HAIR: readonly Ink[] = [0x8a6a5c, 0x745448, 0x9a7458];
 const RIBBONS: readonly Ink[] = [0xff7a6a, 0xffd24a, 0x7fc8ff];
 const BLOUSES: readonly Ink[] = [0xe88fb4, 0xf0c25a, 0x8fd0a0, 0x9fb8f0, 0xd8a0e0];
 
@@ -97,40 +97,17 @@ export function assembly(): Festivity {
     const coats = raincoatsOf(weather);
     const brollies: number[] = [];
 
-    /** One of them with their middle there: from above, or standing. */
-    const draw = (
-      [x, y]: Meters,
-      [coat, legs, hair]: Uniform,
-      angle: number,
-      arms: Parameters<typeof shouldered>[4],
-      slim = true,
-    ) => {
-      if (!stand) {
-        shouldered(stage, [coat, legs, hair], cx + x, cy + y, arms, On.land);
-        // They are lost on sunlit ground: a file has it dark to both sides.
-        const [col, row] = [Math.floor((cx + x) / stage.wide), Math.floor((cy + y) / stage.tall)];
-        const beside = isMark(stage) ? 1 : 2;
-        stage.whole(cx + x, cy + y, () => {
-          for (const next of [col - beside, col + beside])
-            if (stage.isFree(next, row)) stage.clear(next, row, On.land);
-        });
-        return;
-      }
-      const { relief, figure, SKIN } = stand;
-      relief.at(cx + x, cy + y);
-      const seen = relief.faces(Math.cos(angle), Math.sin(angle)) > 0.2;
-      const lifted = typeof arms === 'string' && arms !== '##' && arms !== '#)';
-      const step = typeof arms === 'number' ? 1 + (arms >> 1) : 0;
-      figure(relief, { coat, legs, hair, face: seen ? SKIN : undefined, arms: lifted ? (arms === '\\/' ? 'up' : arms === '\\#' ? 'left' : 'right') : 'down', slim, step, on: On.land }, 0, slim ? 1.35 : 1.65); // prettier-ignore
-    };
+    /** One of them with their middle there. */
+    const draw = ([x, y]: Meters, wears: Uniform, angle: number, arms: Arms, slim = true) =>
+      pupil(stage, wears, cx + x, cy + y, angle, arms, { slim });
 
-    for (const pupil of rows.pupils) {
-      const { own, row } = pupil;
+    for (const one of rows.pupils) {
+      const { own, row } = one;
       const teacher = row < 0;
       // Some stay in, or come later, when it rains.
       if (!teacher && weather.cover && sample(own, 6, 691) < 0.3 * weather.cover) continue;
       if (weather.gale && sample(own, 7, 691) < 1.6 * weather.gale) continue;
-      const there = whereIs(yard, rows, pupil, course, at);
+      const there = whereIs(yard, rows, one, course, at);
       if (!there) continue;
       const { x, y, walks, angle } = there;
       if (!stage.sees(cx + x, cy + y, 3)) continue;
@@ -139,9 +116,9 @@ export function assembly(): Festivity {
       const coat = weather.cover > 0 && sample(own, 8, 691) < coats;
       let shirt = teacher ? BLOUSES[own % BLOUSES.length]! : (yard.wears?.[0] ?? SHIRT);
       if (coat) shirt = RAINCOATS[own & 3]!;
-      const hair = !teacher && dice < 0.22 ? RIBBONS[own % 3]! : HAIR[own % 3]!;
-      const legs = teacher ? 0x6a6f86 : (yard.wears?.[1] ?? SKIRTS[(pupil.of * 7) % 3]!);
-      let arms: Parameters<typeof shouldered>[4] = '##';
+      const hair = !teacher && dice < 0.22 ? RIBBONS[own % 3]! : PUPIL_HAIR[own % 3]!;
+      const legs = teacher ? 0x6a6f86 : (yard.wears?.[1] ?? SKIRTS[(one.of * 7) % 3]!);
+      let arms: Arms = '##';
       if (walks) arms = (beat + own) & 3;
       else if (wave && Math.hypot(x - wave.at[0], y - wave.at[1]) < ANSWERS.reach)
         arms = (stage.beat(4, dice) & 1) ? '\\/' : raised(yard); // prettier-ignore
@@ -159,9 +136,9 @@ export function assembly(): Festivity {
     if (phase !== 'over' && at > 0.2 * course.hushes && at < course.streams + 8 && !isOff(frame)) {
       const { leader, hands } = atPole(yard);
       const hauls = phase === 'raises' ? (stage.beat(2.4) & 1 ? '/#' : '#\\') : '##';
-      for (const [i, hand] of hands.entries()) draw(hand, [0xffe27a, yard.wears?.[1] ?? SKIRTS[0]!, HAIR[i]!], faces, hauls); // prettier-ignore
+      for (const [i, hand] of hands.entries()) draw(hand, [0xffe27a, yard.wears?.[1] ?? SKIRTS[0]!, PUPIL_HAIR[i]!], faces, hauls); // prettier-ignore
       const conducts = phase === 'raises' ? (stage.beat(1.6) & 1 ? '\\/' : '##') : phase === 'pledges' ? raised(yard) : '##'; // prettier-ignore
-      draw(leader, [0xff9a5a, 0x5a6076, HAIR[1]!], faces + Math.PI, conducts, false);
+      draw(leader, [0xff9a5a, 0x5a6076, PUPIL_HAIR[1]!], faces + Math.PI, conducts, false);
     }
     for (let i = 0; i < brollies.length; i += 3)
       brolly(stage, brollies[i]!, brollies[i + 1]!, brollies[i + 2]!, night, On.land);

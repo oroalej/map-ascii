@@ -1,4 +1,4 @@
-import type { RuntimeVenue } from '@atlas/shared';
+import type { MeetVenue } from '@atlas/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { VisibleAgent } from '../life/simulate';
 import { meet } from './meet';
@@ -6,7 +6,7 @@ import { READY } from './meet/races';
 import { drawn, frameOf, place, viewOf } from './stage.test-utils';
 import type { FestiveFrame, Festivity } from './types';
 
-const venue: RuntimeVenue = {
+const venue: MeetVenue = {
   id: 'oval',
   track: { center: [...place(160, 100)], bearing: 0, length_m: 173, width_m: 86.4, lanes: 8, lane_m: 1.22 }, // prettier-ignore
   stand: { center: [...place(63, 100)], length_m: 118, depth_m: 17, height_m: 6 },

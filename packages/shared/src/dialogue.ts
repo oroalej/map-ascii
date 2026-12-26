@@ -38,6 +38,11 @@ export const FestiveTopic = z.enum([
   'meet',
   'meet-start',
   'meet-finish',
+  // At an oval on other days: whoever jogs, a class, a game of football and a goal in it.
+  'track-jog',
+  'track-class',
+  'track-game',
+  'track-goal',
   // Whatever the event, in the rain and in a storm.
   'rain',
   'gale',
