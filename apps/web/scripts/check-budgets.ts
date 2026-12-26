@@ -4,13 +4,14 @@
  * loads later, and `nomodule` polyfills load only in old browsers, so neither is counted). The
  * asynchronous map renderer's normal worker startup graph has its own gzipped budget;
  * nested import factories (the inline-Life fallback) load only when invoked. Each `<slug>.pmtiles`
- * must stay under its cap, and each `<slug>.greens.pmtiles` under 800 KiB. Each `<slug>.processions.json` and `<slug>.runoff.json` has a 60 KiB gzip
+ * must stay under its cap, each `<slug>.greens.pmtiles` under 800 KiB and each
+ * `<slug>.beyond.pmtiles` under 3 MiB. Each `<slug>.processions.json` and `<slug>.runoff.json` has a 60 KiB gzip
  * cap, each `<slug>.relief.json`, `<slug>.hills.json` and `<slug>.lay.json` one of 8 KiB, each
  * `<slug>.silt.json` one of 16 KiB and each `<slug>.quarters.json` one of 10 KiB, `<slug>.roofs.json` one of 8 KiB.
  * City HTML has a raw-size cap. Startup JSON counts automatic tile sidecars fetched before
  * the first tile frame: currently the quarters and the roofs' colors (meta is inline; subdivisions, landmarks, processions,
  * emergency, relief, hills, runoff, silt and lay wait for readiness). Interaction-triggered requests are outside that
- * set, and so are the first view's pieces of the two archives.
+ * set, and so are the first view's pieces of the archives.
  */
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';

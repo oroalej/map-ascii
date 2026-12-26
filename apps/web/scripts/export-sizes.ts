@@ -23,6 +23,7 @@ const BUDGETS = {
   lay: 8 * KB,
   quarters: 10 * KB,
   greens: 800 * KB,
+  beyond: 3 * MB,
   roofs: 8 * KB,
 };
 
@@ -152,6 +153,13 @@ export function exportSizes(out: string, slugs: readonly string[], tiles = join(
         what: `${slug}.greens.pmtiles`,
         size: statSync(greens).size,
         budget: BUDGETS.greens,
+      });
+    const beyond = join(tiles, `${slug}.beyond.pmtiles`);
+    if (existsSync(beyond))
+      rows.push({
+        what: `${slug}.beyond.pmtiles`,
+        size: statSync(beyond).size,
+        budget: BUDGETS.beyond,
       });
     if (existsSync(roofs))
       rows.push({

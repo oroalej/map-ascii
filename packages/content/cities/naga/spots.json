@@ -183,6 +183,11 @@
       "id": "roofs",
       "shows": "Large roofs in their own colors: a white mall, the blue coliseum and a red school",
       "camera": { "lat": 13.6203, "lng": 123.1896, "zoom": 16.6 }
+    },
+    {
+      "id": "beyond",
+      "shows": "Past the city line: roads, houses and fields go on into the next town",
+      "camera": { "lat": 13.6605, "lng": 123.186, "zoom": 16.5 }
     }
   ]
 }

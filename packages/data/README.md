@@ -29,6 +29,7 @@ pnpm data:build -- --city naga --from 03     # rerun from a step (earlier output
 | `13-greens` | For a pack with `greens`, bake `<city>.greens.pmtiles`: woods, grass and fields where the map has nothing, from Sentinel-2 pictures. Needs step 04's features in `build/`, `<city>.meta.json` and tippecanoe; behind a proxy, set `NODE_USE_ENV_PROXY=1` |
 | `14-lay` | For a pack with `climate.crops.lay`, bake `<city>.lay.json`: the roads and creeks that the fields' plots lie along. Needs step 04's features in `build/` and `<city>.meta.json` |
 | `15-roofs` | For a pack with `roof_colors`, bake `<city>.roofs.json`: the measured color of each large roof, and the usual mix of each block. Needs step 01's `raw/<city>/roof-picture/`, step 04's features in `build/` and `<city>.meta.json`; `--offline --from 15` runs it alone |
+| `18-beyond` | For a pack with `include_boundary`, bake `<city>.beyond.pmtiles` and `<city>.beyond.json`: what the city's tiles leave out past its line. Needs step 04's features in `build/` and tippecanoe; `--offline --from 18` runs it alone |
 
 `raw/` and `build/` are gitignored. Never hand-edit generated tiles.
 
