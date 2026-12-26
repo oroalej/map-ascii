@@ -30999,6 +30999,117 @@
       "speakers": [0]
     },
     {
+      "id": "works-loaded",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Pano na! Larga!",
+          "en": "Full! Off you go!",
+          "fil": "Puno na! Larga!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige, dara na iyan!",
+            "en": "Go on, take it away!",
+            "fil": "Sige, dalhin na 'yan!"
+          },
+          {
+            "bcl": "Saro pang biyahe!",
+            "en": "One more trip!",
+            "fil": "Isa pang biyahe!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "PANO', full, DARA, bring or carry, and SARO, one. Larga is said to drivers all over the country. The lines are composed, not quoted; who says them, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "loaded"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-dusty",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Kaalpog digdi!",
+          "en": "It's dusty here!",
+          "fil": "Maalikabok dito!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Isara an bintana!",
+            "en": "Close the window!",
+            "fil": "Isara ang bintana!"
+          },
+          {
+            "bcl": "Alpog na naman!",
+            "en": "Dust again!",
+            "fil": "Alikabok na naman!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "ALPÓG, dust, and DIGDI, here. The lines are composed, not quoted; who says them, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "dusty"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-muddy",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Kalaboy!",
+          "en": "It's muddy!",
+          "fil": "Maputik!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hinay-hinay, mahalnas!",
+            "en": "Easy, it's slippery!",
+            "fil": "Dahan-dahan, madulas!"
+          },
+          {
+            "bcl": "Dai lugod mabara!",
+            "en": "I hope we don't get stuck!",
+            "fil": "Huwag sanang mabaon!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "LABÓY, mud, HALNAS, slippery, HINAY, slowly, and LUGOD, I hope. The lines are composed, not quoted; who says them, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "muddy"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
       "id": "works-train-coming",
       "kind": "cheer",
       "lines": [

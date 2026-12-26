@@ -1,10 +1,10 @@
 /**
- * The golf course, the ponds, the landfill and the large fields that a city's pack has traced
+ * The golf course, the ponds, the landfill, the large fields and the building sites that a city's pack has traced
  * (`grounds/`), put together for the map (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
-import type { GolfCourse, Grounds, Landfill, LngLat, Oval } from '@atlas/shared';
+import type { BuildingGround, GolfCourse, Grounds, Landfill, LngLat, Oval } from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
 
@@ -175,6 +175,22 @@ const landfillOf = (
   ...(push && { push }),
   ...(from !== undefined && { from }),
 });
+type Cleared = NonNullable<LaidGrounds['site']>;
+const DAY = 86_400_000;
+const siteOf = (
+  id: string,
+  { ring, haul, push, trucks, digs, buildings, hours, from }: Cleared,
+): BuildingGround => ({
+  id: id.replace('grounds/', ''),
+  ring: open(ring),
+  ...{ haul, push, trucks, digs, hours },
+  // Along its front, with that on the left.
+  buildings: buildings.map(({ at, front_deg, size_m: [long, deep], storeys, began, days }) => ({
+    ...{ at, way: wayOf((front_deg + 90) % 360), long, deep, storeys },
+    ...{ began: Date.parse(began) / DAY, days },
+  })),
+  ...(from !== undefined && { from }),
+});
 
 /** What the map file of a city has, by its pack and what is mapped round it. */
 export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Feature[]): Grounds => ({
@@ -182,6 +198,7 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: open(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
   tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
+  sites: packs.flatMap(({ id, site }) => (site ? [siteOf(id, site)] : [])),
 });
 
 /** What of them says where nothing else may be drawn (`takenBy`, greens.ts): mown ground, and water. */

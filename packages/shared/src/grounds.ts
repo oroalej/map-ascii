@@ -1,7 +1,7 @@
 /**
  * Grounds that somebody laid out and no map has (`<city>.grounds.json`, DATA.md): a golf course with
- * its holes, ponds with banks of earth round them, a landfill, and fields that tractors work. Traced from satellite pictures in the city's
- * pack (`grounds/`) and put together by the pipeline, trees and bunkers too. Zod-free: the tile
+ * its holes, ponds with banks of earth round them, a landfill, fields that tractors work, and ground where
+ * somebody builds. Traced from satellite pictures in the city's pack (`grounds/`) and put together by the pipeline, trees and bunkers too. Zod-free: the tile
  * worker checks it with `isGrounds`.
  */
 type Place = [lng: number, lat: number];
@@ -65,12 +65,49 @@ export type TilledField = {
 /** What a tractor makes of a field, one after the other. */
 export const TILLED = ['plowed', 'harrowed', 'planted'] as const;
 export type TilledStage = (typeof TILLED)[number];
-/** `landfills` and `tilled` are missing from a file older than they are. */
+/** A building that goes up there. What the pack does not know of it is made up. */
+export type GroundBuilding = {
+  /** Its middle, and along its front, radians from east round through south: the yard is on its left. */
+  at: Place;
+  way: number;
+  /** Along its front and away from it, m, and its storeys. */
+  long: number;
+  deep: number;
+  storeys: number;
+  /** The day it was begun, in days since 1970, and how many it takes. */
+  began: number;
+  days: number;
+};
+/**
+ * Ground that was cleared to build on: bare earth where machines dig, trucks haul what they dig to
+ * where it is wanted, and buildings rise floor by floor.
+ */
+export type BuildingGround = {
+  id: string;
+  /** All of its ground that is bare, not closed. */
+  ring: Place[];
+  /** From where trucks are loaded to where they tip, and which way a bulldozer pushes that on. */
+  haul: Place[];
+  push: Place;
+  /** How many trucks go to and fro. */
+  trucks: number;
+  /** Other excavators: where each stands, and what way it digs. */
+  digs: [Place, Place][];
+  buildings: GroundBuilding[];
+  /** When anybody works there, h. */
+  hours: [number, number];
+  /** The year it was cleared. */
+  from?: number;
+};
+/** Those of them that somebody works on in the city's traffic or beside it (the simulation). */
+export type WorkedGrounds = { landfills: Landfill[]; sites: BuildingGround[] };
+/** `landfills`, `tilled` and `sites` are missing from a file older than they are. */
 export type Grounds = {
   courses: GolfCourse[];
   ponds: Pond[];
   landfills?: Landfill[];
   tilled?: TilledField[];
+  sites?: BuildingGround[];
 };
 
 /** How wide the banks of earth between the ponds are, m, from the water out. */
@@ -125,9 +162,32 @@ const isTilled = (value: unknown): value is TilledField => {
   return places(ring, 3) && Number.isFinite(way) && TILLED.includes(lies as TilledStage);
 };
 
+const isBuilding = (value: unknown): value is GroundBuilding => {
+  if (!value || typeof value !== 'object') return false;
+  const { at, way, long, deep, storeys, began, days } = value as Partial<GroundBuilding>;
+  return numbers(at, 2) && numbers([way, long, deep, storeys, began, days], 6);
+};
+function isBuildingGround(value: unknown): value is BuildingGround {
+  if (!value || typeof value !== 'object') return false;
+  const { id, ring, haul, push, trucks, digs, buildings, hours, from } = value as Partial<BuildingGround>; // prettier-ignore
+  return (
+    typeof id === 'string' &&
+    places(ring, 3) &&
+    places(haul, 2) &&
+    numbers(push, 2) &&
+    Number.isInteger(trucks) &&
+    Array.isArray(digs) &&
+    digs.every((one) => places(one, 2)) &&
+    Array.isArray(buildings) &&
+    buildings.every(isBuilding) &&
+    numbers(hours, 2) &&
+    (from === undefined || Number.isInteger(from))
+  );
+}
+
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], tilled = [] } = value as Partial<Grounds>;
+  const { courses, ponds, landfills = [], tilled = [], sites = [] } = value as Partial<Grounds>;
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -138,6 +198,8 @@ export const isGrounds = (value: unknown): value is Grounds => {
     Array.isArray(landfills) &&
     landfills.every(isLandfill) &&
     Array.isArray(tilled) &&
-    tilled.every(isTilled)
+    tilled.every(isTilled) &&
+    Array.isArray(sites) &&
+    sites.every(isBuildingGround)
   );
 };

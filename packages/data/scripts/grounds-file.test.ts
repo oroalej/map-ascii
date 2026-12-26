@@ -18,3 +18,20 @@ it('ships the nine holes of the golf course and the ponds, in a small file', () 
   expect(course!.bunkers.length).toBeGreaterThan(9);
   expect(grounds.ponds.length).toBeGreaterThan(5);
 });
+
+it('has the ground where somebody builds, each building on it, and says when each was begun', () => {
+  if (!isGrounds(grounds)) throw new Error('not grounds');
+  const { sites = [] } = grounds;
+  expect(sites.map(({ id }) => id).sort()).toEqual(['almeda-highway-ground', 'panganiban-housing']);
+  for (const { buildings, haul, trucks, hours, from } of sites) {
+    expect(buildings.length).toBeGreaterThan(1);
+    for (const { began, days } of buildings) {
+      expect(new Date(began * 86_400_000).getUTCFullYear()).toBe(2026);
+      expect(days).toBeGreaterThan(100);
+    }
+    expect(haul.length).toBeGreaterThan(2);
+    expect(trucks).toBeGreaterThan(1);
+    expect(hours).toEqual([7, 17]);
+    expect(from).toBeGreaterThan(2022);
+  }
+});

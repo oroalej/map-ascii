@@ -70,7 +70,9 @@ const ACCIDENT = [
 const CROWD = ['got-off', 'after-mass', 'under-cover', 'next-ride'] as const;
 /** At the landfill: whoever waves a truck back to its place (`backing-up`), and its driver once it is empty. */
 const LANDFILL = ['backing-up', 'emptied'] as const;
-export const DialogueWork = z.enum([...WORKS, ...ACCIDENT, ...CROWD, ...LANDFILL]);
+/** On ground where somebody builds: a dump truck that has its load, and what its driver thinks of the way in dry weather and in rain. */
+const HAULING = ['loaded', 'dusty', 'muddy'] as const;
+export const DialogueWork = z.enum([...WORKS, ...ACCIDENT, ...CROWD, ...LANDFILL, ...HAULING]);
 export type DialogueWork = z.infer<typeof DialogueWork>;
 /** Those of them that have to do with an accident, and all others. */
 export type AccidentMoment = (typeof ACCIDENT)[number];
