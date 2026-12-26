@@ -647,7 +647,7 @@ Four original one-speaker calls with fifteen other wordings, for the crowds of `
 
 ## An evening outside (2026-12-26)
 
-Two original one-speaker calls with nine other wordings, for the streets of `life.nightlife`, as cheers with `conditions.works`. **No native speaker has checked them.** With these the catalog has 778 of 800 entries.
+Two original one-speaker calls with nine other wordings, for the streets of `life.nightlife`, as cheers with `conditions.works`. The owner confirmed "Kakan na kamo!" and "Abaanang aso!" on 2026-12-26. **No native speaker has checked the other nine.** With these the catalog has 778 of 800 entries.
 
 | ID | Bikol | Said by |
 | --- | --- | --- |
@@ -655,7 +655,7 @@ Two original one-speaker calls with nine other wordings, for the streets of `lif
 | night-grill | Madali na ini, tabi! / Mainit pa ini! / Pira an saindo? / Abaanang aso! | the cook at a grill |
 
 - Bikol's own words throughout: masiram (masarap), saro (isa), mapuli (uuwi), kakan (kain), halat (teka), pira (ilan), abaanang (sobra), aso (usok). "Sisig" is the dish.
-- Least certain: "Kakan na kamo!" as an invitation, for "Magkakan na kamo!", and "Abaanang aso!", where aso is smoke and not the Tagalog dog.
+- Aso is smoke here, not the Tagalog dog.
 - Left out, as no source for them could be opened: tagay (to pour drinks), dulok (to come near) and sugba (to grill).
 
 ## Golf (2026-12-26)
