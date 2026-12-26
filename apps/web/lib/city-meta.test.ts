@@ -36,13 +36,13 @@ it.each(['{', '{}', JSON.stringify({ ...meta, slug: 'other' })])(
   },
 );
 it('adds the credit of a file beside the tiles, once', () => {
-  const ready = { status: 'ready', meta: { ...meta, attribution: ['© OpenStreetMap contributors (ODbL)'] } } as unknown as MetaState; // prettier-ignore
+  const ready = { status: 'ready', meta: { ...meta, attribution: [OSM_ATTRIBUTION] } } as unknown as MetaState; // prettier-ignore
   const credits = (state: MetaState) => state.status === 'ready' && state.meta.attribution;
   const once = withCredits(ready, 'Roofs: X');
-  expect(credits(once)).toEqual(['© OpenStreetMap contributors (ODbL)', 'Roofs: X']);
+  expect(credits(once)).toEqual([OSM_ATTRIBUTION, 'Roofs: X']);
   expect(credits(withCredits(once, 'Roofs: X'))).toEqual(credits(once));
   expect(credits(withCredits(once, undefined, 'Woods: Y', 'Roofs: X'))).toEqual([
-    '© OpenStreetMap contributors (ODbL)',
+    OSM_ATTRIBUTION,
     'Roofs: X',
     'Woods: Y',
   ]);
