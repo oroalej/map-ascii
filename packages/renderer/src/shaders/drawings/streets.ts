@@ -338,7 +338,7 @@ int muddy(float deep, bool street, bool band, ivec2 at, float dice, out vec3 ink
   if (run < 0.1) ink = ${MUD.sky} * lit;
   // A street that is only a few characters wide has none to spare.
   if (band && street) return '~';
-  float full = street ? 0.95 - 0.15 * calm : band ? 0.28 : 0.4;
+  float full = street ? 0.95 - 0.15 * calm : band ? 0.16 : 0.32;
   // Roofs are full of dashes, so a street has few.
   return run < (street ? 0.8 : 0.5) * full ? '~' : run < full ? '-' : street || deep > 0.12 ? ' ' : -1;
 }

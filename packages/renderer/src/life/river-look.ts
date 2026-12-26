@@ -80,8 +80,8 @@ bool silty(ivec2 site, float share) {
 
 /** The mud from the mountain, from thin to thick, and the foam where it meets clear water. */
 const MUD = {
-  thin: '0.92, 0.77, 0.5',
-  thick: '0.93, 0.56, 0.28',
+  thin: '0.9, 0.8, 0.58',
+  thick: '0.9, 0.69, 0.43',
   foam: '1.0, 0.96, 0.86',
 } as const;
 /**

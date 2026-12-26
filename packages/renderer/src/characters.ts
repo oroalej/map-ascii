@@ -52,7 +52,8 @@ export const FAR = { from: 0.4, road: '+', roof: '#', agent: 'o' } as const;
  * A river from so far that its banks and waves are too small to draw (`bandShows`): rows of the same
  * two characters, in stretches so many characters long, and one color, which by day is brighter than
  * the roofs beside it: `tint` and how far the water leans to it, at night and by day, and its `light`.
- * Of what the season washes down only so much is seen, `silt`.
+ * Of what the season washes down only so much is seen, `silt`, and where it runs brown the light of the
+ * `sky` still lies on what `moves`: brown alone it would be one more row of roofs.
  */
 export const BAND = {
   still: '=',
@@ -63,6 +64,7 @@ export const BAND = {
   leans: [0.55, 0.9],
   light: [0.75, 1],
   silt: 0.5,
+  sky: [0.6, 0.76, 0.9],
 } as const;
 
 /**
@@ -155,6 +157,8 @@ export const ASCII = {
    * go, to where only blocks and the main streets are left: m a character, some z16.9 to z16.4.
    */
   calm: [3.7, 5.2],
+  /** From where a hard rain is a veil over the city more than single drops, to where it is all of one. */
+  veil: [2.6, 5.2],
   /** From where lanes and traffic start to step aside for the blocks they run through, to where they are gone. */
   wide: [18, 36],
   /** Its height, in widths. */
