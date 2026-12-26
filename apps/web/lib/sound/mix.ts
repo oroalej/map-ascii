@@ -43,6 +43,8 @@ export type Level = {
   near?: number;
   rate?: number;
   take?: number;
+  /** The take on the right, where `take` is on the left, of what is all around (player.ts `AROUND`). */
+  right?: number;
   ending?: boolean;
   pitch?: number;
 };
@@ -774,7 +776,7 @@ export function loopLevels(
     pan = 0,
     close?: number,
     rate?: number,
-    turn?: Pick<Level, 'take' | 'ending' | 'pitch'>,
+    turn?: Pick<Level, 'take' | 'right' | 'ending' | 'pitch'>,
   ) => {
     const gain = LOOP_GAIN[name] * clamp(level * habit(name, air));
     if (gain > AUDIBLE)
@@ -860,7 +862,7 @@ export function loopLevels(
   const falls = rainLoops(s.rain, s.zoom);
   // Its bright end hardly fades from afar, or it is a waterfall.
   const bright = 0.75 + 0.25 * near;
-  let rain: { level: number; pan: number; near: number; take?: number } = {
+  let rain: { level: number; pan: number; near: number; takes?: Pick<Level, 'take' | 'right'> } = {
     level: falls.rain * away * bare,
     pan: 0,
     near: bright,
@@ -870,8 +872,9 @@ export function loopLevels(
   const slopes = SLOPES.level * s.mountainRain.rain * ramp(...SLOPES.zooms, s.zoom);
   const above = slopes > loudest;
   if (above) {
-    const take = SLOPES.takes[Math.floor(seconds / SLOPES.turn) % SLOPES.takes.length]!;
-    rain = { level: slopes, pan: 0, near: Math.max(SLOPES.near, near), take };
+    const turned = Math.floor(seconds / SLOPES.turn) % 2;
+    const takes = { take: SLOPES.takes[turned]!, right: SLOPES.takes[1 - turned]! };
+    rain = { level: slopes, pan: 0, near: Math.max(SLOPES.near, near), takes };
     loudest = slopes;
   }
   // The visitor's little clouds are softer, and only heard where the city's own rain is not louder.
@@ -885,15 +888,7 @@ export function loopLevels(
         lands.set(fall.name, { name: fall.name, level, pan: from.pan, near: 1 });
     }
   }
-  const { take } = rain;
-  set(
-    'rain',
-    rain.level,
-    rain.pan,
-    rain.near,
-    undefined,
-    take === undefined ? undefined : { take },
-  );
+  set('rain', rain.level, rain.pan, rain.near, undefined, rain.takes);
   // Of the slopes' rain and the city's only the louder is heard.
   const city = above ? 0 : away * bare;
   set('drizzle', falls.drizzle * city);

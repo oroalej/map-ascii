@@ -15,7 +15,10 @@ const IN_FIELDS = 0.4;
 /** How much tail there is around a sound this `near`, 0-1, where the land is so `open`, 0-1. */
 export const blur = (near = 1, open = 0) => MOST * (1 - near) * (1 - (1 - IN_FIELDS) * open);
 
-/** One ear's tail, as loud in all as what goes in. No two are alike, so it is heard all around. */
+/**
+ * One ear's tail: what goes in comes out as loud, but for the bright end, at any `rate` (Hz). No two are
+ * alike, so it is heard all around.
+ */
 export function tail(rate: number, random = Math.random): Float32Array<ArrayBuffer> {
   const out = new Float32Array(Math.round(TAIL.lasts * rate));
   let low = 0;
@@ -23,9 +26,11 @@ export function tail(rate: number, random = Math.random): Float32Array<ArrayBuff
   for (let i = 0; i < out.length; i++) {
     const t = i / rate;
     const cutoff = DULL[0] * (DULL[1] / DULL[0]) ** (t / TAIL.lasts);
+    const loud = Math.min(1, t / TAIL.builds) * 10 ** ((-3 * t) / TAIL.lasts);
     low += (1 - Math.exp((-2 * Math.PI * cutoff) / rate)) * (2 * random() - 1 - low);
-    out[i] = low * Math.min(1, t / TAIL.builds) * 10 ** ((-3 * t) / TAIL.lasts);
-    power += out[i]! ** 2;
+    out[i] = low * loud;
+    // Of the noise as it was before the filter, a third on average: what is left of it below `DULL`.
+    power += loud ** 2 / 3;
   }
   const gain = 1 / Math.sqrt(power);
   for (let i = 0; i < out.length; i++) out[i]! *= gain;

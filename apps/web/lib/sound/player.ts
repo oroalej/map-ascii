@@ -304,7 +304,15 @@ function* sides(
       ['<', -apart],
       ['>', apart],
     ] as const)
-      yield [name, { ...level, gain, pan: clamp(level.pan + away, -1, 1) }, side];
+      yield [
+        name,
+        {
+          ...level,
+          ...{ gain, pan: clamp(level.pan + away, -1, 1) },
+          ...(side === '>' && level.right !== undefined && { take: level.right }),
+        },
+        side,
+      ];
   }
 }
 
@@ -314,7 +322,7 @@ export class Player {
   private readonly out: GainNode;
   /** What everything but the weather is heard through. */
   private readonly air: BiquadFilterNode;
-  /** The ways into those two for all that doesn't lead. */
+  /** The ways into those two for all that doesn't lead, and for the tail of all that is far. */
   private readonly beds: { out: GainNode; air: GainNode };
   private readonly balance = new Balance();
   /** What they dip to, and when: the first is where they are, or were last. */
@@ -392,6 +400,14 @@ export class Player {
     const count = countOf(name);
     const first = this.next(name);
     for (let i = 0; i < (all ? count : 1); i++) this.bank.get(name, (first + i) % count);
+  }
+
+  /** The take that is up, for somebody who will call with it more than once, and the next made. */
+  pick(name: ShotName): number {
+    const take = this.next(name);
+    this.played(name, take);
+    this.prepare(name);
+    return take;
   }
 
   /** Have the one that is always `who`'s made ahead of time. */
@@ -575,6 +591,10 @@ export class Player {
       if (!loop) {
         const made = this.bank.get(name, take);
         if (!made || ending) continue;
+        // What is all around begins on both sides at once, with two takes if there are.
+        const right = side === '<' ? (level.right ?? (take + 1) % countOf(name)) : undefined;
+        if (right !== undefined && !this.bank.get(name, right)) continue;
+        if (side === '>' && !this.loops.has(`${name}<`)) continue;
         const channel = this.channel(name, { ...level, gain: 0 }, HELD.has(name), true);
         loop = {
           ...channel,
@@ -584,6 +604,7 @@ export class Player {
           quietSince: null,
         };
         this.loops.set(key, loop);
+        if (right !== undefined) this.takes.set(name, right);
       } else if (time > loop.turn.until && level.take !== loop.turn.take) {
         const made = this.bank.get(name, take);
         if (made) loop.turn = this.turn(name, take, made, loop.far, loop.turn);

@@ -497,7 +497,7 @@ export function startSoundscape(
     for (const { name, level, delay, rate, who, whose } of bars)
       player.play(name, level, delay, rate, who, undefined, player.answerOf(whose, true));
     const all = calls(s, local, heard);
-    singers.step(now / 1000, all).forEach(cry);
+    singers.step(s, now / 1000, all).forEach(cry);
     for (const call of all) {
       const { name } = call;
       if (now - lastCall < CALL_GAP_MS) break;
@@ -505,7 +505,7 @@ export function startSoundscape(
       if (HORNS.has(name) && !standstill.honks(now / 1000)) continue;
       if (!cues.spaced(name, now / 1000)) continue;
       lastCall = now;
-      cry(singers.begin(call, now / 1000));
+      cry(singers.begin(s, call, now / 1000, (one) => player.pick(one)));
     }
   };
   const unlock = () => void player.resume();

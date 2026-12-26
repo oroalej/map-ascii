@@ -244,6 +244,18 @@ it('runs a loop as fast as it is told, and every other at about its own pace', (
   for (const rate of quick) expect(Math.abs(rate / 1.15 - 1)).toBeLessThanOrEqual(0.041);
 });
 
+it('begins on both sides at once, with the takes it is given, once both are there', () => {
+  const made = slowly();
+  const rain = new Map([['rain', { ...LEVEL, take: 1, right: 0 }]] as const);
+  player.setLoops(rain, 0);
+  expect(sources).toHaveLength(0);
+  made();
+  player.setLoops(rain, 250);
+  expect(sources.map(({ name }) => name)).toHaveLength(2);
+  player.setLoops(rain, 500);
+  expect(sources).toHaveLength(2);
+});
+
 it('puts another tree on each side, both gone when the wind drops', () => {
   const [left, right, ...rest] = listen('leaves', 5);
   expect(rest).toEqual([]);
