@@ -317,6 +317,16 @@
       "id": "beyond",
       "shows": "Past the city line: roads, houses and fields go on into the next town",
       "camera": { "lat": 13.6605, "lng": 123.186, "zoom": 16.5 }
+    },
+    {
+      "id": "padyaks",
+      "shows": "Padyaks in the apple green of Sol Street, waiting at its corner",
+      "camera": { "lat": 13.6143, "lng": 123.2194, "zoom": 20.5 }
+    },
+    {
+      "id": "blue-tricycles",
+      "shows": "A line of tricycles in the blue of Peñafrancia",
+      "camera": { "lat": 13.6316, "lng": 123.197, "zoom": 19.5 }
     }
   ]
 }

@@ -15,6 +15,7 @@ import { cemeteryCredits } from './lib/cemeteries';
 import { planCredits } from './lib/plan';
 import { detailCredits } from './lib/site-detail';
 import { publishDetailLayouts, readDetailLayouts } from './lib/detail-layout';
+import { unknownAreas } from './lib/subdivisions';
 import { tippecanoe } from './lib/tippecanoe';
 import { files, type Step } from './step';
 import { Territory, type Territory as TerritoryType } from './lib/territory';
@@ -156,6 +157,8 @@ export const step: Step = {
     await publishDetailLayouts(ctx, layouts);
     // Validated here, as meta is above, because the browser only checks its shape (lib/guards.ts).
     const areas = SubdivisionAreas.parse(await readJson(join(buildDir, files.subdivisions)));
+    const lost = unknownAreas((city.life?.rides?.tricycles ?? []).flatMap((zone) => zone.areas), areas); // prettier-ignore
+    if (lost.length) throw new Error(`life.rides colors tricycles of no subdivision: ${lost.join(', ')}`); // prettier-ignore
     await writeJson(join(outDir, `${city.slug}.subdivisions.json`), areas);
     const mb = (await stat(pmtiles)).size / 1e6;
     console.log(

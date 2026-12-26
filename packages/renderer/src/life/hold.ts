@@ -89,6 +89,7 @@ export const LIGHT: ReadonlySet<VisibleAgent['vehicle']> = new Set([
   'tricycle',
   'motorcycle',
   'bicycle',
+  'pedicab',
 ]);
 
 /** What holding on to them does: animals are petted, and whoever is light enough is picked up. */

@@ -19,6 +19,10 @@ export type Area = {
   bbox: [number, number, number, number];
 };
 
+/** Those of `named` that are no subdivision of the city: misspelled, or gone from the map. */
+export const unknownAreas = (named: readonly string[], areas: readonly Pick<Area, 'name'>[]) =>
+  named.filter((name) => !areas.some((area) => area.name === name));
+
 type PlaceNode = { name: string; position: Position };
 
 /** Place kinds that can stand for a subdivision when the node has no `admin_level`. */

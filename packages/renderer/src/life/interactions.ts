@@ -1,6 +1,5 @@
 import {
   LIFE_SITE_KINDS,
-  TRANSIT_BITS,
   shopHours,
   shopOpen,
   type CityLifeConfig,
@@ -48,6 +47,7 @@ import type { LifeDiagnostics } from './diagnostics';
 import { Errands, findDoorways, type Doorway } from './errands';
 import {
   HAILABLE,
+  hailBits,
   Hailing,
   Landings,
   type CurbSpot,
@@ -2180,7 +2180,7 @@ export class LocalScenes {
       this.errands.count(out && m.kind === 'person', movers.length);
       if (!out) continue;
       if (m.kind === 'vehicle' && m.vehicle) {
-        const modes = TRANSIT_BITS[m.vehicle as keyof typeof TRANSIT_BITS] ?? 0;
+        const modes = hailBits(m.vehicle);
         if (!modes || this.services.has(m)) continue;
         const previous = this.stopCooldown.get(m);
         if (previous && this.fromStop(m, previous) > Math.max(40, this.curbReach(m)))
@@ -2277,7 +2277,9 @@ export class LocalScenes {
   ): boolean {
     if (
       (owns && !owns(site)) ||
-      !(site.modes & (TRANSIT_BITS[m.vehicle as keyof typeof TRANSIT_BITS] ?? 0)) ||
+      !(site.modes & hailBits(m.vehicle!)) ||
+      // Mapped stops are not theirs.
+      (m.vehicle === 'pedicab' && site.kind !== 'curb') ||
       site.road !== m.line ||
       site.direction !== m.dir
     )

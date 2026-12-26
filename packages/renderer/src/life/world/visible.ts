@@ -50,6 +50,7 @@ import { type LngLatBounds, PROCESSION } from '../procession';
 import { ProcessionScene } from '../procession-scene';
 import { GroundProcessionScene } from '../procession-street';
 import { crossingBarriers, RAIL_CROSSING } from '../rail-crossings';
+import { seedOf } from '../rides';
 import { swingPose } from '../swing';
 import { type Mover, vendorAttendance, VIEW_MARGIN_M, viewIn, type Walker } from '../tile/actors';
 import {
@@ -352,6 +353,7 @@ export function visible(
               : undefined,
           flap: 0,
         };
+        if (m.kind === 'vehicle') world.rides?.dress(m, agent, seedOf(m));
         if (m.kind === 'boat') {
           const wake = boatWake(zoom, (m.v ?? m.speed) / perMeter, m.pause > 0);
           if (wake !== undefined) agent.wake = wake;
@@ -652,6 +654,7 @@ export function visible(
           ...(rings && alarm.wails && { wails: true }),
           flap: 0,
         };
+        world.rides?.dress(p, agent, p.x * 8191 + p.y);
         if (p.lot && !rings) world.lots.dress(p, agent);
         push(p, agent);
       }
@@ -953,6 +956,8 @@ function withDismissal(
   });
   for (const agent of frame) {
     if (admitted.length >= maxAgents) break;
+    if (agent.vehicle === 'tricycle')
+      world.rides?.dress({ vehicle: 'tricycle' }, agent, agent.drawSeed!);
     admitted.push(agent);
   }
   return admitted;

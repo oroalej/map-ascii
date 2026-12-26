@@ -11,6 +11,7 @@ function fixture(waits?: () => boolean) {
     latest: vi.fn(),
     setEmergency: vi.fn(),
     setFarmland: vi.fn(),
+    setAreas: vi.fn(),
     setGrounds: vi.fn(),
     setProcessions: vi.fn(),
     setLive: vi.fn(),
@@ -62,7 +63,11 @@ it('replays only what changed since it was built', () => {
   const farmland = [{ farms: 'bent' }] as unknown as Parameters<LifeHost['setFarmland']>[0];
   deferred.setFarmland(farmland);
   expect(host.setFarmland).not.toHaveBeenCalled();
+  const areas = [{ name: 'North' }] as unknown as Parameters<LifeHost['setAreas']>[0];
+  deferred.setAreas(areas);
+  expect(host.setAreas).not.toHaveBeenCalled();
   deferred.start();
+  expect(host.setAreas).toHaveBeenCalledExactlyOnceWith(areas);
   expect(host.setFarmland).toHaveBeenCalledExactlyOnceWith(farmland);
   expect(create).toHaveBeenCalledExactlyOnceWith(next);
   expect(host.setProcessions).not.toHaveBeenCalled();
