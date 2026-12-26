@@ -151,6 +151,12 @@ export function withWorks(
     world.tapSources?.present(m, one);
     return one;
   });
+  for (const landfill of world.landfills ?? [])
+    landfill.show(agents, zoom, bounds, (owner, agent) => {
+      const one = world.inspection?.present(owner, agent) ?? agent;
+      world.tapSources?.present(owner, one);
+      return one;
+    });
   // `owners` are there from where bubbles are.
   if (!owners || !env || !(works || greeting || crash?.scene)) return;
   world.worksCues ??= new WorksCues(

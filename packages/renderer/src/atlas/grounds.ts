@@ -8,7 +8,7 @@ import { viewBounds } from './view';
 /** How far out of view one of them may be when their part is fetched, degrees: about 300 m. */
 const SOON = 0.003;
 
-/** The golf courses and the ponds that no map has (grounds/), which only who comes near them needs. */
+/** The grounds that no map has (grounds/): golf courses, ponds, large fields and landfills, which only who comes near them needs. */
 export class GroundsState {
   private all: Grounds | undefined;
   private boxes: readonly LngLatBounds[] | undefined;
@@ -20,6 +20,7 @@ export class GroundsState {
     const { grounds } = atlas.tileCache.source;
     if (!this.asked && grounds && atlas.modules.surfacesLoaded && this.near(grounds, atlas)) {
       this.asked = true;
+      if (grounds.landfills?.length) atlas.people.host.setLandfills(grounds.landfills);
       void import('../grounds').then(
         (of) => {
           this.all = new of.Grounds(atlas.sky, grounds);
@@ -37,8 +38,8 @@ export class GroundsState {
     this.all?.clear();
   }
 
-  private near({ courses, ponds }: Laid, atlas: AtlasState): boolean {
-    this.boxes ??= [...courses.map(({ outline }) => outline), ...ponds.map(({ ring }) => ring)].map((ring) => {
+  private near({ courses, ponds, tilled = [], landfills = [] }: Laid, atlas: AtlasState): boolean {
+    this.boxes ??= [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...landfills.map(({ yard }) => yard)].map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore
     }); // prettier-ignore
