@@ -3,7 +3,7 @@
  * greedily in priority order, with collision so they never overlap: place names (provinces,
  * cities, subdivisions, smaller places), landmarks, and monuments.
  */
-import { bandVisibility, type ZoomBand } from '@atlas/shared';
+import { bandVisibility, ZOOM_FADE, type ZoomBand } from '@atlas/shared';
 import {
   layoutLabels,
   ROTATED_HALO_HEIGHT,
@@ -52,28 +52,19 @@ export const labelText = (name: string): string =>
 export const LANDMARK_LABEL_BAND: ZoomBand = { min: 16 };
 export const MONUMENT_LABEL_BAND: ZoomBand = { min: 18 };
 
-/** Hard label blackout over district zooms, including fractional levels. */
+/** No names over the district zooms: from the closer end they come in over `LABEL_FADE`. */
 export const LABEL_GAP = { min: 15, max: 17 } as const satisfies ZoomBand;
 
-/**
- * How much of a label shows at `zoom`, 0–1. Labels fade in and out over the same half level as
- * the classes (`bandVisibility`): a partly shown label keeps that share of its cells.
- */
-export const labelVisibility = (band: ZoomBand, zoom: number) =>
-  zoom >= LABEL_GAP.min && zoom < LABEL_GAP.max ? 0 : bandVisibility(band, zoom);
+/** Over how much zoom a name comes in or goes, as a whole: any longer and a map at rest shows ghosts. */
+const LABEL_FADE = 0.2;
 
-/**
- * Whether a label's cell `k` (counted across its halo box) shows at visibility `vis`: a fixed
- * hash of the label and the cell, so the dissolve pattern stays put while the camera moves.
- */
-export function labelCellShows(id: number, k: number, vis: number): boolean {
-  if (vis >= 1) return true;
-  let h = Math.imul(id ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(k + 1, 0xc2b2ae35);
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
-  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
-  h ^= h >>> 15;
-  return (h >>> 8) / 0x1000000 < vis;
-}
+/** How bright a label is at `zoom`, 0–1. It is full where its class is (`bandVisibility`), and fades faster. */
+export const labelVisibility = (band: ZoomBand, zoom: number) => {
+  const { min, max } = LABEL_GAP;
+  const gap = zoom >= min && zoom < max ? 1 - (max - zoom) / LABEL_FADE : 1;
+  const own = 1 - ((1 - bandVisibility(band, zoom)) * ZOOM_FADE) / LABEL_FADE;
+  return Math.max(0, Math.min(gap, own));
+};
 
 /** Overlay glyph codes: 0 = nothing (the map shows), 1 = blank (hides the map), else index + 1. */
 export const OVERLAY_BLANK = 1;
@@ -91,6 +82,8 @@ export type Overlay = {
   cols: number;
   rows: number;
   glyphs: Uint16Array;
+  /** How far each of those has faded, 0–255. */
+  faded: Uint8Array;
   /** Boxes taken so far, which later placements avoid. */
   taken: Box[];
   /** Accepted text bounds, excluding halos, for visible-label reporting. */
@@ -107,6 +100,7 @@ export const createOverlay = (cols: number, rows: number): Overlay => ({
   cols,
   rows,
   glyphs: new Uint16Array(cols * rows),
+  faded: new Uint8Array(cols * rows),
   taken: [],
   placements: new Map(),
   takenCells: new Uint8Array((cols + 2 * TAKEN_PAD) * (rows + 2 * TAKEN_PAD)),
@@ -121,7 +115,7 @@ export function resetOverlay(overlay: Overlay) {
   overlay.placements?.clear();
 }
 
-/** The overlay as RGBA8 texels: glyph code low byte, high byte, 0, 0. */
+/** The overlay as RGBA8 texels: glyph code low byte, high byte, how far it has faded, 0. */
 export function packOverlay(
   overlay: Overlay,
   out: Uint8Array = new Uint8Array(overlay.glyphs.length * 4),
@@ -132,6 +126,7 @@ export function packOverlay(
   overlay.glyphs.forEach((glyph, i) => {
     out[i * 4] = glyph & 0xff;
     out[i * 4 + 1] = glyph >> 8;
+    if (glyph) out[i * 4 + 2] = overlay.faded[i]!;
   });
   return out;
 }
@@ -141,9 +136,10 @@ export type LabelArea = { left: number; top: number; right: number; bottom: numb
 
 const fullArea = (o: Overlay): LabelArea => ({ left: 0, top: 0, right: o.cols, bottom: o.rows });
 
-function write(o: Overlay, x: number, y: number, glyph: number) {
+function write(o: Overlay, x: number, y: number, glyph: number, faded: number) {
   if (x < 0 || y < 0 || x >= o.cols || y >= o.rows) return;
   o.glyphs[y * o.cols + x] = glyph;
+  o.faded[y * o.cols + x] = faded;
 }
 
 export type LabelCandidate = {
@@ -151,12 +147,12 @@ export type LabelCandidate = {
   id: number;
   text: string;
   rank: number;
-  /** The anchor's cell in the grid (may be off-grid). */
+  /** The anchor's cell in the grid (may be off-grid); not a whole one for a name along its street. */
   col: number;
   row: number;
   /**
-   * How much of the label shows, 0–1 (default 1). A partly shown label still takes its whole
-   * box, so its neighbors don't jump as it fades.
+   * How bright the label is, 0–1 (default 1). One that is still coming in takes its whole box, so
+   * its neighbors don't jump.
    */
   vis?: number;
   /** For a name that waits for a closer look: how much of it shows while its place is selected. */
@@ -167,7 +163,7 @@ export type LabelCandidate = {
    */
   mode?: LabelMode;
   angle?: number;
-  /** Straight-run length in horizontal label-cell widths. */
+  /** How long the straight stretch of its street is, in horizontal label-cell widths. */
   runCells?: number;
 };
 
@@ -181,7 +177,7 @@ export type RotatedLabel = {
   vis: number;
 };
 
-/** Includes blank label halos, and the rotated quads actually retained by the dissolve. */
+/** Includes blank label halos, and the rotated names'. */
 export function overlayCoversPoint(
   overlay: Overlay,
   x: number,
@@ -208,22 +204,24 @@ export function overlayCoversPoint(
       localY = -s * dx + c * dy;
     if (Math.abs(localY) >= (cellHeight * ROTATED_HALO_HEIGHT) / 2) continue;
     const index = Math.floor(localX / cellWidth + label.codes.length / 2);
-    if (
-      index >= -1 &&
-      index <= label.codes.length &&
-      labelCellShows(label.id, index + 1, label.vis)
-    )
-      return true;
+    if (index >= -1 && index <= label.codes.length) return true;
   }
   return false;
 }
+
+/** A glyph's index (0: none) and how bright it is, in one number that a float holds (shaders/labels.ts). */
+export const VIS_STEPS = 256;
+export const rotatedCode = (glyph: number, vis: number) =>
+  glyph * VIS_STEPS + Math.round(vis * (VIS_STEPS - 1));
 
 /** A quad's two triangles, as (u, v) corners. */
 const QUAD_UV = [0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1] as const;
 
 /**
- * Two triangles per glyph cell, each vertex its position, UV, and glyph index (0: the halo),
- * for the street text pass; rebuilt only when label placement changes.
+ * Two triangles for each character with its share of the halo, and for one at either end; each vertex
+ * its position, where in the character's cell it is (past 0–1 in the halo), and the glyph's index with
+ * how far the name has come in (`rotatedCode`), for the street text pass. Rebuilt only when label
+ * placement changes.
  */
 export function rotatedLabelVertices(
   labels: readonly RotatedLabel[],
@@ -236,21 +234,16 @@ export function rotatedLabelVertices(
       s = Math.sin(label.angle);
     const centerX = (label.col + 0.5) * cellWidth,
       centerY = (label.row + 0.5) * cellHeight;
-    const quad = (x0: number, height: number, code: number) => {
-      for (let k = 0; k < QUAD_UV.length; k += 2) {
-        const u = QUAD_UV[k]!,
-          v = QUAD_UV[k + 1]!;
-        const x = x0 + u * cellWidth,
-          y = (v - 0.5) * height;
-        data.push(centerX + c * x - s * y, centerY + s * x + c * y, u, v, code);
-      }
-    };
     // One cell of halo before and after the text.
     for (let i = -1; i <= label.codes.length; i++) {
-      if (!labelCellShows(label.id, i + 1, label.vis)) continue;
-      const x0 = (i - label.codes.length / 2) * cellWidth;
-      quad(x0, cellHeight * ROTATED_HALO_HEIGHT, 0);
-      if (label.codes[i]) quad(x0, cellHeight, label.codes[i]!);
+      const code = rotatedCode(label.codes[i] ?? 0, label.vis);
+      for (let k = 0; k < QUAD_UV.length; k += 2) {
+        const u = QUAD_UV[k]!,
+          v = 0.5 + (QUAD_UV[k + 1]! - 0.5) * ROTATED_HALO_HEIGHT;
+        const x = (i - label.codes.length / 2 + u) * cellWidth,
+          y = (v - 0.5) * cellHeight;
+        data.push(centerX + c * x - s * y, centerY + s * x + c * y, u, v, code);
+      }
     }
   }
   return Float32Array.from(data);
@@ -293,11 +286,8 @@ export function placeLabels(
       continue;
     }
     const { box, collision: halo, lines, width } = layout;
-    const vis = label.vis ?? 1;
-    const put = (x: number, y: number, glyph: number) => {
-      if (labelCellShows(label.id, (y - halo.top) * halo.width + (x - halo.left), vis))
-        write(overlay, x, y, glyph);
-    };
+    const faded = Math.round((1 - (label.vis ?? 1)) * 255);
+    const put = (x: number, y: number, glyph: number) => write(overlay, x, y, glyph, faded);
     for (let y = halo.top; y < halo.top + halo.height; y++) {
       for (let x = halo.left; x < halo.left + halo.width; x++) put(x, y, OVERLAY_BLANK);
     }

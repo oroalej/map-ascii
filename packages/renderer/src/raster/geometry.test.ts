@@ -32,7 +32,6 @@ import {
   parkingStalls,
   STALL,
   pointsAlong,
-  longestRun,
   roofRidge,
   wallAngle,
   streetLabel,
@@ -1050,19 +1049,6 @@ describe('buildTileGeometry', () => {
       classId('admin_city'),
       classId('admin_city'),
     ]);
-  });
-
-  it('finds the longest nearly straight run of a line', () => {
-    const run = longestRun([
-      { x: 0, y: 0 },
-      { x: 10, y: 0 },
-      { x: 20, y: 1 }, // a slight bend: same run
-      { x: 20, y: 5 }, // a turn: a new, shorter run
-    ])!;
-    expect(run.length).toBeCloseTo(Math.hypot(20, 1));
-    expect(run.mid).toEqual({ x: 10, y: 0.5 });
-    expect(run.angle).toBeCloseTo(0);
-    expect(longestRun([{ x: 1, y: 1 }])).toBeNull();
   });
 
   it('labels named streets on their longest run, ranked by road class', () => {

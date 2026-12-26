@@ -1,4 +1,3 @@
-import { bandVisibility } from '@atlas/shared';
 import { LABEL_GAP, LabelRank, labelVisibility, type LabelCandidate } from './labels';
 import { LATER_NAMES, LATER_SETTLED, type NameRules } from './label-names';
 import { KEEP_OVERHANG } from './label-stability';
@@ -28,12 +27,13 @@ export function labelCandidate(
   const { zoom } = view.camera;
   const full = labelVisibility(label.band, zoom);
   if (full <= 0) return;
-  const waits = zoom >= LABEL_GAP.max && names?.waits(label) === true;
-  const vis = waits ? Math.min(full, bandVisibility(LATER_NAMES, zoom)) : full;
-  const [col, row] = placement.toCell(...(names?.anchor(label, zoom) ?? [label.lng, label.lat]));
+  const waits = zoom >= LABEL_GAP.min && names?.waits(label) === true;
+  const vis = waits ? Math.min(full, labelVisibility(LATER_NAMES, zoom)) : full;
+  let [col, row] = placement.toCell(...(names?.anchor(label, zoom) ?? [label.lng, label.lat]));
   // No slot extends farther than the text's length plus its anchor offset and retention
   // margin. Keep near-edge anchors for exact slot checks; reject only impossible reaches.
-  const reach = label.text.length + 3 + KEEP_OVERHANG;
+  // A street's name goes on by up to half its own length more, to keep within its run.
+  const reach = 1.5 * label.text.length + 4 + KEEP_OVERHANG;
   if (
     col < area.left - reach ||
     col >= area.right + reach ||
@@ -45,10 +45,17 @@ export function labelCandidate(
   if (label.run) {
     const a = placement.toCell(...label.run[0]),
       b = placement.toCell(...label.run[1]);
-    runCells =
-      Math.hypot((b[0] - a[0]) * view.labelDev.w, (b[1] - a[1]) * view.labelDev.h) /
-      view.labelDev.w;
+    const { w, h } = view.labelDev;
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    runCells = Math.hypot(dx, (dy * h) / w);
+    // As near to its own place as the whole of it is over the street, and in the middle of a short one.
+    const half = Math.min(0.5, (0.5 * (label.text.length + 2)) / runCells);
+    const own = ((col - a[0]) * dx + ((row - a[1]) * dy * h * h) / (w * w)) / runCells ** 2;
+    const at = Math.min(1 - half, Math.max(half, own));
+    [col, row] = [a[0] + dx * at, a[1] + dy * at];
   }
+  // Letters along a street needn't keep to the cells, in which they would hop as the map zooms.
+  const along = label.angle !== undefined;
   return {
     id: label.id,
     text: label.text,
@@ -58,9 +65,9 @@ export function labelCandidate(
         : label.rank,
     vis,
     ...(waits && { selectedVis: full }),
-    col: Math.floor(col),
-    row: Math.floor(row),
-    mode: label.angle !== undefined ? 'rotated' : 'beside',
+    col: along ? col - 0.5 : Math.floor(col),
+    row: along ? row - 0.5 : Math.floor(row),
+    mode: along ? 'rotated' : 'beside',
     angle: label.angle,
     runCells,
   };
