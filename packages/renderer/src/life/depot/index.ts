@@ -13,7 +13,7 @@ import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { Bubbles, type Talk } from '../bubbles';
 import { LIFE_ZOOM } from '../config';
 import type { CrashWorld } from '../crash';
-import { LifeLine } from '../geometry';
+import { boxOf, inReach, laneAt, leaving, METERS_PER_DEGREE, passing, roomAt } from '../gate';
 import type { LngLatBounds } from '../procession';
 import { drawSeedOf, hashString, sample } from '../random';
 import type { DrivingRun, ServiceRun, ServiceStop, ServiceVehicles } from '../service-vehicles';
@@ -67,7 +67,6 @@ export const DEPOT = {
   /** How much dust one raises, beside a car on a dirt road. */
   dust: 0.7,
 } as const;
-const METERS_PER_DEGREE = 111_320;
 const LABELS = {
   starts: 'starting its engine',
   under: 'going to be loaded',
@@ -110,8 +109,6 @@ export type DepotWorld = Pick<
 };
 
 type LngLat = readonly [number, number];
-/** A place on a street, `on` its middle, going one way: so many m along it. */
-type Lane = { life: TileLife; line: number; dir: 1 | -1; at: number; on: LngLat };
 type Craft = 'dumptruck' | 'grader';
 type Trip = {
   id: string;
@@ -148,8 +145,7 @@ class Yard {
   ) {
     this.plan = new Plan(depot);
     this.loader = new Loader(this.plan.digger, this.plan.heap, seed);
-    const [lngs, lats] = [0, 1].map((axis) => depot.yard.map((at) => at[axis]!)) as [number[], number[]]; // prettier-ignore
-    this.box = [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+    this.box = boxOf(depot.yard);
   }
 }
 
@@ -191,7 +187,7 @@ export class DepotWork {
     if (today === undefined || minutes === undefined) return this.clear();
     this.time += dt;
     const { yard } = this;
-    const near = !!yard && this.inReach(yard);
+    const near = !!yard && inReach(this.world.view(), yard.box, DEPOT.near);
     this.gone = near ? 0 : this.gone + dt;
     if (yard && near && !this.near) this.opens(yard, this.works(yard, minutes, windPreset));
     else if (!near && this.near && this.gone > DEPOT.gone) this.shut();
@@ -210,14 +206,6 @@ export class DepotWork {
   private between([least, most]: readonly [number, number], tag: number) {
     return least + (most - least) * sample(this.seed, this.sent, tag);
   }
-  private inReach({ box }: Yard): boolean {
-    const view = this.world.view();
-    if (!view) return false;
-    const [west, south, east, north] = view.bounds,
-      off = DEPOT.near / METERS_PER_DEGREE;
-    return box[0] < east + off && box[2] > west - off && box[1] < north + off && box[3] > south - off; // prettier-ignore
-  }
-
   /** As one comes there they are at it: a truck is being loaded, or has just been. */
   private opens(yard: Yard, works: boolean) {
     if (!works || this.out >= DEPOT.out) return;
@@ -295,7 +283,7 @@ export class DepotWork {
     if (call && !trip.done && trip.age < DEPOT.tries) {
       const { at, beside } = call;
       return beside
-        ? this.passing(at, beside)
+        ? passing(this.world, at, beside)
         : { at, off: { of: at, from: 0, to: DEPOT.beside }, seconds: DEPOT.lifts };
     }
     trip.done = true;
@@ -305,13 +293,8 @@ export class DepotWork {
     if (!call && !trip.back) return 'done';
     trip.back = true;
     const { at, way } = yard.plan.in;
-    return this.passing(yard.plan.lngLat(at), way);
+    return passing(this.world, yard.plan.lngLat(at), way);
   }
-  /** By a place on a street, that way: such a stop is on the middle of it. */
-  private passing(at: LngLat, way: LngLat): ServiceStop {
-    return { at: this.laneAt(at, way)?.on ?? at, heading: way, through: true, seconds: 0 };
-  }
-
   /** One of them on the streets, or away. */
   private follow(trip: Trip, dt: number) {
     const { world, yard } = this,
@@ -373,7 +356,8 @@ export class DepotWork {
     const free = all.filter((bay) => !left.has(bay)),
       bays = free.length ? free : all;
     const bay = bays[Math.floor(sample(this.seed, this.sent, 6) * bays.length)];
-    const mover = bay && this.driver(yard, trip);
+    const lane = bay && laneAt(this.world, plan.lngLat(plan.out.at), plan.out.way);
+    const mover = lane && leaving(lane, { id: trip.id, craft: trip.craft, paint: Paint.yellow, pace: DEPOT.pace }); // prettier-ignore
     if (!mover) return false;
     empty.add(bay);
     trip.bay = bay;
@@ -414,7 +398,7 @@ export class DepotWork {
       this.remark(loaded.mover, 'thumbs', 'loaded');
     }
     const next = rigs.find(({ rig }) => rig.part === 'waits')?.rig;
-    if (next && !this.moving(yard) && !this.comes(yard) && this.free(yard, plan.out, DEPOT.joins)) next.leave(); // prettier-ignore
+    if (next && !this.moving(yard) && !this.comes(yard) && roomAt(this.world, plan.lngLat(plan.out.at), DEPOT.joins)) next.leave(); // prettier-ignore
     this.joins(yard, dt);
   }
   private moving({ rigs }: Yard) {
@@ -427,17 +411,6 @@ export class DepotWork {
       return apart(plan.meters(tileToLngLat(run.life.tile, run.mover)), plan.in.at) < DEPOT.yields;
     });
   }
-  /** Whether nobody but `but` drives on the street nearer than so many m to a place. */
-  private free({ plan }: Yard, { at }: Pose, metres: number, but?: Mover): boolean {
-    const [lng, lat] = plan.lngLat(at);
-    for (const { movers, tile, perMeter } of this.world.tiles.values()) {
-      const { x, y } = lngLatToTile(tile, lng, lat);
-      for (const m of movers)
-        if (m !== but && m.kind === 'vehicle' && Math.hypot(m.x - x, m.y - y) < metres * perMeter)
-          return false;
-    }
-    return true;
-  }
   /** One that is at the street goes on among the traffic. */
   private joins(yard: Yard, dt: number) {
     const one = yard.rigs.find(({ rig }) => rig.part === 'gone');
@@ -447,7 +420,7 @@ export class DepotWork {
     const { rig, trip } = one,
       { world } = this,
       { out } = yard.plan,
-      lane = this.laneAt(yard.plan.lngLat(out.at), out.way);
+      lane = laneAt(this.world, yard.plan.lngLat(out.at), out.way);
     // One of the city's own may go where others would be stuck.
     rig.mover.service = { id: trip.id };
     const back =
@@ -485,7 +458,7 @@ export class DepotWork {
     if (pose.way[0] * way[0] + pose.way[1] * way[1] < 0.9 || before < -DEPOT.within) return;
     const across: Spot = [at[0] + way[0] * 6, at[1] + way[1] * 6];
     const bay = this.bayFor(yard, trip),
-      ready = !this.moving(yard) && this.free(yard, { at: across, way }, DEPOT.clears, mover); // prettier-ignore
+      ready = !this.moving(yard) && roomAt(world, plan.lngLat(across), DEPOT.clears, mover);
     // With no place for it there, it doesn't wait for one.
     if (!bay) {
       trip.back = false;
@@ -501,58 +474,6 @@ export class DepotWork {
     trip.run = undefined;
     yard.rigs.push({ rig: new Rig(mover, plan, bay, trip.craft, trip.hauls, { pose, v }), trip });
   }
-  /** The lane on which one comes to a place, going its way. */
-  private laneAt([lng, lat]: LngLat, way: LngLat): Lane | undefined {
-    for (const life of this.world.tiles.values()) {
-      const { geo, perMeter: pm } = life,
-        { x, y } = lngLatToTile(life.tile, lng, lat);
-      if (!this.world.owns(life, { x: x / pm, y: y / pm })) continue;
-      let best: (Lane & { off: number }) | undefined;
-      for (let line = 0; line < geo.kinds.length; line++) {
-        let along = 0;
-        for (let i = geo.starts[line]!; i < geo.starts[line + 1]! - 1; i++) {
-          const [ax, ay, bx, by] = [0, 1, 2, 3].map((k) => geo.coords[2 * i + k]!) as [number, number, number, number]; // prettier-ignore
-          const [dx, dy] = [bx - ax, by - ay],
-            long = Math.hypot(dx, dy) || 1;
-          const on = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / long ** 2)),
-            off = Math.hypot(ax + dx * on - x, ay + dy * on - y) / pm,
-            straight = (dx * way[0] + dy * way[1]) / long;
-          if (
-            off < Math.min(4, best?.off ?? Infinity) &&
-            Math.abs(straight) > 0.8 &&
-            geo.kinds[line]! <= LifeLine.roadMinor
-          ) {
-            const from = (along + long * on) / pm;
-            const dir = straight > 0 ? 1 : -1;
-            best = {
-              ...{ life, line, dir, off, at: dir === 1 ? from : life.lineLength(line) / pm - from },
-              on: tileToLngLat(life.tile, { x: ax + dx * on, y: ay + dy * on }),
-            };
-          }
-          along += long;
-        }
-      }
-      if (best) return best;
-    }
-    return undefined;
-  }
-  /** One on its lane on the way out, before it is among the traffic. */
-  private driver(yard: Yard, { id, craft }: Trip): Mover | undefined {
-    const { out } = yard.plan,
-      lane = this.laneAt(yard.plan.lngLat(out.at), out.way);
-    if (!lane) return undefined;
-    const { life, line, dir, at } = lane,
-      { perMeter: pm } = life;
-    return life.placeSeed(
-      {
-        ...{ kind: 'vehicle', vehicle: craft, line, dir, from: 0, d: 0, extra: true },
-        ...{ speed: DEPOT.pace * pm, v: 0, paint: Paint.yellow, lane: 0, pause: 0, rank: 0 },
-        ...{ x: 0, y: 0, hx: 1, hy: 0, routing: { seed: hashString(id) >>> 0, turns: 0 } },
-      },
-      (dir === 1 ? at : life.lineLength(line) / pm - at) * pm,
-    );
-  }
-
   // What there is to see ----------------------------------------------------------------------
 
   private remark(owner: object, mood: EmojiMood, says?: DialogueWork) {
