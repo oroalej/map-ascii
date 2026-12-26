@@ -21,6 +21,7 @@ import {
 } from './lib/first-seen';
 import { readFootprints } from './lib/first-seen-footprints';
 import { temporalGrids, utmEpsg, utmZone, YEARS } from './lib/first-seen-rasters';
+import { LAID_ID_PREFIX } from './lib/laid-estates';
 import { onTheMap } from './lib/seen-houses';
 import { paths } from './step';
 
@@ -44,7 +45,9 @@ async function firstSeen(slug: string): Promise<FirstSeen> {
     () => true,
     () => false,
   );
-  if (more) footprints.push(...(await readFootprints(houses)));
+  // Those that were built since say themselves from when they are there.
+  if (more)
+    footprints.push(...(await readFootprints(houses)).filter(({ id }) => !id.startsWith(LAID_ID_PREFIX))); // prettier-ignore
   const [lng, lat] = footprints[0]!.polygons[0]![0]![0]!;
   const [zone, south] = [utmZone(lng), lat < 0];
   const buildings = inZone(footprints, zone, south);

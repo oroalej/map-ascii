@@ -16,6 +16,7 @@ import {
   lngLatToTile,
   metersPerUnit,
   ringCentroid,
+  signedArea,
   type TilePoint,
 } from './tile-space';
 
@@ -40,7 +41,7 @@ const GATE = 7;
 const VERGE = 1.5,
   UNIT = 8;
 /** What the archive has of a class goes where its middle is inside one of the rings, or so near to a line, tile units. */
-type Cleared = { of: 'building' | 'tree' } & (
+export type Cleared = { of: 'building' | 'tree' | 'trees' | 'farmland' | 'grass' } & (
   { in: readonly (readonly TilePoint[])[] } | { along: readonly TilePoint[]; by: number }
 );
 /** From where a tree or a lamp is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
@@ -233,21 +234,35 @@ function offLine({ x, y }: TilePoint, a: TilePoint, b: TilePoint): number {
   return Math.hypot(x - a.x - t * dx, y - a.y - t * dy);
 }
 
-/** A layer without what was `cleared`; itself if it has none of that. */
-function without(layer: TileLayerLike, cleared: readonly Cleared[]): TileLayerLike {
+/**
+ * A layer without what was `cleared`; itself if it has none of that. Woods and grass come many patches
+ * to a feature: each goes or stays by itself, with the holes in it.
+ */
+export function without(layer: TileLayerLike, cleared: readonly Cleared[]): TileLayerLike {
   const scale = EXTENT / layer.extent;
-  const all = Array.from({ length: layer.length }, (_, i) => layer.feature(i));
-  const kept = all.filter((feature) => {
-    const asked = cleared.filter(({ of }) => of === feature.properties.class);
-    if (!asked.length) return true;
-    const ring = feature.loadGeometry()[0];
-    if (!ring?.length) return true;
-    const { x, y } = feature.type === 3 ? ringCentroid(ring.slice(0, -1)) : ring[0]!;
-    return !asked.some((one) => isCleared(one, { x: x * scale, y: y * scale }));
-  });
-  return kept.length === all.length
-    ? layer
-    : { extent: layer.extent, length: kept.length, feature: (i) => kept[i]! };
+  let same = true;
+  const kept: TileFeatureLike[] = [];
+  for (let i = 0; i < layer.length; i++) {
+    const feature = layer.feature(i);
+    const { type, properties } = feature;
+    const asked = cleared.filter(({ of }) => of === properties.class);
+    const rings = asked.length ? feature.loadGeometry() : [];
+    let gone = false;
+    const left = rings.filter((ring) => {
+      if (!ring.length) return true;
+      // A hole is wound the other way, and follows its patch.
+      if (type === 3 && signedArea(ring) * signedArea(rings[0]!) < 0) return !gone;
+      const { x, y } = type === 3 ? ringCentroid(ring.slice(0, -1)) : ring[0]!;
+      const at = { x: x * scale, y: y * scale };
+      return !(gone = asked.some((one) => isCleared(one, at)));
+    });
+    if (left.length === rings.length) kept.push(feature);
+    else {
+      same = false;
+      if (left.length) kept.push({ type, properties, loadGeometry: () => left });
+    }
+  }
+  return same ? layer : { extent: layer.extent, length: kept.length, feature: (i) => kept[i]! };
 }
 
 /**

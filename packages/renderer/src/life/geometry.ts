@@ -341,6 +341,8 @@ export type LifeGeometry = {
   perches: Float32Array;
   /** Parking lots' stalls: x, y, then the heading (a unit vector), in tile units. */
   spots: Float32Array;
+  /** Trucks that always stand in some yard, the same way (raster/sites.ts). */
+  trucks?: Float32Array;
   /** Where trains stop: train stations' centers, x, y in tile units. */
   stations: Float32Array;
   /** Markets' centers, where street vendors gather: x, y in tile units. */
@@ -1160,6 +1162,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ),
   ...(g.packedAreas ? areaTransferables(g.packedAreas) : []),
   ...(g.drying ? [g.drying.buffer as ArrayBuffer] : []),
+  ...(g.trucks ? [g.trucks.buffer as ArrayBuffer] : []),
   ...(g.humps ? [g.humps.buffer as ArrayBuffer] : []),
   ...(g.joints ? [g.joints.buffer as ArrayBuffer] : []),
   ...(g.lots ? [g.lots.buffer as ArrayBuffer] : []),
