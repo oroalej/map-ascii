@@ -62,7 +62,7 @@ export function sheetStamp(
           return line(end ? -ay : ax, end ? ax : ay) + (up || left ? 'l' : 'd');
         }
         if (weave === 1) return Math.floor(u / 1.5 + 99) & 1 ? '=a' : '#p';
-        if (weave === 2) return (Math.floor(u / 3 + 99) + Math.floor(v / 3 + 99)) & 1 ? '%a' : '#p';
+        if (weave === 2) return (Math.floor(u / 3 + 99) + Math.floor(v / 3 + 99.5)) & 1 ? '%a' : '#p';
         return deep > 4 * aspect && Math.abs(v) < aspect / 2 ? '=a' : '#p';
       }),
     ),
