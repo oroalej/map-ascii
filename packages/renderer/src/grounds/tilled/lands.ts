@@ -7,13 +7,15 @@
  */
 import { TILLED, type TilledField, type TilledStage } from '@atlas/shared';
 import { clamp, mod } from '../../math';
-import type { Box, Spot } from '../../fields/land';
-import { bend, Way, type Pose } from '../../fields/way';
+import type { Spot } from '../../fields/land';
+import { bend, type Way } from '../../fields/way';
+import { doneAt, landOf, layLanes, poseAt, runOf, type Done, type Land, type Lanes } from '../lanes';
 
 export const TILL = {
-  /** How wide a strip is, m, and how much of the field's edge is left to turn on. */
+  /** How wide a strip is, m, and how much of the field's edge is left to turn on, and how long a strip is at least. */
   strip: 3.2,
   headland: 12,
+  least: 30,
   /** How wide a bend a tractor takes, m, how far behind its middle what it pulls works, and how fast it goes, m/s. */
   round: 4.6,
   tool: 3.3,
@@ -26,111 +28,27 @@ export const TILL = {
 const LANDS = TILLED.length;
 const DAY = 86400;
 
-export type Strip = { v: number; from: number; to: number };
-export type Land = {
-  strips: Strip[];
-  /** The line over all of them, with its turns, and how far along it each starts, m. */
-  way: Way;
-  starts: number[];
-};
-export type LaidField = {
+export type LaidField = Lanes & {
   field: TilledField;
-  /** Its middle on the ground, m, and its corners and the box round them from there. */
-  origin: Spot;
-  corners: Spot[];
-  box: Box;
-  /** One meter along its strips and one across them, m east and south. */
-  along: Spot;
-  across: Spot;
-  /** Where its strips begin across it, and its lands: none where nobody works. */
-  first: number;
+  /** None where nobody works. */
   lands: Land[];
   /** From the end of each land to the start of the next, and how long the tractors take for a land with that, s. */
   moves: Way[];
   seconds: number;
 };
 
-/** Where a line across the ring at `v` goes in and out of it, the longest piece there is. */
-function chord(ring: readonly Spot[], v: number): [number, number] | undefined {
-  const cuts: number[] = [];
-  ring.forEach(([bu, bv], i) => {
-    const [au, av] = ring[mod(i - 1, ring.length)]!;
-    if (av > v !== bv > v) cuts.push(au + ((bu - au) * (v - av)) / (bv - av));
-  });
-  cuts.sort((a, b) => a - b);
-  let best: [number, number] | undefined;
-  for (let i = 0; i + 1 < cuts.length; i += 2)
-    if (!best || cuts[i + 1]! - cuts[i]! > best[1] - best[0]) best = [cuts[i]!, cuts[i + 1]!];
-  return best;
-}
-
-/** Up one strip and down the next: `far` is which way it goes along the first. */
-function landOf(strips: Strip[]): Land {
-  const spots: Spot[] = [];
-  const starts: number[] = [];
-  let far = 0;
-  const add = (more: readonly Spot[]) => {
-    for (const at of more) {
-      const last = spots.at(-1);
-      const step = last ? Math.hypot(at[0] - last[0], at[1] - last[1]) : 0;
-      if (last && step < 1e-6) continue;
-      far += step;
-      spots.push(at);
-    }
-  };
-  let end: Pose | undefined;
-  strips.forEach((strip, k) => {
-    const { from, to } = runOf(strip, k);
-    const way: Spot = [Math.sign(to - from), 0];
-    const start: Pose = { at: [from, strip.v], way };
-    if (end) add(bend(end, start, TILL.round).spots);
-    else add([start.at]);
-    starts.push(far);
-    end = { at: [to, strip.v], way };
-    add([end.at]);
-  });
-  return { strips, way: new Way(spots), starts };
-}
-/** From where to where the tractor's middle goes on the `k`th strip of a land: on until its tool is through, too. */
-const runOf = ({ from, to }: Strip, k: number) =>
-  k & 1 ? { from: to, to: from - TILL.tool } : { from, to: to + TILL.tool };
-
 export function layField(field: TilledField, meters: (at: Spot) => Spot): LaidField {
-  const ring = field.ring.map(meters);
-  const [xs, ys] = [0, 1].map((axis) => ring.map((at) => at[axis]!)) as [number[], number[]];
-  const box0: Box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-  const origin: Spot = [(box0[0] + box0[2]) / 2, (box0[1] + box0[3]) / 2];
-  const corners = ring.map(([x, y]): Spot => [x - origin[0], y - origin[1]]);
-  const [cos, sin] = [Math.cos(field.way), Math.sin(field.way)];
-  const turned = corners.map(([x, y]): Spot => [x * cos + y * sin, y * cos - x * sin]);
-  const vs = turned.map(([, v]) => v);
-  const first = Math.min(...vs);
-  const laid: LaidField = {
-    ...{ field, origin, corners, along: [cos, sin], across: [-sin, cos], first },
-    box: [box0[0] - origin[0], box0[1] - origin[1], box0[2] - origin[0], box0[3] - origin[1]],
-    ...{ lands: [], moves: [], seconds: Infinity },
-  };
-  if (!field.worked) return laid;
-  const all: (Strip | undefined)[] = [];
-  for (let k = 0; first + k * TILL.strip < Math.max(...vs); k++) {
-    const v = first + (k + 0.5) * TILL.strip;
-    // As far as the edge leaves room beside it as well, or it would turn in the hedge.
-    const cuts = [-2, -1, 0, 1, 2]
-      .map((by) => by * TILL.round)
-      .map((aside) => chord(turned, v + aside));
-    const from = Math.max(...cuts.map((cut) => (cut ? cut[0] + TILL.headland : Infinity)));
-    const to = Math.min(...cuts.map((cut) => (cut ? cut[1] - TILL.headland : -Infinity)));
-    all.push(to - from > 30 ? { v, from, to } : undefined);
-  }
-  const strips = all.filter((one) => one !== undefined);
+  const lanes = layLanes(field.ring.map(meters), field.way, TILL);
+  const laid: LaidField = { ...lanes, field, lands: [], moves: [], seconds: Infinity };
+  const { strips } = lanes;
   const each = Math.ceil(strips.length / LANDS);
-  if (each < 2) return laid;
-  const lands = Array.from({ length: LANDS }, (_, i) => landOf(strips.slice(i * each, (i + 1) * each))); // prettier-ignore
+  if (!field.worked || each < 2) return laid;
+  const lands = Array.from({ length: LANDS }, (_, i) => landOf(strips.slice(i * each, (i + 1) * each), TILL)); // prettier-ignore
   const moves = lands.map((land, i) => {
     const next = lands[(i + 1) % LANDS]!;
     const last = land.strips.length - 1;
-    const out = runOf(land.strips[last]!, last),
-      into = runOf(next.strips[0]!, 0);
+    const out = runOf(land.strips[last]!, last, TILL),
+      into = runOf(next.strips[0]!, 0, TILL);
     return bend(
       { at: [out.to, land.strips[last]!.v], way: [Math.sign(out.to - out.from), 0] },
       { at: [into.from, next.strips[0]!.v], way: [Math.sign(into.to - into.from), 0] },
@@ -157,15 +75,8 @@ export function tillClock(time: number, minutes: number, midnight?: number): num
 }
 export const atWork = (minutes: number) => minutes >= TILL.hours[0] && minutes < TILL.hours[1];
 
-/** What a land looks like: so many of its strips are done, and of the next one all behind `front` along it. */
-export type Tilth = {
-  before: TilledStage;
-  after: TilledStage;
-  done: number;
-  front: number;
-  /** Which way along the strip its tractor goes. */
-  dir: 1 | -1;
-};
+/** What a land looks like: what is done to it makes of one stage the next. */
+export type Tilth = Omit<Done, 'works'> & { before: TilledStage; after: TilledStage };
 export type Tractor = {
   /** What it pulls. */
   does: TilledStage;
@@ -196,41 +107,19 @@ export function tillageAt(
   const tractors: Tractor[] = [];
   for (let stage = 0; stage < LANDS; stage++) {
     const j = landIn(round, stage);
-    const { way, starts, strips } = lands[j]!;
+    const land = lands[j]!,
+      { way } = land;
     const speed = way.length / (seconds - moving);
     const gone = Math.min(since * speed, way.length);
-    // The strip it is on, or has just left.
-    let k = starts.length - 1;
-    while (k > 0 && starts[k]! > gone) k--;
-    const { from, to } = runOf(strips[k]!, k);
-    const dir = to > from ? 1 : -1;
-    const into = gone - starts[k]!;
-    const long = Math.abs(to - from);
-    const over = into >= long - 1e-6;
-    tilths[j] = {
-      before: TILLED[stageIn(round - 1, j)]!,
-      after: TILLED[stage]!,
-      done: over ? k + 1 : k,
-      front: over ? strips[Math.min(k + 1, strips.length - 1)]![dir > 0 ? 'to' : 'from'] : from + dir * (into - TILL.tool), // prettier-ignore
-      dir: over ? (-dir as 1 | -1) : dir,
-    };
+    const { works, ...done } = doneAt(land, gone, TILL);
+    tilths[j] = { before: TILLED[stageIn(round - 1, j)]!, after: TILLED[stage]!, ...done };
     const left = since - (seconds - moving);
     const move = moves[j]!;
     const [on, far, pace] = left > 0 ? [move, Math.min(move.length, left * TILL.moves), left * TILL.moves < move.length ? TILL.moves : 0] : [way, gone, speed]; // prettier-ignore
-    const at = on.spot(far);
-    const [a, b] = [on.spot(far - 0.4), on.spot(far + 0.4)];
-    const norm = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     tractors.push({
-      ...{ does: TILLED[stage]!, at, way: [(b[0] - a[0]) / norm, (b[1] - a[1]) / norm] },
-      ...{ works: left <= 0 && into >= TILL.tool && !over, speed: pace },
+      ...{ does: TILLED[stage]!, ...poseAt(on, far), works: left <= 0 && works, speed: pace },
       along: round * (way.length + move.length) + (left > 0 ? way.length : 0) + far,
     });
   }
   return { tilths, tractors };
 }
-
-/** A place in the field's own coordinates as one on the ground, m. */
-export const onGround = ({ origin, along, across }: LaidField, [u, v]: Spot): Spot => [
-  origin[0] + u * along[0] + v * across[0],
-  origin[1] + u * along[1] + v * across[1],
-];
