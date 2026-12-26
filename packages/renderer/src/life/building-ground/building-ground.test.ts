@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { localMetricProjection, type BuildingGround, type DialogueWork, type Grounds } from '@atlas/shared'; // prettier-ignore
 import { insideOf } from '../../grounds/sheet';
@@ -9,9 +8,7 @@ import { Lanes } from './lanes';
 import { SHOVEL, Shovel } from './shovel';
 
 /** The grounds that the first city has: whoever works there has to get by each other and the buildings. */
-const { sites } = JSON.parse(
-  readFileSync(new URL('../../../../../apps/web/public/tiles/naga.grounds.json', import.meta.url), 'utf8'), // prettier-ignore
-) as Grounds;
+const [{ sites }] = Object.values(import.meta.glob('../../../../../apps/web/public/tiles/naga.grounds.json', { eager: true, import: 'default' })) as unknown as [Grounds]; // prettier-ignore
 const TODAY = Date.UTC(2026, 11, 26) / 86_400_000;
 const LONG: Record<string, readonly [long: number, wide: number]> = {
   bulldozer: [6.2, 3],
@@ -19,13 +16,18 @@ const LONG: Record<string, readonly [long: number, wide: number]> = {
   excavator: [4.6, 3],
 };
 
-function at(ground: BuildingGround, env: Partial<LifeEnv> = {}) {
+function at(ground: BuildingGround, env: Partial<LifeEnv> = {}, depth = 0) {
   const plane = localMetricProjection(ground.ring[0]!);
   const meters = ([lng, lat]: readonly [number, number]) => plane.to([lng, lat]);
   const lngs = ground.ring.map(([lng]) => lng),
     lats = ground.ring.map(([, lat]) => lat);
   let bounds = [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)] as const; // prettier-ignore
-  const work = new BuildingWork(ground, { view: () => ({ bounds }) as never });
+  const work = new BuildingWork(ground, {
+    view: () => ({ bounds }) as never,
+    tiles: new Map([
+      ['all', { tile: { z: 0, x: 0, y: 0 }, wading: { depth: () => depth } }],
+    ]) as never,
+  });
   let now = { rain: 0, minutes: 600, today: TODAY, ...env } as LifeEnv;
   const owners = new Map<number, object>();
   return {
@@ -164,6 +166,7 @@ it('rests at night, in rain and in a storm, and is empty in the past', () => {
     expect(all.length).toBeGreaterThan(2);
     for (const one of all)
       expect(one.parked, `${one.fieldLabel} ${JSON.stringify(env)}`).toBe(true);
+    for (const { fieldLabel } of all) expect(fieldLabel).toContain('waiting');
     expect(town.work.tapped(town.owners.get(0)!)).toBeUndefined();
   }
   const town = at(ground!);
@@ -173,6 +176,19 @@ it('rests at night, in rain and in a storm, and is empty in the past', () => {
   expect(town.see()).toEqual([]);
 });
 
+it('stops while water stands on the ground', () => {
+  for (const [depth, waits] of [
+    [0.1, false],
+    [1, true],
+  ] as const) {
+    // prettier-ignore
+    const town = at(ground!, {}, depth);
+    town.step();
+    const diggers = town.see().filter(({ vehicle }) => vehicle === 'excavator');
+    expect(diggers.every(({ parked }) => parked)).toBe(waits);
+  }
+});
+
 it('is over once the view has moved on, and keeps others off', () => {
   const town = at(ground!);
   town.step();
@@ -180,6 +196,11 @@ it('is over once the view has moved on, and keeps others off', () => {
   const [lng, lat] = ground!.buildings[0]!.at;
   expect(town.work.covers([lng, lat])).toBe(true);
   expect(town.work.covers([lng + 0.01, lat])).toBe(false);
+  // Nor is anybody there where nothing of it could be told apart.
+  for (let i = 0; i < 140; i++) town.work.step(0.1, { rain: 0, minutes: 600, today: TODAY }, 14); // prettier-ignore
+  expect(town.see()).toEqual([]);
+  town.step();
+  expect(town.see().length).toBeGreaterThan(0);
   town.looks([lng + 0.02, lat, lng + 0.03, lat + 0.01]);
   for (let i = 0; i < 140; i++) town.step();
   expect(town.see()).toEqual([]);

@@ -395,9 +395,9 @@ export class Site<Life extends SiteGround = TileLife> {
     this.holds = 0;
     this.aim = this.lift(stage);
   }
-  /** How high its jib is, which goes up with a building of many floors, and its hook, m. */
+  /** How high its jib is, which goes up with a tower, and its hook, m. */
   private top({ high }: BuildingProgress) {
-    return Math.max(JIB.up, high + BUILDING.large.over);
+    return this.site.flat ? Math.max(JIB.up, high + BUILDING.large.over) : JIB.up;
   }
   private hook(top: number) {
     const { holds, lowers } = BUILDING.crane;

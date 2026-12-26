@@ -504,7 +504,7 @@ export const BuildingSiteGround = z.strictObject({
         at: LngLat,
         /** Which way its yard and its crane are, degrees clockwise from north. */
         front_deg: z.number().min(0).lt(360),
-        size_m: z.tuple([z.number().min(12).max(60), z.number().min(10).max(40)]),
+        size_m: z.tuple([z.number().min(22).max(60), z.number().min(12).max(28)]),
         storeys: z.int().min(1).max(30),
         began: z.iso.date(),
         days: z.int().min(30).max(2000),

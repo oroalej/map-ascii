@@ -8,9 +8,10 @@ import { bandVisibility, localMetricProjection, type BuildingGround, type Dialog
 import type { Spot } from '../../fields/land';
 import { plus } from '../../fields/way';
 import { insideOf } from '../../grounds/sheet';
-import { lngLatToTile, metersPerUnit } from '../../raster/tile-space';
+import { EXTENT, lngLatToTile, metersPerUnit } from '../../raster/tile-space';
 import { LIFE_ZOOM } from '../config';
-import { BUILDING, buildingAt, Site } from '../construction';
+import { FLOOD, WADE } from '../flood';
+import { BUILDING, buildingAt, Site, type BuildingProgress } from '../construction';
 import type { CrashWorld } from '../crash';
 import type { GroundTalk, GroundWork } from '../ground-work';
 import type { LngLatBounds } from '../procession';
@@ -85,9 +86,14 @@ export class BuildingWork implements GroundWork {
   private readonly box: LngLatBounds;
   private readonly seed: number;
   private readonly lanes: Lanes;
-  private readonly sites: readonly { building: GroundBuilding; site: GroundSite }[];
+  private readonly sites: readonly {
+    building: GroundBuilding;
+    site: GroundSite;
+    now?: BuildingProgress;
+  }[];
   private readonly heap: Heap;
   private readonly push: Spot;
+  private readonly middle: readonly [number, number];
   private trucks: Hauler[] = [];
   /** The first of them loads the trucks. */
   private shovels: Shovel[] = [];
@@ -102,11 +108,12 @@ export class BuildingWork implements GroundWork {
   /** The day of the city, with the hours that have been worked of it. */
   private day = 0;
   private readonly bubbles = new Map<object, Bubble>();
+  private said = 0;
   private readonly told = new WeakMap<Hauler, string>();
 
   constructor(
     private readonly ground: BuildingGround,
-    private readonly world: Pick<CrashWorld, 'view'>,
+    private readonly world: Pick<CrashWorld, 'view'> & Partial<Pick<CrashWorld, 'tiles'>>,
   ) {
     this.plane = localMetricProjection(ground.ring[0]!);
     this.ring = ground.ring.map((at) => this.meters(at));
@@ -117,6 +124,7 @@ export class BuildingWork implements GroundWork {
     const { at, way } = this.lanes.end('tips');
     this.heap = { at: plus(at, way, 1.2), much: 0 };
     this.push = this.meters(ground.push);
+    this.middle = ground.haul[ground.haul.length >> 1]!;
     this.sites = ground.buildings.map((building, i) => ({ building, site: siteOf(ground, building, i) })); // prettier-ignore
   }
   private meters(at: readonly [number, number]): Spot {
@@ -133,10 +141,10 @@ export class BuildingWork implements GroundWork {
     return insideOf(this.ring, ...(this.meters([lng, lat]) as [number, number])) > 0;
   }
 
-  step(dt: number, env: LifeEnv) {
+  step(dt: number, env: LifeEnv, zoom: number = LIFE_ZOOM.vehicle.min) {
     const { today, minutes, windPreset, rain, ahead = 0 } = env;
     if (today === undefined || minutes === undefined) return this.clear();
-    if (!this.near(this.world.view()?.bounds)) {
+    if (zoom < LIFE_ZOOM.vehicle.min || !this.near(this.world.view()?.bounds)) {
       if ((this.away += dt) > CLEARED.gone) this.clear();
       return;
     }
@@ -144,16 +152,19 @@ export class BuildingWork implements GroundWork {
     this.time += dt;
     const [from, to] = this.ground.hours;
     const worked = (minutes / 60 - from) / (to - from);
-    const open = (this.open = worked >= 0 && worked < 1 && rain < CLEARED.rain && windPreset !== 'storm'); // prettier-ignore
+    const open = (this.open = worked >= 0 && worked < 1 && rain < CLEARED.rain && windPreset !== 'storm' && !this.flooded()); // prettier-ignore
     this.day = today + ahead + Math.min(1, Math.max(0, worked));
     this.wet = Math.max(rain, this.wet - dt / CLEARED.dries);
     // On the way to another month nobody is seen to come and go with every day.
-    this.rested = ahead === this.ahead ? this.rested + dt : 0;
+    this.rested = ahead === (this.ahead ?? ahead) ? this.rested + dt : 0;
     this.ahead = ahead;
     const flying = this.rested < LEAP.rests;
-    for (const { site, building } of this.sites) {
-      site.age = Math.floor(this.day) - building.began;
-      if (site.age >= 0) site.step(dt, this.progress(building), open, flying);
+    for (const one of this.sites) {
+      const { site, building } = one,
+        { began, days, storeys } = building;
+      site.age = Math.floor(this.day) - began;
+      one.now = site.age < 0 ? undefined : buildingAt((this.day - began) / days, storeys, true);
+      if (one.now) site.step(dt, one.now, open, flying);
     }
     if (!this.shovels.length) this.begin(open);
     for (const [i, shovel] of this.shovels.entries())
@@ -161,8 +172,14 @@ export class BuildingWork implements GroundWork {
     this.pusher?.step(dt, open);
     this.haul(dt, open);
   }
-  private progress({ began, days, storeys }: GroundBuilding) {
-    return buildingAt((this.day - began) / days, storeys, true);
+  /** Whether water stands on it, as on the smaller sites. */
+  private flooded(): boolean {
+    for (const { tile, wading } of this.world.tiles?.values() ?? []) {
+      if (!wading) continue;
+      const { x, y } = lngLatToTile(tile, ...this.middle);
+      if (x >= 0 && y >= 0 && x < EXTENT && y < EXTENT) return wading.depth(x, y) - FLOOD.kerb > WADE.wet; // prettier-ignore
+    }
+    return false;
   }
   private near(view: LngLatBounds | undefined): boolean {
     if (!view) return false;
@@ -239,7 +256,7 @@ export class BuildingWork implements GroundWork {
     else if (goes === 'far' && wet < CLEARED.dry) this.bubble(truck, 'tired', 'dusty');
   }
   private bubble(owner: object, mood: EmojiMood, says?: DialogueWork, poke?: true) {
-    const id = `${this.ground.id}/${Math.round(this.time * 10)}`;
+    const id = `${this.ground.id}/${this.said++}`;
     this.bubbles.set(owner, { id, mood, until: this.time + CLEARED.bubble, ...(says && { says }), ...(poke && { poke }) }); // prettier-ignore
   }
   /** Whoever drives waves, or sweats at the levers. Nobody sits in one that rests. */
@@ -262,9 +279,8 @@ export class BuildingWork implements GroundWork {
     for (const [owner, { until }] of this.bubbles) if (this.time > until) this.bubbles.delete(owner); // prettier-ignore
     if (!this.shovels.length || (bounds && !this.near(bounds))) return;
     if (zoom >= BUILDING.shown)
-      for (const { site, building } of this.sites)
-        if (site.age >= 0)
-          admitted.push(...site.agents(this.progress(building), zoom, site.age < building.days));
+      for (const { site, building, now } of this.sites)
+        if (now) admitted.push(...site.agents(now, zoom, site.age < building.days));
     if (bandVisibility(LIFE_ZOOM.vehicle, zoom) < 1) return;
     const says = (owner: object, agent: VisibleAgent) => {
       const bubble = this.bubbles.get(owner);
@@ -306,7 +322,7 @@ export class BuildingWork implements GroundWork {
       const { goes, load } = pusher;
       admitted.push(
         says(pusher, {
-          ...{ ...pushes, kind: 'vehicle', vehicle: 'bulldozer', paint: Paint.yellow },
+          ...{ ...pushes, kind: 'vehicle', vehicle: 'bulldozer', paint: Paint.yellow, alone: true },
           ...(goes ? { dusty: dust.pusher } : parked),
           ...(goes === 'back' && { backs: true }),
           fieldLabel: `Bulldozer ${!goes ? 'waiting' : load ? 'spreading earth' : 'at work'} (simulated)`,
@@ -317,13 +333,14 @@ export class BuildingWork implements GroundWork {
       const { pose, v, load, tipping, loading, backs, end } = truck;
       const where = place(pose.at, pose.way);
       if (!where) continue;
-      const does = tipping ? 'tipping its load' : loading ? 'being loaded' : backs ? 'backing up' : load ? 'with a load of earth' : 'on its way back'; // prettier-ignore
+      const rests = !open && v < 0.05 && !tipping;
+      const does = rests ? 'waiting' : tipping ? 'tipping its load' : loading ? 'being loaded' : backs ? 'backing up' : load ? 'with a load of earth' : 'on its way back'; // prettier-ignore
       admitted.push(
         says(truck, {
           ...{ ...where, kind: 'vehicle', vehicle: 'dumptruck', paint: TRUCKS[truck.seed % 3]! },
           earth: tipping || (end === 'tips' && truck.part === 'shuts') ? 'tips' : load,
           ...(v > 1 && { dusty: dust.truck * Math.min(1, v / 4) }),
-          ...(v < 0.05 && parked),
+          ...(rests && parked),
           ...(backs && { backs: true }),
           tips: tipping,
           fieldLabel: `Dump truck ${does} (simulated)`,

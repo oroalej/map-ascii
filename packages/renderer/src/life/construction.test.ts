@@ -177,6 +177,11 @@ describe('a construction site', () => {
     }
   });
 
+  it('keeps its crane as high as it was, however far the building is', () => {
+    for (let age = 25; age < SITES.days; age += 9)
+      expect(thing(siteAt(age).show(), 'crane')?.works?.top, `day ${age}`).toBeUndefined();
+  });
+
   it('is there while the shadow of its jib may reach into the view', () => {
     const { works, site } = siteAt(62);
     const { perMeter } = town();
