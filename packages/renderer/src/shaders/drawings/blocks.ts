@@ -28,6 +28,8 @@ export const BLOCK = {
   /** That of a house by itself, and how many others around it there are few to many. */
   lone: 0.75,
   few: [0.08, 0.35],
+  /** From how many around it a small street in the country runs through an estate, and goes too. */
+  crowded: 0.45,
   /** How much brighter one is that the visitor points at. */
   pointed: 1.6,
   /** How much brighter a roof is that keeps its color. */
@@ -56,6 +58,18 @@ const CIVIC = [
 /** What lies between houses and is no more than a gap from so far: not a plaza, nor a lot. */
 const GAPS = ['road_minor', 'path', 'furniture', 'barrier', 'entrance'] as const;
 
+/** How much of what lies around a place is roofs, 0-1. Goes after drawingGlsl. */
+export const housesAroundGlsl = /* glsl */ `bool roofed(int c) { return ${among(roofClasses)}; }
+float housesAround(vec2 mid) {
+  float near = 0.0;
+  for (int i = 0; i < 12; i++) {
+    float turn = float(i) * 0.5235988 + 0.3;
+    if (roofed(classAt(mid + vec2(cos(turn), sin(turn)) * ((i & 1) == 0 ? ${BLOCK.around.map(float).join(' : ')}) * u_perMeter))) near += 1.0 / 12.0;
+  }
+  return near;
+}
+`;
+
 export const blocksFragment = () =>
   letters(/* glsl */ `${drawingGlsl}
 uniform sampler2D u_picks;     // the characters as they are
@@ -65,9 +79,8 @@ uniform float u_calm;          // 0-1: how far the houses are blocks
 uniform vec3 u_air;            // the color the hour gives everything, and how bright it is
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
-${cellHashGlsl}${skyNoiseGlsl}${riverGlsl}${idGlsl}${quarterAtGlsl}
+${cellHashGlsl}${skyNoiseGlsl}${riverGlsl}${idGlsl}${quarterAtGlsl}${housesAroundGlsl}
 const ivec2 SUBS = ivec2(${SUB.cols}, ${SUB.rows});
-bool roofed(int c) { return ${among(roofClasses)}; }
 ivec2 subOf(vec2 at) {
   return clamp(ivec2((at + u_shift) / u_cell * vec2(SUBS)), ivec2(0), textureSize(u_subClass, 0) - 1);
 }
@@ -82,7 +95,7 @@ void main() {
   // Whatever was picked, or is in focus, keeps the color of that.
   int state = int(texelFetch(u_glyphs, sub / SUBS, 0).b * 255.0 + 0.5) & 3;
   if (state > ${CellState.hover} || (house && u_focus && seen.a > 0.4)) discard;
-  float own = 0.0, near = 0.0;
+  float own = 0.0;
   for (int i = 0; i < 6; i++) {
     vec4 is = texelFetch(u_subClass, subOf(mid + (vec2(i & 1, i >> 1) + 0.5 - vec2(1.0, 1.5)) * u_box / vec2(2.0, 3.0)), 0);
     int there = int(is.r * 255.0 + 0.5);
@@ -90,10 +103,7 @@ void main() {
     if (ofRiver(is) || (gap && there == ${classId('trees')} && is.g > 0.5)) discard;
     if (roofed(there)) own += 1.0 / 6.0;
   }
-  for (int i = 0; i < 12; i++) {
-    float turn = float(i) * 0.5235988 + 0.3;
-    if (roofed(classAt(mid + vec2(cos(turn), sin(turn)) * ((i & 1) == 0 ? ${BLOCK.around.map(float).join(' : ')}) * u_perMeter))) near += 1.0 / 12.0;
-  }
+  float near = housesAround(mid);
   float built = 0.35 * own + 0.65 * near;
   vec4 pick = texelFetch(u_picks, ivec2(gl_FragCoord.xy), 0);
   int glyph = int(pick.a * 255.0 + 0.5) & 127;

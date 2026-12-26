@@ -38,6 +38,7 @@ import { CellState } from '../../picking';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { SCENE } from '../../scene';
 import { asVec3, drawingGlsl, letters } from '../drawings';
+import { BLOCK, housesAroundGlsl } from './blocks';
 import { CONCRETE, concreteGlsl, jointGlsl } from './concrete';
 import { dirtAtGlsl, dirtBandGlsl, dirtGlsl } from './dirt';
 import { dustGlsl, weedDustGlsl } from './dust';
@@ -1369,6 +1370,7 @@ export const farFragment = letters(
     strokeGlsl +
     wetGlsl +
     quarterAtGlsl +
+    housesAroundGlsl +
     /* glsl */ `
 flat in vec4 v_ends;
 flat in int v_rank;
@@ -1376,12 +1378,12 @@ flat in int v_dirt;
 uniform sampler2D u_glyphs;
 uniform vec2 u_gustOffset;
 uniform float u_calm;          // 0-1: how far houses are blocks (drawings/blocks.ts), which run over the small streets
-// Whether a small street has gone here: not in the country, where nothing takes its place, nor one
-// that was picked or is in focus.
+// Whether a small street has gone here: not in the country, where nothing takes its place unless
+// houses crowd around it, nor one that was picked or is in focus.
 bool gone(vec2 mid, vec2 meters, vec4 seen) {
   if (v_rank >= ${RoadRank.mid} || float(cellHash(site() + 377) & 255u) / 256.0 >= u_calm || (u_focus && seen.a > 0.4)) return false;
   int quarter = quarterAt(mid, meters);
-  if (quarter < 0 || quarter == ${quarterIs('country')}) return false;
+  if ((quarter < 0 || quarter == ${quarterIs('country')}) && housesAround(mid) < ${float(BLOCK.crowded)}) return false;
   return (int(texelFetch(u_glyphs, ivec2((mid + u_shift) / u_cell), 0).b * 255.0 + 0.5) & 3) <= ${CellState.hover};
 }
 uniform float u_clears;        // 0-1: this only clears the ground beside a street, and how much of it
