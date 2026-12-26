@@ -34,7 +34,8 @@ export const step: Step = {
     const grid = await fetchGreens(bounds, city.greens.scenes, join(rawDir, files.rawGreens), { offline, refresh }); // prettier-ignore
     const canopy = city.canopy && (await fetchCanopy(regionBounds, join(rawDir, files.rawCanopy), { offline })); // prettier-ignore
     const mapped: Feature[] = [];
-    for await (const feature of readFeatures(join(buildDir, files.merged))) mapped.push(feature);
+    for (const file of [files.merged, files.pastHouses])
+      for await (const feature of readFeatures(join(buildDir, file))) mapped.push(feature);
     // A golf course is mown, and a pond is water, whatever a field looks like from up there.
     mapped.push(...groundFeatures(content.grounds));
     const greens = greensOf(grid, canopyShare(grid, canopy), takenBy(grid, mapped), strippedBy(grid, city.climate?.crops?.strips?.areas), tracedIn(grid, city.greens.traced?.areas)); // prettier-ignore

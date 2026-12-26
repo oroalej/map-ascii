@@ -175,6 +175,8 @@ export type AtlasProperties = Partial<ShopAnchor> & {
   /** Where the renderer anchors the feature's name label. */
   label_lng?: number;
   label_lat?: number;
+  /** It goes over the city's line, so what is drawn past that takes the place of the city's piece (lib/beyond.ts). */
+  whole?: boolean;
   /** From the region download (or derived from it): tiled only to `REGION_TILE_MAX_ZOOM`. */
   region?: boolean;
 } & { [tag in (typeof detailTags)[number]]?: string };

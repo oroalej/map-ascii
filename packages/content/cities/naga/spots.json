@@ -250,6 +250,11 @@
       "id": "power-station",
       "shows": "The Naga Converter Station: steel frames, wires, gravel and the pylons that run out of it",
       "camera": { "lat": 13.6135, "lng": 123.2382, "zoom": 18 }
+    },
+    {
+      "id": "beyond",
+      "shows": "Past the city line: roads, houses and fields go on into the next town",
+      "camera": { "lat": 13.6605, "lng": 123.186, "zoom": 16.5 }
     }
   ]
 }
