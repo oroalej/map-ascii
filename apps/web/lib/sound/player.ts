@@ -10,9 +10,11 @@ import {
   type SoundName,
   type Worded,
 } from './synth';
+import { blur, createSpace } from './space';
 import { GRUMBLERS, KEPT, PARTS, SUNG, takesOf } from './takes';
 import { NOWHERE, placed, type Setting } from './travel';
 import { clamp } from './view';
+import { Wander } from './wander';
 
 const MASTER_GAIN = 1.6;
 /** Seconds a loop takes to follow its level. */
@@ -39,7 +41,10 @@ const DIP = { down: 0.05, up: 0.4 } as const;
 const DIPS_AHEAD = 0.6;
 /** Seconds after which another take of a loop comes in, over so many: the next car, other drops. */
 const CHANGE_AFTER = [14, 32] as const;
-const CHANGE_EASE = 0.6;
+const CHANGE_EASE = 2.4;
+/** Two takes that meet are together as loud as each of them is by itself. */
+const COMES = Float32Array.from({ length: 33 }, (_, i) => Math.sin((i / 32) * (Math.PI / 2)));
+const GOES = COMES.slice().reverse();
 /** The same for the next part of a tune: laps, and seconds to hide the seam. */
 const PART_LAPS = 2;
 const PART_EASE = 0.02;
@@ -70,9 +75,37 @@ export const STEADY: ReadonlySet<LoopName> = new Set([
 /** Loops of one tempo, a whole number of beats long each: started on the beat, they keep step. */
 const IN_STEP: ReadonlySet<LoopName> = new Set(['march', 'marching', 'drums', 'paradeCadence']);
 
-/** Loops that stand around the visitor: one take to the left and another to the right, this far. */
-const AROUND: ReadonlySet<LoopName> = new Set(['leaves', 'grass', 'rice', 'hedge', 'flock']);
+/**
+ * Loops that stand around the visitor: one take to the left and another to the right, this far, and the
+ * closer together the farther off they are.
+ */
+const AROUND: ReadonlySet<LoopName> = new Set([
+  'leaves',
+  'grass',
+  'rice',
+  'hedge',
+  'flock',
+  'rain',
+  'drizzle',
+  'downpour',
+  'rainLeaves',
+  'rainStreet',
+  'wind',
+  'gale',
+  'crickets',
+  'cicadas',
+  'frogs',
+  'crowd',
+  'throng',
+  'market',
+]);
 const APART = 0.55;
+
+/**
+ * How far a loop strays from its pitch and its loudness, and over how many s: nothing alive does the
+ * same thing twice, and the ear must not find where it begins again.
+ */
+const STRAYS = { pitch: [0.012, 6], level: [0.13, 8] } as const;
 
 /**
  * What tall buildings throw back: after so many s, how loud, and from which side. The last of it goes
@@ -128,6 +161,8 @@ type Channel = {
   pan: StereoPannerNode;
   /** Takes the bright end off what is far. */
   far: BiquadFilterNode;
+  /** How much of it the air blurs (space.ts), if any. */
+  blurred?: GainNode;
 };
 /** One take of a loop, sounding. */
 type Turn = {
@@ -264,9 +299,10 @@ function* sides(
     }
     // Two of them are as loud as one was.
     const gain = level.gain * Math.SQRT1_2;
+    const apart = APART * (level.near ?? 1);
     for (const [side, away] of [
-      ['<', -APART],
-      ['>', APART],
+      ['<', -apart],
+      ['>', apart],
     ] as const)
       yield [name, { ...level, gain, pan: clamp(level.pan + away, -1, 1) }, side];
   }
@@ -285,14 +321,17 @@ export class Player {
   private dips = [{ at: 0, level: 1 }];
   private readonly loops = new Map<
     string,
-    Channel & { turn: Turn; drift: number; quietSince: number | null }
+    Channel & { turn: Turn; pitch: Wander; level: Wander; quietSince: number | null }
   >();
-  /** The take of each sound that plays next. */
+  /** The take of each sound that plays next, and the ones that were last, the newest at the end. */
   private readonly takes = new Map<SoundName, number>();
+  private readonly lately = new Map<SoundName, readonly number[]>();
   private readonly shots = new Set<AudioNode>();
   private setting: Setting = NOWHERE;
   /** Into the echo between the buildings, once there has been any. */
   private echo: AudioNode | undefined;
+  /** Into the air that blurs what is far, once anything was. */
+  private space: AudioNode | undefined;
   /** What ends the last answer of each one who gave any. */
   private readonly answers = new Map<string | number, AbortController>();
 
@@ -367,7 +406,7 @@ export class Player {
     return turn && turn.from > this.context.currentTime ? turn.before : turn?.take;
   }
 
-  /** The take that is up: any at first, and then any but the last one. */
+  /** The take that is up: any at first, and then one that hasn't been heard for longest, or nearly. */
   private next(name: SoundName): number {
     let take = this.takes.get(name);
     if (take === undefined) {
@@ -377,9 +416,14 @@ export class Player {
     return take;
   }
 
+  /** Of many takes, none comes again before half of the others had their turn. */
   private played(name: SoundName, take: number) {
     const count = countOf(name);
-    this.takes.set(name, (take + 1 + Math.floor(Math.random() * (count - 1))) % count);
+    if (count < 2) return;
+    const lately = [...(this.lately.get(name) ?? []), take].slice(-Math.ceil((count - 1) / 2));
+    this.lately.set(name, lately);
+    const rested = Array.from({ length: count }, (_, i) => i).filter((i) => !lately.includes(i));
+    this.takes.set(name, rested[Math.floor(Math.random() * rested.length)]!);
   }
 
   /** What plays a take, round and round if it `loops`. */
@@ -392,7 +436,13 @@ export class Player {
     return source;
   }
 
-  private channel(name: SoundName, { gain, pan, near }: Level, inFull = false): Channel {
+  /** `goesOn`: it may come nearer, or go away, while it is heard. */
+  private channel(
+    name: SoundName,
+    { gain, pan, near }: Level,
+    inFull = false,
+    goesOn = false,
+  ): Channel {
     const gainNode = this.context.createGain();
     gainNode.gain.value = gain;
     const panNode = this.context.createStereoPanner();
@@ -405,7 +455,12 @@ export class Player {
       .connect(gainNode)
       .connect(panNode)
       .connect(OPEN.has(name) ? out : air);
-    return { gain: gainNode, pan: panNode, far };
+    const blurs = blur(near, this.setting.open);
+    if (OPEN.has(name) || !(blurs || goesOn)) return { gain: gainNode, pan: panNode, far };
+    const blurred = this.context.createGain();
+    blurred.gain.value = blurs;
+    panNode.connect(blurred).connect(this.around());
+    return { gain: gainNode, pan: panNode, far, blurred };
   }
 
   /** Start this take of a loop, in the place of `last`. */
@@ -424,13 +479,15 @@ export class Player {
     } else if (IN_STEP.has(name)) offset = time % lap;
     else if (part || KEPT.has(name) || SUNG.has(name)) offset = 0;
     if (last) {
-      last.ease.gain.setTargetAtTime(0, at, seconds);
-      last.source.stop(at + 8 * seconds);
+      if (part) last.ease.gain.setTargetAtTime(0, at, seconds);
+      else last.ease.gain.setValueCurveAtTime(GOES, at, seconds);
+      last.source.stop(at + (part ? 8 : 1) * seconds);
     }
     const source = this.source(made, true);
     const ease = this.context.createGain();
     ease.gain.value = last ? 0 : 1;
-    if (last) ease.gain.setTargetAtTime(1, at, seconds);
+    if (last && part) ease.gain.setTargetAtTime(1, at, seconds);
+    else if (last) ease.gain.setValueCurveAtTime(COMES, at, seconds);
     source.connect(ease).connect(into);
     source.onended = () => ease.disconnect();
     source.start(at, made.from + offset);
@@ -473,6 +530,13 @@ export class Player {
     return (this.echo = into);
   }
 
+  private around(): AudioNode {
+    if (this.space) return this.space;
+    const space = createSpace(this.context);
+    space.connect(this.beds.air);
+    return (this.space = space);
+  }
+
   /** Have all else dip under what leads now or soon, on the beat, and come back after it. */
   private dip() {
     const time = this.context.currentTime;
@@ -511,11 +575,12 @@ export class Player {
       if (!loop) {
         const made = this.bank.get(name, take);
         if (!made || ending) continue;
-        const channel = this.channel(name, { ...level, gain: 0 }, HELD.has(name));
+        const channel = this.channel(name, { ...level, gain: 0 }, HELD.has(name), true);
         loop = {
           ...channel,
           turn: this.turn(name, take, made, channel.far),
-          drift: 1,
+          pitch: new Wander(...STRAYS.pitch),
+          level: new Wander(...STRAYS.level),
           quietSince: null,
         };
         this.loops.set(key, loop);
@@ -531,21 +596,18 @@ export class Player {
         source.stop(loop.turn.over);
       }
       loop.quietSince = null;
-      loop.gain.gain.setTargetAtTime(gain, time, FOLLOW);
+      const steady = STEADY.has(name);
+      const swell = steady || HELD.has(name) ? 1 : 1 + loop.level.step(time);
+      loop.gain.gain.setTargetAtTime(gain * swell, time, FOLLOW);
+      loop.blurred?.gain.setTargetAtTime(blur(near, this.setting.open), time, FOLLOW);
       loop.pan.pan.setTargetAtTime(pan, time, FOLLOW);
       loop.far.frequency.setTargetAtTime(brightness(near), time, FOLLOW);
-      // A slow drift in pitch keeps the ear from finding the loop.
-      const drift = 0.96 + 0.08 * Math.random();
-      // What goes past must be heard to: its drift is as slow, but on top of that.
-      if (pitch !== undefined) {
-        loop.drift += 0.08 * (drift - loop.drift);
-        loop.turn.source.playbackRate.setTargetAtTime(pitch * loop.drift, time, FOLLOW);
-      } else if (!STEADY.has(name))
-        loop.turn.source.playbackRate.setTargetAtTime(
-          rate * drift,
-          time,
-          level.rate === undefined ? 3 : 1,
-        );
+      if (steady) continue;
+      loop.turn.source.playbackRate.setTargetAtTime(
+        (pitch ?? rate) * (1 + loop.pitch.step(time)),
+        time,
+        pitch === undefined && level.rate !== undefined ? 1 : FOLLOW,
+      );
     }
     for (const [key, loop] of this.loops) {
       if (heard.has(key)) continue;

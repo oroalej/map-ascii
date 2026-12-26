@@ -53,6 +53,8 @@ type Crowd = {
   near: number;
   /** The nearest that makes a sound of `PASSES`. */
   who?: SoundingAgent;
+  /** One of them, who calls if anybody does: the loudest are the likeliest. */
+  caller?: { pan: number; near: number };
 };
 type Heard = LoopName | ShotName;
 
@@ -105,6 +107,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   wade: 0.2,
   whirl: 0.2,
   drain: 0.17,
+  trimmer: 0.11,
   generator: 0.08,
   homes: 0.22,
   schoolyard: 0.2,
@@ -211,7 +214,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   haltWhistle: 0.05,
   goWhistle: 0.04,
   viva: 0.3,
-  amen: 0.3,
+  amen: 0.39,
   handbells: 0.12,
   creak: 0.2,
   rattle: 0.2,
@@ -238,7 +241,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   // It goes on for a while, so it stays under the street's own voices.
   carAlarm: 0.05,
   keyFob: 0.07,
-  howl: 0.2,
+  howl: 0.34,
   hiss: 0.18,
   skitter: 0.2,
   // What wheels do to the holes and the leaves in the street (wild.ts `CUES`): under every voice there.
@@ -314,7 +317,6 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   seedling: 0.08,
   sickle: 0.14,
   bees: 0.05,
-  trimmer: 0.09,
   quacks: 0.24,
   sweep: 0.15,
   applause: 0.2,
@@ -571,6 +573,7 @@ function listen(
       // Whoever stands or sits keeps both feet still.
       const walking = agent.people?.filter((look) => look.flap !== 0).length ?? 0;
       if (walking && !agent.aboard) hear('steps', walking);
+      if (agent.work === 'mow') hear('trimmer');
     }
     if (peddler?.prop === 'fry-cart') hear('sizzle');
     if (peddler?.prop === 'chest-tray') hear('takatak');
@@ -647,6 +650,7 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
       return;
     }
     const part = power / (crowd.power + power);
+    if (name in CALLS_A_MINUTE && Math.random() < part) crowd.caller = { pan: from.pan, near };
     crowd.pan += (from.pan - crowd.pan) * part;
     crowd.near += (near - crowd.near) * part;
     crowd.power += power;
@@ -798,6 +802,7 @@ export function loopLevels(
     // Its organ turns with the carousel, which stands still in a storm.
     else if (name === 'carnival')
       level = ramp(16, 19, s.zoom) * loudness(power) * (1 - s.rain * ramp(0.9, 1.05, s.wind));
+    else if (name === 'trimmer') level = ramp(17.8, 19, s.zoom) * loudness(power);
     else if (name === 'generator') level = ramp(16.5, 19, s.zoom) * loudness(power);
     else if (name === 'whirl' || name === 'drain')
       level = ramp(17.5, 19.5, s.zoom) * loudness(power);
@@ -1043,8 +1048,10 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
   const near = nearness(s.zoom);
   const air = airOf(s, local);
   const out: Call[] = [];
-  for (const [name, { power, pan, near: close }] of heard) {
+  for (const [name, { power, ...middle }] of heard) {
     if (!(name in CALLS_A_MINUTE)) continue;
+    // It is one of them who calls, not something in the middle of them all.
+    const { pan, near: close } = middle.caller ?? middle;
     const call = name as keyof typeof CALLS_A_MINUTE;
     const perMinute = Math.min(
       MOST[call] ?? MOST_A_MINUTE,
