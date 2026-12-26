@@ -126,6 +126,8 @@ export type AtlasOptions = {
   humps?: { derive: boolean };
   /** Where `<city>.quarters.json` is, in a city whose neighborhoods differ (raster/roof-looks.ts). */
   quartersUrl?: string | undefined;
+  /** Where `<city>.roofs.json` is, in a city whose roofs' colors have been measured (raster/roof-paints.ts). */
+  roofsUrl?: string | undefined;
   /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeWays` writes them). */
   unpaved?: string | undefined;
   /** Which streets are concrete (`streets.concrete`), written the same way. */

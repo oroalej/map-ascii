@@ -44,6 +44,8 @@ export type WorkerRequest =
   | { type: 'overgrowth' }
   /** Where `<city>.quarters.json` is, before any tile is asked for. */
   | { type: 'quarters'; url: string }
+  /** Where `<city>.roofs.json` is, before any tile is asked for. */
+  | { type: 'roofs'; url: string }
   /** The city's past, before any tile of another year is asked for. */
   | { type: 'history'; history: CityHistory }
   | ({ type: 'tile' | 'residential'; key: string } & TileId);
@@ -417,6 +419,11 @@ export class TileSource {
   /** Has them look by the kind of quarter they are in. */
   setQuarters(url: string) {
     this.post({ type: 'quarters', url });
+  }
+
+  /** Has them give their roofs the colors that were measured. */
+  setRoofs(url: string) {
+    this.post({ type: 'roofs', url });
   }
 
   setHistory(history: CityHistory) {

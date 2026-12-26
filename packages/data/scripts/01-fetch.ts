@@ -14,6 +14,7 @@ import {
   includesBoundary,
 } from './lib/geo';
 import { writeJson } from './lib/io';
+import { fetchRoofPicture } from './lib/roof-picture';
 import { HEIGHTS_MARGIN_KM } from './lib/runoff-heights';
 import { fetchOpenBuildings } from './lib/open-buildings-fetch';
 import {
@@ -367,6 +368,16 @@ export const step: Step = {
         refresh,
       });
       console.log(`  canopy heights: ${canopy.width} × ${canopy.height} cells`);
+    }
+
+    if (city.roof_colors) {
+      const picture = await fetchRoofPicture(
+        detailBbox,
+        city.roof_colors.scenes,
+        join(rawDir, files.rawRoofPicture),
+        { offline, refresh },
+      );
+      console.log(`  picture of the roofs: ${picture.width} × ${picture.height} pixels`);
     }
 
     const parts: OverpassResponse[] = [];
