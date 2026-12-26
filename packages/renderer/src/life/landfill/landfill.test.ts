@@ -5,7 +5,7 @@ import { activityLevels } from '../config';
 import type { VisibleAgent } from '../simulate';
 import { at, home, homePm, serviceTown } from '../testing/service';
 
-const place = ([x, y]: readonly [number, number]) => at([x, y]) as [number, number];
+const place = ([x, y]: readonly [number, number]) => at([x, y]);
 /** At the end of a street that turns off a longer one: the way in, and a face of 50 m. */
 const LANDFILL: Landfill = {
   id: 'heap',

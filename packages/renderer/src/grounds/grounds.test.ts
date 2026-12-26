@@ -62,7 +62,7 @@ it('has a tractor’s driver wave to a click, and nobody once they rest', () => 
   const tractors = (over?: Partial<WildScene>) =>
     all.update(scene(over)).filter(({ vehicle }) => vehicle === 'tractor');
   const [first] = tractors();
-  expect(first).toMatchObject({ kind: 'vehicle', dusty: expect.any(Number) });
+  expect(first).toMatchObject({ kind: 'vehicle', dusty: 0.7 });
   expect(first!.emoji).toBeUndefined();
   all.poke([first!.lng, first!.lat]);
   expect(tractors({ clock: 10.1 })[0]!.emoji).toMatchObject({ mood: 'wave', poke: true });
