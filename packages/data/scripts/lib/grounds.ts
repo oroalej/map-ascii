@@ -1,11 +1,12 @@
 /**
- * The golf course, the ponds, the landfill, the yard of road machines, the large fields and the open country that a city's pack has traced
+ * The golf course, the ponds, the landfill, the yard of road machines, the large fields, the open country and the building sites that a city's pack has traced
  * (`grounds/`), put together for the map (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
 import {
   cropDay,
+  type ClearedGround,
   type ClosedRoad,
   type Depot,
   type GolfCourse,
@@ -187,6 +188,23 @@ const landfillOf = (
   ...(push && { push }),
   ...(from !== undefined && { from }),
 });
+type Cleared = NonNullable<LaidGrounds['site']>;
+const DAY = 86_400_000;
+const siteOf = (id: string, { ring, from, regrown, work }: Cleared): ClearedGround => ({
+  id: id.replace('grounds/', ''),
+  ring: open(ring),
+  ...(from !== undefined && { from }),
+  ...(regrown && { regrown: { ...regrown, bare: regrown.bare.map(open), hollows: regrown.hollows.map(open) } }), // prettier-ignore
+  ...(work && workOf(work)),
+});
+const workOf = ({ buildings, ...work }: NonNullable<Cleared['work']>) => ({
+  ...work,
+  // Along its front, with that on the left.
+  buildings: buildings.map(({ at, front_deg, size_m: [long, deep], storeys, began, days }) => ({
+    ...{ at, way: wayOf((front_deg + 90) % 360), long, deep, storeys },
+    ...{ began: Date.parse(began) / DAY, days },
+  })),
+});
 
 /** To a meter: satellite pictures are good to some 10. */
 const toMeter = (places: LngLat[]) =>
@@ -262,6 +280,7 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   roads: packs.flatMap(({ id, roads }) => (roads ? roadsOf(id, roads) : [])),
   stations: packs.flatMap(({ id, station }) => (station ? [stationOf(id, station)] : [])),
   lines: packs.flatMap(({ id, power_lines }) => (power_lines ? linesOf(id, power_lines) : [])),
+  sites: packs.flatMap(({ id, site }) => (site ? [siteOf(id, site)] : [])),
 });
 
 /** What of them says where nothing else may be drawn (`takenBy`, greens.ts): mown ground, and water. */

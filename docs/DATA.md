@@ -1067,6 +1067,17 @@ Both go into the pack's `grounds/<slug>.json` and through step 16 into `<city>.g
 - **`power_lines`**: `name`, `osm_id`, `kv`, `towers` one by one, `height_m` and how many `wires`. An end that is a frame of the station gets no pylon.
 - Say in the sources' notes which heights and places are estimates.
 
+### Building grounds
+
+A pack file `grounds/<slug>.json` with a `site`: ground that was cleared to build on (SPEC §4 "Building grounds").
+
+- `ring` (its outline), optional `osm_id`, and `from`, the first year it is bare.
+- `regrown`, where grass came back: `from` what year, the `bare` patches that are left, and `hollows` of dark, wet ground, each a closed ring.
+- `work`, only where somebody works. Leave it out if pictures show none. It has all that follows.
+- `haul`: the middle of the trucks' track, from where they are loaded to where they tip. The last 30 m at either end have to be straight, with some 16 m free on one side to swing round. `push`: where to the bulldozer spreads it, at least 14 m off. `trucks`: 1 to 4. `digs`: more excavators, each `[where it stands, where it digs]`.
+- `buildings`: each with `at` (its middle), `front_deg` (which way its yard is), `size_m`, `storeys`, `began` (a date) and `days`.
+- `hours` of work. Say in the `sources`' notes what was seen and what is made up.
+
 ### Food places and dishes
 
 City packs may add `dishes/<slug>.json`: `dish/<slug>` ID, localized name and description, origin (`local`, `regional`, `contested`, `elsewhere`, `unknown`), 3–5 sourced facts and sources. Local and regional origins are relative to the city pack; geographic names belong in curated text. Landmark `known_for` IDs must resolve within that city. Optional `signatures` and `pasalubong` items have a name, optional note and source index into the landmark's sources. Dish facts index their own sources.

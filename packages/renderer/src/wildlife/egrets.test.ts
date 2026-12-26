@@ -146,6 +146,13 @@ it('changes the ridden carabao where it is in the list, and nobody else', () => 
   expect(egrets.update(scene(150, [leads(ridden, 0, 'hand-tractor')])).changed!.size).toBe(0);
 });
 
+it('goes with the bulldozers of a landfill, and with none where somebody builds', () => {
+  const dozer = (over: Partial<VisibleAgent>) => ({ ...leads(withEgrets(3), 0), kind: 'vehicle', vehicle: 'bulldozer', ...over }) as VisibleAgent; // prettier-ignore
+  const birds = (over: Partial<VisibleAgent>) => play(new Egrets(), 0, 60, (clock) => scene(clock, [dozer(over)])).at(-1)!; // prettier-ignore
+  expect(birds({}).length).toBeGreaterThan(3);
+  expect(birds({ alone: true })).toEqual([]);
+});
+
 it('flies up before the cursor, circles, and comes down by the carabao once it has gone', () => {
   const [egrets, id] = [new Egrets(), withEgrets(4)];
   const cursor: LngLat = from([-2, 2]);

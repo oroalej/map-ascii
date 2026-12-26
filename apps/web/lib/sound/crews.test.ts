@@ -186,6 +186,8 @@ it('has the machines of a yard start, scoop, back up and empty their beds', () =
   expect(bed(undefined, 'soil')).toEqual(['gravel']);
   expect(bed(undefined, 'branches')).toEqual(['limbDrag']);
   expect(bed('soil')).toEqual([]);
+  // Where somebody builds its load slides out of it, as earth and stones.
+  expect(new Set(names(() => machine('dumptruck', { tips: true })))).toEqual(new Set(['scatter']));
 });
 
 it('rings when it has just stopped, once, unless it has only just rung', () => {

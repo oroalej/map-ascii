@@ -21,7 +21,7 @@ const TRUCK = VEHICLES.garbagetruck.length / 2;
 export type Pad = { along: number; heap: number; kept?: object | undefined };
 
 /** The same line, so far to its right, m. */
-function beside(spots: readonly Spot[], by: number): Spot[] {
+export function beside(spots: readonly Spot[], by: number): Spot[] {
   return spots.map((spot, i) => {
     const way = unit(less(spots[Math.min(i + 1, spots.length - 1)]!, spots[Math.max(i - 1, 0)]!));
     return plus(spot, [-way[1], way[0]], by);

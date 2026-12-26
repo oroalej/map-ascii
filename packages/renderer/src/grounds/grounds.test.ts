@@ -31,6 +31,16 @@ const laid = {
       hours: [6, 18],
     },
   ],
+  sites: [
+    {
+      id: 'site',
+      ring: square(570, 0, 90),
+      haul: [place(580, 45), place(650, 45)],
+      push: place(655, 30),
+      digs: [],
+      buildings: [],
+    },
+  ],
 } as unknown as Laid;
 const grounds = () => new Grounds(skyAnchor([122.99, 12.99, 123.01, 13.01]), laid);
 const scene = (over: Partial<WildScene> = {}) =>
@@ -50,6 +60,7 @@ it('names what of the grounds is in view, from where they are drawn', () => {
   ];
   expect(all.names(round(50), camera(18))).toEqual(['large-fields']);
   expect(all.names(round(420), camera(18))).toEqual(['landfill']);
+  expect(all.names(round(565), camera(18))).toEqual(['building-ground']);
   expect(all.names(round(250), camera(18))).toEqual([]);
   expect(all.names(round(50), camera(14))).toEqual([]);
   // Open country shows from farther up than the rest.

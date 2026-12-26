@@ -235,6 +235,16 @@
       "camera": { "lat": 13.62, "lng": 123.258, "zoom": 19 }
     },
     {
+      "id": "housing-site",
+      "shows": "The housing site off Panganiban Drive: grass with bare patches and a wet hollow",
+      "camera": { "lat": 13.6233, "lng": 123.197, "zoom": 18.2 }
+    },
+    {
+      "id": "building-ground",
+      "shows": "Ground cleared by Almeda Highway: bare earth, two buildings, trucks on their track",
+      "camera": { "lat": 13.6124, "lng": 123.2134, "zoom": 18.2 }
+    },
+    {
       "id": "red-fields",
       "shows": "Large red fields that tractors plow, harrow and plant strip by strip",
       "camera": { "lat": 13.6226, "lng": 123.2556, "zoom": 17.6 }
