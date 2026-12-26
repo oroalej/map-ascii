@@ -9,6 +9,7 @@ import type { DrawingFrame } from './drawings/frame';
 import { assembly } from './festive/assembly';
 import { linesByTopic, tellBubbles, type ToldBubble } from './festive/bubbles';
 import { christmas } from './festive/christmas';
+import { climb } from './festive/climb';
 import { fiesta } from './festive/fiesta';
 import { meet } from './festive/meet';
 import { newYear } from './festive/new-year';
@@ -23,6 +24,7 @@ import type {
   FestiveSound,
   FestiveTapKind,
   Festivity,
+  Parted,
 } from './festive/types';
 import { undas } from './festive/undas';
 import {
@@ -51,6 +53,7 @@ const PARTS: readonly (() => Festivity)[] = [
   assembly,
   meet,
   practice,
+  climb,
   undas,
   fiesta,
   christmas,
@@ -287,6 +290,11 @@ export class Festive {
       return part.stands || !frame.stands ? own : own.map((bubble) => ({ ...bubble, high: 0 }));
     });
     return tellBubbles(weathered(all, frame.weather), this.lines, frame.bounds, frame.stands);
+  }
+
+  /** Where its people and lights part the wisps of cloud on a mountain. */
+  get parted(): Parted[] {
+    return this.laid ? this.on.flatMap((part) => part.parts?.() ?? []) : [];
   }
 
   get seen(): FestiveSeen[] {
