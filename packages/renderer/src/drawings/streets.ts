@@ -27,7 +27,7 @@ import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
-import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
+import { leastRank, ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { roadPlace, type RoadTarget } from '../roads';
 import { SCENE } from '../scene';
@@ -466,10 +466,6 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
 /** Whether the streets are drawn as lines, so the ground's characters leave them out. */
 export const streetsLined = (gl: GL, programs: Programs, camera: CameraState): boolean =>
   isFar(camera) && !!linkLines(gl, programs);
-
-/** The smallest streets there is room for from afar, where a character covers so many m. */
-export const leastRank = (meters: number): RoadRank =>
-  meters < 10 ? RoadRank.service : meters < 20 ? RoadRank.minor : RoadRank.mid;
 
 /** The streets from afar, the larger ones over the smaller, and all of them over the houses. */
 export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {

@@ -1,4 +1,5 @@
 /** The tile's lines, end to end: which one runs on into which, and how wide each is. */
+import { RoadRank } from '../../raster/road-records';
 import {
   ADOPT,
   CROSSING_WALK_PAST_M,
@@ -13,7 +14,7 @@ import {
 } from '../config';
 import { SegmentGrid } from '../continuity';
 import { DOG_PAINTS } from '../dogs';
-import { type LifeLine, vertexKey } from '../geometry';
+import { LifeLine, vertexKey } from '../geometry';
 import { bornLane } from '../lane-choice';
 import { hasTurnSignals } from '../turn-signals';
 import { type CraftType, pickVehicle, trafficRoadFor, TRAIN_PAINTS, VEHICLES } from '../vehicles';
@@ -24,6 +25,14 @@ import { placeInDistrict, spawnGroup } from './spawn';
 import type { TileLife } from './tile-life';
 import { moveTrain } from './trains';
 import { trapped } from './way-round';
+
+/** How large a street a line is; only roads have a rank. */
+export function rankOf({ geo, serviceStreetIds }: TileLife, line: number): RoadRank {
+  const kind = geo.kinds[line];
+  if (kind === LifeLine.roadMajor) return RoadRank.major;
+  if (kind === LifeLine.roadMid) return RoadRank.mid;
+  return serviceStreetIds.has(geo.lineIds?.[line] ?? -1) ? RoadRank.service : RoadRank.minor;
+}
 
 export function lastVertex(life: TileLife, line: number) {
   return life.geo.starts[line + 1]! - 1;

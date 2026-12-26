@@ -138,6 +138,7 @@ function lay(pen: Pen, agent: VisibleAgent) {
   const { vehicle, kind, peddler } = agent;
   pen.long = shadowOf(agent);
   pen.owner = agent.inspectionId ?? -1;
+  pen.who = idOf(agent);
   pen.flags = held(pen, lifeFocusOf(agent)) | (pen.aloft ? CellBit.bird : 0);
   // One with its beacon on only stands there: its crew is at work, and its lamps are its own.
   if (agent.works || agent.branch || (agent.parked && !agent.beacon)) pen.flags |= Flag.still;
