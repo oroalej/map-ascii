@@ -1,7 +1,7 @@
 /**
  * Where a city's schools gather, and when (`<city>.gatherings.json`, DATA.md): the flag ceremony in
- * each school's yard, and the days on which athletes meet at its sports complex. All of it goes by
- * the school calendar. Zod-free: the browser reads the file.
+ * each school's yard, and the days on which athletes meet at its sports complex, all by the school
+ * calendar; and the camp of those who climb its mountain. Zod-free: the browser reads the file.
  */
 import type { SchoolCalendar } from './school-year';
 import type { NthWeekday } from './seasons';
@@ -68,11 +68,29 @@ export type CeremonyConfig = {
   uniforms?: { school: string; shirt: string; legs: string }[];
   sources: Source[];
 };
+/** Hikers who sleep at a camp on a mountain's trail and go on to its top in the dark, a party a night. */
+export type ClimbConfig = {
+  title: LocalizedText;
+  /** The mapped way that they walk, `osm:way/<id>`. */
+  trail: string;
+  /** Where on it they pitch their tents. */
+  camp: [lng: number, lat: number];
+  /** A party has so many groups at most, and a group so many hikers with a guide before them. */
+  groups: number;
+  each: number;
+  /**
+   * When they are on their way, between these minutes of the day: up to the camp, and on the next day
+   * to the top, back to the camp, and down again.
+   */
+  hours: { up: Hours; climb: Hours; back: Hours; down: Hours };
+  sources: Source[];
+};
 /** The city pack's `gatherings`. */
 export type GatheringsConfig = {
   calendar: SchoolCalendar & { sources: Source[] };
   ceremony?: CeremonyConfig;
   venues?: VenueConfig[];
+  climb?: ClimbConfig;
 };
 
 export type RuntimeVenue = Omit<VenueConfig, 'sources' | 'title'>;
@@ -95,10 +113,15 @@ export type SchoolYard = {
   /** The color of its pupils' shirts and of what they wear below, if not white over blue or red. */
   wears?: [shirt: number, legs: number];
 };
+/** The trail as a line, from its foot to the top. */
+export type RuntimeClimb = Omit<ClimbConfig, 'sources' | 'title' | 'trail'> & {
+  trail: [lng: number, lat: number][];
+};
 export type CityGatherings = {
   version: 1;
   calendar: SchoolCalendar;
   ceremony?: Omit<CeremonyConfig, 'sources' | 'also' | 'uniforms'>;
+  climb?: RuntimeClimb;
   venues: RuntimeVenue[];
   yards: SchoolYard[];
 };
@@ -111,6 +134,7 @@ export const isGatheringsShape = (v: unknown): v is CityGatherings =>
   isRecord(v.calendar) &&
   Array.isArray(v.calendar.terms) &&
   Array.isArray(v.calendar.holidays) &&
+  (v.climb === undefined || (isRecord(v.climb) && Array.isArray(v.climb.trail))) &&
   Array.isArray(v.venues) &&
   Array.isArray(v.yards) &&
   v.yards.every((yard) => isRecord(yard) && Array.isArray(yard.at) && Array.isArray(yard.pole) && Array.isArray(yard.doors)); // prettier-ignore
