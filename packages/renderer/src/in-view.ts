@@ -83,6 +83,7 @@ export type Seen =
   | AtCrash
   | 'stalls'
   | 'tarps'
+  | 'covers'
   | 'visitors'
   | 'congregations'
   | PeddlerServing
@@ -306,6 +307,7 @@ function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
   const stall = agent.season === 'stalls' ? 'stalls' : lifeFocusOf(agent);
   if (agent.tarp) return [stall, 'tarps'];
+  if (agent.cover) return [stall, 'covers'];
   if (agent.season === 'stalls') return [stall];
   if (agent.holds && meters <= FITS.standing) return ['people', agent.holds];
   return agent.season ? ['people', agent.season] : [lifeFocusOf(agent), ...atCrash(agent)];
@@ -900,7 +902,7 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
-  'potholes', 'branches', 'construction', 'enforcers', 'stalls', 'tarps', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist', 'valley-fog',
+  'potholes', 'branches', 'construction', 'enforcers', 'stalls', 'tarps', 'covers', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist', 'valley-fog',
   'clouds', 'mountain-clouds', 'mountain-shade', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'herd-crossing', 'river-ducks', 'net-fishing', 'lamp-fishing', 'hyacinths', 'clearers', 'rafts', 'straw-fires', 'treads', 'fluff', 'roost', 'swallows', 'termites',

@@ -11,7 +11,7 @@ import { ACTOR_REACH_M } from '../tile/actors';
 import type { TileLife } from '../tile/tile-life';
 import { VEHICLES } from '../vehicles';
 import type { LifeWorld } from './life-world';
-import { vendorGroundIndex } from './peddlers';
+import { barsVendor } from './peddlers';
 
 /** Include buffered geography so neighboring roads and finer owners invalidate admission. */
 function seasonalBounds(world: LifeWorld, life: TileLife): readonly number[] {
@@ -338,7 +338,7 @@ export function reconcileSeasonalTerrain(world: LifeWorld, life: TileLife) {
     const stall = life.stalls[i]!;
     const bodies = life.groundBodies(stall, 0, world.groundSample);
     for (const body of bodies) transform(body);
-    if (vendorGroundIndex(world, terrain).hits(bodies)) {
+    if (barsVendor(world, terrain, stall, bodies)) {
       life.scenes.removeStall(stall);
       life.stalls.splice(i, 1);
     }
