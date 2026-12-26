@@ -29,6 +29,16 @@
       "timed": ["day", "rain"]
     },
     {
+      "id": "rows",
+      "shows": "Blocks of row houses, each house with a roof of its own",
+      "camera": { "lat": 13.6441, "lng": 123.1929, "zoom": 17.8 }
+    },
+    {
+      "id": "red-rows",
+      "shows": "Shorter rows of houses with red roofs",
+      "camera": { "lat": 13.6298, "lng": 123.2238, "zoom": 17.8 }
+    },
+    {
       "id": "streets-without-houses",
       "shows": "Streets that no house was ever built along, tall grass and cattle",
       "camera": {
@@ -290,6 +300,16 @@
       "camera": { "lat": 13.6466, "lng": 123.2895, "zoom": 16.5 }
     },
     {
+      "id": "grassland",
+      "shows": "The big grassland in Carolina, with pale trails across it and herds of cattle",
+      "camera": { "lat": 13.654, "lng": 123.285, "zoom": 16.2 }
+    },
+    {
+      "id": "golden-fields",
+      "shows": "Two crops a year on both sides of a tree-lined road in Carolina: gold and cut by harvesters in March and October",
+      "camera": { "lat": 13.6489, "lng": 123.2743, "zoom": 16.6 }
+    },
+    {
       "id": "landfill",
       "shows": "The landfill at work: heap, face and pit, garbage trucks and bulldozers",
       "camera": { "lat": 13.62, "lng": 123.258, "zoom": 19 }
@@ -383,9 +403,24 @@
       "camera": { "lat": 13.62235, "lng": 123.22, "zoom": 19 }
     },
     {
+      "id": "power-yard",
+      "shows": "The power company's yard: repair trucks in a row, poles, reels of wire, transformers and a crane truck",
+      "camera": { "lat": 13.6186, "lng": 123.232, "zoom": 19 }
+    },
+    {
       "id": "beyond",
       "shows": "Past the city line: roads, houses and fields go on into the next town",
       "camera": { "lat": 13.6605, "lng": 123.186, "zoom": 16.5 }
+    },
+    {
+      "id": "malls",
+      "shows": "The malls and stores on Roxas Avenue: their roofs, machines and trucks",
+      "camera": { "lat": 13.6152, "lng": 123.1918, "zoom": 17 }
+    },
+    {
+      "id": "warehouses",
+      "shows": "The warehouses in Mabolo, with container trucks and forklifts",
+      "camera": { "lat": 13.6104, "lng": 123.1803, "zoom": 17.6 }
     },
     {
       "id": "maze",

@@ -493,6 +493,11 @@ const drawFrame = (
     day: day.cropCalendar.dayOfYear,
     wet: atlas.weather.wetness?.wet,
     flow: atlas.weather.flow,
+    clock: {
+      time: atlas.weather.stormSince ?? sharedTime(atlas),
+      minutes: day.cityMinutes,
+      ...(day.midnight !== undefined && { midnight: day.midnight }),
+    },
   });
   wild.fields?.look({
     bounds: viewBounds(atlas),

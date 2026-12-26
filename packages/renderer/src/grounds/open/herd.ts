@@ -28,6 +28,8 @@ const HERD = {
   /** The line has so many corners, at least so far from each other, m. */
   corners: 5,
   leg: 30,
+  /** More than so many go in herds of their own, each at its own end of the field. */
+  most: 14,
 } as const;
 const Dice = { corner: 611, step: 612, heads: 613 } as const;
 /** A herd fills a circle by this angle from one of them to the next, and none stands on another. */
@@ -35,9 +37,29 @@ const GOLDEN = 2.39996;
 
 export type Herd = { seed: number; cows: number; line: readonly Spot[]; far: Float64Array };
 
-export function herdOf(ring: readonly Spot[], cows: number, seed: number): Herd {
+/** All of a field's: of several, each keeps to its share of the field's longer side. */
+export function herdsOf(ring: readonly Spot[], cows: number, seed: number): Herd[] {
+  const count = Math.ceil(cows / HERD.most);
+  return Array.from({ length: count }, (_, i) =>
+    herdOf(ring, Math.floor((cows + i) / count), i ? drawSeedOf(seed, i) : seed, [
+      i / count,
+      (i + 1) / count,
+    ]),
+  );
+}
+export function herdOf(
+  ring: readonly Spot[],
+  cows: number,
+  seed: number,
+  [from, to] = [0, 1],
+): Herd {
   const room = HERD.apart * Math.sqrt(cows) + 3;
-  const [x0, y0, x1, y1] = around(ring);
+  let [x0, y0, x1, y1] = around(ring);
+  const [wide, tall] = [x1 - x0, y1 - y0];
+  // So far from the next herd's share as well.
+  const [by, more] = [from ? room : 0, to < 1 ? room : 0];
+  if (wide > tall) [x0, x1] = [x0 + from * wide + by, x0 + to * wide - more];
+  else [y0, y1] = [y0 + from * tall + by, y0 + to * tall - more];
   const line: Spot[] = [];
   const free = ([x, y]: Spot) => insideOf(ring, x, y) >= room;
   // Straight from one to the next, it keeps off the edge as well.

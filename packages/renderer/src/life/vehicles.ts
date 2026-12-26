@@ -142,9 +142,10 @@ export type EmergencyCraft = 'ambulance' | 'police' | 'firetruck';
 /** What the city's own crews drive: the garbage truck (life/garbage-round.ts), the roller that presses
  * down a repaired road (life/road-repair.ts), the truck of who mends a line (life/line-repair.ts),
  * the one that takes a damaged car away on its bed (life/crash.ts), and what comes from the roads
- * department's yard: a dump truck and a grader (life/depot/). */
+ * department's yard: a dump truck and a grader (life/depot/). And a truck with a container, which
+ * brings something to a warehouse (life/docks/). */
 export type ServiceCraft =
-  'garbagetruck' | 'roller' | 'linetruck' | 'towtruck' | 'dumptruck' | 'grader';
+  'garbagetruck' | 'roller' | 'linetruck' | 'towtruck' | 'dumptruck' | 'grader' | 'container';
 
 /** What goes round a golf course, with two players and their bags (grounds/golfers.ts). */
 export type ClubCraft = 'golfcart';
@@ -153,10 +154,11 @@ export type ClubCraft = 'golfcart';
 export type RescueCraft = 'rescueboat';
 
 /**
- * What works a large field, a landfill, a yard or a road that is built, and never goes on a street (grounds/, life/depot/):
+ * What works a large field, a landfill, a yard or a road that is built, and never goes on a street (grounds/, life/depot/, life/docks/):
  * `length` takes in what a tractor pulls, and leaves out the arm of an excavator.
  */
-export type GroundCraft = 'tractor' | 'bulldozer' | 'excavator' | 'mixertruck';
+export type GroundCraft =
+  'tractor' | 'harvester' | 'bulldozer' | 'excavator' | 'mixertruck' | 'forklift';
 
 /**
  * What a farmer leads along a field (life/simulate.ts `Gatherer`): a carabao, or in some crop
@@ -530,6 +532,17 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     // What it pulls, two wide wheels, the driver's roof between them, and a narrow hood.
     plan: ['DD.DDD....', 'DDDRRRBBBH', 'DDDRRRBBBH', 'DD.DDD....'],
   },
+  harvester: {
+    fine: FINE_PLANS.harvester,
+    height: 2.8,
+    length: 5.2,
+    width: 2.4,
+    speed: 0,
+    paints: [P.orange, P.red],
+    mini: ['▪', '▪'],
+    // Its engine, the tank that fills with grain, the driver's roof, and the reel across its front.
+    plan: ['DDDDDD.N', 'BKKBBBIN', 'BKKBRRIN', 'DDDDDD.N'],
+  },
   bulldozer: {
     fine: FINE_PLANS.bulldozer,
     height: 3,
@@ -563,6 +576,30 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     mini: BAR,
     // An open bed with a rim all round it, and the cab.
     plan: ['TBBBBBBBBBBBBBGH', 'BEEEEEEEEEEBRRGB', 'TBBBBBBBBBBBBBGH'],
+  },
+  container: {
+    fine: FINE_PLANS.container,
+    height: 3.8,
+    // With one of 20 feet on it, the shorter of the two kinds.
+    length: 9,
+    width: 2.5,
+    speed: 0.7,
+    paints: [P.blue, P.red, P.maroon, P.green, P.orange, P.teal],
+    mini: BAR,
+    // The container's ribs, a gap, and a white cab.
+    plan: ['TBBBBBBBBBBB.FGH', 'BRRRRRRRRRRBDFGF', 'TBBBBBBBBBBB.FGH'],
+  },
+  forklift: {
+    fine: FINE_PLANS.forklift,
+    height: 2.2,
+    // Its forks are a third of that.
+    length: 3,
+    width: 1.3,
+    speed: 0,
+    paints: [P.yellow, P.orange],
+    mini: ['▪', '▪'],
+    // The counterweight, a roof over the driver, the mast, and the two forks.
+    plan: ['BBBBDII', 'BRRRD..', 'BBBBDII'],
   },
   grader: {
     fine: FINE_PLANS.grader,

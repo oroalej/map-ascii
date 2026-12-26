@@ -33,12 +33,6 @@ export type ConcretingConfig = {
   source: Source[];
 };
 
-/**
- * Where the trucks for the repairs, the concrete and the branches of a storm come from and go back to:
- * the gate of the city's yard of road machines, whose rows are in the pack's `grounds/`.
- */
-export type DepotConfig = { at: [lng: number, lat: number]; source: Source[] };
-
 /** Police checkpoints at night, where a road crew would have room: one lane is left, and every driver stops. */
 export type CheckpointsConfig = {
   /** From one evening until the next morning, local hours. */
@@ -64,7 +58,6 @@ export type StreetWorksConfig = {
   collection?: CollectionConfig;
   repairs?: RepairsConfig;
   concreting?: ConcretingConfig;
-  depot?: DepotConfig;
   checkpoints?: CheckpointsConfig;
   construction?: ConstructionConfig;
 };
@@ -73,7 +66,6 @@ export type RuntimeStreetWorks = {
   collection?: Runtime<CollectionConfig>;
   repairs?: Omit<Runtime<RepairsConfig>, 'potholes'> & { potholes?: Runtime<PotholesConfig> };
   concreting?: Runtime<ConcretingConfig>;
-  depot?: Runtime<DepotConfig>;
   checkpoints?: Runtime<CheckpointsConfig>;
   construction?: Runtime<ConstructionConfig>;
 };
@@ -91,7 +83,6 @@ export function runtimeStreetWorks({
   collection,
   repairs,
   concreting,
-  depot,
   checkpoints,
   construction,
 }: StreetWorksConfig): RuntimeStreetWorks {
@@ -105,7 +96,6 @@ export function runtimeStreetWorks({
       },
     }),
     ...(concreting && { concreting: { hours: concreting.hours, share: concreting.share } }),
-    ...(depot && { depot: { at: depot.at } }),
     ...(checkpoints && { checkpoints: { hours: checkpoints.hours, share: checkpoints.share } }),
     ...(construction && {
       construction: {

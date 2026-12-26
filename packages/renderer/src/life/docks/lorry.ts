@@ -1,0 +1,66 @@
+/** A truck in a loading yard: in from the street and backward into its bay, there until it is empty, and off again. */
+import type { Pose } from '../../fields/way';
+import { DRIVE, OffRoad } from '../off-road';
+import type { Mover } from '../simulate';
+import { VEHICLES } from '../vehicles';
+import type { Bay, Plan } from './plan';
+
+export const LORRY = {
+  /** How long its engine runs before it sets off, and how long it stands there once it is empty, s. */
+  starts: 2.6,
+  rests: 6,
+} as const;
+/** It comes `in`, `backs` into its bay, `stands` there, `starts`, `waits` until the street is free, drives `out`, and is `gone` once it is there. */
+export type LorryPart = 'in' | 'backs' | 'stands' | 'starts' | 'waits' | 'out' | 'gone';
+
+export class Lorry extends OffRoad {
+  part: LorryPart;
+  since = 0;
+  constructor(
+    readonly id: string,
+    readonly paint: number,
+    private readonly plan: Plan,
+    readonly bay: Bay,
+    /** How many pallets are still on it. */
+    public left: number,
+    /** Itself, once it drives. */
+    public mover?: Mover,
+    from?: { pose: Pose; v: number },
+  ) {
+    super(from?.pose ?? bay.pose, VEHICLES[plan.yard.craft].length / 2);
+    this.part = from ? 'in' : 'stands';
+    if (!from) return;
+    this.v = from.v;
+    this.sets({ way: plan.into(bay, from.pose).ahead, most: DRIVE.ahead });
+  }
+  /** Whether it drives, or is about to: only one of them does at a time. */
+  get moves(): boolean {
+    return !['stands', 'waits', 'gone'].includes(this.part);
+  }
+  private turn(part: LorryPart) {
+    this.part = part;
+    this.since = 0;
+  }
+  /** Its driver gets in. */
+  starts(mover: Mover) {
+    this.mover = mover;
+    this.turn('starts');
+  }
+  /** Off to the street. */
+  leave() {
+    const { plan, pose } = this;
+    this.sets({ way: plan.turns(pose, plan.out), most: DRIVE.ahead, ends: DRIVE.turns });
+    this.turn('out');
+  }
+  step(dt: number) {
+    this.since += dt;
+    const { part, plan, bay, leg } = this;
+    if (part === 'starts' && this.since >= LORRY.starts) return this.turn('waits');
+    if (!['in', 'backs', 'out'].includes(part) || !leg) return;
+    if (part === 'backs' && this.since < DRIVE.shifts) return;
+    if (!this.drive(leg, dt)) return;
+    if (part !== 'in') return this.turn(part === 'out' ? 'gone' : 'stands');
+    this.sets({ way: plan.into(bay, this.pose).back, back: true, most: DRIVE.back });
+    this.turn('backs');
+  }
+}

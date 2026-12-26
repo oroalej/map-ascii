@@ -290,6 +290,12 @@ export const FINE_PLANS = {
       'BrRRRrRRRRRRRRrDDDsLLRVVVBBB',
       'BrEEErEEEEEEEErDhDsLLRVVVBBB',
     ),
+    // With a reel of wire behind the cab, the boom folded beside it.
+    both(
+      'BBWWWAAdAAAdAAAdBBBWWWBmBBBB',
+      'BrRRRrRRRRXKKXrRRRsLLRVVVBBB',
+      'XXXrAAAAAAXKKXAAAPsLLRVVVBBB',
+    ),
   ],
   towtruck: [
     // A flat bed with ribs across it, a rail down each side and the winch at its front, over the rear
@@ -336,6 +342,20 @@ export const FINE_PLANS = {
       ),
     ),
   ],
+  harvester: [
+    // Tracks on both sides, the engine behind the tank of grain, the driver to the right of what the
+    // stalks go up through, and the reel, whose bars turn over the whole width of what it cuts.
+    [
+      'DrDrDrDrDrDrDr..FNFN',
+      'BBBBBBBBBBBBBB..NFNF',
+      'NNsKKKKKKBBBBBIIFNFN',
+      'NNsKKKKKKBBBBBIINFNF',
+      'FFsKKKKKKBBBBBIIFNFN',
+      'FFsKKKKKKBRRRRV.NFNF',
+      'BBBBBBBBBBRRRRV.FNFN',
+      'DrDrDrDrDrDrDr..NFNF',
+    ],
+  ],
   bulldozer: [
     both(
       'DrDrDrDrDrDrDr..NN',
@@ -379,6 +399,18 @@ export const FINE_PLANS = {
       'KKKKKsNNNNNNNNNNN..N.BRRRVVBB',
       'KKKKKsNNNNNNNNNNNNNN.BRRRVVBB',
     ),
+  ],
+  container: [
+    both(
+      'BBWWWWWWWWBBBBBBBBBBBBBB.FFWWWWFmFF',
+      'dBBrBBrBBrBBrBBrBBrBBrBBDFFFFFFVVFH',
+      'dBBrBBrBBrBBrBBrBBrBBrBBDFsRRRRVVFF',
+    ),
+  ],
+  forklift: [
+    // Nothing on its forks, and a pallet with boxes.
+    both('DDBBBWWN....', 'BBsRRRBNIIII', 'BBsRRRBN....'),
+    both('DDBBBWWNXXXX', 'BBsRRRBNXrXX', 'BBsRRRBNXrXX'),
   ],
   grader: [
     // The engine between its rear wheels, the cab, the slim frame with the blade under it, and the

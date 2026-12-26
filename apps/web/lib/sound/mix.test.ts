@@ -63,12 +63,16 @@ it('runs the city’s own vehicles on engines of their own, and hears none that 
   expect(heard(agent('towtruck'))).toEqual(['truck']);
   expect(heard({ ...agent('roller'), parked: true })).toEqual([]);
   // Whoever works the same ground all day is no more than a hum.
-  for (const vehicle of ['tractor', 'bulldozer', 'excavator'] as const) {
+  for (const vehicle of ['tractor', 'harvester', 'bulldozer', 'excavator'] as const) {
     expect(heard({ ...agent(vehicle), parked: true })).toEqual([]);
     expect(gain('truck', scene({ agents: [agent(vehicle)] }))).toBeLessThan(
       0.7 * gain('truck', scene({ agents: [agent('towtruck')] })),
     );
   }
+  expect(heard(agent('container'))).toEqual(['airBrake', 'truck']);
+  expect(gain('diesel', scene({ agents: [agent('forklift')] }))).toBeLessThan(
+    0.7 * gain('diesel', scene({ agents: [agent('jeepney')] })),
+  );
   // The drum of a mixer truck turns, and that is all one hears of it.
   expect(heard(agent('mixertruck'))).toEqual(['mixer']);
   // What lies about the pit makes no sound, and beside a truck a roller adds nothing.

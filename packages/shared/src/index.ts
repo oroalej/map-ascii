@@ -20,6 +20,7 @@ export * from './hash';
 export * from './quarters';
 export * from './overlay-cover';
 export * from './roof-colors';
+export * from './row-houses';
 export * from './silt';
 export * from './lay';
 export * from './strips';

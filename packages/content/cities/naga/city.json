@@ -33,6 +33,15 @@
     "credit": "More houses missing from OpenStreetMap: Google Open Buildings 2.5D Temporal (CC BY 4.0), seen in 2023 satellite pictures; outlines straightened.",
     "source": "Google Research, Open Buildings 2.5D Temporal, https://sites.research.google/gr/open-buildings/temporal . Its picture of 2023 says how surely each square meter is under a roof. Where that shows a roof and neither OpenStreetMap nor Open Buildings v3 nor Microsoft has a footprint, a plain rectangle of the same size, place and direction stands for it. Houses built since 2023 are not in it. The roofs inside mapped cemeteries, from the same footprints and picture, are drawn as tombs; their height of 3 m is an estimate."
   },
+  "row_houses": {
+    "house_m": 7,
+    "areas": [
+      [123.2024, 13.6439, 123.2057, 13.6465],
+      [123.222, 13.6282, 123.2254, 13.6312]
+    ],
+    "ways": ["osm:way/317474939"],
+    "source": "OpenStreetMap has these blocks as one building each (building=terrace, named Block 8 and so on), and the footprints of the areas in San Felipe and Concepcion Grande are as long. Sentinel-2 pictures of 2026 show roofs of many colors in each. How long a house is along its row, 7 m, is an estimate, and so is where one ends."
+  },
   "canopy": {
     "min_height_m": 4,
     "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",
@@ -384,6 +393,20 @@
             [123.289688, 13.649006],
             [123.289614, 13.649549],
             [123.288986, 13.64954]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.272463, 13.647807],
+            [123.272423, 13.647903],
+            [123.272325, 13.647943],
+            [123.272227, 13.647903],
+            [123.272186, 13.647807],
+            [123.272226, 13.647711],
+            [123.272324, 13.647672],
+            [123.272422, 13.647711],
+            [123.272463, 13.647807]
           ]
         },
         {
@@ -749,9 +772,58 @@
             [123.29143, 13.652115]
           ],
           "wide_m": 10
+        },
+        {
+          "line": [
+            [123.273809, 13.652517],
+            [123.273846, 13.652064],
+            [123.273901, 13.651522],
+            [123.273955, 13.650934],
+            [123.27402, 13.650256]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.274043, 13.649966],
+            [123.274074, 13.649532],
+            [123.274129, 13.648899],
+            [123.274206, 13.648375]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.273976, 13.652516],
+            [123.274012, 13.652064],
+            [123.274067, 13.651522],
+            [123.27413, 13.650843]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.274157, 13.650572],
+            [123.274195, 13.650165],
+            [123.27424, 13.649532],
+            [123.274295, 13.648899],
+            [123.274364, 13.648429]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.274455, 13.647886],
+            [123.274598, 13.647181],
+            [123.274755, 13.646394],
+            [123.274902, 13.645734],
+            [123.27504, 13.645028],
+            [123.275195, 13.644332]
+          ],
+          "wide_m": 6
         }
       ],
-      "source": "Traced on Sentinel-2 pictures of 2024 to 2026 (scenes) and on the canopy heights, which show the walls below Mount Isarog as lines of trees 15 to 20 m wide between fields. The clump of trees in the open plain below the forest, the straight edge of the wood south of it, and the clump and the line of trees west of the cornfield in Carolina are from the same pictures. Behind Vista Mall the pictures show grass that turns to bare earth in the dry months. Good to some 5 m. Which crops grow there, and that cattle graze behind the mall, is illustrative. In the Naga City Ecology Park the woods are what stands higher than about 3 m on the canopy heights."
+      "source": "Traced on Sentinel-2 pictures of 2024 to 2026 (scenes) and on the canopy heights, which show the walls below Mount Isarog as lines of trees 15 to 20 m wide between fields. The clump of trees in the open plain below the forest, the straight edge of the wood south of it, and the clump and the line of trees west of the cornfield in Carolina are from the same pictures, as are the two rows of trees along the road between the golden fields there and the clump in the western one. Behind Vista Mall the pictures show grass that turns to bare earth in the dry months. Good to some 5 m. Which crops grow there, and that cattle graze behind the mall, is illustrative. In the Naga City Ecology Park the woods are what stands higher than about 3 m on the canopy heights."
     },
     "credit": "Woods, grass and fields missing from OpenStreetMap: worked out from modified Copernicus Sentinel-2 data 2024–2026, ESA WorldCover 2021 (© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0) and the canopy heights.",
     "source": "Sentinel-2 L2A cloud-optimized GeoTIFFs, https://registry.opendata.aws/sentinel-2-l2a-cogs/ ; ESA WorldCover 10 m 2021 v200, https://esa-worldcover.org/ . The twelve clearest pictures of the city between January 2024 and December 2026, in seven different months. What stays green through them is drawn as woods, what turns brown or bare as a field, and the rest as grass; no survey, and the kind of tree or crop is not known."
@@ -2891,16 +2963,6 @@
             "title": "Naga City holds truck blessing to boost waste and emergency services",
             "url": "https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/",
             "note": "The city's own garbage trucks. The look of the truck and the crew that rides along are illustrative."
-          }
-        ]
-      },
-      "depot": {
-        "at": [123.2202564, 13.6221849],
-        "source": [
-          {
-            "title": "OpenStreetMap: DPWH-EMD V Area Equipment Section-Camarines Sur",
-            "url": "https://www.openstreetmap.org/way/1487158488",
-            "note": "The highway department's equipment yard in Naga, on the road inside it. That its trucks go to the repairs, the concrete and the fallen branches on this map is illustrative."
           }
         ]
       },

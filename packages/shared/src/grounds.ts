@@ -1,6 +1,6 @@
 /**
  * Grounds that somebody laid out and no map has (`<city>.grounds.json`, DATA.md): a golf course with
- * its holes, ponds with banks of earth round them, a landfill, a yard of road machines, fields
+ * its holes, ponds with banks of earth round them, a landfill, a yard of road machines, yards where trucks are unloaded, fields
  * that tractors work, open country with a year of its own, ground where
  * somebody builds, a road that isn't open yet, a power station with its lines, hot springs with their pools, a garden with a hedge maze, and a forest that has only just been planted. Traced from satellite pictures in the city's pack (`grounds/`) and put
  * together by the pipeline, trees and bunkers too. Zod-free: the tile worker reads and checks it with
@@ -58,22 +58,25 @@ export type Landfill = {
   /** The year it opened. */
   from?: number;
 };
-/** What stands in a yard of road machines (life/depot/). */
-export const DEPOT_CRAFTS = ['dumptruck', 'grader', 'excavator', 'bulldozer', 'roller'] as const;
+/** What stands in a yard of road machines, or of the power company (life/depot/). */
+export const DEPOT_CRAFTS = ['dumptruck', 'grader', 'excavator', 'bulldozer', 'roller', 'linetruck'] as const; // prettier-ignore
 export type DepotCraft = (typeof DEPOT_CRAFTS)[number];
-export const DEPOT_THINGS = ['gravel', 'sand', 'blocks', 'bars', 'hut', 'floodlight'] as const;
+export const DEPOT_THINGS = ['gravel', 'sand', 'blocks', 'bars', 'hut', 'floodlight', 'reels', 'poles', 'transformers'] as const; // prettier-ignore
 /** A place, and which way it faces, radians from east round through south. */
 export type Facing = [lng: number, lat: number, way: number];
 /**
  * Where a city's road machines stand. Its dump trucks and graders leave from here for work on the
- * streets and come back: from the street into a lane, along that, and backward into their bay.
+ * streets and come back: from the street into a lane, along that, and backward into their bay. One of
+ * the power company has the trucks that mend its lines.
  */
 export type Depot = {
   id: string;
+  serves?: 'power';
   /** All of its ground, not closed. */
   yard: Place[];
-  /** Of that, what is driven bare. */
+  /** Of that, what is driven bare, and where more things lie on bare ground. */
   bare: Place[];
+  store?: Place[];
   /** Where they turn off the street, and where they are back on it, each on the side they drive on and facing the way they go. */
   in: Facing;
   out: Facing;
@@ -81,7 +84,7 @@ export type Depot = {
   row: { from: Place; to: Place; crafts: (DepotCraft | null)[]; way: number };
   /** How far before the row the lane is, m. */
   lane: number;
-  /** Where one is loaded, on the lane, and the excavator that does it, with its heap: `heap` is one of `things`. */
+  /** Where one is loaded, on the lane, and the excavator or the crane that does it, with what it takes that from: `heap` is one of `things`. */
   loads: Facing;
   digger: Facing;
   heap: number;
@@ -91,6 +94,30 @@ export type Depot = {
   /** When anybody works there, h; after a storm they go at any hour. */
   hours: [number, number];
 };
+/**
+ * Where trucks are unloaded behind a store or before a warehouse: from the street into a lane, along
+ * that, and backward into a bay, where forklifts take what they bring in under the roof. Who that is
+ * for is not known, so nothing says it.
+ */
+export type LoadingYard = {
+  id: string;
+  /** What of it is driven bare, or has concrete, not closed. */
+  bare?: Place[];
+  paved?: Place[];
+  /** Where they turn off the street, and where they are back on it, as those of a depot. */
+  in: Facing;
+  out: Facing;
+  /** They stand along this line, so many side by side, and face away from the wall behind them. */
+  row: { from: Place; to: Place; bays: number; way: number };
+  /** How far before the row the lane is, and behind it the wall, m. */
+  lane: number;
+  wall: number;
+  craft: (typeof YARD_CRAFTS)[number];
+  forklifts: number;
+  /** When anybody works there, h. */
+  hours: [number, number];
+};
+export const YARD_CRAFTS = ['container', 'truck'] as const;
 /** A field so large that tractors work it, along lines that lie `way`, radians from east round through south. */
 export type TilledField = {
   ring: Place[];
@@ -170,10 +197,11 @@ export const isWorked = (site: ClearedGround): site is BuildingGround => 'haul' 
 /**
  * What a large field looks like: earth as a tractor leaves it (`TILLED`) or with its first rows, a
  * grown crop, dry stubble, tall bright grass or the same as it turns yellow, short grass that cattle
- * graze, pale bare ground, and corn as it grows and as it ripens. Only corn is named: where nobody knows
- * the plants, the map doesn't either.
+ * graze, pale bare ground, corn as it grows and as it ripens, a crop of any other kind when it is ripe,
+ * and grass in the dry months, brown with a green patch here and there. Only corn is named: where nobody
+ * knows the plants, the map doesn't either. Machines cut what is golden, if straw comes after it.
  */
-export const OPEN_LOOKS = ['plowed', 'harrowed', 'sprouts', 'crop', 'straw', 'lush', 'ripe', 'meadow', 'pale', 'corn', 'tassels'] as const; // prettier-ignore
+export const OPEN_LOOKS = ['plowed', 'harrowed', 'sprouts', 'crop', 'straw', 'lush', 'ripe', 'meadow', 'pale', 'corn', 'tassels', 'golden', 'dry'] as const; // prettier-ignore
 export type OpenLook = (typeof OPEN_LOOKS)[number];
 /** So many days a field takes at least from one look to the next: it changes from one end to the other (renderer, grounds/open/year.ts). */
 export const LOOK_LASTS = 11;
@@ -336,6 +364,7 @@ export type Grounds = {
   ponds: Pond[];
   landfills?: Landfill[];
   depots?: Depot[];
+  docks?: LoadingYard[];
   tilled?: TilledField[];
   springs?: Springs[];
   open?: OpenCountry;
@@ -397,11 +426,13 @@ function isLandfill(value: unknown): value is Landfill {
 }
 function isDepot(value: unknown): value is Depot {
   if (!value || typeof value !== 'object') return false;
-  const { id, yard, bare, row, lane, loads, digger, heap, stands, things, hours, ...gate } = value as Partial<Depot>; // prettier-ignore
+  const { id, serves, yard, bare, store, row, lane, loads, digger, heap, stands, things, hours, ...gate } = value as Partial<Depot>; // prettier-ignore
   return (
     typeof id === 'string' &&
+    (serves === undefined || serves === 'power') &&
     places(yard, 3) &&
     places(bare, 3) &&
+    (store === undefined || places(store, 3)) &&
     [gate.in, gate.out, loads, digger].every((at) => numbers(at, 3)) &&
     !!row &&
     places([row.from, row.to], 2) &&
@@ -418,6 +449,22 @@ function isDepot(value: unknown): value is Depot {
       ({ kind, at, long, wide }) => DEPOT_THINGS.includes(kind) && numbers([...at, long, wide], 5),
     ) && // prettier-ignore
     !!things[heap!] &&
+    numbers(hours, 2)
+  );
+}
+function isLoadingYard(value: unknown): value is LoadingYard {
+  if (!value || typeof value !== 'object') return false;
+  const { id, bare, paved, row, lane, wall, craft, forklifts, hours, ...gate } = value as Partial<LoadingYard>; // prettier-ignore
+  return (
+    typeof id === 'string' &&
+    [bare, paved].every((ring) => ring === undefined || places(ring, 3)) &&
+    [gate.in, gate.out].every((at) => numbers(at, 3)) &&
+    !!row &&
+    places([row.from, row.to], 2) &&
+    Number.isInteger(row.bays) &&
+    row.bays > 1 &&
+    [row.way, lane, wall, forklifts].every(Number.isFinite) &&
+    YARD_CRAFTS.includes(craft!) &&
     numbers(hours, 2)
   );
 }
@@ -619,7 +666,7 @@ function isForest(value: unknown): value is YoungForest {
 
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], depots = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [], springs = [], streets = [], studs = [], gardens = [], forests = [] } = value as Partial<Grounds>; // prettier-ignore
+  const { courses, ponds, landfills = [], depots = [], docks = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [], springs = [], streets = [], studs = [], gardens = [], forests = [] } = value as Partial<Grounds>; // prettier-ignore
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -631,6 +678,7 @@ export const isGrounds = (value: unknown): value is Grounds => {
     landfills.every(isLandfill) &&
     Array.isArray(depots) &&
     depots.every(isDepot) &&
+    every(docks, isLoadingYard) &&
     Array.isArray(tilled) &&
     tilled.every(isTilled) &&
     Array.isArray(springs) &&
@@ -648,7 +696,7 @@ export const isGrounds = (value: unknown): value is Grounds => {
 };
 
 /** Those of them that somebody works on in the city's traffic or beside it (the simulation). */
-export type WorkedGrounds = Partial<Pick<Grounds, 'landfills' | 'depots'>> & { sites?: BuildingGround[] }; // prettier-ignore
+export type WorkedGrounds = Partial<Pick<Grounds, 'landfills' | 'depots' | 'docks'>> & { sites?: BuildingGround[] }; // prettier-ignore
 
 /** What a file of them says, packed (packed.ts) or as they are, or nothing where it isn't whole. */
 export function groundsFrom(file: unknown): Grounds | undefined {

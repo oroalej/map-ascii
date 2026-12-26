@@ -3,7 +3,7 @@
  * creeks smoothed until a row of plots can bend along them, and which squares of the ground have any
  * farmland. Zod-free: the browser reads it with `decodeLay`, which throws on anything else.
  */
-import { packVarints, unpackVarints } from './varints';
+import { RangeReader, RangeWriter } from './coder';
 
 /** A smooth line: arcs of the same length one after the other, each going on the way the last one ends. */
 export type LayLine = {
@@ -24,7 +24,8 @@ export type Lay = {
   rows: number;
   farmed: Uint8Array;
 };
-export type LayFile = { lines: string; corner: [number, number]; cols: number; rows: number; farmed: string; water?: string }; // prettier-ignore
+/** `packed`: the lines and then the squares (coder.ts). */
+export type LayFile = { corner: [number, number]; cols: number; rows: number; packed: string };
 
 export const LAY = { arc: 48, square: 64 } as const;
 /** What the whole numbers in the file count: degrees, radians and 1/m. */
@@ -51,40 +52,61 @@ export const layUnits = {
   bend: (v: number) => Math.round(v / UNITS.bend) * UNITS.bend,
 };
 
+/** What the numbers in the file are, for `RangeWriter`: a bend goes by the two before it, a square by those around it. */
+const Kind = {
+  count: 1,
+  east: 2,
+  north: 3,
+  heading: 4,
+  bends: 5,
+  water: 6,
+  bend: 8,
+  square: 32,
+} as const;
+/** How sharp a bend is, from none to the sharpest ones, and past the start of a line. */
+const sharp = (bend: number | undefined) =>
+  bend === undefined ? 5 : [1, 3, 10, 40].filter((most) => Math.abs(bend) >= most).length;
+const bendKind = (bends: readonly number[]) =>
+  Kind.bend + Math.max(sharp(bends.at(-1)), bends.length > 1 ? sharp(bends.at(-2)) : 0);
+/** Squares that are known before another one: how far they are from it. */
+const AROUND = [[-1, 0], [-2, 0], [0, -1], [-1, -1], [1, -1], [2, -1], [-2, -1], [0, -2]] as const; // prettier-ignore
+function squareKind(farmed: Uint8Array, cols: number, at: number) {
+  const x = at % cols;
+  let kind = 0;
+  for (const [dx, dy] of AROUND)
+    kind = kind * 2 + (x + dx < 0 || x + dx >= cols ? 0 : (farmed[at + dy * cols + dx] ?? 0));
+  return Kind.square + kind;
+}
+
 export function encodeLay({ lines, corner, cols, rows, farmed }: Lay): LayFile {
   const whole = (v: number, unit: number) => Math.round(v / unit);
+  const out = new RangeWriter();
   let [x, y] = corner.map((v) => whole(v, UNITS.place)) as [number, number];
-  const numbers = lines.flatMap(({ from, heading, bends }) => {
+  out.count(lines.length, Kind.count);
+  for (const { from, heading, bends, water } of lines) {
     const [east, north] = from.map((v) => whole(v, UNITS.place)) as [number, number];
-    const start = [east - x, north - y];
+    out.number(east - x, Kind.east);
+    out.number(north - y, Kind.north);
     [x, y] = [east, north];
-    return [
-      ...start,
-      whole(heading, UNITS.heading),
-      bends.length,
-      ...bends.map((bend) => whole(bend, UNITS.bend)),
-    ];
-  });
-  // Runs of squares, without and with farmland by turns.
-  const runs: number[] = [];
-  let [run, on] = [0, 0];
-  for (const square of farmed) {
-    if (square !== on) {
-      runs.push(run);
-      [run, on] = [0, square];
+    out.number(whole(heading, UNITS.heading), Kind.heading);
+    out.count(bends.length, Kind.bends);
+    out.bit(water ? 1 : 0, Kind.water);
+    const done: number[] = [];
+    for (const bend of bends) {
+      const now = whole(bend, UNITS.bend);
+      out.number(now, bendKind(done));
+      done.push(now);
     }
-    run++;
   }
-  runs.push(run);
-  const water = lines.flatMap(({ water }, i) => (water ? [i] : []));
-  return { lines: packVarints(numbers), water: packVarints(water), corner: corner.map(layUnits.place) as [number, number], cols, rows, farmed: packVarints(runs) }; // prettier-ignore
+  farmed.forEach((square, at) => out.bit(square, squareKind(farmed, cols, at)));
+  return { corner: corner.map(layUnits.place) as [number, number], cols, rows, packed: out.text() };
 }
 
 /** The outer shape, all that the page looks at: whoever draws the fields decodes it. */
 export const isLayShape = (value: unknown): value is LayFile => {
   if (!value || typeof value !== 'object') return false;
-  const { lines, corner, cols, rows, farmed, water = '' } = value as Partial<LayFile>;
-  return typeof water === 'string' && typeof lines === 'string' && typeof farmed === 'string' && Array.isArray(corner) && corner.length === 2 && corner.every(Number.isFinite) && Number.isInteger(cols) && Number.isInteger(rows); // prettier-ignore
+  const { corner, cols, rows, packed } = value as Partial<LayFile>;
+  return typeof packed === 'string' && Array.isArray(corner) && corner.length === 2 && corner.every(Number.isFinite) && Number.isInteger(cols) && Number.isInteger(rows); // prettier-ignore
 };
 
 export function decodeLay(value: unknown): Lay {
@@ -92,40 +114,31 @@ export function decodeLay(value: unknown): Lay {
     throw new Error(`lay: ${what}`);
   };
   if (!isLayShape(value)) return fail('not one');
-  const { lines: packed, corner, cols, rows, farmed: runs } = value;
+  const { corner, cols, rows, packed } = value;
   if (!(cols > 0 && rows > 0) || cols > MOST.cols || rows > MOST.rows) return fail('squares');
 
   const lines: LayLine[] = [];
-  const numbers = unpackVarints(packed);
+  const farmed = new Uint8Array(cols * rows);
   let [x, y] = corner.map((v) => Math.round(v / UNITS.place)) as [number, number];
   let [arcs, blocks] = [0, 0];
-  for (let at = 0; at < numbers.length;) {
-    const [east, north, heading, count] = numbers.slice(at, at + 4) as [number, number, number, number]; // prettier-ignore
-    at += 4;
-    if (!(count > 0) || at + count > numbers.length) return fail('a line that ends early');
+  const from = new RangeReader(packed);
+  for (let left = from.count(Kind.count); left > 0; left--) {
+    [x, y] = [x + from.number(Kind.east), y + from.number(Kind.north)];
+    const heading = from.number(Kind.heading) * UNITS.heading;
+    const count = from.count(Kind.bends);
+    const water = from.bit(Kind.water);
+    if (!count) return fail('a line without an arc');
     [arcs, blocks] = [arcs + count + 2, blocks + blocksOf(count)];
-    if (arcs > MOST.arcs || blocks > MOST.blocks) return fail('more lines than there is room for');
-    [x, y] = [x + east, y + north];
-    const bends = numbers.slice(at, (at += count)).map((bend) => bend * UNITS.bend);
+    if (arcs > MOST.arcs || blocks > MOST.blocks) return fail('more lines than there is room for'); // prettier-ignore
+    const whole: number[] = [];
+    while (whole.length < count) whole.push(from.number(bendKind(whole)));
+    const bends = whole.map((bend) => bend * UNITS.bend);
     if (bends.some((bend) => Math.abs(bend) > SHARPEST * 1.01)) return fail('too sharp a bend');
-    lines.push({
-      from: [x * UNITS.place, y * UNITS.place],
-      heading: heading * UNITS.heading,
-      bends,
-    });
+    lines.push({ from: [x * UNITS.place, y * UNITS.place], heading, bends, ...(water && { water: true }) }); // prettier-ignore
   }
-  for (const line of unpackVarints(value.water ?? '')) {
-    if (!lines[line]) return fail('water that is no line');
-    lines[line].water = true;
-  }
-  const farmed = new Uint8Array(cols * rows);
-  let square = 0;
-  unpackVarints(runs).forEach((run, i) => {
-    if (run < 0 || square + run > farmed.length) fail('more squares than there are');
-    farmed.fill(i & 1, square, (square += run));
-  });
-  if (square !== farmed.length) return fail('fewer squares than there are');
-  return { lines, corner: corner, cols, rows, farmed };
+  for (let at = 0; at < farmed.length; at++) farmed[at] = from.bit(squareKind(farmed, cols, at));
+  from.done();
+  return { lines, corner, cols, rows, farmed };
 }
 
 /** Where an arc that starts at the origin and heads along x has got after `s` m, and which way it goes. */

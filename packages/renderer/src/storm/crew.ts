@@ -43,10 +43,10 @@ export class CrewLight implements Sight {
     outage.beacon = undefined;
     if (camera.zoom < CREW.zoom) return [];
     const { to } = localMetricProjection(fault.at);
-    // Another one may still be on its way home.
+    // Only the one that is sent for has cones: others are on their way home, or in their yard.
     const truck = agents.find(
-      ({ vehicle, lng, lat }) =>
-        vehicle === 'linetruck' && Math.hypot(...to([lng, lat])) < CREW.near,
+      ({ vehicle, cones, lng, lat }) =>
+        vehicle === 'linetruck' && cones && Math.hypot(...to([lng, lat])) < CREW.near,
     );
     if (!truck?.ahead) return [];
     const at = [

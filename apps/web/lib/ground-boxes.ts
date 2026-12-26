@@ -1,7 +1,7 @@
 import { reachOf, type BBox, type Garden } from '@atlas/shared';
 
 /** What a pack calls the outline of a ground, and the line of a road or of pylons. */
-const GROUND = new Set(['ring', 'outline', 'yard', 'lawn', 'line', 'towers']);
+const GROUND = new Set(['ring', 'outline', 'yard', 'bare', 'paved', 'lawn', 'line', 'towers']);
 type LaidGarden = {
   maze: { at: [number, number]; cells: Garden['maze']['cells']; cell_m: number };
   paths: [number, number][][];

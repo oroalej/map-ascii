@@ -121,13 +121,16 @@ export function serviceTown(
   return {
     /** The day and the weather there. */
     env: { rain: 0, minutes: 600 } as NonNullable<Parameters<LifeWorld['step']>[5]>,
+    /** What the visitor does, or the storm. */
+    acts: undefined as Parameters<LifeWorld['step']>[14],
     world,
     lives,
     empty,
     /** Moves the view. */
     look: (to: typeof view) => void (bounds = look(to)),
     step(dt = 0.05) {
-      world.step(dt, undefined, 18, bounds, undefined, this.env, 0.5);
+      const { env, acts } = this;
+      world.step(dt, undefined, 18, bounds, undefined, env, 0.5, undefined, undefined, undefined, undefined, undefined, undefined, undefined, acts); // prettier-ignore
     },
     /** Runs until `done`, or for so many s; how long it took. */
     until(done: () => boolean, seconds = 240, dt = 0.05, each?: () => void) {
