@@ -1131,6 +1131,20 @@ Picked by the owner on 2026-12-26 (SPEC §4 "Roads being built", "A street that 
 | Its finished stretch | `/naga?lat=13.6336&lng=123.1931&z=20.5` |
 | Both by March | the same with `&month=3` |
 
+## Solar lights in the road to Panicuason
+
+Picked by the owner on 2026-12-26 (SPEC §4 "Lights in the road"; `grounds/panicuason-road-studs.json`). The highway department (DPWH) put solar studs into 5.028 km of the Naga-Carolina-Panicuason Road for some 48 million pesos, to warn drivers and to be seen at night, in rain and in fog ([RPN Radio](https://rpnradio.com/iriga-naga-city-traffic-safety-devices-improve-night-visibility/), read as a search summary; its date is not known, so past years don't have them).
+
+- **Which 5 km is this map's choice**: the last up to where the two-lane road ends in Panicuason ([way 23520755](https://www.openstreetmap.org/way/23520755) and the two that go on from it to the west). The upper road is the darkest and foggiest. Another stretch takes two lines in the pack file (DATA.md "Grounds that no map has").
+- Made up: one light in every row each 12 m, pale blue at the edges and amber in the middle. The road's 6 m are an estimate.
+- The four lines that drivers say of them are not checked by a native speaker yet (`dialogue-review.md`).
+
+| What | Where |
+| --- | --- |
+| The lights, best from 7 PM, in rain or fog | `/naga?lat=13.6652&lng=123.3010&z=18.6` |
+| The row from farther up | `/naga?lat=13.6652&lng=123.3010&z=16.5` |
+| Where they begin, in Panicuason | `/naga?lat=13.6662&lng=123.3178&z=18` |
+
 ## Traffic lights: brownouts, nights and motorcycles
 
 Researched on December 24, 2026. All pages below were opened, through a tool that shortens them, so read a page again before you quote more of it than is here.

@@ -1,5 +1,6 @@
 import * as Comlink from 'comlink';
 import { simulationSeasons } from './seasonal-simulation';
+import type { LitRoad } from './road-lights';
 import {
   eventTime,
   localMetricProjection,
@@ -120,8 +121,8 @@ export interface LifeHost {
   setFarmland(farmland: LifeInit['farmland']): void;
   /** The landfill, the yards of road machines and of the power company, the loading yards and where somebody builds, once somebody comes near one (life/landfill/, life/depot/, life/docks/, life/building-ground/). */
   setGrounds(grounds: WorkedGrounds): void;
-  /** The streets that are rebuilt (life/rebuilding/), and what day it is. */
-  setStreets(streets: readonly RebuiltStreet[], day?: number): void;
+  /** The streets that are rebuilt (life/rebuilding/), what day it is, and the roads with lights in them (life/road-lights.ts). */
+  setStreets(streets: readonly RebuiltStreet[], day?: number, lit?: readonly LitRoad[]): void;
   /** Drop replies produced under a previous season without resetting the population. */
   invalidateFrame(): void;
   /** Clear observer output while keeping compatible ordinary frames and pending replies. */

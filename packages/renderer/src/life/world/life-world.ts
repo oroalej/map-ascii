@@ -27,6 +27,7 @@ import type { FrameProfiler } from '../../profile';
 import { EXTENT, lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import type { TileId } from '../../tiles';
 import { EMPTY_PUFFS } from '../agent-frame';
+import { RoadLights, type LitRoad } from '../road-lights';
 import { admitBirths, type LifeViewContext } from '../births';
 import { Blown, BLOWN, hatOn, outInWind } from '../blown';
 import { groundFor } from '../branch-spots';
@@ -183,6 +184,7 @@ export class LifeWorld {
   readonly carAlarms = new CarAlarms();
   flushing: Flushing[] = [];
   fogMoods = new FogMoods();
+  roadLights?: RoadLights | undefined;
   barkUntil?: WeakMap<Mover, number>;
   tapSources?: TapSources;
   tapReceipts?: readonly TapReceipt[];
@@ -424,7 +426,8 @@ export class LifeWorld {
   /** Streets that are rebuilt, and where their outer lanes are closed for it (life/rebuilding/). */
   rebuilding?: Rebuilding | undefined;
   closures?: Closures | undefined;
-  setStreets(streets: readonly RebuiltStreet[], day?: number) {
+  setStreets(streets: readonly RebuiltStreet[], day?: number, lit: readonly LitRoad[] = []) {
+    this.roadLights = lit.length ? new RoadLights(lit) : undefined;
     this.rebuilding = streets.length
       ? new Rebuilding(streets, (closed) => closeLanes(this, closed))
       : undefined;

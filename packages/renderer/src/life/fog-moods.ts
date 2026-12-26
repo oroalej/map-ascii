@@ -1,8 +1,9 @@
 /**
  * What it makes people do that they can't see far (SPEC.md §4 "Fog in low places"): in thick fog now
  * and then a driver who comes to a crossing without lights sounds the horn before going into it, and
- * somebody shows that they can't see a thing; in a downpour a driver does. Never more than one of each
- * at a time: a foggy morning is a quiet one.
+ * somebody shows that they can't see a thing; in a downpour a driver does. Who has lights in the road to
+ * follow after dark is glad of them instead. Never more than one of each at a time: a foggy morning is
+ * a quiet one.
  */
 import { tileToLngLat } from '@atlas/shared';
 import { LANE } from './config';
@@ -41,8 +42,8 @@ export class FogMoods {
   /** Counts them, for the hash that says who and when: no random stream of the simulation's. */
   private count = 0;
 
-  /** Once per step while there is fog or a downpour. */
-  step(lies: FogLies | undefined, streets: Streets) {
+  /** Once per step while there is fog or a downpour. `lit`: who drives along lights that shine in the road by now. */
+  step(lies: FogLies | undefined, streets: Streets, lit?: (life: TileLife, m: Mover) => boolean) {
     const { emojiClock: clock } = streets;
     this.horn ??= clock + this.within(FOG_MOODS.horns);
     this.feel ??= clock + this.within(FOG_MOODS.feels);
@@ -54,7 +55,8 @@ export class FogMoods {
     if (clock >= this.feel) {
       const afoot = lies && this.draw() < FOG_MOODS.afoot;
       const one = this.pick(afoot ? this.walking(lies, streets) : this.driving(lies, streets));
-      const mood = one && foggyAt(lies, one) ? 'foggy' : 'rained';
+      const guided = one && !afoot && lit?.(one.life, one.m);
+      const mood = guided ? 'guided' : one && foggyAt(lies, one) ? 'foggy' : 'rained';
       one?.life.requestEmoji(one.m, afoot ? 'person' : 'driver', mood, clock);
       this.feel = clock + (one ? this.within(FOG_MOODS.feels) : FOG_MOODS.look);
     }

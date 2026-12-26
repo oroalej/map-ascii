@@ -1097,6 +1097,7 @@ Both go into the pack's `grounds/<slug>.json` and through step 16 into `<city>.g
 - Say in the sources' notes which heights and places are estimates.
 - A road of `roads` may say which mapped streets it takes the place of (`replaces`, OSM way ids), and since when and how fast it is paved (`paving: { since, m_per_day }`), from its last point back.
 - `rebuilt` is a mapped street that is rebuilt while traffic goes on: its `osm_id`, `width_m` from curb to curb, its two ends (`line`, first where they begin) and the days they begin and end (`since`, `until`). Step 16 takes its course from the map and adds what comes in from either side and, for every 24 m, how much room the houses leave beside it.
+- `studs` are solar lights in mapped roads: the pieces that have them in the order one drives along them (`osm_ids`), how far they go (`length_m`), how far apart they are (`every_m`) and how wide the road is between the rows at its edges (`width_m`). `line` says roughly where they begin and end: step 16 goes along the pieces from its first point on and cuts them after `length_m`, and the map fetches the file for a view inside its box, so it has to reach round every bend. To move the lights to another part of the road, change `osm_ids` and `line`. Step 16 fails when a piece is missing, doesn't join the one before or has no light.
 
 ### Estates newer than any map
 

@@ -117,6 +117,7 @@ export type Seen =
   | 'open-country'
   | 'power-station'
   | 'closed-road'
+  | 'road-lights'
   | 'maze'
   | 'playground'
   | 'young-forest'

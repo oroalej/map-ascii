@@ -800,6 +800,18 @@ export const OvergrownGround = z.strictObject({
   /** Those of its streets that are clear all along, though nobody drives there either. */
   clear: z.array(OsmWayId).default([]),
 });
+/** Solar lights set into a road of the map: `length_m` of it, from the first point of `line` on (grounds.ts). */
+export const StudsGround = z.strictObject({
+  name: z.string().min(1),
+  /** The pieces of the road that they lie on, in that order. */
+  osm_ids: z.array(OsmWayId).min(1),
+  /** About how they run: from one end of the first piece on, and as far north, south and so on as they go. */
+  line: z.array(LngLat).min(2),
+  length_m: z.number().min(20).max(50_000),
+  /** From one to the next along the road. */
+  every_m: z.number().min(2).max(60),
+  width_m: z.number().min(3).max(40),
+});
 /** A yard of the power grid, as OpenStreetMap has its frames and wires (grounds.ts). */
 export const PowerStationGround = z.strictObject({
   name: z.string().min(1),
@@ -1546,6 +1558,7 @@ export function contentSchemas(languages?: readonly string[]) {
       open: OpenGround.optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
       rebuilt: RebuiltStreetGround.optional(),
+      studs: StudsGround.optional(),
       station: PowerStationGround.optional(),
       power_lines: z.array(PowerLineGround).min(1).optional(),
       estate: EstateGround.optional(),
@@ -1571,6 +1584,7 @@ export function contentSchemas(languages?: readonly string[]) {
           v.site,
           v.roads,
           v.rebuilt,
+          v.studs,
           v.station,
           v.power_lines,
           v.estate,
@@ -1580,7 +1594,7 @@ export function contentSchemas(languages?: readonly string[]) {
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
+          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, lights in a road, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
         path: ['golf'],
       },
     );
