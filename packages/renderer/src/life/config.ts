@@ -649,8 +649,8 @@ export const kinematicsOf = (craft?: string): Kinematics =>
  * before it gives way to a sharper one on the same segment it is as gentle as `easyRadiusM`; one
  * under `leastAngle` degrees isn't rounded at all. A turn at a junction, from `kerbAngle` degrees on,
  * keeps the inner side of the body off a kerb rounded over `kerbM`, m, but runs at least `leastKerbM`
- * where the streets do. Inside
- * a turn a vehicle gets along the route up to `innerPace` times as fast as it drives.
+ * where the streets do. Inside a turn a vehicle gets along the route up to `innerPace` times as
+ * fast as it drives: less than the sharpest ones need, and it would drop to half its speed there.
  */
 export const FILLET = {
   maxM: 10,
@@ -664,7 +664,7 @@ export const FILLET = {
   kerbAngle: 45,
   kerbM: 2.5,
   leastKerbM: 4,
-  innerPace: 1.5,
+  innerPace: 3.5,
 } as const;
 /** A terrain-cleared corner may run this far past its vertex, m. */
 export const FILLET_RUN_ON_M = 2 * FILLET.maxM;

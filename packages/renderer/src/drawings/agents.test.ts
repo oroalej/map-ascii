@@ -3794,3 +3794,44 @@ describe('a road accident', () => {
     expect(new Set(times.map((time) => at('phone', time))).size).toBe(1);
   });
 });
+
+describe('who comes and goes', () => {
+  /** How dim somebody is whom a car hides from `time` on, and which column their drawing is in. */
+  const fading = (more: Partial<DrawingFrame>, id: number, rate: number) => {
+    const them = agent(0, 0, { inspectionId: id });
+    const from = 400 + id;
+    const all: { column: number; dimmed: number }[] = [];
+    for (let i = 0; i < 0.6 * rate; i++) {
+      const hides = i / rate > 0.3 ? [car(0, 0, { inspectionId: id + 1 })] : [];
+      const seen = draw(frameOf([them, ...hides], {}, { time: from + i / rate, ...more }));
+      const one = seen.findIndex(({ flags }) => !(flags & CellBit.vehicle));
+      if (one < 0) break;
+      const column = sheetAt[one]![0]!;
+      all.push({ column: Math.floor(column), dimmed: column % 1 });
+    }
+    return all;
+  };
+  const check = (all: ReturnType<typeof fading>, rate: number) => {
+    // Never a bit of the drawing beside theirs, and never lit again at the end.
+    expect(new Set(all.map(({ column }) => column)).size).toBe(1);
+    const gone = all.slice(all.findIndex(({ dimmed }) => dimmed > 0)).map(({ dimmed }) => dimmed);
+    expect(gone.length).toBeGreaterThanOrEqual(Math.floor(0.2 * rate) - 1);
+    for (const [i, dimmed] of gone.entries()) {
+      const by = dimmed - (gone[i - 1] ?? 0);
+      expect(by).toBeGreaterThan(0);
+      expect(by).toBeLessThan(5 / rate + 0.04);
+    }
+  };
+
+  it('fades bit by bit, at any frame rate', () => {
+    for (const [i, rate] of [24, 30, 60, 90, 120].entries()) check(fading({}, 9000 + i * 10, rate), rate); // prettier-ignore
+  });
+
+  it('fades as well where they stand up', async () => {
+    glide();
+    const stand = await import('./stand');
+    const { tiltOf } = await import('../tilt');
+    const tilt = tiltOf(30, frameOf([]).view);
+    check(fading({ tilt, stand, shown: {} }, 9100, 60), 60);
+  });
+});

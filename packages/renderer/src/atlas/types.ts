@@ -4,6 +4,7 @@ import type {
   LayFile,
   CameraState,
   CityHistory,
+  CityNames,
   ClimateConfig,
   DialogueChoice,
   EmergencyData,
@@ -213,6 +214,8 @@ export type AtlasOptions = {
   traffic?: TrafficMix;
   /** The city's winds by season (its pack's `climate`); default: a breeze from the east. */
   climate?: ClimateConfig;
+  /** Which names show first and where they keep off (its pack's `names`). */
+  names?: CityNames | undefined;
   /** What some buildings' walls look like (its pack's `facades`), once the map is tilted. */
   facades?: readonly FacadeLook[];
   /** Its big LED screens (its pack's `screens`). */

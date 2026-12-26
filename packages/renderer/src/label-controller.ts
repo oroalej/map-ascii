@@ -4,6 +4,7 @@ import { screenArea, type Grid, type GridPlacement, type View } from './grid';
 import { labelCandidate, labelScreenArea } from './label-candidates';
 import { collectLabel } from './label-collection';
 import { labelFitsArea, labelTouchesArea } from './label-layout';
+import type { NameRules } from './label-names';
 import { labelFocus, placementArea, retentionArea } from './label-stability';
 import type { LabelArea, LabelCandidate } from './labels';
 import {
@@ -32,7 +33,15 @@ const LIFT_SLACK = 0.6;
 /** The labels from the last tile draw, so focus can replace only the overlay. */
 export class AtlasLabels {
   /** `liftIn` is asked once an admission: undefined for a view where nothing leans. */
-  constructor(private readonly liftIn?: (view: View) => NameLift | undefined) {}
+  constructor(
+    private readonly liftIn?: (view: View) => NameLift | undefined,
+    private readonly names?: NameRules,
+  ) {}
+
+  /** The ground that names keep off, in cells of the current window. */
+  private clearCells: LabelArea[] = [];
+  /** The selected feature, if its name waits: it shows only while selected. */
+  private waitingShown = 0;
 
   private labels = new Map<number, TileLabel>();
   private visible: LabelCandidate[] = [];
@@ -133,7 +142,7 @@ export class AtlasLabels {
     for (const { labels, zoom } of sources) {
       for (const label of labels) {
         if (!this.copies.has(label))
-          this.copies.set(label, labelCandidate(label, view, placement, area));
+          this.copies.set(label, labelCandidate(label, view, placement, area, this.names));
         this.sourceZooms.set(label, Math.max(this.sourceZooms.get(label) ?? -Infinity, zoom));
       }
     }
@@ -170,6 +179,11 @@ export class AtlasLabels {
     this.previous.clear();
     const memory = labelMemory(targets);
     for (const [id, label] of this.labels) if (memory?.has(id)) this.previous.set(id, label);
+    this.clearCells = (this.names?.clear(view.camera.zoom) ?? []).map(([w, s, e, n]) => {
+      const [left, top] = placement.toCell(w, n),
+        [right, bottom] = placement.toCell(e, s);
+      return { left, top, right, bottom };
+    });
     this.lift(view, placement.grid);
     this.prepareAdmission(view, placement.grid);
     this.screen = labelScreenArea(view, placement.grid);
@@ -290,6 +304,10 @@ export class AtlasLabels {
     );
   }
 
+  private waiting(selected: number): number {
+    return this.candidates.get(selected)?.selectedVis === undefined ? 0 : selected;
+  }
+
   /** Record misses too: an ineligible focus must not repeat geometry work every frame. */
   private observe(view: View, grid: Grid, selected: number, hover: number): boolean {
     const old = this.inputs;
@@ -379,8 +397,12 @@ export class AtlasLabels {
     focus = this.focus(targets, view, placement.grid, selected, hover),
   ): TileLabel[] {
     this.observe(view, placement.grid, selected, hover);
-    overlayPass(gl, targets, theme, view, placement, this.prepared, programs, focus, commitMemory);
+    overlayPass(gl, targets, theme, view, placement, this.prepared, programs, focus, commitMemory, {
+      selected,
+      clear: this.clearCells,
+    });
     this.focused = focus;
+    this.waitingShown = this.waiting(selected);
     return this.inView(targets, view, placement.grid);
   }
 
@@ -396,7 +418,12 @@ export class AtlasLabels {
   ): TileLabel[] | undefined {
     if (!this.placement || !this.observe(view, grid, selected, hover)) return;
     const focus = this.focus(targets, view, grid, selected, hover);
-    if (focus.length === this.focused.length && focus.every((id, i) => id === this.focused[i]))
+    // Selecting what the mouse is over leaves the focus alike, but may name a place that waits.
+    if (
+      this.waiting(selected) === this.waitingShown &&
+      focus.length === this.focused.length &&
+      focus.every((id, i) => id === this.focused[i])
+    )
       return;
     const placement = { ...this.placement, grid };
     const labels = this.draw(
@@ -437,5 +464,7 @@ export class AtlasLabels {
     this.inputs = undefined;
     this.observed = false;
     this.focused = [];
+    this.waitingShown = 0;
+    this.clearCells = [];
   }
 }

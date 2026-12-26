@@ -96,6 +96,33 @@ describe('loadCityPacks', () => {
       vi.mocked(fs.readFile).mockImplementation(original);
     }
   });
+  it('reports a name shown first, or ground kept clear, that is no landmark of the city', async () => {
+    const original = (await vi.importActual<typeof fs>('node:fs/promises')).readFile;
+    vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {
+      const text = await original(...args);
+      if (
+        typeof args[0] !== 'string' ||
+        !args[0].replaceAll('\\', '/').endsWith('/cities/naga/city.json')
+      )
+        return text;
+      const names = {
+        first: ['landmark/plaza-rizal', 'landmark/nowhere'],
+        clear: [{ landmark: 'landmark/no-plaza', area: [0, 0, 1, 1] }],
+      };
+      return JSON.stringify({ ...JSON.parse(String(text)), names });
+    });
+    try {
+      const { errors } = await loadCityPacks(contentRoot, { only: 'naga' });
+      expect(errors).toEqual(
+        ['landmark/nowhere', 'landmark/no-plaza'].map((id) => ({
+          file: 'cities/naga/city.json',
+          message: `names: no landmark "${id}" in this city`,
+        })),
+      );
+    } finally {
+      vi.mocked(fs.readFile).mockImplementation(original);
+    }
+  });
   it('takes no line about the clouds, or about rain up there, in a city without a mountain', async () => {
     const original = (await vi.importActual<typeof fs>('node:fs/promises')).readFile;
     vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {

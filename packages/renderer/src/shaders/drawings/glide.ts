@@ -19,9 +19,10 @@ const DRAWN = 128;
 
 /**
  * How far two characters may overlap before one gives way to the other, as a share of their box: no
- * letter fills its own. The ground's may less than those of others who move.
+ * letter fills its own. The ground's may less than those of others who move, but from afar, where a
+ * street is a line of single characters that would be gone wherever somebody drives on it.
  */
-export const SLACK = { ground: 1 / 6, movers: 1 / 3 } as const;
+export const SLACK = { ground: 1 / 6, far: 0.45, movers: 1 / 3 } as const;
 /** How much of a character of the ground is cleared when it starts to dim, and when it is out. */
 export const DIMS = { from: 0.25, to: 0.75 } as const;
 
@@ -54,6 +55,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 uniform bool u_clears;
+uniform bool u_far;            // everybody is a single character, and clears no margin round it
 uniform sampler2D u_movers;
 uniform sampler2D u_picks;
 uniform sampler2D u_letters;
@@ -85,7 +87,7 @@ bool blankAt(ivec2 cell, ivec2 px, ivec2 box, ivec2 slack) {
   return (side.x == 0 || drawnAt(cell + ivec2(side.x, 0))) && (side.y == 0 || drawnAt(cell + ivec2(0, side.y)));
 }
 void main() {
-  ivec2 box = ivec2(u_box), slack = ivec2(u_box * ${float(SLACK.ground)});
+  ivec2 box = ivec2(u_box), slack = ivec2(u_box * (u_far ? ${float(SLACK.far)} : ${float(SLACK.ground)}));
   if (u_clears) {
     // The up to four of its characters that lie over this one of the ground's.
     ivec2 at = ivec2(gl_FragCoord.xy) * box - v_place;
@@ -97,7 +99,7 @@ void main() {
       int code = codeAt(cell + next);
       // One of them clears all it touches, the margin round them as much as it covers.
       if (code > ${DRAWN} && all(greaterThan(share, slack))) theirs = true;
-      if (code >= ${DRAWN}) covered += share.x * share.y;
+      if (code >= (u_far ? ${DRAWN + 1} : ${DRAWN})) covered += share.x * share.y;
     }
     if (!theirs && inShade(ivec2(gl_FragCoord.xy))) discard;
     float left = theirs ? 0.0 : (${float(DIMS.to)} - float(covered) / float(box.x * box.y)) / ${float(DIMS.to - DIMS.from)};

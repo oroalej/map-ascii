@@ -2548,12 +2548,11 @@ it('says what its lots need to know only in a city where cars come and go there'
       ...([createIdRegistry(), { z: 16, x: 55192, y: 30266 }, undefined] as const),
       ...([false, false, false, false, false, parking] as const),
     );
-  const { serviceStreetIds, beds, ...rest } = build(true).life;
-  expect(serviceStreetIds).toEqual([hashString('aisle') >>> 0]);
+  const { beds, ...rest } = build(true).life;
+  expect(rest.serviceStreetIds).toEqual([hashString('aisle') >>> 0]);
   expect(beds!.map(([outer]) => outer![0]!.x)).toEqual([100, 500]);
   const plain = build(false).life;
   expect(plain).toEqual(rest);
-  expect(plain).not.toHaveProperty('serviceStreetIds');
   expect(plain).not.toHaveProperty('beds');
 });
 
