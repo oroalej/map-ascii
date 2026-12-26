@@ -1,0 +1,93 @@
+{
+  "id": "grounds/panganiban-housing",
+  "title": "Housing site off Panganiban Drive",
+  "site": {
+    "osm_id": "osm:way/1307186626",
+    "ring": [
+      [123.196212, 13.623126],
+      [123.196631, 13.623062],
+      [123.19658, 13.622655],
+      [123.197512, 13.622523],
+      [123.197602, 13.623903],
+      [123.196326, 13.624105],
+      [123.196212, 13.623126]
+    ],
+    "from": 2023,
+    "regrown": {
+      "from": 2026,
+      "bare": [
+        [
+          [123.196914, 13.624002],
+          [123.197293, 13.623947],
+          [123.197302, 13.623784],
+          [123.197126, 13.623793],
+          [123.196923, 13.623803],
+          [123.196914, 13.624002]
+        ],
+        [
+          [123.196294, 13.62364],
+          [123.196386, 13.623731],
+          [123.196553, 13.623721],
+          [123.196571, 13.623495],
+          [123.196682, 13.623342],
+          [123.19683, 13.623115],
+          [123.196774, 13.623043],
+          [123.196626, 13.623179],
+          [123.196478, 13.623342],
+          [123.196404, 13.623315],
+          [123.196367, 13.623206],
+          [123.196238, 13.623206],
+          [123.196257, 13.623532],
+          [123.196294, 13.62364]
+        ],
+        [
+          [123.196728, 13.623007],
+          [123.196922, 13.623043],
+          [123.197144, 13.622998],
+          [123.197125, 13.622844],
+          [123.197005, 13.622754],
+          [123.19682, 13.622817],
+          [123.196728, 13.623007]
+        ],
+        [
+          [123.196423, 13.623957],
+          [123.196627, 13.623947],
+          [123.196655, 13.623839],
+          [123.196497, 13.623812],
+          [123.196423, 13.623957]
+        ]
+      ],
+      "hollows": [
+        [
+          [123.197126, 13.623386],
+          [123.197329, 13.623377],
+          [123.197403, 13.623242],
+          [123.197384, 13.62297],
+          [123.197236, 13.622934],
+          [123.197162, 13.623115],
+          [123.197107, 13.623206],
+          [123.197126, 13.623386]
+        ]
+      ]
+    }
+  },
+  "status": "draft",
+  "credit": "Housing site: © OpenStreetMap contributors; contains modified Copernicus Sentinel data 2023-2026",
+  "sources": [
+    {
+      "title": "OpenStreetMap: construction site, way 1307186626",
+      "url": "https://www.openstreetmap.org/way/1307186626",
+      "note": "Its outline, as landuse=construction with construction=residential."
+    },
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "The north of it bare in March 2023, all of it by April 2024, about half of it in April 2026. In October and December 2026 grass covers it but for these patches and a dark, wet hollow. The palest patch, in the north, may be a slab or a low roof. No picture up to 2026-12-24 shows a building or fresh digging, 10 m to a pixel."
+    },
+    {
+      "title": "Presidential Communications Office: PBBM leads 2 groundbreaking rites for 20K housing units for CamSur residents",
+      "url": "https://pco.gov.ph/news_releases/pbbm-leads-2-groundbreaking-rites-for-20k-housing-units-for-camsur-residents/",
+      "note": "The groundbreaking of March 2023 on Panganiban Drive. Read as a search summary. Reports disagree on what is planned, and none of it is drawn."
+    }
+  ]
+}

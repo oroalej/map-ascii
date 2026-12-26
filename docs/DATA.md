@@ -93,8 +93,9 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - When an opted-in expanded territory exceeds that cap, keep every service target and select building destinations across the city. Retain shortest directed paths in both directions between those destinations and each service location, plus shortest hospital routes from retained road endpoints. Use the decoded codec's rounded costs, preserve one-way permissions and complete admitted edge shapes, and omit roads that none of these routes use. Packs without the boundary flag retain their existing graph policy.
 
 9. **`09-relief`**
-   - Skip packs without `climate.mountain`. Average the DEM onto cells of about 1/480° (230 m) that divide the `regionBounds` of `<city>.meta.json` exactly, and write validated `<city>.relief.json`: `bounds`, `cols`, `rows`, `unit` (10 m, more only for ground above 2,550 m) and `heights` (0–255 of them, row by row from the north-west; sea and missing data are 0). `reliefAt` (`packages/shared/src/relief.ts`) reads it. It needs no intermediates, so `--from 09` runs from the published tiles and the DEM alone.
-   - The same step writes validated `<city>.hills.json`, for the light and shade on the slopes: heights from GLO-30, smoothed as for step 10, on cells of about 75 m over the same bounds, in steps of 5 m and flat from 50 m under `mountain.foot` down. `steps` packs them as differences from the cell before (`packages/shared/src/hills.ts`).
+   - Skip packs without `climate.mountain`. Average the DEM onto cells of about 1/480° (230 m) that divide the `regionBounds` of `<city>.meta.json` exactly, and write validated `<city>.relief.json`: `bounds`, `cols`, `rows`, `unit` (10 m, more only for ground above 2,550 m) and `heights` (0–255 of them, row by row from the north-west; sea and missing data are 0). `reliefAt` (`packages/shared/src/relief.ts`) reads it. It needs no intermediates.
+   - The same step writes validated `<city>.hills.json`, for the light and shade on the slopes: heights from GLO-30 on cells of about 30 m, smoothed by a cell only, over the part of those bounds that is higher than 50 m under `mountain.foot`, and flat below that. `steps` packs them as a wavelet of four halvings, exact to some 15 m, less than that where a slope is even (`packages/shared/src/hills.ts`).
+   - `streams` in that file are the beds of the streams in the mountain's ravines (`lib/streams.ts`): the DEM is drained as for the valleys, and wherever at least 0.3 km² drain into a cell there is one, down to the foot or to within 90 m of a stream or river in step 02's OSM data, which has the rest of it. So this step needs step 02's output in `build/`. They are the model's, not a survey's: a bed may lie some 30 m off the real one.
    - `around` in the relief file is the land 14 km past those bounds on every side, in cells of 1/200° and steps of 20 m, for the mountain's shadow: some of what hides the sun lies off the map.
    - With `climate.mist`, `valleys` are the ways that cold air runs down (`lib/valleys.ts`), from GLO-30 smoothed as for step 10: hollows are filled (Priority-Flood), every place drains to the steepest of its eight neighbors, and a valley is where 0.4 km² or more comes together, below 1,000 m, above the plain (14 m) and with a head at 70 m or higher. Each stretch between two confluences has a `line` (whole steps of 0.0001°, each from the one before), its `half` width at every point (tens of m, as far as the ground stays within 9 m of the bed, 35 to 170 m), and `from`, how far down it starts. Without the GLO-30 tiles the step can't run.
 
@@ -1072,6 +1073,17 @@ Both go into the pack's `grounds/<slug>.json` and through step 16 into `<city>.g
 - **`station`**: `name`, `osm_id`, the fenced `yard`, the `gravel` in it, the middles of its `gates`, `frames` (OSM's `power=portal`: a post at each point), `buses` (the wires between them), `banks` (four corners round rows of capacitor racks), `transformers` (`at`, `bearing_deg`) and `height_m`.
 - **`power_lines`**: `name`, `osm_id`, `kv`, `towers` one by one, `height_m` and how many `wires`. An end that is a frame of the station gets no pylon.
 - Say in the sources' notes which heights and places are estimates.
+
+### Building grounds
+
+A pack file `grounds/<slug>.json` with a `site`: ground that was cleared to build on (SPEC §4 "Building grounds").
+
+- `ring` (its outline), optional `osm_id`, and `from`, the first year it is bare.
+- `regrown`, where grass came back: `from` what year, the `bare` patches that are left, and `hollows` of dark, wet ground, each a closed ring.
+- `work`, only where somebody works. Leave it out if pictures show none. It has all that follows.
+- `haul`: the middle of the trucks' track, from where they are loaded to where they tip. The last 30 m at either end have to be straight, with some 16 m free on one side to swing round. `push`: where to the bulldozer spreads it, at least 14 m off. `trucks`: 1 to 4. `digs`: more excavators, each `[where it stands, where it digs]`.
+- `buildings`: each with `at` (its middle), `front_deg` (which way its yard is), `size_m`, `storeys`, `began` (a date) and `days`.
+- `hours` of work. Say in the `sources`' notes what was seen and what is made up.
 
 ### Food places and dishes
 

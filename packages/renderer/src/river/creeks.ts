@@ -8,7 +8,7 @@
  * mountain, as its mud comes by (silt/). Here are their ways, and what of them is on screen;
  * `creekFragment` draws it.
  */
-import type { Relief } from '@atlas/shared';
+import type { Hills, Relief } from '@atlas/shared';
 import type { DrawingFrame } from '../drawings/frame';
 import { Marked } from '../drawings/frame';
 import { placeUniforms } from '../drawings/streets';
@@ -24,9 +24,20 @@ import { tileToLngLat } from '../raster/tile-space';
 import { inside } from '../wildlife/plane';
 import type { LngLat } from '../wildlife/scene';
 import { rapidsAt } from './brooks';
+import { ravinesOf } from './ravines';
 import { creekFragment, creekVertex } from './creek-shader';
 import { slotOf, Strips } from './strips';
-import { joined, ownOf, seedOf, stepsAlong, type Step, type Way } from './ways';
+import {
+  joined,
+  MARGIN,
+  meet,
+  ownOf,
+  seedOf,
+  spanOf,
+  stepsAlong,
+  type Step,
+  type Way,
+} from './ways';
 
 export const CREEKS = {
   /** How far it is from one point of a creek's way to the next, m. */
@@ -55,10 +66,19 @@ export type Creek = Way & {
   fresh: boolean;
   /** How much of the mountain's mud is in its middle, once that was asked for. */
   mud?: () => number;
+  /** Of a stream in a ravine: half as wide as it is, m. The rest are as wide as creeks are. */
+  half?: number;
 };
-/** A tile's, laid out once; `share` of a step is how much of it is rapids there (brooks.ts). */
+/** Which steps of a creek lie so many m apart, whatever its own are. */
+function* spread(steps: readonly Step[], apart: number) {
+  const long = steps.at(-1)!.along - steps[0]!.along;
+  const every = Math.max(1, Math.round((apart * (steps.length - 1)) / long));
+  for (let i = every >> 1; i < steps.length; i += every) yield i;
+}
+
+/** A tile's or a mountain's (ravines.ts), laid out once; `share` of a step is how much of it is rapids there (brooks.ts). */
 export type LaidCreeks = {
-  tile: LifeTile;
+  tile: Pick<LifeTile, 'tile'>;
   creeks: readonly Creek[];
   /** By what they were measured. */
   relief: Relief | undefined;
@@ -67,15 +87,6 @@ export type LaidCreeks = {
 export type MudAt = (place: LngLat) => () => number;
 /** Where a creek is close to somebody: its water, and how far off that is, m. */
 export type CreekSide = { at: LngLat; away: number };
-
-function boxOf(steps: readonly Step[]): LngLatBounds {
-  const [lngs, lats] = [steps.map(({ at }) => at[0]), steps.map(({ at }) => at[1])];
-  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
-}
-const meet = (a: LngLatBounds, b: LngLatBounds, by: number) =>
-  a[0] < b[2] + by && b[0] < a[2] + by && a[1] < b[3] + by && b[1] < a[3] + by;
-/** More than any creek reaches from its line, in degrees. */
-const MARGIN = 0.0004;
 
 /** A bank's distance, the same whichever tile asks: up and down between the two of `half`, m. */
 function bankAt([lng, lat]: LngLat, side: number): number {
@@ -101,7 +112,7 @@ export function creeksOf(tile: LifeTile, relief?: Relief): Creek[] {
           seed: seedOf(own[0]!.at),
           start: 0,
           steps: own,
-          box: boxOf(own),
+          box: spanOf(own),
           risen: 0,
           fresh: true,
         });
@@ -123,6 +134,9 @@ export class Creeks {
   private tiles: readonly LifeTile[] = [];
   private known = new Map<LifeGeometry, LaidCreeks>();
   private relief: Relief | undefined;
+  /** The streams of the mountain, and what they were laid by. */
+  private ravines: LaidCreeks | undefined;
+  private hills: Hills | undefined;
   private went = 0;
   private asked = -Infinity;
   /** Whether tiles have come since. */
@@ -147,11 +161,18 @@ export class Creeks {
 
   /**
    * Lays out what is not yet, a tile at a time or all at once, by the lie of the land once that is
-   * known: true if there was any.
+   * known: true if there was any. `hills` has the streams of the mountain, while there is one.
    */
-  lay(relief: Relief | undefined, all = false): boolean {
+  lay(relief: Relief | undefined, all = false, hills?: Hills): boolean {
     this.relief = relief;
     let laid = false;
+    if (hills !== this.hills || (hills && this.ravines?.relief !== relief)) {
+      this.hills = hills;
+      this.ravines = hills && ravinesOf(hills, relief);
+      this.all = undefined;
+      if (!all) return true;
+      laid = true;
+    }
     for (const tile of this.tiles) {
       const had = this.known.get(tile.life);
       if (had && had.relief === relief) continue;
@@ -173,28 +194,30 @@ export class Creeks {
   }
   /** Those that are laid out. */
   get laid(): readonly LaidCreeks[] {
-    return (this.all ??= [...this.known.values()]);
+    return (this.all ??= [...(this.ravines ? [this.ravines] : []), ...this.known.values()]);
   }
   private all: readonly LaidCreeks[] | undefined;
 
   /**
    * On to this frame, `dt` s later: `swell` is the city's rain in them, 0-1, and `mud` how much of the
-   * mountain's is at a place. At first they stand as high as they should, and else they take their time.
+   * mountain's is at a place; `pours` is how hard it rains on the mountain, 0-1, where its own streams
+   * rise. At first they stand as high as they should, and else they take their time.
    */
-  step(clock: number, dt: number, swell: number, mud?: MudAt) {
-    if (!swell && !mud && !this.up) return;
+  step(clock: number, dt: number, swell: number, mud?: MudAt, pours = 0) {
+    if (!swell && !mud && !pours && !this.up) return;
     this.went += CREEKS.pace * dt;
     if (!this.anew && Math.abs(clock - this.asked) < CREEKS.asks) return;
     const passed = Math.max(0, clock - this.asked);
     this.asked = clock;
     this.anew = false;
     this.up = false;
-    this.lay(this.relief, true);
-    for (const { creeks } of this.known.values())
-      for (const creek of creeks) {
+    this.lay(this.relief, true, this.hills);
+    for (const laid of this.laid)
+      for (const creek of laid.creeks) {
         const { steps } = creek;
-        if (mud) creek.mud ??= mud(steps[steps.length >> 1]!.at);
-        const to = Math.max(swell, mud ? ramp(creek.mud!(), ...CREEKS.mud) : 0);
+        const own = laid === this.ravines;
+        if (mud && !own) creek.mud ??= mud(steps[steps.length >> 1]!.at);
+        const to = Math.max(swell, own ? pours : mud ? ramp(creek.mud!(), ...CREEKS.mud) : 0);
         const most = passed / (to > creek.risen ? CREEKS.rises : CREEKS.falls);
         creek.risen = creek.fresh ? to : creek.risen + clamp(to - creek.risen, -most, most);
         creek.fresh = false;
@@ -204,7 +227,7 @@ export class Creeks {
   /** A still map has none. */
   clear() {
     if (this.up)
-      for (const { creeks } of this.known.values())
+      for (const { creeks } of this.laid)
         for (const creek of creeks) Object.assign(creek, { risen: 0, fresh: true });
     this.up = false;
     this.anew = true;
@@ -217,7 +240,7 @@ export class Creeks {
     const perLat = 111_320,
       perLng = perLat * Math.cos((place[1] * Math.PI) / 180);
     let best: CreekSide | undefined;
-    for (const { creeks } of this.known.values())
+    for (const { creeks } of this.laid)
       for (const { risen, box, steps } of creeks) {
         if (risen < CREEKS.minds || !meet(box, [...place, ...place], MARGIN)) continue;
         for (const { at, left, right } of steps) {
@@ -234,11 +257,10 @@ export class Creeks {
   places(bounds: LngLatBounds, apart = 36): { at: LngLat; risen: number }[] {
     const found: { at: LngLat; risen: number }[] = [];
     if (!this.up) return found;
-    const every = Math.round(apart / CREEKS.step);
-    for (const { creeks } of this.known.values())
+    for (const { creeks } of this.laid)
       for (const { risen, box, steps } of creeks)
         if (risen > 0.1 && meet(box, bounds, MARGIN))
-          for (let i = every >> 1; i < steps.length; i += every)
+          for (const i of spread(steps, apart))
             if (inside(bounds, steps[i]!.at, 40)) found.push({ at: steps[i]!.at, risen });
     return found;
   }
@@ -246,11 +268,10 @@ export class Creeks {
   /** The rapids in view, a place every so many m, and how much white water there is. */
   rapids(bounds: LngLatBounds, apart = 36): { at: LngLat; white: number }[] {
     const found: { at: LngLat; white: number }[] = [];
-    const every = Math.round(apart / CREEKS.step);
-    for (const { creeks } of this.known.values())
+    for (const { creeks } of this.laid)
       for (const { box, steps } of creeks)
         if (meet(box, bounds, MARGIN))
-          for (let i = every >> 1; i < steps.length; i += every) {
+          for (const i of spread(steps, apart)) {
             const { at, share } = steps[i]!;
             if (share > 0.2 && inside(bounds, at, 40)) found.push({ at, white: share });
           }
@@ -261,7 +282,7 @@ export class Creeks {
   private layOut(frame: DrawingFrame, bounds: LngLatBounds): boolean {
     const [wide, tall] = frame.box.map((px) => px * frame.metersPerPx) as [number, number];
     strips.clear();
-    for (const { creeks } of this.known.values())
+    for (const { creeks } of this.laid)
       for (const { risen, box, seed, start, steps } of creeks) {
         if (!risen || !meet(box, bounds, MARGIN)) continue;
         for (const { at, east, south, along, left, right } of steps) {

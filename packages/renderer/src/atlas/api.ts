@@ -391,6 +391,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
     setRelief(relief) {
       slopes.mountain = undefined;
       slopes.heights = relief;
+      slopes.hills = undefined;
       if (relief) loadMountain(atlas, relief);
       else atlas.drawDirty = true;
     },

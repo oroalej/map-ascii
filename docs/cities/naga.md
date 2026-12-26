@@ -1144,6 +1144,14 @@ A house fire on the map (SPEC §4 "House fires") is made up: which house burns i
 
 What people shout is in the [dialogue review](../../packages/content/cities/naga/dialogue-review.md) ("Lines at a house fire"): "Igwang sulo!", since a house that burns is a *sulo* in Bikol, and *kalayo* is the general word for fire.
 
+## Two building grounds
+
+Asked for by the owner on 2026-12-26 (SPEC §4 "Building grounds"). Links: `/naga?lat=13.6233&lng=123.1970&z=18.2` and `/naga?lat=13.6124&lng=123.2134&z=18.2`.
+
+- **The housing site off Panganiban Drive** is on OpenStreetMap as a construction site ([way 1307186626](https://www.openstreetmap.org/way/1307186626)). Sentinel-2 shows it bare since March 2023, the month of the groundbreaking ([PCO](https://pco.gov.ph/news_releases/pbbm-leads-2-groundbreaking-rites-for-20k-housing-units-for-camsur-residents/), read as a search summary), all of it by April 2024 and about half of it in April 2026. In October and December 2026 grass covers it but for a few pale patches and a dark, wet hollow in the east. That is what the map shows, traced from those pictures at 10 m to a pixel; before 2026 all of it is bare. **No picture up to 24 December 2026 shows a tower, or fresh digging.** So there are no towers and no machines: the owner said no to made-up ones on 2026-12-26 (commit `b65f58f4` had them). Reports disagree on how many are planned (five or twelve). The palest patch, in the north, may be a slab or a low roof.
+- **The ground by Almeda Highway** was green until February 2026 in the same pictures, bare along Almeda Avenue from March and by the highway from April. Two structures some 40 m across stand there since October and November. What is being built was not found; two low buildings stand for them. "Ago Lifestyle Center" on OpenStreetMap is another place.
+- Its trucks, excavators, bulldozer, routes and hours (7:00 to 17:00) are illustrative.
+
 ## The highway department's yard in Concepcion Grande
 
 Asked for by the owner on 2026-12-26 (SPEC §4 "The roads department's yard"). Link: `/naga?lat=13.6224&lng=123.2200&z=19`.

@@ -9,7 +9,7 @@ import type {
   ShopSchedule,
   TrafficMix,
   FlywayConfig,
-  Grounds,
+  WorkedGrounds,
   PeddlerConfig,
   RuntimeAccidents,
   RuntimeCrowds,
@@ -387,7 +387,7 @@ export function createLifeWorkerApi(
     setFarmland(farmland: LifeInit['farmland']) {
       world.setFarmland(farmland);
     },
-    setGrounds(grounds: Pick<Grounds, 'landfills' | 'depots'>) {
+    setGrounds(grounds: WorkedGrounds) {
       world.setGrounds(grounds);
     },
     setAreas(areas: readonly SubdivisionArea[]) {

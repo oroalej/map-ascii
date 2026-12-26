@@ -102,7 +102,16 @@ const CROWD = [
 const LANDFILL = ['backing-up', 'emptied'] as const;
 /** In the yard of road machines: who has filled a truck, and a driver who brings a crew gravel. */
 const DEPOT = ['loaded', 'gravel-here'] as const;
-export const DialogueWork = z.enum([...WORKS, ...ACCIDENT, ...CROWD, ...LANDFILL, ...DEPOT]);
+/** On ground where somebody builds: what the driver of a dump truck thinks of the way in dry weather and in rain. */
+const HAULING = ['dusty', 'muddy'] as const;
+export const DialogueWork = z.enum([
+  ...WORKS,
+  ...ACCIDENT,
+  ...CROWD,
+  ...LANDFILL,
+  ...DEPOT,
+  ...HAULING,
+]);
 export type DialogueWork = z.infer<typeof DialogueWork>;
 /** Those of them that have to do with an accident, and all others. */
 export type AccidentMoment = (typeof ACCIDENT)[number];

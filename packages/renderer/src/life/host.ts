@@ -3,7 +3,7 @@ import { simulationSeasons } from './seasonal-simulation';
 import {
   eventTime,
   localMetricProjection,
-  type Grounds,
+  type WorkedGrounds,
   type EventTiming,
   type RuntimeCityLife,
   type ProcessionRoute,
@@ -117,8 +117,8 @@ export interface LifeHost {
   setAreas(areas: readonly SubdivisionArea[]): void;
   /** The city's farms, once it is known how they lie (fields/lay.ts). */
   setFarmland(farmland: LifeInit['farmland']): void;
-  /** The landfill and the yard of road machines, once somebody comes near one (life/landfill/, life/depot/). */
-  setGrounds(grounds: Pick<Grounds, 'landfills' | 'depots'>): void;
+  /** The landfill, the yard of road machines and where somebody builds, once somebody comes near one (life/landfill/, life/depot/, life/building-ground/). */
+  setGrounds(grounds: WorkedGrounds): void;
   /** Drop replies produced under a previous season without resetting the population. */
   invalidateFrame(): void;
   /** Clear observer output while keeping compatible ordinary frames and pending replies. */
@@ -301,7 +301,7 @@ export function createWorkerHost(
   let playedTiming: EventTiming | undefined;
   let farmland: LifeInit['farmland'];
   let areas: readonly SubdivisionArea[] | undefined;
-  let grounds: Pick<Grounds, 'landfills' | 'depots'> | undefined;
+  let grounds: WorkedGrounds | undefined;
   /** Geometry the worker holds (recent-keys.ts), and the keys of the last sync. */
   const sent = new RecentKeys();
   let synced = new Set<string>();

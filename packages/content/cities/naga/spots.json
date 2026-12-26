@@ -183,6 +183,12 @@
       "camera": { "lat": 13.6313, "lng": 123.2122, "zoom": 19.3 }
     },
     {
+      "id": "ravine",
+      "shows": "A stream under the trees of a ravine on Isarog",
+      "camera": { "lat": 13.6439, "lng": 123.33444, "zoom": 18.6 },
+      "timed": ["day"]
+    },
+    {
       "id": "rapids",
       "shows": "White water of a creek below Isarog",
       "camera": { "lat": 13.65693, "lng": 123.32247, "zoom": 19 },
@@ -233,6 +239,16 @@
       "id": "landfill",
       "shows": "The landfill at work: heap, face and pit, garbage trucks and bulldozers",
       "camera": { "lat": 13.62, "lng": 123.258, "zoom": 19 }
+    },
+    {
+      "id": "housing-site",
+      "shows": "The housing site off Panganiban Drive: grass with bare patches and a wet hollow",
+      "camera": { "lat": 13.6233, "lng": 123.197, "zoom": 18.2 }
+    },
+    {
+      "id": "building-ground",
+      "shows": "Ground cleared by Almeda Highway: bare earth, two buildings, trucks on their track",
+      "camera": { "lat": 13.6124, "lng": 123.2134, "zoom": 18.2 }
     },
     {
       "id": "red-fields",

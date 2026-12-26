@@ -160,6 +160,9 @@ describe('building sites', () => {
     expect(floorsOf(site({ stage: 'columns', high: 2 * high }).works!)).toMatchObject({ up: 2, done: 2 }); // prettier-ignore
     expect(floorsOf(site({ stage: 'done', high: 3 * high + top }).works!)).toMatchObject({ up: 3, closed: true }); // prettier-ignore
   });
+  it('has as many floors as a flat roof is high', () => {
+    expect(floorsOf(site({ stage: 'done', flat: true, high: 4 * FLOORS.high }).works!)).toMatchObject({ up: 4, closed: true }); // prettier-ignore
+  });
   it('has workers on every floor that is up, each on that floor', () => {
     const crew = onFloors(site({ stage: 'steel', high: 2 * FLOORS.high }), 40);
     expect(crew).toHaveLength(2 * BELOW.each);
