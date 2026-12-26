@@ -1,5 +1,11 @@
+import { encodeLay } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
+import { HERE } from '../wildlife/frog-testing';
+import { BareLand } from './bare';
 import { Reapers, roundAt as reapedAt } from './crews/reapers';
+import { pairAt, walked } from './crews/rows';
+import { Commute } from './commute';
+import { lookAt, tallAt } from './under';
 import { roundOf, teamAt, gapsAt, Till, roundAt } from './crews/till';
 import {
   cornerOf,
@@ -13,9 +19,9 @@ import {
   type Job,
 } from './farms';
 import { laneAt } from './fronts';
-import { LAND, STRIPS as SHAPE, type Spot } from './land';
+import { inFarm, LAND, STRIPS as SHAPE, type Box, type Spot } from './land';
 import { LONG } from './lay';
-import { AREA, CROPS, farmsOn, fieldOn, LONG_FARMS, striped, STRIPS } from './testing';
+import { AREA, BENDS, CROPS, farmsOn, fieldOn, LONG_FARMS, striped, STRIPS } from './testing';
 
 const GROWS = { ...CROPS, strips: STRIPS };
 const farmsAt = (day: number) => {
@@ -124,6 +130,13 @@ describe('work on the strips', () => {
       const look = plotLook(farm, other, farm.order.indexOf(other), 1234);
       expect(look.after).toBe(look.before);
     }
+    // And it is still there, for a click or whatever else asks what grows on it.
+    for (const farm of YEAR.flat().filter(({ job, strips }) => job && strips === 'two')) {
+      const looks = farm.plots.map(({ at, size }) => lookAt(farm, [at[0] + size[0] / 2, at[1] + size[1] / 2], 0)); // prettier-ignore
+      expect(looks).not.toContain(undefined);
+      expect(farm.idle).toHaveLength(3);
+      expect(tallAt(farm, [5, farm.row ? 5 : LAND.deep - 5], 0)).toBeGreaterThanOrEqual(0);
+    }
     // Dry earth: it is stalks that go under, and no water comes in before.
     expect(workOf(working('plow'), 'plow')).toMatchObject({ before: Look.stalks, after: Look.ridges }); // prettier-ignore
     expect(YEAR.flat().some(({ job }) => job === 'fill' || job === 'plant' || job === 'herd')).toBe(false); // prettier-ignore
@@ -175,6 +188,56 @@ describe('work on the strips', () => {
       ).toBe(true);
     }
   });
+});
+
+it('has everybody walk all the way out of the view, however long their farm is', () => {
+  const farm = working('pick');
+  const [x, y] = farm.middle;
+  const view: Box = [x - 60, y - 40, x + 60, y + 40];
+  const commute = new Commute();
+  const step = (clock: number, works: boolean) => commute.step([farm], () => works, { view, clock, minutes: 0, runs: false }); // prettier-ignore
+  step(0, true);
+  let last: Spot = [0, 0];
+  for (let clock = 0.5; ; clock += 0.5) {
+    step(clock, false);
+    if (!commute.about(farm)) break;
+    last = commute.trip(farm)!.off;
+  }
+  // Whoever was at the far corner is past the edge, but for their last step.
+  for (const u of [0, farm.long])
+    for (const v of [0, LAND.deep]) {
+      const [px, py] = inFarm(farm, [u + last[0], v + last[1]]);
+      expect(Math.max(view[0] - px, px - view[2], view[1] - py, py - view[3])).toBeGreaterThan(0);
+    }
+});
+
+it('lets children fly kites on a bare strip, and keeps them out of the one beside it', () => {
+  const bounds = [HERE[0] - 0.1, HERE[1] - 0.1, HERE[0] + 0.1, HERE[1] + 0.1] as const;
+  const { at: stands } = new BareLand(GROWS, [...bounds], encodeLay(BENDS)).on({ year: 2026, dayOfYear: 23 }); // prettier-ignore
+  const seen = new Set<string>();
+  for (const farm of farmsAt(23)) {
+    if (farm.strips !== 'two') continue;
+    const [one, other] = [0, 3].map((of) => {
+      const { row, at, size } = farm.plots[of]!;
+      const bare = ([Look.dry, Look.trash] as number[]).includes(farm.mixed![of]!);
+      const busy = !!farm.job && farm.row === row;
+      const there = stands(striped.lngLat(inFarm(farm, [at[0] + 30, at[1] + size[1] / 2])));
+      expect(there).toBe(!bare || busy);
+      return there;
+    });
+    seen.add(`${one} ${other}`);
+  }
+  expect(seen).toContain('true false');
+  expect(seen).toContain('false true');
+});
+
+it('has nobody run through a row that is twice as long', () => {
+  const farm = YEAR.flat().find((one) => walked(one))!;
+  expect(farm.strips).toBe('one');
+  for (let time = 0; time < 800; time += 1) {
+    const [a, b] = [pairAt(farm, time), pairAt(farm, time + 1)];
+    if (a.round === b.round) expect(b.farmer.walked - a.farmer.walked).toBeLessThan(2.2);
+  }
 });
 
 it('has a name of its own for every farm of an area', () => {

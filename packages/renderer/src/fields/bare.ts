@@ -39,8 +39,15 @@ export class BareLand {
     const farms = (block: Block) =>
       ([0, 1] as const).map((half) => {
         const shape = farmShape(ground.lay, block, half);
-        const { look, chores, progress } = growthOf(shape, calendar, lies);
-        return { shape, stands: !BARE.has(look) || !!jobOf(shape, chores, progress) };
+        const { look, mixed, row, chores, progress } = growthOf(shape, calendar, lies);
+        const busy = !!jobOf(shape, chores, progress);
+        // Of two long strips each has a crop, and people, of its own.
+        const stands = ([0, 1] as const).map((of) =>
+          shape.strips === 'two'
+            ? !BARE.has(mixed![3 * of]!) || (busy && row === of)
+            : !BARE.has(look) || busy,
+        );
+        return { shape, stands };
       });
     const blocks = new Map<string, ReturnType<typeof farms>>();
     const at = (place: LngLat) => {
@@ -50,7 +57,10 @@ export class BareLand {
       const name = block.join('/');
       let two = blocks.get(name);
       if (!two) blocks.set(name, (two = farms(block)));
-      return two[ofFarm(two[0]!.shape, ground.meters(place))[1] < LAND.deep ? 0 : 1]!.stands;
+      const down = ofFarm(two[0]!.shape, ground.meters(place))[1];
+      const half = down < LAND.deep ? 0 : 1;
+      const { shape, stands } = two[half]!;
+      return stands[down - half * LAND.deep < shape.border ? 0 : 1]!;
     };
     return (this.standing = { key, at });
   }

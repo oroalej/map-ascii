@@ -11,11 +11,15 @@
  */
 import {
   alongArc,
+  alongStrips,
   arcsOf,
   LAY,
+  LONG_BLOCK,
   onArc,
+  stripsArea,
   type Lay,
   type LayArc,
+  type StripsArea,
   type StripsConfig,
 } from '@atlas/shared';
 import { sample } from '../life/exhaust';
@@ -35,7 +39,7 @@ export const LEFT = 37;
 /** A square's arcs are asked for at so many places and one, each way. */
 const SEEN = 6;
 /** How long a block is where the farms are long strips, m; across them it is as wide as any. */
-export const LONG = 2 * BLOCK;
+export const LONG = LONG_BLOCK.long;
 /** Between the places of a square that say which blocks are in it, m. */
 const PROBE = 8;
 
@@ -59,39 +63,8 @@ type Line = {
   cols: number;
 };
 
-/** A rectangle of long farms: where its first corner is, m, which way `u` runs, and how far it reaches. */
-export type Area = {
-  x: number;
-  y: number;
-  heading: number;
-  cos: number;
-  sin: number;
-  /** Along its farms and across them, m: whole blocks. */
-  long: number;
-  wide: number;
-  /** As for a line. */
-  slot: number;
-  cols: number;
-};
-function areaFrom(
-  { bearing, size }: StripsConfig['areas'][number],
-  [x, y]: readonly [number, number],
-  slot: number,
-): Area {
-  // Bearings count from north, and `y` grows to the south.
-  const heading = ((bearing - 90) * Math.PI) / 180;
-  const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
-  const cols = Math.max(1, Math.round(size[0] / LONG));
-  const [long, wide] = [cols * LONG, Math.max(1, Math.round(size[1] / BLOCK)) * BLOCK];
-  return {
-    x: x - (long * cos - wide * sin) / 2,
-    y: y - (long * sin + wide * cos) / 2,
-    ...{ heading, cos, sin, long, wide, slot, cols },
-  };
-}
-/** Where a place is in an area, m along it and across. */
-const inArea = ({ x, y, cos, sin }: Area, px: number, py: number) =>
-  [(px - x) * cos + (py - y) * sin, (py - y) * cos - (px - x) * sin] as const;
+/** A rectangle of long farms, `slot` and `cols` as for a line. */
+export type Area = StripsArea & { slot: number; cols: number };
 
 export class FieldLay {
   readonly lines: readonly Line[];
@@ -129,8 +102,9 @@ export class FieldLay {
     this.arcs = all;
     // Among no lines there are no squares to know them by.
     this.areas = (lay && strips ? strips.areas : []).map((area) => {
-      const own = areaFrom(area, toGround(area.middle), slot);
-      slot += (own.cols * own.wide) / BLOCK;
+      const lies = stripsArea(area, toGround(area.middle));
+      const own = { ...lies, slot, cols: Math.round(lies.long / LONG) };
+      slot += own.cols * Math.round(own.wide / BLOCK);
       return own;
     });
     this.slots = slot;
@@ -197,7 +171,7 @@ export class FieldLay {
     const most = [...times].sort(([a, m], [b, n]) => n - m || a - b).map(([arc]) => arc);
     const half = Math.SQRT1_2 * LAY.square;
     const areas = this.areas.flatMap((area, i) => {
-      const [u, v] = inArea(area, x, y);
+      const [u, v] = alongStrips(area, x, y);
       const off = Math.max(-u, u - area.long, -v, v - area.wide);
       return off < half ? [this.arcs.length + i] : [];
     });
@@ -214,7 +188,7 @@ export class FieldLay {
       const arc = this.arcs[at];
       if (!arc) {
         const area = this.areas[at - this.arcs.length]!;
-        const [u, v] = inArea(area, x, y);
+        const [u, v] = alongStrips(area, x, y);
         if (u < 0 || v < 0 || u >= area.long || v >= area.wide) continue;
         return { strip: 2 * this.lines.length + at - this.arcs.length, u, v };
       }

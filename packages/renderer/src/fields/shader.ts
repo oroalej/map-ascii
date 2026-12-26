@@ -442,6 +442,8 @@ ${rowsGlsl}    vec3 leaf = cane ? mix(vec3(0.6, 0.95, 0.42), vec3(0.42, 0.78, 0.
     color = mix(color, tip, 0.85 * wave * (top ? 1.0 : 0.7));
   }
 
+  // Of a long strip the earth shows wherever nothing else does: it is a brown one until the crop closes.
+  if (strips && glyph == ' ' && grain < 0.9) { glyph = speck < 0.6 ? '.' : ':'; color = soiled(vec3(0.62, 0.44, 0.29), at) * (0.62 + 0.3 * speck); }
   // No two strips side by side are the same green or brown: from bluish to yellow, and from purple to sand.
   if (strips) {
     bool earth = look == ${Look.dry} || look == ${Look.mud} || look == ${Look.ridges} || look == ${Look.stalks};

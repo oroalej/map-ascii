@@ -204,6 +204,8 @@ export type Farm = FarmShape & {
   job: Job | undefined;
   /** Its plots on real farmland, in the order they are worked: along one row and back the other. */
   order: readonly Plot[];
+  /** Those besides on real farmland that nobody works, while somebody works the strip beside them. */
+  idle?: readonly Plot[] | undefined;
 };
 
 export type Calendar = { crops: ClimateConfig['crops']; year: number; dayOfYear: number };
@@ -223,7 +225,6 @@ export type Growth = Pick<
   Farm,
   'plant' | 'stage' | 'progress' | 'tone' | 'look' | 'mixed' | 'tones' | 'row'
 > & {
-  // prettier-ignore
   /** What there may be to do there (`jobOf`). */
   chores: readonly Chore[] | undefined;
 };
@@ -540,8 +541,9 @@ export class Farms {
         (plot) => plot !== shape.home && mapped(plot),
       ));
     let job = jobOf(shape, chores, growth.progress);
-    if (job && growth.row !== undefined) order = orderOf().filter(({ row }) => row === growth.row);
-    if (job && orderOf().length < LEAST[job]) job = undefined;
+    /** Of long strips one is worked, and the other has only what grows there. */
+    const worked = job && growth.row !== undefined ? orderOf().filter(({ row }) => row === growth.row) : undefined; // prettier-ignore
+    if (job && (worked ?? orderOf()).length < LEAST[job]) job = undefined;
     const farm: Farm = {
       ...shape,
       ...growth,
@@ -550,8 +552,9 @@ export class Farms {
       key,
       job,
       get order() {
-        return orderOf();
+        return job && worked ? worked : orderOf();
       },
+      idle: job && worked && orderOf().filter((plot) => !worked.includes(plot)),
     };
     keep(this.farms, key, farm);
     return farm;

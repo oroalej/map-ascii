@@ -107,13 +107,13 @@ it('reads how green it is on the clear days alone, and takes no bright roof for 
 
 it('takes what looks like grass among long strips for a field that rests', () => {
   const cells = extent.width * extent.height;
-  const middle = cellAt(extent, 20, 20) as [number, number];
-  // 200 m along by 100 across, running from north to south.
+  const middle = cellAt(extent, 20, 20);
+  // Whole blocks, 205 m along by 102 across, running from north to south.
   const stripped = strippedBy(extent, [{ middle, bearing: 0, size: [200, 100] }]);
   const at = (col: number, row: number) => stripped[row * extent.width + col];
   expect([at(20, 11), at(20, 28), at(16, 20), at(23, 20)]).toEqual([1, 1, 1, 1]);
   expect([at(20, 8), at(20, 31), at(13, 20), at(26, 20)]).toEqual([0, 0, 0, 0]);
-  expect(stripped.reduce((sum, one) => sum + one, 0)).toBeCloseTo(200, -2);
+  expect(stripped.reduce((sum, one) => sum + one, 0)).toBeCloseTo(210, -2);
   // At a right angle it is as long the other way.
   const turned = strippedBy(extent, [{ middle, bearing: 90, size: [200, 100] }]);
   expect([turned[20 * extent.width + 11], turned[11 * extent.width + 20]]).toEqual([1, 0]);

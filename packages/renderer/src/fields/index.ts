@@ -484,7 +484,7 @@ export class Fields {
           if (what && !seen.has(what) && among()) seen.add(what);
         };
         if (farm.mixed)
-          for (const plot of farm.plots) tell(STANDS[coverOf(farm, plot)], () => holds(plot) && farm.order.includes(plot)); // prettier-ignore
+          for (const plot of farm.plots) tell(STANDS[coverOf(farm, plot)], () => holds(plot) && (farm.order.includes(plot) || !!farm.idle?.includes(plot))); // prettier-ignore
         else tell(STANDS[farm.look], () => farm.plots.some(holds) && farm.order.some(holds));
         if (farm.home && wide < HUTS) tell('huts', () => holds(farm.home!));
       }

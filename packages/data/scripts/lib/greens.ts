@@ -5,7 +5,7 @@
  * canopy height map says where trees are tall. Next to houses it says nothing: 10 m is too coarse
  * for yards.
  */
-import type { LngLat, StripsConfig } from '@atlas/shared';
+import { inStrips, stripsArea, type LngLat, type StripsConfig } from '@atlas/shared';
 import simplify from '@turf/simplify';
 import { contours } from 'd3-contour';
 import type { Feature, Polygon, Position } from 'geojson';
@@ -54,19 +54,16 @@ export const Taken = { none: 0, fields: 1, all: 2 } as const;
 export function strippedBy(extent: GreensExtent, areas: StripsConfig['areas'] = []): Uint8Array {
   const { width, height, zone, left, top } = extent;
   const stripped = new Uint8Array(width * height);
-  for (const { middle, bearing, size } of areas) {
-    const [east, north] = toUtm(middle, { zone, south: false });
+  for (const area of areas) {
+    const [east, north] = toUtm(area.middle, { zone, south: false });
+    // Meters east and south, as the map lays them out.
+    const lies = stripsArea(area, [east, -north]);
+    const reach = Math.hypot(lies.long, lies.wide) / 2 / GREENS_CELL;
     const [x, y] = [east / GREENS_CELL - left, top - north / GREENS_CELL];
-    const [along, across] = size.map((v) => v / 2 / GREENS_CELL) as [number, number];
-    const turn = (bearing * Math.PI) / 180;
-    const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
-    const reach = Math.hypot(along, across);
     for (let row = Math.max(0, Math.floor(y - reach)); row < Math.min(height, y + reach); row++)
-      for (let col = Math.max(0, Math.floor(x - reach)); col < Math.min(width, x + reach); col++) {
-        const [dx, dy] = [col + 0.5 - x, row + 0.5 - y];
-        if (Math.abs(dx * sin - dy * cos) < along && Math.abs(dx * cos + dy * sin) < across)
+      for (let col = Math.max(0, Math.floor(x - reach)); col < Math.min(width, x + reach); col++)
+        if (inStrips(lies, (left + col + 0.5) * GREENS_CELL, (row + 0.5 - top) * GREENS_CELL))
           stripped[row * width + col] = 1;
-      }
   }
   return stripped;
 }

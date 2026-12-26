@@ -911,7 +911,9 @@ export class Till implements Crew {
         ? LABELS.carabao
         : team.holds
           ? 'Carabao plowing (simulated)'
-          : 'Carabao wallowing (simulated)',
+          : farm.strips
+            ? 'Carabao resting (simulated)'
+            : 'Carabao wallowing (simulated)',
     });
     // The farmer waves too, whoever of them was clicked.
     const wave =

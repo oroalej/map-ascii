@@ -137,10 +137,13 @@ const half = (meters: number) => Math.round(meters * 2) / 2;
 /** One of the two farms of a block. */
 export function farmShape(lay: FieldLay, block: Block, of: 0 | 1): FarmShape {
   const [strip, i, j] = block;
-  const name = `paddies:${strip === OPEN ? '' : `${strip}:`}${i}/${j}`;
+  const area = lay.areaOf(strip);
+  // An area goes by its own number, or its crops would change with how many lines there are.
+  const whose = area ? `strips${lay.areas.indexOf(area)}:` : strip === OPEN ? '' : `${strip}:`;
+  const name = `paddies:${whose}${i}/${j}`;
   const [whole, seed] = [utilitySeed(name), utilitySeed(`${name}/${of}`)];
   const long = lay.longOf(strip);
-  const strips: FarmShape['strips'] = !lay.areaOf(strip) ? undefined : sample(seed, 0, 18) < STRIPS.whole ? 'one' : 'two'; // prettier-ignore
+  const strips: FarmShape['strips'] = !area ? undefined : sample(seed, 0, 18) < STRIPS.whole ? 'one' : 'two'; // prettier-ignore
   const border = half(between(strips ? STRIPS.border : LAND.border, sample(seed, 0, 1)));
   const cuts = ([0, 1] as const).map(
     (row) =>
@@ -152,8 +155,7 @@ export function farmShape(lay: FieldLay, block: Block, of: 0 | 1): FarmShape {
   );
   // A strip is the same from end to end. By steps of the golden ratio it never looks like the next one.
   const shades = ([0, 1] as const).map(
-    (row) =>
-      (0.618 * (4 * j + 2 * of + row) + sample(utilitySeed(`strips:${strip}/${i}`), 0, 3)) % 1,
+    (row) => (0.618 * (4 * j + 2 * of + row) + sample(utilitySeed(`${whose}${i}`), 0, 3)) % 1,
   ) as [number, number];
   const plots = ([0, 1] as const).flatMap((row) =>
     ([0, 1, 2] as const).map((col): Plot => {
