@@ -1,7 +1,10 @@
 /**
- * People on a map that leans: their legs, their shirt, arms and face, and what they carry, along the
- * line from their feet to the top of their head. Which side of them one sees goes by where they head:
- * whoever walks to the middle of the screen shows their face, whoever walks away the back of their head.
+ * People on a map that leans. In the upper half of the screen their heads are up the screen, and they
+ * are drawn from their feet to the top of their head: legs, a shirt, arms and a face, and what they
+ * carry. Which side of them one sees goes by where they head: whoever walks to the middle of the screen
+ * shows their face, whoever walks away the back of their head. Everywhere else that would have them
+ * lie on their side or stand on their head. There one looks down on their head and shoulders, as on a
+ * map without a tilt, and their body goes back from there to their feet (`raise`).
  */
 import { FIGURE_HEIGHT_M } from '../../life/people';
 import { raisedOf } from '../../tilt';
@@ -14,6 +17,7 @@ import {
   type Lean,
   lifted,
   type Mark,
+  postOf,
   type Raised,
   type Reach,
 } from './board';
@@ -59,16 +63,6 @@ const BUILDS: readonly (readonly [legs: number, head: number])[] = [
   [3, 2],
 ];
 
-/** The same line seen head down, as whoever stands at the bottom of the screen is. */
-const DOWN: Readonly<Record<string, string>> = {
-  '/': '\\',
-  '\\': '/',
-  '^': 'v',
-  _: '"',
-  '.': "'",
-  ',': "'",
-};
-
 /** What people hold up in front of them, in the order of `WORN`. */
 const HELD: readonly (readonly [bit: number, mark: Mark])[] = [
   [WORN.phone, [Role.glow, '#']],
@@ -79,13 +73,14 @@ const HELD: readonly (readonly [bit: number, mark: Mark])[] = [
   [WORN.egg, [Role.food, '0']],
 ];
 
+/** Whether somebody who leans like that stands upright on the screen, or as good as. */
+const isUpright = ([dx, dy]: Lean) => 1.4 * -dy >= Math.abs(dx);
+
 /** Draws somebody from their feet up to `lean`, a character for each step of the way. */
 class Body {
-  /** How many steps there are over their feet, and whether those go up or down the screen, not across. */
+  /** How many steps there are over their feet. */
   readonly far: number;
-  readonly upright: boolean;
   private readonly foot: readonly [number, number];
-  private readonly flips: boolean;
   /** The way to the middle of the screen, from where one looks at them. */
   readonly eye: readonly [number, number];
 
@@ -96,30 +91,18 @@ class Body {
     private readonly reach: Reach,
     [wide, tall]: Look['cell'],
   ) {
-    const [across, down] = [Math.abs(lean[0]), Math.abs(lean[1])];
-    // Further aslant than this, one row of them would no longer touch the next.
-    this.upright = 1.4 * down >= across;
-    this.far = this.upright ? down : across;
-    this.flips = lean[1] > 0;
+    this.far = Math.abs(lean[1]);
     this.foot = [(flat.cols - 1) >> 1, (flat.rows - 1) >> 1];
     const long = Math.hypot(lean[0] * wide, lean[1] * tall) || 1;
     this.eye = [(-lean[0] * wide) / long, (-lean[1] * tall) / long];
   }
 
-  /** Whether their head is to the right of their feet, where they lie across the screen. */
-  get right() {
-    return this.lean[0] > 0;
-  }
-
-  /** So many steps up from their feet, and so many characters across, to the right or down. */
-  put(up: number, across: number, [role, glyph]: Mark, high = up) {
+  /** So many steps up from their feet, and so many characters to the right. */
+  put(up: number, across: number, mark: Mark) {
     const [x, y] = this.foot,
       share = up / this.far;
-    const [col, row] = this.upright
-      ? [x + Math.round(this.lean[0] * share) + across, y + Math.sign(this.lean[1]) * up]
-      : [x + Math.sign(this.lean[0]) * up, y + Math.round(this.lean[1] * share) + across];
-    const seen = this.upright && this.flips ? (DOWN[glyph] ?? glyph) : glyph;
-    this.board.mark(col, row, highIn(this.reach, high / this.far), [role, seen]);
+    const col = x + Math.round(this.lean[0] * share) + across;
+    this.board.mark(col, y - up, highIn(this.reach, share), mark);
   }
 
   /** A row of them, its middle over their feet; a blank leaves what is there. */
@@ -129,7 +112,7 @@ class Body {
 }
 
 const shirt: Mark = [Role.paint, '#'],
-  leg = (glyph: string): Mark => [Role.accent, glyph],
+  leg = (glyph: string): Mark => [Role.under, glyph],
   arm = (glyph: string): Mark => [Role.lit, glyph],
   hair = (glyph: string): Mark => [Role.crown, glyph],
   hand: Mark = [Role.skin, "'"];
@@ -138,7 +121,7 @@ type Row = readonly (Mark | undefined)[];
 
 /** Somebody, from their shoes to their hat, `child` or not. */
 function draw(body: Body, { name, size, step, worn, way }: Look, child: boolean) {
-  const { upright, far, eye, right } = body;
+  const { far, eye } = body;
   const count = far + 1,
     [least, head] = BUILDS[Math.min(count, BUILDS.length - 1)]!,
     legs = count < BUILDS.length ? least : Math.round(count * 0.42),
@@ -148,7 +131,7 @@ function draw(body: Body, { name, size, step, worn, way }: Look, child: boolean)
   const toward = hx * eye[0] + hy * eye[1];
   const front = toward > 0.5,
     back = toward < -0.5,
-    side = front || back ? 0 : Math.sign(upright ? hx : hy);
+    side = front || back ? 0 : Math.sign(hx);
   const arms: Arms =
     name === 'wave'
       ? 'up'
@@ -164,7 +147,6 @@ function draw(body: Body, { name, size, step, worn, way }: Look, child: boolean)
 
   for (let up = 0; up < legs; up++)
     if (name === 'seated') body.row(up, Array<Mark>(wide ? 3 : 1).fill(leg('=')));
-    else if (!upright) body.row(up, [leg(up || stride > 1 ? '=' : stride ? '-' : '~')]);
     else if (!wide) body.row(up, [leg('/\\|'[stride]!)]);
     else
       body.row(up, [
@@ -179,11 +161,10 @@ function draw(body: Body, { name, size, step, worn, way }: Look, child: boolean)
       (worn & WORN.bands && (top - up) & 1) || (back && worn & WORN.backpack && (!shoulders || top === legs)) // prettier-ignore
         ? [Role.accent, worn & WORN.bands ? '=' : '#']
         : shirt;
-    const all = Array<Mark>(upright && wide > 1 ? 3 : 1).fill(cloth);
+    const all = Array<Mark>(wide > 1 ? 3 : 1).fill(cloth);
     let sides: Row = [];
     if (wide && arms !== 'up') {
-      if (!upright) sides = wide > 1 || shoulders ? [arm('_'), arm('"')] : [];
-      else if (shoulders) sides = arms === 'out' ? [arm('-'), arm('-')] : [arm('/'), arm('\\')];
+      if (shoulders) sides = arms === 'out' ? [arm('-'), arm('-')] : [arm('/'), arm('\\')];
       else if (wide > 1 && up === top - 1 && arms !== 'out') sides = [hand, hand];
     }
     if (arms === 'one') sides = [sides[0], undefined];
@@ -194,21 +175,17 @@ function draw(body: Body, { name, size, step, worn, way }: Look, child: boolean)
   const face: Mark = back ? hair('@') : front && head > 1 && wide > 1 ? [Role.skin, '"'] : [Role.skin, '@']; // prettier-ignore
   const chin = top + 1;
   const locks: Row =
-    upright && wide > 1
+    wide > 1
       ? [side < 0 ? undefined : hair('('), side > 0 ? undefined : hair(')')]
       : [undefined, undefined];
   body.row(chin, [locks[0], face, locks[1]]);
-  const crown: Row = !upright
-    ? [hair(right ? ')' : '(')]
-    : wide > 1
-      ? [hair('.'), hair('-'), hair('.')]
-      : [hair('_')];
+  const crown: Row = wide > 1 ? [hair('.'), hair('-'), hair('.')] : [hair('_')];
   if (head > 1) body.row(far, crown);
   if (arms === 'up' || arms === 'one') {
     // Hands in the air are beside their head.
-    const out = upright && wide > 1 ? 2 : 1;
-    if (arms === 'up') body.put(chin, -out, arm(upright ? '\\' : '-'));
-    body.put(chin, out, arm(upright ? '/' : '-'));
+    const out = wide > 1 ? 2 : 1;
+    if (arms === 'up') body.put(chin, -out, arm('\\'));
+    body.put(chin, out, arm('/'));
   }
 
   // What they wear and carry. In front of them is to the side they face, or in the middle.
@@ -216,17 +193,13 @@ function draw(body: Body, { name, size, step, worn, way }: Look, child: boolean)
     hips = Math.min(legs, top);
   if (worn & WORN.backpack && side) body.put(top, -side * (wide > 1 ? 2 : 1), [Role.accent, '#']);
   if (worn & WORN.hat && size < 3) {
-    const brim: Row = upright
-      ? wide
-        ? [hair('/'), hair('^'), hair('\\')]
-        : [hair('^')]
-      : Array<Mark>(wide ? 3 : 1).fill(hair('|'));
+    const brim: Row = wide ? [hair('/'), hair('^'), hair('\\')] : [hair('^')];
     body.row(count - +(head > 1), brim);
   }
   if (worn & WORN.bag) body.put(hips, 1 + +(wide > 1), [Role.accent, '&']);
   if (worn & WORN.cane)
     for (let up = 0; up <= hips; up++)
-      body.put(up, (side || 1) * (2 + +(wide > 1)), [Role.beak, upright ? '|' : '-']);
+      body.put(up, (side || 1) * (2 + +(wide > 1)), [Role.beak, '|']);
   if (worn & WORN.sack) body.put(chin, 2 + wide, [Role.wheel, '&']);
   if (worn & WORN.basket)
     [Role.trim, Role.beak, Role.trim].forEach((role, i) =>
@@ -243,10 +216,9 @@ function draw(body: Body, { name, size, step, worn, way }: Look, child: boolean)
   if (worn & WORN['pole-buckets'] && size < 3) {
     const out = wide + 2,
       down = Math.max(0, top - Math.max(1, Math.round(far * 0.3)));
-    for (let x = -out; x <= out; x++)
-      if (Math.abs(x) > wide) body.put(top, x, [Role.beak, upright ? '-' : '|']);
+    for (let x = -out; x <= out; x++) if (Math.abs(x) > wide) body.put(top, x, [Role.beak, '-']);
     for (const x of [-out, out]) {
-      for (let up = down + 1; up < top; up++) body.put(up, x, [Role.beak, upright ? '|' : '-']);
+      for (let up = down + 1; up < top; up++) body.put(up, x, [Role.beak, '|']);
       body.put(down, x, [Role.trim, 'O']);
     }
   }
@@ -256,8 +228,8 @@ function draw(body: Body, { name, size, step, worn, way }: Look, child: boolean)
 }
 
 /**
- * Somebody with nothing said about their legs, from how they are drawn from above: their head and
- * shoulders up there, what they hold at their hands' height, and under it a face, a shirt and legs.
+ * Somebody from how they are drawn from above: their head and shoulders up there, what they hold at
+ * their hands' height, and under it a shirt and legs. Those who stand upright have a face there too.
  */
 function raise(flat: Stamp, { way, cell }: Look, lean: Lean, reach: Reach): Raised {
   const [x, y] = [(flat.cols - 1) / 2, (flat.rows - 1) / 2];
@@ -268,13 +240,20 @@ function raise(flat: Stamp, { way, cell }: Look, lean: Lean, reach: Reach): Rais
     Math.max(Math.abs((at % flat.cols) - x), Math.abs(Math.floor(at / flat.cols) - y));
   const theirs = (role: Role) =>
     role === Role.paint || role === Role.crown || role === Role.lit || role === Role.shade;
+  const [faces, legs] = [isUpright(lean), leg(postOf(lean))];
+  // Beyond their shoulders their back is in the shade, or it would be one more of them.
+  const body: Mark = faces ? shirt : [Role.shade, '#'];
   return extrude(flat, lean, reach, {
-    top: (at, role) =>
-      role === Role.clear ? 0 : nearTo(at) < 0.6 ? 1 : theirs(role) && nearTo(at) < 1.6 ? 0.8 : 0.6,
+    top(at, role) {
+      if (role === Role.clear) return 0;
+      // From above all of them is as it is on a flat map, also how they walk.
+      if (!faces || nearTo(at) < 0.6) return 1;
+      return theirs(role) && nearTo(at) < 1.6 ? 0.8 : 0.6;
+    },
     side(at, _role, share) {
       if (nearTo(at) >= 0.6) return;
-      if (share > 0.8) return toward < -0.5 ? hair('@') : [Role.skin, '@'];
-      return share > 0.45 ? shirt : leg('|');
+      if (share > 0.8 && faces) return toward < -0.5 ? hair('@') : [Role.skin, '@'];
+      return share > 0.45 ? body : legs;
     },
   });
 }
@@ -284,7 +263,7 @@ export function standPerson(flat: Stamp, look: Look, lean: Lean, reach: Reach): 
   const { name, cell } = look;
   const steps = Math.max(Math.abs(lean[0]), Math.abs(lean[1]));
   if (!steps) return lifted(flat, lean, raisedOf(reach[1]));
-  if (!name || !UPRIGHT.has(name)) return raise(flat, look, lean, reach);
+  if (!name || !UPRIGHT.has(name) || !isUpright(lean)) return raise(flat, look, lean, reach);
   // Room for what they carry, and for a hat.
   const [x, y] = [(flat.cols - 1) >> 1, (flat.rows - 1) >> 1],
     room = name === 'umbrella' ? Math.max(x, y) : 5;
@@ -300,7 +279,7 @@ export function standPerson(flat: Stamp, look: Look, lean: Lean, reach: Reach): 
   // Their umbrella is over them, and they are as far under it as there is room for.
   const share = raisedOf(FIGURE_HEIGHT_M.adult) / raisedOf(reach[1]);
   const under = [Math.round(lean[0] * share), Math.round(lean[1] * share)] as const;
-  if (under[0] || under[1])
+  if (under[1])
     draw(new Body(board, flat, under, [reach[0], reach[1] * 0.8], cell), { ...look, step: 2 }, false); // prettier-ignore
   const high = highIn(reach, 1);
   for (let at = 0; at < flat.cols * flat.rows; at++)

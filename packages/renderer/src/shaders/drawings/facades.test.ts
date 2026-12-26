@@ -53,7 +53,7 @@ it('has wall and opening in every bay, and stands doors and shops in bays of the
   for (const name of ['door', 'gate'] as const) expect(rowsOf(name)[2]).toContain('(D)');
 });
 
-it('writes whole words on the boards of shops, eight to a trade and the shortest first', () => {
+it('writes whole words on the boards of shops, eight to a trade, some of them short', () => {
   const letters = read('LETTERS').map((of) => LETTERS[of]);
   expect(letters.join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
   const wordOf = (word: number) =>
