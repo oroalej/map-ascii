@@ -6,7 +6,7 @@ import { groundsOf } from './lib/grounds';
 import { readFeatures, writeJson } from './lib/io';
 import { files, type Step } from './step';
 
-// Build <city>.grounds.json: the golf course, ponds, landfill, large fields, closed roads and power stations that the city's pack has traced, for the
+// Build <city>.grounds.json: the golf course, ponds, landfill, large fields, closed roads, rebuilt streets and power stations that the city's pack has traced, for the
 // tile worker to draw beside the published tiles. It needs step 04's features, so that no tree stands
 // on a path or in another one, and changes no other output.
 export const step: Step = {
@@ -17,13 +17,15 @@ export const step: Step = {
       return;
     }
     const mapped: Feature[] = [];
+    // Only what a street is rebuilt between needs to know its houses.
+    const needed = content.grounds.some(({ rebuilt }) => rebuilt) ? /^(path$|road_|tree$|building$)/ : /^(path$|road_|tree$)/; // prettier-ignore
     for await (const feature of readFeatures(join(buildDir, files.merged)))
-      if (/^(path$|road_|tree$)/.test(String(feature.properties?.class)) && feature.properties?.region !== true) mapped.push(feature); // prettier-ignore
+      if (needed.test(String(feature.properties?.class)) && feature.properties?.region !== true) mapped.push(feature); // prettier-ignore
     const grounds = CityGrounds.parse(groundsOf(content.grounds, mapped));
     await writeJson(join(outDir, `${city.slug}.grounds.json`), grounds);
     const trees = grounds.courses.reduce((sum, course) => sum + course.trees.length, 0);
     console.log(
-      `  ${grounds.courses.length} golf courses with ${trees} trees, ${grounds.ponds.length} ponds, ${grounds.landfills?.length} landfills, ${grounds.tilled?.length} tilled fields, ${grounds.roads?.length} pieces of closed roads, ${grounds.stations?.length} power stations, ${grounds.lines?.length} power lines; ${gzipSync(JSON.stringify(grounds)).length} bytes gzip`,
+      `  ${grounds.courses.length} golf courses with ${trees} trees, ${grounds.ponds.length} ponds, ${grounds.landfills?.length} landfills, ${grounds.tilled?.length} tilled fields, ${grounds.roads?.length} pieces of closed roads, ${grounds.streets?.length} rebuilt streets, ${grounds.stations?.length} power stations, ${grounds.lines?.length} power lines; ${gzipSync(JSON.stringify(grounds)).length} bytes gzip`,
     );
   },
 };

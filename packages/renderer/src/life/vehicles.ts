@@ -150,8 +150,8 @@ export type ClubCraft = 'golfcart';
 /** The boat that fetches people out of flooded streets (life/rescue-boat.ts). */
 export type RescueCraft = 'rescueboat';
 
-/** What works a large field or a landfill, and never goes on a street (grounds/): `length` takes in what a tractor pulls. */
-export type GroundCraft = 'tractor' | 'bulldozer';
+/** What works a large field, a landfill or a road that is built, and never drives in traffic (grounds/): `length` takes in what a tractor pulls, but not an excavator's arm. */
+export type GroundCraft = 'tractor' | 'bulldozer' | 'excavator' | 'mixertruck';
 
 /**
  * What a farmer leads along a field (life/simulate.ts `Gatherer`): a carabao, or in some crop
@@ -521,6 +521,28 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     mini: ['▪', '▪'],
     // Tracks on both sides, the cab, the engine, and the blade ahead of them.
     plan: ['DDDDDDDD.D', 'BRRRGBBBDD', 'BRRRGBBBDD', 'DDDDDDDD.D'],
+  },
+  excavator: {
+    fine: FINE_PLANS.excavator,
+    height: 2.8,
+    length: 4,
+    width: 2.4,
+    speed: 0,
+    paints: [P.yellow],
+    mini: ['▪', '▪'],
+    // Tracks on both sides, the engine at its tail, and the cab on the left of its arm.
+    plan: ['DDDDDDD', 'BBBRRG.', 'BBBBDD.', 'DDDDDDD'],
+  },
+  mixertruck: {
+    fine: FINE_PLANS.mixertruck,
+    height: 3.6,
+    length: 8,
+    width: 2.5,
+    speed: 0,
+    paints: [P.white],
+    mini: BAR,
+    // The chute, the drum with its stripes, wider in the middle, and the cab.
+    plan: ['T..AARRAAB.BGGBH', 'DDDRAARRAABBRGBB', 'T..AARRAAB.BGGBH'],
   },
   golfcart: {
     fine: FINE_PLANS.golfcart,

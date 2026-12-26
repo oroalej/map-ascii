@@ -12,6 +12,7 @@ import {
   type RuntimeCrowds,
   type RuntimeRoutes,
   type Landfill,
+  type RebuiltStreet,
   type RuntimeStreetWorks,
   type RuntimeWaving,
   type ShopSchedule,
@@ -94,6 +95,8 @@ import { RescueBoat } from '../rescue-boat';
 import { SLABS } from '../concreting';
 import { REPAIRS } from '../road-repair';
 import { LandfillWork } from '../landfill';
+import { Rebuilding } from '../rebuilding';
+import type { Closures } from '../rebuilding/closures';
 import { RoadTalk } from '../road-talk';
 import { RouteCalls } from '../route-calls';
 import { Voices } from '../say';
@@ -152,7 +155,7 @@ import type {
 import { step } from './step';
 import { barkingWorld, type Flushing } from './noise';
 import { hurryAhead, signalStreets, standsFree, syncEventTaps, tapPeople, tapPerson } from './taps';
-import { carry, clearSeamRecovery, clearTiles, prepareActivation, sync } from './tiles';
+import { carry, clearSeamRecovery, clearTiles, closeLanes, prepareActivation, sync } from './tiles'; // prettier-ignore
 import { visible } from './visible';
 import { clearWorksCues, crashWorld, dismiss, openGround, trainOwner } from './works';
 
@@ -397,6 +400,16 @@ export class LifeWorld {
     for (const one of this.landfills ?? []) one.clear();
     const world = { ...crashWorld(this), service: this.service };
     this.landfills = landfills?.map((landfill) => new LandfillWork(landfill, world));
+  }
+  /** Streets that are rebuilt, and where their outer lanes are closed for it (life/rebuilding/). */
+  rebuilding?: Rebuilding | undefined;
+  closures?: Closures | undefined;
+  setStreets(streets: readonly RebuiltStreet[], day?: number) {
+    this.rebuilding = streets.length
+      ? new Rebuilding(streets, (closed) => closeLanes(this, closed))
+      : undefined;
+    if (!this.rebuilding) closeLanes(this, []);
+    else this.rebuilding.step(day);
   }
   /** A button in the page: one comes about as soon as there is a street for it in view. */
   crashSoon() {
@@ -691,6 +704,7 @@ export class LifeWorld {
     this.viewContext = view;
   }
   *prepareTile(entry: LifeTile): Generator<void, TileLife, void> {
+    this.closures?.fit(entry.tile, entry.life);
     const life = yield* new TileLife(
       entry.tile,
       entry.life,

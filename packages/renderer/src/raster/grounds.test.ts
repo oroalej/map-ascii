@@ -104,3 +104,17 @@ it('leaves a fence open at its gates', () => {
     [{ x: 100, y: 55 }, { x: 100, y: 100 }],
   ]); // prettier-ignore
 });
+
+it('has a new road take the place of a street, and a rebuilt one as wide as it gets, with no cars at its curbs', () => {
+  const line = [placeAt(0, 0), placeAt(200, 0)] as [number, number][];
+  const street = (id: string): TileFeatureLike => ({ type: 2, properties: { id, class: 'road_minor', width: 6 }, loadGeometry: () => [line.map((at) => lngLatToTile(tile, ...at))] }); // prettier-ignore
+  const laid = {
+    ...{ courses: [], ponds: [] },
+    roads: [{ id: 'new', line, wide: 8, made: 'earth' as const, from: 2025, instead: ['old'] }],
+    streets: [{ id: 'avenue', name: 'Avenue', line, wide: 12, days: [100, 200] as [number, number], mouths: [], every: 24, room: [[], []] as [number[], number[]] }], // prettier-ignore
+  };
+  const layers = { roads: layer(street('old'), street('avenue'), street('other')) };
+  const now = (era?: number) => all((withGrounds(layers, laid, tile, era) as typeof layers).roads).map(({ properties }) => properties); // prettier-ignore
+  expect(now()).toMatchObject([{ id: 'avenue', width: 12, parking: false }, { id: 'other', width: 6 }]); // prettier-ignore
+  expect(now(2020).map(({ id }) => id)).toContain('old');
+});

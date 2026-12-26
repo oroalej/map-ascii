@@ -9981,6 +9981,58 @@
           "fil": "Dito galing ang kuryente natin?"
         }
       ]
+    },
+    {
+      "moods": ["pouring"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Dahan-dahan sa pagbubo!",
+          "en": "Easy with the pouring!",
+          "fil": "Dahan-dahan sa pagbuhos!"
+        },
+        {
+          "bcl": "Dumog pa an semento!",
+          "en": "The cement is still wet!",
+          "fil": "Basa pa ang semento!"
+        },
+        {
+          "bcl": "Dai kamo maglakaw digdi!",
+          "en": "Don't walk here!",
+          "fil": "Huwag kayong lumakad dito!"
+        },
+        {
+          "bcl": "Pantayon ta ini!",
+          "en": "Let's make this level!",
+          "fil": "Pantayin natin ito!"
+        }
+      ]
+    },
+    {
+      "moods": ["rebuilding"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Nuarin daw ini matatapos?",
+          "en": "When will this be finished?",
+          "fil": "Kailan kaya ito matatapos?"
+        },
+        {
+          "bcl": "Kadakul na kable!",
+          "en": "So many cables!",
+          "fil": "Ang daming kable!"
+        },
+        {
+          "bcl": "Hararom an kinutkot ninda!",
+          "en": "They dug it deep!",
+          "fil": "Malalim ang hinukay nila!"
+        },
+        {
+          "bcl": "Magayon na an lakawan!",
+          "en": "The sidewalk is pretty now!",
+          "fil": "Maganda na ang bangketa!"
+        }
+      ]
     }
   ]
 }

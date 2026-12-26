@@ -274,6 +274,36 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       back: ['.bbbbbb.', '.gggggg.', '.bbbbbb.', 'kbbbbbbk', 'TTbbbbTT', 'TT....TT'],
     },
   ],
+  excavator: [
+    {
+      high: '77777799999988',
+      side: [
+        '......bbbbbb..',
+        '......pggggp..',
+        'bbbbbbpggggp..',
+        'bGGbbbbbbbbbb.',
+        'TTTTTTTTTTTTTT',
+        'WkWkWkWkWkWkWk',
+      ],
+      front: ['bbbb....', 'gggg....', 'gggg.TT.', 'bbbbbTTb', 'TT.TT.TT', 'TT....TT'],
+      back: ['....bbbb', '....gggg', 'bbbbbbbb', 'bGGGGGGb', 'TT.TT.TT', 'TT....TT'],
+    },
+  ],
+  mixertruck: [
+    {
+      high: '4447799999999887.888888666',
+      side: [
+        '......AAbbbAAb............',
+        '....bbbAAbbbAAbbb.bbbbbb..',
+        'TTTbbbAAbbbAAbbbA.pgggggp.',
+        '.TTbbAAbbbAAbbbA..bbbbbbbb',
+        '.TTTTTTTTTTTTTTTTTbbbbbbbH',
+        '..WWWkWWWkkkkkkkkkkWWWkkkk',
+      ],
+      front: ['.AbbbbA.', 'bbbbbbbb', 'pggggggp', 'bbbbbbbb', 'HbGGGGbH', 'WWkkkkWW'],
+      back: ['..AbbA..', '.AbTTbA.', '.bbTTbb.', '...TT...', 'RTTTTTTR', 'WWkkkkWW'],
+    },
+  ],
   golfcart: [
     {
       high: '6699999999999444',

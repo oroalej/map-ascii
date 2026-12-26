@@ -1,0 +1,44 @@
+{
+  "id": "grounds/mt-villanueva-avenue",
+  "title": "M. T. Villanueva Avenue, rebuilt with wider sidewalks and its cables underground",
+  "rebuilt": {
+    "name": "M. T. Villanueva Avenue",
+    "osm_id": "osm:way/596568225",
+    "width_m": 12,
+    "line": [
+      [123.194681, 13.633349],
+      [123.187313, 13.634182]
+    ],
+    "since": "2026-09-30",
+    "until": "2027-05-01"
+  },
+  "status": "draft",
+  "credit": "M. T. Villanueva Avenue: © OpenStreetMap contributors",
+  "sources": [
+    {
+      "title": "City of Naga: Underground cabling, road redevelopment of M.T. Villanueva Ave. set for May 2027 completion",
+      "url": "https://www2.naga.gov.ph/underground-cabling-road-redevelopment-of-m-t-villanueva-ave-set-for-may-2027-completion/",
+      "note": "The works on 800 m of the avenue began on 30 September 2026 and take six to seven months; cables are laid underground beside them, from Peñafrancia Avenue to Queborac Road, to be done in April or May 2027. The day in May is an estimate. Read as a search summary."
+    },
+    {
+      "title": "PIA: DPWH starts P31-M upgrade at Naga City avenue: Off-carriageway to serve as model for other PH cities",
+      "url": "https://pia.gov.ph/news/dpwh-starts-p31-m-upgrade-at-naga-city-avenue-off-carriageway-to-serve-as-model-for-other-ph-cities/",
+      "note": "Wider sidewalks and room for bicycles beside a street of four lanes, waiting sheds and lay-bys. Read as a search summary."
+    },
+    {
+      "title": "Bombo Radyo Naga: DPWH Sec. Vince Dizon, liwat na nagbisita na Ciudad nin Naga",
+      "url": "https://naga.bomboradyo.com/dpwh-sec-vince-dizon-liwat-na-nagbisita-na-ciudad-nin-naga-%E2%82%B131-m-na-pondo-nakatagama-para-sa-pagpahewas-kan-mt-villanueva-sa-naga-city/",
+      "note": "Lanes of 3 m instead of 3.3 m, sidewalks nearly twice as wide, a raised lane for bicycles, and many trees to be planted. The width of 12 m from curb to curb is four of those lanes. Read as a search summary."
+    },
+    {
+      "title": "Inquirer: DPWH to begin rehab of key Naga City road this July",
+      "url": "https://newsinfo.inquirer.net/2267058/dpwh-to-begin-rehab-of-key-naga-city-road-this-july",
+      "note": "Bright solar street lights, tactile paving and ramps. No tree is cut (Inquirer 2315092). Read as search summaries."
+    },
+    {
+      "title": "OpenStreetMap: M. T. Villanueva Avenue",
+      "url": "https://www.openstreetmap.org/way/596568225",
+      "note": "Its line and its four lanes. How far the works have come on a day, on which side they are, the crew, the machines, and where each tree and lamp stands are illustrative."
+    }
+  ]
+}

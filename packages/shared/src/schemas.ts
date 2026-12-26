@@ -498,7 +498,13 @@ const LineEnd = z.enum(['start', 'end']);
 export const ClosedRoadGround = z.strictObject({
   name: z.string().min(1).optional(),
   osm_ids: z.array(OsmWayId).min(1).optional(),
+  /** The streets that the map has there, which this one takes the place of. */
+  replaces: z.array(OsmWayId).min(1).optional(),
   width_m: z.number().min(2).max(40),
+  /** Concrete that they pour from its last point back, whatever its pieces are made of. */
+  paving: z
+    .strictObject({ since: z.iso.date(), m_per_day: z.number().min(0.1).max(50) })
+    .optional(),
   pieces: z
     .array(
       z.strictObject({
@@ -511,6 +517,21 @@ export const ClosedRoadGround = z.strictObject({
     )
     .min(1),
 });
+/** A street of the map that is rebuilt while traffic goes on (grounds.ts). */
+export const RebuiltStreetGround = z
+  .strictObject({
+    name: z.string().min(1),
+    osm_id: OsmWayId,
+    width_m: z.number().min(5).max(40),
+    /** About where its two ends are, first the one that they begin at. */
+    line: z.tuple([LngLat, LngLat]),
+    since: z.iso.date(),
+    until: z.iso.date(),
+  })
+  .refine(({ since, until }) => since < until, {
+    message: 'ends before it begins',
+    path: ['until'],
+  });
 /** A yard of the power grid, as OpenStreetMap has its frames and wires (grounds.ts). */
 export const PowerStationGround = z.strictObject({
   name: z.string().min(1),
@@ -1217,6 +1238,7 @@ export function contentSchemas(languages?: readonly string[]) {
       landfill: LandfillGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
+      rebuilt: RebuiltStreetGround.optional(),
       station: PowerStationGround.optional(),
       power_lines: z.array(PowerLineGround).min(1).optional(),
       status: z.enum(['draft', 'verified']),
@@ -1225,10 +1247,10 @@ export function contentSchemas(languages?: readonly string[]) {
     })
     .refine(
       (v) =>
-        [v.golf, v.ponds, v.landfill, v.tilled, v.roads, v.station, v.power_lines].some(Boolean),
+        [v.golf, v.ponds, v.landfill, v.tilled, v.roads, v.rebuilt, v.station, v.power_lines].some(Boolean), // prettier-ignore
       {
         message:
-          'needs a golf course, ponds, a landfill, tilled fields, a closed road, a power station or a power line',
+          'needs a golf course, ponds, a landfill, tilled fields, a closed road, a rebuilt street, a power station or a power line',
         path: ['golf'],
       },
     );

@@ -47,6 +47,8 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   towtruck: { name: 'truckHorn', rate: 1.05 },
   tractor: { name: 'truckHorn', rate: 1.15 },
   bulldozer: { name: 'truckHorn', rate: 0.8 },
+  excavator: { name: 'truckHorn', rate: 0.85 },
+  mixertruck: { name: 'truckHorn', rate: 0.95 },
 };
 const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   maya: { name: 'chirp' },
@@ -498,7 +500,7 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   if (kind === 'vehicle' && agent.parked && reply && vehicle !== 'bicycle')
     return [(agent.beacon && vehicle && HORNS[vehicle]) || { name: 'alarm' }];
   // One that is left on the field for the night has nobody in it.
-  if (agent.parked && (vehicle === 'tractor' || vehicle === 'bulldozer'))
+  if (agent.parked && (vehicle === 'tractor' || vehicle === 'bulldozer' || vehicle === 'excavator'))
     return [{ name: 'clank', gain: 0.5 }];
   // A sleeping dog wakes with a yawn.
   if (kind === 'dog' && agent.resting && !temper) return [{ name: 'dogYawn' }];

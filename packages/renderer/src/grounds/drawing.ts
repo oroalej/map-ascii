@@ -11,6 +11,8 @@ import { SKY } from '../life/sky';
 import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
+import { RIBBON } from '../shaders/grounds/ribbon';
+import type { Ribbon } from './ribbon';
 import type { Sheet } from './sheet';
 
 export type Laid = {
@@ -19,6 +21,8 @@ export type Laid = {
   fragment: string;
   /** Up to how much ground a character covers, m, there is any of it. */
   far: number;
+  /** It is only there where streets are lines (`isFar`), and not nearer. */
+  distant?: boolean;
   uniforms?: Parameters<typeof setChangedUniforms>[1];
   /** Those that go with the program, such as textures of its own. */
   own?: (info: ProgramInfo) => Parameters<typeof setChangedUniforms>[1];
@@ -61,18 +65,23 @@ export function viewOf(
   return [x - w, y - h, x + w, y + h];
 }
 
-/** Draws those of the sheets that are in view. */
-export function drawSheets(
+/**
+ * What draws those of them that are in view, with all that their shaders ask for: `one` draws a single
+ * one, once its own uniforms are set.
+ */
+function drawSeen<One extends { box: Box; uniforms?: Laid['uniforms'] }>(
   laid: Laid,
   ground: Ground,
-  sheets: readonly Painted[],
+  all: readonly One[],
+  one: (info: ProgramInfo, one: One) => { uniforms?: Laid['uniforms']; draw: () => void },
   ...[gl, programs, targets, frame]: Parameters<Drawing>
 ): void {
   const { view, grid, slots, box, metersPerPx, weather, lighting } = frame;
-  if (!programs.roads || isFar(view.camera) || metersPerPx * box[0] > laid.far) return;
+  if (!programs.roads || isFar(view.camera) !== !!laid.distant || metersPerPx * box[0] > laid.far)
+    return;
   const [x, y] = ground.meters([view.camera.lng, view.camera.lat]);
   const there = viewOf(ground, frame);
-  const seen = sheets.filter(({ box }) => meet(box, there));
+  const seen = all.filter(({ box }) => meet(box, there));
   if (!seen.length) return;
   const info = optionalProgram(gl, programs, laid.name, laid.vertex, laid.fragment);
   if (!info) return;
@@ -94,15 +103,77 @@ export function drawSheets(
     },
     programs.fullUniforms,
   );
-  gl.bindVertexArray(programs.emptyVao);
-  for (const one of seen) {
-    const { uniforms } = one;
-    const sheet = (one.sheet ??= one.paint());
-    setChangedUniforms(
-      info,
-      { ...uniforms, u_sheet: textureOf(gl, info, sheet), u_sheetBox: [...sheet.box] },
-      programs.fullUniforms,
-    );
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  for (const each of seen) {
+    const { uniforms, draw } = one(info, each);
+    setChangedUniforms(info, { ...each.uniforms, ...uniforms }, programs.fullUniforms);
+    draw();
   }
+}
+
+/** Draws those of the sheets that are in view. */
+export function drawSheets(
+  laid: Laid,
+  ground: Ground,
+  sheets: readonly Painted[],
+  ...given: Parameters<Drawing>
+): void {
+  const [gl, programs] = given;
+  drawSeen(
+    laid,
+    ground,
+    sheets,
+    (info, one) => {
+      const sheet = (one.sheet ??= one.paint());
+      return {
+        uniforms: { u_sheet: textureOf(gl, info, sheet), u_sheetBox: [...sheet.box] },
+        draw: () => {
+          gl.bindVertexArray(programs.emptyVao);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        },
+      };
+    },
+    ...given,
+  );
+}
+
+/** Goes with the program, as the sheets' textures do. */
+const strips = new WeakMap<ProgramInfo, WeakMap<Ribbon, WebGLVertexArrayObject>>();
+function stripOf(gl: GL, info: ProgramInfo, ribbon: Ribbon): WebGLVertexArrayObject {
+  let all = strips.get(info);
+  if (!all) strips.set(info, (all = new WeakMap()));
+  let strip = all.get(ribbon);
+  if (!strip) {
+    strip = gl.createVertexArray();
+    gl.bindVertexArray(strip);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, ribbon.corners, gl.STATIC_DRAW);
+    for (const [i, at] of [RIBBON.at, RIBBON.way, RIBBON.room].entries()) {
+      gl.enableVertexAttribArray(at);
+      gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 24, 8 * i);
+    }
+    all.set(ribbon, strip);
+  }
+  return strip;
+}
+
+/** The same for what is laid along roads. */
+export function drawRibbons(
+  laid: Laid,
+  ground: Ground,
+  ribbons: readonly { box: Box; ribbon: Ribbon; uniforms: Laid['uniforms'] }[],
+  ...given: Parameters<Drawing>
+): void {
+  const [gl] = given;
+  drawSeen(
+    laid,
+    ground,
+    ribbons,
+    (info, { ribbon }) => ({
+      draw: () => {
+        gl.bindVertexArray(stripOf(gl, info, ribbon));
+        gl.drawArrays(gl.TRIANGLES, 0, ribbon.corners.length / 6);
+      },
+    }),
+    ...given,
+  );
 }

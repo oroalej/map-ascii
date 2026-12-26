@@ -79,6 +79,29 @@ export type ClosedRoad = {
   from?: number;
   /** Which of its ends have a barrier across: its first point, its last. */
   shut?: ('start' | 'end')[];
+  /** The streets of the map that it takes the place of, by their ids. */
+  instead?: string[];
+  /** Concrete that is poured from its last point back, on top of what it is: from which day on (since 1970), and how many meters a day. */
+  paving?: { since: number; pace: number };
+};
+/**
+ * A street of the map that is rebuilt while traffic goes on: wider, with a new sidewalk on one side
+ * from its first point to its last, and then on the other side back.
+ */
+export type RebuiltStreet = {
+  /** The street's own id in the map. */
+  id: string;
+  name: string;
+  line: Place[];
+  /** From curb to curb, m. */
+  wide: number;
+  /** The first day of the works and the last one (since 1970). */
+  days: [from: number, to: number];
+  /** Where other streets come in: how far along, on its left (-1) or right (1), and half as wide as each is, m. */
+  mouths: [along: number, side: number, half: number][];
+  /** How much room there is beyond the curb, m, in each stretch of so many m along: on its left, on its right. */
+  every: number;
+  room: [left: number[], right: number[]];
 };
 /** A yard of a power grid: steel frames that carry its wires, and what stands under them. */
 export type PowerStation = {
@@ -121,6 +144,7 @@ export type Grounds = {
   roads?: ClosedRoad[];
   stations?: PowerStation[];
   lines?: PowerLine[];
+  streets?: RebuiltStreet[];
 };
 
 /** How wide the banks of earth between the ponds are, m, from the water out. */
@@ -181,7 +205,7 @@ const ends = (value: unknown): boolean =>
   value === undefined || every(value, (one) => one === 'start' || one === 'end');
 function isRoad(value: unknown): value is ClosedRoad {
   if (!value || typeof value !== 'object') return false;
-  const { id, name, line, wide, made, from, shut } = value as Partial<ClosedRoad>;
+  const { id, name, line, wide, made, from, shut, instead, paving } = value as Partial<ClosedRoad>;
   return (
     typeof id === 'string' &&
     (name === undefined || typeof name === 'string') &&
@@ -189,7 +213,26 @@ function isRoad(value: unknown): value is ClosedRoad {
     Number.isFinite(wide) &&
     (made === 'concrete' || made === 'earth') &&
     (from === undefined || Number.isInteger(from)) &&
-    ends(shut)
+    ends(shut) &&
+    (instead === undefined || every(instead, (one) => typeof one === 'string')) &&
+    (paving === undefined || (Number.isInteger(paving.since) && paving.pace > 0))
+  );
+}
+function isRebuilt(value: unknown): value is RebuiltStreet {
+  if (!value || typeof value !== 'object') return false;
+  const { id, name, line, wide, days, mouths, every: each, room } = value as Partial<RebuiltStreet>;
+  return (
+    typeof id === 'string' &&
+    typeof name === 'string' &&
+    places(line, 2) &&
+    Number.isFinite(wide) &&
+    numbers(days, 2) &&
+    days![0] < days![1] &&
+    every(mouths, (one) => numbers(one, 3) && Math.abs(one[1]) === 1) &&
+    Number.isFinite(each) &&
+    Array.isArray(room) &&
+    room.length === 2 &&
+    room.every((side) => every(side, Number.isFinite))
   );
 }
 function isStation(value: unknown): value is PowerStation {
@@ -222,7 +265,7 @@ function isPowerLine(value: unknown): value is PowerLine {
 
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], tilled = [], roads = [], stations = [], lines = [] } = value as Partial<Grounds>; // prettier-ignore
+  const { courses, ponds, landfills = [], tilled = [], roads = [], stations = [], lines = [], streets = [] } = value as Partial<Grounds>; // prettier-ignore
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -236,6 +279,7 @@ export const isGrounds = (value: unknown): value is Grounds => {
     tilled.every(isTilled) &&
     every(roads, isRoad) &&
     every(stations, isStation) &&
-    every(lines, isPowerLine)
+    every(lines, isPowerLine) &&
+    every(streets, isRebuilt)
   );
 };

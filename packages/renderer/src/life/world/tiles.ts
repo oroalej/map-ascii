@@ -1,4 +1,5 @@
 /** Tiles come and go: who carries on in the next ones, and getting them ready. */
+import { Closures, type Closure } from '../rebuilding/closures';
 import { EXTENT, lngLatToTile } from '../../raster/tile-space';
 import type { TileId } from '../../tiles';
 import { EMPTY_PUFFS } from '../agent-frame';
@@ -172,6 +173,35 @@ export function pruneRetired(world: LifeWorld, cap = true) {
     }
 }
 
+/**
+ * `LifeWorld.setClosures`. Where other lanes are closed than before, a tile starts over with everybody
+ * in it: they may be in the lanes that are closed now, or wait at a curb that no one can get to.
+ */
+export function closeLanes(world: LifeWorld, list: readonly Closure[]) {
+  const [old, now] = [world.closures, new Closures(list)];
+  world.closures = now;
+  const all = [...world.tiles].map(([key, { tile, geo }]) => ({ key, tile, life: geo }));
+  // One that a new set of them leaves as it was is only known to that one from now on.
+  const others = new Set<string>();
+  for (const [key, { tile, geo }] of [
+    ...world.tiles,
+    ...[...world.retired].map(([key, { life }]) => [key, life] as const),
+  ]) {
+    // prettier-ignore
+    const was = old?.widths(tile, geo) ?? '';
+    now.fit(tile, geo, old);
+    if (now.widths(tile, geo) !== was) others.add(key);
+  }
+  if (!others.size) return;
+  if (world.tiles.size) world.sync(all.filter(({ key }) => !others.has(key)));
+  for (const key of others) {
+    const gone = world.retired.get(key);
+    if (gone) gone.at = -Infinity;
+  }
+  pruneRetired(world, false);
+  if (all.length) world.sync(all, undefined, undefined, undefined, true);
+}
+
 /** `LifeWorld.sync`. */
 export function sync(
   world: LifeWorld,
@@ -210,6 +240,7 @@ export function sync(
       keep.add(key);
       if (!world.tiles.has(key)) {
         const saved = world.retired.get(key);
+        world.closures?.fit(tile, life);
         const fresh =
           saved?.life ??
           prepared?.get(key) ??

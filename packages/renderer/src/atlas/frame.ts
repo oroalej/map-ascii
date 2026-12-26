@@ -99,6 +99,7 @@ const drawnNow = (
     source,
   } = atlas;
   const { lighting, shadows } = picture.still!;
+  const grounds = wild.grounds.now(atlas);
   const tilt = tiltOf(atlas.tilt, v);
   return (
     modules.drawings &&
@@ -117,7 +118,7 @@ const drawnNow = (
       touches:
         wild.fields?.touches.length ||
         wild.wildlife?.touches.length ||
-        wild.grounds.now(atlas)?.touches.length ||
+        grounds?.touches.length ||
         storm.sights?.touches.length ||
         watered(atlas)?.touches.length ||
         fire.fireTouches.length
@@ -127,7 +128,7 @@ const drawnNow = (
               ...(wild.fields?.touches ?? []),
               ...answers.touching,
               ...(wild.wildlife?.touches ?? []),
-              ...(wild.grounds.now(atlas)?.touches ?? []),
+              ...(grounds?.touches ?? []),
               ...fire.fireTouches,
             ]
           : answers.touching,
@@ -136,9 +137,10 @@ const drawnNow = (
       raised: inPast(atlas) ? undefined : atlas.raised.all,
       boards: atlas.billboards.all?.standing,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
-      grounds: wild.grounds.now(atlas)?.draw,
-      lawns: wild.grounds.now(atlas)?.lawns,
-      steel: wild.grounds.now(atlas)?.stand,
+      grounds: grounds?.draw,
+      lawns: grounds?.lawns,
+      byways: grounds?.byways,
+      steel: grounds?.stand,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
       brooks: watered(atlas)?.drawBrooks,

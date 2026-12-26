@@ -181,6 +181,9 @@ export function createInlineHost(
     setLandfills(landfills) {
       if (!disposed) world.setLandfills(landfills);
     },
+    setStreets(streets, day) {
+      if (!disposed) world.setStreets(streets, day);
+    },
     setEmergency(data) {
       if (disposed) return;
       world.setEmergency(data);

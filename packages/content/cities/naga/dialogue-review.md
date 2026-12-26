@@ -713,3 +713,20 @@ Four more one-speaker cheers, for the topics of `festive/practice.ts`: people wh
 ## Fewer entries, the same lines (2026-12-26)
 
 The catalog was nearly full, so 69 one-line entries became 23, with every wording kept: 23 for someone who is clicked are now `noticed-1` to `noticed-5`, and the 46 of six kinds of character are three each (`chat-joker-1` to `-3`, and so on for `shy`, `grumbler`, `chatty`, `sleepyhead` and `singer`). The entries of a group had the same conditions, and the app goes through all wordings before it says one again, so nothing is said more often than before. 57 of 800 entries are free. More can be joined the same way: one-line entries with the same `profile` and `conditions`, up to seven wordings in one.
+
+## The new road at Pacol and M.T. Villanueva Avenue (2026-12-26)
+
+Two moods are new, each with one set of four short words (8 lines): `pouring` for the crew that lays concrete on the new road between Pacol and Cararayan, and `rebuilding` for neighbors who watch the works on M.T. Villanueva Avenue. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | Bikol | English |
+| --- | --- | --- |
+| pouring | Dahan-dahan sa pagbubo! | Easy with the pouring! |
+| pouring | Dumog pa an semento! | The cement is still wet! |
+| pouring | Dai kamo maglakaw digdi! | Don't walk here! |
+| pouring | Pantayon ta ini! | Let's make this level! |
+| rebuilding | Nuarin daw ini matatapos? | When will this be finished? |
+| rebuilding | Kadakul na kable! | So many cables! |
+| rebuilding | Hararom an kinutkot ninda! | They dug it deep! |
+| rebuilding | Magayon na an lakawan! | The sidewalk is pretty now! |
+
+- To ask a Naga speaker: whether `pagbubo` is said of concrete, and `kinutkot` of a trench that a machine digs.

@@ -4,6 +4,7 @@ import type { Grounds } from '../grounds';
 import type { AtlasState } from './state';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
+import { daysOn } from './year';
 
 /** How far out of view one of them may be when their part is fetched, degrees: about 300 m. */
 const SOON = 0.003;
@@ -40,6 +41,7 @@ export class GroundsState {
       );
     }
     if (this.module) this.all ??= new this.module.Grounds(atlas.sky, this.laid!);
+    if (this.all) this.all.day = this.day(atlas);
     return this.all;
   }
 
@@ -59,16 +61,25 @@ export class GroundsState {
       people.host.setLandfills(this.laid!.landfills ?? []);
   }
 
+  /** The day that the works on them have come to, that of a month that was picked too; none in an earlier year. */
+  day(atlas: AtlasState): number | undefined {
+    return atlas.timeline.era === undefined
+      ? atlas.year.worksDay + daysOn(atlas, performance.now())
+      : undefined;
+  }
+
   private lay(grounds: Laid, atlas: AtlasState) {
     this.era = atlas.timeline.era;
     const laid = thereBy(grounds, this.era);
-    const { courses, ponds, tilled = [], landfills = [], roads = [], stations = [], lines = [] } = laid; // prettier-ignore
+    const { courses, ponds, tilled = [], landfills = [], roads = [], stations = [], lines = [], streets = [] } = laid; // prettier-ignore
     const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills?.length && roads.length === this.laid.roads?.length; // prettier-ignore
     if (same) return;
+    // Before anybody drives there: whoever does goes by it.
+    if (!this.laid && streets.length) atlas.people.host.setStreets(streets, this.day(atlas));
     this.laid = laid;
     this.all = undefined;
     if (this.asked) this.employ(atlas);
-    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...[...landfills, ...stations].map(({ yard }) => yard), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...[...landfills, ...stations].map(({ yard }) => yard), ...[...roads, ...streets].map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore

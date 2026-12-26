@@ -18,3 +18,15 @@ it('ships the nine holes of the golf course and the ponds, in a small file', () 
   expect(course!.bunkers.length).toBeGreaterThan(9);
   expect(grounds.ponds.length).toBeGreaterThan(5);
 });
+
+it('ships the street that is rebuilt with what comes in from the sides and its room', () => {
+  if (!isGrounds(grounds)) throw new Error('not grounds');
+  const [street] = grounds.streets!;
+  expect(street!.wide).toBe(12);
+  expect(street!.mouths.length).toBeGreaterThan(8);
+  const many = Math.ceil(807 / street!.every);
+  expect(street!.room.map((side) => side.length)).toEqual([many, many]);
+  const paved = grounds.roads!.filter(({ paving }) => paving);
+  expect(paved).toHaveLength(1);
+  expect(paved[0]!.instead).toHaveLength(1);
+});

@@ -108,8 +108,9 @@ export class Crews {
       if (id === undefined || agent.prop) continue;
       if (agent.backing || (agent.backs && agent.vehicle === 'garbagetruck'))
         goesOn(agent, id, 'reverseBeep');
-      // The tracks and the blade of a bulldozer, now and then.
-      if (agent.vehicle === 'bulldozer' && !agent.parked) goesOn(agent, id, 'clank');
+      // The tracks and the blade of a bulldozer, and an excavator's bucket, now and then.
+      if ((agent.vehicle === 'bulldozer' || agent.vehicle === 'excavator') && !agent.parked)
+        goesOn(agent, id, 'clank');
       if (agent.tips) goesOn(agent, id, 'bagThud');
       if (agent.work === 'drill') goesOn(agent, id, 'jackhammer');
       if (agent.work === 'dig') goesOn(agent, id, 'shovel');

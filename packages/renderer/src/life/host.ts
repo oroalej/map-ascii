@@ -4,6 +4,7 @@ import {
   eventTime,
   localMetricProjection,
   type Landfill,
+  type RebuiltStreet,
   type EventTiming,
   type RuntimeCityLife,
   type ProcessionRoute,
@@ -116,6 +117,8 @@ export interface LifeHost {
   setFarmland(farmland: LifeInit['farmland']): void;
   /** Where the city brings its garbage, once somebody comes near it (life/landfill/). */
   setLandfills(landfills: readonly Landfill[] | undefined): void;
+  /** The streets that are rebuilt (life/rebuilding/), and what day it is. */
+  setStreets(streets: readonly RebuiltStreet[], day?: number): void;
   /** Drop replies produced under a previous season without resetting the population. */
   invalidateFrame(): void;
   /** Clear observer output while keeping compatible ordinary frames and pending replies. */
@@ -195,6 +198,7 @@ export function createInlineHostLazy(
     setEmergency: (data) => send((h) => h.setEmergency(data)),
     setFarmland: (farmland) => send((h) => h.setFarmland(farmland)),
     setLandfills: (landfills) => send((h) => h.setLandfills(landfills)),
+    setStreets: (...streets) => send((h) => h.setStreets(...streets)),
     setLive: (id, progress, occurrence) => send((h) => h.setLive(id, progress, occurrence)),
     setProcessions(next) {
       if (disposed) return;
@@ -297,6 +301,7 @@ export function createWorkerHost(
   let playedTiming: EventTiming | undefined;
   let farmland: LifeInit['farmland'];
   let landfills: readonly Landfill[] | undefined;
+  let streets: Parameters<LifeHost['setStreets']> | undefined;
   /** Geometry the worker holds (recent-keys.ts), and the keys of the last sync. */
   const sent = new RecentKeys();
   let synced = new Set<string>();
@@ -312,6 +317,7 @@ export function createWorkerHost(
     fallback = inline();
     if (farmland) fallback.setFarmland(farmland);
     if (landfills) fallback.setLandfills(landfills);
+    if (streets) fallback.setStreets(...streets);
     fallback.sync(tiles, focus, viewContext);
     fallback.setLive(live.id, live.progress, live.occurrence);
     if (played) fallback.play(played, playedTiming);
@@ -612,6 +618,12 @@ export function createWorkerHost(
       landfills = next;
       if (fallback) fallback.setLandfills(next);
       else void remote.setLandfills(next).catch(fail);
+    },
+    setStreets(...next) {
+      if (disposed) return;
+      streets = next;
+      if (fallback) fallback.setStreets(...next);
+      else void remote.setStreets(...next).catch(fail);
     },
     play(id, timing) {
       if (disposed || !processions.some((route) => route.id === id)) return false;
