@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { isPastId, PRESENT_YEAR } from '@/lib/timeline';
-import { momentShown, useLifeStore } from './life';
+import { momentShown, seasonInUrl, useLifeStore } from './life';
 import { useAtlasInstance, useAtlasStore } from './store';
 import { useTiltStore } from './tilt';
 import { isPastShown, timelineControls } from './timeline';
@@ -22,6 +22,7 @@ export function currentUrl(): string | null {
     year: s.year,
     defaultYear: PRESENT_YEAR,
     month: momentShown(useLifeStore.getState(), isPastShown()).month,
+    season: seasonInUrl(useLifeStore.getState(), isPastShown()),
     tilt: useTiltStore.getState().choice,
     sel: s.selectedId,
     tour:
@@ -54,7 +55,7 @@ const here = () => `${window.location.pathname}${window.location.search}${window
  * Mirror the view in the URL (ARCHITECTURE.md §6):
  * - on load, the selection, year and month come from the URL (the camera and the tilt are read when
  *   the atlas is created: one falls back to the city's meta, the other to what is remembered);
- * - camera, year, month, tilt, and tour changes `replaceState`, debounced;
+ * - camera, year, month, season, tilt, and tour changes `replaceState`, debounced;
  * - a new selection or a tour start `pushState`s, so Back returns to the previous one (during a
  *   tour, and while the timeline plays, selections replace instead, so each is one entry);
  * - Back and Forward apply the URL to the store, the tour player, and the atlas.
@@ -109,8 +110,12 @@ export function attachUrlSync() {
   const offPending = useTourStore.subscribe((state, previous) => {
     if (!fromHistory && state.pending !== previous.pending) replaceSoon();
   });
-  const offMonth = useLifeStore.subscribe((state, previous) => {
-    if (!fromHistory && state.month !== previous.month) replaceSoon();
+  const offLife = useLifeStore.subscribe((state, previous) => {
+    const changed =
+      state.month !== previous.month ||
+      state.time !== previous.time ||
+      state.season !== previous.season;
+    if (!fromHistory && changed) replaceSoon();
   });
   const offTilt = useTiltStore.subscribe(replaceSoon);
 
@@ -126,12 +131,18 @@ export function attachUrlSync() {
       tourControls.restoreFromUrl(params.tour ?? null, params.step ?? 0);
       restoreSelection(params.sel);
       timelineControls.setYear(params.year ?? PRESENT_YEAR, { animate: false });
-      showMonth(params.month);
+      // A month that came with a season which is no longer shown goes with it.
+      const { season } = useLifeStore.getState();
+      if (!params.season || params.season === season) showMonth(params.month);
     } finally {
       fromHistory = false;
     }
-    // The tilt stays as it is, and the address says so.
-    if ((params.tilt ?? 0) !== useTiltStore.getState().choice) replaceSoon();
+    // The tilt and the season stay as they are, and the address says so.
+    if (
+      (params.tilt ?? 0) !== useTiltStore.getState().choice ||
+      params.season !== seasonInUrl(useLifeStore.getState(), isPastShown())
+    )
+      replaceSoon();
   };
   window.addEventListener('popstate', onPopState);
 
@@ -139,7 +150,7 @@ export function attachUrlSync() {
     window.clearTimeout(timer);
     unsubscribe();
     offPending();
-    offMonth();
+    offLife();
     offTilt();
     window.removeEventListener('popstate', onPopState);
   };

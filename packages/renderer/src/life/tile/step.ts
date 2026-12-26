@@ -108,6 +108,7 @@ import {
   abandonManeuver,
   commitBackoff,
   finishLateral,
+  goesStraight,
   makeRoomBehind,
   reverse,
   steerForward,
@@ -1026,8 +1027,7 @@ export function stepFrame(
       m.roadSteering !== undefined &&
       !backing &&
       distance > 0 &&
-      !life.cornerWithin(m, m.from, m.d) &&
-      !life.cornerWithin(m, m.from + m.dir, segment(life, m.from, m.from + m.dir) - m.d)
+      goesStraight(life, m)
     ) {
       // Drive out on full lock: slowly enough that the heading's limit, not its speed, decides.
       distance = Math.min(distance, (ROAD_AVOID.steer / ROAD_AVOID.slope) * dt * life.perMeter);
@@ -1039,8 +1039,7 @@ export function stepFrame(
       m.roadShift !== undefined &&
       m.roadSteering === undefined &&
       !life.blockedRestoration.has(m) &&
-      !life.cornerWithin(m, m.from, m.d) &&
-      !life.cornerWithin(m, m.from + m.dir, segment(life, m.from, m.from + m.dir) - m.d)
+      goesStraight(life, m)
     ) {
       m.roadShift += steerShift(
         life,
@@ -1050,7 +1049,10 @@ export function stepFrame(
         -m.roadShift,
         ROAD_AVOID.restore * dt,
       );
-      if (Math.abs(m.roadShift) < 1e-8 && m.roadYaw === undefined) m.roadShift = undefined;
+      if (Math.abs(m.roadShift) < 1e-8 && m.roadYaw === undefined) {
+        m.roadShift = undefined;
+        life.backedOff.delete(m);
+      }
     }
     const steering = m.kind === 'vehicle' && (!!before.maneuver || before.latYaw !== undefined);
     const passing = m.kind === 'person' ? life.overtaking.of(m) : undefined;

@@ -70,7 +70,7 @@ const part = (at: number, cell: number, count: number) =>
  */
 export function pointedAgent(
   point: readonly [number, number],
-  { owners, agents, targets, dpr, grid, reach, hidden, river }: LifeSurfaceFrame,
+  { owners, agents, targets, dpr, grid, reach, hidden, river, conceals }: LifeSurfaceFrame,
 ): Pointed {
   // On a river under the streets, whoever is where the water lies that is seen there.
   const water = river?.(point);
@@ -80,14 +80,15 @@ export function pointedAgent(
     const agent = agentAt(owners, targets.cols, targets.rows, agents, [col, row]);
     const gone =
       agent &&
-      !seen &&
-      hidden &&
-      !isAloft(agent) &&
-      (hidden(point) ||
-        hidden([
-          ((col + (sx + 0.5) / SUB.cols) * grid.cellWidth - grid.shiftX) / dpr,
-          ((row + (sy + 0.5) / SUB.rows) * grid.cellHeight - grid.shiftY) / dpr,
-        ]));
+      (conceals?.(agent) ||
+        (!seen &&
+          hidden &&
+          !isAloft(agent) &&
+          (hidden(point) ||
+            hidden([
+              ((col + (sx + 0.5) / SUB.cols) * grid.cellWidth - grid.shiftX) / dpr,
+              ((row + (sy + 0.5) / SUB.rows) * grid.cellHeight - grid.shiftY) / dpr,
+            ]))));
     return { agent: gone ? null : agent, col, row, sx, sy };
   };
   const own = at(Math.floor(x), Math.floor(y));

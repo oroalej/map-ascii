@@ -11,7 +11,7 @@ import { RoadAccess } from '../terrain';
 import type { TileLife } from '../tile/tile-life';
 import { VEHICLES } from '../vehicles';
 import type { LifeWorld } from './life-world';
-import { vendorGroundIndex } from './peddlers';
+import { barsVendor } from './peddlers';
 import { physicalSeasonKey, reconcileSeasonalTerrain, terrainKey } from './seasons';
 import type { GroundTerrain, LaneReader } from './shapes';
 import { canIdle } from './tiles';
@@ -213,7 +213,7 @@ export function revalidateTerrain(world: LifeWorld) {
       if (
         !world.groundTerrain!.roadAccess.allows(sample, false) ||
         world.groundTerrain!.seasonal.hits(sample) ||
-        vendorGroundIndex(world, world.groundTerrain!).hits(sample)
+        barsVendor(world, world.groundTerrain!, stall, sample)
       ) {
         life.scenes.removeStall(stall);
         life.stalls.splice(i, 1);

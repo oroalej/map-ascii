@@ -5,14 +5,14 @@
  */
 import { walkFlap } from '../life/people';
 import type { Farm } from './farms';
-import { crossed, type Box, type Spot } from './land';
+import { crossed, LAND, type Box, type Spot } from './land';
 
 /** m/s: at the end of the day, in the morning, and from a storm or right after one. */
 const PACE = { home: 1.25, back: 1.5, runs: 2.7 } as const;
 /** From far up the way out of the view is long: then they are quicker, to be gone after so long, s. */
 const TAKES = { home: 90, back: 45, runs: 40 } as const;
-/** How far a farm reaches from its middle, and so far past the edge nobody sees them, m. */
-const REACH = 66;
+/** So far past the edge nobody sees them, m. */
+const PAST = 9;
 /** Within how many m of their work they turn from it to their way, or from their way to it. */
 const TURNS = 1.6;
 /** After more than this between two frames, s, or on the city's clock, minutes, nobody asks how they got there. */
@@ -62,7 +62,8 @@ export class Commute {
       now.home = home;
       if (now.gone === (home ? Infinity : 0)) continue;
       if (now.gone === 0 || now.gone === Infinity) now.out = nearestEdge(farm.middle, view);
-      const all = farAlong(farm.middle, now.out, view) + REACH;
+      const all =
+        farAlong(farm.middle, now.out, view) + Math.hypot(farm.long, LAND.deep) / 2 + PAST;
       const why = runs ? 'runs' : home ? 'home' : 'back';
       const by = Math.max(PACE[why], all / TAKES[why]) * seconds;
       now.gone = home ? now.gone + by : Math.max(0, Math.min(now.gone, all) - by);

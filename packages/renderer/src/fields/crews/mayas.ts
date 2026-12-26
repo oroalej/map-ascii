@@ -17,7 +17,7 @@ import type { Drawn } from '../../drawings/stamps';
 import { clamp, turnFrom } from '../../math';
 import { between } from '../../touch/ink';
 import type { LngLat } from '../../wildlife/scene';
-import { cornerOf, isToil, shiftOf, WORK, type Farm } from '../farms';
+import { cornerOf, isToil, shiftOf, WORK, workOf, type Farm } from '../farms';
 import { FIGURES } from '../figures/mayas';
 import { laneAt, lanesOf } from '../fronts';
 import { LAND, ofFarm, uncrossed, type Plot, type Spot } from '../land';
@@ -296,7 +296,7 @@ function rowAt(farm: Farm, worked: number): readonly [Spot, Spot] {
     const [x, y] = laneAt(plot.size, WORK[job].lane, cornerOf(job, plot), share).at;
     return [plot.at[0] + x, plot.at[1] + y];
   };
-  if (turn && since < WORK[job].walk) return [at(turn - 1, 1), at(turn, 0)];
+  if (turn && since < workOf(farm, job).walk) return [at(turn - 1, 1), at(turn, 0)];
   return [at(turn, done), at(turn, done)];
 }
 /** How far a patch is from the row of people, m. */
@@ -499,14 +499,14 @@ function leave(flock: Flock, t: number, exit: number) {
 }
 /** It flies off that way, and then wheels, over the field if it can. */
 function fly(flock: Flock, t: number, exit: number, cursor?: Spot) {
-  const { body, seed, birds } = flock;
+  const { body, farm, seed, birds } = flock;
   Object.assign(body, { phase: 'up', exit, burst: t + BODY.burst, near: undefined });
   let [side, middle, least]: [1 | -1, Spot, number] = [1, [body.x, body.y], Infinity];
   for (const way of [1, -1] as const)
     for (const ahead of [6, 13, 20, 28]) {
       const out = BODY.round * way;
       const at: [number, number] = [
-        clamp(body.x + Math.cos(exit) * ahead - Math.sin(exit) * out, 0, LAND.block),
+        clamp(body.x + Math.cos(exit) * ahead - Math.sin(exit) * out, 0, farm.long),
         clamp(body.y + Math.sin(exit) * ahead + Math.cos(exit) * out, 0, LAND.deep),
       ];
       // Its way round is clear of the cursor all along, if there is room for that.

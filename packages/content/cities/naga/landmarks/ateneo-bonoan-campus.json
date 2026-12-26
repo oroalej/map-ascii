@@ -1,0 +1,63 @@
+{
+  "id": "landmark/ateneo-bonoan-campus",
+  "osm_id": "osm:way/871497903",
+  "name": {
+    "en": "Ateneo de Naga University Bonoan Campus"
+  },
+  "type": "school",
+  "certainty": "unknown",
+  "sources": [
+    {
+      "title": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/way/871497903",
+      "note": "Location only: there it still has the name of the junior high school, which shares the campus with the grade school and the preschool. No construction date inferred."
+    },
+    {
+      "title": "Ateneo de Naga University: Campuses",
+      "url": "https://www.adnu.edu.ph/campuses/",
+      "note": "The name of the campus in Pacol and which schools are on it. Read through search results on 2026-12-26."
+    },
+    {
+      "title": "Ateneo de Naga University: History",
+      "url": "https://www.adnu.edu.ph/history/",
+      "note": "The high school's move to Pacol in school year 2003-2004. Read through search results on 2026-12-26."
+    },
+    {
+      "title": "ADNU Opens First School Day for Grade School and Pre-School in Pacol, Naga City (June 4, 2014)",
+      "url": "https://www.adnu.edu.ph/blog/2014/06/04/adnu-opens-first-school-day-for-grade-school-and-pre-school-in-pacol-naga-city/",
+      "note": "The naming of the campus and the first grade school classes. Read through search results on 2026-12-26."
+    }
+  ],
+  "facts": [
+    {
+      "text": {
+        "en": "The university's preschool, grade school and junior high school are here in Pacol; senior high school and college are on the main campus."
+      },
+      "source": 1
+    },
+    {
+      "text": {
+        "en": "The high school moved here from the main campus in school year 2003-2004."
+      },
+      "source": 2,
+      "year": 2003,
+      "certainty": "exact"
+    },
+    {
+      "text": {
+        "en": "The campus was named after Fr. Raul J. Bonoan, S.J. on June 5, 2013, when ground was broken for the grade school."
+      },
+      "source": 3,
+      "year": 2013,
+      "certainty": "exact"
+    },
+    {
+      "text": {
+        "en": "Its first pupils of grades one to three came in June 2014."
+      },
+      "source": 3,
+      "year": 2014,
+      "certainty": "exact"
+    }
+  ]
+}

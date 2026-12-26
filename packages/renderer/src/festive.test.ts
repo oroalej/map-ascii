@@ -77,8 +77,17 @@ describe('Festive', () => {
     ready.now = true;
     draw();
     expect(left()).toEqual([theirs]);
+    // An event's own people are still there to be clicked, unlike those who only made room.
+    expect(festive.conceals(ours!)).toBe(false);
     festive.update(undefined);
     expect(left()).toEqual([ours, theirs]);
+
+    const crowd = new Festive([part({ anyone: true, draws: () => true }).make]);
+    crowd.update(frameOf());
+    crowd.draw(...([] as unknown as Parameters<Festive['draw']>));
+    expect([crowd.draws(theirs!), crowd.conceals(theirs!)]).toEqual([true, true]);
+    crowd.update(undefined);
+    expect(crowd.conceals(theirs!)).toBe(false);
   });
 
   it('has the people on the screen say what the pack has on it, a few at a time', () => {

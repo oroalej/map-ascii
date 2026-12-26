@@ -525,6 +525,7 @@ export function visible(
           side: tileToLngLat(tile, { x: s.x - s.hy * perMeter, y: s.y + s.hx * perMeter }),
           vehicle: 'cart',
           covered: s.covered,
+          ...(s.cover && { cover: s.cover }),
           ...(s.tarp?.open && {
             tarp: { open: s.tarp.open, ...(!s.tarp.out && { folds: true }) },
           }),
@@ -535,8 +536,7 @@ export function visible(
             {
               figure: 'adult',
               paint: s.shirt,
-              lateral: s.side,
-              back: 0,
+              ...(s.tucked ? { lateral: 0.2 * s.side, back: 1 } : { lateral: s.side, back: 0 }),
               flap: 0,
               pose: life.momentHost.pose(s),
             },

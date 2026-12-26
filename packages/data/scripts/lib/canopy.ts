@@ -23,6 +23,10 @@ import { bboxPolygon, type Territory } from './territory';
 
 type Config = NonNullable<City['canopy']>;
 type Ring = readonly Position[];
+/** What a feature has to say to be kept off. */
+type Mapped = Pick<AtlasFeature, 'geometry'> & {
+  properties: AtlasFeature['properties'] & { traced?: boolean };
+};
 
 /** What is on the ground in a cell. A later one goes over an earlier one. */
 const Ground = {
@@ -247,7 +251,7 @@ const LAID_OUT = 3;
  * The grounds that the city pack has laid out, trees and all: the mapped grounds that hold something
  * curated, or what spans a site's curated features where no ground is mapped.
  */
-function curatedSites(features: readonly AtlasFeature[]): Position[][][] {
+function curatedSites(features: readonly Mapped[]): Position[][][] {
   const grounds = features.flatMap(({ geometry, properties }) => {
     const { id, class: cls, height, kind } = properties;
     const plot =
@@ -301,7 +305,7 @@ function around(ring: Ring) {
 
 /** Draw everything that a trunk keeps off, the most binding last. */
 function planGround(
-  features: readonly AtlasFeature[],
+  features: readonly Mapped[],
   grid: CanopyGrid,
   meters: number,
   territory: Territory,
@@ -318,8 +322,9 @@ function planGround(
     const line = (ground: Ground, half: number) => {
       for (const line of linesOf(geometry)) lines.push({ ground, line, half });
     };
-    if (cls === 'farmland') area(Ground.field);
-    else if (cls === 'trees') area(Ground.wood);
+    if (cls === 'trees') area(Ground.wood);
+    // Where somebody has seen grass, the canopy's trees are a mistake.
+    else if (cls === 'farmland' || properties.traced) area(Ground.field);
     else if (laid.has(cls)) area(Ground.laid, CLEAR.area);
     else if (cls.startsWith('water_')) {
       area(Ground.water, CLEAR.area);
@@ -801,7 +806,8 @@ const spread = (line: readonly LngLat[], step: number): LngLat[] =>
  * The trees and woods in a canopy height map that the map doesn't have, with ids `canopy:<place>`
  * and `canopy:wood/<place>`. What is mapped or curated always wins: no trunk stands in a building,
  * on a street, in water or on laid ground, under a crown that is there already, on grounds that the
- * pack laid out by hand, or on `reserved` ground. Kinds and planting dates are unknown.
+ * pack laid out by hand, or on `reserved` ground, and no wood where the pack has `traced` what grows
+ * (greens.ts). Kinds and planting dates are unknown.
  */
 export function canopyFeatures(
   features: readonly AtlasFeature[],
@@ -810,11 +816,12 @@ export function canopyFeatures(
   territory: Territory,
   subdivisions: readonly SubdivisionArea[],
   reserved: readonly LngLat[][] = [],
+  traced: readonly Mapped[] = [],
 ): { features: AtlasFeature[]; stats: CanopyStats } {
   const [, south, , north] = territory.regionBounds;
   const meters = cellMeters((south + north) / 2);
   const least = config.min_height_m;
-  const plan = planGround(features, grid, meters, territory, reserved);
+  const plan = planGround([...features, ...traced], grid, meters, territory, reserved);
   const toLngLat = ([x, y]: Position): LngLat =>
     fromCells([x! + grid.left, y! + grid.top]).map(rounded) as LngLat;
   const idAt = (x: number, y: number) => placeId(x + grid.left, y + grid.top);

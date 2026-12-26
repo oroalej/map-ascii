@@ -6,14 +6,17 @@
 import {
   alongArc,
   arcsOf,
+  inStrips,
   LAY,
   layUnits,
   onArc,
   SHARPEST,
+  stripsArea,
   type Lay,
   type LayArc,
   type LayLine,
   type LngLat,
+  type StripsConfig,
 } from '@atlas/shared';
 import type { Feature, Position } from 'geojson';
 import { localFrame } from './geo';
@@ -271,11 +274,15 @@ function squaresIn(rings: readonly Point[][]): Point[] {
   return out;
 }
 
-/** `fits`: whether there is room for all of its lines; else those with the least farmland make way. */
+/**
+ * `fits`: whether there is room for all of its lines; else those with the least farmland make way.
+ * `strips`: areas whose fields lie along no line, so none is kept for them.
+ */
 export function layOf(
   features: readonly Feature[],
   center: LngLat,
   fits: (lay: Lay) => boolean = () => true,
+  strips: StripsConfig['areas'] = [],
 ): Lay | undefined {
   const frame = localFrame(center);
   const toGround = (at: Position): Point => {
@@ -322,8 +329,10 @@ export function layOf(
     .map(({ kind, at }): LayLine => ({ ...bendsAlong(at, toLngLat, toGround), ...(kind === 'water' && { water: true }) })); // prettier-ignore
   // Those with hardly any farmland go, the least first, and it falls to the others.
   // Some of its squares speak for the others where there are a great many.
-  const every = Math.ceil(spots.length / LINES.asked);
-  const asked = spots.filter((_, i) => i % every === 0);
+  const long = strips.map((area) => stripsArea(area, toGround(area.middle)));
+  const lined = spots.filter(([x, y]) => !long.some((area) => inStrips(area, x, y)));
+  const every = Math.max(1, Math.ceil(lined.length / LINES.asked));
+  const asked = lined.filter((_, i) => i % every === 0);
   const least = LINES.least / GRAIN ** 2 / every;
   /** What it must have for each of its arcs besides, once there is no room for all of them. */
   let more = 0;

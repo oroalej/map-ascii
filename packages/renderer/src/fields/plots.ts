@@ -2,7 +2,7 @@
  * The plots as the ground's shader reads them (shader.ts): a texture with a patch of texels for each
  * block there is (lay.ts `slotOf`), so a block has the same place in it wherever the camera is. Two
  * texels say what a plot is covered with and how far its work has got, and two more how its farm is
- * cut, and the block's hedges. Only what changed goes up, which in most frames is a plot or two.
+ * cut, and the block's hedges. A strip's cuts are in whole meters, as it is longer than a byte of halves. Only what changed goes up, which in most frames is a plot or two.
  */
 import type { Corner } from './fronts';
 import { toneOf, type Farm, type PlotLook } from './farms';
@@ -18,6 +18,9 @@ export const sheetOf = (slots: number) => ({
 
 const byte = (share: number) => Math.round(Math.min(1, Math.max(0, share)) * 255);
 const bits = ([along, across]: Corner) => +along | (+across << 1);
+
+/** What the shader is told of a farm of strips where of others it hears whether they are turned: less than 128. */
+export const STRIP_BITS = { two: 1, one: 2 } as const;
 
 /** What a plot's two texels hold. */
 export function packPlot(look: PlotLook, tone: number, own: number, to: Uint8Array, at: number) {
@@ -49,7 +52,9 @@ export function packBlock(
     }
     farm.cuts.forEach(([first, second], row) => {
       const at = ((half * 2 + row) * PATCH.cols + 3 * PATCH.plot) * 4;
-      to.set([first * 2, second * 2, farm.border * 2, farm.turned ? 255 : 0, 0, 0, 0, 255], at);
+      const fine = farm.strips ? 1 : 2;
+      const lies = farm.strips ? STRIP_BITS[farm.strips] : farm.turned ? 255 : 0;
+      to.set([first * fine, second * fine, farm.border * 2, lies, 0, 0, 0, 255], at);
     });
   });
   to.set(hedges, (3 * PATCH.plot + 1) * 4);

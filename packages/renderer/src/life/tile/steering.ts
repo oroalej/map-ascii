@@ -40,6 +40,20 @@ function steerFrom(life: TileLife, m: Mover, before: Mover, dx: number) {
   return steerStraight(slope, dx, limits);
 }
 
+/**
+ * Whether it goes straight on here, so that it can steer to the side: there is no corner in reach.
+ * Whoever has had to back off only must not be in the arc of one. On a short street nothing else is
+ * out of reach of a corner, and they would cut the next one into the same wall again and again.
+ */
+export function goesStraight(life: TileLife, m: Mover): boolean {
+  const left = segment(life, m.from, m.from + m.dir) - m.d;
+  const behind = life.cornerWithin(m, m.from, m.d),
+    ahead = life.cornerWithin(m, m.from + m.dir, left);
+  if (!behind && !ahead) return true;
+  if (!life.backedOff.has(m)) return false;
+  return !(behind && m.d <= behind.after) && !(ahead && left <= ahead.before);
+}
+
 /** Whether the arc of the turn ahead begins within `metres`. */
 function arcWithin(life: TileLife, m: Mover, identity: Mover, metres: number): boolean {
   if (!life.curvable[m.line]) return false;
@@ -194,6 +208,7 @@ export function commitBackoff(
     m.roadBackoff = left > 1e-6 ? left : undefined;
     return;
   }
+  life.backedOff.add(m);
   const limits = steerLimits(m.vehicle, 0);
   limits.maxSlope = ROAD_AVOID.slope;
   const [low, high] = laneBounds(life, VEHICLES[m.vehicle!].width, before.line);

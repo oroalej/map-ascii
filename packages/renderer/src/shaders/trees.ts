@@ -62,12 +62,13 @@ uniform float u_perMeter;              // device px
 ${cellHashGlsl}
 ${speciesGlsl}
 ${woodsPlaceGlsl}float wooded(vec2 at) { return u_wooded[groundAt(at)] ? 1.0 : 0.0; }
-struct Tree { vec2 trunk; float radius; uint seed; int look; int kind; };
+struct Tree { vec2 trunk; float radius; uint seed; int look; int kind; bool wall; };
 Tree placeTree() {
   vec2 trunk = a_tree.xy * u_place.xy + u_place.zw;
   float radius = max(a_tree.z * u_place.x, u_least);
   // Whole as it is: with a half added, one of 24 bits rounds to the next.
   uint seed = uint(a_kind.x);
+  bool wall = false;
   int kind = int(a_kind.y + 0.5);
   ivec2 site = u_lattice.xy + ivec2(gl_InstanceID % u_lattice.z, gl_InstanceID / u_lattice.z);
   if (u_grow == ${Grow.woods}) {
@@ -76,6 +77,7 @@ Tree placeTree() {
     radius = tree.radius;
     seed = tree.seed;
     kind = 0;
+    wall = tree.wall;
   } else if (u_grow == ${Grow.bushes}) {
     ivec2 same = sameSite(site, u_apart);
     uint h = cellHash(same + ivec2(${BUSH.site.join()}));
@@ -101,7 +103,7 @@ Tree placeTree() {
     kind = 0;
   }
   ivec2 is = treeLook(seed, kind, u_grow == ${Grow.woods});
-  return Tree(trunk, radius, seed, is.x, u_grow == ${Grow.bushes} ? -1 : is.y);
+  return Tree(trunk, radius, seed, is.x, wall || u_grow == ${Grow.bushes} ? -1 : is.y, wall);
 }
 `;
 

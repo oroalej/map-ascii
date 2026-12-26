@@ -95,6 +95,21 @@ it('fills a school’s yard at its breaks and its rooms in between, on school da
   expect(loop('lesson', campus).pan).toBeCloseTo(0.4);
 });
 
+it('has a school’s yard go still while its flag goes up', () => {
+  const yard = (of?: string) => {
+    const festive = (of ? [{ of, lng: 0, lat: 0 }] : []) as unknown as Surroundings['festive'];
+    const campus = scene({ minutes: 7.1 * 60, ...ground({ building_school: 0.2 }), festive });
+    return loopLevels(campus, {
+      schedules: { school: { weekdays: [1], in: '07:30', out: '16:30' } },
+    });
+  };
+  const usual = yard().get('schoolyard')!.gain;
+  for (const of of ['assembly-flag', 'assembly-pledge'])
+    expect(yard(of).get('schoolyard')?.gain ?? 0).toBeLessThan(0.3 * usual);
+  expect(yard('assembly-bell').get('schoolyard')!.gain).toBeCloseTo(usual);
+  expect(yard('assembly-flag').has('paradeFlags')).toBe(true);
+});
+
 it('sings at a listed church, only during a service', () => {
   const local = { churches: [site], schedules: { worship: [{ weekdays: [0], times: ['09:00'] }] } };
   const sunday = scene({ weekday: 0, minutes: 9 * 60 + 1 });
@@ -124,6 +139,18 @@ it('bustles at the market in its hours, and at malls in the shops’', () => {
   expect(rate('vendorCall', at(6))).toBe(0);
   expect(loop('mall', at(12)).level).toBeGreaterThan(loop('mall', at(12), local).level);
   expect(loop('mall', at(23)).level).toBe(0);
+});
+
+it('bustles less at the market as its streets empty', () => {
+  const hours = { from: 5, to: 19 },
+    shoppers = { per_100m: 50, hours: [[5, 0.5], [8, 1], [14, 0.2]] as [number, number][] }; // prettier-ignore
+  const local = { markets: { sites: [site], hours, crowds: [{ hours, shoppers }] } };
+  const at = (hour: number) => scene({ minutes: hour * 60, ...ground({ building_market: 0.2 }) });
+  expect(loop('market', at(14), local).level).toBeLessThan(
+    0.75 * loop('market', at(8), local).level,
+  );
+  expect(rate('vendorCall', at(14), local)).toBeLessThan(0.6 * rate('vendorCall', at(8), local));
+  expect(loop('market', at(14), local).level).toBeGreaterThan(0.2);
 });
 
 it('has videoke only in the pack’s hours, song by song', () => {

@@ -35,7 +35,7 @@ export const SHARPEST = 1 / 100;
  * What the shader's textures have room for (fields/drawing.ts), 2048 a side at the least: `arcs` with
  * the two at each line's ends, `blocks` of plots along all the lines, and squares.
  */
-const MOST = { arcs: 60_000, blocks: 5900, cols: 1024, rows: 2048 } as const;
+const MOST = { arcs: 60_000, blocks: 5600, cols: 1024, rows: 2048 } as const;
 /** The blocks along a line, at the most: they are 102.4 m long, and there are some past its ends. */
 const blocksOf = (arcs: number) => Math.ceil((arcs * LAY.arc) / 102.4) + 11;
 

@@ -18,6 +18,7 @@ import { foggyHeadway } from '../driving';
 import { EMERGENCY, isUrgent } from '../emergency';
 import type { JunctionTable, Movement } from '../junctions';
 import { pullOutPace } from '../lane-steer';
+import { marketPace } from '../market-street';
 import { approach } from '../motion';
 import { PASSING } from '../passing';
 import { extraGap, extraHeadway, hasTemperament, moveOffRoom } from '../temperament';
@@ -369,7 +370,7 @@ export function followLimits(
       const own = life.followTargets[i]!;
       const pace = tightTarget(life, m, life.curveTarget(m, own));
       const slow = life.humps?.target(m, pace) ?? pace;
-      speeds[i] = Math.min(speeds[i]!, life.holes?.target(m, slow) ?? slow);
+      speeds[i] = Math.min(speeds[i]!, marketPace(life, m, life.holes?.target(m, slow) ?? slow));
       // Beside a queue, a rider waits short of a dead end while anyone is ahead of it: whoever
       // is at the front turns there, and neither could with the other alongside.
       const room = deadEndRoom(i);
