@@ -62,8 +62,9 @@ export const DEPOT = {
   joins: 20,
   /** None sets off while one that comes back is nearer than this. */
   yields: 70,
-  /** How often one tries to get back among the traffic, s, and after how many times it is given up. */
+  /** How often one tries to get back among the traffic, s, and after how many times it is given up; and how long one that is sent for waits in its bay for another to be out of its way, s. */
   retry: 0.5,
+  holds: 25,
   stuck: 120,
   /** One says or shows something as often as this, 0-1. */
   says: 0.7,
@@ -298,14 +299,16 @@ export class DepotWork {
     const ready = yard.rigs.find(({ rig, trip }) => !trip.errand && ['starts', 'under', 'loaded', 'waits', 'out'].includes(rig.part)); // prettier-ignore
     const trip = ready?.trip ?? this.trip(yard.fleet.crafts[0]);
     Object.assign(trip, { id: errand.id, errand: { ...errand, lent }, done: false });
-    if (ready || (near && !yard.rigs.length && this.sends(yard, trip, 'bay'))) return lent;
-    this.launches(trip);
+    // While another one drives in, it waits for that in its bay, but not for long.
+    if (near && !ready) trip.away = DEPOT.holds;
+    else if (!ready) this.launches(trip);
     return lent;
   }
   /** Nobody waits for it any more: it goes home, or for a drive if it hasn't left yet. */
   recalls(id: string) {
     const trip = this.trips.find((one) => one.id === id);
     if (!trip?.errand || trip.done) return;
+    if (trip.away !== undefined && !trip.bay) return this.drop(trip);
     trip.done = true;
     if (trip.run && !this.world.service.thinkAgain(trip.run)) this.world.service.cancel(id);
   }
@@ -372,6 +375,7 @@ export class DepotWork {
     const { world, yard } = this,
       { run, call } = trip;
     if (trip.away !== undefined) {
+      if (trip.errand && !trip.bay && this.near && !yard.rigs.length && this.sends(yard, trip, 'bay')) return void delete trip.away; // prettier-ignore
       if ((trip.away -= dt) > 0) return;
       delete trip.away;
       Object.assign(trip, { back: trip.done, age: 0 });
@@ -517,11 +521,11 @@ export class DepotWork {
     yard.rigs = yard.rigs.filter((other) => other !== one);
     trip.hauls = rig.hauls;
     if (rig.hauls) rig.mover.hauls = rig.hauls;
-    if (back) this.launches(trip, { life: lane.life, mover: rig.mover });
-    else {
-      world.forget(rig.mover);
-      trip.away = this.between(DEPOT.away, 5);
-    }
+    if (back) return this.launches(trip, { life: lane.life, mover: rig.mover });
+    world.forget(rig.mover);
+    // Whoever is waited for comes in from out of view at once.
+    if (trip.errand && !trip.done) this.launches(trip);
+    else trip.away = this.between(DEPOT.away, 5);
   }
   /** One that comes back waits before the gate until there is room, and turns off the street. */
   private comesHome(trip: Trip, run: DrivingRun) {
@@ -656,7 +660,7 @@ export class DepotWork {
     // What lies there is under those who drive about.
     for (const [i, { kind, at, long: length, wide: width }] of depot.things.entries()) {
       const where = place(plan.pose(at));
-      if (where) admitted.push({ ...where, kind: 'person', prop: 'works', drawSeed: drawSeedOf(seed, 40 + i), works: { kind, length, width, amount: 1, ...(kind === 'floodlight' && { lamp: true }) }, fieldLabel: `${THINGS[kind]} (simulated)` }); // prettier-ignore
+      if (where) admitted.push({ ...where, kind: 'person', prop: 'works', drawSeed: drawSeedOf(seed, 40 + i), works: { kind, length, width, amount: 1, yard: true, ...(kind === 'floodlight' && { lamp: true }) }, fieldLabel: `${THINGS[kind]} (simulated)` }); // prettier-ignore
     }
     const parked = (craft: keyof typeof NAMES, pose: Pose, i: number, hauls?: Haul) => {
       const where = place(pose);
@@ -715,7 +719,9 @@ export class DepotWork {
     }
     for (const trip of [...this.trips]) {
       trip.bay = undefined;
-      if (trip.away !== undefined) this.drop(trip);
+      if (trip.away !== undefined)
+        if (trip.errand && !trip.done) trip.away = 0;
+        else this.drop(trip);
       else if (trip.back) {
         trip.back = false;
         world.service.cancel(trip.id);
@@ -724,7 +730,7 @@ export class DepotWork {
     this.yard = new Yard(yard.depot, yard.seed);
   }
   clear() {
-    this.shut();
+    if (this.near || this.trips.length) this.shut();
     for (const { id } of this.trips) this.world.service.remove(id);
     this.trips = [];
     this.served.clear();

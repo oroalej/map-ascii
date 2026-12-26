@@ -249,7 +249,7 @@ type Job = ServiceRun & {
     places: Place[];
     stop?: ServiceStop | 'on' | 'done';
     goals?: Curb[];
-    open: { life: TileLife; mover: Mover; cost: number }[];
+    open: { life: TileLife; mover: Mover; way: number; cost: number }[];
   };
   attempts: number;
   /** The curb it goes to, and whether it is pulling over to it, for so many s. */
@@ -615,7 +615,7 @@ export class ServiceVehicles {
         this.take(trial, way);
         const { home } = job.order;
         const more = home ? metresTo(home, tileToLngLat(life.tile, mover)) : 0;
-        search.open.push({ life, mover, cost: way.cost + more });
+        search.open.push({ life, mover, way: way.cost, cost: way.cost + more });
       } else if (this.roads.spent) search.places.push(place);
       Object.assign(job, NOWHERE);
       if (stop === 'done' || (way && job.order.scout)) this.end(job, 'done');
@@ -627,8 +627,9 @@ export class ServiceVehicles {
     const comeIn = this.world.comingIn();
     const ways = search.open.sort((a, b) => a.cost - b.cost),
       waits = job.order.soon && job.sought < SERVICE.entry.soon;
-    for (const { life, mover, cost } of ways) {
-      if (waits && cost > SERVICE.entry.longer * ways[0]!.cost) {
+    const shortest = Math.min(...ways.map(({ way }) => way));
+    for (const { life, mover, way } of ways) {
+      if (waits && way > SERVICE.entry.longer * shortest) {
         job.search = search;
         return;
       }

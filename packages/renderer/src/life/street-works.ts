@@ -67,6 +67,8 @@ export type WorksThing = {
   load?: BuildingThing;
   /** Of a cone or a floodlight: it is lit at night. */
   lamp?: true;
+  /** It lies in a yard (life/depot/), and nobody works on a street there. */
+  yard?: true;
   /** Of what is fenced off: how far along the street from its middle its gate is, m. */
   gate?: number;
   /** Of a pothole, whose `amount` is how full of water it is: how deep, 0-1, and what a wheel just did. */

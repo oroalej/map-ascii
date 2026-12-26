@@ -293,6 +293,7 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
 /** What of an accident or a checkpoint of the police an agent is. */
 function atCrash({ people, tow, vehicle, works, wreck }: VisibleAgent): AtCrash[] {
   if (people?.[0]?.kind === 'officer') return ['officer'];
+  if (works?.yard) return [];
   if (works?.kind === 'barrier' || works?.kind === 'floodlight') return ['checkpoint'];
   const left = works?.kind === 'skid' || works?.kind === 'shards';
   const hit: AtCrash[] = wreck || left || tow?.load ? ['accident'] : [];
@@ -308,6 +309,8 @@ const AROUND = 20;
 function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
   // A bag at the curb is no work site.
   if (agent.works?.kind === 'sack') return [];
+  // What lies in a yard has the yard's own name (grounds/index.ts).
+  if (agent.works?.yard) return [];
   if (agent.works && atCrash(agent).length) return atCrash(agent);
   if (agent.works || agent.branch) return [lifeFocusOf(agent)];
   if (agent.known) return [agent.known];

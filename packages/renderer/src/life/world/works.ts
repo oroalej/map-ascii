@@ -133,13 +133,15 @@ export function crashWorld(world: LifeWorld): CrashWorld {
 }
 
 /** Who in the streets needs a truck of the roads department, and all else that has to do with it. */
-export function depotWorld(world: LifeWorld, { serves }: Depot): DepotWorld {
+export function depotWorld(world: LifeWorld, { serves, id }: Depot): DepotWorld {
   return {
     ...crashWorld(world),
     service: world.service,
     *calls() {
       // The power company's trucks are sent by whoever mends a line (life/line-repair.ts).
       if (serves) return;
+      // Of two yards for the roads only the first one answers, or two trucks would come.
+      if (world.depots.find(({ depot }) => !depot.serves)?.depot.id !== id) return;
       yield* world.branches.calls();
       if (world.works) yield* world.works.calls();
     },

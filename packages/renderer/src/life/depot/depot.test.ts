@@ -309,6 +309,31 @@ describe('the yard of the power company', () => {
     expect(crews()).toHaveLength(0);
   });
 
+  it('comes in from out of view if it does not get out on the street', () => {
+    t.env = { ...t.env, minutes: 1300 };
+    const yard = t.world.depots[0] as unknown as { laneAt: () => undefined };
+    yard.laneAt = () => undefined;
+    const { repair } = t.world;
+    expect(until(() => crews().length > 0, 60, down)).toBe(true);
+    expect(until(() => repair.receipt?.state === 'working', 150, down)).toBe(true);
+  });
+
+  it('waits in its bay while another one drives in, and stays there if nobody needs it any more', () => {
+    t.env = { ...t.env, minutes: 1300 };
+    t.step();
+    const { trips, yard } = t.world.depots[0] as unknown as { trips: unknown[]; yard: { rigs: unknown[] } }; // prettier-ignore
+    const other = { rig: { part: 'in', step() {}, mover: {}, pose: { at: [0, 0], way: [1, 0] } }, trip: {} }; // prettier-ignore
+    yard.rigs.push(other);
+    until(() => false, 5, down);
+    expect([trips.length, yard.rigs.length]).toEqual([1, 1]);
+    until(() => false, 1);
+    expect((t.world.depots[0] as unknown as { trips: unknown[] }).trips).toEqual([]);
+    until(() => false, 2, down);
+    yard.rigs.length = 0;
+    until(() => false, 1, down);
+    expect(seen().filter(({ parked, arm }) => parked && !arm)).toHaveLength(2);
+  });
+
   it('gives one that is about to leave anyway the job, and takes it back', () => {
     t.step();
     const { depots } = t.world;
