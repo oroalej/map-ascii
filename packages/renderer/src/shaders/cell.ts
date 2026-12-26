@@ -21,6 +21,7 @@ import {
 } from '../classes';
 import { ROOF_HALF, ROOF_REACH, RoofBit } from '../glyphs/roofs';
 import { ROAD_AREA_ZOOM } from '../glyphs/select';
+import { riverGlsl } from './band';
 import { float } from './float';
 import { cellHashGlsl } from './hash';
 import { vegetationGlsl } from './vegetation';
@@ -153,6 +154,7 @@ uniform ivec2 u_sub;    // samples per cell: 1 x 1, or SUB for the sub-cell targ
 uniform sampler2D u_crownBaseClass;
 uniform sampler2D u_crownBaseAttr;
 uniform int u_crownSurfaces[${MAX_CLASSES}];
+uniform bool u_band;            // rivers are bands that no crown breaks (shaders/band.ts)
 uniform float u_crownOverDepth; // above roads, below point markers
 
 layout(location = 0) out vec4 o_class;
@@ -160,12 +162,15 @@ layout(location = 1) out vec4 o_attr;
 layout(location = 2) out vec4 o_id;
 
 ${cellHashGlsl}
+${riverGlsl}
 
 void main() {
   gl_FragDepth = gl_FragCoord.z;
   if (v_crown == 1) {
     ivec2 p = ivec2(gl_FragCoord.xy);
-    int base = int(texelFetch(u_crownBaseClass, p, 0).r * 255.0 + 0.5);
+    vec4 under = texelFetch(u_crownBaseClass, p, 0);
+    if (u_band && ofRiver(under)) discard;
+    int base = int(under.r * 255.0 + 0.5);
     int surface = u_crownSurfaces[base];
     float height = texelFetch(u_crownBaseAttr, p, 0).r * 255.0;
     // Ground-height building classes are grounds. Equal-height roofs win.
