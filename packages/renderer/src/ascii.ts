@@ -12,6 +12,7 @@ import { metersPerCssPx, type Grid, type GridPlacement, type View } from './grid
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 import { weedsDry } from './life/patches';
+import { RAINS } from './life/showers';
 import { muddyUniforms, riverTone } from './life/river-look';
 import { dropsOf, sheetScale } from './life/drops';
 import { frontUniforms } from './life/rain-front';
@@ -242,9 +243,12 @@ function dropsPass(
   if (!info) return { u_rains: false, u_drops: lights };
   const px = metersPerCssPx(view.camera) / view.dpr;
   const middle = tilt?.middle.map((at, i) => (at + offset[i]!) / box[i]! - 0.5) as [number, number];
+  const falls = weather.kind ?? 'downpour';
+  const { base: kind, share } = weather.drops ?? { base: falls, share: 1 };
+  const full = share * Math.min(1, rain / RAINS[falls].rain[0]);
   const drops = dropsOf(
-    weather.kind ?? 'downpour',
-    rain,
+    kind,
+    full * RAINS[kind].rain[0],
     wind,
     meters,
     tilt && {

@@ -1154,7 +1154,7 @@ export const VENDORS = {
  * is, m; `rank`: they are all out in the quieter hours too, unlike a lone vendor. `maxPerTile` counts
  * those as well that turn out to have a building in the way.
  */
-export const STALL_ROWS = { curb: 1.2, maxPerTile: 160, rank: 0.4 } as const;
+export const STALL_ROWS = { curb: 1.2, maxPerTile: 240, rank: 0.4 } as const;
 export const COMMERCE = { reach: 60, perShop: 0.5, max: 2 } as const;
 
 /**

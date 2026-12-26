@@ -24,6 +24,7 @@ import type { GatherCircle } from '../gatherer-motion';
 import type { YieldHooks } from '../interactions';
 import type { JunctionTable } from '../junctions';
 import { type Belonging, moverShare, peopleShare } from '../mover-share';
+import type { StallCover } from '../market-street';
 import type { Point } from '../occupancy';
 import type { Sent } from '../outings';
 import type { PedestrianHold, PedestrianView } from '../pedestrians';
@@ -437,6 +438,12 @@ export type Stall = {
   /** When it is open, minutes of the day; without them it keeps a shop's hours. */
   hours?: readonly [number, number];
   open?: boolean;
+  /** What is up over it all day, where its street is a market. */
+  cover?: StallCover;
+  /** And how much nearer to its street it may be, tile units (`closeIn`). */
+  room?: number;
+  /** Its vendor is beside it, back along the street, as there is a wall right behind it. */
+  tucked?: boolean;
   x: number;
   y: number;
   hx: number;

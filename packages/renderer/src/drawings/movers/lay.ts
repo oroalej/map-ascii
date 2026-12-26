@@ -22,7 +22,7 @@ import { wades } from '../wading';
 import { birdLook, fowlLook, pet } from './animals';
 import { leaveOut } from './broken';
 import { diggerArm } from './digger';
-import { face, held, lowAt, middleOf, pxOf } from './facing';
+import { face, held, lowAt, pxOf } from './facing';
 import { BUMP, LAMPED, SWING, TALL, WOBBLE } from './figures';
 import { beat, courseOf, idOf, ownOf } from './known';
 import { glare, lamplight, WANDLIGHT } from './lights';
@@ -33,6 +33,7 @@ import { people } from './people';
 import { STRIDE } from './sheet';
 import { steam } from './smoke';
 import { figure, mark } from './stamp';
+import { cover, pressable } from './covers';
 import { atWork, boom, limb, tarp, works } from './street';
 import { kite, kiteString, line } from './strings';
 import { bumped, towing } from './towing';
@@ -321,6 +322,9 @@ function lay(pen: Pen, agent: VisibleAgent) {
       pen.flags = terrain;
     }
     if (agent.tarp) tarp(pen, agent, agent.tarp, x, y, count > before);
+    // In the rain a tarp is pulled out over the sheets, and between the umbrellas.
+    if (agent.cover && (agent.cover.form === 'umbrella' || agent.tarp?.open !== 1))
+      cover(pen, agent, agent.cover, x, y, count > before);
     if (agent.people) people(pen, agent, x, y, true);
     return;
   }
@@ -351,15 +355,7 @@ function lay(pen: Pen, agent: VisibleAgent) {
       const before = count;
       pen.casting = { height: TALL.thin, up: TALL.parasol };
       figure(pen, 'parasol', beat(pen, agent, RATES.parasol), ...ahead(PARASOL.room[size]!), cloth, between); // prettier-ignore
-      if (count > before && agent.inspectionId !== undefined) {
-        const [col, row, , , cols, rows] = list.subarray(before * STRIDE);
-        // Without the margin, but for half a character.
-        const reach = [((cols! - 1) / 2) * box[0], ((rows! - 1) / 2) * box[1]] as const;
-        pen.parasols.set(agent.inspectionId, {
-          at: middleOf(pen, col!, row!, cols!, rows!),
-          reach,
-        });
-      }
+      pressable(pen, agent, before);
       pen.riding = false;
       pen.flags &= ~(Flag.bare | Flag.high);
     }

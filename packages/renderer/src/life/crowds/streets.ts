@@ -23,6 +23,8 @@ export type Link = {
   along: Float64Array;
   length: number;
   width: number;
+  /** Which street of the map it is a part of (`LifeGeometry.lineIds`). */
+  id: number;
   /** What it lies in: from the least x and y to the most. */
   box: readonly [number, number, number, number];
   /** One of the streets that everyone comes out into. */
@@ -123,6 +125,7 @@ export class Streets {
             part.map((p) => plan.from(tile, p)),
             widths[line] || DEFAULT_ROAD_WIDTH_M,
             kinds[line]! < LifeLine.roadMinor,
+            geo.lineIds?.[line] ?? -1,
           );
       }
     }
@@ -143,7 +146,7 @@ export class Streets {
     return corner;
   }
 
-  private add(line: readonly Point[], width: number, main: boolean) {
+  private add(line: readonly Point[], width: number, main: boolean, id: number) {
     const from = this.cornerAt(line[0]!),
       to = this.cornerAt(line.at(-1)!);
     const side = (path: readonly Point[], ends: Pick<Link, 'from' | 'to'>) => {
@@ -160,7 +163,7 @@ export class Streets {
         if (i) along[i] = along[i - 1]! + Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y);
       });
       const box = [x0, y0, x1, y1] as const;
-      return { ...ends, points, along, length: along.at(-1)!, width, main, box } as Link;
+      return { ...ends, points, along, length: along.at(-1)!, width, main, id, box } as Link;
     };
     const there = side(line, { from, to }),
       again = side([...line].reverse(), { from: to, to: from });
