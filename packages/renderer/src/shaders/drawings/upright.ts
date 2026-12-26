@@ -69,7 +69,7 @@ void line(vec2 q, vec2 a, vec2 b) {
 // A record (\`Uprights\`): one of its \`units\` is so many canvas px, counted from \`origin\` and \`floor_\` m up. \`corner_\` of the four that it is drawn with.
 void raise(int corner_, mat2 units, vec2 origin, float floor_, vec3 at, vec3 along_, vec3 up_, vec4 look_) {
   vec2 q = vec2(corner_ & 1, corner_ >> 1);
-  int look = int(look_.x + 0.5), more = look / ${KINDS}, pictures = int(look_.y + 0.5), color = int(look_.w + 0.5);
+  int look = int(look_.x + 0.5), more = look / ${KINDS}, pictures = int(look_.y + 0.5), color = int(look_.w);
   at.z += floor_;
   v_kind = look % ${KINDS};
   v_ink = vec3(color >> 16, color >> 8 & 255, color & 255) / 255.0;

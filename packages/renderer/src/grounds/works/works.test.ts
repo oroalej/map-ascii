@@ -1,6 +1,8 @@
 import type { Works } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { tileAround, UPRIGHT_STRIDE, Uprights } from '../../drawings/upright';
+import { Moves } from '../../shaders/drawings/streets';
+import { KINDS, Upright } from '../../shaders/drawings/upright';
 import { HERE, placeAt } from '../../wildlife/frog-testing';
 import type { WildScene } from '../../wildlife/scene';
 import type { VisibleAgent } from '../../life/simulate';
@@ -27,7 +29,7 @@ const BARN: Works = {
 };
 const FACTORY: Works = {
   ...{ id: 'factory', parked: [], hours: [6, 20] },
-  things: [thing('vent', 0, 0, { on: 10 }), thing('crates', 20, 0)],
+  things: [thing('vent', 0, 0, { on: 10 }), thing('fan', 10, 0, { on: 10 }), thing('crates', 20, 0)], // prettier-ignore
 };
 const scene = (over: Partial<WildScene> = {}) =>
   ({
@@ -37,11 +39,18 @@ const scene = (over: Partial<WildScene> = {}) =>
     wind: { strength: 0.5, dir: [1, 0] },
     ...over,
   }) as unknown as WildScene;
-const raised = (works: Works, detail: 'far' | 'near', runs = true) => {
+const listOf = (works: Works, detail: 'far' | 'near', runs = true) => {
   const list = new Uprights<WorksPicture>(WORKS_PICTURES);
   list.begin(tileAround({ lng: HERE[0], lat: HERE[1] }));
   raiseWorks(list, works, GROUND, { afar: detail === 'far', runs });
-  return list.length;
+  return list;
+};
+const raised = (...of: Parameters<typeof listOf>) => listOf(...of).length;
+/** How many of its pictures move: the fourth number of a stamp's record says so. */
+const moving = (works: Works, runs: boolean) => {
+  const { list, length } = listOf(works, 'near', runs);
+  return Array.from({ length: length / UPRIGHT_STRIDE }, (_, i) => i * UPRIGHT_STRIDE)
+    .filter((i) => list[i + 9]! % KINDS === Upright.stamp && list[i + 3] === Moves.spins).length; // prettier-ignore
 };
 
 it('has a row of so many from end to end', () => {
@@ -80,7 +89,8 @@ it('has a heap that is there from afar, and belts only from close by, which stan
   expect(raised(heap, 'far') - raised({ ...YARD, things: [{ ...YARD.things[0]!, long: 14 }] }, 'far')).toBe(2 * UPRIGHT_STRIDE); // prettier-ignore
   const belt = { ...YARD, things: [YARD.things[1]!] };
   expect(raised(belt, 'far')).toBe(0);
-  expect(raised(belt, 'near', false)).toBe(raised(belt, 'near', true));
+  expect(moving(belt, true)).toBeGreaterThan(5);
+  expect(moving(belt, false)).toBe(0);
   const all = new AtWorks([YARD], GROUND);
   all.update(scene());
   expect(all.places).toHaveLength(1);
@@ -144,9 +154,10 @@ it('hums where its fans are, by day and night, and steams only while they work',
     const { touches = [] } = all.update(scene(over));
     return [all.places.map(({ kind }) => kind), touches.length];
   };
-  expect(at()).toEqual([['fans', 'fans'], 1]);
-  expect(at({ minutes: 1300 })).toEqual([['fans'], 0]);
-  expect(at({ wide: 9 })).toEqual([['fans', 'fans'], 0]);
+  expect(at()).toEqual([['fans', 'fans', 'fans'], 1]);
+  // Of the factory only its vent rests.
+  expect(at({ minutes: 1300 })).toEqual([['fans', 'fans'], 0]);
+  expect(at({ wide: 9 })).toEqual([['fans', 'fans', 'fans'], 0]);
 });
 
 it('has its steam go the way of the wind, thin out, and be gone once nobody works', () => {

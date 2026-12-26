@@ -149,7 +149,7 @@ export class Grounds extends Troops {
         const ring = meters(places);
         return { name, ring, box: around(ring) };
       });
-    const { tilled = [], landfills = [], depots = [], docks = [], stations = [], sites = [], forests = [] } = laid; // prettier-ignore
+    const { tilled = [], landfills = [], depots = [], docks = [], stations = [], sites = [], forests = [], works: yards = [] } = laid; // prettier-ignore
     this.parts = [
       ...those('large-fields', tilled.map(({ ring }) => ring)),
       ...those('open-country', (laid.open?.fields ?? []).map(({ ring }) => ring)),
@@ -157,7 +157,7 @@ export class Grounds extends Troops {
       ...those('building-ground', sites.map(({ ring }) => ring)),
       ...those('machine-yard', depots.map(({ bare }) => bare)),
       ...those('loading-yard', docks.map(({ bare, paved, row }) => bare ?? paved ?? [row.from, row.to, row.to])),
-      ...those('works', (laid.works ?? []).flatMap(({ bare }) => (bare ? [bare] : []))),
+      ...those('works', yards.flatMap(({ bare }) => (bare ? [bare] : []))),
       ...those('power-station', stations.flatMap(({ yard, gravel }) => [yard, ...gravel])),
       ...roads.map(({ line, wide }): Part => {
         const ring = bandOf(meters(line), wide / 2 + VERGE);
@@ -170,6 +170,10 @@ export class Grounds extends Troops {
         ...(play ? [playground(play.at)] : []),
       ]),
     ]; // prettier-ignore
+    this.among = yards.flatMap(({ bare, things }): Part[] => {
+      const ring = meters(things.flatMap(({ at: [lng, lat], to }) => [[lng, lat] as const, ...(to ? [to] : [])]));
+      return bare ? [] : [{ name: 'works', ring, box: around(ring) }];
+    }); // prettier-ignore
     const { parts } = this;
     this.taken = {
       boxes: parts.map(({ box }) => box),
@@ -193,13 +197,15 @@ export class Grounds extends Troops {
   }
   /** All that no farm lies on. */
   private readonly parts: readonly Part[];
+  /** What stands among buildings instead, which only the legend asks for. */
+  private readonly among: readonly Part[];
   /** Where there are no farms: the large fields, the bare ground of a landfill, a yard of road machines or where somebody builds, open country, a power station, a road that isn't open yet, a garden's maze and a young forest. */
   readonly taken: Taken;
 
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */
   names([west, south, east, north]: LngLatBounds, camera: CameraState) {
-    if (!this.parts.length || characterMeters(camera) > OPEN_LOOK.far) return [];
-    const { ground, parts } = this;
+    const { ground } = this, parts = [...this.parts, ...this.among]; // prettier-ignore
+    if (!parts.length || characterMeters(camera) > OPEN_LOOK.far) return [];
     const view: Box = [...ground.meters([west, north]), ...ground.meters([east, south])];
     const far = isFar(camera);
     const seen = parts.filter(({ box, name }) => (!far || name === 'open-country') && meet(box, view)); // prettier-ignore

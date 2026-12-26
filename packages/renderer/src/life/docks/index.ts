@@ -232,9 +232,8 @@ export class DocksWork {
   /** Whether nobody comes along the street between the wall and the trucks, if there is one. */
   private mayCross(forklift: Forklift) {
     const { world, plan, crossing } = this,
-      [x, y] = plan.on,
       at = plan.lngLat(plan.between(forklift.bay));
-    const street = laneAt(world, at, [x, y]) ?? laneAt(world, at, [-x, -y]);
+    const street = laneAt(world, at, plan.on);
     crossing[street ? 'add' : 'delete'](forklift);
     return !street || roomAt(world, at, DOCKS.crosses);
   }

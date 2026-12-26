@@ -30,6 +30,8 @@ export type Lean = {
   from: Meters;
   /** How many times larger, and farther from the middle, it is so many m up than at that place. */
   larger: (up: number) => number;
+  /** How many times farther from the middle that place itself is seen than where it is on the ground: 1, but on a roof. */
+  out: number;
 };
 /** Up to `from` it is seen as it is, and from there on ever less so, by at most so much more of the way. */
 const KNEE = { from: 0.35, most: 0.55, least: 0.15 } as const;
@@ -44,15 +46,15 @@ export function leanAt({ each }: Tilt, from: Meters, high = 0): Lean {
     const seen = share <= knee ? share : knee + room * (1 - Math.exp((knee - share) / room));
     return (1 - base) / (1 - seen);
   };
-  return { from, larger };
+  return { from, larger, out: 1 / (1 - base) };
 }
 
 /** Something `up` m over a place x, y as the lean shows it. */
 export function seenFrom<Of extends { x: number; y: number; size: number }>(
-  { from, larger }: Lean,
+  { from, larger, out }: Lean,
   one: Of,
   up: number,
 ): Of {
   const by = larger(up);
-  return { ...one, x: (from[0] + one.x) * by - from[0], y: (from[1] + one.y) * by - from[1], size: one.size * by }; // prettier-ignore
+  return { ...one, x: ((from[0] + one.x) * by - from[0]) * out, y: ((from[1] + one.y) * by - from[1]) * out, size: one.size * by }; // prettier-ignore
 }

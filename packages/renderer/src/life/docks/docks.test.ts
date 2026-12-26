@@ -147,6 +147,13 @@ describe('a loading yard', () => {
     t.env = { rain: 0, minutes: 600, today: 20_000 };
     t.world.setGrounds({ docks: [{ ...FACTORY, wall: 13 }] });
     const over = () => seen().some(({ fieldLabel }) => fieldLabel!.startsWith('Forklift'));
+    // Somebody is on it right there: they all wait inside for so long.
+    t.step();
+    const [life] = t.lives();
+    const car = t.car(life!.geo.kinds.length - 1, 120, 1, 0.001);
+    t.until(over, 40, 0.1);
+    expect(over()).toBe(false);
+    life!.movers.splice(life!.movers.indexOf(car), 1);
     const held = () => t.lives().some(({ blocks }) => [...blocks.values()].flat().length > 0);
     t.until(over, 60, 0.1);
     expect(over() && held()).toBe(true);

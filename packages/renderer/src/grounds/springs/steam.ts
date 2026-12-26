@@ -49,7 +49,7 @@ export const STEAM = {
 /** How much steams over the day, by the hour: the air is coldest just after sunrise. */
 const DAY = [[0, 0.8], [5, 0.96], [6.5, 1], [9, 0.62], [12, 0.24], [15, 0.2], [18, 0.45], [21, 0.72], [24, 0.8]] as const; // prettier-ignore
 const LOOK: Look = { tones: [0x8d9ca2, 0xf6fbfb], glyphs: '0Oo*c~- ' };
-const FLAT: Lean = { from: [0, 0], larger: () => 1 };
+const FLAT: Lean = { from: [0, 0], larger: () => 1, out: 1 };
 
 /** How much the pools steam, 0-1.3: more in the cool months and in the rain, less where the wind dries it off. */
 export function steaming({ minutes, rain, wind, moment }: Pick<WildScene, 'minutes' | 'rain' | 'wind' | 'moment'>): number {

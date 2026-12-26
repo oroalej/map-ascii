@@ -39,7 +39,7 @@ const LOST = 2;
 const STRIDE = 0.25;
 /** So many fans in a row are as loud as it gets. */
 const LOUD = 12;
-const FLAT: Lean = { from: [0, 0], larger: () => 1 };
+const FLAT: Lean = { from: [0, 0], larger: () => 1, out: 1 };
 const TAG = 0x4a11;
 
 type Site = {
@@ -51,7 +51,8 @@ type Site = {
   steam?: { all: Steam; plume: Plume; middle: Spot; high: number };
   haul?: Hauler;
   parked: readonly VisibleAgent[];
-  hums: readonly SoundingPlace[];
+  /** What is heard of it; all but the fans only while somebody works. */
+  hums: readonly { of: 'fan' | 'vent' | 'belt'; place: SoundingPlace }[];
   belts: boolean;
 };
 
@@ -111,7 +112,7 @@ export class AtWorks implements Troop {
       hums: all.flatMap(({ thing: { kind, many = 1 }, at }) => {
         if (kind !== 'fan' && kind !== 'vent' && kind !== 'belt') return [];
         const [lng, lat] = ground.lngLat(mean(at));
-        return [{ kind: 'fans' as const, lng, lat, force: Math.min(1, 0.4 + many / LOUD) }];
+        return [{ of: kind, place: { kind: 'fans' as const, lng, lat, force: Math.min(1, 0.4 + many / LOUD) } }]; // prettier-ignore
       }),
     };
   }
@@ -145,9 +146,10 @@ export class AtWorks implements Troop {
     const since = last === undefined || clock < last || clock - last > LOST ? undefined : clock - last; // prettier-ignore
     const works = ({ works: { hours: [from, to] } }: Site) => !storm && minutes >= from * 60 && minutes < to * 60; // prettier-ignore
     this.running = this.sites.map((site) => Number(site.belts && works(site))).join('');
-    this.places = this.sites.flatMap((site) =>
-      (site.steam || site.belts) && !works(site) ? [] : site.hums,
-    );
+    this.places = this.sites.flatMap((site) => {
+      const busy = works(site);
+      return site.hums.flatMap(({ of, place }) => (busy || of === 'fan' ? [place] : []));
+    });
     if (wide > WORKS.steam) {
       for (const { steam } of this.sites) steam?.all.clear();
       this.last = undefined;
@@ -173,8 +175,8 @@ export class AtWorks implements Troop {
       if (haul && since) for (let left = since; left > 1e-6; left -= STRIDE) haul.step(Math.min(left, STRIDE), busy); // prettier-ignore
       if (wide > KEEPER.far) continue;
       if (haul) {
-        if (poked) haul.wave(ground.meters(poked), time);
-        added.push(...haul.agents(time).filter(({ lng, lat }) => inside(bounds, [lng, lat], 12)));
+        if (poked) haul.wave(ground.meters(poked), clock);
+        added.push(...haul.agents(clock).filter(({ lng, lat }) => inside(bounds, [lng, lat], 12)));
       }
       added.push(...parked.filter(({ lng, lat }) => inside(bounds, [lng, lat], 12)));
       const one = busy && round && this.rounds.at({ ...{ id: drawSeedOf(TAG, i), round, paint: Paint.orange }, label: 'Worker', moods: ['working', 'thumbs', noon ? 'hot' : 'relaxed'] }, time, time); // prettier-ignore
@@ -194,7 +196,11 @@ export class AtWorks implements Troop {
     const [x, y] = middle,
       center = [(west + east) / 2, (north + south) / 2] as const;
     const lean = tilt ? leanAt(tilt, [x - center[0], y - center[1]], high) : FLAT;
-    const air = { clock, sun, minutes, lean, view: viewFrom([west, north], [east, south], middle) };
+    const seen: Spot = [
+      center[0] + (x - center[0]) * lean.out,
+      center[1] + (y - center[1]) * lean.out,
+    ];
+    const air = { clock, sun, minutes, lean, view: viewFrom([west, north], [east, south], seen) };
     return {
       ...{ id: seed, at: this.ground.lngLat(middle), age: 0, seconds: Infinity },
       ...{ layer: 'over', calm: true, high: raisedOf(high) },

@@ -78,7 +78,7 @@ export class Hauler extends OffRoad {
     if (leg) this.sets(leg);
   }
 
-  agents(time: number): VisibleAgent[] {
+  agents(clock: number): VisibleAgent[] {
     const { ground, seed, part, loader, waved } = this;
     const place = ({
       at,
@@ -88,7 +88,7 @@ export class Hauler extends OffRoad {
       return { lng, lat, ahead: ground.lngLat([at[0] + x, at[1] + y]), side: ground.lngLat([at[0] - y, at[1] + x]), flap: 0, stays: true }; // prettier-ignore
     };
     const waves = (digger: boolean): Pick<VisibleAgent, 'emoji'> =>
-      waved?.digger === digger && time < waved.until && time >= waved.until - TIPS.waves
+      waved?.digger === digger && clock < waved.until && clock >= waved.until - TIPS.waves
         ? { emoji: { id: `haul/${seed}/${waved.until}`, subject: 'driver', mood: 'wave', poke: true } } // prettier-ignore
         : {};
     const up = part === 'tips' && this.since < TIPS.lasts;
@@ -114,15 +114,15 @@ export class Hauler extends OffRoad {
       },
     ];
   }
-  /** The visitor touched a place: whether it was one of the two, whose driver waves then. */
-  wave([x, y]: readonly [number, number], time: number): boolean {
+  /** The visitor touched a place: whether it was one of the two, whose driver waves then, also in a storm (`WildScene.clock`). */
+  wave([x, y]: readonly [number, number], clock: number): boolean {
     for (const [digger, { at }] of [
       [false, this.pose],
       [true, this.loader.pose],
     ] as const)
       // prettier-ignore
       if (Math.hypot(at[0] - x, at[1] - y) < HALF) {
-        this.waved = { digger, until: time + TIPS.waves };
+        this.waved = { digger, until: clock + TIPS.waves };
         return true;
       }
     return false;

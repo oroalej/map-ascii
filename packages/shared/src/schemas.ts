@@ -562,10 +562,15 @@ export const WorksGround = z.strictObject({
         to: LngLat.optional(),
         many: z.int().min(2).max(24).optional(),
         paint: Paint.optional(),
-      }).refine(({ kind, to, many }) => (kind === 'belt' ? to && !many : !to === !many), {
-        message: 'a row needs both where it ends and how many it has, a belt only where it ends',
-        path: ['many'],
-      }),
+      }).refine(
+        ({ kind, to, many }) =>
+          kind === 'belt' ? to && !many : kind === 'lamp' ? !to && !many : !to === !many,
+        {
+          message:
+            'a row needs both where it ends and how many it has, a belt only where it ends, a lamp neither',
+          path: ['many'],
+        },
+      ),
     )
     .min(1),
   round: z.array(LngLat).min(2).optional(),
