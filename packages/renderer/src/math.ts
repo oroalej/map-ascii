@@ -43,7 +43,7 @@ export const turnFrom = (from: number, to: number) =>
  */
 export function easing(seconds: number): (target: number, time: number) => number {
   let at: number | undefined;
-  let last = 0;
+  let last = -Infinity;
   return (target, time) => {
     const passed = Math.max(0, time - last);
     last = Math.max(last, time);
