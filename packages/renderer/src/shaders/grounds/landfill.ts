@@ -66,7 +66,7 @@ ${litGlsl}  float speck = diceOf(hash, 16), other = diceOf(hash, 24);
     int line = lines ? stroke((past - 0.5 * wide) * u_perMeter, up) : -1;
     bool scrap = other < 0.05;
     glyph = line >= 0 ? line : scrap ? (dice < 0.5 ? '*' : '~') : dice < 0.4 ? ':' : dice < 0.62 ? ';' : dice < 0.8 ? '.' : ' ';
-    ink = vec3(0.9, 0.76, 0.65) * (line >= 0 ? 1.12 : past < 2.2 ? light * 0.72 : 0.84);
+    ink = vec3(0.92, 0.74, 0.58) * (line >= 0 ? 1.12 : past < 2.2 ? light * 0.72 : 0.84);
     if (scrap && line < 0) ink = bit * 0.85;
     plain = line < 0 && !scrap;
   } else if (edge.a > 0.0) {
@@ -94,11 +94,11 @@ ${litGlsl}  float speck = diceOf(hash, 16), other = diceOf(hash, 24);
     bool weed = edge.r < 5.0 && other < 0.22;
     bool scrap = other > 0.975;
     glyph = weed ? (dice < 0.5 ? '"' : ',') : scrap ? '*' : dice < 0.36 ? '.' : dice < 0.58 ? ':' : dice < 0.64 ? ',' : ' ';
-    ink = weed ? vec3(0.5, 0.62, 0.28) : scrap ? bit * 0.8 : vec3(0.86, 0.72, 0.6) * 0.86;
+    ink = weed ? vec3(0.5, 0.62, 0.28) : scrap ? bit * 0.8 : vec3(0.88, 0.7, 0.54) * 0.86;
     plain = !weed && !scrap;
   }
   if (plain && full) glyph = glyph == ' ' ? '.' : glyph == ':' && speck < 0.4 ? '+' : glyph == '.' || glyph == ',' ? ':' : glyph;
   ink *= tone * (1.0 - 0.34 * u_wet);
-  put(glyph, mix(quiet(ink, 8.0), min(ink * ${float(LANDFILL_LOOK.sunny)}, 1.0), sun), seen);
+  put(glyph, mix(quiet(ink, 8.0), ink * min(${float(LANDFILL_LOOK.sunny)}, 1.0 / max(ink.r, max(ink.g, ink.b))), sun), seen);
 }
 `);
