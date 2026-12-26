@@ -41,8 +41,6 @@ export const CUTTER = {
   begun: [0.08, 0.55],
   /** How often a view is looked over for one, s. */
   looks: 1.5,
-  /** Every so many s the engine is heard: its sound lasts a little longer. */
-  hums: 2.05,
   /** He stops for a moment every so many m, for so long, s, and wipes his face at some of those. */
   stops: { every: 26, lasts: 3.2 },
   /** So long after all is done he still shows how he feels, s. */
@@ -66,7 +64,6 @@ type Job = {
   cut: LotCut;
   walked: number;
   rests: number;
-  heard: number;
   /** How long all has been done, s. */
   over: number;
 };
@@ -115,13 +112,9 @@ export class LotCutters implements Troop {
     if (!job) return changed ? { changed } : NOTHING;
     const works = this.work(job, rain > CUTTER.rain ? 0 : gone);
     const man = this.look(job, works);
-    const cues = works && clock - job.heard >= CUTTER.hums;
-    if (cues) job.heard = clock;
-    const { lng, lat, drawSeed: id } = man;
     return {
       added: [man],
       ...(works && { touches: [clippings(man, clock)] }),
-      ...(cues && { cues: [{ kind: 'trimmer', id: id, lng, lat }] }),
       ...(changed && { changed }),
     };
   }
@@ -141,7 +134,7 @@ export class LotCutters implements Troop {
       const lot = cut.done < 1 && Math.abs(cut.day - day) <= LOT.lies && lots.find(({ seed }) => seed === cut.seed); // prettier-ignore
       if (!lot) continue;
       cut.day = day;
-      this.job = { lot, cut, walked: 0, rests: 0, heard: -Infinity, over: 0 };
+      this.job = { lot, cut, walked: 0, rests: 0, over: 0 };
       return true;
     }
     return false;
@@ -153,7 +146,7 @@ export class LotCutters implements Troop {
     const cut = { seed: lot.seed, day, done: least + (most - least) * sample(lot.seed, day, TAGS.begins) }; // prettier-ignore
     this.cuts.push(cut);
     if (this.cuts.length > MOST_CUTS) this.cuts.shift();
-    this.job = { lot, cut, walked: 0, rests: 0, heard: -Infinity, over: 0 };
+    this.job = { lot, cut, walked: 0, rests: 0, over: 0 };
   }
   /** He goes on for so many s; whether he cuts just now. */
   private work(job: Job, seconds: number): boolean {

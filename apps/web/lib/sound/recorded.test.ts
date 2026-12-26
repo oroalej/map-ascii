@@ -26,7 +26,12 @@ vi.mock('./recordings.json', () => ({
   },
 }));
 
-const param = () => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() });
+const param = () => ({
+  value: 0,
+  setTargetAtTime: vi.fn(),
+  cancelScheduledValues: vi.fn(),
+  setValueCurveAtTime: vi.fn(),
+});
 const node = (extra: object = {}) => ({
   connect: (to: unknown) => to,
   disconnect: vi.fn(),
@@ -47,7 +52,9 @@ let sources: Source[] = [];
 const context = {
   state: 'running',
   currentTime: 0,
+  sampleRate: 1000,
   createGain: () => node({ gain: param() }),
+  createConvolver: () => node(),
   createStereoPanner: () => node({ pan: param() }),
   createBiquadFilter: () => node({ frequency: param() }),
   createDynamicsCompressor: () => node({ threshold: param(), knee: param(), ratio: param() }),
@@ -143,7 +150,8 @@ it('gives up on a recording that never comes, and tries again later', async () =
     await hear();
     expect(asked).toHaveBeenCalledTimes(1);
     expect(asked.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
-    expect(sources.map(({ buffer }) => buffer.name)).toEqual(['made']);
+    // On either side.
+    expect(sources.map(({ buffer }) => buffer.name)).toEqual(['made', 'made']);
     served = () => true;
     player.prepare('rain');
     expect(asked).toHaveBeenCalledTimes(1);
