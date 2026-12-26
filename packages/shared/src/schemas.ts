@@ -99,8 +99,8 @@ import { ringsOverlap } from './flat-geometry';
 import { isHills, type Hills } from './hills';
 import { isRelief, type Relief } from './relief';
 import type { OverlayCover } from './overlay-cover';
-import { isQuarters, type Quarters } from './quarters';
-import { readRoofColors, type RoofColorsFile } from './roof-colors';
+import { readQuarters, type QuartersFile } from './quarters';
+import { readRoofColors, unpackRoofColors, type PackedRoofColors } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
 import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, type Grounds } from './grounds'; // prettier-ignore
@@ -1974,7 +1974,10 @@ export const CityRelief = z.custom<Relief>(isRelief, 'invalid relief');
 export const CityHills = z.custom<Hills>(isHills, 'invalid hills');
 
 /** `<city>.quarters.json`: what kind of place each part of the city is (quarters.ts). */
-export const CityQuarters = z.custom<Quarters>(isQuarters, 'invalid quarters');
+export const CityQuarters = z.custom<QuartersFile>(
+  (value) => !!readQuarters(value),
+  'invalid quarters',
+);
 
 /** `<city>.houses.json`, `<city>.beyond.json`: the map tiles that the archive beside it has something in (overlay-cover.ts). */
 export const CityOverlayCover: z.ZodType<OverlayCover> = z
@@ -1991,7 +1994,7 @@ export const CityOverlayCover: z.ZodType<OverlayCover> = z
   );
 
 /** `<city>.roofs.json`: what color its roofs are (roof-colors.ts). */
-export const CityRoofs = z.custom<RoofColorsFile>((value) => !!readRoofColors(value), 'invalid roof colors'); // prettier-ignore
+export const CityRoofs = z.custom<PackedRoofColors>((value) => !!readRoofColors(unpackRoofColors(value)), 'invalid roof colors'); // prettier-ignore
 
 /** `<city>.lay.json`: which way the plots of its fields lie (lay.ts). */
 export const CityLay = z.custom<LayFile>((value) => {

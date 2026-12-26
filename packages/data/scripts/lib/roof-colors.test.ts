@@ -1,4 +1,4 @@
-import { readRoofColors, roofNumber, type LngLat } from '@atlas/shared';
+import { packRoofColors, readRoofColors, roofNumber, type LngLat } from '@atlas/shared';
 import { CityRoofs } from '@atlas/shared/schemas';
 import { describe, expect, it } from 'vitest';
 import { gridOver, roofColorOf, roofColorsFrom, seeRoofs, type RoofHouse } from './roof-colors';
@@ -73,7 +73,7 @@ describe('the roofs in a picture', () => {
     expect(seen).toHaveLength(TOWN.length);
     expect(seen[0]!.area).toBeCloseTo(34 * 26, -1.5);
     const file = roofColorsFrom(seen, zone, BOUNDS);
-    CityRoofs.parse(file);
+    CityRoofs.parse(packRoofColors(file));
     const roofs = readRoofColors(JSON.parse(JSON.stringify(file)))!;
     for (const { id, color } of HALLS) expect(roofs.own(roofNumber(id))).toBe(color);
     // A small one is not named.

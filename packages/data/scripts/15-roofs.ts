@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { isRoofBuilding } from '@atlas/shared';
+import { isRoofBuilding, packRoofColors } from '@atlas/shared';
 import { CityMeta, CityRoofs } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
 import { detailBounds } from './lib/geo';
@@ -42,12 +42,12 @@ export const step: Step = {
     );
     const seen = seeRoofs(await roofedHouses(readFeatures(join(buildDir, files.merged))), picture, shift); // prettier-ignore
     const roofs = roofColorsFrom(seen, picture.zone, regionBounds);
-    CityRoofs.parse(roofs);
-    await writeJson(join(outDir, `${city.slug}.roofs.json`), roofs);
+    const file = CityRoofs.parse(packRoofColors(roofs));
+    await writeJson(join(outDir, `${city.slug}.roofs.json`), file);
     const large = Object.entries(roofs.own).map(([color, ids]) => `${ids.split(' ').length} ${color}`); // prettier-ignore
     console.log(
       `  ${seen.length} roofs seen; large ones: ${large.join(', ')}; ${roofs.mixes.length - 1} mixes over ` +
-        `${roofs.rows[0]!.length} × ${roofs.rows.length} blocks; ${gzipSync(JSON.stringify(roofs)).length} bytes gzip`,
+        `${roofs.rows[0]!.length} × ${roofs.rows.length} blocks; ${gzipSync(JSON.stringify(file)).length} bytes gzip`,
     );
   },
 };

@@ -17,25 +17,29 @@ const LONGEST = 30,
 /** At the end, so that a text that was cut off or changed is found out. */
 const END = 0x5a5;
 
-type Chance = { zero: number; seen: number };
+/** The chances of one kind of number: how likely a zero is in each of its parts, and how often each was seen. */
+type Chances = { zero: Uint16Array; seen: Uint8Array };
 /** What the writer and the reader have learned so far, the same at the same place. */
 class Learned {
-  private readonly all = new Map<number, Chance>();
-  of(kind: number): Chance {
-    let one = this.all.get(kind);
-    if (!one) this.all.set(kind, (one = { zero: 1 << (FULL - 1), seen: 0 }));
-    return one;
-  }
-  saw(one: Chance, bit: number) {
-    const by = Math.min(LATE, SOON + one.seen++);
-    one.zero += bit ? -(one.zero >> by) : ((1 << FULL) - one.zero) >> by;
-    // Neither may ever be ruled out.
-    one.zero = Math.min((1 << FULL) - 32, Math.max(32, one.zero));
+  private readonly all: (Chances | undefined)[] = [];
+  /** `parts`: 1 for a kind of bit. */
+  of(kind: number, parts: number): Chances {
+    return (this.all[kind * 2 + +(parts === 1)] ??= {
+      zero: new Uint16Array(parts).fill(1 << (FULL - 1)),
+      seen: new Uint8Array(parts),
+    });
   }
 }
-/** What the parts of a number are to `Learned`: kinds of numbers are 1024 of those apart. */
-const partOf = (kind: number, part: number) => kind * 1024 + part;
-const Part = { sign: 1, long: 2, first: 64 } as const;
+function saw({ zero, seen }: Chances, part: number, bit: number) {
+  const by = Math.min(LATE, SOON + seen[part]!);
+  if (by < LATE) seen[part]!++;
+  const was = zero[part]!;
+  const now = bit ? was - (was >> by) : was + (((1 << FULL) - was) >> by);
+  // Neither may ever be ruled out.
+  zero[part] = Math.min((1 << FULL) - 32, Math.max(32, now));
+}
+/** The parts of a number: its sign, how long it is, and its digits (`digitOf`). */
+const Part = { sign: 1, long: 2, late: 32, first: 64, all: 64 + 16 * 32 } as const;
 
 export class RangeWriter {
   private readonly learned = new Learned();
@@ -48,21 +52,21 @@ export class RangeWriter {
 
   /** A bit: 0 or 1. */
   bit(value: number, kind: number) {
-    const chance = this.learned.of(partOf(kind, 0));
-    this.put(value, chance);
+    this.put(value, this.learned.of(kind, 1), 0);
   }
-  private put(bit: number, chance: Chance) {
-    const bound = Math.floor(this.range / (1 << FULL)) * chance.zero;
+  private put(bit: number, chances: Chances, part: number) {
+    const bound = (this.range >>> FULL) * chances.zero[part]!;
     if (bit) {
       this.low += bound;
       this.range -= bound;
     } else this.range = bound;
-    this.learned.saw(chance, bit);
+    saw(chances, part, bit);
     while (this.range < TOP) this.shift();
   }
   private shift() {
     const carry = this.low >= WORD ? 1 : 0;
-    if (carry || this.low < 0xff * TOP) {
+    // Nothing can carry into the first byte, so that one never waits.
+    if (carry || this.low < 0xff * TOP || !this.waiting) {
       if (this.waiting) this.bytes.push((this.held + carry) & 255);
       for (; this.waiting > 1; this.waiting--) this.bytes.push((255 + carry) & 255);
       this.held = Math.floor(this.low / TOP) & 255;
@@ -79,18 +83,18 @@ export class RangeWriter {
     if (!(Number.isInteger(value) && value >= 0 && more < 2 ** LONGEST))
       throw new Error('no number for a range coder');
     const long = 31 - Math.clz32(more);
-    for (let i = 0; i <= long; i++)
-      this.put(+(i < long), this.learned.of(partOf(kind, Part.long + i)));
+    const chances = this.learned.of(kind, Part.all);
+    for (let i = 0; i <= long; i++) this.put(+(i < long), chances, Part.long + i);
     for (let i = long - 1, before = 1; i >= 0; i--) {
       const bit = (more >> i) & 1;
-      this.put(bit, chanceOf(this.learned, kind, long, i, before));
+      this.put(bit, chances, digitOf(long, i, before));
       before = before * 2 + bit;
     }
   }
   /** One of either sign. */
   number(value: number, kind: number) {
     this.count(Math.abs(value), kind);
-    if (value) this.put(+(value < 0), this.learned.of(partOf(kind, Part.sign)));
+    if (value) this.put(+(value < 0), this.learned.of(kind, Part.all), Part.sign);
   }
 
   text(): string {
@@ -109,8 +113,8 @@ export class RangeWriter {
   }
 }
 /** The digits of a number after its first: the first few by those before them, the others by how far on they are. */
-const chanceOf = (learned: Learned, kind: number, long: number, i: number, before: number) =>
-  learned.of(partOf(kind, long <= APART || before < 1 << APART ? Part.first + (Math.min(long, 15) << 5) + Math.min(31, before) : 32 + i)); // prettier-ignore
+const digitOf = (long: number, i: number, before: number) =>
+  long <= APART || before < 1 << APART ? Part.first + (Math.min(long, 15) << 5) + Math.min(31, before) : Part.late + i; // prettier-ignore
 
 export class RangeReader {
   private readonly learned = new Learned();
@@ -135,16 +139,16 @@ export class RangeReader {
     return this.bytes[this.at++] ?? 0;
   }
   bit(kind: number) {
-    return this.take(this.learned.of(partOf(kind, 0)));
+    return this.take(this.learned.of(kind, 1), 0);
   }
-  private take(chance: Chance): number {
-    const bound = Math.floor(this.range / (1 << FULL)) * chance.zero;
+  private take(chances: Chances, part: number): number {
+    const bound = (this.range >>> FULL) * chances.zero[part]!;
     const bit = +(this.code >= bound);
     if (bit) {
       this.code -= bound;
       this.range -= bound;
     } else this.range = bound;
-    this.learned.saw(chance, bit);
+    saw(chances, part, bit);
     while (this.range < TOP) {
       this.code = this.code * 256 + this.next();
       this.range *= 256;
@@ -152,17 +156,18 @@ export class RangeReader {
     return bit;
   }
   count(kind: number): number {
+    const chances = this.learned.of(kind, Part.all);
     let long = 0;
-    while (this.take(this.learned.of(partOf(kind, Part.long + long))))
+    while (this.take(chances, Part.long + long))
       if (++long >= LONGEST) throw new Error('a number that is too long');
     let more = 1;
     for (let i = long - 1; i >= 0; i--)
-      more = more * 2 + this.take(chanceOf(this.learned, kind, long, i, more));
+      more = more * 2 + this.take(chances, digitOf(long, i, more));
     return more - 1;
   }
   number(kind: number): number {
     const value = this.count(kind);
-    return value && this.take(this.learned.of(partOf(kind, Part.sign))) ? -value : value;
+    return value && this.take(this.learned.of(kind, Part.all), Part.sign) ? -value : value;
   }
   /** Throws unless that was all of it. */
   done() {

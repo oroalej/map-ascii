@@ -4,8 +4,9 @@
  */
 import {
   groundsFrom,
-  isQuarters,
+  readQuarters,
   readRoofColors,
+  unpackRoofColors,
   waysOf,
   type BBox,
   type Grounds,
@@ -151,7 +152,7 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'quarters') {
     // Without it, or when it is long in coming, all of the city looks like one of its towns.
-    quarters = awaited(request.url, (data) => (isQuarters(data) ? data : undefined));
+    quarters = awaited(request.url, readQuarters);
     const of = await quarters;
     if (of) scope.postMessage({ type: 'quarters', quarters: of });
     return;
@@ -170,7 +171,7 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'roofs') {
     // Without it they are of any color that such roofs have.
-    roofColors = awaited(request.url, readRoofColors);
+    roofColors = awaited(request.url, (data) => readRoofColors(unpackRoofColors(data)));
     return;
   }
   if (request.type === 'history') {

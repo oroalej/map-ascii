@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { type RoofColors, roofNumber } from '@atlas/shared';
+import {
+  packQuarters,
+  packRoofColors,
+  type Quarters,
+  type RoofColors,
+  type RoofColorsFile,
+  roofNumber,
+} from '@atlas/shared';
 import type { WorkerRequest } from './tiles';
 import type * as PMtilesModule from 'pmtiles';
 import type * as OverlayModule from './raster/overlay';
@@ -207,9 +214,9 @@ it.each([false, true])(
 );
 
 it('has tiles wait for the quarters, and does without them when they fail', async () => {
-  const quarters = { bounds: [123, 13, 124, 14], rows: ['tc'] };
+  const quarters: Quarters = { bounds: [123, 13, 124, 14], rows: ['tc'] };
   for (const [answer, given] of [
-    [() => Promise.resolve(Response.json(quarters)), quarters],
+    [() => Promise.resolve(Response.json(packQuarters(quarters))), quarters],
     [() => Promise.resolve(Response.json({ rows: [] })), undefined],
     [() => Promise.reject(new Error('timed out')), undefined],
   ] as const) {
@@ -237,14 +244,14 @@ it('has tiles wait for the quarters, and does without them when they fail', asyn
 });
 
 it('has tiles of today wait for the roof colors, and does without them when they fail', async () => {
-  const roofs = {
+  const roofs: RoofColorsFile = {
     bounds: [123, 13, 124, 14],
     own: { blue: roofNumber('osm:way/7').toString(36) },
     mixes: [[10, 10, 10, 10, 10, 20, 10, 10, 10]],
     rows: ['.'],
   };
   for (const [answer, blue] of [
-    [() => Promise.resolve(Response.json(roofs)), 'blue'],
+    [() => Promise.resolve(Response.json(packRoofColors(roofs))), 'blue'],
     [() => Promise.resolve(Response.json({ rows: [] })), undefined],
     [() => Promise.reject(new Error('timed out')), undefined],
   ] as const) {
