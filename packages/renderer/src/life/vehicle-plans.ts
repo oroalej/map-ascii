@@ -293,13 +293,13 @@ export const FINE_PLANS = {
   ],
   excavator: [
     [
-      'DrDrDrDrDrDrDr',
+      'DrDrDrDrDrDrDD',
       'BBBBBBBBGGGGGV',
       'BFrFBBBsRRRRBV',
       'BFrFBBBsRRRRBV',
       'BFrFBBBBDhDD..',
       'BBBBBBBBBBBB..',
-      'DrDrDrDrDrDrDr',
+      'DrDrDrDrDrDrDD',
     ],
   ],
   // The stripes wind round its drum: each plan is a third of a turn on (drawings/movers/vehicles.ts).
