@@ -47,17 +47,18 @@ it('asks for the streets, the trees, the roofs and whoever moves, in that order'
     'ascii-walls',
     'ascii-marks',
     'ink-beds',
+    'ascii-handover',
   ]);
   // From afar, or for a tier without the streets' strips, only what is drawn there.
-  expect(asked(17)).toEqual(['ascii-lines', 'ascii-blocks', 'ink-trees', 'trees', 'ascii-roofs']);
+  expect(asked(17)).toEqual(['ascii-lines', 'ascii-blocks', 'ink-trees', 'trees', 'ascii-roofs', 'ascii-handover']); // prettier-ignore
   // Farther still no tree has a drawing of its own.
-  expect(asked(15)).toEqual(['ascii-lines', 'ascii-blocks', 'ascii-roofs']);
+  expect(asked(15)).toEqual(['ascii-lines', 'ascii-blocks', 'ascii-roofs', 'ascii-handover']);
   expect(asked(20, { streets: false })[0]).toBe('ink-trees');
 });
 
 it('waits for the one that compiles, but not for one that failed', () => {
   expect(asked(20, { pending: 'ascii-ground' })).toEqual(['road-strips', 'ascii-ground']);
-  expect(asked(20, { failed: 'ascii-ground' })).toHaveLength(12);
+  expect(asked(20, { failed: 'ascii-ground' })).toHaveLength(13);
 });
 
 it('leans nothing until all that takes has linked, and asks for none of it while the map is flat', () => {

@@ -69,9 +69,20 @@ it('keeps a character as large on a dense screen, to the nearest px', () => {
   for (const zoom of [12, 16.5, 18, 20])
     for (const dpr of [2, 3])
       asciiBox(zoom, dpr).forEach((side, i) =>
-        // Half a px of its own rounding, and half a CSS px of the other's.
-        expect(Math.abs(side - asciiBox(zoom, 1)[i]! * dpr)).toBeLessThanOrEqual(0.5 + dpr / 2),
+        // Half a px of its own rounding, and half a CSS px of the other's. The height goes by the width,
+        // which has been rounded too.
+        expect(Math.abs(side - asciiBox(zoom, 1)[i]! * dpr)).toBeLessThanOrEqual(
+          (0.5 + dpr / 2) * (i ? 1 + ASCII.tall : 1),
+        ),
       );
+});
+
+it('has a character grow wider and taller at the same zooms, so it changes less often', () => {
+  for (const dpr of [1, 2, 2.625, 3])
+    for (let zoom = 15; zoom < 21; zoom += 0.01) {
+      const [[wide, tall], [wider, taller]] = [asciiBox(zoom, dpr), asciiBox(zoom + 0.01, dpr)];
+      expect(taller > tall, `${zoom} ${dpr}`).toBe(wider > wide);
+    }
 });
 
 it('covers the screen with characters', () => {
@@ -267,16 +278,17 @@ it('draws a river as one band from where its banks are too small, brighter by da
   const { pass } = setup();
   const at = (zoom: number) => view({ camera: { lat: 13.62, lng: 123.19, zoom } });
   for (const [zoom, band] of [
-    [14, true],
-    [16.5, true],
-    [17, false],
-    [19, false],
+    [14, 1],
+    [16.5, 1],
+    // Its banks and waves come little by little.
+    [17, expect.closeTo(0.55, 1) as number],
+    [18, 0],
   ] as const) {
     pass(at(zoom), 'Mono', { daylight: 0.25 });
     expect(uniforms().pick, `${zoom}`).toMatchObject({ u_band: band, u_day: 0.25 });
-    expect(bandShows(at(zoom).camera)).toBe(band);
+    expect(bandShows(at(zoom).camera)).toBe(band === 1);
     // Before that, whatever is drawn on the water up close is gone.
-    if (band) expect(waterLit({ view: at(zoom), weather: { waterFeatures: true }, focused: false })).toBe(0); // prettier-ignore
+    if (band === 1) expect(waterLit({ view: at(zoom), weather: { waterFeatures: true }, focused: false })).toBe(0); // prettier-ignore
   }
 });
 

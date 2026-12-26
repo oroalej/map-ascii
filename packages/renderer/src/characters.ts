@@ -162,7 +162,7 @@ export const ASCII = {
   /** From where lanes and traffic start to step aside for the blocks they run through, to where they are gone. */
   wide: [18, 36],
   /** Its height, in widths. */
-  tall: 1.65,
+  tall: 1.64,
   /** What shows between the characters. */
   paper: [0.02, 0.022, 0.03] as const,
   /** Gain, gamma and colorfulness for each stuff, in the order of `Stuff`. */
