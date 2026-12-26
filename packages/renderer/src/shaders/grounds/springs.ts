@@ -3,6 +3,7 @@
  * is warm, with bubbles where the hottest water comes up; the paved ground round them, wet where people
  * climb out; the paths that lead there, and planks over the stream.
  */
+import { classId } from '../../classes';
 import { SHADOW } from '../../glyphs/select';
 import { RINGS, ringGlsl } from '../../life/rings';
 import { letters } from '../drawings';
@@ -52,7 +53,8 @@ void main() {
   int made = madeAt(mid);
   float d = inside(mid);
   bool water = made == ${Ground.water};
-  if (d > 0.0 || (!water && made != ${Ground.earth} && made != ${Ground.spot} && made != ${Ground.grass} && made != ${Ground.field} && made != ${Ground.paving} && made != ${Ground.bed})) discard;
+  // Paths and planks go on through the woods, on their floor.
+  if (d > 0.0 || (!water && !(made == ${Ground.none} && classAt(mid) == ${classId('trees')}) && made != ${Ground.earth} && made != ${Ground.spot} && made != ${Ground.grass} && made != ${Ground.field} && made != ${Ground.paving} && made != ${Ground.bed})) discard;
   vec4 edge = edges(on);
   bool pool = u_pool.w > 0.0;
   float deck = max(edge.r, edge.b);

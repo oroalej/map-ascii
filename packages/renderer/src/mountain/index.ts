@@ -19,6 +19,7 @@ import {
 import { characterMeters } from '../characters';
 import type { Drawing, DrawingFrame } from '../drawings/frame';
 import { metersPerCssPx } from '../grid';
+import type { Parted } from '../festive/types';
 import type { LngLatBounds } from '../life/procession';
 import { SKY, type Meters } from '../life/sky';
 import type { Sun } from '../life/sun';
@@ -143,6 +144,8 @@ export class MountainClouds {
   pour: Pour = DRY;
   /** The way the cursor opened. */
   private trail = new MistTrail();
+  /** What else parts them: the lamps of whoever climbs there (festive/climb.ts). */
+  parted: readonly Parted[] = [];
   private last: { at: Meters; when: number; count: number } | undefined;
   /** How high the rivers stand for the month, and what comes down its falls. */
   private river = 0;
@@ -515,7 +518,7 @@ export class MountainClouds {
     // From afar there is none below them, and close up none above.
     if (leftAt(frame.view.camera) === (tops ? 0 : 1)) return;
     if (!pourIn(relief, field, boundsOf(frame))) return;
-    const trail = this.trail.project(frame.placement, now);
+    const trail = this.trail.project(frame.placement, now, this.parted);
     drawPour(
       [gl, programs, targets, frame],
       { relief, field, amount, shadow, light, trail, clock },
@@ -530,13 +533,13 @@ export class MountainClouds {
     drawShadow(gl, programs, targets, frame, relief, shadow, shadow.fallsIn(bounds));
     if (!field || !this.lies) return;
     const near = flow.amount > 0 && nearValleys(relief, field, bounds);
-    const trail = this.trail.project(frame.placement, now);
+    const trail = this.trail.project(frame.placement, now, this.parted);
     drawValleyFog(gl, programs, targets, frame, { relief, field, flow, shadow, trail, near });
   }
   private draw([gl, programs, targets, frame, now]: DrawnAt, layers: readonly CloudLayer[]) {
     const { relief, billows, light, pour } = this;
     if (!billows || !light || frame.focused || !this.reached(boundsOf(frame))) return;
-    const trail = this.trail.project(frame.placement, now);
+    const trail = this.trail.project(frame.placement, now, this.parted);
     for (const layer of layers)
       drawBillows(gl, programs, targets, frame, { relief, billows, trail, light, pour }, layer);
   }

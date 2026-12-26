@@ -299,8 +299,10 @@ const drawOver = (
       }),
       drawMoving: (at) => {
         const all = modules.drawings!.leaning(picture.programs!, { ...drawn, ...at });
-        atlas.events.festive?.draw(gl, picture.programs!, picture.targets!, all);
+        if (slopes.mountain) slopes.mountain.parted = atlas.events.festive?.parted ?? [];
         slopes.mountain?.drawUnder(gl, picture.programs!, picture.targets!, all, now);
+        // Over the wisps of cloud too, as everybody else is: a camp may lie among them.
+        atlas.events.festive?.draw(gl, picture.programs!, picture.targets!, all);
         modules.drawings!.drawMoving(gl, picture.programs!, picture.targets!, all);
         atlas.screens.all?.draw(gl, picture.programs!, picture.targets!, all);
         modules.drawings!.tellSplashes(atlas.people.lifeAgents, now, {
