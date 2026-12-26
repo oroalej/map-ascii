@@ -15,6 +15,7 @@ import {
   type Landfill,
   type LngLat,
   type LoadingYard,
+  type Works,
   type OpenField,
   type Oval,
   type PowerLine,
@@ -247,6 +248,19 @@ const docksOf = (
   ...{ in: faced(yard.in), out: faced(yard.out), lane: lane_m, wall: wall_m },
   row: { from: row.from, to: row.to, bays: row.bays, way: wayOf(row.bearing_deg) },
 });
+const worksOf = (
+  id: string,
+  { bare, gravel, things, round, parked, haul, hours }: NonNullable<LaidGrounds['works']>,
+): Works => ({
+  id: id.replace('grounds/', ''),
+  ...(bare && { bare: toMeter(open(bare)) }),
+  ...(gravel && { gravel }),
+  things: things.map(({ kind, size_m: [long, wide], high_m, roof_m = 0, to, many, paint, ...at }) => ({ kind, at: faced(at), long, wide, high: high_m, on: roof_m, ...(to && { to }), ...(many && { many }), ...(paint && { paint: parseInt(paint.slice(1), 16) }) })),
+  ...(round && { round: toMeter(round) }),
+  parked: parked.map(({ craft, paint, ...at }) => ({ craft, at: faced(at), ...(paint && { paint }) })),
+  ...(haul && { haul: { ...haul, digger: faced(haul.digger) } }),
+  hours,
+}); // prettier-ignore
 /** A road's pieces, each with a name of its own; those of one road that meet share the place where they do. */
 const roadsOf = (id: string, roads: NonNullable<LaidGrounds['roads']>): ClosedRoad[] =>
   roads.flatMap(({ name, width_m, pieces, replaces, paving }, r) =>
@@ -446,6 +460,7 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
   depots: packs.flatMap(({ id, depot }) => (depot ? [depotOf(id, depot)] : [])),
   docks: packs.flatMap(({ id, docks }) => (docks ? [docksOf(id, docks)] : [])),
+  works: packs.flatMap(({ id, works }) => (works ? [worksOf(id, works)] : [])),
   tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
   springs: packs.flatMap(({ id, springs }) => (springs ? [springsOf(id, springs)] : [])),
   open: {

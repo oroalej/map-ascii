@@ -81,6 +81,8 @@ const LOOPED = [
   // The transformers of a power station, and its wires in the wet.
   'transformer',
   'corona',
+  // The fans of long barns, and the vents of a factory.
+  'fans',
   // A tow truck at work.
   'beeper',
   'hydraulics',

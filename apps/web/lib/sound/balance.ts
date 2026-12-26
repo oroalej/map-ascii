@@ -109,6 +109,7 @@ const FAMILIES = {
     'buzz',
     'transformer',
     'corona',
+    'fans',
   ],
   fire: ['fireCrackle', 'fireRoar', 'hose', 'wicks', 'cityBooms', 'crackers', 'fizz'],
 } as const satisfies Record<string, readonly LoopName[]>;

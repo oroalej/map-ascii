@@ -17,7 +17,7 @@ const PUFF = { size: 0.9, grows: 0.7, dense: 0.95, steam: 0.4 } as const;
 /** From straight above one looks down through it: thinner, narrower and darker, so the field shows through. */
 const ABOVE = {
   ...{ look: { ...STRAW, tones: [0x575044, 0xc8bda6] } as Look, grows: 0.6, dense: 0.62 },
-  lean: { from: [0, 0], larger: () => 1 } as Lean,
+  lean: { from: [0, 0], larger: () => 1, out: 1 } as Lean,
 } as const;
 
 /** Kept by its fire, and gone with it. */

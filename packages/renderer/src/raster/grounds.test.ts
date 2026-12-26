@@ -148,6 +148,29 @@ it('lays the concrete of a loading yard, of today, without trees on it or on its
   expect(all(now.trees)).toEqual([layers.trees.feature(1)]);
 });
 
+it('has no shed left where the trucks of a loading yard stand', () => {
+  const shed = (x: number): TileFeatureLike => ({ type: 3, properties: { class: 'building' }, loadGeometry: () => [[put(x, 10), put(x + 6, 10), put(x + 6, 16), put(x, 16), put(x, 10)]] }); // prettier-ignore
+  const ring = [placeAt(0, 0), placeAt(40, 0), placeAt(40, 40), placeAt(0, 40)];
+  const layers = { buildings: layer(shed(10), shed(60)) };
+  const docks = [{ id: 'factory', paved: ring }] as unknown as Grounds['docks'];
+  const now = withGrounds(layers, { courses: [], ponds: [], docks }, tile) as Record<string, ReturnType<typeof layer>>; // prettier-ignore
+  expect(all(now.buildings)).toEqual([layers.buildings.feature(1)]);
+});
+
+it('puts the lamps of a farm among those of the streets, today, and clears its bare ground of trees', () => {
+  const lamp = { kind: 'lamp', at: [...placeAt(50, 50), 0], long: 1, wide: 1, high: 6, on: 0 };
+  const bare = [placeAt(0, 0), placeAt(40, 0), placeAt(40, 40), placeAt(0, 40)];
+  const works = [{ id: 'farm', bare, things: [lamp, { ...lamp, kind: 'silo' }] }] as unknown as Grounds['works']; // prettier-ignore
+  const tree = (x: number): TileFeatureLike => ({ type: 1, properties: { class: 'tree' }, loadGeometry: () => [[put(x, 20)]] }); // prettier-ignore
+  const layers = { trees: layer(tree(20), tree(70)) };
+  expect(withGrounds(layers, { courses: [], ponds: [], works }, tile, 2020)).toBe(layers);
+  const now = withGrounds(layers, { courses: [], ponds: [], works }, tile) as Record<string, ReturnType<typeof layer>>; // prettier-ignore
+  expect(all(now.trees)).toEqual([layers.trees.feature(1)]);
+  const lamps = (z: number) => all((withGrounds({}, { courses: [], ponds: [], works }, at(z, placeAt(50, 50))) as Record<string, ReturnType<typeof layer>>)[LAYER]); // prettier-ignore
+  expect(lamps(16).map(({ properties }) => properties)).toMatchObject([{ class: 'furniture', variant: 'lamp', lamp_bearing: 90 }]); // prettier-ignore
+  expect(lamps(12)).toEqual([]);
+});
+
 it('leaves a fence open at its gates', () => {
   const line = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }]; // prettier-ignore
   expect(fenced(line, [], 5)).toEqual([line]);

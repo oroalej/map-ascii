@@ -63,6 +63,14 @@ it('names what of the grounds is in view, from where they are drawn', () => {
   expect(all.names(round(565), camera(18))).toEqual(['building-ground']);
   expect(all.names(round(250), camera(18))).toEqual([]);
   expect(all.names(round(50), camera(14))).toEqual([]);
+  // What stands among a plant's buildings is named too, though farms may lie around it.
+  const plant = new Grounds(skyAnchor([122.99, 12.99, 123.01, 13.01]), {
+    courses: [],
+    ponds: [],
+    works: [{ id: 'plant', things: [{ kind: 'silo', at: [...place(50, 50), 0], long: 3, wide: 3, high: 8, on: 0 }], parked: [], hours: [6, 18] }], // prettier-ignore
+  });
+  expect(plant.names(round(0), camera(18))).toEqual(['works']);
+  expect(plant.taken.boxes).toEqual([]);
   // Open country shows from farther up than the rest.
   expect(all.names(round(720), camera(16.5))).toEqual(['open-country']);
   expect(all.names(round(50), camera(16.5))).toEqual([]);

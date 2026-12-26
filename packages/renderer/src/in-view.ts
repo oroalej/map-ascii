@@ -112,6 +112,7 @@ export type Seen =
   | 'machine-yard'
   | 'power-yard'
   | 'loading-yard'
+  | 'works'
   | 'large-fields'
   | 'open-country'
   | 'power-station'

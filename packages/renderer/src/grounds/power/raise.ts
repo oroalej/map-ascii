@@ -9,6 +9,7 @@ import { letter } from '../../shaders/drawings';
 import type { Ground, Spot } from '../../fields/land';
 import { less, plus, unit } from '../../fields/way';
 import { apart } from '../../math';
+import { across, box, putter, type Put } from '../box';
 import type { SteelPicture } from './pictures';
 
 type List = Uprights<SteelPicture>;
@@ -46,13 +47,6 @@ const INK = {
   brace: 0x99a2b2,
   wire: 0xc79a6c,
 } as const;
-
-/** Meters east and south, as the ground has them, on a list. */
-const putter = (list: List, ground: Ground) => (at: Spot, high: number) =>
-  list.at(ground.lngLat(at), high);
-type Put = ReturnType<typeof putter>;
-/** To the right of a way. */
-const across = ([x, y]: Spot): Spot => [-y, x];
 
 /**
  * How much of it there is: from afar a wire for a whole circuit and a mark for a pylon, closer by a wire
@@ -100,27 +94,6 @@ export function raiseStation(list: List, station: PowerStation, ground: Ground, 
   for (const ring of banks) raiseBank(list, put, ring.map((at) => ground.meters(at))); // prettier-ignore
 }
 
-/** A box whose `long` side lies along `way`: its four walls and its lid. */
-function box(
-  list: List,
-  put: Put,
-  { at, way, long, wide, high, ink, side, lid }: { at: Spot; way: Spot; long: number; wide: number; high: number; ink: number; side: SteelPicture; lid: SteelPicture }, // prettier-ignore
-  every?: number,
-) {
-  const over = across(way);
-  const [a, b, c, d] = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => plus(plus(at, way, (u! * long) / 2), over, (v! * wide) / 2)) as [Spot, Spot, Spot, Spot]; // prettier-ignore
-  const look = { ink, ...(every && { every }) };
-  for (const [from, to] of [
-    [a, b],
-    [b, c],
-    [c, d],
-    [d, a],
-  ] as const)
-    // prettier-ignore
-    list.sheet(put(from, 0), put(to, 0), put(from, high), { front: side, ...look });
-  list.sheet(put(a, high), put(b, high), put(d, high), { front: lid, ...look });
-}
-
 function raiseUnit(list: List, put: Put, at: Spot, angle: number) {
   const { long, wide, high, bushing } = STEEL.unit;
   const way: Spot = [Math.cos(angle), Math.sin(angle)];
@@ -142,7 +115,7 @@ function raiseBank(list: List, put: Put, [a, b, , d]: readonly Spot[]) {
   const rows = Math.max(1, Math.floor((deep - 2 * inset) / each) + 1);
   for (let i = 0; i < rows; i++) {
     const at = plus(plus(a, way, long / 2), aside, deep / 2 + (i - (rows - 1) / 2) * each);
-    box(list, put, { at, way, long: long - 2 * inset, wide: thick, high, ink: INK.racks, side: 'racks', lid: 'cans' }, 3); // prettier-ignore
+    box(list, put, { at, way, long: long - 2 * inset, wide: thick, high, ink: INK.racks, side: 'racks', lid: 'cans', every: 3 }); // prettier-ignore
   }
 }
 

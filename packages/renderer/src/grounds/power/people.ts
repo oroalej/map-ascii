@@ -5,34 +5,22 @@
  */
 import type { PowerStation } from '@atlas/shared';
 import { drawSeedOf, sample } from '../../life/exhaust';
-import { walkFlap } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
 import { Paint } from '../../life/vehicles';
 import type { Ground, Spot } from '../../fields/land';
-import { less, plus, unit, Way } from '../../fields/way';
-import { apart, mod } from '../../math';
+import { less, plus, Way } from '../../fields/way';
+import { apart } from '../../math';
 import type { SoundingPlace } from '../../surroundings';
 import type { LiveTouch } from '../../touch/touches';
 import { Onlookers } from '../../wildlife/onlookers';
 import { inside } from '../../wildlife/plane';
 import type { LngLat, Troop, Wild, WildCue, WildScene } from '../../wildlife/scene';
+import { KEEPER, Keepers } from '../keepers';
 import { insideOf } from '../sheet';
 import { atWork, tillClock } from '../tilled/lands';
 
-export const ROUND = {
-  far: 3,
-  /** How fast they go, m/s, and a step, m; so long they walk, and so long they read a gauge, s. */
-  pace: 0.95,
-  stride: 0.7,
-  walks: 16,
-  reads: 7,
-  /** How far inside the edge of the gravel they keep, as a share of the way to its middle. */
-  in: 0.16,
-  /** Every so many s they show how it goes, for so long. */
-  shows: { every: 28, lasts: 2.8 },
-  waves: 2.8,
-  near: [1.4, 2.5],
-} as const;
+/** How far inside the edge of the gravel they keep, as a share of the way to its middle. */
+const IN = 0.16;
 /** How often a passer-by may say something of the hum, s, and how near to the fence, m. */
 const TALK = { every: 11, reach: 70, chance: 0.5 } as const;
 /** Sparks where the visitor touches a station: how many, for how long, s, and how far from there, m. */
@@ -48,9 +36,9 @@ export class PowerPeople implements Troop {
   private readonly yards: readonly Yard[];
   private readonly hums: readonly SoundingPlace[];
   private readonly others = new Onlookers('humming');
+  private readonly rounds: Keepers;
   private asked = -Infinity;
   private poked: LngLat | undefined;
-  private waved: { id: number; since: number } | undefined;
   /** By the clock that also runs in a storm. */
   private sparks: { at: LngLat; since: number; id: number } | undefined;
 
@@ -58,12 +46,13 @@ export class PowerPeople implements Troop {
     stations: readonly PowerStation[],
     private readonly ground: Ground,
   ) {
+    this.rounds = new Keepers(ground);
     this.yards = stations.map((station) => {
       const meters = (all: readonly LngLat[]) => all.map((at) => ground.meters(at));
       const [first = station.yard] = station.gravel;
       const edge = meters(first);
       const middle = edge.reduce<Spot>((sum, at) => plus(sum, at, 1 / edge.length), [0, 0]);
-      const round = edge.map((at) => plus(at, less(middle, at), ROUND.in));
+      const round = edge.map((at) => plus(at, less(middle, at), IN));
       return {
         ...{
           station,
@@ -84,7 +73,7 @@ export class PowerPeople implements Troop {
     this.places = force > 0.05 ? [...this.hums, ...this.yards.map(({ round }) => ({ kind: 'corona' as const, ...this.lngLat(round.spot(0)), force }))] : this.hums; // prettier-ignore
     const poked = this.poked;
     this.poked = undefined;
-    if (!this.yards.length || wide > ROUND.far) {
+    if (!this.yards.length || wide > KEEPER.far) {
       this.sparks = undefined;
       return {};
     }
@@ -114,48 +103,17 @@ export class PowerPeople implements Troop {
     };
   }
 
-  /** Round its frames, and still for a while before one after the other. */
   private walker({ round }: Yard, i: number, clock: number, time: number, minutes: number) {
-    const { pace, stride, walks, reads, shows } = ROUND;
-    const each = walks + reads;
-    const turn = Math.floor(clock / each), into = clock - turn * each; // prettier-ignore
-    const walked = (turn * walks + Math.min(into, walks)) * pace;
-    const along = mod(walked, round.length);
-    const at = round.spot(along);
-    const way = unit(less(round.spot(Math.min(round.length, along + 0.5)), round.spot(Math.max(0, along - 0.5)))); // prettier-ignore
-    const still = into >= walks;
-    const id = drawSeedOf(TAG, i);
-    const flap = still ? 0 : walkFlap(walked, stride);
-    // They look at what is inside the ring, whichever way round it runs.
-    const faces = still ? unit(less(round.spot(mod(along + round.length / 2, round.length)), at)) : way; // prettier-ignore
-    const ahead = this.ground.lngLat(plus(at, faces));
-    const one: VisibleAgent = {
-      ...{ kind: 'person', ...this.lngLat(at), flap, ahead, drawSeed: id, stays: true },
-      fieldLabel: 'Power station technician (simulated)',
-      people: [{ figure: 'adult', kind: 'crew', paint: Paint.sky, lateral: 0, back: 0, flap }],
-      ...(still ? { work: 'note', worked: clock / 3 } : { carries: 'note' }),
-    };
-    const { waved } = this;
-    if (waved?.id === id && time >= waved.since && time - waved.since < ROUND.waves)
-      one.emoji = { id: `power/${id}/${waved.since}`, subject: 'person', mood: 'wave', poke: true };
-    else {
-      const show = Math.floor(time / shows.every);
-      const noon = minutes > 10 * 60 && minutes < 15 * 60;
-      const moods = ['humming', 'thumbs', noon ? 'hot' : 'relaxed', 'working'] as const;
-      if (time - show * shows.every < shows.lasts)
-        one.emoji = { id: `power/${id}/${show}`, subject: 'person', mood: moods[show % moods.length]! }; // prettier-ignore
-    }
-    return one;
+    const noon = minutes > 10 * 60 && minutes < 15 * 60;
+    return this.rounds.at({ ...{ id: drawSeedOf(TAG, i), round, paint: Paint.sky }, label: 'Power station technician', moods: ['humming', 'thumbs', noon ? 'hot' : 'relaxed', 'working'] }, clock, time); // prettier-ignore
   }
 
   /** The visitor touched whoever is there, or the station: then something near spits sparks. */
-  private touched(poked: LngLat, { rings, gears }: Yard, one: VisibleAgent | undefined, { wide, time, clock }: WildScene): WildCue[] {
+  private touched(poked: LngLat, { rings, gears }: Yard, one: VisibleAgent | undefined, scene: WildScene): WildCue[] {
+    const { wide, clock } = scene;
     const at = this.ground.meters(poked);
     if (!rings.some((ring) => insideOf(ring, ...at) > 0)) return [];
-    if (one && apart(this.ground.meters([one.lng, one.lat]), at) < Math.max(ROUND.near[0], ROUND.near[1] * wide)) {
-      this.waved = { id: one.drawSeed!, since: time };
-      return [];
-    }
+    if (one && this.rounds.wave(one, at, scene)) return [];
     const nearest = gears.reduce((best, gear) => (apart(gear, at) < apart(best, at) ? gear : best));
     if (apart(nearest, at) > Math.max(SPARKS.near, 3 * wide)) return [];
     const id = drawSeedOf(TAG + 1, Math.floor(clock * 10));
@@ -173,7 +131,8 @@ export class PowerPeople implements Troop {
   }
   clear() {
     this.others.clear();
-    this.poked = this.waved = this.sparks = undefined;
+    this.rounds.clear();
+    this.poked = this.sparks = undefined;
     this.asked = -Infinity;
     this.places = [];
   }

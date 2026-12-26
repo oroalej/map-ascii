@@ -3,7 +3,7 @@
  * packed earth, and the ruts where its trucks drive. What stands there comes from the simulation
  * (life/depot/).
  */
-import type { Depot, LoadingYard } from '@atlas/shared';
+import type { Depot, LoadingYard, Works } from '@atlas/shared';
 import type { Ground } from '../../fields/land';
 import { Plan } from '../../life/depot/plan';
 import { Plan as Docks } from '../../life/docks/plan';
@@ -19,6 +19,20 @@ export const yardOf = ({ bare, store, ...depot }: Depot, ground: Ground) => bare
 /** The same of where trucks are unloaded (`Grounds.docks`), if that is bare. */
 export const docksOf = (yard: LoadingYard, ground: Ground) =>
   yard.bare ? [bareOf([yard.bare], () => new Docks(yard), ground, false)] : [];
+
+/** Bare ground round what stands at a factory or a farm (`Grounds.works`), with ruts where its truck drives. */
+export function plainOf({ gravel, haul }: Works, ring: Depot['bare'], ground: Ground): Painted {
+  const metersOf = (line: Depot['bare']) => line.map((at) => ground.meters(at)),
+    bare = metersOf(ring),
+    box = around(bare, 2);
+  const paint = () => {
+    const sheet = new Sheet(box, GRAIN);
+    sheet.ring(0, bare);
+    if (haul) sheet.line(3, metersOf([...haul.there, ...haul.home]), TRACK);
+    return sheet;
+  };
+  return { box, paint, uniforms: { u_face: FAR, u_open: [gravel ? -2 : -1, 0], u_push: FAR } };
+}
 
 function bareOf(
   all: readonly Depot['bare'][],

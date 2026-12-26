@@ -103,7 +103,7 @@ import { readQuarters, type QuartersFile } from './quarters';
 import { readRoofColors, unpackRoofColors, type PackedRoofColors } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, YARD_CRAFTS, type Grounds } from './grounds'; // prettier-ignore
+import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, WORKS_CRAFTS, WORKS_THINGS, YARD_CRAFTS, YARD_PAINTS, type Grounds } from './grounds'; // prettier-ignore
 import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
@@ -543,7 +543,59 @@ export const LoadingYardGround = z.strictObject({
   lane_m: z.number().min(7).max(14),
   wall_m: z.number().min(4).max(20),
   craft: z.enum(YARD_CRAFTS),
+  /** They come empty and are loaded there, and all of them are of this color. */
+  loads: z.literal(true).optional(),
+  paint: z.enum(YARD_PAINTS).optional(),
   forklifts: z.number().int().min(1).max(4),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+});
+/** What a thing is painted. */
+const Paint = z.string().regex(/^#[0-9a-f]{6}$/, 'expected a color such as #c8242c');
+/** What stands in the open or on the roofs where something is made or raised (grounds.ts `Works`). */
+export const WorksGround = z.strictObject({
+  bare: SimpleRing.optional(),
+  /** That ground is of pale gravel, not of earth. */
+  gravel: z.literal(true).optional(),
+  things: z
+    .array(
+      Faced.extend({
+        kind: z.enum(WORKS_THINGS),
+        size_m: z.tuple([z.number().positive().max(40), z.number().positive().max(40)]),
+        high_m: z.number().positive().max(30),
+        /** How high the roof is that it stands on. */
+        roof_m: z.number().positive().max(30).optional(),
+        /** A row of so many, evenly from there to here; or where a belt goes up to `high_m`, from `roof_m` at its near end. */
+        to: LngLat.optional(),
+        many: z.int().min(2).max(24).optional(),
+        paint: Paint.optional(),
+      }).refine(
+        ({ kind, to, many }) =>
+          kind === 'belt' ? to && !many : kind === 'lamp' ? !to && !many : !to === !many,
+        {
+          message:
+            'a row needs both where it ends and how many it has, a belt only where it ends, a lamp neither',
+          path: ['many'],
+        },
+      ),
+    )
+    .min(1),
+  round: z.array(LngLat).min(2).optional(),
+  parked: z
+    .array(Faced.extend({ craft: z.enum(WORKS_CRAFTS), paint: z.enum(YARD_PAINTS).optional() }))
+    .default([]),
+  /** An excavator that loads a dump truck, which tips it elsewhere: `home` begins where it does and ends where it is loaded, as `there` begins. */
+  haul: z
+    .strictObject({
+      digger: Faced,
+      heap: LngLat,
+      there: z.array(LngLat).min(3),
+      home: z.array(LngLat).min(3),
+    }) // prettier-ignore
+    .refine(({ there, home }) => String(there[0]) === String(home.at(-1)), {
+      message: 'the way there begins where the way home ends',
+      path: ['there'],
+    })
+    .optional(),
   hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
 });
 /** A field that tractors work, along lines of this bearing. */
@@ -1553,6 +1605,7 @@ export function contentSchemas(languages?: readonly string[]) {
       landfill: LandfillGround.optional(),
       depot: DepotGround.optional(),
       docks: LoadingYardGround.optional(),
+      works: WorksGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
       springs: SpringsGround.optional(),
       open: OpenGround.optional(),
@@ -1578,6 +1631,7 @@ export function contentSchemas(languages?: readonly string[]) {
           v.landfill,
           v.depot,
           v.docks,
+          v.works,
           v.tilled,
           v.springs,
           v.open,
@@ -1594,7 +1648,7 @@ export function contentSchemas(languages?: readonly string[]) {
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, lights in a road, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
+          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, what stands at a factory or a farm, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, lights in a road, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
         path: ['golf'],
       },
     );

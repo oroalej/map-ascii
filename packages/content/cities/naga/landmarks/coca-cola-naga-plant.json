@@ -1,0 +1,48 @@
+{
+  "id": "landmark/coca-cola-naga-plant",
+  "osm_id": "osm:way/23668947",
+  "name": {
+    "en": "Coca-Cola Naga Plant"
+  },
+  "type": "other",
+  "certainty": "unknown",
+  "sources": [
+    {
+      "title": "OpenStreetMap: Coca-Cola Beverages Philippines",
+      "url": "https://www.openstreetmap.org/way/23669120",
+      "note": "ODbL. The industrial ground of that name, whose largest building this is. Edit dates are not construction dates; how old the building is isn't known."
+    },
+    {
+      "title": "Coca-Cola Philippines: local history",
+      "url": "https://www.coca-cola.com/ph/en/offerings/made-by-philippines/local-history",
+      "note": "The company's own account: its plant in Naga was inaugurated in 1948 and is its oldest in the Philippines still in operation. Read as a search summary on December 26, 2026."
+    },
+    {
+      "title": "Coca-Cola Europacific Aboitiz Philippines: about us",
+      "url": "https://www.cocacolaep.com/ph/about-us/",
+      "note": "The bottler's own account: its oldest plant was built in Cebu in 1941, and its oldest one still standing is the one in Naga, of 1948. Read as a search summary on December 26, 2026."
+    }
+  ],
+  "facts": [
+    {
+      "text": {
+        "en": "Coca-Cola opened its plant in Naga in 1948. How much of what stands here is that old isn't known."
+      },
+      "source": 1,
+      "year": 1948,
+      "certainty": "exact"
+    },
+    {
+      "text": {
+        "en": "By the company's own account it is its oldest plant in the Philippines still in operation."
+      },
+      "source": 1
+    },
+    {
+      "text": {
+        "en": "The bottler's first plant was built in Cebu in 1941. It calls the one in Naga the oldest that still stands."
+      },
+      "source": 2
+    }
+  ]
+}

@@ -13,6 +13,7 @@ import type { ProgramInfo } from '../program-info';
 import { roadPlace } from '../roads';
 import {
   FITTED,
+  HALVED,
   KINDS,
   NOTHING,
   Upright,
@@ -181,6 +182,12 @@ export class Uprights<Name extends string = string> {
     const times = fits ? FITTED : repeats;
     const drawn = this.named(front) + 256 * this.named(back);
     this.add([x, y, high], along, apart([x, y, high], beside), [Upright.sheet + KINDS * times, drawn, lit, ink]); // prettier-ignore
+  }
+
+  /** A flat piece with three corners, such as one side of a cone, from its foot to its top. Its picture is stretched over it. */
+  facet([x, y, high]: Spot, next: Spot, top: Spot, front: Name, ink = PALE) {
+    const drawn = this.named(front) * 257;
+    this.add([x, y, high], apart([x, y, high], next), apart([x, y, high], top), [Upright.sheet + KINDS * HALVED, drawn, 0, ink]); // prettier-ignore
   }
 
   /**

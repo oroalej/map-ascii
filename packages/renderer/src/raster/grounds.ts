@@ -93,6 +93,7 @@ function groundsIn(
     courses,
     ponds,
     docks = [],
+    works = [],
     open,
     roads = [],
     stations = [],
@@ -186,13 +187,31 @@ function groundsIn(
         loadGeometry: () => pieces,
       }); // prettier-ignore
   }
-  // Since when a store has its yard nobody says.
+  // Since when a store has its yard, or a factory its fans, nobody says.
   if (era === undefined)
     for (const { id, bare, paved } of docks) {
       if (paved)
         area(paved, { id: `grounds:${id}`, class: 'paving', kind: GroundKind.docks, closed: true });
-      cleared.push({ of: 'tree', in: [(paved ?? bare ?? []).map(put)] });
+      const ring = (paved ?? bare ?? []).map(put);
+      cleared.push({ of: 'tree', in: [ring] });
+      // The trucks stand where the map may still have a shed.
+      if (paved) cleared.push({ of: 'building', in: [ring] });
     }
+  if (era === undefined)
+    for (const { id, bare, things } of works) {
+      if (bare) cleared.push({ of: 'tree', in: [bare.map(put)] });
+      if (tile.z < CLOSE.from) continue;
+      for (const [i, { kind, at: [lng, lat, way] }] of things.entries()) {
+        if (kind !== 'lamp') continue;
+        const at = put([lng, lat]);
+        if (Math.min(at.x, at.y) < 0 || Math.max(at.x, at.y) >= EXTENT) continue;
+        features.push({
+          type: 1,
+          properties: { id: `grounds:${id}/lamp-${i + 1}`, class: 'furniture', kind: 'highway=street_lamp', variant: 'lamp', lamp_bearing: 90 + (way * 180) / Math.PI },
+          loadGeometry: () => [[at]],
+        });
+      }
+    } // prettier-ignore
   for (const { id, name, yard, gravel, gates, units } of stations) {
     const rings = gravel.filter((ring) => area(ring, { id: `grounds:${id}`, class: 'paving', kind: GroundKind.power, name, closed: true })).map((ring) => ring.map(put)); // prettier-ignore
     // From the air its machines were taken for houses, and its frames for trees.
@@ -239,7 +258,15 @@ function groundsIn(
       for (const { row, place, at, high, crown } of treesOf(forest, year))
         tree(`${forest.id}/tree-${row}-${place}`, at, { height: high, crown }); // prettier-ignore
   }
-  return { features, outlines, cleared, streets, young };
+  return { features, outlines, cleared: cleared.filter(reaches), streets, young };
+}
+
+/** Whether anything of a tile may be cleared there. */
+function reaches(one: Cleared) {
+  const places = 'in' in one ? one.in.flat() : one.along,
+    past = CLOSE.past + ('in' in one ? 0 : one.by);
+  const [xs, ys] = [places.map(({ x }) => x), places.map(({ y }) => y)];
+  return Math.max(...xs) > -past && Math.min(...xs) < EXTENT + past && Math.max(...ys) > -past && Math.min(...ys) < EXTENT + past; // prettier-ignore
 }
 
 const pair = ({ x, y }: TilePoint, times: number): [number, number] => [x * times, y * times];

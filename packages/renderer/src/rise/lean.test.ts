@@ -33,6 +33,9 @@ it('stands away from the middle of the screen, wherever that is', () => {
   expect(seenFrom(leanAt(tilt, [0, 0]), one, 25)).toMatchObject({ x: 0, y: 0 });
   // Up on a roof it counts from there: on the ground of that place nothing moves.
   expect(seenFrom(leanAt(tilt, [30, 0], 8), one, 0)).toEqual(one);
+  // What is beside that place, up on the same roof, is seen from the middle like that place itself.
+  const roof = leanAt(tilt, [30, 0], 8);
+  expect(30 * roof.out + seenFrom(roof, { ...one, x: 12 }, 0).x).toBeCloseTo(42 * roof.out);
 });
 
 it('goes on over the height at which buildings lean no farther', () => {

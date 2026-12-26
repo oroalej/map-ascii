@@ -1,4 +1,4 @@
-/** A truck in a loading yard: in from the street and backward into its bay, there until it is empty, and off again. */
+/** A truck in a loading yard: in from the street and backward into its bay, there until it is empty, or loaded, and off again. */
 import type { Pose } from '../../fields/way';
 import { DRIVE, OffRoad } from '../off-road';
 import type { Mover } from '../simulate';
@@ -6,7 +6,7 @@ import { VEHICLES } from '../vehicles';
 import type { Bay, Plan } from './plan';
 
 export const LORRY = {
-  /** How long its engine runs before it sets off, and how long it stands there once it is empty, s. */
+  /** How long its engine runs before it sets off, and how long it stands there once that is done, s. */
   starts: 2.6,
   rests: 6,
 } as const;
@@ -16,12 +16,14 @@ export type LorryPart = 'in' | 'backs' | 'stands' | 'starts' | 'waits' | 'out' |
 export class Lorry extends OffRoad {
   part: LorryPart;
   since = 0;
+  /** Whether anything is on it. */
+  laden: boolean;
   constructor(
     readonly id: string,
     readonly paint: number,
     private readonly plan: Plan,
     readonly bay: Bay,
-    /** How many pallets are still on it. */
+    /** How many pallets are still to be taken off it, or put onto it. */
     public left: number,
     /** Itself, once it drives. */
     public mover?: Mover,
@@ -29,6 +31,7 @@ export class Lorry extends OffRoad {
   ) {
     super(from?.pose ?? bay.pose, VEHICLES[plan.yard.craft].length / 2);
     this.part = from ? 'in' : 'stands';
+    this.laden = !plan.yard.loads || !from;
     if (!from) return;
     this.v = from.v;
     this.sets({ way: plan.into(bay, from.pose).ahead, most: DRIVE.ahead });
@@ -45,6 +48,11 @@ export class Lorry extends OffRoad {
   starts(mover: Mover) {
     this.mover = mover;
     this.turn('starts');
+  }
+  /** One more pallet is off it, or on it. */
+  given() {
+    this.left--;
+    this.laden = !!this.plan.yard.loads || this.left > 0;
   }
   /** Off to the street. */
   leave() {

@@ -820,9 +820,10 @@ export const Hung = { pennants: 0, feast: 1, warm: 2, christmas: 3 } as const;
 /**
  * What a stamp does with its looks (drawings/furniture.ts `LOOKS`): a flag takes the wind's, a
  * tree's lights run through them by night, and a star that hangs in the wind glows from one to the
- * next. A digit is the look its seed says, so many characters aside as it has `looks`.
+ * next. A digit is the look its seed says, so many characters aside as it has `looks`. A fan goes
+ * from one to the next day and night.
  */
-export const Moves = { none: 0, flies: 1, runs: 2, glows: 3, counts: 4 } as const;
+export const Moves = { none: 0, flies: 1, runs: 2, glows: 3, counts: 4, spins: 5 } as const;
 
 /** Up to how much ground a character covers, m, there is more to see of what stands than its light. */
 export const NEAR = FITS.standing;

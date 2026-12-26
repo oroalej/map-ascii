@@ -1,0 +1,50 @@
+{
+  "id": "roofs/coca-cola-plant",
+  "title": "Coca-Cola plant",
+  "buildings": [
+    {
+      "id": "osm:way/23668947",
+      "color": "white",
+      "halls": [
+        {
+          "ring": [
+            [123.206949, 13.621819],
+            [123.206903, 13.622362],
+            [123.207031, 13.622371],
+            [123.207084, 13.621828],
+            [123.206949, 13.621819]
+          ]
+        },
+        {
+          "ring": [
+            [123.207042, 13.622353],
+            [123.207097, 13.621824],
+            [123.207152, 13.621394],
+            [123.207452, 13.621421],
+            [123.207412, 13.62237],
+            [123.207042, 13.622353]
+          ],
+          "spans": 3
+        }
+      ]
+    }
+  ],
+  "status": "draft",
+  "sources": [
+    {
+      "title": "Google Open Buildings 2.5D Temporal",
+      "url": "https://sites.research.google/gr/open-buildings/temporal/",
+      "note": "The outlines, and the lines where one roof ends and the next begins, traced by eye in its picture of 2023 and moved 2 m west and 7 m south onto the map. CC BY 4.0."
+    },
+    {
+      "title": "Copernicus Sentinel-2, August to December 2026",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "The colors, 10 m to a pixel."
+    },
+    {
+      "title": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/",
+      "note": "OSM has the plant and its largest building, by name."
+    }
+  ]
+}

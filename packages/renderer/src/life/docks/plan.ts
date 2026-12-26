@@ -51,6 +51,10 @@ export class Plan extends Row {
       return { at, pose, door, out: bend({ at: plus(door, way, -FORKS.under), way }, goal, FORKS.round) }; // prettier-ignore
     });
   }
+  /** Halfway from the wall to the trucks of a bay. */
+  between({ door, pose: { at } }: Bay): Spot {
+    return [(door[0] + at[0]) / 2, (door[1] + at[1]) / 2];
+  }
   /** Whether a forklift is out from under the roof. */
   isOut({ door, pose: { way } }: Bay, [x, y]: Spot) {
     return (x - door[0]) * way[0] + (y - door[1]) * way[1] > 0;

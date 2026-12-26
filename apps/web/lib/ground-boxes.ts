@@ -9,15 +9,21 @@ type LaidGarden = {
 };
 const gardenIn = ({ maze, paths, playground }: LaidGarden) =>
   reachOf({ at: maze.at, cells: maze.cells, pitch: maze.cell_m }, paths, playground?.at);
+type Place = [lng: number, lat: number];
+type LaidWorks = { things: { at: Place; to?: Place }[]; round?: Place[]; parked?: { at: Place }[]; bare?: Place[]; haul?: { there: Place[]; home: Place[] } }; // prettier-ignore
+const worksIn = ({ things, round = [], parked = [], bare = [], haul }: LaidWorks): Place[] =>
+  [...things.flatMap(({ at, to }) => (to ? [at, to] : [at])), ...round, ...parked.map(({ at }) => at), ...bare, ...(haul ? [...haul.there, ...haul.home] : [])]; // prettier-ignore
 /** The outlines in a pack's `grounds/`, wherever in it they are. */
 function ringsIn(value: unknown): (readonly [number, number])[][] {
   if (!value || typeof value !== 'object') return [];
   return Object.entries(value).flatMap(([key, part]) =>
     key === 'garden'
       ? [gardenIn(part as LaidGarden)]
-      : GROUND.has(key)
-        ? [part as [number, number][]]
-        : ringsIn(part),
+      : key === 'works'
+        ? [worksIn(part as LaidWorks)]
+        : GROUND.has(key)
+          ? [part as [number, number][]]
+          : ringsIn(part),
   );
 }
 

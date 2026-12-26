@@ -81,7 +81,9 @@ it('ships the yards of the road machines and of the trucks that mend power lines
 
 it('ships the loading yards, each with its row of bays right by its gate', () => {
   const { docks = [] } = groundsFrom(file)!;
-  expect(docks.map(({ craft }) => craft).sort()).toEqual(['container', 'truck']);
+  expect(docks.map(({ craft }) => craft).sort()).toEqual(['container', 'truck', 'truck']);
+  // Only a factory's own trucks are of one color, and are loaded.
+  expect(docks.filter(({ loads }) => loads).map(({ paint }) => paint)).toEqual(['red']);
   const { lat, lng } = { lat: 111_000, lng: 108_000 };
   for (const { in: gate, row, bare, paved } of docks) {
     const off = [row.from, row.to].map((end) => Math.hypot((gate[0] - end[0]) * lng, (gate[1] - end[1]) * lat)); // prettier-ignore
@@ -90,6 +92,40 @@ it('ships the loading yards, each with its row of bays right by its gate', () =>
   }
 });
 
+it('ships what stands at the factory, the long roofs and the pale yard, none of it far from the rest', () => {
+  const { works = [] } = groundsFrom(file)!;
+  expect(works).toHaveLength(4);
+  for (const { things, round, bare = [], parked, haul } of works) {
+    const [lng, lat] = things[0]!.at;
+    const all = [...things.flatMap(({ at, to }) => [at, ...(to ? [to] : [])]), ...round!, ...bare, ...parked.map(({ at }) => at), ...(haul?.there ?? []), ...(haul?.home ?? [])]; // prettier-ignore
+    for (const [x, y] of all)
+      expect(Math.hypot((x - lng) * 108_000, (y - lat) * 111_000)).toBeLessThan(260);
+    expect(things.some(({ kind }) => kind === 'lamp')).toBe(true);
+  }
+  // Where the dump truck drives there is gravel, and no heap or silo in its way.
+  const { bare, things, haul } = works.find((one) => one.haul)!;
+  const meters = ([lng, lat]: readonly number[]): [number, number] => [lng! * 108_000, lat! * 111_000]; // prettier-ignore
+  for (const line of [haul!.there, haul!.home])
+    for (let i = 1; i < line.length; i++)
+      for (const t of [0, 0.5]) {
+        const [a, b] = [meters(line[i - 1]!), meters(line[i]!)],
+          [x, y] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        expect(inRing([x / 108_000, y / 111_000], bare!)).toBe(true);
+        for (const { kind, at, long } of things)
+          if (kind === 'heap' || kind === 'silo' || kind === 'bin') {
+            const [u, v] = meters(at);
+            expect(Math.hypot(x - u, y - v)).toBeGreaterThan(long / 2 + 1.2);
+          }
+      }
+});
+function inRing([x, y]: readonly [number, number], ring: readonly (readonly number[])[]) {
+  let inside = false;
+  for (const [i, [a, b]] of ring.entries()) {
+    const [c, d] = ring.at(i - 1)!;
+    if (b! > y !== d! > y && x < a! + ((y - b!) / (d! - b!)) * (c! - a!)) inside = !inside;
+  }
+  return inside;
+}
 it('ships the road’s lights for as long as its pack says, inside the line that has the map fetch them', () => {
   const [studs] = groundsFrom(file)!.studs!;
   const apart = ([ax, ay]: readonly number[], [bx, by]: readonly number[]) => Math.hypot((ax! - bx!) * 108_190, (ay! - by!) * 111_195); // prettier-ignore

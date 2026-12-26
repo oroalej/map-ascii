@@ -20,6 +20,8 @@ it('covers every outline of a pack, however deep, and nothing where there is non
     [123.4, 13.6, 123.41, 13.62],
     [123.5, 13.6, 123.51, 13.62],
   ]);
+  const works = { things: [{ at: [123.6, 13.6] }, { at: [123.6, 13.6], to: [123.61, 13.6] }], parked: [{ at: [123.6, 13.61] }] }; // prettier-ignore
+  expect(groundBoxes([{ works }])).toEqual([[123.6, 13.6, 123.61, 13.61]]);
   expect(groundBoxes([])).toBeUndefined();
 });
 
