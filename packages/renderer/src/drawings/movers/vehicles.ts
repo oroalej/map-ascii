@@ -79,13 +79,18 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   linetruck: Paint.orange,
   towtruck: Paint.orange,
   tractor: Paint.white,
+  harvester: Paint.white,
   bulldozer: Paint.graphite,
   excavator: Paint.graphite,
+  mixertruck: Paint.orange,
   dumptruck: Paint.graphite,
   grader: Paint.graphite,
   // Its hooves, nose and tail.
   carabao: Paint.graphite,
 };
+
+/** How many thirds of a turn a second the drum of a mixer truck makes. */
+const DRUM = 1.2;
 
 /**
  * What trucks carry, by their looks (life/vehicle-plans.ts): wood, a tarp, nothing, sacks, fruit. One
@@ -97,6 +102,8 @@ const LOADS = [0xb98a58, 0, 0xb98a58, 0xd9c9a3, 0xb9c84a, 0xc9b163];
 const HAULS = [undefined, 'gravel', 'soil', 'branches'] as const;
 const HAULED = { gravel: 0xb4b2ac, soil: 0xa8744a, branches: 0x6fae4a } as const;
 
+/** What is in the tank of a harvester. */
+const GRAIN = 0xe8bc50;
 const TARPS = [Paint.blue, Paint.green, Paint.orange];
 
 /** The boat in the flooded streets, and whoever is in it (drawings/rescue-boat.ts). */
@@ -258,15 +265,17 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
         ? +!!agent.parked
         : name === 'tractor'
           ? (agent.pulls ?? 0)
-          : name === 'dumptruck'
-            ? agent.tips
-              ? HAULS.length
-              : HAULS.indexOf(agent.hauls)
-            : agent.loading
-              ? 3
-              : id === undefined
-                ? 0
-                : lookOf(id) % (fine?.length ?? 1);
+          : name === 'mixertruck'
+            ? Math.floor(agent.parked ? 0 : time * DRUM) % 3
+            : name === 'dumptruck'
+              ? agent.tips
+                ? HAULS.length
+                : HAULS.indexOf(agent.hauls)
+              : agent.loading
+                ? 3
+                : id === undefined
+                  ? 0
+                  : lookOf(id) % (fine?.length ?? 1);
   const wake = (agent.wake ?? 0) > 0.25;
   const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
   // It is up on the bed of a tow truck, or a wheel of it is up from a pothole.
@@ -282,7 +291,9 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
         ? FIRE_CREW.reels
         : agent.hauls
           ? HAULED[agent.hauls]
-          : LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
+          : name === 'harvester'
+            ? GRAIN
+            : LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
   pen.base += up || 0;
   pen.form = pen.stand?.craftForm(pen, name, look, lit);
   add(

@@ -265,6 +265,10 @@ it("stands today's buildings and streets in for the old ones on ground the town 
       { x: 0, y: 200 },
       { x: 4000, y: 200 },
     ]),
+    feature(2, { id: 'new street', class: 'road_minor', start_year: 2024 }, [
+      { x: 0, y: 300 },
+      { x: 1900, y: 300 },
+    ]),
     feature(1 as 2, { id: 'barrio', class: 'place_label', subdivision_label: true }, square(0, 0)),
   ];
   const town = { extent: EXTENT, length: features.length, feature: (i: number) => features[i]! };

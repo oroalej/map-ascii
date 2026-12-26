@@ -49,6 +49,7 @@ import {
   roofFrame,
   type Quarter,
   type Quarters,
+  type RoofColor,
   type RoofColors,
   type TreePlace,
 } from '@atlas/shared';
@@ -1887,8 +1888,9 @@ export function buildTileGeometry(
           for (const points of road?.rounded ?? rings)
             crossings.push({ points, half: kind === DeckKind.rail ? DECK.rail : half, kind, tag });
         }
-        const dirt = unpaved?.has(featureId) === true || feature.properties.made === 'earth',
-          slabs = concrete?.has(featureId) === true || feature.properties.made === 'concrete';
+        const { made } = feature.properties;
+        const dirt = made ? made === 'earth' : unpaved?.has(featureId) === true,
+          slabs = made ? made === 'concrete' : concrete?.has(featureId) === true;
         if (
           carriageway &&
           finest &&
@@ -2031,6 +2033,7 @@ export function buildTileGeometry(
           if (vendorRestricted) life.restrictVendors(hashString(featureId));
           if (dirt) life.dirtRoad(hashString(featureId));
           if (slabs) life.concreteStreet(hashString(featureId));
+          if (feature.properties.parking === false) life.openStreet(hashString(featureId));
           const oneway =
             feature.properties.oneway === -1 ? -1 : feature.properties.oneway === 1 ? 1 : 0;
           for (const line of road?.lines ?? rings)
@@ -2154,7 +2157,8 @@ export function buildTileGeometry(
           const placed = looked || colored;
           const cut = placed && cutBySome(outline, tile, maxZoom ?? tile.z);
           const at = placed && !cut ? ringCentroid(outline) : undefined;
-          const place = placed && roofColors ? { colors: roofColors, id: own24, at: at && tileToLngLat(tile, at) } : undefined; // prettier-ignore
+          const told = feature.properties.roof as RoofColor | undefined;
+          const place = placed && (roofColors || told) ? { colors: roofColors, id: own24, at: at && tileToLngLat(tile, at), told } : undefined; // prettier-ignore
           const own = looked
             ? roofLook({
                 seed: ownSeed,

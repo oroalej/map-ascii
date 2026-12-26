@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LifePreparation, PREPARATION } from './preparation';
 import { complete } from './cooperate';
-import { LifeWorld, TileLife, hashString } from './simulate';
+import { LifeWorld, TileLife, hashString, type LifeTile } from './simulate';
 import { scenarioTiles, scenarioState, worldTiles } from './testing/scenarios';
 import { continuityTile, continuityMover, left, parent, right } from './testing/continuity';
 import { tileToLngLat } from '../raster/geometry';
@@ -9,6 +9,7 @@ import type { LifeViewContext } from './births';
 import { activityLevels } from './config';
 import { FrameProfiler } from '../profile';
 import { LifeBuilder, LifeLine } from './geometry';
+import { closeLanes } from './world/tiles';
 import { prepareForageTerrain, prepareForageTerrainSteps } from './forage';
 
 const context = (tile = left): LifeViewContext => {
@@ -309,4 +310,55 @@ it('yields while building dense occupancy without publishing a partial guard', (
   }
   expect(yields).toBeGreaterThanOrEqual(600 / 32 - 1);
   expect(typeof result.value).toBe('function');
+});
+
+/** Remembers for which lanes each tile was prepared. */
+class Noted extends LifeWorld {
+  readonly made = new Map<TileLife, number>();
+  override *prepareTile(entry: LifeTile): Generator<void, TileLife, void> {
+    const lanes = this.laneEpoch;
+    const life = yield* super.prepareTile(entry);
+    this.made.set(life, lanes);
+    return life;
+  }
+}
+
+it('begins again where other lanes are closed while tiles are prepared, also halfway into the world', () => {
+  const id = 'osm:way/1';
+  const at = (tile: typeof left, x: number) => tileToLngLat(tile, { x, y: 2000 });
+  const line = [at(left, 0), at(right, 4096)] as [number, number][];
+  const close = { id, line, from: 0, to: 1e6, wide: 3 };
+  // Interrupted after ever more steps, so that it happens in each part of the preparation.
+  let halfway = 0;
+  for (const steps of [1, 3, 10, 30, 100, 300]) {
+    const world = new Noted();
+    let clock = 0;
+    const jobs = new LifePreparation(world, undefined, () => clock++);
+    const tiles = [left, right].map((tile) => continuityTile(tile, LifeLine.roadMajor, hashString(id))); // prettier-ignore
+    const wide = tiles[0]!.life.widths[0]!;
+    // The left one is there already, and gets a neighbor.
+    jobs.sync([tiles[0]!], undefined, context());
+    finish(jobs);
+    jobs.sync(tiles, undefined, context());
+    for (let i = 0; i < steps; i++) {
+      jobs.slice();
+      if (i % 7 === 6) jobs.commit();
+    }
+    halfway += +(!!jobs.stats().running || !!jobs.stats().ready);
+    closeLanes(world, [close]);
+    finish(jobs);
+    // Whoever was made for wider streets isn't let in.
+    for (const life of world.tiles.values()) expect(world.made.get(life) ?? world.laneEpoch).toBe(world.laneEpoch); // prettier-ignore
+    expect([...world.tiles.keys()].sort()).toEqual(tiles.map(({ key }) => key).sort());
+    for (const { geo } of world.tiles.values()) expect(geo.widths[0]).toBe(3);
+    // The right one is out of view as they open again, and is as wide as ever once it is back.
+    jobs.sync([tiles[0]!], undefined, context());
+    finish(jobs);
+    world.retired.clear();
+    closeLanes(world, []);
+    jobs.sync(tiles, undefined, context());
+    finish(jobs);
+    for (const { geo } of world.tiles.values()) expect(geo.widths[0]).toBe(wide);
+  }
+  expect(halfway).toBeGreaterThan(1);
 });

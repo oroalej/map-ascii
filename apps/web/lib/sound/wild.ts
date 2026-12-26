@@ -219,6 +219,10 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   // At the hot springs somebody goes down the steps into a pool, not in a leap; and children laugh in it.
   dip: { name: 'splash', rate: [0.8, 1.05], calm: 0.4, from: [18, 19.6] },
   frolic: { name: 'kids', rate: [0.96, 1.08], calm: 0.6, from: [18, 19.6] },
+  // At a garden's playground, a hinge that is dry, and those who play; and a small cheer in the maze.
+  swing: { name: 'creak', rate: [1.55, 1.8], gain: 0.4, calm: 0.7, from: [18.4, 19.8] },
+  giggle: { name: 'kids', rate: [0.96, 1.12], gain: 0.8, from: [17.8, 19.2] },
+  found: { name: 'cheer', rate: [1.12, 1.26], gain: 0.4, from: [18, 19.4] },
   // An evening outside: glasses that meet, and a table that laughs.
   toast: { name: 'pots', rate: [1.4, 1.65], gain: 0.45, from: [18.2, 19.6] },
   merry: { name: 'laugh', rate: [0.94, 1.08], gain: 0.7, from: [18.2, 19.6] },

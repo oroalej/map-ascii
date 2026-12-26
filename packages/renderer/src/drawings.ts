@@ -111,6 +111,7 @@ const GROUND: readonly Drawing[] = [
   (gl, programs, targets, frame) => frame.venues?.(gl, programs, targets, frame),
   drawBlocks,
   drawFarStreets,
+  (gl, programs, targets, frame) => frame.byways?.(gl, programs, targets, frame),
   (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,
   under(drawLeafShadows),

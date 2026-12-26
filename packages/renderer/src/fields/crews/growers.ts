@@ -79,7 +79,7 @@ export function growerAt(farm: Farm, time: number) {
 }
 
 /** Out of the can, in a small arc that goes to and fro: `way` on the map, a meter long. */
-const shower =
+export const shower =
   (id: number, clock: number, [u, v]: Spot) =>
   ({ mark, wide, tall }: Pen) => {
     const swing = 0.5 * Math.sin(clock * 1.7 + id);

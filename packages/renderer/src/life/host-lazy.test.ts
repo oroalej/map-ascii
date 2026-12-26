@@ -40,6 +40,7 @@ function fixture() {
       calls.push('fields');
     }),
     setGrounds: vi.fn(),
+    setStreets: vi.fn(),
     setProcessions: vi.fn(() => {
       calls.push('routes');
     }),

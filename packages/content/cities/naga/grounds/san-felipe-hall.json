@@ -1,0 +1,91 @@
+{
+  "id": "grounds/san-felipe-hall",
+  "title": "A large new building in San Felipe",
+  "estate": {
+    "from": 2026,
+    "sites": [
+      [
+        [123.215694, 13.648147],
+        [123.21575, 13.64849],
+        [123.216101, 13.648562],
+        [123.216193, 13.648164],
+        [123.216267, 13.647875],
+        [123.2161, 13.647667],
+        [123.215934, 13.647703],
+        [123.215694, 13.648147]
+      ]
+    ],
+    "streets": [
+      {
+        "line": [
+          [123.216396, 13.64764],
+          [123.216267, 13.647821],
+          [123.216184, 13.648074],
+          [123.216101, 13.648237]
+        ],
+        "width_m": 6,
+        "made": "concrete"
+      }
+    ],
+    "halls": [
+      {
+        "ring": [
+          [123.215948, 13.648083],
+          [123.216087, 13.64811],
+          [123.216165, 13.647721],
+          [123.216026, 13.647694],
+          [123.215948, 13.648083]
+        ],
+        "height_m": 9,
+        "roof": "white"
+      }
+    ],
+    "yards": [
+      {
+        "ring": [
+          [123.215712, 13.648165],
+          [123.215768, 13.648472],
+          [123.216083, 13.648526],
+          [123.216156, 13.6483],
+          [123.216212, 13.648128],
+          [123.216267, 13.647893],
+          [123.216211, 13.647821],
+          [123.216119, 13.648128],
+          [123.215934, 13.648092],
+          [123.215712, 13.648165]
+        ],
+        "trucks": [
+          {
+            "at": [123.215842, 13.6484],
+            "bearing_deg": 170
+          },
+          {
+            "at": [123.215888, 13.648409],
+            "bearing_deg": 170
+          },
+          {
+            "at": [123.215935, 13.648418],
+            "bearing_deg": 170
+          },
+          {
+            "at": [123.215981, 13.648427],
+            "bearing_deg": 170
+          },
+          {
+            "at": [123.216036, 13.648174],
+            "bearing_deg": 282
+          }
+        ]
+      }
+    ]
+  },
+  "status": "draft",
+  "credit": "Newest neighborhoods: traced on Copernicus Sentinel-2 pictures of 2024 to 2026 (contains modified Copernicus Sentinel data 2026).",
+  "sources": [
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Pictures of 2024-03-09, 2026-04-18, 2026-08-03 and seven dates from October to December 2026. A white roof of some 45 by 16 m on a pale yard, 80 m from end to end, that came between April and August 2026. What the building is for is not known, so it has no name here; its height, the drive and the trucks are made up."
+    }
+  ]
+}

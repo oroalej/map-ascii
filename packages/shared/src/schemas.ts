@@ -6,6 +6,7 @@ import type {
 import * as z from 'zod';
 import { PEDDLER_PROPS, PEDDLER_SERVINGS, peddlerHourParts, SHOUT_SYLLABLE } from './peddlers';
 import { isEmergencyData, type EmergencyData } from './emergency-network';
+import { ROOF_COLORS } from './roof-colors';
 import { isRunoffData, type RunoffData } from './runoff';
 import type { EmergencyConfig } from './rhythm';
 import { OsmId, OsmAreaId, OsmWayId, MercatorPosition } from './schema-primitives';
@@ -643,7 +644,7 @@ export const OpenGround = z.strictObject({
             }),
             `a look must last ${LOOK_LASTS} days and give way to another, and tassels come after corn`,
           ), // prettier-ignore
-        cattle: z.int().min(2).max(20).optional(),
+        cattle: z.int().min(2).max(60).optional(),
         egrets: z.int().min(1).max(8).optional(),
         /** Coconut palms that stand in it. */
         palms: z.array(LngLat).max(60).optional(),
@@ -668,21 +669,112 @@ export const OpenGround = z.strictObject({
 /** One of the ends of a line of places. */
 const LineEnd = z.enum(['start', 'end']);
 /** A road that isn't open yet, in the pieces that satellites saw one after the other (grounds.ts). */
-export const ClosedRoadGround = z.strictObject({
-  name: z.string().min(1).optional(),
-  osm_ids: z.array(OsmWayId).min(1).optional(),
-  width_m: z.number().min(2).max(40),
-  pieces: z
+export const ClosedRoadGround = z
+  .strictObject({
+    name: z.string().min(1).optional(),
+    osm_ids: z.array(OsmWayId).min(1).optional(),
+    /** The streets that the map has there, which this one takes the place of. */
+    replaces: z.array(OsmWayId).min(1).optional(),
+    width_m: z.number().min(2).max(40),
+    /** Concrete that they pour from its last point back, over a last piece of earth. */
+    paving: z
+      .strictObject({ since: z.iso.date(), m_per_day: z.number().min(0.1).max(50) })
+      .optional(),
+    pieces: z
+      .array(
+        z.strictObject({
+          line: z.array(LngLat).min(2),
+          made: z.enum(['concrete', 'earth']),
+          from: Year.optional(),
+          /** Where a barrier stands across it. */
+          shut: z.array(LineEnd).min(1).optional(),
+        }),
+      )
+      .min(1),
+  })
+  .refine(({ paving, pieces }) => !paving || pieces.at(-1)!.made === 'earth', {
+    message: 'only a road whose last piece is earth is still to be paved',
+    path: ['paving'],
+  });
+/** A street of the map that is rebuilt while traffic goes on (grounds.ts). */
+export const RebuiltStreetGround = z
+  .strictObject({
+    name: z.string().min(1),
+    osm_id: OsmWayId,
+    width_m: z.number().min(5).max(40),
+    /** About where its two ends are, first the one that they begin at. */
+    line: z.tuple([LngLat, LngLat]),
+    since: z.iso.date(),
+    until: z.iso.date(),
+  })
+  .refine(({ since, until }) => since < until, {
+    message: 'ends before it begins',
+    path: ['until'],
+  });
+/** Two different places, as the ends of a straight row. */
+const LineOfTwo = z.tuple([LngLat, LngLat]).refine(([a, b]) => a[0] !== b[0] || a[1] !== b[1], 'expected two places'); // prettier-ignore
+/**
+ * What has been built since every list of footprints was made, as pictures from above show it (step 04).
+ * They show rows of roofs, streets and halls; the single houses of a row are made up along it.
+ */
+export const EstateGround = z.strictObject({
+  /** The year of the first picture that has it. */
+  from: Year,
+  /** The ground it took: no field or tree of older maps is left there. */
+  sites: z.array(SimpleRing).min(1),
+  /** An end this near to a street that is mapped joins it. */
+  streets: z
     .array(
       z.strictObject({
         line: z.array(LngLat).min(2),
-        made: z.enum(['concrete', 'earth']),
-        from: Year.optional(),
-        /** Where a barrier stands across it. */
-        shut: z.array(LineEnd).min(1).optional(),
+        width_m: z.number().min(2).max(20),
+        made: z.enum(['concrete', 'earth']).optional(),
       }),
     )
-    .min(1),
+    .default([]),
+  /** Along the middle of a row, or of `backs` rows back to back, `deep_m` across all of them. */
+  rows: z
+    .array(
+      z.strictObject({
+        line: LineOfTwo,
+        deep_m: z.number().min(4).max(40),
+        backs: z.union([z.literal(1), z.literal(2)]),
+        /** How long a roof is along the row. */
+        house_m: z.number().min(3).max(60),
+        roof: z.enum(ROOF_COLORS),
+        height_m: z.number().min(2).max(15).default(4),
+        /** How much of it is built, where the lots fill up one by one. */
+        share: z.number().gt(0).lt(1).optional(),
+      }),
+    )
+    .default([]),
+  /** Buildings with an outline of their own. */
+  halls: z
+    .array(
+      z.strictObject({
+        ring: SimpleRing,
+        height_m: z.number().min(2).max(60),
+        roof: z.enum(ROOF_COLORS),
+      }),
+    ) // prettier-ignore
+    .default([]),
+  /** Bare ground that is driven on, and the trucks that stand there. */
+  yards: z
+    .array(
+      z.strictObject({
+        ring: SimpleRing,
+        trucks: z
+          .array(z.strictObject({ at: LngLat, bearing_deg: z.number().min(0).lt(360) }))
+          .default([]),
+      }),
+    )
+    .default([]),
+});
+/** Streets that were laid for houses that never came: grass grows over them, and cattle graze there. */
+export const OvergrownGround = z.strictObject({
+  ring: SimpleRing,
+  /** Those of its streets that are clear all along, though nobody drives there either. */
+  clear: z.array(OsmWayId).default([]),
 });
 /** A yard of the power grid, as OpenStreetMap has its frames and wires (grounds.ts). */
 export const PowerStationGround = z.strictObject({
@@ -708,6 +800,40 @@ export const PowerLineGround = z.strictObject({
   height_m: z.number().min(6).max(120),
   wires: z.int().min(1).max(12),
   tied: z.array(LineEnd).min(1).optional(),
+});
+/** A garden with a maze of hedges (grounds.ts): its way in is at the end of the middle row that the bearing points to. */
+export const GardenGround = z.strictObject({
+  osm_id: OsmAreaId.optional(),
+  maze: z.strictObject({
+    at: LngLat,
+    bearing_deg: z.number().min(0).lt(360),
+    cells: z.tuple([z.int().min(5).max(31), z.int().min(5).max(31)]),
+    /** From the middle of one hedge to that of the next. */
+    cell_m: z.number().min(2.5).max(8),
+  }),
+  /** The first leads from the gate to the maze. */
+  paths: z.array(z.array(LngLat).min(2)).min(1),
+  path_m: z.number().min(1).max(6),
+  beds: z.array(GroundOval).default([]),
+  playground: z.strictObject({ at: LngLat, bearing_deg: z.number().min(0).lt(180) }).optional(),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+});
+/** A forest that was planted on what used to be a dump, instead of the grown wood that the map has there (grounds.ts). */
+export const YoungForestGround = z.strictObject({
+  name: z.string().min(1),
+  /** The wood on the map that this is instead of. */
+  osm_id: OsmAreaId,
+  ring: SimpleRing,
+  bearing_deg: z.number().min(0).lt(360),
+  rows_m: z.number().min(2).max(20),
+  trees_m: z.number().min(2).max(20),
+  /** The year the dump was closed. */
+  dump_until: Year,
+  /** How much of it was planted by when, row by row from the side to the right of the bearing. */
+  planted: z.array(z.strictObject({ by: Year, share: z.number().gt(0).max(1) })).min(1),
+  /** The year of the newest picture that shows how far its trees have grown. */
+  seen: Year,
+  gate: LngLat,
 });
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */
@@ -1379,7 +1505,8 @@ export function contentSchemas(languages?: readonly string[]) {
 
   /**
    * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
-   * group of ponds, a landfill, a yard of road machines, fields that tractors work, open country, hot springs or ground cleared to build on. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   * group of ponds, a landfill, a yard of road machines, fields that tractors work, open country, hot springs or ground cleared to build on. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2),
+   * and what was built or left to the grass since goes with the houses (steps 04 and 18).
    */
   const LaidGrounds = z
     .strictObject({
@@ -1393,9 +1520,14 @@ export function contentSchemas(languages?: readonly string[]) {
       springs: SpringsGround.optional(),
       open: OpenGround.optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
+      rebuilt: RebuiltStreetGround.optional(),
       station: PowerStationGround.optional(),
       power_lines: z.array(PowerLineGround).min(1).optional(),
+      estate: EstateGround.optional(),
+      overgrown: OvergrownGround.optional(),
       site: BuildingSiteGround.optional(),
+      garden: GardenGround.optional(),
+      forest: YoungForestGround.optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
@@ -1412,12 +1544,17 @@ export function contentSchemas(languages?: readonly string[]) {
           v.open,
           v.site,
           v.roads,
+          v.rebuilt,
           v.station,
           v.power_lines,
+          v.estate,
+          v.overgrown,
+          v.garden,
+          v.forest,
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, hot springs, a building site, a closed road, a power station or a power line',
+          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
         path: ['golf'],
       },
     );

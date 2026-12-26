@@ -14,6 +14,7 @@ import {
   type RuntimeRoutes,
   type Depot,
   type WorkedGrounds,
+  type RebuiltStreet,
   type RuntimeStreetWorks,
   type RuntimeWaving,
   type ShopSchedule,
@@ -99,6 +100,8 @@ import { REPAIRS } from '../road-repair';
 import { BuildingWork } from '../building-ground';
 import { DepotWork } from '../depot';
 import { LandfillWork } from '../landfill';
+import { Rebuilding } from '../rebuilding';
+import type { Closures } from '../rebuilding/closures';
 import { RoadTalk } from '../road-talk';
 import { RouteCalls } from '../route-calls';
 import { Voices } from '../say';
@@ -157,7 +160,7 @@ import type {
 import { step } from './step';
 import { barkingWorld, type Flushing } from './noise';
 import { hurryAhead, signalStreets, standsFree, syncEventTaps, tapPeople, tapPerson } from './taps';
-import { carry, clearSeamRecovery, clearTiles, prepareActivation, sync } from './tiles';
+import { carry, clearSeamRecovery, clearTiles, closeLanes, prepareActivation, sync } from './tiles'; // prettier-ignore
 import { visible } from './visible';
 import { clearWorksCues, crashWorld, depotWorld, dismiss, openGround, trainOwner } from './works';
 
@@ -414,6 +417,16 @@ export class LifeWorld {
     this.buildings = sites?.map((site) => new BuildingWork(site, world));
     this.yard = depots?.[0];
     this.depot?.setYard(this.yard);
+  }
+  /** Streets that are rebuilt, and where their outer lanes are closed for it (life/rebuilding/). */
+  rebuilding?: Rebuilding | undefined;
+  closures?: Closures | undefined;
+  setStreets(streets: readonly RebuiltStreet[], day?: number) {
+    this.rebuilding = streets.length
+      ? new Rebuilding(streets, (closed) => closeLanes(this, closed))
+      : undefined;
+    if (this.closures) closeLanes(this, []);
+    this.rebuilding?.step(day, this.clock);
   }
   /** A button in the page: one comes about as soon as there is a street for it in view. */
   crashSoon() {
@@ -706,6 +719,8 @@ export class LifeWorld {
   readonly appliedCrowds = new WeakMap<TileLife, string>();
   readonly inspection?: LifeInspection;
   preparationEpoch = 0;
+  /** Goes up as other lanes are closed: what was prepared until then is for streets of other widths. */
+  laneEpoch = 0;
   hasBootstrapped() {
     return this.bootstrapped;
   }
@@ -713,6 +728,7 @@ export class LifeWorld {
     this.viewContext = view;
   }
   *prepareTile(entry: LifeTile): Generator<void, TileLife, void> {
+    this.closures?.fit(entry.tile, entry.life);
     const life = yield* new TileLife(
       entry.tile,
       entry.life,

@@ -22,6 +22,8 @@ import type { TileLife } from './tile-life';
 
 /** Hash tag of a parked car's share (exhaust.ts `sample`); position-only, so no stream moves. */
 const PARKING_SHARE_TAG = 0x70a2c;
+/** And of a yard's truck's color. */
+const TRUCK_PAINT_TAG = 0x70a2d;
 
 /**
  * Parked vehicles (config.ts `PARKED`): on parking lots' stalls, and along both curbs of
@@ -157,7 +159,9 @@ export function* spawnParked(life: TileLife, rng: () => number): Generator<void,
     }
   }
   // Finish every legacy placement and conditional RNG draw before changing live parking.
-  const eligible = (line: number) => PARKED.classes.some((kind) => kind === geo.kinds[line]);
+  const eligible = (line: number) =>
+    PARKED.classes.some((kind) => kind === geo.kinds[line]) &&
+    !geo.openLineIds?.includes(geo.lineIds?.[line] ?? 0);
   const ways = yield* parkingWays(life);
   let kept = 0;
   for (const record of life.parked) {
@@ -170,6 +174,20 @@ export function* spawnParked(life: TileLife, rng: () => number): Generator<void,
   life.laneLayouts.length = 0;
   life.laneEnds.clear();
   yield* classifyParked(life, curbSources);
+  parkTrucks(life);
+}
+
+/** Those of a yard, which stand there day and night: they draw nothing from the stream of the others. */
+function parkTrucks({ geo: { trucks }, parked, tile }: TileLife) {
+  if (!trucks) return;
+  const { paints } = VEHICLES.truck;
+  for (let i = 0; i < trucks.length; i += 4) {
+    const [x, y, hx, hy] = [trucks[i]!, trucks[i + 1]!, trucks[i + 2]!, trucks[i + 3]!];
+    if (parked.length >= MAX_TILE_AGENTS || !inTile({ x, y })) continue;
+    const seed = placeSeed(tile.x * EXTENT + x, tile.y * EXTENT + y);
+    const paint = paints[Math.floor(hashSample(seed, 0, TRUCK_PAINT_TAG) * paints.length)]!;
+    parked.push({ x, y, hx, hy, vehicle: 'truck', paint });
+  }
 }
 
 /** A parked vehicle's body, m. */

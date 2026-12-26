@@ -185,6 +185,9 @@ export function createInlineHost(
     setGrounds(grounds) {
       if (!disposed) world.setGrounds(grounds);
     },
+    setStreets(streets, day) {
+      if (!disposed) world.setStreets(streets, day);
+    },
     setEmergency(data) {
       if (disposed) return;
       world.setEmergency(data);

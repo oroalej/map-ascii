@@ -9,6 +9,7 @@ import type { LngLat } from '@atlas/shared';
 import type { AtlasFeature } from '../03-normalize';
 import { measureShifts, type BuildingCells, type Shift } from './first-seen';
 import { cellAt, type TemporalGrid } from './first-seen-rasters';
+import { LAID_ID_PREFIX } from './laid-estates';
 import type { OpenBuilding } from './open-buildings-fetch';
 import { OPEN_ID_PREFIX, TOMB_KIND } from './open-buildings';
 import { fromUtm } from './utm';
@@ -19,16 +20,20 @@ export const SEEN_SOURCE = 'Google Open Buildings 2.5D Temporal';
 /** Their feature ids start with this. */
 export const SEEN_ID_PREFIX = 'seen:';
 
+/** Whether a building was read from a picture, or traced on one. */
+export const isFromPicture = (id: string): boolean =>
+  id.startsWith(SEEN_ID_PREFIX) || id.startsWith(LAID_ID_PREFIX);
+
 /** The buildings that a map has. Only they say how far a picture is off: the others were read from one. */
 export const onTheMap = (buildings: readonly BuildingCells[]): BuildingCells[] =>
-  buildings.filter(({ id }) => !id.startsWith(SEEN_ID_PREFIX));
+  buildings.filter(({ id }) => !isFromPicture(id));
 
 /**
  * What `<city>.houses.pmtiles` holds (18-houses.ts) and `<city>.pmtiles` leaves out: the houses seen
- * here, and the tombs, which only a city with `seen_houses` has.
+ * here, all that is newer (laid-estates.ts), and the tombs, which only a city with `seen_houses` has.
  */
 export const inHousesArchive = ({ properties: { id, class: cls, kind } }: AtlasFeature): boolean =>
-  id.startsWith(SEEN_ID_PREFIX) ||
+  isFromPicture(id) ||
   // OSM has mausoleums too, which stay with the rest of its buildings.
   (id.startsWith(OPEN_ID_PREFIX) && cls === 'building_part' && kind === TOMB_KIND);
 
