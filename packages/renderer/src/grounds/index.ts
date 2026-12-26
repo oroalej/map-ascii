@@ -26,6 +26,7 @@ import { Pools } from './springs';
 import { Bathers } from './springs/bathers';
 import { Bath } from './springs/plan';
 import { Open, type OpenDay } from './open';
+import { Studs } from './studs';
 import { Power } from './power';
 import { PowerPeople } from './power/people';
 import { dayOf, Rebuilt, streetOf } from './rebuilt';
@@ -43,7 +44,8 @@ type Name =
   | 'building-ground'
   | 'machine-yard'
   | 'power-station'
-  | 'closed-road';
+  | 'closed-road'
+  | 'road-lights';
 /** One of them, and its outline, m. */
 type Part = { name: Name; ring: Spot[]; box: Box };
 /** How far beside a road that isn't open yet nothing is grown, m. */
@@ -79,6 +81,7 @@ export class Grounds extends Troops {
     const paved = roads.filter((road) => road.paving);
     const slabs = new Slabs(paved.map((road) => ({ way: layRoads([road], (at) => ground.meters(at)).site!.way, wide: road.wide, paving: road.paving! })), ground, day); // prettier-ignore
     this.byways = slabs.far;
+    this.studs = new Studs(laid.studs ?? [], ground);
     this.stand = (...given) => {
       steel.draw(...given);
       rebuilt.stand(...given);
@@ -157,18 +160,20 @@ export class Grounds extends Troops {
 
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */
   names([west, south, east, north]: LngLatBounds, camera: CameraState) {
-    if (!this.parts.length || characterMeters(camera) > OPEN_LOOK.far) return [];
+    if (characterMeters(camera) > OPEN_LOOK.far) return [];
     const { ground, parts } = this;
     const view: Box = [...ground.meters([west, north]), ...ground.meters([east, south])];
     const far = isFar(camera);
     const seen = parts.filter(({ box, name }) => (!far || name === 'open-country') && meet(box, view)); // prettier-ignore
-    return [...new Set(seen.map(({ name }) => name)), ...(this.open.cornIn(view) ? (['corn'] as const) : [])]; // prettier-ignore
+    return [...new Set(seen.map(({ name }) => name)), ...(this.open.cornIn(view) ? (['corn'] as const) : []), ...(!far && this.studs.in(view) ? (['road-lights'] as const) : [])]; // prettier-ignore
   }
 
   /** What of them has a look of its own in the sun, and is drawn over it (drawings/sunshine.ts). */
   readonly lawns: Drawing;
   /** The roads that are built, from where all streets are lines, over those (drawings.ts). */
   readonly byways: Drawing;
+  /** The lights in its roads, over all that lies there and all the light on that. */
+  readonly studs: Studs;
   /** What stands there, over whatever else does: called for once in a frame (drawings.ts). */
   readonly stand: Drawing;
   private readonly power: PowerPeople;

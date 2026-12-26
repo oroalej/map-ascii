@@ -18,6 +18,7 @@ import {
   type PowerLine,
   type PowerStation,
   type RebuiltStreet,
+  type RoadStuds,
   type Springs,
 } from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
@@ -338,6 +339,50 @@ const stationOf = (id: string, station: NonNullable<LaidGrounds['station']>): Po
     high: height_m,
   };
 };
+/** How far apart the ends of two pieces of one road may be, m. */
+const JOINS = 5;
+
+/** The road that has lights in it: so many m of the pieces that the map has, one after the other. */
+export function studsOf(
+  {
+    name,
+    osm_ids: ids,
+    line: [first],
+    length_m,
+    every_m: every,
+    width_m: wide,
+  }: NonNullable<LaidGrounds['studs']>,
+  mapped: readonly Feature[],
+): RoadStuds {
+  const { at, back } = plane(first!);
+  const line: Spot[] = [];
+  let long = 0;
+  const used: string[] = [];
+  for (const id of ids) {
+    const piece = mapped.find(({ properties }) => properties?.id === id);
+    if (piece?.geometry.type !== 'LineString')
+      throw new Error(`${name}: the map has no road ${id}`);
+    if (long >= length_m) throw new Error(`${name}: no light lies on ${id}`);
+    const from = line.at(-1) ?? [0, 0];
+    const off = ([x, y]: Spot) => Math.hypot(x - from[0], y - from[1]);
+    const spots = piece.geometry.coordinates.map(at);
+    if (off(spots.at(-1)!) < off(spots[0]!)) spots.reverse();
+    // Where they begin is only told roughly.
+    if (off(spots[0]!) > (line.length ? JOINS : 4 * JOINS)) throw new Error(`${name}: ${id} does not go on from there`); // prettier-ignore
+    used.push(id);
+    for (const spot of line.length ? spots.slice(1) : spots) {
+      const last = line.at(-1);
+      const more = last ? Math.hypot(spot[0] - last[0], spot[1] - last[1]) : 0;
+      const share = more ? Math.min(1, (length_m - long) / more) : 1;
+      line.push(last ? [last[0] + (spot[0] - last[0]) * share, last[1] + (spot[1] - last[1]) * share] : spot); // prettier-ignore
+      long += more * share;
+      if (long >= length_m) break;
+    }
+  }
+  if (long < length_m - 1) throw new Error(`${name}: only ${Math.round(long)} m of road for ${length_m} m of lights`); // prettier-ignore
+  return { ids: used, line: line.map(back), wide, every };
+}
+
 const linesOf = (id: string, lines: NonNullable<LaidGrounds['power_lines']>): PowerLine[] =>
   lines.map(({ name, kv, towers, height_m, wires, tied }, i) => ({
     id: `${id.replace('grounds/', '')}/line-${i + 1}`,
@@ -380,6 +425,7 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   stations: packs.flatMap(({ id, station }) => (station ? [stationOf(id, station)] : [])),
   lines: packs.flatMap(({ id, power_lines }) => (power_lines ? linesOf(id, power_lines) : [])),
   streets: packs.flatMap(({ rebuilt }) => (rebuilt ? [rebuiltOf(rebuilt, mapped)] : [])),
+  studs: packs.flatMap(({ studs }) => (studs ? [studsOf(studs, mapped)] : [])),
   sites: packs.flatMap(({ id, site }) => (site ? [siteOf(id, site)] : [])),
 });
 

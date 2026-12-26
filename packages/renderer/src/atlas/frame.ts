@@ -142,6 +142,7 @@ const drawnNow = (
       grounds: grounds?.draw,
       lawns: grounds?.lawns,
       byways: grounds?.byways,
+      studs: grounds?.studs.draw,
       steel: grounds?.stand,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,

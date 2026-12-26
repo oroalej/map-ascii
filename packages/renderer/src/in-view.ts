@@ -115,6 +115,7 @@ export type Seen =
   | 'open-country'
   | 'power-station'
   | 'closed-road'
+  | 'road-lights'
   | 'courts'
   | 'pumps'
   | 'golf'

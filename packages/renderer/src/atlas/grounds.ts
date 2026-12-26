@@ -74,15 +74,16 @@ export class GroundsState {
   private lay(grounds: Laid, atlas: AtlasState) {
     this.era = atlas.timeline.era;
     const laid = thereBy(grounds, this.era);
-    const { courses, ponds, tilled = [], landfills, depots, sites, springs, open, roads = [], stations = [], lines = [], streets = [] } = laid; // prettier-ignore
+    const { courses, ponds, tilled = [], landfills, depots, sites, springs, open, roads = [], stations = [], lines = [], streets = [], studs = [] } = laid; // prettier-ignore
     const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && depots.length === this.laid.depots.length && roads.length === this.laid.roads?.length && sites.length === this.laid.sites.length && springs.length === this.laid.springs.length && overgrown(sites) === overgrown(this.laid.sites); // prettier-ignore
     if (same) return;
     // Before anybody drives there: whoever does goes by it.
-    if (!this.laid && streets.length) atlas.people.host.setStreets(streets, this.day(atlas));
+    if (!this.laid && (streets.length || studs.length))
+      atlas.people.host.setStreets(streets, this.day(atlas), studs.map(({ ids, line }) => ({ ids, line }))); // prettier-ignore
     this.laid = laid;
     this.all = undefined;
     if (this.asked) this.employ(atlas);
-    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...sites, ...(open?.fields ?? [])].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...[...roads, ...streets].map(({ line }) => line), ...lines.map(({ towers }) => towers), ...springs.map(({ lawn, paths }) => [lawn, ...paths].flat())]; // prettier-ignore
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...sites, ...(open?.fields ?? [])].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...[...roads, ...streets, ...studs].map(({ line }) => line), ...lines.map(({ towers }) => towers), ...springs.map(({ lawn, paths }) => [lawn, ...paths].flat())]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore

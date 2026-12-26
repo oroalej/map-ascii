@@ -10184,6 +10184,32 @@
           "fil": "Maganda na ang bangketa!"
         }
       ]
+    },
+    {
+      "moods": ["guided"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Sunod sana sa ilaw!",
+          "en": "Just follow the lights!",
+          "fil": "Sundan lang ang ilaw!"
+        },
+        {
+          "bcl": "Marhay ta may ilaw!",
+          "en": "Good thing there are lights!",
+          "fil": "Buti na lang may ilaw!"
+        },
+        {
+          "bcl": "Hiling ko na an tinampo.",
+          "en": "I can see the road now.",
+          "fil": "Kita ko na ang kalsada."
+        },
+        {
+          "bcl": "Garo mga bitoon sa dalan!",
+          "en": "Like stars on the road!",
+          "fil": "Parang mga bituin sa daan!"
+        }
+      ]
     }
   ]
 }

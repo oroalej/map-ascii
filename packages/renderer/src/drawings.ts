@@ -161,6 +161,7 @@ export const drawGround: Drawing = (gl, programs, targets, shown) => {
   drawGlow(gl, programs, targets, frame);
   drawBlackout(gl, programs, targets, frame);
   drawFirelight(gl, programs, targets, frame);
+  frame.studs?.(gl, programs, targets, frame);
 };
 
 /**

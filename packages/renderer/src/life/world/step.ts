@@ -170,7 +170,11 @@ export function step(
     taps.step(streets);
   }
   if (weather?.fog || (weather?.rainfall ?? 0) > DRIVE.downpour.from)
-    world.fogMoods.step(weather?.fog, streetsIn(world, bounds));
+    world.fogMoods.step(
+      weather?.fog,
+      streetsIn(world, bounds),
+      (weather?.sunAltitude ?? 90) < 0 ? world.roadLights?.along : undefined,
+    );
   if (gust?.roll !== undefined) world.blow(gust, gust.roll);
   else if (world.blown?.over(world.clock)) world.blown = undefined;
   resolveHold(world, acts?.hold);
