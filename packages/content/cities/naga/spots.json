@@ -263,6 +263,11 @@
       "camera": { "lat": 13.6135, "lng": 123.2382, "zoom": 18 }
     },
     {
+      "id": "yard",
+      "shows": "The highway department's yard: rows of yellow machines, an excavator that loads trucks, and the gate",
+      "camera": { "lat": 13.62235, "lng": 123.22, "zoom": 19 }
+    },
+    {
       "id": "beyond",
       "shows": "Past the city line: roads, houses and fields go on into the next town",
       "camera": { "lat": 13.6605, "lng": 123.186, "zoom": 16.5 }

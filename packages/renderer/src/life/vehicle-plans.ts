@@ -329,6 +329,52 @@ export const FINE_PLANS = {
       'FsRRRRRGGBrBBP..NN',
     ),
   ],
+  excavator: [
+    // Its cab is on the left of the arm, which is drawn by itself.
+    [
+      'rDrDrDrDrDrDrDrD',
+      'rDrDrDrDrDrDrDrD',
+      'BBBBBsRRRRRGG...',
+      'BrFFrsRRRRRGG...',
+      'BrFFrBBBBBNNB...',
+      'BrFFrBBBBBNNB...',
+      'BrFFrBPPPBBBB...',
+      'BBBBBBPPPBBBB...',
+      'rDrDrDrDrDrDrDrD',
+      'rDrDrDrDrDrDrDrD',
+    ],
+  ],
+  dumptruck: [
+    // Its open bed, with nothing in it, gravel, earth, or what a storm broke off the trees.
+    ...[
+      ['EEEEEsEEEEEsEEEEEs', 'EEEEEEEEEEEEEEEEEE'],
+      ['EXXXXXXXXXXXXXXXXE', 'XXXXXXXXXXXXXXXXXX'],
+      ['EXXXXXXXXXXXXXXXXE', 'XXXXXXXXXXXXXXXXXX'],
+      ['KYKKYKYKKYKKYKYKKY', 'YKYKKYKKYKYKKYKKYK'],
+    ].map(([side, middle]) =>
+      both(
+        'BBWWWWWWBrBBrBBrBBBBBWWWBmBBB',
+        `Ir${side}rBRRRVVBB`,
+        `Ir${middle}rBRRRVVBB`,
+      ),
+    ),
+  ],
+  grader: [
+    // The engine between its rear wheels, the cab, the slim frame with the blade under it, and the
+    // front wheels on their axle.
+    [
+      '..WWWWWW.WWWWWW..........NN.......WWWWWW.',
+      '..WWWWWW.WWWWWW.........NN........WWWWWW.',
+      'BBBBBBBBBBBsRRRRRGG....NN............D...',
+      'BrFFrFFrFFBsRRRRRGGBBBNNBBBBBBBBBBBBBB...',
+      'BrFFrFFrFFBsRRRRRGGBBBBBBPBBBBBBPBBBBBBBH',
+      'BrFFrFFrFFBsRRRRRGGBBBBBBPBBBBBBPBBBBBBBH',
+      'BrFFrFFrFFBsRRRRRGGBNNBBBBBBBBBBBBBBBB...',
+      'BBBBBBBBBBBsRRRRRGGNN................D...',
+      '..WWWWWW.WWWWWW...NN..............WWWWWW.',
+      '..WWWWWW.WWWWWW..NN...............WWWWWW.',
+    ],
+  ],
   'box-cart': [
     // A closed box under a little roof, wheels and a lamp.
     [
