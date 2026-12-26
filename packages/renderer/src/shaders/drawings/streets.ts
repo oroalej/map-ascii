@@ -597,6 +597,8 @@ void main() {
     }
   }
   glyph = flood > 0.0 ? muddy(flood, d > 0.0 || made == ${Ground.street}, band, at, dice, ink) : -1;
+  // Black is what stays clear: no sun makes its gaps fuller (sunshine.ts).
+  if (glyph == ' ' && d <= 0.0) ink = vec3(0.0);
   // Under water there is no mud to be seen, but right at its edge, nor in a puddle until that has dried.
   if (glyph < 0 && puddle <= 0.0 && u_mire.x > 0.0 && flood < ${float(UNDER.shore)} && !(d <= 0.0 && made == ${Ground.water})) glyph = miry(stood, slope, d > 0.0 || made == ${Ground.street}, d, across, cellHash(at + 311), patchy, ink);
   vec3 slopeInk;
@@ -633,6 +635,7 @@ void main() {
     ink = mix(ink, dot(ink, vec3(0.34)) * vec3(1.14, 1.09, 1.0), old);
     if (slabs) {
       glyph = concretePart(at, wear, dice, patchy);
+      if (small && glyph == ':') glyph = ((at.x + at.y) & 1) == 0 ? '.' : ' ';
       ink = moonlit(concreteInk(wear) * (0.6 + 0.3 * lit) * (0.84 + 0.16 * patchy), light);
     }
     // Under water the grain is gone, but for a glint; where the tires have dried it, it is all there.

@@ -32,6 +32,7 @@ export const drawSunshine: Drawing = (gl, programs, targets, frame) => {
       u_picks: frame.picks,
       u_casts: casts?.texture ?? targets.glyphTex,
       u_shades: !!casts,
+      u_shade: targets.shadeTex,
       u_afar,
       u_sunny,
     },

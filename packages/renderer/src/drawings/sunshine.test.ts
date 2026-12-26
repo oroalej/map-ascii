@@ -89,7 +89,7 @@ const draw = (zoom: number, altitude: number, programs: Partial<Programs> = {}) 
   drawSunshine(
     gl as unknown as GL,
     programs as Programs,
-    { glyphTex: 'glyphs' } as unknown as CellTargets,
+    { glyphTex: 'glyphs', shadeTex: 'cells' } as unknown as CellTargets,
     frame as unknown as DrawingFrame,
   );
 };
@@ -104,6 +104,7 @@ it('asks for its program only while the sun shines, and once there are streets t
   expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({
     u_casts: 'shadows',
     u_shades: true,
+    u_shade: 'cells',
     u_afar: false,
     u_sunny: 1,
   });

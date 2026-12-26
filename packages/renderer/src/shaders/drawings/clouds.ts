@@ -51,6 +51,9 @@ export const THINNER: readonly (readonly [string, string, number])[] = [
   ['"', "'", 1],
   ['w', 'v', 1],
   ['W', 'w', 1],
+];
+/** And while the sun shines on the ground, what it has made fuller there (sunshine.ts). */
+export const DIMMER: typeof THINNER = [
   ['+', ':', 0.4],
   ['v', ',', 0.4],
 ];
@@ -66,6 +69,9 @@ float cloudedAt(vec2 meters) {
 }
 `;
 
+const thins = (all: typeof THINNER) =>
+  all.map(([from, to, share]) => `  if (glyph == ${letter(from)}) return dice < ${share.toFixed(2)} ? ${letter(to)} : glyph;`).join('\n'); // prettier-ignore
+
 export const cloudFragment = () => /* glsl */ `${drawingGlsl}
 uniform sampler2D u_ground;    // the picks of all that stands still
 uniform vec2 u_shake;          // how many characters it is off its place
@@ -78,6 +84,7 @@ uniform vec2 u_dark;           // how dark the one's shadow is, and the other's,
 uniform float u_long;          // how far the one's falls, m to a m of height, where it is not cut short
 uniform float u_moonDark;      // and what stands shades under the moon
 uniform float u_gray;          // 0-1: how gray the day is
+uniform float u_sunny;         // 0-1: how much of the sun is on the ground (sunshine.ts)
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${cloudyGlsl}
@@ -85,7 +92,9 @@ ${leanGlsl}
 ${tiltGlsl}
 ${leaningGlsl}
 ${heightGlsl}int thinned(int glyph, float dice) {
-${THINNER.map(([from, to, share]) => `  if (glyph == ${letter(from)}) return dice < ${share.toFixed(2)} ? ${letter(to)} : glyph;`).join('\n')}
+${thins(THINNER)}
+  if (u_sunny <= 0.0) return glyph;
+${thins(DIMMER)}
   return glyph;
 }
 vec4 castAt(vec2 at) {
@@ -171,7 +180,9 @@ void main() {
   if (u_gray > 0.0) pick.rgb = mix(pick.rgb, vec3(lightOf(pick.rgb)) * ${asVec3(GRAYED.light)}, ${GRAYED.share} * u_gray);
   float dark = own == 2 ? 0.0 : shadeAt(under, at - off, meters, other) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
   if (dark > 0.0) {
-    if (dark > ${FROM} && lightOf(pick.rgb) < ${SHADED.light.toFixed(2)}) {
+    // What the sun has made bright is still the ground, and has its shadows too.
+    bool sunlit = u_sunny > 0.0 && (glyph == ':' || glyph == '+' || glyph == ';' || glyph == '"' || glyph == 'v' || glyph == 'w' || glyph == 'W');
+    if (dark > ${FROM} && (sunlit || lightOf(pick.rgb) < ${SHADED.light.toFixed(2)})) {
       glyph = dark > ${SHADED.from} ? ${letter(SHADED.deep)} : ${letter(SHADED.fill)};
       pick.rgb = mix(pick.rgb * 0.35, ${asVec3(SHADED.ink)}, 0.55 + 0.45 * dark);
     } else pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.sun)}, dark);

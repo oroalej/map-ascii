@@ -7,9 +7,11 @@
  * It goes by what is drawn there: a character keeps its own tone, so wet spots, stains, joints and worn
  * ways are still seen in it.
  */
+import { SHADOW } from '../../glyphs/select';
 import { drawingGlsl, letter, letters } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
+import { dirtAtGlsl } from './dirt';
 import { Ground, placeGlsl } from './streets';
 
 /**
@@ -58,8 +60,10 @@ uniform sampler2D u_picks;     // the characters as they are
 uniform sampler2D u_casts;     // what buildings shade, in red (shadows.ts)
 uniform bool u_shades;         // whether that is there
 uniform bool u_afar;           // streets are lines there, and have no strips
+uniform sampler2D u_shade;     // what the cells shade by themselves (shaders/select.ts), in red
 uniform float u_sunny;         // 0-1: how much of the sun there is
 ${cellHashGlsl}
+${dirtAtGlsl}
 vec4 litAs(int made) {
 ${kinds.map((kind) => `  if (made == ${Ground[kind]}) return vec4(${LIT[kind]!.map(float).join(', ')});`).join('\n')}
   return vec4(-1.0);
@@ -76,6 +80,11 @@ void main() {
   vec2 mid = middle();
   int made = madeAt(mid);
   bool street = !u_afar && inside(mid) > 0.0;
+  // A dirt road is bare earth, and as bright.
+  if (street && dirtOf(strip(mid), mid) > 0.0) {
+    street = false;
+    made = ${Ground.earth};
+  }
   vec4 to = litAs(made);
   if (to.a < 0.0 && !street) discard;
   vec4 pick = texelFetch(u_picks, ivec2(gl_FragCoord.xy), 0);
@@ -83,7 +92,9 @@ void main() {
   int code = int(pick.a * 255.0 + 0.5), drawn = code & 128, glyph = code - drawn;
   uint hash = cellHash(site() + ivec2(401, 77));
   float dice = float(hash & 255u) / 255.0, die = float(hash >> 8u & 255u) / 255.0;
-  float sun = u_sunny;
+  // From afar, and until the shadows have programs of their own, they are the cells'.
+  float cell = texelFetch(u_shade, ivec2((mid + u_shift) / u_cell), 0).r;
+  float sun = u_sunny * clamp(1.0 - (1.0 - cell) / ${float(SHADOW.dark)}, 0.0, 1.0);
   if (u_shades) {
     vec2 at = vec2(mid.x, u_size.y * 2.0 - mid.y) / (u_size * 2.0), step_ = 0.25 * u_box / (u_size * 2.0);
     sun *= 1.0 - 0.5 * (textureLod(u_casts, at + step_, 0.0).r + textureLod(u_casts, at - step_, 0.0).r);
@@ -92,11 +103,15 @@ void main() {
   float lit = clamp(sun + 2.0 * (die - 0.5) * sun * (1.0 - sun), 0.0, 1.0);
   float peak = max(pick.r, max(pick.g, pick.b));
   if (peak <= 0.0 || (lit <= 0.02 && !street)) discard;
+  // Nor is a puddle ground.
+  if (glyph == '~' && made != ${Ground.field}) discard;
   bool grain = glyph == ' ' || glyph == '.' || glyph == ',' || glyph == ''' || glyph == ':' || glyph == ';';
   if (street) {
     // Asphalt drinks the light: only its kerbs and its paint have some.
-    if (!grain) pick.rgb = min(pick.rgb * mix(1.0, 1.6, lit), 1.0);
-    else {
+    if (!grain) {
+      // Its cracks, its joints and its drains stay as dark as they are.
+      if (peak > 0.45) pick.rgb = min(pick.rgb * mix(1.0, 1.6, lit), 1.0);
+    } else {
       if (glyph == ':' && die < 0.8 * u_sunny && asphaltAt(mid).z < 0.5) glyph = '.';
       pick.rgb *= 1.0 - 0.3 * u_sunny;
     }
@@ -110,7 +125,9 @@ void main() {
     dice += u_box.x > 5.0 * u_perMeter ? 0.5 : 0.3;
   }
   if (die < lit && made != ${Ground.field}) glyph = grows_ ? green(glyph, dice) : bare(glyph, dice);
-  vec3 hue = mix(pick.rgb / peak, to.rgb, to.a);
+  // Flowers, fallen leaves and what is wet keep their own color.
+  vec3 hue = pick.rgb / peak;
+  hue = mix(hue, to.rgb, to.a * (1.0 - smoothstep(0.35, 0.6, distance(hue, to.rgb))));
   hue /= max(hue.r, max(hue.g, hue.b));
   vec3 ink = hue * clamp(0.5 + 1.2 * peak, 0.0, 1.0);
   o_pick = vec4(mix(pick.rgb, ink, lit), float(glyph + drawn) / 255.0);
