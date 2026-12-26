@@ -11,6 +11,7 @@ import {
   type ClimateConfig,
   type CityNames,
   type FacadeLook,
+  type Promenades,
   type BillboardLook,
   type ScreenLook,
   type TrafficMix,
@@ -109,6 +110,7 @@ export function AtlasCanvas({
   utilitiesDerived = false,
   unpaved,
   concrete,
+  promenades,
   quarters = false,
   greens = false,
   overlays,
@@ -122,6 +124,7 @@ export function AtlasCanvas({
   utilitiesDerived?: boolean;
   unpaved?: string | undefined;
   concrete?: string | undefined;
+  promenades?: Promenades | undefined;
   quarters?: boolean;
   greens?: boolean;
   overlays?: readonly CityOverlay[] | undefined;
@@ -273,6 +276,7 @@ export function AtlasCanvas({
         utilities: { derive: utilitiesDerived },
         unpaved,
         concrete,
+        promenades,
         quartersUrl: quarters ? `/tiles/${slug}.quarters.json` : undefined,
         greensUrl: greens ? `/tiles/${slug}.greens.pmtiles` : undefined,
         overlays: overlays?.map(({ name, cover }) => ({
@@ -412,6 +416,7 @@ export function AtlasCanvas({
     utilitiesDerived,
     unpaved,
     concrete,
+    promenades,
     quarters,
     greens,
     overlays,

@@ -1,6 +1,7 @@
 /**
  * Who is at the ponds that were dug (SPEC.md §4 "Ponds"): egrets on their banks by day, and one small
- * boat on the largest, which lies empty at the bank by night and in heavy rain.
+ * boat on the largest, which lies empty at the bank by night and in heavy rain. The egrets that go about
+ * in a large field (grounds/open/) come and go in the same way.
  */
 import type { Ground, Spot } from '../fields/land';
 import { hailReach } from '../fields/scene';
@@ -50,6 +51,8 @@ export class PondLife implements Troop {
   constructor(
     private readonly rings: readonly (readonly LngLat[])[],
     private readonly ground: Ground,
+    /** How many egrets go about in each, if they are fields and no ponds: then there is no boat. */
+    private readonly fields?: readonly number[],
   ) {}
 
   update(scene: WildScene): Wild {
@@ -77,6 +80,16 @@ export class PondLife implements Troop {
 
   private settle() {
     const banks = this.rings.map((ring) => bankOf(ring.map((at) => this.ground.meters(at))));
+    if (this.fields) {
+      // All over a field, each on a round of its own through it.
+      this.birds = this.fields.flatMap((most, i) =>
+        Array.from({ length: most }, (_, nth) => {
+          const seed = drawSeedOf(9201 + i, nth);
+          return { bank: within(banks[i]!, 0.3 + 0.55 * sample(seed, 2, Dice.home)), seed, ahead: 0, away: 1 }; // prettier-ignore
+        }),
+      );
+      return;
+    }
     this.birds = banks.flatMap((bank, i) =>
       Array.from({ length: Math.min(EGRETS.most, Math.round(bank.area / EGRETS.each)) }, (_, nth) => ({ bank, seed: drawSeedOf(9001 + i, nth), ahead: 0, away: 1 })),
     ); // prettier-ignore
@@ -164,7 +177,7 @@ export class PondLife implements Troop {
         pose: flies ? (flap ? BirdPose.raised : BirdPose.spread) : BirdPose.perched,
         ...(!flies && { afoot: true }),
       },
-      ...{ drawSeed: seed, fieldLabel: 'Egret at a pond (simulated)' },
+      ...{ drawSeed: seed, fieldLabel: `Egret ${this.fields ? 'in a field' : 'at a pond'} (simulated)` },
     };
   } // prettier-ignore
 
@@ -175,6 +188,11 @@ export class PondLife implements Troop {
     this.poked = undefined;
     this.time = this.minded = -Infinity;
   }
+}
+
+/** A bank drawn in toward the middle, to such a share. */
+function within({ ring, middle: [x, y] }: Bank, share: number): Bank {
+  return bankOf(ring.slice(1).map(([a, b]): Spot => [x + (a - x) * share, y + (b - y) * share]));
 }
 
 /** A way turned toward another, no farther than that, radians. */

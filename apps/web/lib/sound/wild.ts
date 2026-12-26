@@ -220,6 +220,9 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   swing: { name: 'creak', rate: [1.55, 1.8], gain: 0.4, calm: 0.7, from: [18.4, 19.8] },
   giggle: { name: 'kids', rate: [0.96, 1.12], gain: 0.8, from: [17.8, 19.2] },
   found: { name: 'cheer', rate: [1.12, 1.26], gain: 0.4, from: [18, 19.4] },
+  // An evening outside: glasses that meet, and a table that laughs.
+  toast: { name: 'pots', rate: [1.4, 1.65], gain: 0.45, from: [18.2, 19.6] },
+  merry: { name: 'laugh', rate: [0.94, 1.08], gain: 0.7, from: [18.2, 19.6] },
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },
@@ -251,6 +254,8 @@ const GAP: Partial<Record<ShotName, number>> = {
   shake: 1,
   twitter: 1.1,
   bees: 3,
+  pots: 5,
+  laugh: 7,
 };
 
 /** What wheels will do to the holes in sight: loaded before they get there, or it is heard too late. */

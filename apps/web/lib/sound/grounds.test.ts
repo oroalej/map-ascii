@@ -169,6 +169,19 @@ it('has videoke only in the pack’s hours, song by song', () => {
   expect(loop('videoke', at(20), service).level).toBeGreaterThan(0.5);
 });
 
+it('hears the song of the nearest bar through its wall, where people sit outside', () => {
+  const bar = { kind: 'karaoke', lng: site.lng, lat: site.lat } as const;
+  const at = (houses: number, places: Surroundings['places'] = [bar]) =>
+    scene({ minutes: 20 * 60, places, ...ground({ building: houses }) });
+  const videoke = { hours: { from: 16, to: 21 } };
+  const near = loop('videoke', at(0));
+  expect(near.level).toBeGreaterThan(0.2);
+  expect(loop('videoke', at(0, [])).level).toBe(0);
+  // Among houses that sing too, only the louder of the two is heard.
+  const both = loop('videoke', at(0.3), { videoke }).level;
+  expect(both).toBeCloseTo(Math.max(near.level, loop('videoke', at(0.3, []), { videoke }).level));
+});
+
 it('has no radio, videoke, mall, pots or chimes in a brownout, while the market goes on', () => {
   const local = {
     videoke: { hours: { from: 16, to: 21 } },

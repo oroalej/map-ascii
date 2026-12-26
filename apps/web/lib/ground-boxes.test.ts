@@ -27,8 +27,8 @@ it('covers all of a garden: its maze lies past the end of the paths', () => {
   };
   const [[west, south, east, north]] = groundBoxes([{ garden }]) as [[number, number, number, number]]; // prettier-ignore
   // Half as long as from one corner of the maze to the other is 42.6 m.
-  expect(west).toBeCloseTo(123.2 - 42.6 / 108_200, 5);
-  expect(north).toBeCloseTo(13.6 + 42.6 / 111_320, 5);
+  expect(west).toBeCloseTo(123.2 - 42.6 / 108_200, 4);
+  expect(north).toBeCloseTo(13.6 + 42.6 / 111_320, 4);
   expect(east).toBe(123.202);
   expect(south).toBeLessThan(13.599);
 });

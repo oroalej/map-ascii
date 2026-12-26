@@ -81,13 +81,28 @@ const ACCIDENT = [
 ] as const;
 /** What somebody of a crowd (`life.crowds`) says: `got-off` the train, `after-mass`, `under-cover` until
  * the rain is over, for the `next-ride` in line, and at a market when somebody `haggles` or has
- * `bought` something. */
+ * `bought` something. On a street that comes alive at night (`life.nightlife`), somebody `at-table` outside
+ * and whoever cooks `at-grill`; and whoever has stopped on a promenade to look out over the water, `at-river`, or `at-river-lit` once
+ * the lamps lie in it. */
 const CROWD = [
-  ...['got-off', 'after-mass', 'under-cover', 'next-ride', 'haggles', 'bought'],
+  ...[
+    'got-off',
+    'after-mass',
+    'under-cover',
+    'next-ride',
+    'haggles',
+    'bought',
+    'at-table',
+    'at-grill',
+    'at-river',
+    'at-river-lit',
+  ],
 ] as const;
 /** At the landfill: whoever waves a truck back to its place (`backing-up`), and its driver once it is empty. */
 const LANDFILL = ['backing-up', 'emptied'] as const;
-export const DialogueWork = z.enum([...WORKS, ...ACCIDENT, ...CROWD, ...LANDFILL]);
+/** In the yard of road machines: who has filled a truck, and a driver who brings a crew gravel. */
+const DEPOT = ['loaded', 'gravel-here'] as const;
+export const DialogueWork = z.enum([...WORKS, ...ACCIDENT, ...CROWD, ...LANDFILL, ...DEPOT]);
 export type DialogueWork = z.infer<typeof DialogueWork>;
 /** Those of them that have to do with an accident, and all others. */
 export type AccidentMoment = (typeof ACCIDENT)[number];

@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 743 entries: 586 short, fictional ordinary scenes in 18 categories (275 one-speaker utterances and 311 exchanges), 5 for someone who is clicked, 48 peddler calls, 52 cheers for events and seasons, 27 for the street works, a road accident, crowds and the landfill, 7 for a storm, 1 for a street under running water, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 749 entries: 586 short, fictional ordinary scenes in 18 categories (275 one-speaker utterances and 311 exchanges), 5 for someone who is clicked, 48 peddler calls, 52 cheers for events and seasons, 33 for the street works, a road accident, crowds, streets in the evening, the landfill and the yard of road machines, 7 for a storm, 1 for a street under running water, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -645,6 +645,28 @@ Four original one-speaker calls with fifteen other wordings, for the crowds of `
 - Bikol's own words throughout: nguna (not muna), lunad (sakay), sain and hain (saan, nasaan), gabos (lahat), uran (ulan), makusog (malakas), digdi (dito). "Bag", "boss" and "tricycle" are loans.
 - Least certain: "Digdi kita maluwas!" for "we go out this way", and "Lindong nguna" for "take cover": LINDÓNG is shade, also of a tree in the sun.
 
+## An evening outside (2026-12-26)
+
+Two original one-speaker calls with nine other wordings, for the streets of `life.nightlife`, as cheers with `conditions.works`. The owner confirmed "Kakan na kamo!" and "Abaanang aso!" on 2026-12-26. **No native speaker has checked the other nine.** With these the catalog has 745 of 800 entries (after the joining below).
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| night-at-table | Masiram an sisig digdi! / Saro pa, tabi! / Inom na kita! / Siisay an makanta? / Dai pa kita mapuli! / Kakan na kamo! / Halat, may maabot pa! | somebody at a table outside |
+| night-grill | Madali na ini, tabi! / Mainit pa ini! / Pira an saindo? / Abaanang aso! | the cook at a grill |
+
+- Bikol's own words throughout: masiram (masarap), saro (isa), mapuli (uuwi), kakan (kain), halat (teka), pira (ilan), abaanang (sobra), aso (usok). "Sisig" is the dish.
+- Aso is smoke here, not the Tagalog dog.
+- Left out, as no source for them could be opened: tagay (to pour drinks), dulok (to come near) and sugba (to grill).
+
+## By the river in the evening (2026-12-26)
+
+Two original one-speaker calls with two other wordings, for the streets of `life.stalls` with a `view`, as cheers with `conditions.works`. **No native speaker has checked them.** Every word was in the catalog already.
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| river-stroll | Presko an duros digdi! / Magpahingalo nguna kita digdi. | somebody who has stopped to look at the river |
+| river-lights | Hilinga an mga ilaw sa salog! / Kagayon kan salog ngunyang banggi! | the same after dark |
+
 ## Golf (2026-12-26)
 
 Moods `golf`, `holed` and `sliced` in `mood-words.json`, for the course in Carolina: sixteen short lines, said by players and by whoever drives a cart. **No native speaker has checked them.**
@@ -663,6 +685,18 @@ Two original one-speaker calls with five other wordings, for the trucks at the l
 
 - `Atras`, `hop` and `biyahe` are loans that drivers use all over the country.
 - To ask a Naga speaker: whether people say `hinay-hinay` or `luway-luway` to a driver.
+
+## In the highway department's yard (2026-12-26)
+
+Two original one-speaker calls with four other wordings, for the machines of the yard in Concepcion Grande. They are cheers with `conditions.works`, so nobody else says them. A truck that backs into its place there is called back with the landfill's `works-backing-up`. **No native speaker has checked them.**
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| works-loaded | Pano na! Larga na! / Sige, lakaw na! / Ingat sa dalan! | whoever has filled a truck with gravel |
+| works-gravel-here | Uya na an graba! / Saen ini ibubugtak? / Dagdag na graba! | a driver who brings gravel to a crew |
+
+- `Larga` and `graba` are loans that drivers and builders use all over the country.
+- To ask a Naga speaker: whether a truck is told `lakaw na` or `lakat na`, and whether `ibubugtak` or `ibubutang` fits a load of gravel.
 
 ## The unfinished bypass and the power station (2026-12-26)
 

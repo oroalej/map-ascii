@@ -2,6 +2,7 @@ import {
   reachOf,
   type BBox,
   type ClosedRoad,
+  type Depot,
   type Grounds as Laid,
   type Landfill,
   type YoungForest,
@@ -17,13 +18,13 @@ const SOON = 0.003;
 /** From farther up nothing of theirs can be told apart, but for what the tiles have of it. */
 const FROM = 14.5;
 
-/** The grounds that no map has (grounds/): golf courses, ponds, large fields, landfills, gardens and the rest, which only who comes near them needs. */
+/** The grounds that no map has (grounds/): golf courses, ponds, large fields, landfills, yards of road machines, gardens and the rest, which only who comes near them needs. */
 export class GroundsState {
   private module: typeof GroundsModule | undefined;
   private asked = false;
   /** What there is of them in the year on the map, and what that was made from. */
   private all: Grounds | undefined;
-  private laid: Laid | undefined;
+  private laid: ReturnType<typeof thereBy> | undefined;
   private era: number | undefined;
   private boxes: readonly BBox[] = [];
 
@@ -60,22 +61,24 @@ export class GroundsState {
     this.all?.clear();
   }
 
-  /** Who works at a landfill comes through the city's traffic (life/landfill/). */
+  /** Who works at a landfill or in a yard of road machines comes through the city's traffic (life/landfill/, life/depot/). */
   private employ({ people, tileCache }: AtlasState) {
-    if (tileCache.source.grounds?.landfills?.length)
-      people.host.setLandfills(this.laid!.landfills ?? []);
+    const { grounds } = tileCache.source,
+      { landfills, depots } = this.laid!;
+    if (grounds?.landfills?.length || grounds?.depots?.length)
+      people.host.setGrounds({ landfills, depots });
   }
 
   private lay(grounds: Laid, atlas: AtlasState) {
     this.era = atlas.timeline.era;
     const laid = thereBy(grounds, this.era);
-    const { courses, ponds, tilled = [], landfills = [], roads = [], stations = [], lines = [], gardens = [], forests } = laid; // prettier-ignore
-    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills?.length && roads.length === this.laid.roads?.length && forests.every(({ seen }, i) => seen === this.laid?.forests?.[i]?.seen); // prettier-ignore
+    const { courses, ponds, tilled = [], landfills, depots, open, roads = [], stations = [], lines = [], gardens = [], forests } = laid; // prettier-ignore
+    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && depots.length === this.laid.depots.length && roads.length === this.laid.roads?.length && forests.every(({ seen }, i) => seen === this.laid?.forests?.[i]?.seen); // prettier-ignore
     if (same) return;
     this.laid = laid;
     this.all = undefined;
     if (this.asked) this.employ(atlas);
-    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...forests].map(({ ring }) => ring), ...gardens.map(({ maze, paths, play }) => reachOf(maze, paths, play && [play[0], play[1]])), ...[...landfills, ...stations].map(({ yard }) => yard), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...(open?.fields ?? []), ...forests].map(({ ring }) => ring), ...gardens.map(({ maze, paths, play }) => reachOf(maze, paths, play && [play[0], play[1]])), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore
@@ -83,19 +86,20 @@ export class GroundsState {
   }
 }
 
-/** What there was of them by then; undefined is today. */
+/** What there was of them by then; undefined is today. Since when a yard has had its machines nobody says. */
 export function thereBy(
   grounds: Laid,
-  era = Infinity,
-): Laid & { landfills: Landfill[]; roads: ClosedRoad[]; forests: YoungForest[] } {
-  const { ponds, landfills = [], roads = [], forests = [] } = grounds;
-  const there = ({ from = -Infinity }: { from?: number }) => era >= from;
+  era?: number,
+): Laid & { landfills: Landfill[]; depots: Depot[]; roads: ClosedRoad[]; forests: YoungForest[] } {
+  const { ponds, landfills = [], depots = [], roads = [], forests = [] } = grounds;
+  const there = ({ from = -Infinity }: { from?: number }) => (era ?? Infinity) >= from;
   return {
     ...grounds,
     ponds: ponds.filter(there),
     landfills: landfills.filter(there),
+    depots: era === undefined ? depots : [],
     roads: roads.filter(there),
     // As far as its trees had grown by then; as a dump it looks alike in every year.
-    forests: forests.map((forest) => ({ ...forest, seen: Math.max(forest.dump - 1, Math.min(era, forest.seen)) })), // prettier-ignore
+    forests: forests.map((forest) => ({ ...forest, seen: Math.max(forest.dump - 1, Math.min(era ?? Infinity, forest.seen)) })), // prettier-ignore
   };
 }

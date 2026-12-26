@@ -37,6 +37,8 @@ export type LocalGrounds = Pick<RuntimeLifeSounds, 'videoke'> &
   };
 
 const SHOPS = ['building_daytime', 'building_market', 'building_station'] as const;
+/** How loud it is from inside a bar beside a house's, how far that carries, m, and how near it seems through a wall. */
+const BAR = { level: 0.75, carries: 70, muffled: 0.45 } as const;
 /** Seconds of singing, then of rest, at a videoke. */
 const SONGS = [58, 240] as const;
 /** At the consecration. */
@@ -51,7 +53,7 @@ const singing = ([sing, rest]: readonly [number, number], seconds: number) =>
   seconds % (sing + rest) < sing ? 1 : 0;
 
 /** How near the nearest of these is to one who hears `reach` meters, 0-1, and on which side. */
-function nearest(s: Surroundings, reach: number, sites: readonly Site[] = []) {
+function nearest(s: Surroundings, reach: number, sites: readonly Pick<Site, 'lng' | 'lat'>[] = []) {
   let best = { level: 0, pan: 0 };
   for (const site of sites) {
     const from = hearFrom(s, site);
@@ -137,19 +139,22 @@ export function groundLoops(
   const service: ReturnType<typeof groundLoops> = rite
     ? [[rite.name, close * fade(church.level), church.pan, church.level, rite.turn]]
     : [];
+  const songs = singing(SONGS, seconds);
+  // Where people sit outside, the nearest bar has it going behind its walls (nightlife/). Elsewhere one
+  // house in the neighborhood has the machine out, and keeps it down during a service; the next singer
+  // is on the other side.
+  const bar = nearest(s, BAR.carries, s.places.filter(({ kind }) => kind === 'karaoke')); // prettier-ignore
+  const house = videoke && inHours(videoke.hours, hour) && since === undefined ? homes : 0;
+  const inside = BAR.level * close * fade(bar.level);
+  const sung: ReturnType<typeof groundLoops>[number] =
+    inside > house
+      ? ['videoke', inside * songs, bar.pan, BAR.muffled * bar.level]
+      : ['videoke', house * songs, Math.floor(seconds / (SONGS[0] + SONGS[1])) % 2 ? 0.5 : -0.6];
   const indoors = s.dark ? 0 : Math.sqrt(clamp(4 * mall.share)) * (1 - market.level);
   return [
     ...service,
     ['homes', homes, houses],
-    // One house in the neighborhood has the machine out, and keeps it down during a service; the
-    // next singer is on the other side.
-    [
-      'videoke',
-      videoke && inHours(videoke.hours, hour) && since === undefined
-        ? homes * singing(SONGS, seconds)
-        : 0,
-      Math.floor(seconds / (SONGS[0] + SONGS[1])) % 2 ? 0.5 : -0.6,
-    ],
+    sung,
     ['schoolyard', campus * yard * (1 - 0.85 * air.rain), school.pan],
     ['lesson', campus * lesson, school.pan],
     ['market', close * fade(market.level) * (0.55 + 0.45 * full) * opens, market.pan, market.level],

@@ -5,10 +5,11 @@
  * is driven from here, and going out it is one of the traffic again. Only in today's city, and only
  * near the view.
  */
-import { bandVisibility, type DialogueChoice, type DialogueWork, type EmojiMood, type Landfill } from '@atlas/shared'; // prettier-ignore
+import { bandVisibility, type DialogueWork, type EmojiMood, type Landfill } from '@atlas/shared'; // prettier-ignore
 import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import type { Pose } from '../../fields/way';
 import type { Spot } from '../../fields/land';
+import { Bubbles, type Talk } from '../bubbles';
 import { LIFE_ZOOM } from '../config';
 import { apart } from '../../math';
 import type { CrashWorld } from '../crash';
@@ -50,8 +51,7 @@ export const LANDFILL = {
   short: 0.6,
   tries: 0.5,
   stuck: 120,
-  /** A bubble shows for so long, s, and one says or shows something as often as this, 0-1. */
-  bubble: 2.8,
+  /** One says or shows something as often as this, 0-1. */
   says: 0.6,
   /** How much dust each raises, beside a car on a dirt road. */
   dust: { truck: 0.7, digger: 1.1, spreader: 0.35 },
@@ -95,7 +95,7 @@ export class LandfillWork {
   private mouth: Mouth | undefined;
   private readonly box: LngLatBounds;
   /** What a driver says or shows, and until when. */
-  private readonly bubbles = new Map<object, { id: string; mood: EmojiMood; says?: DialogueWork; poke?: true; until: number }>(); // prettier-ignore
+  private readonly bubbles: Bubbles;
   private readonly told = new WeakMap<Truck, Truck['part']>();
   private time = 0;
 
@@ -105,6 +105,7 @@ export class LandfillWork {
   ) {
     this.yard = new Yard(landfill);
     this.seed = hashString(landfill.id) >>> 0;
+    this.bubbles = new Bubbles(landfill.id);
     const [lngs, lats] = [0, 1].map((axis) => landfill.yard.map((at) => at[axis]!)) as [number[], number[]]; // prettier-ignore
     this.box = [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
   }
@@ -316,8 +317,7 @@ export class LandfillWork {
     else this.bubble(mover, 'thumbs', 'emptied');
   }
   private bubble(owner: object, mood: EmojiMood, says?: DialogueWork, poke?: true) {
-    const id = `${this.yard.landfill.id}/${Math.round(this.time * 10)}`;
-    this.bubbles.set(owner, { id, mood, until: this.time + LANDFILL.bubble, ...(says && { says }), ...(poke && { poke }) }); // prettier-ignore
+    this.bubbles.give(owner, this.time, mood, says, poke);
   }
   /** Somebody clicks on one of the vehicles there: its driver waves, or sweats at the levers. Nobody sits in one that rests. */
   tapped(owner: object): TapReply | undefined {
@@ -333,18 +333,11 @@ export class LandfillWork {
     zoom: number,
     bounds: LngLatBounds | undefined,
     present: (owner: object, agent: VisibleAgent) => VisibleAgent,
-    talk?: { lines: ReadonlyMap<DialogueWork, readonly DialogueChoice[]>; emoji: boolean },
+    talk?: Talk,
   ) {
-    for (const [owner, { until }] of this.bubbles) if (this.time > until) this.bubbles.delete(owner); // prettier-ignore
+    this.bubbles.pass(this.time);
     const says = (owner: object, agent: VisibleAgent) => {
-      const bubble = this.bubbles.get(owner);
-      if (bubble && talk) {
-        const { id, mood } = bubble;
-        const all = (bubble.says && talk.lines.get(bubble.says)) ?? [];
-        const line = all[Math.floor(sample(hashString(id), 0, 13) * all.length)];
-        if (line) agent.speech = { id, exchangeId: line.id, line: 0 };
-        else if (talk.emoji) agent.emoji = { id, subject: 'driver', mood, event: true, ...(bubble.poke && { poke: true }) }; // prettier-ignore
-      }
+      this.bubbles.dress(owner, agent, talk);
       return present(owner, agent);
     };
     if (!this.dozers.length || bandVisibility(LIFE_ZOOM.vehicle, zoom) < 1) return;

@@ -212,7 +212,10 @@ export type WildSound =
   // (grounds/garden/).
   | 'swing'
   | 'giggle'
-  | 'found';
+  | 'found'
+  // Glasses that meet at a table outside, and a laugh all around it (nightlife/tables.ts).
+  | 'toast'
+  | 'merry';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

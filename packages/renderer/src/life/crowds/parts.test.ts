@@ -104,6 +104,24 @@ describe('where the tide takes the traffic', () => {
     expect(comesBy(LifeLine.roadMajor, -1)).toBe(DRIFT.comes);
     for (const kind of [LifeLine.roadMinor, LifeLine.roadMajor]) expect(comesBy(kind, 0)).toBe(1);
   });
+  it('draws whoever drives into a street that is out for the evening, not into a market', () => {
+    const plain = { vehicle: 'car', line: main } as Mover,
+      code = exits[side]!;
+    const share = () =>
+      Array.from({ length: 100 }, (_, i) =>
+        drawExit(life, plain, life.first(main), exits, (i + 0.5) / 100),
+      ).filter((one) => one === code).length;
+    const before = share();
+    const fills = (shoppers: object) => life.marketLines.set(code >> 1, { row: { shoppers }, full: 1 } as never); // prettier-ignore
+    fills({ per_100m: 50, hours: [] });
+    expect(share()).toBe(before);
+    fills({ per_100m: 50, evening: { tables: [] }, stroll: { pace_mps: 3 } });
+    expect(share()).toBeGreaterThan(before * 1.4);
+    life.packed = new Set([code]);
+    expect(share()).toBe(before);
+    life.packed = undefined;
+    life.marketLines.clear();
+  });
   it('has tricycles turn to where people call for one', () => {
     const plain = { vehicle: 'tricycle', line: main } as Mover,
       code = exits[side]!;

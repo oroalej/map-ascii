@@ -25,6 +25,7 @@ import type { Slapping } from '../storm/sights';
 import type { Tilt } from '../tilt';
 import type { Stand } from './stand';
 import type { Beam } from '../touch/flashlight';
+import type { NightLight } from '../nightlife';
 import type { LiveTouch } from '../touch/touches';
 import type { GlowScene } from './glow';
 import type { Post } from '../river/ways';
@@ -59,6 +60,16 @@ export type PickGrid = {
 export const Marked = { trees: 1, stands: 2, leans: 4 } as const;
 /** All of those: what lies on the ground stays under what stands on it, and behind a building that leans. */
 export const OFF_GROUND = Marked.trees | Marked.stands | Marked.leans;
+
+/** Draws what lies on the ground, or falls there, but not over anything that leans. */
+export function grounded(gl: GL, { shown }: Pick<DrawingFrame, 'shown'>, draw: () => void) {
+  if (!shown) return draw();
+  gl.enable(gl.STENCIL_TEST);
+  gl.stencilFunc(gl.EQUAL, 0, Marked.leans);
+  gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+  draw();
+  gl.disable(gl.STENCIL_TEST);
+}
 
 export type DrawingFrame = PickGrid & {
   /** The canvas's own, not the scene's. */
@@ -131,6 +142,8 @@ export type DrawingFrame = PickGrid & {
   screens?: readonly LitScreen[] | undefined;
   /** The lines of fire that creep over the fields by night (fields/burning.ts). */
   fieldFires?: readonly FieldFire[] | undefined;
+  /** The strings of bulbs where people sit outside (nightlife/lights.ts). */
+  nightLights?: readonly NightLight[] | undefined;
   /** Whether a place is without power just now, for lights that only a drawing knows of. */
   unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;

@@ -3,7 +3,7 @@
  * converts them to typed arrays for the cell pass, off the main thread.
  */
 import {
-  isGrounds,
+  groundsFrom,
   isQuarters,
   readRoofColors,
   waysOf,
@@ -53,6 +53,7 @@ let rivers = false;
 let lawns = false;
 let unpaved: ReadonlySet<string> | undefined;
 let concrete: ReadonlySet<string> | undefined;
+let promenades: ReadonlyMap<string, number> | undefined;
 let humps = false;
 let bamboo = 0;
 let overgrowth = false;
@@ -69,7 +70,7 @@ let grounds: { url: string; boxes: readonly BBox[] } | undefined;
 let laidOut: Promise<Grounds | undefined> | undefined;
 function groundsAt(tile: TileAddress): Promise<Grounds | undefined> | undefined {
   if (!grounds || !mayHold(grounds.boxes, tile)) return undefined;
-  laidOut ??= awaited(grounds.url, (data) => (isGrounds(data) ? data : undefined)).then((of) => {
+  laidOut ??= awaited(grounds.url, groundsFrom).then((of) => {
     if (of) scope.postMessage({ type: 'grounds', grounds: of });
     return of;
   });
@@ -128,6 +129,7 @@ async function handle(request: WorkerRequest) {
   if (request.type === 'surfaces') {
     unpaved = request.unpaved === undefined ? undefined : waysOf(request.unpaved);
     concrete = request.concrete === undefined ? undefined : waysOf(request.concrete);
+    promenades = request.promenades && new Map(Object.entries(request.promenades));
     return;
   }
   if (request.type === 'bamboo') {
@@ -243,6 +245,7 @@ async function handle(request: WorkerRequest) {
     past ? { creeks: planting?.creeks } : planting,
     past ? undefined : concrete,
     past ? undefined : colors,
+    past ? undefined : promenades,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

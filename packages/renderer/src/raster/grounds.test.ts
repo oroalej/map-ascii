@@ -1,3 +1,4 @@
+import type { Grounds } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { COURSE, FOREST, GARDEN, GROUNDS } from '../grounds/testing';
 import { HERE, placeAt } from '../wildlife/frog-testing';
@@ -55,6 +56,14 @@ it('is asked for only by the tiles that it lies in', () => {
   expect(mayHold([box], at(16, placeAt(3000, 0)))).toBe(false);
   expect(mayHold([box], at(16, placeAt(0, -3000)))).toBe(false);
   expect(mayHold([], tile)).toBe(false);
+});
+
+it('has the palms of a field as trees of today, from close by', () => {
+  const open = { fields: [{ ring: [placeAt(0, 0), placeAt(90, 0), placeAt(90, 90)], way: 0, year: [[1, 'corn']], palms: [placeAt(20, 10), placeAt(60, 20)] }], gullies: [], tracks: [] } as Grounds['open']; // prettier-ignore
+  const palms = (z: number, era?: number) => all((withGrounds({}, { courses: [], ponds: [], open }, at(z), era) as Record<string, ReturnType<typeof layer>>)[LAYER]); // prettier-ignore
+  expect(palms(16).map(({ properties }) => properties)).toMatchObject([{ class: 'tree', variant: 'palm' }, { class: 'tree', variant: 'palm' }]); // prettier-ignore
+  expect(palms(12)).toEqual([]);
+  expect(palms(16, 1990)).toEqual([]);
 });
 
 it('lays a road that is closed from the year it was seen, and clears what stood on it', () => {

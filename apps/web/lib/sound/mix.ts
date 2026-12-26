@@ -373,6 +373,9 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   towtruck: 'truck',
   tractor: 'truck',
   bulldozer: 'truck',
+  excavator: 'truck',
+  dumptruck: 'truck',
+  grader: 'truck',
   bicycle: 'bicycle',
   motorboat: 'motorboat',
   banca: 'paddle',
@@ -385,6 +388,7 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
 const HUMS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, number>> = {
   tractor: 0.3,
   bulldozer: 0.35,
+  excavator: 0.3,
 };
 /** The side of the nearest rooster that is drawn, if one is: whoever sees it expects that one to crow. */
 function sideOfRooster(s: Surroundings): number | null {
@@ -430,6 +434,7 @@ const VEHICLE_CALLS: Partial<Record<string, ShotName>> = {
   bus: 'airBrake',
   truck: 'airBrake',
   garbagetruck: 'airBrake',
+  dumptruck: 'airBrake',
   // One without its farmer, however it is packed.
   carabao: 'moo',
 };
@@ -481,9 +486,16 @@ const PLACE_SOUNDS: Record<Surroundings['places'][number]['kind'], Heard | undef
   thresher: 'motorboat',
   hose: 'hose',
   steam: 'steam',
+  grill: 'sizzle',
+  tables: 'crowd',
   pump: undefined,
   torrent: undefined,
+  // Heard with the neighborhood's own (grounds.ts).
+  karaoke: undefined,
 };
+
+/** So many people talk where all the tables outside are taken (nightlife/). */
+const TABLES = 20;
 
 /** Each water sounds by what holds it; the smaller, the less of the view it needs. */
 const WATERS = [
@@ -683,7 +695,8 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
     const { kind, force = 1 } = place;
     const name = PLACE_SOUNDS[kind];
     if (!name || !moveTo(place)) continue;
-    hear(name, force ** 2);
+    // A front with all its tables taken is a crowd by itself.
+    hear(name, kind === 'tables' ? TABLES * force : force ** 2);
     // A small fire crackles; only a big one roars.
     if (kind === 'fire') hear('fireRoar', force ** 4);
   }
