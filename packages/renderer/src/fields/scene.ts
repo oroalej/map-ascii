@@ -49,8 +49,6 @@ export type FieldScene = WildScene & {
 };
 
 export type Harvest = Wild & {
-  /** Smoke (life/exhaust.ts `PUFF_STRIDE`). */
-  puffs?: readonly number[];
   /** What of theirs is heard for as long as it is there. */
   places?: readonly SoundingPlace[];
 };

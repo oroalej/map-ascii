@@ -36,3 +36,19 @@ export const apart = (a: readonly [number, number], b: readonly [number, number]
 /** The shortest turn from one heading to another, radians. */
 export const turnFrom = (from: number, to: number) =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/**
+ * What goes to its target little by little, most of the way in so many `seconds`: told where to and the
+ * time, it says how far it is. It starts there, and may be asked again for the same moment.
+ */
+export function easing(seconds: number): (target: number, time: number) => number {
+  let at: number | undefined;
+  let last = -Infinity;
+  return (target, time) => {
+    const passed = Math.max(0, time - last);
+    last = Math.max(last, time);
+    at = at === undefined ? target : target + (at - target) * Math.exp(-passed / seconds);
+    if (Math.abs(at - target) < 0.005) at = target;
+    return at;
+  };
+}
