@@ -64,8 +64,8 @@ it('hears what has no place from near and far, the far ones softer', () => {
 it('falls silent with the others, and where the visitor no longer is', () => {
   const after = (then: Parameters<typeof listen>[2]) =>
     listen(12, 600, then).filter(({ now }) => now >= 600).length;
-  // Somebody is always in the middle of it.
-  expect(Array.from({ length: 12 }, () => after({})).some((heard) => heard > 0)).toBe(true);
+  // One time in three somebody is in the middle of it, so in a hundred times always.
+  expect(Array.from({ length: 100 }, () => after({})).some((heard) => heard > 0)).toBe(true);
   for (let i = 0; i < 12; i++) {
     expect(after({ call: { ...chirp, perMinute: 0 } })).toBe(0);
     expect(after({ view: view(0.001) })).toBe(0);
