@@ -1,8 +1,8 @@
 /**
  * What burning straw gives off, for the heaps that smolder by day (fires.ts) and the lines of fire by
- * night (lines.ts): smoke that goes with the wind, and sparks.
+ * night (lines.ts): smoke that goes with the wind (drawn by columns.ts), and sparks.
  */
-import { puffLook, sample } from '../../life/exhaust';
+import { sample } from '../../life/exhaust';
 import type { WindNow } from '../../life/wind';
 import { between, easeOut } from '../../touch/ink';
 import type { Pen } from '../../touch/touches';
@@ -39,13 +39,9 @@ export const SMOKE = {
   /** How far it is run ahead at first sight, s, and in steps of how many. */
   ahead: 26,
   step: 0.4,
-  /** On a map that leans (columns.ts): how high it comes in a calm, m, how much less in a wind of 1, and how soon, s. */
+  /** How high it comes in a calm, m, how much less in a wind of 1, and how soon, s. */
   climbs: { top: 24, less: 9, soon: 7 },
-  /** From how much ground to a character, m, every second or third of them is enough. */
-  fewer: [1.5, 3],
 } as const;
-const THICK = puffLook('straw', true),
-  STEAM = puffLook('petrol', false);
 
 type Puff = {
   x: number;
@@ -152,28 +148,6 @@ export function smoke(fire: Fume, scene: FieldScene, dt: number, share: number, 
     if (puff.age >= 1) old++;
   }
   if (old) fire.puffs = fire.puffs.filter(({ age }) => age < 1);
-}
-
-/**
- * The puffs as the frame takes them (life/exhaust.ts `PUFF_STRIDE`), and how fast the quickest goes,
- * m/s: the oldest first, so a fresh one goes over it, and what is too much of it goes unseen.
- */
-export function puffsOf(
-  fires: readonly Fume[],
-  { ground, wide }: FieldScene,
-  inView: (at: { x: number; y: number }) => boolean,
-): { puffs: number[]; fastest: number } {
-  const every = 1 + SMOKE.fewer.filter((from) => wide > from).length;
-  const all = fires.flatMap(({ puffs }) => puffs).sort((a, b) => b.age - a.age);
-  const puffs: number[] = [];
-  let fastest = 0;
-  for (const puff of all.slice(-SMOKE.most)) {
-    if (puff.ordinal % every || !inView(puff)) continue;
-    const [lng, lat] = ground.lngLat([puff.x, puff.y]);
-    puffs.push(-1, lng, lat, puff.age, puff.steam ? STEAM : THICK);
-    fastest = Math.max(fastest, Math.hypot(puff.vx, puff.vy));
-  }
-  return { puffs, fastest };
 }
 
 /** Within some m of the view. */
