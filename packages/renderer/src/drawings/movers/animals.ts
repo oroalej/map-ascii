@@ -175,7 +175,8 @@ export function birdLook(pen: Pen, agent: VisibleAgent, x: number, y: number) {
     // From further away it is a mark, and another one with its head down.
     if (head !== undefined) step = size > 1 ? +(head === 2) : head;
     if (afoot) pen.flags = (pen.flags & ~CellBit.bird) | CellBit.person;
-  } else if (time && (species === 'bat' || flutters)) step = WINGS[beat(pen, agent, FLUTTER) & 3]!;
+  } else if (time && (species === 'bat' || flutters))
+    step = WINGS[beat(pen, agent, size > 2 ? FLUTTER / 3 : FLUTTER) & 3]!;
   else if (time && idOf(agent) !== undefined)
     // Between beats it glides, the longer the slower its wings. Down to a mark, where each beat is
     // another character, it glides more and beats slower, or it would only flicker.
