@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import type { DrawingFrame } from '../drawings/frame';
-import { LONE_LAMP } from '../life/config';
+import { LONE_LAMP, ROW_LAMP } from '../life/config';
 import { LAMP_TINTS, LampState } from '../life/lights';
+import { STREAK } from '../life/streaks';
 import { uniformVectors } from '../shaders/uniforms.test-utils';
 import { LIGHT, packLights, signsShow, STRIDE } from './draw';
 import { signFragment } from './signs';
@@ -68,6 +69,18 @@ it('lights the ground round a lone lamp that burns, all round and in its own col
   expect(out[9]).toBeCloseTo(LAMP_TINTS[0]![1]!);
   expect(count({ fixtures: [lamp({ rising: { pool: 0, tint: 1 } })] })).toBe(0);
   expect(count({ fixtures: [lamp()], unpowered: () => true })).toBe(0);
+});
+
+it('lights a promenade brighter, and leaves the lanterns of a plaza to their own light', () => {
+  const lantern = { style: 'lantern' };
+  expect(count({ fixtures: [lamp(lantern)] })).toBe(1);
+  expect(out[4]).toBe(ROW_LAMP.radius);
+  expect(out[7]).toBeCloseTo(ROW_LAMP.strength);
+  // Warm, whatever its number.
+  STREAK.colors.lamp.forEach((part, i) => expect(out[8 + i]).toBeCloseTo(part));
+  expect(count({ fixtures: [lamp({ ...lantern, out: true, rising: { pool: 0.5, tint: 0 } })] })).toBe(1); // prettier-ignore
+  expect(out[7]).toBeCloseTo(ROW_LAMP.strength / 2);
+  expect(count({ fixtures: [lamp({ ...lantern, site: true })] })).toBe(0);
 });
 
 it('keeps to the nearest where there are too many', () => {

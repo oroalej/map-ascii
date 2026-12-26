@@ -135,6 +135,7 @@ it('extracts drawable sites only when active, while finishing queued supplementa
       undefined,
       undefined,
       undefined,
+      undefined,
     );
   }
   send({ type: 'residential', key: 'residential/12/1/2', z: 12, x: 1, y: 2 });
@@ -193,6 +194,7 @@ it.each([false, true])(
       undefined,
       folklore ? new Set(['osm:way/5']) : undefined,
       undefined,
+      undefined,
     );
   },
 );
@@ -219,7 +221,7 @@ it('has tiles wait for the quarters, and does without them when they fail', asyn
     send({ type: 'quarters', url: '/test.quarters.json' });
     send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
     await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledOnce());
-    expect(fixtures.geometry.mock.lastCall!.at(-8)).toEqual(given);
+    expect(fixtures.geometry.mock.lastCall!.at(-9)).toEqual(given);
     const told = scope.postMessage.mock.calls.some(
       ([m]) => (m as { type: string }).type === 'quarters',
     );
@@ -252,14 +254,17 @@ it('has tiles of today wait for the roof colors, and does without them when they
     const send = (data: WorkerRequest) => scope.onmessage!({ data } as MessageEvent<WorkerRequest>);
     send({ type: 'init', url: '/test.pmtiles' });
     send({ type: 'roofs', url: '/test.roofs.json' });
+    send({ type: 'surfaces', promenades: { 'osm:way/9': 15 } });
     send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
     await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledOnce());
-    const given = fixtures.geometry.mock.lastCall!.at(-1) as RoofColors | undefined;
+    const given = fixtures.geometry.mock.lastCall!.at(-2) as RoofColors | undefined;
     expect(given?.own(roofNumber('osm:way/7'))).toBe(blue);
-    // Nobody measured the roofs of another year.
+    expect(fixtures.geometry.mock.lastCall!.at(-1)).toEqual(new Map([['osm:way/9', 15]]));
+    // Nobody measured the roofs of another year, and its promenade had no lamps yet.
     send({ type: 'history', history: HISTORY });
     send({ type: 'tile', key: '1573@16/1/2', z: 16, x: 1, y: 2, era: 1573 });
     await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledTimes(2));
+    expect(fixtures.geometry.mock.lastCall!.at(-2)).toBeUndefined();
     expect(fixtures.geometry.mock.lastCall!.at(-1)).toBeUndefined();
   }
 });
@@ -289,9 +294,9 @@ it('builds a tile of another year even where the archive has none', async () => 
   expect(fixtures.geometry).toHaveBeenCalledOnce();
   expect(fixtures.geometry.mock.calls[0]![0]).toHaveProperty('history_poi');
   // Its roofs keep to what is known of them.
-  expect(fixtures.geometry.mock.lastCall!.at(-8)).toBe(false);
+  expect(fixtures.geometry.mock.lastCall!.at(-9)).toBe(false);
   // Nobody knows of a lone lamp then.
-  expect(fixtures.geometry.mock.lastCall!.at(-5)).toBe(false);
+  expect(fixtures.geometry.mock.lastCall!.at(-6)).toBe(false);
 });
 
 it('identifies failed drawable and residential requests so their queue slots can be released', async () => {

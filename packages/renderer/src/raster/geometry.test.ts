@@ -2174,6 +2174,24 @@ describe('buildTileGeometry life', () => {
     expect(buildTileGeometry(minorRoad, createIdRegistry(), far).life.lamps).toHaveLength(0);
   });
 
+  it('lines a promenade with lanterns on both sides, and with no other lamps', () => {
+    const roads = (cls: string) =>
+      layer([feature(2, { class: cls, id: 'osm:way/9' }, [[[500, 0], [500, 2000]]])]); // prettier-ignore
+    const lampsOf = (cls: string, at: typeof tile, ways?: ReadonlyMap<string, number>) => {
+      const between = Array.from({ length: 17 }, () => undefined);
+      const given = [{ roads: roads(cls) }, createIdRegistry(), at, 16, ...between, ways];
+      const { life } = buildTileGeometry(...(given as Parameters<typeof buildTileGeometry>));
+      return [...(life.lampStyles ?? [])].map((style) => LAMP_STYLES[style]);
+    };
+    const ways = new Map([['osm:way/9', 15]]);
+    const all = lampsOf('road_minor', tile, ways);
+    expect(all.length).toBeGreaterThan(20);
+    expect(all.length % 2).toBe(0);
+    for (const cls of ['road_minor', 'road_mid'])
+      expect(new Set(lampsOf(cls, tile, ways))).toEqual(new Set(['lantern']));
+    expect(lampsOf('road_minor', tile)).not.toContain('lantern');
+  });
+
   it('tells each streetlight its street: by its name, or as a way of its own', () => {
     const road = (id: string, y: number, name?: string) =>
       feature(2, { class: 'road_mid', id, ...(name && { name }) }, [

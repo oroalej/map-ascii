@@ -82,7 +82,7 @@ const ACCIDENT = [
 /** What somebody of a crowd (`life.crowds`) says: `got-off` the train, `after-mass`, `under-cover` until
  * the rain is over, for the `next-ride` in line, and at a market when somebody `haggles` or has
  * `bought` something. On a street that comes alive at night (`life.nightlife`), somebody `at-table` outside
- * and whoever cooks `at-grill`. */
+ * and whoever cooks `at-grill`; and whoever has stopped on a promenade to look out over the water, `at-river`. */
 const CROWD = [
   ...[
     'got-off',
@@ -93,6 +93,7 @@ const CROWD = [
     'bought',
     'at-table',
     'at-grill',
+    'at-river',
   ],
 ] as const;
 /** At the landfill: whoever waves a truck back to its place (`backing-up`), and its driver once it is empty. */

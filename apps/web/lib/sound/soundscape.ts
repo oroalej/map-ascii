@@ -144,7 +144,8 @@ export function startSoundscape(
       .then((places) => {
         if (stopped) return;
         const at = (ids: readonly string[]) => places.filter(({ id }) => ids.includes(id));
-        const crowds = life?.stalls?.filter((row) => row.spacing_m && row.shoppers);
+        // Where people are out for a walk, the stalls are no market that fills up.
+        const crowds = life?.stalls?.filter((row) => row.spacing_m && row.shoppers && !('stroll' in row.shoppers)); // prettier-ignore
         if (market) local.markets = { sites: at(market.places), hours: market.hours, crowds };
         const towers = at(ringing?.places ?? []);
         if (!towers.length) return;

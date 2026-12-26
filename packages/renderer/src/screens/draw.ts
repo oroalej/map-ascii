@@ -12,8 +12,8 @@ import { tiltUniforms } from '../drawings/tilt';
 import { drawEachWall } from '../drawings/walls';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { LONE_LAMP } from '../life/config';
-import type { StreetFixture } from '../life/fixtures';
+import { LONE_LAMP, ROW_LAMP } from '../life/config';
+import { inRow, type StreetFixture } from '../life/fixtures';
 import { LampState, LAMP_TINTS } from '../life/lights';
 import { STREAK } from '../life/streaks';
 import { optionalProgram } from '../optional-programs';
@@ -54,12 +54,12 @@ const placed =
   };
 
 type Lamp = Extract<StreetFixture, { kind: 'streetlight' }>;
-/** The lone lamps of a list of hardware, which is the same one until something changes. */
+/** The lone lamps and the lanterns of the promenades of a list of hardware, which is the same one until something changes. */
 const lone = new WeakMap<readonly StreetFixture[], readonly Lamp[]>();
 const loneOf = (fixtures: readonly StreetFixture[]) => {
   let own = lone.get(fixtures);
   if (!own) {
-    own = fixtures.filter((one): one is Lamp => one.kind === 'streetlight' && one.style === 'bulb');
+    own = fixtures.filter((one): one is Lamp => one.kind === 'streetlight' && (one.style === 'bulb' || inRow(one))); // prettier-ignore
     lone.set(fixtures, own);
   }
   return own;
@@ -115,13 +115,15 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
     shine({ at, way, half: width / 2, reach: LIGHT.reach, high, bright: LIGHT.bright, colors });
   }
   shining(frame, shine);
-  for (const { out: off, state, tip, seed, rising } of loneOf(fixtures)) {
+  for (const lamp of loneOf(fixtures)) {
+    const { out: off, state, tip, seed, rising } = lamp;
     if ((off && !rising) || state === LampState.dead) continue;
     // One that comes on may blink; its light on the ground only grows.
     const { pool, tint } = rising ?? { pool: 1, tint: 0 };
     if (!pool || frame.unpowered?.(tip)) continue;
-    const color = LAMP_TINTS[(tint || seed >> 3) - 1] ?? STREAK.colors.lamp;
-    const { radius: reach, high, strength } = LONE_LAMP;
+    const row = inRow(lamp);
+    const color = LAMP_TINTS[(tint || (row ? 0 : seed >> 3)) - 1] ?? STREAK.colors.lamp;
+    const { radius: reach, high, strength } = row ? ROW_LAMP : LONE_LAMP;
     shine({ at: tip, reach, high, bright: strength * pool, colors: [color, color] });
   }
   lights.sort((a, b) => a.off - b.off).splice(LIGHT.most);

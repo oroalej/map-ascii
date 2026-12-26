@@ -1697,6 +1697,8 @@ export const STREETLIGHT = {
 } as const;
 /** The light of a lone lamp (raster/lone-lamps.ts): smaller than a streetlight's, dimmer, and lower, m. */
 export const LONE_LAMP = { radius: 10, strength: 0.75, high: 3.4 } as const;
+/** The colored light of a promenade's lantern (raster/promenades.ts): the lights of a row run into each other. */
+export const ROW_LAMP = { radius: 11, strength: 1.2, high: 3.6 } as const;
 
 /**
  * Headlight beams (life/lights.ts `packBeams`): a moving vehicle's lights reach `length` m ahead,

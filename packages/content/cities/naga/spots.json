@@ -201,6 +201,11 @@
       "timed": ["night"]
     },
     {
+      "id": "esplanade",
+      "shows": "Lanterns along the riverside road, their light in the water, stalls and people out for a walk",
+      "camera": { "lat": 13.6133, "lng": 123.1859, "zoom": 18.4 }
+    },
+    {
       "id": "golf",
       "shows": "Fairways, greens, sand and the carts' paths of the golf course in Carolina",
       "camera": { "lat": 13.6474, "lng": 123.2655, "zoom": 18.2 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CityStreets } from './schemas';
-import { runtimeWays, waysOf } from './surfaces';
+import { runtimePromenades, runtimeWays, waysOf } from './surfaces';
 
 const source = 'OpenStreetMap surface tags';
 const ways = ['osm:way/1498102160', 'osm:way/23519056', 'osm:way/23519060', 'osm:way/7'];
@@ -24,4 +24,20 @@ describe.each(['unpaved', 'concrete'])('the %s roads of a city', (surface) => {
     expect(parse({ ways: ['osm:way/0023'], source })).toBe(false);
     expect(parse({ ways, source, surface: 'dirt' })).toBe(false);
   });
+});
+
+it('tells the page how far apart the lanterns of its promenades are, by their ways', () => {
+  const walk = {
+    id: 'by-the-river',
+    roads: [ways[0]!, ways[1]!],
+    lanterns_m: 15,
+    source: { title: source },
+  };
+  const accepts = (...promenades: object[]) => CityStreets.safeParse({ promenades }).success;
+  expect(accepts(walk)).toBe(true);
+  expect(accepts()).toBe(false);
+  expect(accepts({ ...walk, lanterns_m: 2 })).toBe(false);
+  expect(accepts({ ...walk, source: undefined })).toBe(false);
+  expect(accepts(walk, { ...walk, id: 'again' })).toBe(false);
+  expect(runtimePromenades([walk])).toEqual({ [ways[0]!]: 15, [ways[1]!]: 15 });
 });

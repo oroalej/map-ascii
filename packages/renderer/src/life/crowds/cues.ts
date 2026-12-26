@@ -29,7 +29,7 @@ export const CROWD_CUES = {
 const SALT = 0x6375_6573;
 
 /** What somebody is at. `curb`: waits to cross; `late`: runs over; `soaked`: runs in the
- * rain; `bought`: has something from the market already. */
+ * rain; `bought`: has something from the market already; `view`: has stopped to look at the river. */
 export type Doing =
   | Exclude<CrowdScene, 'crossing' | 'train'>
   | 'platform'
@@ -42,12 +42,14 @@ export type Doing =
   | 'cab'
   | 'shops'
   | 'haggles'
-  | 'bought';
+  | 'bought'
+  | 'view';
 const FEELS: Partial<Record<Doing, { moods: readonly EmojiMood[]; line?: CrowdMoment }>> = {
   work: { moods: ['sleepy', 'coffee', 'rushing', 'phone'] },
   school: { moods: ['study', 'playful', 'sleepy'] },
   home: { moods: ['tired', 'hungry', 'relaxed'] },
   stroll: { moods: ['happy', 'curious', 'hungry'] },
+  view: { moods: ['photo', 'relaxed', 'love', 'windy'], line: 'at-river' },
   mass: { moods: ['angelic', 'hungry', 'happy'], line: 'after-mass' },
   platform: { moods: ['bored', 'phone', 'impatient'] },
   arrives: { moods: ['happy', 'phone', 'tired'], line: 'got-off' },

@@ -52,6 +52,7 @@ let rivers = false;
 let lawns = false;
 let unpaved: ReadonlySet<string> | undefined;
 let concrete: ReadonlySet<string> | undefined;
+let promenades: ReadonlyMap<string, number> | undefined;
 let humps = false;
 let bamboo = 0;
 let overgrowth = false;
@@ -125,6 +126,7 @@ async function handle(request: WorkerRequest) {
   if (request.type === 'surfaces') {
     unpaved = request.unpaved === undefined ? undefined : waysOf(request.unpaved);
     concrete = request.concrete === undefined ? undefined : waysOf(request.concrete);
+    promenades = request.promenades && new Map(Object.entries(request.promenades));
     return;
   }
   if (request.type === 'bamboo') {
@@ -231,6 +233,7 @@ async function handle(request: WorkerRequest) {
     past ? { creeks: planting?.creeks } : planting,
     past ? undefined : concrete,
     past ? undefined : colors,
+    past ? undefined : promenades,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

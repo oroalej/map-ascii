@@ -348,7 +348,8 @@ const openTiles = (atlas: AtlasState) => {
     source.setOldTrees({ share: old.share, kinds });
   }
   if (options.climate?.overgrowth) source.setOvergrowth();
-  if (options.unpaved || options.concrete) source.setSurfaces(options.unpaved, options.concrete);
+  const { unpaved, concrete, promenades } = options;
+  if (unpaved || concrete || promenades) source.setSurfaces({ unpaved, concrete, promenades });
   const fileAt = (url: string) => new URL(url, atlas.canvas.ownerDocument.baseURI).href;
   if (options.quartersUrl) source.setQuarters(fileAt(options.quartersUrl));
   if (options.roofsUrl) source.setRoofs(fileAt(options.roofsUrl));

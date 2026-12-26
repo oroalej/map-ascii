@@ -68,6 +68,34 @@ const boxed = (points: readonly TilePoint[], reach: number) => {
 };
 
 /**
+ * Where a piece of a street, from `a` to `b`, crosses a lattice of the world along its main axis, as
+ * streetlights are placed: every `step`, `phase` of one on. `n` is always the same for a place, and
+ * `rate` how much of the axis goes by along the street.
+ */
+export function* crossings(
+  a: TilePoint,
+  b: TilePoint,
+  step: number,
+  origin: TilePoint,
+  phase = 0,
+): Generator<{ n: number; foot: TilePoint; hx: number; hy: number; rate: number }> {
+  const long = Math.hypot(b.x - a.x, b.y - a.y);
+  if (!long) return;
+  const [hx, hy] = [(b.x - a.x) / long, (b.y - a.y) / long];
+  const level = Math.abs(hx) >= Math.abs(hy);
+  const [from, rate] = level ? [origin.x + a.x, hx] : [origin.y + a.y, hy];
+  const to = from + rate * long;
+  for (
+    let n = Math.ceil(Math.min(from, to) / step - phase);
+    (n + phase) * step <= Math.max(from, to);
+    n++
+  ) {
+    const t = ((n + phase) * step - from) / rate;
+    if (t >= 0 && t < long) yield { n, foot: { x: a.x + hx * t, y: a.y + hy * t }, hx, hy, rate };
+  }
+}
+
+/**
  * `LAMP_STRIDE` numbers a lamp, as `placeTileLamps` has them. A tile's unit is `unitMeters` there, and
  * `across` m at the equator: the lattice of the world goes by that, for every row of tiles has its own
  * `unitMeters`.
@@ -106,26 +134,17 @@ export function placeLoneLamps(
     // Lanes side by side have theirs at places of their own.
     const phase = sample(id, 0, DRAWS.phase);
     for (let i = 1; i < points.length; i++) {
-      const [a, b] = [points[i - 1]!, points[i]!];
-      const long = Math.hypot(b.x - a.x, b.y - a.y);
-      if (!long) continue;
-      const [hx, hy] = [(b.x - a.x) / long, (b.y - a.y) / long];
-      // Where it crosses a lattice of the world, along its main axis, as streetlights are placed.
-      const level = Math.abs(hx) >= Math.abs(hy);
-      const [from, rate] = level ? [origin.x + a.x, hx] : [origin.y + a.y, hy];
-      const to = from + rate * long;
-      for (
-        let n = Math.ceil(Math.min(from, to) / step - phase);
-        (n + phase) * step <= Math.max(from, to);
-        n++
-      ) {
-        const t = ((n + phase) * step - from) / rate;
-        if (t < 0 || t >= long) continue;
+      for (const { n, foot, hx, hy, rate } of crossings(
+        points[i - 1]!,
+        points[i]!,
+        step,
+        origin,
+        phase,
+      )) {
         if (sample(id, n, DRAWS.there) >= (track ? LONE.track : LONE.lane)) continue;
         // The same side whichever way the line runs.
-        const side = (sample(id, n, DRAWS.side) < 0.5 ? 1 : -1) * ((level ? hx : hy) < 0 ? -1 : 1);
+        const side = (sample(id, n, DRAWS.side) < 0.5 ? 1 : -1) * (rate < 0 ? -1 : 1);
         const [nx, ny] = [-hy * side, hx * side];
-        const foot = { x: a.x + hx * t, y: a.y + hy * t };
         const p = { x: foot.x + nx * off, y: foot.y + ny * off };
         add(id, n, p, { x: -nx, y: -ny }, foot, LONE.arm);
       }

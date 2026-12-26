@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { metersPerUnit } from '../raster/geometry';
 import { activityLevels, STALL_ROWS } from './config';
 import { LifeBuilder, LifeLine } from './geometry';
-import { closeIn, marketPace, MARKET_STREET } from './market-street';
+import { closeIn, marketPace, MARKET_STREET, sideOf } from './market-street';
 import { hashString, LifeWorld, type Mover, TileLife } from './simulate';
 
 const tile = { z: 16, x: 55192, y: 30264 };
@@ -44,6 +44,14 @@ it('lines both sides of a street with stalls, their goods to it, and no other st
     expect(near.filter((by) => by > 0).every((by) => by > 5)).toBe(true);
   }
   expect(new Set(stalls.map(({ side }) => side)).size).toBe(2);
+});
+
+it('keeps to one side of the street where the pack says so, whichever way that runs', () => {
+  const sides = (side: StallRow['side']) =>
+    new Set(life([{ ...row, side }]).stalls.filter(({ hours }) => hours).map((s) => Math.sign(s.y - 1500))); // prettier-ignore
+  expect(sides('north')).toEqual(new Set([-1]));
+  expect(sides('south')).toEqual(new Set([1]));
+  expect([[1, 0], [-1, 0], [0, 1], [0, -1]].map(([hx, hy]) => sideOf('west', { hx: hx!, hy: hy! })).slice(2)).toEqual([1, -1]); // prettier-ignore
 });
 
 it('leaves everybody else in the tile as they were', () => {

@@ -2,6 +2,7 @@ import type {
   BBox,
   CityGatherings,
   LayFile,
+  Promenades,
   CameraState,
   CityHistory,
   CityNames,
@@ -141,6 +142,8 @@ export type AtlasOptions = {
   unpaved?: string | undefined;
   /** Which streets are concrete (`streets.concrete`), written the same way. */
   concrete?: string | undefined;
+  /** Its promenades (`streets.promenades`, as `runtimePromenades` writes them). */
+  promenades?: Promenades | undefined;
   /**
    * Space simulation steps out by zoom and rest the worker after each (pacing.ts `STEP_PACE`).
    * False asks for a step on every drawn frame. Default: true.

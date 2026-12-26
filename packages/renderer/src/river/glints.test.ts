@@ -119,6 +119,16 @@ it('throws them out on its own side of a bridge', () => {
   expect(east!.south).toBeCloseTo(0, 5);
 });
 
+it('has the lanterns of a promenade in the water from behind its bank, and no others', () => {
+  const at = [0, -45] as const,
+    lantern = { style: 'lantern' } as const;
+  const [row] = night([lamp(at, NORTH, lantern)]).of();
+  expect(row!.power).toBeGreaterThan(0.2);
+  expect(row!.long).toBeGreaterThan(GLINTS.long[0]);
+  expect(night([lamp(at, NORTH, { ...lantern, site: true })]).of()).toHaveLength(0);
+  expect(night([lamp(at, NORTH)]).of()).toHaveLength(0);
+});
+
 it('has none for a lamp too far away, by day, or for one that is dead or out', () => {
   expect(night([lamp([0, -52], NORTH)]).of()).toHaveLength(0);
   const near = lamp([0, -22], NORTH);
