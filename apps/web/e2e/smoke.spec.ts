@@ -181,7 +181,9 @@ for (const city of cities) {
         await expect.poll(() => query(page)).toEqual(before);
         expect(errors).toEqual([]);
       });
-      test("plays a season's events, and has the season in the URL while it shows", async ({ page }) => {
+      test("plays a season's events, and has the season in the URL while it shows", async ({
+        page,
+      }) => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
         const { seasonChoice, eventsSeason, street, before } = await openSeasons(page);
