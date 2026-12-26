@@ -28,7 +28,7 @@ export type LayFile = { lines: string; corner: [number, number]; cols: number; r
 
 export const LAY = { arc: 48, square: 64 } as const;
 /** What the whole numbers in the file count: degrees, radians and 1/m. */
-const UNITS = { place: 1e-5, heading: 1e-3, bend: 1e-5 } as const;
+const UNITS = { place: 1e-5, heading: 1e-3, bend: 1e-4 } as const;
 /** No arc bends more sharply than this, 1/m, or plots inside the bend would have no room. */
 export const SHARPEST = 1 / 100;
 /**
@@ -38,6 +38,11 @@ export const SHARPEST = 1 / 100;
 const MOST = { arcs: 60_000, blocks: 5900, cols: 1024, rows: 2048 } as const;
 /** The blocks along a line, at the most: they are 102.4 m long, and there are some past its ends. */
 const blocksOf = (arcs: number) => Math.ceil((arcs * LAY.arc) / 102.4) + 11;
+
+/** Whether the page has room for so many lines. */
+export const hasRoom = ({ lines }: Pick<Lay, 'lines'>) =>
+  lines.reduce((sum, { bends }) => sum + bends.length + 2, 0) <= MOST.arcs &&
+  lines.reduce((sum, { bends }) => sum + blocksOf(bends.length), 0) <= MOST.blocks;
 
 /** A line as the file has it, so whoever makes one can go on from where it really is. */
 export const layUnits = {

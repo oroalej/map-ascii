@@ -8,15 +8,24 @@ const ALPHA = [
   (13 * N ** 2) / 48 - (3 * N ** 3) / 5,
   (61 * N ** 3) / 240,
 ];
+const BETA = [
+  N / 2 - (2 / 3) * N ** 2 + (37 / 96) * N ** 3,
+  N ** 2 / 48 + N ** 3 / 15,
+  (17 / 480) * N ** 3,
+];
+const DELTA = [
+  2 * N - (2 / 3) * N ** 2 - 2 * N ** 3,
+  (7 / 3) * N ** 2 - (8 / 5) * N ** 3,
+  (56 / 15) * N ** 3,
+];
 const SCALE = 0.9996;
 const FALSE_EAST = 500_000;
 const FALSE_NORTH = 10_000_000;
 
+export type UtmZone = { zone: number; south: boolean };
+
 /** East and north on the grid of a zone, m. */
-export function toUtm(
-  [lng, lat]: readonly number[],
-  { zone, south }: { zone: number; south: boolean },
-): [number, number] {
+export function toUtm([lng, lat]: readonly number[], { zone, south }: UtmZone): [number, number] {
   const phi = (lat! * Math.PI) / 180;
   const lambda = ((lng! - (zone * 6 - 183)) * Math.PI) / 180;
   const k = (2 * Math.sqrt(N)) / (1 + N);
@@ -33,4 +42,24 @@ export function toUtm(
     FALSE_EAST + SCALE * RECTIFYING * east,
     (south ? FALSE_NORTH : 0) + SCALE * RECTIFYING * north,
   ];
+}
+
+/** The longitude and latitude of what `toUtm` gives. */
+export function fromUtm(
+  [east, north]: readonly number[],
+  { zone, south }: UtmZone,
+): [number, number] {
+  const y = (north! - (south ? FALSE_NORTH : 0)) / (SCALE * RECTIFYING);
+  const x = (east! - FALSE_EAST) / (SCALE * RECTIFYING);
+  let [xi, eta] = [y, x];
+  BETA.forEach((b, i) => {
+    const k = 2 * (i + 1);
+    xi -= b * Math.sin(k * y) * Math.cosh(k * x);
+    eta -= b * Math.cos(k * y) * Math.sinh(k * x);
+  });
+  const conformal = Math.asin(Math.sin(xi) / Math.cosh(eta));
+  let lat = conformal;
+  DELTA.forEach((d, i) => (lat += d * Math.sin(2 * (i + 1) * conformal)));
+  const lambda = Math.atan2(Math.sinh(eta), Math.cos(xi));
+  return [zone * 6 - 183 + (lambda * 180) / Math.PI, (lat * 180) / Math.PI];
 }

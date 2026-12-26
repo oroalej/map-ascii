@@ -3162,6 +3162,30 @@ export const City = z
         source: z.string().trim().min(1),
       })
       .optional(),
+    /**
+     * Draw the woods, grass and fields that nobody mapped (`<city>.greens.pmtiles`), told apart in
+     * Sentinel-2's pictures of these days. Without it, such ground is bare earth.
+     */
+    greens: z
+      .strictObject({
+        /** The names of clear pictures from all through the year, all of one square of its grid. */
+        scenes: z
+          .array(
+            z
+              .string()
+              .regex(
+                /^S2[A-D]_\d{1,2}[C-X][A-Z]{2}_\d{8}_\d+_L2A$/,
+                'expected a Sentinel-2 L2A picture',
+              ),
+          ) // prettier-ignore
+          .min(6)
+          .max(24)
+          .refine((scenes) => new Set(scenes).size === scenes.length, 'a picture is named twice'),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
     region: z.union([
       z.strictObject({
         name: z.string().min(1),

@@ -45,9 +45,10 @@ function squaresOf(life: LifeGeometry): Uint8Array {
   // What was mapped as one field comes in slivers that touch: together they are the field.
   for (const { kind, rings } of unpackFootprints(life.fields))
     if (kind === 'farmland') fill(squares, rings, 1);
-  // A hut, a pond.
-  for (const { kind, rings } of areasOf(life) ?? [])
-    if (kind === 'blocked') fill(squares, rings, 0);
+  // A hut, a pond; and a street, as fields that no map has go on under it (raster/greens.ts).
+  if (squares.includes(1))
+    for (const { kind, rings } of areasOf(life) ?? [])
+      if (kind === 'blocked' || kind === 'carriageway') fill(squares, rings, 0);
   return squares;
 }
 

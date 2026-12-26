@@ -37,6 +37,10 @@ const LINES = {
   reach: 420,
   /** The least farmland that one is worth having for, m². */
   least: 9000,
+  /** And by how much that grows for each of its arcs, as long as there are too many, m². */
+  more: 900,
+  /** Of how many squares of farmland at most it is asked which line they are nearest to. */
+  asked: 20_000,
 } as const;
 /** Squares that farmland is counted in, m. */
 const GRAIN = 16;
@@ -267,7 +271,12 @@ function squaresIn(rings: readonly Point[][]): Point[] {
   return out;
 }
 
-export function layOf(features: readonly Feature[], center: LngLat): Lay | undefined {
+/** `fits`: whether there is room for all of its lines; else those with the least farmland make way. */
+export function layOf(
+  features: readonly Feature[],
+  center: LngLat,
+  fits: (lay: Lay) => boolean = () => true,
+): Lay | undefined {
   const frame = localFrame(center);
   const toGround = (at: Position): Point => {
     const [x, y] = frame.toMeters(at);
@@ -288,50 +297,6 @@ export function layOf(features: readonly Feature[], center: LngLat): Lay | undef
   const corners = rings.flat(2);
   if (!corners.length) return undefined;
 
-  let lines = joined(waysOf(features, toGround))
-    .flatMap(
-      ({ kind, at }) =>
-      cornered(paced(at, LINES.step)).map((piece) => ({ kind, at: smoothed(piece, LINES.smooth[kind]) })), // prettier-ignore
-    )
-    .filter(({ at }) => at.length * LINES.step >= LINES.shortest)
-    .map(({ kind, at }): LayLine => ({ ...bendsAlong(at, toLngLat, toGround), ...(kind === 'water' && { water: true }) })); // prettier-ignore
-  // Those with hardly any farmland go, the least first, and it falls to the others.
-  for (;;) {
-    const all = lines.flatMap((line, i) => arcsOf(line, toGround(line.from), i));
-    const nearest = nearestArc(all);
-    const used = lines.map(() => ({ squares: 0, from: Infinity, to: -Infinity }));
-    for (const at of spots) {
-      const found = nearest(at);
-      if (!found) continue;
-      const line = used[found.arc.line]!;
-      line.squares++;
-      line.from = Math.min(line.from, found.along);
-      line.to = Math.max(line.to, found.along);
-    }
-    const least = LINES.least / GRAIN ** 2;
-    const poor = used.map(({ squares }, i) => ({ squares, i })).filter(({ squares }) => squares < least); // prettier-ignore
-    if (!poor.length) {
-      // Of what is left only the stretches beside a field.
-      lines = lines.map((line, i) => {
-        const { from, to } = used[i]!;
-        const first = Math.max(0, Math.min(line.bends.length - 1, Math.floor(from / LAY.arc) - 1));
-        const last = Math.min(line.bends.length, Math.max(first + 1, Math.ceil(to / LAY.arc) + 1));
-        const start = arcsOf(line, toGround(line.from))[first + 1]!;
-        return {
-          ...line,
-          from: toLngLat([start.x, start.y]).map(layUnits.place) as Point,
-          heading: layUnits.heading(start.heading),
-          bends: line.bends.slice(first, last),
-        };
-      });
-      break;
-    }
-    poor.sort((a, b) => a.squares - b.squares);
-    const empty = poor.filter(({ squares }) => !squares).length;
-    const gone = new Set(poor.slice(0, Math.max(empty, Math.ceil(poor.length / 3))).map(({ i }) => i)); // prettier-ignore
-    lines = lines.filter((_, i) => !gone.has(i));
-  }
-
   const pad = LAY.square;
   let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [x, y] of corners) {
@@ -347,5 +312,58 @@ export function layOf(features: readonly Feature[], center: LngLat): Lay | undef
   for (const [x, y] of [...spots, ...corners])
     for (const [dx, dy] of [[-GRAIN, -GRAIN], [GRAIN, -GRAIN], [-GRAIN, GRAIN], [GRAIN, GRAIN]] as const) // prettier-ignore
       farmed[Math.floor((y + dy - y0) / LAY.square) * cols + Math.floor((x + dx - x0) / LAY.square)] = 1; // prettier-ignore
-  return { lines, corner, cols, rows, farmed };
+
+  let lines = joined(waysOf(features, toGround))
+    .flatMap(
+      ({ kind, at }) =>
+      cornered(paced(at, LINES.step)).map((piece) => ({ kind, at: smoothed(piece, LINES.smooth[kind]) })), // prettier-ignore
+    )
+    .filter(({ at }) => at.length * LINES.step >= LINES.shortest)
+    .map(({ kind, at }): LayLine => ({ ...bendsAlong(at, toLngLat, toGround), ...(kind === 'water' && { water: true }) })); // prettier-ignore
+  // Those with hardly any farmland go, the least first, and it falls to the others.
+  // Some of its squares speak for the others where there are a great many.
+  const every = Math.ceil(spots.length / LINES.asked);
+  const asked = spots.filter((_, i) => i % every === 0);
+  const least = LINES.least / GRAIN ** 2 / every;
+  /** What it must have for each of its arcs besides, once there is no room for all of them. */
+  let more = 0;
+  for (;;) {
+    const all = lines.flatMap((line, i) => arcsOf(line, toGround(line.from), i));
+    const nearest = nearestArc(all);
+    const used = lines.map(() => ({ squares: 0, from: Infinity, to: -Infinity }));
+    for (const at of asked) {
+      const found = nearest(at);
+      if (!found) continue;
+      const line = used[found.arc.line]!;
+      line.squares++;
+      line.from = Math.min(line.from, found.along);
+      line.to = Math.max(line.to, found.along);
+    }
+    const poor = used
+      .map(({ squares }, i) => ({ worth: squares / (least + more * lines[i]!.bends.length), i }))
+      .filter(({ worth }) => worth < 1);
+    if (!poor.length) {
+      // Of what is left only the stretches beside a field.
+      const beside = lines.map((line, i) => {
+        const { from, to } = used[i]!;
+        const first = Math.max(0, Math.min(line.bends.length - 1, Math.floor(from / LAY.arc) - 1));
+        const last = Math.min(line.bends.length, Math.max(first + 1, Math.ceil(to / LAY.arc) + 1));
+        const start = arcsOf(line, toGround(line.from))[first + 1]!;
+        return {
+          ...line,
+          from: toLngLat([start.x, start.y]).map(layUnits.place) as Point,
+          heading: layUnits.heading(start.heading),
+          bends: line.bends.slice(first, last),
+        };
+      });
+      const lay: Lay = { lines: beside, corner, cols, rows, farmed };
+      if (fits(lay)) return lay;
+      more += LINES.more / GRAIN ** 2 / every;
+      continue;
+    }
+    poor.sort((a, b) => a.worth - b.worth);
+    const empty = poor.filter(({ worth }) => !worth).length;
+    const gone = new Set(poor.slice(0, Math.max(empty, Math.ceil(poor.length / 3))).map(({ i }) => i)); // prettier-ignore
+    lines = lines.filter((_, i) => !gone.has(i));
+  }
 }

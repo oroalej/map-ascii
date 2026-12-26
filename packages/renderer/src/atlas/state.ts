@@ -345,6 +345,7 @@ const openTiles = (atlas: AtlasState) => {
   const fileAt = (url: string) => new URL(url, atlas.canvas.ownerDocument.baseURI).href;
   if (options.quartersUrl) source.setQuarters(fileAt(options.quartersUrl));
   if (options.roofsUrl) source.setRoofs(fileAt(options.roofsUrl));
+  if (options.greensUrl) source.setGreens(fileAt(options.greensUrl));
   return cache;
 };
 
