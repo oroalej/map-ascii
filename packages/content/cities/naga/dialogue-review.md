@@ -661,3 +661,11 @@ Two original one-speaker calls with five other wordings, for the trucks at the l
 
 - `Atras`, `hop` and `biyahe` are loans that drivers use all over the country.
 - To ask a Naga speaker: whether people say `hinay-hinay` or `luway-luway` to a driver.
+
+## At the hot springs (2026-12-26)
+
+Moods `soaking` and `icy` in `mood-words.json`, for whoever bathes at the hot springs in Panicuason: eleven short lines, for warm water and for cold. **No native speaker has checked them.**
+
+- Bikol's own words: imbong and maimbong (warmth, warm; not init), lipot (lamig), hawak (katawan), pagal (pagod), nguna (muna), takig (nginig), hawas (ahon), alagad (pero), marhay and karahay (mabuti, sarap).
+- Least certain: `aso kan tubig` for steam (`aso` is smoke), `mahawas` for getting out of a pool, and "karahay sa hawak".
+- To ask a Naga speaker: whether hot spring water is `maimbong` or `mainit`.

@@ -1,4 +1,4 @@
-import type { BBox, Grounds as Laid, Landfill } from '@atlas/shared';
+import type { BBox, Grounds as Laid } from '@atlas/shared';
 import type * as GroundsModule from '../grounds';
 import type { Grounds } from '../grounds';
 import type { AtlasState } from './state';
@@ -10,7 +10,7 @@ const SOON = 0.003;
 /** From farther up nothing of theirs can be told apart, but for what the tiles have of it. */
 const FROM = 14.5;
 
-/** The grounds that no map has (grounds/): golf courses, ponds, large fields and landfills, which only who comes near them needs. */
+/** The grounds that no map has (grounds/): golf courses, ponds, large fields, landfills and hot springs, which only who comes near them needs. */
 export class GroundsState {
   private module: typeof GroundsModule | undefined;
   private asked = false;
@@ -62,13 +62,13 @@ export class GroundsState {
   private lay(grounds: Laid, atlas: AtlasState) {
     this.era = atlas.timeline.era;
     const laid = thereBy(grounds, this.era);
-    const { courses, ponds, tilled = [], landfills = [] } = laid;
-    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills?.length; // prettier-ignore
+    const { courses, ponds, tilled = [], landfills = [], springs } = laid;
+    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills?.length && springs.length === this.laid.springs?.length; // prettier-ignore
     if (same) return;
     this.laid = laid;
     this.all = undefined;
     if (this.asked) this.employ(atlas);
-    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...landfills.map(({ yard }) => yard)]; // prettier-ignore
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...landfills.map(({ yard }) => yard), ...springs.map(({ lawn, paths }) => [lawn, ...paths].flat())]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore
@@ -77,8 +77,11 @@ export class GroundsState {
 }
 
 /** What there was of them by then; undefined is today. */
-export function thereBy(grounds: Laid, era = Infinity): Laid & { landfills: Landfill[] } {
-  const { ponds, landfills = [] } = grounds;
+export function thereBy(
+  grounds: Laid,
+  era = Infinity,
+): Laid & Required<Pick<Laid, 'landfills' | 'springs'>> {
+  const { ponds, landfills = [], springs = [] } = grounds;
   const there = ({ from = -Infinity }: { from?: number }) => era >= from;
-  return { ...grounds, ponds: ponds.filter(there), landfills: landfills.filter(there) };
+  return { ...grounds, ponds: ponds.filter(there), landfills: landfills.filter(there), springs: springs.filter(there) }; // prettier-ignore
 }

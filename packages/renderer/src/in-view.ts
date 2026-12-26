@@ -113,6 +113,8 @@ export type Seen =
   | 'pumps'
   | 'golf'
   | 'golfcart'
+  | 'hot-springs'
+  | 'soakers'
   | Known
   | 'corn'
   | 'sugarcane'
@@ -828,7 +830,7 @@ export function lookAround(frame: LookFrame): InView {
     }
     if (names.every((name) => seen.has(name)) || (isPut(agent) && meters > TINY.parked)) continue;
     if (meters > TINY.foot && isKite(agent)) continue;
-    const hidden = agent.kind === 'boat' || agent.aboard ? ashore : covered;
+    const hidden = agent.kind === 'boat' || agent.aboard || agent.bathing ? ashore : covered;
     const shows = (at: Point) =>
       within(bounds, at) && (isAloft(agent) || !hidden(classAt(read, ...read.toCell(...at))));
     if (reaches(agent).some(shows)) for (const name of names) seen.add(name);

@@ -1,8 +1,8 @@
 /**
  * Grounds that somebody laid out and no map has (`<city>.grounds.json`, DATA.md): a golf course with
- * its holes, ponds with banks of earth round them, a landfill, and fields that tractors work. Traced from satellite pictures in the city's
- * pack (`grounds/`) and put together by the pipeline, trees and bunkers too. Zod-free: the tile
- * worker checks it with `isGrounds`.
+ * its holes, ponds with banks of earth round them, a landfill, fields that tractors work, and hot
+ * springs with their pools. Traced from satellite pictures in the city's pack (`grounds/`) and put
+ * together by the pipeline, trees and bunkers too. Zod-free: the tile worker checks it with `isGrounds`.
  */
 type Place = [lng: number, lat: number];
 
@@ -65,12 +65,36 @@ export type TilledField = {
 /** What a tractor makes of a field, one after the other. */
 export const TILLED = ['plowed', 'harrowed', 'planted'] as const;
 export type TilledStage = (typeof TILLED)[number];
-/** `landfills` and `tilled` are missing from a file older than they are. */
+/** A pool people bathe in: how warm it is, °C, how deep, m, and where on its rim the steps go in. */
+export type SpringPool = { ring: Place[]; heat: number; deep: number; steps: Place };
+/** Hot springs that people bathe in. No ring of theirs is closed. */
+export type Springs = {
+  id: string;
+  /** The grass of the clearing, and the paved ground round the pools. */
+  lawn: Place[];
+  decks: Place[][];
+  pools: SpringPool[];
+  /**
+   * The ways people go: on the deck and off it, meeting at corners that they share. The first begins
+   * at the gate, and one leads to the steps of each pool.
+   */
+  paths: Place[][];
+  /** Where planks lead over water, from bank to bank. */
+  bridges: [Place, Place][];
+  lamps: Place[];
+  trees: [lng: number, lat: number, high: number, crown: number][];
+  /** When they are open, h. */
+  hours: [number, number];
+  /** The year they opened. */
+  from?: number;
+};
+/** `landfills`, `tilled` and `springs` are missing from a file older than they are. */
 export type Grounds = {
   courses: GolfCourse[];
   ponds: Pond[];
   landfills?: Landfill[];
   tilled?: TilledField[];
+  springs?: Springs[];
 };
 
 /** How wide the banks of earth between the ponds are, m, from the water out. */
@@ -125,9 +149,31 @@ const isTilled = (value: unknown): value is TilledField => {
   return places(ring, 3) && Number.isFinite(way) && TILLED.includes(lies as TilledStage);
 };
 
+function isSprings(value: unknown): value is Springs {
+  if (!value || typeof value !== 'object') return false;
+  const { id, lawn, decks, pools, paths, bridges, lamps, trees, hours, from } = value as Partial<Springs>; // prettier-ignore
+  const all = <T>(list: readonly T[] | undefined, one: (value: T) => boolean) =>
+    Array.isArray(list) && (list as readonly T[]).every(one);
+  return (
+    typeof id === 'string' &&
+    places(lawn, 3) &&
+    all(decks, (ring) => places(ring, 3)) &&
+    all(
+      pools,
+      ({ ring, heat, deep, steps }) => places(ring, 3) && numbers([heat, deep], 2) && numbers(steps, 2), // prettier-ignore
+    ) &&
+    all(paths, (line) => places(line, 2)) &&
+    all(bridges, (line) => places(line, 2)) &&
+    places(lamps, 0) &&
+    all(trees, (one) => numbers(one, 4)) &&
+    numbers(hours, 2) &&
+    (from === undefined || Number.isInteger(from))
+  );
+}
+
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], tilled = [] } = value as Partial<Grounds>;
+  const { courses, ponds, landfills = [], tilled = [], springs = [] } = value as Partial<Grounds>;
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -138,6 +184,8 @@ export const isGrounds = (value: unknown): value is Grounds => {
     Array.isArray(landfills) &&
     landfills.every(isLandfill) &&
     Array.isArray(tilled) &&
-    tilled.every(isTilled)
+    tilled.every(isTilled) &&
+    Array.isArray(springs) &&
+    springs.every(isSprings)
   );
 };

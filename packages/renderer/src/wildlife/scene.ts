@@ -205,7 +205,10 @@ export type WildSound =
   | 'basket'
   // A golf ball that is hit, and one that drops into the cup (grounds/golfers.ts).
   | 'golfhit'
-  | 'golfcup';
+  | 'golfcup'
+  // Somebody who goes down the steps into a pool or splashes in it, and children who laugh there (grounds/springs/).
+  | 'dip'
+  | 'frolic';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

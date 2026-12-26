@@ -217,7 +217,7 @@ function lay(pen: Pen, agent: VisibleAgent) {
     ? CellBit.boat | Flag.bare
     : kind === 'boat'
       ? CellBit.boat
-      : CellBit.person;
+      : CellBit.person | (agent.bathing ? CellBit.boat : 0);
   if (agent.candle) pen.flags |= Flag.candle;
   if (agent.drawn) {
     parts(pen, agent, agent.drawn, x, y);

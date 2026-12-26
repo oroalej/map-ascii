@@ -9,12 +9,14 @@ it('covers every outline of a pack, however deep, and nothing where there is non
       { golf },
       { ponds: [{ ring: ring(123.1) }] },
       { landfill: { yard: ring(123.3) } },
+      { springs: { lawn: ring(123.4) } },
       {},
     ]),
   ).toEqual([
     [123.2, 13.6, 123.26, 13.62],
     [123.1, 13.6, 123.11, 13.62],
     [123.3, 13.6, 123.31, 13.62],
+    [123.4, 13.6, 123.41, 13.62],
   ]);
   expect(groundBoxes([])).toBeUndefined();
 });

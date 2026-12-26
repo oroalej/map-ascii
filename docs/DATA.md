@@ -128,7 +128,7 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - Write validated `<city>.roofs.json`: per color the hashed ids of the large roofs, the mixes, and a letter for each block. It changes no other output, so `--offline --from 15` runs over tiles that are published, and a building that those lack does no harm.
 
 16. **`16-grounds`**
-   - Skip packs without `grounds/`. Put together what they traced: the golf course with its holes, range and roofs, a tree at each place along its rows, sand by its greens, and the ponds (`lib/grounds.ts`). Trees keep off the fairways, the carts' paths and trees that the map has. Write validated `<city>.grounds.json` (`packages/shared/src/grounds.ts`). It changes no other output, so `--offline --from 16` is enough after a change to them, but for `13-greens`, which leaves out what they cover, and `14-lay`, which reads its fields: then run `--from 13`.
+   - Skip packs without `grounds/`. Put together what they traced: the golf course with its holes, range and roofs, a tree at each place along its rows, sand by its greens, the ponds, and the hot springs (`lib/grounds.ts`). Trees keep off the fairways, the carts' paths and trees that the map has. Write validated `<city>.grounds.json` (`packages/shared/src/grounds.ts`). It changes no other output, so `--offline --from 16` is enough after a change to them, but for `13-greens`, which leaves out what they cover, and `14-lay`, which reads its fields: then run `--from 13`.
 
 Required CLI tools: `tippecanoe`, `gdal`, and optionally `osmium-tool` and the `pmtiles` CLI. Document the install steps in `packages/data/README.md`. Consider a Dockerfile so the pipeline is reproducible.
 
@@ -1006,6 +1006,15 @@ A pack file `grounds/<slug>.json` with a `landfill` or with `tilled` fields (sch
 - `landfill`: `osm_id`, `yard` (all of it, bare ground), `heap`, optional `pit`, `way` (the track in from the road, first point at the road), `face` (from one end to the other of where trucks tip; the heap lies behind it), `deep_m` (how far garbage lies open behind the face), optional `push` (where the second bulldozer works) and `hours`.
 - `tilled`: a list of fields, each with `ring`, `bearing_deg` (the way its strips run), `lies` (`plowed`, `harrowed` or `planted`: what it is like where nobody works) and `worked` for the ones that have tractors.
 - Farm plots, their crews and the mapped surface keep out of both (`Grounds.taken`, `raster/grounds.ts`).
+
+### Hot springs
+
+A pack file `grounds/<slug>.json` with `springs` (`SpringsGround`). Step 16 puts them into `<city>.grounds.json`.
+
+- `lawn` (the grass of the clearing), `decks` (paved ground), and `pools`, each with its `ring`, `heat_c`, `depth_m` and where its `steps` go in. Over 26 °C a pool steams, and the more the warmer it is.
+- `paths` are the ways people go. The first begins at the gate, they meet at corners that they share, and one leads to the steps of each pool. `bridges` are pairs of places from bank to bank.
+- `lamps`, `trees` (place, height and crown), `hours` and, if a source has it, `from`.
+- Keep real and made-up parts apart in the notes of `sources`.
 
 ### Food places and dishes
 

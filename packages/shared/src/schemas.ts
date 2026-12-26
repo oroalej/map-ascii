@@ -487,6 +487,39 @@ export const TilledGround = z.strictObject({
   worked: z.literal(true).optional(),
   lies: z.enum(TILLED),
 });
+/**
+ * Hot springs that people bathe in (grounds.ts): their pools, how warm each is and where its steps go in,
+ * the paved ground round them, and the ways there. The first path begins at the gate.
+ */
+export const SpringsGround = z.strictObject({
+  lawn: SimpleRing,
+  decks: z.array(SimpleRing).min(1),
+  pools: z
+    .array(
+      z.strictObject({
+        ring: SimpleRing,
+        heat_c: z.number().min(10).max(60),
+        depth_m: z.number().min(0.2).max(3),
+        steps: LngLat,
+      }),
+    )
+    .min(1)
+    .max(12),
+  paths: z.array(z.array(LngLat).min(2)).min(1),
+  bridges: z.array(z.tuple([LngLat, LngLat])).default([]),
+  lamps: z.array(LngLat).default([]),
+  trees: z
+    .array(
+      z.strictObject({
+        at: LngLat,
+        height_m: z.number().min(2).max(40),
+        crown_m: z.number().min(1).max(20),
+      }),
+    )
+    .default([]),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+  from: Year.optional(),
+});
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */
 export const SiteStructure = z
@@ -1157,7 +1190,8 @@ export function contentSchemas(languages?: readonly string[]) {
 
   /**
    * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
-   * group of ponds, a landfill or fields that tractors work. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   * group of ponds, a landfill, fields that tractors work or hot springs. Traced as `Landcover` is; step 16
+   * puts them together for the map (DATA.md §2).
    */
   const LaidGrounds = z
     .strictObject({
@@ -1167,12 +1201,13 @@ export function contentSchemas(languages?: readonly string[]) {
       ponds: z.array(PondGround).min(1).optional(),
       landfill: LandfillGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
+      springs: SpringsGround.optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
     })
-    .refine((v) => v.golf || v.ponds || v.landfill || v.tilled, {
-      message: 'needs a golf course, ponds, a landfill or tilled fields',
+    .refine((v) => v.golf || v.ponds || v.landfill || v.tilled || v.springs, {
+      message: 'needs a golf course, ponds, a landfill, tilled fields or springs',
       path: ['golf'],
     });
 
@@ -1604,7 +1639,7 @@ export const CityLay = z.custom<LayFile>((value) => {
     return false;
   }
 }, 'invalid lay');
-/** `<city>.grounds.json`: a golf course, ponds, a landfill and large fields that no map has (grounds.ts). */
+/** `<city>.grounds.json`: a golf course, ponds, a landfill, large fields and hot springs that no map has (grounds.ts). */
 export const CityGrounds = z.custom<Grounds>(isGrounds, 'invalid grounds');
 /** `<city>.silt.json`: the rivers that carry the mountain's mud (silt.ts). */
 export const CitySilt = z.custom<Silt>(isSilt, 'invalid silt');

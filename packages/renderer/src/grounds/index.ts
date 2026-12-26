@@ -19,6 +19,9 @@ import { PondLife } from './pond-life';
 import { Banks } from './ponds';
 import { around, insideOf } from './sheet';
 import { Fills } from './landfill';
+import { Pools } from './springs';
+import { Bathers } from './springs/bathers';
+import { Bath } from './springs/plan';
 import { Tilling } from './tilled';
 
 export class Grounds extends Troops {
@@ -32,10 +35,13 @@ export class Grounds extends Troops {
     const courses = laid.courses.map((course) => courseOf(course, ground));
     const tilling = new Tilling(laid.tilled ?? [], ground);
     this.draws = [new Banks(laid.ponds, ground).draw, tilling.draw];
+    const baths = (laid.springs ?? []).map((springs) => new Bath(springs, ground));
+    const pools = new Pools(baths, ground);
     const [mowing, fills] = [new Mowing(courses, ground), new Fills(laid.landfills ?? [], ground)];
     this.lawns = (...given) => {
       mowing.draw(...given);
       fills.draw(...given);
+      pools.draw(...given);
     };
     const fields = (laid.tilled ?? []).map(({ ring }) => ring),
       yards = (laid.landfills ?? []).map(({ yard }) => yard);
@@ -46,6 +52,7 @@ export class Grounds extends Troops {
         ground,
       ),
       tilling,
+      new Bathers(baths, ground),
     ];
     const rings = [...fields, ...yards].map((ring) => ring.map((at) => ground.meters(at)));
     const boxes = rings.map((ring) => around(ring));

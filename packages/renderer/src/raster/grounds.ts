@@ -1,5 +1,5 @@
 /**
- * The golf course and the ponds that no map has (`<city>.grounds.json`, @atlas/shared grounds.ts), as
+ * The golf course, the ponds and the hot springs that no map has (`<city>.grounds.json`, @atlas/shared grounds.ts), as
  * features of the tiles they lie in: the tile worker adds them beside those of the city's archive, and
  * leaves out the fields that were taken for the course's own grass. How the course is mown, and the
  * banks round the ponds, are drawn over that (grounds/).
@@ -16,10 +16,12 @@ export const GroundKind = {
   golf: 'leisure=golf_course',
   carts: 'golf=cartpath',
   pond: 'water=pond',
+  /** Its rim is a wall and no bank: nothing grows by it, and no fish live in it. */
+  pool: 'leisure=swimming_pool',
 } as const;
 /** How wide the carts' paths are, m, where the map only has a line. */
 const CARTS = 2.4;
-/** From where a tree is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
+/** From where a tree or a lamp is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
 const TREES = { from: 16, past: EXTENT / 16 } as const;
 
 /** At tiles smaller than this they are a character or two, and nothing waits for them. */
@@ -43,7 +45,11 @@ const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
 });
 
 /** The features of a tile of the year `era`, or of today, and the outlines of the courses there. */
-function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number | undefined) {
+function groundsIn(
+  { courses, ponds, springs = [] }: Grounds,
+  tile: TileAddress,
+  era: number | undefined,
+) {
   const features: TileFeatureLike[] = [];
   const outlines: TilePoint[][] = [];
   const put = (place: readonly [number, number]) => lngLatToTile(tile, ...place);
@@ -53,6 +59,16 @@ function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number |
     features.push({ type: 3, properties, loadGeometry: () => [cut] });
     return true;
   }; // prettier-ignore
+  const point = (place: readonly [number, number], past: number, properties: TileFeatureLike['properties']) => {
+    const at = put(place);
+    if (Math.min(at.x, at.y) >= -past && Math.max(at.x, at.y) <= EXTENT + past)
+      features.push({ type: 1, properties, loadGeometry: () => [[at]] });
+  }; // prettier-ignore
+  const plant = (id: string, trees: Grounds['courses'][number]['trees']) => {
+    if (tile.z < TREES.from) return;
+    for (const [i, [lng, lat, height, crown]] of trees.entries())
+      point([lng, lat], TREES.past, { id: `grounds:${id}/tree-${i + 1}`, class: 'tree', kind: 'natural=tree', height, crown }); // prettier-ignore
+  };
   for (const { id, outline, roofs, trees } of courses) {
     if (!area(outline, { id: `grounds:${id}`, class: 'grass', kind: GroundKind.golf })) continue;
     outlines.push(outline.map(put));
@@ -60,17 +76,20 @@ function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number |
       ({ ring, high }, i) =>
       area(ring, { id: `grounds:${id}/roof-${i + 1}`, class: 'building', kind: 'building=civic', height: high }), // prettier-ignore
     );
-    if (tile.z < TREES.from) continue;
-    for (const [i, [lng, lat, height, crown]] of trees.entries()) {
-      const at = put([lng, lat]);
-      if (Math.min(at.x, at.y) < -TREES.past || Math.max(at.x, at.y) > EXTENT + TREES.past)
-        continue;
-      features.push({ type: 1, properties: { id: `grounds:${id}/tree-${i + 1}`, class: 'tree', kind: 'natural=tree', height, crown }, loadGeometry: () => [[at]] }); // prettier-ignore
-    }
+    plant(id, trees);
   }
   for (const [i, { ring, from = -Infinity }] of ponds.entries())
     if (era === undefined || era >= from)
       area(ring, { id: `grounds:pond-${i + 1}`, class: 'water_area', kind: GroundKind.pond });
+  for (const { id, lawn, pools, lamps, trees, from = -Infinity } of springs) {
+    if ((era !== undefined && era < from) || !area(lawn, { id: `grounds:${id}`, class: 'grass', kind: 'landuse=grass' })) continue; // prettier-ignore
+    for (const [i, { ring }] of pools.entries())
+      area(ring, { id: `grounds:${id}/pool-${i + 1}`, class: 'water_area', kind: GroundKind.pool });
+    plant(id, trees);
+    if (tile.z < TREES.from) continue;
+    for (const [i, place] of lamps.entries())
+      point(place, 0, { id: `grounds:${id}/lamp-${i + 1}`, class: 'furniture', variant: 'lamp', lamp_style: 'lantern' }); // prettier-ignore
+  }
   return { features, outlines };
 }
 

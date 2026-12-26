@@ -1,10 +1,10 @@
 /**
- * The golf course, the ponds, the landfill and the large fields that a city's pack has traced
+ * The golf course, the ponds, the landfill, the large fields and the hot springs that a city's pack has traced
  * (`grounds/`), put together for the map (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
-import type { GolfCourse, Grounds, Landfill, LngLat, Oval } from '@atlas/shared';
+import type { GolfCourse, Grounds, Landfill, LngLat, Oval, Springs } from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
 
@@ -176,12 +176,27 @@ const landfillOf = (
   ...(from !== undefined && { from }),
 });
 
+type Bath = NonNullable<LaidGrounds['springs']>;
+const springsOf = (
+  id: string,
+  { lawn, decks, pools, paths, bridges, lamps, trees, hours, from }: Bath,
+): Springs => ({
+  id: id.replace('grounds/', ''),
+  lawn: open(lawn),
+  decks: decks.map(open),
+  pools: pools.map(({ ring, heat_c, depth_m, steps }) => ({ ring: open(ring), heat: heat_c, deep: depth_m, steps })), // prettier-ignore
+  ...{ paths, bridges, lamps, hours },
+  trees: trees.map(({ at: [lng, lat], height_m, crown_m }) => [lng, lat, height_m, crown_m]),
+  ...(from !== undefined && { from }),
+});
+
 /** What the map file of a city has, by its pack and what is mapped round it. */
 export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Feature[]): Grounds => ({
   courses: packs.flatMap(({ id, golf }) => golf ? [courseOf(id.replace('grounds/', ''), golf, mapped)] : []), // prettier-ignore
   ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: open(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
   tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
+  springs: packs.flatMap(({ id, springs }) => (springs ? [springsOf(id, springs)] : [])),
 });
 
 /** What of them says where nothing else may be drawn (`takenBy`, greens.ts): mown ground, and water. */

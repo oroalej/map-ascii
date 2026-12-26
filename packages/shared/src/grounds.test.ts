@@ -22,3 +22,26 @@ it('takes only grounds that are whole', () => {
   ])
     expect(isGrounds(wrong)).toBe(false);
 });
+
+it('takes only hot springs that are whole', () => {
+  const springs = {
+    ...{ id: 'warm', lawn: ring, decks: [ring], bridges: [[place, place]], hours: [7, 22] },
+    pools: [{ ring, heat: 39, deep: 1.5, steps: place }],
+    ...{ paths: [[place, place]], lamps: [place], trees: [[...place, 9, 6]] },
+  };
+  const taken = (more: object = {}) =>
+    isGrounds({ courses: [], ponds: [], springs: [{ ...springs, ...more }] });
+  expect(taken()).toBe(true);
+  expect(taken({ from: 1990, lamps: [] })).toBe(true);
+  for (const wrong of [
+    { id: undefined },
+    { lawn: ring.slice(1) },
+    { pools: [{ ring, heat: 39, deep: 1.5 }] },
+    { pools: undefined },
+    { paths: [[place]] },
+    { trees: [place] },
+    { hours: [7] },
+    { from: 'long ago' },
+  ])
+    expect(taken(wrong)).toBe(false);
+});
