@@ -30,6 +30,7 @@ export * from './bells';
 export * from './peddlers';
 export * from './works';
 export * from './crowds';
+export * from './rides';
 export * from './surfaces';
 export * from './routes';
 export * from './nightlife';

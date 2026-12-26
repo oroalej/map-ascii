@@ -506,6 +506,7 @@ export type FigureName =
   | 'tricycle'
   | 'motorcycle'
   | 'bicycle'
+  | 'pedicab'
   | 'ball';
 
 /**
@@ -542,10 +543,15 @@ export const FLOCKING: Readonly<Record<string, readonly (readonly string[])[]>> 
 /** The ways a drawing by hand faces, when it has any: the rest are these, turned (`artStamp`). */
 export const FACINGS = 3;
 /**
- * What rides the roads turns twice as fine, or it would drive aslant on most of them. A tricycle's
+ * What rides the roads turns twice as fine, or it would drive aslant on most of them. A tricycle's or a pedicab's
  * sidecar is always on its right, so mirroring it won't do: half a turn of it is drawn.
  */
-const FINER: Partial<Record<FigureName, number>> = { motorcycle: 5, bicycle: 5, tricycle: 8 };
+const FINER: Partial<Record<FigureName, number>> = {
+  motorcycle: 5,
+  bicycle: 5,
+  tricycle: 8,
+  pedicab: 8,
+};
 export const facingsOf = (name: FigureName | Figure) =>
   (typeof name === 'string' && FINER[name]) || FACINGS;
 export const sizesOf = (name: FigureName | Figure): Sizes =>

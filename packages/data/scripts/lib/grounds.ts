@@ -1,13 +1,15 @@
 /**
- * The golf course, the ponds, the landfill, the yard of road machines, the large fields and the open country that a city's pack has traced
+ * The golf course, the ponds, the landfill, the yard of road machines, the large fields, the open country, the hot springs, the building sites and the rest that a city's pack has traced
  * (`grounds/`), put together for the map (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
 import {
   cropDay,
+  type ClearedGround,
   type ClosedRoad,
   type Depot,
+  type Garden,
   type GolfCourse,
   type Grounds,
   type Landfill,
@@ -16,6 +18,9 @@ import {
   type Oval,
   type PowerLine,
   type PowerStation,
+  type RebuiltStreet,
+  type Springs,
+  type YoungForest,
 } from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
@@ -187,6 +192,23 @@ const landfillOf = (
   ...(push && { push }),
   ...(from !== undefined && { from }),
 });
+type Cleared = NonNullable<LaidGrounds['site']>;
+const DAY = 86_400_000;
+const siteOf = (id: string, { ring, from, regrown, work }: Cleared): ClearedGround => ({
+  id: id.replace('grounds/', ''),
+  ring: open(ring),
+  ...(from !== undefined && { from }),
+  ...(regrown && { regrown: { ...regrown, bare: regrown.bare.map(open), hollows: regrown.hollows.map(open) } }), // prettier-ignore
+  ...(work && workOf(work)),
+});
+const workOf = ({ buildings, ...work }: NonNullable<Cleared['work']>) => ({
+  ...work,
+  // Along its front, with that on the left.
+  buildings: buildings.map(({ at, front_deg, size_m: [long, deep], storeys, began, days }) => ({
+    ...{ at, way: wayOf((front_deg + 90) % 360), long, deep, storeys },
+    ...{ began: Date.parse(began) / DAY, days },
+  })),
+});
 
 /** To a meter: satellite pictures are good to some 10. */
 const toMeter = (places: LngLat[]) =>
@@ -212,7 +234,7 @@ const depotOf = (
 });
 /** A road's pieces, each with a name of its own; those of one road that meet share the place where they do. */
 const roadsOf = (id: string, roads: NonNullable<LaidGrounds['roads']>): ClosedRoad[] =>
-  roads.flatMap(({ name, width_m, pieces }, r) =>
+  roads.flatMap(({ name, width_m, pieces, replaces, paving }, r) =>
     pieces.map(({ line, made, from, shut }, i) => ({
       id: `${id.replace('grounds/', '')}/${r + 1}-${i + 1}`,
       ...(name && { name }),
@@ -221,8 +243,90 @@ const roadsOf = (id: string, roads: NonNullable<LaidGrounds['roads']>): ClosedRo
       made,
       ...(from !== undefined && { from }),
       ...(shut && { shut }),
+      ...(replaces && { instead: replaces }),
+      ...(paving && i === pieces.length - 1 && { paving: { since: dayOf(paving.since), pace: paving.m_per_day } }), // prettier-ignore
     })),
   );
+
+const dayOf = (date: string) => Date.parse(date) / 86_400_000;
+/** Along a rebuilt street: how long the stretches are whose room is told, and the most of it that anybody needs, m. */
+const ROOM = { every: 24, most: 3.6, step: 0.4, joins: 3, wall: 0.3 } as const;
+
+/**
+ * A street that is rebuilt, from where they begin: with what comes in from the sides, and how much
+ * room the houses leave beside it.
+ */
+export function rebuiltOf(
+  { name, osm_id, width_m: wide, line: ends, since, until }: NonNullable<LaidGrounds['rebuilt']>,
+  mapped: readonly Feature[],
+): RebuiltStreet {
+  const own = mapped.find(({ properties }) => properties?.id === osm_id);
+  if (own?.geometry.type !== 'LineString')
+    throw new Error(`${name}: the map has no street ${osm_id}`);
+  const places = own.geometry.coordinates.map(([lng, lat]): LngLat => [
+    round(lng!, 6),
+    round(lat!, 6),
+  ]);
+  const far = ([lng, lat]: LngLat) => Math.hypot(lng - ends[0][0], lat - ends[0][1]);
+  const line = far(places[0]!) < far(places.at(-1)!) ? places : places.reverse();
+  const { at } = plane(line[0]!);
+  const spots = line.map(at);
+  const starts = [0];
+  for (let i = 1; i < spots.length; i++) starts.push(starts[i - 1]! + Math.hypot(spots[i]![0] - spots[i - 1]![0], spots[i]![1] - spots[i - 1]![1])); // prettier-ignore
+  const total = starts.at(-1)!;
+  /** How far along it a place is, how far off, and on which side: 1 is its right. */
+  const beside = ([x, y]: Spot) => {
+    let best = { along: 0, off: Infinity, side: 1 };
+    for (let i = 1; i < spots.length; i++) {
+      const [[ax, ay], [bx, by]] = [spots[i - 1]!, spots[i]!];
+      const [dx, dy] = [bx - ax, by - ay];
+      const long = Math.hypot(dx, dy) || 1;
+      const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / long ** 2));
+      const [ox, oy] = [x - ax - t * dx, y - ay - t * dy];
+      const off = Math.hypot(ox, oy);
+      if (off < best.off) best = { along: starts[i - 1]! + t * long, off, side: Math.sign(dx * oy - dy * ox) || 1 }; // prettier-ignore
+    }
+    return best;
+  };
+  const mouths: RebuiltStreet['mouths'] = [];
+  const room = [0, 1].map(() => Array.from({ length: Math.ceil(total / ROOM.every) }, () => ROOM.most)) as RebuiltStreet['room']; // prettier-ignore
+  const [first] = line;
+  const near = ([lng, lat]: Position) => Math.abs(lng! - first![0]) < 0.03 && Math.abs(lat! - first![1]) < 0.03; // prettier-ignore
+  for (const { geometry, properties } of mapped) {
+    if (geometry.type === 'LineString' && properties?.id !== osm_id) {
+      const all = geometry.coordinates;
+      if (!near(all[0]!)) continue;
+      for (const [end, next] of [
+        [all[0]!, all[1]!],
+        [all.at(-1)!, all.at(-2)!],
+      ] as const) {
+        const { along, off } = beside(at(end));
+        if (off > ROOM.joins || along < 1 || along > total - 1) continue;
+        mouths.push([Math.round(along), beside(at(next)).side, (Number(properties?.width) || 3) / 2]); // prettier-ignore
+      }
+    }
+    if (properties?.class !== 'building' || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')) continue; // prettier-ignore
+    const rings = geometry.type === 'Polygon' ? [geometry.coordinates[0]!] : geometry.coordinates.map(([outer]) => outer!); // prettier-ignore
+    for (const ring of rings) {
+      if (!near(ring[0]!)) continue;
+      const corners = ring.map(at);
+      for (let i = 1; i < corners.length; i++) {
+        const [[ax, ay], [bx, by]] = [corners[i - 1]!, corners[i]!];
+        const parts = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay)));
+        for (let part = 0; part <= parts; part++) {
+          const t = part / parts;
+          const { along, off, side } = beside([ax + (bx - ax) * t, ay + (by - ay) * t]);
+          const free = room[side < 0 ? 0 : 1];
+          const piece = Math.floor(along / ROOM.every);
+          const left = Math.max(0, Math.floor((off - wide / 2 - ROOM.wall) / ROOM.step) * ROOM.step); // prettier-ignore
+          if (along > 0 && along < total && left < free[piece]!) free[piece] = round(left, 1);
+        }
+      }
+    }
+  }
+  mouths.sort(([a], [b]) => a - b);
+  return { id: osm_id, name, line, wide, days: [dayOf(since), dayOf(until)], mouths, every: ROOM.every, room }; // prettier-ignore
+}
 const stationOf = (id: string, station: NonNullable<LaidGrounds['station']>): PowerStation => {
   const { name, yard, gravel, gates, frames, buses, banks, transformers, height_m } = station;
   return {
@@ -243,6 +347,39 @@ const linesOf = (id: string, lines: NonNullable<LaidGrounds['power_lines']>): Po
     ...(tied && { tied }),
   }));
 
+const gardenOf = (id: string, garden: NonNullable<LaidGrounds['garden']>): Garden => {
+  const { maze, paths, path_m, beds, playground, hours } = garden;
+  return {
+    id: id.replace('grounds/', ''),
+    maze: { at: maze.at, way: wayOf(maze.bearing_deg), cells: maze.cells, pitch: maze.cell_m },
+    ...{ paths, wide: path_m, hours },
+    beds: beds.map(({ at: [lng, lat], size_m: [long, wide], bearing_deg }) => [lng, lat, long / 2, wide / 2, wayOf(bearing_deg)]), // prettier-ignore
+    ...(playground && { play: [...playground.at, wayOf(playground.bearing_deg)] }),
+  };
+};
+const forestOf = (id: string, forest: NonNullable<LaidGrounds['forest']>): YoungForest => {
+  const { name, osm_id, ring, bearing_deg, rows_m, trees_m, dump_until, planted, seen, gate } =
+    forest;
+  return {
+    id: id.replace('grounds/', ''),
+    ...{ name, of: osm_id, ring: open(ring), way: wayOf(bearing_deg), apart: [rows_m, trees_m] },
+    ...{ dump: dump_until, planted: planted.map(({ by, share }) => [by, share]), seen, gate },
+  };
+};
+type Bath = NonNullable<LaidGrounds['springs']>;
+const springsOf = (
+  id: string,
+  { lawn, decks, pools, paths, bridges, lamps, trees, hours, from }: Bath,
+): Springs => ({
+  id: id.replace('grounds/', ''),
+  lawn: open(lawn),
+  decks: decks.map(open),
+  pools: pools.map(({ ring, heat_c, depth_m, steps }) => ({ ring: open(ring), heat: heat_c, deep: depth_m, steps })), // prettier-ignore
+  ...{ paths, bridges, lamps, hours },
+  trees: trees.map(({ at: [lng, lat], height_m, crown_m }) => [lng, lat, height_m, crown_m]),
+  ...(from !== undefined && { from }),
+});
+
 /** What the map file of a city has, by its pack and what is mapped round it. */
 export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Feature[]): Grounds => ({
   courses: packs.flatMap(({ id, golf }) => golf ? [courseOf(id.replace('grounds/', ''), golf, mapped)] : []), // prettier-ignore
@@ -250,6 +387,7 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
   depots: packs.flatMap(({ id, depot }) => (depot ? [depotOf(id, depot)] : [])),
   tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
+  springs: packs.flatMap(({ id, springs }) => (springs ? [springsOf(id, springs)] : [])),
   open: {
     fields: packs.flatMap(({ open: all }) => all?.fields ?? []).map(({ ring, bearing_deg, year, palms, ...life }) => ({
       ...{ ring: toMeter(open(ring)), way: wayOf(bearing_deg), ...life },
@@ -262,6 +400,10 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   roads: packs.flatMap(({ id, roads }) => (roads ? roadsOf(id, roads) : [])),
   stations: packs.flatMap(({ id, station }) => (station ? [stationOf(id, station)] : [])),
   lines: packs.flatMap(({ id, power_lines }) => (power_lines ? linesOf(id, power_lines) : [])),
+  streets: packs.flatMap(({ rebuilt }) => (rebuilt ? [rebuiltOf(rebuilt, mapped)] : [])),
+  sites: packs.flatMap(({ id, site }) => (site ? [siteOf(id, site)] : [])),
+  gardens: packs.flatMap(({ id, garden }) => (garden ? [gardenOf(id, garden)] : [])),
+  forests: packs.flatMap(({ id, forest }) => (forest ? [forestOf(id, forest)] : [])),
 });
 
 /** What of them says where nothing else may be drawn (`takenBy`, greens.ts): mown ground, and water. */

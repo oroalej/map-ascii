@@ -508,8 +508,8 @@ export class Egrets implements Troop {
       };
     };
     agents.forEach((agent, index) => {
-      const { vehicle } = agent;
-      if (!isLead(vehicle)) return;
+      const { vehicle, alone } = agent;
+      if (!isLead(vehicle) || alone) return;
       const machine = ROOMS[vehicle];
       if (wide > (machine ?? ROOM).far) return;
       // One that pulls a plow through the paddies (fields/crews/till.ts) has only its seed.

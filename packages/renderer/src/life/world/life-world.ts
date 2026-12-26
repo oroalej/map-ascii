@@ -10,9 +10,11 @@ import {
   type ProcessionRoute,
   type RuntimeAccidents,
   type RuntimeCrowds,
+  type RuntimeRides,
   type RuntimeRoutes,
   type Depot,
-  type Grounds,
+  type WorkedGrounds,
+  type RebuiltStreet,
   type RuntimeStreetWorks,
   type RuntimeWaving,
   type ShopSchedule,
@@ -33,6 +35,7 @@ import { Branches } from '../branches';
 import { Buyers } from '../buyers';
 import type { Bystanders } from '../bystander';
 import { makeCellGuard } from '../cell-guard';
+import { Rides } from '../rides';
 import { type Cloudburst, showersIn } from '../cloudburst';
 import { type Activity, activityLevels, MAX_VISIBLE_AGENTS, RETIRE } from '../config';
 import { complete } from '../cooperate';
@@ -94,8 +97,11 @@ import { hashString } from '../random';
 import { RescueBoat } from '../rescue-boat';
 import { SLABS } from '../concreting';
 import { REPAIRS } from '../road-repair';
+import { BuildingWork } from '../building-ground';
 import { DepotWork } from '../depot';
 import { LandfillWork } from '../landfill';
+import { Rebuilding } from '../rebuilding';
+import type { Closures } from '../rebuilding/closures';
 import { RoadTalk } from '../road-talk';
 import { RouteCalls } from '../route-calls';
 import { Voices } from '../say';
@@ -154,7 +160,7 @@ import type {
 import { step } from './step';
 import { barkingWorld, type Flushing } from './noise';
 import { hurryAhead, signalStreets, standsFree, syncEventTaps, tapPeople, tapPerson } from './taps';
-import { carry, clearSeamRecovery, clearTiles, prepareActivation, sync } from './tiles';
+import { carry, clearSeamRecovery, clearTiles, closeLanes, prepareActivation, sync } from './tiles'; // prettier-ignore
 import { visible } from './visible';
 import { clearWorksCues, crashWorld, depotWorld, dismiss, openGround, trainOwner } from './works';
 
@@ -400,14 +406,27 @@ export class LifeWorld {
   landfills?: readonly LandfillWork[] | undefined;
   /** The trucks of the roads department, where the pack has its yard (life/depot/). */
   depot?: DepotWork | undefined;
+  /** Where somebody builds on ground of its own (life/building-ground/). */
+  buildings?: readonly BuildingWork[] | undefined;
   /** What stands in that yard, once somebody comes near. */
   private yard?: Depot | undefined;
-  setGrounds({ landfills, depots }: Pick<Grounds, 'landfills' | 'depots'>) {
-    for (const one of this.landfills ?? []) one.clear();
+  setGrounds({ landfills, depots, sites }: WorkedGrounds) {
+    for (const one of [...(this.landfills ?? []), ...(this.buildings ?? [])]) one.clear();
     const world = { ...crashWorld(this), service: this.service };
     this.landfills = landfills?.map((landfill) => new LandfillWork(landfill, world));
+    this.buildings = sites?.map((site) => new BuildingWork(site, world));
     this.yard = depots?.[0];
     this.depot?.setYard(this.yard);
+  }
+  /** Streets that are rebuilt, and where their outer lanes are closed for it (life/rebuilding/). */
+  rebuilding?: Rebuilding | undefined;
+  closures?: Closures | undefined;
+  setStreets(streets: readonly RebuiltStreet[], day?: number) {
+    this.rebuilding = streets.length
+      ? new Rebuilding(streets, (closed) => closeLanes(this, closed))
+      : undefined;
+    if (this.closures) closeLanes(this, []);
+    this.rebuilding?.step(day, this.clock);
   }
   /** A button in the page: one comes about as soon as there is a street for it in view. */
   crashSoon() {
@@ -432,6 +451,11 @@ export class LifeWorld {
   setWaving(config: RuntimeWaving | undefined) {
     this.greeting?.clear();
     this.greeting = config && new TrainGreeting(config, this);
+  }
+  /** The colors of tricycles, and pedicabs, by area, where the pack has them. */
+  rides?: Rides;
+  setRides(config: RuntimeRides | undefined) {
+    this.rides = config && new Rides(config);
   }
   /** Those who go somewhere together, where the pack has them. */
   crowds?: Crowds;
@@ -695,6 +719,8 @@ export class LifeWorld {
   readonly appliedCrowds = new WeakMap<TileLife, string>();
   readonly inspection?: LifeInspection;
   preparationEpoch = 0;
+  /** Goes up as other lanes are closed: what was prepared until then is for streets of other widths. */
+  laneEpoch = 0;
   hasBootstrapped() {
     return this.bootstrapped;
   }
@@ -702,6 +728,7 @@ export class LifeWorld {
     this.viewContext = view;
   }
   *prepareTile(entry: LifeTile): Generator<void, TileLife, void> {
+    this.closures?.fit(entry.tile, entry.life);
     const life = yield* new TileLife(
       entry.tile,
       entry.life,
@@ -712,6 +739,7 @@ export class LifeWorld {
       'world',
       this.emojiOptions,
       this.stallRows,
+      this.rides,
     ).prepare();
     if (this.emergencyRouter) life.emergencyRouter = this.emergencyRouter;
     if (this.profiler) {

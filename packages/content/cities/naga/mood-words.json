@@ -3381,6 +3381,94 @@
     {
       "moods": ["honk"],
       "subjects": ["driver"],
+      "rides": ["pedicab"],
+      "lines": [
+        {
+          "bcl": "Kring kring!",
+          "en": "Ring ring!",
+          "fil": "Kring kring!"
+        },
+        {
+          "bcl": "Kling! Kling! Kling!",
+          "en": "Ding! Ding! Ding!",
+          "fil": "Kling! Kling! Kling!"
+        },
+        {
+          "bcl": "Kring! Padyak ini!",
+          "en": "Ring! Padyak here!",
+          "fil": "Kring! Padyak ito!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["pedicab"],
+      "lines": [
+        {
+          "bcl": "Padyak! Padyak!",
+          "en": "Padyak! Padyak!",
+          "fil": "Padyak! Padyak!"
+        },
+        {
+          "bcl": "Lunad na sa padyak!",
+          "en": "Hop on the padyak!",
+          "fil": "Sakay na sa padyak!"
+        },
+        {
+          "bcl": "Hatod ta ka sa harong!",
+          "en": "I'll take you home!",
+          "fil": "Hatid kita sa bahay!"
+        }
+      ]
+    },
+    {
+      "moods": ["impatient"],
+      "subjects": ["driver"],
+      "rides": ["pedicab"],
+      "lines": [
+        {
+          "bcl": "Padyak sana ini!",
+          "en": "It's only a padyak!",
+          "fil": "Padyak lang 'to!"
+        },
+        {
+          "bcl": "Tuhod ko an makina ko!",
+          "en": "My knees are my engine!",
+          "fil": "Tuhod ko ang makina ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["tired"],
+      "subjects": ["driver"],
+      "rides": ["pedicab"],
+      "lines": [
+        {
+          "bcl": "Kapagal magpadyak!",
+          "en": "Pedaling is tiring!",
+          "fil": "Kapagod pumadyak!"
+        },
+        {
+          "bcl": "Magabat ini!",
+          "en": "This is heavy!",
+          "fil": "Ang bigat nito!"
+        },
+        {
+          "bcl": "Kulog na an tuhod ko.",
+          "en": "My knees hurt already.",
+          "fil": "Masakit na ang tuhod ko."
+        },
+        {
+          "bcl": "Dikit na sana...",
+          "en": "Just a little more...",
+          "fil": "Konti na lang..."
+        }
+      ]
+    },
+    {
+      "moods": ["honk"],
+      "subjects": ["driver"],
       "rides": ["bus"],
       "lines": [
         {
@@ -3664,7 +3752,7 @@
     {
       "moods": ["angry"],
       "subjects": ["driver"],
-      "rides": ["bicycle", "motorcycle"],
+      "rides": ["bicycle", "pedicab", "motorcycle"],
       "lines": [
         {
           "bcl": "Hilinga man ako!",
@@ -4191,7 +4279,7 @@
     {
       "moods": ["cool"],
       "subjects": ["driver"],
-      "rides": ["bicycle"],
+      "rides": ["bicycle", "pedicab"],
       "lines": [
         {
           "bcl": "Mayong gasolina ini!",
@@ -4494,7 +4582,7 @@
     {
       "moods": ["hot"],
       "subjects": ["driver"],
-      "rides": ["bicycle"],
+      "rides": ["bicycle", "pedicab"],
       "lines": [
         {
           "bcl": "Mainit na, padyak pa!",
@@ -4574,7 +4662,7 @@
     {
       "moods": ["rained"],
       "subjects": ["driver"],
-      "rides": ["motorcycle", "bicycle"],
+      "rides": ["motorcycle", "bicycle", "pedicab"],
       "lines": [
         {
           "bcl": "Kapote! Kapote!",
@@ -9931,6 +10019,69 @@
       ]
     },
     {
+      "moods": ["soaking"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kaimbong kan tubig!",
+          "en": "The water is so warm!",
+          "fil": "Ang init-init ng tubig!"
+        },
+        {
+          "bcl": "Hay, karahay sa hawak!",
+          "en": "Ah, so good for the body!",
+          "fil": "Hay, ang sarap sa katawan!"
+        },
+        {
+          "bcl": "Pahingalo nguna kita!",
+          "en": "Let's rest a while!",
+          "fil": "Pahinga muna tayo!"
+        },
+        {
+          "bcl": "Nawara an pagal ko!",
+          "en": "I'm not tired anymore!",
+          "fil": "Nawala ang pagod ko!"
+        },
+        {
+          "bcl": "Dai pa ako mahawas!",
+          "en": "I'm not getting out yet!",
+          "fil": "Hindi pa ako aahon!"
+        },
+        {
+          "bcl": "Hilinga an aso kan tubig!",
+          "en": "Look at the steam!",
+          "fil": "Tingnan mo ang singaw!"
+        }
+      ]
+    },
+    {
+      "moods": ["icy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Brrr! Kalipot kan tubig!",
+          "en": "Brrr! The water is so cold!",
+          "fil": "Brrr! Ang lamig ng tubig!"
+        },
+        { "bcl": "Nagtatakig na ako!", "en": "I'm shivering!", "fil": "Nanginginig na ako!" },
+        {
+          "bcl": "Balik kita sa maimbong!",
+          "en": "Back to the warm one!",
+          "fil": "Balik tayo sa mainit!"
+        },
+        {
+          "bcl": "Hali sa bukid an tubig!",
+          "en": "The water is from the mountain!",
+          "fil": "Galing sa bundok ang tubig!"
+        },
+        {
+          "bcl": "Kalipot, alagad marhay!",
+          "en": "Cold, but good!",
+          "fil": "Malamig, pero masarap!"
+        }
+      ]
+    },
+    {
       "moods": ["unopened"],
       "subjects": ["person"],
       "lines": [
@@ -9979,6 +10130,136 @@
           "bcl": "Digdi hali an kuryente ta?",
           "en": "Does our power come from here?",
           "fil": "Dito galing ang kuryente natin?"
+        }
+      ]
+    },
+    {
+      "moods": ["lost"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Sain an agihan?",
+          "en": "Which way now?",
+          "fil": "Saan ang daan?"
+        },
+        {
+          "bcl": "Sarado man digdi!",
+          "en": "It's closed here too!",
+          "fil": "Sarado rin dito!"
+        },
+        {
+          "bcl": "Nawawara na kita!",
+          "en": "We're lost!",
+          "fil": "Naliligaw na tayo!"
+        },
+        {
+          "bcl": "Balik kita, sala ini!",
+          "en": "Let's go back, this is wrong!",
+          "fil": "Balik tayo, mali ito!"
+        }
+      ]
+    },
+    {
+      "moods": ["found"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Uya na! Nakaabot na kita!",
+          "en": "Here it is! We made it!",
+          "fil": "Heto na! Nakarating na tayo!"
+        },
+        {
+          "bcl": "Nanggana kita!",
+          "en": "We won!",
+          "fil": "Nanalo tayo!"
+        },
+        {
+          "bcl": "Pano kita makakaluwas?",
+          "en": "How do we get out?",
+          "fil": "Paano tayo makakalabas?"
+        },
+        {
+          "bcl": "Masiram palan digdi!",
+          "en": "It's nice here!",
+          "fil": "Masarap pala rito!"
+        }
+      ]
+    },
+    {
+      "moods": ["sapling"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Tubig para saindo, mga kahoy!",
+          "en": "Water for you, trees!",
+          "fil": "Tubig para sa inyo, mga puno!"
+        },
+        {
+          "bcl": "Dakula na an mga kahoy!",
+          "en": "The trees are big now!",
+          "fil": "Malaki na ang mga puno!"
+        },
+        {
+          "bcl": "Dati ining basurahan!",
+          "en": "This used to be a dump!",
+          "fil": "Dati itong basurahan!"
+        },
+        {
+          "bcl": "Magdakula kamo tulos!",
+          "en": "Grow up quickly!",
+          "fil": "Lumaki kayo agad!"
+        }
+      ]
+    },
+    {
+      "moods": ["pouring"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Dahan-dahan sa pagbubo!",
+          "en": "Easy with the pouring!",
+          "fil": "Dahan-dahan sa pagbuhos!"
+        },
+        {
+          "bcl": "Dumog pa an semento!",
+          "en": "The cement is still wet!",
+          "fil": "Basa pa ang semento!"
+        },
+        {
+          "bcl": "Dai kamo maglakaw digdi!",
+          "en": "Don't walk here!",
+          "fil": "Huwag kayong lumakad dito!"
+        },
+        {
+          "bcl": "Pantayon ta ini!",
+          "en": "Let's make this level!",
+          "fil": "Pantayin natin ito!"
+        }
+      ]
+    },
+    {
+      "moods": ["rebuilding"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Nuarin daw ini matatapos?",
+          "en": "When will this be finished?",
+          "fil": "Kailan kaya ito matatapos?"
+        },
+        {
+          "bcl": "Kadakul na kable!",
+          "en": "So many cables!",
+          "fil": "Ang daming kable!"
+        },
+        {
+          "bcl": "Hararom an kinutkot ninda!",
+          "en": "They dug it deep!",
+          "fil": "Malalim ang hinukay nila!"
+        },
+        {
+          "bcl": "Magayon na an lakawan!",
+          "en": "The sidewalk is pretty now!",
+          "fil": "Maganda na ang bangketa!"
         }
       ]
     }

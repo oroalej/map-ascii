@@ -194,6 +194,8 @@ export const flowWater = (atlas: AtlasState) => {
       // While a procession goes down the river, its boats and the crowd are drawn flat on it (festive/).
       flush: eventRun(atlas).route?.kind === 'fluvial',
       relief: atlas.slopes.heights,
+      hills: atlas.slopes.hills,
+      pours: atlas.slopes.mountain?.pour.rain,
       mud: atlas.slopes.mud?.runs
         ? (at) => {
             const mud = atlas.slopes.mud!.gauge([...at], 12);

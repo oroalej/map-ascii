@@ -363,6 +363,7 @@ export function* prepare(life: TileLife): Generator<void, TileLife, void> {
     yield* spawnOn(life, line, true, end);
     line = end;
   }
+  life.pedicabs?.replace(life);
   yield* spawnStalls(life);
   yield* spawnStallRows(life);
   yield* spawnGatherers(life);
@@ -379,7 +380,10 @@ export function* prepare(life: TileLife): Generator<void, TileLife, void> {
   );
   life.scenes.curbShift = (m, line) => Math.abs(curbLane(life, m, line) - mergeLane(life, m, line));
   life.scenes.curbside = (spot) => curbside(life, spot);
-  life.scenes.roadsAhead = (m, metres) => roadsAhead(life, m, metres);
+  life.scenes.roadsAhead = (m, metres) => {
+    const roads = roadsAhead(life, m, metres);
+    return life.pedicabs?.near(m, roads) ?? roads;
+  };
   life.scenes.takeRoad = (m, { route }) => {
     if (m.routing && route.length)
       m.routing = { ...m.routing, route: { from: m.routing.turns, exits: route } };

@@ -3,6 +3,7 @@ import type { Build } from '../dsp';
 import type { FestiveLoop, FestiveShot } from './tables';
 import { CHRISTMAS_LOOP_BUILDS, CHRISTMAS_SHOT_BUILDS } from './christmas-synth';
 import { FIESTA_LOOP_BUILDS, FIESTA_SHOT_BUILDS } from './fiesta-synth';
+import { GATHERINGS_SHOT_BUILDS } from './gatherings-synth';
 import { NEW_YEAR_LOOP_BUILDS, NEW_YEAR_SHOT_BUILDS } from './new-year-synth';
 import { PARADE_LOOP_BUILDS, PARADE_SHOT_BUILDS } from './parade-synth';
 import { RIVER_LOOP_BUILDS, RIVER_SHOT_BUILDS } from './river-synth';
@@ -23,6 +24,7 @@ export const FESTIVE_LOOP_BUILDS: Record<FestiveLoop, Build> = {
 export const FESTIVE_SHOT_BUILDS: Record<FestiveShot, Build> = {
   ...CHRISTMAS_SHOT_BUILDS,
   ...FIESTA_SHOT_BUILDS,
+  ...GATHERINGS_SHOT_BUILDS,
   ...NEW_YEAR_SHOT_BUILDS,
   ...PARADE_SHOT_BUILDS,
   ...RIVER_SHOT_BUILDS,

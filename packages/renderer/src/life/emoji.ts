@@ -3,6 +3,7 @@ import {
   DIALOGUE_WEATHER,
   EMOJI_ZOOM,
   EMOJI_EVENING,
+  isPedalled,
   traitOf,
   type Trait,
   type EmojiMood,
@@ -249,7 +250,7 @@ export type PeddlerObservation = {
   heat?: 'cool';
 };
 type Weighted = { mood: EmojiMood; weight: number };
-const CALLS = new Set(['jeepney', 'tricycle', 'bus']);
+const CALLS = new Set(['jeepney', 'tricycle', 'pedicab', 'bus']);
 const mealtime = (minutes: number | undefined) =>
   inHours(minutes, EMOJI.hours.lunch) || inHours(minutes, EMOJI.hours.supper);
 type Small = readonly [EmojiMood, number];
@@ -411,7 +412,8 @@ export function ambientPool(
     (subject === 'driver' || o.figure === 'adult')
   )
     add('coffee');
-  const open = m?.vehicle && ['motorcycle', 'bicycle', 'tricycle', 'jeepney'].includes(m.vehicle);
+  const open =
+    m?.vehicle && ['motorcycle', 'bicycle', 'pedicab', 'tricycle', 'jeepney'].includes(m.vehicle);
   if (
     hot &&
     ((subject === 'person' && !o.cursorShaded && o.visit?.state !== 'shade') ||
@@ -421,18 +423,21 @@ export function ambientPool(
     add('hot');
     if (human) add('melting', 0.5);
   }
+  /** Nobody on a tricycle gets as wet or cold. */
+  const uncovered =
+    m?.vehicle === 'motorcycle' || (m?.vehicle !== undefined && isPedalled(m.vehicle));
+  // Nobody else has to push two passengers along by themselves.
+  if (subject === 'driver' && m?.vehicle === 'pedicab') add('tired', hot ? 2 : 0.8);
   if (
     env.rain >= EMOJI.rainThreshold &&
-    ((subject === 'person' && o.visit?.state !== 'shelter') ||
-      (subject === 'driver' && (m?.vehicle === 'motorcycle' || m?.vehicle === 'bicycle')))
+    ((subject === 'person' && o.visit?.state !== 'shelter') || (subject === 'driver' && uncovered))
   )
     add('rained', minds);
   if (subject === 'person' && blowing(env)) add('windy', minds);
   if (
     env.chill &&
     (inHours(env.minutes, EMOJI.hours.cold) || env.rain >= EMOJI.rainThreshold) &&
-    ((subject === 'person' && o.visit?.state !== 'shelter') ||
-      (subject === 'driver' && (m?.vehicle === 'motorcycle' || m?.vehicle === 'bicycle')))
+    ((subject === 'person' && o.visit?.state !== 'shelter') || (subject === 'driver' && uncovered))
   )
     add('cold');
   // Under a tree by day they look up, and see how green it has become.

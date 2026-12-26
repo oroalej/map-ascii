@@ -20,6 +20,8 @@ const JOBS = {
   compactor: { first: [8, 15], every: [25, 45], apart: 10 },
   // Bags and cartons slide out of it.
   bagThud: { first: [1.5, 3], every: [2.2, 4.5], apart: 1.6 },
+  // Earth and stones that slide out of a bed.
+  scatter: { first: [0.4, 1], every: [1.4, 2.6], apart: 1.2 },
   // Two beeps, a second apart, and on like that for as long as it backs up.
   reverseBeep: { first: [0, 0], every: [1.9, 1.9], apart: 1.8 },
   kids: { first: [0, 2], every: [4, 8], apart: 2.5 },
@@ -139,7 +141,7 @@ export class Crews {
           if (hauls === 'branches') hear(agent, 'limbDrag', varied);
           else if (hauls === 'soil' || (was.hauls === 'gravel' && !hauls)) hear(agent, 'gravel', 0.8 * FALLS * varied); // prettier-ignore
       }
-      if (agent.tips) goesOn(agent, id, 'bagThud');
+      if (agent.tips) goesOn(agent, id, agent.vehicle === 'dumptruck' ? 'scatter' : 'bagThud');
       if (agent.work === 'drill') goesOn(agent, id, 'jackhammer');
       if (agent.work === 'dig') goesOn(agent, id, 'shovel');
       if (agent.work === 'hammer')

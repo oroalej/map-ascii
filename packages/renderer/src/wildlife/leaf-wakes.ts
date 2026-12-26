@@ -4,7 +4,7 @@
  * (shaders/drawings/drifts.ts). The simulation knows nothing of it: how fast a vehicle goes is told by
  * where it was before.
  */
-import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
+import { isPedalled, localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
 import { FITS } from '../characters';
 import type { GridPlacement } from '../grid';
 import { DRIFTS, driftSeason, type WakePoint } from '../life/drifts';
@@ -163,7 +163,7 @@ export class LeafWakes implements Troop {
   /** A vehicle that has gone on by a step, if it did so fast enough: how fast, and where its tail is. */
   private follow(agent: VisibleAgent, { clock, bounds }: WildScene) {
     const { kind, parked, vehicle, lng, lat, ahead } = agent;
-    if (kind !== 'vehicle' || parked || !vehicle || !ahead || vehicle === 'bicycle') return;
+    if (kind !== 'vehicle' || parked || !vehicle || !ahead || isPedalled(vehicle)) return;
     if (!inside(bounds, [lng, lat], LEAF_WAKES.beyond)) return;
     const id = idOf(agent);
     if (id === undefined) return;

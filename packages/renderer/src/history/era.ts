@@ -213,6 +213,8 @@ export function createEraTiles(history: CityHistory): EraTiles {
         const building = isPlainBuilding(p);
         if (!building && !STREETS.has(p.class)) continue;
         if (spokenFor.has(String(p.id)) || (seen.get(String(p.id)) ?? 0) > year) continue;
+        // A street that is known to be younger is none of the old ones.
+        if (!building && typeof p.start_year === 'number' && p.start_year > year) continue;
         const shape: Properties = {};
         for (const key of SHAPE) if (p[key] !== undefined) shape[key] = p[key];
         const geometry = feature.loadGeometry();

@@ -1,0 +1,171 @@
+{
+  "id": "grounds/block-south-of-envira",
+  "title": "A block of rows south of the two estates",
+  "estate": {
+    "from": 2026,
+    "sites": [
+      [
+        [123.252399, 13.646774],
+        [123.253962, 13.646935],
+        [123.254138, 13.646863],
+        [123.254119, 13.646302],
+        [123.253804, 13.646158],
+        [123.253545, 13.646013],
+        [123.252417, 13.645924],
+        [123.252399, 13.646774]
+      ]
+    ],
+    "streets": [
+      {
+        "line": [
+          [123.254018, 13.647098],
+          [123.254036, 13.646709],
+          [123.253758, 13.646682],
+          [123.253509, 13.646655],
+          [123.253259, 13.646628],
+          [123.253009, 13.646601],
+          [123.252769, 13.646575],
+          [123.252473, 13.646548]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.252473, 13.646548],
+          [123.252473, 13.646005],
+          [123.25275, 13.646023],
+          [123.253009, 13.646041],
+          [123.253268, 13.646068],
+          [123.253508, 13.646095],
+          [123.253767, 13.64623],
+          [123.254026, 13.646347],
+          [123.254036, 13.646709]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.252769, 13.646575],
+          [123.25275, 13.646023]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.253009, 13.646601],
+          [123.253009, 13.646041]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.253259, 13.646628],
+          [123.253268, 13.646068]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.253509, 13.646655],
+          [123.253508, 13.646095]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.253758, 13.646682],
+          [123.253767, 13.64623]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      }
+    ],
+    "rows": [
+      {
+        "line": [
+          [123.252888, 13.646534],
+          [123.25288, 13.646086]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.253135, 13.646561],
+          [123.253138, 13.646109]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.253384, 13.646588],
+          [123.253388, 13.646135]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.253634, 13.646614],
+          [123.253637, 13.646217]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.253897, 13.646641],
+          [123.253897, 13.646343]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.252639, 13.646502],
+          [123.252621, 13.646068]
+        ],
+        "deep_m": 13,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red"
+      },
+      {
+        "line": [
+          [123.252529, 13.646701],
+          [123.253842, 13.646827]
+        ],
+        "deep_m": 8,
+        "backs": 1,
+        "house_m": 9,
+        "roof": "red"
+      }
+    ]
+  },
+  "status": "draft",
+  "credit": "Newest neighborhoods: traced on Copernicus Sentinel-2 pictures of 2024 to 2026 (contains modified Copernicus Sentinel data 2026).",
+  "sources": [
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Pictures of 2024-03-09, 2026-04-18, 2026-08-03 and seven dates from October to December 2026. The pictures have 10 m to a pixel, so a row of houses is one strip in them: where the rows, the lanes and the colors are comes from the pictures, and how the rows are parted into houses and how tall these are is made up. Its name is not known here."
+    }
+  ]
+}
