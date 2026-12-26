@@ -1,4 +1,4 @@
-/** What those say or show who are at work off the streets (landfill/, depot/): one bubble each, for a moment. */
+/** What those say or show who are at work off the streets (landfill/, depot/, building-ground/): one bubble each, for a moment. */
 import type { DialogueChoice, DialogueWork, EmojiMood } from '@atlas/shared';
 import { hashString, sample } from './random';
 import type { VisibleAgent } from './visible-agent';

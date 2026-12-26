@@ -21,14 +21,14 @@ vi.mock('../drawings/frame', async (load) => ({
 vi.mock('../optional-programs', () => ({ optionalProgram: vi.fn(() => ({ program: 'hills' })) }));
 beforeEach(() => vi.clearAllMocks());
 
-/** Flat in the west, and from its middle on ridges from north to south, 12 cells apart. */
+/** Flat in the west, and from its middle on ridges from north to south, 120 m high and 12 cells of 30 m apart. */
 const cols = 96,
   rows = 32;
 const heights = Array.from({ length: cols * rows }, (_, i) => {
   const col = i % cols;
-  return col < 48 ? 0 : 2 * Math.abs(((col - 48) % 12) - 6);
+  return col < 48 ? 0 : 20 * Math.abs(((col - 48) % 12) - 6);
 });
-const hills: Hills = { bounds: [123, 13.6, 123.07, 13.62], cols, rows, unit: 10, steps: packHills(heights, cols) }; // prettier-ignore
+const hills: Hills = { bounds: [123, 13.6, 123.0266, 13.6086], cols, rows, unit: 1, steps: packHills(heights, cols, 1) }; // prettier-ignore
 const field = hillField(hills);
 const slope = (col: number, row = 16) =>
   [0, 1].map((of) => field.data[4 * (row * cols + col) + of]! - 128);
@@ -48,8 +48,8 @@ describe('how the slopes lie', () => {
     expect(out(20)).toBe(0);
   });
   it('tells which views have any', () => {
-    expect(hillsIn(field, [123.04, 13.605, 123.06, 13.615])).toBe(true);
-    expect(hillsIn(field, [123.001, 13.605, 123.01, 13.615])).toBe(false);
+    expect(hillsIn(field, [123.016, 13.602, 123.022, 13.606])).toBe(true);
+    expect(hillsIn(field, [123.001, 13.602, 123.004, 13.606])).toBe(false);
   });
 });
 
@@ -93,7 +93,8 @@ describe('the light on them', () => {
 
 describe('the drawing', () => {
   const relief: Relief = {
-    bounds: hills.bounds,
+    // The slopes are its middle.
+    bounds: [122.9867, 13.5957, 123.0399, 13.6129],
     cols: 2,
     rows: 2,
     unit: 10,
@@ -112,7 +113,7 @@ describe('the drawing', () => {
         base: [0, 0],
         offset: [0, 0],
         scene: { texture: 'scene', width: 350, height: 360 },
-        view: { camera: { lng: 123.05, lat: 13.61, zoom: 15 }, dpr: 1, cellDev: { w: 7, h: 12 } },
+        view: { camera: { lng: 123.018, lat: 13.604, zoom: 15 }, dpr: 1, cellDev: { w: 7, h: 12 } },
         grid: { shiftX: 0, shiftY: 0 },
         placement: { toCell: (lng: number, lat: number) => [(lng - 123) * 1e4, (13.7 - lat) * 1e4] },
         theme: { uniforms: { accent: [1, 1, 1] } },
@@ -134,6 +135,12 @@ describe('the drawing', () => {
     const given = Object.keys(vi.mocked(setChangedUniforms).mock.lastCall![1]);
     const asked = [...hillFragment().matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name);
     expect(given).toEqual(expect.arrayContaining(asked));
+  });
+  it('lays the slopes on their own part of the relief', () => {
+    draw();
+    const { u_part } = vi.mocked(setChangedUniforms).mock.lastCall![1] as { u_part: number[] };
+    // From its north-west corner, m.
+    [1440, 480, 2880, 960].forEach((of, i) => expect(Math.abs(u_part[i]! - of)).toBeLessThan(12));
   });
   it('takes no pass in the dark or in the legend’s focus', () => {
     draw({ sun: null, sunAt: { azimuth: 90, altitude: -40 }, daylight: 0 });
