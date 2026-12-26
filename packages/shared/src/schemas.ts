@@ -1668,6 +1668,30 @@ const share = z.number().min(0).max(1);
 const monthly = (value = share) => z.array(value).length(12);
 const dye = z.string().regex(/^#[0-9a-f]{6}$/i, 'expected a color as #rrggbb');
 
+/** Which names the map shows first and where they keep off (names.ts). */
+export const Names = z.strictObject({
+  first: z
+    .array(LandmarkId)
+    .min(1)
+    .refine((all) => new Set(all).size === all.length, 'duplicate landmarks'),
+  clear: z
+    .array(
+      z.strictObject({
+        landmark: LandmarkId.optional(),
+        area: z
+          .tuple([
+            z.number().min(-180).max(180),
+            z.number().min(-90).max(90),
+            z.number().min(-180).max(180),
+            z.number().min(-90).max(90),
+          ])
+          .refine(([w, s, e, n]) => w < e && s < n, 'expected [west, south, east, north]'),
+      }),
+    )
+    .max(32)
+    .optional(),
+});
+
 /** What a building's walls look like, for one that somebody described (facades.ts). */
 export const Facade = z.strictObject({
   building: OsmAreaId,
@@ -3373,6 +3397,8 @@ export const City = z
     traffic: Traffic.optional(),
     /** The winds by season (default: a breeze from the east all year). */
     climate: Climate.optional(),
+    /** Which names the map shows first and where they keep off (names.ts). */
+    names: Names.optional(),
     /** The walls of buildings somebody described, for the tilted map (facades.ts). */
     facades: z
       .array(Facade)

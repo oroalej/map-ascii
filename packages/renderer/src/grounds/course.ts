@@ -2,7 +2,7 @@
 import type { GolfCourse } from '@atlas/shared';
 import type { Drawing } from '../drawings/frame';
 import type { Ground, Spot } from '../fields/land';
-import { GOLF_LOOK, golfFragment, golfVertex } from '../shaders/grounds/golf';
+import { golfFragment, golfVertex } from '../shaders/grounds/golf';
 import { drawSheets, type Laid } from './drawing';
 import { around, Sheet, type OvalAt } from './sheet';
 

@@ -14,7 +14,7 @@ it('resolves every mood to an allowed single-code-point system emoji', () => {
   allowed.add('✋');
   allowed.add('🔥');
   allowed.add('🌿');
-  for (const glyph of '🍚 📱 😂 🧐 📣 🦴 🐟 🧶 ☁️ 🥶 🌧️ 🌊 💧 🟤 🔄 🌅 🌇 🏠 💡 😖 🌙 🌫️ ⛱️ 🌤️ 😬 🐢 👌 🤕 😷 💥 📞 📝 📺 ⛽ 🍂 🤍 🐦 🌼 🎋 🌳 🌥️ 🌕 🚨 🙉 🐺 🦆 🐃 💜'.split(
+  for (const glyph of '🍚 📱 😂 🧐 📣 🦴 🐟 🧶 ☁️ 🥶 🌧️ 🌊 💧 🟤 🔄 🌅 🌇 🏠 💡 😖 🌙 🌫️ ⛱️ 🌤️ 😬 🐢 👌 🤕 😷 💥 📞 📝 📺 ⛽ 🍂 🤍 🐦 🌼 🎋 🌳 🌥️ 🌕 🚨 🙉 🐺 🦆 🐃 💜 ⛳ 👏 🙈'.split(
     ' ',
   ))
     allowed.add(glyph);
@@ -30,15 +30,18 @@ it('resolves every mood to an allowed single-code-point system emoji', () => {
   expect(emojiGlyph('dog', 'scared')).toBe('❗');
   expect(EMOJI_MOODS.filter((mood) => mood === 'crying')).toHaveLength(1);
   expect(new Set(EMOJI_MOODS).size).toBe(EMOJI_MOODS.length);
-  expect(EMOJI_MOODS).toHaveLength(126);
+  expect(EMOJI_MOODS).toHaveLength(129);
   expect(emojiGlyph('dog', 'bark')).toBe('💢');
-  expect(EMOJI_MOODS.slice(-8)).toEqual([
+  expect(EMOJI_MOODS.slice(-11)).toEqual([
     'call',
     'ticket',
     'idea',
     'refuel',
     'bigscreen',
     'overgrown',
+    'golf',
+    'holed',
+    'sliced',
     'unopened',
     'humming',
   ]);

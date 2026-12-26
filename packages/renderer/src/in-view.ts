@@ -19,7 +19,7 @@ import { classId } from './classes';
 import { isKite, isPut } from './drawings/agents';
 import { groundBits } from './drawings/cover';
 import { cloudDepth } from './drawings/clouds';
-import { leastRank, made } from './drawings/streets';
+import { made } from './drawings/streets';
 import { FESTIVE } from './festive/rows';
 import type { FestiveSeen } from './festive/types';
 import { lifeFocusOf, type LifeFocus } from './focus';
@@ -46,7 +46,7 @@ import { clipUtilityLine } from './life/utilities';
 import { VEHICLES } from './life/vehicles';
 import type { Weather } from './passes';
 import type { YearNow } from './life/year';
-import { RoadRank } from './raster/road-records';
+import { leastRank, RoadRank } from './raster/road-records';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from './raster/tile-space';
 import { TREE_STRIDE } from './raster/tree-records';
@@ -107,8 +107,14 @@ export type Seen =
   | 'termites'
   | 'screens'
   | 'billboards'
+  | 'landfill'
+  | 'large-fields'
+  | 'power-station'
+  | 'closed-road'
   | 'courts'
   | 'pumps'
+  | 'golf'
+  | 'golfcart'
   | Known
   | 'corn'
   | 'sugarcane'

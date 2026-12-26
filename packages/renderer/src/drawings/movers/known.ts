@@ -18,7 +18,15 @@ export const idOf = ({ inspectionId, drawSeed }: VisibleAgent) => inspectionId ?
  * How long each agent has stood where it is, s, so whoever waits can shift their weight and look
  * around, and what is parked or perched can stir. Without an id nobody idles.
  */
-type Rest = { lng: number; lat: number; flap: number; since: number; frame: number };
+type Rest = {
+  lng: number;
+  lat: number;
+  flap: number;
+  /** Whether they have taken a step: who only sways never does. */
+  steps?: boolean;
+  since: number;
+  frame: number;
+};
 
 const rests = new Map<number, Rest>();
 
@@ -31,6 +39,9 @@ export let frames = 0;
 const STILL = 1e-6,
   SWAY = 8e-6;
 
+/** But who took a step and goes on at this pace, degrees/s (0.2 m/s), for so long, s, walks: slow steps take longer than a halt. */
+const STROLL = { pace: 1.8e-6, after: 0.5 };
+
 export function restOf(agent: VisibleAgent, time: number): number {
   const id = idOf(agent);
   if (id === undefined) return 0;
@@ -39,9 +50,12 @@ export function restOf(agent: VisibleAgent, time: number): number {
   if (!rest) rests.set(id, (rest = { lng, lat, flap, since: time, frame: frames }));
   rest.frame = frames;
   const off = Math.abs(lng - rest.lng) + Math.abs(lat - rest.lat);
-  const person = kind === 'person';
+  const person = kind === 'person',
+    stood = time - rest.since;
+  if (person && flap !== rest.flap) rest.steps = true;
+  const strolls = rest.steps && stood > STROLL.after && off > STROLL.pace * stood;
   // A clock set back starts over.
-  if (time < rest.since || off > (person ? SWAY : STILL) || (person && flap !== rest.flap)) {
+  if (stood < 0 || off > (person ? SWAY : STILL) || (person && (flap !== rest.flap || strolls))) {
     rest.lng = lng;
     rest.lat = lat;
     rest.flap = flap;
@@ -119,10 +133,18 @@ export type Stack = [time: number, lng: number, lat: number];
 
 export const trails = new Map<number, { stacks: Stack[]; frame: number }>();
 
+/**
+ * Whether each of those who are left out where they are in each other's way (crowd.ts) was there in the
+ * frame before, since when, s, and how much of their light they had then, 0-1, at what `time`.
+ */
+export type Seen = { shows?: boolean; since: number; light: number; time: number; frame: number };
+
+export const seen = new Map<number, Seen>();
+
 /** Forgets who has left the view, now and then. */
 export function forget() {
   if (++frames % 256) return;
-  for (const known of [rests, courses, moved, signing, trails])
+  for (const known of [rests, courses, moved, signing, trails, seen])
     for (const [id, { frame }] of known) if (frame < frames - 256) known.delete(id);
 }
 

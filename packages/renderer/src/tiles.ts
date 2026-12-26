@@ -48,8 +48,8 @@ export type WorkerRequest =
   | { type: 'greens'; url: string }
   /** Where `<city>.roofs.json` is, before any tile is asked for. */
   | { type: 'roofs'; url: string }
-  /** Where `<city>.grounds.json` is, before that as well. */
-  | { type: 'grounds'; url: string }
+  /** Where `<city>.grounds.json` is and what it covers, before that as well. */
+  | { type: 'grounds'; url: string; boxes: readonly BBox[] }
   /** The city's past, before any tile of another year is asked for. */
   | { type: 'history'; history: CityHistory }
   | ({ type: 'tile' | 'residential'; key: string } & TileId);
@@ -440,8 +440,8 @@ export class TileSource {
   }
 
   /** Has them show its golf course and ponds that no map has. */
-  setGrounds(url: string) {
-    this.post({ type: 'grounds', url });
+  setGrounds(url: string, boxes: readonly BBox[]) {
+    this.post({ type: 'grounds', url, boxes });
   }
 
   setHistory(history: CityHistory) {

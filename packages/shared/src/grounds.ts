@@ -44,7 +44,7 @@ export type Landfill = {
   pit?: Place[];
   /** From the end of the road that leads there to where its trucks turn round. */
   way: Place[];
-  /** Where they back up to, from its near end on; what they tip lies to the right of it, so deep, m. */
+  /** Where they back up to, from its near end on; what they tip lies on the side of the heap, so deep, m. */
   face: [Place, Place];
   deep: number;
   /** Where a second bulldozer pushes earth, from and to. */

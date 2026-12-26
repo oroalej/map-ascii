@@ -38,6 +38,7 @@ const crafts: Record<CraftType, string> = {
   roller: 'Road roller',
   tractor: 'Tractor',
   bulldozer: 'Bulldozer',
+  golfcart: 'Golf cart',
   rescueboat: 'Rescue boat',
 };
 const figures: Record<PersonFigure, string> = {

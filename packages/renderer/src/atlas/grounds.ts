@@ -33,6 +33,11 @@ export class GroundsState {
     return this.all;
   }
 
+  /** How fast the fastest of whoever is out on them goes, m/s. */
+  get fastest() {
+    return this.all?.fastest ?? 0;
+  }
+
   /** Nobody is out on them, whatever the year. */
   clear() {
     this.all?.clear();

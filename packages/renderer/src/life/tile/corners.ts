@@ -741,18 +741,33 @@ export function cornerPace(life: TileLife, corner: Corner, lateral: number): num
 }
 
 /**
- * How much further along the route a vehicle gets than it drives, inside a turn it is taking; at
- * most `most`. A turn tighter than its lane lies inside it swings the whole body back round, which
- * is a longer way than the route's, so there it gets less far.
+ * How much further along the route a vehicle gets inside a turn than it drives; at most `most`. A turn
+ * tighter than its lane lies inside it swings the whole body back round, which is a longer way than
+ * the route's, so there it gets less far.
  */
-export function innerPace(life: TileLife, m: Mover, most: number): number {
-  const corner = cornerOn(life, m);
-  if (!corner || slight(corner)) return 1;
-  const { before, after, length, radius, beside, turn } = corner;
+function paceIn({ before, after, length, radius, beside, turn }: Corner, most: number): number {
   const swung = radius < 0 ? Math.abs(beside * turn) - length : 0;
   if (swung > before + after) return Math.min(most, (before + after) / swung);
-  const pace = (before + after) / length || 1;
-  return Math.max(1, Math.min(FILLET.innerPace, most, pace));
+  return Math.max(1, Math.min(FILLET.innerPace, most, (before + after) / length || 1));
+}
+
+/**
+ * The same for a whole step of `distance`, of which only a part may be in the turn: so whoever
+ * watches sees it go in, round and out as fast as it drives.
+ */
+export function innerPace(life: TileLife, m: Mover, distance: number, most: number): number {
+  const corner = cornerOn(life, m);
+  if (corner) {
+    if (slight(corner)) return 1;
+    const pace = paceIn(corner, most),
+      left = corner.after - life.cornerAt;
+    return distance * pace > left ? 1 + (left * (1 - 1 / pace)) / distance : pace;
+  }
+  if (!m.vehicle || m.train || !life.curvable[m.line]) return 1;
+  const remaining = segment(life, m.from, m.from + m.dir) - m.d;
+  const ahead = life.cornerWithin(m, m.from + m.dir, remaining);
+  const until = ahead ? remaining - ahead.before : Infinity;
+  return ahead && until < distance ? 1 + (1 - until / distance) * (paceIn(ahead, most) - 1) : 1;
 }
 
 export function matchesCurve(life: TileLife, m: Mover, vertex: number) {

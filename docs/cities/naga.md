@@ -962,7 +962,7 @@ Asked for by the owner on 2026-12-25 (SPEC §4 "Water"). The river, the creeks, 
 - *How deep the river lies (Tilt, SPEC §3).* No survey was found that says how far the Naga River's water is under its banks or its bridges, so the 4.5 m on the map, and how much the months, the tide and rain change it, are illustrative. What the banks' faces show follows what stands along the river: sheet piles, riprap and grouted riprap at Tabuco ([Context.ph](https://context.ph/?p=35696), [DPWH](https://dpwh.gov.ph/DPWH/news/38204)), and concrete slopes with walks from 2015 ([PIA Bicol](https://piabikol.blogspot.com/2015/03/city-government-of-naga-raises-hope-for.html)). No picture of a bridge's side was found that shows its beams and posts clearly, so all bridges have the same plain concrete ones, and none has a steel frame.
 - *Rapids.* Streams have rapids at slopes of about 1 to 5 %, and steps and pools above that ([channel types](https://en.wikipedia.org/wiki/Channel_types)). The map goes by the relief, which knows the land in steps of some 100 m, so a short drop is missed.
 - *Left out: a river that moves over the years.* No map or survey of how the Naga or the Bicol River has shifted in recent times was found. Drawn on the year slider it would pass for history, so pieces of the banks only fall in after floods and heal again. The one change that is sourced, the cut of the old bend, stays ("The old river bend").
-- *Waiting for map data.* The fish ponds by the Bicol River (about 13.6186, 123.173) are not on OpenStreetMap, so the map has no water there to lie still.
+- *Ponds.* The ponds by the river come from satellite pictures ("Golf course and ponds" below).
 
 For owner review in `pnpm dev`:
 
@@ -978,6 +978,24 @@ For owner review in `pnpm dev`:
 | The water climbs: pick Downpour, wait a few minutes | `/naga?lat=13.63276&lng=123.1952&z=19.2&tilt=30&month=11` |
 | A creek that pours into the Bicol River: pick Downpour and wait three minutes | `/naga?lat=13.6112&lng=123.1858&z=18.3` |
 | Banks that give way: pick Downpour, wait two minutes | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
+
+## Golf course and ponds
+
+Picked by the owner on 2026-12-26 (SPEC §4 "Golf", "Ponds"; files in `grounds/`). The published tiles have neither.
+
+- *The golf course in Carolina* is Haciendas de Naga's. Its outline is [OpenStreetMap's](https://www.openstreetmap.org/way/1498101159), mapped in April 2026, after the map data of the published tiles was saved; so are the carts' paths. The holes are traced from Sentinel-2 pictures of 2018 and 2024 to 2026: nine watered greens stand out in the dry season, and fairways and rows of trees show in the median of four clear days. The pars of the first nine, 4, 3, 4, 5, 4, 3, 5, 4 and 4, are [GolfPass's](https://www.golfpass.com/travel-advisor/courses/43602-haciendas-de-naga-golf-resort-country-club), which also says that it was built in 2012.
+  - Worked out, not confirmed: which green is which hole, and where the tees are. They fit the pars and lengths. Somebody who plays there could tell at a glance.
+  - Made up: each bunker's place, the single trees in the rows, and who plays when. The club says that there are bunkers and a covered driving range ([Haciendas de Naga](https://www.haciendasdenaga.com/resort-activities/golf/)).
+- *The ponds by the Bicol River* (about 13.6186, 123.173) lie in Camaligan, just past the city line. Nine of them are dark water between dikes in every clear Sentinel-2 picture from 2024 to 2026, but for one that was drained in March 2025. The eastern ones were there by 2017, the western ones came in 2020, 2021 and 2024. They look like fish ponds, but no source was found that says so, so the map only calls them ponds. The egrets and the small boat are illustrative.
+
+| What | Where |
+| --- | --- |
+| The whole course | `/naga?lat=13.6464&lng=123.2655&z=17.2` |
+| Fairways, greens and the carts' paths | `/naga?lat=13.6474&lng=123.2655&z=18.4` |
+| A green with its flag and sand; players come by every few minutes | `/naga?lat=13.64897&lng=123.26545&z=20` |
+| The driving range, by day | `/naga?lat=13.64495&lng=123.26565&z=19.9` |
+| The ponds | `/naga?lat=13.6187&lng=123.1728&z=18` |
+| The boat and egrets on the banks, by day | `/naga?lat=13.618&lng=123.17175&z=19.3` |
 
 ## Traffic lights: brownouts, nights and motorcycles
 
@@ -1034,3 +1052,11 @@ A house fire on the map (SPEC §4 "House fires") is made up: which house burns i
 **The map shows far more fires than there are.** Whoever watches one neighborhood sees one within a few minutes and the next about ten minutes later: thousands of times as many as in the real city, and each is over in minutes, where the one of 2022 took an hour. Both are so that a visitor gets to see one, and say nothing about how safe Naga is. How fast the trucks come, how many, the people with buckets and those who look on are illustrative as well: no source on response times in Naga or on bucket lines was found.
 
 What people shout is in the [dialogue review](../../packages/content/cities/naga/dialogue-review.md) ("Lines at a house fire"): "Igwang sulo!", since a house that burns is a *sulo* in Bikol, and *kalayo* is the general word for fire.
+
+## The landfill and the red fields in San Isidro
+
+Asked for by the owner on 2026-12-26 (SPEC §4 "Landfill" and "Large fields"). Links: `/naga?lat=13.62&lng=123.258&z=19` and `/naga?lat=13.6226&lng=123.2556&z=17.6`.
+
+- **The landfill** is on OpenStreetMap as "Naga City Sanitary Landfill" ([way 1138241807](https://www.openstreetmap.org/way/1138241807)), with a road into it (way 907314310). The raw data of the pipeline doesn't have it, as no query asks for `landuse=landfill`. The council approved it in February 2017, on 4.85 hectares ([Bicol Mail](https://www.bicolmail.net/single-post/2017/02/23/sp-highlights-san-isidro-sanitary-landfill)); by September 2019 it was "newly opened" ([Bicol Mail](https://www.bicolmail.net/single-post/2019/09/05/court-denies-macaraig-petition)). Both articles were read as search summaries only.
+- **Heap, pit and track** follow a Sentinel-2 picture of 2026-04-18, 10 m to a pixel. No source was found for its bulldozers, birds, hours or where the trucks tip: all of that is illustrative.
+- **The red fields** are the bare red earth in the same picture. The largest was half dark and half pale, so probably just then being plowed. No source says who farms them, with what, or what grows there: tractors and cane are illustrative.

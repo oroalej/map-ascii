@@ -7,7 +7,9 @@ import {
   zoomLevel,
   type RuntimeCityLife,
   type RuntimeDialogueCatalog,
+  type BBox,
   type ClimateConfig,
+  type CityNames,
   type FacadeLook,
   type BillboardLook,
   type ScreenLook,
@@ -93,6 +95,7 @@ export function AtlasCanvas({
   subdivisionLabel,
   traffic,
   climate,
+  names,
   facades,
   screens,
   billboards,
@@ -105,7 +108,7 @@ export function AtlasCanvas({
   quarters = false,
   greens = false,
   roofs = false,
-  grounds = false,
+  grounds,
   humpsDerived = false,
 }: {
   metaState: MetaState;
@@ -116,7 +119,8 @@ export function AtlasCanvas({
   quarters?: boolean;
   greens?: boolean;
   roofs?: boolean;
-  grounds?: boolean;
+  /** What they cover (`<slug>.grounds.json`). */
+  grounds?: readonly BBox[] | undefined;
   humpsDerived?: boolean;
   slug: string;
   tilesVersion?: string | undefined;
@@ -124,6 +128,7 @@ export function AtlasCanvas({
   subdivisionLabel: string;
   traffic?: TrafficMix | undefined;
   climate?: ClimateConfig | undefined;
+  names?: CityNames | undefined;
   facades?: readonly FacadeLook[] | undefined;
   screens?: readonly ScreenLook[] | undefined;
   billboards?: readonly BillboardLook[] | undefined;
@@ -263,7 +268,7 @@ export function AtlasCanvas({
         quartersUrl: quarters ? `/tiles/${slug}.quarters.json` : undefined,
         greensUrl: greens ? `/tiles/${slug}.greens.pmtiles` : undefined,
         roofsUrl: roofs ? `/tiles/${slug}.roofs.json` : undefined,
-        groundsUrl: grounds ? `/tiles/${slug}.grounds.json` : undefined,
+        grounds: grounds && { url: `/tiles/${slug}.grounds.json`, boxes: grounds },
         humps: { derive: humpsDerived },
         tilesUrl: `/tiles/${slug}.pmtiles`,
         tilesVersion,
@@ -285,6 +290,7 @@ export function AtlasCanvas({
         life: lifeSettings(useLifeStore.getState(), past),
         traffic,
         climate,
+        names,
         facades,
         screens,
         billboards,
@@ -383,6 +389,7 @@ export function AtlasCanvas({
     tilesVersion,
     traffic,
     climate,
+    names,
     facades,
     screens,
     billboards,

@@ -12,6 +12,7 @@ import {
 import { notFound } from 'next/navigation';
 import { CityAtlas } from '@/components/CityAtlas';
 import { loadCity, loadRegistry } from '@/lib/cities';
+import { groundBoxes } from '@/lib/ground-boxes';
 import { tilesVersion } from '@/lib/tiles-version';
 import { readCityMeta, withCredits } from '@/lib/city-meta';
 import { encodeInlineRuntime } from '@/lib/inline-runtime-server';
@@ -56,6 +57,7 @@ export default async function CityPage({ params }: Props) {
           cityLife: city.life ? runtimeCityLife(city.life) : undefined,
           dialogue: runtimeDialogueCatalog(pack.dialogue),
           dishes: content.dishes,
+          names: city.names,
           facades: city.facades && runtimeFacades(city.facades),
           screens: city.screens && runtimeScreens(city.screens),
           billboards: city.billboards && runtimeBillboards(city.billboards),
@@ -66,7 +68,7 @@ export default async function CityPage({ params }: Props) {
         quarters={!!city.quarters}
         greens={!!city.greens}
         roofs={!!city.roof_colors}
-        grounds={content.grounds.length > 0}
+        grounds={groundBoxes(content.grounds)}
         humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}
         hasTours={content.tours.length > 0}

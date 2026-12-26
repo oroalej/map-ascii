@@ -9166,6 +9166,110 @@
       ]
     },
     {
+      "moods": ["golf"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Harayo an abot!",
+          "en": "That went far!",
+          "fil": "Ang layo ng narating!"
+        },
+        {
+          "bcl": "Marhay na palo!",
+          "en": "Good shot!",
+          "fil": "Magandang palo!"
+        },
+        {
+          "bcl": "Tanos nanggad!",
+          "en": "Dead straight!",
+          "fil": "Tuwid na tuwid!"
+        },
+        {
+          "bcl": "Hilinga an bola!",
+          "en": "Watch the ball!",
+          "fil": "Tingnan mo ang bola!"
+        },
+        {
+          "bcl": "Saimo na an sunod.",
+          "en": "The next one is yours.",
+          "fil": "Sa iyo na ang susunod."
+        }
+      ]
+    },
+    {
+      "moods": ["golf"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Sain an sunod na hole?",
+          "en": "Where is the next hole?",
+          "fil": "Nasaan ang susunod na hole?"
+        },
+        {
+          "bcl": "Lunad na!",
+          "en": "Hop on!",
+          "fil": "Sakay na!"
+        },
+        {
+          "bcl": "Dali na, kainit na!",
+          "en": "Let's hurry, it's getting hot!",
+          "fil": "Bilisan natin, mainit na!"
+        }
+      ]
+    },
+    {
+      "moods": ["holed"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Laog!",
+          "en": "It's in!",
+          "fil": "Pasok!"
+        },
+        {
+          "bcl": "Nakalaog man sana!",
+          "en": "In at last!",
+          "fil": "Pumasok din sa wakas!"
+        },
+        {
+          "bcl": "Sarong palo sana!",
+          "en": "Just one putt!",
+          "fil": "Isang palo lang!"
+        },
+        {
+          "bcl": "Orog kagayon!",
+          "en": "Beautiful!",
+          "fil": "Ang ganda!"
+        }
+      ]
+    },
+    {
+      "moods": ["sliced"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Hain na an bola?",
+          "en": "Where did the ball go?",
+          "fil": "Nasaan na ang bola?"
+        },
+        {
+          "bcl": "Nagsala an palo ko!",
+          "en": "I missed my shot!",
+          "fil": "Sumablay ang palo ko!"
+        },
+        {
+          "bcl": "Sa mga kahoy nagduman!",
+          "en": "It went into the trees!",
+          "fil": "Napunta sa mga puno!"
+        },
+        {
+          "bcl": "Saro pa daw!",
+          "en": "One more try!",
+          "fil": "Isa pa nga!"
+        }
+      ]
+    },
+    {
       "moods": ["leafy"],
       "subjects": ["person"],
       "lines": [

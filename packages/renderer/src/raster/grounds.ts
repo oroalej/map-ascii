@@ -6,7 +6,7 @@
  * How the course is mown, the banks round the ponds and the station's steel are drawn over that
  * (grounds/).
  */
-import type { Grounds, TileAddress } from '@atlas/shared';
+import type { BBox, Grounds, TileAddress } from '@atlas/shared';
 import { clipLine, clipRing } from '../history/era';
 import type { TileFeatureLike, TileLayerLike } from './geometry';
 import {
@@ -23,21 +23,32 @@ export const GROUNDS = 'grounds';
 /** The kinds of their features, by which the map tells them from others of their class. */
 export const GroundKind = {
   golf: 'leisure=golf_course',
+  carts: 'golf=cartpath',
   pond: 'water=pond',
   closed: 'highway=construction',
   power: 'power=substation',
 } as const;
+/** How wide the carts' paths are, m, where the map only has a line. */
+const CARTS = 2.4;
 /** How wide the gates in a power station's fence are, m. */
 const GATE = 7;
 /** How far beside a road that is being built no tree is left, and so near to a transformer a house is that, m. */
 const VERGE = 1.5,
   UNIT = 8;
 /** What the archive has of a class goes where its middle is inside one of the rings, or so near to a line, tile units. */
-type Cleared = { of: 'farmland' | 'building' | 'tree' } & (
+type Cleared = { of: 'building' | 'tree' } & (
   { in: readonly (readonly TilePoint[])[] } | { along: readonly TilePoint[]; by: number }
 );
 /** From where a tree is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
 const CLOSE = { from: 16, past: EXTENT / 16 } as const;
+
+/** Whether anything in those boxes may reach into a tile, with the crowns of its trees. */
+export function mayHold(boxes: readonly BBox[], tile: TileAddress): boolean {
+  return boxes.some(([west, south, east, north]) => {
+    const [from, to] = [lngLatToTile(tile, west, north), lngLatToTile(tile, east, south)];
+    return Math.max(from.x, from.y) < EXTENT + CLOSE.past && Math.min(to.x, to.y) > -CLOSE.past;
+  });
+}
 
 type Layers = Readonly<Record<string, TileLayerLike>>;
 
@@ -55,6 +66,7 @@ function groundsIn(
 ) {
   const features: TileFeatureLike[] = [];
   const cleared: Cleared[] = [];
+  const outlines: TilePoint[][] = [];
   const unit = 1 / metersPerUnit(tile);
   const put = (place: readonly [number, number]) => lngLatToTile(tile, ...place);
   const area = (ring: readonly (readonly [number, number])[], properties: TileFeatureLike['properties']) => {
@@ -65,7 +77,7 @@ function groundsIn(
   }; // prettier-ignore
   for (const { id, outline, roofs, trees } of courses) {
     if (!area(outline, { id: `grounds:${id}`, class: 'grass', kind: GroundKind.golf })) continue;
-    cleared.push({ of: 'farmland', in: [outline.map(put)] });
+    outlines.push(outline.map(put));
     roofs.forEach(
       ({ ring, high }, i) =>
       area(ring, { id: `grounds:${id}/roof-${i + 1}`, class: 'building', kind: 'building=civic', height: high }), // prettier-ignore
@@ -113,7 +125,7 @@ function groundsIn(
         loadGeometry: () => fence,
       });
   }
-  return { features, cleared };
+  return { features, outlines, cleared };
 }
 
 /** A line without what is nearer to a gate than so much. */
@@ -177,6 +189,38 @@ function without(layer: TileLayerLike, cleared: readonly Cleared[]): TileLayerLi
     : { extent: layer.extent, length: kept.length, feature: (i) => kept[i]! };
 }
 
+/**
+ * A layer as it is on a golf course: without the farmland whose middle is there, and with its paths
+ * as those of the carts, which nobody from town walks along; itself if it has nothing there.
+ */
+function onCourses(layer: TileLayerLike, outlines: readonly TilePoint[][]): TileLayerLike {
+  const scale = EXTENT / layer.extent;
+  const within = (place: TilePoint | undefined) => {
+    const at = place && { x: place.x * scale, y: place.y * scale };
+    return !!at && outlines.some((outline) => insidePolygon([outline], at));
+  };
+  let same = true;
+  const kept: TileFeatureLike[] = [];
+  for (let i = 0; i < layer.length; i++) {
+    let feature: TileFeatureLike | undefined = layer.feature(i);
+    const { type, properties } = feature;
+    const field = type === 3 && properties.class === 'farmland';
+    if (field || (type === 2 && properties.class === 'path')) {
+      const rings = feature.loadGeometry();
+      const line = rings[0] ?? [];
+      if (field && line.length && within(ringCentroid(line.slice(0, -1)))) feature = undefined;
+      else if (!field && within(line[line.length >> 1])) {
+        const { width = CARTS } = properties;
+        const cart = { ...properties, kind: GroundKind.carts, width };
+        feature = { type, properties: cart, loadGeometry: () => rings };
+      }
+      same &&= feature?.properties === properties;
+    }
+    if (feature) kept.push(feature);
+  }
+  return same ? layer : { extent: layer.extent, length: kept.length, feature: (i) => kept[i]! };
+}
+
 /** The layers of a tile with the grounds that lie in it; the same ones if none do. */
 export function withGrounds(
   layers: Layers,
@@ -184,10 +228,12 @@ export function withGrounds(
   tile: TileAddress,
   era?: number,
 ): Layers {
-  const { features, cleared } = groundsIn(grounds, tile, era);
+  const { features, outlines, cleared } = groundsIn(grounds, tile, era);
   if (!features.length) return layers;
-  const now = cleared.length
-    ? Object.fromEntries(Object.entries(layers).map(([name, layer]) => [name, without(layer, cleared)])) // prettier-ignore
-    : layers;
-  return { ...now, [GROUNDS]: layerOf(features) };
+  const now =
+    outlines.length || cleared.length
+      ? Object.fromEntries(Object.entries(layers).map(([name, layer]) => [name, without(onCourses(layer, outlines), cleared)])) // prettier-ignore
+      : layers;
+  // Under all that is mapped there, as the carts' paths are.
+  return { [GROUNDS]: layerOf(features), ...now };
 }

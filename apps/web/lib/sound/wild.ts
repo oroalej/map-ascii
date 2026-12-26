@@ -213,6 +213,9 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   // A game under a roof: the ball on its floor, and those who watch when it goes in.
   dribble: { name: 'bounce', rate: [0.86, 0.98], gain: 0.55, from: [18.2, 19.4] },
   basket: { name: 'cheer', rate: [1.05, 1.2], gain: 0.5, from: [18, 19.2] },
+  // On the golf course: the longer the club, the lower; a putt is `calm`, and only a tap.
+  golfhit: { name: 'golfHit', rate: [0.9, 1.14], from: [17.6, 19.2] },
+  golfcup: { name: 'golfCup', rate: [0.94, 1.08], from: [18.4, 19.8] },
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },

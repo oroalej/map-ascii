@@ -104,6 +104,7 @@ export function layOut(
 
   // Nothing from here on belongs to the one before it.
   pen.owner = -1;
+  pen.who = undefined;
   if (time && frame.weather.waterFeatures) {
     // It lies on the ground, under everybody, and beside the road where a puddle was thrown there.
     pen.long = 0;

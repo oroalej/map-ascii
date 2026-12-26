@@ -4,36 +4,72 @@
  * (raster/grounds.ts); this lies over that, and is fetched only in a city that has any. Each kind has
  * files of its own, a drawing in `draws` and its people and animals in `troops`.
  */
-import type { Grounds as Laid } from '@atlas/shared';
+import type { CameraState, Grounds as Laid } from '@atlas/shared';
+import { isFar } from '../characters';
 import type { Drawing } from '../drawings/frame';
-import { Ground } from '../fields/land';
+import { Ground, meet, type Box, type Spot } from '../fields/land';
+import { bandOf } from '../fields/way';
+import type { LngLatBounds } from '../life/procession';
 import type { skyAnchor } from '../life/sky';
-import type { Troop } from '../wildlife/scene';
+import type { LngLat, Troop } from '../wildlife/scene';
 import { Troops } from '../wildlife/troops';
 import { courseOf, Mowing } from './course';
 import type { Taken } from '../fields';
+import { Golfers } from './golfers';
+import { PondLife } from './pond-life';
 import { Banks } from './ponds';
 import { around, insideOf } from './sheet';
+import { Fills } from './landfill';
 import { Power } from './power';
 import { PowerPeople } from './power/people';
 import { RoadWork } from './roadwork';
 import { Tilling } from './tilled';
 
+/** What the legend calls them. */
+type Name = 'large-fields' | 'landfill' | 'power-station' | 'closed-road';
+/** How far beside a road that isn't open yet nothing is grown, m. */
+const VERGE = 1.5;
+
 export class Grounds extends Troops {
   protected readonly troops: readonly Troop[];
   private readonly draws: readonly Drawing[];
+  private readonly ground: Ground;
 
   constructor(anchor: ReturnType<typeof skyAnchor>, laid: Laid) {
     super();
-    const ground = new Ground(anchor);
+    const ground = (this.ground = new Ground(anchor));
     const courses = laid.courses.map((course) => courseOf(course, ground));
     const tilling = new Tilling(laid.tilled ?? [], ground);
+    this.draws = [new Banks(laid.ponds, ground).draw, tilling.draw];
+    const [mowing, fills] = [new Mowing(courses, ground), new Fills(laid.landfills ?? [], ground)];
     this.power = new PowerPeople(laid.stations ?? [], ground);
-    this.steel = new Power(laid.stations ?? [], laid.lines ?? [], ground);
-    this.draws = [new Mowing(courses, ground).draw, new Banks(laid.ponds, ground).draw, tilling.draw]; // prettier-ignore
-    this.troops = [tilling, new RoadWork(laid.roads ?? [], ground), this.power];
-    const rings = [...(laid.tilled ?? []).map(({ ring }) => ring), ...(laid.landfills ?? []).map(({ yard }) => yard)].map((ring) => ring.map((at) => ground.meters(at))); // prettier-ignore
+    const steel = new Power(laid.stations ?? [], laid.lines ?? [], ground);
+    this.stand = steel.draw;
+    this.lawns = (...given) => {
+      mowing.draw(...given);
+      fills.draw(...given);
+      steel.lay(...given);
+    };
+    this.troops = [
+      new Golfers(courses, ground),
+      new PondLife(
+        laid.ponds.map(({ ring }) => ring),
+        ground,
+      ),
+      tilling,
+      new RoadWork(laid.roads ?? [], ground),
+      this.power,
+    ];
+    const meters = (places: LngLat[]) => places.map((at) => ground.meters(at));
+    const named: [Name, Spot[]][] = [
+      ...(laid.tilled ?? []).map(({ ring }): [Name, Spot[]] => ['large-fields', meters(ring)]),
+      ...(laid.landfills ?? []).map(({ yard }): [Name, Spot[]] => ['landfill', meters(yard)]),
+      ...(laid.stations ?? []).map(({ yard }): [Name, Spot[]] => ['power-station', meters(yard)]),
+      ...(laid.roads ?? []).map(({ line, wide }): [Name, Spot[]] => ['closed-road', bandOf(meters(line), wide / 2 + VERGE)]), // prettier-ignore
+    ];
+    const rings = named.map(([, ring]) => ring);
     const boxes = rings.map((ring) => around(ring));
+    this.named = named.map(([name]) => name);
     this.taken = {
       boxes,
       holds: (at) => {
@@ -43,19 +79,28 @@ export class Grounds extends Troops {
     };
   }
 
-  /** Where there are no farms: the large fields, and the bare ground of a landfill. */
+  /** Where there are no farms: the large fields, the bare ground of a landfill, a power station and a road that isn't open yet. */
   readonly taken: Taken;
 
+  /** What the ring of each of `taken` is called in the legend. */
+  private readonly named: readonly Name[];
+  /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */
+  names([west, south, east, north]: LngLatBounds, camera: CameraState) {
+    if (!this.named.length || isFar(camera)) return [];
+    const { ground, named, taken } = this;
+    const view: Box = [...ground.meters([west, north]), ...ground.meters([east, south])];
+    return [...new Set(named.filter((_, i) => meet(taken.boxes[i]!, view)))];
+  }
+
+  /** What of them has a look of its own in the sun, and is drawn over it (drawings/sunshine.ts). */
+  readonly lawns: Drawing;
   /** What stands there, over whatever else does: called for once in a frame (drawings.ts). */
-  private readonly steel: Power;
+  readonly stand: Drawing;
   private readonly power: PowerPeople;
   /** What hums there. */
   get places() {
     return this.power.places;
   }
-  stand: Drawing = (...given) => this.steel.draw(...given);
-  /** Gravel, which the sun makes no fuller, so that what stands on it can be told apart. */
-  calm: Drawing = (...given) => this.steel.lay(...given);
 
   /** What lies on the ground, among the other drawings (drawings.ts). */
   draw: Drawing = (...given) => {

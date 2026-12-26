@@ -23,6 +23,9 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   tarpRain: 50,
   mm: 40,
   lampSwitch: 40,
+  // It is quiet out there.
+  golfHit: 90,
+  golfCup: 40,
   crack: 40,
   sizzle: 45,
   television: 45,

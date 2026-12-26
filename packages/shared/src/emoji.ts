@@ -133,6 +133,9 @@ export const EMOJI_MOODS = [
   'refuel',
   'bigscreen',
   'overgrown',
+  'golf',
+  'holed',
+  'sliced',
   'unopened',
   'humming',
 ] as const;
@@ -278,6 +281,9 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   flushed: '🐦',
   bigscreen: '📺',
   overgrown: '🌿',
+  golf: '⛳',
+  holed: '👏',
+  sliced: '🙈',
   unopened: '🚧',
   humming: '⚡',
 };

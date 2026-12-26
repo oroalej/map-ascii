@@ -274,6 +274,21 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       back: ['.bbbbbb.', '.gggggg.', '.bbbbbb.', 'kbbbbbbk', 'TTbbbbTT', 'TT....TT'],
     },
   ],
+  golfcart: [
+    {
+      high: '6699999999999444',
+      side: [
+        '..bbbbbbbbbbb...',
+        '..p........pp...',
+        'AAp........gp...',
+        'AAbbb..bb..gbbbb',
+        'bbbbbkkkkkkbbbbb',
+        'kWWkkkkkkkkkWWkk',
+      ],
+      front: ['bbbbbbbb', 'pggggggp', 'pggggggp', 'bbbbbbbb', 'bbbbbbbb', 'kWkkkkWk'],
+      back: ['bbbbbbbb', 'p......p', 'pAA..AAp', 'pAA..AAp', 'bbbbbbbb', 'kWkkkkWk'],
+    },
+  ],
   roller: [
     {
       high: '6666699999966666',

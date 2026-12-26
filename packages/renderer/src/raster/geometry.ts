@@ -1984,7 +1984,7 @@ export function buildTileGeometry(
         const isSiding = className === 'rail' && variant === 1;
         const isCanal = className === 'water_stream' && feature.properties.kind === CANAL_KIND;
         const lifeLine =
-          isRegion || closed
+          isRegion || closed || feature.properties.kind === GroundKind.carts
             ? undefined
             : isSiding
               ? LifeLine.siding
@@ -2004,7 +2004,7 @@ export function buildTileGeometry(
             !vendorRestricted
           )
             life.peddlerStreet(hashString(featureId));
-          if (parking && roadRank(className, kind) === RoadRank.service)
+          if (roadRank(className, kind) === RoadRank.service)
             life.serviceStreet(hashString(featureId));
           const half = (width || DEFAULT_ROAD_WIDTH_M) / 2;
           for (const line of road?.rounded ?? [])

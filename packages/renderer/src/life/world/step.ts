@@ -147,6 +147,7 @@ export function step(
   // Timed playback follows accepted viewer time, while physical movement keeps its safe step.
   // Otherwise a slow drawing frame stretches the scheduled event and its displayed clock.
   if (world.played?.timing) world.played.elapsed += Math.max(0, dt);
+  if (world.live) world.live.since += Math.max(0, dt);
   world.effectCellMeters = effectCellMeters;
   world.crossingCellMeters = cellMeters;
   if (clamped === 0) {
