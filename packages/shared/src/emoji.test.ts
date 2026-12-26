@@ -14,7 +14,7 @@ it('resolves every mood to an allowed single-code-point system emoji', () => {
   allowed.add('✋');
   allowed.add('🔥');
   allowed.add('🌿');
-  for (const glyph of '🍚 📱 😂 🧐 📣 🦴 🐟 🧶 ☁️ 🥶 🌧️ 🌊 💧 🟤 🔄 🌅 🌇 🏠 💡 😖 🌙 🌫️ ⛱️ 🌤️ 😬 🐢 👌 🤕 😷 💥 📞 📝 📺 ⛽ 🍂 🤍 🐦 🌼 🎋 🌳 🌥️ 🌕 🚨 🙉 🐺 🦆 🐃 💜 ⛳ 👏 🙈'.split(
+  for (const glyph of '🍚 📱 😂 🧐 📣 🦴 🐟 🧶 ☁️ 🥶 🌧️ 🌊 💧 🟤 🔄 🌅 🌇 🏠 💡 😖 🌙 🌫️ ⛱️ 🌤️ 😬 🐢 👌 🤕 😷 💥 📞 📝 📺 ⛽ 🍂 🤍 🐦 🌼 🎋 🌳 🌥️ 🌕 🚨 🙉 🐺 🦆 🐃 💜 ⛳ 👏 🙈 🚧'.split(
     ' ',
   ))
     allowed.add(glyph);

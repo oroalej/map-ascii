@@ -291,7 +291,7 @@ export function drawUprights(
   tells: boolean,
   ...[gl, programs, targets, frame]: Parameters<Drawing>
 ): void {
-  if (!uprights.length) return;
+  if (!uprights.length || (tells && !frame.shown)) return;
   const info = linkUprights(gl, programs);
   if (!info || (tells && !shownOf(programs))) return;
   const u_place = roadPlace(frame.placement.tileMatrix(uprights.tile), targets, frame.view, frame.grid); // prettier-ignore

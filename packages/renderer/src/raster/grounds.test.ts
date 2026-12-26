@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { COURSE, GROUNDS } from '../grounds/testing';
 import { HERE, placeAt } from '../wildlife/frog-testing';
 import type { TileFeatureLike } from './geometry';
-import { GroundKind, GROUNDS as LAYER, mayHold, withGrounds } from './grounds';
+import { fenced, GroundKind, GROUNDS as LAYER, mayHold, withGrounds } from './grounds';
 import { EXTENT, lngLatToTile } from './tile-space';
 
 const at = (z: number, [lng, lat]: readonly [number, number] = HERE) => {
@@ -55,4 +55,52 @@ it('is asked for only by the tiles that it lies in', () => {
   expect(mayHold([box], at(16, placeAt(3000, 0)))).toBe(false);
   expect(mayHold([box], at(16, placeAt(0, -3000)))).toBe(false);
   expect(mayHold([], tile)).toBe(false);
+});
+
+it('lays a road that is closed from the year it was seen, and clears what stood on it', () => {
+  const line = [placeAt(0, 0), placeAt(200, 0)] as [number, number][];
+  const laid = { courses: [], ponds: [], roads: [{ id: 'new', name: 'New Road', line, wide: 14, made: 'concrete' as const, main: true as const, from: 2021 }] }; // prettier-ignore
+  const tree = (x: number, y: number): TileFeatureLike => ({ type: 1, properties: { class: 'tree' }, loadGeometry: () => [[put(x, y)]] }); // prettier-ignore
+  const layers = { trees: layer(tree(100, 3), tree(100, 40)) };
+  expect(withGrounds(layers, laid, tile, 2020)).toBe(layers);
+  const now = withGrounds(layers, laid, tile) as Record<string, ReturnType<typeof layer>>;
+  expect(all(now[LAYER]).map(({ properties }) => properties)).toEqual([
+    expect.objectContaining({ class: 'road_major', kind: GroundKind.closed, closed: true, made: 'concrete', name: 'New Road' }), // prettier-ignore
+  ]);
+  expect(all(now.trees)).toEqual([layers.trees.feature(1)]);
+});
+
+it('takes the machines of a power station for no houses', () => {
+  const ring = (x: number, y: number, side: number) => [placeAt(x, y), placeAt(x + side, y), placeAt(x + side, y + side), placeAt(x, y + side)] as [number, number][]; // prettier-ignore
+  const station = {
+    ...{ id: 'yard', name: 'Yard', yard: ring(0, 0, 200), gravel: [ring(0, 0, 100)] },
+    ...{
+      gates: [placeAt(100, 0)] as [number, number][],
+      frames: [],
+      buses: [],
+      banks: [],
+      high: 15,
+    },
+    units: [[...placeAt(150, 150), 0]] as [number, number, number][],
+  };
+  const house = (x: number, y: number): TileFeatureLike => ({
+    ...{ type: 3, properties: { class: 'building' } },
+    loadGeometry: () => [[put(x, y), put(x + 6, y), put(x + 6, y + 6), put(x, y + 6), put(x, y)]],
+  });
+  const layers = { buildings: layer(house(50, 50), house(147, 147), house(180, 20)) };
+  const laid = { courses: [], ponds: [], stations: [station] };
+  const now = withGrounds(layers, laid, tile) as Record<string, ReturnType<typeof layer>>;
+  expect(all(now.buildings)).toEqual([layers.buildings.feature(2)]);
+  expect(all(now[LAYER]).map(({ properties }) => properties.kind)).toEqual([GroundKind.power]);
+});
+
+it('leaves a fence open at its gates', () => {
+  const line = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }]; // prettier-ignore
+  expect(fenced(line, [], 5)).toEqual([line]);
+  const pieces = fenced(line, [{ x: 40, y: 1 }, { x: 100, y: 50 }, { x: 50, y: 60 }], 5); // prettier-ignore
+  expect(pieces).toEqual([
+    [{ x: 0, y: 0 }, { x: 35, y: 0 }],
+    [{ x: 45, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 45 }],
+    [{ x: 100, y: 55 }, { x: 100, y: 100 }],
+  ]); // prettier-ignore
 });
