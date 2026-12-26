@@ -20,6 +20,8 @@ export const CLEARED_LOOK = {
   passes: 3.6,
   /** How much brighter it is in the sun than by any lamp. */
   sunny: 1.6,
+  /** How full it is of characters where a cloud or a house shades it, 0-1 of what it is in the sun. */
+  shaded: 0.6,
   /** From how wet it is on water stands on it, 0-1, and how much darker mud is. */
   pools: 0.35,
   mud: 0.46,
@@ -95,7 +97,11 @@ ${litGlsl}  float speck = diceOf(hash, 16), other = diceOf(hash, 24);
     plain = !weed && !stone && line < 0;
   }
   // The bare earth between its lines is fuller in the sun, and the lines stay lines.
-  if (plain && diceOf(edgy, 16) < 0.8 * sun) glyph = glyph == ' ' ? '.' : glyph == ':' && speck < 0.35 ? '+' : glyph == '.' || glyph == ',' ? ':' : glyph;
+  // In the shadow of a cloud it is still fuller than what grows there.
+  float day = max(sun, ${float(CLEARED_LOOK.shaded)} * u_sunny);
+  if (plain && diceOf(edgy, 16) < 0.8 * day) glyph = glyph == ' ' ? '.' : glyph == ':' && speck < 0.35 ? '+' : glyph == '.' || glyph == ',' ? ':' : glyph;
+  // From farther out it has no lines to tell it by, but it is the palest ground there is.
+  if (plain && !lines && diceOf(edgy, 24) < 0.75 * day) glyph = glyph == '+' ? '=' : glyph == ':' ? '+' : ':';
   ink *= tone * mix(vec3(1.0), vec3(0.92, 0.84, 0.76) * (1.0 - ${float(CLEARED_LOOK.mud)}), u_wet);
   put(glyph, mix(quiet(ink, 4.6), ink * min(${float(CLEARED_LOOK.sunny)}, 1.0 / max(ink.r, max(ink.g, ink.b))), sun), seen);
 }
