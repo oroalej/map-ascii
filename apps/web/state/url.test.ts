@@ -12,12 +12,13 @@ describe('serializeViewParams', () => {
     expect(serializeViewParams(view)).toBe('lat=13.624012&lng=123.185139&z=17.23');
   });
 
-  it('writes year, month, tilt, selection, and tour only when set', () => {
+  it('writes year, month, season, tilt, selection, and tour only when set', () => {
     const q = new URLSearchParams(
       serializeViewParams({
         ...view,
         year: 1990,
         month: 5,
+        season: 'fair-days',
         tilt: 15,
         sel: 'osm:way/23666715',
         tour: { id: 'heritage-centro-walk', step: 2 },
@@ -26,6 +27,7 @@ describe('serializeViewParams', () => {
     expect(Object.fromEntries(q)).toMatchObject({
       year: '1990',
       month: '5',
+      season: 'fair-days',
       tilt: '15',
       sel: 'osm:way/23666715',
       tour: 'heritage-centro-walk',
@@ -49,6 +51,7 @@ describe('parseViewParams', () => {
       camera: { lat: 13.5, lng: 123.25, zoom: 15.5 },
       year: 1990,
       month: 12,
+      season: 'fair-days',
       tilt: 30,
       sel: 'osm:node/9',
       tour: { id: 't', step: 1 },
@@ -57,6 +60,7 @@ describe('parseViewParams', () => {
       camera: full.camera,
       year: 1990,
       month: 12,
+      season: 'fair-days',
       tilt: 30,
       sel: 'osm:node/9',
       tour: 't',

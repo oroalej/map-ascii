@@ -6,6 +6,7 @@ import {
   pickSeason,
   restoreLife,
   saveLifePrefs,
+  seasonInUrl,
   setMoment,
   TIME_CHOICES,
   TIME_MINUTES,
@@ -97,6 +98,39 @@ describe('life preferences', () => {
     expect(open(4).month).toBe(4);
     expect(pickSeason(open(4), undefined, april)).toMatchObject({ ...back, month: 4 });
     useLifeStore.setState({ ...DEFAULTS, month: undefined, fromSeason: undefined });
+  });
+
+  it('shows the season of a link as if it were picked, and does not remember it', () => {
+    const window = { from: { month: 2, day: 9 }, to: { month: 2, day: 11 } };
+    const seasons = [
+      { id: 'games', window, moment: { day: 1, at: 560 } },
+      { id: 'feast', window },
+    ];
+    const april = epochDay(2027, 4, 10);
+    const open = (linked?: string, month?: number) => {
+      restoreLife('city', seasons, april, month, linked);
+      return useLifeStore.getState();
+    };
+    saveLifePrefs('city', { ...DEFAULTS, season: 'feast', time: 'dusk' });
+    expect(open('games')).toMatchObject({ season: 'games', time: 560, month: 2, linked: true });
+    expect(open('games', 5).month).toBe(5);
+    expect(open('unheard-of')).toMatchObject({ season: 'feast', time: 'dusk' });
+    saveLifePrefs('city', open('games'));
+    expect(loadLifePrefs('city', seasons)).toMatchObject({ season: 'feast', time: 'dusk' });
+    // Whoever picks one after that has it remembered.
+    const picked = { ...open('games'), ...pickSeason(open('games'), seasons[0], april) };
+    saveLifePrefs('city', picked);
+    expect(loadLifePrefs('city', seasons)).toMatchObject({ season: 'games', time: 560 });
+    useLifeStore.setState({ ...DEFAULTS, month: undefined, fromSeason: undefined, linked: undefined }); // prettier-ignore
+  });
+
+  it('tells of a season in the link while its own hour shows', () => {
+    const before = { time: 'noon', month: undefined } as const;
+    const prefs: LifePrefs = { ...DEFAULTS, season: 'games', time: 560, month: 2, fromSeason: { time: 560, month: 2, before } }; // prettier-ignore
+    expect(seasonInUrl(prefs, false)).toBe('games');
+    expect(seasonInUrl(prefs, true)).toBeUndefined();
+    expect(seasonInUrl({ ...prefs, time: 'night' }, false)).toBeUndefined();
+    expect(seasonInUrl(DEFAULTS, false)).toBeUndefined();
   });
 
   it('leaves what a season has set out of the years before today’s map', () => {

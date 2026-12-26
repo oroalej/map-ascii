@@ -95,6 +95,19 @@ it('fills a school’s yard at its breaks and its rooms in between, on school da
   expect(loop('lesson', campus).pan).toBeCloseTo(0.4);
 });
 
+it('has a school’s yard go still while its flag goes up', () => {
+  const yard = (of?: string) => {
+    const festive = (of ? [{ of, lng: 0, lat: 0 }] : []) as unknown as Surroundings['festive'];
+    const campus = scene({ minutes: 7.1 * 60, ...ground({ building_school: 0.2 }), festive });
+    return loopLevels(campus, { school: { weekdays: [1], in: '07:30', out: '16:30' } });
+  };
+  const usual = yard().get('schoolyard')!.gain;
+  for (const of of ['assembly-flag', 'assembly-pledge'])
+    expect(yard(of).get('schoolyard')?.gain ?? 0).toBeLessThan(0.3 * usual);
+  expect(yard('assembly-bell').get('schoolyard')!.gain).toBeCloseTo(usual);
+  expect(yard('assembly-flag').has('paradeFlags')).toBe(true);
+});
+
 it('sings at a listed church, only during a service', () => {
   const local = { churches: [site], schedules: { worship: [{ weekdays: [0], times: ['09:00'] }] } };
   const sunday = scene({ weekday: 0, minutes: 9 * 60 + 1 });
