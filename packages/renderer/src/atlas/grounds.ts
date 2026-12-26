@@ -1,34 +1,44 @@
-import type { Grounds as Laid } from '@atlas/shared';
+import type { BBox, Grounds as Laid } from '@atlas/shared';
+import type * as GroundsModule from '../grounds';
 import type { Grounds } from '../grounds';
-import type { LngLatBounds } from '../life/procession';
 import type { AtlasState } from './state';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
 
 /** How far out of view one of them may be when their part is fetched, degrees: about 300 m. */
 const SOON = 0.003;
+/** From farther up nothing of theirs can be told apart, but for what the tiles have of it. */
+const FROM = 14.5;
 
 /** The golf courses and the ponds that no map has (grounds/), which only who comes near them needs. */
 export class GroundsState {
-  private all: Grounds | undefined;
-  private boxes: readonly LngLatBounds[] | undefined;
+  private module: typeof GroundsModule | undefined;
   private asked = false;
+  /** What there is of them in the year on the map, and what that was made from. */
+  private all: Grounds | undefined;
+  private laid: Laid | undefined;
+  private boxes: readonly BBox[] = [];
 
-  /** What there is of them in the year that the map shows. */
+  /** What there is of them in the year that the map shows, if the view is near any. */
   now(atlas: AtlasState): Grounds | undefined {
-    if (inPast(atlas)) return undefined;
     const { grounds } = atlas.tileCache.source;
-    if (!this.asked && grounds && atlas.modules.surfacesLoaded && this.near(grounds, atlas)) {
+    if (!grounds || atlas.camera.zoom < FROM || inPast(atlas)) return undefined;
+    const dug = dugBy(grounds.ponds, atlas.timeline.era);
+    if (dug.length !== this.laid?.ponds.length) this.lay({ ...grounds, ponds: dug });
+    const [west, south, east, north] = viewBounds(atlas);
+    if (!this.boxes.some((box) => box[0] < east && box[2] > west && box[1] < north && box[3] > south)) return undefined; // prettier-ignore
+    if (!this.asked && atlas.modules.surfacesLoaded) {
       this.asked = true;
       void import('../grounds').then(
-        (of) => {
-          this.all = new of.Grounds(atlas.sky, grounds);
+        (module) => {
+          this.module = module;
           atlas.drawDirty = true;
         },
         // They stay as the tiles have them.
         () => {},
       );
     }
+    if (this.module) this.all ??= new this.module.Grounds(atlas.sky, this.laid!);
     return this.all;
   }
 
@@ -42,12 +52,17 @@ export class GroundsState {
     this.all?.clear();
   }
 
-  private near({ courses, ponds }: Laid, atlas: AtlasState): boolean {
-    this.boxes ??= [...courses.map(({ outline }) => outline), ...ponds.map(({ ring }) => ring)].map((ring) => {
+  private lay(laid: Laid) {
+    this.laid = laid;
+    this.all = undefined;
+    const rings = [...laid.courses.map(({ outline }) => outline), ...laid.ponds.map(({ ring }) => ring)]; // prettier-ignore
+    this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore
-    }); // prettier-ignore
-    const [west, south, east, north] = viewBounds(atlas);
-    return this.boxes.some((box) => box[0] < east && box[2] > west && box[1] < north && box[3] > south); // prettier-ignore
+    });
   }
 }
+
+/** The ponds that were there by then; undefined is today. */
+export const dugBy = (ponds: Laid['ponds'], era = Infinity) =>
+  ponds.filter(({ from = -Infinity }) => era >= from);

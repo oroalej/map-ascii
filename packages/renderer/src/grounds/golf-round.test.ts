@@ -35,6 +35,14 @@ it('drives on without a jump, no faster than a cart goes, and never over a green
   expect(driven(5, driveTime(5) / 2)).toBeCloseTo(2.5);
 });
 
+it('turns no sharper than a cart can, also as it begins its next round', () => {
+  for (let time = 0, last = cartAt(round, 1, 0, 0).way; time < 1.1 * round.lasts; time += 0.05) {
+    const { way } = cartAt(round, 1, 0, time);
+    expect(way[0] * last[0] + way[1] * last[1]).toBeGreaterThan(Math.cos(0.35));
+    last = way;
+  }
+});
+
 it('keeps two carts from ever standing at the same place', () => {
   const two = { ...round, carts: 2 };
   for (let time = 0; time < round.lasts; time += 3)

@@ -26,7 +26,10 @@ it('has carts and players out by day, and flags on the greens', () => {
 });
 
 it('keeps the players in their carts in the rain, and sends everybody home by night', () => {
-  expect(kinds(play(golfers(), { rain: 0.4 }, 20))).toEqual(new Set(['golfcart']));
+  // Whoever is at the range has a roof over the mat.
+  const wet = play(golfers(), { rain: 0.4 }, 20).flatMap(({ added = [] }) => added);
+  expect(wet.some(({ kind }) => kind === 'vehicle')).toBe(true);
+  expect(wet.every(({ kind, fieldLabel }) => kind === 'vehicle' || fieldLabel?.includes('range'))).toBe(true); // prettier-ignore
   expect(kinds(play(golfers(), { rain: 0.9 }, 5))).toEqual(new Set());
   const night = play(golfers(), { minutes: 1200, sunAltitude: -30, wide: 1 }, 5);
   expect(kinds(night)).toEqual(new Set());
@@ -42,8 +45,29 @@ it('answers a click on a cart', () => {
   const them = golfers();
   const cart = play(them, {}, 1).at(-1)!.added!.find(({ vehicle }) => vehicle === 'golfcart')!; // prettier-ignore
   them.poke([cart.lng, cart.lat]);
+  them.update({ ...VIEW, clock: 1, time: 5000.95 });
   const now = them.update({ ...VIEW, clock: 1, time: 5001 });
   expect(now.added!.find(({ drawSeed }) => drawSeed === cart.drawSeed)!.emoji).toMatchObject({ mood: 'golf', poke: true }); // prettier-ignore
   them.poke(placeAt(-300, -300));
   expect(them.update({ ...VIEW, clock: 9, time: 5009 }).added!.filter(({ emoji }) => emoji?.poke)).toHaveLength(0); // prettier-ignore
+});
+
+it('lets nobody vanish in view when it begins to rain or gets late', () => {
+  const them = golfers();
+  const ids = (frame: ReturnType<typeof play>[number]) => new Map((frame.added ?? []).map((agent) => [agent.drawSeed, agent])); // prettier-ignore
+  let before = ids(play(them, {}, 1).at(-1)!);
+  const [carts, gone] = [before.size, new Set<number>()];
+  for (let i = 10; i < 400; i++) {
+    const now = ids(them.update({ ...VIEW, clock: i / 10, time: 5000 + i / 10, rain: i < 200 ? 0.4 : 0.9 })); // prettier-ignore
+    for (const [id, was] of before) if (!now.has(id) && was.kind === 'vehicle') gone.add(id!);
+    before = now;
+  }
+  expect(carts).toBeGreaterThan(0);
+  expect([...gone]).toEqual([]);
+});
+
+it('keeps still what stands, and is as fast as what moves', () => {
+  const night = play(golfers(), { minutes: 1200, sunAltitude: -30 }, 1);
+  expect(night.at(-1)!.fastest).toBe(0);
+  expect(Math.max(...play(golfers()).map(({ fastest = 0 }) => fastest))).toBeGreaterThan(8);
 });

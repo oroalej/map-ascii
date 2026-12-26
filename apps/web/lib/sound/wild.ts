@@ -151,6 +151,8 @@ type CueSound = {
   name: ShotName;
   rate: readonly [number, number];
   gain?: number;
+  /** How loud it is beside that where it is a `calm` one. */
+  calm?: number;
   /** The visitor did it, and hears it wherever it is on the screen (view.ts `atHand`). */
   hand?: true;
   /** The zooms at which it begins to be heard and is at its loudest; else as anything is (`nearness`). */
@@ -213,7 +215,7 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   dribble: { name: 'bounce', rate: [0.86, 0.98], gain: 0.55, from: [18.2, 19.4] },
   basket: { name: 'cheer', rate: [1.05, 1.2], gain: 0.5, from: [18, 19.2] },
   // On the golf course: the longer the club, the lower; a putt is `calm`, and only a tap.
-  golfhit: { name: 'golfHit', rate: [0.9, 1.14], from: [17.6, 19.2] },
+  golfhit: { name: 'golfHit', rate: [0.9, 1.14], calm: 0.35, from: [17.6, 19.2] },
   golfcup: { name: 'golfCup', rate: [0.94, 1.08], from: [18.4, 19.8] },
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
@@ -270,11 +272,18 @@ export class Cues {
 
   hear(s: Surroundings, cue: WildCue, now: number): Cry | undefined {
     const snaps = cue.kind === 'lamp' && trait(cue.id, 5) < SNAPS;
-    const { name, rate, gain: loud = 1, hand, from: zooms } = snaps ? SNAP : CUES[cue.kind];
+    const {
+      name,
+      rate,
+      gain: loud = 1,
+      calm = 1,
+      hand,
+      from: zooms,
+    } = snaps ? SNAP : CUES[cue.kind];
     const from = hearFrom(s, cue);
     const near = (cue.asked || hand ? atHand : closeness)(from, carryOf(name));
     const close = zooms ? ramp(...zooms, s.zoom) : nearness(s.zoom);
-    const gain = SHOT_GAIN[name] * loud * close * fade(near);
+    const gain = SHOT_GAIN[name] * loud * (cue.calm ? calm : 1) * close * fade(near);
     // One that has to wait takes nobody's place among the few that are heard at once.
     if (gain < FAINT || this.waits(name, now) || !this.few.admit(near, now, cue.asked)) return;
     this.spaced(name, now);

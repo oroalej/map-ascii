@@ -22,7 +22,7 @@ export const banksFragment = letters(/* glsl */ `${sheetGlsl}${strawGlsl}
 void main() {
 ${startGlsl}  float off = -edge.r;
 ${litGlsl}  bool sides = wide < ${float(BANK_LOOK.sides)};
-  if (off > max(${float(DIKE)} * (sides ? 0.8 + 0.5 * diceOf(hash, 16) : 1.0), 0.7 * u_box.y / u_perMeter)) discard;
+  if (off < 0.0 || off > max(${float(DIKE)} * (sides ? 0.8 + 0.5 * diceOf(hash, 16) : 1.0), 0.7 * u_box.y / u_perMeter)) discard;
   int glyph;
   vec3 ink;
   if (sides && off < ${float(BANK_LOOK.wet)}) {

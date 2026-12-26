@@ -147,6 +147,7 @@ export const withWildlife = (
     });
   const grounds = wild.grounds.now(atlas);
   if (grounds) all = grounds.update({ ...wildScene(atlas, all, cursor), wind, gust });
+  else wild.grounds.clear();
   for (const cues of [wild.fields?.cues, wild.water?.cues, wild.wildlife?.cues, grounds?.cues])
     for (const cue of cues ?? []) {
       atlas.emit('cue', cue);

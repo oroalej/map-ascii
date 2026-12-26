@@ -497,3 +497,9 @@ it('has a ball on the floor of a court, and a cheer when it goes in, only near b
   expect(heard('basket', 20)).toBe('cheer');
   expect(heard('dribble', 17.8)).toBeUndefined();
 });
+
+it('makes a putt far softer than a drive', () => {
+  const loud = (calm?: true) =>
+    new Cues().hear(scene({ zoom: 20 }), { kind: 'golfhit', lng: 0, lat: 0, id: 1, ...(calm && { calm }) }, 0)!.level.gain; // prettier-ignore
+  expect(loud(true)).toBeLessThan(loud() / 2);
+});

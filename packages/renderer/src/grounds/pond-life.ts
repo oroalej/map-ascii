@@ -44,6 +44,8 @@ export class PondLife implements Troop {
   private time = -Infinity;
   private poked: LngLat | undefined;
   private minded = -Infinity;
+  /** How fast the fastest of them goes in this frame, m/s. */
+  private fastest = 0;
 
   constructor(
     private readonly rings: readonly (readonly LngLat[])[],
@@ -61,13 +63,16 @@ export class PondLife implements Troop {
     const since = gone >= 0 && gone < 2 ? gone : undefined;
     this.time = time;
     const added: VisibleAgent[] = [];
+    this.fastest = 0;
     if (this.boat) this.row(this.boat, scene, since, poked, added);
     if (wide <= POND_LIFE.birds)
       for (const bird of this.birds!) {
         const shown = this.fly(bird, scene, since, poked);
-        if (shown && inside(bounds, [shown.lng, shown.lat], 4)) added.push(shown);
+        if (!shown || !inside(bounds, [shown.lng, shown.lat], 4)) continue;
+        added.push(shown);
+        if (!shown.bird?.afoot) this.fastest = Math.max(this.fastest, EGRETS.flies);
       }
-    return added.length ? { added, fastest: EGRETS.flies } : NOTHING;
+    return added.length ? { added, fastest: this.fastest } : NOTHING;
   }
 
   private settle() {
@@ -102,6 +107,7 @@ export class PondLife implements Troop {
     const manned = home < 1;
     const minds = manned && clock >= this.minded && clock < this.minded + POND_LIFE.minds;
     const speed = goes ? POND_LIFE.home : home ? 0 : now.speed;
+    this.fastest = Math.max(this.fastest, speed);
     const all = {
       ahead: ground.lngLat(off(at, boat.heads, 1)),
       side: ground.lngLat(off(at, boat.heads, 0, 1)),
