@@ -40,8 +40,8 @@ ${litGlsl}  bool even = (site().x + site().y & 1) == 0, near = wide < ${float(GO
     // Mown so short that it is one even green, in fine stripes.
     vec2 way = vec2(0.8, 0.6);
     bool stripe = wide < 0.9 && fract(dot(on, way) / ${float(2 * GOLF_LOOK.fine)}) < 0.5;
-    glyph = near ? even ? ':' : '.' : ':';
-    ink = strawed(quiet(stripe ? vec3(0.34, 0.86, 0.36) : vec3(0.46, 1.0, 0.44), 8.5), ${float(GOLF_LOOK.dries[1])} * u_straw);
+    glyph = near && even ? ';' : ':';
+    ink = strawed(quiet(stripe ? vec3(0.24, 0.9, 0.36) : vec3(0.3, 1.1, 0.42), 8.5), ${float(GOLF_LOOK.dries[1])} * u_straw);
   } else if (sand > 0.0) {
     vec2 way = inward(on, 2);
     // Its lip, and the marks of the rake in it.

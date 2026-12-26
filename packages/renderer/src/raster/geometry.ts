@@ -1978,13 +1978,14 @@ export function buildTileGeometry(
         }
         const isSiding = className === 'rail' && variant === 1;
         const isCanal = className === 'water_stream' && feature.properties.kind === CANAL_KIND;
-        const lifeLine = isRegion
-          ? undefined
-          : isSiding
-            ? LifeLine.siding
-            : isCanal
-              ? LifeLine.canal
-              : lifeLineFor[className];
+        const lifeLine =
+          isRegion || feature.properties.kind === GroundKind.carts
+            ? undefined
+            : isSiding
+              ? LifeLine.siding
+              : isCanal
+                ? LifeLine.canal
+                : lifeLineFor[className];
         if (!isRegion && unitMeters && lifeLine !== undefined && lifeLine <= LifeLine.roadMinor) {
           const kind = String(feature.properties.kind ?? '');
           if (

@@ -11,6 +11,7 @@ import type { skyAnchor } from '../life/sky';
 import type { Troop } from '../wildlife/scene';
 import { Troops } from '../wildlife/troops';
 import { courseOf, Mowing } from './course';
+import { Golfers } from './golfers';
 import { Banks } from './ponds';
 
 export class Grounds extends Troops {
@@ -22,7 +23,7 @@ export class Grounds extends Troops {
     const ground = new Ground(anchor);
     const courses = laid.courses.map((course) => courseOf(course, ground));
     this.draws = [new Mowing(courses, ground).draw, new Banks(laid.ponds, ground).draw];
-    this.troops = [];
+    this.troops = [new Golfers(courses, ground)];
   }
 
   /** What lies on the ground, among the other drawings (drawings.ts). */

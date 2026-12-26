@@ -291,6 +291,10 @@ export const FINE_PLANS = {
       'nEEEErEEEEErEEEEErNNsLLRVVBB',
     ),
   ],
+  golfcart: [
+    // Two bags stand up behind a flat roof on four posts; a windshield, and a hood that slopes down.
+    both('DWsRRRRRRVBWB', 'XXsRRRRRRVBBB'),
+  ],
   roller: [
     // Two steel drums, and the seat between them.
     both('NNNsBBBBBsNNN', 'NNNsBAAABsNNN'),

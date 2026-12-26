@@ -12,7 +12,13 @@ import { EXTENT, insidePolygon, lngLatToTile, ringCentroid, type TilePoint } fro
 /** The layer they are in, in a map tile. */
 export const GROUNDS = 'grounds';
 /** The kinds of their features, by which the map tells them from others of their class. */
-export const GroundKind = { golf: 'leisure=golf_course', pond: 'water=pond' } as const;
+export const GroundKind = {
+  golf: 'leisure=golf_course',
+  carts: 'golf=cartpath',
+  pond: 'water=pond',
+} as const;
+/** How wide the carts' paths are, m, where the map only has a line. */
+const CARTS = 2.4;
 /** From where a tree is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
 const TREES = { from: 16, past: EXTENT / 16 } as const;
 
@@ -56,20 +62,36 @@ function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number |
   return { features, outlines };
 }
 
-/** A layer without the farmland whose middle is on a golf course; itself if it has none there. */
-function withoutFields(layer: TileLayerLike, outlines: readonly TilePoint[][]): TileLayerLike {
+/**
+ * A layer as it is on a golf course: without the farmland whose middle is there, and with its paths
+ * as those of the carts, which nobody from town walks along; itself if it has nothing there.
+ */
+function onCourses(layer: TileLayerLike, outlines: readonly TilePoint[][]): TileLayerLike {
   const scale = EXTENT / layer.extent;
-  const all = Array.from({ length: layer.length }, (_, i) => layer.feature(i));
-  const kept = all.filter((feature) => {
-    if (feature.type !== 3 || feature.properties.class !== 'farmland') return true;
-    const ring = feature.loadGeometry()[0];
-    if (!ring?.length) return true;
-    const { x, y } = ringCentroid(ring.slice(0, -1));
-    return !outlines.some((outline) => insidePolygon([outline], { x: x * scale, y: y * scale }));
-  });
-  return kept.length === all.length
-    ? layer
-    : { extent: layer.extent, length: kept.length, feature: (i) => kept[i]! };
+  const within = (place: TilePoint | undefined) => {
+    const at = place && { x: place.x * scale, y: place.y * scale };
+    return !!at && outlines.some((outline) => insidePolygon([outline], at));
+  };
+  let same = true;
+  const kept: TileFeatureLike[] = [];
+  for (let i = 0; i < layer.length; i++) {
+    let feature: TileFeatureLike | undefined = layer.feature(i);
+    const { type, properties } = feature;
+    const field = type === 3 && properties.class === 'farmland';
+    if (field || (type === 2 && properties.class === 'path')) {
+      const rings = feature.loadGeometry();
+      const line = rings[0] ?? [];
+      if (field && line.length && within(ringCentroid(line.slice(0, -1)))) feature = undefined;
+      else if (!field && within(line[line.length >> 1])) {
+        const { width = CARTS } = properties;
+        const cart = { ...properties, kind: GroundKind.carts, width };
+        feature = { type, properties: cart, loadGeometry: () => rings };
+      }
+      same &&= feature?.properties === properties;
+    }
+    if (feature) kept.push(feature);
+  }
+  return same ? layer : { extent: layer.extent, length: kept.length, feature: (i) => kept[i]! };
 }
 
 /** The layers of a tile with the grounds that lie in it; the same ones if none do. */
@@ -82,7 +104,8 @@ export function withGrounds(
   const { features, outlines } = groundsIn(grounds, tile, era);
   if (!features.length) return layers;
   const now = outlines.length
-    ? Object.fromEntries(Object.entries(layers).map(([name, layer]) => [name, withoutFields(layer, outlines)])) // prettier-ignore
+    ? Object.fromEntries(Object.entries(layers).map(([name, layer]) => [name, onCourses(layer, outlines)])) // prettier-ignore
     : layers;
-  return { ...now, [GROUNDS]: layerOf(features) };
+  // Under all that is mapped there, as the carts' paths are.
+  return { [GROUNDS]: layerOf(features), ...now };
 }

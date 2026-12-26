@@ -548,7 +548,12 @@ const drawFrame = (
       answers.touching.some(({ draw, seconds }) => draw && seconds < Infinity) ||
       atlas.weather.wetness!.rain > 0 ||
       outpacesIdle(
-        Math.max(posed(atlas).fastest, wild.wildlife?.fastest ?? 0, wild.fields?.fastest ?? 0),
+        Math.max(
+          posed(atlas).fastest,
+          wild.wildlife?.fastest ?? 0,
+          wild.fields?.fastest ?? 0,
+          wild.grounds.fastest,
+        ),
         metersPerCssPx(atlas.camera) / atlas.dpr,
       ));
   // Only whole pictures say what the tier costs: the rest are only whoever moves.
