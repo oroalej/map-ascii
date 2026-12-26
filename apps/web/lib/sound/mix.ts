@@ -43,6 +43,8 @@ export type Level = {
   near?: number;
   rate?: number;
   take?: number;
+  /** The take on the right, where `take` is on the left, of what is all around (player.ts `AROUND`). */
+  right?: number;
   ending?: boolean;
   pitch?: number;
 };
@@ -53,6 +55,8 @@ type Crowd = {
   near: number;
   /** The nearest that makes a sound of `PASSES`. */
   who?: SoundingAgent;
+  /** One of them, who calls if anybody does: the loudest are the likeliest. */
+  caller?: { pan: number; near: number };
 };
 type Heard = LoopName | ShotName;
 
@@ -105,6 +109,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   wade: 0.2,
   whirl: 0.2,
   drain: 0.17,
+  trimmer: 0.11,
   generator: 0.08,
   homes: 0.22,
   schoolyard: 0.2,
@@ -211,7 +216,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   haltWhistle: 0.05,
   goWhistle: 0.04,
   viva: 0.3,
-  amen: 0.3,
+  amen: 0.39,
   handbells: 0.12,
   creak: 0.2,
   rattle: 0.2,
@@ -238,7 +243,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   // It goes on for a while, so it stays under the street's own voices.
   carAlarm: 0.05,
   keyFob: 0.07,
-  howl: 0.2,
+  howl: 0.34,
   hiss: 0.18,
   skitter: 0.2,
   // What wheels do to the holes and the leaves in the street (wild.ts `CUES`): under every voice there.
@@ -316,7 +321,6 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   seedling: 0.08,
   sickle: 0.14,
   bees: 0.05,
-  trimmer: 0.09,
   quacks: 0.24,
   sweep: 0.15,
   applause: 0.2,
@@ -580,6 +584,7 @@ function listen(
       // Whoever stands or sits keeps both feet still.
       const walking = agent.people?.filter((look) => look.flap !== 0).length ?? 0;
       if (walking && !agent.aboard) hear('steps', walking);
+      if (agent.work === 'mow') hear('trimmer');
     }
     if (peddler?.prop === 'fry-cart') hear('sizzle');
     if (peddler?.prop === 'chest-tray') hear('takatak');
@@ -657,6 +662,7 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
       return;
     }
     const part = power / (crowd.power + power);
+    if (name in CALLS_A_MINUTE && Math.random() < part) crowd.caller = { pan: from.pan, near };
     crowd.pan += (from.pan - crowd.pan) * part;
     crowd.near += (near - crowd.near) * part;
     crowd.power += power;
@@ -780,7 +786,7 @@ export function loopLevels(
     pan = 0,
     close?: number,
     rate?: number,
-    turn?: Pick<Level, 'take' | 'ending' | 'pitch'>,
+    turn?: Pick<Level, 'take' | 'right' | 'ending' | 'pitch'>,
   ) => {
     const gain = LOOP_GAIN[name] * clamp(level * habit(name, air));
     if (gain > AUDIBLE)
@@ -808,6 +814,7 @@ export function loopLevels(
     // Its organ turns with the carousel, which stands still in a storm.
     else if (name === 'carnival')
       level = ramp(16, 19, s.zoom) * loudness(power) * (1 - s.rain * ramp(0.9, 1.05, s.wind));
+    else if (name === 'trimmer') level = ramp(17.8, 19, s.zoom) * loudness(power);
     else if (name === 'generator') level = ramp(16.5, 19, s.zoom) * loudness(power);
     else if (name === 'whirl' || name === 'drain')
       level = ramp(17.5, 19.5, s.zoom) * loudness(power);
@@ -865,7 +872,7 @@ export function loopLevels(
   const falls = rainLoops(s.rain, s.zoom);
   // Its bright end hardly fades from afar, or it is a waterfall.
   const bright = 0.75 + 0.25 * near;
-  let rain: { level: number; pan: number; near: number; take?: number } = {
+  let rain: { level: number; pan: number; near: number; takes?: Pick<Level, 'take' | 'right'> } = {
     level: falls.rain * away * bare,
     pan: 0,
     near: bright,
@@ -875,8 +882,9 @@ export function loopLevels(
   const slopes = SLOPES.level * s.mountainRain.rain * ramp(...SLOPES.zooms, s.zoom);
   const above = slopes > loudest;
   if (above) {
-    const take = SLOPES.takes[Math.floor(seconds / SLOPES.turn) % SLOPES.takes.length]!;
-    rain = { level: slopes, pan: 0, near: Math.max(SLOPES.near, near), take };
+    const turned = Math.floor(seconds / SLOPES.turn) % 2;
+    const takes = { take: SLOPES.takes[turned]!, right: SLOPES.takes[1 - turned]! };
+    rain = { level: slopes, pan: 0, near: Math.max(SLOPES.near, near), takes };
     loudest = slopes;
   }
   // The visitor's little clouds are softer, and only heard where the city's own rain is not louder.
@@ -890,15 +898,7 @@ export function loopLevels(
         lands.set(fall.name, { name: fall.name, level, pan: from.pan, near: 1 });
     }
   }
-  const { take } = rain;
-  set(
-    'rain',
-    rain.level,
-    rain.pan,
-    rain.near,
-    undefined,
-    take === undefined ? undefined : { take },
-  );
+  set('rain', rain.level, rain.pan, rain.near, undefined, rain.takes);
   // Of the slopes' rain and the city's only the louder is heard.
   const city = above ? 0 : away * bare;
   set('drizzle', falls.drizzle * city);
@@ -1053,8 +1053,10 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
   const near = nearness(s.zoom);
   const air = airOf(s, local);
   const out: Call[] = [];
-  for (const [name, { power, pan, near: close }] of heard) {
+  for (const [name, { power, ...middle }] of heard) {
     if (!(name in CALLS_A_MINUTE)) continue;
+    // It is one of them who calls, not something in the middle of them all.
+    const { pan, near: close } = middle.caller ?? middle;
     const call = name as keyof typeof CALLS_A_MINUTE;
     const perMinute = Math.min(
       MOST[call] ?? MOST_A_MINUTE,

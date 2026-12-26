@@ -83,7 +83,9 @@ export function shown(slots: readonly [number, number], standing = false, time =
         // are those who stand together for a while.
         const beside = vehicles && !stands[one] && flags & CellBit.vehicle;
         const alone = beside || apart.has(one) || isParkedCar(flags) ? OWN : MARGIN;
-        const lost = under || standing ? 0 : covered(...who, alone);
+        // Of those who stand up, how much others have is only known then (stand/up.ts `hideStanding`).
+        if (standing && !under) continue;
+        const lost = under ? 0 : covered(...who, alone);
         const fit = fits(one, lost, !!under, time);
         const light = lightOf(one, fit, time);
         if (!light) gone.add(one);

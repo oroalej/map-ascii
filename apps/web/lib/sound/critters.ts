@@ -118,22 +118,6 @@ export const CRITTER_SHOTS = {
     return filter(out, 'low', 1500, 0.6, false);
   },
 
-  // A grass cutter: a small two-stroke engine that whines, and sinks each time the line bites into the
-  // grass, which goes "shh". It swells in and out, so that one runs into the next.
-  trimmer(rand) {
-    const seconds = 2.45;
-    const out = buffer(seconds);
-    const whine = between(rand, 118, 128);
-    const bites = [0.22, 0.47, 0.72].map((t) => t + between(rand, -0.04, 0.04));
-    const pitch = [0, whine, ...bites.flatMap((t) => [t - 0.06, whine * 1.04, t, whine * between(rand, 0.86, 0.92)]), 1, whine]; // prettier-ignore
-    const swell = [0, 0, 0.14, 1, 0.86, 1, 1, 0];
-    tone(out, 0, seconds, pitch, swell, [0.5, 1, 0.7, 0.85, 0.5, 0.6, 0.35, 0.4, 0.25, 0.3, 0.18]);
-    const grass = filter(noise(out.length, rand), 'band', 2600, 0.8, false);
-    const shh = [0, 0, ...bites.flatMap((t) => [t - 0.07, 0.1, t, 0.75, t + 0.08, 0.12]), 1, 0];
-    for (let i = 0; i < out.length; i++) out[i]! += grass[i]! * at(shh, i / out.length);
-    return filter(out, 'low', 3400, 0.6, false);
-  },
-
   // A rice-field frog, "krrok": low and round, a few slow pulses that run together. It is over about
   // when the throat is seen to sink again.
   frogCroak(rand, take) {
