@@ -142,6 +142,15 @@
       "timed": ["day"]
     },
     {
+      "id": "outskirts",
+      "shows": "Open country as satellites see it: groves, grass and fields round a subdivision",
+      "camera": {
+        "lat": 13.6545,
+        "lng": 123.2745,
+        "zoom": 16
+      }
+    },
+    {
       "id": "concrete",
       "shows": "A street of concrete: pale slabs and their joints",
       "camera": {

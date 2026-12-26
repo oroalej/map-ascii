@@ -74,6 +74,7 @@ export async function writeMetadata(
     ...(city.open_buildings ? [city.open_buildings.credit] : []),
     ...(city.building_heights ? [city.building_heights.credit] : []),
     ...(city.canopy ? [city.canopy.credit] : []),
+    ...(city.greens ? [city.greens.credit] : []),
     ...landcoverCredits(content.landcover),
     ...cemeteryCredits(content.cemeteries),
     ...detailCredits(content.details),

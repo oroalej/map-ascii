@@ -391,7 +391,10 @@ export type LifeArea = {
     | 'carriageway'
     | 'crossing'
     | 'parking-exclusion'
-    | 'peddler-exclusion';
+    | 'peddler-exclusion'
+    /** Woods and fields that no map has: they go on under the streets, where cars park and people sell. */
+    | 'grove'
+    | 'field';
   rings: TilePoint[][];
   water?: boolean;
   seating?: boolean;

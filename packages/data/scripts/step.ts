@@ -64,6 +64,8 @@ export const files = {
   rawTemporal: 'open-buildings-temporal',
   /** Meta and WRI's canopy heights (lib/canopy-fetch.ts). */
   rawCanopy: 'canopy',
+  /** How green the ground is through the year (lib/greens-fetch.ts). */
+  rawGreens: 'greens',
   /** The region relation lookup (tags and bounds only). */
   rawRegionRelation: 'region-relation.osm.json',
   /** Region-wide low-detail layers: coastline, major roads, rivers, lakes, places. */
@@ -83,5 +85,7 @@ export const files = {
   normalized: 'normalized.geojsonl',
   subdivisions: 'subdivisions.json',
   merged: 'merged.geojsonl',
+  /** The woods, grass and fields that the map lacks (13-greens.ts). */
+  greens: 'greens.geojsonl',
   detailLayouts: 'detail-layouts.json',
 };

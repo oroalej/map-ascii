@@ -1,6 +1,7 @@
 // @vitest-environment node
+import { OSM_ATTRIBUTION } from '@atlas/shared';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { readCityMeta } from './city-meta';
+import { readCityMeta, withCredits, type MetaState } from './city-meta';
 
 const readFile = vi.fn<(path: string, encoding: 'utf8') => Promise<string>>();
 beforeEach(() => {
@@ -34,3 +35,13 @@ it.each(['{', '{}', JSON.stringify({ ...meta, slug: 'other' })])(
     await expect(readCityMeta('fixture', readFile)).rejects.toThrow();
   },
 );
+it('adds the credits of what is newer than the published tiles, once', () => {
+  const state = {
+    status: 'ready',
+    meta: { ...meta, attribution: [OSM_ATTRIBUTION, 'Canopy'] },
+  } as MetaState;
+  expect(withCredits(state, ['Canopy', undefined, 'Greens'])).toMatchObject({
+    meta: { attribution: [OSM_ATTRIBUTION, 'Canopy', 'Greens'] },
+  });
+  expect(withCredits({ status: 'missing' }, ['Greens'])).toEqual({ status: 'missing' });
+});

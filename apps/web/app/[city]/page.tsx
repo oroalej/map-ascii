@@ -13,7 +13,7 @@ import { notFound } from 'next/navigation';
 import { CityAtlas } from '@/components/CityAtlas';
 import { loadCity, loadRegistry } from '@/lib/cities';
 import { tilesVersion } from '@/lib/tiles-version';
-import { readCityMeta } from '@/lib/city-meta';
+import { readCityMeta, withCredits } from '@/lib/city-meta';
 import { encodeInlineRuntime } from '@/lib/inline-runtime-server';
 import { assertPublishedTourGroups } from '@/lib/published-tour-groups';
 
@@ -39,7 +39,10 @@ export default async function CityPage({ params }: Props) {
   return (
     <main>
       <CityAtlas
-        metaState={await readCityMeta(city.slug)}
+        metaState={withCredits(
+          await readCityMeta(city.slug),
+          city.greens ? [city.canopy?.credit, city.greens.credit] : [],
+        )}
         slug={city.slug}
         tilesVersion={await tilesVersion(pack)}
         name={city.name.en}
@@ -59,6 +62,7 @@ export default async function CityPage({ params }: Props) {
         unpaved={city.streets?.unpaved && runtimeWays(city.streets.unpaved)}
         concrete={city.streets?.concrete && runtimeWays(city.streets.concrete)}
         quarters={!!city.quarters}
+        greens={!!city.greens}
         humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}
         hasTours={content.tours.length > 0}

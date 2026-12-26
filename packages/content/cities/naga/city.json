@@ -28,6 +28,24 @@
     "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",
     "source": "High Resolution Canopy Height Maps v2 (CHMv2) by WRI and Meta, https://registry.opendata.aws/dataforgood-fb-forestsv2/ . Over Naga its pictures are from December 2015 to September 2019, so a tree may have been cut or planted since. Kinds are unknown."
   },
+  "greens": {
+    "scenes": [
+      "S2A_51PWR_20240223_0_L2A",
+      "S2B_51PWR_20240309_0_L2A",
+      "S2A_51PWR_20240324_0_L2A",
+      "S2A_51PWR_20240403_0_L2A",
+      "S2B_51PWR_20240408_0_L2A",
+      "S2A_51PWR_20240622_0_L2A",
+      "S2A_51PWR_20250331_0_L2A",
+      "S2B_51PWR_20260128_0_L2A",
+      "S2B_51PWR_20260418_0_L2A",
+      "S2C_51PWR_20261109_0_L2A",
+      "S2C_51PWR_20261209_0_L2A",
+      "S2C_51PWR_20261219_0_L2A"
+    ],
+    "credit": "Woods, grass and fields missing from OpenStreetMap: worked out from modified Copernicus Sentinel-2 data 2024–2026, ESA WorldCover 2021 (© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0) and the canopy heights.",
+    "source": "Sentinel-2 L2A cloud-optimized GeoTIFFs, https://registry.opendata.aws/sentinel-2-l2a-cogs/ ; ESA WorldCover 10 m 2021 v200, https://esa-worldcover.org/ . The twelve clearest pictures of the city between January 2024 and December 2026, in seven different months. What stays green through them is drawn as woods, what turns brown or bare as a field, and the rest as grass; no survey, and the kind of tree or crop is not known."
+  },
   "quarters": {
     "estates": [
       {
