@@ -10134,6 +10134,84 @@
       ]
     },
     {
+      "moods": ["lost"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Sain an agihan?",
+          "en": "Which way now?",
+          "fil": "Saan ang daan?"
+        },
+        {
+          "bcl": "Sarado man digdi!",
+          "en": "It's closed here too!",
+          "fil": "Sarado rin dito!"
+        },
+        {
+          "bcl": "Nawawara na kita!",
+          "en": "We're lost!",
+          "fil": "Naliligaw na tayo!"
+        },
+        {
+          "bcl": "Balik kita, sala ini!",
+          "en": "Let's go back, this is wrong!",
+          "fil": "Balik tayo, mali ito!"
+        }
+      ]
+    },
+    {
+      "moods": ["found"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Uya na! Nakaabot na kita!",
+          "en": "Here it is! We made it!",
+          "fil": "Heto na! Nakarating na tayo!"
+        },
+        {
+          "bcl": "Nanggana kita!",
+          "en": "We won!",
+          "fil": "Nanalo tayo!"
+        },
+        {
+          "bcl": "Pano kita makakaluwas?",
+          "en": "How do we get out?",
+          "fil": "Paano tayo makakalabas?"
+        },
+        {
+          "bcl": "Masiram palan digdi!",
+          "en": "It's nice here!",
+          "fil": "Masarap pala rito!"
+        }
+      ]
+    },
+    {
+      "moods": ["sapling"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Tubig para saindo, mga kahoy!",
+          "en": "Water for you, trees!",
+          "fil": "Tubig para sa inyo, mga puno!"
+        },
+        {
+          "bcl": "Dakula na an mga kahoy!",
+          "en": "The trees are big now!",
+          "fil": "Malaki na ang mga puno!"
+        },
+        {
+          "bcl": "Dati ining basurahan!",
+          "en": "This used to be a dump!",
+          "fil": "Dati itong basurahan!"
+        },
+        {
+          "bcl": "Magdakula kamo tulos!",
+          "en": "Grow up quickly!",
+          "fil": "Lumaki kayo agad!"
+        }
+      ]
+    },
+    {
       "moods": ["pouring"],
       "subjects": ["person"],
       "lines": [

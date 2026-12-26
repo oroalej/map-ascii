@@ -142,6 +142,9 @@ export const EMOJI_MOODS = [
   'humming',
   'pouring',
   'rebuilding',
+  'lost',
+  'found',
+  'sapling',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
 /** What is nobody has words of its own, and only these moods. */
@@ -294,6 +297,9 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   humming: '⚡',
   pouring: '🧱',
   rebuilding: '🏗️',
+  lost: '🧭',
+  found: '🎉',
+  sapling: '🌱',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},

@@ -4,9 +4,11 @@ import {
   isGrounds,
   type ClosedRoad,
   type RebuiltStreet,
+  type Garden,
   type Grounds,
   type PowerLine,
   type PowerStation,
+  type YoungForest,
 } from './grounds';
 import { cropDay } from './climate';
 import { pack } from './packed';
@@ -127,6 +129,29 @@ it('takes only roads, stations and power lines that are whole', () => {
     { ...whole, stations: [{ ...station, units: [place] }] },
     { ...whole, lines: [{ ...power, towers: [place] }] },
     { ...whole, lines: [{ ...power, high: undefined }] },
+  ])
+    expect(isGrounds(wrong)).toBe(false);
+});
+
+it('takes only gardens and young forests that are whole', () => {
+  const garden: Garden = {
+    ...{ id: 'park', maze: { at: place, way: 0, cells: [9, 7], pitch: 3 } },
+    ...{ paths: [[place, [123.21, 13.6]]], wide: 2, beds: [[...place, 3, 2, 0]], hours: [8, 17] },
+  };
+  const forest: YoungForest = {
+    ...{ id: 'wood', name: 'Wood', of: 'osm:way/1', ring, way: 1, apart: [5, 4] },
+    ...{ dump: 2019, planted: [[2020, 1]], seen: 2026, gate: place },
+  };
+  const whole = { courses: [], ponds: [], gardens: [garden], forests: [forest] };
+  expect(isGrounds(whole)).toBe(true);
+  expect(isGrounds({ ...whole, gardens: [{ ...garden, play: [...place, 0] }] })).toBe(true);
+  for (const wrong of [
+    { ...whole, gardens: [{ ...garden, paths: [] }] },
+    { ...whole, gardens: [{ ...garden, maze: { ...garden.maze, cells: [9, 6.5] } }] },
+    { ...whole, gardens: [{ ...garden, play: place }] },
+    { ...whole, forests: [{ ...forest, apart: [5, 0] }] },
+    { ...whole, forests: [{ ...forest, seen: undefined }] },
+    { ...whole, forests: [{ ...forest, planted: [2020] }] },
   ])
     expect(isGrounds(wrong)).toBe(false);
 });
