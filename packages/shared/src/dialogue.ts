@@ -66,8 +66,11 @@ const ACCIDENT = [
   'road-open',
 ] as const;
 /** What somebody of a crowd (`life.crowds`) says: `got-off` the train, `after-mass`, `under-cover` until
- * the rain is over, and for the `next-ride` in line. */
-const CROWD = ['got-off', 'after-mass', 'under-cover', 'next-ride'] as const;
+ * the rain is over, for the `next-ride` in line, and at a market when somebody `haggles` or has
+ * `bought` something. */
+const CROWD = [
+  ...['got-off', 'after-mass', 'under-cover', 'next-ride', 'haggles', 'bought'],
+] as const;
 /** At the landfill: whoever waves a truck back to its place (`backing-up`), and its driver once it is empty. */
 const LANDFILL = ['backing-up', 'emptied'] as const;
 /** On ground where somebody builds: a dump truck that has its load, and what its driver thinks of the way in dry weather and in rain. */
