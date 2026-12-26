@@ -576,7 +576,7 @@ describe('live motion preference', () => {
     // Bit by bit, and all of it within some seconds.
     const soon = cover(200);
     expect(soon).toBeLessThan(1);
-    expect(cover(1200)).toBeGreaterThan(soon);
+    expect(cover(1200)).toBeGreaterThan(soon!);
     expect(cover(15_000)).toBe(1);
     atlas.setScene(null);
     expect(cover(30_000)).toBeLessThan(1);
