@@ -6,6 +6,7 @@
  */
 import { localMetricProjection } from '@atlas/shared';
 import { characterMeters } from '../characters';
+import type { Parted } from '../festive/types';
 import type { GridPlacement } from '../grid';
 import { TRAIL, type TrailPoint } from '../life/mist';
 import type { LngLat } from './scene';
@@ -32,6 +33,8 @@ const WAY = {
   /** With more points than this its oldest end closes sooner: so many s a second for each of them. */
   easy: 32,
   rush: 1.5,
+  /** As old as a way that is all open, and hardly piled up beside it any more, s. */
+  kept: TRAIL.hold + 1.5,
 } as const;
 
 type Spot = {
@@ -104,13 +107,20 @@ export class MistTrail {
       return age < TRAIL.open || (age > TRAIL.hold && age < TRAIL.gone);
     });
   }
-  /** What the ground's shader is given. */
-  project(grid: GridPlacement, now: number): TrailPoint[] {
+  /** What the ground's shader is given; places that something else keeps `parted` come last, as far as there is room. */
+  project(grid: GridPlacement, now: number, parted: readonly Parted[] = []): TrailPoint[] {
     this.pass(now);
-    return [...this.rounds, ...this.spots].map(({ at, born, reach, first }) => {
+    const own = [...this.rounds, ...this.spots].map(({ at, born, reach, first }): TrailPoint => {
       const [x, y] = grid.toCell(...at);
       return [x, y, Math.max(0, now - born) / 1000, first ? -reach : reach];
     });
+    const kept = parted
+      .slice(0, TRAIL.most - own.length)
+      .map(({ at, reach, joined }): TrailPoint => {
+        const [x, y] = grid.toCell(...at);
+        return [x, y, WAY.kept, joined ? reach : -reach];
+      });
+    return own.concat(kept);
   }
 
   /** Time goes by: what has closed is forgotten. */
