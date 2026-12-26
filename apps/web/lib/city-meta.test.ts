@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { OSM_ATTRIBUTION } from '@atlas/shared';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { readCityMeta, withCredits, type MetaState } from './city-meta';
+import { apartFromCredits, readCityMeta, withCredits, type MetaState } from './city-meta';
 
 const readFile = vi.fn<(path: string, encoding: 'utf8') => Promise<string>>();
 beforeEach(() => {
@@ -35,6 +35,13 @@ it.each(['{', '{}', JSON.stringify({ ...meta, slug: 'other' })])(
     await expect(readCityMeta('fixture', readFile)).rejects.toThrow();
   },
 );
+it('sets the credits apart, and nothing where there is no meta', () => {
+  const ready = { status: 'ready', meta: { ...meta, attribution: ['A', 'B'] } } as unknown as MetaState; // prettier-ignore
+  const { metaState, credits } = apartFromCredits(ready);
+  expect(credits).toEqual(['A', 'B']);
+  expect(metaState).toEqual({ status: 'ready', meta: { ...meta, attribution: [] } });
+  expect(apartFromCredits({ status: 'missing' })).toEqual({ metaState: { status: 'missing' } });
+});
 it('adds the credit of a file beside the tiles, once', () => {
   const ready = { status: 'ready', meta: { ...meta, attribution: [OSM_ATTRIBUTION] } } as unknown as MetaState; // prettier-ignore
   const credits = (state: MetaState) => state.status === 'ready' && state.meta.attribution;

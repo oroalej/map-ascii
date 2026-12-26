@@ -20,7 +20,14 @@ export const NOISES = {
   train: { reach: 130, loud: 0.95 },
   heavy: { reach: 42, loud: 0.75 },
 } as const;
-const HEAVY = new Set<VisibleAgent['vehicle']>(['bus', 'truck', 'firetruck', 'garbagetruck']);
+const HEAVY = new Set<VisibleAgent['vehicle']>([
+  'bus',
+  'truck',
+  'firetruck',
+  'garbagetruck',
+  'dumptruck',
+  'grader',
+]);
 
 export type Sounding = {
   bounds: LngLatBounds;

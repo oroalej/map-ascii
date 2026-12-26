@@ -179,6 +179,22 @@ describe('a crew that lays new concrete', () => {
     expect(new Set(lies())).toEqual(new Set(['slab']));
   });
 
+  it('has a truck take the old slabs away, then bring gravel, by the lane that is left open', () => {
+    const { first, works, narrows, step } = crewAt(0, 12);
+    const needs = () => [...works.calls()].map(({ hauls, takes }) => `${takes ? '-' : '+'}${hauls}`); // prettier-ignore
+    expect(needs()).toEqual(['-soil']);
+    const beside = [...works.calls()][0]!.beside!;
+    narrows.wanted[0]!.heading.forEach((way, i) => expect(beside[i]).toBeCloseTo(-way));
+    step(1, { today: first + 1 });
+    expect(needs()).toEqual(['+gravel']);
+    step(1, { today: first + 2 });
+    expect(needs()).toEqual([]);
+    step(1, { today: first + 3 });
+    expect(needs()).toEqual(['+gravel']);
+    step(1, { today: first + 8 });
+    expect(needs()).toEqual([]);
+  });
+
   it('is at work by day; at night there are only the cones, with their lamps lit', () => {
     const { step, show } = crewAt(3, 12);
     step(4);
