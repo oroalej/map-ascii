@@ -1,3 +1,4 @@
+import { type NightHours, tablesTaken } from './nightlife';
 import { curveAt, type RhythmCurve } from './rhythm';
 import type { Source } from './schemas';
 
@@ -14,10 +15,25 @@ export type StallRow = {
   shoppers?: Shoppers;
 };
 /** How many there are on 100 m of the street at its fullest, and what share of them by the hour. */
-export type Shoppers = { per_100m: number; hours: RhythmCurve };
+export type Shoppers = { per_100m: number; hours: RhythmCurve } | Strollers;
+/** People who are out for the evening on a street with tables (nightlife.ts), along its edges. */
+export type Strollers = {
+  per_100m: number;
+  evening: NightHours;
+  /** How fast traffic drives through it at its fullest, m/s. */
+  pace: number;
+};
 
-/** How full the street of a row is at a time of day, 0-1: there is nobody once its stalls are closed. */
-export function shoppersAt({ hours, shoppers }: Omit<StallRow, 'id' | 'roads'>, minutes: number) {
+/**
+ * How full the street of a row is at a time of day, 0-1: there is nobody once its stalls are closed.
+ * Only an evening out asks which day it is.
+ */
+export function shoppersAt(
+  { hours, shoppers }: Omit<StallRow, 'id' | 'roads'>,
+  minutes: number,
+  weekday = 0,
+) {
+  if (shoppers && 'evening' in shoppers) return tablesTaken(shoppers.evening, { minutes, weekday });
   const { from, to } = hours,
     hour = minutes / 60;
   const open = to < from ? hour >= from || hour < to : hour >= from && hour < to;
