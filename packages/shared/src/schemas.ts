@@ -3083,6 +3083,7 @@ const Accidents = z.strictObject({
   source: Sources,
 });
 
+const WorldSide = z.enum(['north', 'east', 'south', 'west']);
 const StallRows = z
   .array(
     z
@@ -3094,15 +3095,21 @@ const StallRows = z
           .refine((ids) => new Set(ids).size === ids.length, 'duplicate road'),
         hours: LocalHours,
         spacing_m: z.number().min(3).max(60).optional(),
+        side: WorldSide.optional(),
         shoppers: z
-          .strictObject({ per_100m: z.number().min(1).max(150), hours: RhythmCurve })
+          .strictObject({
+            per_100m: z.number().min(1).max(150),
+            hours: RhythmCurve,
+            stroll: z.strictObject({ pace_mps: z.number().min(1.5).max(6), view: WorldSide.optional() }).optional(), // prettier-ignore
+          })
           .optional(),
         source: z.union([Source, z.array(Source).min(1)]),
       })
       .refine(
         (row) => row.spacing_m ?? row.shoppers,
         'a row needs stalls (spacing_m), shoppers or both',
-      ),
+      )
+      .refine((row) => !row.side || row.spacing_m, 'a side is for stalls, which need spacing_m'),
   )
   .min(1)
   .max(12)
@@ -3451,6 +3458,23 @@ export const CityStreets = z
     unpaved: SurfaceWays.optional(),
     /** Streets of concrete slabs; any other that is paved is drawn as asphalt. */
     concrete: SurfaceWays.optional(),
+    /** Streets by the water with a row of lanterns along both curbs (surfaces.ts `PromenadeConfig`). */
+    promenades: z
+      .array(
+        z.strictObject({
+          id: PackId,
+          roads: z.array(OsmWayId).min(1),
+          lanterns_m: z.number().min(8).max(60),
+          source: z.union([Source, z.array(Source).min(1)]),
+        }),
+      )
+      .min(1)
+      .refine((all) => {
+        const roads = all.flatMap(({ roads }) => roads);
+        return new Set(roads).size === roads.length;
+      }, 'a road twice among the promenades')
+      .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, 'duplicate promenade')
+      .optional(),
   })
   .refine(
     ({ unpaved, concrete }) => !concrete?.ways.some((way) => unpaved?.ways.includes(way)),

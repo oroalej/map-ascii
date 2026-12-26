@@ -170,7 +170,7 @@ export function standing(
     if (fixture.kind === 'streetlight') {
       const { out, glow = 0, tint, style, state, base, tip, seed } = fixture;
       const on = out ? -1 : glow;
-      if (style === 'lantern') stand('lantern', base, on, tint);
+      if (style === 'lantern') stand(fixture.site ? 'lantern' : 'globe', base, on, tint);
       else if (state !== LampState.dead) {
         line(Mark.arm, base, tip);
         stand(

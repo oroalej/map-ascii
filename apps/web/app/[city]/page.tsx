@@ -5,6 +5,7 @@ import {
   runtimeCityLife,
   runtimeClimate,
   runtimeWays,
+  runtimePromenades,
   runtimeFacades,
   runtimeBillboards,
   runtimeScreens,
@@ -67,6 +68,7 @@ export default async function CityPage({ params }: Props) {
         utilitiesDerived={city.streets?.utilities?.derive === true}
         unpaved={city.streets?.unpaved && runtimeWays(city.streets.unpaved)}
         concrete={city.streets?.concrete && runtimeWays(city.streets.concrete)}
+        promenades={city.streets?.promenades && runtimePromenades(city.streets.promenades)}
         quarters={!!city.quarters}
         greens={!!city.greens}
         overlays={(await cityOverlays(city.slug))?.filter(
