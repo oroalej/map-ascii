@@ -1,5 +1,6 @@
 import type {
   BBox,
+  OverlayCover,
   LayFile,
   CameraState,
   CityHistory,
@@ -129,6 +130,8 @@ export type AtlasOptions = {
   quartersUrl?: string | undefined;
   /** Where `<city>.greens.pmtiles` is, in a city that has what grows where no map says (raster/greens.ts). */
   greensUrl?: string | undefined;
+  /** Archives that add to the city's own, such as `<city>.beyond.pmtiles`, and where each has anything (raster/overlay.ts). */
+  overlays?: readonly { url: string; cover: OverlayCover }[] | undefined;
   /** Where `<city>.roofs.json` is, in a city whose roofs' colors have been measured (raster/roof-paints.ts). */
   roofsUrl?: string | undefined;
   /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeWays` writes them). */

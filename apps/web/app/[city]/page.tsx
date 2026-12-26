@@ -14,6 +14,7 @@ import { CityAtlas } from '@/components/CityAtlas';
 import { loadCity, loadRegistry } from '@/lib/cities';
 import { tilesVersion } from '@/lib/tiles-version';
 import { readCityMeta, withCredits } from '@/lib/city-meta';
+import { cityOverlays } from '@/lib/overlays';
 import { encodeInlineRuntime } from '@/lib/inline-runtime-server';
 import { assertPublishedTourGroups } from '@/lib/published-tour-groups';
 
@@ -65,6 +66,7 @@ export default async function CityPage({ params }: Props) {
         concrete={city.streets?.concrete && runtimeWays(city.streets.concrete)}
         quarters={!!city.quarters}
         greens={!!city.greens}
+        overlays={await cityOverlays(city.slug)}
         roofs={!!city.roof_colors}
         humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}

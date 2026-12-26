@@ -89,5 +89,7 @@ export const files = {
   merged: 'merged.geojsonl',
   /** The woods, grass and fields that the map lacks (13-greens.ts). */
   greens: 'greens.geojsonl',
+  /** What lies past the city's line, and the tiles made of it on the way (18-beyond.ts). */
+  beyond: 'beyond',
   detailLayouts: 'detail-layouts.json',
 };

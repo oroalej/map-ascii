@@ -92,6 +92,7 @@ import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-site
 import type { MountainConfig } from './mountain';
 import { isHills, type Hills } from './hills';
 import { isRelief, type Relief } from './relief';
+import type { OverlayCover } from './overlay-cover';
 import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
@@ -1514,6 +1515,19 @@ export const CityHills = z.custom<Hills>(isHills, 'invalid hills');
 
 /** `<city>.quarters.json`: what kind of place each part of the city is (quarters.ts). */
 export const CityQuarters = z.custom<Quarters>(isQuarters, 'invalid quarters');
+
+/** `<city>.beyond.json`: the map tiles that the archive beside it has something in (overlay-cover.ts). */
+export const CityOverlayCover: z.ZodType<OverlayCover> = z
+  .strictObject({
+    z: z.int().nonnegative(),
+    x: z.int().nonnegative(),
+    y: z.int().nonnegative(),
+    rows: z.array(z.string().regex(/^[.#]+$/)).min(1),
+  })
+  .refine(
+    ({ rows }) => rows.every((row) => row.length === rows[0]!.length),
+    'rows differ in length',
+  );
 
 /** `<city>.roofs.json`: what color its roofs are (roof-colors.ts). */
 export const CityRoofs = z.custom<RoofColorsFile>((value) => !!readRoofColors(value), 'invalid roof colors'); // prettier-ignore

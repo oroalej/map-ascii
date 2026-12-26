@@ -18,6 +18,7 @@ export * from './hills';
 export * from './relief';
 export * from './hash';
 export * from './quarters';
+export * from './overlay-cover';
 export * from './roof-colors';
 export * from './silt';
 export * from './lay';

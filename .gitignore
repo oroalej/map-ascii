@@ -47,6 +47,8 @@ packages/data/build/
 apps/web/public/tiles/*.pmtiles
 # but for what grows where no map says, which is small and made apart from the map itself
 !apps/web/public/tiles/*.greens.pmtiles
+# and for what lies past the city's line
+!apps/web/public/tiles/*.beyond.pmtiles
 apps/web/public/tiles/*.meta.json
 apps/web/public/tiles/*.detail-layouts.json
 apps/web/public/tiles/*.search-index.json

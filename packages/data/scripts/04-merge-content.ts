@@ -325,7 +325,8 @@ export const step: Step = {
         cemeteries.features,
         buildings,
         city.open_buildings,
-        territory,
+        // Past the city's line as well: step 05 leaves those out, and step 18 draws them.
+        { ...territory, territory: null, void: null },
         subdivisions,
         seasonal,
       );
