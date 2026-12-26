@@ -1,7 +1,7 @@
 import type { Geometry } from 'geojson';
 import { expect, it } from 'vitest';
 import type { AtlasFeature } from '../03-normalize';
-import { beyondFeatures } from './beyond';
+import { beyondFeatures, splitHouses } from './beyond';
 import { beyondTerritory, bboxPolygon, createTerritory, inTerritory } from './territory';
 
 /** The camera goes over four squares of 0.1°; the city has the one in the southwest. */
@@ -50,4 +50,19 @@ it('turns the territory round', () => {
   expect(inTerritory(0.15, 0.15, past)).toBe(true);
   expect(inTerritory(0.05, 0.05, past)).toBe(false);
   expect(beyondTerritory({ ...city, territory: null, void: null })).toBeUndefined();
+});
+
+it('sets the open buildings past the line apart, and nothing else', () => {
+  const out = splitHouses(
+    [
+      feature('open:in', bboxPolygon([0.09, 0.05, 0.105, 0.06])),
+      feature('open:out', bboxPolygon([0.095, 0.05, 0.12, 0.06])),
+      feature('osm:way/1', bboxPolygon([0.15, 0.05, 0.16, 0.06])),
+    ],
+    city,
+  );
+  expect(out.map((side) => side.map(({ properties }) => properties.id))).toEqual([
+    ['open:in', 'osm:way/1'],
+    ['open:out'],
+  ]);
 });

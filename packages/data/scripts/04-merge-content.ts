@@ -19,6 +19,7 @@ import { mergeCemeteries } from './lib/cemeteries';
 import { finalizeDetailSelections, mergeSiteDetails } from './lib/site-detail';
 import { mergeLifeSites } from './lib/life-sites';
 import { openBuildingFeatures } from './lib/open-buildings';
+import { splitHouses } from './lib/beyond';
 import type { OpenBuildings } from './lib/open-buildings-fetch';
 import { mergeTraffic } from './lib/traffic';
 import { applyRoadExclusions } from './lib/streets';
@@ -325,7 +326,7 @@ export const step: Step = {
         cemeteries.features,
         buildings,
         city.open_buildings,
-        // Past the city's line as well: step 05 leaves those out, and step 18 draws them.
+        // Past the city's line as well (step 18).
         { ...territory, territory: null, void: null },
         subdivisions,
         seasonal,
@@ -380,7 +381,9 @@ export const step: Step = {
     if (tourProblems.length > 0)
       throw new Error(`Tours don't match the data:\n  ${tourProblems.join('\n  ')}`);
     console.log(`  roofs: ${JSON.stringify(roofs)}`);
-    await writeFeatures(join(buildDir, files.merged), cemeteries.features);
+    const [held, past] = splitHouses(cemeteries.features, territory);
+    await writeFeatures(join(buildDir, files.merged), held);
+    await writeFeatures(join(buildDir, files.pastHouses), past);
     console.log(
       `  joined ${content.landmarks.length} landmarks; ${parts.length} landmark parts; ` +
         `${landcover.features.length} curated trees and areas; checked ${content.tours.length} tours`,

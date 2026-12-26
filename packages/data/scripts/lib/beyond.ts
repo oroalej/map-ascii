@@ -1,8 +1,28 @@
+import type { BBox } from '@atlas/shared';
+import turfBbox from '@turf/bbox';
 import type { AtlasFeature } from '../03-normalize';
-import { removeVoid, type Territory } from './territory';
+import { OPEN_ID_PREFIX } from './open-buildings';
+import { inTerritory, removeVoid, type Territory } from './territory';
 
 /** From where it shows: no farther out than any camera goes. */
 export const BEYOND_ZOOM = 12;
+
+/** The city's features, and apart from them the open buildings whose middle lies past its line. */
+export function splitHouses(
+  features: readonly AtlasFeature[],
+  territory: Territory,
+): [city: AtlasFeature[], past: AtlasFeature[]] {
+  const city: AtlasFeature[] = [],
+    past: AtlasFeature[] = [];
+  for (const feature of features) {
+    const [west, south, east, north] = turfBbox(feature) as BBox;
+    const out =
+      String(feature.properties.id).startsWith(OPEN_ID_PREFIX) &&
+      !inTerritory((west + east) / 2, (south + north) / 2, territory);
+    (out ? past : city).push(feature);
+  }
+  return [city, past];
+}
 
 /**
  * What the city's own tiles leave out, because it lies past the city's line but still where the camera

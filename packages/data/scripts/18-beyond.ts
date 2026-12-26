@@ -29,9 +29,10 @@ export const step: Step = {
       console.log('  nothing is left out');
       return;
     }
-    const merged = join(buildDir, files.merged);
     const all: AtlasFeature[] = [];
-    for await (const feature of readFeatures(merged)) all.push(feature as AtlasFeature);
+    for (const file of [files.merged, files.pastHouses])
+      for await (const feature of readFeatures(join(buildDir, file)))
+        all.push(feature as AtlasFeature);
     const features = beyondFeatures(all, territory);
 
     const folder = join(buildDir, files.beyond);
@@ -58,7 +59,10 @@ export const step: Step = {
     if (derive) {
       const { bounds, regionBounds } = await readJson<Geography>(join(buildDir, files.geography));
       const reach = utilityCoverageBounds(bounds, regionBounds);
-      await buildUtilityTiles(base, built, merged, reach, folder, past);
+      // Poles keep off the houses past the line too, which are in a file of their own.
+      const whole = join(folder, 'all.geojsonl');
+      await writeFeatures(whole, all);
+      await buildUtilityTiles(base, built, whole, reach, folder, past);
     }
     const done = derive ? built : base;
 
@@ -76,9 +80,9 @@ export const step: Step = {
       join(outDir, `${city.slug}.beyond.json`),
       CityOverlayCover.parse(coverOf(COVER_ZOOM, covered)),
     );
-    const whole = features.filter(({ properties }) => properties.whole).length;
+    const across = features.filter(({ properties }) => properties.whole).length;
     console.log(
-      `  ${features.length} features past the line, ${whole} of them across it; ` +
+      `  ${features.length} features past the line, ${across} of them across it; ` +
         `${Math.round((await stat(done)).size / 1024)} KiB`,
     );
   },
