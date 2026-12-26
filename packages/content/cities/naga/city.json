@@ -213,7 +213,37 @@
           }
         ]
       }
-    ]
+    ],
+    "climb": {
+      "title": { "en": "Climbers on Mount Isarog" },
+      "trail": "osm:way/222776745",
+      "camp": [123.36578, 13.66193],
+      "groups": 2,
+      "each": 5,
+      "hours": { "up": [480, 870], "climb": [255, 355], "back": [400, 470], "down": [570, 810] },
+      "sources": [
+        {
+          "title": "Securing a permit to hike at Mt. Isarog Natural Park, City Government of Naga",
+          "url": "https://www2.naga.gov.ph/ccgovernment-service/securing-permit-to-hike-at-mt-isarog-natural-park/",
+          "note": "The Panicuason trail is limited to 20 hikers at a time, with a guide for every five. Climbs to the summit always take two days: hikers stay the night at Camp Station 4 and go on to the summit at dawn. Two parties, one on its way down and one on its way up, are on the trail at once here, so a party has 10 hikers at most. How many come on a day, their tents, colors and lamps are illustrative."
+        },
+        {
+          "title": "OpenStreetMap way 222776745, Mount Isarog Trail",
+          "url": "https://www.openstreetmap.org/way/222776745",
+          "note": "The line that they walk, from the jump-off in Panicuason to the summit."
+        },
+        {
+          "title": "Mt. Isarog via Panicuason trail, Highland Reflections (2024), and Clachliath (2026)",
+          "url": "https://highlandreflections.com/2024/10/16/mt-isarog-via-panicuason-trail-1966-masl/",
+          "note": "Camp 4 is at about 1,560 m by the one and at 1,575 to 1,592 m by the other (https://clachliath.com), of which only search summaries could be read. The trail passes 1,581 m by the elevation model where the tents stand, so the camp is there to within some 100 m of trail. Which side of the trail they are on, and where each stands, is illustrative."
+        },
+        {
+          "title": "Mt. Isarog, Pinoy Mountaineer",
+          "url": "https://www.pinoymountaineer.com/2007/08/mt-isarog-1966.html",
+          "note": "90 to 100 minutes from the campsite to the summit, begun very early in the morning; an itinerary of others has a wake-up call at 3:30. The other hours are illustrative."
+        }
+      ]
+    }
   },
   "greens": {
     "scenes": [
@@ -5149,6 +5179,7 @@
       "pastures": {
         "areas": [
           { "share": 1, "bounds": [123.2336, 13.6186, 123.2376, 13.621] },
+          { "share": 1, "bounds": [123.2541, 13.6409, 123.2572, 13.6469] },
           { "share": 0.14, "bounds": [123.2725, 13.63, 123.335, 13.69] },
           { "share": 0.04 }
         ],

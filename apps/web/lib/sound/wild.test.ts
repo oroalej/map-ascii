@@ -498,6 +498,18 @@ it('has a ball on the floor of a court, and a cheer when it goes in, only near b
   expect(heard('dribble', 17.8)).toBeUndefined();
 });
 
+it('has somebody step into a hot spring softly, and children laugh there only now and then', () => {
+  const cues = new Cues();
+  const hear = (kind: 'dip' | 'frolic', now: number, id = 1) =>
+    cues.hear(scene({ zoom: 20 }), { kind, lng: 0, lat: 0, id, calm: true }, now);
+  const dip = hear('dip', 0)!;
+  expect(dip.name).toBe('splash');
+  expect(dip.level.gain).toBeLessThan(SHOT_GAIN.splash / 2);
+  expect(hear('frolic', 1)?.name).toBe('kids');
+  expect(hear('frolic', 4, 2)).toBeUndefined();
+  expect(hear('frolic', 10, 2)?.name).toBe('kids');
+});
+
 it('makes a putt far softer than a drive', () => {
   const loud = (calm?: true) =>
     new Cues().hear(scene({ zoom: 20 }), { kind: 'golfhit', lng: 0, lat: 0, id: 1, ...(calm && { calm }) }, 0)!.level.gain; // prettier-ignore

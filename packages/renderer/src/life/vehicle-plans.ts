@@ -291,6 +291,12 @@ export const FINE_PLANS = {
       'nEEEErEEEEErEEEEErNNsLLRVVBB',
     ),
   ],
+  // The stripes wind round its drum: each plan is a third of a turn on (drawings/movers/vehicles.ts).
+  mixertruck: [
+    ['WWWWAAARRRAAARRRB.BWWWBmBB', 'BNNNRAAARRRAAARRRsBRRRVVBB', 'NNNNRRAAARRRAAARRsBRRRVVPB'],
+    ['WWWWRAAARRRAAARRB.BWWWBmBB', 'BNNNRRAAARRRAAARRsBRRRVVBB', 'NNNNRRRAAARRRAAARsBRRRVVPB'],
+    ['WWWWRRAAARRRAAARB.BWWWBmBB', 'BNNNRRRAAARRRAAARsBRRRVVBB', 'NNNNARRRAAARRRAAAsBRRRVVPB'],
+  ].map((half) => both(...half)),
   golfcart: [
     // Two bags stand up behind a flat roof on four posts; a windshield, and a hood that slopes down.
     both('DWsRRRRRRVBWB', 'XXsRRRRRRVBBB'),
@@ -357,6 +363,12 @@ export const FINE_PLANS = {
         `Ir${side}rBRRRVVBB`,
         `Ir${middle}rBRRRVVBB`,
       ),
+    ),
+    // Its bed is up, and what was in it slides out behind.
+    both(
+      'KKKKNNNNNNNNNNNNN...BWWWBmBBB',
+      'KKKKKsNNNNNNNNNNN..N.BRRRVVBB',
+      'KKKKKsNNNNNNNNNNNNNN.BRRRVVBB',
     ),
   ],
   grader: [

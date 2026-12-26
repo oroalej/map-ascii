@@ -686,6 +686,26 @@ Two original one-speaker calls with five other wordings, for the trucks at the l
 - `Atras`, `hop` and `biyahe` are loans that drivers use all over the country.
 - To ask a Naga speaker: whether people say `hinay-hinay` or `luway-luway` to a driver.
 
+## At the hot springs (2026-12-26)
+
+Moods `soaking` and `icy` in `mood-words.json`, for whoever bathes at the hot springs in Panicuason: eleven short lines, for warm water and for cold. **No native speaker has checked them.**
+
+- Bikol's own words: imbong and maimbong (warmth, warm; not init), lipot (lamig), hawak (katawan), pagal (pagod), nguna (muna), takig (nginig), hawas (ahon), alagad (pero), marhay and karahay (mabuti, sarap).
+- Least certain: `aso kan tubig` for steam (`aso` is smoke), `mahawas` for getting out of a pool, and "karahay sa hawak".
+- To ask a Naga speaker: whether hot spring water is `maimbong` or `mainit`.
+
+## Where somebody builds (2026-12-26)
+
+Two original one-speaker calls with four other wordings, for the dump trucks on the ground by Almeda Highway. They are cheers with `conditions.works`. The trucks there also use `works-backing-up` and `works-loaded`. **No native speaker has checked them.**
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| works-dusty | Kaalpog digdi! / Isara an bintana! / Alpog na naman! | its driver, on a dry day |
+| works-muddy | Kalaboy! / Hinay-hinay, mahalnas! / Dai lugod mabara! | its driver, in the mud after rain |
+
+- Bikol's own words: alpog (alikabok), laboy (putik), mahalnas (madulas).
+- Least certain: "Dai lugod mabara!" for "I hope we don't get stuck", and `Kalaboy` for "so muddy".
+
 ## In the highway department's yard (2026-12-26)
 
 Two original one-speaker calls with four other wordings, for the machines of the yard in Concepcion Grande. They are cheers with `conditions.works`, so nobody else says them. A truck that backs into its place there is called back with the landfill's `works-backing-up`. **No native speaker has checked them.**
@@ -765,6 +785,38 @@ Four more one-speaker cheers, for the topics of `festive/practice.ts`: people wh
 - "Lap", "goal", "pasa" and "bola" are loans, as in the lines about golf and races.
 - Least certain: "Dalagan na, sarong lap sana!" for "run now, just one lap".
 
+## Climbers on Mount Isarog (2026-12-26)
+
+Five more one-speaker cheers, for the topics of `festive/climb.ts`: at the camp, woken in a tent, on the trail in the dark and by day, and at the top. **No native speaker has checked them.**
+
+| ID | Said |
+| --- | --- |
+| cheer-climb-camp | Malipot digdi sa itaas! / Kape nguna bago magturog. / Hilinga an mga bitoon! / Amay pa kita mabuhat. |
+| cheer-climb-asleep | Hmm? Banggi pa… / Magturog ka na… / An ilaw mo, tabi! |
+| cheer-climb-dark | Luway-luway sana, madiklom. / Sunod sana sa guide. / An ilaw mo sa dalan! / Pahingalo nguna! |
+| cheer-climb-trail | Harayo pa? / Dikit na sana! / Pahingalo nguna! / Kagayon kan kadlagan! |
+| cheer-climb-top | Yaon na kita sa itaas! / Hilinga an saldang! / Dai nasayang an pagal! / Abot-hiling an Naga! |
+
+- "Guide" is a loan, as hikers say it.
+- Least certain: "bitoon" for star, "Amay pa kita mabuhat." for "we get up early", and "Abot-hiling an Naga!" for "one can see Naga from here".
+
 ## Fewer entries, the same lines (2026-12-26)
 
 The catalog was nearly full, so 69 one-line entries became 23, with every wording kept: 23 for someone who is clicked are now `noticed-1` to `noticed-5`, and the 46 of six kinds of character are three each (`chat-joker-1` to `-3`, and so on for `shy`, `grumbler`, `chatty`, `sleepyhead` and `singer`). The entries of a group had the same conditions, and the app goes through all wordings before it says one again, so nothing is said more often than before. 57 of 800 entries are free. More can be joined the same way: one-line entries with the same `profile` and `conditions`, up to seven wordings in one.
+
+## The new road at Pacol and M.T. Villanueva Avenue (2026-12-26)
+
+Two moods are new, each with one set of four short words (8 lines): `pouring` for the crew that lays concrete on the new road between Pacol and Cararayan, and `rebuilding` for neighbors who watch the works on M.T. Villanueva Avenue. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | Bikol | English |
+| --- | --- | --- |
+| pouring | Dahan-dahan sa pagbubo! | Easy with the pouring! |
+| pouring | Dumog pa an semento! | The cement is still wet! |
+| pouring | Dai kamo maglakaw digdi! | Don't walk here! |
+| pouring | Pantayon ta ini! | Let's make this level! |
+| rebuilding | Nuarin daw ini matatapos? | When will this be finished? |
+| rebuilding | Kadakul na kable! | So many cables! |
+| rebuilding | Hararom an kinutkot ninda! | They dug it deep! |
+| rebuilding | Magayon na an lakawan! | The sidewalk is pretty now! |
+
+- To ask a Naga speaker: whether `pagbubo` is said of concrete, and `kinutkot` of a trench that a machine digs.

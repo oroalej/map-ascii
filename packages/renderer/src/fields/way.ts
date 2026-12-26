@@ -40,6 +40,19 @@ export class Way {
     const [from, to] = [spots[low]!, spots[high]!];
     return plus(from, unit(less(to, from)), along - far[low]!);
   }
+
+  /** How far along it the place is that is nearest to a spot. */
+  along([x, y]: Spot): number {
+    let [best, near] = [0, Infinity];
+    for (let i = 1; i < this.spots.length; i++) {
+      const [[ax, ay], [bx, by]] = [this.spots[i - 1]!, this.spots[i]!];
+      const [dx, dy] = [bx - ax, by - ay];
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); // prettier-ignore
+      const far = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+      if (far < near) [best, near] = [this.far[i - 1]! + t * Math.hypot(dx, dy), far];
+    }
+    return best;
+  }
 }
 /** The ground up to `half` m to both sides of a line. */
 export function bandOf(line: readonly Spot[], half: number): Spot[] {

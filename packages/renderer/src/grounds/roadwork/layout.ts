@@ -15,7 +15,7 @@ export type Laid = {
   /** Ends of concrete that go on some day: what they build with lies there. */
   stocks: readonly End[];
   /** Where they are building now: along it from its end. */
-  site?: { way: Way; end: End } | undefined;
+  site?: { way: Way; end: End; paving?: ClosedRoad['paving'] } | undefined;
   walks: readonly { way: Way; wide: number; name: string }[];
 };
 
@@ -34,7 +34,7 @@ export function layRoads(roads: readonly ClosedRoad[], meters: (at: Spot) => Spo
 
   // They are at the newest piece, unless that is done already.
   const newest = roads.reduce<ClosedRoad | undefined>((best, road) => ((road.from ?? -Infinity) > (best?.from ?? -Infinity) ? road : best), undefined); // prettier-ignore
-  const site = newest?.made === 'earth' ? { way: new Way([...lines.get(newest)!].reverse()), end: endOf(newest, 'end') } : undefined; // prettier-ignore
+  const site = newest?.made === 'earth' ? { way: new Way([...lines.get(newest)!].reverse()), end: endOf(newest, 'end'), ...(newest.paving && { paving: newest.paving }) } : undefined; // prettier-ignore
 
   const walks: { spots: Spot[]; wide: number; name: string }[] = [];
   for (const road of roads) {

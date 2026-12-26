@@ -68,7 +68,9 @@ export type VisibleAgent = {
   builds?: true;
   /** A garbage truck with its hopper open, or a truck that brings sacks. */
   loading?: true;
-  /** A garbage truck on a landfill: whether it empties its load. */
+  /** A bulldozer that no birds follow: what it turns up there is nothing for them. */
+  alone?: true;
+  /** A garbage truck on a landfill or a dump truck: whether it empties its load. */
   tips?: boolean;
   /** A line truck with somebody in its basket; and on its job, with the light on its roof, whether its cones are out, the front one first. */
   boom?: Boom;
@@ -181,6 +183,8 @@ export type VisibleAgent = {
    * (drawings/low.ts). Boats and those `aboard` do so without it.
    */
   floats?: true;
+  /** People in a pool: on its water as well as on what is round it, and they have a bubble like anyone on land. */
+  bathing?: true;
   /** How high over the ground they stand, m, such as on a floor: it shows only while the map leans. */
   up?: number;
   /** Paddlers: at the reach (0) or the pull (1) of their stroke (life/people.ts). */

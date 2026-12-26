@@ -753,6 +753,10 @@ describe('legendEntries life', () => {
     ]);
     expect(of(true, 'termites')).toEqual(['Winged termites (simulated)']);
     expect(of(true, 'fluff')).toEqual(['Kapok fluff in the air (simulated)']);
+    expect(of(true, 'hot-springs', 'soakers')).toEqual([
+      'Steam off the hot springs (simulated)',
+      'Bathers at the hot springs (simulated)',
+    ]);
     expect(of(true, 'roost')).toEqual(['Birds at their sleeping tree (simulated)']);
     expect(of(true)).toEqual([]);
     expect(of(false, 'hyacinths')).toEqual([]);

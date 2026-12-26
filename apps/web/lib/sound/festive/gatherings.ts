@@ -1,15 +1,23 @@
-/** The flag ceremony, the sports meet and whoever trains at an oval: what each part and each click is heard as (festive.ts of the renderer). All of it is in the city's own recordings already. */
+/** The flag ceremony, the sports meet, whoever trains at an oval and those who climb the mountain: what each part and each click is heard as (festive.ts of the renderer). Nearly all of it is in the city's own recordings already. */
 import type {
   AssemblySound,
   AssemblyTap,
+  ClimbSound,
+  ClimbTap,
   MeetSound,
   MeetTap,
   PracticeSound,
   PracticeTap,
 } from '@atlas/renderer';
-import type { FestiveAnswers, FestiveVoices } from './types';
+import type { FestiveAnswers, FestiveVoices, Sounds } from './types';
 
-export const GATHERINGS_HEARD: FestiveVoices<AssemblySound | MeetSound | PracticeSound> = {
+export const GATHERINGS_SHOTS = {
+  zipper: { gain: 0.16, carry: 45, takes: 2 },
+} satisfies Sounds;
+
+export const GATHERINGS_HEARD: FestiveVoices<
+  AssemblySound | ClimbSound | MeetSound | PracticeSound
+> = {
   'assembly-bell': { shot: 'schoolBell' },
   'assembly-yard': { loop: 'schoolyard', gain: 0.8 },
   // No anthem is played, in a recording or by us: one hears the flag, and the hush.
@@ -26,8 +34,13 @@ export const GATHERINGS_HEARD: FestiveVoices<AssemblySound | MeetSound | Practic
   'practice-whistle': { shot: 'whistle', gain: 0.45 },
   'practice-kick': { shot: 'bounce', gain: 0.6 },
   'practice-goal': { shot: 'cheer', gain: 0.5, or: 'kids' },
+  // A few people half aloud, a guitar, and boots on a path: it is quiet up there.
+  'climb-talk': { loop: 'graveTalk', gain: 0.9 },
+  'climb-guitar': { loop: 'nightGuitar', gain: 0.7 },
+  'climb-steps': { loop: 'steps', gain: 0.55 },
+  'climb-zip': { shot: 'zipper' },
 };
-export const GATHERINGS_TAPS: FestiveAnswers<AssemblyTap | MeetTap | PracticeTap> = {
+export const GATHERINGS_TAPS: FestiveAnswers<AssemblyTap | ClimbTap | MeetTap | PracticeTap> = {
   'assembly-flag': [{ name: 'paradeUnfurl' }],
   'assembly-wave': [{ name: 'kids', gain: 0.8 }],
   'assembly-giggle': [{ name: 'kids', gain: 0.45 }],
@@ -36,6 +49,8 @@ export const GATHERINGS_TAPS: FestiveAnswers<AssemblyTap | MeetTap | PracticeTap
     { name: 'cheer', gain: 0.8 },
     { name: 'applause', after: 1.1, gain: 0.7 },
   ],
+  'climb-tent': [{ name: 'zipper' }],
+  'climb-wave': [{ name: 'greeting', gain: 0.8 }],
   'practice-wave': [{ name: 'greeting', gain: 0.8 }],
   'practice-class': [{ name: 'kids', gain: 0.8 }],
   'practice-game': [

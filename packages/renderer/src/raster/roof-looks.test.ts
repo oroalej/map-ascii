@@ -123,6 +123,14 @@ it('paints a house as its block is painted where that is known, and leaves its m
   expect(wing(2, 1)).toBe(Paint.white);
 });
 
+it('gives a roof that the pack tells of its color, neither patched nor built on yet', () => {
+  const colors: RoofColors = { own: () => 'white', among: () => 'gray' };
+  const place = { colors, id: 1, told: 'red' as const };
+  const roofs = many({ quarter: 'waterside', place });
+  expect(new Set(roofs.map(({ paint }) => paint))).toEqual(new Set([Paint.red]));
+  expect(roofs.some(({ parts }) => parts?.size === 2)).toBe(false);
+});
+
 it("roofs a school's wings alike, with a covered walk on the side of its yard", () => {
   const wing = (seed: number, y: number) =>
     roofLook(house(seed, { ring: box(40, 9), campus: { seed: 7, yard: { x: 0, y } } }));

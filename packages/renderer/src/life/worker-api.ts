@@ -9,7 +9,8 @@ import type {
   ShopSchedule,
   TrafficMix,
   FlywayConfig,
-  Grounds,
+  WorkedGrounds,
+  RebuiltStreet,
   PeddlerConfig,
   RuntimeAccidents,
   RuntimeCrowds,
@@ -382,8 +383,11 @@ export function createLifeWorkerApi(
     setFarmland(farmland: LifeInit['farmland']) {
       world.setFarmland(farmland);
     },
-    setGrounds(grounds: Pick<Grounds, 'landfills' | 'depots'>) {
+    setGrounds(grounds: WorkedGrounds) {
       world.setGrounds(grounds);
+    },
+    setStreets(streets: readonly RebuiltStreet[], day?: number) {
+      world.setStreets(streets, day);
     },
     setEmergency(data?: EmergencyData) {
       // Its stage may be still to come.

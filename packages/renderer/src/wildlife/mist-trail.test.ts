@@ -39,6 +39,23 @@ function near(trail: MistTrail, now: number, [x, y]: readonly [number, number]) 
 }
 
 describe('MistTrail', () => {
+  it('keeps open what the lamps of climbers part, behind the cursor’s own way and within the room for it', () => {
+    const trail = new MistTrail();
+    const lamps = Array.from({ length: 60 }, (_, i) => ({ at: at(5 * i, 40), reach: 5, joined: i > 0 })); // prettier-ignore
+    const alone = trail.project(grid, 1000, lamps.slice(0, 2));
+    expect(alone.map(([, , , reach]) => reach)).toEqual([-5, 5]);
+    for (const [, , age] of alone) {
+      expect(age).toBeGreaterThan(TRAIL.open);
+      expect(age).toBeLessThan(TRAIL.hold + TRAIL.back[0] * (TRAIL.gone - TRAIL.hold));
+    }
+    const now = drag(trail, (s) => at(6 * s), 2);
+    const own = trail.project(grid, now);
+    const all = trail.project(grid, now, lamps);
+    expect(all).toHaveLength(TRAIL.most);
+    expect(all.slice(0, own.length)).toEqual(own);
+    expect(trail.lively(now + 1e6)).toBe(false);
+  });
+
   it('follows the cursor in few points, with the time it was at each place', () => {
     const trail = new MistTrail();
     // A slow curve for five seconds.

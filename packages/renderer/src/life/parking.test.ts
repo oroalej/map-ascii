@@ -123,6 +123,16 @@ describe('parking through the day', () => {
     expect(new TileLife(tile, geo, seed).parked).toEqual(life.parked);
   });
 
+  it('adds the trucks of a yard, in the same place at any hour, and moves no other car for them', () => {
+    const plain = new TileLife(tile, town(), 5).parked;
+    const trucks = Float32Array.from([1000, 2700, 0, 1, 5000, 2700, 0, 1]);
+    const all = new TileLife(tile, { ...town(), trucks }, 5).parked;
+    expect(all.slice(0, -1)).toEqual(plain);
+    expect(all.at(-1)).toMatchObject({ x: 1000, y: 2700, hx: 0, hy: 1, vehicle: 'truck' });
+    // Without a slot of the day it always shows.
+    expect(all.at(-1)!.slot).toBeUndefined();
+  });
+
   it('shows and hides cars by the clock, without touching the list', () => {
     const { geo, seed } = parkedTown();
     const cars = new TileLife(tile, geo, seed).parked;

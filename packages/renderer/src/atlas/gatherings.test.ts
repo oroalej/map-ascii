@@ -1,5 +1,6 @@
 import { epochDay, type CityGatherings } from '@atlas/shared';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { skyAnchor } from '../life/sky';
 import { GatheringsState, gatheringNow, venuesNow } from './gatherings';
 import type { AtlasState } from './state';
 
@@ -24,7 +25,6 @@ const atlasAt = (
   minutes: number,
   over: { season?: string; live?: boolean; zoom?: number; era?: number } = {},
 ) => {
-  // prettier-ignore
   const { season = 'auto', live = false, zoom = 18, era } = over;
   const gatherings = new GatheringsState();
   gatherings.file = file;
@@ -98,6 +98,25 @@ it('has whoever trains at an oval at their hours, with classes on school days on
   expect(at(MONDAY + 3, 1000, { era: 1950 })).toBeUndefined();
   // A meet and a game at two ovals next to each other.
   expect(at(MONDAY, 1000)).toMatchObject({ venue: { id: 'oval' }, practice: { venue: { id: 'track' } } }); // prettier-ignore
+});
+
+it('has whoever climbs the mountain once some of their trail is in view, with the clock that runs', () => {
+  const climb = { trail: [[-0.01, 0.004], [0.004, 0.004]], camp: [0.003, 0.004] }; // prettier-ignore
+  const at = (over = {}) => {
+    const atlas = atlasAt(MONDAY + 1, 600, over);
+    Object.assign(atlas, { sky: skyAnchor([0, 0, 0.01, 0.01]) });
+    atlas.gatherings.file = { ...file, climb } as unknown as CityGatherings;
+    return gatheringNow(atlas);
+  };
+  expect(at()!.climb).toMatchObject({ of: climb });
+  expect(at()!.climb!.clock).toBeUndefined();
+  expect(at({ live: true })!.climb!.clock).toBe(36_000);
+  expect(at({ era: 1950 })).toBeUndefined();
+  // Close up none of its points need be in view, only the way between them.
+  view.bounds = [-0.004, 0.0039, -0.0035, 0.0042];
+  expect(at()!.climb).toBeDefined();
+  view.bounds = [0.1, 0, 0.11, 0.01];
+  expect(at()).toBeUndefined();
 });
 
 it('works it out once for a view and a minute', () => {

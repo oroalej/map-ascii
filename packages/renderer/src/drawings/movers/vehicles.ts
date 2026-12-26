@@ -80,11 +80,15 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   tractor: Paint.white,
   bulldozer: Paint.graphite,
   excavator: Paint.graphite,
+  mixertruck: Paint.orange,
   dumptruck: Paint.graphite,
   grader: Paint.graphite,
   // Its hooves, nose and tail.
   carabao: Paint.graphite,
 };
+
+/** How many thirds of a turn a second the drum of a mixer truck makes. */
+const DRUM = 1.2;
 
 /**
  * What trucks carry, by their looks (life/vehicle-plans.ts): wood, a tarp, nothing, sacks, fruit. One
@@ -254,13 +258,17 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
         ? +!!agent.parked
         : name === 'tractor'
           ? (agent.pulls ?? 0)
-          : name === 'dumptruck'
-            ? HAULS.indexOf(agent.hauls)
-            : agent.loading
-              ? 3
-              : id === undefined
-                ? 0
-                : lookOf(id) % (fine?.length ?? 1);
+          : name === 'mixertruck'
+            ? Math.floor(agent.parked ? 0 : time * DRUM) % 3
+            : name === 'dumptruck'
+              ? agent.tips
+                ? HAULS.length
+                : HAULS.indexOf(agent.hauls)
+              : agent.loading
+                ? 3
+                : id === undefined
+                  ? 0
+                  : lookOf(id) % (fine?.length ?? 1);
   const wake = (agent.wake ?? 0) > 0.25;
   const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
   // It is up on the bed of a tow truck, or a wheel of it is up from a pothole.

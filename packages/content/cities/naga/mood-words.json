@@ -9931,6 +9931,69 @@
       ]
     },
     {
+      "moods": ["soaking"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kaimbong kan tubig!",
+          "en": "The water is so warm!",
+          "fil": "Ang init-init ng tubig!"
+        },
+        {
+          "bcl": "Hay, karahay sa hawak!",
+          "en": "Ah, so good for the body!",
+          "fil": "Hay, ang sarap sa katawan!"
+        },
+        {
+          "bcl": "Pahingalo nguna kita!",
+          "en": "Let's rest a while!",
+          "fil": "Pahinga muna tayo!"
+        },
+        {
+          "bcl": "Nawara an pagal ko!",
+          "en": "I'm not tired anymore!",
+          "fil": "Nawala ang pagod ko!"
+        },
+        {
+          "bcl": "Dai pa ako mahawas!",
+          "en": "I'm not getting out yet!",
+          "fil": "Hindi pa ako aahon!"
+        },
+        {
+          "bcl": "Hilinga an aso kan tubig!",
+          "en": "Look at the steam!",
+          "fil": "Tingnan mo ang singaw!"
+        }
+      ]
+    },
+    {
+      "moods": ["icy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Brrr! Kalipot kan tubig!",
+          "en": "Brrr! The water is so cold!",
+          "fil": "Brrr! Ang lamig ng tubig!"
+        },
+        { "bcl": "Nagtatakig na ako!", "en": "I'm shivering!", "fil": "Nanginginig na ako!" },
+        {
+          "bcl": "Balik kita sa maimbong!",
+          "en": "Back to the warm one!",
+          "fil": "Balik tayo sa mainit!"
+        },
+        {
+          "bcl": "Hali sa bukid an tubig!",
+          "en": "The water is from the mountain!",
+          "fil": "Galing sa bundok ang tubig!"
+        },
+        {
+          "bcl": "Kalipot, alagad marhay!",
+          "en": "Cold, but good!",
+          "fil": "Malamig, pero masarap!"
+        }
+      ]
+    },
+    {
       "moods": ["unopened"],
       "subjects": ["person"],
       "lines": [
@@ -10057,6 +10120,58 @@
           "bcl": "Magdakula kamo tulos!",
           "en": "Grow up quickly!",
           "fil": "Lumaki kayo agad!"
+        }
+      ]
+    },
+    {
+      "moods": ["pouring"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Dahan-dahan sa pagbubo!",
+          "en": "Easy with the pouring!",
+          "fil": "Dahan-dahan sa pagbuhos!"
+        },
+        {
+          "bcl": "Dumog pa an semento!",
+          "en": "The cement is still wet!",
+          "fil": "Basa pa ang semento!"
+        },
+        {
+          "bcl": "Dai kamo maglakaw digdi!",
+          "en": "Don't walk here!",
+          "fil": "Huwag kayong lumakad dito!"
+        },
+        {
+          "bcl": "Pantayon ta ini!",
+          "en": "Let's make this level!",
+          "fil": "Pantayin natin ito!"
+        }
+      ]
+    },
+    {
+      "moods": ["rebuilding"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Nuarin daw ini matatapos?",
+          "en": "When will this be finished?",
+          "fil": "Kailan kaya ito matatapos?"
+        },
+        {
+          "bcl": "Kadakul na kable!",
+          "en": "So many cables!",
+          "fil": "Ang daming kable!"
+        },
+        {
+          "bcl": "Hararom an kinutkot ninda!",
+          "en": "They dug it deep!",
+          "fil": "Malalim ang hinukay nila!"
+        },
+        {
+          "bcl": "Magayon na an lakawan!",
+          "en": "The sidewalk is pretty now!",
+          "fil": "Maganda na ang bangketa!"
         }
       ]
     }

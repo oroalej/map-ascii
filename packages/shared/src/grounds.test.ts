@@ -3,6 +3,7 @@ import {
   groundsFrom,
   isGrounds,
   type ClosedRoad,
+  type RebuiltStreet,
   type Garden,
   type Grounds,
   type PowerLine,
@@ -27,7 +28,12 @@ it('takes only grounds that are whole', () => {
   expect(isGrounds({ courses: [], ponds: [] })).toBe(true);
   expect(isGrounds({ courses: [course], ponds: [{ ring }, { ring, from: 2016 }] })).toBe(true);
   expect(isGrounds(open())).toBe(true);
+  const site = { id: 'site', ring, from: 2023, regrown: { from: 2026, bare: [ring], hollows: [] } };
+  const work = { haul: [place, place], push: place, trucks: 2, digs: [], buildings: [], hours: [7, 17] }; // prettier-ignore
+  expect(isGrounds({ courses: [], ponds: [], sites: [site, { ...site, ...work }] })).toBe(true);
   for (const wrong of [
+    { courses: [], ponds: [], sites: [{ ...site, regrown: { from: 2026, bare: [ring] } }] },
+    { courses: [], ponds: [], sites: [{ ...site, ...work, push: undefined }] },
     undefined,
     { ponds: [] },
     { courses: [{ ...course, holes: [] }], ponds: [] },
@@ -41,6 +47,31 @@ it('takes only grounds that are whole', () => {
     { ...open(), open: { fields: [], gullies: [{ line: [place], wide: 15 }], tracks: [] } },
   ])
     expect(isGrounds(wrong)).toBe(false);
+});
+
+it('takes only hot springs that are whole', () => {
+  const springs = {
+    ...{ id: 'warm', lawn: ring, decks: [ring], bridges: [[place, place]], hours: [7, 22] },
+    pools: [{ ring, heat: 39, deep: 1.5, steps: place }],
+    ...{ paths: [[place, place]], lamps: [place], trees: [[...place, 9, 6]] },
+  };
+  const taken = (more: object = {}) =>
+    isGrounds({ courses: [], ponds: [], springs: [{ ...springs, ...more }] });
+  expect(taken()).toBe(true);
+  expect(taken({ from: 1990, lamps: [] })).toBe(true);
+  for (const wrong of [
+    { id: undefined },
+    { lawn: ring.slice(1) },
+    { pools: [{ ring, heat: 39, deep: 1.5 }] },
+    { pools: undefined },
+    { pools: [] },
+    { paths: [] },
+    { paths: [[place]] },
+    { trees: [place] },
+    { hours: [7] },
+    { from: 'long ago' },
+  ])
+    expect(taken(wrong)).toBe(false);
 });
 
 it('takes only a yard of road machines that is whole', () => {
@@ -81,12 +112,19 @@ it('takes only roads, stations and power lines that are whole', () => {
     ...{ id: 'yard', name: 'Yard', yard: ring, gravel: [ring], gates: [place], frames: [line] },
     ...{ buses: [line], banks: [ring], units: [[...place, 1]], high: 15 },
   };
-  const whole = { courses: [], ponds: [], roads: [road], stations: [station], lines: [power] };
+  const street: RebuiltStreet = { id: 'osm:way/1', name: 'Avenue', line, wide: 12, days: [100, 200], mouths: [[40, -1, 3]], every: 24, room: [[1], [2]] }; // prettier-ignore
+  const paved: ClosedRoad = { ...road, instead: ['osm:way/2'], paving: { since: 100, pace: 3 } };
+  const whole = { courses: [], ponds: [], roads: [road, paved], stations: [station], lines: [power], streets: [street] }; // prettier-ignore
   expect(isGrounds(whole)).toBe(true);
   for (const wrong of [
     { ...whole, roads: [{ ...road, line: [place] }] },
     { ...whole, roads: [{ ...road, made: 'gold' }] },
     { ...whole, roads: [{ ...road, shut: ['middle'] }] },
+    { ...whole, roads: [{ ...paved, paving: { since: 100, pace: 0 } }] },
+    { ...whole, roads: [{ ...paved, instead: [2] }] },
+    { ...whole, streets: [{ ...street, days: [200, 100] }] },
+    { ...whole, streets: [{ ...street, mouths: [[40, 0, 3]] }] },
+    { ...whole, streets: [{ ...street, room: [[1]] }] },
     { ...whole, stations: [{ ...station, yard: line }] },
     { ...whole, stations: [{ ...station, units: [place] }] },
     { ...whole, lines: [{ ...power, towers: [place] }] },

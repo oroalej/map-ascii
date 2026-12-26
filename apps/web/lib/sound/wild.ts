@@ -216,6 +216,9 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   // On the golf course: the longer the club, the lower; a putt is `calm`, and only a tap.
   golfhit: { name: 'golfHit', rate: [0.9, 1.14], calm: 0.35, from: [17.6, 19.2] },
   golfcup: { name: 'golfCup', rate: [0.94, 1.08], from: [18.4, 19.8] },
+  // At the hot springs somebody goes down the steps into a pool, not in a leap; and children laugh in it.
+  dip: { name: 'splash', rate: [0.8, 1.05], calm: 0.4, from: [18, 19.6] },
+  frolic: { name: 'kids', rate: [0.96, 1.08], calm: 0.6, from: [18, 19.6] },
   // At a garden's playground, a hinge that is dry, and those who play; and a small cheer in the maze.
   swing: { name: 'creak', rate: [1.55, 1.8], gain: 0.4, calm: 0.7, from: [18.4, 19.8] },
   giggle: { name: 'kids', rate: [0.96, 1.12], gain: 0.8, from: [17.8, 19.2] },
@@ -242,6 +245,7 @@ const SNAP: CueSound = { name: 'lampSwitch', rate: [0.7, 0.85] };
 const GAP: Partial<Record<ShotName, number>> = {
   coo: 5,
   splash: 0.7,
+  kids: 8,
   ballast: 1.2,
   jingle: 1,
   lampSwitch: 1.2,

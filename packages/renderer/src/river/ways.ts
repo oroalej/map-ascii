@@ -8,6 +8,7 @@ import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
 import { LifeLine, type LifeGeometry } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import { EXTENT, lngLatToTile, tileToLngLat } from '../raster/tile-space';
+import type { LngLatBounds } from '../life/procession';
 import type { LngLat } from '../wildlife/scene';
 import type { Shore } from '../wildlife/shore';
 
@@ -182,6 +183,15 @@ export function ownOf({ tile }: LifeTile, steps: readonly Step[]): Step[][] {
   });
   return pieces;
 }
+/** What so many steps span: west, south, east and north. */
+export function spanOf(steps: readonly Step[]): LngLatBounds {
+  const [lngs, lats] = [steps.map(({ at }) => at[0]), steps.map(({ at }) => at[1])];
+  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+}
+export const meet = (a: LngLatBounds, b: LngLatBounds, by: number) =>
+  a[0] < b[2] + by && b[0] < a[2] + by && a[1] < b[3] + by && b[1] < a[3] + by;
+/** More than any creek reaches from its line, in degrees. */
+export const MARGIN = 0.0004;
 /** The same number for a river's piece whichever tiles have come. */
 export const seedOf = ([lng, lat]: LngLat) => 1 + (Math.abs(Math.round(lng * 1e5) * 31 + Math.round(lat * 1e5)) % 997); // prettier-ignore
 

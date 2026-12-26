@@ -4,12 +4,15 @@ import {
   type CeremonyConfig,
   type City,
   type CityGatherings,
+  type ClimbConfig,
+  type LngLat,
+  type RuntimeClimb,
   type SchoolYard,
   isRoofBuilding,
 } from '@atlas/shared';
 import { CityGatheringsFile, CityMeta } from '@atlas/shared/schemas';
-import type { Feature, Position } from 'geojson';
-import { clearanceWidth } from './lib/geo';
+import type { Feature, FeatureCollection, Geometry, Position } from 'geojson';
+import { clearanceWidth, simplifyLine } from './lib/geo';
 import { readFeatures, readJson, writeJson } from './lib/io';
 import { yardOf, type Obstacles, type SchoolGrounds } from './lib/yards';
 import { files, type Step } from './step';
@@ -77,10 +80,30 @@ export const yardsOf = (
     return own ? { ...yard, wears: [ink(own.shirt), ink(own.legs)] as [number, number] } : yard;
   });
 
-/** What the browser needs of the pack's own words, with the yards that were found. */
+/** How far the line of a trail may be from the mapped one, m, and to how many decimals: about 1 m. */
+const TRAIL = { off: 0.8, decimals: 5 } as const;
+/** The trail of those who climb, out of the OSM features, as it is mapped: from its foot to the top. */
+export function climbFrom(
+  { title: _, sources: __, trail, ...climb }: ClimbConfig,
+  features: Iterable<Feature<Geometry | null>>,
+): RuntimeClimb {
+  const id = trail.replace(/^osm:/, '');
+  for (const { geometry, properties } of features) {
+    if (properties?.['id'] !== id || geometry?.type !== 'LineString') continue;
+    const line = simplifyLine(geometry.coordinates as LngLat[], TRAIL.off);
+    return {
+      ...climb,
+      trail: line.map(([lng, lat]) => [+lng.toFixed(TRAIL.decimals), +lat.toFixed(TRAIL.decimals)]),
+    };
+  }
+  throw new Error(`no trail ${trail}`);
+}
+
+/** What the browser needs of the pack's own words, with the yards and the trail that were found. */
 export function gatheringsFrom(
   { calendar, ceremony, venues = [] }: NonNullable<City['gatherings']>,
   yards: CityGatherings['yards'],
+  climb?: RuntimeClimb,
 ): CityGatherings {
   const { terms, holidays } = calendar;
   return {
@@ -91,11 +114,12 @@ export function gatheringsFrom(
     }),
     venues: venues.map(({ sources: _, title: __, ...venue }) => venue),
     yards,
+    ...(climb && { climb }),
   };
 }
 
 // Build <city>.gatherings.json: the school calendar, its sports complexes, and where each school's
-// pupils line up. It changes no other output, so `--from 17` runs over the published tiles' meta.
+// pupils line up, and the trail to the camp on its mountain. It changes no other output, so `--from 17` runs over the published tiles' meta.
 export const step: Step = {
   name: '17-gatherings',
   async run({ city, buildDir, outDir }) {
@@ -108,17 +132,20 @@ export const step: Step = {
       readFeatures(join(buildDir, files.merged)),
       city.gatherings.ceremony?.also,
     );
-    const { ceremony } = city.gatherings;
+    const { ceremony, climb } = city.gatherings;
     const yards = ceremony ? yardsOf(schools, obstacles, ceremony) : [];
     // A yard that somebody has asked for by its place is not lost silently.
     for (const { school } of ceremony?.also ?? [])
       if (!yards.some((yard) => yard.school === school)) throw new Error(`no room for a yard at ${school}`); // prettier-ignore
-    const file = CityGatheringsFile.parse(gatheringsFrom(city.gatherings, yards));
+    const osm = climb && (await readJson<FeatureCollection>(join(buildDir, files.osm))).features;
+    const file = CityGatheringsFile.parse(
+      gatheringsFrom(city.gatherings, yards, climb && climbFrom(climb, osm!)),
+    );
     await writeJson(join(outDir, `${city.slug}.gatherings.json`), file);
     const here = yards.filter(({ at: [lng, lat] }) => lng > bounds[0] && lng < bounds[2] && lat > bounds[1] && lat < bounds[3]); // prettier-ignore
     console.log(
       `  yards at ${yards.length} of ${schools.length} schools, ${here.length} of them in the city's bounds; ` +
-        `${file.venues.length} venues; ${gzipSync(JSON.stringify(file)).length} bytes gzip`,
+        `${file.venues.length} venues; ${file.climb?.trail.length ?? 0} points of a trail; ${gzipSync(JSON.stringify(file)).length} bytes gzip`,
     );
   },
 };
