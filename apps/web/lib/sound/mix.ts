@@ -481,9 +481,16 @@ const PLACE_SOUNDS: Record<Surroundings['places'][number]['kind'], Heard | undef
   thresher: 'motorboat',
   hose: 'hose',
   steam: 'steam',
+  grill: 'sizzle',
+  tables: 'crowd',
   pump: undefined,
   torrent: undefined,
+  // Heard with the neighborhood's own (grounds.ts).
+  karaoke: undefined,
 };
+
+/** So many people talk where all the tables outside are taken (nightlife/). */
+const TABLES = 20;
 
 /** Each water sounds by what holds it; the smaller, the less of the view it needs. */
 const WATERS = [
@@ -683,7 +690,8 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
     const { kind, force = 1 } = place;
     const name = PLACE_SOUNDS[kind];
     if (!name || !moveTo(place)) continue;
-    hear(name, force ** 2);
+    // A front with all its tables taken is a crowd by itself.
+    hear(name, kind === 'tables' ? TABLES * force : force ** 2);
     // A small fire crackles; only a big one roars.
     if (kind === 'fire') hear('fireRoar', force ** 4);
   }
