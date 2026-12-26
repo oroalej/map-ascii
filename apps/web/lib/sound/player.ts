@@ -1,5 +1,5 @@
 import { brightness } from './air';
-import { Balance } from './balance';
+import { Balance, HELD, leads } from './balance';
 import type { Level } from './mix';
 import { load, PAD, recordingsOf } from './recordings';
 import {
@@ -29,12 +29,14 @@ const LAST_BREATH = { from: 0.6, ease: 0.15 } as const;
 const LET_GO_MS = 4000;
 /** A sound that was still being made when it was due plays if it is no later than this. */
 const LATE_MS = 1500;
-/** Shots sounding at once: more are dropped. Four churches that ring are up to fifteen of them. */
+/** Shots sounding at once: more are dropped, but for what leads (balance.ts). Four churches that ring are up to fifteen of them. */
 const MAX_SHOTS = 24;
 /** Whose last answers can still be ended. The ones before those are over, or as good as. */
 const MAX_ANSWERS = 12;
 /** How fast everything else dips under a sound that leads (balance.ts), and comes back, s. */
 const DIP = { down: 0.05, up: 0.4 } as const;
+/** So far ahead that is set, s: well past the next time `setLoops` is called. */
+const DIPS_AHEAD = 0.6;
 /** Seconds after which another take of a loop comes in, over so many: the next car, other drops. */
 const CHANGE_AFTER = [14, 32] as const;
 const CHANGE_EASE = 0.6;
@@ -279,7 +281,8 @@ export class Player {
   /** The ways into those two for all that doesn't lead. */
   private readonly beds: { out: GainNode; air: GainNode };
   private readonly balance = new Balance();
-  private dipped = 1;
+  /** What they dip to, and when: the first is where they are, or were last. */
+  private dips = [{ at: 0, level: 1 }];
   private readonly loops = new Map<
     string,
     Channel & { turn: Turn; drift: number; quietSince: number | null }
@@ -389,7 +392,7 @@ export class Player {
     return source;
   }
 
-  private channel(name: SoundName, { gain, pan, near }: Level, leads = false): Channel {
+  private channel(name: SoundName, { gain, pan, near }: Level, inFull = false): Channel {
     const gainNode = this.context.createGain();
     gainNode.gain.value = gain;
     const panNode = this.context.createStereoPanner();
@@ -397,7 +400,7 @@ export class Player {
     const far = this.context.createBiquadFilter();
     far.type = 'lowpass';
     far.frequency.value = brightness(near);
-    const { out, air } = leads ? { out: this.out, air: this.air } : this.beds;
+    const { out, air } = inFull ? { out: this.out, air: this.air } : this.beds;
     far
       .connect(gainNode)
       .connect(panNode)
@@ -470,14 +473,23 @@ export class Player {
     return (this.echo = into);
   }
 
-  /** Have all else dip under what leads now, or come back after it. */
+  /** Have all else dip under what leads now or soon, on the beat, and come back after it. */
   private dip() {
     const time = this.context.currentTime;
-    const level = this.balance.under(time);
-    if (level === this.dipped) return;
-    const ease = level < this.dipped ? DIP.down : DIP.up;
-    this.dipped = level;
-    for (const { gain } of Object.values(this.beds)) gain.setTargetAtTime(level, time, ease);
+    let { level } = this.dips.filter(({ at }) => at <= time).at(-1) ?? this.dips[0]!;
+    const coming = this.balance.dips(time, time + DIPS_AHEAD);
+    // Nothing leads, or has just now.
+    if (level === 1 && this.dips.length === 1 && coming.every((dip) => dip.level === 1)) return;
+    this.dips = [{ at: time, level }];
+    const gains = [this.beds.out.gain, this.beds.air.gain];
+    for (const gain of gains) gain.cancelScheduledValues(time);
+    for (const dip of coming) {
+      if (dip.level === level) continue;
+      const ease = dip.level < level ? DIP.down : DIP.up;
+      for (const gain of gains) gain.setTargetAtTime(dip.level, dip.at, ease);
+      level = dip.level;
+      this.dips.push(dip);
+    }
   }
 
   /** Bring every loop to its level among the others; the ones left out fade away. */
@@ -499,7 +511,7 @@ export class Player {
       if (!loop) {
         const made = this.bank.get(name, take);
         if (!made || ending) continue;
-        const channel = this.channel(name, { ...level, gain: 0 });
+        const channel = this.channel(name, { ...level, gain: 0 }, HELD.has(name));
         loop = {
           ...channel,
           turn: this.turn(name, take, made, channel.far),
@@ -572,14 +584,14 @@ export class Player {
     const start = (made: Take) => {
       if (ended?.aborted || !this.running || performance.now() - asked > 1000 * delay + LATE_MS)
         return;
-      if (this.shots.size >= MAX_SHOTS) return;
+      const inFull = leads(name, wanted);
+      if (this.shots.size >= MAX_SHOTS && !inFull) return;
       const { echo, ...here } = placed(name, level, this.setting);
       const at = this.context.currentTime + due();
       const lasts = seconds ?? made.buffer.duration / rate;
       const voice = this.balance.admit(name, here.gain, at, lasts, wanted);
       if (!voice) return;
-      const leads = voice.lead !== undefined;
-      const { far, gain, pan: end } = this.channel(name, { ...here, gain: voice.gain }, leads);
+      const { far, gain, pan: end } = this.channel(name, { ...here, gain: voice.gain }, inFull);
       const send = echo > 0 ? this.context.createGain() : undefined;
       if (send) {
         send.gain.value = echo;
@@ -595,7 +607,7 @@ export class Player {
         send?.disconnect();
       };
       source.start(at);
-      if (leads) this.dip();
+      if (inFull) this.dip();
       const cut = (time: number) => {
         gain.gain.setTargetAtTime(0, time, FADE);
         source.stop(time + 8 * FADE);
@@ -603,6 +615,7 @@ export class Player {
       ended?.addEventListener('abort', () => {
         cut(this.context.currentTime);
         voice.to = Math.min(voice.to, this.context.currentTime);
+        if (inFull) this.dip();
         // What comes instead has its place at once.
         this.shots.delete(source);
       });

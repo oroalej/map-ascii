@@ -4,7 +4,7 @@ import { Player } from './player';
 import type { LoopName, SoundName } from './synth';
 import { takesOf } from './takes';
 
-const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
+const param = () => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() });
 const node = (extra: object = {}) => ({
   connect: (to: unknown) => to,
   disconnect: vi.fn(),
@@ -93,7 +93,7 @@ it('leaves out a call that would be lost, but never an answer to a click', async
   expect(sources).toHaveLength(loops + 1);
 });
 
-it('has everything else dip under an answer, and come back', async () => {
+it('has everything else dip under what leads, as it is heard, and come back', () => {
   const gains: ReturnType<typeof param>[] = [];
   const { createGain } = context;
   context.createGain = () => {
@@ -105,15 +105,26 @@ it('has everything else dip under an answer, and come back', async () => {
     // The first is all there is to hear, the next two the ways into it.
     player = new Player(context as unknown as AudioContext);
     const [, ...beds] = gains;
-    const levels = (): unknown[] =>
-      beds.map(({ setTargetAtTime }) => setTargetAtTime.mock.lastCall?.[0] as unknown);
-    player.setLoops(new Map([['crowd', LEVEL]]), 0);
-    expect(levels()).toEqual([undefined, undefined]);
-    await player.answer('greeting', LEVEL);
-    expect(levels()).toEqual([expect.closeTo(0.55), expect.closeTo(0.55)]);
+    const dips = () => beds.map(({ setTargetAtTime }) => setTargetAtTime.mock.calls);
+    const crowd = new Map([['crowd', LEVEL]] as const);
+    player.setLoops(crowd, 0);
+    expect(dips()).toEqual([[], []]);
+    // Right as it is heard, and not when the loops are looked at next.
+    player.play('trainHorn', LEVEL, 0.3);
+    const down = [expect.closeTo(0.55), expect.closeTo(0.3, 1), 0.05];
+    expect(dips()).toEqual([[down], [down]]);
+    context.currentTime = 3;
+    player.setLoops(crowd, 3000);
+    const up = [1, expect.closeTo(3.3, 1), 0.4];
+    expect(dips()).toEqual([
+      [down, up],
+      [down, up],
+    ]);
+    // Once it is over there is nothing left to set.
     context.currentTime = 5;
-    player.setLoops(new Map([['crowd', LEVEL]]), 5000);
-    expect(levels()).toEqual([1, 1]);
+    player.setLoops(crowd, 5000);
+    player.setLoops(crowd, 5250);
+    expect(dips()[0]).toHaveLength(2);
   } finally {
     context.createGain = createGain;
   }

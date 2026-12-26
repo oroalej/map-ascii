@@ -150,9 +150,10 @@ const LEADS: ReadonlyMap<string, number> = new Map<ShotName, number>([
   ['farThunder', 3],
   ['thunderTail', 3],
   ['trainHorn', 3],
-  ['bell', 1.5],
+  // Longer than from one stroke to the next, or everything would heave with them.
+  ['bell', 2.6],
   ['schoolBell', 2],
-  ['burst', 1.2],
+  ['burst', 2.6],
   ['bang', 1.2],
   ['skid', 1.5],
   ['bump', 1.5],
@@ -166,50 +167,62 @@ const LEADS: ReadonlyMap<string, number> = new Map<ShotName, number>([
 ]);
 /** An answer to a click leads as well, for this long. */
 const ANSWER = 2;
+/** Whether a sound is always heard in full, by itself or because the visitor `asked` for it. */
+export const leads = (name: SoundName | Worded, asked = false) => asked || LEADS.has(name);
+/** What is heard for as long as the visitor has a hand in it: in full as well, though it is a loop. */
+export const HELD: ReadonlySet<LoopName> = new Set(['purr']);
 /** How far the others dip under a lead that is this loud, and less under a softer one. */
 const DIP = { by: 0.45, loud: 0.25 } as const;
 
 /**
- * What comes in beats, or from several at once by nature, and is spaced where it is made: the last of
- * its own never takes room from the next. All steps are one kind.
+ * Whoever calls out or complains of their own accord, by chance or all at once: the same sound again
+ * within `AGAIN` s is one of too many, the more there were the softer. Anything else that comes again
+ * is a beat, or is spaced where it is made.
  */
-const SERIES: ReadonlySet<string> = new Set<ShotName | 'step'>([
-  'step',
-  'flasher',
-  'carAlarm',
-  'jeepHorn',
-  'tricycleHorn',
-  'carHorn',
-  'truckBell',
-  'hammering',
-  'reverseBeep',
-  'backBeep',
-  'bounce',
-  'takatak',
-  'wingsSmall',
-  'wingsPigeon',
-  'wingsBroad',
-  'wingsFlock',
-  'flockRush',
-  'paradeStamp',
+const CALLS: ReadonlySet<string> = new Set<ShotName | 'shout'>([
+  'bark',
+  'howl',
+  'meow',
+  'mrr',
+  'moo',
+  'coo',
+  'quack',
+  'chirp',
+  'twitter',
+  'rooster',
+  'gecko',
+  'greeting',
+  'grumble',
+  'laugh',
+  'kids',
+  'cough',
+  'cheer',
+  'squeal',
+  'vendorCall',
+  'shout',
+  'creak',
+  'rattle',
+  'skitter',
   'potBang',
   'torotot',
-  'tarpPull',
-  'snap',
 ]);
+const AGAIN = 4;
+/** All steps are one kind, and all shouts. */
 const kindOf = (name: SoundName | Worded) =>
   name.startsWith('step') ? 'step' : name.startsWith('shout:') ? 'shout' : name;
-/** Any other sound that is heard again within so many s is one of too many, the more the softer. */
-const AGAIN = 4;
 /** With less than this left of it, a sound would only thicken the others: it isn't played at all. */
 const LOST = 0.25;
 
-/** A single sound: from when to when it is heard, s, how loud, and until when it leads, if it does. */
+/**
+ * A single sound: from when to when it is heard, s, how loud, how loud it is by itself, and until when
+ * it leads, if it does.
+ */
 export type Voice = {
   readonly kind: string;
   readonly from: number;
   to: number;
   readonly gain: number;
+  readonly alone: number;
   readonly lead?: number;
 };
 
@@ -222,7 +235,7 @@ export class Balance {
   loops(levels: ReadonlyMap<LoopName, Level>): Map<LoopName, Level> {
     const families = new Map<Family, Bed[]>();
     for (const [name, { gain }] of levels) {
-      if (gain <= 0) continue;
+      if (gain <= 0 || HELD.has(name)) continue;
       const own = families.get(FAMILY[name]);
       if (own) own.push({ loud: gain, covers: 1 });
       else families.set(FAMILY[name], [{ loud: gain, covers: 1 }]);
@@ -242,7 +255,7 @@ export class Balance {
     for (const [name, level] of levels) {
       const family = FAMILY[name];
       let { gain } = level;
-      if (gain > 0) {
+      if (gain > 0 && !HELD.has(name)) {
         if (family !== 'rain') gain *= among({ loud: gain, covers: 1 }, families.get(family)!);
         const { covers } = standing.get(family)!;
         gain *= among(standing.get(family)!, all);
@@ -265,33 +278,46 @@ export class Balance {
     seconds: number,
     asked = false,
   ): Voice | undefined {
+    if (!(gain > 0)) return;
     const kind = kindOf(name);
     const to = from + seconds;
-    const holds = Math.max(LEADS.get(name) ?? 0, asked ? ANSWER : 0);
-    let voice: Voice = { kind, from, to, gain, lead: Math.min(to, from + holds) };
-    if (!holds) {
-      const series = SERIES.has(kind);
+    let voice: Voice;
+    if (leads(name, asked)) {
+      const holds = Math.max(LEADS.get(name) ?? 0, asked ? ANSWER : 0);
+      voice = { kind, from, to, gain, alone: gain, lead: Math.min(to, from + holds) };
+    } else {
       let crowd = crowding(gain, this.beds);
+      /** The loudest of each other kind: a flock that flies up is one sound, however many wings. */
+      const others = new Map<string, number>();
       for (const other of this.voices) {
+        // Ended before it began.
+        if (other.to <= other.from) continue;
         if (other.kind === kind) {
-          if (!series && Math.abs(from - other.from) < AGAIN) crowd++;
+          // One as loud as this counts in full.
+          if (CALLS.has(kind) && Math.abs(from - other.from) < AGAIN)
+            crowd += 2 * before(other.alone, gain);
         } else if (other.from <= from && from < (other.lead ?? other.to))
-          crowd += before(other.gain, gain);
+          others.set(other.kind, Math.max(others.get(other.kind) ?? 0, other.gain));
       }
+      for (const loud of others.values()) crowd += before(loud, gain);
       const share = left(crowd);
       if (share < LOST) return;
-      voice = { kind, from, to, gain: gain * share };
+      voice = { kind, from, to, gain: gain * share, alone: gain };
     }
     this.voices.push(voice);
     return voice;
   }
 
-  /** How loud all that doesn't lead is at `now`, s, 0-1. */
-  under(now: number): number {
+  /** How loud all that doesn't lead is from `now` on, s: at first, and at each change before `until`. */
+  dips(now: number, until: number): { at: number; level: number }[] {
     this.voices = this.voices.filter(({ from, to }) => now < Math.max(to, from + AGAIN));
-    let loud = 0;
-    for (const { from, to, gain, lead = from } of this.voices)
-      if (from <= now && now < Math.min(to, lead)) loud = Math.max(loud, gain);
-    return 1 - DIP.by * clamp(loud / DIP.loud);
+    const led = this.voices.flatMap(({ from, to, gain, lead }) =>
+      lead === undefined ? [] : [{ from, to: Math.min(to, lead), gain }],
+    );
+    const turns = led.flatMap(({ from, to }) => [from, to]).filter((at) => now < at && at < until);
+    return [now, ...turns.sort((a, b) => a - b)].map((at) => {
+      const loud = led.map(({ from, to, gain }) => (from <= at && at < to ? gain : 0));
+      return { at, level: 1 - DIP.by * clamp(Math.max(0, ...loud) / DIP.loud) };
+    });
   }
 }

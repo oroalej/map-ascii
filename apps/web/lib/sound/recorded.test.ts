@@ -26,7 +26,7 @@ vi.mock('./recordings.json', () => ({
   },
 }));
 
-const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
+const param = () => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() });
 const node = (extra: object = {}) => ({
   connect: (to: unknown) => to,
   disconnect: vi.fn(),
