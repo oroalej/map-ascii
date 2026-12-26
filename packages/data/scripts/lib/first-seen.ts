@@ -107,7 +107,7 @@ const thin = <T>(items: readonly T[], most: number) => {
 /**
  * How far one year's picture is shifted, for every building: the shift that puts the most presence
  * inside the footprints of its block. New buildings don't upset it; where nothing stands yet, no
- * shift scores better than another.
+ * shift scores better than another. Where there are none it goes by the nearest block that has some.
  */
 export function measureShifts(
   buildings: readonly BuildingCells[],
@@ -149,7 +149,21 @@ export function measureShifts(
     // Nothing standing anywhere near: leave the picture where it is.
     found.set(block.join(), best > 0 ? shifts[total.indexOf(best)]! : [0, 0]);
   }
-  return ({ cells }) => found.get(blockOf(cells[0]!).join()) ?? [0, 0];
+  return ({ cells }) => {
+    const block = blockOf(cells[0]!);
+    const key = block.join();
+    let shift = found.get(key);
+    if (!shift) {
+      const away = ({ block: [x, y] }: { block: LngLat }) => Math.hypot(x - block[0], y - block[1]);
+      const nearest = blocks.reduce<(typeof blocks)[number] | undefined>(
+        (best, other) => (best && away(best) <= away(other) ? best : other),
+        undefined,
+      );
+      shift = (nearest && found.get(nearest.block.join())) ?? [0, 0];
+      found.set(key, shift);
+    }
+    return shift;
+  };
 }
 
 const average = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / values.length;

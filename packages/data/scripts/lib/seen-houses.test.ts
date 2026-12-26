@@ -112,10 +112,13 @@ describe('seenHouses', () => {
 });
 
 it('sets apart what has no place in the published map file', () => {
-  const feature = (id: string, kind: string) => ({ properties: { id, kind } }) as AtlasFeature;
-  expect(inHousesArchive(feature('seen:0123456789ab', 'building=yes'))).toBe(true);
-  expect(inHousesArchive(feature('open:0123456789ab', 'building=mausoleum'))).toBe(true);
-  expect(inHousesArchive(feature('open:0123456789ab', 'building=yes'))).toBe(false);
+  const feature = (id: string, cls: string, kind: string) =>
+    ({ properties: { id, class: cls, kind } }) as AtlasFeature;
+  const tomb = ['building_part', 'building=mausoleum'] as const;
+  expect(inHousesArchive(feature('seen:0123456789ab', 'building', 'building=yes'))).toBe(true);
+  expect(inHousesArchive(feature('open:0123456789ab', ...tomb))).toBe(true);
+  expect(inHousesArchive(feature('open:0123456789ab', 'building', 'building=yes'))).toBe(false);
+  expect(inHousesArchive(feature('osm:way/5', 'building', 'building=mausoleum'))).toBe(false);
 });
 
 it('lets only what a map has say how far a picture is off', () => {

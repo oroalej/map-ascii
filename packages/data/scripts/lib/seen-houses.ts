@@ -10,7 +10,7 @@ import type { AtlasFeature } from '../03-normalize';
 import { measureShifts, type BuildingCells, type Shift } from './first-seen';
 import { cellAt, type TemporalGrid } from './first-seen-rasters';
 import type { OpenBuilding } from './open-buildings-fetch';
-import { TOMB_KIND } from './open-buildings';
+import { OPEN_ID_PREFIX, TOMB_KIND } from './open-buildings';
 import { fromUtm } from './utm';
 
 /** The data set, as `OpenBuilding.source`. */
@@ -27,8 +27,10 @@ export const onTheMap = (buildings: readonly BuildingCells[]): BuildingCells[] =
  * What `<city>.houses.pmtiles` holds (17-houses.ts) and `<city>.pmtiles` leaves out: the houses seen
  * here, and the tombs, which only a city with `seen_houses` has.
  */
-export const inHousesArchive = ({ properties: { id, kind } }: AtlasFeature): boolean =>
-  id.startsWith(SEEN_ID_PREFIX) || kind === TOMB_KIND;
+export const inHousesArchive = ({ properties: { id, class: cls, kind } }: AtlasFeature): boolean =>
+  id.startsWith(SEEN_ID_PREFIX) ||
+  // OSM has mausoleums too, which stay with the rest of its buildings.
+  (id.startsWith(OPEN_ID_PREFIX) && cls === 'building_part' && kind === TOMB_KIND);
 
 /** Presence from which a cell counts as roof: mapped houses come out at their own size with it. */
 const ROOF = 0.45;

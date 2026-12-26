@@ -1,4 +1,5 @@
 import {
+  isRoofBuilding,
   type EmergencyConfig,
   type EmergencyNetwork,
   type EmergencyPoint,
@@ -304,7 +305,7 @@ export function buildEmergencyGraph(
     if (kind) {
       const target = snap(feature, kind, 120);
       if (target) targets.push(target);
-    } else if (p.class.startsWith('building')) {
+    } else if (isRoofBuilding(p.class)) {
       const at = centroid(feature);
       if (!at) continue;
       const [x, y] = frame.toMeters(at),

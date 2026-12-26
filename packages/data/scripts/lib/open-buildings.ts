@@ -10,7 +10,7 @@ import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import type { Geometry, MultiPolygon, Polygon, Position } from 'geojson';
 import { difference } from 'polyclip-ts';
 import { TILE_ZOOMS, type AtlasFeature, type AtlasProperties } from '../03-normalize';
-import { buildingHeight, kindOf } from './classify';
+import { buildingHeight, isCemetery, kindOf } from './classify';
 import { clearanceWidth, localFrame } from './geo';
 import type { OpenBuilding } from './open-buildings-fetch';
 import { detailSelectionOf } from './site-detail';
@@ -278,7 +278,7 @@ function crossesItself(ring: Ring): boolean {
 function groundKind({ id, class: cls, height, kind }: AtlasProperties): Kind | undefined {
   // A campus or churchyard shares the building class without a height; it isn't a wall.
   if (cls.startsWith('building')) return height ? 'wall' : undefined;
-  if (openGround.has(cls) || kind === 'landuse=cemetery') return 'ground';
+  if (openGround.has(cls) || isCemetery(kind)) return 'ground';
   // Curated lawns were traced around the roofs that stand there. Farmland and OSM's broad
   // meadows weren't, and houses do stand in them.
   if (id.startsWith('cover:') && cls !== 'farmland') return 'ground';
@@ -363,7 +363,7 @@ export function openBuildingFeatures(
           kind,
           rings.map((ring) => ring.map(frame.toMeters)),
           tombs && {
-            ...(properties.kind === 'landuse=cemetery' && { cemetery: properties }),
+            ...(isCemetery(properties.kind) && { cemetery: properties }),
             ...(properties.kind?.startsWith('burial=') && { burial: true }),
           },
         );
