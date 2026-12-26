@@ -76,7 +76,8 @@ export function stageView({
 
 /**
  * Draws a stage into the picks, which are bound: over everything but the trees, and what is in the
- * air over those too. `same`: nothing on it has changed since it was last laid.
+ * air over those too. `same`: nothing on it has changed since it was last laid. `ground`: it is part of
+ * the still map, which has the light and the shadows of clouds put on it afterwards (gatherings/).
  */
 export function layStage(
   gl: GL,
@@ -84,7 +85,7 @@ export function layStage(
   targets: CellTargets,
   frame: DrawingFrame,
   stage: Stage,
-  same = false,
+  { same = false, ground = false }: { same?: boolean; ground?: boolean } = {},
 ): void {
   const info = link(gl, programs);
   if (!info) return;
@@ -130,10 +131,12 @@ export function layStage(
         ...drawingUniforms(targets, frame),
         ...cloudUniforms(frame),
         ...tiltUniforms(targets, frame),
+        ...(ground && { u_cloudDepth: 0 }),
         u_marks: marks,
         u_rules: rules,
         u_hearts: hearts,
         u_crowns: targets.sub.classTex,
+        u_subAttr: (frame.crowned ? targets.sub : targets.subBase).attrTex,
         u_light: light,
         u_pass: pass,
         u_grounds: grounds,
@@ -143,7 +146,7 @@ export function layStage(
     );
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  if (!frame.focused) {
+  if (!frame.focused && !ground) {
     gl.enable(gl.BLEND);
     // The picks' alpha is which character it is, and stays.
     gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE);

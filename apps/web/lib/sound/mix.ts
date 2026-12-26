@@ -11,6 +11,7 @@ import { EVENTS, TURNS, turnAt } from './events';
 import { FIELDS, GREEN, LAWNS, PAVED, ROOFS, SHRUBS, TREES } from './cover';
 import { cloudFalls, rainfall } from './rainfall';
 import { festiveLoops } from './festive';
+import { HUSHED, isHushed } from './festive/gatherings';
 import { FESTIVE_LOOP_GAIN, FESTIVE_SHOT_GAIN } from './festive/tables';
 import { batch, mixes } from './sites';
 import type { Standstill } from './standstill';
@@ -1024,6 +1025,11 @@ export function loopLevels(
     set('flock', swarming(swarm, s.zoom) * fade(close) * turns, from.pan, close);
     if (here && here.gain > (out.get('flock')?.gain ?? 0)) out.set('flock', here);
   }
+  if (isHushed(s.festive))
+    for (const name of ['schoolyard', 'lesson'] as const) {
+      const own = out.get(name);
+      if (own) out.set(name, { ...own, gain: own.gain * HUSHED });
+    }
   for (const [name, { level, pan, near: close, rate }] of festiveLoops(s)) {
     // One hymn at a time, and one drum line: the band waits while the devotees sing, and the
     // nearest school's drummers while all the parade's drums beat.

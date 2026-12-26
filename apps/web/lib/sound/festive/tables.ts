@@ -2,6 +2,7 @@
 import type { FestiveSoundKind, FestiveTapKind } from '@atlas/renderer';
 import { CHRISTMAS_HEARD, CHRISTMAS_LOOPS, CHRISTMAS_SHOTS, CHRISTMAS_TAPS } from './christmas';
 import { FIESTA_HEARD, FIESTA_LOOPS, FIESTA_SHOTS, FIESTA_TAPS } from './fiesta';
+import { GATHERINGS_HEARD, GATHERINGS_TAPS } from './gatherings';
 import { NEW_YEAR_HEARD, NEW_YEAR_LOOPS, NEW_YEAR_SHOTS, NEW_YEAR_TAPS } from './new-year';
 import { PARADE_HEARD, PARADE_LOOPS, PARADE_SHOTS, PARADE_TAPS } from './parade';
 import { RIVER_HEARD, RIVER_LOOPS, RIVER_SHOTS, RIVER_TAPS } from './river';
@@ -36,6 +37,7 @@ export type FestiveShot = keyof typeof FESTIVE_SHOTS;
 export const FESTIVE_HEARD: FestiveVoices<FestiveSoundKind> = {
   ...CHRISTMAS_HEARD,
   ...FIESTA_HEARD,
+  ...GATHERINGS_HEARD,
   ...NEW_YEAR_HEARD,
   ...PARADE_HEARD,
   ...RIVER_HEARD,
@@ -47,6 +49,7 @@ export const FESTIVE_HEARD: FestiveVoices<FestiveSoundKind> = {
 export const FESTIVE_TAPS: FestiveAnswers<FestiveTapKind> = {
   ...CHRISTMAS_TAPS,
   ...FIESTA_TAPS,
+  ...GATHERINGS_TAPS,
   ...NEW_YEAR_TAPS,
   ...PARADE_TAPS,
   ...RIVER_TAPS,
