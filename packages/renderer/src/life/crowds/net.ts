@@ -6,7 +6,7 @@ import type { GroundTerrain } from '../world/shapes';
 import { coversIn, type Cover } from './covers';
 import { goalsIn, Ways, type Goal } from './goals';
 import { crowdGround, type CrowdGround } from './ground';
-import { Plan, Streets, type StreetTile } from './streets';
+import { type Link, Plan, Streets, type StreetTile } from './streets';
 import type { Trail } from './trails';
 
 export type CrowdNet = {
@@ -74,6 +74,16 @@ export class View {
     this.size = { x: b.x - a.x, y: b.y - a.y };
     this.area = this.size.x * this.size.y;
     this.middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
+  /** Whether any of a box may be in view, or no farther than so many m outside. */
+  meets([left, top, right, bottom]: Link['box'], margin = 0): boolean {
+    const { corner, size } = this;
+    return (
+      right > corner.x - margin &&
+      bottom > corner.y - margin &&
+      left < corner.x + size.x + margin &&
+      top < corner.y + size.y + margin
+    );
   }
   /** Whether it is in view, or no farther than so many m outside. */
   near({ x, y }: Point, margin = 0): boolean {

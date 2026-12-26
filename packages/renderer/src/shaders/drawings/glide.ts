@@ -37,13 +37,30 @@ uniform vec2 u_slots;
 uniform vec2 u_canvas;
 uniform vec2 u_box;
 uniform vec2 u_offset;
+uniform highp sampler2D u_movers;
 flat out ivec2 v_place;                // the same in px, from the first of the ground's characters
 flat out ivec4 v_on;                   // where it is on u_movers, and how large
+// How many characters lie blank along the column (0) or the row (1) at this corner: one, its margin,
+// or none. Around somebody small that is most of their quad, and nothing of it is printed.
+float bareAt(ivec2 corner, int axis) {
+  ivec2 cell = corner * (v_on.zw - 1);
+  if (v_on[2 + axis] < 3) return 0.0;
+  for (int i = 0; i < v_on[3 - axis]; i++) {
+    cell[1 - axis] = i;
+    if (int(texelFetch(u_movers, v_on.xy + cell, 0).a * 255.0 + 0.5) > ${DRAWN}) return 0.0;
+  }
+  return 1.0;
+}
 void main() {
   vec2 size = a_stamp.zw * u_box, place = floor(a_place * u_box + 0.5);
   v_place = ivec2(place);
   v_on = ivec4(a_apart.xy, a_stamp.zw);
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  if (!u_clears) {
+    ivec2 at = ivec2(corner);
+    vec2 inset = vec2(bareAt(at, 0), bareAt(at, 1)) * (1.0 - 2.0 * corner);
+    corner += inset / a_stamp.zw;
+  }
   gl_Position = vec4(u_clears
     ? mix(floor(place / u_box), ceil((place + size) / u_box), corner) / u_slots * 2.0 - 1.0
     : ((place + corner * size - u_offset) / u_canvas * 2.0 - 1.0) * vec2(1.0, -1.0), 0.0, 1.0);
