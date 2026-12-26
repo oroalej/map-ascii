@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { type RoofColors, roofNumber } from '@atlas/shared';
+import { packRing, type RoofColors, roofNumber, tileToLngLat, type LngLat } from '@atlas/shared';
 import type { WorkerRequest } from './tiles';
 import type * as PMtilesModule from 'pmtiles';
 import type * as OverlayModule from './raster/overlay';
@@ -463,5 +463,41 @@ it('adds what another archive has, also where the own one has no tile', async ()
     expect(fixtures.geometry).not.toHaveBeenCalled();
     // One that it missed is asked for again.
     expect(scope.postMessage.mock.lastCall![0]).toMatchObject({ partial: added === MISSED });
+  }
+});
+
+it('parts a row of houses today and in the years before the map', async () => {
+  const scope = { postMessage: vi.fn(), onmessage: null as ((event: object) => void) | null };
+  vi.stubGlobal('self', scope);
+  const at = { z: 16, x: 55195, y: 30266 };
+  const corners = [[1000, 1000], [2000, 1000], [2000, 1070], [1000, 1070]].map(([x, y]) => ({ x: x!, y: y! })); // prettier-ignore
+  const layer = (properties: object) => ({
+    extent: 4096,
+    length: 1,
+    feature: () => ({ type: 3, properties, loadGeometry: () => [[...corners, corners[0]!]] }),
+  });
+  const ring = packRing(corners.map((corner): LngLat => tileToLngLat(at, corner)));
+  fixtures.fetch.mockResolvedValue(undefined);
+  fixtures.overlay.mockResolvedValue({
+    buildings: layer({ id: 'osm:way/7', class: 'building', height: 6 }),
+    sites: layer({ id: 'osm:way/7', class: 'row', ring, long: 7 }),
+  });
+  await import('./tiles.worker');
+  const send = (data: object) => scope.onmessage!({ data });
+  send({ type: 'init', url: '/test.pmtiles' });
+  await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalled());
+  send({ type: 'overlay', url: '/test.houses.pmtiles', cover: { z: 0, x: 0, y: 0, rows: ['#'], from: 0 } }); // prettier-ignore
+  const [west, north] = tileToLngLat(at, { x: 0, y: 0 });
+  const [east, south] = tileToLngLat(at, { x: 4096, y: 4096 });
+  const town = { id: 'history/town', name: 'Town', start_year: 1900, end_year: 2016, houses: 'today', ring: [[west, north], [east, north], [east, south], [west, south], [west, north]] }; // prettier-ignore
+  send({ type: 'history', history: { ...HISTORY, settlements: [town] } });
+  for (const era of [undefined, 2000]) {
+    fixtures.geometry.mockClear();
+    send({ type: 'tile', key: 'a', ...at, ...(era && { era }) });
+    await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalled());
+    const layers = fixtures.geometry.mock.lastCall![0] as Record<string, { length: number; feature: (i: number) => { properties: { id: string } } }>; // prettier-ignore
+    const ids = Object.values(layers).flatMap((of) => Array.from({ length: of.length }, (_, i) => of.feature(i).properties.id)); // prettier-ignore
+    expect(ids, `${era}`).toContain('osm:way/7/3');
+    expect(ids, `${era}`).not.toContain('osm:way/7');
   }
 });
