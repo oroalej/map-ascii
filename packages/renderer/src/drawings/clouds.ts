@@ -17,7 +17,7 @@ import { cloudFragment } from '../shaders/drawings/clouds';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, Marked, type DrawingFrame } from './frame';
 import { swingUniforms } from '../touch/swing';
-import { castShade, SHADE, sunShade, throughFog } from './shade';
+import { castShade, SHADE, sunshine, sunShade, throughFog } from './shade';
 import { tiltUniforms } from './tilt';
 import { shadowFall } from '../sunlight';
 
@@ -128,6 +128,7 @@ export function shadeGround(
       u_long: long,
       u_moonDark: moon,
       u_gray: gray,
+      u_sunny: sunshine(frame),
       u_ground: ground,
       u_shake: shake,
       u_grows: grows,

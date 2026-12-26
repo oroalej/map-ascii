@@ -84,7 +84,7 @@ float lowAt(vec2 at) {
 }
 // Whether what is drawn here is a line to go by: a kerb, rails, or whatever is painted on a street.
 bool lined(int glyph, vec3 ink, bool street) {
-  if (glyph == ' ' || glyph == '.' || glyph == ':' || glyph == ',' || glyph == ''' || glyph == ';' || glyph == '~') return false;
+  if (glyph == ' ' || glyph == '.' || glyph == ':' || glyph == ',' || glyph == ''' || glyph == ';' || glyph == '~' || (!street && glyph == '+')) return false;
   float most = max(ink.r, max(ink.g, ink.b));
   return street || (most > 0.3 && min(ink.r, min(ink.g, ink.b)) > 0.7 * most);
 }
@@ -155,7 +155,7 @@ void main() {
     // Black is the room between two bars, which a crossing has to keep.
     if (street && under == ' ' && was.rgb == vec3(0.0)) discard;
     // A street of a single band keeps every other row of it, or it would be lost.
-    if (lined(under, was.rgb, street) || (street && under == ':' && (here.y & 1) == 0 && u_box.x > ${float(BAND)} * u_perMeter)) {
+    if (lined(under, was.rgb, street) || (street && (under == ':' || under == '.') && (here.y & 1) == 0 && u_box.x > ${float(BAND)} * u_perMeter)) {
       put(under, mix(was.rgb, ink, ${float(TINTED)} * thick), seen);
       return;
     }
