@@ -57,6 +57,7 @@ export default async function CityPage({ params }: Props) {
           cityLife: city.life ? runtimeCityLife(city.life) : undefined,
           dialogue: runtimeDialogueCatalog(pack.dialogue),
           dishes: content.dishes,
+          names: city.names,
           facades: city.facades && runtimeFacades(city.facades),
           screens: city.screens && runtimeScreens(city.screens),
           billboards: city.billboards && runtimeBillboards(city.billboards),

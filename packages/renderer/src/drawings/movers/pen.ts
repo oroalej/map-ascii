@@ -84,8 +84,9 @@ export class Pen {
   anchor: [number, number, number, number] | undefined = undefined;
   /** How it was drawn last, if it is a vehicle. */
   course: Course | undefined = undefined;
-  /** What it is known by, or -1. */
+  /** What it is known by, or -1; and that of anybody (known.ts `idOf`). */
   owner = -1;
+  who: number | undefined = undefined;
   /** Whether it is the lamps of the parked one just laid out, which shine right where that is. */
   alarmed = false;
   /** The one the visitor carries, while they are laid out. */

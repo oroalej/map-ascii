@@ -240,6 +240,9 @@ City {                           // cities/<slug>/city.json
   open_buildings?: { min_confidence: number; offsets_m?: Record<string, [number, number]>; credit: string; source: string };
   building_heights?: { year: number; mistyped?: string[]; misread?: string[]; credit: string; source: string }; // 2016–2023
   canopy?: { min_height_m: number; credit: string; source: string }; // 2–20 m
+  // The landmarks named in the first view (the others wait for z18) and the plazas and rotondas that names keep off
+  // (SPEC.md §4 "Labels"). `area` is [west, south, east, north] around the outline OpenStreetMap maps; `landmark` is whose ground it is.
+  names?: { first: string[]; clear?: { landmark?: string; area: [number, number, number, number] }[] };
   // The Sentinel-2 L2A pictures (6–24 of one square of its grid, north of the equator) that woods, grass and fields are told from
   greens?: { scenes: string[]; credit: string; source: string };
   // What some buildings' walls look like on the tilted map (SPEC.md §3 "Tilt"), at most 32. Colors are #rrggbb;

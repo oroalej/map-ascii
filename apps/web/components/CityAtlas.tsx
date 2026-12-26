@@ -141,6 +141,7 @@ export function CityAtlas({
     cityLife,
     dialogue,
     dishes = [],
+    names,
     facades,
     screens,
     billboards,
@@ -225,6 +226,7 @@ export function CityAtlas({
         subdivisionLabel={subdivisionLabel}
         traffic={traffic}
         climate={climate}
+        names={names}
         facades={facades}
         screens={screens}
         billboards={billboards}

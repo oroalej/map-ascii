@@ -785,6 +785,8 @@ const FINE_CORNERS = [
 ] as const;
 /** Static windows extend this share of the view beyond each edge, so pans only rebase. */
 const WINDOW_MARGIN = 0.25;
+/** By how much, m, a crowd that goes along with an event does so at once. */
+const HEAD_M = 0.25;
 
 /**
  * Project the prepared field onto absolute cells of one zoom: positions, ground classes,
@@ -1135,7 +1137,8 @@ export function throng(
   // The Mass crowd has gathered when the Mass starts; it only leaves at the end.
   const massRamp =
     event.kind === 'mass' ? Math.min(1, (1 - progress) / (1 - PROCESSION.mass.disperseStart)) : 1;
-  const head = layout?.head(progress) ?? 0;
+  // Whoever walks along goes on evenly; the crowd round them is worked out only so often for it.
+  const head = Math.round((layout?.head(progress) ?? 0) / HEAD_M) * HEAD_M;
   const progressKey = event.kind === 'mass' ? massRamp : event.kind === 'fluvial' ? 0 : head;
   const at = [originCol, originRow, left, top, right, bottom];
   const held = view.dynamic;
