@@ -144,8 +144,8 @@ let whose = new Int32Array(0),
   front = new Int32Array(0);
 /** Birds, and whatever else is up in the air, are over all who stand. */
 const ALOFT = 1 << 9;
-/** Of somebody of whom less than this share is to be seen, nothing is. */
-const SCRAPS = 0.35;
+/** Of somebody of whom less than this share is to be seen, nothing is, as in a crowd on a flat map. */
+const SCRAPS = 0.5;
 
 /**
  * Which characters are behind another mover's, as glide.ts `hide` finds it for a map that is seen from
