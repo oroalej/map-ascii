@@ -186,6 +186,7 @@ const SOLIDS: Partial<Record<FigureName, (setting: Setting) => Solid>> = {
   motorcycle: cycle,
   bicycle: cycle,
   tricycle,
+  pedicab: tricycle,
   'hand-tractor': box,
   'box-cart': box,
   'fry-cart': box,

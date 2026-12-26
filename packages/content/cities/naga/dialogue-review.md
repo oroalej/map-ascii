@@ -686,6 +686,14 @@ Two original one-speaker calls with five other wordings, for the trucks at the l
 - `Atras`, `hop` and `biyahe` are loans that drivers use all over the country.
 - To ask a Naga speaker: whether people say `hinay-hinay` or `luway-luway` to a driver.
 
+## At the hot springs (2026-12-26)
+
+Moods `soaking` and `icy` in `mood-words.json`, for whoever bathes at the hot springs in Panicuason: eleven short lines, for warm water and for cold. **No native speaker has checked them.**
+
+- Bikol's own words: imbong and maimbong (warmth, warm; not init), lipot (lamig), hawak (katawan), pagal (pagod), nguna (muna), takig (nginig), hawas (ahon), alagad (pero), marhay and karahay (mabuti, sarap).
+- Least certain: `aso kan tubig` for steam (`aso` is smoke), `mahawas` for getting out of a pool, and "karahay sa hawak".
+- To ask a Naga speaker: whether hot spring water is `maimbong` or `mainit`.
+
 ## Where somebody builds (2026-12-26)
 
 Two original one-speaker calls with four other wordings, for the dump trucks on the ground by Almeda Highway. They are cheers with `conditions.works`. The trucks there also use `works-backing-up` and `works-loaded`. **No native speaker has checked them.**
@@ -728,6 +736,27 @@ Two moods are new, each with one set of four short words (8 lines): `unopened` f
 - New to the pack is `ugong` (hum, drone), the same word as in Tagalog.
 - To ask a Naga speaker: whether `ugong` is what they would say, and `mabukasan` for a road that opens.
 
+## The maze and the young forest (2026-12-26)
+
+Three moods are new, each with one set of four short words (12 lines): `lost` and `found` for visitors of the maze in the Ecology Park, and `sapling` for whoever waters the trees on the old Balatas dump. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | Bikol | English |
+| --- | --- | --- |
+| lost | Sain an agihan? | Which way now? |
+| lost | Sarado man digdi! | It's closed here too! |
+| lost | Nawawara na kita! | We're lost! |
+| lost | Balik kita, sala ini! | Let's go back, this is wrong! |
+| found | Uya na! Nakaabot na kita! | Here it is! We made it! |
+| found | Nanggana kita! | We won! |
+| found | Pano kita makakaluwas? | How do we get out? |
+| found | Masiram palan digdi! | It's nice here! |
+| sapling | Tubig para saindo, mga kahoy! | Water for you, trees! |
+| sapling | Dakula na an mga kahoy! | The trees are big now! |
+| sapling | Dati ining basurahan! | This used to be a dump! |
+| sapling | Magdakula kamo tulos! | Grow up quickly! |
+
+- To ask a Naga speaker: whether `nawawara` is what they would say of people who have lost their way, and `nanggana` for having won.
+
 ## Flag ceremonies and sports meets (2026-12-26)
 
 Seven one-speaker cheers with their other wordings, for the topics of `festive/assembly.ts` and `festive/meet.ts`. **No native speaker has checked them.** With these the catalog has 785 of 800 entries. The anthem (Lupang Hinirang, 1938) and the pledge (Panatang Makabayan) are in Filipino, as they are said, and only their first words are given.
@@ -756,6 +785,38 @@ Four more one-speaker cheers, for the topics of `festive/practice.ts`: people wh
 - "Lap", "goal", "pasa" and "bola" are loans, as in the lines about golf and races.
 - Least certain: "Dalagan na, sarong lap sana!" for "run now, just one lap".
 
+## Climbers on Mount Isarog (2026-12-26)
+
+Five more one-speaker cheers, for the topics of `festive/climb.ts`: at the camp, woken in a tent, on the trail in the dark and by day, and at the top. **No native speaker has checked them.**
+
+| ID | Said |
+| --- | --- |
+| cheer-climb-camp | Malipot digdi sa itaas! / Kape nguna bago magturog. / Hilinga an mga bitoon! / Amay pa kita mabuhat. |
+| cheer-climb-asleep | Hmm? Banggi pa… / Magturog ka na… / An ilaw mo, tabi! |
+| cheer-climb-dark | Luway-luway sana, madiklom. / Sunod sana sa guide. / An ilaw mo sa dalan! / Pahingalo nguna! |
+| cheer-climb-trail | Harayo pa? / Dikit na sana! / Pahingalo nguna! / Kagayon kan kadlagan! |
+| cheer-climb-top | Yaon na kita sa itaas! / Hilinga an saldang! / Dai nasayang an pagal! / Abot-hiling an Naga! |
+
+- "Guide" is a loan, as hikers say it.
+- Least certain: "bitoon" for star, "Amay pa kita mabuhat." for "we get up early", and "Abot-hiling an Naga!" for "one can see Naga from here".
+
 ## Fewer entries, the same lines (2026-12-26)
 
 The catalog was nearly full, so 69 one-line entries became 23, with every wording kept: 23 for someone who is clicked are now `noticed-1` to `noticed-5`, and the 46 of six kinds of character are three each (`chat-joker-1` to `-3`, and so on for `shy`, `grumbler`, `chatty`, `sleepyhead` and `singer`). The entries of a group had the same conditions, and the app goes through all wordings before it says one again, so nothing is said more often than before. 57 of 800 entries are free. More can be joined the same way: one-line entries with the same `profile` and `conditions`, up to seven wordings in one.
+
+## The new road at Pacol and M.T. Villanueva Avenue (2026-12-26)
+
+Two moods are new, each with one set of four short words (8 lines): `pouring` for the crew that lays concrete on the new road between Pacol and Cararayan, and `rebuilding` for neighbors who watch the works on M.T. Villanueva Avenue. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | Bikol | English |
+| --- | --- | --- |
+| pouring | Dahan-dahan sa pagbubo! | Easy with the pouring! |
+| pouring | Dumog pa an semento! | The cement is still wet! |
+| pouring | Dai kamo maglakaw digdi! | Don't walk here! |
+| pouring | Pantayon ta ini! | Let's make this level! |
+| rebuilding | Nuarin daw ini matatapos? | When will this be finished? |
+| rebuilding | Kadakul na kable! | So many cables! |
+| rebuilding | Hararom an kinutkot ninda! | They dug it deep! |
+| rebuilding | Magayon na an lakawan! | The sidewalk is pretty now! |
+
+- To ask a Naga speaker: whether `pagbubo` is said of concrete, and `kinutkot` of a trench that a machine digs.

@@ -15,9 +15,11 @@ const INK = { silo: 0xc6d0d8, pipe: 0xa9b1c2, fan: 0xe9eff4, heap: 0xa3a8ae, bin
 /** How high a fan stands on its roof, m, and how long one crate is. */
 const FAN = 0.5;
 const CRATE = 1.2;
-/** A heap has so many sides; how dark the one away from the sun is and how light the one toward it; and what lies on them, by the way they run down: west and east, and on round by south. */
-const SLOPES = 16;
-const SIDES = [0.42, 1.2] as const;
+/** How high the roof of a silo is for each m across. */
+const EAVES = 0.25;
+/** A heap has so many sides, and a silo's roof; how dark the one away from the sun is and how light the one toward it; and what lies on them, by the way they run down: west and east, and on round by south. */
+const SLOPES = { heap: 16, roof: 8 } as const;
+const SIDES = [0.5, 1.5] as const;
 const RUNS = ['level', 'falls', 'steep', 'climbs'] as const satisfies readonly WorksPicture[];
 /** What lies on a belt is so far apart, m, and that repeats after so many. */
 const LUMPS = { apart: 0.9, looks: 3 } as const;
@@ -31,39 +33,36 @@ export function placesOf({ at: [lng, lat], to, many = 1 }: WorksThing, ground: G
   });
 }
 
-/** From afar there is only what is large, and from close by a silo has a rim and a hatch. */
-export type Detail = 'far' | 'plain' | 'close';
-/** `runs`: somebody works there, so that its belts do. */
+/** `afar`: only what is large. `runs`: somebody works there, so that its belts do. */
 export function raiseWorks(
   list: List,
   { id, things }: Works,
   ground: Ground,
-  detail: Detail,
-  runs: boolean,
+  { afar, runs }: { afar: boolean; runs: boolean },
 ) {
   const put = putter(list, ground),
     seed = hashString(id) >>> 0;
   for (const [n, thing] of things.entries())
     if (thing.kind === 'belt') {
-      if (detail !== 'far') carry(list, put, thing, ground, runs);
+      if (!afar) carry(list, put, thing, ground, runs);
     } else
       for (const [i, at] of placesOf(thing, ground).entries())
-        raiseOne(list, put, thing, at, detail, sample(seed, n, i));
+        raiseOne(list, put, thing, at, afar, sample(seed, n, i));
 }
 
-function raiseOne(list: List, put: Put, thing: WorksThing, at: Spot, detail: Detail, dice: number) {
+function raiseOne(list: List, put: Put, thing: WorksThing, at: Spot, afar: boolean, dice: number) {
   const { kind, long, wide, high, on, paint } = thing,
     way: Spot = [Math.cos(thing.at[2]), Math.sin(thing.at[2])];
   if (kind === 'silo') {
-    const ink = paint ?? INK.silo,
-      close = detail === 'close';
-    drum(list, put, { at, long, high, on, ink, side: 'steel', ...(!close && { lid: 'cone' }) });
-    if (close) list.stamp(put(at, on + high + 0.1), 'hatch', { ink, on: -1 });
+    const ink = paint ?? INK.silo;
+    drum(list, put, { at, long, high, on, ink, side: 'steel' });
+    // Its roof is a low cone.
+    pile(list, put, { ...thing, wide: long, on: on + high, high: long * EAVES, paint: ink }, at, way, SLOPES.roof); // prettier-ignore
   } else if (kind === 'crates') {
     const ink = paint ?? INK.crates[Math.floor(dice * INK.crates.length)]!;
     box(list, put, { at, way, long, wide, high, on, ink, side: 'slats', lid: 'crates', every: CRATE }); // prettier-ignore
-  } else if (kind === 'heap') pile(list, put, thing, at, way);
-  else if (detail === 'far') return;
+  } else if (kind === 'heap') pile(list, put, thing, at, way, SLOPES.heap);
+  else if (afar) return;
   else if (kind === 'bin')
     box(list, put, { at, way, long, wide, high, on, ink: paint ?? INK.bin, side: 'casing', lid: 'grid', every: 2 }); // prettier-ignore
   else if (kind === 'fan')
@@ -74,9 +73,10 @@ function raiseOne(list: List, put: Put, thing: WorksThing, at: Spot, detail: Det
   }
 }
 
+/** White is one less than all it may be: a color is a single number on its way to the shader, and that is rounded up. */
 const shade = (ink: number, by: number) =>
   [16, 8, 0].reduce(
-    (all, at) => all | (Math.min(255, Math.round(((ink >> at) & 255) * by)) << at),
+    (all, at) => all | (Math.min(254, Math.round(((ink >> at) & 255) * by)) << at),
     0,
   );
 
@@ -87,18 +87,19 @@ function pile(
   { long, wide, high, on, paint = INK.heap }: WorksThing,
   at: Spot,
   way: Spot,
+  slopes: number,
 ) {
   const [r, half] = [wide / 2, Math.max(0, long - wide) / 2],
     across: Spot = [-way[1], way[0]],
     place = (u: number, v: number): Spot => plus(plus(at, way, u), across, v);
   // Round its foot, each with the end of the ridge that it lies below.
-  const foot = Array.from({ length: SLOPES }, (_, i) => {
-    const turn = (2 * Math.PI * (i + 0.5)) / SLOPES,
+  const foot = Array.from({ length: slopes }, (_, i) => {
+    const turn = (2 * Math.PI * (i + 0.5)) / slopes,
       end = Math.cos(turn) < 0 ? -half : half;
     return { end, at: place(end + r * Math.cos(turn), r * Math.sin(turn)) };
   });
   for (const [i, from] of foot.entries()) {
-    const to = foot[(i + 1) % SLOPES]!;
+    const to = foot[(i + 1) % slopes]!;
     const down = unit(less(plus(from.at, to.at), plus(place(from.end, 0), place(to.end, 0))));
     const sun = (1 - (down[0] + down[1]) / Math.SQRT2) / 2;
     const ink = shade(paint, lerp(SIDES[0], SIDES[1], sun));

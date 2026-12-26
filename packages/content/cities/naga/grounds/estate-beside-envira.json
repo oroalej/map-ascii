@@ -1,0 +1,221 @@
+{
+  "id": "grounds/estate-beside-envira",
+  "title": "The estate southeast of Deca Homes Envira",
+  "estate": {
+    "from": 2026,
+    "sites": [
+      [
+        [123.252679, 13.648853],
+        [123.252827, 13.649341],
+        [123.253863, 13.649539],
+        [123.255306, 13.649818],
+        [123.255417, 13.649755],
+        [123.255526, 13.647811],
+        [123.254046, 13.647676],
+        [123.254064, 13.647224],
+        [123.252603, 13.647153],
+        [123.252586, 13.647913],
+        [123.252679, 13.648853]
+      ]
+    ],
+    "streets": [
+      {
+        "line": [
+          [123.252937, 13.647949],
+          [123.252641, 13.647868],
+          [123.252659, 13.647605],
+          [123.252677, 13.647208]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.252659, 13.647615],
+          [123.254, 13.647731]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.252677, 13.647343],
+          [123.254018, 13.64745]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.254, 13.647731],
+          [123.255442, 13.647874],
+          [123.255461, 13.648217]
+        ],
+        "width_m": 5,
+        "made": "concrete"
+      }
+    ],
+    "rows": [
+      {
+        "line": [
+          [123.252976, 13.649228],
+          [123.253066, 13.648003]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "blue"
+      },
+      {
+        "line": [
+          [123.253221, 13.649291],
+          [123.25332, 13.647998]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "gray"
+      },
+      {
+        "line": [
+          [123.253461, 13.649341],
+          [123.253551, 13.648029]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "gray"
+      },
+      {
+        "line": [
+          [123.25372, 13.649399],
+          [123.253806, 13.648065]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "blue"
+      },
+      {
+        "line": [
+          [123.253993, 13.649458],
+          [123.254097, 13.648097]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "gray"
+      },
+      {
+        "line": [
+          [123.254257, 13.649512],
+          [123.25436, 13.648128]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "gray"
+      },
+      {
+        "line": [
+          [123.254498, 13.649561],
+          [123.254609, 13.648164]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "blue"
+      },
+      {
+        "line": [
+          [123.25473, 13.649611],
+          [123.254854, 13.648195]
+        ],
+        "deep_m": 13,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "gray"
+      },
+      {
+        "line": [
+          [123.254974, 13.64966],
+          [123.255086, 13.648222]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "gray"
+      },
+      {
+        "line": [
+          [123.255241, 13.649669],
+          [123.255332, 13.648263]
+        ],
+        "deep_m": 15,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "blue"
+      },
+      {
+        "line": [
+          [123.252762, 13.648808],
+          [123.252826, 13.648021]
+        ],
+        "deep_m": 8,
+        "backs": 1,
+        "house_m": 9,
+        "roof": "gray"
+      },
+      {
+        "line": [
+          [123.252752, 13.647759],
+          [123.253898, 13.647857]
+        ],
+        "deep_m": 13,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "gray"
+      },
+      {
+        "line": [
+          [123.252761, 13.647479],
+          [123.253917, 13.647586]
+        ],
+        "deep_m": 16,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "gray"
+      },
+      {
+        "line": [
+          [123.25277, 13.647235],
+          [123.253639, 13.647315]
+        ],
+        "deep_m": 9,
+        "backs": 1,
+        "house_m": 9,
+        "roof": "gray"
+      },
+      {
+        "line": [
+          [123.254139, 13.647893],
+          [123.255378, 13.648028]
+        ],
+        "deep_m": 9,
+        "backs": 1,
+        "house_m": 9,
+        "roof": "rust",
+        "share": 0.7
+      }
+    ]
+  },
+  "status": "draft",
+  "credit": "Newest neighborhoods: traced on Copernicus Sentinel-2 pictures of 2024 to 2026 (contains modified Copernicus Sentinel data 2026).",
+  "sources": [
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Pictures of 2024-03-09, 2026-04-18, 2026-08-03 and seven dates from October to December 2026. The pictures have 10 m to a pixel, so a row of houses is one strip in them: where the rows, the lanes and the colors are comes from the pictures, and how the rows are parted into houses and how tall these are is made up. Its name is not known here."
+    }
+  ]
+}

@@ -26,6 +26,7 @@ import { finalizeDetailSelections, mergeSiteDetails } from './lib/site-detail';
 import { mergeLifeSites } from './lib/life-sites';
 import { openBuildingFeatures } from './lib/open-buildings';
 import { mergeTracedRoofs } from './lib/traced-roofs';
+import { laidFeatures } from './lib/laid-estates';
 import { splitHouses } from './lib/beyond';
 import { SEEN_ID_PREFIX, seenHouses } from './lib/seen-houses';
 import type { OpenBuildings } from './lib/open-buildings-fetch';
@@ -392,6 +393,12 @@ export const step: Step = {
       console.log(`  building heights: ${JSON.stringify(applied.stats)}`);
     }
     for (const { properties } of cemeteries.features) delete properties.height_mapped;
+    // What is newer than that picture, or it would be measured there as empty ground.
+    if (city.seen_houses) {
+      const laid = laidFeatures(cemeteries.features, content.grounds, territory, subdivisions, seasonal); // prettier-ignore
+      for (const feature of laid.features) cemeteries.features.push(feature);
+      console.log(`  newer estates: ${JSON.stringify(laid.stats)}`);
+    }
     // Last, so that no trunk stands in a building or on anything mapped.
     if (city.canopy) {
       const canopy = canopyFeatures(

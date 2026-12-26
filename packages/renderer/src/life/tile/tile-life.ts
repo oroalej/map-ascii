@@ -98,6 +98,7 @@ import { type CursorGust, gustStrength, metricGust } from '../pointer';
 import { POKED } from '../pokes';
 import type { HoleLanes } from '../pothole-lanes';
 import type { RailCrossings } from '../rail-crossings';
+import { Pedicabs, type Rides } from '../rides';
 import { hashString, random } from '../random';
 import { edgeShift } from '../river-level';
 import { type SeasonAnchor, seasonMarkets, seasonProximity } from '../seasonal';
@@ -815,8 +816,10 @@ export class TileLife {
   toMain?: Map<number, number>;
   /** Where it draws nobody, as they stand there already (`packedStreets`). */
   packed?: ReadonlySet<number> | undefined;
-  /** Turns that lead to a short line of tricycles, and how strongly it calls (crowds/stands.ts). */
-  called?: Map<number, number> | undefined;
+  /** Turns that lead to a short line of tricycles or pedicabs, and how strongly it calls (crowds/stands.ts). */
+  called?: Partial<Record<CraftType, Map<number, number>>> | undefined;
+  /** The pedicabs of its side streets, where the pack has any. */
+  readonly pedicabs?: Pedicabs;
   /** Streets that some vehicles don't get out of (dead-ends.ts). */
   readonly deadEnds = new DeadEnds(this);
   /** Who has given up on a street that stays full (second-thoughts.ts). */
@@ -894,6 +897,8 @@ export class TileLife {
     emojiOptions?: TileEmojiOptions,
     /** Streets that are lined with stalls (the pack's `life.stalls`). */
     readonly stallRows: readonly StallRow[] = [],
+    /** The colors of tricycles, and pedicabs, by area. */
+    rides?: Rides,
   ) {
     this.perMeter = 1 / metersPerUnit(tile);
     this.rng = random(seed);
@@ -923,6 +928,7 @@ export class TileLife {
     this.curvable = new Uint8Array(lines);
     this.momentHost = new MomentHost(this, seed, momentOptions);
     this.overtaking = new Overtaking(this.perMeter);
+    if (rides?.config.pedicabs) this.pedicabs = new Pedicabs(this, rides.config.pedicabs);
     if (geo.humps?.length) this.humps = new Humps(this);
     this.emoji = new EmojiObserver(seed, this.perMeter, {
       ...emojiOptions,

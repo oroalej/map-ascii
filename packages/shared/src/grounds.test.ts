@@ -3,9 +3,12 @@ import {
   groundsFrom,
   isGrounds,
   type ClosedRoad,
+  type RebuiltStreet,
+  type Garden,
   type Grounds,
   type PowerLine,
   type PowerStation,
+  type YoungForest,
 } from './grounds';
 import { cropDay } from './climate';
 import { pack } from './packed';
@@ -46,6 +49,31 @@ it('takes only grounds that are whole', () => {
     expect(isGrounds(wrong)).toBe(false);
 });
 
+it('takes only hot springs that are whole', () => {
+  const springs = {
+    ...{ id: 'warm', lawn: ring, decks: [ring], bridges: [[place, place]], hours: [7, 22] },
+    pools: [{ ring, heat: 39, deep: 1.5, steps: place }],
+    ...{ paths: [[place, place]], lamps: [place], trees: [[...place, 9, 6]] },
+  };
+  const taken = (more: object = {}) =>
+    isGrounds({ courses: [], ponds: [], springs: [{ ...springs, ...more }] });
+  expect(taken()).toBe(true);
+  expect(taken({ from: 1990, lamps: [] })).toBe(true);
+  for (const wrong of [
+    { id: undefined },
+    { lawn: ring.slice(1) },
+    { pools: [{ ring, heat: 39, deep: 1.5 }] },
+    { pools: undefined },
+    { pools: [] },
+    { paths: [] },
+    { paths: [[place]] },
+    { trees: [place] },
+    { hours: [7] },
+    { from: 'long ago' },
+  ])
+    expect(taken(wrong)).toBe(false);
+});
+
 it('takes only a yard of road machines that is whole', () => {
   const facing = [...place, 0];
   const yard = {
@@ -84,16 +112,46 @@ it('takes only roads, stations and power lines that are whole', () => {
     ...{ id: 'yard', name: 'Yard', yard: ring, gravel: [ring], gates: [place], frames: [line] },
     ...{ buses: [line], banks: [ring], units: [[...place, 1]], high: 15 },
   };
-  const whole = { courses: [], ponds: [], roads: [road], stations: [station], lines: [power] };
+  const street: RebuiltStreet = { id: 'osm:way/1', name: 'Avenue', line, wide: 12, days: [100, 200], mouths: [[40, -1, 3]], every: 24, room: [[1], [2]] }; // prettier-ignore
+  const paved: ClosedRoad = { ...road, instead: ['osm:way/2'], paving: { since: 100, pace: 3 } };
+  const whole = { courses: [], ponds: [], roads: [road, paved], stations: [station], lines: [power], streets: [street] }; // prettier-ignore
   expect(isGrounds(whole)).toBe(true);
   for (const wrong of [
     { ...whole, roads: [{ ...road, line: [place] }] },
     { ...whole, roads: [{ ...road, made: 'gold' }] },
     { ...whole, roads: [{ ...road, shut: ['middle'] }] },
+    { ...whole, roads: [{ ...paved, paving: { since: 100, pace: 0 } }] },
+    { ...whole, roads: [{ ...paved, instead: [2] }] },
+    { ...whole, streets: [{ ...street, days: [200, 100] }] },
+    { ...whole, streets: [{ ...street, mouths: [[40, 0, 3]] }] },
+    { ...whole, streets: [{ ...street, room: [[1]] }] },
     { ...whole, stations: [{ ...station, yard: line }] },
     { ...whole, stations: [{ ...station, units: [place] }] },
     { ...whole, lines: [{ ...power, towers: [place] }] },
     { ...whole, lines: [{ ...power, high: undefined }] },
+  ])
+    expect(isGrounds(wrong)).toBe(false);
+});
+
+it('takes only gardens and young forests that are whole', () => {
+  const garden: Garden = {
+    ...{ id: 'park', maze: { at: place, way: 0, cells: [9, 7], pitch: 3 } },
+    ...{ paths: [[place, [123.21, 13.6]]], wide: 2, beds: [[...place, 3, 2, 0]], hours: [8, 17] },
+  };
+  const forest: YoungForest = {
+    ...{ id: 'wood', name: 'Wood', of: 'osm:way/1', ring, way: 1, apart: [5, 4] },
+    ...{ dump: 2019, planted: [[2020, 1]], seen: 2026, gate: place },
+  };
+  const whole = { courses: [], ponds: [], gardens: [garden], forests: [forest] };
+  expect(isGrounds(whole)).toBe(true);
+  expect(isGrounds({ ...whole, gardens: [{ ...garden, play: [...place, 0] }] })).toBe(true);
+  for (const wrong of [
+    { ...whole, gardens: [{ ...garden, paths: [] }] },
+    { ...whole, gardens: [{ ...garden, maze: { ...garden.maze, cells: [9, 6.5] } }] },
+    { ...whole, gardens: [{ ...garden, play: place }] },
+    { ...whole, forests: [{ ...forest, apart: [5, 0] }] },
+    { ...whole, forests: [{ ...forest, seen: undefined }] },
+    { ...whole, forests: [{ ...forest, planted: [2020] }] },
   ])
     expect(isGrounds(wrong)).toBe(false);
 });
@@ -180,6 +238,8 @@ it('takes only works whose things are whole', () => {
     { bare: ring, round: ring },
     { things: [{ ...fan, to: place, many: 4 }] },
     { parked: [{ craft: 'truck', at, paint: 'red' }] },
+    { gravel: true, things: [{ ...fan, kind: 'belt', to: place }] },
+    { haul: { digger: at, heap: place, there: ring, home: ring } },
   ])
     expect(takes(right), JSON.stringify(right)).toBe(true);
   for (const wrong of [
@@ -187,6 +247,9 @@ it('takes only works whose things are whole', () => {
     { things: [{ ...fan, many: 4 }] },
     { things: [{ ...fan, to: place }] },
     { things: [{ ...fan, on: undefined }] },
+    { things: [{ ...fan, kind: 'belt' }] },
+    { things: [{ ...fan, kind: 'belt', to: place, many: 3 }] },
+    { haul: { digger: at, heap: place, there: ring } },
     { things: undefined },
     { round: [place] },
     { parked: [{ craft: 'bus', at }] },

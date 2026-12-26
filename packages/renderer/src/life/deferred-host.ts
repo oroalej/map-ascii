@@ -23,14 +23,18 @@ export function deferredHost(
   let live: Parameters<LifeHost['setLive']> = [undefined];
   let toPlay: Parameters<LifeHost['play']> | undefined;
   let farmland: Parameters<LifeHost['setFarmland']>[0];
+  let areas: Parameters<LifeHost['setAreas']>[0] | undefined;
   let grounds: Parameters<LifeHost['setGrounds']>[0] | undefined;
+  let streets: Parameters<LifeHost['setStreets']> | undefined;
   const start = () => {
     if (disposed || !active() || waits()) return undefined;
     if (!host) {
       host = create(routes);
       if (emergency !== initial.emergency) host.setEmergency(emergency);
       if (farmland) host.setFarmland(farmland);
+      if (areas) host.setAreas(areas);
       if (grounds) host.setGrounds(grounds);
+      if (streets) host.setStreets(...streets);
       if (tiles) host.sync(...tiles);
       host.setLive(...live);
       if (toPlay) host.play(...toPlay);
@@ -70,10 +74,20 @@ export function deferredHost(
       farmland = next;
       host?.setFarmland(next);
     },
+    setAreas: (next: NonNullable<typeof areas>) => {
+      if (disposed) return;
+      areas = next;
+      host?.setAreas(next);
+    },
     setGrounds: (next: NonNullable<typeof grounds>) => {
       if (disposed) return;
       grounds = next;
       host?.setGrounds(next);
+    },
+    setStreets: (...next: NonNullable<typeof streets>) => {
+      if (disposed) return;
+      streets = next;
+      host?.setStreets(...next);
     },
     setProcessions: (next: readonly ProcessionRoute[]) => {
       if (disposed) return;

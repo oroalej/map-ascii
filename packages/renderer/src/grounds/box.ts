@@ -46,11 +46,11 @@ export function box<Name extends string>(
 
 /** How many flat walls a drum is of. */
 const STAVES = 8;
-/** A round one, which `long` is all the way across: a silo or a tank. From so close by that its rim is a ring of its own it has no lid. */
+/** The wall of a round one, which `long` is all the way across: a silo or a tank. What lies on it closes it. */
 export function drum<Name extends string>(
   list: Uprights<Name>,
   put: Put,
-  { at, long, high, on = 0, ink, side, lid }: Omit<Block<Name>, 'way' | 'wide' | 'every' | 'lid'> & { lid?: Name }, // prettier-ignore
+  { at, long, high, on = 0, ink, side }: Omit<Block<Name>, 'way' | 'wide' | 'every' | 'lid'>,
 ) {
   const rim = Array.from({ length: STAVES }, (_, i): Spot => {
     const turn = (2 * Math.PI * i) / STAVES;
@@ -60,10 +60,4 @@ export function drum<Name extends string>(
     (from, i) =>
     list.sheet(put(from, on), put(rim[(i + 1) % STAVES]!, on), put(from, on + high), { front: side, ink }), // prettier-ignore
   );
-  if (!lid) {
-    rim.forEach((from, i) => list.line(put(from, on + high), put(rim[(i + 1) % STAVES]!, on + high), { ink })); // prettier-ignore
-    return;
-  }
-  const corner = (x: number, y: number) => put(plus(at, [x, y], long / 2), on + high);
-  list.sheet(corner(-1, -1), corner(1, -1), corner(-1, 1), { front: lid, ink });
 }

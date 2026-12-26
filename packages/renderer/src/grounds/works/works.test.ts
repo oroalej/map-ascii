@@ -8,7 +8,7 @@ import { Paint } from '../../life/vehicles';
 import { GROUND } from '../testing';
 import { AtWorks } from '.';
 import { WORKS_PICTURES, type WorksPicture } from './pictures';
-import { placesOf, raiseWorks, type Detail } from './raise';
+import { placesOf, raiseWorks } from './raise';
 import { Hauler } from './haul';
 import { Steam, STEAM } from './steam';
 
@@ -37,10 +37,10 @@ const scene = (over: Partial<WildScene> = {}) =>
     wind: { strength: 0.5, dir: [1, 0] },
     ...over,
   }) as unknown as WildScene;
-const raised = (works: Works, detail: Detail, runs = true) => {
+const raised = (works: Works, detail: 'far' | 'near', runs = true) => {
   const list = new Uprights<WorksPicture>(WORKS_PICTURES);
   list.begin(tileAround({ lng: HERE[0], lat: HERE[1] }));
-  raiseWorks(list, works, GROUND, detail, runs);
+  raiseWorks(list, works, GROUND, { afar: detail === 'far', runs });
   return list.length;
 };
 
@@ -54,10 +54,9 @@ it('has a row of so many from end to end', () => {
 it('draws fans and vents only from close by, and no lamp, which the tiles have', () => {
   for (const one of [BARN, FACTORY]) {
     expect(raised(one, 'far')).toBeGreaterThan(0);
-    expect(raised(one, 'plain')).toBeGreaterThan(raised(one, 'far'));
-    expect(raised(one, 'close')).toBeGreaterThanOrEqual(raised(one, 'plain'));
+    expect(raised(one, 'near')).toBeGreaterThan(raised(one, 'far'));
   }
-  expect(raised({ ...BARN, things: [thing('lamp', 0, 0)] }, 'close')).toBe(0);
+  expect(raised({ ...BARN, things: [thing('lamp', 0, 0)] }, 'near')).toBe(0);
 });
 
 const YARD: Works = {
@@ -81,7 +80,7 @@ it('has a heap that is there from afar, and belts only from close by, which stan
   expect(raised(heap, 'far') - raised({ ...YARD, things: [{ ...YARD.things[0]!, long: 14 }] }, 'far')).toBe(2 * UPRIGHT_STRIDE); // prettier-ignore
   const belt = { ...YARD, things: [YARD.things[1]!] };
   expect(raised(belt, 'far')).toBe(0);
-  expect(raised(belt, 'plain', false)).toBe(raised(belt, 'plain', true));
+  expect(raised(belt, 'near', false)).toBe(raised(belt, 'near', true));
   const all = new AtWorks([YARD], GROUND);
   all.update(scene());
   expect(all.places).toHaveLength(1);

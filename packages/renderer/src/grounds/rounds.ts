@@ -1,79 +1,101 @@
-/** Somebody who works on a ground and goes round it by day, stops, writes down how it looks there, and waves back to the visitor. */
-import type { EmojiMood } from '@atlas/shared';
-import type { Ground, Spot } from '../fields/land';
+/**
+ * People who come to a ground, go round it with stops on the way, and leave again: visitors of a maze
+ * (garden/), and whoever waters young trees (forest/). Where each is comes from the time alone; only
+ * whether they set out is kept (setting-off.ts).
+ */
 import { less, plus, unit, type Way } from '../fields/way';
-import { walkFlap } from '../life/people';
-import type { VisibleAgent } from '../life/simulate';
-import { apart, mod } from '../math';
-import type { WildScene } from '../wildlife/scene';
+import type { Spot } from '../fields/land';
+import { drawSeedOf, sample } from '../life/random';
+import { SettingOff } from './setting-off';
 
-export const ROUND = {
-  /** From how much ground a character covers on nobody is seen, m. */
-  far: 3,
-  /** How fast they go, m/s, and a step, m; so long they walk, and so long they stand and write, s. */
-  pace: 0.95,
-  stride: 0.7,
-  walks: 16,
-  reads: 7,
-  /** Every so many s they show how it goes, for so long. */
-  shows: { every: 28, lasts: 2.8 },
-  waves: 2.8,
-  /** So near to them a click has to be, m, or so many characters. */
-  near: [1.4, 2.5],
-} as const;
-
-export type Rounder = {
+/** So far along their way they stay for so many s, for something. */
+export type Stop<Does extends string = string> = { along: number; lasts: number; does: Does };
+export type Round<Does extends string = string> = { way: Way; stops: readonly Stop<Does>[] };
+export type Out<Does extends string = string> = {
+  slot: number;
   id: number;
-  /** Closed: its last place is its first. */
-  round: Way;
-  label: string;
-  paint: number;
-  /** What they show, one after the other. */
-  moods: readonly EmojiMood[];
+  /** Which of their rounds it is, and what it is. */
+  trip: number;
+  round: Round<Does>;
+  /** How far along it they are, m; and at which stop, for how long, s, if they are at one. */
+  along: number;
+  stop: number;
+  since: number;
 };
+type Plan<Does extends string> = {
+  tag: number;
+  /** How many may be out at a time, and one round takes no longer than so, s. */
+  many: number;
+  every: number;
+  pace: readonly [least: number, most: number];
+  /** Those who follow somebody are so far behind at most, m: they too have to get to the end. */
+  behind?: number;
+  /** The round that one of them goes: the same for the same dice. */
+  round: (slot: number, id: number, trip: number) => Round<Does>;
+  /** Whether they set out at such a minute of the day. */
+  sets: (began: number, id: number, trip: number) => boolean;
+};
+const Dice = { starts: 11, pace: 12 } as const;
 
-export class Rounds {
-  private waved: { id: number; since: number } | undefined;
-  constructor(private readonly ground: Ground) {}
-
-  /** Where they are after so many s of work, and what they do there. */
-  at({ id, round, label, paint, moods }: Rounder, worked: number, time: number): VisibleAgent {
-    const { pace, stride, walks, reads, shows } = ROUND;
-    const each = walks + reads;
-    const turn = Math.floor(worked / each), into = worked - turn * each; // prettier-ignore
-    const walked = (turn * walks + Math.min(into, walks)) * pace;
-    const along = mod(walked, round.length);
-    const at = round.spot(along);
-    const way = unit(less(round.spot(Math.min(round.length, along + 0.5)), round.spot(Math.max(0, along - 0.5)))); // prettier-ignore
-    const still = into >= walks;
-    const flap = still ? 0 : walkFlap(walked, stride);
-    // They look at what is inside the ring, whichever way round it runs.
-    const faces = still ? unit(less(round.spot(mod(along + round.length / 2, round.length)), at)) : way; // prettier-ignore
-    const { ground, waved } = this;
-    const [lng, lat] = ground.lngLat(at);
-    const one: VisibleAgent = {
-      ...{ kind: 'person', lng, lat, flap, ahead: ground.lngLat(plus(at, faces)), drawSeed: id, stays: true }, // prettier-ignore
-      fieldLabel: `${label} (simulated)`,
-      people: [{ figure: 'adult', kind: 'crew', paint, lateral: 0, back: 0, flap }],
-      ...(still ? { work: 'note', worked: worked / 3 } : { carries: 'note' }),
-    };
-    if (waved?.id === id && time >= waved.since && time - waved.since < ROUND.waves)
-      one.emoji = { id: `round/${id}/${waved.since}`, subject: 'person', mood: 'wave', poke: true };
-    else {
-      const show = Math.floor(time / shows.every);
-      if (time - show * shows.every < shows.lasts)
-        one.emoji = { id: `round/${id}/${show}`, subject: 'person', mood: moods[show % moods.length]! }; // prettier-ignore
-    }
-    return one;
+/** Where somebody is on a round, so many s after they set out; undefined once they have left. */
+export function onRound({ way, stops }: Round, pace: number, gone: number, behind = 0) {
+  let left = gone;
+  let from = 0;
+  for (const [i, { along, lasts }] of stops.entries()) {
+    const walks = (along - from) / pace;
+    if (left < walks) return { along: from + left * pace, stop: -1, since: 0 };
+    left -= walks;
+    if (left < lasts) return { along, stop: i, since: left };
+    left -= lasts;
+    from = along;
   }
+  const along = from + left * pace;
+  return along <= way.length + behind ? { along, stop: -1, since: 0 } : undefined;
+}
+/** How long a round takes, s. */
+export const takes = ({ way, stops }: Round, pace: number, behind = 0) =>
+  (way.length + behind) / pace + stops.reduce((sum, { lasts }) => sum + lasts, 0);
 
-  /** The visitor touched a place: whether it was them, who wave then. */
-  wave(one: VisibleAgent, at: Spot, { wide, time }: Pick<WildScene, 'wide' | 'time'>): boolean {
-    if (apart(this.ground.meters([one.lng, one.lat]), at) >= Math.max(ROUND.near[0], ROUND.near[1] * wide)) return false; // prettier-ignore
-    this.waved = { id: one.drawSeed!, since: time };
-    return true;
+export class Rounds<Does extends string = string> {
+  private readonly held = new Map<number, { trip: number; round: Round<Does> }>();
+  private readonly off = new SettingOff();
+  constructor(private readonly plan: Plan<Does>) {}
+
+  /** Those out at a shared second; an hour that was `picked` stands still while they walk. */
+  on(time: number, minutes: number, picked: boolean): Out<Does>[] {
+    const { tag, many, every, pace, behind, round, sets } = this.plan;
+    const found: Out<Does>[] = [];
+    for (let slot = 0; slot < many; slot++) {
+      const id = drawSeedOf(tag, slot);
+      const trips = time / every + 1000 * sample(id, 0, Dice.starts);
+      const trip = Math.floor(trips);
+      const gone = (trips - trip) * every;
+      if (!this.off.isOut(id, trip, minutes, picked ? 0 : gone / 60, (began) => sets(began, id, trip))) continue; // prettier-ignore
+      let held = this.held.get(slot);
+      if (held?.trip !== trip) this.held.set(slot, (held = { trip, round: round(slot, id, trip) }));
+      const fast = pace[0] + (pace[1] - pace[0]) * sample(id, trip, Dice.pace);
+      const at = onRound(held.round, fast, gone, behind);
+      if (at) found.push({ slot, id, trip, round: held.round, ...at });
+    }
+    return found;
   }
   clear() {
-    this.waved = undefined;
+    this.off.clear();
+    this.held.clear();
   }
+}
+
+/** Somebody sees a turn coming from so far, m. */
+const TURNS = 1;
+/**
+ * Where somebody is on a way, a little to its right, and which way they go there. Where it turns back
+ * they get to its middle first, so nobody changes sides at once.
+ */
+export function poseAlong(way: Way, along: number, aside = 0): { at: Spot; way: Spot } {
+  const here = way.spot(along);
+  const behind = less(here, way.spot(along - TURNS));
+  const sum = plus(less(way.spot(along + TURNS), here), behind, 1);
+  const off = aside / (2 * TURNS);
+  const on = unit(Math.hypot(...sum) > 0.05 ? sum : behind);
+  return { at: [here[0] - sum[1] * off, here[1] + sum[0] * off], way: on };
 }

@@ -21,15 +21,15 @@ import type { LiveTouch } from '../../touch/touches';
 import { inside } from '../../wildlife/plane';
 import type { LngLat, Troop, Wild, WildScene } from '../../wildlife/scene';
 import { viewOf } from '../drawing';
-import { ROUND, Rounds } from '../rounds';
+import { KEEPER, Keepers } from '../keepers';
 import { around } from '../sheet';
 import { Hauler } from './haul';
 import { WORKS_PICTURES, type WorksPicture } from './pictures';
-import { placesOf, raiseWorks, type Detail } from './raise';
+import { placesOf, raiseWorks } from './raise';
 import { Steam } from './steam';
 
-/** Up to how much ground a character covers, m, a silo has a rim; a fan is there; a silo; and steam. */
-export const WORKS = { close: 1.05, plain: 2.6, far: 4, steam: 3.2 } as const;
+/** Up to how much ground a character covers, m, a fan is there; a silo; and steam. */
+export const WORKS = { near: 2.6, far: 4, steam: 3.2 } as const;
 /** How far out of its place what stands there may be seen where the map leans, m, and how far its steam reaches. */
 const LEANS = 15;
 const DRIFTS = 40;
@@ -62,7 +62,7 @@ export class AtWorks implements Troop {
   private readonly lists = new Map<string, Uprights<WorksPicture>>();
   /** One digit for each site that has belts: whether they run. */
   private running = '';
-  private readonly rounds: Rounds;
+  private readonly rounds: Keepers;
   private poked: LngLat | undefined;
   private last: number | undefined;
 
@@ -70,7 +70,7 @@ export class AtWorks implements Troop {
     works: readonly Works[],
     private readonly ground: Ground,
   ) {
-    this.rounds = new Rounds(ground);
+    this.rounds = new Keepers(ground);
     this.sites = works.map((one) => this.siteOf(one));
   }
 
@@ -121,18 +121,18 @@ export class AtWorks implements Troop {
     if (wide > WORKS.far || !this.sites.length) return;
     const there = viewOf(this.ground, frame);
     if (!this.sites.some(({ box }) => meet(box, there))) return;
-    const detail = wide > WORKS.plain ? 'far' : wide > WORKS.close ? 'plain' : 'close';
-    const key = `${detail}/${this.running}`;
+    const afar = wide > WORKS.near,
+      key = `${afar}/${this.running}`;
     let list = this.lists.get(key);
-    if (!list) this.lists.set(key, (list = this.raise(detail)));
+    if (!list) this.lists.set(key, (list = this.raise(afar)));
     drawUprights(list, !!frame.shown, gl, programs, targets, frame);
   };
-  private raise(detail: Detail) {
+  private raise(afar: boolean) {
     const list = new Uprights<WorksPicture>(WORKS_PICTURES),
       [lng, lat] = this.sites[0]!.works.things[0]!.at;
     list.begin(tileAround({ lng, lat }));
     for (const [i, { works }] of this.sites.entries())
-      raiseWorks(list, works, this.ground, detail, this.running[i] === '1');
+      raiseWorks(list, works, this.ground, { afar, runs: this.running[i] === '1' });
     list.sort();
     return list;
   }
@@ -171,7 +171,7 @@ export class AtWorks implements Troop {
         if (touch) touches.push(touch);
       }
       if (haul && since) for (let left = since; left > 1e-6; left -= STRIDE) haul.step(Math.min(left, STRIDE), busy); // prettier-ignore
-      if (wide > ROUND.far) continue;
+      if (wide > KEEPER.far) continue;
       if (haul) {
         if (poked) haul.wave(ground.meters(poked), time);
         added.push(...haul.agents(time).filter(({ lng, lat }) => inside(bounds, [lng, lat], 12)));

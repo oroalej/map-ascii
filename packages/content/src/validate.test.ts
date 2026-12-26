@@ -123,6 +123,28 @@ describe('loadCityPacks', () => {
       vi.mocked(fs.readFile).mockImplementation(original);
     }
   });
+  it('reports estates newer than any map in a city that has no archive for them', async () => {
+    const original = (await vi.importActual<typeof fs>('node:fs/promises')).readFile;
+    vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {
+      const text = await original(...args);
+      if (
+        typeof args[0] !== 'string' ||
+        !args[0].replaceAll('\\', '/').endsWith('/cities/naga/city.json')
+      )
+        return text;
+      return JSON.stringify({ ...JSON.parse(String(text)), seen_houses: undefined });
+    });
+    try {
+      const { errors } = await loadCityPacks(contentRoot, { only: 'naga' });
+      expect(errors).toContainEqual({
+        file: 'cities/naga/grounds/san-felipe-hall.json',
+        message: 'estate and overgrown ground need seen_houses: they ship with those houses',
+      });
+    } finally {
+      vi.mocked(fs.readFile).mockImplementation(original);
+    }
+  });
+
   it('takes no line about the clouds, or about rain up there, in a city without a mountain', async () => {
     const original = (await vi.importActual<typeof fs>('node:fs/promises')).readFile;
     vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {
@@ -518,7 +540,7 @@ describe('what the people of Naga say', async () => {
     for (const ride of VEHICLE_TYPES)
       for (const mood of ['honk', 'impatient', 'angry', 'furious'] as const)
         expect(wordsFor(mood, 'driver', { ride }), `${ride} ${mood}`).not.toEqual([]);
-    for (const ride of ['jeepney', 'tricycle', 'bus'] as const)
+    for (const ride of ['jeepney', 'tricycle', 'pedicab', 'bus'] as const)
       expect(wordsFor('calling', 'driver', { ride }), ride).not.toEqual([]);
     // Fog, headlights and the streetlights at dusk show these over whoever is there.
     for (const figure of ['adult', 'child'] as const)

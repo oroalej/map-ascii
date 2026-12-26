@@ -11,6 +11,8 @@ import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
 import type { Programs } from '../gpu-context';
 import type { ProgramInfo } from '../program-info';
+import { RIBBON } from '../shaders/grounds/ribbon';
+import type { Ribbon } from './ribbon';
 import type { Sheet } from './sheet';
 
 export type Laid = {
@@ -19,6 +21,8 @@ export type Laid = {
   fragment: string;
   /** Up to how much ground a character covers, m, there is any of it. */
   far: number;
+  /** It is only there where streets are lines (`isFar`), and not nearer. */
+  distant?: true;
   /** Also from where a house or a street is a character (`isFar`): there is nothing in it but the ground. */
   afar?: true;
   uniforms?: Parameters<typeof setChangedUniforms>[1];
@@ -64,22 +68,31 @@ export function viewOf(
 }
 
 /** Those that are in view. */
-export function sheetsIn<One extends Painted>(sheets: readonly One[], ground: Ground, frame: Parameters<Drawing>[3]): One[] {
+export function seenOf<One extends { box: Box }>(all: readonly One[], ground: Ground, frame: Parameters<Drawing>[3]): One[] {
   const there = viewOf(ground, frame);
-  return sheets.filter(({ box }) => meet(box, there));
+  return all.filter(({ box }) => meet(box, there));
 } // prettier-ignore
 
-/** Draws those of the sheets that are in view, and says whether there were any and it could. */
-export function drawSheets(
+/**
+ * Draws those of them that are in view, with all that their shaders ask for, and says whether there were
+ * any and it could: `one` draws a single one, once its own uniforms are set.
+ */
+function drawSeen<One extends { box: Box; uniforms?: Laid['uniforms'] }>(
   laid: Laid,
   ground: Ground,
-  sheets: readonly Painted[],
+  all: readonly One[],
+  one: (info: ProgramInfo, one: One) => { uniforms?: Laid['uniforms']; draw: () => void },
   ...[gl, programs, targets, frame]: Parameters<Drawing>
 ): boolean {
   const { view, grid, slots, box, metersPerPx, weather, lighting } = frame;
-  if (!programs.roads || (!laid.afar && isFar(view.camera)) || metersPerPx * box[0] > laid.far)
+  const far = isFar(view.camera);
+  if (
+    !programs.roads ||
+    (laid.distant ? !far : far && !laid.afar) ||
+    metersPerPx * box[0] > laid.far
+  )
     return false;
-  const seen = sheetsIn(sheets, ground, frame);
+  const seen = seenOf(all, ground, frame);
   if (!seen.length) return false;
   const info = optionalProgram(gl, programs, laid.name, laid.vertex, laid.fragment);
   if (!info) return false;
@@ -102,19 +115,81 @@ export function drawSheets(
     },
     programs.fullUniforms,
   );
-  gl.bindVertexArray(programs.emptyVao);
   // The crops of a farm next to it, a hedge or a hut may stand over its edge by then.
   grounded(gl, frame, () => {
-    for (const one of seen) {
-      const { uniforms } = one;
-      const sheet = (one.sheet ??= one.paint());
-      setChangedUniforms(
-        info,
-        { ...uniforms, u_sheet: textureOf(gl, programs, sheet), u_sheetBox: [...sheet.box] },
-        programs.fullUniforms,
-      );
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    for (const each of seen) {
+      const { uniforms, draw } = one(info, each);
+      setChangedUniforms(info, { ...each.uniforms, ...uniforms }, programs.fullUniforms);
+      draw();
     }
   });
   return true;
+}
+
+/** Draws those of the sheets that are in view, and says whether there were any and it could. */
+export function drawSheets(
+  laid: Laid,
+  ground: Ground,
+  sheets: readonly Painted[],
+  ...given: Parameters<Drawing>
+): boolean {
+  const [gl, programs] = given;
+  return drawSeen(
+    laid,
+    ground,
+    sheets,
+    (info, one) => {
+      const sheet = (one.sheet ??= one.paint());
+      return {
+        uniforms: { u_sheet: textureOf(gl, programs, sheet), u_sheetBox: [...sheet.box] },
+        draw: () => {
+          gl.bindVertexArray(programs.emptyVao);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        },
+      };
+    },
+    ...given,
+  );
+}
+
+/** Goes with the program, as the sheets' textures do. */
+const strips = new WeakMap<ProgramInfo, WeakMap<Ribbon, WebGLVertexArrayObject>>();
+function stripOf(gl: GL, info: ProgramInfo, ribbon: Ribbon): WebGLVertexArrayObject {
+  let all = strips.get(info);
+  if (!all) strips.set(info, (all = new WeakMap()));
+  let strip = all.get(ribbon);
+  if (!strip) {
+    strip = gl.createVertexArray();
+    gl.bindVertexArray(strip);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, ribbon.corners, gl.STATIC_DRAW);
+    for (const [i, at] of [RIBBON.at, RIBBON.way, RIBBON.room].entries()) {
+      gl.enableVertexAttribArray(at);
+      gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 24, 8 * i);
+    }
+    all.set(ribbon, strip);
+  }
+  return strip;
+}
+
+/** The same for what is laid along roads. */
+export function drawRibbons(
+  laid: Laid,
+  ground: Ground,
+  ribbons: readonly { box: Box; ribbon: Ribbon; uniforms: Laid['uniforms'] }[],
+  ...given: Parameters<Drawing>
+): void {
+  const [gl] = given;
+  drawSeen(
+    laid,
+    ground,
+    ribbons,
+    (info, { ribbon }) => ({
+      draw: () => {
+        gl.bindVertexArray(stripOf(gl, info, ribbon));
+        gl.drawArrays(gl.TRIANGLES, 0, ribbon.corners.length / 6);
+      },
+    }),
+    ...given,
+  );
 }

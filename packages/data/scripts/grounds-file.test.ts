@@ -17,13 +17,33 @@ const [city] = Object.values(packs) as Pack[];
 it('ships the nine holes of the golf course and the ponds, in a small file', () => {
   const grounds = groundsFrom(file);
   if (!grounds) throw new Error('not grounds');
-  expect(gzipSync(JSON.stringify(file)).length).toBeLessThan(8 * 1024);
+  expect(gzipSync(JSON.stringify(file)).length).toBeLessThan(16 * 1024);
   const [course] = grounds.courses;
   // What its owner says of it (packages/content/cities/naga/grounds).
   expect(course!.holes.map(({ par }) => par)).toEqual([4, 3, 4, 5, 4, 3, 5, 4, 4]);
   expect(course!.trees.length).toBeGreaterThan(50);
   expect(course!.bunkers.length).toBeGreaterThan(9);
   expect(grounds.ponds.length).toBeGreaterThan(5);
+});
+
+it('ships the street that is rebuilt with what comes in from the sides and its room', () => {
+  const grounds = groundsFrom(file)!;
+  const [street] = grounds.streets!;
+  expect(street!.wide).toBe(12);
+  expect(street!.mouths.length).toBeGreaterThan(8);
+  const many = Math.ceil(807 / street!.every);
+  expect(street!.room.map((side) => side.length)).toEqual([many, many]);
+  const paved = grounds.roads!.filter(({ paving }) => paving);
+  expect(paved).toHaveLength(1);
+  expect(paved[0]!.instead).toHaveLength(1);
+});
+
+it('ships the hot springs: hot pools and a cold one', () => {
+  const [springs] = groundsFrom(file)!.springs!;
+  const heats = springs!.pools.map(({ heat }) => heat);
+  // Four warm ones of 25 to 39 °C and the cold water across the stream (the pack's sources).
+  expect(heats.filter((heat) => heat > 26)).toHaveLength(4);
+  expect([Math.min(...heats), Math.max(...heats)]).toEqual([25, 39]);
 });
 
 it('has the ground where somebody builds, and says when each building was begun', () => {
@@ -69,20 +89,37 @@ it('ships the loading yards, each with its row of bays right by its gate', () =>
   }
 });
 
-it('ships what stands at the factory and along the long roofs, none of it far from the rest', () => {
+it('ships what stands at the factory, the long roofs and the pale yard, none of it far from the rest', () => {
   const { works = [] } = groundsFrom(file)!;
-  expect(works).toHaveLength(3);
-  for (const { things, round, bare = [], parked } of works) {
+  expect(works).toHaveLength(4);
+  for (const { things, round, bare = [], parked, haul } of works) {
     const [lng, lat] = things[0]!.at;
-    for (const [x, y] of [
-      ...things.flatMap(({ at, to }) => [at, ...(to ? [to] : [])]),
-      ...round!,
-      ...bare,
-      ...parked.map(({ at }) => at),
-    ])
-      // prettier-ignore
+    const all = [...things.flatMap(({ at, to }) => [at, ...(to ? [to] : [])]), ...round!, ...bare, ...parked.map(({ at }) => at), ...(haul?.there ?? []), ...(haul?.home ?? [])]; // prettier-ignore
+    for (const [x, y] of all)
       expect(Math.hypot((x - lng) * 108_000, (y - lat) * 111_000)).toBeLessThan(260);
-    expect(things.some(({ kind, on }) => kind === 'fan' && on > 4)).toBe(true);
     expect(things.some(({ kind }) => kind === 'lamp')).toBe(true);
   }
+  // Where the dump truck drives there is gravel, and no heap or silo in its way.
+  const { bare, things, haul } = works.find((one) => one.haul)!;
+  const meters = ([lng, lat]: readonly number[]): [number, number] => [lng! * 108_000, lat! * 111_000]; // prettier-ignore
+  for (const line of [haul!.there, haul!.home])
+    for (let i = 1; i < line.length; i++)
+      for (const t of [0, 0.5]) {
+        const [a, b] = [meters(line[i - 1]!), meters(line[i]!)],
+          [x, y] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        expect(inRing([x / 108_000, y / 111_000], bare!)).toBe(true);
+        for (const { kind, at, long } of things)
+          if (kind === 'heap' || kind === 'silo' || kind === 'bin') {
+            const [u, v] = meters(at);
+            expect(Math.hypot(x - u, y - v)).toBeGreaterThan(long / 2 + 1.2);
+          }
+      }
 });
+function inRing([x, y]: readonly [number, number], ring: readonly (readonly number[])[]) {
+  let inside = false;
+  for (const [i, [a, b]] of ring.entries()) {
+    const [c, d] = ring.at(i - 1)!;
+    if (b! > y !== d! > y && x < a! + ((y - b!) / (d! - b!)) * (c! - a!)) inside = !inside;
+  }
+  return inside;
+}

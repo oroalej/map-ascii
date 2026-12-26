@@ -15,9 +15,7 @@ const THINGS = {
   // From above, the blades of a fan in their ring, and the open mouth of a stack.
   fan: FAN[0],
   mouth: ['s', '', '(O)', '(O)', '(O)'],
-  // A silo's lid, the hatch on that, and its sheets from the side.
-  cone: ['p', '', " .-. \n( o )\n '-' ", 'O', 'O'],
-  hatch: ['p', '', '(o)', 'o', 'o'],
+  // A silo's sheets from the side.
   steel: ['p', '', '||||\n||||', '||', '|'],
   // Crates in stacks: from above their bottles, from the side their slats.
   crates: ['p', '', '[##]\n[##]', '[#]', '#'],

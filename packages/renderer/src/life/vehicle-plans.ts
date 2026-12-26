@@ -106,6 +106,15 @@ export const FINE_PLANS = {
   truck: TRUCK_BEDS.map((bed) =>
     both('IIWWWWIIIIIIIIIIIIIIIIBWWWBmBBBB', `${bed}sBRRRRRVVVB`, `${bed}sBRRRRRVVVB`),
   ),
+  pedicab: [
+    // The bicycle on the left with its rider; the striped roof of the sidecar on the right.
+    [
+      'W.WBDRRBWH',
+      '....D.D...',
+      'RRAARRAARG',
+      'RRAARRAARG',
+    ],
+  ],
   bicycle: [
     // Two thin wheels, the rider's shoulders and head, handlebars.
     [
@@ -291,6 +300,12 @@ export const FINE_PLANS = {
       'nEEEErEEEEErEEEEErNNsLLRVVBB',
     ),
   ],
+  // The stripes wind round its drum: each plan is a third of a turn on (drawings/movers/vehicles.ts).
+  mixertruck: [
+    ['WWWWAAARRRAAARRRB.BWWWBmBB', 'BNNNRAAARRRAAARRRsBRRRVVBB', 'NNNNRRAAARRRAAARRsBRRRVVPB'],
+    ['WWWWRAAARRRAAARRB.BWWWBmBB', 'BNNNRRAAARRRAAARRsBRRRVVBB', 'NNNNRRRAAARRRAAARsBRRRVVPB'],
+    ['WWWWRRAAARRRAAARB.BWWWBmBB', 'BNNNRRRAAARRRAAARsBRRRVVBB', 'NNNNARRRAAARRRAAAsBRRRVVPB'],
+  ].map((half) => both(...half)),
   golfcart: [
     // Two bags stand up behind a flat roof on four posts; a windshield, and a hood that slopes down.
     both('DWsRRRRRRVBWB', 'XXsRRRRRRVBBB'),
@@ -320,6 +335,20 @@ export const FINE_PLANS = {
         `${tool}IIBRRRRRBPBrBBBH`,
       ),
     ),
+  ],
+  harvester: [
+    // Tracks on both sides, the engine behind the tank of grain, the driver to the right of what the
+    // stalks go up through, and the reel, whose bars turn over the whole width of what it cuts.
+    [
+      'DrDrDrDrDrDrDr..FNFN',
+      'BBBBBBBBBBBBBB..NFNF',
+      'NNsKKKKKKBBBBBIIFNFN',
+      'NNsKKKKKKBBBBBIINFNF',
+      'FFsKKKKKKBBBBBIIFNFN',
+      'FFsKKKKKKBRRRRV.NFNF',
+      'BBBBBBBBBBRRRRV.FNFN',
+      'DrDrDrDrDrDrDr..NFNF',
+    ],
   ],
   bulldozer: [
     both(

@@ -23,19 +23,19 @@ export const tracedColor = (value: unknown): RoofColor | undefined =>
 
 /** What is known of the colors round a roof. */
 export type RoofPlace = {
+  /** Those measured: always there but for a roof whose color is `told`. */
   colors?: RoofColors | undefined;
-  /** Its color, where the map itself says it. */
-  color?: RoofColor | undefined;
   /** What it is known by (`roofNumber`). */
   id: number;
   /** Where it stands, unless its tile can't tell: then it goes by the whole city. */
   at?: readonly [number, number] | undefined;
+  /** The color that the city's pack has for it, which comes first. */
+  told?: RoofColor | undefined;
 };
 
-/** Its own color where that was measured, and else one that is usual on its block, by two dice from 0 to 1. */
+/** Its own color where that is known, and else one that is usual on its block, by two dice from 0 to 1. */
 export const roofPaint = (
-  { colors, color, id, at }: RoofPlace,
+  { colors, id, at, told }: RoofPlace,
   dice: number,
   other: number,
-): number =>
-  PAINTS[color ?? colors?.own(id) ?? colors?.among(dice, at) ?? 'gray'][other < 0.5 ? 0 : 1];
+): number => PAINTS[told ?? colors!.own(id) ?? colors!.among(dice, at)][other < 0.5 ? 0 : 1];

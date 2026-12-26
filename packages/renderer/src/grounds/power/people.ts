@@ -15,7 +15,7 @@ import type { LiveTouch } from '../../touch/touches';
 import { Onlookers } from '../../wildlife/onlookers';
 import { inside } from '../../wildlife/plane';
 import type { LngLat, Troop, Wild, WildCue, WildScene } from '../../wildlife/scene';
-import { ROUND, Rounds } from '../rounds';
+import { KEEPER, Keepers } from '../keepers';
 import { insideOf } from '../sheet';
 import { atWork, tillClock } from '../tilled/lands';
 
@@ -36,7 +36,7 @@ export class PowerPeople implements Troop {
   private readonly yards: readonly Yard[];
   private readonly hums: readonly SoundingPlace[];
   private readonly others = new Onlookers('humming');
-  private readonly rounds: Rounds;
+  private readonly rounds: Keepers;
   private asked = -Infinity;
   private poked: LngLat | undefined;
   /** By the clock that also runs in a storm. */
@@ -46,7 +46,7 @@ export class PowerPeople implements Troop {
     stations: readonly PowerStation[],
     private readonly ground: Ground,
   ) {
-    this.rounds = new Rounds(ground);
+    this.rounds = new Keepers(ground);
     this.yards = stations.map((station) => {
       const meters = (all: readonly LngLat[]) => all.map((at) => ground.meters(at));
       const [first = station.yard] = station.gravel;
@@ -73,7 +73,7 @@ export class PowerPeople implements Troop {
     this.places = force > 0.05 ? [...this.hums, ...this.yards.map(({ round }) => ({ kind: 'corona' as const, ...this.lngLat(round.spot(0)), force }))] : this.hums; // prettier-ignore
     const poked = this.poked;
     this.poked = undefined;
-    if (!this.yards.length || wide > ROUND.far) {
+    if (!this.yards.length || wide > KEEPER.far) {
       this.sparks = undefined;
       return {};
     }
