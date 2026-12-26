@@ -257,7 +257,12 @@ export function layoutLabels(
   const names = new Map<string, { col: number; row: number }[]>();
   const retained = retentionArea(area);
   const screen = stability.screen ?? area;
-  for (const label of orderLabels(candidates, stability)) {
+  const clear = stability.clear ?? [];
+  const onClear = (text: Box) => clear.some((ground) => labelIntersectsArea(text, ground));
+  for (let label of orderLabels(candidates, stability)) {
+    if (label.selectedVis !== undefined && label.id === stability.selected)
+      label = { ...label, vis: label.selectedVis };
+    if (label.vis === 0) continue;
     let nearby = names.get(label.text);
     let repeated = false;
     if (nearby) {
@@ -272,8 +277,13 @@ export function layoutLabels(
     if (repeated) continue;
     const previous = stability.memory?.get(label.id);
     const allowed = placementArea(area, retained, previous !== undefined);
-    for (const slot of labelSlots(label.mode, previous?.slot)) {
+    const slots = labelSlots(label.mode, previous?.slot);
+    // First the places off the ground to keep clear, then any place. A kept name stays where it is.
+    const tries = clear.length ? 2 * slots.length : slots.length;
+    for (let i = 0; i < tries; i++) {
+      const slot = slots[i % slots.length]!;
       if (!measureSlot(label, slot, aspect, box, textBounds) || !inside(box, allowed)) continue;
+      if (i < tries - slots.length && slot !== previous?.slot && onClear(textBounds)) continue;
       copyBox(collision, box);
       if (slot !== -1) {
         collision.left--;

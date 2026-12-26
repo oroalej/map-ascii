@@ -130,7 +130,8 @@ export function standUp(
     drawn[one] = slot;
     list[at] = list[at]! + dx + slot.from[0];
     list[at + 1] = list[at + 1]! + dy + slot.from[1];
-    list[at + 2] = slot.x;
+    // With how dim they are (movers/crowd.ts `dim`).
+    list[at + 2] = slot.x + (list[at + 2]! % 1);
     list[at + 3] = slot.y;
     list[at + 4] = slot.cols;
     list[at + 5] = slot.rows;

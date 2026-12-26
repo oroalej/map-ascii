@@ -278,6 +278,13 @@ export async function loadCityPacks(
             file: configFile,
             message: `life.sounds.${sound}.places: no ${type} landmark at "${id}"`,
           });
+    if (city.names) {
+      const known = new Set(content.landmarks.map((l) => l.id));
+      const { first, clear = [] } = city.names;
+      for (const id of [...first, ...clear.flatMap((c) => c.landmark ?? [])])
+        if (!known.has(id))
+          errors.push({ file: configFile, message: `names: no landmark "${id}" in this city` });
+    }
     if (city.demo) {
       const { landmark, season, tour } = city.demo;
       const known = {
