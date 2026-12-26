@@ -15,7 +15,7 @@ import { letters } from '../drawings';
 import { soilGlsl } from '../drawings/soil';
 import { float } from '../float';
 import { HIGH, tiltGlsl } from '../tilt';
-import { laneGlsl } from './lanes';
+import { stripsGlsl } from './lanes';
 import { litGlsl, sheetGlsl, startGlsl } from './sheet';
 export { sheetVertex as openVertex } from './sheet';
 
@@ -58,7 +58,7 @@ const is = (...looks: OpenLook[]) =>
 export const FARMED: Readonly<Partial<Record<OpenLook, Look>>> = { corn: Look.corn, tassels: Look.tassels, crop: Look.green, golden: Look.gold }; // prettier-ignore
 
 /** Where harvesters have been, the edge that they turn on first (grounds/open/harvest.ts). */
-const cutGlsl = /* glsl */ `${laneGlsl(CUTS)}uniform float u_dirs[3];       // which way its harvester goes there
+const cutGlsl = /* glsl */ `${stripsGlsl(CUTS)}uniform float u_dirs[3];       // which way its harvester goes there
 bool isCut(float u, float v, float edge) {
   if (edge < ${float(CUTS.headland)}) return true;
   for (int i = 0; i < 3; i++) {

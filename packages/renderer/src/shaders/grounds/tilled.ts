@@ -7,6 +7,7 @@ import { TILL } from '../../grounds/tilled/lands';
 import { letters } from '../drawings';
 import { soilGlsl } from '../drawings/soil';
 import { float } from '../float';
+import { stripsGlsl } from './lanes';
 import { litGlsl, sheetGlsl, startGlsl } from './sheet';
 export { sheetVertex as tilledVertex } from './sheet';
 
@@ -20,7 +21,7 @@ export const TILLED_LOOK = {
 /** The earth where the pack does not say what color it has. */
 const RED = [0.66, 0.33, 0.21] as const;
 
-export const tilledFragment = letters(/* glsl */ `${sheetGlsl}${soilGlsl}
+export const tilledFragment = letters(/* glsl */ `${sheetGlsl}${soilGlsl}${stripsGlsl(TILL)}
 uniform vec2 u_middle;         // the field's middle on the ground, m
 uniform vec2 u_along;          // a meter along its strips
 uniform vec3 u_looks[3];       // which way its tractor goes there; what the land was before, and what it makes of it

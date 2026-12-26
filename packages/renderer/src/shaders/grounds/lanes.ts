@@ -2,7 +2,7 @@
 import type { Gauge } from '../../grounds/lanes';
 import { float } from '../float';
 
-export const laneGlsl = ({ strip }: Pick<Gauge, 'strip'>) => /* glsl */ `
+export const stripsGlsl = ({ strip }: Pick<Gauge, 'strip'>) => /* glsl */ `
 uniform float u_first;         // where the strips begin across it, m
 uniform vec4 u_lands[3];       // the first strip of each land, how many it has, how many of them are done, and how far the next is, m
 // Which strip of a land it is that lies so far across the field, m, and whether there is one.
