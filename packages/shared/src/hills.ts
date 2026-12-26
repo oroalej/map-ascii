@@ -79,24 +79,24 @@ function halve(cells: Float32Array, [count, step, lines, line]: Lines, back: boo
   }
 }
 
-/** Every cell of the halved grid in the order of `steps`, with how exact it is, in `unit`. */
-function* order(
+/** Goes to every cell of the halved grid in the order of `steps`, and tells how exact it is, in `unit`. */
+function eachCell(
   cols: number,
   rows: number,
-): Generator<[cell: number, exact: number, row: boolean]> {
+  visit: (cell: number, exact: number, coarse: boolean) => void,
+) {
   const parts = partsOf(cols, rows);
-  const [wide, high] = parts[HALVINGS]!;
-  for (let row = 0; row < high; row++)
-    for (let col = 0; col < wide; col++) yield [row * cols + col, FINER ** -HALVINGS, true];
+  const lot = (x: number, y: number, right: number, bottom: number, at: number, coarse = false) => {
+    const exact = FINER ** -at;
+    for (let row = y; row < bottom; row++)
+      for (let col = x; col < right; col++) visit(row * cols + col, exact, coarse);
+  };
+  lot(0, 0, ...parts[HALVINGS]!, HALVINGS, true);
   for (let i = HALVINGS - 1; i >= 0; i--) {
     const [[across, down], [left, top]] = [parts[i]!, parts[i + 1]!];
-    for (const [x, y, right, bottom] of [
-      [left, 0, across, top],
-      [0, top, left, down],
-      [left, top, across, down],
-    ] as const)
-      for (let row = y; row < bottom; row++)
-        for (let col = x; col < right; col++) yield [row * cols + col, FINER ** -i, false];
+    lot(left, 0, across, top, i);
+    lot(0, top, left, down, i);
+    lot(left, top, across, down, i);
   }
 }
 
@@ -106,16 +106,15 @@ function signsOf(value: number): string {
   const code = value >= 0 ? 2 * value : -2 * value - 1;
   return code < MANY ? signOf(code) : signOf(MANY) + signOf(Math.floor(code / MANY)) + signOf(code % MANY); // prettier-ignore
 }
-/** Those numbers again. */
-function* numbersIn(signs: string): Generator<number, undefined> {
+/** Those numbers again, one at a call. */
+function numbersIn(signs: string): () => number {
   let at = 0;
   const next = () => signs.charCodeAt(at++) - ZERO;
-  while (at < signs.length) {
+  return () => {
     let code = next();
     if (code === MANY) code = next() * MANY + next();
-    yield code % 2 ? -(code + 1) / 2 : code / 2;
-  }
-  return undefined;
+    return code % 2 ? -(code + 1) / 2 : code / 2;
+  };
 }
 
 /** Heights in m, row by row from the north-west, as `steps` has them. */
@@ -128,27 +127,27 @@ export function packHills(heights: ArrayLike<number>, cols: number, unit: number
   }
   let steps = '',
     before = 0;
-  for (const [cell, exact, coarse] of order(cols, rows)) {
+  eachCell(cols, rows, (cell, exact, coarse) => {
     const by = cells[cell]! / (unit * exact);
     // What is hardly there is left out.
     const all = Math.sign(by) * Math.floor(Math.abs(by) + (coarse ? 0.5 : 0.4));
     const value = coarse ? all - before : all;
     if (coarse) before = all;
     steps += signsOf(value);
-  }
+  });
   return steps;
 }
 
 /** The heights again, m. */
 export function hillHeights({ cols, rows, unit, steps }: Hills): Float32Array {
   const cells = new Float32Array(cols * rows);
-  const numbers = numbersIn(steps);
+  const next = numbersIn(steps);
   let before = 0;
-  for (const [cell, exact, coarse] of order(cols, rows)) {
-    const value = numbers.next().value ?? 0;
+  eachCell(cols, rows, (cell, exact, coarse) => {
+    const value = next();
     before += value;
     cells[cell] = (coarse ? before : value) * unit * exact;
-  }
+  });
   for (const [across, down] of partsOf(cols, rows).slice(0, HALVINGS).reverse()) {
     halve(cells, [down, cols, across, 1], true);
     halve(cells, [across, 1, down, cols], true);
@@ -166,11 +165,11 @@ export function streamLine(
   { bounds }: Pick<Hills, 'bounds'>,
   { line }: Stream,
 ): [number, number][] {
-  const numbers = [...numbersIn(line)];
+  const next = numbersIn(line);
   const at: [number, number] = [bounds[0], bounds[1]];
-  return Array.from({ length: numbers.length / 2 }, (_, i) => {
-    at[0] += numbers[2 * i]! * STREAM_STEP;
-    at[1] += numbers[2 * i + 1]! * STREAM_STEP;
+  return Array.from({ length: countIn(line) / 2 }, () => {
+    at[0] += next() * STREAM_STEP;
+    at[1] += next() * STREAM_STEP;
     return [...at];
   });
 }

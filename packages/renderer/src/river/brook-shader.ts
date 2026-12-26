@@ -4,6 +4,7 @@
  * where they are, and the foam runs by.
  */
 import { classId } from '../classes';
+import { fogHueGlsl } from '../life/fog-hues';
 import { muddyGlsl } from '../life/river-look';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { Ground, placeGlsl } from '../shaders/drawings/streets';
@@ -53,16 +54,25 @@ export const brookFragment = letters(/* glsl */ `${drawingGlsl}
 ${placeGlsl}
 ${cellHashGlsl}
 ${muddyGlsl}
+${fogHueGlsl}
+uniform sampler2D u_picks;     // what it is drawn over, where there is fog
 uniform float u_time;
 uniform float u_dry;           // 0-1: how low the rivers stand
 uniform bool u_woods;          // only what is on a wood's floor
 uniform float u_through;       // over the woods, 0-1: how far their crowns part; 0 on the ground
+uniform bool u_afar;           // from so far that nothing knows the streets' strips, and that the ground has no creeks of its own
 uniform float u_pours;         // 0-1: how hard it rains on the mountain
 uniform float u_unit;          // a step along it, m
 uniform vec4 u_riverTone;
 in vec4 v_way;
 in vec4 v_flow;
 float die(uint hash, int bit) { return float((hash >> uint(bit)) & 255u) / 255.0; }
+// Whether there are woods beside it: a creek that is mapped has a line of its own through them.
+bool wooded(vec2 at) {
+  vec2 x = vec2(1.5 * u_box.x, 0.0), y = vec2(0.0, 1.5 * u_box.y);
+  int trees = ${classId('trees')};
+  return classAt(at + x) == trees || classAt(at - x) == trees || classAt(at + y) == trees || classAt(at - y) == trees;
+}
 // Smooth noise along the creek, 0-1.
 float along(float at, int seed) {
   int i = int(floor(at));
@@ -76,9 +86,12 @@ void main() {
   int made = madeAt(mid), cls = classAt(mid);
   bool woods = cls == ${classId('trees')};
   // Its own line is water too, a waterway's; the river or pond that it runs into is an area.
-  if ((made == ${Ground.none} && !woods) || made == ${Ground.street} || cls == ${classId('water_area')} || inside(mid) > 0.0) discard;
+  if ((made == ${Ground.none} && !woods) || made == ${Ground.street} || cls == ${classId('water_area')} || (!u_afar && inside(mid) > 0.0)) discard;
   if (u_woods && (!woods || v_flow.z < ${float(BROOK.slopes)})) discard;
   float s = v_way.x, off = v_way.y;
+  // Out in the open it lies on the ground already, under bridges and all.
+  if (u_through > 0.0 && !u_afar && !woods && !(cls == ${classId('water_stream')} && wooded(mid))) discard;
+  if (u_through > 0.0 && foggy(texelFetch(u_picks, ivec2(gl_FragCoord.xy), 0).rgb)) discard;
   if (u_through > 0.0 && (v_flow.z < ${float(BROOK.slopes)} || die(cellHash(site() + 7100), 0) > u_through)) discard;
   int seed = int(v_flow.w + 0.5);
   // Where it is not so steep there is more calm water between the rocks.

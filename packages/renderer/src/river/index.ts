@@ -319,13 +319,16 @@ export class River {
 
   /** Among the ground's characters, before the bridges: the creeks as they always are. */
   readonly drawBrooks = (...[gl, programs, targets, frame]: Parameters<Drawing>): boolean =>
-    this.brooks.draw(gl, programs, targets, frame, this.creeks.laid, { pours: this.pours });
+    this.brooks.draw(gl, programs, targets, frame, this.creeks.laid, {
+      bounds: this.bounds,
+      pours: this.pours,
+    });
   /** Those on the slopes in the woods there (`DrawingFrame.streams`). */
   readonly streams = { near: this.streamsIn('woods'), far: this.streamsIn('over') };
   private streamsIn(where: 'woods' | 'over'): Drawing {
     return (gl, programs, targets, frame) => {
-      const { pours } = this;
-      this.brooks.draw(gl, programs, targets, frame, this.creeks.laid, { pours, where });
+      const { bounds, pours } = this;
+      this.brooks.draw(gl, programs, targets, frame, this.creeks.laid, { bounds, pours, where });
     };
   }
   /** Adds what the creeks bring into the rivers to the mud there is already (`DrawingFrame.mud`). */

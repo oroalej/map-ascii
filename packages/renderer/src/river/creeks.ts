@@ -27,7 +27,17 @@ import { rapidsAt } from './brooks';
 import { ravinesOf } from './ravines';
 import { creekFragment, creekVertex } from './creek-shader';
 import { slotOf, Strips } from './strips';
-import { joined, ownOf, seedOf, spanOf, stepsAlong, type Way } from './ways';
+import {
+  joined,
+  MARGIN,
+  meet,
+  ownOf,
+  seedOf,
+  spanOf,
+  stepsAlong,
+  type Step,
+  type Way,
+} from './ways';
 
 export const CREEKS = {
   /** How far it is from one point of a creek's way to the next, m. */
@@ -59,6 +69,13 @@ export type Creek = Way & {
   /** Of a stream in a ravine: half as wide as it is, m. The rest are as wide as creeks are. */
   half?: number;
 };
+/** Which steps of a creek lie so many m apart, whatever its own are. */
+function* spread(steps: readonly Step[], apart: number) {
+  const long = steps.at(-1)!.along - steps[0]!.along;
+  const every = Math.max(1, Math.round((apart * (steps.length - 1)) / long));
+  for (let i = every >> 1; i < steps.length; i += every) yield i;
+}
+
 /** A tile's or a mountain's (ravines.ts), laid out once; `share` of a step is how much of it is rapids there (brooks.ts). */
 export type LaidCreeks = {
   tile: Pick<LifeTile, 'tile'>;
@@ -70,11 +87,6 @@ export type LaidCreeks = {
 export type MudAt = (place: LngLat) => () => number;
 /** Where a creek is close to somebody: its water, and how far off that is, m. */
 export type CreekSide = { at: LngLat; away: number };
-
-const meet = (a: LngLatBounds, b: LngLatBounds, by: number) =>
-  a[0] < b[2] + by && b[0] < a[2] + by && a[1] < b[3] + by && b[1] < a[3] + by;
-/** More than any creek reaches from its line, in degrees. */
-const MARGIN = 0.0004;
 
 /** A bank's distance, the same whichever tile asks: up and down between the two of `half`, m. */
 function bankAt([lng, lat]: LngLat, side: number): number {
@@ -149,14 +161,14 @@ export class Creeks {
 
   /**
    * Lays out what is not yet, a tile at a time or all at once, by the lie of the land once that is
-   * known: true if there was any. `hills` has the streams of the mountain, once it has come.
+   * known: true if there was any. `hills` has the streams of the mountain, while there is one.
    */
-  lay(relief: Relief | undefined, all = false, hills = this.hills): boolean {
+  lay(relief: Relief | undefined, all = false, hills?: Hills): boolean {
     this.relief = relief;
     let laid = false;
-    if (hills && (hills !== this.hills || this.ravines?.relief !== relief)) {
+    if (hills !== this.hills || (hills && this.ravines?.relief !== relief)) {
       this.hills = hills;
-      this.ravines = ravinesOf(hills, relief);
+      this.ravines = hills && ravinesOf(hills, relief);
       this.all = undefined;
       if (!all) return true;
       laid = true;
@@ -199,7 +211,7 @@ export class Creeks {
     this.asked = clock;
     this.anew = false;
     this.up = false;
-    this.lay(this.relief, true);
+    this.lay(this.relief, true, this.hills);
     for (const laid of this.laid)
       for (const creek of laid.creeks) {
         const { steps } = creek;
@@ -245,11 +257,10 @@ export class Creeks {
   places(bounds: LngLatBounds, apart = 36): { at: LngLat; risen: number }[] {
     const found: { at: LngLat; risen: number }[] = [];
     if (!this.up) return found;
-    const every = Math.round(apart / CREEKS.step);
     for (const { creeks } of this.laid)
       for (const { risen, box, steps } of creeks)
         if (risen > 0.1 && meet(box, bounds, MARGIN))
-          for (let i = every >> 1; i < steps.length; i += every)
+          for (const i of spread(steps, apart))
             if (inside(bounds, steps[i]!.at, 40)) found.push({ at: steps[i]!.at, risen });
     return found;
   }
@@ -257,11 +268,10 @@ export class Creeks {
   /** The rapids in view, a place every so many m, and how much white water there is. */
   rapids(bounds: LngLatBounds, apart = 36): { at: LngLat; white: number }[] {
     const found: { at: LngLat; white: number }[] = [];
-    const every = Math.round(apart / CREEKS.step);
     for (const { creeks } of this.laid)
       for (const { box, steps } of creeks)
         if (meet(box, bounds, MARGIN))
-          for (let i = every >> 1; i < steps.length; i += every) {
+          for (const i of spread(steps, apart)) {
             const { at, share } = steps[i]!;
             if (share > 0.2 && inside(bounds, at, 40)) found.push({ at, white: share });
           }

@@ -52,4 +52,16 @@ it('is among the creeks, laid out once, and stands high while it rains on the mo
   expect(creeks.high).toBe(false);
   for (let t = 0; t < 60; t++) creeks.step(t, 1, 0, undefined, 1);
   expect(creeks.high).toBe(true);
+  // Without a mountain there are none.
+  creeks.lay(undefined, true);
+  expect(creeks.laid).toEqual([]);
+});
+
+it('is heard at places as far apart as those of other creeks', () => {
+  const creeks = new Creeks();
+  creeks.lay(relief(0.08), true, { ...hills, streams: hills.streams!.slice(0, 1) });
+  const lngs = creeks.rapids([-180, -90, 180, 90]).map(({ at }) => at[0]);
+  const apart = (lngs[0]! - lngs[1]!) / (PER_LAT / Math.cos((13.65 * Math.PI) / 180));
+  expect(apart).toBeGreaterThan(30);
+  expect(apart).toBeLessThan(42);
 });
