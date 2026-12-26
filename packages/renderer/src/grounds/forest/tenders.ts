@@ -16,7 +16,7 @@ import { inside } from '../../wildlife/plane';
 import type { LngLat, Troop, Wild, WildCue, WildScene } from '../../wildlife/scene';
 import { poseAlong, Rounds, type Out, type Round, type Stop } from '../rounds';
 import { footpath } from './index';
-import { plantedTrees, rowsOf } from './planted';
+import { PLANTED, plantedTrees, rowsOf } from './planted';
 
 export const TEND = {
   far: 3.2,
@@ -28,8 +28,9 @@ export const TEND = {
   hours: [[5 * 60, 8.8 * 60], [15.3 * 60, 18 * 60]], // prettier-ignore
   share: 0.85,
   rain: 0.03,
-  /** Each goes along so much of a row and gives every so many trees water, for so long, s, from so far beside them, m. */
-  row: 46,
+  /** Each goes along so many trees of a row, at least so many if there are such rows, and gives every so many of them water, for so long, s, from so far beside them, m. */
+  most: 12,
+  least: 6,
   trees: 2,
   waters: 7,
   beside: 1.1,
@@ -42,26 +43,45 @@ const TAG = 0x7f02;
 const SHIRTS = [Paint.white, Paint.green, Paint.sky, Paint.yellow, Paint.white] as const;
 type Tender = Out<'waters'>;
 
+/** Trees of a row, from its start on: how far along it and to the right of the first row each is, m. */
+type Row = readonly Spot[];
+/** The rows with something in them to water: saplings, as long as there are any. */
+export function rowsToTend(forest: YoungForest): Row[] {
+  const { on } = rowsOf(forest);
+  const all = plantedTrees(forest, forest.seen);
+  const small = all.filter(({ crown }) => crown <= PLANTED.sapling);
+  const rows = new Map<number, Spot[]>();
+  for (const { row, at } of small.length ? small : all) {
+    const there = rows.get(row) ?? [];
+    rows.set(row, there);
+    there.push([...on(at)]);
+  }
+  const long = [...rows.values()].filter((row) => row.length >= TEND.least);
+  return long.length ? long : [...rows.values()];
+}
+
 /** Along the footpath, across to a row, along that from tree to tree, and back the same way. */
-export function tendingOf(forest: YoungForest, meters: (at: readonly [number, number]) => Spot, id: number, trip: number): Round<'waters'> {
-  const { back, box } = rowsOf(forest);
-  const [rows, trees] = forest.apart;
+export function tendingOf(
+  forest: YoungForest,
+  rows: readonly Row[],
+  meters: (at: readonly [number, number]) => Spot,
+  id: number,
+  trip: number,
+): Round<'waters'> {
+  const { back } = rowsOf(forest);
   const path = footpath(forest, meters);
-  const many = Math.floor((box[3] - box[1]) / rows);
-  const row = Math.floor((0.15 + 0.7 * sample(id, trip, Dice.row)) * many);
+  const row = rows[Math.floor(sample(id, trip, Dice.row) * rows.length)]!;
+  const first = Math.floor(sample(id, trip, Dice.starts) * Math.max(1, row.length - TEND.most));
+  const trees = row.slice(first, first + TEND.most).filter((_, i) => i % TEND.trees === 0);
   // Between two rows, so nobody walks over a tree.
-  const v = box[3] - (row + 0.5) * rows + TEND.beside;
-  const middle = box[0] + (0.36 + 0.24 * sample(id, trip, Dice.starts)) * (box[2] - box[0]);
-  const spots = [-0.5, 0.5].map((side) => meters(back([middle + side * TEND.row, v]))) as [Spot, Spot];
+  const beside = trees.map(([u, v]) => meters(back([u, v + TEND.beside])));
   const joins = plus(path[1]!, less(path[2]!, path[1]!), 0.5);
-  const near = apart(spots[0], joins) < apart(spots[1], joins) ? spots : ([spots[1], spots[0]] as const);
-  const before = [...path.slice(0, 2), joins, near[0]];
-  const way = new Way([...before, near[1], joins, path[1]!, path[0]!]);
-  const from = way.far[before.length - 1]!, to = way.far[before.length]!; // prettier-ignore
-  const stops: Stop<'waters'>[] = [];
-  for (let along = from + 1; along < to; along += TEND.trees * trees) stops.push({ along, lasts: TEND.waters, does: 'waters' });
+  if (apart(beside[0]!, joins) > apart(beside.at(-1)!, joins)) beside.reverse();
+  const before = [...path.slice(0, 2), joins];
+  const way = new Way([...before, ...beside, joins, path[1]!, path[0]!]);
+  const stops = beside.map((_, i): Stop<'waters'> => ({ along: way.far[before.length + i]!, lasts: TEND.waters, does: 'waters' })); // prettier-ignore
   return { way, stops };
-} // prettier-ignore
+}
 
 function treesFrom(forest: YoungForest, meters: (at: readonly [number, number]) => Spot): Spot {
   const { back } = rowsOf(forest);
@@ -81,21 +101,20 @@ export class Tenders implements Troop {
     private readonly ground: Ground,
   ) {
     const meters = (at: readonly [number, number]) => ground.meters(at);
-    this.forests = forests
+    this.forests = forests.flatMap((forest, i) => {
+      const rows = rowsToTend(forest);
       // Nobody waters what isn't there yet.
-      .filter((forest) => plantedTrees(forest, forest.seen).length > 0)
-      .map((forest, i) => ({
-        ring: forest.ring,
-        trees: treesFrom(forest, meters),
-        rounds: new Rounds<'waters'>({
-          ...{ tag: TAG + i, many: TEND.many, every: TEND.every, pace: TEND.pace },
-          round: (_, id, trip) => tendingOf(forest, meters, id, trip),
-          sets: (began, id, trip) =>
-            this.rain < TEND.rain &&
-            TEND.hours.some(([from, to]) => began >= from && began < to) &&
-            sample(id, trip, Dice.comes) < TEND.share,
-        }),
-      }));
+      if (!rows.length) return [];
+      const rounds = new Rounds<'waters'>({
+        ...{ tag: TAG + i, many: TEND.many, every: TEND.every, pace: TEND.pace },
+        round: (_, id, trip) => tendingOf(forest, rows, meters, id, trip),
+        sets: (began, id, trip) =>
+          this.rain < TEND.rain &&
+          TEND.hours.some(([from, to]) => began >= from && began < to) &&
+          sample(id, trip, Dice.comes) < TEND.share,
+      });
+      return [{ ring: forest.ring, trees: treesFrom(forest, meters), rounds }];
+    });
   }
 
   update(scene: WildScene): Wild {

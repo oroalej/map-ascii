@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
+import { apart } from '../../math';
 import { placeAt } from '../../wildlife/frog-testing';
 import type { WildScene } from '../../wildlife/scene';
 import { takes } from '../rounds';
-import { FOREST, GROUND } from '../testing';
+import { FOREST, GROUND, LARGE_FOREST } from '../testing';
 import { PLANTED, plantedTrees } from './planted';
-import { TEND, Tenders, tendingOf } from './tenders';
+import { rowsToTend, TEND, Tenders, tendingOf } from './tenders';
 
 const meters = (at: readonly [number, number]) => GROUND.meters(at);
 const south = (year: number) => plantedTrees(FOREST, year).map((tree) => ({ ...tree, y: meters(tree.at)[1] - meters(placeAt(0, 0))[1] })); // prettier-ignore
@@ -41,8 +42,6 @@ it('stands in rows, inside its edge', () => {
 });
 
 it('has somebody water it early and late on dry days, once there is something to water', () => {
-  for (let trip = 0; trip < 60; trip++)
-    expect(takes(tendingOf(FOREST, meters, 9, trip), TEND.pace[0])).toBeLessThan(TEND.every);
   const many = (forest: typeof FOREST, over?: Partial<WildScene>) => {
     const tenders = new Tenders([forest], GROUND);
     let [people, showers] = [0, 0];
@@ -66,6 +65,31 @@ it('has somebody water it early and late on dry days, once there is something to
     // prettier-ignore
     expect(many(FOREST, over)).toEqual([false, false, []]);
   expect(many({ ...FOREST, seen: 2016 })).toEqual([false, false, []]);
+});
+
+it('is watered beside its saplings, in every year and before the next round begins', () => {
+  for (const seen of [2020, 2022, 2026])
+    for (const forest of [FOREST, LARGE_FOREST].map((one) => ({ ...one, seen }))) {
+      const trees = plantedTrees(forest, seen).map(({ at }) => meters(at));
+      const rows = rowsToTend(forest);
+      for (let trip = 0; trip < 60; trip++) {
+        const round = tendingOf(forest, rows, meters, 9, trip);
+        expect(takes(round, TEND.pace[0])).toBeLessThan(TEND.every);
+        expect(round.stops.length).toBeGreaterThan(1);
+        for (const { along } of round.stops) {
+          const at = round.way.spot(along);
+          const near = Math.min(...trees.map((tree) => apart(tree, at)));
+          expect(near).toBeCloseTo(TEND.beside, 1);
+        }
+      }
+    }
+});
+
+it('gives a tree the same name in every year', () => {
+  const [then, now] = [plantedTrees(FOREST, 2022), plantedTrees(FOREST, 2026)];
+  const where = new Map(now.map(({ row, place, at }) => [`${row}-${place}`, at]));
+  expect(where.size).toBe(now.length);
+  for (const { row, place, at } of then) expect(where.get(`${row}-${place}`)).toEqual(at);
 });
 
 it('waves back to who clicks somebody', () => {

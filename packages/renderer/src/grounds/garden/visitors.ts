@@ -16,7 +16,7 @@ import type { LngLat, Troop, Wild, WildCue, WildScene } from '../../wildlife/sce
 import { insideOf } from '../sheet';
 import { poseAlong, Rounds, type Out, type Round, type Stop } from '../rounds';
 import { GEAR, SAND, type GardenPlan } from './layout';
-import { search } from './maze';
+import { longest, search } from './maze';
 
 export const VISIT = {
   /** Up to how much ground a character covers they are out, m. */
@@ -26,11 +26,8 @@ export const VISIT = {
   /** So many families are on their way through the maze and so many children at the playground at most. */
   mazes: 14,
   plays: 6,
-  /** A round takes no longer than this, s. */
-  every: 1700,
-  /** How many of them come at such a minute after the gate opens, 0-1: most in the middle of the morning and late in the day; nobody sets out so shortly before it closes, min. */
+  /** How many of them come at such a minute after the gate opens, 0-1: most in the middle of the morning and late in the day. Nobody sets out who couldn't be back before it closes. */
   busy: [[0, 0.35], [60, 0.8], [180, 0.55], [390, 1]], // prettier-ignore
-  last: 28,
   rain: 0.05,
   /** How long they stand where there is no way on, in the middle, and stay at the playground, s. */
   lost: 4.5,
@@ -40,6 +37,7 @@ export const VISIT = {
   over: 7,
   /** How far behind each other they walk, and to which side, m. */
   behind: 1.15,
+  family: 4,
   aside: 0.38,
   /** Every so many s somebody shows what they think, for so long; and answers a click. */
   shows: { every: 23, lasts: 2.8 },
@@ -97,6 +95,14 @@ export function playing(play: NonNullable<GardenPlan['play']>, slot: number, who
   return { at, faces: facing(-Math.cos(turn), -Math.sin(turn)), up: dome.high * (1 - far / dome.wide), sits: false, flap: hold & 1 };
 } // prettier-ignore
 
+/** How long any round of theirs may take, s: each sets out again after so long. */
+export function longestVisit({ walk, maze }: GardenPlan): number {
+  const inside_ = longest(maze) + maze.way(maze.door, maze.middle).length;
+  const far = 2 * new Way(walk).length + (inside_ + 2) * maze.pitch + VISIT.family * VISIT.behind;
+  const stays = Math.max(VISIT.found + 4 * VISIT.lost, VISIT.plays_[1]);
+  return Math.ceil(far / VISIT.pace[0] + stays);
+}
+
 /** The round of a family through the maze, or of children to the playground and back. */
 export function visitOf(plan: GardenPlan, slot: number, id: number, trip: number): Round<Does> {
   const { walk, maze, cell, play } = plan;
@@ -139,13 +145,17 @@ export class Visitors implements Troop {
       rounds: new Rounds<Does>({
         tag: TAG + i,
         many: VISIT.mazes + (plan.play ? VISIT.plays : 0),
-        ...{ every: VISIT.every, pace: VISIT.pace },
+        ...{ every: longestVisit(plan), pace: VISIT.pace, behind: (VISIT.family - 1) * VISIT.behind }, // prettier-ignore
         round: (slot, id, trip) => visitOf(plan, slot, id, trip),
         sets: (began, id, trip) => {
           const since = began - plan.hours[0] * 60;
           const left = plan.hours[1] * 60 - began;
           const busy = VISIT.busy.filter(([from]) => since >= from).at(-1)?.[1] ?? 0;
-          return left > VISIT.last && this.rain < VISIT.rain && sample(id, trip, Dice.comes) < busy;
+          return (
+            left > longestVisit(plan) / 60 &&
+            this.rain < VISIT.rain &&
+            sample(id, trip, Dice.comes) < busy
+          );
         },
       }),
     }));
@@ -188,7 +198,7 @@ export class Visitors implements Troop {
     const { slot, id, trip, round, along, stop } = one;
     const dice = (tag: number, who = 0) => sample(id + trip * 64, who, tag);
     const toy = slot - VISIT.mazes;
-    const many = toy === 4 ? 3 : toy >= 0 ? 2 : 1 + Math.floor(dice(Dice.many) * 3.4);
+    const many = toy === 4 ? 3 : toy >= 0 ? 2 : 1 + Math.floor(dice(Dice.many) * (VISIT.family - 0.6));
     const does = round.stops[stop]?.does;
     for (let who = 0; who < many; who++) {
       // At the playground the children are first, and the one who watches is last.

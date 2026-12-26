@@ -159,13 +159,17 @@ export class Maze {
 /** Where somebody goes who doesn't know the way, and at which of those cells they turn back. */
 export type Search = { cells: Cell[]; turns: number[] };
 const WRONG = {
-  /** How likely they take a wrong turn where there is one, how often at most, and how far they go on, cells. */
-  chance: 0.45,
+  /** How likely they take a wrong turn where there is one, how often at most, and how far it may lead at most, cells. */
+  chance: 0.5,
   most: 4,
-  far: [3, 9],
+  far: 9,
 } as const;
 
-/** From the way in to the clearing, with wrong turns on the way. */
+/** No search is longer than this, cells. */
+export const longest = (maze: Maze) =>
+  maze.way(maze.door, maze.middle).length + 2 * WRONG.most * WRONG.far;
+
+/** From the way in to the clearing, with wrong turns to dead ends on the way. */
 export function search(maze: Maze, dice: () => number): Search {
   const right = maze.way(maze.door, maze.middle);
   const known = new Set(right);
@@ -178,13 +182,15 @@ export function search(maze: Maze, dice: () => number): Search {
     const last = cells.length > 1 && maze.opens(maze.middle).has(cell);
     if (!wrong.length || last || turns.length >= WRONG.most || dice() >= WRONG.chance) continue;
     const trail = [cell, wrong[Math.floor(dice() * wrong.length)]!];
-    const far = WRONG.far[0] + dice() * (WRONG.far[1] - WRONG.far[0]);
-    while (trail.length < far) {
+    let ends = false;
+    while (!ends && trail.length <= WRONG.far) {
       const before = trail.at(-2)!;
       const on = [...maze.opens(trail.at(-1)!)].filter((next) => next !== before);
-      if (!on.length) break;
-      trail.push(on[Math.floor(dice() * on.length)]!);
+      ends = !on.length;
+      if (!ends) trail.push(on[Math.floor(dice() * on.length)]!);
     }
+    // One that goes on for longer they leave alone.
+    if (!ends) continue;
     cells.push(...trail.slice(1));
     turns.push(cells.length - 1);
     cells.push(...trail.slice(0, -1).reverse());

@@ -7,7 +7,13 @@
  * How the course is mown, the banks round the ponds and the station's steel are drawn over that
  * (grounds/).
  */
-import type { BBox, Grounds, TileAddress, YoungForest } from '@atlas/shared';
+import {
+  reachOf,
+  type BBox,
+  type Grounds,
+  type TileAddress,
+  type YoungForest,
+} from '@atlas/shared';
 import { gardenPlan, SAND } from '../grounds/garden/layout';
 import { PLANTED, plantedTrees, type Planted } from '../grounds/forest/planted';
 import { clipLine, clipRing } from '../history/era';
@@ -139,8 +145,7 @@ function groundsIn(
       });
   }
   for (const garden of gardens) {
-    const box = around(garden.paths.flat());
-    if (!mayHold([box], tile)) continue;
+    if (!mayHold([around(reachOf(garden.maze, garden.paths, garden.play && [garden.play[0], garden.play[1]]))], tile)) continue; // prettier-ignore
     const { id, paths, wide } = garden;
     // Nobody from town strolls there by night, so Life has no line of it: who visits is grounds/garden/.
     for (const [i, path] of paths.entries()) {
@@ -165,7 +170,8 @@ function groundsIn(
     const year = Math.min(era ?? Infinity, forest.seen);
     young.set(forest.of, year < forest.dump ? 'dump' : 'planted');
     if (tile.z >= CLOSE.from)
-      treesOf(forest, year).forEach(({ at, high, crown }, i) => tree(`${forest.id}/tree-${i + 1}`, at, high, crown)); // prettier-ignore
+      for (const { row, place, at, high, crown } of treesOf(forest, year))
+        tree(`${forest.id}/tree-${row}-${place}`, at, high, crown); // prettier-ignore
   }
   return { features, outlines, cleared, young };
 }

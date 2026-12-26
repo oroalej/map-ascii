@@ -6,6 +6,8 @@
  * together by the pipeline, trees and bunkers too. Zod-free: the tile worker checks it with
  * `isGrounds`.
  */
+import { localMetricProjection } from './flat-geometry';
+
 type Place = [lng: number, lat: number];
 
 /** An oval on the ground: its middle, half as long and as wide as it is, m, and which way its length lies, radians from east round through south. */
@@ -132,6 +134,20 @@ export type Garden = {
   /** When it is open, h. */
   hours: [number, number];
 };
+/** Places that a garden reaches as far as, however its maze is turned: for a box round all of it. */
+export function reachOf(
+  maze: { at: Place; cells: Garden['maze']['cells']; pitch: number },
+  paths: readonly Place[][],
+  play?: Place,
+): Place[] {
+  const far = Math.hypot(...maze.cells) * (maze.pitch / 2);
+  const round = (at: Place, m: number) => {
+    const { from } = localMetricProjection(at);
+    return [from([-m, -m]), from([m, m])].map(([lng, lat]): Place => [lng, lat]);
+  };
+  // A playground is some 17 m wide (grounds/garden/layout.ts).
+  return [...paths.flat(), ...round(maze.at, far), ...(play ? round(play, 10) : [])];
+}
 /** Trees planted in rows where today's map already has a wood. */
 export type YoungForest = {
   id: string;

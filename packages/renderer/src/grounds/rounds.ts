@@ -3,7 +3,7 @@
  * (garden/), and whoever waters young trees (forest/). Where each is comes from the time alone; only
  * whether they set out is kept (setting-off.ts).
  */
-import { unit, less, type Way } from '../fields/way';
+import { less, plus, unit, type Way } from '../fields/way';
 import type { Spot } from '../fields/land';
 import { drawSeedOf, sample } from '../life/random';
 import { SettingOff } from './setting-off';
@@ -28,6 +28,8 @@ type Plan<Does extends string> = {
   many: number;
   every: number;
   pace: readonly [least: number, most: number];
+  /** Those who follow somebody are so far behind at most, m: they too have to get to the end. */
+  behind?: number;
   /** The round that one of them goes: the same for the same dice. */
   round: (slot: number, id: number, trip: number) => Round<Does>;
   /** Whether they set out at such a minute of the day. */
@@ -36,7 +38,7 @@ type Plan<Does extends string> = {
 const Dice = { starts: 11, pace: 12 } as const;
 
 /** Where somebody is on a round, so many s after they set out; undefined once they have left. */
-export function onRound({ way, stops }: Round, pace: number, gone: number) {
+export function onRound({ way, stops }: Round, pace: number, gone: number, behind = 0) {
   let left = gone;
   let from = 0;
   for (const [i, { along, lasts }] of stops.entries()) {
@@ -48,11 +50,11 @@ export function onRound({ way, stops }: Round, pace: number, gone: number) {
     from = along;
   }
   const along = from + left * pace;
-  return along <= way.length ? { along, stop: -1, since: 0 } : undefined;
+  return along <= way.length + behind ? { along, stop: -1, since: 0 } : undefined;
 }
 /** How long a round takes, s. */
-export const takes = ({ way, stops }: Round, pace: number) =>
-  way.length / pace + stops.reduce((sum, { lasts }) => sum + lasts, 0);
+export const takes = ({ way, stops }: Round, pace: number, behind = 0) =>
+  (way.length + behind) / pace + stops.reduce((sum, { lasts }) => sum + lasts, 0);
 
 export class Rounds<Does extends string = string> {
   private readonly held = new Map<number, { trip: number; round: Round<Does> }>();
@@ -61,7 +63,7 @@ export class Rounds<Does extends string = string> {
 
   /** Those out at a shared second; an hour that was `picked` stands still while they walk. */
   on(time: number, minutes: number, picked: boolean): Out<Does>[] {
-    const { tag, many, every, pace, round, sets } = this.plan;
+    const { tag, many, every, pace, behind, round, sets } = this.plan;
     const found: Out<Does>[] = [];
     for (let slot = 0; slot < many; slot++) {
       const id = drawSeedOf(tag, slot);
@@ -72,7 +74,7 @@ export class Rounds<Does extends string = string> {
       let held = this.held.get(slot);
       if (held?.trip !== trip) this.held.set(slot, (held = { trip, round: round(slot, id, trip) }));
       const fast = pace[0] + (pace[1] - pace[0]) * sample(id, trip, Dice.pace);
-      const at = onRound(held.round, fast, gone);
+      const at = onRound(held.round, fast, gone, behind);
       if (at) found.push({ slot, id, trip, round: held.round, ...at });
     }
     return found;
@@ -83,11 +85,17 @@ export class Rounds<Does extends string = string> {
   }
 }
 
-/** Where somebody is on a way, a little to its right, and which way they go there: also where it turns back. */
+/** Somebody sees a turn coming from so far, m. */
+const TURNS = 1;
+/**
+ * Where somebody is on a way, a little to its right, and which way they go there. Where it turns back
+ * they get to its middle first, so nobody changes sides at once.
+ */
 export function poseAlong(way: Way, along: number, aside = 0): { at: Spot; way: Spot } {
   const here = way.spot(along);
-  const [ahead, behind] = [less(way.spot(along + 0.4), here), less(here, way.spot(along - 0.4))];
-  const sum: Spot = [ahead[0] + behind[0], ahead[1] + behind[1]];
-  const on = unit(Math.hypot(...sum) > 0.1 ? sum : behind);
-  return { at: [here[0] - on[1] * aside, here[1] + on[0] * aside], way: on };
+  const behind = less(here, way.spot(along - TURNS));
+  const sum = plus(less(way.spot(along + TURNS), here), behind, 1);
+  const off = aside / (2 * TURNS);
+  const on = unit(Math.hypot(...sum) > 0.05 ? sum : behind);
+  return { at: [here[0] - sum[1] * off, here[1] + sum[0] * off], way: on };
 }

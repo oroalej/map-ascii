@@ -32,6 +32,8 @@ export type Painted = {
   uniforms?: Laid['uniforms'];
 };
 
+/** So many of a program's sheets are kept, more than are ever in view: those of another year aren't drawn again. */
+const KEPT = 32;
 /** Goes with the program, and so with the context. */
 const held = new WeakMap<ProgramInfo, Map<Sheet, WebGLTexture>>();
 function textureOf(gl: GL, info: ProgramInfo, sheet: Sheet): WebGLTexture {
@@ -42,8 +44,14 @@ function textureOf(gl: GL, info: ProgramInfo, sheet: Sheet): WebGLTexture {
     texture = createTexture(gl, gl.RGBA8, gl.RGBA, sheet.cols, sheet.rows, sheet.texels);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    all.set(sheet, texture);
-  }
+    if (all.size >= KEPT) {
+      const [oldest, left] = all.entries().next().value!;
+      gl.deleteTexture(left);
+      all.delete(oldest);
+    }
+  } else all.delete(sheet);
+  // The one drawn last is the last to go.
+  all.set(sheet, texture);
   return texture;
 }
 

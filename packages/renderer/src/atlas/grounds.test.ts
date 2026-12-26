@@ -17,7 +17,7 @@ it('has no pond before the year it was dug, and no landfill before it opened', (
 });
 
 it('has a young forest as far as it had grown by then, and today as it was last seen', () => {
-  const grounds = { courses: [], ponds: [], forests: [{ id: 'wood', seen: 2026 }] } as unknown as Grounds; // prettier-ignore
+  const grounds = { courses: [], ponds: [], forests: [{ id: 'wood', dump: 2019, seen: 2026 }] } as unknown as Grounds; // prettier-ignore
   const seen = (era?: number) => thereBy(grounds, era).forests.map((forest) => forest.seen);
-  expect([seen(2016), seen(2022), seen()]).toEqual([[2016], [2022], [2026]]);
+  expect([seen(2016), seen(2018), seen(2022), seen()]).toEqual([[2018], [2018], [2022], [2026]]);
 });

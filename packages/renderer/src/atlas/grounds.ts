@@ -1,4 +1,11 @@
-import type { BBox, ClosedRoad, Grounds as Laid, Landfill, YoungForest } from '@atlas/shared';
+import {
+  reachOf,
+  type BBox,
+  type ClosedRoad,
+  type Grounds as Laid,
+  type Landfill,
+  type YoungForest,
+} from '@atlas/shared';
 import type * as GroundsModule from '../grounds';
 import type { Grounds } from '../grounds';
 import type { AtlasState } from './state';
@@ -68,7 +75,7 @@ export class GroundsState {
     this.laid = laid;
     this.all = undefined;
     if (this.asked) this.employ(atlas);
-    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...forests].map(({ ring }) => ring), ...gardens.map(({ paths }) => paths.flat()), ...[...landfills, ...stations].map(({ yard }) => yard), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...forests].map(({ ring }) => ring), ...gardens.map(({ maze, paths, play }) => reachOf(maze, paths, play && [play[0], play[1]])), ...[...landfills, ...stations].map(({ yard }) => yard), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore
@@ -88,7 +95,7 @@ export function thereBy(
     ponds: ponds.filter(there),
     landfills: landfills.filter(there),
     roads: roads.filter(there),
-    // As far as its trees had grown by then.
-    forests: forests.map((forest) => ({ ...forest, seen: Math.min(era, forest.seen) })),
+    // As far as its trees had grown by then; as a dump it looks alike in every year.
+    forests: forests.map((forest) => ({ ...forest, seen: Math.max(forest.dump - 1, Math.min(era, forest.seen)) })), // prettier-ignore
   };
 }

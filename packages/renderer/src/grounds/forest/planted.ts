@@ -7,7 +7,14 @@ import { localMetricProjection, type YoungForest } from '@atlas/shared';
 import { hashString, sample } from '../../life/random';
 
 type Spot = readonly [x: number, y: number];
-export type Planted = { at: [lng: number, lat: number]; high: number; crown: number };
+/** One of them: in which row, and which in that, the same in every year. */
+export type Planted = {
+  row: number;
+  place: number;
+  at: [lng: number, lat: number];
+  high: number;
+  crown: number;
+};
 
 export const PLANTED = {
   /** How far off its row and its place in it one stands at most, and how far from the forest's edge, m. */
@@ -83,7 +90,7 @@ export function plantedTrees(forest: YoungForest, year: number): Planted[] {
       const high = Math.min(PLANTED.most, PLANTED.high + grows * (year - by));
       const crown = PLANTED.crown[0] + PLANTED.crown[1] * high;
       const [lng, lat] = back([u, v]);
-      found.push({ at: [lng, lat], high: Number(high.toFixed(1)), crown: Number(crown.toFixed(1)) }); // prettier-ignore
+      found.push({ row, place: i, at: [lng, lat], high: Number(high.toFixed(1)), crown: Number(crown.toFixed(1)) }); // prettier-ignore
     }
   return found;
 }

@@ -34,9 +34,21 @@ export const GARDEN: Garden = {
   ...{ paths: [places([[120, 0], [40, 0]]), places([[80, 0], [80, 60]])], wide: 2.4 }, // prettier-ignore
   ...{ beds: [[...placeAt(60, 12), 4, 3, 0]], play: [...placeAt(80, -24), 0], hours: [8, 17] },
 };
+/** As large as a city's own. */
+export const LARGE_GARDEN: Garden = {
+  ...GARDEN,
+  maze: { at: placeAt(-90, 0), way: 0, cells: [13, 11], pitch: 4.6 },
+  paths: [places([[180, -30], [80, 30], [-50, 0]])], // prettier-ignore
+};
 /** Its southern half was planted first; what was planted last does badly. */
 export const FOREST: YoungForest = {
   ...{ id: 'invented', name: 'Wood', of: 'osm:way/1', way: 0, apart: [5, 4], gate: placeAt(50, 105) }, // prettier-ignore
   ...{ ring: places([[0, 100], [100, 100], [100, 0], [0, 0]]), dump: 2019, seen: 2026 }, // prettier-ignore
   planted: [[2020, 0.5], [2022, 1]], // prettier-ignore
+};
+/** As large as a city's own, and slanted across its rows. */
+export const LARGE_FOREST: YoungForest = {
+  ...FOREST,
+  ring: places([[0, 170], [110, 190], [200, 20], [80, 0]]), // prettier-ignore
+  gate: placeAt(170, 90),
 };

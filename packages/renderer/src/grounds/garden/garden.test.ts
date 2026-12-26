@@ -6,14 +6,14 @@ import { random } from '../../life/random';
 import { apart } from '../../math';
 import { HERE, placeAt } from '../../wildlife/frog-testing';
 import type { WildScene } from '../../wildlife/scene';
-import { takes } from '../rounds';
+import { Rounds, poseAlong, takes } from '../rounds';
 import { insideOf } from '../sheet';
-import { GARDEN, GROUND } from '../testing';
+import { GARDEN, GROUND, LARGE_GARDEN } from '../testing';
 import { gardenPlan, SAND } from './layout';
 import { Maze, search } from './maze';
 import { GARDEN_PICTURES, type GardenPicture } from './pictures';
 import { raiseGarden } from './raise';
-import { VISIT, Visitors, visitOf } from './visitors';
+import { longestVisit, VISIT, Visitors, visitOf } from './visitors';
 
 const MAZES = [new Maze('one', 13, 11, 4.6), new Maze('two', 9, 7, 3), new Maze('three', 5, 5, 3)];
 const PLAN = gardenPlan(GARDEN, GROUND);
@@ -57,16 +57,41 @@ it('is searched from cell to open cell until its middle is found', () => {
       expect([cells[0], cells.at(-1)]).toEqual([maze.door, maze.middle]);
       cells.forEach((cell, i) => i && expect(maze.opens(cells[i - 1]!).has(cell)).toBe(true));
       // They go back the way they came.
-      for (const turn of turns) expect(cells[turn + 1]).toBe(cells[turn - 1]);
+      for (const turn of turns) {
+        expect(cells[turn + 1]).toBe(cells[turn - 1]);
+        // There is no other way on.
+        expect(maze.opens(cells[turn]!).size).toBe(1);
+      }
       wrong += turns.length;
     }
   expect(wrong).toBeGreaterThan(20);
 });
 
-it('takes no longer than a round lasts, in the city too', () => {
-  for (let trip = 0; trip < 60; trip++)
-    for (const slot of [0, VISIT.mazes])
-      expect(takes(visitOf(PLAN, slot, 7 + slot, trip), VISIT.pace[0])).toBeLessThan(VISIT.every);
+it('takes no longer than until the next round, in a large one too', () => {
+  for (const garden of [GARDEN, LARGE_GARDEN]) {
+    const plan = gardenPlan(garden, GROUND);
+    let most = 0;
+    for (let trip = 0; trip < 400; trip++)
+      for (const slot of [0, VISIT.mazes])
+        most = Math.max(most, takes(visitOf(plan, slot, 7 + slot, trip), VISIT.pace[0], 4 * VISIT.behind)); // prettier-ignore
+    expect(most).toBeLessThan(longestVisit(plan));
+    // Nor do they stay away for long.
+    expect(most).toBeGreaterThan(0.5 * longestVisit(plan));
+  }
+});
+
+it('has everybody walk all the way out, and nobody change sides at once where a way ends', () => {
+  const plan = gardenPlan(LARGE_GARDEN, GROUND);
+  const round = visitOf(plan, 0, 7, 3);
+  const rounds = new Rounds({ tag: 1, many: 1, every: longestVisit(plan), pace: [1, 1], behind: 3, round: () => round, sets: () => true }); // prettier-ignore
+  let last = 0;
+  for (let time = 0; time < 2 * longestVisit(plan); time++)
+    for (const { along } of rounds.on(time, 0, true)) last = Math.max(last, along);
+  expect(last).toBeGreaterThan(round.way.length + 1.9);
+  for (let along = 0.05; along < round.way.length; along += 0.05) {
+    const [before, now] = [along - 0.05, along].map((far) => poseAlong(round.way, far, 0.38).at);
+    expect(apart(before!, now!)).toBeLessThan(0.12);
+  }
 });
 
 it('has visitors only while it is open and dry, who go on without a jump', () => {
