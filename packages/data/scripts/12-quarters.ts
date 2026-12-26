@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import {
   isRoofBuilding,
+  packQuarters,
   reliefAt,
   type City,
   type LngLat,
@@ -46,7 +47,7 @@ export async function quartersFrom(
     if (!at) throw new Error(`quarters: no place ${id} on the map`);
     return { at, reach };
   });
-  return CityQuarters.parse(quartersOf(houses, water, bounds, named));
+  return quartersOf(houses, water, bounds, named);
 }
 
 /** Where the uplands' soil begins, on the grid that the heights are known on. */
@@ -86,12 +87,13 @@ export const step: Step = {
       if (relief.bounds.join() !== quarters.bounds.join()) throw new Error('quarters: the heights are of other ground'); // prettier-ignore
       quarters.soils = soilsFrom(relief, soils);
     }
-    await writeJson(join(outDir, `${city.slug}.quarters.json`), quarters);
+    const file = CityQuarters.parse(packQuarters(quarters));
+    await writeJson(join(outDir, `${city.slug}.quarters.json`), file);
     const count = (letters: RegExp) => quarters.rows.join('').replace(letters, '').length;
     console.log(
       `  ${quarters.rows[0]!.length} × ${quarters.rows.length} cells: ${count(/[^c]/g)} center, ` +
         `${count(/[^\d]/g)} estate, ${count(/[^w]/g)} waterside, ${count(/[^t]/g)} town; ` +
-        `${gzipSync(JSON.stringify(quarters)).length} bytes gzip`,
+        `${gzipSync(JSON.stringify(file)).length} bytes gzip`,
     );
   },
 };

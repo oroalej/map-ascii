@@ -57,3 +57,15 @@ it('finds out what was cut off or changed, and writes no number it could not rea
     expect(() => read(wrong)).toThrow();
   for (const n of [-1, 0.5, 2 ** 31, NaN]) expect(() => new RangeWriter().count(n, 1)).toThrow();
 });
+
+it('gives back short texts too, whatever their first byte', () => {
+  // Any eleven bits in a row: some of these texts begin with a byte of ones.
+  for (let all = 0; all < 2 ** 11; all++) {
+    const bits = Array.from({ length: 11 }, (_, i) => (all >> i) & 1);
+    const to = new RangeWriter();
+    bits.forEach((bit, i) => to.bit(bit, 1 + (i % 3)));
+    const from = new RangeReader(to.text());
+    if (bits.some((bit, i) => from.bit(1 + (i % 3)) !== bit)) expect.unreachable(bits.join(''));
+    from.done();
+  }
+});
