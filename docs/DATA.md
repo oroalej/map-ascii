@@ -1011,7 +1011,7 @@ A pack file `grounds/<slug>.json` with a `landfill` or with `tilled` fields (sch
 
 Both go into the pack's `grounds/<slug>.json` and through step 16 into `<city>.grounds.json`.
 
-- **`roads`**: a list, each with its `name`, `osm_ids`, `width_m`, `main` (a main road or a side street) and `pieces` in order. A piece has a `line`, what it is `made` of so far (`concrete` or `earth`), `from`, the first year a satellite saw it, and `shut`, which of its ends (`start`, `end`) have a barrier. Leave a gap where nothing is built yet. Once the road opens and OpenStreetMap and the published tiles have it as a street, take it out here.
+- **`roads`**: a list, each with its `name`, `osm_ids`, `width_m` and `pieces` in order. A piece has a `line`, what it is `made` of so far (`concrete` or `earth`), `from`, the first year a satellite saw it, and `shut`, which of its ends (`start`, `end`) have a barrier. Leave a gap where nothing is built yet. Once the road opens and OpenStreetMap and the published tiles have it as a street, take it out here.
 - **`station`**: `name`, `osm_id`, the fenced `yard`, the `gravel` in it, the middles of its `gates`, `frames` (OSM's `power=portal`: a post at each point), `buses` (the wires between them), `banks` (four corners round rows of capacitor racks), `transformers` (`at`, `bearing_deg`) and `height_m`.
 - **`power_lines`**: `name`, `osm_id`, `kv`, `towers` one by one, `height_m` and how many `wires`. An end that is a frame of the station gets no pylon.
 - Say in the sources' notes which heights and places are estimates.

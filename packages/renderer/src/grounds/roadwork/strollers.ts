@@ -62,8 +62,14 @@ export class Strollers {
   /** Who set off for the walk they are on, and at what minute of the day that was asked. */
   private readonly asked = new Map<number, { trip: number; minutes: number; out: boolean }>();
 
-  /** Those on it now. */
-  on(walks: Laid['walks'], time: number, minutes: number, rain: number): Stroller[] {
+  /** Those on it now; an hour that was `picked` stands still while they walk. */
+  on(
+    walks: Laid['walks'],
+    time: number,
+    minutes: number,
+    rain: number,
+    picked = false,
+  ): Stroller[] {
     const found: Stroller[] = [];
     for (const [w, { way, wide }] of walks.entries()) {
       const long = way.length - 2 * STROLL.turns;
@@ -76,7 +82,7 @@ export class Strollers {
         const takes = long / pace;
         const trips = time / takes + 1000 * dice(Dice.starts);
         const trip = Math.floor(trips), gone = trips - trip; // prettier-ignore
-        if (!this.isOut(id, trip, minutes, (gone * takes) / 60, rain)) continue;
+        if (!this.isOut(id, trip, minutes, picked ? 0 : (gone * takes) / 60, rain)) continue;
         const back = trip % 2 !== 0;
         const along = STROLL.turns + (back ? 1 - gone : gone) * long;
         const half = wide / 2 - STROLL.edge;

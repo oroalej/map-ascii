@@ -86,6 +86,10 @@ it('spits sparks where it is touched, and nowhere else', () => {
   const { cues, touches } = touched(41, 22);
   expect(cues).toEqual([expect.objectContaining({ kind: 'spark' })]);
   expect(touches).toHaveLength(1);
-  expect(all.update(scene({ minutes: 1300, time: 5002 })).touches).toBeUndefined();
+  expect(all.update(scene({ minutes: 1300, clock: 12 })).touches).toBeUndefined();
+  // In a storm the shared time stands still, but not these.
+  all.poke(placeAt(41, 22) as Place);
+  expect(all.update(scene({ storm: true, clock: 20 })).touches).toHaveLength(1);
+  expect(all.update(scene({ storm: true, clock: 22 })).touches).toBeUndefined();
   for (const [x, y] of [[-30, 20], [98, 2]] as const) expect(touched(x, y).cues).toBeUndefined(); // prettier-ignore
 });

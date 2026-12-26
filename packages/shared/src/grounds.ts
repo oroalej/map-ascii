@@ -75,8 +75,6 @@ export type ClosedRoad = {
   wide: number;
   /** What it is so far: slabs, or the earth that they will be laid on. */
   made: 'concrete' | 'earth';
-  /** Whether it is a main road, or a side street. */
-  main?: true;
   /** The first year a satellite saw it. */
   from?: number;
   /** Which of its ends have a barrier across: its first point, its last. */

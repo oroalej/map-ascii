@@ -59,13 +59,13 @@ it('is asked for only by the tiles that it lies in', () => {
 
 it('lays a road that is closed from the year it was seen, and clears what stood on it', () => {
   const line = [placeAt(0, 0), placeAt(200, 0)] as [number, number][];
-  const laid = { courses: [], ponds: [], roads: [{ id: 'new', name: 'New Road', line, wide: 14, made: 'concrete' as const, main: true as const, from: 2021 }] }; // prettier-ignore
+  const laid = { courses: [], ponds: [], roads: [{ id: 'new', name: 'New Road', line, wide: 14, made: 'concrete' as const, from: 2021 }] }; // prettier-ignore
   const tree = (x: number, y: number): TileFeatureLike => ({ type: 1, properties: { class: 'tree' }, loadGeometry: () => [[put(x, y)]] }); // prettier-ignore
   const layers = { trees: layer(tree(100, 3), tree(100, 40)) };
   expect(withGrounds(layers, laid, tile, 2020)).toBe(layers);
   const now = withGrounds(layers, laid, tile) as Record<string, ReturnType<typeof layer>>;
   expect(all(now[LAYER]).map(({ properties }) => properties)).toEqual([
-    expect.objectContaining({ class: 'road_major', kind: GroundKind.closed, closed: true, made: 'concrete', name: 'New Road' }), // prettier-ignore
+    expect.objectContaining({ class: 'road_minor', kind: GroundKind.closed, closed: true, made: 'concrete', name: 'New Road' }), // prettier-ignore
   ]);
   expect(all(now.trees)).toEqual([layers.trees.feature(1)]);
 });

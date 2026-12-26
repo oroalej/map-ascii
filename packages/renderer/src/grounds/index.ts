@@ -27,6 +27,8 @@ import { Tilling } from './tilled';
 
 /** What the legend calls them. */
 type Name = 'large-fields' | 'landfill' | 'power-station' | 'closed-road';
+/** One of them: its outline, m, and since when it is there. */
+type Part = { name: Name; ring: Spot[]; box: Box; since: number };
 /** How far beside a road that isn't open yet nothing is grown, m. */
 const VERGE = 1.5;
 
@@ -60,36 +62,57 @@ export class Grounds extends Troops {
       new RoadWork(laid.roads ?? [], ground),
       this.power,
     ];
-    const meters = (places: LngLat[]) => places.map((at) => ground.meters(at));
-    const named: [Name, Spot[]][] = [
-      ...(laid.tilled ?? []).map(({ ring }): [Name, Spot[]] => ['large-fields', meters(ring)]),
-      ...(laid.landfills ?? []).map(({ yard }): [Name, Spot[]] => ['landfill', meters(yard)]),
-      ...(laid.stations ?? []).map(({ yard }): [Name, Spot[]] => ['power-station', meters(yard)]),
-      ...(laid.roads ?? []).map(({ line, wide }): [Name, Spot[]] => ['closed-road', bandOf(meters(line), wide / 2 + VERGE)]), // prettier-ignore
-    ];
-    const rings = named.map(([, ring]) => ring);
-    const boxes = rings.map((ring) => around(ring));
-    this.named = named.map(([name]) => name);
-    this.taken = {
-      boxes,
+    const meters = (places: readonly LngLat[]) => places.map((at) => ground.meters(at));
+    const those = (name: Name, all: readonly LngLat[][], since = -Infinity): Part[] =>
+      all.map((places) => {
+        const ring = meters(places);
+        return { name, ring, box: around(ring), since };
+      });
+    const { tilled = [], landfills = [], stations = [], roads = [] } = laid;
+    this.parts = [
+      ...those('large-fields', tilled.map(({ ring }) => ring)),
+      ...those('landfill', landfills.map(({ yard }) => yard)),
+      ...those('power-station', stations.flatMap(({ yard, gravel }) => [yard, ...gravel])),
+      ...roads.map(({ line, wide, from = -Infinity }): Part => {
+        const ring = bandOf(meters(line), wide / 2 + VERGE);
+        return { name: 'closed-road', ring, box: around(ring), since: from };
+      }),
+    ]; // prettier-ignore
+    this.taken = this.takenBy(this.parts);
+  }
+
+  /** All that no farm lies on. */
+  private readonly parts: readonly Part[];
+  /** Those there are in the year that the map shows. */
+  private there: readonly Part[] = [];
+  /** Where there are no farms: the large fields, the bare ground of a landfill, a power station and a road that isn't open yet. Another one once there are others of them. */
+  taken: Taken;
+  private takenBy(parts: readonly Part[]): Taken {
+    this.there = parts;
+    return {
+      boxes: parts.map(({ box }) => box),
       holds: (at) => {
-        const [x, y] = ground.meters(at);
-        return boxes.some((box, i) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && insideOf(rings[i]!, x, y) > 0); // prettier-ignore
+        const [x, y] = this.ground.meters(at);
+        return parts.some(({ box, ring }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && insideOf(ring, x, y) > 0); // prettier-ignore
       },
     };
   }
+  /** The year that the map shows, or today. */
+  private year: number | undefined;
+  in(year: number | undefined): this {
+    if (year === this.year) return this;
+    this.year = year;
+    const parts = this.parts.filter(({ since }) => year === undefined || since <= year);
+    if (parts.length !== this.there.length) this.taken = this.takenBy(parts);
+    return this;
+  }
 
-  /** Where there are no farms: the large fields, the bare ground of a landfill, a power station and a road that isn't open yet. */
-  readonly taken: Taken;
-
-  /** What the ring of each of `taken` is called in the legend. */
-  private readonly named: readonly Name[];
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */
   names([west, south, east, north]: LngLatBounds, camera: CameraState) {
-    if (!this.named.length || isFar(camera)) return [];
-    const { ground, named, taken } = this;
+    if (!this.there.length || isFar(camera)) return [];
+    const { ground, there } = this;
     const view: Box = [...ground.meters([west, north]), ...ground.meters([east, south])];
-    return [...new Set(named.filter((_, i) => meet(taken.boxes[i]!, view)))];
+    return [...new Set(there.filter(({ box }) => meet(box, view)).map(({ name }) => name))];
   }
 
   /** What of them has a look of its own in the sun, and is drawn over it (drawings/sunshine.ts). */

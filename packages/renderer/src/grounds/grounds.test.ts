@@ -72,3 +72,19 @@ it('has a tractor’s driver wave to a click, and nobody once they rest', () => 
   all.poke([rests!.lng, rests!.lat]);
   expect(tractors({ clock: 15.1, minutes: 1300 })[0]!.emoji).toBeUndefined();
 });
+
+it('has a road that is being built only since the year it was seen', () => {
+  const all = new Grounds(skyAnchor([122.99, 12.99, 123.01, 13.01]), {
+    ...{ courses: [], ponds: [] },
+    roads: [{ id: 'new', line: [place(0, 0), place(200, 0)], wide: 14, made: 'earth', from: 2024 }],
+  });
+  const view: [number, number, number, number] = [...place(-50, 50), ...place(250, -50)];
+  const names = () => all.names(view, { lng: 123, lat: 13, zoom: 18 });
+  const { taken } = all;
+  expect(names()).toEqual(['closed-road']);
+  expect(taken.holds(place(100, 5))).toBe(true);
+  expect(all.in(2025).taken).toBe(taken);
+  expect(all.in(2023).taken.holds(place(100, 5))).toBe(false);
+  expect(names()).toEqual([]);
+  expect(all.in(undefined).taken.holds(place(100, 5))).toBe(true);
+});

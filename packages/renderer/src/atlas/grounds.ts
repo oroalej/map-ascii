@@ -30,7 +30,7 @@ export class GroundsState {
         () => {},
       );
     }
-    return this.all;
+    return this.all?.in(atlas.timeline.era);
   }
 
   /** How fast the fastest of whoever is out on them goes, m/s. */

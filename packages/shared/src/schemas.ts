@@ -494,8 +494,6 @@ export const ClosedRoadGround = z.strictObject({
   name: z.string().min(1).optional(),
   osm_ids: z.array(OsmWayId).min(1).optional(),
   width_m: z.number().min(2).max(40),
-  /** A main road; without this it is a side street. */
-  main: z.literal(true).optional(),
   pieces: z
     .array(
       z.strictObject({

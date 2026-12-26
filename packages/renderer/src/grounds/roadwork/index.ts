@@ -149,7 +149,7 @@ export class RoadWork implements Troop {
           if (one) this.answers(one, at, poked, scene);
         }
     }
-    const out = storm ? [] : this.strollers.on(walks, time, minutes, rain);
+    const out = storm ? [] : this.strollers.on(walks, time, minutes, rain, midnight === undefined);
     let fastest = 0;
     for (const one of out) {
       const agent = place(one, lookOf(one, rain), LABELS[one.does]);

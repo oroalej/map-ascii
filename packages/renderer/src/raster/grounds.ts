@@ -93,15 +93,16 @@ function groundsIn(
   for (const [i, { ring, from = -Infinity }] of ponds.entries())
     if (era === undefined || era >= from)
       area(ring, { id: `grounds:pond-${i + 1}`, class: 'water_area', kind: GroundKind.pond });
-  for (const { id, name, line, wide, made, main, from = -Infinity } of roads) {
+  for (const { id, name, line, wide, made, from = -Infinity } of roads) {
     if (era !== undefined && era < from) continue;
     const pieces = clipLine(line.map(put));
     if (!pieces.length) continue;
+    // Of the least class, however wide: the larger ones are lit and loud with traffic wherever they are.
     cleared.push({ of: 'tree', along: line.map(put), by: (wide / 2 + VERGE) * unit });
     features.push({
         type: 2,
         properties: {
-          ...{ id: `grounds:${id}`, class: main ? 'road_major' : 'road_minor', kind: GroundKind.closed },
+          ...{ id: `grounds:${id}`, class: 'road_minor', kind: GroundKind.closed },
           ...{ width: wide, closed: true, made },
           ...(name && { name }),
         },

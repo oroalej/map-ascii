@@ -36,7 +36,8 @@ export class Power {
     private readonly ground: Ground,
   ) {
     const boxOf = (places: readonly LngLat[]) => around(places.map((at) => ground.meters(at)), LEANS); // prettier-ignore
-    this.yards = stations.map(({ yard }) => boxOf(yard));
+    // Some of a station may lie outside of its fence.
+    this.yards = stations.map(({ yard, gravel, frames, buses, banks }) => boxOf([yard, ...gravel, ...frames, ...buses, ...banks].flat())); // prettier-ignore
     this.boxes = [...this.yards, ...lines.flatMap(({ towers }) => towers.slice(1).map((at, i) => boxOf([towers[i]!, at])))]; // prettier-ignore
   }
 

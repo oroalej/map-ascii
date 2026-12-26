@@ -187,14 +187,13 @@ const landfillOf = (
 
 /** A road's pieces, each with a name of its own; those of one road that meet share the place where they do. */
 const roadsOf = (id: string, roads: NonNullable<LaidGrounds['roads']>): ClosedRoad[] =>
-  roads.flatMap(({ name, width_m, main, pieces }, r) =>
+  roads.flatMap(({ name, width_m, pieces }, r) =>
     pieces.map(({ line, made, from, shut }, i) => ({
       id: `${id.replace('grounds/', '')}/${r + 1}-${i + 1}`,
       ...(name && { name }),
       line,
       wide: width_m,
       made,
-      ...(main && { main }),
       ...(from !== undefined && { from }),
       ...(shut && { shut }),
     })),

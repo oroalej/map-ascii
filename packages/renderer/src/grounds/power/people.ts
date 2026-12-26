@@ -40,7 +40,7 @@ const SPARKS = { many: 9, seconds: 0.9, far: 2.6, near: 14 } as const;
 const COLORS = [0xe8f4ff, 0x9cc8ff, 0xc9b8ff] as const;
 const TAG = 0x90e4;
 
-type Yard = { station: PowerStation; ring: Spot[]; round: Way; gears: Spot[] };
+type Yard = { station: PowerStation; rings: Spot[][]; round: Way; gears: Spot[] };
 
 export class PowerPeople implements Troop {
   /** Where it hums, and how loud its wires crackle, which they do when they are wet. */
@@ -51,6 +51,7 @@ export class PowerPeople implements Troop {
   private asked = -Infinity;
   private poked: LngLat | undefined;
   private waved: { id: number; since: number } | undefined;
+  /** By the clock that also runs in a storm. */
   private sparks: { at: LngLat; since: number; id: number } | undefined;
 
   constructor(
@@ -64,7 +65,11 @@ export class PowerPeople implements Troop {
       const middle = edge.reduce<Spot>((sum, at) => plus(sum, at, 1 / edge.length), [0, 0]);
       const round = edge.map((at) => plus(at, less(middle, at), ROUND.in));
       return {
-        ...{ station, ring: meters(station.yard), round: new Way([...round, round[0]!]) },
+        ...{
+          station,
+          rings: [station.yard, ...station.gravel].map(meters),
+          round: new Way([...round, round[0]!]),
+        },
         gears: [...station.units.map(([lng, lat]) => ground.meters([lng, lat])), ...meters(station.frames.flat())], // prettier-ignore
       };
     });
@@ -100,12 +105,12 @@ export class PowerPeople implements Troop {
     }
     const changed = this.others.show(scene);
     const { sparks } = this;
-    if (sparks && time - sparks.since > SPARKS.seconds) this.sparks = undefined;
+    if (sparks && Math.abs(clock - sparks.since) > SPARKS.seconds) this.sparks = undefined;
     return {
       added,
       ...(changed && { changed }),
       ...(cues.length && { cues }),
-      ...(this.sparks && { touches: [sparkle(this.sparks, time)] }),
+      ...(this.sparks && { touches: [sparkle(this.sparks, clock)] }),
     };
   }
 
@@ -144,18 +149,18 @@ export class PowerPeople implements Troop {
   }
 
   /** The visitor touched whoever is there, or the station: then something near spits sparks. */
-  private touched(poked: LngLat, { ring, gears }: Yard, one: VisibleAgent | undefined, { wide, time }: WildScene): WildCue[] {
+  private touched(poked: LngLat, { rings, gears }: Yard, one: VisibleAgent | undefined, { wide, time, clock }: WildScene): WildCue[] {
     const at = this.ground.meters(poked);
-    if (insideOf(ring, ...at) < 0) return [];
+    if (!rings.some((ring) => insideOf(ring, ...at) > 0)) return [];
     if (one && apart(this.ground.meters([one.lng, one.lat]), at) < Math.max(ROUND.near[0], ROUND.near[1] * wide)) {
       this.waved = { id: one.drawSeed!, since: time };
       return [];
     }
     const nearest = gears.reduce((best, gear) => (apart(gear, at) < apart(best, at) ? gear : best));
     if (apart(nearest, at) > Math.max(SPARKS.near, 3 * wide)) return [];
-    const id = drawSeedOf(TAG + 1, Math.floor(time * 10));
+    const id = drawSeedOf(TAG + 1, Math.floor(clock * 10));
     const [lng, lat] = this.ground.lngLat(nearest);
-    this.sparks = { at: [lng, lat], since: time, id };
+    this.sparks = { at: [lng, lat], since: clock, id };
     return [{ kind: 'spark', id, lng, lat }];
   } // prettier-ignore
 
@@ -170,12 +175,13 @@ export class PowerPeople implements Troop {
     this.others.clear();
     this.poked = this.waved = this.sparks = undefined;
     this.asked = -Infinity;
+    this.places = [];
   }
 }
 
 /** Little blue ones that fly off and are gone. */
-function sparkle({ at, since, id }: { at: LngLat; since: number; id: number }, time: number): LiveTouch {
-  const age = time - since;
+function sparkle({ at, since, id }: { at: LngLat; since: number; id: number }, clock: number): LiveTouch {
+  const age = clock - since;
   return {
     ...{ id, at, age: 0, seconds: Infinity, layer: 'over' },
     draw({ wide, tall, mark }) {

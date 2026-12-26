@@ -95,3 +95,17 @@ it('works by day, rests at night and in a storm, and waves back', () => {
   expect(crew({ time: 5000.1 })[0]!.emoji).toMatchObject({ mood: 'wave', poke: true });
   expect(crew({ time: 5004 })[0]!.emoji?.poke).toBeUndefined();
 });
+
+it('lets nobody vanish on their way at an hour that was picked', () => {
+  const { walks } = layRoads([{ ...ROADS[0]!, line: places(0, 1480) }], meters);
+  const strollers = new Strollers();
+  const ends = [meters(placeAt(0, 0))[0], meters(placeAt(1480, 0))[0]];
+  let before = new Map<number, Spot>();
+  for (let time = 0; time < 3600; time += 2) {
+    const now = new Map(strollers.on(walks, time, 16.5 * 60, 0, true).map(({ id, at }) => [id, at])); // prettier-ignore
+    for (const [id, at] of [...before, ...now])
+      if (time && now.has(id) !== before.has(id))
+        expect(Math.min(...ends.map((end) => Math.abs(end - at[0])))).toBeLessThan(15);
+    before = now;
+  }
+});
