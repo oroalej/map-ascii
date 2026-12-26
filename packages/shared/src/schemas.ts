@@ -99,7 +99,7 @@ import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
 import { isGrounds, TILLED, type Grounds } from './grounds';
-import { GATHERINGS, isGatheringsShape, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
+import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
   ART_CHARACTERS,
@@ -2188,6 +2188,9 @@ const NthWeekdaySchema = z.strictObject({
   nth: z.int().min(1).max(5),
   offset_days: z.int().min(-31).max(31),
 }) satisfies z.ZodType<NthWeekday>;
+const HoursOfDay = z
+  .tuple([z.int().min(0).max(1440), z.int().min(0).max(1440)])
+  .refine(([from, to]) => from < to, 'it ends after it begins, on the same day');
 /** What the city's schools gather for, and when (gatherings.ts). */
 export const GatheringsSchema = z.strictObject({
   calendar: z.strictObject({
@@ -2220,12 +2223,14 @@ export const GatheringsSchema = z.strictObject({
         .strictObject({
           id: z.string().regex(/^[a-z][a-z0-9-]*$/),
           title: LocalizedText,
-          stand: z.strictObject({
-            center: LngLat,
-            length_m: z.number().min(10).max(250),
-            depth_m: z.number().min(4).max(60),
-            height_m: z.number().min(1).max(40),
-          }),
+          stand: z
+            .strictObject({
+              center: LngLat,
+              length_m: z.number().min(10).max(250),
+              depth_m: z.number().min(4).max(60),
+              height_m: z.number().min(1).max(40),
+            })
+            .optional(),
           track: z.strictObject({
             center: LngLat,
             bearing: z.number().min(0).lt(180),
@@ -2233,19 +2238,28 @@ export const GatheringsSchema = z.strictObject({
             width_m: z.number().min(30).max(120),
             lanes: z.int().min(4).max(10),
             lane_m: z.number().min(0.9).max(1.5),
+            surface: z.enum(TRACK_SURFACES).optional(),
           }),
           field: z.strictObject({
             center: LngLat,
             length_m: z.number().min(20).max(120),
             width_m: z.number().min(10).max(90),
           }),
-          meets: z.strictObject({
-            starts: z.array(NthWeekdaySchema).min(1).max(12),
-            days: z.int().min(1).max(7),
-            hours: z
-              .tuple([z.int().min(0).max(1440), z.int().min(0).max(1440)])
-              .refine(([from, to]) => from < to, 'a meet ends after it begins, on the same day'),
-          }),
+          meets: z
+            .strictObject({
+              starts: z.array(NthWeekdaySchema).min(1).max(12),
+              days: z.int().min(1).max(7),
+              hours: HoursOfDay,
+            })
+            .optional(),
+          practice: z
+            .strictObject({
+              joggers: HoursOfDay.optional(),
+              classes: HoursOfDay.optional(),
+              games: HoursOfDay.optional(),
+            })
+            .refine((on) => Object.values(on).some(Boolean), 'something goes on')
+            .optional(),
           since: z.int().optional(),
           sources: Sources,
         })
@@ -2253,7 +2267,8 @@ export const GatheringsSchema = z.strictObject({
           ({ track: { length_m, width_m, lanes, lane_m } }) =>
             length_m > width_m && width_m > 2.5 * lanes * lane_m,
           'an oval is longer than it is wide, and has ground within its lanes',
-        ),
+        )
+        .refine(({ meets, stand }) => !meets || stand, 'a meet is watched from a stand'),
     )
     .min(1)
     .max(8)

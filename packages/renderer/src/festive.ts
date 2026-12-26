@@ -13,6 +13,7 @@ import { fiesta } from './festive/fiesta';
 import { meet } from './festive/meet';
 import { newYear } from './festive/new-year';
 import { parade } from './festive/parade';
+import { practice } from './festive/practice';
 import { river } from './festive/river';
 import { street } from './festive/street';
 import type {
@@ -49,6 +50,7 @@ const LEANS_TO = 1.6;
 const PARTS: readonly (() => Festivity)[] = [
   assembly,
   meet,
+  practice,
   undas,
   fiesta,
   christmas,

@@ -1,13 +1,16 @@
 import {
   ceremonyOn,
+  holdsMeets,
   meetsOn,
+  schoolDay,
   type CityGatherings,
-  type GatheringKind,
+  type MeetVenue,
   type RuntimeVenue,
   type SchoolYard,
 } from '@atlas/shared';
 import type { Drawing } from '../drawings/frame';
 import { CEREMONY } from '../festive/assembly/hours';
+import { isPracticed } from '../festive/practice/hours';
 import type { Gathering } from '../festive/types';
 import type { Venues } from '../gatherings';
 import type { LegacyStreetFixture } from '../life/fixtures';
@@ -44,6 +47,10 @@ const near = (
 const nearVenue = ({ track }: RuntimeVenue, bounds: LngLatBounds) =>
   near(track.center, bounds, REACH.venue);
 
+/** Whether a venue is on the map of the year that is shown: one of which nobody says since when is part of today's map. */
+const isBuilt = (atlas: AtlasState, { since }: RuntimeVenue) =>
+  since === undefined ? !inPast(atlas) : atlas.timeline.year >= since;
+
 const loadFile = (atlas: AtlasState) => {
   const { gatherings, options, street } = atlas;
   if (gatherings.asked || atlas.readyMs === null) return;
@@ -70,8 +77,7 @@ export const venuesNow = (atlas: AtlasState): Drawing | undefined => {
   const { file } = gatherings;
   if (!file) return undefined;
   const bounds = viewBounds(atlas);
-  const { year } = atlas.timeline;
-  if (!file.venues.some((venue) => nearVenue(venue, bounds) && !(year < (venue.since ?? year))))
+  if (!file.venues.some((venue) => nearVenue(venue, bounds) && isBuilt(atlas, venue)))
     return undefined;
   if (gatherings.drawAsked) return gatherings.draw;
   gatherings.drawAsked = true;
@@ -79,7 +85,14 @@ export const venuesNow = (atlas: AtlasState): Drawing | undefined => {
     ({ Venues }) => {
       const venues: Venues = new Venues(file.venues);
       gatherings.draw = (gl, programs, targets, frame) =>
-        venues.draw(gl, programs, targets, frame, atlas.timeline.year, atlas.year.nature.dry);
+        venues.draw(
+          gl,
+          programs,
+          targets,
+          frame,
+          (venue) => isBuilt(atlas, venue),
+          atlas.year.nature.dry,
+        );
       atlas.drawDirty = true;
     },
     () => {},
@@ -87,22 +100,29 @@ export const venuesNow = (atlas: AtlasState): Drawing | undefined => {
   return undefined;
 };
 
-/** Whether one of them is held at this hour, on the day that is shown or because the visitor has picked it. */
-const isOn = (
+/** The day that is shown, and which of these the visitor has picked for it, whatever day it is. */
+const dayOf = ({ day, life }: AtlasState) => ({
+  date: day.folkloreDate.epochDay,
+  at: day.cityMinutes,
+  picked: life.season === day.season?.id ? day.season?.gathering : undefined,
+});
+const ceremonyNow = (atlas: AtlasState, { calendar, ceremony }: CityGatherings) => {
+  const { date, at, picked } = dayOf(atlas);
+  return !!ceremony && at >= ceremony.at - CEREMONY.before && at < ceremony.at + CEREMONY.after && (picked === 'flag-ceremony' || ceremonyOn(calendar, ceremony, date)); // prettier-ignore
+};
+const meetNow = (atlas: AtlasState, { calendar }: CityGatherings, { meets }: MeetVenue) => {
+  const { date, at, picked } = dayOf(atlas);
+  return at >= meets.hours[0] && at < meets.hours[1] && (picked === 'sports-meet' || meetsOn(calendar, meets, date)); // prettier-ignore
+};
+/** Who trains at an oval; whoever has picked a school's day has one with classes. */
+const practiceNow = (
   atlas: AtlasState,
-  file: CityGatherings,
-  kind: GatheringKind,
-  venue?: RuntimeVenue,
-): boolean => {
-  const { day, life } = atlas;
-  const picked = day.season?.gathering === kind && life.season === day.season.id;
-  const date = day.folkloreDate.epochDay;
-  const at = day.cityMinutes;
-  const { calendar, ceremony } = file;
-  if (kind === 'flag-ceremony')
-    return !!ceremony && at >= ceremony.at - CEREMONY.before && at < ceremony.at + CEREMONY.after && (picked || ceremonyOn(calendar, ceremony, date)); // prettier-ignore
-  const { meets } = venue!;
-  return at >= meets.hours[0] && at < meets.hours[1] && (picked || meetsOn(calendar, meets, date));
+  { calendar }: CityGatherings,
+  venue: RuntimeVenue,
+): Gathering['practice'] => {
+  const { date, at, picked } = dayOf(atlas);
+  const school = !!picked || schoolDay(calendar, date);
+  return isPracticed(venue.practice, at, school) ? { venue, school } : undefined;
 };
 
 /** What the schools in view have on just now, or nothing. */
@@ -114,15 +134,27 @@ export const gatheringNow = (atlas: AtlasState): Gathering | undefined => {
   const key = `${Math.floor(day.cityMinutes)}/${day.folkloreDate.epochDay}/${day.season?.id}/${atlas.life.season}/${day.midnight}`;
   // The bounds are the same object for as long as the view stays.
   if (gatherings.now?.key !== key || gatherings.now.bounds !== bounds) {
-    const yards: readonly SchoolYard[] = isOn(atlas, file, 'flag-ceremony')
+    const yards: readonly SchoolYard[] = ceremonyNow(atlas, file)
       ? file.yards.filter(({ at }) => near(at, bounds, REACH.yard))
       : [];
-    const venue = file.venues.find(
-      (one) => nearVenue(one, bounds) && isOn(atlas, file, 'sports-meet', one),
-    );
+    let venue: MeetVenue | undefined;
+    let practice: Gathering['practice'];
+    // Of two ovals the one nearer to the middle of the view.
+    let nearest = Infinity;
+    for (const one of file.venues) {
+      if (!nearVenue(one, bounds)) continue;
+      // Whoever trains there on other days watches the meet.
+      if (holdsMeets(one) && meetNow(atlas, file, one)) venue ??= one;
+      else {
+        const [lng, lat] = one.track.center;
+        const far = Math.hypot(2 * lng - bounds[0] - bounds[2], 2 * lat - bounds[1] - bounds[3]);
+        const trains = far < nearest && practiceNow(atlas, file, one);
+        if (trains) [practice, nearest] = [trains, far];
+      }
+    }
     // By the city's clock, while that runs.
     const from = day.midnight !== undefined && file.ceremony ? day.midnight + file.ceremony.at * 60 : undefined; // prettier-ignore
-    const is = yards.length || venue ? { yards, from, venue } : undefined;
+    const is = yards.length || venue || practice ? { yards, from, venue, practice } : undefined;
     gatherings.now = { key, bounds, is };
   }
   const { is } = gatherings.now;
