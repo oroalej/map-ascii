@@ -954,7 +954,7 @@ export function stepFrame(
     // What caps its step does so along the route.
     const inner =
       m.vehicle && distance > 0
-        ? innerPace(life, m, Math.min(life.caps[i]! * dt, seamRoom) / distance)
+        ? innerPace(life, m, distance, Math.min(life.caps[i]! * dt, seamRoom) / distance)
         : 1;
     const swung = Math.min(1, inner);
     // Unguarded craft have no rejected trials; avoid allocating rollback snapshots for them.

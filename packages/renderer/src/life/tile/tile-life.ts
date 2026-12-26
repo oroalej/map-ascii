@@ -416,6 +416,7 @@ export class TileLife {
   ownership?: (p: { x: number; y: number }) => boolean;
   readonly commerceStallsRng: () => number;
   readonly vendorRestrictedLineIds: ReadonlySet<number>;
+  readonly serviceStreetIds: ReadonlySet<number>;
   readonly commercePeopleRng: () => number;
   commerceAdmitted = false;
   junctionIndex!: JunctionIndex;
@@ -909,6 +910,7 @@ export class TileLife {
     this.rushRng = random(seed ^ 0x5a17d3e9);
     this.commerceStallsRng = random(seed ^ 0xa24baed5);
     this.vendorRestrictedLineIds = new Set(geo.vendorRestrictedLineIds);
+    this.serviceStreetIds = new Set(geo.serviceStreetIds);
     this.commercePeopleRng = random(seed ^ 0x9fb21c65);
     const lines = geo.kinds.length;
     this.along = new Float64Array(geo.coords.length / 2);
