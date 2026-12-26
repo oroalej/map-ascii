@@ -4,7 +4,7 @@
 import { CellBit } from '../../life/config';
 import { Flag } from '../../shaders/drawings/agents';
 import { isBlinker, Role } from '../stamps';
-import { fits, gather, lightOf, recall, stayed } from './crowd';
+import { dim, fits, gather, lightOf, recall, stayed } from './crowd';
 import {
   count,
   covered,
@@ -69,10 +69,10 @@ export function shown(slots: readonly [number, number], standing = false, time =
       (one) => solid[one] === vehicles && !(flagsOf(one) & CellBit.bird) && !lowest[one],
     );
     taken.fill(0);
+    const crowd = all.filter(crowds);
     // Whoever was there keeps their place, whoever comes up to them.
-    for (const known of [true, false])
-      for (const one of all) {
-        if (!crowds(one) || stayed(one) !== known) continue;
+    for (const ones of [crowd.filter(stayed), crowd.filter((one) => !stayed(one))])
+      for (const one of ones) {
         const flags = flagsOf(one);
         const { cols, rows } = drawn[one]!;
         const [col, row] = placeOf(one);
@@ -87,7 +87,7 @@ export function shown(slots: readonly [number, number], standing = false, time =
         const fit = fits(one, lost, !!under, time);
         const light = lightOf(one, fit, time);
         if (!light) gone.add(one);
-        else if (light < 1) list[one * STRIDE + 2]! += 1 - light;
+        else if (light < 1) list[one * STRIDE + 2] = dim(list[one * STRIDE + 2]!, light);
         if (fit) covered(...who);
         else leaves.add(one);
       }

@@ -17,6 +17,8 @@ export const CROWD = {
   away: 0.5,
   /** How long they take to come and go, s. */
   fades: 0.2,
+  /** In how many steps. The dimming goes along in the fraction of a stamp's column (`dim`). */
+  steps: 64,
 } as const;
 
 /** More of them than ever go as one. */
@@ -78,12 +80,16 @@ export function fits(one: number, lost: number, under: boolean, time: number): b
   return shows;
 }
 
-/** How much of their light somebody has by now, 0-1: they come and go bit by bit. */
+/** How much of their light somebody has by now, 0-1, in whole `steps`: they come and go bit by bit. */
 export function lightOf(one: number, shows: boolean, time: number): number {
   const had = known[one];
   if (!had) return +shows;
   // Whoever is new is there a little already.
   const by = Math.max(time - had.time, had.light ? 0 : 0.04) / CROWD.fades;
   had.time = time;
-  return (had.light = clamp(had.light + (shows ? by : -by)));
+  had.light = clamp(had.light + (shows ? by : -by));
+  return Math.round(had.light * CROWD.steps) / CROWD.steps;
 }
+
+/** A stamp's column on the sheet with how dim its instance is in the fraction of it, for the shader. */
+export const dim = (column: number, light: number) => Math.floor(column) + (light < 1 ? 1 - light : 0); // prettier-ignore

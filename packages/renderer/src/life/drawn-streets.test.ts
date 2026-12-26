@@ -6,7 +6,7 @@ import { continuityMover, continuityTile, left } from './testing/continuity';
 import { worldTiles } from './testing/scenarios';
 
 it('shows vehicles from afar only where their street is drawn, but a siren anywhere', () => {
-  const seen = (kind: LifeLine, meters: number, service = false, siren = false) => {
+  const seen = (kind: LifeLine, zoom: number, service = false, siren = false) => {
     const tile = continuityTile(left, kind);
     if (service) tile.life.serviceStreetIds = [77];
     const world = new LifeWorld();
@@ -16,19 +16,17 @@ it('shows vehicles from afar only where their street is drawn, but a siren anywh
     const m = continuityMover(life!, 1000);
     if (siren) m.siren = {} as typeof m.siren;
     life!.movers.push(m);
-    Object.assign(world, { effectCellMeters: meters });
-    return world.visible(15, 1, tileToLngLat(left, m)).some((a) => a.kind === 'vehicle');
+    return world.visible(zoom, 1, tileToLngLat(left, m)).some((a) => a.kind === 'vehicle');
   };
   const { roadMajor, roadMid, roadMinor } = LifeLine;
-  // Near enough for the smallest, then without the drives, then without any small street.
-  expect([roadMajor, roadMid, roadMinor].map((kind) => seen(kind, 6))).toEqual([true, true, true]);
-  expect(seen(roadMinor, 6, true)).toBe(true);
-  expect(seen(roadMinor, 13)).toBe(true);
-  expect(seen(roadMinor, 13, true)).toBe(false);
-  expect([roadMajor, roadMid, roadMinor].map((kind) => seen(kind, 26))).toEqual([
-    true,
-    true,
+  // The drives are the first to go, where a character covers 10 m: from zoom 15.38 out, here.
+  for (const zoom of [15, 15.36, 15.4, 16])
+    expect([roadMajor, roadMid, roadMinor].map((kind) => seen(kind, zoom))).toEqual([true, true, true]); // prettier-ignore
+  expect([15, 15.36, 15.4, 16].map((zoom) => seen(roadMinor, zoom, true))).toEqual([
     false,
+    false,
+    true,
+    true,
   ]);
-  expect(seen(roadMinor, 26, false, true)).toBe(true);
+  expect(seen(roadMinor, 15, true, true)).toBe(true);
 });

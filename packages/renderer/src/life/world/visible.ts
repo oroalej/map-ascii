@@ -1,5 +1,6 @@
 /** Everybody who is to be drawn now. */
 import { bandVisibility, traitOf } from '@atlas/shared';
+import { characterMeters } from '../../characters';
 import { leastRank, RoadRank } from '../../raster/road-records';
 import { EXTENT, lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { EMPTY_PUFFS } from '../agent-frame';
@@ -123,7 +124,7 @@ export function visible(
   world.lots.fill(levels);
   const soaked = (weather.wet ?? weather.rain) > SPRAY.wet;
   const shows = (kind: AgentKind) => bandVisibility(LIFE_ZOOM[kind], zoom) >= 1;
-  const least = leastRank(world.effectCellMeters);
+  const least = leastRank(characterMeters({ lng: center[0], lat: center[1], zoom }));
   const out: VisibleAgent[] = [];
   const tapOwners = world.tapSources;
   tapOwners?.begin();
