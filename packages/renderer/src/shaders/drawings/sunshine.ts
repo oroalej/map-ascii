@@ -71,9 +71,15 @@ const LIT: Partial<Record<keyof typeof Ground, readonly [number, number, number,
 
 /**
  * Bare ground is what lies between houses and streets, and should not be louder than they are: over so
- * many m a character it goes from the full characters above to one even grain, and dimmer.
+ * many m a character it goes from the full characters above to an even grain, and dimmer. The grain is
+ * finer and darker in patches so many m wide, or a large lot would be a grid.
  */
-export const EVEN = { over: [0.65 * FITS.kerbs, 1.2 * FITS.kerbs], light: [0.85, 0.68] } as const;
+export const EVEN = {
+  over: [0.65 * FITS.kerbs, 1.2 * FITS.kerbs],
+  light: [0.85, 0.68],
+  patch: 18,
+  worn: 0.7,
+} as const;
 
 /**
  * Grass grows in tufts, or a lawn would be a sheet of one character: thick and bright in them, thin and
@@ -91,8 +97,8 @@ export const TUFTS = {
   share: 0.28,
   light: [0.6, 1],
 } as const;
-const tuft = (meters: number, name: string) =>
-  `skyNoise(meters, ${Math.round(SKY.wrap / meters)}, ${utilitySeed(`tufts:${name}`)}u)`;
+const noise = (meters: number, name: string) =>
+  `skyNoise(meters, ${Math.round(SKY.wrap / meters)}, ${utilitySeed(`sunshine:${name}`)}u)`;
 
 const kinds = Object.keys(LIT) as (keyof typeof LIT)[];
 
@@ -109,11 +115,10 @@ ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${dirtAtGlsl}
 // How thick the grass is here, 0-1, where a character covers so many m.
-float lushAt(vec2 mid, float across) {
-  vec2 meters = u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep;
+float lushAt(vec2 meters, float across) {
   float near = 1.0 - smoothstep(${TUFTS.near.map(float).join(', ')}, across), far = smoothstep(${TUFTS.far.map(float).join(', ')}, across);
-  float tufts = near * ${tuft(TUFTS.small, 'small')} + (1.0 - near - far) * ${tuft(TUFTS.middle, 'middle')} + far * ${tuft(TUFTS.large, 'large')};
-  return smoothstep(0.36, 0.62, mix(tufts, ${tuft(TUFTS.broad, 'broad')}, ${float(TUFTS.share)}));
+  float tufts = near * ${noise(TUFTS.small, 'small')} + (1.0 - near - far) * ${noise(TUFTS.middle, 'middle')} + far * ${noise(TUFTS.large, 'large')};
+  return smoothstep(0.36, 0.62, mix(tufts, ${noise(TUFTS.broad, 'broad')}, ${float(TUFTS.share)}));
 }
 vec4 litAs(int made) {
 ${kinds.map((kind) => `  if (made == ${Ground[kind]}) return vec4(${LIT[kind]!.map(float).join(', ')});`).join('\n')}
@@ -172,8 +177,10 @@ void main() {
   bool grows_ = made == ${Ground.grass} || made == ${Ground.court} || (pick.g > 1.1 * pick.r && made != ${Ground.field});
   // How much of its light it has, and how far it is one even grain.
   float full = 1.0, even = 0.0;
+  bool fine = false;
+  vec2 meters = u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep;
   if (!u_afar && grows_) {
-    float lush = lushAt(mid, u_box.x / u_perMeter);
+    float lush = lushAt(meters, u_box.x / u_perMeter);
     // Fewer of them get fuller between the tufts, and some of what stood there is only a stalk.
     dice += 0.75 * (1.0 - lush);
     if (die < lit && float(hash >> 16u & 255u) / 255.0 > 0.5 + lush) glyph = glyph == '"' || glyph == 'v' ? ',' : glyph == ',' || glyph == ';' || glyph == ''' ? '.' : glyph;
@@ -181,6 +188,9 @@ void main() {
   } else if (!u_afar && made != ${Ground.field}) {
     even = smoothstep(${EVEN.over.map(float).join(', ')}, u_box.x / u_perMeter);
     full = mix(${EVEN.light.map(float).join(', ')}, even);
+    float patch_ = ${noise(EVEN.patch, 'patch')};
+    fine = patch_ + 0.2 * (dice - 0.5) < 0.5;
+    full *= mix(1.0, mix(${float(EVEN.worn)}, 1.15, smoothstep(0.3, 0.7, patch_)), even);
   }
   if (u_afar) {
     // From afar it is what is between the houses: too much of it, and they are lost. Grass can be
@@ -188,7 +198,7 @@ void main() {
     lit *= grows_ ? 0.7 : 0.85;
     dice += grows_ ? 0.45 : u_box.x > 5.0 * u_perMeter ? 0.5 : 0.3;
   }
-  if (grain && die < min(lit, even)) glyph = ((site().x + site().y) & 1) == 0 ? ':' : '.';
+  if (grain && die < min(lit, even)) glyph = ((site().x + site().y) & 1) == 0 ? (fine ? '.' : ':') : fine ? ' ' : '.';
   else if (die < lit && made != ${Ground.field}) {
     bool earth = made == ${Ground.earth} || made == ${Ground.spot};
     glyph = grows_ ? green(glyph, dice) : earth ? soil(glyph, dice) : bare(glyph, dice);
