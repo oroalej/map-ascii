@@ -89,6 +89,7 @@ export const WORKS = {
   pothole: 0x957a60,
   cone: 0xff7a1c,
   sack: 0x808594,
+  dump: 0xb9b2a4,
   skid: 0x4a4d54,
   shards: 0xdfe8f0,
   lot: 0xb89468,
@@ -237,7 +238,8 @@ export const characterMeters = (camera: CameraState) =>
   metersPerCssPx(camera) * characterWidth(camera.zoom);
 
 /** Whether houses, streets and whoever moves are down to a character each (`FAR`). */
-export const isFar = (camera: CameraState) => ramp(characterMeters(camera), ASCII.far) > FAR.from;
+export const isFar = (camera: CameraState) => isFarAt(characterMeters(camera));
+export const isFarAt = (meters: number) => ramp(meters, ASCII.far) > FAR.from;
 /** Whether a river is one band without banks of its own (shaders/band.ts). */
 export const bandShows = (camera: CameraState) => characterMeters(camera) >= ASCII.far[1];
 

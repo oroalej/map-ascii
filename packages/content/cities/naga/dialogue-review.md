@@ -642,3 +642,15 @@ Four original one-speaker calls with fifteen other wordings, for the crowds of `
 
 - Bikol's own words throughout: nguna (not muna), lunad (sakay), sain and hain (saan, nasaan), gabos (lahat), uran (ulan), makusog (malakas), digdi (dito). "Bag", "boss" and "tricycle" are loans.
 - Least certain: "Digdi kita maluwas!" for "we go out this way", and "Lindong nguna" for "take cover": LINDÓNG is shade, also of a tree in the sun.
+
+## At the landfill (2026-12-26)
+
+Two original one-speaker calls with five other wordings, for the trucks at the landfill in San Isidro. They are cheers with `conditions.works`, so nobody else says them. **No native speaker has checked them.**
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| works-backing-up | Atras pa! / Sige, atras! / Hinay-hinay sana! / Hop, tama na!! | whoever waves a truck back to the garbage |
+| works-emptied | Tapos na! Balik na kita! / Mayo nang laog! / Saro pang biyahe ngunyan! | its driver, once it is empty |
+
+- `Atras`, `hop` and `biyahe` are loans that drivers use all over the country.
+- To ask a Naga speaker: whether people say `hinay-hinay` or `luway-luway` to a driver.

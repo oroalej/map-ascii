@@ -121,6 +121,7 @@ const drawnNow = (
       touches:
         wild.fields?.touches.length ||
         wild.wildlife?.touches.length ||
+        wild.grounds.now(atlas)?.touches.length ||
         storm.sights?.touches.length ||
         watered(atlas)?.touches.length ||
         fire.fireTouches.length
@@ -130,6 +131,7 @@ const drawnNow = (
               ...(wild.fields?.touches ?? []),
               ...answers.touching,
               ...(wild.wildlife?.touches ?? []),
+              ...(wild.grounds.now(atlas)?.touches ?? []),
               ...fire.fireTouches,
             ]
           : answers.touching,
@@ -137,6 +139,7 @@ const drawnNow = (
       raised: inPast(atlas) ? undefined : atlas.raised.all,
       boards: atlas.billboards.all?.standing,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
+      grounds: wild.grounds.now(atlas)?.draw,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
       brooks: watered(atlas)?.drawBrooks,
@@ -486,6 +489,7 @@ const drawFrame = (
     minutes: day.cityMinutes,
     midnight: day.midnight,
     nature: year.nature,
+    taken: wild.grounds.now(atlas)?.taken,
   });
   wild.water?.settle(people.landTiles, year.restRiver, viewBounds(atlas));
   flowWater(atlas);

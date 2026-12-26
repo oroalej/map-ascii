@@ -69,7 +69,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'courts' | 'pumps' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'landfill' | 'large-fields' | 'courts' | 'pumps' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -250,6 +250,8 @@ const WILD: readonly (readonly [
     | 'swallows'
     | 'screens'
     | 'billboards'
+    | 'landfill'
+    | 'large-fields'
     | 'courts'
     | 'pumps'
   ),
@@ -274,6 +276,8 @@ const WILD: readonly (readonly [
   ['swallows', 'Swallows that sleep in town (simulated)', '^v^v', 0xb9c4f4],
   ['screens', 'LED screens (illustrative)', '@#%*@', 0x5aa8ff],
   ['billboards', 'Billboards (illustrative)', '|SALE|', 0xe04838],
+  ['landfill', 'Landfill at work (simulated)', '%*&:~', 0xb08a5c],
+  ['large-fields', 'Large fields worked by tractors (illustrative)', '=:=|', 0xc4643c],
   ['courts', 'Covered courts and their games (simulated)', '[#]o:', 0xff9a50],
   ['pumps', 'Gas pumps (illustrative)', '|88|=', 0xf2c23c],
   ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],

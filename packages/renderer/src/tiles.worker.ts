@@ -2,7 +2,15 @@
  * Tile worker: fetches tiles from the PMTiles archive (HTTP range requests), decodes them, and
  * converts them to typed arrays for the cell pass, off the main thread.
  */
-import { isQuarters, readRoofColors, waysOf, type Quarters, type RoofColors } from '@atlas/shared';
+import {
+  isGrounds,
+  isQuarters,
+  readRoofColors,
+  waysOf,
+  type Grounds,
+  type Quarters,
+  type RoofColors,
+} from '@atlas/shared';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
@@ -17,6 +25,7 @@ import {
 } from './raster/geometry';
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
 import { createGreens, GREENS, type GreensSource } from './raster/greens';
+import { withGrounds } from './raster/grounds';
 import { prepareMemorialSites } from './life/seasonal-candles';
 import { packAreas } from './life/areas';
 import { placeChickens } from './life/chicken-yards';
@@ -49,6 +58,8 @@ let old: OldTreesHere | undefined;
 /** What kind of place each part of the city is, once it is known; tiles wait for it, but no longer than this, ms. */
 const QUARTERS_WAIT = 4000;
 let quarters: Promise<Quarters | undefined> | undefined;
+/** Its golf course and ponds that no map has; tiles wait as long for them. */
+let grounds: Promise<Grounds | undefined> | undefined;
 /** The woods, grass and fields that no map has. */
 let greens: GreensSource | undefined;
 /** What color its roofs are, waited for in the same way. */
@@ -125,6 +136,12 @@ async function handle(request: WorkerRequest) {
     if (of) scope.postMessage({ type: 'quarters', quarters: of });
     return;
   }
+  if (request.type === 'grounds') {
+    grounds = awaited(request.url, (data) => (isGrounds(data) ? data : undefined));
+    const of = await grounds;
+    if (of) scope.postMessage({ type: 'grounds', grounds: of });
+    return;
+  }
   if (request.type === 'greens') {
     greens = createGreens(request.url);
     return;
@@ -143,12 +160,13 @@ async function handle(request: WorkerRequest) {
   if (!archive) throw new Error('tile requested before init');
   /** Before today's map: little is known of it but where its streets and houses stood. */
   const past = era !== undefined && era < mapFrom;
-  const [response, parts, colors, grown] = await Promise.all([
+  const [response, parts, colors, grown, laid] = await Promise.all([
     archive.getZxy(z, x, y),
     quarters,
     roofColors,
     // Seen by satellites of today, and so in the few years that the map goes back.
     request.type === 'residential' || past ? undefined : greens?.({ z, x, y }),
+    request.type === 'residential' || past ? undefined : grounds,
   ]);
   // Another year has ground of its own where the archive has none, and so has what grows in the country.
   if (!response && !grown && era === undefined) {
@@ -176,8 +194,9 @@ async function handle(request: WorkerRequest) {
     ]);
     return;
   }
+  const all = grown ? { ...layers, [GREENS]: grown } : layers;
   const geometry = buildTileGeometry(
-    grown ? { ...layers, [GREENS]: grown } : layers,
+    laid ? withGrounds(all, laid, { z, x, y }, era) : all,
     registry,
     { z, x, y },
     maxZoom,

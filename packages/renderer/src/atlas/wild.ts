@@ -16,6 +16,7 @@ import type { WildScene } from '../wildlife/scene';
 import { rollingGust, showBubble } from './answers';
 import { lampsDay, sharedTime } from './day';
 import { eventRun } from './events';
+import { GroundsState } from './grounds';
 import { listen } from './noises';
 import { type AtlasState, lifeActive } from './state';
 import { swollen } from './storm';
@@ -39,6 +40,9 @@ export class WildState {
 
   /** The rice fields, for a city that has them (fields/). */
   fields: Fields | undefined;
+
+  /** The golf courses and ponds that no map has (grounds/). */
+  readonly grounds = new GroundsState();
 }
 
 /** When crews are out on the river, minutes past midnight. */
@@ -130,10 +134,13 @@ export const withWildlife = (
       storm: weather.stormy,
       leans: !!tiltSeen(atlas),
     });
-  // They know those of the fields as they do everyone else: an egret goes with a plow as well.
   // The waves of the boats, before what floats is rocked by them.
   if (watered(atlas)) wild.water!.update(wildScene(atlas, all, cursor));
   else wild.water?.clear();
+  // The wild ones know those of the fields as they do everyone else: an egret goes with a plow as well.
+  const grounds = wild.grounds.now(atlas);
+  // In a storm their work stays as it is (`stormSince`), like that of the rice fields.
+  if (grounds) all = grounds.update({ ...wildScene(atlas, all, cursor), wind, gust, midnight: atlas.day.midnight, storm: weather.stormy, time: weather.stormSince ?? sharedTime(atlas) }); // prettier-ignore
   if (wild.wildlife)
     all = wild.wildlife.update({
       ...wildScene(atlas, all, cursor),
@@ -141,7 +148,7 @@ export const withWildlife = (
       gust,
       noises: listen(atlas, agents),
     });
-  for (const cues of [wild.fields?.cues, wild.water?.cues, wild.wildlife?.cues])
+  for (const cues of [wild.fields?.cues, wild.water?.cues, wild.wildlife?.cues, grounds?.cues])
     for (const cue of cues ?? []) {
       atlas.emit('cue', cue);
       if (isHeard(cue) && people.heard.length < 4) people.heard.push(cue);

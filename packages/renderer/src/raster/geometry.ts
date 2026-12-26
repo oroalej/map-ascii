@@ -136,6 +136,7 @@ import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } f
 import { tileMarks } from './tile-marks';
 import { bankClumps, CLUMPS } from './bank-trees';
 import { creekBands } from './creek-trees';
+import { GroundKind } from './grounds';
 import { plantedSeed } from './groves';
 import { DRIVES, driveways, type DriveStreet, type House } from './driveways';
 import { emptyLots, lotBars } from './empty-lots';
@@ -2198,7 +2199,9 @@ export function buildTileGeometry(
                 )) ||
               (isRoofBuilding(className) && height === 0) ||
               ['parking', 'pitch', 'park', 'paving', 'farmland'].includes(className) ||
-              ['landuse=cemetery', 'amenity=grave_yard'].includes(String(feature.properties.kind))
+              ['landuse=cemetery', 'amenity=grave_yard', GroundKind.golf].includes(
+                String(feature.properties.kind),
+              )
             )
               life.area('peddler-exclusion', polygon);
             if (className === 'parking') life.area('parking', polygon);
@@ -2288,14 +2291,21 @@ export function buildTileGeometry(
           // These footprints are read-only folklore inputs, never population or obstacles.
           if (!isRegion && (folkloreSidecars || harvestSidecars) && className === 'farmland')
             life.field(featureId, className, polygon);
-          if (folkloreSidecars && !isRegion && className === 'grass')
+          if (
+            folkloreSidecars &&
+            !isRegion &&
+            className === 'grass' &&
+            feature.properties.kind !== GroundKind.golf
+          )
+            // prettier-ignore
             life.field(featureId, className, polygon);
           // Grass that nobody has mapped is no lawn: houses may be built there.
           if (
             lawnSidecars &&
             !isRegion &&
             className === 'grass' &&
-            feature.properties.wild !== true
+            feature.properties.wild !== true &&
+            feature.properties.kind !== GroundKind.golf
           )
             life.lawn(polygon);
           if (folkloreSidecars && !isRegion && className === 'building_hospital') {

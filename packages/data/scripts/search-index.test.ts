@@ -42,6 +42,7 @@ it('uses explicit stable label anchors for searchable areas instead of an exteri
     landcover: [],
     details: [],
     cemeteries: [],
+    grounds: [],
     dishes: [],
     processions: [],
   } satisfies ContentBundle;
