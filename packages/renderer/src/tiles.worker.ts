@@ -29,7 +29,8 @@ import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles
 import { createGreens, GREENS, type GreensSource } from './raster/greens';
 import { createOverlay, MISSED, overlaid, type Layers, type Overlay } from './raster/overlay';
 import { mayHold, withGrounds } from './raster/grounds';
-import { withSites } from './raster/sites';
+import { withRows } from './raster/rows';
+import { SITES, withSites } from './raster/sites';
 import { prepareMemorialSites } from './life/seasonal-candles';
 import { packAreas } from './life/areas';
 import { placeChickens } from './life/chicken-yards';
@@ -220,7 +221,8 @@ async function handle(request: WorkerRequest) {
     ]);
     return;
   }
-  const { layers: all, trucks } = withSites(grown ? { ...layers, [GREENS]: grown } : layers, {
+  const parted = withRows(layers, present[SITES], { z, x, y });
+  const { layers: all, trucks } = withSites(grown ? { ...parted, [GREENS]: grown } : parted, {
     z,
     x,
     y,
