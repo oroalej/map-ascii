@@ -194,6 +194,12 @@
       "camera": { "lat": 13.6203, "lng": 123.1896, "zoom": 16.6 }
     },
     {
+      "id": "evening",
+      "shows": "Tables, bulbs and grills along Magsaysay Avenue at night",
+      "camera": { "lat": 13.6306, "lng": 123.1975, "zoom": 19.8 },
+      "timed": ["night"]
+    },
+    {
       "id": "tree-walls",
       "shows": "Walls of trees between fields below Isarog",
       "camera": { "lat": 13.667, "lng": 123.3043, "zoom": 17.3 }
@@ -212,12 +218,6 @@
       "id": "red-fields",
       "shows": "Large red fields that tractors plow, harrow and plant strip by strip",
       "camera": { "lat": 13.6226, "lng": 123.2556, "zoom": 17.6 }
-    },
-    {
-      "id": "evening",
-      "shows": "Tables, bulbs and grills along Magsaysay Avenue at night",
-      "camera": { "lat": 13.6306, "lng": 123.1975, "zoom": 19.8 },
-      "timed": ["night"]
     },
     {
       "id": "esplanade",
@@ -261,6 +261,11 @@
       "id": "power-station",
       "shows": "The Naga Converter Station: steel frames, wires, gravel and the pylons that run out of it",
       "camera": { "lat": 13.6135, "lng": 123.2382, "zoom": 18 }
+    },
+    {
+      "id": "beyond",
+      "shows": "Past the city line: roads, houses and fields go on into the next town",
+      "camera": { "lat": 13.6605, "lng": 123.186, "zoom": 16.5 }
     }
   ]
 }

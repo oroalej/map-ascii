@@ -647,7 +647,7 @@ Four original one-speaker calls with fifteen other wordings, for the crowds of `
 
 ## An evening outside (2026-12-26)
 
-Two original one-speaker calls with nine other wordings, for the streets of `life.nightlife`, as cheers with `conditions.works`. The owner confirmed "Kakan na kamo!" and "Abaanang aso!" on 2026-12-26. **No native speaker has checked the other nine.** With these the catalog has 778 of 800 entries.
+Two original one-speaker calls with nine other wordings, for the streets of `life.nightlife`, as cheers with `conditions.works`. The owner confirmed "Kakan na kamo!" and "Abaanang aso!" on 2026-12-26. **No native speaker has checked the other nine.** With these the catalog has 745 of 800 entries (after the joining below).
 
 | ID | Bikol | Said by |
 | --- | --- | --- |

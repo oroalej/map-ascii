@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { type RoofColors, roofNumber } from '@atlas/shared';
 import type { WorkerRequest } from './tiles';
 import type * as PMtilesModule from 'pmtiles';
+import type * as OverlayModule from './raster/overlay';
+import { MISSED } from './raster/overlay';
 import { FetchSource, type Source } from 'pmtiles';
 import { RangeCacheSource } from './range-cache';
 const fixtures = vi.hoisted(() => ({
@@ -12,6 +14,7 @@ const fixtures = vi.hoisted(() => ({
   memorials: vi.fn(),
   chickens: vi.fn(),
   greens: vi.fn(),
+  overlay: vi.fn(),
 }));
 
 vi.mock('./life/seasonal-candles', () => ({ prepareMemorialSites: fixtures.memorials }));
@@ -20,6 +23,10 @@ vi.mock('./life/chicken-yards', () => ({ placeChickens: fixtures.chickens }));
 vi.mock('./raster/greens', () => ({
   GREENS: 'greens',
   createGreens: () => fixtures.greens,
+}));
+vi.mock('./raster/overlay', async (load) => ({
+  ...(await load<typeof OverlayModule>()),
+  createOverlay: () => fixtures.overlay,
 }));
 vi.mock('@mapbox/vector-tile', () => ({
   VectorTile: class {
@@ -419,5 +426,42 @@ it('adds what satellites see, also where the archive has no tile, but not long a
     await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalled());
     const layers = fixtures.geometry.mock.lastCall![0] as Record<string, unknown>;
     expect(layers.greens, `${era}`).toBe(era ? undefined : grown);
+  }
+});
+
+it('adds what another archive has, also where the own one has no tile', async () => {
+  vi.resetModules();
+  const scope = { postMessage: vi.fn(), onmessage: null as ((event: object) => void) | null };
+  vi.stubGlobal('self', scope);
+  const roads = { extent: 4096, length: 0 };
+  await import('./tiles.worker');
+  const send = (data: object) => scope.onmessage!({ data });
+  send({ type: 'init', url: '/test.pmtiles' });
+  await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalled());
+  send({
+    type: 'overlay',
+    url: '/test.beyond.pmtiles',
+    cover: { z: 0, x: 0, y: 0, rows: ['#'], from: 0 },
+  });
+  for (const [data, added] of [
+    [new ArrayBuffer(0), { roads }],
+    [undefined, { roads }],
+    [undefined, undefined],
+    [undefined, MISSED],
+  ] as const) {
+    fixtures.geometry.mockClear();
+    scope.postMessage.mockClear();
+    fixtures.fetch.mockResolvedValue(data && { data });
+    fixtures.overlay.mockResolvedValue(added);
+    send({ type: 'tile', key: 'a', z: 16, x: 1, y: 2 });
+    await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalled());
+    expect(fixtures.overlay).toHaveBeenLastCalledWith({ z: 16, x: 1, y: 2 });
+    if (typeof added === 'object') {
+      expect(fixtures.geometry.mock.lastCall![0]).toMatchObject({ roads: { length: 0 } });
+      continue;
+    }
+    expect(fixtures.geometry).not.toHaveBeenCalled();
+    // One that it missed is asked for again.
+    expect(scope.postMessage.mock.lastCall![0]).toMatchObject({ partial: added === MISSED });
   }
 });
