@@ -215,6 +215,7 @@ const NEAR = [
   linkWalls,
   linkMarks,
   linkBeds,
+  linkBlocks,
 ];
 const STREETS = [roadProgram, linkGround];
 

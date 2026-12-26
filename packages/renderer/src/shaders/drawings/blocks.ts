@@ -4,6 +4,9 @@
  * ends, a street runs or a church stands. So whatever is among houses becomes one even field of `#` in
  * a tone of its quarter, fuller where they stand close, and only the large roofs and those with a
  * class of their own keep their color. Streets, rivers and all that grows stay as they are.
+ *
+ * Nearer than that every roof has its own characters, and wears the quarter's tone the more the farther
+ * off it is (`u_toned`), so that the paints come in one by one and none of it is confetti on the way.
  */
 import { classId, roofClasses, type RenderClass } from '../../classes';
 import { skyNoiseGlsl } from '../../life/sky';
@@ -34,6 +37,9 @@ export const BLOCK = {
   pointed: 1.6,
   /** How much brighter a roof is that keeps its color. */
   stands: 1.3,
+  /** How much of its own paint a roof gives up for the tone, just before it is a block, and how bright the ground between is then. */
+  toned: 0.88,
+  bare: 0.55,
 } as const;
 
 /** The tone of each kind of quarter, calm enough for streets and large roofs to stand out from it. */
@@ -76,6 +82,7 @@ uniform sampler2D u_picks;     // the characters as they are
 uniform sampler2D u_subId;
 uniform sampler2D u_glyphs;
 uniform float u_calm;          // 0-1: how far the houses are blocks
+uniform float u_toned;         // 0-1: how far roofs that aren't wear the tone of their quarter
 uniform vec3 u_air;            // the color the hour gives everything, and how bright it is
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
@@ -108,22 +115,28 @@ void main() {
   vec4 pick = texelFetch(u_picks, ivec2(gl_FragCoord.xy), 0);
   int glyph = int(pick.a * 255.0 + 0.5) & 127;
   bool roof = glyph == '#';
-  if (!roof && float(cellHash(site() + ivec2(77, 5)) & 255u) / 256.0 >= u_calm) discard;
-  if (!roof && built < ${float(BLOCK.built[0])}) {
+  bool block = u_calm > 0.0 && (roof || float(cellHash(site() + ivec2(77, 5)) & 255u) / 256.0 < u_calm);
+  if (!block && !house) {
+    if (c != 0) discard;
+    o_pick = vec4(pick.rgb * mix(1.0, ${float(BLOCK.bare)}, u_toned * smoothstep(0.0, ${float(BLOCK.few[1])}, near)), pick.a);
+    return;
+  }
+  if (block && !roof && built < ${float(BLOCK.built[0])}) {
     // Grains of bare earth beside the last houses say nothing from here.
     if (near == 0.0 || (glyph != '.' && glyph != ',' && glyph != ${letter('`')})) discard;
     put(' ', vec3(0.0), seen);
     return;
   }
-  bool stands = roof && house && !(${among(CIVIC).replaceAll('||', '&&').replaceAll('==', '!=')});
-  if (roof && house && !stands && near > 0.9) {
+  bool stands = house && !(${among(CIVIC).replaceAll('||', '&&').replaceAll('==', '!=')});
+  if (house && !stands && near > 0.9) {
     // One roof as far as one can see, not many small ones side by side.
     uint whose = idAt(sub);
     stands = true;
     for (int i = 0; i < 4; i++) if (idAt(subOf(mid + vec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5) * ${float(BLOCK.around[0])} * u_perMeter)) != whose) stands = false;
   }
+  if (stands && !block) discard;
   // What was drawn before is as dim already as a focus on something else leaves it, so put() is not for it.
-  o_pick.a = float('#' + 128) / 255.0;
+  o_pick.a = block ? float('#' + 128) / 255.0 : pick.a;
   if (stands) {
     o_pick.rgb = min(pick.rgb * mix(1.0, ${float(BLOCK.stands)}, u_calm), 1.0);
     return;
@@ -131,12 +144,18 @@ void main() {
   // Nobody knows the quarters of a past year.
   int quarter = quarterAt(mid, u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep);
   vec3 tone = ${(['center', 'estate', 'waterside', 'town'] as const).map((q) => `quarter == ${is(q)}${q === 'town' ? ' || quarter < 0' : ''} ? ${asVec3(BLOCK_TONES[q])} : `).join('')}${asVec3(BLOCK_TONES.country)};
+  vec3 hue = tone * u_air;
+  vec3 worn = mix(pick.rgb, hue / max(hue.r, max(hue.g, hue.b)) * max(pick.r, max(pick.g, pick.b)), ${float(BLOCK.toned)} * u_toned);
+  if (!block) {
+    o_pick.rgb = worn;
+    return;
+  }
   float light = mix(${BLOCK.light.map(float).join(', ')}, smoothstep(${BLOCK.built.map(float).join(', ')}, built));
   // With few others around, a house is what there is to see.
   if (roof) light = max(light, mix(${float(BLOCK.lone)}, ${float(BLOCK.light[0])}, smoothstep(${BLOCK.few.map(float).join(', ')}, near)));
   tone *= u_air * light;
   if (u_focus) tone *= 0.35;
   if (state == ${CellState.hover}) tone *= ${float(BLOCK.pointed)};
-  o_pick.rgb = roof ? mix(pick.rgb, tone, u_calm) : ${float(BLOCK.between)} * tone;
+  o_pick.rgb = roof ? mix(worn, tone, u_calm) : ${float(BLOCK.between)} * tone;
 }
 `);
