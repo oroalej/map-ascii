@@ -84,8 +84,13 @@ const PAVED = [Ground.street, Ground.paving, Ground.yard, Ground.walk, Ground.pa
 );
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
-/** From how much ground a character covers, m, a street is a band of them between no kerbs. */
+/** From how much ground a character covers, m, a dirt road is a band of them, with no ruts in it. */
 export const BAND = FITS.kerbs;
+/**
+ * How bright a small street's kerbs are, of any others', from there to so many m a character: they come
+ * close together there, and many streets in full lines would be all that one sees.
+ */
+export const QUIET_KERBS = { to: 2, from: 0.8, least: 0.5 } as const;
 
 /** How large the plates are that mud dries into, m. */
 const PLATE = 2.4;
@@ -467,7 +472,7 @@ void main() {
   }
   if (d <= 0.0) askShore();
   vec4 pool = poolAt(mid);
-  bool paved = d > 0.0 || pavedAt(made), band = u_box.x > ${float(BAND)} * u_perMeter, small = band;
+  bool paved = d > 0.0 || pavedAt(made), small = u_box.x > ${float(BAND)} * u_perMeter;
   bool soil = made == ${Ground.earth} || made == ${Ground.spot};
   vec2 across = vec2(1.0, 0.0);
   float damp = 0.0;
@@ -480,32 +485,15 @@ void main() {
     // What has dried is paler until all of it has; by night that hardly shows.
     if (damp == 0.0 && dirt == 0.0) fresh = min(1.0, 5.0 * soaking) * (1.0 - min(1.0, 10.0 * raining)) * (1.0 - 0.7 * u_lamps);
   }
-  if (band && dirt == 0.0 && d > -1.5 * u_box.y) {
-    // A main street has its kerbs from farther out, so that it is an open strip between two lines.
-    vec2 r = vec2(0.6 * u_box.x, 0.0);
-    vec2 n = vec2(inside(mid + r) - inside(mid - r), inside(mid + r.yx) - inside(mid - r.yx));
-    band = max(asphaltAt(mid).x, asphaltAt(mid + n / max(length(n), 0.001) * u_box).x) < ${RoadRank.mid}.0;
-  }
-  if (band) {
-    // Too small for two kerbs: a street is a band, the lighter the larger it is.
+  if (small && dirt > 0.0) {
     if (d > -0.2 * u_box.x && puddle <= 0.0 && flood <= 0.0) {
-      vec3 top = asphaltAt(mid);
-      float ranked = 0.76 + 0.14 * clamp(top.x, 0.0, 3.0);
+      float ranked = 0.76 + 0.14 * clamp(asphaltAt(mid).x, 0.0, 3.0);
       vec3 mud;
       int part = u_mire.x > 0.0 ? miryBand(stood, d, cellHash(site() + 311), mud) : -1;
       if (part >= 0) put(part, pooled(wetted(quiet(mud, 4.0) * ranked, 0.0), pool), seen);
-      else if (dirt > 0.0) {
+      else {
         vec3 bare = dirtBand(site(), u_wet, dustLeft(mid).x);
         put(':', pooled(max(quiet(bare, 4.0), 0.34 * bare) * ranked, pool), seen);
-      } else if (top.z > 0.5) {
-        vec3 pale = concreteInk(top.y) * ranked;
-        put(':', pooled(wetted(max(quiet(pale, 4.0), 0.4 * pale), damp), pool), seen);
-      } else {
-        // New asphalt is a fine grain, and old asphalt has holes in it.
-        float young = youth(top.y), old = oldness(top.y), dice = float(cellHash(site()) & 255u) / 255.0;
-        bool worn = dice < 0.4 * old;
-        vec3 gray = mix(vec3(0.62, 0.68, 0.8), vec3(0.76, 0.72, 0.66), old) * ranked * (worn ? 0.55 : 1.0 - 0.25 * young);
-        put(worn ? (dice < 0.2 * old ? ',' : '.') : dice < 1.6 * young ? '.' : ':', pooled(wetted(max(quiet(gray, 4.0), 0.34 * gray / 0.8), damp), pool), seen);
       }
       return;
     }
@@ -531,7 +519,9 @@ void main() {
         if (chip > 4u) glyph = chip == 5u ? ';' : ':';
         stone *= vec3(0.88, 0.79, 0.62);
       } else stone = max(stone, 0.45);
-      if (small) stone = min(1.3 * stone, 1.0);
+      // Those of the main streets stand out from farther away; the others stay a thin edge.
+      if (small && asphaltAt(mid + n * u_box).x >= ${RoadRank.mid}.0) stone = min(1.3 * stone, 1.0);
+      else if (small) stone *= mix(${float(QUIET_KERBS.from)}, ${float(QUIET_KERBS.least)}, smoothstep(${float(BAND)}, ${float(QUIET_KERBS.to)}, u_box.x / u_perMeter));
       float green = u_moss > 0.0 && flood <= 0.0 && walk != ${Walk.deck} ? mossAt(mid, meters) : 0.0;
       if (green > 0.0) {
         uint tuft = cellHash(site() + 2900);
@@ -598,7 +588,10 @@ void main() {
       if (drop.z < (water || puddle > 0.0 || flood > 0.0 ? ${DROPS.ring} : ${DROPS.splash})) ring(drop.xy, drop.z * ${float(RINGS.drop)});
     }
   }
-  glyph = flood > 0.0 ? muddy(flood, d > 0.0 || made == ${Ground.street}, band, at, dice, ink) : -1;
+  if (flood > 0.0) {
+    bool street = d > 0.0 || made == ${Ground.street};
+    glyph = muddy(flood, street, small && !(street && asphaltAt(mid).x >= ${RoadRank.mid}.0), at, dice, ink);
+  } else glyph = -1;
   // Black is what stays clear: no sun makes its gaps fuller (sunshine.ts).
   if (glyph == ' ' && d <= 0.0) ink = vec3(0.0);
   // Under water there is no mud to be seen, but right at its edge, nor in a puddle until that has dried.

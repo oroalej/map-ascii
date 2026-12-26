@@ -504,7 +504,7 @@ void draw(vec2 mid, vec4 seen${tilted ? ', bool roof' : ''}) {
     glyph = wide ? -1 : stroke(off.x, ridge);
     if (glyph < 0 && !wide) glyph = stroke(off.y, side);
     uint tone = cellHash(ivec2(floor(panel)) ^ ivec2(idAt(sub) & 4095u));
-    float light = paint.a * (coated ? 1.5 : 1.0) * (glyph >= 0 ? 0.62 : (wide ? 0.48 : 0.34) + 0.2 * float(tone & 3u) / 3.0);
+    float light = paint.a * (coated ? 1.5 : 1.0) * (glyph >= 0 ? 0.62 : (wide ? 0.28 : 0.34) + (wide ? 0.34 : 0.2) * float(tone & 3u) / 3.0);
     float damp = skyNoise(meters, wide ? 800 : 1600, 41u);
     if (glyph < 0 && damp > (coated ? 0.76 : 0.6)) {
       glyph = wide || damp > (coated ? 0.84 : 0.72) || (die & 3u) == 0u ? '%' : ':';
