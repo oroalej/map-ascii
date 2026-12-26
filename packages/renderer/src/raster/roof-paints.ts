@@ -19,7 +19,8 @@ const PAINTS: Readonly<Record<RoofColor, readonly [number, number]>> = {
 
 /** What is known of the colors round a roof. */
 export type RoofPlace = {
-  colors: RoofColors;
+  /** Those measured: always there but for a roof whose color is `told`. */
+  colors?: RoofColors | undefined;
   /** What it is known by (`roofNumber`). */
   id: number;
   /** Where it stands, unless its tile can't tell: then it goes by the whole city. */
@@ -33,4 +34,4 @@ export const roofPaint = (
   { colors, id, at, told }: RoofPlace,
   dice: number,
   other: number,
-): number => PAINTS[told ?? colors.own(id) ?? colors.among(dice, at)][other < 0.5 ? 0 : 1];
+): number => PAINTS[told ?? colors!.own(id) ?? colors!.among(dice, at)][other < 0.5 ? 0 : 1];

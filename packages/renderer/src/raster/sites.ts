@@ -23,23 +23,11 @@ const WORN = { wide: 3.2, gone: 0.36, stretch: 24, step: 4, seed: 61 } as const;
 const FIELDS = ['tree', 'trees', 'farmland', 'grass'] as const,
   LOTS = ['farmland', 'grass'] as const;
 
-type Overgrown = { id: string; ring: readonly TilePoint[]; clear: ReadonlySet<string> };
+type Overgrown = { ring: TilePoint[]; clear: readonly string[] };
 
-/** Halfway along a line. */
-function middleOf(line: readonly TilePoint[]): TilePoint {
-  const lengths = line.slice(1).map((b, i) => Math.hypot(b.x - line[i]!.x, b.y - line[i]!.y));
-  let left = lengths.reduce((sum, length) => sum + length, 0) / 2;
-  for (const [i, length] of lengths.entries()) {
-    if (left <= length && length > 0) {
-      const [a, b, t] = [line[i]!, line[i + 1]!, left / length];
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-    }
-    left -= length;
-  }
-  return line[0]!;
-}
-
-/** The streets of a layer that lie in overgrown ground, bare earth without traffic: with only a track left, but for the clear ones. */
+/**
+ * The streets of a layer that lie in overgrown ground, bare earth without traffic: with only a
+ * track left, but for the clear ones. One that leads there is cut where that ground begins. */
 function wornIn(
   layer: TileLayerLike,
   grounds: readonly Overgrown[],
@@ -51,22 +39,28 @@ function wornIn(
     valueNoise(...mercatorAt(tile, { x: x * scale, y: y * scale }), WORN.stretch, WORN.seed) >
     WORN.gone;
   const step = WORN.step / metersPerUnit(tile) / scale;
+  const within = ({ x, y }: TilePoint) =>
+    grounds.some(({ ring }) => insidePolygon([ring], { x: x * scale, y: y * scale }));
+  const clear = new Set(grounds.flatMap(({ clear }) => clear));
   let same = true;
-  const features = Array.from({ length: layer.length }, (_, i): TileFeatureLike => {
+  const features: TileFeatureLike[] = [];
+  for (let i = 0; i < layer.length; i++) {
     const feature = layer.feature(i);
     const { type, properties } = feature;
-    if (type !== 2 || !String(properties.class).startsWith('road_')) return feature;
-    const rings = feature.loadGeometry();
-    if (!rings[0]?.length) return feature;
-    const { x, y } = middleOf(rings[0]);
-    const ground = grounds.find(({ ring }) => insidePolygon([[...ring]], { x: x * scale, y: y * scale })); // prettier-ignore
-    if (!ground) return feature;
+    const lines = type === 2 && String(properties.class).startsWith('road_') ? feature.loadGeometry() : []; // prettier-ignore
+    const there = lines.flatMap((line) => cutLine(line, step, within));
+    if (!there.length) {
+      features.push(feature);
+      continue;
+    }
     same = false;
-    const clear = ground.clear.has(String(properties.id));
-    const now = { ...properties, closed: true, made: 'earth', ...(!clear && { width: WORN.wide }) };
-    const left = clear ? rings : rings.flatMap((line) => cutLine(line, step, bare));
-    return { type, properties: now, loadGeometry: () => left };
-  });
+    const left = lines.flatMap((line) => cutLine(line, step, (at) => !within(at)));
+    if (left.length) features.push({ type, properties, loadGeometry: () => left });
+    const whole = clear.has(String(properties.id));
+    const now = { ...properties, closed: true, made: 'earth', ...(!whole && { width: WORN.wide }) };
+    const worn = whole ? there : there.flatMap((line) => cutLine(line, step, bare));
+    features.push({ type, properties: now, loadGeometry: () => worn });
+  }
   return same
     ? layer
     : { extent: layer.extent, length: features.length, feature: (i) => features[i]! };
@@ -95,7 +89,7 @@ export function withSites(
     } else if (type === 3 && properties.class === 'site') built.push(...rings);
     else if (type === 3) {
       const id = String(properties.id);
-      grounds.push(...rings.map((ring) => ({ id, ring, clear: new Set(String(properties.clear).split(' ')) }))); // prettier-ignore
+      grounds.push(...rings.map((ring) => ({ ring, clear: String(properties.clear).split(' ') })));
       // Tall grass that cattle graze: a field that nobody has mapped (fields/farms.ts).
       const meadow = { id, class: 'farmland', wild: true };
       meadows.push({ type, properties: meadow, loadGeometry: () => rings });

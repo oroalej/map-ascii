@@ -114,6 +114,8 @@ export function laidFeatures(
   const lines = features.flatMap(({ geometry, properties }) =>
     isStreet(properties) && geometry.type === 'LineString' ? [geometry.coordinates] : [],
   );
+  // Those of the pack too, whichever comes first.
+  const laid = estates.flatMap(({ estate }) => estate.streets.map(({ line }) => line));
   const streets: AtlasFeature[] = [],
     yards: AtlasFeature[] = [],
     buildings: OpenBuilding[] = [];
@@ -131,9 +133,7 @@ export function laidFeatures(
   for (const { slug, estate } of estates) {
     const { from: start_year } = estate;
     estate.streets.forEach(({ line, width_m: width, made }, i) => {
-      const coordinates = line.map((at, k) => round(k && k < line.length - 1 ? at : joined(at, lines))); // prettier-ignore
-      // The next ones may end at this one.
-      lines.push(coordinates);
+      const coordinates = line.map((at, k) => round(k && k < line.length - 1 ? at : joined(at, [...lines, ...laid.filter((one) => one !== line)]))); // prettier-ignore
       const id = `${LAID_ID_PREFIX}${slug}/street-${i + 1}`;
       const properties = { id, class: 'road_minor', kind: 'highway=residential', width, start_year, ...(made && { made }) } as const; // prettier-ignore
       streets.push(feature({ type: 'LineString', coordinates }, properties, coordinates[0]!));

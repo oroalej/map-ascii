@@ -73,17 +73,19 @@ describe('laidFeatures', () => {
 
   it('joins a street to the mapped one it comes near to, and to its own', () => {
     const mapped = street('osm:way/1', [at(100, 200), at(200, 200)]);
-    const { features } = run([mapped], estate({
-      streets: [
-        { line: [at(150, 195), at(150, 120)], width_m: 5 },
-        { line: [at(153, 160), at(250, 160)], width_m: 5, made: 'earth' },
-      ],
-    })); // prettier-ignore
+    const streets = [
+      { line: [at(150, 195), at(150, 120)], width_m: 5 },
+      { line: [at(153, 160), at(250, 160)], width_m: 5, made: 'earth' },
+    ];
+    const { features } = run([mapped], estate({ streets }));
     const ends = features.map(({ geometry }) => (geometry as unknown as { coordinates: LngLat[] }).coordinates.map(toMeters)); // prettier-ignore
     expect(ends[0]![0]![1]).toBeCloseTo(200, 1);
     expect(ends[0]![1]).toEqual([expect.closeTo(150, 1), expect.closeTo(120, 1)]);
     expect(ends[1]![0]).toEqual([expect.closeTo(150, 1), expect.closeTo(160, 1)]);
     expect(features[1]!.properties).toMatchObject({ class: 'road_minor', made: 'earth', start_year: 2026 }); // prettier-ignore
+    // Whichever comes first.
+    const [first] = run([mapped], estate({ streets: [...streets].reverse() })).features;
+    expect(first!.geometry).toEqual(features[1]!.geometry);
   });
 
   it('leaves a mapped house standing, and builds none on a street', () => {

@@ -32,6 +32,13 @@ it('clears the fields and trees that an estate was built on, and nothing else', 
   expect(layers[SITES]).toBeUndefined();
 });
 
+it('goes through the patches of a wood or a meadow one by one, each with its holes', () => {
+  const [there, hole, elsewhere] = [box(110, 110, 30), box(118, 118, 8).reverse(), box(400, 110, 300)]; // prettier-ignore
+  const grass: TileFeatureLike = { type: 3, properties: { class: 'grass' }, loadGeometry: () => [there, hole, elsewhere] }; // prettier-ignore
+  const { layers } = withSites({ greens: layer(grass), [SITES]: layer(feature(3, { class: 'site' }, box(100, 100, 100))) }, tile); // prettier-ignore
+  expect(all((layers as Now).greens).map((one) => one.loadGeometry())).toEqual([[elsewhere]]);
+});
+
 it('tells where trucks stand, and which way they face', () => {
   const { trucks } = withSites({ [SITES]: layer(feature(1, { class: 'truck', bearing: 90 }, [p(50, 60)])) }, tile); // prettier-ignore
   const { x, y } = p(50, 60);
@@ -43,10 +50,11 @@ it('has the grass take the streets where no house came, but for the clear ones, 
     feature(2, { class: 'road_minor', id: 'osm:way/1', width: 6 }, [p(110, 150), p(400, 150)]),
     feature(2, { class: 'road_minor', id: 'osm:way/2', width: 6 }, [p(250, 110), p(250, 400)]),
     feature(2, { class: 'road_minor', id: 'osm:way/3', width: 6 }, [p(10, 50), p(400, 50)]),
+    feature(2, { class: 'road_minor', id: 'osm:way/9', width: 6 }, [p(20, 300), p(200, 300)]),
   );
   const sites = layer(feature(3, { id: 'laid:a', class: 'overgrown', clear: 'osm:way/2 osm:way/9' }, box(100, 100, 310))); // prettier-ignore
   const now = withSites({ roads, [SITES]: sites }, tile).layers as Now;
-  const [worn, clear, outside] = all(now.roads);
+  const [worn, clear, outside, before, after] = all(now.roads);
   expect(worn!.properties).toMatchObject({ closed: true, made: 'earth' });
   expect(worn!.properties.width).toBeLessThan(6);
   const pieces = worn!.loadGeometry();
@@ -57,6 +65,13 @@ it('has the grass take the streets where no house came, but for the clear ones, 
   expect(clear!.properties).toMatchObject({ closed: true, made: 'earth', width: 6 });
   expect(clear!.loadGeometry()).toHaveLength(1);
   expect(outside).toBe(roads.feature(2));
+  // One that leads there is an ordinary street as far as the grass, in whichever tile it lies.
+  expect(before!.properties).toBe(roads.feature(3).properties);
+  expect(after!.properties).toMatchObject({ id: 'osm:way/9', closed: true, width: 6 });
+  const [[start, end], [from, to]] = [before!.loadGeometry()[0]!, after!.loadGeometry()[0]!];
+  expect([start, to]).toEqual([p(20, 300), p(200, 300)]);
+  expect(end).toEqual(from);
+  expect(Math.abs(end!.x / m - 100)).toBeLessThan(4);
   expect(all(now[SITES]).map(({ properties }) => properties)).toEqual([
     { id: 'laid:a', class: 'farmland', wild: true },
   ]);

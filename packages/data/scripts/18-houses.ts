@@ -19,8 +19,9 @@ import { files, type Step } from './step';
 const FIRST_ZOOM = 15;
 
 // Build <city>.houses.pmtiles: the houses and tombs that no footprint of the published map has, and the
-// estates that are newer than those, for a city whose pack asks for them (`seen_houses`). They are found in step 04, so that heights, trees and
-// quarters know of them; here they only get a file of their own, which needs no publishing.
+// estates that are newer than those, for a city whose pack asks for them (`seen_houses`). They are
+// found in step 04, so that heights, trees and quarters know of them; here they only get a file of
+// their own, which needs no publishing.
 export const step: Step = {
   name: '18-houses',
   async run({ city, content, buildDir, outDir }) {
@@ -37,14 +38,15 @@ export const step: Step = {
     const houses: AtlasFeature[] = [];
     for await (const feature of readFeatures(join(buildDir, files.merged)))
       if (inHousesArchive(feature as AtlasFeature)) houses.push(feature as AtlasFeature);
-    if (!houses.length) {
+    const sites = siteFeatures(content.grounds, [FIRST_ZOOM, TILE_ZOOMS.max]);
+    if (!houses.length && !sites.length) {
       await clear();
       console.log('  every house has a footprint already');
       return;
     }
     await writeFeatures(join(buildDir, files.houses), [
       ...tileRecords(houses, territory),
-      ...siteFeatures(content.grounds, [FIRST_ZOOM, TILE_ZOOMS.max]),
+      ...sites,
     ]);
 
     const built = join(buildDir, `${city.slug}.houses.pmtiles`);
