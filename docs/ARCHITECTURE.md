@@ -921,7 +921,7 @@ Static event crowds do not occupy simulated agents or receive worker ticks. Figu
 | Map renderer chunk (gzipped) | < 120 KB |
 | Canvas async dependency set (gzipped, normal worker startup; excludes initial, worker-only and nested lazy-import graphs) | < 200 KiB (157 KiB on 2026-12-26, after whoever moves went to `late-life.ts` ("Startup size")). A module comes whole when a lazy part of the renderer or the simulation imports it too, so what the map needs of one of theirs lives in a module of its own (`life/river-look.ts` beside `life/river-level.ts`) |
 | City page HTML (raw) | < 48 KiB; aim below 40 KiB |
-| Startup JSON (gzipped, before the first tile frame) | < 16 KiB; only `<city>.quarters.json` and `<city>.roofs.json`, which the tile worker fetches beside the first tile (Naga: 9.1 KiB; 15.5 before `grid.ts` packed them, 2026-12-26). Unpacking takes the worker some 20 ms on a cloud machine while the first tiles are still on their way: the first frame came at the same time before and after on a slowed-down connection |
+| Startup JSON (gzipped, before the first tile frame) | < 16 KiB; only `<city>.quarters.json` and `<city>.roofs.json`, which the tile worker fetches beside the first tile (Naga: 8.8 KiB; 15.5 before `grid.ts` packed them, 2026-12-26). Unpacking takes the worker some 20 ms on a cloud machine while the first tiles are still on their way: the first frame came at the same time before and after on a slowed-down connection |
 | First meaningful render | < 2.5 s on 4G |
 | `<city>.pmtiles` size | < 40 MB per city (the city plus its region at low zoom) |
 | `<city>.processions.json` (gzipped) | < 60 KB; ground permissions and exclusions are clipped and coordinates are compact |
