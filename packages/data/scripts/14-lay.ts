@@ -4,6 +4,7 @@ import { encodeLay, hasRoom, type Lay } from '@atlas/shared';
 import { CityLay, CityMeta } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
 import { readFeatures, readJson, writeJson } from './lib/io';
+import { OPEN } from './lib/greens';
 import { layOf } from './lib/lay';
 import { files, type Step } from './step';
 
@@ -27,7 +28,8 @@ export const step: Step = {
       if (/^(farmland|rail$|road_|water_)/.test(String(feature.properties?.class))) features.push(feature); // prettier-ignore
     if (city.greens)
       for await (const feature of readFeatures(join(buildDir, files.greens)))
-        if (feature.properties?.class === 'farmland') features.push(feature);
+        // Open country (`grounds/`) has no plots, so nothing in it lies along a road.
+        if (feature.properties?.class === 'farmland' && !String(feature.properties.id).startsWith(OPEN)) features.push(feature); // prettier-ignore
     const lay = layOf(features, [(west + east) / 2, (south + north) / 2], (lay) => hasRoom(lay) && weightOf(lay) < ROOM, city.climate.crops.strips?.areas); // prettier-ignore
     if (!lay) throw new Error('lay: the city has no farmland');
     const file = CityLay.parse(encodeLay(lay));

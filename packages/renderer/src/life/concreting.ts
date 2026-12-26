@@ -8,6 +8,7 @@
 import { tileToLngLat, type RuntimeStreetWorks } from '@atlas/shared';
 import { paveKey, slabWear } from '../pavement';
 import type { LifeViewContext } from './births';
+import type { Call } from './depot/calls';
 import {
   CONCRETE_SITES,
   halfOf,
@@ -227,6 +228,20 @@ export class Concreting {
     }
     if (out.length !== this.slabs.length || out.some((value, i) => value !== this.slabs[i]))
       this.slabs = out;
+  }
+
+  /** Who needs a truck: the old slabs have to go, and gravel comes for the ground and the mixer. */
+  *calls(): Generator<Call> {
+    for (const [id, { half, life, progress }] of this.crews) {
+      const stage = progress?.stage;
+      const takes = stage === 'break';
+      if (!takes && stage !== 'gravel' && stage !== 'pour') continue;
+      if (this.world.narrows.get(id)?.placed)
+        yield {
+          ...{ id, at: tileToLngLat(life.tile, half), beside: [-half.hx, -half.hy] },
+          ...{ hauls: takes ? 'soil' : 'gravel', takes },
+        };
+    }
   }
 
   show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {

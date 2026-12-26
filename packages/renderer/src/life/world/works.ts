@@ -1,7 +1,8 @@
 /** Works and accidents in the streets, as the world sees them. */
-import { lngLatToTile } from '../../raster/tile-space';
+import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { outsideView } from '../births';
 import type { CrashWorld } from '../crash';
+import type { DepotWorld } from '../depot';
 import { inTile } from '../geometry';
 import { nearTracks } from '../lifting';
 import { NARROWS, type NarrowWorld } from '../narrows';
@@ -130,6 +131,21 @@ export function crashWorld(world: LifeWorld): CrashWorld {
   };
 }
 
+/** Who in the streets needs a truck of the roads department, and all else that has to do with it. */
+export function depotWorld(world: LifeWorld): DepotWorld {
+  return {
+    ...crashWorld(world),
+    service: world.service,
+    *calls() {
+      yield* world.branches.calls();
+      if (world.works) yield* world.works.calls();
+    },
+    tell: ({ id, hauls }, truck) => {
+      if (hauls === 'branches') world.branches.tell(id, truck);
+    },
+  };
+}
+
 export function clearWorksCues(world: LifeWorld) {
   world.worksCues?.clear();
   world.worksCues = undefined;
@@ -152,7 +168,15 @@ export function withWorks(
     return one;
   });
   // `owners` are there from where bubbles are.
-  const talks = owners && env && (works || greeting || crash?.scene || world.landfills?.length);
+  const talks =
+    owners &&
+    env &&
+    (works ||
+      greeting ||
+      crash?.scene ||
+      world.landfills?.length ||
+      world.depot ||
+      world.buildings?.length);
   if (talks)
     world.worksCues ??= new WorksCues(
       works?.config,
@@ -160,18 +184,15 @@ export function withWorks(
       world.emojiMemory,
       world.emojiObserver,
     );
-  for (const landfill of world.landfills ?? [])
-    landfill.show(
-      agents,
-      zoom,
-      bounds,
-      (owner, agent) => {
-        const one = world.inspection?.present(owner, agent) ?? agent;
-        world.tapSources?.present(owner, one);
-        return one;
-      },
-      talks ? { lines: world.worksCues!.lines, emoji: world.emojiObserver } : undefined,
-    );
+  const present = (owner: object, agent: VisibleAgent) => {
+    const one = world.inspection?.present(owner, agent) ?? agent;
+    world.tapSources?.present(owner, one);
+    return one;
+  };
+  const talk = talks ? { lines: world.worksCues!.lines, emoji: world.emojiObserver } : undefined;
+  for (const place of [...(world.landfills ?? []), ...(world.buildings ?? [])])
+    place.show(agents, zoom, bounds, present, talk);
+  world.depot?.show(agents, zoom, bounds, present, talk, owners);
   if (!talks || !world.worksCues) return;
   crash?.speak(
     (one) => cast!.get(one) ?? owners.get(one),
@@ -209,6 +230,8 @@ export function openGround(
   const p = { x: at.x * life.perMeter, y: at.y * life.perMeter };
   if (!terrain || !frame || !inTile(p) || !world.owns(life, p)) return false;
   if (world.works?.fenced(life, at)) return false;
+  if (world.buildings?.some((building) => building.covers(tileToLngLat(life.tile, p))))
+    return false;
   const side = wide * frame.scale;
   const { x, y } = { x: frame.x + at.x * frame.scale, y: frame.y + at.y * frame.scale };
   const body = [{ x, y, hx: 1, hy: 0, length: side, width: side }];

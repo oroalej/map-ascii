@@ -64,6 +64,9 @@ export type BuildingSite = {
   long: number;
   deep: number;
   storeys: number;
+  /** What it takes of its ground where that is not `SITES.lot`, m, and that its roof is a flat one. */
+  lot?: readonly [number, number];
+  flat?: true;
 };
 
 const SALT = 0x6b1d9e35;

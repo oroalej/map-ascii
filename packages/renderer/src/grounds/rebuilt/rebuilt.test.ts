@@ -35,9 +35,9 @@ it('is at work on one block by day, between its cones', () => {
   const all = added(130);
   const diggers = all.filter(({ vehicle }) => vehicle === 'excavator');
   expect(diggers).toHaveLength(2);
-  for (const { boom, parked } of diggers) {
+  for (const { arm, parked } of diggers) {
     expect(parked).toBeUndefined();
-    expect(boom).toBeDefined();
+    expect(arm).toBeDefined();
   }
   const crew = all.filter(({ people }) => people?.[0]?.kind === 'crew');
   expect(crew.length).toBeGreaterThan(5);

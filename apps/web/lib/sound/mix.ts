@@ -376,6 +376,8 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   excavator: 'truck',
   // Its drum is louder than its engine.
   mixertruck: 'mixer',
+  dumptruck: 'truck',
+  grader: 'truck',
   bicycle: 'bicycle',
   motorboat: 'motorboat',
   banca: 'paddle',
@@ -434,6 +436,7 @@ const VEHICLE_CALLS: Partial<Record<string, ShotName>> = {
   bus: 'airBrake',
   truck: 'airBrake',
   garbagetruck: 'airBrake',
+  dumptruck: 'airBrake',
   // One without its farmer, however it is packed.
   carabao: 'moo',
 };

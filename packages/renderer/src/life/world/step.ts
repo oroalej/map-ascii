@@ -802,6 +802,8 @@ export function step(
   world.works?.step(clamped, env, zoom, world.viewContext);
   for (const landfill of world.landfills ?? []) landfill.step(clamped, env, zoom);
   world.rebuilding?.step(worksDay(env), world.clock);
+  world.depot?.step(clamped, env, zoom);
+  for (const building of world.buildings ?? []) building.step(clamped, env, zoom);
   world.greeting?.step(clamped, env, zoom);
   world.crowds?.step(clamped, env, guard, !shows || shows('person'));
   if (zoom === undefined || zoom >= MOMENTS.zoom)

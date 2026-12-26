@@ -140,9 +140,11 @@ export const peddlerCartOffset = (craft: PeddlerCraft) => 0.7 + VEHICLES[craft].
 export type EmergencyCraft = 'ambulance' | 'police' | 'firetruck';
 
 /** What the city's own crews drive: the garbage truck (life/garbage-round.ts), the roller that presses
- * down a repaired road (life/road-repair.ts), the truck of who mends a line (life/line-repair.ts), and
- * the one that takes a damaged car away on its bed (life/crash.ts). */
-export type ServiceCraft = 'garbagetruck' | 'roller' | 'linetruck' | 'towtruck';
+ * down a repaired road (life/road-repair.ts), the truck of who mends a line (life/line-repair.ts),
+ * the one that takes a damaged car away on its bed (life/crash.ts), and what comes from the roads
+ * department's yard: a dump truck and a grader (life/depot/). */
+export type ServiceCraft =
+  'garbagetruck' | 'roller' | 'linetruck' | 'towtruck' | 'dumptruck' | 'grader';
 
 /** What goes round a golf course, with two players and their bags (grounds/golfers.ts). */
 export type ClubCraft = 'golfcart';
@@ -150,7 +152,10 @@ export type ClubCraft = 'golfcart';
 /** The boat that fetches people out of flooded streets (life/rescue-boat.ts). */
 export type RescueCraft = 'rescueboat';
 
-/** What works a large field, a landfill or a road that is built, and never drives in traffic (grounds/): `length` takes in what a tractor pulls, but not an excavator's arm. */
+/**
+ * What works a large field, a landfill, a yard or a road that is built, and never goes on a street (grounds/, life/depot/):
+ * `length` takes in what a tractor pulls, and leaves out the arm of an excavator.
+ */
 export type GroundCraft = 'tractor' | 'bulldozer' | 'excavator' | 'mixertruck';
 
 /**
@@ -524,14 +529,44 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
   },
   excavator: {
     fine: FINE_PLANS.excavator,
-    height: 2.8,
-    length: 4,
-    width: 2.4,
+    height: 3,
+    length: 4.6,
+    width: 2.8,
     speed: 0,
     paints: [P.yellow],
     mini: ['▪', '▪'],
-    // Tracks on both sides, the engine at its tail, and the cab on the left of its arm.
-    plan: ['DDDDDDD', 'BBBRRG.', 'BBBBDD.', 'DDDDDDD'],
+    // Tracks on both sides, the engine at its back, the cab beside its arm (drawings/digger.ts).
+    plan: ['DDDDDDDD', 'BBBRRRG.', 'BBBBBBB.', 'DDDDDDDD'],
+  },
+  dumptruck: {
+    fine: FINE_PLANS.dumptruck,
+    // As big as the garbage truck, so whatever lets that one past lets this one past.
+    height: 2.9,
+    length: 7.5,
+    width: 2.4,
+    speed: 0.7,
+    paints: [P.yellow],
+    mini: BAR,
+    // An open bed with a rim all round it, and the cab.
+    plan: ['TBBBBBBBBBBBBBGH', 'BEEEEEEEEEEBRRGB', 'TBBBBBBBBBBBBBGH'],
+  },
+  grader: {
+    fine: FINE_PLANS.grader,
+    height: 3.4,
+    length: 8.9,
+    width: 2.5,
+    speed: 0.6,
+    paints: [P.yellow],
+    mini: BAR,
+    // Four wheels under the engine and the cab, a long slim frame, the blade slanting under it, and
+    // the two front wheels. No lamps at its corners, as it has no corners in front.
+    plan: [
+      'WWWWWWWW..D...WWW.',
+      'BBBBBRRGBDDBBBBBBB',
+      'BBBBBRRGBBBBBBBBBB',
+      'BBBBBRRGDDBBBBBBBB',
+      'WWWWWWWWD.....WWW.',
+    ],
   },
   mixertruck: {
     fine: FINE_PLANS.mixertruck,

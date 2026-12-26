@@ -291,17 +291,6 @@ export const FINE_PLANS = {
       'nEEEErEEEEErEEEEErNNsLLRVVBB',
     ),
   ],
-  excavator: [
-    [
-      'DrDrDrDrDrDrDD',
-      'BBBBBBBBGGGGGV',
-      'BFrFBBBsRRRRBV',
-      'BFrFBBBsRRRRBV',
-      'BFrFBBBBDhDD..',
-      'BBBBBBBBBBBB..',
-      'DrDrDrDrDrDrDD',
-    ],
-  ],
   // The stripes wind round its drum: each plan is a third of a turn on (drawings/movers/vehicles.ts).
   mixertruck: [
     ['WWWWAAARRRAAARRRB.BWWWBmBB', 'BNNNRAAARRRAAARRRsBRRRVVBB', 'NNNNRRAAARRRAAARRsBRRRVVPB'],
@@ -345,6 +334,58 @@ export const FINE_PLANS = {
       'FBBBBBBBBBBBBIIINN',
       'FsRRRRRGGBrBBP..NN',
     ),
+  ],
+  excavator: [
+    // Its cab is on the left of the arm, which is drawn by itself.
+    [
+      'rDrDrDrDrDrDrDrD',
+      'rDrDrDrDrDrDrDrD',
+      'BBBBBsRRRRRGG...',
+      'BrFFrsRRRRRGG...',
+      'BrFFrBBBBBNNB...',
+      'BrFFrBBBBBNNB...',
+      'BrFFrBPPPBBBB...',
+      'BBBBBBPPPBBBB...',
+      'rDrDrDrDrDrDrDrD',
+      'rDrDrDrDrDrDrDrD',
+    ],
+  ],
+  dumptruck: [
+    // Its open bed, with nothing in it, gravel, earth, or what a storm broke off the trees.
+    ...[
+      ['EEEEEsEEEEEsEEEEEs', 'EEEEEEEEEEEEEEEEEE'],
+      ['EXXXXXXXXXXXXXXXXE', 'XXXXXXXXXXXXXXXXXX'],
+      ['EXXXXXXXXXXXXXXXXE', 'XXXXXXXXXXXXXXXXXX'],
+      ['KYKKYKYKKYKKYKYKKY', 'YKYKKYKKYKYKKYKKYK'],
+    ].map(([side, middle]) =>
+      both(
+        'BBWWWWWWBrBBrBBrBBBBBWWWBmBBB',
+        `Ir${side}rBRRRVVBB`,
+        `Ir${middle}rBRRRVVBB`,
+      ),
+    ),
+    // Its bed is up, and what was in it slides out behind.
+    both(
+      'KKKKNNNNNNNNNNNNN...BWWWBmBBB',
+      'KKKKKsNNNNNNNNNNN..N.BRRRVVBB',
+      'KKKKKsNNNNNNNNNNNNNN.BRRRVVBB',
+    ),
+  ],
+  grader: [
+    // The engine between its rear wheels, the cab, the slim frame with the blade under it, and the
+    // front wheels on their axle.
+    [
+      '..WWWWWW.WWWWWW..........NN.......WWWWWW.',
+      '..WWWWWW.WWWWWW.........NN........WWWWWW.',
+      'BBBBBBBBBBBsRRRRRGG....NN............D...',
+      'BrFFrFFrFFBsRRRRRGGBBBNNBBBBBBBBBBBBBB...',
+      'BrFFrFFrFFBsRRRRRGGBBBBBBPBBBBBBPBBBBBBBH',
+      'BrFFrFFrFFBsRRRRRGGBBBBBBPBBBBBBPBBBBBBBH',
+      'BrFFrFFrFFBsRRRRRGGBNNBBBBBBBBBBBBBBBB...',
+      'BBBBBBBBBBBsRRRRRGGNN................D...',
+      '..WWWWWW.WWWWWW...NN..............WWWWWW.',
+      '..WWWWWW.WWWWWW..NN...............WWWWWW.',
+    ],
   ],
   'box-cart': [
     // A closed box under a little roof, wheels and a lamp.

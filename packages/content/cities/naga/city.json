@@ -329,6 +329,32 @@
             [123.234245, 13.621509],
             [123.233691, 13.620695]
           ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.321006, 13.664438],
+            [123.321589, 13.664781],
+            [123.321931, 13.664754],
+            [123.322486, 13.664473],
+            [123.322614, 13.663523],
+            [123.322021, 13.663171],
+            [123.321514, 13.663678]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.288672, 13.649948],
+            [123.288691, 13.650978],
+            [123.28932, 13.651195],
+            [123.289968, 13.651122],
+            [123.289873, 13.649783],
+            [123.289946, 13.648988],
+            [123.289688, 13.649006],
+            [123.289614, 13.649549],
+            [123.288986, 13.64954]
+          ]
         }
       ],
       "walls": [
@@ -365,9 +391,32 @@
             [123.305709, 13.66568]
           ],
           "wide_m": 17
+        },
+        {
+          "line": [
+            [123.322644, 13.658866],
+            [123.323478, 13.659634],
+            [123.324755, 13.660744],
+            [123.32544, 13.661313],
+            [123.326162, 13.661719],
+            [123.326995, 13.662079]
+          ],
+          "wide_m": 20
+        },
+        {
+          "line": [
+            [123.287869, 13.643926],
+            [123.288462, 13.64474],
+            [123.288851, 13.645698],
+            [123.289593, 13.647451],
+            [123.289964, 13.648309],
+            [123.290892, 13.650777],
+            [123.29143, 13.652115]
+          ],
+          "wide_m": 10
         }
       ],
-      "source": "Traced on Sentinel-2 pictures of 2024 to 2026 (scenes) and on the canopy heights, which show the walls below Mount Isarog as lines of trees 15 to 20 m wide between fields. Behind Vista Mall the pictures show grass that turns to bare earth in the dry months. Good to some 5 m. Which crops grow there, and that cattle graze behind the mall, is illustrative."
+      "source": "Traced on Sentinel-2 pictures of 2024 to 2026 (scenes) and on the canopy heights, which show the walls below Mount Isarog as lines of trees 15 to 20 m wide between fields. The clump of trees in the open plain below the forest, the straight edge of the wood south of it, and the clump and the line of trees west of the cornfield in Carolina are from the same pictures. Behind Vista Mall the pictures show grass that turns to bare earth in the dry months. Good to some 5 m. Which crops grow there, and that cattle graze behind the mall, is illustrative."
     },
     "credit": "Woods, grass and fields missing from OpenStreetMap: worked out from modified Copernicus Sentinel-2 data 2024–2026, ESA WorldCover 2021 (© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0) and the canopy heights.",
     "source": "Sentinel-2 L2A cloud-optimized GeoTIFFs, https://registry.opendata.aws/sentinel-2-l2a-cogs/ ; ESA WorldCover 10 m 2021 v200, https://esa-worldcover.org/ . The twelve clearest pictures of the city between January 2024 and December 2026, in seven different months. What stays green through them is drawn as woods, what turns brown or bare as a field, and the rest as grass; no survey, and the kind of tree or crop is not known."
@@ -2285,6 +2334,16 @@
             "title": "Naga City holds truck blessing to boost waste and emergency services",
             "url": "https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/",
             "note": "The city's own garbage trucks. The look of the truck and the crew that rides along are illustrative."
+          }
+        ]
+      },
+      "depot": {
+        "at": [123.2202564, 13.6221849],
+        "source": [
+          {
+            "title": "OpenStreetMap: DPWH-EMD V Area Equipment Section-Camarines Sur",
+            "url": "https://www.openstreetmap.org/way/1487158488",
+            "note": "The highway department's equipment yard in Naga, on the road inside it. That its trucks go to the repairs, the concrete and the fallen branches on this map is illustrative."
           }
         ]
       },

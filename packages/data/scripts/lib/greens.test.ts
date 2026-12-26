@@ -1,3 +1,4 @@
+import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
 import { expect, it } from 'vitest';
 import {
@@ -10,6 +11,7 @@ import {
   takenBy,
   tracedFeatures,
   tracedIn,
+  tracedOf,
 } from './greens';
 import { cellAt, Covered, GREENEST, greenThrough, unclear, type GreensGrid } from './greens-fetch';
 import { toUtm } from './utm';
@@ -146,7 +148,7 @@ it('gives way to what somebody has traced, and draws walls as wide as they are',
   const [ring] = box(10, 10, 20, 20) as [[number, number][]];
   const line = [cellAt(extent, 12, 30), cellAt(extent, 12, 25), cellAt(extent, 12, 5)];
   const areas = [{ is: 'farmland' as const, ring: ring.slice(0, -1) }];
-  const traced = tracedIn(extent, areas);
+  const traced = tracedIn(extent, [ring.slice(0, -1)]);
   expect(traced.reduce((sum, on) => sum + on, 0)).toBe(100);
   expect([traced[10 * 40 + 10], traced[9 * 40 + 10], traced[19 * 40 + 20]]).toEqual([1, 0, 0]);
 
@@ -173,4 +175,22 @@ it('gives way to what somebody has traced, and draws walls as wide as they are',
   const [turned] = tracedFeatures({ areas: [], walls: [{ line: bend, wide_m: 20 }], source: 'Test' }); // prettier-ignore
   const [c, d] = [1, 4].map((i) => toUtm(turned!.geometry.coordinates[0]![i]!, { zone: 51, south: false })); // prettier-ignore
   expect([Math.abs(c![0] - d![0]), Math.abs(c![1] - d![1])].map(Math.round)).toEqual([20, 20]);
+});
+
+it("takes a pack's open country for what grows there, and leaves the bed of a gully open", () => {
+  const field = (x: number, ...looks: string[]) => ({ ring: box(x, 0, x + 5, 5)[0], bearing_deg: 0, year: looks.map((is, i) => ({ from: `0${i + 1}-01`, is })) }); // prettier-ignore
+  const line = [cellAt(extent, 12, 25), cellAt(extent, 12, 5)];
+  const open = {
+    fields: [field(0, 'meadow'), field(10, 'plowed', 'meadow'), field(20, 'pale')],
+    gullies: [{ line, wide_m: 10 }],
+  };
+  const traced = tracedOf({}, [{ open } as unknown as LaidGrounds]);
+  expect(traced.open!.map(({ is }) => is)).toEqual(['grass', 'farmland']);
+  expect(traced.bare).toHaveLength(1);
+
+  const [, , ...sides] = tracedFeatures(traced);
+  expect(sides.map(({ properties }) => [properties.class, properties.variant])).toEqual([['trees', 'wall'], ['trees', 'wall']]); // prettier-ignore
+  const middle = toUtm(cellAt(extent, 12, 15), { zone: 51, south: false })[0];
+  const off = sides.map(({ geometry }) => geometry.coordinates[0]!.map((at) => Math.round(Math.abs(toUtm(at, { zone: 51, south: false })[0] - middle)))); // prettier-ignore
+  for (const side of off) expect([Math.min(...side), Math.max(...side)]).toEqual([2, 5]);
 });

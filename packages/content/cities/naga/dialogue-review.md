@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 747 entries: 586 short, fictional ordinary scenes in 18 categories (275 one-speaker utterances and 311 exchanges), 5 for someone who is clicked, 48 peddler calls, 52 cheers for events and seasons, 31 for the street works, a road accident, crowds, streets in the evening and the landfill, 7 for a storm, 1 for a street under running water, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 749 entries: 586 short, fictional ordinary scenes in 18 categories (275 one-speaker utterances and 311 exchanges), 5 for someone who is clicked, 48 peddler calls, 52 cheers for events and seasons, 33 for the street works, a road accident, crowds, streets in the evening, the landfill and the yard of road machines, 7 for a storm, 1 for a street under running water, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -685,6 +685,30 @@ Two original one-speaker calls with five other wordings, for the trucks at the l
 
 - `Atras`, `hop` and `biyahe` are loans that drivers use all over the country.
 - To ask a Naga speaker: whether people say `hinay-hinay` or `luway-luway` to a driver.
+
+## Where somebody builds (2026-12-26)
+
+Two original one-speaker calls with four other wordings, for the dump trucks on the ground by Almeda Highway. They are cheers with `conditions.works`. The trucks there also use `works-backing-up` and `works-loaded`. **No native speaker has checked them.**
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| works-dusty | Kaalpog digdi! / Isara an bintana! / Alpog na naman! | its driver, on a dry day |
+| works-muddy | Kalaboy! / Hinay-hinay, mahalnas! / Dai lugod mabara! | its driver, in the mud after rain |
+
+- Bikol's own words: alpog (alikabok), laboy (putik), mahalnas (madulas).
+- Least certain: "Dai lugod mabara!" for "I hope we don't get stuck", and `Kalaboy` for "so muddy".
+
+## In the highway department's yard (2026-12-26)
+
+Two original one-speaker calls with four other wordings, for the machines of the yard in Concepcion Grande. They are cheers with `conditions.works`, so nobody else says them. A truck that backs into its place there is called back with the landfill's `works-backing-up`. **No native speaker has checked them.**
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| works-loaded | Pano na! Larga na! / Sige, lakaw na! / Ingat sa dalan! | whoever has filled a truck with gravel |
+| works-gravel-here | Uya na an graba! / Saen ini ibubugtak? / Dagdag na graba! | a driver who brings gravel to a crew |
+
+- `Larga` and `graba` are loans that drivers and builders use all over the country.
+- To ask a Naga speaker: whether a truck is told `lakaw na` or `lakat na`, and whether `ibubugtak` or `ibubutang` fits a load of gravel.
 
 ## The unfinished bypass and the power station (2026-12-26)
 

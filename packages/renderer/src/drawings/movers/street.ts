@@ -10,16 +10,7 @@ import type { VisibleAgent } from '../../life/simulate';
 import type { WorksThing } from '../../life/street-works';
 import { TARP_SIDES, type TarpLook } from '../../life/tarps';
 import { Flag } from '../../shaders/drawings/agents';
-import {
-  arcMarks,
-  armMarks,
-  BASKETS,
-  BOOM_COLORS,
-  BUCKETS,
-  CONES,
-  DIGGER,
-  DIGGER_COLORS,
-} from '../boom';
+import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from '../boom';
 import { branchColors, branchStamp, witheredIn } from '../branch';
 import { buildingColors } from '../construction';
 import { GLIDES } from '../glide';
@@ -364,28 +355,27 @@ export function atWork(pen: Pen, { lng, lat, cones }: VisibleAgent) {
   });
 }
 
-/** Its boom, over whoever is on the street, and who works in its basket; or an excavator's arm and its bucket. */
+/** Its boom, over whoever is on the street, and who works in its basket. */
 export function boom(
   pen: Pen,
   agent: VisibleAgent,
-  { to, works, bucket }: NonNullable<VisibleAgent['boom']>,
+  { to, works }: NonNullable<VisibleAgent['boom']>,
 ) {
   const { box, size, time } = pen;
   const [x, y] = pxOf(pen, agent.lng, agent.lat);
-  const { basket, hat, vest } = BOOM_COLORS;
-  const { arm, joint: hinge } = bucket ? DIGGER_COLORS : BOOM_COLORS;
-  const { high, turns } = bucket ? DIGGER : BOOM;
+  const { arm, joint: hinge, basket, hat, vest } = BOOM_COLORS;
   const over = CellBit.vehicle | CellBit.person | held(pen, 'traffic') | Flag.high;
   // It counts as a body, which people go under, and comes after all the others. It keeps to its
   // truck's own characters.
   pen.body = true;
   const put = (glyph: string, px: number, py: number, color: number) => {
     pen.flags = over;
-    pen.base = high[0] + ((high[1] - high[0]) * Math.hypot(px - left, py - top)) / far;
+    pen.base =
+      BOOM.high[0] + ((BOOM.high[1] - BOOM.high[0]) * Math.hypot(px - left, py - top)) / far;
     mark(pen, glyph, px, py, color);
   };
   pen.nearer = OVER_CARS;
-  const [left, top] = [x + pen.fx * turns, y + pen.fy * turns];
+  const [left, top] = [x + pen.fx * BOOM.turns, y + pen.fy * BOOM.turns];
   const [tipX, tipY] = pxOf(pen, ...to);
   const reach = [(tipX - left) / box[0], (tipY - top) / box[1]] as const;
   const far = Math.hypot(tipX - left, tipY - top) || 1;
@@ -394,11 +384,8 @@ export function boom(
   // Bare, or its margin would cut the arm off it.
   pen.flags = over | Flag.bare;
   pen.nearer++;
-  pen.base = high[1];
-  if (bucket) {
-    const { steel, earth, hollow } = DIGGER_COLORS;
-    add(pen, `bucket${size}`, () => artStamp(BUCKETS[size]!), tipX, tipY, steel, bucket === 'full' ? earth : hollow, steel); // prettier-ignore
-  } else add(pen, `basket${size}`, () => artStamp(BASKETS[size]!), tipX, tipY, basket, hat, vest);
+  pen.base = BOOM.high[1];
+  add(pen, `basket${size}`, () => artStamp(BASKETS[size]!), tipX, tipY, basket, hat, vest);
   pen.nearer = 0;
   pen.base = 0;
   if (!works || !time) return;

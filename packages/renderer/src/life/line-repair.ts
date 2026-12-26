@@ -35,12 +35,7 @@ export type RepairReceipt = {
   state: 'able' | 'coming' | 'working' | 'done' | 'refused';
 };
 /** A line truck's arm, as it is seen from above: where its basket is, [lng, lat], and whether they work on the line. */
-export type Boom = {
-  to: [number, number];
-  works: boolean;
-  /** An excavator's arm has a bucket instead, with earth in it or none. */
-  bucket?: 'full' | 'empty';
-};
+export type Boom = { to: [number, number]; works: boolean };
 
 /** What they do once the truck stands at the pole, s from then: one gets in the basket, the boom swings out, is there, is folded back, lies on the truck again, and off they go. */
 export const SHIFT = {

@@ -34,6 +34,7 @@ export const HOLE_LANES = {
   careless: {
     ...{ motorcycle: 0.35, tricycle: 0.4, bicycle: 0.1, default: 0.5 },
     ...{ ambulance: 1, police: 1, firetruck: 1, garbagetruck: 1, roller: 1 },
+    ...{ dumptruck: 1, grader: 1 },
   } as Partial<Record<CraftType | 'default', number>>,
   /** Nobody goes out of their way for one less deep than this, 0-1. */
   minds: 0.42,

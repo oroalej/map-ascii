@@ -1,13 +1,13 @@
 /**
  * What no map has of a city's grounds (`<city>.grounds.json`, @atlas/shared grounds.ts), as features of
- * the tiles they lie in: the tile worker adds the golf course, the ponds, the roads that aren't open
+ * the tiles they lie in: the tile worker adds the golf course, the ponds, the ground cleared to build on, the roads that aren't open
  * yet and the power station's yard beside those of the city's archive. It leaves out the fields that
  * were taken for the course's own grass, the trees that stood where there is a road or gravel now, and
  * the street that a new road took the place of; and a street that is rebuilt is as wide as it gets.
  * How the course is mown, the banks round the ponds and the station's steel are drawn over that
  * (grounds/).
  */
-import type { BBox, Grounds, TileAddress } from '@atlas/shared';
+import type { BBox, ClearedGround, Grounds, TileAddress } from '@atlas/shared';
 import { clipLine, clipRing } from '../history/era';
 import type { TileFeatureLike, TileLayerLike } from './geometry';
 import {
@@ -26,6 +26,7 @@ export const GroundKind = {
   golf: 'leisure=golf_course',
   carts: 'golf=cartpath',
   pond: 'water=pond',
+  cleared: 'landuse=construction',
   closed: 'highway=construction',
   power: 'power=substation',
 } as const;
@@ -43,6 +44,9 @@ type Cleared = { of: 'building' | 'tree' } & (
 /** From where a tree is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
 const CLOSE = { from: 16, past: EXTENT / 16 } as const;
 
+/** A coconut palm in a field, m: some are up to 6 m higher. */
+const PALM = { variant: 'palm', height: 11, crown: 7 } as const;
+
 /** At tiles smaller than this they are a character or two, and nothing waits for them. */
 const SEEN = 12;
 
@@ -57,6 +61,10 @@ export function mayHold(boxes: readonly BBox[], tile: TileAddress): boolean {
 
 /** Streets of the map by their ids: how wide each is now, m, or nothing if it is gone. */
 type Changed = Map<string, number | undefined>;
+/** Ground that was cleared as it was by then: all bare until grass came back. */
+export const clearedBy = ({ regrown, ...site }: ClearedGround, era = Infinity): ClearedGround =>
+  regrown && era >= regrown.from ? { ...site, regrown } : site;
+
 type Layers = Readonly<Record<string, TileLayerLike>>;
 
 const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
@@ -67,7 +75,7 @@ const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
 
 /** The features of a tile of the year `era`, or of today, and the outlines of the courses there. */
 function groundsIn(
-  { courses, ponds, roads = [], stations = [], streets: rebuilt = [] }: Grounds,
+  { courses, ponds, open, roads = [], stations = [], sites = [], streets: rebuilt = [] }: Grounds,
   tile: TileAddress,
   era: number | undefined,
 ) {
@@ -84,6 +92,11 @@ function groundsIn(
     features.push({ type: 3, properties, loadGeometry: () => [cut] });
     return true;
   }; // prettier-ignore
+  const tree = (id: string, place: readonly [number, number], shape: { height: number; crown: number; variant?: string }) => {
+    const at = put(place);
+    if (Math.min(at.x, at.y) < -CLOSE.past || Math.max(at.x, at.y) > EXTENT + CLOSE.past) return;
+    features.push({ type: 1, properties: { id: `grounds:${id}`, class: 'tree', kind: 'natural=tree', ...shape }, loadGeometry: () => [[at]] });
+  }; // prettier-ignore
   for (const { id, outline, roofs, trees } of courses) {
     if (!area(outline, { id: `grounds:${id}`, class: 'grass', kind: GroundKind.golf })) continue;
     outlines.push(outline.map(put));
@@ -92,16 +105,24 @@ function groundsIn(
       area(ring, { id: `grounds:${id}/roof-${i + 1}`, class: 'building', kind: 'building=civic', height: high }), // prettier-ignore
     );
     if (tile.z < CLOSE.from) continue;
-    for (const [i, [lng, lat, height, crown]] of trees.entries()) {
-      const at = put([lng, lat]);
-      if (Math.min(at.x, at.y) < -CLOSE.past || Math.max(at.x, at.y) > EXTENT + CLOSE.past)
-        continue;
-      features.push({ type: 1, properties: { id: `grounds:${id}/tree-${i + 1}`, class: 'tree', kind: 'natural=tree', height, crown }, loadGeometry: () => [[at]] }); // prettier-ignore
-    }
+    for (const [i, [lng, lat, height, crown]] of trees.entries())
+      tree(`${id}/tree-${i + 1}`, [lng, lat], { height, crown });
   }
+  // Nobody knows which palms stood in the fields of long ago.
+  if (tile.z >= CLOSE.from && era === undefined)
+    for (const [i, place] of (open?.fields ?? []).flatMap(({ palms = [] }) => palms).entries())
+      tree(`open/palm-${i + 1}`, place, { ...PALM, height: PALM.height + ((i * 5) % 7) });
   for (const [i, { ring, from = -Infinity }] of ponds.entries())
     if (era === undefined || era >= from)
       area(ring, { id: `grounds:pond-${i + 1}`, class: 'water_area', kind: GroundKind.pond });
+  // No tree and no grass of before is left where the ground was cleared (cell.ts: what is `wild` lies under it).
+  for (const site of sites) {
+    if (era !== undefined && era < (site.from ?? -Infinity)) continue;
+    const { id, ring, regrown } = clearedBy(site, era);
+    area(ring, { id: `grounds:${id}`, class: regrown ? 'grass' : 'paving', kind: GroundKind.cleared }); // prettier-ignore
+    // The pictures that its trees were found on are older.
+    if (!regrown) cleared.push({ of: 'tree', in: [ring.map(put)] });
+  }
   for (const { id, name, line, wide, made, from = -Infinity, instead = [] } of roads) {
     if (era !== undefined && era < from) continue;
     for (const one of instead) streets.set(one, undefined);

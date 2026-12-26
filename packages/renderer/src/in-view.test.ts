@@ -118,6 +118,9 @@ it('sees what someone is known as, not as one more boat, and what drifts by with
   expect(seen(frame('water_river', { agents }))).toEqual(['net-fishing']);
   expect(seen(frame('park', { agents }))).toEqual([]);
   expect(seen(frame('water_river', { wild: ['hyacinths'] }))).toEqual(['hyacinths']);
+  // Open country is large enough to be told from afar, and nothing else is that is out there.
+  const wild: Seen[] = ['hyacinths', 'open-country', 'corn'];
+  expect(seen(frame('farmland', { wild }, [], 15.5))).toEqual(['open-country', 'corn']);
   // A crop is as large as its field.
   for (const zoom of [15.5, 19])
     expect(seen(frame('farmland', { crops: ['corn'] }, [], zoom))).toContain('corn');

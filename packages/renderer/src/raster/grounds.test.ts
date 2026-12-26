@@ -1,3 +1,4 @@
+import type { Grounds } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { COURSE, GROUNDS } from '../grounds/testing';
 import { HERE, placeAt } from '../wildlife/frog-testing';
@@ -55,6 +56,30 @@ it('is asked for only by the tiles that it lies in', () => {
   expect(mayHold([box], at(16, placeAt(3000, 0)))).toBe(false);
   expect(mayHold([box], at(16, placeAt(0, -3000)))).toBe(false);
   expect(mayHold([], tile)).toBe(false);
+});
+
+it('has bare ground where somebody builds, from the year it was cleared', () => {
+  const ring = [placeAt(0, -10), placeAt(80, -10), placeAt(80, -90), placeAt(0, -90)];
+  const cleared = { courses: [], ponds: [], sites: [{ id: 'site', ring, from: 2026 }] } as unknown as Grounds; // prettier-ignore
+  const kinds = (era?: number) => all((withGrounds({}, cleared, tile, era) as Record<string, ReturnType<typeof layer>>)[LAYER]).map(({ properties }) => [properties.class, properties.kind]); // prettier-ignore
+  expect(kinds()).toEqual([['paving', GroundKind.cleared]]);
+  expect(kinds(2026)).toHaveLength(1);
+  expect(kinds(2025)).toEqual([]);
+});
+
+it('has grass again where nobody goes on building, from the year it came back', () => {
+  const ring = [placeAt(0, -10), placeAt(80, -10), placeAt(80, -90), placeAt(0, -90)];
+  const cleared = { courses: [], ponds: [], sites: [{ id: 'site', ring, from: 2023, regrown: { from: 2026, bare: [], hollows: [] } }] } as unknown as Grounds; // prettier-ignore
+  const classes = (era?: number) => all((withGrounds({}, cleared, tile, era) as Record<string, ReturnType<typeof layer>>)[LAYER]).map(({ properties }) => properties.class); // prettier-ignore
+  expect([2022, 2023, 2025, 2026, undefined].map(classes)).toEqual([[], ['paving'], ['paving'], ['grass'], ['grass']]); // prettier-ignore
+});
+
+it('has the palms of a field as trees of today, from close by', () => {
+  const open = { fields: [{ ring: [placeAt(0, 0), placeAt(90, 0), placeAt(90, 90)], way: 0, year: [[1, 'corn']], palms: [placeAt(20, 10), placeAt(60, 20)] }], gullies: [], tracks: [] } as Grounds['open']; // prettier-ignore
+  const palms = (z: number, era?: number) => all((withGrounds({}, { courses: [], ponds: [], open }, at(z), era) as Record<string, ReturnType<typeof layer>>)[LAYER]); // prettier-ignore
+  expect(palms(16).map(({ properties }) => properties)).toMatchObject([{ class: 'tree', variant: 'palm' }, { class: 'tree', variant: 'palm' }]); // prettier-ignore
+  expect(palms(12)).toEqual([]);
+  expect(palms(16, 1990)).toEqual([]);
 });
 
 it('lays a road that is closed from the year it was seen, and clears what stood on it', () => {

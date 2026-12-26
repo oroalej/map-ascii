@@ -15,6 +15,11 @@ const laid = {
   courses: [],
   ponds: [],
   tilled: [{ ring: square(0, 0, 200), way: 0, worked: true, lies: 'plowed' }],
+  open: {
+    fields: [{ ring: square(700, 0, 90), way: 0, year: [[1, 'lush']] }],
+    gullies: [],
+    tracks: [],
+  },
   landfills: [
     {
       id: 'heap',
@@ -24,6 +29,16 @@ const laid = {
       face: [place(410, 40), place(450, 40)],
       deep: 20,
       hours: [6, 18],
+    },
+  ],
+  sites: [
+    {
+      id: 'site',
+      ring: square(570, 0, 90),
+      haul: [place(580, 45), place(650, 45)],
+      push: place(655, 30),
+      digs: [],
+      buildings: [],
     },
   ],
 } as unknown as Laid;
@@ -45,8 +60,13 @@ it('names what of the grounds is in view, from where they are drawn', () => {
   ];
   expect(all.names(round(50), camera(18))).toEqual(['large-fields']);
   expect(all.names(round(420), camera(18))).toEqual(['landfill']);
+  expect(all.names(round(565), camera(18))).toEqual(['building-ground']);
   expect(all.names(round(250), camera(18))).toEqual([]);
   expect(all.names(round(50), camera(14))).toEqual([]);
+  // Open country shows from farther up than the rest.
+  expect(all.names(round(720), camera(16.5))).toEqual(['open-country']);
+  expect(all.names(round(50), camera(16.5))).toEqual([]);
+  expect(all.taken.holds(place(720, 20))).toBe(true);
 });
 
 it('knows on a sheet how far every place is from the edge of a ring', () => {

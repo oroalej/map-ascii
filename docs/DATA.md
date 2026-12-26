@@ -128,7 +128,7 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - A roof of 300 m² or more gets its own color, one of nine names (`packages/shared/src/roof-colors.ts`), unless leaves hide it. Smaller ones are too uncertain and only count toward the mix of their 120 m block; the blocks' mixes are sorted into at most 14.
    - Write validated `<city>.roofs.json`: per color the hashed ids of the large roofs, the mixes, and a letter for each block. It changes no other output, so `--offline --from 15` runs over tiles that are published, and a building that those lack does no harm.
 16. **`16-grounds`**
-   - Skip packs without `grounds/`. Put together what they traced: the golf course with its holes, range and roofs, a tree at each place along its rows, sand by its greens, and the ponds (`lib/grounds.ts`). Trees keep off the fairways, the carts' paths and trees that the map has. Write validated `<city>.grounds.json` (`packages/shared/src/grounds.ts`). It changes no other output, so `--offline --from 16` is enough after a change to them, but for `13-greens`, which leaves out what they cover, and `14-lay`, which reads its fields: then run `--from 13`.
+   - Skip packs without `grounds/`. Put together what they traced: the golf course with its holes, range and roofs, a tree at each place along its rows, sand by its greens, and the ponds (`lib/grounds.ts`). Trees keep off the fairways, the carts' paths and trees that the map has. Write validated `<city>.grounds.json` (`packages/shared/src/grounds.ts`); `pack` (`packed.ts`) writes each place down as its distance from the one before, in bits and without rounding, and `groundsFrom` reads that back. It changes no other output, so `--offline --from 16` is enough after a change to them, but for `13-greens`, which leaves out what they cover, and `14-lay`, which reads its fields: then run `--from 13`. Step 04 keeps the trees of `canopy` off open fields too, so run `--from 04` where the satellites see trees in a new one.
 
 17. **`17-gatherings`**
    - Skip packs without `gatherings`. That block of the city config has the school `calendar` (terms and holidays, the same every year), the weekday and hour of the flag `ceremony`, and the `venues`: an oval with its lanes, what it is of (`surface`) and a field, and either a stand with the days on which it has a meet, or the hours of whoever trains there (`practice`: `joggers`, `classes`, `games`), or both.
@@ -1048,13 +1048,15 @@ A file in the pack's `grounds/` (`LaidGrounds`) traces a golf course (`golf`) or
 - Trace from openly licensed pictures only. Sentinel-2 has 10 m to a pixel, so an edge is good to some 5 m.
 - When OpenStreetMap gets the place, take it out here once the published tiles have it.
 
-### Landfills and large fields
+### Landfills, large fields and open country
 
-A pack file `grounds/<slug>.json` with a `landfill` or with `tilled` fields (schemas in `packages/shared`). Step 16 puts them into `<city>.grounds.json`. All places are `[lng, lat]`.
+A pack file `grounds/<slug>.json` with a `landfill`, with `tilled` fields or with `open` country (schemas in `packages/shared`). Step 16 puts them into `<city>.grounds.json`. All places are `[lng, lat]`.
 
 - `landfill`: `osm_id`, `yard` (all of it, bare ground), `heap`, optional `pit`, `way` (the track in from the road, first point at the road), `face` (from one end to the other of where trucks tip; the heap lies behind it), `deep_m` (how far garbage lies open behind the face), optional `push` (where the second bulldozer works) and `hours`.
+- `depot`: the yard of the roads department (`life.works.depot.at` in `city.json` is a point on the road at its gate, for the crews elsewhere). `osm_id`, `yard`, `bare` (what of it is driven bare), `in` and `out` (where a truck turns off the street and where it gets back on it: place and bearing, on its own side of the street), `row` (`from`, `to`, the bearing the machines face, and `crafts`, evenly along it, `null` where one place stays free), `lane_m` (how far before the row they drive), `loads` and `digger` (where a truck is filled, and who fills it), `stands` and `things` (what else stands and lies there; the first is the gravel that is loaded) and `hours`. Keep the row, the lane and both ways to the gate clear of the buildings of the tiles.
 - `tilled`: a list of fields, each with `ring`, `bearing_deg` (the way its strips run), `lies` (`plowed`, `harrowed` or `planted`: what it is like where nobody works) and `worked` for the ones that have tractors.
-- Farm plots, their crews and the mapped surface keep out of both (`Grounds.taken`, `raster/grounds.ts`).
+- `open`: open country. `fields`, each with `ring`, `bearing_deg`, `year` (a list of `{ "from": "MM-DD", "is": … }` in the order of the year: `plowed`, `harrowed`, `sprouts`, `crop`, `straw`, `lush`, `ripe`, `meadow`, `pale`, `corn` or `tassels`; the last goes on into the next year), and optional `cattle` and `egrets` (how many) and `palms` (where coconut palms stand, at most 60). Corn grows to its full height over the days that it is `corn`, so `tassels` always follows it. Each look lasts at least 11 days and gives way to another. Use both only where a source says that it is corn. Optional `gullies` and `tracks`, each with a `line` and `wide_m`, a gully's from uphill down, with at most 8 corners and with its trees. Fields of one file may not overlap. They need nothing in `greens.traced`: step 13 writes them as traced farmland, those that are `meadow` all year as grass, and none for those that are always `pale`, and a wall of trees on each side of a gully's bed. Step 14 leaves them out, as nothing in them lies along a road.
+- Farm plots, their crews and the mapped surface keep out of all of them (`Grounds.taken`, `raster/grounds.ts`).
 
 ### Roads that aren't open yet, and power stations
 
@@ -1067,6 +1069,17 @@ Both go into the pack's `grounds/<slug>.json` and through step 16 into `<city>.g
 
 - A road of `roads` may say which mapped streets it takes the place of (`replaces`, OSM way ids), and since when and how fast it is paved (`paving: { since, m_per_day }`), from its last point back.
 - `rebuilt` is a mapped street that is rebuilt while traffic goes on: its `osm_id`, `width_m` from curb to curb, its two ends (`line`, first where they begin) and the days they begin and end (`since`, `until`). Step 16 takes its course from the map and adds what comes in from either side and, for every 24 m, how much room the houses leave beside it.
+
+### Building grounds
+
+A pack file `grounds/<slug>.json` with a `site`: ground that was cleared to build on (SPEC §4 "Building grounds").
+
+- `ring` (its outline), optional `osm_id`, and `from`, the first year it is bare.
+- `regrown`, where grass came back: `from` what year, the `bare` patches that are left, and `hollows` of dark, wet ground, each a closed ring.
+- `work`, only where somebody works. Leave it out if pictures show none. It has all that follows.
+- `haul`: the middle of the trucks' track, from where they are loaded to where they tip. The last 30 m at either end have to be straight, with some 16 m free on one side to swing round. `push`: where to the bulldozer spreads it, at least 14 m off. `trucks`: 1 to 4. `digs`: more excavators, each `[where it stands, where it digs]`.
+- `buildings`: each with `at` (its middle), `front_deg` (which way its yard is), `size_m`, `storeys`, `began` (a date) and `days`.
+- `hours` of work. Say in the `sources`' notes what was seen and what is made up.
 
 ### Food places and dishes
 

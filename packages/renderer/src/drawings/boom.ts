@@ -35,23 +35,6 @@ export const BASKETS: readonly Art[] = [
   [['o', 'a']],
 ];
 
-/** An excavator's bucket at each size, with its teeth, and the earth in it (`c`): none while it is empty. */
-export const BUCKETS: readonly Art[] = [
-  [
-    ['[%%%]', 'pcccp'],
-    ['[&%&]', 'pcccp'],
-    ["'\"'\"'", 'ppppp'],
-  ],
-  [['[%]', 'pcp']],
-  [['[%]', 'pcp']],
-  [['[%]', 'pcp']],
-  [['#', 'p']],
-];
-/** How high its arm is at its foot and over what it digs, m, and how far ahead of its middle it turns. */
-export const DIGGER = { high: [2.6, 1.4], turns: 0.8 } as const;
-/** Its arm, its joints, its steel, and the earth. */
-export const DIGGER_COLORS = { arm: 0xffc22e, joint: 0xffe08a, steel: 0xd4d8dc, earth: 0xb07a4a, hollow: 0x4a4038 } as const; // prettier-ignore
-
 /** Up to which size of the characters the arm is two of them thick. */
 const THICK = 1;
 /**

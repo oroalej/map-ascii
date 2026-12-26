@@ -126,7 +126,7 @@ export class Rebuilders implements Troop {
         const to_: Spot = [a[0] + (b[0] - a[0]) * over, a[1] + (b[1] - a[1]) * over];
         crew.place({ at: middle, way: [-on[0], -on[1]] }, {
           ...{ kind: 'vehicle', vehicle: 'excavator', paint: Paint.yellow, ...(!busy && { parked: true }) },
-          boom: { to: this.ground.lngLat(busy ? to_ : hole!), works: false, bucket: busy && full ? 'full' : 'empty' },
+          arm: { to: this.ground.lngLat(busy ? to_ : hole!), high: busy ? Math.sin(Math.PI * over) : 0, full: busy && full },
         }, busy ? 'Excavator' : 'Excavator, parked'); // prettier-ignore
       }
       if (!busy) continue;

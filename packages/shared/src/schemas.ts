@@ -23,6 +23,7 @@ import {
   FIELD_STAGES,
   UPLAND_PLANTS,
   cropDate,
+  cropDay,
   type FieldCropConfig,
   type UplandConfig,
   type GardenConfig,
@@ -101,7 +102,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { isGrounds, TILLED, type Grounds } from './grounds';
+import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, type Grounds } from './grounds'; // prettier-ignore
 import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
@@ -486,12 +487,138 @@ export const LandfillGround = z.strictObject({
   hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
   from: Year.optional(),
 });
+/** Where something stands, and which way it faces. */
+const Faced = z.strictObject({ at: LngLat, bearing_deg: z.number().min(0).lt(360) });
+/** A yard of road machines: how its trucks go in and out, and what stands where (grounds.ts `Depot`). */
+export const DepotGround = z
+  .strictObject({
+    osm_id: OsmAreaId.optional(),
+    yard: SimpleRing,
+    bare: SimpleRing,
+    in: Faced,
+    out: Faced,
+    row: z.strictObject({
+      from: LngLat,
+      to: LngLat,
+      crafts: z.array(z.enum(DEPOT_CRAFTS).nullable()).min(2).max(24).refine((all) => all.at(-1), 'The row ends with a machine'), // prettier-ignore
+      bearing_deg: z.number().min(0).lt(360),
+    }),
+    lane_m: z.number().min(7).max(14),
+    loads: Faced,
+    digger: Faced,
+    stands: z.array(Faced.extend({ craft: z.enum(DEPOT_CRAFTS) })).default([]),
+    things: z
+      .array(
+        Faced.extend({
+          kind: z.enum(DEPOT_THINGS),
+          size_m: z.tuple([z.number().min(0.3).max(14), z.number().min(0.3).max(14)]),
+        }),
+      )
+      .min(1),
+    hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+  })
+  .refine(({ things }) => things[0]!.kind === 'gravel', {
+    message: 'the first of its things is the gravel that its trucks are loaded with',
+    path: ['things'],
+  });
 /** A field that tractors work, along lines of this bearing. */
 export const TilledGround = z.strictObject({
   ring: SimpleRing,
   bearing_deg: z.number().min(0).lt(180),
   worked: z.literal(true).optional(),
   lies: z.enum(TILLED),
+});
+/** The work on ground cleared to build on, most of it made up (grounds.ts). */
+const BuildingWork = z.strictObject({
+  haul: z.array(LngLat).min(2),
+  push: LngLat,
+  trucks: z.int().min(1).max(4),
+  digs: z
+    .array(z.tuple([LngLat, LngLat]))
+    .max(4)
+    .default([]),
+  buildings: z
+    .array(
+      z.strictObject({
+        at: LngLat,
+        /** Which way its yard and its crane are, degrees clockwise from north. */
+        front_deg: z.number().min(0).lt(360),
+        size_m: z.tuple([z.number().min(22).max(60), z.number().min(12).max(28)]),
+        storeys: z.int().min(1).max(8),
+        began: z.iso.date(),
+        days: z.int().min(30).max(2000),
+      }),
+    )
+    .max(8)
+    .default([]),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+});
+/** Ground cleared to build on, as satellites show it: where grass came back, or who works there. */
+export const BuildingSiteGround = z.strictObject({
+  osm_id: OsmAreaId.optional(),
+  ring: SimpleRing,
+  from: Year.optional(),
+  regrown: z
+    .strictObject({
+      from: Year,
+      bare: z.array(SimpleRing).max(12),
+      hollows: z.array(SimpleRing).max(4).default([]),
+    })
+    .optional(),
+  work: BuildingWork.optional(),
+});
+const GroundLine = z.strictObject({
+  line: z.array(LngLat).min(2),
+  wide_m: z.number().min(3).max(40),
+});
+/** Large fields that look different from month to month, as satellites saw them, and what runs through them. */
+export const OpenGround = z.strictObject({
+  fields: z
+    .array(
+      z.strictObject({
+        ring: SimpleRing,
+        bearing_deg: z.number().min(0).lt(180),
+        year: z
+          .array(
+            z.strictObject({
+              from: z.string().refine((day) => !!cropDate(day), 'expected MM-DD'),
+              is: z.enum(OPEN_LOOKS),
+            }),
+          )
+          .min(1)
+          .refine(
+            (year) => year.every(({ from }, i) => !i || from > year[i - 1]!.from),
+            'the days of a year must follow each other',
+          )
+          .refine(
+            (year) => year.length < 2 || year.every(({ from, is }, i) => {
+              const last = year.at(i - 1)!;
+              const lasted = cropDay(from) - cropDay(last.from) + (i ? 0 : 365);
+              return is !== last.is && lasted >= LOOK_LASTS && (is !== 'tassels' || last.is === 'corn');
+            }),
+            `a look must last ${LOOK_LASTS} days and give way to another, and tassels come after corn`,
+          ), // prettier-ignore
+        cattle: z.int().min(2).max(20).optional(),
+        egrets: z.int().min(1).max(8).optional(),
+        /** Coconut palms that stand in it. */
+        palms: z.array(LngLat).max(60).optional(),
+      }),
+    )
+    .min(1)
+    .refine(
+      (fields) => !fields.some((a, i) => fields.slice(0, i).some((b) => ringsOverlap(a.ring.slice(0, -1), b.ring.slice(0, -1)))),
+      'two fields overlap',
+    ), // prettier-ignore
+  /** Lines of trees with a bed between them, from uphill down. */
+  gullies: z
+    .array(
+      GroundLine.extend({
+        line: z.array(LngLat).min(2).max(MOST_BENDS),
+        wide_m: z.number().min(8).max(40),
+      }),
+    )
+    .optional(),
+  tracks: z.array(GroundLine).optional(),
 });
 /** One of the ends of a line of places. */
 const LineEnd = z.enum(['start', 'end']);
@@ -1233,7 +1360,7 @@ export function contentSchemas(languages?: readonly string[]) {
 
   /**
    * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
-   * group of ponds, a landfill or fields that tractors work. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   * group of ponds, a landfill, a yard of road machines, fields that tractors work, open country or ground cleared to build on. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
    */
   const LaidGrounds = z
     .strictObject({
@@ -1242,21 +1369,36 @@ export function contentSchemas(languages?: readonly string[]) {
       golf: GolfGrounds.optional(),
       ponds: z.array(PondGround).min(1).optional(),
       landfill: LandfillGround.optional(),
+      depot: DepotGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
+      open: OpenGround.optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
       rebuilt: RebuiltStreetGround.optional(),
       station: PowerStationGround.optional(),
       power_lines: z.array(PowerLineGround).min(1).optional(),
+      site: BuildingSiteGround.optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
     })
     .refine(
       (v) =>
-        [v.golf, v.ponds, v.landfill, v.tilled, v.roads, v.rebuilt, v.station, v.power_lines].some(Boolean), // prettier-ignore
+        [
+          v.golf,
+          v.ponds,
+          v.landfill,
+          v.depot,
+          v.tilled,
+          v.open,
+          v.site,
+          v.roads,
+          v.rebuilt,
+          v.station,
+          v.power_lines,
+        ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, tilled fields, a closed road, a rebuilt street, a power station or a power line',
+          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, a building site, a closed road, a rebuilt street, a power station or a power line',
         path: ['golf'],
       },
     );
@@ -1703,7 +1845,7 @@ export const CityLay = z.custom<LayFile>((value) => {
     return false;
   }
 }, 'invalid lay');
-/** `<city>.grounds.json`: a golf course, ponds, a landfill and large fields that no map has (grounds.ts). */
+/** `<city>.grounds.json`: a golf course, ponds, a landfill, large fields and building sites that no map has (grounds.ts). */
 export const CityGrounds = z.custom<Grounds>(isGrounds, 'invalid grounds');
 /** `<city>.gatherings.json`: where its schools gather, and when (gatherings.ts). */
 export const CityGatheringsFile = z.custom<CityGatherings>(isGatheringsShape, 'invalid gatherings');
@@ -2973,6 +3115,8 @@ const StreetWorks = z
     concreting: z
       .strictObject({ hours: WorkHours, share: z.number().gt(0).max(1), source: Sources })
       .optional(),
+    /** Where the trucks for repairs, concreting and storms come from: the gate of the pack's yard of road machines. */
+    depot: z.strictObject({ at: LngLat, source: Sources }).optional(),
     checkpoints: z
       .strictObject({
         hours: z.strictObject({ from: z.number().min(12).lt(24), until: z.number().gt(0).max(12) }),
@@ -2990,6 +3134,10 @@ const StreetWorks = z
       .optional(),
   })
   .refine((works) => Object.values(works).some(Boolean), 'no work at all')
+  .refine(
+    (works) => works.repairs || works.concreting || !works.depot,
+    'without repairs or concreting nothing comes from the depot',
+  )
   .refine(
     (works) => works.repairs || !works.checkpoints,
     'checkpoints stand where a repair crew has room, so they need repairs',
