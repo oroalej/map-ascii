@@ -987,6 +987,14 @@ Rice-stage calendars are optional and carry their own sources. They follow the r
 - **It is no survey.** A coconut grove, an orchard and a forest are all `trees`, and a field's crop isn't known. Pick pictures from all seasons, the dry one above all, or fallow fields pass for grass.
 - **For Naga:** 12 pictures of 2024 to 2026, about 1,330 woods and groves, 2,040 patches of grass and 980 fields, 695 KiB.
 
+### Landfills and large fields
+
+A pack file `grounds/<slug>.json` with a `landfill` or with `tilled` fields (schemas in `packages/shared`). Step 16 puts them into `<city>.grounds.json`. All places are `[lng, lat]`.
+
+- `landfill`: `osm_id`, `yard` (all of it, bare ground), `heap`, optional `pit`, `way` (the track in from the road, first point at the road), `face` (from one end to the other of where trucks tip; the heap lies behind it), `deep_m` (how far garbage lies open behind the face), optional `push` (where the second bulldozer works) and `hours`.
+- `tilled`: a list of fields, each with `ring`, `bearing_deg` (the way its strips run), `lies` (`plowed`, `harrowed` or `planted`: what it is like where nobody works) and `worked` for the ones that have tractors.
+- Farm plots, their crews and the mapped surface keep out of both (`Grounds.taken`, `raster/grounds.ts`).
+
 ### Food places and dishes
 
 City packs may add `dishes/<slug>.json`: `dish/<slug>` ID, localized name and description, origin (`local`, `regional`, `contested`, `elsewhere`, `unknown`), 3–5 sourced facts and sources. Local and regional origins are relative to the city pack; geographic names belong in curated text. Landmark `known_for` IDs must resolve within that city. Optional `signatures` and `pasalubong` items have a name, optional note and source index into the landmark's sources. Dish facts index their own sources.
