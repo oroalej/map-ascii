@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { asciiBox, asciiGrid, asciiPass, type AsciiFrame } from './ascii';
-import { ASCII, RAMPS, Stuff } from './characters';
+import { ASCII, bandShows, RAMPS, Stuff } from './characters';
 import { project, unproject } from './camera';
 import { classId, markerClasses, priority } from './classes';
 import type { PickGrid } from './drawings/frame';
@@ -9,6 +9,7 @@ import { KITS } from './drawings/roofs';
 import { setChangedUniforms, type CellTargets, type GL } from './gpu';
 import { deletePrograms, type Programs } from './gpu-context';
 import { placeGrid, type View } from './grid';
+import { waterLit } from './river/draw';
 import type { SceneTarget } from './scene';
 import {
   asciiFragment,
@@ -262,6 +263,23 @@ it('gives the ground as much moonlight as there is, for the views from afar', ()
   }
 });
 
+it('draws a river as one band from where its banks are too small, brighter by day', () => {
+  const { pass } = setup();
+  const at = (zoom: number) => view({ camera: { lat: 13.62, lng: 123.19, zoom } });
+  for (const [zoom, band] of [
+    [14, true],
+    [16.5, true],
+    [17, false],
+    [19, false],
+  ] as const) {
+    pass(at(zoom), 'Mono', { daylight: 0.25 });
+    expect(uniforms().pick, `${zoom}`).toMatchObject({ u_band: band, u_day: 0.25 });
+    expect(bandShows(at(zoom).camera)).toBe(band);
+    // Before that, whatever is drawn on the water up close is gone.
+    if (band) expect(waterLit({ view: at(zoom), weather: { waterFeatures: true }, focused: false })).toBe(0); // prettier-ignore
+  }
+});
+
 it('darkens the roofs of whoever sleeps, and none before it is known who does', () => {
   const { pass } = setup();
   pass(view());
@@ -365,18 +383,24 @@ it('lights the printed characters with the flashlight, and picks none anew for i
   });
 });
 
+/** What a shader turns each letter into (`swapped`). */
+const swapsOf = (glsl: string) => {
+  const swaps = new Map([...glsl.matchAll(/glyph == (\d+) \? (\d+)/g)].map(([, from, to]) => [Number(from), Number(to)])); // prettier-ignore
+  return (glyph: number) => PRINTED[swaps.get(glyph) ?? glyph]!;
+};
+
 it('prints what is thin with heavier characters in the light, and keeps every other', () => {
-  const [, count, codes] = /const int HEAVIER\[(\d+)\] = int\[\1\]\(([^)]+)\)/.exec(asciiFragment)!;
-  const heavier = codes!.split(', ').map((code) => LETTERS[Number(code)]!);
-  expect([Number(count), heavier.length]).toEqual([PRINTED.length, PRINTED.length]);
-  const lit = (letters: string) => [...letters].map((c) => heavier[LETTERS.indexOf(c)]).join('');
+  const heavier = swapsOf(/int heavier\([^]*?\n}/.exec(asciiFragment)![0]);
+  const lit = (letters: string) => [...letters].map((c) => heavier(LETTERS.indexOf(c))).join('');
+  // The letters that no drop hides turn into the same ones.
+  PRINTED.forEach((letter, i) => expect(heavier(i)).toBe(lit(letter)));
   expect(lit(' .,:"')).toBe(':+v*w');
   // The lines of streets and roofs, crowns, vehicles and people.
   expect(lit('/\\|_-=#%&@o[]()~')).toBe('/\\|_-=#%&@o[]()~');
 });
 
 it('shows no grain in the light in a gap that a drawing leaves on purpose', () => {
-  expect(asciiFragment).toContain('return lit > 0.5 && peakOf(color) > 0.0 ?');
+  expect(asciiFragment).toContain('if (lit <= 0.5 || peakOf(color) <= 0.0) return code;');
   // They have those in black: beside bars, ties and alleys, between sheets, and in a crown's shade.
   const black = `glyph == ${LETTERS.indexOf(' ')} ? vec3(0.0) : `;
   expect(markFragment).toContain(`inked = ${black}ink;`);
@@ -583,6 +607,12 @@ it('has letters that no drop of the rain hides, which look and weigh the same', 
   expect(PRINTED.length).toBeLessThanOrEqual(256);
   expect(copies.every((letter) => LETTERS.includes(letter))).toBe(true);
   expect(new Set(copies).size).toBe(copies.length);
-  const [, codes] = /const int OVER_RAIN\[\d+\] = int\[\d+\]\(([^)]+)\)/.exec(overRainGlsl)!;
-  codes!.split(', ').forEach((code, i) => expect(PRINTED[Number(code)]).toBe(LETTERS[i]));
+  const over = swapsOf(overRainGlsl);
+  LETTERS.forEach((letter, i) => expect(over(i)).toBe(letter));
+  expect([...overRainGlsl.matchAll(/ \? (\d+)/g)].map(([, to]) => PRINTED[Number(to)])).toEqual(
+    copies,
+  );
+  expect(Math.min(...[...overRainGlsl.matchAll(/ \? (\d+)/g)].map(([, to]) => Number(to)))).toBe(
+    LETTERS.length,
+  );
 });

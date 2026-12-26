@@ -1,3 +1,4 @@
+import { bandShows } from './characters';
 import { FINE_CELL_WIDTH } from './density';
 import { bindFrame } from './scene';
 import type { Cloudburst } from './life/cloudburst';
@@ -401,6 +402,7 @@ export function crownPass(
     u_time: time,
     u_crownSurfaces: crownSurfaceClasses,
     u_crownOverDepth: crownOverDepth,
+    u_band: bandShows(view.camera),
     u_wind: wind.strength,
     u_windDir: wind.dir,
     ...cursorUniforms(cursor),

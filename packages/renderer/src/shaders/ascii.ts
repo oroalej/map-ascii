@@ -10,7 +10,7 @@
  *
  * While it rains, `dropsFragment` first works out what of the rain is in each character.
  */
-import { FAR, LINES, RAMPS, Stuff } from '../characters';
+import { BAND, FAR, LINES, RAMPS, Stuff } from '../characters';
 import { classId, MAX_CLASSES } from '../classes';
 import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
@@ -26,6 +26,7 @@ import { SPLASHES } from '../life/splashes';
 import { skyNoiseGlsl } from '../life/sky';
 import { woodsGlsl } from '../life/woods';
 import { strawGlsl, TURN } from '../life/year';
+import { bandGlsl } from './band';
 import { float } from './float';
 import { cellHashGlsl } from './hash';
 
@@ -96,21 +97,27 @@ const GLINT = {
   among: 12,
 } as const;
 
+/**
+ * One character for another, `glyph` for any but these. Written out, not looked up in a constant array:
+ * a graphics card may copy the whole of such an array for every pixel, whether it is asked or not.
+ */
+const swapped = (pairs: readonly (readonly [from: number, to: number])[]) =>
+  [...pairs.map(([from, to]) => `glyph == ${from} ? ${to} : `), 'glyph'].join('');
+
 /** What each character is in the light. */
-const HEAVIER = PRINTED.map((letter) =>
-  LETTERS.indexOf((BEAM.heavier as Partial<Record<string, string>>)[letter] ?? letter),
-);
+const HEAVIER = PRINTED.flatMap((letter, i) => {
+  const to = (BEAM.heavier as Partial<Record<string, string>>)[letter];
+  return to ? [[i, LETTERS.indexOf(to)] as const] : [];
+});
 
 /** How bright a drop is that falls far below the eye, on a map that leans. */
 const FAR_BELOW = 0.6;
 
 /** `overRain(glyph)`: the same character, but one that no drop of the rain hides, if there is one. */
 export const overRainGlsl = /* glsl */ `
-const int OVER_RAIN[${LETTERS.length}] = int[${LETTERS.length}](${LETTERS.map((letter, i) => {
-  const over = OVER_RAIN.indexOf(letter);
-  return over < 0 ? i : LETTERS.length + over;
-}).join(', ')});
-int overRain(int glyph) { return OVER_RAIN[glyph]; }
+int overRain(int glyph) {
+  return ${swapped(OVER_RAIN.map((letter, i) => [LETTERS.indexOf(letter), LETTERS.length + i]))};
+}
 `;
 
 /** What `dropsGlsl` asks for of the drops themselves; the rest is where they fall. */
@@ -148,6 +155,7 @@ uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform float u_far;           // 0-1: how far houses and lanes have shrunk to a character or two
 uniform float u_wide;          // 0-1: how far lanes have shrunk to less than one
+uniform float u_day;           // 0 at night to 1 by day
 uniform bool u_creeks;         // the city has bands of trees along its creeks
 uniform bool u_lined;          // streets are lines of their own (drawings/streets.ts)
 uniform bool u_focus;          // the legend has something in focus: the scene is opaque only there
@@ -161,7 +169,7 @@ uniform vec2 u_meterStep;
 uniform float u_weeds;         // 0-1: how late the weeds on open ground may dry and be straw by now
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 out vec4 o_pick;               // color, and which character
-${cellHashGlsl}${moonlitGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${woodsGlsl}${siltGlsl}${muddyGlsl}// Streets and lanes run into each other without a line between them.
+${cellHashGlsl}${moonlitGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${woodsGlsl}${siltGlsl}${muddyGlsl}${bandGlsl}// Streets and lanes run into each other without a line between them.
 int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
 vec4 cellAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
@@ -211,6 +219,8 @@ void main() {
   if (open && stuff == was && creek.r > 0.0) { own_ = creek; stuff = ${Stuff.tree}; }
   // Farther still, a character is a whole block: its houses, not the lanes between them.
   if (stuff == ${Stuff.lane} && u_wide >= 0.5) stuff = ${Stuff.roof};
+  bool river = inBand(u_subClass, corner);
+  if (river) stuff = ${Stuff.water};
   ivec2 site = (u_base + slot) & 4095;
   uint hash = cellHash(site);
   // Dry grass, in its patches. Of the weeds on open ground only the dry ones show from here, and none
@@ -239,7 +249,7 @@ void main() {
   int here = ground(stuff);
   // Which way out of this stuff is, for the lines round roads and roofs.
   vec2 out_ = vec2(0.0), across = vec2(0.0);
-  bool outlined = here == ${Stuff.road} || here == ${Stuff.roof} || here == ${Stuff.water};
+  bool outlined = here == ${Stuff.road} || here == ${Stuff.roof} || (here == ${Stuff.water} && !river);
   if (outlined)
     for (int i = 0; i < 12; i++) {
       float turn = float(i) * 0.5235988;
@@ -262,7 +272,7 @@ void main() {
   if (wood) light *= mix(0.4, 0.8, stands) + 0.4 * thick;
   if (here == ${Stuff.straw}) light = clamp(1.3 * light, 0.75 * u_far, 1.0);
   if (weeds) light *= 0.75;
-  if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
+  if (here == ${Stuff.water}) light = mix(light, max(light, river ? mix(${float(BAND.light[0])}, ${float(BAND.light[1])}, u_day) : 0.75), u_far);
   if (here == ${Stuff.bed}) light = mix(light, max(light, 0.8), u_far);
   if (here == ${Stuff.road}) light = mix(light, max(light, narrow ? 0.55 : 0.95), u_far);
   int glyph = 0;
@@ -312,6 +322,7 @@ void main() {
     if (here == ${Stuff.road} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.road)};
     // A house is a block of its roof's color, all alike, so the streets show between them.
     else if (here == ${Stuff.roof} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.roof)};
+    else if (river) glyph = float(cellHash(ivec2((site.x + 2 * (site.y & 1)) / ${BAND.long}, site.y)) & 255u) < ${float(BAND.among * 255)} ? ${LETTERS.indexOf(BAND.moves)} : ${LETTERS.indexOf(BAND.still)};
     else glyph = ramps[stuff * ${LONGEST} + clamp(int(level), 0, ${LONGEST - 1})];
   }
   if (u_lined && here == ${Stuff.road}) glyph = ${LETTERS.indexOf(' ')};
@@ -319,11 +330,11 @@ void main() {
   float peak = max(color.r, max(color.g, color.b));
   vec3 hue = color / max(peak, 0.001);
   hue = clamp(mix(vec3(dot(hue, vec3(0.33))), hue, tone.z), 0.0, 1.0);
-  vec4 tint = u_tint[stuff];
-  if (stuff == ${Stuff.water} && cellAt(mid).g > 0.5) {
+  vec4 tint = river ? vec4(${BAND.tint.map(float).join(', ')}, mix(${float(BAND.leans[0])}, ${float(BAND.leans[1])}, u_day)) : u_tint[stuff];
+  if (river || (stuff == ${Stuff.water} && cellAt(mid).g > 0.5)) {
     vec2 mud = mudHere();
     if (mud.r > 0.0) tint = vec4(mudInk(mud), 0.95);
-    else if (silty(site, u_riverTone.a)) tint = vec4(u_riverTone.rgb, 0.85);
+    else if (silty(site, river ? ${float(BAND.silt)} * u_riverTone.a : u_riverTone.a)) tint = vec4(u_riverTone.rgb, 0.85);
   }
   if (band) tint = vec4(${CREEK_GREEN.join(', ')}, 0.75 * afar);
   hue = mix(hue, tint.rgb, tint.a);
@@ -411,6 +422,11 @@ uniform vec4 u_light;          // the flashlight (touch/flashlight.ts): its midd
 uniform vec3 u_lightDay;       // what takes the night off a color
 uniform float u_flash;         // 0-1: how bright lightning is (life/lightning.ts glowOf)
 ${cellHashGlsl}
+// How much ink a character has in one of the px of its box. No division of whole numbers, which is slow.
+float inkOf(int glyph, ivec2 px) {
+  int row = int((float(glyph) + 0.5) / float(u_columns));
+  return texelFetch(u_letters, ivec2(glyph - row * u_columns, row) * ivec2(u_box) + px, 0).r;
+}
 // A name's ink here, and whether one is.
 vec2 labelInk(vec2 at) {
   ivec2 cell = ivec2(floor(at / u_labelCell));
@@ -454,9 +470,10 @@ vec3 relit(vec3 color, float lit) {
 }
 // What each character is in that light. Bare ground shows its grain; black is no ground: a gap, or kept
 // clear round someone.
-const int HEAVIER[${HEAVIER.length}] = ${ints(HEAVIER)};
-int heavier(int glyph, vec3 color, float lit) {
-  return lit > 0.5 && peakOf(color) > 0.0 ? (glyph & 128) | HEAVIER[glyph & 127] : glyph;
+int heavier(int code, vec3 color, float lit) {
+  if (lit <= 0.5 || peakOf(color) <= 0.0) return code;
+  int glyph = code & 127;
+  return (code & 128) | (${swapped(HEAVIER)});
 }
 // A character's color in lightning: a pale blue, the brighter the brighter it is itself, and only what
 // is white, as a bolt and its light on the water, stays so. The paper and the names stay as they are, so the screen as a whole
@@ -498,39 +515,45 @@ vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
 }
 void main() {
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
-  ivec2 at = ivec2(floor(screen + u_offset));
-  ivec2 box = ivec2(u_box);
-  vec4 pick = texelFetch(u_picks, at / box, 0);
-  int glyph = int(pick.a * 255.0 + 0.5);
-  // Cleared for somebody who glides over it: a drop there would be a hole in the few characters they have.
-  bool theirs = pick == vec4(0.0);
-  float lit = litAt(at / box);
+  ivec2 at = ivec2(floor(screen + u_offset)), slot = ivec2((vec2(at) + 0.5) / u_box);
+  vec4 pick = texelFetch(u_picks, slot, 0);
+  int glyph = int(pick.a * 255.0 + 0.5), drop = -1, code = 0;
+  float lit = litAt(slot);
   glyph = heavier(glyph, pick.rgb, lit);
-  pick.rgb = relit(pick.rgb, lit);
-  // The drawings' characters (drawings.ts) are one color each; the ground's strokes each take the
-  // color of what is under them, so a character carries more than one.
-  if (glyph >= 128) glyph -= 128;
-  else pick.rgb = mix(stroked(pick.rgb, screen, (vec2(at / box) + 0.5) * u_box - u_offset), pick.rgb, 0.8 * max(lit, 0.0));
+  bool drawn = glyph >= 128;
+  if (drawn) glyph -= 128;
+  vec4 rain = vec4(0.0);
   if (u_rains) {
-    vec4 rain = texelFetch(u_drops, at / box, 0);
-    // Less is seen through a sheet of the rain. Its drops come down in front of everything but those who glide.
-    pick.rgb *= 1.0 - ${float(SHEET.dim)} * rain.r;
-    int code = int(rain.g * 255.0 + 0.5), drop = (code & ${LOW - 1}) - 1;
-    if (drop >= 0 && !theirs) {
+    // Its drops come down in front of everything but those who glide: cleared for one of them, a drop
+    // there would be a hole in the few characters they have.
+    rain = texelFetch(u_drops, slot, 0);
+    code = int(rain.g * 255.0 + 0.5);
+    if (pick != vec4(0.0)) drop = (code & ${LOW - 1}) - 1;
+    if (drop >= 0) glyph = drop;
+  }
+  float ink = inkOf(glyph, at - slot * ivec2(u_box));
+  vec2 on = screen + u_labelShift, label = labelInk(on);
+  vec3 color = u_paper;
+  // Most of a character's box is paper, whatever its color would be: only its strokes ask for that.
+  if (ink > 0.0) {
+    if (drop >= 0) {
       // In the dark it only shows where a lamp or a headlight shines on it.
       float shone = peakOf(textureLod(u_scene, vec2(screen.x, u_size.y * ${SCENE}.0 - screen.y) / (u_size * ${SCENE}.0), 4.0).rgb);
-      vec3 color = u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark) * (code >= ${LOW} ? ${float(FAR_BELOW)} : 1.0);
+      color = u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark) * (code >= ${LOW} ? ${float(FAR_BELOW)} : 1.0);
       // In a flash they are paler than what is wet under them.
       color *= 1.0 - 0.6 * u_flash;
-      glyph = drop;
-      pick.rgb = relit(mix(color, vec3(${GLINT.color.map(float).join(', ')}), rain.b), lit);
+      color = relit(mix(color, vec3(${GLINT.color.map(float).join(', ')}), rain.b), lit);
+    } else {
+      color = relit(pick.rgb, lit);
+      // The drawings' characters (drawings.ts) are one color each; the ground's strokes each take the
+      // color of what is under them, so a character carries more than one.
+      if (!drawn) color = mix(stroked(color, screen, (vec2(slot) + 0.5) * u_box - u_offset), color, 0.8 * max(lit, 0.0));
+      // Less is seen through a sheet of the rain.
+      color *= 1.0 - ${float(SHEET.dim)} * rain.r;
     }
+    color = mix(u_paper, flashed(color), ink);
   }
-  float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;
-  vec3 color = mix(u_paper, flashed(pick.rgb), ink);
   // A name dims the characters behind it, and keeps them off its own strokes.
-  vec2 on = screen + u_labelShift;
-  vec2 label = labelInk(on);
   if (label.y > 0.0)
     color = mix(mix(color * ${float(LABEL_BOX.dim)}, u_paper, rimAt(on, label.x)), u_labelColor, label.x);
   o_color = vec4(color, 1.0);
