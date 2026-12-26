@@ -32,13 +32,17 @@ export class Grounds extends Troops {
     const courses = laid.courses.map((course) => courseOf(course, ground));
     const tilling = new Tilling(laid.tilled ?? [], ground);
     this.draws = [new Banks(laid.ponds, ground).draw, tilling.draw];
-    const [mowing, fills] = [new Mowing(courses, ground), new Fills(laid.landfills ?? [], ground)];
+    const [mowing, fills] = [
+      new Mowing(courses, ground),
+      new Fills(laid.landfills ?? [], laid.depots ?? [], ground),
+    ];
     this.lawns = (...given) => {
       mowing.draw(...given);
       fills.draw(...given);
     };
     const fields = (laid.tilled ?? []).map(({ ring }) => ring),
-      yards = (laid.landfills ?? []).map(({ yard }) => yard);
+      yards = (laid.landfills ?? []).map(({ yard }) => yard),
+      depots = (laid.depots ?? []).map(({ bare }) => bare);
     this.troops = [
       new Golfers(courses, ground),
       new PondLife(
@@ -47,9 +51,11 @@ export class Grounds extends Troops {
       ),
       tilling,
     ];
-    const rings = [...fields, ...yards].map((ring) => ring.map((at) => ground.meters(at)));
+    const rings = [...fields, ...yards, ...depots].map((ring) =>
+      ring.map((at) => ground.meters(at)),
+    );
     const boxes = rings.map((ring) => around(ring));
-    this.named = [...fields.map(() => 'large-fields' as const), ...yards.map(() => 'landfill' as const)]; // prettier-ignore
+    this.named = [...fields.map(() => 'large-fields' as const), ...yards.map(() => 'landfill' as const), ...depots.map(() => 'machine-yard' as const)]; // prettier-ignore
     this.taken = {
       boxes,
       holds: (at) => {
@@ -59,11 +65,11 @@ export class Grounds extends Troops {
     };
   }
 
-  /** Where there are no farms: the large fields, and the bare ground of a landfill. */
+  /** Where there are no farms: the large fields, and the bare ground of a landfill or a yard of road machines. */
   readonly taken: Taken;
 
   /** What the ring of each of `taken` is called in the legend. */
-  private readonly named: readonly ('large-fields' | 'landfill')[];
+  private readonly named: readonly ('large-fields' | 'landfill' | 'machine-yard')[];
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */
   names([west, south, east, north]: LngLatBounds, camera: CameraState) {
     if (!this.named.length || isFar(camera)) return [];

@@ -1,32 +1,19 @@
 /** A garbage truck on a landfill: in, back to its pad, out with its load, and off again. */
-import { poseOn, type Pose, type Way } from '../../fields/way';
+import type { Pose, Way } from '../../fields/way';
+import { DRIVE, OffRoad } from '../off-road';
 import { sample } from '../random';
 import type { Mover } from '../simulate';
 import { VEHICLES } from '../vehicles';
 import type { Pad, Yard } from './yard';
 
-/** m/s and m/s², and how long it stands before it goes the other way, tips, and drives off again, s. */
-export const HAUL = {
-  ahead: 4,
-  turns: 2.2,
-  back: 1.3,
-  picksUp: 0.9,
-  slows: 1.1,
-  shifts: 1.2,
-  tips: [14, 20],
-  shuts: 1.6,
-} as const;
+/** How long it tips, and stands before it drives off again, s. */
+export const HAUL = { tips: [14, 20], shuts: 1.6 } as const;
 const HALF = VEHICLES.garbagetruck.length / 2;
 
-type Leg = { way: Way; back?: boolean; most: number };
 type Part = 'in' | 'backs' | 'tips' | 'shuts' | 'waits' | 'out' | 'gone';
 
-export class Truck {
+export class Truck extends OffRoad {
   part: Part = 'in';
-  pose: Pose;
-  v: number;
-  private leg: Leg | undefined;
-  private at = 0;
   private since = 0;
   private readonly tips: number;
   private back: Way | undefined;
@@ -39,19 +26,16 @@ export class Truck {
     from: { pose: Pose; v: number } | undefined,
     seed: number,
   ) {
+    super(from?.pose ?? yard.tips(pad), HALF);
     const [least, most] = HAUL.tips;
     this.tips = least + (most - least) * sample(seed, 0, 31);
     pad.kept = this;
     this.v = from?.v ?? 0;
     if (from) {
       const { ahead, back } = yard.way(from.pose, pad);
-      this.leg = { way: ahead, most: HAUL.ahead };
+      this.sets({ way: ahead, most: DRIVE.ahead });
       this.back = back;
-      this.pose = from.pose;
-    } else {
-      this.part = 'tips';
-      this.pose = yard.tips(pad);
-    }
+    } else this.part = 'tips';
   }
   /** Whether it is on the move, or about to be: only one at a time is. */
   get moves(): boolean {
@@ -60,8 +44,8 @@ export class Truck {
   /** It leaves by the road, for that place on it. */
   leave(to: Pose) {
     this.part = 'out';
-    this.leg = { way: this.yard.out(this.pad, to), most: HAUL.ahead };
-    this.at = 0;
+    // It goes on by the road as fast as it comes there.
+    this.sets({ way: this.yard.out(this.pad, to), most: DRIVE.ahead, ends: DRIVE.turns });
     this.since = 0;
   }
 
@@ -77,13 +61,12 @@ export class Truck {
     } else if (
       this.moves &&
       this.leg &&
-      this.since > (part === 'in' ? 0 : HAUL.shifts) &&
+      this.since > (part === 'in' ? 0 : DRIVE.shifts) &&
       this.drive(this.leg, dt)
     ) {
       // prettier-ignore
       if (part === 'in') {
-        this.leg = { way: this.back!, back: true, most: HAUL.back };
-        this.at = 0;
+        this.sets({ way: this.back!, back: true, most: DRIVE.back });
         this.turn('backs');
       } else this.turn(part === 'backs' ? 'tips' : 'gone');
     }
@@ -93,22 +76,5 @@ export class Truck {
   private turn(part: Part) {
     this.part = part;
     this.since = 0;
-  }
-  /** Whether it is at the end of it. */
-  private drive({ way, back, most }: Leg, dt: number): boolean {
-    const left = way.length - this.at;
-    // It goes on by the road as fast as it comes there.
-    const ends = this.part === 'out' ? HAUL.turns : 0;
-    const { way: now } = poseOn((far) => way.spot(far), this.at, 1),
-      { way: then } = poseOn((far) => way.spot(far), Math.min(way.length - 1, this.at + 6), 1);
-    const bends = now[0] * then[0] + now[1] * then[1] < 0.95;
-    const target = Math.min(bends ? Math.min(most, HAUL.turns) : most, Math.max(0.12, Math.sqrt(ends * ends + 2 * HAUL.slows * left))); // prettier-ignore
-    this.v = target >= this.v ? Math.min(target, this.v + HAUL.picksUp * dt) : Math.max(target, this.v - 2 * HAUL.slows * dt); // prettier-ignore
-    this.at = Math.min(way.length, this.at + this.v * dt);
-    const pose = poseOn((far) => way.spot(far), this.at, HALF * 0.55);
-    this.pose = back ? { at: pose.at, way: [-pose.way[0], -pose.way[1]] } : pose;
-    if (way.length - this.at > 0.02) return false;
-    if (!ends) this.v = 0;
-    return true;
   }
 }

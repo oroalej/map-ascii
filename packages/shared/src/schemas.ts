@@ -96,7 +96,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { isGrounds, TILLED, type Grounds } from './grounds';
+import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, TILLED, type Grounds } from './grounds';
 import {
   artChars,
   ART_CHARACTERS,
@@ -480,6 +480,40 @@ export const LandfillGround = z.strictObject({
   hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
   from: Year.optional(),
 });
+/** Where something stands, and which way it faces. */
+const Faced = z.strictObject({ at: LngLat, bearing_deg: z.number().min(0).lt(360) });
+/** A yard of road machines: how its trucks go in and out, and what stands where (grounds.ts `Depot`). */
+export const DepotGround = z
+  .strictObject({
+    osm_id: OsmAreaId.optional(),
+    yard: SimpleRing,
+    bare: SimpleRing,
+    in: Faced,
+    out: Faced,
+    row: z.strictObject({
+      from: LngLat,
+      to: LngLat,
+      crafts: z.array(z.enum(DEPOT_CRAFTS)).min(2).max(24),
+      bearing_deg: z.number().min(0).lt(360),
+    }),
+    lane_m: z.number().min(7).max(14),
+    loads: Faced,
+    digger: Faced,
+    stands: z.array(Faced.extend({ craft: z.enum(DEPOT_CRAFTS) })).default([]),
+    things: z
+      .array(
+        Faced.extend({
+          kind: z.enum(DEPOT_THINGS),
+          size_m: z.tuple([z.number().min(0.3).max(14), z.number().min(0.3).max(14)]),
+        }),
+      )
+      .min(1),
+    hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+  })
+  .refine(({ things }) => things[0]!.kind === 'gravel', {
+    message: 'the first of its things is the gravel that its trucks are loaded with',
+    path: ['things'],
+  });
 /** A field that tractors work, along lines of this bearing. */
 export const TilledGround = z.strictObject({
   ring: SimpleRing,
@@ -1157,7 +1191,7 @@ export function contentSchemas(languages?: readonly string[]) {
 
   /**
    * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
-   * group of ponds, a landfill or fields that tractors work. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   * group of ponds, a landfill, a yard of road machines or fields that tractors work. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
    */
   const LaidGrounds = z
     .strictObject({
@@ -1166,13 +1200,14 @@ export function contentSchemas(languages?: readonly string[]) {
       golf: GolfGrounds.optional(),
       ponds: z.array(PondGround).min(1).optional(),
       landfill: LandfillGround.optional(),
+      depot: DepotGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
     })
-    .refine((v) => v.golf || v.ponds || v.landfill || v.tilled, {
-      message: 'needs a golf course, ponds, a landfill or tilled fields',
+    .refine((v) => v.golf || v.ponds || v.landfill || v.depot || v.tilled, {
+      message: 'needs a golf course, ponds, a landfill, a yard of road machines or tilled fields',
       path: ['golf'],
     });
 
@@ -2744,6 +2779,8 @@ const StreetWorks = z
     concreting: z
       .strictObject({ hours: WorkHours, share: z.number().gt(0).max(1), source: Sources })
       .optional(),
+    /** Where the trucks for repairs, concreting and storms come from: the gate of the pack's yard of road machines. */
+    depot: z.strictObject({ at: LngLat, source: Sources }).optional(),
     checkpoints: z
       .strictObject({
         hours: z.strictObject({ from: z.number().min(12).lt(24), until: z.number().gt(0).max(12) }),
@@ -2761,6 +2798,10 @@ const StreetWorks = z
       .optional(),
   })
   .refine((works) => Object.values(works).some(Boolean), 'no work at all')
+  .refine(
+    (works) => works.repairs || works.concreting || !works.depot,
+    'without repairs or concreting nothing comes from the depot',
+  )
   .refine(
     (works) => works.repairs || !works.checkpoints,
     'checkpoints stand where a repair crew has room, so they need repairs',

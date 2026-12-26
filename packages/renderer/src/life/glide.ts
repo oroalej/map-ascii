@@ -353,7 +353,7 @@ export class Glide {
   /**
    * What else of `moved` is somewhere: its speed and wake, how far they are with their work, how far
    * its lights are with blinking (they are lit or not by that, never half), a kite's hand, a boom's
-   * basket, those who walk in it, a rope's points.
+   * basket, an excavator's bucket, those who walk in it, a rope's points.
    */
   private along(moved: Eased, next: VisibleAgent) {
     for (const key of ['speed', 'wake', 'worked', 'flash'] as const) {
@@ -378,6 +378,15 @@ export class Glide {
     if (tip && there && (tip[0] !== there[0] || tip[1] !== there[1])) {
       const swung = (moved.boom = { ...boom! });
       this.parts.push((share) => (swung.to = mixed(tip, there, share)!));
+    }
+    const { arm } = moved,
+      digs = next.arm;
+    if (arm && digs && (arm.to[0] !== digs.to[0] || arm.to[1] !== digs.to[1])) {
+      const swung = (moved.arm = { ...arm });
+      this.parts.push((share) => {
+        swung.to = mixed(arm.to, digs.to, share)!;
+        swung.high = lerp(arm.high, digs.high, share);
+      });
     }
     if (people && next.people?.length === people.length)
       people.forEach(({ lateral, back }, i) => {

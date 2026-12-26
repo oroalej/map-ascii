@@ -10,6 +10,7 @@ import type { AgentKind } from './config';
 import type { Towing, Wreck } from './crash-look';
 import type { Beacon } from './emergency';
 import type { EmojiCue } from './emoji';
+import type { DiggerArm, Haul } from './depot/haul';
 import type { Hose } from './fire-call';
 import type { VehicleLamps } from './lamps';
 import type { Boom } from './line-repair';
@@ -68,12 +69,18 @@ export type VisibleAgent = {
   tips?: boolean;
   /** A line truck with somebody in its basket; and on its job, with the light on its roof, whether its cones are out, the front one first. */
   boom?: Boom;
+  /** The arm of an excavator (life/depot/digger.ts). */
+  arm?: DiggerArm;
+  /** What a dump truck has on its bed; nothing without it. */
+  hauls?: Haul;
   /** Whoever holds the end of a fire hose. */
   hose?: Hose;
   cones?: readonly boolean[];
   /** A vehicle that has been in an accident (life/crash.ts), and its tires while they screech. */
   wreck?: Wreck;
   skids?: true;
+  /** One whose engine has just been started, before it sets off. */
+  starts?: true;
   /** One that drives backward: its white lamps are on, and a truck beeps. */
   backs?: true;
   /** Off the streets, a vehicle that raises dust from bare ground that is worked, beside one on a dirt road 1. */

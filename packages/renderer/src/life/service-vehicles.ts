@@ -47,6 +47,8 @@ export type ServiceOrder = {
   next(run: DrivingRun): ServiceStop | 'on' | 'done';
   /** Nobody comes: it is only looked once whether there is a way to its first stop, and then it is `done`. */
   scout?: true;
+  /** Where it comes from and goes back to, [lng, lat], in view or not: it comes in and leaves on that side. */
+  home?: readonly [number, number];
   /** It is waited for: rather than come in by a long way round it waits for room at the shortest one. */
   soon?: true;
 };
@@ -219,6 +221,10 @@ const spotOf = (life: TileLife, spot: CurbSpot, ahead: number): ServiceSpot => (
   ahead,
 });
 
+const metresTo = ([lng, lat]: readonly [number, number], there: readonly [number, number]) =>
+  METERS_PER_DEGREE *
+  Math.hypot((there[0] - lng) * Math.cos((lat * Math.PI) / 180), there[1] - lat);
+
 type World = {
   lives(): Iterable<TileLife>;
   /** Whether it is in a tile that is only kept for a moment, out of view. */
@@ -285,8 +291,11 @@ export class ServiceVehicles {
     return false;
   }
 
-  /** Sends one out. With an id that is still at its job, that one is meant. */
-  send(order: ServiceOrder): ServiceRun {
+  /**
+   * Sends one out. With an id that is still at its job, that one is meant. `from`: it doesn't come in,
+   * as it is among the traffic already.
+   */
+  send(order: ServiceOrder, from?: { life: TileLife; mover: Mover }): ServiceRun {
     const running = this.jobs.get(order.id);
     if (running) return running;
     const job: Job = {
@@ -301,6 +310,12 @@ export class ServiceVehicles {
       away: 0,
     };
     this.jobs.set(order.id, job);
+    if (from) {
+      const out: Driving = Object.assign(job, from);
+      from.mover.service = { id: order.id };
+      from.mover.speed = this.paceOf(job) * from.life.perMeter;
+      this.answer(out, order.next(out));
+    }
     return job;
   }
   /** Those whose job is not over yet. */
@@ -587,7 +602,7 @@ export class ServiceVehicles {
       const { stop } = search;
       if (!search.goals && stop !== 'on' && stop !== 'done') {
         search.goals = this.goalsFor(job, stop);
-        this.nearestLast(search.places, stop.at);
+        this.nearestLast(search.places, stop.at, job.order.home);
       }
       const way =
         stop !== 'done' &&
@@ -598,7 +613,9 @@ export class ServiceVehicles {
         );
       if (way) {
         this.take(trial, way);
-        search.open.push({ life, mover, cost: way.cost });
+        const { home } = job.order;
+        const more = home ? metresTo(home, tileToLngLat(life.tile, mover)) : 0;
+        search.open.push({ life, mover, cost: way.cost + more });
       } else if (this.roads.spent) search.places.push(place);
       Object.assign(job, NOWHERE);
       if (stop === 'done' || (way && job.order.scout)) this.end(job, 'done');
@@ -650,15 +667,19 @@ export class ServiceVehicles {
   }
 
   /** Has the ways in that are the nearest to where it goes come first, from the end. */
-  private nearestLast(places: Place[], [lng, lat]: ServiceStop['at']) {
-    const off = ({ street, at }: Place) => {
-      const { tile, perMeter } = street.life,
-        { x, y } = this.roads.pointAt(street, at),
-        there = tileToLngLat(tile, { x: x * perMeter, y: y * perMeter });
-      return Math.hypot((there[0] - lng) * Math.cos((lat * Math.PI) / 180), there[1] - lat);
+  private nearestLast(places: Place[], to: ServiceStop['at'], home?: ServiceOrder['home']) {
+    const off = (place: Place) => {
+      const there = this.lngLatAt(place);
+      return metresTo(to, there) + (home ? metresTo(home, there) : 0);
     };
     const offs = new Map(places.map((place) => [place, off(place)]));
     places.sort((a, b) => offs.get(b)! - offs.get(a)!);
+  }
+
+  private lngLatAt({ street, at }: Place): [number, number] {
+    const { tile, perMeter } = street.life,
+      { x, y } = this.roads.pointAt(street, at);
+    return tileToLngLat(tile, { x: x * perMeter, y: y * perMeter });
   }
 
   /** One on that place of a street, or a little before it if that is in a corner, where nobody can come in. */
@@ -1131,12 +1152,13 @@ export class ServiceVehicles {
 
   /** How far it is along a street until one is out of the view, m, if that is before its end. */
   private leaves(job: Driving, view: LifeViewContext) {
-    const clear = VEHICLES[job.order.craft].length + 5;
+    const { craft, home } = job.order,
+      clear = VEHICLES[craft].length + 5;
     return ({ street, at }: Place) => {
       const end = this.roads.endOf(street, at);
       for (let there = at; there <= end; there += 5)
         if (this.outside(street.life, this.roads.pointAt(street, there), view) >= clear)
-          return there - at;
+          return there - at + (home ? metresTo(home, this.lngLatAt({ street, at: there })) : 0);
       return;
     };
   }

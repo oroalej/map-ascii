@@ -2,7 +2,7 @@
  * A landfill's ground (`Grounds.landfills`), as it is drawn. Who works there comes from the simulation
  * (life/landfill/), as its trucks come through the city's traffic.
  */
-import type { Landfill } from '@atlas/shared';
+import type { Depot, Landfill } from '@atlas/shared';
 import type { Drawing } from '../../drawings/frame';
 import { meet, type Box, type Ground, type Spot } from '../../fields/land';
 import { less, unit } from '../../fields/way';
@@ -11,6 +11,7 @@ import { apart } from '../../math';
 import { LANDFILL_LOOK, landfillFragment, landfillVertex } from '../../shaders/grounds/landfill';
 import { drawSheets, viewed, type Laid } from '../drawing';
 import { around, Sheet } from '../sheet';
+import { depotBox, layDepot } from './depot';
 
 /** How much ground a texel is, m, and how wide the track is that the trucks drive on. */
 const GRAIN = 0.8;
@@ -22,23 +23,30 @@ const FILLS: Laid = {
   far: LANDFILL_LOOK.far,
 };
 
+type Made = { sheet: Sheet; uniforms: NonNullable<Laid['uniforms']> };
+
+/** The bare ground of landfills, and of the yards of road machines. */
 export class Fills {
-  private readonly laid: {
-    box: Box;
-    made?: { sheet: Sheet; uniforms: NonNullable<Laid['uniforms']> };
-  }[];
+  private readonly laid: { box: Box; lay: () => Made; made?: Made }[];
   constructor(
-    private readonly landfills: readonly Landfill[],
+    landfills: readonly Landfill[],
+    depots: readonly Depot[],
     private readonly ground: Ground,
   ) {
-    this.laid = landfills.map(({ yard }) => ({ box: around(yard.map((at) => ground.meters(at)), 2) })); // prettier-ignore
+    this.laid = [
+      ...landfills.map((landfill) => {
+        const box = around(landfill.yard.map((at) => ground.meters(at)), 2); // prettier-ignore
+        return { box, lay: () => this.lay(landfill, box) };
+      }),
+      ...depots.map((depot) => ({ box: depotBox(depot, ground), lay: () => layDepot(depot, ground) })), // prettier-ignore
+    ];
   }
 
   draw: Drawing = (...given) => {
     const [, , , frame] = given;
     const view = this.laid.length ? viewed(FILLS, this.ground, frame) : undefined;
     // Each is laid out as it first comes into view.
-    const seen = view ? this.laid.flatMap((one, i) => (meet(one.box, view) ? [(one.made ??= this.lay(this.landfills[i]!, one.box))] : [])) : []; // prettier-ignore
+    const seen = view ? this.laid.flatMap((one) => (meet(one.box, view) ? [(one.made ??= one.lay())] : [])) : []; // prettier-ignore
     if (!seen.length) return;
     const { wet = 0 } = frame.weather;
     drawSheets({ ...FILLS, uniforms: { u_wet: wet } }, this.ground, seen, ...given);

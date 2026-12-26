@@ -1,6 +1,6 @@
 /**
  * Grounds that somebody laid out and no map has (`<city>.grounds.json`, DATA.md): a golf course with
- * its holes, ponds with banks of earth round them, a landfill, and fields that tractors work. Traced from satellite pictures in the city's
+ * its holes, ponds with banks of earth round them, a landfill, a yard of road machines, and fields that tractors work. Traced from satellite pictures in the city's
  * pack (`grounds/`) and put together by the pipeline, trees and bunkers too. Zod-free: the tile
  * worker checks it with `isGrounds`.
  */
@@ -53,6 +53,39 @@ export type Landfill = {
   /** The year it opened. */
   from?: number;
 };
+/** What stands in a yard of road machines (life/depot/). */
+export const DEPOT_CRAFTS = ['dumptruck', 'grader', 'excavator', 'bulldozer', 'roller'] as const;
+export type DepotCraft = (typeof DEPOT_CRAFTS)[number];
+export const DEPOT_THINGS = ['gravel', 'sand', 'blocks', 'bars', 'hut', 'floodlight'] as const;
+/** A place, and which way it faces, radians from east round through south. */
+export type Facing = [lng: number, lat: number, way: number];
+/**
+ * Where a city's road machines stand. Its dump trucks and graders leave from here for work on the
+ * streets and come back: from the street into a lane, along that, and backward into their bay.
+ */
+export type Depot = {
+  id: string;
+  /** All of its ground, not closed. */
+  yard: Place[];
+  /** Of that, what is driven bare. */
+  bare: Place[];
+  /** Where they turn off the street, and where they are back on it, each on the side they drive on and facing the way they go. */
+  in: Facing;
+  out: Facing;
+  /** They stand in a row beside this line, so far apart as they are many, and face it: from the end that they come from. */
+  row: { from: Place; to: Place; crafts: DepotCraft[]; way: number };
+  /** How far before the row the lane is, m. */
+  lane: number;
+  /** Where one is loaded, on the lane, and the excavator that does it, with its heap: `heap` is one of `things`. */
+  loads: Facing;
+  digger: Facing;
+  heap: number;
+  /** What never leaves. */
+  stands: { craft: DepotCraft; at: Facing }[];
+  things: { kind: (typeof DEPOT_THINGS)[number]; at: Facing; long: number; wide: number }[];
+  /** When anybody works there, h; after a storm they go at any hour. */
+  hours: [number, number];
+};
 /** A field so large that tractors work it, along lines that lie `way`, radians from east round through south. */
 export type TilledField = {
   ring: Place[];
@@ -65,11 +98,12 @@ export type TilledField = {
 /** What a tractor makes of a field, one after the other. */
 export const TILLED = ['plowed', 'harrowed', 'planted'] as const;
 export type TilledStage = (typeof TILLED)[number];
-/** `landfills` and `tilled` are missing from a file older than they are. */
+/** `landfills`, `depots` and `tilled` are missing from a file older than they are. */
 export type Grounds = {
   courses: GolfCourse[];
   ponds: Pond[];
   landfills?: Landfill[];
+  depots?: Depot[];
   tilled?: TilledField[];
 };
 
@@ -119,6 +153,31 @@ function isLandfill(value: unknown): value is Landfill {
     (from === undefined || Number.isInteger(from))
   );
 }
+function isDepot(value: unknown): value is Depot {
+  if (!value || typeof value !== 'object') return false;
+  const { id, yard, bare, row, lane, loads, digger, heap, stands, things, hours, ...gate } = value as Partial<Depot>; // prettier-ignore
+  return (
+    typeof id === 'string' &&
+    places(yard, 3) &&
+    places(bare, 3) &&
+    [gate.in, gate.out, loads, digger].every((at) => numbers(at, 3)) &&
+    !!row &&
+    places([row.from, row.to], 2) &&
+    Number.isFinite(row.way) &&
+    Array.isArray(row.crafts) &&
+    row.crafts.length > 1 &&
+    row.crafts.every((craft) => DEPOT_CRAFTS.includes(craft)) &&
+    Number.isFinite(lane) &&
+    Array.isArray(stands) &&
+    stands.every(({ craft, at }) => DEPOT_CRAFTS.includes(craft) && numbers(at, 3)) &&
+    Array.isArray(things) &&
+    things.every(
+      ({ kind, at, long, wide }) => DEPOT_THINGS.includes(kind) && numbers([...at, long, wide], 5),
+    ) && // prettier-ignore
+    !!things[heap!] &&
+    numbers(hours, 2)
+  );
+}
 const isTilled = (value: unknown): value is TilledField => {
   if (!value || typeof value !== 'object') return false;
   const { ring, way, lies } = value as Partial<TilledField>;
@@ -127,7 +186,7 @@ const isTilled = (value: unknown): value is TilledField => {
 
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], tilled = [] } = value as Partial<Grounds>;
+  const { courses, ponds, landfills = [], depots = [], tilled = [] } = value as Partial<Grounds>;
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -137,6 +196,8 @@ export const isGrounds = (value: unknown): value is Grounds => {
     ) &&
     Array.isArray(landfills) &&
     landfills.every(isLandfill) &&
+    Array.isArray(depots) &&
+    depots.every(isDepot) &&
     Array.isArray(tilled) &&
     tilled.every(isTilled)
   );

@@ -357,6 +357,7 @@ export function visible(
           if (wake !== undefined) agent.wake = wake;
         }
         if (lamps) agent.lamps = lamps;
+        if (m.hauls) agent.hauls = m.hauls;
         if (stalled?.engine) agent.engine = stalled.engine;
         if (stalled?.label) agent.fieldLabel = stalled.label;
         if (stalled?.dim) agent.dim = true;

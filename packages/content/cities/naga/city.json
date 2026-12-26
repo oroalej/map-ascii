@@ -1822,6 +1822,16 @@
           }
         ]
       },
+      "depot": {
+        "at": [123.2202564, 13.6221849],
+        "source": [
+          {
+            "title": "OpenStreetMap: DPWH-EMD V Area Equipment Section-Camarines Sur",
+            "url": "https://www.openstreetmap.org/way/1487158488",
+            "note": "The highway department's equipment yard in Naga, on the road inside it. That its trucks go to the repairs, the concrete and the fallen branches on this map is illustrative."
+          }
+        ]
+      },
       "repairs": {
         "hours": { "from": 7, "to": 17 },
         "share": 0.36,

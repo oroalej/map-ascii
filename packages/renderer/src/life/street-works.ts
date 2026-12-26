@@ -8,6 +8,7 @@ import type { RuntimeStreetWorks } from '@atlas/shared';
 import type { CrewAsphalt } from '../pavement';
 import type { LifeViewContext } from './births';
 import { Checkpoints } from './checkpoint';
+import type { Call } from './depot/calls';
 import { Concreting } from './concreting';
 import { Construction } from './construction';
 import { CrewStreets } from './crew-asphalt';
@@ -178,6 +179,12 @@ export class StreetWorks {
       this.laid = { asphalt, slabs, all };
     }
     return this.laid.all;
+  }
+  /** The crews that need a truck now (depot/). */
+  *calls(): Generator<Call> {
+    if (this.flying) return;
+    if (this.repairs) yield* this.repairs.calls();
+    if (this.concreting) yield* this.concreting.calls();
   }
   /** Whether a month was picked just now: whoever is in the way of a crew then is gone with it. */
   get leaps(): boolean {

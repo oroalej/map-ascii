@@ -44,7 +44,7 @@ let t: Town;
 beforeEach(() => {
   t = serviceTown(STREETS, [200, 110, 430, 360]);
   t.env = { rain: 0, minutes: 600, today: 20_000 };
-  t.world.setLandfills([LANDFILL]);
+  t.world.setGrounds({ landfills: [LANDFILL] });
 });
 const seen = () =>
   t.world
