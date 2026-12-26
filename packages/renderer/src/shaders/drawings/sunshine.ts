@@ -18,7 +18,10 @@ import { Ground, placeGlsl } from './streets';
  * What each character of sunlit ground becomes, and for how many of them; the others stay. Lines,
  * waves and all that is not here keep their shape and only get brighter.
  */
-export const SUNLIT: Record<'bare' | 'green', readonly (readonly [string, string, number])[]> = {
+export const SUNLIT: Record<
+  'bare' | 'soil' | 'green',
+  readonly (readonly [string, string, number])[]
+> = {
   bare: [
     [' ', ':', 0.85],
     ['.', '+', 0.9],
@@ -26,6 +29,15 @@ export const SUNLIT: Record<'bare' | 'green', readonly (readonly [string, string
     ["'", '"', 1],
     [':', '+', 0.8],
     [';', '+', 0.6],
+  ],
+  // Earth is never as even as paving.
+  soil: [
+    [' ', ':', 0.5],
+    ['.', '+', 0.55],
+    [',', ';', 1],
+    ["'", '"', 1],
+    [':', '+', 0.5],
+    [';', '+', 0.3],
   ],
   green: [
     [' ', ';', 0.7],
@@ -124,7 +136,10 @@ void main() {
     lit *= 0.85;
     dice += u_box.x > 5.0 * u_perMeter ? 0.5 : 0.3;
   }
-  if (die < lit && made != ${Ground.field}) glyph = grows_ ? green(glyph, dice) : bare(glyph, dice);
+  if (die < lit && made != ${Ground.field}) {
+    bool earth = made == ${Ground.earth} || made == ${Ground.spot};
+    glyph = grows_ ? green(glyph, dice) : earth ? soil(glyph, dice) : bare(glyph, dice);
+  }
   // Flowers, fallen leaves and what is wet keep their own color.
   vec3 hue = pick.rgb / peak;
   hue = mix(hue, to.rgb, to.a * (1.0 - smoothstep(0.35, 0.6, distance(hue, to.rgb))));
