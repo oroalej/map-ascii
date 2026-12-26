@@ -1,0 +1,88 @@
+/**
+ * The golf course and the ponds that no map has (`<city>.grounds.json`, @atlas/shared grounds.ts), as
+ * features of the tiles they lie in: the tile worker adds them beside those of the city's archive, and
+ * leaves out the fields that were taken for the course's own grass. How the course is mown, and the
+ * banks round the ponds, are drawn over that (grounds/).
+ */
+import type { Grounds, TileAddress } from '@atlas/shared';
+import { clipRing } from '../history/era';
+import type { TileFeatureLike, TileLayerLike } from './geometry';
+import { EXTENT, insidePolygon, lngLatToTile, ringCentroid, type TilePoint } from './tile-space';
+
+/** The layer they are in, in a map tile. */
+export const GROUNDS = 'grounds';
+/** The kinds of their features, by which the map tells them from others of their class. */
+export const GroundKind = { golf: 'leisure=golf_course', pond: 'water=pond' } as const;
+/** From where a tree is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
+const TREES = { from: 16, past: EXTENT / 16 } as const;
+
+type Layers = Readonly<Record<string, TileLayerLike>>;
+
+const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
+  extent: EXTENT,
+  length: features.length,
+  feature: (i) => features[i]!,
+});
+
+/** The features of a tile of the year `era`, or of today, and the outlines of the courses there. */
+function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number | undefined) {
+  const features: TileFeatureLike[] = [];
+  const outlines: TilePoint[][] = [];
+  const put = (place: readonly [number, number]) => lngLatToTile(tile, ...place);
+  const area = (ring: readonly (readonly [number, number])[], properties: TileFeatureLike['properties']) => {
+    const cut = clipRing(ring.map((place) => put(place as [number, number])));
+    if (cut.length <= 3) return false;
+    features.push({ type: 3, properties, loadGeometry: () => [cut] });
+    return true;
+  }; // prettier-ignore
+  for (const { id, outline, roofs, trees } of courses) {
+    if (!area(outline, { id: `grounds:${id}`, class: 'grass', kind: GroundKind.golf })) continue;
+    outlines.push(outline.map(put));
+    roofs.forEach(
+      ({ ring, high }, i) =>
+      area(ring, { id: `grounds:${id}/roof-${i + 1}`, class: 'building', kind: 'building=civic', height: high }), // prettier-ignore
+    );
+    if (tile.z < TREES.from) continue;
+    for (const [i, [lng, lat, height, crown]] of trees.entries()) {
+      const at = put([lng, lat]);
+      if (Math.min(at.x, at.y) < -TREES.past || Math.max(at.x, at.y) > EXTENT + TREES.past)
+        continue;
+      features.push({ type: 1, properties: { id: `grounds:${id}/tree-${i + 1}`, class: 'tree', kind: 'natural=tree', height, crown }, loadGeometry: () => [[at]] }); // prettier-ignore
+    }
+  }
+  for (const [i, { ring, from = -Infinity }] of ponds.entries())
+    if (era === undefined || era >= from)
+      area(ring, { id: `grounds:pond-${i + 1}`, class: 'water_area', kind: GroundKind.pond });
+  return { features, outlines };
+}
+
+/** A layer without the farmland whose middle is on a golf course; itself if it has none there. */
+function withoutFields(layer: TileLayerLike, outlines: readonly TilePoint[][]): TileLayerLike {
+  const scale = EXTENT / layer.extent;
+  const all = Array.from({ length: layer.length }, (_, i) => layer.feature(i));
+  const kept = all.filter((feature) => {
+    if (feature.type !== 3 || feature.properties.class !== 'farmland') return true;
+    const ring = feature.loadGeometry()[0];
+    if (!ring?.length) return true;
+    const { x, y } = ringCentroid(ring.slice(0, -1));
+    return !outlines.some((outline) => insidePolygon([outline], { x: x * scale, y: y * scale }));
+  });
+  return kept.length === all.length
+    ? layer
+    : { extent: layer.extent, length: kept.length, feature: (i) => kept[i]! };
+}
+
+/** The layers of a tile with the grounds that lie in it; the same ones if none do. */
+export function withGrounds(
+  layers: Layers,
+  grounds: Grounds,
+  tile: TileAddress,
+  era?: number,
+): Layers {
+  const { features, outlines } = groundsIn(grounds, tile, era);
+  if (!features.length) return layers;
+  const now = outlines.length
+    ? Object.fromEntries(Object.entries(layers).map(([name, layer]) => [name, withoutFields(layer, outlines)])) // prettier-ignore
+    : layers;
+  return { ...now, [GROUNDS]: layerOf(features) };
+}

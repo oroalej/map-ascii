@@ -1,5 +1,5 @@
 /** Tile selection, the tile cache, and the client side of the tile worker. */
-import type { BBox, CameraState, CityHistory, Quarters } from '@atlas/shared';
+import type { BBox, CameraState, CityHistory, Grounds, Quarters } from '@atlas/shared';
 import { project, TILE_SIZE, type Size } from './camera';
 import { clamp } from './math';
 import type { FeatureInfo, OldTreesHere, Planting, TileGeometry } from './raster/geometry';
@@ -46,6 +46,8 @@ export type WorkerRequest =
   | { type: 'quarters'; url: string }
   /** Where `<city>.greens.pmtiles` is, before that as well. */
   | { type: 'greens'; url: string }
+  /** Where `<city>.grounds.json` is, before that as well. */
+  | { type: 'grounds'; url: string }
   /** The city's past, before any tile of another year is asked for. */
   | { type: 'history'; history: CityHistory }
   | ({ type: 'tile' | 'residential'; key: string } & TileId);
@@ -53,6 +55,7 @@ export type WorkerRequest =
 export type WorkerResponse =
   | { type: 'header'; header: TileHeader }
   | { type: 'quarters'; quarters: Quarters }
+  | { type: 'grounds'; grounds: Grounds }
   | {
       type: 'tile';
       key: string;
@@ -321,6 +324,8 @@ export class TileSource {
   private fireworksActive: boolean;
   /** What kind of place each part of the city is, once that is known. */
   quarters: Quarters | undefined;
+  /** Its golf course and ponds that no map has, once those are. */
+  grounds: Grounds | undefined;
 
   constructor(
     url: string,
@@ -346,6 +351,8 @@ export class TileSource {
         handlers.header(message.header);
       } else if (message.type === 'quarters') {
         this.quarters = message.quarters;
+      } else if (message.type === 'grounds') {
+        this.grounds = message.grounds;
       } else if (message.type === 'tile' || message.type === 'residential') {
         this.requests.done(message.key);
         if (message.type === 'tile' && message.decodeMs !== undefined) {
@@ -424,6 +431,11 @@ export class TileSource {
   /** Has them show the woods, grass and fields that no map has. */
   setGreens(url: string) {
     this.post({ type: 'greens', url });
+  }
+
+  /** Has them show its golf course and ponds that no map has. */
+  setGrounds(url: string) {
+    this.post({ type: 'grounds', url });
   }
 
   setHistory(history: CityHistory) {
