@@ -1,4 +1,5 @@
 import {
+  isRoofBuilding,
   type EmergencyConfig,
   type EmergencyNetwork,
   type EmergencyPoint,
@@ -8,6 +9,7 @@ import {
 import type { AtlasFeature } from '../03-normalize';
 import { localFrame, simplifyLine } from './geo';
 import { OPEN_ID_PREFIX } from './open-buildings';
+import { SEEN_ID_PREFIX } from './seen-houses';
 import { lines } from './road-geometry';
 
 type Segment = { a: number; b: number; flow: -1 | 0 | 1; road: string };
@@ -285,7 +287,8 @@ export function buildEmergencyGraph(
     cells = new Set<string>(),
     excluded = new Set(config.exclude);
   // Mapped buildings first: a machine-mapped one only stands in where a cell has no other.
-  const machineMapped = (f: AtlasFeature) => Number(f.properties.id.startsWith(OPEN_ID_PREFIX));
+  const machineMapped = ({ properties: { id } }: AtlasFeature) =>
+    Number(id.startsWith(OPEN_ID_PREFIX) || id.startsWith(SEEN_ID_PREFIX));
   for (const feature of [...features].sort(
     (a, b) => machineMapped(a) - machineMapped(b) || a.properties.id.localeCompare(b.properties.id),
   )) {
@@ -302,7 +305,7 @@ export function buildEmergencyGraph(
     if (kind) {
       const target = snap(feature, kind, 120);
       if (target) targets.push(target);
-    } else if (p.class.startsWith('building')) {
+    } else if (isRoofBuilding(p.class)) {
       const at = centroid(feature);
       if (!at) continue;
       const [x, y] = frame.toMeters(at),

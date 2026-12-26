@@ -89,5 +89,7 @@ export const files = {
   merged: 'merged.geojsonl',
   /** The woods, grass and fields that the map lacks (13-greens.ts). */
   greens: 'greens.geojsonl',
+  /** The houses and tombs that no list of footprints has (18-houses.ts). */
+  houses: 'houses.geojsonl',
   detailLayouts: 'detail-layouts.json',
 };

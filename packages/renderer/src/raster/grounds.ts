@@ -108,7 +108,10 @@ function groundsIn(
     const pieces = clipLine(line.map(put));
     if (!pieces.length) continue;
     // Of the least class, however wide: the larger ones are lit and loud with traffic wherever they are.
-    cleared.push({ of: 'tree', along: line.map(put), by: (wide / 2 + VERGE) * unit });
+    const along = line.map(put);
+    cleared.push({ of: 'tree', along, by: (wide / 2 + VERGE) * unit });
+    // The picture that shows the houses may be older than the road.
+    cleared.push({ of: 'building', along, by: (wide / 2) * unit });
     features.push({
         type: 2,
         properties: {

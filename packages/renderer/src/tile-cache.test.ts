@@ -28,7 +28,7 @@ vi.mock('./gpu', () => ({
   },
 }));
 
-const { RETRY_MS, TileCache } = await import('./tile-cache');
+const { PARTIAL_TRIES, RETRY_MAX_MS, RETRY_MS, TileCache } = await import('./tile-cache');
 
 const camera = { lat: 13.62, lng: 123.19, zoom: 14.5 };
 const size = { width: 400, height: 300 };
@@ -227,6 +227,55 @@ describe('TileCache', () => {
     cache.resume();
     cache.tilesToDraw(camera, size);
     expect(source.request).toHaveBeenCalledWith(tile);
+  });
+
+  it('draws a tile that lacks what an overlay adds, and asks for it a few times more', () => {
+    vi.useFakeTimers();
+    try {
+      const { cache, source } = setup();
+      cache.tilesToDraw(camera, size);
+      const tile = source.request.mock.calls[0]![0];
+      const key = tileKey(tile);
+      const asks = () => {
+        source.request.mockClear();
+        expect(cache.tilesToDraw(camera, size)).toContainEqual(tile);
+        return source.request.mock.calls.some(([t]) => tileKey(t) === key);
+      };
+      source.handlers.tile(key, geometry, true);
+      const first = cache.get(tile);
+      for (let wait = RETRY_MS, i = 0; i < PARTIAL_TRIES; i++, wait *= 2) {
+        expect(asks()).toBe(false);
+        vi.advanceTimersByTime(wait);
+        expect(asks()).toBe(true);
+        source.handlers.tile(key, geometry, true);
+      }
+      vi.advanceTimersByTime(RETRY_MAX_MS);
+      expect(asks()).toBe(false);
+      // It was not taken in again for nothing.
+      expect(cache.get(tile)).toBe(first);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('takes in the whole tile once it comes', () => {
+    vi.useFakeTimers();
+    try {
+      const { cache, source } = setup();
+      cache.tilesToDraw(camera, size);
+      const tile = source.request.mock.calls[0]![0];
+      source.handlers.tile(tileKey(tile), geometry, true);
+      const part = cache.get(tile);
+      source.handlers.tile(tileKey(tile), geometry);
+      expect(cache.get(tile)).not.toBe(part);
+      expect(deleteTile).toHaveBeenCalledOnce();
+      vi.advanceTimersByTime(RETRY_MAX_MS);
+      source.request.mockClear();
+      cache.tilesToDraw(camera, size);
+      expect(source.request.mock.calls.map(([t]) => tileKey(t))).not.toContain(tileKey(tile));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks again for a tile that failed, backing off, until it loads', () => {
