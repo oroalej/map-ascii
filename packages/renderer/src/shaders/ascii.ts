@@ -10,7 +10,7 @@
  *
  * While it rains, `dropsFragment` first works out what of the rain is in each character.
  */
-import { FAR, LINES, RAMPS, Stuff } from '../characters';
+import { BAND, FAR, LINES, RAMPS, Stuff } from '../characters';
 import { classId, MAX_CLASSES } from '../classes';
 import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
@@ -26,6 +26,7 @@ import { SPLASHES } from '../life/splashes';
 import { skyNoiseGlsl } from '../life/sky';
 import { woodsGlsl } from '../life/woods';
 import { strawGlsl, TURN } from '../life/year';
+import { bandGlsl } from './band';
 import { float } from './float';
 import { cellHashGlsl } from './hash';
 
@@ -154,6 +155,7 @@ uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform float u_far;           // 0-1: how far houses and lanes have shrunk to a character or two
 uniform float u_wide;          // 0-1: how far lanes have shrunk to less than one
+uniform float u_day;           // 0 at night to 1 by day
 uniform bool u_creeks;         // the city has bands of trees along its creeks
 uniform bool u_lined;          // streets are lines of their own (drawings/streets.ts)
 uniform bool u_focus;          // the legend has something in focus: the scene is opaque only there
@@ -167,7 +169,7 @@ uniform vec2 u_meterStep;
 uniform float u_weeds;         // 0-1: how late the weeds on open ground may dry and be straw by now
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 out vec4 o_pick;               // color, and which character
-${cellHashGlsl}${moonlitGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${woodsGlsl}${siltGlsl}${muddyGlsl}// Streets and lanes run into each other without a line between them.
+${cellHashGlsl}${moonlitGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${woodsGlsl}${siltGlsl}${muddyGlsl}${bandGlsl}// Streets and lanes run into each other without a line between them.
 int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
 vec4 cellAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
@@ -217,6 +219,8 @@ void main() {
   if (open && stuff == was && creek.r > 0.0) { own_ = creek; stuff = ${Stuff.tree}; }
   // Farther still, a character is a whole block: its houses, not the lanes between them.
   if (stuff == ${Stuff.lane} && u_wide >= 0.5) stuff = ${Stuff.roof};
+  bool river = inBand(u_subClass, corner);
+  if (river) stuff = ${Stuff.water};
   ivec2 site = (u_base + slot) & 4095;
   uint hash = cellHash(site);
   // Dry grass, in its patches. Of the weeds on open ground only the dry ones show from here, and none
@@ -245,7 +249,7 @@ void main() {
   int here = ground(stuff);
   // Which way out of this stuff is, for the lines round roads and roofs.
   vec2 out_ = vec2(0.0), across = vec2(0.0);
-  bool outlined = here == ${Stuff.road} || here == ${Stuff.roof} || here == ${Stuff.water};
+  bool outlined = here == ${Stuff.road} || here == ${Stuff.roof} || (here == ${Stuff.water} && !river);
   if (outlined)
     for (int i = 0; i < 12; i++) {
       float turn = float(i) * 0.5235988;
@@ -268,7 +272,7 @@ void main() {
   if (wood) light *= mix(0.4, 0.8, stands) + 0.4 * thick;
   if (here == ${Stuff.straw}) light = clamp(1.3 * light, 0.75 * u_far, 1.0);
   if (weeds) light *= 0.75;
-  if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
+  if (here == ${Stuff.water}) light = mix(light, max(light, river ? mix(${float(BAND.light[0])}, ${float(BAND.light[1])}, u_day) : 0.75), u_far);
   if (here == ${Stuff.bed}) light = mix(light, max(light, 0.8), u_far);
   if (here == ${Stuff.road}) light = mix(light, max(light, narrow ? 0.55 : 0.95), u_far);
   int glyph = 0;
@@ -318,6 +322,7 @@ void main() {
     if (here == ${Stuff.road} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.road)};
     // A house is a block of its roof's color, all alike, so the streets show between them.
     else if (here == ${Stuff.roof} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.roof)};
+    else if (river) glyph = float(cellHash(ivec2((site.x + 2 * (site.y & 1)) / ${BAND.long}, site.y)) & 255u) < ${float(BAND.among * 255)} ? ${LETTERS.indexOf(BAND.moves)} : ${LETTERS.indexOf(BAND.still)};
     else glyph = ramps[stuff * ${LONGEST} + clamp(int(level), 0, ${LONGEST - 1})];
   }
   if (u_lined && here == ${Stuff.road}) glyph = ${LETTERS.indexOf(' ')};
@@ -325,11 +330,11 @@ void main() {
   float peak = max(color.r, max(color.g, color.b));
   vec3 hue = color / max(peak, 0.001);
   hue = clamp(mix(vec3(dot(hue, vec3(0.33))), hue, tone.z), 0.0, 1.0);
-  vec4 tint = u_tint[stuff];
-  if (stuff == ${Stuff.water} && cellAt(mid).g > 0.5) {
+  vec4 tint = river ? vec4(${BAND.tint.map(float).join(', ')}, mix(${float(BAND.leans[0])}, ${float(BAND.leans[1])}, u_day)) : u_tint[stuff];
+  if (river || (stuff == ${Stuff.water} && cellAt(mid).g > 0.5)) {
     vec2 mud = mudHere();
     if (mud.r > 0.0) tint = vec4(mudInk(mud), 0.95);
-    else if (silty(site, u_riverTone.a)) tint = vec4(u_riverTone.rgb, 0.85);
+    else if (silty(site, river ? ${float(BAND.silt)} * u_riverTone.a : u_riverTone.a)) tint = vec4(u_riverTone.rgb, 0.85);
   }
   if (band) tint = vec4(${CREEK_GREEN.join(', ')}, 0.75 * afar);
   hue = mix(hue, tint.rgb, tint.a);

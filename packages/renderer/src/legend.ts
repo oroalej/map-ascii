@@ -29,6 +29,8 @@ import {
   type RenderClass,
 } from './classes';
 import {
+  ASCII,
+  BAND,
   characterMeters,
   ENFORCER,
   FAR,
@@ -159,6 +161,8 @@ function groundGlyphs(cls: RenderClass, far: boolean, meters: number): string {
   const drawn = cls === 'farmland' && meters < FITS.crops ? '.\\|/.' : SAMPLES[cls];
   if (!far && drawn) return drawn;
   const stuff = STUFFS[cls] ?? Stuff.earth;
+  if (meters >= ASCII.far[1] && (cls === 'water_river' || cls === 'water_area'))
+    return `${BAND.still.repeat(2)}${BAND.moves}${BAND.still}`;
   if (stuff === Stuff.road || stuff === Stuff.lane)
     return `${LINES.under.repeat(2)}${LINES.rising}${LINES.under.repeat(2)}`;
   return stuff === Stuff.roof ? (far ? FAR.roof.repeat(4) : roof) : ground(stuff);
