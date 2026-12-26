@@ -96,7 +96,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { isGrounds, type Grounds } from './grounds';
+import { isGrounds, TILLED, type Grounds } from './grounds';
 import {
   artChars,
   ART_CHARACTERS,
@@ -467,6 +467,26 @@ export const GolfGrounds = z.strictObject({
 });
 /** One of a group of ponds, and the year it was dug if that is after the map begins. */
 export const PondGround = z.strictObject({ ring: SimpleRing, from: Year.optional() });
+/** A landfill, as satellites show it, and the lines along which its trucks and bulldozers work (grounds.ts). */
+export const LandfillGround = z.strictObject({
+  osm_id: OsmAreaId.optional(),
+  yard: SimpleRing,
+  heap: SimpleRing,
+  pit: SimpleRing.optional(),
+  way: z.array(LngLat).min(2),
+  face: z.tuple([LngLat, LngLat]),
+  deep_m: z.number().min(10).max(80),
+  push: z.tuple([LngLat, LngLat]).optional(),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+  from: Year.optional(),
+});
+/** A field that tractors work, along lines of this bearing. */
+export const TilledGround = z.strictObject({
+  ring: SimpleRing,
+  bearing_deg: z.number().min(0).lt(180),
+  worked: z.literal(true).optional(),
+  lies: z.enum(TILLED),
+});
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */
 export const SiteStructure = z
@@ -1136,8 +1156,8 @@ export function contentSchemas(languages?: readonly string[]) {
     });
 
   /**
-   * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, or
-   * a group of ponds. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
+   * group of ponds, a landfill or fields that tractors work. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
    */
   const LaidGrounds = z
     .strictObject({
@@ -1145,11 +1165,16 @@ export function contentSchemas(languages?: readonly string[]) {
       title: z.string().min(1),
       golf: GolfGrounds.optional(),
       ponds: z.array(PondGround).min(1).optional(),
+      landfill: LandfillGround.optional(),
+      tilled: z.array(TilledGround).min(1).optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
     })
-    .refine((v) => v.golf || v.ponds, { message: 'needs a golf course or ponds', path: ['golf'] });
+    .refine((v) => v.golf || v.ponds || v.landfill || v.tilled, {
+      message: 'needs a golf course, ponds, a landfill or tilled fields',
+      path: ['golf'],
+    });
 
   /**
    * Authored fluvial processions, street processions, parades and outdoor Masses (SPEC.md §4).
@@ -1579,7 +1604,7 @@ export const CityLay = z.custom<LayFile>((value) => {
     return false;
   }
 }, 'invalid lay');
-/** `<city>.grounds.json`: a golf course and ponds that no map has (grounds.ts). */
+/** `<city>.grounds.json`: a golf course, ponds, a landfill and large fields that no map has (grounds.ts). */
 export const CityGrounds = z.custom<Grounds>(isGrounds, 'invalid grounds');
 /** `<city>.silt.json`: the rivers that carry the mountain's mud (silt.ts). */
 export const CitySilt = z.custom<Silt>(isSilt, 'invalid silt');

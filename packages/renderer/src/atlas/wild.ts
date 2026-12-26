@@ -134,10 +134,15 @@ export const withWildlife = (
       storm: weather.stormy,
       leans: !!tiltSeen(atlas),
     });
-  // They know those of the fields as they do everyone else: an egret goes with a plow as well.
   // The waves of the boats, before what floats is rocked by them.
   if (watered(atlas)) wild.water!.update(wildScene(atlas, all, cursor));
   else wild.water?.clear();
+  // The wild ones know those of the fields as they do everyone else: an egret goes with a plow as well.
+  const grounds = wild.grounds.now(atlas);
+  // In a storm their work stays as it is (`stormSince`), like that of the rice fields.
+  if (grounds)
+    all = grounds.update({ ...wildScene(atlas, all, cursor), wind, gust, midnight: atlas.day.midnight, storm: weather.stormy, time: weather.stormSince ?? sharedTime(atlas) }); // prettier-ignore
+  else wild.grounds.clear();
   if (wild.wildlife)
     all = wild.wildlife.update({
       ...wildScene(atlas, all, cursor),
@@ -145,9 +150,6 @@ export const withWildlife = (
       gust,
       noises: listen(atlas, agents),
     });
-  const grounds = wild.grounds.now(atlas);
-  if (grounds) all = grounds.update({ ...wildScene(atlas, all, cursor), wind, gust });
-  else wild.grounds.clear();
   for (const cues of [wild.fields?.cues, wild.water?.cues, wild.wildlife?.cues, grounds?.cues])
     for (const cue of cues ?? []) {
       atlas.emit('cue', cue);

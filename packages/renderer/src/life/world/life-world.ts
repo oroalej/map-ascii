@@ -11,6 +11,7 @@ import {
   type RuntimeAccidents,
   type RuntimeCrowds,
   type RuntimeRoutes,
+  type Landfill,
   type RuntimeStreetWorks,
   type RuntimeWaving,
   type ShopSchedule,
@@ -92,6 +93,7 @@ import { hashString } from '../random';
 import { RescueBoat } from '../rescue-boat';
 import { SLABS } from '../concreting';
 import { REPAIRS } from '../road-repair';
+import { LandfillWork } from '../landfill';
 import { RoadTalk } from '../road-talk';
 import { RouteCalls } from '../route-calls';
 import { Voices } from '../say';
@@ -388,6 +390,13 @@ export class LifeWorld {
     this.crash?.clear();
     this.crash = config && new Crash(config, crashWorld(this));
     clearWorksCues(this);
+  }
+  /** Where the city brings its garbage, once somebody comes near (life/landfill/). */
+  landfills?: readonly LandfillWork[] | undefined;
+  setLandfills(landfills: readonly Landfill[] | undefined) {
+    for (const one of this.landfills ?? []) one.clear();
+    const world = { ...crashWorld(this), service: this.service };
+    this.landfills = landfills?.map((landfill) => new LandfillWork(landfill, world));
   }
   /** A button in the page: one comes about as soon as there is a street for it in view. */
   crashSoon() {

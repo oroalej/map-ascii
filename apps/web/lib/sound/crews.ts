@@ -18,6 +18,8 @@ const JOBS = {
   hammering: { first: [0.5, 6], every: [7, 15], apart: 4 },
   clank: { first: [1, 8], every: [10, 22], apart: 7 },
   compactor: { first: [8, 15], every: [25, 45], apart: 10 },
+  // Bags and cartons slide out of it.
+  bagThud: { first: [1.5, 3], every: [2.2, 4.5], apart: 1.6 },
   // Two beeps, a second apart, and on like that for as long as it backs up.
   reverseBeep: { first: [0, 0], every: [1.9, 1.9], apart: 1.8 },
   kids: { first: [0, 2], every: [4, 8], apart: 2.5 },
@@ -104,7 +106,11 @@ export class Crews {
     for (const agent of s.agents) {
       const id = agent.inspectionId ?? agent.drawSeed;
       if (id === undefined || agent.prop) continue;
-      if (agent.backing) goesOn(agent, id, 'reverseBeep');
+      if (agent.backing || (agent.backs && agent.vehicle === 'garbagetruck'))
+        goesOn(agent, id, 'reverseBeep');
+      // The tracks and the blade of a bulldozer, now and then.
+      if (agent.vehicle === 'bulldozer' && !agent.parked) goesOn(agent, id, 'clank');
+      if (agent.tips) goesOn(agent, id, 'bagThud');
       if (agent.work === 'drill') goesOn(agent, id, 'jackhammer');
       if (agent.work === 'dig') goesOn(agent, id, 'shovel');
       if (agent.work === 'hammer')
@@ -127,10 +133,12 @@ export class Crews {
       trucks.set(id, { lng: agent.lng, lat: agent.lat, at: now, speed });
       const { still, slow, again, every } = BELL;
       const goes = (at = 0) => at > still;
+      // On a landfill it has nobody to call.
       const rings =
-        goes(last?.speed) && !goes(speed)
+        agent.tips === undefined &&
+        (goes(last?.speed) && !goes(speed)
           ? now - this.rang > again
-          : goes(speed) && speed! < slow && now > this.rings;
+          : goes(speed) && speed! < slow && now > this.rings);
       // A bell is cast to its note, and each truck has its own.
       if (rings && hear(agent, 'truckBell', 0.95 + 0.1 * ((id * 0.618) % 1), id)) {
         this.rang = now;

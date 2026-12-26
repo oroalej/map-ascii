@@ -485,6 +485,7 @@ const drawFrame = (
     minutes: day.cityMinutes,
     midnight: day.midnight,
     nature: year.nature,
+    taken: wild.grounds.now(atlas)?.taken,
   });
   wild.water?.settle(people.landTiles, year.restRiver, viewBounds(atlas));
   flowWater(atlas);

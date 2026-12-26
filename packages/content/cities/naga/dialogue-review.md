@@ -649,3 +649,15 @@ Moods `golf`, `holed` and `sliced` in `mood-words.json`, for the course in Carol
 
 - Bikol's own words: harayo (not malayo), marhay (mabuti), tanos (tuwid), laog (pasok), lunad (sakay), sain and hain (saan, nasaan), kagayon (ganda), kahoy (tree). "Hole" is English, and `palo` and `bola` are loans.
 - Least certain: `palo` for a golf stroke, "Laog!" for a ball in the cup, and "Orog kagayon!".
+
+## At the landfill (2026-12-26)
+
+Two original one-speaker calls with five other wordings, for the trucks at the landfill in San Isidro. They are cheers with `conditions.works`, so nobody else says them. **No native speaker has checked them.**
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| works-backing-up | Atras pa! / Sige, atras! / Hinay-hinay sana! / Hop, tama na!! | whoever waves a truck back to the garbage |
+| works-emptied | Tapos na! Balik na kita! / Mayo nang laog! / Saro pang biyahe ngunyan! | its driver, once it is empty |
+
+- `Atras`, `hop` and `biyahe` are loans that drivers use all over the country.
+- To ask a Naga speaker: whether people say `hinay-hinay` or `luway-luway` to a driver.

@@ -20,6 +20,8 @@ export type Laid = {
   /** Up to how much ground a character covers, m, there is any of it. */
   far: number;
   uniforms?: Parameters<typeof setChangedUniforms>[1];
+  /** Those that go with the program, such as textures of its own. */
+  own?: (info: ProgramInfo) => Parameters<typeof setChangedUniforms>[1];
 };
 
 /** One of them: what it covers, m, and its sheet, which is painted once it first comes into view. */
@@ -75,6 +77,7 @@ export function drawSheets(
       ...windUniforms(frame),
       ...strawUniforms(weather.year),
       ...laid.uniforms,
+      ...laid.own?.(info),
       u_shade: targets.shadeTex,
       u_sunny: sunshine(frame),
       u_slots: slots,
