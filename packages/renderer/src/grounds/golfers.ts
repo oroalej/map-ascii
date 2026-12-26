@@ -18,7 +18,7 @@ import { inside } from '../wildlife/plane';
 import type { Course } from './course';
 import { club, flag, flownBall, FLAG } from './golf-marks';
 import { RANGE, rangeOf, strokeAt, type Bay } from './golf-range';
-import { cartAt, facing, flying, hitsAt, off, playerAt, ROUND, roundOf, unit, type CartNow, type Hit, type PlayerNow, type Round } from './golf-round'; // prettier-ignore
+import { cartAt, flying, hitsAt, off, playerAt, ROUND, roundOf, unit, type CartNow, type Hit, type PlayerNow, type Round } from './golf-round'; // prettier-ignore
 
 export const GOLFERS = {
   /** They play between these minutes past midnight, each cart from a little later on, and not in the dark. */
@@ -181,7 +181,7 @@ export class Golfers implements Troop {
     return known.hits;
   }
 
-  private practice(scene: WildScene, { round, seed, bays }: Links, { click, since }: Told, out: Out) {
+  private practice(scene: WildScene, { seed, bays }: Links, { click, since }: Told, out: Out) {
     const { wide, bounds, time, rain, clock } = scene;
     // Their mats are under a roof.
     if (wide > GOLFERS.people || !bays.length || rain > GOLFERS.rain) return;

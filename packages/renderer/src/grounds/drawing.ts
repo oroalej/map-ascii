@@ -25,7 +25,7 @@ export type Laid = {
 const held = new WeakMap<ProgramInfo, Map<Sheet, WebGLTexture>>();
 function textureOf(gl: GL, info: ProgramInfo, sheet: Sheet): WebGLTexture {
   let all = held.get(info);
-  if (!all) held.set(info, (all = new Map()));
+  if (!all) held.set(info, (all = new Map<Sheet, WebGLTexture>()));
   let texture = all.get(sheet);
   if (!texture) {
     texture = createTexture(gl, gl.RGBA8, gl.RGBA, sheet.cols, sheet.rows, sheet.texels);

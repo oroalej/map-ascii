@@ -56,6 +56,7 @@ import {
   linkBeds,
   linkTrees,
 } from './drawings/trees';
+import { drawSunshine } from './drawings/sunshine';
 import { castPosts } from './drawings/pole-shadows';
 import { linkUprights } from './drawings/upright';
 import { findShown, linkLeans, linkTilt, markLeans, shownOf } from './drawings/tilt';
@@ -101,6 +102,7 @@ const GROUND: readonly Drawing[] = [
   drawDrifts,
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   (gl, programs, targets, frame) => frame.grounds?.(gl, programs, targets, frame),
+  drawSunshine,
   drawFog,
   drawRoofs,
   drawWallWeather,
