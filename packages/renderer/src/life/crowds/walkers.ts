@@ -126,9 +126,9 @@ export class CrowdWalkers {
     const there = placeOn(trail, at ?? from, 0);
     if (at !== undefined) Object.assign(walker, there);
     else {
-      const far = dist(out, there) || 1;
-      walker.hx = (there.x - out.x) / far;
-      walker.hy = (there.y - out.y) / far;
+      // A door right on their way has no direction to set off in.
+      const far = dist(out, there);
+      if (far) [walker.hx, walker.hy] = [(there.x - out.x) / far, (there.y - out.y) / far];
     }
     this.all.push(walker);
     return walker;
