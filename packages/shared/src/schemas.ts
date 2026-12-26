@@ -23,6 +23,7 @@ import {
   FIELD_STAGES,
   UPLAND_PLANTS,
   cropDate,
+  cropDay,
   type FieldCropConfig,
   type UplandConfig,
   type GardenConfig,
@@ -101,7 +102,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, TILLED, type Grounds } from './grounds';
+import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, type Grounds } from './grounds'; // prettier-ignore
 import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
@@ -526,6 +527,59 @@ export const TilledGround = z.strictObject({
   bearing_deg: z.number().min(0).lt(180),
   worked: z.literal(true).optional(),
   lies: z.enum(TILLED),
+});
+const GroundLine = z.strictObject({
+  line: z.array(LngLat).min(2),
+  wide_m: z.number().min(3).max(40),
+});
+/** Large fields that look different from month to month, as satellites saw them, and what runs through them. */
+export const OpenGround = z.strictObject({
+  fields: z
+    .array(
+      z.strictObject({
+        ring: SimpleRing,
+        bearing_deg: z.number().min(0).lt(180),
+        year: z
+          .array(
+            z.strictObject({
+              from: z.string().refine((day) => !!cropDate(day), 'expected MM-DD'),
+              is: z.enum(OPEN_LOOKS),
+            }),
+          )
+          .min(1)
+          .refine(
+            (year) => year.every(({ from }, i) => !i || from > year[i - 1]!.from),
+            'the days of a year must follow each other',
+          )
+          .refine(
+            (year) => year.length < 2 || year.every(({ from, is }, i) => {
+              const last = year.at(i - 1)!;
+              const lasted = cropDay(from) - cropDay(last.from) + (i ? 0 : 365);
+              return is !== last.is && lasted >= LOOK_LASTS && (is !== 'tassels' || last.is === 'corn');
+            }),
+            `a look must last ${LOOK_LASTS} days and give way to another, and tassels come after corn`,
+          ), // prettier-ignore
+        cattle: z.int().min(2).max(20).optional(),
+        egrets: z.int().min(1).max(8).optional(),
+        /** Coconut palms that stand in it. */
+        palms: z.array(LngLat).max(60).optional(),
+      }),
+    )
+    .min(1)
+    .refine(
+      (fields) => !fields.some((a, i) => fields.slice(0, i).some((b) => ringsOverlap(a.ring.slice(0, -1), b.ring.slice(0, -1)))),
+      'two fields overlap',
+    ), // prettier-ignore
+  /** Lines of trees with a bed between them, from uphill down. */
+  gullies: z
+    .array(
+      GroundLine.extend({
+        line: z.array(LngLat).min(2).max(MOST_BENDS),
+        wide_m: z.number().min(8).max(40),
+      }),
+    )
+    .optional(),
+  tracks: z.array(GroundLine).optional(),
 });
 /** One of the ends of a line of places. */
 const LineEnd = z.enum(['start', 'end']);
@@ -1241,7 +1295,7 @@ export function contentSchemas(languages?: readonly string[]) {
 
   /**
    * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
-   * group of ponds, a landfill, a yard of road machines or fields that tractors work. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   * group of ponds, a landfill, a yard of road machines, fields that tractors work or open country. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
    */
   const LaidGrounds = z
     .strictObject({
@@ -1252,6 +1306,7 @@ export function contentSchemas(languages?: readonly string[]) {
       landfill: LandfillGround.optional(),
       depot: DepotGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
+      open: OpenGround.optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
       station: PowerStationGround.optional(),
       power_lines: z.array(PowerLineGround).min(1).optional(),
@@ -1261,12 +1316,20 @@ export function contentSchemas(languages?: readonly string[]) {
     })
     .refine(
       (v) =>
-        [v.golf, v.ponds, v.landfill, v.depot, v.tilled, v.roads, v.station, v.power_lines].some(
-          Boolean,
-        ),
+        [
+          v.golf,
+          v.ponds,
+          v.landfill,
+          v.depot,
+          v.tilled,
+          v.open,
+          v.roads,
+          v.station,
+          v.power_lines,
+        ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines, tilled fields, a closed road, a power station or a power line',
+          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, a closed road, a power station or a power line',
         path: ['golf'],
       },
     );

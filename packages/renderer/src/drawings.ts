@@ -16,7 +16,7 @@ import { drawFog } from './drawings/fog';
 import { drawLots } from './drawings/lots';
 import { drawLow, lowUniforms, sink, sunkShown } from './drawings/low';
 import { drawMud } from './drawings/mud';
-import { Marked, type Drawing, type DrawingFrame } from './drawings/frame';
+import { grounded, Marked, type Drawing, type DrawingFrame } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
 import { drawDrips } from './drawings/drips';
 import { drawGlow } from './drawings/glow';
@@ -79,17 +79,11 @@ export { treesReady } from './drawings/trees';
 export { TiltRead } from './tilt-read';
 export { lowOf } from './drawings/low';
 
-/** What is drawn after the roofs and yet lies on the ground, or falls there: not on one that leans. */
-const grounded =
+/** One of those that come after the roofs and yet lie on the ground, or fall there. */
+const under =
   (draw: Drawing): Drawing =>
-  (gl, programs, targets, frame) => {
-    if (!frame.shown) return draw(gl, programs, targets, frame);
-    gl.enable(gl.STENCIL_TEST);
-    gl.stencilFunc(gl.EQUAL, 0, Marked.leans);
-    gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-    draw(gl, programs, targets, frame);
-    gl.disable(gl.STENCIL_TEST);
-  };
+  (gl, programs, targets, frame) =>
+    grounded(gl, frame, () => draw(gl, programs, targets, frame));
 
 /** In the order they lie over each other. */
 const GROUND: readonly Drawing[] = [
@@ -113,12 +107,12 @@ const GROUND: readonly Drawing[] = [
   drawFarStreets,
   (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,
-  grounded(drawLeafShadows),
+  under(drawLeafShadows),
   drawFurniture,
   (gl, programs, targets, frame) => frame.shown && frame.billboards?.(gl, programs, targets, frame),
   (gl, programs, targets, frame) => frame.shown && frame.raised?.draw(gl, programs, targets, frame),
   (gl, programs, targets, frame) => frame.shown && frame.steel?.(gl, programs, targets, frame),
-  grounded(drawDrips),
+  under(drawDrips),
   drawLeaves,
 ];
 

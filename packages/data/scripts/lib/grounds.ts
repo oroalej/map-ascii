@@ -1,19 +1,21 @@
 /**
- * The golf course, the ponds, the landfill, the yard of road machines and the large fields that a city's pack has traced
+ * The golf course, the ponds, the landfill, the yard of road machines, the large fields and the open country that a city's pack has traced
  * (`grounds/`), put together for the map (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
-import type {
-  ClosedRoad,
-  Depot,
-  GolfCourse,
-  Grounds,
-  Landfill,
-  LngLat,
-  Oval,
-  PowerLine,
-  PowerStation,
+import {
+  cropDay,
+  type ClosedRoad,
+  type Depot,
+  type GolfCourse,
+  type Grounds,
+  type Landfill,
+  type LngLat,
+  type OpenField,
+  type Oval,
+  type PowerLine,
+  type PowerStation,
 } from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
@@ -186,6 +188,13 @@ const landfillOf = (
   ...(from !== undefined && { from }),
 });
 
+/** To a meter: satellite pictures are good to some 10. */
+const toMeter = (places: LngLat[]) =>
+  places.map(([lng, lat]): LngLat => [round(lng, 5), round(lat, 5)]);
+const lineOf = ({ line, wide_m }: { line: LngLat[]; wide_m: number }) => ({
+  line: toMeter(line),
+  wide: wide_m,
+});
 type Yard = NonNullable<LaidGrounds['depot']>;
 const faced = ({ at, bearing_deg }: Yard['in']): Depot['in'] => [...at, wayOf(bearing_deg)];
 const depotOf = (
@@ -241,6 +250,15 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
   depots: packs.flatMap(({ id, depot }) => (depot ? [depotOf(id, depot)] : [])),
   tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
+  open: {
+    fields: packs.flatMap(({ open: all }) => all?.fields ?? []).map(({ ring, bearing_deg, year, palms, ...life }) => ({
+      ...{ ring: toMeter(open(ring)), way: wayOf(bearing_deg), ...life },
+      year: year.map(({ from, is }): OpenField['year'][number] => [cropDay(from), is]),
+      ...(palms && { palms: toMeter(palms) }),
+    })), // prettier-ignore
+    gullies: packs.flatMap(({ open: all }) => all?.gullies ?? []).map(lineOf),
+    tracks: packs.flatMap(({ open: all }) => all?.tracks ?? []).map(lineOf),
+  },
   roads: packs.flatMap(({ id, roads }) => (roads ? roadsOf(id, roads) : [])),
   stations: packs.flatMap(({ id, station }) => (station ? [stationOf(id, station)] : [])),
   lines: packs.flatMap(({ id, power_lines }) => (power_lines ? linesOf(id, power_lines) : [])),

@@ -5,7 +5,8 @@
  * files of its own, a drawing in `draws` and its people and animals in `troops`.
  */
 import type { CameraState, Grounds as Laid } from '@atlas/shared';
-import { isFar } from '../characters';
+import { characterMeters, isFar } from '../characters';
+import { OPEN_LOOK } from '../shaders/grounds/open';
 import type { Drawing } from '../drawings/frame';
 import { Ground, meet, type Box, type Spot } from '../fields/land';
 import { bandOf } from '../fields/way';
@@ -20,13 +21,15 @@ import { PondLife } from './pond-life';
 import { Banks } from './ponds';
 import { around, insideOf } from './sheet';
 import { Fills } from './landfill';
+import { Open, type OpenDay } from './open';
 import { Power } from './power';
 import { PowerPeople } from './power/people';
 import { RoadWork } from './roadwork';
 import { Tilling } from './tilled';
 
 /** What the legend calls them. */
-type Name = 'large-fields' | 'landfill' | 'machine-yard' | 'power-station' | 'closed-road';
+type Name =
+  'large-fields' | 'open-country' | 'landfill' | 'machine-yard' | 'power-station' | 'closed-road';
 /** One of them, and its outline, m. */
 type Part = { name: Name; ring: Spot[]; box: Box };
 /** How far beside a road that isn't open yet nothing is grown, m. */
@@ -36,6 +39,7 @@ export class Grounds extends Troops {
   protected readonly troops: readonly Troop[];
   private readonly draws: readonly Drawing[];
   private readonly ground: Ground;
+  private readonly open: Open;
 
   constructor(anchor: ReturnType<typeof skyAnchor>, laid: Laid) {
     super();
@@ -47,10 +51,12 @@ export class Grounds extends Troops {
       new Mowing(courses, ground),
       new Fills(laid.landfills ?? [], laid.depots ?? [], ground),
     ];
+    const open = (this.open = new Open(laid.open, ground));
     this.power = new PowerPeople(laid.stations ?? [], ground);
     const steel = new Power(laid.stations ?? [], laid.lines ?? [], ground);
     this.stand = steel.draw;
     this.lawns = (...given) => {
+      open.draw(...given);
       mowing.draw(...given);
       fills.draw(...given);
       steel.lay(...given);
@@ -62,6 +68,7 @@ export class Grounds extends Troops {
         ground,
       ),
       tilling,
+      open,
       new RoadWork(laid.roads ?? [], ground),
       this.power,
     ];
@@ -74,6 +81,7 @@ export class Grounds extends Troops {
     const { tilled = [], landfills = [], depots = [], stations = [], roads = [] } = laid;
     this.parts = [
       ...those('large-fields', tilled.map(({ ring }) => ring)),
+      ...those('open-country', (laid.open?.fields ?? []).map(({ ring }) => ring)),
       ...those('landfill', landfills.map(({ yard }) => yard)),
       ...those('machine-yard', depots.map(({ bare }) => bare)),
       ...those('power-station', stations.flatMap(({ yard, gravel }) => [yard, ...gravel])),
@@ -92,17 +100,27 @@ export class Grounds extends Troops {
     };
   }
 
+  /** What day it is, and how much rain runs off, for the open country: also while nobody is out there. */
+  goesBy(now: OpenDay) {
+    this.open.now = now;
+  }
+  /** How high the crops of the open country stand at a place, m, where the map leans. */
+  tallAt(at: LngLat) {
+    return this.open.tallAt(at);
+  }
   /** All that no farm lies on. */
   private readonly parts: readonly Part[];
-  /** Where there are no farms: the large fields, the bare ground of a landfill or a yard of road machines, a power station and a road that isn't open yet. */
+  /** Where there are no farms: the large fields, the bare ground of a landfill or a yard of road machines, open country, a power station and a road that isn't open yet. */
   readonly taken: Taken;
 
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */
   names([west, south, east, north]: LngLatBounds, camera: CameraState) {
-    if (!this.parts.length || isFar(camera)) return [];
+    if (!this.parts.length || characterMeters(camera) > OPEN_LOOK.far) return [];
     const { ground, parts } = this;
     const view: Box = [...ground.meters([west, north]), ...ground.meters([east, south])];
-    return [...new Set(parts.filter(({ box }) => meet(box, view)).map(({ name }) => name))];
+    const far = isFar(camera);
+    const seen = parts.filter(({ box, name }) => (!far || name === 'open-country') && meet(box, view)); // prettier-ignore
+    return [...new Set(seen.map(({ name }) => name)), ...(this.open.cornIn(view) ? (['corn'] as const) : [])]; // prettier-ignore
   }
 
   /** What of them has a look of its own in the sun, and is drawn over it (drawings/sunshine.ts). */
@@ -110,9 +128,9 @@ export class Grounds extends Troops {
   /** What stands there, over whatever else does: called for once in a frame (drawings.ts). */
   readonly stand: Drawing;
   private readonly power: PowerPeople;
-  /** What hums there. */
+  /** What hums there, and the gullies while they run. */
   get places() {
-    return this.power.places;
+    return [...this.power.places, ...this.open.places];
   }
 
   /** What lies on the ground, among the other drawings (drawings.ts). */

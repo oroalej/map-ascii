@@ -3,7 +3,7 @@
  * converts them to typed arrays for the cell pass, off the main thread.
  */
 import {
-  isGrounds,
+  groundsFrom,
   isQuarters,
   readRoofColors,
   waysOf,
@@ -70,7 +70,7 @@ let grounds: { url: string; boxes: readonly BBox[] } | undefined;
 let laidOut: Promise<Grounds | undefined> | undefined;
 function groundsAt(tile: TileAddress): Promise<Grounds | undefined> | undefined {
   if (!grounds || !mayHold(grounds.boxes, tile)) return undefined;
-  laidOut ??= awaited(grounds.url, (data) => (isGrounds(data) ? data : undefined)).then((of) => {
+  laidOut ??= awaited(grounds.url, groundsFrom).then((of) => {
     if (of) scope.postMessage({ type: 'grounds', grounds: of });
     return of;
   });

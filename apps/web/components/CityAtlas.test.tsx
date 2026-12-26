@@ -100,12 +100,22 @@ it('decodes inline Life and dialogue before the canvas, the server menu and HUD 
     renderToString(createElement(CityAtlas, { ...props, runtimeGzip }));
   const facades = [{ building: 'osm:way/1', sign: 'BANK' }];
   const screens = [{ id: 'corner', at: [123.19, 13.62] as const, facing: 90 }];
-  render(encodeInlineRuntime({ cityLife, dialogue, facades, screens }));
+  const climate = { wind: [], default: { from: 90, strength: 'calm' as const }, source: '' };
+  const credits = ['A credit', 'Another'];
+  render(encodeInlineRuntime({ cityLife, dialogue, facades, screens, climate, credits }));
   expect(consumers.canvas).toHaveBeenLastCalledWith(
-    expect.objectContaining({ cityLife, dialogue, facades, screens }),
+    expect.objectContaining({ cityLife, dialogue, facades, screens, climate }),
   );
+  // Whom the map thanks comes with them, and is the meta's again by then.
+  const { metaState } = consumers.canvas.mock.lastCall![0] as Pick<CityAtlasProps, 'metaState'>;
+  expect(metaState).toMatchObject({ status: 'ready', meta: { slug: 'fixture', attribution: credits } }); // prettier-ignore
   expect(consumers.menu).toHaveBeenLastCalledWith(
-    expect.objectContaining({ dialogue, seasons: cityLife.seasons, streetWorks: cityLife.works }),
+    expect.objectContaining({
+      dialogue,
+      climate,
+      seasons: cityLife.seasons,
+      streetWorks: cityLife.works,
+    }),
   );
   expect(consumers.hud).toHaveBeenLastCalledWith(expect.objectContaining({ cityLife }));
   render(encodeInlineRuntime({}));

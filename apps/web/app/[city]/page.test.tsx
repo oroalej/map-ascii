@@ -2,7 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import type { ReactElement } from 'react';
 import { loadCityPacks } from '@atlas/content';
-import { runtimeCityLife, runtimeFacades, runtimeScreens } from '@atlas/shared';
+import { runtimeCityLife, runtimeClimate, runtimeFacades, runtimeScreens } from '@atlas/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type * as CityMetaModule from '@/lib/city-meta';
 import { CityAtlas } from '@/components/CityAtlas';
@@ -49,6 +49,7 @@ describe('city page client boundary', () => {
       );
       const runtime = decodeInlineRuntime(page.props.children.props.runtimeGzip);
       expect(runtime.dishes).toEqual(pack.content.dishes);
+      expect(runtime.climate).toEqual(pack.city.climate && runtimeClimate(pack.city.climate));
       const life = runtime.cityLife;
       expect(runtime.screens).toEqual(pack.city.screens && runtimeScreens(pack.city.screens));
       expect(runtime.facades).toEqual(pack.city.facades && runtimeFacades(pack.city.facades));
