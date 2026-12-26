@@ -1,8 +1,8 @@
 /**
  * The woods, grass and fields that no map has (`<city>.greens.pmtiles`, DATA.md): an archive of its
  * own, no finer than z14, read beside the city's. The tile worker cuts each map tile's part out of it and
- * adds it to the tile as one more layer, whose features are `wild`: they lie under all that is mapped
- * (shaders/cell.ts), so nothing has to be cut out of them for a lawn, a plaza or a car park.
+ * adds it to the tile as one more layer, whose features are `wild`, unless somebody `traced` them: they
+ * lie under all that is mapped (shaders/cell.ts), so nothing has to be cut out of them for a lawn, a plaza or a car park.
  */
 import type { TileAddress } from '@atlas/shared';
 import { VectorTile } from '@mapbox/vector-tile';
@@ -41,7 +41,9 @@ function areasOf(layer: TileLayerLike): Area[] {
         box[2] = Math.max(box[2], x);
         box[3] = Math.max(box[3], y);
       }
-    return { rings, properties: { ...feature.properties, wild: true }, box };
+    // What somebody has traced is mapped, though not in the city's archive.
+    const wild = feature.properties.traced !== true;
+    return { rings, properties: { ...feature.properties, ...(wild && { wild }) }, box };
   });
 }
 

@@ -149,6 +149,9 @@ const LOOP_GAIN: Record<LoopName, number> = {
   television: 0.13,
   // A line that is down (power.ts): lower than a generator, right beside it.
   buzz: 0.055,
+  // A power station (power.ts): a low hum that lies under everything else, and what its wet wires add.
+  transformer: 0.05,
+  corona: 0.03,
   // A tow truck at work (`towing`). Between its beeps it is quiet, so they are louder than this.
   beeper: 0.1,
   hydraulics: 0.13,
@@ -470,6 +473,8 @@ const PLACE_SOUNDS: Record<Surroundings['places'][number]['kind'], Heard | undef
   drain: 'drain',
   eddy: 'whirl',
   wire: 'buzz',
+  substation: 'transformer',
+  corona: 'corona',
   fire: 'fireCrackle',
   stubble: 'fireCrackle',
   // The same small diesel as a boat's or a hand tractor's.
@@ -821,6 +826,8 @@ export function loopLevels(
       level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'hose') level = ramp(16, 19, s.zoom) * loudness(power);
     else if (name === 'buzz') level = ramp(17, 19.5, s.zoom) * loudness(power);
+    else if (name === 'transformer' || name === 'corona')
+      level = ramp(16, 18.5, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (name === 'mixer') level = near * loudness(power) * batch(seconds);

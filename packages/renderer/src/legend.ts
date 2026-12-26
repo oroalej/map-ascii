@@ -70,7 +70,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'covers' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'landfill' | 'large-fields' | 'courts' | 'pumps' | 'golf' | 'golfcart' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
+  | `info:${'shops' | 'tarps' | 'covers' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'landfill' | 'large-fields' | 'power-station' | 'closed-road' | 'courts' | 'pumps' | 'golf' | 'golfcart' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -253,6 +253,8 @@ const WILD: readonly (readonly [
     | 'billboards'
     | 'landfill'
     | 'large-fields'
+    | 'power-station'
+    | 'closed-road'
     | 'courts'
     | 'pumps'
     | 'golf'
@@ -281,6 +283,8 @@ const WILD: readonly (readonly [
   ['billboards', 'Billboards (illustrative)', '|SALE|', 0xe04838],
   ['landfill', 'Landfill at work (simulated)', '%*&:~', 0xb08a5c],
   ['large-fields', 'Large fields worked by tractors (illustrative)', '=:=|', 0xc4643c],
+  ['power-station', 'Power station and its lines (illustrative)', 'XxX#~', 0xd3dcec],
+  ['closed-road', 'Unfinished road, closed to traffic (illustrative)', '=:+=', 0xe0674a],
   ['courts', 'Covered courts and their games (simulated)', '[#]o:', 0xff9a50],
   ['pumps', 'Gas pumps (illustrative)', '|88|=', 0xf2c23c],
   ['golf', 'Golfers, their balls and the flags (simulated)', '@/.>=', 0xff4a3d],

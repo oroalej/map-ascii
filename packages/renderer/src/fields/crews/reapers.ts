@@ -18,7 +18,7 @@ import { easeOut, faded } from '../../touch/ink';
 import type { LiveTouch, Paints, Pen } from '../../touch/touches';
 import type { LngLat, WildCue } from '../../wildlife/scene';
 import { onTrip } from '../commute';
-import { cornerOf, laneTimes, shiftOf, WORK, type Farm } from '../farms';
+import { cornerOf, laneTimes, shiftOf, WORK, workOf, type Farm } from '../farms';
 import { REAPER } from '../figures/reapers';
 import { inFarm, LAND, ofFarm, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
@@ -273,8 +273,14 @@ export class Track {
 /** The places where somebody who goes along the dikes from one place on them to another turns off. */
 export type Dikes = (from: Spot, to: Spot) => Spot[];
 /** The dikes of a farm, and the shortest way between any two places on them. */
-export function dikesOf({ border, cuts, order }: Pick<Farm, 'border' | 'cuts' | 'order'>): Dikes {
-  const [top, bottom] = [0, 1].map((row) => [0, ...cuts[row]!, LAND.block]) as [number[], number[]];
+export function dikesOf({
+  border,
+  cuts,
+  long,
+  order,
+}: Pick<Farm, 'border' | 'cuts' | 'long' | 'order'>): Dikes {
+  // prettier-ignore
+  const [top, bottom] = [0, 1].map((row) => [0, ...cuts[row]!, long]) as [number[], number[]];
   /** Where dikes meet, and what runs from one of those to the next. */
   const spots: Spot[] = [];
   const parts: { a: number; b: number; weight: number }[] = [];
@@ -351,11 +357,11 @@ type Lane = {
 };
 /** The lanes of all plots, one plot after another: the same sums as the ground's (fronts.ts `laneAt`). */
 function lanesIn(farm: Farm, task: Task): Lane[][] {
-  const { seconds, walk } = WORK[task];
+  const { seconds, walk } = workOf(farm, task);
   return farm.order.map((plot, i) => {
     const { at, size } = plot;
     const [far, side] = cornerOf(task, plot);
-    const { count, takes, turn } = laneTimes(task, size);
+    const { count, takes, turn } = laneTimes(workOf(farm, task), size);
     const wide = size[1] / count;
     return Array.from({ length: count }, (_, k): Lane => {
       const back = !!(k & 1) !== far;
@@ -390,7 +396,9 @@ type Sheaf = {
 /** What goes on at a farm all through its round. */
 export type Plan = {
   task: Task;
+  /** How long it is, s, and how long they rest at the end of it. */
   round: number;
+  rest: number;
   /** How many they are, if there is room. */
   gang: number;
   /** Where everybody is, for each number of them there may be. */
@@ -408,7 +416,7 @@ export type Plan = {
 };
 
 export function planOf(farm: Farm, task: Task): Plan {
-  const { seconds, rest } = WORK[task];
+  const { seconds, rest } = workOf(farm, task);
   const lanes = lanesIn(farm, task);
   const round = (farm.order.length + rest) * seconds;
   const first = farm.order[0]!;
@@ -420,7 +428,7 @@ export function planOf(farm: Farm, task: Task): Plan {
   const [few, many] = GANG.size;
   const gang = few + Math.floor(sample(farm.seed, 0, Dice.gang) * (many - few + 1));
   const sheaves = layOut(farm, task, lanes, stack);
-  const plan = { task, round, gang, rows: new Map<number, Track[]>(), sheaves, corner, inward, stack, lanes, dikes: dikesOf(farm) }; // prettier-ignore
+  const plan = { task, round, rest: rest * seconds, gang, rows: new Map<number, Track[]>(), sheaves, corner, inward, stack, lanes, dikes: dikesOf(farm) }; // prettier-ignore
   return { ...plan, ...carry(farm, plan) };
 }
 
@@ -651,18 +659,17 @@ function shownOf(
 }
 /** Seconds into the farm's round. */
 export function roundAt(farm: Farm, task: Task, worked: number): number {
-  const { seconds, rest } = WORK[task];
+  const { seconds, rest } = workOf(farm, task);
   const { turn, since, rests } = shiftOf(farm, task, worked);
   return rests === undefined
     ? turn * seconds + since
     : (farm.order.length + rests * rest) * seconds;
 }
 /** How much is on the stack, 0-1 of all that is ever there. */
-export function stackAt({ loads, task, round }: Plan, t: number): number {
+export function stackAt({ loads, round, rest }: Plan, t: number): number {
   let share = 0;
   for (const load of loads) if (load.t <= t) ({ share } = load);
-  const { seconds, rest } = WORK[task];
-  const rests = (t - (round - rest * seconds)) / (rest * seconds);
+  const rests = (t - (round - rest)) / rest;
   return share * (1 - smooth((rests - HAULED[0]) / (HAULED[1] - HAULED[0])));
 }
 

@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import type { WildScene } from '../wildlife/scene';
 import { skyAnchor } from '../life/sky';
 import { clamp } from '../math';
+import { thereBy } from '../atlas/grounds';
 import { Grounds } from './index';
 import { around, insideOf, REACH, Sheet } from './sheet';
 
@@ -71,4 +72,16 @@ it('has a tractor’s driver wave to a click, and nobody once they rest', () => 
   expect(rests).toMatchObject({ parked: true });
   all.poke([rests!.lng, rests!.lat]);
   expect(tractors({ clock: 15.1, minutes: 1300 })[0]!.emoji).toBeUndefined();
+});
+
+it('has no farm on a road that is being built, which the legend names, and none before its year', () => {
+  const road = { id: 'new', line: [place(0, 0), place(200, 0)], wide: 14, made: 'earth' as const, from: 2024 }; // prettier-ignore
+  const roads = { courses: [], ponds: [], roads: [road] };
+  expect(thereBy(roads).roads).toEqual([road]);
+  expect(thereBy(roads, 2023).roads).toEqual([]);
+  const all = new Grounds(skyAnchor([122.99, 12.99, 123.01, 13.01]), roads);
+  const view: [number, number, number, number] = [...place(-50, 50), ...place(250, -50)];
+  expect(all.names(view, { lng: 123, lat: 13, zoom: 18 })).toEqual(['closed-road']);
+  expect(all.taken.holds(place(100, 5))).toBe(true);
+  expect(all.taken.holds(place(100, 12))).toBe(false);
 });

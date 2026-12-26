@@ -13,6 +13,7 @@ import {
   utilitySeed,
   type ClimateConfig,
   type CropStage,
+  type FieldCropConfig,
   type FieldPlant,
   type FieldStage,
   type UplandConfig,
@@ -33,50 +34,10 @@ import {
   type Spot,
 } from './land';
 import { BLOCK, FieldLay, OPEN, type Block } from './lay';
+import { Look } from './looks';
+import { sownOn } from './strips';
 
-/** What a paddy is covered with (shader.ts draws each). */
-export const Look = {
-  /** Fallow: cracked earth and weeds. */
-  dry: 0,
-  /** Under water, with nothing in it yet. */
-  water: 1,
-  /** Soaked and trodden, before the plow. */
-  soaked: 2,
-  /** Turned over: dark furrows. */
-  mud: 3,
-  /** Freshly planted: green dots in the water. */
-  seedlings: 4,
-  green: 5,
-  gold: 6,
-  /** Cut. */
-  stubble: 7,
-  /** Dry land, tilled in ridges for corn or cane. */
-  ridges: 8,
-  corn: 9,
-  /** In tassel, and then dry on its stalks. */
-  tassels: 10,
-  stalks: 11,
-  cane: 12,
-  /** In flower: pale plumes over it. */
-  plumes: 13,
-  /** Cleared: the leaves lie where it stood. */
-  trash: 14,
-  /** Round a farm hut: swept earth, a few beds and banana plants. */
-  yard: 15,
-  /** What grows in the small plots of the uplands, all year round. */
-  cassava: 16,
-  camote: 17,
-  abaca: 18,
-  coconut: 19,
-  /** Black after a straw fire, with green shoots row after row. */
-  burnt: 20,
-  /** Vegetables, a strip to each kind, planted, picked and dug over by turns. */
-  beds: 21,
-  /** Grass for cattle, and where they have eaten it short. */
-  pasture: 22,
-  grazed: 23,
-} as const;
-export type Look = (typeof Look)[keyof typeof Look];
+export { Look };
 
 /** A plot at a moment: `after` where the work has been, and `before` where it has yet to come. */
 export type PlotLook = {
@@ -105,7 +66,7 @@ export const JOBS = [
   'tend',
 ] as const;
 export type Job = (typeof JOBS)[number];
-type Work = {
+export type Work = {
   front: Front;
   before: Look;
   after: Look;
@@ -131,6 +92,17 @@ export const WORK = {
 } as const satisfies Partial<Record<Job, Work>>;
 export type Toil = keyof typeof WORK;
 export const isToil = (job: Job | undefined): job is Toil => job !== undefined && job in WORK;
+/** On a long strip each of its pieces is twice as long, and dry: nobody lets water in before the plow. */
+const longer = <W extends Work>(work: W): Work => ({ ...work, seconds: 2 * work.seconds, walk: 2 * work.walk }); // prettier-ignore
+const STRIP_WORK: Readonly<Record<Toil, Work>> = {
+  ...WORK,
+  plow: { ...longer(WORK.plow), before: Look.stalks, after: Look.ridges },
+  pick: longer(WORK.pick),
+  cut: longer(WORK.cut),
+};
+/** The same for a farm: how long it takes there, and what it makes of what. */
+export const workOf = ({ strips }: Pick<FarmShape, 'strips'>, job: Toil): Work =>
+  strips ? STRIP_WORK[job] : WORK[job];
 
 /** What a farm grows. */
 export type Plant = 'rice' | FieldPlant | 'mixed' | 'vegetables' | 'grass';
@@ -227,9 +199,13 @@ export type Farm = FarmShape & {
   mixed: readonly Look[] | undefined;
   /** How far along each of those is, where that is not by dice of their own. */
   tones?: readonly number[] | undefined;
+  /** Of two strips the one that `plant` to `job` are of, as somebody works on no more than one. */
+  row?: 0 | 1;
   job: Job | undefined;
   /** Its plots on real farmland, in the order they are worked: along one row and back the other. */
   order: readonly Plot[];
+  /** Those besides on real farmland that nobody works, while somebody works the strip beside them. */
+  idle?: readonly Plot[] | undefined;
 };
 
 export type Calendar = { crops: ClimateConfig['crops']; year: number; dayOfYear: number };
@@ -245,7 +221,10 @@ export function farmDays(
   return Math.round((own - sample(seed, 2, 5)) * stagger.days);
 }
 
-type Growth = Pick<Farm, 'plant' | 'stage' | 'progress' | 'tone' | 'look' | 'mixed' | 'tones'> & {
+export type Growth = Pick<
+  Farm,
+  'plant' | 'stage' | 'progress' | 'tone' | 'look' | 'mixed' | 'tones' | 'row'
+> & {
   /** What there may be to do there (`jobOf`). */
   chores: readonly Chore[] | undefined;
 };
@@ -254,6 +233,24 @@ export type Lies = (farm: FarmShape, bounds: readonly number[]) => boolean;
 /** What a farm grows and how far that is on a day of the city's calendar. */
 export function growthOf(shape: FarmShape, calendar: Calendar, lies: Lies): Growth {
   const { crops, year, dayOfYear } = calendar;
+  const grown = ({ plant, calendar: own }: FieldCropConfig, days: number): Growth => {
+    const { stage, progress } = stageAt(own, year, dayOfYear + days);
+    const tone =
+      stage === 'sprouting'
+        ? progress * SPROUTS
+        : stage === 'growing'
+          ? SPROUTS + progress * (1 - SPROUTS)
+          : progress;
+    const [look, chores] = [FIELD_LOOKS[plant][stage], FIELD_CHORES[plant][stage]];
+    return { plant, stage, progress, tone, look, mixed: undefined, chores };
+  };
+  if (shape.strips && crops?.strips) {
+    const [one, other] = ([0, 1] as const).map((row) => sownOn(shape.seed, row, calendar, grown)) as [Growth, Growth]; // prettier-ignore
+    if (shape.strips === 'one') return one;
+    const row = jobOf(shape, one.chores, one.progress) ? 0 : 1;
+    const ofBoth = <T>(says: (growth: Growth) => T) => [one, other].flatMap((growth) => Array.from({ length: 3 }, () => says(growth))); // prettier-ignore
+    return { ...[one, other][row]!, row, mixed: ofBoth(({ look }) => look), tones: ofBoth(({ tone }) => tone) }; // prettier-ignore
+  }
   const plain = { stage: 'growing', progress: 0, tone: dayOfYear / 365, mixed: undefined } as const;
   const { gardens, pastures } = crops ?? {};
   if (gardens && besideWater(shape) && sample(shape.seed, 0, 16) < gardens.share)
@@ -266,26 +263,10 @@ export function growthOf(shape: FarmShape, calendar: Calendar, lies: Lies): Grow
     return { ...plain, plant: 'grass', look: Look.pasture, chores: [['graze', 1, 0, 1]] };
   // Whole blocks of them, as whoever grows it has neighbors who do.
   let dice = sample(utilitySeed(`crops:${shape.block.join('/')}`), 0, 1);
-  for (const { plant, areas, calendar: own, stagger } of crops?.others ?? []) {
-    const area = areas.find(({ bounds }) => !bounds || lies(shape, bounds));
+  for (const crop of crops?.others ?? []) {
+    const area = crop.areas.find(({ bounds }) => !bounds || lies(shape, bounds));
     if (!area || (dice -= area.share) >= 0) continue;
-    const { stage, progress } = stageAt(own, year, dayOfYear + farmDays(shape, stagger));
-    const tone =
-      stage === 'sprouting'
-        ? progress * SPROUTS
-        : stage === 'growing'
-          ? SPROUTS + progress * (1 - SPROUTS)
-          : progress;
-    const chores = FIELD_CHORES[plant][stage];
-    return {
-      plant,
-      stage,
-      progress,
-      tone,
-      look: FIELD_LOOKS[plant][stage],
-      mixed: undefined,
-      chores,
-    };
+    return grown(crop, farmDays(shape, crop.stagger));
   }
   const days = farmDays(shape, crops?.rice?.stagger);
   const { stage, progress } = cropStageAt(crops, year, dayOfYear + days)!;
@@ -384,31 +365,35 @@ export const roundOf = (job: Toil, plots: number) => (plots + WORK[job].rest) * 
  * How many lanes a plot of such a size has, how long each takes, s, and how long they then have to get
  * to the next one (`Work.turn`), s. The first begins `walk` s after they left the last plot.
  */
-export function laneTimes(job: Toil, size: Spot): { count: number; takes: number; turn: number } {
-  const { seconds, walk, lane, turn = 0 }: Work = WORK[job];
+export function laneTimes(
+  { seconds, walk, lane, turn = 0 }: Work,
+  size: Spot,
+): { count: number; takes: number; turn: number } {
   const { count } = lanesOf(size, lane);
   return { count, takes: (seconds - walk - (count - 1) * turn) / count, turn };
 }
 /** How far a plot is, 0-1, so many s after its first lane began: it goes on only while they are in one. */
-function doneAfter(job: Toil, size: Spot, worked: number): number {
-  const { count, takes, turn } = laneTimes(job, size);
+function doneAfter(work: Work, size: Spot, worked: number): number {
+  const { count, takes, turn } = laneTimes(work, size);
   const lane = Math.min(count - 1, Math.floor(worked / (takes + turn)));
   const along = (worked - lane * (takes + turn)) / takes;
   return (lane + Math.min(1, Math.max(0, along))) / count;
 }
 export function shiftOf(
-  { seed, order }: Pick<Farm, 'seed' | 'order'>,
+  farm: Pick<Farm, 'seed' | 'order' | 'strips'>,
   job: Toil,
   time: number,
 ): Shift {
-  const { seconds, walk, rest } = WORK[job];
+  const { seed, order } = farm;
+  const work = workOf(farm, job);
+  const { seconds, walk, rest } = work;
   const turns = order.length + rest;
   const at = (((time / seconds + sample(seed, 0, 7) * turns) % turns) + turns) % turns;
   const turn = Math.min(order.length - 1, Math.floor(at));
   if (at >= order.length)
     return { turn, since: seconds, done: 1, rests: (at - order.length) / rest };
   const since = (at - turn) * seconds;
-  return { turn, since, done: doneAfter(job, order[turn]!.size, Math.max(0, since - walk)) };
+  return { turn, since, done: doneAfter(work, order[turn]!.size, Math.max(0, since - walk)) };
 }
 
 /** From which end and side of a plot its work starts: water from the ditch between the rows. */
@@ -430,7 +415,7 @@ export function plotLook(
   const { job } = farm;
   if (job === 'burn') return burnLook(plot, burningOn(farm, time)) ?? still;
   if (!isToil(job) || index < 0) return still;
-  const { before, after, front, lane } = WORK[job];
+  const { before, after, front, lane } = workOf(farm, job);
   if (time === undefined) return { ...still, before, after: before };
   const { turn, done, rests } = shiftOf(farm, job, time);
   const corner = cornerOf(job, plot);
@@ -556,7 +541,9 @@ export class Farms {
         (plot) => plot !== shape.home && mapped(plot),
       ));
     let job = jobOf(shape, chores, growth.progress);
-    if (job && orderOf().length < LEAST[job]) job = undefined;
+    /** Of long strips one is worked, and the other has only what grows there. */
+    const worked = job && growth.row !== undefined ? orderOf().filter(({ row }) => row === growth.row) : undefined; // prettier-ignore
+    if (job && (worked ?? orderOf()).length < LEAST[job]) job = undefined;
     const farm: Farm = {
       ...shape,
       ...growth,
@@ -565,8 +552,9 @@ export class Farms {
       key,
       job,
       get order() {
-        return orderOf();
+        return job && worked ? worked : orderOf();
       },
+      idle: job && worked && orderOf().filter((plot) => !worked.includes(plot)),
     };
     keep(this.farms, key, farm);
     return farm;

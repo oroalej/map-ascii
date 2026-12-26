@@ -160,6 +160,15 @@
       }
     },
     {
+      "id": "strips",
+      "shows": "Long, narrow fields side by side, each with a crop of its own, and a grove among them",
+      "camera": {
+        "lat": 13.642,
+        "lng": 123.2965,
+        "zoom": 16.5
+      }
+    },
+    {
       "id": "concrete",
       "shows": "A street of concrete: pale slabs and their joints",
       "camera": {
@@ -183,6 +192,16 @@
       "id": "roofs",
       "shows": "Large roofs in their own colors: a white mall, the blue coliseum and a red school",
       "camera": { "lat": 13.6203, "lng": 123.1896, "zoom": 16.6 }
+    },
+    {
+      "id": "tree-walls",
+      "shows": "Walls of trees between fields below Isarog",
+      "camera": { "lat": 13.667, "lng": 123.3043, "zoom": 17.3 }
+    },
+    {
+      "id": "mall-field",
+      "shows": "Cattle on the open field behind Vista Mall",
+      "camera": { "lat": 13.6194, "lng": 123.2346, "zoom": 18 }
     },
     {
       "id": "landfill",
@@ -221,6 +240,16 @@
         "lng": 123.2018,
         "zoom": 18.5
       }
+    },
+    {
+      "id": "bypass",
+      "shows": "The unfinished Almeda-Mabolo bypass: its bridge, new concrete, bare earth, barriers and crew",
+      "camera": { "lat": 13.6065, "lng": 123.1866, "zoom": 18 }
+    },
+    {
+      "id": "power-station",
+      "shows": "The Naga Converter Station: steel frames, wires, gravel and the pylons that run out of it",
+      "camera": { "lat": 13.6135, "lng": 123.2382, "zoom": 18 }
     }
   ]
 }

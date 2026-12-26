@@ -1,5 +1,17 @@
 /** What the power sounds like: a streetlight that is switched, and a block that loses it. */
-import { between, buffer, type Build, filter, noise, nth, puff, strike, swell, tone } from './dsp';
+import {
+  between,
+  buffer,
+  type Build,
+  filter,
+  noise,
+  nth,
+  puff,
+  SOUND_RATE,
+  strike,
+  swell,
+  tone,
+} from './dsp';
 import { crackle, replay, say, tune } from './places';
 
 /** How loud each harmonic of the mains is. A small speaker plays only the higher ones. */
@@ -139,5 +151,33 @@ export const POWER_LOOPS = {
     const [slow, quick] = [swell(out.length, 5, rand), swell(out.length, 46, rand)];
     for (let i = 0; i < out.length; i++) out[i]! *= 0.35 + 0.4 * slow[i]! + 0.45 * quick[i]! ** 3;
     return filter(out, 'low', 520, 0.6);
+  },
+  /** Several large ones side by side, each a hair off the others' loudness: it breathes, and never catches. */
+  transformer(rand) {
+    const out = buffer(6);
+    // The iron moves twice in a turn of the mains, so there are only even multiples of it.
+    for (const [f, level] of [
+      [120, 1],
+      [240, 0.55],
+      [360, 0.22],
+      [480, 0.12],
+      [600, 0.05],
+    ] as const) {
+      const breath = swell(out.length, 3, rand);
+      const one = new Float32Array(out.length);
+      tone(one, 0, 6, f, [0, 1, 1, 1], [level]);
+      for (let i = 0; i < out.length; i++) out[i]! += one[i]! * (0.72 + 0.28 * breath[i]!);
+    }
+    return filter(out, 'low', 700, 0.6);
+  },
+  /** Water on the wires: a fine dry crackle, twice in every turn of the mains, that comes and goes. */
+  corona(rand) {
+    const out = filter(filter(noise(5 * SOUND_RATE, rand), 'high', 2200), 'low', 7000);
+    const [slow, quick] = [swell(out.length, 6, rand), swell(out.length, 60, rand)];
+    for (let i = 0; i < out.length; i++) {
+      const beat = Math.abs(Math.sin((2 * Math.PI * 60 * i) / SOUND_RATE)) ** 3;
+      out[i]! *= beat * (0.3 + 0.5 * slow[i]! + 0.6 * quick[i]! ** 4);
+    }
+    return out;
   },
 } satisfies Record<string, Build>;
