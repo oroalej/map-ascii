@@ -164,32 +164,38 @@ type SiteFeature = Feature & {
   tippecanoe: { layer: typeof SITES; minzoom: number; maxzoom: number };
 };
 
+/** Something in the archive that the map doesn't draw, but goes by. */
+export const site = (
+  geometry: Feature['geometry'],
+  properties: Record<string, unknown>,
+  [minzoom, maxzoom]: readonly [number, number],
+): SiteFeature => ({
+  type: 'Feature',
+  geometry,
+  properties,
+  tippecanoe: { layer: SITES, minzoom, maxzoom },
+});
+
 /** What the map does with the ground there: the sites and the overgrown streets, and where trucks stand. */
 export function siteFeatures(
   packs: readonly LaidGrounds[],
-  [minzoom, maxzoom]: readonly [number, number],
+  zooms: readonly [number, number],
 ): SiteFeature[] {
-  const site = (geometry: Feature['geometry'], properties: Record<string, unknown>) =>
-    ({
-      type: 'Feature',
-      geometry,
-      properties,
-      tippecanoe: { layer: SITES, minzoom, maxzoom },
-    }) satisfies SiteFeature;
   const area = (ring: LngLat[]): Polygon => ({ type: 'Polygon', coordinates: [ring] });
   return packs.flatMap(({ id, estate, overgrown }) => {
     const slug = slugOf(id),
       found: SiteFeature[] = [];
     if (estate) {
       const start_year = estate.from;
-      for (const ring of estate.sites) found.push(site(area(ring), { class: 'site', start_year }));
+      for (const ring of estate.sites)
+        found.push(site(area(ring), { class: 'site', start_year }, zooms));
       for (const { trucks } of estate.yards)
         for (const { at, bearing_deg: bearing } of trucks)
-          found.push(site({ type: 'Point', coordinates: at }, { class: 'truck', bearing, start_year })); // prettier-ignore
+          found.push(site({ type: 'Point', coordinates: at }, { class: 'truck', bearing, start_year }, zooms)); // prettier-ignore
     }
     if (overgrown) {
       const { ring, clear } = overgrown;
-      found.push(site(area(ring), { id: `${LAID_ID_PREFIX}${slug}`, class: 'overgrown', clear: clear.join(' ') })); // prettier-ignore
+      found.push(site(area(ring), { id: `${LAID_ID_PREFIX}${slug}`, class: 'overgrown', clear: clear.join(' ') }, zooms)); // prettier-ignore
     }
     return found;
   });

@@ -1,6 +1,6 @@
 /** Puts a sheet's characters on the map, over the ground's own (shaders/grounds/). */
 import { isFar } from '../characters';
-import { grounded, windUniforms, type Drawing } from '../drawings/frame';
+import { grounded, OFF_GROUND, windUniforms, type Drawing } from '../drawings/frame';
 import { sunshine } from '../drawings/shade';
 import { placeUniforms } from '../drawings/streets';
 import { meet, type Box, type Ground, type Spot } from '../fields/land';
@@ -25,6 +25,8 @@ export type Laid = {
   distant?: true;
   /** Also from where a house or a street is a character (`isFar`): there is nothing in it but the ground. */
   afar?: true;
+  /** It is drawn once all that stands there is, and keeps off that. */
+  last?: true;
   uniforms?: Parameters<typeof setChangedUniforms>[1];
   /** Those that go with the program, such as textures of its own. */
   own?: (info: ProgramInfo) => Parameters<typeof setChangedUniforms>[1];
@@ -73,6 +75,15 @@ export function seenOf<One extends { box: Box }>(all: readonly One[], ground: Gr
   return all.filter(({ box }) => meet(box, there));
 } // prettier-ignore
 
+/** Not over anything that stands there, trees and all. */
+const offGround: typeof grounded = (gl, _, draw) => {
+  gl.enable(gl.STENCIL_TEST);
+  gl.stencilFunc(gl.EQUAL, 0, OFF_GROUND);
+  gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+  draw();
+  gl.disable(gl.STENCIL_TEST);
+};
+
 /**
  * Draws those of them that are in view, with all that their shaders ask for, and says whether there were
  * any and it could: `one` draws a single one, once its own uniforms are set.
@@ -116,7 +127,7 @@ function drawSeen<One extends { box: Box; uniforms?: Laid['uniforms'] }>(
     programs.fullUniforms,
   );
   // The crops of a farm next to it, a hedge or a hut may stand over its edge by then.
-  grounded(gl, frame, () => {
+  (laid.last ? offGround : grounded)(gl, frame, () => {
     for (const each of seen) {
       const { uniforms, draw } = one(info, each);
       setChangedUniforms(info, { ...each.uniforms, ...uniforms }, programs.fullUniforms);

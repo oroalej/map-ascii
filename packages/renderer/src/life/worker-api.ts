@@ -1,4 +1,5 @@
 import type { SimulationSeason } from './seasonal-simulation';
+import type { LitRoad } from './road-lights';
 import * as Comlink from 'comlink';
 import type {
   CameraState,
@@ -391,8 +392,8 @@ export function createLifeWorkerApi(
     setGrounds(grounds: WorkedGrounds) {
       world.setGrounds(grounds);
     },
-    setStreets(streets: readonly RebuiltStreet[], day?: number) {
-      world.setStreets(streets, day);
+    setStreets(streets: readonly RebuiltStreet[], day?: number, lit?: readonly LitRoad[]) {
+      world.setStreets(streets, day, lit);
     },
     setAreas(areas: readonly SubdivisionArea[]) {
       world.rides?.setAreas(areas);

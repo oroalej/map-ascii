@@ -78,15 +78,16 @@ export class GroundsState {
   private lay(grounds: Laid, atlas: AtlasState) {
     this.era = atlas.timeline.era;
     const laid = thereBy(grounds, this.era);
-    const { courses, ponds, tilled = [], landfills, depots, docks, sites, springs, open, roads = [], stations = [], lines = [], streets = [], gardens = [], forests } = laid; // prettier-ignore
+    const { courses, ponds, tilled = [], landfills, depots, docks, sites, springs, open, roads = [], stations = [], lines = [], streets = [], studs = [], gardens = [], forests } = laid; // prettier-ignore
     const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && depots.length === this.laid.depots.length && docks.length === this.laid.docks.length && roads.length === this.laid.roads?.length && sites.length === this.laid.sites.length && springs.length === this.laid.springs.length && overgrown(sites) === overgrown(this.laid.sites) && forests.every(({ seen }, i) => seen === this.laid?.forests?.[i]?.seen); // prettier-ignore
     if (same) return;
     // Before anybody drives there: whoever does goes by it.
-    if (!this.laid && streets.length) atlas.people.host.setStreets(streets, this.day(atlas));
+    if (!this.laid && (streets.length || studs.length))
+      atlas.people.host.setStreets(streets, this.day(atlas), studs.map(({ ids, line }) => ({ ids, line }))); // prettier-ignore
     this.laid = laid;
     this.all = undefined;
     this.employ(atlas);
-    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...sites, ...(open?.fields ?? []), ...forests].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...docks.map(({ row }) => [row.from, row.to]), ...[...roads, ...streets].map(({ line }) => line), ...lines.map(({ towers }) => towers), ...springs.map(({ lawn, paths }) => [lawn, ...paths].flat()), ...gardens.map(({ maze, paths, play }) => reachOf(maze, paths, play && [play[0], play[1]]))]; // prettier-ignore
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...sites, ...(open?.fields ?? []), ...forests].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...docks.map(({ row }) => [row.from, row.to]), ...[...roads, ...streets, ...studs].map(({ line }) => line), ...lines.map(({ towers }) => towers), ...springs.map(({ lawn, paths }) => [lawn, ...paths].flat()), ...gardens.map(({ maze, paths, play }) => reachOf(maze, paths, play && [play[0], play[1]]))]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore

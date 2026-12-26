@@ -7,6 +7,11 @@ const generated = import.meta.glob('../../../apps/web/public/tiles/naga.grounds.
   import: 'default',
 });
 const [file] = Object.values(generated);
+const roads = import.meta.glob('../../content/cities/naga/grounds/panicuason-road-studs.json', {
+  eager: true,
+  import: 'default',
+});
+const [lit] = Object.values(roads) as { studs: { line: [number, number][]; length_m: number } }[];
 
 it('ships the nine holes of the golf course and the ponds, in a small file', () => {
   const grounds = groundsFrom(file);
@@ -82,5 +87,21 @@ it('ships the loading yards, each with its row of bays right by its gate', () =>
     const off = [row.from, row.to].map((end) => Math.hypot((gate[0] - end[0]) * lng, (gate[1] - end[1]) * lat)); // prettier-ignore
     expect(Math.min(...off)).toBeLessThan(120);
     expect(!!bare).toBe(!paved);
+  }
+});
+
+it('ships the road’s lights for as long as its pack says, inside the line that has the map fetch them', () => {
+  const [studs] = groundsFrom(file)!.studs!;
+  const apart = ([ax, ay]: readonly number[], [bx, by]: readonly number[]) => Math.hypot((ax! - bx!) * 108_190, (ay! - by!) * 111_195); // prettier-ignore
+  const { line } = studs!;
+  const long = line.slice(1).reduce((sum, spot, i) => sum + apart(line[i]!, spot), 0);
+  expect(Math.abs(long - lit!.studs.length_m)).toBeLessThan(15);
+  for (const i of [0, 1]) {
+    // apps/web/lib/ground-boxes.ts rounds to 1e-4 degrees.
+    const box = lit!.studs.line.map((spot) => spot[i]!);
+    for (const spot of line) {
+      expect(spot[i]).toBeGreaterThan(Math.min(...box) - 1e-4);
+      expect(spot[i]).toBeLessThan(Math.max(...box) + 1e-4);
+    }
   }
 });
