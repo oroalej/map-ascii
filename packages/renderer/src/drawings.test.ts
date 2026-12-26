@@ -49,8 +49,8 @@ it('asks for the streets, the trees, the roofs and whoever moves, in that order'
     'ink-beds',
   ]);
   // From afar, or for a tier without the streets' strips, only what is drawn there.
-  expect(asked(17)).toEqual(['ascii-lines', 'ink-trees', 'trees', 'ascii-roofs']);
-  // Farther still houses are blocks, and no tree has a drawing of its own.
+  expect(asked(17)).toEqual(['ascii-lines', 'ascii-blocks', 'ink-trees', 'trees', 'ascii-roofs']);
+  // Farther still no tree has a drawing of its own.
   expect(asked(15)).toEqual(['ascii-lines', 'ascii-blocks', 'ascii-roofs']);
   expect(asked(20, { streets: false })[0]).toBe('ink-trees');
 });

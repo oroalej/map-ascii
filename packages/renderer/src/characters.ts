@@ -159,6 +159,8 @@ export const ASCII = {
   calm: [3.7, 5.2],
   /** From where a hard rain is a veil over the city more than single drops, to where it is all of one. */
   veil: [2.6, 5.2],
+  /** From where roofs begin to wear their quarter's tone (some z18.1), to where they all but do: m a character. */
+  toned: [1.7, 4.2],
   /** From where lanes and traffic start to step aside for the blocks they run through, to where they are gone. */
   wide: [18, 36],
   /** Its height, in widths. */
@@ -255,6 +257,8 @@ export const characterMeters = (camera: CameraState) =>
 export const isFar = (camera: CameraState) => ramp(characterMeters(camera), ASCII.far) > FAR.from;
 /** 0-1: how far the town is down to its blocks and main streets (drawings/blocks.ts). */
 export const calmOf = (camera: CameraState) => ramp(characterMeters(camera), ASCII.calm);
+/** 0-1: how far roofs wear the tone of their quarter, on the way to being its blocks. */
+export const tonedOf = (camera: CameraState) => ramp(characterMeters(camera), ASCII.toned);
 /** Whether a river is one band without banks of its own (shaders/band.ts). */
 export const bandShows = (camera: CameraState) => characterMeters(camera) >= ASCII.far[1];
 

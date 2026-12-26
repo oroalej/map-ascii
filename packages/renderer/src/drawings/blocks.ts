@@ -2,7 +2,7 @@
  * Houses as blocks, from where a character is a house or two (characters.ts `calmOf`;
  * shaders/drawings/blocks.ts). It goes over the roofs and what lies between them, under the streets.
  */
-import { calmOf } from '../characters';
+import { calmOf, tonedOf } from '../characters';
 import { setChangedUniforms } from '../gpu';
 import { blocksProgram } from './calm';
 import { copyPicks, drawingUniforms, type Drawing } from './frame';
@@ -31,6 +31,7 @@ export const drawBlocks: Drawing = (gl, programs, targets, frame) => {
       u_subId: (frame.crowned ? targets.sub : targets.subBase).idTex,
       u_glyphs: targets.glyphTex,
       u_calm,
+      u_toned: tonedOf(frame.view.camera),
       u_air: airOf(frame.daylight).map((part) => part * light),
       u_meterOrigin,
       u_meterStep,
