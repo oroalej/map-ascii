@@ -1,5 +1,12 @@
 /** Tile selection, the tile cache, and the client side of the tile worker. */
-import type { BBox, CameraState, CityHistory, Grounds, Quarters } from '@atlas/shared';
+import type {
+  BBox,
+  OverlayCover,
+  CameraState,
+  CityHistory,
+  Grounds,
+  Quarters,
+} from '@atlas/shared';
 import { project, TILE_SIZE, type Size } from './camera';
 import { clamp } from './math';
 import type { FeatureInfo, OldTreesHere, Planting, TileGeometry } from './raster/geometry';
@@ -46,6 +53,8 @@ export type WorkerRequest =
   | { type: 'quarters'; url: string }
   /** Where `<city>.greens.pmtiles` is, before that as well. */
   | { type: 'greens'; url: string }
+  /** An archive that adds to the city's own, and where it has anything, before that as well; one message each. */
+  | { type: 'overlay'; url: string; cover: OverlayCover }
   /** Where `<city>.roofs.json` is, before any tile is asked for. */
   | { type: 'roofs'; url: string }
   /** Where `<city>.grounds.json` is and what it covers, before that as well. */
@@ -65,6 +74,8 @@ export type WorkerResponse =
       newFeatures: FeatureInfo[];
       /** Time to decode and triangulate the tile (0 when the archive has none). */
       decodeMs?: number;
+      /** What another archive adds to it didn't come: it is worth asking for once more. */
+      partial?: boolean;
     }
   | { type: 'error'; key: string | null; message: string };
 
@@ -231,7 +242,7 @@ export class LruCache<V> {
 export type TileSourceHandlers = {
   header: (header: TileHeader) => void;
   /** `geometry` is null when the archive has no tile there. */
-  tile: (key: string, geometry: TileGeometry | null) => void;
+  tile: (key: string, geometry: TileGeometry | null, partial?: boolean) => void;
   /** `key` is the tile that failed, or null for archive-level errors. */
   error: (message: string, key: string | null) => void;
   residential?: (key: string, sites: ResidentialSites) => void;
@@ -367,7 +378,7 @@ export class TileSource {
           if (info.heritage) this.heritageIndices.push(this.features.length);
           if (info.notable) this.notableIndices.push(this.features.length);
         }
-        if (message.type === 'tile') handlers.tile(message.key, message.geometry);
+        if (message.type === 'tile') handlers.tile(message.key, message.geometry, message.partial);
         else handlers.residential?.(message.key, message.sites);
       } else {
         handlers.error(message.message, message.key);
@@ -433,6 +444,10 @@ export class TileSource {
   /** Has them show the woods, grass and fields that no map has. */
   setGreens(url: string) {
     this.post({ type: 'greens', url });
+  }
+  /** Has them take in what another archive adds to the city's own. */
+  addOverlay(url: string, cover: OverlayCover) {
+    this.post({ type: 'overlay', url, cover });
   }
   /** Has them give their roofs the colors that were measured. */
   setRoofs(url: string) {

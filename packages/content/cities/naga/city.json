@@ -29,6 +29,10 @@
     "credit": "Building heights: Google Open Buildings 2.5D Temporal (CC BY 4.0), estimated from 2023 satellite pictures.",
     "source": "Google Research, Open Buildings 2.5D Temporal, https://sites.research.google/gr/open-buildings/temporal . Machine estimates: 1.5 m off on average in its authors' own test, which covered only North America, Europe and Japan, so they may be further off here. A mapped or curated height wins, but for the two mistyped ones: OSM gives 25 storeys to houses of 166 and 23 square meters that the picture shows at 5 and 3.5 m. Misread: Almeda Ancestral House (15 m, but 8.5 to 9.5 m in the pictures of 2017 to 2021), an industrial building of one storey, osm:way/566858333, that reads 26 m from something narrow and tall at its edge (it climbs from 10 to 41 m and drops at once, as beside a mast), and two low buildings that take their height from a tall one beside them, open:9cfd03dea201 from IBM Naga (28.5 m) and open:d1f3c1305738 from an unmapped block (17 m). The grandstand of the sports complex, osm:way/231215157, reads 19 m, which no source confirms: its tiers are drawn at the height under gatherings."
   },
+  "seen_houses": {
+    "credit": "More houses missing from OpenStreetMap: Google Open Buildings 2.5D Temporal (CC BY 4.0), seen in 2023 satellite pictures; outlines straightened.",
+    "source": "Google Research, Open Buildings 2.5D Temporal, https://sites.research.google/gr/open-buildings/temporal . Its picture of 2023 says how surely each square meter is under a roof. Where that shows a roof and neither OpenStreetMap nor Open Buildings v3 nor Microsoft has a footprint, a plain rectangle of the same size, place and direction stands for it. Houses built since 2023 are not in it. The roofs inside mapped cemeteries, from the same footprints and picture, are drawn as tombs; their height of 3 m is an estimate."
+  },
   "canopy": {
     "min_height_m": 4,
     "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",

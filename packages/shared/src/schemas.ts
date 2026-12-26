@@ -96,6 +96,7 @@ import type { MountainConfig } from './mountain';
 import { ringsOverlap } from './flat-geometry';
 import { isHills, type Hills } from './hills';
 import { isRelief, type Relief } from './relief';
+import type { OverlayCover } from './overlay-cover';
 import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
@@ -1649,6 +1650,20 @@ export const CityHills = z.custom<Hills>(isHills, 'invalid hills');
 
 /** `<city>.quarters.json`: what kind of place each part of the city is (quarters.ts). */
 export const CityQuarters = z.custom<Quarters>(isQuarters, 'invalid quarters');
+
+/** `<city>.houses.json`, `<city>.beyond.json`: the map tiles that the archive beside it has something in (overlay-cover.ts). */
+export const CityOverlayCover: z.ZodType<OverlayCover> = z
+  .strictObject({
+    z: z.int().nonnegative(),
+    x: z.int().nonnegative(),
+    y: z.int().nonnegative(),
+    rows: z.array(z.string().regex(/^[.#]+$/)).min(1),
+    from: z.int().nonnegative(),
+  })
+  .refine(
+    ({ rows }) => rows.every((row) => row.length === rows[0]!.length),
+    'rows differ in length',
+  );
 
 /** `<city>.roofs.json`: what color its roofs are (roof-colors.ts). */
 export const CityRoofs = z.custom<RoofColorsFile>((value) => !!readRoofColors(value), 'invalid roof colors'); // prettier-ignore
@@ -3446,8 +3461,25 @@ export const City = z
          * usual height of others like them.
          */
         misread: z
-          .array(z.union([OsmId, z.string().regex(/^open:[0-9a-f]{12}$/, 'expected open:<id>')]))
+          .array(
+            z.union([
+              OsmId,
+              z.string().regex(/^(open|seen):[0-9a-f]{12}$/, 'expected open:<id> or seen:<id>'),
+            ]),
+          )
           .default([]),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
+    /**
+     * Add the houses that neither OSM nor `open_buildings` has a footprint of, where the picture that
+     * `building_heights` reads shows a roof (seen-houses.ts), and the tombs of mapped cemeteries.
+     * They ship in a file of their own, `<city>.houses.pmtiles`.
+     */
+    seen_houses: z
+      .strictObject({
         /** Shown with the map attribution. */
         credit: z.string().trim().min(1),
         source: z.string().trim().min(1),
@@ -3612,6 +3644,12 @@ export const City = z
     streets: CityStreets.optional(),
   })
   .superRefine((city, ctx) => {
+    if (city.seen_houses && !city.building_heights)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['seen_houses'],
+        message: 'needs building_heights: the houses are read from its picture',
+      });
     // The city's own localized fields follow the same language rule as its content.
     const text = localizedText(city.languages);
     const fields = [
