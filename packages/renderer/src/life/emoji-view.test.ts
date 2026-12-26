@@ -405,4 +405,7 @@ it('leaves out whoever the visitor carries, until they stand there again', () =>
   expect(shown(0)).toEqual(['other']);
   f.frame.carried = undefined;
   expect(shown(400).sort()).toEqual(['other', 'poke']);
+  // Nor does anybody speak who has made room for an event.
+  f.frame.conceals = ({ lng }) => lng === 50;
+  expect(shown(800)).toEqual(['poke']);
 });

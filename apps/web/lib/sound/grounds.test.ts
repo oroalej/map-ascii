@@ -95,6 +95,21 @@ it('fills a school’s yard at its breaks and its rooms in between, on school da
   expect(loop('lesson', campus).pan).toBeCloseTo(0.4);
 });
 
+it('has a school’s yard go still while its flag goes up', () => {
+  const yard = (of?: string) => {
+    const festive = (of ? [{ of, lng: 0, lat: 0 }] : []) as unknown as Surroundings['festive'];
+    const campus = scene({ minutes: 7.1 * 60, ...ground({ building_school: 0.2 }), festive });
+    return loopLevels(campus, {
+      schedules: { school: { weekdays: [1], in: '07:30', out: '16:30' } },
+    });
+  };
+  const usual = yard().get('schoolyard')!.gain;
+  for (const of of ['assembly-flag', 'assembly-pledge'])
+    expect(yard(of).get('schoolyard')?.gain ?? 0).toBeLessThan(0.3 * usual);
+  expect(yard('assembly-bell').get('schoolyard')!.gain).toBeCloseTo(usual);
+  expect(yard('assembly-flag').has('paradeFlags')).toBe(true);
+});
+
 it('sings at a listed church, only during a service', () => {
   const local = { churches: [site], schedules: { worship: [{ weekdays: [0], times: ['09:00'] }] } };
   const sunday = scene({ weekday: 0, minutes: 9 * 60 + 1 });
@@ -152,6 +167,19 @@ it('has videoke only in the pack’s hours, song by song', () => {
   };
   expect(loop('videoke', at(18.5), service).level).toBe(0);
   expect(loop('videoke', at(20), service).level).toBeGreaterThan(0.5);
+});
+
+it('hears the song of the nearest bar through its wall, where people sit outside', () => {
+  const bar = { kind: 'karaoke', lng: site.lng, lat: site.lat } as const;
+  const at = (houses: number, places: Surroundings['places'] = [bar]) =>
+    scene({ minutes: 20 * 60, places, ...ground({ building: houses }) });
+  const videoke = { hours: { from: 16, to: 21 } };
+  const near = loop('videoke', at(0));
+  expect(near.level).toBeGreaterThan(0.2);
+  expect(loop('videoke', at(0, [])).level).toBe(0);
+  // Among houses that sing too, only the louder of the two is heard.
+  const both = loop('videoke', at(0.3), { videoke }).level;
+  expect(both).toBeCloseTo(Math.max(near.level, loop('videoke', at(0.3, []), { videoke }).level));
 });
 
 it('has no radio, videoke, mall, pots or chimes in a brownout, while the market goes on', () => {

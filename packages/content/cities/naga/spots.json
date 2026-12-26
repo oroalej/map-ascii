@@ -160,6 +160,15 @@
       }
     },
     {
+      "id": "strips",
+      "shows": "Long, narrow fields side by side, each with a crop of its own, and a grove among them",
+      "camera": {
+        "lat": 13.642,
+        "lng": 123.2965,
+        "zoom": 16.5
+      }
+    },
+    {
       "id": "concrete",
       "shows": "A street of concrete: pale slabs and their joints",
       "camera": {
@@ -185,6 +194,22 @@
       "camera": { "lat": 13.6203, "lng": 123.1896, "zoom": 16.6 }
     },
     {
+      "id": "evening",
+      "shows": "Tables, bulbs and grills along Magsaysay Avenue at night",
+      "camera": { "lat": 13.6306, "lng": 123.1975, "zoom": 19.8 },
+      "timed": ["night"]
+    },
+    {
+      "id": "tree-walls",
+      "shows": "Walls of trees between fields below Isarog",
+      "camera": { "lat": 13.667, "lng": 123.3043, "zoom": 17.3 }
+    },
+    {
+      "id": "mall-field",
+      "shows": "Cattle on the open field behind Vista Mall",
+      "camera": { "lat": 13.6194, "lng": 123.2346, "zoom": 18 }
+    },
+    {
       "id": "landfill",
       "shows": "The landfill at work: heap, face and pit, garbage trucks and bulldozers",
       "camera": { "lat": 13.62, "lng": 123.258, "zoom": 19 }
@@ -195,6 +220,11 @@
       "camera": { "lat": 13.6226, "lng": 123.2556, "zoom": 17.6 }
     },
     {
+      "id": "esplanade",
+      "shows": "Lanterns along the riverside road, their light in the water, stalls and people out for a walk",
+      "camera": { "lat": 13.6133, "lng": 123.1859, "zoom": 18.4 }
+    },
+    {
       "id": "golf",
       "shows": "Fairways, greens, sand and the carts' paths of the golf course in Carolina",
       "camera": { "lat": 13.6474, "lng": 123.2655, "zoom": 18.2 }
@@ -203,6 +233,39 @@
       "id": "ponds",
       "shows": "Ponds between banks of earth by the Bicol River",
       "camera": { "lat": 13.6187, "lng": 123.1728, "zoom": 18 }
+    },
+    {
+      "id": "estate",
+      "shows": "Rows of houses that no map has, seen by a satellite",
+      "camera": {
+        "lat": 13.647,
+        "lng": 123.2205,
+        "zoom": 18
+      }
+    },
+    {
+      "id": "tombs",
+      "shows": "A cemetery's tomb roofs in a bend of the river",
+      "camera": {
+        "lat": 13.6363,
+        "lng": 123.2018,
+        "zoom": 18.5
+      }
+    },
+    {
+      "id": "bypass",
+      "shows": "The unfinished Almeda-Mabolo bypass: its bridge, new concrete, bare earth, barriers and crew",
+      "camera": { "lat": 13.6065, "lng": 123.1866, "zoom": 18 }
+    },
+    {
+      "id": "power-station",
+      "shows": "The Naga Converter Station: steel frames, wires, gravel and the pylons that run out of it",
+      "camera": { "lat": 13.6135, "lng": 123.2382, "zoom": 18 }
+    },
+    {
+      "id": "beyond",
+      "shows": "Past the city line: roads, houses and fields go on into the next town",
+      "camera": { "lat": 13.6605, "lng": 123.186, "zoom": 16.5 }
     }
   ]
 }

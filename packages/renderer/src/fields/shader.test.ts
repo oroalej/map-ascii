@@ -7,9 +7,9 @@ import { isToil, Look, plotLook, shiftOf, WORK, type Farm, type PlotLook } from 
 import { Front, laneAt, lanesOf } from './fronts';
 import { inFarm, LAND, type Ground, type Spot } from './land';
 import { OPEN, type FieldLay } from './lay';
-import { packBlock, PATCH, placeOf, sheetOf } from './plots';
+import { packBlock, PATCH, placeOf, sheetOf, STRIP_BITS } from './plots';
 import { DIKES, paddyFragment } from './shader';
-import { bent, farmsOn, farmWith, ground } from './testing';
+import { AREA, bent, CROPS, farmsOn, farmWith, ground, striped, STRIPS } from './testing';
 
 const main = paddyFragment.slice(paddyFragment.indexOf('void main()'));
 
@@ -59,10 +59,14 @@ function lookUp(sheet: Sheet, [x, y]: Spot) {
   const border = cut[2] * 0.5;
   const row = p[1] < border ? 0 : 1;
   if (row === 1) cut = sheet.at(px + 3 * PATCH.plot, py + half * 2 + 1);
-  const cuts = [cut[0] * 0.5, cut[1] * 0.5] as const;
+  const scale = cut[3] === STRIP_BITS.two || cut[3] === STRIP_BITS.one ? 1 : 0.5;
+  const cuts = [cut[0] * scale, cut[1] * scale] as const;
   const col = p[0] < cuts[0] ? 0 : p[0] < cuts[1] ? 1 : 2;
   const from = [col === 0 ? 0 : cuts[col - 1]!, row === 0 ? 0 : border] as const;
-  const to = [col === 2 ? LAND.block : cuts[col], row === 0 ? border : LAND.deep] as const;
+  const to = [
+    col === 2 ? lay.longOf(block[0]) : cuts[col],
+    row === 0 ? border : LAND.deep,
+  ] as const;
   const [work, own] = [0, 1].map((i) => sheet.at(px + col * PATCH.plot + i, py + half * 2 + row));
   return { turned, half, row, col, p, from, to, work: work!, own: own! };
 }
@@ -82,7 +86,9 @@ describe('which plot a character is on', () => {
       'float border = float(cut.b) * 0.5;',
       'int row = p.y < border ? 0 : 1;',
       `if (row == 1) cut = bytes(patch_ + ivec2(${3 * PATCH.plot}, half_ * 2 + 1));`,
-      'vec2 cuts = vec2(cut.rg) * 0.5;',
+      `bool strips = cut.a == ${STRIP_BITS.two} || cut.a == ${STRIP_BITS.one}, joined = cut.a == ${STRIP_BITS.one};`,
+      'vec2 cuts = vec2(cut.rg) * (strips ? 1.0 : 0.5);',
+      `vec2 to = vec2(col == 0 ? cuts.x : col == 1 ? cuts.y : lies.long_, row == 0 ? border : ${LAND.deep});`,
       'int col = p.x < cuts.x ? 0 : p.x < cuts.y ? 1 : 2;',
       `ivec2 texel = patch_ + ivec2(col * ${PATCH.plot}, half_ * 2 + row);`,
       'ivec4 work = bytes(texel), own = bytes(texel + ivec2(1, 0));',
@@ -96,20 +102,21 @@ describe('which plot a character is on', () => {
   it.each([
     ['straight', ground],
     ['bent', bent],
+    ['striped', striped],
   ] as const)('is the plot that whoever works there is on, on %s land', (_, land: Ground) => {
     const { lay } = land;
-    const farms = farmsOn(150, undefined, lay);
+    const farms = farmsOn(150, undefined, lay, { ...CROPS, strips: STRIPS });
     const sheet = new Sheet(lay);
     const sides = new Set<string>();
     const wrong: string[] = [];
     let checked = 0;
     const blocks = lay.blocks(
-      land === bent ? [9000, 9000, 11_500, 11_000] : [-2000, -2000, 2000, 2000],
+      land === ground ? [-2000, -2000, 2000, 2000] : [9000, 9000, 11_500, 11_000],
     );
     for (let i = 0; i < 4000; i++) {
       const block = blocks[Math.floor(sample(1, i, 1) * blocks.length)]!;
       const farm = farms.at(block, i & 1 ? 1 : 0);
-      const inside: Spot = [sample(1, i, 3) * LAND.block, sample(1, i, 4) * LAND.deep];
+      const inside: Spot = [sample(1, i, 3) * farm.long, sample(1, i, 4) * LAND.deep];
       const plot = farm.plots.find(({ at, size }) =>
         inside.every((v, axis) => v >= at[axis]! && v < at[axis]! + size[axis]!),
       )!;
@@ -142,7 +149,9 @@ describe('which plot a character is on', () => {
     }
     expect(wrong).toEqual([]);
     expect(checked).toBeGreaterThan(2000);
-    expect(sides.size).toBeGreaterThanOrEqual(land === bent ? 8 : 4);
+    expect(sides.size).toBeGreaterThanOrEqual(land === ground ? 4 : 8);
+    if (land === striped)
+      expect([...sides].some((side) => side === `false 1 ${AREA & 1}`)).toBe(true);
   });
 
   it('has the ground change right where they work, on farms that run either way', () => {
@@ -202,7 +211,7 @@ describe('the seams', () => {
   it('has a dike of one character at least between any two plots, from either side', () => {
     // From the edge of a farm half of it lies on either side, whichever way that one runs.
     expect(DIKES.farm).toBeGreaterThan(DIKES.plot);
-    expect(main).toContain(`float ends = min(p.x, ${LAND.block} - p.x), sides = min(p.y, ${LAND.deep} - p.y);`); // prettier-ignore
+    expect(main).toContain(`float ends = min(p.x, lies.long_ - p.x), sides = min(p.y, ${LAND.deep} - p.y);`); // prettier-ignore
     expect(main).toContain('vec2 reach_ = 0.5 * wide;');
     // At a slant a line takes as much ground across itself as makes it one character to every row, or
     // to every column if it lies rather flat.

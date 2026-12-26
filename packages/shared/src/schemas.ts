@@ -19,6 +19,7 @@ import {
   WIND_STRENGTHS,
   CROP_STAGES,
   FIELD_PLANTS,
+  STRIP_PLANTS,
   FIELD_STAGES,
   UPLAND_PLANTS,
   cropDate,
@@ -27,6 +28,7 @@ import {
   type GardenConfig,
   type PastureConfig,
   type HedgeConfig,
+  type StripsConfig,
   type CropCalendar,
   type ClimateConfig,
   MAX_LOWLANDS,
@@ -63,6 +65,7 @@ import {
   composeSeasonInstallations,
   type FireworksConfig,
   type MonthDay,
+  type NthWeekday,
   type SeasonChristmas,
   type SeasonConfig,
   type SeasonGrounds,
@@ -90,13 +93,16 @@ export {
 } from './seasonal-schema';
 import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-sites';
 import type { MountainConfig } from './mountain';
+import { ringsOverlap } from './flat-geometry';
 import { isHills, type Hills } from './hills';
 import { isRelief, type Relief } from './relief';
+import type { OverlayCover } from './overlay-cover';
 import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
 import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, TILLED, type Grounds } from './grounds';
+import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
   ART_CHARACTERS,
@@ -520,6 +526,50 @@ export const TilledGround = z.strictObject({
   bearing_deg: z.number().min(0).lt(180),
   worked: z.literal(true).optional(),
   lies: z.enum(TILLED),
+});
+/** One of the ends of a line of places. */
+const LineEnd = z.enum(['start', 'end']);
+/** A road that isn't open yet, in the pieces that satellites saw one after the other (grounds.ts). */
+export const ClosedRoadGround = z.strictObject({
+  name: z.string().min(1).optional(),
+  osm_ids: z.array(OsmWayId).min(1).optional(),
+  width_m: z.number().min(2).max(40),
+  pieces: z
+    .array(
+      z.strictObject({
+        line: z.array(LngLat).min(2),
+        made: z.enum(['concrete', 'earth']),
+        from: Year.optional(),
+        /** Where a barrier stands across it. */
+        shut: z.array(LineEnd).min(1).optional(),
+      }),
+    )
+    .min(1),
+});
+/** A yard of the power grid, as OpenStreetMap has its frames and wires (grounds.ts). */
+export const PowerStationGround = z.strictObject({
+  name: z.string().min(1),
+  osm_id: OsmAreaId.optional(),
+  yard: SimpleRing,
+  gravel: z.array(SimpleRing).min(1),
+  gates: z.array(LngLat).default([]),
+  frames: z.array(z.array(LngLat).min(2)).min(1),
+  buses: z.array(z.array(LngLat).min(2)).default([]),
+  banks: z.array(SimpleRing).default([]),
+  transformers: z
+    .array(z.strictObject({ at: LngLat, bearing_deg: z.number().min(0).lt(180) }))
+    .default([]),
+  height_m: z.number().min(4).max(60),
+});
+/** A line of pylons (grounds.ts), as far as the map reaches. */
+export const PowerLineGround = z.strictObject({
+  name: z.string().min(1),
+  osm_id: OsmWayId.optional(),
+  kv: z.number().min(0).max(1200),
+  towers: z.array(LngLat).min(2),
+  height_m: z.number().min(6).max(120),
+  wires: z.int().min(1).max(12),
+  tied: z.array(LineEnd).min(1).optional(),
 });
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */
@@ -1202,14 +1252,24 @@ export function contentSchemas(languages?: readonly string[]) {
       landfill: LandfillGround.optional(),
       depot: DepotGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
+      roads: z.array(ClosedRoadGround).min(1).optional(),
+      station: PowerStationGround.optional(),
+      power_lines: z.array(PowerLineGround).min(1).optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
     })
-    .refine((v) => v.golf || v.ponds || v.landfill || v.depot || v.tilled, {
-      message: 'needs a golf course, ponds, a landfill, a yard of road machines or tilled fields',
-      path: ['golf'],
-    });
+    .refine(
+      (v) =>
+        [v.golf, v.ponds, v.landfill, v.depot, v.tilled, v.roads, v.station, v.power_lines].some(
+          Boolean,
+        ),
+      {
+        message:
+          'needs a golf course, ponds, a landfill, a yard of road machines, tilled fields, a closed road, a power station or a power line',
+        path: ['golf'],
+      },
+    );
 
   /**
    * Authored fluvial processions, street processions, parades and outdoor Masses (SPEC.md §4).
@@ -1628,6 +1688,20 @@ export const CityHills = z.custom<Hills>(isHills, 'invalid hills');
 /** `<city>.quarters.json`: what kind of place each part of the city is (quarters.ts). */
 export const CityQuarters = z.custom<Quarters>(isQuarters, 'invalid quarters');
 
+/** `<city>.houses.json`, `<city>.beyond.json`: the map tiles that the archive beside it has something in (overlay-cover.ts). */
+export const CityOverlayCover: z.ZodType<OverlayCover> = z
+  .strictObject({
+    z: z.int().nonnegative(),
+    x: z.int().nonnegative(),
+    y: z.int().nonnegative(),
+    rows: z.array(z.string().regex(/^[.#]+$/)).min(1),
+    from: z.int().nonnegative(),
+  })
+  .refine(
+    ({ rows }) => rows.every((row) => row.length === rows[0]!.length),
+    'rows differ in length',
+  );
+
 /** `<city>.roofs.json`: what color its roofs are (roof-colors.ts). */
 export const CityRoofs = z.custom<RoofColorsFile>((value) => !!readRoofColors(value), 'invalid roof colors'); // prettier-ignore
 
@@ -1641,6 +1715,8 @@ export const CityLay = z.custom<LayFile>((value) => {
 }, 'invalid lay');
 /** `<city>.grounds.json`: a golf course, ponds, a landfill and large fields that no map has (grounds.ts). */
 export const CityGrounds = z.custom<Grounds>(isGrounds, 'invalid grounds');
+/** `<city>.gatherings.json`: where its schools gather, and when (gatherings.ts). */
+export const CityGatheringsFile = z.custom<CityGatherings>(isGatheringsShape, 'invalid gatherings');
 /** `<city>.silt.json`: the rivers that carry the mountain's mud (silt.ts). */
 export const CitySilt = z.custom<Silt>(isSilt, 'invalid silt');
 
@@ -1905,6 +1981,26 @@ const fieldShare = z.number().min(0).max(1);
 export const GardenSchema = z.strictObject({ share: fieldShare, ...sourced }) satisfies z.ZodType<GardenConfig>; // prettier-ignore
 export const PastureSchema = z.strictObject({ areas: CropAreas, ...sourced }) satisfies z.ZodType<PastureConfig>; // prettier-ignore
 export const HedgeSchema = z.strictObject({ share: fieldShare, tree: z.string().min(1), ...sourced }) satisfies z.ZodType<HedgeConfig>; // prettier-ignore
+export const StripsSchema = z.strictObject({
+  areas: z
+    .array(
+      z.strictObject({
+        middle: LngLat,
+        bearing: z.number().min(0).lt(180),
+        // Some farms long and wide at the least; the plots' texture has room for so many (renderer fields/lay.ts).
+        size: z.tuple([z.number().min(200).max(4000), z.number().min(200).max(4000)]),
+      }),
+    )
+    .min(1)
+    .max(4),
+  plants: z
+    .partialRecord(z.enum(STRIP_PLANTS), z.number().min(0))
+    .refine((plants) => Object.values(plants).some((weight) => weight > 0), {
+      message: 'needs a plant with a weight above 0',
+    }),
+  stagger: StaggerSchema.optional(),
+  ...sourced,
+}) satisfies z.ZodType<StripsConfig>;
 export const FieldCropSchema = z
   .strictObject({
     plant: z.enum(FIELD_PLANTS),
@@ -1945,6 +2041,7 @@ export const Climate = z
         gardens: GardenSchema.optional(),
         pastures: PastureSchema.optional(),
         hedges: HedgeSchema.optional(),
+        strips: StripsSchema.optional(),
         whirls: z.strictObject(sourced).optional(),
         lay: z.literal(true).optional(),
       })
@@ -1955,6 +2052,19 @@ export const Climate = z
       .refine(({ gardens, lay }) => !gardens || !!lay, {
         path: ['gardens'],
         message: 'needs lay, which says what lies beside water',
+      })
+      .refine(({ strips, lay }) => !strips || !!lay, {
+        path: ['strips'],
+        message: 'needs lay, among whose lines they lie',
+      })
+      .superRefine(({ strips, others }, ctx) => {
+        for (const plant of FIELD_PLANTS)
+          if (strips?.plants[plant] && !others?.some((crop) => crop.plant === plant))
+            ctx.addIssue({
+              code: 'custom',
+              path: ['strips', 'plants', plant],
+              message: 'has no calendar in others',
+            });
       })
       .optional(),
     mist: MistSchema.optional(),
@@ -2198,6 +2308,98 @@ export const SeasonWindowSchema = z.union([
     days_after: z.int().min(0).max(60),
   }),
 ]) satisfies z.ZodType<SeasonWindow>;
+const NthWeekdaySchema = z.strictObject({
+  month: z.int().min(1).max(12),
+  weekday: z.int().min(0).max(6),
+  nth: z.int().min(1).max(5),
+  offset_days: z.int().min(-31).max(31),
+}) satisfies z.ZodType<NthWeekday>;
+const HoursOfDay = z
+  .tuple([z.int().min(0).max(1440), z.int().min(0).max(1440)])
+  .refine(([from, to]) => from < to, 'it ends after it begins, on the same day');
+/** What the city's schools gather for, and when (gatherings.ts). */
+export const GatheringsSchema = z.strictObject({
+  calendar: z.strictObject({
+    terms: z
+      .array(z.strictObject({ from: MonthDaySchema, to: MonthDaySchema }))
+      .min(1)
+      .max(8),
+    holidays: z.array(z.union([MonthDaySchema, NthWeekdaySchema])).max(40),
+    sources: Sources,
+  }),
+  ceremony: z
+    .strictObject({
+      weekday: z.int().min(1).max(5),
+      at: z.int().min(300).max(1080),
+      flag: z.literal('PH'),
+      also: z
+        .array(z.strictObject({ school: OsmAreaId, near: LngLat }))
+        .min(1)
+        .optional(),
+      uniforms: z
+        .array(z.strictObject({ school: OsmAreaId, shirt: dye, legs: dye }))
+        .min(1)
+        .optional(),
+      sources: Sources,
+    })
+    .optional(),
+  venues: z
+    .array(
+      z
+        .strictObject({
+          id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+          title: LocalizedText,
+          stand: z
+            .strictObject({
+              center: LngLat,
+              length_m: z.number().min(10).max(250),
+              depth_m: z.number().min(4).max(60),
+              height_m: z.number().min(1).max(40),
+            })
+            .optional(),
+          track: z.strictObject({
+            center: LngLat,
+            bearing: z.number().min(0).lt(180),
+            length_m: z.number().min(60).max(220),
+            width_m: z.number().min(30).max(120),
+            lanes: z.int().min(4).max(10),
+            lane_m: z.number().min(0.9).max(1.5),
+            surface: z.enum(TRACK_SURFACES).optional(),
+          }),
+          field: z.strictObject({
+            center: LngLat,
+            length_m: z.number().min(20).max(120),
+            width_m: z.number().min(10).max(90),
+          }),
+          meets: z
+            .strictObject({
+              starts: z.array(NthWeekdaySchema).min(1).max(12),
+              days: z.int().min(1).max(7),
+              hours: HoursOfDay,
+            })
+            .optional(),
+          practice: z
+            .strictObject({
+              joggers: HoursOfDay.optional(),
+              classes: HoursOfDay.optional(),
+              games: HoursOfDay.optional(),
+            })
+            .refine((on) => Object.values(on).some(Boolean), 'something goes on')
+            .optional(),
+          since: z.int().optional(),
+          sources: Sources,
+        })
+        .refine(
+          ({ track: { length_m, width_m, lanes, lane_m } }) =>
+            length_m > width_m && width_m > 2.5 * lanes * lane_m,
+          'an oval is longer than it is wide, and has ground within its lanes',
+        )
+        .refine(({ meets, stand }) => !meets || stand, 'a meet is watched from a stand'),
+    )
+    .min(1)
+    .max(8)
+    .optional(),
+}) satisfies z.ZodType<GatheringsConfig>;
 const SeasonPlaces = z
   .array(z.enum(SEASON_ANCHOR_KINDS))
   .min(1)
@@ -2453,6 +2655,7 @@ export const Season = z
       .refine((v) => new Set(v.map((show) => show.id)).size === v.length, 'duplicate shows')
       .optional(),
     christmas: ChristmasSchema.optional(),
+    gathering: z.enum(GATHERINGS).optional(),
     sources: Sources,
   })
   .superRefine((season, ctx) => {
@@ -2549,7 +2752,8 @@ export const Season = z
       !season.congregations &&
       !season.revels &&
       !season.shows &&
-      !season.christmas
+      !season.christmas &&
+      !season.gathering
     )
       ctx.addIssue({ code: 'custom', message: 'a season needs at least one decoration' });
   }) satisfies z.ZodType<SeasonConfig>;
@@ -2853,6 +3057,7 @@ const Accidents = z.strictObject({
   source: Sources,
 });
 
+const WorldSide = z.enum(['north', 'east', 'south', 'west']);
 const StallRows = z
   .array(
     z
@@ -2864,24 +3069,65 @@ const StallRows = z
           .refine((ids) => new Set(ids).size === ids.length, 'duplicate road'),
         hours: LocalHours,
         spacing_m: z.number().min(3).max(60).optional(),
+        side: WorldSide.optional(),
         shoppers: z
-          .strictObject({ per_100m: z.number().min(1).max(150), hours: RhythmCurve })
+          .strictObject({
+            per_100m: z.number().min(1).max(150),
+            hours: RhythmCurve,
+            stroll: z.strictObject({ pace_mps: z.number().min(1.5).max(6), view: WorldSide.optional() }).optional(), // prettier-ignore
+          })
           .optional(),
         source: z.union([Source, z.array(Source).min(1)]),
       })
       .refine(
         (row) => row.spacing_m ?? row.shoppers,
         'a row needs stalls (spacing_m), shoppers or both',
-      ),
+      )
+      .refine((row) => !row.side || row.spacing_m, 'a side is for stalls, which need spacing_m'),
   )
   .min(1)
   .max(12)
   .refine((rows) => new Set(rows.map(({ id }) => id)).size === rows.length, 'duplicate stall row');
 
+/** The share of the tables that are taken through an evening (nightlife.ts): nobody is there at either end. */
+const NightCurve = EveningCurve.refine((points) => points[0]![1] === 0 && points.at(-1)![1] === 0, {
+  message: 'an evening begins and ends with nobody',
+});
+const NightStreets = z
+  .array(
+    z.strictObject({
+      id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'expected a kebab-case id'),
+      roads: z
+        .array(OsmWayId)
+        .min(1)
+        .refine((ids) => new Set(ids).size === ids.length, 'duplicate road'),
+      tables: NightCurve,
+      busy: z.strictObject({ weekdays: Weekdays, tables: NightCurve }).optional(),
+      heart: z
+        .strictObject({
+          at: LngLat,
+          radius_m: z.number().min(20).max(2000),
+          elsewhere: z.number().min(0).max(1),
+        })
+        .optional(),
+      strollers: z
+        .strictObject({
+          per_100m: z.number().min(1).max(150),
+          pace_mps: z.number().min(1.5).max(6),
+        })
+        .optional(),
+      source: z.union([Source, z.array(Source).min(1)]),
+    }),
+  )
+  .min(1)
+  .max(12)
+  .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, 'duplicate night street');
+
 export const CityLife = z
   .strictObject({
     routes: TransitRoutes.optional(),
     stalls: StallRows.optional(),
+    nightlife: NightStreets.optional(),
     peddlers: z
       .array(Peddler)
       .max(8)
@@ -3186,6 +3432,23 @@ export const CityStreets = z
     unpaved: SurfaceWays.optional(),
     /** Streets of concrete slabs; any other that is paved is drawn as asphalt. */
     concrete: SurfaceWays.optional(),
+    /** Streets by the water with a row of lanterns along both curbs (surfaces.ts `PromenadeConfig`). */
+    promenades: z
+      .array(
+        z.strictObject({
+          id: PackId,
+          roads: z.array(OsmWayId).min(1),
+          lanterns_m: z.number().min(8).max(60),
+          source: z.union([Source, z.array(Source).min(1)]),
+        }),
+      )
+      .min(1)
+      .refine((all) => {
+        const roads = all.flatMap(({ roads }) => roads);
+        return new Set(roads).size === roads.length;
+      }, 'a road twice among the promenades')
+      .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, 'duplicate promenade')
+      .optional(),
   })
   .refine(
     ({ unpaved, concrete }) => !concrete?.ways.some((way) => unpaved?.ways.includes(way)),
@@ -3255,6 +3518,11 @@ export const City = z
       })
       .optional(),
     /**
+     * What its schools gather for: the flag ceremony in every school's yard, which the pipeline finds,
+     * and meets at a sports complex, by the school calendar (gatherings.ts). Without it there are none.
+     */
+    gatherings: GatheringsSchema.optional(),
+    /**
      * Give its roofs the colors that they have in Sentinel-2's satellite pictures: large ones their
      * own, and small ones the mix of their block (roof-colors.ts). Without it they are made up.
      */
@@ -3295,8 +3563,25 @@ export const City = z
          * usual height of others like them.
          */
         misread: z
-          .array(z.union([OsmId, z.string().regex(/^open:[0-9a-f]{12}$/, 'expected open:<id>')]))
+          .array(
+            z.union([
+              OsmId,
+              z.string().regex(/^(open|seen):[0-9a-f]{12}$/, 'expected open:<id> or seen:<id>'),
+            ]),
+          )
           .default([]),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
+    /**
+     * Add the houses that neither OSM nor `open_buildings` has a footprint of, where the picture that
+     * `building_heights` reads shows a roof (seen-houses.ts), and the tombs of mapped cemeteries.
+     * They ship in a file of their own, `<city>.houses.pmtiles`.
+     */
+    seen_houses: z
+      .strictObject({
         /** Shown with the map attribution. */
         credit: z.string().trim().min(1),
         source: z.string().trim().min(1),
@@ -3334,6 +3619,39 @@ export const City = z
           .min(6)
           .max(24)
           .refine((scenes) => new Set(scenes).size === scenes.length, 'a picture is named twice'),
+        /**
+         * What somebody has traced by eye, where the pictures alone mislead: areas beside each other,
+         * and walls of trees between fields, by the line they stand on.
+         */
+        traced: z
+          .strictObject({
+            // The map draws no area over another, whatever their order.
+            areas: z
+              .array(
+                z.strictObject({
+                  is: z.enum(['trees', 'grass', 'farmland']),
+                  ring: z.array(LngLat).min(3),
+                }),
+              )
+              .refine(
+                (areas) => !areas.some((a, i) => areas.slice(0, i).some((b) => ringsOverlap(a.ring, b.ring))),
+                'two traced areas overlap',
+              ), // prettier-ignore
+            walls: z.array(
+              z.strictObject({
+                line: z
+                  .array(LngLat)
+                  .min(2)
+                  .refine(
+                    (line) => !line.some(([x, y], i) => i && line[i - 1]![0] === x && line[i - 1]![1] === y),
+                    'a point is named twice in a row',
+                  ), // prettier-ignore
+                wide_m: z.number().min(4).max(40),
+              }),
+            ),
+            source: z.string().trim().min(1),
+          })
+          .optional(),
         /** Shown with the map attribution. */
         credit: z.string().trim().min(1),
         source: z.string().trim().min(1),
@@ -3428,6 +3746,12 @@ export const City = z
     streets: CityStreets.optional(),
   })
   .superRefine((city, ctx) => {
+    if (city.seen_houses && !city.building_heights)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['seen_houses'],
+        message: 'needs building_heights: the houses are read from its picture',
+      });
     // The city's own localized fields follow the same language rule as its content.
     const text = localizedText(city.languages);
     const fields = [

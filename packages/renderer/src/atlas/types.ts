@@ -1,6 +1,9 @@
 import type {
   BBox,
+  OverlayCover,
+  CityGatherings,
   LayFile,
+  Promenades,
   CameraState,
   CityHistory,
   CityNames,
@@ -129,6 +132,8 @@ export type AtlasOptions = {
   quartersUrl?: string | undefined;
   /** Where `<city>.greens.pmtiles` is, in a city that has what grows where no map says (raster/greens.ts). */
   greensUrl?: string | undefined;
+  /** Archives that add to the city's own, such as `<city>.beyond.pmtiles`, and where each has anything (raster/overlay.ts). */
+  overlays?: readonly { url: string; cover: OverlayCover }[] | undefined;
   /** Where `<city>.roofs.json` is, in a city whose roofs' colors have been measured (raster/roof-paints.ts). */
   roofsUrl?: string | undefined;
   /**
@@ -140,6 +145,8 @@ export type AtlasOptions = {
   unpaved?: string | undefined;
   /** Which streets are concrete (`streets.concrete`), written the same way. */
   concrete?: string | undefined;
+  /** Its promenades (`streets.promenades`, as `runtimePromenades` writes them). */
+  promenades?: Promenades | undefined;
   /**
    * Space simulation steps out by zoom and rest the worker after each (pacing.ts `STEP_PACE`).
    * False asks for a step on every drawn frame. Default: true.
@@ -233,6 +240,11 @@ export type AtlasOptions = {
   runoff?: () => Promise<RunoffData>;
   /** Fetches how its fields lie (`<slug>.lay.json`); without it, their plots lie along the map. */
   lay?: () => Promise<LayFile>;
+  /**
+   * Fetches its sports complexes and where and when its schools gather (`<slug>.gatherings.json`),
+   * asked for close up; without it, nobody lines up and the complexes are bare ground.
+   */
+  gatherings?: () => Promise<CityGatherings>;
   /**
    * Fetches the ridges and ravines of its mountain (`<slug>.hills.json`), asked for once those are in
    * view; without it, no light or shade falls on its slopes.

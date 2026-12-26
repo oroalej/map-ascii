@@ -5,13 +5,14 @@
  * canopy height map says where trees are tall. Next to houses it says nothing: 10 m is too coarse
  * for yards.
  */
-import type { LngLat } from '@atlas/shared';
+import { inStrips, stripsArea, type LngLat, type StripsConfig } from '@atlas/shared';
+import type { City } from '@atlas/shared/schemas';
 import simplify from '@turf/simplify';
 import { contours } from 'd3-contour';
 import type { Feature, Polygon, Position } from 'geojson';
 import { toCells, type CanopyGrid } from './canopy-fetch';
 import { cellAt, Covered, GREENEST, GREENS_CELL, type GreensExtent, type GreensGrid } from './greens-fetch'; // prettier-ignore
-import { toUtm } from './utm';
+import { fromUtm, toUtm } from './utm';
 
 /** In the order of their numbers in a grid. */
 const KINDS = ['none', 'trees', 'grass', 'farmland'] as const;
@@ -47,17 +48,109 @@ const COARSE = 2.3e-5;
 /** What is known of the ground in a cell from the map: nothing may be drawn there, or no field. */
 export const Taken = { none: 0, fields: 1, all: 2 } as const;
 
+/**
+ * Marks the areas of long strips (`climate.crops.strips`), which are all fields: there the strip that
+ * rested on the clear days looks like grass, and would leave a hole among the others.
+ */
+export function strippedBy(extent: GreensExtent, areas: StripsConfig['areas'] = []): Uint8Array {
+  const { width, height, zone, left, top } = extent;
+  const stripped = new Uint8Array(width * height);
+  for (const area of areas) {
+    const [east, north] = toUtm(area.middle, { zone, south: false });
+    // Meters east and south, as the map lays them out.
+    const lies = stripsArea(area, [east, -north]);
+    const reach = Math.hypot(lies.long, lies.wide) / 2 / GREENS_CELL;
+    const [x, y] = [east / GREENS_CELL - left, top - north / GREENS_CELL];
+    for (let row = Math.max(0, Math.floor(y - reach)); row < Math.min(height, y + reach); row++)
+      for (let col = Math.max(0, Math.floor(x - reach)); col < Math.min(width, x + reach); col++)
+        if (inStrips(lies, (left + col + 0.5) * GREENS_CELL, (row + 0.5 - top) * GREENS_CELL))
+          stripped[row * width + col] = 1;
+  }
+  return stripped;
+}
+
+/** Where a place is among the cells, columns and rows from the grid's corner. */
+function cellOf({ zone, left, top }: GreensExtent, place: Position): readonly [number, number] {
+  const [x, y] = toUtm(place, { zone, south: false });
+  return [x / GREENS_CELL - left, top - y / GREENS_CELL];
+}
+
+/** Every cell whose middle is in the rings, which are in cells: along each row, between the edges that it crosses. */
+function fill(
+  { width, height }: GreensExtent,
+  rings: readonly (readonly (readonly [number, number])[])[],
+  put: (cell: number) => void,
+) {
+  const rows = (rings[0] ?? []).map(([, y]) => y);
+  const from = Math.max(0, Math.floor(Math.min(...rows)));
+  const to = Math.min(height - 1, Math.floor(Math.max(...rows)));
+  for (let row = from; row <= to; row++) {
+    const y = row + 0.5;
+    const crossings = rings
+      .flatMap((ring) =>
+        ring.flatMap((b, i) => {
+          const a = ring[(i || ring.length) - 1]!;
+          return a[1] > y === b[1] > y ? [] : [a[0] + ((y - a[1]) / (b[1] - a[1])) * (b[0] - a[0])]; // prettier-ignore
+        }),
+      )
+      .sort((a, b) => a - b);
+    for (let i = 0; i + 1 < crossings.length; i += 2) {
+      const last = Math.min(width - 1, crossings[i + 1]! - 0.5);
+      for (let col = Math.max(0, Math.ceil(crossings[i]! - 0.5)); col <= last; col++)
+        put(row * width + col);
+    }
+  }
+}
+
+type Traced = NonNullable<NonNullable<City['greens']>['traced']>;
+
+/** Marks what somebody has traced by eye in the pictures, where the grid says nothing. */
+export function tracedIn(extent: GreensExtent, areas: Traced['areas'] = []): Uint8Array {
+  const traced = new Uint8Array(extent.width * extent.height);
+  for (const { ring } of areas)
+    fill(extent, [ring.map((place) => cellOf(extent, place))], (i) => (traced[i] = 1));
+  return traced;
+}
+
+type TracedFeature = Feature<
+  Polygon,
+  { id: string; class: GreenKind; traced: true; variant?: 'wall' }
+>;
+
+/** What somebody has traced, as features: areas, and walls of trees as wide as they are. */
+export function tracedFeatures({ areas, walls }: Traced): TracedFeature[] {
+  const area = (id: string, is: GreenKind, ring: Position[], variant?: 'wall'): TracedFeature => ({
+    type: 'Feature',
+    properties: { id: `traced:${id}`, class: is, traced: true, ...(variant && { variant }) },
+    geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]!]] },
+  });
+  const rows = walls.map(({ line, wide_m }, i) => {
+    const zone = { zone: Math.floor((line[0]![0] + 180) / 6) + 1, south: line[0]![1] < 0 };
+    const at = line.map((place) => toUtm(place, zone));
+    const ways = at.slice(1).map(([x, y], k) => {
+      const [dx, dy] = [x - at[k]![0], y - at[k]![1]];
+      const long = Math.hypot(dx, dy);
+      return [dx / long, dy / long] as const;
+    });
+    const beside = (side: 1 | -1) =>
+      at.map(([x, y], k) => {
+        // Across the ways that it comes and goes, and farther out at a bend, up to twice as far.
+        const [come, go] = [ways[Math.max(0, k - 1)]!, ways[Math.min(ways.length - 1, k)]!];
+        const across = [come[1] + go[1], -come[0] - go[0]] as const;
+        const by = (side * wide_m) / Math.max(1, across[0] ** 2 + across[1] ** 2);
+        return fromUtm([x + across[0] * by, y + across[1] * by], zone).map((v) => Math.round(v * 1e6) / 1e6); // prettier-ignore
+      });
+    return area(`wall/${i + 1}`, 'trees', [...beside(1), ...beside(-1).reverse()], 'wall');
+  });
+  return [...areas.map(({ is, ring }, i) => area(`area/${i + 1}`, is, ring)), ...rows];
+}
+
 /** Marks what the map's own features take. */
 export function takenBy(extent: GreensExtent, features: Iterable<Feature>): Uint8Array {
-  const { width, height, zone, left, top } = extent;
+  const { width, height } = extent;
   const taken = new Uint8Array(width * height);
   const mark = (rings: readonly Position[][], how: number, round: number) => {
-    const at = rings.map((ring) =>
-      ring.map((place) => {
-        const [x, y] = toUtm(place, { zone, south: false });
-        return [x / GREENS_CELL - left, top - y / GREENS_CELL] as const;
-      }),
-    );
+    const at = rings.map((ring) => ring.map((place) => cellOf(extent, place)));
     const outer = at[0];
     if (!outer?.length) return;
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -74,30 +167,7 @@ export function takenBy(extent: GreensExtent, features: Iterable<Feature>): Uint
           taken[row * width + col] = Math.max(how, taken[row * width + col]!);
       return;
     }
-    // Along the middle of each row of cells, between the edges that it crosses.
-    for (
-      let row = Math.max(0, Math.floor(y0));
-      row <= Math.min(height - 1, Math.floor(y1));
-      row++
-    ) {
-      const y = row + 0.5;
-      const crossings = at
-        .flatMap((ring) =>
-          ring.flatMap((b, i) => {
-            const a = ring[(i || ring.length) - 1]!;
-            return a[1] > y === b[1] > y ? [] : [a[0] + ((y - a[1]) / (b[1] - a[1])) * (b[0] - a[0])]; // prettier-ignore
-          }),
-        )
-        .sort((a, b) => a - b);
-      for (let i = 0; i + 1 < crossings.length; i += 2)
-        for (
-          let col = Math.max(0, Math.ceil(crossings[i]! - 0.5));
-          col <= Math.min(width - 1, crossings[i + 1]! - 0.5);
-          col++
-        )
-          // prettier-ignore
-          taken[row * width + col] = Math.max(how, taken[row * width + col]!);
-    }
+    fill(extent, at, (i) => (taken[i] = Math.max(how, taken[i]!)));
   };
   for (const { geometry, properties } of features) {
     const { class: name = '', height: high = 0 } = (properties ?? {}) as { class?: string; height?: number }; // prettier-ignore
@@ -232,6 +302,8 @@ export function greensOf(
   grid: GreensGrid,
   canopy: Float32Array,
   taken: Uint8Array,
+  stripped?: Uint8Array,
+  traced?: Uint8Array,
 ): Feature<Polygon, { id: string; class: GreenKind }>[] {
   const { width, height } = grid;
   const cells = width * height;
@@ -244,7 +316,9 @@ export function greensOf(
             { least: grid.least[i]!, usual: grid.usual[i]!, most: grid.most[i]!, cover: grid.cover[i]! }, // prettier-ignore
             canopy[i]!,
           );
+    if (kind === 'grass' && stripped?.[i]) kind = 'farmland';
     if (kind === 'farmland' && taken[i] === Taken.fields) kind = 'none';
+    if (traced?.[i]) kind = 'none';
     votes[numberOf(kind)]![i] = 1;
   }
   const even = votes.map((vote) => evened(vote, width));

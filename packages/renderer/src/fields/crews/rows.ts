@@ -16,7 +16,7 @@ import type { LngLat, WildCue } from '../../wildlife/scene';
 import { onTrip } from '../commute';
 import { Look, toneOf, type Farm } from '../farms';
 import { PLANTER } from '../figures/planters';
-import { along, inFarm, lengthOf, wayRound, type Spot } from '../land';
+import { along, inFarm, LAND, lengthOf, wayRound, type Spot } from '../land';
 import { hailReach, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 import { tallOf } from '../stand/heights';
 import { lagOf, waves, type Wave } from './reapers';
@@ -59,21 +59,24 @@ function rowOf(farm: Farm, round: number): [Spot, Spot] {
   const ends = [at[0] + ROUND.ends, at[0] + size[0] - ROUND.ends] as const;
   return round & 1 ? [[ends[1], y], [ends[0], y]] : [[ends[0], y], [ends[1], y]]; // prettier-ignore
 }
+/** A row that is twice as long takes twice as long. */
+const secondsOf = ({ long }: Farm) => (ROUND.seconds * long) / LAND.block;
 /** Where both are `time` s into the farm's work, which way they go, how far they have walked, m, and what for. */
 export function pairAt(farm: Farm, time: number) {
-  const round = Math.floor(time / ROUND.seconds),
-    into = time - round * ROUND.seconds;
+  const seconds = secondsOf(farm);
+  const round = Math.floor(time / seconds),
+    into = time - round * seconds;
   const last = rowOf(farm, round - 1),
     row = rowOf(farm, round);
   // Along the end of the rows first, and only then into the next one.
   const comes = wayRound(farm, last[1], [last[1][0], row[0][1]], row[0]);
   const [behind, there, down] = [lengthOf(last), lengthOf(comes), lengthOf(row)];
-  const takes = Math.min(there / ROUND.goes, 0.6 * ROUND.seconds);
+  const takes = Math.min(there / ROUND.goes, 0.6 * seconds);
   let gone = (there * into) / takes,
     stop = -1,
     walks = true;
   if (into >= takes) {
-    const done = ((into - takes) / (ROUND.seconds - takes)) * ROUND.stops;
+    const done = ((into - takes) / (seconds - takes)) * ROUND.stops;
     stop = Math.floor(done);
     const goes = Math.max(0, (done - stop - ROUND.stays) / (1 - ROUND.stays));
     walks = goes > 0;
@@ -112,7 +115,7 @@ export class RowWalkers implements Crew {
       const { seed } = farm;
       const id = drawSeedOf(seed, 64);
       const wave = this.waved.get(id);
-      const pair = pairAt(farm, worked(farm) + sample(seed, 0, Dice.start) * ROUND.seconds - lagOf(wave, time)); // prettier-ignore
+      const pair = pairAt(farm, worked(farm) + sample(seed, 0, Dice.start) * secondsOf(farm) - lagOf(wave, time)); // prettier-ignore
       const trip = scene.trip(farm);
       const [man, beast] = [pair.farmer, pair.animal].map(({ at, way }) => onTrip(trip, at, way));
       const place = stand(ground, farm, man!.at, man!.way);

@@ -56,7 +56,7 @@ export function crew(
       if (!up) continue;
       // The blade flashes overhead.
       const hand = own & 1 ? 1 : -1;
-      overhead(relief, head, PADDLE * 0.5, hand, head.x ? '-' : '|', GOLD, AFLOAT);
+      overhead(relief, head, PADDLE * 0.5, hand, '|', GOLD, AFLOAT);
       overhead(relief, head, PADDLE, hand, '0', WHITE, AFLOAT);
     }
 }

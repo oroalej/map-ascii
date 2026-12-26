@@ -158,6 +158,8 @@ export type WildSound =
   | 'sickle'
   | 'quacks'
   | 'sweep'
+  // A power station spits a few sparks where it is touched (grounds/power/).
+  | 'spark'
   // Water out of a can over the beds, and a whirl of dust.
   | 'sprinkle'
   | 'dustwhirl'
@@ -205,7 +207,10 @@ export type WildSound =
   | 'basket'
   // A golf ball that is hit, and one that drops into the cup (grounds/golfers.ts).
   | 'golfhit'
-  | 'golfcup';
+  | 'golfcup'
+  // Glasses that meet at a table outside, and a laugh all around it (nightlife/tables.ts).
+  | 'toast'
+  | 'merry';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

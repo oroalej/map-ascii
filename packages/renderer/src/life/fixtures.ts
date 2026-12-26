@@ -55,7 +55,8 @@ export type LegacyStreetFixture = FixtureBody &
         crossing: string;
         side: number;
       }
-    | { kind: 'flagpole'; flag: 'PH' }
+    /** `school`: it stands in that one's yard, where pupils line up before it (festive/assembly.ts). */
+    | { kind: 'flagpole'; flag: 'PH'; school?: string }
   );
 /** A strip palay can dry on (life/palay.ts): whether it does depends on the harvest's stage. */
 export type PalayFixture = {
@@ -80,6 +81,10 @@ export type PalayState = { key: string };
 export const palayStateOf = (strips: readonly PalayFixture[]): PalayState => ({
   key: strips.map(({ now }) => (now ? Math.round(now.share * PALAY_STEPS) : '')).join(),
 });
+/** One of the lanterns in the rows of a promenade (raster/promenades.ts), and not of a plaza. */
+export const inRow = (fixture: StreetFixture) =>
+  fixture.kind === 'streetlight' && fixture.style === 'lantern' && !fixture.site;
+
 export type StreetFixture = UtilityFixture | LegacyStreetFixture | PalayFixture | SeasonalFixture;
 // Fixture inputs are replaced when tiles/config change. Retain the seasonal slice so
 // whole-row priority sorting is cached across camera repacks as well.

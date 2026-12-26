@@ -29,6 +29,20 @@ export const FestiveTopic = z.enum([
   // Whoever sets a candle on the river, and those who paddle in its procession.
   'river-candle',
   'paddlers',
+  // A school's flag ceremony: lining up, while the flag goes up, the pledge, and off to the rooms.
+  'flag-lineup',
+  'flag-raising',
+  'flag-pledge',
+  'flag-dismissed',
+  // A meet at a sports complex: those who watch, the start and the finish of a race.
+  'meet',
+  'meet-start',
+  'meet-finish',
+  // At an oval on other days: whoever jogs, a class, a game of football and a goal in it.
+  'track-jog',
+  'track-class',
+  'track-game',
+  'track-goal',
   // Whatever the event, in the rain and in a storm.
   'rain',
   'gale',
@@ -67,9 +81,22 @@ const ACCIDENT = [
 ] as const;
 /** What somebody of a crowd (`life.crowds`) says: `got-off` the train, `after-mass`, `under-cover` until
  * the rain is over, for the `next-ride` in line, and at a market when somebody `haggles` or has
- * `bought` something. */
+ * `bought` something. On a street that comes alive at night (`life.nightlife`), somebody `at-table` outside
+ * and whoever cooks `at-grill`; and whoever has stopped on a promenade to look out over the water, `at-river`, or `at-river-lit` once
+ * the lamps lie in it. */
 const CROWD = [
-  ...['got-off', 'after-mass', 'under-cover', 'next-ride', 'haggles', 'bought'],
+  ...[
+    'got-off',
+    'after-mass',
+    'under-cover',
+    'next-ride',
+    'haggles',
+    'bought',
+    'at-table',
+    'at-grill',
+    'at-river',
+    'at-river-lit',
+  ],
 ] as const;
 /** At the landfill: whoever waves a truck back to its place (`backing-up`), and its driver once it is empty. */
 const LANDFILL = ['backing-up', 'emptied'] as const;

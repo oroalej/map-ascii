@@ -1,4 +1,4 @@
-import type { BBox, Grounds as Laid } from '@atlas/shared';
+import type { BBox, ClosedRoad, Depot, Grounds as Laid, Landfill } from '@atlas/shared';
 import type * as GroundsModule from '../grounds';
 import type { Grounds } from '../grounds';
 import type { AtlasState } from './state';
@@ -64,13 +64,13 @@ export class GroundsState {
   private lay(grounds: Laid, atlas: AtlasState) {
     this.era = atlas.timeline.era;
     const laid = thereBy(grounds, this.era);
-    const { courses, ponds, tilled = [], landfills, depots } = laid;
-    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && depots.length === this.laid.depots.length; // prettier-ignore
+    const { courses, ponds, tilled = [], landfills, depots, roads = [], stations = [], lines = [] } = laid; // prettier-ignore
+    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && depots.length === this.laid.depots.length && roads.length === this.laid.roads?.length; // prettier-ignore
     if (same) return;
     this.laid = laid;
     this.all = undefined;
     if (this.asked) this.employ(atlas);
-    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...[...landfills, ...depots].map(({ yard }) => yard)]; // prettier-ignore
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore
@@ -79,13 +79,17 @@ export class GroundsState {
 }
 
 /** What there was of them by then; undefined is today. Since when a yard has had its machines nobody says. */
-export function thereBy(grounds: Laid, era?: number) {
-  const { ponds, landfills = [], depots = [] } = grounds;
+export function thereBy(
+  grounds: Laid,
+  era?: number,
+): Laid & { landfills: Landfill[]; depots: Depot[]; roads: ClosedRoad[] } {
+  const { ponds, landfills = [], depots = [], roads = [] } = grounds;
   const there = ({ from = -Infinity }: { from?: number }) => (era ?? Infinity) >= from;
   return {
     ...grounds,
     ponds: ponds.filter(there),
     landfills: landfills.filter(there),
     depots: era === undefined ? depots : [],
+    roads: roads.filter(there),
   };
 }

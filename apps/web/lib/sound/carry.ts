@@ -81,6 +81,8 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   crank: 70,
   // A line that is down.
   buzz: 45,
+  transformer: 120,
+  corona: 90,
   snap: 65,
   // A road accident, and the tow truck at work.
   sweepUp: 60,

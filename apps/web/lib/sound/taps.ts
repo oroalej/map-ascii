@@ -99,6 +99,7 @@ const PLACES: Record<
     | 'roofing'
     | 'billboard'
     | 'stands'
+    | 'nightlife'
     | 'fire'
     | 'drain'
     | 'pet'
@@ -161,6 +162,19 @@ const STANDS: Record<Extract<Interaction, { kind: 'stands' }>['of'], readonly An
   court: [{ name: 'bounce' }],
   pumps: [{ name: 'clank', rate: 1.2 }],
   roof: [{ name: 'clank', rate: 0.9 }],
+};
+
+/** Glasses, a laugh, coals that flare up, a horn that is pressed; at an empty table a knock on its top. */
+const NIGHTLIFE: Record<Extract<Interaction, { kind: 'nightlife' }>['of'], readonly Answer[]> = {
+  table: [
+    { name: 'pots', rate: 1.5, gain: 0.6 },
+    { name: 'laugh', after: 0.45 },
+  ],
+  empty: [{ name: 'knock', rate: 1.25, gain: 0.7 }],
+  guest: [{ name: 'greeting' }],
+  waiter: [{ name: 'greeting' }],
+  grill: [{ name: 'steam', rate: 1.35, gain: 0.6 }],
+  bike: [{ name: 'tricycleHorn', rate: 1.2 }],
 };
 
 /** What breaks in a house on fire: a beam, or the glass of a window. */
@@ -334,6 +348,7 @@ export function answer(
   if (tap.kind === 'roofing') return past ? [] : [ROOFING[tap.did]];
   if (tap.kind === 'billboard') return past ? [] : [BILLBOARD[tap.did]];
   if (tap.kind === 'stands') return past ? [] : [...STANDS[tap.of]];
+  if (tap.kind === 'nightlife') return [...NIGHTLIFE[tap.of]];
   if (tap.kind === 'fire') return past ? [] : [BLAZE[tap.did]];
   if (tap.kind === 'drain') return [DRAIN[tap.did]];
   if (tap.kind === 'sparks') return [arcOf(tap.loud)];

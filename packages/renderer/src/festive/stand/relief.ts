@@ -37,6 +37,7 @@ export class Relief {
 
   /** Which characters were put since `trace`, or nothing while nobody asks. */
   private traced: Set<number> | undefined;
+  private readonly tracing = new Set<number>();
 
   /** Clears it for another picture of a stage that leans. */
   open(stage: Stage, { middle, each }: { middle: readonly [number, number]; each: number }) {
@@ -143,7 +144,8 @@ export class Relief {
   }
   /** From here until `rim` it is all one thing. */
   trace() {
-    this.traced = new Set();
+    this.tracing.clear();
+    this.traced = this.tracing;
   }
   /** Keeps a dark edge of a character free all round that, or it is lost among those it stands in front of. */
   rim(on = 0) {

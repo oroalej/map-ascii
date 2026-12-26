@@ -1,6 +1,6 @@
 'use client';
 
-import type { BBox, ClimateConfig, TrafficMix } from '@atlas/shared';
+import type { BBox, ClimateConfig, Promenades, TrafficMix } from '@atlas/shared';
 import { SIGN_ZOOM } from '@atlas/shared';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useUiStore } from '@/state/ui';
@@ -25,6 +25,7 @@ import { MapMenu } from './MapMenu';
 
 import { useTourStore } from '@/state/tour';
 import { isDebugRequested } from '@/lib/debug';
+import type { CityOverlay } from '@/lib/overlays';
 import { afterFirstTileFrame } from '@/lib/startup';
 import { useLifeShown } from './useProcessionPlayback';
 import type { TourGroup } from './TourList';
@@ -102,14 +103,20 @@ export type CityAtlasProps = {
   /** Which of its roads are dirt, and which are of concrete (`runtimeWays`). */
   unpaved?: string | undefined;
   concrete?: string | undefined;
+  /** Its promenades, with their rows of lanterns (`runtimePromenades`). */
+  promenades?: Promenades | undefined;
   /** Whether its neighborhoods differ (`<slug>.quarters.json`). */
   quarters?: boolean;
   /** Whether it has what grows where no map says (`<slug>.greens.pmtiles`). */
   greens?: boolean;
+  /** The archives that add to its map, such as what lies past the city's line. */
+  overlays?: readonly CityOverlay[] | undefined;
   /** Whether its roofs' colors have been measured (`<slug>.roofs.json`). */
   roofs?: boolean;
   /** Where it has a golf course or ponds that no map has (`<slug>.grounds.json`). */
   grounds?: readonly BBox[] | undefined;
+  /** Whether it says where its schools gather (`<slug>.gatherings.json`). */
+  gatherings?: boolean;
   humpsDerived?: boolean;
 };
 
@@ -131,10 +138,13 @@ export function CityAtlas({
   utilitiesDerived = false,
   unpaved,
   concrete,
+  promenades,
   quarters = false,
   greens = false,
+  overlays,
   roofs = false,
   grounds,
+  gatherings = false,
   humpsDerived = false,
 }: CityAtlasProps) {
   const {
@@ -236,10 +246,13 @@ export function CityAtlas({
         utilitiesDerived={utilitiesDerived}
         unpaved={unpaved}
         concrete={concrete}
+        promenades={promenades}
         quarters={quarters}
         greens={greens}
+        overlays={overlays}
         roofs={roofs}
         grounds={grounds}
+        gatherings={gatherings}
         humpsDerived={humpsDerived}
       />
       <MapMenu

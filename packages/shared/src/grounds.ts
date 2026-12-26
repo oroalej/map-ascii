@@ -1,6 +1,7 @@
 /**
  * Grounds that somebody laid out and no map has (`<city>.grounds.json`, DATA.md): a golf course with
- * its holes, ponds with banks of earth round them, a landfill, a yard of road machines, and fields that tractors work. Traced from satellite pictures in the city's
+ * its holes, ponds with banks of earth round them, a landfill, a yard of road machines, fields that tractors work, a road that
+ * isn't open yet, and a power station with its lines. Traced from satellite pictures in the city's
  * pack (`grounds/`) and put together by the pipeline, trees and bunkers too. Zod-free: the tile
  * worker checks it with `isGrounds`.
  */
@@ -98,13 +99,62 @@ export type TilledField = {
 /** What a tractor makes of a field, one after the other. */
 export const TILLED = ['plowed', 'harrowed', 'planted'] as const;
 export type TilledStage = (typeof TILLED)[number];
-/** `landfills`, `depots` and `tilled` are missing from a file older than they are. */
+/** A piece of a road that isn't open yet: it is drawn as any other, but nobody drives on it. */
+export type ClosedRoad = {
+  id: string;
+  name?: string;
+  line: Place[];
+  /** m. */
+  wide: number;
+  /** What it is so far: slabs, or the earth that they will be laid on. */
+  made: 'concrete' | 'earth';
+  /** The first year a satellite saw it. */
+  from?: number;
+  /** Which of its ends have a barrier across: its first point, its last. */
+  shut?: ('start' | 'end')[];
+};
+/** A yard of a power grid: steel frames that carry its wires, and what stands under them. */
+export type PowerStation = {
+  id: string;
+  name: string;
+  /** All of its ground, fenced; and of that what is gravel. Not closed. */
+  yard: Place[];
+  gravel: Place[][];
+  /** Where the fence is open: the middle of each gate. */
+  gates: Place[];
+  /** The beams of its frames, with a post at each point; and the wires from one to the next. */
+  frames: Place[][];
+  buses: Place[][];
+  /** Where its filters stand in rows. */
+  banks: Place[][];
+  /** Its transformers, and which way their length lies, radians from east round through south. */
+  units: [lng: number, lat: number, way: number][];
+  /** How high the beams are, m. */
+  high: number;
+};
+/** A line of pylons, from one to the next; one of its points may be a frame of a station. */
+export type PowerLine = {
+  id: string;
+  name: string;
+  /** Thousands of volts. */
+  kv: number;
+  towers: Place[];
+  /** How high they are, m, and how many wires hang on them. */
+  high: number;
+  wires: number;
+  /** Whether each of its ends is a frame of a station and no pylon: its first point, its last. */
+  tied?: ('start' | 'end')[];
+};
+/** All but the courses and ponds are missing from a file older than they are. */
 export type Grounds = {
   courses: GolfCourse[];
   ponds: Pond[];
   landfills?: Landfill[];
   depots?: Depot[];
   tilled?: TilledField[];
+  roads?: ClosedRoad[];
+  stations?: PowerStation[];
+  lines?: PowerLine[];
 };
 
 /** How wide the banks of earth between the ponds are, m, from the water out. */
@@ -185,9 +235,54 @@ const isTilled = (value: unknown): value is TilledField => {
   return places(ring, 3) && Number.isFinite(way) && TILLED.includes(lies as TilledStage);
 };
 
+const every = (value: unknown, is: (one: unknown) => boolean): boolean =>
+  Array.isArray(value) && value.every(is);
+const ends = (value: unknown): boolean =>
+  value === undefined || every(value, (one) => one === 'start' || one === 'end');
+function isRoad(value: unknown): value is ClosedRoad {
+  if (!value || typeof value !== 'object') return false;
+  const { id, name, line, wide, made, from, shut } = value as Partial<ClosedRoad>;
+  return (
+    typeof id === 'string' &&
+    (name === undefined || typeof name === 'string') &&
+    places(line, 2) &&
+    Number.isFinite(wide) &&
+    (made === 'concrete' || made === 'earth') &&
+    (from === undefined || Number.isInteger(from)) &&
+    ends(shut)
+  );
+}
+function isStation(value: unknown): value is PowerStation {
+  if (!value || typeof value !== 'object') return false;
+  const { id, name, yard, gravel, gates, frames, buses, banks, units, high } =
+    value as Partial<PowerStation>;
+  return (
+    typeof id === 'string' &&
+    typeof name === 'string' &&
+    places(yard, 3) &&
+    every(gravel, (one) => places(one, 3)) &&
+    places(gates, 0) &&
+    [frames, buses].every((all) => every(all, (one) => places(one, 2))) &&
+    every(banks, (one) => places(one, 3)) &&
+    every(units, (one) => numbers(one, 3)) &&
+    Number.isFinite(high)
+  );
+}
+function isPowerLine(value: unknown): value is PowerLine {
+  if (!value || typeof value !== 'object') return false;
+  const { id, name, kv, towers, high, wires, tied } = value as Partial<PowerLine>;
+  return (
+    typeof id === 'string' &&
+    typeof name === 'string' &&
+    [kv, high, wires].every(Number.isFinite) &&
+    places(towers, 2) &&
+    ends(tied)
+  );
+}
+
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], depots = [], tilled = [] } = value as Partial<Grounds>;
+  const { courses, ponds, landfills = [], depots = [], tilled = [], roads = [], stations = [], lines = [] } = value as Partial<Grounds>; // prettier-ignore
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -200,6 +295,9 @@ export const isGrounds = (value: unknown): value is Grounds => {
     Array.isArray(depots) &&
     depots.every(isDepot) &&
     Array.isArray(tilled) &&
-    tilled.every(isTilled)
+    tilled.every(isTilled) &&
+    every(roads, isRoad) &&
+    every(stations, isStation) &&
+    every(lines, isPowerLine)
   );
 };
