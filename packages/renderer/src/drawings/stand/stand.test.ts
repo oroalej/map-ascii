@@ -91,14 +91,37 @@ describe('standPerson', () => {
     const behind = standPerson(flat, { ...look, way: 6, size: 1 }, [0, -4], [0, 1.6]);
     expect(rolesOf(behind)).not.toContain(Role.skin);
   });
-  it('lies across the screen where that is how it leans', () => {
-    const up = standPerson(flatFigure('adult'), { ...look, size: 1 }, [6, 0], [0, 1.6]);
-    expect(textOf(up).map((row) => row.trim())).toContain('===##@)');
+  it('is seen from above wherever their head is not up the screen, with their body behind them', () => {
+    const above = flatFigure('adult');
+    const shown = textOf(above).filter((row) => row.trim());
+    for (const lean of [
+      [0, 4],
+      [6, 0],
+      [-6, -2],
+      [3, 3],
+    ] as const) {
+      // prettier-ignore
+      const up = standPerson(above, look, lean, [0, 1.6]);
+      // Only one head, and it is where their head is.
+      expect(rolesOf(up)).not.toContain(Role.skin);
+      expect(textOf(up).join('').split('@')).toHaveLength(2);
+      const head = up.cells.findIndex((code, i) => !(i & 1) && LETTERS[code] === '@') / 2;
+      const flat = above.cells.findIndex((code, i) => !(i & 1) && LETTERS[code] === '@') / 2;
+      expect([(head % up.cols) + up.from[0], Math.floor(head / up.cols) + up.from[1]]).toEqual([
+        (flat % above.cols) + lean[0],
+        Math.floor(flat / above.cols) + lean[1],
+      ]);
+      expect(rolesOf(up)).toContain(Role.under);
+    }
+    // At the bottom of the screen they look as they do without a tilt.
+    const down = textOf(standPerson(above, look, [0, 4], [0, 1.6])).filter((row) => row.trim());
+    expect(down.slice(-shown.length + 1).map((row) => row.trim())).toEqual(
+      shown.slice(1).map((row) => row.trim()),
+    );
   });
   it('has a sack on a shoulder in every size', () => {
     for (const size of [0, 1, 2])
-      for (const lean of [[0, -6], [7, 0]] as const) // prettier-ignore
-        expect(textOf(standPerson(flatFigure('adult'), { ...look, size, worn: WORN.sack }, lean, [0, 1.6])).join('')).toContain('&'); // prettier-ignore
+      expect(textOf(standPerson(flatFigure('adult'), { ...look, size, worn: WORN.sack }, [0, -6], [0, 1.6])).join('')).toContain('&'); // prettier-ignore
   });
   it('stands everybody up', () => {
     for (const name of [

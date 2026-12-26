@@ -113,12 +113,7 @@ const drawnNow = (
       // Known before anything is drawn: whoever is left out has no shadow either.
       staged: events.festive?.draws,
       followed: atlas.travel.ride?.find(people.lifeAgents)?.agent,
-      puffs:
-        lifeActive(atlas) && !playing?.of.quiet
-          ? wild.fields?.puffs.length
-            ? [...(people.drawnLife?.puffs ?? []), ...wild.fields.puffs]
-            : people.drawnLife?.puffs
-          : undefined,
+      puffs: lifeActive(atlas) && !playing?.of.quiet ? people.drawnLife?.puffs : undefined,
       touches:
         wild.fields?.touches.length ||
         wild.wildlife?.touches.length ||

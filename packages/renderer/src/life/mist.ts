@@ -8,7 +8,7 @@
  */
 import { utilitySeed } from '@atlas/shared';
 import { cellHash } from '../glyphs/select';
-import { lerp } from '../math';
+import { clamp, lerp } from '../math';
 import { float } from '../shaders/float';
 import { NO_FOG_LIGHT } from './fog-light';
 import { ramp, SKY, skyNoise, type Meters } from './sky';
@@ -127,13 +127,35 @@ export const fogFrom = (meters: number) => ({
   reach: Math.min(LOW.reach, LOW.most * meters),
 });
 
-/** Its characters from thin to thick, and up to how thick each one is; then the last. */
+/**
+ * Its characters from thin to thick, and up to how thick each row of them is. In a row they go from low to
+ * high in a character's box, up to a share of `lift`: the wisps rise and sink across their rows, which would
+ * be ruled like a page if all were at one height.
+ */
 const RAMP = [
-  ['.', 0.2],
-  ['-', 0.55],
-  ['~', 0.95],
-] as const;
-const THICKEST = '=';
+  [0.2, [['.', 0.6], ["'", 1]]],
+  [0.5, [['.', 0.18], [',', 0.32], ['-', 0.6], ['~', 0.84], ["'", 1]]],
+  [0.95, [[',', 0.1], ['_', 0.24], ['-', 0.52], ['~', 0.86], ["'", 1]]],
+  [Infinity, [['_', 0.12], ['-', 0.34], ['~', 0.68], ['=', 1]]],
+] as const; // prettier-ignore
+/**
+ * How often the wisps rise and sink with their folds, and how far on in that the next character of a row and
+ * the next row are; how far luck lifts one, how much of a stroke's luck each character has for itself, and
+ * the share of them that a thin bank leaves open, up to how thick.
+ */
+const WISPS = {
+  waves: 7,
+  next: [0.4, 2.4],
+  scatter: 0.4,
+  own: 0.4,
+  gaps: 0.16,
+  thin: 0.6,
+} as const;
+const liftOf = (fold: number, site: readonly [number, number], odd: number) => {
+  const [along, down] = WISPS.next;
+  const phase = WISPS.waves * fold + along * (site[0] & 1023) + down * (site[1] & 1023);
+  return clamp(0.5 + 0.5 * Math.sin(phase) + WISPS.scatter * (odd - 0.5));
+};
 
 /** The way the visitor's cursor clears: how it opens, and closes again behind it. */
 export const TRAIL = {
@@ -276,12 +298,15 @@ export function mistPart(
   const held = smooth(lay.near, 0.1, thick);
   // Neighbours in a row share their luck, so it lies in strokes.
   const piece = Math.floor((site[0] + (cellHash(site[1], 91) & 7)) / 5);
-  const luck = dice(piece, site[1] + 4096),
-    odd = dice(...site);
+  const odd = dice(...site),
+    luck = lerp(dice(piece, site[1] + 4096), odd, WISPS.own);
   thick += TRAIL.pile * pile * held - TRAIL.blown * open + lay.luck * (luck - 0.5);
   if (thick <= 0) return null;
   let [x, y] = curl;
   const curled = held > 0.3 && (x !== 0 || y !== 0);
+  // Other luck than its rim's, or the gaps would lie along that.
+  const own = dice(site[0] + 2048, site[1]);
+  if (!curled && thick < WISPS.thin && own < WISPS.gaps) return null;
   if (!curled && thick < 0.4) {
     // A bank's own rim is where the next character has none; it curls the way the bank thins.
     x = mistAt([meters[0] + step[0], meters[1]], offset, amount, lay, low) - lies;
@@ -291,7 +316,9 @@ export function mistPart(
     if (Math.abs(x) >= Math.abs(y)) return { glyph: x > 0 ? '(' : ')', thick };
     return { glyph: y > 0 ? (odd < 0.12 ? ',' : '.') : odd < 0.12 ? '"' : "'", thick };
   }
-  return { glyph: RAMP.find(([, most]) => thick < most)?.[0] ?? THICKEST, thick };
+  const [, row] = RAMP.find(([most]) => thick < most)!;
+  const lift = liftOf(fold, site, own);
+  return { glyph: (row.find(([, most]) => lift < most) ?? row.at(-1)!)[0], thick };
 }
 
 /** The way the cursor cleared, for whatever it can clear. Needs `drawingGlsl`. */
@@ -366,14 +393,16 @@ int mistPart(ivec2 site, vec2 at, vec2 meters) {
   float held = smoothstep(${lay.near}, 0.1, thick);
   // Neighbours in a row share their luck, so it lies in strokes.
   int piece = (site.x + int(cellHash(ivec2(site.y, 91)) & 7u)) / 5;
-  float luck = float(cellHash(ivec2(piece, site.y + 4096)) & 1023u) / 1023.0;
   float odd = float(cellHash(site) & 1023u) / 1023.0;
+  float luck = mix(float(cellHash(ivec2(piece, site.y + 4096)) & 1023u) / 1023.0, odd, ${WISPS.own});
   thick += ${TRAIL.pile} * way.y * held - ${TRAIL.blown} * way.x + ${lay.luck} * (luck - 0.5);
   if (thick <= 0.0) return -1;
   misted = thick;
   if (u_mistGlow.a > 0.0) sunny = clamp(0.5 + ${float(TURNS)} * (lies - mistAt(meters + u_mistWay * ${float(lay.sunward)})), 0.0, 1.0);
   vec2 lean = way.zw;
   bool curled = held > 0.3 && lean != vec2(0.0);
+  float own = float(cellHash(site + ivec2(2048, 0)) & 1023u) / 1023.0;
+  if (!curled && thick < ${WISPS.thin} && own < ${WISPS.gaps}) return -1;
   // A bank's own rim is where the next character has none; it curls the way the bank thins.
   if (!curled && thick < 0.4) {
     vec2 next = u_box / u_cell * u_meterStep;
@@ -382,7 +411,8 @@ int mistPart(ivec2 site, vec2 at, vec2 meters) {
   vec2 side = abs(lean);
   if (curled || (thick < max(side.x, side.y) && odd < ${lay.curls}))
     return side.x >= side.y ? (lean.x > 0.0 ? '(' : ')') : lean.y > 0.0 ? (odd < 0.12 ? ',' : '.') : odd < 0.12 ? '"' : ''';
-  return ${RAMP.map(([glyph, most]) => `thick < ${most} ? '${glyph}' : `).join('')}'${THICKEST}';
+  float lift = clamp(0.5 + 0.5 * sin(${float(WISPS.waves)} * fold + dot(vec2(site & 1023), vec2(${WISPS.next.map(float).join(', ')}))) + ${WISPS.scatter} * (own - 0.5), 0.0, 1.0);
+  return ${RAMP.map(([most, row]) => `${most < 1 ? `thick < ${most} ? ` : ''}(${row.map(([glyph, to]) => (to < 1 ? `lift < ${to} ? '${glyph}' : ` : `'${glyph}'`)).join('')})`).join(' : ')};
 }
 `;
 /** The way as the shader has it, flat and in a buffer reused between frames. */

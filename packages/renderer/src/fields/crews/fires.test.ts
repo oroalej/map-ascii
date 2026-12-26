@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { PUFF_STRIDE, puffLook } from '../../life/exhaust';
 import type { LiveTouch, Pen } from '../../touch/touches';
 import type { LngLat } from '../../wildlife/scene';
 import type { FieldScene } from '../scene';
@@ -8,6 +7,7 @@ import { farmsOn, farmWith, fieldOn as viewOf, ground, placeIn } from '../testin
 import type { Spot } from '../land';
 import { heap } from '../figures/fires';
 import { Fires } from './fires';
+import { SPARKS } from './smoke';
 
 const farms = farmsOn();
 /** A view of a farm in the afternoon, when straw burns. */
@@ -26,15 +26,14 @@ const heapsIn = ({ added = [] }: Shown) => added.filter(({ prop }) => prop === '
 const farmerIn = ({ added = [] }: Shown) => added.find(({ people }) => people);
 /** Meters east and south. */
 const metersOf = ({ lng, lat }: { lng: number; lat: number }): Spot => ground.meters([lng, lat]);
-const puffsIn = ({ puffs = [] }: Shown) =>
-  Array.from({ length: puffs.length / PUFF_STRIDE }, (_, i) => {
-    const [owner, lng, lat, age, look] = puffs.slice(i * PUFF_STRIDE);
-    return { owner, at: ground.meters([lng!, lat!]), age: age!, look };
-  });
+const puffsIn = ({ fumes }: Fires) =>
+  fumes.flatMap(({ puffs }) => puffs.map(({ x, y, age, steam }) => ({ at: [x, y], age, steam }) as const)); // prettier-ignore
+/** The smoke is one body over each fire, and there for as long as that. */
+const bodies = ({ touches = [] }: Shown) => touches.filter(({ calm }) => calm);
 /** Of the plume over a lone heap, how far each puff is downwind (to the east here) and across. */
-const plume = (shown: Shown) => {
-  const [x, y] = metersOf(heapsIn(shown)[0]!);
-  return puffsIn(shown).map(({ at, age }) => ({ down: at[0] - x, across: at[1] - y, age }));
+const plume = (fires: Fires) => {
+  const [{ x, y }] = fires.fumes as [Fires['fumes'][number]];
+  return puffsIn(fires).map(({ at, age }) => ({ down: at[0] - x, across: at[1] - y, age }));
 };
 const wind = (strength: number) => ({ from: 270, dir: [1, 0] as [number, number], strength });
 const still = () => 0;
@@ -52,8 +51,10 @@ describe('straw smoke', () => {
   const farm = burning(1);
 
   it('stands over the field at first sight, and thins out with the wind', () => {
-    const shown = new Fires().update(fieldOn(farm, { wind: wind(0.7), gust: still }));
-    const all = plume(shown);
+    const fires = new Fires();
+    const shown = fires.update(fieldOn(farm, { wind: wind(0.7), gust: still }));
+    expect(bodies(shown)).toHaveLength(1);
+    const all = plume(fires);
     expect(all.length).toBeGreaterThan(30);
     expect(all.length).toBeLessThanOrEqual(50);
     const far = Math.max(...all.map(({ down }) => down));
@@ -73,12 +74,13 @@ describe('straw smoke', () => {
     });
     expect(last!.down).toBeGreaterThan(near!.down + 8);
     expect(last!.wide).toBeGreaterThan(near!.wide);
-    for (const { owner, look } of puffsIn(shown))
-      expect([owner, look]).toEqual([-1, puffLook('straw', true)]);
+    expect(puffsIn(fires).some(({ steam }) => steam)).toBe(false);
   });
 
   it('stays over its heap in a calm, and spreads', () => {
-    const all = plume(new Fires().update(fieldOn(farm, { wind: wind(0.15), gust: still })));
+    const fires = new Fires();
+    fires.update(fieldOn(farm, { wind: wind(0.15), gust: still }));
+    const all = plume(fires);
     const middle = all.reduce((sum, { down }) => sum + down, 0) / all.length;
     expect(middle).toBeLessThan(3);
     expect(Math.min(...all.map(({ down }) => down))).toBeLessThan(0);
@@ -92,8 +94,8 @@ describe('straw smoke', () => {
     const start = fieldOn(farm, { wind: wind(0.7), gust: still });
     fires.forEach((some) => some.update(start));
     const [calm, blown] = [still, () => 0.7].map((gust, i) => {
-      const [shown] = on(fires[i]!, { ...start, gust }, 2);
-      const fresh = plume(shown).filter(({ age }) => age < 0.35);
+      on(fires[i]!, { ...start, gust }, 2);
+      const fresh = plume(fires[i]!).filter(({ age }) => age < 0.35);
       return Math.max(...fresh.map(({ down }) => down));
     });
     expect(blown).toBeGreaterThan(calm! + 1.5);
@@ -102,13 +104,16 @@ describe('straw smoke', () => {
   it('bends as the wind turns, and drifts without a jump', () => {
     const fires = new Fires();
     let scene = fieldOn(farm, { wind: wind(0.7), gust: still });
-    const before = plume(fires.update(scene)).filter(({ age }) => age > 0.6);
+    fires.update(scene);
+    const before = plume(fires).filter(({ age }) => age > 0.6);
     expect(before.every(({ across }) => Math.abs(across) < 8)).toBe(true);
     scene = { ...scene, wind: { from: 0, dir: [0, 1], strength: 0.7 } };
-    let last = puffsIn(fires.update(scene));
+    fires.update(scene);
+    let last = puffsIn(fires);
     for (let i = 0; i < 100; i++) {
       scene = { ...scene, clock: scene.clock + 0.05, time: scene.time + 0.05 };
-      const now = puffsIn(fires.update(scene));
+      fires.update(scene);
+      const now = puffsIn(fires);
       for (const { at, age } of now) {
         if (age < 0.02) continue;
         const near = Math.min(...last.map((puff) => Math.hypot(puff.at[0] - at[0], puff.at[1] - at[1]))); // prettier-ignore
@@ -122,16 +127,17 @@ describe('straw smoke', () => {
     expect(last.some(({ at }) => at[0] - x < 3 && at[1] - y > 3)).toBe(true);
   });
 
-  it('is never more than fifty puffs, however many fields burn', () => {
+  it('is never many more puffs than one fire has, however many fields burn', () => {
     const many = [burning(2), burning(2, 1), burning(1, 1), burning(1, 2)];
     const world = fieldOn(farm, { bounds: [-180, -80, 180, 80], farms: many, wind: wind(0.25) });
     const fires = new Fires();
     fires.update(world);
     const [shown, scene] = on(fires, world, 40, 0.5);
-    expect(puffsIn(shown).length).toBeGreaterThan(35);
-    expect(puffsIn(shown).length).toBeLessThanOrEqual(50);
+    expect(puffsIn(fires).length).toBeGreaterThan(35);
+    expect(puffsIn(fires).length).toBeLessThan(80);
     fires.poke([heapsIn(shown)[0]!.lng, heapsIn(shown)[0]!.lat]);
-    expect(puffsIn(fires.update(scene)).length).toBeLessThanOrEqual(50);
+    fires.update(scene);
+    expect(puffsIn(fires).length).toBeLessThan(80 + SPARKS.puffs);
   });
 });
 
@@ -155,15 +161,15 @@ describe('the fire', () => {
     fires.update(dry);
     let [shown, scene] = on(fires, { ...dry, rain: 0.7 }, 40);
     expect(heapsIn(shown)[0]!.drawn).toHaveLength(1);
-    const steam = puffsIn(shown);
+    const steam = puffsIn(fires);
     expect(steam.length).toBeGreaterThan(0);
     expect(steam.length).toBeLessThan(8);
-    for (const { look } of steam) expect(look).toBe(puffLook('petrol', false));
+    expect(steam.every(({ steam }) => steam)).toBe(true);
     [shown, scene] = on(fires, { ...scene, rain: 0 }, 3);
     expect(heapsIn(shown)[0]!.drawn).toHaveLength(1);
     [shown] = on(fires, scene, 90);
     expect(heapsIn(shown)[0]!.drawn!.length).toBeGreaterThan(1);
-    expect(puffsIn(shown).filter(({ look }) => look === puffLook('straw', true)).length).toBeGreaterThan(12); // prettier-ignore
+    expect(puffsIn(fires).filter(({ steam }) => !steam).length).toBeGreaterThan(12);
     // Whoever comes by in the rain finds it out.
     expect(heapsIn(new Fires().update({ ...dry, rain: 0.7 }))[0]!.drawn).toHaveLength(1);
   });
@@ -185,12 +191,12 @@ describe('the fire', () => {
     const scene = fieldOn(farm);
     const { lng, lat } = heapsIn(fires.update(scene))[0]!;
     fires.poke([lng, lat + 0.001]);
-    const before = fires.update(scene);
-    expect(before.touches).toHaveLength(0);
+    expect(fires.update(scene).touches).toHaveLength(1);
+    const before = puffsIn(fires).length;
     fires.poke([lng, lat]);
     const [shown] = on(fires, scene, 0.4);
-    expect(puffsIn(shown).length).toBeGreaterThan(puffsIn(before).length);
-    const burst = shown.touches!.find(({ seconds }) => seconds > 1)!;
+    expect(puffsIn(fires).length).toBeGreaterThan(before);
+    const burst = shown.touches!.find(({ calm, seconds }) => !calm && seconds > 1)!;
     const seen = marks(burst);
     expect(seen.length).toBeGreaterThan(8);
     expect(seen.every(({ glows }) => glows)).toBe(true);
@@ -206,7 +212,7 @@ describe('the fire', () => {
     const reach = (all: typeof seen) => Math.max(...all.map(({ across }) => Math.abs(across)));
     expect(reach(marks({ ...burst, age: 0.5 }))).toBeGreaterThan(reach(marks({ ...burst, age: 0.05 }))); // prettier-ignore
     const [later] = on(fires, { ...scene, clock: 0.4, time: 0.4 }, 1.2);
-    expect(later.touches!.some(({ seconds }) => seconds > 1)).toBe(false);
+    expect(later.touches!.some(({ calm, seconds }) => !calm && seconds > 1)).toBe(false);
   });
 
   const marks = ({ draw, age }: LiveTouch) => {
@@ -300,7 +306,8 @@ describe('the farmer', () => {
     const farm = burning(2);
     for (const time of [0, 1000, 123_456.7]) {
       const [one, other] = [0, 1].map(() => new Fires().update(fieldOn(farm, { time })));
-      expect(one).toEqual(other);
+      // Each draws its own smoke.
+      expect(JSON.stringify(one)).toBe(JSON.stringify(other));
       const [along, across] = placeIn(farm, farmerIn(one!)!);
       expect(along).toBeGreaterThan(0);
       expect(along).toBeLessThan(103);

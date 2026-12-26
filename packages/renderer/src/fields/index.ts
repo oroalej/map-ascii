@@ -176,7 +176,6 @@ export class Fields {
   private laid: { bounds: LngLatBounds; until: string; patches: readonly Patch[] } | undefined;
   touches: readonly LiveTouch[] = [];
   cues: readonly WildCue[] = [];
-  puffs: readonly number[] = [];
   /** What is heard of them for as long as it is there. */
   places: readonly SoundingPlace[] = [];
   /** The lines of fire in the straw, for the light they throw and what is heard of them. */
@@ -322,7 +321,6 @@ export class Fields {
     const { view, ground, cover } = this;
     const touches: LiveTouch[] = [];
     const cues: WildCue[] = [];
-    const puffs: number[] = [];
     const places: SoundingPlace[] = [];
     const seen: Seen[] = [];
     let { agents } = scene;
@@ -385,12 +383,11 @@ export class Fields {
         if (added?.length) agents.push(...(this.grows.hedges ? added.filter((one) => !this.hides(one, scene.wide)) : added)); // prettier-ignore
         if (more.touches) touches.push(...more.touches);
         if (more.cues) cues.push(...more.cues);
-        if (more.puffs) puffs.push(...more.puffs);
         if (more.places) places.push(...more.places);
         if (more.seen) seen.push(...more.seen);
       }
     }
-    Object.assign(this, { touches, cues, puffs, places, seen, fires, wide: scene.wide });
+    Object.assign(this, { touches, cues, places, seen, fires, wide: scene.wide });
     this.folk = agents.slice(scene.agents.length).filter(({ kind }) => kind !== 'bird');
     return agents;
   }
@@ -518,7 +515,7 @@ export class Fields {
   clear() {
     // Nor is there anything to click.
     this.wide = Infinity;
-    this.touches = this.cues = this.puffs = this.places = this.folk = this.seen = this.fires = [];
+    this.touches = this.cues = this.places = this.folk = this.seen = this.fires = [];
     this.heat = undefined;
     this.fastest = 0;
     this.commute.clear();
