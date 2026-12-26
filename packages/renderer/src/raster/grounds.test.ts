@@ -1,6 +1,6 @@
 import type { Grounds } from '@atlas/shared';
 import { expect, it } from 'vitest';
-import { COURSE, GROUNDS } from '../grounds/testing';
+import { COURSE, GROUNDS, SPRINGS } from '../grounds/testing';
 import { HERE, placeAt } from '../wildlife/frog-testing';
 import type { TileFeatureLike } from './geometry';
 import { fenced, GroundKind, GROUNDS as LAYER, mayHold, withGrounds } from './grounds';
@@ -56,6 +56,22 @@ it('is asked for only by the tiles that it lies in', () => {
   expect(mayHold([box], at(16, placeAt(3000, 0)))).toBe(false);
   expect(mayHold([box], at(16, placeAt(0, -3000)))).toBe(false);
   expect(mayHold([], tile)).toBe(false);
+});
+
+it('has hot springs as grass with pools of water, and their trees and lamps from close by', () => {
+  const laid = { courses: [], ponds: [], springs: [{ ...SPRINGS, from: 1990 }] };
+  const props = (z: number, era?: number) => all((withGrounds({}, laid, at(z), era) as Record<string, ReturnType<typeof layer> | undefined>)[LAYER]).map(({ properties }) => properties); // prettier-ignore
+  expect(props(14).map(({ class: name }) => name)).toEqual([
+    'grass',
+    'paving',
+    'water_area',
+    'water_area',
+  ]);
+  expect(props(14)[2]!.kind).toBe(GroundKind.pool);
+  const close = props(16);
+  expect(close.filter(({ class: name }) => name === 'tree')).toHaveLength(SPRINGS.trees.length);
+  expect(close.find(({ class: name }) => name === 'furniture')).toMatchObject({ variant: 'lamp' });
+  expect(props(16, 1980)).toEqual([]);
 });
 
 it('has bare ground where somebody builds, from the year it was cleared', () => {

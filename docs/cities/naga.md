@@ -1167,3 +1167,11 @@ Asked for by the owner on 2026-12-26 (SPEC §4 "Landfill" and "Large fields"). L
 - **The landfill** is on OpenStreetMap as "Naga City Sanitary Landfill" ([way 1138241807](https://www.openstreetmap.org/way/1138241807)), with a road into it (way 907314310). The raw data of the pipeline doesn't have it, as no query asks for `landuse=landfill`. The council approved it in February 2017, on 4.85 hectares ([Bicol Mail](https://www.bicolmail.net/single-post/2017/02/23/sp-highlights-san-isidro-sanitary-landfill)); by September 2019 it was "newly opened" ([Bicol Mail](https://www.bicolmail.net/single-post/2019/09/05/court-denies-macaraig-petition)). Both articles were read as search summaries only.
 - **Heap, pit and track** follow a Sentinel-2 picture of 2026-04-18, 10 m to a pixel. No source was found for its bulldozers, birds, hours or where the trucks tip: all of that is illustrative.
 - **The red fields** are the bare red earth in the same picture. The largest was half dark and half pale, so probably just then being plowed. No source says who farms them, with what, or what grows there: tractors and cane are illustrative.
+
+## The hot springs in Panicuason
+
+Picked by the owner on 2026-12-26 (SPEC §4 "Hot springs"; file `grounds/panicuason-hot-springs.json`). Links: `/naga?lat=13.6717&lng=123.3205&z=18.4` and `/naga?lat=13.67178&lng=123.3206&z=19.6`.
+
+- **The place** is OpenStreetMap's: the resort ([node 3417489683](https://www.openstreetmap.org/node/3417489683)), its parking, the road there and the stream that bends round it. It maps no pool. A Sentinel-2 picture of 2026-04-18 shows a clearing with a pale arc in that bend, 10 m to a pixel.
+- **The springs.** There are four hot springs of 25 to 39 °C and cold water from the Inarihan River ([Wanderlog](https://app.wanderlog.com/place/details/6292)); the pools are outdoors among tropical trees, open every day from 7 AM to 10 PM ([Naga City Tourism](https://tourism.naga.gov.ph/tr-establishments/panicuason-hot-spring-resort/)). Both were read as search summaries only.
+- **Made up:** the shape, size, depth and exact place of each pool, which of them is how warm, the deck, paths, footbridges, lamps and single trees, and who bathes when. No source was found for the year it opened, so the springs are there in every year of the map's tiles.

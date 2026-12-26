@@ -129,7 +129,7 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - A roof of 300 m² or more gets its own color, one of nine names (`packages/shared/src/roof-colors.ts`), unless leaves hide it. Smaller ones are too uncertain and only count toward the mix of their 120 m block; the blocks' mixes are sorted into at most 14.
    - Write validated `<city>.roofs.json`: per color the hashed ids of the large roofs, the mixes, and a letter for each block. It changes no other output, so `--offline --from 15` runs over tiles that are published, and a building that those lack does no harm.
 16. **`16-grounds`**
-   - Skip packs without `grounds/`. Put together what they traced: the golf course with its holes, range and roofs, a tree at each place along its rows, sand by its greens, and the ponds (`lib/grounds.ts`). Trees keep off the fairways, the carts' paths and trees that the map has. Write validated `<city>.grounds.json` (`packages/shared/src/grounds.ts`); `pack` (`packed.ts`) writes each place down as its distance from the one before, in bits and without rounding, and `groundsFrom` reads that back. It changes no other output, so `--offline --from 16` is enough after a change to them, but for `13-greens`, which leaves out what they cover, and `14-lay`, which reads its fields: then run `--from 13`. Step 04 keeps the trees of `canopy` off open fields too, so run `--from 04` where the satellites see trees in a new one.
+   - Skip packs without `grounds/`. Put together what they traced: the golf course with its holes, range and roofs, a tree at each place along its rows, sand by its greens, the ponds, and the hot springs (`lib/grounds.ts`). Trees keep off the fairways, the carts' paths and trees that the map has. Write validated `<city>.grounds.json` (`packages/shared/src/grounds.ts`); `pack` (`packed.ts`) writes each place down as its distance from the one before, in bits and without rounding, and `groundsFrom` reads that back. It changes no other output, so `--offline --from 16` is enough after a change to them, but for `13-greens`, which leaves out what they cover, and `14-lay`, which reads its fields: then run `--from 13`. Step 04 keeps the trees of `canopy` off open fields too, so run `--from 04` where the satellites see trees in a new one.
 
 17. **`17-gatherings`**
    - Skip packs without `gatherings`. That block of the city config has the school `calendar` (terms and holidays, the same every year), the weekday and hour of the flag `ceremony`, and the `venues`: an oval with its lanes, what it is of (`surface`) and a field, and either a stand with the days on which it has a meet, or the hours of whoever trains there (`practice`: `joggers`, `classes`, `games`), or both.
@@ -1085,6 +1085,15 @@ A pack file `grounds/<slug>.json` with a `site`: ground that was cleared to buil
 - `haul`: the middle of the trucks' track, from where they are loaded to where they tip. The last 30 m at either end have to be straight, with some 16 m free on one side to swing round. `push`: where to the bulldozer spreads it, at least 14 m off. `trucks`: 1 to 4. `digs`: more excavators, each `[where it stands, where it digs]`.
 - `buildings`: each with `at` (its middle), `front_deg` (which way its yard is), `size_m`, `storeys`, `began` (a date) and `days`.
 - `hours` of work. Say in the `sources`' notes what was seen and what is made up.
+
+### Hot springs
+
+A pack file `grounds/<slug>.json` with `springs` (`SpringsGround`). Step 16 puts them into `<city>.grounds.json`.
+
+- `lawn` (the grass of the clearing), `decks` (paved ground), and `pools`, each with its `ring`, `heat_c`, `depth_m` and where its `steps` go in. Over 26 °C a pool steams, and the more the warmer it is.
+- `paths` are the ways people go. The first begins at the gate, they meet at corners that they share, and one leads to the steps of each pool, which validation checks. Where a path crosses mapped water it needs a bridge. `bridges` are pairs of places from bank to bank.
+- `lamps`, `trees` (place, height and crown), `hours` and, if a source has it, `from`.
+- Keep real and made-up parts apart in the notes of `sources`.
 
 ### Food places and dishes
 

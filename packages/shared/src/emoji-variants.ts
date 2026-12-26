@@ -145,6 +145,8 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   golf: '⛳ 👌 ⛳👀 💪 😎⛳ 👀 🙂⛳',
   holed: '👏 ⛳👏 🎉 😄⛳ 💪😄 🏆 🙌',
   sliced: '🙈 😖 🌳😅 😬 🤦 😅 👀❓',
+  soaking: '♨️ 😌 ♨️😌 😊 🥰♨️ 😌💦 💆',
+  icy: '🥶 🥶💦 😬 🧊 😱💦 😆🥶 💦',
   unopened: '🚧 🚧🤔 🚧⏳ 👀🚧 🛣️ 🚧😅 🛣️😊',
   humming: '⚡ ⚡👂 🔌 ⚡😮 👂 ⚡⚡ 🔌👀',
 });
@@ -304,6 +306,8 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   bigscreen: 'nod',
   golf: 'nod',
   holed: 'hop',
+  soaking: 'sway',
+  icy: 'shake',
 };
 function moving(move: EmojiMove, moods: readonly EmojiMood[]) {
   return Object.fromEntries(moods.map((mood) => [mood, move]));

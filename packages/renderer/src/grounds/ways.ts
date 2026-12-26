@@ -30,3 +30,11 @@ export function alongLine(line: readonly Spot[], far: Float64Array, at: number):
   const t = Math.max(0, Math.min(1, (at - far[low - 1]!) / long));
   return { at: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], way: unit(minus(b, a)) };
 } // prettier-ignore
+
+/** A way turned toward another, no farther than that, radians. */
+export function turned(from: Spot, to: Spot, most: number): Spot {
+  const now = Math.atan2(from[1], from[0]);
+  const by = Math.atan2(from[0] * to[1] - from[1] * to[0], from[0] * to[0] + from[1] * to[1]);
+  const way = now + Math.max(-most, Math.min(most, by));
+  return [Math.cos(way), Math.sin(way)];
+}

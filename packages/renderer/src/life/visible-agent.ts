@@ -187,6 +187,8 @@ export type VisibleAgent = {
    * (drawings/low.ts). Boats and those `aboard` do so without it.
    */
   floats?: true;
+  /** People in a pool: on its water as well as on what is round it, and they have a bubble like anyone on land. */
+  bathing?: true;
   /** How high over the ground they stand, m, such as on a floor: it shows only while the map leans. */
   up?: number;
   /** Paddlers: at the reach (0) or the pull (1) of their stroke (life/people.ts). */

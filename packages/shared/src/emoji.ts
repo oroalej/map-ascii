@@ -136,6 +136,8 @@ export const EMOJI_MOODS = [
   'golf',
   'holed',
   'sliced',
+  'soaking',
+  'icy',
   'unopened',
   'humming',
 ] as const;
@@ -284,6 +286,8 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   golf: '⛳',
   holed: '👏',
   sliced: '🙈',
+  soaking: '♨️',
+  icy: '🥶',
   unopened: '🚧',
   humming: '⚡',
 };
