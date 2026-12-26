@@ -801,6 +801,40 @@ export const PowerLineGround = z.strictObject({
   wires: z.int().min(1).max(12),
   tied: z.array(LineEnd).min(1).optional(),
 });
+/** A garden with a maze of hedges (grounds.ts): its way in is at the end of the middle row that the bearing points to. */
+export const GardenGround = z.strictObject({
+  osm_id: OsmAreaId.optional(),
+  maze: z.strictObject({
+    at: LngLat,
+    bearing_deg: z.number().min(0).lt(360),
+    cells: z.tuple([z.int().min(5).max(31), z.int().min(5).max(31)]),
+    /** From the middle of one hedge to that of the next. */
+    cell_m: z.number().min(2.5).max(8),
+  }),
+  /** The first leads from the gate to the maze. */
+  paths: z.array(z.array(LngLat).min(2)).min(1),
+  path_m: z.number().min(1).max(6),
+  beds: z.array(GroundOval).default([]),
+  playground: z.strictObject({ at: LngLat, bearing_deg: z.number().min(0).lt(180) }).optional(),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+});
+/** A forest that was planted on what used to be a dump, instead of the grown wood that the map has there (grounds.ts). */
+export const YoungForestGround = z.strictObject({
+  name: z.string().min(1),
+  /** The wood on the map that this is instead of. */
+  osm_id: OsmAreaId,
+  ring: SimpleRing,
+  bearing_deg: z.number().min(0).lt(360),
+  rows_m: z.number().min(2).max(20),
+  trees_m: z.number().min(2).max(20),
+  /** The year the dump was closed. */
+  dump_until: Year,
+  /** How much of it was planted by when, row by row from the side to the right of the bearing. */
+  planted: z.array(z.strictObject({ by: Year, share: z.number().gt(0).max(1) })).min(1),
+  /** The year of the newest picture that shows how far its trees have grown. */
+  seen: Year,
+  gate: LngLat,
+});
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */
 export const SiteStructure = z
@@ -1492,6 +1526,8 @@ export function contentSchemas(languages?: readonly string[]) {
       estate: EstateGround.optional(),
       overgrown: OvergrownGround.optional(),
       site: BuildingSiteGround.optional(),
+      garden: GardenGround.optional(),
+      forest: YoungForestGround.optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
@@ -1513,10 +1549,12 @@ export function contentSchemas(languages?: readonly string[]) {
           v.power_lines,
           v.estate,
           v.overgrown,
+          v.garden,
+          v.forest,
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, a power station, a power line, an estate or overgrown streets',
+          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
         path: ['golf'],
       },
     );

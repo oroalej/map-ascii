@@ -20,3 +20,17 @@ it('covers every outline of a pack, however deep, and nothing where there is non
   ]);
   expect(groundBoxes([])).toBeUndefined();
 });
+
+it('covers all of a garden: its maze lies past the end of the paths', () => {
+  const garden = {
+    maze: { at: [123.2, 13.6], bearing_deg: 90, cells: [13, 11], cell_m: 5 },
+    paths: [[[123.2005, 13.6], [123.202, 13.6]]], // prettier-ignore
+    playground: { at: [123.201, 13.599], bearing_deg: 0 },
+  };
+  const [[west, south, east, north]] = groundBoxes([{ garden }]) as [[number, number, number, number]]; // prettier-ignore
+  // Half as long as from one corner of the maze to the other is 42.6 m.
+  expect(west).toBeCloseTo(123.2 - 42.6 / 108_200, 4);
+  expect(north).toBeCloseTo(13.6 + 42.6 / 111_320, 4);
+  expect(east).toBe(123.202);
+  expect(south).toBeLessThan(13.599);
+});

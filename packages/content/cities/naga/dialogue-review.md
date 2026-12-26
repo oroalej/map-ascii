@@ -736,6 +736,27 @@ Two moods are new, each with one set of four short words (8 lines): `unopened` f
 - New to the pack is `ugong` (hum, drone), the same word as in Tagalog.
 - To ask a Naga speaker: whether `ugong` is what they would say, and `mabukasan` for a road that opens.
 
+## The maze and the young forest (2026-12-26)
+
+Three moods are new, each with one set of four short words (12 lines): `lost` and `found` for visitors of the maze in the Ecology Park, and `sapling` for whoever waters the trees on the old Balatas dump. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | Bikol | English |
+| --- | --- | --- |
+| lost | Sain an agihan? | Which way now? |
+| lost | Sarado man digdi! | It's closed here too! |
+| lost | Nawawara na kita! | We're lost! |
+| lost | Balik kita, sala ini! | Let's go back, this is wrong! |
+| found | Uya na! Nakaabot na kita! | Here it is! We made it! |
+| found | Nanggana kita! | We won! |
+| found | Pano kita makakaluwas? | How do we get out? |
+| found | Masiram palan digdi! | It's nice here! |
+| sapling | Tubig para saindo, mga kahoy! | Water for you, trees! |
+| sapling | Dakula na an mga kahoy! | The trees are big now! |
+| sapling | Dati ining basurahan! | This used to be a dump! |
+| sapling | Magdakula kamo tulos! | Grow up quickly! |
+
+- To ask a Naga speaker: whether `nawawara` is what they would say of people who have lost their way, and `nanggana` for having won.
+
 ## Flag ceremonies and sports meets (2026-12-26)
 
 Seven one-speaker cheers with their other wordings, for the topics of `festive/assembly.ts` and `festive/meet.ts`. **No native speaker has checked them.** With these the catalog has 785 of 800 entries. The anthem (Lupang Hinirang, 1938) and the pledge (Panatang Makabayan) are in Filipino, as they are said, and only their first words are given.
