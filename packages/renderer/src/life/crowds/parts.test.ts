@@ -130,7 +130,7 @@ describe('where the tide takes the traffic', () => {
         drawExit(own, plain, own.first(main), exits, (i + 0.5) / 100),
       ).filter((one) => one === code).length;
     const before = share(life);
-    life.called = new Map([[code, 1]]);
+    life.called = { tricycle: new Map([[code, 1]]) };
     expect(share(life)).toBeGreaterThan(before * 1.4);
     life.called = undefined;
   });

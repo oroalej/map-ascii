@@ -293,6 +293,8 @@ export function projectMover(
   };
   if (m.roadSteering !== undefined) preview.roadSteering = m.roadSteering;
   if (m.roadBackoff !== undefined) preview.roadBackoff = m.roadBackoff;
+  if (m.livery !== undefined) preview.livery = m.livery;
+  if (m.pedals !== undefined) preview.pedals = m.pedals;
   if (m.emergency) preview.emergency = m.emergency;
   if (m.service) preview.service = m.service;
   if (m.siren) preview.siren = m.siren;

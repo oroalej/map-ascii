@@ -131,7 +131,7 @@ export function drawExit(
   share: number,
 ): number {
   const tide = life.drift * (DRIFT.minds[m.vehicle!] ?? 0),
-    called = m.vehicle === 'tricycle' ? life.called : undefined,
+    called = life.called?.[m.vehicle!],
     evening = life.marketLines.size > 0;
   if (!(tide || called || evening) || exits.length < 2)
     return exits[Math.floor(share * exits.length)]!;

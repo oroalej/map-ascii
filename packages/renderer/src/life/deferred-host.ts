@@ -23,6 +23,7 @@ export function deferredHost(
   let live: Parameters<LifeHost['setLive']> = [undefined];
   let toPlay: Parameters<LifeHost['play']> | undefined;
   let farmland: Parameters<LifeHost['setFarmland']>[0];
+  let areas: Parameters<LifeHost['setAreas']>[0] | undefined;
   let landfills: Parameters<LifeHost['setLandfills']>[0];
   const start = () => {
     if (disposed || !active() || waits()) return undefined;
@@ -30,6 +31,7 @@ export function deferredHost(
       host = create(routes);
       if (emergency !== initial.emergency) host.setEmergency(emergency);
       if (farmland) host.setFarmland(farmland);
+      if (areas) host.setAreas(areas);
       if (landfills) host.setLandfills(landfills);
       if (tiles) host.sync(...tiles);
       host.setLive(...live);
@@ -69,6 +71,11 @@ export function deferredHost(
       if (disposed) return;
       farmland = next;
       host?.setFarmland(next);
+    },
+    setAreas: (next: NonNullable<typeof areas>) => {
+      if (disposed) return;
+      areas = next;
+      host?.setAreas(next);
     },
     setLandfills: (next: typeof landfills) => {
       if (disposed) return;

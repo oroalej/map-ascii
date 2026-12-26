@@ -32,7 +32,7 @@ export const HOLE_LANES = {
    * whoever is out for the city.
    */
   careless: {
-    ...{ motorcycle: 0.35, tricycle: 0.4, bicycle: 0.1, default: 0.5 },
+    ...{ motorcycle: 0.35, tricycle: 0.4, bicycle: 0.1, pedicab: 0.15, default: 0.5 },
     ...{ ambulance: 1, police: 1, firetruck: 1, garbagetruck: 1, roller: 1 },
   } as Partial<Record<CraftType | 'default', number>>,
   /** Nobody goes out of their way for one less deep than this, 0-1. */
@@ -72,13 +72,15 @@ export const HOLE_LANES = {
   tile: 3,
 } as const;
 
-const NIMBLE: ReadonlySet<CraftType> = new Set(['motorcycle', 'tricycle', 'bicycle']);
+const NIMBLE: ReadonlySet<CraftType> = new Set([
+  ...(['motorcycle', 'tricycle', 'bicycle', 'pedicab'] as const),
+]);
 /** Where the wheels run, m right of the middle of a vehicle, as pothole-hits.ts has them. */
 const tracksOf = (vehicle: CraftType): readonly number[] => {
   const { width } = VEHICLES[vehicle],
     right = width * HITS.track;
   if (vehicle === 'motorcycle' || vehicle === 'bicycle') return [0];
-  return [vehicle === 'tricycle' ? -0.2 * width : -right, right];
+  return [vehicle === 'tricycle' || vehicle === 'pedicab' ? -0.2 * width : -right, right];
 };
 
 const CARE_SALT = 6131.807;

@@ -379,6 +379,9 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       atlas.cellsFor = null;
       atlas.drawDirty = true;
     },
+    setAreas(areas) {
+      if (atlas.options.cityLife?.rides?.tricycles) people.host.setAreas(areas);
+    },
     setSilt(silt) {
       slopes.mud = undefined;
       slopes.rivers = silt;

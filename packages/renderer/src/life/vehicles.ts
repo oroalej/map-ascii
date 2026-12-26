@@ -259,6 +259,20 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     // Two wheels and the rider (trim) between them.
     plan: ['TDBDDBH'],
   },
+  pedicab: {
+    fine: FINE_PLANS.pedicab,
+    height: 1.7,
+    length: 2.1,
+    width: 1.3,
+    // Pushed along by one pair of legs, with two in the sidecar.
+    speed: 0.42,
+    maxSpeed: 3.2,
+    curb: true,
+    paints: [P.blue, P.green, P.orange, P.sky, P.yellow, P.red],
+    mini: ['▪', '▪'],
+    // A bicycle on the left, its roofed sidecar for two on the right.
+    plan: ['TDBDBH', 'RARAR.', 'RARARG'],
+  },
   rowboat: {
     fine: FINE_PLANS.rowboat,
     height: 0.6,

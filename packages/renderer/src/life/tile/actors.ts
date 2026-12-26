@@ -2,6 +2,7 @@
 import {
   type CityLifeConfig,
   type CloudsHere,
+  type Livery,
   type MountainRain,
   type ParkingSlot,
   type PlaceKind,
@@ -209,6 +210,10 @@ export type Mover = {
   /** Vehicles and boats: which kind, and its paint (vehicles.ts `Paint`). */
   vehicle?: CraftType;
   paint: number;
+  /** The colors of its area (rides.ts): null where it is of none that has any. */
+  livery?: Livery | null | undefined;
+  /** Which of the pack's areas a pedicab belongs to. */
+  pedals?: number;
   /** Vehicles: which of the lanes on its side of the road it keeps to, 0–1 (`laneOffset`). */
   lane: number;
   /** Normalized lane intent; lane remains the original spawn draw. */
@@ -556,6 +561,7 @@ export type Parked = {
   hy: number;
   vehicle: CraftType;
   paint: number;
+  livery?: Livery | null | undefined;
   /** Whose hours it keeps, and its stable place in that slot's share (`classifyParked`). */
   slot?: ParkingSlot;
   share?: number;

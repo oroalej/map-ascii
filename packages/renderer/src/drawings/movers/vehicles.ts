@@ -26,7 +26,7 @@ import { TURNS, wayOf } from './facing';
 import { BUMP, LAMPED, TAILED } from './figures';
 import { beat, HALT, idOf, ownOf, restOf, whim } from './known';
 import { add, centerOf, count } from './list';
-import { HAIR, isPut } from './looks';
+import { HAIR, isPut, secondOf, strong } from './looks';
 import type { Pen } from './pen';
 import { burning, figure, mark } from './stamp';
 
@@ -35,6 +35,7 @@ const BY_HAND: Partial<Record<CraftType, FigureName>> = {
   tricycle: 'tricycle',
   motorcycle: 'motorcycle',
   bicycle: 'bicycle',
+  pedicab: 'pedicab',
   cart: 'cart',
   carabao: 'carabao',
   'hand-tractor': 'hand-tractor',
@@ -172,9 +173,12 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
   pen.body = agent.kind !== 'boat';
   const { height, length, width, fine } = VEHICLES[name];
   // From afar a fire truck is red all over, but for its ladder: so are its lamps while they are dark.
-  const accent = paintOf(
-    name === 'firetruck' && size > 2 ? paint : (ACCENTS[name] ?? (paint + 3) % PAINT_COUNT),
-  );
+  const accent = agent.livery
+    ? secondOf(agent.livery)
+    : paintOf(
+        name === 'firetruck' && size > 2 ? paint : (ACCENTS[name] ?? (paint + 3) % PAINT_COUNT),
+      );
+  const main = agent.livery ? strong(agent.livery[0]) : paintOf(paint);
   const byHand = BY_HAND[name];
   const own = ownOf(id, 22);
   if (byHand && (size < 4 || agent.kind !== 'vehicle')) {
@@ -190,7 +194,7 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
     const grazes = name === 'carabao' && (!time || restOf(agent, time) > HALT);
     // Some take a passenger or a box along; pedals and tracks turn while they move.
     if (byHand === 'motorcycle') step = +(own > 0.55) + +(own > 0.85);
-    if (byHand === 'bicycle' || byHand === 'hand-tractor')
+    if (byHand === 'bicycle' || byHand === 'pedicab' || byHand === 'hand-tractor')
       step = agent.parked || restOf(agent, time) > HALT ? 0 : beat(pen, agent, 5);
     if (agent.kind === 'vehicle') crown = paintOf(Math.floor(own * 97) % PAINT_COUNT);
     // It plods, or stands and swishes its tail.
@@ -212,7 +216,7 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
     if (agent.bathes !== undefined && (agent.kind !== 'boat' || size > 1)) pen.flags |= Flag.bare;
     if (agent.bathes !== undefined)
       figure(pen, 'carabao-bath', step, x, y, BATH.coat, BATH.horns, 0, BATH.horns);
-    else figure(pen, byHand, step, x, y, paintOf(paint), accent, rider, crown, 0, size, lit);
+    else figure(pen, byHand, step, x, y, main, accent, rider, crown, 0, size, lit);
     // An egret on its back, unless that is a character or two. One that steps is where the animal is
     // drawn, or the two would step at different times; one that glides keeps to its anchor.
     if (agent.rider && size < (agent.bathes === undefined ? 4 : 3) && count > first) {
@@ -280,7 +284,7 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
     },
     x,
     y,
-    paintOf(paint),
+    main,
     accent,
     load || paintOf(TARPS[Math.floor(own * TARPS.length)]),
     wide + tall,

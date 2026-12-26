@@ -10,6 +10,7 @@ import {
   variantOf,
 } from './classify';
 import { parseOsmDate } from './dates';
+import { unknownAreas } from './subdivisions';
 import {
   bboxContains,
   bboxesOverlap,
@@ -325,4 +326,9 @@ describe('geo', () => {
     expect(inBbox(1, 1, [0, 0, 1, 1])).toBe(true);
     expect(inBbox(1.1, 0.5, [0, 0, 1, 1])).toBe(false);
   });
+});
+
+it('finds the names of areas that are no subdivision', () => {
+  const areas = [{ name: 'Abella' }, { name: 'Peñafrancia' }];
+  expect(unknownAreas(['Abella', 'Penafrancia'], areas)).toEqual(['Penafrancia']);
 });

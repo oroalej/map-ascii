@@ -10,6 +10,7 @@ import {
   type ProcessionRoute,
   type RuntimeAccidents,
   type RuntimeCrowds,
+  type RuntimeRides,
   type RuntimeRoutes,
   type Landfill,
   type RuntimeStreetWorks,
@@ -32,6 +33,7 @@ import { Branches } from '../branches';
 import { Buyers } from '../buyers';
 import type { Bystanders } from '../bystander';
 import { makeCellGuard } from '../cell-guard';
+import { Rides } from '../rides';
 import { type Cloudburst, showersIn } from '../cloudburst';
 import { type Activity, activityLevels, MAX_VISIBLE_AGENTS, RETIRE } from '../config';
 import { complete } from '../cooperate';
@@ -422,6 +424,11 @@ export class LifeWorld {
     this.greeting?.clear();
     this.greeting = config && new TrainGreeting(config, this);
   }
+  /** The colors of tricycles, and pedicabs, by area, where the pack has them. */
+  rides?: Rides;
+  setRides(config: RuntimeRides | undefined) {
+    this.rides = config && new Rides(config);
+  }
   /** Those who go somewhere together, where the pack has them. */
   crowds?: Crowds;
   setCrowds(config: RuntimeCrowds | undefined) {
@@ -701,6 +708,7 @@ export class LifeWorld {
       'world',
       this.emojiOptions,
       this.stallRows,
+      this.rides,
     ).prepare();
     if (this.emergencyRouter) life.emergencyRouter = this.emergencyRouter;
     if (this.profiler) {

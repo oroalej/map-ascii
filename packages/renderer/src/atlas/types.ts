@@ -9,6 +9,7 @@ import type {
   ClimateConfig,
   DialogueChoice,
   EmergencyData,
+  SubdivisionArea,
   FacadeLook,
   BillboardLook,
   ScreenLook,
@@ -406,6 +407,8 @@ export type Atlas = {
   /** Install optional event routes after map startup; replace active event playback. */
   setProcessions(routes: readonly ProcessionRoute[]): void;
   setEmergency(data?: EmergencyData): void;
+  /** Where the city's subdivisions are, once that is loaded. */
+  setAreas(areas: readonly SubdivisionArea[]): void;
   /** How high the ground lies, for the clouds on the pack's mountain (`climate.mountain`). */
   setRelief(relief?: Relief): void;
   /** The rivers that turn brown after rain on that mountain. */

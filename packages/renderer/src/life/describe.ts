@@ -14,6 +14,7 @@ const crafts: Record<CraftType, string> = {
   bus: 'Bus',
   truck: 'Truck',
   bicycle: 'Bicycle',
+  pedicab: 'Pedicab',
   rowboat: 'Rowboat',
   motorboat: 'Motorboat',
   banca: 'Banca',
@@ -87,7 +88,7 @@ export function describeAgent(agent: VisibleAgent): string | null {
   if (agent.peddler) return `${agent.peddler.label} (simulated)`;
   let name = kinds[agent.kind];
   if (agent.vehicle && ['vehicle', 'boat', 'train'].includes(agent.kind)) {
-    name = crafts[agent.vehicle];
+    name = agent.craftName ?? crafts[agent.vehicle];
     const load = agent.tow?.load;
     if (load) name += ` with a damaged ${crafts[load.vehicle].toLowerCase()}`;
     if (agent.wreck) name = `Damaged ${name.toLowerCase()}`;
