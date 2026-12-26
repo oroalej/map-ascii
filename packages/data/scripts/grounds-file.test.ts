@@ -58,11 +58,31 @@ it('ships the yard of the road machines, with its gate where the city sends them
 
 it('ships the loading yards, each with its row of bays right by its gate', () => {
   const { docks = [] } = groundsFrom(file)!;
-  expect(docks.map(({ craft }) => craft).sort()).toEqual(['container', 'truck']);
+  expect(docks.map(({ craft }) => craft).sort()).toEqual(['container', 'truck', 'truck']);
+  // Only a factory's own trucks are of one color, and are loaded.
+  expect(docks.filter(({ loads }) => loads).map(({ paint }) => paint)).toEqual(['red']);
   const { lat, lng } = { lat: 111_000, lng: 108_000 };
   for (const { in: gate, row, bare, paved } of docks) {
     const off = [row.from, row.to].map((end) => Math.hypot((gate[0] - end[0]) * lng, (gate[1] - end[1]) * lat)); // prettier-ignore
     expect(Math.min(...off)).toBeLessThan(120);
     expect(!!bare).toBe(!paved);
+  }
+});
+
+it('ships what stands at the factory and along the long roofs, none of it far from the rest', () => {
+  const { works = [] } = groundsFrom(file)!;
+  expect(works).toHaveLength(3);
+  for (const { things, round, bare = [], parked } of works) {
+    const [lng, lat] = things[0]!.at;
+    for (const [x, y] of [
+      ...things.flatMap(({ at, to }) => [at, ...(to ? [to] : [])]),
+      ...round!,
+      ...bare,
+      ...parked.map(({ at }) => at),
+    ])
+      // prettier-ignore
+      expect(Math.hypot((x - lng) * 108_000, (y - lat) * 111_000)).toBeLessThan(260);
+    expect(things.some(({ kind, on }) => kind === 'fan' && on > 4)).toBe(true);
+    expect(things.some(({ kind }) => kind === 'lamp')).toBe(true);
   }
 });

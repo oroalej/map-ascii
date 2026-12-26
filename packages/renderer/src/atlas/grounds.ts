@@ -1,4 +1,4 @@
-import { isWorked, type BBox, type ClearedGround, type ClosedRoad, type Depot, type Grounds as Laid, type Landfill, type LoadingYard } from '@atlas/shared'; // prettier-ignore
+import { isWorked, type BBox, type ClearedGround, type ClosedRoad, type Depot, type Grounds as Laid, type Landfill, type LoadingYard, type Works } from '@atlas/shared'; // prettier-ignore
 import type * as GroundsModule from '../grounds';
 import type { Grounds } from '../grounds';
 import { clearedBy } from '../raster/grounds';
@@ -70,13 +70,13 @@ export class GroundsState {
   private lay(grounds: Laid, atlas: AtlasState) {
     this.era = atlas.timeline.era;
     const laid = thereBy(grounds, this.era);
-    const { courses, ponds, tilled = [], landfills, depots, docks, sites, open, roads = [], stations = [], lines = [] } = laid; // prettier-ignore
-    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && depots.length === this.laid.depots.length && docks.length === this.laid.docks.length && roads.length === this.laid.roads?.length && sites.length === this.laid.sites.length && overgrown(sites) === overgrown(this.laid.sites); // prettier-ignore
+    const { courses, ponds, tilled = [], landfills, depots, docks, works, sites, open, roads = [], stations = [], lines = [] } = laid; // prettier-ignore
+    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && depots.length === this.laid.depots.length && docks.length === this.laid.docks.length && works.length === this.laid.works.length && roads.length === this.laid.roads?.length && sites.length === this.laid.sites.length && overgrown(sites) === overgrown(this.laid.sites); // prettier-ignore
     if (same) return;
     this.laid = laid;
     this.all = undefined;
     if (this.asked) this.employ(atlas);
-    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...sites, ...(open?.fields ?? [])].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...docks.map(({ row }) => [row.from, row.to]), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...sites, ...(open?.fields ?? [])].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...docks.map(({ row }) => [row.from, row.to]), ...works.map(({ things }) => things.map(({ at: [lng, lat] }): [number, number] => [lng, lat])), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore
@@ -95,10 +95,19 @@ export function thereBy(
   landfills: Landfill[];
   depots: Depot[];
   docks: LoadingYard[];
+  works: Works[];
   roads: ClosedRoad[];
   sites: ClearedGround[];
 } {
-  const { ponds, landfills = [], depots = [], docks = [], roads = [], sites = [] } = grounds;
+  const {
+    ponds,
+    landfills = [],
+    depots = [],
+    docks = [],
+    works = [],
+    roads = [],
+    sites = [],
+  } = grounds;
   const there = ({ from = -Infinity }: { from?: number }) => (era ?? Infinity) >= from;
   return {
     ...grounds,
@@ -106,6 +115,7 @@ export function thereBy(
     landfills: landfills.filter(there),
     depots: era === undefined ? depots : [],
     docks: era === undefined ? docks : [],
+    works: era === undefined ? works : [],
     roads: roads.filter(there),
     sites: sites.filter(there).map((site) => clearedBy(site, era)),
   };

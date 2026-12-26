@@ -4,7 +4,7 @@ import { lngLatToTile } from '../../raster/geometry';
 import { activityLevels } from '../config';
 import type { VisibleAgent } from '../simulate';
 import { at, home, homePm, serviceTown } from '../testing/service';
-import { VEHICLES } from '../vehicles';
+import { Paint, VEHICLES } from '../vehicles';
 import { Plan } from './plan';
 
 const place = (x: number, y: number) => at([x, y]);
@@ -23,6 +23,8 @@ const STORE: LoadingYard = {
   row: { from: place(285, 110), to: place(303, 110), bays: 3, way: -Math.PI / 2 },
   ...{ lane: 8.5, wall: 5.5, craft: 'truck', forklifts: 1 },
 };
+/** One before a factory, whose trucks are all red and leave with what it makes. */
+const FACTORY: LoadingYard = { ...YARD, craft: 'truck', loads: true, paint: 'red' };
 const STREETS = [
   { id: 'road', points: [[20, 100], [180, 100], [440, 100], [580, 100]] as const }, // prettier-ignore
   { id: 'west', points: [[180, 20], [180, 100], [180, 240]] as const }, // prettier-ignore
@@ -57,8 +59,9 @@ const trucks = () => t.lives().flatMap(({ movers }) => movers.filter(({ service 
 describe.each([
   ['a warehouse', YARD],
   ['a store', STORE],
+  ['a factory', FACTORY],
 ] as const)('%s', (_, yard) => {
-  it('has trucks come, be emptied by forklifts, and leave; nobody touches or jumps', () => {
+  it('has trucks come, be emptied or loaded by forklifts, and leave; nobody touches or jumps', () => {
     t.world.setGrounds({ docks: [yard] });
     const labels = new Set<string>(),
       wrong: string[] = [];
@@ -81,20 +84,22 @@ describe.each([
         for (let k = i + 1; k < all.length; k++) {
           // The forks go under a truck's bed.
           const [a, b] = [one.fieldLabel!, all[k]!.fieldLabel!];
-          if (/unloading|taking/.test(a + b) && /being unloaded/.test(a + b)) continue;
+          if (a.startsWith('Forklift') !== b.startsWith('Forklift') && /being (un)?loaded/.test(a + b)) continue; // prettier-ignore
           if (touch(bodies[i]!, bodies[k]!)) wrong.push(`${a} touches ${b} at ${time.toFixed(1)}`);
         }
     }
     expect([...new Set(wrong)]).toEqual([]);
-    const name = yard.craft === 'truck' ? 'Delivery truck' : 'Container truck';
+    const name = yard.craft === 'truck' ? 'Delivery truck' : 'Container truck',
+      done = yard.loads ? 'loaded' : 'unloaded';
     for (const label of [
-      `${name} coming to be unloaded`,
-      `${name} backing up to be unloaded`,
-      `${name} being unloaded`,
+      `${name} coming to be ${done}`,
+      `${name} backing up to be ${done}`,
+      `${name} being ${done}`,
       `${name} starting its engine`,
       `${name} leaving`,
-      'Forklift unloading a truck',
-      'Forklift taking a pallet in',
+      ...(yard.loads
+        ? ['Forklift loading a truck']
+        : ['Forklift unloading a truck', 'Forklift taking a pallet in']),
     ])
       expect(labels).toContain(`${label} (simulated)`);
   });
@@ -118,6 +123,36 @@ describe('a loading yard', () => {
     expect(all.length).toBeGreaterThan(0);
     expect(all.length).toBeLessThan(4);
     expect(all.every(({ parked, vehicle }) => parked && vehicle === 'container')).toBe(true);
+  });
+
+  it('has trucks of one color come empty to a factory, and leave with what forklifts bring out', () => {
+    t.world.setGrounds({ docks: [FACTORY] });
+    const hauls = new Map<string, Set<string | undefined>>();
+    const note = (key: string, hauled?: string) => hauls.set(key, (hauls.get(key) ?? new Set()).add(hauled)); // prettier-ignore
+    for (let i = 0; i < 3000; i++) {
+      t.step(0.1);
+      for (const { fieldLabel, hauls, vehicle, paint } of seen()) {
+        note(fieldLabel!.split(' (')[0]!, hauls);
+        if (vehicle === 'truck') expect(paint).toBe(Paint.red);
+      }
+    }
+    expect([...hauls.get('Delivery truck coming to be loaded')!]).toEqual(['nothing']);
+    expect([...hauls.get('Delivery truck leaving')!]).toEqual(['crates']);
+    expect(hauls.get('Forklift loading a truck')).toEqual(new Set(['crates', undefined]));
+  });
+
+  it('sends its forklifts over a street behind the trucks and holds the traffic meanwhile', () => {
+    // Between the trucks and the wall, as inside a plant.
+    t = serviceTown([...STREETS, { id: 'inner', points: [[180, 126], [440, 126]] }], VIEW); // prettier-ignore
+    t.env = { rain: 0, minutes: 600, today: 20_000 };
+    t.world.setGrounds({ docks: [{ ...FACTORY, wall: 13 }] });
+    const over = () => seen().some(({ fieldLabel }) => fieldLabel!.startsWith('Forklift'));
+    const held = () => t.lives().some(({ blocks }) => [...blocks.values()].flat().length > 0);
+    t.until(over, 60, 0.1);
+    expect(over() && held()).toBe(true);
+    // Once both are in again it goes on.
+    t.until(() => !over() && !held(), 60, 0.1);
+    expect(held()).toBe(false);
   });
 
   it('is closed at night, in a storm and in the past', () => {

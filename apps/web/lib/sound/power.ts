@@ -170,6 +170,18 @@ export const POWER_LOOPS = {
     }
     return filter(out, 'low', 700, 0.6);
   },
+  /** Large fans side by side: air that their blades cut into, none quite as fast as the next, over the hum of their motors. */
+  fans(rand) {
+    const out = filter(filter(noise(6 * SOUND_RATE, rand), 'high', 90), 'low', 620, 0.6);
+    // Whole turns in the six seconds, so that it never catches.
+    const beats = [11.5, 12, 12.5].map((f) => f + Math.round(between(rand, -1, 1)) / 6);
+    for (let i = 0; i < out.length; i++) {
+      const cut = beats.reduce((sum, f) => sum + Math.sin((2 * Math.PI * f * i) / SOUND_RATE), 0);
+      out[i]! *= 0.75 + 0.11 * cut;
+    }
+    tone(out, 0, 6, 120, [0, 1, 1, 1], [0.05, 0.02]);
+    return out;
+  },
   /** Water on the wires: a fine dry crackle, twice in every turn of the mains, that comes and goes. */
   corona(rand) {
     const out = filter(filter(noise(5 * SOUND_RATE, rand), 'high', 2200), 'low', 7000);

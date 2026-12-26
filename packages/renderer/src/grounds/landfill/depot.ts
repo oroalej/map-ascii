@@ -20,6 +20,18 @@ export const yardOf = (depot: Depot, ground: Ground) => bareOf(depot.bare, () =>
 export const docksOf = (yard: LoadingYard, ground: Ground) =>
   yard.bare ? [bareOf(yard.bare, () => new Docks(yard), ground, false)] : [];
 
+/** Bare ground that nobody drives a way of their own on: round the barns of a farm, for one. */
+export function plainOf(ring: Depot['bare'], ground: Ground): Painted {
+  const bare = ring.map((at) => ground.meters(at)),
+    box = around(bare, 2);
+  const paint = () => {
+    const sheet = new Sheet(box, GRAIN);
+    sheet.ring(0, bare);
+    return sheet;
+  };
+  return { box, paint, uniforms: { u_face: FAR, u_open: [-1, 0], u_push: FAR } };
+}
+
 function bareOf(
   ring: Depot['bare'],
   planOf: () => Plan | Docks,

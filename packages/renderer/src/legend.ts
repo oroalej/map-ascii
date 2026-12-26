@@ -70,7 +70,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'covers' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'landfill' | 'building-ground' | 'machine-yard' | 'loading-yard' | 'large-fields' | 'open-country' | 'power-station' | 'closed-road' | 'courts' | 'pumps' | 'golf' | 'golfcart' | 'night-tables' | 'grills' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
+  | `info:${'shops' | 'tarps' | 'covers' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'landfill' | 'building-ground' | 'machine-yard' | 'loading-yard' | 'works' | 'large-fields' | 'open-country' | 'power-station' | 'closed-road' | 'courts' | 'pumps' | 'golf' | 'golfcart' | 'night-tables' | 'grills' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -255,6 +255,7 @@ const WILD: readonly (readonly [
     | 'building-ground'
     | 'machine-yard'
     | 'loading-yard'
+    | 'works'
     | 'large-fields'
     | 'open-country'
     | 'power-station'
@@ -292,6 +293,7 @@ const WILD: readonly (readonly [
   ['open-country', 'Open fields through the year (illustrative)', 'wW~:', 0x58c83c],
   ['machine-yard', 'Yard of road machines (simulated)', '#=%.:', 0xf2b632],
   ['loading-yard', 'Loading yard (simulated)', '#=O.:', 0xc99a62],
+  ['works', 'Fans, silos and stacks (simulated)', '+xO#', 0xc6d0d8],
   ['large-fields', 'Large fields worked by tractors (illustrative)', '=:=|', 0xc4643c],
   ['power-station', 'Power station and its lines (illustrative)', 'XxX#~', 0xd3dcec],
   ['closed-road', 'Unfinished road, closed to traffic (illustrative)', '=:+=', 0xe0674a],

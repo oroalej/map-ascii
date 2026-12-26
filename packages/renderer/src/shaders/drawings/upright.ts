@@ -106,6 +106,7 @@ void raise(int corner_, mat2 units, vec2 origin, float floor_, vec3 at, vec3 alo
     // One that moves has the look of its moment (shaders/drawings/streets.ts \`Moves\`).
     int shows = pictures >> 8, moves = int(along_.x + 0.5);
     if (moves == ${Moves.flies}) shows = flagLook(airAt(foot), int(along_.y));
+    else if (moves == ${Moves.spins}) shows = int(u_time * 3.0 + along_.y) % int(along_.z + 0.5);
     else if (moves != ${Moves.none}) {
       v_shine = 0.0;
       if (u_lamps > 0.0) shows = int(u_time * (moves == ${Moves.runs} ? 1.6 : 0.7) + 0.3 * along_.y) % int(along_.z + 0.5);

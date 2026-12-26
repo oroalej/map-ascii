@@ -93,7 +93,7 @@ export type Depot = {
 /**
  * Where trucks are unloaded behind a store or before a warehouse: from the street into a lane, along
  * that, and backward into a bay, where forklifts take what they bring in under the roof. Who that is
- * for is not known, so nothing says it.
+ * for is not known, so nothing says it. Before a factory they are loaded with what it makes instead.
  */
 export type LoadingYard = {
   id: string;
@@ -109,11 +109,49 @@ export type LoadingYard = {
   lane: number;
   wall: number;
   craft: (typeof YARD_CRAFTS)[number];
+  /** Whether they come empty, and forklifts bring out what they leave with. */
+  loads?: true;
+  /** All of them are of this color; each of its own otherwise. */
+  paint?: YardPaint;
   forklifts: number;
   /** When anybody works there, h. */
   hours: [number, number];
 };
 export const YARD_CRAFTS = ['container', 'truck'] as const;
+export const YARD_PAINTS = ['white', 'red', 'blue', 'green', 'yellow', 'orange'] as const;
+export type YardPaint = (typeof YARD_PAINTS)[number];
+/**
+ * What stands in the open or on the roofs where something is made or raised, such as at a factory or
+ * along a farm's barns. Who that is, and what of it is really there, only the pack's sources say.
+ */
+export type Works = {
+  id: string;
+  /** What of it is driven or walked bare. */
+  bare?: Place[];
+  things: WorksThing[];
+  /** The way that somebody who works there goes, over and over, and what is parked there meanwhile. */
+  round?: Place[];
+  parked: { craft: (typeof YARD_CRAFTS)[number]; at: Facing; paint?: YardPaint }[];
+  /** When anybody works there, and its vents steam, h. */
+  hours: [number, number];
+};
+export type WorksThing = {
+  kind: (typeof WORKS_THINGS)[number];
+  /** Its middle, and which way its longer side lies. */
+  at: Facing;
+  long: number;
+  wide: number;
+  high: number;
+  /** How high the roof is that it stands on, m; 0 on the ground. */
+  on: number;
+  /** A row of so `many`, evenly from there `to` here. */
+  to?: Place;
+  many?: number;
+  /** 0xRRGGBB, if it has a color that is known. */
+  paint?: number;
+};
+/** A fan that turns, a vent that steams, a silo, crates in stacks, and a lamp on a post that burns by night. */
+export const WORKS_THINGS = ['fan', 'vent', 'silo', 'crates', 'lamp'] as const;
 /** A field so large that tractors work it, along lines that lie `way`, radians from east round through south. */
 export type TilledField = {
   ring: Place[];
@@ -253,6 +291,7 @@ export type Grounds = {
   landfills?: Landfill[];
   depots?: Depot[];
   docks?: LoadingYard[];
+  works?: Works[];
   tilled?: TilledField[];
   open?: OpenCountry;
   roads?: ClosedRoad[];
@@ -335,7 +374,7 @@ function isDepot(value: unknown): value is Depot {
 }
 function isLoadingYard(value: unknown): value is LoadingYard {
   if (!value || typeof value !== 'object') return false;
-  const { id, bare, paved, row, lane, wall, craft, forklifts, hours, ...gate } = value as Partial<LoadingYard>; // prettier-ignore
+  const { id, bare, paved, row, lane, wall, craft, loads, paint, forklifts, hours, ...gate } = value as Partial<LoadingYard>; // prettier-ignore
   return (
     typeof id === 'string' &&
     [bare, paved].every((ring) => ring === undefined || places(ring, 3)) &&
@@ -346,6 +385,33 @@ function isLoadingYard(value: unknown): value is LoadingYard {
     row.bays > 1 &&
     [row.way, lane, wall, forklifts].every(Number.isFinite) &&
     YARD_CRAFTS.includes(craft!) &&
+    (loads === undefined || loads === true) &&
+    (paint === undefined || YARD_PAINTS.includes(paint)) &&
+    numbers(hours, 2)
+  );
+}
+const isWorksThing = (value: unknown) => {
+  const { kind, at, long, wide, high, on, to, many, paint = 0 } = value as Partial<WorksThing>;
+  return (
+    WORKS_THINGS.includes(kind!) &&
+    numbers(at, 3) &&
+    [long, wide, high, on].every(Number.isFinite) &&
+    (to ? numbers(to, 2) && Number.isInteger(many) && many! > 1 : many === undefined) &&
+    Number.isInteger(paint)
+  );
+};
+function isWorks(value: unknown): value is Works {
+  if (!value || typeof value !== 'object') return false;
+  const { id, bare, round, things, parked, hours } = value as Partial<Works>;
+  return (
+    typeof id === 'string' &&
+    (bare === undefined || places(bare, 3)) &&
+    (round === undefined || places(round, 2)) &&
+    every(things, isWorksThing) &&
+    every(parked, (one) => {
+      const { craft, at, paint } = one as Partial<Works['parked'][number]>;
+      return YARD_CRAFTS.includes(craft!) && numbers(at, 3) && (paint === undefined || YARD_PAINTS.includes(paint)); // prettier-ignore
+    }) &&
     numbers(hours, 2)
   );
 }
@@ -460,7 +526,7 @@ function isPowerLine(value: unknown): value is PowerLine {
 
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], depots = [], docks = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [] } = value as Partial<Grounds>; // prettier-ignore
+  const { courses, ponds, landfills = [], depots = [], docks = [], works = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [] } = value as Partial<Grounds>; // prettier-ignore
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -473,6 +539,7 @@ export const isGrounds = (value: unknown): value is Grounds => {
     Array.isArray(depots) &&
     depots.every(isDepot) &&
     every(docks, isLoadingYard) &&
+    every(works, isWorks) &&
     Array.isArray(tilled) &&
     tilled.every(isTilled) &&
     (open === undefined || isOpen(open)) &&

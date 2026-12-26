@@ -103,7 +103,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, YARD_CRAFTS, type Grounds } from './grounds'; // prettier-ignore
+import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, WORKS_THINGS, YARD_CRAFTS, YARD_PAINTS, type Grounds } from './grounds'; // prettier-ignore
 import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
@@ -537,7 +537,39 @@ export const LoadingYardGround = z.strictObject({
   lane_m: z.number().min(7).max(14),
   wall_m: z.number().min(4).max(20),
   craft: z.enum(YARD_CRAFTS),
+  /** They come empty and are loaded there, and all of them are of this color. */
+  loads: z.literal(true).optional(),
+  paint: z.enum(YARD_PAINTS).optional(),
   forklifts: z.number().int().min(1).max(4),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+});
+/** What a thing is painted. */
+const Paint = z.string().regex(/^#[0-9a-f]{6}$/, 'expected a color such as #c8242c');
+/** What stands in the open or on the roofs where something is made or raised (grounds.ts `Works`). */
+export const WorksGround = z.strictObject({
+  bare: SimpleRing.optional(),
+  things: z
+    .array(
+      Faced.extend({
+        kind: z.enum(WORKS_THINGS),
+        size_m: z.tuple([z.number().positive().max(40), z.number().positive().max(40)]),
+        high_m: z.number().positive().max(30),
+        /** How high the roof is that it stands on. */
+        roof_m: z.number().positive().max(30).optional(),
+        /** A row of so many, evenly from there to here. */
+        to: LngLat.optional(),
+        many: z.int().min(2).max(24).optional(),
+        paint: Paint.optional(),
+      }).refine(({ to, many }) => !to === !many, {
+        message: 'a row needs both where it ends and how many it has',
+        path: ['many'],
+      }),
+    )
+    .min(1),
+  round: z.array(LngLat).min(2).optional(),
+  parked: z
+    .array(Faced.extend({ craft: z.enum(YARD_CRAFTS), paint: z.enum(YARD_PAINTS).optional() }))
+    .default([]),
   hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
 });
 /** A field that tractors work, along lines of this bearing. */
@@ -1364,6 +1396,7 @@ export function contentSchemas(languages?: readonly string[]) {
       landfill: LandfillGround.optional(),
       depot: DepotGround.optional(),
       docks: LoadingYardGround.optional(),
+      works: WorksGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
       open: OpenGround.optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
@@ -1382,6 +1415,7 @@ export function contentSchemas(languages?: readonly string[]) {
           v.landfill,
           v.depot,
           v.docks,
+          v.works,
           v.tilled,
           v.open,
           v.site,
@@ -1391,7 +1425,7 @@ export function contentSchemas(languages?: readonly string[]) {
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, tilled or open fields, a building site, a closed road, a power station or a power line',
+          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, what stands at a factory or a farm, tilled or open fields, a building site, a closed road, a power station or a power line',
         path: ['golf'],
       },
     );

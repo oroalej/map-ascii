@@ -27,6 +27,7 @@ import { Power } from './power';
 import { PowerPeople } from './power/people';
 import { RoadWork } from './roadwork';
 import { Tilling } from './tilled';
+import { AtWorks } from './works';
 
 /** What the legend calls them. */
 type Name =
@@ -36,6 +37,7 @@ type Name =
   | 'building-ground'
   | 'machine-yard'
   | 'loading-yard'
+  | 'works'
   | 'power-station'
   | 'closed-road';
 /** One of them, and its outline, m. */
@@ -58,12 +60,22 @@ export class Grounds extends Troops {
     const [mowing, cleared, fills] = [
       new Mowing(courses, ground),
       new Cleared(laid.sites ?? [], ground),
-      new Fills(laid.landfills ?? [], laid.depots ?? [], laid.docks ?? [], ground),
+      new Fills(
+        laid.landfills ?? [],
+        laid.depots ?? [],
+        laid.docks ?? [],
+        laid.works ?? [],
+        ground,
+      ),
     ];
     const open = (this.open = new Open(laid.open, ground));
     this.power = new PowerPeople(laid.stations ?? [], ground);
     const steel = new Power(laid.stations ?? [], laid.lines ?? [], ground);
-    this.stand = steel.draw;
+    const atWorks = (this.works = new AtWorks(laid.works ?? [], ground));
+    this.stand = (...given) => {
+      steel.draw(...given);
+      atWorks.draw(...given);
+    };
     this.lawns = (...given) => {
       open.draw(...given);
       mowing.draw(...given);
@@ -81,6 +93,7 @@ export class Grounds extends Troops {
       open,
       new RoadWork(laid.roads ?? [], ground),
       this.power,
+      atWorks,
     ];
     const meters = (places: readonly LngLat[]) => places.map((at) => ground.meters(at));
     const those = (name: Name, all: readonly LngLat[][]): Part[] =>
@@ -93,6 +106,7 @@ export class Grounds extends Troops {
       landfills = [],
       depots = [],
       docks = [],
+      works = [],
       stations = [],
       roads = [],
       sites = [],
@@ -104,6 +118,7 @@ export class Grounds extends Troops {
       ...those('building-ground', sites.map(({ ring }) => ring)),
       ...those('machine-yard', depots.map(({ bare }) => bare)),
       ...those('loading-yard', docks.map(({ bare, paved, row }) => bare ?? paved ?? [row.from, row.to, row.to])),
+      ...those('works', works.flatMap(({ bare }) => (bare ? [bare] : []))),
       ...those('power-station', stations.flatMap(({ yard, gravel }) => [yard, ...gravel])),
       ...roads.map(({ line, wide }): Part => {
         const ring = bandOf(meters(line), wide / 2 + VERGE);
@@ -148,9 +163,10 @@ export class Grounds extends Troops {
   /** What stands there, over whatever else does: called for once in a frame (drawings.ts). */
   readonly stand: Drawing;
   private readonly power: PowerPeople;
+  private readonly works: AtWorks;
   /** What hums there, and the gullies while they run. */
   get places() {
-    return [...this.power.places, ...this.open.places];
+    return [...this.power.places, ...this.works.places, ...this.open.places];
   }
 
   /** What lies on the ground, among the other drawings (drawings.ts). */

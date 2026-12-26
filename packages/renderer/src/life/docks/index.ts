@@ -1,7 +1,7 @@
 /**
  * Where trucks are unloaded behind a store or before a warehouse (SPEC.md §4 "Loading yards"): one
- * comes in off the street, backs into a bay, forklifts take what it brings in under the roof, and it
- * drives off again. On the streets it is a service vehicle (life/service-vehicles.ts). All of it is
+ * comes in off the street, backs into a bay, forklifts take what it brings in under the roof, or
+ * bring out what it leaves with, and it drives off again. On the streets it is a service vehicle (life/service-vehicles.ts). All of it is
  * made up, and nothing says whose it is. Only in today's city, and only near the view.
  */
 import { bandVisibility, type DialogueWork, type EmojiMood, type LoadingYard } from '@atlas/shared';
@@ -14,7 +14,7 @@ import { drawSeedOf, hashString, sample } from '../random';
 import type { DrivingRun, ServiceRun } from '../service-vehicles';
 import type { LifeEnv, VisibleAgent } from '../simulate';
 import type { TapReply } from '../tap';
-import { VEHICLES } from '../vehicles';
+import { Paint, VEHICLES } from '../vehicles';
 import { Forklift } from './forklift';
 import { Lorry, LORRY } from './lorry';
 import { Plan, type Bay } from './plan';
@@ -28,22 +28,31 @@ export const DOCKS = {
   zoom: 16,
   /** How many of its bays have a truck as one comes there, by day and by night, 0-1. */
   taken: [0.8, 0.5],
+  /** The same before a factory, whose own trucks stand there in a line. */
+  lined: 0.95,
   /** So many pallets each brings, and so long after one was sent the next one is, s. */
   pallets: [4, 9],
   every: [20, 55],
+  /** Where a street runs along the wall a forklift goes over it while nobody drives nearer than this, m. */
+  crosses: 20,
   /** One says or shows something as often as this, 0-1. */
   says: 0.6,
   dust: 0.5,
 } as const;
-const LABELS = {
-  in: 'coming to be unloaded',
-  backs: 'backing up to be unloaded',
-  stands: 'being unloaded',
-  starts: 'starting its engine',
-  waits: 'waiting to leave',
-  out: 'leaving',
-  gone: 'leaving',
-} as const;
+const LABELS = (loads?: true) => {
+  const done = loads ? 'loaded' : 'unloaded';
+  return {
+    in: `coming to be ${done}`,
+    backs: `backing up to be ${done}`,
+    stands: `being ${done}`,
+    idle: `waiting to be ${done}`,
+    done: loads ? done : 'empty',
+    starts: 'starting its engine',
+    waits: 'waiting to leave',
+    out: 'leaving',
+    gone: 'leaving',
+  };
+};
 const NAMES = { container: 'Container truck', truck: 'Delivery truck' } as const;
 
 /** One on the streets, on its way there or off again. */
@@ -54,6 +63,7 @@ export class DocksWork {
   private readonly box: LngLatBounds;
   private readonly seed: number;
   private readonly bubbles: Bubbles;
+  private readonly labels: ReturnType<typeof LABELS>;
   private near = false;
   /** Whether somebody of it is in the way of the traffic. */
   private blocking = false;
@@ -66,6 +76,8 @@ export class DocksWork {
   private trips: Trip[] = [];
   private lorries: Lorry[] = [];
   private forklifts: Forklift[] = [];
+  /** Those that have a street between them and their truck. */
+  private crossing = new Set<Forklift>();
 
   constructor(
     private readonly yard: LoadingYard,
@@ -74,6 +86,7 @@ export class DocksWork {
     this.plan = new Plan(yard);
     this.seed = hashString(`docks/${yard.id}`) >>> 0;
     this.bubbles = new Bubbles(`docks/${yard.id}`);
+    this.labels = LABELS(yard.loads);
     this.box = boxOf([yard.row.from, yard.row.to, ...(yard.bare ?? [])]);
   }
 
@@ -105,14 +118,15 @@ export class DocksWork {
     return Math.round(this.roll(3, DOCKS.pallets));
   }
   private paint() {
-    const { paints } = VEHICLES[this.yard.craft];
-    return paints[Math.floor(this.roll(4) * paints.length)]!;
+    const { craft, paint } = this.yard,
+      { paints } = VEHICLES[craft];
+    return paint ? Paint[paint] : paints[Math.floor(this.roll(4) * paints.length)]!;
   }
-  /** As one comes there they are at it: some bays are taken, and what stands there is half empty. */
+  /** As one comes there they are at it: some bays are taken, and what stands there is half done. */
   private opens(works: boolean) {
     const { plan, yard, seed } = this;
     this.near = true;
-    const share = DOCKS.taken[works ? 0 : 1];
+    const share = yard.loads ? DOCKS.lined : DOCKS.taken[works ? 0 : 1];
     // One bay at least is taken, and one is free for the next truck.
     const { length } = plan.bays,
       first = Math.floor(this.roll(5) * length),
@@ -160,7 +174,8 @@ export class DocksWork {
     const { bay, run } = trip,
       { world, plan } = this;
     if (!run.life || !run.mover) return;
-    if (this.yard.craft === 'truck') run.mover.hauls = bay ? 'crates' : 'nothing';
+    if (this.yard.craft === 'truck')
+      run.mover.hauls = !bay === !!this.yard.loads ? 'crates' : 'nothing';
     if (!bay) return;
     run.pace = GATE.pace;
     const there = approach(world, plan, run as DrivingRun);
@@ -169,14 +184,24 @@ export class DocksWork {
     this.trips = this.trips.filter((one) => one !== trip);
     this.lorries.push(new Lorry(trip.id, trip.paint, plan, bay, this.pallets(), run.mover, from));
   }
-  /** The traffic waits as one of them turns there. */
+  /** The traffic waits as one of them turns there, or a forklift goes over a street. */
   private blocks() {
     const { length: long, width: wide } = VEHICLES[this.yard.craft],
       { lorries, plan, world } = this;
     const turning = lorries.filter(({ part }) => part !== 'stands' && part !== 'starts' && part !== 'waits'); // prettier-ignore
-    if (!turning.length && !this.blocking) return;
-    this.blocking = !!turning.length;
-    blocks(world, this, plan, turning.map(({ pose }) => ({ pose, long, wide }))); // prettier-ignore
+    const { length, width } = VEHICLES.forklift;
+    const there = [
+      ...turning.map(({ pose }) => ({ pose, long, wide })),
+      // The street is held where it goes over, until it is in again.
+      ...this.forklifts.flatMap((one) => {
+        if (one.part === 'inside' || !this.crossing.has(one)) return [];
+        const pose = { at: plan.between(one.bay), way: one.bay.pose.way };
+        return [{ pose, long: 2 * length, wide: width }];
+      }),
+    ];
+    if (!there.length && !this.blocking) return;
+    this.blocking = !!there.length;
+    blocks(world, this, plan, there);
   }
   private get moving() {
     return this.lorries.some(({ moves }) => moves);
@@ -197,11 +222,21 @@ export class DocksWork {
         const next = this.lorries.find((lorry) => lorry.part === 'stands' && lorry.left > 0 && this.isFree(lorry)); // prettier-ignore
         if (next && works) forklift.serves(next);
       }
+      if (works && forklift.isDue(dt) && !this.mayCross(forklift)) continue;
       const { lorry } = forklift;
       if (!forklift.step(dt, works) || !lorry) continue;
       lorry.since = 0;
-      this.remark(lorry, 'thumbs', 'emptied');
+      this.remark(lorry, 'thumbs', this.yard.loads ? undefined : 'emptied');
     }
+  }
+  /** Whether nobody comes along the street between the wall and the trucks, if there is one. */
+  private mayCross(forklift: Forklift) {
+    const { world, plan, crossing } = this,
+      [x, y] = plan.on,
+      at = plan.lngLat(plan.between(forklift.bay));
+    const street = laneAt(world, at, [x, y]) ?? laneAt(world, at, [-x, -y]);
+    crossing[street ? 'add' : 'delete'](forklift);
+    return !street || roomAt(world, at, DOCKS.crosses);
   }
   /** Whether no other forklift is at it, or at the ones beside it, whose doors are the same. */
   private isFree({ bay }: Lorry) {
@@ -286,15 +321,15 @@ export class DocksWork {
       admitted.push(present(as, agent));
     }; // prettier-ignore
     for (const lorry of this.lorries) {
-      const { part, pose, paint, left, v, mover, id } = lorry,
+      const { part, pose, paint, left, laden, v, mover, id } = lorry,
         served = this.forklifts.some((one) => one.lorry === lorry);
-      const label = part !== 'stands' || served ? LABELS[part] : left ? 'waiting to be unloaded' : 'empty'; // prettier-ignore
+      const label = this.labels[part !== 'stands' || served ? part : left ? 'idle' : 'done'];
       add(lorry, mover ?? lorry, pose, {
         ...{ vehicle: craft, paint, drawSeed: drawSeedOf(seed, hashString(id)) },
         ...(part === 'stands' && { parked: true }),
         ...(part === 'starts' && { starts: true }),
         ...(part === 'backs' && { backs: true }),
-        ...(craft === 'truck' && { hauls: left ? 'crates' : 'nothing' }),
+        ...(craft === 'truck' && { hauls: laden ? 'crates' : 'nothing' }),
         ...(bare && v > 1 && { dusty: DOCKS.dust }),
         fieldLabel: `${NAMES[craft]} ${label} (simulated)`,
       });
@@ -306,7 +341,7 @@ export class DocksWork {
       add(forklift, forklift, pose, {
         ...{ vehicle: 'forklift', paint: paints[i % paints.length]!, drawSeed: drawSeedOf(seed, i) }, // prettier-ignore
         ...(full && { hauls: 'crates' }),
-        fieldLabel: `Forklift ${full ? 'taking a pallet in' : 'unloading a truck'} (simulated)`,
+        fieldLabel: `Forklift ${this.yard.loads ? 'loading a truck' : full ? 'taking a pallet in' : 'unloading a truck'} (simulated)`,
       });
     }
   }
@@ -315,8 +350,9 @@ export class DocksWork {
     this.near = false;
     for (const { mover } of this.lorries) if (mover) this.world.forget(mover);
     this.lorries = [];
-    this.blocks();
     this.forklifts = [];
+    this.crossing.clear();
+    this.blocks();
     for (const trip of this.trips) {
       if (trip.bay) this.world.service.cancel(trip.id);
       trip.bay = undefined;

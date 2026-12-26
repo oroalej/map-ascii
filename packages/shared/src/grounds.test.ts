@@ -156,13 +156,40 @@ it('takes only a loading yard that is whole', () => {
     ...{ row: { from: place, to: place, bays: 4, way: 0 }, forklifts: 2, hours: [6, 20] },
   };
   const takes = (more: object) => isGrounds({ courses: [], ponds: [], docks: [{ ...yard, ...more }] }); // prettier-ignore
-  for (const right of [{}, { bare: ring }, { paved: ring, craft: 'truck' }]) expect(takes(right)).toBe(true); // prettier-ignore
+  for (const right of [{}, { bare: ring }, { paved: ring, craft: 'truck' }, { loads: true, paint: 'red' }]) expect(takes(right)).toBe(true); // prettier-ignore
   for (const wrong of [
     { in: place },
     { paved: ring.slice(1) },
     { craft: 'grader' },
+    { loads: 'yes' },
+    { paint: '#ff0000' },
     { row: { ...yard.row, bays: undefined } },
     { forklifts: 'two' },
+    { hours: [6] },
+  ])
+    expect(takes(wrong), JSON.stringify(wrong)).toBe(false);
+});
+
+it('takes only works whose things are whole', () => {
+  const at = [...place, 0];
+  const fan = { kind: 'fan', at, long: 1, wide: 1, high: 1, on: 6 };
+  const one = { id: 'barns', things: [fan], parked: [], hours: [6, 18] };
+  const takes = (more: object) => isGrounds({ courses: [], ponds: [], works: [{ ...one, ...more }] }); // prettier-ignore
+  for (const right of [
+    {},
+    { bare: ring, round: ring },
+    { things: [{ ...fan, to: place, many: 4 }] },
+    { parked: [{ craft: 'truck', at, paint: 'red' }] },
+  ])
+    expect(takes(right), JSON.stringify(right)).toBe(true);
+  for (const wrong of [
+    { things: [{ ...fan, kind: 'crane' }] },
+    { things: [{ ...fan, many: 4 }] },
+    { things: [{ ...fan, to: place }] },
+    { things: [{ ...fan, on: undefined }] },
+    { things: undefined },
+    { round: [place] },
+    { parked: [{ craft: 'bus', at }] },
     { hours: [6] },
   ])
     expect(takes(wrong), JSON.stringify(wrong)).toBe(false);
