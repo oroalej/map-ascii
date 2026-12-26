@@ -539,7 +539,7 @@ export function legendEntries(
       id: 'info:covers',
       classes: [],
       label: 'Umbrellas and sheets over market stalls (simulated)',
-      glyphs: far ? '%##' : '(=O=)#=#',
+      glyphs: far ? '%##' : '(=O=)',
       color: thing(UMBRELLAS[1][0]),
     });
   for (const fluff of [false, true]) {
