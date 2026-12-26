@@ -38,6 +38,12 @@ export const raisedOf = (height: number) => aloftOf(Math.min(height, TILT.talles
 export const aloftOf = (height: number) =>
   height * (TILT.relief + TILT.walls[0] / (height + TILT.walls[1]));
 
+/**
+ * Whether people whose head is seen so far from their feet stand upright on the screen, or as good as.
+ * Anybody else would lie there or stand on their head, so one looks down on them from above instead.
+ */
+export const isUpright = (across: number, down: number) => 1.4 * -down >= Math.abs(across);
+
 /** How high up a wall counts as so high (`raisedOf` turned round), m. */
 export function heightOf(raised: number): number {
   const [more, soon] = TILT.walls;
