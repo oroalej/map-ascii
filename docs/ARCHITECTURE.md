@@ -934,10 +934,10 @@ Static event crowds do not occupy simulated agents or receive worker ticks. Figu
 | `<city>.quarters.json` (gzipped) | < 10 KiB, and part of the startup JSON; a letter for each 40 m of ground and the soils (Naga: 3.5 KiB, packed by `packages/shared/src/grid.ts`) |
 | `<city>.roofs.json` (gzipped) | < 8 KiB, and part of the startup JSON; the large roofs' colors and a letter for each 120 m of ground (Naga: 5.2 KiB, packed the same way) |
 | `<city>.gatherings.json` (gzipped) | < 8 KiB, fetched once a school, a sports complex or a camp could be told apart (Naga: 4.2 KiB) |
-| `<city>.grounds.json` (gzipped) | < 16 KiB; the golf course, the ponds, the hot springs, the garden and the other grounds that no map has, fetched with the first tile that some of them may lie in (Naga: 9.3 KiB, packed) |
+| `<city>.grounds.json` (gzipped) | < 16 KiB; the golf course, the ponds, the hot springs, the garden and the other grounds that no map has, fetched with the first tile that some of them may lie in (Naga: 10.6 KiB, packed) |
 | `<city>.lay.json` (gzipped) | < 8 KiB; the roads and creeks that fields lie along (Naga: 6.1 KiB, 342 lines, packed by `packages/shared/src/coder.ts`) |
 | `<city>.greens.pmtiles` | < 800 KiB, of which only the tiles in view are fetched (Naga: 662 KiB) |
-| `<city>.houses.pmtiles` | < 800 KiB, of which only the tiles in view are fetched (Naga: 696 KiB, some 11,150 houses, tombs, traced roofs and new streets, and 186 rows to part) |
+| `<city>.houses.pmtiles` | < 800 KiB, of which only the tiles in view are fetched (Naga: 701 KiB, some 11,150 houses, tombs, traced roofs and new streets, and 186 rows to part) |
 | `<city>.beyond.pmtiles` | < 2 MiB, of which only the tiles in view are fetched, and none away from the city's line (Naga: 1.6 MiB) |
 | `<city>.runoff.json` (gzipped) | < 60 KiB; packed columns, coordinates in steps of 5e-6° (about half a meter), fetched only in hard rain |
 | Tile decode | off main thread; < 16 ms per tile on desktop. The river banks take up to 8 ms of it at z14, 6 ms at z15 and 4 ms at z16 (Naga, 2026-12-23, on a shared machine) |
