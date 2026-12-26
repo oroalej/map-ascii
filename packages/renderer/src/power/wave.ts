@@ -9,7 +9,7 @@
  * on: a head alone may go dark for a moment, and no place gets brighter more than twice in a second.
  */
 import { localMetricProjection, type EmojiMood } from '@atlas/shared';
-import type { StreetFixture } from '../life/fixtures';
+import { inRow, type StreetFixture } from '../life/fixtures';
 import { DUSK } from '../life/lamp-day';
 import { LampState, tinted, type VisibleLamp } from '../life/lights';
 import { sample } from '../life/random';
@@ -512,10 +512,11 @@ export class LampWave {
             const lamp = own[i];
             if (looks[i] === LIT_LOOK || !lamp) return fixture;
             const lone = fixture.kind === 'streetlight' && fixture.style === 'bulb';
+            const lit = lone || inRow(fixture);
             return {
               ...fixture,
               // The light on the ground goes by the lamp itself, which only grows.
-              ...(lone && { rising: lamp }),
+              ...(lit && { rising: lamp }),
               ...(lamp.head
                 ? { glow: lamp.head, tint: lamp.tint || (lone ? fixture.seed >> 3 : 0) }
                 : { out: true as const }),

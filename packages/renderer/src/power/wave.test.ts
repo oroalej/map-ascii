@@ -365,6 +365,23 @@ it('finds where lamps stand along a street, whichever way it runs', () => {
   expect(alongStreet([MIDDLE], false)).toEqual({ length: 0, shares: [0] });
 });
 
+it('tells how much light of a promenade is on the ground, but not of other rows', () => {
+  const lamps = Array.from({ length: 6 }, (_, i) => lamp(0, (i - 3) * 45, 0));
+  const styled = (style?: string) =>
+    lamps.map((one) => ({ ...fixtureOf(one), ...(style && { style }) }) as StreetFixture);
+  const [row, usual] = [styled('lantern'), styled()];
+  const { wave, frame } = setup(lamps);
+  let [rising, others] = [0, 0];
+  frame(50, { day: 0 });
+  for (let i = 0; i < 700; i++) {
+    frame(50);
+    for (const one of wave.fixtures(row)) rising += +('rising' in one);
+    for (const one of wave.fixtures(usual)) others += +('rising' in one);
+  }
+  expect(rising).toBeGreaterThan(0);
+  expect(others).toBe(0);
+});
+
 it('keeps a lone lamp’s own color, and tells how much of its light is on the ground', () => {
   const pale = 2 << 3;
   const lamps = Array.from({ length: 12 }, (_, i) =>

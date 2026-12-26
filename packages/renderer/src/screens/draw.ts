@@ -12,8 +12,8 @@ import { tiltUniforms } from '../drawings/tilt';
 import { drawEachWall } from '../drawings/walls';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { LONE_LAMP } from '../life/config';
-import type { StreetFixture } from '../life/fixtures';
+import { LONE_LAMP, ROW_LAMP, ROW_PAIR } from '../life/config';
+import { inRow, type StreetFixture } from '../life/fixtures';
 import { LampState, LAMP_TINTS } from '../life/lights';
 import { STREAK } from '../life/streaks';
 import { optionalProgram } from '../optional-programs';
@@ -31,7 +31,7 @@ export const LIGHT = {
   bright: 1.25,
   /** The light goes as a character comes to cover so much ground, m; so does the screen itself. */
   far: [2.6, 4.2],
-  /** At most so many lights a frame: those nearest to the middle of the view. */
+  /** At most so many lights a frame: those nearest to the middle of the view, promenades' last. */
   most: 48,
 } as const;
 /** Numbers a light: `a_at`, `a_size`, `a_left`, `a_right` and `a_form`. */
@@ -54,13 +54,28 @@ const placed =
   };
 
 type Lamp = Extract<StreetFixture, { kind: 'streetlight' }>;
-/** The lone lamps of a list of hardware, which is the same one until something changes. */
-const lone = new WeakMap<readonly StreetFixture[], readonly Lamp[]>();
-const loneOf = (fixtures: readonly StreetFixture[]) => {
-  let own = lone.get(fixtures);
+/**
+ * The lone lamps of a list of hardware, which is the same one until something changes, and the
+ * lanterns of its promenades, by the places in the street that they stand beside.
+ */
+type Lamps = { lone: readonly Lamp[]; pairs: readonly (readonly Lamp[])[] };
+const known = new WeakMap<readonly StreetFixture[], Lamps>();
+const lampsOf = (fixtures: readonly StreetFixture[]) => {
+  let own = known.get(fixtures);
   if (!own) {
-    own = fixtures.filter((one): one is Lamp => one.kind === 'streetlight' && one.style === 'bulb');
-    lone.set(fixtures, own);
+    const lone: Lamp[] = [],
+      pairs = new Map<string, Lamp[]>();
+    for (const one of fixtures) {
+      if (one.kind !== 'streetlight') continue;
+      if (one.style === 'bulb') lone.push(one);
+      if (!inRow(one)) continue;
+      const beside = one.roadCenter.join();
+      const pair = pairs.get(beside);
+      if (pair) pair.push(one);
+      else pairs.set(beside, [one]);
+    }
+    own = { lone, pairs: [...pairs.values()] };
+    known.set(fixtures, own);
   }
   return own;
 };
@@ -83,7 +98,7 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
   const shows = shown(frame, LIGHT.far);
   if (shows <= 0) return 0;
   const place = placed(frame);
-  const lights: { off: number; parts: readonly number[] }[] = [];
+  let lights: { off: number; parts: readonly number[] }[] = [];
   const shine = ({
     at,
     way = NOWHERE,
@@ -115,16 +130,44 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
     shine({ at, way, half: width / 2, reach: LIGHT.reach, high, bright: LIGHT.bright, colors });
   }
   shining(frame, shine);
-  for (const { out: off, state, tip, seed, rising } of loneOf(fixtures)) {
-    if ((off && !rising) || state === LampState.dead) continue;
-    // One that comes on may blink; its light on the ground only grows.
-    const { pool, tint } = rising ?? { pool: 1, tint: 0 };
-    if (!pool || frame.unpowered?.(tip)) continue;
-    const color = LAMP_TINTS[(tint || seed >> 3) - 1] ?? STREAK.colors.lamp;
+  /** How much of a lamp's light is on the ground, and which one it is; one that comes on may blink. */
+  const burns = ({ out: off, state, tip, rising }: Lamp) =>
+    (off && !rising) || state === LampState.dead || frame.unpowered?.(tip)
+      ? undefined
+      : (rising ?? { pool: 1, tint: 0 });
+  const { lone, pairs } = lampsOf(fixtures);
+  for (const lamp of lone) {
+    const { pool, tint } = burns(lamp) ?? { pool: 0, tint: 0 };
+    if (!pool) continue;
+    const color = LAMP_TINTS[(tint || lamp.seed >> 3) - 1] ?? STREAK.colors.lamp;
     const { radius: reach, high, strength } = LONE_LAMP;
-    shine({ at: tip, reach, high, bright: strength * pool, colors: [color, color] });
+    shine({ at: lamp.tip, reach, high, bright: strength * pool, colors: [color, color] });
   }
-  lights.sort((a, b) => a.off - b.off).splice(LIGHT.most);
+  const nearest = () => lights.sort((a, b) => a.off - b.off).slice(0, LIGHT.most);
+  // A long row must not put out what else shines there, so it gets what is left.
+  const others = nearest();
+  lights = [];
+  const together = metersPerPx * frame.box[0] > ROW_PAIR.from;
+  for (const pair of pairs) {
+    let [sum, at, color]: [number, Lamp['tip'], readonly number[]] = [0, pair[0]!.roadCenter, STREAK.colors.lamp]; // prettier-ignore
+    for (const lamp of pair) {
+      const { pool, tint } = burns(lamp) ?? { pool: 0, tint: 0 };
+      if (!pool) continue;
+      const own = LAMP_TINTS[tint - 1] ?? STREAK.colors.lamp;
+      if (!together) {
+        const { radius: reach, high, strength } = ROW_LAMP;
+        shine({ at: lamp.tip, reach, high, bright: strength * pool, colors: [own, own] });
+        continue;
+      }
+      sum += pool;
+      if (sum === pool) [at, color] = [lamp.tip, own];
+      else at = lamp.roadCenter;
+    }
+    const { radius: reach, strength } = ROW_PAIR;
+    if (sum)
+      shine({ at, reach, high: ROW_LAMP.high, bright: strength * sum, colors: [color, color] });
+  }
+  lights = [...others, ...nearest().slice(0, LIGHT.most - others.length)];
   lights.forEach(({ parts }, i) => out.set(parts, i * STRIDE));
   return lights.length;
 }

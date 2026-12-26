@@ -28,6 +28,7 @@ function market(
   closed?: () => boolean,
   hours = row.hours,
   shoppers = row.shoppers,
+  over: Partial<StallRow> = {},
 ) {
   const town = crowdTown(MORNING);
   town.until(() => false, 0.2);
@@ -45,14 +46,15 @@ function market(
   if (shoppers && 'evening' in shoppers) stalls.length = 0;
   const tiles = () => [{ tile: home, stalls }] as never;
   const it = new Market(tiles, () => rows),
-    rows = [{ ...row, hours, shoppers }] as StallRow[];
+    rows = [{ ...row, hours, shoppers, ...over }] as StallRow[];
   const view = new View(net.plan, town.bounds, closed);
   const signs: MarketSigns = { minutes, rain };
   const step = (dt: number, traffic: Traffic = () => [], now: CrowdNet = net, seen = view) =>
     it.step(dt, signs, now, seen, traffic);
   step(0.1);
   const { bounds } = town;
-  return { net, signs, stalls, bounds, step, folk: () => it.ways.flatMap(({ folk }) => folk) };
+  const folk = () => it.ways.flatMap(({ folk }) => folk);
+  return { net, signs, stalls, bounds, step, folk, people: () => it.people() };
 }
 const later = (seconds: number, each: () => void) => {
   for (let t = 0; t < seconds; t += 0.05) each();
@@ -123,7 +125,11 @@ describe('how full it is', () => {
       tables: [[18, 0], [20, 0.4], [25, 0]],
       busy: { weekdays: [5], tables: [[18, 0], [20, 1], [25, 0]] },
     } as const; // prettier-ignore
-    const strollers = { per_100m: 40, evening, pace: 3 } as unknown as StallRow['shoppers'];
+    const strollers = {
+      per_100m: 40,
+      evening,
+      stroll: { pace_mps: 3 },
+    } as unknown as StallRow['shoppers'];
     const t = market(20 * 60, 0, undefined, { from: 0, to: 24 }, strollers);
     const quiet = t.folk().length;
     expect(quiet).toBeGreaterThan(30);
@@ -231,6 +237,65 @@ describe('the shoppers', () => {
     t.stalls.length = 0;
     t.step(0.001, undefined, { ...net, ground: { ...net.ground } });
     expect(t.folk().every(({ front }) => !front)).toBe(true);
+  });
+});
+
+describe('those out for a walk by the river', () => {
+  const stroll = { per_100m: 50, hours: HOURS, stroll: { pace_mps: 4, view: 'north' } } as const;
+  const out = (rain = 0) => market(MORNING, rain, undefined, undefined, stroll, { side: 'south' });
+  const NORTH = -1;
+
+  it('keep to the edges, most on the side of the view, and many are two', () => {
+    const t = out();
+    const { folk } = t;
+    later(20, () => t.step(0.05));
+    const walk = folk().filter(({ phase, front }) => phase === 'walks' && !front);
+    // To the right of a street that runs east is south.
+    const north = walk.filter(({ y, way }) => y < way.link.points[1]!).length;
+    expect(north / walk.length).toBeGreaterThan(0.5);
+    const middle = walk.filter(({ off, way }) => Math.abs(off) < way.half - 2.6).length;
+    expect(middle / walk.length).toBeLessThan(0.15);
+    const two = folk().filter(({ company }) => company.length === 2).length / folk().length;
+    expect(two).toBeGreaterThan(0.25);
+    expect(two).toBeLessThan(0.55);
+    for (const { label } of folk()) expect(label).toBe('Person out for a stroll');
+  });
+
+  it('stop to look out, face that way, and walk on', () => {
+    const t = out();
+    let [looked, left] = [0, 0];
+    const at = new Set<object>();
+    later(60, () => {
+      t.step(0.05);
+      for (const [one, , doing] of t.people()) {
+        if (doing === 'view') {
+          at.add(one);
+          looked++;
+          if (one.left < 1) expect(one.hy).toBeLessThan(0.9 * NORTH);
+          expect(one.pose).toBeUndefined();
+        } else if (at.delete(one)) left++;
+      }
+    });
+    expect(looked).toBeGreaterThan(1000);
+    expect(left).toBeGreaterThan(10);
+    // One at each place.
+    const fronts = t.folk().flatMap(({ front }) => front ?? []);
+    expect(new Set(fronts).size).toBe(fronts.length);
+  });
+
+  it('leave the view as it begins to rain, and do not stop for it until it is over', () => {
+    const t = out();
+    later(30, () => t.step(0.05));
+    const looks = () => [...t.people()].filter(([, , doing]) => doing === 'view').length;
+    expect(looks()).toBeGreaterThan(10);
+    t.signs.rain = 1;
+    t.step(0.05);
+    expect(looks()).toBe(0);
+    later(60, () => {
+      t.step(0.05);
+      for (const [, , doing] of t.people()) expect(doing).not.toBe('view');
+    });
+    expect(t.folk().length).toBeGreaterThan(20);
   });
 });
 

@@ -30375,6 +30375,80 @@
       "speakers": [0]
     },
     {
+      "id": "river-stroll",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Presko an duros digdi!",
+          "en": "The breeze is fresh here!",
+          "fil": "Presko ang hangin dito!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Magpahingalo nguna kita digdi.",
+            "en": "Let's rest here for a while.",
+            "fil": "Magpahinga muna tayo rito."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "DÚROS: wind. Original line composed from words the catalog already has, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: digdi (here), nguna (for now) and the topic marker an."
+        }
+      ],
+      "conditions": {
+        "works": "at-river"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "river-lights",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Hilinga an mga ilaw sa salog!",
+          "en": "Look at the lights in the river!",
+          "fil": "Tingnan mo ang mga ilaw sa ilog!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kagayon kan salog ngunyang banggi!",
+            "en": "The river is so beautiful tonight!",
+            "fil": "Ang ganda ng ilog ngayong gabi!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "SÁLOG: river; ÍLAW: light. Original line composed from words the catalog already has, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: the topic marker an, its plural an mga and sa (in, at)."
+        }
+      ],
+      "conditions": {
+        "works": "at-river-lit"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
       "id": "night-grill",
       "kind": "cheer",
       "lines": [

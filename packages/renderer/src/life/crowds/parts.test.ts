@@ -115,7 +115,7 @@ describe('where the tide takes the traffic', () => {
     const fills = (shoppers: object) => life.marketLines.set(code >> 1, { row: { shoppers }, full: 1 } as never); // prettier-ignore
     fills({ per_100m: 50, hours: [] });
     expect(share()).toBe(before);
-    fills({ per_100m: 50, evening: { tables: [] }, pace: 3 });
+    fills({ per_100m: 50, evening: { tables: [] }, stroll: { pace_mps: 3 } });
     expect(share()).toBeGreaterThan(before * 1.4);
     life.packed = new Set([code]);
     expect(share()).toBe(before);
