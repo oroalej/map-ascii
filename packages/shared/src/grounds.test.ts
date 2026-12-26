@@ -22,3 +22,26 @@ it('takes only grounds that are whole', () => {
   ])
     expect(isGrounds(wrong)).toBe(false);
 });
+
+it('takes only a yard of road machines that is whole', () => {
+  const facing = [...place, 0];
+  const yard = {
+    ...{ id: 'yard', yard: ring, bare: ring, lane: 8, hours: [6, 18], heap: 0 },
+    ...{ in: facing, out: facing, loads: facing, digger: facing },
+    row: { from: place, to: place, crafts: ['grader', null, 'dumptruck'], way: 0 },
+    stands: [{ craft: 'excavator', at: facing }],
+    things: [{ kind: 'gravel', at: facing, long: 8, wide: 7 }],
+  };
+  const takes = (more: object) => isGrounds({ courses: [], ponds: [], depots: [{ ...yard, ...more }] }); // prettier-ignore
+  expect(takes({})).toBe(true);
+  for (const wrong of [
+    { bare: undefined },
+    { heap: 1 },
+    { in: place },
+    { row: { ...yard.row, crafts: ['grader', null] } },
+    { row: { ...yard.row, crafts: ['tank', 'grader'] } },
+    { things: [{ kind: 'gravel', at: facing }] },
+    { stands: [{ craft: 'excavator' }] },
+  ])
+    expect(takes(wrong), JSON.stringify(wrong)).toBe(false);
+});

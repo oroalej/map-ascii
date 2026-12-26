@@ -63,17 +63,16 @@ export const shotsOf = ({ par }: Hole) => Math.max(1, par - 2);
 /** How far along its hole a ball lies after so many shots, 0-1. */
 const reached = (hole: Hole, shot: number) => Math.min(1, (1.15 * shot) / (shotsOf(hole) + 0.15));
 
-/** Each corner cut off twice, so that nobody turns on the spot. */
+/** A closed way with each corner cut off twice, so that nobody turns on the spot. */
 function rounded(line: readonly Spot[]): Spot[] {
   let now = [...line];
   for (let pass = 0; pass < 2; pass++)
     now = now.flatMap((a, i): Spot[] => {
-      const b = now[i + 1];
-      if (!b) return [a];
+      const b = now[(i + 1) % now.length]!;
       const cut = (t: number): Spot => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-      return i ? [cut(0.25), cut(0.75)] : [a, cut(0.75)];
+      return [cut(0.25), cut(0.75)];
     });
-  return now;
+  return [...now, now[0]!];
 }
 
 /** How long a cart takes over so many m, s, and how far it is after some of that. */
@@ -121,7 +120,7 @@ export function roundOf(course: Course): Round {
     }
     places.push({ spot: off([cx, cy], last, 0, side * reach), stop: { hole: h, shot: shots, kind: 'green' } }); // prettier-ignore
   });
-  const way = rounded([...places.map(({ spot }) => spot), places[0]!.spot]);
+  const way = rounded(places.map(({ spot }) => spot));
   const far = lengthsOf(way);
   const stops: Stop[] = [];
   let [corner, clock, before] = [0, 0, 0];
@@ -156,6 +155,7 @@ export function roundOf(course: Course): Round {
 export type CartNow = {
   /** Which time round it is: the dice are others then. */
   seed: number;
+  lap: number;
   at: Spot;
   way: Spot;
   stop: Stop;
@@ -174,10 +174,12 @@ export function cartAt(round: Round, seed: number, cart: number, time: number): 
   const since = into - stop.comes;
   const to = stops[i + 1]?.at ?? far.at(-1)!;
   const at = stop.at + (since > stop.lasts ? driven(to - stop.at, since - stop.lasts) : 0);
-  // What it heads for lies about its own length ahead.
-  const [back, ahead] = [alongLine(way, far, at - 0.9).at, alongLine(way, far, at + 0.9).at];
+  // What it heads for lies about its own length ahead, and at the end of the way it begins again.
+  const all = far.at(-1)!;
+  const [back, ahead] = [at - 0.9, at + 0.9].map((so) => alongLine(way, far, (so + all) % all).at) as [Spot, Spot]; // prettier-ignore
   return {
     seed: seed + cart * 977 + (lap % 4096) * 131,
+    lap,
     at: alongLine(way, far, at).at,
     way: unit(minus(ahead, back)),
     stop,

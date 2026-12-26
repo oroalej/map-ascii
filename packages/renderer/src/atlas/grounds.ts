@@ -1,40 +1,45 @@
-import type { Grounds as Laid } from '@atlas/shared';
+import type { BBox, Grounds as Laid, Landfill } from '@atlas/shared';
+import type * as GroundsModule from '../grounds';
 import type { Grounds } from '../grounds';
-import type { LngLatBounds } from '../life/procession';
 import type { AtlasState } from './state';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
 
 /** How far out of view one of them may be when their part is fetched, degrees: about 300 m. */
 const SOON = 0.003;
+/** From farther up nothing of theirs can be told apart, but for what the tiles have of it. */
+const FROM = 14.5;
 
 /** The grounds that no map has (grounds/): golf courses, ponds, large fields, landfills and yards of road machines, which only who comes near them needs. */
 export class GroundsState {
-  private all: Grounds | undefined;
-  private boxes: readonly LngLatBounds[] | undefined;
+  private module: typeof GroundsModule | undefined;
   private asked = false;
+  /** What there is of them in the year on the map, and what that was made from. */
+  private all: Grounds | undefined;
+  private laid: ReturnType<typeof thereBy> | undefined;
+  private era: number | undefined;
+  private boxes: readonly BBox[] = [];
 
-  /** What there is of them in the year that the map shows. */
+  /** What there is of them in the year that the map shows, if the view is near any. */
   now(atlas: AtlasState): Grounds | undefined {
-    if (inPast(atlas)) return undefined;
     const { grounds } = atlas.tileCache.source;
-    if (!this.asked && grounds && atlas.modules.surfacesLoaded && this.near(grounds, atlas)) {
+    if (!grounds || atlas.camera.zoom < FROM || inPast(atlas)) return undefined;
+    if (!this.laid || atlas.timeline.era !== this.era) this.lay(grounds, atlas);
+    const [west, south, east, north] = viewBounds(atlas);
+    if (!this.boxes.some((box) => box[0] < east && box[2] > west && box[1] < north && box[3] > south)) return undefined; // prettier-ignore
+    if (!this.asked && atlas.modules.surfacesLoaded) {
       this.asked = true;
-      const { landfills, depots } = grounds;
-      if (landfills?.length || depots?.length)
-        atlas.people.host.setGrounds({
-          ...(landfills && { landfills }),
-          ...(depots && { depots }),
-        });
+      this.employ(atlas);
       void import('../grounds').then(
-        (of) => {
-          this.all = new of.Grounds(atlas.sky, grounds);
+        (module) => {
+          this.module = module;
           atlas.drawDirty = true;
         },
         // They stay as the tiles have them.
         () => {},
       );
     }
+    if (this.module) this.all ??= new this.module.Grounds(atlas.sky, this.laid!);
     return this.all;
   }
 
@@ -48,15 +53,39 @@ export class GroundsState {
     this.all?.clear();
   }
 
-  private near(
-    { courses, ponds, tilled = [], landfills = [], depots = [] }: Laid,
-    atlas: AtlasState,
-  ): boolean {
-    this.boxes ??= [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...[...landfills, ...depots].map(({ yard }) => yard)].map((ring) => {
+  /** Who works at a landfill or in a yard of road machines comes through the city's traffic (life/landfill/, life/depot/). */
+  private employ({ people, tileCache }: AtlasState) {
+    const { grounds } = tileCache.source,
+      { landfills, depots } = this.laid!;
+    if (grounds?.landfills?.length || grounds?.depots?.length)
+      people.host.setGrounds({ landfills, depots });
+  }
+
+  private lay(grounds: Laid, atlas: AtlasState) {
+    this.era = atlas.timeline.era;
+    const laid = thereBy(grounds, this.era);
+    const { courses, ponds, tilled = [], landfills, depots } = laid;
+    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && depots.length === this.laid.depots.length; // prettier-ignore
+    if (same) return;
+    this.laid = laid;
+    this.all = undefined;
+    if (this.asked) this.employ(atlas);
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...[...landfills, ...depots].map(({ yard }) => yard)]; // prettier-ignore
+    this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore
-    }); // prettier-ignore
-    const [west, south, east, north] = viewBounds(atlas);
-    return this.boxes.some((box) => box[0] < east && box[2] > west && box[1] < north && box[3] > south); // prettier-ignore
+    });
   }
+}
+
+/** What there was of them by then; undefined is today. Since when a yard has had its machines nobody says. */
+export function thereBy(grounds: Laid, era?: number) {
+  const { ponds, landfills = [], depots = [] } = grounds;
+  const there = ({ from = -Infinity }: { from?: number }) => (era ?? Infinity) >= from;
+  return {
+    ...grounds,
+    ponds: ponds.filter(there),
+    landfills: landfills.filter(there),
+    depots: era === undefined ? depots : [],
+  };
 }

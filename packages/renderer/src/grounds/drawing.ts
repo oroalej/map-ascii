@@ -4,14 +4,14 @@ import type { Drawing } from '../drawings/frame';
 import { windUniforms } from '../drawings/frame';
 import { sunshine } from '../drawings/shade';
 import { placeUniforms } from '../drawings/streets';
-import { meet, type Box, type Ground, type Spot } from '../fields/land';
+import type { Box, Ground, Spot } from '../fields/land';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import { floodUniforms } from '../life/flood';
 import { SKY } from '../life/sky';
 import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
-import { type Sheet } from './sheet';
+import type { Sheet } from './sheet';
 
 export type Laid = {
   name: string;
@@ -22,6 +22,14 @@ export type Laid = {
   uniforms?: Parameters<typeof setChangedUniforms>[1];
   /** Those that go with the program, such as textures of its own. */
   own?: (info: ProgramInfo) => Parameters<typeof setChangedUniforms>[1];
+};
+
+/** One of them: what it covers, m, and its sheet, which is painted once it first comes into view. */
+export type Painted = {
+  box: Box;
+  paint: () => Sheet;
+  sheet?: Sheet;
+  uniforms?: Laid['uniforms'];
 };
 
 /** Goes with the program, and so with the context. */
@@ -43,30 +51,20 @@ function textureOf(gl: GL, info: ProgramInfo, sheet: Sheet): WebGLTexture {
 const unwrapped = (origin: readonly number[], near: Spot) =>
   near.map((at, axis) => origin[axis]! + SKY.wrap * Math.round((at - origin[axis]!) / SKY.wrap)) as [number, number]; // prettier-ignore
 
-/** The ground in view, m, or none from where it isn't drawn: nothing else needs a sheet yet. */
-export function viewed(
-  { far }: Pick<Laid, 'far'>,
-  ground: Ground,
-  { view, slots, box, metersPerPx }: Parameters<Drawing>[3],
-): Box | undefined {
-  if (isFar(view.camera) || metersPerPx * box[0] > far) return;
-  const [x, y] = ground.meters([view.camera.lng, view.camera.lat]);
-  const [w, h] = [slots[0] * box[0] * metersPerPx * 0.6, slots[1] * box[1] * metersPerPx * 0.6];
-  return [x - w, y - h, x + w, y + h];
-}
-
 /** Draws those of the sheets that are in view. */
 export function drawSheets(
   laid: Laid,
   ground: Ground,
-  sheets: readonly { sheet: Sheet; uniforms?: Laid['uniforms'] }[],
+  sheets: readonly Painted[],
   ...[gl, programs, targets, frame]: Parameters<Drawing>
 ): void {
   const { view, grid, slots, box, metersPerPx, weather, lighting } = frame;
   if (!programs.roads || isFar(view.camera) || metersPerPx * box[0] > laid.far) return;
   const [x, y] = ground.meters([view.camera.lng, view.camera.lat]);
-  const there = viewed(laid, ground, frame)!;
-  const seen = sheets.filter(({ sheet }) => meet(sheet.box, there));
+  const [w, h] = [slots[0] * box[0] * metersPerPx * 0.6, slots[1] * box[1] * metersPerPx * 0.6];
+  const seen = sheets.filter(
+    ({ box: at }) => at[0] < x + w && at[2] > x - w && at[1] < y + h && at[3] > y - h,
+  );
   if (!seen.length) return;
   const info = optionalProgram(gl, programs, laid.name, laid.vertex, laid.fragment);
   if (!info) return;
@@ -89,7 +87,9 @@ export function drawSheets(
     programs.fullUniforms,
   );
   gl.bindVertexArray(programs.emptyVao);
-  for (const { sheet, uniforms } of seen) {
+  for (const one of seen) {
+    const { uniforms } = one;
+    const sheet = (one.sheet ??= one.paint());
     setChangedUniforms(
       info,
       { ...uniforms, u_sheet: textureOf(gl, info, sheet), u_sheetBox: [...sheet.box] },
