@@ -197,8 +197,6 @@ export type WildSound =
   | 'wires'
   // Bees in a tree in full flower (wildlife/tree-talk.ts).
   | 'bees'
-  // A grass cutter in an empty lot (wildlife/lot-cutters.ts).
-  | 'trimmer'
   // A ball on the floor of a covered court, and one that goes through the ring (raised/people.ts).
   | 'dribble'
   | 'basket';

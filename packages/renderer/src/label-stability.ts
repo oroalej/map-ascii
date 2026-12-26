@@ -1,10 +1,15 @@
-import type { LabelArea, LabelCandidate, LabelMode } from './labels';
+import { LabelRank, type LabelArea, type LabelCandidate, type LabelMode } from './labels';
 
 /** Below, above, right, left, or a whole word rotated along its street. */
 export type LabelSlot = 0 | 1 | 2 | 3 | -1;
 export type LabelMemoryEntry = { slot: LabelSlot; visible: boolean };
 export type LabelMemory = Map<number, LabelMemoryEntry>;
-export type LabelOrderKey = { label: LabelCandidate; focus: number; retained: number };
+export type LabelOrderKey = {
+  label: LabelCandidate;
+  focus: number;
+  rank: number;
+  retained: number;
+};
 export type PlaceStability = {
   memory?: LabelMemory;
   focus?: readonly number[];
@@ -12,6 +17,10 @@ export type PlaceStability = {
   commitMemory?: boolean;
   /** Physical viewport, including partial cells; defaults to the admission area. */
   screen?: LabelArea;
+  /** The selected feature, whose name shows even where it would wait. */
+  selected?: number;
+  /** Cells that names keep off where another place for them is free. */
+  clear?: readonly LabelArea[];
   /** Per-target sorting storage; keys are recalculated once per candidate. */
   order?: LabelOrderKey[];
 };
@@ -43,17 +52,17 @@ export function orderLabels(
   for (let i = 0; i < candidates.length; i++) {
     const label = candidates[i]!;
     const previous = stability.memory?.get(label.id);
-    const key = (keys[i] ??= { label, focus: Infinity, retained: 2 });
+    const key = (keys[i] ??= { label, focus: Infinity, rank: 0, retained: 2 });
     key.label = label;
     key.focus = focus.get(label.id) ?? Infinity;
+    // A landmark that waited goes after what showed before it; once on screen it is a landmark.
+    key.rank =
+      label.rank === LabelRank.landmarkLater && previous?.visible ? LabelRank.landmark : label.rank;
     key.retained = previous ? (previous.visible ? 0 : 1) : 2;
   }
   keys.sort(
     (a, b) =>
-      a.focus - b.focus ||
-      a.label.rank - b.label.rank ||
-      a.retained - b.retained ||
-      a.label.id - b.label.id,
+      a.focus - b.focus || a.rank - b.rank || a.retained - b.retained || a.label.id - b.label.id,
   );
   return keys.map(({ label }) => label);
 }

@@ -1,5 +1,7 @@
 /** Everybody who is to be drawn now. */
 import { bandVisibility, traitOf } from '@atlas/shared';
+import { characterMeters } from '../../characters';
+import { leastRank, RoadRank } from '../../raster/road-records';
 import { EXTENT, lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { EMPTY_PUFFS } from '../agent-frame';
 import { BIRD_SPECIES, BirdPose } from '../birds';
@@ -63,6 +65,7 @@ import {
 } from '../tile/flock-shape';
 import type { TileLife } from '../tile/tile-life';
 import { trainCars } from '../tile/trains';
+import { rankOf } from '../tile/lines';
 import { hasTurnSignals, visibleTurnSignal } from '../turn-signals';
 import { SPRAY, vehicleEffects } from '../vehicle-effects';
 import { STAMP_MIN_CELLS, VEHICLES } from '../vehicles';
@@ -121,6 +124,7 @@ export function visible(
   world.lots.fill(levels);
   const soaked = (weather.wet ?? weather.rain) > SPRAY.wet;
   const shows = (kind: AgentKind) => bandVisibility(LIFE_ZOOM[kind], zoom) >= 1;
+  const least = leastRank(characterMeters({ lng: center[0], lat: center[1], zoom }));
   const out: VisibleAgent[] = [];
   const tapOwners = world.tapSources;
   tapOwners?.begin();
@@ -267,6 +271,15 @@ export function visible(
     for (const m of life.movers) {
       if (!world.owns(life, m)) continue;
       if (!shows(m.kind) || !life.visibleMover(m, levels, share(m))) continue;
+      // From afar the small streets aren't drawn, and nobody drives where there is no street to be
+      // seen. A siren shows wherever it goes, and so does whoever is followed.
+      if (
+        m.kind === 'vehicle' &&
+        least > RoadRank.service &&
+        rankOf(life, m.line) < least &&
+        !(m.emergency || m.siren || inspection?.owner === m)
+      )
+        continue;
       if (scene instanceof ProcessionScene && m.kind === 'boat') continue;
       if (m.x < 0 || m.x >= EXTENT || m.y < 0 || m.y >= EXTENT) continue;
       if (m.train) {
