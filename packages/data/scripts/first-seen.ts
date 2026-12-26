@@ -38,7 +38,7 @@ async function firstSeen(slug: string): Promise<FirstSeen> {
     throw new Error(`no tiles at ${tiles}; run pnpm data:fetch first`);
   });
   const footprints = await readFootprints(tiles);
-  // The houses that ship beside it (17-houses.ts).
+  // The houses that ship beside it (18-houses.ts).
   const houses = join(paths.webTiles, `${slug}.houses.pmtiles`);
   const more = await access(houses).then(
     () => true,

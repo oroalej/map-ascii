@@ -6,9 +6,11 @@
  */
 import type { DialogueChoice } from '@atlas/shared';
 import type { DrawingFrame } from './drawings/frame';
+import { assembly } from './festive/assembly';
 import { linesByTopic, tellBubbles, type ToldBubble } from './festive/bubbles';
 import { christmas } from './festive/christmas';
 import { fiesta } from './festive/fiesta';
+import { meet } from './festive/meet';
 import { newYear } from './festive/new-year';
 import { parade } from './festive/parade';
 import { river } from './festive/river';
@@ -45,6 +47,8 @@ const LEANS_TO = 1.6;
 
 /** In the order they lie over each other. */
 const PARTS: readonly (() => Festivity)[] = [
+  assembly,
+  meet,
   undas,
   fiesta,
   christmas,
@@ -207,13 +211,20 @@ export class Festive {
     if (!this.busy) this.drawn = '';
     if (!this.laid) return;
     const changed = this.compose(stageView(frame));
-    layStage(gl, programs, targets, frame, this.stage, !changed);
+    layStage(gl, programs, targets, frame, this.stage, { same: !changed });
   }
 
   /** Whether the stage has somebody of the simulation already, once its picture is on the map (drawings/agents.ts). */
   readonly draws = (agent: VisibleAgent) => {
     const { frame, laid } = this;
-    return laid && !!frame && this.on.some((part) => part.draws?.(agent, frame));
+    const ours = !!agent.event || !!agent.eventGround;
+    return laid && !!frame && this.on.some((part) => (ours || part.anyone) && part.draws?.(agent, frame)); // prettier-ignore
+  };
+
+  /** Whether somebody has only made room for an event: nobody sees, hears or pokes them until it is over. */
+  readonly conceals = (agent: VisibleAgent) => {
+    const { frame, laid } = this;
+    return laid && !!frame && this.on.some((part) => part.anyone && part.draws?.(agent, frame));
   };
 
   /** A click on something that stands up is for whatever has its foot there, not for the ground behind. */

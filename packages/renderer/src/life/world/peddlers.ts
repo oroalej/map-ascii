@@ -5,7 +5,7 @@ import { metricFrame } from '../frames';
 import { type Body, PolygonIndex } from '../occupancy';
 import { type BodyBox, PEDDLER_ROUTE_WORK, PeddlerPopulation } from '../peddlers';
 import { hashString } from '../random';
-import { ACTOR_REACH_M, type LifeEnv } from '../tile/actors';
+import { ACTOR_REACH_M, type LifeEnv, type Stall } from '../tile/actors';
 import type { TileLife } from '../tile/tile-life';
 import { VEHICLES } from '../vehicles';
 import type { LifeWorld } from './life-world';
@@ -29,6 +29,17 @@ export function vendorGroundIndex(world: LifeWorld, terrain: GroundTerrain) {
   world.vendorGrounds.set(terrain, index);
   return index;
 }
+
+/**
+ * Whether a stall stands where none may. Those that line a street of the pack (`life.stalls`) also
+ * stand on the paving and in the parking spaces beside it.
+ */
+export const barsVendor = (
+  world: LifeWorld,
+  terrain: GroundTerrain,
+  { hours }: Stall,
+  bodies: readonly Body[],
+) => !hours && vendorGroundIndex(world, terrain).hits(bodies);
 
 /** `LifeWorld.ordinaryPeddlerBodies`. */
 export function ordinaryPeddlerBodies(world: LifeWorld, life: TileLife, near?: BodyBox): Body[] {

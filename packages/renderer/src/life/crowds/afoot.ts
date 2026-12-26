@@ -5,7 +5,7 @@
  */
 import { clamp, dist, type Point } from '../../math';
 import { PEOPLE } from '../config';
-import { walkFlap, type PersonLook } from '../people';
+import { walkFlap, type PersonLook, type PersonPose } from '../people';
 import { drawSeedOf } from '../random';
 import type { VisibleAgent } from '../visible-agent';
 import type { Plan } from './streets';
@@ -27,6 +27,10 @@ export type Figure = Point & {
   rank: number;
   /** Whether they have an umbrella for the rain. */
   umbrella: boolean;
+  /** How many bags they carry. */
+  bags?: number;
+  /** What the first of them does with their hands. */
+  pose?: PersonPose | undefined;
   label: string;
   /** What they are out for, for what they say. */
   scene: CrowdScene;
@@ -84,7 +88,7 @@ export function goOn(one: Afoot, dt: number): boolean {
 
 /** One of them as drawn; `still` while they stand. */
 export function figureOf(one: Figure, still: boolean, plan: Plan, rain: number): VisibleAgent {
-  const { x, y, hx, hy, walked, company, seed, umbrella, label } = one;
+  const { x, y, hx, hy, walked, company, seed, umbrella, bags, pose, label } = one;
   const [lng, lat] = plan.lngLat(one);
   const open = umbrella && rain > 0.05;
   return {
@@ -93,9 +97,11 @@ export function figureOf(one: Figure, still: boolean, plan: Plan, rain: number):
     flap: still ? 0 : walkFlap(walked, PEOPLE.stride),
     people: company.map((look, i) => ({
       ...look,
+      ...(pose && !i && { pose }),
       ...(open && look.figure === 'adult' && { figure: 'umbrella' as const }),
       flap: still ? 0 : walkFlap(walked, PEOPLE.stride, i & 1),
     })),
+    ...(bags && { bags }),
     fieldLabel: label,
     drawSeed: drawSeedOf(seed, 0),
   };

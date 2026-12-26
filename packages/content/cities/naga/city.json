@@ -19,9 +19,15 @@
   "building_heights": {
     "year": 2023,
     "mistyped": ["osm:way/23661875", "osm:way/23671239"],
-    "misread": ["osm:way/23664606", "osm:way/566858333", "open:9cfd03dea201", "open:d1f3c1305738"],
+    "misread": [
+      "osm:way/23664606",
+      "osm:way/566858333",
+      "open:9cfd03dea201",
+      "open:d1f3c1305738",
+      "osm:way/231215157"
+    ],
     "credit": "Building heights: Google Open Buildings 2.5D Temporal (CC BY 4.0), estimated from 2023 satellite pictures.",
-    "source": "Google Research, Open Buildings 2.5D Temporal, https://sites.research.google/gr/open-buildings/temporal . Machine estimates: 1.5 m off on average in its authors' own test, which covered only North America, Europe and Japan, so they may be further off here. A mapped or curated height wins, but for the two mistyped ones: OSM gives 25 storeys to houses of 166 and 23 square meters that the picture shows at 5 and 3.5 m. Misread: Almeda Ancestral House (15 m, but 8.5 to 9.5 m in the pictures of 2017 to 2021), an industrial building of one storey, osm:way/566858333, that reads 26 m from something narrow and tall at its edge (it climbs from 10 to 41 m and drops at once, as beside a mast), and two low buildings that take their height from a tall one beside them, open:9cfd03dea201 from IBM Naga (28.5 m) and open:d1f3c1305738 from an unmapped block (17 m)."
+    "source": "Google Research, Open Buildings 2.5D Temporal, https://sites.research.google/gr/open-buildings/temporal . Machine estimates: 1.5 m off on average in its authors' own test, which covered only North America, Europe and Japan, so they may be further off here. A mapped or curated height wins, but for the two mistyped ones: OSM gives 25 storeys to houses of 166 and 23 square meters that the picture shows at 5 and 3.5 m. Misread: Almeda Ancestral House (15 m, but 8.5 to 9.5 m in the pictures of 2017 to 2021), an industrial building of one storey, osm:way/566858333, that reads 26 m from something narrow and tall at its edge (it climbs from 10 to 41 m and drops at once, as beside a mast), and two low buildings that take their height from a tall one beside them, open:9cfd03dea201 from IBM Naga (28.5 m) and open:d1f3c1305738 from an unmapped block (17 m). The grandstand of the sports complex, osm:way/231215157, reads 19 m, which no source confirms: its tiers are drawn at the height under gatherings."
   },
   "seen_houses": {
     "credit": "More houses missing from OpenStreetMap: Google Open Buildings 2.5D Temporal (CC BY 4.0), seen in 2023 satellite pictures; outlines straightened.",
@@ -31,6 +37,133 @@
     "min_height_m": 4,
     "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",
     "source": "High Resolution Canopy Height Maps v2 (CHMv2) by WRI and Meta, https://registry.opendata.aws/dataforgood-fb-forestsv2/ . Over Naga its pictures are from December 2015 to September 2019, so a tree may have been cut or planted since. Kinds are unknown."
+  },
+  "gatherings": {
+    "calendar": {
+      "terms": [
+        { "from": { "month": 6, "day": 8 }, "to": { "month": 9, "day": 11 } },
+        { "from": { "month": 9, "day": 16 }, "to": { "month": 12, "day": 18 } },
+        { "from": { "month": 1, "day": 4 }, "to": { "month": 4, "day": 8 } }
+      ],
+      "holidays": [
+        { "month": 6, "day": 12 },
+        { "month": 8, "day": 21 },
+        { "month": 9, "weekday": 1, "nth": 1, "offset_days": -7 },
+        { "month": 11, "day": 1 },
+        { "month": 11, "day": 2 },
+        { "month": 11, "day": 30 },
+        { "month": 12, "day": 8 }
+      ],
+      "sources": [
+        {
+          "title": "DepEd Order No. 9, s. 2026: school calendar of 2026-2027, as told by the Manila Bulletin (April 20, 2026)",
+          "url": "https://mb.com.ph/2026/04/20/back-to-school-deped-sets-june-8-opening-of-classes-for-sy-20262027",
+          "note": "Classes from June 8, 2026 to April 8, 2027, in three terms: the second from September 16, the third from January 4. Every year goes by these dates here, though the department sets new ones. The last day of the first term, Friday, September 11, and of the second, December 18, are read from the weeks named for them."
+        },
+        {
+          "title": "Philippine Daily Inquirer: Holidays, special non-working days for 2027 (Proclamation No. 1427)",
+          "url": "https://newsinfo.inquirer.net/2303491/list-holidays-special-non-working-days-for-2027",
+          "note": "The holidays that keep their date or their weekday and fall in a term. Holy Week and the feasts of the Islamic and the Chinese calendar, which move, are left out."
+        }
+      ]
+    },
+    "ceremony": {
+      "weekday": 1,
+      "at": 425,
+      "flag": "PH",
+      "also": [
+        { "school": "osm:way/871497903", "near": [123.2337, 13.6459] },
+        { "school": "osm:way/222268858", "near": [123.185179, 13.63033] },
+        { "school": "osm:way/276457427", "near": [123.1883, 13.6285] },
+        { "school": "osm:way/383244706", "near": [123.1828, 13.625] }
+      ],
+      "uniforms": [{ "school": "osm:way/871497903", "shirt": "#a9cdf5", "legs": "#46589c" }],
+      "sources": [
+        {
+          "title": "Republic Act No. 8491, the Flag and Heraldic Code of the Philippines, section 18",
+          "url": "https://lawphil.net/statutes/repacts/ra1998/ra_8491_1998.html",
+          "note": "All government offices and educational institutions observe the flag-raising ceremony every Monday morning."
+        },
+        {
+          "title": "DepEd Order No. 40, s. 1989: flag ceremony in schools",
+          "url": "https://www.deped.gov.ph/?p=11759",
+          "note": "Pupils stand in formation and face the flag while it goes up, and pledge to it after that. The hour, how many come, that they stand by class with their teachers beside them, and how they walk to their rooms are illustrative. Which corner of the grounds each school uses was found by the pipeline, from the open ground nearest to its buildings, not surveyed."
+        },
+        {
+          "title": "Ateneo de Naga University: History, and Facts and Figures",
+          "url": "https://www.adnu.edu.ph/history/",
+          "note": "The first flag ceremony of the Senior High School, on June 6, 2016, was held in front of the Four Pillars, the front of the main building on Ateneo Avenue; Facts and Figures (https://www.adnu.edu.ph/facts-figures/) has the Senior High School there, and the grade school and junior high school in Pacol. That the front is the side toward the avenue's end is read from the outline and the road."
+        },
+        {
+          "title": "Ateneo de Naga University Junior High School Student Handbook, 2026 revised edition",
+          "url": "https://www.adnu.edu.ph/wp-content/uploads/2026/10/ADNU-JHS-Student-Handbook-2026-Revised-Edition.pdf",
+          "note": "Powder blue polo or blouse, dark navy pants or skirt. Navy is drawn lighter than it is, or it could not be seen on a dark map. What pupils of the other schools wear is illustrative."
+        },
+        {
+          "title": "University of Nueva Caceres: programs",
+          "url": "https://unc.edu.ph/unc-undergraduate-programs/",
+          "note": "Kindergarten, elementary, junior and senior high school on its campus, whose pupils line up on its open ground."
+        },
+        {
+          "title": "Universidad de Sta. Isabel de Naga (Wikipedia)",
+          "url": "https://en.wikipedia.org/wiki/Universidad_de_Sta._Isabel_de_Naga",
+          "note": "Its Basic Education Department, from preschool to senior high school, is on the main campus."
+        }
+      ]
+    },
+    "venues": [
+      {
+        "id": "metro-naga-sports-complex",
+        "title": { "en": "Metro Naga Sports Complex" },
+        "stand": {
+          "center": [123.2359398, 13.6466785],
+          "length_m": 118,
+          "depth_m": 17,
+          "height_m": 6
+        },
+        "track": {
+          "center": [123.2368367, 13.6466759],
+          "bearing": 0,
+          "length_m": 173,
+          "width_m": 86.4,
+          "lanes": 8,
+          "lane_m": 1.22
+        },
+        "field": { "center": [123.2368356, 13.6466751], "length_m": 97, "width_m": 49.4 },
+        "meets": {
+          "starts": [
+            { "month": 10, "weekday": 3, "nth": 3, "offset_days": 0 },
+            { "month": 11, "weekday": 3, "nth": 3, "offset_days": 0 },
+            { "month": 2, "weekday": 1, "nth": 2, "offset_days": 0 }
+          ],
+          "days": 3,
+          "hours": [450, 1050]
+        },
+        "since": 1997,
+        "sources": [
+          {
+            "title": "Naga City Tourism: Metro Naga Sports Complex",
+            "url": "https://tourism.naga.gov.ph/attractions/metro-naga-sports-complex/",
+            "note": "Built in 1997, with a rubberized track oval of 400 m and a grandstand for about 15,000 people."
+          },
+          {
+            "title": "OpenStreetMap ways 1208006588 and 231215157, and Copernicus Sentinel-2, April 18, 2026",
+            "url": "https://www.openstreetmap.org/way/1208006588",
+            "note": "Where the field and the grandstand lie, and how large they are. The satellite picture (contains modified Copernicus Sentinel data 2026) shows a red-brown ring round a grass field and a pale, long stand west of it. Eight lanes of 1.22 m are the standard for such a track. How high the stand is, and that its tiers are open to the sky all along, is illustrative."
+          },
+          {
+            "title": "City Government of Naga: Metro Naga Sports Complex rehab gets green light (2026)",
+            "url": "https://www2.naga.gov.ph/metro-naga-sports-complex-rehab-gets-green-light/",
+            "note": "Works on the grandstand and the running lanes from January 2026 to January 2027. The map shows it finished."
+          },
+          {
+            "title": "City Government of Naga: Palarong Bicol reels off in Naga February 7-13 (2016)",
+            "url": "https://www.naga.gov.ph/news/sports/palarong-bicol-reels-off-in-naga-february-7-13/",
+            "note": "Teams from all over the region paraded and competed here. The days in October and November stand for the meets of the city's own schools; their dates, the races and all people are simulated."
+          }
+        ]
+      }
+    ]
   },
   "greens": {
     "scenes": [
@@ -1308,7 +1441,24 @@
         "id": "j-hernandez-avenue",
         "roads": ["osm:way/1017413433", "osm:way/1017413434"],
         "hours": { "from": 5, "to": 22 },
-        "spacing_m": 5,
+        "spacing_m": 3.8,
+        "shoppers": {
+          "per_100m": 75,
+          "hours": [
+            [4.5, 0],
+            [5.5, 0.55],
+            [6.5, 1],
+            [9.5, 1],
+            [11, 0.75],
+            [12.5, 0.4],
+            [14, 0.25],
+            [16, 0.35],
+            [17.5, 0.65],
+            [19.5, 0.55],
+            [21, 0.25],
+            [22, 0]
+          ]
+        },
         "source": [
           {
             "title": "Naga City Ordinance No. 2025-094: J. Hernandez Avenue as vendors' area from 5 to 10 PM",
@@ -1323,7 +1473,7 @@
           {
             "title": "PhilNews, 2025-02-01: Sidewalk vendors still occupy pedestrian lanes around the Naga City People's Mall",
             "url": "https://philnews.ph/?p=1219738",
-            "note": "How many stalls there are, and where each stands, is illustrative"
+            "note": "How many stalls and shoppers there are at which hour, where they stand and what the stalls have over them is illustrative"
           }
         ]
       },
@@ -1337,12 +1487,27 @@
           "osm:way/838924069"
         ],
         "hours": { "from": 5, "to": 19 },
-        "spacing_m": 7,
+        "spacing_m": 4.6,
+        "shoppers": {
+          "per_100m": 75,
+          "hours": [
+            [4.5, 0],
+            [5.5, 0.5],
+            [6.5, 1],
+            [9.5, 1],
+            [11, 0.7],
+            [12.5, 0.35],
+            [14, 0.2],
+            [16, 0.28],
+            [17.5, 0.35],
+            [19, 0]
+          ]
+        },
         "source": [
           {
             "title": "PhilNews, 2025-02-01: Sidewalk vendors still occupy pedestrian lanes around the Naga City People's Mall",
             "url": "https://philnews.ph/?p=1219738",
-            "note": "How many stalls there are, and where each stands, is illustrative"
+            "note": "How many stalls and shoppers there are at which hour, where they stand and what the stalls have over them is illustrative"
           },
           {
             "title": "Naga City Ordinance No. 2024-020: Satellite and Public Market Ordinance, section 12(m)",
@@ -3927,6 +4092,42 @@
           {
             "title": "ASCII Atlas: when a picked season is shown (2026-12-24)",
             "note": "The moment shown when a visitor picks the season is this project's choice of when most of its simulated scenes are on, not a schedule. November 1 at 19:00: by the season's own curve the cemeteries are at their fullest, with candles lit after dark."
+          }
+        ]
+      },
+      {
+        "id": "sports-meet",
+        "title": { "en": "Sports meet" },
+        "window": {
+          "anchor": { "month": 2, "weekday": 1, "nth": 2, "offset_days": 0 },
+          "days_before": 0,
+          "days_after": 2
+        },
+        "moment": { "day": 1, "at": 900 },
+        "gathering": "sports-meet",
+        "sources": [
+          {
+            "title": "City Government of Naga: Palarong Bicol reels off in Naga February 7-13 (2016)",
+            "url": "https://www.naga.gov.ph/news/sports/palarong-bicol-reels-off-in-naga-february-7-13/",
+            "note": "The region's schools met at the Metro Naga Sports Complex in the second week of February 2016. The three days shown each year, and the hour, are illustrative: Naga is not the host every year."
+          }
+        ]
+      },
+      {
+        "id": "flag-ceremony",
+        "title": { "en": "Flag ceremony" },
+        "window": {
+          "anchor": { "month": 6, "weekday": 1, "nth": 2, "offset_days": 0 },
+          "days_before": 0,
+          "days_after": 0
+        },
+        "moment": { "day": 0, "at": 425 },
+        "gathering": "flag-ceremony",
+        "sources": [
+          {
+            "title": "DepEd Order No. 9, s. 2026: school calendar of 2026-2027, as told by the Manila Bulletin (April 20, 2026)",
+            "url": "https://mb.com.ph/2026/04/20/back-to-school-deped-sets-june-8-opening-of-classes-for-sy-20262027",
+            "note": "Classes open on Monday, June 8, 2026, so the first Monday's ceremony stands for all of them. That other years open on the second Monday of June too is a guess."
           }
         ]
       }

@@ -75,6 +75,7 @@ export default async function CityPage({ params }: Props) {
         )}
         roofs={!!city.roof_colors}
         grounds={groundBoxes(content.grounds)}
+        gatherings={!!city.gatherings}
         humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}
         hasTours={content.tours.length > 0}

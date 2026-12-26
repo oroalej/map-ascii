@@ -4,6 +4,7 @@ import type { LocalizedText, Source } from './schemas';
 import type { SeasonalPoint, CarnivalComponent, CarnivalRide } from './seasonal-record';
 import type { SeasonEmojiEntry } from './emoji';
 import type { SeasonRevels, SeasonVigil } from './revels';
+import type { GatheringKind } from './gatherings';
 export * from './seasonal-record';
 
 /** Selected source ways, optionally trimmed to the frontage of an OSM feature. */
@@ -124,6 +125,8 @@ export type SeasonConfig = {
   vigils?: SeasonVigil[];
   shows?: SeasonShow[];
   christmas?: SeasonChristmas;
+  /** What of the school year goes on, whatever the day says (gatherings.ts). */
+  gathering?: GatheringKind;
   sources: Source[];
 };
 
@@ -198,6 +201,7 @@ export function runtimeSeason(season: SeasonConfig): RuntimeSeasonConfig {
     vigils,
     shows,
     christmas,
+    gathering,
   } = season;
   return {
     id,
@@ -216,6 +220,7 @@ export function runtimeSeason(season: SeasonConfig): RuntimeSeasonConfig {
     ...(vigils && { vigils }),
     ...(shows && { shows: shows.map(({ sources: _, ...show }) => show) }),
     ...(christmas && { christmas }),
+    ...(gathering && { gathering }),
     ...(bunting && {
       bunting: {
         label: bunting.label,

@@ -90,6 +90,8 @@ export type LifePrefs = {
   month?: number | undefined;
   /** The time and month that picking the season set, and what they were before: not remembered. */
   fromSeason?: { time: TimeChoice; month: number; before: Moment } | undefined;
+  /** The season is that of the link one came with, so it is not remembered either. */
+  linked?: boolean | undefined;
 };
 type Moment = Pick<LifePrefs, 'time' | 'month'>;
 /** What of a pack's season picking it goes by. */
@@ -137,8 +139,13 @@ export function pickSeason(
     season: season?.id ?? 'auto',
     ...(moment ?? before),
     fromSeason: moment && { ...moment, before },
+    linked: undefined,
   };
 }
+
+/** The season for a link to what is shown: only while the hour is its own, which goes along with it. */
+export const seasonInUrl = ({ season, time, fromSeason }: LifePrefs, past: boolean) =>
+  !past && fromSeason?.time === time && season !== 'auto' ? season : undefined;
 
 const DEFAULTS: LifePrefs = {
   enabled: true,
@@ -191,36 +198,49 @@ export function loadLifePrefs(slug: string, seasons: readonly { id: string }[] =
 
 /**
  * Put what this browser remembers into the store, once. The month is only in the URL (`month`): without
- * one there, a remembered season has its own.
+ * one there, a remembered season has its own. A season of the URL (`linked`) goes before that one, as if
+ * it had been picked.
  */
 export function restoreLife(
   slug: string,
   seasons: readonly PickedSeason[] | undefined,
   day: number,
   month: number | undefined,
+  linked?: string,
 ) {
   const prefs = loadLifePrefs(slug, seasons);
   const moment = momentOf(
     seasons?.find((s) => s.id === prefs.season),
     day,
   );
-  useLifeStore.setState({
+  const own: LifePrefs = {
     ...prefs,
-    month: month ?? moment?.month,
+    month: moment?.month,
     fromSeason: moment && { ...moment, before: { time: 'live', month: undefined } },
-  });
+    linked: undefined,
+  };
+  const asked = seasons?.find((s) => s.id === linked);
+  // The remembered one may be the same, at another hour.
+  const picked =
+    asked && (asked.id !== prefs.season || moment?.time !== prefs.time)
+      ? { ...pickSeason(own, asked, day), linked: true }
+      : undefined;
+  const shown = { ...own, ...picked };
+  useLifeStore.setState({ ...shown, month: month ?? shown.month });
 }
 
 export function saveLifePrefs(slug: string, prefs: LifePrefs) {
+  const { linked, fromSeason } = prefs;
   try {
     const storage = window.localStorage;
-    const legacy = parsePrefs(storage.getItem(KEY)).season;
-    storage.setItem(seasonKey(slug), prefs.season ?? 'auto');
+    const { season: legacy, time: before } = parsePrefs(storage.getItem(KEY));
+    if (!linked) storage.setItem(seasonKey(slug), prefs.season ?? 'auto');
     storage.setItem(
       KEY,
       JSON.stringify({
         enabled: prefs.enabled,
-        time: prefs.time,
+        // The hour of a link's season isn't the visitor's: what there was stays.
+        time: linked && fromSeason?.time === prefs.time ? before : prefs.time,
         wind: prefs.wind,
         rain: prefs.rain,
         ...(typeof legacy === 'string' ? { season: legacy } : {}),

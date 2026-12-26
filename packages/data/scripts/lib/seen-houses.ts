@@ -24,7 +24,7 @@ export const onTheMap = (buildings: readonly BuildingCells[]): BuildingCells[] =
   buildings.filter(({ id }) => !id.startsWith(SEEN_ID_PREFIX));
 
 /**
- * What `<city>.houses.pmtiles` holds (17-houses.ts) and `<city>.pmtiles` leaves out: the houses seen
+ * What `<city>.houses.pmtiles` holds (18-houses.ts) and `<city>.pmtiles` leaves out: the houses seen
  * here, and the tombs, which only a city with `seen_houses` has.
  */
 export const inHousesArchive = ({ properties: { id, class: cls, kind } }: AtlasFeature): boolean =>

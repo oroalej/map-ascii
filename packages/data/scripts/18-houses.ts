@@ -21,7 +21,7 @@ const FIRST_ZOOM = 15;
 // city whose pack asks for them (`seen_houses`). They are found in step 04, so that heights, trees and
 // quarters know of them; here they only get a file of their own, which needs no publishing.
 export const step: Step = {
-  name: '17-houses',
+  name: '18-houses',
   async run({ city, buildDir, outDir }) {
     const archiveFile = join(outDir, `${city.slug}.houses.pmtiles`);
     const coverFile = join(outDir, `${city.slug}.houses.json`);

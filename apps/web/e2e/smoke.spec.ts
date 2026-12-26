@@ -181,7 +181,9 @@ for (const city of cities) {
         await expect.poll(() => query(page)).toEqual(before);
         expect(errors).toEqual([]);
       });
-      test("plays a season's events, of which the URL has only the month", async ({ page }) => {
+      test("plays a season's events, and has the season in the URL while it shows", async ({
+        page,
+      }) => {
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
         const { seasonChoice, eventsSeason, street, before } = await openSeasons(page);
@@ -189,6 +191,7 @@ for (const city of cities) {
         if (!eventsSeason || !street) return;
         await seasonChoice(eventsSeason.title.en).check();
         if (eventsSeason.moment) await expect.poll(() => query(page).month).toBeTruthy();
+        if (eventsSeason.moment) expect(query(page).season).toBe(eventsSeason.id);
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         const mass = city.processions.find(
           (p) => p.season === eventsSeason.id && p.kind === 'mass',
