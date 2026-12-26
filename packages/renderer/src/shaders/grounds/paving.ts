@@ -8,7 +8,7 @@ import { concreteGlsl, CONCRETE, jointGlsl } from '../drawings/concrete';
 import { Ground, UNDER } from '../drawings/streets';
 import { float } from '../float';
 import { laidGlsl, ribbonGlsl } from './ribbon';
-export { ribbonVertex as pavingVertex } from './ribbon';
+export { ribbonVertex as pavingVertex, ribbonVertex as pavingFarVertex } from './ribbon';
 
 export const PAVING_LOOK = {
   /** Up to how much ground a character covers, m, one sees any of it, and its bars and boards. */

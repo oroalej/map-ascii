@@ -11,6 +11,7 @@ import type { StreetWork, WorksThing } from '../../life/street-works';
 import {
   PAVING_LOOK,
   pavingFarFragment,
+  pavingFarVertex,
   pavingFragment,
   pavingVertex,
 } from '../../shaders/grounds/paving';
@@ -61,7 +62,7 @@ const LAID: Laid = {
 /** From where a street is only a line, up to so much ground to a character, m. */
 const FAR: Laid = {
   name: 'ink-paving-far',
-  vertex: pavingVertex,
+  vertex: pavingFarVertex,
   fragment: pavingFarFragment,
   far: 14,
   distant: true,
