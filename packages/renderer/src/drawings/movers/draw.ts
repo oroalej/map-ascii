@@ -66,7 +66,7 @@ export const layMoving: Drawing = (gl, programs, targets, frame) => {
   const stand = frame.tilt && frame.shown && glides ? frame.stand : undefined;
   if (!layOut(gl, sheet, targets, frame, glides, poles, stand)) programs.waiting = true;
   order.subarray(0, count).sort();
-  laid = shown(frame.slots, !!stand);
+  laid = shown(frame.slots, !!stand, frame.time);
   casters.drop(laid.gone);
   standing = stand?.standUp(gl, sheet, frame, laid.kept);
   if (standing?.late) programs.waiting = true;
@@ -194,6 +194,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
       glide!,
       {
         u_clears: true,
+        u_far: isFar(frame.view.camera),
         u_movers: movers,
         // What the print reads and this does not: the picks themselves are what is drawn into.
         ...{ u_picks: movers, u_letters: movers, u_overlay: movers, u_labels: movers },
@@ -342,6 +343,7 @@ export const printMoving: Printing = (gl, programs, frame, given, over) => {
       {
         ...given,
         u_clears: false,
+        u_far: isFar(frame.view.camera),
         u_over: over,
         u_stands: which === 'parked',
         u_movers: sheet.tray!.texture,

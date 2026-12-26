@@ -8,7 +8,12 @@ import { startSoundscape } from './soundscape';
 // What has a recording is loaded instead: see recorded.test.ts.
 vi.mock('./recordings.json', () => ({ default: {} }));
 
-const param = () => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() });
+const param = () => ({
+  value: 0,
+  setTargetAtTime: vi.fn(),
+  cancelScheduledValues: vi.fn(),
+  setValueCurveAtTime: vi.fn(),
+});
 let context: FakeContext;
 class FakeContext {
   state = 'suspended';
@@ -19,6 +24,8 @@ class FakeContext {
     return node;
   }
   createGain = () => this.node({ gain: param() });
+  createConvolver = () => this.node();
+  sampleRate = 1000;
   createStereoPanner = () => this.node({ pan: param() });
   createBiquadFilter = () => this.node({ type: '', frequency: param() });
   createDynamicsCompressor = () => this.node({ threshold: param(), knee: param(), ratio: param() });
@@ -71,7 +78,8 @@ it('waits for a click, plays what is in view, rests unwatched, and ends when sto
 
   window.dispatchEvent(new Event('pointerup'));
   vi.advanceTimersByTime(1000);
-  expect(context.sources).toHaveLength(1);
+  // The rain, on either side.
+  expect(context.sources).toHaveLength(2);
 
   s = { ...s, watched: false };
   vi.advanceTimersByTime(500);
@@ -98,7 +106,8 @@ it('can still be stopped, and plays on, when the map fails to answer at first', 
   const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
   expect(() => vi.advanceTimersByTime(250)).toThrow('not drawn yet');
   vi.advanceTimersByTime(1000);
-  expect(context.sources).toHaveLength(1);
+  // The rain, on either side.
+  expect(context.sources).toHaveLength(2);
   stop();
   vi.advanceTimersByTime(250);
   expect(vi.getTimerCount()).toBe(0);

@@ -25,6 +25,10 @@ export const RoadShape = {
 export const RoadRank = { service: 0, minor: 1, mid: 2, major: 3 } as const;
 export type RoadRank = (typeof RoadRank)[keyof typeof RoadRank];
 
+/** The smallest streets there is room for from afar, where a character covers so many m. */
+export const leastRank = (meters: number): RoadRank =>
+  meters < 10 ? RoadRank.service : meters < 20 ? RoadRank.minor : RoadRank.mid;
+
 /** Paint down the middle of a carriageway. */
 export const RoadLine = {
   none: 0,
