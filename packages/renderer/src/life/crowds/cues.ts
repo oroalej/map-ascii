@@ -28,7 +28,8 @@ export const CROWD_CUES = {
 } as const;
 const SALT = 0x6375_6573;
 
-/** What somebody is at. `curb`: waits to cross; `late`: runs over; `soaked`: runs in the rain. */
+/** What somebody is at. `curb`: waits to cross; `late`: runs over; `soaked`: runs in the
+ * rain; `bought`: has something from the market already. */
 export type Doing =
   | Exclude<CrowdScene, 'crossing' | 'train'>
   | 'platform'
@@ -38,7 +39,10 @@ export type Doing =
   | 'late'
   | 'soaked'
   | 'cover'
-  | 'cab';
+  | 'cab'
+  | 'shops'
+  | 'haggles'
+  | 'bought';
 const FEELS: Partial<Record<Doing, { moods: readonly EmojiMood[]; line?: CrowdMoment }>> = {
   work: { moods: ['sleepy', 'coffee', 'rushing', 'phone'] },
   school: { moods: ['study', 'playful', 'sleepy'] },
@@ -54,6 +58,9 @@ const FEELS: Partial<Record<Doing, { moods: readonly EmojiMood[]; line?: CrowdMo
   soaked: { moods: ['rained', 'rushing'] },
   cover: { moods: ['rained', 'bored'], line: 'under-cover' },
   cab: { moods: ['calling'] },
+  shops: { moods: ['curious', 'hungry', 'confused'] },
+  haggles: { moods: ['pray', 'sideeye', 'playful'], line: 'haggles' },
+  bought: { moods: ['happy', 'thumbs', 'yummy'], line: 'bought' },
 };
 
 /** One of those in view, and what they are at if they may have a bubble for it. */

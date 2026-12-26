@@ -255,10 +255,11 @@ export function people(pen: Pen, agent: VisibleAgent, x: number, y: number, besi
   const [across, along] = [apart(rx, ry, room), apart(fx, fy, room)];
   const rest = restOf(agent, pen.time);
   looks.forEach((look, i) => {
-    // A vendor stands clear of the cart's side.
-    const right = beside
-      ? Math.sign(look.lateral) * apart(rx, ry, STALL_ROOM[size]!)
-      : look.lateral * across;
+    // A vendor stands clear of the cart's side, unless they are at its end.
+    const right =
+      beside && !look.back
+        ? Math.sign(look.lateral) * apart(rx, ry, STALL_ROOM[size]!)
+        : look.lateral * across;
     const back = look.back * along;
     const [px, py] = [x + rx * right - fx * back, y + ry * right - fy * back];
     pen.hatAt = agent.hat?.of === i ? agent.hat.at : undefined;

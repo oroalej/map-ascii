@@ -18,6 +18,7 @@ import {
 import { settleCircles } from '../gatherer-motion';
 import { inTile, LifeLine, PLACE_CODES, PLACE_STRIDE } from '../geometry';
 import { bornLane } from '../lane-choice';
+import { coverOf, MARKET_STREET, type MarketRow } from '../market-street';
 import { type Belonging, inCentre } from '../mover-share';
 import { paceOn } from '../newcomers';
 import { PolygonIndex, segmentCrossing } from '../occupancy';
@@ -273,6 +274,13 @@ export function* spawnStallRows(life: TileLife): Generator<void, void, void> {
     const rng = random(life.routingSeed ^ hashString(row.id));
     const roads = new Set(row.roads.map(hashString));
     const hours = [row.hours.from * 60, row.hours.to * 60] as const;
+    const { apart, least, back } = MARKET_STREET;
+    const market: MarketRow | undefined = row.shoppers && { shoppers: row.shoppers, full: 0 };
+    const [close, far] = market ? apart : [0.9, 1.1];
+    if (market)
+      for (let line = 0; line < geo.kinds.length; line++)
+        if (roads.has(geo.lineIds?.[line] ?? -1)) life.marketLines.set(line, market);
+    if (!row.spacing_m) continue;
     const spacing = row.spacing_m * perMeter;
     const pick = <T>(among: readonly T[]) => among[Math.floor(rng() * among.length)]!;
     for (const side of [1, -1] as const) {
@@ -281,11 +289,12 @@ export function* spawnStallRows(life: TileLife): Generator<void, void, void> {
       for (let line = 0; line < geo.kinds.length; line++) {
         if (!roads.has(geo.lineIds?.[line] ?? -1) || geo.navigationOnly?.[line]) continue;
         const length = life.along[lastVertex(life, line)]!;
-        for (; ahead < length; ahead += spacing * (0.9 + 0.2 * rng())) {
+        for (; ahead < length; ahead += spacing * (close + (far - close) * rng())) {
           if (life.stalls.length >= STALL_ROWS.maxPerTile) return;
           yield;
           const p = life.pointAt(line, ahead);
-          const out = (geo.widths[line]! / 2 + STALL_ROWS.curb) * perMeter * side;
+          const more = market ? back * rng() : 0;
+          const out = (geo.widths[line]! / 2 + STALL_ROWS.curb + more) * perMeter * side;
           const stall: Stall = {
             x: p.x - p.hy * out,
             y: p.y + p.hx * out,
@@ -298,10 +307,15 @@ export function* spawnStallRows(life: TileLife): Generator<void, void, void> {
             district: 'city',
             hours,
           };
+          const cover = market && coverOf(rng);
+          if (cover) stall.cover = cover;
+          if (market) stall.room = (STALL_ROWS.curb + more - MARKET_STREET.close) * perMeter;
           if (
             inTile(stall) &&
             life.roadTerrain.access.allows(life.groundBodies(stall), false) &&
-            life.stalls.every((s) => Math.hypot(s.x - stall.x, s.y - stall.y) > 0.8 * spacing)
+            life.stalls.every(
+              (s) => Math.hypot(s.x - stall.x, s.y - stall.y) > (market ? least : 0.8) * spacing,
+            )
           )
             life.stalls.push(stall);
         }

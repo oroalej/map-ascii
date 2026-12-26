@@ -31,6 +31,7 @@ import { people } from './people';
 import { STRIDE } from './sheet';
 import { steam } from './smoke';
 import { figure, mark } from './stamp';
+import { cover } from './covers';
 import { atWork, boom, limb, tarp, works } from './street';
 import { kite, kiteString, line } from './strings';
 import { bumped, towing } from './towing';
@@ -308,6 +309,9 @@ function lay(pen: Pen, agent: VisibleAgent) {
       pen.flags = terrain;
     }
     if (agent.tarp) tarp(pen, agent, agent.tarp, x, y, count > before);
+    // In the rain a tarp is pulled out over the sheets, and between the umbrellas.
+    if (agent.cover && (agent.cover.form === 'umbrella' || agent.tarp?.open !== 1))
+      cover(pen, agent, agent.cover, x, y);
     if (agent.people) people(pen, agent, x, y, true);
     return;
   }
