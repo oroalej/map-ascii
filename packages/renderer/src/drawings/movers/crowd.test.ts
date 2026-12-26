@@ -51,7 +51,6 @@ describe('who of a crowd shows', () => {
       [0.6, false],
       [0.4, true],
     ] as const) {
-      // prettier-ignore
       gather(0);
       recall(0, 0);
       expect(fits(0, lost, false, 0)).toBe(shows);
