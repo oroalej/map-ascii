@@ -79,7 +79,7 @@ import {
   PavingVariant,
   GUESSED_PAINTS,
   variantCode,
-  CREEK_BAND,
+  TREE_BAND,
   WalkVariant,
   type RenderClass,
 } from '../classes';
@@ -2596,7 +2596,7 @@ export function buildTileGeometry(
     const id = registry.index(CREEK_TREES, () => featureInfo(CREEK_TREES, 'trees', {}));
     for (const band of bands)
       addFan(main.fills, band, (p) =>
-        main.fills.vertex(p.x, p.y, classId('trees'), 0, 0, id, CREEK_BAND),
+        main.fills.vertex(p.x, p.y, classId('trees'), 0, 0, id, TREE_BAND),
       );
   }
 

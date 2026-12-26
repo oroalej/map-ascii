@@ -1,7 +1,18 @@
 import type { Feature } from 'geojson';
 import { expect, it } from 'vitest';
-import { canopyShare, greensOf, kindOf, smallPatches, strippedBy, Taken, takenBy } from './greens';
+import {
+  canopyShare,
+  greensOf,
+  kindOf,
+  smallPatches,
+  strippedBy,
+  Taken,
+  takenBy,
+  tracedFeatures,
+  tracedIn,
+} from './greens';
 import { cellAt, Covered, GREENEST, greenThrough, unclear, type GreensGrid } from './greens-fetch';
+import { toUtm } from './utm';
 
 const green = (least: number, usual: number, most: number, cover: number = Covered.trees) => ({
   least: least * GREENEST,
@@ -129,4 +140,31 @@ it('takes what looks like grass among long strips for a field that rests', () =>
   const kinds = (from?: Uint8Array) => new Set(greensOf(lawn, bare, none, from).map(({ properties }) => properties.class)); // prettier-ignore
   expect(kinds()).toEqual(new Set(['grass']));
   expect(kinds(stripped)).toEqual(new Set(['grass', 'farmland']));
+});
+
+it('gives way to what somebody has traced, and draws walls as wide as they are', () => {
+  const [ring] = box(10, 10, 20, 20) as [[number, number][]];
+  const line = [cellAt(extent, 12, 30), cellAt(extent, 12, 25), cellAt(extent, 12, 5)];
+  const areas = [{ is: 'farmland' as const, ring: ring.slice(0, -1) }];
+  const traced = tracedIn(extent, areas);
+  expect(traced.reduce((sum, on) => sum + on, 0)).toBe(100);
+  expect([traced[10 * 40 + 10], traced[9 * 40 + 10], traced[19 * 40 + 20]]).toEqual([1, 0, 0]);
+
+  const cells = extent.width * extent.height;
+  const all = (value: number) => new Uint8Array(cells).fill(value * GREENEST);
+  const wood = { ...extent, least: all(0.8), usual: all(0.85), most: all(0.9), cover: new Uint8Array(cells).fill(Covered.trees) }; // prettier-ignore
+  const [found, ...others] = greensOf(wood, canopyShare(extent, undefined), new Uint8Array(cells), undefined, traced); // prettier-ignore
+  expect(others).toEqual([]);
+  // The wood has a hole there.
+  expect(found!.geometry.coordinates).toHaveLength(2);
+
+  const [field, wall] = tracedFeatures({ areas, walls: [{ line, wide_m: 18 }], source: 'Test' });
+  expect(field!.properties).toEqual({ id: 'traced:area/1', class: 'farmland', traced: true });
+  expect(field!.geometry.coordinates).toEqual([ring]);
+  expect(wall!.properties).toEqual({ id: 'traced:wall/1', class: 'trees', traced: true, variant: 'wall' }); // prettier-ignore
+  const [outline] = wall!.geometry.coordinates;
+  expect(outline).toHaveLength(7);
+  expect(outline!.at(-1)).toEqual(outline![0]);
+  const [a, b] = [outline![0]!, outline![5]!].map((at) => toUtm(at, { zone: 51, south: false }));
+  expect(Math.hypot(a![0] - b![0], a![1] - b![1])).toBeCloseTo(18, 0);
 });

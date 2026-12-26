@@ -3241,6 +3241,24 @@ export const City = z
           .min(6)
           .max(24)
           .refine((scenes) => new Set(scenes).size === scenes.length, 'a picture is named twice'),
+        /**
+         * What somebody has traced by eye, where the pictures alone mislead: areas, each over those
+         * before it, and walls of trees between fields, by the line they stand on.
+         */
+        traced: z
+          .strictObject({
+            areas: z.array(
+              z.strictObject({
+                is: z.enum(['trees', 'grass', 'farmland']),
+                ring: z.array(LngLat).min(3),
+              }),
+            ),
+            walls: z.array(
+              z.strictObject({ line: z.array(LngLat).min(2), wide_m: z.number().min(4).max(40) }),
+            ),
+            source: z.string().trim().min(1),
+          })
+          .optional(),
         /** Shown with the map attribution. */
         credit: z.string().trim().min(1),
         source: z.string().trim().min(1),

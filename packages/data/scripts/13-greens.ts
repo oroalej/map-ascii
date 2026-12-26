@@ -4,7 +4,7 @@ import type { BBox } from '@atlas/shared';
 import { CityMeta } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
 import { fetchCanopy } from './lib/canopy-fetch';
-import { canopyShare, greensOf, strippedBy, takenBy } from './lib/greens';
+import { canopyShare, greensOf, strippedBy, takenBy, tracedIn, tracedFeatures } from './lib/greens';
 import { fetchGreens } from './lib/greens-fetch';
 import { readFeatures, readJson, writeFeatures } from './lib/io';
 import { tippecanoe } from './lib/tippecanoe';
@@ -34,8 +34,9 @@ export const step: Step = {
     const canopy = city.canopy && (await fetchCanopy(regionBounds, join(rawDir, files.rawCanopy), { offline })); // prettier-ignore
     const mapped: Feature[] = [];
     for await (const feature of readFeatures(join(buildDir, files.merged))) mapped.push(feature);
-    const greens = greensOf(grid, canopyShare(grid, canopy), takenBy(grid, mapped), strippedBy(grid, city.climate?.crops?.strips?.areas)); // prettier-ignore
-    await writeFeatures(join(buildDir, files.greens), greens);
+    const greens = greensOf(grid, canopyShare(grid, canopy), takenBy(grid, mapped), strippedBy(grid, city.climate?.crops?.strips?.areas), tracedIn(grid, city.greens.traced?.areas)); // prettier-ignore
+    const traced = city.greens.traced ? tracedFeatures(city.greens.traced) : [];
+    await writeFeatures(join(buildDir, files.greens), [...greens, ...traced]);
 
     const built = join(buildDir, `${city.slug}.greens.pmtiles`);
     tippecanoe(join(buildDir, files.greens), built, [

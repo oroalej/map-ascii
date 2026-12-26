@@ -241,7 +241,11 @@ City {                           // cities/<slug>/city.json
   // (SPEC.md §4 "Labels"). `area` is [west, south, east, north] around the outline OpenStreetMap maps; `landmark` is whose ground it is.
   names?: { first: string[]; clear?: { landmark?: string; area: [number, number, number, number] }[] };
   // The Sentinel-2 L2A pictures (6–24 of one square of its grid, north of the equator) that woods, grass and fields are told from
-  greens?: { scenes: string[]; credit: string; source: string };
+  greens?: { scenes: string[]; credit: string; source: string;
+    traced?: { // what somebody has traced by eye, where the pictures alone mislead ("Woods, grass and fields from satellites")
+      areas: { is: 'trees' | 'grass' | 'farmland'; ring: [number, number][] }[]; // each over those before it
+      walls: { line: [number, number][]; wide_m: number }[]; // lines of trees between fields, 4–40 m wide
+      source: string } };
   // What some buildings' walls look like on the tilted map (SPEC.md §3 "Tilt"), at most 32. Colors are #rrggbb;
   // `sign` is up to 12 capitals; `source` says who describes it or shows it. What is left out goes by class and height.
   facades?: { building: string; name: string; color?: string; trim?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
@@ -994,6 +998,7 @@ Rice-stage calendars are optional and carry their own sources. They follow the r
 - **Clouds** and what is within 30 m of them are left out. The pictures' own cloud mask takes bright roofs for clouds, so what is a cloud in most pictures is none.
 - **What it keeps off:** houses and 10 m around them, water, car parks, courts and paving, and for fields everything else that is mapped as ground. Patches of fewer than 10 cells (trees), 15 (grass) and 25 (fields) take what is round them. Edges are evened out over 11 m and lie within 2.5 m of that.
 - **Among long strips** (`climate.crops.strips`) what looks like grass is a field that rested on the clear days, and is one here too, or the strips would have holes.
+- **What somebody has traced** (`greens.traced`) replaces all this where it lies, as cells of 10 m blur walls of trees into one wood with the narrow fields between them. The canopy heights show such walls to the meter, the pictures what lies between them. Traced areas count as mapped: they go over the grounds of a mall or a school, and the canopy's own woods (step 04) keep off them.
 - **All that is mapped goes over it.** The pieces are not cut to fit: the renderer draws them right above the bare ground (ARCHITECTURE "Greens").
 - **It is no survey.** A coconut grove, an orchard and a forest are all `trees`, and a field's crop isn't known. Pick pictures from all seasons, the dry one above all, or fallow fields pass for grass.
 - **For Naga:** 12 pictures of 2024 to 2026, about 1,340 woods and groves, 1,960 patches of grass and 960 fields, 683 KiB.
