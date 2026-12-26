@@ -103,6 +103,21 @@ export const casters = {
   all: () => Array.from({ length: count }, (_, i) => [...list.subarray(i * STRIDE, (i + 1) * STRIDE)]), // prettier-ignore
 };
 
+/** From what altitude of the sun, degrees, to where it is all there: the golden hour (gold.ts) has its own light. */
+const UP = [6, 20] as const;
+
+/** How much sun there is on the ground, 0-1: none under a closed sky, in the rain or in the legend's focus. */
+export function sunshine({
+  sun,
+  weather,
+  focused,
+}: Pick<DrawingFrame, 'sun' | 'weather' | 'focused'>): number {
+  if (focused || !sun) return 0;
+  const dry = 1 - Math.min(1, 2 * (weather.gloom ?? weather.rain));
+  const open = 1 - closedSky(weather.cloudCover ?? 0);
+  return ramp(sun.altitude, UP) * open * dry * (1 - (weather.shaded ?? 0)) * throughFog(weather);
+}
+
 /** What the dawn's fog leaves of a shadow, 0-1: they come out as it lifts. */
 export const throughFog = ({ fog = 0 }: Pick<Weather, 'fog'>): number =>
   1 - ramp(fog, SHADE.fog) * (1 - SHADE.soft);

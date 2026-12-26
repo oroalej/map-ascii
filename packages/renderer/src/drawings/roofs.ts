@@ -25,6 +25,7 @@ import { quarterPlace } from './quarters';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { knownFacades } from './facades';
 import { nightAt } from './night';
+import { sunshine } from './shade';
 import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './furniture';
 import { tiltUniforms } from './tilt';
 import { drawEachWall } from './walls';
@@ -148,13 +149,15 @@ export function nobodyOf(gl: GL, programs: Programs): WebGLTexture {
   return nobody;
 }
 
-/** Roof paints without a color are bare concrete: such a roof is a slab. A bit each, from 1. */
+/** From how light on a paint without a color is white, not concrete. */
+const WHITE = 0.85;
+/** Roof paints without a color are bare concrete, but for white: such a roof is a slab. A bit each, from 1. */
 export function slabPaints(roofs: ArrayLike<number>): number {
   let bits = 0;
   for (let i = 0; i * 3 < roofs.length; i++) {
     const [r, g, b] = [roofs[i * 3]!, roofs[i * 3 + 1]!, roofs[i * 3 + 2]!];
     const most = Math.max(r, g, b);
-    if (most - Math.min(r, g, b) < 0.1 * most) bits |= 1 << (i + 1);
+    if (most < WHITE && most - Math.min(r, g, b) < 0.1 * most) bits |= 1 << (i + 1);
   }
   return bits;
 }
@@ -302,6 +305,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_roofs: theme.uniforms.roofs,
     u_awnings: theme.uniforms.awnings,
     u_sun: lightWay(frame),
+    u_high: sunshine(frame),
     u_air: airOf(frame.daylight),
     u_night: nightAt(frame.daylight),
     u_slabs: slabPaints(theme.uniforms.roofs),

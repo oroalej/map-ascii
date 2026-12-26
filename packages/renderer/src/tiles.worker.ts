@@ -2,7 +2,7 @@
  * Tile worker: fetches tiles from the PMTiles archive (HTTP range requests), decodes them, and
  * converts them to typed arrays for the cell pass, off the main thread.
  */
-import { isQuarters, waysOf, type Quarters } from '@atlas/shared';
+import { isQuarters, readRoofColors, waysOf, type Quarters, type RoofColors } from '@atlas/shared';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
@@ -16,6 +16,7 @@ import {
   type Planting,
 } from './raster/geometry';
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
+import { createGreens, GREENS, type GreensSource } from './raster/greens';
 import { prepareMemorialSites } from './life/seasonal-candles';
 import { packAreas } from './life/areas';
 import { placeChickens } from './life/chicken-yards';
@@ -48,10 +49,21 @@ let old: OldTreesHere | undefined;
 /** What kind of place each part of the city is, once it is known; tiles wait for it, but no longer than this, ms. */
 const QUARTERS_WAIT = 4000;
 let quarters: Promise<Quarters | undefined> | undefined;
+/** The woods, grass and fields that no map has. */
+let greens: GreensSource | undefined;
+/** What color its roofs are, waited for in the same way. */
+let roofColors: Promise<RoofColors | undefined> | undefined;
 let eras: EraTiles | undefined;
 /** The first year whose tiles are today's, less what came later; before it nothing is known of the quarters. */
 let mapFrom = -Infinity;
 const registry = createIdRegistry();
+
+/** A file that the tiles wait for, or nothing where it fails or takes too long. */
+const awaited = <T>(url: string, read: (data: unknown) => T | undefined) =>
+  fetch(url, { signal: AbortSignal.timeout(QUARTERS_WAIT) })
+    .then((response) => (response.ok ? response.json() : undefined))
+    .then(read)
+    .catch(() => undefined);
 
 async function handle(request: WorkerRequest) {
   if (request.type === 'init') {
@@ -108,12 +120,18 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'quarters') {
     // Without it, or when it is long in coming, all of the city looks like one of its towns.
-    quarters = fetch(request.url, { signal: AbortSignal.timeout(QUARTERS_WAIT) })
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((data: unknown) => (isQuarters(data) ? data : undefined))
-      .catch(() => undefined);
+    quarters = awaited(request.url, (data) => (isQuarters(data) ? data : undefined));
     const of = await quarters;
     if (of) scope.postMessage({ type: 'quarters', quarters: of });
+    return;
+  }
+  if (request.type === 'greens') {
+    greens = createGreens(request.url);
+    return;
+  }
+  if (request.type === 'roofs') {
+    // Without it they are of any color that such roofs have.
+    roofColors = awaited(request.url, readRoofColors);
     return;
   }
   if (request.type === 'history') {
@@ -123,9 +141,17 @@ async function handle(request: WorkerRequest) {
   }
   const { key, z, x, y, era } = request;
   if (!archive) throw new Error('tile requested before init');
-  const [response, parts] = await Promise.all([archive.getZxy(z, x, y), quarters]);
-  // Another year has ground of its own where the archive has none.
-  if (!response && era === undefined) {
+  /** Before today's map: little is known of it but where its streets and houses stood. */
+  const past = era !== undefined && era < mapFrom;
+  const [response, parts, colors, grown] = await Promise.all([
+    archive.getZxy(z, x, y),
+    quarters,
+    roofColors,
+    // Seen by satellites of today, and so in the few years that the map goes back.
+    request.type === 'residential' || past ? undefined : greens?.({ z, x, y }),
+  ]);
+  // Another year has ground of its own where the archive has none, and so has what grows in the country.
+  if (!response && !grown && era === undefined) {
     scope.postMessage(
       request.type === 'residential'
         ? { type: 'residential', key, sites: new Float64Array(), newFeatures: [] }
@@ -150,10 +176,8 @@ async function handle(request: WorkerRequest) {
     ]);
     return;
   }
-  /** Before today's map: little is known of it but where its streets and houses stood. */
-  const past = era !== undefined && era < mapFrom;
   const geometry = buildTileGeometry(
-    layers,
+    grown ? { ...layers, [GREENS]: grown } : layers,
     registry,
     { z, x, y },
     maxZoom,
@@ -175,6 +199,7 @@ async function handle(request: WorkerRequest) {
     // Its streets and yards of then are not known either; its creeks ran there all along.
     past ? { creeks: planting?.creeks } : planting,
     past ? undefined : concrete,
+    past ? undefined : colors,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

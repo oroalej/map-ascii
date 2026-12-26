@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { type RoofColors, roofNumber } from '@atlas/shared';
 import type { WorkerRequest } from './tiles';
 import type * as PMtilesModule from 'pmtiles';
 import { FetchSource, type Source } from 'pmtiles';
@@ -10,11 +11,16 @@ const fixtures = vi.hoisted(() => ({
   sites: vi.fn(() => new Float64Array([1, 100, 200])),
   memorials: vi.fn(),
   chickens: vi.fn(),
+  greens: vi.fn(),
 }));
 
 vi.mock('./life/seasonal-candles', () => ({ prepareMemorialSites: fixtures.memorials }));
 vi.mock('./life/chicken-yards', () => ({ placeChickens: fixtures.chickens }));
 
+vi.mock('./raster/greens', () => ({
+  GREENS: 'greens',
+  createGreens: () => fixtures.greens,
+}));
 vi.mock('@mapbox/vector-tile', () => ({
   VectorTile: class {
     layers = {};
@@ -128,6 +134,7 @@ it('extracts drawable sites only when active, while finishing queued supplementa
       false,
       undefined,
       undefined,
+      undefined,
     );
   }
   send({ type: 'residential', key: 'residential/12/1/2', z: 12, x: 1, y: 2 });
@@ -185,6 +192,7 @@ it.each([false, true])(
       folklore,
       undefined,
       folklore ? new Set(['osm:way/5']) : undefined,
+      undefined,
     );
   },
 );
@@ -211,11 +219,48 @@ it('has tiles wait for the quarters, and does without them when they fail', asyn
     send({ type: 'quarters', url: '/test.quarters.json' });
     send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
     await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledOnce());
-    expect(fixtures.geometry.mock.lastCall!.at(-7)).toEqual(given);
+    expect(fixtures.geometry.mock.lastCall!.at(-8)).toEqual(given);
     const told = scope.postMessage.mock.calls.some(
       ([m]) => (m as { type: string }).type === 'quarters',
     );
     expect(told).toBe(!!given);
+  }
+});
+
+it('has tiles of today wait for the roof colors, and does without them when they fail', async () => {
+  const roofs = {
+    bounds: [123, 13, 124, 14],
+    own: { blue: roofNumber('osm:way/7').toString(36) },
+    mixes: [[10, 10, 10, 10, 10, 20, 10, 10, 10]],
+    rows: ['.'],
+  };
+  for (const [answer, blue] of [
+    [() => Promise.resolve(Response.json(roofs)), 'blue'],
+    [() => Promise.resolve(Response.json({ rows: [] })), undefined],
+    [() => Promise.reject(new Error('timed out')), undefined],
+  ] as const) {
+    vi.resetModules();
+    vi.clearAllMocks();
+    fixtures.fetch.mockResolvedValue({ data: new Uint8Array() });
+    const scope = {
+      postMessage: vi.fn(),
+      onmessage: null as ((event: MessageEvent<WorkerRequest>) => void) | null,
+    };
+    vi.stubGlobal('self', scope);
+    vi.stubGlobal('fetch', vi.fn(answer));
+    await import('./tiles.worker');
+    const send = (data: WorkerRequest) => scope.onmessage!({ data } as MessageEvent<WorkerRequest>);
+    send({ type: 'init', url: '/test.pmtiles' });
+    send({ type: 'roofs', url: '/test.roofs.json' });
+    send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
+    await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledOnce());
+    const given = fixtures.geometry.mock.lastCall!.at(-1) as RoofColors | undefined;
+    expect(given?.own(roofNumber('osm:way/7'))).toBe(blue);
+    // Nobody measured the roofs of another year.
+    send({ type: 'history', history: HISTORY });
+    send({ type: 'tile', key: '1573@16/1/2', z: 16, x: 1, y: 2, era: 1573 });
+    await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledTimes(2));
+    expect(fixtures.geometry.mock.lastCall!.at(-1)).toBeUndefined();
   }
 });
 
@@ -244,9 +289,9 @@ it('builds a tile of another year even where the archive has none', async () => 
   expect(fixtures.geometry).toHaveBeenCalledOnce();
   expect(fixtures.geometry.mock.calls[0]![0]).toHaveProperty('history_poi');
   // Its roofs keep to what is known of them.
-  expect(fixtures.geometry.mock.lastCall!.at(-7)).toBe(false);
+  expect(fixtures.geometry.mock.lastCall!.at(-8)).toBe(false);
   // Nobody knows of a lone lamp then.
-  expect(fixtures.geometry.mock.lastCall!.at(-4)).toBe(false);
+  expect(fixtures.geometry.mock.lastCall!.at(-5)).toBe(false);
 });
 
 it('identifies failed drawable and residential requests so their queue slots can be released', async () => {
@@ -348,5 +393,26 @@ it('has old giants today and in the years just before, by the houses of today, a
     expect(args[15], `${era}`).toEqual(era ? {} : undefined);
     // Its creeks had their trees then too.
     expect(args[18], `${era}`).toEqual({ creeks: 0.5, ...(era !== 1945 && { places: {} }) });
+  }
+});
+
+it('adds what satellites see, also where the archive has no tile, but not long ago', async () => {
+  const scope = { postMessage: vi.fn(), onmessage: null as ((event: object) => void) | null };
+  vi.stubGlobal('self', scope);
+  const grown = { extent: 4096, length: 0 };
+  fixtures.greens.mockResolvedValue(grown);
+  await import('./tiles.worker');
+  const send = (data: object) => scope.onmessage!({ data });
+  send({ type: 'init', url: '/test.pmtiles' });
+  await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalled());
+  send({ type: 'greens', url: '/test.greens.pmtiles' });
+  send({ type: 'history', history: HISTORY });
+  for (const [era, data] of [[undefined, new ArrayBuffer(0)], [undefined], [1945]] as const) {
+    fixtures.geometry.mockClear();
+    fixtures.fetch.mockResolvedValue(data && { data });
+    send({ type: 'tile', key: 'a', z: 16, x: 1, y: 2, ...(era && { era }) });
+    await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalled());
+    const layers = fixtures.geometry.mock.lastCall![0] as Record<string, unknown>;
+    expect(layers.greens, `${era}`).toBe(era ? undefined : grown);
   }
 });

@@ -260,6 +260,8 @@ it('has eight things of the sheet in each kit, to pick by three bits of a hash',
 it('takes the paints without a color for bare concrete, and leaves the rest tin', () => {
   // Grey, then rust, then a grey again: bits 1 and 3.
   expect(slabPaints([0.6, 0.6, 0.58, 0.7, 0.4, 0.25, 0.5, 0.5, 0.52])).toBe(0b1010);
+  // White is a coat of paint, not concrete.
+  expect(slabPaints([0.95, 0.95, 0.93])).toBe(0);
   for (const theme of Object.values(themes)) {
     const bits = slabPaints(themeUniforms(theme).roofs);
     const slabs = Array.from({ length: ROOF_PAINT_COUNT }, (_, i) => (bits >> (i + 1)) & 1);

@@ -57,12 +57,14 @@ export const roofClasses: readonly (AtlasClass | PartClass)[] = [
 export const PAINTED_CLASSES: ReadonlySet<string> = new Set(['building', 'building_daytime']);
 /** Roof paints a theme has (theme.ts `roofPaints`). */
 export const ROOF_PAINT_COUNT = 12;
+/** Of those, from the first, as many as a roof may get by dice alone: white and cobalt are too loud for a guess. */
+export const GUESSED_PAINTS = 10;
 /**
  * The paints of roofs before the present-day map: dry palm thatch, clay tile or rusting iron, and
  * the bare stone of a building in ruins.
  */
 export const OLD_ROOF_PAINTS = {
-  thatch: [2, 3, 4, 12],
+  thatch: [2, 3, 4, 3],
   old: [1, 1, 10, 6],
   broken: [5],
 } as const;
@@ -254,6 +256,12 @@ export function groundDepth(): number {
   return (depths[classId('paving')]! + depths[classId('terrain')]!) / 2;
 }
 
+/** And for what grows where the map has nothing: under those too. */
+export function wildDepth(): number {
+  const depths = classDepths();
+  return (groundDepth() + depths[classId('terrain')]!) / 2;
+}
+
 /** Opt-in paving above coarse ground fills, below planted islands and higher surfaces. */
 export const PavingVariant = { terrace: 1, override: 2, /** Not laid but poured. */ concrete: 3 } as const; // prettier-ignore
 /** A walk's: a sidewalk that nothing maps but the pipeline has put beside a large street, and what is beside the street on a bridge. */
@@ -295,6 +303,8 @@ export const Flags = {
   /** A paved sidewalk band outside the carriageway; reuses the path class. */
   sidewalk: 128,
   frontage: 8,
+  /** The same bit on woods, grass and fields: no map has them (raster/greens.ts), and all that is mapped goes over them. */
+  wild: 8,
   frontageLow: 16,
   frontageHigh: 64,
   /** A pitched roof: the vertex carries its signed distance to the ridge, and the ridge angle. */
