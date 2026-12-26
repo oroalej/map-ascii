@@ -208,10 +208,11 @@ async function handle(request: WorkerRequest) {
     ? new VectorTile(new PbfReader(new Uint8Array(response.data))).layers
     : {};
   const present = added.reduce(overlaid, own);
-  const layers =
+  const dated =
     era !== undefined && eras && maxZoom !== undefined
       ? eras.layers(present, { z, x, y }, era, maxZoom)
       : present;
+  const layers = withRows(dated, present[SITES], { z, x, y });
   if (request.type === 'residential') {
     const sites = fireworks
       ? buildResidentialSites(layers, registry, { z, x, y })
@@ -221,8 +222,7 @@ async function handle(request: WorkerRequest) {
     ]);
     return;
   }
-  const parted = withRows(layers, present[SITES], { z, x, y });
-  const { layers: all, trucks } = withSites(grown ? { ...parted, [GREENS]: grown } : parted, {
+  const { layers: all, trucks } = withSites(grown ? { ...layers, [GREENS]: grown } : layers, {
     z,
     x,
     y,
