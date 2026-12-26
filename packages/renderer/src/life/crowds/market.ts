@@ -7,7 +7,7 @@ import { shoppersAt, type StallRow } from '@atlas/shared';
 import { between, clamp, type Point } from '../../math';
 import { inHours } from '../config';
 import { inTile } from '../geometry';
-import type { MarketRow } from '../market-street';
+import { eveningOf, type MarketRow } from '../market-street';
 import { hashString, random } from '../random';
 import type { Stall } from '../tile/actors';
 import type { TileLife } from '../tile/tile-life';
@@ -39,6 +39,8 @@ export const MARKET = {
   front: 2.1,
   middle: 0.7,
   edge: 0.3,
+  /** Out for the evening they walk so far from the edge of the street, m. */
+  verge: [-1.5, 1],
   /** A stall they go to next is so far on, m; they look for so long, and haggle for so long, s. */
   next: [1.5, 18],
   looks: [4, 12],
@@ -135,7 +137,7 @@ export type MarketWay = {
 const oneOf = <T>(of: readonly T[], rng: () => number): T | undefined =>
   of[Math.floor(rng() * of.length)];
 
-export type MarketSigns = { minutes: number; rain: number };
+export type MarketSigns = { minutes: number; weekday?: number; rain: number };
 
 export class Market {
   ways: MarketWay[] = [];
@@ -475,7 +477,7 @@ export class Market {
 /** How full each street of the market is, for whoever drives there (market-street.ts). */
 export function fillMarkets(
   lives: Iterable<TileLife>,
-  { minutes, rain }: MarketSigns,
+  { minutes, weekday, rain }: MarketSigns,
   today: boolean,
 ) {
   const wet = rain >= MARKET.rain ? MARKET.wet : 1,
@@ -484,7 +486,7 @@ export function fillMarkets(
     for (const row of marketLines.values()) {
       if (seen.has(row)) continue;
       seen.add(row);
-      row.full = today ? shoppersAt(row.row, minutes) * wet : 0;
+      row.full = today ? shoppersAt(row.row, minutes, weekday) * wet : 0;
     }
 }
 
@@ -558,17 +560,23 @@ function looks(way: MarketWay, view: View, asks: boolean) {
 }
 
 /** How many shoppers belong in the part that is in view. */
-const wanted = ({ row, many, closed }: MarketWay, { minutes }: MarketSigns, wet: boolean) =>
+const wanted = (
+  { row, many, closed }: MarketWay,
+  { minutes, weekday }: MarketSigns,
+  wet: boolean,
+) =>
   !many || closed
     ? 0
     : ((many * MARKET.spots) / 100) *
       row.shoppers!.per_100m *
-      shoppersAt(row, minutes) *
+      shoppersAt(row, minutes, weekday) *
       (wet ? MARKET.wet : 1);
 
-/** Most keep to the right of their way. */
-const keepsTo = ({ half }: MarketWay, dir: number, share: number) =>
-  dir * between([-0.3, 0.75], share) * half;
+/** Most keep to the right of their way, and on a street that isn't theirs, to its edges. */
+const keepsTo = ({ half, row }: MarketWay, dir: number, share: number) =>
+  eveningOf(row)
+    ? (share < 0.7 ? dir : -dir) * (half + between(MARKET.verge, (share * 7) % 1))
+    : dir * between([-0.3, 0.75], share) * half;
 
 /** Lets go of the stall they are at or were going to. */
 function leave(one: Shopper) {

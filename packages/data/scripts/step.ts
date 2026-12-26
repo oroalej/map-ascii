@@ -91,5 +91,9 @@ export const files = {
   greens: 'greens.geojsonl',
   /** The houses and tombs that no list of footprints has (18-houses.ts). */
   houses: 'houses.geojsonl',
+  /** The open buildings past the city's line: apart, so that all that is worked out of the city's own stays as it is. */
+  pastHouses: 'past-houses.geojsonl',
+  /** What lies past the city's line, and the tiles made of it on the way (19-beyond.ts). */
+  beyond: 'beyond',
   detailLayouts: 'detail-layouts.json',
 };

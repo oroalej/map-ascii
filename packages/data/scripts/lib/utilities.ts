@@ -157,6 +157,8 @@ export function generateUtilities(
   bounds: BBox,
   lamps: readonly UtilityLamp[] = [],
   territory?: Territory,
+  /** Tells an archive's poles from those that another has along the same street. */
+  scope = '',
 ) {
   const projection = utilityProjection(bounds);
   const stats = {
@@ -320,7 +322,7 @@ export function generateUtilities(
     const proposals: { id: string; slot: number; target: number }[] = [];
     for (let slot = 0; start + phase + slot * UTILITY.spacing < end; slot++)
       proposals.push({
-        id: `utility:pole:${c.id}/${slot}`,
+        id: `utility:pole:${scope}${c.id}/${slot}`,
         slot,
         target: start + phase + slot * UTILITY.spacing,
       });
@@ -439,7 +441,7 @@ export function generateUtilities(
         const lateral = c.width / 2 + (UTILITY.lateral[0] + UTILITY.lateral[1]) / 2;
         const p: XY = [pose.p[0] + normal[0] * lateral, pose.p[1] + normal[1] * lateral];
         if (rejection(p, c, pose.h, normal)) continue;
-        const id = `utility:pole:${c.id}/${suffix}`;
+        const id = `utility:pole:${scope}${c.id}/${suffix}`;
         const support: Placed = {
           component: c,
           p,

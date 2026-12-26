@@ -25,6 +25,7 @@ import type { Slapping } from '../storm/sights';
 import type { Tilt } from '../tilt';
 import type { Stand } from './stand';
 import type { Beam } from '../touch/flashlight';
+import type { NightLight } from '../nightlife';
 import type { LiveTouch } from '../touch/touches';
 import type { GlowScene } from './glow';
 import type { Post } from '../river/ways';
@@ -133,6 +134,8 @@ export type DrawingFrame = PickGrid & {
   screens?: readonly LitScreen[] | undefined;
   /** The lines of fire that creep over the fields by night (fields/burning.ts). */
   fieldFires?: readonly FieldFire[] | undefined;
+  /** The strings of bulbs where people sit outside (nightlife/lights.ts). */
+  nightLights?: readonly NightLight[] | undefined;
   /** Whether a place is without power just now, for lights that only a drawing knows of. */
   unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;

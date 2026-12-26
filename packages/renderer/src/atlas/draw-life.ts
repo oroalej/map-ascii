@@ -35,6 +35,7 @@ import { flooding, stormsHere, waterInReach } from './storm';
 import { inPast } from './timeline';
 import { cssSize, lifeCell, view, viewBounds } from './view';
 import { rainIn, rainOnLife, strikesNow, thundering, worldWind } from './weather';
+import { withNightlife } from './nightlife';
 import { withRaised } from './raised';
 import { watered, withWildlife } from './wild';
 import { daysOn } from './year';
@@ -378,7 +379,8 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
     let joined = eased;
     if (mains.outageCrowd || currentOutage(atlas)) joined = inOutage(atlas, joined, at);
     if (homeward.length) joined = [...joined, ...homeward];
-    if (people.drawnLife) joined = withRaised(atlas, withWildlife(atlas, joined, pointer, wind));
+    if (people.drawnLife)
+      joined = withNightlife(atlas, withRaised(atlas, withWildlife(atlas, joined, pointer, wind)));
     if (joined !== eased) {
       eased = joined;
       agents =
