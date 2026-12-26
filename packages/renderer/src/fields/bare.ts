@@ -26,7 +26,7 @@ export class BareLand {
     bounds: BBox,
     lay?: LayFile,
   ) {
-    this.ground = new Ground(skyAnchor(bounds), lay && decodeLay(lay));
+    this.ground = new Ground(skyAnchor(bounds), lay && decodeLay(lay), crops.strips);
   }
 
   /** Where there is a crop on a day, or somebody at work. */

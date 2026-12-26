@@ -336,7 +336,7 @@ describe('a round of a farm', () => {
   const farmOf = (job: Toil, nth = 0) => farmWith(job, nth, farmsOn(150));
   /** How much of a plot they get done in a second, while they are in a lane. */
   const speedOf = (job: Toil, size: Spot) => {
-    const { count, takes } = laneTimes(job, size);
+    const { count, takes } = laneTimes(WORK[job], size);
     return 1 / (count * takes);
   };
 
@@ -392,7 +392,7 @@ describe('a round of a farm', () => {
       const first = shiftOf(farm, job, 0);
       const begins = -(first.turn + (first.rests ?? 0) * WORK[job].rest) * seconds - first.since;
       farm.order.forEach(({ size }, turn) => {
-        const { count, takes, turn: wait } = laneTimes(job, size);
+        const { count, takes, turn: wait } = laneTimes(WORK[job], size);
         expect(wait > 0).toBe(waits.includes(job));
         expect(walk + count * takes + (count - 1) * wait).toBeCloseTo(seconds, 6);
         const doneAt = (since: number) => shiftOf(farm, job, begins + turn * seconds + since).done;

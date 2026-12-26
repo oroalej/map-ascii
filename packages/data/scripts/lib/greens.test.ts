@@ -1,6 +1,6 @@
 import type { Feature } from 'geojson';
 import { expect, it } from 'vitest';
-import { canopyShare, greensOf, kindOf, smallPatches, Taken, takenBy } from './greens';
+import { canopyShare, greensOf, kindOf, smallPatches, strippedBy, Taken, takenBy } from './greens';
 import { cellAt, Covered, GREENEST, greenThrough, unclear, type GreensGrid } from './greens-fetch';
 
 const green = (least: number, usual: number, most: number, cover: number = Covered.trees) => ({
@@ -103,4 +103,30 @@ it('reads how green it is on the clear days alone, and takes no bright roof for 
   expect([most[7], most[8]]).toEqual([200, 125]);
   const hidden = unclear({ cloudy: Uint8Array.of(2, 0, 0, 0, 0) }, new Uint8Array(5).fill(1), 5);
   expect([...hidden]).toEqual([1, 1, 1, 1, 0]);
+});
+
+it('takes what looks like grass among long strips for a field that rests', () => {
+  const cells = extent.width * extent.height;
+  const middle = cellAt(extent, 20, 20) as [number, number];
+  // 200 m along by 100 across, running from north to south.
+  const stripped = strippedBy(extent, [{ middle, bearing: 0, size: [200, 100] }]);
+  const at = (col: number, row: number) => stripped[row * extent.width + col];
+  expect([at(20, 11), at(20, 28), at(16, 20), at(23, 20)]).toEqual([1, 1, 1, 1]);
+  expect([at(20, 8), at(20, 31), at(13, 20), at(26, 20)]).toEqual([0, 0, 0, 0]);
+  expect(stripped.reduce((sum, one) => sum + one, 0)).toBeCloseTo(200, -2);
+  // At a right angle it is as long the other way.
+  const turned = strippedBy(extent, [{ middle, bearing: 90, size: [200, 100] }]);
+  expect([turned[20 * extent.width + 11], turned[11 * extent.width + 20]]).toEqual([1, 0]);
+
+  const lawn: GreensGrid = {
+    ...extent,
+    least: new Uint8Array(cells).fill(0.5 * GREENEST),
+    usual: new Uint8Array(cells).fill(0.6 * GREENEST),
+    most: new Uint8Array(cells).fill(0.7 * GREENEST),
+    cover: new Uint8Array(cells).fill(Covered.grass),
+  };
+  const [bare, none] = [new Float32Array(cells), new Uint8Array(cells)];
+  const kinds = (from?: Uint8Array) => new Set(greensOf(lawn, bare, none, from).map(({ properties }) => properties.class)); // prettier-ignore
+  expect(kinds()).toEqual(new Set(['grass']));
+  expect(kinds(stripped)).toEqual(new Set(['grass', 'farmland']));
 });

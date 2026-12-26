@@ -4255,6 +4255,20 @@
         "source": "Kakawate is planted in hedgerows between crops and as a living fence in the Philippines: Philippine Star, 11 July 2004, Kakawate hedgerows increase farm yield. https://philstar.com/business/real-estate/2004/07/11/257141/kakawate-hedgerows-increase-farm-yield ; ECHO Community, Living Fence. https://www.echocommunity.org/resources/5ee6afc7-aafd-4178-81c4-c219c54f6633",
         "notes": "Read as web searches quote them; neither is about Bicol. Which edges have a hedge is illustrative."
       },
+      "strips": {
+        "areas": [
+          { "middle": [123.29957, 13.64477], "bearing": 161, "size": [1638.4, 1638.4] },
+          { "middle": [123.28244, 13.62553], "bearing": 148, "size": [1843.2, 1638.4] }
+        ],
+        "plants": { "corn": 7, "sugarcane": 1.5, "camote": 0.5, "cassava": 0.5, "grass": 0.5 },
+        "stagger": {
+          "days": 35,
+          "offSeason": 0.15,
+          "source": "Set so that about as many strips are brown as on the same pictures: 13 to 19 percent of the fields there in December and January, 51 to 61 percent in March, 75 to 93 percent in April and 53 percent in early November. In June half were still brown, where the corn of this map is up already, as its calendar has it sown in May."
+        },
+        "source": "Measured on 12 Copernicus Sentinel-2 pictures of 2024 to 2026 (greens.scenes): south of Panicuason and past the city line south of it the fields are strips some 200 m long and 20 to 55 m wide, in rows, and run at a bearing of 161 degrees, or 148 farther southwest. Contains modified Copernicus Sentinel data 2024-2026.",
+        "notes": "Where one strip ends and the next begins, which crop grows on it and its dates are illustrative: at 10 m the pictures show only whether it is green or brown."
+      },
       "whirls": {
         "source": "Dust devils form in fair, hot weather with light winds over bare ground, and last for minutes: University of Arkansas, 13 October 2022, over its rice fields. https://uaex.uada.edu/media-resources/news/2022/october/10-13-2022-ark-giant-dust-devil.aspx ; they are a few to tens of meters wide: Remote Sensing 10 (1), 65. https://www.mdpi.com/2072-4292/10/1/65",
         "notes": "Read as web searches quote them. No source for any in Naga: illustrative."

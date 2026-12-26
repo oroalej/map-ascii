@@ -8,7 +8,7 @@
  * life/sky.ts), and a farm's own, along its longer side and across it. Where the land bends a farm
  * bends with it, and outside of it its own go on straight, so whoever leaves it walks in a line.
  */
-import { utilitySeed, type Lay } from '@atlas/shared';
+import { utilitySeed, type Lay, type StripsConfig } from '@atlas/shared';
 import { project, unproject } from '../camera';
 import { sample } from '../life/exhaust';
 import { type skyAnchor } from '../life/sky';
@@ -26,6 +26,11 @@ export const LAND = {
     [61, 76],
   ],
 } as const;
+/**
+ * Where the farms are long strips (lay.ts `LONG`), two to a farm side by side, m: where they part, and
+ * for how many of the farms both are one field.
+ */
+export const STRIPS = { border: [18, 33.5], whole: 0.35 } as const;
 
 /** A place in one of the sets of coordinates, m. */
 export type Spot = readonly [number, number];
@@ -45,6 +50,10 @@ export type FarmShape = {
   lay: FieldLay;
   block: Block;
   half: 0 | 1;
+  /** How long it is, m. */
+  long: number;
+  /** Its two rows are strips, long and narrow, each a field of its own, or both of them one. */
+  strips: 'two' | 'one' | undefined;
   /** Its longer side runs away from the line it goes by, and not along with that. */
   turned: boolean;
   /** Its longer side runs rather down the map than across it. */
@@ -130,35 +139,43 @@ export function farmShape(lay: FieldLay, block: Block, of: 0 | 1): FarmShape {
   const [strip, i, j] = block;
   const name = `paddies:${strip === OPEN ? '' : `${strip}:`}${i}/${j}`;
   const [whole, seed] = [utilitySeed(name), utilitySeed(`${name}/${of}`)];
-  const border = half(between(LAND.border, sample(seed, 0, 1)));
+  const long = lay.longOf(strip);
+  const strips: FarmShape['strips'] = !lay.areaOf(strip) ? undefined : sample(seed, 0, 18) < STRIPS.whole ? 'one' : 'two'; // prettier-ignore
+  const border = half(between(strips ? STRIPS.border : LAND.border, sample(seed, 0, 1)));
   const cuts = ([0, 1] as const).map(
     (row) =>
-      LAND.cuts.map((cut, i) => half(between(cut, sample(seed, 2 * row + i, 2)))) as [
-        number,
-        number,
-      ],
+      LAND.cuts.map((cut, i) => {
+        const at = between(cut, sample(seed, 2 * row + i, 2));
+        // The texture has them in half meters, or in whole ones where a farm is longer than that goes.
+        return strips ? Math.round((at * long) / LAND.block) : half(at);
+      }) as [number, number],
   );
+  // A strip is the same from end to end. By steps of the golden ratio it never looks like the next one.
+  const shades = ([0, 1] as const).map(
+    (row) =>
+      (0.618 * (4 * j + 2 * of + row) + sample(utilitySeed(`strips:${strip}/${i}`), 0, 3)) % 1,
+  ) as [number, number];
   const plots = ([0, 1] as const).flatMap((row) =>
     ([0, 1, 2] as const).map((col): Plot => {
-      const ends = [0, ...cuts[row]!, LAND.block];
+      const ends = [0, ...cuts[row]!, long];
       const [top, bottom] = row ? [border, LAND.deep] : [0, border];
       return {
         row,
         col,
         at: [ends[col]!, top],
         size: [ends[col + 1]! - ends[col]!, bottom - top],
-        own: sample(seed, 3 * row + col, 3),
+        own: strips ? shades[strips === 'one' ? 0 : row] : sample(seed, 3 * row + col, 3),
       };
     }),
   );
-  const turned = sample(whole, 0, 4) < 0.5;
+  const turned = !strips && sample(whole, 0, 4) < 0.5;
   // At one of its four corners, where the paths are.
   const corner = Math.floor(sample(seed, 0, 13) * 4);
-  const home = sample(seed, 0, 12) < HOMES ? plots[[0, 2, 3, 5][corner]!] : undefined;
-  const shape = { lay, block, half: of, turned, seed, plots, border, cuts, home };
-  const { at, ways } = bearings(shape, [LAND.block / 2, LAND.deep / 2]);
+  const home = !strips && sample(seed, 0, 12) < HOMES ? plots[[0, 2, 3, 5][corner]!] : undefined;
+  const shape = { lay, block, half: of, long, strips, turned, seed, plots, border, cuts, home };
+  const { at, ways } = bearings(shape, middleOf(shape));
   const [x, y] = ways[0];
-  const [x0, y0, x1, y1] = around(OUTLINE.map((spot) => inFarm(shape, spot)));
+  const [x0, y0, x1, y1] = around(OUTLINE.map(([u, v]) => inFarm(shape, [u * long, v])));
   return {
     ...shape,
     down: Math.abs(y) > Math.abs(x),
@@ -166,17 +183,16 @@ export function farmShape(lay: FieldLay, block: Block, of: 0 | 1): FarmShape {
     box: [x0 - BULGE, y0 - BULGE, x1 + BULGE, y1 + BULGE],
   };
 }
-/** Round a farm: its corners and halfway between them. So far it may bulge out past those, m. */
-const OUTLINE = [0, 0.5, 1].flatMap((u) =>
-  [0, 0.5, 1].map((v): Spot => [LAND.block * u, LAND.deep * v]),
-);
+/** Round a farm: its corners and halfway between them, along it as a share. So far it may bulge out past those, m. */
+const OUTLINE = [0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v): Spot => [u, LAND.deep * v]));
 const BULGE = 5;
 
-type Laid = Pick<FarmShape, 'lay' | 'block' | 'half' | 'turned'>;
+type Laid = Pick<FarmShape, 'lay' | 'block' | 'half' | 'long' | 'turned'>;
+const middleOf = ({ long }: Pick<FarmShape, 'long'>): [number, number] => [long / 2, LAND.deep / 2];
 const within = (v: number, most: number) => Math.min(most, Math.max(0, v));
 /** A place in a farm on the ground, and which way the farm's two axes go there, a meter of each. */
-function bearings({ lay, block: [strip, i, j], half, turned }: Laid, [along, across]: Spot) {
-  const [a, b] = [within(along, LAND.block), within(across, LAND.deep)];
+function bearings({ lay, block: [strip, i, j], half, long, turned }: Laid, [along, across]: Spot) {
+  const [a, b] = [within(along, long), within(across, LAND.deep)];
   const deep = b + half * LAND.deep;
   const [p, q] = turned ? [deep, a] : [a, deep];
   const at = lay.place(strip, lay.startOf(strip, i) + p, j * LAND.block + q);
@@ -196,7 +212,7 @@ export function inFarm(farm: Laid, spot: Spot): Spot {
 }
 /** A place on the ground, in a farm's own coordinates: a few steps find it, for its bend is slight. */
 export function ofFarm(farm: Laid, [x, y]: Spot): Spot {
-  let spot: [number, number] = [LAND.block / 2, LAND.deep / 2];
+  let spot = middleOf(farm);
   for (let step = 0; step < 12; step++) {
     const { at, a, b, ways } = bearings(farm, spot);
     const [[ax, ay], [bx, by]] = ways;
@@ -212,15 +228,14 @@ export function ofFarm(farm: Laid, [x, y]: Spot): Spot {
   return spot;
 }
 /** Which way a farm's longer side goes on the ground, in its middle. */
-export const alongFarm = (farm: Laid): Spot =>
-  bearings(farm, [LAND.block / 2, LAND.deep / 2]).ways[0];
+export const alongFarm = (farm: Laid): Spot => bearings(farm, middleOf(farm)).ways[0];
 /** A way on the ground as a farm has it, seen from its middle, and back. */
 export function crossed(farm: Laid, [x, y]: Spot): Spot {
-  const [[ax, ay], [bx, by]] = bearings(farm, [LAND.block / 2, LAND.deep / 2]).ways;
+  const [[ax, ay], [bx, by]] = bearings(farm, middleOf(farm)).ways;
   return [x * ax + y * ay, x * bx + y * by];
 }
 export function uncrossed(farm: Laid, [u, v]: Spot): Spot {
-  const [[ax, ay], [bx, by]] = bearings(farm, [LAND.block / 2, LAND.deep / 2]).ways;
+  const [[ax, ay], [bx, by]] = bearings(farm, middleOf(farm)).ways;
   return [u * ax + v * bx, u * ay + v * by];
 }
 
@@ -245,8 +260,9 @@ export class Ground {
   constructor(
     private anchor: Pick<ReturnType<typeof skyAnchor>, 'point' | 'meters'>,
     lay?: Lay,
+    strips?: Pick<StripsConfig, 'areas'>,
   ) {
-    this.lay = new FieldLay(lay, (at) => this.meters(at));
+    this.lay = new FieldLay(lay, (at) => this.meters(at), strips);
   }
   /** East and south of the anchor, m. */
   meters([lng, lat]: Spot): [number, number] {

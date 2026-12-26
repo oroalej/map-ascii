@@ -160,6 +160,15 @@
       }
     },
     {
+      "id": "strips",
+      "shows": "Long, narrow fields side by side, each with a crop of its own, and a grove among them",
+      "camera": {
+        "lat": 13.642,
+        "lng": 123.2965,
+        "zoom": 16.5
+      }
+    },
+    {
       "id": "concrete",
       "shows": "A street of concrete: pale slabs and their joints",
       "camera": {

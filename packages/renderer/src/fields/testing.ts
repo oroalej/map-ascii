@@ -1,5 +1,5 @@
 /** A plain of paddies for the tests, all of it farmland, and a view of the farm they are about. */
-import type { ClimateConfig, Lay } from '@atlas/shared';
+import type { ClimateConfig, Lay, StripsConfig } from '@atlas/shared';
 import { skyAnchor } from '../life/sky';
 import { gustOverMap } from '../life/gusts';
 import { HERE } from '../wildlife/frog-testing';
@@ -91,23 +91,40 @@ export const BENDS: Lay = (() => {
 })();
 export const bent = new Ground(ANCHOR, BENDS);
 
+/** And that with an area of long strips in it, across the road and the creek. */
+export const STRIPS: StripsConfig = {
+  areas: [
+    { middle: ground.lngLat([ORIGIN + 1500, ORIGIN + 1000]), bearing: 161, size: [820, 820] },
+  ],
+  plants: { corn: 4, sugarcane: 2, camote: 1, cassava: 1, grass: 1 },
+  stagger: { days: 40, offSeason: 0.3, source: 'test' },
+  source: 'test',
+};
+export const striped = new Ground(ANCHOR, BENDS, STRIPS);
+/** The strip that their area is, and all of its farms. */
+export const AREA = 2 * BENDS.lines.length;
+export const LONG_FARMS: readonly FarmShape[] = Array.from({ length: 4 * 8 * 2 }, (_, n) =>
+  farmShape(striped.lay, [AREA, n % 4, Math.floor(n / 4) % 8], n < 32 ? 0 : 1),
+);
+
 /** All the farms, on a day of the year; `on` says where of a farm there is farmland. */
 export function farmsOn(
   dayOfYear = 150,
   on?: (farm: FarmShape, at: Spot) => boolean,
   lay = new FieldLay(),
+  crops: NonNullable<ClimateConfig['crops']> = CROPS,
 ) {
   const covered = (spot: Spot) => {
     const block = lay.blockOf(lay.find(...spot)!);
     return ([0, 1] as const).some((half) => {
       const farm = farmShape(lay, block, half);
       const at = ofFarm(farm, spot);
-      const inside = at[0] >= 0 && at[0] <= LAND.block && at[1] >= 0 && at[1] <= LAND.deep;
+      const inside = at[0] >= 0 && at[0] <= farm.long && at[1] >= 0 && at[1] <= LAND.deep;
       return inside && on!(farm, at);
     });
   };
   const farms = new Farms(on ? covered : () => true, () => true, lay);
-  farms.update({ crops: CROPS, year: 2026, dayOfYear });
+  farms.update({ crops, year: 2026, dayOfYear });
   return farms;
 }
 /** The `nth` farm that has a job to do. */

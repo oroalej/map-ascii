@@ -201,7 +201,7 @@ export class Fields {
     crews: readonly Crew[] = everybody(),
     lay?: Lay,
   ) {
-    this.ground = new Ground(anchor, lay);
+    this.ground = new Ground(anchor, lay, grows.strips);
     this.farms = new Farms(() => undefined, liesOn(this.ground), this.ground.lay);
     this.crews = crews;
   }
@@ -246,7 +246,8 @@ export class Fields {
 
   private hedges(block: Block): Hedges {
     const { hedges } = this.grows;
-    return hedges ? hedgesOf(block, hedges) : [0, 0];
+    // Long strips lie side by side, with nothing between them.
+    return hedges && !this.ground.lay.areaOf(block[0]) ? hedgesOf(block, hedges) : [0, 0];
   }
 
   /** The blocks in view, in the same array while nobody has got visibly further with their work. */

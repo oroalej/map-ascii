@@ -18,7 +18,7 @@ import { HUT, LAND } from './land';
 import { layGlsl } from './lay-glsl';
 import { HEDGE_TEXEL, hedgeGlsl } from './hedges';
 import { mirrorGlsl } from './mirror';
-import { PATCH } from './plots';
+import { PATCH, STRIP_BITS } from './plots';
 
 /** Half the width of a dike, m: between two plots, and between two farms, where people walk. */
 export const DIKES = { plot: 0.3, farm: 0.75 } as const;
@@ -126,10 +126,12 @@ export const plotGlsl = /* glsl */ `  vec2 at = middle();
   float border = float(cut.b) * 0.5;
   int row = p.y < border ? 0 : 1;
   if (row == 1) cut = bytes(patch_ + ivec2(${3 * PATCH.plot}, half_ * 2 + 1));
-  vec2 cuts = vec2(cut.rg) * 0.5;
+  // Long strips have nothing between their pieces, and some nothing between the two of a farm.
+  bool strips = cut.a == ${STRIP_BITS.two} || cut.a == ${STRIP_BITS.one}, joined = cut.a == ${STRIP_BITS.one};
+  vec2 cuts = vec2(cut.rg) * (strips ? 1.0 : 0.5);
   int col = p.x < cuts.x ? 0 : p.x < cuts.y ? 1 : 2;
   vec2 from = vec2(col == 0 ? 0.0 : col == 1 ? cuts.x : cuts.y, row == 0 ? 0.0 : border);
-  vec2 to = vec2(col == 0 ? cuts.x : col == 1 ? cuts.y : ${float(LAND.block)}, row == 0 ? border : ${float(LAND.deep)});
+  vec2 to = vec2(col == 0 ? cuts.x : col == 1 ? cuts.y : lies.long_, row == 0 ? border : ${float(LAND.deep)});
   ivec2 texel = patch_ + ivec2(col * ${PATCH.plot}, half_ * 2 + row);
   ivec4 work = bytes(texel), own = bytes(texel + ivec2(1, 0));
   if (own.a == 0) discard;
@@ -191,10 +193,10 @@ export const rowsGlsl = /* glsl */ `    bool cane = look == ${Look.cane} || look
 export const dikesNear = `max(wide.x, wide.y) < ${float(PATCHWORK * 1.65)}`;
 export const dikesGlsl = /* glsl */ `    // A dike is at least a character wide, and always just one from farther off.
     vec2 reach_ = 0.5 * wide;
-    float ends = min(p.x, ${float(LAND.block)} - p.x), sides = min(p.y, ${float(LAND.deep)} - p.y);
+    float ends = min(p.x, lies.long_ - p.x), sides = min(p.y, ${float(LAND.deep)} - p.y);
     bool path = ends < max(${float(DIKES.farm)}, reach_.x), side = sides < max(${float(DIKES.farm)}, reach_.y);
-    bool bank = min(abs(p.x - cuts.x), abs(p.x - cuts.y)) < max(${float(DIKES.plot)}, reach_.x);
-    bool shelf = abs(p.y - border) < max(${float(DIKES.plot)}, reach_.y);
+    bool bank = !strips && min(abs(p.x - cuts.x), abs(p.x - cuts.y)) < max(${float(DIKES.plot)}, reach_.x);
+    bool shelf = !joined && abs(p.y - border) < max(${float(DIKES.plot)}, reach_.y);
     // Where the fields of the next road or creek begin.
     bool seam = lies.seam < max(${float(DIKES.farm)}, 0.5 * thick(lies.across, cell));
     if (seam) path = side = bank = shelf = false;
@@ -438,6 +440,12 @@ ${rowsGlsl}    vec3 leaf = cane ? mix(vec3(0.6, 0.95, 0.42), vec3(0.42, 0.78, 0.
     // It bends, and shows its pale side, where a wave goes over.
     if (wave > 0.3 && glyph != ' ') glyph = wave > 0.75 + 0.4 * grain ? '~' : top ? over : glyph;
     color = mix(color, tip, 0.85 * wave * (top ? 1.0 : 0.7));
+  }
+
+  // No two strips side by side are the same green or brown: from bluish to yellow, and from purple to sand.
+  if (strips) {
+    bool earth = look == ${Look.dry} || look == ${Look.mud} || look == ${Look.ridges} || look == ${Look.stalks};
+    color *= mix(earth ? vec3(0.8, 0.66, 0.78) : vec3(0.72, 0.78, 0.8), vec3(1.34, 1.14, 0.82), plot);
   }
 
   if (${dikesNear}) {

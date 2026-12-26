@@ -5,7 +5,7 @@
  * canopy height map says where trees are tall. Next to houses it says nothing: 10 m is too coarse
  * for yards.
  */
-import type { LngLat } from '@atlas/shared';
+import type { LngLat, StripsConfig } from '@atlas/shared';
 import simplify from '@turf/simplify';
 import { contours } from 'd3-contour';
 import type { Feature, Polygon, Position } from 'geojson';
@@ -46,6 +46,30 @@ const COARSE = 2.3e-5;
 
 /** What is known of the ground in a cell from the map: nothing may be drawn there, or no field. */
 export const Taken = { none: 0, fields: 1, all: 2 } as const;
+
+/**
+ * Marks the areas of long strips (`climate.crops.strips`), which are all fields: there the strip that
+ * rested on the clear days looks like grass, and would leave a hole among the others.
+ */
+export function strippedBy(extent: GreensExtent, areas: StripsConfig['areas'] = []): Uint8Array {
+  const { width, height, zone, left, top } = extent;
+  const stripped = new Uint8Array(width * height);
+  for (const { middle, bearing, size } of areas) {
+    const [east, north] = toUtm(middle, { zone, south: false });
+    const [x, y] = [east / GREENS_CELL - left, top - north / GREENS_CELL];
+    const [along, across] = size.map((v) => v / 2 / GREENS_CELL) as [number, number];
+    const turn = (bearing * Math.PI) / 180;
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+    const reach = Math.hypot(along, across);
+    for (let row = Math.max(0, Math.floor(y - reach)); row < Math.min(height, y + reach); row++)
+      for (let col = Math.max(0, Math.floor(x - reach)); col < Math.min(width, x + reach); col++) {
+        const [dx, dy] = [col + 0.5 - x, row + 0.5 - y];
+        if (Math.abs(dx * sin - dy * cos) < along && Math.abs(dx * cos + dy * sin) < across)
+          stripped[row * width + col] = 1;
+      }
+  }
+  return stripped;
+}
 
 /** Marks what the map's own features take. */
 export function takenBy(extent: GreensExtent, features: Iterable<Feature>): Uint8Array {
@@ -232,6 +256,7 @@ export function greensOf(
   grid: GreensGrid,
   canopy: Float32Array,
   taken: Uint8Array,
+  stripped?: Uint8Array,
 ): Feature<Polygon, { id: string; class: GreenKind }>[] {
   const { width, height } = grid;
   const cells = width * height;
@@ -244,6 +269,7 @@ export function greensOf(
             { least: grid.least[i]!, usual: grid.usual[i]!, most: grid.most[i]!, cover: grid.cover[i]! }, // prettier-ignore
             canopy[i]!,
           );
+    if (kind === 'grass' && stripped?.[i]) kind = 'farmland';
     if (kind === 'farmland' && taken[i] === Taken.fields) kind = 'none';
     votes[numberOf(kind)]![i] = 1;
   }

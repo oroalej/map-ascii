@@ -19,6 +19,7 @@ import {
   WIND_STRENGTHS,
   CROP_STAGES,
   FIELD_PLANTS,
+  STRIP_PLANTS,
   FIELD_STAGES,
   UPLAND_PLANTS,
   cropDate,
@@ -27,6 +28,7 @@ import {
   type GardenConfig,
   type PastureConfig,
   type HedgeConfig,
+  type StripsConfig,
   type CropCalendar,
   type ClimateConfig,
   MAX_LOWLANDS,
@@ -1766,6 +1768,26 @@ const fieldShare = z.number().min(0).max(1);
 export const GardenSchema = z.strictObject({ share: fieldShare, ...sourced }) satisfies z.ZodType<GardenConfig>; // prettier-ignore
 export const PastureSchema = z.strictObject({ areas: CropAreas, ...sourced }) satisfies z.ZodType<PastureConfig>; // prettier-ignore
 export const HedgeSchema = z.strictObject({ share: fieldShare, tree: z.string().min(1), ...sourced }) satisfies z.ZodType<HedgeConfig>; // prettier-ignore
+export const StripsSchema = z.strictObject({
+  areas: z
+    .array(
+      z.strictObject({
+        middle: LngLat,
+        bearing: z.number().min(0).lt(180),
+        // Some farms long and wide at the least; the plots' texture has room for so many (renderer fields/lay.ts).
+        size: z.tuple([z.number().min(200).max(4000), z.number().min(200).max(4000)]),
+      }),
+    )
+    .min(1)
+    .max(4),
+  plants: z
+    .partialRecord(z.enum(STRIP_PLANTS), z.number().min(0))
+    .refine((plants) => Object.values(plants).some((weight) => weight > 0), {
+      message: 'needs a plant with a weight above 0',
+    }),
+  stagger: StaggerSchema.optional(),
+  ...sourced,
+}) satisfies z.ZodType<StripsConfig>;
 export const FieldCropSchema = z
   .strictObject({
     plant: z.enum(FIELD_PLANTS),
@@ -1806,6 +1828,7 @@ export const Climate = z
         gardens: GardenSchema.optional(),
         pastures: PastureSchema.optional(),
         hedges: HedgeSchema.optional(),
+        strips: StripsSchema.optional(),
         whirls: z.strictObject(sourced).optional(),
         lay: z.literal(true).optional(),
       })
@@ -1816,6 +1839,19 @@ export const Climate = z
       .refine(({ gardens, lay }) => !gardens || !!lay, {
         path: ['gardens'],
         message: 'needs lay, which says what lies beside water',
+      })
+      .refine(({ strips, lay }) => !strips || !!lay, {
+        path: ['strips'],
+        message: 'needs lay, among whose lines they lie',
+      })
+      .superRefine(({ strips, others }, ctx) => {
+        for (const plant of FIELD_PLANTS)
+          if (strips?.plants[plant] && !others?.some((crop) => crop.plant === plant))
+            ctx.addIssue({
+              code: 'custom',
+              path: ['strips', 'plants', plant],
+              message: 'has no calendar in others',
+            });
       })
       .optional(),
     mist: MistSchema.optional(),

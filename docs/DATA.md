@@ -298,10 +298,20 @@ City {                           // cities/<slug>/city.json
       plants: Partial<Record<'cassava' | 'camote' | 'abaca' | 'coconut', number>>;
       source: string; notes?: string;
     };
-    // The four below are optional, and each needs `rice` too (SPEC.md §4 "Vegetable beds" and on).
+    // The five below are optional, and each needs `rice` too (SPEC.md §4 "Vegetable beds" and on).
     gardens?: { share: number; source: string; notes?: string }; // of the farms right beside water; needs `lay`
     pastures?: { areas: { share: number; bounds?: [west, south, east, north] }[]; source: string; notes?: string };
     hedges?: { share: number; tree: string; source: string; notes?: string }; // of the edges between blocks along the line they lie by; `tree` is a name in `trees.kinds`
+    strips?: { // where the farms are long, narrow strips (SPEC.md §4 "Long strips"); needs `lay`
+      areas: { // rectangles on the ground, 1 to 4; they end up as whole farms of 205 by 51 m
+        middle: [lng, lat];
+        bearing: number; // which way the strips run, degrees from north through east, 0 to 180
+        size: [number, number]; // along the strips and across them, m
+      }[];
+      plants: Partial<Record<'corn' | 'sugarcane' | 'cassava' | 'camote' | 'grass', number>>; // weights by strip; corn and cane need their calendar in `others`
+      stagger?: { days: number; offSeason: number; source: string }; // instead of the crops' own
+      source: string; notes?: string;
+    };
     whirls?: { source: string; notes?: string }; // dust whirls on dry, still afternoons
     others?: { // what some farms grow instead of rice: the share of them in the first area they are in
       plant: 'corn' | 'sugarcane';
@@ -980,9 +990,10 @@ Rice-stage calendars are optional and carry their own sources. They follow the r
 - **How green a cell stays** through the year tells them apart. From the clear pictures of each cell, three numbers are kept: how green (NDVI) it is on one day in seven or less, on half of them, and on six in seven. Leaves stay green, a field is bare once it is plowed, and grass is in between. A cell with canopy over 3 m on at least 35% of it (`canopy`) is trees as well.
 - **Clouds** and what is within 30 m of them are left out. The pictures' own cloud mask takes bright roofs for clouds, so what is a cloud in most pictures is none.
 - **What it keeps off:** houses and 10 m around them, water, car parks, courts and paving, and for fields everything else that is mapped as ground. Patches of fewer than 10 cells (trees), 15 (grass) and 25 (fields) take what is round them. Edges are evened out over 11 m and lie within 2.5 m of that.
+- **Among long strips** (`climate.crops.strips`) what looks like grass is a field that rested on the clear days, and is one here too, or the strips would have holes.
 - **All that is mapped goes over it.** The pieces are not cut to fit: the renderer draws them right above the bare ground (ARCHITECTURE "Greens").
 - **It is no survey.** A coconut grove, an orchard and a forest are all `trees`, and a field's crop isn't known. Pick pictures from all seasons, the dry one above all, or fallow fields pass for grass.
-- **For Naga:** 12 pictures of 2024 to 2026, about 1,330 woods and groves, 2,040 patches of grass and 980 fields, 695 KiB.
+- **For Naga:** 12 pictures of 2024 to 2026, about 1,340 woods and groves, 1,960 patches of grass and 960 fields, 683 KiB.
 
 ### Food places and dishes
 
