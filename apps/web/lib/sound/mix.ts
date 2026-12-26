@@ -373,6 +373,9 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   towtruck: 'truck',
   tractor: 'truck',
   bulldozer: 'truck',
+  excavator: 'truck',
+  dumptruck: 'truck',
+  grader: 'truck',
   bicycle: 'bicycle',
   motorboat: 'motorboat',
   banca: 'paddle',
@@ -385,6 +388,7 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
 const HUMS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, number>> = {
   tractor: 0.3,
   bulldozer: 0.35,
+  excavator: 0.3,
 };
 /** The side of the nearest rooster that is drawn, if one is: whoever sees it expects that one to crow. */
 function sideOfRooster(s: Surroundings): number | null {
@@ -430,6 +434,7 @@ const VEHICLE_CALLS: Partial<Record<string, ShotName>> = {
   bus: 'airBrake',
   truck: 'airBrake',
   garbagetruck: 'airBrake',
+  dumptruck: 'airBrake',
   // One without its farmer, however it is packed.
   carabao: 'moo',
 };

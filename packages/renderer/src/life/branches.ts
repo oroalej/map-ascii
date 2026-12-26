@@ -7,6 +7,7 @@
 import { between, dist } from '../math';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import { ROAD_TREE_STRIDE } from '../raster/road-trees';
+import type { Call as TruckCall } from './depot/calls';
 import {
   handsOf,
   roadTreeOf,
@@ -69,6 +70,9 @@ export const BRANCHES = {
   /** How long it takes to wither, s: beside the street, and where nobody comes for it. */
   withers: 70,
   left: 130,
+  /** How long it waits for a truck that is on its way, s, and how long that takes to lift it. */
+  waits: 150,
+  lifts: 11,
 } as const;
 
 /** A branch, with `prop: 'branch'`. Its place is its middle, and `ahead` is toward its twigs. */
@@ -122,6 +126,8 @@ type Branch = Lying & {
   /** For how long, s. */
   since: number;
   withered: number;
+  /** A truck of the roads department is on its way for it, or lifts it onto its bed, for so long, s. */
+  truck?: { is: 'comes' | 'there'; for: number };
   /** What it leaves of the street, while it is in the way. */
   narrow?: Narrow;
   /** Whoever lives near enough to come for it. */
@@ -367,6 +373,14 @@ export class Branches {
         this.haul(branch, dt);
         return true;
       case 'withers':
+        if (branch.truck) {
+          const { truck } = branch;
+          truck.for += dt;
+          // It lies there until the truck has come, but not for ever.
+          if (truck.is === 'comes' && truck.for < BRANCHES.waits) return true;
+          branch.withered += dt / (truck.is === 'there' ? BRANCHES.lifts : BRANCHES.withers);
+          return branch.withered < 1;
+        }
         branch.withered += dt / (branch.narrow ? BRANCHES.left : BRANCHES.withers);
         return branch.withered < 1;
     }
@@ -460,6 +474,18 @@ export class Branches {
     const slant = Math.abs(hy * heading.x - hx * heading.y);
     const reach = 0.45 * length * slant + (SPOT.firm / 2) * width * Math.sqrt(1 - slant ** 2);
     return right - reach > half - 0.5;
+  }
+
+  /** Those that lie by the roadside now, for a truck to fetch. */
+  *calls(): Generator<TruckCall> {
+    for (const { id, life, phase, narrow, withered, x, y } of this.live)
+      if (phase === 'withers' && !narrow && withered < 0.4)
+        yield { id, at: this.lngLat(life, { x, y }), hauls: 'branches', takes: true };
+  }
+  /** How far the truck is that comes for one. */
+  tell(id: string, is: 'comes' | 'there') {
+    const branch = this.live.find((one) => one.id === id);
+    if (branch && branch.truck?.is !== is) branch.truck = { is, for: 0 };
   }
 
   /** Those that lie in the streets of a tile, for whoever can't get round them as drivers do. */
