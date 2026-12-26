@@ -29,6 +29,16 @@
       "timed": ["day", "rain"]
     },
     {
+      "id": "rows",
+      "shows": "Blocks of row houses, each house with a roof of its own",
+      "camera": { "lat": 13.6441, "lng": 123.1929, "zoom": 17.8 }
+    },
+    {
+      "id": "red-rows",
+      "shows": "Shorter rows of houses with red roofs",
+      "camera": { "lat": 13.6298, "lng": 123.2238, "zoom": 17.8 }
+    },
+    {
       "id": "streets-without-houses",
       "shows": "Streets that no house was ever built along, tall grass and cattle",
       "camera": {

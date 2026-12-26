@@ -1,3 +1,4 @@
+import { packRing, tileToLngLat, type LngLat } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import type { TileFeatureLike } from './geometry';
 import { SITES, withSites } from './sites';
@@ -75,4 +76,32 @@ it('has the grass take the streets where no house came, but for the clear ones, 
   expect(all(now[SITES]).map(({ properties }) => properties)).toEqual([
     { id: 'laid:a', class: 'farmland', wild: true },
   ]);
+});
+
+it('puts the houses of a row in place of the one long building, the same ones in both tiles of a border', () => {
+  const corners = [p(520, 100), p(660, 100), p(660, 109), p(520, 109)];
+  const ring = packRing(corners.map((at): LngLat => tileToLngLat(tile, at)));
+  const next = { ...tile, x: tile.x + 1 };
+  const row = { id: 'osm:way/7', class: 'building', name: 'Block 7', kind: 'building=terrace', height: 6 }; // prettier-ignore
+  const housesIn = (of: typeof tile) => {
+    const buildings = layer(feature(3, { ...row, roof_plan: '{}' }, box(520, 100, 9)), feature(3, { id: 'osm:way/8', class: 'building' }, box(10, 10, 9))); // prettier-ignore
+    const sites = layer(feature(3, { class: 'row', id: 'osm:way/7', ring, long: 7, roofs: '0'.repeat(19) + '5' }, box(520, 100, 9))); // prettier-ignore
+    const now = withSites({ buildings, [SITES]: sites }, of).layers as Now;
+    expect(all(now.buildings).at(-1)!.properties.id).toBe('osm:way/8');
+    return all(now.buildings).slice(0, -1);
+  };
+  const [here, there] = [housesIn(tile), housesIn(next)];
+  const ids = new Set([...here, ...there].map(({ properties }) => properties.id));
+  expect([...ids]).toEqual(Array.from({ length: 20 }, (_, i) => `osm:way/7/${i}`));
+  expect(here.length).toBeLessThan(20);
+  expect(here[0]!.properties).toEqual({ ...row, id: 'osm:way/7/0', roof: 'white', worn: true });
+  expect(there.at(-1)!.properties.roof).toBe('red');
+  // One that lies whole in the buffers of both has one place on the globe.
+  const both = here.filter(({ properties: { id } }) => there.some((other) => other.properties.id === id)); // prettier-ignore
+  const wide = ({ loadGeometry }: TileFeatureLike) => loadGeometry()[0]!.map(({ x }) => x);
+  for (const house of both) {
+    const twin = there.find(({ properties }) => properties.id === house.properties.id)!;
+    if (Math.max(...wide(house)) < EXTENT + 90 && Math.min(...wide(twin)) > -90)
+      expect(Math.min(...wide(house)) - EXTENT).toBeCloseTo(Math.min(...wide(twin)), 3);
+  }
 });

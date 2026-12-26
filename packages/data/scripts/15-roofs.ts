@@ -9,13 +9,14 @@ import { readFeatures, readJson, writeJson } from './lib/io';
 import { LAID_ID_PREFIX } from './lib/laid-estates';
 import { roofColorsFrom, seeRoofs, type RoofHouse } from './lib/roof-colors';
 import { fetchRoofPicture } from './lib/roof-picture';
-import { housesOf, rowOf } from './lib/row-houses';
+import { houseColor, houseId, housesOf, packColors, rowOf, type Row } from './lib/row-houses';
 import { files, type Step } from './step';
 
 /** The buildings that have a roof, of a city's merged features, and the houses of a row one by one. */
 export async function roofedHouses(
   features: AsyncIterable<Feature> | Iterable<Feature>,
   rows?: City['row_houses'],
+  found: Row[] = [],
 ) {
   const houses: RoofHouse[] = [];
   for await (const feature of features) {
@@ -24,16 +25,17 @@ export async function roofedHouses(
     // Traced with the color that the pictures show.
     if (!id || id.startsWith(LAID_ID_PREFIX) || !isRoofBuilding(name) || !(height > 0)) continue;
     const row = rowOf(feature as AtlasFeature, rows);
-    if (row)
-      houses.push(...housesOf(row).map((ring, i) => ({ id: `${id}/${i}`, polygons: [[ring]] }))); // prettier-ignore
-    else if (geometry.type === 'Polygon') houses.push({ id, polygons: [geometry.coordinates] });
+    if (row) {
+      found.push(row);
+      housesOf(row).forEach((ring, i) => houses.push({ id: houseId(id, i), polygons: [[ring]] }));
+    } else if (geometry.type === 'Polygon') houses.push({ id, polygons: [geometry.coordinates] });
     else if (geometry.type === 'MultiPolygon') houses.push({ id, polygons: geometry.coordinates });
   }
   return houses;
 }
 
-// Build <city>.roofs.json: what color its roofs are, measured in satellite pictures. It changes no
-// other output, so `--from 15` runs over the published tiles' meta.
+// Build <city>.roofs.json: what color its roofs are, measured in satellite pictures, and in build/ the
+// colors of the houses in rows, which go with these (step 18). It changes no other output, so `--from 15` runs over the published tiles' meta.
 export const step: Step = {
   name: '15-roofs',
   async run({ city, buildDir, rawDir, outDir }) {
@@ -49,7 +51,20 @@ export const step: Step = {
       join(rawDir, files.rawRoofPicture),
       { offline: true },
     );
-    const seen = seeRoofs(await roofedHouses(readFeatures(join(buildDir, files.merged)), city.row_houses), picture, shift); // prettier-ignore
+    const rows: Row[] = [];
+    const roofed = await roofedHouses(readFeatures(join(buildDir, files.merged)), city.row_houses, rows); // prettier-ignore
+    const seen = seeRoofs(roofed, picture, shift);
+    if (rows.length) {
+      const byId = new Map(seen.map((roof) => [roof.id, roof]));
+      const colorsOf = (row: Row) =>
+        packColors(
+          housesOf(row).map((_, i) => {
+            const roof = byId.get(houseId(row.id, i));
+            return roof && houseColor(roof);
+          }),
+        );
+      await writeJson(join(buildDir, files.rowRoofs), Object.fromEntries(rows.map((row) => [row.id, colorsOf(row)]))); // prettier-ignore
+    }
     const roofs = roofColorsFrom(seen, picture.zone, regionBounds);
     CityRoofs.parse(roofs);
     await writeJson(join(outDir, `${city.slug}.roofs.json`), roofs);

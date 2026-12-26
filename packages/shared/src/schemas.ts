@@ -3906,14 +3906,19 @@ export const City = z
       .optional(),
     /**
      * Part rows of houses that the map has as one long building into their houses (row-houses.ts):
-     * whatever OSM has as `building=terrace`, and in `areas` every long and narrow building. Tiles
-     * learn of them from `seen_houses`' archive.
+     * whatever OSM has as `building=terrace`, in `areas` every long and narrow building, and `ways`.
+     * Tiles learn of them from `seen_houses`' archive.
      */
     row_houses: z
       .strictObject({
         /** How long a house is along its row. */
         house_m: z.number().min(3).max(20),
         areas: z.array(BBox).optional(),
+        /** Rows by their OSM way, which neither of these finds. */
+        ways: z
+          .array(z.string().regex(/^osm:way\/[1-9]\d*$/, 'expected osm:way/<id>'))
+          .min(1)
+          .optional(),
         source: z.string().trim().min(1),
       })
       .optional(),

@@ -27,6 +27,8 @@ export type RoofPlace = {
   at?: readonly [number, number] | undefined;
   /** The color that the city's pack has for it, which comes first. */
   told?: RoofColor | undefined;
+  /** Whether that is one that has been up for years. */
+  worn?: boolean;
 };
 
 /** Its own color where that is known, and else one that is usual on its block, by two dice from 0 to 1. */

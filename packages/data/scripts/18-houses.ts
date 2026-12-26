@@ -19,6 +19,10 @@ import { files, type Step } from './step';
  */
 const FIRST_ZOOM = 15;
 
+/** The colors that step 15 saw, if it did. */
+const readRowRoofs = (file: string) =>
+  readJson(file).catch(() => ({})) as Promise<Record<string, string | undefined>>;
+
 // Build <city>.houses.pmtiles: the houses and tombs that no footprint of the published map has, and the
 // estates that are newer than those, for a city whose pack asks for them (`seen_houses`). They are
 // found in step 04, so that heights, trees and quarters know of them; here they only get a file of
@@ -39,6 +43,7 @@ export const step: Step = {
     const houses: AtlasFeature[] = [];
     const sites = siteFeatures(content.grounds, [FIRST_ZOOM, TILE_ZOOMS.max]);
     let rows = 0;
+    const roofs = city.row_houses ? await readRowRoofs(join(buildDir, files.rowRoofs)) : {};
     for await (const each of readFeatures(join(buildDir, files.merged))) {
       const feature = each as AtlasFeature;
       if (inHousesArchive(feature)) houses.push(feature);
@@ -46,7 +51,9 @@ export const step: Step = {
       if (!row) continue;
       rows++;
       // In each tile that has a piece of it.
-      sites.push(site(feature.geometry, rowProperties(row), [FIRST_ZOOM, TILE_ZOOMS.max]));
+      sites.push(
+        site(feature.geometry, rowProperties(row, roofs[row.id]), [FIRST_ZOOM, TILE_ZOOMS.max]),
+      );
     }
     if (!houses.length && !sites.length) {
       await clear();

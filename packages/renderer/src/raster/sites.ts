@@ -4,7 +4,7 @@
  * streets the grass has taken because no house was ever built along them. And which buildings are rows
  * of houses that the map has as one: they are parted here (@atlas/shared row-houses.ts).
  */
-import { rowHouses, unpackRing, type TileAddress } from '@atlas/shared';
+import { ROOF_COLORS, rowHouses, unpackRing, type TileAddress } from '@atlas/shared';
 import { valueNoise } from '../glyphs/select';
 import { clipRing, cutLine } from '../history/era';
 import type { TileFeatureLike, TileLayerLike } from './geometry';
@@ -19,6 +19,7 @@ import {
   type TilePoint,
 } from './tile-space';
 
+type Properties = TileFeatureLike['properties'];
 type Layers = Readonly<Record<string, TileLayerLike>>;
 
 /** The layer in the archive: the map itself draws nothing of it. */
@@ -33,7 +34,7 @@ const FIELDS = ['tree', 'trees', 'farmland', 'grass'] as const,
   LOTS = ['farmland', 'grass'] as const;
 
 /** By the row's id: its houses, each with its number, of which those outside the tile are left out. */
-type Rows = ReadonlyMap<string, readonly { nth: number; ring: TilePoint[] }[]>;
+type Rows = ReadonlyMap<string, readonly { nth: number; ring: TilePoint[]; roof?: string }[]>;
 type Overgrown = { ring: TilePoint[]; clear: readonly string[] };
 
 /**
@@ -92,10 +93,11 @@ function parted(layer: TileLayerLike, rows: Rows): TileLayerLike {
     same = false;
     const { roof_plan: _, ...row } = properties;
     const scale = layer.extent / EXTENT;
-    for (const { nth, ring } of houses)
+    for (const { nth, ring, roof } of houses)
       features.push({
         type,
-        properties: { ...row, id: `${String(row.id)}/${nth}` },
+        // A row has stood for years: its roofs are patched, and some houses built on.
+        properties: { ...row, id: `${String(row.id)}/${nth}`, ...(roof && { roof, worn: true }) },
         loadGeometry: () => [ring.map(({ x, y }) => ({ x: x * scale, y: y * scale }))],
       });
   }
@@ -105,12 +107,12 @@ function parted(layer: TileLayerLike, rows: Rows): TileLayerLike {
 }
 
 /** The houses of a row that lie in a tile, wound as the outlines in tiles are. */
-function rowIn(packed: string, long: number, tile: TileAddress) {
-  const outline = unpackRing(packed).map(([lng, lat]) => lngLatToTile(tile, lng, lat));
-  return rowHouses(outline, long, 1 / metersPerUnit(tile)).flatMap((house, nth) => {
-    const ring = clipRing(house);
+function rowIn({ ring: packed, long, roofs = '' }: Properties, tile: TileAddress) {
+  return rowHouses(unpackRing(String(packed)), Number(long)).flatMap((house, nth) => {
+    const ring = clipRing(house.slice(1).map(([lng, lat]) => lngLatToTile(tile, lng, lat)));
     if (ring.length < 4) return [];
-    return [{ nth, ring: signedArea(ring) < 0 ? ring.reverse() : ring }];
+    const roof = ROOF_COLORS[Number(String(roofs)[nth])];
+    return [{ nth, ring: signedArea(ring) < 0 ? ring.reverse() : ring, ...(roof && { roof }) }];
   });
 }
 
@@ -130,7 +132,7 @@ export function withSites(
     const feature = sites.feature(i);
     const { type, properties } = feature;
     if (properties.class === 'row') {
-      rows.set(String(properties.id), rowIn(String(properties.ring), Number(properties.long), tile)); // prettier-ignore
+      rows.set(String(properties.id), rowIn(properties, tile));
       continue;
     }
     const rings = feature.loadGeometry().map((ring) => ring.map(({ x, y }) => ({ x: x * scale, y: y * scale }))); // prettier-ignore

@@ -39,6 +39,7 @@
       [123.2024, 13.6439, 123.2057, 13.6465],
       [123.222, 13.6282, 123.2254, 13.6312]
     ],
+    "ways": ["osm:way/317474939"],
     "source": "OpenStreetMap has these blocks as one building each (building=terrace, named Block 8 and so on), and the footprints of the areas in San Felipe and Concepcion Grande are as long. Sentinel-2 pictures of 2026 show roofs of many colors in each. How long a house is along its row, 7 m, is an estimate, and so is where one ends."
   },
   "canopy": {

@@ -174,7 +174,7 @@ export function roofLook(of: RoofedBuilding): RoofLook {
     return { shape: RoofShape.flat, paint: pick(CANOPIES, dice(0)) | RoofMake.canopy };
 
   // Traced in the pack because it is newer than any map: nobody has patched it or built on yet.
-  const fresh = known?.told !== undefined;
+  const fresh = known?.told !== undefined && !known.worn;
   const hall = cut ? HALL_KINDS.has(kind) : area >= (HALL_KINDS.has(kind) ? HALL.said : HALL.any);
   // A church, a hall and a school have their ridge from end to end.
   const plain = hall || school || className === 'building_religious';

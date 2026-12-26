@@ -11,6 +11,7 @@ type Point = { x: number; y: number };
 const DEEP = 9.5;
 /** What a slanted end leaves over is no house if it is smaller than this, m². */
 const LEAST = 14;
+const METERS_PER_DEGREE = 111_320;
 
 /** What of an outline lies beyond a line: where `nx·x + ny·y` is no less than `limit`. */
 function beyond(ring: readonly Point[], nx: number, ny: number, limit: number): Point[] {
@@ -30,16 +31,14 @@ const areaOf = (ring: readonly Point[]) =>
   Math.abs(ring.reduce((sum, b, i) => { const a = ring[(i || ring.length) - 1]!; return sum + a.x * b.y - b.x * a.y; }, 0)) / 2; // prettier-ignore
 
 /**
- * The houses of a row, each open (its first point isn't repeated), in the units of its `ring`, of
- * which `perMeter` make a meter. `long` is how long a house is along the row, m.
+ * The outlines of a row's houses, closed. `ring` is the row's own, open, as `unpackRing` gives it, and
+ * `long` is how long a house is along the row, m.
  */
-export function rowHouses(ring: readonly Point[], long: number, perMeter: number): Point[][] {
-  // Along its longest wall, from the outline's first point: far from the origin digits would be lost.
-  const origin = ring[0]!;
-  const own = ring.map(({ x, y }) => ({
-    x: (x - origin.x) / perMeter,
-    y: (y - origin.y) / perMeter,
-  }));
+export function rowHouses(ring: readonly LngLat[], long: number): LngLat[][] {
+  const [lng0, lat0] = ring[0]!;
+  const across = METERS_PER_DEGREE * Math.cos((lat0 * Math.PI) / 180);
+  const own = ring.map(([lng, lat]) => ({ x: (lng - lng0) * across, y: (lat - lat0) * METERS_PER_DEGREE })); // prettier-ignore
+  // Along its longest wall.
   let [ux, uy, longest] = [1, 0, 0];
   own.forEach((b, i) => {
     const a = own[(i || own.length) - 1]!;
@@ -65,9 +64,10 @@ export function rowHouses(ring: readonly Point[], long: number, perMeter: number
       if (house.length > 2 && areaOf(house) >= LEAST) houses.push(house);
     }
   }
-  return houses.map((house) =>
-    house.map(({ x, y }) => ({ x: origin.x + x * perMeter, y: origin.y + y * perMeter })),
-  );
+  return houses.map((house) => {
+    const outline = house.map(({ x, y }): LngLat => [lng0 + x / across, lat0 + y / METERS_PER_DEGREE]); // prettier-ignore
+    return [...outline, outline[0]!];
+  });
 }
 
 /** An outline as a tile's property carries it, whole in each tile: millionths of a degree, one after the other. */
