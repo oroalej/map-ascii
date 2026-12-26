@@ -55,7 +55,8 @@ export type LegacyStreetFixture = FixtureBody &
         crossing: string;
         side: number;
       }
-    | { kind: 'flagpole'; flag: 'PH' }
+    /** `school`: it stands in that one's yard, where pupils line up before it (festive/assembly.ts). */
+    | { kind: 'flagpole'; flag: 'PH'; school?: string }
   );
 /** A strip palay can dry on (life/palay.ts): whether it does depends on the harvest's stage. */
 export type PalayFixture = {

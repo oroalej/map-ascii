@@ -25,6 +25,7 @@ ascii-atlas/
 │                             <city>.runoff.json, <city>.quarters.json, <city>.lay.json,
 │                             <city>.greens.pmtiles, <city>.roofs.json,
 │                             <city>.grounds.json,
+│                             <city>.gatherings.json,
 │                             imagery/<city>/ (all generated)
 ├─ packages/
 │  ├─ renderer/               WebGL2 ASCII engine (no React)
@@ -808,6 +809,8 @@ The rules live in `glyphs/select.ts` and mirror the shader logic, so they can be
   - *Height* (`festive/stand/`, a chunk that `Festive.standing` fetches the first time a part with `Festivity.stands` is drawn on a map that leans with characters under 1.6 m; `Stage.stand` is only there then). Parts branch on `stage.stand` where they would draw somebody flat, and call it for the same person or thing instead. It puts characters into a `Relief` (`relief.ts`): `stand(col, row)` or `at(x, y)` names a foot, `dot`, `put` and `sheet` put a character so many m over it, and the higher of two in one place stays. `relief.lay()` copies all of it over the stage once every part has drawn, under what is `On.over`. The stage's hearts then say where each foot is, `On.stands` tells the shader to hide it by its height (`behindHouse`) and to look up the ground under its foot, and `footAt` gives a click's foot back (`Festive.stood`, `FestiveClick.stands`), unless a roof seen there is higher (`FestiveClick.seen`).
     - `figure.ts` draws anybody from their feet to their head, with a hat, arms and what is held `overhead`; `solid.ts` has solids (one line of sight a character, of which most is skipped as air), poles and cloth. `andas.ts`, `pagoda.ts`, `crews.ts` and `march.ts` are made of those. For a new event use these, and never draw in `lay()`'s stead.
     - `trace()` and `rim()` keep a dark edge round one thing in a crowd. A `FestiveBubble` may say how `high` what it is over is.
+  - *Schools* (`atlas/gatherings.ts`, `festive/assembly.ts`, `festive/meet.ts`). `<city>.gatherings.json` is fetched after the first full map, from z14.5 on. `gatheringNow` says which yards and which sports complex in view have something on, by the school calendar (`@atlas/shared` `school-year.ts`) or because the visitor picked the season that stands for it (`life.seasons[].gathering`), and hands it to the parts as `FestiveFrame.gathering`. Both parts are pure functions of the time: `assembly/hours.ts` has the course of a ceremony, by the clock or, at an hour that is only shown, round and round and faster; `meet/races.ts` has which race is on and how far each runner is. Both take over whoever the simulation has there (`anyone`), and until they are over nobody can click those or hears from them (`Festive.conceals`). The rows are laid out in whole characters, and in Tilt with every other row left free.
+  - *Sports complexes* (`gatherings/`, a chunk of its own, fetched near the first one) are part of the still map: a `Stage` of lanes, field and tiers that is laid after the ground and before the light and the clouds' shadows (`layStage` with `ground`), and worked out again only when the view, the grass or the year changes. `gatherings/oval.ts` is the one place that knows the shape of a track.
     - Without a tilt nothing of it is loaded and `Stage.stand` is undefined, so the flat picture is what it always was.
   - `crowd.ts` paints every event's crowd from the ground `life/throng.ts` prepares (`crowdGround`), cached in blocks of 32x16 characters per scale; it runs last and fills only free cells. Closures of street events cover all of that ground. `street/` draws processions and Masses.
   - `parade.ts` goes by `formationLayout(route)` (`life/formation-layout.ts`), which has the contingents, bands, platoons, colors and stand by their distance behind the head. `life/formation-lane.ts` chooses the number abreast and eases narrow places. `parade/track.ts` cuts the street into one slice per column or row, so ranks stay straight and move by whole characters.
@@ -844,7 +847,7 @@ type AtlasState = {
 - Debounced (250 ms) `history.replaceState` for changes of the camera, the year, the month and the tilt.
 - `pushState` for selections and tour starts, so the back button works.
 - "Copy link to this view" takes `currentUrl()` from the store, so it doesn't wait for the debounce.
-- Parameters: `lat, lng, z, year, month, tilt, sel, tour, step`. The month is the only one kept in the life store (`state/life.ts`), whose other settings are remembered in the browser and stay out of the URL; `saveLifePrefs` leaves the month out. The tilt has a store of its own (`state/tilt.ts`) and is both: the menu's choice is remembered, and a link's goes before it without replacing it. Links from before the map went flat may carry `pitch`, `bearing`, or `mode`; they are ignored.
+- Parameters: `lat, lng, z, year, month, season, tilt, sel, tour, step`. The month and the season are kept in the life store (`state/life.ts`), whose other settings are remembered in the browser and stay out of the URL; `saveLifePrefs` leaves the month out. The season is in the URL only while its own hour shows (`seasonInUrl`), and one that came with a link (`linked`) is not remembered, nor is the hour it set. The tilt has a store of its own (`state/tilt.ts`) and is both: the menu's choice is remembered, and a link's goes before it without replacing it. Links from before the map went flat may carry `pitch`, `bearing`, or `mode`; they are ignored.
 
 **The menu** (SPEC §5).
 - `MapMenu.tsx` is the top left corner: the buttons, `SearchBox`, `MenuStatus`, and under them either `TourList` or `MenuPanel`. `Hud.tsx` has only readouts and the legend.
@@ -898,6 +901,7 @@ Static event crowds do not occupy simulated agents or receive worker ticks. Figu
 | `<city>.quarters.json` (gzipped) | < 10 KiB, and part of the startup JSON; a letter for each 40 m of ground and the soils (Naga: 6.7 KiB) |
 | `<city>.roofs.json` (gzipped) | < 8 KiB, and part of the startup JSON; the large roofs' colors and a letter for each 120 m of ground (Naga: 7.5 KiB) |
 | `<city>.grounds.json` (gzipped) | < 8 KiB; the golf course, the ponds, the landfill, the large fields and the hot springs, fetched with the first tile that some of them may lie in (Naga: 5.3 KiB) |
+| `<city>.gatherings.json` (gzipped) | < 8 KiB, fetched once a school or a sports complex could be told apart (Naga: 2.9 KiB) |
 | `<city>.lay.json` (gzipped) | < 8 KiB; the roads and creeks that fields lie along (Naga: 7.9 KiB, 281 lines) |
 | `<city>.greens.pmtiles` | < 800 KiB, of which only the tiles in view are fetched (Naga: 695 KiB) |
 | `<city>.runoff.json` (gzipped) | < 60 KiB; packed columns, coordinates in steps of 5e-6° (about half a meter), fetched only in hard rain |

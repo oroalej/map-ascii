@@ -12,6 +12,7 @@ import type { WindNow } from '../life/wind';
 import { lifeRaster } from '../passes';
 import type { Surroundings } from '../surroundings';
 import { cityClock, resolveCurrentSeason } from './day';
+import { gatheringNow } from './gatherings';
 import { lifeView } from './people';
 import { type AtlasState, lifeActive } from './state';
 import { shownFixtures } from './street';
@@ -116,11 +117,12 @@ const loadFestive = (atlas: AtlasState) => {
 export const stepFestive = (atlas: AtlasState, wind: WindNow) => {
   const { day, events, people, picture } = atlas;
   const { run, route } = eventRun(atlas);
+  const gathering = lifeActive(atlas) ? gatheringNow(atlas) : undefined;
   if (
     !lifeActive(atlas) ||
     inPast(atlas) ||
     atlas.timeline.playbill.story ||
-    !(day.season || route)
+    !(day.season || route || gathering)
   ) {
     events.festive?.update(undefined);
     return;
@@ -140,6 +142,7 @@ export const stepFestive = (atlas: AtlasState, wind: WindNow) => {
       storm: storming(atlas),
     },
     season: day.season,
+    gathering,
     event: run && route && { route, progress: run.progress, replay: !run.live },
     agents: people.lifeAgents,
     crowd: picture.targets && lifeRaster(picture.targets)?.crowd,

@@ -13,6 +13,8 @@ export type ViewParams = {
   year?: number;
   /** The month (1–12) whose trees, grass, rivers and fields show; without one, today's. */
   month?: number;
+  /** The season to show as if it had been picked, at its best hour: the id of one of the city's. */
+  season?: string;
   /** How far buildings lean; 0 turns off the tilt this browser remembers. */
   tilt?: TiltChoice;
   /** Selected feature id. */
@@ -52,6 +54,8 @@ export function parseViewParams(search: string): ViewParams {
   if (year !== undefined) params.year = year;
   const month = number([1, 12], true)(q.get('month'));
   if (month !== undefined) params.month = month;
+  const season = text(q.get('season'));
+  if (season) params.season = season;
   const tilt = TILT_CHOICES.find((choice) => String(choice) === q.get('tilt'));
   if (tilt !== undefined) params.tilt = tilt;
   const sel = text(q.get('sel'));
@@ -75,6 +79,7 @@ export type SerializableView = {
   /** The year the view shows when the URL has none; left out of the URL when equal. */
   defaultYear: number;
   month?: number | undefined;
+  season?: string | undefined;
   tilt?: TiltChoice | undefined;
   sel?: string | null;
   tour?: { id: string; step: number } | null;
@@ -82,8 +87,8 @@ export type SerializableView = {
 
 /**
  * Write the view as a query string (without the `?`). Position and zoom are always there;
- * the year only when it differs from the default, the month only when one is picked, and the tilt
- * only when it is on, which keeps everyday links short.
+ * the year only when it differs from the default, the month and the season only when one is picked,
+ * and the tilt only when it is on, which keeps everyday links short.
  */
 export function serializeViewParams(view: SerializableView): string {
   const { camera } = view;
@@ -93,6 +98,7 @@ export function serializeViewParams(view: SerializableView): string {
   q.set('z', String(round(camera.zoom, 2)));
   if (view.year !== view.defaultYear) q.set('year', String(view.year));
   if (view.month) q.set('month', String(view.month));
+  if (view.season) q.set('season', view.season);
   if (view.tilt) q.set('tilt', String(view.tilt));
   if (view.sel) q.set('sel', view.sel);
   if (view.tour) {

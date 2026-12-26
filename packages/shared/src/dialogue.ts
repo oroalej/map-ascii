@@ -29,6 +29,15 @@ export const FestiveTopic = z.enum([
   // Whoever sets a candle on the river, and those who paddle in its procession.
   'river-candle',
   'paddlers',
+  // A school's flag ceremony: lining up, while the flag goes up, the pledge, and off to the rooms.
+  'flag-lineup',
+  'flag-raising',
+  'flag-pledge',
+  'flag-dismissed',
+  // A meet at a sports complex: those who watch, the start and the finish of a race.
+  'meet',
+  'meet-start',
+  'meet-finish',
   // Whatever the event, in the rain and in a storm.
   'rain',
   'gale',
