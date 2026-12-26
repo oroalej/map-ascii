@@ -549,7 +549,7 @@ export class DepotWork {
     this.bubbles.pass(this.time);
     for (const { run } of this.trips) {
       const agent = run?.mover && streets?.get(run.mover);
-      if (agent) this.bubbles.dress(run!.mover!, agent, talk);
+      if (agent) this.bubbles.dress(run.mover!, agent, talk);
     }
     const { yard, near, seed } = this;
     if (!yard || !near || bandVisibility(LIFE_ZOOM.vehicle, zoom) < 1) return;

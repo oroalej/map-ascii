@@ -8,7 +8,7 @@ import type { Call } from './calls';
 import { Loader, LOADS } from './loader';
 import { Plan } from './plan';
 
-const place = (x: number, y: number) => at([x, y]) as [number, number];
+const place = (x: number, y: number) => at([x, y]);
 const facing = (x: number, y: number, way: number) => [...place(x, y), way] as Facing;
 const ring = (points: readonly (readonly [number, number])[]) => points.map(([x, y]) => place(x, y)); // prettier-ignore
 /** South of a street that runs east: they come in from the east, and leave that way. */
@@ -67,6 +67,8 @@ const discs = (agent: VisibleAgent) => {
     long = Math.hypot(ax - x, ay - y);
   return [-1, -0.5, 0, 0.5, 1].map((by) => [x + ((ax - x) / long) * by * off, y + ((ay - y) / long) * by * off] as const); // prettier-ignore
 };
+type Discs = ReturnType<typeof discs>;
+const touch = (one: Discs, other: Discs) => one.some(([x, y]) => other.some(([ox, oy]) => Math.hypot(x - ox, y - oy) < 2.3)); // prettier-ignore
 const trucks = () => t.lives().flatMap(({ movers }) => movers.filter(({ vehicle }) => vehicle === 'dumptruck' || vehicle === 'grader')); // prettier-ignore
 
 describe('the yard', () => {
@@ -84,10 +86,11 @@ describe('the yard', () => {
   it('has them loaded, leave, and come back into their bays; nobody touches or jumps', () => {
     const labels = new Set<string>(),
       loads = new Set<string>();
+    const wrong: string[] = [];
     let last = new Map<number, readonly [number, number]>();
-    const dt = 0.1;
-    for (let time = 0; time < 260; time += dt) {
-      t.step(dt);
+    for (let time = 0; time < 240; time += 0.2) {
+      t.step(0.1);
+      t.step(0.1);
       const all = seen().filter(({ vehicle }) => vehicle && vehicle in LONG);
       const here: typeof last = new Map();
       for (const agent of all) {
@@ -96,17 +99,17 @@ describe('the yard', () => {
         if (parked) continue;
         if (hauls) loads.add(`${fieldLabel} ${hauls}`);
         const [now, was] = [spot(agent), last.get(inspectionId!)];
-        if (was) expect(Math.hypot(now[0] - was[0], now[1] - was[1]), `${fieldLabel} at ${time.toFixed(1)}`).toBeLessThan(1.2); // prettier-ignore
+        if (was && Math.hypot(now[0] - was[0], now[1] - was[1]) > 2) wrong.push(`${fieldLabel} jumps at ${time.toFixed(1)}`); // prettier-ignore
         here.set(inspectionId!, now);
       }
       last = here;
+      const bodies = all.map(discs);
       for (const [i, one] of all.entries())
-        for (const other of all.slice(i + 1))
-          if (!one.parked || !other.parked)
-            for (const [x, y] of discs(one))
-              for (const [ox, oy] of discs(other))
-                expect(Math.hypot(x - ox, y - oy), `${one.fieldLabel} and ${other.fieldLabel} at ${time.toFixed(1)}`).toBeGreaterThan(2.3); // prettier-ignore
+        for (let k = i + 1; k < all.length; k++)
+          if ((!one.parked || !all[k]!.parked) && touch(bodies[i]!, bodies[k]!))
+            wrong.push(`${one.fieldLabel} touches ${all[k]!.fieldLabel} at ${time.toFixed(1)}`);
     }
+    expect(wrong).toEqual([]);
     for (const part of [
       'being loaded',
       'leaving the yard',

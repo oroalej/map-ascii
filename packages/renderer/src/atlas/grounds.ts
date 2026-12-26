@@ -1,4 +1,4 @@
-import type { BBox, Grounds as Laid, Landfill } from '@atlas/shared';
+import type { BBox, Grounds as Laid } from '@atlas/shared';
 import type * as GroundsModule from '../grounds';
 import type { Grounds } from '../grounds';
 import type { AtlasState } from './state';
