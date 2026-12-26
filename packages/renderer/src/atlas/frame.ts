@@ -140,6 +140,7 @@ const drawnNow = (
       boards: atlas.billboards.all?.standing,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       grounds: wild.grounds.now(atlas)?.draw,
+      lawns: wild.grounds.now(atlas)?.lawns,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
       brooks: watered(atlas)?.drawBrooks,
@@ -549,7 +550,12 @@ const drawFrame = (
       answers.touching.some(({ draw, seconds }) => draw && seconds < Infinity) ||
       atlas.weather.wetness!.rain > 0 ||
       outpacesIdle(
-        Math.max(posed(atlas).fastest, wild.wildlife?.fastest ?? 0, wild.fields?.fastest ?? 0),
+        Math.max(
+          posed(atlas).fastest,
+          wild.wildlife?.fastest ?? 0,
+          wild.fields?.fastest ?? 0,
+          wild.grounds.fastest,
+        ),
         metersPerCssPx(atlas.camera) / atlas.dpr,
       ));
   // Only whole pictures say what the tier costs: the rest are only whoever moves.

@@ -181,6 +181,8 @@ const SINGLE = [
   'peep',
   'thump',
   'lampSwitch',
+  'golfHit',
+  'golfCup',
   'ballast',
   'jingle',
   'clunk',

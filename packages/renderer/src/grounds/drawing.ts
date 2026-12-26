@@ -2,6 +2,7 @@
 import { isFar } from '../characters';
 import type { Drawing } from '../drawings/frame';
 import { windUniforms } from '../drawings/frame';
+import { sunshine } from '../drawings/shade';
 import { placeUniforms } from '../drawings/streets';
 import { meet, type Box, type Ground, type Spot } from '../fields/land';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
@@ -27,7 +28,7 @@ export type Laid = {
 const held = new WeakMap<ProgramInfo, Map<Sheet, WebGLTexture>>();
 function textureOf(gl: GL, info: ProgramInfo, sheet: Sheet): WebGLTexture {
   let all = held.get(info);
-  if (!all) held.set(info, (all = new Map()));
+  if (!all) held.set(info, (all = new Map<Sheet, WebGLTexture>()));
   let texture = all.get(sheet);
   if (!texture) {
     texture = createTexture(gl, gl.RGBA8, gl.RGBA, sheet.cols, sheet.rows, sheet.texels);
@@ -79,6 +80,8 @@ export function drawSheets(
       ...strawUniforms(weather.year),
       ...laid.uniforms,
       ...laid.own?.(info),
+      u_shade: targets.shadeTex,
+      u_sunny: sunshine(frame),
       u_slots: slots,
       u_shift: [grid.shiftX, grid.shiftY],
       u_ground: unwrapped(lighting.u_meterOrigin, [x, y]),

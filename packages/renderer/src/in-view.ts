@@ -111,6 +111,8 @@ export type Seen =
   | 'large-fields'
   | 'courts'
   | 'pumps'
+  | 'golf'
+  | 'golfcart'
   | Known
   | 'corn'
   | 'sugarcane'

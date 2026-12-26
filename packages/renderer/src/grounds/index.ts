@@ -14,6 +14,8 @@ import type { Troop } from '../wildlife/scene';
 import { Troops } from '../wildlife/troops';
 import { courseOf, Mowing } from './course';
 import type { Taken } from '../fields';
+import { Golfers } from './golfers';
+import { PondLife } from './pond-life';
 import { Banks } from './ponds';
 import { around, insideOf } from './sheet';
 import { Fills } from './landfill';
@@ -29,15 +31,22 @@ export class Grounds extends Troops {
     const ground = (this.ground = new Ground(anchor));
     const courses = laid.courses.map((course) => courseOf(course, ground));
     const tilling = new Tilling(laid.tilled ?? [], ground);
-    this.draws = [
-      new Mowing(courses, ground).draw,
-      new Banks(laid.ponds, ground).draw,
-      new Fills(laid.landfills ?? [], ground).draw,
-      tilling.draw,
-    ]; // prettier-ignore
+    this.draws = [new Banks(laid.ponds, ground).draw, tilling.draw];
+    const [mowing, fills] = [new Mowing(courses, ground), new Fills(laid.landfills ?? [], ground)];
+    this.lawns = (...given) => {
+      mowing.draw(...given);
+      fills.draw(...given);
+    };
     const fields = (laid.tilled ?? []).map(({ ring }) => ring),
       yards = (laid.landfills ?? []).map(({ yard }) => yard);
-    this.troops = [tilling];
+    this.troops = [
+      new Golfers(courses, ground),
+      new PondLife(
+        laid.ponds.map(({ ring }) => ring),
+        ground,
+      ),
+      tilling,
+    ];
     const rings = [...fields, ...yards].map((ring) => ring.map((at) => ground.meters(at)));
     const boxes = rings.map((ring) => around(ring));
     this.named = [...fields.map(() => 'large-fields' as const), ...yards.map(() => 'landfill' as const)]; // prettier-ignore
@@ -63,6 +72,8 @@ export class Grounds extends Troops {
     return [...new Set(named.filter((_, i) => meet(taken.boxes[i]!, view)))];
   }
 
+  /** What of them has a look of its own in the sun, and is drawn over it (drawings/sunshine.ts). */
+  readonly lawns: Drawing;
   /** What lies on the ground, among the other drawings (drawings.ts). */
   draw: Drawing = (...given) => {
     for (const draw of this.draws) draw(...given);
