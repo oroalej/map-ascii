@@ -43,7 +43,7 @@ const town = (north: number, south: number, more: LifeGeometry['areas'] = []): L
       ...more,
     ],
   } as unknown as LifeGeometry;
-  return { key: 'town', tile: TILE, life } as LifeTile;
+  return { key: 'town', tile: TILE, life };
 };
 const middle = tileToLngLat(TILE, { x: 1000 + 80 * UNIT, y: 2000 });
 const scene = (tile: LifeTile, over: Partial<NightScene> = {}): NightScene => ({

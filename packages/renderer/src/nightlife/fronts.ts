@@ -214,7 +214,9 @@ function frontsIn(tile: LifeTile, streets: readonly NightStreet[]): Front[] {
       const close = () => {
         if (run.length) {
           const first = tileToLngLat(tile.tile, run[0]!);
-          const seed = hashString(`${lineIds![line]}/${side}/${first.map((v) => v.toFixed(5))}`);
+          const seed = hashString(
+            `${lineIds![line]}/${side}/${first.map((v) => v.toFixed(5)).join()}`,
+          );
           for (const one of cut(run, seed)) {
             const { x, y, hx, hy } = one[one.length >> 1]!;
             const middle = tileToLngLat(tile.tile, { x: x - hy * half * unit, y: y + hx * half * unit }); // prettier-ignore
@@ -273,7 +275,7 @@ export const isKnown = (tile: LifeTile, streets: readonly NightStreet[]) =>
 export function frontsOf(tile: LifeTile, streets: readonly NightStreet[]): readonly Front[] {
   let one = known.get(tile.life);
   if (one?.streets !== streets) known.set(tile.life, (one = { streets, fronts: frontsIn(tile, streets) })); // prettier-ignore
-  return one!.fronts;
+  return one.fronts;
 }
 
 /** Whether a place has its tables out on an evening of which that share of the tables is taken. */

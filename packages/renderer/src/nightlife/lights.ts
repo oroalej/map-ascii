@@ -107,7 +107,7 @@ export function strings(front: Front, lit: boolean, id: number): LiveTouch {
       const key = `${lit}/${wide.toFixed(3)}`;
       let one = hung.get(front);
       if (one?.key !== key) hung.set(front, (one = { key, marks: hang(front, lit, wide, tall) }));
-      for (const { glyph, x, y, up, color, glows } of one!.marks)
+      for (const { glyph, x, y, up, color, glows } of one.marks)
         mark(glyph, x / wide, y / tall, color, glows, up);
     },
   };
