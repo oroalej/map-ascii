@@ -125,7 +125,7 @@ export function drawLesson(
         const arms: Arms = jumps ? (stage.beat(4, sample(own, 3, 761)) & 1 ? '\\/' : '##') : drill ? (drill[beat ^ late] as Arms) : '##'; // prettier-ignore
         if (!stage.sees(x, y, 3)) continue;
         seen = true;
-        pupil(stage, wears, x, y, -Math.PI / 2, arms, { grass: true });
+        pupil(stage, wears, x, y, -Math.PI / 2, arms, { slim: false, grass: true });
         continue;
       }
       const pair = own >> 1;
