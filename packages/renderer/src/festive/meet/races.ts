@@ -144,7 +144,8 @@ export function runnersOf(
       else if (own === leg && time < takes) put(d, 0, 'runs');
       else {
         // About when they handed over, by how far the team has come since.
-        const past = time < takes ? ((d - until) / long) * takes : time - takes + ((3 - own) * takes) / 4;
+        const past =
+          time < takes ? ((d - until) / long) * takes : time - takes + ((3 - own) * takes) / 4;
         if (past < 2) put(until + 5 * (1 - Math.exp(-past)), 0.9, 'done');
         else walks(until + 5, past - 2);
       }

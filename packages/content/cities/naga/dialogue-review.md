@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 767 entries: 614 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 311 exchanges), 23 lines for someone who is clicked, 48 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 781 entries: 614 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 311 exchanges), 23 lines for someone who is clicked, 48 peddler calls, 55 cheers for events, seasons and crowds, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -642,3 +642,17 @@ Four original one-speaker calls with fifteen other wordings, for the crowds of `
 
 - Bikol's own words throughout: nguna (not muna), lunad (sakay), sain and hain (saan, nasaan), gabos (lahat), uran (ulan), makusog (malakas), digdi (dito). "Bag", "boss" and "tricycle" are loans.
 - Least certain: "Digdi kita maluwas!" for "we go out this way", and "Lindong nguna" for "take cover": LINDÓNG is shade, also of a tree in the sun.
+
+## Flag ceremonies and sports meets (2026-12-26)
+
+Seven one-speaker cheers with their other wordings, for the topics of `festive/assembly.ts` and `festive/meet.ts`. **No native speaker has checked them.** With these the catalog has 781 of 800 entries. The anthem (Lupang Hinirang, 1938) and the pledge (Panatang Makabayan) are in Filipino, as they are said, and only their first words are given.
+
+| ID | Said |
+| --- | --- |
+| cheer-flag-lineup | Pila na, mga aki! / Silensyo na, mapoon na. / Diretso an linya, ha? / Kulang pa kita nin saro. |
+| cheer-flag-raising | ♪ Bayang magiliw… ♪ / ♪ Lupang hinirang… ♪ |
+| cheer-flag-pledge | Ako ay Pilipino… / Buong katapatang nanunumpa… |
+| cheer-flag-dismissed | Sa klase na kita! / Luway-luway, dai magdalagan! / Enot kami! / Hala, may quiz palan! |
+| cheer-meet | Dalagan! Dalagan! / Kaya mo iyan! / Sige pa! Dai magpundo! / Sa samuya iyan! / Makusog an samuyang team! |
+| cheer-meet-start | Sa linya na kamo! / Saro… duwa… dalagan! |
+| cheer-meet-finish | Nanggana kami! / Enot kami! Enot! / Champion kita! |

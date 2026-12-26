@@ -46,7 +46,8 @@ export function outOf({ half }: Oval, x: number, y: number) {
 }
 
 /** How far out the middle of a lane is, m; the first is the innermost, and they can be fractions. */
-export const laneOut = ({ radius, ring, lane }: Oval, n: number) => radius - ring + (n + 0.5) * lane;
+export const laneOut = ({ radius, ring, lane }: Oval, n: number) =>
+  radius - ring + (n + 0.5) * lane;
 /** Once round in a lane, m. */
 export const lapOf = (oval: Oval, out: number) => 4 * oval.half + 2 * Math.PI * out;
 
@@ -54,7 +55,11 @@ export const lapOf = (oval: Oval, out: number) => 4 * oval.half + 2 * Math.PI * 
  * Where somebody is `gone` m after the finish line, which is at the end of the straight at
  * negative x, and which way they face. They run counterclockwise, as everywhere.
  */
-export function onTrack(oval: Oval, out: number, gone: number): { x: number; y: number; angle: number } {
+export function onTrack(
+  oval: Oval,
+  out: number,
+  gone: number,
+): { x: number; y: number; angle: number } {
   const { half } = oval;
   const bend = Math.PI * out;
   const lap = 4 * half + 2 * bend;
@@ -84,7 +89,7 @@ export function runs(oval: Oval, side: 1 | -1, out: number, gone: number) {
 /** On which side of the track its stand is: 1 at positive x. The finish line is where people sit. */
 export const standSide = (venue: RuntimeVenue): 1 | -1 => {
   const [lng, lat] = venue.track.center;
-  const { back } = frameAt([0, 0], venue.track.bearing);
+  const frame = frameAt([0, 0], venue.track.bearing);
   const east = (venue.stand.center[0] - lng) * Math.cos((lat * Math.PI) / 180);
-  return back(east, lat - venue.stand.center[1])[0] > 0 ? 1 : -1;
+  return frame.back(east, lat - venue.stand.center[1])[0] > 0 ? 1 : -1;
 };

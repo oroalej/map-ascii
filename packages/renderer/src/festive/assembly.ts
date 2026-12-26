@@ -105,11 +105,21 @@ export function assembly(): Festivity {
       arms: Parameters<typeof shouldered>[4],
       slim = true,
     ) => {
-      if (!stand) return shouldered(stage, [coat, legs, hair], cx + x, cy + y, arms, On.land);
+      if (!stand) {
+        shouldered(stage, [coat, legs, hair], cx + x, cy + y, arms, On.land);
+        // They are lost on sunlit ground: a file has it dark to both sides.
+        const [col, row] = [Math.floor((cx + x) / stage.wide), Math.floor((cy + y) / stage.tall)];
+        const beside = isMark(stage) ? 1 : 2;
+        stage.whole(cx + x, cy + y, () => {
+          for (const next of [col - beside, col + beside])
+            if (stage.isFree(next, row)) stage.clear(next, row, On.land);
+        });
+        return;
+      }
       const { relief, figure, SKIN } = stand;
       relief.at(cx + x, cy + y);
       const seen = relief.faces(Math.cos(angle), Math.sin(angle)) > 0.2;
-      const lifted = typeof arms === 'string' && arms !== '##' && arms !== '()';
+      const lifted = typeof arms === 'string' && arms !== '##' && arms !== '#)';
       const step = typeof arms === 'number' ? 1 + (arms >> 1) : 0;
       figure(relief, { coat, legs, hair, face: seen ? SKIN : undefined, arms: lifted ? (arms === '\\/' ? 'up' : arms === '\\#' ? 'left' : 'right') : 'down', slim, step, on: On.land }, 0, slim ? 1.35 : 1.65); // prettier-ignore
     };
@@ -135,7 +145,7 @@ export function assembly(): Festivity {
       if (walks) arms = (beat + own) & 3;
       else if (wave && Math.hypot(x - wave.at[0], y - wave.at[1]) < ANSWERS.reach)
         arms = (stage.beat(4, dice) & 1) ? '\\/' : raised(yard); // prettier-ignore
-      else if (phase === 'raises') arms = '()';
+      else if (phase === 'raises') arms = '#)';
       else if (phase === 'pledges') arms = raised(yard);
       // While they wait and while somebody speaks, one or another shifts from foot to foot.
       else if (phase !== 'hushes' && sample(own, stage.beat(0.7, dice) & 1023, 693) < 0.16)

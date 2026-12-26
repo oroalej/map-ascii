@@ -2108,7 +2108,10 @@ export const GatheringsSchema = z.strictObject({
       weekday: z.int().min(1).max(5),
       at: z.int().min(300).max(1080),
       flag: z.literal('PH'),
-      also: z.array(z.strictObject({ school: OsmAreaId, near: LngLat })).min(1).optional(),
+      also: z
+        .array(z.strictObject({ school: OsmAreaId, near: LngLat }))
+        .min(1)
+        .optional(),
       sources: Sources,
     })
     .optional(),

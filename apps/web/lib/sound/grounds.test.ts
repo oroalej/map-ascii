@@ -99,7 +99,9 @@ it('has a school’s yard go still while its flag goes up', () => {
   const yard = (of?: string) => {
     const festive = (of ? [{ of, lng: 0, lat: 0 }] : []) as unknown as Surroundings['festive'];
     const campus = scene({ minutes: 7.1 * 60, ...ground({ building_school: 0.2 }), festive });
-    return loopLevels(campus, { school: { weekdays: [1], in: '07:30', out: '16:30' } });
+    return loopLevels(campus, {
+      schedules: { school: { weekdays: [1], in: '07:30', out: '16:30' } },
+    });
   };
   const usual = yard().get('schoolyard')!.gain;
   for (const of of ['assembly-flag', 'assembly-pledge'])

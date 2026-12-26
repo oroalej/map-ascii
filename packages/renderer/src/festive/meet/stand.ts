@@ -70,7 +70,8 @@ export function drawCrowd(
       const col = home[0] + n * each;
       if (col < -1 || col > cols) continue;
       const [x, y] = frame.back(((col + 0.5) * wide - from[0]) / grown, ((row + 0.5) * tall - from[1]) / grown); // prettier-ignore
-      if (Math.abs(x) > stand.depth_m / 2 - EDGE || Math.abs(y) > stand.length_m / 2 - 0.5) continue;
+      if (Math.abs(x) > stand.depth_m / 2 - EDGE || Math.abs(y) > stand.length_m / 2 - 0.5)
+        continue;
       const stairs = (y + stand.length_m / 2) % AISLE;
       if (stairs < Math.max(1.4, single ? tall : 0.7 * tall)) continue;
       const own = ((n & 127) << 7) | ((row - home[1]) & 127);

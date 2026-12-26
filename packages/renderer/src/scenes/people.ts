@@ -277,7 +277,7 @@ export function parasol(stage: Stage, n: number, x: number, y: number, on = 0) {
 }
 
 /** How someone in the thick of a crowd holds their shoulders and arms, left and right. */
-export type Shoulders = '##' | '()' | '/#' | '#\\' | '\\/' | '#/' | '\\#';
+export type Shoulders = '##' | '()' | '#)' | '/#' | '#\\' | '\\/' | '#/' | '\\#';
 /**
  * Someone in the thick of a crowd: a head between two shoulders, three characters in a row; and
  * from further off only a mark, which is brighter with their arms up.

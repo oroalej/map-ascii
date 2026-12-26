@@ -39,7 +39,10 @@ const whole = (meters: number, each: number, least: number) =>
   Math.max(least, Math.round(meters / each)) * each;
 
 /** Where all of them stand, at the scale of a stage. */
-export function rowsOf({ wide, tall, stand }: Pick<Stage, 'wide' | 'tall' | 'stand'>, yard: SchoolYard): Rows { // prettier-ignore
+export function rowsOf(
+  { wide, tall, stand }: Pick<Stage, 'wide' | 'tall' | 'stand'>,
+  yard: SchoolYard,
+): Rows {
   const [deep, broad] = spanOf(yard);
   const [fx, fy] = wayOf(yard);
   const across = isMark({ wide } as Stage) ? 2 : 4;

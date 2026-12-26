@@ -55,7 +55,9 @@ export function drawTeams(
   const seen = { stands: false, covered: false, tents: false };
   const [wide, tall] = closeOf(stage);
   // A gap between two of them, and whoever stands up hides who is right behind.
-  const [across, down] = isMark(stage) ? [wide, tall] : [wide + stage.wide, stand ? 2 * tall : tall];
+  const [across, down] = isMark(stage)
+    ? [wide, tall]
+    : [wide + stage.wide, stand ? 2 * tall : tall];
   const [ahead] = [local.turn + (side > 0 ? 0 : Math.PI)];
   const [fx, fy] = [Math.cos(ahead), Math.sin(ahead)];
   const [coats, covers] = [raincoatsOf(weather), umbrellasOf(0.45, weather)];
@@ -69,7 +71,12 @@ export function drawTeams(
     const [bx, by] = blockOf(oval, side, team);
     const tent = local.out(side * (oval.radius + TENT.out), by);
     if (stage.sees(...tent, 5) && weather.gale < 0.9) {
-      const place = { x: tent[0], y: tent[1], cos: Math.cos(local.turn), sin: Math.sin(local.turn) };
+      const place = {
+        x: tent[0],
+        y: tent[1],
+        cos: Math.cos(local.turn),
+        sin: Math.sin(local.turn),
+      };
       sheet(stage, place, [TENT.half[1], TENT.half[0]], team, frame, { ink: mix(coat, 0xffffff, 0.12) }); // prettier-ignore
       seen.tents = true;
     }
@@ -81,7 +88,11 @@ export function drawTeams(
       for (let file = 0; file < files; file++) {
         const own = (team << 6) | (row << 3) | file;
         // Those who run are not in it; and in the rain they go under their tents.
-        if (sample(own, 1, 721) < 0.08 || yields(own, 723, 0.5 * weather.cover + 0.5 * weather.gale)) continue;
+        if (
+          sample(own, 1, 721) < 0.08 ||
+          yields(own, 723, 0.5 * weather.cover + 0.5 * weather.gale)
+        )
+          continue;
         const [back, aside] = [(row - (deep - 1) / 2) * alongs, (file - (files - 1) / 2) * abreast];
         const [px, py] = level ? [x - Math.sign(fx) * back, y + aside] : [x + aside, y - Math.sign(fy) * back]; // prettier-ignore
         const jumps = happy && ((beat + own) & 1) === 0;
@@ -108,7 +119,14 @@ export function drawTeams(
 }
 
 /** A team's flag on its pole, which beats in the wind. */
-function banner(stage: Stage, x: number, y: number, ink: Ink, wind: FestiveFrame['wind'], own: number) { // prettier-ignore
+function banner(
+  stage: Stage,
+  x: number,
+  y: number,
+  ink: Ink,
+  wind: FestiveFrame['wind'],
+  own: number,
+) {
   const { wide, tall, time } = stage;
   const beats = 2.4 + 2 * Math.min(1.5, wind.strength);
   if (stage.stand) {

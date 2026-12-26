@@ -49,7 +49,7 @@ describe('rows', () => {
       expect(taken.size).toBe(pupils.length);
       for (const { at } of pupils) expect(Math.max(...at.map(Math.abs))).toBeLessThan(17);
       // The same distance from one file to the next in every class.
-      const aside = (faces & 1 ? 1 : 0) as 0 | 1;
+      const aside = faces & 1 ? 1 : 0;
       const files = [...new Set(pupils.map(({ at }) => Math.round(at[1 - aside]! * 1000)))].sort((a, b) => a - b); // prettier-ignore
       const gaps = files.slice(1).map((x, i) => x - files[i]!);
       expect(new Set(gaps.map((gap) => Math.round(gap / 10))).size).toBeLessThanOrEqual(2);
@@ -153,6 +153,6 @@ describe('the flag ceremony', () => {
     expect([0, 40].map((x) => part.draws!(agent(x), frame))).toEqual([true, false]);
     expect(part.draws!(agent(0), live(LIVE.over + 1))).toBe(false);
     const pole = { kind: 'flagpole' } as StreetFixture;
-    expect([pole, { ...pole, school: 'school' } as StreetFixture].map(part.hangs!)).toEqual([false, true]); // prettier-ignore
+    expect([pole, { ...pole, school: 'school' } as StreetFixture].map((one) => part.hangs!(one))).toEqual([false, true]); // prettier-ignore
   });
 });

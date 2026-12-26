@@ -44,8 +44,8 @@ describe('the oval', () => {
   });
 
   it('finds the place of a place, however it is turned', () => {
-    const { out, back } = frameAt([30, 40], 25);
-    const [x, y] = back(...out(5, -8));
+    const frame = frameAt([30, 40], 25);
+    const [x, y] = frame.back(...frame.out(5, -8));
     expect([x, y]).toEqual([expect.closeTo(5), expect.closeTo(-8)]);
   });
 });
