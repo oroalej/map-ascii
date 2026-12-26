@@ -7,6 +7,7 @@ import {
   DROP_LOOKS,
   dropOn,
   dropsOf,
+  FAINT,
   leaningDropOn,
   sheetAt,
   sheetScale,
@@ -54,20 +55,40 @@ describe('drops', () => {
   it('come down the wind, and are seen where they land', () => {
     const drops = full('steady');
     const { step, along, lands, stroke, splash } = drops;
-    const landed = cells.filter(([x, y]) => dropOn(x, y, 100, drops) === lands);
+    const landed = cells.filter(([x, y]) => dropOn(x, y, 100, drops)?.glyph === lands);
     // Moments before, one was a character up the wind, but where another has come down there.
     const came = landed.filter(([x, y]) =>
       Array.from({ length: 20 }, (_, i) => 100 - (i * (splash + step)) / 20).some(
-        (t) => dropOn(x - along[0], y - along[1], t, drops) === stroke,
+        (t) => dropOn(x - along[0], y - along[1], t, drops)?.glyph === stroke,
       ),
     );
     expect(landed.length).toBeGreaterThan(50);
     expect(came.length).toBeGreaterThan(0.8 * landed.length);
   });
 
+  it('are faint but for a few, so that the city shows through the hardest rain', () => {
+    const drops = full('downpour', 1.5);
+    const seen = cells.flatMap(([x, y]) => dropOn(x, y, 100, drops, 1) ?? []);
+    const share = (test: (bright: number) => boolean) =>
+      seen.filter(({ bright }) => test(bright)).length / seen.length;
+    expect(share((bright) => bright > 0.7)).toBeLessThan(0.35);
+    expect(share((bright) => bright > 0.7)).toBeGreaterThan(0.1);
+    expect(share((bright) => bright <= FAINT.to)).toBeGreaterThan(0.6);
+    expect(seen.length / cells.length).toBeLessThan(0.4);
+  });
+
+  it('come farther one after another as a wind gets up', () => {
+    const seen = (strength: number) =>
+      cells.map(([x, y]) => dropOn(x, y, 100, full('downpour', strength))?.glyph);
+    for (let strength = 0.25; strength < 1.5; strength += 0.05) {
+      const [was, now] = [seen(strength), seen(strength + 0.05)];
+      expect(was.filter((glyph, i) => glyph !== now[i]).length / cells.length).toBeLessThan(0.05);
+    }
+  });
+
   it('only land in still air, where they come straight down', () => {
     const still = dropsOf('sunshower', 0.36, blowing(60, 0.25));
-    const seen = new Set(cells.map(([x, y]) => dropOn(x, y, 100, still)));
+    const seen = new Set(cells.map(([x, y]) => dropOn(x, y, 100, still)?.glyph));
     expect(seen).toEqual(new Set([undefined, DROP_LOOKS.sunshower.lands]));
   });
 });
@@ -146,7 +167,7 @@ describe('drops on a map that leans', () => {
     ];
     expect(leaning).toBeGreaterThan(0.7 * flat);
     expect(leaning).toBeLessThan(3 * flat);
-    const lows = share((x, y) => leaningDropOn(x, y, 100, all)?.low);
+    const lows = share((x, y) => leaningDropOn(x, y, 100, all)?.bright === DEPTH.below);
     expect(lows).toBeGreaterThan(0.1 * leaning);
     expect(lows).toBeLessThan(0.6 * leaning);
     expect(drops(null, 'drizzle').leans.each).toBeCloseTo(DEPTH.hangs * drops(null).leans.each);

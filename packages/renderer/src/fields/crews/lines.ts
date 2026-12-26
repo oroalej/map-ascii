@@ -15,7 +15,7 @@ import { pokes, stick } from '../figures/fires';
 import { along, inFarm, lengthOf, uncrossed, wayRound, type Spot } from '../land';
 import { Cast, HAIL, hailReach, type Crew, type FieldScene, type Harvest } from '../scene';
 import { BRISK, SHIRTS, TENDS, thrusts } from './fires';
-import { fumesOf } from './columns';
+import { columnsOf } from './columns';
 import { drawSparks, send, smoke, SMOKE, SPARKS, viewed, type Burst, type Fume } from './smoke'; // prettier-ignore
 
 export const WATCH = {
@@ -109,6 +109,11 @@ export class Lines implements Crew {
   private shown: readonly FireLine[] = [];
   private scene: FieldScene | undefined;
 
+  /** All that smokes. */
+  get fumes(): Fume[] {
+    return [...this.sites.values()];
+  }
+
   update(scene: FieldScene): Harvest {
     const { lines, wide, clock, time, ground, crowd } = scene;
     const poked = this.poked && ground.meters(this.poked);
@@ -200,11 +205,8 @@ export class Lines implements Crew {
       }
     }
     this.sites = known;
-    const all = [...known.values()];
-    const { puffs, columns, ...drifts } = fumesOf(all, scene, inView);
-    touches.push(...columns);
-    fastest = Math.max(fastest, drifts.fastest);
-    return { added, touches, puffs, seen: ['straw-fires'], ...(fastest > BRISK && { fastest }) };
+    touches.push(...columnsOf(this.fumes, scene));
+    return { added, touches, seen: ['straw-fires'], ...(fastest > BRISK && { fastest }) };
   }
 
   private sparks(
