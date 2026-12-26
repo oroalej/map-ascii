@@ -97,6 +97,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
+import { isGrounds, type Grounds } from './grounds';
 import {
   artChars,
   ART_CHARACTERS,
@@ -434,6 +435,39 @@ export const SimpleRing = z
     }
     if (area === 0) fail();
   });
+
+/** An oval on the ground, by its middle: how long and wide it is, m, and which way its length lies, degrees clockwise from north. */
+const GroundOval = z.strictObject({
+  at: LngLat,
+  size_m: z.tuple([z.number().min(2).max(80), z.number().min(2).max(80)]),
+  bearing_deg: z.number().min(0).max(360).default(0),
+});
+/** A golf course (`LaidGrounds`): its holes in the order they are played, each from the tee to the middle of the green. */
+export const GolfGrounds = z.strictObject({
+  outline: SimpleRing,
+  fairway_m: z.number().min(8).max(60),
+  holes: z
+    .array(
+      z.strictObject({
+        par: z.int().min(3).max(6),
+        line: z.array(LngLat).min(2),
+        green: GroundOval.omit({ at: true }),
+      }),
+    )
+    .min(1)
+    .max(18),
+  /** Where its sand lies, if it could be made out; else the pipeline puts some by each green. */
+  bunkers: z.array(GroundOval).optional(),
+  /** The driving range, and the line that people hit from, its left end first. */
+  range: z.strictObject({ ring: SimpleRing, mats: z.tuple([LngLat, LngLat]) }).optional(),
+  /** The club's own roofs, where no map has them. */
+  buildings: z
+    .array(z.strictObject({ ring: SimpleRing, height_m: z.number().min(2).max(60) }))
+    .default([]),
+  rows: z.array(CuratedTreeRow).default([]),
+});
+/** One of a group of ponds, and the year it was dug if that is after the map begins. */
+export const PondGround = z.strictObject({ ring: SimpleRing, from: Year.optional() });
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */
 export const SiteStructure = z
@@ -1103,6 +1137,22 @@ export function contentSchemas(languages?: readonly string[]) {
     });
 
   /**
+   * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, or
+   * a group of ponds. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   */
+  const LaidGrounds = z
+    .strictObject({
+      id: z.string().regex(/^grounds\/[a-z0-9-]+$/, 'expected grounds/<slug>'),
+      title: z.string().min(1),
+      golf: GolfGrounds.optional(),
+      ponds: z.array(PondGround).min(1).optional(),
+      status: z.enum(['draft', 'verified']),
+      credit: z.string().min(1),
+      sources: Sources,
+    })
+    .refine((v) => v.golf || v.ponds, { message: 'needs a golf course or ponds', path: ['golf'] });
+
+  /**
    * Authored fluvial processions, street processions, parades and outdoor Masses (SPEC.md §4).
    * Step 07 resolves routes or safe exterior gathering grounds from complete OSM geography.
    * Events play on demand and run live on their annual schedule, or after a predecessor ends.
@@ -1229,6 +1279,7 @@ export function contentSchemas(languages?: readonly string[]) {
     LandmarkArt,
     LandmarkPlan,
     Landcover,
+    LaidGrounds,
     SiteDetail,
     Cemetery,
     Procession,
@@ -1246,11 +1297,13 @@ export const {
   LandmarkArt,
   LandmarkPlan,
   Landcover,
+  LaidGrounds,
   Procession,
 } = contentSchemas();
 export type Dish = z.infer<typeof Dish>;
 export type Procession = z.infer<typeof Procession>;
 export type Landcover = z.infer<typeof Landcover>;
+export type LaidGrounds = z.infer<typeof LaidGrounds>;
 export type LandmarkPlan = z.infer<typeof LandmarkPlan>;
 export type LandmarkArt = z.infer<typeof LandmarkArt>;
 export type LandmarkFact = z.infer<typeof LandmarkFact>;
@@ -1541,6 +1594,8 @@ export const CityLay = z.custom<LayFile>((value) => {
     return false;
   }
 }, 'invalid lay');
+/** `<city>.grounds.json`: a golf course and ponds that no map has (grounds.ts). */
+export const CityGrounds = z.custom<Grounds>(isGrounds, 'invalid grounds');
 /** `<city>.silt.json`: the rivers that carry the mountain's mud (silt.ts). */
 export const CitySilt = z.custom<Silt>(isSilt, 'invalid silt');
 

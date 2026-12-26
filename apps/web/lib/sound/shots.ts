@@ -34,6 +34,7 @@ import { HAND_SHOTS } from './hands';
 import { HAWKER_SHOTS } from './hawkers';
 import { LOT_SHOTS } from './lot-shots';
 import { PLACE_SHOTS } from './places';
+import { GOLF_SHOTS } from './golf';
 import { POWER_SHOTS } from './power';
 import { PUSHING_SHOTS } from './pushing';
 import { RIVER_SHOTS } from './river';
@@ -1682,6 +1683,7 @@ export const SHOTS: Record<MadeShot, Build> = {
   ...HAWKER_SHOTS,
   ...TARP_SHOTS,
   ...POWER_SHOTS,
+  ...GOLF_SHOTS,
   ...PUSHING_SHOTS,
   ...SWITCH_SHOTS,
   ...CHICKEN_SHOTS,

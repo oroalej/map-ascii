@@ -185,6 +185,16 @@
       "camera": { "lat": 13.6203, "lng": 123.1896, "zoom": 16.6 }
     },
     {
+      "id": "golf",
+      "shows": "Fairways, greens, sand and the carts' paths of the golf course in Carolina",
+      "camera": { "lat": 13.6474, "lng": 123.2655, "zoom": 18.2 }
+    },
+    {
+      "id": "ponds",
+      "shows": "Ponds between banks of earth by the Bicol River",
+      "camera": { "lat": 13.6187, "lng": 123.1728, "zoom": 18 }
+    },
+    {
       "id": "estate",
       "shows": "Rows of houses that no map has, seen by a satellite",
       "camera": {

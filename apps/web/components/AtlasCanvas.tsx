@@ -7,6 +7,7 @@ import {
   zoomLevel,
   type RuntimeCityLife,
   type RuntimeDialogueCatalog,
+  type BBox,
   type ClimateConfig,
   type CityNames,
   type FacadeLook,
@@ -109,6 +110,7 @@ export function AtlasCanvas({
   greens = false,
   overlays,
   roofs = false,
+  grounds,
   humpsDerived = false,
 }: {
   metaState: MetaState;
@@ -120,6 +122,8 @@ export function AtlasCanvas({
   greens?: boolean;
   overlays?: readonly CityOverlay[] | undefined;
   roofs?: boolean;
+  /** What they cover (`<slug>.grounds.json`). */
+  grounds?: readonly BBox[] | undefined;
   humpsDerived?: boolean;
   slug: string;
   tilesVersion?: string | undefined;
@@ -271,6 +275,7 @@ export function AtlasCanvas({
           cover,
         })),
         roofsUrl: roofs ? `/tiles/${slug}.roofs.json` : undefined,
+        grounds: grounds && { url: `/tiles/${slug}.grounds.json`, boxes: grounds },
         humps: { derive: humpsDerived },
         tilesUrl: `/tiles/${slug}.pmtiles`,
         tilesVersion,
@@ -405,6 +410,7 @@ export function AtlasCanvas({
     greens,
     overlays,
     roofs,
+    grounds,
     humpsDerived,
   ]);
 

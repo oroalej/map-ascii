@@ -12,6 +12,7 @@ import {
 import { notFound } from 'next/navigation';
 import { CityAtlas } from '@/components/CityAtlas';
 import { loadCity, loadRegistry } from '@/lib/cities';
+import { groundBoxes } from '@/lib/ground-boxes';
 import { tilesVersion } from '@/lib/tiles-version';
 import { readCityMeta, withCredits } from '@/lib/city-meta';
 import { cityOverlays } from '@/lib/overlays';
@@ -45,6 +46,7 @@ export default async function CityPage({ params }: Props) {
           city.roof_colors?.credit,
           city.seen_houses?.credit,
           ...(city.greens ? [city.canopy?.credit, city.greens.credit] : []),
+          ...content.grounds.map(({ credit }) => credit),
         )}
         slug={city.slug}
         tilesVersion={await tilesVersion(pack)}
@@ -72,6 +74,7 @@ export default async function CityPage({ params }: Props) {
           ({ name }) => name !== 'houses' || city.seen_houses,
         )}
         roofs={!!city.roof_colors}
+        grounds={groundBoxes(content.grounds)}
         humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}
         hasTours={content.tours.length > 0}

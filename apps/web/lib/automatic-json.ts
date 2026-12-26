@@ -7,7 +7,8 @@ export type AutomaticJson =
   | 'relief'
   | 'silt'
   | 'quarters'
-  | 'roofs';
+  | 'roofs'
+  | 'grounds';
 export type JsonSchedule = 'startup' | 'first-tile';
 export type AutomaticJsonPolicy = Readonly<Record<AutomaticJson, JsonSchedule>>;
 export const AUTOMATIC_JSON: AutomaticJsonPolicy = {
@@ -17,7 +18,10 @@ export const AUTOMATIC_JSON: AutomaticJsonPolicy = {
   emergency: 'first-tile',
   relief: 'first-tile',
   silt: 'first-tile',
-  // The tile worker's own (packages/renderer/src/tiles.worker.ts): it asks for it with the first tile.
+  // The tile worker's own (packages/renderer/src/tiles.worker.ts): these with the first tile that some of
+  // them may lie in, which is not one of the first view's,
+  grounds: 'first-tile',
+  // and these with the very first.
   quarters: 'startup',
   roofs: 'startup',
 };
