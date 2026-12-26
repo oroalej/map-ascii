@@ -22,7 +22,8 @@ import { CellState } from '../../picking';
 import { candlesGlsl, cutGlsl, ownGlsl } from '../../power/mark';
 import { Paint } from '../../raster/roof-paints';
 import { AWNING } from '../../raster/tile-marks';
-import { drawingGlsl, letters } from '../drawings';
+import { asVec3, drawingGlsl, letters } from '../drawings';
+import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { beamsGlsl, Shown, leaningGlsl, openGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
@@ -65,6 +66,11 @@ const SHEET = { wide: 2.1, long: 2.6 } as const;
  */
 const RUNS = { hall: [12, 9, 15], room: 9 } as const;
 const VENT = { half: 1.3, clear: 6, least: 5, piece: 16, gap: 5 } as const;
+/**
+ * A roof by night where no lamp shines on it: how much of its light and of its color goes, and what
+ * that leaves leans to; and between how much of a lamp's pool it gets both back.
+ */
+const DARK = { dim: 0.4, gray: 0.6, cool: [0.76, 0.92, 1.26], lit: [0.04, 0.3] } as const;
 /** Under a roof on columns: how far apart the joints of its floor are, m, and how light it is by day and at night. */
 const FLOOR = { slab: 4, shade: 0.62, lamps: 0.8 } as const;
 /** A gas station's canopy, m: how wide its painted edge is, and how far apart the lights under it. */
@@ -164,12 +170,16 @@ vec4 paintOf(ivec2 sub, vec4 seen) {
   color *= air;
   float light = peakOf(seen.rgb);
   color = mix(color, seen.rgb / max(light, 0.02), 0.1 + 0.2 * u_night);
+  // By night only what a lamp shines on has its own color and its light: the rest is a dark, cool one.
+  float pool = textureLod(u_light, (vec2(sub) + 0.5) / SUBS / vec2(textureSize(u_light, 0)), 0.0).r;
+  float dark = u_night * (1.0 - smoothstep(${DARK.lit.map(float).join(', ')}, pool));
+  color = mix(color, dot(color, vec3(0.33)) * ${asVec3(DARK.cool)}, ${float(DARK.gray)} * dark);
   // The higher it stands, the more of the light it has.
   float high = 0.94 + 0.18 * smoothstep(5.0, 16.0, texelFetch(u_subAttr, sub, 0).r * 255.0);
   high *= awakeAt(sub, seen);
   // A guess about the past is dimmed at every other character (classes.ts PastBit).
   if ((paintByte(sub) & ${PastBit.past | PastBit.guess}) == ${PastBit.past | PastBit.guess} && ((u_base.x + slot.x + u_base.y + slot.y) & 1) == 1) high *= 0.6;
-  return vec4(color, state == ${CellState.hover} ? 1.25 : high * mix(0.6, 1.0, smoothstep(0.06, 0.5, light)));
+  return vec4(color, state == ${CellState.hover} ? 1.25 : high * mix(0.6, 1.0, smoothstep(0.06, 0.5, light)) * (1.0 - ${float(DARK.dim)} * dark));
 }
 // A stamp's character, so far from the one at its middle, and its color; 0 where it has none.
 vec4 stampAt(ivec3 stamp, ivec2 from) {
