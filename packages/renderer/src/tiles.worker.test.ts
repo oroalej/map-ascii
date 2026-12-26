@@ -10,11 +10,16 @@ const fixtures = vi.hoisted(() => ({
   sites: vi.fn(() => new Float64Array([1, 100, 200])),
   memorials: vi.fn(),
   chickens: vi.fn(),
+  greens: vi.fn(),
 }));
 
 vi.mock('./life/seasonal-candles', () => ({ prepareMemorialSites: fixtures.memorials }));
 vi.mock('./life/chicken-yards', () => ({ placeChickens: fixtures.chickens }));
 
+vi.mock('./raster/greens', () => ({
+  GREENS: 'greens',
+  createGreens: () => fixtures.greens,
+}));
 vi.mock('@mapbox/vector-tile', () => ({
   VectorTile: class {
     layers = {};
@@ -348,5 +353,26 @@ it('has old giants today and in the years just before, by the houses of today, a
     expect(args[15], `${era}`).toEqual(era ? {} : undefined);
     // Its creeks had their trees then too.
     expect(args[18], `${era}`).toEqual({ creeks: 0.5, ...(era !== 1945 && { places: {} }) });
+  }
+});
+
+it('adds what satellites see, also where the archive has no tile, but not long ago', async () => {
+  const scope = { postMessage: vi.fn(), onmessage: null as ((event: object) => void) | null };
+  vi.stubGlobal('self', scope);
+  const grown = { extent: 4096, length: 0 };
+  fixtures.greens.mockResolvedValue(grown);
+  await import('./tiles.worker');
+  const send = (data: object) => scope.onmessage!({ data });
+  send({ type: 'init', url: '/test.pmtiles' });
+  await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalled());
+  send({ type: 'greens', url: '/test.greens.pmtiles' });
+  send({ type: 'history', history: HISTORY });
+  for (const [era, data] of [[undefined, new ArrayBuffer(0)], [undefined], [1945]] as const) {
+    fixtures.geometry.mockClear();
+    fixtures.fetch.mockResolvedValue(data && { data });
+    send({ type: 'tile', key: 'a', z: 16, x: 1, y: 2, ...(era && { era }) });
+    await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalled());
+    const layers = fixtures.geometry.mock.lastCall![0] as Record<string, unknown>;
+    expect(layers.greens, `${era}`).toBe(era ? undefined : grown);
   }
 });

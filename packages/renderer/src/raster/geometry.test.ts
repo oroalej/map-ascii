@@ -2742,3 +2742,21 @@ it('marks what satellites see growing, and lets houses be built on its grass', (
   expect(unpackFootprints(life.fields)).toHaveLength(2);
   expect(unpackFootprints(life.lawns).map(({ rings }) => rings[0]![0]!.x)).toEqual([0]);
 });
+
+it('leaves the streets over what satellites see to those who park and sell there', () => {
+  const kinds = (wild: boolean) =>
+    buildTileGeometry(
+      {
+        greens: layer(
+          ['trees', 'farmland'].map((cls, i) =>
+            feature(3, { id: cls, class: cls, ...(wild && { wild }) }, [square(2000 * i, 0, 900)]),
+          ),
+        ),
+      },
+      createIdRegistry(),
+      { z: 16, x: 55_800, y: 30_200 },
+      16,
+    ).life.areas!.map(({ kind }) => kind);
+  expect(kinds(false)).toEqual(['parking-exclusion', 'peddler-exclusion']);
+  expect(kinds(true)).toEqual(['grove', 'field']);
+});

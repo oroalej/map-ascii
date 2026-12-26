@@ -2177,8 +2177,10 @@ export function buildTileGeometry(
           else if (!isRegion && className === 'building' && height > 0 && height <= COTTAGE_M)
             cottages.push({ ring: polygon[0]!, id: hashString(featureId) });
           if (!isRegion) {
+            const wild = feature.properties.wild === true;
+            if (wild && className === 'farmland') life.area('field', polygon);
             // Compound grounds stay walkable for their own population, but never host peddlers.
-            if (
+            else if (
               vendorRestricted ||
               (className === 'barrier' &&
                 ['barrier=fence', 'barrier=wall', 'barrier=hedge'].includes(
@@ -2194,7 +2196,8 @@ export function buildTileGeometry(
             else if (walkableStep) life.area('vehicle-blocked', [polygon[0]!]);
             else if (solid || standingWater || feature.properties.detail_blocked)
               life.area('blocked', polygon, standingWater, undefined, className === 'seating');
-            else if (className === 'trees') life.area('parking-exclusion', polygon);
+            else if (className === 'trees')
+              life.area(wild ? 'grove' : 'parking-exclusion', polygon);
             else if (parking && (className === 'planting' || className === 'shrubs'))
               life.bed(polygon);
           }

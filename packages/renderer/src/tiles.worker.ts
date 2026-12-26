@@ -138,8 +138,8 @@ async function handle(request: WorkerRequest) {
     // Seen by satellites of today, and so in the few years that the map goes back.
     request.type === 'residential' || past ? undefined : greens?.({ z, x, y }),
   ]);
-  // Another year has ground of its own where the archive has none.
-  if (!response && era === undefined) {
+  // Another year has ground of its own where the archive has none, and so has what grows in the country.
+  if (!response && !grown && era === undefined) {
     scope.postMessage(
       request.type === 'residential'
         ? { type: 'residential', key, sites: new Float64Array(), newFeatures: [] }

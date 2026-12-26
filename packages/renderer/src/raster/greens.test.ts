@@ -1,12 +1,12 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createGreens, cutGreens } from './greens';
 import { EXTENT } from './tile-space';
 
-const { getZxy } = vi.hoisted(() => ({ getZxy: vi.fn() }));
+const { getHeader, getZxy } = vi.hoisted(() => ({ getHeader: vi.fn(), getZxy: vi.fn() }));
 vi.mock('pmtiles', async (load) => ({
   ...(await load<typeof import('pmtiles')>()),
   PMTiles: class {
-    getHeader = () => Promise.resolve({ minZoom: 12, maxZoom: 14 });
+    getHeader = getHeader;
     getZxy = getZxy;
   },
 }));
@@ -42,6 +42,13 @@ const area = (x0: number, y0: number, x1: number, y1: number) => ({
   properties: { id: 'green:trees/1/2', class: 'trees', wild: true },
   box: [x0, y0, x1, y1] as [number, number, number, number],
 });
+
+const HEADER = { minZoom: 12, maxZoom: 14 };
+beforeEach(() => {
+  getHeader.mockReset().mockResolvedValue(HEADER);
+  getZxy.mockReset();
+});
+afterEach(() => vi.useRealTimers());
 
 it("cuts a finer tile's part out of the tile it is in", () => {
   const half = EXTENT / 2,
@@ -83,4 +90,44 @@ it('reads each of its tiles once for all the map tiles in it, and asks again for
   expect(getZxy.mock.lastCall!.slice(0, 3)).toEqual([12, 1, 2]);
   await expect(greens({ z: 11, x: 1, y: 2 })).resolves.toBeUndefined();
   expect(getZxy).toHaveBeenCalledTimes(3);
+});
+
+it('keeps a hole open where the tile cuts through it', () => {
+  const wood = area(0, 0, EXTENT, EXTENT);
+  // Wound the other way.
+  const hole = area(EXTENT / 4, EXTENT / 4, EXTENT, EXTENT / 2)
+    .rings[0]!.slice()
+    .reverse();
+  const layer = cutGreens([{ ...wood, rings: [...wood.rings, hole] }], 1, 1, 0)!;
+  const [outer, inner] = layer.feature(0).loadGeometry();
+  const right = (ring: typeof hole) => Math.max(...ring.map(({ x }) => x));
+  expect(right(inner!)).toBeLessThanOrEqual(right(outer!));
+  const west = (ring: typeof hole) => Math.min(...ring.map(({ x }) => x));
+  expect(west(inner!)).toBe(west(outer!) + 1);
+});
+
+it('holds the map back once at most, and has greens again when they come after all', async () => {
+  vi.useFakeTimers();
+  let answer: (header: object) => void = () => {};
+  getHeader.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  getZxy.mockResolvedValue({ data: new ArrayBuffer(0) });
+  const greens = createGreens('/test.greens.pmtiles');
+  const tile = { z: 14, x: 2, y: 3 };
+  const first = greens(tile);
+  await vi.advanceTimersByTimeAsync(4000);
+  await expect(first).resolves.toBeUndefined();
+  const second = greens(tile);
+  await vi.advanceTimersByTimeAsync(0);
+  await expect(second).resolves.toBeUndefined();
+  answer(HEADER);
+  await vi.advanceTimersByTimeAsync(0);
+  expect((await greens(tile))!.length).toBe(1);
+});
+
+it('asks again after a header that failed', async () => {
+  const greens = createGreens('/test.greens.pmtiles');
+  getHeader.mockRejectedValueOnce(new Error('offline'));
+  getZxy.mockResolvedValue({ data: new ArrayBuffer(0) });
+  await expect(greens({ z: 14, x: 2, y: 3 })).resolves.toBeUndefined();
+  expect((await greens({ z: 14, x: 2, y: 3 }))!.length).toBe(1);
 });

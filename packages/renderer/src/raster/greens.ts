@@ -11,11 +11,11 @@ import { PMTiles } from 'pmtiles';
 import { clipRing } from '../history/era';
 import { archiveSource } from '../range-cache';
 import type { TileLayerLike } from './geometry';
-import { EXTENT, type TilePoint } from './tile-space';
+import { EXTENT, signedArea, type TilePoint } from './tile-space';
 
 /** The layer they are in, in the archive and in a map tile. */
 export const GREENS = 'greens';
-/** No tile waits for them longer than this, ms. */
+/** No tile waits for them longer than this, ms, once. */
 const WAIT = 4000;
 /** So many of the archive's tiles are kept, more than are ever in view. */
 const KEPT = 12;
@@ -59,8 +59,13 @@ export function cutGreens(
   const features = areas.flatMap(({ rings, properties, box }) => {
     if (box[0] > east || box[1] > south || box[2] < west || box[3] < north) return [];
     const cut = rings
-      .map((ring) =>
-        clipRing(ring.slice(0, -1).map((p) => ({ x: (p.x - west) * by, y: (p.y - north) * by }))),
+      .map((ring, i) =>
+        // A hole ends a little before the area that it is in, or their edges along the cut would be one,
+        // and the hole would be filled in.
+        clipRing(
+          ring.slice(0, -1).map((p) => ({ x: (p.x - west) * by, y: (p.y - north) * by })),
+          i && Math.sign(signedArea(ring)) !== Math.sign(signedArea(rings[0]!)) ? 1 : 0,
+        ),
       )
       .filter((ring) => ring.length > 3);
     return cut.length ? [{ type: 3 as const, properties, loadGeometry: () => cut }] : [];
@@ -70,35 +75,59 @@ export function cutGreens(
     : undefined;
 }
 
-/** Nothing where the archive has none, and in a tile less fine than any of its own: none shows from there. */
+/**
+ * Nothing where the archive has none, and in a tile less fine than any of its own: none shows from
+ * there. If it is late, one tile waits for it `WAIT` at most, and the next ones not at all until it
+ * answers: they are bare, as in a city without greens.
+ */
 export function createGreens(url: string): GreensSource {
-  const archive = new PMTiles(archiveSource(url));
+  const open = () => new PMTiles(archiveSource(url));
+  let archive = open(),
+    late = false;
   const known = new Map<string, Promise<Area[]>>();
   const read = async (z: number, x: number, y: number): Promise<Area[]> => {
-    const response = await archive.getZxy(z, x, y, AbortSignal.timeout(WAIT));
+    const response = await archive.getZxy(z, x, y);
     const layer = response && new VectorTile(new PbfReader(new Uint8Array(response.data))).layers[GREENS]; // prettier-ignore
     return layer ? areasOf(layer) : [];
   };
-  return async ({ z, x, y }) => {
-    try {
-      const { minZoom, maxZoom } = await archive.getHeader();
-      if (z < minZoom) return undefined;
-      const from = Math.min(z, maxZoom),
-        steps = z - from;
-      const [px, py] = [x >> steps, y >> steps];
-      const key = `${from}/${px}/${py}`;
-      let areas = known.get(key);
-      if (!areas) {
-        areas = read(from, px, py);
-        // One that failed is asked for again with the next tile.
-        areas.catch(() => known.delete(key));
-        known.set(key, areas);
-        if (known.size > KEPT) known.delete(known.keys().next().value!);
-      }
-      return cutGreens(await areas, steps, x - (px << steps), y - (py << steps));
-    } catch {
-      // Then that ground is bare, as in a city without them.
-      return undefined;
+  const look = async ({ z, x, y }: TileAddress): Promise<TileLayerLike | undefined> => {
+    const asked = archive;
+    const { minZoom, maxZoom } = await asked.getHeader().catch((error: unknown) => {
+      // An archive keeps to its first answer, so the next tile asks a new one.
+      if (archive === asked) archive = open();
+      throw error;
+    });
+    if (z < minZoom) return undefined;
+    const from = Math.min(z, maxZoom),
+      steps = z - from;
+    const [px, py] = [x >> steps, y >> steps];
+    const key = `${from}/${px}/${py}`;
+    let areas = known.get(key);
+    if (!areas) {
+      areas = read(from, px, py);
+      // One that failed is asked for again with the next tile.
+      areas.catch(() => known.delete(key));
+      known.set(key, areas);
+      if (known.size > KEPT) known.delete(known.keys().next().value!);
     }
+    const found = await areas;
+    late = false;
+    return cutGreens(found, steps, x - (px << steps), y - (py << steps));
   };
+  return (tile) =>
+    new Promise((done) => {
+      const timer = setTimeout(
+        () => {
+          late = true;
+          done(undefined);
+        },
+        late ? 0 : WAIT,
+      );
+      look(tile)
+        .catch(() => undefined)
+        .then((layer) => {
+          clearTimeout(timer);
+          done(layer);
+        });
+    });
 }

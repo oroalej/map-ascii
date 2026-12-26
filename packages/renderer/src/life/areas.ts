@@ -14,6 +14,8 @@ const KINDS: readonly LifeArea['kind'][] = [
   'crossing',
   'parking-exclusion',
   'peddler-exclusion',
+  'grove',
+  'field',
 ];
 /** An area's water field, and which of its optional ones it has. */
 const Flag = { water: 1, seating: 2, stripes: 4, mall: 8 } as const;

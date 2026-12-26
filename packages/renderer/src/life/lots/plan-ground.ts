@@ -53,7 +53,13 @@ export function groundAbout(
   const buildings: Building[] = [];
   const about = (box: Box, m: number) => lots.some((lot) => overlaps(lot, box, m * perMeter));
   for (const { kind, rings, water, seating } of geo.areas ?? []) {
-    if (kind === 'parking' || kind === 'carriageway' || kind === 'peddler-exclusion') continue;
+    if (
+      kind === 'parking' ||
+      kind === 'carriageway' ||
+      kind === 'peddler-exclusion' ||
+      kind === 'field'
+    )
+      continue;
     const outer = rings[0];
     if (!outer || outer.length < 3) continue;
     if (!about(boundsOf(outer), kind === 'blocked' ? DOOR.reach : reach)) continue;
