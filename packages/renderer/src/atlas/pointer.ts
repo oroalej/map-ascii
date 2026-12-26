@@ -214,6 +214,7 @@ export const pointLife = (atlas: AtlasState, raster: ReturnType<typeof lifeRaste
           owners: raster?.owners ?? EMPTY_OWNERS,
           life: raster?.life ?? EMPTY_LIFE_CELLS,
           agents: people.lifeAgents,
+          conceals: events.festive?.conceals,
           holds: handsOn(atlas),
           folklore: events.folkloreQuads,
           hidden: modules.tiltRead?.hidden,

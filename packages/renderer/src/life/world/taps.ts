@@ -562,7 +562,13 @@ function tapAgent(
     return { mood: 'honk', temper: 1 };
   }
   const owned = tapOwner(world, target.owner);
-  if (!owned) return world.crash?.tapped(target.owner);
+  if (!owned) {
+    for (const landfill of world.landfills ?? []) {
+      const reply = landfill.tapped(target.owner);
+      if (reply) return reply;
+    }
+    return world.crash?.tapped(target.owner);
+  }
   const { life, mover } = owned;
   if (mover.kind === 'boat') {
     const reply = takesIt('adult', world.patience.poke(mover, clock));

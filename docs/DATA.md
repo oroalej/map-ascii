@@ -127,9 +127,13 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - Skip packs without `roof_colors`. From the picture of step 01 and step 04's buildings, work out what color the roofs are (`lib/roof-colors.ts`). A pixel holds bits of several roofs and of the ground between them, so all roofs are solved for at once: the colors that, spread over the pixels as the outlines lie and blurred as the satellite blurs, make the picture (least squares, held a little to what the roofs round about look like). `shift_m` first moves the outlines to where the picture has the roofs.
    - A roof of 300 m² or more gets its own color, one of nine names (`packages/shared/src/roof-colors.ts`), unless leaves hide it. Smaller ones are too uncertain and only count toward the mix of their 120 m block; the blocks' mixes are sorted into at most 14.
    - Write validated `<city>.roofs.json`: per color the hashed ids of the large roofs, the mixes, and a letter for each block. It changes no other output, so `--offline --from 15` runs over tiles that are published, and a building that those lack does no harm.
-
 16. **`16-grounds`**
    - Skip packs without `grounds/`. Put together what they traced: the golf course with its holes, range and roofs, a tree at each place along its rows, sand by its greens, and the ponds (`lib/grounds.ts`). Trees keep off the fairways, the carts' paths and trees that the map has. Write validated `<city>.grounds.json` (`packages/shared/src/grounds.ts`). It changes no other output, so `--offline --from 16` is enough after a change to them, but for `13-greens`, which leaves out what they cover, and `14-lay`, which reads its fields: then run `--from 13`.
+
+17. **`17-gatherings`**
+   - Skip packs without `gatherings`. That block of the city config has the school `calendar` (terms and holidays, the same every year), the weekday and hour of the flag `ceremony`, and the `venues`: an oval with its lanes, a stand and a field, and the days on which it has a meet.
+   - For each school in the city, find the largest rectangle of open ground beside its buildings (`lib/yards.ts`), clear of buildings, streets, water and, as far as there is room, trees. It also says which way pupils look, where the flagpole stands in the open, and which doors are nearest. A place with neither a yard nor buildings gets none. `ceremony.also` names schools that OSM has as something else, such as a university with a high school, and about where they line up; if there is no room, the step fails. `ceremony.uniforms` has what a school's pupils wear where a source says so.
+   - Write validated `<city>.gatherings.json`. It changes no other output, so `--offline --from 17` runs over tiles that are published.
 
 Required CLI tools: `tippecanoe`, `gdal`, and optionally `osmium-tool` and the `pmtiles` CLI. Document the install steps in `packages/data/README.md`. Consider a Dockerfile so the pipeline is reproducible.
 
@@ -912,7 +916,7 @@ Scenes may add a `profile` (scene category), `delivery`, `speakers` (one zero-ba
 Changes to lazy facts, drawings or tours require regeneration and publication, including updated `tiles.lock.json` entries for all three UI sidecars. Run `pnpm data:build -- --city <slug> --offline` (or `--from 04` when preceding intermediates exist), then `pnpm data:publish -- --city <slug>`, and commit the lock. Verify the locked downloads, not unlisted local outputs. Dialogue and city-Life configuration remain inline and still require a web build.
 
 
-`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json`, `<slug>.hills.json`, `<slug>.silt.json`, `<slug>.quarters.json`, `<slug>.roofs.json` and `<slug>.grounds.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json`, `<slug>.lay.json` and `<slug>.greens.pmtiles` too.
+`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json`, `<slug>.hills.json`, `<slug>.silt.json`, `<slug>.quarters.json`, `<slug>.roofs.json`, `<slug>.grounds.json` and `<slug>.gatherings.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json`, `<slug>.lay.json` and `<slug>.greens.pmtiles` too.
 
 Generated files are gitignored (never commit tiles), so builds get them from GitHub releases instead:
 
@@ -999,6 +1003,14 @@ A file in the pack's `grounds/` (`LaidGrounds`) traces a golf course (`golf`) or
 - **`ponds`**: a `ring` each, and `from`, the year from which satellites show water there.
 - Trace from openly licensed pictures only. Sentinel-2 has 10 m to a pixel, so an edge is good to some 5 m.
 - When OpenStreetMap gets the place, take it out here once the published tiles have it.
+
+### Landfills and large fields
+
+A pack file `grounds/<slug>.json` with a `landfill` or with `tilled` fields (schemas in `packages/shared`). Step 16 puts them into `<city>.grounds.json`. All places are `[lng, lat]`.
+
+- `landfill`: `osm_id`, `yard` (all of it, bare ground), `heap`, optional `pit`, `way` (the track in from the road, first point at the road), `face` (from one end to the other of where trucks tip; the heap lies behind it), `deep_m` (how far garbage lies open behind the face), optional `push` (where the second bulldozer works) and `hours`.
+- `tilled`: a list of fields, each with `ring`, `bearing_deg` (the way its strips run), `lies` (`plowed`, `harrowed` or `planted`: what it is like where nobody works) and `worked` for the ones that have tractors.
+- Farm plots, their crews and the mapped surface keep out of both (`Grounds.taken`, `raster/grounds.ts`).
 
 ### Food places and dishes
 

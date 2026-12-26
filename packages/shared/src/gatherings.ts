@@ -1,0 +1,97 @@
+/**
+ * Where a city's schools gather, and when (`<city>.gatherings.json`, DATA.md): the flag ceremony in
+ * each school's yard, and the days on which athletes meet at its sports complex. All of it goes by
+ * the school calendar. Zod-free: the browser reads the file.
+ */
+import type { SchoolCalendar } from './school-year';
+import type { NthWeekday } from './seasons';
+import type { LocalizedText, Source } from './schemas';
+
+/** What a season may stand for besides its decorations: whoever picks it sees this under way. */
+export const GATHERINGS = ['flag-ceremony', 'sports-meet'] as const;
+export type GatheringKind = (typeof GATHERINGS)[number];
+
+/** An oval with straight sides, by its outer edge; `bearing` is the way its straights run, 0 north. */
+export type VenueTrack = {
+  center: [lng: number, lat: number];
+  bearing: number;
+  length_m: number;
+  width_m: number;
+  lanes: number;
+  lane_m: number;
+};
+/** A block of tiers beside it, as long as it is along the straights and `depth_m` deep. */
+export type VenueStand = {
+  center: [lng: number, lat: number];
+  length_m: number;
+  depth_m: number;
+  height_m: number;
+};
+export type VenueConfig = {
+  id: string;
+  title: LocalizedText;
+  /** The building that the stand is drawn on. */
+  stand: VenueStand;
+  track: VenueTrack;
+  /** The playing field within it. */
+  field: { center: [lng: number, lat: number]; length_m: number; width_m: number };
+  /** When it has a meet: from each of these days on, for so many days, between these minutes of the day. */
+  meets: { starts: NthWeekday[]; days: number; hours: [from: number, to: number] };
+  /** Built, or last known to be, since: nothing of it shows in a year before. */
+  since?: number;
+  sources: Source[];
+};
+export type CeremonyConfig = {
+  /** 0 is Sunday. */
+  weekday: number;
+  /** When the flag goes up, in minutes past the city's midnight. */
+  at: number;
+  flag: 'PH';
+  /** Schools that OSM has as something else, such as the university they are part of, and about where their yard is. */
+  also?: { school: string; near: [lng: number, lat: number] }[];
+  /** What pupils wear where it is known, as #rrggbb; the others are in white shirts. */
+  uniforms?: { school: string; shirt: string; legs: string }[];
+  sources: Source[];
+};
+/** The city pack's `gatherings`. */
+export type GatheringsConfig = {
+  calendar: SchoolCalendar & { sources: Source[] };
+  ceremony?: CeremonyConfig;
+  venues?: VenueConfig[];
+};
+
+export type RuntimeVenue = Omit<VenueConfig, 'sources' | 'title'>;
+/** Open ground at a school where its pupils can line up: a rectangle whose sides run north and east. */
+export type SchoolYard = {
+  school: string;
+  at: [lng: number, lat: number];
+  /** How far it goes east and how far south, m. */
+  size: [east: number, south: number];
+  /** Which way pupils look to see the flag: 0 north, 1 east, 2 south, 3 west. */
+  faces: 0 | 1 | 2 | 3;
+  /** Where its flagpole is, in the open rather than under a tree, m east and south of the middle. */
+  pole: [east: number, south: number];
+  /** Where the buildings that they go into are nearest, m east and south of the middle. */
+  doors: [east: number, south: number][];
+  /** The color of its pupils' shirts and of what they wear below, if not white over blue or red. */
+  wears?: [shirt: number, legs: number];
+};
+export type CityGatherings = {
+  version: 1;
+  calendar: SchoolCalendar;
+  ceremony?: Omit<CeremonyConfig, 'sources' | 'also' | 'uniforms'>;
+  venues: RuntimeVenue[];
+  yards: SchoolYard[];
+};
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+/** Whether a file is one of these: the pipeline has checked the rest (schemas.ts). */
+export const isGatheringsShape = (v: unknown): v is CityGatherings =>
+  isRecord(v) &&
+  v.version === 1 &&
+  isRecord(v.calendar) &&
+  Array.isArray(v.calendar.terms) &&
+  Array.isArray(v.calendar.holidays) &&
+  Array.isArray(v.venues) &&
+  Array.isArray(v.yards) &&
+  v.yards.every((yard) => isRecord(yard) && Array.isArray(yard.at) && Array.isArray(yard.pole) && Array.isArray(yard.doors)); // prettier-ignore

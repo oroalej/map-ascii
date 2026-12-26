@@ -30920,6 +30920,85 @@
       "speakers": [0]
     },
     {
+      "id": "works-backing-up",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Atras pa!",
+          "en": "Back up more!",
+          "fil": "Atras pa!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige, atras!",
+            "en": "Go on, back up!",
+            "fil": "Sige, atras!"
+          },
+          {
+            "bcl": "Hinay-hinay sana!",
+            "en": "Nice and slow!",
+            "fil": "Dahan-dahan lang!"
+          },
+          {
+            "bcl": "Hop, tama na!!",
+            "en": "Whoa, that's enough!!",
+            "fil": "Hop, tama na!!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "HINAY, slowly, SANA, only, and TAMA NA, enough. Atras is what drivers are called back with all over the country. The lines are composed, not quoted; who says them, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "backing-up"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-emptied",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Tapos na! Balik na kita!",
+          "en": "Done! Let's head back!",
+          "fil": "Tapos na! Balik na tayo!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Mayo nang laog!",
+            "en": "Nothing left inside!",
+            "fil": "Wala nang laman!"
+          },
+          {
+            "bcl": "Saro pang biyahe ngunyan!",
+            "en": "One more trip today!",
+            "fil": "Isa pang biyahe ngayon!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "TAPOS, finished, BALIK, return, KITA, we, LAOG, inside, SARO, one, and NGUNYAN, now or today. The lines are composed, not quoted; who says them, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "emptied"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
       "id": "works-train-coming",
       "kind": "cheer",
       "lines": [
@@ -33040,6 +33119,270 @@
       "conditions": {
         "act": "go"
       }
+    },
+    {
+      "id": "cheer-flag-lineup",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Pila na, mga aki!",
+          "en": "Line up now, children!",
+          "fil": "Pila na, mga bata!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Silensyo na, mapoon na.",
+            "en": "Quiet now, it's starting.",
+            "fil": "Tahimik na, magsisimula na."
+          },
+          {
+            "bcl": "Diretso an linya, ha?",
+            "en": "Keep the line straight, okay?",
+            "fil": "Diretso ang pila, ha?"
+          },
+          {
+            "bcl": "Kulang pa kita nin saro.",
+            "en": "We're still one short.",
+            "fil": "Kulang pa tayo ng isa."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: aki (child), poon (to begin), saro (one). The lines are original: what a teacher might call as a class lines up."
+        }
+      ],
+      "conditions": {
+        "festive": ["flag-lineup"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-flag-raising",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "♪ Bayang magiliw… ♪",
+          "en": "♪ Beloved land… ♪",
+          "fil": "♪ Bayang magiliw… ♪"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "♪ Lupang hinirang… ♪",
+            "en": "♪ Chosen land… ♪",
+            "fil": "♪ Lupang hinirang… ♪"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Republic Act No. 8491, the Flag and Heraldic Code of the Philippines",
+          "url": "https://lawphil.net/statutes/repacts/ra1998/ra_8491_1998.html",
+          "note": "Section 36: the anthem is always sung in the national language, so its words are the same in Bikol here. Only a few of them are shown, and no tune is played."
+        }
+      ],
+      "conditions": {
+        "festive": ["flag-raising"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-flag-pledge",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Ako ay Pilipino…",
+          "en": "I am a Filipino…",
+          "fil": "Ako ay Pilipino…"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Buong katapatang nanunumpa…",
+            "en": "I pledge my allegiance…",
+            "fil": "Buong katapatang nanunumpa…"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Republic Act No. 8491, the Flag and Heraldic Code of the Philippines",
+          "url": "https://lawphil.net/statutes/repacts/ra1998/ra_8491_1998.html",
+          "note": "Section 25: the pledge to the flag, said in Filipino with the right hand raised. The first words of it, the same in Bikol here; the English is a translation."
+        }
+      ],
+      "conditions": {
+        "festive": ["flag-pledge"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-flag-dismissed",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Sa klase na kita!",
+          "en": "Off to class!",
+          "fil": "Sa klase na tayo!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Luway-luway, dai magdalagan!",
+            "en": "Slowly, no running!",
+            "fil": "Dahan-dahan, huwag tumakbo!"
+          },
+          {
+            "bcl": "Enot kami!",
+            "en": "We go first!",
+            "fil": "Una kami!"
+          },
+          {
+            "bcl": "Hala, may quiz palan!",
+            "en": "Oh no, there's a quiz!",
+            "fil": "Hala, may quiz pala!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: luway-luway (slowly), dalagan (to run), enot (first). The lines are original."
+        }
+      ],
+      "conditions": {
+        "festive": ["flag-dismissed"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-meet",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Dalagan! Dalagan!",
+          "en": "Run! Run!",
+          "fil": "Takbo! Takbo!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kaya mo iyan!",
+            "en": "You can do it!",
+            "fil": "Kaya mo iyan!"
+          },
+          {
+            "bcl": "Sige pa! Dai magpundo!",
+            "en": "Keep going! Don't stop!",
+            "fil": "Sige pa! Huwag tumigil!"
+          },
+          {
+            "bcl": "Sa samuya iyan!",
+            "en": "That one's ours!",
+            "fil": "Sa amin iyan!"
+          },
+          {
+            "bcl": "Makusog an samuyang team!",
+            "en": "Our team is strong!",
+            "fil": "Malakas ang team namin!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: dalagan (to run), pundo (to stop), samuya (ours), kusog (strength). The lines are original: what schoolmates might shout from the stand."
+        }
+      ],
+      "conditions": {
+        "festive": ["meet"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-meet-start",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Sa linya na kamo!",
+          "en": "On your marks!",
+          "fil": "Sa linya na kayo!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Saro… duwa… dalagan!",
+            "en": "One… two… run!",
+            "fil": "Isa… dalawa… takbo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: saro and duwa (one, two), dalagan (to run). The lines are original: what a starter might call."
+        }
+      ],
+      "conditions": {
+        "festive": ["meet-start"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-meet-finish",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Nanggana kami!",
+          "en": "We won!",
+          "fil": "Nanalo kami!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Enot kami! Enot!",
+            "en": "We're first! First!",
+            "fil": "Una kami! Una!"
+          },
+          {
+            "bcl": "Champion kita!",
+            "en": "We're the champions!",
+            "fil": "Champion tayo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: gana (to win), enot (first). The lines are original."
+        }
+      ],
+      "conditions": {
+        "festive": ["meet-finish"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
     }
   ]
 }

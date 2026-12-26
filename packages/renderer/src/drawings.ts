@@ -113,6 +113,7 @@ const GROUND: readonly Drawing[] = [
   drawWallWeather,
   drawRoofLeaves,
   drawRoofThings,
+  (gl, programs, targets, frame) => frame.venues?.(gl, programs, targets, frame),
   drawFarStreets,
   (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,

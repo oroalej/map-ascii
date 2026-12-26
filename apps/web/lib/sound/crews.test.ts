@@ -158,6 +158,21 @@ it('beeps evenly for as long as a truck backs up', () => {
   expect(gaps(heard)).toEqual([2, 2, 2]);
 });
 
+it('has a truck on a landfill beep back, drop its load, and call nobody', () => {
+  const heard = listen(
+    (t) => [truck(0.2 * t, t < 8 ? { tips: false, backs: true } : { tips: true })],
+    40,
+    { zoom: 18 },
+  );
+  expect(new Set(heard.map(({ name }) => name))).toEqual(new Set(['reverseBeep', 'bagThud']));
+  expect(only(heard, 'reverseBeep').every(({ time }) => time < 8)).toBe(true);
+  expect(Math.min(...gaps(only(heard, 'bagThud')))).toBeGreaterThanOrEqual(2);
+  const dozer = (parked: boolean) =>
+    listen(() => [truck(0, { vehicle: 'bulldozer', ...(parked && { parked }) })], 60);
+  expect(new Set(dozer(false).map(({ name }) => name))).toEqual(new Set(['clank']));
+  expect(dozer(true)).toEqual([]);
+});
+
 it('rings when it has just stopped, once, unless it has only just rung', () => {
   /** It comes too fast to ring, stops at `s` seconds, and stands. */
   const stops = (s: number) => (t: number) => [truck(t < s ? 8 * (t - s) : 0)];

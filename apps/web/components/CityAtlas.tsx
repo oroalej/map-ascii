@@ -110,6 +110,8 @@ export type CityAtlasProps = {
   roofs?: boolean;
   /** Where it has a golf course or ponds that no map has (`<slug>.grounds.json`). */
   grounds?: readonly BBox[] | undefined;
+  /** Whether it says where its schools gather (`<slug>.gatherings.json`). */
+  gatherings?: boolean;
   humpsDerived?: boolean;
 };
 
@@ -135,6 +137,7 @@ export function CityAtlas({
   greens = false,
   roofs = false,
   grounds,
+  gatherings = false,
   humpsDerived = false,
 }: CityAtlasProps) {
   const {
@@ -240,6 +243,7 @@ export function CityAtlas({
         greens={greens}
         roofs={roofs}
         grounds={grounds}
+        gatherings={gatherings}
         humpsDerived={humpsDerived}
       />
       <MapMenu

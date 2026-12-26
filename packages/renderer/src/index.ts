@@ -30,6 +30,8 @@ export type { NewYearSound, NewYearTap } from './festive/new-year';
 export type { ParadeSound, ParadeTap } from './festive/parade';
 export type { RiverSound, RiverTap } from './festive/river';
 export type { StreetSound, StreetTap } from './festive/street';
+export type { AssemblySound, AssemblyTap } from './festive/assembly';
+export type { MeetSound, MeetTap } from './festive/meet';
 export type { UndasSound, UndasTap } from './festive/undas';
 export type { WeatherSound } from './festive/weather';
 export type { FollowState } from './follow';

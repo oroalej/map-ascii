@@ -191,6 +191,16 @@
       "camera": { "lat": 13.6203, "lng": 123.1896, "zoom": 16.6 }
     },
     {
+      "id": "landfill",
+      "shows": "The landfill at work: heap, face and pit, garbage trucks and bulldozers",
+      "camera": { "lat": 13.62, "lng": 123.258, "zoom": 19 }
+    },
+    {
+      "id": "red-fields",
+      "shows": "Large red fields that tractors plow, harrow and plant strip by strip",
+      "camera": { "lat": 13.6226, "lng": 123.2556, "zoom": 17.6 }
+    },
+    {
       "id": "golf",
       "shows": "Fairways, greens, sand and the carts' paths of the golf course in Carolina",
       "camera": { "lat": 13.6474, "lng": 123.2655, "zoom": 18.2 }

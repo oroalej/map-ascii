@@ -57,6 +57,7 @@ import { lookInView, readClasses } from './reads';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { drawStill } from './still';
 import { stepBillboards } from './billboards';
+import { venuesNow } from './gatherings';
 import { stepRaised } from './raised';
 import { stepScreens } from './screens';
 import { flooding, stormsHere } from './storm';
@@ -131,6 +132,7 @@ const drawnNow = (
             ]
           : answers.touching,
       billboards: atlas.billboards.all?.draw,
+      venues: venuesNow(atlas),
       raised: inPast(atlas) ? undefined : atlas.raised.all,
       boards: atlas.billboards.all?.standing,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
@@ -486,6 +488,7 @@ const drawFrame = (
     minutes: day.cityMinutes,
     midnight: day.midnight,
     nature: year.nature,
+    taken: wild.grounds.now(atlas)?.taken,
   });
   wild.water?.settle(people.landTiles, year.restRiver, viewBounds(atlas));
   flowWater(atlas);

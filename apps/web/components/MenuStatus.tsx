@@ -48,7 +48,12 @@ function ChangedStatus({ seasons, climate, streetWorks }: StatusProps) {
   if (preview) {
     labels.push(preview.title.en);
     // The month it has set too, also where the menu has no months.
-    Object.assign(live, { season: 'auto', month: undefined, fromSeason: undefined });
+    Object.assign(live, {
+      season: 'auto',
+      month: undefined,
+      fromSeason: undefined,
+      linked: undefined,
+    });
   }
   return labels.length ? (
     <BackToLive labels={labels} onLive={() => useLifeStore.setState(live)} />
