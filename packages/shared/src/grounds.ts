@@ -1,8 +1,8 @@
 /**
  * Grounds that somebody laid out and no map has (`<city>.grounds.json`, DATA.md): a golf course with
  * its holes, ponds with banks of earth round them, a landfill, a yard of road machines, yards where trucks are unloaded, fields
- * that tractors work, open country with a year of its own, a road that isn't open yet, and a power
- * station with its lines. Traced from satellite pictures in the city's pack (`grounds/`) and put
+ * that tractors work, open country with a year of its own, ground where
+ * somebody builds, a road that isn't open yet, and a power station with its lines. Traced from satellite pictures in the city's pack (`grounds/`) and put
  * together by the pipeline, trees and bunkers too. Zod-free: the tile worker reads and checks it with
  * `groundsFrom`.
  */
@@ -126,6 +126,47 @@ export type TilledField = {
 /** What a tractor makes of a field, one after the other. */
 export const TILLED = ['plowed', 'harrowed', 'planted'] as const;
 export type TilledStage = (typeof TILLED)[number];
+/** A building that goes up there. What the pack does not know of it is made up. */
+export type GroundBuilding = {
+  /** Its middle, and along its front, radians from east round through south: the yard is on its left. */
+  at: Place;
+  way: number;
+  /** Along its front and away from it, m, and its storeys. */
+  long: number;
+  deep: number;
+  storeys: number;
+  /** The day it was begun, in days since 1970, and how many it takes. */
+  began: number;
+  days: number;
+};
+/** Ground that was cleared to build on, and where nobody may be at work. */
+export type ClearedGround = {
+  id: string;
+  /** All of its ground that was laid bare, not closed. */
+  ring: Place[];
+  /** The year it was cleared. */
+  from?: number;
+  /** Since what year grass is back on it but for these patches, and where the ground is dug out and wet; none closed. */
+  regrown?: { from: number; bare: Place[][]; hollows: Place[][] };
+};
+/**
+ * Such ground with work on it: machines dig, trucks haul what they dig to where it is wanted, and
+ * buildings rise floor by floor.
+ */
+export type BuildingGround = ClearedGround & {
+  /** From where trucks are loaded to where they tip, and which way a bulldozer pushes that on. */
+  haul: Place[];
+  push: Place;
+  /** How many trucks go to and fro. */
+  trucks: number;
+  /** Other excavators: where each stands, and what way it digs. */
+  digs: [Place, Place][];
+  buildings: GroundBuilding[];
+  /** When anybody works there, h. */
+  hours: [number, number];
+};
+export const isWorked = (site: ClearedGround): site is BuildingGround => 'haul' in site;
+
 /**
  * What a large field looks like: earth as a tractor leaves it (`TILLED`) or with its first rows, a
  * grown crop, dry stubble, tall bright grass or the same as it turns yellow, short grass that cattle
@@ -217,10 +258,8 @@ export type Grounds = {
   roads?: ClosedRoad[];
   stations?: PowerStation[];
   lines?: PowerLine[];
+  sites?: ClearedGround[];
 };
-
-/** Those of them where somebody works who comes through the city's traffic. */
-export type WorkedGrounds = Pick<Grounds, 'landfills' | 'depots' | 'docks'>;
 
 /** How wide the banks of earth between the ponds are, m, from the water out. */
 export const DIKE = 2.2;
@@ -316,6 +355,39 @@ const isTilled = (value: unknown): value is TilledField => {
   return places(ring, 3) && Number.isFinite(way) && TILLED.includes(lies as TilledStage);
 };
 
+const isBuilding = (value: unknown): value is GroundBuilding => {
+  if (!value || typeof value !== 'object') return false;
+  const { at, way, long, deep, storeys, began, days } = value as Partial<GroundBuilding>;
+  return numbers(at, 2) && numbers([way, long, deep, storeys, began, days], 6);
+};
+const isRegrown = (value: Partial<NonNullable<ClearedGround['regrown']>>) =>
+  Number.isInteger(value.from) &&
+  [value.bare, value.hollows].every(
+    (rings) => Array.isArray(rings) && rings.every((ring) => places(ring, 3)),
+  );
+function isClearedGround(value: unknown): value is ClearedGround {
+  if (!value || typeof value !== 'object') return false;
+  const { id, ring, from, regrown } = value as Partial<ClearedGround>;
+  return (
+    typeof id === 'string' &&
+    places(ring, 3) &&
+    (from === undefined || Number.isInteger(from)) &&
+    (regrown === undefined || isRegrown(regrown)) &&
+    (!('haul' in value) || isWork(value as Partial<BuildingGround>))
+  );
+}
+function isWork({ haul, push, trucks, digs, buildings, hours }: Partial<BuildingGround>) {
+  return (
+    places(haul, 2) &&
+    numbers(push, 2) &&
+    Number.isInteger(trucks) &&
+    Array.isArray(digs) &&
+    digs.every((one) => places(one, 2)) &&
+    Array.isArray(buildings) &&
+    buildings.every(isBuilding) &&
+    numbers(hours, 2)
+  );
+}
 const isOpen = (value: unknown): value is OpenCountry => {
   if (!value || typeof value !== 'object') return false;
   const { fields, gullies, tracks } = value as Partial<OpenCountry>;
@@ -388,7 +460,7 @@ function isPowerLine(value: unknown): value is PowerLine {
 
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], depots = [], docks = [], tilled = [], open, roads = [], stations = [], lines = [] } = value as Partial<Grounds>; // prettier-ignore
+  const { courses, ponds, landfills = [], depots = [], docks = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [] } = value as Partial<Grounds>; // prettier-ignore
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -404,11 +476,15 @@ export const isGrounds = (value: unknown): value is Grounds => {
     Array.isArray(tilled) &&
     tilled.every(isTilled) &&
     (open === undefined || isOpen(open)) &&
+    every(sites, isClearedGround) &&
     every(roads, isRoad) &&
     every(stations, isStation) &&
     every(lines, isPowerLine)
   );
 };
+
+/** Those of them that somebody works on in the city's traffic or beside it (the simulation). */
+export type WorkedGrounds = Partial<Pick<Grounds, 'landfills' | 'depots' | 'docks'>> & { sites?: BuildingGround[] }; // prettier-ignore
 
 /** What a file of them says, packed (packed.ts) or as they are, or nothing where it isn't whole. */
 export function groundsFrom(file: unknown): Grounds | undefined {

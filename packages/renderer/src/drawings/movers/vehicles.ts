@@ -259,7 +259,9 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
         : name === 'tractor'
           ? (agent.pulls ?? 0)
           : name === 'dumptruck'
-            ? HAULS.indexOf(agent.hauls)
+            ? agent.tips
+              ? HAULS.length
+              : HAULS.indexOf(agent.hauls)
             : name === 'forklift'
               ? +!!agent.hauls
               : name === 'truck' && (agent.hauls === 'crates' || agent.hauls === 'nothing')

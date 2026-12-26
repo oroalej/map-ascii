@@ -10,6 +10,9 @@ it('has no pond before the year it was dug, no landfill before it opened, and ro
     const { ponds, landfills, depots, docks } = thereBy(grounds, era);
     return [ponds.length, landfills.length, depots.length, docks.length];
   };
+  const old = { courses: [], ponds: [], sites: [{ id: 'old', from: 2023, regrown: { from: 2026 } }] } as unknown as Grounds; // prettier-ignore
+  const site = (era?: number) => thereBy(old, era).sites.map(({ regrown }) => !!regrown);
+  expect([2022, 2025, 2026, undefined].map(site)).toEqual([[], [false], [true], [true]]);
   expect(there(2018)).toEqual([1, 0, 0, 0]);
   expect(there(2020)).toEqual([2, 1, 0, 0]);
   expect(there(undefined)).toEqual([3, 1, 1, 1]);

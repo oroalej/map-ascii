@@ -36,11 +36,16 @@ export const plotOf = ({ lng, lat, ahead }: VisibleAgent) => {
 };
 
 /** How many floors of a building are done, how many stand on columns, and how far the next one is, 0-1. */
-export function floorsOf({ stage, high = 0, amount = 1 }: NonNullable<VisibleAgent['works']>) {
+export function floorsOf({
+  stage,
+  high = 0,
+  amount = 1,
+  flat,
+}: NonNullable<VisibleAgent['works']>) {
   const { high: each, roof } = FLOORS;
   const casting = stage === 'deck' || stage === 'steel' || stage === 'slab';
   const closed = stage === 'rafters' || stage === 'sheets' || stage === 'done';
-  const up = Math.round((closed ? high - roof : high) / each);
+  const up = Math.round((closed && !flat ? high - roof : high) / each);
   return { done: casting ? up - 1 : up, up, casting, closed, amount };
 }
 
@@ -86,7 +91,8 @@ export function raiseSite(
     for (let i = 0; i < 4; i++)
       for (let one = 0; one < up; one++)
         list.sheet(put(...ends[i]!, one * each), put(...ends[(i + 1) % 4]!, one * each), put(...ends[i]!, (one + 1) * each), { front: 'walls', every: 3.2, ink: 0xe6dcc4 }); // prettier-ignore
-    floor(up * each + FLOORS.roof, 0, 1, 'tiles', roofInk);
+    if (works.flat) floor(up * each, 0, 1, 'slab', slab);
+    else floor(up * each + FLOORS.roof, 0, 1, 'tiles', roofInk);
     return;
   }
   for (let one = 0; one <= done; one++) {

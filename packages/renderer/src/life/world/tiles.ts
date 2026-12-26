@@ -74,6 +74,7 @@ export function clearTiles(world: LifeWorld) {
   for (const landfill of world.landfills ?? []) landfill.clear();
   world.depot?.clear();
   for (const yard of world.docks ?? []) yard.clear();
+  for (const building of world.buildings ?? []) building.clear();
   world.crowds?.clear();
   world.service.clear();
   world.eventTaps?.clear();

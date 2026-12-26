@@ -547,6 +547,45 @@ export const TilledGround = z.strictObject({
   worked: z.literal(true).optional(),
   lies: z.enum(TILLED),
 });
+/** The work on ground cleared to build on, most of it made up (grounds.ts). */
+const BuildingWork = z.strictObject({
+  haul: z.array(LngLat).min(2),
+  push: LngLat,
+  trucks: z.int().min(1).max(4),
+  digs: z
+    .array(z.tuple([LngLat, LngLat]))
+    .max(4)
+    .default([]),
+  buildings: z
+    .array(
+      z.strictObject({
+        at: LngLat,
+        /** Which way its yard and its crane are, degrees clockwise from north. */
+        front_deg: z.number().min(0).lt(360),
+        size_m: z.tuple([z.number().min(22).max(60), z.number().min(12).max(28)]),
+        storeys: z.int().min(1).max(8),
+        began: z.iso.date(),
+        days: z.int().min(30).max(2000),
+      }),
+    )
+    .max(8)
+    .default([]),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+});
+/** Ground cleared to build on, as satellites show it: where grass came back, or who works there. */
+export const BuildingSiteGround = z.strictObject({
+  osm_id: OsmAreaId.optional(),
+  ring: SimpleRing,
+  from: Year.optional(),
+  regrown: z
+    .strictObject({
+      from: Year,
+      bare: z.array(SimpleRing).max(12),
+      hollows: z.array(SimpleRing).max(4).default([]),
+    })
+    .optional(),
+  work: BuildingWork.optional(),
+});
 const GroundLine = z.strictObject({
   line: z.array(LngLat).min(2),
   wide_m: z.number().min(3).max(40),
@@ -1314,7 +1353,7 @@ export function contentSchemas(languages?: readonly string[]) {
 
   /**
    * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
-   * group of ponds, a landfill, a yard of road machines, fields that tractors work or open country. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   * group of ponds, a landfill, a yard of road machines, fields that tractors work, open country or ground cleared to build on. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
    */
   const LaidGrounds = z
     .strictObject({
@@ -1330,6 +1369,7 @@ export function contentSchemas(languages?: readonly string[]) {
       roads: z.array(ClosedRoadGround).min(1).optional(),
       station: PowerStationGround.optional(),
       power_lines: z.array(PowerLineGround).min(1).optional(),
+      site: BuildingSiteGround.optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
@@ -1344,13 +1384,14 @@ export function contentSchemas(languages?: readonly string[]) {
           v.docks,
           v.tilled,
           v.open,
+          v.site,
           v.roads,
           v.station,
           v.power_lines,
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, tilled or open fields, a closed road, a power station or a power line',
+          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, tilled or open fields, a building site, a closed road, a power station or a power line',
         path: ['golf'],
       },
     );
@@ -1836,7 +1877,7 @@ export const CityLay = z.custom<LayFile>((value) => {
     return false;
   }
 }, 'invalid lay');
-/** `<city>.grounds.json`: a golf course, ponds, a landfill and large fields that no map has (grounds.ts). */
+/** `<city>.grounds.json`: a golf course, ponds, a landfill, large fields and building sites that no map has (grounds.ts). */
 export const CityGrounds = z.custom<Grounds>(isGrounds, 'invalid grounds');
 /** `<city>.gatherings.json`: where its schools gather, and when (gatherings.ts). */
 export const CityGatheringsFile = z.custom<CityGatherings>(isGatheringsShape, 'invalid gatherings');
