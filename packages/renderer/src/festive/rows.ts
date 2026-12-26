@@ -8,6 +8,14 @@ export const FESTIVE: readonly FestiveRow[] = [
   ['umbrellas', 'Umbrellas and raincoats over a crowd (simulated)', '(*)', 0x6f94d0],
   ['tents', 'Canvas stretched against the rain (simulated)', '=#=', 0x5a8fd8],
 
+  // The school year.
+  ['assembly-rows', 'Pupils lined up for the flag ceremony (simulated)', '@#@', 0xf6f8fc],
+  ['assembly-flag', 'Flag raised at a school (simulated)', '>#=', 0x5a8cff],
+
+  ['meet-crowd', 'Packed grandstand on a meet day (simulated)', 'oYo', 0xffd93c],
+  ['meet-teams', 'Teams in their school colors (simulated)', '>@#', 0x5a9cff],
+  ['meet-runners', 'Runners in a race (simulated)', '/@#', 0xff5a4e],
+
   // The streets' processions and their Masses.
   ['street-crowd', 'Crowd at an event (simulated)', '@#@', 0xe4ded4],
   ['street-kerchiefs', 'Handkerchiefs waved (simulated)', '"*%', 0xffffff],
