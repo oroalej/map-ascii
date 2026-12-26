@@ -9,6 +9,7 @@ import {
 import { dist } from '../math';
 import { inTile, SITE_STRIDE, type LifeGeometry, type LifeLine } from './geometry';
 import { WalkingGraph, type WalkPoint } from './navigation';
+import { vendorAt } from './market-street';
 import { moverShare, peopleShare } from './mover-share';
 import { between, random, hashString, sample } from './random';
 import { setsOff, stepTarp, TARP, waveAt } from './tarps';
@@ -423,9 +424,10 @@ export class LocalScenes {
   addStall(stall: Stall) {
     const { perMeter } = this;
     if (!inTile(stall)) return;
+    const [along, across] = vendorAt(stall);
     const site: Site = {
-      x: stall.x - stall.hy * stall.side * 1.3 * perMeter,
-      y: stall.y + stall.hx * stall.side * 1.3 * perMeter,
+      x: stall.x + (stall.hx * along - stall.hy * across) * perMeter,
+      y: stall.y + (stall.hy * along + stall.hx * across) * perMeter,
       kind: 'vendor',
       modes: 0,
       covered: false,

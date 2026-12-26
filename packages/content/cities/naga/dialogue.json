@@ -31217,6 +31217,100 @@
       "speakers": [0]
     },
     {
+      "id": "crowd-haggles",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Gurano na sana ini?",
+          "en": "What is your best price for this?",
+          "fil": "Magkano na lang ito?"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Igwa pang tawad, suki?",
+            "en": "Any discount left, friend?",
+            "fil": "May tawad pa ba, suki?"
+          },
+          {
+            "bcl": "Kun duwa, gurano na sana?",
+            "en": "And how much for two?",
+            "fil": "Kung dalawa, magkano na lang?"
+          },
+          {
+            "bcl": "Maski limang piso sana na tawad!",
+            "en": "Even just five pesos off!",
+            "fil": "Kahit limang piso lang na tawad!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "GURÁNO: how much; TÁWAD: a discount, to bargain; DUWÁ: two. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: sana (just), kun (if) and maski (even)."
+        }
+      ],
+      "conditions": {
+        "works": "haggles"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "crowd-bought",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Nakatawad ako!",
+          "en": "I got a discount!",
+          "fil": "Nakatawad ako!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Presko pa an sira!",
+            "en": "The fish is still fresh!",
+            "fil": "Sariwa pa ang isda!"
+          },
+          {
+            "bcl": "Kadakul ko nang binakal!",
+            "en": "I have bought so much already!",
+            "fil": "Ang dami ko nang binili!"
+          },
+          {
+            "bcl": "Kagabat na kan bag ko!",
+            "en": "My bag is so heavy now!",
+            "fil": "Ang bigat na ng bag ko!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "BAKÁL: to buy; SIRÁ: fish; DAKÚL: many; GABÁT: weight. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: na (already), pa (still) and the topic marker an."
+        }
+      ],
+      "conditions": {
+        "works": "bought"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
       "id": "accident-bumped",
       "kind": "cheer",
       "lines": [

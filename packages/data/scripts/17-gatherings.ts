@@ -95,9 +95,9 @@ export function gatheringsFrom(
 }
 
 // Build <city>.gatherings.json: the school calendar, its sports complexes, and where each school's
-// pupils line up. It changes no other output, so `--from 16` runs over the published tiles' meta.
+// pupils line up. It changes no other output, so `--from 17` runs over the published tiles' meta.
 export const step: Step = {
-  name: '16-gatherings',
+  name: '17-gatherings',
   async run({ city, buildDir, outDir }) {
     if (!city.gatherings) {
       console.log('  no gatherings');

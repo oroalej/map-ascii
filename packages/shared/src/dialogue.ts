@@ -75,8 +75,11 @@ const ACCIDENT = [
   'road-open',
 ] as const;
 /** What somebody of a crowd (`life.crowds`) says: `got-off` the train, `after-mass`, `under-cover` until
- * the rain is over, and for the `next-ride` in line. */
-const CROWD = ['got-off', 'after-mass', 'under-cover', 'next-ride'] as const;
+ * the rain is over, for the `next-ride` in line, and at a market when somebody `haggles` or has
+ * `bought` something. */
+const CROWD = [
+  ...['got-off', 'after-mass', 'under-cover', 'next-ride', 'haggles', 'bought'],
+] as const;
 export const DialogueWork = z.enum([...WORKS, ...ACCIDENT, ...CROWD]);
 export type DialogueWork = z.infer<typeof DialogueWork>;
 /** Those of them that have to do with an accident, and all others. */

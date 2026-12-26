@@ -141,6 +141,18 @@ it('bustles at the market in its hours, and at malls in the shops’', () => {
   expect(loop('mall', at(23)).level).toBe(0);
 });
 
+it('bustles less at the market as its streets empty', () => {
+  const hours = { from: 5, to: 19 },
+    shoppers = { per_100m: 50, hours: [[5, 0.5], [8, 1], [14, 0.2]] as [number, number][] }; // prettier-ignore
+  const local = { markets: { sites: [site], hours, crowds: [{ hours, shoppers }] } };
+  const at = (hour: number) => scene({ minutes: hour * 60, ...ground({ building_market: 0.2 }) });
+  expect(loop('market', at(14), local).level).toBeLessThan(
+    0.75 * loop('market', at(8), local).level,
+  );
+  expect(rate('vendorCall', at(14), local)).toBeLessThan(0.6 * rate('vendorCall', at(8), local));
+  expect(loop('market', at(14), local).level).toBeGreaterThan(0.2);
+});
+
 it('has videoke only in the pack’s hours, song by song', () => {
   const videoke = { hours: { from: 16, to: 21 } };
   const at = (hour: number) => scene({ minutes: hour * 60, ...ground({ building: 0.3 }) });

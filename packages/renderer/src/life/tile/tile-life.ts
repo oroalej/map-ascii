@@ -73,6 +73,7 @@ import { bendAt, type LaneTerrain } from '../lane-clearance';
 import { clearLength, steerLimits } from '../lane-steer';
 import type { LotTraffic } from '../lots/types';
 import { MakeWay } from '../make-way';
+import type { MarketRow } from '../market-street';
 import { MomentHost, type MomentOptions } from '../moments-host';
 import { stopBefore } from '../motion';
 import { turningFacing } from '../mover-pose';
@@ -453,6 +454,8 @@ export class TileLife {
   /** Aggregate controller counters for deterministic regression/performance fixtures. */
   readonly motionStats = { steps: 0, hardCaps: 0, waiting: 0 };
   readonly recoveryProgress = new WeakMap<Mover, number>();
+  /** Those who had to back off, until they are back in their own lane (`goesStraight`). */
+  readonly backedOff = new WeakSet<Mover>();
   readonly blockedRestoration = new WeakMap<
     Mover,
     { line: number; dir: 1 | -1; x: number; y: number; hx: number; hy: number }
@@ -804,6 +807,8 @@ export class TileLife {
   /** Which way the traffic of the hour drifts, and how strongly (`drawExit`), and how far each end of
    * a street is from a main one. */
   drift = 0;
+  /** Which of its lines are a market street (market-street.ts), by the row of stalls along them. */
+  readonly marketLines = new Map<number, MarketRow>();
   toMain?: Map<number, number>;
   /** Where it draws nobody, as they stand there already (`packedStreets`). */
   packed?: ReadonlySet<number> | undefined;

@@ -1,5 +1,5 @@
 /**
- * Where the pupils of a school can line up (16-gatherings.ts): the largest open rectangle of its
+ * Where the pupils of a school can line up (17-gatherings.ts): the largest open rectangle of its
  * grounds, clear of buildings, trees, roads and water, on the side of its largest building. Sides run
  * north and east, as the characters of the map do.
  */
