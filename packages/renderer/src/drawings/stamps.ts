@@ -82,6 +82,8 @@ export const Role = {
   flash: 34,
   /** A lamp behind while it backs up (`lamped`). */
   reverse: 35,
+  /** The street behind it, seen from afar (`trailed`): it hides nobody, and gives way to everybody. */
+  trail: 36,
 } as const;
 export type Role = number;
 
@@ -375,6 +377,7 @@ export function craftStamp(
         // A tiny one shows only which end is its front.
         if (length / along > 6 || end > 0) lamps.set(at, role + (side > 0 ? 1 : 0));
       }
+  const coach = craft === 'coach';
   return framed(cols, rows, (col, row) => {
     const part = parts[row * cols + col];
     if (!part || part[0] === Role.foam) return part;
@@ -399,12 +402,13 @@ export function craftStamp(
     // How far it faces the light.
     const light = +left + +up - +right - +down;
     if (role === Role.wheel || role === Role.skin) return [lamp ?? role, glyph];
-    // A mirror sticks out; and its front is round or pointed, its back is not.
+    // A mirror sticks out; and its front is round or pointed, its back is not. Another car goes on ahead
+    // of a coach.
     if (glyph === '^') glyph = way > 1 ? 'o' : way ? (left ? '{' : '}') : up ? '^' : 'v';
     else if (left && right)
-      glyph = up ? (beam || quarter > 1 ? '^' : 'n') : down ? (beam || quarter < 2 ? 'v' : 'u') : glyph; // prettier-ignore
+      glyph = up ? (beam || (quarter > 1 && !coach) ? '^' : 'n') : down ? (beam || (quarter < 2 && !coach) ? 'v' : 'u') : glyph; // prettier-ignore
     else if (side && up && down)
-      glyph = beam ? (left ? '<' : '>') : left ? (cos < 0 ? '(' : '[') : cos < 0 ? ']' : ')';
+      glyph = beam ? (left ? '<' : '>') : left ? (cos < 0 && !coach ? '(' : '[') : cos < 0 || coach ? ']' : ')'; // prettier-ignore
     // A small roller is its two drums.
     else if (side && (up || down))
       glyph = craft === 'roller' && !outlined ? '=' : up === left ? '/' : '\\'; // prettier-ignore
@@ -461,7 +465,7 @@ export function trailed(stamp: Stamp, angle: number, tall: number): Stamp {
   const glyph = LEANS.charCodeAt(lean);
   for (let step = 1; step <= TRAIL; step++) {
     const at = ((rear[1]! - Math.round(dy * step)) * cols + rear[0]! - Math.round(dx * step)) * 2;
-    if (cells[at + 1]! <= Role.clear) [cells[at], cells[at + 1]] = [glyph, Role.faint];
+    if (cells[at + 1]! <= Role.clear) [cells[at], cells[at + 1]] = [glyph, Role.trail];
   }
   return { cols, rows, cells };
 }

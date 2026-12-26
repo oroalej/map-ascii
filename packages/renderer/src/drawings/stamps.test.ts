@@ -388,6 +388,13 @@ it('marks a craft far away with one character, and never as somebody on foot', (
 it('rounds the front of a small vehicle, so one sees which way it drives', () => {
   expect(single('car', [2.4, 4])).toBe('[) 0 (] 0');
   expect(single('jeepney', [2.4, 4])).toBe('[#) nv (#] ^u');
+  // A coach is coupled at both ends: it goes on ahead of it.
+  for (const size of [
+    [2.4, 4],
+    [6, 10],
+  ] as const)
+    // prettier-ignore
+    expect(single('coach', size)).not.toMatch(/[()^v]/);
 });
 
 it('trails the color of a vehicle far away along the street behind it', () => {

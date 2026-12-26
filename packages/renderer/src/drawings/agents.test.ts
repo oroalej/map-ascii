@@ -3872,4 +3872,12 @@ it('trails the color of a car over the street behind it, only from afar and whil
   expect(drive(15.5, 1, 9002)).toBeGreaterThan(still);
   expect(drive(15.5, 1, 9003, { lamps: { kind: 'brake' } })).toBeLessThanOrEqual(still + 2);
   expect(drive(17.5, 1, 9004)).toBe(drive(17.5, 0, 9005));
+
+  // One right behind another is there as well, on the first one's trail.
+  let line: unknown[] = [];
+  for (let i = 0; i < 10; i++) {
+    const cars = [9006, 9007].map((drawSeed, j) => car(i - j * 11, 0, { drawSeed }));
+    line = draw(frameOf(cars, { camera: { ...camera, zoom: 15.5 } }, { time: 80 + i / 10 }));
+  }
+  expect(line).toHaveLength(2);
 });

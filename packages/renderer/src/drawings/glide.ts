@@ -131,7 +131,9 @@ export function hide(
     [nearX, nearY] = [w - w * SLACK.ground, h - h * SLACK.ground];
   const concealed = new Concealed(movers, starts);
   /** Whose blinkers there are, which character each is, and its column and row. */
-  const blinkers: (readonly [one: number, at: number, col: number, row: number])[] = [];
+  const blinkers: (readonly [one: number, at: number, col: number, row: number])[] = [],
+    /** And which are the street behind one. */
+    trails: typeof blinkers = [];
 
   /** Whether somebody already has a character that starts in these columns and rows. */
   const met = (left: number, top: number, right: number, bottom: number) => {
@@ -189,7 +191,8 @@ export function hide(
       // The road lit up by a brake lamp has a character too.
       if (isBlinker(stamp, at)) {
         if (!stands) blinkers.push([one, at, c, r]);
-      } else if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) {
+      } else if (role === Role.trail) trails.push([one, at, c, r]);
+      else if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) {
         conceal(one, at);
       } else if (role > Role.clear) {
         // Whoever is in front hides the character on the next line as well.
@@ -217,6 +220,10 @@ export function hide(
         conceal(other, row * stamp.cols + col);
       }
   }
+  // A car in a line is never lost under the trail of the one ahead.
+  for (const [one, at, c, r] of trails)
+    if (behind(one, c, r)) conceal(one, at);
+    else board[r * across + c] = one + 1;
   return concealed.bytes;
 }
 
