@@ -1279,10 +1279,14 @@ export function streetTextPass(
     u_cell: [themeRes.label.cellDev.w, themeRes.label.cellDev.h],
     u_columns: themeRes.label.atlas.columns,
     u_atlas: themeRes.label.atlasTex,
+    u_dpr: view.dpr,
     u_color: themeRes.uniforms.label,
     u_background: theme.background.slice(0, 3),
   });
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
   gl.bindVertexArray(streetText.vao);
   gl.drawArrays(gl.TRIANGLES, 0, streetText.count);
+  gl.disable(gl.BLEND);
   gl.bindVertexArray(null);
 }

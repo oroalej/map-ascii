@@ -21,6 +21,10 @@ export const TAKEN_PAD = KEEP_OVERHANG + 1;
 export const LABEL_WIDTH = 18;
 /** Shared by rotated collision geometry and pointer coverage. */
 export const ROTATED_HALO_HEIGHT = 1.4;
+/** How many times as long as the straight stretch of its street a name and its halo may be. */
+const HANGS_OVER = 1.25;
+/** Into pieces of so many characters a name along a street is cut for collisions, as a box round all of a slanted one is mostly empty. */
+const PIECE = 3;
 
 const overlaps = (a: Box, b: Box) =>
   a.left < b.left + b.width &&
@@ -52,10 +56,10 @@ function isTaken(o: Overlay, box: Box): boolean {
   }
   return false;
 }
-function take(o: Overlay, box: Box) {
+function take(o: Overlay, box: Box): false {
   // Keep the full box in the list even beyond the pad: out-of-grid queries use that list.
   o.taken.push(box);
-  if (!o.takenCells) return;
+  if (!o.takenCells) return false;
   const stride = o.cols + 2 * TAKEN_PAD;
   for (
     let y = Math.max(box.top, -TAKEN_PAD);
@@ -71,6 +75,7 @@ function take(o: Overlay, box: Box) {
       o.takenCells[row + x] = 1;
     }
   }
+  return false;
 }
 
 export function wrapText(text: string, width = LABEL_WIDTH): string[] {
@@ -163,6 +168,39 @@ export function rotatedLabelBox(
   return out;
 }
 
+/** Calls `is` with the box of each piece of a name along a street until it returns true, and says whether it did. */
+function somePiece(
+  { col, row }: LabelCandidate,
+  length: number,
+  angle: number,
+  aspect: number,
+  is: (box: Box) => boolean,
+): boolean {
+  const pieces = Math.ceil((length + 2) / PIECE),
+    long = (length + 2) / pieces;
+  for (let i = 0; i < pieces; i++) {
+    const off = (i + 0.5) * long - length / 2 - 1;
+    rotatedBounds(
+      col + Math.cos(angle) * off,
+      row + (Math.sin(angle) * off) / aspect,
+      long,
+      ROTATED_HALO_HEIGHT,
+      angle,
+      aspect,
+      pieceBox,
+    );
+    const right = Math.ceil(pieceBox.left + pieceBox.width),
+      bottom = Math.ceil(pieceBox.top + pieceBox.height);
+    pieceBox.left = Math.floor(pieceBox.left);
+    pieceBox.top = Math.floor(pieceBox.top);
+    pieceBox.width = right - pieceBox.left;
+    pieceBox.height = bottom - pieceBox.top;
+    if (is(pieceBox)) return true;
+  }
+  return false;
+}
+const pieceBox: Box = { left: 0, top: 0, width: 0, height: 0 };
+
 type BesideLayout = {
   slot: 0 | 1 | 2 | 3;
   box: Box;
@@ -195,7 +233,7 @@ function measureSlot(
     if (
       label.mode !== 'rotated' ||
       !metrics.length ||
-      (label.runCells !== undefined && metrics.length + 2 > label.runCells)
+      (label.runCells !== undefined && metrics.length + 2 > HANGS_OVER * label.runCells)
     )
       return false;
     const angle = uprightStreetAngle(label.angle ?? 0);
@@ -241,7 +279,9 @@ export function labelTouchesArea(
   return false;
 }
 
-/** Reserve layouts first; labels.ts writes glyphs using the accepted layout and the same dissolve. */
+const ALONG: readonly LabelSlot[] = [-1];
+
+/** Reserve layouts first; labels.ts writes glyphs using the accepted layout. */
 export function layoutLabels(
   overlay: Overlay,
   candidates: readonly LabelCandidate[],
@@ -277,7 +317,11 @@ export function layoutLabels(
     if (repeated) continue;
     const previous = stability.memory?.get(label.id);
     const allowed = placementArea(area, retained, previous !== undefined);
-    const slots = labelSlots(label.mode, previous?.slot);
+    // A street's name lies along it or waits until that has room for it; one asked for goes beside it.
+    const slots =
+      label.mode === 'rotated' && !stability.focus?.includes(label.id)
+        ? ALONG
+        : labelSlots(label.mode, previous?.slot);
     // First the places off the ground to keep clear, then any place. A kept name stays where it is.
     const tries = clear.length ? 2 * slots.length : slots.length;
     for (let i = 0; i < tries; i++) {
@@ -289,8 +333,13 @@ export function layoutLabels(
         collision.left--;
         collision.width += 2;
       }
-      if (isTaken(overlay, collision)) continue;
       const metrics = wrapOnce(label.text);
+      const angle = uprightStreetAngle(label.angle ?? 0);
+      const taken =
+        slot === -1
+          ? somePiece(label, metrics.length, angle, aspect, (piece) => isTaken(overlay, piece))
+          : isTaken(overlay, collision);
+      if (taken) continue;
       const ownedBox = { ...box };
       const layout: LabelLayout =
         slot === -1
@@ -301,7 +350,7 @@ export function layoutLabels(
               collision: ownedBox,
               textBounds: { ...textBounds },
               chars: (metrics.chars ??= [...metrics.trimmed]),
-              angle: uprightStreetAngle(label.angle ?? 0),
+              angle,
             }
           : {
               label,
@@ -312,7 +361,9 @@ export function layoutLabels(
               lines: metrics.lines,
               width: metrics.width,
             };
-      take(overlay, layout.collision);
+      if (slot === -1)
+        somePiece(label, metrics.length, angle, aspect, (piece) => take(overlay, { ...piece }));
+      else take(overlay, layout.collision);
       if (labelIntersectsArea(layout.textBounds, screen)) {
         if (!nearby) names.set(label.text, (nearby = []));
         nearby.push({ col: label.col, row: label.row });

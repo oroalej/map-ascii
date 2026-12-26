@@ -5738,8 +5738,9 @@ describe('label focus in the renderer frame', () => {
     const [col, row] = call[4].toCell(detail.lng, detail.lat);
     expect(call[5][0]).toMatchObject({
       id: detail.id,
-      col: Math.floor(col),
-      row: Math.floor(row),
+      // Letters along a street stand where it is, not in the cells.
+      col: expect.closeTo(col - 0.5, 6) as number,
+      row: expect.closeTo(row - 0.5, 6) as number,
       angle: detail.angle,
     });
     expect(vi.mocked(overlayPass).mock.results.at(-1)?.value).toHaveLength(1);

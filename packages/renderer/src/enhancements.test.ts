@@ -1,6 +1,12 @@
 import { uprightStreetAngle } from './label-layout';
 import { describe, expect, it } from 'vitest';
-import { createOverlay, placeLabels, rotatedLabelVertices, resetOverlay } from './labels';
+import {
+  createOverlay,
+  placeLabels,
+  resetOverlay,
+  rotatedLabelVertices,
+  VIS_STEPS,
+} from './labels';
 import { CROWN_LIGHT, crownLight } from './glyphs/select';
 
 describe('rotated street names', () => {
@@ -21,8 +27,8 @@ describe('rotated street names', () => {
     expect(overlay.glyphs.every((c) => c === 0)).toBe(true);
     const vertices = rotatedLabelVertices(overlay.rotated, 10, 18);
     expect(vertices.length).toBeGreaterThan(0);
-    const quad = vertices.slice(60, 90); // first glyph after padding and its halo
-    expect(Math.abs(quad[0]! - quad[10]!)).toBeCloseTo(18); // rotated height spans screen x
+    const quad = vertices.slice(30, 60); // the first character, after the one at the end
+    expect(Math.abs(quad[0]! - quad[10]!)).toBeCloseTo(18 * 1.4); // its height and halo span screen x
     expect(quad[1]).toBeCloseTo(quad[11]!);
     expect(Math.abs(quad[6]! - quad[1]!)).toBeCloseTo(10); // baseline now runs along screen y
   });
@@ -34,9 +40,13 @@ describe('rotated street names', () => {
       expect(Math.abs(Math.sin(a - b))).toBeLessThan(1e-12);
     }
   });
-  it('falls back to horizontal text on short runs and respects label collisions', () => {
+  it('waits where its street is too short, unless asked for, and respects label collisions', () => {
     const overlay = createOverlay(60, 30);
     placeLabels(overlay, [{ ...candidate, runCells: 5 }], () => 2);
+    expect(overlay.rotated).toHaveLength(0);
+    expect(overlay.glyphs.every((c) => c === 0)).toBe(true);
+    const asked = { focus: [candidate.id] };
+    placeLabels(overlay, [{ ...candidate, runCells: 5 }], () => 2, undefined, 1.8, asked);
     expect(overlay.rotated).toHaveLength(0);
     expect(overlay.glyphs.some((c) => c > 1)).toBe(true);
     resetOverlay(overlay);
@@ -48,14 +58,19 @@ describe('rotated street names', () => {
     expect(overlay.rotated).toHaveLength(1);
     expect(placed[0]!.id).toBe(1);
   });
-  it('clears rotated quads on reuse and dissolves glyphs deterministically', () => {
+  it('clears rotated quads on reuse and fades a name as a whole', () => {
     const overlay = createOverlay(60, 30);
     placeLabels(overlay, [{ ...candidate, vis: 0.4 }], () => 2);
-    const a = rotatedLabelVertices(overlay.rotated, 10, 18);
-    expect(a).toEqual(rotatedLabelVertices(overlay.rotated, 10, 18));
-    expect(a.length).toBeLessThan(
-      rotatedLabelVertices([{ ...overlay.rotated[0]!, vis: 1 }], 10, 18).length,
-    );
+    const codes = (vis: number) =>
+      [...rotatedLabelVertices([{ ...overlay.rotated[0]!, vis }], 10, 18)].filter(
+        (_, i) => i % 5 === 4,
+      );
+    const [part, full] = [codes(0.4), codes(1)];
+    expect(part).toHaveLength(full.length);
+    part.forEach((code, i) => {
+      expect(Math.floor(code / VIS_STEPS)).toBe(Math.floor(full[i]! / VIS_STEPS));
+      expect((code % VIS_STEPS) / (VIS_STEPS - 1)).toBeCloseTo(0.4, 2);
+    });
     resetOverlay(overlay);
     expect(overlay.rotated).toHaveLength(0);
   });

@@ -161,7 +161,7 @@ void main() {
   }
   vec2 on = screen + u_labelShift, label = labelInk(on);
   if (label.y > 0.0) {
-    color *= ${float(LABEL_BOX.dim)};
+    color *= mix(1.0, ${float(LABEL_BOX.dim)}, label.y);
     ink *= 1.0 - rimAt(on, label.x);
   }
   if (ink == 0.0) discard;
