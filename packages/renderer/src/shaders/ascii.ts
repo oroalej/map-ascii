@@ -222,10 +222,10 @@ void main() {
   if (open && stuff == was && creek.r > 0.0) { own_ = creek; stuff = ${Stuff.tree}; }
   // Farther still, a character is a whole block: its houses, not the lanes between them.
   if (stuff == ${Stuff.lane} && u_wide >= 0.5) stuff = ${Stuff.roof};
-  bool river = inBand(u_subClass, corner);
-  if (river) stuff = ${Stuff.water};
   ivec2 site = (u_base + slot) & 4095;
   uint hash = cellHash(site);
+  bool river = inBand(u_subClass, corner, float(hash >> 24u) / 255.0);
+  if (river) stuff = ${Stuff.water};
   // Dry grass, in its patches. Of the weeds on open ground only the dry ones show from here, and none
   // where it is no more than a gap between houses.
   int cls = int(own_.r * 255.0 + 0.5);
@@ -280,7 +280,7 @@ void main() {
   if (wood) light *= mix(0.4, 0.8, stands) + 0.4 * thick;
   if (here == ${Stuff.straw}) light = clamp(1.3 * light, 0.75 * u_far, 1.0);
   if (weeds) light *= 0.75;
-  if (here == ${Stuff.water}) light = mix(light, max(light, river ? mix(${float(BAND.light[0])}, ${float(BAND.light[1])}, u_day) : 0.75), u_far);
+  if (here == ${Stuff.water}) light = mix(light, max(light, river ? mix(${float(BAND.light[0])}, ${float(BAND.light[1])}, u_day) : 0.75), river ? 1.0 : u_far);
   if (here == ${Stuff.bed}) light = mix(light, max(light, 0.8), u_far);
   if (here == ${Stuff.road}) light = mix(light, max(light, narrow ? 0.55 : 0.95), u_far);
   int glyph = 0;

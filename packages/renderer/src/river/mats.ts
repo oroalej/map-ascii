@@ -35,8 +35,8 @@ export const MATS = {
   patch: 7,
   /** The share of the characters that are flowers where all is in flower. */
   flowers: 0.66,
-  /** From how much ground to a character, m, they fade to none. */
-  far: [3.4, 5.2],
+  /** From how much ground to a character, m, they go one by one, as the river's band comes. */
+  far: [2.2, 3.6],
 } as const;
 
 /** Both kinds of mats, on a strip each: down the banks, and up the river from a bridge. */
@@ -94,6 +94,8 @@ void main() {
   look(middle());
   uint hash = cellHash(site());
   float luck = float(hash & 255u) / 255.0, other = float(hash >> 8u & 255u) / 255.0;
+  // Farther off they go one by one: dimmed, all of them would lie as a dark edge on the river's band.
+  if (float(hash >> 16u & 255u) / 256.0 >= u_near) discard;
   int glyph;
   float tone;
   if (inside_ < 0.55 * cell) {
@@ -120,7 +122,7 @@ void main() {
     glyph = other < 0.62 ? '*' : other < 0.86 ? '%' : '"';
     color = mix(vec3(0.6, 0.36, 1.0), vec3(0.9, 0.72, 1.15), other * other);
   }
-  put(glyph, clear(color) * (0.8 + 0.35 * tone) * u_near * mix(1.0, 0.5 + 0.35 * u_moonlight, u_lamps), seen);
+  put(glyph, clear(color) * (0.8 + 0.35 * tone) * mix(1.0, 0.5 + 0.35 * u_moonlight, u_lamps), seen);
 }
 `);
 

@@ -511,7 +511,7 @@ void main() {
     petalsAt(at, seen, inCells, cell);
     return;
   }
-  if (inBand(u_baseClass, floor(gl_FragCoord.xy) * u_box - u_offset)) discard;
+  if (inBand(u_baseClass, floor(gl_FragCoord.xy) * u_box - u_offset, float(cellHash(site()) >> 24u) / 255.0)) discard;
   if (u_litter || u_grow >= ${Grow.bushes}) { if (!u_wooded[ground]) discard; }
   else {
     float roof = texelFetch(u_baseAttr, sub, 0).r * 255.0;

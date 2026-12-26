@@ -3,7 +3,7 @@
  * first (`drawStreets`), and once the roofs are drawn, the small things (`drawFurniture`).
  */
 import type { CameraState } from '@atlas/shared';
-import { isFar, ramp } from '../characters';
+import { bandOf, isFar, ramp } from '../characters';
 import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes';
 import {
   createTexture,
@@ -362,6 +362,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       u_wet: weather.wet ?? 0,
       u_riverTone: riverTone(weather.year),
       ...muddyUniforms(frame.mud, frame.scene.texture),
+      u_band: bandOf(view.camera),
       u_mirrors: 1 - (frame.waterLit ?? 0),
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),

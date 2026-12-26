@@ -19,6 +19,7 @@ import { drawLots } from './drawings/lots';
 import { drawLow, lowUniforms, sink, sunkShown } from './drawings/low';
 import { drawMud } from './drawings/mud';
 import { grounded, Marked, type Drawing, type DrawingFrame } from './drawings/frame';
+import { drawHandover, linkHandover } from './drawings/handover';
 import { linkGlide } from './drawings/glide';
 import { drawDrips } from './drawings/drips';
 import { drawGlow } from './drawings/glow';
@@ -69,6 +70,7 @@ import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
 export { printMoving } from './drawings/agents';
+export { handingOver, keepGround } from './drawings/handover';
 export { Homes } from './drawings/homes';
 export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
@@ -165,6 +167,7 @@ export const drawGround: Drawing = (gl, programs, targets, shown) => {
   drawBlackout(gl, programs, targets, frame);
   drawFirelight(gl, programs, targets, frame);
   frame.studs?.(gl, programs, targets, frame);
+  drawHandover(gl, programs, targets, frame);
 };
 
 /**
@@ -204,7 +207,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
  * What there is to link, in the order it should come onto the map. Loose leaves ask for theirs once
  * there is wind enough for them, the fog on a morning that has some, and headlights in the dark.
  */
-const FAR = [linkLines, linkBlocks, linkTrees, linkRoofs];
+const FAR = [linkLines, linkBlocks, linkTrees, linkRoofs, linkHandover];
 const NEAR = [
   linkTrees,
   linkRoofs,
@@ -216,6 +219,7 @@ const NEAR = [
   linkMarks,
   linkBeds,
   linkBlocks,
+  linkHandover,
 ];
 const STREETS = [roadProgram, linkGround];
 

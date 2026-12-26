@@ -27,11 +27,25 @@ export type View = {
   frame?: { framebuffer: WebGLFramebuffer | null; width: number; height: number };
 };
 
+export type Slip = readonly [number, number];
+const NO_SLIP: Slip = [0, 0];
+
 /**
  * Where the cell grid sits: the world cell of texel (0, 0), and the device-pixel offset of the
  * screen's top-left corner inside the grid.
  */
-export type Grid = { originCol: number; originRow: number; shiftX: number; shiftY: number };
+export type Grid = {
+  originCol: number;
+  originRow: number;
+  shiftX: number;
+  shiftY: number;
+  /**
+   * How far this grid is off the one counted from the corner of the world, device px, and how far that of
+   * the characters is (ascii.ts): both are held while the camera zooms (hold.ts).
+   */
+  slip?: Slip | undefined;
+  letters?: Slip | undefined;
+};
 
 /** Whole cells inside the viewport: inclusive left/top, exclusive right/bottom. */
 export function screenArea(
@@ -92,7 +106,7 @@ export function windowCells(
 }
 
 /** The device-pixel top left of the screen for a camera, in world pixels at its zoom. */
-function screenCorner(view: Pick<View, 'camera' | 'dpr' | 'width' | 'height'>) {
+export function screenCorner(view: Pick<View, 'camera' | 'dpr' | 'width' | 'height'>) {
   const { camera, dpr, width: w, height: h } = view;
   const [cx, cy] = project(camera.lng, camera.lat, camera.zoom);
   return [Math.round(cx * dpr - w / 2), Math.round(cy * dpr - h / 2)] as const;
@@ -108,11 +122,11 @@ export function shiftGrid(
   grid: Grid,
 ): Grid {
   const [left, top] = screenCorner(view);
+  const { slip = NO_SLIP } = grid;
   return {
-    originCol: grid.originCol,
-    originRow: grid.originRow,
-    shiftX: left - grid.originCol * cellDev.w,
-    shiftY: top - grid.originRow * cellDev.h,
+    ...grid,
+    shiftX: left + slip[0] - grid.originCol * cellDev.w,
+    shiftY: top + slip[1] - grid.originRow * cellDev.h,
   };
 }
 
@@ -174,29 +188,33 @@ export function placeGrid(
   cols: number,
   rows: number,
   margin: GridMargin = NO_MARGIN,
+  slip: Slip = NO_SLIP,
 ): GridPlacement {
   const { camera, dpr } = view;
   // The map is flat and north-up (SPEC.md §3): the grid is anchored to the world, shifted by the
   // pan offset inside its window.
-  const [left, top] = screenCorner(view);
+  const corner = screenCorner(view);
+  const left = corner[0] + slip[0],
+    top = corner[1] + slip[1];
   const originCol = Math.floor(left / cellDev.w) - 1 - margin.cols;
   const originRow = Math.floor(top / cellDev.h) - 1 - margin.rows;
   return {
     fromCell: (col, row) =>
       unproject(
-        ((col + originCol) * cellDev.w) / dpr,
-        ((row + originRow) * cellDev.h) / dpr,
+        ((col + originCol) * cellDev.w - slip[0]) / dpr,
+        ((row + originRow) * cellDev.h - slip[1]) / dpr,
         camera.zoom,
       ),
     world: [
       (2 ** camera.zoom * dpr) / cellDev.w,
       (2 ** camera.zoom * dpr) / cellDev.h,
-      originCol,
-      originRow,
+      originCol - slip[0] / cellDev.w,
+      originRow - slip[1] / cellDev.h,
     ],
     grid: {
       originCol,
       originRow,
+      slip,
       shiftX: left - originCol * cellDev.w,
       shiftY: top - originRow * cellDev.h,
     },
@@ -207,13 +225,16 @@ export function placeGrid(
         ((tileDev / EXTENT / cellDev.w) * 2) / cols, 0, 0, 0,
         0, ((tileDev / EXTENT / cellDev.h) * 2) / rows, 0, 0,
         0, 0, 1, 0,
-        ((tile.x * tileDev) / cellDev.w - originCol) * (2 / cols) - 1,
-        ((tile.y * tileDev) / cellDev.h - originRow) * (2 / rows) - 1, 0, 1,
+        ((tile.x * tileDev + slip[0]) / cellDev.w - originCol) * (2 / cols) - 1,
+        ((tile.y * tileDev + slip[1]) / cellDev.h - originRow) * (2 / rows) - 1, 0, 1,
       ];
     },
     toCell: (lng, lat) => {
       const [x, y] = project(lng, lat, camera.zoom);
-      return [(x * dpr) / cellDev.w - originCol, (y * dpr) / cellDev.h - originRow];
+      return [
+        (x * dpr + slip[0]) / cellDev.w - originCol,
+        (y * dpr + slip[1]) / cellDev.h - originRow,
+      ];
     },
   };
 }

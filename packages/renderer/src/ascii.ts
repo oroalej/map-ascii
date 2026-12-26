@@ -4,7 +4,7 @@
  * holds one character on near-black. The grid is pinned to the ground, so panning slides the same
  * characters along instead of picking new ones.
  */
-import { ASCII, bandShows, characterWidth, ramp, STUFFS } from './characters';
+import { ASCII, bandOf, characterWidth, ramp, STUFFS } from './characters';
 import { classId, MAX_CLASSES } from './classes';
 import type { PickGrid } from './drawings/frame';
 import { context2d } from './glyphs/atlas';
@@ -25,24 +25,30 @@ import { optionalProgram } from './optional-programs';
 import { dropsFragment, dropUniforms, leaningUniforms, LETTERS, PRINTED } from './shaders/ascii';
 import { fullscreenVertex } from './shaders/fullscreen';
 
-/** One character's box, in whole device px, so its strokes stay sharp. */
+/**
+ * One character's box, in whole device px, so its strokes stay sharp. Its height goes by its width, so
+ * that both take their steps at one zoom.
+ */
 export function asciiBox(zoom: number, dpr: number): [number, number] {
-  const wide = characterWidth(zoom) * dpr;
-  return [Math.round(wide), Math.round(wide * ASCII.tall)];
+  const wide = Math.round(characterWidth(zoom) * dpr);
+  return [wide, Math.round(wide * ASCII.tall)];
 }
 
 /**
  * The characters over the screen, pinned to the ground like the cells (`grid`): the box of one,
  * how many it takes (`slots`), which one on the ground the screen's top left is in (`base`), and
- * how many px into it (`offset`).
+ * how many px into it (`offset`). While the camera zooms they stay where they are (hold.ts).
  */
 export function asciiGrid(
   { camera, dpr, cellDev, width, height }: View,
-  { originCol, originRow, shiftX, shiftY }: Grid,
+  { originCol, originRow, shiftX, shiftY, slip = [0, 0], letters = slip }: Grid,
 ) {
   const box = asciiBox(camera.zoom, dpr);
   const slots: [number, number] = [Math.ceil(width / box[0]) + 1, Math.ceil(height / box[1]) + 1];
-  const corner = [originCol * cellDev.w + shiftX, originRow * cellDev.h + shiftY];
+  const corner = [
+    originCol * cellDev.w + shiftX - slip[0] + letters[0],
+    originRow * cellDev.h + shiftY - slip[1] + letters[1],
+  ];
   const base = corner.map((at, i) => Math.floor(at / box[i]!)) as [number, number];
   const offset = corner.map((at, i) => at - base[i]! * box[i]!) as [number, number];
   return { box, slots, base, offset };
@@ -159,6 +165,8 @@ export type AsciiFrame = {
    * camera. Whoever moves is drawn every time.
    */
   fresh: boolean;
+  /** Told before it is drawn anew, while the characters it had are still there (drawings/handover.ts). */
+  keepGround?: () => void;
   /** Draws how muddy the rivers are (silt/) before all else, or nothing where none is. */
   drawMud?: (grid: PickGrid) => WebGLTexture | undefined;
   /** The ASCII drawings over the ground's characters (drawings.ts), once they have loaded. */
@@ -322,6 +330,7 @@ export function asciiPass(
   const { box, slots, base, offset } = asciiGrid(view, grid);
   const meters = (metersPerCssPx(view.camera) * box[0]) / dpr;
   const ground = base.map((at) => at & 4095);
+  if (frame.fresh) frame.keepGround?.();
   let target = programs.ascii;
   if (target?.slots.join() !== slots.join()) {
     target?.release();
@@ -373,7 +382,7 @@ export function asciiPass(
         u_cell: [view.cellDev.w, view.cellDev.h],
         u_far: ramp(meters, ASCII.far),
         u_wide: ramp(meters, ASCII.wide),
-        u_band: bandShows(view.camera),
+        u_band: bandOf(view.camera),
         u_day: frame.daylight,
         u_focus: frame.focused,
         u_accent: frame.accent,

@@ -155,6 +155,8 @@ export const ASCII = {
    * go, to where only blocks and the main streets are left: m a character, some z16.9 to z16.4.
    */
   calm: [3.7, 5.2],
+  /** From where a river's waves and banks begin to give way to one band, some z17.6, to where it is only that. */
+  band: [2.2, 4.4],
   /** From where roofs begin to wear their quarter's tone (some z18.1), to where they all but do: m a character. */
   toned: [1.7, 4.2],
   /** From where lanes and traffic start to step aside for the blocks they run through, to where they are gone. */
@@ -255,8 +257,10 @@ export const isFar = (camera: CameraState) => ramp(characterMeters(camera), ASCI
 export const calmOf = (camera: CameraState) => ramp(characterMeters(camera), ASCII.calm);
 /** 0-1: how far roofs wear the tone of their quarter, on the way to being its blocks. */
 export const tonedOf = (camera: CameraState) => ramp(characterMeters(camera), ASCII.toned);
-/** Whether a river is one band without banks of its own (shaders/band.ts). */
-export const bandShows = (camera: CameraState) => characterMeters(camera) >= ASCII.far[1];
+/** 0-1: how far a river is one band without banks of its own (shaders/band.ts). */
+export const bandOf = (camera: CameraState) => ramp(characterMeters(camera), ASCII.band);
+/** Whether it is all that, so that nothing on the water is drawn by itself. */
+export const bandShows = (camera: CameraState) => bandOf(camera) >= 1;
 
 /**
  * Up to how much ground a character covers, m, there is room for: what stands in the streets; their
