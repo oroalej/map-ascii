@@ -6,7 +6,7 @@ import type { Programs } from '../gpu-context';
 import { SKY } from '../life/sky';
 import { optionalProgram } from '../optional-programs';
 import { LETTERS } from '../shaders/ascii';
-import { SUNLIT } from '../shaders/drawings/sunshine';
+import { SUNLIT, TUFTS } from '../shaders/drawings/sunshine';
 import type { DrawingFrame } from './frame';
 import { goldenLight } from './gold';
 import { sunshine } from './shade';
@@ -62,6 +62,19 @@ it('makes the ground fuller, and leaves lines as they are', () => {
   }
 });
 
+it('has tufts of grass that are a few characters wide at every zoom', () => {
+  const { small, middle, large, near, far } = TUFTS;
+  // From the closest that a character gets to where streets turn into lines, m.
+  for (const [size, from, to] of [
+    [small, 0.3, near[1]],
+    [middle, near[0], far[1]],
+    [large, far[0], 4],
+  ] as const) {
+    expect(size / to).toBeGreaterThan(2);
+    expect(size / from).toBeLessThan(15);
+  }
+});
+
 const gl = {
   TRIANGLES: 'TRIANGLES',
   useProgram: vi.fn(),
@@ -85,6 +98,7 @@ const draw = (zoom: number, altitude: number, programs: Partial<Programs> = {}) 
     weather: { rain: 0, wind: null },
     shadows: 1,
     focused: false,
+    lighting: { u_meterOrigin: [5, 7], u_meterStep: [0.8, 1.4] },
   };
   drawSunshine(
     gl as unknown as GL,
@@ -107,6 +121,8 @@ it('asks for its program only while the sun shines, and once there are streets t
     u_shade: 'cells',
     u_afar: false,
     u_sunny: 1,
+    u_meterOrigin: [5, 7],
+    u_meterStep: [0.8, 1.4],
   });
   // From afar a street is a line, and needs none.
   draw(16, 60);

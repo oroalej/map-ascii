@@ -7,7 +7,10 @@
  * It goes by what is drawn there: a character keeps its own tone, so wet spots, stains, joints and worn
  * ways are still seen in it.
  */
+import { utilitySeed } from '@atlas/shared';
+import { FITS } from '../../characters';
 import { SHADOW } from '../../glyphs/select';
+import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { drawingGlsl, letter, letters } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
@@ -65,6 +68,38 @@ const LIT: Partial<Record<keyof typeof Ground, readonly [number, number, number,
   seat: [1, 0.85, 0.6, 0.3],
   bed: [1, 0.88, 0.64, 0.4],
 };
+
+/**
+ * Bare ground is what lies between houses and streets, and should not be louder than they are: over so
+ * many m a character it goes from the full characters above to an even grain, and dimmer. The grain is
+ * finer and darker in patches so many m wide, or a large lot would be a grid.
+ */
+export const EVEN = {
+  over: [0.65 * FITS.kerbs, 1.2 * FITS.kerbs],
+  light: [0.85, 0.68],
+  patch: 18,
+  worn: 0.7,
+} as const;
+
+/**
+ * Grass grows in tufts, or a lawn would be a sheet of one character: thick and bright in them, thin and
+ * dimmer between. There are tufts of three sizes, m, as each is only seen while it is a few characters
+ * wide: how many m a character covers where the small ones are gone, and where only the large are left.
+ * `broad` is how far apart whole parts of a field differ, and `share` how much.
+ */
+export const TUFTS = {
+  small: 3,
+  middle: 8,
+  large: 16,
+  near: [0.55, 1.1],
+  far: [1.2, 2.6],
+  broad: 32,
+  share: 0.28,
+  light: [0.6, 1],
+} as const;
+const noise = (meters: number, name: string) =>
+  `skyNoise(meters, ${Math.round(SKY.wrap / meters)}, ${utilitySeed(`sunshine:${name}`)}u)`;
+
 const kinds = Object.keys(LIT) as (keyof typeof LIT)[];
 
 export const sunshineFragment = letters(/* glsl */ `${drawingGlsl}${placeGlsl}
@@ -74,8 +109,17 @@ uniform bool u_shades;         // whether that is there
 uniform bool u_afar;           // streets are lines there, and have no strips
 uniform sampler2D u_shade;     // what the cells shade by themselves (shaders/select.ts), in red
 uniform float u_sunny;         // 0-1: how much of the sun there is
+uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
+uniform vec2 u_meterStep;
 ${cellHashGlsl}
+${skyNoiseGlsl}
 ${dirtAtGlsl}
+// How thick the grass is here, 0-1, where a character covers so many m.
+float lushAt(vec2 meters, float across) {
+  float near = 1.0 - smoothstep(${TUFTS.near.map(float).join(', ')}, across), far = smoothstep(${TUFTS.far.map(float).join(', ')}, across);
+  float tufts = near * ${noise(TUFTS.small, 'small')} + (1.0 - near - far) * ${noise(TUFTS.middle, 'middle')} + far * ${noise(TUFTS.large, 'large')};
+  return smoothstep(0.36, 0.62, mix(tufts, ${noise(TUFTS.broad, 'broad')}, ${float(TUFTS.share)}));
+}
 vec4 litAs(int made) {
 ${kinds.map((kind) => `  if (made == ${Ground[kind]}) return vec4(${LIT[kind]!.map(float).join(', ')});`).join('\n')}
   return vec4(-1.0);
@@ -131,13 +175,31 @@ void main() {
     return;
   }
   bool grows_ = made == ${Ground.grass} || made == ${Ground.court} || (pick.g > 1.1 * pick.r && made != ${Ground.field});
+  // How much of its light it has, and how far it is one even grain.
+  float full = 1.0, even = 0.0;
+  bool fine = false;
+  vec2 meters = u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep;
+  if (!u_afar && grows_) {
+    float lush = lushAt(meters, u_box.x / u_perMeter);
+    // Fewer of them get fuller between the tufts, and some of what stood there is only a stalk.
+    dice += 0.75 * (1.0 - lush);
+    if (die < lit && float(hash >> 16u & 255u) / 255.0 > 0.5 + lush) glyph = glyph == '"' || glyph == 'v' ? ',' : glyph == ',' || glyph == ';' || glyph == ''' ? '.' : glyph;
+    full = mix(${TUFTS.light.map(float).join(', ')}, lush);
+  } else if (!u_afar && made != ${Ground.field}) {
+    even = smoothstep(${EVEN.over.map(float).join(', ')}, u_box.x / u_perMeter);
+    full = mix(${EVEN.light.map(float).join(', ')}, even);
+    float patch_ = ${noise(EVEN.patch, 'patch')};
+    fine = patch_ + 0.2 * (dice - 0.5) < 0.5;
+    full *= mix(1.0, mix(${float(EVEN.worn)}, 1.15, smoothstep(0.3, 0.7, patch_)), even);
+  }
   if (u_afar) {
     // From afar it is what is between the houses: too much of it, and they are lost. Grass can be
     // most of what there is, and keeps two characters, or it would be one even sheet.
     lit *= grows_ ? 0.7 : 0.85;
     dice += grows_ ? 0.45 : u_box.x > 5.0 * u_perMeter ? 0.5 : 0.3;
   }
-  if (die < lit && made != ${Ground.field}) {
+  if (grain && die < min(lit, even)) glyph = ((site().x + site().y) & 1) == 0 ? (fine ? '.' : ':') : fine ? ' ' : '.';
+  else if (die < lit && made != ${Ground.field}) {
     bool earth = made == ${Ground.earth} || made == ${Ground.spot};
     glyph = grows_ ? green(glyph, dice) : earth ? soil(glyph, dice) : bare(glyph, dice);
   }
@@ -145,7 +207,7 @@ void main() {
   vec3 hue = pick.rgb / peak;
   hue = mix(hue, to.rgb, to.a * (1.0 - smoothstep(0.35, 0.6, distance(hue, to.rgb))));
   hue /= max(hue.r, max(hue.g, hue.b));
-  vec3 ink = hue * clamp(0.5 + 1.2 * peak, 0.0, 1.0);
+  vec3 ink = hue * clamp(0.5 + 1.2 * peak, 0.0, 1.0) * full;
   o_pick = vec4(mix(pick.rgb, ink, lit), float(glyph + drawn) / 255.0);
 }
 `);
