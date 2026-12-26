@@ -733,6 +733,20 @@ What is illustrative: how many stalls there are and where each one stands, the v
 
 For owner review in `pnpm dev`, set the Wind to Storm and wait ten seconds, then back to Calm: `/naga?lat=13.6221&lng=123.1837&z=20` (both sides of the avenue and Prieto Street), `/naga?lat=13.6209&lng=123.18325&z=20.2`, and from farther up `/naga?lat=13.6209&lng=123.1836&z=19`. Set the Time to 18:00 for the evening.
 
+## Magsaysay Avenue at night
+
+`life.nightlife` has people sit outside along Magsaysay Avenue from 5 PM on (SPEC §4 "Streets at night"), five OSM ways of it, with most places within 260 m of 13.6306, 123.1977.
+
+What the sources say (read as search excerpts on 2026-12-26):
+
+- The city's own [nightlife guide](https://www2.naga.gov.ph/where-to-go-in-naga-city-nightlife-edition/) has a bar there that is open to midnight on most nights and to 3 AM on Fridays and Saturdays.
+- [Naga City Guide](https://www.nagacityguide.com/best-restaurants-in-naga-city-12-places-locals-go-back-to/) calls it the city's main dining strip.
+- [Naga City Deck](https://www.nagacitydeck.com/search/label/Night%20Life%20in%20Naga%20City?m=0) (2010 to 2012) has a long stretch of lights whose restaurants fill the sidewalks at dinner time.
+
+What is illustrative: which fronts have tables, how many are taken at each hour, and all of the bulbs, grills, smoke, waiters, parked motorcycles, strollers and how slowly people drive. No photo of the avenue at night was found that could be opened.
+
+For owner review, at 8:30 PM: `/naga?lat=13.6306&lng=123.1975&z=20` and `/naga?lat=13.6297&lng=123.1984&z=20.2&tilt=30`, and from farther up `/naga?lat=13.6308&lng=123.197&z=18.8`. Then at 1 AM, and with Rain set to Downpour.
+
 ## Street peddlers
 
 Seven illustrative walking trades use the city-local clock. Peddlers use street-edge corridors outside the carriageway. School, hospital, market and other establishment grounds, parks, plazas, parking areas and fields exclude their complete footprints; service roads and restricted-access drives are not eligible. These corridors are illustrative placement derived from street geometry, not mapped sidewalk claims. Exact hours and shares below are authored settings, not a Naga trade survey. Generic Philippine trade sources support recognizable goods, calls and broad morning/day/night patterns. [Naga livelihood research](https://philjournalsci.dost.gov.ph/publication/regular-issues/next-issue/116-vol-151-no-6a-december-2022-part-a/1733-street-vendors-livelihood-vulnerability-to-typhoons-in-naga-city-philippines) supports weather vulnerability, not the numeric shares.
