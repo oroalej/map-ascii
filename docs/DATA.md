@@ -118,10 +118,10 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - An estate in the pack that is not among the map's place labels fails the step.
 
 13. **`13-greens`**
-   - Skip packs without `greens`. From step 04's features, `<city>.meta.json` and satellite pictures, find the woods, grass and fields where OSM and the pack have nothing ("Woods, grass and fields from satellites" below) and write them to `<city>.greens.pmtiles`: one layer of polygons with an `id` and a `class` (`trees`, `grass` or `farmland`), z12 to z14. It changes no other output, so `--from 13` runs beside published tiles. The first run reads its parts of the pictures over the network and saves what it needs in `raw/<city>/greens/`; later ones work `--offline`.
+   - Skip packs without `greens`. From step 04's features, `<city>.meta.json` and satellite pictures, find the woods, grass and fields where OSM and the pack have nothing ("Woods, grass and fields from satellites" below) and write them to `<city>.greens.pmtiles`: one layer of polygons with an `id` and a `class` (`trees`, `grass` or `farmland`), z12 to z14. What the pack has traced there also says `traced`, and a wall of trees `variant: 'wall'`. It changes no other output, so `--from 13` runs beside published tiles. The first run reads its parts of the pictures over the network and saves what it needs in `raw/<city>/greens/`; later ones work `--offline`.
 
 14. **`14-lay`**
-   - Skip packs without `climate.crops.lay`. From step 04's features, take the roads, railways, rivers and creeks, follow each through all the pieces that OSM has it in, end it at sharp corners, and smooth it into arcs of 48 m that turn no tighter than a circle of 100 m. Keep the stretches of at least 110 m with enough farmland within 420 m. Write validated `<city>.lay.json`: those lines, which of them are rivers or creeks, and where there is farmland in squares of 64 m, that of step 13 included. If they don't fit in the file, only lines with more farmland to each arc stay. `packages/shared/src/lay.ts` reads it. It changes no other output, so `--from 14` is enough after a change to the step. The lines are only how plots are laid out: nothing in the file is drawn as a road or a creek.
+   - Skip packs without `climate.crops.lay`. From step 04's features, take the roads, railways, rivers and creeks, follow each through all the pieces that OSM has it in, end it at sharp corners, and smooth it into arcs of 48 m that turn no tighter than a circle of 100 m. Keep the stretches of at least 110 m with enough farmland within 420 m. Write validated `<city>.lay.json`: those lines, which of them are rivers or creeks, and where there is farmland in squares of 64 m, that of step 13 included. Areas of long strips (`climate.crops.strips`) count as farmland, but keep no line, as their fields lie along none. If the lines don't fit in the file, only those with more farmland to each arc stay. `packages/shared/src/lay.ts` reads it. It changes no other output, so `--from 14` is enough after a change to the step. The lines are only how plots are laid out: nothing in the file is drawn as a road or a creek.
 
 15. **`15-roofs`**
    - Skip packs without `roof_colors`. From the picture of step 01 and step 04's buildings, work out what color the roofs are (`lib/roof-colors.ts`). A pixel holds bits of several roofs and of the ground between them, so all roofs are solved for at once: the colors that, spread over the pixels as the outlines lie and blurred as the satellite blurs, make the picture (least squares, held a little to what the roofs round about look like). `shift_m` first moves the outlines to where the picture has the roofs.
@@ -261,7 +261,11 @@ City {                           // cities/<slug>/city.json
   // (SPEC.md §4 "Labels"). `area` is [west, south, east, north] around the outline OpenStreetMap maps; `landmark` is whose ground it is.
   names?: { first: string[]; clear?: { landmark?: string; area: [number, number, number, number] }[] };
   // The Sentinel-2 L2A pictures (6–24 of one square of its grid, north of the equator) that woods, grass and fields are told from
-  greens?: { scenes: string[]; credit: string; source: string };
+  greens?: { scenes: string[]; credit: string; source: string;
+    traced?: { // what somebody has traced by eye, where the pictures alone mislead ("Woods, grass and fields from satellites")
+      areas: { is: 'trees' | 'grass' | 'farmland'; ring: [number, number][] }[]; // beside each other, never overlapping
+      walls: { line: [number, number][]; wide_m: number }[]; // lines of trees between fields, 4–40 m wide
+      source: string } };
   // What some buildings' walls look like on the tilted map (SPEC.md §3 "Tilt"), at most 32. Colors are #rrggbb;
   // `sign` is up to 12 capitals; `source` says who describes it or shows it. What is left out goes by class and height.
   facades?: { building: string; name: string; color?: string; trim?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
@@ -321,10 +325,20 @@ City {                           // cities/<slug>/city.json
       plants: Partial<Record<'cassava' | 'camote' | 'abaca' | 'coconut', number>>;
       source: string; notes?: string;
     };
-    // The four below are optional, and each needs `rice` too (SPEC.md §4 "Vegetable beds" and on).
+    // The five below are optional, and each needs `rice` too (SPEC.md §4 "Vegetable beds" and on).
     gardens?: { share: number; source: string; notes?: string }; // of the farms right beside water; needs `lay`
     pastures?: { areas: { share: number; bounds?: [west, south, east, north] }[]; source: string; notes?: string };
     hedges?: { share: number; tree: string; source: string; notes?: string }; // of the edges between blocks along the line they lie by; `tree` is a name in `trees.kinds`
+    strips?: { // where the farms are long, narrow strips (SPEC.md §4 "Long strips"); needs `lay`
+      areas: { // rectangles on the ground, 1 to 4; they end up as whole farms of 205 by 51 m
+        middle: [lng, lat];
+        bearing: number; // which way the strips run, degrees from north through east, 0 to 180
+        size: [number, number]; // along the strips and across them, m
+      }[];
+      plants: Partial<Record<'corn' | 'sugarcane' | 'cassava' | 'camote' | 'grass', number>>; // weights by strip; corn and cane need their calendar in `others`
+      stagger?: { days: number; offSeason: number; source: string }; // instead of the crops' own
+      source: string; notes?: string;
+    };
     whirls?: { source: string; notes?: string }; // dust whirls on dry, still afternoons
     others?: { // what some farms grow instead of rice: the share of them in the first area they are in
       plant: 'corn' | 'sugarcane';
@@ -1014,9 +1028,11 @@ Rice-stage calendars are optional and carry their own sources. They follow the r
 - **How green a cell stays** through the year tells them apart. From the clear pictures of each cell, three numbers are kept: how green (NDVI) it is on one day in seven or less, on half of them, and on six in seven. Leaves stay green, a field is bare once it is plowed, and grass is in between. A cell with canopy over 3 m on at least 35% of it (`canopy`) is trees as well.
 - **Clouds** and what is within 30 m of them are left out. The pictures' own cloud mask takes bright roofs for clouds, so what is a cloud in most pictures is none.
 - **What it keeps off:** houses and 10 m around them, water, car parks, courts and paving, and for fields everything else that is mapped as ground. Patches of fewer than 10 cells (trees), 15 (grass) and 25 (fields) take what is round them. Edges are evened out over 11 m and lie within 2.5 m of that.
+- **Among long strips** (`climate.crops.strips`) what looks like grass is a field that rested on the clear days, and is one here too, or the strips would have holes.
+- **What somebody has traced** (`greens.traced`) replaces all this where it lies, as cells of 10 m blur walls of trees into one wood with the narrow fields between them. The canopy heights show such walls to the meter, the pictures what lies between them. Traced areas count as mapped: they go over the grounds of a mall or a school, and the canopy's own woods (step 04) keep off them.
 - **All that is mapped goes over it.** The pieces are not cut to fit: the renderer draws them right above the bare ground (ARCHITECTURE "Greens").
 - **It is no survey.** A coconut grove, an orchard and a forest are all `trees`, and a field's crop isn't known. Pick pictures from all seasons, the dry one above all, or fallow fields pass for grass.
-- **For Naga:** 12 pictures of 2024 to 2026, about 1,330 woods and groves, 2,040 patches of grass and 980 fields, 695 KiB.
+- **For Naga:** 12 pictures of 2024 to 2026, about 1,340 woods and groves, 1,960 patches of grass and 960 fields, 683 KiB.
 
 ### Grounds that no map has
 
@@ -1034,6 +1050,15 @@ A pack file `grounds/<slug>.json` with a `landfill` or with `tilled` fields (sch
 - `landfill`: `osm_id`, `yard` (all of it, bare ground), `heap`, optional `pit`, `way` (the track in from the road, first point at the road), `face` (from one end to the other of where trucks tip; the heap lies behind it), `deep_m` (how far garbage lies open behind the face), optional `push` (where the second bulldozer works) and `hours`.
 - `tilled`: a list of fields, each with `ring`, `bearing_deg` (the way its strips run), `lies` (`plowed`, `harrowed` or `planted`: what it is like where nobody works) and `worked` for the ones that have tractors.
 - Farm plots, their crews and the mapped surface keep out of both (`Grounds.taken`, `raster/grounds.ts`).
+
+### Roads that aren't open yet, and power stations
+
+Both go into the pack's `grounds/<slug>.json` and through step 16 into `<city>.grounds.json`.
+
+- **`roads`**: a list, each with its `name`, `osm_ids`, `width_m` and `pieces` in order. A piece has a `line`, what it is `made` of so far (`concrete` or `earth`), `from`, the first year a satellite saw it, and `shut`, which of its ends (`start`, `end`) have a barrier. Leave a gap where nothing is built yet. Once the road opens and OpenStreetMap and the published tiles have it as a street, take it out here.
+- **`station`**: `name`, `osm_id`, the fenced `yard`, the `gravel` in it, the middles of its `gates`, `frames` (OSM's `power=portal`: a post at each point), `buses` (the wires between them), `banks` (four corners round rows of capacitor racks), `transformers` (`at`, `bearing_deg`) and `height_m`.
+- **`power_lines`**: `name`, `osm_id`, `kv`, `towers` one by one, `height_m` and how many `wires`. An end that is a frame of the station gets no pylon.
+- Say in the sources' notes which heights and places are estimates.
 
 ### Food places and dishes
 

@@ -28,3 +28,21 @@ export function pointInPolygon([x, y]: Point, polygon: readonly (readonly Point[
     }
   return hit;
 }
+
+/** Whether two outlines have ground in common; a side or a corner that they share is none. */
+export function ringsOverlap(a: readonly Point[], b: readonly Point[]): boolean {
+  const turn = (p: Point, q: Point, r: Point) =>
+    Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  const crossed = a.some((p, i) => {
+    const q = a[(i + 1) % a.length]!;
+    return b.some((r, j) => {
+      const s = b[(j + 1) % b.length]!;
+      return turn(p, q, r) * turn(p, q, s) < 0 && turn(r, s, p) * turn(r, s, q) < 0;
+    });
+  });
+  const within = (ring: readonly Point[], other: readonly Point[]) =>
+    ring.some(
+      (p) => !other.some((q) => q[0] === p[0] && q[1] === p[1]) && pointInPolygon(p, [other]),
+    );
+  return crossed || within(a, b) || within(b, a);
+}

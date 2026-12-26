@@ -19,6 +19,7 @@ import {
   WIND_STRENGTHS,
   CROP_STAGES,
   FIELD_PLANTS,
+  STRIP_PLANTS,
   FIELD_STAGES,
   UPLAND_PLANTS,
   cropDate,
@@ -27,6 +28,7 @@ import {
   type GardenConfig,
   type PastureConfig,
   type HedgeConfig,
+  type StripsConfig,
   type CropCalendar,
   type ClimateConfig,
   MAX_LOWLANDS,
@@ -91,6 +93,7 @@ export {
 } from './seasonal-schema';
 import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-sites';
 import type { MountainConfig } from './mountain';
+import { ringsOverlap } from './flat-geometry';
 import { isHills, type Hills } from './hills';
 import { isRelief, type Relief } from './relief';
 import type { OverlayCover } from './overlay-cover';
@@ -489,6 +492,50 @@ export const TilledGround = z.strictObject({
   bearing_deg: z.number().min(0).lt(180),
   worked: z.literal(true).optional(),
   lies: z.enum(TILLED),
+});
+/** One of the ends of a line of places. */
+const LineEnd = z.enum(['start', 'end']);
+/** A road that isn't open yet, in the pieces that satellites saw one after the other (grounds.ts). */
+export const ClosedRoadGround = z.strictObject({
+  name: z.string().min(1).optional(),
+  osm_ids: z.array(OsmWayId).min(1).optional(),
+  width_m: z.number().min(2).max(40),
+  pieces: z
+    .array(
+      z.strictObject({
+        line: z.array(LngLat).min(2),
+        made: z.enum(['concrete', 'earth']),
+        from: Year.optional(),
+        /** Where a barrier stands across it. */
+        shut: z.array(LineEnd).min(1).optional(),
+      }),
+    )
+    .min(1),
+});
+/** A yard of the power grid, as OpenStreetMap has its frames and wires (grounds.ts). */
+export const PowerStationGround = z.strictObject({
+  name: z.string().min(1),
+  osm_id: OsmAreaId.optional(),
+  yard: SimpleRing,
+  gravel: z.array(SimpleRing).min(1),
+  gates: z.array(LngLat).default([]),
+  frames: z.array(z.array(LngLat).min(2)).min(1),
+  buses: z.array(z.array(LngLat).min(2)).default([]),
+  banks: z.array(SimpleRing).default([]),
+  transformers: z
+    .array(z.strictObject({ at: LngLat, bearing_deg: z.number().min(0).lt(180) }))
+    .default([]),
+  height_m: z.number().min(4).max(60),
+});
+/** A line of pylons (grounds.ts), as far as the map reaches. */
+export const PowerLineGround = z.strictObject({
+  name: z.string().min(1),
+  osm_id: OsmWayId.optional(),
+  kv: z.number().min(0).max(1200),
+  towers: z.array(LngLat).min(2),
+  height_m: z.number().min(6).max(120),
+  wires: z.int().min(1).max(12),
+  tied: z.array(LineEnd).min(1).optional(),
 });
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */
@@ -1170,14 +1217,22 @@ export function contentSchemas(languages?: readonly string[]) {
       ponds: z.array(PondGround).min(1).optional(),
       landfill: LandfillGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
+      roads: z.array(ClosedRoadGround).min(1).optional(),
+      station: PowerStationGround.optional(),
+      power_lines: z.array(PowerLineGround).min(1).optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
     })
-    .refine((v) => v.golf || v.ponds || v.landfill || v.tilled, {
-      message: 'needs a golf course, ponds, a landfill or tilled fields',
-      path: ['golf'],
-    });
+    .refine(
+      (v) =>
+        [v.golf, v.ponds, v.landfill, v.tilled, v.roads, v.station, v.power_lines].some(Boolean),
+      {
+        message:
+          'needs a golf course, ponds, a landfill, tilled fields, a closed road, a power station or a power line',
+        path: ['golf'],
+      },
+    );
 
   /**
    * Authored fluvial processions, street processions, parades and outdoor Masses (SPEC.md §4).
@@ -1889,6 +1944,26 @@ const fieldShare = z.number().min(0).max(1);
 export const GardenSchema = z.strictObject({ share: fieldShare, ...sourced }) satisfies z.ZodType<GardenConfig>; // prettier-ignore
 export const PastureSchema = z.strictObject({ areas: CropAreas, ...sourced }) satisfies z.ZodType<PastureConfig>; // prettier-ignore
 export const HedgeSchema = z.strictObject({ share: fieldShare, tree: z.string().min(1), ...sourced }) satisfies z.ZodType<HedgeConfig>; // prettier-ignore
+export const StripsSchema = z.strictObject({
+  areas: z
+    .array(
+      z.strictObject({
+        middle: LngLat,
+        bearing: z.number().min(0).lt(180),
+        // Some farms long and wide at the least; the plots' texture has room for so many (renderer fields/lay.ts).
+        size: z.tuple([z.number().min(200).max(4000), z.number().min(200).max(4000)]),
+      }),
+    )
+    .min(1)
+    .max(4),
+  plants: z
+    .partialRecord(z.enum(STRIP_PLANTS), z.number().min(0))
+    .refine((plants) => Object.values(plants).some((weight) => weight > 0), {
+      message: 'needs a plant with a weight above 0',
+    }),
+  stagger: StaggerSchema.optional(),
+  ...sourced,
+}) satisfies z.ZodType<StripsConfig>;
 export const FieldCropSchema = z
   .strictObject({
     plant: z.enum(FIELD_PLANTS),
@@ -1929,6 +2004,7 @@ export const Climate = z
         gardens: GardenSchema.optional(),
         pastures: PastureSchema.optional(),
         hedges: HedgeSchema.optional(),
+        strips: StripsSchema.optional(),
         whirls: z.strictObject(sourced).optional(),
         lay: z.literal(true).optional(),
       })
@@ -1939,6 +2015,19 @@ export const Climate = z
       .refine(({ gardens, lay }) => !gardens || !!lay, {
         path: ['gardens'],
         message: 'needs lay, which says what lies beside water',
+      })
+      .refine(({ strips, lay }) => !strips || !!lay, {
+        path: ['strips'],
+        message: 'needs lay, among whose lines they lie',
+      })
+      .superRefine(({ strips, others }, ctx) => {
+        for (const plant of FIELD_PLANTS)
+          if (strips?.plants[plant] && !others?.some((crop) => crop.plant === plant))
+            ctx.addIssue({
+              code: 'custom',
+              path: ['strips', 'plants', plant],
+              message: 'has no calendar in others',
+            });
       })
       .optional(),
     mist: MistSchema.optional(),
@@ -3428,6 +3517,39 @@ export const City = z
           .min(6)
           .max(24)
           .refine((scenes) => new Set(scenes).size === scenes.length, 'a picture is named twice'),
+        /**
+         * What somebody has traced by eye, where the pictures alone mislead: areas beside each other,
+         * and walls of trees between fields, by the line they stand on.
+         */
+        traced: z
+          .strictObject({
+            // The map draws no area over another, whatever their order.
+            areas: z
+              .array(
+                z.strictObject({
+                  is: z.enum(['trees', 'grass', 'farmland']),
+                  ring: z.array(LngLat).min(3),
+                }),
+              )
+              .refine(
+                (areas) => !areas.some((a, i) => areas.slice(0, i).some((b) => ringsOverlap(a.ring, b.ring))),
+                'two traced areas overlap',
+              ), // prettier-ignore
+            walls: z.array(
+              z.strictObject({
+                line: z
+                  .array(LngLat)
+                  .min(2)
+                  .refine(
+                    (line) => !line.some(([x, y], i) => i && line[i - 1]![0] === x && line[i - 1]![1] === y),
+                    'a point is named twice in a row',
+                  ), // prettier-ignore
+                wide_m: z.number().min(4).max(40),
+              }),
+            ),
+            source: z.string().trim().min(1),
+          })
+          .optional(),
         /** Shown with the map attribution. */
         credit: z.string().trim().min(1),
         source: z.string().trim().min(1),

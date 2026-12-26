@@ -28,7 +28,7 @@ export const step: Step = {
     if (city.greens)
       for await (const feature of readFeatures(join(buildDir, files.greens)))
         if (feature.properties?.class === 'farmland') features.push(feature);
-    const lay = layOf(features, [(west + east) / 2, (south + north) / 2], (lay) => hasRoom(lay) && weightOf(lay) < ROOM); // prettier-ignore
+    const lay = layOf(features, [(west + east) / 2, (south + north) / 2], (lay) => hasRoom(lay) && weightOf(lay) < ROOM, city.climate.crops.strips?.areas); // prettier-ignore
     if (!lay) throw new Error('lay: the city has no farmland');
     const file = CityLay.parse(encodeLay(lay));
     await writeJson(join(outDir, `${city.slug}.lay.json`), file);
