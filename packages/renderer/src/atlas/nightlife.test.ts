@@ -70,7 +70,14 @@ it('leaves no light behind when Life is switched off', () => {
   active.is = false;
   Object.assign(atlas, {
     clicks: { taps: { clear: vi.fn() } },
-    ...{ events: {}, answers: {}, wild: {}, picture: {}, holds: {}, lights: {} },
+    ...{
+      events: {},
+      answers: {},
+      wild: { grounds: { clear: vi.fn() } },
+      picture: {},
+      holds: {},
+      lights: {},
+    },
   });
   clearTaps(atlas);
   expect(all.clear).toHaveBeenCalled();
