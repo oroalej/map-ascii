@@ -132,7 +132,8 @@ describe('loadCityPacks', () => {
         !args[0].replaceAll('\\', '/').endsWith('/cities/naga/city.json')
       )
         return text;
-      return JSON.stringify({ ...JSON.parse(String(text)), seen_houses: undefined });
+      const city = JSON.parse(String(text)) as object;
+      return JSON.stringify({ ...city, seen_houses: undefined, row_houses: undefined });
     });
     try {
       const { errors } = await loadCityPacks(contentRoot, { only: 'naga' });

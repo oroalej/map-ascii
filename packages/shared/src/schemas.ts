@@ -800,6 +800,18 @@ export const OvergrownGround = z.strictObject({
   /** Those of its streets that are clear all along, though nobody drives there either. */
   clear: z.array(OsmWayId).default([]),
 });
+/** Solar lights set into a road of the map: `length_m` of it, from the first point of `line` on (grounds.ts). */
+export const StudsGround = z.strictObject({
+  name: z.string().min(1),
+  /** The pieces of the road that they lie on, in that order. */
+  osm_ids: z.array(OsmWayId).min(1),
+  /** About how they run: from one end of the first piece on, and as far north, south and so on as they go. */
+  line: z.array(LngLat).min(2),
+  length_m: z.number().min(20).max(50_000),
+  /** From one to the next along the road. */
+  every_m: z.number().min(2).max(60),
+  width_m: z.number().min(3).max(40),
+});
 /** A yard of the power grid, as OpenStreetMap has its frames and wires (grounds.ts). */
 export const PowerStationGround = z.strictObject({
   name: z.string().min(1),
@@ -1546,6 +1558,7 @@ export function contentSchemas(languages?: readonly string[]) {
       open: OpenGround.optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
       rebuilt: RebuiltStreetGround.optional(),
+      studs: StudsGround.optional(),
       station: PowerStationGround.optional(),
       power_lines: z.array(PowerLineGround).min(1).optional(),
       estate: EstateGround.optional(),
@@ -1571,6 +1584,7 @@ export function contentSchemas(languages?: readonly string[]) {
           v.site,
           v.roads,
           v.rebuilt,
+          v.studs,
           v.station,
           v.power_lines,
           v.estate,
@@ -1580,7 +1594,7 @@ export function contentSchemas(languages?: readonly string[]) {
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
+          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, lights in a road, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
         path: ['golf'],
       },
     );
@@ -4005,6 +4019,24 @@ export const City = z
       })
       .optional(),
     /**
+     * Part rows of houses that the map has as one long building into their houses (row-houses.ts):
+     * whatever OSM has as `building=terrace`, in `areas` every long and narrow building, and `ways`.
+     * Tiles learn of them from `seen_houses`' archive.
+     */
+    row_houses: z
+      .strictObject({
+        /** How long a house is along its row. */
+        house_m: z.number().min(3).max(20),
+        areas: z.array(BBox).optional(),
+        /** Rows by their OSM way, which neither of these finds. */
+        ways: z
+          .array(z.string().regex(/^osm:way\/[1-9]\d*$/, 'expected osm:way/<id>'))
+          .min(1)
+          .optional(),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
+    /**
      * Fill in the trees and woods that OSM and the pack lack from Meta and WRI's canopy height map.
      * Without it, the city shows mapped and curated trees only.
      */
@@ -4168,6 +4200,12 @@ export const City = z
         code: 'custom',
         path: ['seen_houses'],
         message: 'needs building_heights: the houses are read from its picture',
+      });
+    if (city.row_houses && !city.seen_houses)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['row_houses'],
+        message: 'needs seen_houses: the rows ship in its archive',
       });
     // The city's own localized fields follow the same language rule as its content.
     const text = localizedText(city.languages);

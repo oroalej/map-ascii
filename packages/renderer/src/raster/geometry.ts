@@ -2159,7 +2159,7 @@ export function buildTileGeometry(
           const cut = placed && cutBySome(outline, tile, maxZoom ?? tile.z);
           const at = placed && !cut ? ringCentroid(outline) : undefined;
           const told = tracedAs ?? (feature.properties.roof as RoofColor | undefined);
-          const place = placed && (roofColors || told) ? { colors: roofColors, id: own24, at: at && tileToLngLat(tile, at), told } : undefined; // prettier-ignore
+          const place = placed && (roofColors || told) ? { colors: roofColors, id: own24, at: at && tileToLngLat(tile, at), told, worn: feature.properties.worn === true } : undefined; // prettier-ignore
           const own = looked
             ? roofLook({
                 seed: ownSeed,

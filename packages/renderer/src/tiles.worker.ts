@@ -30,7 +30,8 @@ import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles
 import { createGreens, GREENS, type GreensSource } from './raster/greens';
 import { createOverlay, MISSED, overlaid, type Layers, type Overlay } from './raster/overlay';
 import { mayHold, withGrounds } from './raster/grounds';
-import { withSites } from './raster/sites';
+import { withRows } from './raster/rows';
+import { SITES, withSites } from './raster/sites';
 import { prepareMemorialSites } from './life/seasonal-candles';
 import { packAreas } from './life/areas';
 import { placeChickens } from './life/chicken-yards';
@@ -208,10 +209,11 @@ async function handle(request: WorkerRequest) {
     ? new VectorTile(new PbfReader(new Uint8Array(response.data))).layers
     : {};
   const present = added.reduce(overlaid, own);
-  const layers =
+  const dated =
     era !== undefined && eras && maxZoom !== undefined
       ? eras.layers(present, { z, x, y }, era, maxZoom)
       : present;
+  const layers = withRows(dated, present[SITES], { z, x, y });
   if (request.type === 'residential') {
     const sites = fireworks
       ? buildResidentialSites(layers, registry, { z, x, y })

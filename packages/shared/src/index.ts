@@ -21,6 +21,7 @@ export * from './quarters';
 export type { GridSize } from './grid';
 export * from './overlay-cover';
 export * from './roof-colors';
+export * from './row-houses';
 export * from './silt';
 export * from './lay';
 export * from './strips';

@@ -265,6 +265,15 @@ export type RebuiltStreet = {
   every: number;
   room: [left: number[], right: number[]];
 };
+/** Small solar lights that are set into a road of the map, in rows along both of its edges and its middle. */
+export type RoadStuds = {
+  /** The road's pieces in the map that they lie on, by their ids. */
+  ids: string[];
+  line: Place[];
+  /** From edge to edge, m, and how far it is from one to the next along it. */
+  wide: number;
+  every: number;
+};
 /** A yard of a power grid: steel frames that carry its wires, and what stands under them. */
 export type PowerStation = {
   id: string;
@@ -363,6 +372,7 @@ export type Grounds = {
   stations?: PowerStation[];
   lines?: PowerLine[];
   streets?: RebuiltStreet[];
+  studs?: RoadStuds[];
   sites?: ClearedGround[];
   gardens?: Garden[];
   forests?: YoungForest[];
@@ -581,6 +591,16 @@ function isRebuilt(value: unknown): value is RebuiltStreet {
     room.every((side) => every(side, Number.isFinite))
   );
 }
+function isStuds(value: unknown): value is RoadStuds {
+  if (!value || typeof value !== 'object') return false;
+  const { ids, line, wide, every: apart } = value as Partial<RoadStuds>;
+  return (
+    every(ids, (id) => typeof id === 'string') &&
+    places(line, 2) &&
+    numbers([wide, apart], 2) &&
+    apart! > 0
+  );
+}
 function isStation(value: unknown): value is PowerStation {
   if (!value || typeof value !== 'object') return false;
   const { id, name, yard, gravel, gates, frames, buses, banks, units, high } =
@@ -646,7 +666,7 @@ function isForest(value: unknown): value is YoungForest {
 
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], depots = [], docks = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [], springs = [], streets = [], gardens = [], forests = [] } = value as Partial<Grounds>; // prettier-ignore
+  const { courses, ponds, landfills = [], depots = [], docks = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [], springs = [], streets = [], studs = [], gardens = [], forests = [] } = value as Partial<Grounds>; // prettier-ignore
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -669,6 +689,7 @@ export const isGrounds = (value: unknown): value is Grounds => {
     every(stations, isStation) &&
     every(lines, isPowerLine) &&
     every(streets, isRebuilt) &&
+    every(studs, isStuds) &&
     every(gardens, isGarden) &&
     every(forests, isForest)
   );
