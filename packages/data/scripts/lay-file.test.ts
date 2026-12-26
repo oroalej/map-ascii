@@ -16,8 +16,8 @@ it('ships how the fields lie, small enough to wait for before they are drawn', (
   // Most of them bend.
   const bent = lines.filter(({ bends }) => bends.some((bend) => Math.abs(bend) > 1 / 1000));
   expect(bent.length / lines.length).toBeGreaterThan(0.6);
-  // Squares of 64 m: some of the city's land, and by far not all of it.
+  // Squares of 64 m with a field in them, seen by satellite too: much of the land, not all of it.
   const share = farmed.reduce((sum, on) => sum + on, 0) / farmed.length;
   expect(share).toBeGreaterThan(0.02);
-  expect(share).toBeLessThan(0.5);
+  expect(share).toBeLessThan(0.7);
 });

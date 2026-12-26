@@ -39,7 +39,11 @@ export default async function CityPage({ params }: Props) {
   return (
     <main>
       <CityAtlas
-        metaState={withCredits(await readCityMeta(city.slug), city.roof_colors?.credit)}
+        metaState={withCredits(
+          await readCityMeta(city.slug),
+          city.roof_colors?.credit,
+          ...(city.greens ? [city.canopy?.credit, city.greens.credit] : []),
+        )}
         slug={city.slug}
         tilesVersion={await tilesVersion(pack)}
         name={city.name.en}
@@ -59,6 +63,7 @@ export default async function CityPage({ params }: Props) {
         unpaved={city.streets?.unpaved && runtimeWays(city.streets.unpaved)}
         concrete={city.streets?.concrete && runtimeWays(city.streets.concrete)}
         quarters={!!city.quarters}
+        greens={!!city.greens}
         roofs={!!city.roof_colors}
         humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}

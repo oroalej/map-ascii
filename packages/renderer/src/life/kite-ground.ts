@@ -157,7 +157,7 @@ function groundOf(tile: TileAddress, geo: LifeGeometry): Ground | null {
   if (cells.reduce((sum, cell) => sum + (cell & Cell.open), 0) >= least) {
     for (const { kind, rings, water } of areasOf(geo) ?? [])
       if (kind === 'blocked') fill(cells, rings, water ? Cell.barred : Cell.tall);
-      else if (kind === 'parking-exclusion') fill(cells, rings, Cell.tall);
+      else if (kind === 'parking-exclusion' || kind === 'grove') fill(cells, rings, Cell.tall);
     const { coords, starts, kinds, widths, obstacles, obstacleStarts } = geo;
     for (let line = 0; line < kinds.length; line++) {
       const kind = kinds[line]!;
