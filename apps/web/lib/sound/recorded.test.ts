@@ -26,7 +26,7 @@ vi.mock('./recordings.json', () => ({
   },
 }));
 
-const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
+const param = () => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() });
 const node = (extra: object = {}) => ({
   connect: (to: unknown) => to,
   disconnect: vi.fn(),
@@ -162,6 +162,8 @@ it('keeps to one siren while it passes', async () => {
 
 it('has everyone grumble in the voice they greet in', async () => {
   for (const [who, grumble] of GRUMBLERS.entries()) {
+    // One at a time: together only a few of them would be heard.
+    context.currentTime = 10 * who;
     player.play('grumble', LEVEL, 0, 1, who + 8);
     await loaded();
     expect(sources.at(-1)!.buffer.name).toMatch(new RegExp(`grumble-${grumble + 1}`));
