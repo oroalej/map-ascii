@@ -69,7 +69,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'courts' | 'pumps' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'courts' | 'pumps' | 'night-tables' | 'grills' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -252,6 +252,8 @@ const WILD: readonly (readonly [
     | 'billboards'
     | 'courts'
     | 'pumps'
+    | 'night-tables'
+    | 'grills'
   ),
   string,
   string,
@@ -276,6 +278,8 @@ const WILD: readonly (readonly [
   ['billboards', 'Billboards (illustrative)', '|SALE|', 0xe04838],
   ['courts', 'Covered courts and their games (simulated)', '[#]o:', 0xff9a50],
   ['pumps', 'Gas pumps (illustrative)', '|88|=', 0xf2c23c],
+  ['night-tables', 'Tables outside in the evening (simulated)', 'o=o', 0xffc878],
+  ['grills', 'Charcoal grills (simulated)', '[*]~', 0xff8c3a],
   ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],
   ['officer', 'Police officers (simulated)', '#@)', 0x3f68d0],
   ['checkpoint', 'Police checkpoint (simulated)', '*==[#]', 0xff9a3c],

@@ -30,6 +30,8 @@ export const DRIFT = {
   looks: 1,
   /** How much rather a tricycle turns to where people wait for one. */
   called: 7,
+  /** And how much rather everybody goes where people are out for the evening, at its fullest. */
+  evening: 1.5,
   /** It rises and falls in steps of so much. */
   step: 0.25,
 } as const;
@@ -112,6 +114,13 @@ function pull(life: TileLife, m: Mover, vertex: number, code: number, tide: numb
   return 1 + Math.abs(tide) * (most - 1);
 }
 
+/** How much rather than another a vehicle takes an exit into a street full of people in the evening. */
+function lively(life: TileLife, code: number): number {
+  const row = life.marketLines.get(code >> 1);
+  if (!row || !('evening' in row.shoppers) || life.packed?.has(code)) return 1;
+  return 1 + DRIFT.evening * row.full;
+}
+
 /** The exit that a share from 0 to 1 stands for: any as likely as another but for the tide. */
 export function drawExit(
   life: TileLife,
@@ -121,10 +130,14 @@ export function drawExit(
   share: number,
 ): number {
   const tide = life.drift * (DRIFT.minds[m.vehicle!] ?? 0),
-    called = m.vehicle === 'tricycle' ? life.called : undefined;
-  if (!(tide || called) || exits.length < 2) return exits[Math.floor(share * exits.length)]!;
+    called = m.vehicle === 'tricycle' ? life.called : undefined,
+    evening = life.marketLines.size > 0;
+  if (!(tide || called || evening) || exits.length < 2)
+    return exits[Math.floor(share * exits.length)]!;
   const weight = (code: number) =>
-    (tide ? pull(life, m, vertex, code, tide) : 1) * (1 + DRIFT.called * (called?.get(code) ?? 0));
+    (tide ? pull(life, m, vertex, code, tide) : 1) *
+    (evening ? lively(life, code) : 1) *
+    (1 + DRIFT.called * (called?.get(code) ?? 0));
   let left = share * exits.reduce((all, code) => all + weight(code), 0);
   for (const code of exits) if ((left -= weight(code)) < 0) return code;
   return exits.at(-1)!;

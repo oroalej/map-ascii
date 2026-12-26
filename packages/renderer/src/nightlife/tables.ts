@@ -9,6 +9,8 @@ import { type PersonLook, SHIRT_PAINTS, walkFlap } from '../life/people';
 import { sample } from '../life/random';
 import type { Front, Seat } from './fronts';
 import { Pose, Sits, tableOf, Top } from './figures';
+import { LABELS } from './labels';
+import type { WildCue } from '../wildlife/scene';
 
 /** One of whom only the main thread knows, and who can be told apart by it. */
 export type Extra = VisibleAgent & { drawSeed: number };
@@ -180,12 +182,6 @@ export function poseOf(table: Table, time: number): Pose {
 const shirtOf = (table: Table, i: number) =>
   SHIRT_PAINTS[Math.floor(sample(table.seat.own + i, table.nth, TAGS.shirt) * SHIRT_PAINTS.length)]!; // prettier-ignore
 
-const LABELS = {
-  table: 'People at an outdoor table (simulated)',
-  empty: 'Outdoor table (simulated)',
-  walks: 'People out for the evening (simulated)',
-} as const;
-
 /** Where on the map it is and which way it looks, m along and across a front. */
 export function placed(
   { plot }: Front,
@@ -210,6 +206,13 @@ export type Look = {
   /** The map leans, so each of them is somebody. */
   leans: boolean;
   paintOf: (paint: number) => number;
+  /** What is heard of them. */
+  cues: WildCue[];
+};
+/** Glasses that meet, and a laugh all around. */
+const HEARD: Partial<Record<Pose, 'toast' | 'merry'>> = {
+  [Pose.cheers]: 'toast',
+  [Pose.laughs]: 'merry',
 };
 
 /** The table and whoever is at it or on the way there. */
@@ -251,7 +254,13 @@ export function show(table: Table, front: Front, look: Look, out: Extra[]) {
   if (table.still?.key !== key) {
     const drawn = tableOf(sits && !leans ? who : 0, sits ? pose : Pose.sits, top);
     const agent = tableAgent(front, [own.along, own.across], id, drawn, table, look);
-    table.still = { key, agent: sits ? { ...agent, fieldLabel: LABELS.table } : agent };
+    const heard = table.still && sits && HEARD[pose];
+    if (heard) look.cues.push({ kind: heard, id, lng: agent.lng, lat: agent.lat });
+    // With nobody at it, it is only a thing.
+    table.still = {
+      key,
+      agent: sits ? { ...agent, prop: undefined, fieldLabel: LABELS.table } : agent,
+    };
   }
   const { agent } = table.still;
   out.push(agent);
@@ -281,7 +290,7 @@ function tableAgent(
 ): Extra {
   const top = TOPS[Math.floor(sample(front.own, 0, TAGS.top) * TOPS.length)]!;
   return {
-    ...{ kind: 'person', drawSeed, flap: 0, stays: true, fieldLabel: LABELS.empty },
+    ...{ kind: 'person', drawSeed, flap: 0, stays: true, prop: 'works', fieldLabel: LABELS.empty },
     ...placed(front, spot, [1, 0]),
     drawn: [{ figure, colors: [paintOf(shirtOf(table, 0)), paintOf(shirtOf(table, 1)), top], bare: true, tall: 0.75 }], // prettier-ignore
   };

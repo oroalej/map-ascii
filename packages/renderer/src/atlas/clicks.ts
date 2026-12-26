@@ -425,6 +425,8 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
         if (crow) atlas.emit('interact', crow);
         return;
       }
+      const night = atlas.nightlife.all?.press(agent);
+      if (night) return atlas.emit('interact', { kind: 'nightlife', of: night, lng: agent.lng, lat: agent.lat }); // prettier-ignore
       if (followable(agent)) {
         clicks.tapFollowed = true;
         startRide(atlas, agent);

@@ -1,4 +1,5 @@
-import type { RhythmCurve } from './rhythm';
+import { type NightHours, tablesTaken } from './nightlife';
+import { curveAt, type RhythmCurve } from './rhythm';
 import type { Source } from './schemas';
 
 /** Streets that are lined with market stalls, and when the vendors are there. */
@@ -14,7 +15,17 @@ export type StallRow = {
   shoppers?: Shoppers;
 };
 /** How many there are on 100 m of the street at its fullest, and what share of them by the hour. */
-export type Shoppers = { per_100m: number; hours: RhythmCurve };
+export type Shoppers = { per_100m: number; hours: RhythmCurve } | Strollers;
+/** People who are out for the evening on a street with tables (nightlife.ts), along its edges. */
+export type Strollers = {
+  per_100m: number;
+  evening: NightHours;
+  /** How fast traffic drives through it at its fullest, m/s. */
+  pace: number;
+};
+/** How full a street is, 0–1. */
+export const shoppersAt = (of: Shoppers, now: { minutes: number; weekday: number }): number =>
+  'evening' in of ? tablesTaken(of.evening, now) : curveAt(of.hours, now.minutes);
 export type StallRowConfig = StallRow & { source: Source | Source[] };
 /** What the map needs of them; the sources stay in the pack. */
 export const runtimeStallRows = (rows: readonly StallRowConfig[]): StallRow[] =>

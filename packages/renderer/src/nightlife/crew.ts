@@ -6,6 +6,7 @@ import { walkFlap, type PersonLook } from '../life/people';
 import { sample } from '../life/random';
 import { Paint, VEHICLES } from '../life/vehicles';
 import { GRILL } from './figures';
+import { LABELS } from './labels';
 import type { Front, Seat } from './fronts';
 import { along, EVENING, type Extra, lengthOf, placed, SEEDS, type Table, wayTo } from './tables';
 
@@ -22,12 +23,6 @@ export const CREW = {
 } as const;
 const TAGS = { table: 41, waits: 42, comes: 43, paint: 44, aside: 45, apron: 46 } as const;
 const APRONS = [Paint.white, Paint.red, Paint.graphite, Paint.green] as const;
-const LABELS = {
-  waiter: 'Waiter (simulated)',
-  cook: 'Cook at the grill (simulated)',
-  grill: 'Charcoal grill (simulated)',
-  bike: 'Parked motorcycle (simulated)',
-} as const;
 const seedOf = (front: Front, one: number) => SEEDS + ((front.own * 8 + 4096 + one) % 0xfffff0);
 const apronOf = ({ own }: Front) => APRONS[Math.floor(sample(own, 0, TAGS.apron) * APRONS.length)]!;
 
@@ -65,7 +60,14 @@ export function atGrill(front: Front, burns: boolean, time: number): Extra[] {
   const [x, y] = front.grill!;
   const place = placed(front, [x, y], [1, 0]);
   const grill: Extra = {
-    ...{ kind: 'person', drawSeed: seedOf(front, 1), flap: 0, stays: true, ...place },
+    ...{
+      kind: 'person',
+      drawSeed: seedOf(front, 1),
+      flap: 0,
+      stays: true,
+      prop: 'works',
+      ...place,
+    },
     drawn: [{ figure: GRILL[burns ? 'burns' : 'cold'], colors: [0x9aa0a6, 0x9aa0a6, 0xc0643a], bare: true, tall: 0.9 }], // prettier-ignore
     fieldLabel: LABELS.grill,
   };

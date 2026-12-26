@@ -10,7 +10,12 @@ import {
 } from './seasons';
 import { vigilShare, type SeasonVigil } from './revels';
 import { runtimeRoutes, type RoutesConfig, type RuntimeRoutes } from './routes';
-import { runtimeNightStreets, type NightStreet, type NightStreetConfig } from './nightlife';
+import {
+  runtimeNightStreets,
+  strollerRows,
+  type NightStreet,
+  type NightStreetConfig,
+} from './nightlife';
 import { runtimeStallRows, type StallRow, type StallRowConfig } from './stall-rows';
 import type { Source } from './schemas';
 import {
@@ -364,7 +369,9 @@ export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
     ...general,
     ...(evening && { evening: runtimeEvening(evening) }),
     ...(routes && { routes: runtimeRoutes(routes) }),
-    ...(stalls && { stalls: runtimeStallRows(stalls) }),
+    ...((stalls || nightlife) && {
+      stalls: [...runtimeStallRows(stalls ?? []), ...strollerRows(nightlife ?? [])],
+    }),
     ...(nightlife && { nightlife: runtimeNightStreets(nightlife) }),
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
     ...(signals && { signals: runtimeSignals(signals) }),

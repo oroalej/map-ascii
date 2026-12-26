@@ -1297,6 +1297,7 @@
           ]
         },
         "heart": { "at": [123.1977, 13.6306], "radius_m": 260, "elsewhere": 0.45 },
+        "strollers": { "per_100m": 45, "pace_mps": 2.8 },
         "source": [
           {
             "title": "Naga City: Where to go in Naga City, nightlife edition",

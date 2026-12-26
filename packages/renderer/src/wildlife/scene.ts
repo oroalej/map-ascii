@@ -201,7 +201,10 @@ export type WildSound =
   | 'trimmer'
   // A ball on the floor of a covered court, and one that goes through the ring (raised/people.ts).
   | 'dribble'
-  | 'basket';
+  | 'basket'
+  // Glasses that meet at a table outside, and a laugh all around it (nightlife/tables.ts).
+  | 'toast'
+  | 'merry';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

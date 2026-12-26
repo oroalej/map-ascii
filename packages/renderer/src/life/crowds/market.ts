@@ -3,7 +3,7 @@
  * look at what there is, haggle and go on with one more bag, past each other and out of the way of
  * whoever drives through. They know their street as so far along it and so far to its right, m.
  */
-import { curveAt, type StallRow } from '@atlas/shared';
+import { type Shoppers, shoppersAt, type StallRow } from '@atlas/shared';
 import { between, clamp, type Point } from '../../math';
 import { inTile } from '../geometry';
 import type { MarketRow } from '../market-street';
@@ -37,6 +37,8 @@ export const MARKET = {
   front: 2.1,
   middle: 0.7,
   edge: 0.3,
+  /** Out for the evening they walk so far from the edge of the street, m. */
+  verge: [-1.5, 1],
   /** A stall they go to next is so far on, m; they look for so long, and haggle for so long, s. */
   next: [1.5, 18],
   looks: [4, 12],
@@ -123,7 +125,7 @@ export type MarketWay = {
 const oneOf = <T>(of: readonly T[], rng: () => number): T | undefined =>
   of[Math.floor(rng() * of.length)];
 
-export type MarketSigns = { minutes: number; rain: number; busy: number };
+export type MarketSigns = { minutes: number; weekday: number; rain: number; busy: number };
 
 export class Market {
   ways: MarketWay[] = [];
@@ -157,7 +159,7 @@ export class Market {
     if (this.known.streets !== net.streets || this.known.rows !== rows) this.learn(net, rows);
     if (!this.ways.length) return;
     const wet = signs.rain >= MARKET.rain;
-    const wanted = this.ways.map((way) => this.wanted(way, signs, wet, view));
+    const wanted = this.ways.map((way) => this.wanted(way, signs, view));
     const all = wanted.reduce((sum, { most }) => sum + most, 0),
       share = Math.min(1, MARKET.most / Math.max(1, all));
     this.ways.forEach((way, i) => {
@@ -261,14 +263,14 @@ export class Market {
   }
 
   /** The part of a street that is seen, and how many shoppers belong there now. */
-  private wanted(way: MarketWay, signs: MarketSigns, wet: boolean, view: View) {
+  private wanted(way: MarketWay, signs: MarketSigns, view: View) {
     const spots = way.spots.filter((spot) => view.near(spot, MARKET.beyond)),
       { shoppers, hours } = way.row,
       hour = signs.minutes / 60;
     if (!spots.length || !shoppers) return { spots: [], most: 0 };
     if (hour < hours.from || hour >= hours.to || spots.some((spot) => view.closed?.(spot)))
       return { spots, most: 0 };
-    const share = curveAt(shoppers.hours, signs.minutes) * (wet ? MARKET.wet : 1) * signs.busy;
+    const share = fullOf(shoppers, signs);
     return { spots, most: ((spots.length * MARKET.spots) / 100) * shoppers.per_100m * share };
   }
 
@@ -471,25 +473,28 @@ export class Market {
   }
 }
 
+/** How full it is, 0-1. Those who are out for the evening are, whatever the rest of the city does. */
+const fullOf = (shoppers: Shoppers, signs: MarketSigns) =>
+  shoppersAt(shoppers, signs) *
+  (signs.rain >= MARKET.rain ? MARKET.wet : 1) *
+  ('evening' in shoppers ? 1 : signs.busy);
+
 /** How full each street of the market is, for whoever drives there (market-street.ts). */
-export function fillMarkets(
-  lives: Iterable<TileLife>,
-  { minutes, rain, busy }: MarketSigns,
-  today: boolean,
-) {
+export function fillMarkets(lives: Iterable<TileLife>, signs: MarketSigns, today: boolean) {
   const seen = new Set<MarketRow>();
   for (const { marketLines } of lives)
     for (const row of marketLines.values()) {
       if (seen.has(row)) continue;
       seen.add(row);
-      const wet = rain >= MARKET.rain ? MARKET.wet : 1;
-      row.full = today ? curveAt(row.shoppers.hours, minutes) * wet * busy : 0;
+      row.full = today ? fullOf(row.shoppers, signs) : 0;
     }
 }
 
-/** Most keep to the right of their way. */
-const keepsTo = ({ half }: MarketWay, dir: number, share: number) =>
-  dir * between([-0.3, 0.75], share) * half;
+/** Most keep to the right of their way, and on a street that isn't theirs, to its edges. */
+const keepsTo = ({ half, row: { shoppers } }: MarketWay, dir: number, share: number) =>
+  shoppers && 'evening' in shoppers
+    ? (share < 0.7 ? dir : -dir) * (half + between(MARKET.verge, (share * 7) % 1))
+    : dir * between([-0.3, 0.75], share) * half;
 
 /** Lets go of the stall they are at or were going to. */
 function leave(one: Shopper) {

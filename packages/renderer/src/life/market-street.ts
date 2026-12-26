@@ -70,8 +70,11 @@ export type MarketRow = { readonly shoppers: Shoppers; full: number };
 
 /** How fast somebody drives where they are, tile units/s, of the `pace` they would. */
 export function marketPace(life: TileLife, m: Mover, pace: number): number {
-  const full = life.marketLines.get(m.line)?.full ?? 0;
-  const { full: slow, thin, from } = MARKET_STREET.pace;
-  if (full < from || isUrgent(m)) return pace;
+  const row = life.marketLines.get(m.line),
+    full = row?.full ?? 0;
+  const { full: slowest, thin, from } = MARKET_STREET.pace;
+  if (!row || full < from || isUrgent(m)) return pace;
+  // The crowd of an evening keeps to the edges, and leaves more of the street.
+  const slow = 'evening' in row.shoppers ? row.shoppers.pace : slowest;
   return Math.min(pace, lerp(thin, slow, full) * life.perMeter);
 }

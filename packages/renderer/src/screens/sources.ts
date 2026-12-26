@@ -79,7 +79,7 @@ export const FIRE_LINE = {
 } as const;
 
 /** The bulbs over the tables of a place: as high as they hang, so its walls stop them. */
-export const TABLE_LIGHT = { high: 3, bright: 1.05 } as const;
+export const TABLE_LIGHT = { high: 3 } as const;
 
 /** Which way on the screen a place is from another, 1 long. */
 const wayTo = ({ placement, view: { cellDev } }: DrawingFrame, from: LngLat, to: LngLat) => {
@@ -145,6 +145,6 @@ export function shining(frame: DrawingFrame, shine: (light: Shine) => void) {
   const { reach, high, bright, color } = FIRE_LINE;
   for (const { at, before, half, strength } of fieldFires)
     shine({ at, way: wayTo(frame, at, before), half, reach, high, bright: bright * strength, colors: [color, color], both: true }); // prettier-ignore
-  for (const { at, reach, color } of nightLights)
-    shine({ at, reach, ...TABLE_LIGHT, colors: [color, color] });
+  for (const { at, reach, bright, color } of nightLights)
+    shine({ at, reach, bright, ...TABLE_LIGHT, colors: [color, color] });
 }

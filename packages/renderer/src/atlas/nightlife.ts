@@ -65,6 +65,7 @@ export const withNightlife = (atlas: AtlasState, agents: VisibleAgent[]): Visibl
     wind: worldWind(atlas, (performance.now() - atlas.start) / 1000),
     leans: !!atlas.tilt && !!tiltOf(atlas.tilt, view(atlas)),
     dark: atlas.mains.isDark,
+    dialogue: people.moments.dialogue,
     paintOf: (paint) => vehiclePaints[paint]!,
   });
   if (!all.agents.length) return agents;

@@ -20,7 +20,7 @@ export const FRONT = {
   walk: 2.1,
   wall: 0.5,
   /** The least room before a building that anything fits in, and how far out one is looked for, m. */
-  least: 4.5,
+  least: 4,
   most: 13,
   /** How long the front of one place is, m, and what is left free between two. */
   long: [7, 18],
@@ -128,7 +128,8 @@ function deepAt(
       ({ ring, box }) =>
         p.x > box[0] && p.x < box[2] && p.y > box[1] && p.y < box[3] && insidePolygon([ring], p),
     );
-    if (hit) return hit.built ? off : 0;
+    // The wall is somewhere since the last look.
+    if (hit) return hit.built ? Math.max(0, off - FRONT.fine) : 0;
   }
   return 0;
 }
@@ -176,6 +177,21 @@ function furnish(front: Omit<Front, 'tables' | 'bikes' | 'grill'>): Front {
   return { ...front, tables, bikes, ...(grill && { grill }) };
 }
 
+/** Those that a front along a line may reach. */
+function beside(line: number, life: LifeTile['life'], solids: readonly Solid[], unit: number) {
+  const { coords, starts, widths } = life;
+  const points = Array.from({ length: starts[line + 1]! - starts[line]! }, (_, i) => {
+    const at = 2 * (starts[line]! + i);
+    return { x: coords[at]!, y: coords[at + 1]! };
+  });
+  const [west, north, east, south] = boxOf(points);
+  const far = ((widths[line] || 8) / 2 + FRONT.most) * unit;
+  return solids.filter(
+    ({ box }) =>
+      box[0] < east + far && box[2] > west - far && box[1] < south + far && box[3] > north - far,
+  );
+}
+
 /** All of the fronts in a tile. */
 function frontsIn(tile: LifeTile, streets: readonly NightStreet[]): Front[] {
   const { life } = tile;
@@ -186,10 +202,11 @@ function frontsIn(tile: LifeTile, streets: readonly NightStreet[]): Front[] {
   if (!lines.length) return [];
   const meters = metersPerUnit(tile.tile),
     unit = 1 / meters;
-  const solids = solidsOf(tile, new Set(of.keys()), unit);
+  const all = solidsOf(tile, new Set(of.keys()), unit);
   const { coords, starts, widths, lineIds } = life;
   const fronts: Front[] = [];
-  for (const line of lines)
+  for (const line of lines) {
+    const solids = beside(line, life, all, unit);
     for (const side of [1, -1] as const) {
       const street = of.get(lineIds![line]!)!;
       const half = (widths[line] || 8) / 2;
@@ -242,6 +259,7 @@ function frontsIn(tile: LifeTile, streets: readonly NightStreet[]): Front[] {
       }
       close();
     }
+  }
   return fronts.filter((front, i) => !fronts.slice(0, i).some((other) => meet(front, other)));
 }
 
@@ -250,6 +268,8 @@ const meet = (a: Front, b: Front) =>
   Math.hypot(...b.plot.of(a.plot.at(0, a.deep / 2))) < Math.min(a.half, b.half);
 
 const known = new WeakMap<LifeTile['life'], { streets: readonly NightStreet[]; fronts: readonly Front[] }>(); // prettier-ignore
+export const isKnown = (tile: LifeTile, streets: readonly NightStreet[]) =>
+  known.get(tile.life)?.streets === streets;
 export function frontsOf(tile: LifeTile, streets: readonly NightStreet[]): readonly Front[] {
   let one = known.get(tile.life);
   if (one?.streets !== streets) known.set(tile.life, (one = { streets, fronts: frontsIn(tile, streets) })); // prettier-ignore

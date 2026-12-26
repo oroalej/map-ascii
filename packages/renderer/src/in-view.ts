@@ -109,6 +109,8 @@ export type Seen =
   | 'billboards'
   | 'courts'
   | 'pumps'
+  | 'night-tables'
+  | 'grills'
   | Known
   | 'corn'
   | 'sugarcane'

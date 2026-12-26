@@ -212,6 +212,9 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   // A game under a roof: the ball on its floor, and those who watch when it goes in.
   dribble: { name: 'bounce', rate: [0.86, 0.98], gain: 0.55, from: [18.2, 19.4] },
   basket: { name: 'cheer', rate: [1.05, 1.2], gain: 0.5, from: [18, 19.2] },
+  // An evening outside: glasses that meet, and a table that laughs.
+  toast: { name: 'pots', rate: [1.4, 1.65], gain: 0.45, from: [18.2, 19.6] },
+  merry: { name: 'laugh', rate: [0.94, 1.08], gain: 0.7, from: [18.2, 19.6] },
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },
@@ -243,6 +246,8 @@ const GAP: Partial<Record<ShotName, number>> = {
   shake: 1,
   twitter: 1.1,
   bees: 3,
+  pots: 5,
+  laugh: 7,
 };
 
 /** What wheels will do to the holes in sight: loaded before they get there, or it is heard too late. */

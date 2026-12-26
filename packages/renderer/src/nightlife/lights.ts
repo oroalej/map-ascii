@@ -45,14 +45,23 @@ const TAGS = { colorful: 61, starts: 62, wavers: 63 } as const;
 export type NightLight = {
   at: readonly [number, number];
   reach: number;
+  bright: number;
   color: readonly [number, number, number];
 };
 const AMBER = [1, 0.76, 0.42] as const,
   ROSE = [1, 0.5, 0.55] as const;
-/** Some bars have the red of a sign, and everywhere else it is as warm as the bulbs. */
-export function lightOf({ own, kind, plot, half, deep }: Front): NightLight {
+/**
+ * Up close it is no brighter than the people in it; from afar, `wide` m a character, it is most of what is
+ * seen of a place. Some bars have the red of a sign, and everywhere else it is as warm as the bulbs.
+ */
+export function lightOf({ own, kind, plot, half, deep }: Front, wide: number): NightLight {
   const color = kind === 'bar' && own % 5 < 2 ? ROSE : AMBER;
-  return { at: plot.at(0, deep * 0.55), reach: half + 3, color };
+  return {
+    at: plot.at(0, deep * 0.55),
+    reach: half + 3,
+    bright: Math.min(2, Math.max(1.05, 0.5 + 1.1 * wide)),
+    color,
+  };
 }
 
 type Mark = { glyph: string; x: number; y: number; up: number; color: number; glows: boolean };
@@ -84,7 +93,7 @@ function hang(front: Front, lit: boolean, wide: number, tall: number): Mark[] {
       const up = high - sags * 4 * share * (1 - share);
       const bulb = carry++ % every === 0;
       const color = bulb ? (lit ? colors[nth++ % colors.length]! : OUT) : WIRE;
-      if (bulb || every > 2) marks.push({ glyph: bulb ? (wide < 0.9 ? 'O' : 'o') : wire, x: ax + dx * share, y: ay + dy * share, up, color, glows: bulb && lit }); // prettier-ignore
+      if (bulb || every > 2) marks.push({ glyph: bulb ? 'O' : wire, x: ax + dx * share, y: ay + dy * share, up, color, glows: bulb && lit }); // prettier-ignore
     }
   }
   return marks;

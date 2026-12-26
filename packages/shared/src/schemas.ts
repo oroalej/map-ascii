@@ -2754,6 +2754,12 @@ const NightStreets = z
           elsewhere: z.number().min(0).max(1),
         })
         .optional(),
+      strollers: z
+        .strictObject({
+          per_100m: z.number().min(1).max(150),
+          pace_mps: z.number().min(1.5).max(12),
+        })
+        .optional(),
       source: z.union([Source, z.array(Source).min(1)]),
     }),
   )
