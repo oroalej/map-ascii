@@ -75,3 +75,14 @@ it('ships the yard of the road machines, with its gate where the city sends them
   expect(depot!.things[0]!.kind).toBe('gravel');
   expect(new Set(depot!.row.crafts)).toEqual(new Set([null, 'dumptruck', 'grader', 'roller', 'bulldozer'])); // prettier-ignore
 });
+
+it('ships the loading yards, each with its row of bays right by its gate', () => {
+  const { docks = [] } = groundsFrom(file)!;
+  expect(docks.map(({ craft }) => craft).sort()).toEqual(['container', 'truck']);
+  const { lat, lng } = { lat: 111_000, lng: 108_000 };
+  for (const { in: gate, row, bare, paved } of docks) {
+    const off = [row.from, row.to].map((end) => Math.hypot((gate[0] - end[0]) * lng, (gate[1] - end[1]) * lat)); // prettier-ignore
+    expect(Math.min(...off)).toBeLessThan(120);
+    expect(!!bare).toBe(!paved);
+  }
+});

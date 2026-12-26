@@ -47,6 +47,7 @@ type Name =
   | 'landfill'
   | 'building-ground'
   | 'machine-yard'
+  | 'loading-yard'
   | 'power-station'
   | 'closed-road'
   | 'maze'
@@ -79,7 +80,7 @@ export class Grounds extends Troops {
     const [mowing, cleared, fills] = [
       new Mowing(courses, ground),
       new Cleared(laid.sites ?? [], ground),
-      new Fills(laid.landfills ?? [], laid.depots ?? [], ground),
+      new Fills(laid.landfills ?? [], laid.depots ?? [], laid.docks ?? [], ground),
     ];
     const open = (this.open = new Open(laid.open, ground));
     this.power = new PowerPeople(laid.stations ?? [], ground);
@@ -137,13 +138,14 @@ export class Grounds extends Troops {
         const ring = meters(places);
         return { name, ring, box: around(ring) };
       });
-    const { tilled = [], landfills = [], depots = [], stations = [], sites = [], forests = [] } = laid; // prettier-ignore
+    const { tilled = [], landfills = [], depots = [], docks = [], stations = [], sites = [], forests = [] } = laid; // prettier-ignore
     this.parts = [
       ...those('large-fields', tilled.map(({ ring }) => ring)),
       ...those('open-country', (laid.open?.fields ?? []).map(({ ring }) => ring)),
       ...those('landfill', landfills.map(({ yard }) => yard)),
       ...those('building-ground', sites.map(({ ring }) => ring)),
       ...those('machine-yard', depots.map(({ bare }) => bare)),
+      ...those('loading-yard', docks.map(({ bare, paved, row }) => bare ?? paved ?? [row.from, row.to, row.to])),
       ...those('power-station', stations.flatMap(({ yard, gravel }) => [yard, ...gravel])),
       ...roads.map(({ line, wide }): Part => {
         const ring = bandOf(meters(line), wide / 2 + VERGE);

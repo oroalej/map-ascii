@@ -803,6 +803,7 @@ export function step(
   for (const landfill of world.landfills ?? []) landfill.step(clamped, env, zoom);
   world.rebuilding?.step(worksDay(env), world.clock);
   world.depot?.step(clamped, env, zoom);
+  for (const yard of world.docks ?? []) yard.step(clamped, env, zoom);
   for (const building of world.buildings ?? []) building.step(clamped, env, zoom);
   world.greeting?.step(clamped, env, zoom);
   world.crowds?.step(clamped, env, guard, !shows || shows('person'));

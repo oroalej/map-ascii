@@ -103,7 +103,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, type Grounds } from './grounds'; // prettier-ignore
+import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, YARD_CRAFTS, type Grounds } from './grounds'; // prettier-ignore
 import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
@@ -522,6 +522,24 @@ export const DepotGround = z
     message: 'the first of its things is the gravel that its trucks are loaded with',
     path: ['things'],
   });
+/** Where trucks are unloaded behind a store or before a warehouse (grounds.ts `LoadingYard`). */
+export const LoadingYardGround = z.strictObject({
+  bare: SimpleRing.optional(),
+  paved: SimpleRing.optional(),
+  in: Faced,
+  out: Faced,
+  row: z.strictObject({
+    from: LngLat,
+    to: LngLat,
+    bays: z.number().int().min(2).max(12),
+    bearing_deg: z.number().min(0).lt(360),
+  }),
+  lane_m: z.number().min(7).max(14),
+  wall_m: z.number().min(4).max(20),
+  craft: z.enum(YARD_CRAFTS),
+  forklifts: z.number().int().min(1).max(4),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+});
 /** A field that tractors work, along lines of this bearing. */
 export const TilledGround = z.strictObject({
   ring: SimpleRing,
@@ -1516,6 +1534,7 @@ export function contentSchemas(languages?: readonly string[]) {
       ponds: z.array(PondGround).min(1).optional(),
       landfill: LandfillGround.optional(),
       depot: DepotGround.optional(),
+      docks: LoadingYardGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
       springs: SpringsGround.optional(),
       open: OpenGround.optional(),
@@ -1539,6 +1558,7 @@ export function contentSchemas(languages?: readonly string[]) {
           v.ponds,
           v.landfill,
           v.depot,
+          v.docks,
           v.tilled,
           v.springs,
           v.open,
@@ -1554,7 +1574,7 @@ export function contentSchemas(languages?: readonly string[]) {
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
+          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
         path: ['golf'],
       },
     );
@@ -1675,7 +1695,44 @@ export function contentSchemas(languages?: readonly string[]) {
         });
     });
 
+  /**
+   * The true roofs of large buildings that OSM draws wrong or not at all, traced from a picture
+   * (DATA.md "Traced roofs"). They take the place of every footprint that they cover.
+   */
+  const TracedRoofs = z
+    .strictObject({
+      id: z.string().regex(/^roofs\/[a-z0-9-]+$/, 'expected roofs/<slug>'),
+      title: z.string().min(1),
+      buildings: z
+        .array(
+          z.strictObject({
+            /** The mapped building that this is, whose name and use it keeps, or a name of its own. */
+            id: z.union([OsmId, z.string().regex(/^roof\/[a-z0-9-]+$/, 'expected roof/<slug>')]),
+            /** What it is, unless OSM has it right: a mall's roof is a slab with machines on it. */
+            class: z.enum(['building', 'building_market']).optional(),
+            color: z.enum(ROOF_COLORS),
+            halls: z
+              .array(
+                z.strictObject({
+                  ring: SimpleRing,
+                  /** So many equal gables side by side, their ridges along the ring's first side. */
+                  spans: z.int().min(2).max(12).optional(),
+                }),
+              )
+              .min(1),
+          }),
+        )
+        .min(1),
+      status: z.enum(['draft', 'verified']),
+      sources: Sources,
+    })
+    .refine(({ buildings }) => new Set(buildings.map(({ id }) => id)).size === buildings.length, {
+      message: 'a building is traced twice',
+      path: ['buildings'],
+    });
+
   return {
+    TracedRoofs,
     Dish,
     LandmarkFact,
     Landmark,
@@ -1705,12 +1762,14 @@ export const {
   LandmarkPlan,
   Landcover,
   LaidGrounds,
+  TracedRoofs,
   Procession,
 } = contentSchemas();
 export type Dish = z.infer<typeof Dish>;
 export type Procession = z.infer<typeof Procession>;
 export type Landcover = z.infer<typeof Landcover>;
 export type LaidGrounds = z.infer<typeof LaidGrounds>;
+export type TracedRoofs = z.infer<typeof TracedRoofs>;
 export type LandmarkPlan = z.infer<typeof LandmarkPlan>;
 export type LandmarkArt = z.infer<typeof LandmarkArt>;
 export type LandmarkFact = z.infer<typeof LandmarkFact>;

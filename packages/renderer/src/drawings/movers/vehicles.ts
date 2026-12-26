@@ -85,6 +85,8 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   mixertruck: Paint.orange,
   dumptruck: Paint.graphite,
   grader: Paint.graphite,
+  container: Paint.white,
+  forklift: Paint.graphite,
   // Its hooves, nose and tail.
   carabao: Paint.graphite,
 };
@@ -99,8 +101,10 @@ const DRUM = 1.2;
 const LOADS = [0xb98a58, 0, 0xb98a58, 0xd9c9a3, 0xb9c84a, 0xc9b163];
 
 /** What a dump truck has on its bed, by its looks, and what color that is. */
-const HAULS = [undefined, 'gravel', 'soil', 'branches'] as const;
-const HAULED = { gravel: 0xb4b2ac, soil: 0xa8744a, branches: 0x6fae4a } as const;
+const HAULS: readonly VisibleAgent['hauls'][] = [undefined, 'gravel', 'soil', 'branches'];
+const HAULED = { gravel: 0xb4b2ac, soil: 0xa8744a, branches: 0x6fae4a, crates: 0xc99a62, nothing: 0xb98a58 } as const; // prettier-ignore
+/** The looks of a truck with crates on its bed, and with nothing. */
+const BEDS = { crates: 0, nothing: 2 } as const;
 
 /** What is in the tank of a harvester. */
 const GRAIN = 0xe8bc50;
@@ -271,11 +275,15 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
               ? agent.tips
                 ? HAULS.length
                 : HAULS.indexOf(agent.hauls)
-              : agent.loading
-                ? 3
-                : id === undefined
-                  ? 0
-                  : lookOf(id) % (fine?.length ?? 1);
+              : name === 'forklift'
+                ? +!!agent.hauls
+                : name === 'truck' && (agent.hauls === 'crates' || agent.hauls === 'nothing')
+                  ? BEDS[agent.hauls]
+                  : agent.loading
+                    ? 3
+                    : id === undefined
+                      ? 0
+                      : lookOf(id) % (fine?.length ?? 1);
   const wake = (agent.wake ?? 0) > 0.25;
   const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
   // It is up on the bed of a tow truck, or a wheel of it is up from a pothole.

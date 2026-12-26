@@ -118,7 +118,7 @@ export interface LifeHost {
   setAreas(areas: readonly SubdivisionArea[]): void;
   /** The city's farms, once it is known how they lie (fields/lay.ts). */
   setFarmland(farmland: LifeInit['farmland']): void;
-  /** The landfill, the yard of road machines and where somebody builds, once somebody comes near one (life/landfill/, life/depot/, life/building-ground/). */
+  /** The landfill, the yard of road machines, the loading yards and where somebody builds, once somebody comes near one (life/landfill/, life/depot/, life/docks/, life/building-ground/). */
   setGrounds(grounds: WorkedGrounds): void;
   /** The streets that are rebuilt (life/rebuilding/), and what day it is. */
   setStreets(streets: readonly RebuiltStreet[], day?: number): void;

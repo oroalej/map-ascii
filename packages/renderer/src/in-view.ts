@@ -111,6 +111,7 @@ export type Seen =
   | 'landfill'
   | 'building-ground'
   | 'machine-yard'
+  | 'loading-yard'
   | 'large-fields'
   | 'open-country'
   | 'power-station'

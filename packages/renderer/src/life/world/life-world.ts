@@ -99,6 +99,7 @@ import { SLABS } from '../concreting';
 import { REPAIRS } from '../road-repair';
 import { BuildingWork } from '../building-ground';
 import { DepotWork } from '../depot';
+import { DocksWork } from '../docks';
 import { LandfillWork } from '../landfill';
 import { Rebuilding } from '../rebuilding';
 import type { Closures } from '../rebuilding/closures';
@@ -410,10 +411,14 @@ export class LifeWorld {
   buildings?: readonly BuildingWork[] | undefined;
   /** What stands in that yard, once somebody comes near. */
   private yard?: Depot | undefined;
-  setGrounds({ landfills, depots, sites }: WorkedGrounds) {
-    for (const one of [...(this.landfills ?? []), ...(this.buildings ?? [])]) one.clear();
+  /** Where trucks are unloaded, once somebody comes near (life/docks/). */
+  docks?: readonly DocksWork[] | undefined;
+  setGrounds({ landfills, depots, docks, sites }: WorkedGrounds) {
+    for (const one of [...(this.landfills ?? []), ...(this.docks ?? []), ...(this.buildings ?? [])])
+      one.clear();
     const world = { ...crashWorld(this), service: this.service };
     this.landfills = landfills?.map((landfill) => new LandfillWork(landfill, world));
+    this.docks = docks?.map((yard) => new DocksWork(yard, world));
     this.buildings = sites?.map((site) => new BuildingWork(site, world));
     this.yard = depots?.[0];
     this.depot?.setYard(this.yard);

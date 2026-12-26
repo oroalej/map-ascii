@@ -1,0 +1,57 @@
+{
+  "id": "grounds/mabolo-loading-yard",
+  "title": "Loading yard before the warehouses in Mabolo",
+  "docks": {
+    "bare": [
+      [123.180318, 13.610713],
+      [123.180628, 13.610231],
+      [123.180621, 13.610098],
+      [123.180445, 13.6097],
+      [123.180344, 13.609411],
+      [123.180168, 13.609533],
+      [123.180131, 13.609881],
+      [123.180085, 13.610134],
+      [123.180081, 13.610378],
+      [123.180118, 13.61059],
+      [123.180318, 13.610713]
+    ],
+    "in": {
+      "at": [123.180241, 13.609469],
+      "bearing_deg": 306.9
+    },
+    "out": {
+      "at": [123.180298, 13.609394],
+      "bearing_deg": 126.9
+    },
+    "row": {
+      "from": [123.18049, 13.610285],
+      "to": [123.180268, 13.610629],
+      "bays": 5,
+      "bearing_deg": 237.7
+    },
+    "lane_m": 10,
+    "wall_m": 11,
+    "craft": "container",
+    "forklifts": 2,
+    "hours": [6, 20]
+  },
+  "status": "draft",
+  "credit": "Loading yards: Google Open Buildings 2.5D Temporal, Copernicus Sentinel-2, OpenStreetMap contributors",
+  "sources": [
+    {
+      "title": "Google Open Buildings 2.5D Temporal",
+      "url": "https://sites.research.google/gr/open-buildings/temporal/",
+      "note": "The wall that the trucks stand before, and that nothing is built between it and the road."
+    },
+    {
+      "title": "Copernicus Sentinel-2, August to December 2026",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Bare, pale ground along that wall, 10 m to a pixel."
+    },
+    {
+      "title": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/",
+      "note": "The road to it. Who uses the warehouses isn't known. That trucks are unloaded here, how many, their kinds and the hours are illustrative."
+    }
+  ]
+}

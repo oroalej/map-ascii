@@ -120,6 +120,22 @@ export function capJunction(life: TileLife, index: number, movement: Movement, d
   life.caps[index] = Math.min(life.caps[index]!, Math.max(0, ahead) / dt);
 }
 
+/** How far on something is that somebody would drive into (`TileLife.blocks`), beyond the room they leave before it; not what they are beside already. */
+function blockedIn(life: TileLife, m: Mover): number {
+  const { length, width } = VEHICLES[m.vehicle!],
+    { perMeter: pm } = life,
+    at = life.pose(m, life.followingPose);
+  let room = Infinity;
+  for (const blocks of life.blocks.values())
+    for (const { x, y, reach } of blocks) {
+      const [dx, dy] = [x - at.x, y - at.y];
+      const ahead = dx * at.hx + dy * at.hy - reach,
+        beside = Math.abs(dy * at.hx - dx * at.hy) - reach - (width / 2 + FOLLOW.blockAside) * pm;
+      if (beside < 0 && ahead > 0) room = Math.min(room, ahead - (length / 2 + FOLLOW.blockAhead) * pm); // prettier-ignore
+    }
+  return Math.max(0, room);
+}
+
 /** `TileLife.followLimits`. */
 export function followLimits(
   life: TileLife,
@@ -170,6 +186,13 @@ export function followLimits(
     if (life.urgentCount) speeds[i] = Math.min(speeds[i]!, life.makeWay.pace(m) * pm);
     // It only creeps on while it comes about, or the drawing would have to catch up with it.
     if (m.swing) speeds[i] = caps[i] = Math.min(speeds[i]!, SWING.pace * pm);
+    if (life.blocks.size && m.kind === 'vehicle') {
+      const room = blockedIn(life, m);
+      if (room < Infinity) {
+        speeds[i] = Math.min(speeds[i]!, approach(room, 0, kinematicsOf(m.vehicle).brake * pm));
+        caps[i] = Math.min(caps[i]!, Math.max(room / dt, (m.v ?? 0) - FOLLOW.hard * pm * dt));
+      }
+    }
     const yielding = life.urgentCount && life.emergencyYielders.get(m);
     if (yielding && yielding.feasible) {
       speeds[i] = Math.min(speeds[i]!, EMERGENCY.yieldMps * pm);

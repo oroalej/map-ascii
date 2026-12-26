@@ -25,6 +25,7 @@ import { mergeCemeteries } from './lib/cemeteries';
 import { finalizeDetailSelections, mergeSiteDetails } from './lib/site-detail';
 import { mergeLifeSites } from './lib/life-sites';
 import { openBuildingFeatures } from './lib/open-buildings';
+import { mergeTracedRoofs } from './lib/traced-roofs';
 import { laidFeatures } from './lib/laid-estates';
 import { splitHouses } from './lib/beyond';
 import { SEEN_ID_PREFIX, seenHouses } from './lib/seen-houses';
@@ -325,13 +326,27 @@ export const step: Step = {
     );
     // Houses past the city's line are found as well (19-beyond).
     const everywhere = { ...territory, territory: null, void: null };
+    const buildings = city.open_buildings
+      ? await readJson<OpenBuildings>(join(rawDir, files.rawOpenBuildings)).then(
+          (saved) => saved.buildings,
+          (cause: unknown) => {
+            throw new Error('No saved open buildings to merge; rerun from step 01', { cause });
+          },
+        )
+      : [];
+    if (content.roofs.length) {
+      const roofs = mergeTracedRoofs(
+        cemeteries.features,
+        content.roofs,
+        buildings,
+        subdivisions,
+        city.open_buildings?.offsets_m,
+      );
+      cemeteries.features = roofs.features;
+      console.log(`  traced roofs: ${JSON.stringify(roofs.stats)}`);
+    }
     // Late, so every mapped or curated feature has already taken its ground.
     if (city.open_buildings) {
-      const { buildings } = await readJson<OpenBuildings>(
-        join(rawDir, files.rawOpenBuildings),
-      ).catch((cause: unknown) => {
-        throw new Error('No saved open buildings to merge; rerun from step 01', { cause });
-      });
       const open = openBuildingFeatures(
         cemeteries.features,
         buildings,

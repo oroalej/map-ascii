@@ -393,6 +393,16 @@
       "camera": { "lat": 13.6605, "lng": 123.186, "zoom": 16.5 }
     },
     {
+      "id": "malls",
+      "shows": "The malls and stores on Roxas Avenue: their roofs, machines and trucks",
+      "camera": { "lat": 13.6152, "lng": 123.1918, "zoom": 17 }
+    },
+    {
+      "id": "warehouses",
+      "shows": "The warehouses in Mabolo, with container trucks and forklifts",
+      "camera": { "lat": 13.6104, "lng": 123.1803, "zoom": 17.6 }
+    },
+    {
       "id": "maze",
       "shows": "The Ecology Park: its hedge maze, garden paths, flower beds and playground",
       "camera": { "lat": 13.6419, "lng": 123.2115, "zoom": 18 }
