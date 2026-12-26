@@ -1075,6 +1075,9 @@ Both go into the pack's `grounds/<slug>.json` and through step 16 into `<city>.g
 - **`power_lines`**: `name`, `osm_id`, `kv`, `towers` one by one, `height_m` and how many `wires`. An end that is a frame of the station gets no pylon.
 - Say in the sources' notes which heights and places are estimates.
 
+- A road of `roads` may say which mapped streets it takes the place of (`replaces`, OSM way ids), and since when and how fast it is paved (`paving: { since, m_per_day }`), from its last point back.
+- `rebuilt` is a mapped street that is rebuilt while traffic goes on: its `osm_id`, `width_m` from curb to curb, its two ends (`line`, first where they begin) and the days they begin and end (`since`, `until`). Step 16 takes its course from the map and adds what comes in from either side and, for every 24 m, how much room the houses leave beside it.
+
 ### Building grounds
 
 A pack file `grounds/<slug>.json` with a `site`: ground that was cleared to build on (SPEC §4 "Building grounds").

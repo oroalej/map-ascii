@@ -2031,6 +2031,7 @@ export function buildTileGeometry(
           if (vendorRestricted) life.restrictVendors(hashString(featureId));
           if (dirt) life.dirtRoad(hashString(featureId));
           if (slabs) life.concreteStreet(hashString(featureId));
+          if (feature.properties.parking === false) life.openStreet(hashString(featureId));
           const oneway =
             feature.properties.oneway === -1 ? -1 : feature.properties.oneway === 1 ? 1 : 0;
           for (const line of road?.lines ?? rings)

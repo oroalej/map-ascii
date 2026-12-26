@@ -668,22 +668,48 @@ export const OpenGround = z.strictObject({
 /** One of the ends of a line of places. */
 const LineEnd = z.enum(['start', 'end']);
 /** A road that isn't open yet, in the pieces that satellites saw one after the other (grounds.ts). */
-export const ClosedRoadGround = z.strictObject({
-  name: z.string().min(1).optional(),
-  osm_ids: z.array(OsmWayId).min(1).optional(),
-  width_m: z.number().min(2).max(40),
-  pieces: z
-    .array(
-      z.strictObject({
-        line: z.array(LngLat).min(2),
-        made: z.enum(['concrete', 'earth']),
-        from: Year.optional(),
-        /** Where a barrier stands across it. */
-        shut: z.array(LineEnd).min(1).optional(),
-      }),
-    )
-    .min(1),
-});
+export const ClosedRoadGround = z
+  .strictObject({
+    name: z.string().min(1).optional(),
+    osm_ids: z.array(OsmWayId).min(1).optional(),
+    /** The streets that the map has there, which this one takes the place of. */
+    replaces: z.array(OsmWayId).min(1).optional(),
+    width_m: z.number().min(2).max(40),
+    /** Concrete that they pour from its last point back, over a last piece of earth. */
+    paving: z
+      .strictObject({ since: z.iso.date(), m_per_day: z.number().min(0.1).max(50) })
+      .optional(),
+    pieces: z
+      .array(
+        z.strictObject({
+          line: z.array(LngLat).min(2),
+          made: z.enum(['concrete', 'earth']),
+          from: Year.optional(),
+          /** Where a barrier stands across it. */
+          shut: z.array(LineEnd).min(1).optional(),
+        }),
+      )
+      .min(1),
+  })
+  .refine(({ paving, pieces }) => !paving || pieces.at(-1)!.made === 'earth', {
+    message: 'only a road whose last piece is earth is still to be paved',
+    path: ['paving'],
+  });
+/** A street of the map that is rebuilt while traffic goes on (grounds.ts). */
+export const RebuiltStreetGround = z
+  .strictObject({
+    name: z.string().min(1),
+    osm_id: OsmWayId,
+    width_m: z.number().min(5).max(40),
+    /** About where its two ends are, first the one that they begin at. */
+    line: z.tuple([LngLat, LngLat]),
+    since: z.iso.date(),
+    until: z.iso.date(),
+  })
+  .refine(({ since, until }) => since < until, {
+    message: 'ends before it begins',
+    path: ['until'],
+  });
 /** A yard of the power grid, as OpenStreetMap has its frames and wires (grounds.ts). */
 export const PowerStationGround = z.strictObject({
   name: z.string().min(1),
@@ -1393,6 +1419,7 @@ export function contentSchemas(languages?: readonly string[]) {
       springs: SpringsGround.optional(),
       open: OpenGround.optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
+      rebuilt: RebuiltStreetGround.optional(),
       station: PowerStationGround.optional(),
       power_lines: z.array(PowerLineGround).min(1).optional(),
       site: BuildingSiteGround.optional(),
@@ -1412,12 +1439,13 @@ export function contentSchemas(languages?: readonly string[]) {
           v.open,
           v.site,
           v.roads,
+          v.rebuilt,
           v.station,
           v.power_lines,
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, hot springs, a building site, a closed road, a power station or a power line',
+          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, a power station or a power line',
         path: ['golf'],
       },
     );

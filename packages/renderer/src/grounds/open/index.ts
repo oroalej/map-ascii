@@ -21,7 +21,7 @@ import {
 } from '../../shaders/grounds/open';
 import type { SoundingPlace } from '../../surroundings';
 import type { LngLat, Troop, Wild, WildScene } from '../../wildlife/scene';
-import { drawSheets, sheetsIn, type Laid, type Painted } from '../drawing';
+import { drawSheets, seenOf, type Laid, type Painted } from '../drawing';
 import { PondLife } from '../pond-life';
 import { around, insideOf, Sheet } from '../sheet';
 import { lengthsOf } from '../ways';
@@ -93,7 +93,7 @@ export class Open implements Troop {
     drawSheets({ ...OPEN, own }, this.ground, this.sheets, gl, programs, targets, frame);
     // On a map that leans the corn stands up.
     if (!frame.shown || !this.corn.length) return;
-    const tall = sheetsIn(this.corn, this.ground, frame);
+    const tall = seenOf(this.corn, this.ground, frame);
     const top = Math.max(0, ...tall.map(({ field }) => highOn(field, this.now.day)));
     if (!top) return;
     // Over the sunshine, which has gone over the farms' only after they stood up.

@@ -1,27 +1,25 @@
 /**
  * A road that isn't open yet (SPEC.md §4 "Roads being built"): the barriers across its ends, the crew at
  * its newest piece with their roller and their heaps, and who is out on its new concrete. The road
- * itself is one of the tiles' (raster/grounds.ts), and no car is on it.
+ * itself is one of the tiles' (raster/grounds.ts), and no car is on it. Where they pave it day by day
+ * (`ClosedRoad.paving`), the crew goes along with what they pour (paving.ts).
  */
 import type { ClosedRoad } from '@atlas/shared';
-import { drawSeedOf, sample } from '../../life/exhaust';
 import type { VisibleAgent } from '../../life/simulate';
 import type { LngLatBounds } from '../../life/procession';
 import type { StreetWork, WorksThing } from '../../life/street-works';
 import { Paint } from '../../life/vehicles';
-import { apart, clamp } from '../../math';
+import { clamp } from '../../math';
 import type { Ground, Spot } from '../../fields/land';
-import { plus, type Pose } from '../../fields/way';
-import { inside } from '../../wildlife/plane';
+import { plus, type Pose, type Way } from '../../fields/way';
 import type { LngLat, Troop, Wild, WildScene } from '../../wildlife/scene';
+import { Crew, CREW as MANNERS, turnedInto } from '../crew';
 import { atWork, tillClock } from '../tilled/lands';
 import { besideWay, layRoads, type End, type Laid } from './layout';
+import { frontOn, PAVING, type Paving } from './paving';
 import { Strollers, type Stroller } from './strollers';
 
 export const ROADWORK = {
-  /** Up to how much ground a character covers, m, things and people are there; and how far out of view, m. */
-  far: 3,
-  outside: 12,
   /** Barriers: so far inside the end, so deep, and so much room between two of them, m. */
   barrier: { in: 1, deep: 0.3, gap: 1 },
   /** The roller: from where to where along the road, m from its end, and how fast, m/s. */
@@ -30,9 +28,6 @@ export const ROADWORK = {
   shows: { every: 21, lasts: 2.8 },
   /** And of those out for a walk. */
   strollers: { every: 13, lasts: 2.8 },
-  /** How long whoever was clicked waves, s, and how near to them that has to be, m and characters. */
-  waves: 2.8,
-  near: [1.4, 2.5],
 } as const;
 const TAG = 0x80ad;
 /** Some 20 m, degrees. */
@@ -53,17 +48,21 @@ const STOCK: readonly Thing[] = [
   ['sand', 11, 4.2, 3, 2.4, 'Sand'],
 ];
 /** The crew: where each is, which way they face, as from the end back and to the side, and what they do. */
-const CREW: readonly { at: Spot; faces: Spot; work: StreetWork; throws?: Spot; seconds: number }[] =
-  [
-    { at: [11.4, 2.6], faces: [1, 0.5], work: 'dig', throws: [9.4, 0.6], seconds: 2.4 },
-    { at: [8.6, 1.4], faces: [0.3, -1], work: 'rake', seconds: 1.8 },
-    { at: [10.2, -1], faces: [-0.4, 1], work: 'rake', seconds: 2 },
-    { at: [16.5, -1.2], faces: [-1, 0.3], work: 'note', seconds: 3 },
-  ];
-/** Everybody but who writes things down leans on their tool for so long, s, once in so many. */
-const RESTS = { every: 34, lasts: 9 } as const;
+const HANDS: readonly {
+  at: Spot;
+  faces: Spot;
+  work: StreetWork;
+  throws?: Spot;
+  seconds: number;
+}[] = [
+  { at: [11.4, 2.6], faces: [1, 0.5], work: 'dig', throws: [9.4, 0.6], seconds: 2.4 },
+  { at: [8.6, 1.4], faces: [0.3, -1], work: 'rake', seconds: 1.8 },
+  { at: [10.2, -1], faces: [-0.4, 1], work: 'rake', seconds: 2 },
+  { at: [16.5, -1.2], faces: [-1, 0.3], work: 'note', seconds: 3 },
+];
 const MOODS = {
   crew: ['working', 'thumbs', 'happy', 'working'],
+  pours: ['pouring', 'working', 'pouring', 'hot', 'thumbs'],
   noon: ['hot', 'working', 'hot', 'sleepy'],
   strollers: ['unopened', 'happy', 'unopened', 'relaxed', 'playful'],
 } as const;
@@ -74,13 +73,17 @@ export class RoadWork implements Troop {
   private readonly strollers = new Strollers();
   /** West, south, east and north of all of them, with who is just out of view. */
   private readonly around: LngLatBounds | undefined;
-  private poked: LngLat | undefined;
-  private readonly waved = new Map<number, number>();
+  private readonly crew: Crew;
 
   constructor(
     roads: readonly ClosedRoad[],
-    private readonly ground: Ground,
+    ground: Ground,
+    /** The day that they have come to (since 1970): none in an earlier year. */
+    private readonly day: () => number | undefined = () => undefined,
+    /** Which of the roads it is: each has a crew of its own. */
+    which = 0,
   ) {
+    this.crew = new Crew(ground, TAG + 2 * which);
     this.laid = layRoads(roads, (at) => ground.meters(at));
     const all = roads.flatMap(({ line }) => line);
     const [lngs, lats] = [all.map(([lng]) => lng), all.map(([, lat]) => lat)];
@@ -90,118 +93,94 @@ export class RoadWork implements Troop {
 
   update(scene: WildScene): Wild {
     const { wide, bounds, time, minutes, midnight, storm, rain } = scene;
-    const { ground } = this;
-    const poked = this.poked && ground.meters(this.poked);
-    this.poked = undefined;
-    const { around } = this;
-    if (!around || wide > ROADWORK.far) return {};
-    if (around[0] > bounds[2] || around[2] < bounds[0] || around[1] > bounds[3] || around[3] < bounds[1]) return {}; // prettier-ignore
+    const { around, crew } = this;
+    const near = !!around && wide <= MANNERS.far && around[0] <= bounds[2] && around[2] >= bounds[0] && around[1] <= bounds[3] && around[3] >= bounds[1]; // prettier-ignore
+    crew.begin(scene, near);
+    if (!near) return {};
     const { ends, stocks, site, walks } = this.laid;
-    const added: VisibleAgent[] = [];
-    let serial = 0;
-    /** Something or somebody at a place, facing a way, if that is in view. */
-    const place = ({ at, way }: Pose, more: Partial<VisibleAgent> & Pick<VisibleAgent, 'kind'>, name: string) => {
-      const own = drawSeedOf(TAG, serial++);
-      const [lng, lat] = ground.lngLat(at);
-      if (!inside(bounds, [lng, lat], ROADWORK.outside)) return undefined;
-      const one: VisibleAgent = {
-        ...{ lng, lat, flap: 0, drawSeed: own, fieldLabel: `${name} (simulated)` },
-        ahead: ground.lngLat(plus(at, way)),
-        side: ground.lngLat(plus(at, [-way[1], way[0]])),
-        ...more,
-      };
-      added.push(one);
-      return one;
-    }; // prettier-ignore
-    const thing = (pose: Pose, works: WorksThing, name: string) =>
-      place(pose, { kind: 'person', prop: 'works', works }, name);
     const things = (all: readonly Thing[], end: End) => {
       for (const [kind, back, aside, length, width, name] of all)
-        thing(from(end, back, aside), { kind, length, width, amount: 0.8 }, name);
+        crew.thing(from(end, back, aside), { kind, length, width, amount: 0.8 }, name);
     };
 
     const { barrier } = ROADWORK;
     for (const end of ends) {
       const width = end.wide / 2 - barrier.gap;
       for (const side of [-1, 1])
-        thing(from(end, barrier.in, (side * end.wide) / 4), { kind: 'barrier', length: barrier.deep, width }, 'Barrier'); // prettier-ignore
+        crew.thing(from(end, barrier.in, (side * end.wide) / 4), { kind: 'barrier', length: barrier.deep, width }, 'Barrier'); // prettier-ignore
     }
     for (const end of stocks) things(STOCK, end);
-    if (site) {
+    const works = atWork(minutes) && !storm;
+    if (site?.paving) this.paves(site.way, site.paving, scene, works);
+    else if (site) {
       things(SITE, site.end);
-      const works = atWork(minutes) && !storm;
-      const clock = tillClock(time, minutes, midnight);
-      const { pose, moves } = rollerAt(clock, site.way);
-      place(pose, { kind: 'vehicle', vehicle: 'roller', paint: Paint.yellow, ...(works && moves ? { dusty: 0.35 } : { parked: true }) }, works ? 'Road roller' : 'Road roller, parked'); // prettier-ignore
+      this.rolls(site.way, ROADWORK.roller.from, scene, works);
       if (works)
-        for (const [i, hand] of CREW.entries()) {
-          const id = drawSeedOf(TAG + 1, i);
-          const { at, way } = from(site.end, ...hand.at);
-          const faces = turnedInto(way, hand.faces);
-          const leans = hand.work !== 'note' && (time + 11.3 * i) % RESTS.every < RESTS.lasts;
-          const one = place({ at, way: faces }, {
-            ...{ kind: 'person', stays: true, drawSeed: id },
-            people: [{ figure: 'adult', kind: 'crew', paint: Paint.orange, lateral: 0, back: 0, flap: 0 }],
-            ...(leans ? { work: 'lean' } : { work: hand.work, worked: time / hand.seconds }),
-            ...(hand.throws && !leans && { throws: { to: ground.lngLat(from(site.end, ...hand.throws).at), what: 'gravel' } }),
-          }, 'Road builder'); // prettier-ignore
-          if (one) this.answers(one, at, poked, scene);
+        for (const { at, faces, throws, ...hand } of HANDS) {
+          const pose = from(site.end, ...at);
+          crew.hand({
+            ...hand,
+            pose: { at: pose.at, way: turnedInto(pose.way, faces) },
+            throws: throws && from(site.end, ...throws).at,
+            label: 'Road builder',
+          });
         }
     }
     const out = storm ? [] : this.strollers.on(walks, time, minutes, rain, midnight === undefined);
     let fastest = 0;
     for (const one of out) {
-      const agent = place(one, lookOf(one, rain), LABELS[one.does]);
+      const agent = crew.place(one, lookOf(one, rain), LABELS[one.does]);
       if (!agent) continue;
       fastest = Math.max(fastest, one.pace);
-      this.answers(agent, one.at, poked, scene);
+      crew.answers(agent, one.at);
     }
-    this.speak(added, scene);
+    const { added } = crew;
+    const hands = added.filter(({ people }) => people?.[0]?.kind === 'crew');
+    const others = added.filter((one) => (one.people || one.vehicle === 'bicycle') && !hands.includes(one)); // prettier-ignore
+    const noon = minutes > 10 * 60 && minutes < 15 * 60; // prettier-ignore
+    crew.speaks(hands, ROADWORK.shows, site?.paving ? MOODS.pours : noon ? MOODS.noon : MOODS.crew); // prettier-ignore
+    crew.speaks(others, ROADWORK.strollers, MOODS.strollers);
     return { added, ...(fastest && { fastest }) };
   }
 
-  /** Whoever was clicked waves back. */
-  private answers(
-    agent: VisibleAgent,
-    at: Spot,
-    poked: Spot | undefined,
-    { wide, time }: WildScene,
-  ) {
-    const id = agent.drawSeed!;
-    const [least, characters] = ROADWORK.near;
-    if (poked && apart(poked, at) < Math.max(least, characters * wide)) this.waved.set(id, time);
-    const since = this.waved.get(id);
-    if (since === undefined) return;
-    if (time - since > ROADWORK.waves || time < since) this.waved.delete(id);
-    else agent.emoji = { id: `road/${id}/${since}`, subject: 'person', mood: 'wave', poke: true };
+  /** The roller, back and forth from so far along. */
+  private rolls(way: Way, near: number, { time, minutes, midnight }: WildScene, works: boolean) {
+    const { pose, moves } = rollerAt(tillClock(time, minutes, midnight), way, near);
+    this.crew.place(pose, { kind: 'vehicle', vehicle: 'roller', paint: Paint.yellow, ...(works && moves ? { dusty: 0.35 } : { parked: true }) }, works ? 'Road roller' : 'Road roller, parked'); // prettier-ignore
   }
 
-  /** One of the crew, and one of those out for a walk, shows how it is, now and then. */
-  private speak(added: readonly VisibleAgent[], { time, minutes }: WildScene) {
-    const noon = minutes > 10 * 60 && minutes < 15 * 60;
-    const crew = added.filter(({ people }) => people?.[0]?.kind === 'crew');
-    const others = added.filter((one) => (one.people || one.vehicle === 'bicycle') && !crew.includes(one)); // prettier-ignore
-    for (const [all, { every, lasts }, moods] of [
-      [crew, ROADWORK.shows, noon ? MOODS.noon : MOODS.crew],
-      [others, ROADWORK.strollers, MOODS.strollers],
-    ] as const) {
-      const turn = Math.floor(time / every);
-      if (!all.length || time - turn * every > lasts) continue;
-      // By who they are and not by how many there are, or it would jump as one comes into view.
-      const rank = (one: VisibleAgent) => sample(one.drawSeed!, turn, 31);
-      const one = all.reduce((best, each) => (rank(each) < rank(best) ? each : best));
-      if (one.emoji) continue;
-      const mood = moods[turn % moods.length]!;
-      one.emoji = { id: `road/${one.drawSeed}/${turn}`, subject: one.kind === 'vehicle' ? 'driver' : 'person', mood }; // prettier-ignore
+  /** Those who pour the concrete of a road, where they have come to by today. */
+  private paves(way: Way, paving: Paving, scene: WildScene, works: boolean) {
+    const { crew } = this;
+    const front = frontOn(paving, this.day());
+    if (front === undefined || front >= way.length) return;
+    const at = (along: number, aside: number) =>
+      besideWay(way, clamp(front + along, 1, way.length - 1), aside);
+    for (const [kind, along, aside, length, width, name] of PAVING.things)
+      if (front + along < way.length - 6)
+        crew.thing(at(along, aside), { kind, length, width, amount: 0.8 }, name);
+    if (front + PAVING.roller + 30 < way.length)
+      this.rolls(way, front + PAVING.roller, scene, works);
+    if (!works || scene.rain > PAVING.rain) return;
+    const { truck, hands } = PAVING;
+    // With its tail at what it pours, and its cab where it came from: over the gravel that is still bare.
+    if (front + truck[0] < way.length - 6)
+      crew.place(at(truck[0], truck[1]), { kind: 'vehicle', vehicle: 'mixertruck', paint: Paint.white }, 'Concrete mixer truck'); // prettier-ignore
+    for (const {
+      at: [along, aside],
+      faces,
+      ...hand
+    } of hands) {
+      const pose = at(along, aside);
+      crew.hand({ ...hand, pose: { at: pose.at, way: turnedInto(pose.way, faces) } , label: 'Road builder' }); // prettier-ignore
     }
   }
 
   poke(at: LngLat) {
-    this.poked = at;
+    this.crew.poke(at);
   }
   clear() {
-    this.poked = undefined;
-    this.waved.clear();
+    this.crew.clear();
     this.strollers.clear();
   }
 }
@@ -217,16 +196,10 @@ const from = ({ at, into }: End, back: number, aside: number): Pose => ({
   at: plus(plus(at, into, back), [-into[1], into[0]], aside),
   way: into,
 });
-/** A way that is so far along another and so far to its side. */
-const turnedInto = (way: Spot, [along, aside]: Spot): Spot => {
-  const far = Math.hypot(along, aside);
-  return [(way[0] * along - way[1] * aside) / far, (way[1] * along + way[0] * aside) / far];
-};
-
 /** It goes back and forth, and over on the next lane while it sets off. */
-export function rollerAt(clock: number, way: Laid['walks'][number]['way']) {
-  const { from: near, to, pace, lanes } = ROADWORK.roller;
-  const far = Math.max(1, Math.min(to, way.length - 8) - near);
+export function rollerAt(clock: number, way: Way, near: number = ROADWORK.roller.from) {
+  const { from: least, to, pace, lanes } = ROADWORK.roller;
+  const far = Math.max(1, Math.min(near + to - least, way.length - 8) - near);
   // Slower at both ends: a pass takes so much longer than at full speed.
   const seconds = (far / pace) * (Math.PI / 2);
   const pass = Math.floor(clock / seconds);

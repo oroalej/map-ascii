@@ -1,0 +1,55 @@
+{
+  "id": "grounds/pacol-cararayan-road",
+  "title": "New road through the fields between Pacol and Cararayan, under construction",
+  "roads": [
+    {
+      "replaces": ["osm:way/600052118"],
+      "width_m": 8,
+      "paving": { "since": "2026-11-02", "m_per_day": 3 },
+      "pieces": [
+        {
+          "line": [
+            [123.2307, 13.6373],
+            [123.23108, 13.63733],
+            [123.23156, 13.637335],
+            [123.23202, 13.637417],
+            [123.23247, 13.637532],
+            [123.232925, 13.637619],
+            [123.233588, 13.637746],
+            [123.234264, 13.637896],
+            [123.234938, 13.638062],
+            [123.235595, 13.638269],
+            [123.236264, 13.63847],
+            [123.2367, 13.638624],
+            [123.237093, 13.638797],
+            [123.237525, 13.638968],
+            [123.237916, 13.639177],
+            [123.238219, 13.639503],
+            [123.23847, 13.639886],
+            [123.238668, 13.640011],
+            [123.239124, 13.640115],
+            [123.2396, 13.64015],
+            [123.24025, 13.64033]
+          ],
+          "made": "earth",
+          "from": 2025,
+          "shut": ["start", "end"]
+        }
+      ]
+    }
+  ],
+  "status": "draft",
+  "credit": "Road between Pacol and Cararayan: contains modified Copernicus Sentinel data 2023-2026; © OpenStreetMap contributors",
+  "sources": [
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Its line and where it ends in the west, from the mean of eight pictures between 2025-08-18 and 2026-11-11, 10 m to a pixel; its width of 8 m is an estimate from how wide the pale strip looks in them. Not there on 2025-03-31, partly on 2025-04-23, all of it on 2025-08-18. Up to 2026-12-24 its color is that of gravel or earth: the concrete at its east end, when that began and how fast it grows are made up, as are the barriers, the crew and their machines. No name, builder or purpose was found."
+    },
+    {
+      "title": "OpenStreetMap: way 600052118",
+      "url": "https://www.openstreetmap.org/way/600052118",
+      "note": "The residential street without a name that ran there before, along the same course."
+    }
+  ]
+}

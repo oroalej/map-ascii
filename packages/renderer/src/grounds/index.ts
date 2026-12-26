@@ -28,7 +28,11 @@ import { Bath } from './springs/plan';
 import { Open, type OpenDay } from './open';
 import { Power } from './power';
 import { PowerPeople } from './power/people';
+import { dayOf, Rebuilt, streetOf } from './rebuilt';
+import { Rebuilders } from './rebuilt/crew';
 import { RoadWork } from './roadwork';
+import { layRoads } from './roadwork/layout';
+import { Slabs } from './roadwork/paving';
 import { Tilling } from './tilled';
 
 /** What the legend calls them. */
@@ -67,7 +71,18 @@ export class Grounds extends Troops {
     const open = (this.open = new Open(laid.open, ground));
     this.power = new PowerPeople(laid.stations ?? [], ground);
     const steel = new Power(laid.stations ?? [], laid.lines ?? [], ground);
-    this.stand = steel.draw;
+    const streets = (laid.streets ?? []).map((street) => streetOf(street, ground));
+    const [day, roads] = [() => this.day, laid.roads ?? []];
+    const works = dayOf(day);
+    const rebuilt = new Rebuilt(streets, ground, works);
+    // Each road that they pave has a crew and barriers of its own.
+    const paved = roads.filter((road) => road.paving);
+    const slabs = new Slabs(paved.map((road) => ({ way: layRoads([road], (at) => ground.meters(at)).site!.way, wide: road.wide, paving: road.paving! })), ground, day); // prettier-ignore
+    this.byways = slabs.far;
+    this.stand = (...given) => {
+      steel.draw(...given);
+      rebuilt.stand(...given);
+    };
     this.lawns = (...given) => {
       open.draw(...given);
       mowing.draw(...given);
@@ -75,6 +90,8 @@ export class Grounds extends Troops {
       pools.draw(...given);
       cleared.draw(...given);
       steel.lay(...given);
+      slabs.draw(...given);
+      rebuilt.lay(...given);
     };
     this.troops = [
       new Golfers(courses, ground),
@@ -85,7 +102,12 @@ export class Grounds extends Troops {
       tilling,
       new Bathers(baths, ground),
       open,
-      new RoadWork(laid.roads ?? [], ground),
+      new RoadWork(
+        roads.filter((road) => !road.paving),
+        ground,
+      ),
+      ...paved.map((road, i) => new RoadWork([road], ground, day, i + 1)),
+      new Rebuilders(streets, ground, works),
       this.power,
     ];
     const meters = (places: readonly LngLat[]) => places.map((at) => ground.meters(at));
@@ -94,14 +116,7 @@ export class Grounds extends Troops {
         const ring = meters(places);
         return { name, ring, box: around(ring) };
       });
-    const {
-      tilled = [],
-      landfills = [],
-      depots = [],
-      stations = [],
-      roads = [],
-      sites = [],
-    } = laid;
+    const { tilled = [], landfills = [], depots = [], stations = [], sites = [] } = laid;
     this.parts = [
       ...those('large-fields', tilled.map(({ ring }) => ring)),
       ...those('open-country', (laid.open?.fields ?? []).map(({ ring }) => ring)),
@@ -123,6 +138,9 @@ export class Grounds extends Troops {
       },
     };
   }
+
+  /** The day that works on them have come to (since 1970): none in an earlier year. */
+  day?: number | undefined;
 
   /** What day it is, and how much rain runs off, for the open country: also while nobody is out there. */
   goesBy(now: OpenDay) {
@@ -149,6 +167,8 @@ export class Grounds extends Troops {
 
   /** What of them has a look of its own in the sun, and is drawn over it (drawings/sunshine.ts). */
   readonly lawns: Drawing;
+  /** The roads that are built, from where all streets are lines, over those (drawings.ts). */
+  readonly byways: Drawing;
   /** What stands there, over whatever else does: called for once in a frame (drawings.ts). */
   readonly stand: Drawing;
   private readonly power: PowerPeople;

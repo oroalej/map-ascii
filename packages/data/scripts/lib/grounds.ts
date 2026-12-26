@@ -17,6 +17,7 @@ import {
   type Oval,
   type PowerLine,
   type PowerStation,
+  type RebuiltStreet,
   type Springs,
 } from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
@@ -231,7 +232,7 @@ const depotOf = (
 });
 /** A road's pieces, each with a name of its own; those of one road that meet share the place where they do. */
 const roadsOf = (id: string, roads: NonNullable<LaidGrounds['roads']>): ClosedRoad[] =>
-  roads.flatMap(({ name, width_m, pieces }, r) =>
+  roads.flatMap(({ name, width_m, pieces, replaces, paving }, r) =>
     pieces.map(({ line, made, from, shut }, i) => ({
       id: `${id.replace('grounds/', '')}/${r + 1}-${i + 1}`,
       ...(name && { name }),
@@ -240,8 +241,90 @@ const roadsOf = (id: string, roads: NonNullable<LaidGrounds['roads']>): ClosedRo
       made,
       ...(from !== undefined && { from }),
       ...(shut && { shut }),
+      ...(replaces && { instead: replaces }),
+      ...(paving && i === pieces.length - 1 && { paving: { since: dayOf(paving.since), pace: paving.m_per_day } }), // prettier-ignore
     })),
   );
+
+const dayOf = (date: string) => Date.parse(date) / 86_400_000;
+/** Along a rebuilt street: how long the stretches are whose room is told, and the most of it that anybody needs, m. */
+const ROOM = { every: 24, most: 3.6, step: 0.4, joins: 3, wall: 0.3 } as const;
+
+/**
+ * A street that is rebuilt, from where they begin: with what comes in from the sides, and how much
+ * room the houses leave beside it.
+ */
+export function rebuiltOf(
+  { name, osm_id, width_m: wide, line: ends, since, until }: NonNullable<LaidGrounds['rebuilt']>,
+  mapped: readonly Feature[],
+): RebuiltStreet {
+  const own = mapped.find(({ properties }) => properties?.id === osm_id);
+  if (own?.geometry.type !== 'LineString')
+    throw new Error(`${name}: the map has no street ${osm_id}`);
+  const places = own.geometry.coordinates.map(([lng, lat]): LngLat => [
+    round(lng!, 6),
+    round(lat!, 6),
+  ]);
+  const far = ([lng, lat]: LngLat) => Math.hypot(lng - ends[0][0], lat - ends[0][1]);
+  const line = far(places[0]!) < far(places.at(-1)!) ? places : places.reverse();
+  const { at } = plane(line[0]!);
+  const spots = line.map(at);
+  const starts = [0];
+  for (let i = 1; i < spots.length; i++) starts.push(starts[i - 1]! + Math.hypot(spots[i]![0] - spots[i - 1]![0], spots[i]![1] - spots[i - 1]![1])); // prettier-ignore
+  const total = starts.at(-1)!;
+  /** How far along it a place is, how far off, and on which side: 1 is its right. */
+  const beside = ([x, y]: Spot) => {
+    let best = { along: 0, off: Infinity, side: 1 };
+    for (let i = 1; i < spots.length; i++) {
+      const [[ax, ay], [bx, by]] = [spots[i - 1]!, spots[i]!];
+      const [dx, dy] = [bx - ax, by - ay];
+      const long = Math.hypot(dx, dy) || 1;
+      const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / long ** 2));
+      const [ox, oy] = [x - ax - t * dx, y - ay - t * dy];
+      const off = Math.hypot(ox, oy);
+      if (off < best.off) best = { along: starts[i - 1]! + t * long, off, side: Math.sign(dx * oy - dy * ox) || 1 }; // prettier-ignore
+    }
+    return best;
+  };
+  const mouths: RebuiltStreet['mouths'] = [];
+  const room = [0, 1].map(() => Array.from({ length: Math.ceil(total / ROOM.every) }, () => ROOM.most)) as RebuiltStreet['room']; // prettier-ignore
+  const [first] = line;
+  const near = ([lng, lat]: Position) => Math.abs(lng! - first![0]) < 0.03 && Math.abs(lat! - first![1]) < 0.03; // prettier-ignore
+  for (const { geometry, properties } of mapped) {
+    if (geometry.type === 'LineString' && properties?.id !== osm_id) {
+      const all = geometry.coordinates;
+      if (!near(all[0]!)) continue;
+      for (const [end, next] of [
+        [all[0]!, all[1]!],
+        [all.at(-1)!, all.at(-2)!],
+      ] as const) {
+        const { along, off } = beside(at(end));
+        if (off > ROOM.joins || along < 1 || along > total - 1) continue;
+        mouths.push([Math.round(along), beside(at(next)).side, (Number(properties?.width) || 3) / 2]); // prettier-ignore
+      }
+    }
+    if (properties?.class !== 'building' || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')) continue; // prettier-ignore
+    const rings = geometry.type === 'Polygon' ? [geometry.coordinates[0]!] : geometry.coordinates.map(([outer]) => outer!); // prettier-ignore
+    for (const ring of rings) {
+      if (!near(ring[0]!)) continue;
+      const corners = ring.map(at);
+      for (let i = 1; i < corners.length; i++) {
+        const [[ax, ay], [bx, by]] = [corners[i - 1]!, corners[i]!];
+        const parts = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay)));
+        for (let part = 0; part <= parts; part++) {
+          const t = part / parts;
+          const { along, off, side } = beside([ax + (bx - ax) * t, ay + (by - ay) * t]);
+          const free = room[side < 0 ? 0 : 1];
+          const piece = Math.floor(along / ROOM.every);
+          const left = Math.max(0, Math.floor((off - wide / 2 - ROOM.wall) / ROOM.step) * ROOM.step); // prettier-ignore
+          if (along > 0 && along < total && left < free[piece]!) free[piece] = round(left, 1);
+        }
+      }
+    }
+  }
+  mouths.sort(([a], [b]) => a - b);
+  return { id: osm_id, name, line, wide, days: [dayOf(since), dayOf(until)], mouths, every: ROOM.every, room }; // prettier-ignore
+}
 const stationOf = (id: string, station: NonNullable<LaidGrounds['station']>): PowerStation => {
   const { name, yard, gravel, gates, frames, buses, banks, transformers, height_m } = station;
   return {
@@ -296,6 +379,7 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   roads: packs.flatMap(({ id, roads }) => (roads ? roadsOf(id, roads) : [])),
   stations: packs.flatMap(({ id, station }) => (station ? [stationOf(id, station)] : [])),
   lines: packs.flatMap(({ id, power_lines }) => (power_lines ? linesOf(id, power_lines) : [])),
+  streets: packs.flatMap(({ rebuilt }) => (rebuilt ? [rebuiltOf(rebuilt, mapped)] : [])),
   sites: packs.flatMap(({ id, site }) => (site ? [siteOf(id, site)] : [])),
 });
 
