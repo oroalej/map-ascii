@@ -8,7 +8,7 @@ import { startSoundscape } from './soundscape';
 // What has a recording is loaded instead: see recorded.test.ts.
 vi.mock('./recordings.json', () => ({ default: {} }));
 
-const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
+const param = () => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() });
 let context: FakeContext;
 class FakeContext {
   state = 'suspended';

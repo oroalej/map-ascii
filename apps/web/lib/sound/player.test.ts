@@ -4,7 +4,7 @@ import { Player } from './player';
 import type { LoopName, SoundName } from './synth';
 import { takesOf } from './takes';
 
-const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
+const param = () => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() });
 const node = (extra: object = {}) => ({
   connect: (to: unknown) => to,
   disconnect: vi.fn(),
@@ -62,7 +62,7 @@ function listen(name: LoopName, seconds: number) {
 }
 
 it('never plays the same take of a call twice in a row', () => {
-  for (let i = 0; i < 60; i++) player.play('bark', LEVEL);
+  for (let i = 0; i < 60; i++) player.play('bounce', LEVEL);
   const names = sources.map(({ name }) => name);
   expect(names).toHaveLength(24);
   names.slice(1).forEach((name, i) => expect(name).not.toBe(names[i]));
@@ -80,6 +80,54 @@ it('has tall buildings throw a horn back, and nothing else', () => {
   // They all share one echo.
   player.play('carHorn', LEVEL);
   expect(createDelay).toHaveBeenCalledTimes(3);
+});
+
+it('leaves out a call that would be lost, but never an answer to a click', async () => {
+  const crowd = ['crowd', 'tricycle', 'mall', 'crickets', 'sizzle'] as const;
+  player.setLoops(new Map(crowd.map((name) => [name, LEVEL])), 0);
+  const loops = sources.length;
+  const soft = { gain: 0.05, pan: 0 };
+  player.play('meow', soft);
+  expect(sources).toHaveLength(loops);
+  await player.answer('meow', soft);
+  expect(sources).toHaveLength(loops + 1);
+});
+
+it('has everything else dip under what leads, as it is heard, and come back', () => {
+  const gains: ReturnType<typeof param>[] = [];
+  const { createGain } = context;
+  context.createGain = () => {
+    const gain = param();
+    gains.push(gain);
+    return node({ gain });
+  };
+  try {
+    // The first is all there is to hear, the next two the ways into it.
+    player = new Player(context as unknown as AudioContext);
+    const [, ...beds] = gains;
+    const dips = () => beds.map(({ setTargetAtTime }) => setTargetAtTime.mock.calls);
+    const crowd = new Map([['crowd', LEVEL]] as const);
+    player.setLoops(crowd, 0);
+    expect(dips()).toEqual([[], []]);
+    // Right as it is heard, and not when the loops are looked at next.
+    player.play('trainHorn', LEVEL, 0.3);
+    const down = [expect.closeTo(0.55), expect.closeTo(0.3, 1), 0.05];
+    expect(dips()).toEqual([[down], [down]]);
+    context.currentTime = 3;
+    player.setLoops(crowd, 3000);
+    const up = [1, expect.closeTo(3.3, 1), 0.4];
+    expect(dips()).toEqual([
+      [down, up],
+      [down, up],
+    ]);
+    // Once it is over there is nothing left to set.
+    context.currentTime = 5;
+    player.setLoops(crowd, 5000);
+    player.setLoops(crowd, 5250);
+    expect(dips()[0]).toHaveLength(2);
+  } finally {
+    context.createGain = createGain;
+  }
 });
 
 it('leaves everyone the horn they have', () => {
