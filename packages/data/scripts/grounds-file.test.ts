@@ -7,13 +7,6 @@ const generated = import.meta.glob('../../../apps/web/public/tiles/naga.grounds.
   import: 'default',
 });
 const [grounds] = Object.values(generated);
-type Pack = { life: { works: { depot: { at: [number, number] } } } };
-const packs = import.meta.glob('../../content/cities/naga/city.json', {
-  eager: true,
-  import: 'default',
-});
-const [city] = Object.values(packs) as Pack[];
-
 it('ships the nine holes of the golf course and the ponds, in a small file', () => {
   if (!isGrounds(grounds)) throw new Error('not grounds');
   expect(gzipSync(JSON.stringify(grounds)).length).toBeLessThan(8 * 1024);
@@ -25,14 +18,18 @@ it('ships the nine holes of the golf course and the ponds, in a small file', () 
   expect(grounds.ponds.length).toBeGreaterThan(5);
 });
 
-it('ships the yard of the road machines, with its gate where the city sends them from', () => {
+it('ships the yards of the road machines and of the trucks that mend power lines', () => {
   if (!isGrounds(grounds)) throw new Error('not grounds');
-  const [depot] = grounds.depots!;
   const { lat, lng } = { lat: 111_000, lng: 108_000 };
   const apart = ([ax, ay]: readonly number[], [bx, by]: readonly number[]) => Math.hypot((ax! - bx!) * lng, (ay! - by!) * lat); // prettier-ignore
-  const gate = city!.life.works.depot.at;
-  for (const end of [depot!.in, depot!.out]) expect(apart(gate, end)).toBeLessThan(20);
-  expect(apart(depot!.in, depot!.row.from)).toBeLessThan(40);
-  expect(depot!.things[0]!.kind).toBe('gravel');
-  expect(new Set(depot!.row.crafts)).toEqual(new Set([null, 'dumptruck', 'grader', 'roller', 'bulldozer'])); // prettier-ignore
+  const depots = grounds.depots!;
+  const roads = depots.find(({ serves }) => !serves)!,
+    power = depots.find(({ serves }) => serves === 'power')!;
+  expect(depots).toHaveLength(2);
+  for (const { in: enters, out } of depots) expect(apart(enters, out)).toBeLessThan(40);
+  expect(apart(roads.in, roads.row.from)).toBeLessThan(40);
+  expect(roads.things[0]!.kind).toBe('gravel');
+  expect(new Set(roads.row.crafts)).toEqual(new Set([null, 'dumptruck', 'grader', 'roller', 'bulldozer'])); // prettier-ignore
+  expect(new Set(power.row.crafts)).toEqual(new Set([null, 'linetruck']));
+  expect(new Set(power.things.map(({ kind }) => kind))).toEqual(new Set(['reels', 'poles', 'transformers', 'hut', 'floodlight'])); // prettier-ignore
 });

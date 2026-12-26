@@ -41,10 +41,17 @@ const LANDS = 1.2;
 /** And after a neighbor began to swing a bucket the water is out of it (`WORK.bucket`). */
 const SPLASHES = 0.75;
 /** Who beeps as it backs up. */
-const BEEPS: ReadonlySet<string | undefined> = new Set(['garbagetruck', 'dumptruck', 'grader']);
+const BEEPS: ReadonlySet<string | undefined> = new Set([
+  'garbagetruck',
+  'dumptruck',
+  'grader',
+  'linetruck',
+]);
 /** Gravel and soil that fall into a truck or out of it, and an engine as large as that: deeper than what lies about, or a car. */
 const FALLS = 0.72;
 const LARGE = 0.8;
+/** Chains round a reel of wire are lighter than the tracks of a bulldozer. */
+const REEL = 1.15;
 /** Nothing quieter than this is worth a voice. */
 const FAINT = 0.004;
 /** Whoever wasn't looked at for this long, s, may have done anything since. */
@@ -57,8 +64,8 @@ type Machine = { starts: boolean; hauls: SoundingAgent['hauls']; full: boolean }
 
 /**
  * Those at work on the streets: the garbage truck and its crew, those who mend the road, and those
- * who build a house, and the machines of the roads department. And the children who cheer at a train, the neighbors at a fire, and whoever
- * backs up a bus or truck.
+ * who build a house, and the machines in the yards of the roads department and the power company. And
+ * the children who cheer at a train, the neighbors at a fire, and whoever backs up a bus or truck.
  */
 export class Crews {
   private looked = -Infinity;
@@ -124,7 +131,8 @@ export class Crews {
       if (
         agent.vehicle === 'excavator' ||
         agent.vehicle === 'dumptruck' ||
-        agent.vehicle === 'grader'
+        agent.vehicle === 'grader' ||
+        agent.vehicle === 'linetruck'
       ) {
         // prettier-ignore
         const { starts, hauls, arm } = agent,
@@ -134,7 +142,10 @@ export class Crews {
         const varied = 0.94 + 0.12 * Math.random();
         if (is.starts && !was?.starts) hear(agent, 'restart', LARGE * varied);
         // A bucket that empties, and a truck that brings gravel or gets soil; branches drag over its edge.
-        if (was?.full && !is.full) hear(agent, 'gravel', FALLS * varied);
+        // The chains of a crane as a reel of wire comes up, and as it is set down.
+        if (agent.vehicle === 'linetruck') {
+          if (arm && was && was.full !== is.full) hear(agent, 'clank', REEL * varied);
+        } else if (was?.full && !is.full) hear(agent, 'gravel', FALLS * varied);
         if (was && !arm && was.hauls !== hauls)
           if (hauls === 'branches') hear(agent, 'limbDrag', varied);
           else if (hauls === 'soil' || (was.hauls === 'gravel' && !hauls)) hear(agent, 'gravel', 0.8 * FALLS * varied); // prettier-ignore

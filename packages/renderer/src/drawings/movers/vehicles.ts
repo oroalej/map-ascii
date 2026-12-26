@@ -1,6 +1,7 @@
 /**
  * Vehicles, boats and trains, and the boat that comes to the rescue.
  */
+import { WORKS } from '../../characters';
 import { BirdPose } from '../../life/birds';
 import { CellBit } from '../../life/config';
 import { flashLit } from '../../life/lamps';
@@ -94,7 +95,7 @@ const LOADS = [0xb98a58, 0, 0xb98a58, 0xd9c9a3, 0xb9c84a, 0xc9b163];
 
 /** What a dump truck has on its bed, by its looks, and what color that is. */
 const HAULS = [undefined, 'gravel', 'soil', 'branches'] as const;
-const HAULED = { gravel: 0xb4b2ac, soil: 0xa8744a, branches: 0x6fae4a } as const;
+const HAULED = { gravel: 0xb4b2ac, soil: 0xa8744a, branches: 0x6fae4a, reel: WORKS.reels } as const;
 
 const TARPS = [Paint.blue, Paint.green, Paint.orange];
 
@@ -248,19 +249,25 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
   const way = wayOf(pen, ways);
   pen.drawnAt = (way / ways) * 2 * Math.PI;
   const look =
-    name === 'garbagetruck' || name === 'linetruck'
-      ? +!!(agent.loading ?? agent.boom)
-      : name === 'roller'
-        ? +!!agent.parked
-        : name === 'tractor'
-          ? (agent.pulls ?? 0)
-          : name === 'dumptruck'
-            ? HAULS.indexOf(agent.hauls)
-            : agent.loading
-              ? 3
-              : id === undefined
-                ? 0
-                : lookOf(id) % (fine?.length ?? 1);
+    name === 'garbagetruck'
+      ? +!!agent.loading
+      : name === 'linetruck'
+        ? agent.boom || agent.arm
+          ? 1
+          : agent.hauls
+            ? 2
+            : 0
+        : name === 'roller'
+          ? +!!agent.parked
+          : name === 'tractor'
+            ? (agent.pulls ?? 0)
+            : name === 'dumptruck'
+              ? HAULS.findIndex((one) => one === agent.hauls)
+              : agent.loading
+                ? 3
+                : id === undefined
+                  ? 0
+                  : lookOf(id) % (fine?.length ?? 1);
   const wake = (agent.wake ?? 0) > 0.25;
   const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
   // It is up on the bed of a tow truck, or a wheel of it is up from a pothole.

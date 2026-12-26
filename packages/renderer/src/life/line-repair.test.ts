@@ -20,6 +20,8 @@ const release = vi.fn(),
 /** Whether there is a curb from where they could get to it. */
 let room: boolean;
 const couldStop = vi.fn(() => room);
+/** The yards in the city. */
+let depots: unknown[];
 let repair: LineRepair;
 beforeEach(() => {
   orders = [];
@@ -30,7 +32,13 @@ beforeEach(() => {
   couldStop.mockClear();
   room = true;
   const send = (order: ServiceOrder) => (orders.push(order), order.scout ? scouted : run);
-  const world = { service: { send, release, cancel, couldStop } };
+  depots = [];
+  const world = {
+    service: { send, release, cancel, couldStop },
+    get depots() {
+      return depots;
+    },
+  };
   repair = new LineRepair(world as unknown as LifeWorld);
 });
 /** One step of the simulation, with the truck standing at the pole for so long by now. */
@@ -133,6 +141,20 @@ describe('the call', () => {
     // Another line is another truck.
     step(undefined, { ...call, id: 5 });
     expect(orders.map(({ id }) => id)).toEqual(['line/4', 'line/4', 'line/5']);
+  });
+
+  it('has one come from the yard of the power company, if the city has one', () => {
+    const lends = vi.fn<(errand: { id: string }) => { run?: Run }>(() => lent),
+      recalls = vi.fn(),
+      lent: { run?: Run } = {};
+    depots = [{ depot: {} }, { depot: { serves: 'power' }, lends, recalls }];
+    expect(step()).toBe('coming');
+    expect(lends).toHaveBeenCalledWith(expect.objectContaining({ id: 'line/4' }));
+    // It gets out on the streets only later on.
+    lent.run = run;
+    expect([step(), step(0)]).toEqual(['coming', 'working']);
+    step(undefined, null);
+    expect([recalls.mock.calls, cancel.mock.calls, orders]).toEqual([[['line/4']], [], []]);
   });
 
   it('leaves everything alone when there is none', () => {

@@ -114,7 +114,7 @@ export interface LifeHost {
   setEmergency(data?: EmergencyData): void;
   /** The city's farms, once it is known how they lie (fields/lay.ts). */
   setFarmland(farmland: LifeInit['farmland']): void;
-  /** The landfill and the yard of road machines, once somebody comes near one (life/landfill/, life/depot/). */
+  /** The landfill and the yards of road machines and of the power company, once somebody comes near one (life/landfill/, life/depot/). */
   setGrounds(grounds: Pick<Grounds, 'landfills' | 'depots'>): void;
   /** Drop replies produced under a previous season without resetting the population. */
   invalidateFrame(): void;

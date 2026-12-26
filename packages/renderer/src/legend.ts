@@ -70,7 +70,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'covers' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'landfill' | 'machine-yard' | 'large-fields' | 'power-station' | 'closed-road' | 'courts' | 'pumps' | 'golf' | 'golfcart' | 'night-tables' | 'grills' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
+  | `info:${'shops' | 'tarps' | 'covers' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'landfill' | 'machine-yard' | 'power-yard' | 'large-fields' | 'power-station' | 'closed-road' | 'courts' | 'pumps' | 'golf' | 'golfcart' | 'night-tables' | 'grills' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -253,6 +253,7 @@ const WILD: readonly (readonly [
     | 'billboards'
     | 'landfill'
     | 'machine-yard'
+    | 'power-yard'
     | 'large-fields'
     | 'power-station'
     | 'closed-road'
@@ -286,6 +287,7 @@ const WILD: readonly (readonly [
   ['billboards', 'Billboards (illustrative)', '|SALE|', 0xe04838],
   ['landfill', 'Landfill at work (simulated)', '%*&:~', 0xb08a5c],
   ['machine-yard', 'Yard of road machines (simulated)', '#=%.:', 0xf2b632],
+  ['power-yard', 'Yard of the power company (simulated)', '[#]=8', 0xffa52e],
   ['large-fields', 'Large fields worked by tractors (illustrative)', '=:=|', 0xc4643c],
   ['power-station', 'Power station and its lines (illustrative)', 'XxX#~', 0xd3dcec],
   ['closed-road', 'Unfinished road, closed to traffic (illustrative)', '=:+=', 0xe0674a],

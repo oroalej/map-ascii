@@ -26,7 +26,8 @@ import { RoadWork } from './roadwork';
 import { Tilling } from './tilled';
 
 /** What the legend calls them. */
-type Name = 'large-fields' | 'landfill' | 'machine-yard' | 'power-station' | 'closed-road';
+type Name =
+  'large-fields' | 'landfill' | 'machine-yard' | 'power-yard' | 'power-station' | 'closed-road';
 /** One of them, and its outline, m. */
 type Part = { name: Name; ring: Spot[]; box: Box };
 /** How far beside a road that isn't open yet nothing is grown, m. */
@@ -75,7 +76,7 @@ export class Grounds extends Troops {
     this.parts = [
       ...those('large-fields', tilled.map(({ ring }) => ring)),
       ...those('landfill', landfills.map(({ yard }) => yard)),
-      ...those('machine-yard', depots.map(({ bare }) => bare)),
+      ...depots.flatMap(({ serves, bare, store }) => those(serves ? 'power-yard' : 'machine-yard', store ? [bare, store] : [bare])),
       ...those('power-station', stations.flatMap(({ yard, gravel }) => [yard, ...gravel])),
       ...roads.map(({ line, wide }): Part => {
         const ring = bandOf(meters(line), wide / 2 + VERGE);
@@ -94,7 +95,7 @@ export class Grounds extends Troops {
 
   /** All that no farm lies on. */
   private readonly parts: readonly Part[];
-  /** Where there are no farms: the large fields, the bare ground of a landfill or a yard of road machines, a power station and a road that isn't open yet. */
+  /** Where there are no farms: the large fields, the bare ground of a landfill or a yard, a power station and a road that isn't open yet. */
   readonly taken: Taken;
 
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */

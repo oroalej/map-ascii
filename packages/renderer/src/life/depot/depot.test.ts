@@ -13,7 +13,7 @@ const facing = (x: number, y: number, way: number) => [...place(x, y), way] as F
 const ring = (points: readonly (readonly [number, number])[]) => points.map(([x, y]) => place(x, y)); // prettier-ignore
 /** South of a street that runs east: they come in from the east, and leave that way. */
 const DEPOT: Depot = {
-  id: 'yard',
+  id: 'yard-1',
   yard: ring([[230, 92], [345, 92], [345, 135], [230, 135]]), // prettier-ignore
   bare: ring([[232, 104], [340, 104], [340, 130], [232, 130]]), // prettier-ignore
   in: facing(307, 98.5, Math.PI),
@@ -46,11 +46,10 @@ let t: ReturnType<typeof serviceTown>;
 beforeEach(() => {
   t = serviceTown(STREETS, YARD);
   t.env = { rain: 0, minutes: 600, today: 20_000 };
-  t.world.setWorks({ depot: { at: place(307, 100) } });
   t.world.setGrounds({ depots: [DEPOT] });
 });
 const needs = (...calls: Call[]) => {
-  const world = (t.world.depot as unknown as { world: { calls: () => Call[]; tell: () => void } }).world; // prettier-ignore
+  const world = (t.world.depots[0] as unknown as { world: { calls: () => Call[]; tell: () => void } }).world; // prettier-ignore
   world.calls = () => calls;
   return vi.spyOn(world, 'tell');
 };
@@ -140,7 +139,7 @@ describe('the yard', () => {
   it('has nobody in an excavator that rests, for a click', () => {
     t.env = { ...t.env, minutes: 1300 };
     for (let i = 0; i < 80; i++) t.step(0.1);
-    const { depot } = t.world,
+    const [depot] = t.world.depots,
       { loader } = (depot as unknown as { yard: { loader: Loader } }).yard;
     expect(loader.busy).toBe(false);
     expect(depot!.tapped(loader)).toBeUndefined();
@@ -150,9 +149,7 @@ describe('the yard', () => {
     t.until(() => trucks().some(({ service }) => service), 60, 0.1);
     t.world.setGrounds({});
     t.step();
-    expect(seen()).toHaveLength(1);
-    t.world.setWorks(undefined);
-    t.step();
+    expect(seen()).toEqual([]);
     expect(trucks()).toEqual([]);
   });
 
@@ -192,8 +189,7 @@ describe('who needs a truck', () => {
   });
 
   it('gets one from the side where the yard is while that is out of view, and it goes back there', () => {
-    t.world.setGrounds({});
-    t.look([20, 40, 200, 180]);
+    t.look([20, 40, 150, 180]);
     const call = { ...crew, at: place(120, 98.5) };
     needs(call);
     const came: number[] = [];
@@ -203,9 +199,9 @@ describe('who needs a truck', () => {
       0.1,
       () => came.push(...trucks().map(({ x }) => x / homePm)),
     );
-    expect(came[0]).toBeGreaterThan(200);
+    expect(came[0]).toBeGreaterThan(150);
     expect(Math.min(...came)).toBeLessThan(120);
-    expect(came.at(-1)).toBeGreaterThan(200);
+    expect(came.at(-1)).toBeGreaterThan(150);
     expect(trucks()).toEqual([]);
     // The same crew isn't asked again at once.
     for (let i = 0; i < 60; i++) t.step(0.1);
@@ -214,12 +210,10 @@ describe('who needs a truck', () => {
 
   it('has none stand before the gate when there is no place for it in the yard', () => {
     // Two were sent while nobody saw the yard, so there all places are taken.
-    t.world.setGrounds({});
-    t.look([20, 40, 200, 180]);
+    t.look([20, 40, 150, 180]);
     needs({ ...crew, at: place(120, 98.5) }, { ...crew, id: 'repair/2', at: place(60, 98.5) });
     t.until(() => trucks().length > 0, 60, 0.1);
     t.look(YARD);
-    t.world.setGrounds({ depots: [{ ...DEPOT, row: { ...DEPOT.row, crafts: ['dumptruck', 'roller'] } }] }); // prettier-ignore
     const slow = new Map<unknown, number>();
     let most = 0;
     t.until(() => false, 200, 0.1, () => {
@@ -233,9 +227,8 @@ describe('who needs a truck', () => {
   });
 
   it('drives on if it is no longer needed once it gets there', () => {
-    t.world.setGrounds({});
-    t.look([20, 40, 200, 180]);
-    const world = (t.world.depot as unknown as { world: { calls: () => Call[] } }).world;
+    t.look([20, 40, 150, 180]);
+    const world = (t.world.depots[0] as unknown as { world: { calls: () => Call[] } }).world;
     needs({ ...crew, at: place(100, 98.5) });
     t.until(() => trucks().length > 0, 60, 0.1);
     world.calls = () => [];
@@ -253,8 +246,7 @@ describe('who needs a truck', () => {
   });
 
   it('has a branch lifted at the curb', () => {
-    t.look([20, 40, 200, 180]);
-    t.world.setGrounds({});
+    t.look([20, 40, 150, 180]);
     const branch: Call = { id: 'b', at: place(120, 107), hauls: 'branches', takes: true };
     const tell = needs(branch);
     const loads: unknown[] = [];
@@ -264,17 +256,86 @@ describe('who needs a truck', () => {
   });
 
   it('gets none where the pack has no yard', () => {
-    t.world.setWorks({});
-    expect(t.world.depot).toBeUndefined();
+    t.world.setGrounds({ landfills: [] });
+    expect(t.world.depots).toEqual([]);
     t.step();
     expect(seen()).toEqual([]);
+  });
+});
+
+describe('the yard of the power company', () => {
+  const POWER: Depot = {
+    ...{ ...DEPOT, id: 'power', serves: 'power', stands: [] },
+    row: { ...DEPOT.row, crafts: ['linetruck', 'linetruck', null, 'linetruck'] },
+    things: [
+      { kind: 'reels', at: facing(321.5, 120.5, 0), long: 9, wide: 2 },
+      { kind: 'poles', at: facing(270, 128, 0), long: 12, wide: 3 },
+    ],
+  };
+  const crews = () => t.lives().flatMap(({ movers }) => movers.filter(({ vehicle, service }) => vehicle === 'linetruck' && service)); // prettier-ignore
+  const down = { id: 1, at: place(240, 94), street: place(240, 100) } as const;
+  /** Until something is so, s at most. */
+  const until = (is: () => boolean, most: number, call?: typeof down) => {
+    for (let time = 0; time < most; time += 0.1) {
+      t.acts = call && { repair: call };
+      t.step(0.1);
+      if (is()) return true;
+    }
+    return false;
+  };
+  const labels = () => seen().map(({ fieldLabel }) => fieldLabel);
+  beforeEach(() => t.world.setGrounds({ depots: [DEPOT, POWER].slice(1) }));
+
+  it('has a crane put reels on a truck, with poles beside them', () => {
+    t.step();
+    expect(labels()).toContain('Repair truck being loaded (simulated)');
+    expect(labels()).toContain('Concrete poles (simulated)');
+    expect(seen().filter(({ arm }) => arm)).toMatchObject([{ vehicle: 'linetruck', arm: {} }]);
+    expect(until(() => seen().some(({ hauls }) => hauls === 'reel'), 20)).toBe(true);
+  });
+
+  it('sends a truck to a line that a storm brought down, at any hour, and it comes home', () => {
+    t.env = { ...t.env, minutes: 1300 };
+    for (let i = 0; i < 20; i++) t.step(0.1);
+    expect(labels().filter((one) => one?.startsWith('Repair truck'))).toHaveLength(3);
+    const repair = t.world.repair;
+    expect(until(() => crews().length > 0, 40, down)).toBe(true);
+    expect(repair.receipt?.state).toBe('coming');
+    // It left its place.
+    expect(seen().filter(({ parked, arm }) => parked && !arm)).toHaveLength(2);
+    expect(until(() => repair.receipt?.state === 'working', 150, down)).toBe(true);
+    expect(until(() => repair.receipt?.state === 'done', 60, down)).toBe(true);
+    expect(until(() => seen().filter(({ parked, arm }) => parked && !arm).length === 3, 240)).toBe(true); // prettier-ignore
+    expect(crews()).toHaveLength(0);
+  });
+
+  it('gives one that is about to leave anyway the job, and takes it back', () => {
+    t.step();
+    const { depots } = t.world;
+    t.acts = { repair: down };
+    t.step();
+    const { trips } = depots[0] as unknown as { trips: { id: string; done: boolean }[] };
+    expect(trips).toMatchObject([{ id: 'line/1', done: false }]);
+    t.acts = undefined;
+    t.step();
+    expect(trips).toMatchObject([{ id: 'line/1', done: true }]);
+    expect(until(() => crews().length > 0, 60)).toBe(true);
+  });
+
+  it('sends one from the side where it lies while it is out of view, whatever the roads need', () => {
+    t.look([20, 40, 150, 180]);
+    const spy = vi.spyOn(t.world.service, 'send');
+    needs({ id: 'a', at: place(80, 100), hauls: 'soil', takes: true, beside: [1, 0] });
+    t.acts = { repair: { ...down, at: place(90, 94), street: place(90, 100) } };
+    t.step();
+    expect(spy.mock.calls.map(([order]) => order)).toMatchObject([{ id: 'line/1', soon: true, home: POWER.in.slice(0, 2) }]); // prettier-ignore
   });
 });
 
 describe('the excavator', () => {
   it('fills a truck with its buckets, carries nothing back, and rests with nobody there', () => {
     const plan = new Plan(DEPOT);
-    const loader = new Loader(plan.digger, plan.heap, 7);
+    const loader = new Loader(plan.digger, plan.heap, 7, LOADS.buckets);
     let [time, full] = [0, false];
     for (; time < 60 && !full; time += 0.05) full = loader.step(0.05, plan.loads, true);
     const { digs, over, tips, back, buckets } = LOADS;

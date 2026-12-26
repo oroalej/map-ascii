@@ -54,22 +54,25 @@ export type Landfill = {
   /** The year it opened. */
   from?: number;
 };
-/** What stands in a yard of road machines (life/depot/). */
-export const DEPOT_CRAFTS = ['dumptruck', 'grader', 'excavator', 'bulldozer', 'roller'] as const;
+/** What stands in a yard of road machines, or of the power company (life/depot/). */
+export const DEPOT_CRAFTS = ['dumptruck', 'grader', 'excavator', 'bulldozer', 'roller', 'linetruck'] as const; // prettier-ignore
 export type DepotCraft = (typeof DEPOT_CRAFTS)[number];
-export const DEPOT_THINGS = ['gravel', 'sand', 'blocks', 'bars', 'hut', 'floodlight'] as const;
+export const DEPOT_THINGS = ['gravel', 'sand', 'blocks', 'bars', 'hut', 'floodlight', 'reels', 'poles', 'transformers'] as const; // prettier-ignore
 /** A place, and which way it faces, radians from east round through south. */
 export type Facing = [lng: number, lat: number, way: number];
 /**
  * Where a city's road machines stand. Its dump trucks and graders leave from here for work on the
- * streets and come back: from the street into a lane, along that, and backward into their bay.
+ * streets and come back: from the street into a lane, along that, and backward into their bay. One of
+ * the power company has the trucks that mend its lines.
  */
 export type Depot = {
   id: string;
+  serves?: 'power';
   /** All of its ground, not closed. */
   yard: Place[];
-  /** Of that, what is driven bare. */
+  /** Of that, what is driven bare, and where more things lie on bare ground. */
   bare: Place[];
+  store?: Place[];
   /** Where they turn off the street, and where they are back on it, each on the side they drive on and facing the way they go. */
   in: Facing;
   out: Facing;
@@ -77,7 +80,7 @@ export type Depot = {
   row: { from: Place; to: Place; crafts: (DepotCraft | null)[]; way: number };
   /** How far before the row the lane is, m. */
   lane: number;
-  /** Where one is loaded, on the lane, and the excavator that does it, with its heap: `heap` is one of `things`. */
+  /** Where one is loaded, on the lane, and the excavator or the crane that does it, with what it takes that from: `heap` is one of `things`. */
   loads: Facing;
   digger: Facing;
   heap: number;
@@ -205,11 +208,13 @@ function isLandfill(value: unknown): value is Landfill {
 }
 function isDepot(value: unknown): value is Depot {
   if (!value || typeof value !== 'object') return false;
-  const { id, yard, bare, row, lane, loads, digger, heap, stands, things, hours, ...gate } = value as Partial<Depot>; // prettier-ignore
+  const { id, serves, yard, bare, store, row, lane, loads, digger, heap, stands, things, hours, ...gate } = value as Partial<Depot>; // prettier-ignore
   return (
     typeof id === 'string' &&
+    (serves === undefined || serves === 'power') &&
     places(yard, 3) &&
     places(bare, 3) &&
+    (store === undefined || places(store, 3)) &&
     [gate.in, gate.out, loads, digger].every((at) => numbers(at, 3)) &&
     !!row &&
     places([row.from, row.to], 2) &&

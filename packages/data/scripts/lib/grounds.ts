@@ -50,7 +50,7 @@ function plane([lng0, lat0]: LngLat) {
     east = 111_320 * Math.cos((lat0 * Math.PI) / 180);
   return {
     at: ([lng, lat]: Position): Spot => [(lng! - lng0) * east, (lat0 - lat!) * north],
-    back: ([x, y]: Spot): LngLat => [round(lng0 + x / east, 6), round(lat0 - y / north, 6)],
+    back: ([x, y]: Spot, places = 6): LngLat => [round(lng0 + x / east, places), round(lat0 - y / north, places)], // prettier-ignore
   };
 }
 const round = (v: number, places: number) => Number(v.toFixed(places));
@@ -68,6 +68,9 @@ const within = ([x, y]: Spot, ring: readonly Spot[]) =>
     return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !inside : inside;
   }, false);
 const open = <T>(ring: readonly T[]) => ring.slice(0, -1);
+/** A ring traced from pictures with 10 m to a pixel: to the meter is all there is to it, and keeps the file small. */
+const traced = (ring: readonly LngLat[]) =>
+  open(ring).map(([lng, lat]): LngLat => [round(lng, 5), round(lat, 5)]);
 /** A bearing, degrees clockwise from north, as an oval has it: radians from east round through south. */
 const wayOf = (bearing: number) => round(((bearing - 90) * Math.PI) / 180, 3);
 
@@ -155,18 +158,19 @@ function courseOf(id: string, golf: Golf, mapped: readonly Feature[]): GolfCours
           continue;
         trunks.push(spot);
         const size = 0.82 + 0.36 * dice(...own, 'size');
-        trees.push([...back(spot), round(high * size, 1), round(wide * size, 1)]);
+        // A tree is where it is to the meter, which keeps the file small.
+        trees.push([...back(spot, 5), round(high * size, 1), round(wide * size, 1)]);
       }
       since -= long;
     }
   }
   return {
     id,
-    outline: open(golf.outline),
+    outline: traced(golf.outline),
     wide: golf.fairway_m,
     holes,
     bunkers,
-    ...(golf.range && { range: { ring: open(golf.range.ring), mats: golf.range.mats } }),
+    ...(golf.range && { range: { ring: traced(golf.range.ring), mats: golf.range.mats } }),
     roofs,
     trees,
   };
@@ -190,11 +194,13 @@ type Yard = NonNullable<LaidGrounds['depot']>;
 const faced = ({ at, bearing_deg }: Yard['in']): Depot['in'] => [...at, wayOf(bearing_deg)];
 const depotOf = (
   id: string,
-  { yard, bare, row, lane_m, stands, things, hours, ...gate }: Yard,
+  { serves, yard, bare, store, row, lane_m, stands, things, hours, ...gate }: Yard,
 ): Depot => ({
   id: id.replace('grounds/', ''),
+  ...(serves && { serves }),
   yard: open(yard),
   bare: open(bare),
+  ...(store && { store: open(store) }),
   ...{ in: faced(gate.in), out: faced(gate.out), loads: faced(gate.loads), digger: faced(gate.digger) }, // prettier-ignore
   row: { from: row.from, to: row.to, crafts: row.crafts, way: wayOf(row.bearing_deg) },
   ...{ lane: lane_m, hours, heap: 0 },
@@ -237,10 +243,10 @@ const linesOf = (id: string, lines: NonNullable<LaidGrounds['power_lines']>): Po
 /** What the map file of a city has, by its pack and what is mapped round it. */
 export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Feature[]): Grounds => ({
   courses: packs.flatMap(({ id, golf }) => golf ? [courseOf(id.replace('grounds/', ''), golf, mapped)] : []), // prettier-ignore
-  ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: open(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
+  ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: traced(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
   depots: packs.flatMap(({ id, depot }) => (depot ? [depotOf(id, depot)] : [])),
-  tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
+  tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: traced(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
   roads: packs.flatMap(({ id, roads }) => (roads ? roadsOf(id, roads) : [])),
   stations: packs.flatMap(({ id, station }) => (station ? [stationOf(id, station)] : [])),
   lines: packs.flatMap(({ id, power_lines }) => (power_lines ? linesOf(id, power_lines) : [])),

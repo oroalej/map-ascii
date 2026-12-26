@@ -492,8 +492,10 @@ const Faced = z.strictObject({ at: LngLat, bearing_deg: z.number().min(0).lt(360
 export const DepotGround = z
   .strictObject({
     osm_id: OsmAreaId.optional(),
+    serves: z.literal('power').optional(),
     yard: SimpleRing,
     bare: SimpleRing,
+    store: SimpleRing.optional(),
     in: Faced,
     out: Faced,
     row: z.strictObject({
@@ -516,10 +518,14 @@ export const DepotGround = z
       .min(1),
     hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
   })
-  .refine(({ things }) => things[0]!.kind === 'gravel', {
-    message: 'the first of its things is the gravel that its trucks are loaded with',
+  .refine(({ serves, things }) => things[0]!.kind === (serves ? 'reels' : 'gravel'), {
+    message: 'the first of its things is what its trucks are loaded with: gravel, or reels of wire',
     path: ['things'],
-  });
+  })
+  .refine(({ serves, row }) => row.crafts.every((craft) => !craft || !serves === (craft !== 'linetruck')), {
+    message: 'repair trucks stand in the yard of the power company, road machines in the other',
+    path: ['row'],
+  }); // prettier-ignore
 /** A field that tractors work, along lines of this bearing. */
 export const TilledGround = z.strictObject({
   ring: SimpleRing,
@@ -2983,8 +2989,6 @@ const StreetWorks = z
     concreting: z
       .strictObject({ hours: WorkHours, share: z.number().gt(0).max(1), source: Sources })
       .optional(),
-    /** Where the trucks for repairs, concreting and storms come from: the gate of the pack's yard of road machines. */
-    depot: z.strictObject({ at: LngLat, source: Sources }).optional(),
     checkpoints: z
       .strictObject({
         hours: z.strictObject({ from: z.number().min(12).lt(24), until: z.number().gt(0).max(12) }),
@@ -3002,10 +3006,6 @@ const StreetWorks = z
       .optional(),
   })
   .refine((works) => Object.values(works).some(Boolean), 'no work at all')
-  .refine(
-    (works) => works.repairs || works.concreting || !works.depot,
-    'without repairs or concreting nothing comes from the depot',
-  )
   .refine(
     (works) => works.repairs || !works.checkpoints,
     'checkpoints stand where a repair crew has room, so they need repairs',

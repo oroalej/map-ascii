@@ -11,7 +11,6 @@ import {
   type RuntimeAccidents,
   type RuntimeCrowds,
   type RuntimeRoutes,
-  type Depot,
   type Grounds,
   type RuntimeStreetWorks,
   type RuntimeWaving,
@@ -384,9 +383,6 @@ export class LifeWorld {
   setWorks(config: RuntimeStreetWorks | undefined) {
     this.works?.clear();
     this.works = config && new StreetWorks(config, this);
-    this.depot?.clear();
-    this.depot = config?.depot && new DepotWork(config.depot.at, depotWorld(this));
-    this.depot?.setYard(this.yard);
     clearWorksCues(this);
   }
   /** Two cars that bump now and then, and whoever clears them away, where the pack has them. */
@@ -398,16 +394,14 @@ export class LifeWorld {
   }
   /** Where the city brings its garbage, once somebody comes near (life/landfill/). */
   landfills?: readonly LandfillWork[] | undefined;
-  /** The trucks of the roads department, where the pack has its yard (life/depot/). */
-  depot?: DepotWork | undefined;
-  /** What stands in that yard, once somebody comes near. */
-  private yard?: Depot | undefined;
+  /** The trucks of the roads department and of the power company, where the pack has their yards (life/depot/). */
+  depots: readonly DepotWork[] = [];
   setGrounds({ landfills, depots }: Pick<Grounds, 'landfills' | 'depots'>) {
     for (const one of this.landfills ?? []) one.clear();
     const world = { ...crashWorld(this), service: this.service };
     this.landfills = landfills?.map((landfill) => new LandfillWork(landfill, world));
-    this.yard = depots?.[0];
-    this.depot?.setYard(this.yard);
+    for (const one of this.depots) one.clear();
+    this.depots = (depots ?? []).map((depot) => new DepotWork(depot, depotWorld(this, depot)));
   }
   /** A button in the page: one comes about as soon as there is a street for it in view. */
   crashSoon() {

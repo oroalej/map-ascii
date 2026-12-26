@@ -29,7 +29,6 @@ export class GroundsState {
     if (!this.boxes.some((box) => box[0] < east && box[2] > west && box[1] < north && box[3] > south)) return undefined; // prettier-ignore
     if (!this.asked && atlas.modules.surfacesLoaded) {
       this.asked = true;
-      this.employ(atlas);
       void import('../grounds').then(
         (module) => {
           this.module = module;
@@ -53,7 +52,7 @@ export class GroundsState {
     this.all?.clear();
   }
 
-  /** Who works at a landfill or in a yard of road machines comes through the city's traffic (life/landfill/, life/depot/). */
+  /** Who works at a landfill or in a yard comes through the city's traffic, from wherever that is (life/landfill/, life/depot/). */
   private employ({ people, tileCache }: AtlasState) {
     const { grounds } = tileCache.source,
       { landfills, depots } = this.laid!;
@@ -69,7 +68,7 @@ export class GroundsState {
     if (same) return;
     this.laid = laid;
     this.all = undefined;
-    if (this.asked) this.employ(atlas);
+    this.employ(atlas);
     const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
