@@ -77,4 +77,7 @@ it('keeps off every area but those that only have a name, off lines, and off the
     Float32Array.from([5, 6, 7, 8, 1.5, 0, 0, 0, 0, 0]),
   );
   expect(bars.map(({ rings, half }) => [rings[0]![0]!.x, half])).toEqual([[1, undefined], [3, 3], [5, 1.5]]); // prettier-ignore
+  // The grass that satellites see may be such a lot, but no wood of theirs is.
+  const wild = (cls: string) => ({ feature: { type: 3, properties: { class: cls, wild: true } }, rings: [box(0, 0, 9, 9)] }); // prettier-ignore
+  expect(lotBars([wild('grass'), wild('trees')], undefined)).toHaveLength(1);
 });

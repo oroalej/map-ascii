@@ -72,10 +72,10 @@ function kept(layer: TileLayerLike, keep: (properties: Properties) => boolean): 
     : { extent: layer.extent, length: features.length, feature: (i) => features[i]! };
 }
 
-/** A ring cut to the tile and its buffer. */
-export function clipRing(ring: readonly TilePoint[]): TilePoint[] {
-  const low = -BUFFER,
-    high = EXTENT + BUFFER;
+/** A ring cut to the tile and its buffer, or to so much `less` of that. */
+export function clipRing(ring: readonly TilePoint[], less = 0): TilePoint[] {
+  const low = less - BUFFER,
+    high = EXTENT + BUFFER - less;
   let out = [...ring];
   for (const [nx, ny, limit] of [
     [1, 0, low],
@@ -472,7 +472,7 @@ function countryside(
       const smallest = LEAST_GROVE * perMeter ** 2;
       const cut = pieces
         .filter((piece) => Math.abs(signedArea(piece)) / 2 > smallest)
-        .map(clipRing)
+        .map((ring) => clipRing(ring))
         .filter((piece) => piece.length);
       if (!cut.length) return;
       const id = `history/${className}/${key}`;

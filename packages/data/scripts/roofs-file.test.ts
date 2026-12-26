@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { readRoofColors, roofNumber } from '@atlas/shared';
 import { CityRoofs } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
-import { roofedHouses } from './14-roofs';
+import { roofedHouses } from './15-roofs';
 
 const generated = import.meta.glob('../../../apps/web/public/tiles/naga.roofs.json', {
   eager: true,

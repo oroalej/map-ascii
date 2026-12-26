@@ -1,0 +1,106 @@
+import type { Feature } from 'geojson';
+import { expect, it } from 'vitest';
+import { canopyShare, greensOf, kindOf, smallPatches, Taken, takenBy } from './greens';
+import { cellAt, Covered, GREENEST, greenThrough, unclear, type GreensGrid } from './greens-fetch';
+
+const green = (least: number, usual: number, most: number, cover: number = Covered.trees) => ({
+  least: least * GREENEST,
+  usual: usual * GREENEST,
+  most: most * GREENEST,
+  cover,
+});
+
+it('tells woods, fields and grass apart by how green they stay', () => {
+  expect(kindOf(green(0.75, 0.82, 0.88), 0)).toBe('trees');
+  // Tall trees are trees, whatever else is thought to be there, but not where nothing is green.
+  expect(kindOf(green(0.4, 0.6, 0.8, Covered.built), 0.6)).toBe('trees');
+  expect(kindOf(green(0.1, 0.2, 0.3), 0.6)).toBe('none');
+  // Plowed once a year, in what was taken for a wood too.
+  expect(kindOf(green(0.2, 0.5, 0.85, Covered.crops), 0)).toBe('farmland');
+  expect(kindOf(green(0.3, 0.6, 0.85), 0)).toBe('farmland');
+  expect(kindOf(green(0.5, 0.6, 0.7, Covered.grass), 0)).toBe('grass');
+  expect(kindOf(green(0.2, 0.3, 0.4, Covered.grass), 0)).toBe('none');
+  expect(kindOf(green(0.5, 0.6, 0.7, Covered.built), 0)).toBe('none');
+  expect(kindOf(green(0.8, 0.8, 0.8, Covered.water), 1)).toBe('none');
+  // No clear day.
+  expect(kindOf({ least: 0, usual: 0, most: 0, cover: Covered.trees }, 1)).toBe('none');
+});
+
+it('finds the patches that are too small, by the sides of their cells', () => {
+  // prettier-ignore
+  const map = [1, 1, 0, 1,
+               0, 0, 1, 0,
+               1, 0, 1, 1];
+  expect(smallPatches((i) => map[i] === 1, 12, 4, 3).sort((a, b) => a - b)).toEqual([0, 1, 3, 8]);
+});
+
+const extent = { zone: 51, left: 52900, top: 150700, width: 40, height: 40 };
+const box = (x0: number, y0: number, x1: number, y1: number) => [
+  [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]].map(([x, y]) => cellAt(extent, x!, y!)), // prettier-ignore
+];
+const area = (cls: string, coordinates: ReturnType<typeof box>, more = {}): Feature => ({
+  type: 'Feature',
+  properties: { class: cls, ...more },
+  geometry: { type: 'Polygon', coordinates },
+});
+
+it('keeps off houses and water, and lets no field into a mapped lawn', () => {
+  const taken = takenBy(extent, [
+    area('building_residential', box(10, 10, 12, 12), { height: 5 }),
+    area('building_school', box(20, 20, 30, 30)),
+    area('grass', box(2, 2, 4, 4)),
+    area('water_river', box(0, 30, 40, 32)),
+    area('water_river', box(35, 0, 40, 5), { region: true }),
+    area('parking', box(2, 35, 5, 38)),
+  ]);
+  const at = (col: number, row: number) => taken[row * extent.width + col];
+  expect(at(10, 10)).toBe(Taken.all);
+  // A cell more on every side of a house, and none of a school's grounds.
+  expect(at(9, 11)).toBe(Taken.all);
+  expect(at(7, 11)).toBe(Taken.none);
+  expect(at(25, 25)).toBe(Taken.none);
+  expect([at(3, 3), at(20, 31), at(37, 2)]).toEqual([Taken.fields, Taken.all, Taken.none]);
+  expect(at(3, 36)).toBe(Taken.all);
+});
+
+it('outlines a wood beside a field, with one edge between them', () => {
+  const cells = extent.width * extent.height;
+  const grid: GreensGrid = {
+    ...extent,
+    least: new Uint8Array(cells),
+    usual: new Uint8Array(cells),
+    most: new Uint8Array(cells),
+    cover: new Uint8Array(cells).fill(Covered.trees),
+  };
+  for (let i = 0; i < cells; i++) {
+    const [col, row] = [i % 40, Math.floor(i / 40)];
+    if (row < 5 || row > 34 || col < 5 || col > 34) continue;
+    const is = col < 20 ? green(0.8, 0.85, 0.9) : green(0.2, 0.6, 0.9);
+    [grid.least[i], grid.usual[i], grid.most[i]] = [is.least, is.usual, is.most];
+  }
+  const found = greensOf(grid, canopyShare(extent, undefined), new Uint8Array(cells));
+  expect(found.map(({ properties }) => properties.class).sort()).toEqual(['farmland', 'trees']);
+  expect(new Set(found.map(({ properties }) => properties.id)).size).toBe(2);
+  const east = (name: string, of: (...all: number[]) => number) =>
+    of(...found.find((f) => f.properties.class === name)!.geometry.coordinates[0]!.map(([lng]) => lng!)); // prettier-ignore
+  const cell = cellAt(extent, 21, 20)[0] - cellAt(extent, 20, 20)[0];
+  expect(Math.abs(east('trees', Math.max) - east('farmland', Math.min))).toBeLessThan(cell);
+});
+
+it('reads how green it is on the clear days alone, and takes no bright roof for a cloud', () => {
+  const day = (value: number, cloudy: number[]) => ({
+    red: Uint16Array.from(cloudy, () => 1000),
+    near: Uint16Array.from(cloudy, () => (1000 * (1 + value)) / (1 - value)),
+    cloudy: Uint8Array.from(cloudy),
+  });
+  const wide = 12;
+  const roof = (more: number[] = []) =>
+    Array.from({ length: wide }, (_, i) => (i === 0 || more.includes(i) ? 1 : 0));
+  const scenes = [day(0.2, roof()), day(0.5, roof()), day(0.8, roof([11]))];
+  const { least, usual, most } = greenThrough(scenes, wide);
+  expect([least[0], usual[0], most[0]]).toEqual([50, 125, 200]);
+  // The third day's cloud hides what is within three cells of it.
+  expect([most[7], most[8]]).toEqual([200, 125]);
+  const hidden = unclear({ cloudy: Uint8Array.of(2, 0, 0, 0, 0) }, new Uint8Array(5).fill(1), 5);
+  expect([...hidden]).toEqual([1, 1, 1, 1, 0]);
+});
