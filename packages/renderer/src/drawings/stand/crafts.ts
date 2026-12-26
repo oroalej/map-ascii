@@ -274,6 +274,79 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       back: ['.bbbbbb.', '.gggggg.', '.bbbbbb.', 'kbbbbbbk', 'TTbbbbTT', 'TT....TT'],
     },
   ],
+  excavator: [
+    {
+      // Its arm stands up by itself (drawings/movers/digger.ts).
+      high: '7777788888888533',
+      side: [
+        '.....bbbbbbbb...',
+        '.....pggggggp...',
+        'bbbbbpggggggp...',
+        'bGGGbpbbbbbbbb..',
+        'kkkbbbbbbbbbbkk.',
+        'TTTTTTTTTTTTTTTT',
+        'WkWkWkWkWkWkWkWk',
+      ],
+      front: ['bbbb....', 'gggg....', 'ggggbbbb', 'bbbbbttb', 'kbbbbbbk', 'TT....TT', 'TT....TT'],
+      back: ['....bbbb', '....gggg', 'bbbbbbbb', 'bGGGGGGb', 'kbbbbbbk', 'TT....TT', 'TT....TT'],
+    },
+  ],
+  // Empty, then with gravel, earth and branches heaped over its rim, and last with its bed up.
+  dumptruck: [
+    ...[6, 8, 8, 9].map((load, i): Body => ({
+      high: `${String(i ? load : 4).repeat(19)}999999999`,
+      edge: `${'7'.repeat(19)}999999999`,
+      side: [
+        i === 3 ? 'KKYKKKYYKKYKKKYKKYKbbbbbbbbb' : '..................bbbbbbbbbb',
+        i
+          ? `.${(i === 3 ? 'KYK' : 'XXX').repeat(6).slice(0, 17)}.pgggggggg`
+          : '...................pgggggggg',
+        'BBBBBBBBBBBBBBBBBBB.pggggggg',
+        'bpbbbpbbbpbbbpbbbpb.bbbbbbbb',
+        'RpbbbpbbbpbbbpbbbpbbBBBBBBBH',
+        'kkWWWWkWWWWkkkkkkkkkkWWWWkkk',
+      ],
+      front: ['bbbbbbbb', 'pggggggp', 'pggggggp', 'bbbbbbbb', 'HHGGGGHH', 'kWWkkWWk'],
+      back: [
+        '........',
+        i ? '.XXXXXX.' : '........',
+        'BBBBBBBB',
+        'bpbbbbpb',
+        'RRbbbbRR',
+        'kWWkkWWk',
+      ],
+    })),
+    {
+      high: `3455667788889999999${'9'.repeat(9)}`,
+      side: [
+        '.............BBBBBB.bbbbbbbb',
+        '.......BBBBBBbbbbpb.pggggggg',
+        '..BBBBBbbbpbbbpbbbb.pggggggg',
+        'BBbbpbbbpbbbb....p..bbbbbbbb',
+        'Rb...............pbbBBBBBBBH',
+        'kkWWWWkWWWWkkkkkkkkkkWWWWkkk',
+      ],
+      front: ['BBBBBBBB', 'pggggggp', 'pggggggp', 'bbbbbbbb', 'HHGGGGHH', 'kWWkkWWk'],
+      back: ['BBBBBBBB', 'bpbbbbpb', 'bpbbbbpb', 'BBBBBBBB', 'RRbbbbRR', 'kWWkkWWk'],
+    },
+  ],
+  grader: [
+    {
+      high: '666666666669999999444444443333333333333',
+      edge: '444444444449999999.....................',
+      side: [
+        '...........bbbbbbbb....................',
+        '...........pgggpggp....................',
+        '...........pgggpggp....................',
+        'bbbbbbbbbbbbgggpggpbb..................',
+        'bGGGbGGGbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        'bWWWWWbWWWWWbbb...tt..tt.....bbkWWWWWk.',
+        'kWWWWWkWWWWWk....TTTTTTT.......kWWWWWk.',
+      ],
+      front: ['.bbbbbb.', '.gggggg.', '.gggggg.', '.bbbbbb.', '...HH...', 'WW.bb.WW', 'WWTTTTWW'],
+      back: ['.bbbbbb.', '.gggggg.', '.gggggg.', 'bbbbbbbb', 'RGGGGGGR', 'WWbbbbWW', 'WWkkkkWW'],
+    },
+  ],
   golfcart: [
     {
       high: '6699999999999444',

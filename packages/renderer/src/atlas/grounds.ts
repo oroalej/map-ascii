@@ -1,6 +1,7 @@
-import type { BBox, Grounds as Laid } from '@atlas/shared';
+import { isWorked, type BBox, type ClearedGround, type ClosedRoad, type Depot, type Grounds as Laid, type Landfill, type Springs } from '@atlas/shared'; // prettier-ignore
 import type * as GroundsModule from '../grounds';
 import type { Grounds } from '../grounds';
+import { clearedBy } from '../raster/grounds';
 import type { AtlasState } from './state';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
@@ -10,13 +11,13 @@ const SOON = 0.003;
 /** From farther up nothing of theirs can be told apart, but for what the tiles have of it. */
 const FROM = 14.5;
 
-/** The grounds that no map has (grounds/): golf courses, ponds, large fields, landfills and hot springs, which only who comes near them needs. */
+/** The grounds that no map has (grounds/): golf courses, ponds, large fields, landfills, hot springs, yards of road machines and ground where somebody builds, which only who comes near them needs. */
 export class GroundsState {
   private module: typeof GroundsModule | undefined;
   private asked = false;
   /** What there is of them in the year on the map, and what that was made from. */
   private all: Grounds | undefined;
-  private laid: Laid | undefined;
+  private laid: ReturnType<typeof thereBy> | undefined;
   private era: number | undefined;
   private boxes: readonly BBox[] = [];
 
@@ -53,22 +54,24 @@ export class GroundsState {
     this.all?.clear();
   }
 
-  /** Who works at a landfill comes through the city's traffic (life/landfill/). */
+  /** Who works at a landfill or in a yard of road machines comes through the city's traffic (life/landfill/, life/depot/), and builders have trucks of their own (life/building-ground/). */
   private employ({ people, tileCache }: AtlasState) {
-    if (tileCache.source.grounds?.landfills?.length)
-      people.host.setLandfills(this.laid!.landfills ?? []);
+    const { grounds } = tileCache.source,
+      { landfills, depots, sites } = this.laid!;
+    if (grounds?.landfills?.length || grounds?.depots?.length || grounds?.sites?.some(isWorked))
+      people.host.setGrounds({ landfills, depots, sites: sites.filter(isWorked) });
   }
 
   private lay(grounds: Laid, atlas: AtlasState) {
     this.era = atlas.timeline.era;
     const laid = thereBy(grounds, this.era);
-    const { courses, ponds, tilled = [], landfills = [], springs } = laid;
-    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills?.length && springs.length === this.laid.springs?.length; // prettier-ignore
+    const { courses, ponds, tilled = [], landfills, depots, sites, springs, open, roads = [], stations = [], lines = [] } = laid; // prettier-ignore
+    const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && depots.length === this.laid.depots.length && roads.length === this.laid.roads?.length && sites.length === this.laid.sites.length && springs.length === this.laid.springs.length && overgrown(sites) === overgrown(this.laid.sites); // prettier-ignore
     if (same) return;
     this.laid = laid;
     this.all = undefined;
     if (this.asked) this.employ(atlas);
-    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...landfills.map(({ yard }) => yard), ...springs.map(({ lawn, paths }) => [lawn, ...paths].flat())]; // prettier-ignore
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...sites, ...(open?.fields ?? [])].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers), ...springs.map(({ lawn, paths }) => [lawn, ...paths].flat())]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore
@@ -76,12 +79,29 @@ export class GroundsState {
   }
 }
 
-/** What there was of them by then; undefined is today. */
+const overgrown = (sites: readonly ClearedGround[]) =>
+  sites.filter(({ regrown }) => regrown).length;
+
+/** What there was of them by then; undefined is today. Since when a yard has had its machines nobody says. */
 export function thereBy(
   grounds: Laid,
-  era = Infinity,
-): Laid & Required<Pick<Laid, 'landfills' | 'springs'>> {
-  const { ponds, landfills = [], springs = [] } = grounds;
-  const there = ({ from = -Infinity }: { from?: number }) => era >= from;
-  return { ...grounds, ponds: ponds.filter(there), landfills: landfills.filter(there), springs: springs.filter(there) }; // prettier-ignore
+  era?: number,
+): Laid & {
+  landfills: Landfill[];
+  depots: Depot[];
+  roads: ClosedRoad[];
+  sites: ClearedGround[];
+  springs: Springs[];
+} {
+  const { ponds, landfills = [], depots = [], roads = [], sites = [], springs = [] } = grounds;
+  const there = ({ from = -Infinity }: { from?: number }) => (era ?? Infinity) >= from;
+  return {
+    ...grounds,
+    ponds: ponds.filter(there),
+    landfills: landfills.filter(there),
+    depots: era === undefined ? depots : [],
+    roads: roads.filter(there),
+    springs: springs.filter(there),
+    sites: sites.filter(there).map((site) => clearedBy(site, era)),
+  };
 }

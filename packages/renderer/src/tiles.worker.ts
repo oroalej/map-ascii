@@ -3,7 +3,7 @@
  * converts them to typed arrays for the cell pass, off the main thread.
  */
 import {
-  isGrounds,
+  groundsFrom,
   isQuarters,
   readRoofColors,
   waysOf,
@@ -27,6 +27,7 @@ import {
 } from './raster/geometry';
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
 import { createGreens, GREENS, type GreensSource } from './raster/greens';
+import { createOverlay, MISSED, overlaid, type Layers, type Overlay } from './raster/overlay';
 import { mayHold, withGrounds } from './raster/grounds';
 import { prepareMemorialSites } from './life/seasonal-candles';
 import { packAreas } from './life/areas';
@@ -52,6 +53,7 @@ let rivers = false;
 let lawns = false;
 let unpaved: ReadonlySet<string> | undefined;
 let concrete: ReadonlySet<string> | undefined;
+let promenades: ReadonlyMap<string, number> | undefined;
 let humps = false;
 let bamboo = 0;
 let overgrowth = false;
@@ -68,7 +70,7 @@ let grounds: { url: string; boxes: readonly BBox[] } | undefined;
 let laidOut: Promise<Grounds | undefined> | undefined;
 function groundsAt(tile: TileAddress): Promise<Grounds | undefined> | undefined {
   if (!grounds || !mayHold(grounds.boxes, tile)) return undefined;
-  laidOut ??= awaited(grounds.url, (data) => (isGrounds(data) ? data : undefined)).then((of) => {
+  laidOut ??= awaited(grounds.url, groundsFrom).then((of) => {
     if (of) scope.postMessage({ type: 'grounds', grounds: of });
     return of;
   });
@@ -76,6 +78,8 @@ function groundsAt(tile: TileAddress): Promise<Grounds | undefined> | undefined 
 }
 /** The woods, grass and fields that no map has. */
 let greens: GreensSource | undefined;
+/** Archives that add to the city's own. */
+const overlays: Overlay[] = [];
 /** What color its roofs are, waited for in the same way. */
 let roofColors: Promise<RoofColors | undefined> | undefined;
 let eras: EraTiles | undefined;
@@ -125,6 +129,7 @@ async function handle(request: WorkerRequest) {
   if (request.type === 'surfaces') {
     unpaved = request.unpaved === undefined ? undefined : waysOf(request.unpaved);
     concrete = request.concrete === undefined ? undefined : waysOf(request.concrete);
+    promenades = request.promenades && new Map(Object.entries(request.promenades));
     return;
   }
   if (request.type === 'bamboo') {
@@ -158,6 +163,10 @@ async function handle(request: WorkerRequest) {
     greens = createGreens(request.url);
     return;
   }
+  if (request.type === 'overlay') {
+    overlays.push(createOverlay(request.url, request.cover));
+    return;
+  }
   if (request.type === 'roofs') {
     // Without it they are of any color that such roofs have.
     roofColors = awaited(request.url, readRoofColors);
@@ -172,27 +181,31 @@ async function handle(request: WorkerRequest) {
   if (!archive) throw new Error('tile requested before init');
   /** Before today's map: little is known of it but where its streets and houses stood. */
   const past = era !== undefined && era < mapFrom;
-  const [response, parts, colors, grown, laid] = await Promise.all([
+  const [response, parts, colors, grown, laid, ...more] = await Promise.all([
     archive.getZxy(z, x, y),
     quarters,
     roofColors,
     // Seen by satellites of today, and so in the few years that the map goes back.
     request.type === 'residential' || past ? undefined : greens?.({ z, x, y }),
     request.type === 'residential' || past ? undefined : groundsAt({ z, x, y }),
+    ...overlays.map((overlay) => overlay({ z, x, y })),
   ]);
+  const added = more.filter((layers) => layers !== undefined && layers !== MISSED);
+  const partial = more.includes(MISSED);
   // Another year has ground of its own where the archive has none, and so has what grows in the country.
-  if (!response && !grown && era === undefined) {
+  if (!response && !grown && !added.length && era === undefined) {
     scope.postMessage(
       request.type === 'residential'
         ? { type: 'residential', key, sites: new Float64Array(), newFeatures: [] }
-        : { type: 'tile', key, geometry: null, newFeatures: [] },
+        : { type: 'tile', key, geometry: null, newFeatures: [], partial },
     );
     return;
   }
   const start = performance.now();
-  const present = response
+  const own: Layers = response
     ? new VectorTile(new PbfReader(new Uint8Array(response.data))).layers
     : {};
+  const present = added.reduce(overlaid, own);
   const layers =
     era !== undefined && eras && maxZoom !== undefined
       ? eras.layers(present, { z, x, y }, era, maxZoom)
@@ -231,13 +244,14 @@ async function handle(request: WorkerRequest) {
     past ? { creeks: planting?.creeks } : planting,
     past ? undefined : concrete,
     past ? undefined : colors,
+    past ? undefined : promenades,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);
   packAreas(geometry.life);
   const decodeMs = performance.now() - start;
   scope.postMessage(
-    { type: 'tile', key, geometry, newFeatures: registry.takeNew(), decodeMs },
+    { type: 'tile', key, geometry, newFeatures: registry.takeNew(), decodeMs, partial },
     transferables(geometry),
   );
 }

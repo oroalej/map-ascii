@@ -16,7 +16,7 @@ import { Shore } from '../wildlife/shore';
 import type { Seen } from '../in-view';
 import type { SoundingPlace } from '../surroundings';
 import type { LiveTouch } from '../touch/touches';
-import type { Relief, TideConfig, TideNow } from '@atlas/shared';
+import type { Hills, Relief, TideConfig, TideNow } from '@atlas/shared';
 import { crestsApart, drawRiver, RIVER, waterLit } from './draw';
 import { Glints } from './glints';
 import { WAKES } from './current';
@@ -63,6 +63,7 @@ export class River {
   private plants = { weeds: 0, holds: 0, bloom: 0 };
   private holds: number | undefined;
   private readonly brooks = new Brooks();
+  private pours = 0;
   private readonly fans = new Fans();
   private readonly slumps = new Slumps();
   private slumped: WildCue | undefined;
@@ -114,6 +115,9 @@ export class River {
       cleared?: boolean;
       /** The lie of the land, once it is known: where the creeks have rapids. */
       relief?: Relief | undefined;
+      /** The streams in the mountain's ravines, once those have come, and how hard it rains there, 0-1. */
+      hills?: Hills | undefined;
+      pours?: number | undefined;
       /** The water is to be level with the streets, however low it lies. */
       flush?: boolean;
     },
@@ -124,13 +128,14 @@ export class River {
     this.currents.update(scene, still);
     for (const post of this.ways.posts)
       post.went += Math.abs(this.currents.speed(post.share)) * WAKES.pace * passed;
-    this.creeks.lay(scene.relief, still);
+    this.creeks.lay(scene.relief, still, scene.hills);
+    this.pours = still ? 0 : (scene.pours ?? 0);
     if (still) {
       this.creeks.clear();
       this.fans.clear();
       this.slumps.clear();
     } else {
-      this.creeks.step(this.clock, passed, scene.swell ?? 0, scene.mud);
+      this.creeks.step(this.clock, passed, scene.swell ?? 0, scene.mud, this.pours);
       this.fans.step(passed, this.creeks, this.ways, this.currents.speed);
     }
     const { wild } = this.currents;
@@ -314,7 +319,18 @@ export class River {
 
   /** Among the ground's characters, before the bridges: the creeks as they always are. */
   readonly drawBrooks = (...[gl, programs, targets, frame]: Parameters<Drawing>): boolean =>
-    this.brooks.draw(gl, programs, targets, frame, this.creeks.laid);
+    this.brooks.draw(gl, programs, targets, frame, this.creeks.laid, {
+      bounds: this.bounds,
+      pours: this.pours,
+    });
+  /** Those on the slopes in the woods there (`DrawingFrame.streams`). */
+  readonly streams = { near: this.streamsIn('woods'), far: this.streamsIn('over') };
+  private streamsIn(where: 'woods' | 'over'): Drawing {
+    return (gl, programs, targets, frame) => {
+      const { bounds, pours } = this;
+      this.brooks.draw(gl, programs, targets, frame, this.creeks.laid, { bounds, pours, where });
+    };
+  }
   /** Adds what the creeks bring into the rivers to the mud there is already (`DrawingFrame.mud`). */
   drawMud(gl: GL, programs: Programs, frame: DrawingFrame, mud: WebGLTexture | undefined) {
     return this.fans.draw(gl, programs, frame, this.bounds, mud);

@@ -76,7 +76,7 @@ it('draws each stamp in characters the map can print, at three sizes and maybe f
   // Those with one look; the rest are below.
   const { texels, places } = stampSheet(STAMPS, {});
   let rows = 0;
-  Object.values(STAMPS).forEach(([ink, others, ...sizes], i) => {
+  Object.entries(STAMPS).forEach(([kind, [ink, others, ...sizes]], i) => {
     // Nothing where it has no mark for that.
     if (!sizes[3]) expect(places[3].slice(i * 3, i * 3 + 3)).toEqual([0, 0, 0]);
     sizes.forEach((art, size) => {
@@ -96,8 +96,8 @@ it('draws each stamp in characters the map can print, at three sizes and maybe f
       );
       rows += lines.length;
     });
-    // Smaller each time, down to one character.
-    expect(sizes[2]).toHaveLength(1);
+    // Smaller each time, down to one character. The lanterns of a row are told from other lamps by three.
+    expect(sizes[2]).toHaveLength(kind === 'globe' ? 3 : 1);
   });
   expect(texels).toHaveLength(rows * SHEET * 4);
   for (const size of places) expect(size).toHaveLength(Object.keys(STAMPS).length * 3);
@@ -168,12 +168,16 @@ it('stands lamps with their arms, lanterns, poles and flags where they are, and 
   const flag = { ...body, kind: 'flagpole', flag: 'PH' } as StreetFixture;
   const dead = lamp({ state: LampState.dead });
   const lone = lamp({ style: 'bulb' });
-  const rows = records([lamp(), dead, lamp({ style: 'lantern' }), pole, flag, lone]);
+  const plaza = lamp({ style: 'lantern', site: true });
+  const row = lamp({ style: 'lantern' });
+  const rows = records([lamp(), dead, plaza, pole, flag, lone, row]);
   expect(rows.map(({ shape, stamp }) => [shape, stamp])).toEqual([
     [Mark.arm, 0],
     ...(['lamp', 'lantern', 'pole', 'flag'] as const).map((kind) => [Mark.stamp, stampIndex(kind)]),
     [Mark.arm, 0],
     [Mark.stamp, stampIndex('bulb')],
+    // Those of a promenade are larger from afar.
+    [Mark.stamp, stampIndex('globe')],
   ]);
   const near = (at: number[], point: readonly [number, number]) => {
     const { x, y } = lngLatToTile(tile, ...point);

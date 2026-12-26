@@ -342,8 +342,14 @@ export const TREE_KINDS = [
   ...OLD_TREE_LOOKS,
 ] as const;
 
-/** The variant byte of a wood that is only the band along a creek (raster/creek-trees.ts). */
-export const CREEK_BAND = 64;
+/**
+ * The variant byte of a wood that is only a band and has no clearings, along a creek
+ * (raster/creek-trees.ts), and of one that somebody planted as a wall between fields (`variant=wall`).
+ */
+export const TREE_BAND = 64;
+export const TREE_WALL = 65;
+/** What the class texture's green has for each, by which shaders know them; more than half is a band. */
+export const BANDS = { band: 1, wall: 0.8 } as const;
 
 /**
  * The per-vertex variant byte from the pipeline's `variant` property: which furniture glyph to
@@ -385,6 +391,7 @@ export function variantCode(className: string, variant: unknown): number {
       ].indexOf(variant) + 1
     );
   if (className === 'tree' || className === 'trees') {
+    if (variant === 'wall') return TREE_WALL;
     return (TREE_KINDS as readonly string[]).indexOf(variant) + 1;
   }
   if (className.startsWith('building'))

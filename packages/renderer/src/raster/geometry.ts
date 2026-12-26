@@ -79,7 +79,7 @@ import {
   PavingVariant,
   GUESSED_PAINTS,
   variantCode,
-  CREEK_BAND,
+  TREE_BAND,
   WalkVariant,
   type RenderClass,
 } from '../classes';
@@ -169,6 +169,7 @@ import {
 import { wallRecords } from './wall-records';
 import { LampState, placeSeed, placeTileLamps, type LitLine } from '../life/lights';
 import { LONE, placeLoneLamps, type Cottage, type Lane } from './lone-lamps';
+import { placePromenadeLamps, type Promenade } from './promenades';
 import { RiverPart } from '../life/river-look';
 
 const CROWN_SWEEP_FACTOR =
@@ -977,6 +978,8 @@ const streetsOf = (
     const half = (Number(width) || DEFAULT_ROAD_WIDTH_M) / 2 / unitMeters;
     return is(one) ? one.rings.map((line) => ({ line, half })) : [];
   });
+/** A road that isn't open yet, or ground that is fenced off (raster/grounds.ts): nobody of the city is on it. */
+const isClosed = (one: TileFeature) => one.feature.properties.closed === true;
 const isHighway = (one: TileFeature) =>
   one.feature.type === 2 && HIGHWAY.test(String(one.feature.properties.kind));
 
@@ -1022,7 +1025,7 @@ function streetTreesIn(
   const planted = streetTrees(
     {
       highways: streetsOf(features, unitMeters, isHighway),
-      streets: streetsOf(features, unitMeters, (one) => isOf(one, 2, (name) => name === 'road_minor')), // prettier-ignore
+      streets: streetsOf(features, unitMeters, (one) => !isClosed(one) && isOf(one, 2, (name) => name === 'road_minor')), // prettier-ignore
     },
     {
       ways: streetsOf(features, unitMeters, (one) => isOf(one, 2, (name) => /^(road|rail)/.test(name))), // prettier-ignore
@@ -1255,6 +1258,8 @@ export function buildTileGeometry(
   concrete?: ReadonlySet<string>,
   /** What color its roofs are, where they have been measured. */
   roofColors?: RoofColors,
+  /** Its promenades (`streets.promenades`), if it has any: from one pair of lanterns to the next, m. */
+  promenades?: ReadonlyMap<string, number>,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1311,6 +1316,7 @@ export function buildTileGeometry(
   const litLines: LitLine[] = [];
   /** Where a lone lamp may stand (raster/lone-lamps.ts). */
   const lanes: Lane[] = [];
+  const strolled: Promenade[] = [];
   const cottages: Cottage[] = [];
   const fields: TilePoint[][][] = [];
   const utilities: UtilityRecord[] = [];
@@ -1872,6 +1878,7 @@ export function buildTileGeometry(
         if (className === 'water_stream' || className === 'water_river')
           for (const points of rings) creeks.push({ points, width });
         const road = streets?.get(feature);
+        const closed = feature.properties.closed === true;
         const carriageway = !!road && width > 0;
         const kind = carriageway ? DeckKind.road : className === 'path' ? DeckKind.foot : className === 'rail' ? DeckKind.rail : undefined; // prettier-ignore
         if (ribbons && kind !== undefined) {
@@ -1880,12 +1887,13 @@ export function buildTileGeometry(
           for (const points of road?.rounded ?? rings)
             crossings.push({ points, half: kind === DeckKind.rail ? DECK.rail : half, kind, tag });
         }
-        const dirt = unpaved?.has(featureId) === true,
-          slabs = concrete?.has(featureId) === true;
+        const dirt = unpaved?.has(featureId) === true || feature.properties.made === 'earth',
+          slabs = concrete?.has(featureId) === true || feature.properties.made === 'concrete';
         if (
           carriageway &&
           finest &&
           !isRegion &&
+          !closed &&
           roadRank(className, feature.properties.kind) !== RoadRank.service
         )
           for (const line of road.rounded) fronts.push({ line, half: width / 2 });
@@ -1901,6 +1909,7 @@ export function buildTileGeometry(
               ...(!feature.properties.past && !dirt && { id: hashString(featureId) }),
               ...(dirt && { dirt }),
               ...(slabs && { concrete: slabs }),
+              ...(closed && { bare: closed }),
             });
         if (dirt && !isRegion) {
           const wide = width || TRACK_M;
@@ -1978,13 +1987,18 @@ export function buildTileGeometry(
         const isSiding = className === 'rail' && variant === 1;
         const isCanal = className === 'water_stream' && feature.properties.kind === CANAL_KIND;
         const lifeLine =
-          isRegion || feature.properties.kind === GroundKind.carts
+          isRegion || closed || feature.properties.kind === GroundKind.carts
             ? undefined
             : isSiding
               ? LifeLine.siding
               : isCanal
                 ? LifeLine.canal
                 : lifeLineFor[className];
+        // Who walks across the fields keeps off it as off any other, and nobody builds on it.
+        if (closed && unitMeters)
+          for (const line of road?.rounded ?? [])
+            for (const quad of sideBand(line, [width / 2 / unitMeters, -width / 2 / unitMeters]))
+              life.area('carriageway', [[...quad, quad[0]!]]);
         if (!isRegion && unitMeters && lifeLine !== undefined && lifeLine <= LifeLine.roadMinor) {
           const kind = String(feature.properties.kind ?? '');
           if (
@@ -2054,7 +2068,13 @@ export function buildTileGeometry(
             }
         }
         // Streetlights line major and secondary roads (life/lights.ts), placed once all are in.
-        if (isLitRoad(className, isRegion)) {
+        const lanterns = isRegion || closed ? undefined : promenades?.get(featureId);
+        if (closed) {
+          // Nobody has put lamps up yet, nor are there any cars to light it.
+        } else if (lanterns) {
+          const street = hashString(String(feature.properties.name ?? featureId));
+          for (const points of rings) strolled.push({ points, width, every: lanterns, street });
+        } else if (isLitRoad(className, isRegion)) {
           const street = hashString(String(feature.properties.name ?? featureId));
           for (const line of rings) litLines.push({ points: line, width, street });
         } else if (!isRegion && (className === 'road_minor' || (dirt && !road)))
@@ -2065,9 +2085,9 @@ export function buildTileGeometry(
               id: hashString(featureId),
               track: !road || /^highway=(service|track)/.test(String(feature.properties.kind)),
             });
-        if (road && !isRegion)
+        if (road && !isRegion && !closed)
           for (const line of rings)
-            glow?.street(line, className === 'road_major' ? Lit.major : className === 'road_mid' ? Lit.mid : Lit.minor); // prettier-ignore
+            glow?.street(line, className === 'road_major' ? Lit.major : lanterns || className === 'road_mid' ? Lit.mid : Lit.minor); // prettier-ignore
         const first = rings[0];
         if (landmark && first && first.length > 0) addMarkers(first[Math.floor(first.length / 2)]!);
       } else if (feature.type === 3) {
@@ -2357,7 +2377,8 @@ export function buildTileGeometry(
           if (!isRegion && obstacle) life.obstacle(outer, true);
           if (humps && !isRegion && SCHOOLS.has(String(feature.properties.kind)))
             schools.push(outer);
-          if (!isRegion && plazaClasses.has(className)) life.line(outer, LifeLine.plaza);
+          if (!isRegion && !isClosed({ feature, rings }) && plazaClasses.has(className))
+            life.line(outer, LifeLine.plaza);
           if (!isRegion && className === 'parking' && unitMeters) {
             for (const { p, hx, hy } of parkingStalls(polygon, unitMeters)) life.spot(p, hx, hy);
           }
@@ -2514,9 +2535,14 @@ export function buildTileGeometry(
     const streets: number[] = [];
     const lamps = placeTileLamps(litLines, unitMeters, EXTENT, origin, streets);
     life.addLamps(lamps, false, 'streetlight', streets);
+    const across = MERCATOR_METERS / (EXTENT * 2 ** tile.z);
+    if (strolled.length) {
+      const others = [...litLines, ...lanes];
+      const row = placePromenadeLamps(strolled, others, unitMeters, across, EXTENT, origin);
+      life.addLamps(row.lamps, false, 'lantern', row.streets);
+    }
     if (loneLamps && tile.z >= LONE.zoom) {
-      const lit = litLines.map(({ points }) => points);
-      const across = MERCATOR_METERS / (EXTENT * 2 ** tile.z);
+      const lit = [...litLines, ...strolled].map(({ points }) => points);
       const lone = placeLoneLamps({ lanes, cottages, fields, lit }, unitMeters, across, EXTENT, origin); // prettier-ignore
       life.addLamps(lone, false, 'bulb');
     }
@@ -2606,7 +2632,7 @@ export function buildTileGeometry(
     const id = registry.index(CREEK_TREES, () => featureInfo(CREEK_TREES, 'trees', {}));
     for (const band of bands)
       addFan(main.fills, band, (p) =>
-        main.fills.vertex(p.x, p.y, classId('trees'), 0, 0, id, CREEK_BAND),
+        main.fills.vertex(p.x, p.y, classId('trees'), 0, 0, id, TREE_BAND),
       );
   }
 

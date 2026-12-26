@@ -71,6 +71,29 @@ export type GardenConfig = { share: number; source: string; notes?: string };
 export type PastureConfig = Pick<UplandConfig, 'areas' | 'source' | 'notes'>;
 /** Rows of small trees along the edges of the fields, of one of the kinds in `climate.trees`. */
 export type HedgeConfig = { share: number; tree: string; source: string; notes?: string };
+/** What long strips can be sown with: the crops of a calendar, roots, and grass where one is resting. */
+export const STRIP_PLANTS = [...FIELD_PLANTS, 'cassava', 'camote', 'grass'] as const;
+export type StripPlant = (typeof STRIP_PLANTS)[number];
+/**
+ * Where the farms are long, narrow strips side by side, all running the same way across the roads and
+ * creeks (it takes `lay`). Each strip has a crop of its own.
+ */
+export type StripsConfig = {
+  areas: {
+    /** The middle of a rectangle on the ground, lng, lat. */
+    middle: [number, number];
+    /** Which way its strips run: degrees from north round through east, 0 to 180. */
+    bearing: number;
+    /** How far it reaches along its strips and across them, m. */
+    size: [number, number];
+  }[];
+  /** How many of the strips grow each: weights, any scale. A field crop keeps the calendar that `others` has for it. */
+  plants: Partial<Record<StripPlant, number>>;
+  /** How far the strips keep to dates of their own, instead of the crop's own spread. */
+  stagger?: StaggerConfig;
+  source: string;
+  notes?: string;
+};
 export type CropsConfig = {
   rice?: CropCalendar;
   others?: FieldCropConfig[];
@@ -78,6 +101,7 @@ export type CropsConfig = {
   gardens?: GardenConfig;
   pastures?: PastureConfig;
   hedges?: HedgeConfig;
+  strips?: StripsConfig;
   /** On hot, still afternoons of the dry months whirls of dust cross the bare fields. */
   whirls?: { source: string; notes?: string };
   /** Their plots lie along the roads and creeks (`<city>.lay.json`), and not all the same way. */
@@ -167,6 +191,12 @@ export function cropDate(from: string): { month: number; day: number } | undefin
   if (!/^\d{2}-\d{2}$/.test(from)) return undefined;
   const date = { month: Number(from.slice(0, 2)), day: Number(from.slice(3)) };
   return validMonthDay(date) ? date : undefined;
+}
+
+/** The day of a common year, from 1 on, that a valid MM-DD is. */
+export function cropDay(from: string): number {
+  const { month, day } = cropDate(from)!;
+  return epochDay(2001, month, day) - epochDay(2001, 1, 0);
 }
 
 /** Resolve a validated calendar on a zero-based city day, preserving leap-day semantics. */

@@ -2,9 +2,9 @@ import { decodeLay, encodeLay, layUnits, type Lay } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { sample } from '../life/exhaust';
 import { Ground } from './land';
-import { BLOCK, FieldLay, NEAR, OPEN, ROUND } from './lay';
+import { BLOCK, FieldLay, LONG, NEAR, OPEN, ROUND } from './lay';
 import { sheetOf } from './plots';
-import { ANCHOR, BENDS, bent } from './testing';
+import { ANCHOR, AREA, BENDS, bent, striped } from './testing';
 
 const { lay } = bent;
 const BOX = [9000, 9000, 9000 + 40 * 64, 9000 + 32 * 64] as const;
@@ -124,6 +124,54 @@ describe('land that lies by roads and creeks', () => {
     }
     expect(count).toBeGreaterThan(300);
     expect(sheetOf(new Ground(ANCHOR, holds(count)).lay.slots).rows).toBeLessThanOrEqual(2048);
+  });
+});
+
+describe('an area of long strips', () => {
+  const lay = striped.lay;
+
+  it('is whole long blocks that all run the way the pack says', () => {
+    expect(lay.areas).toHaveLength(1);
+    const { long, wide, cols, slot } = lay.areaOf(AREA)!;
+    expect([long, wide, cols]).toEqual([4 * LONG, 8 * BLOCK, 4]);
+    expect(lay.slots).toBe(slot + 4 * 8);
+    expect(slot).toBe(bent.lay.slots);
+    // 161 degrees round from north: mostly south, a little east.
+    const [from, to] = [lay.place(AREA, 100, 300), lay.place(AREA, 200, 300)];
+    expect((Math.atan2(to.x - from.x, from.y - to.y) * 180) / Math.PI).toBeCloseTo(161, 6);
+    expect(from.stretch).toBe(1);
+    const middle = lay.place(AREA, long / 2, wide / 2);
+    expect(Math.hypot(middle.x - 10_500, middle.y - 10_000)).toBeLessThan(0.1);
+  });
+
+  it('takes all there is in it, whatever line is near, and leaves the rest as it was', () => {
+    let within = 0;
+    for (const [x, y] of places(3000)) {
+      const [found, before] = [lay.find(x, y), bent.lay.find(x, y)];
+      if (found?.strip !== AREA) {
+        expect(found).toEqual(before);
+        continue;
+      }
+      within++;
+      const at = lay.place(AREA, found.u, found.v);
+      expect(Math.hypot(at.x - x, at.y - y)).toBeLessThan(1e-6);
+      expect(lay.startOf(AREA, lay.blockOf(found)[1])).toBeLessThanOrEqual(found.u);
+    }
+    // Of 2560 by 2048 m it has 820 by 820.
+    expect(within / 3000).toBeCloseTo((820 * 820) / (2560 * 2048), 1);
+  });
+
+  it('has a slot of its own for each of its blocks', () => {
+    const blocks = lay.blocks(BOX);
+    const own = blocks.filter(([strip]) => strip === AREA);
+    expect(own).toHaveLength(4 * 8);
+    const lined = blocks.filter(([strip]) => strip !== OPEN).map((block) => lay.slotOf(block));
+    expect(new Set(lined).size).toBe(lined.length);
+    expect(Math.max(...lined)).toBeLessThan(lay.slots);
+  });
+
+  it('is nothing where the city has no lay to tell where its fields are', () => {
+    expect(new FieldLay(undefined, undefined, { areas: [{ middle: [0, 0], bearing: 0, size: [500, 500] }] }).areas).toEqual([]); // prettier-ignore
   });
 });
 

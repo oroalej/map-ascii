@@ -206,6 +206,7 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   startle: { name: 'wingsFlock', rate: [0.9, 1.05], hand: true },
   // Sparrows out of the trees: smaller wings, tree after tree.
   flush: { name: 'wingsFlock', rate: [1.12, 1.34], gain: 0.8 },
+  spark: { name: 'arc', rate: [0.9, 1.15], gain: 1.6, hand: true },
   // Swallows side by side on a wire, a few at a time.
   wires: { name: 'twitter', rate: [0.98, 1.16], gain: 0.7, from: [18.2, 19.6] },
   bees: { name: 'bees', rate: [0.92, 1.1], from: [18.6, 20] },
@@ -218,6 +219,9 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   // At the hot springs somebody goes down the steps into a pool, not in a leap; and children laugh in it.
   dip: { name: 'splash', rate: [0.8, 1.05], calm: 0.4, from: [18, 19.6] },
   frolic: { name: 'kids', rate: [0.96, 1.08], calm: 0.6, from: [18, 19.6] },
+  // An evening outside: glasses that meet, and a table that laughs.
+  toast: { name: 'pots', rate: [1.4, 1.65], gain: 0.45, from: [18.2, 19.6] },
+  merry: { name: 'laugh', rate: [0.94, 1.08], gain: 0.7, from: [18.2, 19.6] },
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },
@@ -250,6 +254,8 @@ const GAP: Partial<Record<ShotName, number>> = {
   shake: 1,
   twitter: 1.1,
   bees: 3,
+  pots: 5,
+  laugh: 7,
 };
 
 /** What wheels will do to the holes in sight: loaded before they get there, or it is heard too late. */

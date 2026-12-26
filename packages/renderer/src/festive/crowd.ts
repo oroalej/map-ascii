@@ -20,6 +20,7 @@ import {
   type Ink,
   type Stage,
 } from '../scenes/stage';
+import { isUpright } from '../tilt';
 import { pushers, SHIRTS } from './street/voyadores';
 import type { Arms } from './stand/figure';
 import type { FestiveFrame } from './types';
@@ -643,8 +644,8 @@ function painter(
         if (dc || dr) {
           if (part !== Part.head) continue;
           // Somebody and the shoulders under their head take two rows: they stand like bricks.
-          const sideways = 1.4 * Math.abs(dr) < Math.abs(dc);
-          if (busts ? !sideways && (whose + r) & 1 : (c + r) & 1) continue;
+          // From above there is room for one in every row, as on a flat map.
+          if (busts ? isUpright(dc, dr) && (whose + r) & 1 : (c + r) & 1) continue;
           const dims = lit * 0.18 * (1 - flame);
           const lies = rise({ dice, near, wields, holds, carries, own, rule: grain, toX, toY, shirt: dims ? mix(shirt, 0, dims) : shirt }); // prettier-ignore
           theirs[i] = 1;

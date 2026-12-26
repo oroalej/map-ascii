@@ -9992,6 +9992,58 @@
           "fil": "Malamig, pero masarap!"
         }
       ]
+    },
+    {
+      "moods": ["unopened"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Nuarin daw ini mabukasan?",
+          "en": "When will this open?",
+          "fil": "Kailan kaya ito mabubuksan?"
+        },
+        {
+          "bcl": "Haloy na ini, dai pa tapos!",
+          "en": "So long, and still not done!",
+          "fil": "Ang tagal na, hindi pa tapos!"
+        },
+        {
+          "bcl": "Masiram magdalagan digdi!",
+          "en": "It's nice to run here!",
+          "fil": "Ang sarap tumakbo rito!"
+        },
+        {
+          "bcl": "Mayong awto digdi!",
+          "en": "No cars here!",
+          "fil": "Walang sasakyan dito!"
+        }
+      ]
+    },
+    {
+      "moods": ["humming"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Nadadangog mo an ugong?",
+          "en": "Do you hear the hum?",
+          "fil": "Naririnig mo ang ugong?"
+        },
+        {
+          "bcl": "Kuryente iyan, harayo!",
+          "en": "That's power, keep away!",
+          "fil": "Kuryente iyan, layo!"
+        },
+        {
+          "bcl": "Kusog kan ugong!",
+          "en": "What a loud hum!",
+          "fil": "Ang lakas ng ugong!"
+        },
+        {
+          "bcl": "Digdi hali an kuryente ta?",
+          "en": "Does our power come from here?",
+          "fil": "Dito galing ang kuryente natin?"
+        }
+      ]
     }
   ]
 }

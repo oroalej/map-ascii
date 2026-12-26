@@ -266,6 +266,8 @@ export const publicApi = (atlas: AtlasState): Atlas => {
         ...(fire.fireSight?.places ?? []),
         ...(wild.fields?.fires ?? []).map(({ at: [lng, lat], strength }) => ({ kind: 'stubble' as const, lng, lat, force: strength })), // prettier-ignore
         ...(wild.fields?.places ?? []),
+        ...(wild.grounds.now(atlas)?.places ?? []),
+        ...(atlas.nightlife.all?.places ?? []),
       ],
       cover: reads.classShares,
       ...reads.classesAround(),
@@ -386,6 +388,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
     setRelief(relief) {
       slopes.mountain = undefined;
       slopes.heights = relief;
+      slopes.hills = undefined;
       if (relief) loadMountain(atlas, relief);
       else atlas.drawDirty = true;
     },

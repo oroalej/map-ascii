@@ -21,6 +21,7 @@ import { artStamp, type Drawn, type FigureName, type Stamp } from '../stamps';
 import { wades } from '../wading';
 import { birdLook, fowlLook, pet } from './animals';
 import { leaveOut } from './broken';
+import { diggerArm } from './digger';
 import { face, held, lowAt, pxOf } from './facing';
 import { BUMP, LAMPED, SWING, TALL, WOBBLE } from './figures';
 import { beat, courseOf, idOf, ownOf } from './known';
@@ -301,6 +302,11 @@ function lay(pen: Pen, agent: VisibleAgent) {
     }
     if (agent.boom) {
       boom(pen, agent, agent.boom);
+      pen.flags = terrain;
+      pen.body = false;
+    }
+    if (agent.arm) {
+      diggerArm(pen, agent, agent.arm);
       pen.flags = terrain;
       pen.body = false;
     }

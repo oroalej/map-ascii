@@ -62,21 +62,42 @@ export function drawStanding(
   uniforms: Record<string, unknown>,
 ): void {
   const top = patches.reduce((most, { texels }) => Math.max(most, highestIn(texels)), 0);
+  standUp(gl, programs, targets, frame, top, { ...uniforms, u_lit: 1 }, () => {
+    const tall = optionalProgram(gl, programs, 'ink-crops-tall', fullscreenVertex, tallFragment);
+    if (!tall) return false;
+    gl.useProgram(tall.program);
+    const { u_tilt } = tiltUniforms(targets, frame);
+    setChangedUniforms(tall, { ...uniforms, u_tilt }, programs.fullUniforms);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return true;
+  });
+}
+
+/** Stands up whatever `fill` says the height of, a texel a character (shader.ts `tallFragment`): at most `top` m. */
+export function standUp(
+  gl: GL,
+  programs: Programs,
+  targets: CellTargets,
+  frame: DrawingFrame,
+  top: number,
+  /** Those of `drawingUniforms` at least, and `u_lit`. */
+  uniforms: Record<string, unknown>,
+  /** Draws it, into what is bound by then; false while it can't yet. */
+  fill: () => boolean,
+): void {
   const shown = shownOf(programs);
   if (!top || !shown) return;
-  const [tall, stand] = [
-    optionalProgram(gl, programs, 'ink-crops-tall', fullscreenVertex, tallFragment),
-    optionalProgram(gl, programs, 'ink-crops', fullscreenVertex, standFragment),
-  ];
-  if (!tall || !stand) return;
+  const stand = optionalProgram(gl, programs, 'ink-crops', fullscreenVertex, standFragment);
+  if (!stand) return;
   const { texture, framebuffer } = targetOf(gl, programs, frame.slots);
   const leans = tiltUniforms(targets, frame);
   gl.bindVertexArray(programs.emptyVao);
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
-  gl.useProgram(tall.program);
-  setChangedUniforms(tall, { ...uniforms, u_tilt: leans.u_tilt }, programs.fullUniforms);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (!fill()) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame.ground);
+    return;
+  }
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, frame.ground);
   copyPicks(gl, frame);

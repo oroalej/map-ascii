@@ -158,6 +158,8 @@ export type WildSound =
   | 'sickle'
   | 'quacks'
   | 'sweep'
+  // A power station spits a few sparks where it is touched (grounds/power/).
+  | 'spark'
   // Water out of a can over the beds, and a whirl of dust.
   | 'sprinkle'
   | 'dustwhirl'
@@ -208,7 +210,10 @@ export type WildSound =
   | 'golfcup'
   // Somebody who goes down the steps into a pool or splashes in it, and children who laugh there (grounds/springs/).
   | 'dip'
-  | 'frolic';
+  | 'frolic'
+  // Glasses that meet at a table outside, and a laugh all around it (nightlife/tables.ts).
+  | 'toast'
+  | 'merry';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

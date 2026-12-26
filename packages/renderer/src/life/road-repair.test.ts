@@ -125,6 +125,21 @@ describe('a crew that repairs a street', () => {
     expect(things(show())).toEqual([]);
   });
 
+  it('has a truck take the soil away, then bring gravel, by the lane that is left open', () => {
+    const { repair, narrows, narrow, step } = crewAt(6);
+    const needs = () => [...repair.calls()].map(({ hauls, takes }) => `${takes ? '-' : '+'}${hauls}`); // prettier-ignore
+    expect(needs()).toEqual([]);
+    step(0.1, { minutes: AT.dig * 60 });
+    expect(needs()).toEqual(['-soil']);
+    const beside = [...repair.calls()][0]!.beside!;
+    narrow.heading.forEach((way, i) => expect(beside[i]).toBeCloseTo(-way));
+    narrows.placed = false;
+    expect(needs()).toEqual([]);
+    narrows.placed = true;
+    step(0.1, { minutes: AT.roll * 60 });
+    expect(needs()).toEqual([]);
+  });
+
   it('comes out of a house before it begins, and closes the lane step by step', () => {
     const { narrows, step, show, site, life } = crewAt(6.5);
     const seen = [];

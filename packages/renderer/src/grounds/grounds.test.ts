@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import type { WildScene } from '../wildlife/scene';
 import { skyAnchor } from '../life/sky';
 import { clamp } from '../math';
+import { thereBy } from '../atlas/grounds';
 import { Grounds } from './index';
 import { around, insideOf, REACH, Sheet } from './sheet';
 
@@ -14,6 +15,11 @@ const laid = {
   courses: [],
   ponds: [],
   tilled: [{ ring: square(0, 0, 200), way: 0, worked: true, lies: 'plowed' }],
+  open: {
+    fields: [{ ring: square(700, 0, 90), way: 0, year: [[1, 'lush']] }],
+    gullies: [],
+    tracks: [],
+  },
   landfills: [
     {
       id: 'heap',
@@ -23,6 +29,16 @@ const laid = {
       face: [place(410, 40), place(450, 40)],
       deep: 20,
       hours: [6, 18],
+    },
+  ],
+  sites: [
+    {
+      id: 'site',
+      ring: square(570, 0, 90),
+      haul: [place(580, 45), place(650, 45)],
+      push: place(655, 30),
+      digs: [],
+      buildings: [],
     },
   ],
 } as unknown as Laid;
@@ -44,8 +60,13 @@ it('names what of the grounds is in view, from where they are drawn', () => {
   ];
   expect(all.names(round(50), camera(18))).toEqual(['large-fields']);
   expect(all.names(round(420), camera(18))).toEqual(['landfill']);
+  expect(all.names(round(565), camera(18))).toEqual(['building-ground']);
   expect(all.names(round(250), camera(18))).toEqual([]);
   expect(all.names(round(50), camera(14))).toEqual([]);
+  // Open country shows from farther up than the rest.
+  expect(all.names(round(720), camera(16.5))).toEqual(['open-country']);
+  expect(all.names(round(50), camera(16.5))).toEqual([]);
+  expect(all.taken.holds(place(720, 20))).toBe(true);
 });
 
 it('knows on a sheet how far every place is from the edge of a ring', () => {
@@ -71,4 +92,16 @@ it('has a tractor’s driver wave to a click, and nobody once they rest', () => 
   expect(rests).toMatchObject({ parked: true });
   all.poke([rests!.lng, rests!.lat]);
   expect(tractors({ clock: 15.1, minutes: 1300 })[0]!.emoji).toBeUndefined();
+});
+
+it('has no farm on a road that is being built, which the legend names, and none before its year', () => {
+  const road = { id: 'new', line: [place(0, 0), place(200, 0)], wide: 14, made: 'earth' as const, from: 2024 }; // prettier-ignore
+  const roads = { courses: [], ponds: [], roads: [road] };
+  expect(thereBy(roads).roads).toEqual([road]);
+  expect(thereBy(roads, 2023).roads).toEqual([]);
+  const all = new Grounds(skyAnchor([122.99, 12.99, 123.01, 13.01]), roads);
+  const view: [number, number, number, number] = [...place(-50, 50), ...place(250, -50)];
+  expect(all.names(view, { lng: 123, lat: 13, zoom: 18 })).toEqual(['closed-road']);
+  expect(all.taken.holds(place(100, 5))).toBe(true);
+  expect(all.taken.holds(place(100, 12))).toBe(false);
 });

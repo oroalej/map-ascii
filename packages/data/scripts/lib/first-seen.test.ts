@@ -99,6 +99,8 @@ describe('measureShifts', () => {
       expect(meanPresence(grid, buildings[1]!.cells, shift)).toBeCloseTo(0.8);
       expect(meanPresence(grid, buildings[0]!.cells, shift)).toBe(0);
     }
+    // A place some blocks from any building goes by the nearest town.
+    expect(shiftOf(cellsOf('far', [square(8300, 900, 5)]))).toEqual(towns[1]!.shift);
   });
 });
 

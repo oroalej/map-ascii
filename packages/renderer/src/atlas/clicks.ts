@@ -90,6 +90,7 @@ export const clearTaps = (atlas: AtlasState) => {
     wild.grounds.clear();
     wild.water?.clear();
     wild.fields?.clear();
+    atlas.nightlife.all?.clear();
     events.festive?.update(undefined);
     answers.touching = [];
     answers.clouds?.clear();
@@ -266,7 +267,8 @@ const tapGround = (
       return;
     }
     // What a crop does that stands up, it does at its top, however low the click was on its side.
-    const up = field === 'crop' && seen?.thing ? Math.max(heightOf(seen.high), fields!.tallAt(tap.at)) : undefined; // prettier-ignore
+    const crop = seen?.thing && ground.kind === 'grass' ? (field ? fields!.tallAt(tap.at) : atlas.wild.grounds.now(atlas)?.tallAt(tap.at)) : 0; // prettier-ignore
+    const up = seen && (crop || (seen.thing && field)) ? Math.max(heightOf(seen.high), crop ?? 0) : undefined; // prettier-ignore
     answers.touches!.add(
       reaction.touches.map((one) => (one.layer === 'over' ? { ...one, high: seen?.high } : { ...one, up })), // prettier-ignore
       at,
@@ -428,6 +430,8 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
         if (crow) atlas.emit('interact', crow);
         return;
       }
+      const night = atlas.nightlife.all?.press(agent);
+      if (night) return atlas.emit('interact', { kind: 'nightlife', of: night, lng: agent.lng, lat: agent.lat }); // prettier-ignore
       if (followable(agent)) {
         clicks.tapFollowed = true;
         startRide(atlas, agent);

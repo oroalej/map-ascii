@@ -98,7 +98,18 @@ const FAMILIES = {
     'nightGuitar',
     'capiz',
   ],
-  work: ['generator', 'trimmer', 'roller', 'mixer', 'beeper', 'hydraulics', 'winch', 'buzz'],
+  work: [
+    'generator',
+    'trimmer',
+    'roller',
+    'mixer',
+    'beeper',
+    'hydraulics',
+    'winch',
+    'buzz',
+    'transformer',
+    'corona',
+  ],
   fire: ['fireCrackle', 'fireRoar', 'hose', 'wicks', 'cityBooms', 'crackers', 'fizz'],
 } as const satisfies Record<string, readonly LoopName[]>;
 type Family = keyof typeof FAMILIES;

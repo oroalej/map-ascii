@@ -15273,7 +15273,7 @@
       "delivery": "exchange"
     },
     {
-      "id": "noticed-who-me",
+      "id": "noticed-1",
       "kind": "talk",
       "lines": [
         {
@@ -15288,66 +15288,31 @@
             "bcl": "Ako daw?",
             "en": "Me, really?",
             "fil": "Ako raw?"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-watched",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Igwang naghihiling sako!",
-          "en": "Someone's looking at me!",
-          "fil": "May tumitingin sa akin!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Igwang naghihiling sako!",
+            "en": "Someone's looking at me!",
+            "fil": "May tumitingin sa akin!"
+          },
           {
             "bcl": "Garo may naghihiling sako...",
             "en": "I feel like I'm being watched...",
             "fil": "Parang may tumitingin sa akin..."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-startled",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Oy! Nakigkigan ako!",
-          "en": "Hey! That surprised me!",
-          "fil": "Uy! Nagulat ako!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Oy! Nakigkigan ako!",
+            "en": "Hey! That surprised me!",
+            "fil": "Uy! Nagulat ako!"
+          },
           {
             "bcl": "Ay! Pinakigkigan mo ako!",
             "en": "Oh! You startled me!",
             "fil": "Ay! Ginulat mo ako!"
+          },
+          {
+            "bcl": "Halat, dai pa ako ready!",
+            "en": "Wait, I'm not ready yet!",
+            "fil": "Teka, hindi pa ako ready!"
           }
         ]
       ],
@@ -15363,7 +15328,7 @@
       "delivery": "utterance"
     },
     {
-      "id": "noticed-up-there",
+      "id": "noticed-2",
       "kind": "talk",
       "lines": [
         {
@@ -15378,66 +15343,31 @@
             "bcl": "Hello diyan sa itaas!",
             "en": "Hi, you up there!",
             "fil": "Hello diyan sa itaas!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-in-a-hurry",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Dai nguna, nagdadali ako!",
-          "en": "Not now, I'm in a hurry!",
-          "fil": "Huwag muna, nagmamadali ako!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Dai nguna, nagdadali ako!",
+            "en": "Not now, I'm in a hurry!",
+            "fil": "Huwag muna, nagmamadali ako!"
+          },
           {
             "bcl": "Atyan na, may lakaw pa ako.",
             "en": "Later, I've got an errand.",
             "fil": "Mamaya na, may lakad pa ako."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-shy",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Nasusupog ako...",
-          "en": "I'm shy...",
-          "fil": "Nahihiya ako..."
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Nasusupog ako...",
+            "en": "I'm shy...",
+            "fil": "Nahihiya ako..."
+          },
           {
             "bcl": "Uy, nakakasupog man...",
             "en": "Oh, how embarrassing...",
             "fil": "Uy, nakakahiya naman..."
+          },
+          {
+            "bcl": "Ay, artista na palan ako!",
+            "en": "Oh, so I'm a star now!",
+            "fil": "Ay, artista na pala ako!"
           }
         ]
       ],
@@ -15453,7 +15383,7 @@
       "delivery": "utterance"
     },
     {
-      "id": "noticed-who-is-it",
+      "id": "noticed-3",
       "kind": "talk",
       "lines": [
         {
@@ -15468,146 +15398,27 @@
             "bcl": "Siisay daw an nag-apod?",
             "en": "I wonder who called.",
             "fil": "Sino kaya ang tumawag?"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-not-ready",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Halat, dai pa ako ready!",
-          "en": "Wait, I'm not ready yet!",
-          "fil": "Teka, hindi pa ako ready!"
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-i-see-you",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Nahihiling taka!",
-          "en": "I can see you!",
-          "fil": "Nakikita kita!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Nahihiling taka!",
+            "en": "I can see you!",
+            "fil": "Nakikita kita!"
+          },
           {
             "bcl": "Nahiling taka, dai ka magtago!",
             "en": "I saw you, no hiding!",
             "fil": "Nakita kita, huwag kang magtago!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-star",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Ay, artista na palan ako!",
-          "en": "Oh, so I'm a star now!",
-          "fil": "Ay, artista na pala ako!"
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-just-walking",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Nag-aagi sana ako.",
-          "en": "I'm just passing by.",
-          "fil": "Dumaraan lang ako."
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-wave",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Paypay, paypay!",
-          "en": "Wave, wave!",
-          "fil": "Kaway-kaway!"
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-innocent",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Mayo akong ginigibo, ha!",
-          "en": "I'm not doing anything!",
-          "fil": "Wala akong ginagawa, ha!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Nag-aagi sana ako.",
+            "en": "I'm just passing by.",
+            "fil": "Dumaraan lang ako."
+          },
+          {
+            "bcl": "Mayo akong ginigibo, ha!",
+            "en": "I'm not doing anything!",
+            "fil": "Wala akong ginagawa, ha!"
+          },
           {
             "bcl": "Bako ako iyan!",
             "en": "It wasn't me!",
@@ -15627,161 +15438,42 @@
       "delivery": "utterance"
     },
     {
-      "id": "noticed-doorbell",
+      "id": "noticed-4",
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Uy, bako akong doorbell!",
-          "en": "Hey, I'm not a doorbell!",
-          "fil": "Uy, hindi ako doorbell!"
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-noticed-me",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Kaugma! Nahiling mo ako!",
-          "en": "Yay! You saw me!",
-          "fil": "Ang saya! Nakita mo ako!"
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-nobody",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Hmm... mayo man nin tawo.",
-          "en": "Hmm... there's nobody.",
-          "fil": "Hmm... wala namang tao."
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-picture",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Ready na ako sa picture!",
-          "en": "I'm ready for my picture!",
-          "fil": "Ready na ako sa picture!"
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-map",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Pahiling man kan mapa!",
-          "en": "Let me see the map too!",
-          "fil": "Patingin din ng mapa!"
+          "bcl": "Paypay, paypay!",
+          "en": "Wave, wave!",
+          "fil": "Kaway-kaway!"
         }
       ],
       "also": [
         [
+          {
+            "bcl": "Pahiling man kan mapa!",
+            "en": "Let me see the map too!",
+            "fil": "Patingin din ng mapa!"
+          },
           {
             "bcl": "Yaon palan ako sa mapa!",
             "en": "So I'm on the map!",
             "fil": "Nasa mapa pala ako!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-tiny",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Kasadit ko palan!",
-          "en": "I'm so tiny!",
-          "fil": "Ang liit ko pala!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Kasadit ko palan!",
+            "en": "I'm so tiny!",
+            "fil": "Ang liit ko pala!"
+          },
           {
             "bcl": "Sadit sana ako, pero cute!",
             "en": "I'm small, but cute!",
             "fil": "Maliit lang ako, pero cute!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-here-i-am",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Inaapod mo ako? Yaon na!",
-          "en": "You called? Coming!",
-          "fil": "Tinatawag mo ako? Nandiyan na!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Inaapod mo ako? Yaon na!",
+            "en": "You called? Coming!",
+            "fil": "Tinatawag mo ako? Nandiyan na!"
+          },
           {
             "bcl": "Yaon ako digdi!",
             "en": "I'm right here!",
@@ -15801,56 +15493,48 @@
       "delivery": "utterance"
     },
     {
-      "id": "noticed-hiding",
+      "id": "noticed-5",
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Sssh, nagtatago ako.",
-          "en": "Sssh, I'm hiding.",
-          "fil": "Sssh, nagtatago ako."
+          "bcl": "Uy, bako akong doorbell!",
+          "en": "Hey, I'm not a doorbell!",
+          "fil": "Uy, hindi ako doorbell!"
         }
       ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-thinking",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Halat, may iniisip ako.",
-          "en": "Wait, I'm thinking.",
-          "fil": "Teka, may iniisip ako."
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "noticed",
-      "speakers": [0],
-      "delivery": "utterance"
-    },
-    {
-      "id": "noticed-forgot",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Nalingawan ko na kun masain ako!",
-          "en": "Now I forgot where I was going!",
-          "fil": "Nakalimutan ko na kung saan ako pupunta!"
-        }
+      "also": [
+        [
+          {
+            "bcl": "Kaugma! Nahiling mo ako!",
+            "en": "Yay! You saw me!",
+            "fil": "Ang saya! Nakita mo ako!"
+          },
+          {
+            "bcl": "Hmm... mayo man nin tawo.",
+            "en": "Hmm... there's nobody.",
+            "fil": "Hmm... wala namang tao."
+          },
+          {
+            "bcl": "Ready na ako sa picture!",
+            "en": "I'm ready for my picture!",
+            "fil": "Ready na ako sa picture!"
+          },
+          {
+            "bcl": "Sssh, nagtatago ako.",
+            "en": "Sssh, I'm hiding.",
+            "fil": "Sssh, nagtatago ako."
+          },
+          {
+            "bcl": "Halat, may iniisip ako.",
+            "en": "Wait, I'm thinking.",
+            "fil": "Teka, may iniisip ako."
+          },
+          {
+            "bcl": "Nalingawan ko na kun masain ako!",
+            "en": "Now I forgot where I was going!",
+            "fil": "Nakalimutan ko na kung saan ako pupunta!"
+          }
+        ]
       ],
       "sources": [
         {
@@ -27630,7 +27314,7 @@
       }
     },
     {
-      "id": "chat-joker-walks-for-food",
+      "id": "chat-joker-1",
       "kind": "talk",
       "lines": [
         {
@@ -27645,68 +27329,22 @@
             "bcl": "Dai ako napapagal, basta igwang merienda!",
             "en": "I never get tired, as long as there's a snack!",
             "fil": "Hindi ako napapagod, basta may meryenda!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "joker"
-      }
-    },
-    {
-      "id": "chat-joker-diet",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Nag-diet ako kasubago. Tapos na ngunyan!",
-          "en": "I went on a diet earlier. It's over now!",
-          "fil": "Nag-diyeta ako kanina. Tapos na ngayon!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Nag-diet ako kasubago. Tapos na ngunyan!",
+            "en": "I went on a diet earlier. It's over now!",
+            "fil": "Nag-diyeta ako kanina. Tapos na ngayon!"
+          },
           {
             "bcl": "Diet ko ngunyan: duwang platong pancit sana!",
             "en": "My diet today: only two plates of pancit!",
             "fil": "Diyeta ko ngayon: dalawang platong pansit lang!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "joker"
-      }
-    },
-    {
-      "id": "chat-joker-rich-in-laughs",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Kun may bayad an ngirit, mayaman na ako!",
-          "en": "If laughs paid, I'd be rich by now!",
-          "fil": "Kung may bayad ang tawa, mayaman na ako!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Kun may bayad an ngirit, mayaman na ako!",
+            "en": "If laughs paid, I'd be rich by now!",
+            "fil": "Kung may bayad ang tawa, mayaman na ako!"
+          },
           {
             "bcl": "Libre an istorya ko, ngirit an bayad!",
             "en": "My stories are free, just pay with a laugh!",
@@ -27729,7 +27367,7 @@
       }
     },
     {
-      "id": "chat-joker-not-lost",
+      "id": "chat-joker-2",
       "kind": "talk",
       "lines": [
         {
@@ -27744,68 +27382,22 @@
             "bcl": "Dai ako naribong. An mapa an naribong!",
             "en": "I'm not confused. The map is!",
             "fil": "Hindi ako nalito. Ang mapa ang nalito!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "joker"
-      }
-    },
-    {
-      "id": "chat-joker-exercise",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "An exercise ko: magbukas kan kaldero!",
-          "en": "My exercise: opening the cooking pot!",
-          "fil": "Ang ehersisyo ko: magbukas ng kaldero!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "An exercise ko: magbukas kan kaldero!",
+            "en": "My exercise: opening the cooking pot!",
+            "fil": "Ang ehersisyo ko: magbukas ng kaldero!"
+          },
           {
             "bcl": "An exercise ko: tukaw, tindog, tukaw giraray!",
             "en": "My exercise: sit, stand, sit again!",
             "fil": "Ang ehersisyo ko: upo, tayo, upo ulit!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "joker"
-      }
-    },
-    {
-      "id": "chat-joker-good-looking",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Artista ako... sa harong mi sana!",
-          "en": "I'm a movie star... but only at our house!",
-          "fil": "Artista ako... sa bahay lang namin!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Artista ako... sa harong mi sana!",
+            "en": "I'm a movie star... but only at our house!",
+            "fil": "Artista ako... sa bahay lang namin!"
+          },
           {
             "bcl": "Magayon daw ako, sabi kan nanay ko!",
             "en": "I'm good-looking, says my mother!",
@@ -27828,7 +27420,7 @@
       }
     },
     {
-      "id": "chat-joker-never-late",
+      "id": "chat-joker-3",
       "kind": "talk",
       "lines": [
         {
@@ -27843,35 +27435,12 @@
             "bcl": "Dai ako huri. Marikas sana an oras!",
             "en": "I'm not late. Time is just too fast!",
             "fil": "Hindi ako huli. Mabilis lang ang oras!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "joker"
-      }
-    },
-    {
-      "id": "chat-joker-what-if",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Pano daw kun an sira an nagbabakal nin tawo?",
-          "en": "What if the fish did the shopping for people?",
-          "fil": "Paano kaya kung ang isda ang bumibili ng tao?"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Pano daw kun an sira an nagbabakal nin tawo?",
+            "en": "What if the fish did the shopping for people?",
+            "fil": "Paano kaya kung ang isda ang bumibili ng tao?"
+          },
           {
             "bcl": "Pano daw kun an kino an naglalamag sa ikos?",
             "en": "What if the mouse chased the cat?",
@@ -27894,7 +27463,7 @@
       }
     },
     {
-      "id": "chat-shy-say-hello",
+      "id": "chat-shy-1",
       "kind": "talk",
       "lines": [
         {
@@ -27909,68 +27478,22 @@
             "bcl": "Ika na nguna an mag-hello... hehe.",
             "en": "You say hello first... hehe.",
             "fil": "Ikaw muna ang mag-hello... hehe."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "shy"
-      }
-    },
-    {
-      "id": "chat-shy-at-the-side",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Digdi na sana ako sa gilid, toninong.",
-          "en": "I'll just stay here at the side, it's peaceful.",
-          "fil": "Dito na lang ako sa gilid, tahimik."
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Digdi na sana ako sa gilid, toninong.",
+            "en": "I'll just stay here at the side, it's peaceful.",
+            "fil": "Dito na lang ako sa gilid, tahimik."
+          },
           {
             "bcl": "Marhay digdi sa likod, mayong naghihiling.",
             "en": "It's nice back here, nobody's looking.",
             "fil": "Maganda rito sa likod, walang tumitingin."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "shy"
-      }
-    },
-    {
-      "id": "chat-shy-being-watched",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Naghihiling daw sinda sako? Ay...",
-          "en": "Are they looking at me? Oh...",
-          "fil": "Nakatingin ba sila sa akin? Ay..."
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Naghihiling daw sinda sako? Ay...",
+            "en": "Are they looking at me? Oh...",
+            "fil": "Nakatingin ba sila sa akin? Ay..."
+          },
           {
             "bcl": "Garo pula na an lalawgon ko...",
             "en": "I think my face is red...",
@@ -27993,7 +27516,7 @@
       }
     },
     {
-      "id": "chat-shy-short-answer",
+      "id": "chat-shy-2",
       "kind": "talk",
       "lines": [
         {
@@ -28008,68 +27531,22 @@
             "bcl": "Kinaulay ako. Ngirit sana an simbag ko.",
             "en": "Someone talked to me. All I did was smile.",
             "fil": "Kinausap ako. Ngiti lang ang sagot ko."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "shy"
-      }
-    },
-    {
-      "id": "chat-shy-practicing",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Pinapraktis ko pa an \"kumusta\"...",
-          "en": "I'm still practicing my \"how are you\"...",
-          "fil": "Pinapraktis ko pa ang \"kumusta\"..."
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Pinapraktis ko pa an \"kumusta\"...",
+            "en": "I'm still practicing my \"how are you\"...",
+            "fil": "Pinapraktis ko pa ang \"kumusta\"..."
+          },
           {
             "bcl": "\"Marhay na aldaw\"... iyan, saro pang praktis.",
             "en": "\"Good day\"... there, one more practice.",
             "fil": "\"Magandang araw\"... ayan, isa pang praktis."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "shy"
-      }
-    },
-    {
-      "id": "chat-shy-just-quiet",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Silensyo sana ako, pero maugma.",
-          "en": "I'm just quiet, but I'm happy.",
-          "fil": "Tahimik lang ako, pero masaya."
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Silensyo sana ako, pero maugma.",
+            "en": "I'm just quiet, but I'm happy.",
+            "fil": "Tahimik lang ako, pero masaya."
+          },
           {
             "bcl": "Dai ako anggot, nasusupog sana.",
             "en": "I'm not angry, just shy.",
@@ -28092,7 +27569,7 @@
       }
     },
     {
-      "id": "chat-shy-call-softly",
+      "id": "chat-shy-3",
       "kind": "talk",
       "lines": [
         {
@@ -28107,35 +27584,12 @@
             "bcl": "Sssh... dai mo ako pag-apodon nin makusog.",
             "en": "Shhh... don't call me so loudly.",
             "fil": "Sssh... huwag mo akong tawagin nang malakas."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "shy"
-      }
-    },
-    {
-      "id": "chat-shy-someone-smiled",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Nagngirit siya sako! Ano an gigibohon ko?",
-          "en": "That person smiled at me! What do I do?",
-          "fil": "Ngumiti siya sa akin! Ano ang gagawin ko?"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Nagngirit siya sako! Ano an gigibohon ko?",
+            "en": "That person smiled at me! What do I do?",
+            "fil": "Ngumiti siya sa akin! Ano ang gagawin ko?"
+          },
           {
             "bcl": "May nag-hello sako! Dai ako nakasimbag...",
             "en": "Someone said hello to me! I couldn't answer...",
@@ -28158,7 +27612,7 @@
       }
     },
     {
-      "id": "chat-grumbler-used-to-be-near",
+      "id": "chat-grumbler-1",
       "kind": "talk",
       "lines": [
         {
@@ -28173,68 +27627,22 @@
             "bcl": "Kadto, mas harani an gabos. Tsk.",
             "en": "Everything used to be closer. Tsk.",
             "fil": "Dati, mas malapit ang lahat. Tsk."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "grumbler"
-      }
-    },
-    {
-      "id": "chat-grumbler-no-free-seat",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Kun may tukawan, may nakatukaw na. Tsk.",
-          "en": "If there's a seat, someone's already in it. Tsk.",
-          "fil": "Kung may upuan, may nakaupo na. Tsk."
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Kun may tukawan, may nakatukaw na. Tsk.",
+            "en": "If there's a seat, someone's already in it. Tsk.",
+            "fil": "Kung may upuan, may nakaupo na. Tsk."
+          },
           {
             "bcl": "An bakanteng tukawan, pirming harayo. Hay.",
             "en": "The free seat is always the far one. Sigh.",
             "fil": "Ang bakanteng upuan, laging malayo. Hay."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "grumbler"
-      }
-    },
-    {
-      "id": "chat-grumbler-not-complaining",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Dai ako nagrereklamo. Nagsasabi sana ako!",
-          "en": "I'm not complaining. I'm just saying!",
-          "fil": "Hindi ako nagrereklamo. Nagsasabi lang ako!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Dai ako nagrereklamo. Nagsasabi sana ako!",
+            "en": "I'm not complaining. I'm just saying!",
+            "fil": "Hindi ako nagrereklamo. Nagsasabi lang ako!"
+          },
           {
             "bcl": "Dai ako anggot. Ini na nanggad an lalawgon ko!",
             "en": "I'm not angry. This is just my face!",
@@ -28257,7 +27665,7 @@
       }
     },
     {
-      "id": "chat-grumbler-who-said-walking",
+      "id": "chat-grumbler-2",
       "kind": "talk",
       "lines": [
         {
@@ -28272,68 +27680,22 @@
             "bcl": "Exercise daw. Nagkulog sana an bitis ko!",
             "en": "Exercise, they say. It only hurts my feet!",
             "fil": "Ehersisyo raw. Sumakit lang ang paa ko!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "grumbler"
-      }
-    },
-    {
-      "id": "chat-grumbler-always-waiting",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Sa kape, halat. Sa lunadan, halat. Hay!",
-          "en": "Wait for coffee. Wait for a ride. Sigh!",
-          "fil": "Sa kape, hintay. Sa sasakyan, hintay. Hay!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Sa kape, halat. Sa lunadan, halat. Hay!",
+            "en": "Wait for coffee. Wait for a ride. Sigh!",
+            "fil": "Sa kape, hintay. Sa sasakyan, hintay. Hay!"
+          },
           {
             "bcl": "Garo halat sana an gibo ko bilog na aldaw!",
             "en": "Waiting seems to be all I do the whole day!",
             "fil": "Parang hintay lang ang ginagawa ko buong araw!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "grumbler"
-      }
-    },
-    {
-      "id": "chat-grumbler-slow-line",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Tano ta an pila ko an pirming maluway?",
-          "en": "Why is my line always the slow one?",
-          "fil": "Bakit ang pila ko ang laging mabagal?"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Tano ta an pila ko an pirming maluway?",
+            "en": "Why is my line always the slow one?",
+            "fil": "Bakit ang pila ko ang laging mabagal?"
+          },
           {
             "bcl": "Kun ako na an masunod, maluway na naman. Hmp!",
             "en": "When I'm next, it goes slow again. Hmph!",
@@ -28390,7 +27752,7 @@
       }
     },
     {
-      "id": "chat-grumbler-fine-day",
+      "id": "chat-grumbler-3",
       "kind": "talk",
       "lines": [
         {
@@ -28423,7 +27785,7 @@
       }
     },
     {
-      "id": "chat-chatty-more-stories",
+      "id": "chat-chatty-1",
       "kind": "talk",
       "lines": [
         {
@@ -28438,68 +27800,22 @@
             "bcl": "Dai pa ako tapos! Poon pa sana idto!",
             "en": "I'm not done! That was only the beginning!",
             "fil": "Hindi pa ako tapos! Simula pa lang iyon!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "chatty"
-      }
-    },
-    {
-      "id": "chat-chatty-short-story",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Halipot sana an istorya ko. Sarong oras!",
-          "en": "My story is short. Just an hour!",
-          "fil": "Maikli lang ang kuwento ko. Isang oras!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Halipot sana an istorya ko. Sarong oras!",
+            "en": "My story is short. Just an hour!",
+            "fil": "Maikli lang ang kuwento ko. Isang oras!"
+          },
           {
             "bcl": "Sabi ko, kadikit sana. Duwang oras na palan!",
             "en": "I said just a moment. It's been two hours!",
             "fil": "Sabi ko, saglit lang. Dalawang oras na pala!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "chatty"
-      }
-    },
-    {
-      "id": "chat-chatty-who-has-time",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Siisay an may oras? Dakul akong bareta!",
-          "en": "Who has time? I've got lots of news!",
-          "fil": "Sino ang may oras? Marami akong balita!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Siisay an may oras? Dakul akong bareta!",
+            "en": "Who has time? I've got lots of news!",
+            "fil": "Sino ang may oras? Marami akong balita!"
+          },
           {
             "bcl": "May bareta ako! Siisay an gustong magdangog?",
             "en": "I've got news! Who wants to listen?",
@@ -28522,7 +27838,7 @@
       }
     },
     {
-      "id": "chat-chatty-good-listeners",
+      "id": "chat-chatty-2",
       "kind": "talk",
       "lines": [
         {
@@ -28537,68 +27853,22 @@
             "bcl": "Aram na kan ido mi an gabos kong istorya.",
             "en": "Our dog knows all my stories already.",
             "fil": "Alam na ng aso namin ang lahat ng kuwento ko."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "chatty"
-      }
-    },
-    {
-      "id": "chat-chatty-silence",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Silensyo? Ano iyan? Dai ko iyan bisto!",
-          "en": "Silence? What's that? We've never met!",
-          "fil": "Katahimikan? Ano iyan? Hindi ko iyan kilala!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Silensyo? Ano iyan? Dai ko iyan bisto!",
+            "en": "Silence? What's that? We've never met!",
+            "fil": "Katahimikan? Ano iyan? Hindi ko iyan kilala!"
+          },
           {
             "bcl": "Kun silensyo ako, turog ako!",
             "en": "If I'm quiet, I'm asleep!",
             "fil": "Kung tahimik ako, tulog ako!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "chatty"
-      }
-    },
-    {
-      "id": "chat-chatty-thirsty",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Napapaha na ako, pero may istorya pa!",
-          "en": "I'm getting thirsty, but there's more to tell!",
-          "fil": "Nauuhaw na ako, pero may kuwento pa!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Napapaha na ako, pero may istorya pa!",
+            "en": "I'm getting thirsty, but there's more to tell!",
+            "fil": "Nauuhaw na ako, pero may kuwento pa!"
+          },
           {
             "bcl": "Tubig nguna, dangan padagos an istorya!",
             "en": "Water first, then the story goes on!",
@@ -28621,7 +27891,7 @@
       }
     },
     {
-      "id": "chat-chatty-knows-everyone",
+      "id": "chat-chatty-3",
       "kind": "talk",
       "lines": [
         {
@@ -28636,35 +27906,12 @@
             "bcl": "Nakaulay ko na an gabos! Ika na sana!",
             "en": "I've talked to everybody! Only you are left!",
             "fil": "Nakausap ko na ang lahat! Ikaw na lang!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "chatty"
-      }
-    },
-    {
-      "id": "chat-chatty-lost-the-thread",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Ay, nalingawan ko an istorya! Iba na sana.",
-          "en": "Oh, I forgot the story! I'll tell another one.",
-          "fil": "Ay, nakalimutan ko ang kuwento! Iba na lang."
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Ay, nalingawan ko an istorya! Iba na sana.",
+            "en": "Oh, I forgot the story! I'll tell another one.",
+            "fil": "Ay, nakalimutan ko ang kuwento! Iba na lang."
+          },
           {
             "bcl": "Hain na ngani ako? Dai bale, poon giraray!",
             "en": "Where was I? Never mind, from the top!",
@@ -28687,7 +27934,7 @@
       }
     },
     {
-      "id": "chat-sleepyhead-barely-awake",
+      "id": "chat-sleepyhead-1",
       "kind": "talk",
       "lines": [
         {
@@ -28702,68 +27949,22 @@
             "bcl": "Nagmata ako ngunyan... garo sala idto.",
             "en": "I got up today... I think that was a mistake.",
             "fil": "Bumangon ako ngayon... parang mali iyon."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "sleepyhead"
-      }
-    },
-    {
-      "id": "chat-sleepyhead-favorite-place",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Paborito kong lugar? An higdaan ko.",
-          "en": "My favorite place? My bed.",
-          "fil": "Paborito kong lugar? Ang higaan ko."
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Paborito kong lugar? An higdaan ko.",
+            "en": "My favorite place? My bed.",
+            "fil": "Paborito kong lugar? Ang higaan ko."
+          },
           {
             "bcl": "Paborito kong gibo? Higda, pirong, turog!",
             "en": "My favorite thing to do? Lie down, eyes shut, sleep!",
             "fil": "Paborito kong gawin? Higa, pikit, tulog!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "sleepyhead"
-      }
-    },
-    {
-      "id": "chat-sleepyhead-nap-before-nap",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Siesta nguna bago an siesta.",
-          "en": "A nap before the nap.",
-          "fil": "Siesta muna bago ang siesta."
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Siesta nguna bago an siesta.",
+            "en": "A nap before the nap.",
+            "fil": "Siesta muna bago ang siesta."
+          },
           {
             "bcl": "Tapos na an siesta. Siesta giraray!",
             "en": "The nap is over. Time for a nap!",
@@ -28786,7 +27987,7 @@
       }
     },
     {
-      "id": "chat-sleepyhead-alarm",
+      "id": "chat-sleepyhead-2",
       "kind": "talk",
       "lines": [
         {
@@ -28801,68 +28002,22 @@
             "bcl": "Pati an alarm ko, pagal na sako.",
             "en": "Even my alarm is tired of me.",
             "fil": "Pati ang alarm ko, pagod na sa akin."
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "sleepyhead"
-      }
-    },
-    {
-      "id": "chat-sleepyhead-champion",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Kun may contest sa turog, ako an manggagana!",
-          "en": "If sleeping were a contest, I'd win!",
-          "fil": "Kung may paligsahan sa tulog, ako ang mananalo!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Kun may contest sa turog, ako an manggagana!",
+            "en": "If sleeping were a contest, I'd win!",
+            "fil": "Kung may paligsahan sa tulog, ako ang mananalo!"
+          },
           {
             "bcl": "Eksperto ako sa turog. Haloy nang praktis!",
             "en": "I'm an expert at sleeping. Years of practice!",
             "fil": "Eksperto ako sa tulog. Matagal nang praktis!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "sleepyhead"
-      }
-    },
-    {
-      "id": "chat-sleepyhead-one-eye-first",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Sarong mata nguna... atyan na an saro.",
-          "en": "One eye first... the other one later.",
-          "fil": "Isang mata muna... mamaya na ang isa."
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Sarong mata nguna... atyan na an saro.",
+            "en": "One eye first... the other one later.",
+            "fil": "Isang mata muna... mamaya na ang isa."
+          },
           {
             "bcl": "Buklat na an mata ko. An payo ko, turog pa.",
             "en": "My eyes are open. My head's still asleep.",
@@ -28885,7 +28040,7 @@
       }
     },
     {
-      "id": "chat-sleepyhead-mind-in-bed",
+      "id": "chat-sleepyhead-3",
       "kind": "talk",
       "lines": [
         {
@@ -28952,7 +28107,7 @@
       }
     },
     {
-      "id": "chat-singer-first-song",
+      "id": "chat-singer-1",
       "kind": "talk",
       "lines": [
         {
@@ -28967,68 +28122,22 @@
             "bcl": "An kantang ini, para sa gabos digdi!",
             "en": "This song is for everyone here!",
             "fil": "Ang kantang ito, para sa lahat dito!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "singer"
-      }
-    },
-    {
-      "id": "chat-singer-shower-concert",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Kun nagkakarigos ako, concert iyan!",
-          "en": "When I take a bath, it's a concert!",
-          "fil": "Kapag naliligo ako, konsiyerto iyan!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Kun nagkakarigos ako, concert iyan!",
+            "en": "When I take a bath, it's a concert!",
+            "fil": "Kapag naliligo ako, konsiyerto iyan!"
+          },
           {
             "bcl": "Nagkakanta ako sa harong. Libre sa kabarangay!",
             "en": "I sing at home. Free for the whole barangay!",
             "fil": "Kumakanta ako sa bahay. Libre sa kabarangay!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "singer"
-      }
-    },
-    {
-      "id": "chat-singer-warm-up",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Mi-mi-miii... halat, sala. Mi-mi-MIII!",
-          "en": "Mi-mi-miii... wait, that's wrong. Mi-mi-MIII!",
-          "fil": "Mi-mi-miii... teka, mali. Mi-mi-MIII!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Mi-mi-miii... halat, sala. Mi-mi-MIII!",
+            "en": "Mi-mi-miii... wait, that's wrong. Mi-mi-MIII!",
+            "fil": "Mi-mi-miii... teka, mali. Mi-mi-MIII!"
+          },
           {
             "bcl": "Do-re-mi... iyan, ready na an boses ko!",
             "en": "Do-re-mi... there, my voice is ready!",
@@ -29051,7 +28160,7 @@
       }
     },
     {
-      "id": "chat-singer-forgot-the-words",
+      "id": "chat-singer-2",
       "kind": "talk",
       "lines": [
         {
@@ -29066,68 +28175,22 @@
             "bcl": "Ano na an sunod? Hmm-hmm-hmm... iyan!",
             "en": "What comes next? Hmm-hmm-hmm... that's it!",
             "fil": "Ano na ang kasunod? Hmm-hmm-hmm... ayan!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "singer"
-      }
-    },
-    {
-      "id": "chat-singer-rain-not-my-fault",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Kun mag-uran atyan, bako ko iyan sala!",
-          "en": "If it rains later, that's not my fault!",
-          "fil": "Kung umulan mamaya, hindi ko iyan kasalanan!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Kun mag-uran atyan, bako ko iyan sala!",
+            "en": "If it rains later, that's not my fault!",
+            "fil": "Kung umulan mamaya, hindi ko iyan kasalanan!"
+          },
           {
             "bcl": "Mag-uran man o dai, makanta ako!",
             "en": "Rain or no rain, I'm going to sing!",
             "fil": "Umulan man o hindi, kakanta ako!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "singer"
-      }
-    },
-    {
-      "id": "chat-singer-sings-everything",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Maski listahan sa saod, kinakanta ko!",
-          "en": "I even sing the market list!",
-          "fil": "Kahit listahan sa palengke, kinakanta ko!"
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Maski listahan sa saod, kinakanta ko!",
+            "en": "I even sing the market list!",
+            "fil": "Kahit listahan sa palengke, kinakanta ko!"
+          },
           {
             "bcl": "Dai ko sinasabi. Kinakanta ko!",
             "en": "I don't say it. I sing it!",
@@ -29150,7 +28213,7 @@
       }
     },
     {
-      "id": "chat-singer-any-mic",
+      "id": "chat-singer-3",
       "kind": "talk",
       "lines": [
         {
@@ -29165,35 +28228,12 @@
             "bcl": "Mic ko ini! Iyo, payong... pero mic ko!",
             "en": "This is my mic! Yes, an umbrella... but my mic!",
             "fil": "Mic ko ito! Oo, payong... pero mic ko!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "character",
-      "delivery": "utterance",
-      "speakers": [0],
-      "conditions": {
-        "trait": "singer"
-      }
-    },
-    {
-      "id": "chat-singer-high-note",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Halangkaw an tono, dai ko maabot. Hay.",
-          "en": "The tune is high, I can't reach it. Sigh.",
-          "fil": "Mataas ang tono, hindi ko maabot. Hay."
-        }
-      ],
-      "also": [
-        [
+          },
+          {
+            "bcl": "Halangkaw an tono, dai ko maabot. Hay.",
+            "en": "The tune is high, I can't reach it. Sigh.",
+            "fil": "Mataas ang tono, hindi ko maabot. Hay."
+          },
           {
             "bcl": "Haros naabot ko an tono! Sa sunod na sana.",
             "en": "I almost reached that note! Next time, then.",
@@ -30999,6 +30039,130 @@
       "speakers": [0]
     },
     {
+      "id": "works-loaded",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Pano na! Larga na!",
+          "en": "It's full! Off you go!",
+          "fil": "Puno na! Larga na!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige, lakaw na!",
+            "en": "Go on, get going!",
+            "fil": "Sige, lakad na!"
+          },
+          {
+            "bcl": "Ingat sa dalan!",
+            "en": "Take care on the road!",
+            "fil": "Ingat sa daan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "PANO, full, LAKAW, walk or go, and DALAN, road. Larga is what drivers are sent off with all over the country. The lines are composed, not quoted; who says them, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "loaded"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-dusty",
+      "kind": "cheer",
+      "lines": [{ "bcl": "Kaalpog digdi!", "en": "It's dusty here!", "fil": "Maalikabok dito!" }],
+      "also": [
+        [
+          { "bcl": "Isara an bintana!", "en": "Close the window!", "fil": "Isara ang bintana!" },
+          { "bcl": "Alpog na naman!", "en": "Dust again!", "fil": "Alikabok na naman!" }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "ALPÓG, dust, and DIGDI, here. The lines are composed, not quoted; who says them, and when, is illustrative."
+        }
+      ],
+      "conditions": { "works": "dusty" },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-muddy",
+      "kind": "cheer",
+      "lines": [{ "bcl": "Kalaboy!", "en": "It's muddy!", "fil": "Maputik!" }],
+      "also": [
+        [
+          {
+            "bcl": "Hinay-hinay, mahalnas!",
+            "en": "Easy, it's slippery!",
+            "fil": "Dahan-dahan, madulas!"
+          },
+          {
+            "bcl": "Dai lugod mabara!",
+            "en": "I hope we don't get stuck!",
+            "fil": "Huwag sanang mabaon!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "LABÓY, mud, HALNAS, slippery, HINAY, slowly, and LUGOD, I hope. The lines are composed, not quoted; who says them, and when, is illustrative."
+        }
+      ],
+      "conditions": { "works": "muddy" },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-gravel-here",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Uya na an graba!",
+          "en": "Here's the gravel!",
+          "fil": "Narito na ang graba!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Saen ini ibubugtak?",
+            "en": "Where does this go?",
+            "fil": "Saan ito ilalagay?"
+          },
+          {
+            "bcl": "Dagdag na graba!",
+            "en": "More gravel!",
+            "fil": "Dagdag na graba!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "UYA, here, SAEN, where, INI, this, and BUGTAK, to put or place. Graba, gravel, is Spanish and said all over the country. The lines are composed, not quoted; who says them, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "gravel-here"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
       "id": "works-train-coming",
       "kind": "cheer",
       "lines": [
@@ -31292,6 +30456,148 @@
       "conditions": {
         "works": "next-ride"
       },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "night-at-table",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Masiram an sisig digdi!",
+          "en": "The sisig here is good!",
+          "fil": "Masarap ang sisig dito!"
+        }
+      ],
+      "also": [
+        [
+          { "bcl": "Saro pa, tabi!", "en": "One more, please!", "fil": "Isa pa po!" },
+          { "bcl": "Inom na kita!", "en": "Let's drink!", "fil": "Inom na tayo!" },
+          { "bcl": "Siisay an makanta?", "en": "Who's going to sing?", "fil": "Sino ang kakanta?" },
+          {
+            "bcl": "Dai pa kita mapuli!",
+            "en": "We're not going home yet!",
+            "fil": "Hindi pa tayo uuwi!"
+          },
+          { "bcl": "Kakan na kamo!", "en": "Eat, everyone!", "fil": "Kain na kayo!" },
+          {
+            "bcl": "Halat, may maabot pa!",
+            "en": "Wait, someone else is coming!",
+            "fil": "Teka, may darating pa!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original lines composed from words the catalog already had: masiram (good to eat), digdi (here), saro (one), siisay (who), mapuli (to go home), kakan (to eat), halat (wait) and maabot (to arrive). Not quotations; the owner confirmed \"Kakan na kamo!\" on 2026-12-26, and no native speaker has checked the others. Who says them, and when, is illustrative."
+        }
+      ],
+      "conditions": { "works": "at-table" },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "river-stroll",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Presko an duros digdi!",
+          "en": "The breeze is fresh here!",
+          "fil": "Presko ang hangin dito!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Magpahingalo nguna kita digdi.",
+            "en": "Let's rest here for a while.",
+            "fil": "Magpahinga muna tayo rito."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "DÚROS: wind. Original line composed from words the catalog already has, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: digdi (here), nguna (for now) and the topic marker an."
+        }
+      ],
+      "conditions": {
+        "works": "at-river"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "river-lights",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Hilinga an mga ilaw sa salog!",
+          "en": "Look at the lights in the river!",
+          "fil": "Tingnan mo ang mga ilaw sa ilog!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kagayon kan salog ngunyang banggi!",
+            "en": "The river is so beautiful tonight!",
+            "fil": "Ang ganda ng ilog ngayong gabi!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "SÁLOG: river; ÍLAW: light. Original line composed from words the catalog already has, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: the topic marker an, its plural an mga and sa (in, at)."
+        }
+      ],
+      "conditions": {
+        "works": "at-river-lit"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "night-grill",
+      "kind": "cheer",
+      "lines": [
+        { "bcl": "Madali na ini, tabi!", "en": "It's nearly ready!", "fil": "Malapit na po ito!" }
+      ],
+      "also": [
+        [
+          { "bcl": "Mainit pa ini!", "en": "It's still hot!", "fil": "Mainit pa ito!" },
+          { "bcl": "Pira an saindo?", "en": "How many for you?", "fil": "Ilan po ang sa inyo?" },
+          { "bcl": "Abaanang aso!", "en": "So much smoke!", "fil": "Sobrang usok!" }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "maaso — Bikol Central, Wiktionary extract (kaikki.org)",
+          "url": "https://kaikki.org/dictionary/Bikol%20Central/meaning/m/ma/maaso.html",
+          "note": "MAASÓ, smoky, from ASO, smoke (read as a search excerpt on 2026-12-26). Original line composed from it, not a quotation; the owner confirmed it on 2026-12-26."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: ini (this), pira (how many), saindo (yours) and tabi (please). Who says the lines, and when, is illustrative."
+        }
+      ],
+      "conditions": { "works": "at-grill" },
       "delivery": "utterance",
       "speakers": [0]
     },
@@ -33380,6 +32686,159 @@
       ],
       "conditions": {
         "festive": ["meet-finish"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-track-jog",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maray na aga!",
+          "en": "Good morning!",
+          "fil": "Magandang umaga!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Saro pang lap!",
+            "en": "One more lap!",
+            "fil": "Isa pang lap!"
+          },
+          {
+            "bcl": "Presko an duros!",
+            "en": "The air is fresh!",
+            "fil": "Presko ang hangin!"
+          },
+          {
+            "bcl": "Dai pa ako pagal!",
+            "en": "I'm not tired yet!",
+            "fil": "Hindi pa ako pagod!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: aga (morning), duros (wind), pagal (tired). The lines are original."
+        }
+      ],
+      "conditions": {
+        "festive": ["track-jog"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-track-class",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Saro, duwa, tulo, apat!",
+          "en": "One, two, three, four!",
+          "fil": "Isa, dalawa, tatlo, apat!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Luway-luway sana!",
+            "en": "Nice and slow!",
+            "fil": "Dahan-dahan lang!"
+          },
+          {
+            "bcl": "Dalagan na, sarong lap sana!",
+            "en": "Run now, just one lap!",
+            "fil": "Takbo na, isang lap lang!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: the numbers, luway (slow), dalagan (to run). The lines are original."
+        }
+      ],
+      "conditions": {
+        "festive": ["track-class"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-track-game",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Digdi mo ipasa!",
+          "en": "Pass it here!",
+          "fil": "Dito mo ipasa!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sakuya an bola!",
+            "en": "The ball's mine!",
+            "fil": "Akin ang bola!"
+          },
+          {
+            "bcl": "Bantayan an goal!",
+            "en": "Guard the goal!",
+            "fil": "Bantayan ang goal!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: digdi (here), sakuya (mine), bantay (to guard). The lines are original."
+        }
+      ],
+      "conditions": {
+        "festive": ["track-game"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-track-goal",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Goal!",
+          "en": "Goal!",
+          "fil": "Goal!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Laog an bola!",
+            "en": "The ball's in!",
+            "fil": "Pasok ang bola!"
+          },
+          {
+            "bcl": "Saro pa! Saro pa!",
+            "en": "One more! One more!",
+            "fil": "Isa pa! Isa pa!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: laog (inside), saro (one). The lines are original."
+        }
+      ],
+      "conditions": {
+        "festive": ["track-goal"]
       },
       "delivery": "utterance",
       "speakers": [0]
