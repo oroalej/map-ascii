@@ -190,4 +190,43 @@ describe('openBuildingFeatures', () => {
     });
     expect(extent(features[0]!)).toEqual([102, 99, 112, 107]);
   });
+
+  it('adds what stands in a mapped cemetery as its tombs, if asked to', () => {
+    const cemetery = mapped(area(box(0, 0, 200, 200)), {
+      id: 'osm:way/7',
+      class: 'grass',
+      kind: 'landuse=cemetery',
+      name: 'Old cemetery',
+    });
+    const graves = mapped(area(box(98, 98, 6, 6)), {
+      id: 'cemetery:old/row-1',
+      class: 'building_part',
+      kind: 'burial=slab',
+      height: 0.3,
+    });
+    const roofs = [found(box(100, 100, 5, 5)), found(box(20, 20, 20, 20))];
+    expect(run([cemetery, graves], roofs).features).toEqual([]);
+    const { features, stats } = openBuildingFeatures(
+      [cemetery, graves],
+      roofs,
+      config,
+      territory,
+      [],
+      [],
+      { tombs: true },
+    );
+    // The larger roof is no tomb.
+    expect(stats).toMatchObject({ added: 1, tombs: 1, dropped: { ground: 1 } });
+    expect(features[0]!.properties).toMatchObject({
+      class: 'building_part',
+      kind: 'building=mausoleum',
+      height: 3,
+      detail_parent: 'osm:way/7',
+    });
+    expect(JSON.parse(features[0]!.properties.detail_selection!)).toMatchObject({
+      id: 'osm:way/7',
+      name: 'Old cemetery',
+    });
+    expect(features[0]!.tippecanoe.minzoom).toBeGreaterThan(13);
+  });
 });
