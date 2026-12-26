@@ -1,7 +1,7 @@
 /**
  * What else throws colored light by night, for the one drawing that adds all of it up (draw.ts): the
  * headlight of a train and its lit windows, the lamps on the roofs of emergency vehicles, and lines of
- * fire in the fields (fields/burning.ts). Each is told in meters from where it is; `Shine` puts it on
+ * fire in the fields (fields/burning.ts) and strings of bulbs over tables (nightlife/lights.ts). Each is told in meters from where it is; `Shine` puts it on
  * the canvas.
  */
 import type { DrawingFrame } from '../drawings/frame';
@@ -78,6 +78,9 @@ export const FIRE_LINE = {
   color: [1, 0.46, 0.1],
 } as const;
 
+/** The bulbs over the tables of a place: as high as they hang, so its walls stop them. */
+export const TABLE_LIGHT = { high: 3, bright: 1.05 } as const;
+
 /** Which way on the screen a place is from another, 1 long. */
 const wayTo = ({ placement, view: { cellDev } }: DrawingFrame, from: LngLat, to: LngLat) => {
   const [[a, b], [c, d]] = [placement.toCell(...from), placement.toCell(...to)];
@@ -120,7 +123,7 @@ function sirenLights(
 
 /** Lists all that shines in the frame but the screens and the lone lamps. */
 export function shining(frame: DrawingFrame, shine: (light: Shine) => void) {
-  const { agents, view, placement, storms, metersPerPx, fieldFires = [] } = frame;
+  const { agents, view, placement, storms, metersPerPx, fieldFires = [], nightLights = [] } = frame;
   let sirens: { agent: VisibleAgent; off: number }[] | undefined;
   for (const agent of agents) {
     if (agent.kind === 'train') {
@@ -142,4 +145,6 @@ export function shining(frame: DrawingFrame, shine: (light: Shine) => void) {
   const { reach, high, bright, color } = FIRE_LINE;
   for (const { at, before, half, strength } of fieldFires)
     shine({ at, way: wayTo(frame, at, before), half, reach, high, bright: bright * strength, colors: [color, color], both: true }); // prettier-ignore
+  for (const { at, reach, color } of nightLights)
+    shine({ at, reach, ...TABLE_LIGHT, colors: [color, color] });
 }

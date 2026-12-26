@@ -2725,10 +2725,39 @@ const StallRows = z
   .max(12)
   .refine((rows) => new Set(rows.map(({ id }) => id)).size === rows.length, 'duplicate stall row');
 
+/** The share of the tables that are taken through an evening (nightlife.ts): nobody is there at either end. */
+const NightCurve = EveningCurve.refine((points) => points[0]![1] === 0 && points.at(-1)![1] === 0, {
+  message: 'an evening begins and ends with nobody',
+});
+const NightStreets = z
+  .array(
+    z.strictObject({
+      id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'expected a kebab-case id'),
+      roads: z
+        .array(OsmWayId)
+        .min(1)
+        .refine((ids) => new Set(ids).size === ids.length, 'duplicate road'),
+      tables: NightCurve,
+      busy: z.strictObject({ weekdays: Weekdays, tables: NightCurve }).optional(),
+      heart: z
+        .strictObject({
+          at: LngLat,
+          radius_m: z.number().min(20).max(2000),
+          elsewhere: z.number().min(0).max(1),
+        })
+        .optional(),
+      source: z.union([Source, z.array(Source).min(1)]),
+    }),
+  )
+  .min(1)
+  .max(12)
+  .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, 'duplicate night street');
+
 export const CityLife = z
   .strictObject({
     routes: TransitRoutes.optional(),
     stalls: StallRows.optional(),
+    nightlife: NightStreets.optional(),
     peddlers: z
       .array(Peddler)
       .max(8)

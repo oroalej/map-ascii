@@ -27,6 +27,7 @@ export * from './works';
 export * from './crowds';
 export * from './surfaces';
 export * from './routes';
+export * from './nightlife';
 export * from './stall-rows';
 export * from './traits';
 export * from './seasons';
