@@ -1,9 +1,10 @@
 /**
- * The golf course and the ponds that a city's pack has traced (`grounds/`), put together for the map
- * (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at each place along the rows, and sand by
- * the greens, which no satellite picture shows well enough to trace.
+ * The golf course, the ponds, the landfill and the large fields that a city's pack has traced
+ * (`grounds/`), put together for the map (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at
+ * each place along the course's rows, and sand by its greens, which no satellite picture shows well
+ * enough to trace.
  */
-import type { GolfCourse, Grounds, LngLat, Oval } from '@atlas/shared';
+import type { GolfCourse, Grounds, Landfill, LngLat, Oval } from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
 
@@ -161,10 +162,26 @@ function courseOf(id: string, golf: Golf, mapped: readonly Feature[]): GolfCours
   };
 }
 
+type Dump = NonNullable<LaidGrounds['landfill']>;
+const landfillOf = (
+  id: string,
+  { yard, heap, pit, way, face, deep_m, push, hours, from }: Dump,
+): Landfill => ({
+  id: id.replace('grounds/', ''),
+  yard: open(yard),
+  heap: open(heap),
+  ...(pit && { pit: open(pit) }),
+  ...{ way, face, deep: deep_m, hours },
+  ...(push && { push }),
+  ...(from !== undefined && { from }),
+});
+
 /** What the map file of a city has, by its pack and what is mapped round it. */
 export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Feature[]): Grounds => ({
   courses: packs.flatMap(({ id, golf }) => golf ? [courseOf(id.replace('grounds/', ''), golf, mapped)] : []), // prettier-ignore
   ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: open(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
+  landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
+  tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
 });
 
 /** What of them says where nothing else may be drawn (`takenBy`, greens.ts): mown ground, and water. */
