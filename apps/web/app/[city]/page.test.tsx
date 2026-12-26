@@ -100,6 +100,7 @@ describe('city page client boundary', () => {
       timezone: 'America/Santiago',
       quarters: false,
       roofs: false,
+      grounds: undefined,
       hasTours: false,
       hasHistory: false,
     });

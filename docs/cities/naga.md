@@ -735,9 +735,9 @@ What the sources say:
 - [Ordinance No. 2024-020](https://www2.naga.gov.ph/wp-content/uploads/2024/03/Ordno-2024-020-Satellite-and-Public-Market-Ordinance.pdf), section 12(m), has the public market open from 5 AM to 7 PM every day.
 - [PhilNews, February 1, 2025](https://philnews.ph/?p=1219738) reports sidewalk vendors in the pedestrian lanes around the People's Mall.
 
-What is illustrative: how many stalls there are and where each one stands, the vendors along Prieto, General Luna and Zamora Streets by name (the report says only "around" the mall), J. Hernandez Avenue's vendors before 5 PM, and that these vendors use tarps. Blue and orange two-sided *trapal* is what Philippine shops commonly sell; no source shows the color of a stall here. In the map's own geometry the mall's west side stands right at the curb, so most stalls there are on the other side of the avenue, and Zamora Street beside the mall has no room at all.
+What is illustrative: how many stalls there are and where each one stands, how many shoppers come at which hour (fullest from 6:30 to 9:30 AM, thin after noon, and on J. Hernandez Avenue a second, smaller peak when the evening vendors open), the umbrellas and sheets and their colors, the vendors along Prieto, General Luna and Zamora Streets by name (the report says only "around" the mall), J. Hernandez Avenue's vendors before 5 PM, and that these vendors use tarps. Blue and orange two-sided *trapal* is what Philippine shops commonly sell; no source shows the color of a stall here. In the map's own geometry the mall's west side stands right at the curb, so most stalls there are on the other side of the avenue, and Zamora Street beside the mall has no room at all.
 
-For owner review in `pnpm dev`, set the Wind to Storm and wait ten seconds, then back to Calm: `/naga?lat=13.6221&lng=123.1837&z=20` (both sides of the avenue and Prieto Street), `/naga?lat=13.6209&lng=123.18325&z=20.2`, and from farther up `/naga?lat=13.6209&lng=123.1836&z=19`. Set the Time to 18:00 for the evening.
+For owner review in `pnpm dev`, set the Wind to Storm and wait ten seconds, then back to Calm: `/naga?lat=13.6221&lng=123.1837&z=20` (both sides of the avenue and Prieto Street), `/naga?lat=13.6209&lng=123.18325&z=20.2`, and from farther up `/naga?lat=13.6209&lng=123.1836&z=19`. Set the Time to 08:00 for the full market, 15:00 for a thin one and 18:00 for the evening.
 
 ## Street peddlers
 
@@ -968,7 +968,7 @@ Asked for by the owner on 2026-12-25 (SPEC §4 "Water"). The river, the creeks, 
 - *How deep the river lies (Tilt, SPEC §3).* No survey was found that says how far the Naga River's water is under its banks or its bridges, so the 4.5 m on the map, and how much the months, the tide and rain change it, are illustrative. What the banks' faces show follows what stands along the river: sheet piles, riprap and grouted riprap at Tabuco ([Context.ph](https://context.ph/?p=35696), [DPWH](https://dpwh.gov.ph/DPWH/news/38204)), and concrete slopes with walks from 2015 ([PIA Bicol](https://piabikol.blogspot.com/2015/03/city-government-of-naga-raises-hope-for.html)). No picture of a bridge's side was found that shows its beams and posts clearly, so all bridges have the same plain concrete ones, and none has a steel frame.
 - *Rapids.* Streams have rapids at slopes of about 1 to 5 %, and steps and pools above that ([channel types](https://en.wikipedia.org/wiki/Channel_types)). The map goes by the relief, which knows the land in steps of some 100 m, so a short drop is missed.
 - *Left out: a river that moves over the years.* No map or survey of how the Naga or the Bicol River has shifted in recent times was found. Drawn on the year slider it would pass for history, so pieces of the banks only fall in after floods and heal again. The one change that is sourced, the cut of the old bend, stays ("The old river bend").
-- *Waiting for map data.* The fish ponds by the Bicol River (about 13.6186, 123.173) are not on OpenStreetMap, so the map has no water there to lie still.
+- *Ponds.* The ponds by the river come from satellite pictures ("Golf course and ponds" below).
 
 For owner review in `pnpm dev`:
 
@@ -984,6 +984,24 @@ For owner review in `pnpm dev`:
 | The water climbs: pick Downpour, wait a few minutes | `/naga?lat=13.63276&lng=123.1952&z=19.2&tilt=30&month=11` |
 | A creek that pours into the Bicol River: pick Downpour and wait three minutes | `/naga?lat=13.6112&lng=123.1858&z=18.3` |
 | Banks that give way: pick Downpour, wait two minutes | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
+
+## Golf course and ponds
+
+Picked by the owner on 2026-12-26 (SPEC §4 "Golf", "Ponds"; files in `grounds/`). The published tiles have neither.
+
+- *The golf course in Carolina* is Haciendas de Naga's. Its outline is [OpenStreetMap's](https://www.openstreetmap.org/way/1498101159), mapped in April 2026, after the map data of the published tiles was saved; so are the carts' paths. The holes are traced from Sentinel-2 pictures of 2018 and 2024 to 2026: nine watered greens stand out in the dry season, and fairways and rows of trees show in the median of four clear days. The pars of the first nine, 4, 3, 4, 5, 4, 3, 5, 4 and 4, are [GolfPass's](https://www.golfpass.com/travel-advisor/courses/43602-haciendas-de-naga-golf-resort-country-club), which also says that it was built in 2012.
+  - Worked out, not confirmed: which green is which hole, and where the tees are. They fit the pars and lengths. Somebody who plays there could tell at a glance.
+  - Made up: each bunker's place, the single trees in the rows, and who plays when. The club says that there are bunkers and a covered driving range ([Haciendas de Naga](https://www.haciendasdenaga.com/resort-activities/golf/)).
+- *The ponds by the Bicol River* (about 13.6186, 123.173) lie in Camaligan, just past the city line. Nine of them are dark water between dikes in every clear Sentinel-2 picture from 2024 to 2026, but for one that was drained in March 2025. The eastern ones were there by 2017, the western ones came in 2020, 2021 and 2024. They look like fish ponds, but no source was found that says so, so the map only calls them ponds. The egrets and the small boat are illustrative.
+
+| What | Where |
+| --- | --- |
+| The whole course | `/naga?lat=13.6464&lng=123.2655&z=17.2` |
+| Fairways, greens and the carts' paths | `/naga?lat=13.6474&lng=123.2655&z=18.4` |
+| A green with its flag and sand; players come by every few minutes | `/naga?lat=13.64897&lng=123.26545&z=20` |
+| The driving range, by day | `/naga?lat=13.64495&lng=123.26565&z=19.9` |
+| The ponds | `/naga?lat=13.6187&lng=123.1728&z=18` |
+| The boat and egrets on the banks, by day | `/naga?lat=13.618&lng=123.17175&z=19.3` |
 
 ## Traffic lights: brownouts, nights and motorcycles
 

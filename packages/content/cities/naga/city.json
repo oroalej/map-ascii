@@ -1443,7 +1443,24 @@
         "id": "j-hernandez-avenue",
         "roads": ["osm:way/1017413433", "osm:way/1017413434"],
         "hours": { "from": 5, "to": 22 },
-        "spacing_m": 5,
+        "spacing_m": 3.8,
+        "shoppers": {
+          "per_100m": 75,
+          "hours": [
+            [4.5, 0],
+            [5.5, 0.55],
+            [6.5, 1],
+            [9.5, 1],
+            [11, 0.75],
+            [12.5, 0.4],
+            [14, 0.25],
+            [16, 0.35],
+            [17.5, 0.65],
+            [19.5, 0.55],
+            [21, 0.25],
+            [22, 0]
+          ]
+        },
         "source": [
           {
             "title": "Naga City Ordinance No. 2025-094: J. Hernandez Avenue as vendors' area from 5 to 10 PM",
@@ -1458,7 +1475,7 @@
           {
             "title": "PhilNews, 2025-02-01: Sidewalk vendors still occupy pedestrian lanes around the Naga City People's Mall",
             "url": "https://philnews.ph/?p=1219738",
-            "note": "How many stalls there are, and where each stands, is illustrative"
+            "note": "How many stalls and shoppers there are at which hour, where they stand and what the stalls have over them is illustrative"
           }
         ]
       },
@@ -1472,12 +1489,27 @@
           "osm:way/838924069"
         ],
         "hours": { "from": 5, "to": 19 },
-        "spacing_m": 7,
+        "spacing_m": 4.6,
+        "shoppers": {
+          "per_100m": 75,
+          "hours": [
+            [4.5, 0],
+            [5.5, 0.5],
+            [6.5, 1],
+            [9.5, 1],
+            [11, 0.7],
+            [12.5, 0.35],
+            [14, 0.2],
+            [16, 0.28],
+            [17.5, 0.35],
+            [19, 0]
+          ]
+        },
         "source": [
           {
             "title": "PhilNews, 2025-02-01: Sidewalk vendors still occupy pedestrian lanes around the Naga City People's Mall",
             "url": "https://philnews.ph/?p=1219738",
-            "note": "How many stalls there are, and where each stands, is illustrative"
+            "note": "How many stalls and shoppers there are at which hour, where they stand and what the stalls have over them is illustrative"
           },
           {
             "title": "Naga City Ordinance No. 2024-020: Satellite and Public Market Ordinance, section 12(m)",

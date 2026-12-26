@@ -45,7 +45,7 @@ import { activityNear } from './emergencies';
 import { eventScope, releaseEventActors } from './events';
 import { prepareGroundTerrain, revalidateTerrain } from './ground';
 import type { LifeWorld } from './life-world';
-import { vendorGroundIndex } from './peddlers';
+import { barsVendor } from './peddlers';
 import { reconcileSeasonalTerrain, terrainKey } from './seasons';
 import type { WorldGroundGuard } from './shapes';
 import { narrowIndex } from './works';
@@ -248,7 +248,8 @@ export function* groundGuardSteps(
               width: VEHICLES.cart.width * o.scale,
             },
           ]);
-          (queryOnly ??= new Occupancy()).set(s, [out[1]!]);
+          // One at the end of their stall is no more in the way than that is.
+          if (!s.tucked) (queryOnly ??= new Occupancy()).set(s, [out[1]!]);
         }
       }
     }
@@ -503,7 +504,7 @@ export function* groundGuardSteps(
     if (
       !('kind' in owner) &&
       !('walker' in owner) &&
-      vendorGroundIndex(world, world.groundTerrain!).hits(next)
+      barsVendor(world, world.groundTerrain!, owner, next)
     )
       return false;
     const previous = before ? bodies(previousLife, before, world.groundPrevious, identity) : next;

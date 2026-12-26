@@ -639,6 +639,15 @@ Four original one-speaker calls with fifteen other wordings, for the crowds of `
 | crowd-after-mass | Sain kita makakan? / Madya na, gutom na ako! / Yaon na kita gabos? | a family coming from church |
 | crowd-under-cover | Digdi nguna kita! / Makusog pa an uran! / May lugar pa digdi! | somebody who waits for the rain to stop |
 | crowd-next-ride | Ako na an sunod! / Haloy pa daw an tricycle? | somebody in line for a tricycle |
+| crowd-haggles | Gurano na sana ini? / Igwa pang tawad, suki? / Kun duwa, gurano na sana? | a shopper at a market stall |
+| crowd-bought | Nakatawad ako! / Presko pa an sira! / Kadakul ko nang binakal! | a shopper with a bag |
 
 - Bikol's own words throughout: nguna (not muna), lunad (sakay), sain and hain (saan, nasaan), gabos (lahat), uran (ulan), makusog (malakas), digdi (dito). "Bag", "boss" and "tricycle" are loans.
 - Least certain: "Digdi kita maluwas!" for "we go out this way", and "Lindong nguna" for "take cover": LINDÓNG is shade, also of a tree in the sun.
+
+## Golf (2026-12-26)
+
+Moods `golf`, `holed` and `sliced` in `mood-words.json`, for the course in Carolina: sixteen short lines, said by players and by whoever drives a cart. **No native speaker has checked them.**
+
+- Bikol's own words: harayo (not malayo), marhay (mabuti), tanos (tuwid), laog (pasok), lunad (sakay), sain and hain (saan, nasaan), kagayon (ganda), kahoy (tree). "Hole" is English, and `palo` and `bola` are loans.
+- Least certain: `palo` for a golf stroke, "Laog!" for a ball in the cup, and "Orog kagayon!".

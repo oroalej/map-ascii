@@ -346,6 +346,7 @@ const openTiles = (atlas: AtlasState) => {
   if (options.quartersUrl) source.setQuarters(fileAt(options.quartersUrl));
   if (options.roofsUrl) source.setRoofs(fileAt(options.roofsUrl));
   if (options.greensUrl) source.setGreens(fileAt(options.greensUrl));
+  if (options.grounds) source.setGrounds(fileAt(options.grounds.url), options.grounds.boxes);
   return cache;
 };
 

@@ -126,7 +126,8 @@ export type CraftType =
   | EmergencyCraft
   | PeddlerCraft
   | ServiceCraft
-  | RescueCraft;
+  | RescueCraft
+  | ClubCraft;
 
 export type PeddlerCraft = 'box-cart' | 'fry-cart' | 'flatbed-cart';
 export const PEDDLER_GLYPHS = ['\uE0C9', '\uE0CA', '\uE0CB'] as const;
@@ -141,6 +142,9 @@ export type EmergencyCraft = 'ambulance' | 'police' | 'firetruck';
  * down a repaired road (life/road-repair.ts), the truck of who mends a line (life/line-repair.ts), and
  * the one that takes a damaged car away on its bed (life/crash.ts). */
 export type ServiceCraft = 'garbagetruck' | 'roller' | 'linetruck' | 'towtruck';
+
+/** What goes round a golf course, with two players and their bags (grounds/golfers.ts). */
+export type ClubCraft = 'golfcart';
 
 /** The boat that fetches people out of flooded streets (life/rescue-boat.ts). */
 export type RescueCraft = 'rescueboat';
@@ -491,6 +495,17 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     mini: ['▪', '▪'],
     // A wide steel drum at each end, the driver between them; no lights.
     plan: ['DDBBBDD', 'DDBRBDD', 'DDBBBDD'],
+  },
+  golfcart: {
+    fine: FINE_PLANS.golfcart,
+    height: 1.8,
+    length: 2.4,
+    width: 1.2,
+    speed: 0,
+    paints: [P.white, P.cream, P.green],
+    mini: ['▪', '▪'],
+    // The bags at the back, a roof over the seat, the windshield and a short hood.
+    plan: ['DRRRRVB', 'XRRRRVB', 'DRRRRVB'],
   },
   rescueboat: {
     // Drawn with whoever is aboard, at any size (drawings/rescue-boat.ts).

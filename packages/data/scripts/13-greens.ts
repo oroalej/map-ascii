@@ -6,6 +6,7 @@ import type { Feature } from 'geojson';
 import { fetchCanopy } from './lib/canopy-fetch';
 import { canopyShare, greensOf, strippedBy, takenBy, tracedIn, tracedFeatures } from './lib/greens';
 import { fetchGreens } from './lib/greens-fetch';
+import { groundFeatures } from './lib/grounds';
 import { readFeatures, readJson, writeFeatures } from './lib/io';
 import { tippecanoe } from './lib/tippecanoe';
 import { files, type Step } from './step';
@@ -21,7 +22,7 @@ const ZOOMS = [12, 14] as const;
 // no other output, so `--from 13` runs beside the published tiles.
 export const step: Step = {
   name: '13-greens',
-  async run({ city, rawDir, buildDir, outDir, offline, refresh }) {
+  async run({ city, content, rawDir, buildDir, outDir, offline, refresh }) {
     if (!city.greens) {
       console.log('  no greens');
       return;
@@ -34,6 +35,8 @@ export const step: Step = {
     const canopy = city.canopy && (await fetchCanopy(regionBounds, join(rawDir, files.rawCanopy), { offline })); // prettier-ignore
     const mapped: Feature[] = [];
     for await (const feature of readFeatures(join(buildDir, files.merged))) mapped.push(feature);
+    // A golf course is mown, and a pond is water, whatever a field looks like from up there.
+    mapped.push(...groundFeatures(content.grounds));
     const greens = greensOf(grid, canopyShare(grid, canopy), takenBy(grid, mapped), strippedBy(grid, city.climate?.crops?.strips?.areas), tracedIn(grid, city.greens.traced?.areas)); // prettier-ignore
     const traced = city.greens.traced ? tracedFeatures(city.greens.traced) : [];
     await writeFeatures(join(buildDir, files.greens), [...greens, ...traced]);
