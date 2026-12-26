@@ -202,7 +202,10 @@ export type WildSound =
   | 'bees'
   // A ball on the floor of a covered court, and one that goes through the ring (raised/people.ts).
   | 'dribble'
-  | 'basket';
+  | 'basket'
+  // A golf ball that is hit, and one that drops into the cup (grounds/golfers.ts).
+  | 'golfhit'
+  | 'golfcup';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

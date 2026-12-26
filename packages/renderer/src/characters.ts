@@ -238,8 +238,7 @@ export const characterMeters = (camera: CameraState) =>
   metersPerCssPx(camera) * characterWidth(camera.zoom);
 
 /** Whether houses, streets and whoever moves are down to a character each (`FAR`). */
-export const isFar = (camera: CameraState) => isFarAt(characterMeters(camera));
-export const isFarAt = (meters: number) => ramp(meters, ASCII.far) > FAR.from;
+export const isFar = (camera: CameraState) => ramp(characterMeters(camera), ASCII.far) > FAR.from;
 /** Whether a river is one band without banks of its own (shaders/band.ts). */
 export const bandShows = (camera: CameraState) => characterMeters(camera) >= ASCII.far[1];
 

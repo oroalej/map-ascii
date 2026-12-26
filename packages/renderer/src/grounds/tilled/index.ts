@@ -2,10 +2,10 @@
 import { TILLED, type TilledField } from '@atlas/shared';
 import type { Drawing } from '../../drawings/frame';
 import { soilUniforms } from '../../drawings/quarters';
-import type { Ground } from '../../fields/land';
+import { meet, type Box, type Ground, type Spot } from '../../fields/land';
 import { TILLED_LOOK, tilledFragment, tilledVertex } from '../../shaders/grounds/tilled';
 import type { LngLat, Troop, Wild, WildScene } from '../../wildlife/scene';
-import { drawSheets, type Laid } from '../drawing';
+import { drawSheets, viewed, type Laid } from '../drawing';
 import { around, Sheet } from '../sheet';
 import { layField, tillageAt, tillClock, TILL, type LaidField } from './lands';
 import { Drivers } from './drivers';
@@ -18,10 +18,14 @@ const FIELDS: Laid = {
   far: TILLED_LOOK.far,
 };
 const NOBODY: Wild = {};
+const ringOf = ({ origin: [x, y], corners }: LaidField) =>
+  corners.map(([u, v]): Spot => [x + u, y + v]);
 
 export class Tilling implements Troop {
   private readonly fields: readonly LaidField[];
-  private sheets: Sheet[] | undefined;
+  /** The box round each, m, and its sheet once it has been in view. */
+  private readonly boxes: readonly Box[];
+  private readonly sheets: (Sheet | undefined)[] = [];
   /** The clock its work goes by, s, as it was last. */
   private clock = 0;
   private readonly drivers: Drivers;
@@ -31,18 +35,24 @@ export class Tilling implements Troop {
     private readonly ground: Ground,
   ) {
     this.fields = fields.map((field) => layField(field, (at) => ground.meters(at)));
+    this.boxes = this.fields.map((field) => around(ringOf(field), 2));
     this.drivers = new Drivers(ground);
   }
 
+  private lay(i: number): Sheet {
+    const sheet = new Sheet(this.boxes[i]!, GRAIN);
+    sheet.ring(0, ringOf(this.fields[i]!));
+    return sheet;
+  }
+
   draw: Drawing = (gl, programs, targets, frame) => {
-    if (!this.fields.length) return;
-    this.sheets ??= this.fields.map(({ origin: [x, y], corners }) => {
-      const ring = corners.map(([u, v]) => [x + u, y + v] as const);
-      const sheet = new Sheet(around(ring, 2), GRAIN);
-      sheet.ring(0, ring);
-      return sheet;
+    const view = this.fields.length ? viewed(FIELDS, this.ground, frame) : undefined;
+    if (!view) return;
+    const now = this.fields.flatMap((field, i) => {
+      if (!meet(this.boxes[i]!, view)) return [];
+      return [{ sheet: (this.sheets[i] ??= this.lay(i)), uniforms: looks(field, this.clock) }];
     });
-    const now = this.sheets.map((sheet, i) => ({ sheet, uniforms: looks(this.fields[i]!, this.clock) })); // prettier-ignore
+    if (!now.length) return;
     const { wet = 0 } = frame.weather;
     const own: Laid['own'] = (info) => ({ ...soilUniforms(gl, info, frame), u_wet: wet });
     drawSheets({ ...FIELDS, own }, this.ground, now, gl, programs, targets, frame);

@@ -2,7 +2,9 @@ import type { Grounds as Laid } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import type { WildScene } from '../wildlife/scene';
 import { skyAnchor } from '../life/sky';
+import { clamp } from '../math';
 import { Grounds } from './index';
+import { around, insideOf, REACH, Sheet } from './sheet';
 
 const M = 1 / 111_195;
 const place = (east: number, south: number) => [123 + east * M, 13 - south * M] as [number, number];
@@ -35,12 +37,24 @@ const scene = (over: Partial<WildScene> = {}) =>
 
 it('names what of the grounds is in view, from where they are drawn', () => {
   const all = grounds();
-  all.update(scene());
-  expect(all.seen).toEqual(['large-fields']);
-  all.update(scene({ bounds: [...place(390, 100), ...place(500, -10)] as never }));
-  expect(all.seen).toEqual(['landfill']);
-  all.update(scene({ wide: 8 }));
-  expect(all.seen).toEqual([]);
+  const camera = (zoom: number) => ({ lng: 123, lat: 13, zoom, bearing: 0, pitch: 0 });
+  const round = (east: number): [number, number, number, number] => [
+    ...place(east, 100),
+    ...place(east + 100, 0),
+  ];
+  expect(all.names(round(50), camera(18))).toEqual(['large-fields']);
+  expect(all.names(round(420), camera(18))).toEqual(['landfill']);
+  expect(all.names(round(250), camera(18))).toEqual([]);
+  expect(all.names(round(50), camera(14))).toEqual([]);
+});
+
+it('knows on a sheet how far every place is from the edge of a ring', () => {
+  const ring = [[0, 0], [60, 10], [90, 70], [40, 40], [5, 80]] as const; // prettier-ignore
+  const sheet = new Sheet(around(ring, 4), 1);
+  sheet.ring(2, ring);
+  for (let y = sheet.box[1] + 0.5; y < sheet.box[3]; y += 3)
+    for (let x = sheet.box[0] + 0.5; x < sheet.box[2]; x += 3)
+      expect(sheet.at(2, [x, y])).toBeCloseTo(clamp(insideOf(ring, x, y), -REACH, REACH), 0);
 });
 
 it('has a tractor’s driver wave to a click, and nobody once they rest', () => {

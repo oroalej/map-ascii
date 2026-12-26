@@ -266,6 +266,8 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   lift: 0.12,
   thump: 0.3,
   lampSwitch: 0.1,
+  golfHit: 0.12,
+  golfCup: 0.09,
   ballast: 0.06,
   jingle: 0.07,
   clunk: 0.2,

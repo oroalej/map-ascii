@@ -103,6 +103,7 @@ const GROUND: readonly Drawing[] = [
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   (gl, programs, targets, frame) => frame.grounds?.(gl, programs, targets, frame),
   drawSunshine,
+  (gl, programs, targets, frame) => frame.lawns?.(gl, programs, targets, frame),
   drawFog,
   drawRoofs,
   drawWallWeather,

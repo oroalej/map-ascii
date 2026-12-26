@@ -1,6 +1,7 @@
 import type { TilledField } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import type { Spot } from '../../fields/land';
+import { insideOf } from '../sheet';
 import { layField, onGround, TILL, tillageAt, tillClock } from './lands';
 
 /** A field of 200 m by 160 m with its corners cut, whose strips run north-east. */
@@ -29,6 +30,18 @@ describe('tillageAt', () => {
         expect(Math.hypot(at[0] - x, at[1] - y)).toBeLessThan(0.5 * TILL.moves + 0.05);
       });
       before = now;
+    }
+  });
+
+  it('has them turn inside the field, also where its edge runs aslant', () => {
+    const ring: [number, number][] = [[0, 90], [70, 0], [230, 25], [260, 120], [150, 210], [20, 170]]; // prettier-ignore
+    for (const way of [0.2, 1, 2.3]) {
+      const one = layField({ ring, way, worked: true, lies: 'plowed' }, (at) => at);
+      let least = Infinity;
+      for (let t = 0; t < one.seconds; t += 1)
+        for (const { at } of tillageAt(one, t).tractors)
+          least = Math.min(least, insideOf(ring, ...onGround(one, at)));
+      expect(least).toBeGreaterThan(0);
     }
   });
 
