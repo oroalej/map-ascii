@@ -28,6 +28,20 @@
     "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",
     "source": "High Resolution Canopy Height Maps v2 (CHMv2) by WRI and Meta, https://registry.opendata.aws/dataforgood-fb-forestsv2/ . Over Naga its pictures are from December 2015 to September 2019, so a tree may have been cut or planted since. Kinds are unknown."
   },
+  "roof_colors": {
+    "scenes": [
+      "S2C_51PWR_20260304_0_L2A",
+      "S2B_51PWR_20260329_0_L2A",
+      "S2A_51PWR_20260405_0_L2A",
+      "S2B_51PWR_20260408_0_L2A",
+      "S2B_51PWR_20260418_0_L2A",
+      "S2C_51PWR_20260423_0_L2A",
+      "S2B_51PWR_20260428_0_L2A"
+    ],
+    "shift_m": [8, 4],
+    "credit": "Roof colors: contains modified Copernicus Sentinel data 2026.",
+    "source": "Sentinel-2 L2A, tile 51PWR, seven passes from March 4 to April 28, 2026, from Element 84's Sentinel-2 Cloud-Optimized GeoTIFFs, https://registry.opendata.aws/sentinel-2-l2a-cogs/ . 10 m a pixel: roofs of 300 square meters and more have their own measured color, sorted into nine; smaller ones are given one of their block's usual colors by dice, so no single house is shown as it is. The shift is where the map's buildings best cover the bare, bright pixels; it is the same in the west of the city, downtown and some 6 km farther east."
+  },
   "quarters": {
     "estates": [
       {

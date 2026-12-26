@@ -20,6 +20,7 @@ import { gliderOf, GLIDES } from '../glide';
 import { artStamp, type Drawn, type FigureName, type Stamp } from '../stamps';
 import { wades } from '../wading';
 import { birdLook, fowlLook, pet } from './animals';
+import { leaveOut } from './broken';
 import { face, held, lowAt, middleOf, pxOf } from './facing';
 import { BUMP, LAMPED, SWING, TALL, WOBBLE } from './figures';
 import { beat, courseOf, idOf, ownOf } from './known';
@@ -121,7 +122,12 @@ export function layOne(pen: Pen, agent: VisibleAgent) {
   // What an enforcer's hands say has to be read from wherever the jam is.
   else if (own > 2 && pen.wide < SIGNS.far && isEnforcer(agent)) pen.size = 2;
   else if (own > 2 && agent.peddler) pen.size = own - 1;
-  lay(pen, agent);
+  try {
+    lay(pen, agent);
+  } catch (error) {
+    leaveOut(error as Error, agent.kind);
+    pen.settle();
+  }
   pen.size = own;
   // Whatever comes next may be nobody's, and on the ground.
   pen.base = pen.low = 0;

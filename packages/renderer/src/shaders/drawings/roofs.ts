@@ -20,6 +20,7 @@ import { ROOM, roomGlsl } from '../../life/rooms';
 import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
 import { candlesGlsl, cutGlsl, ownGlsl } from '../../power/mark';
+import { Paint } from '../../raster/roof-paints';
 import { AWNING } from '../../raster/tile-marks';
 import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
@@ -134,6 +135,11 @@ uniform bool u_cut;            // whether there are any without
 ${cellHashGlsl}
 float metersAcross() { return u_box.x / u_perMeter; }
 ${strokeGlsl}float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
+// A color as full as a character needs it.
+vec3 fullOf(vec3 color) {
+  color /= peakOf(color);
+  return clamp(mix(vec3(dot(color, vec3(0.33))), color, 2.0), 0.0, 1.0);
+}
 ${idGlsl}${homeGlsl}
 // How much of a roof's light is left by who is up under it: a home knows, any other goes by its class.
 // What falls on it from outside, a street's lamp or a landmark's floodlights, stays.
@@ -148,13 +154,12 @@ vec4 paintOf(ivec2 sub, vec4 seen) {
   if (state > ${CellState.hover}) return vec4(u_accent, 1.0);
   int paint = paintAt(sub);
   vec4 look = u_look[classOf(sub)];
-  vec3 color = paint > 0 && int(look.a) == ${Built.roof} ? u_roofs[min(paint, ${ROOF_PAINT_COUNT}) - 1] : look.rgb;
-  color /= peakOf(color);
+  vec3 color = paint > 0 && int(look.a) <= ${Built.slab} ? u_roofs[min(paint, ${ROOF_PAINT_COUNT}) - 1] : look.rgb;
   if ((u_slabs >> paint & 1) == 1) {
     // No two slabs are the same grey: limewash, moss, old paint.
     float hue = float(cellHash(ivec2(idAt(sub), 7)) & 255u) / 40.6;
     color = 0.8 + 0.2 * cos(hue + vec3(0.0, 2.1, 4.2));
-  } else color = clamp(mix(vec3(dot(color, vec3(0.33))), color, 2.0), 0.0, 1.0);
+  } else color = fullOf(color);
   color *= air;
   float light = peakOf(seen.rgb);
   color = mix(color, seen.rgb / max(light, 0.02), 0.1 + 0.2 * u_night);
@@ -476,9 +481,11 @@ void draw(vec2 mid, vec4 seen${tilted ? ', bool roof' : ''}) {
   open_ = vec3(0.0);
   plainly = u_far || plain;
   if (slab) {
+    // Painted white against the sun, it is brighter and has less moss than bare concrete.
+    bool coated = paintAt(sub) == ${Paint.white};
     if (u_far) {
       glyph = '#';
-      ink = paint.rgb * paint.a * 0.62;
+      ink = paint.rgb * paint.a * (coated ? 0.86 : 0.62);
       return;
     }
     // Panels, no two as light, with moss and damp in patches over them; and from close up the joints
@@ -496,10 +503,10 @@ void draw(vec2 mid, vec4 seen${tilted ? ', bool roof' : ''}) {
     glyph = wide ? -1 : stroke(off.x, ridge);
     if (glyph < 0 && !wide) glyph = stroke(off.y, side);
     uint tone = cellHash(ivec2(floor(panel)) ^ ivec2(idAt(sub) & 4095u));
-    float light = paint.a * (glyph >= 0 ? 0.62 : (wide ? 0.48 : 0.34) + 0.2 * float(tone & 3u) / 3.0);
+    float light = paint.a * (coated ? 1.5 : 1.0) * (glyph >= 0 ? 0.62 : (wide ? 0.48 : 0.34) + 0.2 * float(tone & 3u) / 3.0);
     float damp = skyNoise(meters, wide ? 800 : 1600, 41u);
-    if (glyph < 0 && damp > 0.6) {
-      glyph = wide || damp > 0.72 || (die & 3u) == 0u ? '%' : ':';
+    if (glyph < 0 && damp > (coated ? 0.76 : 0.6)) {
+      glyph = wide || damp > (coated ? 0.84 : 0.72) || (die & 3u) == 0u ? '%' : ':';
       paint.rgb = mix(paint.rgb, air * ((tone & 64u) == 0u ? vec3(0.45, 0.72, 0.4) : vec3(0.72, 0.5, 0.36)), wide ? 0.4 : 0.65);
     }
     if (glyph < 0) glyph = (tone & 4u) == 0u ? (wide ? '+' : ':') : (tone & 8u) == 0u ? (wide ? '=' : '.') : wide ? '+' : '-';

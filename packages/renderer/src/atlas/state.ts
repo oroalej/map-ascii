@@ -342,7 +342,9 @@ const openTiles = (atlas: AtlasState) => {
   }
   if (options.climate?.overgrowth) source.setOvergrowth();
   if (options.unpaved || options.concrete) source.setSurfaces(options.unpaved, options.concrete);
-  if (options.quartersUrl) source.setQuarters(new URL(options.quartersUrl, atlas.canvas.ownerDocument.baseURI).href); // prettier-ignore
+  const fileAt = (url: string) => new URL(url, atlas.canvas.ownerDocument.baseURI).href;
+  if (options.quartersUrl) source.setQuarters(fileAt(options.quartersUrl));
+  if (options.roofsUrl) source.setRoofs(fileAt(options.roofsUrl));
   return cache;
 };
 

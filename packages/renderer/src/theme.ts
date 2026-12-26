@@ -74,7 +74,7 @@ export type Theme = {
   background: RGBA;
   /** Ground nothing is mapped on: its colour, and how far its cells' background goes toward it. */
   ground: { color: number; fill: number };
-  /** What plain buildings' roofs are painted, weathered: `ROOF_PAINT_COUNT` of them, some twice. */
+  /** What plain buildings' roofs are painted, weathered: `ROOF_PAINT_COUNT` of them. */
   roofPaints: readonly number[];
   /** Label text, 0xRRGGBB (drawn over the background, which doubles as its halo). */
   label: number;
@@ -248,17 +248,17 @@ type Palette = Record<
   waterFoam: number;
 };
 
-// Rust, clay, tan, sand, zinc, slate, moss, teal, blue, oxblood, more zinc and more tan: the
-// painted and bare metal sheet of a Philippine town.
+// Rust, orange, tan, sand, zinc, slate, clay, teal, blue, oxblood, white and cobalt: the painted and
+// bare metal sheet of a Philippine town, by the numbers of raster/roof-paints.ts `Paint`.
 // prettier-ignore
 const DARK_ROOFS = [
-  0xb5613f, 0xc08050, 0xa38d74, 0xc9b48c, 0xa3a39c, 0x7f8d9a, 0x84905f, 0x5f9488, 0x6c8ab4,
-  0x9c4f48, 0x8f9298, 0xb39a7c,
+  0xb5613f, 0xc08050, 0xa38d74, 0xc9b48c, 0xa3a39c, 0x7f8d9a, 0xb08a78, 0x5f9488, 0x6c8ab4,
+  0x9c4f48, 0xf4f3ec, 0x7f96ea,
 ];
 // prettier-ignore
 const LIGHT_ROOFS = [
-  0x9a4a2a, 0x9e6236, 0x8a6e52, 0xa08a5e, 0x7c7c76, 0x5c6a78, 0x66723f, 0x3f7468, 0x46669a,
-  0x82382f, 0x6c7076, 0x937a58,
+  0x9a4a2a, 0x9e6236, 0x8a6e52, 0xa08a5e, 0x7c7c76, 0x5c6a78, 0x8c6a5a, 0x3f7468, 0x46669a,
+  0x82382f, 0xa3b2c2, 0x2f479c,
 ];
 
 /** Glyphs and classes from SPEC.md §4; only the colors differ between themes. */
