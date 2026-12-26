@@ -23,7 +23,7 @@ export const step: Step = {
     await writeJson(join(outDir, `${city.slug}.grounds.json`), grounds);
     const trees = grounds.courses.reduce((sum, course) => sum + course.trees.length, 0);
     console.log(
-      `  ${grounds.courses.length} golf courses with ${trees} trees, ${grounds.ponds.length} ponds, ${grounds.landfills?.length} landfills, ${grounds.tilled?.length} tilled fields; ${gzipSync(JSON.stringify(grounds)).length} bytes gzip`,
+      `  ${grounds.courses.length} golf courses with ${trees} trees, ${grounds.ponds.length} ponds, ${grounds.landfills?.length} landfills, ${grounds.tilled?.length} tilled and ${grounds.open?.fields.length} open fields; ${gzipSync(JSON.stringify(grounds)).length} bytes gzip`,
     );
   },
 };

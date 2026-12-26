@@ -100,7 +100,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { isGrounds, TILLED, type Grounds } from './grounds';
+import { isGrounds, OPEN_LOOKS, TILLED, type Grounds } from './grounds';
 import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
@@ -491,6 +491,44 @@ export const TilledGround = z.strictObject({
   bearing_deg: z.number().min(0).lt(180),
   worked: z.literal(true).optional(),
   lies: z.enum(TILLED),
+});
+const GroundLine = z.strictObject({
+  line: z.array(LngLat).min(2),
+  wide_m: z.number().min(3).max(40),
+});
+/** Large fields that look different from month to month, as satellites saw them, and what runs through them. */
+export const OpenGround = z.strictObject({
+  fields: z
+    .array(
+      z.strictObject({
+        ring: SimpleRing,
+        bearing_deg: z.number().min(0).lt(180),
+        year: z
+          .array(
+            z.strictObject({
+              from: z.string().refine((day) => !!cropDate(day), 'expected MM-DD'),
+              is: z.enum(OPEN_LOOKS),
+            }),
+          )
+          .min(1)
+          .refine(
+            (year) => year.every(({ from }, i) => !i || from > year[i - 1]!.from),
+            'the days of a year must follow each other',
+          ), // prettier-ignore
+        cattle: z.int().min(2).max(20).optional(),
+        egrets: z.int().min(1).max(8).optional(),
+        /** Coconut palms that stand in it. */
+        palms: z.array(LngLat).max(60).optional(),
+      }),
+    )
+    .min(1)
+    .refine(
+      (fields) => !fields.some((a, i) => fields.slice(0, i).some((b) => ringsOverlap(a.ring.slice(0, -1), b.ring.slice(0, -1)))),
+      'two fields overlap',
+    ), // prettier-ignore
+  /** Lines of trees with a bed between them, from uphill down. */
+  gullies: z.array(GroundLine.extend({ wide_m: z.number().min(8).max(40) })).optional(),
+  tracks: z.array(GroundLine).optional(),
 });
 
 /** A plan-view beam, support, platform, or roof; overhead parts leave the ground walkable. */
@@ -1162,7 +1200,7 @@ export function contentSchemas(languages?: readonly string[]) {
 
   /**
    * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
-   * group of ponds, a landfill or fields that tractors work. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   * group of ponds, a landfill, fields that tractors work or open country. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
    */
   const LaidGrounds = z
     .strictObject({
@@ -1172,12 +1210,13 @@ export function contentSchemas(languages?: readonly string[]) {
       ponds: z.array(PondGround).min(1).optional(),
       landfill: LandfillGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
+      open: OpenGround.optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
     })
-    .refine((v) => v.golf || v.ponds || v.landfill || v.tilled, {
-      message: 'needs a golf course, ponds, a landfill or tilled fields',
+    .refine((v) => v.golf || v.ponds || v.landfill || v.tilled || v.open, {
+      message: 'needs a golf course, ponds, a landfill, or tilled or open fields',
       path: ['golf'],
     });
 

@@ -22,6 +22,9 @@ const CARTS = 2.4;
 /** From where a tree is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
 const TREES = { from: 16, past: EXTENT / 16 } as const;
 
+/** A coconut palm in a field, m: some are up to 6 m higher. */
+const PALM = { variant: 'palm', height: 11, crown: 7 } as const;
+
 /** At tiles smaller than this they are a character or two, and nothing waits for them. */
 const SEEN = 12;
 
@@ -43,7 +46,7 @@ const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
 });
 
 /** The features of a tile of the year `era`, or of today, and the outlines of the courses there. */
-function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number | undefined) {
+function groundsIn({ courses, ponds, open }: Grounds, tile: TileAddress, era: number | undefined) {
   const features: TileFeatureLike[] = [];
   const outlines: TilePoint[][] = [];
   const put = (place: readonly [number, number]) => lngLatToTile(tile, ...place);
@@ -53,6 +56,11 @@ function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number |
     features.push({ type: 3, properties, loadGeometry: () => [cut] });
     return true;
   }; // prettier-ignore
+  const tree = (id: string, place: readonly [number, number], shape: { height: number; crown: number; variant?: string }) => {
+    const at = put(place);
+    if (Math.min(at.x, at.y) < -TREES.past || Math.max(at.x, at.y) > EXTENT + TREES.past) return;
+    features.push({ type: 1, properties: { id: `grounds:${id}`, class: 'tree', kind: 'natural=tree', ...shape }, loadGeometry: () => [[at]] });
+  }; // prettier-ignore
   for (const { id, outline, roofs, trees } of courses) {
     if (!area(outline, { id: `grounds:${id}`, class: 'grass', kind: GroundKind.golf })) continue;
     outlines.push(outline.map(put));
@@ -61,13 +69,13 @@ function groundsIn({ courses, ponds }: Grounds, tile: TileAddress, era: number |
       area(ring, { id: `grounds:${id}/roof-${i + 1}`, class: 'building', kind: 'building=civic', height: high }), // prettier-ignore
     );
     if (tile.z < TREES.from) continue;
-    for (const [i, [lng, lat, height, crown]] of trees.entries()) {
-      const at = put([lng, lat]);
-      if (Math.min(at.x, at.y) < -TREES.past || Math.max(at.x, at.y) > EXTENT + TREES.past)
-        continue;
-      features.push({ type: 1, properties: { id: `grounds:${id}/tree-${i + 1}`, class: 'tree', kind: 'natural=tree', height, crown }, loadGeometry: () => [[at]] }); // prettier-ignore
-    }
+    for (const [i, [lng, lat, height, crown]] of trees.entries())
+      tree(`${id}/tree-${i + 1}`, [lng, lat], { height, crown });
   }
+  // Nobody knows which palms stood in the fields of long ago.
+  if (tile.z >= TREES.from && era === undefined)
+    for (const [i, place] of (open?.fields ?? []).flatMap(({ palms = [] }) => palms).entries())
+      tree(`open/palm-${i + 1}`, place, { ...PALM, height: PALM.height + ((i * 5) % 7) });
   for (const [i, { ring, from = -Infinity }] of ponds.entries())
     if (era === undefined || era >= from)
       area(ring, { id: `grounds:pond-${i + 1}`, class: 'water_area', kind: GroundKind.pond });

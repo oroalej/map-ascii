@@ -1,10 +1,10 @@
 /**
- * The golf course, the ponds, the landfill and the large fields that a city's pack has traced
+ * The golf course, the ponds, the landfill, the large fields and the open country that a city's pack has traced
  * (`grounds/`), put together for the map (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
-import type { GolfCourse, Grounds, Landfill, LngLat, Oval } from '@atlas/shared';
+import { cropDate, type GolfCourse, type Grounds, type Landfill, type LngLat, type OpenField, type Oval } from '@atlas/shared'; // prettier-ignore
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
 
@@ -176,12 +176,26 @@ const landfillOf = (
   ...(from !== undefined && { from }),
 });
 
+/** The day of a common year of MM-DD. */
+const dayOf = (date: string) => {
+  const { month, day } = cropDate(date)!;
+  return Math.round((Date.UTC(2001, month - 1, day) - Date.UTC(2001, 0, 0)) / 86_400_000);
+};
+const lineOf = ({ line, wide_m }: { line: LngLat[]; wide_m: number }) => ({ line, wide: wide_m });
+
 /** What the map file of a city has, by its pack and what is mapped round it. */
 export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Feature[]): Grounds => ({
   courses: packs.flatMap(({ id, golf }) => golf ? [courseOf(id.replace('grounds/', ''), golf, mapped)] : []), // prettier-ignore
   ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: open(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
   tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
+  open: {
+    fields: packs.flatMap(({ open: all }) =>
+      (all?.fields ?? []).map(({ ring, bearing_deg, year, ...life }) => ({ ring: open(ring), way: wayOf(bearing_deg), year: year.map(({ from, is }): OpenField['year'][number] => [dayOf(from), is]), ...life })),
+    ), // prettier-ignore
+    gullies: packs.flatMap(({ open: all }) => all?.gullies ?? []).map(lineOf),
+    tracks: packs.flatMap(({ open: all }) => all?.tracks ?? []).map(lineOf),
+  },
 });
 
 /** What of them says where nothing else may be drawn (`takenBy`, greens.ts): mown ground, and water. */

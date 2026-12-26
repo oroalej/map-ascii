@@ -110,6 +110,7 @@ export type Seen =
   | 'billboards'
   | 'landfill'
   | 'large-fields'
+  | 'open-country'
   | 'courts'
   | 'pumps'
   | 'golf'

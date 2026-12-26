@@ -204,6 +204,26 @@
       "camera": { "lat": 13.6194, "lng": 123.2346, "zoom": 18 }
     },
     {
+      "id": "green-farm",
+      "shows": "The bright green farm below Isarog, with waves in the wind and egrets",
+      "camera": { "lat": 13.6545, "lng": 123.3165, "zoom": 16.8 }
+    },
+    {
+      "id": "leaf-field",
+      "shows": "The leaf-shaped field near Pacol and its wooded gullies",
+      "camera": { "lat": 13.65, "lng": 123.2425, "zoom": 16.5 }
+    },
+    {
+      "id": "open-plain",
+      "shows": "The open plain below the forest, with its bright green middle",
+      "camera": { "lat": 13.664, "lng": 123.324, "zoom": 16.5 }
+    },
+    {
+      "id": "cornfield",
+      "shows": "The cornfield on San Isidro-Carolina Road, with palms, and the large fields across the road",
+      "camera": { "lat": 13.6466, "lng": 123.2895, "zoom": 16.5 }
+    },
+    {
       "id": "landfill",
       "shows": "The landfill at work: heap, face and pit, garbage trucks and bulldozers",
       "camera": { "lat": 13.62, "lng": 123.258, "zoom": 19 }

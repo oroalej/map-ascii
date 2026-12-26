@@ -1,6 +1,6 @@
 /** Puts a sheet's characters on the map, over the ground's own (shaders/grounds/). */
 import { isFar } from '../characters';
-import type { Drawing } from '../drawings/frame';
+import type { Drawing, DrawingFrame } from '../drawings/frame';
 import { windUniforms } from '../drawings/frame';
 import { sunshine } from '../drawings/shade';
 import { placeUniforms } from '../drawings/streets';
@@ -19,6 +19,8 @@ export type Laid = {
   fragment: string;
   /** Up to how much ground a character covers, m, there is any of it. */
   far: number;
+  /** Also from where a house or a street is a character (`isFar`): there is nothing in it but the ground. */
+  afar?: true;
   uniforms?: Parameters<typeof setChangedUniforms>[1];
   /** Those that go with the program, such as textures of its own. */
   own?: (info: ProgramInfo) => Parameters<typeof setChangedUniforms>[1];
@@ -51,23 +53,35 @@ function textureOf(gl: GL, info: ProgramInfo, sheet: Sheet): WebGLTexture {
 const unwrapped = (origin: readonly number[], near: Spot) =>
   near.map((at, axis) => origin[axis]! + SKY.wrap * Math.round((at - origin[axis]!) / SKY.wrap)) as [number, number]; // prettier-ignore
 
-/** Draws those of the sheets that are in view. */
+/** Those that are in view. */
+export function sheetsIn<One extends Painted>(
+  sheets: readonly One[],
+  ground: Ground,
+  { view, slots, box, metersPerPx }: DrawingFrame,
+): One[] {
+  // prettier-ignore
+  const [x, y] = ground.meters([view.camera.lng, view.camera.lat]);
+  const [w, h] = [slots[0] * box[0] * metersPerPx * 0.6, slots[1] * box[1] * metersPerPx * 0.6];
+  return sheets.filter(
+    ({ box: at }) => at[0] < x + w && at[2] > x - w && at[1] < y + h && at[3] > y - h,
+  );
+}
+
+/** Draws those of the sheets that are in view, and says whether there were any and it could. */
 export function drawSheets(
   laid: Laid,
   ground: Ground,
   sheets: readonly Painted[],
   ...[gl, programs, targets, frame]: Parameters<Drawing>
-): void {
+): boolean {
   const { view, grid, slots, box, metersPerPx, weather, lighting } = frame;
-  if (!programs.roads || isFar(view.camera) || metersPerPx * box[0] > laid.far) return;
-  const [x, y] = ground.meters([view.camera.lng, view.camera.lat]);
-  const [w, h] = [slots[0] * box[0] * metersPerPx * 0.6, slots[1] * box[1] * metersPerPx * 0.6];
-  const seen = sheets.filter(
-    ({ box: at }) => at[0] < x + w && at[2] > x - w && at[1] < y + h && at[3] > y - h,
-  );
-  if (!seen.length) return;
+  if (!programs.roads || (!laid.afar && isFar(view.camera)) || metersPerPx * box[0] > laid.far)
+    return false;
+  const seen = sheetsIn(sheets, ground, frame);
+  if (!seen.length) return false;
   const info = optionalProgram(gl, programs, laid.name, laid.vertex, laid.fragment);
-  if (!info) return;
+  if (!info) return false;
+  const [x, y] = ground.meters([view.camera.lng, view.camera.lat]);
   gl.useProgram(info.program);
   setChangedUniforms(
     info,
@@ -97,4 +111,5 @@ export function drawSheets(
     );
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
+  return true;
 }

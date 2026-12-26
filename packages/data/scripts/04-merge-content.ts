@@ -14,7 +14,7 @@ import { canopyFeatures } from './lib/canopy';
 import { fetchCanopy } from './lib/canopy-fetch';
 import { planParts } from './lib/plan';
 import { enrichRoofs } from './lib/roofs';
-import { tracedFeatures } from './lib/greens';
+import { tracedFeatures, tracedOf } from './lib/greens';
 import { landcoverFeatures, applyLandcoverTreeOverrides } from './lib/landcover';
 import { mergeCemeteries } from './lib/cemeteries';
 import { finalizeDetailSelections, mergeSiteDetails } from './lib/site-detail';
@@ -355,7 +355,7 @@ export const step: Step = {
         { ...territory, regionBounds: detailBbox },
         subdivisions,
         seasonal,
-        city.greens?.traced && tracedFeatures(city.greens.traced),
+        tracedFeatures(tracedOf(city, content.grounds)),
       );
       for (const feature of canopy.features) cemeteries.features.push(feature);
       console.log(`  canopy: ${JSON.stringify(canopy.stats)}`);

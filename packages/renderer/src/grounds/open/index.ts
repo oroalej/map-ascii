@@ -1,0 +1,189 @@
+/**
+ * Open country (SPEC.md §4 "Open country"): large fields that look different from month to month, the
+ * gullies between them, which run brown in hard rain, dirt tracks, and the cattle and egrets out there.
+ */
+import { bedOf, type OpenCountry, type OpenField, type OpenLook } from '@atlas/shared';
+import { drawingUniforms, type Drawing } from '../../drawings/frame';
+import { soilUniforms } from '../../drawings/quarters';
+import { sunshine } from '../../drawings/shade';
+import { Look } from '../../fields/farms';
+import { meet, type Box, type Ground, type Spot } from '../../fields/land';
+import { standUp } from '../../fields/stand/drawing';
+import { tallOf } from '../../fields/stand/heights';
+import type { Flow } from '../../life/runoff';
+import { smoothstep } from '../../math';
+import {
+  MOST_BENDS,
+  OPEN_LOOK,
+  openFragment,
+  openTallFragment,
+  openVertex,
+  Shows,
+} from '../../shaders/grounds/open';
+import type { SoundingPlace } from '../../surroundings';
+import type { LngLat, Troop, Wild, WildScene } from '../../wildlife/scene';
+import { drawSheets, sheetsIn, type Laid, type Painted } from '../drawing';
+import { PondLife } from '../pond-life';
+import { around, insideOf, Sheet } from '../sheet';
+import { lengthsOf } from '../ways';
+import { herdOf, Herds, type Herd } from './herd';
+import { isGrazed, lookOn, numberOf } from './year';
+
+const GRAIN = 1.6;
+/** How much brighter its sides are in full sun. */
+const STANDING_SUN = 0.7;
+/** What the farms call its corn (fields/farms.ts), for how high it stands. */
+const CORN: Readonly<Partial<Record<OpenLook, Look>>> = { corn: Look.corn, tassels: Look.tassels };
+const OPEN: Laid = {
+  name: 'ink-open',
+  vertex: openVertex,
+  fragment: openFragment,
+  far: OPEN_LOOK.far,
+  afar: true,
+};
+/** How high its corn stands, where the map leans (fields/stand/). */
+const TALL: Laid = { ...OPEN, name: 'ink-open-tall', fragment: openTallFragment };
+const NONE: OpenCountry = { fields: [], gullies: [], tracks: [] };
+
+/** The day that the map shows, zero-based, how wet the streets are, 0-1, and how much rain runs off (life/runoff.ts). */
+export type OpenDay = { day: number; wet?: number | undefined; flow?: Flow | undefined };
+/** How full the gullies run, 0-1: on wet ground a little, and all of them once a hard rain has run together. */
+const runsBy = ({ wet = 0, flow }: OpenDay) => Math.max(flow?.large ?? 0, 0.45 * smoothstep(0.55, 0.95, wet)); // prettier-ignore
+
+export class Open implements Troop {
+  /** The sheets of its fields and tracks, and those of the beds of its gullies over them. */
+  private readonly sheets: readonly Painted[];
+  /** Those of the fields that have corn on some day of the year. */
+  private readonly corn: readonly (Painted & { field: OpenField; ring: readonly Spot[] })[];
+  private readonly grazed: readonly { field: OpenField; herd: Herd }[];
+  private readonly herds: Herds;
+  private readonly egrets: PondLife;
+  private readonly beds: readonly LngLat[];
+  now: OpenDay = { day: 0 };
+
+  constructor({ fields, gullies, tracks }: OpenCountry = NONE, ground: Ground) {
+    const now = () => this.now;
+    const rings = fields.map(({ ring }) => ring.map((at) => ground.meters(at)));
+    const lines = <Line extends { line: LngLat[] }>(all: readonly Line[]) => all.map((one) => ({ ...one, line: one.line.map((at) => ground.meters(at)) })); // prettier-ignore
+    const plots = fields.map((field, i) => fieldSheet(field, rings[i]!, now));
+    this.corn = plots.filter(({ field }) => field.year.some(([, look]) => look in CORN));
+    this.sheets = [
+      ...plots,
+      ...lines(tracks).map(({ line, wide }) => lineSheet(line, wide, { u_shows: Shows.track, u_half: wide / 2 })), // prettier-ignore
+      ...lines(gullies).map(({ line, wide }) => {
+        const bed = lineSheet(line, wide, bendsOf(line));
+        // The water comes down them once it has run together in the streets, too.
+        return { ...bed, get uniforms() { return { ...bed.uniforms, u_shows: Shows.gully, u_half: wide / 2, u_bed: bedOf(wide) / 2, u_runs: runsBy(now()) }; } }; // prettier-ignore
+      }),
+    ];
+    this.grazed = fields.flatMap((field, i) => field.cattle ? [{ field, herd: herdOf(rings[i]!, field.cattle, 0x0c0f + i) }] : []); // prettier-ignore
+    this.herds = new Herds(ground);
+    const flocks = fields.filter(({ egrets }) => egrets);
+    this.egrets = new PondLife(flocks.map(({ ring }) => ring), ground, flocks.map(({ egrets }) => egrets!)); // prettier-ignore
+    this.beds = gullies.flatMap(({ line }) => line.slice(1));
+    this.ground = ground;
+  }
+  private readonly ground: Ground;
+
+  draw: Drawing = (gl, programs, targets, frame) => {
+    if (!this.sheets.length) return;
+    const own: Laid['own'] = (info) => ({
+      ...soilUniforms(gl, info, frame),
+      u_wet: frame.weather.wet ?? 0,
+    });
+    drawSheets({ ...OPEN, own }, this.ground, this.sheets, gl, programs, targets, frame);
+    // On a map that leans the corn stands up.
+    if (!frame.shown || !this.corn.length) return;
+    const tall = sheetsIn(this.corn, this.ground, frame);
+    const top = Math.max(0, ...tall.map(({ field }) => highOn(field, this.now.day)));
+    if (!top) return;
+    // Over the sunshine, which has gone over the farms' only after they stood up.
+    const lit = { ...drawingUniforms(targets, frame), u_lit: 1 + STANDING_SUN * sunshine(frame) };
+    standUp(gl, programs, targets, frame, top, lit, () =>
+      drawSheets(TALL, this.ground, tall, gl, programs, targets, frame),
+    );
+  };
+
+  /** Whether corn is up in a box, m, on the day that the map shows. */
+  cornIn(view: Box): boolean {
+    return this.corn.some(({ box, field }) => meet(box, view) && highOn(field, this.now.day) > 0);
+  }
+
+  /** How high the corn stands at a place, m, as long as no gust lays it over. */
+  tallAt(at: LngLat): number {
+    if (!this.corn.length) return 0;
+    const [x, y] = this.ground.meters(at);
+    const there = this.corn.find(({ ring }) => insideOf(ring, x, y) > 0);
+    return there ? highOn(there.field, this.now.day) : 0;
+  }
+
+  /** What is heard of its gullies while they run. */
+  get places(): readonly SoundingPlace[] {
+    const force = runsBy(this.now);
+    return force > 0.05 ? this.beds.map(([lng, lat]) => ({ kind: 'torrent', lng, lat, force: 0.6 * force })) : []; // prettier-ignore
+  }
+
+  update(scene: WildScene): Wild {
+    const { day } = this.now;
+    const herds = this.grazed.filter(({ field }) => isGrazed(lookOn(field, day).now)).map(({ herd }) => herd); // prettier-ignore
+    const [cattle, birds] = [this.herds.update(scene, herds), this.egrets.update(scene)];
+    return { ...birds, added: [...(cattle.added ?? []), ...(birds.added ?? [])] };
+  }
+  poke(at: LngLat) {
+    this.herds.poke(at);
+    this.egrets.poke(at);
+  }
+  clear() {
+    this.herds.clear();
+    this.egrets.clear();
+  }
+}
+
+/** How high the corn of a field stands at most on a day, m. */
+function highOn(field: OpenField, day: number): number {
+  const { before, now, turned, aged } = lookOn(field, day);
+  const [was, is] = [CORN[before], CORN[now]];
+  return Math.max(was && turned < 1 ? tallOf(was, 1) : 0, is ? tallOf(is, aged) : 0);
+}
+
+function fieldSheet(field: OpenField, ring: readonly Spot[], now: () => OpenDay) {
+  const box = around(ring, 2);
+  const middle: Spot = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+  const along: Spot = [Math.cos(field.way), Math.sin(field.way)];
+  // From its middle to either end of it, the way its rows run.
+  const reach = Math.max(...ring.map(([x, y]) => Math.abs((x - middle[0]) * along[0] + (y - middle[1]) * along[1]))); // prettier-ignore
+  const paint = () => {
+    const sheet = new Sheet(box, GRAIN);
+    sheet.ring(0, ring);
+    return sheet;
+  };
+  return {
+    ...{ field, ring, box, paint },
+    get uniforms() {
+      const { before, now: look, turned, aged } = lookOn(field, now().day);
+      return {
+        ...{ u_shows: Shows.field, u_middle: middle, u_along: along, u_reach: reach },
+        u_look: [numberOf(before), numberOf(look), turned],
+        u_aged: [1, aged],
+      };
+    },
+  };
+}
+
+function lineSheet(line: readonly Spot[], wide: number, uniforms: Painted['uniforms']): Painted {
+  const box = around(line, wide / 2 + 2);
+  const paint = () => {
+    const sheet = new Sheet(box, GRAIN);
+    sheet.line(0, line, wide / 2);
+    return sheet;
+  };
+  return { box, paint, uniforms };
+}
+
+/** Where a gully bends, m, and how far down it that is. */
+function bendsOf(line: readonly Spot[]) {
+  if (line.length > MOST_BENDS) throw new Error('grounds: a gully has too many bends');
+  const far = lengthsOf(line);
+  const bends = Array.from({ length: MOST_BENDS }, (_, i) => Math.min(i, line.length - 1));
+  return { u_bends: bends.flatMap((i) => [...line[i]!, far[i]!]), u_bent: line.length };
+}

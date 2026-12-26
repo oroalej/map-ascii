@@ -1019,13 +1019,14 @@ A file in the pack's `grounds/` (`LaidGrounds`) traces a golf course (`golf`) or
 - Trace from openly licensed pictures only. Sentinel-2 has 10 m to a pixel, so an edge is good to some 5 m.
 - When OpenStreetMap gets the place, take it out here once the published tiles have it.
 
-### Landfills and large fields
+### Landfills, large fields and open country
 
-A pack file `grounds/<slug>.json` with a `landfill` or with `tilled` fields (schemas in `packages/shared`). Step 16 puts them into `<city>.grounds.json`. All places are `[lng, lat]`.
+A pack file `grounds/<slug>.json` with a `landfill`, with `tilled` fields or with `open` country (schemas in `packages/shared`). Step 16 puts them into `<city>.grounds.json`. All places are `[lng, lat]`.
 
 - `landfill`: `osm_id`, `yard` (all of it, bare ground), `heap`, optional `pit`, `way` (the track in from the road, first point at the road), `face` (from one end to the other of where trucks tip; the heap lies behind it), `deep_m` (how far garbage lies open behind the face), optional `push` (where the second bulldozer works) and `hours`.
 - `tilled`: a list of fields, each with `ring`, `bearing_deg` (the way its strips run), `lies` (`plowed`, `harrowed` or `planted`: what it is like where nobody works) and `worked` for the ones that have tractors.
-- Farm plots, their crews and the mapped surface keep out of both (`Grounds.taken`, `raster/grounds.ts`).
+- `open`: open country. `fields`, each with `ring`, `bearing_deg`, `year` (a list of `{ "from": "MM-DD", "is": … }` in the order of the year: `plowed`, `harrowed`, `sprouts`, `crop`, `straw`, `lush`, `ripe`, `meadow`, `pale`, `corn` or `tassels`; the last goes on into the next year), and optional `cattle` and `egrets` (how many) and `palms` (where coconut palms stand, at most 60). Corn grows to its full height over the days that it is `corn`, so `tassels` follows it. Use both only where a source says that it is corn. Optional `gullies` and `tracks`, each with a `line` and `wide_m`, a gully's from uphill down and with its trees. Fields of one file may not overlap. They need nothing in `greens.traced`: step 13 writes them as traced farmland, those that are `meadow` all year as grass, and none for those that are always `pale`, and a wall of trees on each side of a gully's bed. Step 14 leaves them out, as nothing in them lies along a road.
+- Farm plots, their crews and the mapped surface keep out of all of them (`Grounds.taken`, `raster/grounds.ts`).
 
 ### Food places and dishes
 

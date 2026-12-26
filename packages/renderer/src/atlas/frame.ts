@@ -479,6 +479,11 @@ const drawFrame = (
     pointer.cursorCrownActive = !!cursor && atlas.knobs.crownSway;
     pointer.cursorCrownDirty = false;
   }
+  wild.grounds.now(atlas)?.goesBy({
+    day: day.cropCalendar.dayOfYear,
+    wet: atlas.weather.wetness?.wet,
+    flow: atlas.weather.flow,
+  });
   wild.fields?.look({
     bounds: viewBounds(atlas),
     tiles: people.landTiles,
