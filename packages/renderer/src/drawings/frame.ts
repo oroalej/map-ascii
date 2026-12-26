@@ -61,6 +61,16 @@ export const Marked = { trees: 1, stands: 2, leans: 4 } as const;
 /** All of those: what lies on the ground stays under what stands on it, and behind a building that leans. */
 export const OFF_GROUND = Marked.trees | Marked.stands | Marked.leans;
 
+/** Draws what lies on the ground, or falls there, but not over anything that leans. */
+export function grounded(gl: GL, { shown }: Pick<DrawingFrame, 'shown'>, draw: () => void) {
+  if (!shown) return draw();
+  gl.enable(gl.STENCIL_TEST);
+  gl.stencilFunc(gl.EQUAL, 0, Marked.leans);
+  gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+  draw();
+  gl.disable(gl.STENCIL_TEST);
+}
+
 export type DrawingFrame = PickGrid & {
   /** The canvas's own, not the scene's. */
   view: View;

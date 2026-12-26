@@ -359,6 +359,7 @@ export function visible(
           if (wake !== undefined) agent.wake = wake;
         }
         if (lamps) agent.lamps = lamps;
+        if (m.hauls) agent.hauls = m.hauls;
         if (stalled?.engine) agent.engine = stalled.engine;
         if (stalled?.label) agent.fieldLabel = stalled.label;
         if (stalled?.dim) agent.dim = true;
@@ -862,7 +863,7 @@ export function visible(
       maxAgents,
     );
     withDismissal(world, result, zoom, weather, center, bounds, crowd, maxAgents);
-    withCrowds(world, result, zoom, bounds, crowd, maxAgents);
+    withCrowds(world, result, zoom, bounds, crowd, maxAgents, weather.sunAltitude);
     withFlyways(world, result, zoom, weather, center, bounds, crowd, maxAgents);
     withKites(world, result, zoom, weather, bounds, maxAgents);
     withLots(world, result, zoom, weather, bounds, maxAgents);
@@ -911,7 +912,7 @@ export function visible(
     maxAgents,
   );
   withDismissal(world, result, zoom, weather, center, bounds, crowd, maxAgents);
-  withCrowds(world, result, zoom, bounds, crowd, maxAgents);
+  withCrowds(world, result, zoom, bounds, crowd, maxAgents, weather.sunAltitude);
   withFlyways(world, result, zoom, weather, center, bounds, crowd, maxAgents);
   withKites(world, result, zoom, weather, bounds, maxAgents);
   withLots(world, result, zoom, weather, bounds, maxAgents);
@@ -970,6 +971,7 @@ function withCrowds(
   bounds: LngLatBounds | undefined,
   crowd: number,
   maxAgents: number,
+  sun: number | undefined,
 ) {
   const { crowds, tapSources, emojiClock, inspection } = world;
   if (!crowds || bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
@@ -982,7 +984,7 @@ function withCrowds(
       world.momentOptions,
       world.emojiMemory,
       world.emojiObserver,
-    )).show(shown, admitted, emojiClock);
+    )).show(shown, admitted, emojiClock, sun);
   else crowds.cues?.clear();
   for (const { owner, agent } of shown) {
     // Those on foot are nobody to follow, but whoever is in line was in the traffic, or will be.

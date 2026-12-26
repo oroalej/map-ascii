@@ -297,6 +297,7 @@ export function projectMover(
   if (m.pedals !== undefined) preview.pedals = m.pedals;
   if (m.emergency) preview.emergency = m.emergency;
   if (m.service) preview.service = m.service;
+  if (m.hauls) preview.hauls = m.hauls;
   if (m.siren) preview.siren = m.siren;
   if (m.creep) preview.creep = m.creep;
   // A crew's stop goes along with its vehicle, and is known by the vehicle itself (`takeOver`).

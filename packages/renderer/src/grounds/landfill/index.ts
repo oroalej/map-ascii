@@ -2,7 +2,7 @@
  * A landfill's ground (`Grounds.landfills`), as it is drawn. Who works there comes from the simulation
  * (life/landfill/), as its trucks come through the city's traffic.
  */
-import type { Landfill } from '@atlas/shared';
+import type { Depot, Landfill } from '@atlas/shared';
 import type { Drawing } from '../../drawings/frame';
 import type { Ground, Spot } from '../../fields/land';
 import { less, unit } from '../../fields/way';
@@ -11,6 +11,7 @@ import { apart } from '../../math';
 import { LANDFILL_LOOK, landfillFragment, landfillVertex } from '../../shaders/grounds/landfill';
 import { drawSheets, type Laid, type Painted } from '../drawing';
 import { around, Sheet } from '../sheet';
+import { yardOf } from './depot';
 
 /** How much ground a texel is, m, and how wide the track is that the trucks drive on. */
 const GRAIN = 0.8;
@@ -22,13 +23,18 @@ const FILLS: Laid = {
   far: LANDFILL_LOOK.far,
 };
 
+/** The bare ground of landfills, and of the yards of road machines. */
 export class Fills {
   private readonly sheets: readonly Painted[];
   constructor(
     landfills: readonly Landfill[],
+    depots: readonly Depot[],
     private readonly ground: Ground,
   ) {
-    this.sheets = landfills.map((landfill) => fillOf(landfill, ground));
+    this.sheets = [
+      ...landfills.map((landfill) => fillOf(landfill, ground)),
+      ...depots.map((depot) => yardOf(depot, ground)),
+    ];
   }
 
   draw: Drawing = (...given) => {

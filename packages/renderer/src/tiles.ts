@@ -5,6 +5,7 @@ import type {
   CameraState,
   CityHistory,
   Grounds,
+  Promenades,
   Quarters,
 } from '@atlas/shared';
 import { project, TILE_SIZE, type Size } from './camera';
@@ -22,6 +23,12 @@ export type TileHeader = {
   bounds: BBox;
 };
 
+/** What the pack knows of the city's streets by their ways (`streets` in it). */
+export type StreetKinds = {
+  unpaved?: string | undefined;
+  concrete?: string | undefined;
+  promenades?: Promenades | undefined;
+};
 export type WorkerRequest =
   | {
       type: 'init';
@@ -39,8 +46,8 @@ export type WorkerRequest =
   | { type: 'fireworks'; active: boolean }
   /** The city's rivers fall and rise (raster/banks.ts), before any tile is asked for. */
   | { type: 'rivers' }
-  /** Which of the city's roads are dirt and which are of concrete (`runtimeWays`), before any tile is asked for. */
-  | { type: 'surfaces'; unpaved?: string | undefined; concrete?: string | undefined }
+  /** Which of the city's roads are dirt, which are of concrete (`runtimeWays`) and which are promenades, before any tile is asked for. */
+  | ({ type: 'surfaces' } & StreetKinds)
   /** The share of its rivers' banks that has bamboo (raster/bank-trees.ts), before that as well. */
   | { type: 'bamboo'; share: number }
   /** What else is planted that no map has (raster/geometry.ts `Planting`), before that as well. */
@@ -412,9 +419,9 @@ export class TileSource {
     this.post({ type: 'rivers' });
   }
 
-  /** Has the tiles from now on tell its dirt roads and its concrete streets apart. */
-  setSurfaces(unpaved: string | undefined, concrete: string | undefined) {
-    this.post({ type: 'surfaces', unpaved, concrete });
+  /** Has the tiles from now on tell its dirt roads, its concrete streets and its promenades apart. */
+  setSurfaces(kinds: StreetKinds) {
+    this.post({ type: 'surfaces', ...kinds });
   }
 
   /** Has them let some of the city's trees have grown old. */

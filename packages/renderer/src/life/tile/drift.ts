@@ -5,7 +5,7 @@
  */
 import { FOLLOW } from '../config';
 import { LifeLine } from '../geometry';
-import { eveningOf } from '../market-street';
+import { strollOf } from '../market-street';
 import { type CraftType, VEHICLES } from '../vehicles';
 import type { Mover } from './actors';
 import { lastVertex } from './lines';
@@ -118,7 +118,7 @@ function pull(life: TileLife, m: Mover, vertex: number, code: number, tide: numb
 /** How much rather than another a vehicle takes an exit into a street full of people in the evening. */
 function lively(life: TileLife, code: number): number {
   const row = life.marketLines.get(code >> 1);
-  if (!row || !eveningOf(row.row) || life.packed?.has(code)) return 1;
+  if (!row || !strollOf(row.row) || life.packed?.has(code)) return 1;
   return 1 + DRIFT.evening * row.full;
 }
 

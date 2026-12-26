@@ -1,11 +1,15 @@
 import { expect, it } from 'vitest';
 import {
+  groundsFrom,
   isGrounds,
   type ClosedRoad,
   type Grounds,
   type PowerLine,
   type PowerStation,
 } from './grounds';
+import { cropDay } from './climate';
+import { pack } from './packed';
+import { OpenGround } from './schemas';
 
 const place = [123.2, 13.6] as [number, number];
 const ring = [place, [123.21, 13.6], [123.21, 13.61]] as [number, number][];
@@ -14,9 +18,13 @@ const course = {
   holes: [{ par: 4, line: [place, place], green: [...place, 9, 8, 0] }],
 } as Grounds['courses'][number];
 
+const field = { ring, way: 0, year: [[1, 'plowed'], [90, 'lush']], cattle: 4 } as const; // prettier-ignore
+const open = (over = {}) => ({ courses: [], ponds: [], open: { fields: [{ ...field, ...over }], gullies: [{ line: [place, place], wide: 15 }], tracks: [] } }); // prettier-ignore
+
 it('takes only grounds that are whole', () => {
   expect(isGrounds({ courses: [], ponds: [] })).toBe(true);
   expect(isGrounds({ courses: [course], ponds: [{ ring }, { ring, from: 2016 }] })).toBe(true);
+  expect(isGrounds(open())).toBe(true);
   for (const wrong of [
     undefined,
     { ponds: [] },
@@ -25,8 +33,35 @@ it('takes only grounds that are whole', () => {
     { courses: [{ ...course, range: { ring, mats: [place] } }], ponds: [] },
     { courses: [], ponds: [{ ring: ring.slice(1) }] },
     { courses: [], ponds: [{ ring, from: 'long ago' }] },
+    open({ year: [] }),
+    open({ year: [[1, 'purple']] }),
+    open({ egrets: 'many' }),
+    { ...open(), open: { fields: [], gullies: [{ line: [place], wide: 15 }], tracks: [] } },
   ])
     expect(isGrounds(wrong)).toBe(false);
+});
+
+it('takes only a yard of road machines that is whole', () => {
+  const facing = [...place, 0];
+  const yard = {
+    ...{ id: 'yard', yard: ring, bare: ring, lane: 8, hours: [6, 18], heap: 0 },
+    ...{ in: facing, out: facing, loads: facing, digger: facing },
+    row: { from: place, to: place, crafts: ['grader', null, 'dumptruck'], way: 0 },
+    stands: [{ craft: 'excavator', at: facing }],
+    things: [{ kind: 'gravel', at: facing, long: 8, wide: 7 }],
+  };
+  const takes = (more: object) => isGrounds({ courses: [], ponds: [], depots: [{ ...yard, ...more }] }); // prettier-ignore
+  expect(takes({})).toBe(true);
+  for (const wrong of [
+    { bare: undefined },
+    { heap: 1 },
+    { in: place },
+    { row: { ...yard.row, crafts: ['grader', null] } },
+    { row: { ...yard.row, crafts: ['tank', 'grader'] } },
+    { things: [{ kind: 'gravel', at: facing }] },
+    { stands: [{ craft: 'excavator' }] },
+  ])
+    expect(takes(wrong), JSON.stringify(wrong)).toBe(false);
 });
 
 it('takes only roads, stations and power lines that are whole', () => {
@@ -56,4 +91,55 @@ it('takes only roads, stations and power lines that are whole', () => {
     { ...whole, lines: [{ ...power, high: undefined }] },
   ])
     expect(isGrounds(wrong)).toBe(false);
+});
+
+it('reads them packed or as they are, and nothing that is cut off', () => {
+  const all = { ...open(), courses: [{ ...course, trees: [[123.265993, 13.64647, 11, 6.8], [123.265948, 13.646346, 12.4, 7.6]] }] }; // prettier-ignore
+  const file = pack(all);
+  expect(groundsFrom(JSON.parse(JSON.stringify(file)))).toEqual(all);
+  expect(groundsFrom(all)).toEqual(all);
+  for (const wrong of [
+    undefined,
+    { courses: [] },
+    { ...file, lists: file.lists.slice(0, -4) },
+    { ...file, lists: '' },
+  ])
+    // prettier-ignore
+    expect(groundsFrom(wrong)).toBeUndefined();
+});
+
+it('takes only a year of a field, and a gully, that can be drawn', () => {
+  const square = [[123.2, 13.6], [123.21, 13.6], [123.21, 13.61], [123.2, 13.6]]; // prettier-ignore
+  const takes = (year: [string, string][], gully = 2) => {
+    const fields = [
+      { ring: square, bearing_deg: 0, year: year.map(([from, is]) => ({ from, is })) },
+    ];
+    const line = Array.from({ length: gully }, (_, i) => [123.2, 13.6 + i / 1000]);
+    return OpenGround.safeParse({ fields, gullies: [{ line, wide_m: 15 }] }).success;
+  };
+  expect(['01-01', '02-28', '03-01', '12-31'].map(cropDay)).toEqual([1, 59, 60, 365]);
+  expect(takes([['05-01', 'meadow']])).toBe(true);
+  expect(takes([['05-01', 'corn'], ['08-01', 'tassels'], ['09-01', 'straw']])).toBe(true); // prettier-ignore
+  // Over the new year, too.
+  expect(takes([['01-05', 'tassels'], ['02-05', 'straw'], ['11-01', 'corn']])).toBe(true); // prettier-ignore
+  expect(
+    takes([
+      ['05-01', 'crop'],
+      ['08-01', 'tassels'],
+    ]),
+  ).toBe(false);
+  expect(takes([['02-01', 'lush'], ['05-01', 'ripe'], ['12-01', 'lush']])).toBe(false); // prettier-ignore
+  expect(
+    takes([
+      ['05-01', 'lush'],
+      ['05-08', 'ripe'],
+    ]),
+  ).toBe(false);
+  expect(
+    takes([
+      ['01-05', 'lush'],
+      ['12-31', 'ripe'],
+    ]),
+  ).toBe(false);
+  expect([8, 9].map((corners) => takes([['05-01', 'lush']], corners))).toEqual([true, false]);
 });

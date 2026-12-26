@@ -193,6 +193,12 @@ export function cropDate(from: string): { month: number; day: number } | undefin
   return validMonthDay(date) ? date : undefined;
 }
 
+/** The day of a common year, from 1 on, that a valid MM-DD is. */
+export function cropDay(from: string): number {
+  const { month, day } = cropDate(from)!;
+  return epochDay(2001, month, day) - epochDay(2001, 1, 0);
+}
+
 /** Resolve a validated calendar on a zero-based city day, preserving leap-day semantics. */
 export function cropStageAt(
   crops: ClimateConfig['crops'],

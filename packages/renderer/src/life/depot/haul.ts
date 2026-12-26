@@ -1,0 +1,10 @@
+/** What the machines of a roads department's yard look like at their work (life/depot/index.ts). */
+
+/** What a dump truck has on its bed: gravel for a street, earth or old asphalt from it, or what a storm broke off the trees. */
+export type Haul = 'gravel' | 'soil' | 'branches';
+
+/** An excavator's arm, as it is seen from above: where its bucket is, [lng, lat], how high, 0-1, and whether anything is in it. */
+export type DiggerArm = { to: [number, number]; high: number; full: boolean };
+
+/** Where its foot is on the excavator, m ahead of its middle and up, and how high its bucket gets. */
+export const ARM = { foot: 1.1, from: 2, elbow: 4.6, up: 3.6 } as const;

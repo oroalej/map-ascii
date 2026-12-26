@@ -5,8 +5,8 @@
  * canopy height map says where trees are tall. Next to houses it says nothing: 10 m is too coarse
  * for yards.
  */
-import { inStrips, stripsArea, type LngLat, type StripsConfig } from '@atlas/shared';
-import type { City } from '@atlas/shared/schemas';
+import { bedOf, inStrips, stripsArea, type LngLat, type StripsConfig } from '@atlas/shared';
+import type { City, LaidGrounds } from '@atlas/shared/schemas';
 import simplify from '@turf/simplify';
 import { contours } from 'd3-contour';
 import type { Feature, Polygon, Position } from 'geojson';
@@ -104,10 +104,35 @@ function fill(
 
 type Traced = NonNullable<NonNullable<City['greens']>['traced']>;
 
+/** What the ids of the fields of open country begin with. */
+export const OPEN = 'traced:open/';
+type AllTraced = Traced & { open?: Traced['areas']; gullies?: Traced['walls'] };
+
+/** All that a pack has traced: beside `greens.traced` the open country of its `grounds/`, whose pale ground is of no class. */
+export function tracedOf(
+  { greens }: Pick<City, 'greens'>,
+  packs: readonly LaidGrounds[],
+): AllTraced & { bare: Position[][] } {
+  const open = packs.flatMap((pack) => pack.open ?? []);
+  const fields = open.flatMap((one) => one.fields).map(({ ring, year }) => ({ ring: ring.slice(0, -1), looks: year.map(({ is }) => is) })); // prettier-ignore
+  const all = (looks: readonly string[], look: string) => looks.every((one) => one === look);
+  const areas = fields
+    .filter(({ looks }) => !all(looks, 'pale'))
+    .map(({ ring, looks }) => ({ ring, is: all(looks, 'meadow') ? ('grass' as const) : ('farmland' as const) })); // prettier-ignore
+  return {
+    areas: greens?.traced?.areas ?? [],
+    open: areas,
+    walls: greens?.traced?.walls ?? [],
+    gullies: open.flatMap(({ gullies = [] }) => gullies),
+    bare: fields.filter(({ looks }) => all(looks, 'pale')).map(({ ring }) => ring),
+    source: greens?.traced?.source ?? '',
+  };
+}
+
 /** Marks what somebody has traced by eye in the pictures, where the grid says nothing. */
-export function tracedIn(extent: GreensExtent, areas: Traced['areas'] = []): Uint8Array {
+export function tracedIn(extent: GreensExtent, rings: readonly Position[][]): Uint8Array {
   const traced = new Uint8Array(extent.width * extent.height);
-  for (const { ring } of areas)
+  for (const ring of rings)
     fill(extent, [ring.map((place) => cellOf(extent, place))], (i) => (traced[i] = 1));
   return traced;
 }
@@ -117,14 +142,23 @@ type TracedFeature = Feature<
   { id: string; class: GreenKind; traced: true; variant?: 'wall' }
 >;
 
-/** What somebody has traced, as features: areas, and walls of trees as wide as they are. */
-export function tracedFeatures({ areas, walls }: Traced): TracedFeature[] {
+/**
+ * What somebody has traced, as features: areas, walls of trees as wide as they are, and gullies with
+ * trees along both sides of their bed.
+ */
+export function tracedFeatures({
+  areas,
+  walls,
+  open = [],
+  gullies = [],
+}: AllTraced): TracedFeature[] {
   const area = (id: string, is: GreenKind, ring: Position[], variant?: 'wall'): TracedFeature => ({
     type: 'Feature',
     properties: { id: `traced:${id}`, class: is, traced: true, ...(variant && { variant }) },
     geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]!]] },
   });
-  const rows = walls.map(({ line, wide_m }, i) => {
+  /** What lies between so many m to the right of a line and so many, less than nothing to its left. */
+  const strip = (line: readonly LngLat[], from: number, to: number) => {
     const zone = { zone: Math.floor((line[0]![0] + 180) / 6) + 1, south: line[0]![1] < 0 };
     const at = line.map((place) => toUtm(place, zone));
     const ways = at.slice(1).map(([x, y], k) => {
@@ -132,17 +166,24 @@ export function tracedFeatures({ areas, walls }: Traced): TracedFeature[] {
       const long = Math.hypot(dx, dy);
       return [dx / long, dy / long] as const;
     });
-    const beside = (side: 1 | -1) =>
+    const beside = (far: number) =>
       at.map(([x, y], k) => {
         // Across the ways that it comes and goes, and farther out at a bend, up to twice as far.
         const [come, go] = [ways[Math.max(0, k - 1)]!, ways[Math.min(ways.length - 1, k)]!];
         const across = [come[1] + go[1], -come[0] - go[0]] as const;
-        const by = (side * wide_m) / Math.max(1, across[0] ** 2 + across[1] ** 2);
+        const by = (2 * far) / Math.max(1, across[0] ** 2 + across[1] ** 2);
         return fromUtm([x + across[0] * by, y + across[1] * by], zone).map((v) => Math.round(v * 1e6) / 1e6); // prettier-ignore
       });
-    return area(`wall/${i + 1}`, 'trees', [...beside(1), ...beside(-1).reverse()], 'wall');
-  });
-  return [...areas.map(({ is, ring }, i) => area(`area/${i + 1}`, is, ring)), ...rows];
+    return [...beside(to), ...beside(from).reverse()];
+  };
+  return [
+    ...areas.map(({ is, ring }, i) => area(`area/${i + 1}`, is, ring)),
+    ...open.map(({ is, ring }, i) => area(`${OPEN.slice('traced:'.length)}${i + 1}`, is, ring)),
+    ...walls.map(({ line, wide_m }, i) => area(`wall/${i + 1}`, 'trees', strip(line, -wide_m / 2, wide_m / 2), 'wall')),
+    ...gullies.flatMap(({ line, wide_m }, i) =>
+      [-1, 1].map((side) => area(`gully/${i + 1}/${side}`, 'trees', strip(line, (side * bedOf(wide_m)) / 2, (side * wide_m) / 2), 'wall')),
+    ),
+  ]; // prettier-ignore
 }
 
 /** Marks what the map's own features take. */

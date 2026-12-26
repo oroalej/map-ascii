@@ -18,7 +18,7 @@ import {
 import { settleCircles } from '../gatherer-motion';
 import { inTile, LifeLine, PLACE_CODES, PLACE_STRIDE } from '../geometry';
 import { bornLane } from '../lane-choice';
-import { coverOf, MARKET_STREET, type MarketRow } from '../market-street';
+import { coverOf, MARKET_STREET, sideOf, type MarketRow } from '../market-street';
 import { type Belonging, inCentre } from '../mover-share';
 import { paceOn } from '../newcomers';
 import { PolygonIndex, segmentCrossing } from '../occupancy';
@@ -297,6 +297,7 @@ export function* spawnStallRows(life: TileLife): Generator<void, void, void> {
           if (life.stalls.length >= STALL_ROWS.maxPerTile) return;
           yield;
           const p = life.pointAt(line, ahead);
+          if (row.side && sideOf(row.side, p) !== side) continue;
           const more = market ? back * rng() : 0;
           const out = (geo.widths[line]! / 2 + STALL_ROWS.curb + more) * perMeter * side;
           const stall: Stall = {

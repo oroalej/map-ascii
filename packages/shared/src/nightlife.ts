@@ -46,7 +46,7 @@ export const strollerRows = (streets: readonly NightStreet[]): StallRow[] =>
           shoppers: {
             per_100m: strollers.per_100m,
             evening: { tables, ...(busy && { busy }) },
-            pace: strollers.pace_mps,
+            stroll: { pace_mps: strollers.pace_mps },
           },
         }
       : [],

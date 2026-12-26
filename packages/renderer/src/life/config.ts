@@ -641,6 +641,8 @@ export const KINEMATICS: Readonly<Record<string, Kinematics>> = {
   garbagetruck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 8 },
   linetruck: { accel: 1, brake: 1.8, maxBrake: 4.5, lateral: 1.4, turnRadius: 8 },
   towtruck: { accel: 1, brake: 1.8, maxBrake: 4.5, lateral: 1.4, turnRadius: 8 },
+  dumptruck: { accel: 0.8, brake: 1.8, maxBrake: 4.5, lateral: 1.3, turnRadius: 8 },
+  grader: { accel: 0.7, brake: 1.8, maxBrake: 4.5, lateral: 1.2, turnRadius: 8 },
 };
 export const kinematicsOf = (craft?: string): Kinematics =>
   KINEMATICS[craft ?? ''] ?? KINEMATICS.default!;
@@ -1698,6 +1700,10 @@ export const STREETLIGHT = {
 } as const;
 /** The light of a lone lamp (raster/lone-lamps.ts): smaller than a streetlight's, dimmer, and lower, m. */
 export const LONE_LAMP = { radius: 10, strength: 0.75, high: 3.4 } as const;
+/** The colored light of a promenade's lantern (raster/promenades.ts): the lights of a row run into each other. */
+export const ROW_LAMP = { radius: 11, strength: 1.2, high: 3.6 } as const;
+/** A pair of them as one light over the middle of the street, once a character covers so many m (`from`). */
+export const ROW_PAIR = { radius: 14, strength: 1, from: 1.3 } as const;
 
 /**
  * Headlight beams (life/lights.ts `packBeams`): a moving vehicle's lights reach `length` m ahead,

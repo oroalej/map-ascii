@@ -3,7 +3,7 @@ import { simulationSeasons } from './seasonal-simulation';
 import {
   eventTime,
   localMetricProjection,
-  type Landfill,
+  type Grounds,
   type EventTiming,
   type RuntimeCityLife,
   type ProcessionRoute,
@@ -117,8 +117,8 @@ export interface LifeHost {
   setAreas(areas: readonly SubdivisionArea[]): void;
   /** The city's farms, once it is known how they lie (fields/lay.ts). */
   setFarmland(farmland: LifeInit['farmland']): void;
-  /** Where the city brings its garbage, once somebody comes near it (life/landfill/). */
-  setLandfills(landfills: readonly Landfill[] | undefined): void;
+  /** The landfill and the yard of road machines, once somebody comes near one (life/landfill/, life/depot/). */
+  setGrounds(grounds: Pick<Grounds, 'landfills' | 'depots'>): void;
   /** Drop replies produced under a previous season without resetting the population. */
   invalidateFrame(): void;
   /** Clear observer output while keeping compatible ordinary frames and pending replies. */
@@ -198,7 +198,7 @@ export function createInlineHostLazy(
     setEmergency: (data) => send((h) => h.setEmergency(data)),
     setAreas: (areas) => send((h) => h.setAreas(areas)),
     setFarmland: (farmland) => send((h) => h.setFarmland(farmland)),
-    setLandfills: (landfills) => send((h) => h.setLandfills(landfills)),
+    setGrounds: (grounds) => send((h) => h.setGrounds(grounds)),
     setLive: (id, progress, occurrence) => send((h) => h.setLive(id, progress, occurrence)),
     setProcessions(next) {
       if (disposed) return;
@@ -301,7 +301,7 @@ export function createWorkerHost(
   let playedTiming: EventTiming | undefined;
   let farmland: LifeInit['farmland'];
   let areas: readonly SubdivisionArea[] | undefined;
-  let landfills: readonly Landfill[] | undefined;
+  let grounds: Pick<Grounds, 'landfills' | 'depots'> | undefined;
   /** Geometry the worker holds (recent-keys.ts), and the keys of the last sync. */
   const sent = new RecentKeys();
   let synced = new Set<string>();
@@ -317,7 +317,7 @@ export function createWorkerHost(
     fallback = inline();
     if (farmland) fallback.setFarmland(farmland);
     if (areas) fallback.setAreas(areas);
-    if (landfills) fallback.setLandfills(landfills);
+    if (grounds) fallback.setGrounds(grounds);
     fallback.sync(tiles, focus, viewContext);
     fallback.setLive(live.id, live.progress, live.occurrence);
     if (played) fallback.play(played, playedTiming);
@@ -620,11 +620,11 @@ export function createWorkerHost(
       if (fallback) fallback.setFarmland(next);
       else void remote.setFarmland(next).catch(fail);
     },
-    setLandfills(next) {
+    setGrounds(next) {
       if (disposed) return;
-      landfills = next;
-      if (fallback) fallback.setLandfills(next);
-      else void remote.setLandfills(next).catch(fail);
+      grounds = next;
+      if (fallback) fallback.setGrounds(next);
+      else void remote.setGrounds(next).catch(fail);
     },
     play(id, timing) {
       if (disposed || !processions.some((route) => route.id === id)) return false;

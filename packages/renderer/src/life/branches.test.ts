@@ -364,6 +364,25 @@ describe('a branch', () => {
     expect(narrows).toHaveLength(0);
   });
 
+  it('waits by the roadside for a truck that is on its way, and is soon on its bed', () => {
+    const calls = () => [...world.branches.calls()];
+    blow(120, { gust: 2 }, () => calls().length > 0);
+    const [call] = calls();
+    expect(call).toMatchObject({ hauls: 'branches', takes: true });
+    world.branches.tell(call!.id, 'comes');
+    blow(BRANCHES.withers + 10, still);
+    expect(branches()).toHaveLength(1);
+    world.branches.tell(call!.id, 'there');
+    blow(BRANCHES.lifts + 1, still);
+    expect(branches()).toHaveLength(0);
+    // Nor does it lie there for ever.
+    town([tree(100, 212, 1)]);
+    blow(120, { gust: 2 }, () => calls().length > 0);
+    world.branches.tell(calls()[0]!.id, 'comes');
+    blow(BRANCHES.waits + BRANCHES.withers + 2, still);
+    expect(branches()).toHaveLength(0);
+  });
+
   it('comes out of its crown and down in one move, and turns as it goes', () => {
     breaks();
     const poses: { at: Point; heading: Point }[] = [];

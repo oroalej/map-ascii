@@ -15,6 +15,8 @@ const KEEPS_RIGHT: ReadonlySet<CraftType> = new Set([
   'bicycle',
   'pedicab',
   'garbagetruck',
+  'dumptruck',
+  'grader',
 ]);
 
 /**

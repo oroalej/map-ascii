@@ -12,7 +12,7 @@ function fixture(waits?: () => boolean) {
     setEmergency: vi.fn(),
     setFarmland: vi.fn(),
     setAreas: vi.fn(),
-    setLandfills: vi.fn(),
+    setGrounds: vi.fn(),
     setProcessions: vi.fn(),
     setLive: vi.fn(),
     play: vi.fn(() => true),

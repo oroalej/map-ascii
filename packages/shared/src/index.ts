@@ -24,6 +24,7 @@ export * from './silt';
 export * from './lay';
 export * from './strips';
 export * from './grounds';
+export { pack } from './packed';
 export * from './rhythm';
 export * from './bells';
 export * from './peddlers';

@@ -81,6 +81,10 @@ export type PalayState = { key: string };
 export const palayStateOf = (strips: readonly PalayFixture[]): PalayState => ({
   key: strips.map(({ now }) => (now ? Math.round(now.share * PALAY_STEPS) : '')).join(),
 });
+/** One of the lanterns in the rows of a promenade (raster/promenades.ts), and not of a plaza. */
+export const inRow = (fixture: StreetFixture) =>
+  fixture.kind === 'streetlight' && fixture.style === 'lantern' && !fixture.site;
+
 export type StreetFixture = UtilityFixture | LegacyStreetFixture | PalayFixture | SeasonalFixture;
 // Fixture inputs are replaced when tiles/config change. Retain the seasonal slice so
 // whole-row priority sorting is cached across camera repacks as well.
