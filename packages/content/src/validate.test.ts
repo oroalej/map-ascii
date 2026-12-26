@@ -127,8 +127,11 @@ describe('loadCityPacks', () => {
     const original = (await vi.importActual<typeof fs>('node:fs/promises')).readFile;
     vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {
       const text = await original(...args);
-      const path = String(args[0]).replaceAll('\\', '/');
-      if (!path.endsWith('/cities/naga/city.json')) return text;
+      if (
+        typeof args[0] !== 'string' ||
+        !args[0].replaceAll('\\', '/').endsWith('/cities/naga/city.json')
+      )
+        return text;
       return JSON.stringify({ ...JSON.parse(String(text)), seen_houses: undefined });
     });
     try {
