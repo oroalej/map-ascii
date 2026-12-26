@@ -16,6 +16,7 @@ import { step as quarters } from './12-quarters';
 import { step as greens } from './13-greens';
 import { step as lay } from './14-lay';
 import { step as roofs } from './15-roofs';
+import { step as grounds } from './16-grounds';
 import { step as beyond } from './18-beyond';
 import { cityContext } from './step';
 
@@ -35,6 +36,7 @@ const steps = [
   greens,
   lay,
   roofs,
+  grounds,
   beyond,
 ];
 

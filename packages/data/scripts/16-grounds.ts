@@ -1,0 +1,29 @@
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { CityGrounds } from '@atlas/shared/schemas';
+import type { Feature } from 'geojson';
+import { groundsOf } from './lib/grounds';
+import { readFeatures, writeJson } from './lib/io';
+import { files, type Step } from './step';
+
+// Build <city>.grounds.json: the golf course and the ponds that the city's pack has traced, for the
+// tile worker to draw beside the published tiles. It needs step 04's features, so that no tree stands
+// on a path or in another one, and changes no other output.
+export const step: Step = {
+  name: '16-grounds',
+  async run({ city, content, buildDir, outDir }) {
+    if (!content.grounds.length) {
+      console.log('  no grounds');
+      return;
+    }
+    const mapped: Feature[] = [];
+    for await (const feature of readFeatures(join(buildDir, files.merged)))
+      if (/^(path$|road_|tree$)/.test(String(feature.properties?.class)) && feature.properties?.region !== true) mapped.push(feature); // prettier-ignore
+    const grounds = CityGrounds.parse(groundsOf(content.grounds, mapped));
+    await writeJson(join(outDir, `${city.slug}.grounds.json`), grounds);
+    const trees = grounds.courses.reduce((sum, course) => sum + course.trees.length, 0);
+    console.log(
+      `  ${grounds.courses.length} golf courses with ${trees} trees, ${grounds.ponds.length} ponds; ${gzipSync(JSON.stringify(grounds)).length} bytes gzip`,
+    );
+  },
+};

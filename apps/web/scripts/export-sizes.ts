@@ -25,6 +25,7 @@ const BUDGETS = {
   greens: 800 * KB,
   beyond: 2 * MB,
   roofs: 8 * KB,
+  grounds: 8 * KB,
 };
 
 export type SizeRow = { what: string; size: number; budget: number };
@@ -146,6 +147,13 @@ export function exportSizes(out: string, slugs: readonly string[], tiles = join(
         what: `${slug}.quarters.json (gzipped)`,
         size: gzipSync(readFileSync(quarters)).length,
         budget: BUDGETS.quarters,
+      });
+    const grounds = join(tiles, `${slug}.grounds.json`);
+    if (existsSync(grounds))
+      rows.push({
+        what: `${slug}.grounds.json (gzipped)`,
+        size: gzipSync(readFileSync(grounds)).length,
+        budget: BUDGETS.grounds,
       });
     const greens = join(tiles, `${slug}.greens.pmtiles`);
     if (existsSync(greens))

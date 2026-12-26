@@ -134,6 +134,11 @@ export type AtlasOptions = {
   overlays?: readonly { url: string; cover: OverlayCover }[] | undefined;
   /** Where `<city>.roofs.json` is, in a city whose roofs' colors have been measured (raster/roof-paints.ts). */
   roofsUrl?: string | undefined;
+  /**
+   * Where `<city>.grounds.json` is, in a city with a golf course or ponds that no map has
+   * (raster/grounds.ts), and what they cover: it is fetched once a tile there is.
+   */
+  grounds?: { url: string; boxes: readonly BBox[] } | undefined;
   /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeWays` writes them). */
   unpaved?: string | undefined;
   /** Which streets are concrete (`streets.concrete`), written the same way. */

@@ -97,6 +97,7 @@ const content: ContentBundle = {
   processions: [],
   details: [],
   cemeteries: [],
+  grounds: [],
   dishes: [],
 };
 

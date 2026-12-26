@@ -5,6 +5,7 @@ import { CityMeta } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
 import { fetchCanopy } from './lib/canopy-fetch';
 import { canopyShare, greensOf, takenBy } from './lib/greens';
+import { groundFeatures } from './lib/grounds';
 import { fetchGreens } from './lib/greens-fetch';
 import { readFeatures, readJson, writeFeatures } from './lib/io';
 import { tippecanoe } from './lib/tippecanoe';
@@ -21,7 +22,7 @@ const ZOOMS = [12, 14] as const;
 // no other output, so `--from 13` runs beside the published tiles.
 export const step: Step = {
   name: '13-greens',
-  async run({ city, rawDir, buildDir, outDir, offline, refresh }) {
+  async run({ city, content, rawDir, buildDir, outDir, offline, refresh }) {
     if (!city.greens) {
       console.log('  no greens');
       return;
@@ -35,6 +36,8 @@ export const step: Step = {
     const mapped: Feature[] = [];
     for (const file of [files.merged, files.pastHouses])
       for await (const feature of readFeatures(join(buildDir, file))) mapped.push(feature);
+    // A golf course is mown, and a pond is water, whatever a field looks like from up there.
+    mapped.push(...groundFeatures(content.grounds));
     const greens = greensOf(grid, canopyShare(grid, canopy), takenBy(grid, mapped));
     await writeFeatures(join(buildDir, files.greens), greens);
 

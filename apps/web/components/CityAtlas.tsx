@@ -1,6 +1,6 @@
 'use client';
 
-import type { ClimateConfig, TrafficMix } from '@atlas/shared';
+import type { BBox, ClimateConfig, TrafficMix } from '@atlas/shared';
 import { SIGN_ZOOM } from '@atlas/shared';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useUiStore } from '@/state/ui';
@@ -111,6 +111,8 @@ export type CityAtlasProps = {
   overlays?: readonly CityOverlay[] | undefined;
   /** Whether its roofs' colors have been measured (`<slug>.roofs.json`). */
   roofs?: boolean;
+  /** Where it has a golf course or ponds that no map has (`<slug>.grounds.json`). */
+  grounds?: readonly BBox[] | undefined;
   humpsDerived?: boolean;
 };
 
@@ -136,6 +138,7 @@ export function CityAtlas({
   greens = false,
   overlays,
   roofs = false,
+  grounds,
   humpsDerived = false,
 }: CityAtlasProps) {
   const {
@@ -241,6 +244,7 @@ export function CityAtlas({
         greens={greens}
         overlays={overlays}
         roofs={roofs}
+        grounds={grounds}
         humpsDerived={humpsDerived}
       />
       <MapMenu

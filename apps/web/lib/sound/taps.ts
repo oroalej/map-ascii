@@ -37,6 +37,7 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   bus: { name: 'truckHorn' },
   truck: { name: 'truckHorn', rate: 0.9 },
   bicycle: { name: 'bikeBell' },
+  golfcart: { name: 'bikeBell', rate: 0.85 },
   ambulance: { name: 'ambulanceCall' },
   police: { name: 'policeWhoop' },
   firetruck: { name: 'fireHorn' },
