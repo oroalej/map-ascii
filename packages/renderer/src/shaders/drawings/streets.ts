@@ -1372,6 +1372,7 @@ flat in vec4 v_ends;
 flat in int v_rank;
 flat in int v_dirt;
 uniform vec2 u_gustOffset;
+uniform float u_calm;          // 0-1: how far small streets have gone (drawings/blocks.ts)
 uniform float u_clears;        // 0-1: this only clears the ground beside a street, and how much of it
 void main() {
   vec2 mid = middle(), way = v_ends.zw - v_ends.xy;
@@ -1403,7 +1404,7 @@ void main() {
     float sky = skyNoise(meters - u_gustOffset * ${GLINTS.pace}, ${GLINTS.cells}, 93u);
     glyph = sky > 0.36 ? '~' : '-';
     ink = ${MUD.line} * (0.62 + 0.55 * sky);
-  } else if (glyph < 0) discard;
+  } else if (glyph < 0 || (v_rank < ${RoadRank.mid} && float(cellHash(site() + 377) & 255u) / 255.0 < u_calm)) discard;
   put(glyph, ink * clamp(0.5 + 3.0 * lightOf(seen.rgb), 0.6, 1.0), seen);
 }
 `,

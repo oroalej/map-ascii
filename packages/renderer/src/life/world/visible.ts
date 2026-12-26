@@ -1,7 +1,7 @@
 /** Everybody who is to be drawn now. */
 import { bandVisibility, traitOf } from '@atlas/shared';
-import { characterMeters } from '../../characters';
-import { leastRank, RoadRank } from '../../raster/road-records';
+import { calmOf } from '../../characters';
+import { RoadRank } from '../../raster/road-records';
 import { EXTENT, lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { EMPTY_PUFFS } from '../agent-frame';
 import { BIRD_SPECIES, BirdPose } from '../birds';
@@ -125,7 +125,7 @@ export function visible(
   world.lots.fill(levels);
   const soaked = (weather.wet ?? weather.rain) > SPRAY.wet;
   const shows = (kind: AgentKind) => bandVisibility(LIFE_ZOOM[kind], zoom) >= 1;
-  const least = leastRank(characterMeters({ lng: center[0], lat: center[1], zoom }));
+  const calm = calmOf({ lng: center[0], lat: center[1], zoom });
   const out: VisibleAgent[] = [];
   const tapOwners = world.tapSources;
   tapOwners?.begin();
@@ -272,12 +272,12 @@ export function visible(
     for (const m of life.movers) {
       if (!world.owns(life, m)) continue;
       if (!shows(m.kind) || !life.visibleMover(m, levels, share(m))) continue;
-      // From afar the small streets aren't drawn, and nobody drives where there is no street to be
-      // seen. A siren shows wherever it goes, and so does whoever is followed.
+      // From afar the small streets go (drawings/blocks.ts), and nobody drives where there is no
+      // street to be seen. A siren shows wherever it goes, and so does whoever is followed.
       if (
         m.kind === 'vehicle' &&
-        least > RoadRank.service &&
-        rankOf(life, m.line) < least &&
+        m.rank >= 1 - calm &&
+        rankOf(life, m.line) < RoadRank.mid &&
         !(m.emergency || m.siren || inspection?.owner === m)
       )
         continue;

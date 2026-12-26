@@ -33,6 +33,7 @@ import {
   BAND,
   characterMeters,
   ENFORCER,
+  calmOf,
   FAR,
   inked,
   isFar,
@@ -473,13 +474,15 @@ export function legendEntries(
   const kerbs = room('kerbs', 'kerbs');
   /** Whether a class is drawn from this near or far, apart from its zoom band. */
   const drawn = (cls: RenderClass) =>
-    cls === 'rail'
-      ? !far // From afar the streets' lines leave the tracks out (shaders/drawings/streets.ts).
-      : cls === 'admin_city'
-        ? far // Up close it is lost among the ground's own characters.
-        : cls === 'furniture'
-          ? room('standing', 'furniture')
-          : standing || !STANDING.includes(cls);
+    cls === 'road_minor' && calmOf(camera) >= 1
+      ? false // Blocks run over the small streets (drawings/blocks.ts).
+      : cls === 'rail'
+        ? !far // From afar the streets' lines leave the tracks out (shaders/drawings/streets.ts).
+        : cls === 'admin_city'
+          ? far // Up close it is lost among the ground's own characters.
+          : cls === 'furniture'
+            ? room('standing', 'furniture')
+            : standing || !STANDING.includes(cls);
   const byId = new Map<LegendEntryId, LegendEntry>();
   for (const [cls, style] of Object.entries(theme.styles) as [RenderClass, ClassStyle][]) {
     if (!life && (lifeClasses as readonly string[]).includes(cls)) continue;

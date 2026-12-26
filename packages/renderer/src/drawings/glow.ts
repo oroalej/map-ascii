@@ -12,7 +12,7 @@ import {
   type RhythmCurve,
   type RuntimeCityLife,
 } from '@atlas/shared';
-import { characterMeters, ramp, STUFFS } from '../characters';
+import { calmOf, characterMeters, ramp, STUFFS } from '../characters';
 import { classId, MAX_CLASSES } from '../classes';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { FolkloreQuad } from '../folklore-pass';
@@ -330,6 +330,7 @@ export const drawGlow: Drawing = (gl, programs, targets, frame) => {
       u_ground: frame.groundPicks,
       u_glow: glow.texture(gl),
       u_cells: [...across, -dx * across[0]!, -dy * across[1]!],
+      u_blocks: calmOf(frame.view.camera) > 0,
       u_dark: glow.electric ? night : night * MOONLIT,
       u_streets: STREETS.map((lit) => (glow.electric ? shares[lit]! : 0)),
       u_stuff: STUFF_OF,

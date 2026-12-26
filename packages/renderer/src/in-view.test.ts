@@ -620,9 +620,9 @@ it('sees a flood in the streets and beside them, instead of puddles, and from af
   expect(seen(frame('road_mid', { wet: 1, flood: flood(0.02, 1) }))).toEqual(['puddles']);
   expect(seen(frame('road_mid', wet, [], 15))).toEqual(['flood']);
   expect(seen(frame('park', wet, [], 15))).toEqual([]);
-  // Farther out only the larger streets are drawn.
-  expect(seen(frame('road_mid', wet, [], 14))).toEqual(['flood']);
-  expect(seen(frame('road_minor', wet, [], 14))).toEqual([]);
+  // Small streets are left out there, but for those under water.
+  for (const cls of ['road_mid', 'road_minor'] as const)
+    expect(seen(frame(cls, wet, [], 15)), cls).toEqual(['flood']);
 });
 
 it('sees the mud in the streets and beside them once the water has gone, near by, for as long as it lies', () => {

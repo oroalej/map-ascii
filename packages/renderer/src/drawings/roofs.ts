@@ -4,7 +4,7 @@ import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes'
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { ALL_UP } from '../ascii';
-import { characterMeters, isFar, ramp } from '../characters';
+import { ASCII, characterMeters, isFar, ramp } from '../characters';
 import { WINDOW_GROUP_OF, windowShareUniform } from '../life/config';
 import { showerUniforms } from '../life/cloudburst';
 import { glareNow } from '../life/roof-wet';
@@ -30,8 +30,8 @@ import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './fu
 import { tiltUniforms } from './tilt';
 import { drawEachWall } from './walls';
 
-/** The most m a character covers and still has a roof's own color. */
-const FARTHEST = 9;
+/** The most m a character covers and still has a roof's own color: from there all is blocks (blocks.ts). */
+const FARTHEST = ASCII.calm[1];
 /** From where the lit windows go out, the early sleepers first, to where none is left: m a character. */
 const LAMPS = [3.3, 5.5] as const;
 

@@ -46,7 +46,6 @@ import { clipUtilityLine } from './life/utilities';
 import { VEHICLES } from './life/vehicles';
 import type { Weather } from './passes';
 import type { YearNow } from './life/year';
-import { leastRank, RoadRank } from './raster/road-records';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from './raster/tile-space';
 import { TREE_STRIDE } from './raster/tree-records';
@@ -636,15 +635,13 @@ const floodable = lies(
 ); // prettier-ignore
 /** How far apart a flood is looked for, m, and how many times at most across and down. */
 const FLOODED = { apart: 3, most: 96 } as const;
-const large = [classId('road_major'), classId('road_mid')];
 /** How high the water has stood in the streets of a view without any of it showing. */
 const unflooded = new WeakMap<ClassRead, number>();
 /** Whether water stands in the streets; from afar, so deep that their lines are drawn as water. */
-function floodShows({ read, flood }: LookFrame, meters: number, far: boolean): boolean {
+function floodShows({ read, flood }: LookFrame, far: boolean): boolean {
   if (!flood || !read.ground || flood.level <= (unflooded.get(read) ?? 0)) return false;
-  const largeOnly = far && leastRank(meters) === RoadRank.mid;
   const shows = someGround(read, (at, cls, open) => {
-    const drives = largeOnly ? large.includes(cls) : street(cls);
+    const drives = street(cls);
     if (!drives && (far || !open())) return false;
     const least = far ? UNDER.line : UNDER.covers + (drives ? 0 : FLOOD.kerb);
     return floodAt(at, flood.level, flood.lowlands) > least;
@@ -883,7 +880,7 @@ export function lookAround(frame: LookFrame): InView {
   // From afar a street is a line, and nothing small has a drawing.
   if (isFar(camera)) {
     for (const name of frame.wild ?? []) if (FROM_AFAR.has(name)) seen.add(name);
-    if (floodShows(frame, meters, true)) seen.add('flood');
+    if (floodShows(frame, true)) seen.add('flood');
     return { seen: [...seen], installations: [], ...kinds };
   }
   if (streets) seen.add('details');
@@ -896,7 +893,7 @@ export function lookAround(frame: LookFrame): InView {
   if (frame.frogs) seen.add('frogs');
   for (const name of frame.wild ?? []) seen.add(name);
   if (driftsShow(frame)) seen.add('drifts');
-  if (floodShows(frame, meters, false)) seen.add('flood');
+  if (floodShows(frame, false)) seen.add('flood');
   // Nobody tells a puddle from what stands all round it.
   else if (puddlesShow(frame, meters)) seen.add('puddles');
   if (mudShows(frame)) seen.add('mud');

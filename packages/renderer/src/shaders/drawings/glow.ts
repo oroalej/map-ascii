@@ -37,6 +37,7 @@ export const glowFragment = () =>
 uniform sampler2D u_ground;    // the picks of all that stands still
 uniform sampler2D u_glow;      // how bright each place is, 0-1
 uniform vec4 u_cells;          // canvas px to that: scale and offset
+uniform bool u_blocks;
 uniform float u_dark;          // 0-1: how far it is night, and how far away the city
 uniform vec3 u_streets;        // how many of the lamps are lit in each kind of street, from the least
 uniform int u_stuff[${MAX_CLASSES}];
@@ -65,6 +66,8 @@ void main() {
   if (sparked(seen)) return;
   for (int i = 0; i < 2; i++) if (length((mid - u_figures[i].xy) / max(u_figures[i].zw, 0.001)) < 0.9) return;
   int code = int(pick.a * 255.0 + 0.5), stuff = u_stuff[classAt(mid)];
+  // A block is all houses, also in the gaps between them (drawings/blocks.ts).
+  if (u_blocks && code == 128 + '#') stuff = ${Stuff.roof};
   float glow = texture(u_glow, mid * u_cells.xy + u_cells.zw).r;
   float power = u_cut ? texelFetch(u_light, ivec2((mid + u_shift) / u_cell), 0).b : 0.0;
   bool cut = ${cutGlsl('power')};
