@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 781 entries: 614 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 311 exchanges), 23 lines for someone who is clicked, 48 peddler calls, 55 cheers for events, seasons and crowds, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 743 entries: 586 short, fictional ordinary scenes in 18 categories (275 one-speaker utterances and 311 exchanges), 5 for someone who is clicked, 48 peddler calls, 52 cheers for events and seasons, 27 for the street works, a road accident, crowds and the landfill, 7 for a storm, 1 for a street under running water, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -680,7 +680,7 @@ Seven one-speaker cheers with their other wordings, for the topics of `festive/a
 
 ## School tracks (2026-12-26)
 
-Four more one-speaker cheers, for the topics of `festive/practice.ts`: people who jog, a class, and a game of football. **No native speaker has checked them.** With these the catalog has 789 of 800 entries.
+Four more one-speaker cheers, for the topics of `festive/practice.ts`: people who jog, a class, and a game of football. **No native speaker has checked them.** With these the catalog had 789 of 800 entries.
 
 | ID | Said |
 | --- | --- |
@@ -691,3 +691,7 @@ Four more one-speaker cheers, for the topics of `festive/practice.ts`: people wh
 
 - "Lap", "goal", "pasa" and "bola" are loans, as in the lines about golf and races.
 - Least certain: "Dalagan na, sarong lap sana!" for "run now, just one lap".
+
+## Fewer entries, the same lines (2026-12-26)
+
+The catalog was nearly full, so 69 one-line entries became 23, with every wording kept: 23 for someone who is clicked are now `noticed-1` to `noticed-5`, and the 46 of six kinds of character are three each (`chat-joker-1` to `-3`, and so on for `shy`, `grumbler`, `chatty`, `sleepyhead` and `singer`). The entries of a group had the same conditions, and the app goes through all wordings before it says one again, so nothing is said more often than before. 57 of 800 entries are free. More can be joined the same way: one-line entries with the same `profile` and `conditions`, up to seven wordings in one.
