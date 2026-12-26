@@ -37,6 +37,7 @@ import { GRAY } from '../../pavement';
 import { CellState } from '../../picking';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { SCENE } from '../../scene';
+import { bandGlsl } from '../band';
 import { asVec3, drawingGlsl, letters } from '../drawings';
 import { BLOCK, housesAroundGlsl } from './blocks';
 import { CONCRETE, concreteGlsl, jointGlsl } from './concrete';
@@ -271,7 +272,7 @@ uniform float u_mirrors;       // 0-1: less where the lamps' light and the rain 
 uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${concreteGlsl}${weedDustGlsl}${soilGlsl}${quarterAtGlsl}${quarterGlsl}${sidewalkGlsl}${shoreGlsl(Ground.none)}${mossGlsl}${bladesGlsl}// Patches of ground a few characters wide, 0-1.
+${bandGlsl}${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${concreteGlsl}${weedDustGlsl}${soilGlsl}${quarterAtGlsl}${quarterGlsl}${sidewalkGlsl}${shoreGlsl(Ground.none)}${mossGlsl}${bladesGlsl}// Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
   vec2 part = vec2(at & ivec2(7, 3)) / vec2(8.0, 4.0);
@@ -546,6 +547,8 @@ void main() {
   ivec2 at = site();
   // The dawn's mist: only once here, for whatever is drawn below.
   int veil = u_mist > 0.0 && d <= 0.0 ? mistPart(at, mid, meters) : -1;
+  // What is still a river's band keeps the characters that has (shaders/band.ts).
+  if (d <= 0.0 && veil < 0 && made == ${Ground.water} && inBand(u_subClass, floor(gl_FragCoord.xy) * u_box - u_offset, float(cellHash(at) >> 24u) / 255.0)) discard;
   if (d <= 0.0 && (made == ${Ground.water} || (made == ${Ground.court} && flood <= 0.0))) {
     // Where it ends within the box is its shore, or a court's line; the way out of it is across that.
     vec2 past = vec2(0.0);

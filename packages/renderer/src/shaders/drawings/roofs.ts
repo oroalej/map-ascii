@@ -135,6 +135,7 @@ uniform vec3 u_air;            // the color the hour gives everything
 vec3 air;                      // and what the moon makes of it, where no lamp outshines it
 ivec2 slot;                    // which character it is of the roof: where it would be if nothing leaned
 uniform float u_night;
+uniform float u_dark;          // u_night, and less of it in a storm: how much light and color roofs lose without a lamp
 uniform int u_slabs;           // which paints are bare concrete, a bit each
 uniform float u_awake[${MAX_CLASSES}]; // how bright a class's roofs are, by who is up (drawings/roofs.ts)
 uniform sampler2D u_light;     // the cells' lights, and which have no power (power/mark.ts)
@@ -172,7 +173,7 @@ vec4 paintOf(ivec2 sub, vec4 seen) {
   color = mix(color, seen.rgb / max(light, 0.02), 0.1 + 0.2 * u_night);
   // By night only what a lamp shines on has its own color and its light: the rest is a dark, cool one.
   float pool = textureLod(u_light, (vec2(sub) + 0.5) / SUBS / vec2(textureSize(u_light, 0)), 0.0).r;
-  float dark = u_night * (1.0 - smoothstep(${DARK.lit.map(float).join(', ')}, pool));
+  float dark = u_dark * (1.0 - smoothstep(${DARK.lit.map(float).join(', ')}, pool));
   color = mix(color, dot(color, vec3(0.33)) * ${asVec3(DARK.cool)}, ${float(DARK.gray)} * dark);
   // The higher it stands, the more of the light it has.
   float high = 0.94 + 0.18 * smoothstep(5.0, 16.0, texelFetch(u_subAttr, sub, 0).r * 255.0);

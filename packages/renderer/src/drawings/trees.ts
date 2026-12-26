@@ -4,7 +4,7 @@
  * them is what grows low: beds and crops, bushes, and rows of plants along the houses.
  */
 import type { CameraState } from '@atlas/shared';
-import { bandShows, isFar, treesShow } from '../characters';
+import { bandOf, isFar, treesShow } from '../characters';
 import { classId } from '../classes';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -131,7 +131,7 @@ function planted(
       u_noonLift: theme.uniforms.noonLift,
       u_moon: frame.moon,
       u_lamps: lampGlow(lighting),
-      u_band: bandShows(frame.view.camera),
+      u_band: bandOf(frame.view.camera),
       u_held: ((frame.held[TREE >>> 5]! >>> (TREE & 31)) & 1) === 1,
       // A plant of a meter is five characters across, or three, or one.
       u_stamp: [0.36, 0.7].filter((most) => frame.box[0] * frame.metersPerPx > most).length,

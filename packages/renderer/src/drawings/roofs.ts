@@ -310,6 +310,8 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_high: sunshine(frame),
     u_air: airOf(frame.daylight),
     u_night: nightAt(frame.daylight),
+    // Under a storm's clouds little light is left to take.
+    u_dark: nightAt(frame.daylight) * (1 - 0.8 * Math.min(1, weather.gloom ?? rain)),
     u_slabs: slabPaints(theme.uniforms.roofs),
     u_awake: frame.awake ?? ALL_UP,
     u_light: targets.lightTex,
