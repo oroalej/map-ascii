@@ -1053,6 +1053,14 @@ A house fire on the map (SPEC §4 "House fires") is made up: which house burns i
 
 What people shout is in the [dialogue review](../../packages/content/cities/naga/dialogue-review.md) ("Lines at a house fire"): "Igwang sulo!", since a house that burns is a *sulo* in Bikol, and *kalayo* is the general word for fire.
 
+## Two building grounds
+
+Asked for by the owner on 2026-12-26 (SPEC §4 "Building grounds"). Links: `/naga?lat=13.6233&lng=123.1970&z=18.2` and `/naga?lat=13.6124&lng=123.2134&z=18.2`.
+
+- **The housing site off Panganiban Drive** is on OpenStreetMap as a construction site ([way 1307186626](https://www.openstreetmap.org/way/1307186626)). Sentinel-2 shows it bare since March 2023, the month of the groundbreaking ([PCO](https://pco.gov.ph/news_releases/pbbm-leads-2-groundbreaking-rites-for-20k-housing-units-for-camsur-residents/), read as a search summary), and partly grown over again since. **No picture up to 24 December 2026 shows a tower.** Reports disagree on how many are planned (five or twelve). The five towers on the map, their places, twelve floors and progress are made up, so nothing on the map gives a number or a name.
+- **The ground by Almeda Highway** was green until February 2026 in the same pictures, bare along Almeda Avenue from March and by the highway from April. Two structures some 40 m across stand there since October and November. What is being built was not found; two low buildings stand for them. "Ago Lifestyle Center" on OpenStreetMap is another place.
+- Trucks, excavators, bulldozers, routes and hours (7:00 to 17:00) are illustrative at both.
+
 ## The landfill and the red fields in San Isidro
 
 Asked for by the owner on 2026-12-26 (SPEC §4 "Landfill" and "Large fields"). Links: `/naga?lat=13.62&lng=123.258&z=19` and `/naga?lat=13.6226&lng=123.2556&z=17.6`.
