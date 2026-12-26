@@ -9,6 +9,8 @@ import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
 import { drawMoving as drawMovers, layMoving, linkAgents } from './drawings/agents';
 import { drawBlackout } from './drawings/blackout';
+import { drawBlocks } from './drawings/blocks';
+import { linkBlocks } from './drawings/calm';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawDrifts } from './drawings/drifts';
 import { drawFirelight } from './drawings/firelight';
@@ -108,6 +110,7 @@ const GROUND: readonly Drawing[] = [
   drawRoofLeaves,
   drawRoofThings,
   (gl, programs, targets, frame) => frame.venues?.(gl, programs, targets, frame),
+  drawBlocks,
   drawFarStreets,
   (gl, programs, targets, frame) => frame.byways?.(gl, programs, targets, frame),
   (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
@@ -201,7 +204,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
  * What there is to link, in the order it should come onto the map. Loose leaves ask for theirs once
  * there is wind enough for them, the fog on a morning that has some, and headlights in the dark.
  */
-const FAR = [linkLines, linkTrees, linkRoofs];
+const FAR = [linkLines, linkBlocks, linkTrees, linkRoofs];
 const NEAR = [
   linkTrees,
   linkRoofs,

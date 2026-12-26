@@ -3,7 +3,7 @@
  * first (`drawStreets`), and once the roofs are drawn, the small things (`drawFurniture`).
  */
 import type { CameraState } from '@atlas/shared';
-import { characterMeters, isFar, ramp } from '../characters';
+import { isFar, ramp } from '../characters';
 import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes';
 import {
   createTexture,
@@ -27,7 +27,7 @@ import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
-import { leastRank, ROAD_STRIDE, RoadRank } from '../raster/road-records';
+import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { roadPlace, type RoadTarget } from '../roads';
 import { SCENE } from '../scene';
@@ -52,6 +52,7 @@ import type { TileId } from '../tiles';
 import { drawBridges } from './bridges';
 import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { calmShown } from './calm';
 import { quarterPlace, quarterUniforms } from './quarters';
 import { castShelter, shelterUniforms } from './shelter';
 import { castShore, shoreUniforms } from './shore';
@@ -468,11 +469,15 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
 export const streetsLined = (gl: GL, programs: Programs, camera: CameraState): boolean =>
   isFar(camera) && !!linkLines(gl, programs);
 
-/** The streets from afar, the larger ones over the smaller, and all of them over the houses. */
+/**
+ * The streets from afar, the larger ones over the smaller, and all of them over the houses. The small
+ * ones give way to the blocks (drawings/blocks.ts), but for those under water.
+ */
 export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
   const { view, grid, layers, placement, slots, lighting, weather } = frame;
   const program = isFar(view.camera) ? linkLines(gl, programs) : undefined;
   if (!program) return;
+  const u_calm = calmShown(gl, programs, view.camera);
   gl.useProgram(program.program);
   setChangedUniforms(
     program,
@@ -483,15 +488,18 @@ export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
       u_slots: slots,
       u_meterOrigin: lighting.u_meterOrigin,
       u_meterStep: lighting.u_meterStep,
+      u_calm,
+      u_glyphs: targets.glyphTex,
+      ...quarterPlace(gl, program, frame),
     },
     programs.fullUniforms,
   );
   const main = [RoadRank.mid, RoadRank.major];
-  const sun = sunshine(frame);
+  const clears = Math.max(sunshine(frame), u_calm);
   for (const [u_clears, u_ranks] of [
-    // On bright ground the main streets lie in a dark strip.
-    ...(sun > 0 ? [[sun, main] as const] : []),
-    [0, [leastRank(characterMeters(view.camera)), RoadRank.minor]],
+    // On bright ground, and between blocks, the main streets lie in a dark strip.
+    ...(clears > 0 ? [[clears, main] as const] : []),
+    [0, [RoadRank.service, RoadRank.minor]],
     [0, main],
   ] as const)
     for (const { tile, mesh } of layers.tiles) {

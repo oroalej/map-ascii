@@ -843,7 +843,7 @@ describe('LifeWorld', () => {
     ]);
     const world = new LifeWorld({ road_minor: { car: 1 } });
     world.sync([{ key: '16/55192/30266', tile, life: street }]);
-    const cars = world.visible(16, 1, center).filter((a) => a.kind === 'vehicle');
+    const cars = world.visible(17, 1, center).filter((a) => a.kind === 'vehicle');
     expect(cars.length).toBeGreaterThan(0);
     // The center line's latitude, and meters per degree of latitude there.
     const lineLat = tileToLngLat(tile, { x: 0, y: 2048 })[1];

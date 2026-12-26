@@ -619,7 +619,7 @@ it('leaves the streets and what stands there to their single marks from afar', (
   expect(optionalProgram).not.toHaveBeenCalled();
 });
 
-it('draws the streets as lines from afar, the larger over the smaller, and fewer farther out', () => {
+it('draws the streets as lines from afar, the larger over the smaller, in a strip where the houses are blocks', () => {
   const ranks = (zoom: number) => {
     vi.mocked(setChangedUniforms).mockClear();
     drawFarStreets(gl, programs(), targets, frame(zoom));
@@ -629,9 +629,11 @@ it('draws the streets as lines from afar, the larger over the smaller, and fewer
   };
   const large = [RoadRank.mid, RoadRank.major];
   expect(ranks(19)).toEqual([]);
-  expect(ranks(16)).toEqual([[RoadRank.service, RoadRank.minor], large]);
+  const small = [RoadRank.service, RoadRank.minor];
+  expect(ranks(17)).toEqual([small, large]);
   expect(drawn()).toEqual([4, 4]);
-  expect(ranks(15)).toEqual([[RoadRank.minor, RoadRank.minor], large]);
+  // Where houses run together the main ones clear a strip beside them first.
+  for (const zoom of [16.6, 15]) expect(ranks(zoom), `${zoom}`).toEqual([large, small, large]);
   // The ground leaves them out only once they are drawn.
   const { camera } = frame(16).view;
   expect(streetsLined(gl, programs(), camera)).toBe(true);

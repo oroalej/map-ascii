@@ -150,6 +150,11 @@ export const ASCII = {
   char: { width: 5.6, zoom: 16, grow: 0.4, most: 7.6 },
   /** From where houses and lanes are too small for an outline, to where none has one: m a character. */
   far: [2.6, 4.4],
+  /**
+   * From where houses start to run together into blocks, and small streets and whoever drives there to
+   * go, to where only blocks and the main streets are left: m a character, some z16.9 to z16.4.
+   */
+  calm: [3.7, 5.2],
   /** From where lanes and traffic start to step aside for the blocks they run through, to where they are gone. */
   wide: [18, 36],
   /** Its height, in widths. */
@@ -244,6 +249,8 @@ export const characterMeters = (camera: CameraState) =>
 
 /** Whether houses, streets and whoever moves are down to a character each (`FAR`). */
 export const isFar = (camera: CameraState) => ramp(characterMeters(camera), ASCII.far) > FAR.from;
+/** 0-1: how far the town is down to its blocks and main streets (drawings/blocks.ts). */
+export const calmOf = (camera: CameraState) => ramp(characterMeters(camera), ASCII.calm);
 /** Whether a river is one band without banks of its own (shaders/band.ts). */
 export const bandShows = (camera: CameraState) => characterMeters(camera) >= ASCII.far[1];
 

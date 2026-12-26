@@ -53,7 +53,7 @@ it('leaves nobody in a vehicle that drove through while people did not show', ()
     car = driver(life, 'car', 0, 1, 9),
     [under, beside] = [0, 4].map((x) => standing(car, x, x ? 6 : 2, { rank: 0 }));
   life.movers.push(car, under!, beside!);
-  expect(shown(world, 1, 16).map((a) => a.kind)).toEqual(['vehicle']);
+  expect(shown(world, 1, 16.9).map((a) => a.kind)).toEqual(['vehicle']);
   shown(world, 1, 18);
   expect(life.movers).toEqual([car, beside]);
 });
