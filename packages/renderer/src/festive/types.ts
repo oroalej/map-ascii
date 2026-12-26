@@ -1,5 +1,11 @@
 /** What the parts of today's events and seasons share (festive.ts): each has a file or folder of its own here. */
-import type { ProcessionRoute, RuntimeSeasonConfig, RuntimeVenue, SchoolYard } from '@atlas/shared';
+import type {
+  MeetVenue,
+  ProcessionRoute,
+  RuntimeSeasonConfig,
+  RuntimeVenue,
+  SchoolYard,
+} from '@atlas/shared';
 import type { StreetFixture } from '../life/fixtures';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
@@ -16,6 +22,7 @@ import type { FiestaSeen, FiestaSound, FiestaTap } from './fiesta';
 import type { MeetSeen, MeetSound, MeetTap } from './meet';
 import type { NewYearSeen, NewYearSound, NewYearTap } from './new-year';
 import type { ParadeSeen, ParadeSound, ParadeTap } from './parade';
+import type { PracticeSeen, PracticeSound, PracticeTap } from './practice';
 import type { RiverSeen, RiverSound, RiverTap } from './river';
 import type { StreetSeen, StreetSound, StreetTap } from './street';
 import type { UndasSeen, UndasSound, UndasTap } from './undas';
@@ -31,6 +38,7 @@ export type FestiveSoundKind =
   | MeetSound
   | NewYearSound
   | ParadeSound
+  | PracticeSound
   | RiverSound
   | StreetSound
   | UndasSound
@@ -43,6 +51,7 @@ export type FestiveTapKind =
   | MeetTap
   | NewYearTap
   | ParadeTap
+  | PracticeTap
   | RiverTap
   | StreetTap
   | UndasTap;
@@ -54,6 +63,7 @@ export type FestiveSeen =
   | MeetSeen
   | NewYearSeen
   | ParadeSeen
+  | PracticeSeen
   | RiverSeen
   | StreetSeen
   | UndasSeen
@@ -74,13 +84,15 @@ export type FestiveSound = {
 /** The event under way: its route, how far it has got, 0-1, and whether it is a time-lapse. */
 export type FestiveEvent = { route: ProcessionRoute; progress: number; replay: boolean };
 
-/** A flag ceremony in school yards, a meet at a sports complex, or both (atlas/gatherings.ts). */
+/** A flag ceremony in school yards, a meet at a sports complex, people who train at an oval: any of them (atlas/gatherings.ts). */
 export type Gathering = {
   yards: readonly SchoolYard[];
   /** By the city's clock, in shared seconds, the flag goes up then, `since` so many s; nothing while that stands still. */
   from?: number | undefined;
   since?: number;
-  venue?: RuntimeVenue | undefined;
+  venue?: MeetVenue | undefined;
+  /** An oval where people only train, and whether it is a day with classes. */
+  practice?: { venue: RuntimeVenue; school: boolean } | undefined;
 };
 
 export type FestiveFrame = {

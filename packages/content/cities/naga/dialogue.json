@@ -33383,6 +33383,159 @@
       },
       "delivery": "utterance",
       "speakers": [0]
+    },
+    {
+      "id": "cheer-track-jog",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maray na aga!",
+          "en": "Good morning!",
+          "fil": "Magandang umaga!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Saro pang lap!",
+            "en": "One more lap!",
+            "fil": "Isa pang lap!"
+          },
+          {
+            "bcl": "Presko an duros!",
+            "en": "The air is fresh!",
+            "fil": "Presko ang hangin!"
+          },
+          {
+            "bcl": "Dai pa ako pagal!",
+            "en": "I'm not tired yet!",
+            "fil": "Hindi pa ako pagod!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: aga (morning), duros (wind), pagal (tired). The lines are original."
+        }
+      ],
+      "conditions": {
+        "festive": ["track-jog"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-track-class",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Saro, duwa, tulo, apat!",
+          "en": "One, two, three, four!",
+          "fil": "Isa, dalawa, tatlo, apat!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Luway-luway sana!",
+            "en": "Nice and slow!",
+            "fil": "Dahan-dahan lang!"
+          },
+          {
+            "bcl": "Dalagan na, sarong lap sana!",
+            "en": "Run now, just one lap!",
+            "fil": "Takbo na, isang lap lang!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: the numbers, luway (slow), dalagan (to run). The lines are original."
+        }
+      ],
+      "conditions": {
+        "festive": ["track-class"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-track-game",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Digdi mo ipasa!",
+          "en": "Pass it here!",
+          "fil": "Dito mo ipasa!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sakuya an bola!",
+            "en": "The ball's mine!",
+            "fil": "Akin ang bola!"
+          },
+          {
+            "bcl": "Bantayan an goal!",
+            "en": "Guard the goal!",
+            "fil": "Bantayan ang goal!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: digdi (here), sakuya (mine), bantay (to guard). The lines are original."
+        }
+      ],
+      "conditions": {
+        "festive": ["track-game"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-track-goal",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Goal!",
+          "en": "Goal!",
+          "fil": "Goal!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Laog an bola!",
+            "en": "The ball's in!",
+            "fil": "Pasok ang bola!"
+          },
+          {
+            "bcl": "Saro pa! Saro pa!",
+            "en": "One more! One more!",
+            "fil": "Isa pa! Isa pa!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Vocabulary: laog (inside), saro (one). The lines are original."
+        }
+      ],
+      "conditions": {
+        "festive": ["track-goal"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
     }
   ]
 }

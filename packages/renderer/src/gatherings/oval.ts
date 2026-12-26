@@ -86,8 +86,9 @@ export function runs(oval: Oval, side: 1 | -1, out: number, gone: number) {
   return at;
 }
 
-/** On which side of the track its stand is: 1 at positive x. The finish line is where people sit. */
+/** On which side of the track its stand is: 1 at positive x, and without one. The finish line is where people sit. */
 export const standSide = (venue: RuntimeVenue): 1 | -1 => {
+  if (!venue.stand) return 1;
   const [lng, lat] = venue.track.center;
   const frame = frameAt([0, 0], venue.track.bearing);
   const east = (venue.stand.center[0] - lng) * Math.cos((lat * Math.PI) / 180);

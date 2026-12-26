@@ -4,7 +4,7 @@
  * the track itself is there all year (gatherings/). A storm sends everybody home, and a downpour
  * stops the races.
  */
-import type { RuntimeVenue } from '@atlas/shared';
+import type { MeetVenue } from '@atlas/shared';
 import { frameAt, ovalOf, runs, laneOut, lapOf, standSide, type Frame, type Oval } from '../gatherings/oval'; // prettier-ignore
 import { sample } from '../life/random';
 import { isGone, isMark, roomOf } from '../scenes/people';
@@ -41,7 +41,7 @@ type Answer = {
   along?: number;
 };
 /** What one keeps of a complex: its oval, and how it lies. */
-type Place = { venue: RuntimeVenue; oval: Oval; side: 1 | -1; local: Frame };
+type Place = { venue: MeetVenue; oval: Oval; side: 1 | -1; local: Frame };
 
 export function meet(): Festivity {
   let looked: number | undefined;
@@ -52,7 +52,7 @@ export function meet(): Festivity {
   /** How many run in one race: as many as there is room for side by side, from the last picture. */
   let lanes = TEAMS.length;
 
-  const placeOf = (venue: RuntimeVenue): Place => {
+  const placeOf = (venue: MeetVenue): Place => {
     if (known?.venue !== venue)
       known = {
         venue,

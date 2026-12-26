@@ -677,3 +677,17 @@ Seven one-speaker cheers with their other wordings, for the topics of `festive/a
 | cheer-meet | Dalagan! Dalagan! / Kaya mo iyan! / Sige pa! Dai magpundo! / Sa samuya iyan! / Makusog an samuyang team! |
 | cheer-meet-start | Sa linya na kamo! / Saro… duwa… dalagan! |
 | cheer-meet-finish | Nanggana kami! / Enot kami! Enot! / Champion kita! |
+
+## School tracks (2026-12-26)
+
+Four more one-speaker cheers, for the topics of `festive/practice.ts`: people who jog, a class, and a game of football. **No native speaker has checked them.** With these the catalog has 789 of 800 entries.
+
+| ID | Said |
+| --- | --- |
+| cheer-track-jog | Maray na aga! / Saro pang lap! / Presko an duros! / Dai pa ako pagal! |
+| cheer-track-class | Saro, duwa, tulo, apat! / Luway-luway sana! / Dalagan na, sarong lap sana! |
+| cheer-track-game | Digdi mo ipasa! / Sakuya an bola! / Bantayan an goal! |
+| cheer-track-goal | Goal! / Laog an bola! / Saro pa! Saro pa! |
+
+- "Lap", "goal", "pasa" and "bola" are loans, as in the lines about golf and races.
+- Least certain: "Dalagan na, sarong lap sana!" for "run now, just one lap".

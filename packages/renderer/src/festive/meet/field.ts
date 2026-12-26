@@ -4,6 +4,7 @@ import type { Frame, Oval } from '../../gatherings/oval';
 import { isMark } from '../../scenes/people';
 import { closeOf, shouldered, uniformed, type Uniform } from '../../scenes/ranks';
 import { clamp, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { apart } from '../pupils';
 import { brolly, sheet, yields } from '../shelter';
 import type { FestiveFrame } from '../types';
 import { RAINCOATS, raincoatsOf, umbrellasOf } from '../weather';
@@ -150,27 +151,30 @@ function banner(
   });
 }
 
-/** One of those who run the meet, or of those who run: from above as the map draws people, or standing. */
+/** One of those who run the meet, or of those who run or play: from above as the map draws people, or standing. */
 export function drawOne(
   stage: Stage,
   [coat, legs, hair]: Uniform,
   x: number,
   y: number,
   angle: number,
-  { step, up = false }: { step?: number; up?: boolean } = {},
+  { step, up = false, grass = false }: { step?: number | undefined; up?: boolean; grass?: boolean } = {}, // prettier-ignore
 ) {
   if (!stage.sees(x, y, 5)) return;
   if (!stage.stand) {
-    // The lanes run on right beside them.
-    uniformed(stage, [coat, legs, hair], x, y, angle, step, true);
+    // The lanes of a track run on right beside them; among blades of grass they would be lost.
+    uniformed(stage, [coat, legs, hair], x, y, angle, step, !grass);
+    if (grass && isMark(stage)) apart(stage, x, y);
     // An arm up, beyond the shoulder.
     if (up && !isMark(stage)) stage.mark(x + 2 * stage.wide, y - stage.tall, '/', coat, On.land);
     return;
   }
   const { relief, figure, SKIN } = stage.stand;
   relief.at(x, y);
+  if (grass) relief.trace();
   const face = relief.faces(Math.cos(angle), Math.sin(angle)) > 0.2 ? SKIN : undefined;
   figure(relief, { coat, legs, hair, face, arms: up ? 'right' : step === undefined ? 'down' : step & 1 ? 'left' : 'right', step, on: On.land }, 0, 1.65); // prettier-ignore
+  if (grass) relief.rim(On.land);
 }
 
 /** The starter beside the first lane, with an arm up until the whistle, and two at the finish with the tape. */
