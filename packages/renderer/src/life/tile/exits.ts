@@ -230,7 +230,9 @@ function openExits(
     options.length > 1 ? options.filter((code) => !life.deadEnds.traps(m.vehicle!, code)) : options;
   const some = life.secondThoughts.open(m, through.length ? through : options);
   const dry = life.wading?.open(m, some, vertex) ?? some;
-  return life.detours?.open(m, dry) ?? dry;
+  const clear = life.detours?.open(m, dry) ?? dry;
+  // Last, or its own street would be the only one left for it, whatever goes on there.
+  return life.pedicabs?.open(m, clear) ?? clear;
 }
 
 /** A street that has filled up since a light vehicle chose it, with water or with a queue, is no longer its choice. */

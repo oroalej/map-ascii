@@ -35,6 +35,7 @@ import type { CabTraffic } from './cabs';
 import { coversBy, type Aside } from './covers';
 import { Lines, WAITS } from './lines';
 import type { Trail } from './trails';
+import { seedOf, type Rides } from '../rides';
 import { clamp } from '../../math';
 import type { Activity } from '../config';
 import type { SignalOffsets } from '../signals';
@@ -62,6 +63,8 @@ export const CROWDS = {
 } as const;
 
 export type CrowdWorld = {
+  /** The colors of tricycles, and pedicabs, by area. */
+  readonly rides?: Rides | undefined;
   readonly tiles: ReadonlyMap<string, TileLife>;
   readonly groundTerrain?: GroundTerrain | undefined;
   readonly viewContext?: LifeViewContext | undefined;
@@ -111,11 +114,16 @@ export class Crowds {
     traffic: CabTraffic,
   ) {
     const tiles = () => world.tiles.values();
-    this.lines = new Lines(config.lines, tiles, {
-      ...traffic,
-      handBack: (life, m, line, dir, at, v) =>
-        traffic.handBack(life, m, line, dir, at, v, this.guard),
-    });
+    this.lines = new Lines(
+      config.lines,
+      tiles,
+      {
+        ...traffic,
+        handBack: (life, m, line, dir, at, v) =>
+          traffic.handBack(life, m, line, dir, at, v, this.guard),
+      },
+      world.rides?.config.pedicabs?.areas,
+    );
     this.trains = new TrainCrowds(this.walkers, this.lines, tiles, () => world.tracks.trains());
     this.waves = new Waves(tiles);
     this.turns = new Turns(tiles);
@@ -285,6 +293,8 @@ export class Crowds {
         ...(!moves && { parked: true }),
         fieldLabel: WAITS[craft],
       };
+      this.world.rides?.dress(mover, agent, seedOf(mover));
+      if (craft === 'pedicab') agent.fieldLabel = `${agent.craftName} ${WAITS[craft]}`;
       shown.push({ owner: mover, agent, doing: calls ? 'cab' : undefined });
     }
     return shown;

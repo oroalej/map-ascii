@@ -173,6 +173,19 @@ describe('waving down a ride', () => {
     expect(Math.abs(p.dir === 1 ? p.d - p.x : 400 - p.d - p.x)).toBeLessThan(1e-6);
   });
 
+  it('gets on a pedicab as well, which passes the mapped stops', () => {
+    const scene = street((b) => b.site({ x: 60, y: 28 }, 0, TRANSIT_BITS.tricycle, false));
+    const v = Object.assign(vehicle(5, 'pedicab'), { speed: 3, v: 3 }),
+      p = person(100);
+    let first = 0;
+    drive(scene, [p, v], 60, () => {
+      if (!first && scene.held(v)) first = v.x;
+      return scene.hidden(p);
+    });
+    expect(scene.hidden(p)).toBe(true);
+    expect(first).toBeGreaterThan(80);
+  });
+
   it('gives up after a while and walks on from beside the curb', () => {
     const scene = street();
     const p = stranded(scene),

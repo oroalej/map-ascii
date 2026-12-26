@@ -38,7 +38,7 @@ export const onFoot = (agent: VisibleAgent) =>
 /** The same for whoever rides in the open, with nothing between them and the street. */
 export const inTheOpen = (agent: VisibleAgent) =>
   onFoot(agent) || (OPEN.has(agent.vehicle) && !agent.parked && free(agent));
-const OPEN = new Set<VisibleAgent['vehicle']>(['motorcycle', 'tricycle', 'bicycle']);
+const OPEN = new Set<VisibleAgent['vehicle']>(['motorcycle', 'tricycle', 'bicycle', 'pedicab']);
 
 export class Onlookers {
   private shown: Shown[] = [];

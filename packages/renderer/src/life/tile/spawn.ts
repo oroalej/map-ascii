@@ -179,6 +179,7 @@ export function newcomer(
   if (!m) return;
   m.v = speed;
   if (hasTurnSignals(vehicle)) m.routing = { seed: Math.floor(rng() * 2 ** 32), turns: 0 };
+  life.pedicabs?.takeOver(m, (m.routing?.seed ?? 0) / 2 ** 32);
   return m;
 }
 

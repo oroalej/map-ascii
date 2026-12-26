@@ -2314,6 +2314,228 @@
       "lines": { "from": 5, "to": 22 },
       "source": "The hours are the rush hours of City Ordinance No. 2019-055, which sends heavy trucks around the city from 6:00 to 8:00 AM and from 4:00 to 7:00 PM (https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2019-055/, read as a search excerpt on 2026-12-25). Illustrative: who walks where, and where tricycles stand in line. No list of the city's tricycle terminals was found (searched 2026-12-25), so the lines are worked out from the map, beside open ground near markets, churches, schools and the station."
     },
+    "rides": {
+      "colors": {
+        "blue": "#3f7ee8",
+        "green": "#3fb56a",
+        "yellow": "#f2c62e",
+        "red": "#e8483c",
+        "white": "#eeeeea",
+        "black": "#4a5060",
+        "orange": "#f08a2c",
+        "tangerine": "#ff9f55",
+        "maroon": "#a8303a",
+        "brown": "#9a6238",
+        "violet": "#a66ee0",
+        "gray": "#a4aab4",
+        "sky blue": "#7cc4ef",
+        "royal blue": "#3560e0",
+        "dark blue": "#3050b0",
+        "apple green": "#8fd14a",
+        "crystal green": "#6fd8b0"
+      },
+      "tricycles": [
+        {
+          "areas": [
+            "Santa Cruz",
+            "Bagumbayan Sur",
+            "Bagumbayan Norte",
+            "Calauag",
+            "Liboton",
+            "San Felipe",
+            "Peñafrancia"
+          ],
+          "colors": { "blue": 1 },
+          "source": "Zone 1, blue: City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/). Resolution No. 2026-756 of 24 November 2026 still corrects a franchise \"from Red Zone to Blue Zone\" (https://www2.naga.gov.ph/sp_resolutions/2026-756/)."
+        },
+        {
+          "areas": ["Abella", "Igualdad Interior", "Sabang"],
+          "colors": { "green": 1 },
+          "source": "Green: City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/)."
+        },
+        {
+          "areas": ["Tinago", "Lerma", "Dayangdang", "Concepcion Pequeña", "Concepcion Grande"],
+          "colors": { "yellow": 1 },
+          "source": "Yellow: City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/)."
+        },
+        {
+          "areas": ["Mabolo", "Tabuco", "Triangulo"],
+          "colors": { "red": 1 },
+          "source": "Inferred, not read: the ordinance's table counts 179 red units next to blue, green and yellow, but its text on the city's site leaves out where they belong. These are the only barangays it names nowhere. City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/)."
+        },
+        {
+          "areas": ["Dinaga", "San Francisco"],
+          "colors": { "blue": 4, "yellow": 3, "green": 2, "red": 1.2 },
+          "source": "The business district, where tricycles of all four zones may ply; how many of each follows the units in the ordinance's table (579 blue, 454 yellow, 288 green, 179 red). City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/)."
+        },
+        {
+          "areas": ["Balatas"],
+          "colors": { "yellow": 1, "white": 1 },
+          "source": "Yellow by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/); white for its special franchise by City Ordinance No. 99-046 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1999-046/). How many of each is illustrative."
+        },
+        {
+          "areas": ["Cararayan"],
+          "colors": { "white": 2, "yellow": 1 },
+          "source": "Yellow by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/); orange by City Ordinance No. 99-046 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1999-046/) until Ordinance No. 2009-073 abolished that zone and had the white one serve Balatas and Cararayan; Ordinance No. 2019-061 gave the white zone's route between them 54 new plates (titles in the council's list, https://www2.naga.gov.ph/transport-and-traffic/, read on 2026-12-26). How many of each is illustrative."
+        },
+        {
+          "areas": ["Del Rosario"],
+          "colors": { "maroon": 1, "yellow": 1 },
+          "source": "Yellow by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/); maroon for its special franchise by City Ordinance No. 99-046 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1999-046/). How many of each is illustrative."
+        },
+        {
+          "areas": ["San Isidro"],
+          "colors": { "brown": 2, "yellow": 1 },
+          "source": "Brown for its special franchise by City Ordinance No. 98-107 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1998-107/); yellow by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/). How many of each is illustrative."
+        },
+        {
+          "areas": ["Pacol"],
+          "colors": { "tangerine": 2, "blue": 1 },
+          "source": "Tangerine for its special franchise by City Ordinance No. 98-107 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1998-107/); blue by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/). How many of each is illustrative."
+        },
+        {
+          "areas": ["Carolina"],
+          "colors": { "violet": 2, "blue": 1 },
+          "source": "Violet for its special franchise by City Ordinance No. 98-107 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1998-107/); blue by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/). How many of each is illustrative."
+        },
+        {
+          "areas": ["Panicuason"],
+          "colors": { "gray": 2, "blue": 1 },
+          "source": "Gray for its special franchise by City Ordinance No. 98-107 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1998-107/); blue by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/). How many of each is illustrative."
+        }
+      ],
+      "pedicabs": {
+        "label": "Padyak",
+        "share": 0.6,
+        "areas": [
+          {
+            "name": "Abella",
+            "at": [123.1801, 13.6237],
+            "reach_m": 260,
+            "colors": ["sky blue", "yellow"],
+            "source": "APODA, table of City Ordinance No. 2001-086, section 134; 100 more units by Ordinance No. 2025-022."
+          },
+          {
+            "name": "Sabang",
+            "at": [123.1783, 13.6178],
+            "reach_m": 340,
+            "colors": ["dark blue", "orange"],
+            "source": "SAPADOA, table of City Ordinance No. 2001-086, section 134."
+          },
+          {
+            "name": "Igualdad",
+            "at": [123.181, 13.6213],
+            "reach_m": 250,
+            "colors": ["red"],
+            "source": "IPODA, table of City Ordinance No. 2001-086, section 134."
+          },
+          {
+            "name": "Santa Cruz",
+            "at": [123.1817, 13.6274],
+            "reach_m": 420,
+            "colors": ["orange", "white"],
+            "source": "STC-PODA, City Ordinance No. 2018-071 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2018-071/)."
+          },
+          {
+            "name": "Bagumbayan Sur",
+            "at": [123.1851, 13.6316],
+            "reach_m": 420,
+            "colors": ["orange"],
+            "source": "BASPODA, table of City Ordinance No. 2001-086, section 134."
+          },
+          {
+            "name": "Calauag and Liboton",
+            "at": [123.1922, 13.6408],
+            "reach_m": 720,
+            "colors": ["white", "blue"],
+            "source": "CALIPODA, table of City Ordinance No. 2001-086, section 134; one more unit by Ordinance No. 2026-024 of 24 February 2026."
+          },
+          {
+            "name": "San Felipe, Fausto Drive and Aeroville",
+            "at": [123.2031, 13.6398],
+            "reach_m": 400,
+            "colors": ["sky blue"],
+            "source": "SAFODA, table of City Ordinance No. 2001-086, section 134."
+          },
+          {
+            "name": "City Heights, Taal Avenue, Dayangdang and Tinago",
+            "at": [123.1955, 13.6263],
+            "reach_m": 430,
+            "colors": ["black", "white"],
+            "source": "CHESTA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap way 23519173 (Taal Avenue) and between the two barangays."
+          },
+          {
+            "name": "Concepcion Pequeña, Greenland Avenue",
+            "at": [123.2036, 13.6191],
+            "reach_m": 360,
+            "colors": ["yellow", "orange"],
+            "source": "COPODA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap way 23518792."
+          },
+          {
+            "name": "Naga City Subdivision",
+            "at": [123.1964, 13.6196],
+            "reach_m": 300,
+            "colors": ["blue"],
+            "source": "NACISUPODA, table of City Ordinance No. 2001-086, section 134; one more unit by Ordinance No. 2026-024. At OpenStreetMap node 5507289431."
+          },
+          {
+            "name": "Mariano Village and Manga Street, Balatas",
+            "at": [123.1998, 13.6305],
+            "reach_m": 300,
+            "colors": ["green"],
+            "source": "MAVIPODA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap way 23520354."
+          },
+          {
+            "name": "Balatas",
+            "at": [123.2045, 13.6305],
+            "reach_m": 320,
+            "colors": ["yellow", "blue"],
+            "source": "BAPODA, table of City Ordinance No. 2001-086, section 134."
+          },
+          {
+            "name": "Sol Street, Sorabella and Soriano Avenue",
+            "at": [123.2197, 13.6155],
+            "reach_m": 360,
+            "colors": ["apple green"],
+            "source": "SOLPODA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap ways 23520010, 23521073 and 23520872."
+          },
+          {
+            "name": "Villa Grande Homes",
+            "at": [123.2231, 13.6165],
+            "reach_m": 290,
+            "colors": ["blue"],
+            "source": "VIGPODA, City Ordinance No. 2004-007 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2004-007/). At OpenStreetMap way 15350099."
+          },
+          {
+            "name": "Ramaida Village",
+            "at": [123.2186, 13.6232],
+            "reach_m": 260,
+            "colors": ["crystal green"],
+            "source": "RAVIPODA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap way 422969047."
+          },
+          {
+            "name": "Del Rosario, Villa Corazon",
+            "at": [123.2315, 13.6232],
+            "reach_m": 480,
+            "colors": ["yellow", "orange"],
+            "source": "DELPODA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap node 11111873776."
+          },
+          {
+            "name": "St. James, Concepcion Grande",
+            "at": [123.2144, 13.6163],
+            "reach_m": 200,
+            "source": "Its association is in City Ordinance No. 2026-024 of 24 February 2026, which names no color. At OpenStreetMap way 15350194."
+          },
+          {
+            "name": "Mabolo and Tarosanan",
+            "at": [123.1835, 13.6135],
+            "reach_m": 420,
+            "source": "MATAPODA, City Ordinance No. 2002-019 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2002-019/), which names no color."
+          }
+        ],
+        "source": "Associations, their areas and colors: City Ordinance No. 2001-086, section 134 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-086/), read in full on 2026-12-26 with its later changes. Highways are closed to nearly all of them. The council still adds units (Ordinances No. 2025-022 and 2026-024, https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2026-024/), but that the colors are the same today was not found. Illustrative: how many of a side street's tricycles are padyaks, how far each area reaches, and the corners where they wait, which are worked out from the map."
+      }
+    },
     "dismissal": {
       "source": "Illustrative: students leave from the pack's schedules.school hours, and walk the road shoulders because most mapped schools have a road but no mapped path. DepEd sets no single dismissal time (each school's approved class program governs), and no Naga school-exit source was found (searched 2026-11-05); the city's Oplan Disiplina names school zones and tricycles as traffic concerns but gives no hours."
     },

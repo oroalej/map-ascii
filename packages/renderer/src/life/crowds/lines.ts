@@ -10,7 +10,7 @@ import { goOn, onFoot, type Afoot, type Company } from './afoot';
 import { Cabs, letsIn, type Cab, type CabTraffic } from './cabs';
 import { alone, family } from './company';
 import type { Doing } from './cues';
-import type { Goal } from './goals';
+import { ranksIn, type Goal, type PedicabAreas } from './goals';
 import type { CrowdNet, View } from './net';
 import { beside, laneAt, STANDS, standNear, waitsAt, type Craft, type Stand } from './stands';
 import type { Traffic } from './walkers';
@@ -48,8 +48,14 @@ export const LINES = {
   after: 70,
 } as const;
 const SALT = 0x6c69_6e65;
+/** What stands in line where people come from. */
+const CRAFTS: Readonly<Record<Goal['kind'], readonly Craft[]>> = {
+  ...{ station: ['tricycle', 'jeepney'], rank: ['pedicab'] },
+  ...{ school: ['tricycle'], work: ['tricycle'], church: ['tricycle'], plaza: [] },
+};
 export const WAITS = {
   tricycle: 'Tricycle waiting in line (simulated)',
+  pedicab: 'waiting for passengers (simulated)',
   jeepney: 'Jeepney waiting for passengers (simulated)',
   fare: 'Waiting for a ride (simulated)',
 } as const;
@@ -114,6 +120,8 @@ export class Lines {
     private readonly hours: WorkHours,
     private readonly tiles: () => Iterable<TileLife>,
     private readonly traffic: CabTraffic,
+    /** Where pedicabs belong (rides.ts). */
+    private readonly pedicabs: PedicabAreas = [],
   ) {}
 
   clear() {
@@ -126,9 +134,12 @@ export class Lines {
   step(dt: number, hour: Hour, net: CrowdNet, view: View, traffic: Traffic) {
     if (this.known?.streets !== net.streets) {
       this.barren = new Set();
-      this.goals = net.goals
-        .filter(({ kind }) => kind !== 'plaza')
-        .sort((a, b) => +(b.kind === 'station') - +(a.kind === 'station'));
+      this.goals = [
+        ...net.goals
+          .filter(({ kind }) => kind !== 'plaza')
+          .sort((a, b) => +(b.kind === 'station') - +(a.kind === 'station')),
+        ...ranksIn(net, this.pedicabs),
+      ];
     }
     this.known = net;
     const { all } = this;
@@ -146,12 +157,12 @@ export class Lines {
   private settle(net: CrowdNet, view: View, hour: Hour) {
     const most = clamp(Math.round(view.area / LINES.area), ...LINES.most);
     const { all, barren } = this;
-    if (all.length >= most) return;
+    const pedalled = all.filter(({ stand }) => stand.craft === 'pedicab').length;
     for (const goal of this.goals) {
+      const rank = goal.kind === 'rank';
+      if ((rank ? pedalled : all.length - pedalled) >= most) continue;
       if (!view.near(goal, LINES.around) || view.closed?.(goal)) continue;
-      for (const craft of goal.kind === 'station'
-        ? (['tricycle', 'jeepney'] as const)
-        : (['tricycle'] as const)) {
+      for (const craft of CRAFTS[goal.kind]) {
         const key = `${craft}/${Math.round(goal.x / 8)}/${Math.round(goal.y / 8)}`;
         if (barren.has(key)) continue;
         if (
@@ -168,7 +179,10 @@ export class Lines {
           return;
         }
         const size = 0.6 + 0.4 * ((hashString(key) % 97) / 97);
-        const cabs = new Cabs(stand, net, this.tiles, this.traffic, this.rng);
+        const cabs = new Cabs(
+          ...([stand, net, this.tiles, this.traffic, this.rng] as const),
+          goal.area === undefined ? undefined : { area: goal.area, of: this.pedicabs },
+        );
         const line: Line = {
           key,
           goal,
@@ -183,7 +197,7 @@ export class Lines {
           size,
         };
         // Whoever stood there before anybody looked.
-        if (craft === 'tricycle') cabs.fill(this.wants(line, hour));
+        if (craft !== 'jeepney') cabs.fill(this.wants(line, hour));
         all.push(line);
         return;
       }
@@ -191,7 +205,7 @@ export class Lines {
   }
   /** Whether traffic goes that way there and where one drives off, and no other line is near. */
   private fits(net: CrowdNet, craft: Craft, at: Point & { hx: number; hy: number }): boolean {
-    const far = craft === 'tricycle' ? 12 : 16,
+    const far = craft === 'jeepney' ? 16 : 12,
       off = { x: at.x + at.hx * STANDS.joins, y: at.y + at.hy * STANDS.joins };
     const lane = (p: Point) =>
       laneAt(net.plan, this.tiles(), (life, q) => this.traffic.owns(life, q), p, at);
@@ -208,7 +222,7 @@ export class Lines {
     for (const life of this.tiles()) life.called = undefined;
     for (const line of this.all) {
       const { cabs, stand } = line;
-      if (stand.craft !== 'tricycle' || cabs.line.length >= this.wants(line, hour)) continue;
+      if (stand.craft === 'jeepney' || cabs.line.length >= this.wants(line, hour)) continue;
       cabs.calls();
       // For those that drove off with somebody others come in.
       const { given } = cabs;
@@ -236,7 +250,7 @@ export class Lines {
       line.looks = LINES.looks;
       if (cabs.line.length < this.wants(line, hour)) cabs.beckon();
     }
-    if (stand.craft === 'tricycle' && (line.next -= dt) <= 0) {
+    if (stand.craft !== 'jeepney' && (line.next -= dt) <= 0) {
       const { quiet, rush, rain } = LINES.fares;
       line.next = wet
         ? between(rain, rng())

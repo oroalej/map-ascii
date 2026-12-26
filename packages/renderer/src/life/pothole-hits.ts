@@ -42,7 +42,13 @@ const BOTH = [-HITS.track, HITS.track] as const;
 /** A thin wheel throws less far. */
 const THROWS: Partial<Record<CraftType, number>> = { motorcycle: 0.7, tricycle: 0.8 };
 /** They go too slowly, or on nothing that splashes. */
-const LIGHT: ReadonlySet<CraftType> = new Set(['bicycle', 'cart', 'carabao', 'hand-tractor']);
+const LIGHT: ReadonlySet<CraftType> = new Set([
+  'bicycle',
+  'pedicab',
+  'cart',
+  'carabao',
+  'hand-tractor',
+]);
 
 /** Half a side of the squares that holes are looked up in, and how far one can be from who hits it, m. */
 const SQUARE = 24;
