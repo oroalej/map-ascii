@@ -30,14 +30,7 @@ import { onGround, wayOn } from '../lanes';
 import { PondLife } from '../pond-life';
 import { around, insideOf, Sheet } from '../sheet';
 import { lengthsOf } from '../ways';
-import {
-  cutUniforms,
-  HARVEST,
-  harvestClock,
-  harvestersAt,
-  layHarvest,
-  type Harvest,
-} from './harvest';
+import { cutUniforms, harvestClock, harvestersAt, layHarvest, type Harvest } from './harvest';
 import { herdsOf, Herds, type Herd } from './herd';
 import { isCut, isGrazed, lookOn, numberOf } from './year';
 
@@ -58,8 +51,16 @@ const OPEN: Laid = {
 const TALL: Laid = { ...OPEN, name: 'ink-open-tall', fragment: openTallFragment };
 const NONE: OpenCountry = { fields: [], gullies: [], tracks: [] };
 
-/** The day that the map shows, zero-based, how wet the streets are, 0-1, and how much rain runs off (life/runoff.ts). */
-export type OpenDay = { day: number; wet?: number | undefined; flow?: Flow | undefined };
+/**
+ * The day that the map shows, zero-based, how wet the streets are, 0-1, how much rain runs off
+ * (life/runoff.ts), and the time of day that machines work by (`harvestClock`).
+ */
+export type OpenDay = {
+  day: number;
+  wet?: number | undefined;
+  flow?: Flow | undefined;
+  clock?: Parameters<typeof harvestClock>[0];
+};
 /** How full the gullies run, 0-1: on wet ground a little, and all of them once a hard rain has run together. */
 const runsBy = ({ wet = 0, flow }: OpenDay) => Math.max(flow?.large ?? 0, 0.45 * smoothstep(0.55, 0.95, wet)); // prettier-ignore
 
@@ -75,8 +76,10 @@ export class Open implements Troop {
   private readonly egrets: PondLife;
   private readonly beds: readonly LngLat[];
   now: OpenDay = { day: 0 };
-  /** How long the harvesters have been at it today, s. */
-  private clock = 0;
+  /** How long the harvesters have been at it today, s: also while Life is off, as the ground shows it. */
+  private get clock() {
+    return this.now.clock ? harvestClock(this.now.clock) : 0;
+  }
 
   constructor({ fields, gullies, tracks }: OpenCountry = NONE, ground: Ground) {
     const now = () => this.now;
@@ -149,9 +152,9 @@ export class Open implements Troop {
     const herds = this.grazed.filter(({ field }) => isGrazed(lookOn(field, day).now)).flatMap(({ herds: all }) => all); // prettier-ignore
     const [cattle, birds] = [this.herds.update(scene, herds), this.egrets.update(scene)];
     const cut = this.cut.filter(({ field }) => lookOn(field, day).cut);
-    if (cut.length) this.clock = harvestClock(scene);
-    const crews = this.drivers.update(scene, () => cut.flatMap((plot) => this.harvesters(plot, scene)), HARVEST.speed); // prettier-ignore
-    return { ...birds, ...crews, added: [...(cattle.added ?? []), ...(birds.added ?? []), ...(crews.added ?? [])] }; // prettier-ignore
+    const crews = this.drivers.update(scene, () => cut.flatMap((plot) => this.harvesters(plot, scene)), Math.max(0, ...cut.map(({ harvest }) => harvest!.speed))); // prettier-ignore
+    const fastest = Math.max(birds.fastest ?? 0, crews.fastest ?? 0);
+    return { ...(fastest > 0 && { fastest }), added: [...(cattle.added ?? []), ...(birds.added ?? []), ...(crews.added ?? [])] }; // prettier-ignore
   }
   /** Those on a field on the day of its harvest. A storm stops them, and the clock too. */
   private harvesters({ harvest, seed }: Plot, { storm }: WildScene): Machine[] {
@@ -213,11 +216,12 @@ function fieldSheet(
     seed: 0x4a2f + Math.round(Math.abs(middle[0]) + Math.abs(middle[1])),
     get uniforms() {
       const { before, now: look, turned, aged, cut } = lookOn(field, now().day);
+      const since = cut ? clock() : 0;
       return {
         ...{ u_shows: Shows.field, u_middle: middle, u_along: along, u_reach: reach },
         u_look: [numberOf(before), numberOf(look), turned],
         u_aged: [1, aged],
-        ...(cut && harvest ? { u_cut: 1, ...cutUniforms(harvest, clock()) } : { u_cut: 0 }),
+        ...(since && harvest ? { u_cut: 1, ...cutUniforms(harvest, since) } : { u_cut: 0 }),
       };
     },
   };

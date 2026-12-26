@@ -59,14 +59,18 @@ export function layLanes(ring: readonly Spot[], bearing: number, gauge: Gauge): 
   const turned = corners.map(([x, y]): Spot => [x * cos + y * sin, y * cos - x * sin]);
   const vs = turned.map(([, v]) => v);
   const [first, last] = [Math.min(...vs), Math.max(...vs)];
-  const strips: Strip[] = [];
+  // The longest run of strips side by side: the shaders count on it that none is missing between two.
+  let strips: Strip[] = [],
+    run: Strip[] = [];
   for (let k = 0; first + k * gauge.strip < last; k++) {
     const v = first + (k + 0.5) * gauge.strip;
     // As far as the edge leaves room beside it as well, or it would turn in the hedge.
     const cuts = [-2, -1, 0, 1, 2].map((by) => chord(turned, v + by * gauge.round));
     const from = Math.max(...cuts.map((cut) => (cut ? cut[0] + gauge.headland : Infinity)));
     const to = Math.min(...cuts.map((cut) => (cut ? cut[1] - gauge.headland : -Infinity)));
-    if (to - from > gauge.least) strips.push({ v, from, to });
+    if (to - from > gauge.least) run.push({ v, from, to });
+    else run = [];
+    if (run.length > strips.length) strips = run;
   }
   return {
     ...{ origin, corners, along: [cos, sin], across: [-sin, cos], first, strips },

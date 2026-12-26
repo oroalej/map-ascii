@@ -151,10 +151,8 @@ it('has corn grow until it is cut, and stand nowhere but in its field', () => {
 it('is harvested on the day that gold turns into straw, by machines that cut it strip by strip', () => {
   const open = country({ cattle: undefined, year: [[60, 'crop'], [100, 'golden'], [130, 'straw'], [150, 'plowed']] }); // prettier-ignore
   const crews = (day: number, over?: Partial<WildScene>) => {
-    open.now = { day: day - 1 };
-    const { added = [] } = open.update(
-      scene({ minutes: 485, midnight: undefined, time: 0, ...over }),
-    );
+    open.now = { day: day - 1, clock: { time: 0, minutes: over?.minutes ?? 485 } };
+    const { added = [] } = open.update(scene(over));
     return added.filter(({ vehicle }) => vehicle === 'harvester');
   };
   expect(crews(129)).toEqual([]);

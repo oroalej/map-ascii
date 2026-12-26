@@ -47,6 +47,17 @@ describe('the harvest', () => {
     }
   });
 
+  it('leaves no strip out between two, as the ground is drawn from their places', () => {
+    // A wedge from its right side almost to the left one: no strip is long enough at its tip.
+    const bay: Spot[] = [[0, 0], [200, 0], [200, 45], [12, 60], [200, 75], [200, 200], [0, 200]]; // prettier-ignore
+    const field = layHarvest(bay, 0);
+    const places = field.lands.flatMap(({ strips }) => strips.map(({ v }) => (v - field.first) / CUTS.strip - 0.5)); // prettier-ignore
+    places.forEach((place, i) => expect(place).toBeCloseTo(places[0]! + i));
+    for (let t = 60; t < DAY; t += 211)
+      for (const { at } of harvestersAt(field, t))
+        expect(insideOf(bay, ...onGround(field, at))).toBeGreaterThan(0);
+  });
+
   it('ends what is cut at the reel ahead of each', () => {
     let ends = 0;
     for (let t = 50; t < DAY; t += 97) {
