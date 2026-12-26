@@ -3,7 +3,6 @@
  * the next on the other side of the view: it sits somewhere, near or far, sings a few times in its own
  * voice, and is quiet for a while. What nobody has a place for comes from anywhere within earshot.
  */
-import type { Surroundings } from '@atlas/renderer';
 import type { Call } from './mix';
 import type { ShotName } from './synth';
 import { hearFrom } from './view';
