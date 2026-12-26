@@ -147,6 +147,9 @@ it('lays the low sun’s light over all of it once the trees are there', () => {
   };
   const day = drawn(50);
   expect(day).not.toContain('ascii-gold');
+  // By day the ground has a light of its own, below all that stands.
+  expect(day.indexOf('ascii-sunshine')).toBeLessThan(day.indexOf('ascii-roofs'));
+  const low = day.filter((name) => name !== 'ascii-sunshine');
   // Also when the sun has just set.
-  for (const altitude of [3, -1]) expect(drawn(altitude)).toEqual([...day, 'ascii-gold']);
+  for (const altitude of [3, -1]) expect(drawn(altitude)).toEqual([...low, 'ascii-gold']);
 });
