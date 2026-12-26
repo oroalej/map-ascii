@@ -313,10 +313,11 @@ describe('woods', () => {
     expect(run(wood(100, 80), [known]).features).toEqual([]);
   });
 
-  it('is left out where somebody has traced a field', () => {
-    const field = mapped(area(box(90, 90, 100, 100)), { class: 'farmland' });
+  it.each(['farmland', 'grass'] as const)('is left out where somebody has traced %s', (cls) => {
+    const field = mapped(area(box(90, 90, 100, 100)), { class: cls });
+    const traced = { ...field, properties: { ...field.properties, traced: true } };
     const args = [gridOf(wood(100, 80)), config, territory, [], []] as const;
-    const { features } = canopyFeatures([], ...args, [field]);
+    const { features } = canopyFeatures([], ...args, [traced]);
     expect(features.filter(({ properties }) => properties.class === 'trees')).toEqual([]);
   });
 });

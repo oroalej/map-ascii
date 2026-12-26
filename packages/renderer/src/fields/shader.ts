@@ -198,7 +198,7 @@ export const dikesGlsl = /* glsl */ `    // A dike is at least a character wide,
     float ends = min(p.x, lies.long_ - p.x), sides = min(p.y, ${float(LAND.deep)} - p.y);
     bool path = ends < max(${float(DIKES.farm)}, reach_.x), side = sides < max(${float(DIKES.farm)}, reach_.y);
     // Cattle go from one end of their grass to the other.
-    bool open_ = grass || look == ${Look.grazed};
+    bool open_ = !strips && (grass || look == ${Look.grazed});
     bool bank = !strips && !open_ && min(abs(p.x - cuts.x), abs(p.x - cuts.y)) < max(${float(DIKES.plot)}, reach_.x);
     bool shelf = !joined && !open_ && abs(p.y - border) < max(${float(DIKES.plot)}, reach_.y);
     // Where the fields of the next road or creek begin.
@@ -389,10 +389,10 @@ ${hutGlsl}    float far = length(hut / vec2(1.25, 1.0));
     // Knee high, in tufts, and with seed heads that the wind goes through; eaten, it is short and pale.
     float straw = clamp(1.3 * u_dry + 0.3 * (speck - 0.5), 0.0, 0.8);
     // Hooves have worn it down to the earth in places, which grow as it dries.
-    float worn = 0.75 * skyNoise(meters, ${WORN.cells[0]}, ${WORN.purpose}u) + 0.25 * skyNoise(meters, ${WORN.cells[1]}, ${WORN.purpose}u);
+    float worn = strips ? 0.0 : 0.75 * skyNoise(meters, ${WORN.cells[0]}, ${WORN.purpose}u) + 0.25 * skyNoise(meters, ${WORN.cells[1]}, ${WORN.purpose}u);
     if (worn > ${float(WORN.from)} - ${float(WORN.dry)} * u_dry) {
       glyph = grain < 0.4 ? '.' : grain < 0.62 ? ':' : grain < 0.76 ? '-' : grain < 0.82 ? ',' : ' ';
-      color = soiled(vec3(0.9, 0.52, 0.3), at) * (0.72 + 0.28 * speck);
+      color = soiled(vec3(0.84, 0.43, 0.22), at) * (0.72 + 0.28 * speck);
     } else if (grass) {
       glyph = grain < 0.34 ? '"' : grain < 0.52 ? ';' : grain < 0.68 ? 'v' : grain < 0.86 ? ''' : ',';
       if (wave > 0.4) glyph = grain < 0.6 ? over : '~';

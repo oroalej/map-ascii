@@ -24,7 +24,9 @@ import { bboxPolygon, type Territory } from './territory';
 type Config = NonNullable<City['canopy']>;
 type Ring = readonly Position[];
 /** What a feature has to say to be kept off. */
-type Mapped = Pick<AtlasFeature, 'geometry' | 'properties'>;
+type Mapped = Pick<AtlasFeature, 'geometry'> & {
+  properties: AtlasFeature['properties'] & { traced?: boolean };
+};
 
 /** What is on the ground in a cell. A later one goes over an earlier one. */
 const Ground = {
@@ -320,8 +322,9 @@ function planGround(
     const line = (ground: Ground, half: number) => {
       for (const line of linesOf(geometry)) lines.push({ ground, line, half });
     };
-    if (cls === 'farmland') area(Ground.field);
-    else if (cls === 'trees') area(Ground.wood);
+    if (cls === 'trees') area(Ground.wood);
+    // Where somebody has seen grass, the canopy's trees are a mistake.
+    else if (cls === 'farmland' || properties.traced) area(Ground.field);
     else if (laid.has(cls)) area(Ground.laid, CLEAR.area);
     else if (cls.startsWith('water_')) {
       area(Ground.water, CLEAR.area);

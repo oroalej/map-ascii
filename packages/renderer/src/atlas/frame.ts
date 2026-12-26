@@ -235,7 +235,7 @@ const drawOver = (
     rainColor: picture.themeRes.uniforms.rain,
     crowned,
     lined,
-    creeks: !!atlas.options.climate?.trees?.creeks,
+    creeks: !!(atlas.options.climate?.trees?.creeks || atlas.options.greensUrl),
     fresh,
     weather,
     placement: cells.placement,

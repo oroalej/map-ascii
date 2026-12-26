@@ -92,6 +92,7 @@ export {
 } from './seasonal-schema';
 import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-sites';
 import type { MountainConfig } from './mountain';
+import { ringsOverlap } from './flat-geometry';
 import { isHills, type Hills } from './hills';
 import { isRelief, type Relief } from './relief';
 import { isQuarters, type Quarters } from './quarters';
@@ -3242,19 +3243,34 @@ export const City = z
           .max(24)
           .refine((scenes) => new Set(scenes).size === scenes.length, 'a picture is named twice'),
         /**
-         * What somebody has traced by eye, where the pictures alone mislead: areas, each over those
-         * before it, and walls of trees between fields, by the line they stand on.
+         * What somebody has traced by eye, where the pictures alone mislead: areas beside each other,
+         * and walls of trees between fields, by the line they stand on.
          */
         traced: z
           .strictObject({
-            areas: z.array(
-              z.strictObject({
-                is: z.enum(['trees', 'grass', 'farmland']),
-                ring: z.array(LngLat).min(3),
-              }),
-            ),
+            // The map draws no area over another, whatever their order.
+            areas: z
+              .array(
+                z.strictObject({
+                  is: z.enum(['trees', 'grass', 'farmland']),
+                  ring: z.array(LngLat).min(3),
+                }),
+              )
+              .refine(
+                (areas) => !areas.some((a, i) => areas.slice(0, i).some((b) => ringsOverlap(a.ring, b.ring))),
+                'two traced areas overlap',
+              ), // prettier-ignore
             walls: z.array(
-              z.strictObject({ line: z.array(LngLat).min(2), wide_m: z.number().min(4).max(40) }),
+              z.strictObject({
+                line: z
+                  .array(LngLat)
+                  .min(2)
+                  .refine(
+                    (line) => !line.some(([x, y], i) => i && line[i - 1]![0] === x && line[i - 1]![1] === y),
+                    'a point is named twice in a row',
+                  ), // prettier-ignore
+                wide_m: z.number().min(4).max(40),
+              }),
             ),
             source: z.string().trim().min(1),
           })

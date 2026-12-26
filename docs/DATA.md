@@ -117,7 +117,7 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - An estate in the pack that is not among the map's place labels fails the step.
 
 13. **`13-greens`**
-   - Skip packs without `greens`. From step 04's features, `<city>.meta.json` and satellite pictures, find the woods, grass and fields where OSM and the pack have nothing ("Woods, grass and fields from satellites" below) and write them to `<city>.greens.pmtiles`: one layer of polygons with an `id` and a `class` (`trees`, `grass` or `farmland`), z12 to z14. It changes no other output, so `--from 13` runs beside published tiles. The first run reads its parts of the pictures over the network and saves what it needs in `raw/<city>/greens/`; later ones work `--offline`.
+   - Skip packs without `greens`. From step 04's features, `<city>.meta.json` and satellite pictures, find the woods, grass and fields where OSM and the pack have nothing ("Woods, grass and fields from satellites" below) and write them to `<city>.greens.pmtiles`: one layer of polygons with an `id` and a `class` (`trees`, `grass` or `farmland`), z12 to z14. What the pack has traced there also says `traced`, and a wall of trees `variant: 'wall'`. It changes no other output, so `--from 13` runs beside published tiles. The first run reads its parts of the pictures over the network and saves what it needs in `raw/<city>/greens/`; later ones work `--offline`.
 
 14. **`14-lay`**
    - Skip packs without `climate.crops.lay`. From step 04's features, take the roads, railways, rivers and creeks, follow each through all the pieces that OSM has it in, end it at sharp corners, and smooth it into arcs of 48 m that turn no tighter than a circle of 100 m. Keep the stretches of at least 110 m with enough farmland within 420 m. Write validated `<city>.lay.json`: those lines, which of them are rivers or creeks, and where there is farmland in squares of 64 m, that of step 13 included. Areas of long strips (`climate.crops.strips`) count as farmland, but keep no line, as their fields lie along none. If the lines don't fit in the file, only those with more farmland to each arc stay. `packages/shared/src/lay.ts` reads it. It changes no other output, so `--from 14` is enough after a change to the step. The lines are only how plots are laid out: nothing in the file is drawn as a road or a creek.
@@ -243,7 +243,7 @@ City {                           // cities/<slug>/city.json
   // The Sentinel-2 L2A pictures (6–24 of one square of its grid, north of the equator) that woods, grass and fields are told from
   greens?: { scenes: string[]; credit: string; source: string;
     traced?: { // what somebody has traced by eye, where the pictures alone mislead ("Woods, grass and fields from satellites")
-      areas: { is: 'trees' | 'grass' | 'farmland'; ring: [number, number][] }[]; // each over those before it
+      areas: { is: 'trees' | 'grass' | 'farmland'; ring: [number, number][] }[]; // beside each other, never overlapping
       walls: { line: [number, number][]; wide_m: number }[]; // lines of trees between fields, 4–40 m wide
       source: string } };
   // What some buildings' walls look like on the tilted map (SPEC.md §3 "Tilt"), at most 32. Colors are #rrggbb;

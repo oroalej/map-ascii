@@ -127,12 +127,18 @@ export function tracedFeatures({ areas, walls }: Traced): TracedFeature[] {
   const rows = walls.map(({ line, wide_m }, i) => {
     const zone = { zone: Math.floor((line[0]![0] + 180) / 6) + 1, south: line[0]![1] < 0 };
     const at = line.map((place) => toUtm(place, zone));
+    const ways = at.slice(1).map(([x, y], k) => {
+      const [dx, dy] = [x - at[k]![0], y - at[k]![1]];
+      const long = Math.hypot(dx, dy);
+      return [dx / long, dy / long] as const;
+    });
     const beside = (side: 1 | -1) =>
       at.map(([x, y], k) => {
-        // Across the way from the point before to the one after.
-        const [a, b] = [at[Math.max(0, k - 1)]!, at[Math.min(at.length - 1, k + 1)]!];
-        const by = (side * wide_m) / 2 / Math.hypot(b[0] - a[0], b[1] - a[1]);
-        return fromUtm([x + (b[1] - a[1]) * by, y - (b[0] - a[0]) * by], zone).map((v) => Math.round(v * 1e6) / 1e6); // prettier-ignore
+        // Across the ways that it comes and goes, and farther out at a bend, up to twice as far.
+        const [come, go] = [ways[Math.max(0, k - 1)]!, ways[Math.min(ways.length - 1, k)]!];
+        const across = [come[1] + go[1], -come[0] - go[0]] as const;
+        const by = (side * wide_m) / Math.max(1, across[0] ** 2 + across[1] ** 2);
+        return fromUtm([x + across[0] * by, y + across[1] * by], zone).map((v) => Math.round(v * 1e6) / 1e6); // prettier-ignore
       });
     return area(`wall/${i + 1}`, 'trees', [...beside(1), ...beside(-1).reverse()], 'wall');
   });

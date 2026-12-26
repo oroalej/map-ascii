@@ -167,4 +167,10 @@ it('gives way to what somebody has traced, and draws walls as wide as they are',
   expect(outline!.at(-1)).toEqual(outline![0]);
   const [a, b] = [outline![0]!, outline![5]!].map((at) => toUtm(at, { zone: 51, south: false }));
   expect(Math.hypot(a![0] - b![0], a![1] - b![1])).toBeCloseTo(18, 0);
+
+  // As wide past a right angle as before it.
+  const bend = [cellAt(extent, 5, 30), cellAt(extent, 25, 30), cellAt(extent, 25, 10)];
+  const [turned] = tracedFeatures({ areas: [], walls: [{ line: bend, wide_m: 20 }], source: 'Test' }); // prettier-ignore
+  const [c, d] = [1, 4].map((i) => toUtm(turned!.geometry.coordinates[0]![i]!, { zone: 51, south: false })); // prettier-ignore
+  expect([Math.abs(c![0] - d![0]), Math.abs(c![1] - d![1])].map(Math.round)).toEqual([20, 20]);
 });
