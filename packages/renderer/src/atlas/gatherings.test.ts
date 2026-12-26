@@ -72,6 +72,16 @@ it('has a meet on its days and hours, where the complex is in view', () => {
   expect(at(MONDAY)).toBeUndefined();
 });
 
+it('has a meet without a ceremony too, and at the complex whose day it is', () => {
+  const atlas = atlasAt(MONDAY, 900, { live: true });
+  const { ceremony: _, ...rest } = file;
+  const [oval] = file.venues;
+  const other = { ...oval!, id: 'other', meets: { ...oval!.meets, starts: [] } };
+  atlas.gatherings.file = { ...rest, venues: [other, oval!] };
+  expect(gatheringNow(atlas)).toMatchObject({ venue: { id: 'oval' } });
+  expect(gatheringNow(atlas)!.since).toBeUndefined();
+});
+
 it('works it out once for a view and a minute', () => {
   const atlas = atlasAt(MONDAY, 900);
   expect(gatheringNow(atlas)).toBe(gatheringNow(atlas));
@@ -91,6 +101,12 @@ it('fetches the file once, and what draws a complex only near one', async () => 
   view.bounds = [0, 0, 0.01, 0.01];
   venuesNow(atlas);
   await vi.waitFor(() => expect(venuesNow(atlas)).toBeTypeOf('function'));
+  // Nothing is drawn of it elsewhere, nor before it was built.
+  view.bounds = [0.1, 0, 0.11, 0.01];
+  expect(venuesNow(atlas)).toBeUndefined();
+  view.bounds = [0, 0, 0.01, 0.01];
+  atlas.gatherings.file = { ...file, venues: [{ ...file.venues[0]!, since: 2030 }] };
+  expect(venuesNow(atlas)).toBeUndefined();
   const far = Object.assign(atlasAt(MONDAY, 900, { zoom: 12 }), { options: { gatherings } });
   expect(venuesNow(far)).toBeUndefined();
 });

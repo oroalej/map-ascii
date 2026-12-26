@@ -76,6 +76,9 @@ export function drawTrack(stage: Stage, venue: RuntimeVenue, dry: number) {
   const inner = oval.radius - oval.ring;
   // The line at which every race ends, right across the lanes before the stand.
   const finish = side * -oval.half;
+  // What runs along the straights and right across them, everywhere the same.
+  const [ends, sides] = [lineOf(stage, frame, 1, 0), lineOf(stage, frame, 0, 1)];
+  const largest = Math.max(wide, stage.tall);
   each(stage, middle, reach, (col, row, px, py) => {
     const [x, y] = frame.back(px, py);
     const out = outOf(oval, x, y);
@@ -83,11 +86,9 @@ export function drawTrack(stage: Stage, venue: RuntimeVenue, dry: number) {
     if (out >= inner) {
       // The way its lanes run there.
       const past = Math.max(0, Math.abs(y) - oval.half) * Math.sign(y);
-      const [dx, dy] = turned(frame, past ? -past : 0, past ? x : 1);
-      const size = across(stage, dx, dy);
-      const lean = leanOf(dx, dy);
-      if (x * side > 0 && Math.abs(y - finish) < across(stage, ...turned(frame, 1, 0)) / 2) {
-        stage.set(col, row, leanOf(...turned(frame, 1, 0)) === '-' ? '=' : 'H', INK.finish);
+      const { size, lean } = past ? lineOf(stage, frame, -past, x) : sides;
+      if (x * side > 0 && Math.abs(y - finish) < ends.size / 2) {
+        stage.set(col, row, ends.lean === '-' ? '=' : 'H', INK.finish);
         return;
       }
       const at = (oval.radius - out) / oval.lane;
@@ -106,16 +107,18 @@ export function drawTrack(stage: Stage, venue: RuntimeVenue, dry: number) {
     const [fx, fy] = [x - pitch[0], y - pitch[1]];
     if (wide < 4) {
       const { near, level } = pitchLine(fx, fy, field.width_m, field.length_m);
-      const way = turned(frame, level ? 1 : 0, level ? 0 : 1);
-      if (near < across(stage, ...way) / 2) {
-        stage.set(col, row, leanOf(...way), INK.chalk);
+      const way = level ? ends : sides;
+      if (near < way.size / 2) {
+        stage.set(col, row, way.lean, INK.chalk);
         return;
       }
       const round = Math.abs(Math.hypot(fx, fy) - 9.15);
-      const [cx, cy] = turned(frame, -fy, fx);
-      if (round < across(stage, cx, cy) / 2) {
-        stage.set(col, row, leanOf(cx, cy), INK.chalk);
-        return;
+      if (round < largest / 2) {
+        const { size, lean } = lineOf(stage, frame, -fy, fx);
+        if (round < size / 2) {
+          stage.set(col, row, lean, INK.chalk);
+          return;
+        }
       }
     }
     const stripe = Math.floor((fy + 500) / STRIPE) & 1;
@@ -130,6 +133,12 @@ const turned = ({ turn }: Frame, x: number, y: number): [number, number] => {
   return [x * cos - y * sin, x * sin + y * cos];
 };
 
+/** What a line that runs that way on the venue is drawn with, and how much of it a character covers, m. */
+const lineOf = (stage: Stage, frame: Frame, x: number, y: number) => {
+  const [dx, dy] = turned(frame, x, y);
+  return { lean: leanOf(dx, dy), size: across(stage, dx, dy) };
+};
+
 /** Its stand, from above: tiers all along it, stairs between their blocks, and a rail in front. */
 export function drawStand(stage: Stage, venue: RuntimeVenue) {
   const { stand, track } = venue;
@@ -142,10 +151,8 @@ export function drawStand(stage: Stage, venue: RuntimeVenue) {
   const from = stage.roofAt(0, 0, stand.height_m);
   const grown = stage.roofAt(1, 0, stand.height_m)[0] - from[0];
   const seen = stage.roofAt(...middle, stand.height_m);
-  const along = turned(frame, 0, 1);
-  const lean = leanOf(...along);
-  const size = across(stage, ...along);
-  const level = across(stage, ...turned(frame, 1, 0));
+  const { lean, size } = lineOf(stage, frame, 0, 1);
+  const level = lineOf(stage, frame, 1, 0).size;
   const tier = Math.max(0.85, size);
   each(stage, seen, reach * grown, (col, row, px, py) => {
     const [x, y] = frame.back((px - from[0]) / grown, (py - from[1]) / grown);

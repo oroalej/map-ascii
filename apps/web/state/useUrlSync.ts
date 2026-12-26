@@ -131,7 +131,9 @@ export function attachUrlSync() {
       tourControls.restoreFromUrl(params.tour ?? null, params.step ?? 0);
       restoreSelection(params.sel);
       timelineControls.setYear(params.year ?? PRESENT_YEAR, { animate: false });
-      showMonth(params.month);
+      // A month that came with a season which is no longer shown goes with it.
+      const { season } = useLifeStore.getState();
+      if (!params.season || params.season === season) showMonth(params.month);
     } finally {
       fromHistory = false;
     }

@@ -209,34 +209,38 @@ export function restoreLife(
   linked?: string,
 ) {
   const prefs = loadLifePrefs(slug, seasons);
-  const asked = seasons?.find((s) => s.id === linked);
-  if (asked && asked.id !== prefs.season) {
-    const picked = pickSeason({ ...prefs, month: undefined }, asked, day);
-    useLifeStore.setState({ ...prefs, ...picked, month: month ?? picked.month, linked: true });
-    return;
-  }
   const moment = momentOf(
     seasons?.find((s) => s.id === prefs.season),
     day,
   );
-  useLifeStore.setState({
+  const own: LifePrefs = {
     ...prefs,
-    month: month ?? moment?.month,
+    month: moment?.month,
     fromSeason: moment && { ...moment, before: { time: 'live', month: undefined } },
-  });
+    linked: undefined,
+  };
+  const asked = seasons?.find((s) => s.id === linked);
+  // The remembered one may be the same, at another hour.
+  const picked =
+    asked && (asked.id !== prefs.season || moment?.time !== prefs.time)
+      ? { ...pickSeason(own, asked, day), linked: true }
+      : undefined;
+  const shown = { ...own, ...picked };
+  useLifeStore.setState({ ...shown, month: month ?? shown.month });
 }
 
 export function saveLifePrefs(slug: string, prefs: LifePrefs) {
-  const { linked } = prefs;
+  const { linked, fromSeason } = prefs;
   try {
     const storage = window.localStorage;
-    const legacy = parsePrefs(storage.getItem(KEY)).season;
+    const { season: legacy, time: before } = parsePrefs(storage.getItem(KEY));
     if (!linked) storage.setItem(seasonKey(slug), prefs.season ?? 'auto');
     storage.setItem(
       KEY,
       JSON.stringify({
         enabled: prefs.enabled,
-        time: linked ? unpicked(prefs).time : prefs.time,
+        // The hour of a link's season isn't the visitor's: what there was stays.
+        time: linked && fromSeason?.time === prefs.time ? before : prefs.time,
         wind: prefs.wind,
         rain: prefs.rain,
         ...(typeof legacy === 'string' ? { season: legacy } : {}),

@@ -35,7 +35,8 @@ export class Venues {
     if (view.wide > VENUE_WIDE || frame.focused) return;
     const turned = Math.round(dry * DRYNESS) / DRYNESS;
     const night = Math.round((1 - frame.daylight) * DRYNESS) / DRYNESS;
-    const [x, y] = view.project(...venues[0]!.track.center);
+    // Its characters stay on the ground as the map is dragged, but for the last digits.
+    const [x, y] = view.project(...venues[0]!.track.center).map((v) => v.toFixed(3));
     const { tilt } = view;
     const key = [x, y, view.cols, view.rows, view.wide, year, turned, night, tilt?.each, tilt?.middle].join(); // prettier-ignore
     const same = key === this.key;

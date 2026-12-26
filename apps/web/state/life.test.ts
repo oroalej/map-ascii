@@ -124,6 +124,26 @@ describe('life preferences', () => {
     useLifeStore.setState({ ...DEFAULTS, month: undefined, fromSeason: undefined, linked: undefined }); // prettier-ignore
   });
 
+  it('leaves the hour of a remembered season with that one when a link shows another', () => {
+    const window = { from: { month: 2, day: 9 }, to: { month: 2, day: 11 } };
+    const seasons = [{ id: 'games', window, moment: { day: 1, at: 900 } }, { id: 'winter', window, moment: { day: 0, at: 1140 } }]; // prettier-ignore
+    const april = epochDay(2027, 4, 10);
+    const open = (linked?: string) => {
+      restoreLife('city', seasons, april, undefined, linked);
+      return useLifeStore.getState();
+    };
+    saveLifePrefs('city', { ...DEFAULTS, season: 'winter', time: 1140 });
+    expect(pickSeason(open('games'), undefined, april)).toMatchObject({ season: 'auto', time: 'live' }); // prettier-ignore
+    saveLifePrefs('city', open('games'));
+    expect(open()).toMatchObject({ season: 'winter', time: 1140, linked: undefined });
+    // The same one at another hour is shown at its own by a link, and not kept there.
+    saveLifePrefs('city', { ...DEFAULTS, season: 'games', time: 'live' });
+    expect(open('games')).toMatchObject({ time: 'afternoon', month: 2 });
+    saveLifePrefs('city', open('games'));
+    expect(open()).toMatchObject({ season: 'games', time: 'live' });
+    useLifeStore.setState({ ...DEFAULTS, month: undefined, fromSeason: undefined, linked: undefined }); // prettier-ignore
+  });
+
   it('tells of a season in the link while its own hour shows', () => {
     const before = { time: 'noon', month: undefined } as const;
     const prefs: LifePrefs = { ...DEFAULTS, season: 'games', time: 560, month: 2, fromSeason: { time: 560, month: 2, before } }; // prettier-ignore

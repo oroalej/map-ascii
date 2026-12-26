@@ -221,6 +221,12 @@ export class Festive {
     return laid && !!frame && this.on.some((part) => (ours || part.anyone) && part.draws?.(agent, frame)); // prettier-ignore
   };
 
+  /** Whether somebody has only made room for an event: nobody sees, hears or pokes them until it is over. */
+  readonly conceals = (agent: VisibleAgent) => {
+    const { frame, laid } = this;
+    return laid && !!frame && this.on.some((part) => part.anyone && part.draws?.(agent, frame));
+  };
+
   /** A click on something that stands up is for whatever has its foot there, not for the ground behind. */
   private stood(click: FestiveClick): FestiveClick {
     const { view } = this;

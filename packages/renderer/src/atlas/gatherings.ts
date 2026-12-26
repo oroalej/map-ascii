@@ -68,9 +68,12 @@ export const venuesNow = (atlas: AtlasState): Drawing | undefined => {
   if (!options.gatherings || camera.zoom < NEAR_ZOOM) return undefined;
   loadFile(atlas);
   const { file } = gatherings;
-  if (!file || gatherings.drawAsked) return gatherings.draw;
+  if (!file) return undefined;
   const bounds = viewBounds(atlas);
-  if (!file.venues.some((venue) => nearVenue(venue, bounds))) return undefined;
+  const { year } = atlas.timeline;
+  if (!file.venues.some((venue) => nearVenue(venue, bounds) && !(year < (venue.since ?? year))))
+    return undefined;
+  if (gatherings.drawAsked) return gatherings.draw;
   gatherings.drawAsked = true;
   void import('../gatherings').then(
     ({ Venues }) => {
@@ -85,15 +88,21 @@ export const venuesNow = (atlas: AtlasState): Drawing | undefined => {
 };
 
 /** Whether one of them is held at this hour, on the day that is shown or because the visitor has picked it. */
-const isOn = (atlas: AtlasState, file: CityGatherings, kind: GatheringKind): boolean => {
+const isOn = (
+  atlas: AtlasState,
+  file: CityGatherings,
+  kind: GatheringKind,
+  venue?: RuntimeVenue,
+): boolean => {
   const { day, life } = atlas;
   const picked = day.season?.gathering === kind && life.season === day.season.id;
   const date = day.folkloreDate.epochDay;
   const at = day.cityMinutes;
-  const { calendar, ceremony, venues } = file;
+  const { calendar, ceremony } = file;
   if (kind === 'flag-ceremony')
     return !!ceremony && at >= ceremony.at - CEREMONY.before && at < ceremony.at + CEREMONY.after && (picked || ceremonyOn(calendar, ceremony, date)); // prettier-ignore
-  return venues.some(({ meets }) => at >= meets.hours[0] && at < meets.hours[1] && (picked || meetsOn(calendar, meets, date))); // prettier-ignore
+  const { meets } = venue!;
+  return at >= meets.hours[0] && at < meets.hours[1] && (picked || meetsOn(calendar, meets, date));
 };
 
 /** What the schools in view have on just now, or nothing. */
@@ -108,11 +117,11 @@ export const gatheringNow = (atlas: AtlasState): Gathering | undefined => {
     const yards: readonly SchoolYard[] = isOn(atlas, file, 'flag-ceremony')
       ? file.yards.filter(({ at }) => near(at, bounds, REACH.yard))
       : [];
-    const venue = isOn(atlas, file, 'sports-meet')
-      ? file.venues.find((one) => nearVenue(one, bounds))
-      : undefined;
+    const venue = file.venues.find(
+      (one) => nearVenue(one, bounds) && isOn(atlas, file, 'sports-meet', one),
+    );
     // By the city's clock, while that runs.
-    const from = day.midnight === undefined ? undefined : day.midnight + file.ceremony!.at * 60;
+    const from = day.midnight !== undefined && file.ceremony ? day.midnight + file.ceremony.at * 60 : undefined; // prettier-ignore
     const is = yards.length || venue ? { yards, from, venue } : undefined;
     gatherings.now = { key, bounds, is };
   }

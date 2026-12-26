@@ -83,7 +83,7 @@ export function assembly(): Festivity {
     const pole = [stage, cx + px, cy + py] as const;
     if (isOff(frame)) bareRod(...pole);
     else {
-      raiseFlag(...pole, phase === 'over' ? 1 : up, wind, { gale: weather.gale, pressed: time - (answerOf(yard, 'assembly-flag', time)?.from ?? -9) }); // prettier-ignore
+      raiseFlag(...pole, at >= course.over ? 1 : up, wind, { gale: weather.gale, pressed: time - (answerOf(yard, 'assembly-flag', time)?.from ?? -9) }); // prettier-ignore
       if (stage.sees(cx + px, cy + py)) shown.add('assembly-flag');
     }
     if (isGone(stage)) return;

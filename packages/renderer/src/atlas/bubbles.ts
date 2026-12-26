@@ -135,6 +135,7 @@ export const reportCues = (atlas: AtlasState, kind: 'speech' | 'emoji', now: num
       targets: picture.targets,
       dpr: atlas.dpr,
       agents: people.lifeAgents,
+      conceals: atlas.events.festive?.conceals,
       packed: people.packedAgents,
       owners: raster.owners,
       speakers: bubbles.speechSpeakers,
