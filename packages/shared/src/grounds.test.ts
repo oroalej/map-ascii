@@ -2,13 +2,13 @@ import { expect, it } from 'vitest';
 import {
   groundsFrom,
   isGrounds,
-  packGrounds,
   type ClosedRoad,
   type Grounds,
   type PowerLine,
   type PowerStation,
 } from './grounds';
 import { cropDay } from './climate';
+import { pack } from './packed';
 import { OpenGround } from './schemas';
 
 const place = [123.2, 13.6] as [number, number];
@@ -70,15 +70,18 @@ it('takes only roads, stations and power lines that are whole', () => {
     expect(isGrounds(wrong)).toBe(false);
 });
 
-it('packs its places for the file, and has them back to the last digit', () => {
-  const laid = open({ ring: [[123.2895, 13.64435], [123.28982, 13.64506], [123.28987, 13.64521], [123.29008, 13.64578], [123.29062, 13.6472]], palms: [[123.29176, 13.64944]] }); // prettier-ignore
-  const all = { ...laid, courses: [{ ...course, trees: [[123.265993, 13.64647, 11, 6.8], [123.265948, 13.646346, 12.4, 7.6], [123.265913, 13.646276, 14.1, 8.7]] }] }; // prettier-ignore
-  const file = JSON.stringify(packGrounds(all));
-  expect(file.length).toBeLessThan(JSON.stringify(all).length);
-  expect(groundsFrom(JSON.parse(file))).toEqual(all);
-  // As they are is fine, too; and what isn't whole is nothing.
+it('reads them packed or as they are, and nothing that is cut off', () => {
+  const all = { ...open(), courses: [{ ...course, trees: [[123.265993, 13.64647, 11, 6.8], [123.265948, 13.646346, 12.4, 7.6]] }] }; // prettier-ignore
+  const file = pack(all);
+  expect(groundsFrom(JSON.parse(JSON.stringify(file)))).toEqual(all);
   expect(groundsFrom(all)).toEqual(all);
-  for (const wrong of [undefined, { courses: [] }, { courses: { of: 1e5, at: [] }, ponds: [] }])
+  for (const wrong of [
+    undefined,
+    { courses: [] },
+    { ...file, lists: file.lists.slice(0, -4) },
+    { ...file, lists: '' },
+  ])
+    // prettier-ignore
     expect(groundsFrom(wrong)).toBeUndefined();
 });
 

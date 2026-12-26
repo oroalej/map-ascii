@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { packGrounds } from '@atlas/shared';
+import { pack } from '@atlas/shared';
 import { CityGrounds } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
 import { groundsOf } from './lib/grounds';
@@ -21,7 +21,7 @@ export const step: Step = {
     for await (const feature of readFeatures(join(buildDir, files.merged)))
       if (/^(path$|road_|tree$)/.test(String(feature.properties?.class)) && feature.properties?.region !== true) mapped.push(feature); // prettier-ignore
     const grounds = CityGrounds.parse(groundsOf(content.grounds, mapped));
-    const file = packGrounds(grounds);
+    const file = pack(grounds);
     await writeJson(join(outDir, `${city.slug}.grounds.json`), file);
     const trees = grounds.courses.reduce((sum, course) => sum + course.trees.length, 0);
     console.log(

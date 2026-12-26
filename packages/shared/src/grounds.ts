@@ -5,6 +5,8 @@
  * satellite pictures in the city's pack (`grounds/`) and put together by the pipeline, trees and
  * bunkers too. Zod-free: the tile worker reads and checks it with `groundsFrom`.
  */
+import { unpack, type Packed } from './packed';
+
 type Place = [lng: number, lat: number];
 
 /** An oval on the ground: its middle, half as long and as wide as it is, m, and which way its length lies, radians from east round through south. */
@@ -300,52 +302,11 @@ export const isGrounds = (value: unknown): value is Grounds => {
   );
 };
 
-/** Places as `<city>.grounds.json` has them: how far each is from the one before it, in so many parts of a degree, and then whatever else goes with each, column by column. */
-type Packed = { of: number; at: number[][] };
-/** The fewest parts of a degree that say all of them exactly. */
-const PARTS = [1e5, 1e6, 1e7] as const;
-const isPlaces = (value: unknown): value is number[][] => {
-  if (!Array.isArray(value) || value.length < 2) return false;
-  const all: unknown[] = value;
-  const [first] = all;
-  return Array.isArray(first) && first.length > 1 && all.every((one) => Array.isArray(one) && one.length === first.length && one.every(Number.isFinite)); // prettier-ignore
-};
-
-function packPlaces(places: readonly number[][]): Packed | readonly number[][] {
-  const of = PARTS.find((of) => places.every(([a, b]) => Math.round(a! * of) / of === a && Math.round(b! * of) / of === b)); // prettier-ignore
-  if (!of) return places;
-  const at = places[0]!.map((_, column) =>
-    places.map((one, i) => {
-      if (column > 1) return one[column]!;
-      return Math.round(one[column]! * of) - (i ? Math.round(places[i - 1]![column]! * of) : 0);
-    }),
-  );
-  // Two or three are shorter as they are.
-  return JSON.stringify({ of, at }).length < JSON.stringify(places).length ? { of, at } : places;
-}
-function unpackPlaces({ of, at }: Packed): number[][] {
-  const last = [0, 0];
-  return at[0]!.map((_, i) => at.map((column, c) => (c > 1 ? column[i]! : (last[c]! += column[i]!) / of))); // prettier-ignore
-}
-const isPacked = (value: object): value is Packed => 'at' in value && 'of' in value;
-
-/** What the pipeline writes of them: the same, with its places in a third of the space. */
-export function packGrounds(value: unknown): unknown {
-  if (isPlaces(value)) return packPlaces(value);
-  if (Array.isArray(value)) return value.map(packGrounds);
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, packGrounds(part)]));
-}
-const unpack = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(unpack);
-  if (!value || typeof value !== 'object') return value;
-  if (isPacked(value)) return unpackPlaces(value);
-  return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, unpack(part)]));
-};
-/** What a file of them says, or nothing where it isn't whole. */
+/** What a file of them says, packed (packed.ts) or as they are, or nothing where it isn't whole. */
 export function groundsFrom(file: unknown): Grounds | undefined {
   try {
-    const grounds = unpack(file);
+    const packed = !!file && typeof file === 'object' && 'lists' in file;
+    const grounds = packed ? unpack(file as Packed) : file;
     return isGrounds(grounds) ? grounds : undefined;
   } catch {
     return undefined;
