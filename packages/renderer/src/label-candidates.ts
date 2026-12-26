@@ -1,4 +1,6 @@
-import { labelVisibility, type LabelCandidate } from './labels';
+import { bandVisibility } from '@atlas/shared';
+import { LABEL_GAP, LabelRank, labelVisibility, type LabelCandidate } from './labels';
+import { LATER_NAMES, LATER_SETTLED, type NameRules } from './label-names';
 import { KEEP_OVERHANG } from './label-stability';
 import { screenArea, type GridPlacement, type View } from './grid';
 import type { LabelArea } from './labels';
@@ -21,10 +23,14 @@ export function labelCandidate(
   view: View,
   placement: GridPlacement,
   area: LabelArea = screenArea(view, placement.grid, view.labelDev),
+  names?: NameRules,
 ): LabelCandidate | undefined {
-  const vis = labelVisibility(label.band, view.camera.zoom);
-  if (vis <= 0) return;
-  const [col, row] = placement.toCell(label.lng, label.lat);
+  const { zoom } = view.camera;
+  const full = labelVisibility(label.band, zoom);
+  if (full <= 0) return;
+  const waits = zoom >= LABEL_GAP.max && names?.waits(label) === true;
+  const vis = waits ? Math.min(full, bandVisibility(LATER_NAMES, zoom)) : full;
+  const [col, row] = placement.toCell(...(names?.anchor(label, zoom) ?? [label.lng, label.lat]));
   // No slot extends farther than the text's length plus its anchor offset and retention
   // margin. Keep near-edge anchors for exact slot checks; reject only impossible reaches.
   const reach = label.text.length + 3 + KEEP_OVERHANG;
@@ -46,8 +52,12 @@ export function labelCandidate(
   return {
     id: label.id,
     text: label.text,
-    rank: label.rank,
+    rank:
+      waits && zoom < LATER_SETTLED && label.rank === LabelRank.landmark
+        ? LabelRank.landmarkLater
+        : label.rank,
     vis,
+    ...(waits && { selectedVis: full }),
     col: Math.floor(col),
     row: Math.floor(row),
     mode: label.angle !== undefined ? 'rotated' : 'beside',

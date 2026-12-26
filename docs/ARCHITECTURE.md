@@ -39,6 +39,7 @@ ascii-atlas/
 │  │     ├─ labels.ts         glyph overlay + rotated street text
 │  │     ├─ label-controller.ts cached sources + focus redraw
 │  │     ├─ label-candidates.ts projection + view admission
+│  │     ├─ label-names.ts    which names wait, and the ground they keep off
 │  │     ├─ label-collection.ts deterministic tile copies
 │  │     ├─ label-stability.ts ordering + remembered slots
 │  │     ├─ label-layout.ts   slot geometry + collision checks
