@@ -27,6 +27,7 @@ pnpm data:build -- --city naga --from 03     # rerun from a step (earlier output
 | `11-silt` | For a pack with `climate.mountain.rain`, bake `<city>.silt.json`: the rivers and creeks that come from the mountain, down to where they leave the map. Needs step 02's OSM data in `build/` and `<city>.relief.json` |
 | `12-quarters` | For a pack with `quarters`, bake `<city>.quarters.json`: what kind of place each 40 m of the city is, by how its buildings stand. `--offline --from 12` runs it alone, over step 04's features in `build/` |
 | `13-lay` | For a pack with `climate.crops.lay`, bake `<city>.lay.json`: the roads and creeks that the fields' plots lie along. Needs step 04's features in `build/` and `<city>.meta.json` |
+| `14-roofs` | For a pack with `roof_colors`, bake `<city>.roofs.json`: the measured color of each large roof, and the usual mix of each block. Needs step 01's `raw/<city>/roof-picture/`, step 04's features in `build/` and `<city>.meta.json`; `--offline --from 14` runs it alone |
 
 `raw/` and `build/` are gitignored. Never hand-edit generated tiles.
 

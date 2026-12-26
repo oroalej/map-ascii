@@ -75,11 +75,13 @@ function LegendControls({
   sidewalksDerived,
   hidden,
   climate,
+  roofColors = false,
 }: {
   subdivisionLabel: string;
   sidewalksDerived: boolean;
   hidden: boolean;
   climate?: ClimateConfig | undefined;
+  roofColors?: boolean | undefined;
 }) {
   // The legend changes only at band edges; round so it isn't rebuilt every frame of a zoom.
   const rounded = useAtlasStore((s) => round(s.camera?.zoom ?? 0, 0.05));
@@ -127,6 +129,8 @@ function LegendControls({
         emoji,
         folklore,
         riceCalendar: Boolean(climate?.crops?.rice),
+        // Of a year long ago nobody knows them.
+        roofColors: roofColors && !past,
         lat,
         inView,
         focused,
@@ -143,6 +147,8 @@ function LegendControls({
       emoji,
       folklore,
       climate,
+      roofColors,
+      past,
       lat,
       inView,
       focused,
@@ -345,12 +351,15 @@ export function Hud({
   subdivisionLabel,
   climate,
   sidewalksDerived = true,
+  roofColors,
   cityLife,
 }: {
   city: string;
   subdivisionLabel: string;
   climate?: ClimateConfig | undefined;
   sidewalksDerived?: boolean;
+  /** Whether its roofs have the colors they have been measured to have. */
+  roofColors?: boolean | undefined;
   /** The pack's bells, roosters and service times, for the sound. */
   cityLife?: Pick<RuntimeCityLife, 'sounds' | 'schedules' | 'peddlers'> | undefined;
 }) {
@@ -376,6 +385,7 @@ export function Hud({
           sidewalksDerived={sidewalksDerived}
           hidden={factsVisible}
           climate={climate}
+          roofColors={roofColors}
         />
       </div>
       <div

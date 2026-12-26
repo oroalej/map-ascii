@@ -149,13 +149,15 @@ export function nobodyOf(gl: GL, programs: Programs): WebGLTexture {
   return nobody;
 }
 
-/** Roof paints without a color are bare concrete: such a roof is a slab. A bit each, from 1. */
+/** From how light on a paint without a color is white, not concrete. */
+const WHITE = 0.85;
+/** Roof paints without a color are bare concrete, but for white: such a roof is a slab. A bit each, from 1. */
 export function slabPaints(roofs: ArrayLike<number>): number {
   let bits = 0;
   for (let i = 0; i * 3 < roofs.length; i++) {
     const [r, g, b] = [roofs[i * 3]!, roofs[i * 3 + 1]!, roofs[i * 3 + 2]!];
     const most = Math.max(r, g, b);
-    if (most - Math.min(r, g, b) < 0.1 * most) bits |= 1 << (i + 1);
+    if (most < WHITE && most - Math.min(r, g, b) < 0.1 * most) bits |= 1 << (i + 1);
   }
   return bits;
 }

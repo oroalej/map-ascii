@@ -1,0 +1,51 @@
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { isRoofBuilding } from '@atlas/shared';
+import { CityMeta, CityRoofs } from '@atlas/shared/schemas';
+import type { Feature } from 'geojson';
+import { detailBounds } from './lib/geo';
+import { readFeatures, readJson, writeJson } from './lib/io';
+import { roofColorsFrom, seeRoofs, type RoofHouse } from './lib/roof-colors';
+import { fetchRoofPicture } from './lib/roof-picture';
+import { files, type Step } from './step';
+
+/** The buildings that have a roof, of a city's merged features. */
+export async function roofedHouses(features: AsyncIterable<Feature> | Iterable<Feature>) {
+  const houses: RoofHouse[] = [];
+  for await (const { geometry, properties } of features) {
+    const { id, class: name = '', height = 0 } = (properties ?? {}) as { id?: string; class?: string; height?: number }; // prettier-ignore
+    if (!id || !isRoofBuilding(name) || !(height > 0)) continue;
+    if (geometry.type === 'Polygon') houses.push({ id, polygons: [geometry.coordinates] });
+    else if (geometry.type === 'MultiPolygon') houses.push({ id, polygons: geometry.coordinates });
+  }
+  return houses;
+}
+
+// Build <city>.roofs.json: what color its roofs are, measured in satellite pictures. It changes no
+// other output, so `--from 14` runs over the published tiles' meta.
+export const step: Step = {
+  name: '14-roofs',
+  async run({ city, buildDir, rawDir, outDir }) {
+    if (!city.roof_colors) {
+      console.log('  no roof colors');
+      return;
+    }
+    const { scenes, shift_m: shift } = city.roof_colors;
+    const { bounds, regionBounds } = CityMeta.parse(await readJson(join(outDir, `${city.slug}.meta.json`))); // prettier-ignore
+    const picture = await fetchRoofPicture(
+      detailBounds(city, bounds, regionBounds),
+      scenes,
+      join(rawDir, files.rawRoofPicture),
+      { offline: true },
+    );
+    const seen = seeRoofs(await roofedHouses(readFeatures(join(buildDir, files.merged))), picture, shift); // prettier-ignore
+    const roofs = roofColorsFrom(seen, picture.zone, regionBounds);
+    CityRoofs.parse(roofs);
+    await writeJson(join(outDir, `${city.slug}.roofs.json`), roofs);
+    const large = Object.entries(roofs.own).map(([color, ids]) => `${ids.split(' ').length} ${color}`); // prettier-ignore
+    console.log(
+      `  ${seen.length} roofs seen; large ones: ${large.join(', ')}; ${roofs.mixes.length - 1} mixes over ` +
+        `${roofs.rows[0]!.length} × ${roofs.rows.length} blocks; ${gzipSync(JSON.stringify(roofs)).length} bytes gzip`,
+    );
+  },
+};

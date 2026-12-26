@@ -64,6 +64,8 @@ export const files = {
   rawTemporal: 'open-buildings-temporal',
   /** Meta and WRI's canopy heights (lib/canopy-fetch.ts). */
   rawCanopy: 'canopy',
+  /** A clear satellite picture, for the roofs' colors (lib/roof-picture.ts). */
+  rawRoofPicture: 'roof-picture',
   /** The region relation lookup (tags and bounds only). */
   rawRegionRelation: 'region-relation.osm.json',
   /** Region-wide low-detail layers: coastline, major roads, rivers, lakes, places. */
