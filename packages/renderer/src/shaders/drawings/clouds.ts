@@ -181,7 +181,7 @@ void main() {
   float dark = own == 2 ? 0.0 : shadeAt(under, at - off, meters, other) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
   if (dark > 0.0) {
     // What the sun has made bright is still the ground, and has its shadows too.
-    bool sunlit = u_sunny > 0.0 && (glyph == ':' || glyph == '+' || glyph == ';' || glyph == '"' || glyph == 'v' || glyph == 'w' || glyph == 'W');
+    bool sunlit = u_sunny > 0.0 && (${[':', '+', ';', '"', 'v', 'w', 'W'].map((one) => `glyph == ${letter(one)}`).join(' || ')});
     if (dark > ${FROM} && (sunlit || lightOf(pick.rgb) < ${SHADED.light.toFixed(2)})) {
       glyph = dark > ${SHADED.from} ? ${letter(SHADED.deep)} : ${letter(SHADED.fill)};
       pick.rgb = mix(pick.rgb * 0.35, ${asVec3(SHADED.ink)}, 0.55 + 0.45 * dark);
