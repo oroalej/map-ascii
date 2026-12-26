@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CityMeta } from '@atlas/shared';
+import { normalizeCredits, type CityMeta } from '@atlas/shared';
 import { isCityMeta } from './guards';
 
 export type MetaState =
@@ -24,4 +24,14 @@ export async function readCityMeta(
   const meta: unknown = JSON.parse(source);
   if (!isCityMeta(meta) || meta.slug !== slug) throw new Error(`Invalid city meta for ${slug}`);
   return { status: 'ready', meta };
+}
+
+/** The credit of a file that is shipped beside the tiles, whose own credits are in their meta. */
+export function withCredits(state: MetaState, credit: string | undefined): MetaState {
+  if (state.status !== 'ready' || !credit) return state;
+  const { meta } = state;
+  return {
+    status: 'ready',
+    meta: { ...meta, attribution: normalizeCredits([...meta.attribution, credit]) },
+  };
 }
