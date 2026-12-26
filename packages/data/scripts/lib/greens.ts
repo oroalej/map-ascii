@@ -131,12 +131,12 @@ export function canopyShare(extent: GreensExtent, canopy: CanopyGrid | undefined
         [right, bottom] = toCells(cellAt(extent, col + 1, row + 1));
       let [tall, all] = [0, 0];
       for (
-        let r = Math.max(0, Math.round(y!) - canopy.top);
-        r < Math.min(canopy.height, Math.round(bottom!) - canopy.top);
+        let r = Math.max(0, Math.round(y) - canopy.top);
+        r < Math.min(canopy.height, Math.round(bottom) - canopy.top);
         r++
       )
         // prettier-ignore
-        for (let c = Math.max(0, Math.round(x!) - canopy.left); c < Math.min(canopy.width, Math.round(right!) - canopy.left); c++) { // prettier-ignore
+        for (let c = Math.max(0, Math.round(x) - canopy.left); c < Math.min(canopy.width, Math.round(right) - canopy.left); c++) { // prettier-ignore
           all++;
           if (canopy.values[r * canopy.width + c]! >= TALL) tall++;
         }

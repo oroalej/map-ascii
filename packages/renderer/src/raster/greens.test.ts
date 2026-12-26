@@ -1,10 +1,11 @@
+import type * as Pmtiles from 'pmtiles';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createGreens, cutGreens } from './greens';
 import { EXTENT } from './tile-space';
 
 const { getHeader, getZxy } = vi.hoisted(() => ({ getHeader: vi.fn(), getZxy: vi.fn() }));
 vi.mock('pmtiles', async (load) => ({
-  ...(await load<typeof import('pmtiles')>()),
+  ...(await load<typeof Pmtiles>()),
   PMTiles: class {
     getHeader = getHeader;
     getZxy = getZxy;

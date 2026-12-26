@@ -123,11 +123,10 @@ export function createGreens(url: string): GreensSource {
         },
         late ? 0 : WAIT,
       );
-      look(tile)
-        .catch(() => undefined)
-        .then((layer) => {
-          clearTimeout(timer);
-          done(layer);
-        });
+      const answer = (layer?: TileLayerLike) => {
+        clearTimeout(timer);
+        done(layer);
+      };
+      look(tile).then(answer, () => answer());
     });
 }

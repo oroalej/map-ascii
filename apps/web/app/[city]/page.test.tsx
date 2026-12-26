@@ -6,13 +6,14 @@ import { runtimeCityLife, runtimeFacades, runtimeScreens } from '@atlas/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { CityAtlas } from '@/components/CityAtlas';
 import { loadCity } from '@/lib/cities';
+import type * as CityMeta from '@/lib/city-meta';
 import { decodeInlineRuntime } from '@/lib/inline-runtime';
 import { assertPublishedTourGroups } from '@/lib/published-tour-groups';
 import CityPage from './page';
 
 vi.mock('@/lib/tiles-version', () => ({ tilesVersion: vi.fn(() => Promise.resolve('1234abcd')) }));
 vi.mock('@/lib/city-meta', async (original) => ({
-  ...(await original<typeof import('@/lib/city-meta')>()),
+  ...(await original<typeof CityMeta>()),
   readCityMeta: vi.fn().mockResolvedValue({ status: 'missing' }),
 }));
 vi.mock('@/components/CityAtlas', () => ({ CityAtlas: () => null }));
