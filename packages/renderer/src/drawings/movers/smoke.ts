@@ -63,7 +63,6 @@ export const SMOKES = [
   [0x9a938c, 0x55524e],
   [0x9db4e0, 0x4f5d7c],
   [0xb4b8bc, 0x5c6066],
-  [0xd9ccb2, 0x756b5a],
 ] as const;
 
 /**

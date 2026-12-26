@@ -10,6 +10,7 @@ import {
   WIND_MANNER,
   WIND_TURN,
   windAt,
+  windForce,
   windStrength,
   windVane,
 } from './wind';
@@ -184,4 +185,20 @@ describe('a passing shower', () => {
     expect(rainFor({ from: 45, strength: 'gusty' }, false)).toBe(0);
     expect(rainFor({ from: 45, strength: 'storm' }, true)).toBe(0);
   });
+});
+
+it('gets up and dies down within seconds when its strength is changed', () => {
+  const force = windForce();
+  expect(force(WIND_PRESETS.storm, 10)).toBe(WIND_PRESETS.storm);
+  expect(force(WIND_PRESETS.calm, 10)).toBe(WIND_PRESETS.storm);
+  let was: number = WIND_PRESETS.storm;
+  for (let time = 10.1; time < 14; time += 0.1) {
+    const now = force(WIND_PRESETS.calm, time);
+    expect(now).toBeLessThan(was);
+    expect(was - now).toBeLessThan(0.1);
+    // Asked twice in a frame, or for a moment before, it is the same.
+    expect(force(WIND_PRESETS.calm, time - 0.05)).toBe(now);
+    was = now;
+  }
+  expect(force(WIND_PRESETS.calm, 20)).toBe(WIND_PRESETS.calm);
 });

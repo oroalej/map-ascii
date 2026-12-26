@@ -12,7 +12,7 @@ import {
   type WindStrength,
 } from '@atlas/shared';
 import { cellHash, windFrom, type WindDir } from '../glyphs/select';
-import { smooth } from '../math';
+import { easing, smooth } from '../math';
 import { RAINS, type Shower } from './showers';
 
 /** How hard each strength blows: it scales every gust (grass bends, crowns swing). */
@@ -60,6 +60,8 @@ const SURGES = [0, 0.6] as const;
 
 /** Seconds that a wind takes to die down on one side and come up from another. */
 export const WIND_TURN = 6;
+/** Seconds in which one on the same side has gone most of the way to another strength. */
+const WIND_EASES = 1.4;
 
 /** The wind at one moment. */
 export type WindNow = {
@@ -91,20 +93,35 @@ export function prevailingWind(
   return choice === 'live' ? season : { from: season.from, strength: choice };
 }
 
+/** How hard a wind blows whose strength was changed, by the visitor or a season: else all that it moves would jump. */
+export const windForce = () => easing(WIND_EASES);
+
 /**
  * How hard a prevailing wind blows, before it varies. Under a shower's clouds the air stirs, to a
  * breeze at least unless it only drizzles, and a downpour comes in on one gust; neither is ever as
  * strong as a storm.
  */
-export const windStrength = (base: PrevailingWind, shower?: Shower): number =>
+export const windStrength = (
+  base: PrevailingWind,
+  shower?: Shower,
+  force = WIND_PRESETS[base.strength],
+): number =>
   Math.max(
-    WIND_PRESETS[base.strength],
+    force,
     WIND_PRESETS.breeze * (shower ? shower.clouds * RAINS[shower.kind].stirs : 0),
     WIND_PRESETS.gusty * (shower?.front ?? 0),
   );
 
-/** The wind at `time` (seconds) around a prevailing wind, with the shower passing if there is one. */
-export function windAt(time: number, base: PrevailingWind, shower?: Shower): WindNow {
+/**
+ * The wind at `time` (seconds) around a prevailing wind, with the shower passing if there is one;
+ * `blows` as hard as its strength says, unless it is still getting there (`windForce`).
+ */
+export function windAt(
+  time: number,
+  base: PrevailingWind,
+  shower?: Shower,
+  force?: number,
+): WindNow {
   const manner = base.manner && WIND_MANNER[base.manner];
   const { veer, veerPeriod } = manner ?? WIND_VARIATION;
   const from = base.from + veer * drift(time, veerPeriod, 7);
@@ -114,7 +131,7 @@ export function windAt(time: number, base: PrevailingWind, shower?: Shower): Win
     const surge = smooth((drift(time, manner.period, 11) - low) / (high - low));
     blows = manner.lull + (manner.surge - manner.lull) * surge;
   } else blows = 1 + WIND_VARIATION.breathe * drift(time, WIND_VARIATION.breathePeriod, 11);
-  const strength = Math.min(MOST, windStrength(base, shower) * blows);
+  const strength = Math.min(MOST, windStrength(base, shower, force) * blows);
   return { from, dir: windFrom(from), strength };
 }
 

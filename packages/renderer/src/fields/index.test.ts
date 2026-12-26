@@ -130,18 +130,18 @@ describe('the agents', () => {
     const touch = { id: 1 } as never,
       cue = { kind: 'gate', id: 1, lng: 0, lat: 0 } as const;
     const harvests: Harvest[] = [
-      { touches: [touch], fastest: 4, puffs: [1, 2] },
-      { touches: [touch], fastest: 9, cues: [cue], puffs: [3] },
+      { touches: [touch], fastest: 4 },
+      { touches: [touch], fastest: 9, cues: [cue] },
       { fastest: 2 },
     ];
     const crews = harvests.map(crewOf);
     const fields = new Fields(anchor, CROPS, crews);
     fields.look(viewOf());
     fields.update(scene);
-    expect(fields).toMatchObject({ touches: [touch, touch], cues: [cue], puffs: [1, 2, 3], fastest: 9 }); // prettier-ignore
+    expect(fields).toMatchObject({ touches: [touch, touch], cues: [cue], fastest: 9 }); // prettier-ignore
     for (const crew of crews) crew.update.mockReturnValue({});
     fields.update(scene);
-    expect(fields).toMatchObject({ touches: [], cues: [], puffs: [], fastest: 0 });
+    expect(fields).toMatchObject({ touches: [], cues: [], fastest: 0 });
   });
 });
 
@@ -382,14 +382,14 @@ describe('the ground', () => {
   });
 
   it('is not forgotten when the crews are', () => {
-    const crew = crewOf({ touches: [{ id: 1 } as never], cues: [{ kind: 'gate', id: 1, lng: 0, lat: 0 }], puffs: [1], fastest: 3 }); // prettier-ignore
+    const crew = crewOf({ touches: [{ id: 1 } as never], cues: [{ kind: 'gate', id: 1, lng: 0, lat: 0 }], fastest: 3 }); // prettier-ignore
     const fields = new Fields(anchor, CROPS, [crew]);
     fields.look(viewOf({ tiles: tilesOf() }));
     fields.update(scene);
     const [all, farms] = [draw(fields), crew.seen[0]!.farms];
     fields.clear();
     expect(crew.clear).toHaveBeenCalledTimes(1);
-    expect(fields).toMatchObject({ touches: [], cues: [], puffs: [], fastest: 0 });
+    expect(fields).toMatchObject({ touches: [], cues: [], fastest: 0 });
     expect(draw(fields)).toEqual(all);
     fields.update(scene);
     crew.seen[1]!.farms.forEach((farm, i) => expect(farm).toBe(farms[i]));

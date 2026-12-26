@@ -1,5 +1,5 @@
 /**
- * One plume of smoke or dust on a map that leans, as a touch of the frame (touch/touches.ts): its heads
+ * One plume of smoke or dust, on a map that leans or a flat one, as a touch of the frame (touch/touches.ts): its heads
  * are worked out anew so many times a second, however many frames are drawn meanwhile. Such a touch is
  * `calm`: what all plumes show together is kept from flashing where they are drawn (calm.ts `Together`).
  */

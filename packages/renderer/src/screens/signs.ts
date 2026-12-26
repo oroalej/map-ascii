@@ -98,7 +98,7 @@ void main() {
   vec3 all = vec3(0.0);
   for (int which = near - ${SIGN_LIGHT.beside}; which <= near + ${SIGN_LIGHT.beside}; which++) {
     if (which < 0 || which * v_boards.y >= v_boards.x) continue;
-    uint dice = boardDice(which, v_boards.z);
+    uint dice = boardDice(which, v_boards.x, v_boards.z);
     if (float(dice >> 16u & 255u) / 256.0 >= u_signs) continue;
     float from = float(which * v_boards.y) * each, to = min(from + float(v_boards.y) * each, size / u_perMeter);
     float past = side - clamp(side, from + 0.5, max(to - 0.5, from + 0.5));
