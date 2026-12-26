@@ -22,7 +22,13 @@ const row: StallRow = {
   shoppers: { per_100m: 50, hours: HOURS },
 };
 /** The main street of the town as a market, with a stall every 5 m on both of its sides. */
-function market(minutes = MORNING, rain = 0, closed?: () => boolean, hours = row.hours) {
+function market(
+  minutes = MORNING,
+  rain = 0,
+  closed?: () => boolean,
+  hours = row.hours,
+  shoppers = row.shoppers,
+) {
   const town = crowdTown(MORNING);
   town.until(() => false, 0.2);
   const { net } = town.parts();
@@ -35,9 +41,11 @@ function market(minutes = MORNING, rain = 0, closed?: () => boolean, hours = row
         side,
         hours: [hours.from * 60, hours.to * 60],
       });
+  // Nobody sells anything to those who are only out for the evening.
+  if (shoppers && 'evening' in shoppers) stalls.length = 0;
   const tiles = () => [{ tile: home, stalls }] as never;
   const it = new Market(tiles, () => rows),
-    rows = [{ ...row, hours }];
+    rows = [{ ...row, hours, shoppers }] as StallRow[];
   const view = new View(net.plan, town.bounds, closed);
   const signs: MarketSigns = { minutes, rain };
   const step = (dt: number, traffic: Traffic = () => [], now: CrowdNet = net, seen = view) =>
@@ -108,6 +116,25 @@ describe('how full it is', () => {
     for (let i = 0; i < 1500; i++) t.step(0.12, undefined, net);
     expect(t.folk().length).toBeLessThan(0.75 * before);
     expect(t.folk().every(({ done }) => done)).toBe(true);
+  });
+
+  it('has those who are out for the evening stroll along its edges, more of them on its busy nights', () => {
+    const evening = {
+      tables: [[18, 0], [20, 0.4], [25, 0]],
+      busy: { weekdays: [5], tables: [[18, 0], [20, 1], [25, 0]] },
+    } as const; // prettier-ignore
+    const strollers = { per_100m: 40, evening, pace: 3 } as unknown as StallRow['shoppers'];
+    const t = market(20 * 60, 0, undefined, { from: 0, to: 24 }, strollers);
+    const quiet = t.folk().length;
+    expect(quiet).toBeGreaterThan(30);
+    later(20, () => t.step(0.05));
+    const walk = t.folk().filter(({ phase }) => phase === 'walks');
+    const aside = walk.filter(({ off, way }) => Math.abs(off) > way.half - 1.8);
+    // The others are just pushed past somebody, or on their way over.
+    expect(aside.length).toBeGreaterThan(0.75 * walk.length);
+    t.signs.weekday = 5;
+    later(120, () => t.step(0.05));
+    expect(t.folk().length).toBeGreaterThan(1.4 * quiet);
   });
 
   it('slows the traffic by the same measure, and not in other years', () => {

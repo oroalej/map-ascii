@@ -647,7 +647,7 @@ Four original one-speaker calls with fifteen other wordings, for the crowds of `
 
 ## An evening outside (2026-12-26)
 
-Two original one-speaker calls with nine other wordings, for the streets of `life.nightlife`, as cheers with `conditions.works`. **No native speaker has checked them.** With these the catalog has 776 of 800 entries.
+Two original one-speaker calls with nine other wordings, for the streets of `life.nightlife`, as cheers with `conditions.works`. **No native speaker has checked them.** With these the catalog has 778 of 800 entries.
 
 | ID | Bikol | Said by |
 | --- | --- | --- |

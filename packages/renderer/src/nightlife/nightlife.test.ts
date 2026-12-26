@@ -147,6 +147,49 @@ describe('Nightlife', () => {
       life.step(scene(tile, { time: 1006 + t, now: 1006 + t, minutes: 120 + Math.min(61, t) }));
     expect(life.agents.filter(({ kind }) => kind === 'person')).toHaveLength(0);
   });
+  it('starts with a few places, and motorcycles roll in as it fills', () => {
+    const life = new Nightlife([street]);
+    const bikes = () => called(life, LABELS.bike);
+    life.step(scene(tile, { minutes: 18 * 60 + 0.1 }));
+    expect(life.agents).toEqual([]);
+    let moved = 0;
+    const before = new Map<number, number>();
+    for (let t = 0; t <= 1200; t++) {
+      const now = 1000 + t / 4;
+      life.step(scene(tile, { time: now, now, minutes: 18 * 60 + 1 + t / 10 }));
+      for (const { drawSeed, lat, parked } of bikes()) {
+        const last = before.get(drawSeed);
+        if (last !== undefined && Math.abs(last - lat) > 1e-7) moved++;
+        // From one frame to the next none is anywhere else.
+        expect(Math.abs((last ?? lat) - lat) * 111_320).toBeLessThan(0.8);
+        if (last === lat) expect(parked).toBe(true);
+        before.set(drawSeed, lat);
+      }
+    }
+    expect(moved).toBeGreaterThan(10);
+    expect(bikes().length).toBeGreaterThan(8);
+  });
+  it('lets one of them finish, whoever else comes or goes, and has no waiter jump', () => {
+    const life = new Nightlife([street]);
+    const said = new Map<number, Set<number>>();
+    const waiters = new Map<number, readonly [number, number]>();
+    for (let t = 0; t < 600; t += 0.5) {
+      const time = 1000 + t;
+      life.step(scene(tile, { time, now: time }));
+      for (const { emoji, drawSeed } of life.agents)
+        if (emoji) said.set(Math.floor(time / 7), (said.get(Math.floor(time / 7)) ?? new Set()).add(drawSeed)); // prettier-ignore
+      const there = new Set<number>();
+      for (const { drawSeed, lng, lat } of called(life, LABELS.waiter)) {
+        there.add(drawSeed);
+        const last = waiters.get(drawSeed);
+        if (last) expect(Math.hypot((lng - last[0]) * 108_000, (lat - last[1]) * 111_320)).toBeLessThan(0.8); // prettier-ignore
+        waiters.set(drawSeed, [lng, lat]);
+      }
+      for (const seed of waiters.keys()) if (!there.has(seed)) waiters.delete(seed);
+    }
+    expect(said.size).toBeGreaterThan(20);
+    for (const who of said.values()) expect(who.size).toBe(1);
+  });
   it('has no light, songs or lit bulbs in a brownout, and people stay', () => {
     const life = new Nightlife([street]);
     life.step(scene(tile, { dark: () => true }));

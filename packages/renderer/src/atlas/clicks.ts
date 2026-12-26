@@ -89,6 +89,7 @@ export const clearTaps = (atlas: AtlasState) => {
     wild.wildlife?.clear();
     wild.water?.clear();
     wild.fields?.clear();
+    atlas.nightlife.all?.clear();
     events.festive?.update(undefined);
     answers.touching = [];
     answers.clouds?.clear();

@@ -162,6 +162,7 @@ const NIGHTLIFE: Record<Extract<Interaction, { kind: 'nightlife' }>['of'], reado
     { name: 'laugh', after: 0.45 },
   ],
   empty: [{ name: 'knock', rate: 1.25, gain: 0.7 }],
+  guest: [{ name: 'greeting' }],
   waiter: [{ name: 'greeting' }],
   grill: [{ name: 'steam', rate: 1.35, gain: 0.6 }],
   bike: [{ name: 'tricycleHorn', rate: 1.2 }],

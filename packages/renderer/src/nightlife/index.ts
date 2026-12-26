@@ -15,9 +15,9 @@ import type { LifeTile } from '../life/simulate';
 import type { WindNow } from '../life/wind';
 import type { LiveTouch } from '../touch/touches';
 import { hourTurned, type WildCue } from '../wildlife/scene';
-import { atGrill, bike, stands, waiter } from './crew';
+import { atGrill, type Bay, bayOf, park, parkedAt, type Round, roundOf, waiter } from './crew';
 import { LABELS } from './labels';
-import { BIKES, type Front, frontsOf, isKnown, isOut, type Seat, TABLE } from './fronts';
+import { BIKES, type Front, frontsOf, isKnown, isOut, TABLE } from './fronts';
 import { lightOf, type NightLight, smoke, strings } from './lights';
 import { EVENING, type Extra, found, type Hour, show, step, type Table } from './tables';
 
@@ -47,6 +47,7 @@ const TAGS = { says: 81, mood: 82, words: 83, cooks: 84 } as const;
 /** What a click on them gets: at a table, from the cook, and from the waiter. */
 const ANSWERS: Readonly<Record<NightThing, readonly EmojiMood[]>> = {
   table: ['cheers', 'laugh', 'wave', 'beer'],
+  guest: ['wave', 'hungry', 'happy'],
   grill: ['yummy', 'thumbs', 'hot'],
   waiter: ['wave', 'thumbs', 'working'],
   // Nobody is there to say anything.
@@ -85,10 +86,11 @@ type Place = {
   tables: Table[];
   /** Since when it has been raining too hard to stay, s of life's clock. */
   wet: number | undefined;
-  /** Fixed while they are in view. */
-  bikes: readonly { seat: Seat; agent: Extra }[];
+  bays: readonly Bay[];
+  round: Round | undefined;
 };
-export type NightThing = 'table' | 'empty' | 'waiter' | 'grill' | 'bike';
+export type NightThing = 'table' | 'guest' | 'empty' | 'waiter' | 'grill' | 'bike';
+type Turn = { nth: number; seed?: number | undefined; mood?: EmojiMood | undefined; line?: string | undefined }; // prettier-ignore
 /** What of it is in view, for the legend. */
 export type NightSeen = 'night-tables' | 'grills';
 
@@ -103,10 +105,12 @@ export class Nightlife {
   readonly fastest = 0;
   private readonly kept = new Map<number, Place>();
   private last: { time: number; minutes: number } | undefined;
-  private unlit: ReadonlySet<number> = new Set();
+  private readonly unlit = new Set<number>();
   private asked = -Infinity;
   private poked: { seed: number; until: number; mood: EmojiMood } | undefined;
   private pokes = 0;
+  /** Who has something to say in this turn, and what: only one of them, until it is over. */
+  private turn: Turn | undefined;
   private lines: { from: NightScene['dialogue'] } & Record<
     'at-table' | 'at-grill',
     readonly DialogueChoice[]
@@ -133,7 +137,8 @@ export class Nightlife {
     for (const own of this.kept.keys()) if (!known.has(own)) this.kept.delete(own);
     if (now - this.asked >= LOOKS) {
       this.asked = now;
-      this.unlit = new Set(near.flatMap(({ own, plot }) => (dark(plot.middle) ? [own] : [])));
+      this.unlit.clear();
+      for (const { own, plot } of near) if (dark(plot.middle)) this.unlit.add(own);
     }
 
     const agents: Extra[] = [],
@@ -146,13 +151,17 @@ export class Nightlife {
       const open = !scene.gale && isOut(front, share);
       const hour: Hour = { time, taken: Math.min(1, share * 1.1), rain };
       let place = this.kept.get(front.own);
-      if (!place) this.kept.set(front.own, (place = this.find(front, open, hour)));
+      if (!place) {
+        this.kept.set(front.own, (place = find(front, open, hour)));
+        if (dark(front.plot.middle)) this.unlit.add(front.own);
+      }
       if (rain < EVENING.rain) place.wet = undefined;
       else place.wet ??= time;
       const wetFor = place.wet === undefined ? 0 : time - place.wet;
       for (const table of place.tables) step(table, front, open, hour, wetFor);
+      for (const bay of place.bays) park(bay, open, hour.taken, time);
       const out = place.tables.some(({ stage }) => stage !== 'stored');
-      if (!out && !open) continue;
+      if (!out && !open && !place.bays.some((bay) => parkedAt(front, bay, time))) continue;
 
       const lit = !this.unlit.has(front.own);
       if (wide < FAR.strings) touches.push(strings(front, lit, front.own));
@@ -184,20 +193,9 @@ export class Nightlife {
     ];
   }
 
-  private find(front: Front, open: boolean, hour: Hour): Place {
-    return {
-      front,
-      tables: front.tables.map((seat) => found(seat, open, hour)),
-      wet: hour.rain >= EVENING.rain ? -Infinity : undefined,
-      bikes: front.bikes
-        .filter((seat) => open && stands(seat, hour.taken))
-        .map((seat) => ({ seat, agent: bike(front, seat) })),
-    };
-  }
-
   /** Everybody at a place, and from afar as many as have room beside each other. */
   private people(place: Place, { time, wide, tall, leans, paintOf }: NightScene, out: Extra[]) {
-    const { front, tables, bikes } = place;
+    const { front, tables, bays } = place;
     const [wx, wy] = front.plot.way.map(Math.abs) as [number, number];
     // How far apart characters are along the front and across it, m.
     const [cols, rows] = ROOM.table;
@@ -212,12 +210,16 @@ export class Nightlife {
       show(table, front, look, out);
     }
     if (wide < FAR.waiters) {
-      const one = waiter(front, tables, time);
+      place.round = roundOf(front, tables, time, place.round);
+      const one = waiter(front, place.round, time);
       if (one) out.push(one);
     }
     const gap = Math.min((ROOM.bike * wide) / Math.max(wx, 1e-3), (ROOM.bike * tall) / Math.max(wy, 1e-3)); // prettier-ignore
     const next = Math.max(1, Math.ceil(gap / BIKES.along - 0.25));
-    for (const { seat, agent } of bikes) if ((seat.own - front.own) % next === 0) out.push(agent);
+    for (const bay of bays) {
+      const one = (bay.seat.own - front.own) % next === 0 && parkedAt(front, bay, time);
+      if (one) out.push(one);
+    }
   }
 
   /** Has one of them say something, and whoever the visitor clicked. */
@@ -237,28 +239,45 @@ export class Nightlife {
       return agents;
     }
     this.poked = undefined;
-    const { every, lasts, words, cooks } = SAYS;
-    const turn = Math.floor(time / every),
-      dice = (tag: number) => sample(turn, 0, tag);
-    if (wide > FAR.waiters || time - turn * every >= lasts) return agents;
+    const { every, lasts } = SAYS;
+    const nth = Math.floor(time / every);
+    if (wide > FAR.waiters || time - nth * every >= lasts) return agents;
+    if (this.turn?.nth !== nth) this.turn = { nth, ...this.choose(nth, agents, near, dialogue) };
+    const { seed, mood, line } = this.turn;
+    const one = seed !== undefined && agents.find((agent) => agent.drawSeed === seed);
+    // They may have got up since.
+    if (!one || !(isTable(one) || isCook(one))) return agents;
+    if (mood) says(one, mood, `${nth}`);
+    else if (line) {
+      const speech = { id: `nightlife/${nth}`, exchangeId: line, line: 0 };
+      agents[agents.indexOf(one)] = { ...one, speech };
+    }
+    return agents;
+  }
+
+  /** Who has the turn, and what they have to say. */
+  private choose(
+    nth: number,
+    agents: readonly Extra[],
+    near: readonly Front[],
+    dialogue: NightScene['dialogue'],
+  ): Omit<Turn, 'nth'> {
+    const { words, cooks } = SAYS,
+      dice = (tag: number) => sample(nth, 0, tag);
     const pick = <T>(all: readonly T[], tag: number) => all[Math.floor(dice(tag) * all.length)];
     if (dice(TAGS.words) < words) {
       const cook = dice(TAGS.cooks) < cooks && pick(agents.filter(isCook), TAGS.says);
       const line = pick(this.linesOf(cook ? 'at-grill' : 'at-table', dialogue), TAGS.mood);
       const one = cook || pick(agents.filter(isTable), TAGS.says);
-      if (!line || !one) return agents;
-      const speech = { id: `nightlife/${turn}`, exchangeId: line.id, line: 0 };
-      agents[agents.indexOf(one)] = { ...one, speech };
-      return agents;
+      return { seed: one?.drawSeed, line: line?.id };
     }
     const one = pick(agents.filter(isTable), TAGS.says);
-    if (!one) return agents;
+    if (!one) return {};
     const kind = near.find(({ plot, half, deep }) => {
       const [x, y] = plot.of([one.lng, one.lat]);
       return Math.abs(x) <= half + 1 && y >= 0 && y <= deep;
     })?.kind;
-    says(one, pick(MOODS[kind ?? 'eatery'], TAGS.mood)!, `${turn}`);
-    return agents;
+    return { seed: one.drawSeed, mood: pick(MOODS[kind ?? 'eatery'], TAGS.mood) };
   }
 
   private linesOf(at: 'at-table' | 'at-grill', dialogue: NightScene['dialogue']) {
@@ -283,14 +302,23 @@ export class Nightlife {
 
   clear() {
     this.kept.clear();
-    this.last = this.poked = undefined;
+    this.last = this.poked = this.turn = undefined;
     if (this.agents.length || this.touches.length || this.lights.length)
       this.agents = this.touches = this.lights = this.places = this.seen = [];
   }
 }
 
+const find = (front: Front, open: boolean, hour: Hour): Place => ({
+  front,
+  tables: front.tables.map((seat) => found(seat, open, hour)),
+  bays: front.bikes.map((seat) => bayOf(seat, open, hour.taken)),
+  wet: hour.rain >= EVENING.rain ? -Infinity : undefined,
+  round: undefined,
+});
+
 const THINGS: Readonly<Partial<Record<string, NightThing>>> = {
   [LABELS.empty]: 'empty',
+  [LABELS.walks]: 'guest',
   [LABELS.waiter]: 'waiter',
   [LABELS.grill]: 'grill',
   [LABELS.cook]: 'grill',

@@ -224,7 +224,7 @@ export type Interaction = { lng: number; lat: number } &
     /** What stands on a map that leans (raised/) was clicked: a gate or a wall, or a thing under a roof on columns. */
     | { kind: 'stands'; of: 'court' | 'pumps' | 'roof' | 'gate' | 'wall' | 'fence' | 'hedge' }
     /** What people have outside in the evening (nightlife/) was clicked. */
-    | { kind: 'nightlife'; of: 'table' | 'empty' | 'waiter' | 'grill' | 'bike' }
+    | { kind: 'nightlife'; of: 'table' | 'guest' | 'empty' | 'waiter' | 'grill' | 'bike' }
     /** Something in a burning house breaks: a beam, or a window (fire/sight.ts). */
     | { kind: 'fire'; did: 'cracks' | 'bursts' }
     /** A wave slaps against a wall or a fence (storm/swells.ts), more or less hard, 0-1. */

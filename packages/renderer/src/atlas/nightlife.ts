@@ -6,7 +6,6 @@ import { metersPerCssPx } from '../passes';
 import { tiltOf } from '../tilt';
 import { type AtlasState, lifeActive } from './state';
 import { storming } from './weather';
-import { inPast } from './timeline';
 import { view, viewBounds } from './view';
 import { currentRain, worldWind } from './weather';
 
@@ -25,13 +24,15 @@ export const withNightlife = (atlas: AtlasState, agents: VisibleAgent[]): Visibl
   const streets = options.cityLife?.nightlife;
   if (!streets) return agents;
   const clock = { minutes: day.cityMinutes, weekday: day.cityWeekday };
+  const { all } = nightlife;
+  // Only in today's city, as those who stroll and drive there. Once the evening is over, whoever is
+  // still there carries the tables in.
   const on =
     camera.zoom > FROM_ZOOM &&
     lifeActive(atlas) &&
-    !inPast(atlas) &&
+    atlas.timeline.era === undefined &&
     !atlas.timeline.playbill.story?.quiet &&
-    streets.some((street) => tablesTaken(street, clock) > 0);
-  const { all } = nightlife;
+    (!!all?.agents.length || streets.some((street) => tablesTaken(street, clock) > 0));
   if (!all) {
     if (!on || nightlife.asked) return agents;
     nightlife.asked = true;

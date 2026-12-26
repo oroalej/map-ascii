@@ -282,6 +282,6 @@ export function frontsOf(tile: LifeTile, streets: readonly NightStreet[]): reado
 export function isOut({ street: { heart }, plot, opens }: Front, share: number): boolean {
   if (share <= 0) return false;
   const of = !heart || Math.hypot(...plot.of(heart.at)) < heart.radius_m ? 1 : heart.elsewhere;
-  // The last ones to open are the first to close.
-  return opens < of * Math.min(1, 0.25 + 1.5 * share);
+  // The last ones to open are the first to close; and none opens at once with all the others.
+  return opens < of * Math.min(1, 0.25 * Math.min(1, share / 0.06) + 1.5 * share);
 }
