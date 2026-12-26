@@ -1007,6 +1007,15 @@ A pack file `grounds/<slug>.json` with a `landfill` or with `tilled` fields (sch
 - `tilled`: a list of fields, each with `ring`, `bearing_deg` (the way its strips run), `lies` (`plowed`, `harrowed` or `planted`: what it is like where nobody works) and `worked` for the ones that have tractors.
 - Farm plots, their crews and the mapped surface keep out of both (`Grounds.taken`, `raster/grounds.ts`).
 
+### Roads that aren't open yet, and power stations
+
+Both go into the pack's `grounds/<slug>.json` and through step 16 into `<city>.grounds.json`.
+
+- **`roads`**: a list, each with its `name`, `osm_ids`, `width_m`, `main` (a main road or a side street) and `pieces` in order. A piece has a `line`, what it is `made` of so far (`concrete` or `earth`), `from`, the first year a satellite saw it, and `shut`, which of its ends (`start`, `end`) have a barrier. Leave a gap where nothing is built yet. Once the road opens and OpenStreetMap and the published tiles have it as a street, take it out here.
+- **`station`**: `name`, `osm_id`, the fenced `yard`, the `gravel` in it, the middles of its `gates`, `frames` (OSM's `power=portal`: a post at each point), `buses` (the wires between them), `banks` (four corners round rows of capacitor racks), `transformers` (`at`, `bearing_deg`) and `height_m`.
+- **`power_lines`**: `name`, `osm_id`, `kv`, `towers` one by one, `height_m` and how many `wires`. An end that is a frame of the station gets no pylon.
+- Say in the sources' notes which heights and places are estimates.
+
 ### Food places and dishes
 
 City packs may add `dishes/<slug>.json`: `dish/<slug>` ID, localized name and description, origin (`local`, `regional`, `contested`, `elsewhere`, `unknown`), 3–5 sourced facts and sources. Local and regional origins are relative to the city pack; geographic names belong in curated text. Landmark `known_for` IDs must resolve within that city. Optional `signatures` and `pasalubong` items have a name, optional note and source index into the landmark's sources. Dish facts index their own sources.

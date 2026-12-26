@@ -6,6 +6,7 @@
 import type { ClosedRoad } from '@atlas/shared';
 import { drawSeedOf, sample } from '../../life/exhaust';
 import type { VisibleAgent } from '../../life/simulate';
+import type { LngLatBounds } from '../../life/procession';
 import type { StreetWork, WorksThing } from '../../life/street-works';
 import { Paint } from '../../life/vehicles';
 import { apart, clamp } from '../../math';
@@ -34,6 +35,8 @@ export const ROADWORK = {
   near: [1.4, 2.5],
 } as const;
 const TAG = 0x80ad;
+/** Some 20 m, degrees. */
+const NEAR = 2e-4;
 
 type Thing = readonly [kind: WorksThing['kind'], back: number, aside: number, length: number, width: number, name: string]; // prettier-ignore
 /** What lies at the end of the piece they are at, m back from there and to the side, and how large it is, m. */
@@ -69,20 +72,29 @@ export class RoadWork implements Troop {
   readonly today = true;
   private laid: { era: number | undefined; of: Laid } | undefined;
   private readonly strollers = new Strollers();
+  /** West, south, east and north of all of them, with who is just out of view. */
+  private readonly around: LngLatBounds | undefined;
   private poked: LngLat | undefined;
   private readonly waved = new Map<number, number>();
 
   constructor(
     private readonly roads: readonly ClosedRoad[],
     private readonly ground: Ground,
-  ) {}
+  ) {
+    const all = roads.flatMap(({ line }) => line);
+    const [lngs, lats] = [all.map(([lng]) => lng), all.map(([, lat]) => lat)];
+    if (all.length)
+      this.around = [Math.min(...lngs) - NEAR, Math.min(...lats) - NEAR, Math.max(...lngs) + NEAR, Math.max(...lats) + NEAR]; // prettier-ignore
+  }
 
   update(scene: WildScene): Wild {
     const { wide, bounds, time, minutes, midnight, storm, rain, era } = scene;
     const { ground } = this;
     const poked = this.poked && ground.meters(this.poked);
     this.poked = undefined;
-    if (!this.roads.length || wide > ROADWORK.far) return {};
+    const { around } = this;
+    if (!around || wide > ROADWORK.far) return {};
+    if (around[0] > bounds[2] || around[2] < bounds[0] || around[1] > bounds[3] || around[3] < bounds[1]) return {}; // prettier-ignore
     if (!this.laid || this.laid.era !== era)
       this.laid = { era, of: layRoads(this.roads, (at) => ground.meters(at), era) };
     const { ends, stocks, site, walks } = this.laid.of;

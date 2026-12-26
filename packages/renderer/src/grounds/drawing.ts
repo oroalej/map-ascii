@@ -47,9 +47,17 @@ const unwrapped = (origin: readonly number[], near: Spot) =>
 export function viewed(
   { far }: Pick<Laid, 'far'>,
   ground: Ground,
-  { view, slots, box, metersPerPx }: Parameters<Drawing>[3],
+  frame: Parameters<Drawing>[3],
 ): Box | undefined {
-  if (isFar(view.camera) || metersPerPx * box[0] > far) return;
+  if (!isFar(frame.view.camera) && frame.metersPerPx * frame.box[0] <= far)
+    return viewOf(ground, frame);
+}
+
+/** The ground in view, m, from however far. */
+export function viewOf(
+  ground: Ground,
+  { view, slots, box, metersPerPx }: Parameters<Drawing>[3],
+): Box {
   const [x, y] = ground.meters([view.camera.lng, view.camera.lat]);
   const [w, h] = [slots[0] * box[0] * metersPerPx * 0.6, slots[1] * box[1] * metersPerPx * 0.6];
   return [x - w, y - h, x + w, y + h];
