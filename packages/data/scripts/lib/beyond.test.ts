@@ -41,7 +41,7 @@ it('starts no farther out than the camera goes, and leaves out what only shows f
   const past = line([0.15, 0.01], [0.16, 0.02]);
   const out = beyondFeatures([feature('far', past, [6, 11]), feature('both', past, [6, 16])], city);
   expect(out.map(({ properties, tippecanoe }) => [properties.id, tippecanoe.minzoom])).toEqual([
-    ['both', 12],
+    ['both', 15],
   ]);
 });
 

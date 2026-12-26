@@ -108,13 +108,14 @@ export async function buildUtilityTiles(
   bounds: BBox,
   buildDir: string,
   territory?: Territory,
+  scope?: string,
 ) {
   const base = await openUtilityArchive(basePath);
   try {
     const features: AtlasFeature[] = [];
     for await (const f of readFeatures(mergedPath)) features.push(f as AtlasFeature);
     const catalog = await utilityLampCatalog(base.archive);
-    const generated = generateUtilities(features, bounds, catalog, territory);
+    const generated = generateUtilities(features, bounds, catalog, territory, scope);
     const header = await base.archive.getHeader();
     const worstLatitude = Math.max(Math.abs(bounds[1]), Math.abs(bounds[3]));
     const tileMeters =

@@ -1,4 +1,4 @@
-import { copyFile, mkdir, stat } from 'node:fs/promises';
+import { copyFile, mkdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { coverOf } from '@atlas/shared';
 import { CityOverlayCover } from '@atlas/shared/schemas';
@@ -25,15 +25,22 @@ export const step: Step = {
   async run({ city, buildDir, outDir }) {
     const territory = Territory.parse(await readJson(join(buildDir, files.territory)));
     const past = beyondTerritory(territory);
-    if (!past) {
+    const outputs = {
+      tiles: join(outDir, `${city.slug}.beyond.pmtiles`),
+      cover: join(outDir, `${city.slug}.beyond.json`),
+    };
+    // Those of a build when something was still left out would be laid over the city's own.
+    const nothing = async () => {
+      for (const path of Object.values(outputs)) await rm(path, { force: true });
       console.log('  nothing is left out');
-      return;
-    }
+    };
+    if (!past) return nothing();
     const all: AtlasFeature[] = [];
     for (const file of [files.merged, files.pastHouses])
       for await (const feature of readFeatures(join(buildDir, file)))
         all.push(feature as AtlasFeature);
     const features = beyondFeatures(all, territory);
+    if (!features.length) return nothing();
 
     const folder = join(buildDir, files.beyond);
     const input = join(folder, 'beyond.geojsonl'),
@@ -62,7 +69,7 @@ export const step: Step = {
       // Poles keep off the houses past the line too, which are in a file of their own.
       const whole = join(folder, 'all.geojsonl');
       await writeFeatures(whole, all);
-      await buildUtilityTiles(base, built, whole, reach, folder, past);
+      await buildUtilityTiles(base, built, whole, reach, folder, past, 'beyond/');
     }
     const done = derive ? built : base;
 
@@ -75,11 +82,8 @@ export const step: Step = {
       await close();
     }
     await mkdir(outDir, { recursive: true });
-    await copyFile(done, join(outDir, `${city.slug}.beyond.pmtiles`));
-    await writeJson(
-      join(outDir, `${city.slug}.beyond.json`),
-      CityOverlayCover.parse(coverOf(COVER_ZOOM, covered)),
-    );
+    await copyFile(done, outputs.tiles);
+    await writeJson(outputs.cover, CityOverlayCover.parse(coverOf(COVER_ZOOM, covered)));
     const across = features.filter(({ properties }) => properties.whole).length;
     console.log(
       `  ${features.length} features past the line, ${across} of them across it; ` +

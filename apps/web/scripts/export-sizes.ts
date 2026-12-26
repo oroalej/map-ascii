@@ -23,7 +23,7 @@ const BUDGETS = {
   lay: 8 * KB,
   quarters: 10 * KB,
   greens: 800 * KB,
-  beyond: 3 * MB,
+  beyond: 2 * MB,
   roofs: 8 * KB,
 };
 

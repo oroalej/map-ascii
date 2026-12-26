@@ -4,8 +4,8 @@ import type { AtlasFeature } from '../03-normalize';
 import { OPEN_ID_PREFIX } from './open-buildings';
 import { inTerritory, removeVoid, type Territory } from './territory';
 
-/** From where it shows: no farther out than any camera goes. */
-export const BEYOND_ZOOM = 12;
+/** From where it shows: the map's tiles are of no lower zoom, as the camera goes no farther out. */
+export const BEYOND_ZOOM = 15;
 
 /** The city's features, and apart from them the open buildings whose middle lies past its line. */
 export function splitHouses(
