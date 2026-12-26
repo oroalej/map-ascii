@@ -114,7 +114,10 @@ export function startSoundscape(
   atlas: Pick<Atlas, 'getSurroundings' | 'on'>,
   city: string,
   life:
-    | Pick<RuntimeCityLife, 'sounds' | 'schedules' | 'peddlers' | 'rhythm' | 'rhythm_days'>
+    | Pick<
+        RuntimeCityLife,
+        'sounds' | 'schedules' | 'peddlers' | 'rhythm' | 'rhythm_days' | 'stalls'
+      >
     | undefined,
   context: AudioContext,
 ): () => void {
@@ -140,7 +143,10 @@ export function startSoundscape(
       .then((places) => {
         if (stopped) return;
         const at = (ids: readonly string[]) => places.filter(({ id }) => ids.includes(id));
-        if (market) local.markets = { sites: at(market.places), hours: market.hours };
+        const crowds = life?.stalls?.flatMap(({ spacing_m, shoppers }) =>
+          spacing_m && shoppers ? [shoppers.hours] : [],
+        );
+        if (market) local.markets = { sites: at(market.places), hours: market.hours, crowds };
         const towers = at(ringing?.places ?? []);
         if (!towers.length) return;
         local.churches = towers;

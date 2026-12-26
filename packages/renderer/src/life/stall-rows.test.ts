@@ -1,9 +1,10 @@
 import type { StallRow } from '@atlas/shared';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { metersPerUnit } from '../raster/geometry';
 import { activityLevels, STALL_ROWS } from './config';
 import { LifeBuilder, LifeLine } from './geometry';
-import { hashString, LifeWorld, TileLife } from './simulate';
+import { closeIn, marketPace, MARKET_STREET } from './market-street';
+import { hashString, LifeWorld, type Mover, TileLife } from './simulate';
 
 const tile = { z: 16, x: 55192, y: 30264 };
 const perMeter = 1 / metersPerUnit(tile);
@@ -72,4 +73,56 @@ it('has them pull their tarps out as it rains, and fold them away afterwards', (
   expect(see(10, 1).every(({ tarp }) => tarp?.open === 1 && !tarp.folds)).toBe(true);
   expect(see(7, 0).some(({ tarp }) => tarp?.folds)).toBe(true);
   expect(see(16, 0).some(({ tarp }) => tarp)).toBe(false);
+});
+
+describe('a market street', () => {
+  const market: StallRow = {
+    ...row,
+    spacing_m: 4,
+    shoppers: {
+      per_100m: 60,
+      hours: [
+        [5, 0],
+        [8, 1],
+        [19, 0],
+      ],
+    },
+  };
+  it('has uneven stalls, under umbrellas, sheets or only their awnings', () => {
+    const stalls = life([market]).stalls.filter(({ hours }) => hours);
+    expect(stalls.length).toBeGreaterThan(60);
+    const forms = stalls.map(({ cover }) => cover?.form);
+    for (const form of ['umbrella', 'sheet', undefined])
+      expect(forms.filter((one) => one === form).length).toBeGreaterThan(stalls.length / 12);
+    const back = stalls.map(({ y, side }) => ((y - 1500) / perMeter) * side - WIDE / 2);
+    expect(Math.min(...back)).toBeGreaterThanOrEqual(STALL_ROWS.curb - 1e-6);
+    expect(Math.max(...back) - Math.min(...back)).toBeGreaterThan(0.5);
+    expect(life([row]).stalls.some(({ cover, room }) => cover ?? room)).toBe(false);
+  });
+
+  it('has a stall come nearer to the curb where a wall is behind it, or lose its place', () => {
+    const [stall] = life([market]).stalls.filter(({ hours }) => hours);
+    const { x, y } = stall!;
+    const off = () => ((stall!.y - 1500) / perMeter) * stall!.side;
+    expect(closeIn(stall!, () => false)).toBe(false);
+    expect([stall!.x, stall!.y]).toEqual([x, y]);
+    expect(closeIn(stall!, () => !!stall!.tucked && off() < WIDE / 2 + 0.6)).toBe(true);
+    expect(off()).toBeCloseTo(WIDE / 2 + MARKET_STREET.close, 5);
+  });
+
+  it('slows whoever drives there the more the fuller it is, but for a siren', () => {
+    const tile = life([market]);
+    const [[line, full]] = [...tile.marketLines] as [[number, { full: number }]];
+    const on = { line } as Mover,
+      fast = 9 * perMeter,
+      pace = (m = on) => marketPace(tile, m, fast) / perMeter;
+    expect(pace()).toBeCloseTo(9);
+    full.full = 0.5;
+    const half = pace();
+    full.full = 1;
+    expect(pace()).toBeCloseTo(MARKET_STREET.pace.full);
+    expect(half).toBeGreaterThan(pace());
+    expect(pace({ line: line + 1 } as Mover)).toBeCloseTo(9);
+    expect(pace({ line, vehicle: 'ambulance', emergency: { lights: true } } as never)).toBeCloseTo(9); // prettier-ignore
+  });
 });

@@ -37,6 +37,27 @@ export type StallCover = {
   along: number;
 };
 
+/** The cloth of the umbrellas, every other panel of two colors; and the sheets, and their stripes. */
+export const UMBRELLAS = [
+  [0xff3b3b, 0xffe04a],
+  [0x2f8dff, 0xf4f4f4],
+  [0x35d07a, 0xffe04a],
+  [0xff5fae, 0xf4f4f4],
+  [0xffb52e, 0xff3b3b],
+  [0x9a6bff, 0x6fe3ff],
+  [0xf4f4f4, 0xff3b3b],
+  [0x22c7c7, 0xffb52e],
+] as const;
+export const SHEETS = [
+  [0x3f8cff, 0x9cc4ff],
+  [0xff8a3c, 0xffc08a],
+  [0x3fc46a, 0xf4f4f4],
+  [0xff4f4f, 0xf4f4f4],
+  [0xd8d2c0, 0x9c947f],
+  [0xf2c53d, 0xfff0b0],
+  [0xc76bff, 0xf0c8ff],
+] as const;
+
 export function coverOf(rng: () => number): StallCover | undefined {
   const { umbrellas, sheets, askew } = MARKET_STREET;
   const which = rng(),

@@ -160,6 +160,7 @@ export class Market {
     const wanted = this.ways.map((way) => this.wanted(way, signs, wet, view));
     const all = wanted.reduce((sum, { most }) => sum + most, 0),
       share = Math.min(1, MARKET.most / Math.max(1, all));
+    const moved: Shopper[] = [];
     this.ways.forEach((way, i) => {
       const { spots, most } = wanted[i]!;
       if (!spots.length) {
@@ -173,12 +174,13 @@ export class Market {
       const { folk } = way;
       for (const one of folk)
         if (this.move(one, dt, signs, wet) && view.near(one, 2 * MARKET.beyond)) {
-          // Whoever goes on into the next street is in its list from now on.
           if (one.way === way) folk[kept++] = one;
-          else one.way.folk.push(one);
+          else moved.push(one);
         } else leave(one);
       folk.length = kept;
     });
+    // Whoever went on into the next street is in its list from now on.
+    for (const one of moved) one.way.folk.push(one);
   }
 
   *people(): Generator<readonly [Shopper, boolean, Doing | undefined]> {

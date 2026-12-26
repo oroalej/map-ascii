@@ -51,6 +51,7 @@ import type { SeasonState } from './index';
 import type { Known } from './life/simulate';
 import { fireworkShellCount } from './fireworks-layout';
 import { Paint } from './life/vehicles';
+import { UMBRELLAS } from './life/market-street';
 import { TARP_SIDES } from './life/tarps';
 import { driesHow } from './life/year';
 import { CLASS_LABELS, themes, type ClassStyle, type Theme, type ThemeName } from './theme';
@@ -69,7 +70,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'courts' | 'pumps' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
+  | `info:${'shops' | 'tarps' | 'covers' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'courts' | 'pumps' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -532,6 +533,14 @@ export function legendEntries(
       label: 'Tarps over market stalls (simulated)',
       glyphs: far ? '###' : '|%#%|',
       color: thing(TARP_SIDES.blue),
+    });
+  if (life && visibleAt('life_person', zoom) && has('covers'))
+    entries.push({
+      id: 'info:covers',
+      classes: [],
+      label: 'Umbrellas and sheets over market stalls (simulated)',
+      glyphs: far ? '%##' : '(=O=)#=#',
+      color: thing(UMBRELLAS[1][0]),
     });
   for (const fluff of [false, true]) {
     const blooms = inView?.blooms?.filter((kind) => !!kind.fluff === fluff);

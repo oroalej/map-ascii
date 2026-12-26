@@ -4,23 +4,13 @@
  */
 import { clamp } from '../../math';
 import type { VisibleAgent } from '../../life/simulate';
-import type { StallCover } from '../../life/market-street';
+import { SHEETS, type StallCover, UMBRELLAS } from '../../life/market-street';
 import { Flag } from '../../shaders/drawings/agents';
 import { artCells, type Stamp } from '../stamps';
 import { STALL_ROOM, TALL } from './figures';
 import { add } from './list';
 import type { Pen } from './pen';
 import { figure } from './stamp';
-
-/** The cloth of the umbrellas, every other panel; and the sheets, and their stripes. */
-const UMBRELLAS = [
-  ...[[0xff3b3b, 0xffe04a], [0x2f8dff, 0xf4f4f4], [0x35d07a, 0xffe04a], [0xff5fae, 0xf4f4f4]],
-  ...[[0xffb52e, 0xff3b3b], [0x9a6bff, 0x6fe3ff], [0xf4f4f4, 0xff3b3b], [0x22c7c7, 0xffb52e]],
-] as const; // prettier-ignore
-const SHEETS = [
-  ...[[0x3f8cff, 0x9cc4ff], [0xff8a3c, 0xffc08a], [0x3fc46a, 0xf4f4f4], [0xff4f4f, 0xf4f4f4]],
-  ...[[0xd8d2c0, 0x9c947f], [0xf2c53d, 0xfff0b0], [0xc76bff, 0xf0c8ff]],
-] as const; // prettier-ignore
 
 /** How far towards the vendor an umbrella's middle is, and a sheet's, of how far off they stand. */
 const BACK = { umbrella: 0.62, sheet: 0.55 } as const;
@@ -73,7 +63,7 @@ export function sheetStamp(
         }
         if (weave === 1) return Math.floor(u / 1.5 + 99) & 1 ? '=a' : '#p';
         if (weave === 2) return (Math.floor(u / 3 + 99) + Math.floor(v / 3 + 99)) & 1 ? '%a' : '#p';
-        return Math.abs(v) < aspect / 2 && large ? '=a' : '#p';
+        return deep > 4 * aspect && Math.abs(v) < aspect / 2 ? '=a' : '#p';
       }),
     ),
   );

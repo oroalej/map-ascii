@@ -1,0 +1,167 @@
+import type { RhythmCurve, StallRow } from '@atlas/shared';
+import { describe, expect, it } from 'vitest';
+import { crowdTown, VIEW } from '../testing/crowd-town';
+import { home, homePm } from '../testing/service';
+import { fillMarkets, Market, MARKET, type MarketSigns } from './market';
+import { View } from './net';
+import type { Driven, Traffic } from './walkers';
+
+const MORNING = 8 * 60,
+  HOURS: RhythmCurve = [
+    [5, 0],
+    [7, 1],
+    [10, 1],
+    [14, 0.3],
+    [19, 0],
+  ];
+const row: StallRow = {
+  id: 'market',
+  roads: ['row 250'],
+  hours: { from: 5, to: 19 },
+  spacing_m: 5,
+  shoppers: { per_100m: 50, hours: HOURS },
+};
+/** The main street of the town as a market, with a stall every 5 m on both of its sides. */
+function market(minutes = MORNING, rain = 0, closed?: () => boolean) {
+  const town = crowdTown(MORNING);
+  town.until(() => false, 0.2);
+  const { net } = town.parts();
+  const stalls = [];
+  for (let x = 110; x < 490; x += 5)
+    for (const side of [1, -1] as const)
+      stalls.push({ x: x * homePm, y: (250 + side * 7.5) * homePm, side, hours: [300, 1140] });
+  const tiles = () => [{ tile: home, stalls }] as never;
+  const it = new Market(tiles, () => rows),
+    rows = [row];
+  const view = new View(net.plan, town.bounds, closed);
+  const signs: MarketSigns = { minutes, rain, busy: 1 };
+  const step = (dt: number, traffic: Traffic = () => [], fresh = false, now = net) =>
+    it.step(dt, signs, now, view, traffic, fresh);
+  step(0.1, undefined, true);
+  return { market: it, net, signs, step, folk: () => it.ways.flatMap(({ folk }) => folk) };
+}
+const later = (seconds: number, each: () => void) => {
+  for (let t = 0; t < seconds; t += 0.05) each();
+};
+
+describe('how full it is', () => {
+  it('goes by the hour, the rain and what an event leaves of it', () => {
+    const many = (...of: Parameters<typeof market>) => market(...of).folk().length;
+    const full = many();
+    // 480 m of street in view, and some around it.
+    expect(full).toBeGreaterThan(200);
+    expect(full).toBeLessThanOrEqual(MARKET.most + 4);
+    expect(many(14 * 60) / full).toBeLessThan(0.45);
+    expect(many(MORNING, 1) / full).toBeLessThan(0.55);
+    expect(many(4 * 60)).toBe(0);
+    expect(many(20 * 60)).toBe(0);
+    expect(many(MORNING, 0, () => true)).toBe(0);
+  });
+
+  it('changes one by one, through the doors, and not all at once', () => {
+    const t = market();
+    const before = t.folk().length;
+    t.signs.minutes = 14 * 60;
+    t.step(0.1);
+    expect(t.folk().length).toBeGreaterThan(before - 3);
+    later(90, () => t.step(0.05));
+    expect(t.folk().length).toBeLessThan(0.75 * before);
+    expect(t.folk().some(({ phase }) => phase === 'goes')).toBe(true);
+  });
+
+  it('slows the traffic by the same measure, and not in other years', () => {
+    const rows = [{ shoppers: row.shoppers!, full: 0 }];
+    const lives = [{ marketLines: new Map([[1, rows[0]!]]) }] as never;
+    fillMarkets(lives, { minutes: MORNING, rain: 0, busy: 1 }, true);
+    expect(rows[0]!.full).toBe(1);
+    fillMarkets(lives, { minutes: MORNING, rain: 1, busy: 1 }, true);
+    expect(rows[0]!.full).toBeCloseTo(MARKET.wet);
+    fillMarkets(lives, { minutes: MORNING, rain: 0, busy: 1 }, false);
+    expect(rows[0]!.full).toBe(0);
+  });
+});
+
+describe('the shoppers', () => {
+  it('look at stalls, haggle and go on with more bags, one at each stall', () => {
+    const t = market();
+    const bags = () => t.folk().reduce((sum, one) => sum + (one.bags ?? 0), 0) / t.folk().length;
+    const before = bags(),
+      seen = new Set<string>();
+    later(60, () => {
+      t.step(0.05);
+      for (const { phase } of t.folk()) seen.add(phase);
+    });
+    expect(seen).toContain('looks');
+    expect(seen).toContain('haggles');
+    expect(bags()).toBeGreaterThan(before);
+    const fronts = t.folk().flatMap(({ front }) => front ?? []);
+    expect(new Set(fronts).size).toBe(fronts.length);
+    for (const one of t.folk())
+      expect(one.pose === 'gesture', one.phase).toBe(one.phase === 'haggles');
+  });
+
+  it('get on past each other without a jump, and stay in their street', () => {
+    const t = market();
+    const was = new Map(t.folk().map((one) => [one, { x: one.x, y: one.y, walked: one.walked }]));
+    let most = 0;
+    later(30, () => {
+      t.step(0.05);
+      for (const one of t.folk()) {
+        const from = was.get(one);
+        if (from) most = Math.max(most, Math.hypot(one.x - from.x, one.y - from.y));
+        was.set(one, { x: one.x, y: one.y, walked: one.walked });
+        if (one.phase === 'walks')
+          expect(Math.abs(one.off)).toBeLessThanOrEqual(one.way.half + 0.7);
+      }
+    });
+    expect(most).toBeLessThan(0.16);
+    const far = t.folk().filter(({ walked }) => walked > 3).length;
+    expect(far / t.folk().length).toBeGreaterThan(0.6);
+  });
+
+  it('make way for whoever drives through, and close behind them again', () => {
+    const t = market();
+    const car = { hx: 1, hy: 0, v: 1.9, length: 2.6, width: 1.5 };
+    const y = t.net.plan.from(home, { x: 0, y: 250 * homePm }).y,
+      from = t.net.plan.from(home, { x: 120 * homePm, y: 0 }).x;
+    let [x, hit, all] = [from, 0, 0];
+    later(100, () => {
+      x += car.v * 0.05;
+      const drives: Driven = { ...car, x, y };
+      t.step(0.05, () => [drives]);
+      if (x < from + 12) return;
+      for (const one of t.folk()) {
+        if (Math.abs(one.x - x) > 1.3) continue;
+        all++;
+        hit += +(Math.abs(one.y - y) < 0.75 + 0.25);
+      }
+    });
+    expect(all).toBeGreaterThan(500);
+    expect(hit / all).toBeLessThan(0.02);
+    const middle = t.folk().filter((one) => one.x < x - 30 && Math.abs(one.y - y) < 1.4);
+    expect(middle.length).toBeGreaterThan(5);
+  });
+
+  it('stay as they are when other streets are loaded', () => {
+    const t = market();
+    later(5, () => t.step(0.05));
+    const before = new Map(t.folk().map((one) => [one, one.x]));
+    const again = crowdTown(MORNING);
+    again.until(() => false, 0.2);
+    t.step(0.05, undefined, false, { ...t.net, streets: again.parts().net.streets });
+    const kept = t.folk().filter((one) => before.has(one));
+    expect(kept.length).toBeGreaterThan(before.size - 5);
+    for (const one of kept) expect(Math.abs(one.x - before.get(one)!)).toBeLessThan(0.2);
+  });
+});
+
+it('fills a street without stalls with people who only stroll', () => {
+  const { spacing_m: _, ...avenue } = row;
+  const town = crowdTown(MORNING);
+  town.world.setStallRows([avenue]);
+  town.until(() => false, 3);
+  const strolls = town.sees().filter(({ fieldLabel }) => fieldLabel === 'Person out for a stroll');
+  expect(strolls.length).toBeGreaterThan(50);
+  expect(new Set(strolls.map(({ drawSeed }) => drawSeed)).size).toBe(strolls.length);
+  expect(strolls.some(({ bags }) => bags)).toBe(false);
+});
