@@ -108,6 +108,8 @@ export type Seen =
   | 'termites'
   | 'screens'
   | 'billboards'
+  | 'landfill'
+  | 'large-fields'
   | 'courts'
   | 'pumps'
   | 'golf'

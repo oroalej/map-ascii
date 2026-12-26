@@ -54,7 +54,7 @@ export type Tool = Exclude<StreetWork, 'haul' | 'push' | 'halt' | 'beckon' | 'be
  * a pile.
  */
 export type WorksThing = {
-  kind: RepairThing | SlabThing | 'sack' | CheckpointThing | BuildingThing | CrashThing;
+  kind: RepairThing | SlabThing | 'sack' | 'dump' | CheckpointThing | BuildingThing | CrashThing;
   length: number;
   width: number;
   amount?: number;

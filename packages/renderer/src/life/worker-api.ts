@@ -9,6 +9,7 @@ import type {
   ShopSchedule,
   TrafficMix,
   FlywayConfig,
+  Landfill,
   PeddlerConfig,
   RuntimeAccidents,
   RuntimeCrowds,
@@ -380,6 +381,9 @@ export function createLifeWorkerApi(
     },
     setFarmland(farmland: LifeInit['farmland']) {
       world.setFarmland(farmland);
+    },
+    setLandfills(landfills: readonly Landfill[] | undefined) {
+      world.setLandfills(landfills);
     },
     setEmergency(data?: EmergencyData) {
       // Its stage may be still to come.
