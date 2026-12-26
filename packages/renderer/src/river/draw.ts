@@ -3,7 +3,7 @@
  * characters: after the ground's and before whoever moves. What stands still is worked out as often as
  * the ground is, the rest in every frame, all of it only on water.
  */
-import { characterMeters, ramp } from '../characters';
+import { ASCII, characterMeters, ramp } from '../characters';
 import { Marked, windUniforms, type DrawingFrame, drawingUniforms } from '../drawings/frame';
 import { nightAt } from '../drawings/night';
 import { flatRiver, layRiver } from '../drawings/low';
@@ -51,8 +51,8 @@ import { WEEDS } from './weeds';
 import type { Post, Way } from './ways';
 
 export const RIVER = {
-  /** From how much ground to a character, m, the lights and the waves fade, to where there are none. */
-  far: [3.4, 5.2],
+  /** From how much ground to a character, m, the lights and the waves fade, to where a river is one band (`bandShows`). */
+  far: [3.6, ASCII.far[1]],
   /** Two crests are at least so many rows of characters apart, or they would run together. */
   rows: 2.3,
   /** No more lamps than this lie in the water of a view. */
