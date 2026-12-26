@@ -38,6 +38,14 @@ it('ships the street that is rebuilt with what comes in from the sides and its r
   expect(paved[0]!.instead).toHaveLength(1);
 });
 
+it('ships the hot springs: hot pools and a cold one', () => {
+  const [springs] = groundsFrom(file)!.springs!;
+  const heats = springs!.pools.map(({ heat }) => heat);
+  // Four warm ones of 25 to 39 °C and the cold water across the stream (the pack's sources).
+  expect(heats.filter((heat) => heat > 26)).toHaveLength(4);
+  expect([Math.min(...heats), Math.max(...heats)]).toEqual([25, 39]);
+});
+
 it('has the ground where somebody builds, and says when each building was begun', () => {
   const { sites = [] } = groundsFrom(file)!;
   expect(sites.map(({ id }) => id).sort()).toEqual(['almeda-highway-ground', 'panganiban-housing']);

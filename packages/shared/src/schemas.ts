@@ -528,6 +528,51 @@ export const TilledGround = z.strictObject({
   worked: z.literal(true).optional(),
   lies: z.enum(TILLED),
 });
+/**
+ * Hot springs that people bathe in (grounds.ts): their pools, how warm each is and where its steps go in,
+ * the paved ground round them, and the ways there. The first path begins at the gate.
+ */
+export const SpringsGround = z
+  .strictObject({
+    lawn: SimpleRing,
+    decks: z.array(SimpleRing).min(1),
+    pools: z
+      .array(
+        z.strictObject({
+          ring: SimpleRing,
+          heat_c: z.number().min(10).max(60),
+          depth_m: z.number().min(0.2).max(3),
+          steps: LngLat,
+        }),
+      )
+      .min(1)
+      .max(12),
+    paths: z.array(z.array(LngLat).min(2)).min(1),
+    bridges: z.array(z.tuple([LngLat, LngLat])).default([]),
+    lamps: z.array(LngLat).default([]),
+    trees: z
+      .array(
+        z.strictObject({
+          at: LngLat,
+          height_m: z.number().min(2).max(40),
+          crown_m: z.number().min(1).max(20),
+        }),
+      )
+      .default([]),
+    hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+    from: Year.optional(),
+  })
+  .refine(({ hours: [opens, closes] }) => opens < closes, 'hot springs open before they close')
+  .refine(({ paths, pools }) => {
+    // Every place that one gets to from the gate, by corners that paths share.
+    const met = new Set([String(paths[0]![0])]);
+    for (let before = 0; before < met.size;) {
+      before = met.size;
+      for (const path of paths)
+        if (path.some((at) => met.has(String(at)))) for (const at of path) met.add(String(at));
+    }
+    return pools.every(({ steps }) => met.has(String(steps)));
+  }, "paths lead from the gate to every pool's steps");
 /** The work on ground cleared to build on, most of it made up (grounds.ts). */
 const BuildingWork = z.strictObject({
   haul: z.array(LngLat).min(2),
@@ -1360,7 +1405,7 @@ export function contentSchemas(languages?: readonly string[]) {
 
   /**
    * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
-   * group of ponds, a landfill, a yard of road machines, fields that tractors work, open country or ground cleared to build on. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   * group of ponds, a landfill, a yard of road machines, fields that tractors work, open country, hot springs or ground cleared to build on. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
    */
   const LaidGrounds = z
     .strictObject({
@@ -1371,6 +1416,7 @@ export function contentSchemas(languages?: readonly string[]) {
       landfill: LandfillGround.optional(),
       depot: DepotGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
+      springs: SpringsGround.optional(),
       open: OpenGround.optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
       rebuilt: RebuiltStreetGround.optional(),
@@ -1389,6 +1435,7 @@ export function contentSchemas(languages?: readonly string[]) {
           v.landfill,
           v.depot,
           v.tilled,
+          v.springs,
           v.open,
           v.site,
           v.roads,
@@ -1398,7 +1445,7 @@ export function contentSchemas(languages?: readonly string[]) {
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, a building site, a closed road, a rebuilt street, a power station or a power line',
+          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, a power station or a power line',
         path: ['golf'],
       },
     );
@@ -1845,7 +1892,7 @@ export const CityLay = z.custom<LayFile>((value) => {
     return false;
   }
 }, 'invalid lay');
-/** `<city>.grounds.json`: a golf course, ponds, a landfill, large fields and building sites that no map has (grounds.ts). */
+/** `<city>.grounds.json`: a golf course, ponds, a landfill, large fields, hot springs and building sites that no map has (grounds.ts). */
 export const CityGrounds = z.custom<Grounds>(isGrounds, 'invalid grounds');
 /** `<city>.gatherings.json`: where its schools gather, and when (gatherings.ts). */
 export const CityGatheringsFile = z.custom<CityGatherings>(isGatheringsShape, 'invalid gatherings');

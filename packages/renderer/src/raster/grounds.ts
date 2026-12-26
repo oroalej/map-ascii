@@ -1,6 +1,6 @@
 /**
  * What no map has of a city's grounds (`<city>.grounds.json`, @atlas/shared grounds.ts), as features of
- * the tiles they lie in: the tile worker adds the golf course, the ponds, the ground cleared to build on, the roads that aren't open
+ * the tiles they lie in: the tile worker adds the golf course, the ponds, the hot springs, the ground cleared to build on, the roads that aren't open
  * yet and the power station's yard beside those of the city's archive. It leaves out the fields that
  * were taken for the course's own grass, the trees that stood where there is a road or gravel now, and
  * the street that a new road took the place of; and a street that is rebuilt is as wide as it gets.
@@ -26,6 +26,8 @@ export const GroundKind = {
   golf: 'leisure=golf_course',
   carts: 'golf=cartpath',
   pond: 'water=pond',
+  /** Its rim is a wall and no bank: nothing grows by it, and no fish live in it. */
+  pool: 'leisure=swimming_pool',
   cleared: 'landuse=construction',
   closed: 'highway=construction',
   power: 'power=substation',
@@ -41,7 +43,7 @@ const VERGE = 1.5,
 type Cleared = { of: 'building' | 'tree' } & (
   { in: readonly (readonly TilePoint[])[] } | { along: readonly TilePoint[]; by: number }
 );
-/** From where a tree is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
+/** From where a tree or a lamp is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
 const CLOSE = { from: 16, past: EXTENT / 16 } as const;
 
 /** A coconut palm in a field, m: some are up to 6 m higher. */
@@ -75,7 +77,7 @@ const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
 
 /** The features of a tile of the year `era`, or of today, and the outlines of the courses there. */
 function groundsIn(
-  { courses, ponds, open, roads = [], stations = [], sites = [], streets: rebuilt = [] }: Grounds,
+  { courses, ponds, open, roads = [], stations = [], sites = [], springs = [], streets: rebuilt = [] }: Grounds,
   tile: TileAddress,
   era: number | undefined,
 ) {
@@ -115,6 +117,21 @@ function groundsIn(
   for (const [i, { ring, from = -Infinity }] of ponds.entries())
     if (era === undefined || era >= from)
       area(ring, { id: `grounds:pond-${i + 1}`, class: 'water_area', kind: GroundKind.pond });
+  for (const { id, lawn, decks, pools, lamps, trees, from = -Infinity } of springs) {
+    if ((era !== undefined && era < from) || !area(lawn, { id: `grounds:${id}`, class: 'grass', kind: 'landuse=grass' })) continue; // prettier-ignore
+    for (const [i, ring] of decks.entries())
+      area(ring, { id: `grounds:${id}/deck-${i + 1}`, class: 'paving', kind: 'place=square' });
+    for (const [i, { ring }] of pools.entries())
+      area(ring, { id: `grounds:${id}/pool-${i + 1}`, class: 'water_area', kind: GroundKind.pool });
+    if (tile.z < CLOSE.from) continue;
+    for (const [i, [lng, lat, height, crown]] of trees.entries())
+      tree(`${id}/tree-${i + 1}`, [lng, lat], { height, crown });
+    for (const [i, place] of lamps.entries()) {
+      const at = put(place);
+      if (Math.min(at.x, at.y) < 0 || Math.max(at.x, at.y) > EXTENT) continue;
+      features.push({ type: 1, properties: { id: `grounds:${id}/lamp-${i + 1}`, class: 'furniture', variant: 'lamp', lamp_style: 'lantern' }, loadGeometry: () => [[at]] }); // prettier-ignore
+    }
+  }
   // No tree and no grass of before is left where the ground was cleared (cell.ts: what is `wild` lies under it).
   for (const site of sites) {
     if (era !== undefined && era < (site.from ?? -Infinity)) continue;

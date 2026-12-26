@@ -9931,6 +9931,69 @@
       ]
     },
     {
+      "moods": ["soaking"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kaimbong kan tubig!",
+          "en": "The water is so warm!",
+          "fil": "Ang init-init ng tubig!"
+        },
+        {
+          "bcl": "Hay, karahay sa hawak!",
+          "en": "Ah, so good for the body!",
+          "fil": "Hay, ang sarap sa katawan!"
+        },
+        {
+          "bcl": "Pahingalo nguna kita!",
+          "en": "Let's rest a while!",
+          "fil": "Pahinga muna tayo!"
+        },
+        {
+          "bcl": "Nawara an pagal ko!",
+          "en": "I'm not tired anymore!",
+          "fil": "Nawala ang pagod ko!"
+        },
+        {
+          "bcl": "Dai pa ako mahawas!",
+          "en": "I'm not getting out yet!",
+          "fil": "Hindi pa ako aahon!"
+        },
+        {
+          "bcl": "Hilinga an aso kan tubig!",
+          "en": "Look at the steam!",
+          "fil": "Tingnan mo ang singaw!"
+        }
+      ]
+    },
+    {
+      "moods": ["icy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Brrr! Kalipot kan tubig!",
+          "en": "Brrr! The water is so cold!",
+          "fil": "Brrr! Ang lamig ng tubig!"
+        },
+        { "bcl": "Nagtatakig na ako!", "en": "I'm shivering!", "fil": "Nanginginig na ako!" },
+        {
+          "bcl": "Balik kita sa maimbong!",
+          "en": "Back to the warm one!",
+          "fil": "Balik tayo sa mainit!"
+        },
+        {
+          "bcl": "Hali sa bukid an tubig!",
+          "en": "The water is from the mountain!",
+          "fil": "Galing sa bundok ang tubig!"
+        },
+        {
+          "bcl": "Kalipot, alagad marhay!",
+          "en": "Cold, but good!",
+          "fil": "Malamig, pero masarap!"
+        }
+      ]
+    },
+    {
       "moods": ["unopened"],
       "subjects": ["person"],
       "lines": [

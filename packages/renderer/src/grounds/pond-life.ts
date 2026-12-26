@@ -13,7 +13,7 @@ import { crewOf } from '../wildlife/fisher-look';
 import { inside } from '../wildlife/plane';
 import type { LngLat, Troop, Wild, WildScene } from '../wildlife/scene';
 import { bankOf, egretAt, EGRETS, loopOf, roundAt, type Bank, type Loop } from './pond-ways';
-import { off, unit } from './ways';
+import { off, turned, unit } from './ways';
 
 export const POND_LIFE = {
   /** Up to how much ground a character covers, m, one sees the boat, and the birds. */
@@ -193,12 +193,4 @@ export class PondLife implements Troop {
 /** A bank drawn in toward the middle, to such a share. */
 function within({ ring, middle: [x, y] }: Bank, share: number): Bank {
   return bankOf(ring.slice(1).map(([a, b]): Spot => [x + (a - x) * share, y + (b - y) * share]));
-}
-
-/** A way turned toward another, no farther than that, radians. */
-function turned(from: Spot, to: Spot, most: number): Spot {
-  const now = Math.atan2(from[1], from[0]);
-  const by = Math.atan2(from[0] * to[1] - from[1] * to[0], from[0] * to[0] + from[1] * to[1]);
-  const way = now + Math.max(-most, Math.min(most, by));
-  return [Math.cos(way), Math.sin(way)];
 }
