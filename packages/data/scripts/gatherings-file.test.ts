@@ -1,9 +1,13 @@
 import { gzipSync } from 'node:zlib';
-import { CityGatheringsFile } from '@atlas/shared/schemas';
+import { City, CityGatheringsFile } from '@atlas/shared/schemas';
 import { describe, expect, it } from 'vitest';
 import { YARD } from './lib/yards';
 
 const generated = import.meta.glob('../../../apps/web/public/tiles/naga.gatherings.json', {
+  eager: true,
+  import: 'default',
+});
+const packs = import.meta.glob('../../content/cities/naga/city.json', {
   eager: true,
   import: 'default',
 });
@@ -26,6 +30,16 @@ describe('the gatherings that are shipped', () => {
       expect([-south, east, south, -east][faces]).toBeGreaterThan(0.1);
       expect(doors.length).toBeLessThanOrEqual(4);
     }
+  });
+
+  it('has the high schools of the universities too, one of them in its own colors', () => {
+    const pack = City.parse(Object.values(packs)[0]);
+    const { also = [], uniforms = [] } = pack.gatherings!.ceremony!;
+    const yards = new Map(file.yards.map((yard) => [yard.school, yard]));
+    expect(also.length).toBeGreaterThan(3);
+    for (const { school } of also) expect(yards.has(school)).toBe(true);
+    for (const { school } of uniforms) expect(yards.get(school)!.wears).toHaveLength(2);
+    expect(file.yards.filter(({ wears }) => wears)).toHaveLength(uniforms.length);
   });
 
   it('has the oval beside its stand', () => {

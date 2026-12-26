@@ -67,7 +67,13 @@
       "weekday": 1,
       "at": 425,
       "flag": "PH",
-      "also": [{ "school": "osm:way/871497903", "near": [123.2337, 13.6459] }],
+      "also": [
+        { "school": "osm:way/871497903", "near": [123.2337, 13.6459] },
+        { "school": "osm:way/222268858", "near": [123.185179, 13.63033] },
+        { "school": "osm:way/276457427", "near": [123.1883, 13.6285] },
+        { "school": "osm:way/383244706", "near": [123.1828, 13.625] }
+      ],
+      "uniforms": [{ "school": "osm:way/871497903", "shirt": "#a9cdf5", "legs": "#46589c" }],
       "sources": [
         {
           "title": "Republic Act No. 8491, the Flag and Heraldic Code of the Philippines, section 18",
@@ -78,6 +84,26 @@
           "title": "DepEd Order No. 40, s. 1989: flag ceremony in schools",
           "url": "https://www.deped.gov.ph/?p=11759",
           "note": "Pupils stand in formation and face the flag while it goes up, and pledge to it after that. The hour, how many come, that they stand by class with their teachers beside them, and how they walk to their rooms are illustrative. Which corner of the grounds each school uses was found by the pipeline, from the open ground nearest to its buildings, not surveyed."
+        },
+        {
+          "title": "Ateneo de Naga University: History, and Facts and Figures",
+          "url": "https://www.adnu.edu.ph/history/",
+          "note": "The first flag ceremony of the Senior High School, on June 6, 2016, was held in front of the Four Pillars, the front of the main building on Ateneo Avenue; Facts and Figures (https://www.adnu.edu.ph/facts-figures/) has the Senior High School there, and the grade school and junior high school in Pacol. That the front is the side toward the avenue's end is read from the outline and the road."
+        },
+        {
+          "title": "Ateneo de Naga University Junior High School Student Handbook, 2026 revised edition",
+          "url": "https://www.adnu.edu.ph/wp-content/uploads/2026/10/ADNU-JHS-Student-Handbook-2026-Revised-Edition.pdf",
+          "note": "Powder blue polo or blouse, dark navy pants or skirt. Navy is drawn lighter than it is, or it could not be seen on a dark map. What pupils of the other schools wear is illustrative."
+        },
+        {
+          "title": "University of Nueva Caceres: programs",
+          "url": "https://unc.edu.ph/unc-undergraduate-programs/",
+          "note": "Kindergarten, elementary, junior and senior high school on its campus, whose pupils line up on its open ground."
+        },
+        {
+          "title": "Universidad de Sta. Isabel de Naga (Wikipedia)",
+          "url": "https://en.wikipedia.org/wiki/Universidad_de_Sta._Isabel_de_Naga",
+          "note": "Its Basic Education Department, from preschool to senior high school, is on the main campus."
         }
       ]
     },

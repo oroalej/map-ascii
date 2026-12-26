@@ -2112,6 +2112,10 @@ export const GatheringsSchema = z.strictObject({
         .array(z.strictObject({ school: OsmAreaId, near: LngLat }))
         .min(1)
         .optional(),
+      uniforms: z
+        .array(z.strictObject({ school: OsmAreaId, shirt: dye, legs: dye }))
+        .min(1)
+        .optional(),
       sources: Sources,
     })
     .optional(),

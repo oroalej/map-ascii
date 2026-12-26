@@ -49,6 +49,8 @@ export type CeremonyConfig = {
   flag: 'PH';
   /** Schools that OSM has as something else, such as the university they are part of, and about where their yard is. */
   also?: { school: string; near: [lng: number, lat: number] }[];
+  /** What pupils wear where it is known, as #rrggbb; the others are in white shirts. */
+  uniforms?: { school: string; shirt: string; legs: string }[];
   sources: Source[];
 };
 /** The city pack's `gatherings`. */
@@ -71,11 +73,13 @@ export type SchoolYard = {
   pole: [east: number, south: number];
   /** Where the buildings that they go into are nearest, m east and south of the middle. */
   doors: [east: number, south: number][];
+  /** The color of its pupils' shirts and of what they wear below, if not white over blue or red. */
+  wears?: [shirt: number, legs: number];
 };
 export type CityGatherings = {
   version: 1;
   calendar: SchoolCalendar;
-  ceremony?: Omit<CeremonyConfig, 'sources' | 'also'>;
+  ceremony?: Omit<CeremonyConfig, 'sources' | 'also' | 'uniforms'>;
   venues: RuntimeVenue[];
   yards: SchoolYard[];
 };

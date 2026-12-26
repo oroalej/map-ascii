@@ -1,11 +1,17 @@
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { type CeremonyConfig, type City, type CityGatherings, isRoofBuilding } from '@atlas/shared';
+import {
+  type CeremonyConfig,
+  type City,
+  type CityGatherings,
+  type SchoolYard,
+  isRoofBuilding,
+} from '@atlas/shared';
 import { CityGatheringsFile, CityMeta } from '@atlas/shared/schemas';
 import type { Feature, Position } from 'geojson';
 import { clearanceWidth } from './lib/geo';
 import { readFeatures, readJson, writeJson } from './lib/io';
-import { yardOf, type SchoolGrounds } from './lib/yards';
+import { yardOf, type Obstacles, type SchoolGrounds } from './lib/yards';
 import { files, type Step } from './step';
 
 type Props = { id?: string; class?: string; kind?: string; height?: number; crown?: number; width?: number }; // prettier-ignore
@@ -57,6 +63,20 @@ export async function groundsFrom(
   return { schools, obstacles: { rings, lines, dots } };
 }
 
+/** Where each school lines up, and in what, if that is known. */
+export const yardsOf = (
+  schools: readonly SchoolGrounds[],
+  obstacles: Obstacles,
+  { uniforms = [] }: Pick<CeremonyConfig, 'uniforms'>,
+): SchoolYard[] =>
+  schools.flatMap((school) => {
+    const yard = yardOf(school, obstacles);
+    if (!yard) return [];
+    const own = uniforms.find((one) => one.school === school.id);
+    const ink = (color: string) => parseInt(color.slice(1), 16);
+    return own ? { ...yard, wears: [ink(own.shirt), ink(own.legs)] as [number, number] } : yard;
+  });
+
 /** What the browser needs of the pack's own words, with the yards that were found. */
 export function gatheringsFrom(
   { calendar, ceremony, venues = [] }: NonNullable<City['gatherings']>,
@@ -88,9 +108,11 @@ export const step: Step = {
       readFeatures(join(buildDir, files.merged)),
       city.gatherings.ceremony?.also,
     );
-    const yards = city.gatherings.ceremony
-      ? schools.flatMap((school) => yardOf(school, obstacles) ?? [])
-      : [];
+    const { ceremony } = city.gatherings;
+    const yards = ceremony ? yardsOf(schools, obstacles, ceremony) : [];
+    // A yard that somebody has asked for by its place is not lost silently.
+    for (const { school } of ceremony?.also ?? [])
+      if (!yards.some((yard) => yard.school === school)) throw new Error(`no room for a yard at ${school}`); // prettier-ignore
     const file = CityGatheringsFile.parse(gatheringsFrom(city.gatherings, yards));
     await writeJson(join(outDir, `${city.slug}.gatherings.json`), file);
     const here = yards.filter(({ at: [lng, lat] }) => lng > bounds[0] && lng < bounds[2] && lat > bounds[1] && lat < bounds[3]); // prettier-ignore

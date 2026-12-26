@@ -98,6 +98,18 @@ describe('the flag ceremony', () => {
     expect(show(LIVE.raises + 5, { zoom: 15 }).count('@#')).toBe(0);
   });
 
+  it('is in white, or in what a school is known to wear', () => {
+    /** How many characters are far bluer than white is. */
+    const blue = (of: SchoolYard) => {
+      const { stage } = drawn(assembly(), { ...live(LIVE.raises + 5), gathering: { yards: [of], from: 0, since: 5 } }, near); // prettier-ignore
+      let sum = 0;
+      for (let i = 0; i < stage.marks.length; i += 4)
+        if (stage.marks[i + 3] && stage.marks[i + 2]! - stage.marks[i]! > 40) sum++;
+      return sum;
+    };
+    expect(blue({ ...yard, wears: [0xa9cdf5, 0x46589c] })).toBeGreaterThan(blue(yard) + 100);
+  });
+
   it('has the flag unfold as it goes up, and out all day after', () => {
     const cloth = (at: number) => show(at, { zoom: 19 }).count('=<>');
     expect(cloth(LIVE.raises)).toBeGreaterThan(0);

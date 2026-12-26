@@ -137,10 +137,10 @@ export function assembly(): Festivity {
       shown.add('assembly-rows');
       const dice = sample(own, 4, 691);
       const coat = weather.cover > 0 && sample(own, 8, 691) < coats;
-      let shirt = teacher ? BLOUSES[own % BLOUSES.length]! : SHIRT;
+      let shirt = teacher ? BLOUSES[own % BLOUSES.length]! : (yard.wears?.[0] ?? SHIRT);
       if (coat) shirt = RAINCOATS[own & 3]!;
       const hair = !teacher && dice < 0.22 ? RIBBONS[own % 3]! : HAIR[own % 3]!;
-      const legs = teacher ? 0x6a6f86 : SKIRTS[(pupil.of * 7) % 3]!;
+      const legs = teacher ? 0x6a6f86 : (yard.wears?.[1] ?? SKIRTS[(pupil.of * 7) % 3]!);
       let arms: Parameters<typeof shouldered>[4] = '##';
       if (walks) arms = (beat + own) & 3;
       else if (wave && Math.hypot(x - wave.at[0], y - wave.at[1]) < ANSWERS.reach)
@@ -159,7 +159,7 @@ export function assembly(): Festivity {
     if (phase !== 'over' && at > 0.2 * course.hushes && at < course.streams + 8 && !isOff(frame)) {
       const { leader, hands } = atPole(yard);
       const hauls = phase === 'raises' ? (stage.beat(2.4) & 1 ? '/#' : '#\\') : '##';
-      for (const [i, hand] of hands.entries()) draw(hand, [0xffe27a, SKIRTS[0]!, HAIR[i]!], faces, hauls); // prettier-ignore
+      for (const [i, hand] of hands.entries()) draw(hand, [0xffe27a, yard.wears?.[1] ?? SKIRTS[0]!, HAIR[i]!], faces, hauls); // prettier-ignore
       const conducts = phase === 'raises' ? (stage.beat(1.6) & 1 ? '\\/' : '##') : phase === 'pledges' ? raised(yard) : '##'; // prettier-ignore
       draw(leader, [0xff9a5a, 0x5a6076, HAIR[1]!], faces + Math.PI, conducts, false);
     }
