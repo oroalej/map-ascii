@@ -99,6 +99,7 @@ const drawnNow = (
     source,
   } = atlas;
   const { lighting, shadows } = picture.still!;
+  const grounds = wild.grounds.now(atlas);
   const tilt = tiltOf(atlas.tilt, v);
   return (
     modules.drawings &&
@@ -117,7 +118,7 @@ const drawnNow = (
       touches:
         wild.fields?.touches.length ||
         wild.wildlife?.touches.length ||
-        wild.grounds.now(atlas)?.touches.length ||
+        grounds?.touches.length ||
         storm.sights?.touches.length ||
         watered(atlas)?.touches.length ||
         atlas.nightlife.all?.touches.length ||
@@ -129,7 +130,7 @@ const drawnNow = (
               ...(wild.fields?.touches ?? []),
               ...answers.touching,
               ...(wild.wildlife?.touches ?? []),
-              ...(wild.grounds.now(atlas)?.touches ?? []),
+              ...(grounds?.touches ?? []),
               ...fire.fireTouches,
             ]
           : answers.touching,
@@ -138,9 +139,10 @@ const drawnNow = (
       raised: inPast(atlas) ? undefined : atlas.raised.all,
       boards: atlas.billboards.all?.standing,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
-      grounds: wild.grounds.now(atlas)?.draw,
-      lawns: wild.grounds.now(atlas)?.lawns,
-      steel: wild.grounds.now(atlas)?.stand,
+      grounds: grounds?.draw,
+      lawns: grounds?.lawns,
+      byways: grounds?.byways,
+      steel: grounds?.stand,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
       brooks: watered(atlas)?.drawBrooks,
@@ -297,8 +299,10 @@ const drawOver = (
       }),
       drawMoving: (at) => {
         const all = modules.drawings!.leaning(picture.programs!, { ...drawn, ...at });
-        atlas.events.festive?.draw(gl, picture.programs!, picture.targets!, all);
+        if (slopes.mountain) slopes.mountain.parted = atlas.events.festive?.parted ?? [];
         slopes.mountain?.drawUnder(gl, picture.programs!, picture.targets!, all, now);
+        // Over the wisps of cloud too, as everybody else is: a camp may lie among them.
+        atlas.events.festive?.draw(gl, picture.programs!, picture.targets!, all);
         modules.drawings!.drawMoving(gl, picture.programs!, picture.targets!, all);
         atlas.screens.all?.draw(gl, picture.programs!, picture.targets!, all);
         modules.drawings!.tellSplashes(atlas.people.lifeAgents, now, {
@@ -488,6 +492,11 @@ const drawFrame = (
     day: day.cropCalendar.dayOfYear,
     wet: atlas.weather.wetness?.wet,
     flow: atlas.weather.flow,
+    clock: {
+      time: atlas.weather.stormSince ?? sharedTime(atlas),
+      minutes: day.cityMinutes,
+      ...(day.midnight !== undefined && { midnight: day.midnight }),
+    },
   });
   wild.fields?.look({
     bounds: viewBounds(atlas),

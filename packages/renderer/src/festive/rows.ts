@@ -20,6 +20,11 @@ export const FESTIVE: readonly FestiveRow[] = [
   ['practice-class', 'Physical education class on a school field (simulated)', '#@#', 0xffe066],
   ['practice-game', 'Football game on a school field (simulated)', 'o*o', 0xff5a4e],
 
+  // On the mountain.
+  ['climb-tents', 'Tents at a camp on the mountain (simulated)', '(X)', 0xffb04a],
+  ['climb-lamps', 'Headlamps on the trail (simulated)', '*:.', 0xfff0b8],
+  ['climb-hikers', 'Hikers and their guides (simulated)', '#o#', 0xff7a4a],
+
   // The streets' processions and their Masses.
   ['street-crowd', 'Crowd at an event (simulated)', '@#@', 0xe4ded4],
   ['street-kerchiefs', 'Handkerchiefs waved (simulated)', '"*%', 0xffffff],

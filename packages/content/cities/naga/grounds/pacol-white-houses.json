@@ -1,0 +1,204 @@
+{
+  "id": "grounds/pacol-white-houses",
+  "title": "Rows of new white roofs in Pacol",
+  "estate": {
+    "from": 2026,
+    "sites": [
+      [
+        [123.259159, 13.638674],
+        [123.259233, 13.639036],
+        [123.259658, 13.639099],
+        [123.259751, 13.639243],
+        [123.260241, 13.639279],
+        [123.260471, 13.638465],
+        [123.260489, 13.637949],
+        [123.260193, 13.637588],
+        [123.259546, 13.637363],
+        [123.259361, 13.637453],
+        [123.259407, 13.637815],
+        [123.259269, 13.638267],
+        [123.259159, 13.638674]
+      ]
+    ],
+    "streets": [
+      {
+        "line": [
+          [123.259342, 13.637453],
+          [123.259592, 13.637543],
+          [123.259943, 13.637633],
+          [123.259981, 13.63795],
+          [123.25987, 13.638194],
+          [123.259787, 13.638312],
+          [123.25975, 13.638719],
+          [123.259677, 13.638972],
+          [123.259649, 13.639216]
+        ],
+        "width_m": 5,
+        "made": "earth"
+      },
+      {
+        "line": [
+          [123.259787, 13.638493],
+          [123.26012, 13.638519],
+          [123.260397, 13.638601]
+        ],
+        "width_m": 4,
+        "made": "earth"
+      }
+    ],
+    "rows": [
+      {
+        "line": [
+          [123.259246, 13.638712],
+          [123.259653, 13.638833]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.259201, 13.638859],
+          [123.259607, 13.63898]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.259338, 13.638325],
+          [123.259727, 13.638441]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.259292, 13.638472],
+          [123.259681, 13.638588]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.259764, 13.638906],
+          [123.260135, 13.639017]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.259718, 13.639053],
+          [123.260089, 13.639164]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.259903, 13.638557],
+          [123.26031, 13.638678]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.259857, 13.638704],
+          [123.260264, 13.638825]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.259872, 13.63824],
+          [123.260349, 13.638383]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.260059, 13.63787],
+          [123.260466, 13.637991]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.260013, 13.638017],
+          [123.26042, 13.638138]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.259513, 13.637683],
+          [123.259902, 13.637799]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      },
+      {
+        "line": [
+          [123.259467, 13.63783],
+          [123.259856, 13.637946]
+        ],
+        "deep_m": 12,
+        "backs": 2,
+        "house_m": 15,
+        "roof": "white",
+        "height_m": 3
+      }
+    ]
+  },
+  "status": "draft",
+  "credit": "Newest neighborhoods: traced on Copernicus Sentinel-2 pictures of 2024 to 2026 (contains modified Copernicus Sentinel data 2026).",
+  "sources": [
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Pictures of 2024-03-09, 2026-04-18, 2026-08-03 and seven dates from October to December 2026. The pictures have 10 m to a pixel, so a row of houses is one strip in them: where the rows, the lanes and the colors are comes from the pictures, and how the rows are parted into houses and how tall these are is made up. White roofs came up here between April and October 2026. They may be the 300 modular houses that the city news of 2026 tells of (https://www2.naga.gov.ph/ , \"DHSUD turns over 300 modular\"): that is a match by place and time only, so the map does not say so."
+    }
+  ]
+}

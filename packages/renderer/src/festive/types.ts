@@ -2,6 +2,7 @@
 import type {
   MeetVenue,
   ProcessionRoute,
+  RuntimeClimb,
   RuntimeSeasonConfig,
   RuntimeVenue,
   SchoolYard,
@@ -17,6 +18,7 @@ import type { Stage } from '../scenes/stage';
 import type { GroundKind } from '../touch/ground';
 import type { AssemblySeen, AssemblySound, AssemblyTap } from './assembly';
 import type { FestiveBubble } from './bubbles';
+import type { ClimbSeen, ClimbSound, ClimbTap } from './climb';
 import type { ChristmasSeen, ChristmasSound, ChristmasTap } from './christmas';
 import type { FiestaSeen, FiestaSound, FiestaTap } from './fiesta';
 import type { MeetSeen, MeetSound, MeetTap } from './meet';
@@ -34,6 +36,7 @@ export type LngLat = readonly [lng: number, lat: number];
 export type FestiveSoundKind =
   | AssemblySound
   | ChristmasSound
+  | ClimbSound
   | FiestaSound
   | MeetSound
   | NewYearSound
@@ -47,6 +50,7 @@ export type FestiveSoundKind =
 export type FestiveTapKind =
   | AssemblyTap
   | ChristmasTap
+  | ClimbTap
   | FiestaTap
   | MeetTap
   | NewYearTap
@@ -59,6 +63,7 @@ export type FestiveTapKind =
 export type FestiveSeen =
   | AssemblySeen
   | ChristmasSeen
+  | ClimbSeen
   | FiestaSeen
   | MeetSeen
   | NewYearSeen
@@ -84,6 +89,15 @@ export type FestiveSound = {
 /** The event under way: its route, how far it has got, 0-1, and whether it is a time-lapse. */
 export type FestiveEvent = { route: ProcessionRoute; progress: number; replay: boolean };
 
+/** The trail and the camp of those who climb a mountain. */
+export type Climb = {
+  of: RuntimeClimb;
+  /** What the city's clock says while it runs, s past midnight; nothing at an hour that is only shown. */
+  clock?: number | undefined;
+  /** Whether no tree is over a place in the woods there (life/woods.ts). */
+  isOpen: (at: LngLat) => boolean;
+};
+
 /** A flag ceremony in school yards, a meet at a sports complex, people who train at an oval: any of them (atlas/gatherings.ts). */
 export type Gathering = {
   yards: readonly SchoolYard[];
@@ -93,6 +107,7 @@ export type Gathering = {
   venue?: MeetVenue | undefined;
   /** An oval where people only train, and whether it is a day with classes. */
   practice?: { venue: RuntimeVenue; school: boolean } | undefined;
+  climb?: Climb | undefined;
 };
 
 export type FestiveFrame = {
@@ -152,6 +167,9 @@ export type FestiveClick = {
   feature?: FeatureInfo | null | undefined;
 };
 
+/** Where wisps of cloud part (`Festivity.parts`), and how far round it, m; the way there from the one before it is open too where it is `joined`. */
+export type Parted = { at: LngLat; reach: number; joined?: boolean };
+
 /** One part of the city's events and seasons, with whatever it keeps between frames. */
 export interface Festivity {
   /** Its people and things stand up on a map that leans (festive/stand). */
@@ -178,6 +196,8 @@ export interface Festivity {
   bubbles?(frame: FestiveFrame): readonly FestiveBubble[];
   /** What of it is on the screen, for the legend. */
   seen?(frame: FestiveFrame): readonly FestiveSeen[];
+  /** Where wisps of cloud part for its people and lights as last drawn, or they were lost among them. */
+  parts?(): readonly Parted[];
   /** Forgets what goes on: Life was switched off, or another time or event has begun. */
   clear?(): void;
 }

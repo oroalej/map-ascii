@@ -39,7 +39,13 @@ export function lifeFocusOf(agent: VisibleAgent): LifeFocus {
   if (agent.line || agent.kind === 'boat') return 'boats';
   // Whoever digs up a street is only drawn there; those who come with a truck are in the traffic.
   const digs = agent.people?.[0]?.kind === 'crew' && agent.inspectionId === undefined;
-  if (agent.vehicle === 'roller' || digs) return 'works';
+  if (
+    agent.vehicle === 'roller' ||
+    agent.vehicle === 'excavator' ||
+    agent.vehicle === 'mixertruck' ||
+    digs
+  )
+    return 'works';
   if (agent.people?.[0]?.kind === 'enforcer') return 'enforcers';
   if (agent.works?.kind === 'pothole') return 'potholes';
   // A bag of garbage goes with the truck that comes for it.

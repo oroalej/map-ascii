@@ -29,6 +29,60 @@
       "timed": ["day", "rain"]
     },
     {
+      "id": "streets-without-houses",
+      "shows": "Streets that no house was ever built along, tall grass and cattle",
+      "camera": {
+        "lat": 13.6437,
+        "lng": 123.2557,
+        "zoom": 17.2
+      }
+    },
+    {
+      "id": "new-hall",
+      "shows": "A large new building with its yard and trucks",
+      "camera": {
+        "lat": 13.6482,
+        "lng": 123.2163,
+        "zoom": 18.4
+      }
+    },
+    {
+      "id": "new-estates",
+      "shows": "Two estates full of new rows of houses",
+      "camera": {
+        "lat": 13.65,
+        "lng": 123.2528,
+        "zoom": 16.6
+      }
+    },
+    {
+      "id": "comb-streets",
+      "shows": "New streets like a comb with houses filling in",
+      "camera": {
+        "lat": 13.6425,
+        "lng": 123.2205,
+        "zoom": 17.4
+      }
+    },
+    {
+      "id": "new-streets",
+      "shows": "New streets beside San Felipe that hardly have houses yet",
+      "camera": {
+        "lat": 13.6385,
+        "lng": 123.1998,
+        "zoom": 17.2
+      }
+    },
+    {
+      "id": "white-rows",
+      "shows": "Rows of new white roofs",
+      "camera": {
+        "lat": 13.638,
+        "lng": 123.2598,
+        "zoom": 17.8
+      }
+    },
+    {
       "id": "river",
       "shows": "The river, its banks, boats and a bridge",
       "camera": {
@@ -236,6 +290,16 @@
       "camera": { "lat": 13.6466, "lng": 123.2895, "zoom": 16.5 }
     },
     {
+      "id": "grassland",
+      "shows": "The big grassland in Carolina, with pale trails across it and herds of cattle",
+      "camera": { "lat": 13.654, "lng": 123.285, "zoom": 16.2 }
+    },
+    {
+      "id": "golden-fields",
+      "shows": "Two crops a year on both sides of a tree-lined road in Carolina: gold and cut by harvesters in March and October",
+      "camera": { "lat": 13.6489, "lng": 123.2743, "zoom": 16.6 }
+    },
+    {
       "id": "landfill",
       "shows": "The landfill at work: heap, face and pit, garbage trucks and bulldozers",
       "camera": { "lat": 13.62, "lng": 123.258, "zoom": 19 }
@@ -271,6 +335,11 @@
       "camera": { "lat": 13.6187, "lng": 123.1728, "zoom": 18 }
     },
     {
+      "id": "hot-springs",
+      "shows": "Steaming pools, their paved deck and who bathes there, in a clearing below Mount Isarog",
+      "camera": { "lat": 13.67178, "lng": 123.3206, "zoom": 19.6 }
+    },
+    {
       "id": "estate",
       "shows": "Rows of houses that no map has, seen by a satellite",
       "camera": {
@@ -299,6 +368,21 @@
       "camera": { "lat": 13.6135, "lng": 123.2382, "zoom": 18 }
     },
     {
+      "id": "new-road",
+      "shows": "The new road between Pacol and Cararayan, of gravel until they pour its concrete from November 2026 on",
+      "camera": { "lat": 13.6399, "lng": 123.2386, "zoom": 19.4 }
+    },
+    {
+      "id": "rebuilt-avenue",
+      "shows": "M. T. Villanueva Avenue with its four lanes, before it is dug up from September 30, 2026 on",
+      "camera": { "lat": 13.6338, "lng": 123.1914, "zoom": 19.4 }
+    },
+    {
+      "id": "mountain-camp",
+      "shows": "The climbers' tents on the trail up Mount Isarog, in a clearing of the wood",
+      "camera": { "lat": 13.66193, "lng": 123.36578, "zoom": 18.7 }
+    },
+    {
       "id": "yard",
       "shows": "The highway department's yard: rows of yellow machines, an excavator that loads trucks, and the gate",
       "camera": { "lat": 13.62235, "lng": 123.22, "zoom": 19 }
@@ -312,6 +396,36 @@
       "id": "beyond",
       "shows": "Past the city line: roads, houses and fields go on into the next town",
       "camera": { "lat": 13.6605, "lng": 123.186, "zoom": 16.5 }
+    },
+    {
+      "id": "malls",
+      "shows": "The malls and stores on Roxas Avenue: their roofs, machines and trucks",
+      "camera": { "lat": 13.6152, "lng": 123.1918, "zoom": 17 }
+    },
+    {
+      "id": "warehouses",
+      "shows": "The warehouses in Mabolo, with container trucks and forklifts",
+      "camera": { "lat": 13.6104, "lng": 123.1803, "zoom": 17.6 }
+    },
+    {
+      "id": "maze",
+      "shows": "The Ecology Park: its hedge maze, garden paths, flower beds and playground",
+      "camera": { "lat": 13.6419, "lng": 123.2115, "zoom": 18 }
+    },
+    {
+      "id": "young-forest",
+      "shows": "Rows of young trees on the mound of the old Balatas dump",
+      "camera": { "lat": 13.6313, "lng": 123.2101, "zoom": 18.2 }
+    },
+    {
+      "id": "padyaks",
+      "shows": "Padyaks in the apple green of Sol Street, waiting at its corner",
+      "camera": { "lat": 13.6143, "lng": 123.2194, "zoom": 20.5 }
+    },
+    {
+      "id": "blue-tricycles",
+      "shows": "A line of tricycles in the blue of Peñafrancia",
+      "camera": { "lat": 13.6316, "lng": 123.197, "zoom": 19.5 }
     }
   ]
 }

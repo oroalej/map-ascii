@@ -1,0 +1,174 @@
+{
+  "id": "grounds/estate-by-the-comb-streets",
+  "title": "The estate whose streets lie like a comb",
+  "estate": {
+    "from": 2026,
+    "sites": [
+      [
+        [123.218591, 13.641724],
+        [123.218721, 13.642339],
+        [123.219287, 13.643821],
+        [123.21961, 13.643821],
+        [123.221459, 13.643114],
+        [123.222013, 13.642643],
+        [123.221088, 13.642283],
+        [123.220699, 13.641939],
+        [123.220273, 13.640837],
+        [123.219238, 13.641244],
+        [123.219072, 13.641579],
+        [123.218591, 13.641724]
+      ]
+    ],
+    "streets": [
+      {
+        "line": [
+          [123.219405, 13.641543],
+          [123.219321, 13.641272]
+        ],
+        "width_m": 4,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.219673, 13.64145],
+          [123.219589, 13.641179]
+        ],
+        "width_m": 4,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.219922, 13.641364],
+          [123.219839, 13.641093]
+        ],
+        "width_m": 4,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.220181, 13.641274],
+          [123.220098, 13.641003]
+        ],
+        "width_m": 4,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.219276, 13.64214],
+          [123.219054, 13.642221],
+          [123.218758, 13.642285],
+          [123.218628, 13.641815]
+        ],
+        "width_m": 4,
+        "made": "concrete"
+      },
+      {
+        "line": [
+          [123.219054, 13.642221],
+          [123.218915, 13.641742]
+        ],
+        "width_m": 4,
+        "made": "concrete"
+      }
+    ],
+    "rows": [
+      {
+        "line": [
+          [123.220538, 13.643245],
+          [123.220187, 13.642234]
+        ],
+        "deep_m": 14,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red",
+        "share": 0.55
+      },
+      {
+        "line": [
+          [123.22076, 13.643173],
+          [123.220452, 13.642296]
+        ],
+        "deep_m": 14,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red",
+        "share": 0.6
+      },
+      {
+        "line": [
+          [123.220981, 13.643101],
+          [123.220761, 13.642487]
+        ],
+        "deep_m": 13,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "rust",
+        "share": 0.5
+      },
+      {
+        "line": [
+          [123.219466, 13.643608],
+          [123.219097, 13.642552]
+        ],
+        "deep_m": 13,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red",
+        "share": 0.25
+      },
+      {
+        "line": [
+          [123.219679, 13.643536],
+          [123.219318, 13.642497]
+        ],
+        "deep_m": 13,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red",
+        "share": 0.2
+      },
+      {
+        "line": [
+          [123.219901, 13.643481],
+          [123.21954, 13.642416]
+        ],
+        "deep_m": 13,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "rust",
+        "share": 0.25
+      },
+      {
+        "line": [
+          [123.221181, 13.643006],
+          [123.220977, 13.642599]
+        ],
+        "deep_m": 10,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red",
+        "share": 0.35
+      },
+      {
+        "line": [
+          [123.219313, 13.641832],
+          [123.22044, 13.641433]
+        ],
+        "deep_m": 13,
+        "backs": 2,
+        "house_m": 9,
+        "roof": "red",
+        "share": 0.2
+      }
+    ]
+  },
+  "status": "draft",
+  "credit": "Newest neighborhoods: traced on Copernicus Sentinel-2 pictures of 2024 to 2026 (contains modified Copernicus Sentinel data 2026).",
+  "sources": [
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Pictures of 2024-03-09, 2026-04-18, 2026-08-03 and seven dates from October to December 2026. The pictures have 10 m to a pixel, so a row of houses is one strip in them: where the rows, the lanes and the colors are comes from the pictures, and how the rows are parted into houses and how tall these are is made up. Here the pictures show that the lots fill up, red roof by red roof, more in the east than in the west; which lots are built is made up, but for the houses that older pictures have. Its name is not known here."
+    }
+  ]
+}

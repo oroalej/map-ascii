@@ -213,7 +213,37 @@
           }
         ]
       }
-    ]
+    ],
+    "climb": {
+      "title": { "en": "Climbers on Mount Isarog" },
+      "trail": "osm:way/222776745",
+      "camp": [123.36578, 13.66193],
+      "groups": 2,
+      "each": 5,
+      "hours": { "up": [480, 870], "climb": [255, 355], "back": [400, 470], "down": [570, 810] },
+      "sources": [
+        {
+          "title": "Securing a permit to hike at Mt. Isarog Natural Park, City Government of Naga",
+          "url": "https://www2.naga.gov.ph/ccgovernment-service/securing-permit-to-hike-at-mt-isarog-natural-park/",
+          "note": "The Panicuason trail is limited to 20 hikers at a time, with a guide for every five. Climbs to the summit always take two days: hikers stay the night at Camp Station 4 and go on to the summit at dawn. Two parties, one on its way down and one on its way up, are on the trail at once here, so a party has 10 hikers at most. How many come on a day, their tents, colors and lamps are illustrative."
+        },
+        {
+          "title": "OpenStreetMap way 222776745, Mount Isarog Trail",
+          "url": "https://www.openstreetmap.org/way/222776745",
+          "note": "The line that they walk, from the jump-off in Panicuason to the summit."
+        },
+        {
+          "title": "Mt. Isarog via Panicuason trail, Highland Reflections (2024), and Clachliath (2026)",
+          "url": "https://highlandreflections.com/2024/10/16/mt-isarog-via-panicuason-trail-1966-masl/",
+          "note": "Camp 4 is at about 1,560 m by the one and at 1,575 to 1,592 m by the other (https://clachliath.com), of which only search summaries could be read. The trail passes 1,581 m by the elevation model where the tents stand, so the camp is there to within some 100 m of trail. Which side of the trail they are on, and where each stands, is illustrative."
+        },
+        {
+          "title": "Mt. Isarog, Pinoy Mountaineer",
+          "url": "https://www.pinoymountaineer.com/2007/08/mt-isarog-1966.html",
+          "note": "90 to 100 minutes from the campsite to the summit, begun very early in the morning; an itinerary of others has a wake-up call at 3:30. The other hours are illustrative."
+        }
+      ]
+    }
   },
   "greens": {
     "scenes": [
@@ -355,6 +385,325 @@
             [123.289614, 13.649549],
             [123.288986, 13.64954]
           ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.272463, 13.647807],
+            [123.272423, 13.647903],
+            [123.272325, 13.647943],
+            [123.272227, 13.647903],
+            [123.272186, 13.647807],
+            [123.272226, 13.647711],
+            [123.272324, 13.647672],
+            [123.272422, 13.647711],
+            [123.272463, 13.647807]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.211446, 13.641451],
+            [123.21148, 13.6414],
+            [123.211573, 13.641432],
+            [123.211636, 13.64137],
+            [123.211713, 13.641411],
+            [123.211796, 13.64136],
+            [123.211842, 13.64137],
+            [123.211929, 13.641275],
+            [123.211907, 13.641169],
+            [123.211842, 13.641127],
+            [123.211632, 13.641167],
+            [123.211607, 13.641086],
+            [123.211643, 13.641048],
+            [123.211949, 13.640973],
+            [123.212089, 13.641036],
+            [123.212159, 13.640922],
+            [123.212332, 13.640889],
+            [123.212656, 13.641275],
+            [123.212857, 13.641456],
+            [123.21287, 13.641515],
+            [123.213106, 13.641787],
+            [123.212937, 13.641907],
+            [123.212876, 13.641894],
+            [123.212872, 13.641815],
+            [123.212785, 13.641836],
+            [123.21271, 13.641804],
+            [123.21267, 13.641861],
+            [123.212555, 13.641828],
+            [123.212542, 13.641728],
+            [123.212636, 13.641755],
+            [123.21268, 13.64167],
+            [123.212522, 13.641552],
+            [123.212443, 13.641429],
+            [123.212269, 13.641597],
+            [123.212301, 13.641726],
+            [123.21219, 13.641678],
+            [123.212132, 13.641596],
+            [123.212062, 13.641651],
+            [123.211967, 13.641658],
+            [123.21194, 13.641618],
+            [123.211964, 13.641559],
+            [123.212067, 13.641578],
+            [123.212122, 13.641535],
+            [123.212018, 13.6415],
+            [123.211959, 13.641408],
+            [123.211915, 13.64143],
+            [123.211913, 13.64152],
+            [123.211819, 13.641576],
+            [123.211855, 13.64167],
+            [123.211762, 13.641689],
+            [123.211725, 13.641617],
+            [123.211562, 13.641544],
+            [123.21154, 13.641577],
+            [123.211582, 13.641713],
+            [123.21155, 13.641742],
+            [123.211457, 13.64159],
+            [123.211489, 13.641493]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.212165, 13.641931],
+            [123.212213, 13.64185],
+            [123.21233, 13.641851],
+            [123.212366, 13.6419],
+            [123.212334, 13.642025],
+            [123.212442, 13.642162],
+            [123.212487, 13.64214],
+            [123.212487, 13.642087],
+            [123.212402, 13.642018],
+            [123.212427, 13.641944],
+            [123.212582, 13.641953],
+            [123.212623, 13.641919],
+            [123.21284, 13.641967],
+            [123.212372, 13.642275],
+            [123.21225, 13.642076],
+            [123.212177, 13.642092],
+            [123.212229, 13.642004]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.21038, 13.642722],
+            [123.210396, 13.642635],
+            [123.210502, 13.642546],
+            [123.210449, 13.642454],
+            [123.210449, 13.642282],
+            [123.210595, 13.642224],
+            [123.210595, 13.642388],
+            [123.210542, 13.642421],
+            [123.210542, 13.642516],
+            [123.210595, 13.642537],
+            [123.210595, 13.642654],
+            [123.210511, 13.642649],
+            [123.210434, 13.642724],
+            [123.210457, 13.642767],
+            [123.210532, 13.642715],
+            [123.210592, 13.642748],
+            [123.210595, 13.642848],
+            [123.2105, 13.642826],
+            [123.21041, 13.642867],
+            [123.210427, 13.642775]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.210603, 13.642647],
+            [123.210603, 13.642528],
+            [123.210663, 13.642494],
+            [123.210663, 13.642431],
+            [123.210603, 13.642388],
+            [123.210603, 13.642224],
+            [123.210993, 13.642224],
+            [123.210997, 13.641985],
+            [123.211103, 13.641975],
+            [123.211172, 13.642008],
+            [123.211206, 13.64205],
+            [123.2111, 13.642128],
+            [123.211057, 13.642223],
+            [123.2111, 13.642287],
+            [123.211198, 13.642297],
+            [123.211253, 13.642244],
+            [123.211201, 13.642135],
+            [123.211252, 13.64211],
+            [123.211301, 13.642134],
+            [123.211271, 13.642442],
+            [123.211335, 13.642559],
+            [123.211208, 13.642691],
+            [123.211199, 13.642587],
+            [123.21109, 13.642545],
+            [123.210982, 13.642672],
+            [123.211099, 13.642772],
+            [123.211078, 13.642953],
+            [123.211154, 13.643069],
+            [123.211221, 13.643015],
+            [123.211167, 13.642922],
+            [123.21121, 13.642869],
+            [123.211123, 13.642773],
+            [123.21116, 13.642727],
+            [123.211372, 13.642871],
+            [123.211372, 13.643107],
+            [123.211314, 13.643162],
+            [123.211372, 13.643184],
+            [123.211365, 13.643313],
+            [123.211296, 13.643358],
+            [123.211203, 13.643335],
+            [123.211027, 13.643035],
+            [123.210826, 13.642948],
+            [123.210867, 13.642891],
+            [123.210867, 13.642797],
+            [123.210823, 13.642618],
+            [123.210723, 13.642617],
+            [123.21064, 13.642555]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.21138, 13.642881],
+            [123.211564, 13.642703],
+            [123.211585, 13.642537],
+            [123.211585, 13.642732],
+            [123.21154, 13.642796],
+            [123.21155, 13.642873],
+            [123.211497, 13.642922],
+            [123.21153, 13.642965],
+            [123.211585, 13.642933],
+            [123.211585, 13.643254],
+            [123.211479, 13.643326],
+            [123.21138, 13.643306],
+            [123.21138, 13.643184],
+            [123.211435, 13.643119],
+            [123.21138, 13.643097]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.211593, 13.642732],
+            [123.211618, 13.642504],
+            [123.211593, 13.642287],
+            [123.211641, 13.642277],
+            [123.211702, 13.642329],
+            [123.211768, 13.642244],
+            [123.21164, 13.642154],
+            [123.211661, 13.642056],
+            [123.211619, 13.641948],
+            [123.211795, 13.64177],
+            [123.211853, 13.641807],
+            [123.211935, 13.641754],
+            [123.212003, 13.641818],
+            [123.212017, 13.641758],
+            [123.212082, 13.641725],
+            [123.212118, 13.641789],
+            [123.211937, 13.641962],
+            [123.212001, 13.642034],
+            [123.211955, 13.642167],
+            [123.211886, 13.642055],
+            [123.211767, 13.641992],
+            [123.211712, 13.642024],
+            [123.211711, 13.642067],
+            [123.211798, 13.642172],
+            [123.211891, 13.642186],
+            [123.211981, 13.642329],
+            [123.212067, 13.64235],
+            [123.212115, 13.642279],
+            [123.212164, 13.642297],
+            [123.212216, 13.642235],
+            [123.212322, 13.642309],
+            [123.211888, 13.642638],
+            [123.211799, 13.642514],
+            [123.211722, 13.642566],
+            [123.211817, 13.642656],
+            [123.211818, 13.642704],
+            [123.211753, 13.642937],
+            [123.211647, 13.642963],
+            [123.211647, 13.643026],
+            [123.211711, 13.643097],
+            [123.2117, 13.643144],
+            [123.211593, 13.643244],
+            [123.211593, 13.642923],
+            [123.211672, 13.64288]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.211223, 13.641755],
+            [123.21125, 13.641641],
+            [123.211393, 13.641684],
+            [123.211558, 13.641915],
+            [123.211466, 13.641898],
+            [123.211413, 13.641961],
+            [123.21129, 13.641939],
+            [123.211264, 13.64191],
+            [123.211288, 13.641872],
+            [123.211392, 13.641859],
+            [123.211435, 13.641806],
+            [123.211391, 13.641773],
+            [123.211293, 13.641793]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.210856, 13.641138],
+            [123.210972, 13.641088],
+            [123.211157, 13.641088],
+            [123.211209, 13.64113],
+            [123.211303, 13.641088],
+            [123.211467, 13.641088],
+            [123.211487, 13.641176],
+            [123.211422, 13.641179],
+            [123.211361, 13.641262],
+            [123.211219, 13.6412],
+            [123.21101, 13.641253],
+            [123.210952, 13.641169],
+            [123.210905, 13.641178]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.21032, 13.641608],
+            [123.210332, 13.641531],
+            [123.210379, 13.641495],
+            [123.210479, 13.641526],
+            [123.210588, 13.641504],
+            [123.210555, 13.641388],
+            [123.210456, 13.641398],
+            [123.210352, 13.64135],
+            [123.21047, 13.641275],
+            [123.210419, 13.641101],
+            [123.210559, 13.641079],
+            [123.210576, 13.641192],
+            [123.210743, 13.641122],
+            [123.210788, 13.641167],
+            [123.210786, 13.641249],
+            [123.210757, 13.641273],
+            [123.210672, 13.641231],
+            [123.210563, 13.641326],
+            [123.210639, 13.64139],
+            [123.210755, 13.641405],
+            [123.210766, 13.641456],
+            [123.210692, 13.641514],
+            [123.210756, 13.641594],
+            [123.210754, 13.641673],
+            [123.210359, 13.641676]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.210278, 13.642029],
+            [123.210256, 13.641897],
+            [123.210339, 13.6417],
+            [123.210341, 13.642074]
+          ]
         }
       ],
       "walls": [
@@ -414,9 +763,58 @@
             [123.29143, 13.652115]
           ],
           "wide_m": 10
+        },
+        {
+          "line": [
+            [123.273809, 13.652517],
+            [123.273846, 13.652064],
+            [123.273901, 13.651522],
+            [123.273955, 13.650934],
+            [123.27402, 13.650256]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.274043, 13.649966],
+            [123.274074, 13.649532],
+            [123.274129, 13.648899],
+            [123.274206, 13.648375]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.273976, 13.652516],
+            [123.274012, 13.652064],
+            [123.274067, 13.651522],
+            [123.27413, 13.650843]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.274157, 13.650572],
+            [123.274195, 13.650165],
+            [123.27424, 13.649532],
+            [123.274295, 13.648899],
+            [123.274364, 13.648429]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.274455, 13.647886],
+            [123.274598, 13.647181],
+            [123.274755, 13.646394],
+            [123.274902, 13.645734],
+            [123.27504, 13.645028],
+            [123.275195, 13.644332]
+          ],
+          "wide_m": 6
         }
       ],
-      "source": "Traced on Sentinel-2 pictures of 2024 to 2026 (scenes) and on the canopy heights, which show the walls below Mount Isarog as lines of trees 15 to 20 m wide between fields. The clump of trees in the open plain below the forest, the straight edge of the wood south of it, and the clump and the line of trees west of the cornfield in Carolina are from the same pictures. Behind Vista Mall the pictures show grass that turns to bare earth in the dry months. Good to some 5 m. Which crops grow there, and that cattle graze behind the mall, is illustrative."
+      "source": "Traced on Sentinel-2 pictures of 2024 to 2026 (scenes) and on the canopy heights, which show the walls below Mount Isarog as lines of trees 15 to 20 m wide between fields. The clump of trees in the open plain below the forest, the straight edge of the wood south of it, and the clump and the line of trees west of the cornfield in Carolina are from the same pictures, as are the two rows of trees along the road between the golden fields there and the clump in the western one. Behind Vista Mall the pictures show grass that turns to bare earth in the dry months. Good to some 5 m. Which crops grow there, and that cattle graze behind the mall, is illustrative. In the Naga City Ecology Park the woods are what stands higher than about 3 m on the canopy heights."
     },
     "credit": "Woods, grass and fields missing from OpenStreetMap: worked out from modified Copernicus Sentinel-2 data 2024–2026, ESA WorldCover 2021 (© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0) and the canopy heights.",
     "source": "Sentinel-2 L2A cloud-optimized GeoTIFFs, https://registry.opendata.aws/sentinel-2-l2a-cogs/ ; ESA WorldCover 10 m 2021 v200, https://esa-worldcover.org/ . The twelve clearest pictures of the city between January 2024 and December 2026, in seven different months. What stays green through them is drawn as woods, what turns brown or bare as a field, and the rest as grass; no survey, and the kind of tree or crop is not known."
@@ -2283,6 +2681,228 @@
       },
       "lines": { "from": 5, "to": 22 },
       "source": "The hours are the rush hours of City Ordinance No. 2019-055, which sends heavy trucks around the city from 6:00 to 8:00 AM and from 4:00 to 7:00 PM (https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2019-055/, read as a search excerpt on 2026-12-25). Illustrative: who walks where, and where tricycles stand in line. No list of the city's tricycle terminals was found (searched 2026-12-25), so the lines are worked out from the map, beside open ground near markets, churches, schools and the station."
+    },
+    "rides": {
+      "colors": {
+        "blue": "#3f7ee8",
+        "green": "#3fb56a",
+        "yellow": "#f2c62e",
+        "red": "#e8483c",
+        "white": "#eeeeea",
+        "black": "#4a5060",
+        "orange": "#f08a2c",
+        "tangerine": "#ff9f55",
+        "maroon": "#a8303a",
+        "brown": "#9a6238",
+        "violet": "#a66ee0",
+        "gray": "#a4aab4",
+        "sky blue": "#7cc4ef",
+        "royal blue": "#3560e0",
+        "dark blue": "#3050b0",
+        "apple green": "#8fd14a",
+        "crystal green": "#6fd8b0"
+      },
+      "tricycles": [
+        {
+          "areas": [
+            "Santa Cruz",
+            "Bagumbayan Sur",
+            "Bagumbayan Norte",
+            "Calauag",
+            "Liboton",
+            "San Felipe",
+            "Peñafrancia"
+          ],
+          "colors": { "blue": 1 },
+          "source": "Zone 1, blue: City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/). Resolution No. 2026-756 of 24 November 2026 still corrects a franchise \"from Red Zone to Blue Zone\" (https://www2.naga.gov.ph/sp_resolutions/2026-756/)."
+        },
+        {
+          "areas": ["Abella", "Igualdad Interior", "Sabang"],
+          "colors": { "green": 1 },
+          "source": "Green: City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/)."
+        },
+        {
+          "areas": ["Tinago", "Lerma", "Dayangdang", "Concepcion Pequeña", "Concepcion Grande"],
+          "colors": { "yellow": 1 },
+          "source": "Yellow: City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/)."
+        },
+        {
+          "areas": ["Mabolo", "Tabuco", "Triangulo"],
+          "colors": { "red": 1 },
+          "source": "Inferred, not read: the ordinance's table counts 179 red units next to blue, green and yellow, but its text on the city's site leaves out where they belong. These are the only barangays it names nowhere. City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/)."
+        },
+        {
+          "areas": ["Dinaga", "San Francisco"],
+          "colors": { "blue": 4, "yellow": 3, "green": 2, "red": 1.2 },
+          "source": "The business district, where tricycles of all four zones may ply; how many of each follows the units in the ordinance's table (579 blue, 454 yellow, 288 green, 179 red). City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/)."
+        },
+        {
+          "areas": ["Balatas"],
+          "colors": { "yellow": 1, "white": 1 },
+          "source": "Yellow by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/); white for its special franchise by City Ordinance No. 99-046 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1999-046/). How many of each is illustrative."
+        },
+        {
+          "areas": ["Cararayan"],
+          "colors": { "white": 2, "yellow": 1 },
+          "source": "Yellow by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/); orange by City Ordinance No. 99-046 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1999-046/) until Ordinance No. 2009-073 abolished that zone and had the white one serve Balatas and Cararayan; Ordinance No. 2019-061 gave the white zone's route between them 54 new plates (titles in the council's list, https://www2.naga.gov.ph/transport-and-traffic/, read on 2026-12-26). How many of each is illustrative."
+        },
+        {
+          "areas": ["Del Rosario"],
+          "colors": { "maroon": 1, "yellow": 1 },
+          "source": "Yellow by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/); maroon for its special franchise by City Ordinance No. 99-046 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1999-046/). How many of each is illustrative."
+        },
+        {
+          "areas": ["San Isidro"],
+          "colors": { "brown": 2, "yellow": 1 },
+          "source": "Brown for its special franchise by City Ordinance No. 98-107 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1998-107/); yellow by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/). How many of each is illustrative."
+        },
+        {
+          "areas": ["Pacol"],
+          "colors": { "tangerine": 2, "blue": 1 },
+          "source": "Tangerine for its special franchise by City Ordinance No. 98-107 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1998-107/); blue by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/). How many of each is illustrative."
+        },
+        {
+          "areas": ["Carolina"],
+          "colors": { "violet": 2, "blue": 1 },
+          "source": "Violet for its special franchise by City Ordinance No. 98-107 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1998-107/); blue by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/). How many of each is illustrative."
+        },
+        {
+          "areas": ["Panicuason"],
+          "colors": { "gray": 2, "blue": 1 },
+          "source": "Gray for its special franchise by City Ordinance No. 98-107 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1998-107/); blue by City Ordinance No. 93-026 (INTRAP), articles 6, 8 and 9, read in full on 2026-12-26 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/). How many of each is illustrative."
+        }
+      ],
+      "pedicabs": {
+        "label": "Padyak",
+        "share": 0.6,
+        "areas": [
+          {
+            "name": "Abella",
+            "at": [123.1801, 13.6237],
+            "reach_m": 260,
+            "colors": ["sky blue", "yellow"],
+            "source": "APODA, table of City Ordinance No. 2001-086, section 134; 100 more units by Ordinance No. 2025-022."
+          },
+          {
+            "name": "Sabang",
+            "at": [123.1783, 13.6178],
+            "reach_m": 340,
+            "colors": ["dark blue", "orange"],
+            "source": "SAPADOA, table of City Ordinance No. 2001-086, section 134."
+          },
+          {
+            "name": "Igualdad",
+            "at": [123.181, 13.6213],
+            "reach_m": 250,
+            "colors": ["red"],
+            "source": "IPODA, table of City Ordinance No. 2001-086, section 134."
+          },
+          {
+            "name": "Santa Cruz",
+            "at": [123.1817, 13.6274],
+            "reach_m": 420,
+            "colors": ["orange", "white"],
+            "source": "STC-PODA, City Ordinance No. 2018-071 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2018-071/)."
+          },
+          {
+            "name": "Bagumbayan Sur",
+            "at": [123.1851, 13.6316],
+            "reach_m": 420,
+            "colors": ["orange"],
+            "source": "BASPODA, table of City Ordinance No. 2001-086, section 134."
+          },
+          {
+            "name": "Calauag and Liboton",
+            "at": [123.1922, 13.6408],
+            "reach_m": 720,
+            "colors": ["white", "blue"],
+            "source": "CALIPODA, table of City Ordinance No. 2001-086, section 134; one more unit by Ordinance No. 2026-024 of 24 February 2026."
+          },
+          {
+            "name": "San Felipe, Fausto Drive and Aeroville",
+            "at": [123.2031, 13.6398],
+            "reach_m": 400,
+            "colors": ["sky blue"],
+            "source": "SAFODA, table of City Ordinance No. 2001-086, section 134."
+          },
+          {
+            "name": "City Heights, Taal Avenue, Dayangdang and Tinago",
+            "at": [123.1955, 13.6263],
+            "reach_m": 430,
+            "colors": ["black", "white"],
+            "source": "CHESTA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap way 23519173 (Taal Avenue) and between the two barangays."
+          },
+          {
+            "name": "Concepcion Pequeña, Greenland Avenue",
+            "at": [123.2036, 13.6191],
+            "reach_m": 360,
+            "colors": ["yellow", "orange"],
+            "source": "COPODA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap way 23518792."
+          },
+          {
+            "name": "Naga City Subdivision",
+            "at": [123.1964, 13.6196],
+            "reach_m": 300,
+            "colors": ["blue"],
+            "source": "NACISUPODA, table of City Ordinance No. 2001-086, section 134; one more unit by Ordinance No. 2026-024. At OpenStreetMap node 5507289431."
+          },
+          {
+            "name": "Mariano Village and Manga Street, Balatas",
+            "at": [123.1998, 13.6305],
+            "reach_m": 300,
+            "colors": ["green"],
+            "source": "MAVIPODA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap way 23520354."
+          },
+          {
+            "name": "Balatas",
+            "at": [123.2045, 13.6305],
+            "reach_m": 320,
+            "colors": ["yellow", "blue"],
+            "source": "BAPODA, table of City Ordinance No. 2001-086, section 134."
+          },
+          {
+            "name": "Sol Street, Sorabella and Soriano Avenue",
+            "at": [123.2197, 13.6155],
+            "reach_m": 360,
+            "colors": ["apple green"],
+            "source": "SOLPODA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap ways 23520010, 23521073 and 23520872."
+          },
+          {
+            "name": "Villa Grande Homes",
+            "at": [123.2231, 13.6165],
+            "reach_m": 290,
+            "colors": ["blue"],
+            "source": "VIGPODA, City Ordinance No. 2004-007 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2004-007/). At OpenStreetMap way 15350099."
+          },
+          {
+            "name": "Ramaida Village",
+            "at": [123.2186, 13.6232],
+            "reach_m": 260,
+            "colors": ["crystal green"],
+            "source": "RAVIPODA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap way 422969047."
+          },
+          {
+            "name": "Del Rosario, Villa Corazon",
+            "at": [123.2315, 13.6232],
+            "reach_m": 480,
+            "colors": ["yellow", "orange"],
+            "source": "DELPODA, table of City Ordinance No. 2001-086, section 134. At OpenStreetMap node 11111873776."
+          },
+          {
+            "name": "St. James, Concepcion Grande",
+            "at": [123.2144, 13.6163],
+            "reach_m": 200,
+            "source": "Its association is in City Ordinance No. 2026-024 of 24 February 2026, which names no color. At OpenStreetMap way 15350194."
+          },
+          {
+            "name": "Mabolo and Tarosanan",
+            "at": [123.1835, 13.6135],
+            "reach_m": 420,
+            "source": "MATAPODA, City Ordinance No. 2002-019 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2002-019/), which names no color."
+          }
+        ],
+        "source": "Associations, their areas and colors: City Ordinance No. 2001-086, section 134 (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-086/), read in full on 2026-12-26 with its later changes. Highways are closed to nearly all of them. The council still adds units (Ordinances No. 2025-022 and 2026-024, https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2026-024/), but that the colors are the same today was not found. Illustrative: how many of a side street's tricycles are padyaks, how far each area reaches, and the corners where they wait, which are worked out from the map."
+      }
     },
     "dismissal": {
       "source": "Illustrative: students leave from the pack's schedules.school hours, and walk the road shoulders because most mapped schools have a road but no mapped path. DepEd sets no single dismissal time (each school's approved class program governs), and no Naga school-exit source was found (searched 2026-11-05); the city's Oplan Disiplina names school zones and tricycles as traffic concerns but gives no hours."
@@ -4834,6 +5454,7 @@
       "pastures": {
         "areas": [
           { "share": 1, "bounds": [123.2336, 13.6186, 123.2376, 13.621] },
+          { "share": 1, "bounds": [123.2541, 13.6409, 123.2572, 13.6469] },
           { "share": 0.14, "bounds": [123.2725, 13.63, 123.335, 13.69] },
           { "share": 0.04 }
         ],

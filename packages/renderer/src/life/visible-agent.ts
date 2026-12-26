@@ -1,5 +1,5 @@
 /** An agent as it is drawn. */
-import type { PeddlerProp, PeddlerServing, Trait } from '@atlas/shared';
+import type { Livery, PeddlerProp, PeddlerServing, Trait } from '@atlas/shared';
 import type { LifeClass } from '../classes';
 import type { KiteForm } from '../drawings/kites';
 import type { Drawn } from '../drawings/stamps';
@@ -10,7 +10,7 @@ import type { AgentKind } from './config';
 import type { Towing, Wreck } from './crash-look';
 import type { Beacon } from './emergency';
 import type { EmojiCue } from './emoji';
-import type { DiggerArm, Haul } from './depot/haul';
+import type { DiggerArm, Load } from './depot/haul';
 import type { Hose } from './fire-call';
 import type { VehicleLamps } from './lamps';
 import type { Boom } from './line-repair';
@@ -76,8 +76,8 @@ export type VisibleAgent = {
   boom?: Boom;
   /** The arm of an excavator (life/depot/digger.ts). */
   arm?: DiggerArm;
-  /** What a dump truck has on its bed; nothing without it. */
-  hauls?: Haul;
+  /** What a dump truck has on its bed, or a forklift on its forks, nothing without it; and one of a loading yard. */
+  hauls?: Load;
   /** Whoever holds the end of a fire hose. */
   hose?: Hose;
   cones?: readonly boolean[];
@@ -156,6 +156,10 @@ export type VisibleAgent = {
   side?: [number, number];
   vehicle?: CraftType;
   paint?: number;
+  /** The colors of its area, in place of its paint (rides.ts). */
+  livery?: Livery;
+  /** What the city calls such a vehicle. */
+  craftName?: string;
   parked?: boolean;
   /** Detailed motor vehicles only: local side and simulation-clock blink phase. */
   turnSignal?: TurnSignal;
@@ -183,6 +187,8 @@ export type VisibleAgent = {
    * (drawings/low.ts). Boats and those `aboard` do so without it.
    */
   floats?: true;
+  /** People in a pool: on its water as well as on what is round it, and they have a bubble like anyone on land. */
+  bathing?: true;
   /** How high over the ground they stand, m, such as on a floor: it shows only while the map leans. */
   up?: number;
   /** Paddlers: at the reach (0) or the pull (1) of their stroke (life/people.ts). */

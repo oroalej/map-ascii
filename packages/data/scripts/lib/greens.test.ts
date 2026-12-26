@@ -181,7 +181,7 @@ it("takes a pack's open country for what grows there, and leaves the bed of a gu
   const field = (x: number, ...looks: string[]) => ({ ring: box(x, 0, x + 5, 5)[0], bearing_deg: 0, year: looks.map((is, i) => ({ from: `0${i + 1}-01`, is })) }); // prettier-ignore
   const line = [cellAt(extent, 12, 25), cellAt(extent, 12, 5)];
   const open = {
-    fields: [field(0, 'meadow'), field(10, 'plowed', 'meadow'), field(20, 'pale')],
+    fields: [field(0, 'dry', 'meadow'), field(10, 'plowed', 'meadow'), field(20, 'pale')],
     gullies: [{ line, wide_m: 10 }],
   };
   const traced = tracedOf({}, [{ open } as unknown as LaidGrounds]);

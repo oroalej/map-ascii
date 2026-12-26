@@ -4,6 +4,7 @@
  * sees them, and the water says why.
  */
 import { eachOfRing, RINGS } from '../life/rings';
+import { GroundKind } from '../raster/grounds';
 import type { TouchedGround } from './ground';
 import { between, characterMeters, easeOut, faded } from './ink';
 import type { Pen, Reaction, TouchScene } from './touches';
@@ -71,7 +72,7 @@ export function rings({ age, mark }: Pen, fresh: number = OPENING.color) {
 const ROUND = [[-1.7, 0], [1.7, 0], [0, -1.2], [0, 1.2]] as const; // prettier-ignore
 
 /** What a splash goes by, of the ground and of the click. */
-type Pool = Pick<TouchedGround, 'at' | 'kindAt'>;
+type Pool = Pick<TouchedGround, 'at' | 'kindAt'> & Partial<Pick<TouchedGround, 'feature'>>;
 type Click = Pick<TouchScene, 'zoom' | 'again' | 'chance'>;
 type Fish = { way: readonly [number, number]; swims: number; color: number };
 
@@ -146,7 +147,8 @@ function swim({ way: [x, y], swims, color }: Fish, which: number, { age, wide, t
 
 export const splash = (ground: Pool, scene: Click & Partial<Pick<TouchScene, 'mud'>>): Reaction => {
   const muddy = (scene.mud ?? 0) >= MUDDY.from;
-  const fish = muddy ? [] : shoal(ground, scene);
+  const bare = muddy || ground.feature?.kind === GroundKind.pool;
+  const fish = bare ? [] : shoal(ground, scene);
   return {
     touches: [
       {

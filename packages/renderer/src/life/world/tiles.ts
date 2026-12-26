@@ -1,4 +1,5 @@
 /** Tiles come and go: who carries on in the next ones, and getting them ready. */
+import { Closures, type Closure } from '../rebuilding/closures';
 import { EXTENT, lngLatToTile } from '../../raster/tile-space';
 import type { TileId } from '../../tiles';
 import { EMPTY_PUFFS } from '../agent-frame';
@@ -73,6 +74,7 @@ export function clearTiles(world: LifeWorld) {
   world.crash?.clear();
   for (const landfill of world.landfills ?? []) landfill.clear();
   for (const depot of world.depots) depot.clear();
+  for (const yard of world.docks ?? []) yard.clear();
   for (const building of world.buildings ?? []) building.clear();
   world.crowds?.clear();
   world.service.clear();
@@ -174,6 +176,33 @@ export function pruneRetired(world: LifeWorld, cap = true) {
     }
 }
 
+/**
+ * Closes the outer lanes of streets there (life/rebuilding/), and opens all others. Where that changes
+ * anything a tile starts over with everybody in it: they may be in the lanes that are closed now, or
+ * wait at a curb that no one can get to.
+ */
+export function closeLanes(world: LifeWorld, list: readonly Closure[]) {
+  const now = (world.closures = new Closures(list));
+  // Whatever is being prepared may be for the lanes there were.
+  world.laneEpoch++;
+  const all = [...world.tiles].map(([key, { tile, geo }]) => ({ key, tile, life: geo }));
+  const others = new Set<string>();
+  // By their geometry: a tile that comes back shares it with the one that went.
+  for (const [key, { tile, geo }] of [
+    ...world.tiles,
+    ...[...world.retired].map(([key, { life }]) => [key, life] as const),
+  ])
+    if (now.fit(tile, geo)) others.add(key);
+  if (!others.size) return;
+  if (world.tiles.size) world.sync(all.filter(({ key }) => !others.has(key)));
+  for (const key of others) {
+    const gone = world.retired.get(key);
+    if (gone) gone.at = -Infinity;
+  }
+  pruneRetired(world, false);
+  if (all.length) world.sync(all, undefined, undefined, undefined, true);
+}
+
 /** `LifeWorld.sync`. */
 export function sync(
   world: LifeWorld,
@@ -212,6 +241,7 @@ export function sync(
       keep.add(key);
       if (!world.tiles.has(key)) {
         const saved = world.retired.get(key);
+        world.closures?.fit(tile, life);
         const fresh =
           saved?.life ??
           prepared?.get(key) ??
@@ -225,6 +255,7 @@ export function sync(
             'world',
             world.emojiOptions,
             world.stallRows,
+            world.rides,
           );
         world.retired.delete(key);
         if (world.emergencyRouter) fresh.emergencyRouter = world.emergencyRouter;
@@ -234,6 +265,8 @@ export function sync(
         world.tiles.set(key, fresh);
         if (!saved) world.lots.adopt(fresh);
         fresh.cameIn = fresh.elapsed;
+        // Whoever still turns on its streets says so again (life/gate.ts).
+        fresh.blocks.clear();
         if (saved)
           for (const m of fresh.movers)
             if (world.rejectedSeams.get(m)?.queued) world.queuedSeams.set(m, fresh);

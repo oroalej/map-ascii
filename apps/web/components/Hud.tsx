@@ -56,6 +56,12 @@ function useSubdivisionTracking(city: string) {
     };
   }, [city]);
 
+  // The map paints tricycles by the area they are from.
+  const atlas = useAtlasInstance((s) => s.atlas);
+  useEffect(() => {
+    if (areas.length) atlas?.setAreas(areas);
+  }, [areas, atlas]);
+
   useEffect(() => {
     if (!center) return;
     const [lng, lat] = center.split(',').map(Number) as [number, number];

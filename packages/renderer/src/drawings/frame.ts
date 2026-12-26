@@ -107,6 +107,8 @@ export type DrawingFrame = PickGrid & {
   grounds?: Drawing | undefined;
   /** Draws how its golf courses are mown and the gravel of its power stations, over the sun on the ground: they have their own look in it. */
   lawns?: Drawing | undefined;
+  /** Draws the roads that are built there, over the lines that streets are from afar. */
+  byways?: Drawing | undefined;
   /** Draws what stands high on them: the steel of a power station and its lines. */
   steel?: Drawing | undefined;
   /** The city's rivers rise and fall, and are told from its ponds, canals and the sea (`climate.rivers`). */

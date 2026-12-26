@@ -72,6 +72,7 @@ const LIGHT: ReadonlySet<string | undefined> = new Set([
   'motorcycle',
   'tricycle',
   'bicycle',
+  'pedicab',
 ]);
 
 type Steps = readonly (readonly [depth: number, value: number])[];

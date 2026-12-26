@@ -1,4 +1,5 @@
 /** Empty streets for vehicles the city sends to work: a grid of blocks, or whatever lines one gives. */
+import type { RuntimeRides } from '@atlas/shared';
 import { EXTENT, metersPerUnit, tileToLngLat } from '../../raster/geometry';
 import { LifeBuilder, LifeLine } from '../geometry';
 import type { MomentOptions } from '../moments-host';
@@ -98,8 +99,10 @@ export function serviceTown(
   /** What people there may say. */
   speech?: MomentOptions,
   more?: Parameters<typeof streetTile>[4],
+  rides?: RuntimeRides,
 ) {
   const world = new LifeWorld(undefined, undefined, speech, true);
+  world.setRides(rides);
   world.sync(tiles.map((tile) => streetTile(streets, tile, undefined, houses, more)));
   const lives = () => [...worldTiles(world).values()];
   const empty = () => {

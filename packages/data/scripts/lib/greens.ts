@@ -115,10 +115,10 @@ export function tracedOf(
 ): AllTraced & { bare: Position[][] } {
   const open = packs.flatMap((pack) => pack.open ?? []);
   const fields = open.flatMap((one) => one.fields).map(({ ring, year }) => ({ ring: ring.slice(0, -1), looks: year.map(({ is }) => is) })); // prettier-ignore
-  const all = (looks: readonly string[], look: string) => looks.every((one) => one === look);
+  const all = (looks: readonly string[], ...of: string[]) => looks.every((one) => of.includes(one));
   const areas = fields
     .filter(({ looks }) => !all(looks, 'pale'))
-    .map(({ ring, looks }) => ({ ring, is: all(looks, 'meadow') ? ('grass' as const) : ('farmland' as const) })); // prettier-ignore
+    .map(({ ring, looks }) => ({ ring, is: all(looks, 'meadow', 'dry') ? ('grass' as const) : ('farmland' as const) })); // prettier-ignore
   return {
     areas: greens?.traced?.areas ?? [],
     open: areas,

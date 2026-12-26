@@ -3,12 +3,15 @@ import { TILLED, type TilledField } from '@atlas/shared';
 import type { Drawing } from '../../drawings/frame';
 import { soilUniforms } from '../../drawings/quarters';
 import type { Ground, Spot } from '../../fields/land';
+import { drawSeedOf } from '../../life/exhaust';
+import { VEHICLES } from '../../life/vehicles';
 import { TILLED_LOOK, tilledFragment, tilledVertex } from '../../shaders/grounds/tilled';
 import type { LngLat, Troop, Wild, WildScene } from '../../wildlife/scene';
 import { drawSheets, type Laid, type Painted } from '../drawing';
+import { Drivers, type Machine } from '../drivers';
+import { landUniform, onGround, wayOn } from '../lanes';
 import { around, Sheet } from '../sheet';
-import { layField, tillageAt, tillClock, TILL, type LaidField } from './lands';
-import { Drivers } from './drivers';
+import { atWork, layField, tillageAt, tillClock, TILL, type LaidField } from './lands';
 
 const GRAIN = 1.6;
 const FIELDS: Laid = {
@@ -17,6 +20,13 @@ const FIELDS: Laid = {
   fragment: tilledFragment,
   far: TILLED_LOOK.far,
 };
+const LABELS = {
+  plowed: 'Tractor plowing',
+  harrowed: 'Tractor harrowing',
+  planted: 'Tractor planting cane',
+} as const;
+/** How much dust each raises beside a car on a dirt road: the plow turns up what is still wet. */
+const DUST = { plowed: 0.7, harrowed: 1.3, planted: 0.6 } as const;
 const NOBODY: Wild = {};
 const ringOf = ({ origin: [x, y], corners }: LaidField) =>
   corners.map(([u, v]): Spot => [x + u, y + v]);
@@ -58,7 +68,21 @@ export class Tilling implements Troop {
   update(scene: WildScene): Wild {
     if (!this.fields.length) return NOBODY;
     this.clock = tillClock(scene.time, scene.minutes, scene.midnight);
-    return this.drivers.update(scene, this.fields, this.clock);
+    const busy = !scene.storm && atWork(scene.minutes);
+    return this.drivers.update(scene, () => this.tractors(busy), TILL.moves);
+  }
+  /** They stay where the evening or the rain has found them. */
+  private tractors(busy: boolean): Machine[] {
+    return this.fields.flatMap((field, i) =>
+      tillageAt(field, this.clock).tractors.map(({ does, at, way }) => {
+        const pulls = TILLED.indexOf(does) as 0 | 1 | 2;
+        return {
+          ...{ id: drawSeedOf(0x7ac7 + i, pulls), at: onGround(field, at), way: wayOn(field, way) },
+          look: { vehicle: 'tractor', paint: VEHICLES.tractor.paints[pulls]!, pulls },
+          ...{ busy, label: busy ? LABELS[does] : 'Tractor, resting', dust: DUST[does] },
+        } as const;
+      }),
+    ); // prettier-ignore
   }
   poke(at: LngLat) {
     this.drivers.poke(at);
@@ -76,11 +100,7 @@ function looks(laid: LaidField, clock: number) {
     u_middle: [...laid.origin],
     u_along: [...laid.along],
     u_first: laid.first,
-    u_lands: of.flatMap(({ done, front }, i) => {
-      const strips = laid.lands[i]?.strips ?? [];
-      const first = strips.length ? Math.round((strips[0]!.v - laid.first) / TILL.strip - 0.5) : 0;
-      return [first, strips.length, done, front];
-    }),
+    u_lands: of.flatMap((tilth, i) => landUniform(laid, laid.lands[i], tilth, TILL)),
     u_looks: of.flatMap(({ dir, before, after }) => [dir, TILLED.indexOf(before), TILLED.indexOf(after)]), // prettier-ignore
   };
 }

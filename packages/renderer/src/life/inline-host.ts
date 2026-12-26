@@ -45,6 +45,7 @@ export function createConfiguredInlineHost(
     works: options.cityLife?.works,
     waving: options.cityLife?.waving,
     crowds: options.cityLife?.crowds,
+    rides: options.cityLife?.rides,
     signalRest: options.cityLife?.signals?.rest?.hours,
     folklore: runtimeFolklore(options.cityLife),
     emergencyConfig: options.cityLife?.emergency,
@@ -175,11 +176,17 @@ export function createInlineHost(
       view = retainOrdinary(view);
       acceptedPost = undefined;
     },
+    setAreas(areas) {
+      if (!disposed) world.rides?.setAreas(areas);
+    },
     setFarmland(farmland) {
       if (!disposed) world.setFarmland(farmland);
     },
     setGrounds(grounds) {
       if (!disposed) world.setGrounds(grounds);
+    },
+    setStreets(streets, day) {
+      if (!disposed) world.setStreets(streets, day);
     },
     setEmergency(data) {
       if (disposed) return;

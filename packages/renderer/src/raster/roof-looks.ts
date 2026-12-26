@@ -86,6 +86,8 @@ export type RoofedBuilding = {
   kind: unknown;
   /** Whether plain houses' paints are its own to have (classes.ts `PAINTED_CLASSES`). */
   painted: boolean;
+  /** Whether it is a hall whatever its size: somebody has traced its gables (DATA.md "Traced roofs"). */
+  traced?: boolean;
   /** Its outer ring, tile units. */
   ring: readonly RoofVertex[];
   /** Whether it may get parts: that is all there is of it, and no map says how it is roofed. */
@@ -149,6 +151,7 @@ export function roofLook(of: RoofedBuilding): RoofLook {
     className,
     kind,
     painted,
+    traced = false,
     ring,
     whole,
     cut,
@@ -173,7 +176,10 @@ export function roofLook(of: RoofedBuilding): RoofLook {
   if (kind === FUEL)
     return { shape: RoofShape.flat, paint: pick(CANOPIES, dice(0)) | RoofMake.canopy };
 
-  const hall = cut ? HALL_KINDS.has(kind) : area >= (HALL_KINDS.has(kind) ? HALL.said : HALL.any);
+  // Traced in the pack because it is newer than any map: nobody has patched it or built on yet.
+  const fresh = known?.told !== undefined;
+  const hall =
+    traced || (cut ? HALL_KINDS.has(kind) : area >= (HALL_KINDS.has(kind) ? HALL.said : HALL.any));
   // A church, a hall and a school have their ridge from end to end.
   const plain = hall || school || className === 'building_religious';
   let paint: number | undefined;
@@ -194,7 +200,7 @@ export function roofLook(of: RoofedBuilding): RoofLook {
               ? second
               : any
           : pick(PAINTS[quarter] ?? [any], dice(1));
-      if (dice(2) < PATCHED[quarter]) paint |= RoofMake.patched;
+      if (!fresh && dice(2) < PATCHED[quarter]) paint |= RoofMake.patched;
     }
   }
   if (known) {
@@ -295,7 +301,7 @@ export function roofLook(of: RoofedBuilding): RoofLook {
       parts: new Map([[leaf, { shape: shed }]]),
     };
   }
-  if (dice(5) >= shapes.added || area < 24 || area > 420) return look(shape);
+  if (fresh || dice(5) >= shapes.added || area < 24 || area > 420) return look(shape);
   // A room built on a house whose color was measured has that too, and else one of its block's.
   const sheet = !known ? pick(ADDED, dice(6)) : roofPaint(known, dice(6), dice(12));
   const added = painted

@@ -1,5 +1,5 @@
 import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
-import { numberOf, type EmojiMood, type RuntimeLifeSounds } from '@atlas/shared';
+import { isPedalled, numberOf, type EmojiMood, type RuntimeLifeSounds } from '@atlas/shared';
 import { castOf } from './bells';
 import { crowed } from './chickens';
 import { cheerOf } from './events';
@@ -37,6 +37,7 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   bus: { name: 'truckHorn' },
   truck: { name: 'truckHorn', rate: 0.9 },
   bicycle: { name: 'bikeBell' },
+  pedicab: { name: 'bikeBell', rate: 0.92 },
   golfcart: { name: 'bikeBell', rate: 0.85 },
   ambulance: { name: 'ambulanceCall' },
   police: { name: 'policeWhoop' },
@@ -46,13 +47,17 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   linetruck: { name: 'truckHorn' },
   towtruck: { name: 'truckHorn', rate: 1.05 },
   tractor: { name: 'truckHorn', rate: 1.15 },
+  harvester: { name: 'truckHorn', rate: 1.05 },
   bulldozer: { name: 'truckHorn', rate: 0.8 },
   excavator: { name: 'truckHorn', rate: 0.85 },
+  mixertruck: { name: 'truckHorn', rate: 0.95 },
   dumptruck: { name: 'truckHorn', rate: 0.95 },
   grader: { name: 'truckHorn', rate: 0.82 },
+  container: { name: 'truckHorn', rate: 0.78 },
+  forklift: { name: 'carHorn', rate: 1.15 },
 };
 /** What is steel all over: with nobody in it, it only clanks. */
-const STEEL: ReadonlySet<string> = new Set(['tractor', 'bulldozer', 'excavator', 'dumptruck', 'grader', 'roller']); // prettier-ignore
+const STEEL: ReadonlySet<string> = new Set(['tractor', 'harvester', 'bulldozer', 'excavator', 'dumptruck', 'grader', 'roller']); // prettier-ignore
 const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   maya: { name: 'chirp' },
   swallow: { name: 'twitter' },
@@ -515,7 +520,7 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   const { mood, temper } = reply ?? {};
   // Parked, it can only sound its alarm, but for one that is at work with its lights on.
   if (kind === 'vehicle' && agent.parked && mood === 'hush') return [{ name: 'keyFob' }];
-  if (kind === 'vehicle' && agent.parked && reply && vehicle !== 'bicycle')
+  if (kind === 'vehicle' && agent.parked && reply && !isPedalled(vehicle))
     return [(agent.beacon && vehicle && HORNS[vehicle]) || { name: 'alarm' }];
   // One that is left on the field for the night, or in its yard, has nobody in it.
   if (agent.parked && vehicle && STEEL.has(vehicle)) return [{ name: 'clank', gain: 0.5 }];

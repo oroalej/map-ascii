@@ -259,6 +259,22 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       back: ['.bbbbbb.', '.p....p.', 'WbbbbbbW', 'WTTTTTTW', 'TTTTTTTT'],
     },
   ],
+  harvester: [
+    {
+      // The engine and the tank stand high, the driver's roof higher; the reel is off the ground.
+      high: '66677777799999922444',
+      side: [
+        '.........bbbbbb.....',
+        '...bbbbbbp...gp.....',
+        'bbbbbbbbbp...gp..tTt',
+        'bbbbbbbbbbbbbbbttTtT',
+        'TTTTTTTTTTTTTTttTtTt',
+        'WkWkWkWkWkWkWk...tTt',
+      ],
+      front: ['.....bbb', 'bbbb.ggg', 'bbbbbggg', 'TtTtTtTt', 'tTtTtTtT', 'TtTtTtTt'],
+      back: ['bbb.....', 'bbbbbbbb', 'bTTTTbbb', 'bTTTTbbb', 'kbbbbbbk', 'TT....TT'],
+    },
+  ],
   bulldozer: [
     {
       high: '6699999966666644',
@@ -330,6 +346,35 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       back: ['BBBBBBBB', 'bpbbbbpb', 'bpbbbbpb', 'BBBBBBBB', 'RRbbbbRR', 'kWWkkWWk'],
     },
   ],
+  container: [
+    {
+      high: `${'9'.repeat(22)}5888888`,
+      side: [
+        'bbbpbbbpbbbpbbbpbbbpbb.......',
+        'bbbpbbbpbbbpbbbpbbbpbb.wwwwww',
+        'bbbpbbbpbbbpbbbpbbbpbb.pggggg',
+        'bbbpbbbpbbbpbbbpbbbpbb.wwwwww',
+        'RTTTTTTTTTTTTTTTTTTTTTTwwwwwH',
+        'kkWWWWkWWWWkkkkkkkkkkkkWWWWkk',
+      ],
+      front: ['bbbbbbbb', 'wwwwwwww', 'pggggggp', 'wwwwwwww', 'HHGGGGHH', 'kWWkkWWk'],
+      // Its two doors, with the rods that lock them.
+      back: ['bbppbppb', 'bbppbppb', 'bbppbppb', 'bbppbppb', 'RRTTTTRR', 'kWWkkWWk'],
+    },
+  ],
+  // Nothing on its forks, and a pallet with boxes.
+  forklift: [0, 6].map((load): Body => ({
+    high: `66999999${String(load).repeat(4)}`,
+    side: [
+      '..bbbbbT....',
+      '..p.o.pT....',
+      load ? 'bbbsbbbTXXXX' : 'bbbsbbbT....',
+      load ? 'bbbbbbbTXXXX' : 'bbbbbbbTtttt',
+      'WWkkkWWT....',
+    ],
+    front: ['.bbbbbb.', '.p.oo.p.', load ? '.XXXXXX.' : '.p.ss.p.', load ? '.XXXXXX.' : 'TbbbbbbT', 'WW....WW'],
+    back: ['.bbbbbb.', '.p.ss.p.', 'bbbbbbbb', 'bbbbbbbb', 'WWkkkkWW'],
+  })), // prettier-ignore
   grader: [
     {
       high: '666666666669999999444444443333333333333',
@@ -345,6 +390,21 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       ],
       front: ['.bbbbbb.', '.gggggg.', '.gggggg.', '.bbbbbb.', '...HH...', 'WW.bb.WW', 'WWTTTTWW'],
       back: ['.bbbbbb.', '.gggggg.', '.gggggg.', 'bbbbbbbb', 'RGGGGGGR', 'WWbbbbWW', 'WWkkkkWW'],
+    },
+  ],
+  mixertruck: [
+    {
+      high: '4447799999999887.888888666',
+      side: [
+        '......AAbbbAAb............',
+        '....bbbAAbbbAAbbb.bbbbbb..',
+        'TTTbbbAAbbbAAbbbA.pgggggp.',
+        '.TTbbAAbbbAAbbbA..bbbbbbbb',
+        '.TTTTTTTTTTTTTTTTTbbbbbbbH',
+        '..WWWkWWWkkkkkkkkkkWWWkkkk',
+      ],
+      front: ['.AbbbbA.', 'bbbbbbbb', 'pggggggp', 'bbbbbbbb', 'HbGGGGbH', 'WWkkkkWW'],
+      back: ['..AbbA..', '.AbTTbA.', '.bbTTbb.', '...TT...', 'RTTTTTTR', 'WWkkkkWW'],
     },
   ],
   golfcart: [

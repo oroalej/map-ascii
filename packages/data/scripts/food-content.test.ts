@@ -40,6 +40,7 @@ const content: ContentBundle = {
   details: [],
   cemeteries: [],
   grounds: [],
+  roofs: [],
   processions: [],
 };
 const territory = createTerritory([-1, -1, 1, 1], bboxPolygon([0, 0, 0.1, 0.1]), [0, 0, 0.1, 0.1]);

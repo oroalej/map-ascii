@@ -68,6 +68,8 @@ export type ServiceStop = {
   heading?: readonly [number, number];
   /** It only drives by, over this place on the street itself, the way that `heading` says. */
   through?: true;
+  /** It is taken off the street there: a dead end will do. */
+  leaves?: true;
 };
 
 /** A vehicle at its job. */
@@ -606,10 +608,13 @@ export class ServiceVehicles {
       }
       const way =
         stop !== 'done' &&
-        this.past(trial, () =>
-          search.goals
-            ? this.wayTo(trial, search.goals, stop as ServiceStop)
-            : this.wayAbout(trial, view),
+        this.past(
+          trial,
+          () =>
+            search.goals
+              ? this.wayTo(trial, search.goals, stop as ServiceStop)
+              : this.wayAbout(trial, view),
+          typeof stop === 'object' && !!stop.leaves,
         );
       if (way) {
         this.take(trial, way);
@@ -961,7 +966,7 @@ export class ServiceVehicles {
       to = 0;
     if (job.stop) {
       const goals = this.goalsFor(job, job.stop),
-        there = this.past(job, () => this.wayTo(job, goals, job.stop!)),
+        there = this.past(job, () => this.wayTo(job, goals, job.stop!), job.stop.leaves),
         last = there?.streets.at(-1);
       job.goal = goals.find(({ street }) => street === last?.street);
       way = there;
@@ -1067,7 +1072,7 @@ export class ServiceVehicles {
    * The way that `find` finds, or the next one if something fixed is in its way, or if it only leads
    * into a corner that nobody gets out of. None, too, if `roads.spent`: the next step goes on with it.
    */
-  private past(job: Driving, find: () => Way | undefined): Way | undefined {
+  private past(job: Driving, find: () => Way | undefined, ends = false): Way | undefined {
     const leaves = this.leaves(job, this.world.view()!, false);
     const goesOn = (place: Place, cost: number) =>
       cost > SERVICE.on || this.roads.leavesMap(place)
@@ -1079,7 +1084,7 @@ export class ServiceVehicles {
       const way = find(),
         end = way?.streets.at(-1);
       if (!end) return;
-      const on = this.roads.way(end, [], goesOn),
+      const on = ends ? { ...way!, streets: [end] } : this.roads.way(end, [], goesOn),
         streets = [...way!.streets, ...(on?.streets.slice(1) ?? [])],
         codes = streets.map(({ street }) => street.code).join();
       // The same again, as it can't do otherwise any more.

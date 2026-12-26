@@ -49,6 +49,7 @@ import {
   roofFrame,
   type Quarter,
   type Quarters,
+  type RoofColor,
   type RoofColors,
   type TreePlace,
 } from '@atlas/shared';
@@ -65,7 +66,7 @@ import {
 } from './roofs';
 import { ROOF_REACH } from '../glyphs/roofs';
 import { forecourt, FUEL, roofLook } from './roof-looks';
-import { roofPaint } from './roof-paints';
+import { roofPaint, tracedColor } from './roof-paints';
 import {
   cellClassName,
   classId,
@@ -182,7 +183,6 @@ export * from './tile-space';
 
 /** What a crown can stand by (raster/shore-trees.ts), and what of it is no pond. */
 const SHORES: ReadonlySet<string> = new Set(['water_river', 'water_stream', 'water_area']);
-const POOL_KIND = 'leisure=swimming_pool';
 
 /** Layers the renderer doesn't draw yet: event pins arrive with the timeline (Phase 4). */
 export const skippedLayers: ReadonlySet<string> = new Set(['events']);
@@ -1612,7 +1612,7 @@ export function buildTileGeometry(
         !isRegion &&
         SHORES.has(className) &&
         feature.type !== 1 &&
-        feature.properties.kind !== POOL_KIND
+        feature.properties.kind !== GroundKind.pool
       )
         for (const line of rings)
           shores.push(
@@ -1888,8 +1888,9 @@ export function buildTileGeometry(
           for (const points of road?.rounded ?? rings)
             crossings.push({ points, half: kind === DeckKind.rail ? DECK.rail : half, kind, tag });
         }
-        const dirt = unpaved?.has(featureId) === true || feature.properties.made === 'earth',
-          slabs = concrete?.has(featureId) === true || feature.properties.made === 'concrete';
+        const { made } = feature.properties;
+        const dirt = made ? made === 'earth' : unpaved?.has(featureId) === true,
+          slabs = made ? made === 'concrete' : concrete?.has(featureId) === true;
         if (
           carriageway &&
           finest &&
@@ -2032,6 +2033,7 @@ export function buildTileGeometry(
           if (vendorRestricted) life.restrictVendors(hashString(featureId));
           if (dirt) life.dirtRoad(hashString(featureId));
           if (slabs) life.concreteStreet(hashString(featureId));
+          if (feature.properties.parking === false) life.openStreet(hashString(featureId));
           const oneway =
             feature.properties.oneway === -1 ? -1 : feature.properties.oneway === 1 ? 1 : 0;
           for (const line of road?.lines ?? rings)
@@ -2144,6 +2146,7 @@ export function buildTileGeometry(
         const looked = quarters !== false && !past && !landmark && !!tile && !!unitMeters && isRoofBuilding(className) && height > 0; // prettier-ignore
         // A landmark is roofed as it is described, but for its color.
         const colored = !!roofColors && !!landmark && !past && !!tile && isRoofBuilding(className) && height > 0; // prettier-ignore
+        const tracedAs = tracedColor(feature.properties.roof_color);
         const tagged = !!feature.properties.variant;
         const open = finest && !isRegion && !past ? openRoof(className, feature.properties, height) : undefined; // prettier-ignore
         if (open !== undefined) flags |= Flags.open;
@@ -2155,13 +2158,15 @@ export function buildTileGeometry(
           const placed = looked || colored;
           const cut = placed && cutBySome(outline, tile, maxZoom ?? tile.z);
           const at = placed && !cut ? ringCentroid(outline) : undefined;
-          const place = placed && roofColors ? { colors: roofColors, id: own24, at: at && tileToLngLat(tile, at) } : undefined; // prettier-ignore
+          const told = tracedAs ?? (feature.properties.roof as RoofColor | undefined);
+          const place = placed && (roofColors || told) ? { colors: roofColors, id: own24, at: at && tileToLngLat(tile, at), told } : undefined; // prettier-ignore
           const own = looked
             ? roofLook({
                 seed: ownSeed,
                 className,
                 kind: feature.properties.kind,
                 painted,
+                traced: !!tracedAs,
                 ring: outline,
                 whole: ridges && !plan && !tagged && polygon.length === 1,
                 cut,
@@ -2423,7 +2428,8 @@ export function buildTileGeometry(
             reaches(anchor.y, north, Math.max(...ys))
               ? anchor
               : { x: west, y: north };
-          if (inTileAt(mark))
+          // Of a mall in several colors, only the part with the name has the sign.
+          if (inTileAt(mark) && (text !== undefined || !tracedAs))
             addMarkers(
               anchor && polygons.some(({ polygon }) => insidePolygon(polygon, anchor))
                 ? anchor

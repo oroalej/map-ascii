@@ -181,6 +181,7 @@ export function withWorks(
       crash?.scene ||
       world.landfills?.length ||
       world.depots.length ||
+      world.docks?.length ||
       world.buildings?.length);
   if (talks)
     world.worksCues ??= new WorksCues(
@@ -195,7 +196,11 @@ export function withWorks(
     return one;
   };
   const talk = talks ? { lines: world.worksCues!.lines, emoji: world.emojiObserver } : undefined;
-  for (const place of [...(world.landfills ?? []), ...(world.buildings ?? [])])
+  for (const place of [
+    ...(world.landfills ?? []),
+    ...(world.docks ?? []),
+    ...(world.buildings ?? []),
+  ])
     place.show(agents, zoom, bounds, present, talk);
   for (const depot of world.depots) depot.show(agents, zoom, bounds, present, talk, owners);
   if (!talks || !world.worksCues) return;

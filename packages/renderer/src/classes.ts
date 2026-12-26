@@ -370,7 +370,9 @@ export function variantCode(className: string, variant: unknown): number {
       ? PavingVariant.override
       : variant === 'terrace'
         ? PavingVariant.terrace
-        : 0;
+        : variant === 'concrete'
+          ? PavingVariant.concrete
+          : 0;
   if (className === 'furniture')
     return (
       [

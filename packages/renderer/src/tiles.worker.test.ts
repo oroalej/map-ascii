@@ -464,4 +464,12 @@ it('adds what another archive has, also where the own one has no tile', async ()
     // One that it missed is asked for again.
     expect(scope.postMessage.mock.lastCall![0]).toMatchObject({ partial: added === MISSED });
   }
+  // The greens come first, so what is traced there wins from a park of the same height.
+  fixtures.overlay.mockResolvedValue({ roads });
+  fixtures.greens.mockResolvedValue({ extent: 4096, length: 0 });
+  send({ type: 'greens', url: '/test.greens.pmtiles' });
+  fixtures.geometry.mockClear();
+  send({ type: 'tile', key: 'a', z: 16, x: 1, y: 2 });
+  await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalled());
+  expect(Object.keys(fixtures.geometry.mock.lastCall![0] as object)).toEqual(['greens', 'roads']);
 });

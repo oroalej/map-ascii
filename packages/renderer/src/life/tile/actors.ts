@@ -2,6 +2,7 @@
 import {
   type CityLifeConfig,
   type CloudsHere,
+  type Livery,
   type MountainRain,
   type ParkingSlot,
   type PlaceKind,
@@ -33,7 +34,7 @@ import type { CursorGust } from '../pointer';
 import type { LngLatBounds } from '../procession';
 import type { RouteCalls } from '../route-calls';
 import type { SimulationSeason } from '../seasonal-simulation';
-import type { Haul } from '../depot/haul';
+import type { Load } from '../depot/haul';
 import type { ServiceState } from '../service-vehicles';
 import type { FogLies } from '../street-fog';
 import type { Swing } from '../swing';
@@ -178,13 +179,16 @@ export type RoadManeuver = Readonly<{
   returning?: boolean;
 }>;
 
+/** A round piece of whatever is in the way of the traffic, tile units. */
+export type Block = { x: number; y: number; reach: number };
+
 /** Something that moves along lines: a vehicle, a person, a dog, or a boat. */
 export type Mover = {
   emergency?: EmergencyState;
   /** Only a vehicle the city has sent to work has it (life/service-vehicles.ts). */
   service?: ServiceState;
-  /** What a dump truck has on its bed (life/depot/). */
-  hauls?: Haul;
+  /** What a truck has on its bed (life/depot/, life/docks/). */
+  hauls?: Load;
   /** Whether that one has its siren on, and the red lights it crosses then (`EmergencyState.creep`). */
   siren?: Siren;
   creep?: EmergencyState['creep'];
@@ -212,6 +216,10 @@ export type Mover = {
   /** Vehicles and boats: which kind, and its paint (vehicles.ts `Paint`). */
   vehicle?: CraftType;
   paint: number;
+  /** The colors of its area (rides.ts): null where it is of none that has any. */
+  livery?: Livery | null | undefined;
+  /** Which of the pack's areas a pedicab belongs to. */
+  pedals?: number;
   /** Vehicles: which of the lanes on its side of the road it keeps to, 0–1 (`laneOffset`). */
   lane: number;
   /** Normalized lane intent; lane remains the original spawn draw. */
@@ -559,6 +567,7 @@ export type Parked = {
   hy: number;
   vehicle: CraftType;
   paint: number;
+  livery?: Livery | null | undefined;
   /** Whose hours it keeps, and its stable place in that slot's share (`classifyParked`). */
   slot?: ParkingSlot;
   share?: number;

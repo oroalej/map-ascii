@@ -9,15 +9,12 @@
 import { bandVisibility, type Depot, type DialogueWork, type EmojiMood } from '@atlas/shared';
 import type { Pose } from '../../fields/way';
 import type { Spot } from '../../fields/land';
-import { apart } from '../../math';
-import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { Bubbles, type Talk } from '../bubbles';
 import { LIFE_ZOOM } from '../config';
-import type { CrashWorld } from '../crash';
-import { LifeLine } from '../geometry';
+import { approach, boxOf, farFrom, GATE, inReach, laneAt, leaving, METERS_PER_DEGREE, passing, rejoins, roomAt, turnsOff, type YardWorld } from '../gate'; // prettier-ignore
 import type { LngLatBounds } from '../procession';
 import { drawSeedOf, hashString, sample } from '../random';
-import type { DrivingRun, ServiceOrder, ServiceRun, ServiceStop, ServiceVehicles } from '../service-vehicles'; // prettier-ignore
+import type { DrivingRun, ServiceOrder, ServiceRun, ServiceStop } from '../service-vehicles';
 import type { LifeEnv, Mover, TileLife, VisibleAgent } from '../simulate';
 import type { TapReply } from '../tap';
 import { Paint } from '../vehicles';
@@ -43,35 +40,23 @@ export const DEPOT = {
   /** With nobody who needs one, one leaves the yard after so long, s, and is back after so long. */
   rounds: [28, 70],
   away: [25, 60],
-  /** How fast they drive, to a line that is down until so many m before it, slowly by a crew, and while one has to wait at the yard or stands beside a crew, m/s. */
-  pace: 4.2,
+  ...GATE,
+  /** How fast one drives to a line that is down, m/s, until so many m before it. */
   hurries: 8,
   calms: 35,
-  slows: 2,
-  creeps: 0.05,
+  /** How long one that is sent for waits in its bay for another to be out of its way, s. */
+  holds: 25,
   /** So near a crew it slows down, m, and there it stands, s; at a branch, longer, and so far from it at most, m. */
   comes: 22,
   there: 4.5,
   stands: 9,
   lifts: 15,
   beside: 16,
-  /** It leaves the street within so many m of where it turns off, waits so far before that, and turns only while nobody else drives nearer than this. */
-  within: 3,
-  waits: 24,
-  clears: 13,
-  joins: 20,
-  /** None sets off while one that comes back is nearer than this. */
-  yields: 70,
-  /** How often one tries to get back among the traffic, s, and after how many times it is given up; and how long one that is sent for waits in its bay for another to be out of its way, s. */
-  retry: 0.5,
-  holds: 25,
-  stuck: 120,
   /** One says or shows something as often as this, 0-1. */
   says: 0.7,
   /** How much dust one raises, beside a car on a dirt road. */
   dust: 0.7,
 } as const;
-const METERS_PER_DEGREE = 111_320;
 const LABELS = {
   starts: 'starting its engine',
   under: 'going to be loaded',
@@ -112,22 +97,13 @@ const FLEETS = {
 } as const; // prettier-ignore
 
 /** What it needs of the world (life/world/works.ts `depotWorld`). */
-export type DepotWorld = Pick<
-  CrashWorld,
-  'tiles' | 'takeOver' | 'handBack' | 'forget' | 'view' | 'owns'
-> & {
-  readonly service: Pick<
-    ServiceVehicles,
-    'send' | 'cancel' | 'remove' | 'release' | 'thinkAgain' | 'wayLeft' | 'bodyOf'
-  >;
+export type DepotWorld = YardWorld & {
   /** Who needs a truck now, and tells them how far that is: on its way, or there. */
   calls(): Iterable<Call>;
   tell(call: Call, truck: 'comes' | 'there'): void;
 };
 
 type LngLat = readonly [number, number];
-/** A place on a street, `on` its middle, going one way: so many m along it. */
-type Lane = { life: TileLife; line: number; dir: 1 | -1; at: number; on: LngLat };
 type Craft = 'dumptruck' | 'grader' | 'linetruck';
 type Trip = {
   id: string;
@@ -172,8 +148,7 @@ class Yard {
     this.plan = new Plan(depot);
     this.fleet = FLEETS[depot.serves ?? 'roads'];
     this.loader = new Loader(this.plan.digger, this.plan.heap, seed, this.fleet.goes);
-    const [lngs, lats] = [0, 1].map((axis) => depot.yard.map((at) => at[axis]!)) as [number[], number[]]; // prettier-ignore
-    this.box = [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+    this.box = boxOf(depot.yard);
   }
 }
 
@@ -210,7 +185,7 @@ export class DepotWork {
     if (today === undefined || minutes === undefined) return this.clear();
     this.time += dt;
     const { yard } = this;
-    const near = this.inReach(yard);
+    const near = inReach(this.world.view(), yard.box, DEPOT.near);
     this.gone = near ? 0 : this.gone + dt;
     if (near && !this.near) this.opens(yard, this.works(yard, minutes, windPreset));
     else if (!near && this.near && this.gone > DEPOT.gone) this.shut();
@@ -234,14 +209,6 @@ export class DepotWork {
   private between([least, most]: readonly [number, number], tag: number) {
     return least + (most - least) * sample(this.seed, this.sent, tag);
   }
-  private inReach({ box }: Yard): boolean {
-    const view = this.world.view();
-    if (!view) return false;
-    const [west, south, east, north] = view.bounds,
-      off = DEPOT.near / METERS_PER_DEGREE;
-    return box[0] < east + off && box[2] > west - off && box[1] < north + off && box[3] > south - off; // prettier-ignore
-  }
-
   /** As one comes there they are at it: a truck is being loaded, or has just been. */
   private opens(yard: Yard, works: boolean) {
     if (!works || this.out >= DEPOT.out) return;
@@ -353,7 +320,7 @@ export class DepotWork {
     if (call && !trip.done && trip.age < DEPOT.tries) {
       const { at, beside } = call;
       return beside
-        ? this.passing(at, beside)
+        ? passing(this.world, at, beside)
         : { at, off: { of: at, from: 0, to: DEPOT.beside }, seconds: DEPOT.lifts };
     }
     trip.done = true;
@@ -363,13 +330,8 @@ export class DepotWork {
     if (!call && !errand && !trip.back) return 'done';
     trip.back = true;
     const { at, way } = yard.plan.in;
-    return this.passing(yard.plan.lngLat(at), way);
+    return passing(this.world, yard.plan.lngLat(at), way);
   }
-  /** By a place on a street, that way: such a stop is on the middle of it. */
-  private passing(at: LngLat, way: LngLat): ServiceStop {
-    return { at: this.laneAt(at, way)?.on ?? at, heading: way, through: true, seconds: 0 };
-  }
-
   /** One of them on the streets, or away. */
   private follow(trip: Trip, dt: number) {
     const { world, yard } = this,
@@ -434,7 +396,8 @@ export class DepotWork {
     const free = all.filter((bay) => !left.has(bay)),
       bays = free.length ? free : all;
     const bay = bays[Math.floor(sample(this.seed, this.sent, 6) * bays.length)];
-    const mover = bay && this.driver(yard, trip);
+    const lane = bay && laneAt(this.world, plan.lngLat(plan.out.at), plan.out.way);
+    const mover = lane && leaving(lane, { id: trip.id, craft: trip.craft, paint: yard.fleet.paint, pace: DEPOT.pace }); // prettier-ignore
     if (!mover) return false;
     empty.add(bay);
     trip.bay = bay;
@@ -476,7 +439,7 @@ export class DepotWork {
       this.remark(loaded.mover, 'thumbs', 'loaded');
     }
     const next = rigs.find(({ rig }) => rig.part === 'waits')?.rig;
-    if (next && !this.moving(yard) && !this.comes(yard) && this.free(yard, plan.out, DEPOT.joins)) next.leave(); // prettier-ignore
+    if (next && !this.moving(yard) && !this.comes(yard) && roomAt(this.world, plan.lngLat(plan.out.at), DEPOT.joins)) next.leave(); // prettier-ignore
     this.joins(yard, dt);
   }
   private moving({ rigs }: Yard) {
@@ -484,21 +447,7 @@ export class DepotWork {
   }
   /** Whether one is about to turn in, which has the gate for itself. */
   private comes({ plan }: Yard) {
-    return this.trips.some(({ back, run }) => {
-      if (!back || !run?.life || !run.mover) return false;
-      return apart(plan.meters(tileToLngLat(run.life.tile, run.mover)), plan.in.at) < DEPOT.yields;
-    });
-  }
-  /** Whether nobody but `but` drives on the street nearer than so many m to a place. */
-  private free({ plan }: Yard, { at }: Pose, metres: number, but?: Mover): boolean {
-    const [lng, lat] = plan.lngLat(at);
-    for (const { movers, tile, perMeter } of this.world.tiles.values()) {
-      const { x, y } = lngLatToTile(tile, lng, lat);
-      for (const m of movers)
-        if (m !== but && m.kind === 'vehicle' && Math.hypot(m.x - x, m.y - y) < metres * perMeter)
-          return false;
-    }
-    return true;
+    return this.trips.some(({ back, run }) => back && run?.life && run.mover && farFrom(plan, run as DrivingRun) < DEPOT.yields); // prettier-ignore
   }
   /** One that is at the street goes on among the traffic. */
   private joins(yard: Yard, dt: number) {
@@ -508,20 +457,15 @@ export class DepotWork {
     this.joining = DEPOT.retry;
     const { rig, trip } = one,
       { world } = this,
-      { out } = yard.plan,
-      lane = this.laneAt(yard.plan.lngLat(out.at), out.way);
-    // One of the city's own may go where others would be stuck.
-    rig.mover.service = { id: trip.id };
-    const back =
-      !!lane && world.handBack(lane.life, rig.mover, lane.line, lane.dir, lane.at, rig.v);
-    if (!back && lane && ++this.tried < DEPOT.stuck) {
+      back = rejoins(world, yard.plan, trip.id, rig.mover, rig.v);
+    if (back === false && ++this.tried < DEPOT.stuck) {
       rig.v = 0;
       return;
     }
     yard.rigs = yard.rigs.filter((other) => other !== one);
     trip.hauls = rig.hauls;
     if (rig.hauls) rig.mover.hauls = rig.hauls;
-    if (back) return this.launches(trip, { life: lane.life, mover: rig.mover });
+    if (back) return this.launches(trip, back);
     world.forget(rig.mover);
     // Whoever is waited for comes in from out of view at once.
     if (trip.errand && !trip.done) this.launches(trip);
@@ -530,90 +474,19 @@ export class DepotWork {
   /** One that comes back waits before the gate until there is room, and turns off the street. */
   private comesHome(trip: Trip, run: DrivingRun) {
     const { yard, world } = this,
-      { life, mover } = run,
-      body = world.service.bodyOf(run);
-    if (!this.near || !body) return;
-    const { perMeter: pm, tile } = life,
-      { plan } = yard;
-    const pose: Pose = {
-      at: plan.meters(tileToLngLat(tile, { x: body.x * pm, y: body.y * pm })),
-      way: [body.hx, body.hy],
-    };
-    const { at, way } = plan.in,
-      far = apart(pose.at, at);
-    // Not one that is past it, or on another street.
-    const before = (at[0] - pose.at[0]) * way[0] + (at[1] - pose.at[1]) * way[1];
-    if (pose.way[0] * way[0] + pose.way[1] * way[1] < 0.9 || before < -DEPOT.within) return;
-    const across: Spot = [at[0] + way[0] * 6, at[1] + way[1] * 6];
-    const bay = this.bayFor(yard, trip),
-      ready = !this.moving(yard) && this.free(yard, { at: across, way }, DEPOT.clears, mover); // prettier-ignore
+      there = this.near && approach(world, yard.plan, run);
+    if (!there) return;
+    const bay = this.bayFor(yard, trip);
     // With no place for it there, it doesn't wait for one.
     if (!bay) {
       trip.back = false;
       return world.service.cancel(trip.id);
     }
-    if (far < DEPOT.waits && !ready) run.pace = far < DEPOT.within + 3 ? DEPOT.creeps : DEPOT.slows;
-    if (far > DEPOT.within || !ready) return;
-    const v = (mover.v ?? 0) / pm;
-    // Its run is over by itself once it is off the street, and whoever follows it with the camera stays with it.
-    world.takeOver(life, mover);
-    delete mover.service;
-    Object.assign(mover, { extra: true, speed: DEPOT.pace * pm });
+    const from = turnsOff(world, yard.plan, run, there, !this.moving(yard));
+    if (!from) return;
     trip.run = undefined;
-    yard.rigs.push({ rig: new Rig(mover, plan, bay, trip.craft, trip.hauls, { pose, v }), trip });
+    yard.rigs.push({ rig: new Rig(run.mover, yard.plan, bay, trip.craft, trip.hauls, from), trip });
   }
-  /** The lane on which one comes to a place, going its way. */
-  private laneAt([lng, lat]: LngLat, way: LngLat): Lane | undefined {
-    for (const life of this.world.tiles.values()) {
-      const { geo, perMeter: pm } = life,
-        { x, y } = lngLatToTile(life.tile, lng, lat);
-      if (!this.world.owns(life, { x: x / pm, y: y / pm })) continue;
-      let best: (Lane & { off: number }) | undefined;
-      for (let line = 0; line < geo.kinds.length; line++) {
-        let along = 0;
-        for (let i = geo.starts[line]!; i < geo.starts[line + 1]! - 1; i++) {
-          const [ax, ay, bx, by] = [0, 1, 2, 3].map((k) => geo.coords[2 * i + k]!) as [number, number, number, number]; // prettier-ignore
-          const [dx, dy] = [bx - ax, by - ay],
-            long = Math.hypot(dx, dy) || 1;
-          const on = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / long ** 2)),
-            off = Math.hypot(ax + dx * on - x, ay + dy * on - y) / pm,
-            straight = (dx * way[0] + dy * way[1]) / long;
-          if (
-            off < Math.min(4, best?.off ?? Infinity) &&
-            Math.abs(straight) > 0.8 &&
-            geo.kinds[line]! <= LifeLine.roadMinor
-          ) {
-            const from = (along + long * on) / pm;
-            const dir = straight > 0 ? 1 : -1;
-            best = {
-              ...{ life, line, dir, off, at: dir === 1 ? from : life.lineLength(line) / pm - from },
-              on: tileToLngLat(life.tile, { x: ax + dx * on, y: ay + dy * on }),
-            };
-          }
-          along += long;
-        }
-      }
-      if (best) return best;
-    }
-    return undefined;
-  }
-  /** One on its lane on the way out, before it is among the traffic. */
-  private driver(yard: Yard, { id, craft }: Trip): Mover | undefined {
-    const { out } = yard.plan,
-      lane = this.laneAt(yard.plan.lngLat(out.at), out.way);
-    if (!lane) return undefined;
-    const { life, line, dir, at } = lane,
-      { perMeter: pm } = life;
-    return life.placeSeed(
-      {
-        ...{ kind: 'vehicle', vehicle: craft, line, dir, from: 0, d: 0, extra: true },
-        ...{ speed: DEPOT.pace * pm, v: 0, paint: yard.fleet.paint, lane: 0, pause: 0, rank: 0 },
-        ...{ x: 0, y: 0, hx: 1, hy: 0, routing: { seed: hashString(id) >>> 0, turns: 0 } },
-      },
-      (dir === 1 ? at : life.lineLength(line) / pm - at) * pm,
-    );
-  }
-
   // What there is to see ----------------------------------------------------------------------
 
   private remark(owner: object, mood: EmojiMood, says?: DialogueWork) {

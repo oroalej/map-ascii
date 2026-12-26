@@ -6,7 +6,12 @@
  * simulation knows nothing of it: how fast a vehicle goes is told by where it was before. On a map that
  * leans a cloud of it hangs over the road besides (dust-clouds.ts).
  */
-import { DEFAULT_ROAD_WIDTH_M, localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
+import {
+  DEFAULT_ROAD_WIDTH_M,
+  isPedalled,
+  localMetricProjection,
+  METERS_PER_DEGREE,
+} from '@atlas/shared';
 import { ramp } from '../characters';
 import { DUST_INKS, dustSeason } from '../life/dust';
 import type { LifeGeometry } from '../life/geometry';
@@ -238,7 +243,7 @@ export class DustTrails implements Troop {
 
   private follow(agent: VisibleAgent, dry: number, scene: WildScene) {
     const { kind, parked, vehicle, lng, lat, ahead } = agent;
-    if (kind !== 'vehicle' || parked || !vehicle || !ahead || vehicle === 'bicycle') return;
+    if (kind !== 'vehicle' || parked || !vehicle || !ahead || isPedalled(vehicle)) return;
     const id = idOf(agent);
     if (id === undefined || !inside(scene.bounds, [lng, lat], TRAILS.beyond)) return;
     const { clock } = scene;
