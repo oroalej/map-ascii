@@ -88,6 +88,8 @@ const AROUND: ReadonlySet<LoopName> = new Set([
   'rain',
   'drizzle',
   'downpour',
+  'tinRoof',
+  'tinDrops',
   'rainLeaves',
   'rainStreet',
   'wind',
@@ -99,7 +101,7 @@ const AROUND: ReadonlySet<LoopName> = new Set([
   'throng',
   'market',
 ]);
-const APART = 0.55;
+const APART = 0.75;
 
 /**
  * How far a loop strays from its pitch and its loudness, and over how many s: nothing alive does the
