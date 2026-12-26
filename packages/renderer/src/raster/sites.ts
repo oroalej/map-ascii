@@ -1,7 +1,8 @@
 /**
  * What a city's pack says of the ground in its houses' archive (packages/data 18-houses.ts): where an
  * estate was built that the city's archive still has as fields, where trucks stand in a yard, and which
- * streets the grass has taken because no house was ever built along them.
+ * streets the grass has taken because no house was ever built along them. The rows of
+ * houses in it are another subject's (rows.ts).
  */
 import type { TileAddress } from '@atlas/shared';
 import { valueNoise } from '../glyphs/select';
@@ -80,6 +81,8 @@ export function withSites(
   for (let i = 0; i < sites.length; i++) {
     const feature = sites.feature(i);
     const { type, properties } = feature;
+    // Another's (rows.ts).
+    if (properties.class === 'row') continue;
     const rings = feature.loadGeometry().map((ring) => ring.map(({ x, y }) => ({ x: x * scale, y: y * scale }))); // prettier-ignore
     const [ring] = rings;
     if (!ring?.length) continue;

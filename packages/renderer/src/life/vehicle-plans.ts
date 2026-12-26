@@ -290,6 +290,12 @@ export const FINE_PLANS = {
       'BrRRRrRRRRRRRRrDDDsLLRVVVBBB',
       'BrEEErEEEEEEEErDhDsLLRVVVBBB',
     ),
+    // With a reel of wire behind the cab, the boom folded beside it.
+    both(
+      'BBWWWAAdAAAdAAAdBBBWWWBmBBBB',
+      'BrRRRrRRRRXKKXrRRRsLLRVVVBBB',
+      'XXXrAAAAAAXKKXAAAPsLLRVVVBBB',
+    ),
   ],
   towtruck: [
     // A flat bed with ribs across it, a rail down each side and the winch at its front, over the rear

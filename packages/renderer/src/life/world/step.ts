@@ -170,7 +170,11 @@ export function step(
     taps.step(streets);
   }
   if (weather?.fog || (weather?.rainfall ?? 0) > DRIVE.downpour.from)
-    world.fogMoods.step(weather?.fog, streetsIn(world, bounds));
+    world.fogMoods.step(
+      weather?.fog,
+      streetsIn(world, bounds),
+      (weather?.sunAltitude ?? 90) < 0 ? world.roadLights?.along : undefined,
+    );
   if (gust?.roll !== undefined) world.blow(gust, gust.roll);
   else if (world.blown?.over(world.clock)) world.blown = undefined;
   resolveHold(world, acts?.hold);
@@ -802,7 +806,7 @@ export function step(
   world.works?.step(clamped, env, zoom, world.viewContext);
   for (const landfill of world.landfills ?? []) landfill.step(clamped, env, zoom);
   world.rebuilding?.step(worksDay(env), world.clock);
-  world.depot?.step(clamped, env, zoom);
+  for (const depot of world.depots) depot.step(clamped, env, zoom);
   for (const yard of world.docks ?? []) yard.step(clamped, env, zoom);
   for (const building of world.buildings ?? []) building.step(clamped, env, zoom);
   world.greeting?.step(clamped, env, zoom);

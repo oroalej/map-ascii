@@ -31,6 +31,7 @@ import { Pools } from './springs';
 import { Bathers } from './springs/bathers';
 import { Bath } from './springs/plan';
 import { Open, type OpenDay } from './open';
+import { Studs } from './studs';
 import { Power } from './power';
 import { PowerPeople } from './power/people';
 import { dayOf, Rebuilt, streetOf } from './rebuilt';
@@ -48,10 +49,12 @@ type Name =
   | 'landfill'
   | 'building-ground'
   | 'machine-yard'
+  | 'power-yard'
   | 'loading-yard'
   | 'works'
   | 'power-station'
   | 'closed-road'
+  | 'road-lights'
   | 'maze'
   | 'playground'
   | 'young-forest';
@@ -104,6 +107,7 @@ export class Grounds extends Troops {
     const paved = roads.filter((road) => road.paving);
     const slabs = new Slabs(paved.map((road) => ({ way: layRoads([road], (at) => ground.meters(at)).site!.way, wide: road.wide, paving: road.paving! })), ground, day); // prettier-ignore
     this.byways = slabs.far;
+    this.studs = new Studs(laid.studs ?? [], ground);
     this.stand = (...given) => {
       steel.draw(...given);
       rebuilt.stand(...given);
@@ -155,7 +159,7 @@ export class Grounds extends Troops {
       ...those('open-country', (laid.open?.fields ?? []).map(({ ring }) => ring)),
       ...those('landfill', landfills.map(({ yard }) => yard)),
       ...those('building-ground', sites.map(({ ring }) => ring)),
-      ...those('machine-yard', depots.map(({ bare }) => bare)),
+      ...depots.flatMap(({ serves, bare, store }) => those(serves ? 'power-yard' : 'machine-yard', store ? [bare, store] : [bare])),
       ...those('loading-yard', docks.map(({ bare, paved, row }) => bare ?? paved ?? [row.from, row.to, row.to])),
       ...those('works', yards.flatMap(({ bare }) => (bare ? [bare] : []))),
       ...those('power-station', stations.flatMap(({ yard, gravel }) => [yard, ...gravel])),
@@ -199,23 +203,25 @@ export class Grounds extends Troops {
   private readonly parts: readonly Part[];
   /** What stands among buildings instead, which only the legend asks for. */
   private readonly among: readonly Part[];
-  /** Where there are no farms: the large fields, the bare ground of a landfill, a yard of road machines or where somebody builds, open country, a power station, a road that isn't open yet, a garden's maze and a young forest. */
+  /** Where there are no farms: the large fields, the bare ground of a landfill, a yard of machines or where somebody builds, open country, a power station, a road that isn't open yet, a garden's maze and a young forest. */
   readonly taken: Taken;
 
   /** What the legend lists of them in a view, if they are drawn there (drawing.ts). */
   names([west, south, east, north]: LngLatBounds, camera: CameraState) {
     const { ground } = this, parts = [...this.parts, ...this.among]; // prettier-ignore
-    if (!parts.length || characterMeters(camera) > OPEN_LOOK.far) return [];
+    if (characterMeters(camera) > OPEN_LOOK.far) return [];
     const view: Box = [...ground.meters([west, north]), ...ground.meters([east, south])];
     const far = isFar(camera);
     const seen = parts.filter(({ box, name }) => (!far || name === 'open-country') && meet(box, view)); // prettier-ignore
-    return [...new Set(seen.map(({ name }) => name)), ...(this.open.cornIn(view) ? (['corn'] as const) : [])]; // prettier-ignore
+    return [...new Set(seen.map(({ name }) => name)), ...(this.open.cornIn(view) ? (['corn'] as const) : []), ...(!far && this.studs.in(view) ? (['road-lights'] as const) : [])]; // prettier-ignore
   }
 
   /** What of them has a look of its own in the sun, and is drawn over it (drawings/sunshine.ts). */
   readonly lawns: Drawing;
   /** The roads that are built, from where all streets are lines, over those (drawings.ts). */
   readonly byways: Drawing;
+  /** The lights in its roads, over all that lies there and all the light on that. */
+  readonly studs: Studs;
   /** What stands there, over whatever else does: called for once in a frame (drawings.ts). */
   readonly stand: Drawing;
   private readonly power: PowerPeople;

@@ -1,0 +1,30 @@
+{
+  "id": "grounds/panicuason-road-studs",
+  "title": "Solar lights in the road to Panicuason",
+  "studs": {
+    "name": "San Felipe-Pacol-Carolina-Panicuason Road",
+    "osm_ids": ["osm:way/23520755", "osm:way/600486831", "osm:way/23520279"],
+    "line": [
+      [123.31803, 13.666173],
+      [123.3126, 13.6664],
+      [123.2719, 13.6624]
+    ],
+    "length_m": 5028,
+    "every_m": 12,
+    "width_m": 6
+  },
+  "status": "draft",
+  "credit": "San Felipe-Pacol-Carolina-Panicuason Road: © OpenStreetMap contributors",
+  "sources": [
+    {
+      "title": "RPN Radio: Iriga, Naga City traffic safety devices improve night visibility",
+      "url": "https://rpnradio.com/iriga-naga-city-traffic-safety-devices-improve-night-visibility/",
+      "note": "The highway department (DPWH) put solar studs into 5.028 km of the Naga-Carolina-Panicuason Road, which warn drivers and are seen at night, in rain and in fog. Which part of the road has them is not said: that it is the last 5 km up to Panicuason is this map's own choice, and so are how far apart they are and their colors. Read as a search summary."
+    },
+    {
+      "title": "OpenStreetMap: San Felipe-Pacol-Carolina-Panicuason Road",
+      "url": "https://www.openstreetmap.org/way/23520755",
+      "note": "The road's line. Its width of 6 m is an estimate."
+    }
+  ]
+}

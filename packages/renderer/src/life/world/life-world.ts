@@ -12,7 +12,6 @@ import {
   type RuntimeCrowds,
   type RuntimeRides,
   type RuntimeRoutes,
-  type Depot,
   type WorkedGrounds,
   type RebuiltStreet,
   type RuntimeStreetWorks,
@@ -28,6 +27,7 @@ import type { FrameProfiler } from '../../profile';
 import { EXTENT, lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import type { TileId } from '../../tiles';
 import { EMPTY_PUFFS } from '../agent-frame';
+import { RoadLights, type LitRoad } from '../road-lights';
 import { admitBirths, type LifeViewContext } from '../births';
 import { Blown, BLOWN, hatOn, outInWind } from '../blown';
 import { groundFor } from '../branch-spots';
@@ -184,6 +184,7 @@ export class LifeWorld {
   readonly carAlarms = new CarAlarms();
   flushing: Flushing[] = [];
   fogMoods = new FogMoods();
+  roadLights?: RoadLights | undefined;
   barkUntil?: WeakMap<Mover, number>;
   tapSources?: TapSources;
   tapReceipts?: readonly TapReceipt[];
@@ -391,9 +392,6 @@ export class LifeWorld {
   setWorks(config: RuntimeStreetWorks | undefined) {
     this.works?.clear();
     this.works = config && new StreetWorks(config, this);
-    this.depot?.clear();
-    this.depot = config?.depot && new DepotWork(config.depot.at, depotWorld(this));
-    this.depot?.setYard(this.yard);
     clearWorksCues(this);
   }
   /** Two cars that bump now and then, and whoever clears them away, where the pack has them. */
@@ -405,28 +403,31 @@ export class LifeWorld {
   }
   /** Where the city brings its garbage, once somebody comes near (life/landfill/). */
   landfills?: readonly LandfillWork[] | undefined;
-  /** The trucks of the roads department, where the pack has its yard (life/depot/). */
-  depot?: DepotWork | undefined;
+  /** The trucks of the roads department and of the power company, where the pack has their yards (life/depot/). */
+  depots: readonly DepotWork[] = [];
   /** Where somebody builds on ground of its own (life/building-ground/). */
   buildings?: readonly BuildingWork[] | undefined;
-  /** What stands in that yard, once somebody comes near. */
-  private yard?: Depot | undefined;
   /** Where trucks are unloaded, once somebody comes near (life/docks/). */
   docks?: readonly DocksWork[] | undefined;
   setGrounds({ landfills, depots, docks, sites }: WorkedGrounds) {
-    for (const one of [...(this.landfills ?? []), ...(this.docks ?? []), ...(this.buildings ?? [])])
+    for (const one of [
+      ...(this.landfills ?? []),
+      ...(this.docks ?? []),
+      ...(this.buildings ?? []),
+      ...this.depots,
+    ])
       one.clear();
     const world = { ...crashWorld(this), service: this.service };
     this.landfills = landfills?.map((landfill) => new LandfillWork(landfill, world));
     this.docks = docks?.map((yard) => new DocksWork(yard, world));
     this.buildings = sites?.map((site) => new BuildingWork(site, world));
-    this.yard = depots?.[0];
-    this.depot?.setYard(this.yard);
+    this.depots = (depots ?? []).map((depot) => new DepotWork(depot, depotWorld(this, depot)));
   }
   /** Streets that are rebuilt, and where their outer lanes are closed for it (life/rebuilding/). */
   rebuilding?: Rebuilding | undefined;
   closures?: Closures | undefined;
-  setStreets(streets: readonly RebuiltStreet[], day?: number) {
+  setStreets(streets: readonly RebuiltStreet[], day?: number, lit: readonly LitRoad[] = []) {
+    this.roadLights = lit.length ? new RoadLights(lit) : undefined;
     this.rebuilding = streets.length
       ? new Rebuilding(streets, (closed) => closeLanes(this, closed))
       : undefined;

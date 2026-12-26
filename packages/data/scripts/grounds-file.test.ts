@@ -7,12 +7,11 @@ const generated = import.meta.glob('../../../apps/web/public/tiles/naga.grounds.
   import: 'default',
 });
 const [file] = Object.values(generated);
-type Pack = { life: { works: { depot: { at: [number, number] } } } };
-const packs = import.meta.glob('../../content/cities/naga/city.json', {
+const roads = import.meta.glob('../../content/cities/naga/grounds/panicuason-road-studs.json', {
   eager: true,
   import: 'default',
 });
-const [city] = Object.values(packs) as Pack[];
+const [lit] = Object.values(roads) as { studs: { line: [number, number][]; length_m: number } }[];
 
 it('ships the nine holes of the golf course and the ponds, in a small file', () => {
   const grounds = groundsFrom(file);
@@ -65,15 +64,19 @@ it('has the ground where somebody builds, and says when each building was begun'
   }
 });
 
-it('ships the yard of the road machines, with its gate where the city sends them from', () => {
-  const [depot] = groundsFrom(file)!.depots!;
+it('ships the yards of the road machines and of the trucks that mend power lines', () => {
+  const depots = groundsFrom(file)!.depots!;
   const { lat, lng } = { lat: 111_000, lng: 108_000 };
   const apart = ([ax, ay]: readonly number[], [bx, by]: readonly number[]) => Math.hypot((ax! - bx!) * lng, (ay! - by!) * lat); // prettier-ignore
-  const gate = city!.life.works.depot.at;
-  for (const end of [depot!.in, depot!.out]) expect(apart(gate, end)).toBeLessThan(20);
-  expect(apart(depot!.in, depot!.row.from)).toBeLessThan(40);
-  expect(depot!.things[0]!.kind).toBe('gravel');
-  expect(new Set(depot!.row.crafts)).toEqual(new Set([null, 'dumptruck', 'grader', 'roller', 'bulldozer'])); // prettier-ignore
+  const roads = depots.find(({ serves }) => !serves)!,
+    power = depots.find(({ serves }) => serves === 'power')!;
+  expect(depots).toHaveLength(2);
+  for (const { in: enters, out } of depots) expect(apart(enters, out)).toBeLessThan(40);
+  expect(apart(roads.in, roads.row.from)).toBeLessThan(40);
+  expect(roads.things[0]!.kind).toBe('gravel');
+  expect(new Set(roads.row.crafts)).toEqual(new Set([null, 'dumptruck', 'grader', 'roller', 'bulldozer'])); // prettier-ignore
+  expect(new Set(power.row.crafts)).toEqual(new Set([null, 'linetruck']));
+  expect(new Set(power.things.map(({ kind }) => kind))).toEqual(new Set(['reels', 'poles', 'transformers', 'hut', 'floodlight'])); // prettier-ignore
 });
 
 it('ships the loading yards, each with its row of bays right by its gate', () => {
@@ -123,3 +126,18 @@ function inRing([x, y]: readonly [number, number], ring: readonly (readonly numb
   }
   return inside;
 }
+it('ships the road’s lights for as long as its pack says, inside the line that has the map fetch them', () => {
+  const [studs] = groundsFrom(file)!.studs!;
+  const apart = ([ax, ay]: readonly number[], [bx, by]: readonly number[]) => Math.hypot((ax! - bx!) * 108_190, (ay! - by!) * 111_195); // prettier-ignore
+  const { line } = studs!;
+  const long = line.slice(1).reduce((sum, spot, i) => sum + apart(line[i]!, spot), 0);
+  expect(Math.abs(long - lit!.studs.length_m)).toBeLessThan(15);
+  for (const i of [0, 1]) {
+    // apps/web/lib/ground-boxes.ts rounds to 1e-4 degrees.
+    const box = lit!.studs.line.map((spot) => spot[i]!);
+    for (const spot of line) {
+      expect(spot[i]).toBeGreaterThan(Math.min(...box) - 1e-4);
+      expect(spot[i]).toBeLessThan(Math.max(...box) + 1e-4);
+    }
+  }
+});

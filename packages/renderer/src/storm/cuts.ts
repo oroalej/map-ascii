@@ -44,7 +44,7 @@ export const CUTS = {
   /** When the crew is sent for; how soon the light is back if nobody can come; and at the latest. */
   sends: [8, 15],
   alone: [12, 20],
-  most: 170,
+  most: 200,
   /** Whoever is at it by then has so much more time. */
   finish: 40,
   /** Out of view for so long, it is as if nothing had been. */

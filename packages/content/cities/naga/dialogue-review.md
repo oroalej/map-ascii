@@ -820,3 +820,14 @@ Two moods are new, each with one set of four short words (8 lines): `pouring` fo
 | rebuilding | Magayon na an lakawan! | The sidewalk is pretty now! |
 
 - To ask a Naga speaker: whether `pagbubo` is said of concrete, and `kinutkot` of a trench that a machine digs.
+
+## Lights in the road to Panicuason (2026-12-26)
+
+One new mood, `guided`, with four short words: drivers on the road to Panicuason say them at night in thick fog or a downpour, where solar lights in the road show them the way. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | Bikol | English |
+| --- | --- | --- |
+| guided | Sunod sana sa ilaw! | Just follow the lights! |
+| guided | Marhay ta may ilaw! | Good thing there are lights! |
+| guided | Hiling ko na an tinampo. | I can see the road now. |
+| guided | Garo mga bitoon sa dalan! | Like stars on the road! |

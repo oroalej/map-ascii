@@ -2,7 +2,7 @@
 import type { WorksHaul } from '@atlas/shared';
 import type { Ground } from '../../fields/land';
 import { poseOn, Way, type Pose } from '../../fields/way';
-import { Loader } from '../../life/depot/loader';
+import { Loader, LOADS } from '../../life/depot/loader';
 import { drawSeedOf } from '../../life/exhaust';
 import { DRIVE, OffRoad } from '../../life/off-road';
 import type { VisibleAgent } from '../../life/simulate';
@@ -49,7 +49,7 @@ export class Hauler extends OffRoad {
       HALF,
     );
     this.ways = ways;
-    this.loader = new Loader({ at: ground.meters([lng, lat]), way: [Math.cos(way), Math.sin(way)] }, ground.meters(heap), seed); // prettier-ignore
+    this.loader = new Loader({ at: ground.meters([lng, lat]), way: [Math.cos(way), Math.sin(way)] }, ground.meters(heap), seed, LOADS.buckets); // prettier-ignore
   }
   get full() {
     return this.part === 'there' || this.part === 'backs' || (this.part === 'tips' && this.since < TIPS.empty) || (this.part === 'waits' && this.loader.given > 0); // prettier-ignore

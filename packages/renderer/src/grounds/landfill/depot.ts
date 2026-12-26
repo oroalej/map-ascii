@@ -1,5 +1,5 @@
 /**
- * The bare ground of a yard of road machines (`Grounds.depots`), as a landfill has it round its heap:
+ * The bare ground of a yard of road machines or of the power company (`Grounds.depots`), as a landfill has it round its heap:
  * packed earth, and the ruts where its trucks drive. What stands there comes from the simulation
  * (life/depot/).
  */
@@ -15,10 +15,10 @@ const TRACK = 3.4;
 /** Nothing is tipped or pushed here: both lie far away. */
 const FAR = [1e6, 1e6, 1, 0];
 
-export const yardOf = (depot: Depot, ground: Ground) => bareOf(depot.bare, () => new Plan(depot), ground, true); // prettier-ignore
+export const yardOf = ({ bare, store, ...depot }: Depot, ground: Ground) => bareOf(store ? [bare, store] : [bare], () => new Plan({ ...depot, bare }), ground, true); // prettier-ignore
 /** The same of where trucks are unloaded (`Grounds.docks`), if that is bare. */
 export const docksOf = (yard: LoadingYard, ground: Ground) =>
-  yard.bare ? [bareOf(yard.bare, () => new Docks(yard), ground, false)] : [];
+  yard.bare ? [bareOf([yard.bare], () => new Docks(yard), ground, false)] : [];
 
 /** Bare ground round what stands at a factory or a farm (`Grounds.works`), with ruts where its truck drives. */
 export function plainOf({ gravel, haul }: Works, ring: Depot['bare'], ground: Ground): Painted {
@@ -35,17 +35,17 @@ export function plainOf({ gravel, haul }: Works, ring: Depot['bare'], ground: Gr
 }
 
 function bareOf(
-  ring: Depot['bare'],
+  all: readonly Depot['bare'][],
   planOf: () => Plan | Docks,
   ground: Ground,
   fenced: boolean,
 ): Painted {
-  const bare = ring.map((at) => ground.meters(at)),
-    box = around(bare, 2);
+  const rings = all.map((ring) => ring.map((at) => ground.meters(at))),
+    box = around(rings.flat(), 2);
   const paint = () => {
     const sheet = new Sheet(box, GRAIN),
       plan = planOf();
-    sheet.ring(0, bare);
+    for (const ring of rings) sheet.ring(0, ring);
     const { ahead } = plan.into(plan.bays.at(-1)!, plan.in);
     sheet.line(3, ahead.spots.map((at) => ground.meters(plan.lngLat(at))), TRACK); // prettier-ignore
     return sheet;

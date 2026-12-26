@@ -129,6 +129,10 @@ it('gives a roof that the pack tells of its color, neither patched nor built on 
   const roofs = many({ quarter: 'waterside', place });
   expect(new Set(roofs.map(({ paint }) => paint))).toEqual(new Set([Paint.red]));
   expect(roofs.some(({ parts }) => parts?.size === 2)).toBe(false);
+  // One that has been up for years has the color, and patches.
+  const worn = many({ quarter: 'waterside', place: { ...place, worn: true } });
+  expect(new Set(worn.map(({ paint = 0 }) => paint & PAINT_MASK))).toEqual(new Set([Paint.red]));
+  expect(share(worn, ({ paint }) => madeOf(paint) === RoofMake.patched)).toBeGreaterThan(0.5);
 });
 
 it("roofs a school's wings alike, with a covered walk on the side of its yard", () => {

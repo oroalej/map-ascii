@@ -174,13 +174,16 @@ it('has a truck on a landfill beep back, drop its load, and call nobody', () => 
 });
 
 it('has the machines of a yard start, scoop, back up and empty their beds', () => {
-  const machine = (vehicle: 'dumptruck' | 'excavator', more: Partial<SoundingAgent>) => truck(0, { vehicle, ...more }); // prettier-ignore
+  const machine = (vehicle: 'dumptruck' | 'excavator' | 'linetruck', more: Partial<SoundingAgent>) => truck(0, { vehicle, ...more }); // prettier-ignore
   const names = (look: (t: number) => SoundingAgent) => listen((t) => [look(t)], 30, { zoom: 18 }).map(({ name }) => name); // prettier-ignore
   // Its engine starts once, however long that takes.
   expect(names((t) => machine('dumptruck', t < 3 ? { starts: true } : {}))).toEqual(['restart']);
   expect(new Set(names((t) => machine('dumptruck', t < 6 ? { backs: true } : {})))).toEqual(new Set(['reverseBeep'])); // prettier-ignore
   const arm = (t: number) => ({ to: [0, 0] as [number, number], high: 0.5, full: t % 5 < 3 });
   expect(names((t) => machine('excavator', { arm: arm(t) }))).toHaveLength(6);
+  // A crane's chains, as a reel of wire comes up and as it is set down.
+  expect(names((t) => machine('linetruck', { arm: arm(t) }))).toEqual(Array(11).fill('clank'));
+  expect(names((t) => machine('linetruck', { hauls: t < 5 ? 'reel' : undefined }))).toEqual([]);
   const bed = (before?: 'gravel' | 'soil', after?: 'soil' | 'branches') => names((t) => machine('dumptruck', { hauls: t < 5 ? before : after })); // prettier-ignore
   expect(bed('gravel')).toEqual(['gravel']);
   expect(bed(undefined, 'soil')).toEqual(['gravel']);

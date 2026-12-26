@@ -333,6 +333,8 @@ Record each item in `packages/content/cities/naga/` with its sources:
 - *A large hall in San Felipe* (13.6483, 123.2163): came between April and August 2026. The roof is some 45 by 16 m; with its pale yard it is 80 m from end to end. What it is for is unknown. Its trucks are made up.
 - *A subdivision without houses* (13.6440, 123.2556): two dozen mapped streets, no house on any picture; the middle one is clear, the others fade into the grass. The cattle are made up.
 
+**Row houses (2026-12-26, owner request).** OSM has the 31 blocks of a subdivision in Calauag as one building each ("Block 4" to "Block 39", up to 200 m long), and so the rows of Deca Homes Vistansa. In San Felipe and Concepcion Grande shorter rows are one footprint each. `row_houses` parts all 186 into houses 7 m long, some 2,900. That length is an estimate: nobody has counted them. Their colors are measured (`roof_colors`): mixed in Calauag, pale in Vistansa, mostly red and rust in the other two.
+
 **Building heights (2026-12-24, owner request for a more accurate and detailed map).** OSM gives a height or storeys to 110 of Naga's buildings; nearly all others stood at their class's default, 6 m for a plain building. `building_heights` in `city.json` takes the heights from Google's Open Buildings 2.5D Temporal picture of 2023 instead (DATA.md §2 step 04): 48,457 buildings are measured, 4 m high in the middle, and 6,852 that the picture does not show get the median of their class and size (Landers Naga, newer than the picture, 8.5 m). Half are 3.5 to 5 m, and 346 are 10 m or higher, most of them downtown; the highest measured one is at Bicol Medical Center (35.5 m). Against the other 105 buildings with mapped storeys they are 2.7 m off on average. Where the picture shows over one and a half times 3 m a storey it wins: SM City goes from 9 to 16.5 m, NICC Doctors' Hospital from 6 to 16 m, both Puregolds from 9 to 17.5 and from 6 to 10 m. The Jesse M. Robredo Coliseum (19 m in the picture) keeps its 9 m, since authored roof parts were drawn against that. Two houses that OSM gives 25 storeys (`way/23661875`, `way/23671239`) are listed as `mistyped`. Four buildings are listed as `misread`: Almeda Ancestral House (15 m, but 8.5 to 9.5 m in the pictures of 2017 to 2021), the industrial building `way/566858333` (one storey in OSM, 26 m in the picture, but only from something narrow at its edge, perhaps a mast; it keeps 3 m), and `open:9cfd03dea201` and `open:d1f3c1305738`, low ones that read the height of a tall one beside them. Correct a wrong height in OSM with `height`, which always wins.
 
 **Walls of known buildings (2026-12-24, owner request for detailed and accurate walls on the tilted map).** `facades` in `city.json` describes 32 buildings from what is written about them or shown in photographs, each with its source: the cathedral's dark volcanic stone, the Basilica's white and yellow, the Shrine's red brick, the brick arches of the Holy Rosary Minor Seminary, SM City's blue and white, the old wooden and white houses on Barlin Street, Elias Angeles Street and Peñafrancia Avenue, and the names on malls and hotels. The sources name colors in words, so the shades are ours. No page was found that describes the walls of City Hall, UNC or the Coliseum. San Francisco Church was bare concrete in 2011 and may have been redone since, so it is left out. The boards of all other shops name a trade, not the shop.
@@ -1129,6 +1131,20 @@ Picked by the owner on 2026-12-26 (SPEC §4 "Roads being built", "A street that 
 | Its finished stretch | `/naga?lat=13.6336&lng=123.1931&z=20.5` |
 | Both by March | the same with `&month=3` |
 
+## Solar lights in the road to Panicuason
+
+Picked by the owner on 2026-12-26 (SPEC §4 "Lights in the road"; `grounds/panicuason-road-studs.json`). The highway department (DPWH) put solar studs into 5.028 km of the Naga-Carolina-Panicuason Road for some 48 million pesos, to warn drivers and to be seen at night, in rain and in fog ([RPN Radio](https://rpnradio.com/iriga-naga-city-traffic-safety-devices-improve-night-visibility/), read as a search summary; its date is not known, so past years don't have them).
+
+- **Which 5 km is this map's choice**: the last up to where the two-lane road ends in Panicuason ([way 23520755](https://www.openstreetmap.org/way/23520755) and the two that go on from it to the west). The upper road is the darkest and foggiest. Another stretch takes two lines in the pack file (DATA.md "Grounds that no map has").
+- Made up: one light in every row each 12 m, pale blue at the edges and amber in the middle. The road's 6 m are an estimate.
+- The four lines that drivers say of them are not checked by a native speaker yet (`dialogue-review.md`).
+
+| What | Where |
+| --- | --- |
+| The lights, best from 7 PM, in rain or fog | `/naga?lat=13.6652&lng=123.3010&z=18.6` |
+| The row from farther up | `/naga?lat=13.6652&lng=123.3010&z=16.5` |
+| Where they begin, in Panicuason | `/naga?lat=13.6662&lng=123.3178&z=18` |
+
 ## Traffic lights: brownouts, nights and motorcycles
 
 Researched on December 24, 2026. All pages below were opened, through a tool that shortens them, so read a page again before you quote more of it than is here.
@@ -1211,6 +1227,13 @@ Asked for by the owner on 2026-12-26 (SPEC §4 "The roads department's yard"). L
 
 - **The yard** is on OpenStreetMap as "DPWH-EMD V Area Equipment Section-Camarines Sur" ([way 1487158488](https://www.openstreetmap.org/way/1487158488)), with a road inside it (way 599660110). The machines stand only on what is bare ground in the satellite photo, and clear of its buildings.
 - **That such yards keep dump trucks, graders, excavators, bulldozers and rollers**, and send them out after storms, is what the department says of its equipment. How many stand here, in what order, the heaps, the hours and where they go on this map are illustrative: the photo can't show the machines.
+
+## CASURECO II's yard
+
+Asked for by the owner on 2026-12-26 (SPEC §4 "The power company's yard"). Link: `/naga?lat=13.6186&lng=123.232&z=19`.
+
+- **The yard** is on OpenStreetMap as "CASURECO II" ([way 1306713771](https://www.openstreetmap.org/way/1306713771)), with Casureco Road going round in it, and its substation beside it (way 1306713772). A Sentinel-2 picture, 10 m to a pixel, shows bare ground between the roofs and south of the road, and trees in the middle: everything stands on the bare ground.
+- **What stands there** is illustrative: no source was found for the trucks, poles, reels and transformers, the lane, the hours, or the frames and transformers of the substation. That such cooperatives send their own crews to mend lines after a storm is how they work anywhere.
 
 ## Malls on Roxas Avenue and warehouses in Mabolo
 

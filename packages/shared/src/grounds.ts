@@ -58,22 +58,25 @@ export type Landfill = {
   /** The year it opened. */
   from?: number;
 };
-/** What stands in a yard of road machines (life/depot/). */
-export const DEPOT_CRAFTS = ['dumptruck', 'grader', 'excavator', 'bulldozer', 'roller'] as const;
+/** What stands in a yard of road machines, or of the power company (life/depot/). */
+export const DEPOT_CRAFTS = ['dumptruck', 'grader', 'excavator', 'bulldozer', 'roller', 'linetruck'] as const; // prettier-ignore
 export type DepotCraft = (typeof DEPOT_CRAFTS)[number];
-export const DEPOT_THINGS = ['gravel', 'sand', 'blocks', 'bars', 'hut', 'floodlight'] as const;
+export const DEPOT_THINGS = ['gravel', 'sand', 'blocks', 'bars', 'hut', 'floodlight', 'reels', 'poles', 'transformers'] as const; // prettier-ignore
 /** A place, and which way it faces, radians from east round through south. */
 export type Facing = [lng: number, lat: number, way: number];
 /**
  * Where a city's road machines stand. Its dump trucks and graders leave from here for work on the
- * streets and come back: from the street into a lane, along that, and backward into their bay.
+ * streets and come back: from the street into a lane, along that, and backward into their bay. One of
+ * the power company has the trucks that mend its lines.
  */
 export type Depot = {
   id: string;
+  serves?: 'power';
   /** All of its ground, not closed. */
   yard: Place[];
-  /** Of that, what is driven bare. */
+  /** Of that, what is driven bare, and where more things lie on bare ground. */
   bare: Place[];
+  store?: Place[];
   /** Where they turn off the street, and where they are back on it, each on the side they drive on and facing the way they go. */
   in: Facing;
   out: Facing;
@@ -81,7 +84,7 @@ export type Depot = {
   row: { from: Place; to: Place; crafts: (DepotCraft | null)[]; way: number };
   /** How far before the row the lane is, m. */
   lane: number;
-  /** Where one is loaded, on the lane, and the excavator that does it, with its heap: `heap` is one of `things`. */
+  /** Where one is loaded, on the lane, and the excavator or the crane that does it, with what it takes that from: `heap` is one of `things`. */
   loads: Facing;
   digger: Facing;
   heap: number;
@@ -321,6 +324,15 @@ export type RebuiltStreet = {
   every: number;
   room: [left: number[], right: number[]];
 };
+/** Small solar lights that are set into a road of the map, in rows along both of its edges and its middle. */
+export type RoadStuds = {
+  /** The road's pieces in the map that they lie on, by their ids. */
+  ids: string[];
+  line: Place[];
+  /** From edge to edge, m, and how far it is from one to the next along it. */
+  wide: number;
+  every: number;
+};
 /** A yard of a power grid: steel frames that carry its wires, and what stands under them. */
 export type PowerStation = {
   id: string;
@@ -420,6 +432,7 @@ export type Grounds = {
   stations?: PowerStation[];
   lines?: PowerLine[];
   streets?: RebuiltStreet[];
+  studs?: RoadStuds[];
   sites?: ClearedGround[];
   gardens?: Garden[];
   forests?: YoungForest[];
@@ -473,11 +486,13 @@ function isLandfill(value: unknown): value is Landfill {
 }
 function isDepot(value: unknown): value is Depot {
   if (!value || typeof value !== 'object') return false;
-  const { id, yard, bare, row, lane, loads, digger, heap, stands, things, hours, ...gate } = value as Partial<Depot>; // prettier-ignore
+  const { id, serves, yard, bare, store, row, lane, loads, digger, heap, stands, things, hours, ...gate } = value as Partial<Depot>; // prettier-ignore
   return (
     typeof id === 'string' &&
+    (serves === undefined || serves === 'power') &&
     places(yard, 3) &&
     places(bare, 3) &&
+    (store === undefined || places(store, 3)) &&
     [gate.in, gate.out, loads, digger].every((at) => numbers(at, 3)) &&
     !!row &&
     places([row.from, row.to], 2) &&
@@ -670,6 +685,16 @@ function isRebuilt(value: unknown): value is RebuiltStreet {
     room.every((side) => every(side, Number.isFinite))
   );
 }
+function isStuds(value: unknown): value is RoadStuds {
+  if (!value || typeof value !== 'object') return false;
+  const { ids, line, wide, every: apart } = value as Partial<RoadStuds>;
+  return (
+    every(ids, (id) => typeof id === 'string') &&
+    places(line, 2) &&
+    numbers([wide, apart], 2) &&
+    apart! > 0
+  );
+}
 function isStation(value: unknown): value is PowerStation {
   if (!value || typeof value !== 'object') return false;
   const { id, name, yard, gravel, gates, frames, buses, banks, units, high } =
@@ -735,7 +760,7 @@ function isForest(value: unknown): value is YoungForest {
 
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], depots = [], docks = [], works = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [], springs = [], streets = [], gardens = [], forests = [] } = value as Partial<Grounds>; // prettier-ignore
+  const { courses, ponds, landfills = [], depots = [], docks = [], works = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [], springs = [], streets = [], studs = [], gardens = [], forests = [] } = value as Partial<Grounds>; // prettier-ignore
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -759,6 +784,7 @@ export const isGrounds = (value: unknown): value is Grounds => {
     every(stations, isStation) &&
     every(lines, isPowerLine) &&
     every(streets, isRebuilt) &&
+    every(studs, isStuds) &&
     every(gardens, isGarden) &&
     every(forests, isForest)
   );

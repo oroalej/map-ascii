@@ -10,6 +10,7 @@ import { tileToLngLat } from '../raster/tile-space';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, hashString } from './random';
 import type { ServiceRun, ServiceStop } from './service-vehicles';
+import type { DepotWork, Lent } from './depot';
 import type { LifeWorld, VisibleAgent } from './simulate';
 import { Paint } from './vehicles';
 
@@ -129,9 +130,11 @@ function basketAt(truck: VisibleAgent, pole: readonly [number, number], out: num
 
 type Job = {
   call: RepairCall;
-  /** The truck's. */
+  /** The truck's, and where it is once it is on the streets. */
   id: string;
-  run: ServiceRun;
+  lent: Lent;
+  /** The yard that it came from. */
+  yard: DepotWork | undefined;
   /** The line is up; and the truck may go. */
   done: boolean;
   released: boolean;
@@ -162,9 +165,11 @@ export class LineRepair {
     this.job ??= this.send(call);
     this.receipt = { id: call.id, state: stateOf(this.job) };
   }
-  private drop({ id, done, released }: Job) {
-    if (!done) this.world.service.cancel(id);
-    else if (!released) this.world.service.release(id);
+  private drop({ id, yard, done, released }: Job) {
+    if (!done) {
+      if (yard) yard.recalls(id);
+      else this.world.service.cancel(id);
+    } else if (!released) this.world.service.release(id);
     this.job = undefined;
   }
   private scout(call: RepairCall): ServiceRun | undefined {
@@ -174,16 +179,20 @@ export class LineRepair {
   }
   private send(call: RepairCall): Job {
     const order = orderFor(call);
-    const job: Omit<Job, 'run'> = { call, id: order.id, done: false, released: false };
+    const { service, depots } = this.world,
+      yard = depots.find(({ depot }) => depot.serves === 'power');
+    const job: Omit<Job, 'lent'> = { call, id: order.id, yard, done: false, released: false };
     const next = () => (job.done ? 'done' : order.next());
-    return Object.assign(job, { run: this.world.service.send({ ...order, next }) });
+    const lent = yard?.lends({ id: job.id, next }) ?? { run: service.send({ ...order, next }) };
+    return Object.assign(job, { lent });
   }
 
   step() {
     const { job } = this;
-    if (job?.run.standing === undefined) return;
-    if (job.run.standing >= SHIFT.folded) job.done = true;
-    if (job.released || job.run.standing < SHIFT.leaves) return;
+    const standing = job?.lent.run?.standing;
+    if (!job || standing === undefined) return;
+    if (standing >= SHIFT.folded) job.done = true;
+    if (job.released || standing < SHIFT.leaves) return;
     this.world.service.release(job.id);
     job.released = true;
   }
@@ -197,7 +206,7 @@ export class LineRepair {
   ) {
     const { job } = this;
     if (!job || job.released) return;
-    const { life, mover } = job.run;
+    const { life, mover, standing = -Infinity } = job.lent.run ?? {};
     if (!life || !mover) return;
     // Another one may still be on its way home.
     const { to } = localMetricProjection(tileToLngLat(life.tile, mover));
@@ -206,7 +215,6 @@ export class LineRepair {
     );
     if (!truck?.ahead || !truck.side) return;
     const { pace, posts } = CREW;
-    const { standing = -Infinity } = job.run;
     truck.cones = posts.map(
       (post) => standing >= post.after + wayTo(post) / pace && standing < SHIFT.folded + post.after,
     );
@@ -232,10 +240,10 @@ export class LineRepair {
 
 const within = ([west, south, east, north]: LngLatBounds, { lng, lat }: VisibleAgent) =>
   lng >= west && lng <= east && lat >= south && lat <= north;
-function stateOf({ done, run }: Job): RepairReceipt['state'] {
+function stateOf({ done, lent: { run } }: Job): RepairReceipt['state'] {
   if (done) return 'done';
-  if (run.over) return 'refused';
-  return run.standing === undefined ? 'coming' : 'working';
+  if (run?.over) return 'refused';
+  return run?.standing === undefined ? 'coming' : 'working';
 }
 
 /** One of them on their way from the cab, at their post, or on their way back. */
