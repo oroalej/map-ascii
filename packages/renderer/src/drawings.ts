@@ -101,8 +101,9 @@ const GROUND: readonly Drawing[] = [
   drawMud,
   drawDrifts,
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
-  (gl, programs, targets, frame) => frame.grounds?.(gl, programs, targets, frame),
+  (gl, programs, targets, frame) => frame.grounds?.draw(gl, programs, targets, frame),
   drawSunshine,
+  (gl, programs, targets, frame) => frame.grounds?.calm(gl, programs, targets, frame),
   drawFog,
   drawRoofs,
   drawWallWeather,
@@ -115,6 +116,8 @@ const GROUND: readonly Drawing[] = [
   drawFurniture,
   (gl, programs, targets, frame) => frame.shown && frame.billboards?.(gl, programs, targets, frame),
   (gl, programs, targets, frame) => frame.shown && frame.raised?.draw(gl, programs, targets, frame),
+  (gl, programs, targets, frame) =>
+    frame.shown && frame.grounds?.stand(gl, programs, targets, frame),
   grounded(drawDrips),
   drawLeaves,
 ];
@@ -151,6 +154,8 @@ export const drawGround: Drawing = (gl, programs, targets, shown) => {
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
+  // From right above, steel and its wires go over the trees; where the map leans those mind it by themselves.
+  if (!frame.shown) frame.grounds?.stand(gl, programs, targets, frame);
   frame.hills?.(gl, programs, targets, frame);
   drawGold(gl, programs, targets, frame);
   drawGlow(gl, programs, targets, frame);

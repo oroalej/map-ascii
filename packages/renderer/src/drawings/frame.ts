@@ -91,7 +91,7 @@ export type DrawingFrame = PickGrid & {
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
   /** Draws how the golf courses are mown and the banks round the ponds, in a city that has any (grounds/). */
-  grounds?: Drawing | undefined;
+  grounds?: { draw: Drawing; calm: Drawing; stand: Drawing } | undefined;
   /** The city's rivers rise and fall, and are told from its ponds, canals and the sea (`climate.rivers`). */
   rivers?: boolean;
   /** Draws the creeks (river/brooks.ts), over the lines that they are without; whether it did. */

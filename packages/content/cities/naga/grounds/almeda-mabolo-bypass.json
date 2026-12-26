@@ -1,0 +1,161 @@
+{
+  "id": "grounds/almeda-mabolo-bypass",
+  "title": "Almeda-Mabolo Bypass Road and Bicol River Esplanade, under construction",
+  "roads": [
+    {
+      "name": "Almeda-Mabolo Bypass Road",
+      "osm_ids": [
+        "osm:way/1044689294",
+        "osm:way/1307186620",
+        "osm:way/1307186619",
+        "osm:way/600511149"
+      ],
+      "width_m": 14,
+      "main": true,
+      "pieces": [
+        {
+          "line": [
+            [123.198438, 13.609873],
+            [123.198179, 13.609357],
+            [123.197953, 13.608906],
+            [123.197556, 13.608174],
+            [123.197514, 13.608101]
+          ],
+          "made": "concrete",
+          "from": 2021,
+          "shut": ["start"]
+        },
+        {
+          "line": [
+            [123.197514, 13.608101],
+            [123.19739, 13.60789],
+            [123.197232, 13.607673],
+            [123.196958, 13.607428],
+            [123.196741, 13.607259],
+            [123.196542, 13.607136],
+            [123.196285, 13.607001],
+            [123.196025, 13.606884],
+            [123.195628, 13.606751],
+            [123.195083, 13.606592],
+            [123.19475, 13.606506],
+            [123.194456, 13.606451],
+            [123.194142, 13.606425],
+            [123.19283, 13.606422],
+            [123.191124, 13.606446],
+            [123.190308, 13.606442]
+          ],
+          "made": "concrete",
+          "from": 2022
+        },
+        {
+          "line": [
+            [123.190308, 13.606442],
+            [123.189789, 13.60644],
+            [123.188734, 13.606431],
+            [123.188183, 13.606435]
+          ],
+          "made": "concrete",
+          "from": 2023
+        },
+        {
+          "line": [
+            [123.188183, 13.606435],
+            [123.187789, 13.606437],
+            [123.187646, 13.606438]
+          ],
+          "made": "concrete",
+          "from": 2024
+        },
+        {
+          "line": [
+            [123.187646, 13.606438],
+            [123.186624, 13.606446],
+            [123.186421, 13.606447]
+          ],
+          "made": "concrete",
+          "from": 2025,
+          "shut": ["end"]
+        },
+        {
+          "line": [
+            [123.185687, 13.606458],
+            [123.185304, 13.606464],
+            [123.184462, 13.606497],
+            [123.183668, 13.606576],
+            [123.183293, 13.606625]
+          ],
+          "made": "earth",
+          "from": 2024,
+          "shut": ["start"]
+        },
+        {
+          "line": [
+            [123.183293, 13.606625],
+            [123.183137, 13.606646],
+            [123.182746, 13.606715]
+          ],
+          "made": "earth",
+          "from": 2025
+        },
+        {
+          "line": [
+            [123.182746, 13.606715],
+            [123.182369, 13.606785],
+            [123.182073, 13.606856],
+            [123.181846, 13.606925],
+            [123.181545, 13.607013],
+            [123.181324, 13.60707],
+            [123.181224, 13.607093]
+          ],
+          "made": "earth",
+          "from": 2026,
+          "shut": ["end"]
+        }
+      ]
+    },
+    {
+      "name": "Bicol River Esplanade",
+      "osm_ids": ["osm:way/1307186621"],
+      "width_m": 7,
+      "pieces": [
+        {
+          "line": [
+            [123.186715, 13.609965],
+            [123.187166, 13.608764],
+            [123.187326, 13.60827],
+            [123.187491, 13.607713],
+            [123.187638, 13.607167],
+            [123.187789, 13.606437]
+          ],
+          "made": "earth",
+          "from": 2025,
+          "shut": ["start"]
+        }
+      ]
+    }
+  ],
+  "status": "draft",
+  "credit": "Almeda-Mabolo Bypass Road: © OpenStreetMap contributors; contains modified Copernicus Sentinel data 2021-2026",
+  "sources": [
+    {
+      "title": "OpenStreetMap: Almeda-Mabolo Bypass Road",
+      "url": "https://www.openstreetmap.org/way/1044689294",
+      "note": "Its name, line and four lanes, the bridge (way 1307186620), the way on to the west (1307186619, 600511149) and the Bicol River Esplanade (1307186621). All are tagged highway=construction. Only the part east of the bridge is tagged concrete; the esplanade is tagged unpaved. The width of 14 m is an estimate from the four lanes."
+    },
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "How far it was built in the pictures of 2021-04-14, 2022-05-24, 2023-04-14, 2024-03-24, 2025-05-18, 2026-04-18 and 2026-11-09, 10 m to a pixel. `from` is the first year whose picture shows a piece. No road can be made out in the 80 m west of the bridge, among the houses on the bank, up to 2026-12-24. The barriers and who is out on it are illustrative."
+    },
+    {
+      "title": "PIA: Completion of flood control, other projects pushed in Camarines Sur",
+      "url": "https://pia.gov.ph/news/luzon/br/completion-of-flood-control-other-projects-pushed-in-camarines-sur",
+      "note": "Not open yet: the public works department committed to finishing it by mid-2027 (October 2026). Read as a search summary."
+    },
+    {
+      "title": "GMA News: DPWH eyes revamp of Naga City avenue for commuter-friendly travel",
+      "url": "https://www.gmanetwork.com/news/topstories/regions/992204/dpwh-eyes-revamp-of-naga-city-avenue-for-commuter-friendly-travel/story/",
+      "note": "It had been idle for nearly five years, and was to be finished in the first quarter of 2027 (June 2026). Read as a search summary."
+    }
+  ]
+}

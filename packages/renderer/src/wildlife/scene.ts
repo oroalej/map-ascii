@@ -116,6 +116,8 @@ export type WildScene = {
   crowd: number;
   /** Whether the map shows a year before its own, which has an everyday life of its own (scenes/). */
   past?: boolean;
+  /** That year, unless it is today's. */
+  era?: number | undefined;
   /** Whether a story keeps today's city off the map (playbill.ts), and with it all of them. */
   quiet?: boolean;
 };
@@ -158,6 +160,8 @@ export type WildSound =
   | 'sickle'
   | 'quacks'
   | 'sweep'
+  // A power station spits a few sparks where it is touched (grounds/power/).
+  | 'spark'
   // Water out of a can over the beds, and a whirl of dust.
   | 'sprinkle'
   | 'dustwhirl'

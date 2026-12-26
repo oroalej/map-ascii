@@ -14,6 +14,9 @@ import { courseOf, Mowing } from './course';
 import type { Taken } from '../fields';
 import { Banks } from './ponds';
 import { around, insideOf } from './sheet';
+import { Power } from './power';
+import { PowerPeople } from './power/people';
+import { RoadWork } from './roadwork';
 import { Tilling } from './tilled';
 
 export class Grounds extends Troops {
@@ -25,8 +28,10 @@ export class Grounds extends Troops {
     const ground = new Ground(anchor);
     const courses = laid.courses.map((course) => courseOf(course, ground));
     const tilling = new Tilling(laid.tilled ?? [], ground);
+    this.power = new PowerPeople(laid.stations ?? [], ground);
+    this.steel = new Power(laid.stations ?? [], laid.lines ?? [], ground);
     this.draws = [new Mowing(courses, ground).draw, new Banks(laid.ponds, ground).draw, tilling.draw]; // prettier-ignore
-    this.troops = [tilling];
+    this.troops = [tilling, new RoadWork(laid.roads ?? [], ground), this.power];
     const rings = [...(laid.tilled ?? []).map(({ ring }) => ring), ...(laid.landfills ?? []).map(({ yard }) => yard)].map((ring) => ring.map((at) => ground.meters(at))); // prettier-ignore
     const boxes = rings.map((ring) => around(ring));
     this.taken = {
@@ -40,6 +45,17 @@ export class Grounds extends Troops {
 
   /** Where there are no farms: the large fields, and the bare ground of a landfill. */
   readonly taken: Taken;
+
+  /** What stands there, over whatever else does: called for once in a frame (drawings.ts). */
+  private readonly steel: Power;
+  private readonly power: PowerPeople;
+  /** What hums there. */
+  get places() {
+    return this.power.places;
+  }
+  stand: Drawing = (...given) => this.steel.draw(...given);
+  /** Gravel, which the sun makes no fuller, so that what stands on it can be told apart. */
+  calm: Drawing = (...given) => this.steel.lay(...given);
 
   /** What lies on the ground, among the other drawings (drawings.ts). */
   draw: Drawing = (...given) => {

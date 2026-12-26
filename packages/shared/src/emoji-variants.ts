@@ -142,6 +142,8 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   flushed: '🐦 🐦💨 😮 👀 🐦❗ 🐦🐦',
   bigscreen: '📺 📺👀 🤩 😮📺 🎨 😎 🤳',
   overgrown: '🌿 🌿🌿 😮🌿 🌾 🐍😨 🌿🦗 👀🌿 🦟🌿',
+  unopened: '🚧 🚧🤔 🚧⏳ 👀🚧 🛣️ 🚧😅 🛣️😊',
+  humming: '⚡ ⚡👂 🔌 ⚡😮 👂 ⚡⚡ 🔌👀',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -237,6 +239,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   ]),
   ...moving('sway', ['wave', 'music', 'karaoke', 'silly', 'dizzy', 'confused', 'cheers', 'beer']),
   ...moving('tremble', [
+    'humming',
     'scared',
     'fire',
     'crying',
@@ -290,6 +293,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'halt',
     'muddy',
     'refuel',
+    'unopened',
   ]),
   foggy: 'drift',
   lit: 'hop',

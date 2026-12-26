@@ -78,6 +78,9 @@ const LOOPED = [
   'gabble',
   // A line that is down.
   'buzz',
+  // The transformers of a power station, and its wires in the wet.
+  'transformer',
+  'corona',
   // A tow truck at work.
   'beeper',
   'hydraulics',

@@ -38,8 +38,11 @@ export class GroundsState {
     this.all?.clear();
   }
 
-  private near({ courses, ponds, tilled = [], landfills = [] }: Laid, atlas: AtlasState): boolean {
-    this.boxes ??= [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...landfills.map(({ yard }) => yard)].map((ring) => {
+  private near(
+    { courses, ponds, tilled = [], landfills = [], roads = [], stations = [], lines = [] }: Laid,
+    atlas: AtlasState,
+  ): boolean {
+    this.boxes ??= [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...[...landfills, ...stations].map(({ yard }) => yard), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)].map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore
     }); // prettier-ignore

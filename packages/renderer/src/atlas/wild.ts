@@ -140,7 +140,7 @@ export const withWildlife = (
   // The wild ones know those of the fields as they do everyone else: an egret goes with a plow as well.
   const grounds = wild.grounds.now(atlas);
   // In a storm their work stays as it is (`stormSince`), like that of the rice fields.
-  if (grounds) all = grounds.update({ ...wildScene(atlas, all, cursor), wind, gust, midnight: atlas.day.midnight, storm: weather.stormy, time: weather.stormSince ?? sharedTime(atlas) }); // prettier-ignore
+  if (grounds) all = grounds.update({ ...wildScene(atlas, all, cursor), era: atlas.timeline.era, wind, gust, midnight: atlas.day.midnight, storm: weather.stormy, time: weather.stormSince ?? sharedTime(atlas) }); // prettier-ignore
   if (wild.wildlife)
     all = wild.wildlife.update({
       ...wildScene(atlas, all, cursor),
