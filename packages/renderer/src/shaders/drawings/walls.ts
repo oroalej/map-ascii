@@ -54,9 +54,11 @@ export const boardsGlsl = /* glsl */ `
 // Whether a wall lies along the lines of the screen, or runs up it: by where its middle is from that of
 // the screen, and how many characters it is long each way over how high they are.
 bool liesFlat(vec2 mean, vec2 reach) { return abs(mean.y) > abs(mean.x) ? reach.y > 0.35 * reach.x : reach.x < 0.35 * reach.y; }
-// How many characters each board has on a wall of so many, and the dice of one of them.
-int boardOf(int length_) { return length_ / max((length_ + 4) / 14, 1); }
-uint boardDice(int which, int building) { return cellHash(ivec2(which, int(cellHash(ivec2(building, 7)) & 4095u))); }
+// How many boards there are on a wall of so many characters, how many each has, and the dice of one of
+// them. As the map zooms in there are twice as many, and each has its dice from before beside a new one.
+int boardsOf(int length_) { return length_ < 24 ? 1 : length_ < 52 ? 2 : length_ < 108 ? 4 : length_ < 220 ? 8 : 16; }
+int boardOf(int length_) { return length_ / boardsOf(length_); }
+uint boardDice(int which, int length_, int building) { return cellHash(ivec2(which * 16 / boardsOf(length_), int(cellHash(ivec2(building, 7)) & 4095u))); }
 vec3 boardColor(uint dice, vec3 paints[8]) { return paints[(int(dice >> 4u) & 3) * 2]; }
 `;
 

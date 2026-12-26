@@ -129,8 +129,8 @@ const FILLS = { plaster: '#', stone: '%', brick: 'H', wood: '=' } as const satis
 /** And doors: wood, green, blue and maroon. */
 const DOORS = [0xcc7338, 0x4db373, 0x598ce6, 0xd94d4d];
 /**
- * What the boards over the shops say, by `FRONTAGE_KINDS`: what kind of shop it is, not whose. The
- * first of each is for a board with no room for the others.
+ * What the boards over the shops say, by `FRONTAGE_KINDS`: what kind of shop it is, not whose. A
+ * board that has no room for its word yet has none.
  */
 export const SIGNS = [
   ['EAT', 'BAKERY', 'GRILL', 'COFFEE', 'NOODLE', 'PIZZA', 'FOOD', 'SNACKS'],
@@ -246,12 +246,12 @@ bool whole(ivec2 from, int of, int a) {
     at[a] += i;
     if (at[a] < 0 || at[a] >= textureSize(u_shown, 0)[a]) continue;
     Seen there = seenIn(at);
-    // Beside it, the edge of a roof is drawn over the next character.
+    vec2 mid = middle() + vec2(at - ivec2(gl_FragCoord.xy)) * u_box;
+    // Beside it, the edge of a roof is drawn over the next character, or may be a character off.
     if (i < 0 || i == of) {
-      if (there.what == ${Shown.roof}) return false;
+      if (there.what == ${Shown.roof} || edged(mid, at, 1 - a)) return false;
       continue;
     }
-    vec2 mid = middle() + vec2(at - ivec2(gl_FragCoord.xy)) * u_box;
     if (!meets(mid, there, foot, in_) || min(foot[a] - low[a], high[a] - foot[a]) < 0.8 * u_box[a] || edged(mid, at, 1 - a)) return false;
   }
   return true;
@@ -416,16 +416,18 @@ ${layWallGlsl}
     if (brick == ${code('#')} && fill > 0) glyph = FILLS[fill - 1];
     else if (house && brick == ${code('#')}) glyph = built == 5u && level != 0 || built == 6u && (own & 4096u) == 0u ? '=' : built == 6u ? 'x' : built == 7u ? '%' : glyph;
   }
+  // With room for only one of them there is its awning by day, and its front once that is lit.
+  bool low = storeyOf < 3 && step_ == 0 && float(v_die & 255) / 256.0 >= u_night;
   ivec2 slot_ = ivec2(gl_FragCoord.xy), right = lies ? ivec2(1, 0) : ivec2(0, 1);
   // The board over a shop, with what it sells on it, all of a word level; and its awning.
-  if (trades && rows > 1 && !corner) {
-    int board = min(storeyOf, rows) - 1, unit = boardOf(length_), place = columnOn(board, here[a] - first, aside);
+  if (trades && storeyOf > 1 && !corner) {
+    int board = storeyOf - 1, unit = boardOf(length_), place = columnOn(board, here[a] - first, aside);
     int which = place / unit, trade = ((flags & ${Flags.frontageLow}) != 0 ? 1 : 0) + ((flags & ${Flags.frontageHigh}) != 0 ? 2 : 0);
-    uint what = boardDice(which, v_own.x), word = SIGNS[trade * 8 + (unit < 9 ? 0 : int(what & 7u))];
+    uint what = boardDice(which, length_, v_own.x), word = SIGNS[trade * 8 + int(what & 7u)];
     int letters_ = lettersOf(word), k = place - which * unit - (unit - letters_) / 2;
     float middle_ = slope * (float(which * unit) + 0.5 * float(unit));
-    // None on the board under its own sign, on a wall too low to keep them apart.
-    if (sign_.z > 0 && rows < 6 && which * unit <= (length_ + sign_.z) / 2 && (which + 1) * unit >= (length_ - sign_.z) / 2) letters_ = 0;
+    // None that its board is too short for, nor under its own sign on a wall too low to keep them apart.
+    if (letters_ + 2 > unit || sign_.z > 0 && rows < 6 && which * unit <= (length_ + sign_.z) / 2 && (which + 1) * unit >= (length_ - sign_.z) / 2) letters_ = 0;
     bool fits = abs(slope) * float(letters_) < 3.0 && place >= 0 && k >= 0 && k < letters_;
     vec3 color = boardColor(what, u_awnings) * air;
     if (fits && int(floor((here[b] - from[b] - middle_) * way)) == board && whole(slot_ - k * right, letters_, a)) {
@@ -434,8 +436,8 @@ ${layWallGlsl}
     } else if (shop && row == board) {
       glyph = lies ? '=' : '|';
       ink = color * max(light, 0.8 * u_night) * 0.6;
-    } else if (shop && line == ${Row.head} && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
-  } else if (shop && !corner && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
+    } else if (shop && (line == ${Row.head} || low) && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
+  } else if (shop && !corner && low && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
   // Posters on the wall over them, each level and in a color of its own, and lit by night.
   if (trades && bare && level == 1 && storey > 2 && !corner && abs(slope) < 0.3) {
     int place = columnOn(storeyOf + storey / 2, here[a] - first, aside), which = place / 14, x = place % 14 - 2;

@@ -269,7 +269,7 @@ function seat(
   groups: readonly number[][],
   inTurn: readonly number[],
   below: number,
-  { box, slots, stand }: DrawingFrame,
+  { box, slots, stand, time }: DrawingFrame,
   standing: boolean,
 ) {
   const [, still = [], , others = [], vehicles = [], birds = [], lifted = [], parked = []] = groups;
@@ -305,7 +305,7 @@ function seat(
   });
   const starts: number[] = [];
   const behind = standing
-    ? stand!.hideStanding(movers, front, box, slots, starts)
+    ? stand!.hideStanding(movers, front, box, slots, starts, time)
     : hide(movers, box, slots, starts);
   front.forEach((one, i) => (list[one * STRIDE + 12] = starts[i]!));
   const places: [number, number][] = [];

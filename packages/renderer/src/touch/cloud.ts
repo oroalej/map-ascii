@@ -116,7 +116,7 @@ function draw({ mark, wide, tall }: Pen, cloud: Cloud, age: number, ends: number
     for (let x = -Math.floor(across); x <= across; x++) {
       if ((x / across) ** 2 + (y / down) ** 2 >= 1) continue;
       const drop = dropOn(x + 97 * cloud.id, y, age, drops);
-      if (drop) mark(drop, x, y, DROP);
+      if (drop) mark(drop.glyph, x, y, DROP);
     }
 }
 

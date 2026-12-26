@@ -1,7 +1,7 @@
 /**
  * How smoke and dust stand over a map that leans (tilt.ts, SPEC.md §3 "Tilt"): they climb fast at
  * first and ever slower, lean over where the wind is stronger, spread out where they stop, and are
- * seen as far from the middle of the screen as they are high. On a flat map nobody asks for any of it.
+ * seen as far from the middle of the screen as they are high. On a flat map only straw smoke asks how it spreads.
  */
 import type { Meters } from '../life/sky';
 import { clamp } from '../math';
