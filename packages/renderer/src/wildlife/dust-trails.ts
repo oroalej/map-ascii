@@ -51,6 +51,8 @@ export const TRAILS = {
   crunch: 3,
   again: 4,
   coughs: { reach: 8, chance: 0.6 },
+  /** How dry ground that somebody works on is at least while it does not rain, 0-1. */
+  worked: 0.55,
   /** How fast the fastest grains go, m/s. */
   fastest: 2,
 } as const;
@@ -202,9 +204,15 @@ export class DustTrails implements Troop {
     if (gone < 0 || gone > TRAILS.gap) this.clear();
     this.cues = [];
     const season = year ? dustSeason(year) : 0;
-    const dry = season * (1 - ramp(Math.max(wet, rain), [0, TRAILS.wet]));
-    if (dry > 0 && wide <= TRAILS.wide && tiles.some(({ life }) => life.dirtLineIds?.length)) {
-      for (const agent of scene.agents) this.follow(agent, dry, scene);
+    const parched = 1 - ramp(Math.max(wet, rain), [0, TRAILS.wet]);
+    const dry = season * parched;
+    const roads = dry > 0 && tiles.some(({ life }) => life.dirtLineIds?.length);
+    // Ground that is worked all day is dry on top in other months, too.
+    const worked = Math.max(season, TRAILS.worked) * parched;
+    if (wide <= TRAILS.wide && (roads || (worked > 0 && scene.agents.some(({ dusty }) => dusty)))) {
+      for (const agent of scene.agents)
+        if (roads || agent.dusty)
+          this.follow(agent, agent.dusty ? worked * agent.dusty : dry, scene);
       for (const [id, { seen }] of this.tracks) if (seen !== clock) this.tracks.delete(id);
     } else this.tracks.clear();
     this.grains = this.grains.filter(({ born, way }) => clock - born < way.seconds);
@@ -251,7 +259,7 @@ export class DustTrails implements Troop {
     const { length, width, height } = VEHICLES[vehicle];
     const half = length / 2;
     const at: LngLat = [lng - (way[0] * half) / across, lat + (way[1] * half) / up];
-    if (!onDirt(scene.tiles, at, way)) return;
+    if (!agent.dusty && !onDirt(scene.tiles, at, way)) return;
     // Under a little cloud the ground is wet, too.
     for (const { at: rains, radiusM, wet } of scene.showers ?? [])
       if (wet > TRAILS.wet && apart(rains, at) < radiusM) return;

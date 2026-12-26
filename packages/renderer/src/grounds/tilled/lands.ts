@@ -116,10 +116,8 @@ export function layField(field: TilledField, meters: (at: Spot) => Spot): LaidFi
     const v = first + (k + 0.5) * TILL.strip;
     // As far as the edge leaves room beside it as well, or it would turn in the hedge.
     const cuts = [-TILL.round, 0, TILL.round].map((aside) => chord(turned, v + aside));
-    const [from, to] = cuts.reduce(
-      ([low, high], cut) => cut ? [Math.max(low, cut[0] + TILL.headland), Math.min(high, cut[1] - TILL.headland)] : [0, 0], // prettier-ignore
-      [-Infinity, Infinity] as [number, number],
-    );
+    const from = Math.max(...cuts.map((cut) => (cut ? cut[0] + TILL.headland : Infinity)));
+    const to = Math.min(...cuts.map((cut) => (cut ? cut[1] - TILL.headland : -Infinity)));
     all.push(to - from > 30 ? { v, from, to } : undefined);
   }
   const strips = all.filter((one) => one !== undefined);

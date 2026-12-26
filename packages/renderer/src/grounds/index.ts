@@ -11,7 +11,10 @@ import type { skyAnchor } from '../life/sky';
 import type { Troop } from '../wildlife/scene';
 import { Troops } from '../wildlife/troops';
 import { courseOf, Mowing } from './course';
+import type { Taken } from '../fields';
 import { Banks } from './ponds';
+import { around, insideOf } from './sheet';
+import { Tilling } from './tilled';
 
 export class Grounds extends Troops {
   protected readonly troops: readonly Troop[];
@@ -21,9 +24,22 @@ export class Grounds extends Troops {
     super();
     const ground = new Ground(anchor);
     const courses = laid.courses.map((course) => courseOf(course, ground));
-    this.draws = [new Mowing(courses, ground).draw, new Banks(laid.ponds, ground).draw];
-    this.troops = [];
+    const tilling = new Tilling(laid.tilled ?? [], ground);
+    this.draws = [new Mowing(courses, ground).draw, new Banks(laid.ponds, ground).draw, tilling.draw]; // prettier-ignore
+    this.troops = [tilling];
+    const rings = [...(laid.tilled ?? []).map(({ ring }) => ring), ...(laid.landfills ?? []).map(({ yard }) => yard)].map((ring) => ring.map((at) => ground.meters(at))); // prettier-ignore
+    const boxes = rings.map((ring) => around(ring));
+    this.taken = {
+      boxes,
+      holds: (at) => {
+        const [x, y] = ground.meters(at);
+        return boxes.some((box, i) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && insideOf(rings[i]!, x, y) > 0); // prettier-ignore
+      },
+    };
   }
+
+  /** Where there are no farms: the large fields, and the bare ground of a landfill. */
+  readonly taken: Taken;
 
   /** What lies on the ground, among the other drawings (drawings.ts). */
   draw: Drawing = (...given) => {

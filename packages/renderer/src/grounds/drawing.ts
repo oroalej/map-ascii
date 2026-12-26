@@ -19,6 +19,8 @@ export type Laid = {
   /** Up to how much ground a character covers, m, there is any of it. */
   far: number;
   uniforms?: Parameters<typeof setChangedUniforms>[1];
+  /** Those that go with the program, such as textures of its own. */
+  own?: (info: ProgramInfo) => Parameters<typeof setChangedUniforms>[1];
 };
 
 /** Goes with the program, and so with the context. */
@@ -66,6 +68,7 @@ export function drawSheets(
       ...windUniforms(frame),
       ...strawUniforms(weather.year),
       ...laid.uniforms,
+      ...laid.own?.(info),
       u_slots: slots,
       u_shift: [grid.shiftX, grid.shiftY],
       u_ground: unwrapped(lighting.u_meterOrigin, [x, y]),
