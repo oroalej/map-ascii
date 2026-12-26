@@ -17,6 +17,7 @@ import {
 } from './raster/geometry';
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
 import { createGreens, GREENS, type GreensSource } from './raster/greens';
+import { createOverlay, overlaid, type Layers, type Overlay } from './raster/overlay';
 import { prepareMemorialSites } from './life/seasonal-candles';
 import { packAreas } from './life/areas';
 import { placeChickens } from './life/chicken-yards';
@@ -51,6 +52,8 @@ const QUARTERS_WAIT = 4000;
 let quarters: Promise<Quarters | undefined> | undefined;
 /** The woods, grass and fields that no map has. */
 let greens: GreensSource | undefined;
+/** Archives that add to the city's own. */
+const overlays: Overlay[] = [];
 /** What color its roofs are, waited for in the same way. */
 let roofColors: Promise<RoofColors | undefined> | undefined;
 let eras: EraTiles | undefined;
@@ -129,6 +132,10 @@ async function handle(request: WorkerRequest) {
     greens = createGreens(request.url);
     return;
   }
+  if (request.type === 'overlay') {
+    overlays.push(createOverlay(request.url, request.cover));
+    return;
+  }
   if (request.type === 'roofs') {
     // Without it they are of any color that such roofs have.
     roofColors = awaited(request.url, readRoofColors);
@@ -143,15 +150,17 @@ async function handle(request: WorkerRequest) {
   if (!archive) throw new Error('tile requested before init');
   /** Before today's map: little is known of it but where its streets and houses stood. */
   const past = era !== undefined && era < mapFrom;
-  const [response, parts, colors, grown] = await Promise.all([
+  const [response, parts, colors, grown, ...more] = await Promise.all([
     archive.getZxy(z, x, y),
     quarters,
     roofColors,
     // Seen by satellites of today, and so in the few years that the map goes back.
     request.type === 'residential' || past ? undefined : greens?.({ z, x, y }),
+    ...overlays.map((overlay) => overlay({ z, x, y })),
   ]);
+  const added = more.filter((layers) => layers !== undefined);
   // Another year has ground of its own where the archive has none, and so has what grows in the country.
-  if (!response && !grown && era === undefined) {
+  if (!response && !grown && !added.length && era === undefined) {
     scope.postMessage(
       request.type === 'residential'
         ? { type: 'residential', key, sites: new Float64Array(), newFeatures: [] }
@@ -160,9 +169,10 @@ async function handle(request: WorkerRequest) {
     return;
   }
   const start = performance.now();
-  const present = response
+  const own: Layers = response
     ? new VectorTile(new PbfReader(new Uint8Array(response.data))).layers
     : {};
+  const present = added.reduce(overlaid, own);
   const layers =
     era !== undefined && eras && maxZoom !== undefined
       ? eras.layers(present, { z, x, y }, era, maxZoom)

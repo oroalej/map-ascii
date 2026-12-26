@@ -11,12 +11,11 @@ import { PMTiles } from 'pmtiles';
 import { clipRing } from '../history/era';
 import { archiveSource } from '../range-cache';
 import type { TileLayerLike } from './geometry';
+import { patiently } from './patient';
 import { EXTENT, signedArea, type TilePoint } from './tile-space';
 
 /** The layer they are in, in the archive and in a map tile. */
 export const GREENS = 'greens';
-/** No tile waits for them longer than this, ms, once. */
-const WAIT = 4000;
 /** So many of the archive's tiles are kept, more than are ever in view. */
 const KEPT = 12;
 
@@ -77,13 +76,11 @@ export function cutGreens(
 
 /**
  * Nothing where the archive has none, and in a tile less fine than any of its own: none shows from
- * there. If it is late, one tile waits for it `WAIT` at most, and the next ones not at all until it
- * answers: they are bare, as in a city without greens.
+ * there. Where it is late, tiles are bare, as in a city without greens (patient.ts).
  */
 export function createGreens(url: string): GreensSource {
   const open = () => new PMTiles(archiveSource(url));
-  let archive = open(),
-    late = false;
+  let archive = open();
   const known = new Map<string, Promise<Area[]>>();
   const read = async (z: number, x: number, y: number): Promise<Area[]> => {
     const response = await archive.getZxy(z, x, y);
@@ -110,23 +107,7 @@ export function createGreens(url: string): GreensSource {
       known.set(key, areas);
       if (known.size > KEPT) known.delete(known.keys().next().value!);
     }
-    const found = await areas;
-    late = false;
-    return cutGreens(found, steps, x - (px << steps), y - (py << steps));
+    return cutGreens(await areas, steps, x - (px << steps), y - (py << steps));
   };
-  return (tile) =>
-    new Promise((done) => {
-      const timer = setTimeout(
-        () => {
-          late = true;
-          done(undefined);
-        },
-        late ? 0 : WAIT,
-      );
-      const answer = (layer?: TileLayerLike) => {
-        clearTimeout(timer);
-        done(layer);
-      };
-      look(tile).then(answer, () => answer());
-    });
+  return patiently(look);
 }

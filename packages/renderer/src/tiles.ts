@@ -1,5 +1,5 @@
 /** Tile selection, the tile cache, and the client side of the tile worker. */
-import type { BBox, CameraState, CityHistory, Quarters } from '@atlas/shared';
+import type { BBox, OverlayCover, CameraState, CityHistory, Quarters } from '@atlas/shared';
 import { project, TILE_SIZE, type Size } from './camera';
 import { clamp } from './math';
 import type { FeatureInfo, OldTreesHere, Planting, TileGeometry } from './raster/geometry';
@@ -46,6 +46,8 @@ export type WorkerRequest =
   | { type: 'quarters'; url: string }
   /** Where `<city>.greens.pmtiles` is, before that as well. */
   | { type: 'greens'; url: string }
+  /** An archive that adds to the city's own, and where it has anything, before that as well; one message each. */
+  | { type: 'overlay'; url: string; cover: OverlayCover }
   /** Where `<city>.roofs.json` is, before any tile is asked for. */
   | { type: 'roofs'; url: string }
   /** The city's past, before any tile of another year is asked for. */
@@ -426,6 +428,10 @@ export class TileSource {
   /** Has them show the woods, grass and fields that no map has. */
   setGreens(url: string) {
     this.post({ type: 'greens', url });
+  }
+  /** Has them take in what another archive adds to the city's own. */
+  addOverlay(url: string, cover: OverlayCover) {
+    this.post({ type: 'overlay', url, cover });
   }
   /** Has them give their roofs the colors that were measured. */
   setRoofs(url: string) {

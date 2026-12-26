@@ -25,6 +25,7 @@ import { MapMenu } from './MapMenu';
 
 import { useTourStore } from '@/state/tour';
 import { isDebugRequested } from '@/lib/debug';
+import type { CityOverlay } from '@/lib/overlays';
 import { afterFirstTileFrame } from '@/lib/startup';
 import { useLifeShown } from './useProcessionPlayback';
 import type { TourGroup } from './TourList';
@@ -106,6 +107,8 @@ export type CityAtlasProps = {
   quarters?: boolean;
   /** Whether it has what grows where no map says (`<slug>.greens.pmtiles`). */
   greens?: boolean;
+  /** The archives that add to its map, such as what lies past the city's line. */
+  overlays?: readonly CityOverlay[] | undefined;
   /** Whether its roofs' colors have been measured (`<slug>.roofs.json`). */
   roofs?: boolean;
   humpsDerived?: boolean;
@@ -131,6 +134,7 @@ export function CityAtlas({
   concrete,
   quarters = false,
   greens = false,
+  overlays,
   roofs = false,
   humpsDerived = false,
 }: CityAtlasProps) {
@@ -235,6 +239,7 @@ export function CityAtlas({
         concrete={concrete}
         quarters={quarters}
         greens={greens}
+        overlays={overlays}
         roofs={roofs}
         humpsDerived={humpsDerived}
       />
