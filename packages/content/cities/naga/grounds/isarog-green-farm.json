@@ -67,10 +67,6 @@
         "bearing_deg": 0,
         "year": [
           {
-            "from": "01-20",
-            "is": "crop"
-          },
-          {
             "from": "03-05",
             "is": "straw"
           },

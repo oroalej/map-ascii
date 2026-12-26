@@ -910,7 +910,7 @@ Static event crowds do not occupy simulated agents or receive worker ticks. Figu
 | `<city>.gatherings.json` (gzipped) | < 8 KiB, fetched once a school or a sports complex could be told apart (Naga: 3.2 KiB) |
 | `<city>.grounds.json` (gzipped) | < 8 KiB; the golf course, the ponds and the other grounds that no map has, fetched with the first tile that some of them may lie in (Naga: 7.5 KiB) |
 | `<city>.lay.json` (gzipped) | < 8 KiB; the roads and creeks that fields lie along (Naga: 7.6 KiB, 279 lines) |
-| `<city>.greens.pmtiles` | < 800 KiB, of which only the tiles in view are fetched (Naga: 7.5 KiB) |
+| `<city>.greens.pmtiles` | < 800 KiB, of which only the tiles in view are fetched (Naga: 681 KiB) |
 | `<city>.houses.pmtiles` | < 800 KiB, of which only the tiles in view are fetched (Naga: 603 KiB, 10,159 houses and tombs) |
 | `<city>.runoff.json` (gzipped) | < 60 KiB; packed columns, coordinates in steps of 5e-6° (about half a meter), fetched only in hard rain |
 | Tile decode | off main thread; < 16 ms per tile on desktop. The river banks take up to 8 ms of it at z14, 6 ms at z15 and 4 ms at z16 (Naga, 2026-12-23, on a shared machine) |

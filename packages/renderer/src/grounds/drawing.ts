@@ -1,7 +1,6 @@
 /** Puts a sheet's characters on the map, over the ground's own (shaders/grounds/). */
 import { isFar } from '../characters';
-import type { Drawing } from '../drawings/frame';
-import { windUniforms } from '../drawings/frame';
+import { grounded, windUniforms, type Drawing } from '../drawings/frame';
 import { sunshine } from '../drawings/shade';
 import { placeUniforms } from '../drawings/streets';
 import { meet, type Box, type Ground, type Spot } from '../fields/land';
@@ -10,6 +9,7 @@ import { floodUniforms } from '../life/flood';
 import { SKY } from '../life/sky';
 import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
+import type { Programs } from '../gpu-context';
 import type { ProgramInfo } from '../program-info';
 import type { Sheet } from './sheet';
 
@@ -34,11 +34,11 @@ export type Painted = {
   uniforms?: Laid['uniforms'];
 };
 
-/** Goes with the program, and so with the context. */
-const held = new WeakMap<ProgramInfo, Map<Sheet, WebGLTexture>>();
-function textureOf(gl: GL, info: ProgramInfo, sheet: Sheet): WebGLTexture {
-  let all = held.get(info);
-  if (!all) held.set(info, (all = new Map<Sheet, WebGLTexture>()));
+/** Go with the programs, and so with the context, and each with its sheet: another year has sheets of its own. */
+const held = new WeakMap<Programs, WeakMap<Sheet, WebGLTexture>>();
+function textureOf(gl: GL, programs: Programs, sheet: Sheet): WebGLTexture {
+  let all = held.get(programs);
+  if (!all) held.set(programs, (all = new WeakMap<Sheet, WebGLTexture>()));
   let texture = all.get(sheet);
   if (!texture) {
     texture = createTexture(gl, gl.RGBA8, gl.RGBA, sheet.cols, sheet.rows, sheet.texels);
@@ -103,15 +103,18 @@ export function drawSheets(
     programs.fullUniforms,
   );
   gl.bindVertexArray(programs.emptyVao);
-  for (const one of seen) {
-    const { uniforms } = one;
-    const sheet = (one.sheet ??= one.paint());
-    setChangedUniforms(
-      info,
-      { ...uniforms, u_sheet: textureOf(gl, info, sheet), u_sheetBox: [...sheet.box] },
-      programs.fullUniforms,
-    );
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  }
+  // The crops of a farm next to it, a hedge or a hut may stand over its edge by then.
+  grounded(gl, frame, () => {
+    for (const one of seen) {
+      const { uniforms } = one;
+      const sheet = (one.sheet ??= one.paint());
+      setChangedUniforms(
+        info,
+        { ...uniforms, u_sheet: textureOf(gl, programs, sheet), u_sheetBox: [...sheet.box] },
+        programs.fullUniforms,
+      );
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+  });
   return true;
 }

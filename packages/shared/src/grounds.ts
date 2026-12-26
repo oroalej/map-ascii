@@ -74,6 +74,10 @@ export type TilledStage = (typeof TILLED)[number];
  */
 export const OPEN_LOOKS = ['plowed', 'harrowed', 'sprouts', 'crop', 'straw', 'lush', 'ripe', 'meadow', 'pale', 'corn', 'tassels'] as const; // prettier-ignore
 export type OpenLook = (typeof OPEN_LOOKS)[number];
+/** So many days a field takes at least from one look to the next: it changes from one end to the other (renderer, grounds/open/year.ts). */
+export const LOOK_LASTS = 11;
+/** As many corners a gully may have. */
+export const MOST_BENDS = 8;
 export type OpenField = {
   ring: Place[];
   /** Which way its rows run, radians from east round through south. */

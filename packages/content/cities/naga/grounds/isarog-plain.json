@@ -87,10 +87,6 @@
         "bearing_deg": 95,
         "year": [
           {
-            "from": "01-01",
-            "is": "harrowed"
-          },
-          {
             "from": "01-20",
             "is": "sprouts"
           },
@@ -133,10 +129,6 @@
         ],
         "bearing_deg": 100,
         "year": [
-          {
-            "from": "01-01",
-            "is": "lush"
-          },
           {
             "from": "02-15",
             "is": "harrowed"
@@ -271,10 +263,6 @@
         ],
         "bearing_deg": 170,
         "year": [
-          {
-            "from": "01-10",
-            "is": "harrowed"
-          },
           {
             "from": "02-01",
             "is": "sprouts"

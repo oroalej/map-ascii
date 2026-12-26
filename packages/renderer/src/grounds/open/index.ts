@@ -2,7 +2,7 @@
  * Open country (SPEC.md §4 "Open country"): large fields that look different from month to month, the
  * gullies between them, which run brown in hard rain, dirt tracks, and the cattle and egrets out there.
  */
-import { bedOf, type OpenCountry, type OpenField, type OpenLook } from '@atlas/shared';
+import { bedOf, MOST_BENDS, type OpenCountry, type OpenField, type OpenLook } from '@atlas/shared';
 import { drawingUniforms, type Drawing } from '../../drawings/frame';
 import { soilUniforms } from '../../drawings/quarters';
 import { sunshine } from '../../drawings/shade';
@@ -13,7 +13,6 @@ import { tallOf } from '../../fields/stand/heights';
 import type { Flow } from '../../life/runoff';
 import { smoothstep } from '../../math';
 import {
-  MOST_BENDS,
   OPEN_LOOK,
   openFragment,
   openTallFragment,
@@ -182,7 +181,6 @@ function lineSheet(line: readonly Spot[], wide: number, uniforms: Painted['unifo
 
 /** Where a gully bends, m, and how far down it that is. */
 function bendsOf(line: readonly Spot[]) {
-  if (line.length > MOST_BENDS) throw new Error('grounds: a gully has too many bends');
   const far = lengthsOf(line);
   const bends = Array.from({ length: MOST_BENDS }, (_, i) => Math.min(i, line.length - 1));
   return { u_bends: bends.flatMap((i) => [...line[i]!, far[i]!]), u_bent: line.length };

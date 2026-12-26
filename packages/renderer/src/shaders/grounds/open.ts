@@ -4,7 +4,7 @@
  * bed of a gully, dry or with brown water that runs down it. A field turns from one look into the next
  * as a ragged front that goes from one end of it to the other.
  */
-import { OPEN_LOOKS, type OpenLook } from '@atlas/shared';
+import { MOST_BENDS, OPEN_LOOKS, type OpenLook } from '@atlas/shared';
 import { SHADOW } from '../../glyphs/select';
 import { Look } from '../../fields/farms';
 import { BENDS, tallGlsl } from '../../fields/stand/heights';
@@ -19,11 +19,9 @@ export { sheetVertex as openVertex } from './sheet';
 
 /** What a sheet shows. */
 export const Shows = { field: 0, track: 1, gully: 2 } as const;
-/** As many corners a gully may have. */
-export const MOST_BENDS = 8;
 export const OPEN_LOOK = {
-  /** Up to how much ground a character covers, m, there is any of it, and single plants. */
-  far: 14,
+  /** Up to how much ground a character covers, m, there is any of it, which is while streets are drawn as strips, and single plants. */
+  far: 13,
   plants: 1.1,
   /** How far apart furrows and rows are up close, m: twice as far each time there is no room for them. */
   apart: 0.8,

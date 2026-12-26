@@ -23,6 +23,7 @@ import {
   FIELD_STAGES,
   UPLAND_PLANTS,
   cropDate,
+  cropDay,
   type FieldCropConfig,
   type UplandConfig,
   type GardenConfig,
@@ -101,7 +102,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { isGrounds, OPEN_LOOKS, TILLED, type Grounds } from './grounds';
+import { isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, type Grounds } from './grounds';
 import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
@@ -515,6 +516,14 @@ export const OpenGround = z.strictObject({
           .refine(
             (year) => year.every(({ from }, i) => !i || from > year[i - 1]!.from),
             'the days of a year must follow each other',
+          )
+          .refine(
+            (year) => year.length < 2 || year.every(({ from, is }, i) => {
+              const last = year.at(i - 1)!;
+              const lasted = cropDay(from) - cropDay(last.from) + (i ? 0 : 365);
+              return is !== last.is && lasted >= LOOK_LASTS && (is !== 'tassels' || last.is === 'corn');
+            }),
+            `a look must last ${LOOK_LASTS} days and give way to another, and tassels come after corn`,
           ), // prettier-ignore
         cattle: z.int().min(2).max(20).optional(),
         egrets: z.int().min(1).max(8).optional(),
@@ -528,7 +537,14 @@ export const OpenGround = z.strictObject({
       'two fields overlap',
     ), // prettier-ignore
   /** Lines of trees with a bed between them, from uphill down. */
-  gullies: z.array(GroundLine.extend({ wide_m: z.number().min(8).max(40) })).optional(),
+  gullies: z
+    .array(
+      GroundLine.extend({
+        line: z.array(LngLat).min(2).max(MOST_BENDS),
+        wide_m: z.number().min(8).max(40),
+      }),
+    )
+    .optional(),
   tracks: z.array(GroundLine).optional(),
 });
 /** One of the ends of a line of places. */

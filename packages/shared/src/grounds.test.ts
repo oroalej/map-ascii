@@ -8,6 +8,8 @@ import {
   type PowerLine,
   type PowerStation,
 } from './grounds';
+import { cropDay } from './climate';
+import { OpenGround } from './schemas';
 
 const place = [123.2, 13.6] as [number, number];
 const ring = [place, [123.21, 13.6], [123.21, 13.61]] as [number, number][];
@@ -78,4 +80,40 @@ it('packs its places for the file, and has them back to the last digit', () => {
   expect(groundsFrom(all)).toEqual(all);
   for (const wrong of [undefined, { courses: [] }, { courses: { of: 1e5, at: [] }, ponds: [] }])
     expect(groundsFrom(wrong)).toBeUndefined();
+});
+
+it('takes only a year of a field, and a gully, that can be drawn', () => {
+  const square = [[123.2, 13.6], [123.21, 13.6], [123.21, 13.61], [123.2, 13.6]]; // prettier-ignore
+  const takes = (year: [string, string][], gully = 2) => {
+    const fields = [
+      { ring: square, bearing_deg: 0, year: year.map(([from, is]) => ({ from, is })) },
+    ];
+    const line = Array.from({ length: gully }, (_, i) => [123.2, 13.6 + i / 1000]);
+    return OpenGround.safeParse({ fields, gullies: [{ line, wide_m: 15 }] }).success;
+  };
+  expect(['01-01', '02-28', '03-01', '12-31'].map(cropDay)).toEqual([1, 59, 60, 365]);
+  expect(takes([['05-01', 'meadow']])).toBe(true);
+  expect(takes([['05-01', 'corn'], ['08-01', 'tassels'], ['09-01', 'straw']])).toBe(true); // prettier-ignore
+  // Over the new year, too.
+  expect(takes([['01-05', 'tassels'], ['02-05', 'straw'], ['11-01', 'corn']])).toBe(true); // prettier-ignore
+  expect(
+    takes([
+      ['05-01', 'crop'],
+      ['08-01', 'tassels'],
+    ]),
+  ).toBe(false);
+  expect(takes([['02-01', 'lush'], ['05-01', 'ripe'], ['12-01', 'lush']])).toBe(false); // prettier-ignore
+  expect(
+    takes([
+      ['05-01', 'lush'],
+      ['05-08', 'ripe'],
+    ]),
+  ).toBe(false);
+  expect(
+    takes([
+      ['01-05', 'lush'],
+      ['12-31', 'ripe'],
+    ]),
+  ).toBe(false);
+  expect([8, 9].map((corners) => takes([['05-01', 'lush']], corners))).toEqual([true, false]);
 });

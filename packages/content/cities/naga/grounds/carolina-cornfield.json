@@ -170,10 +170,6 @@
         "bearing_deg": 24,
         "year": [
           {
-            "from": "01-01",
-            "is": "crop"
-          },
-          {
             "from": "03-25",
             "is": "straw"
           },
@@ -203,10 +199,6 @@
         ],
         "bearing_deg": 135,
         "year": [
-          {
-            "from": "01-01",
-            "is": "crop"
-          },
           {
             "from": "03-25",
             "is": "straw"
@@ -286,7 +278,7 @@
         "bearing_deg": 162,
         "year": [
           {
-            "from": "01-01",
+            "from": "01-20",
             "is": "crop"
           },
           {
@@ -341,7 +333,7 @@
         "bearing_deg": 162,
         "year": [
           {
-            "from": "01-01",
+            "from": "01-20",
             "is": "crop"
           },
           {

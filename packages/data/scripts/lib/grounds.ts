@@ -5,7 +5,7 @@
  * enough to trace.
  */
 import {
-  cropDate,
+  cropDay,
   type ClosedRoad,
   type GolfCourse,
   type Grounds,
@@ -187,11 +187,6 @@ const landfillOf = (
   ...(from !== undefined && { from }),
 });
 
-/** The day of a common year of MM-DD. */
-const dayOf = (date: string) => {
-  const { month, day } = cropDate(date)!;
-  return Math.round((Date.UTC(2001, month - 1, day) - Date.UTC(2001, 0, 0)) / 86_400_000);
-};
 /** To a meter: satellite pictures are good to some 10. */
 const toMeter = (places: LngLat[]) =>
   places.map(([lng, lat]): LngLat => [round(lng, 5), round(lat, 5)]);
@@ -241,7 +236,7 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   open: {
     fields: packs.flatMap(({ open: all }) => all?.fields ?? []).map(({ ring, bearing_deg, year, palms, ...life }) => ({
       ...{ ring: toMeter(open(ring)), way: wayOf(bearing_deg), ...life },
-      year: year.map(({ from, is }): OpenField['year'][number] => [dayOf(from), is]),
+      year: year.map(({ from, is }): OpenField['year'][number] => [cropDay(from), is]),
       ...(palms && { palms: toMeter(palms) }),
     })), // prettier-ignore
     gullies: packs.flatMap(({ open: all }) => all?.gullies ?? []).map(lineOf),
