@@ -88,6 +88,13 @@ describe('a right turn', () => {
     }
   });
 
+  it.each(['motorcycle', 'bicycle', 'car'] as const)('%s: brakes for it, never at once', (v) => {
+    const street = corner(3);
+    const { way } = turnOff(street, [from(street, v)]);
+    const paces = way.slice(1).map((p, i) => Math.hypot(p.x - way[i]!.x, p.y - way[i]!.y) / 0.05);
+    const jerks = paces.slice(1).map((pace, i) => Math.abs(pace - paces[i]!));
+    expect(Math.max(...jerks.slice(5))).toBeLessThan(0.4);
+  });
   it('is taken in its lane by a car', () => {
     const street = corner(8);
     const { way } = turnOff(street, [from(street, 'car')]);

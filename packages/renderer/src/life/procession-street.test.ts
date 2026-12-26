@@ -303,6 +303,25 @@ describe('street event simulation', () => {
     expect(eventGroundAllows(scene.ground, [at(1)])).toBe(sides.left > 0);
     expect(eventGroundAllows(scene.ground, [at(-1)])).toBe(sides.right > 0);
   });
+  it('goes on between the times it is told how far through it is, and never back', () => {
+    const { w } = world();
+    const seconds = street.schedule.duration_min * 60;
+    const shown = () => (w.procession()!.progress - 0.5) * seconds;
+    w.setLive(street.id, 0.5, '2026');
+    for (let i = 0; i < 9; i++) w.step(0.1, undefined, 21);
+    expect(shown()).toBeCloseTo(0.9);
+    // Told a little late: it stays where it is, and goes on from there.
+    w.setLive(street.id, 0.5 + 0.8 / seconds, '2026');
+    expect(shown()).toBeCloseTo(0.9);
+    w.step(0.1, undefined, 21);
+    expect(shown()).toBeCloseTo(1);
+    // Nobody told it anything for long: it waits rather than walking off alone.
+    for (let i = 0; i < 40; i++) w.step(0.1, undefined, 21);
+    expect(shown()).toBeCloseTo(2.4);
+    // Put back by more than that, as after a pause, it goes there.
+    w.setLive(street.id, 0.4, '2026');
+    expect(w.procession()!.progress).toBeCloseTo(0.4);
+  });
   it('reconciles once per terrain, closure or resident activation and restores traffic immediately', () => {
     const { w, life } = world();
     const reconcile = vi.spyOn(life, 'reconcileSeasonalActors');
@@ -1139,7 +1158,10 @@ describe('street event simulation', () => {
     expect(retained.length).toBeGreaterThan(0);
     for (const a of retained) {
       const old = before.find((b) => eventActor(b) === eventActor(a))!;
-      expect([a.lng, a.lat, a.candleSeed]).toEqual([old.lng, old.lat, old.candleSeed]);
+      // They walk on in the 0.1 s between, by less than a centimeter.
+      expect(a.lng).toBeCloseTo(old.lng, 7);
+      expect(a.lat).toBeCloseTo(old.lat, 7);
+      expect(a.candleSeed).toBe(old.candleSeed);
     }
     expect(new Set(after.map((a) => eventActor(a))).size).toBe(after.length);
     expect(w.visible(18, 1, point(1400)).map((a) => eventActor(a))).toEqual(
@@ -1188,8 +1210,8 @@ describe('street event simulation', () => {
       expect(retained.length).toBeGreaterThan(0);
       for (const actor of retained) {
         const old = before.find((candidate) => candidate.inspectionId === actor.inspectionId)!;
-        expect(actor.lng).toBeCloseTo(old.lng, 8);
-        expect(actor.lat).toBeCloseTo(old.lat, 8);
+        expect(actor.lng).toBeCloseTo(old.lng, 7);
+        expect(actor.lat).toBeCloseTo(old.lat, 7);
         expect([actor.paint, actor.candle, actor.candleSeed]).toEqual([
           old.paint,
           old.candle,
@@ -1227,13 +1249,14 @@ describe('street event simulation', () => {
       for (const actor of before) {
         const retained = after.find((a) => eventActor(a) === eventActor(actor));
         expect(retained).toBeDefined();
-        expect([
-          retained!.inspectionId,
-          retained!.paint,
-          retained!.candleSeed,
-          retained!.lng,
-          retained!.lat,
-        ]).toEqual([actor.inspectionId, actor.paint, actor.candleSeed, actor.lng, actor.lat]);
+        expect([retained!.inspectionId, retained!.paint, retained!.candleSeed]).toEqual([
+          actor.inspectionId,
+          actor.paint,
+          actor.candleSeed,
+        ]);
+        // They walk on meanwhile, by a few centimeters at most.
+        expect(retained!.lng).toBeCloseTo(actor.lng, 6);
+        expect(retained!.lat).toBeCloseTo(actor.lat, 6);
       }
       w.setProcessions([street, mass]);
       w.setLive(mass.id, 0, 'replacement');
