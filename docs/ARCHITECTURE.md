@@ -922,7 +922,7 @@ Static event crowds do not occupy simulated agents or receive worker ticks. Figu
 | Map renderer chunk (gzipped) | < 120 KB |
 | Canvas async dependency set (gzipped, normal worker startup; excludes initial, worker-only and nested lazy-import graphs) | < 200 KiB (157 KiB on 2026-12-26, after whoever moves went to `late-life.ts` ("Startup size")). A module comes whole when a lazy part of the renderer or the simulation imports it too, so what the map needs of one of theirs lives in a module of its own (`life/river-look.ts` beside `life/river-level.ts`) |
 | City page HTML (raw) | < 48 KiB; aim below 40 KiB |
-| Startup JSON (gzipped, before the first tile frame) | < 16 KiB; only `<city>.quarters.json` and `<city>.roofs.json`, which the tile worker fetches beside the first tile |
+| Startup JSON (gzipped, before the first tile frame) | < 16 KiB; only `<city>.quarters.json` and `<city>.roofs.json`, which the tile worker fetches beside the first tile (Naga: 8.8 KiB; 15.5 before `grid.ts` packed them, 2026-12-26). Unpacking takes the worker some 20 ms on a cloud machine while the first tiles are still on their way: the first frame came at the same time before and after on a slowed-down connection |
 | First meaningful render | < 2.5 s on 4G |
 | `<city>.pmtiles` size | < 40 MB per city (the city plus its region at low zoom) |
 | `<city>.processions.json` (gzipped) | < 60 KB; ground permissions and exclusions are clipped and coordinates are compact |
@@ -930,8 +930,8 @@ Static event crowds do not occupy simulated agents or receive worker ticks. Figu
 | `<city>.relief.json` (gzipped) | < 8 KiB; one height for each 230 m of ground, one for each 550 m around it, and the valleys (Naga: 6.7 KiB) |
 | `<city>.hills.json` (gzipped) | < 8 KiB; one height for each 30 m of a mountain's slopes and the streams in its ravines, fetched only with those in view (Naga: 7.0 KiB) |
 | `<city>.silt.json` (gzipped) | < 16 KiB; the rivers that turn brown (Naga: 10.2 KiB, 62 stretches) |
-| `<city>.quarters.json` (gzipped) | < 10 KiB, and part of the startup JSON; a letter for each 40 m of ground and the soils (Naga: 6.7 KiB) |
-| `<city>.roofs.json` (gzipped) | < 8 KiB, and part of the startup JSON; the large roofs' colors and a letter for each 120 m of ground (Naga: 7.3 KiB) |
+| `<city>.quarters.json` (gzipped) | < 10 KiB, and part of the startup JSON; a letter for each 40 m of ground and the soils (Naga: 3.5 KiB, packed by `packages/shared/src/grid.ts`) |
+| `<city>.roofs.json` (gzipped) | < 8 KiB, and part of the startup JSON; the large roofs' colors and a letter for each 120 m of ground (Naga: 5.2 KiB, packed the same way) |
 | `<city>.gatherings.json` (gzipped) | < 8 KiB, fetched once a school, a sports complex or a camp could be told apart (Naga: 4.2 KiB) |
 | `<city>.grounds.json` (gzipped) | < 16 KiB; the golf course, the ponds, the hot springs, the garden and the other grounds that no map has, fetched with the first tile that some of them may lie in (Naga: 9.3 KiB, packed) |
 | `<city>.lay.json` (gzipped) | < 8 KiB; the roads and creeks that fields lie along (Naga: 6.1 KiB, 342 lines, packed by `packages/shared/src/coder.ts`) |

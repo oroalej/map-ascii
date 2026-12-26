@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
-import { isQuarters, quarterAt, quarterOf, type Quarters } from './quarters';
+import {
+  isQuarters,
+  packQuarters,
+  quarterAt,
+  quarterOf,
+  readQuarters,
+  type Quarters,
+} from './quarters';
 
 const quarters: Quarters = { bounds: [123, 13, 123.4, 13.2], rows: ['.tc3', 'wte.'] };
 
@@ -26,4 +33,23 @@ it('takes no grid with ragged rows, other letters or no size', () => {
   expect(isQuarters({ ...quarters, soils })).toBe(true);
   expect(isQuarters({ ...quarters, soils: { ...soils, shares: ['01', '2'] } })).toBe(false);
   expect(isQuarters({ ...quarters, soils: { ...soils, upland: [2, 0, 0] } })).toBe(false);
+});
+
+it('comes out of its file as it went in, and nothing comes out of another', () => {
+  const soils = { plain: [0.5, 0.4, 0.3], upland: [0.7, 0.3, 0.2], shares: ['0129', '9900'] };
+  const all = { bounds: [123, 13, 123.4, 13.2], rows: ['.tc3', 'w005'], soils } as Quarters;
+  const { soils: _, ...bare } = all;
+  for (const quarters of [all, bare])
+    expect(readQuarters(packQuarters(quarters))).toEqual(quarters);
+  const file = packQuarters(all);
+  const wrong: unknown[] = [
+    ...[undefined, null, {}, 'x', all],
+    { ...file, size: [5, 2] },
+    { ...file, size: [0, 2] },
+    { ...file, size: [2 ** 20, 2 ** 20] },
+    { ...file, packed: file.packed.slice(0, -8) },
+    { ...file, bounds: [124, 13, 123, 14] },
+    { ...file, soils: undefined },
+  ];
+  for (const value of wrong) expect(readQuarters(value)).toBeUndefined();
 });

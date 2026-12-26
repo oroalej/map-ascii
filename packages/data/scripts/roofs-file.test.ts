@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
-import { readRoofColors, roofNumber } from '@atlas/shared';
+import { readRoofColors, roofNumber, unpackRoofColors } from '@atlas/shared';
 import { CityRoofs } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
 import { roofedHouses } from './15-roofs';
@@ -14,7 +14,7 @@ const file = CityRoofs.parse(Object.values(generated)[0]);
 it("ships the colors of the city's roofs", () => {
   // It loads beside the first tiles, whose budget it shares (ARCHITECTURE.md §8).
   expect(gzipSync(JSON.stringify(file)).length).toBeLessThan(8 * 1024);
-  const roofs = readRoofColors(file)!;
+  const roofs = readRoofColors(unpackRoofColors(file))!;
   const own = (id: string) => roofs.own(roofNumber(id));
   // SM City, the Jesse M. Robredo Coliseum, Immaculate Conception and the cathedral, as on photos.
   expect(own('osm:way/175408605')).toBe('white');

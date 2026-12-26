@@ -18,6 +18,7 @@ export * from './hills';
 export * from './relief';
 export * from './hash';
 export * from './quarters';
+export type { GridSize } from './grid';
 export * from './overlay-cover';
 export * from './roof-colors';
 export * from './row-houses';

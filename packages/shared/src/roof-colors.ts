@@ -1,15 +1,18 @@
 /**
  * What color a city's roofs are in satellite pictures (`<city>.roofs.json`, DATA.md): each large
  * roof's own, and of the small ones, which a picture of 10 m a pixel can't tell apart, how many of
- * their block are of each color. Zod-free: the browser reads it with `readRoofColors`.
+ * their block are of each color. Zod-free: the browser reads it with `unpackRoofColors`
+ * and `readRoofColors`.
  */
+import { RangeReader, RangeWriter } from './coder';
+import { GRID_KINDS, readGrid, writeGrid, type GridSize } from './grid';
 import { hashString } from './hash';
 
 /** In this order everywhere. The renderer has a paint for each (raster/roof-paints.ts). */
 export const ROOF_COLORS = ['white', 'pale', 'gray', 'tan', 'rust', 'red', 'blue', 'cobalt', 'green'] as const; // prettier-ignore
 export type RoofColor = (typeof ROOF_COLORS)[number];
 
-/** `<city>.roofs.json`. */
+/** What `<city>.roofs.json` says, before it is packed. */
 export type RoofColorsFile = {
   /** West, south, east, north, of the grid. */
   bounds: [number, number, number, number];
@@ -53,6 +56,65 @@ export const blockAt = (
   Math.floor(((lng - west) / (east - west)) * cols),
   Math.floor(((north - lat) / (north - south)) * rows),
 ];
+
+/** `<city>.roofs.json`: its blocks and its large roofs in one text (coder.ts), nothing rounded. */
+export type PackedRoofColors = Pick<RoofColorsFile, 'bounds' | 'mixes'> & {
+  size: GridSize;
+  packed: string;
+};
+const ALL_LETTERS = Array.from({ length: MOST_MIXES + 1 }, (_, i) => mixLetter(i)).join('');
+const Kind = { rows: 1, roofs: 1 + GRID_KINDS, step: 2 + GRID_KINDS, color: 16 + GRID_KINDS } as const; // prettier-ignore
+/** A color is told in four bits, each by those before it. */
+const COLOR_BITS = 4;
+
+export function packRoofColors({ bounds, own, mixes, rows }: RoofColorsFile): PackedRoofColors {
+  const to = new RangeWriter();
+  writeGrid(to, rows, ALL_LETTERS, Kind.rows);
+  const roofs = Object.entries(own).flatMap(([color, list]) => {
+    let id = 0;
+    return (list ? list.split(' ') : []).map((step): [number, number] => [(id += parseInt(step, 36)), ROOF_COLORS.indexOf(color as RoofColor)]); // prettier-ignore
+  });
+  // All of them in one line, whatever their color: that has the shortest steps.
+  roofs.sort(([a, first], [b, second]) => a - b || first - second);
+  to.count(roofs.length, Kind.roofs);
+  let last = 0;
+  for (const [id, color] of roofs) {
+    to.count(id - last, Kind.step);
+    last = id;
+    for (let i = COLOR_BITS - 1, before = 1; i >= 0; i--) {
+      const bit = (color >> i) & 1;
+      to.bit(bit, Kind.color + before);
+      before = before * 2 + bit;
+    }
+  }
+  return { bounds, mixes, size: [rows[0]!.length, rows.length], packed: to.text() };
+}
+/** What was packed, or nothing: `readRoofColors` says whether it makes sense. */
+export function unpackRoofColors(value: unknown): RoofColorsFile | undefined {
+  try {
+    const { bounds, mixes, size, packed } = value as PackedRoofColors;
+    const from = new RangeReader(packed);
+    const rows = readGrid(from, size, ALL_LETTERS, Kind.rows);
+    const lists = new Map<RoofColor, { steps: string[]; last: number }>();
+    for (let left = from.count(Kind.roofs), id = 0; left > 0; left--) {
+      id += from.count(Kind.step);
+      let before = 1;
+      while (before < 1 << COLOR_BITS) before = before * 2 + from.bit(Kind.color + before);
+      const color = ROOF_COLORS[before - (1 << COLOR_BITS)];
+      if (!color) return undefined;
+      const list = lists.get(color) ?? { steps: [], last: 0 };
+      lists.set(color, list);
+      list.steps.push((id - list.last).toString(36));
+      list.last = id;
+    }
+    from.done();
+    // In the order that they have everywhere.
+    const own = Object.fromEntries(ROOF_COLORS.flatMap((color) => (lists.has(color) ? [[color, lists.get(color)!.steps.join(' ')]] : []))); // prettier-ignore
+    return { bounds, own, mixes, rows };
+  } catch {
+    return undefined;
+  }
+}
 
 /** What the file says, or nothing if it isn't one. */
 export function readRoofColors(value: unknown): RoofColors | undefined {
