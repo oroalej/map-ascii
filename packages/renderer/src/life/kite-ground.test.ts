@@ -82,6 +82,7 @@ describe('where kites fly', () => {
     expect(beside(houses, EAST)).toEqual([false, true]);
     expect(beside(houses, WEST)).toEqual([true, false]);
     expect(beside(woods, EAST)).toEqual([false, true]);
+    expect(beside((b) => b.area('grove', strip), EAST)).toEqual([false, true]);
     expect(beside((b) => b.area('blocked', strip, true), EAST)[1]).toBe(true);
   });
 

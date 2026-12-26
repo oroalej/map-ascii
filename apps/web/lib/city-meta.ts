@@ -26,12 +26,16 @@ export async function readCityMeta(
   return { status: 'ready', meta };
 }
 
-/** The credit of a file that is shipped beside the tiles, whose own credits are in their meta. */
-export function withCredits(state: MetaState, credit: string | undefined): MetaState {
-  if (state.status !== 'ready' || !credit) return state;
+/** The credits of files that are shipped beside the tiles, whose own credits are in their meta. */
+export function withCredits(
+  state: MetaState,
+  ...credits: readonly (string | undefined)[]
+): MetaState {
+  const given = credits.filter((credit) => credit !== undefined);
+  if (state.status !== 'ready' || !given.length) return state;
   const { meta } = state;
   return {
     status: 'ready',
-    meta: { ...meta, attribution: normalizeCredits([...meta.attribution, credit]) },
+    meta: { ...meta, attribution: normalizeCredits([...meta.attribution, ...given]) },
   };
 }

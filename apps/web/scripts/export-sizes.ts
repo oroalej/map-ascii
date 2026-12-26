@@ -22,6 +22,7 @@ const BUDGETS = {
   silt: 16 * KB,
   lay: 8 * KB,
   quarters: 10 * KB,
+  greens: 800 * KB,
   roofs: 8 * KB,
 };
 
@@ -144,6 +145,13 @@ export function exportSizes(out: string, slugs: readonly string[], tiles = join(
         what: `${slug}.quarters.json (gzipped)`,
         size: gzipSync(readFileSync(quarters)).length,
         budget: BUDGETS.quarters,
+      });
+    const greens = join(tiles, `${slug}.greens.pmtiles`);
+    if (existsSync(greens))
+      rows.push({
+        what: `${slug}.greens.pmtiles`,
+        size: statSync(greens).size,
+        budget: BUDGETS.greens,
       });
     if (existsSync(roofs))
       rows.push({
