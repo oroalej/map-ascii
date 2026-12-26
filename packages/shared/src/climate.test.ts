@@ -267,6 +267,14 @@ describe('crops beside rice', () => {
     expect(problems({ gardens: { ...gardens, share: 2 }, lay: true })).toEqual(['crops.gardens.share']); // prettier-ignore
     expect(problems({ pastures: { areas: [{ share: 0.1 }], source: 'S' }, whirls: { source: 'S' } })).toEqual([]); // prettier-ignore
     expect(problems({ pastures: { areas: [], source: 'S' }, whirls: {} })).toEqual(['crops.pastures.areas', 'crops.whirls.source']); // prettier-ignore
+    // Long strips lie among the lay's lines, and a crop on them needs its calendar.
+    const area = { middle: [123.3, 13.6], bearing: 161, size: [1600, 1600] };
+    const strips = { areas: [area], plants: { corn: 6, grass: 1 }, source: 'S' };
+    expect(problems({ strips, others: [corn], lay: true })).toEqual([]);
+    expect(problems({ strips, others: [corn] })).toEqual(['crops.strips']);
+    expect(problems({ strips, lay: true })).toEqual(['crops.strips.plants.corn']);
+    expect(problems({ strips: { ...strips, plants: { grass: 0 } }, lay: true })).toEqual(['crops.strips.plants']); // prettier-ignore
+    expect(problems({ strips: { ...strips, areas: [{ ...area, bearing: 180 }] }, others: [corn], lay: true })).toEqual(['crops.strips.areas.0.bearing']); // prettier-ignore
     const hedges = { share: 0.5, tree: 'Kakawate', source: 'S' };
     const kind = { name: 'Kakawate', look: 'dome', share: 1, source: 'S' };
     expect(problems({ hedges }, [kind])).toEqual([]);

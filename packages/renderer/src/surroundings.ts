@@ -274,6 +274,7 @@ export type SoundingPlace = {
    * A house is on `fire` (fire/sight.ts), a line of fire creeps through `stubble`
    * (fields/burning.ts), a `thresher` runs at the edge of a harvest (fields/crews/threshers.ts), a `hose` and the `pump` of a fire truck run, and it all steams.
    * People sit at `tables` outside in the evening, with a `grill` and `karaoke` from inside (nightlife/).
+   * The transformers of a `substation` hum, and its wet wires crackle with a `corona` (grounds/power/).
    */
   kind:
     | 'carnival'
@@ -293,7 +294,9 @@ export type SoundingPlace = {
     | 'pump'
     | 'tables'
     | 'karaoke'
-    | 'grill';
+    | 'grill'
+    | 'substation'
+    | 'corona';
   lng: number;
   lat: number;
   /** How strong it is, 0-1, where that isn't always the same. */

@@ -28,6 +28,8 @@ const TILE_CACHE_SIZE = 256;
 /** A tile that failed is asked for again after this long, doubling each time up to the max. */
 export const RETRY_MS = 2000;
 export const RETRY_MAX_MS = 60_000;
+/** A tile that lacks what another archive adds is drawn as it is, and asked for again this often. */
+export const PARTIAL_TRIES = 5;
 
 /** A loaded tile: its GPU mesh and label candidates. */
 export type LoadedTile = {
@@ -78,9 +80,13 @@ export class TileCache {
           this.header = h;
           onChange();
         },
-        tile: (key, geometry) => {
+        tile: (key, geometry, partial = false) => {
           if (this.suspended) return;
-          this.failed.delete(key);
+          const again = partial && (this.failed.get(key)?.tries ?? 0) < PARTIAL_TRIES;
+          if (again) this.retryLater(key, onChange);
+          else this.failed.delete(key);
+          // Nothing new to draw.
+          if (partial && this.meshes.has(key)) return;
           if (geometry) {
             const start = profiler?.time();
             const mesh = uploadTile(gl, geometry);
@@ -137,6 +143,11 @@ export class TileCache {
   private mayRequest(key: string) {
     const failed = this.failed.get(key);
     return !failed || Date.now() >= failed.retryAt;
+  }
+
+  /** Whether to ask for a tile now: it isn't here, or not all of it. */
+  private wants(key: string) {
+    return this.failed.has(key) ? this.mayRequest(key) : !this.meshes.has(key);
   }
 
   private createCache() {
@@ -212,11 +223,11 @@ export class TileCache {
     const missing: TileId[] = [];
     for (const tile of view) {
       const key = tileKey(tile);
+      if (this.wants(key)) missing.push(tile);
       if (meshes.get(key)) {
         out.set(key, tile);
         continue;
       }
-      if (!meshes.has(key) && this.mayRequest(key)) missing.push(tile);
       const ancestor = findAncestor(tile, minZoom, (k) => !!meshes.get(k));
       if (ancestor) {
         out.set(tileKey(ancestor), ancestor);
@@ -255,11 +266,11 @@ export class TileCache {
     for (const tile of tiles) {
       const region = ancestorAt(tile, Math.max(header.minZoom, REGION_TILE_MAX_ZOOM));
       const key = tileKey(region);
+      if (this.wants(key)) missing.set(key, region);
       if (loaded(key)) {
         out.set(key, region);
         continue;
       }
-      if (!meshes.has(key) && this.mayRequest(key)) missing.set(key, region);
       const fallback = findAncestor(region, header.minZoom, loaded);
       if (fallback) {
         out.set(tileKey(fallback), fallback);

@@ -1,12 +1,12 @@
 import { ARC_SLACK, LAY } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { sample } from '../life/exhaust';
-import { BLOCK, LEFT, NEAR, OPEN, ROUND, ROWS } from './lay';
+import { BLOCK, LEFT, LONG, NEAR, OPEN, ROUND, ROWS } from './lay';
 import { ARCS, layGlsl, packArcs, SQUARES } from './lay-glsl';
 import { ACROSS, PATCH, placeOf } from './plots';
-import { bent } from './testing';
+import { AREA, striped } from './testing';
 
-const { lay } = bent;
+const { lay } = striped;
 const packed = packArcs(lay);
 const f = Math.fround;
 type Four = [number, number, number, number];
@@ -34,6 +34,18 @@ function layAt(at: readonly [number, number]) {
   const name = square[1]! * lay.cols + square[0]!;
   let [best, off, on]: [number, number, number[]] = [-1, NEAR.reach, []];
   for (const arc of lay.nearTo(name)) {
+    const [from, reach] = [texel(arc, 0), texel(arc, 1)];
+    if (reach[2] === 2) {
+      const to = [f(at[0] - from[0]), f(at[1] - from[1])] as const;
+      const land = [to[0] * from[2] + to[1] * from[3], to[1] * from[2] - to[0] * from[3]] as const;
+      if (Math.min(...land, reach[0] - land[0], reach[1] - land[1]) < 0) continue;
+      const [first, , cols] = texel(arc, 2);
+      const block = [Math.floor(land[0] / LONG), Math.floor(land[1] / BLOCK)] as const;
+      return {
+        p: [land[0] - block[0] * LONG, land[1] - block[1] * BLOCK],
+        slot: first + block[1] * cols + block[0],
+      };
+    }
     const one = onArc(texel(arc, 0), texel(arc, 1), at);
     if (one && one[2]! < off) [best, off, on] = [arc, one[2]!, one];
   }
@@ -54,6 +66,12 @@ function layAt(at: readonly [number, number]) {
 
 it('is what the twin of these lines says', () => {
   for (const line of [
+    'if (reach.z != 2.0) break;',
+    'vec2 to = at - from.xy, land = vec2(dot(to, from.zw), to.y * from.z - to.x * from.w);',
+    'vec2 room = min(land, reach.xy - land);',
+    'float off = min(room.x, room.y);',
+    `vec2 size = vec2(${LONG}, ${BLOCK}), block = floor(land / size);`,
+    'lies = Lies(land - block * size, slotAt(int(blocks.x) + slot.y * int(blocks.z) + slot.x), from.zw, away, 1.0, off, way,',
     'float u = dot(to, from.zw), v = to.y * from.z - to.x * from.w;',
     'on = vec3(bends.y + u, v, length(to));',
     'float inner = 1.0 - bends.x * v;',
@@ -82,7 +100,7 @@ it('puts every place in the block that whoever works there is in', () => {
     const block = lay.blockOf(found);
     const [u, v] = [found.u - lay.startOf(block[0], block[1]), found.v - block[2] * BLOCK];
     // Right on an edge between two blocks either will do.
-    if (Math.min(u, v, BLOCK - u, BLOCK - v) < 0.05) continue;
+    if (Math.min(u, v, lay.longOf(block[0]) - u, BLOCK - v) < 0.05) continue;
     const { p, slot } = layAt(at);
     expect(slot, String(at)).toBe(lay.slotOf(block));
     expect(Math.hypot(p[0]! - u, p[1]! - v)).toBeLessThan(0.02);
@@ -90,7 +108,7 @@ it('puts every place in the block that whoever works there is in', () => {
     checked++;
   }
   expect(checked).toBeGreaterThan(15_000);
-  expect(strips).toEqual(new Set([OPEN, 0, 1, 2, 3]));
+  expect(strips).toEqual(new Set([OPEN, 0, 1, 2, 3, AREA]));
 });
 
 it('keeps what the texels hold within what they can', () => {

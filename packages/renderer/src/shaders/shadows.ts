@@ -100,6 +100,7 @@ void main() {
     float high = a_who.w;
     uint seed = uint(a_more.x);
     int kind = int(a_more.y + 0.5);
+    bool wall = false;
     if (u_cast == 2) {
       // The same trees as the crowns' (shaders/trees.ts), and as high as those lean.
       ivec2 site = u_lattice.xy + ivec2(gl_InstanceID % u_lattice.z, gl_InstanceID / u_lattice.z);
@@ -109,8 +110,9 @@ void main() {
       high = clamp(2.4 * radius / 0.85, 4.0, 12.0);
       seed = tree.seed;
       kind = 0;
+      wall = tree.wall;
     }
-    ivec2 is = treeLook(seed, kind, u_cast == 2);
+    ivec2 is = wall ? ivec2(0, -1) : treeLook(seed, kind, u_cast == 2);
     int look = is.x;
     bool palm = look == 4;
     // The barer it is, the more of the sun comes through.

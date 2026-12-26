@@ -686,6 +686,24 @@ Two original one-speaker calls with five other wordings, for the trucks at the l
 - `Atras`, `hop` and `biyahe` are loans that drivers use all over the country.
 - To ask a Naga speaker: whether people say `hinay-hinay` or `luway-luway` to a driver.
 
+## The unfinished bypass and the power station (2026-12-26)
+
+Two moods are new, each with one set of four short words (8 lines): `unopened` for people who walk, run or cycle on the closed Almeda-Mabolo Bypass Road, and `humming` for passers-by at the fence of the Naga Converter Station and for its technician. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | Bikol | English |
+| --- | --- | --- |
+| unopened | Nuarin daw ini mabukasan? | When will this open? |
+| unopened | Haloy na ini, dai pa tapos! | So long, and still not done! |
+| unopened | Masiram magdalagan digdi! | It's nice to run here! |
+| unopened | Mayong awto digdi! | No cars here! |
+| humming | Nadadangog mo an ugong? | Do you hear the hum? |
+| humming | Kuryente iyan, harayo! | That's power, keep away! |
+| humming | Kusog kan ugong! | What a loud hum! |
+| humming | Digdi hali an kuryente ta? | Does our power come from here? |
+
+- New to the pack is `ugong` (hum, drone), the same word as in Tagalog.
+- To ask a Naga speaker: whether `ugong` is what they would say, and `mabukasan` for a road that opens.
+
 ## Flag ceremonies and sports meets (2026-12-26)
 
 Seven one-speaker cheers with their other wordings, for the topics of `festive/assembly.ts` and `festive/meet.ts`. **No native speaker has checked them.** With these the catalog has 785 of 800 entries. The anthem (Lupang Hinirang, 1938) and the pledge (Panatang Makabayan) are in Filipino, as they are said, and only their first words are given.

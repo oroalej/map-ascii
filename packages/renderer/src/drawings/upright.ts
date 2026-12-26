@@ -291,9 +291,9 @@ export function drawUprights(
   tells: boolean,
   ...[gl, programs, targets, frame]: Parameters<Drawing>
 ): void {
-  if (!uprights.length || !frame.shown) return;
+  if (!uprights.length || (tells && !frame.shown)) return;
   const info = linkUprights(gl, programs);
-  if (!info || !shownOf(programs)) return;
+  if (!info || (tells && !shownOf(programs))) return;
   const u_place = roadPlace(frame.placement.tileMatrix(uprights.tile), targets, frame.view, frame.grid); // prettier-ignore
   // They lean outward, so what is seen on the screen stands there too.
   const [, tall, , top] = u_place, aside = ASIDE * frame.box[1]; // prettier-ignore
@@ -323,8 +323,8 @@ export function raise(
     Parameters<typeof setChangedUniforms>[1],
   ]
 ): void {
-  const shown = shownOf(programs);
-  if (!shown) return;
+  const shown = tells ? shownOf(programs) : undefined;
+  if (tells && !shown) return;
   // Without attributes, triangles of one draw cost a fraction of as many instances.
   const draw = () =>
     bare
@@ -352,12 +352,12 @@ export function raise(
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.enable(gl.STENCIL_TEST);
-  const mark = Marked.stands | Marked.leans;
+  const mark = frame.shown ? Marked.stands | Marked.leans : Marked.stands;
   gl.stencilFunc(gl.ALWAYS, mark, mark);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
   draw();
   gl.disable(gl.STENCIL_TEST);
-  if (tells) {
+  if (shown) {
     shown.told = (shown.told ?? 0) + count;
     // The same characters once more, those that nothing else of it was drawn over.
     gl.bindFramebuffer(gl.FRAMEBUFFER, shown.framebuffer);

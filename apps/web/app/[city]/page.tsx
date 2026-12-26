@@ -16,6 +16,7 @@ import { loadCity, loadRegistry } from '@/lib/cities';
 import { groundBoxes } from '@/lib/ground-boxes';
 import { tilesVersion } from '@/lib/tiles-version';
 import { readCityMeta, withCredits } from '@/lib/city-meta';
+import { cityOverlays } from '@/lib/overlays';
 import { encodeInlineRuntime } from '@/lib/inline-runtime-server';
 import { assertPublishedTourGroups } from '@/lib/published-tour-groups';
 
@@ -44,6 +45,7 @@ export default async function CityPage({ params }: Props) {
         metaState={withCredits(
           await readCityMeta(city.slug),
           city.roof_colors?.credit,
+          city.seen_houses?.credit,
           ...(city.greens ? [city.canopy?.credit, city.greens.credit] : []),
           ...content.grounds.map(({ credit }) => credit),
         )}
@@ -69,6 +71,10 @@ export default async function CityPage({ params }: Props) {
         promenades={city.streets?.promenades && runtimePromenades(city.streets.promenades)}
         quarters={!!city.quarters}
         greens={!!city.greens}
+        overlays={(await cityOverlays(city.slug))?.filter(
+          // Its credit goes by the pack, and so must the houses.
+          ({ name }) => name !== 'houses' || city.seen_houses,
+        )}
         roofs={!!city.roof_colors}
         grounds={groundBoxes(content.grounds)}
         gatherings={!!city.gatherings}

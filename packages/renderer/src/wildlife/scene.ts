@@ -158,6 +158,8 @@ export type WildSound =
   | 'sickle'
   | 'quacks'
   | 'sweep'
+  // A power station spits a few sparks where it is touched (grounds/power/).
+  | 'spark'
   // Water out of a can over the beds, and a whirl of dust.
   | 'sprinkle'
   | 'dustwhirl'

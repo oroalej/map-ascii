@@ -104,6 +104,8 @@ Fields through the year (2026-12-25): what else there is on the farmland beside 
 - **Vegetables by the creeks.** Farmers of Panicuason grow water spinach, eggplant, string beans, tomatoes and chayote ([Bicol Mail](https://www.bicolmail.net/single-post/farmers-association-reaps-p500k-in-sales)), and the Naga River waters the upland barangays where vegetables thrive ([Inquirer](https://newsinfo.inquirer.net/?p=15238)). Neither says that beds lie right on the banks.
 - **Pastures.** The city still has much land for pasture, most in the upper barangays, though fewer people raise cattle than before ([Bicol Mail, 2018](https://www.bicolmail.net/single-post/2018/01/25/city-to-start-a-cattle-breeding-program)). So the uplands have more of them on the map, 14 % of the farms against 4 %; the numbers are made up.
 - **Kakawate hedges.** Planted in hedgerows between crops ([Philippine Star, 2004](https://philstar.com/business/real-estate/2004/07/11/257141/kakawate-hedgerows-increase-farm-yield)) and as living fences ([ECHO](https://www.echocommunity.org/resources/5ee6afc7-aafd-4178-81c4-c219c54f6633)) in the Philippines. No source has any in Naga. They flower in the months that `climate.trees` gives that tree.
+- **Traced by eye.** Two places that the pictures alone get wrong (`greens.traced`): the fields below Mount Isarog with three walls of trees between them, 15 to 20 m wide on the canopy heights, which 10 m pixels blur into one wood; and the open field behind Vista Mall, which OpenStreetMap has as the mall's own lot. Sentinel-2 shows grass there that dries to bare earth by April. The crops, the kind of tree and the cattle are made up.
+- **Long strips.** South of Panicuason, and past the city line south and southwest of there, satellite pictures show long, narrow fields side by side: some 200 m long and 20 to 55 m wide, in rows, at a bearing of 161 degrees, or 148 in the southwest. Measured on the 12 Sentinel-2 pictures of `greens` (contains modified Copernicus Sentinel data 2024-2026). On those 13 to 19 % of the fields there are brown in December and January, 51 to 61 % in March and 75 to 93 % in April; the days in `strips` are set so that the map comes near that (5 to 14 %, 61 to 76 % and 80 %). In June half were still brown, but the map's corn is up by then. Which crop grows on which strip isn't known, so that and where one ends are illustrative.
 - **Dust whirls.** They form in fair, hot weather with light winds over bare ground and last for minutes ([University of Arkansas, 2022](https://uaex.uada.edu/media-resources/news/2022/october/10-13-2022-ark-giant-dust-devil.aspx)), and are a few to tens of meters wide ([Remote Sensing 10 (1), 65](https://www.mdpi.com/2072-4292/10/1/65)). No source reports one in Naga.
 - **Black fields that green up.** Cut rice sprouts again from its stubble ([Frontiers in Plant Science, 2024](https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2024.1402677)). How soon that happens after a fire, and that it runs in rows from plot to plot, is illustrative.
 
@@ -112,10 +114,14 @@ Fields through the year (2026-12-25): what else there is on the farmland beside 
 | Balatas | plots that turn from a road to a creek | `/naga?lat=13.62900&lng=123.20700&z=18` |
 | Balatas | two huts with their gardens | `/naga?lat=13.62986&lng=123.20637&z=20` |
 | Panicuason | cassava, camote, abaca and coconuts | `/naga?lat=13.65550&lng=123.28840&z=18.6` |
+| Panicuason | long strips, mostly green in December and mostly brown in March | `/naga?lat=13.642&lng=123.2965&z=16.5` and `&cropDate=03-24` |
+| Panicuason | a strip of corn that is picked, and one that is plowed | `/naga?lat=13.64721&lng=123.30396&z=19.2&cropDate=03-10` |
 | Balatas | burnt plots that turn green | `/naga?lat=13.62932&lng=123.20711&z=18.6&cropDate=02-14` |
 | Balatas | hedges in flower | `/naga?lat=13.62900&lng=123.20700&z=18&cropDate=03-01` |
 | Balatas | dust whirls, around noon with a calm wind | `/naga?lat=13.63045&lng=123.20745&z=18.4&cropDate=04-25` |
 | Concepcion Pequeña | beds of vegetables along a creek; before 10:00 a farmer waters them | `/naga?lat=13.61776&lng=123.21018&z=19.4` |
+| Panicuason | walls of trees between fields below Isarog | `/naga?lat=13.6670&lng=123.3043&z=17.3` and `&cropDate=03-20` |
+| Del Rosario | cattle on the open field behind Vista Mall | `/naga?lat=13.6194&lng=123.2346&z=18` |
 | San Felipe | cattle on a pasture | `/naga?lat=13.64625&lng=123.21965&z=19.6` |
 | Balatas | rice that stands, cut row by row, and a thresher at the corner | `/naga?lat=13.62950&lng=123.20635&z=20.2&tilt=30&cropDate=03-20` |
 | Fields north of Cararayan | ripe corn that comes down strip by strip | `/naga?lat=13.63578&lng=123.24635&z=20&tilt=30&cropDate=02-14` |
@@ -301,6 +307,8 @@ Record each item in `packages/content/cities/naga/` with its sources:
 ## 5. Data notes
 
 **Missing buildings (2026-12-23, owner request to make the map more accurate).** OSM maps the center well but few of the houses in the outer barangays. `open_buildings` in `city.json` adds the ones it lacks from Google Open Buildings and Microsoft ML Buildings (via Overture Maps, release 2026-12-16.0); the rules are in DATA.md §2 step 04. It adds 29,724 (19,768 from Google, 9,956 from Microsoft) to 26,176 mapped ones, mostly outside the center: Carolina goes from 66 to 2,132, San Isidro from 107 to 2,083, Cararayan from 1,649 to 5,168, while Dinaga gains 9. They are machine-mapped: undated, unnamed, and not checked on the ground, so a few will be wrong or gone. Google's outlines line up with OSM's streets as they are. Microsoft's sit about 2 m west and 1 m north of them, measured by which shift keeps a 3,500-footprint sample off the carriageways, and `offsets_m` corrects that. Correct a wrong one by mapping the building in OSM, which then wins.
+
+**Houses that no list has (2026-12-26, owner request for full rows of houses).** Some 9,650 houses were on no list: OSM had gained none since October, and Google's and Microsoft's footprints end where their pictures do or where the model was unsure. `seen_houses` in `city.json` reads them from Google's picture of 2023 (DATA.md "Houses seen by satellite"). Of what that shows, 3,539 were on a mapped building, 833 on a street and 216 on water, courts or trees, and were left out. The largest gaps were in the rows round 13.6416, 123.1893, in the row houses at 13.6512, 123.2587, and round 13.6099, 123.1801 and 13.6461, 123.2032. Deca Homes Vistansa (13.6392, 123.2572) was complete in OSM. The subdivision at 13.6470, 123.2205 gained few: in the picture many of its lots are empty. What looked like a village without houses in the river bend at 13.6363, 123.2018 is Santo Niño Memorial Park; the footprints there had been dropped because it is a cemetery, and are now its tombs, 513 in all of the city's cemeteries.
 
 **Building heights (2026-12-24, owner request for a more accurate and detailed map).** OSM gives a height or storeys to 110 of Naga's buildings; nearly all others stood at their class's default, 6 m for a plain building. `building_heights` in `city.json` takes the heights from Google's Open Buildings 2.5D Temporal picture of 2023 instead (DATA.md §2 step 04): 48,457 buildings are measured, 4 m high in the middle, and 6,852 that the picture does not show get the median of their class and size (Landers Naga, newer than the picture, 8.5 m). Half are 3.5 to 5 m, and 346 are 10 m or higher, most of them downtown; the highest measured one is at Bicol Medical Center (35.5 m). Against the other 105 buildings with mapped storeys they are 2.7 m off on average. Where the picture shows over one and a half times 3 m a storey it wins: SM City goes from 9 to 16.5 m, NICC Doctors' Hospital from 6 to 16 m, both Puregolds from 9 to 17.5 and from 6 to 10 m. The Jesse M. Robredo Coliseum (19 m in the picture) keeps its 9 m, since authored roof parts were drawn against that. Two houses that OSM gives 25 storeys (`way/23661875`, `way/23671239`) are listed as `mistyped`. Four buildings are listed as `misread`: Almeda Ancestral House (15 m, but 8.5 to 9.5 m in the pictures of 2017 to 2021), the industrial building `way/566858333` (one storey in OSM, 26 m in the picture, but only from something narrow at its edge, perhaps a mast; it keeps 3 m), and `open:9cfd03dea201` and `open:d1f3c1305738`, low ones that read the height of a tall one beside them. Correct a wrong height in OSM with `height`, which always wins.
 
@@ -1030,6 +1038,30 @@ Picked by the owner on 2026-12-26 (SPEC §4 "Golf", "Ponds"; files in `grounds/`
 | The driving range, by day | `/naga?lat=13.64495&lng=123.26565&z=19.9` |
 | The ponds | `/naga?lat=13.6187&lng=123.1728&z=18` |
 | The boat and egrets on the banks, by day | `/naga?lat=13.618&lng=123.17175&z=19.3` |
+
+## The unfinished bypass and the power station
+
+Picked by the owner on 2026-12-26 (SPEC §4 "Roads being built", "A power station"; files in `grounds/`). News is known here from search summaries only, as the pages could not be opened: read them before you quote more.
+
+- *The Almeda-Mabolo Bypass Road* is on OpenStreetMap as `highway=construction` ([way 1044689294](https://www.openstreetmap.org/way/1044689294), the bridge 1307186620, and the ways on to the west), four lanes of concrete, 2.1 km from Almeda Highway over the Bicol River.
+  - How far it was in each year comes from Sentinel-2 pictures of 2021 to 2026: concrete 220 m in 2021, 1,060 m in 2022 and 1,290 m in 2023, the bridge in 2025, and earthworks on the west bank from 2024. Among the houses there some 80 m had no road yet on 2026-12-24, so the map leaves them out too.
+  - The Department of Public Works and Highways aimed at the first quarter of 2027 in June 2026 (GMA News), and at the middle of 2027 in October (PIA).
+  - Made up: the crew, their roller and heaps, and who walks there. No source was found for people who use it on foot.
+- *The Naga Converter Station* ([way 168703936](https://www.openstreetmap.org/way/168703936)) belongs to the National Grid Corporation of the Philippines. The 350 kV HVDC Leyte-Luzon line, 440 MW, ends there since 1998 ([Wikipedia](https://en.wikipedia.org/wiki/HVDC_Leyte%E2%80%93Luzon)). Its frames, filters, wires and lines and each pylon are OpenStreetMap's.
+  - Estimated: heights (frames 15 m, pylons 18 to 45 m), how the gravel runs, and where the transformers stand. Two of them are where the footprints from the air have a building in the middle of the yard.
+  - Made up: the technician, and what is heard. That such yards hum at twice the grid's 60 Hz, and that wet wires crackle, is how they work anywhere.
+
+| What | Where |
+| --- | --- |
+| The bypass over the river | `/naga?lat=13.6065&lng=123.1866&z=18` |
+| Its barrier at Almeda Highway | `/naga?lat=13.6097&lng=123.1981&z=19` |
+| The crew at its west end, by day | `/naga?lat=13.6071&lng=123.1812&z=19.3` |
+| People out on it: pick a time around 17:00 | `/naga?lat=13.6066&lng=123.1885&z=19` |
+| In 2022, before the bridge | `/naga?lat=13.6065&lng=123.1866&z=17.5&year=2022` |
+| The station's frames | `/naga?lat=13.6135&lng=123.2382&z=18` |
+| Its transformers and wires | `/naga?lat=13.6139&lng=123.2389&z=19.6` |
+| The same with Tilt | `/naga?lat=13.6132&lng=123.2373&z=18.8&tilt=30` |
+| The lines from afar | `/naga?lat=13.6124&lng=123.2383&z=16.4` |
 
 ## Traffic lights: brownouts, nights and motorcycles
 

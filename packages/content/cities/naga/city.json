@@ -29,6 +29,10 @@
     "credit": "Building heights: Google Open Buildings 2.5D Temporal (CC BY 4.0), estimated from 2023 satellite pictures.",
     "source": "Google Research, Open Buildings 2.5D Temporal, https://sites.research.google/gr/open-buildings/temporal . Machine estimates: 1.5 m off on average in its authors' own test, which covered only North America, Europe and Japan, so they may be further off here. A mapped or curated height wins, but for the two mistyped ones: OSM gives 25 storeys to houses of 166 and 23 square meters that the picture shows at 5 and 3.5 m. Misread: Almeda Ancestral House (15 m, but 8.5 to 9.5 m in the pictures of 2017 to 2021), an industrial building of one storey, osm:way/566858333, that reads 26 m from something narrow and tall at its edge (it climbs from 10 to 41 m and drops at once, as beside a mast), and two low buildings that take their height from a tall one beside them, open:9cfd03dea201 from IBM Naga (28.5 m) and open:d1f3c1305738 from an unmapped block (17 m). The grandstand of the sports complex, osm:way/231215157, reads 19 m, which no source confirms: its tiers are drawn at the height under gatherings."
   },
+  "seen_houses": {
+    "credit": "More houses missing from OpenStreetMap: Google Open Buildings 2.5D Temporal (CC BY 4.0), seen in 2023 satellite pictures; outlines straightened.",
+    "source": "Google Research, Open Buildings 2.5D Temporal, https://sites.research.google/gr/open-buildings/temporal . Its picture of 2023 says how surely each square meter is under a roof. Where that shows a roof and neither OpenStreetMap nor Open Buildings v3 nor Microsoft has a footprint, a plain rectangle of the same size, place and direction stands for it. Houses built since 2023 are not in it. The roofs inside mapped cemeteries, from the same footprints and picture, are drawn as tombs; their height of 3 m is an estimate."
+  },
   "canopy": {
     "min_height_m": 4,
     "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",
@@ -226,6 +230,145 @@
       "S2C_51PWR_20261209_0_L2A",
       "S2C_51PWR_20261219_0_L2A"
     ],
+    "traced": {
+      "areas": [
+        {
+          "is": "farmland",
+          "ring": [
+            [123.303897, 13.665616],
+            [123.304045, 13.666096],
+            [123.304119, 13.666548],
+            [123.304175, 13.667],
+            [123.304249, 13.667344],
+            [123.304397, 13.667497],
+            [123.304711, 13.667687],
+            [123.304822, 13.667669],
+            [123.304822, 13.667],
+            [123.304766, 13.666457],
+            [123.304729, 13.666096],
+            [123.304655, 13.665616]
+          ]
+        },
+        {
+          "is": "farmland",
+          "ring": [
+            [123.304674, 13.665643],
+            [123.304748, 13.666096],
+            [123.304803, 13.666548],
+            [123.30484, 13.666919],
+            [123.305488, 13.666919],
+            [123.305561, 13.666548],
+            [123.305617, 13.666096],
+            [123.305691, 13.66568],
+            [123.305247, 13.665643]
+          ]
+        },
+        {
+          "is": "grass",
+          "ring": [
+            [123.304729, 13.668266],
+            [123.304859, 13.668357],
+            [123.305266, 13.668357],
+            [123.30534, 13.668067],
+            [123.305303, 13.667877],
+            [123.305044, 13.667859],
+            [123.304951, 13.668013]
+          ]
+        },
+        {
+          "is": "farmland",
+          "ring": [
+            [123.305506, 13.668375],
+            [123.306061, 13.668375],
+            [123.306079, 13.667977],
+            [123.305561, 13.667904]
+          ]
+        },
+        {
+          "is": "farmland",
+          "ring": [
+            [123.233968, 13.619356],
+            [123.234245, 13.61932],
+            [123.234569, 13.619374],
+            [123.2348, 13.619519],
+            [123.234966, 13.619718],
+            [123.235262, 13.619863],
+            [123.235373, 13.62017],
+            [123.235595, 13.62055],
+            [123.235835, 13.620659],
+            [123.236186, 13.620478],
+            [123.236501, 13.620297],
+            [123.236501, 13.619727],
+            [123.235955, 13.619709],
+            [123.235724, 13.619673],
+            [123.235595, 13.619555],
+            [123.235447, 13.619365],
+            [123.235336, 13.619139],
+            [123.235244, 13.618931],
+            [123.2348, 13.619022],
+            [123.234338, 13.619121],
+            [123.234024, 13.619157]
+          ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.233506, 13.620152],
+            [123.233524, 13.619772],
+            [123.233672, 13.619465],
+            [123.233968, 13.619356],
+            [123.234245, 13.61932],
+            [123.234569, 13.619374],
+            [123.2348, 13.619519],
+            [123.234966, 13.619718],
+            [123.235262, 13.619863],
+            [123.235373, 13.62017],
+            [123.235595, 13.62055],
+            [123.235447, 13.621057],
+            [123.234985, 13.62169],
+            [123.234245, 13.621509],
+            [123.233691, 13.620695]
+          ]
+        }
+      ],
+      "walls": [
+        {
+          "line": [
+            [123.304212, 13.667561],
+            [123.304165, 13.667407],
+            [123.304119, 13.667],
+            [123.304045, 13.666548],
+            [123.303971, 13.666096],
+            [123.303842, 13.665571]
+          ],
+          "wide_m": 18
+        },
+        {
+          "line": [
+            [123.304914, 13.667651],
+            [123.304896, 13.667452],
+            [123.30485, 13.667],
+            [123.304794, 13.666548],
+            [123.304739, 13.666096],
+            [123.304674, 13.665643]
+          ],
+          "wide_m": 19
+        },
+        {
+          "line": [
+            [123.305358, 13.668357],
+            [123.305414, 13.667904],
+            [123.305451, 13.667452],
+            [123.305506, 13.667],
+            [123.305571, 13.666548],
+            [123.305635, 13.666096],
+            [123.305709, 13.66568]
+          ],
+          "wide_m": 17
+        }
+      ],
+      "source": "Traced on Sentinel-2 pictures of 2024 to 2026 (scenes) and on the canopy heights, which show the walls below Mount Isarog as lines of trees 15 to 20 m wide between fields. Behind Vista Mall the pictures show grass that turns to bare earth in the dry months. Good to some 5 m. Which crops grow there, and that cattle graze behind the mall, is illustrative."
+    },
     "credit": "Woods, grass and fields missing from OpenStreetMap: worked out from modified Copernicus Sentinel-2 data 2024–2026, ESA WorldCover 2021 (© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0) and the canopy heights.",
     "source": "Sentinel-2 L2A cloud-optimized GeoTIFFs, https://registry.opendata.aws/sentinel-2-l2a-cogs/ ; ESA WorldCover 10 m 2021 v200, https://esa-worldcover.org/ . The twelve clearest pictures of the city between January 2024 and December 2026, in seven different months. What stays green through them is drawn as woods, what turns brown or bare as a field, and the rest as grass; no survey, and the kind of tree or crop is not known."
   },
@@ -4641,6 +4784,7 @@
       },
       "pastures": {
         "areas": [
+          { "share": 1, "bounds": [123.2336, 13.6186, 123.2376, 13.621] },
           { "share": 0.14, "bounds": [123.2725, 13.63, 123.335, 13.69] },
           { "share": 0.04 }
         ],
@@ -4652,6 +4796,21 @@
         "tree": "Kakawate",
         "source": "Kakawate is planted in hedgerows between crops and as a living fence in the Philippines: Philippine Star, 11 July 2004, Kakawate hedgerows increase farm yield. https://philstar.com/business/real-estate/2004/07/11/257141/kakawate-hedgerows-increase-farm-yield ; ECHO Community, Living Fence. https://www.echocommunity.org/resources/5ee6afc7-aafd-4178-81c4-c219c54f6633",
         "notes": "Read as web searches quote them; neither is about Bicol. Which edges have a hedge is illustrative."
+      },
+      "strips": {
+        "areas": [
+          { "middle": [123.29957, 13.64477], "bearing": 161, "size": [1638.4, 1638.4] },
+          { "middle": [123.28244, 13.62553], "bearing": 148, "size": [1843.2, 1638.4] },
+          { "middle": [123.304826, 13.666873], "bearing": 7, "size": [409.6, 204.8] }
+        ],
+        "plants": { "corn": 7, "sugarcane": 1.5, "camote": 0.5, "cassava": 0.5, "grass": 0.5 },
+        "stagger": {
+          "days": 35,
+          "offSeason": 0.15,
+          "source": "Set so that about as many strips are brown as on the same pictures: 13 to 19 percent of the fields there in December and January, 51 to 61 percent in March, 75 to 93 percent in April and 53 percent in early November. In June half were still brown, where the corn of this map is up already, as its calendar has it sown in May."
+        },
+        "source": "Measured on 12 Copernicus Sentinel-2 pictures of 2024 to 2026 (greens.scenes): south of Panicuason and past the city line south of it the fields are strips some 200 m long and 20 to 55 m wide, in rows, and run at a bearing of 161 degrees, or 148 farther southwest. Contains modified Copernicus Sentinel data 2024-2026.",
+        "notes": "Where one strip ends and the next begins, which crop grows on it and its dates are illustrative: at 10 m the pictures show only whether it is green or brown."
       },
       "whirls": {
         "source": "Dust devils form in fair, hot weather with light winds over bare ground, and last for minutes: University of Arkansas, 13 October 2022, over its rice fields. https://uaex.uada.edu/media-resources/news/2022/october/10-13-2022-ark-giant-dust-devil.aspx ; they are a few to tens of meters wide: Remote Sensing 10 (1), 65. https://www.mdpi.com/2072-4292/10/1/65",

@@ -2777,3 +2777,24 @@ it('leaves the streets over what satellites see to those who park and sell there
   expect(kinds(false)).toEqual(['parking-exclusion', 'peddler-exclusion']);
   expect(kinds(true)).toEqual(['grove', 'field']);
 });
+
+it('gives a road that is not open yet nothing of a street but its surface', () => {
+  const road = (closed: boolean) => {
+    const properties = { class: 'road_minor', width: 14, ...(closed && { closed, made: 'concrete' }) }; // prettier-ignore
+    const roads = layer([feature(2, properties, [[[0, 2000], [4000, 2000]]])]); // prettier-ignore
+    const { life } = buildTileGeometry({ roads }, createIdRegistry(), {
+      z: 16,
+      x: 55192,
+      y: 30266,
+    });
+    return {
+      lines: life.starts.length - 1,
+      lamps: life.lamps?.length ?? 0,
+      ways: life.areas?.filter(({ kind }) => kind === 'carriageway').length ?? 0,
+    };
+  };
+  expect(road(false).lines).toBeGreaterThan(0);
+  expect(road(false).lamps).toBeGreaterThan(0);
+  expect(road(true)).toMatchObject({ lines: 0, lamps: 0 });
+  expect(road(true).ways).toBeGreaterThan(0);
+});
