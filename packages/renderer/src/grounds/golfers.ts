@@ -18,13 +18,15 @@ import { inside } from '../wildlife/plane';
 import type { Course } from './course';
 import { club, flag, flownBall, FLAG } from './golf-marks';
 import { RANGE, rangeOf, strokeAt, type Bay } from './golf-range';
-import { cartAt, flying, hitsAt, off, playerAt, ROUND, roundOf, unit, type CartNow, type Hit, type PlayerNow, type Round } from './golf-round'; // prettier-ignore
+import { cartAt, flying, hitsAt, playerAt, ROUND, roundOf, type CartNow, type Hit, type PlayerNow, type Round } from './golf-round'; // prettier-ignore
+import { off, unit } from './ways';
 
 export const GOLFERS = {
   /** They play between these minutes past midnight, each cart from a little later on, and not in the dark. */
   hours: [6 * 60, 17 * 60 + 30],
   later: 7,
   light: 2,
+  dark: -4,
   /** From how hard a rain on they stay in the cart, and from which they have gone home. */
   rain: 0.2,
   pours: 0.6,
@@ -209,8 +211,9 @@ export class Golfers implements Troop {
     }
   } // prettier-ignore
 
-  private flags({ bounds, wide, wind, time }: WildScene, { holes }: Course, out: Out) {
-    if (wide > FLAG.far) return;
+  private flags({ bounds, wide, wind, time, sunAltitude }: WildScene, { holes }: Course, out: Out) {
+    // In the dark nobody sees one from farther off than from beside it.
+    if (wide > (sunAltitude < GOLFERS.dark ? FLAG.near : FLAG.far)) return;
     const [u, v] = wind?.dir ?? [1, 0];
     const blows = wind?.strength ?? 0;
     for (const [i, { green }] of holes.entries()) {

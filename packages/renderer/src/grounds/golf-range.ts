@@ -3,7 +3,8 @@ import type { Spot } from '../fields/land';
 import { sample } from '../life/random';
 import { GOLF_LOOK } from '../shaders/grounds/golf';
 import type { Course } from './course';
-import { facing, off, ROUND, unit, type Hit } from './golf-round';
+import { facing, ROUND, type Hit } from './golf-round';
+import { off, unit } from './ways';
 
 export const RANGE = {
   /** Which share of the mats somebody stands at, and how often they hit, s. */

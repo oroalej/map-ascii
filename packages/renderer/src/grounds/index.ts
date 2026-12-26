@@ -12,6 +12,7 @@ import type { Troop } from '../wildlife/scene';
 import { Troops } from '../wildlife/troops';
 import { courseOf, Mowing } from './course';
 import { Golfers } from './golfers';
+import { PondLife } from './pond-life';
 import { Banks } from './ponds';
 
 export class Grounds extends Troops {
@@ -22,10 +23,19 @@ export class Grounds extends Troops {
     super();
     const ground = new Ground(anchor);
     const courses = laid.courses.map((course) => courseOf(course, ground));
-    this.draws = [new Mowing(courses, ground).draw, new Banks(laid.ponds, ground).draw];
-    this.troops = [new Golfers(courses, ground)];
+    this.draws = [new Banks(laid.ponds, ground).draw];
+    this.lawns = new Mowing(courses, ground).draw;
+    this.troops = [
+      new Golfers(courses, ground),
+      new PondLife(
+        laid.ponds.map(({ ring }) => ring),
+        ground,
+      ),
+    ];
   }
 
+  /** What of them has a look of its own in the sun, and is drawn over it (drawings/sunshine.ts). */
+  readonly lawns: Drawing;
   /** What lies on the ground, among the other drawings (drawings.ts). */
   draw: Drawing = (...given) => {
     for (const draw of this.draws) draw(...given);

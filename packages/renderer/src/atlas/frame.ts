@@ -140,6 +140,7 @@ const drawnNow = (
       boards: atlas.billboards.all?.standing,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       grounds: wild.grounds.now(atlas)?.draw,
+      lawns: wild.grounds.now(atlas)?.lawns,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
       brooks: watered(atlas)?.drawBrooks,

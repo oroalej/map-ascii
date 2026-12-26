@@ -2,6 +2,7 @@
 import { isFar } from '../characters';
 import type { Drawing } from '../drawings/frame';
 import { windUniforms } from '../drawings/frame';
+import { sunshine } from '../drawings/shade';
 import { placeUniforms } from '../drawings/streets';
 import type { Ground, Spot } from '../fields/land';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
@@ -66,6 +67,8 @@ export function drawSheets(
       ...windUniforms(frame),
       ...strawUniforms(weather.year),
       ...laid.uniforms,
+      u_shade: targets.shadeTex,
+      u_sunny: sunshine(frame),
       u_slots: slots,
       u_shift: [grid.shiftX, grid.shiftY],
       u_ground: unwrapped(lighting.u_meterOrigin, [x, y]),
