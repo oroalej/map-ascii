@@ -4,6 +4,7 @@ import centroid from '@turf/centroid';
 import inside from '@turf/boolean-point-in-polygon';
 import type { Polygon, MultiPolygon } from 'geojson';
 import { TILE_ZOOMS, type AtlasFeature } from '../03-normalize';
+import { isCemetery } from './classify';
 import { bboxesOverlap, bufferBbox, clearanceWidth, localFrame } from './geo';
 import { detailSelectionOf } from './site-detail';
 import { isStandingBuilding, nearbyRoadFootprints } from './obstacles';
@@ -114,7 +115,7 @@ export function mergeCemeteries(source: readonly AtlasFeature[], packs: readonly
     const original = features[parentIndex];
     if (!original || !['Polygon', 'MultiPolygon'].includes(original.geometry.type))
       throw new Error(`${pack.id}: missing cemetery area ${pack.osm_id}`);
-    if (!['landuse=cemetery', 'amenity=grave_yard'].includes(original.properties.kind ?? ''))
+    if (!isCemetery(original.properties.kind))
       throw new Error(`${pack.id}: parent is not a mapped cemetery`);
     const area = original.geometry as Polygon | MultiPolygon;
     const bounds = bbox(area) as [number, number, number, number];

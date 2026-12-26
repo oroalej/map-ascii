@@ -4,7 +4,7 @@ import type { Drawing } from '../drawings/frame';
 import { windUniforms } from '../drawings/frame';
 import { sunshine } from '../drawings/shade';
 import { placeUniforms } from '../drawings/streets';
-import type { Box, Ground, Spot } from '../fields/land';
+import { meet, type Box, type Ground, type Spot } from '../fields/land';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import { floodUniforms } from '../life/flood';
 import { SKY } from '../life/sky';
@@ -20,6 +20,8 @@ export type Laid = {
   /** Up to how much ground a character covers, m, there is any of it. */
   far: number;
   uniforms?: Parameters<typeof setChangedUniforms>[1];
+  /** Those that go with the program, such as textures of its own. */
+  own?: (info: ProgramInfo) => Parameters<typeof setChangedUniforms>[1];
 };
 
 /** One of them: what it covers, m, and its sheet, which is painted once it first comes into view. */
@@ -49,6 +51,16 @@ function textureOf(gl: GL, info: ProgramInfo, sheet: Sheet): WebGLTexture {
 const unwrapped = (origin: readonly number[], near: Spot) =>
   near.map((at, axis) => origin[axis]! + SKY.wrap * Math.round((at - origin[axis]!) / SKY.wrap)) as [number, number]; // prettier-ignore
 
+/** The ground in view, m. */
+export function viewOf(
+  ground: Ground,
+  { view, slots, box, metersPerPx }: Parameters<Drawing>[3],
+): Box {
+  const [x, y] = ground.meters([view.camera.lng, view.camera.lat]);
+  const [w, h] = [slots[0] * box[0] * metersPerPx * 0.6, slots[1] * box[1] * metersPerPx * 0.6];
+  return [x - w, y - h, x + w, y + h];
+}
+
 /** Draws those of the sheets that are in view. */
 export function drawSheets(
   laid: Laid,
@@ -59,10 +71,8 @@ export function drawSheets(
   const { view, grid, slots, box, metersPerPx, weather, lighting } = frame;
   if (!programs.roads || isFar(view.camera) || metersPerPx * box[0] > laid.far) return;
   const [x, y] = ground.meters([view.camera.lng, view.camera.lat]);
-  const [w, h] = [slots[0] * box[0] * metersPerPx * 0.6, slots[1] * box[1] * metersPerPx * 0.6];
-  const seen = sheets.filter(
-    ({ box: at }) => at[0] < x + w && at[2] > x - w && at[1] < y + h && at[3] > y - h,
-  );
+  const there = viewOf(ground, frame);
+  const seen = sheets.filter(({ box }) => meet(box, there));
   if (!seen.length) return;
   const info = optionalProgram(gl, programs, laid.name, laid.vertex, laid.fragment);
   if (!info) return;
@@ -75,6 +85,7 @@ export function drawSheets(
       ...windUniforms(frame),
       ...strawUniforms(weather.year),
       ...laid.uniforms,
+      ...laid.own?.(info),
       u_shade: targets.shadeTex,
       u_sunny: sunshine(frame),
       u_slots: slots,

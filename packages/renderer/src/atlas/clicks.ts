@@ -131,6 +131,7 @@ export const shownFrame = (atlas: AtlasState): TapCaptureFrame | undefined => {
     crowdMask: raster.crowdMask,
     life: raster.life,
     agents: people.lifeAgents,
+    conceals: atlas.events.festive?.conceals,
     generation: people.drawnLife.generation,
     frame: people.drawnLife.tapFrame,
     folklore: atlas.events.folkloreQuads,

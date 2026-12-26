@@ -57,6 +57,7 @@ import { lookInView, readClasses } from './reads';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { drawStill } from './still';
 import { stepBillboards } from './billboards';
+import { venuesNow } from './gatherings';
 import { stepRaised } from './raised';
 import { stepScreens } from './screens';
 import { flooding, stormsHere } from './storm';
@@ -133,11 +134,13 @@ const drawnNow = (
             ]
           : answers.touching,
       billboards: atlas.billboards.all?.draw,
+      venues: venuesNow(atlas),
       raised: inPast(atlas) ? undefined : atlas.raised.all,
       boards: atlas.billboards.all?.standing,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       grounds: wild.grounds.now(atlas)?.draw,
       lawns: wild.grounds.now(atlas)?.lawns,
+      steel: wild.grounds.now(atlas)?.stand,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
       brooks: watered(atlas)?.drawBrooks,
@@ -242,7 +245,7 @@ const drawOver = (
     rainColor: picture.themeRes.uniforms.rain,
     crowned,
     lined,
-    creeks: !!atlas.options.climate?.trees?.creeks,
+    creeks: !!(atlas.options.climate?.trees?.creeks || atlas.options.greensUrl),
     fresh,
     weather,
     placement: cells.placement,
@@ -488,6 +491,7 @@ const drawFrame = (
     minutes: day.cityMinutes,
     midnight: day.midnight,
     nature: year.nature,
+    taken: wild.grounds.now(atlas)?.taken,
   });
   wild.water?.settle(people.landTiles, year.restRiver, viewBounds(atlas));
   flowWater(atlas);

@@ -83,6 +83,9 @@ export type WildScene = {
   /** Degrees above the horizon, and minutes past midnight. */
   sunAltitude: number;
   minutes: number;
+  /** When that day began, shared s, if the map shows the real hour; and whether a storm keeps everybody in. */
+  midnight?: number | undefined;
+  storm?: boolean;
   /** How hard it rains, and how wet the streets are, 0-1. */
   rain: number;
   wet: number;
@@ -155,6 +158,8 @@ export type WildSound =
   | 'sickle'
   | 'quacks'
   | 'sweep'
+  // A power station spits a few sparks where it is touched (grounds/power/).
+  | 'spark'
   // Water out of a can over the beds, and a whirl of dust.
   | 'sprinkle'
   | 'dustwhirl'

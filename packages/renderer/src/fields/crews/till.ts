@@ -17,13 +17,14 @@ import { between, easeOut, faded } from '../../touch/ink';
 import type { LiveTouch, Pen } from '../../touch/touches';
 import { drawRing, RING } from '../../wildlife/frog-look';
 import type { LngLat, WildCue } from '../../wildlife/scene';
-import { cornerOf, shiftOf, WORK, type Farm } from '../farms';
+import { cornerOf, shiftOf, WORK, workOf, type Farm, type Work } from '../farms';
 import { FIGURES } from '../figures/till';
 import { lanesOf } from '../fronts';
 import { onTrip, type Trip } from '../commute';
 import { inFarm, LAND, ofFarm, uncrossed, type Plot, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 import { underOf } from '../under';
+import { bend, less, plus, poseOn, unit, turned, Way, type Pose } from '../way';
 
 const sizeOf = (wide: number) => SIZES.filter((from) => wide >= from).length;
 /** Up to how much ground to a character, m, each is there. */
@@ -127,17 +128,6 @@ const SHIRTS = [Paint.red, Paint.sky, Paint.white, Paint.teal, Paint.orange, Pai
 const Dice = { shirt: 301, paint: 302, few: 303, noise: 304, when: 305, clod: 306, rush: 307, mire: 308 } as const; // prettier-ignore
 
 const smooth = (at: number) => clamp(at) ** 2 * (3 - 2 * clamp(at));
-const less = ([a, b]: Spot, [c, d]: Spot): Spot => [a - c, b - d];
-const plus = ([a, b]: Spot, [c, d]: Spot, times = 1): Spot => [a + c * times, b + d * times];
-const unit = ([x, y]: Spot): Spot => {
-  const far = Math.hypot(x, y) || 1;
-  return [x / far, y / far];
-};
-/** `way` turned by so much, radians. */
-const turned = ([x, y]: Spot, by: number): Spot => {
-  const [cos, sin] = [Math.cos(by), Math.sin(by)];
-  return [x * cos - y * sin, x * sin + y * cos];
-};
 /** Part of the way from facing one way to facing another, the shorter way round. */
 function turning(from: Spot, to: Spot, share: number): Spot {
   const angle = Math.atan2(from[0] * to[1] - from[1] * to[0], from[0] * to[0] + from[1] * to[1]);
@@ -154,76 +144,6 @@ export function strides(far: number, takes: number, since: number): number {
   if (t < soft) return (speed * t * t) / (2 * soft);
   if (t > takes - soft) return far - (speed * (takes - t) ** 2) / (2 * soft);
   return speed * (t - soft / 2);
-}
-
-/** Where somebody is in a farm's own coordinates, and which way they face. */
-type Pose = { at: Spot; way: Spot };
-
-/** A line that somebody goes along: its points, and how far along it each is, m. */
-class Way {
-  readonly far: number[] = [0];
-  constructor(readonly spots: readonly Spot[]) {
-    for (let i = 1; i < spots.length; i++)
-      this.far.push(this.far[i - 1]! + apart(spots[i - 1]!, spots[i]!));
-  }
-  get length() {
-    return this.far.at(-1)!;
-  }
-  /** So far along it, or straight on from its ends. */
-  spot(along: number): Spot {
-    const { far, spots } = this;
-    let [low, high] = [0, far.length - 1];
-    while (high - low > 1) {
-      const middle = (low + high) >> 1;
-      if (far[middle]! <= along) low = middle;
-      else high = middle;
-    }
-    const [from, to] = [spots[low]!, spots[high]!];
-    return plus(from, unit(less(to, from)), along - far[low]!);
-  }
-}
-/** Whoever is `body` m long either way lies along the line they go. */
-const poseOn = (spot: (along: number) => Spot, along: number, body: number): Pose => ({
-  at: spot(along),
-  way: unit(less(spot(along + body), spot(along - body))),
-});
-/**
- * The shortest way from one pose to another for whoever takes a bend of `round` m to turn: round on
- * one side or the other, straight on, and round again until they face as they are to.
- */
-function bend(from: Pose, to: Pose, round: number): Way {
-  const angle = ([x, y]: Spot) => Math.atan2(y, x);
-  let least = Infinity;
-  let spots: Spot[] = [from.at, to.at];
-  for (const first of [1, -1])
-    for (const last of [1, -1]) {
-      const [a, b] = [
-        plus(from.at, turned(from.way, (first * Math.PI) / 2), round),
-        plus(to.at, turned(to.way, (last * Math.PI) / 2), round),
-      ];
-      const across = first === last ? 0 : (2 * round) / Math.max(1e-6, apart(a, b));
-      if (across > 1) continue;
-      const on = angle(less(b, a)) + first * Math.asin(across);
-      const turns = [
-        mod(first * (on - angle(from.way)), 2 * Math.PI),
-        mod(last * (angle(to.way) - on), 2 * Math.PI),
-      ] as const;
-      const straight = Math.sqrt(Math.max(0, apart(a, b) ** 2 - (across * apart(a, b)) ** 2));
-      const length = round * (turns[0] + turns[1]) + straight;
-      if (length >= least) continue;
-      least = length;
-      const arc = (middle: Spot, start: Spot, turn: number) => {
-        const steps = Math.ceil(Math.abs(turn) / 0.2);
-        const out = less(start, middle);
-        return Array.from({ length: steps + 1 }, (_, i) =>
-          plus(middle, turned(out, steps && (turn * i) / steps)),
-        );
-      };
-      const heading: Spot = [Math.cos(on), Math.sin(on)];
-      const lands = plus(b, turned(heading, (last * Math.PI) / 2), -round);
-      spots = [...arc(a, from.at, first * turns[0]), ...arc(b, lands, last * turns[1])];
-    }
-  return new Way(spots);
 }
 
 /** A corner of the line the plow goes along, how round it is, m, if at all, and what of the work is there. */
@@ -355,12 +275,11 @@ export function gapsAt({ down }: Pick<Farm, 'down'>, wide: number, tall: number)
  * and how long it takes, s. To the first one it may take as long as it likes: they leave so many s
  * before the farm's rest is over.
  */
-function wayTo({ way, starts, ends }: Round, to: number) {
+function wayTo({ way, starts, ends }: Round, to: number, { walk, seconds, rest }: Work) {
   const from = ends.at(to - 1)!;
   const round = mod(starts[to]! - from, way.length);
   // Straight on into the next plot is no way at all, and not once round the farm.
   const far = round > way.length - 1 ? 0 : round;
-  const { walk, seconds, rest } = WORK.plow;
   const [room, takes] = [walk - TEAM.early, far / TEAM.walk + 1];
   return to
     ? { from, far, takes: Math.min(room, takes), lead: 0 }
@@ -371,10 +290,11 @@ function wayTo({ way, starts, ends }: Round, to: number) {
 export function teamAt(farm: Farm, round: Round, time: number, gaps: Gaps, lag = 0): Team {
   const { way, starts, ends } = round;
   const { turn, since, done, rests } = shiftOf(farm, 'plow', time);
-  const { walk, rest, seconds } = WORK.plow;
+  const work = workOf(farm, 'plow');
+  const { walk, rest, seconds } = work;
   const on = (along: number) => way.spot(mod(along, way.length));
   const works = rests === undefined && since >= walk;
-  const leg = wayTo(round, rests === undefined ? turn : 0);
+  const leg = wayTo(round, rests === undefined ? turn : 0, work);
   /** Until the farm's rest is over, s. */
   const left = rests === undefined ? 0 : (1 - rests) * rest * seconds;
   const along = works
@@ -600,7 +520,7 @@ export function watchOf(farm: Pick<Farm, 'order' | 'border'>): Watch {
 /** How far into its round the farm is, s. */
 export function roundAt(farm: Farm, job: 'fill' | 'plow', time: number): number {
   const { turn, since, rests } = shiftOf(farm, job, time);
-  const { seconds, rest } = WORK[job];
+  const { seconds, rest } = workOf(farm, job);
   return rests === undefined
     ? turn * seconds + since
     : (farm.order.length + rests * rest) * seconds;
@@ -911,7 +831,9 @@ export class Till implements Crew {
         ? LABELS.carabao
         : team.holds
           ? 'Carabao plowing (simulated)'
-          : 'Carabao wallowing (simulated)',
+          : farm.strips
+            ? 'Carabao resting (simulated)'
+            : 'Carabao wallowing (simulated)',
     });
     // The farmer waves too, whoever of them was clicked.
     const wave =
@@ -950,7 +872,8 @@ export class Till implements Crew {
     if (!small) added.push(lies());
 
     if (team.works && wide < FAR.clods) this.clods(touches, scene, farm, round, time, gaps);
-    if (team.wallows && wide < FAR.mire) {
+    // A strip is dry: no mud to lie in, nor to wade through.
+    if (team.wallows && wide < FAR.mire && !farm.strips) {
       const axes = axesOf(scene, farm, animal.at);
       const { wallows } = team;
       touches.push({
@@ -984,7 +907,12 @@ export class Till implements Crew {
     const [soon, odds] = NOISES.squelch;
     const step = Math.floor(time / soon);
     const squelch = (step + 0.1 + 0.8 * sample(seed, step, Dice.when + 10)) * soon;
-    if (sample(seed, step, Dice.noise + 10) < odds && time >= squelch && time - past < squelch)
+    if (
+      !farm.strips &&
+      sample(seed, step, Dice.noise + 10) < odds &&
+      time >= squelch &&
+      time - past < squelch
+    )
       this.hear(frame, 'squelch', id, at);
   }
 

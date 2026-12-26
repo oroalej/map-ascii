@@ -177,6 +177,7 @@ export type SoundingAgent = Pick<
   | 'works'
   | 'builds'
   | 'loading'
+  | 'tips'
   | 'engine'
   | 'backing'
   | 'inspectionId'
@@ -272,6 +273,7 @@ export type SoundingPlace = {
    * `eddy` behind a bridge's post (river/index.ts), and a creek or a street in flood is a `torrent`.
    * A house is on `fire` (fire/sight.ts), a line of fire creeps through `stubble`
    * (fields/burning.ts), a `thresher` runs at the edge of a harvest (fields/crews/threshers.ts), a `hose` and the `pump` of a fire truck run, and it all steams.
+   * The transformers of a `substation` hum, and its wet wires crackle with a `corona` (grounds/power/).
    * People sit at `tables` outside in the evening, with a `grill` and `karaoke` from inside (nightlife/).
    */
   kind:
@@ -290,6 +292,8 @@ export type SoundingPlace = {
     | 'steam'
     | 'torrent'
     | 'pump'
+    | 'substation'
+    | 'corona'
     | 'tables'
     | 'karaoke'
     | 'grill';

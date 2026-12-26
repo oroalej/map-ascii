@@ -87,14 +87,18 @@ export type DrawingFrame = PickGrid & {
   billboards?: Drawing | undefined;
   /** Draws what stands on posts and round yards there (raised/), and says which building sites it `raises`. */
   raised?: { draw: Drawing; raises: (site: VisibleAgent) => boolean } | undefined;
+  /** Draws the city's sports complexes (gatherings/). */
+  venues?: Drawing | undefined;
   /** Those that stand there, for what they shade (pole-shadows.ts). */
   boards?: readonly Board[] | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
   /** Draws the banks round the ponds, in a city that has any (grounds/). */
   grounds?: Drawing | undefined;
-  /** Draws how its golf courses are mown, over the sun on the ground: they have their own look in it. */
+  /** Draws how its golf courses are mown and the gravel of its power stations, over the sun on the ground: they have their own look in it. */
   lawns?: Drawing | undefined;
+  /** Draws what stands high on them: the steel of a power station and its lines. */
+  steel?: Drawing | undefined;
   /** The city's rivers rise and fall, and are told from its ponds, canals and the sea (`climate.rivers`). */
   rivers?: boolean;
   /** Draws the creeks (river/brooks.ts), over the lines that they are without; whether it did. */

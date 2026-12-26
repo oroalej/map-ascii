@@ -11,6 +11,7 @@ import { EVENTS, TURNS, turnAt } from './events';
 import { FIELDS, GREEN, LAWNS, PAVED, ROOFS, SHRUBS, TREES } from './cover';
 import { cloudFalls, rainfall } from './rainfall';
 import { festiveLoops } from './festive';
+import { HUSHED, isHushed } from './festive/gatherings';
 import { FESTIVE_LOOP_GAIN, FESTIVE_SHOT_GAIN } from './festive/tables';
 import { batch, mixes } from './sites';
 import type { Standstill } from './standstill';
@@ -148,6 +149,9 @@ const LOOP_GAIN: Record<LoopName, number> = {
   television: 0.13,
   // A line that is down (power.ts): lower than a generator, right beside it.
   buzz: 0.055,
+  // A power station (power.ts): a low hum that lies under everything else, and what its wet wires add.
+  transformer: 0.05,
+  corona: 0.03,
   // A tow truck at work (`towing`). Between its beeps it is quiet, so they are louder than this.
   beeper: 0.1,
   hydraulics: 0.13,
@@ -367,6 +371,8 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   roller: 'roller',
   linetruck: 'truck',
   towtruck: 'truck',
+  tractor: 'truck',
+  bulldozer: 'truck',
   bicycle: 'bicycle',
   motorboat: 'motorboat',
   banca: 'paddle',
@@ -374,6 +380,11 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   baroto: 'paddle',
   voyador: 'paddle',
   rescueboat: 'paddle',
+};
+/** How much of its engine is heard of one that works the same ground all day: it is no more than a hum. */
+const HUMS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, number>> = {
+  tractor: 0.3,
+  bulldozer: 0.35,
 };
 /** The side of the nearest rooster that is drawn, if one is: whoever sees it expects that one to crow. */
 function sideOfRooster(s: Surroundings): number | null {
@@ -462,6 +473,8 @@ const PLACE_SOUNDS: Record<Surroundings['places'][number]['kind'], Heard | undef
   drain: 'drain',
   eddy: 'whirl',
   wire: 'buzz',
+  substation: 'transformer',
+  corona: 'corona',
   fire: 'fireCrackle',
   stubble: 'fireCrackle',
   // The same small diesel as a boat's or a hand tractor's.
@@ -619,7 +632,8 @@ function listen(
     // An event's flotilla idles along behind the prayer, and whoever waits for a bay under all who pass.
     // An engine that has died is heard only as it coughs and is tried (stranded.ts).
     const drives = standstill?.drives(agent) ?? 1;
-    if (loop && !agent.engine) hear(loop, agent.event || agent.parking === 'waits' ? 0.1 : drives);
+    if (loop && !agent.engine)
+      hear(loop, agent.event || agent.parking === 'waits' ? 0.1 : drives * (HUMS[vehicle] ?? 1));
     const call = VEHICLE_CALLS[vehicle];
     if (call) hear(call, drives);
     const push = kind === 'vehicle' && pushes(agent, s);
@@ -820,6 +834,8 @@ export function loopLevels(
       level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'hose') level = ramp(16, 19, s.zoom) * loudness(power);
     else if (name === 'buzz') level = ramp(17, 19.5, s.zoom) * loudness(power);
+    else if (name === 'transformer' || name === 'corona')
+      level = ramp(16, 18.5, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (name === 'mixer') level = near * loudness(power) * batch(seconds);
@@ -1020,6 +1036,11 @@ export function loopLevels(
     set('flock', swarming(swarm, s.zoom) * fade(close) * turns, from.pan, close);
     if (here && here.gain > (out.get('flock')?.gain ?? 0)) out.set('flock', here);
   }
+  if (isHushed(s.festive))
+    for (const name of ['schoolyard', 'lesson'] as const) {
+      const own = out.get(name);
+      if (own) out.set(name, { ...own, gain: own.gain * HUSHED });
+    }
   for (const [name, { level, pan, near: close, rate }] of festiveLoops(s)) {
     // One hymn at a time, and one drum line: the band waits while the devotees sing, and the
     // nearest school's drummers while all the parade's drums beat.

@@ -53,6 +53,7 @@ import { FireState } from './fire';
 import { MainsState } from './mains';
 import { BillboardsState } from './billboards';
 import { NightlifeState } from './nightlife';
+import { GatheringsState } from './gatherings';
 import { RaisedState } from './raised';
 import { ScreensState } from './screens';
 import { ClicksState } from './clicks';
@@ -114,6 +115,8 @@ export class AtlasState {
   readonly screens: ScreensState;
   /** The billboards along the highways, on a map that leans. */
   readonly billboards: BillboardsState;
+  /** Sports complexes, and where schools gather. */
+  readonly gatherings: GatheringsState;
   /** Roofs on columns, walls and building sites, on a map that leans. */
   readonly raised: RaisedState;
   readonly nightlife: NightlifeState;
@@ -272,6 +275,7 @@ export class AtlasState {
     this.mains = new MainsState(this);
     this.screens = new ScreensState();
     this.billboards = new BillboardsState();
+    this.gatherings = new GatheringsState();
     this.raised = new RaisedState();
     this.nightlife = new NightlifeState();
     this.clicks = new ClicksState();
@@ -349,6 +353,7 @@ const openTiles = (atlas: AtlasState) => {
   if (options.quartersUrl) source.setQuarters(fileAt(options.quartersUrl));
   if (options.roofsUrl) source.setRoofs(fileAt(options.roofsUrl));
   if (options.greensUrl) source.setGreens(fileAt(options.greensUrl));
+  for (const { url, cover } of options.overlays ?? []) source.addOverlay(fileAt(url), cover);
   if (options.grounds) source.setGrounds(fileAt(options.grounds.url), options.grounds.boxes);
   return cache;
 };
