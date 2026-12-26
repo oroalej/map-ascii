@@ -2574,6 +2574,22 @@ export const GatheringsSchema = z.strictObject({
     .min(1)
     .max(8)
     .optional(),
+  climb: z
+    .strictObject({
+      title: LocalizedText,
+      trail: z.string().regex(/^osm:way\/\d+$/),
+      camp: LngLat,
+      groups: z.int().min(1).max(4),
+      each: z.int().min(1).max(12),
+      hours: z
+        .strictObject({ up: HoursOfDay, climb: HoursOfDay, back: HoursOfDay, down: HoursOfDay })
+        .refine(
+          ({ climb, back, down }) => climb[1] <= back[0] && back[1] <= down[0],
+          'they climb, come back and go down one after the other',
+        ),
+      sources: Sources,
+    })
+    .optional(),
 }) satisfies z.ZodType<GatheringsConfig>;
 const SeasonPlaces = z
   .array(z.enum(SEASON_ANCHOR_KINDS))

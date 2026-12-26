@@ -43,6 +43,12 @@ export const FestiveTopic = z.enum([
   'track-class',
   'track-game',
   'track-goal',
+  // Climbers on a mountain: at their camp, woken in their tent, on the trail in the dark and by day, at the top.
+  'climb-camp',
+  'climb-asleep',
+  'climb-dark',
+  'climb-trail',
+  'climb-top',
   // Whatever the event, in the rain and in a storm.
   'rain',
   'gale',

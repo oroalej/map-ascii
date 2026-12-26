@@ -135,6 +135,7 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
 17. **`17-gatherings`**
    - Skip packs without `gatherings`. That block of the city config has the school `calendar` (terms and holidays, the same every year), the weekday and hour of the flag `ceremony`, and the `venues`: an oval with its lanes, what it is of (`surface`) and a field, and either a stand with the days on which it has a meet, or the hours of whoever trains there (`practice`: `joggers`, `classes`, `games`), or both.
    - For each school in the city, find the largest rectangle of open ground beside its buildings (`lib/yards.ts`), clear of buildings, streets, water and, as far as there is room, trees. It also says which way pupils look, where the flagpole stands in the open, and which doors are nearest. A place with neither a yard nor buildings gets none. `ceremony.also` names schools that OSM has as something else, such as a university with a high school, and about where they line up; if there is no room, the step fails. `ceremony.uniforms` has what a school's pupils wear where a source says so.
+   - `climb` names the mapped way of a mountain's `trail`, the `camp` on it, how many hikers go, and the `hours` of their way up, to the top, back and down. The step takes the way's line out of the OSM features (`climbFrom`), a few points lighter; if it is not there, the step fails.
    - Write validated `<city>.gatherings.json`. It changes no other output, so `--offline --from 17` runs over tiles that are published.
 
 18. **`18-houses`**
