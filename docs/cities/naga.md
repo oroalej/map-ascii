@@ -1033,6 +1033,25 @@ Picked by the owner on 2026-12-26 (SPEC §4 "Roads being built", "A power statio
 | The same with Tilt | `/naga?lat=13.6132&lng=123.2373&z=18.8&tilt=30` |
 | The lines from afar | `/naga?lat=13.6124&lng=123.2383&z=16.4` |
 
+## The new road at Pacol and M.T. Villanueva Avenue
+
+Picked by the owner on 2026-12-26 (SPEC §4 "Roads being built", "A street that is rebuilt"; files in `grounds/`). News is known here from search summaries only.
+
+- *The road between Pacol and Cararayan* has no name, builder or purpose that was found, so the map states none. On Sentinel-2 pictures it isn't there on 2025-03-31, partly on 2025-04-23, and whole by 2025-08-18: about 1.07 km, estimated 8 m wide, along the course of a residential street without a name ([way 600052118](https://www.openstreetmap.org/way/600052118)).
+  - Up to 2026-12-24 its color is that of gravel or earth. **No concrete can be seen on it.** Made up: that it is paved at all, since 2 November 2026 from its east end at 3 m a day, and the barriers, the crew and their machines.
+- *M.T. Villanueva Avenue* ([way 596568225](https://www.openstreetmap.org/way/596568225), 807 m, four lanes) is rebuilt by the Department of Public Works and Highways for 31 million pesos since 30 September 2026, for six to seven months, with its cables put underground beside it: wider sidewalks, a lane for bicycles, waiting sheds, solar lights and trees (City of Naga, PIA and Bombo Radyo Naga; links in the pack file).
+  - Estimated: 12 m from curb to curb, and 1 May 2027 as the last day. OpenStreetMap has it 6 m wide.
+  - Made up: that they go from Peñafrancia Avenue west, block by block; the closed lanes; the crew and excavators; and where each lamp and tree stands. Waiting sheds are not shown yet.
+
+| What | Where |
+| --- | --- |
+| The road from afar | `/naga?lat=13.6385&lng=123.2355&z=17` |
+| Where they pour it, by day | `/naga?lat=13.6400&lng=123.2387&z=20` |
+| The street that was there before | `/naga?lat=13.6385&lng=123.2355&z=17&year=2024` |
+| The avenue's works | `/naga?lat=13.6338&lng=123.1913&z=20` |
+| Its finished stretch | `/naga?lat=13.6336&lng=123.1931&z=20.5` |
+| Both by March | the same with `&month=3` |
+
 ## Traffic lights: brownouts, nights and motorcycles
 
 Researched on December 24, 2026. All pages below were opened, through a tool that shortens them, so read a page again before you quote more of it than is here.

@@ -1052,6 +1052,9 @@ Both go into the pack's `grounds/<slug>.json` and through step 16 into `<city>.g
 - **`power_lines`**: `name`, `osm_id`, `kv`, `towers` one by one, `height_m` and how many `wires`. An end that is a frame of the station gets no pylon.
 - Say in the sources' notes which heights and places are estimates.
 
+- A road of `roads` may say which mapped streets it takes the place of (`replaces`, OSM way ids), and since when and how fast it is paved (`paving: { since, m_per_day }`), from its last point back.
+- `rebuilt` is a mapped street that is rebuilt while traffic goes on: its `osm_id`, `width_m` from curb to curb, its two ends (`line`, first where they begin) and the days they begin and end (`since`, `until`). Step 16 takes its course from the map and adds what comes in from either side and, for every 24 m, how much room the houses leave beside it.
+
 ### Food places and dishes
 
 City packs may add `dishes/<slug>.json`: `dish/<slug>` ID, localized name and description, origin (`local`, `regional`, `contested`, `elsewhere`, `unknown`), 3–5 sourced facts and sources. Local and regional origins are relative to the city pack; geographic names belong in curated text. Landmark `known_for` IDs must resolve within that city. Optional `signatures` and `pasalubong` items have a name, optional note and source index into the landmark's sources. Dish facts index their own sources.

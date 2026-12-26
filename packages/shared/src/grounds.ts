@@ -228,7 +228,7 @@ function isRebuilt(value: unknown): value is RebuiltStreet {
     Number.isFinite(wide) &&
     numbers(days, 2) &&
     days![0] < days![1] &&
-    every(mouths, (one) => numbers(one, 3) && Math.abs(one[1]) === 1) &&
+    every(mouths, (one) => numbers(one, 3) && Math.abs((one as number[])[1]!) === 1) &&
     Number.isFinite(each) &&
     Array.isArray(room) &&
     room.length === 2 &&

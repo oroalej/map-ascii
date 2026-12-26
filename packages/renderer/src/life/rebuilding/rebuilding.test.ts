@@ -43,12 +43,15 @@ it('closes the outer lanes of one block at a time, and says so only as that chan
   works.step(undefined);
   works.step(90);
   expect(close).not.toHaveBeenCalled();
-  works.step(100);
-  works.step(101);
+  for (const day of [100, 100, 101, 101]) works.step(day);
   expect(close).toHaveBeenCalledTimes(1);
   expect(close.mock.lastCall![0]).toMatchObject([{ id: 'osm:way/1', from: 0, to: 100, wide: 6 }]);
+  for (const day of [120, 140, 150]) works.step(day);
+  // The days still fly by.
+  expect(close).toHaveBeenCalledTimes(1);
   works.step(150);
   expect(close.mock.lastCall![0]).toMatchObject([{ from: 100, to: 250 }]);
+  works.step(300);
   works.step(300);
   expect(close.mock.lastCall![0]).toEqual([]);
   expect(worksDay({ today: 100, ahead: 30 })).toBe(130);
