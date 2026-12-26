@@ -11,10 +11,12 @@ import {
 import type { Drawing } from '../drawings/frame';
 import { CEREMONY } from '../festive/assembly/hours';
 import { isPracticed } from '../festive/practice/hours';
-import type { Gathering } from '../festive/types';
+import type { Climb, Gathering, LngLat } from '../festive/types';
 import type { Venues } from '../gatherings';
 import type { LegacyStreetFixture } from '../life/fixtures';
 import type { LngLatBounds } from '../life/procession';
+import { skyMeters } from '../life/sky';
+import { woodsStand } from '../life/woods';
 import { poleOf } from '../yards';
 import { sharedTime } from './day';
 import type { AtlasState } from './state';
@@ -23,8 +25,10 @@ import { viewBounds } from './view';
 
 /** From this zoom on somebody could tell what a complex or a yard is. */
 const NEAR_ZOOM = 14.5;
-/** How far a yard and a complex reach from their middle at most, degrees. */
-const REACH = { yard: 0.0008, venue: 0.0018 } as const;
+/** How far a yard, a complex, and a trail with its camp reach from their middle at most, degrees. */
+const REACH = { yard: 0.0008, venue: 0.0018, climb: 0.0006 } as const;
+/** Where so small a share of a wood's trees stands, none is over anybody. */
+const OPEN = 0.02;
 
 /** Its sports complexes, and where its schools line up (gatherings/). */
 export class GatheringsState {
@@ -125,7 +129,24 @@ const practiceNow = (
   return isPracticed(venue.practice, at, school) ? { venue, school } : undefined;
 };
 
-/** What the schools in view have on just now, or nothing. */
+/** Those who climb the mountain, once any of their trail is in view: where they are is for them to say (festive/climb.ts). */
+const climbNow = (atlas: AtlasState, bounds: LngLatBounds): Climb | undefined => {
+  const of = atlas.gatherings.file?.climb;
+  if (!of) return undefined;
+  const { trail, camp } = of;
+  const [west, south, east, north] = bounds;
+  // Its points lie far apart: what counts is the way from one to the next.
+  const passes = ([lng, lat]: LngLat, [toLng, toLat]: LngLat) =>
+    Math.max(lng, toLng) > west - REACH.climb &&
+    Math.min(lng, toLng) < east + REACH.climb &&
+    Math.max(lat, toLat) > south - REACH.climb &&
+    Math.min(lat, toLat) < north + REACH.climb;
+  if (!passes(camp, camp) && !trail.some((at, i) => i > 0 && passes(trail[i - 1]!, at)))
+    return undefined;
+  return { of, isOpen: (at) => woodsStand(skyMeters(atlas.sky, at)) < OPEN };
+};
+
+/** What the schools and the mountain's trail in view have on just now, or nothing. */
 export const gatheringNow = (atlas: AtlasState): Gathering | undefined => {
   const { gatherings, day, camera } = atlas;
   const { file } = gatherings;
@@ -154,10 +175,15 @@ export const gatheringNow = (atlas: AtlasState): Gathering | undefined => {
     }
     // By the city's clock, while that runs.
     const from = day.midnight !== undefined && file.ceremony ? day.midnight + file.ceremony.at * 60 : undefined; // prettier-ignore
-    const is = yards.length || venue || practice ? { yards, from, venue, practice } : undefined;
+    const climb = climbNow(atlas, bounds);
+    const is =
+      yards.length || venue || practice || climb
+        ? { yards, from, venue, practice, climb }
+        : undefined;
     gatherings.now = { key, bounds, is };
   }
   const { is } = gatherings.now;
   if (is?.from !== undefined) is.since = sharedTime(atlas) - is.from;
+  if (is?.climb) is.climb.clock = day.midnight && sharedTime(atlas) - day.midnight;
   return is;
 };

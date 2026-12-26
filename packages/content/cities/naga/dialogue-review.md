@@ -764,6 +764,21 @@ Four more one-speaker cheers, for the topics of `festive/practice.ts`: people wh
 - "Lap", "goal", "pasa" and "bola" are loans, as in the lines about golf and races.
 - Least certain: "Dalagan na, sarong lap sana!" for "run now, just one lap".
 
+## Climbers on Mount Isarog (2026-12-26)
+
+Five more one-speaker cheers, for the topics of `festive/climb.ts`: at the camp, woken in a tent, on the trail in the dark and by day, and at the top. **No native speaker has checked them.**
+
+| ID | Said |
+| --- | --- |
+| cheer-climb-camp | Malipot digdi sa itaas! / Kape nguna bago magturog. / Hilinga an mga bitoon! / Amay pa kita mabuhat. |
+| cheer-climb-asleep | Hmm? Banggi pa… / Magturog ka na… / An ilaw mo, tabi! |
+| cheer-climb-dark | Luway-luway sana, madiklom. / Sunod sana sa guide. / An ilaw mo sa dalan! / Pahingalo nguna! |
+| cheer-climb-trail | Harayo pa? / Dikit na sana! / Pahingalo nguna! / Kagayon kan kadlagan! |
+| cheer-climb-top | Yaon na kita sa itaas! / Hilinga an saldang! / Dai nasayang an pagal! / Abot-hiling an Naga! |
+
+- "Guide" is a loan, as hikers say it.
+- Least certain: "bitoon" for star, "Amay pa kita mabuhat." for "we get up early", and "Abot-hiling an Naga!" for "one can see Naga from here".
+
 ## Fewer entries, the same lines (2026-12-26)
 
 The catalog was nearly full, so 69 one-line entries became 23, with every wording kept: 23 for someone who is clicked are now `noticed-1` to `noticed-5`, and the 46 of six kinds of character are three each (`chat-joker-1` to `-3`, and so on for `shy`, `grumbler`, `chatty`, `sleepyhead` and `singer`). The entries of a group had the same conditions, and the app goes through all wordings before it says one again, so nothing is said more often than before. 57 of 800 entries are free. More can be joined the same way: one-line entries with the same `profile` and `conditions`, up to seven wordings in one.
