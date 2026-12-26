@@ -332,16 +332,16 @@ export const FINE_PLANS = {
   excavator: [
     // Its cab is on the left of the arm, which is drawn by itself.
     [
-      'DrDrDrDrDrDrDrDr',
-      'DrDrDrDrDrDrDrDr',
+      'rDrDrDrDrDrDrDrD',
+      'rDrDrDrDrDrDrDrD',
       'BBBBBsRRRRRGG...',
       'BrFFrsRRRRRGG...',
       'BrFFrBBBBBNNB...',
       'BrFFrBBBBBNNB...',
       'BrFFrBPPPBBBB...',
       'BBBBBBPPPBBBB...',
-      'DrDrDrDrDrDrDrDr',
-      'DrDrDrDrDrDrDrDr',
+      'rDrDrDrDrDrDrDrD',
+      'rDrDrDrDrDrDrDrD',
     ],
   ],
   dumptruck: [
