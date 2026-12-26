@@ -61,6 +61,8 @@ export const lotBars = (
 ): LotBar[] => [
   ...features.flatMap(({ feature: { type, properties }, rings }): LotBar[] => {
     const cls = typeof properties.class === 'string' ? properties.class : '';
+    // A lot that nobody uses is where grass grows by itself.
+    if (properties.wild === true && cls === 'grass') return [];
     if (type === 3) return /^(admin|place)/.test(cls) ? [] : [{ rings }];
     return type === 2 && cls in LINES ? [{ rings, half: LINES[cls]! }] : [];
   }),
