@@ -142,6 +142,21 @@ describe('whoever moves, while the map leans', () => {
     }
   });
 
+  it.each([0, 30])(
+    'leaves out whoever can not be drawn, and nobody else, at a tilt of %i',
+    (tilt) => {
+      const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const [well, alone] = [vehicle(0, 4), draw([vehicle(0, 4)], tilt).all];
+      const nowhere = agent(5, 4, { lat: NaN });
+      const broken = agent(5, 6, { drawn: [null] as unknown as VisibleAgent['drawn'] });
+      for (let frame = 0; frame < 2; frame++)
+        expect(draw([nowhere, broken, well], tilt).all).toEqual(alone);
+      // Once each in all, and not in every frame.
+      expect(said.mock.calls.length).toBeLessThanOrEqual(2);
+      said.mockRestore();
+    },
+  );
+
   it('leans outward, the more the farther out, and hardly in the middle', () => {
     const long = (x: number, tilt: number) => Math.max(...draw([vehicle(x, 0)], tilt).all.map(({ cols }) => cols)); // prettier-ignore
     const [near, out, farther] = [0, 9, 17].map((x) => long(x, 30) - long(x, 0));
