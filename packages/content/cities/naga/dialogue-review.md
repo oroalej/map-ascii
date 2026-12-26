@@ -643,6 +643,13 @@ Four original one-speaker calls with fifteen other wordings, for the crowds of `
 - Bikol's own words throughout: nguna (not muna), lunad (sakay), sain and hain (saan, nasaan), gabos (lahat), uran (ulan), makusog (malakas), digdi (dito). "Bag", "boss" and "tricycle" are loans.
 - Least certain: "Digdi kita maluwas!" for "we go out this way", and "Lindong nguna" for "take cover": LINDÓNG is shade, also of a tree in the sun.
 
+## Golf (2026-12-26)
+
+Moods `golf`, `holed` and `sliced` in `mood-words.json`, for the course in Carolina: sixteen short lines, said by players and by whoever drives a cart. **No native speaker has checked them.**
+
+- Bikol's own words: harayo (not malayo), marhay (mabuti), tanos (tuwid), laog (pasok), lunad (sakay), sain and hain (saan, nasaan), kagayon (ganda), kahoy (tree). "Hole" is English, and `palo` and `bola` are loans.
+- Least certain: `palo` for a golf stroke, "Laog!" for a ball in the cup, and "Orog kagayon!".
+
 ## At the landfill (2026-12-26)
 
 Two original one-speaker calls with five other wordings, for the trucks at the landfill in San Isidro. They are cheers with `conditions.works`, so nobody else says them. **No native speaker has checked them.**

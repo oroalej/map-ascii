@@ -3,7 +3,7 @@ import type { GolfCourse } from '@atlas/shared';
 import type { Drawing } from '../drawings/frame';
 import type { Ground, Spot } from '../fields/land';
 import { golfFragment, golfVertex } from '../shaders/grounds/golf';
-import { drawSheets, type Laid } from './drawing';
+import { drawSheets, type Laid, type Painted } from './drawing';
 import { around, Sheet, type OvalAt } from './sheet';
 
 /** How much ground a texel is, m. */
@@ -77,18 +77,16 @@ const MOWING: Laid = {
 };
 
 export class Mowing {
-  private sheets: { sheet: Sheet; uniforms: NonNullable<Laid['uniforms']> }[] | undefined;
+  private readonly sheets: readonly Painted[];
   constructor(
-    private readonly courses: readonly Course[],
+    courses: readonly Course[],
     private readonly ground: Ground,
-  ) {}
-
-  draw: Drawing = (...given) => {
-    if (!this.courses.length) return;
-    this.sheets ??= this.courses.map((course) => {
+  ) {
+    this.sheets = courses.map((course) => {
       const [x0, y0, x1, y1] = course.range ? around(course.range.ring) : [0, 0, 0, 0];
       return {
-        sheet: sheetOf(course),
+        box: around(course.outline, 4),
+        paint: () => sheetOf(course),
         uniforms: {
           u_wide: course.wide,
           u_range: [(x0 + x1) / 2, (y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2],
@@ -96,6 +94,9 @@ export class Mowing {
         },
       };
     });
+  }
+
+  draw: Drawing = (...given) => {
     drawSheets(MOWING, this.ground, this.sheets, ...given);
   };
 }

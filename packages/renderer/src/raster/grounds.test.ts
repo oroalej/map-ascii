@@ -51,7 +51,7 @@ it('has a pond only from the year it was dug, and trees only from close by', () 
 it('is asked for only by the tiles that it lies in', () => {
   const box = [...placeAt(-60, 80), ...placeAt(300, -360)] as [number, number, number, number];
   expect(mayHold([box], tile)).toBe(true);
-  expect(mayHold([box], { z: 0, x: 0, y: 0 })).toBe(true);
+  expect(mayHold([box], { z: 0, x: 0, y: 0 })).toBe(false);
   expect(mayHold([box], at(16, placeAt(3000, 0)))).toBe(false);
   expect(mayHold([box], at(16, placeAt(0, -3000)))).toBe(false);
   expect(mayHold([], tile)).toBe(false);

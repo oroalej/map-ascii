@@ -3,7 +3,7 @@ import { DIKE, type Pond } from '@atlas/shared';
 import type { Drawing } from '../drawings/frame';
 import type { Ground, Spot } from '../fields/land';
 import { BANK_LOOK, banksFragment, banksVertex } from '../shaders/grounds/banks';
-import { drawSheets, type Laid } from './drawing';
+import { drawSheets, type Laid, type Painted } from './drawing';
 import { around, Sheet } from './sheet';
 
 /** How much ground a texel is, m; and ponds that are no farther apart share a sheet, m. */
@@ -37,23 +37,24 @@ export function grouped(rings: readonly (readonly Spot[])[]): (readonly Spot[])[
 }
 
 export class Banks {
-  private sheets: { sheet: Sheet }[] | undefined;
+  private readonly sheets: readonly Painted[];
   constructor(
-    private readonly ponds: readonly Pond[],
+    ponds: readonly Pond[],
     private readonly ground: Ground,
-  ) {}
-
-  draw: Drawing = (...given) => {
-    if (!this.ponds.length) return;
-    drawSheets(BANKS, this.ground, (this.sheets ??= this.lay()), ...given);
-  };
-
-  private lay() {
-    const { ground, ponds } = this;
-    return grouped(ponds.map(({ ring }) => ring.map((at) => ground.meters(at)))).map((rings) => {
-      const sheet = new Sheet(around(rings.flat(), 2 * DIKE), GRAIN);
-      for (const ring of rings) sheet.ring(0, ring);
-      return { sheet };
+  ) {
+    const rings = ponds.map(({ ring }) => ring.map((at) => ground.meters(at)));
+    this.sheets = grouped(rings).map((all) => {
+      const box = around(all.flat(), 2 * DIKE);
+      const paint = () => {
+        const sheet = new Sheet(box, GRAIN);
+        for (const ring of all) sheet.ring(0, ring);
+        return sheet;
+      };
+      return { box, paint };
     });
   }
+
+  draw: Drawing = (...given) => {
+    drawSheets(BANKS, this.ground, this.sheets, ...given);
+  };
 }
