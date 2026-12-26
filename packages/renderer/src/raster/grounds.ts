@@ -88,7 +88,18 @@ const layerOf = (features: readonly TileFeatureLike[]): TileLayerLike => ({
 
 /** The features of a tile of the year `era`, or of today, and the outlines of the courses there. */
 function groundsIn(
-  { courses, ponds, open, roads = [], stations = [], sites = [], springs = [], streets: rebuilt = [], gardens = [], forests = [] }: Grounds, // prettier-ignore
+  {
+    courses,
+    ponds,
+    open,
+    roads = [],
+    stations = [],
+    sites = [],
+    springs = [],
+    streets: rebuilt = [],
+    gardens = [],
+    forests = [],
+  }: Grounds,
   tile: TileAddress,
   era: number | undefined,
 ) {

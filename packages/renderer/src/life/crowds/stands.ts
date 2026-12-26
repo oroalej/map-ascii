@@ -8,15 +8,17 @@ import type { CrowdNet } from './net';
 import { pointOn, type Link, type Plan } from './streets';
 import { doorFrom } from './trails';
 
-export type Craft = 'tricycle' | 'jeepney';
+export type Craft = 'tricycle' | 'jeepney' | 'pedicab';
 export const STANDS = {
   /** So many stand there at most, and a place for fewer than that is none. */
-  slots: { tricycle: [4, 12], jeepney: [1, 2] },
+  slots: { tricycle: [4, 12], jeepney: [1, 2], pedicab: [2, 6] },
   /** How far they are from each other, and from the edge of the carriageway, m. */
   gap: 0.7,
   curb: 0.15,
   /** How far a stand is from where people come from, and from the next one, m. */
   reach: 95,
+  /** Pedicabs wait in the side street right by the corner, m. */
+  corner: 55,
   apart: 170,
   /** Whoever leaves needs so much of the street ahead, m, and joins it so far on. */
   ahead: 27,
@@ -112,6 +114,17 @@ export function leadingTo(stand: Stand): { link: Link; pull: number }[] {
   return [...found].map(([link, pull]) => ({ link, pull }));
 }
 
+/** The doors along a street that those in line there are nearest to. */
+function doorsBy({ ground }: CrowdNet, link: Link, head: number): Point[] {
+  const doors: Point[] = [];
+  for (let at = Math.max(1, head - 45); at < Math.min(link.length - 1, head + 14); at += 4) {
+    const from = beside(link, at, link.width / 2 + STANDS.queue.off);
+    const door = doorFrom(from, { x: -from.hy, y: from.hx }, ground, 16);
+    if (door) doors.push(door);
+  }
+  return doors;
+}
+
 /** The best place for a line near a goal, if there is one. */
 export function standNear(
   net: CrowdNet,
@@ -121,16 +134,19 @@ export function standNear(
   suits: (at: Point & { hx: number; hy: number }) => boolean,
 ): Stand | undefined {
   const [least, most] = STANDS.slots[craft],
-    step = spacing(craft) / 2;
+    step = spacing(craft) / 2,
+    reach = craft === 'pedicab' ? STANDS.corner : STANDS.reach;
   let best: Omit<Stand, 'doors' | 'at'> | undefined,
     score = -Infinity;
   for (const one of net.streets.links) {
+    // Main roads are closed to pedicabs.
+    if (craft === 'pedicab' && one.main) continue;
     const near = Math.min(
       dist(one.from, goal),
       dist(one.to, goal),
       dist(pointOn(one, one.length / 2), goal),
     );
-    if (near > STANDS.reach || one.length < STANDS.ahead + least * 2 * step) continue;
+    if (near > reach || one.length < STANDS.ahead + least * 2 * step) continue;
     for (const link of [one, one.back]) {
       let open = 0;
       for (let at = step; at <= link.length - STANDS.ahead; at += step) {
@@ -140,20 +156,16 @@ export function standNear(
         const slots = Math.min(most, (open + 1) >> 1);
         if (slots < least) continue;
         const far = dist(place, goal);
-        const worth = slots / most - far / STANDS.reach;
-        if (far > STANDS.reach || worth <= score || !suits(place)) continue;
+        const worth = slots / most - far / reach;
+        if (far > reach || worth <= score || !suits(place)) continue;
+        // Right by one corner it is this street or none, so better one where somebody lives.
+        if (craft === 'pedicab' && !doorsBy(net, link, at).length) continue;
         score = worth;
         best = { craft, link, head: at, slots };
       }
     }
   }
   if (!best) return;
-  const { link, head } = best,
-    doors: Point[] = [];
-  for (let at = Math.max(1, head - 45); at < Math.min(link.length - 1, head + 14); at += 4) {
-    const from = beside(link, at, link.width / 2 + STANDS.queue.off);
-    const door = doorFrom(from, { x: -from.hy, y: from.hx }, net.ground, 16);
-    if (door) doors.push(door);
-  }
+  const doors = doorsBy(net, best.link, best.head);
   return doors.length ? { ...best, doors, at: placeIn(best, 0) } : undefined;
 }

@@ -29,7 +29,12 @@ const SOUNDS: Partial<Record<Deed, Sound>> = {
 /** This share of the cars has something that beeps as they back up. */
 const BEEPERS = 1 / 3;
 /** What has no doors to shut, nor a beeper. */
-const OPEN: ReadonlySet<SoundingAgent['vehicle']> = new Set(['bicycle', 'motorcycle', 'tricycle']);
+const OPEN: ReadonlySet<SoundingAgent['vehicle']> = new Set([
+  'bicycle',
+  'pedicab',
+  'motorcycle',
+  'tricycle',
+]);
 
 /**
  * The relay of a waiting car's hazard lights, smaller than that of a traffic light, for whoever is

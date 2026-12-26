@@ -106,6 +106,15 @@ export const FINE_PLANS = {
   truck: TRUCK_BEDS.map((bed) =>
     both('IIWWWWIIIIIIIIIIIIIIIIBWWWBmBBBB', `${bed}sBRRRRRVVVB`, `${bed}sBRRRRRVVVB`),
   ),
+  pedicab: [
+    // The bicycle on the left with its rider; the striped roof of the sidecar on the right.
+    [
+      'W.WBDRRBWH',
+      '....D.D...',
+      'RRAARRAARG',
+      'RRAARRAARG',
+    ],
+  ],
   bicycle: [
     // Two thin wheels, the rider's shoulders and head, handlebars.
     [

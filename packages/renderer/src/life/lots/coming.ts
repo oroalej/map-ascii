@@ -176,7 +176,7 @@ export class Coming extends Errand {
     this.close();
     const car: LotCar = {
       ...poseIn(spot.bay, way.tail),
-      ...{ vehicle: m.vehicle!, paint: m.paint, lot: true },
+      ...{ vehicle: m.vehicle!, paint: m.paint, livery: m.livery, lot: true },
     };
     this.lot.place(spot, car);
     yard.drivers.takeIn(m, car);
