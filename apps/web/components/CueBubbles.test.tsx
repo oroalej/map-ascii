@@ -87,7 +87,8 @@ it('renders emoji without a dialogue catalog, reads current label footprints and
   labels = [];
   act(() => listener!([{ ...cue, point: [400.1, 300] }]));
   await flushCues();
-  expect(node.dataset.below).toBe('false');
+  // It stays on its side rather than hop back.
+  expect(node.dataset.below).toBe('true');
   expect(getLabelObstacles).toHaveBeenCalledTimes(2);
   expect(hiddenMeasure).not.toHaveBeenCalled();
   act(() => useEmojiStore.setState({ enabled: false }));
@@ -141,7 +142,8 @@ it('coalesces both cue channels before the next frame, follows moving anchors an
     emoji!([]);
   });
   expect(container.querySelectorAll('[data-emoji-bubble]')).toHaveLength(0);
-  expect(getLabelObstacles).toHaveBeenCalledTimes(1);
+  // The words keep off the names too.
+  expect(getLabelObstacles).toHaveBeenCalledTimes(2);
   await flushCues();
   expect(container.querySelectorAll('[data-emoji-bubble]')).toHaveLength(0);
   const speechNode = container.querySelector<HTMLElement>('[data-speech-bubble]')!;

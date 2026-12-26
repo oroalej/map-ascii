@@ -56,7 +56,9 @@ export function shown(slots: readonly [number, number], standing = false, time =
     const [col, row] = placeOf(one);
     for (let at = 0; at < cols * rows; at++) {
       const [c, r] = [col + (at % cols), row + Math.floor(at / cols)];
-      if (cells[at * 2 + 1]! <= Role.clear || c < 0 || r < 0 || c >= wide || r >= tall) continue;
+      const role = cells[at * 2 + 1]!;
+      if (role <= Role.clear || role === Role.trail) continue;
+      if (c < 0 || r < 0 || c >= wide || r >= tall) continue;
       // Nobody is under a blinker, or they would come and go with it.
       if (!isBlinker(drawn[one]!, at)) visit(r * wide + c);
     }

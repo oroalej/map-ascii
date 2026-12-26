@@ -125,7 +125,8 @@ export function covered(
   for (let at = 0; at < cols * rows; at++) {
     const role = cells[at * 2 + 1]!;
     const [c, r] = [col + (at % cols), row + Math.floor(at / cols)];
-    if (role === Role.none || c < 0 || r < 0 || c >= wide || r >= tall) continue;
+    if (role === Role.none || role === Role.trail || c < 0 || r < 0 || c >= wide || r >= tall)
+      continue;
     if (!own) taken[r * wide + c]! |= role === Role.clear ? MARGIN : OWN;
     else if (role !== Role.clear) {
       all++;

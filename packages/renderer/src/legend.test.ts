@@ -392,7 +392,7 @@ describe("the map's characters", () => {
     expect(new Set(glyphs('class:road_major', 16))).toEqual(new Set([LINES.under, LINES.rising]));
     expect(new Set(glyphs('class:water_river', 16))).toEqual(new Set([BAND.still, BAND.moves]));
     expect(glyphs('class:water_river', 17)).not.toBe(glyphs('class:water_river', 16));
-    expect(glyphs('life:traffic', 16).replaceAll(' ', '')).toMatch(/^o+$/);
+    expect(glyphs('life:traffic', 16)).toBe('0 >');
     expect(glyphs('life:traffic', 19)).not.toContain(FAR.agent);
     // A character covers less ground away from the equator, so houses open up sooner there.
     expect(glyphs('class:building', 17)).toBe(glyphs('class:building', 16));

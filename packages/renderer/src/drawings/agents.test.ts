@@ -3857,3 +3857,27 @@ describe('who comes and goes', () => {
     expect(new Set(partly).size).toBeGreaterThan(6);
   });
 });
+
+it('trails the color of a car over the street behind it, only from afar and while it drives', () => {
+  // How wide it is drawn as it goes on so many meters a tenth of a second.
+  const drive = (zoom: number, meters: number, seed: number, more: Partial<VisibleAgent> = {}) => {
+    let cols = 0;
+    for (let i = 0; i < 10; i++) {
+      const one = car(i * meters, 0, { drawSeed: seed, ...more });
+      [{ cols }] = draw(frameOf([one], { camera: { ...camera, zoom } }, { time: 50 + i / 10 })) as [Instance]; // prettier-ignore
+    }
+    return cols;
+  };
+  const still = drive(15.5, 0, 9001);
+  expect(drive(15.5, 1, 9002)).toBeGreaterThan(still);
+  expect(drive(15.5, 1, 9003, { lamps: { kind: 'brake' } })).toBeLessThanOrEqual(still + 2);
+  expect(drive(17.5, 1, 9004)).toBe(drive(17.5, 0, 9005));
+
+  // One right behind another is there as well, on the first one's trail.
+  let line: unknown[] = [];
+  for (let i = 0; i < 10; i++) {
+    const cars = [9006, 9007].map((drawSeed, j) => car(i - j * 11, 0, { drawSeed }));
+    line = draw(frameOf(cars, { camera: { ...camera, zoom: 15.5 } }, { time: 80 + i / 10 }));
+  }
+  expect(line).toHaveLength(2);
+});

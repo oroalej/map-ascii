@@ -343,18 +343,18 @@ o'   : wp
  @ :  s
 o  : w 
 =
-o@o : wpw
+@> : pp
 -
+^ : p
 @ : p
-o : w
 -
- @ :  p
-o' : wp
+ ^ :  p
+@  : p 
 -
-o@o : wpw
+@> : pp
 -
- @ :  p
-o' : wp
+^ : p
+@ : p
 =
 o : p
 $ bicycle
@@ -445,18 +445,18 @@ o'   : wp
  @ :  s
 o  : w 
 =
-o@ : ws
+@- : sp
 -
+| : p
 @ : s
-o : w
 -
- @ :  s
-o' : wp
+ / :  p
+@  : s 
 -
-o@ : ws
+@- : sp
 -
- @ :  s
-o' : wp
+| : p
+@ : s
 =
 o : p
 $ pedicab

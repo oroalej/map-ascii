@@ -181,6 +181,8 @@ function groundGlyphs(cls: RenderClass, far: boolean, meters: number): string {
 const DOT = FAR.agent;
 /** What a character is too large to show the shape of. */
 const DOTS = `${DOT} ${DOT}`;
+/** A car and a motorcycle as single characters (drawings/stamps.ts `SINGLE`). */
+const TRAFFIC = '0 >';
 /**
  * What moves is drawn from above (drawings/stamps.ts): a vehicle with its glass and roof, a head
  * between two shoulders, a bird's wings, a dog from tail to nose. From afar each is one mark.
@@ -195,7 +197,8 @@ const lifeGlyphs: Readonly<Partial<Record<LifeFocus, string>>> = {
   chickens: '>#= o',
   vendors: '{*}@',
 };
-const movingGlyphs = (group: LifeFocus, far: boolean) => (far ? DOTS : (lifeGlyphs[group] ?? DOTS));
+const movingGlyphs = (group: LifeFocus, far: boolean) =>
+  far ? (group === 'traffic' ? TRAFFIC : DOTS) : (lifeGlyphs[group] ?? DOTS);
 
 /** A color as the map's characters wear it. */
 const css = (stuff: number, hex: number) => `#${inked(stuff, hex).toString(16).padStart(6, '0')}`;

@@ -82,6 +82,8 @@ export const Role = {
   flash: 34,
   /** A lamp behind while it backs up (`lamped`). */
   reverse: 35,
+  /** The street behind it, seen from afar (`trailed`): it hides nobody, and gives way to everybody. */
+  trail: 36,
 } as const;
 export type Role = number;
 
@@ -174,6 +176,19 @@ const HULLS: Partial<Record<CraftType, number>> = {
 };
 /** How far apart the rungs of a fire truck's ladder (`J` in a plan) are drawn, m, if there is room. */
 const LADDER = 0.8;
+/**
+ * What a craft is once it is a single character, heading right, down, left and up. Those on foot are an
+ * `o`, so none of these is: a car is a taller, heavier mark, one on two wheels points where it goes, and
+ * of one with a sidecar the stem is the motorcycle and the bowl its cab, on the right of it. From so many
+ * m a character, `cab`, that is too much to tell.
+ */
+const SINGLE = { car: '0000', wheels: '>v<^', sidecar: 'dqpb', cab: 4 } as const;
+const singleOf = (craft: CraftType, wide: number) =>
+  craft === 'motorcycle' || craft === 'bicycle'
+    ? SINGLE.wheels
+    : (craft === 'tricycle' || craft === 'pedicab') && wide < SINGLE.cab
+      ? SINGLE.sidecar
+      : SINGLE.car;
 /** A line as steep as this on the screen, `dx` and `dy` in meters. */
 const leanOf = (dx: number, dy: number) =>
   LEANS[Math.abs(dy) < 0.35 * Math.hypot(dx, dy) ? 0 : Math.abs(dx) < 0.25 * Math.hypot(dx, dy) ? 1 : dx * dy < 0 ? 2 : 3]!; // prettier-ignore
@@ -229,6 +244,8 @@ export function craftStamp(
   const rows = Math.max(1, Math.round((ay * spanX + ax * spanY) / tall));
   // Which way its sides lean on the screen, and what runs from one to the other.
   const lean = leanOf(cos, sin);
+  // Halfway between two of them is always the same one, or a line of them would be a mix of both.
+  const quarter = ax > ay - 0.01 ? (cos > 0 ? 0 : 2) : sin > 0 ? 1 : 3;
   const way = LEANS.indexOf(lean);
   const drawnAs = ([role, glyphs]: readonly [Role, string]): readonly [Role, string] => [
     role,
@@ -360,10 +377,12 @@ export function craftStamp(
         // A tiny one shows only which end is its front.
         if (length / along > 6 || end > 0) lamps.set(at, role + (side > 0 ? 1 : 0));
       }
+  const coach = craft === 'coach';
   return framed(cols, rows, (col, row) => {
     const part = parts[row * cols + col];
     if (!part || part[0] === Role.foam) return part;
-    if (aboard.has(row * cols + col)) return [Role.crown, look ? '&' : wide < 0.9 ? '@' : 'o'];
+    if (cols * rows > 1 && aboard.has(row * cols + col))
+      return [Role.crown, look ? '&' : wide < 0.9 ? '@' : 'o'];
     const lamp = lamps.get(row * cols + col);
     if (lamp && outlined) return [lamp, lamp < Role.tail ? '*' : ':'];
     const [left, right, up, down] = [
@@ -377,16 +396,19 @@ export function craftStamp(
     if (role === Role.wheel && !outlined) [role, glyph] = PARTS.B!;
     if (glyph === '*' && !outlined) glyph = '=';
     if ((beam && role !== Role.paint && role !== Role.accent) || role >= Role.beacon && role < Role.crown) return part; // prettier-ignore
-    // From far away there is no more to it than where it is.
-    if (cols * rows === 1) return [role, 'o'];
+    // From far away there is no more to it than what it is, and which way it goes.
+    if (cols * rows === 1) return [role, singleOf(craft, wide)[quarter]!];
     const side = left !== right;
     // How far it faces the light.
     const light = +left + +up - +right - +down;
     if (role === Role.wheel || role === Role.skin) return [lamp ?? role, glyph];
-    // A mirror sticks out.
+    // A mirror sticks out; and its front is round or pointed, its back is not. Another car goes on ahead
+    // of a coach.
     if (glyph === '^') glyph = way > 1 ? 'o' : way ? (left ? '{' : '}') : up ? '^' : 'v';
-    else if (left && right) glyph = up ? '^' : down ? 'v' : glyph;
-    else if (side && up && down) glyph = beam ? (left ? '<' : '>') : left ? '[' : ']';
+    else if (left && right)
+      glyph = up ? (beam || (quarter > 1 && !coach) ? '^' : 'n') : down ? (beam || (quarter < 2 && !coach) ? 'v' : 'u') : glyph; // prettier-ignore
+    else if (side && up && down)
+      glyph = beam ? (left ? '<' : '>') : left ? (cos < 0 && !coach ? '(' : '[') : cos < 0 || coach ? ']' : ')'; // prettier-ignore
     // A small roller is its two drums.
     else if (side && (up || down))
       glyph = craft === 'roller' && !outlined ? '=' : up === left ? '/' : '\\'; // prettier-ignore
@@ -413,6 +435,39 @@ export function craftStamp(
       role = Role.paint;
     return [lamp ?? role, glyph];
   });
+}
+
+/** How many characters of its street a craft far away trails in its color. */
+const TRAIL = 2;
+/**
+ * `stamp`, with the street behind it in its color for a character or two: from so far away it takes a
+ * second to the next character, and this tells that it drives, and where to. Its middle stays where it is.
+ */
+export function trailed(stamp: Stamp, angle: number, tall: number): Stamp {
+  const cols = stamp.cols + 2 * TRAIL,
+    rows = stamp.rows + 2 * TRAIL;
+  const cells = new Uint8Array(cols * rows * 2);
+  // One character on along its way.
+  const far = Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle)) / tall);
+  const [dx, dy] = [Math.cos(angle) / far, Math.sin(angle) / tall / far];
+  let rear = [0, 0],
+    least = Infinity;
+  for (let row = 0; row < stamp.rows; row++)
+    for (let col = 0; col < stamp.cols; col++) {
+      const from = (row * stamp.cols + col) * 2,
+        to = ((row + TRAIL) * cols + col + TRAIL) * 2;
+      cells.set(stamp.cells.subarray(from, from + 2), to);
+      const along = col * dx + row * tall * dy * tall;
+      if (stamp.cells[from + 1]! > Role.clear && along < least)
+        [least, rear] = [along, [col + TRAIL, row + TRAIL]];
+    }
+  const lean = Math.abs(dy) < 0.5 ? 0 : Math.abs(dx) < 0.35 ? 1 : dx * dy < 0 ? 2 : 3;
+  const glyph = LEANS.charCodeAt(lean);
+  for (let step = 1; step <= TRAIL; step++) {
+    const at = ((rear[1]! - Math.round(dy * step)) * cols + rear[0]! - Math.round(dx * step)) * 2;
+    if (cells[at + 1]! <= Role.clear) [cells[at], cells[at + 1]] = [glyph, Role.trail];
+  }
+  return { cols, rows, cells };
 }
 
 /** What each character of a drawing by hand is, by the letter on its right. */
@@ -827,8 +882,8 @@ export function artStamp(drawing: Art, turn = 0): Stamp {
     if (role === undefined) throw new Error(`No role "${roles[at]}"`);
     if (role === Role.clear) glyph = ' ';
     if (turn > 3) {
-      // Without its rider it is its seat, or from afar its other wheel.
-      if (glyph === '@') return [Role.paint, role === Role.paint ? 'o' : '='];
+      // Without its rider it is its seat.
+      if (glyph === '@') return [Role.paint, '='];
       const limb = role === Role.accent || role === Role.skin || role === Role.under;
       if (limb && turn < 12) return undefined;
     }

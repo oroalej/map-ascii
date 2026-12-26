@@ -37,6 +37,12 @@ it('places speech first and includes thought dots when avoiding map labels', () 
   const blocked = layoutBubbles([cue('emoji')], viewport, [], labels);
   expect(blocked.get('emoji')!.below).toBe(true);
 });
+it('keeps words off a name, or lays them over it where nothing else is free', () => {
+  const words = { ...cue('words'), kind: 'speech' as const, size: { width: 180, height: 40 } };
+  const name = (height: number) => [{ left: 0, top: 0, width: 800, height }];
+  expect(layoutBubbles([words], viewport, [], name(290)).get('words')!.below).toBe(true);
+  expect(layoutBubbles([words], viewport, [], name(600)).get('words')!.below).toBe(false);
+});
 it('lays the emoji of something that happens over a name rather than leave it out', () => {
   const event = { ...cue('event'), event: true };
   const [above, name] = [

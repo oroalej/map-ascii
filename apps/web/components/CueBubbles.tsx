@@ -3,7 +3,7 @@
 import type { RuntimeDialogueCatalog } from '@atlas/shared';
 import type { SpeechInView, EmojiInView } from '@atlas/renderer';
 import { useEffect, useRef } from 'react';
-import type { SpeechRect } from '@/lib/speech-layout';
+import type { SpeechRect, SpeechSide } from '@/lib/speech-layout';
 import { layoutBubbles, type BubbleLayout } from '@/lib/bubble-overlay';
 import { loadVoices } from '@/lib/content';
 import { Voice, type Said } from '@/lib/voice';
@@ -17,6 +17,8 @@ type Bubble = {
   /** What the node shows of it. */
   shown: string;
   size: { width: number; height: number };
+  /** Where it was put last, from whoever has it. */
+  side?: SpeechSide | undefined;
 };
 
 /** What a bubble says is kept for this long after it was last seen, ms: a pan hides it for a moment. */
@@ -112,6 +114,7 @@ export function CueBubbles({
         body.append(span(styles.translation, line[translation], translation));
       entry.node.replaceChildren(body);
       entry.shown = shown;
+      entry.side = undefined;
       entry.size = { width: entry.node.offsetWidth, height: entry.node.offsetHeight };
       return entry.node;
     };
@@ -168,6 +171,7 @@ export function CueBubbles({
             kind: 'speech' as const,
             point: c.point,
             size: nodes.get(c.id)!.size,
+            before: nodes.get(c.id)!.side,
           })),
         ...moods.map((c) => ({
           id: c.id,
@@ -177,19 +181,21 @@ export function CueBubbles({
           point: c.point,
           under: c.under,
           size: nodes.get(c.id)!.size,
+          before: nodes.get(c.id)!.side,
         })),
       ];
       const boxes = layoutBubbles(
         records,
         { width: window.innerWidth, height: window.innerHeight },
         obstacles,
-        moods.length ? atlas.getLabelObstacles() : [],
+        atlas.getLabelObstacles(),
         origin,
       );
       for (const cue of records) {
         const entry = nodes.get(cue.id)!,
           box = boxes.get(cue.id);
         entry.node.style.visibility = box ? 'visible' : 'hidden';
+        entry.side = box && { below: box.below, gap: box.gap, by: -box.tail };
         if (!box) continue;
         entry.node.style.transform = `translate(${box.left}px, ${box.top}px)`;
         entry.node.style.setProperty('--tail-x', `${box.tail}px`);
