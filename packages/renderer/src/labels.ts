@@ -22,9 +22,11 @@ export const LabelRank = {
   roadMajor: 4,
   monument: 5,
   street: 6,
-  place: 7,
+  /** A landmark that waits for a closer look (label-names.ts), placed after what showed before it. */
+  landmarkLater: 7,
+  place: 8,
   /** Tertiary and smaller streets and paths, named only up close. */
-  streetMinor: 8,
+  streetMinor: 9,
 } as const;
 export type LabelRank = (typeof LabelRank)[keyof typeof LabelRank];
 
@@ -157,6 +159,8 @@ export type LabelCandidate = {
    * box, so its neighbors don't jump as it fades.
    */
   vis?: number;
+  /** For a name that waits for a closer look: how much of it shows while its place is selected. */
+  selectedVis?: number;
   /**
    * How the text sits: `beside` the anchor (below, above, right, or left), or on one line
    * `rotated` to the street's `angle` (radians, y down), over the street itself.
