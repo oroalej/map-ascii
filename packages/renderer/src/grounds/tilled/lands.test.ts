@@ -1,8 +1,9 @@
 import type { TilledField } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import type { Spot } from '../../fields/land';
+import { onGround } from '../lanes';
 import { insideOf } from '../sheet';
-import { layField, onGround, TILL, tillageAt, tillClock } from './lands';
+import { layField, TILL, tillageAt, tillClock } from './lands';
 
 /** A field of 200 m by 160 m with its corners cut, whose strips run north-east. */
 const field: TilledField = {

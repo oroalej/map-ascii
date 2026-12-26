@@ -7,6 +7,7 @@
 import { MOST_BENDS, OPEN_LOOKS, type OpenLook } from '@atlas/shared';
 import { SHADOW } from '../../glyphs/select';
 import { Look } from '../../fields/farms';
+import { CUTS } from '../../grounds/open/harvest';
 import { BENDS, tallGlsl } from '../../fields/stand/heights';
 import { gustGlsl } from '../../life/gusts';
 import { strawGlsl } from '../../life/year';
@@ -14,6 +15,7 @@ import { letters } from '../drawings';
 import { soilGlsl } from '../drawings/soil';
 import { float } from '../float';
 import { HIGH, tiltGlsl } from '../tilt';
+import { stripsGlsl } from './lanes';
 import { litGlsl, sheetGlsl, startGlsl } from './sheet';
 export { sheetVertex as openVertex } from './sheet';
 
@@ -43,6 +45,8 @@ export const OPEN_LOOK = {
 const WAVES = { cells: 585, side: 9, purpose: 0x6b2d, calm: [6, 12] } as const;
 /** The earth where the pack does not say what color it has. */
 const RED = [0.66, 0.33, 0.21] as const;
+/** So far beside a track its sheet goes on, m, for a map on which it is narrower than a character. */
+export const ROOM = 8;
 /** Between the rows of corn: a share of how high those are. */
 const BETWEEN = 0.12;
 /** Its weeds go round a field this far in, m: nothing of the crop stands there. */
@@ -50,6 +54,20 @@ const EDGE = 'edge.r < 1.2 + 1.8 * other';
 const is = (...looks: OpenLook[]) =>
   looks.map((look) => `look == ${OPEN_LOOKS.indexOf(look)}`).join(' || ');
 
+/** What the farms call it (fields/farms.ts) if it stands, for how high it does: any crop but corn as rice. */
+export const FARMED: Readonly<Partial<Record<OpenLook, Look>>> = { corn: Look.corn, tassels: Look.tassels, crop: Look.green, golden: Look.gold }; // prettier-ignore
+
+/** Where harvesters have been, the edge that they turn on first (grounds/open/harvest.ts). */
+const cutGlsl = /* glsl */ `${stripsGlsl(CUTS)}uniform float u_dirs[3];       // which way its harvester goes there
+bool isCut(float u, float v, float edge) {
+  if (edge < ${float(CUTS.headland)}) return true;
+  for (int i = 0; i < 3; i++) {
+    float k = stripIn(i, v);
+    if (holds(i, k)) return doneOn(i, k, u, u_dirs[i]);
+  }
+  return true;
+}
+`;
 /** What a field is like: for its characters, and for how high they stand (`openTallFragment`). */
 const fieldGlsl = /* glsl */ `${sheetGlsl}${gustGlsl}
 uniform vec2 u_middle;         // the middle of the field on the ground, m
@@ -57,7 +75,8 @@ uniform vec2 u_along;          // a meter along its rows
 uniform float u_reach;         // how far it goes on from there, that way, m
 uniform vec3 u_look;           // what it was like before, what it turns into, and how much of it has
 uniform vec2 u_aged;           // 0-1: how far along it was, and is, in that
-// How high a wave stands over a place, 0-1: noise the wind carries along, drawn out across its way.
+uniform float u_cut;           // whether harvesters are at it: then it turns as far as they have cut it
+${cutGlsl}// How high a wave stands over a place, 0-1: noise the wind carries along, drawn out across its way.
 float waveAt(vec2 meters) {
   vec2 side = vec2(-u_windDir.y, u_windDir.x) * ${float(WAVES.side)}, from = meters - u_gustOffset;
   float sum = skyNoise(from, ${WAVES.cells}, ${WAVES.purpose}u) + skyNoise(from + side, ${WAVES.cells}, ${WAVES.purpose}u) + skyNoise(from - side, ${WAVES.cells}, ${WAVES.purpose}u);
@@ -71,7 +90,7 @@ const lookGlsl = /* glsl */ `  vec2 meters = u_meterOrigin + (mid + u_shift) / u
   // Broad patches, where the ground holds more water or a crop does better.
   float patchy = 0.6 * skyNoise(meters, 409, 0x2f51u) + 0.4 * skyNoise(meters, 1170, 0x113bu);
   float front = 0.5 + 0.5 * u / u_reach + ${float(OPEN_LOOK.ragged)} * (patchy - 0.5) + 0.04 * (speck - 0.5);
-  int look = int(front < u_look.z * ${float(1 + 2 * OPEN_LOOK.ragged)} - ${float(OPEN_LOOK.ragged)} || u_look.z >= 1.0 ? u_look.y : u_look.x);
+  int look = int(u_cut > 0.5 ? (isCut(u, v, edge.r) ? u_look.y : u_look.x) : front < u_look.z * ${float(1 + 2 * OPEN_LOOK.ragged)} - ${float(OPEN_LOOK.ragged)} || u_look.z >= 1.0 ? u_look.y : u_look.x);
   // As many meters across the rows as a character takes: each line of them is one of the field.
   vec2 cells = u_box / u_perMeter;
   float thick = max(abs(across.x) * cells.x, abs(across.y) * cells.y);
@@ -80,9 +99,11 @@ const lookGlsl = /* glsl */ `  vec2 meters = u_meterOrigin + (mid + u_shift) / u
   int line = stroke((mod(v, gap) - 0.5 * gap) * u_perMeter, across);
   bool row = line >= 0;
   float aged = look == int(u_look.y) ? u_aged.y : u_aged.x;
-  bool corn = ${is('corn', 'tassels')};
+  bool corn = ${is('corn', 'tassels')}, crop = ${is('crop', 'golden')};
   // Corn stands in rows with earth between them until its leaves meet, when it is waist high.
-  bool top = row || abs(mod(v, gap) / gap - 0.5) < 0.04 + 1.1 * aged || other < 0.8 * aged || ${is('tassels')};
+  bool top = row || abs(mod(v, gap) / gap - 0.5) < 0.04 + 1.1 * aged || other < 0.8 * aged || !(${is('corn')});
+  // And between those of any other crop there is a gap, for whoever is close enough.
+  bool gaps = crop && !row && wide < 2.0;
 `;
 
 /** All that is green gives way to the wind, the higher the more. */
@@ -114,7 +135,13 @@ int lies(vec2 way, int flat_, int up) {
 void main() {
 ${startGlsl}  int shows = int(u_shows);
   uint edgy = cellHash(site() + 311);
-  if (edge.r < (shows == ${Shows.field} ? 1.4 : 0.5) * diceOf(edgy, 8)) discard;
+  // A track that is narrower than a character is one all the same.
+  float room = 0.0;
+  if (shows == ${Shows.track}) {
+    vec2 to = abs(inward(on, 0)) * u_box;
+    room = min(${float(ROOM)}, max(0.0, 0.5 * max(to.x, to.y) / u_perMeter - u_half));
+  }
+  if (edge.r < (shows == ${Shows.field} ? 1.4 : 0.5) * diceOf(edgy, 8) - room) discard;
 ${litGlsl}  float speck = diceOf(hash, 16), other = diceOf(hash, 24);
   float cell = texelFetch(u_shade, ivec2((mid + u_shift) / u_cell), 0).r;
   float sun = u_sunny * clamp(1.0 - (1.0 - cell) / ${float(SHADOW.dark)}, 0.0, 1.0);
@@ -159,13 +186,14 @@ ${litGlsl}  float speck = diceOf(hash, 16), other = diceOf(hash, 24);
     return;
   }
   if (shows == ${Shows.track}) {
-    // Two ruts, and what grows between them where nobody drives.
+    // Two ruts, and what grows between them where nobody drives: from afar a pale line.
     vec2 way = inward(on, 0);
     float off = abs(u_half - edge.r - 0.9);
     bool rut = wide < 1.0 && off < 0.5 * max(0.7, u_box.x / u_perMeter), weed = !rut && edge.r > u_half - 0.6 && wide < 1.0 && dice < 0.3;
-    glyph = weed ? ',' : rut ? lies(vec2(-way.y, way.x), '=', '|') : dice < 0.5 ? ':' : dice < 0.85 ? '.' : ''';
+    glyph = weed ? ',' : rut || (wide > 1.6 && dice < 0.55) ? lies(vec2(-way.y, way.x), '=', '|') : dice < (wide > 1.6 ? 0.85 : 0.5) ? ':' : dice < 0.85 ? '.' : ''';
     hue = weed ? vec3(0.42, 0.6, 0.26) : pale * (rut ? 0.78 : 1.0);
-    put(glyph, mix(quiet(hue, gain), hue, sun) * tone * damp, seen);
+    if (wide > 1.6) { hue = mix(hue, vec3(1.0, 0.92, 0.76), 0.5); gain = 13.0; }
+    put(glyph, mix(quiet(hue, gain), hue * ${float(OPEN_LOOK.sunny)}, sun) * tone * damp, seen);
     return;
   }
 ${lookGlsl}  float stain = 0.84 + 0.32 * patchy, dries = 0.0;
@@ -189,6 +217,7 @@ ${lookGlsl}  float stain = 0.84 + 0.32 * patchy, dries = 0.0;
     // What was cut stands in short stalks, and some of it lies about.
     glyph = row ? (dice < 0.7 ? '|' : ''') : dice < 0.2 ? '/' : dice < 0.4 ? '\\' : dice < 0.7 ? '-' : dice < 0.9 ? '.' : ' ';
     hue = mix(vec3(0.86, 0.7, 0.4), vec3(0.66, 0.5, 0.28), row ? 0.0 : 0.3 + 0.7 * speck) * mix(1.0, damp, 0.6);
+    gain = 5.5;
   } else if (${is('pale')}) {
     glyph = dice < 0.4 ? ':' : dice < 0.8 ? '.' : dice < 0.9 ? ''' : ' ';
     hue = pale * damp;
@@ -220,18 +249,27 @@ ${waveGlsl}    vec2 bent = length(press) > 0.05 ? press : u_windDir;
         hue = mix(hue, vec3(0.86, 1.0, 0.7), 0.5 * wave * grown);
       }
       gain = 9.0;
-    } else if (${is('crop')}) {
-      bool gaps = !row && wide < 2.0;
-      glyph = gaps ? (dice < 0.4 ? ':' : dice < 0.7 ? ''' : ' ') : wave > 0.6 ? lies(bent, '~', '|') : dice < 0.4 ? 'Y' : dice < 0.7 ? 'v' : '"';
-      hue = gaps ? vec3(0.2, 0.36, 0.14) : mix(mix(vec3(0.2, 0.6, 0.24), vec3(0.34, 0.74, 0.28), speck), vec3(0.56, 0.86, 0.44), 0.7 * wave);
-      dries = 0.1;
+    } else if (crop) {
+      // Green, and then gold, where the ears that lie over catch the light.
+      bool gold = ${is('golden')};
+      glyph = gaps ? (dice < 0.4 ? ':' : dice < 0.7 ? ''' : gold ? 'v' : ' ') : wave > 0.6 ? lies(bent, '~', '|') : dice < 0.4 ? 'Y' : dice < 0.7 ? 'v' : '"';
+      hue = gold ? mix(mix(vec3(0.88, 0.62, 0.2), vec3(1.0, 0.78, 0.3), speck), vec3(0.62, 0.72, 0.28), 0.5 * smoothstep(0.62, 0.78, patchy)) : mix(vec3(0.2, 0.6, 0.24), vec3(0.34, 0.74, 0.28), speck);
+      hue = gaps ? (gold ? vec3(0.66, 0.48, 0.17) : vec3(0.2, 0.36, 0.14)) : mix(hue, gold ? vec3(1.0, 0.93, 0.62) : vec3(0.56, 0.86, 0.44), 0.7 * wave);
+      dries = gold ? 0.0 : 0.1;
+      if (gold) gain = 7.0;
     } else {
-      // Short, where cattle have been at it, with a tuft here and there that they leave.
+      // Short, where cattle have been at it, with a tuft here and there that they leave. In the dry
+      // months it is brown but for where the ground still holds some water.
+      bool dry = ${is('dry')};
+      float green = dry ? smoothstep(0.56, 0.68, patchy) * (0.35 + 0.65 * other) : 1.0;
       bool tuft = other < 0.07 + 0.2 * smoothstep(0.55, 0.7, patchy);
       glyph = tuft ? (dice < 0.5 ? '"' : 'w') : dice < 0.4 ? ',' : dice < 0.65 ? ';' : dice < 0.85 ? '.' : ''';
+      // From afar there is more than one blade to a character.
+      if (wide > 1.6) glyph = dice < 0.25 ? '"' : dice < 0.5 ? ';' : dice < 0.75 ? ',' : dry ? '~' : 'v';
       hue = tuft ? vec3(0.34, 0.66, 0.22) : mix(vec3(0.4, 0.66, 0.26), vec3(0.6, 0.78, 0.36), 0.5 * speck + 0.5 * wave);
-      gain = 7.0;
-      dries = 0.8;
+      hue = mix(tuft ? vec3(0.62, 0.48, 0.24) : mix(vec3(0.7, 0.52, 0.3), vec3(0.88, 0.72, 0.44), 0.6 * speck + 0.4 * wave), hue, green);
+      gain = wide > 1.6 ? 8.5 : 7.0;
+      dries = dry ? 0.0 : 0.8;
     }
   }
   vec3 ink = strawed(mix(quiet(hue, gain), hue * ${float(OPEN_LOOK.sunny)}, sun) * tone * stain, dries * u_straw);
@@ -243,8 +281,11 @@ ${waveGlsl}    vec2 bent = length(press) > 0.05 ? press : u_windDir;
 export const openTallFragment = letters(/* glsl */ `${fieldGlsl}${tiltGlsl}${tallGlsl}
 void main() {
 ${startGlsl}${litGlsl}  float speck = diceOf(hash, 16), other = diceOf(hash, 24);
-${lookGlsl}  if (!corn || ${EDGE}) discard;
-${waveGlsl}  float high = tallOf(${is('tassels')} ? ${Look.tassels} : ${Look.corn}, aged) * (top ? 1.0 : ${float(BETWEEN)}) * (1.0 - ${float(BENDS.tall)} * wave);
-  o_pick = vec4(floor(raisedOf(high) * ${HIGH}.0 + 0.5), ${is('tassels')} ? ${Look.tassels} : ${Look.corn}, floor(wave * 255.0), floor(aged * 127.0)) / 255.0;
+${lookGlsl}  int stands = ${Object.entries(FARMED)
+  .map(([look, farmed]) => `${is(look as OpenLook)} ? ${farmed} : `)
+  .join('')}-1;
+  if (stands < 0 || ${EDGE}) discard;
+${waveGlsl}  float high = tallOf(stands, aged) * (top && !gaps ? 1.0 : ${float(BETWEEN)}) * (1.0 - (crop ? ${float(BENDS.rice)} : ${float(BENDS.tall)}) * wave);
+  o_pick = vec4(floor(raisedOf(high) * ${HIGH}.0 + 0.5), stands, floor(wave * 255.0), floor(aged * 127.0)) / 255.0;
 }
 `);

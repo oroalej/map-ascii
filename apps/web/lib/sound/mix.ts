@@ -372,6 +372,7 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   linetruck: 'truck',
   towtruck: 'truck',
   tractor: 'truck',
+  harvester: 'truck',
   bulldozer: 'truck',
   excavator: 'truck',
   // Its drum is louder than its engine.
@@ -390,6 +391,7 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
 /** How much of its engine is heard of one that works the same ground all day: it is no more than a hum. */
 const HUMS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, number>> = {
   tractor: 0.3,
+  harvester: 0.35,
   bulldozer: 0.35,
   excavator: 0.3,
 };

@@ -644,7 +644,7 @@ export const OpenGround = z.strictObject({
             }),
             `a look must last ${LOOK_LASTS} days and give way to another, and tassels come after corn`,
           ), // prettier-ignore
-        cattle: z.int().min(2).max(20).optional(),
+        cattle: z.int().min(2).max(60).optional(),
         egrets: z.int().min(1).max(8).optional(),
         /** Coconut palms that stand in it. */
         palms: z.array(LngLat).max(60).optional(),
