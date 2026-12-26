@@ -224,6 +224,8 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'billboard'; did: 'flaps' | 'tears' | 'lands' }
     /** What stands on a map that leans (raised/) was clicked: a gate or a wall, or a thing under a roof on columns. */
     | { kind: 'stands'; of: 'court' | 'pumps' | 'roof' | 'gate' | 'wall' | 'fence' | 'hedge' }
+    /** What people have outside in the evening (nightlife/) was clicked. */
+    | { kind: 'nightlife'; of: 'table' | 'guest' | 'empty' | 'waiter' | 'grill' | 'bike' }
     /** Something in a burning house breaks: a beam, or a window (fire/sight.ts). */
     | { kind: 'fire'; did: 'cracks' | 'bursts' }
     /** A wave slaps against a wall or a fence (storm/swells.ts), more or less hard, 0-1. */
@@ -272,6 +274,7 @@ export type SoundingPlace = {
    * A house is on `fire` (fire/sight.ts), a line of fire creeps through `stubble`
    * (fields/burning.ts), a `thresher` runs at the edge of a harvest (fields/crews/threshers.ts), a `hose` and the `pump` of a fire truck run, and it all steams.
    * The transformers of a `substation` hum, and its wet wires crackle with a `corona` (grounds/power/).
+   * People sit at `tables` outside in the evening, with a `grill` and `karaoke` from inside (nightlife/).
    */
   kind:
     | 'carnival'
@@ -290,7 +293,10 @@ export type SoundingPlace = {
     | 'torrent'
     | 'pump'
     | 'substation'
-    | 'corona';
+    | 'corona'
+    | 'tables'
+    | 'karaoke'
+    | 'grill';
   lng: number;
   lat: number;
   /** How strong it is, 0-1, where that isn't always the same. */

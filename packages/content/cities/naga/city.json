@@ -1674,6 +1674,63 @@
     }
   },
   "life": {
+    "nightlife": [
+      {
+        "id": "magsaysay-avenue",
+        "roads": [
+          "osm:way/252223483",
+          "osm:way/1060925382",
+          "osm:way/30518283",
+          "osm:way/252223486",
+          "osm:way/721779873"
+        ],
+        "tables": [
+          [17, 0],
+          [18, 0.2],
+          [19, 0.55],
+          [20, 0.7],
+          [22, 0.6],
+          [23, 0.42],
+          [24, 0.28],
+          [25, 0.12],
+          [26, 0]
+        ],
+        "busy": {
+          "weekdays": [5, 6],
+          "tables": [
+            [17, 0],
+            [18, 0.3],
+            [19, 0.72],
+            [20, 0.92],
+            [23, 0.9],
+            [24, 0.7],
+            [25, 0.45],
+            [26, 0.25],
+            [27, 0.08],
+            [28, 0]
+          ]
+        },
+        "heart": { "at": [123.1977, 13.6306], "radius_m": 260, "elsewhere": 0.45 },
+        "strollers": { "per_100m": 45, "pace_mps": 2.8 },
+        "source": [
+          {
+            "title": "Naga City: Where to go in Naga City, nightlife edition",
+            "url": "https://www2.naga.gov.ph/where-to-go-in-naga-city-nightlife-edition/",
+            "note": "A bar on Magsaysay Avenue is open to midnight on most nights, and on Fridays and Saturdays to 3 AM (read as a search excerpt on 2026-12-26)"
+          },
+          {
+            "title": "Naga City Guide: Best restaurants in Naga City",
+            "url": "https://www.nagacityguide.com/best-restaurants-in-naga-city-12-places-locals-go-back-to/",
+            "note": "Calls Magsaysay Avenue the city's main dining strip (search excerpt, 2026-12-26)"
+          },
+          {
+            "title": "Naga City Deck: Night life in Naga City",
+            "url": "https://www.nagacitydeck.com/search/label/Night%20Life%20in%20Naga%20City?m=0",
+            "note": "A long stretch of lights where restaurants fill the sidewalks at dinner time, 2010 to 2012 (search excerpt, 2026-12-26). Illustrative: which fronts have tables, how many are taken at each hour, the strings of bulbs, the grills, the parked motorcycles, the strollers and how slowly people drive"
+          }
+        ]
+      }
+    ],
     "stalls": [
       {
         "id": "j-hernandez-avenue",

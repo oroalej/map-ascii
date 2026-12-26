@@ -645,6 +645,19 @@ Four original one-speaker calls with fifteen other wordings, for the crowds of `
 - Bikol's own words throughout: nguna (not muna), lunad (sakay), sain and hain (saan, nasaan), gabos (lahat), uran (ulan), makusog (malakas), digdi (dito). "Bag", "boss" and "tricycle" are loans.
 - Least certain: "Digdi kita maluwas!" for "we go out this way", and "Lindong nguna" for "take cover": LINDÓNG is shade, also of a tree in the sun.
 
+## An evening outside (2026-12-26)
+
+Two original one-speaker calls with nine other wordings, for the streets of `life.nightlife`, as cheers with `conditions.works`. The owner confirmed "Kakan na kamo!" and "Abaanang aso!" on 2026-12-26. **No native speaker has checked the other nine.** With these the catalog has 745 of 800 entries (after the joining below).
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| night-at-table | Masiram an sisig digdi! / Saro pa, tabi! / Inom na kita! / Siisay an makanta? / Dai pa kita mapuli! / Kakan na kamo! / Halat, may maabot pa! | somebody at a table outside |
+| night-grill | Madali na ini, tabi! / Mainit pa ini! / Pira an saindo? / Abaanang aso! | the cook at a grill |
+
+- Bikol's own words throughout: masiram (masarap), saro (isa), mapuli (uuwi), kakan (kain), halat (teka), pira (ilan), abaanang (sobra), aso (usok). "Sisig" is the dish.
+- Aso is smoke here, not the Tagalog dog.
+- Left out, as no source for them could be opened: tagay (to pour drinks), dulok (to come near) and sugba (to grill).
+
 ## Golf (2026-12-26)
 
 Moods `golf`, `holed` and `sliced` in `mood-words.json`, for the course in Carolina: sixteen short lines, said by players and by whoever drives a cart. **No native speaker has checked them.**

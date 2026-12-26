@@ -90,6 +90,7 @@ export const clearTaps = (atlas: AtlasState) => {
     wild.grounds.clear();
     wild.water?.clear();
     wild.fields?.clear();
+    atlas.nightlife.all?.clear();
     events.festive?.update(undefined);
     answers.touching = [];
     answers.clouds?.clear();
@@ -429,6 +430,8 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
         if (crow) atlas.emit('interact', crow);
         return;
       }
+      const night = atlas.nightlife.all?.press(agent);
+      if (night) return atlas.emit('interact', { kind: 'nightlife', of: night, lng: agent.lng, lat: agent.lat }); // prettier-ignore
       if (followable(agent)) {
         clicks.tapFollowed = true;
         startRide(atlas, agent);

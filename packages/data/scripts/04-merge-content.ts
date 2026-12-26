@@ -25,6 +25,7 @@ import { mergeCemeteries } from './lib/cemeteries';
 import { finalizeDetailSelections, mergeSiteDetails } from './lib/site-detail';
 import { mergeLifeSites } from './lib/life-sites';
 import { openBuildingFeatures } from './lib/open-buildings';
+import { splitHouses } from './lib/beyond';
 import { SEEN_ID_PREFIX, seenHouses } from './lib/seen-houses';
 import type { OpenBuildings } from './lib/open-buildings-fetch';
 import { mergeTraffic } from './lib/traffic';
@@ -321,6 +322,8 @@ export const step: Step = {
     const seasonal = (city.life?.seasons ?? []).flatMap((s) =>
       (s.grounds ?? []).map((g) => g.ring),
     );
+    // Houses past the city's line are found as well (19-beyond).
+    const everywhere = { ...territory, territory: null, void: null };
     // Late, so every mapped or curated feature has already taken its ground.
     if (city.open_buildings) {
       const { buildings } = await readJson<OpenBuildings>(
@@ -332,7 +335,7 @@ export const step: Step = {
         cemeteries.features,
         buildings,
         city.open_buildings,
-        territory,
+        everywhere,
         subdivisions,
         seasonal,
         { tombs: !!city.seen_houses },
@@ -351,10 +354,10 @@ export const step: Step = {
       const seen = openBuildingFeatures(
         cemeteries.features,
         seenHouses(heights.presence, standingCells(cemeteries.features, heights.presence), (at) =>
-          inTerritory(...at, territory),
+          inTerritory(...at, everywhere),
         ),
         { min_confidence: 0 },
-        territory,
+        everywhere,
         subdivisions,
         seasonal,
         { idPrefix: SEEN_ID_PREFIX, tombs: true },
@@ -410,7 +413,9 @@ export const step: Step = {
     if (tourProblems.length > 0)
       throw new Error(`Tours don't match the data:\n  ${tourProblems.join('\n  ')}`);
     console.log(`  roofs: ${JSON.stringify(roofs)}`);
-    await writeFeatures(join(buildDir, files.merged), cemeteries.features);
+    const [held, past] = splitHouses(cemeteries.features, territory);
+    await writeFeatures(join(buildDir, files.merged), held);
+    await writeFeatures(join(buildDir, files.pastHouses), past);
     console.log(
       `  joined ${content.landmarks.length} landmarks; ${parts.length} landmark parts; ` +
         `${landcover.features.length} curated trees and areas; checked ${content.tours.length} tours`,

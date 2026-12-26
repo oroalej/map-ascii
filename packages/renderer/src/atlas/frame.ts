@@ -120,8 +120,10 @@ const drawnNow = (
         wild.grounds.now(atlas)?.touches.length ||
         storm.sights?.touches.length ||
         watered(atlas)?.touches.length ||
+        atlas.nightlife.all?.touches.length ||
         fire.fireTouches.length
           ? [
+              ...(atlas.nightlife.all?.touches ?? []),
               ...(storm.sights?.touches ?? []),
               ...(watered(atlas)?.touches ?? []),
               ...(wild.fields?.touches ?? []),
@@ -165,6 +167,7 @@ const drawnNow = (
       storms: storming(atlas),
       fire: fire.shining,
       fieldFires: wild.fields?.fires,
+      nightLights: atlas.nightlife.all?.lights,
       screens: atlas.screens.all?.lit,
       unpowered: atlas.mains.isDark,
       slapping: atlas.tilt ? storm.sights?.slapping : undefined,
