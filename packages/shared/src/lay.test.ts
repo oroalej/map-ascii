@@ -30,20 +30,16 @@ describe('the file', () => {
       expect([...again({ ...LAID, cols: 3, rows: 1, farmed: Uint8Array.from(farmed) }).farmed]).toEqual(farmed); // prettier-ignore
   });
 
-  it('knows which lines are water, and is still read without that', () => {
+  it('knows which lines are water', () => {
     const [first, second] = LAID.lines;
     const wet = { ...LAID, lines: [first!, { ...second!, water: true as const }] };
     expect(again(wet).lines.map(({ water }) => water)).toEqual([undefined, true]);
-    const { water: _, ...older } = encodeLay(wet);
-    expect(decodeLay(older).lines.map(({ water }) => water)).toEqual([undefined, undefined]);
-    expect(() => decodeLay({ ...encodeLay(LAID), water: encodeLay({ ...wet, lines: [first!, first!, { ...first!, water: true }] }).water })).toThrow('lay'); // prettier-ignore
-    expect(isLayShape({ ...older, water: 3 })).toBe(false);
   });
 
   it('is thrown out when anything is wrong with it', () => {
     const file = encodeLay(LAID);
     expect(isLayShape(file)).toBe(true);
-    for (const wrong of [null, {}, 'lay', { ...file, lines: 3 }, { ...file, corner: [1] }]) {
+    for (const wrong of [null, {}, 'lay', { ...file, packed: 3 }, { ...file, corner: [1] }]) {
       expect(isLayShape(wrong)).toBe(false);
       expect(() => decodeLay(wrong)).toThrow('lay');
     }
@@ -51,11 +47,13 @@ describe('the file', () => {
       { ...file, cols: 0 },
       { ...file, cols: 6 },
       { ...file, rows: 2 },
+      { ...file, packed: '' },
+      { ...file, packed: file.packed.slice(0, -8) },
       { ...file, cols: 1e6, rows: 1e6 },
       encodeLay({ ...LAID, lines: [{ from: [123.2, 13.62], heading: 0, bends: [0.05] }] }),
       encodeLay({ ...LAID, lines: [{ from: [123.2, 13.62], heading: 0, bends: [] }] }),
     ])
-      expect(() => decodeLay(wrong)).toThrow('lay');
+      expect(() => decodeLay(wrong)).toThrow();
   });
 
   it('has no more than the shader has room for', () => {

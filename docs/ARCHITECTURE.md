@@ -916,7 +916,7 @@ Static event crowds do not occupy simulated agents or receive worker ticks. Figu
 | `<city>.roofs.json` (gzipped) | < 8 KiB, and part of the startup JSON; the large roofs' colors and a letter for each 120 m of ground (Naga: 7.5 KiB) |
 | `<city>.gatherings.json` (gzipped) | < 8 KiB, fetched once a school or a sports complex could be told apart (Naga: 3.2 KiB) |
 | `<city>.grounds.json` (gzipped) | < 8 KiB; the golf course, the ponds and the other grounds that no map has, fetched with the first tile that some of them may lie in (Naga: 5.5 KiB, packed) |
-| `<city>.lay.json` (gzipped) | < 8 KiB; the roads and creeks that fields lie along (Naga: 7.6 KiB, 282 lines) |
+| `<city>.lay.json` (gzipped) | < 8 KiB; the roads and creeks that fields lie along (Naga: 6.0 KiB, 341 lines, packed by `packages/shared/src/coder.ts`) |
 | `<city>.greens.pmtiles` | < 800 KiB, of which only the tiles in view are fetched (Naga: 662 KiB) |
 | `<city>.houses.pmtiles` | < 800 KiB, of which only the tiles in view are fetched (Naga: 606 KiB, 10,197 houses and tombs) |
 | `<city>.beyond.pmtiles` | < 2 MiB, of which only the tiles in view are fetched, and none away from the city's line (Naga: 1.6 MiB) |
