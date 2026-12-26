@@ -44,6 +44,8 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   roller: { name: 'carHorn', rate: 0.8 },
   linetruck: { name: 'truckHorn' },
   towtruck: { name: 'truckHorn', rate: 1.05 },
+  tractor: { name: 'truckHorn', rate: 1.15 },
+  bulldozer: { name: 'truckHorn', rate: 0.8 },
 };
 const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   maya: { name: 'chirp' },
@@ -70,6 +72,7 @@ const WORKS: Partial<Record<NonNullable<SoundingAgent['works']>['kind'], Answer>
   soil: { name: 'stepEarth' },
   pit: { name: 'stepEarth' },
   sack: { name: 'bagThud', gain: 0.5 },
+  dump: { name: 'bagThud', gain: 0.6 },
   // Glass and plastic underfoot, and the marks of tires.
   shards: { name: 'stepGravel', rate: 1.2 },
   skid: { name: 'stepAsphalt' },

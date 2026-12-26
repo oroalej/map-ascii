@@ -14,6 +14,8 @@ import { courseOf, Mowing } from './course';
 import type { Taken } from '../fields';
 import { Banks } from './ponds';
 import { around, insideOf } from './sheet';
+import { Fills } from './landfill';
+import { Named } from './named';
 import { Tilling } from './tilled';
 
 export class Grounds extends Troops {
@@ -25,9 +27,16 @@ export class Grounds extends Troops {
     const ground = new Ground(anchor);
     const courses = laid.courses.map((course) => courseOf(course, ground));
     const tilling = new Tilling(laid.tilled ?? [], ground);
-    this.draws = [new Mowing(courses, ground).draw, new Banks(laid.ponds, ground).draw, tilling.draw]; // prettier-ignore
-    this.troops = [tilling];
-    const rings = [...(laid.tilled ?? []).map(({ ring }) => ring), ...(laid.landfills ?? []).map(({ yard }) => yard)].map((ring) => ring.map((at) => ground.meters(at))); // prettier-ignore
+    this.draws = [
+      new Mowing(courses, ground).draw,
+      new Banks(laid.ponds, ground).draw,
+      new Fills(laid.landfills ?? [], ground).draw,
+      tilling.draw,
+    ]; // prettier-ignore
+    const fields = (laid.tilled ?? []).map(({ ring }) => ring),
+      yards = (laid.landfills ?? []).map(({ yard }) => yard);
+    this.troops = [tilling, new Named({ 'large-fields': fields, landfill: yards })];
+    const rings = [...fields, ...yards].map((ring) => ring.map((at) => ground.meters(at)));
     const boxes = rings.map((ring) => around(ring));
     this.taken = {
       boxes,

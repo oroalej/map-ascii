@@ -146,3 +146,39 @@ it('is over once the view has moved on', () => {
   t.step();
   expect(seen().filter(({ vehicle }) => vehicle === 'garbagetruck')).toHaveLength(1);
 });
+
+it('calls a truck back to its place, has its driver say when it is empty, and answers a click', () => {
+  const [landfill] = t.world.landfills!;
+  const talk = {
+    lines: new Map([['backing-up', [{ id: 'atras' }]], ['emptied', [{ id: 'tapos' }]]]) as never, // prettier-ignore
+    emoji: true,
+  };
+  const owners = new Map<string, object>();
+  const show = () => {
+    const agents: VisibleAgent[] = [];
+    const present = (owner: object, agent: VisibleAgent) => (owners.set(agent.vehicle!, owner), agent); // prettier-ignore
+    landfill!.show(agents, 19, undefined, present, talk);
+    return agents;
+  };
+  const said = new Map<string, string>();
+  let moods = 0;
+  for (let time = 0; time < 900 && said.size < 2; time += 0.2) {
+    t.step(0.2);
+    for (const { speech, fieldLabel, vehicle } of show())
+      if (speech && vehicle === 'garbagetruck') said.set(speech.exchangeId, fieldLabel!);
+  }
+  expect(said.get('atras')).toContain('backing up');
+  expect([...said.keys()].sort()).toEqual(['atras', 'tapos']);
+  for (const [vehicle, mood] of [
+    ['bulldozer', 'working'],
+    ['garbagetruck', 'wave'],
+  ] as const) {
+    if (!owners.has(vehicle)) continue;
+    const reply = landfill!.tapped(owners.get(vehicle)!);
+    if (!reply) continue;
+    expect(reply).toEqual({ mood, temper: 0 });
+    moods += show().filter((agent) => agent.emoji?.mood === mood).length;
+  }
+  expect(moods).toBeGreaterThan(0);
+  expect(landfill!.tapped({})).toBeUndefined();
+});

@@ -5,7 +5,7 @@
  * is driven from here, and going out it is one of the traffic again. Only in today's city, and only
  * near the view.
  */
-import { bandVisibility, type Landfill } from '@atlas/shared';
+import { bandVisibility, type DialogueChoice, type DialogueWork, type EmojiMood, type Landfill } from '@atlas/shared'; // prettier-ignore
 import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import type { Pose } from '../../fields/way';
 import type { Spot } from '../../fields/land';
@@ -14,6 +14,7 @@ import { apart } from '../../math';
 import type { CrashWorld } from '../crash';
 import type { LngLatBounds } from '../procession';
 import { drawSeedOf, hashString, sample } from '../random';
+import type { TapReply } from '../tap';
 import type { ServiceRun, ServiceStop, ServiceVehicles } from '../service-vehicles';
 import type { LifeEnv, Mover, TileLife, VisibleAgent } from '../simulate';
 import { Paint } from '../vehicles';
@@ -41,6 +42,9 @@ export const LANDFILL = {
   /** Where one that leaves is on its lane again, m from the end, and how often it tries to get in, s. */
   joins: 15,
   tries: 0.5,
+  /** A bubble shows for so long, s, and one says or shows something as often as this, 0-1. */
+  bubble: 2.8,
+  says: 0.6,
   /** How much dust each raises, beside a car on a dirt road. */
   dust: { truck: 0.7, digger: 1.1, spreader: 0.35 },
 } as const;
@@ -80,6 +84,10 @@ export class LandfillWork {
   private joining = 0;
   private mouth: Mouth | undefined;
   private readonly box: LngLatBounds;
+  /** What a driver says or shows, and until when. */
+  private readonly bubbles = new Map<object, { id: string; mood: EmojiMood; says?: DialogueWork; until: number }>(); // prettier-ignore
+  private readonly told = new WeakMap<Truck, Truck['part']>();
+  private time = 0;
 
   constructor(
     landfill: Landfill,
@@ -103,6 +111,7 @@ export class LandfillWork {
       return;
     }
     this.away = 0;
+    this.time += dt;
     const [from, to] = this.yard.landfill.hours;
     const open = minutes >= from * 60 && minutes < to * 60 && windPreset !== 'storm';
     this.mouth = this.findMouth();
@@ -239,7 +248,10 @@ export class LandfillWork {
   /** Those off the road: one after another they drive off, back into the traffic. */
   private haul(dt: number) {
     const { trucks, mouth, world, run } = this;
-    for (const truck of trucks) truck.step(dt);
+    for (const truck of trucks) {
+      truck.step(dt);
+      this.remark(truck);
+    }
     const next = trucks.find(({ part }) => part === 'waits');
     const left = run?.life ? (world.service.wayLeft(run) ?? Infinity) : Infinity;
     if (next && mouth && left > LANDFILL.clears && !trucks.some(({ moves }) => moves)) {
@@ -267,13 +279,48 @@ export class LandfillWork {
     trucks.splice(trucks.indexOf(gone), 1);
   }
 
+  /** As it begins to back up somebody calls it on, and its driver is glad once it is empty. */
+  private remark(truck: Truck) {
+    const { part, mover } = truck;
+    if (this.told.get(truck) === part) return;
+    this.told.set(truck, part);
+    if (part !== 'backs' && part !== 'shuts') return;
+    if (sample(this.seed, Math.round(this.time * 10), 6) >= LANDFILL.says) return;
+    if (part === 'backs') this.bubble(mover, 'slowly', 'backing-up');
+    else this.bubble(mover, 'thumbs', 'emptied');
+  }
+  private bubble(owner: object, mood: EmojiMood, says?: DialogueWork) {
+    const id = `${this.yard.landfill.id}/${Math.round(this.time * 10)}`;
+    this.bubbles.set(owner, { id, mood, until: this.time + LANDFILL.bubble, ...(says && { says }) }); // prettier-ignore
+  }
+  /** Somebody clicks on one of the vehicles there: its driver waves, or sweats at the levers. */
+  tapped(owner: object): TapReply | undefined {
+    const mood = this.trucks.some(({ mover }) => mover === owner) ? 'wave' : this.dozers.some(({ dozer }) => dozer === owner) ? 'working' : undefined; // prettier-ignore
+    if (!mood) return;
+    this.bubble(owner, mood);
+    return { mood, temper: 0 };
+  }
+
   /** Adds all there is to see of it. `present` has whoever is a vehicle be there for a click. */
   show(
     admitted: VisibleAgent[],
     zoom: number,
     bounds: LngLatBounds | undefined,
     present: (owner: object, agent: VisibleAgent) => VisibleAgent,
+    talk?: { lines: ReadonlyMap<DialogueWork, readonly DialogueChoice[]>; emoji: boolean },
   ) {
+    for (const [owner, { until }] of this.bubbles) if (this.time > until) this.bubbles.delete(owner); // prettier-ignore
+    const says = (owner: object, agent: VisibleAgent) => {
+      const bubble = this.bubbles.get(owner);
+      if (bubble && talk) {
+        const { id, mood } = bubble;
+        const all = (bubble.says && talk.lines.get(bubble.says)) ?? [];
+        const line = all[Math.floor(sample(hashString(id), 0, 13) * all.length)];
+        if (line) agent.speech = { id, exchangeId: line.id, line: 0 };
+        else if (talk.emoji) agent.emoji = { id, subject: 'driver', mood, event: true };
+      }
+      return present(owner, agent);
+    };
     if (!this.dozers.length || bandVisibility(LIFE_ZOOM.vehicle, zoom) < 1) return;
     const { yard, trucks, seed } = this,
       { dust } = LANDFILL;
@@ -304,7 +351,7 @@ export class LandfillWork {
       const { goes } = dozer;
       const does = !goes ? 'waiting' : dozer.load ? (of === 'digger' ? 'pushing earth' : 'pushing garbage') : 'at work'; // prettier-ignore
       admitted.push(
-        present(dozer, {
+        says(dozer, {
           ...{ ...where, kind: 'vehicle', vehicle: 'bulldozer', paint: Paint.yellow },
           ...(goes ? { dusty: dust[of] } : { parked: true }),
           ...(goes === 'back' && { backs: true }),
@@ -316,19 +363,16 @@ export class LandfillWork {
       const where = place(pose.at, pose.way);
       if (!where) continue;
       admitted.push(
-        present(mover, {
+        says(mover, {
           ...{ ...where, kind: 'vehicle', vehicle: 'garbagetruck', paint: mover.paint },
           ...(v > 1 && { dusty: dust.truck }),
           ...(part === 'backs' && { backs: true }),
+          tips: part === 'tips',
           ...(part === 'tips' && { loading: true }),
           fieldLabel: `${LABELS[part]} (simulated)`,
         }),
       );
     }
-  }
-  /** What one of the vehicles there is at, for whoever clicks on it. */
-  has(owner: object): boolean {
-    return this.trucks.some(({ mover }) => mover === owner) || this.dozers.some(({ dozer }) => dozer === owner); // prettier-ignore
   }
 
   clear() {
@@ -338,5 +382,6 @@ export class LandfillWork {
     this.run = this.wait = this.mouth = undefined;
     this.trucks = [];
     this.dozers.length = 0;
+    this.bubbles.clear();
   }
 }

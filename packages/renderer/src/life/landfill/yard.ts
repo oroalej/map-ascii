@@ -13,7 +13,7 @@ export const YARD = {
   gap: 1,
   round: 8,
   /** So far to the right of the middle of the way they drive, m. */
-  right: 1.7,
+  right: 1,
 } as const;
 const TRUCK = VEHICLES.garbagetruck.length / 2;
 
@@ -35,6 +35,8 @@ export class Yard {
   readonly face: Spot;
   readonly into: Spot;
   readonly wide: number;
+  /** On which side of it that is, for who goes along it: 1 is right. */
+  readonly hand: 1 | -1;
   private readonly start: Spot;
   private readonly road: readonly Spot[];
   /** Where the other bulldozer pushes earth, from and to. */
@@ -47,7 +49,11 @@ export class Yard {
     const [start, end] = landfill.face.map((at) => this.meters(at)) as [Spot, Spot];
     this.start = start;
     this.face = unit(less(end, start));
-    this.into = [-this.face[1], this.face[0]];
+    // What they tip lies on the side of the heap.
+    const heap = landfill.heap.map((at) => less(this.meters(at), start));
+    const over = heap.reduce((all, [x, y]) => all + this.face[0] * y - this.face[1] * x, 0);
+    this.hand = over < 0 ? -1 : 1;
+    this.into = [-this.face[1] * this.hand, this.face[0] * this.hand];
     this.wide = apart(start, end);
     const room = this.wide - 2 * YARD.edge,
       many = Math.max(1, Math.floor(room / YARD.pads) + 1),
@@ -87,7 +93,7 @@ export class Yard {
       ahead: new Way([from.at, ...road.slice(0, -1), ...turn.spots]),
       back: new Way(
         Array.from({ length: 9 }, (_, i) =>
-          plus(middle, turned(way, (-i / 8) * (Math.PI / 2)), round),
+          plus(middle, turned(way, ((-i * this.hand) / 8) * (Math.PI / 2)), round),
         ),
       ),
     };
