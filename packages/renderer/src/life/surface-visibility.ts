@@ -18,6 +18,8 @@ export type LifeSurfaceFrame = {
   reach?: readonly [number, number];
   life: Uint8Array;
   agents: readonly VisibleAgent[];
+  /** Who of them isn't drawn just now (festive.ts `conceals`). */
+  conceals?: ((agent: VisibleAgent) => boolean) | undefined;
   labelsCover: (point: readonly [number, number]) => boolean;
   /** Whether a building or a tree that leans is over the ground at a point (tilt-read.ts). */
   hidden?: ((point: readonly [number, number], high?: number) => boolean) | undefined;

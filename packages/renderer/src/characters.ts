@@ -89,6 +89,7 @@ export const WORKS = {
   pothole: 0x957a60,
   cone: 0xff7a1c,
   sack: 0x808594,
+  dump: 0xb9b2a4,
   skid: 0x4a4d54,
   shards: 0xdfe8f0,
   lot: 0xb89468,

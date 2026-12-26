@@ -63,7 +63,11 @@ export class Cover {
   private tiles: ReadonlyMap<string, LifeTile>;
   /** Tiles of several zooms lie over each other while they load: the closest know best. */
   private zooms: readonly number[];
-  constructor(tiles: readonly LifeTile[]) {
+  constructor(
+    tiles: readonly LifeTile[],
+    /** Whether tractors work it there (grounds/tilled/): then it is no farm's. */
+    private taken: (place: Spot) => boolean = () => false,
+  ) {
     this.zooms = [...new Set(tiles.map(({ tile }) => tile.z))].sort((a, b) => b - a);
     this.tiles = new Map(tiles.map((at) => [`${at.tile.z}/${at.tile.x}/${at.tile.y}`, at]));
   }
@@ -78,6 +82,7 @@ export class Cover {
   at(place: Spot): boolean | undefined {
     const tile = this.tileAt(place);
     if (!tile) return undefined;
+    if (this.taken(place)) return false;
     const [col, row] = tile.into.map((at) => Math.min(SQUARES - 1, Math.floor(at / UNITS))) as [number, number]; // prettier-ignore
     return squaresOf(tile.found.life)[row * SQUARES + col] === 1;
   }

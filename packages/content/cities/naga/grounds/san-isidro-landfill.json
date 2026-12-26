@@ -1,0 +1,110 @@
+{
+  "id": "grounds/san-isidro-landfill",
+  "title": "Naga City Sanitary Landfill, San Isidro",
+  "landfill": {
+    "osm_id": "osm:way/1138241807",
+    "yard": [
+      [123.25706, 13.620806],
+      [123.257398, 13.62098],
+      [123.257683, 13.621258],
+      [123.25802, 13.621675],
+      [123.258305, 13.62171],
+      [123.258731, 13.621745],
+      [123.259087, 13.621571],
+      [123.259442, 13.621814],
+      [123.259762, 13.62204],
+      [123.260207, 13.621536],
+      [123.259869, 13.621067],
+      [123.25978, 13.620945],
+      [123.259442, 13.620563],
+      [123.259229, 13.620076],
+      [123.259087, 13.619919],
+      [123.258909, 13.620076],
+      [123.25866, 13.620284],
+      [123.258447, 13.620076],
+      [123.258554, 13.619519],
+      [123.258447, 13.619276],
+      [123.258198, 13.61912],
+      [123.257665, 13.61912],
+      [123.257387, 13.619433],
+      [123.257185, 13.619867],
+      [123.256989, 13.620215],
+      [123.256954, 13.620563],
+      [123.25706, 13.620806]
+    ],
+    "heap": [
+      [123.257387, 13.62025],
+      [123.257629, 13.620371],
+      [123.257985, 13.62025],
+      [123.258305, 13.619919],
+      [123.258511, 13.619519],
+      [123.258394, 13.619293],
+      [123.258162, 13.619172],
+      [123.257683, 13.619189],
+      [123.257451, 13.61945],
+      [123.257292, 13.619867],
+      [123.257387, 13.62025]
+    ],
+    "pit": [
+      [123.258056, 13.621119],
+      [123.258447, 13.62131],
+      [123.258873, 13.621328],
+      [123.259158, 13.621154],
+      [123.259407, 13.621084],
+      [123.259798, 13.621084],
+      [123.259424, 13.620615],
+      [123.259211, 13.619971],
+      [123.259087, 13.619971],
+      [123.258731, 13.620424],
+      [123.258376, 13.620389],
+      [123.257985, 13.620702],
+      [123.258056, 13.621119]
+    ],
+    "way": [
+      [123.2574606, 13.6208315],
+      [123.2575161, 13.6207507],
+      [123.2576455, 13.6206518],
+      [123.2577749, 13.620571],
+      [123.2578211, 13.6204901],
+      [123.2578396, 13.6204183],
+      [123.2578673, 13.6203689],
+      [123.2579228, 13.6203195],
+      [123.2579459, 13.6202745]
+    ],
+    "face": [
+      [123.2579875, 13.6199871],
+      [123.2575253, 13.620059]
+    ],
+    "deep_m": 32,
+    "push": [
+      [123.259513, 13.621397],
+      [123.258909, 13.62091]
+    ],
+    "hours": [6, 18],
+    "from": 2019
+  },
+  "status": "draft",
+  "credit": "Landfill: © OpenStreetMap contributors; contains modified Copernicus Sentinel data 2026",
+  "sources": [
+    {
+      "title": "OpenStreetMap: Naga City Sanitary Landfill",
+      "url": "https://www.openstreetmap.org/way/1138241807",
+      "note": "Its place, name and outline, and the road that leads into it (way 907314310)."
+    },
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "The gray heap, the bare pit and the tracks on 2026-04-18, 10 m to a pixel. Where on the heap the trucks tip, the bulldozers, the birds and the hours are illustrative."
+    },
+    {
+      "title": "Bicol Mail: SP highlights San Isidro sanitary landfill",
+      "url": "https://www.bicolmail.net/single-post/2017/02/23/sp-highlights-san-isidro-sanitary-landfill",
+      "note": "The council approved it in February 2017, on 4.85 hectares in San Isidro. Read as a search summary."
+    },
+    {
+      "title": "Bicol Mail: Court denies Macaraig petition",
+      "url": "https://www.bicolmail.net/single-post/2019/09/05/court-denies-macaraig-petition",
+      "note": "\"Newly opened\" by September 2019. Read as a search summary."
+    }
+  ]
+}

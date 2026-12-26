@@ -29,6 +29,20 @@ export const FestiveTopic = z.enum([
   // Whoever sets a candle on the river, and those who paddle in its procession.
   'river-candle',
   'paddlers',
+  // A school's flag ceremony: lining up, while the flag goes up, the pledge, and off to the rooms.
+  'flag-lineup',
+  'flag-raising',
+  'flag-pledge',
+  'flag-dismissed',
+  // A meet at a sports complex: those who watch, the start and the finish of a race.
+  'meet',
+  'meet-start',
+  'meet-finish',
+  // At an oval on other days: whoever jogs, a class, a game of football and a goal in it.
+  'track-jog',
+  'track-class',
+  'track-game',
+  'track-goal',
   // Whatever the event, in the rain and in a storm.
   'rain',
   'gale',
@@ -71,7 +85,9 @@ const ACCIDENT = [
 const CROWD = [
   ...['got-off', 'after-mass', 'under-cover', 'next-ride', 'haggles', 'bought'],
 ] as const;
-export const DialogueWork = z.enum([...WORKS, ...ACCIDENT, ...CROWD]);
+/** At the landfill: whoever waves a truck back to its place (`backing-up`), and its driver once it is empty. */
+const LANDFILL = ['backing-up', 'emptied'] as const;
+export const DialogueWork = z.enum([...WORKS, ...ACCIDENT, ...CROWD, ...LANDFILL]);
 export type DialogueWork = z.infer<typeof DialogueWork>;
 /** Those of them that have to do with an accident, and all others. */
 export type AccidentMoment = (typeof ACCIDENT)[number];

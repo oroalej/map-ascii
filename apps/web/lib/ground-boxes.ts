@@ -1,10 +1,12 @@
 import type { BBox } from '@atlas/shared';
 
+/** What a pack calls the outline of a ground. */
+const GROUND = new Set(['ring', 'outline', 'yard']);
 /** The outlines in a pack's `grounds/`, wherever in it they are. */
 function ringsIn(value: unknown): (readonly [number, number])[][] {
   if (!value || typeof value !== 'object') return [];
   return Object.entries(value).flatMap(([key, part]) =>
-    key === 'ring' || key === 'outline' ? [part as [number, number][]] : ringsIn(part),
+    GROUND.has(key) ? [part as [number, number][]] : ringsIn(part),
   );
 }
 

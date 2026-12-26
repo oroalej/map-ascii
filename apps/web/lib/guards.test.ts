@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { isCityMeta, isCityProcessions, isSearchIndexFile, isSubdivisionAreas } from './guards';
 import {
   isCityEmergency,
+  isCityGatherings,
   isCityHistory,
   isCityRelief,
   isCityRunoff,
@@ -386,6 +387,19 @@ describe('isCityHistory', () => {
       { ...historyFixture, builtUp: { years: [1990], west: 0, north: 1, cell: 0.1, rows: '0' } },
     ])
       expect(isCityHistory(bad)).toBe(false);
+  });
+});
+
+describe('isCityGatherings', () => {
+  const yard = { school: 'osm:way/1', at: [2, 3], size: [30, 20], faces: 0, pole: [1, -9], doors: [[0, -14]] }; // prettier-ignore
+  const file = { version: 1, calendar: { terms: [], holidays: [] }, venues: [], yards: [yard] };
+  it('accepts a yard with its flagpole', () => {
+    expect(isCityGatherings(file)).toBe(true);
+  });
+  it('rejects a missing file and one with a yard that has no flagpole', () => {
+    const bare = { ...yard, pole: undefined };
+    for (const bad of [null, {}, { ...file, yards: [bare] }, { ...file, venues: undefined }])
+      expect(isCityGatherings(bad)).toBe(false);
   });
 });
 
