@@ -2803,16 +2803,24 @@ const Accidents = z.strictObject({
 
 const StallRows = z
   .array(
-    z.strictObject({
-      id: PackId,
-      roads: z
-        .array(OsmWayId)
-        .min(1)
-        .refine((ids) => new Set(ids).size === ids.length, 'duplicate road'),
-      hours: LocalHours,
-      spacing_m: z.number().min(4).max(60),
-      source: z.union([Source, z.array(Source).min(1)]),
-    }),
+    z
+      .strictObject({
+        id: PackId,
+        roads: z
+          .array(OsmWayId)
+          .min(1)
+          .refine((ids) => new Set(ids).size === ids.length, 'duplicate road'),
+        hours: LocalHours,
+        spacing_m: z.number().min(3).max(60).optional(),
+        shoppers: z
+          .strictObject({ per_100m: z.number().min(1).max(150), hours: RhythmCurve })
+          .optional(),
+        source: z.union([Source, z.array(Source).min(1)]),
+      })
+      .refine(
+        (row) => row.spacing_m ?? row.shoppers,
+        'a row needs stalls (spacing_m), shoppers or both',
+      ),
   )
   .min(1)
   .max(12)
