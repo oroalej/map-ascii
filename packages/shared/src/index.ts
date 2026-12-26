@@ -2,6 +2,7 @@ export * from './climate';
 export * from './clock';
 export * from './emoji';
 export * from './facades';
+export * from './names';
 export * from './fresh';
 export type * from './voices';
 export * from './attribution';

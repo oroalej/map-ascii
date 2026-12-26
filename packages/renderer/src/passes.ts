@@ -85,7 +85,12 @@ import {
 } from './labels';
 import { labelScreenArea } from './label-candidates';
 import { labelIntersectsArea, type Box, type LabelLayout } from './label-layout';
-import type { LabelMemory, LabelMemoryEntry, LabelOrderKey } from './label-stability';
+import type {
+  LabelMemory,
+  LabelMemoryEntry,
+  LabelOrderKey,
+  PlaceStability,
+} from './label-stability';
 import { cellBits, windowShareUniform } from './life/config';
 import { LIFE_OCCLUDERS } from './life/surface-visibility';
 import type { LifeGrid } from './life/draw';
@@ -443,6 +448,7 @@ export function overlayPass(
   { streetText }: Programs,
   focus: readonly number[] = [],
   commitMemory = true,
+  names: Pick<PlaceStability, 'selected' | 'clear'> = {},
 ): LabelCandidate[] {
   const { labelDev } = view;
   const buffers = overlayBuffers(targets);
@@ -464,6 +470,7 @@ export function overlayPass(
       memory,
       focus,
       commitMemory,
+      ...names,
       screen: labelScreenArea(view, placement.grid),
       order: buffers.order,
     },
