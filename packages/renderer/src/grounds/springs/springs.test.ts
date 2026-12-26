@@ -56,7 +56,7 @@ it('has steam over the hot pool only, and lets the wind carry it off', () => {
     for (let t = 0; t <= seconds; t += 0.2) {
       const touch = steam.update({ ...VIEW, minutes: 390, clock: t, ...more }, t ? 0.2 : undefined);
       if (t + 0.2 <= seconds || !touch) continue;
-      const [x, y] = metersTo(touch.at as [number, number]);
+      const [x, y] = metersTo(touch.at);
       touch.draw!({ age: 0, wide: 0.6, tall: 1, night: 0, mark: (_, col, row) => marks.push([x + col * 0.6, y + row]), bird: () => {}, art: () => {} }); // prettier-ignore
     }
     return marks;

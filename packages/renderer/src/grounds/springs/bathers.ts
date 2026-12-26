@@ -94,7 +94,7 @@ export function partiesAt(minutes: number, [opens, closes]: readonly [number, nu
   if (hour < opens || hour >= closes) return 0;
   const { most } = BATHERS;
   const i = most.findIndex(([at]) => at > hour);
-  if (i < 1) return i < 0 ? most.at(-1)![1] : most[0]![1];
+  if (i < 1) return i < 0 ? most.at(-1)![1] : most[0][1];
   const [[from, a], [to, b]] = [most[i - 1]!, most[i]!];
   return Math.max(1, Math.round(a + ((b - a) * (hour - from)) / (to - from)));
 }

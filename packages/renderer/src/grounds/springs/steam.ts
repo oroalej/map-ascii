@@ -144,9 +144,9 @@ export class Steam {
     const soon = 1 - Math.exp(-dt / STEAM.ease);
     for (const puff of this.puffs) {
       const { at, goes, own } = puff;
-      const speed = air + STEAM.gust * (gust?.(...(ground.lngLat(at) as [number, number])) ?? 0) * puff.feels; // prettier-ignore
+      const speed = air + STEAM.gust * (gust?.(...(ground.lngLat(at))) ?? 0) * puff.feels; // prettier-ignore
       for (const axis of [0, 1] as const) {
-        goes[axis] += (dir[axis]! * speed + own[axis] - goes[axis]) * soon;
+        goes[axis] += (dir[axis] * speed + own[axis] - goes[axis]) * soon;
         at[axis] += goes[axis] * dt;
       }
       puff.since += dt;
