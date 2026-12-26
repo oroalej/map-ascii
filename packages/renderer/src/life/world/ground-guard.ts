@@ -248,7 +248,8 @@ export function* groundGuardSteps(
               width: VEHICLES.cart.width * o.scale,
             },
           ]);
-          (queryOnly ??= new Occupancy()).set(s, [out[1]!]);
+          // One at the end of their stall is no more in the way than that is.
+          if (!s.tucked) (queryOnly ??= new Occupancy()).set(s, [out[1]!]);
         }
       }
     }

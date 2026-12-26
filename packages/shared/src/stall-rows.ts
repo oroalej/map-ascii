@@ -23,9 +23,22 @@ export type Strollers = {
   /** How fast traffic drives through it at its fullest, m/s. */
   pace: number;
 };
-/** How full a street is, 0–1. */
-export const shoppersAt = (of: Shoppers, now: { minutes: number; weekday: number }): number =>
-  'evening' in of ? tablesTaken(of.evening, now) : curveAt(of.hours, now.minutes);
+
+/**
+ * How full the street of a row is at a time of day, 0-1: there is nobody once its stalls are closed.
+ * Only an evening out asks which day it is.
+ */
+export function shoppersAt(
+  { hours, shoppers }: Omit<StallRow, 'id' | 'roads'>,
+  minutes: number,
+  weekday = 0,
+) {
+  if (shoppers && 'evening' in shoppers) return tablesTaken(shoppers.evening, { minutes, weekday });
+  const { from, to } = hours,
+    hour = minutes / 60;
+  const open = to < from ? hour >= from || hour < to : hour >= from && hour < to;
+  return shoppers && open ? curveAt(shoppers.hours, minutes) : 0;
+}
 export type StallRowConfig = StallRow & { source: Source | Source[] };
 /** What the map needs of them; the sources stay in the pack. */
 export const runtimeStallRows = (rows: readonly StallRowConfig[]): StallRow[] =>

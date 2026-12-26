@@ -8,6 +8,11 @@ const row = {
   spacing_m: 7,
   source: { title: 'Market ordinance' },
 };
+const curve = [
+  [5, 0],
+  [8, 1],
+  [19, 0],
+];
 const accepts = (stalls: unknown) => CityLife.safeParse({ source: 'Illustrative', stalls }).success;
 
 it('takes streets with stalls, each with a source', () => {
@@ -20,8 +25,14 @@ it('takes streets with stalls, each with a source', () => {
     { ...row, roads: ['osm:way/12', 'osm:way/12'] },
     { ...row, roads: ['Fish Street'] },
     { ...row, spacing_m: 1 },
+    { ...row, spacing_m: undefined },
+    { ...row, shoppers: { per_100m: 0, hours: curve } },
   ])
     expect(accepts([wrong]), JSON.stringify(wrong)).toBe(false);
+  // A street that is only full of people needs no stalls.
+  const shoppers = { per_100m: 60, hours: curve };
+  expect(accepts([{ ...row, shoppers }])).toBe(true);
+  expect(accepts([{ ...row, spacing_m: undefined, shoppers }])).toBe(true);
   expect(accepts([row, row])).toBe(false);
   expect(source.title).toBeTruthy();
 });

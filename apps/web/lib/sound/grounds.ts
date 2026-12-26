@@ -9,6 +9,8 @@ import {
   type RuntimeCityLife,
   type RuntimeLifeSounds,
   type SchoolSchedule,
+  shoppersAt,
+  type StallRow,
 } from '@atlas/shared';
 import type { Air } from './air';
 import type { LoopName, ShotName } from './synth';
@@ -18,6 +20,12 @@ import { around, clamp, closeness, fade, hearFrom, inHours, ramp, share, spread 
 
 /** A place from the city pack, found on the map. */
 export type Site = { id: string; lng: number; lat: number };
+/** The markets, when they are open, and how full their streets are by the hour, if the pack says so. */
+type Markets = {
+  sites: readonly Site[];
+  hours: { from: number; to: number };
+  crowds?: readonly Pick<StallRow, 'hours' | 'shoppers'>[] | undefined;
+};
 /** What the city pack says about the places in it. */
 export type LocalGrounds = Pick<RuntimeLifeSounds, 'videoke'> &
   Pick<RuntimeCityLife, 'rhythm' | 'rhythm_days'> & {
@@ -25,7 +33,7 @@ export type LocalGrounds = Pick<RuntimeLifeSounds, 'videoke'> &
     churches?: readonly Site[];
     /** The service that is listened to, from one look at the map to the next. */
     mass?: Mass;
-    markets?: { sites: readonly Site[]; hours: { from: number; to: number } };
+    markets?: Markets;
   };
 
 const SHOPS = ['building_daytime', 'building_market', 'building_station'] as const;
@@ -91,6 +99,14 @@ function atChurch(s: Surroundings, { churches, schedules }: LocalGrounds) {
 const open = ({ from, to }: { from: number; to: number }, hour: number) =>
   from < to ? around(hour, from, to, 0.5) : inHours({ from, to }, hour) ? 1 : 0;
 
+/** Whether the markets are open, and how full they are, 0-1. */
+function marketDay(markets: Markets | undefined, minutes: number) {
+  if (!markets) return { opens: 0, full: 0 };
+  const { hours, crowds } = markets;
+  const full = crowds?.length ? Math.max(...crowds.map((of) => shoppersAt(of, minutes))) : 1;
+  return { opens: open(hours, minutes / 60), full };
+}
+
 function shopsOpen(hour: number, { open: from, close } = DEFAULT_SHOPS) {
   return open({ from: minutesOf(from) / 60, to: minutesOf(close) / 60 }, hour);
 }
@@ -118,6 +134,7 @@ export function groundLoops(
   if (since === undefined) mass.leave();
   const rite = since === undefined ? undefined : mass.step(since, s.month, seconds);
   const market = nearest(s, carryOf('market'), local.markets?.sites);
+  const { opens, full } = marketDay(local.markets, s.minutes);
   const mall = spread(s, ['building_market']);
   const service: ReturnType<typeof groundLoops> = rite
     ? [[rite.name, close * fade(church.level), church.pan, church.level, rite.turn]]
@@ -140,12 +157,7 @@ export function groundLoops(
     sung,
     ['schoolyard', campus * yard * (1 - 0.85 * air.rain), school.pan],
     ['lesson', campus * lesson, school.pan],
-    [
-      'market',
-      close * fade(market.level) * (local.markets ? open(local.markets.hours, hour) : 0),
-      market.pan,
-      market.level,
-    ],
+    ['market', close * fade(market.level) * (0.55 + 0.45 * full) * opens, market.pan, market.level],
     ['mall', ramp(16, 19, s.zoom) * indoors * shopsOpen(hour, schedules?.shops), mall.pan],
   ];
 }
@@ -168,6 +180,7 @@ export function groundCalls(
   const free = weekdays.includes(s.weekday) ? minutesOf(out) / 60 : 8;
   const play = around(hour, free + 0.5, 18, 0.5) * dry;
   const market = nearest(s, carryOf('vendorCall'), local.markets?.sites);
+  const { opens, full } = marketDay(local.markets, s.minutes);
   const pitch = spread(s, ['pitch']);
   const clock = { minutes: s.minutes, weekday: s.weekday };
   const shops = shopsOpen(hour, schedules?.shops);
@@ -227,9 +240,7 @@ export function groundCalls(
     ...home,
     {
       name: 'vendorCall',
-      perMinute: local.markets
-        ? 7 * market.level * open(local.markets.hours, hour) * (1 - 0.7 * air.rain)
-        : 0,
+      perMinute: 7 * market.level * opens * (0.35 + 0.65 * full) * (1 - 0.7 * air.rain),
       level: close * fade(market.level),
       pan: market.pan,
     },

@@ -160,7 +160,7 @@ export class Crowds {
       else if (looks) life.packed = packedStreets(life, life.packed);
     }
     const busy = clamp(this.world.lastLevels?.person ?? 1);
-    fillMarkets(tiles.values(), { ...(now ?? { minutes: 0, weekday: 0 }), rain, busy }, !!now);
+    fillMarkets(tiles.values(), { ...(now ?? { minutes: 0 }), rain }, !!now);
     if (!near || !viewContext || !now) {
       if (this.net) this.clear();
       return;
@@ -190,7 +190,7 @@ export class Crowds {
     const { clock, signalOffsets: offsets } = this.world;
     const lights = { clock, offsets };
     this.waves.step(dt, busy, lights, net, view, traffic, fresh);
-    this.market.step(dt, { ...now, rain, busy }, net, view, traffic, fresh);
+    this.market.step(dt, { ...now, rain }, net, view, traffic);
     let more: number = CROWDS.drier;
     const dryBy = (trail: Trail) => {
       let dry = this.dry.get(trail);

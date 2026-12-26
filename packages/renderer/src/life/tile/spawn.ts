@@ -270,17 +270,20 @@ export function* spawnStalls(life: TileLife): Generator<void, void, void> {
 export function* spawnStallRows(life: TileLife): Generator<void, void, void> {
   const { geo, perMeter } = life;
   const paints = VEHICLES.cart.paints;
-  for (const row of life.stallRows) {
+  const rows = life.stallRows.map((row) => ({ row, roads: new Set(row.roads.map(hashString)) }));
+  for (const { row, roads } of rows) {
+    if (!row.shoppers) continue;
+    const market: MarketRow = { row, full: 0 };
+    for (let line = 0; line < geo.kinds.length; line++)
+      if (roads.has(geo.lineIds?.[line] ?? -1)) life.marketLines.set(line, market);
+  }
+  for (const { row, roads } of rows) {
+    if (!row.spacing_m) continue;
     const rng = random(life.routingSeed ^ hashString(row.id));
-    const roads = new Set(row.roads.map(hashString));
     const hours = [row.hours.from * 60, row.hours.to * 60] as const;
     const { apart, least, back } = MARKET_STREET;
-    const market: MarketRow | undefined = row.shoppers && { shoppers: row.shoppers, full: 0 };
+    const market = !!row.shoppers;
     const [close, far] = market ? apart : [0.9, 1.1];
-    if (market)
-      for (let line = 0; line < geo.kinds.length; line++)
-        if (roads.has(geo.lineIds?.[line] ?? -1)) life.marketLines.set(line, market);
-    if (!row.spacing_m) continue;
     const spacing = row.spacing_m * perMeter;
     const pick = <T>(among: readonly T[]) => among[Math.floor(rng() * among.length)]!;
     for (const side of [1, -1] as const) {
@@ -307,11 +310,12 @@ export function* spawnStallRows(life: TileLife): Generator<void, void, void> {
             district: 'city',
             hours,
           };
-          const cover = market && coverOf(rng);
+          const cover = market ? coverOf(rng) : undefined;
           if (cover) stall.cover = cover;
           if (market) stall.room = (STALL_ROWS.curb + more - MARKET_STREET.close) * perMeter;
           if (
             inTile(stall) &&
+            !(market && life.junctionIndex.near(line, ahead, MARKET_STREET.corner * perMeter)) &&
             life.roadTerrain.access.allows(life.groundBodies(stall), false) &&
             life.stalls.every(
               (s) => Math.hypot(s.x - stall.x, s.y - stall.y) > (market ? least : 0.8) * spacing,

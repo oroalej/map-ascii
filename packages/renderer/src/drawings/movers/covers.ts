@@ -4,23 +4,15 @@
  */
 import { clamp } from '../../math';
 import type { VisibleAgent } from '../../life/simulate';
-import type { StallCover } from '../../life/market-street';
+import { SHEETS, type StallCover, UMBRELLAS } from '../../life/market-street';
 import { Flag } from '../../shaders/drawings/agents';
 import { artCells, type Stamp } from '../stamps';
 import { STALL_ROOM, TALL } from './figures';
-import { add } from './list';
+import { middleOf } from './facing';
+import { add, count, list } from './list';
 import type { Pen } from './pen';
+import { STRIDE } from './sheet';
 import { figure } from './stamp';
-
-/** The cloth of the umbrellas, every other panel; and the sheets, and their stripes. */
-const UMBRELLAS = [
-  ...[[0xff3b3b, 0xffe04a], [0x2f8dff, 0xf4f4f4], [0x35d07a, 0xffe04a], [0xff5fae, 0xf4f4f4]],
-  ...[[0xffb52e, 0xff3b3b], [0x9a6bff, 0x6fe3ff], [0xf4f4f4, 0xff3b3b], [0x22c7c7, 0xffb52e]],
-] as const; // prettier-ignore
-const SHEETS = [
-  ...[[0x3f8cff, 0x9cc4ff], [0xff8a3c, 0xffc08a], [0x3fc46a, 0xf4f4f4], [0xff4f4f, 0xf4f4f4]],
-  ...[[0xd8d2c0, 0x9c947f], [0xf2c53d, 0xfff0b0], [0xc76bff, 0xf0c8ff]],
-] as const; // prettier-ignore
 
 /** How far towards the vendor an umbrella's middle is, and a sheet's, of how far off they stand. */
 const BACK = { umbrella: 0.62, sheet: 0.55 } as const;
@@ -72,8 +64,9 @@ export function sheetStamp(
           return line(end ? -ay : ax, end ? ax : ay) + (up || left ? 'l' : 'd');
         }
         if (weave === 1) return Math.floor(u / 1.5 + 99) & 1 ? '=a' : '#p';
-        if (weave === 2) return (Math.floor(u / 3 + 99) + Math.floor(v / 3 + 99)) & 1 ? '%a' : '#p';
-        return Math.abs(v) < aspect / 2 && large ? '=a' : '#p';
+        if (weave === 2)
+          return (Math.floor(u / 3 + 99) + Math.floor(v / 3 + 99.5)) & 1 ? '%a' : '#p';
+        return deep > 4 * aspect && Math.abs(v) < aspect / 2 ? '=a' : '#p';
       }),
     ),
   );
@@ -81,7 +74,24 @@ export function sheetStamp(
 
 const pick = <T>(of: readonly T[], share: number) => of[Math.floor(share * of.length)]!;
 
-export function cover(pen: Pen, agent: VisibleAgent, look: StallCover, x: number, y: number) {
+/** Has the pointer find somebody by the cloth over them, if it was laid out as the one after `before`. */
+export function pressable(pen: Pen, { inspectionId }: VisibleAgent, before: number) {
+  if (count <= before || inspectionId === undefined) return;
+  const [col, row, , , cols, rows] = list.subarray(before * STRIDE) as unknown as number[];
+  // Without the margin, but for half a character.
+  const reach = [((cols! - 1) / 2) * pen.box[0], ((rows! - 1) / 2) * pen.box[1]] as const;
+  pen.parasols.set(inspectionId, { at: middleOf(pen, col!, row!, cols!, rows!), reach });
+}
+
+/** `over`: the stall itself is drawn just before it. */
+export function cover(
+  pen: Pen,
+  agent: VisibleAgent,
+  look: StallCover,
+  x: number,
+  y: number,
+  over: boolean,
+) {
   const { box, rx, ry, size, wide } = pen;
   if (size > 3) return;
   const { form, tone, weave } = look;
@@ -97,9 +107,11 @@ export function cover(pen: Pen, agent: VisibleAgent, look: StallCover, x: number
     off = BACK[form] * Math.min((cols * box[0]) / Math.max(1e-6, Math.abs(sx)), (rows * box[1]) / Math.max(1e-6, Math.abs(sy))), // prettier-ignore
     along = (look.along / wide) * box[0];
   const [cx, cy] = [x + sx * off - sy * along, y + sy * off + sx * along];
-  const flags = pen.flags;
+  const flags = pen.flags,
+    before = count;
   pen.flags |= Flag.bare | Flag.high;
-  pen.body = pen.riding = true;
+  pen.body = true;
+  pen.riding = over;
   if (form === 'umbrella') {
     const [cloth, between] = pick(UMBRELLAS, tone);
     pen.casting = { height: TALL.thin, up: TALL.parasol };
@@ -116,9 +128,10 @@ export function cover(pen: Pen, agent: VisibleAgent, look: StallCover, x: number
       pen,
       `sheet${way}/${long}x${deep}/${woven}`,
       () => sheetStamp(way, long, deep, aspect, woven),
-      ...[cx, cy, cloth!, between!, between!],
+      ...[cx, cy, cloth, between, between],
     );
   }
   pen.body = pen.riding = false;
   pen.flags = flags;
+  pressable(pen, agent, before);
 }

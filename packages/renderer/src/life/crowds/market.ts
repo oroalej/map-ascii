@@ -3,11 +3,13 @@
  * look at what there is, haggle and go on with one more bag, past each other and out of the way of
  * whoever drives through. They know their street as so far along it and so far to its right, m.
  */
-import { type Shoppers, shoppersAt, type StallRow } from '@atlas/shared';
+import { shoppersAt, type StallRow } from '@atlas/shared';
 import { between, clamp, type Point } from '../../math';
+import { inHours } from '../config';
 import { inTile } from '../geometry';
-import type { MarketRow } from '../market-street';
+import { eveningOf, type MarketRow } from '../market-street';
 import { hashString, random } from '../random';
+import type { Stall } from '../tile/actors';
 import type { TileLife } from '../tile/tile-life';
 import { turnTo, type Figure } from './afoot';
 import { alone, family } from './company';
@@ -66,11 +68,14 @@ export const MARKET = {
   flow: 0.06,
   /** The view is asked for every so many m of a street. */
   spots: 3,
+  /** So often it is looked whether an event has the street, s. */
+  closes: 1,
 } as const;
 const SALT = 0x6d6b_7474;
 
 /** Where one stands at a stall: so far along the street, on its right (1) or left. */
 type Front = {
+  stall: Stall;
   at: number;
   off: number;
   side: 1 | -1;
@@ -114,6 +119,13 @@ export type MarketWay = {
   fronts: readonly Front[];
   gates: readonly Gate[];
   spots: readonly Spot[];
+  /** Which of those are in view or near it, how many, and which of them were not in the step before. */
+  shown: Uint8Array;
+  many: number;
+  fresh: number[];
+  /** An event has the street; and its doors are still to be found on the ground as it is now. */
+  closed: boolean;
+  stale: boolean;
   /** In order along the street. */
   folk: Shopper[];
   /** What drives there now. */
@@ -125,11 +137,12 @@ export type MarketWay = {
 const oneOf = <T>(of: readonly T[], rng: () => number): T | undefined =>
   of[Math.floor(rng() * of.length)];
 
-export type MarketSigns = { minutes: number; weekday: number; rain: number; busy: number };
+export type MarketSigns = { minutes: number; weekday?: number; rain: number };
 
 export class Market {
   ways: MarketWay[] = [];
-  private known: { streets?: object; rows?: readonly StallRow[] } = {};
+  private known: { streets?: object; ground?: object; rows?: readonly StallRow[] } = {};
+  private asked = 0;
   private readonly rng = random(SALT);
   private seeds = 0;
 
@@ -143,44 +156,50 @@ export class Market {
   }
   private empty(way: MarketWay) {
     for (const one of way.folk) leave(one);
-    way.folk.length = 0;
-    way.owed = 0;
+    way.folk.length = way.owed = way.many = 0;
+    way.shown.fill(0);
   }
 
-  step(
-    dt: number,
-    signs: MarketSigns,
-    net: CrowdNet,
-    view: View,
-    traffic: Traffic,
-    fresh: boolean,
-  ) {
-    const rows = this.rows();
-    if (this.known.streets !== net.streets || this.known.rows !== rows) this.learn(net, rows);
+  step(dt: number, signs: MarketSigns, net: CrowdNet, view: View, traffic: Traffic) {
+    const rows = this.rows(),
+      { known } = this;
+    if (known.streets !== net.streets || known.ground !== net.ground || known.rows !== rows)
+      this.learn(net, rows);
     if (!this.ways.length) return;
-    const wet = signs.rain >= MARKET.rain;
-    const wanted = this.ways.map((way) => this.wanted(way, signs, view));
-    const all = wanted.reduce((sum, { most }) => sum + most, 0),
-      share = Math.min(1, MARKET.most / Math.max(1, all));
-    this.ways.forEach((way, i) => {
-      const { spots, most } = wanted[i]!;
-      if (!spots.length) {
+    // One street a step, as walls are searched for them.
+    const stale = this.ways.find((way) => way.stale);
+    if (stale) Object.assign(stale, { gates: gatesOf(stale, net), stale: false });
+    const wet = signs.rain >= MARKET.rain,
+      asks = (this.asked -= dt) <= 0;
+    if (asks) this.asked = MARKET.closes;
+    let all = 0;
+    for (const way of this.ways) {
+      looks(way, view, asks);
+      all += wanted(way, signs, wet);
+    }
+    const share = Math.min(1, MARKET.most / Math.max(1, all));
+    const moved: Shopper[] = [];
+    for (const way of this.ways) {
+      if (!way.many) {
         if (way.folk.length) this.empty(way);
-        return;
+        continue;
       }
-      this.fill(way, spots, most * share, dt, wet, view, fresh);
-      way.cars = carsOn(way, traffic);
-      crowd(way.folk);
-      let kept = 0;
+      this.fill(way, wanted(way, signs, wet) * share, dt, wet, view);
       const { folk } = way;
+      if (!folk.length) continue;
+      way.cars = carsOn(way, traffic);
+      crowd(folk);
+      let kept = 0;
       for (const one of folk)
-        if (this.move(one, dt, signs, wet) && view.near(one, 2 * MARKET.beyond)) {
-          // Whoever goes on into the next street is in its list from now on.
+        // Whoever goes home is gone once nobody sees them.
+        if (this.move(one, dt, signs, wet) && view.near(one, one.done ? 3 : 2 * MARKET.beyond)) {
           if (one.way === way) folk[kept++] = one;
-          else one.way.folk.push(one);
+          else moved.push(one);
         } else leave(one);
       folk.length = kept;
-    });
+    }
+    // Whoever went on into the next street is in its list from now on.
+    for (const one of moved) one.way.folk.push(one);
   }
 
   *people(): Generator<readonly [Shopper, boolean, Doing | undefined]> {
@@ -201,101 +220,77 @@ export class Market {
       }
   }
 
-  /** Takes in the streets of the market, and the stalls and doors along them. */
+  /**
+   * Takes in the streets of the market, and the stalls along them. Whatever is as it was keeps its
+   * people and what they are at, though other tiles came or went.
+   */
   private learn(net: CrowdNet, rows: readonly StallRow[]) {
-    this.known = { streets: net.streets, rows };
     const { plan, streets, ground } = net;
+    this.known = { streets, ground, rows };
     const byRoad = new Map<number, StallRow>();
     for (const row of rows) if (row.shoppers) for (const id of row.roads) byRoad.set(hashString(id), row); // prettier-ignore
-    const before = this.ways;
+    const before = new Set(this.ways);
     this.ways = [];
-    if (!byRoad.size) return before.forEach((way) => this.empty(way));
-    const stalls = [...this.tiles()].flatMap(({ tile, stalls }) =>
-      stalls.flatMap((s) => (s.hours && inTile(s) ? [{ ...plan.from(tile, s), hours: s.hours }] : [])),
-    ); // prettier-ignore
-    for (const link of streets.links) {
+    const stalls: (Point & { stall: Stall })[] = [];
+    if (byRoad.size)
+      for (const { tile, stalls: of } of this.tiles())
+        for (const stall of of)
+          if (stall.hours && inTile(stall)) stalls.push({ ...plan.from(tile, stall), stall });
+    for (const link of byRoad.size ? streets.links : []) {
       const row = byRoad.get(link.id);
       if (!row) continue;
-      const half = link.width / 2;
-      const spots: Spot[] = [];
-      for (let at = 0; at < link.length; at += MARKET.spots) spots.push({ at, ...pointOn(link, at) }); // prettier-ignore
-      const fronts: Front[] = [];
-      for (const stall of stalls) {
-        const spot = nearestOn(link, stall);
-        const far = spot && Math.abs(spot.off);
-        if (!far || far > half + 3) continue;
-        const side = spot.off > 0 ? 1 : -1,
-          off = side * clamp(far - MARKET.front, MARKET.middle, half);
-        fronts.push({ at: spot.at, off, side, hours: stall.hours });
-      }
-      const gates: Gate[] = [];
-      for (let at = MARKET.doors / 2; at < link.length; at += MARKET.doors)
-        for (const side of [1, -1] as const) {
-          // Between two stalls, not through one.
-          const by = fronts.some((f) => f.side === side && Math.abs(f.at - at) < MARKET.gap);
-          if (by) continue;
-          const { x, y, hx, hy } = pointOn(link, at),
-            [ox, oy] = [-hy * side, hx * side],
-            out = half + 0.4;
-          const door = doorFrom({ x: x + ox * out, y: y + oy * out }, { x: ox, y: oy }, ground, MARKET.door); // prettier-ignore
-          if (door) gates.push({ ...door, at, off: side * (half - MARKET.edge) });
-        }
-      this.ways.push({ link, row, half, fronts, gates, spots, folk: [], cars: [], owed: 0 });
+      let way: MarketWay | undefined;
+      for (const old of before) if (old.row === row && same(old.link, link)) way = old;
+      if (way) {
+        before.delete(way);
+        // Its corners are new ones all the same.
+        way.link = link;
+        way.stale = true;
+      } else way = newWay(link, row);
+      way.fronts = frontsOf(way, stalls);
+      for (const one of way.folk) if (one.front && !way.fronts.includes(one.front)) leave(one);
+      this.ways.push(way);
     }
-    // Another tile came or went: whoever is there stays there.
-    for (const old of before)
-      for (const one of old.folk) {
-        const way = this.ways.find(
-          ({ link }) => link.id === old.link.id && nearestOn(link, one, 6),
-        );
-        const spot = way && nearestOn(way.link, one, 6);
-        if (!way || !spot) continue;
-        const ahead = pointOn(way.link, spot.at),
-          then = pointOn(old.link, one.at);
-        if (ahead.hx * then.hx + ahead.hy * then.hy < 0) {
-          [one.dir, one.keeps] = [one.dir === 1 ? -1 : 1, -one.keeps];
-          [one.v, one.w] = [-one.v, -one.w];
-        }
+    // Where a street is cut in other pieces now, whoever is there stays there.
+    for (const { folk, link: old } of before)
+      for (const one of folk) {
         leave(one);
+        const then = pointOn(old, one.at);
+        let to: { way: MarketWay; spot: NonNullable<ReturnType<typeof nearestOn>> } | undefined;
+        for (const way of this.ways) {
+          const spot =
+            way.link.id === old.id && nearestOn(way.link, one, way.half + MARKET.door + 1);
+          if (spot && (!to || Math.abs(spot.off) < Math.abs(to.spot.off))) to = { way, spot };
+        }
+        if (!to) continue;
+        const { way, spot } = to;
+        if (spot.hx * then.hx + spot.hy * then.hy < 0) {
+          one.dir = one.dir === 1 ? -1 : 1;
+          [one.keeps, one.v, one.w] = [-one.keeps, -one.v, -one.w];
+        }
+        if (one.phase !== 'goes') [one.phase, one.gate] = ['walks', undefined];
         Object.assign(one, { at: spot.at, off: spot.off, way });
         way.folk.push(one);
       }
   }
 
-  /** The part of a street that is seen, and how many shoppers belong there now. */
-  private wanted(way: MarketWay, signs: MarketSigns, view: View) {
-    const spots = way.spots.filter((spot) => view.near(spot, MARKET.beyond)),
-      { shoppers, hours } = way.row,
-      hour = signs.minutes / 60;
-    if (!spots.length || !shoppers) return { spots: [], most: 0 };
-    if (hour < hours.from || hour >= hours.to || spots.some((spot) => view.closed?.(spot)))
-      return { spots, most: 0 };
-    const share = fullOf(shoppers, signs);
-    return { spots, most: ((spots.length * MARKET.spots) / 100) * shoppers.per_100m * share };
-  }
-
   /** Has some come or go, until there are as many as there should be. */
-  private fill(
-    way: MarketWay,
-    spots: readonly Spot[],
-    most: number,
-    dt: number,
-    wet: boolean,
-    view: View,
-    fresh: boolean,
-  ) {
-    const { folk, gates } = way,
+  private fill(way: MarketWay, most: number, dt: number, wet: boolean, view: View) {
+    const { folk, gates, spots, shown, fresh, many, link } = way,
       { rng } = this;
-    const from = spots[0]!.at,
-      to = spots.at(-1)!.at + MARKET.spots;
-    const stay = folk.reduce((sum, { done }) => sum + +!done, 0);
-    if (fresh) {
-      for (let i = stay; i < most; i++) {
-        const at = Math.min(way.link.length, between([from, to], rng()));
-        folk.push(this.shopper(way, at, wet, 'walks'));
-      }
+    const walks = (at: number) => folk.push(this.shopper(way, Math.min(link.length, at), wet, 'walks')); // prettier-ignore
+    if (fresh.length) {
+      // Nobody has seen this part of the street: its shoppers have been there all along.
+      let there = 0;
+      for (const one of folk) there += +(!one.done && fresh.includes(spotOf(way, one.at)));
+      const lacks = (most * fresh.length) / many - there;
+      for (let i = Math.floor(lacks + rng()); i > 0; i--)
+        walks((oneOf(fresh, rng)! + rng()) * MARKET.spots);
       return;
     }
+    const stays = (one: Shopper) => !one.done && !!shown[spotOf(way, one.at)];
+    let stay = 0;
+    for (const one of folk) stay += +stays(one);
     const lacks = Math.round(most) - stay;
     if (!lacks) return;
     way.owed += Math.sign(lacks) * dt * Math.max(0.4, MARKET.flow * Math.max(most, stay));
@@ -303,18 +298,22 @@ export class Market {
     if (Math.abs(way.owed) < 1) return;
     way.owed -= Math.sign(lacks);
     if (lacks < 0) {
-      const one = oneOf(folk, rng);
-      if (one) one.done = true;
+      const one = oneOf(folk.filter(stays), rng)!;
+      one.done = true;
+      if (!gates.length) one.dir = one.at > link.length / 2 ? 1 : -1;
       return;
     }
-    // Out of sight they are just there; else they come out of a door.
-    const far = oneOf(spots, rng)!,
-      gate = oneOf(gates, rng);
-    if (!view.near(far, 3)) folk.push(this.shopper(way, far.at, wet, 'walks'));
-    else if (gate) {
+    // Out of sight they are just there; else they come out of a door, or from the end of the street.
+    const far = oneOf(spots.filter((_, i) => shown[i]), rng)!; // prettier-ignore
+    if (!view.near(far, 3)) return void walks(far.at);
+    const gate = oneOf(gates.filter(({ at }) => shown[spotOf(way, at)]), rng); // prettier-ignore
+    if (gate) {
       const one = this.shopper(way, gate.at, wet, 'comes');
       Object.assign(one, { x: gate.x, y: gate.y, off: gate.off, gate });
       folk.push(one);
+    } else if (!gates.length && !way.stale) {
+      const end = [0, spots.length - 1].find((i) => shown[i]);
+      if (end !== undefined) walks(end && link.length);
     }
   }
 
@@ -390,7 +389,7 @@ export class Market {
     one.w += (w - one.w) * Math.min(1, dt * 6);
     one.at += one.v * dt;
     one.off = clamp(one.off + one.w * dt, -half - 0.7, half + 0.7);
-    if (one.at < 0 || one.at > link.length) this.turns(one);
+    if ((one.at < 0 || one.at > link.length) && !this.turns(one)) return false;
     const { x, y, hx, hy } = pointOn(one.way.link, one.at);
     const to = { x: x - hy * one.off, y: y + hx * one.off };
     const [dx, dy] = [to.x - one.x, to.y - one.y],
@@ -428,7 +427,7 @@ export class Market {
     const [least, most] = MARKET.next;
     const free = one.way.fronts.filter(({ at, hours, taken }) => {
       const far = (at - one.at) * one.dir;
-      return !taken && far > least && far < most && minutes >= hours[0] && minutes < hours[1];
+      return !taken && far > least && far < most && inHours(minutes, hours);
     });
     const front = oneOf(free, this.rng);
     if (!front) return;
@@ -436,7 +435,7 @@ export class Market {
     one.front = front;
   }
 
-  /** To the nearest door. */
+  /** To the nearest door, or without one on to the end of the street. */
   private leaves(one: Shopper) {
     leave(one);
     let least = Infinity;
@@ -446,8 +445,8 @@ export class Market {
     }
   }
 
-  /** At the end of a street: on into the next one of the market, or back. */
-  private turns(one: Shopper) {
+  /** At the end of a street: on into the next one of the market, or back; false if they go home. */
+  private turns(one: Shopper): boolean {
     const { way } = one,
       { link } = way,
       end = one.at > 0;
@@ -457,11 +456,12 @@ export class Market {
     const next = this.ways.filter((w) => w !== way && (w.link.from === corner || w.link.to === corner)); // prettier-ignore
     const on = oneOf(next, this.rng);
     if (!on) {
+      if (one.done) return false;
       one.at = end ? link.length : 0;
       one.dir = end ? -1 : 1;
       one.v = 0;
       one.keeps = keepsTo(way, one.dir, this.rng());
-      return;
+      return true;
     }
     const starts = on.link.from === corner,
       dir = starts ? 1 : -1;
@@ -470,29 +470,111 @@ export class Market {
     one.v = Math.abs(one.v) * dir;
     Object.assign(one, { way: on, dir, at: starts ? 0 : on.link.length });
     one.keeps = keepsTo(on, dir, this.rng());
+    return true;
   }
 }
 
-/** How full it is, 0-1. Those who are out for the evening are, whatever the rest of the city does. */
-const fullOf = (shoppers: Shoppers, signs: MarketSigns) =>
-  shoppersAt(shoppers, signs) *
-  (signs.rain >= MARKET.rain ? MARKET.wet : 1) *
-  ('evening' in shoppers ? 1 : signs.busy);
-
 /** How full each street of the market is, for whoever drives there (market-street.ts). */
-export function fillMarkets(lives: Iterable<TileLife>, signs: MarketSigns, today: boolean) {
-  const seen = new Set<MarketRow>();
+export function fillMarkets(
+  lives: Iterable<TileLife>,
+  { minutes, weekday, rain }: MarketSigns,
+  today: boolean,
+) {
+  const wet = rain >= MARKET.rain ? MARKET.wet : 1,
+    seen = new Set<MarketRow>();
   for (const { marketLines } of lives)
     for (const row of marketLines.values()) {
       if (seen.has(row)) continue;
       seen.add(row);
-      row.full = today ? fullOf(row.shoppers, signs) : 0;
+      row.full = today ? shoppersAt(row.row, minutes, weekday) * wet : 0;
     }
 }
 
+const newWay = (link: Link, row: StallRow): MarketWay => {
+  const spots: Spot[] = [];
+  for (let at = 0; at < link.length; at += MARKET.spots) spots.push({ at, ...pointOn(link, at) });
+  return {
+    ...{ link, row, half: link.width / 2, fronts: [], gates: [], spots, folk: [], cars: [] },
+    ...{ shown: new Uint8Array(spots.length), many: 0, fresh: [], closed: false, stale: true, owed: 0 },
+  }; // prettier-ignore
+};
+
+/** Whether it is the same piece of a street, from the same corner on. */
+const same = (a: Link, b: Link) =>
+  a.id === b.id &&
+  a.points.length === b.points.length &&
+  a.points.every((v, i) => Math.abs(v - b.points[i]!) < 0.01);
+
+/** Which of a street's spots somewhere along it belongs to. */
+const spotOf = ({ spots }: MarketWay, at: number) =>
+  clamp(Math.floor(at / MARKET.spots), 0, spots.length - 1);
+
+/** Where one stands at each of the stalls along a street; who stands at one goes on doing so. */
+function frontsOf(
+  { link, half, fronts }: MarketWay,
+  stalls: readonly (Point & { stall: Stall })[],
+): Front[] {
+  const had = new Map(fronts.map((front) => [front.stall, front]));
+  return stalls.flatMap((at) => {
+    const { stall } = at,
+      spot = nearestOn(link, at, half + 3);
+    if (!spot?.off) return [];
+    const side = spot.off > 0 ? 1 : -1,
+      off = side * clamp(Math.abs(spot.off) - MARKET.front, MARKET.middle, half);
+    const { taken } = had.get(stall) ?? {};
+    const front: Front = had.get(stall) ?? { stall, at: 0, off, side, hours: stall.hours! };
+    return [Object.assign(front, { at: spot.at, off, side, taken })];
+  });
+}
+
+/** The doors along a street, between two stalls and not through one. */
+function gatesOf({ link, half, fronts }: MarketWay, { ground }: CrowdNet): Gate[] {
+  const gates: Gate[] = [];
+  for (let at = MARKET.doors / 2; at < link.length; at += MARKET.doors)
+    for (const side of [1, -1] as const) {
+      if (fronts.some((f) => f.side === side && Math.abs(f.at - at) < MARKET.gap)) continue;
+      const { x, y, hx, hy } = pointOn(link, at),
+        [ox, oy] = [-hy * side, hx * side],
+        out = half + 0.4;
+      const door = doorFrom({ x: x + ox * out, y: y + oy * out }, { x: ox, y: oy }, ground, MARKET.door); // prettier-ignore
+      if (door) gates.push({ ...door, at, off: side * (half - MARKET.edge) });
+    }
+  return gates;
+}
+
+/** Looks which part of a street is in view, or near it. */
+function looks(way: MarketWay, view: View, asks: boolean) {
+  const { spots, shown, fresh, link } = way,
+    inside = view.meets(link.box, MARKET.beyond);
+  fresh.length = 0;
+  if (!inside && !way.many) return;
+  way.many = 0;
+  for (let i = 0; i < spots.length; i++) {
+    const is = inside && view.near(spots[i]!, MARKET.beyond);
+    if (is && !shown[i]) fresh.push(i);
+    shown[i] = +is;
+    way.many += +is;
+  }
+  if (!view.closed) way.closed = false;
+  else if (asks || fresh.length) way.closed = spots.some((spot, i) => shown[i] && view.closed!(spot)); // prettier-ignore
+}
+
+/** How many shoppers belong in the part that is in view. */
+const wanted = (
+  { row, many, closed }: MarketWay,
+  { minutes, weekday }: MarketSigns,
+  wet: boolean,
+) =>
+  !many || closed
+    ? 0
+    : ((many * MARKET.spots) / 100) *
+      row.shoppers!.per_100m *
+      shoppersAt(row, minutes, weekday) *
+      (wet ? MARKET.wet : 1);
+
 /** Most keep to the right of their way, and on a street that isn't theirs, to its edges. */
-const keepsTo = ({ half, row: { shoppers } }: MarketWay, dir: number, share: number) =>
-  shoppers && 'evening' in shoppers
+const keepsTo = ({ half, row }: MarketWay, dir: number, share: number) =>
+  eveningOf(row)
     ? (share < 0.7 ? dir : -dir) * (half + between(MARKET.verge, (share * 7) % 1))
     : dir * between([-0.3, 0.75], share) * half;
 
@@ -539,12 +621,13 @@ export function nearestOn({ points, along, box }: Link, p: Point, reach = 12) {
 }
 
 /** Whoever drives along the street, not across it. */
-function carsOn({ link, half, spots }: MarketWay, traffic: Traffic): Car[] {
+function carsOn({ link, half, spots, shown }: MarketWay, traffic: Traffic): Car[] {
   const cars: Car[] = [],
     seen = new Set<Driven>();
-  // It reaches 45 m to either side.
-  for (let i = Math.min(14, spots.length >> 1); i < spots.length; i += 28)
-    for (const one of traffic(spots[i]!)) {
+  // It is asked for 45 m to either side.
+  for (let i = 0; i < spots.length; i++) {
+    if (!shown[i]) continue;
+    for (const one of traffic(spots[Math.min(i + 14, spots.length - 1)]!)) {
       if (seen.has(one)) continue;
       seen.add(one);
       const spot = nearestOn(link, one, half + 1);
@@ -553,6 +636,8 @@ function carsOn({ link, half, spots }: MarketWay, traffic: Traffic): Car[] {
       const { at, off } = spot;
       cars.push({ at, off, dir: Math.sign(goes), v: one.v, long: one.length, wide: one.width });
     }
+    i += 27;
+  }
   return cars;
 }
 
