@@ -4,7 +4,12 @@ import { Player } from './player';
 import type { LoopName, SoundName } from './synth';
 import { takesOf } from './takes';
 
-const param = () => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() });
+const param = () => ({
+  value: 0,
+  setTargetAtTime: vi.fn(),
+  cancelScheduledValues: vi.fn(),
+  setValueCurveAtTime: vi.fn(),
+});
 const node = (extra: object = {}) => ({
   connect: (to: unknown) => to,
   disconnect: vi.fn(),
@@ -16,7 +21,9 @@ let sources: Source[] = [];
 const context = {
   state: 'running',
   currentTime: 0,
+  sampleRate: 1000,
   createGain: () => node({ gain: param() }),
+  createConvolver: () => node(),
   createStereoPanner: () => node({ pan: param() }),
   createBiquadFilter: () => node({ frequency: param() }),
   createDelay: vi.fn(() => node({ delayTime: param() })),
@@ -61,11 +68,23 @@ function listen(name: LoopName, seconds: number) {
   return sources;
 }
 
-it('never plays the same take of a call twice in a row', () => {
-  for (let i = 0; i < 60; i++) player.play('bounce', LEVEL);
+it('never plays the same take of a call twice in a row, and rests half of the others', () => {
+  for (let i = 0; i < 60; i++) player.play('wingsSmall', LEVEL);
   const names = sources.map(({ name }) => name);
   expect(names).toHaveLength(24);
-  names.slice(1).forEach((name, i) => expect(name).not.toBe(names[i]));
+  expect(takesOf('wingsSmall')).toBe(4);
+  names.slice(2).forEach((name, i) => expect(names.slice(i, i + 2)).not.toContain(name));
+  expect(new Set(names).size).toBe(4);
+});
+
+it('has the air blur what is far, one tail for all, but nothing that is here nor the weather', () => {
+  const made = vi.spyOn(context, 'createConvolver');
+  player.play('bounce', { ...LEVEL, near: 1 });
+  player.play('thunder', { ...LEVEL, near: 0.2 });
+  expect(made).not.toHaveBeenCalled();
+  for (const near of [0.3, 0.6]) player.play('bounce', { ...LEVEL, near });
+  expect(made).toHaveBeenCalledTimes(1);
+  made.mockRestore();
 });
 
 it('has tall buildings throw a horn back, and nothing else', () => {
@@ -223,6 +242,18 @@ it('runs a loop as fast as it is told, and every other at about its own pace', (
   const quick = rates({ rate: 1.15 }, 'kite');
   expect(quick.length).toBeGreaterThan(10);
   for (const rate of quick) expect(Math.abs(rate / 1.15 - 1)).toBeLessThanOrEqual(0.041);
+});
+
+it('begins on both sides at once, with the takes it is given, once both are there', () => {
+  const made = slowly();
+  const rain = new Map([['rain', { ...LEVEL, take: 1, right: 0 }]] as const);
+  player.setLoops(rain, 0);
+  expect(sources).toHaveLength(0);
+  made();
+  player.setLoops(rain, 250);
+  expect(sources.map(({ name }) => name)).toHaveLength(2);
+  player.setLoops(rain, 500);
+  expect(sources).toHaveLength(2);
 });
 
 it('puts another tree on each side, both gone when the wind drops', () => {

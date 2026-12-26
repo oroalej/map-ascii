@@ -33,7 +33,7 @@ const scene = (more?: Parameters<typeof sceneOn>[1]) => on(day, more);
 
 it('goes over a lot lane by lane, heard as long as he cuts, and leaves it cut', () => {
   const them = new LotCutters();
-  const { frames, cues } = played(them, scene(), 180);
+  const { frames } = played(them, scene(), 180);
   const men = frames.map(({ added }) => added![0]!);
   let was = metersTo([men[0]!.lng, men[0]!.lat]);
   for (const { lng, lat } of men) {
@@ -54,10 +54,9 @@ it('goes over a lot lane by lane, heard as long as he cuts, and leaves it cut', 
   expect(men.at(-1)).toMatchObject({ carries: 'mow' });
   expect(men.at(-1)!.emoji).toBeUndefined();
   expect(frames.at(-1)!.marks).toEqual([]);
-  expect(cues.every(({ kind }) => kind === 'trimmer')).toBe(true);
-  const cutting = frames.filter(({ marks }) => marks.length).length / 20;
-  expect(cues.length).toBeGreaterThan((0.8 * cutting) / CUTTER.hums);
-  expect(cues.length).toBeLessThanOrEqual(cutting / CUTTER.hums + 4);
+  // He is heard (web, sound/mix.ts) by what he is at.
+  const cutting = frames.filter(({ marks }) => marks.length).length;
+  expect(men.filter(({ work }) => work === 'mow').length / cutting).toBeCloseTo(1, 1);
   // Nobody comes to it again that week.
   them.clear();
   expect(them.update(scene({ clock: 400, lotDay: day + 2 })).added).toBeUndefined();

@@ -37,6 +37,7 @@ import { Flasher } from './flasher';
 import { Flights } from './flights';
 import { Lots } from './lots';
 import { Standstill } from './standstill';
+import { Singers } from './singers';
 import { Stranded } from './stranded';
 import type { ShotName } from './synth';
 import { Mass } from './mass';
@@ -324,6 +325,7 @@ export function startSoundscape(
   const crickets = new Crickets();
   const dogs = new Dogs();
   const alarms = new Alarms();
+  const singers = new Singers();
   const cry = ({ name, level, rate, who, delay }: Cry) =>
     player.play(name, level, delay, rate, who);
   let frogsAbout = false;
@@ -498,22 +500,16 @@ export function startSoundscape(
     for (const id of ended) if (!answered.has(id)) player.answerOf(id);
     for (const { name, level, delay, rate, who, whose } of bars)
       player.play(name, level, delay, rate, who, undefined, player.answerOf(whose, true));
-    for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
+    const all = calls(s, local, heard);
+    singers.step(s, now / 1000, all).forEach(cry);
+    for (const call of all) {
+      const { name } = call;
       if (now - lastCall < CALL_GAP_MS) break;
-      if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;
+      if (Math.random() >= (singers.begins(call) * TICK_MS) / 60_000) continue;
       if (HORNS.has(name) && !standstill.honks(now / 1000)) continue;
       if (!cues.spaced(name, now / 1000)) continue;
       lastCall = now;
-      player.play(
-        name,
-        {
-          gain: gain * (0.6 + 0.4 * Math.random()),
-          pan: pan === null ? 1.4 * Math.random() - 0.7 : 0.7 * pan,
-          ...(near !== undefined && { near }),
-        },
-        0,
-        0.93 + 0.14 * Math.random(),
-      );
+      cry(singers.begin(s, call, now / 1000, (one) => player.pick(one)));
     }
   };
   const unlock = () => void player.resume();
