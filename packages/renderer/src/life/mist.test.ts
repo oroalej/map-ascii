@@ -51,7 +51,7 @@ describe('the banks', () => {
     expect(share(0)).toBe(0);
   });
 
-  it('lie in rows: what is beside a character is far more like it than what is below', () => {
+  it('lie in rows: beside a character of it there is more of it far more often than below', () => {
     const rows = picture({ amount: 0.6 });
     const same = (dx: number, dy: number) => {
       let alike = 0,
@@ -60,12 +60,23 @@ describe('the banks', () => {
         for (let x = 0; x < COLS - dx; x++) {
           if (rows[y]![x] === ' ') continue;
           all++;
-          if (rows[y]![x] === rows[y + dy]![x + dx]) alike++;
+          if (rows[y + dy]![x + dx] !== ' ') alike++;
         }
       return alike / all;
     };
-    expect(same(1, 0)).toBeGreaterThan(0.6);
-    expect(same(1, 0)).toBeGreaterThan(1.4 * same(0, 1));
+    const gone = (dx: number, dy: number) => 1 - same(dx, dy);
+    expect(same(1, 0)).toBeGreaterThan(0.75);
+    expect(gone(0, 1)).toBeGreaterThan(1.2 * gone(1, 0));
+  });
+
+  it('rise and sink across their rows, which are never ruled like a page', () => {
+    const rows = picture({ amount: 0.6 });
+    const runs = rows.flatMap((row) => row.match(/([-~=])\1*/g) ?? []).map(({ length }) => length);
+    expect(Math.max(...runs)).toBeLessThan(16);
+    const low = rows.join('').match(/[.,]/g)!.length,
+      high = rows.join('').match(/['"]/g)!.length;
+    expect(low).toBeGreaterThan(100);
+    expect(high).toBeGreaterThan(100);
   });
 
   it('thicken from their rims to their middle, and curl round the clear water there', () => {
@@ -81,7 +92,7 @@ describe('the banks', () => {
         }
     expect(beside).toBeLessThan(0.45);
     // A lone small "o" would be a person.
-    expect([...seen.keys()].sort().join('')).toBe('"\'(),-.=~');
+    expect([...seen.keys()].sort().join('')).toBe('"\'(),-.=_~');
     const mean = (glyph: string) => {
       const all = seen.get(glyph)!;
       return all.reduce((sum, thick) => sum + thick) / all.length;
@@ -192,7 +203,7 @@ describe('the fog over the fields', () => {
 
   it('is of the same characters, and creeps without a jump where the sky comes round again', () => {
     const glyphs = new Set(picture({ amount: 0.6, lay }, [977, 1433]).join('').replaceAll(' ', ''));
-    expect([...glyphs].filter((glyph) => !'"\'(),-.=~'.includes(glyph))).toEqual([]);
+    expect([...glyphs].filter((glyph) => !'"\'(),-.=_~'.includes(glyph))).toEqual([]);
     const there = mistAt([1234, 567], [0, 0], 0.5, lay);
     expect(mistAt([1234, 567], [SKY.wrap, SKY.wrap], 0.5, lay)).toBeCloseTo(there, 6);
   });

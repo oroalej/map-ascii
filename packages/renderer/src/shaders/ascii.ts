@@ -20,7 +20,7 @@ import { LampState } from '../life/lights';
 import { moonlitGlsl } from '../life/moon';
 import { patchGlsl } from '../life/patches';
 import { muddyGlsl, siltGlsl } from '../life/river-look';
-import { dropsGlsl, leaningDropsGlsl, LOW, SHEET, type Drops } from '../life/drops';
+import { dropsGlsl, leaningDropsGlsl, SHEET, type Drops } from '../life/drops';
 import { FRONT, frontGlsl } from '../life/rain-front';
 import { SPLASHES } from '../life/splashes';
 import { skyNoiseGlsl } from '../life/sky';
@@ -110,8 +110,8 @@ const HEAVIER = PRINTED.flatMap((letter, i) => {
   return to ? [[i, LETTERS.indexOf(to)] as const] : [];
 });
 
-/** How bright a drop is that falls far below the eye, on a map that leans. */
-const FAR_BELOW = 0.6;
+/** What is brighter than so many times a faint drop is seen instead of it: by day, and in the dark. */
+const OUTSHINES = [0.85, 0.4] as const;
 
 /** `overRain(glyph)`: the same character, but one that no drop of the rain hides, if there is one. */
 export const overRainGlsl = /* glsl */ `
@@ -121,10 +121,11 @@ int overRain(int glyph) {
 `;
 
 /** What `dropsGlsl` asks for of the drops themselves; the rest is where they fall. */
-export const dropUniforms = ({ turn, step, splash, long, along, far, stroke, lands }: Drops) => ({
+export const dropUniforms = ({ turn, step, splash, long, along, far, ...look }: Drops) => ({
   u_drop: [turn, step, splash, long],
   u_dropWay: [...along, far],
-  u_dropGlyphs: [LETTERS.indexOf(stroke), LETTERS.indexOf(lands)],
+  u_dropGlyphs: [look.stroke, look.lands, look.taps].map((letter) => LETTERS.indexOf(letter)),
+  u_nearDrops: look.near,
 });
 
 /** And `leaningDropsGlsl`. */
@@ -364,7 +365,7 @@ void main() {
 
 /**
  * The rain in each character: how deep in a sheet it is (red), the letter of the drop in it after 0 for
- * none, and `LOW` more for one far below (green), and how much lamps shine on that (blue). All three are the same all over a character,
+ * none (green), how much lamps shine on that (blue), and how bright it is (alpha). All four are the same all over a character,
  * so they are worked out here once, not in the print for each of its pixels.
  */
 export const dropsFragment = /* glsl */ `#version 300 es
@@ -396,20 +397,21 @@ void main() {
   // Where its edge hasn't come yet it is dry, and right behind that only splashes are seen.
   float here = u_fronted.x > 0.0 ? clamp(behindFront((vec2(slot) + 0.5) * u_box - u_offset) / u_fronted.z - ${float(SPLASHES.before / FRONT.pours)}, 0.0, 1.0) : 1.0;
   float deep = here * sheetAt(slot), shine = 0.0, dense = here * (u_dense.x + u_dense.y * deep);
-  int drop = u_eye.z > 0.0 ? leaningDropIn(slot, dense) : dropIn(slot, dense), low = 0;
-  if (drop >= ${LOW}) {
-    drop -= ${LOW};
-    low = ${LOW};
-  }
+  int drop = u_eye.z > 0.0 ? leaningDropIn(slot, dense) : dropIn(slot, dense);
   // It is lost in water that rushes and foams.
-  if (int(texelFetch(u_picks, slot, 0).a * 255.0 + 0.5) >= ${128 + LETTERS.length}) drop = -1;
+  vec4 pick = texelFetch(u_picks, slot, 0);
+  int under = int(pick.a * 255.0 + 0.5);
+  if (under >= ${128 + LETTERS.length}) drop = -1;
   if (drop >= 0 && u_shines.x > 0.0) {
     // In the light of a lamp it sparkles.
     shine = u_shines.x * shineAt(slot);
     uint spark = cellHash(((u_base + slot) & 4095).yx) % ${GLINT.among}u;
     if (shine > ${float(GLINT.from)} && spark < 3u) drop = ${ints(GLINT.sparks.map((spark) => LETTERS.indexOf(spark)))}[spark];
   }
-  o_rain = vec4(deep, float(drop + 1 + low) / 255.0, shine, 1.0);
+  // A faint one is lost before what is brighter; a blank has nothing to show.
+  float bright = max(dropBright, shine);
+  if (bright < 1.0 && (under & 127) != ${LETTERS.indexOf(' ')} && max(pick.r, max(pick.g, pick.b)) > bright * mix(${OUTSHINES.map(float).join(', ')}, u_shines.x)) drop = -1;
+  o_rain = vec4(deep, float(drop + 1) / 255.0, shine, bright);
 }
 `;
 
@@ -524,7 +526,7 @@ void main() {
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
   ivec2 at = ivec2(floor(screen + u_offset)), slot = ivec2((vec2(at) + 0.5) / u_box);
   vec4 pick = texelFetch(u_picks, slot, 0);
-  int glyph = int(pick.a * 255.0 + 0.5), drop = -1, code = 0;
+  int glyph = int(pick.a * 255.0 + 0.5), drop = -1;
   float lit = litAt(slot);
   glyph = heavier(glyph, pick.rgb, lit);
   bool drawn = glyph >= 128;
@@ -534,8 +536,7 @@ void main() {
     // Its drops come down in front of everything but those who glide: cleared for one of them, a drop
     // there would be a hole in the few characters they have.
     rain = texelFetch(u_drops, slot, 0);
-    code = int(rain.g * 255.0 + 0.5);
-    if (pick != vec4(0.0)) drop = (code & ${LOW - 1}) - 1;
+    if (pick != vec4(0.0)) drop = int(rain.g * 255.0 + 0.5) - 1;
     if (drop >= 0) glyph = drop;
   }
   float ink = inkOf(glyph, at - slot * ivec2(u_box));
@@ -546,7 +547,7 @@ void main() {
     if (drop >= 0) {
       // In the dark it only shows where a lamp or a headlight shines on it.
       float shone = peakOf(textureLod(u_scene, vec2(screen.x, u_size.y * ${SCENE}.0 - screen.y) / (u_size * ${SCENE}.0), 4.0).rgb);
-      color = u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark) * (code >= ${LOW} ? ${float(FAR_BELOW)} : 1.0);
+      color = u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark) * rain.a;
       // In a flash they are paler than what is wet under them.
       color *= 1.0 - 0.6 * u_flash;
       color = relit(mix(color, vec3(${GLINT.color.map(float).join(', ')}), rain.b), lit);

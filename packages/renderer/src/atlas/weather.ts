@@ -23,7 +23,18 @@ import {
   showersBetween,
 } from '../life/showers';
 import { creptFog, driftClouds, type Meters, MIST, SAME_CLOUDS, SKY, skyGrid } from '../life/sky';
-import { prevailingWind, rainFor, stillWind, windAt, type WindNow, windVane } from '../life/wind';
+import {
+  prevailingWind,
+  rainFor,
+  stillWind,
+  vane,
+  WIND_PRESETS,
+  windAt,
+  windForce,
+  type WindNow,
+  windVane,
+} from '../life/wind';
+import { easing } from '../math';
 import type { Weather } from '../passes';
 import { fogLies, lampsDay, sharedTime } from './day';
 import { soak } from './lights';
@@ -36,6 +47,10 @@ import { askForRunoff, floodHere, stepSights, strikeDown, stepWaters } from './s
 import { inPast } from './timeline';
 import { groundAt } from './view';
 import { daysOn } from './year';
+
+/** Seconds in which the sky has closed or cleared most of the way. */
+const SKY_EASES = 1.5;
+const dropVane = () => vane<RainKind>((one, other) => one === other);
 
 /** Wind, showers and storms, and how wet, dusty and muddy they leave the city. */
 export class WeatherState {
@@ -72,6 +87,11 @@ export class WeatherState {
    * motion.
    */
   readonly vane = windVane();
+  readonly force = windForce();
+
+  /** How far the sky has closed, and how gray it is: the clouds take their time when another weather is picked. */
+  readonly cover = easing(SKY_EASES);
+  readonly gray = easing(SKY_EASES);
 
   /** The clouds of the month (life/cloud-looks.ts), as `stepSky` last had them. */
   readonly cloudsIn: ReturnType<typeof cloudSeason>;
@@ -89,6 +109,9 @@ export class WeatherState {
 
   /** The same where the view is: what comes down on the mountain pours. */
   raining: RainKind | undefined;
+
+  /** One kind of drops is gone before those of another come, while it rains on. */
+  drops = dropVane();
 
   /** How bright it was in the last frame, and the last strike that lit the map in the visitor's sight. */
   flash = 0;
@@ -116,7 +139,8 @@ export const worldWind = (atlas: AtlasState, time: number): WindNow => {
   const prevailing = prevailingWind(atlas.life.wind, atlas.options.climate, atlas.day.weatherMonth);
   if (atlas.reducedMotion) return stillWind(prevailing);
   const { base, share } = atlas.weather.vane(prevailing, time);
-  const wind = windAt(time, base, atlas.weather.shower);
+  const force = atlas.weather.force(WIND_PRESETS[base.strength], time);
+  const wind = windAt(time, base, atlas.weather.shower, force);
   return { ...wind, strength: share * wind.strength };
 };
 
@@ -371,12 +395,16 @@ export const weatherNow = (
 ): Weather => {
   const { weather, year, wild, storm, cells, day, sky, picture } = atlas;
   const { rain, wet, under, fall } = weather.wetness!;
+  if (!rain || !weather.raining) weather.drops = dropVane();
+  const time = (now - atlas.start) / 1000;
+  const drops = weather.raining && weather.drops(weather.raining, time);
   // Nothing glitters where a mountain is in the way of the sun.
   const shaded = shadeHere(atlas);
   return {
     rain,
     gloom: gloomOf(weather.raining, rain),
     kind: weather.raining,
+    drops,
     wet,
     under,
     fall,
@@ -399,8 +427,8 @@ export const weatherNow = (
     cursorWind: cursor,
     detail: cursorRipplesEnabled(atlas),
     fish: fishLeap(atlas),
-    cloudCover: day.cover,
-    gray: day.gray,
+    cloudCover: atlas.reducedMotion ? day.cover : weather.cover(day.cover, time),
+    gray: atlas.reducedMotion ? day.gray : weather.gray(day.gray, time),
     cloudSeed: sky.seed,
     cloudDetail: cloudDetail(atlas),
     cloudShadows: cloudShadows(atlas),

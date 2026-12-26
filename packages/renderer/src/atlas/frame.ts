@@ -112,15 +112,11 @@ const drawnNow = (
       // Known before anything is drawn: whoever is left out has no shadow either.
       staged: events.festive?.draws,
       followed: atlas.travel.ride?.find(people.lifeAgents)?.agent,
-      puffs:
-        lifeActive(atlas) && !playing?.of.quiet
-          ? wild.fields?.puffs.length
-            ? [...(people.drawnLife?.puffs ?? []), ...wild.fields.puffs]
-            : people.drawnLife?.puffs
-          : undefined,
+      puffs: lifeActive(atlas) && !playing?.of.quiet ? people.drawnLife?.puffs : undefined,
       touches:
         wild.fields?.touches.length ||
         wild.wildlife?.touches.length ||
+        wild.grounds.now(atlas)?.touches.length ||
         storm.sights?.touches.length ||
         watered(atlas)?.touches.length ||
         fire.fireTouches.length
@@ -130,6 +126,7 @@ const drawnNow = (
               ...(wild.fields?.touches ?? []),
               ...answers.touching,
               ...(wild.wildlife?.touches ?? []),
+              ...(wild.grounds.now(atlas)?.touches ?? []),
               ...fire.fireTouches,
             ]
           : answers.touching,
@@ -137,6 +134,8 @@ const drawnNow = (
       raised: inPast(atlas) ? undefined : atlas.raised.all,
       boards: atlas.billboards.all?.standing,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
+      grounds: wild.grounds.now(atlas)?.draw,
+      lawns: wild.grounds.now(atlas)?.lawns,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
       brooks: watered(atlas)?.drawBrooks,
@@ -545,7 +544,12 @@ const drawFrame = (
       answers.touching.some(({ draw, seconds }) => draw && seconds < Infinity) ||
       atlas.weather.wetness!.rain > 0 ||
       outpacesIdle(
-        Math.max(posed(atlas).fastest, wild.wildlife?.fastest ?? 0, wild.fields?.fastest ?? 0),
+        Math.max(
+          posed(atlas).fastest,
+          wild.wildlife?.fastest ?? 0,
+          wild.fields?.fastest ?? 0,
+          wild.grounds.fastest,
+        ),
         metersPerCssPx(atlas.camera) / atlas.dpr,
       ));
   // Only whole pictures say what the tier costs: the rest are only whoever moves.
