@@ -78,6 +78,7 @@ const ACCENTS: Partial<Record<CraftType, number>> = {
   linetruck: Paint.orange,
   towtruck: Paint.orange,
   tractor: Paint.white,
+  harvester: Paint.white,
   bulldozer: Paint.graphite,
   excavator: Paint.graphite,
   dumptruck: Paint.graphite,
@@ -96,6 +97,8 @@ const LOADS = [0xb98a58, 0, 0xb98a58, 0xd9c9a3, 0xb9c84a, 0xc9b163];
 const HAULS = [undefined, 'gravel', 'soil', 'branches'] as const;
 const HAULED = { gravel: 0xb4b2ac, soil: 0xa8744a, branches: 0x6fae4a } as const;
 
+/** What is in the tank of a harvester. */
+const GRAIN = 0xe8bc50;
 const TARPS = [Paint.blue, Paint.green, Paint.orange];
 
 /** The boat in the flooded streets, and whoever is in it (drawings/rescue-boat.ts). */
@@ -276,7 +279,9 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
         ? FIRE_CREW.reels
         : agent.hauls
           ? HAULED[agent.hauls]
-          : LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
+          : name === 'harvester'
+            ? GRAIN
+            : LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
   pen.base += up || 0;
   pen.form = pen.stand?.craftForm(pen, name, look, lit);
   add(

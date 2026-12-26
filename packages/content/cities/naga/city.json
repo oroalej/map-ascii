@@ -355,6 +355,20 @@
             [123.289614, 13.649549],
             [123.288986, 13.64954]
           ]
+        },
+        {
+          "is": "trees",
+          "ring": [
+            [123.272463, 13.647807],
+            [123.272423, 13.647903],
+            [123.272325, 13.647943],
+            [123.272227, 13.647903],
+            [123.272186, 13.647807],
+            [123.272226, 13.647711],
+            [123.272324, 13.647672],
+            [123.272422, 13.647711],
+            [123.272463, 13.647807]
+          ]
         }
       ],
       "walls": [
@@ -414,6 +428,55 @@
             [123.29143, 13.652115]
           ],
           "wide_m": 10
+        },
+        {
+          "line": [
+            [123.273809, 13.652517],
+            [123.273846, 13.652064],
+            [123.273901, 13.651522],
+            [123.273955, 13.650934],
+            [123.27402, 13.650256]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.274043, 13.649966],
+            [123.274074, 13.649532],
+            [123.274129, 13.648899],
+            [123.274206, 13.648375]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.273976, 13.652516],
+            [123.274012, 13.652064],
+            [123.274067, 13.651522],
+            [123.27413, 13.650843]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.274157, 13.650572],
+            [123.274195, 13.650165],
+            [123.27424, 13.649532],
+            [123.274295, 13.648899],
+            [123.274364, 13.648429]
+          ],
+          "wide_m": 6
+        },
+        {
+          "line": [
+            [123.274455, 13.647886],
+            [123.274598, 13.647181],
+            [123.274755, 13.646394],
+            [123.274902, 13.645734],
+            [123.27504, 13.645028],
+            [123.275195, 13.644332]
+          ],
+          "wide_m": 6
         }
       ],
       "source": "Traced on Sentinel-2 pictures of 2024 to 2026 (scenes) and on the canopy heights, which show the walls below Mount Isarog as lines of trees 15 to 20 m wide between fields. The clump of trees in the open plain below the forest, the straight edge of the wood south of it, and the clump and the line of trees west of the cornfield in Carolina are from the same pictures. Behind Vista Mall the pictures show grass that turns to bare earth in the dry months. Good to some 5 m. Which crops grow there, and that cattle graze behind the mall, is illustrative."

@@ -321,6 +321,20 @@ export const FINE_PLANS = {
       ),
     ),
   ],
+  harvester: [
+    // Tracks on both sides, the engine behind the tank of grain, the driver to the right of what the
+    // stalks go up through, and the reel, whose bars turn over the whole width of what it cuts.
+    [
+      'DrDrDrDrDrDrDr..FNFN',
+      'BBBBBBBBBBBBBB..NFNF',
+      'NNsKKKKKKBBBBBIIFNFN',
+      'NNsKKKKKKBBBBBIINFNF',
+      'FFsKKKKKKBBBBBIIFNFN',
+      'FFsKKKKKKBRRRRV.NFNF',
+      'BBBBBBBBBBRRRRV.FNFN',
+      'DrDrDrDrDrDrDr..NFNF',
+    ],
+  ],
   bulldozer: [
     both(
       'DrDrDrDrDrDrDr..NN',

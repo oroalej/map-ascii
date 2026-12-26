@@ -156,7 +156,7 @@ export type RescueCraft = 'rescueboat';
  * What works a large field, a landfill or a yard, and never goes on a street (grounds/, life/depot/):
  * `length` takes in what a tractor pulls, and leaves out the arm of an excavator.
  */
-export type GroundCraft = 'tractor' | 'bulldozer' | 'excavator';
+export type GroundCraft = 'tractor' | 'harvester' | 'bulldozer' | 'excavator';
 
 /**
  * What a farmer leads along a field (life/simulate.ts `Gatherer`): a carabao, or in some crop
@@ -515,6 +515,17 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     mini: ['▪', '▪'],
     // What it pulls, two wide wheels, the driver's roof between them, and a narrow hood.
     plan: ['DD.DDD....', 'DDDRRRBBBH', 'DDDRRRBBBH', 'DD.DDD....'],
+  },
+  harvester: {
+    fine: FINE_PLANS.harvester,
+    height: 2.8,
+    length: 5.2,
+    width: 2.4,
+    speed: 0,
+    paints: [P.orange, P.red],
+    mini: ['▪', '▪'],
+    // Its engine, the tank that fills with grain, the driver's roof, and the reel across its front.
+    plan: ['DDDDDD.N', 'BKKBBBIN', 'BKKBRRIN', 'DDDDDD.N'],
   },
   bulldozer: {
     fine: FINE_PLANS.bulldozer,

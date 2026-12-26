@@ -143,3 +143,5 @@ export const onGround = ({ origin, along, across }: Pick<Lanes, 'origin' | 'alon
   origin[0] + u * along[0] + v * across[0],
   origin[1] + u * along[1] + v * across[1],
 ]; // prettier-ignore
+/** And a way in it as one there. */
+export const wayOn = ({ along, across }: Pick<Lanes, 'along' | 'across'>, [u, v]: Spot): Spot => [u * along[0] + v * across[0], u * along[1] + v * across[1]]; // prettier-ignore

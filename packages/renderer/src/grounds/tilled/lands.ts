@@ -9,7 +9,16 @@ import { TILLED, type TilledField, type TilledStage } from '@atlas/shared';
 import { clamp, mod } from '../../math';
 import type { Spot } from '../../fields/land';
 import { bend, type Way } from '../../fields/way';
-import { doneAt, landOf, layLanes, poseAt, runOf, type Done, type Land, type Lanes } from '../lanes';
+import {
+  doneAt,
+  landOf,
+  layLanes,
+  poseAt,
+  runOf,
+  type Done,
+  type Land,
+  type Lanes,
+} from '../lanes';
 
 export const TILL = {
   /** How wide a strip is, m, and how much of the field's edge is left to turn on, and how long a strip is at least. */
