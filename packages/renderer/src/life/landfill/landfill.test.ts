@@ -44,7 +44,7 @@ let t: Town;
 beforeEach(() => {
   t = serviceTown(STREETS, [200, 110, 430, 360]);
   t.env = { rain: 0, minutes: 600, today: 20_000 };
-  t.world.setGroundWork({ landfills: [LANDFILL], sites: [] });
+  t.world.setGrounds({ landfills: [LANDFILL] });
 });
 const seen = () =>
   t.world
@@ -136,7 +136,7 @@ it('rests at night, in a storm and in the past', () => {
   expect(dark.filter(({ vehicle }) => vehicle === 'garbagetruck')).toEqual([]);
   expect(dark.map(({ parked }) => parked)).toEqual([true, true]);
   // Nobody sits in one of them, and a click has no answer.
-  const [landfill] = t.world.groundWork!;
+  const [landfill] = t.world.landfills!;
   landfill!.show([], 19, undefined, (owner, agent) => {
     expect(landfill!.tapped(owner)).toBeUndefined();
     return agent;
@@ -155,8 +155,8 @@ it('is over once the view has moved on', () => {
   t.look([-800, 110, -600, 360]);
   for (let i = 0; i < 140; i++) t.step(0.1);
   t.look([200, 110, 430, 360]);
-  const { groundWork } = t.world;
-  expect(groundWork).toHaveLength(1);
+  const { landfills } = t.world;
+  expect(landfills).toHaveLength(1);
   t.step();
   expect(seen().filter(({ vehicle }) => vehicle === 'garbagetruck')).toHaveLength(1);
   t.world.clearTiles();
@@ -164,7 +164,7 @@ it('is over once the view has moved on', () => {
 });
 
 it('calls a truck back to its place, has its driver say when it is empty, and answers a click', () => {
-  const [landfill] = t.world.groundWork!;
+  const [landfill] = t.world.landfills!;
   const talk = {
     lines: new Map([['backing-up', [{ id: 'atras' }]], ['emptied', [{ id: 'tapos' }]]]) as never, // prettier-ignore
     emoji: true,

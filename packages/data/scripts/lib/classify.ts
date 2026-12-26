@@ -366,3 +366,7 @@ export const detailTags = [
   'operator',
   'building:levels',
 ] as const;
+
+/** Whether a feature's `kind` is that of a burial ground. */
+export const isCemetery = (kind: string | undefined): boolean =>
+  kind === 'landuse=cemetery' || kind === 'amenity=grave_yard';

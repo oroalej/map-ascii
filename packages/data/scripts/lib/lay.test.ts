@@ -96,6 +96,15 @@ describe('how a city lies', () => {
     for (const bend of only!.bends) expect(Math.abs(bend)).toBeLessThan(3e-4);
   });
 
+  it('keeps no line for fields that are long strips and lie along none', () => {
+    const strips = [
+      { middle: place([450, 140]), bearing: 90, size: [820, 410] as [number, number] },
+    ];
+    const long = layOf(features, CENTER, undefined, strips)!;
+    expect(long.lines).toEqual([]);
+    expect([...long.farmed]).toEqual([...lay.farmed]);
+  });
+
   it('says which lines are water', () => {
     expect(lay.lines[0]!.water).toBeUndefined();
     const creek = layOf([line('water_stream', road), field(200, 20, 700, 260)], CENTER)!;

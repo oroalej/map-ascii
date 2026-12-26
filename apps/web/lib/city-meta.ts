@@ -26,6 +26,16 @@ export async function readCityMeta(
   return { status: 'ready', meta };
 }
 
+/** A city's meta without its credits, and those by themselves: they go packed (inline-runtime.ts). */
+export function apartFromCredits(state: MetaState): {
+  metaState: MetaState;
+  credits?: readonly string[];
+} {
+  if (state.status !== 'ready') return { metaState: state };
+  const { attribution: credits, ...meta } = state.meta;
+  return { metaState: { status: 'ready', meta: { ...meta, attribution: [] } }, credits };
+}
+
 /** The credits of files that are shipped beside the tiles, whose own credits are in their meta. */
 export function withCredits(
   state: MetaState,

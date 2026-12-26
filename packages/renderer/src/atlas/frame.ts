@@ -120,8 +120,10 @@ const drawnNow = (
         wild.grounds.now(atlas)?.touches.length ||
         storm.sights?.touches.length ||
         watered(atlas)?.touches.length ||
+        atlas.nightlife.all?.touches.length ||
         fire.fireTouches.length
           ? [
+              ...(atlas.nightlife.all?.touches ?? []),
               ...(storm.sights?.touches ?? []),
               ...(watered(atlas)?.touches ?? []),
               ...(wild.fields?.touches ?? []),
@@ -138,6 +140,7 @@ const drawnNow = (
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       grounds: wild.grounds.now(atlas)?.draw,
       lawns: wild.grounds.now(atlas)?.lawns,
+      steel: wild.grounds.now(atlas)?.stand,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
       brooks: watered(atlas)?.drawBrooks,
@@ -164,6 +167,7 @@ const drawnNow = (
       storms: storming(atlas),
       fire: fire.shining,
       fieldFires: wild.fields?.fires,
+      nightLights: atlas.nightlife.all?.lights,
       screens: atlas.screens.all?.lit,
       unpowered: atlas.mains.isDark,
       slapping: atlas.tilt ? storm.sights?.slapping : undefined,
@@ -241,7 +245,7 @@ const drawOver = (
     rainColor: picture.themeRes.uniforms.rain,
     crowned,
     lined,
-    creeks: !!atlas.options.climate?.trees?.creeks,
+    creeks: !!(atlas.options.climate?.trees?.creeks || atlas.options.greensUrl),
     fresh,
     weather,
     placement: cells.placement,
@@ -479,6 +483,11 @@ const drawFrame = (
     pointer.cursorCrownActive = !!cursor && atlas.knobs.crownSway;
     pointer.cursorCrownDirty = false;
   }
+  wild.grounds.now(atlas)?.goesBy({
+    day: day.cropCalendar.dayOfYear,
+    wet: atlas.weather.wetness?.wet,
+    flow: atlas.weather.flow,
+  });
   wild.fields?.look({
     bounds: viewBounds(atlas),
     tiles: people.landTiles,

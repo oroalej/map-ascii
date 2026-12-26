@@ -1,0 +1,170 @@
+{
+  "id": "grounds/dpwh-equipment-yard",
+  "title": "DPWH equipment yard",
+  "depot": {
+    "osm_id": "osm:way/1487158488",
+    "yard": [
+      [123.2200143, 13.6243526],
+      [123.2206178, 13.6241382],
+      [123.2203227, 13.623317],
+      [123.2207867, 13.6231841],
+      [123.2202522, 13.6218395],
+      [123.2192229, 13.6222507],
+      [123.2200143, 13.6243526]
+    ],
+    "bare": [
+      [123.2195245, 13.6224123],
+      [123.2200893, 13.6222116],
+      [123.2202506, 13.6223209],
+      [123.2203533, 13.6225924],
+      [123.2205267, 13.6225296],
+      [123.2204422, 13.6223191],
+      [123.2203694, 13.6220389],
+      [123.2202928, 13.6219121],
+      [123.2201957, 13.6218889],
+      [123.2199295, 13.6219932],
+      [123.2194468, 13.6222032],
+      [123.2195245, 13.6224123]
+    ],
+    "in": {
+      "at": [123.2201482, 13.6222378],
+      "bearing_deg": 290.0
+    },
+    "out": {
+      "at": [123.2203212, 13.6221475],
+      "bearing_deg": 110.0
+    },
+    "row": {
+      "from": [123.2199508, 13.62213],
+      "to": [123.2194729, 13.6222998],
+      "crafts": [
+        "dumptruck",
+        "dumptruck",
+        null,
+        null,
+        "grader",
+        "dumptruck",
+        "dumptruck",
+        "grader",
+        "roller",
+        "bulldozer"
+      ],
+      "bearing_deg": 20.0
+    },
+    "lane_m": 8,
+    "loads": {
+      "at": [123.2201585, 13.6221331],
+      "bearing_deg": 110.0
+    },
+    "digger": {
+      "at": [123.2201537, 13.6220674],
+      "bearing_deg": 55.9
+    },
+    "stands": [
+      {
+        "at": [123.2203187, 13.6223445],
+        "bearing_deg": 110.3,
+        "craft": "excavator"
+      },
+      {
+        "at": [123.2203379, 13.6223954],
+        "bearing_deg": 110.3,
+        "craft": "excavator"
+      },
+      {
+        "at": [123.2203572, 13.6224463],
+        "bearing_deg": 110.3,
+        "craft": "excavator"
+      },
+      {
+        "at": [123.220378, 13.6225014],
+        "bearing_deg": 110.3,
+        "craft": "bulldozer"
+      },
+      {
+        "at": [123.2204214, 13.6223555],
+        "bearing_deg": 290.3,
+        "craft": "roller"
+      },
+      {
+        "at": [123.2204343, 13.6223895],
+        "bearing_deg": 290.3,
+        "craft": "roller"
+      }
+    ],
+    "things": [
+      {
+        "at": [123.2202047, 13.622006],
+        "bearing_deg": 290.0,
+        "kind": "gravel",
+        "size_m": [8, 7]
+      },
+      {
+        "at": [123.220232, 13.6219338],
+        "bearing_deg": 290.0,
+        "kind": "sand",
+        "size_m": [7, 6]
+      },
+      {
+        "at": [123.2200147, 13.6221168],
+        "bearing_deg": 200.0,
+        "kind": "hut",
+        "size_m": [4, 3]
+      },
+      {
+        "at": [123.2204524, 13.6224504],
+        "bearing_deg": 20.3,
+        "kind": "blocks",
+        "size_m": [3, 2]
+      },
+      {
+        "at": [123.2204673, 13.6225029],
+        "bearing_deg": 20.3,
+        "kind": "bars",
+        "size_m": [6, 1.4]
+      },
+      {
+        "at": [123.2200661, 13.6221227],
+        "bearing_deg": 65.0,
+        "kind": "floodlight",
+        "size_m": [1, 1]
+      },
+      {
+        "at": [123.2203601, 13.6222716],
+        "bearing_deg": 65.3,
+        "kind": "floodlight",
+        "size_m": [1, 1]
+      }
+    ],
+    "hours": [6, 18]
+  },
+  "status": "draft",
+  "credit": "Equipment yard: © OpenStreetMap contributors",
+  "sources": [
+    {
+      "title": "OpenStreetMap: DPWH-EMD V Area Equipment Section-Camarines Sur",
+      "url": "https://www.openstreetmap.org/way/1487158488",
+      "note": "Its name, place and outline, the road inside it (way 599660110) and the roofs round it. Which machines stand where, the heaps, the lane and the hours are illustrative."
+    },
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "Bare ground in its south and middle, green in its north, 10 m to a pixel: the machines stand on the bare ground."
+    },
+    {
+      "title": "DPWH Department Order 63, s. 2016",
+      "url": "https://www.scribd.com/document/515750986",
+      "note": "The Equipment Management Divisions and their Area Equipment Sections keep the department's machines. Read as a search summary."
+    },
+    {
+      "title": "ZigWheels: DPWH gets 120 heavy equipment to boost disaster and emergency preparedness program",
+      "url": "https://www.zigwheels.ph/car-news/dpwh-gets-120-heavy-equipment-to-boost-disaster-and-emergency-preparedness-program",
+      "note": "The kinds of machines the department buys: trucks, rollers, bulldozers, excavators. Read as a search summary; it doesn't say what this yard has."
+    },
+    {
+      "title": "DPWH: roads in Camarines Sur cleared after Typhoon Rolly (November 2020)",
+      "url": "https://www.dpwh.gov.ph/DPWH/news/20782",
+      "note": "Its regional and district offices clear the province's roads after storms. Read as a search summary."
+    }
+  ]
+}

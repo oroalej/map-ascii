@@ -18,12 +18,14 @@ import { HUT, LAND } from './land';
 import { layGlsl } from './lay-glsl';
 import { HEDGE_TEXEL, hedgeGlsl } from './hedges';
 import { mirrorGlsl } from './mirror';
-import { PATCH } from './plots';
+import { PATCH, STRIP_BITS } from './plots';
 
 /** Half the width of a dike, m: between two plots, and between two farms, where people walk. */
 export const DIKES = { plot: 0.3, farm: 0.75 } as const;
 /** From how much ground to a character, m, there are only patches, without their dikes. */
 const PATCHWORK = 2.9;
+/** Where a pasture is worn to bare earth: patches of some 16 and 5 m, where their noise is high, and how much lower that may be in the driest weeks. */
+const WORN = { cells: [512, 1638], purpose: 0x5a11, from: 0.64, dry: 0.1 } as const;
 /**
  * The waves the wind sends through rice: lattice cells round the sky's wrap, some 10 m each, and how
  * far to either side the samples lie that make a crest long, m.
@@ -126,10 +128,12 @@ export const plotGlsl = /* glsl */ `  vec2 at = middle();
   float border = float(cut.b) * 0.5;
   int row = p.y < border ? 0 : 1;
   if (row == 1) cut = bytes(patch_ + ivec2(${3 * PATCH.plot}, half_ * 2 + 1));
-  vec2 cuts = vec2(cut.rg) * 0.5;
+  // Long strips have nothing between their pieces, and some nothing between the two of a farm.
+  bool strips = cut.a == ${STRIP_BITS.two} || cut.a == ${STRIP_BITS.one}, joined = cut.a == ${STRIP_BITS.one};
+  vec2 cuts = vec2(cut.rg) * (strips ? 1.0 : 0.5);
   int col = p.x < cuts.x ? 0 : p.x < cuts.y ? 1 : 2;
   vec2 from = vec2(col == 0 ? 0.0 : col == 1 ? cuts.x : cuts.y, row == 0 ? 0.0 : border);
-  vec2 to = vec2(col == 0 ? cuts.x : col == 1 ? cuts.y : ${float(LAND.block)}, row == 0 ? border : ${float(LAND.deep)});
+  vec2 to = vec2(col == 0 ? cuts.x : col == 1 ? cuts.y : lies.long_, row == 0 ? border : ${float(LAND.deep)});
   ivec2 texel = patch_ + ivec2(col * ${PATCH.plot}, half_ * 2 + row);
   ivec4 work = bytes(texel), own = bytes(texel + ivec2(1, 0));
   if (own.a == 0) discard;
@@ -191,10 +195,12 @@ export const rowsGlsl = /* glsl */ `    bool cane = look == ${Look.cane} || look
 export const dikesNear = `max(wide.x, wide.y) < ${float(PATCHWORK * 1.65)}`;
 export const dikesGlsl = /* glsl */ `    // A dike is at least a character wide, and always just one from farther off.
     vec2 reach_ = 0.5 * wide;
-    float ends = min(p.x, ${float(LAND.block)} - p.x), sides = min(p.y, ${float(LAND.deep)} - p.y);
+    float ends = min(p.x, lies.long_ - p.x), sides = min(p.y, ${float(LAND.deep)} - p.y);
     bool path = ends < max(${float(DIKES.farm)}, reach_.x), side = sides < max(${float(DIKES.farm)}, reach_.y);
-    bool bank = min(abs(p.x - cuts.x), abs(p.x - cuts.y)) < max(${float(DIKES.plot)}, reach_.x);
-    bool shelf = abs(p.y - border) < max(${float(DIKES.plot)}, reach_.y);
+    // Cattle go from one end of their grass to the other.
+    bool open_ = !strips && (grass || look == ${Look.grazed});
+    bool bank = !strips && !open_ && min(abs(p.x - cuts.x), abs(p.x - cuts.y)) < max(${float(DIKES.plot)}, reach_.x);
+    bool shelf = !joined && !open_ && abs(p.y - border) < max(${float(DIKES.plot)}, reach_.y);
     // Where the fields of the next road or creek begin.
     bool seam = lies.seam < max(${float(DIKES.farm)}, 0.5 * thick(lies.across, cell));
     if (seam) path = side = bank = shelf = false;
@@ -382,7 +388,12 @@ ${hutGlsl}    float far = length(hut / vec2(1.25, 1.0));
   } else if (look == ${Look.grazed} || grass) {
     // Knee high, in tufts, and with seed heads that the wind goes through; eaten, it is short and pale.
     float straw = clamp(1.3 * u_dry + 0.3 * (speck - 0.5), 0.0, 0.8);
-    if (grass) {
+    // Hooves have worn it down to the earth in places, which grow as it dries.
+    float worn = strips ? 0.0 : 0.75 * skyNoise(meters, ${WORN.cells[0]}, ${WORN.purpose}u) + 0.25 * skyNoise(meters, ${WORN.cells[1]}, ${WORN.purpose}u);
+    if (worn > ${float(WORN.from)} - ${float(WORN.dry)} * u_dry) {
+      glyph = grain < 0.4 ? '.' : grain < 0.62 ? ':' : grain < 0.76 ? '-' : grain < 0.82 ? ',' : ' ';
+      color = soiled(vec3(0.84, 0.43, 0.22), at) * (0.72 + 0.28 * speck);
+    } else if (grass) {
       glyph = grain < 0.34 ? '"' : grain < 0.52 ? ';' : grain < 0.68 ? 'v' : grain < 0.86 ? ''' : ',';
       if (wave > 0.4) glyph = grain < 0.6 ? over : '~';
       color = mix(vec3(0.34, 0.76, 0.3), vec3(0.76, 0.7, 0.34), straw) * (0.68 + 0.32 * speck);
@@ -438,6 +449,14 @@ ${rowsGlsl}    vec3 leaf = cane ? mix(vec3(0.6, 0.95, 0.42), vec3(0.42, 0.78, 0.
     // It bends, and shows its pale side, where a wave goes over.
     if (wave > 0.3 && glyph != ' ') glyph = wave > 0.75 + 0.4 * grain ? '~' : top ? over : glyph;
     color = mix(color, tip, 0.85 * wave * (top ? 1.0 : 0.7));
+  }
+
+  // Of a long strip the earth shows wherever nothing else does: it is a brown one until the crop closes.
+  if (strips && glyph == ' ' && grain < 0.9) { glyph = speck < 0.6 ? '.' : ':'; color = soiled(vec3(0.62, 0.44, 0.29), at) * (0.62 + 0.3 * speck); }
+  // No two strips side by side are the same green or brown: from bluish to yellow, and from purple to sand.
+  if (strips) {
+    bool earth = look == ${Look.dry} || look == ${Look.mud} || look == ${Look.ridges} || look == ${Look.stalks};
+    color *= mix(earth ? vec3(0.8, 0.66, 0.78) : vec3(0.72, 0.78, 0.8), vec3(1.34, 1.14, 0.82), plot);
   }
 
   if (${dikesNear}) {

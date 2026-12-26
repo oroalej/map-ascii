@@ -8,11 +8,13 @@ import { tallOf } from './stand/heights';
 const holds = (plot: Plot, at: Spot) =>
   at.every((v, axis) => v >= plot.at[axis]! && v < plot.at[axis]! + plot.size[axis]!);
 
+const idleAt = ({ idle }: Farm, at: Spot) => idle?.find((plot) => holds(plot, at));
+
 /** What covers a farm there, in its own coordinates; nothing where no plot is on farmland. */
 export function lookAt(farm: Farm, at: Spot, time: number | undefined): Look | undefined {
   if (farm.home && holds(farm.home, at)) return Look.yard;
   const index = farm.order.findIndex((plot) => holds(plot, at));
-  const plot = farm.order[index];
+  const plot = farm.order[index] ?? idleAt(farm, at);
   if (!plot) return undefined;
   const { before, after, front, corner, lane, done } = plotLook(farm, plot, index, time);
   const { size } = plot;
@@ -34,7 +36,7 @@ export function lookAt(farm: Farm, at: Spot, time: number | undefined): Look | u
 /** How high it stands there where the map leans (stand/), m, as long as no gust lays it over. */
 export function tallAt(farm: Farm, at: Spot, time: number | undefined): number | undefined {
   const look = lookAt(farm, at, time);
-  const plot = farm.order.find((plot) => holds(plot, at));
+  const plot = farm.order.find((plot) => holds(plot, at)) ?? idleAt(farm, at);
   return look === undefined ? undefined : plot ? tallOf(look, toneOf(farm, plot)) : 0;
 }
 

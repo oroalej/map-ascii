@@ -10,7 +10,7 @@ import type { VisibleAgent } from '../../life/simulate';
 import type { WorksThing } from '../../life/street-works';
 import { TARP_SIDES, type TarpLook } from '../../life/tarps';
 import { Flag } from '../../shaders/drawings/agents';
-import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES, DIGGER, EARTH } from '../boom';
+import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from '../boom';
 import { branchColors, branchStamp, witheredIn } from '../branch';
 import { buildingColors } from '../construction';
 import { GLIDES } from '../glide';
@@ -393,40 +393,4 @@ export function boom(
     pen.flags = CellBit.bird;
     mark(pen, glyph, tipX + col * box[0], tipY + row * box[1], color, true);
   }
-}
-
-/** The arm of an excavator, seen from right above: from its foot to the bucket, which is full of earth or empty. */
-export function digger(
-  pen: Pen,
-  { lng, lat }: VisibleAgent,
-  { reach, up, full }: NonNullable<VisibleAgent['arm']>,
-) {
-  const { box, fx, fy, rx, ry, size, wide } = pen;
-  const [x, y] = pxOf(pen, lng, lat);
-  const { foot, high, bucket, arm, joint: hinge, steel } = DIGGER;
-  const over = CellBit.vehicle | CellBit.person | held(pen, 'traffic') | Flag.high;
-  pen.body = true;
-  pen.nearer = OVER_CARS;
-  const [left, top] = [x + fx * foot, y + fy * foot],
-    long = Math.max(0.5, reach - foot);
-  const across = [(fx * long) / box[0], (fy * long) / box[1]] as const;
-  const put = (glyph: string, px: number, py: number, base: number, color: number) => {
-    pen.flags = over;
-    pen.base = base;
-    mark(pen, glyph, px, py, color);
-  };
-  // It goes up from its foot to its elbow, and down from there to the bucket.
-  for (const { glyph, col, row, joint } of armMarks(across, size)) {
-    const [dx, dy] = [col * box[0], row * box[1]];
-    const share = Math.min(1, Math.hypot(dx, dy) / (Math.hypot(fx * long, fy * long) || 1));
-    const base = share < 0.5 ? 1.6 + (high - 1.6) * share * 2 : high + (up + 0.6 - high) * (share * 2 - 1); // prettier-ignore
-    put(glyph, left + dx, top + dy, base, joint ? hinge : arm);
-  }
-  // Its bucket is as wide as it is on the ground, but at least a character.
-  const half = size < 3 ? bucket / 2 : 0,
-    step = Math.max(0.3, wide * 0.9);
-  for (let off = -half; off <= half + 0.01; off += step)
-    put(full ? (Math.abs(off) < half - 0.2 ? '%' : '#') : size < 3 ? 'U' : 'u', x + fx * reach + rx * off, y + fy * reach + ry * off, up, full ? EARTH : steel); // prettier-ignore
-  pen.nearer = 0;
-  pen.base = 0;
 }

@@ -9,6 +9,7 @@ import type { Geography } from './02-convert';
 import { EVENT_ACCESS_TAGS, TILE_ZOOMS, type AtlasFeature } from './03-normalize';
 import { readFeatures, readJson, writeJson, writeFeatures } from './lib/io';
 import { roofTileRecords } from './lib/roof-tiles';
+import { inHousesArchive } from './lib/seen-houses';
 import { landcoverCredits } from './lib/landcover';
 import { cemeteryCredits } from './lib/cemeteries';
 import { planCredits } from './lib/plan';
@@ -73,6 +74,7 @@ export async function writeMetadata(
   const meta = buildMeta(city, geography, years, [
     ...(city.open_buildings ? [city.open_buildings.credit] : []),
     ...(city.building_heights ? [city.building_heights.credit] : []),
+    ...(city.seen_houses ? [city.seen_houses.credit] : []),
     ...(city.canopy ? [city.canopy.credit] : []),
     ...(city.greens ? [city.greens.credit] : []),
     ...landcoverCredits(content.landcover),
@@ -97,7 +99,10 @@ export const step: Step = {
     const geography = await readJson<Geography>(join(buildDir, files.geography));
     const features: AtlasFeature[] = [];
     for await (const feature of readFeatures(merged)) features.push(feature as AtlasFeature);
-    const records = tileRecords(features, territory);
+    const records = tileRecords(
+      features.filter((feature) => !inHousesArchive(feature)),
+      territory,
+    );
 
     const pmtiles = join(buildDir, `${city.slug}.pmtiles`);
     const seasonal = city.life?.seasons?.some(

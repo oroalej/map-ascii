@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { isWorked, localMetricProjection, type BuildingGround, type DialogueWork, type Grounds } from '@atlas/shared'; // prettier-ignore
+import { groundsFrom, isWorked, localMetricProjection, type BuildingGround, type DialogueWork } from '@atlas/shared'; // prettier-ignore
 import { insideOf } from '../../grounds/sheet';
-import type { GroundTalk } from '../ground-work';
+import type { Talk } from '../bubbles';
 import type { LifeEnv, VisibleAgent } from '../simulate';
 import { BuildingWork } from '.';
 import { Lanes } from './lanes';
 import { SHOVEL, Shovel } from './shovel';
 
 /** The grounds that the first city has: whoever works there has to get by each other and the buildings. */
-const [{ sites }] = Object.values(import.meta.glob('../../../../../apps/web/public/tiles/naga.grounds.json', { eager: true, import: 'default' })) as unknown as [Grounds]; // prettier-ignore
+const [file] = Object.values(import.meta.glob('../../../../../apps/web/public/tiles/naga.grounds.json', { eager: true, import: 'default' })); // prettier-ignore
+const { sites } = groundsFrom(file)!;
 const TODAY = Date.UTC(2026, 11, 26) / 86_400_000;
 const LONG: Record<string, readonly [long: number, wide: number]> = {
   bulldozer: [6.2, 3],
-  dumptruck: [8.4, 2.6],
-  excavator: [4.6, 3],
+  dumptruck: [7.5, 2.4],
+  excavator: [4.6, 2.8],
 };
 
 function at(ground: BuildingGround, env: Partial<LifeEnv> = {}, depth = 0) {
@@ -36,7 +37,7 @@ function at(ground: BuildingGround, env: Partial<LifeEnv> = {}, depth = 0) {
     env: (more: Partial<LifeEnv>) => (now = { ...now, ...more }),
     looks: (to: typeof bounds) => (bounds = to),
     ring: ground.ring.map(meters),
-    see(talk?: GroundTalk) {
+    see(talk?: Talk) {
       const all: VisibleAgent[] = [];
       let i = 0;
       const present = (owner: object, agent: VisibleAgent) => (owners.set(i, owner), { ...agent, inspectionId: i++ }); // prettier-ignore
@@ -209,7 +210,7 @@ it('is over once the view has moved on, and keeps others off', () => {
 
 it('has drivers talk about the load, the mud and the dust, and answers a click', () => {
   const kinds: DialogueWork[] = ['backing-up', 'loaded', 'dusty', 'muddy'];
-  const talk: GroundTalk = {
+  const talk: Talk = {
     lines: new Map(kinds.map((kind) => [kind, [{ id: kind }]])) as never,
     emoji: true,
   };

@@ -13,7 +13,7 @@ const file = {
   version: 1,
   calendar: { terms: [{ from: { month: 6, day: 8 }, to: { month: 12, day: 18 } }], holidays: [] },
   ceremony: { weekday: 1, at: 425, flag: 'PH' },
-  venues: [{ id: 'oval', track: { center: [0.005, 0.005] }, meets: { starts: [{ month: 9, weekday: 1, nth: 2, offset_days: 0 }], days: 3, hours: [450, 1050] } }], // prettier-ignore
+  venues: [{ id: 'oval', track: { center: [0.005, 0.005] }, stand: {}, meets: { starts: [{ month: 9, weekday: 1, nth: 2, offset_days: 0 }], days: 3, hours: [450, 1050] } }], // prettier-ignore
   yards: [yard(0.002, 0.002), yard(0.02, 0.002)],
 } as unknown as CityGatherings;
 const MONDAY = epochDay(2026, 9, 14);
@@ -76,10 +76,28 @@ it('has a meet without a ceremony too, and at the complex whose day it is', () =
   const atlas = atlasAt(MONDAY, 900, { live: true });
   const { ceremony: _, ...rest } = file;
   const [oval] = file.venues;
-  const other = { ...oval!, id: 'other', meets: { ...oval!.meets, starts: [] } };
+  const other = { ...oval!, id: 'other', meets: { ...oval!.meets!, starts: [] } };
   atlas.gatherings.file = { ...rest, venues: [other, oval!] };
   expect(gatheringNow(atlas)).toMatchObject({ venue: { id: 'oval' } });
   expect(gatheringNow(atlas)!.since).toBeUndefined();
+});
+
+it('has whoever trains at an oval at their hours, with classes on school days only', () => {
+  const trains = { id: 'track', track: { center: [0.004, 0.004] }, practice: { classes: [450, 690], games: [930, 1080] } }; // prettier-ignore
+  // Another is at the edge of the view.
+  const far = { ...trains, id: 'far', track: { center: [0.0099, 0.0099] } };
+  const at = (day: number, minutes: number, over = {}) => {
+    const atlas = atlasAt(day, minutes, over);
+    atlas.gatherings.file = { ...file, venues: [far, trains, ...file.venues] } as unknown as CityGatherings; // prettier-ignore
+    return gatheringNow(atlas);
+  };
+  expect(at(MONDAY + 3, 500)!.practice).toMatchObject({ venue: { id: 'track' }, school: true });
+  expect(at(MONDAY + 5, 500)).toBeUndefined();
+  expect(at(MONDAY + 5, 1000)!.practice).toMatchObject({ school: false });
+  expect(at(MONDAY + 5, 500, { season: 'sports-meet' })!.practice).toMatchObject({ school: true });
+  expect(at(MONDAY + 3, 1000, { era: 1950 })).toBeUndefined();
+  // A meet and a game at two ovals next to each other.
+  expect(at(MONDAY, 1000)).toMatchObject({ venue: { id: 'oval' }, practice: { venue: { id: 'track' } } }); // prettier-ignore
 });
 
 it('works it out once for a view and a minute', () => {

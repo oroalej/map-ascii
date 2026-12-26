@@ -3,7 +3,7 @@
  * two vendors have alike, and how slowly the traffic pushes through them when they are full. Who
  * shops there: crowds/market.ts.
  */
-import type { StallRow } from '@atlas/shared';
+import type { StallRow, Stroll, WorldSide } from '@atlas/shared';
 import { lerp } from '../math';
 import type { Mover, Stall } from './tile/actors';
 import type { TileLife } from './tile/tile-life';
@@ -95,10 +95,21 @@ export const vendorAt = ({ tucked, side }: Pick<Stall, 'tucked' | 'side'>) =>
 /** The shoppers of one row of stalls, and how full its streets are just now, 0-1. */
 export type MarketRow = { readonly row: StallRow; full: number };
 
+/** How those walk who are out for the evening on the street of a row, if it is one of those. */
+export const strollOf = ({ shoppers }: StallRow): Stroll | undefined => shoppers?.stroll;
+
+const WAYS = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] } as const;
+/** On which side of somebody who goes that way a side of the world is: 1 is their right, -1 their left. */
+export const sideOf = (to: WorldSide, { hx, hy }: { hx: number; hy: number }): 1 | -1 =>
+  WAYS[to][1] * hx - WAYS[to][0] * hy >= 0 ? 1 : -1;
+
 /** How fast somebody drives where they are, tile units/s, of the `pace` they would. */
 export function marketPace(life: TileLife, m: Mover, pace: number): number {
-  const full = life.marketLines.get(m.line)?.full ?? 0;
-  const { full: slow, thin, from } = MARKET_STREET.pace;
-  if (full < from || isUrgent(m)) return pace;
+  const row = life.marketLines.get(m.line),
+    full = row?.full ?? 0;
+  const { full: slowest, thin, from } = MARKET_STREET.pace;
+  if (!row || full < from || isUrgent(m)) return pace;
+  // The crowd of an evening keeps to the edges, and leaves more of the street.
+  const slow = strollOf(row.row)?.pace_mps ?? slowest;
   return Math.min(pace, lerp(thin, slow, full) * life.perMeter);
 }

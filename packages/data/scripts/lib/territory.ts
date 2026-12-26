@@ -51,6 +51,10 @@ export function createTerritory(
   });
 }
 
+/** The other side: what the map leaves empty is kept, and the city is the void. None where nothing is empty. */
+export const beyondTerritory = (t: Territory): Territory | undefined =>
+  t.void ? { regionBounds: t.regionBounds, territory: t.void, void: t.territory } : undefined;
+
 // About 0.01 mm in latitude: shared by point admission and segment boundary tests.
 const EPS = 1e-10;
 type Edge = { a: Position; b: Position; bbox: BBox };

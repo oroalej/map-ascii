@@ -127,7 +127,7 @@ export type AsciiFrame = {
   crowned: boolean;
   /** Whether the streets are drawn as lines (drawings/streets.ts), and left out of the ground. */
   lined: boolean;
-  /** Its creeks have bands of trees (raster/creek-trees.ts), which show from afar. */
+  /** It may have bands of trees, along creeks (raster/creek-trees.ts) or as walls, which show from afar. */
   creeks?: boolean;
   weather: Weather;
   /** Where on the grid a place is, for the edge of a rain; and how the map leans. */

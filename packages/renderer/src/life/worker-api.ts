@@ -382,8 +382,8 @@ export function createLifeWorkerApi(
     setFarmland(farmland: LifeInit['farmland']) {
       world.setFarmland(farmland);
     },
-    setGroundWork(grounds: WorkedGrounds | undefined) {
-      world.setGroundWork(grounds);
+    setGrounds(grounds: WorkedGrounds) {
+      world.setGrounds(grounds);
     },
     setEmergency(data?: EmergencyData) {
       // Its stage may be still to come.

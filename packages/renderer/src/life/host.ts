@@ -114,8 +114,8 @@ export interface LifeHost {
   setEmergency(data?: EmergencyData): void;
   /** The city's farms, once it is known how they lie (fields/lay.ts). */
   setFarmland(farmland: LifeInit['farmland']): void;
-  /** Where the city brings its garbage, once somebody comes near it (life/landfill/). */
-  setGroundWork(grounds: WorkedGrounds | undefined): void;
+  /** The landfill, the yard of road machines and where somebody builds, once somebody comes near one (life/landfill/, life/depot/, life/building-ground/). */
+  setGrounds(grounds: WorkedGrounds): void;
   /** Drop replies produced under a previous season without resetting the population. */
   invalidateFrame(): void;
   /** Clear observer output while keeping compatible ordinary frames and pending replies. */
@@ -194,7 +194,7 @@ export function createInlineHostLazy(
     invalidateFolklore: () => send((h) => h.invalidateFolklore()),
     setEmergency: (data) => send((h) => h.setEmergency(data)),
     setFarmland: (farmland) => send((h) => h.setFarmland(farmland)),
-    setGroundWork: (grounds) => send((h) => h.setGroundWork(grounds)),
+    setGrounds: (grounds) => send((h) => h.setGrounds(grounds)),
     setLive: (id, progress, occurrence) => send((h) => h.setLive(id, progress, occurrence)),
     setProcessions(next) {
       if (disposed) return;
@@ -311,7 +311,7 @@ export function createWorkerHost(
     release();
     fallback = inline();
     if (farmland) fallback.setFarmland(farmland);
-    if (grounds) fallback.setGroundWork(grounds);
+    if (grounds) fallback.setGrounds(grounds);
     fallback.sync(tiles, focus, viewContext);
     fallback.setLive(live.id, live.progress, live.occurrence);
     if (played) fallback.play(played, playedTiming);
@@ -607,11 +607,11 @@ export function createWorkerHost(
       if (fallback) fallback.setFarmland(next);
       else void remote.setFarmland(next).catch(fail);
     },
-    setGroundWork(next) {
+    setGrounds(next) {
       if (disposed) return;
       grounds = next;
-      if (fallback) fallback.setGroundWork(next);
-      else void remote.setGroundWork(next).catch(fail);
+      if (fallback) fallback.setGrounds(next);
+      else void remote.setGrounds(next).catch(fail);
     },
     play(id, timing) {
       if (disposed || !processions.some((route) => route.id === id)) return false;

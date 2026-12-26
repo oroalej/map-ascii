@@ -102,7 +102,7 @@ const someone = (own: number) => ({ coat: mix(SHIRTS[own & 3]!, 0, 0.3), hair: 0
 /** On a map that leans it burns before the chest of somebody who stands there. */
 function holder(stand: FestiveStand, x: number, y: number, ink: Ink, own: number, on: number) {
   const head = stand.figure(stand.relief.at(x, y), someone(own));
-  stand.relief.put(head.across + (head.x ? 0 : 1), head.down + (head.x ? 1 : 0), 1.7, '*', ink, on);
+  stand.relief.put(head.across + 1, head.down, 1.7, '*', ink, on);
 }
 
 /** How far from the barge they wave as it comes by, m, and how far once it was greeted. */

@@ -101,6 +101,44 @@ describe('what stands up', () => {
   });
 });
 
+describe('whoever stands in a crowd or marches', () => {
+  const HAIR = 0x6e4a34;
+  const at = (col: number, row: number, who: Partial<Parameters<typeof Stand.figure>[1]> = {}) =>
+    shown(({ stand }) => {
+      const head = stand!.figure(stand!.relief.stand(col, row), { coat: 0xff0000, legs: 0x00ff00, hair: HAIR, arms: 'right', ...who }); // prettier-ignore
+      stand!.overhead(stand!.relief, head, 0.4, 1, '!', 0xffffff);
+    });
+
+  it('stands on their feet in the upper half of the screen', () => {
+    const { rows, find } = at(60, 6);
+    const [[col, row]] = find('@') as [readonly [number, number]];
+    expect(row).toBeLessThan(6);
+    expect(rows[row + 1]![col]).toBe('#');
+    expect(rows[6]!.slice(col - 1, col + 2)).toBe('| |');
+  });
+
+  it('is never head down, nor lies there: from above they are a head between their shoulders', () => {
+    for (const [col, row] of [
+      [60, 54],
+      [90, 52],
+      [6, 32],
+      [112, 32],
+      [20, 50],
+    ] as const) {
+      const { rows, find, relief } = at(col, row);
+      const heads = find('@');
+      expect(heads, `${col}, ${row}`).toHaveLength(1);
+      const [[c, r]] = heads as [readonly [number, number]];
+      // Their hand is up beside it, and what it holds covers no face.
+      expect(rows[r]![c - 1]).toBe('#');
+      expect('/!').toContain(rows[r]![c + 1]);
+      expect(find('!')).toHaveLength(1);
+      expect(relief.footAt(c, r)).toEqual([col, row]);
+      expect(Math.hypot(c - 60, r - 30)).toBeGreaterThan(Math.hypot(col - 60, row - 30));
+    }
+  });
+});
+
 describe('an image on its way', () => {
   it('is crowned and has her face to be seen, over the heads of all', () => {
     const { find, relief } = shown(({ stand }) =>

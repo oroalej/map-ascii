@@ -47,9 +47,12 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   towtruck: { name: 'truckHorn', rate: 1.05 },
   tractor: { name: 'truckHorn', rate: 1.15 },
   bulldozer: { name: 'truckHorn', rate: 0.8 },
-  excavator: { name: 'truckHorn', rate: 0.95 },
-  dumptruck: { name: 'truckHorn', rate: 0.85 },
+  excavator: { name: 'truckHorn', rate: 0.85 },
+  dumptruck: { name: 'truckHorn', rate: 0.95 },
+  grader: { name: 'truckHorn', rate: 0.82 },
 };
+/** What is steel all over: with nobody in it, it only clanks. */
+const STEEL: ReadonlySet<string> = new Set(['tractor', 'bulldozer', 'excavator', 'dumptruck', 'grader', 'roller']); // prettier-ignore
 const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   maya: { name: 'chirp' },
   swallow: { name: 'twitter' },
@@ -96,6 +99,7 @@ const PLACES: Record<
     | 'roofing'
     | 'billboard'
     | 'stands'
+    | 'nightlife'
     | 'fire'
     | 'drain'
     | 'pet'
@@ -158,6 +162,19 @@ const STANDS: Record<Extract<Interaction, { kind: 'stands' }>['of'], readonly An
   court: [{ name: 'bounce' }],
   pumps: [{ name: 'clank', rate: 1.2 }],
   roof: [{ name: 'clank', rate: 0.9 }],
+};
+
+/** Glasses, a laugh, coals that flare up, a horn that is pressed; at an empty table a knock on its top. */
+const NIGHTLIFE: Record<Extract<Interaction, { kind: 'nightlife' }>['of'], readonly Answer[]> = {
+  table: [
+    { name: 'pots', rate: 1.5, gain: 0.6 },
+    { name: 'laugh', after: 0.45 },
+  ],
+  empty: [{ name: 'knock', rate: 1.25, gain: 0.7 }],
+  guest: [{ name: 'greeting' }],
+  waiter: [{ name: 'greeting' }],
+  grill: [{ name: 'steam', rate: 1.35, gain: 0.6 }],
+  bike: [{ name: 'tricycleHorn', rate: 1.2 }],
 };
 
 /** What breaks in a house on fire: a beam, or the glass of a window. */
@@ -331,6 +348,7 @@ export function answer(
   if (tap.kind === 'roofing') return past ? [] : [ROOFING[tap.did]];
   if (tap.kind === 'billboard') return past ? [] : [BILLBOARD[tap.did]];
   if (tap.kind === 'stands') return past ? [] : [...STANDS[tap.of]];
+  if (tap.kind === 'nightlife') return [...NIGHTLIFE[tap.of]];
   if (tap.kind === 'fire') return past ? [] : [BLAZE[tap.did]];
   if (tap.kind === 'drain') return [DRAIN[tap.did]];
   if (tap.kind === 'sparks') return [arcOf(tap.loud)];
@@ -491,9 +509,6 @@ function signalOf(went: Extract<Interaction, { kind: 'signal' }>['went']): Answe
   }
 }
 
-/** What nobody drives home in. */
-const LEFT: readonly string[] = ['tractor', 'bulldozer', 'excavator', 'dumptruck'];
-
 /** How a vehicle, a train or an animal answers, by how it took the click. */
 function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answer[] {
   const { kind, vehicle } = agent;
@@ -502,8 +517,8 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   if (kind === 'vehicle' && agent.parked && mood === 'hush') return [{ name: 'keyFob' }];
   if (kind === 'vehicle' && agent.parked && reply && vehicle !== 'bicycle')
     return [(agent.beacon && vehicle && HORNS[vehicle]) || { name: 'alarm' }];
-  // One that is left on the field or the site for the night has nobody in it.
-  if (agent.parked && vehicle && LEFT.includes(vehicle)) return [{ name: 'clank', gain: 0.5 }];
+  // One that is left on the field for the night, or in its yard, has nobody in it.
+  if (agent.parked && vehicle && STEEL.has(vehicle)) return [{ name: 'clank', gain: 0.5 }];
   // A sleeping dog wakes with a yawn.
   if (kind === 'dog' && agent.resting && !temper) return [{ name: 'dogYawn' }];
   if (kind === 'cat' && mood === 'scared') return [{ name: 'hiss' }];

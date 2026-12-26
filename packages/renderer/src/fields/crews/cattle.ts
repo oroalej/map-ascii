@@ -10,10 +10,10 @@ import type { VisibleAgent } from '../../life/simulate';
 import type { LngLat } from '../../wildlife/scene';
 import { inside } from '../../wildlife/plane';
 import { cornerOf, shiftOf, WORK, type Farm } from '../farms';
-import { CATTLE, Cow } from '../figures/cattle';
 import { laneAt } from '../fronts';
 import { along, inFarm, lengthOf, wayRound, type Plot, type Spot } from '../land';
 import { farmsWith, hailReach, stand, type Crew, type FieldScene, type Harvest } from '../scene';
+import { answered, COW, cowOn } from './cow';
 
 const HERD = {
   /** How many there are at the least and the most, and how much of the plot's side stays free, m. */
@@ -27,23 +27,8 @@ const HERD = {
   /** They move up a step at a time: so far, m, and so quickly, m/s. */
   step: 0.7,
   goes: 0.4,
-  /** How long they eat to one side, s; how often one looks up instead; and how long after a click. */
-  bite: 3.4,
-  looks: 0.12,
-  minds: 5,
-  /** Up to how much ground to a character they show, m. */
-  far: 5,
 } as const;
-/** Brown, red, cream, black and gray ones, and what their patches and muzzles are. */
-const HIDES = [
-  [0xb8723c, 0xf0dcc0],
-  [0xd9b98c, 0x8a5a34],
-  [0x9c4f2c, 0xe8c8a0],
-  [0xefe6d4, 0x4a3a30],
-  [0xc9c2b6, 0x6f675e],
-  [0x7a4a30, 0xf4ead8],
-] as const;
-const Dice = { cows: 601, hide: 602, place: 603, looks: 604, at: 605 } as const;
+const Dice = { cows: 601, place: 603, at: 605 } as const;
 
 const { lane: LANE, walk: WALK } = WORK.graze;
 
@@ -99,8 +84,8 @@ export class Cattle implements Crew {
     const click = this.poked && ground.meters(this.poked);
     this.poked = undefined;
     for (const [id, at] of this.clicked)
-      if (clock < at || clock > at + HERD.minds) this.clicked.delete(id);
-    if (wide > HERD.far) return {};
+      if (clock < at || clock > at + COW.minds) this.clicked.delete(id);
+    if (wide > COW.far) return {};
     const added: VisibleAgent[] = [];
     let nearest = hailReach(wide) + 0.8,
       hit: VisibleAgent | undefined;
@@ -111,26 +96,7 @@ export class Cattle implements Crew {
         const { id, at, way, moves } = cowAt(farm, i, n, worked(farm));
         const place = stand(ground, farm, at, way);
         if (!inside(scene.bounds, [place.lng, place.lat], 4)) continue;
-        const bite = Math.floor(clock / HERD.bite + sample(id, 3, Dice.at));
-        const step = !out
-          ? Cow.lies
-          : this.clicked.has(id) || sample(id, bite, Dice.looks) < HERD.looks
-            ? Cow.looks
-            : bite & 1
-              ? Cow.left
-              : Cow.right;
-        const hide = HIDES[Math.floor(sample(id, 0, Dice.hide) * HIDES.length)]!;
-        const cow: VisibleAgent = {
-          kind: 'person',
-          // Its voice is that of a carabao.
-          vehicle: 'carabao',
-          ...place,
-          flap: moves ? Math.floor(clock * 2) & 1 : 0,
-          drawSeed: id,
-          stays: true,
-          fieldLabel: out ? 'Cattle grazing (simulated)' : 'Cattle resting (simulated)',
-          drawn: [{ figure: CATTLE.cow, step, colors: hide, tall: 1.2 }],
-        };
+        const cow = cowOn(place, { id, clock, out, moves, looks: this.clicked.has(id) });
         added.push(cow);
         if (!click) continue;
         const [x, y] = inFarm(farm, at);
@@ -142,8 +108,7 @@ export class Cattle implements Crew {
     added.forEach((cow, i) => {
       const at = this.clicked.get(cow.drawSeed!);
       if (at === undefined) return;
-      const mood = minutes < 5 * 60 || minutes >= 19 * 60 ? 'sleepy' : 'yummy';
-      added[i] = { ...cow, emoji: { id: `cow/${cow.drawSeed}/${at}`, subject: 'person', mood, wordless: true, poke: true } }; // prettier-ignore
+      added[i] = answered(cow, at, minutes);
     });
     return { added };
   }

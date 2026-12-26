@@ -11,6 +11,7 @@ import {
   type RuntimeAccidents,
   type RuntimeCrowds,
   type RuntimeRoutes,
+  type Depot,
   type WorkedGrounds,
   type RuntimeStreetWorks,
   type RuntimeWaving,
@@ -94,7 +95,7 @@ import { RescueBoat } from '../rescue-boat';
 import { SLABS } from '../concreting';
 import { REPAIRS } from '../road-repair';
 import { BuildingWork } from '../building-ground';
-import type { GroundWork } from '../ground-work';
+import { DepotWork } from '../depot';
 import { LandfillWork } from '../landfill';
 import { RoadTalk } from '../road-talk';
 import { RouteCalls } from '../route-calls';
@@ -156,7 +157,7 @@ import { barkingWorld, type Flushing } from './noise';
 import { hurryAhead, signalStreets, standsFree, syncEventTaps, tapPeople, tapPerson } from './taps';
 import { carry, clearSeamRecovery, clearTiles, prepareActivation, sync } from './tiles';
 import { visible } from './visible';
-import { clearWorksCues, crashWorld, dismiss, openGround, trainOwner } from './works';
+import { clearWorksCues, crashWorld, depotWorld, dismiss, openGround, trainOwner } from './works';
 
 /** How long a live event goes on by itself, s: it is told how far it is about once a second. */
 const LIVE_AHEAD = 1.5;
@@ -384,6 +385,9 @@ export class LifeWorld {
   setWorks(config: RuntimeStreetWorks | undefined) {
     this.works?.clear();
     this.works = config && new StreetWorks(config, this);
+    this.depot?.clear();
+    this.depot = config?.depot && new DepotWork(config.depot.at, depotWorld(this));
+    this.depot?.setYard(this.yard);
     clearWorksCues(this);
   }
   /** Two cars that bump now and then, and whoever clears them away, where the pack has them. */
@@ -393,15 +397,21 @@ export class LifeWorld {
     this.crash = config && new Crash(config, crashWorld(this));
     clearWorksCues(this);
   }
-  /** What is worked on grounds of their own, once somebody comes near: a landfill, and where somebody builds. */
-  groundWork?: readonly GroundWork[] | undefined;
-  setGroundWork(grounds: WorkedGrounds | undefined) {
-    for (const one of this.groundWork ?? []) one.clear();
+  /** Where the city brings its garbage, once somebody comes near (life/landfill/). */
+  landfills?: readonly LandfillWork[] | undefined;
+  /** The trucks of the roads department, where the pack has its yard (life/depot/). */
+  depot?: DepotWork | undefined;
+  /** Where somebody builds on ground of its own (life/building-ground/). */
+  buildings?: readonly BuildingWork[] | undefined;
+  /** What stands in that yard, once somebody comes near. */
+  private yard?: Depot | undefined;
+  setGrounds({ landfills, depots, sites }: WorkedGrounds) {
+    for (const one of [...(this.landfills ?? []), ...(this.buildings ?? [])]) one.clear();
     const world = { ...crashWorld(this), service: this.service };
-    this.groundWork = grounds && [
-      ...grounds.landfills.map((landfill) => new LandfillWork(landfill, world)),
-      ...grounds.sites.map((site) => new BuildingWork(site, world)),
-    ];
+    this.landfills = landfills?.map((landfill) => new LandfillWork(landfill, world));
+    this.buildings = sites?.map((site) => new BuildingWork(site, world));
+    this.yard = depots?.[0];
+    this.depot?.setYard(this.yard);
   }
   /** A button in the page: one comes about as soon as there is a street for it in view. */
   crashSoon() {

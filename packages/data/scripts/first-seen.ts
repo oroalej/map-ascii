@@ -21,6 +21,7 @@ import {
 } from './lib/first-seen';
 import { readFootprints } from './lib/first-seen-footprints';
 import { temporalGrids, utmEpsg, utmZone, YEARS } from './lib/first-seen-rasters';
+import { onTheMap } from './lib/seen-houses';
 import { paths } from './step';
 
 const { values } = parseArgs({
@@ -37,9 +38,17 @@ async function firstSeen(slug: string): Promise<FirstSeen> {
     throw new Error(`no tiles at ${tiles}; run pnpm data:fetch first`);
   });
   const footprints = await readFootprints(tiles);
+  // The houses that ship beside it (18-houses.ts).
+  const houses = join(paths.webTiles, `${slug}.houses.pmtiles`);
+  const more = await access(houses).then(
+    () => true,
+    () => false,
+  );
+  if (more) footprints.push(...(await readFootprints(houses)));
   const [lng, lat] = footprints[0]!.polygons[0]![0]![0]!;
   const [zone, south] = [utmZone(lng), lat < 0];
   const buildings = inZone(footprints, zone, south);
+  const mapped = onTheMap(buildings);
   console.log(`  ${buildings.length} buildings`);
 
   const series = buildings.map((): number[] => []);
@@ -48,7 +57,7 @@ async function firstSeen(slug: string): Promise<FirstSeen> {
     offline: values.offline,
   });
   for await (const grid of grids) {
-    const shiftOf = measureShifts(buildings, grid);
+    const shiftOf = measureShifts(mapped, grid);
     let moved = 0;
     buildings.forEach((building, i) => {
       const shift = shiftOf(building);

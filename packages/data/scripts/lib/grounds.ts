@@ -1,10 +1,23 @@
 /**
- * The golf course, the ponds, the landfill, the large fields and the building sites that a city's pack has traced
+ * The golf course, the ponds, the landfill, the yard of road machines, the large fields, the open country and the building sites that a city's pack has traced
  * (`grounds/`), put together for the map (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
-import type { ClearedGround, GolfCourse, Grounds, Landfill, LngLat, Oval } from '@atlas/shared';
+import {
+  cropDay,
+  type ClearedGround,
+  type ClosedRoad,
+  type Depot,
+  type GolfCourse,
+  type Grounds,
+  type Landfill,
+  type LngLat,
+  type OpenField,
+  type Oval,
+  type PowerLine,
+  type PowerStation,
+} from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
 
@@ -193,12 +206,80 @@ const workOf = ({ buildings, ...work }: NonNullable<Cleared['work']>) => ({
   })),
 });
 
+/** To a meter: satellite pictures are good to some 10. */
+const toMeter = (places: LngLat[]) =>
+  places.map(([lng, lat]): LngLat => [round(lng, 5), round(lat, 5)]);
+const lineOf = ({ line, wide_m }: { line: LngLat[]; wide_m: number }) => ({
+  line: toMeter(line),
+  wide: wide_m,
+});
+type Yard = NonNullable<LaidGrounds['depot']>;
+const faced = ({ at, bearing_deg }: Yard['in']): Depot['in'] => [...at, wayOf(bearing_deg)];
+const depotOf = (
+  id: string,
+  { yard, bare, row, lane_m, stands, things, hours, ...gate }: Yard,
+): Depot => ({
+  id: id.replace('grounds/', ''),
+  yard: open(yard),
+  bare: open(bare),
+  ...{ in: faced(gate.in), out: faced(gate.out), loads: faced(gate.loads), digger: faced(gate.digger) }, // prettier-ignore
+  row: { from: row.from, to: row.to, crafts: row.crafts, way: wayOf(row.bearing_deg) },
+  ...{ lane: lane_m, hours, heap: 0 },
+  stands: stands.map((one) => ({ craft: one.craft, at: faced(one) })),
+  things: things.map(({ kind, size_m: [long, wide], ...one }) => ({ kind, at: faced(one), long, wide })), // prettier-ignore
+});
+/** A road's pieces, each with a name of its own; those of one road that meet share the place where they do. */
+const roadsOf = (id: string, roads: NonNullable<LaidGrounds['roads']>): ClosedRoad[] =>
+  roads.flatMap(({ name, width_m, pieces }, r) =>
+    pieces.map(({ line, made, from, shut }, i) => ({
+      id: `${id.replace('grounds/', '')}/${r + 1}-${i + 1}`,
+      ...(name && { name }),
+      line,
+      wide: width_m,
+      made,
+      ...(from !== undefined && { from }),
+      ...(shut && { shut }),
+    })),
+  );
+const stationOf = (id: string, station: NonNullable<LaidGrounds['station']>): PowerStation => {
+  const { name, yard, gravel, gates, frames, buses, banks, transformers, height_m } = station;
+  return {
+    id: id.replace('grounds/', ''),
+    name,
+    yard: open(yard),
+    gravel: gravel.map(open),
+    ...{ gates, frames, buses },
+    banks: banks.map(open),
+    units: transformers.map(({ at: [lng, lat], bearing_deg }) => [lng, lat, wayOf(bearing_deg)]),
+    high: height_m,
+  };
+};
+const linesOf = (id: string, lines: NonNullable<LaidGrounds['power_lines']>): PowerLine[] =>
+  lines.map(({ name, kv, towers, height_m, wires, tied }, i) => ({
+    id: `${id.replace('grounds/', '')}/line-${i + 1}`,
+    ...{ name, kv, towers, high: height_m, wires },
+    ...(tied && { tied }),
+  }));
+
 /** What the map file of a city has, by its pack and what is mapped round it. */
 export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Feature[]): Grounds => ({
   courses: packs.flatMap(({ id, golf }) => golf ? [courseOf(id.replace('grounds/', ''), golf, mapped)] : []), // prettier-ignore
   ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: open(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
+  depots: packs.flatMap(({ id, depot }) => (depot ? [depotOf(id, depot)] : [])),
   tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
+  open: {
+    fields: packs.flatMap(({ open: all }) => all?.fields ?? []).map(({ ring, bearing_deg, year, palms, ...life }) => ({
+      ...{ ring: toMeter(open(ring)), way: wayOf(bearing_deg), ...life },
+      year: year.map(({ from, is }): OpenField['year'][number] => [cropDay(from), is]),
+      ...(palms && { palms: toMeter(palms) }),
+    })), // prettier-ignore
+    gullies: packs.flatMap(({ open: all }) => all?.gullies ?? []).map(lineOf),
+    tracks: packs.flatMap(({ open: all }) => all?.tracks ?? []).map(lineOf),
+  },
+  roads: packs.flatMap(({ id, roads }) => (roads ? roadsOf(id, roads) : [])),
+  stations: packs.flatMap(({ id, station }) => (station ? [stationOf(id, station)] : [])),
+  lines: packs.flatMap(({ id, power_lines }) => (power_lines ? linesOf(id, power_lines) : [])),
   sites: packs.flatMap(({ id, site }) => (site ? [siteOf(id, site)] : [])),
 });
 

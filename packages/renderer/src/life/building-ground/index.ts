@@ -4,16 +4,17 @@
  * floor as on the smaller sites (life/construction.ts). Nobody of them is on a street. Only in today's
  * city, and only near the view.
  */
-import { bandVisibility, localMetricProjection, type BuildingGround, type DialogueWork, type EmojiMood, type GroundBuilding } from '@atlas/shared'; // prettier-ignore
+import { bandVisibility, localMetricProjection, type BuildingGround, type GroundBuilding } from '@atlas/shared'; // prettier-ignore
 import type { Spot } from '../../fields/land';
 import { plus } from '../../fields/way';
 import { insideOf } from '../../grounds/sheet';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../../raster/tile-space';
+import { Bubbles, type Talk } from '../bubbles';
 import { LIFE_ZOOM } from '../config';
 import { FLOOD, WADE } from '../flood';
 import { BUILDING, buildingAt, Site, type BuildingProgress } from '../construction';
 import type { CrashWorld } from '../crash';
-import type { GroundTalk, GroundWork } from '../ground-work';
+import { ARM } from '../depot/haul';
 import type { LngLatBounds } from '../procession';
 import { drawSeedOf, hashString, sample } from '../random';
 import type { LifeEnv, TileLife, VisibleAgent } from '../simulate';
@@ -33,8 +34,7 @@ export const CLEARED = {
   lot: { behind: 2.7, before: 5.8, aside: 3 },
   /** From how hard a rain on nobody works, 0-1. */
   rain: BUILDING.rain,
-  /** A bubble shows for so long, s, and one says or shows something as often as this, 0-1. */
-  bubble: 2.8,
+  /** One says or shows something as often as this, 0-1. */
   says: 0.5,
   /** From how wet the ground is on a driver has something to say about the mud, and up to where about the dust. */
   mud: 0.45,
@@ -45,11 +45,12 @@ export const CLEARED = {
   dust: { truck: 1.1, pusher: 0.8 },
   /** How large a heap is that is full, m. */
   heap: { long: 4.6, wide: 3.8 },
+  /** From how full on a truck's load is seen over its rim, 0-1. */
+  seen: 0.35,
 } as const;
 const METERS_PER_DEGREE = 111_320;
 /** The tile that a building's own place is told by. */
 const ZOOM = 16;
-const TRUCKS = [Paint.orange, Paint.blue, Paint.white] as const;
 
 type GroundSite = Site<Pick<TileLife, 'tile' | 'perMeter' | 'wading'>>;
 /** A building's site, in a tile of its own: it needs nothing else that is there. */
@@ -78,9 +79,7 @@ function siteOf(ground: BuildingGround, building: GroundBuilding, i: number): Gr
   );
 }
 
-type Bubble = { id: string; mood: EmojiMood; says?: DialogueWork; poke?: true; until: number };
-
-export class BuildingWork implements GroundWork {
+export class BuildingWork {
   private readonly plane: ReturnType<typeof localMetricProjection>;
   private readonly ring: readonly Spot[];
   private readonly box: LngLatBounds;
@@ -107,8 +106,7 @@ export class BuildingWork implements GroundWork {
   private rested = Infinity;
   /** The day of the city, with the hours that have been worked of it. */
   private day = 0;
-  private readonly bubbles = new Map<object, Bubble>();
-  private said = 0;
+  private readonly bubbles: Bubbles;
   private readonly told = new WeakMap<Hauler, string>();
 
   constructor(
@@ -118,6 +116,7 @@ export class BuildingWork implements GroundWork {
     this.plane = localMetricProjection(ground.ring[0]!);
     this.ring = ground.ring.map((at) => this.meters(at));
     this.seed = hashString(ground.id) >>> 0;
+    this.bubbles = new Bubbles(ground.id);
     const [lngs, lats] = [0, 1].map((axis) => ground.ring.map((at) => at[axis]!)) as [number[], number[]]; // prettier-ignore
     this.box = [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
     this.lanes = new Lanes(ground.haul.map((at) => this.meters(at)), this.ring); // prettier-ignore
@@ -234,7 +233,7 @@ export class BuildingWork implements GroundWork {
     for (const truck of trucks) {
       const others = trucks.filter((one) => one !== truck);
       const free = !others.some((one) => one.holds(truck.end)) && !(truck.end === 'tips' && pusher?.inWay); // prettier-ignore
-      const before = Math.min(...others.map((one) => one.part === 'ahead' && one.end === truck.end && one.at > truck.at ? one.at : Infinity)); // prettier-ignore
+      const before = Math.min(...others.map((one) => one.part === 'ahead' && one.end === truck.end && one.gone > truck.gone ? one.gone : Infinity)); // prettier-ignore
       truck.step(dt, open, free, before, (much) => (heap.much = Math.min(1, heap.much + much)));
       this.remark(truck);
     }
@@ -242,22 +241,18 @@ export class BuildingWork implements GroundWork {
 
   /** Somebody calls a truck back, its driver is off with a full load, and on the way there is the mud or the dust. */
   private remark(truck: Hauler) {
-    const { part, end, at } = truck,
-      goes = part === 'ahead' && at > 25 ? 'far' : part,
+    const { part, end, gone } = truck,
+      goes = part === 'ahead' && gone > 25 ? 'far' : part,
       now = `${goes}/${end}`;
     if (this.told.get(truck) === now) return;
     const first = !this.told.has(truck);
     this.told.set(truck, now);
     if (first || sample(this.seed, Math.round(this.time * 10), 6) >= CLEARED.says) return;
-    const { wet } = this;
-    if (goes === 'backs') this.bubble(truck, 'slowly', 'backing-up');
-    else if (goes === 'ahead' && end === 'tips') this.bubble(truck, 'thumbs', 'loaded');
-    else if (goes === 'far' && wet > CLEARED.mud) this.bubble(truck, 'tired', 'muddy');
-    else if (goes === 'far' && wet < CLEARED.dry) this.bubble(truck, 'tired', 'dusty');
-  }
-  private bubble(owner: object, mood: EmojiMood, says?: DialogueWork, poke?: true) {
-    const id = `${this.ground.id}/${this.said++}`;
-    this.bubbles.set(owner, { id, mood, until: this.time + CLEARED.bubble, ...(says && { says }), ...(poke && { poke }) }); // prettier-ignore
+    const { bubbles, time, wet } = this;
+    if (goes === 'backs') bubbles.give(truck, time, 'slowly', 'backing-up');
+    else if (goes === 'ahead' && end === 'tips') bubbles.give(truck, time, 'thumbs', 'loaded');
+    else if (goes === 'far' && wet > CLEARED.mud) bubbles.give(truck, time, 'tired', 'muddy');
+    else if (goes === 'far' && wet < CLEARED.dry) bubbles.give(truck, time, 'tired', 'dusty');
   }
   /** Whoever drives waves, or sweats at the levers. Nobody sits in one that rests. */
   tapped(owner: object): TapReply | undefined {
@@ -265,7 +260,7 @@ export class BuildingWork implements GroundWork {
     const { shovels, pusher, trucks } = this;
     const mood = trucks.some((one) => one === owner) ? 'wave' : owner === pusher || shovels.some((one) => one === owner) ? 'working' : undefined; // prettier-ignore
     if (!mood) return;
-    this.bubble(owner, mood, undefined, true);
+    this.bubbles.give(owner, this.time, mood, undefined, true);
     return { mood, temper: 0 };
   }
 
@@ -274,23 +269,16 @@ export class BuildingWork implements GroundWork {
     zoom: number,
     bounds: LngLatBounds | undefined,
     present: (owner: object, agent: VisibleAgent) => VisibleAgent,
-    talk?: GroundTalk,
+    talk?: Talk,
   ) {
-    for (const [owner, { until }] of this.bubbles) if (this.time > until) this.bubbles.delete(owner); // prettier-ignore
+    this.bubbles.pass(this.time);
     if (!this.shovels.length || (bounds && !this.near(bounds))) return;
     if (zoom >= BUILDING.shown)
       for (const { site, building, now } of this.sites)
         if (now) admitted.push(...site.agents(now, zoom, site.age < building.days));
     if (bandVisibility(LIFE_ZOOM.vehicle, zoom) < 1) return;
     const says = (owner: object, agent: VisibleAgent) => {
-      const bubble = this.bubbles.get(owner);
-      if (bubble && talk) {
-        const { id, mood } = bubble;
-        const all = (bubble.says && talk.lines.get(bubble.says)) ?? [];
-        const line = all[Math.floor(sample(hashString(id), 0, 13) * all.length)];
-        if (line) agent.speech = { id, exchangeId: line.id, line: 0 };
-        else if (talk.emoji) agent.emoji = { id, subject: 'driver', mood, event: true, ...(bubble.poke && { poke: true }) }; // prettier-ignore
-      }
+      this.bubbles.dress(owner, agent, talk);
       return present(owner, agent);
     };
     const [west, south, east, north] = bounds ?? [-180, -90, 180, 90],
@@ -337,12 +325,13 @@ export class BuildingWork implements GroundWork {
       const does = rests ? 'waiting' : tipping ? 'tipping its load' : loading ? 'being loaded' : backs ? 'backing up' : load ? 'with a load of earth' : 'on its way back'; // prettier-ignore
       admitted.push(
         says(truck, {
-          ...{ ...where, kind: 'vehicle', vehicle: 'dumptruck', paint: TRUCKS[truck.seed % 3]! },
-          earth: tipping || (end === 'tips' && truck.part === 'shuts') ? 'tips' : load,
+          ...{ ...where, kind: 'vehicle', vehicle: 'dumptruck', paint: Paint.yellow },
+          ...(load > CLEARED.seen && { hauls: 'soil' }),
           ...(v > 1 && { dusty: dust.truck * Math.min(1, v / 4) }),
           ...(rests && parked),
           ...(backs && { backs: true }),
-          tips: tipping,
+          // Its bed stays up until it is empty, and comes down as it is about to go.
+          ...((tipping || (end === 'tips' && truck.part === 'shuts')) && { tips: true }),
           fieldLabel: `Dump truck ${does} (simulated)`,
         }),
       );
@@ -350,12 +339,12 @@ export class BuildingWork implements GroundWork {
     for (const shovel of shovels) {
       const where = place(shovel.at, shovel.way);
       if (!where) continue;
-      const { ahead, reach, up, full, part } = shovel,
+      const { reach, up, full, part } = shovel,
         rests = part === 'rests' && !open;
       admitted.push(
         says(shovel, {
           ...{ ...where, kind: 'vehicle', vehicle: 'excavator', paint: Paint.yellow },
-          arm: { reach, up, full, tracks: shovel.facing - ahead, digs: part === 'digs' },
+          arm: { to: this.lngLat(plus(shovel.at, shovel.way, reach)), high: up / ARM.up, full },
           ...(rests && parked),
           fieldLabel: `Excavator ${rests ? 'waiting' : 'digging'} (simulated)`,
         }),

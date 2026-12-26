@@ -563,8 +563,12 @@ function tapAgent(
   }
   const owned = tapOwner(world, target.owner);
   if (!owned) {
-    for (const ground of world.groundWork ?? []) {
-      const reply = ground.tapped(target.owner);
+    for (const place of [
+      ...(world.landfills ?? []),
+      ...(world.buildings ?? []),
+      ...(world.depot ? [world.depot] : []),
+    ]) {
+      const reply = place.tapped(target.owner);
       if (reply) return reply;
     }
     return world.crash?.tapped(target.owner);

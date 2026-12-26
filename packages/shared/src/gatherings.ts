@@ -19,6 +19,20 @@ export type VenueTrack = {
   width_m: number;
   lanes: number;
   lane_m: number;
+  /** What one runs on, if not red rubber round a mown field: a school's own ground stays as it is within these. */
+  surface?: TrackSurface;
+};
+export const TRACK_SURFACES = ['dirt', 'concrete'] as const;
+export type TrackSurface = (typeof TRACK_SURFACES)[number];
+type Hours = [from: number, to: number];
+/** What goes on at an oval on a day without a meet, each between these minutes of the day. */
+export type VenuePractice = {
+  /** People of the neighborhood, every day. */
+  joggers?: Hours;
+  /** Lessons in physical education, on school days. */
+  classes?: Hours;
+  /** A game of football, every day. */
+  games?: Hours;
 };
 /** A block of tiers beside it, as long as it is along the straights and `depth_m` deep. */
 export type VenueStand = {
@@ -30,13 +44,14 @@ export type VenueStand = {
 export type VenueConfig = {
   id: string;
   title: LocalizedText;
-  /** The building that the stand is drawn on. */
-  stand: VenueStand;
+  /** The building that the stand is drawn on, if it is to be drawn as one. */
+  stand?: VenueStand;
   track: VenueTrack;
   /** The playing field within it. */
   field: { center: [lng: number, lat: number]; length_m: number; width_m: number };
-  /** When it has a meet: from each of these days on, for so many days, between these minutes of the day. */
-  meets: { starts: NthWeekday[]; days: number; hours: [from: number, to: number] };
+  /** When it has a meet, before its stand: from each of these days on, for so many days, between these minutes of the day. */
+  meets?: { starts: NthWeekday[]; days: number; hours: Hours };
+  practice?: VenuePractice;
   /** Built, or last known to be, since: nothing of it shows in a year before. */
   since?: number;
   sources: Source[];
@@ -61,6 +76,10 @@ export type GatheringsConfig = {
 };
 
 export type RuntimeVenue = Omit<VenueConfig, 'sources' | 'title'>;
+/** One with a stand full of people on some days. */
+export type MeetVenue = RuntimeVenue & Required<Pick<RuntimeVenue, 'stand' | 'meets'>>;
+export const holdsMeets = (venue: RuntimeVenue): venue is MeetVenue =>
+  !!venue.stand && !!venue.meets;
 /** Open ground at a school where its pupils can line up: a rectangle whose sides run north and east. */
 export type SchoolYard = {
   school: string;

@@ -1,0 +1,186 @@
+{
+  "id": "grounds/isarog-green-farm",
+  "title": "Bright green farm below Mount Isarog",
+  "open": {
+    "fields": [
+      {
+        "ring": [
+          [123.315743, 13.655206],
+          [123.316085, 13.65526],
+          [123.316917, 13.655241],
+          [123.317518, 13.655258],
+          [123.318027, 13.655149],
+          [123.31835, 13.654769],
+          [123.318423, 13.654407],
+          [123.318395, 13.653819],
+          [123.318025, 13.653729],
+          [123.31807, 13.653232],
+          [123.318023, 13.65287],
+          [123.317607, 13.652555],
+          [123.317375, 13.65213],
+          [123.316913, 13.65213],
+          [123.316701, 13.652375],
+          [123.316684, 13.653523],
+          [123.315741, 13.653524],
+          [123.315743, 13.655206]
+        ],
+        "bearing_deg": 90,
+        "year": [
+          {
+            "from": "01-28",
+            "is": "lush"
+          },
+          {
+            "from": "11-25",
+            "is": "ripe"
+          }
+        ],
+        "egrets": 6
+      },
+      {
+        "ring": [
+          [123.314789, 13.65414],
+          [123.315668, 13.654302],
+          [123.315714, 13.654302],
+          [123.315713, 13.653543],
+          [123.315019, 13.653435],
+          [123.314835, 13.653643],
+          [123.314789, 13.65414]
+        ],
+        "bearing_deg": 78,
+        "year": [
+          {
+            "from": "01-01",
+            "is": "lush"
+          }
+        ],
+        "egrets": 2
+      },
+      {
+        "ring": [
+          [123.315759, 13.653497],
+          [123.316647, 13.653496],
+          [123.316626, 13.652221],
+          [123.315822, 13.652195],
+          [123.315759, 13.653497]
+        ],
+        "bearing_deg": 0,
+        "year": [
+          {
+            "from": "03-05",
+            "is": "straw"
+          },
+          {
+            "from": "03-28",
+            "is": "harrowed"
+          },
+          {
+            "from": "05-20",
+            "is": "sprouts"
+          },
+          {
+            "from": "06-15",
+            "is": "crop"
+          },
+          {
+            "from": "10-20",
+            "is": "plowed"
+          },
+          {
+            "from": "11-25",
+            "is": "sprouts"
+          },
+          {
+            "from": "12-20",
+            "is": "crop"
+          }
+        ]
+      },
+      {
+        "ring": [
+          [123.31676, 13.655476],
+          [123.318351, 13.655438],
+          [123.318462, 13.655989],
+          [123.316872, 13.656109],
+          [123.31676, 13.655476]
+        ],
+        "bearing_deg": 90,
+        "year": [
+          {
+            "from": "01-10",
+            "is": "crop"
+          },
+          {
+            "from": "03-20",
+            "is": "straw"
+          },
+          {
+            "from": "04-05",
+            "is": "harrowed"
+          },
+          {
+            "from": "05-25",
+            "is": "sprouts"
+          },
+          {
+            "from": "06-20",
+            "is": "crop"
+          },
+          {
+            "from": "10-25",
+            "is": "harrowed"
+          },
+          {
+            "from": "12-01",
+            "is": "sprouts"
+          }
+        ]
+      },
+      {
+        "ring": [
+          [123.314908, 13.653399],
+          [123.315703, 13.653488],
+          [123.315703, 13.652801],
+          [123.314944, 13.65273],
+          [123.314908, 13.653399]
+        ],
+        "bearing_deg": 90,
+        "year": [
+          {
+            "from": "01-15",
+            "is": "crop"
+          },
+          {
+            "from": "03-26",
+            "is": "plowed"
+          },
+          {
+            "from": "05-10",
+            "is": "sprouts"
+          },
+          {
+            "from": "06-05",
+            "is": "crop"
+          },
+          {
+            "from": "10-20",
+            "is": "plowed"
+          },
+          {
+            "from": "12-05",
+            "is": "sprouts"
+          }
+        ]
+      }
+    ]
+  },
+  "status": "draft",
+  "credit": "Large fields in the hills: contains modified Copernicus Sentinel data 2024–2026",
+  "sources": [
+    {
+      "title": "Copernicus Sentinel-2 L2A, tile 51PWR",
+      "url": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "note": "The large field and the one west of it are the brightest green for miles in every clear picture from February to June 2024 and in April and November 2026. In December 2026 and January 2026 the large one is mottled yellow, while the small one stays green. The fields south, west and north of them turn bare in March and April and again in November. 10 m to a pixel, so edges are good to some 10 m. No source says what grows there, so the map does not either. The days on which a field changes, and the egrets, are illustrative."
+    }
+  ]
+}

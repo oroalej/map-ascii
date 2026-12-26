@@ -1,4 +1,5 @@
 import { gzipSync } from 'node:zlib';
+import { holdsMeets } from '@atlas/shared';
 import { City, CityGatheringsFile } from '@atlas/shared/schemas';
 import { describe, expect, it } from 'vitest';
 import { YARD } from './lib/yards';
@@ -43,8 +44,7 @@ describe('the gatherings that are shipped', () => {
   });
 
   it('has the oval beside its stand', () => {
-    const [venue] = file.venues;
-    const { track, stand, field } = venue!;
+    const { track, stand, field } = file.venues.find(holdsMeets)!;
     // Once round the first lane is the 400 m of such a track.
     const inner = track.width_m / 2 - track.lanes * track.lane_m + track.lane_m / 2;
     const lap = 2 * (track.length_m - track.width_m) + 2 * Math.PI * inner;
@@ -54,5 +54,22 @@ describe('the gatherings that are shipped', () => {
     const off = Math.abs(stand.center[0] - track.center[0]) * metre;
     expect(off).toBeGreaterThan((track.width_m + stand.depth_m) / 2);
     expect(field.width_m).toBeLessThan(track.width_m - 2 * track.lanes * track.lane_m);
+  });
+
+  it('has the ovals that schools train on, each with a field within its lanes and hours in daylight', () => {
+    const ovals = file.venues.filter(({ practice }) => practice?.classes);
+    expect(ovals.map(({ track }) => track.surface).sort()).toEqual(['concrete', 'dirt']);
+    for (const { track, field, practice } of ovals) {
+      const inner = track.width_m - 2 * track.lanes * track.lane_m;
+      expect(field.width_m).toBeLessThan(inner);
+      expect(field.length_m / 2).toBeLessThan((track.length_m - track.width_m + inner) / 2);
+      const hours = Object.values(practice!);
+      for (const [i, [from, to]] of hours.entries()) {
+        expect(from).toBeGreaterThanOrEqual(5 * 60);
+        expect(to).toBeLessThanOrEqual(18 * 60);
+        // One after the other.
+        if (i) expect(from).toBeGreaterThanOrEqual(hours[i - 1]![1]);
+      }
+    }
   });
 });

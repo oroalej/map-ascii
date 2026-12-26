@@ -182,7 +182,7 @@ function wearDown(gl: GL, roads: RoadBuffer, { day, crews }: Pavement) {
       if (paving && !kept.has(paveStreet(keys[i]!))) worn[i] = wearByte(wearOn(paving, day), false);
     });
     concrete?.forEach((is, i) => {
-      if (is) worn[i] = wearByte(slabWear(keys[i]!, day), true);
+      if (is) worn[i] = wearByte(is === 2 ? 0 : slabWear(keys[i]!, day), true);
     });
   }
   gl.bindBuffer(gl.ARRAY_BUFFER, wear.buffer);

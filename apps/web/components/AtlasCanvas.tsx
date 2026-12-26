@@ -11,6 +11,7 @@ import {
   type ClimateConfig,
   type CityNames,
   type FacadeLook,
+  type Promenades,
   type BillboardLook,
   type ScreenLook,
   type TrafficMix,
@@ -54,6 +55,7 @@ import { cityJson } from '@/lib/city-json';
 import { loadScenes } from '@/lib/content';
 import { installProcessions } from '@/lib/processions';
 import type { MetaState } from '@/lib/city-meta';
+import type { CityOverlay } from '@/lib/overlays';
 import styles from './AtlasCanvas.module.css';
 
 let webgl2Supported: boolean | undefined;
@@ -108,8 +110,10 @@ export function AtlasCanvas({
   utilitiesDerived = false,
   unpaved,
   concrete,
+  promenades,
   quarters = false,
   greens = false,
+  overlays,
   roofs = false,
   grounds,
   gatherings = false,
@@ -120,8 +124,10 @@ export function AtlasCanvas({
   utilitiesDerived?: boolean;
   unpaved?: string | undefined;
   concrete?: string | undefined;
+  promenades?: Promenades | undefined;
   quarters?: boolean;
   greens?: boolean;
+  overlays?: readonly CityOverlay[] | undefined;
   roofs?: boolean;
   /** What they cover (`<slug>.grounds.json`). */
   grounds?: readonly BBox[] | undefined;
@@ -270,8 +276,13 @@ export function AtlasCanvas({
         utilities: { derive: utilitiesDerived },
         unpaved,
         concrete,
+        promenades,
         quartersUrl: quarters ? `/tiles/${slug}.quarters.json` : undefined,
         greensUrl: greens ? `/tiles/${slug}.greens.pmtiles` : undefined,
+        overlays: overlays?.map(({ name, cover }) => ({
+          url: `/tiles/${slug}.${name}.pmtiles`,
+          cover,
+        })),
         roofsUrl: roofs ? `/tiles/${slug}.roofs.json` : undefined,
         grounds: grounds && { url: `/tiles/${slug}.grounds.json`, boxes: grounds },
         humps: { derive: humpsDerived },
@@ -405,8 +416,10 @@ export function AtlasCanvas({
     utilitiesDerived,
     unpaved,
     concrete,
+    promenades,
     quarters,
     greens,
+    overlays,
     roofs,
     grounds,
     gatherings,

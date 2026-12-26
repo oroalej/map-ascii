@@ -56,7 +56,7 @@ export function block(
         const head = stand.figure(relief, { coat, hair: cap, face: faces ? stand.SKIN : undefined, hat: ['_', cap], on: On.land }); // prettier-ignore
         // What they hold is before them: seen from behind only a little of it shows.
         if (holds && (at >> 2) % 5 < 5 * holds.share + 1)
-          relief.put(head.across - head.x + (head.x ? 0 : 1), head.down - head.y + (head.x ? 1 : 0), 1.45, holds.glyphs[(at >> 2) % holds.glyphs.length]!, holds.ink, On.land); // prettier-ignore
+          relief.put(head.across + 1, head.down + (head.above ? 0 : 1), 1.45, holds.glyphs[(at >> 2) % holds.glyphs.length]!, holds.ink, On.land); // prettier-ignore
         continue;
       }
       if (holds && !head && own < holds.share) {

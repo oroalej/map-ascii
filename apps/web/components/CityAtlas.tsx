@@ -1,6 +1,6 @@
 'use client';
 
-import type { BBox, ClimateConfig, TrafficMix } from '@atlas/shared';
+import type { BBox, Promenades, TrafficMix } from '@atlas/shared';
 import { SIGN_ZOOM } from '@atlas/shared';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useUiStore } from '@/state/ui';
@@ -25,6 +25,7 @@ import { MapMenu } from './MapMenu';
 
 import { useTourStore } from '@/state/tour';
 import { isDebugRequested } from '@/lib/debug';
+import type { CityOverlay } from '@/lib/overlays';
 import { afterFirstTileFrame } from '@/lib/startup';
 import { useLifeShown } from './useProcessionPlayback';
 import type { TourGroup } from './TourList';
@@ -78,6 +79,7 @@ function useMountainClouds(): boolean {
 }
 
 export type CityAtlasProps = {
+  /** Without its credits, which `runtimeGzip` has. */
   metaState: MetaState;
   hasTours: boolean;
   /** Whether the pack has a history, so the year timeline has something to show. */
@@ -90,11 +92,9 @@ export type CityAtlasProps = {
   subdivisionLabel: string;
   /** The simulated traffic's vehicle mix (the city pack's `traffic`). */
   traffic?: TrafficMix | undefined;
-  /** The winds by season (the city pack's `climate`). */
-  climate?: ClimateConfig | undefined;
   /** The city's IANA time zone (the city pack's `timezone`). */
   timezone?: string | undefined;
-  /** Lossless gzip/base64 transport for the existing runtime Life and dialogue objects. */
+  /** What of the pack and its credits is too long to stand in the page as it is (lib/inline-runtime.ts), as gzip in base64. */
   runtimeGzip: string;
   /** Whether the city's street layer supplements mapped sidewalks. */
   sidewalksDerived?: boolean;
@@ -102,10 +102,14 @@ export type CityAtlasProps = {
   /** Which of its roads are dirt, and which are of concrete (`runtimeWays`). */
   unpaved?: string | undefined;
   concrete?: string | undefined;
+  /** Its promenades, with their rows of lanterns (`runtimePromenades`). */
+  promenades?: Promenades | undefined;
   /** Whether its neighborhoods differ (`<slug>.quarters.json`). */
   quarters?: boolean;
   /** Whether it has what grows where no map says (`<slug>.greens.pmtiles`). */
   greens?: boolean;
+  /** The archives that add to its map, such as what lies past the city's line. */
+  overlays?: readonly CityOverlay[] | undefined;
   /** Whether its roofs' colors have been measured (`<slug>.roofs.json`). */
   roofs?: boolean;
   /** Where it has a golf course or ponds that no map has (`<slug>.grounds.json`). */
@@ -117,7 +121,7 @@ export type CityAtlasProps = {
 
 /** One city's atlas: the map and everything around it, with the view mirrored in the URL. */
 export function CityAtlas({
-  metaState,
+  metaState: bareMeta,
   hasTours,
   hasHistory = false,
   tourGroups,
@@ -126,15 +130,16 @@ export function CityAtlas({
   name,
   subdivisionLabel,
   traffic,
-  climate,
   timezone,
   runtimeGzip,
   sidewalksDerived = true,
   utilitiesDerived = false,
   unpaved,
   concrete,
+  promenades,
   quarters = false,
   greens = false,
+  overlays,
   roofs = false,
   grounds,
   gatherings = false,
@@ -148,7 +153,16 @@ export function CityAtlas({
     facades,
     screens,
     billboards,
+    climate,
+    credits,
   } = useMemo(() => decodeInlineRuntime(runtimeGzip), [runtimeGzip]);
+  const metaState = useMemo<MetaState>(
+    () =>
+      bareMeta.status === 'ready' && credits
+        ? { status: 'ready', meta: { ...bareMeta.meta, attribution: [...credits] } }
+        : bareMeta,
+    [bareMeta, credits],
+  );
   const { landmarks, request, loaded } = useLandmarks(slug);
   const startup = useUiStore((s) => s.startup);
   const status =
@@ -239,8 +253,10 @@ export function CityAtlas({
         utilitiesDerived={utilitiesDerived}
         unpaved={unpaved}
         concrete={concrete}
+        promenades={promenades}
         quarters={quarters}
         greens={greens}
+        overlays={overlays}
         roofs={roofs}
         grounds={grounds}
         gatherings={gatherings}

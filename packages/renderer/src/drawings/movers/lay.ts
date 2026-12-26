@@ -21,6 +21,7 @@ import { artStamp, type Drawn, type FigureName, type Stamp } from '../stamps';
 import { wades } from '../wading';
 import { birdLook, fowlLook, pet } from './animals';
 import { leaveOut } from './broken';
+import { diggerArm } from './digger';
 import { face, held, lowAt, pxOf } from './facing';
 import { BUMP, LAMPED, SWING, TALL, WOBBLE } from './figures';
 import { beat, courseOf, idOf, ownOf } from './known';
@@ -33,7 +34,7 @@ import { STRIDE } from './sheet';
 import { steam } from './smoke';
 import { figure, mark } from './stamp';
 import { cover, pressable } from './covers';
-import { atWork, boom, digger, limb, tarp, works } from './street';
+import { atWork, boom, limb, tarp, works } from './street';
 import { kite, kiteString, line } from './strings';
 import { bumped, towing } from './towing';
 import { craft, RATES } from './vehicles';
@@ -299,13 +300,13 @@ function lay(pen: Pen, agent: VisibleAgent) {
       pen.flags = terrain;
       pen.body = false;
     }
-    if (agent.arm) {
-      digger(pen, agent, agent.arm);
+    if (agent.boom) {
+      boom(pen, agent, agent.boom);
       pen.flags = terrain;
       pen.body = false;
     }
-    if (agent.boom) {
-      boom(pen, agent, agent.boom);
+    if (agent.arm) {
+      diggerArm(pen, agent, agent.arm);
       pen.flags = terrain;
       pen.body = false;
     }
