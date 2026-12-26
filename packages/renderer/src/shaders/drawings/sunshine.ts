@@ -131,10 +131,11 @@ void main() {
     return;
   }
   bool grows_ = made == ${Ground.grass} || made == ${Ground.court} || (pick.g > 1.1 * pick.r && made != ${Ground.field});
-  if (u_afar && !grows_) {
-    // From afar it is what is between the houses: too much of it, and they are lost.
-    lit *= 0.85;
-    dice += u_box.x > 5.0 * u_perMeter ? 0.5 : 0.3;
+  if (u_afar) {
+    // From afar it is what is between the houses: too much of it, and they are lost. Grass can be
+    // most of what there is, and keeps two characters, or it would be one even sheet.
+    lit *= grows_ ? 0.7 : 0.85;
+    dice += grows_ ? 0.45 : u_box.x > 5.0 * u_perMeter ? 0.5 : 0.3;
   }
   if (die < lit && made != ${Ground.field}) {
     bool earth = made == ${Ground.earth} || made == ${Ground.spot};
