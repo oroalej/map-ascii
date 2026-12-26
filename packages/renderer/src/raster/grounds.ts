@@ -36,7 +36,7 @@ const GATE = 7;
 const VERGE = 1.5,
   UNIT = 8;
 /** What the archive has of a class goes where its middle is inside one of the rings, or so near to a line, tile units. */
-type Cleared = { of: 'building' | 'tree' } & (
+export type Cleared = { of: 'building' | 'tree' | 'trees' | 'farmland' | 'grass' } & (
   { in: readonly (readonly TilePoint[])[] } | { along: readonly TilePoint[]; by: number }
 );
 /** From where a tree is a feature of its own, as in the archive, and how far past a tile's edge a crown may be of it. */
@@ -181,7 +181,7 @@ function offLine({ x, y }: TilePoint, a: TilePoint, b: TilePoint): number {
 }
 
 /** A layer without what was `cleared`; itself if it has none of that. */
-function without(layer: TileLayerLike, cleared: readonly Cleared[]): TileLayerLike {
+export function without(layer: TileLayerLike, cleared: readonly Cleared[]): TileLayerLike {
   const scale = EXTENT / layer.extent;
   const all = Array.from({ length: layer.length }, (_, i) => layer.feature(i));
   const kept = all.filter((feature) => {

@@ -29,6 +29,7 @@ import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles
 import { createGreens, GREENS, type GreensSource } from './raster/greens';
 import { createOverlay, MISSED, overlaid, type Layers, type Overlay } from './raster/overlay';
 import { mayHold, withGrounds } from './raster/grounds';
+import { withSites } from './raster/sites';
 import { prepareMemorialSites } from './life/seasonal-candles';
 import { packAreas } from './life/areas';
 import { placeChickens } from './life/chicken-yards';
@@ -217,7 +218,11 @@ async function handle(request: WorkerRequest) {
     ]);
     return;
   }
-  const all = grown ? { ...layers, [GREENS]: grown } : layers;
+  const { layers: all, trucks } = withSites(grown ? { ...layers, [GREENS]: grown } : layers, {
+    z,
+    x,
+    y,
+  });
   const geometry = buildTileGeometry(
     laid ? withGrounds(all, laid, { z, x, y }, era) : all,
     registry,
@@ -245,6 +250,7 @@ async function handle(request: WorkerRequest) {
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);
+  if (trucks) geometry.life.trucks = trucks;
   packAreas(geometry.life);
   const decodeMs = performance.now() - start;
   scope.postMessage(

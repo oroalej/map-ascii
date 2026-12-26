@@ -6,6 +6,7 @@ import type {
 import * as z from 'zod';
 import { PEDDLER_PROPS, PEDDLER_SERVINGS, peddlerHourParts, SHOUT_SYLLABLE } from './peddlers';
 import { isEmergencyData, type EmergencyData } from './emergency-network';
+import { ROOF_COLORS } from './roof-colors';
 import { isRunoffData, type RunoffData } from './runoff';
 import type { EmergencyConfig } from './rhythm';
 import { OsmId, OsmAreaId, OsmWayId, MercatorPosition } from './schema-primitives';
@@ -511,6 +512,71 @@ export const ClosedRoadGround = z.strictObject({
       }),
     )
     .min(1),
+});
+/** Two different places, as the ends of a straight row. */
+const LineOfTwo = z.tuple([LngLat, LngLat]).refine(([a, b]) => a[0] !== b[0] || a[1] !== b[1], 'expected two places'); // prettier-ignore
+/**
+ * What has been built since every list of footprints was made, as pictures from above show it (step 04).
+ * They show rows of roofs, streets and halls; the single houses of a row are made up along it.
+ */
+export const EstateGround = z.strictObject({
+  /** The year of the first picture that has it. */
+  from: Year,
+  /** The ground it took: no field or tree of older maps is left there. */
+  sites: z.array(SimpleRing).min(1),
+  /** An end this near to a street that is mapped joins it. */
+  streets: z
+    .array(
+      z.strictObject({
+        line: z.array(LngLat).min(2),
+        width_m: z.number().min(2).max(20),
+        made: z.enum(['concrete', 'earth']).optional(),
+      }),
+    )
+    .default([]),
+  /** Along the middle of a row, or of `backs` rows back to back, `deep_m` across all of them. */
+  rows: z
+    .array(
+      z.strictObject({
+        line: LineOfTwo,
+        deep_m: z.number().min(4).max(40),
+        backs: z.union([z.literal(1), z.literal(2)]),
+        /** How long a roof is along the row. */
+        house_m: z.number().min(3).max(60),
+        roof: z.enum(ROOF_COLORS),
+        height_m: z.number().min(2).max(15).default(4),
+        /** How much of it is built, where the lots fill up one by one. */
+        share: z.number().gt(0).lt(1).optional(),
+      }),
+    )
+    .default([]),
+  /** Buildings with an outline of their own. */
+  halls: z
+    .array(
+      z.strictObject({
+        ring: SimpleRing,
+        height_m: z.number().min(2).max(60),
+        roof: z.enum(ROOF_COLORS),
+      }),
+    ) // prettier-ignore
+    .default([]),
+  /** Bare ground that is driven on, and the trucks that stand there. */
+  yards: z
+    .array(
+      z.strictObject({
+        ring: SimpleRing,
+        trucks: z
+          .array(z.strictObject({ at: LngLat, bearing_deg: z.number().min(0).lt(360) }))
+          .default([]),
+      }),
+    )
+    .default([]),
+});
+/** Streets that were laid for houses that never came: grass grows over them, and cattle graze there. */
+export const OvergrownGround = z.strictObject({
+  ring: SimpleRing,
+  /** Those of its streets that are clear all along, though nobody drives there either. */
+  clear: z.array(OsmWayId).default([]),
 });
 /** A yard of the power grid, as OpenStreetMap has its frames and wires (grounds.ts). */
 export const PowerStationGround = z.strictObject({
@@ -1207,7 +1273,8 @@ export function contentSchemas(languages?: readonly string[]) {
 
   /**
    * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
-   * group of ponds, a landfill or fields that tractors work. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   * group of ponds, a landfill or fields that tractors work. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2),
+   * and what was built or left to the grass since goes with the houses (steps 04 and 18).
    */
   const LaidGrounds = z
     .strictObject({
@@ -1220,16 +1287,18 @@ export function contentSchemas(languages?: readonly string[]) {
       roads: z.array(ClosedRoadGround).min(1).optional(),
       station: PowerStationGround.optional(),
       power_lines: z.array(PowerLineGround).min(1).optional(),
+      estate: EstateGround.optional(),
+      overgrown: OvergrownGround.optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
     })
     .refine(
       (v) =>
-        [v.golf, v.ponds, v.landfill, v.tilled, v.roads, v.station, v.power_lines].some(Boolean),
+        [v.golf, v.ponds, v.landfill, v.tilled, v.roads, v.station, v.power_lines, v.estate, v.overgrown].some(Boolean), // prettier-ignore
       {
         message:
-          'needs a golf course, ponds, a landfill, tilled fields, a closed road, a power station or a power line',
+          'needs a golf course, ponds, a landfill, tilled fields, a closed road, a power station, a power line, an estate or overgrown streets',
         path: ['golf'],
       },
     );

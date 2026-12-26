@@ -24,8 +24,13 @@ export type RoofPlace = {
   id: number;
   /** Where it stands, unless its tile can't tell: then it goes by the whole city. */
   at?: readonly [number, number] | undefined;
+  /** The color that the city's pack has for it, which comes first. */
+  told?: RoofColor | undefined;
 };
 
-/** Its own color where that was measured, and else one that is usual on its block, by two dice from 0 to 1. */
-export const roofPaint = ({ colors, id, at }: RoofPlace, dice: number, other: number): number =>
-  PAINTS[colors.own(id) ?? colors.among(dice, at)][other < 0.5 ? 0 : 1];
+/** Its own color where that is known, and else one that is usual on its block, by two dice from 0 to 1. */
+export const roofPaint = (
+  { colors, id, at, told }: RoofPlace,
+  dice: number,
+  other: number,
+): number => PAINTS[told ?? colors.own(id) ?? colors.among(dice, at)][other < 0.5 ? 0 : 1];
