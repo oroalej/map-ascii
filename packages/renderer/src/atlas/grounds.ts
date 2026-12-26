@@ -63,13 +63,13 @@ export class GroundsState {
   private lay(grounds: Laid, atlas: AtlasState) {
     this.era = atlas.timeline.era;
     const laid = thereBy(grounds, this.era);
-    const { courses, ponds, tilled = [], landfills, depots, roads = [], stations = [], lines = [] } = laid; // prettier-ignore
+    const { courses, ponds, tilled = [], landfills, depots, open, roads = [], stations = [], lines = [] } = laid; // prettier-ignore
     const same = ponds.length === this.laid?.ponds.length && landfills.length === this.laid.landfills.length && depots.length === this.laid.depots.length && roads.length === this.laid.roads?.length; // prettier-ignore
     if (same) return;
     this.laid = laid;
     this.all = undefined;
     this.employ(atlas);
-    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
+    const rings = [...courses.map(({ outline }) => outline), ...[...ponds, ...tilled, ...(open?.fields ?? [])].map(({ ring }) => ring), ...[...landfills, ...depots, ...stations].map(({ yard }) => yard), ...roads.map(({ line }) => line), ...lines.map(({ towers }) => towers)]; // prettier-ignore
     this.boxes = rings.map((ring) => {
       const [lngs, lats] = [ring.map(([lng]) => lng), ring.map(([, lat]) => lat)];
       return [Math.min(...lngs) - SOON, Math.min(...lats) - SOON, Math.max(...lngs) + SOON, Math.max(...lats) + SOON]; // prettier-ignore

@@ -1,19 +1,21 @@
 /**
- * The golf course, the ponds, the landfill, the yard of road machines and the large fields that a city's pack has traced
+ * The golf course, the ponds, the landfill, the yard of road machines, the large fields and the open country that a city's pack has traced
  * (`grounds/`), put together for the map (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
  */
-import type {
-  ClosedRoad,
-  Depot,
-  GolfCourse,
-  Grounds,
-  Landfill,
-  LngLat,
-  Oval,
-  PowerLine,
-  PowerStation,
+import {
+  cropDay,
+  type ClosedRoad,
+  type Depot,
+  type GolfCourse,
+  type Grounds,
+  type Landfill,
+  type LngLat,
+  type OpenField,
+  type Oval,
+  type PowerLine,
+  type PowerStation,
 } from '@atlas/shared';
 import type { LaidGrounds } from '@atlas/shared/schemas';
 import type { Feature, Polygon, Position } from 'geojson';
@@ -50,7 +52,7 @@ function plane([lng0, lat0]: LngLat) {
     east = 111_320 * Math.cos((lat0 * Math.PI) / 180);
   return {
     at: ([lng, lat]: Position): Spot => [(lng! - lng0) * east, (lat0 - lat!) * north],
-    back: ([x, y]: Spot, places = 6): LngLat => [round(lng0 + x / east, places), round(lat0 - y / north, places)], // prettier-ignore
+    back: ([x, y]: Spot): LngLat => [round(lng0 + x / east, 6), round(lat0 - y / north, 6)],
   };
 }
 const round = (v: number, places: number) => Number(v.toFixed(places));
@@ -68,9 +70,6 @@ const within = ([x, y]: Spot, ring: readonly Spot[]) =>
     return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !inside : inside;
   }, false);
 const open = <T>(ring: readonly T[]) => ring.slice(0, -1);
-/** A ring traced from pictures with 10 m to a pixel: to the meter is all there is to it, and keeps the file small. */
-const traced = (ring: readonly LngLat[]) =>
-  open(ring).map(([lng, lat]): LngLat => [round(lng, 5), round(lat, 5)]);
 /** A bearing, degrees clockwise from north, as an oval has it: radians from east round through south. */
 const wayOf = (bearing: number) => round(((bearing - 90) * Math.PI) / 180, 3);
 
@@ -158,19 +157,18 @@ function courseOf(id: string, golf: Golf, mapped: readonly Feature[]): GolfCours
           continue;
         trunks.push(spot);
         const size = 0.82 + 0.36 * dice(...own, 'size');
-        // A tree is where it is to the meter, which keeps the file small.
-        trees.push([...back(spot, 5), round(high * size, 1), round(wide * size, 1)]);
+        trees.push([...back(spot), round(high * size, 1), round(wide * size, 1)]);
       }
       since -= long;
     }
   }
   return {
     id,
-    outline: traced(golf.outline),
+    outline: open(golf.outline),
     wide: golf.fairway_m,
     holes,
     bunkers,
-    ...(golf.range && { range: { ring: traced(golf.range.ring), mats: golf.range.mats } }),
+    ...(golf.range && { range: { ring: open(golf.range.ring), mats: golf.range.mats } }),
     roofs,
     trees,
   };
@@ -190,6 +188,13 @@ const landfillOf = (
   ...(from !== undefined && { from }),
 });
 
+/** To a meter: satellite pictures are good to some 10. */
+const toMeter = (places: LngLat[]) =>
+  places.map(([lng, lat]): LngLat => [round(lng, 5), round(lat, 5)]);
+const lineOf = ({ line, wide_m }: { line: LngLat[]; wide_m: number }) => ({
+  line: toMeter(line),
+  wide: wide_m,
+});
 type Yard = NonNullable<LaidGrounds['depot']>;
 const faced = ({ at, bearing_deg }: Yard['in']): Depot['in'] => [...at, wayOf(bearing_deg)];
 const depotOf = (
@@ -243,10 +248,19 @@ const linesOf = (id: string, lines: NonNullable<LaidGrounds['power_lines']>): Po
 /** What the map file of a city has, by its pack and what is mapped round it. */
 export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Feature[]): Grounds => ({
   courses: packs.flatMap(({ id, golf }) => golf ? [courseOf(id.replace('grounds/', ''), golf, mapped)] : []), // prettier-ignore
-  ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: traced(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
+  ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: open(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
   depots: packs.flatMap(({ id, depot }) => (depot ? [depotOf(id, depot)] : [])),
-  tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: traced(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
+  tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
+  open: {
+    fields: packs.flatMap(({ open: all }) => all?.fields ?? []).map(({ ring, bearing_deg, year, palms, ...life }) => ({
+      ...{ ring: toMeter(open(ring)), way: wayOf(bearing_deg), ...life },
+      year: year.map(({ from, is }): OpenField['year'][number] => [cropDay(from), is]),
+      ...(palms && { palms: toMeter(palms) }),
+    })), // prettier-ignore
+    gullies: packs.flatMap(({ open: all }) => all?.gullies ?? []).map(lineOf),
+    tracks: packs.flatMap(({ open: all }) => all?.tracks ?? []).map(lineOf),
+  },
   roads: packs.flatMap(({ id, roads }) => (roads ? roadsOf(id, roads) : [])),
   stations: packs.flatMap(({ id, station }) => (station ? [stationOf(id, station)] : [])),
   lines: packs.flatMap(({ id, power_lines }) => (power_lines ? linesOf(id, power_lines) : [])),

@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { pack } from '@atlas/shared';
 import { CityGrounds } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
 import { groundsOf } from './lib/grounds';
@@ -20,10 +21,11 @@ export const step: Step = {
     for await (const feature of readFeatures(join(buildDir, files.merged)))
       if (/^(path$|road_|tree$)/.test(String(feature.properties?.class)) && feature.properties?.region !== true) mapped.push(feature); // prettier-ignore
     const grounds = CityGrounds.parse(groundsOf(content.grounds, mapped));
-    await writeJson(join(outDir, `${city.slug}.grounds.json`), grounds);
+    const file = pack(grounds);
+    await writeJson(join(outDir, `${city.slug}.grounds.json`), file);
     const trees = grounds.courses.reduce((sum, course) => sum + course.trees.length, 0);
     console.log(
-      `  ${grounds.courses.length} golf courses with ${trees} trees, ${grounds.ponds.length} ponds, ${grounds.landfills?.length} landfills, ${grounds.depots?.length} yards of machines, ${grounds.tilled?.length} tilled fields, ${grounds.roads?.length} pieces of closed roads, ${grounds.stations?.length} power stations, ${grounds.lines?.length} power lines; ${gzipSync(JSON.stringify(grounds)).length} bytes gzip`,
+      `  ${grounds.courses.length} golf courses with ${trees} trees, ${grounds.ponds.length} ponds, ${grounds.landfills?.length} landfills, ${grounds.depots?.length} yards of machines, ${grounds.tilled?.length} tilled and ${grounds.open?.fields.length} open fields, ${grounds.roads?.length} pieces of closed roads, ${grounds.stations?.length} power stations, ${grounds.lines?.length} power lines; ${gzipSync(JSON.stringify(file)).length} bytes gzip`,
     );
   },
 };

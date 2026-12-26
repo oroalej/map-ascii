@@ -96,6 +96,7 @@ uniform sampler2D u_tall;      // tallFragment's
 uniform sampler2D u_flat;      // the picks as the flat fields are in them
 uniform float u_top;           // what the highest of them counts as, m
 uniform vec2 u_sun;            // the way to it over the ground, east and south
+uniform float u_lit;           // how much brighter their sides are: 1 where the sunshine is still to come
 uniform bool u_tells;          // for \`u_shown\`, not to be seen
 ivec4 cropAt(ivec2 slot) {
   if (any(lessThan(slot, ivec2(0))) || any(greaterThanEqual(slot, textureSize(u_tall, 0)))) return ivec4(0);
@@ -221,6 +222,6 @@ void main() {
   // The side that is turned to the middle is lit as it lies to the sun.
   float light = clamp(lightOf(seen.rgb) * 6.2, 0.22, 1.0) * (falls || top ? 1.0 : 0.98 - 0.14 * dot(normalize(out_ + 0.001), u_sun));
   color = mix(color, moonlit(color, lightOf(seen.rgb)), 0.5);
-  put(glyph, min(color * light, vec3(1.0)), seen);
+  put(glyph, min(color * light * u_lit, vec3(1.0)), seen);
 }
 `);
