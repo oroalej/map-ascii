@@ -21,6 +21,7 @@ export * from './quarters';
 export * from './roof-colors';
 export * from './silt';
 export * from './lay';
+export * from './strips';
 export * from './grounds';
 export * from './rhythm';
 export * from './bells';

@@ -216,7 +216,7 @@ export function planOf(farm: Farm, flipped = false, on: (at: Spot) => boolean = 
   order.forEach((plot, turn) => {
     const { count, wide } = lanes[turn]!;
     const corner = cornerOf('plant', plot);
-    const { takes, turn: between } = laneTimes('plant', plot.size);
+    const { takes, turn: between } = laneTimes(WORK.plant, plot.size);
     for (let lane = 0; lane < count; lane++) {
       const { at, way } = laneAt(plot.size, LANE, corner, (lane + 0.5) / count);
       const from = turn * TURN + BREAK + lane * (takes + between);

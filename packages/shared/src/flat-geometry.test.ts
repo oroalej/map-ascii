@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { localMetricProjection, METERS_PER_DEGREE, pointInPolygon } from './flat-geometry';
+import {
+  localMetricProjection,
+  METERS_PER_DEGREE,
+  pointInPolygon,
+  ringsOverlap,
+} from './flat-geometry';
 
 it('round-trips local metric offsets and preserves explicitly selected legacy arithmetic', () => {
   const origin: [number, number] = [123, 13];
@@ -35,4 +40,14 @@ it('handles holes, reversed rings, empty polygons and disjoint outer rings', () 
   expect(pointInPolygon([1, 1], [outer.slice().reverse(), hole.slice().reverse()])).toBe(true);
   expect(pointInPolygon([1, 1], [])).toBe(false);
   expect(pointInPolygon([21, 1], [outer, outer.map(([x, y]) => [x + 20, y])])).toBe(true);
+});
+
+it('tells outlines that overlap from those that only touch', () => {
+  const box = (x: number, y: number, size: number) =>
+    [[x, y], [x + size, y], [x + size, y + size], [x, y + size]] as const; // prettier-ignore
+  expect(ringsOverlap(box(0, 0, 4), box(4, 0, 4))).toBe(false);
+  expect(ringsOverlap(box(0, 0, 4), box(4, 4, 4))).toBe(false);
+  expect(ringsOverlap(box(0, 0, 4), box(3, 3, 4))).toBe(true);
+  expect(ringsOverlap(box(0, 0, 4), box(1, 1, 1))).toBe(true);
+  expect(ringsOverlap(box(1, 1, 1), box(0, 0, 4))).toBe(true);
 });

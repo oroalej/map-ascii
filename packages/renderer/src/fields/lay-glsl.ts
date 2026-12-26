@@ -2,16 +2,22 @@
 import { ARC_SLACK, LAY, type LayArc } from '@atlas/shared';
 import { float } from '../shaders/float';
 import { ACROSS, PATCH } from './plots';
-import { BLOCK, LEFT, NEAR, ROUND, ROWS, type FieldLay } from './lay';
+import { BLOCK, LEFT, LONG, NEAR, ROUND, ROWS, type FieldLay } from './lay';
 
 /** Texels to an arc, and how many arcs side by side. */
 export const ARCS = { texels: 3, across: 256 } as const;
 /** Texels to a square, for the arcs near it; one with this in its first has no farmland. */
 export const SQUARES = { texels: NEAR.arcs / 4, bare: 65535 } as const;
 
-/** What the arcs' texels hold: where one is and which way it goes, how it bends, and its line. */
-export function packArcs({ arcs, lines }: FieldLay): { texels: Float32Array; rows: number } {
-  const rows = Math.max(1, Math.ceil(arcs.length / ARCS.across));
+/** What an area of long farms has where an arc has its `cap`. */
+const AREA = 2;
+
+/**
+ * What the arcs' texels hold: where one is and which way it goes, how it bends, and its line. After them
+ * come the areas: where one starts and which way it runs, how far it reaches, and its blocks.
+ */
+export function packArcs({ arcs, areas, lines }: FieldLay): { texels: Float32Array; rows: number } {
+  const rows = Math.max(1, Math.ceil((arcs.length + areas.length) / ARCS.across));
   const texels = new Float32Array(rows * ARCS.across * ARCS.texels * 4);
   arcs.forEach(({ x, y, heading, bend, since, cap, line }: LayArc, i) => {
     const { slot, first, cols, phase } = lines[line]!;
@@ -32,6 +38,10 @@ export function packArcs({ arcs, lines }: FieldLay): { texels: Float32Array; row
       ],
       i * ARCS.texels * 4,
     );
+  });
+  areas.forEach(({ x, y, cos, sin, long, wide, slot, cols }, i) => {
+    const at = (arcs.length + i) * ARCS.texels * 4;
+    texels.set([x, y, cos, sin, long, wide, AREA, -1, slot, 0, cols, 0], at);
   });
   return { texels, rows };
 }
@@ -67,12 +77,13 @@ struct Lies {
   float stretch; // how much ground there is to a meter of the line
   float seam;    // how far the next line's fields are, m, and across which way
   vec2 across;
+  float long_;   // how long its block is, m
 };
 ivec2 slotAt(int slot) { return ivec2((slot % ${ACROSS}) * ${PATCH.cols}, (slot / ${ACROSS}) * ${PATCH.rows}); }
 Lies straight(vec2 at) {
   vec2 block = floor(at / ${float(BLOCK)});
   ivec2 place = ivec2(block - floor(block / ${float(ROUND)}) * ${float(ROUND)});
-  return Lies(at - block * ${float(BLOCK)}, slotAt(place.y * ${ROUND} + place.x), vec2(1, 0), vec2(0, 1), 1.0, 1e6, vec2(1, 0));
+  return Lies(at - block * ${float(BLOCK)}, slotAt(place.y * ${ROUND} + place.x), vec2(1, 0), vec2(0, 1), 1.0, 1e6, vec2(1, 0), ${float(BLOCK)});
 }
 // Which way is straight away from an arc's nearest point.
 vec2 awayFrom(vec4 from, vec4 bends, vec3 on, vec2 at) {
@@ -90,17 +101,47 @@ bool layAt(vec2 at, out Lies lies) {
     for (int j = 0; j < 4; j++) near[i * 4 + j] = four[j];
   }
   if (near[0] == ${SQUARES.bare}u) return false;
+  lies.long_ = ${float(BLOCK)};
+  // The long farms: a place in their area lies there, whatever line is near, and one outside of it
+  // has the dike at its edge.
+  int first = 0;
+  float rim = 1e6;
+  vec2 rimAcross = vec2(1, 0);
+  for (; first < ${NEAR.arcs} && near[first] != 0u; first++) {
+    int area = int(near[first]) - 1;
+    vec4 reach = arcTexel(area, 1);
+    if (reach.z != ${float(AREA)}) break;
+    vec4 from = arcTexel(area, 0);
+    vec2 to = at - from.xy, land = vec2(dot(to, from.zw), to.y * from.z - to.x * from.w);
+    vec2 room = min(land, reach.xy - land);
+    float off = min(room.x, room.y);
+    vec2 away = vec2(-from.w, from.z), way = room.x < room.y ? from.zw : away;
+    if (off < 0.0) {
+      if (-off < rim) { rim = -off; rimAcross = way; }
+      continue;
+    }
+    vec4 blocks = arcTexel(area, 2);
+    vec2 size = vec2(${float(LONG)}, ${float(BLOCK)}), block = floor(land / size);
+    ivec2 slot = ivec2(block);
+    lies = Lies(land - block * size, slotAt(int(blocks.x) + slot.y * int(blocks.z) + slot.x), from.zw, away, 1.0, off, way, ${float(LONG)});
+    return true;
+  }
   vec3 ons[${NEAR.arcs}];
   int best = -1;
   float off = ${float(NEAR.reach)};
-  for (int i = 0; i < ${NEAR.arcs} && near[i] != 0u; i++) {
+  for (int i = first; i < ${NEAR.arcs} && near[i] != 0u; i++) {
     int arc = int(near[i]) - 1;
     vec3 on;
     if (!onArc(arcTexel(arc, 0), arcTexel(arc, 1), at, on)) on.z = 1e6;
     ons[i] = on;
     if (on.z < off) { off = on.z; best = i; }
   }
-  if (best < 0) { lies = straight(at); return true; }
+  if (best < 0) {
+    lies = straight(at);
+    lies.seam = rim;
+    lies.across = rimAcross;
+    return true;
+  }
   int arc = int(near[best]) - 1;
   vec4 from = arcTexel(arc, 0), bends = arcTexel(arc, 1), line = arcTexel(arc, 2);
   vec3 on = ons[best];
@@ -115,10 +156,10 @@ bool layAt(vec2 at, out Lies lies) {
   int cols = int(line.z);
   lies.patch_ = slotAt(int(line.x) + ((side < 0.0 ? ${ROWS} : 0) + int(block.y)) * cols + int(block.x) - int(line.y));
   // The dike where another line's fields begin: as far off as the two are from being equally near.
-  lies.seam = 1e6;
-  lies.across = lies.along;
+  lies.seam = rim;
+  lies.across = rimAcross;
   vec2 mine = awayFrom(from, bends, on, at);
-  for (int i = 0; i < ${NEAR.arcs} && near[i] != 0u; i++) {
+  for (int i = first; i < ${NEAR.arcs} && near[i] != 0u; i++) {
     if (i == best || ons[i].z > off + 24.0) continue;
     int other = int(near[i]) - 1;
     vec4 theirs = arcTexel(other, 1);
