@@ -78,3 +78,28 @@ it('leaves the corners of other streets free', () => {
   expect(near(-1).length).toBeLessThan(3);
   expect(all.length).toBeGreaterThan(130);
 });
+
+it('has none in the road where a promenade turns or meets another, and no two pairs together', () => {
+  // In the middle of a tile each way, at any place of the lattice.
+  for (let shift = 0; shift < 60; shift += 7) {
+    const [x, y] = [X + shift, 2000 + shift];
+    const bend = walk([{ x, y: 0 }, { x, y }, { x: EXTENT, y }]); // prettier-ignore
+    const other = walk([{ x, y }, { x, y: EXTENT }], { street: 6 }); // prettier-ignore
+    for (const walks of [[bend], [bend, other]]) {
+      const { all } = lampsOf(walks);
+      const feet = [...new Set(all.map(([, , , , , , fx, fy]) => `${fx},${fy}`))].map((f) => f.split(',').map(Number)); // prettier-ignore
+      for (const [px, py] of all) {
+        // From the line that goes down and the one that goes right.
+        const down =
+          py! <= y || walks.length > 1 ? Math.abs(px! - x) : Math.hypot(px! - x, py! - y);
+        const right = px! >= x ? Math.abs(py! - y) : Math.hypot(px! - x, py! - y);
+        expect(Math.min(down, right) * UNIT).toBeGreaterThanOrEqual(WIDTH / 2);
+      }
+      if (walks.length === 1)
+        feet.forEach(([fx, fy], i) => {
+          for (const [gx, gy] of feet.slice(i + 1))
+            expect(Math.hypot(gx! - fx!, gy! - fy!) * UNIT).toBeGreaterThan(EVERY / 2 - 0.01);
+        });
+    }
+  }
+});

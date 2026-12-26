@@ -39,5 +39,7 @@ it('tells the page how far apart the lanterns of its promenades are, by their wa
   expect(accepts({ ...walk, lanterns_m: 2 })).toBe(false);
   expect(accepts({ ...walk, source: undefined })).toBe(false);
   expect(accepts(walk, { ...walk, id: 'again' })).toBe(false);
+  expect(accepts(walk, { ...walk, roads: [ways[2]!] })).toBe(false);
+  expect(accepts(walk, { ...walk, id: 'again', roads: [ways[2]!] })).toBe(true);
   expect(runtimePromenades([walk])).toEqual({ [ways[0]!]: 15, [ways[1]!]: 15 });
 });

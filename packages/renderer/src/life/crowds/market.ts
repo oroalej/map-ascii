@@ -360,6 +360,11 @@ export class Market {
       if (there && coming) Object.assign(one, { phase: 'walks', off: by, gate: undefined });
       return coming || !there;
     }
+    // Nobody stays out in the rain for the view.
+    if (wet && one.front && !one.front.stall) {
+      leave(one);
+      one.left = between(MARKET.view.walks, this.rng());
+    }
     let [along, off, quick] = [one.dir * one.pace, one.keeps, MARKET.aside[0] as number];
     if (one.phase !== 'walks') {
       along = 0;

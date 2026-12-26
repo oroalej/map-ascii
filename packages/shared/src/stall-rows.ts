@@ -28,8 +28,7 @@ export type Stroll = { pace_mps: number; view?: WorldSide };
 export type Strollers = {
   per_100m: number;
   evening: NightHours;
-  /** How fast traffic drives through it at its fullest, m/s. */
-  pace: number;
+  stroll: Stroll;
 };
 
 /**

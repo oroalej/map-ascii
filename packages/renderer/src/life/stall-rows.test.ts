@@ -132,7 +132,7 @@ describe('a market street', () => {
     expect(half).toBeGreaterThan(pace());
     expect(pace({ line: line + 1 } as Mover)).toBeCloseTo(9);
     // People who are only out for the evening leave more of the street, and the pack says how much.
-    const [evening] = [...life([{ ...market, shoppers: { per_100m: 40, evening: { tables: [] }, pace: 2.8 } }]).marketLines.values()]; // prettier-ignore
+    const [evening] = [...life([{ ...market, shoppers: { per_100m: 40, evening: { tables: [] }, stroll: { pace_mps: 2.8 } } }]).marketLines.values()]; // prettier-ignore
     tile.marketLines.set(line, { ...evening!, full: 1 });
     expect(pace()).toBeCloseTo(2.8);
     expect(pace({ line, vehicle: 'ambulance', emergency: { lights: true } } as never)).toBeCloseTo(9); // prettier-ignore

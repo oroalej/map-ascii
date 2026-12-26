@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 746 entries: 586 short, fictional ordinary scenes in 18 categories (275 one-speaker utterances and 311 exchanges), 5 for someone who is clicked, 48 peddler calls, 52 cheers for events and seasons, 30 for the street works, a road accident, crowds, streets in the evening and the landfill, 7 for a storm, 1 for a street under running water, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 747 entries: 586 short, fictional ordinary scenes in 18 categories (275 one-speaker utterances and 311 exchanges), 5 for someone who is clicked, 48 peddler calls, 52 cheers for events and seasons, 31 for the street works, a road accident, crowds, streets in the evening and the landfill, 7 for a storm, 1 for a street under running water, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -660,11 +660,12 @@ Two original one-speaker calls with nine other wordings, for the streets of `lif
 
 ## By the river in the evening (2026-12-26)
 
-One original one-speaker call with three other wordings, for the streets of `life.stalls` with a `view`, as a cheer with `conditions.works`. **No native speaker has checked them.** Every word was in the catalog already.
+Two original one-speaker calls with two other wordings, for the streets of `life.stalls` with a `view`, as cheers with `conditions.works`. **No native speaker has checked them.** Every word was in the catalog already.
 
 | ID | Bikol | Said by |
 | --- | --- | --- |
-| river-stroll | Hilinga an mga ilaw sa salog! / Kagayon kan salog ngunyang banggi! / Presko an duros digdi! / Magpahingalo nguna kita digdi. | somebody who has stopped to look at the river |
+| river-stroll | Presko an duros digdi! / Magpahingalo nguna kita digdi. | somebody who has stopped to look at the river |
+| river-lights | Hilinga an mga ilaw sa salog! / Kagayon kan salog ngunyang banggi! | the same after dark |
 
 ## Golf (2026-12-26)
 

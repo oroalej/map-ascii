@@ -2927,7 +2927,7 @@ const StallRows = z
           .strictObject({
             per_100m: z.number().min(1).max(150),
             hours: RhythmCurve,
-            stroll: z.strictObject({ pace_mps: z.number().min(1).max(8), view: WorldSide.optional() }).optional(), // prettier-ignore
+            stroll: z.strictObject({ pace_mps: z.number().min(1.5).max(6), view: WorldSide.optional() }).optional(), // prettier-ignore
           })
           .optional(),
         source: z.union([Source, z.array(Source).min(1)]),
@@ -2935,7 +2935,8 @@ const StallRows = z
       .refine(
         (row) => row.spacing_m ?? row.shoppers,
         'a row needs stalls (spacing_m), shoppers or both',
-      ),
+      )
+      .refine((row) => !row.side || row.spacing_m, 'a side is for stalls, which need spacing_m'),
   )
   .min(1)
   .max(12)
@@ -3299,6 +3300,7 @@ export const CityStreets = z
         const roads = all.flatMap(({ roads }) => roads);
         return new Set(roads).size === roads.length;
       }, 'a road twice among the promenades')
+      .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, 'duplicate promenade')
       .optional(),
   })
   .refine(

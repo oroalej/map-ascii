@@ -25,6 +25,8 @@ export const CROWD_CUES = {
   speeches: 2,
   emojis: 3,
   answers: 2.5,
+  /** The lamps lie in the river once the sun is so low, degrees. */
+  lit: -4,
 } as const;
 const SALT = 0x6375_6573;
 
@@ -44,12 +46,14 @@ export type Doing =
   | 'haggles'
   | 'bought'
   | 'view';
-const FEELS: Partial<Record<Doing, { moods: readonly EmojiMood[]; line?: CrowdMoment }>> = {
+const FEELS: Partial<
+  Record<Doing, { moods: readonly EmojiMood[]; line?: CrowdMoment; lit?: CrowdMoment }>
+> = {
   work: { moods: ['sleepy', 'coffee', 'rushing', 'phone'] },
   school: { moods: ['study', 'playful', 'sleepy'] },
   home: { moods: ['tired', 'hungry', 'relaxed'] },
   stroll: { moods: ['happy', 'curious', 'hungry'] },
-  view: { moods: ['photo', 'relaxed', 'love', 'windy'], line: 'at-river' },
+  view: { moods: ['photo', 'relaxed', 'love', 'windy'], line: 'at-river', lit: 'at-river-lit' },
   mass: { moods: ['angelic', 'hungry', 'happy'], line: 'after-mass' },
   platform: { moods: ['bored', 'phone', 'impatient'] },
   arrives: { moods: ['happy', 'phone', 'tired'], line: 'got-off' },
@@ -87,8 +91,8 @@ export class CrowdCues {
     this.taps = new EventTaps('crowds', options, memory, emoji);
   }
 
-  /** `others`: whoever else is in view. */
-  show(shown: readonly Shown[], others: readonly VisibleAgent[], clock: number) {
+  /** `others`: whoever else is in view; `sun`: how high it stands, degrees. */
+  show(shown: readonly Shown[], others: readonly VisibleAgent[], clock: number, sun = 90) {
     const all = new Map(shown.map((one) => [one.owner, one]));
     this.seen = new Set(all.keys());
     this.bubbles = this.bubbles.filter(({ owner, until }) => clock < until && all.has(owner));
@@ -100,7 +104,7 @@ export class CrowdCues {
     const free = speeches < CROWD_CUES.speeches || emojis < CROWD_CUES.emojis;
     if (clock >= this.next && free && this.bubbles.length < CROWD_CUES.most) {
       this.next = clock + between(CROWD_CUES.every, this.rng());
-      const bubble = this.bubbleFor(shown, speeches < CROWD_CUES.speeches, clock);
+      const bubble = this.bubbleFor(shown, speeches < CROWD_CUES.speeches, clock, sun);
       if (bubble) this.bubbles.push(bubble);
     } else if (this.next > clock + CROWD_CUES.every[1]) this.next = clock;
     for (const { owner, cue } of this.bubbles) Object.assign(all.get(owner)!.agent, cue);
@@ -109,7 +113,12 @@ export class CrowdCues {
   }
 
   /** Any of what they are at is as likely as any other, however many are at it. */
-  private bubbleFor(shown: readonly Shown[], room: boolean, clock: number): Bubble | undefined {
+  private bubbleFor(
+    shown: readonly Shown[],
+    room: boolean,
+    clock: number,
+    sun: number,
+  ): Bubble | undefined {
     const oneOf = <T>(of: readonly T[]) => of[Math.floor(this.rng() * of.length)];
     const quiet = shown.filter(
       ({ owner, doing }) => doing && !this.bubbles.some((one) => one.owner === owner),
@@ -119,7 +128,8 @@ export class CrowdCues {
       feels = doing && FEELS[doing];
     if (!who || !feels) return;
     const id = `crowds:${this.count++}`,
-      line = feels.line && oneOf(this.lines.get(feels.line satisfies DialogueWork) ?? []);
+      at = feels.lit && sun < CROWD_CUES.lit && this.rng() < 0.5 ? feels.lit : feels.line,
+      line = at && oneOf(this.lines.get(at satisfies DialogueWork) ?? []);
     if (line && room && this.rng() < CROWD_CUES.says) {
       const speech = { id, exchangeId: line.id, line: 0 };
       return {

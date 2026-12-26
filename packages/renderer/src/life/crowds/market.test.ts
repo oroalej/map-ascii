@@ -125,7 +125,11 @@ describe('how full it is', () => {
       tables: [[18, 0], [20, 0.4], [25, 0]],
       busy: { weekdays: [5], tables: [[18, 0], [20, 1], [25, 0]] },
     } as const; // prettier-ignore
-    const strollers = { per_100m: 40, evening, pace: 3 } as unknown as StallRow['shoppers'];
+    const strollers = {
+      per_100m: 40,
+      evening,
+      stroll: { pace_mps: 3 },
+    } as unknown as StallRow['shoppers'];
     const t = market(20 * 60, 0, undefined, { from: 0, to: 24 }, strollers);
     const quiet = t.folk().length;
     expect(quiet).toBeGreaterThan(30);
@@ -279,8 +283,14 @@ describe('those out for a walk by the river', () => {
     expect(new Set(fronts).size).toBe(fronts.length);
   });
 
-  it('do not stop for the view in the rain', () => {
-    const t = out(1);
+  it('leave the view as it begins to rain, and do not stop for it until it is over', () => {
+    const t = out();
+    later(30, () => t.step(0.05));
+    const looks = () => [...t.people()].filter(([, , doing]) => doing === 'view').length;
+    expect(looks()).toBeGreaterThan(10);
+    t.signs.rain = 1;
+    t.step(0.05);
+    expect(looks()).toBe(0);
     later(60, () => {
       t.step(0.05);
       for (const [, , doing] of t.people()) expect(doing).not.toBe('view');

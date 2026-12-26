@@ -96,8 +96,7 @@ export const vendorAt = ({ tucked, side }: Pick<Stall, 'tucked' | 'side'>) =>
 export type MarketRow = { readonly row: StallRow; full: number };
 
 /** How those walk who are out for the evening on the street of a row, if it is one of those. */
-export const strollOf = ({ shoppers }: StallRow): Stroll | undefined =>
-  shoppers && ('evening' in shoppers ? { pace_mps: shoppers.pace } : shoppers.stroll);
+export const strollOf = ({ shoppers }: StallRow): Stroll | undefined => shoppers?.stroll;
 
 const WAYS = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] } as const;
 /** On which side of somebody who goes that way a side of the world is: 1 is their right, -1 their left. */

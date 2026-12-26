@@ -39,9 +39,11 @@ it('takes streets with stalls, each with a source', () => {
   expect(accepts(walk({ pace_mps: 4, view: 'west' }))).toBe(true);
   expect(accepts(walk({ pace_mps: 4 }))).toBe(true);
   expect(accepts(walk({ view: 'west' }))).toBe(false);
-  expect(accepts(walk({ pace_mps: 0, view: 'west' }))).toBe(false);
+  // Faster than a thin crowd lets anybody drive.
+  expect(accepts(walk({ pace_mps: 7, view: 'west' }))).toBe(false);
   expect(accepts(walk({ pace_mps: 4, view: 'left' }))).toBe(false);
   expect(accepts([{ ...row, side: 'left' }])).toBe(false);
+  expect(accepts([{ ...row, side: 'east', spacing_m: undefined, shoppers }])).toBe(false);
   expect(source.title).toBeTruthy();
 });
 
