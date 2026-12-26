@@ -16,6 +16,7 @@ import type { WildScene } from '../wildlife/scene';
 import { rollingGust, showBubble } from './answers';
 import { lampsDay, sharedTime } from './day';
 import { eventRun } from './events';
+import { GroundsState } from './grounds';
 import { listen } from './noises';
 import { type AtlasState, lifeActive } from './state';
 import { swollen } from './storm';
@@ -39,6 +40,9 @@ export class WildState {
 
   /** The rice fields, for a city that has them (fields/). */
   fields: Fields | undefined;
+
+  /** The golf courses and ponds that no map has (grounds/). */
+  readonly grounds = new GroundsState();
 }
 
 /** When crews are out on the river, minutes past midnight. */
@@ -141,7 +145,9 @@ export const withWildlife = (
       gust,
       noises: listen(atlas, agents),
     });
-  for (const cues of [wild.fields?.cues, wild.water?.cues, wild.wildlife?.cues])
+  const grounds = wild.grounds.now(atlas);
+  if (grounds) all = grounds.update({ ...wildScene(atlas, all, cursor), wind, gust });
+  for (const cues of [wild.fields?.cues, wild.water?.cues, wild.wildlife?.cues, grounds?.cues])
     for (const cue of cues ?? []) {
       atlas.emit('cue', cue);
       if (isHeard(cue) && people.heard.length < 4) people.heard.push(cue);
