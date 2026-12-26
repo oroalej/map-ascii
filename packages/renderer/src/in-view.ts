@@ -109,6 +109,7 @@ export type Seen =
   | 'screens'
   | 'billboards'
   | 'landfill'
+  | 'machine-yard'
   | 'large-fields'
   | 'open-country'
   | 'power-station'

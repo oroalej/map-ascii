@@ -1,5 +1,5 @@
 /**
- * The golf course, the ponds, the landfill, the large fields and the open country that a city's pack has traced
+ * The golf course, the ponds, the landfill, the yard of road machines, the large fields and the open country that a city's pack has traced
  * (`grounds/`), put together for the map (`<city>.grounds.json`, @atlas/shared grounds.ts): a tree at
  * each place along the course's rows, and sand by its greens, which no satellite picture shows well
  * enough to trace.
@@ -7,6 +7,7 @@
 import {
   cropDay,
   type ClosedRoad,
+  type Depot,
   type GolfCourse,
   type Grounds,
   type Landfill,
@@ -194,6 +195,21 @@ const lineOf = ({ line, wide_m }: { line: LngLat[]; wide_m: number }) => ({
   line: toMeter(line),
   wide: wide_m,
 });
+type Yard = NonNullable<LaidGrounds['depot']>;
+const faced = ({ at, bearing_deg }: Yard['in']): Depot['in'] => [...at, wayOf(bearing_deg)];
+const depotOf = (
+  id: string,
+  { yard, bare, row, lane_m, stands, things, hours, ...gate }: Yard,
+): Depot => ({
+  id: id.replace('grounds/', ''),
+  yard: open(yard),
+  bare: open(bare),
+  ...{ in: faced(gate.in), out: faced(gate.out), loads: faced(gate.loads), digger: faced(gate.digger) }, // prettier-ignore
+  row: { from: row.from, to: row.to, crafts: row.crafts, way: wayOf(row.bearing_deg) },
+  ...{ lane: lane_m, hours, heap: 0 },
+  stands: stands.map((one) => ({ craft: one.craft, at: faced(one) })),
+  things: things.map(({ kind, size_m: [long, wide], ...one }) => ({ kind, at: faced(one), long, wide })), // prettier-ignore
+});
 /** A road's pieces, each with a name of its own; those of one road that meet share the place where they do. */
 const roadsOf = (id: string, roads: NonNullable<LaidGrounds['roads']>): ClosedRoad[] =>
   roads.flatMap(({ name, width_m, pieces }, r) =>
@@ -232,6 +248,7 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   courses: packs.flatMap(({ id, golf }) => golf ? [courseOf(id.replace('grounds/', ''), golf, mapped)] : []), // prettier-ignore
   ponds: packs.flatMap(({ ponds = [] }) => ponds.map(({ ring, from }) => ({ ring: open(ring), ...(from !== undefined && { from }) }))), // prettier-ignore
   landfills: packs.flatMap(({ id, landfill }) => (landfill ? [landfillOf(id, landfill)] : [])),
+  depots: packs.flatMap(({ id, depot }) => (depot ? [depotOf(id, depot)] : [])),
   tilled: packs.flatMap(({ tilled = [] }) => tilled.map(({ ring, bearing_deg, worked, lies }) => ({ ring: open(ring), way: wayOf(bearing_deg), ...(worked && { worked }), lies }))), // prettier-ignore
   open: {
     fields: packs.flatMap(({ open: all }) => all?.fields ?? []).map(({ ring, bearing_deg, year, palms, ...life }) => ({

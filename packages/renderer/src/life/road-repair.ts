@@ -14,6 +14,7 @@ import {
 } from '@atlas/shared';
 import type { LifeViewContext } from './births';
 import { doorNear } from './crew-door';
+import type { Call } from './depot/calls';
 import {
   apart,
   give,
@@ -744,6 +745,18 @@ export class RoadRepair {
   /** How much of what they dug up has its new asphalt, 0-1, from its near end on. */
   get surfaced(): number {
     return this.now.surfaced;
+  }
+  /** Who needs a truck: they dig, and the soil has to go, or they fill it up again and need gravel. */
+  *calls(): Generator<Call> {
+    const { stage, soil, gravel } = this.now;
+    const hauls = stage === 'fill' && gravel > 0.1 ? 'gravel' : stage === 'dig' && soil > 0.4 && 'soil'; // prettier-ignore
+    if (!hauls) return;
+    for (const [id, { site, life }] of this.crews)
+      if (this.world.narrows.get(id)?.placed)
+        yield {
+          ...{ id, at: tileToLngLat(life.tile, site), beside: [-site.hx, -site.hy] },
+          ...{ hauls, takes: hauls === 'soil' },
+        };
   }
   /** What a tile's crew digs up now, from when it is fenced off until all are round it. */
   digging(life: TileLife): Section | undefined {

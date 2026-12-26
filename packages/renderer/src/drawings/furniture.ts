@@ -150,6 +150,8 @@ export const STAMPS = {
   candle: ['L', '', "'", "'", "'", "'"],
   // A lone lamp on a post or a wall.
   bulb: ['m', '@L*L', '-@', '*', '*'],
+  // A lantern of a promenade: a glass with a roof, from above.
+  globe: ['m', '@L*L', ".-.\n(@)\n'-'", '(@)', '(*)', '*'],
 } satisfies Record<string, Stamp>;
 export type StampKind = keyof typeof STAMPS;
 const KINDS = Object.keys(STAMPS);

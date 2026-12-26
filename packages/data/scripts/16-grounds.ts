@@ -7,7 +7,7 @@ import { groundsOf } from './lib/grounds';
 import { readFeatures, writeJson } from './lib/io';
 import { files, type Step } from './step';
 
-// Build <city>.grounds.json: the golf course, ponds, landfill, large fields, closed roads and power stations that the city's pack has traced, for the
+// Build <city>.grounds.json: the golf course, ponds, landfill, yard of road machines, large fields, closed roads and power stations that the city's pack has traced, for the
 // tile worker to draw beside the published tiles. It needs step 04's features, so that no tree stands
 // on a path or in another one, and changes no other output.
 export const step: Step = {
@@ -25,7 +25,7 @@ export const step: Step = {
     await writeJson(join(outDir, `${city.slug}.grounds.json`), file);
     const trees = grounds.courses.reduce((sum, course) => sum + course.trees.length, 0);
     console.log(
-      `  ${grounds.courses.length} golf courses with ${trees} trees, ${grounds.ponds.length} ponds, ${grounds.landfills?.length} landfills, ${grounds.tilled?.length} tilled and ${grounds.open?.fields.length} open fields, ${grounds.roads?.length} pieces of closed roads, ${grounds.stations?.length} power stations, ${grounds.lines?.length} power lines; ${gzipSync(JSON.stringify(file)).length} bytes gzip`,
+      `  ${grounds.courses.length} golf courses with ${trees} trees, ${grounds.ponds.length} ponds, ${grounds.landfills?.length} landfills, ${grounds.depots?.length} yards of road machines, ${grounds.tilled?.length} tilled and ${grounds.open?.fields.length} open fields, ${grounds.roads?.length} pieces of closed roads, ${grounds.stations?.length} power stations, ${grounds.lines?.length} power lines; ${gzipSync(JSON.stringify(file)).length} bytes gzip`,
     );
   },
 };

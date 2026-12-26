@@ -102,7 +102,7 @@ import { isQuarters, type Quarters } from './quarters';
 import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
-import { isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, type Grounds } from './grounds';
+import { DEPOT_CRAFTS, DEPOT_THINGS, isGrounds, LOOK_LASTS, MOST_BENDS, OPEN_LOOKS, TILLED, type Grounds } from './grounds'; // prettier-ignore
 import { GATHERINGS, isGatheringsShape, TRACK_SURFACES, type CityGatherings, type GatheringsConfig } from './gatherings'; // prettier-ignore
 import {
   artChars,
@@ -487,6 +487,40 @@ export const LandfillGround = z.strictObject({
   hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
   from: Year.optional(),
 });
+/** Where something stands, and which way it faces. */
+const Faced = z.strictObject({ at: LngLat, bearing_deg: z.number().min(0).lt(360) });
+/** A yard of road machines: how its trucks go in and out, and what stands where (grounds.ts `Depot`). */
+export const DepotGround = z
+  .strictObject({
+    osm_id: OsmAreaId.optional(),
+    yard: SimpleRing,
+    bare: SimpleRing,
+    in: Faced,
+    out: Faced,
+    row: z.strictObject({
+      from: LngLat,
+      to: LngLat,
+      crafts: z.array(z.enum(DEPOT_CRAFTS).nullable()).min(2).max(24).refine((all) => all.at(-1), 'The row ends with a machine'), // prettier-ignore
+      bearing_deg: z.number().min(0).lt(360),
+    }),
+    lane_m: z.number().min(7).max(14),
+    loads: Faced,
+    digger: Faced,
+    stands: z.array(Faced.extend({ craft: z.enum(DEPOT_CRAFTS) })).default([]),
+    things: z
+      .array(
+        Faced.extend({
+          kind: z.enum(DEPOT_THINGS),
+          size_m: z.tuple([z.number().min(0.3).max(14), z.number().min(0.3).max(14)]),
+        }),
+      )
+      .min(1),
+    hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]),
+  })
+  .refine(({ things }) => things[0]!.kind === 'gravel', {
+    message: 'the first of its things is the gravel that its trucks are loaded with',
+    path: ['things'],
+  });
 /** A field that tractors work, along lines of this bearing. */
 export const TilledGround = z.strictObject({
   ring: SimpleRing,
@@ -1261,7 +1295,7 @@ export function contentSchemas(languages?: readonly string[]) {
 
   /**
    * Grounds that somebody laid out and OSM lacks: a golf course, with its holes from tee to green, a
-   * group of ponds, a landfill, fields that tractors work or open country. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
+   * group of ponds, a landfill, a yard of road machines, fields that tractors work or open country. Traced as `Landcover` is; step 16 puts them together for the map (DATA.md §2).
    */
   const LaidGrounds = z
     .strictObject({
@@ -1270,6 +1304,7 @@ export function contentSchemas(languages?: readonly string[]) {
       golf: GolfGrounds.optional(),
       ponds: z.array(PondGround).min(1).optional(),
       landfill: LandfillGround.optional(),
+      depot: DepotGround.optional(),
       tilled: z.array(TilledGround).min(1).optional(),
       open: OpenGround.optional(),
       roads: z.array(ClosedRoadGround).min(1).optional(),
@@ -1281,12 +1316,20 @@ export function contentSchemas(languages?: readonly string[]) {
     })
     .refine(
       (v) =>
-        [v.golf, v.ponds, v.landfill, v.tilled, v.open, v.roads, v.station, v.power_lines].some(
-          Boolean,
-        ),
+        [
+          v.golf,
+          v.ponds,
+          v.landfill,
+          v.depot,
+          v.tilled,
+          v.open,
+          v.roads,
+          v.station,
+          v.power_lines,
+        ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, tilled or open fields, a closed road, a power station or a power line',
+          'needs a golf course, ponds, a landfill, a yard of road machines, tilled or open fields, a closed road, a power station or a power line',
         path: ['golf'],
       },
     );
@@ -3003,6 +3046,8 @@ const StreetWorks = z
     concreting: z
       .strictObject({ hours: WorkHours, share: z.number().gt(0).max(1), source: Sources })
       .optional(),
+    /** Where the trucks for repairs, concreting and storms come from: the gate of the pack's yard of road machines. */
+    depot: z.strictObject({ at: LngLat, source: Sources }).optional(),
     checkpoints: z
       .strictObject({
         hours: z.strictObject({ from: z.number().min(12).lt(24), until: z.number().gt(0).max(12) }),
@@ -3020,6 +3065,10 @@ const StreetWorks = z
       .optional(),
   })
   .refine((works) => Object.values(works).some(Boolean), 'no work at all')
+  .refine(
+    (works) => works.repairs || works.concreting || !works.depot,
+    'without repairs or concreting nothing comes from the depot',
+  )
   .refine(
     (works) => works.repairs || !works.checkpoints,
     'checkpoints stand where a repair crew has room, so they need repairs',
@@ -3071,6 +3120,7 @@ const Accidents = z.strictObject({
   source: Sources,
 });
 
+const WorldSide = z.enum(['north', 'east', 'south', 'west']);
 const StallRows = z
   .array(
     z
@@ -3082,15 +3132,21 @@ const StallRows = z
           .refine((ids) => new Set(ids).size === ids.length, 'duplicate road'),
         hours: LocalHours,
         spacing_m: z.number().min(3).max(60).optional(),
+        side: WorldSide.optional(),
         shoppers: z
-          .strictObject({ per_100m: z.number().min(1).max(150), hours: RhythmCurve })
+          .strictObject({
+            per_100m: z.number().min(1).max(150),
+            hours: RhythmCurve,
+            stroll: z.strictObject({ pace_mps: z.number().min(1.5).max(6), view: WorldSide.optional() }).optional(), // prettier-ignore
+          })
           .optional(),
         source: z.union([Source, z.array(Source).min(1)]),
       })
       .refine(
         (row) => row.spacing_m ?? row.shoppers,
         'a row needs stalls (spacing_m), shoppers or both',
-      ),
+      )
+      .refine((row) => !row.side || row.spacing_m, 'a side is for stalls, which need spacing_m'),
   )
   .min(1)
   .max(12)
@@ -3439,6 +3495,23 @@ export const CityStreets = z
     unpaved: SurfaceWays.optional(),
     /** Streets of concrete slabs; any other that is paved is drawn as asphalt. */
     concrete: SurfaceWays.optional(),
+    /** Streets by the water with a row of lanterns along both curbs (surfaces.ts `PromenadeConfig`). */
+    promenades: z
+      .array(
+        z.strictObject({
+          id: PackId,
+          roads: z.array(OsmWayId).min(1),
+          lanterns_m: z.number().min(8).max(60),
+          source: z.union([Source, z.array(Source).min(1)]),
+        }),
+      )
+      .min(1)
+      .refine((all) => {
+        const roads = all.flatMap(({ roads }) => roads);
+        return new Set(roads).size === roads.length;
+      }, 'a road twice among the promenades')
+      .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, 'duplicate promenade')
+      .optional(),
   })
   .refine(
     ({ unpaved, concrete }) => !concrete?.ways.some((way) => unpaved?.ways.includes(way)),

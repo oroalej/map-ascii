@@ -489,7 +489,7 @@ Street detail: the October 1 rebuild with the market-area direction corrections 
 
 ### Human speech (2026-10-01)
 
-`dialogue.json` contains 745 entries: 586 illustrative Bikol scenes (275 independent utterances and 311 exchanges across eighteen categories), 5 for someone the visitor clicks, 48 calls of peddlers, 54 cheers for events, seasons and evenings outside, 27 for the street works, the trains and the landfill (`works-*`), a road accident (`accident-*`) and crowds, 7 for a storm, 2 for the storm drains, 2 for a house fire (`fire-*`), 2 for a traffic enforcer (`junction-*`), 4 of the parking attendant and 7 of the people at a parking lot. With their other wordings (`also`) that makes 2937 different lines. `mood-words.json` adds 1536 short words and sounds in 295 sets, for the moods of people, drivers, dogs, cats and birds, for a cloud on Isarog that is blown open, for Malabsay Falls and for a muddy river: a bicycle rings and does not honk, and a jeepney that waits calls for passengers. No fare or timetable is claimed by that. Event taps reuse the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps) through an explicit request without adding a duplicate line. Greetings, everyday reactions, ball-play calls, monument reactions and existing service encounters use their declared delivery and participant roles. English and Tagalog translations are optional beneath the Bikol line. Phrase references and composition notes are retained on each scene, including the Standard Bikol (Naga dialect) course and Bikol dictionary. These are fictional ambient scripts, not quotations or a survey of residents. The outstanding local speaker review can refine idiom without changing renderer code or rebuilding tiles.
+`dialogue.json` contains 749 entries: 586 illustrative Bikol scenes (275 independent utterances and 311 exchanges across eighteen categories), 5 for someone the visitor clicks, 48 calls of peddlers, 54 cheers for events, seasons and evenings outside, 31 for the street works, the trains, the landfill and the yard of road machines (`works-*`), a road accident (`accident-*`), crowds and the walk along the river, 7 for a storm, 2 for the storm drains, 2 for a house fire (`fire-*`), 2 for a traffic enforcer (`junction-*`), 4 of the parking attendant and 7 of the people at a parking lot. With their other wordings (`also`) that makes 2945 different lines. `mood-words.json` adds 1536 short words and sounds in 295 sets, for the moods of people, drivers, dogs, cats and birds, for a cloud on Isarog that is blown open, for Malabsay Falls and for a muddy river: a bicycle rings and does not honk, and a jeepney that waits calls for passengers. No fare or timetable is claimed by that. Event taps reuse the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps) through an explicit request without adding a duplicate line. Greetings, everyday reactions, ball-play calls, monument reactions and existing service encounters use their declared delivery and participant roles. English and Tagalog translations are optional beneath the Bikol line. Phrase references and composition notes are retained on each scene, including the Standard Bikol (Naga dialect) course and Bikol dictionary. These are fictional ambient scripts, not quotations or a survey of residents. The outstanding local speaker review can refine idiom without changing renderer code or rebuilding tiles.
 
 Waiting jeepneys and buses call the ends of `life.routes`: 10 jeepney and 5 bus routes, each with its source. Best supported are the five inside the city (Centro to Del Rosario, San Isidro, San Felipe, Pacol and Panicuason, from the route plan approved with Ordinance 2025-070), Canaman and Magarao (Ordinance 2006-036), Milaor (its mapped terminal) and the buses to Daet, Iriga, Legazpi and Lagonoy (the Bicol Central Station charter). Weaker: Camaligan and Calabanga (Ordinance 2006-044 names them for jeepneys and vans together) and Cubao (a schedule site). The routes to Canaman, Magarao, Calabanga and Milaor really end at their terminals, not at the market where the map has "Centro".
 
@@ -773,6 +773,20 @@ What is illustrative: which fronts have tables, how many are taken at each hour,
 One night photo from above was found, in [CoverStory](https://coverstory.ph/2025/11/24/under-nagas-carless-sunday-program-magsaysay-avenue-becomes-a-playground/) (24 November 2025, opened 2026-12-26): a dark street of four lanes with few, white streetlights, warm light only in front of the open places, a pub with rows of small lamps on its front, and wooden tables on the lawn between it and the curb. The map's look agrees with it. The same article is about car-free Sunday nights, 5 to 11 PM in November 2025, which the map does not have.
 
 For owner review, at 8:30 PM: `/naga?lat=13.6306&lng=123.1975&z=20` and `/naga?lat=13.6297&lng=123.1984&z=20.2&tilt=30`, and from farther up `/naga?lat=13.6308&lng=123.197&z=18.8`. Then at 1 AM, and with Rain set to Downpour.
+
+## Bicol River Esplanade
+
+`streets.promenades` puts two rows of lanterns along the Esplanade in Mabolo, and a row of `life.stalls` has vendors and people out for a walk there from 4 PM to midnight (SPEC §4 "Promenades").
+
+What the sources say (the city's pages read as search excerpts on 2026-12-26):
+
+- [OSM way 1202664548](https://www.openstreetmap.org/way/1202664548), some 530 m, is lit and has sidewalks on both sides. The next piece south, way 1368875068, is tagged as not lit, so it has no lanterns.
+- The city's [guidelines of August 5, 2025](https://www2.naga.gov.ph/robredo-sets-vendor-registration-guidelines-for-bicol-river-esplanade/) register the vendors there, give each a space of 2 by 4 m, let them stay until midnight instead of 10 PM, and announce more lights in dimly lit areas.
+- The city's [plan for 2023](https://www2.naga.gov.ph/city-lays-out-2023-plan-on-new-roads-and-parks/) calls it a tree-lined road by the river for biking and jogging, early or just before sunset.
+
+What is illustrative: what the lanterns look like, their number and places (a pair about every 15 m), the vendors' side (away from the river), number, goods and first hour, and how many people come at which hour. The guidelines also close a part of General Luna Street to vehicles from 7 PM; the map doesn't. No night photo of the place could be opened.
+
+For owner review, at 8:30 PM: `/naga?lat=13.6133&lng=123.1862&z=18.2`, `/naga?lat=13.6133&lng=123.1859&z=19` and `/naga?lat=13.6133&lng=123.1857&z=20&tilt=30`. Then with Rain set to Downpour, and at sunset, when the lamps come on.
 
 ## Street peddlers
 
@@ -1117,6 +1131,13 @@ A house fire on the map (SPEC §4 "House fires") is made up: which house burns i
 **The map shows far more fires than there are.** Whoever watches one neighborhood sees one within a few minutes and the next about ten minutes later: thousands of times as many as in the real city, and each is over in minutes, where the one of 2022 took an hour. Both are so that a visitor gets to see one, and say nothing about how safe Naga is. How fast the trucks come, how many, the people with buckets and those who look on are illustrative as well: no source on response times in Naga or on bucket lines was found.
 
 What people shout is in the [dialogue review](../../packages/content/cities/naga/dialogue-review.md) ("Lines at a house fire"): "Igwang sulo!", since a house that burns is a *sulo* in Bikol, and *kalayo* is the general word for fire.
+
+## The highway department's yard in Concepcion Grande
+
+Asked for by the owner on 2026-12-26 (SPEC §4 "The roads department's yard"). Link: `/naga?lat=13.6224&lng=123.2200&z=19`.
+
+- **The yard** is on OpenStreetMap as "DPWH-EMD V Area Equipment Section-Camarines Sur" ([way 1487158488](https://www.openstreetmap.org/way/1487158488)), with a road inside it (way 599660110). The machines stand only on what is bare ground in the satellite photo, and clear of its buildings.
+- **That such yards keep dump trucks, graders, excavators, bulldozers and rollers**, and send them out after storms, is what the department says of its equipment. How many stand here, in what order, the heaps, the hours and where they go on this map are illustrative: the photo can't show the machines.
 
 ## The landfill and the red fields in San Isidro
 

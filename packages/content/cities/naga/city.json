@@ -1624,6 +1624,25 @@
         "source": "Project owner additional annotated atlas image (2026-09-30): short connector immediately east of General Luna, Riverside to Caceres, one-way northbound."
       }
     ],
+    "promenades": [
+      {
+        "id": "bicol-river-esplanade",
+        "roads": ["osm:way/1202664548"],
+        "lanterns_m": 15,
+        "source": [
+          {
+            "title": "OpenStreetMap way 1202664548, Bicol River Esplanade",
+            "url": "https://www.openstreetmap.org/way/1202664548",
+            "note": "Tagged lit=yes with a sidewalk on both sides; the next piece south, way 1368875068, is lit=no and has no lanterns here (read 2026-12-26)"
+          },
+          {
+            "title": "City Government of Naga, 2025-08-05: Robredo sets vendor registration, guidelines for Bicol River Esplanade",
+            "url": "https://www2.naga.gov.ph/robredo-sets-vendor-registration-guidelines-for-bicol-river-esplanade/",
+            "note": "Additional lighting will be installed in dimly lit areas (search excerpt, 2026-12-26). Illustrative: what the lamps look like, how many there are and where each one stands"
+          }
+        ]
+      }
+    ],
     "sidewalks": {
       "derive": false,
       "source": "Project decision (2026-09-30): show OSM-tagged sidewalks pending a sourced survey; docs/cities/naga.md section 4."
@@ -1732,6 +1751,38 @@
       }
     ],
     "stalls": [
+      {
+        "id": "bicol-river-esplanade",
+        "roads": ["osm:way/1202664548"],
+        "hours": { "from": 16, "to": 24 },
+        "spacing_m": 9,
+        "side": "east",
+        "shoppers": {
+          "per_100m": 26,
+          "hours": [
+            [16, 0.05],
+            [17, 0.4],
+            [18, 0.8],
+            [19, 1],
+            [21, 0.85],
+            [22.5, 0.45],
+            [23.7, 0.12]
+          ],
+          "stroll": { "pace_mps": 4, "view": "west" }
+        },
+        "source": [
+          {
+            "title": "City Government of Naga, 2025-08-05: Robredo sets vendor registration, guidelines for Bicol River Esplanade",
+            "url": "https://www2.naga.gov.ph/robredo-sets-vendor-registration-guidelines-for-bicol-river-esplanade/",
+            "note": "Registered vendors get a space of 2 by 4 m each and are open until midnight, before that until 10 PM (search excerpt, 2026-12-26). Illustrative: from which hour on they are there, on which side, how many there are and what they sell"
+          },
+          {
+            "title": "City Government of Naga: City lays out 2023 plan on new roads and parks",
+            "url": "https://www2.naga.gov.ph/city-lays-out-2023-plan-on-new-roads-and-parks/",
+            "note": "A tree-lined road beside the Bicol River for biking and jogging early in the morning or just before sunset (search excerpt, 2026-12-26). How many people stroll there at which hour is illustrative"
+          }
+        ]
+      },
       {
         "id": "j-hernandez-avenue",
         "roads": ["osm:way/1017413433", "osm:way/1017413434"],
@@ -2283,6 +2334,16 @@
             "title": "Naga City holds truck blessing to boost waste and emergency services",
             "url": "https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/",
             "note": "The city's own garbage trucks. The look of the truck and the crew that rides along are illustrative."
+          }
+        ]
+      },
+      "depot": {
+        "at": [123.2202564, 13.6221849],
+        "source": [
+          {
+            "title": "OpenStreetMap: DPWH-EMD V Area Equipment Section-Camarines Sur",
+            "url": "https://www.openstreetmap.org/way/1487158488",
+            "note": "The highway department's equipment yard in Naga, on the road inside it. That its trucks go to the repairs, the concrete and the fallen branches on this map is illustrative."
           }
         ]
       },

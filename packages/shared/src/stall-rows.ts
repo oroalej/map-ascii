@@ -11,17 +11,24 @@ export type StallRow = {
   hours: { from: number; to: number };
   /** From one stall to the next, m; without it nobody sells there, and people only stroll. */
   spacing_m?: number;
+  /** They stand on this side of the street alone. */
+  side?: WorldSide;
   /** Where it is a market that fills with shoppers: its stalls then have covers as well. */
   shoppers?: Shoppers;
 };
 /** How many there are on 100 m of the street at its fullest, and what share of them by the hour. */
-export type Shoppers = { per_100m: number; hours: RhythmCurve } | Strollers;
+export type Shoppers = { per_100m: number; hours: RhythmCurve; stroll?: Stroll } | Strollers;
+export type WorldSide = 'north' | 'east' | 'south' | 'west';
+/**
+ * They are out for a walk rather than to buy: they keep to the edges, and vehicles drive `pace_mps` m/s
+ * at its fullest. On the side of the `view`, that of a river say, they stop now and then to look.
+ */
+export type Stroll = { pace_mps: number; view?: WorldSide };
 /** People who are out for the evening on a street with tables (nightlife.ts), along its edges. */
 export type Strollers = {
   per_100m: number;
   evening: NightHours;
-  /** How fast traffic drives through it at its fullest, m/s. */
-  pace: number;
+  stroll: Stroll;
 };
 
 /**
@@ -42,8 +49,9 @@ export function shoppersAt(
 export type StallRowConfig = StallRow & { source: Source | Source[] };
 /** What the map needs of them; the sources stay in the pack. */
 export const runtimeStallRows = (rows: readonly StallRowConfig[]): StallRow[] =>
-  rows.map(({ id, roads, hours, spacing_m, shoppers }) => ({
+  rows.map(({ id, roads, hours, spacing_m, side, shoppers }) => ({
     ...{ id, roads, hours },
+    ...(side && { side }),
     ...(spacing_m && { spacing_m }),
     ...(shoppers && { shoppers }),
   }));

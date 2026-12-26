@@ -1,6 +1,6 @@
 'use client';
 
-import type { BBox, TrafficMix } from '@atlas/shared';
+import type { BBox, Promenades, TrafficMix } from '@atlas/shared';
 import { SIGN_ZOOM } from '@atlas/shared';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useUiStore } from '@/state/ui';
@@ -102,6 +102,8 @@ export type CityAtlasProps = {
   /** Which of its roads are dirt, and which are of concrete (`runtimeWays`). */
   unpaved?: string | undefined;
   concrete?: string | undefined;
+  /** Its promenades, with their rows of lanterns (`runtimePromenades`). */
+  promenades?: Promenades | undefined;
   /** Whether its neighborhoods differ (`<slug>.quarters.json`). */
   quarters?: boolean;
   /** Whether it has what grows where no map says (`<slug>.greens.pmtiles`). */
@@ -134,6 +136,7 @@ export function CityAtlas({
   utilitiesDerived = false,
   unpaved,
   concrete,
+  promenades,
   quarters = false,
   greens = false,
   overlays,
@@ -250,6 +253,7 @@ export function CityAtlas({
         utilitiesDerived={utilitiesDerived}
         unpaved={unpaved}
         concrete={concrete}
+        promenades={promenades}
         quarters={quarters}
         greens={greens}
         overlays={overlays}
