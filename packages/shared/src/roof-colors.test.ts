@@ -1,5 +1,13 @@
 import { expect, it } from 'vitest';
-import { mixLetter, readRoofColors, ROOF_COLORS, roofNumber, type RoofColorsFile } from '.';
+import {
+  mixLetter,
+  packRoofColors,
+  readRoofColors,
+  ROOF_COLORS,
+  roofNumber,
+  unpackRoofColors,
+  type RoofColorsFile,
+} from '.';
 
 const only = (color: (typeof ROOF_COLORS)[number]) => ROOF_COLORS.map((c) => (c === color ? 100 : 0)); // prettier-ignore
 const [SM, HALL, GYM] = ['osm:way/1', 'osm:way/2', 'osm:way/3'].map(roofNumber).sort((a, b) => a - b) as [number, number, number]; // prettier-ignore
@@ -46,4 +54,22 @@ it('is nothing where the file is not one', () => {
     { ...FILE, rows: [] },
   ];
   for (const file of wrong) expect(readRoofColors(file)).toBeUndefined();
+});
+
+it('comes out of its packed file as it went in', () => {
+  expect(unpackRoofColors(JSON.parse(JSON.stringify(packRoofColors(FILE))))).toEqual(FILE);
+  // Two buildings may share a number, and a city may have no large roof.
+  const twins = { ...FILE, own: { gray: '5 0 7', red: '5' } };
+  expect(unpackRoofColors(packRoofColors(twins))).toEqual(twins);
+  expect(unpackRoofColors(packRoofColors({ ...FILE, own: {} }))).toEqual({ ...FILE, own: {} });
+  const file = packRoofColors(FILE);
+  for (const value of [
+    undefined,
+    {},
+    FILE,
+    { ...file, size: [3, 2] },
+    { ...file, packed: file.packed.slice(0, -8) },
+  ])
+    // prettier-ignore
+    expect(unpackRoofColors(value)).toBeUndefined();
 });

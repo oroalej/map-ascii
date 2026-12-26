@@ -1,8 +1,11 @@
 /**
  * What kind of place each part of a city is (`<city>.quarters.json`, DATA.md): a coarse grid that the
  * pipeline works out from how the buildings stand, for what no map says of them, like how their roofs
- * and yards look. Zod-free: the browser checks it with `isQuarters`.
+ * and yards look. Zod-free: the browser reads it with `readQuarters`.
  */
+import { RangeReader, RangeWriter } from './coder';
+import { GRID_KINDS, MOST_CELLS, readGrid, writeGrid, type GridSize } from './grid';
+
 export type Quarters = {
   /** West, south, east, north. */
   bounds: [number, number, number, number];
@@ -38,7 +41,6 @@ export const QUARTER_NAMES = Object.keys(QUARTERS) as readonly Quarter[];
 /** Estates side by side are told apart by a digit in place of their letter: whose roofs they have. */
 export const ESTATES = 6;
 
-const MOST = 0x40000;
 const LETTERS = Object.values(QUARTERS).join('');
 const ROW = new RegExp(`^[${LETTERS}0-${ESTATES - 1}]+$`);
 
@@ -53,7 +55,7 @@ function isSoils(value: unknown): value is Soils {
     Array.isArray(shares) &&
     shares.length > 1 &&
     typeof shares[0] === 'string' &&
-    shares.length * shares[0].length <= MOST &&
+    shares.length * shares[0].length <= MOST_CELLS &&
     shares.every((row) => typeof row === 'string' && row.length === shares[0]!.length && /^\d+$/.test(row)) // prettier-ignore
   );
 }
@@ -70,12 +72,50 @@ export function isQuarters(value: unknown): value is Quarters {
     Array.isArray(rows) &&
     rows.length > 0 &&
     typeof rows[0] === 'string' &&
-    rows.length * rows[0].length <= MOST &&
+    rows.length * rows[0].length <= MOST_CELLS &&
     rows.every(
       (row) => typeof row === 'string' && row.length === rows[0]!.length && ROW.test(row),
     ) &&
     (soils === undefined || isSoils(soils))
   );
+}
+
+/** The file: both grids in one text (grid.ts), nothing rounded. */
+export type QuartersFile = Pick<Quarters, 'bounds'> & {
+  size: GridSize;
+  soils?: Omit<Soils, 'shares'> & { size: GridSize };
+  packed: string;
+};
+const ALL_LETTERS = LETTERS + Array.from({ length: ESTATES }, (_, i) => i).join('');
+const SHARES = '0123456789';
+const Grid = { rows: 1, shares: 1 + GRID_KINDS } as const;
+const sizeOf = (rows: readonly string[]): GridSize => [rows[0]!.length, rows.length];
+
+export function packQuarters({ bounds, rows, soils }: Quarters): QuartersFile {
+  const to = new RangeWriter();
+  writeGrid(to, rows, ALL_LETTERS, Grid.rows);
+  if (soils) writeGrid(to, soils.shares, SHARES, Grid.shares);
+  return {
+    ...{ bounds, size: sizeOf(rows) },
+    ...(soils && { soils: { plain: soils.plain, upland: soils.upland, size: sizeOf(soils.shares) } }), // prettier-ignore
+    packed: to.text(),
+  };
+}
+/** What the file says, or nothing if it isn't one. */
+export function readQuarters(value: unknown): Quarters | undefined {
+  try {
+    const { bounds, size, soils, packed } = value as QuartersFile;
+    const from = new RangeReader(packed);
+    const rows = readGrid(from, size, ALL_LETTERS, Grid.rows);
+    const quarters = {
+      ...{ bounds, rows },
+      ...(soils && { soils: { plain: soils.plain, upland: soils.upland, shares: readGrid(from, soils.size, SHARES, Grid.shares) } }), // prettier-ignore
+    };
+    from.done();
+    return isQuarters(quarters) ? quarters : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** What a letter of the grid stands for, and of an estate, which. */
