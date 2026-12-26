@@ -73,7 +73,8 @@ export function clearTiles(world: LifeWorld) {
   world.enforcers.clear();
   world.crash?.clear();
   for (const landfill of world.landfills ?? []) landfill.clear();
-  world.depot?.clear();
+  for (const depot of world.depots) depot.clear();
+  for (const yard of world.docks ?? []) yard.clear();
   for (const building of world.buildings ?? []) building.clear();
   world.crowds?.clear();
   world.service.clear();
@@ -264,6 +265,8 @@ export function sync(
         world.tiles.set(key, fresh);
         if (!saved) world.lots.adopt(fresh);
         fresh.cameIn = fresh.elapsed;
+        // Whoever still turns on its streets says so again (life/gate.ts).
+        fresh.blocks.clear();
         if (saved)
           for (const m of fresh.movers)
             if (world.rejectedSeams.get(m)?.queued) world.queuedSeams.set(m, fresh);

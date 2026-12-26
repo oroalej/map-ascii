@@ -2,7 +2,7 @@
  * What the city does in the street: road works, building sites with their crane, fallen branches, the
  * crew at the wires, and the tarps over stalls.
  */
-import { CONE_LAMP, JIB, JOINT, MUDDY, SIZES, WET_SLAB, WORKS } from '../../characters';
+import { CONE_LAMP, JIB, JOINT, MUDDY, SIZES, WET_SLAB, WIRE, WORKS } from '../../characters';
 import type { FallenBranch } from '../../life/branches';
 import { CellBit } from '../../life/config';
 import { BOOM } from '../../life/line-repair';
@@ -145,7 +145,10 @@ export function works(
                 WORKS[kind],
                 ...(left
                   ? [SHARDS.red, SHARDS.amber]
-                  : [kind === 'barrier' ? CREAM : WORKS.hut, hole ? MUDDY : CREAM]),
+                  : [
+                      kind === 'barrier' ? CREAM : kind === 'reels' ? WIRE : WORKS.hut,
+                      hole ? MUDDY : CREAM,
+                    ]),
               ];
   // Another of the bits catches the light now and then.
   const look = kind === 'shards' ? Math.floor(time * 0.7) & 3 : thing.look;

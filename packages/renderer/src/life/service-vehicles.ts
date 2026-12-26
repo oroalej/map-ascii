@@ -68,6 +68,8 @@ export type ServiceStop = {
   heading?: readonly [number, number];
   /** It only drives by, over this place on the street itself, the way that `heading` says. */
   through?: true;
+  /** It is taken off the street there: a dead end will do. */
+  leaves?: true;
 };
 
 /** A vehicle at its job. */
@@ -249,7 +251,7 @@ type Job = ServiceRun & {
     places: Place[];
     stop?: ServiceStop | 'on' | 'done';
     goals?: Curb[];
-    open: { life: TileLife; mover: Mover; cost: number }[];
+    open: { life: TileLife; mover: Mover; way: number; cost: number }[];
   };
   attempts: number;
   /** The curb it goes to, and whether it is pulling over to it, for so many s. */
@@ -606,16 +608,19 @@ export class ServiceVehicles {
       }
       const way =
         stop !== 'done' &&
-        this.past(trial, () =>
-          search.goals
-            ? this.wayTo(trial, search.goals, stop as ServiceStop)
-            : this.wayAbout(trial, view),
+        this.past(
+          trial,
+          () =>
+            search.goals
+              ? this.wayTo(trial, search.goals, stop as ServiceStop)
+              : this.wayAbout(trial, view),
+          typeof stop === 'object' && !!stop.leaves,
         );
       if (way) {
         this.take(trial, way);
         const { home } = job.order;
         const more = home ? metresTo(home, tileToLngLat(life.tile, mover)) : 0;
-        search.open.push({ life, mover, cost: way.cost + more });
+        search.open.push({ life, mover, way: way.cost, cost: way.cost + more });
       } else if (this.roads.spent) search.places.push(place);
       Object.assign(job, NOWHERE);
       if (stop === 'done' || (way && job.order.scout)) this.end(job, 'done');
@@ -627,8 +632,9 @@ export class ServiceVehicles {
     const comeIn = this.world.comingIn();
     const ways = search.open.sort((a, b) => a.cost - b.cost),
       waits = job.order.soon && job.sought < SERVICE.entry.soon;
-    for (const { life, mover, cost } of ways) {
-      if (waits && cost > SERVICE.entry.longer * ways[0]!.cost) {
+    const shortest = Math.min(...ways.map(({ way }) => way));
+    for (const { life, mover, way } of ways) {
+      if (waits && way > SERVICE.entry.longer * shortest) {
         job.search = search;
         return;
       }
@@ -960,7 +966,7 @@ export class ServiceVehicles {
       to = 0;
     if (job.stop) {
       const goals = this.goalsFor(job, job.stop),
-        there = this.past(job, () => this.wayTo(job, goals, job.stop!)),
+        there = this.past(job, () => this.wayTo(job, goals, job.stop!), job.stop.leaves),
         last = there?.streets.at(-1);
       job.goal = goals.find(({ street }) => street === last?.street);
       way = there;
@@ -1066,7 +1072,7 @@ export class ServiceVehicles {
    * The way that `find` finds, or the next one if something fixed is in its way, or if it only leads
    * into a corner that nobody gets out of. None, too, if `roads.spent`: the next step goes on with it.
    */
-  private past(job: Driving, find: () => Way | undefined): Way | undefined {
+  private past(job: Driving, find: () => Way | undefined, ends = false): Way | undefined {
     const leaves = this.leaves(job, this.world.view()!, false);
     const goesOn = (place: Place, cost: number) =>
       cost > SERVICE.on || this.roads.leavesMap(place)
@@ -1078,7 +1084,7 @@ export class ServiceVehicles {
       const way = find(),
         end = way?.streets.at(-1);
       if (!end) return;
-      const on = this.roads.way(end, [], goesOn),
+      const on = ends ? { ...way!, streets: [end] } : this.roads.way(end, [], goesOn),
         streets = [...way!.streets, ...(on?.streets.slice(1) ?? [])],
         codes = streets.map(({ street }) => street.code).join();
       // The same again, as it can't do otherwise any more.

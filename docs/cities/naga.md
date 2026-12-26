@@ -1212,6 +1212,21 @@ Asked for by the owner on 2026-12-26 (SPEC §4 "The roads department's yard"). L
 - **The yard** is on OpenStreetMap as "DPWH-EMD V Area Equipment Section-Camarines Sur" ([way 1487158488](https://www.openstreetmap.org/way/1487158488)), with a road inside it (way 599660110). The machines stand only on what is bare ground in the satellite photo, and clear of its buildings.
 - **That such yards keep dump trucks, graders, excavators, bulldozers and rollers**, and send them out after storms, is what the department says of its equipment. How many stand here, in what order, the heaps, the hours and where they go on this map are illustrative: the photo can't show the machines.
 
+## CASURECO II's yard
+
+Asked for by the owner on 2026-12-26 (SPEC §4 "The power company's yard"). Link: `/naga?lat=13.6186&lng=123.232&z=19`.
+
+- **The yard** is on OpenStreetMap as "CASURECO II" ([way 1306713771](https://www.openstreetmap.org/way/1306713771)), with Casureco Road going round in it, and its substation beside it (way 1306713772). A Sentinel-2 picture, 10 m to a pixel, shows bare ground between the roofs and south of the road, and trees in the middle: everything stands on the bare ground.
+- **What stands there** is illustrative: no source was found for the trucks, poles, reels and transformers, the lane, the hours, or the frames and transformers of the substation. That such cooperatives send their own crews to mend lines after a storm is how they work anywhere.
+
+## Malls on Roxas Avenue and warehouses in Mabolo
+
+Asked for by the owner on 2026-12-26 (SPEC §4 "Traced roofs", "Loading yards"). Links: `/naga?lat=13.6152&lng=123.1918&z=17`, `/naga?lat=13.6136&lng=123.1935&z=19`, `/naga?lat=13.6104&lng=123.1803&z=18.6`.
+
+- **The roofs** are traced from Google's Open Buildings 2.5D Temporal picture of 2023, which tells apart what is about 4 m wide, moved 3 m west and 6 m south onto the map. Their colors are from Sentinel-2's pictures of August to December 2026, 10 m to a pixel, so an edge or a small part may have another. OpenStreetMap names Robinsons Place, WinWin Mall, Puregold and Landers. The last was built after the picture, so only its outline is known, not its ridges.
+- **The warehouses.** The map had about half of these roofs. Who uses them isn't known, and the map doesn't say.
+- **Trucks and forklifts are illustrative**, in both places: how many come, what kinds, and the hours (06:00–20:00 in Mabolo, 07:00–20:00 behind the mall). The pictures show pale, bare ground before a warehouse's wall and a strip between the mall's back wall and its road, wide enough for a delivery truck.
+
 ## The landfill and the red fields in San Isidro
 
 Asked for by the owner on 2026-12-26 (SPEC §4 "Landfill" and "Large fields"). Links: `/naga?lat=13.62&lng=123.258&z=19` and `/naga?lat=13.6226&lng=123.2556&z=17.6`.
