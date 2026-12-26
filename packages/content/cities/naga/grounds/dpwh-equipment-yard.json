@@ -36,17 +36,16 @@
     },
     "row": {
       "from": [123.2199508, 13.62213],
-      "to": [123.2195163, 13.6222844],
+      "to": [123.2194729, 13.6222998],
       "crafts": [
         "dumptruck",
         "dumptruck",
+        null,
+        null,
         "grader",
         "dumptruck",
         "dumptruck",
         "grader",
-        "dumptruck",
-        "grader",
-        "roller",
         "roller",
         "bulldozer"
       ],

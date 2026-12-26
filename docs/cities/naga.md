@@ -1053,6 +1053,13 @@ A house fire on the map (SPEC §4 "House fires") is made up: which house burns i
 
 What people shout is in the [dialogue review](../../packages/content/cities/naga/dialogue-review.md) ("Lines at a house fire"): "Igwang sulo!", since a house that burns is a *sulo* in Bikol, and *kalayo* is the general word for fire.
 
+## The highway department's yard in Concepcion Grande
+
+Asked for by the owner on 2026-12-26 (SPEC §4 "The roads department's yard"). Link: `/naga?lat=13.6224&lng=123.2200&z=19`.
+
+- **The yard** is on OpenStreetMap as "DPWH-EMD V Area Equipment Section-Camarines Sur" ([way 1487158488](https://www.openstreetmap.org/way/1487158488)), with a road inside it (way 599660110). The machines stand only on what is bare ground in the satellite photo, and clear of its buildings.
+- **That such yards keep dump trucks, graders, excavators, bulldozers and rollers**, and send them out after storms, is what the department says of its equipment. How many stand here, in what order, the heaps, the hours and where they go on this map are illustrative: the photo can't show the machines.
+
 ## The landfill and the red fields in San Isidro
 
 Asked for by the owner on 2026-12-26 (SPEC §4 "Landfill" and "Large fields"). Links: `/naga?lat=13.62&lng=123.258&z=19` and `/naga?lat=13.6226&lng=123.2556&z=17.6`.

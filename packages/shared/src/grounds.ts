@@ -73,7 +73,7 @@ export type Depot = {
   in: Facing;
   out: Facing;
   /** They stand in a row beside this line, so far apart as they are many, and face it: from the end that they come from. */
-  row: { from: Place; to: Place; crafts: DepotCraft[]; way: number };
+  row: { from: Place; to: Place; crafts: (DepotCraft | null)[]; way: number };
   /** How far before the row the lane is, m. */
   lane: number;
   /** Where one is loaded, on the lane, and the excavator that does it, with its heap: `heap` is one of `things`. */
@@ -166,7 +166,8 @@ function isDepot(value: unknown): value is Depot {
     Number.isFinite(row.way) &&
     Array.isArray(row.crafts) &&
     row.crafts.length > 1 &&
-    row.crafts.every((craft) => DEPOT_CRAFTS.includes(craft)) &&
+    row.crafts.every((craft) => craft === null || DEPOT_CRAFTS.includes(craft)) &&
+    DEPOT_CRAFTS.includes(row.crafts.at(-1)!) &&
     Number.isFinite(lane) &&
     Array.isArray(stands) &&
     stands.every(({ craft, at }) => DEPOT_CRAFTS.includes(craft) && numbers(at, 3)) &&

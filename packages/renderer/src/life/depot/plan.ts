@@ -29,10 +29,9 @@ export class Plan {
     this.on = unit(less(to, from));
     const way: Spot = [Math.cos(row.way), Math.sin(row.way)],
       last = row.crafts.length - 1;
-    this.bays = row.crafts.map((craft, i) => ({
-      craft,
-      pose: { at: plus(from, less(to, from), i / last), way },
-    }));
+    this.bays = row.crafts.flatMap((craft, i) =>
+      craft ? [{ craft, pose: { at: plus(from, less(to, from), i / last), way } }] : [],
+    );
     [this.loads, this.digger, this.in, this.out] = [depot.loads, depot.digger, depot.in, depot.out].map((at) => this.pose(at)) as [Pose, Pose, Pose, Pose]; // prettier-ignore
     const [lng, lat] = things[depot.heap]!.at;
     this.heap = this.meters([lng, lat]);

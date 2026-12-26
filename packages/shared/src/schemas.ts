@@ -493,7 +493,7 @@ export const DepotGround = z
     row: z.strictObject({
       from: LngLat,
       to: LngLat,
-      crafts: z.array(z.enum(DEPOT_CRAFTS)).min(2).max(24),
+      crafts: z.array(z.enum(DEPOT_CRAFTS).nullable()).min(2).max(24).refine((all) => all.at(-1), 'The row ends with a machine'), // prettier-ignore
       bearing_deg: z.number().min(0).lt(360),
     }),
     lane_m: z.number().min(7).max(14),

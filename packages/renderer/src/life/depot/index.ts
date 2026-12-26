@@ -431,6 +431,7 @@ export class DepotWork {
     }
     yard.rigs = yard.rigs.filter((other) => other !== one);
     trip.hauls = rig.hauls;
+    if (rig.hauls) rig.mover.hauls = rig.hauls;
     if (back)
       trip.run = world.service.send(this.order(trip), { life: lane.life, mover: rig.mover });
     else {

@@ -654,3 +654,15 @@ Two original one-speaker calls with five other wordings, for the trucks at the l
 
 - `Atras`, `hop` and `biyahe` are loans that drivers use all over the country.
 - To ask a Naga speaker: whether people say `hinay-hinay` or `luway-luway` to a driver.
+
+## In the highway department's yard (2026-12-26)
+
+Two original one-speaker calls with four other wordings, for the machines of the yard in Concepcion Grande. They are cheers with `conditions.works`, so nobody else says them. A truck that backs into its place there is called back with the landfill's `works-backing-up`. **No native speaker has checked them.**
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| works-loaded | Pano na! Larga na! / Sige, lakaw na! / Ingat sa dalan! | whoever has filled a truck with gravel |
+| works-gravel-here | Uya na an graba! / Saen ini ibubugtak? / Dagdag na graba! | a driver who brings gravel to a crew |
+
+- `Larga` and `graba` are loans that drivers and builders use all over the country.
+- To ask a Naga speaker: whether a truck is told `lakaw na` or `lakat na`, and whether `ibubugtak` or `ibubutang` fits a load of gravel.
