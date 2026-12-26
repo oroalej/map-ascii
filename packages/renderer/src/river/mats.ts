@@ -1,6 +1,6 @@
 /**
- * Water hyacinths that no longer drift (SPEC.md §4 "Water"): a fringe of them holds on along the banks,
- * stretch by stretch, and where a bridge stands on posts they pile up against those (river/jams.ts), from
+ * Water hyacinths that no longer drift (SPEC.md §4 "Water"): they hold on along the banks in clumps,
+ * with bare bank between them, and where a bridge stands on posts they pile up against those (river/jams.ts), from
  * each post on until the whole river is under them. When they flower, the leaves are all but hidden under
  * the violet.
  */
@@ -16,8 +16,15 @@ export const MATS = {
   /** Stretches of a bank that may have a fringe, m, the share that has, and how wide one gets, m, and of the river. */
   stretch: 58,
   share: 0.56,
-  wide: 6.2,
-  most: 0.23,
+  wide: 7.4,
+  most: 0.27,
+  /**
+   * In such a stretch they hang on in clumps, large ones with small ones between, m, each as wide as it has
+   * grown, and bare bank after it: from how much of the noise there is one, and on how much it is full.
+   */
+  clumps: [17, 5.5],
+  bare: 0.42,
+  full: 0.74,
   /** How far its edge goes in and out, m. */
   uneven: 1.7,
   /** A pile: how far up the river it reaches from a bridge at the most, m, and how it spreads from a post. */
@@ -71,7 +78,12 @@ float mat_(vec2 at) {
   float has = drifts(groundAt() / ${float(MATS.stretch)} + float(side) * 37.3);
   float grown = smoothstep(1.0 - ${float(MATS.share)}, 1.0 - ${float(MATS.share)} + 0.2, has) * u_holds;
   if (grown <= 0.0) return -1.0;
-  return grown * most - bank + rough;
+  // By its place on the ground, which is so far across and down from this character's.
+  vec2 off = at - v_way.xy, down = normalize(v_flow.xy);
+  vec2 clump = groundAt() + down * off.x + vec2(-down.y, down.x) * off.y + float(side) * 211.0;
+  float thick = 0.68 * drifts(clump / ${float(MATS.clumps[0])}) + 0.32 * drifts(clump / ${float(MATS.clumps[1])} + 19.0);
+  grown *= smoothstep(${float(MATS.bare)}, ${float(MATS.full)}, thick);
+  return grown > 0.02 ? grown * most - bank + rough * min(1.0, 0.35 + 2.0 * grown) : -1.0;
 }
 void main() {
   if (texelFetch(u_banks, ivec2(gl_FragCoord.xy), 0).a < 0.4) discard;
