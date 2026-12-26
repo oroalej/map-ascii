@@ -17,7 +17,7 @@ import {
 } from './raster/geometry';
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
 import { createGreens, GREENS, type GreensSource } from './raster/greens';
-import { createOverlay, overlaid, type Layers, type Overlay } from './raster/overlay';
+import { createOverlay, MISSED, overlaid, type Layers, type Overlay } from './raster/overlay';
 import { prepareMemorialSites } from './life/seasonal-candles';
 import { packAreas } from './life/areas';
 import { placeChickens } from './life/chicken-yards';
@@ -158,13 +158,14 @@ async function handle(request: WorkerRequest) {
     request.type === 'residential' || past ? undefined : greens?.({ z, x, y }),
     ...overlays.map((overlay) => overlay({ z, x, y })),
   ]);
-  const added = more.filter((layers) => layers !== undefined);
+  const added = more.filter((layers) => layers !== undefined && layers !== MISSED);
+  const partial = more.includes(MISSED);
   // Another year has ground of its own where the archive has none, and so has what grows in the country.
   if (!response && !grown && !added.length && era === undefined) {
     scope.postMessage(
       request.type === 'residential'
         ? { type: 'residential', key, sites: new Float64Array(), newFeatures: [] }
-        : { type: 'tile', key, geometry: null, newFeatures: [] },
+        : { type: 'tile', key, geometry: null, newFeatures: [], partial },
     );
     return;
   }
@@ -216,7 +217,7 @@ async function handle(request: WorkerRequest) {
   packAreas(geometry.life);
   const decodeMs = performance.now() - start;
   scope.postMessage(
-    { type: 'tile', key, geometry, newFeatures: registry.takeNew(), decodeMs },
+    { type: 'tile', key, geometry, newFeatures: registry.takeNew(), decodeMs, partial },
     transferables(geometry),
   );
 }

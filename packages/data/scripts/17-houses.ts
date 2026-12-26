@@ -1,4 +1,4 @@
-import { copyFile, mkdir, stat } from 'node:fs/promises';
+import { copyFile, mkdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { coverOf } from '@atlas/shared';
 import { CityOverlayCover } from '@atlas/shared/schemas';
@@ -11,8 +11,11 @@ import { Territory } from './lib/territory';
 import { tippecanoe } from './lib/tippecanoe';
 import { files, type Step } from './step';
 
-/** The zoom that the web app is told by where there is any: some 1.2 km a tile. */
-const COVER_ZOOM = 15;
+/**
+ * The furthest out that the map shows (camera.ts), and so the first zoom that it asks houses of. The
+ * web app is told by its tiles, of some 1.2 km, where there are any.
+ */
+const FIRST_ZOOM = 15;
 
 // Build <city>.houses.pmtiles: the houses and tombs that no footprint of the published map has, for a
 // city whose pack asks for them (`seen_houses`). They are found in step 04, so that heights, trees and
@@ -20,7 +23,12 @@ const COVER_ZOOM = 15;
 export const step: Step = {
   name: '17-houses',
   async run({ city, buildDir, outDir }) {
+    const archiveFile = join(outDir, `${city.slug}.houses.pmtiles`);
+    const coverFile = join(outDir, `${city.slug}.houses.json`);
+    // The page takes in whatever is there, so nothing may stay behind.
+    const clear = () => Promise.all([archiveFile, coverFile].map((file) => rm(file, { force: true }))); // prettier-ignore
     if (!city.seen_houses) {
+      await clear();
       console.log('  no seen houses');
       return;
     }
@@ -28,15 +36,19 @@ export const step: Step = {
     const houses: AtlasFeature[] = [];
     for await (const feature of readFeatures(join(buildDir, files.merged)))
       if (inHousesArchive(feature as AtlasFeature)) houses.push(feature as AtlasFeature);
+    if (!houses.length) {
+      await clear();
+      console.log('  every house has a footprint already');
+      return;
+    }
     await writeFeatures(join(buildDir, files.houses), tileRecords(houses, territory));
 
-    const name = `${city.slug}.houses.pmtiles`;
-    const built = join(buildDir, name);
+    const built = join(buildDir, `${city.slug}.houses.pmtiles`);
     tippecanoe(join(buildDir, files.houses), built, [
       '--output={out}',
       '--force',
       '--quiet',
-      `--minimum-zoom=${Math.min(...houses.map((house) => house.tippecanoe.minzoom))}`,
+      `--minimum-zoom=${FIRST_ZOOM}`,
       `--maximum-zoom=${TILE_ZOOMS.max}`,
       '--no-tiny-polygon-reduction',
       '--no-tile-size-limit',
@@ -49,16 +61,13 @@ export const step: Step = {
     const covered: { x: number; y: number }[] = [];
     try {
       for await (const { tile } of overlayArchiveTiles(archive, true))
-        if (tile.z === COVER_ZOOM) covered.push(tile);
+        if (tile.z === FIRST_ZOOM) covered.push(tile);
     } finally {
       await close();
     }
     await mkdir(outDir, { recursive: true });
-    await copyFile(built, join(outDir, name));
-    await writeJson(
-      join(outDir, `${city.slug}.houses.json`),
-      CityOverlayCover.parse(coverOf(COVER_ZOOM, covered)),
-    );
+    await copyFile(built, archiveFile);
+    await writeJson(coverFile, CityOverlayCover.parse(coverOf(FIRST_ZOOM, covered, FIRST_ZOOM)));
     const kb = Math.round((await stat(built)).size / 1024);
     console.log(`  ${houses.length} houses and tombs, ${kb} KiB`);
   },

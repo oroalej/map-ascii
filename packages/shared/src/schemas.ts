@@ -1523,6 +1523,7 @@ export const CityOverlayCover: z.ZodType<OverlayCover> = z
     x: z.int().nonnegative(),
     y: z.int().nonnegative(),
     rows: z.array(z.string().regex(/^[.#]+$/)).min(1),
+    from: z.int().nonnegative(),
   })
   .refine(
     ({ rows }) => rows.every((row) => row.length === rows[0]!.length),
