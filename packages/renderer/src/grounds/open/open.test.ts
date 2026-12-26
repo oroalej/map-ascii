@@ -5,9 +5,9 @@ import { placeAt } from '../../wildlife/frog-testing';
 import type { WildScene } from '../../wildlife/scene';
 import { insideOf } from '../sheet';
 import { GROUND } from '../testing';
-import { cowAt, herdOf } from './herd';
+import { cowAt, herdOf, herdsOf } from './herd';
 import { Open } from './index';
-import { lookOn, TURNS } from './year';
+import { isCut, lookOn, TURNS } from './year';
 
 const RING: Spot[] = [[0, 0], [160, 0], [160, 60], [60, 60], [60, 140], [0, 140]]; // prettier-ignore
 const field = (over: Partial<OpenField> = {}): OpenField => ({
@@ -38,6 +38,15 @@ it('turns a field from one look into the next over some days, and goes on into t
   for (const day of [1, 300]) expect(at(day, [[100, 'meadow']])).toMatchObject({ before: 'meadow', now: 'meadow' }); // prettier-ignore
 });
 
+it('turns gold into straw within the day of its harvest', () => {
+  const year = [[100, 'golden'], [130, 'straw'], [200, 'crop']] as [number, OpenLook][]; // prettier-ignore
+  expect(at(129, year)).toMatchObject({ now: 'golden', turned: 1 });
+  expect(at(130, year)).toMatchObject({ before: 'golden', now: 'straw', turned: 0, cut: true });
+  expect(at(131, year)).toMatchObject({ now: 'straw', turned: 1 });
+  expect(at(131, year).cut).toBeUndefined();
+  expect([isCut({ year }), isCut(field())]).toEqual([true, false]);
+});
+
 it('keeps a herd together in its field, a step at a time', () => {
   const herd = herdOf(RING, 6, 5);
   for (let time = 0; time < 40_000; time += 97)
@@ -49,6 +58,19 @@ it('keeps a herd together in its field, a step at a time', () => {
     }
   const spots = [0, 1, 2, 3, 4, 5].map((i) => cowAt(herd, i, 500).at);
   spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(2.2))); // prettier-ignore
+});
+
+it('has many cattle go in herds, each at its own end of the field', () => {
+  const large = RING.map(([x, y]): Spot => [x * 5, y * 5]);
+  const herds = herdsOf(large, 40, 5);
+  expect(herds.map(({ cows }) => cows)).toEqual([13, 13, 14]);
+  // They come no nearer to each other than that.
+  const spread = herds.map((herd) => {
+    const xs = [0, 3000, 9000, 20_000].flatMap((time) => Array.from({ length: herd.cows }, (_, i) => cowAt(herd, i, time).at[0])); // prettier-ignore
+    return [Math.min(...xs), Math.max(...xs)] as const;
+  });
+  for (const i of [0, 1]) expect(spread[i]![1]).toBeLessThan(spread[i + 1]![0]);
+  expect(herdsOf(RING, 6, 5)).toEqual([herdOf(RING, 6, 5)]);
 });
 
 const scene = (over: Partial<WildScene> = {}) =>
@@ -124,4 +146,26 @@ it('has corn grow until it is cut, and stand nowhere but in its field', () => {
   open.now = { day: 250 };
   expect(open.cornIn([-10, -10, 10, 10])).toBe(false);
   expect(country().cornIn([-10, -10, 10, 10])).toBe(false);
+});
+
+it('is harvested on the day that gold turns into straw, by machines that cut it strip by strip', () => {
+  const open = country({ cattle: undefined, year: [[60, 'crop'], [100, 'golden'], [130, 'straw'], [150, 'plowed']] }); // prettier-ignore
+  const crews = (day: number, over?: Partial<WildScene>) => {
+    open.now = { day: day - 1, clock: { time: 0, minutes: over?.minutes ?? 485 } };
+    const { added = [] } = open.update(scene(over));
+    return added.filter(({ vehicle }) => vehicle === 'harvester');
+  };
+  expect(crews(129)).toEqual([]);
+  expect(crews(131)).toEqual([]);
+  const [first] = crews(130);
+  expect(first).toMatchObject({ fieldLabel: 'Harvester cutting (simulated)', dusty: 1.2 });
+  expect(open.tallAt(placeAt(30, 30))).toBe(1);
+  open.poke([first!.lng, first!.lat]);
+  expect(crews(130, { clock: 10.1 })[0]!.emoji).toMatchObject({ mood: 'wave', poke: true });
+  // Nobody answers once they rest.
+  for (const over of [{ minutes: 1200 }, { storm: true }])
+    expect(crews(130, over)[0]).toMatchObject({ parked: true, fieldLabel: 'Harvester, resting (simulated)' }); // prettier-ignore
+  crews(131);
+  expect(open.tallAt(placeAt(30, 30))).toBe(0);
+  expect(open.cornIn([-10, -10, 100, 100])).toBe(false);
 });

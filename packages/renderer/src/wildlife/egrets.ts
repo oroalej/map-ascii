@@ -1,6 +1,6 @@
 /**
  * Egrets that go with a carabao (SPEC.md §4 "Wildlife"): they stalk after the animal for what its
- * feet stir up, and one rides on its back. More of them go with a tractor, and with a bulldozer on a
+ * feet stir up, and one rides on its back. More of them go with a tractor or a harvester, and with a bulldozer on a
  * landfill. They know the animal only by where the frame has it, and
  * are forgotten soon after it is gone: whoever comes by finds the same party already at it.
  */
@@ -39,6 +39,7 @@ const ROOM: Room = { along: 2.9, across: 2.1, off: [2, 4], leash: [4.2, 5.8], ap
 /** Around a machine, which nobody rides: whatever it turns up is there for many. */
 const ROOMS: Partial<Record<Lead, Room>> = {
   tractor: { along: 5, across: 3, off: [5, 12], leash: [11, 17], apart: 3, far: 3.4, share: 1, size: [5, 7] }, // prettier-ignore
+  harvester: { along: 4.4, across: 3, off: [5, 11], leash: [11, 17], apart: 2.8, far: 3.4, share: 1, size: [6, 8] }, // prettier-ignore
   bulldozer: { along: 5, across: 3.4, off: [5, 13], leash: [14, 20], apart: 2.4, far: 3.4, share: 1, size: [6, 8] }, // prettier-ignore
 };
 const roomOf = ({ lead }: Party) => ROOMS[lead] ?? ROOM;
@@ -102,6 +103,7 @@ const LABELS = {
   carabao: 'Egret with a carabao (simulated)',
   'hand-tractor': 'Egret behind a hand tractor (simulated)',
   tractor: 'Egret behind a tractor (simulated)',
+  harvester: 'Egret behind a harvester (simulated)',
   bulldozer: 'Egret on the landfill (simulated)',
 } as const;
 type Lead = keyof typeof LABELS;

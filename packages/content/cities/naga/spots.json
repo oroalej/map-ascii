@@ -300,6 +300,16 @@
       "camera": { "lat": 13.6466, "lng": 123.2895, "zoom": 16.5 }
     },
     {
+      "id": "grassland",
+      "shows": "The big grassland in Carolina, with pale trails across it and herds of cattle",
+      "camera": { "lat": 13.654, "lng": 123.285, "zoom": 16.2 }
+    },
+    {
+      "id": "golden-fields",
+      "shows": "Two crops a year on both sides of a tree-lined road in Carolina: gold and cut by harvesters in March and October",
+      "camera": { "lat": 13.6489, "lng": 123.2743, "zoom": 16.6 }
+    },
+    {
       "id": "landfill",
       "shows": "The landfill at work: heap, face and pit, garbage trucks and bulldozers",
       "camera": { "lat": 13.62, "lng": 123.258, "zoom": 19 }

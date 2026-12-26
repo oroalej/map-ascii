@@ -259,6 +259,22 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       back: ['.bbbbbb.', '.p....p.', 'WbbbbbbW', 'WTTTTTTW', 'TTTTTTTT'],
     },
   ],
+  harvester: [
+    {
+      // The engine and the tank stand high, the driver's roof higher; the reel is off the ground.
+      high: '66677777799999922444',
+      side: [
+        '.........bbbbbb.....',
+        '...bbbbbbp...gp.....',
+        'bbbbbbbbbp...gp..tTt',
+        'bbbbbbbbbbbbbbbttTtT',
+        'TTTTTTTTTTTTTTttTtTt',
+        'WkWkWkWkWkWkWk...tTt',
+      ],
+      front: ['.....bbb', 'bbbb.ggg', 'bbbbbggg', 'TtTtTtTt', 'tTtTtTtT', 'TtTtTtTt'],
+      back: ['bbb.....', 'bbbbbbbb', 'bTTTTbbb', 'bTTTTbbb', 'kbbbbbbk', 'TT....TT'],
+    },
+  ],
   bulldozer: [
     {
       high: '6699999966666644',

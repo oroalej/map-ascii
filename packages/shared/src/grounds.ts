@@ -170,10 +170,11 @@ export const isWorked = (site: ClearedGround): site is BuildingGround => 'haul' 
 /**
  * What a large field looks like: earth as a tractor leaves it (`TILLED`) or with its first rows, a
  * grown crop, dry stubble, tall bright grass or the same as it turns yellow, short grass that cattle
- * graze, pale bare ground, and corn as it grows and as it ripens. Only corn is named: where nobody knows
- * the plants, the map doesn't either.
+ * graze, pale bare ground, corn as it grows and as it ripens, a crop of any other kind when it is ripe,
+ * and grass in the dry months, brown with a green patch here and there. Only corn is named: where nobody
+ * knows the plants, the map doesn't either. Machines cut what is golden, if straw comes after it.
  */
-export const OPEN_LOOKS = ['plowed', 'harrowed', 'sprouts', 'crop', 'straw', 'lush', 'ripe', 'meadow', 'pale', 'corn', 'tassels'] as const; // prettier-ignore
+export const OPEN_LOOKS = ['plowed', 'harrowed', 'sprouts', 'crop', 'straw', 'lush', 'ripe', 'meadow', 'pale', 'corn', 'tassels', 'golden', 'dry'] as const; // prettier-ignore
 export type OpenLook = (typeof OPEN_LOOKS)[number];
 /** So many days a field takes at least from one look to the next: it changes from one end to the other (renderer, grounds/open/year.ts). */
 export const LOOK_LASTS = 11;
