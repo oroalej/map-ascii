@@ -34,9 +34,11 @@ import { skyNoiseGlsl } from '../../life/sky';
 import { DRIES, strawGlsl } from '../../life/year';
 import { BAY } from '../../raster/lot-bays';
 import { GRAY } from '../../pavement';
+import { CellState } from '../../picking';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { SCENE } from '../../scene';
 import { asVec3, drawingGlsl, letters } from '../drawings';
+import { BLOCK, housesAroundGlsl } from './blocks';
 import { CONCRETE, concreteGlsl, jointGlsl } from './concrete';
 import { dirtAtGlsl, dirtBandGlsl, dirtGlsl } from './dirt';
 import { dustGlsl, weedDustGlsl } from './dust';
@@ -44,7 +46,7 @@ import { cellHashGlsl } from '../hash';
 import { pavedGlsl, ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { leaningGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
-import { quarterAtGlsl, quarterGlsl, Yard } from './quarters';
+import { is as quarterIs, quarterAtGlsl, quarterGlsl, Yard } from './quarters';
 import { Side, SIDES, sidewalkGlsl, Walk } from './sidewalks';
 import { shoreGlsl } from './shore';
 import { soilGlsl } from './soil';
@@ -1368,11 +1370,23 @@ export const farFragment = letters(
   drawingGlsl +
     strokeGlsl +
     wetGlsl +
+    quarterAtGlsl +
+    housesAroundGlsl +
     /* glsl */ `
 flat in vec4 v_ends;
 flat in int v_rank;
 flat in int v_dirt;
+uniform sampler2D u_glyphs;
 uniform vec2 u_gustOffset;
+uniform float u_calm;          // 0-1: how far houses are blocks (drawings/blocks.ts), which run over the small streets
+// Whether a small street has gone here: not in the country, where nothing takes its place unless
+// houses crowd around it, nor one that was picked or is in focus.
+bool gone(vec2 mid, vec2 meters, vec4 seen) {
+  if (v_rank >= ${RoadRank.mid} || float(cellHash(site() + 377) & 255u) / 256.0 >= u_calm || (u_focus && seen.a > 0.4)) return false;
+  int quarter = quarterAt(mid, meters);
+  if ((quarter < 0 || quarter == ${quarterIs('country')}) && housesAround(mid) < ${float(BLOCK.crowded)}) return false;
+  return (int(texelFetch(u_glyphs, ivec2((mid + u_shift) / u_cell), 0).b * 255.0 + 0.5) & 3) <= ${CellState.hover};
+}
 uniform float u_clears;        // 0-1: this only clears the ground beside a street, and how much of it
 void main() {
   vec2 mid = middle(), way = v_ends.zw - v_ends.xy;
@@ -1391,7 +1405,7 @@ void main() {
   bool wide = u_flood > 0.0 && steep && abs(off) < 1.5 * abs(n.x) * u_box.x;
   if (u_clears > 0.0) {
     float past = abs(off) / max(abs(n.x) * u_box.x, abs(n.y) * u_box.y);
-    if (past > 1.5 || sparked(seen) || float(cellHash(site() + 612) & 255u) / 255.0 >= u_clears) discard;
+    if (past > 1.5 || sparked(seen) || float(cellHash(site() + 612) & 255u) / 256.0 >= u_clears) discard;
     put(' ', vec3(0.0), seen);
     return;
   }
@@ -1404,7 +1418,7 @@ void main() {
     float sky = skyNoise(meters - u_gustOffset * ${GLINTS.pace}, ${GLINTS.cells}, 93u);
     glyph = sky > 0.36 ? '~' : '-';
     ink = ${MUD.line} * (0.62 + 0.55 * sky);
-  } else if (glyph < 0) discard;
+  } else if (glyph < 0 || gone(mid, meters, seen)) discard;
   put(glyph, ink * clamp(0.5 + 3.0 * lightOf(seen.rgb), 0.6, 1.0), seen);
 }
 `,
