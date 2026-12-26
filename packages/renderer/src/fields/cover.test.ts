@@ -46,16 +46,17 @@ it('knows a field from what is beside it, and from a hole in it', () => {
     expect(read(cover, x, y), `${x} ${y}`).toBe(on);
 });
 
-it('leaves out a hut and a pond, and takes no lawn for a field', () => {
+it('leaves out a hut, a pond and a street, and takes no lawn for a field', () => {
   const hut = { kind: 'blocked', rings: [ringOf(box(1000, 1000, 1200, 1200))] } as LifeArea;
+  const street = { kind: 'carriageway', rings: [ringOf(box(2000, 0, 2100, 4096))] } as LifeArea;
   const path = { kind: 'crossing', rings: [ringOf(box(3000, 3000, 3200, 3200))] } as LifeArea;
   const lawn = { ...field(box(0, 0, 900, TILE_EXTENT)), kind: 'grass' } as LifeField;
-  const packed = tileOf([field(box(900, 0, 4096, 4096)), lawn], { areas: [hut, path] });
+  const packed = tileOf([field(box(900, 0, 4096, 4096)), lawn], { areas: [hut, street, path] });
   // As the tile worker sends it.
   packAreas(packed.life);
   expect(packed.life.areas).toBeUndefined();
   for (const tile of [
-    tileOf([field(box(900, 0, 4096, 4096)), lawn], { areas: [hut, path] }),
+    tileOf([field(box(900, 0, 4096, 4096)), lawn], { areas: [hut, street, path] }),
     packed,
   ]) {
     // prettier-ignore
@@ -63,6 +64,7 @@ it('leaves out a hut and a pond, and takes no lawn for a field', () => {
     expect(read(cover, 1100, 1100)).toBe(false);
     expect(read(cover, 1300, 1100)).toBe(true);
     expect(read(cover, 3100, 3100)).toBe(true);
+    expect(read(cover, 2050, 1300)).toBe(false);
     expect(read(cover, 400, 400)).toBe(false);
   }
 });

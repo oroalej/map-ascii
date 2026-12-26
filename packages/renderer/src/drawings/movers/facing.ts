@@ -63,11 +63,15 @@ export function inPx(pen: Pen, at: number, axis: 0 | 1) {
   );
 }
 
-/** Faces it the way it looks, or up the screen if it looks nowhere. */
+/**
+ * Faces it the way it looks, or up the screen if it looks nowhere, or only at where it is: without a way
+ * it would have no place either.
+ */
 export function face(pen: Pen, { lng, lat, ahead, side }: VisibleAgent) {
   const { east, south } = pen;
   pen.fx = ahead ? (ahead[0] - lng) * east : 0;
-  pen.fy = ahead ? (ahead[1] - lat) * south : -1 / pen.metersPerPx;
+  pen.fy = ahead ? (ahead[1] - lat) * south : 0;
+  if (!pen.fx && !pen.fy) pen.fy = -1 / pen.metersPerPx;
   pen.rx = side ? (side[0] - lng) * east : -pen.fy;
   pen.ry = side ? (side[1] - lat) * south : pen.fx;
 }

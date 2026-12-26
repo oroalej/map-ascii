@@ -8,6 +8,7 @@ export {
   metersPerUnit,
   tileToLngLat,
   lngLatToTile,
+  hashString,
 } from '@atlas/shared';
 
 import { MERCATOR_METERS, TILE_EXTENT, type TileAddress } from '@atlas/shared';
@@ -45,13 +46,6 @@ export const unpackId = ([r, g, b, a]: ArrayLike<number> & Iterable<number>): nu
 /** An id buffer texel's feature index, without the paint a roof's vertices carry above it. */
 export const ID_BITS = 24;
 export const featureIndex = (id: number): number => id & ((1 << ID_BITS) - 1);
-
-/** A 32-bit FNV-1a hash of a string: a feature's seed, the same in every tile. */
-export function hashString(text: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return h >>> 0;
-}
 
 /** Shoelace sum; the sign tells ring orientation (as in `@mapbox/vector-tile`). */
 export function signedArea(ring: readonly TilePoint[]): number {

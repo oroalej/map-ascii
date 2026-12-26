@@ -1,6 +1,7 @@
 // @vitest-environment node
+import { OSM_ATTRIBUTION } from '@atlas/shared';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { readCityMeta } from './city-meta';
+import { readCityMeta, withCredits, type MetaState } from './city-meta';
 
 const readFile = vi.fn<(path: string, encoding: 'utf8') => Promise<string>>();
 beforeEach(() => {
@@ -34,3 +35,17 @@ it.each(['{', '{}', JSON.stringify({ ...meta, slug: 'other' })])(
     await expect(readCityMeta('fixture', readFile)).rejects.toThrow();
   },
 );
+it('adds the credit of a file beside the tiles, once', () => {
+  const ready = { status: 'ready', meta: { ...meta, attribution: [OSM_ATTRIBUTION] } } as unknown as MetaState; // prettier-ignore
+  const credits = (state: MetaState) => state.status === 'ready' && state.meta.attribution;
+  const once = withCredits(ready, 'Roofs: X');
+  expect(credits(once)).toEqual([OSM_ATTRIBUTION, 'Roofs: X']);
+  expect(credits(withCredits(once, 'Roofs: X'))).toEqual(credits(once));
+  expect(credits(withCredits(once, undefined, 'Woods: Y', 'Roofs: X'))).toEqual([
+    OSM_ATTRIBUTION,
+    'Roofs: X',
+    'Woods: Y',
+  ]);
+  expect(withCredits(ready, undefined)).toBe(ready);
+  expect(withCredits({ status: 'missing' }, 'Roofs: X')).toEqual({ status: 'missing' });
+});

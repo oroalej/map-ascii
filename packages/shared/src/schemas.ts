@@ -93,6 +93,7 @@ import type { MountainConfig } from './mountain';
 import { isHills, type Hills } from './hills';
 import { isRelief, type Relief } from './relief';
 import { isQuarters, type Quarters } from './quarters';
+import { readRoofColors, type RoofColorsFile } from './roof-colors';
 import { isSilt, type Silt } from './silt';
 import { decodeLay, type LayFile } from './lay';
 import {
@@ -1513,6 +1514,9 @@ export const CityHills = z.custom<Hills>(isHills, 'invalid hills');
 
 /** `<city>.quarters.json`: what kind of place each part of the city is (quarters.ts). */
 export const CityQuarters = z.custom<Quarters>(isQuarters, 'invalid quarters');
+
+/** `<city>.roofs.json`: what color its roofs are (roof-colors.ts). */
+export const CityRoofs = z.custom<RoofColorsFile>((value) => !!readRoofColors(value), 'invalid roof colors'); // prettier-ignore
 
 /** `<city>.lay.json`: which way the plots of its fields lie (lay.ts). */
 export const CityLay = z.custom<LayFile>((value) => {
@@ -3098,6 +3102,32 @@ export const City = z
       })
       .optional(),
     /**
+     * Give its roofs the colors that they have in Sentinel-2's satellite pictures: large ones their
+     * own, and small ones the mix of their block (roof-colors.ts). Without it they are made up.
+     */
+    roof_colors: z
+      .strictObject({
+        /** The pictures to read, all of one tile and with few clouds; the middle value of each pixel counts. */
+        scenes: z
+          .array(
+            z
+              .string()
+              .regex(
+                /^S2[A-D]_\d{2}[C-X][A-Z]{2}_\d{8}_\d_L2A$/,
+                'expected S2B_51PWR_20260418_0_L2A',
+              ),
+          ) // prettier-ignore
+          .min(3)
+          .max(15)
+          .refine((scenes) => new Set(scenes).size === scenes.length, 'a scene is named twice'),
+        /** How far east and north the map's buildings have to go to lie on the pictures', m. */
+        shift_m: z.tuple([ShiftM, ShiftM]).default([0, 0]),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
+    /**
      * Give buildings whose height nobody mapped the one Google's Open Buildings 2.5D Temporal
      * measured from satellite pictures. Without it, they have their class's default.
      */
@@ -3127,6 +3157,30 @@ export const City = z
       .strictObject({
         /** Leave out whatever is lower: shrubs, crops, and the map's own noise. */
         min_height_m: z.number().min(2).max(20),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
+    /**
+     * Draw the woods, grass and fields that nobody mapped (`<city>.greens.pmtiles`), told apart in
+     * Sentinel-2's pictures of these days. Without it, such ground is bare earth.
+     */
+    greens: z
+      .strictObject({
+        /** The names of clear pictures from all through the year, all of one square of its grid. */
+        scenes: z
+          .array(
+            z
+              .string()
+              .regex(
+                /^S2[A-D]_\d{1,2}[C-X][A-Z]{2}_\d{8}_\d+_L2A$/,
+                'expected a Sentinel-2 L2A picture',
+              ),
+          ) // prettier-ignore
+          .min(6)
+          .max(24)
+          .refine((scenes) => new Set(scenes).size === scenes.length, 'a picture is named twice'),
         /** Shown with the map attribution. */
         credit: z.string().trim().min(1),
         source: z.string().trim().min(1),

@@ -420,6 +420,19 @@ describe("the map's characters", () => {
 });
 
 describe('legendEntries', () => {
+  it('knows a kind of building by the mark on it where roofs have colors of their own', () => {
+    const of = (id: string, zoom: number, roofColors: boolean) => {
+      const { glyphs, color } = legendEntries('dark', zoom, undefined, { roofColors }).find((e) => e.id === `class:${id}`)!; // prettier-ignore
+      return { glyphs, color };
+    };
+    const marks = { building_religious: '-+-', building_school: '#>', building_hospital: '[+]', building_market: '[$]' }; // prettier-ignore
+    for (const [id, glyphs] of Object.entries(marks)) {
+      expect(of(id, 19, true).glyphs).toBe(glyphs);
+      expect(of(id, 19, false).glyphs).not.toBe(glyphs);
+      // From too far for marks they are houses like others.
+      expect(of(id, 15, true)).toEqual(of('building', 15, true));
+    }
+  });
   it('shows and names the grass as dry as it is', () => {
     const grass = (dry: number | undefined, id = 'class:grass') => {
       const inView = { seen: [], installations: [], ...(dry && { dry }) };

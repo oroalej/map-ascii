@@ -140,6 +140,8 @@ const ints = (list: readonly number[]) => `int[${list.length}](${list.join(', ')
 
 /** The trees along the creeks, darker than any other green. */
 const CREEK_GREEN = [0.16, 0.78, 0.4] as const;
+/** How large a field is taken to be from afar, m. */
+const FIELD = [130, 90] as const;
 
 export const pickFragment = /* glsl */ `#version 300 es
 precision highp float;
@@ -269,6 +271,11 @@ void main() {
   if (here == ${Stuff.earth}) light *= 1.0 - 0.2 * u_far;
   if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
   float afar = min(2.0 * u_far, 1.0);
+  if (here == ${Stuff.crop}) {
+    // Farther off than its plots are drawn (fields/), farmland is a patchwork, one field lighter than the next.
+    vec2 field = floor((u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep) / vec2(${FIELD.map(float).join(', ')}));
+    light = max(light, afar * (0.3 + 0.4 * float(cellHash(ivec2(field)) & 255u) / 255.0));
+  }
   if (wood) light = max(light, (band ? 0.7 : 0.5) * afar);
   if (wood) light *= mix(0.4, 0.8, stands) + 0.4 * thick;
   if (here == ${Stuff.straw}) light = clamp(1.3 * light, 0.75 * u_far, 1.0);
