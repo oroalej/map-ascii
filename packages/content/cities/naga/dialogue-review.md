@@ -657,3 +657,10 @@ Two original one-speaker calls with nine other wordings, for the streets of `lif
 - Bikol's own words throughout: masiram (masarap), saro (isa), mapuli (uuwi), kakan (kain), halat (teka), pira (ilan), abaanang (sobra), aso (usok). "Sisig" is the dish.
 - Least certain: "Kakan na kamo!" as an invitation, for "Magkakan na kamo!", and "Abaanang aso!", where aso is smoke and not the Tagalog dog.
 - Left out, as no source for them could be opened: tagay (to pour drinks), dulok (to come near) and sugba (to grill).
+
+## Golf (2026-12-26)
+
+Moods `golf`, `holed` and `sliced` in `mood-words.json`, for the course in Carolina: sixteen short lines, said by players and by whoever drives a cart. **No native speaker has checked them.**
+
+- Bikol's own words: harayo (not malayo), marhay (mabuti), tanos (tuwid), laog (pasok), lunad (sakay), sain and hain (saan, nasaan), kagayon (ganda), kahoy (tree). "Hole" is English, and `palo` and `bola` are loans.
+- Least certain: `palo` for a golf stroke, "Laog!" for a ball in the cup, and "Orog kagayon!".

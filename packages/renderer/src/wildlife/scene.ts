@@ -200,6 +200,9 @@ export type WildSound =
   // A ball on the floor of a covered court, and one that goes through the ring (raised/people.ts).
   | 'dribble'
   | 'basket'
+  // A golf ball that is hit, and one that drops into the cup (grounds/golfers.ts).
+  | 'golfhit'
+  | 'golfcup'
   // Glasses that meet at a table outside, and a laugh all around it (nightlife/tables.ts).
   | 'toast'
   | 'merry';
