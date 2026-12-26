@@ -67,6 +67,8 @@ export type SchoolYard = {
   size: [east: number, south: number];
   /** Which way pupils look to see the flag: 0 north, 1 east, 2 south, 3 west. */
   faces: 0 | 1 | 2 | 3;
+  /** Where its flagpole is, in the open rather than under a tree, m east and south of the middle. */
+  pole: [east: number, south: number];
   /** Where the buildings that they go into are nearest, m east and south of the middle. */
   doors: [east: number, south: number][];
 };
@@ -88,4 +90,4 @@ export const isGatheringsShape = (v: unknown): v is CityGatherings =>
   Array.isArray(v.calendar.holidays) &&
   Array.isArray(v.venues) &&
   Array.isArray(v.yards) &&
-  v.yards.every((yard) => isRecord(yard) && Array.isArray(yard.at) && Array.isArray(yard.doors));
+  v.yards.every((yard) => isRecord(yard) && Array.isArray(yard.at) && Array.isArray(yard.pole) && Array.isArray(yard.doors)); // prettier-ignore

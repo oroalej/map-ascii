@@ -1,5 +1,5 @@
 /**
- * Where the pupils of a school can line up (15-gatherings.ts): the largest open rectangle of its
+ * Where the pupils of a school can line up (16-gatherings.ts): the largest open rectangle of its
  * grounds, clear of buildings, trees, roads and water, on the side of its largest building. Sides run
  * north and east, as the characters of the map do.
  */
@@ -34,6 +34,12 @@ const TRIES = [
 ] as const;
 /** How far from the edge of its grounds a yard keeps, m. */
 const EDGE = 2;
+/**
+ * Where the pole may stand: so far from the edge that all look to, m, and so far aside, of the yard's
+ * breadth. In the middle by the edge is best, unless a tree's crown or a roof is nearer than `clear` m;
+ * they turn round for a place that is `better` by so many m.
+ */
+const POLE = { edge: [1, 2.5], aside: 0.4, clear: 4.5, better: 1.5 } as const;
 /** So many doors at the most, and none farther from the yard than so many m. */
 const DOORS = 4,
   FAR = 90;
@@ -67,12 +73,12 @@ function nearestOn(line: readonly Point[], x: number, y: number) {
   return best;
 }
 
-/** The largest rectangle of free squares, none longer than `most` counts: [col, row, cols, rows]. */
+/** The largest rectangle of free squares: longer than so many columns and rows only counts between equals. */
 export function largestFree(
   free: readonly (readonly boolean[])[],
   [wide, tall]: readonly [number, number],
 ) {
-  let best = { col: 0, row: 0, cols: 0, rows: 0, size: 0 };
+  let best = { col: 0, row: 0, cols: 0, rows: 0, size: 0, all: 0 };
   const cols = free[0]?.length ?? 0;
   const high = new Array<number>(cols).fill(0);
   free.forEach((line, row) => {
@@ -83,7 +89,8 @@ export function largestFree(
         least = Math.min(least, high[to]!);
         const [w, h] = [to - col + 1, least];
         const size = Math.min(w, wide) * Math.min(h, tall);
-        if (size > best.size) best = { col, row: row - h + 1, cols: w, rows: h, size };
+        if (size > best.size || (size === best.size && w * h > best.all))
+          best = { col, row: row - h + 1, cols: w, rows: h, size, all: w * h };
       }
     }
   });
@@ -183,16 +190,41 @@ function roomAt(
     .sort((a, b) => a.off - b.off);
   // They stand before the largest building near by, with room behind them if the yard has more than enough.
   const main = [...doors].sort((a, b) => b.size / (b.off + 10) - a.size / (a.off + 10))[0];
-  const faces = lies ? ((main?.y ?? cy + 1) > cy ? 0 : 2) : (main?.x ?? cx - 1) > cx ? 1 : 3;
+  const toward = lies ? ((main?.y ?? cy + 1) > cy ? 0 : 2) : (main?.x ?? cx - 1) > cx ? 1 : 3;
   const [w, h] = [Math.min(found.cols, lies ? long : deep), Math.min(found.rows, lies ? deep : long)]; // prettier-ignore
-  const x = faces === 1 ? box.east - w / 2 : faces === 3 ? box.west + w / 2 : Math.min(box.east - w / 2, Math.max(box.west + w / 2, main?.x ?? cx)); // prettier-ignore
-  const y = faces === 0 ? box.north - h / 2 : faces === 2 ? box.south + h / 2 : Math.min(box.north - h / 2, Math.max(box.south + h / 2, main?.y ?? cy)); // prettier-ignore
+  const [front, broad] = lies ? [h, w] : [w, h];
+  /** Its middle and its flagpole if they all look that way, and how well the flag is seen there. */
+  const facing = (faces: 0 | 1 | 2 | 3) => {
+    const x = faces === 1 ? box.east - w / 2 : faces === 3 ? box.west + w / 2 : Math.min(box.east - w / 2, Math.max(box.west + w / 2, main?.x ?? cx)); // prettier-ignore
+    const y = faces === 0 ? box.north - h / 2 : faces === 2 ? box.south + h / 2 : Math.min(box.north - h / 2, Math.max(box.south + h / 2, main?.y ?? cy)); // prettier-ignore
+    let pole: Point = [0, 0];
+    let worth = -Infinity;
+    for (let back: number = POLE.edge[0]; back <= POLE.edge[1]; back += 0.5)
+      for (let aside = -Math.floor(broad * POLE.aside); aside <= broad * POLE.aside; aside++) {
+        const ahead = (front / 2 - back) * (faces < 2 ? 1 : -1);
+        // North is up here, and down in what is written.
+        const [east, up]: Point = lies ? [aside, ahead] : [ahead, aside];
+        const [px, py] = [x + east, y + up];
+        const room = Math.min(
+          POLE.clear,
+          ...dots.map(({ at, round }) => Math.hypot(at[0] - px, at[1] - py) - round),
+          ...blocks.map(({ ring }) => nearestOn(ring, px, py).off),
+        );
+        const here = room - 0.04 * Math.abs(aside) - 0.3 * back;
+        if (here > worth) [pole, worth] = [[east, -up], here];
+      }
+    return { x, y, faces, pole, worth };
+  };
+  // Unless the flag would hang among trees there, and is free on the other side.
+  const [there, other] = [facing(toward), facing((toward ^ 2) as 0 | 1 | 2 | 3)];
+  const { x, y, faces, pole } = other.worth > there.worth + POLE.better ? other : there;
   const at = toLngLat([x, y]).map((v) => Math.round(v * 1e6) / 1e6) as LngLat;
   return {
     school: school.id,
     at,
     size: [w, h],
     faces,
+    pole: [pole[0], pole[1]],
     doors: doors
       .slice(0, DOORS)
       .map((door) => [Math.round(door.x - x), Math.round(y - door.y)] as [number, number]),
