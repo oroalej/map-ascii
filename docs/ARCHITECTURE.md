@@ -44,6 +44,7 @@ ascii-atlas/
 │  │     ├─ label-controller.ts cached sources + focus redraw
 │  │     ├─ label-candidates.ts projection + view admission
 │  │     ├─ label-names.ts    which names wait, and the ground they keep off
+│  │     ├─ label-boards.ts   where billboards and LED screens are seen, for names to keep off
 │  │     ├─ label-collection.ts deterministic tile copies
 │  │     ├─ label-stability.ts ordering + remembered slots
 │  │     ├─ label-layout.ts   slot geometry + collision checks

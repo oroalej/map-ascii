@@ -21,13 +21,17 @@ export class BillboardsState {
 }
 
 /** How wide and tall a character is over the ground, m. */
-const characterOf = ({ camera }: AtlasState): [number, number] => {
+export const characterOf = ({ camera }: Pick<AtlasState, 'camera'>): [number, number] => {
   const each = metersPerCssPx(camera);
   const [wide, tall] = asciiBox(camera.zoom, 1);
   return [wide * each, tall * each];
 };
 
-/** What they are like now: they are of our own day, and no story is told with them. */
+/** Whether they are drawn, where there are any: they are of our own day, and no story is told with them. */
+export const billboardsShow = (atlas: AtlasState) =>
+  characterMeters(atlas.camera) < FAR && stormsHere(atlas);
+
+/** What they are like now. */
 export const stepBillboards = (atlas: AtlasState, wind: WindNow | null | undefined) => {
   const { options, billboards, weather } = atlas;
   const near = characterMeters(atlas.camera) < FAR;
@@ -81,7 +85,12 @@ export const billboardAt = (atlas: AtlasState, point: Point) => {
   const seen = atlas.modules.tiltRead?.at(point);
   if (seen?.built || seen?.leaves) return undefined;
   const foot = seen?.thing ? seen.foot : point;
-  return all.at(groundAt(atlas, foot), atlas.sky, characterMeters(atlas.camera));
+  return all.at(
+    groundAt(atlas, foot),
+    atlas.sky,
+    characterMeters(atlas.camera),
+    characterOf(atlas),
+  );
 };
 
 /** The visitor clicked a billboard: its tarp waves, and whoever is near looks up. */

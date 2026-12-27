@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { View, GridPlacement } from './grid';
 import { labelCandidate } from './label-candidates';
 import { layoutLabels } from './label-layout';
-import { boardGround, CLEAR_ZOOMS, LATER_SETTLED, nameRules } from './label-names';
+import { CLEAR_ZOOMS, LATER_SETTLED, nameRules } from './label-names';
 import { labelSlots, type PlaceStability } from './label-stability';
 import { createOverlay, LabelRank, repeatDistance, type LabelCandidate } from './labels';
 import type { TileLabel } from './raster/geometry';
@@ -128,17 +128,4 @@ describe('placing around waiting names and clear ground', () => {
     const memory = new Map([[1, { slot: 0 as const, visible: true }]]);
     expect(place([name()], { memory, clear: [below] })[0]!.slot).toBe(0);
   });
-});
-
-it('keeps names off billboards and screens at every zoom', () => {
-  const [west, south, east, north] = boardGround([{ id: 'a', at: [123.19, 13.62], facing: 180, width: 12 }])[0]!; // prettier-ignore
-  // It faces south, so it is long from west to east.
-  expect(west).toBeLessThan(123.19 - 5 / 111_320);
-  expect(east).toBeGreaterThan(123.19 + 5 / 111_320);
-  expect(north - south).toBeLessThan((east - west) / 2);
-  const boards = boardGround(undefined, [{ id: 'b', at: [123.2, 13.62], facing: 90 }]);
-  expect(boards[0]![3] - boards[0]![1]).toBeGreaterThan(boards[0]![2] - boards[0]![0]);
-  const kept = nameRules({ first: [], clear: [{ area: [0, 0, 1, 1] }] }, () => undefined, boards);
-  expect(kept.clear(18)).toHaveLength(2);
-  expect(kept.clear(20)).toEqual(boards);
 });

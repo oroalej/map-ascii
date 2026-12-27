@@ -5,7 +5,7 @@
  */
 import { utilitySeed, type BillboardLook } from '@atlas/shared';
 import type { Drawing } from '../drawings/frame';
-import { steady, type Character } from '../drawings/board-top';
+import { boxOf, steady, type Character } from '../drawings/board-top';
 import { drawUprights, tileAround, Uprights } from '../drawings/upright';
 import { gustAt } from '../life/gusts';
 import { postsOf, type Board as Standing } from '../drawings/pole-shadows';
@@ -195,16 +195,22 @@ export class Billboards {
   }
 
   /** The one with tarps that stands there, or `slack` m beside it: of two over each other, the first. */
-  at(place: readonly [number, number], anchor: SightScene['anchor'], slack: number) {
+  at(
+    place: readonly [number, number],
+    anchor: SightScene['anchor'],
+    slack: number,
+    character: Character,
+  ) {
     const [x, y] = metersOf(anchor, place);
     return this.shown.find((board) => {
       if (board.empty) return false;
       const [bx, by] = metersOf(anchor, board.at);
       const { along, out } = waysOf(board);
       const [dx, dy] = [x - bx, y - by];
+      const { half, deep } = boxOf(board.half, character);
       return (
-        Math.abs(dx * along[0] + dy * along[1]) < board.half + slack &&
-        Math.abs(dx * out[0] + dy * out[1]) < 1.5 + slack
+        Math.abs(dx * along[0] + dy * along[1]) < half + slack &&
+        Math.abs(dx * out[0] + dy * out[1]) < Math.max(1.5, deep) + slack
       );
     });
   }

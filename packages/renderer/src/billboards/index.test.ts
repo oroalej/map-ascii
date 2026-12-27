@@ -89,8 +89,8 @@ it('sends them again only when they have changed', () => {
 it('waves for a moment when it is clicked', () => {
   const boards = new Billboards(looks, 7);
   boards.step(scene());
-  expect(boards.at([LNG, LAT + 0.001], anchor, 1)).toBeUndefined();
-  const board = boards.at([LNG + 0.00004, LAT], anchor, 1)!;
+  expect(boards.at([LNG, LAT + 0.001], anchor, 1, [0.5, 1])).toBeUndefined();
+  const board = boards.at([LNG + 0.00004, LAT], anchor, 1, [0.5, 1])!;
   boards.press(board, 0);
   boards.step(scene({ time: 0.5 }));
   expect(pictured(boards).names.filter((name) => name.includes('~'))).toHaveLength(2);
@@ -233,14 +233,14 @@ it('leaves one that nobody rents its frame alone, in a storm and under a click',
   const { names } = pictured(boards);
   expect(names.filter((name) => name === 'frame')).toHaveLength(2);
   expect(names.filter((name) => /^(ad|shreds|heap)/.test(name))).toEqual([]);
-  expect(boards.at(looks[0]!.at, anchor, 1)).toBeUndefined();
+  expect(boards.at(looks[0]!.at, anchor, 1, [0.5, 1])).toBeUndefined();
 });
 
 it('waves both of two over each other', () => {
   const [{ at, facing }] = looks as [BillboardLook];
   const boards = new Billboards([{ id: 'low', at, facing, single: true, top: 12 }, { id: 'high', at: [...at], facing, single: true, low: 13, top: 20 }], 7); // prettier-ignore
   boards.step(scene());
-  boards.press(boards.at(at, anchor, 1)!, 0);
+  boards.press(boards.at(at, anchor, 1, [0.5, 1])!, 0);
   boards.step(scene({ time: 0.5 }));
   expect(pictured(boards).names.filter((name) => name.includes('~'))).toHaveLength(2);
 });
