@@ -11,6 +11,7 @@ const crafts: Record<CraftType, string> = {
   motorcycle: 'Motorcycle',
   tricycle: 'Tricycle',
   jeepney: 'Jeepney',
+  van: 'Van',
   bus: 'Bus',
   truck: 'Truck',
   bicycle: 'Bicycle',

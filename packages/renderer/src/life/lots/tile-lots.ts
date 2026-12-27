@@ -116,8 +116,8 @@ export class TileLots implements LotTraffic, Yard {
     return this.world.clock();
   }
 
-  /** The cars that always stood on its lots leave them to those that come and go. */
-  takeOver() {
+  /** The cars that always stood on its lots leave them to those that come and go, or to terminals. */
+  takeOver(yards?: (at: Point) => boolean) {
     const { life } = this,
       { perMeter } = life;
     const { roads } = life.roadTerrain.access;
@@ -126,6 +126,7 @@ export class TileLots implements LotTraffic, Yard {
         car.slot !== 'lot' ||
         !(
           this.plan.lots.some(({ outline }) => pointInside(car, outline)) ||
+          yards?.(car) ||
           // Nor does any stand on a street, where a lot has one that its mapped bays forgot about.
           roads.hits([bodyOf(car, car.vehicle, perMeter)])
         ),

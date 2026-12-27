@@ -8,10 +8,11 @@ import type { CrowdNet } from './net';
 import { pointOn, type Link, type Plan } from './streets';
 import { doorFrom } from './trails';
 
-export type Craft = 'tricycle' | 'jeepney' | 'pedicab';
+/** Vans only wait in yards (yards.ts). */
+export type Craft = 'tricycle' | 'jeepney' | 'pedicab' | 'van';
 export const STANDS = {
   /** So many stand there at most, and a place for fewer than that is none. */
-  slots: { tricycle: [4, 12], jeepney: [1, 2], pedicab: [2, 6] },
+  slots: { tricycle: [4, 12], jeepney: [1, 2], pedicab: [2, 6], van: [1, 2] },
   /** How far they are from each other, and from the edge of the carriageway, m. */
   gap: 0.7,
   curb: 0.15,
@@ -58,6 +59,8 @@ export type Stand = {
   /** Doors nearby that passengers come from. */
   doors: readonly Point[];
   at: Point;
+  /** Others are called from farther away: hardly any come by. */
+  far?: boolean;
 };
 
 export const spacing = (craft: Craft) => VEHICLES[craft].length + STANDS.gap;
@@ -116,27 +119,37 @@ export function laneAt(
   let best: Lane | undefined;
   for (const life of tiles) {
     const q = plan.into(life.tile, p);
-    if (!inTile(q) || !owns(life, q)) continue;
-    const { kinds, starts, coords, oneway, navigationOnly } = life.geo;
-    let least = 12 * life.perMeter;
-    for (let line = 0; line < kinds.length; line++) {
-      if (kinds[line]! > LifeLine.roadMinor || navigationOnly?.[line]) continue;
-      for (let v = starts[line]!; v < starts[line + 1]! - 1; v++) {
-        const [ax, ay] = [coords[v * 2]!, coords[v * 2 + 1]!],
-          [dx, dy] = [coords[v * 2 + 2]! - ax, coords[v * 2 + 3]! - ay],
-          run = Math.hypot(dx, dy);
-        if (!run) continue;
-        const t = clamp(((q.x - ax) * dx + (q.y - ay) * dy) / (run * run)),
-          off = Math.hypot(q.x - ax - dx * t, q.y - ay - dy * t),
-          along = (dx * way.hx + dy * way.hy) / run;
-        if (off >= least || Math.abs(along) < 0.9) continue;
-        const dir = along > 0 ? 1 : -1;
-        if (oneway?.[line] && oneway[line] !== dir) continue;
-        least = off;
-        const length = life.lineLength(line) / life.perMeter,
-          at = (life.along[v]! + t * run) / life.perMeter;
-        best = { life, line, dir, at: dir === 1 ? at : length - at, length };
-      }
+    if (inTile(q) && owns(life, q)) best = laneIn(life, q, way) ?? best;
+  }
+  return best;
+}
+/** The lane by a place in the frame of a tile, no farther off than so many m, as the tile has it. */
+export function laneIn(
+  life: TileLife,
+  q: Point,
+  way: { hx: number; hy: number },
+  within = 12,
+): Lane | undefined {
+  let best: Lane | undefined,
+    least = within * life.perMeter;
+  const { kinds, starts, coords, oneway, navigationOnly } = life.geo;
+  for (let line = 0; line < kinds.length; line++) {
+    if (kinds[line]! > LifeLine.roadMinor || navigationOnly?.[line]) continue;
+    for (let v = starts[line]!; v < starts[line + 1]! - 1; v++) {
+      const [ax, ay] = [coords[v * 2]!, coords[v * 2 + 1]!],
+        [dx, dy] = [coords[v * 2 + 2]! - ax, coords[v * 2 + 3]! - ay],
+        run = Math.hypot(dx, dy);
+      if (!run) continue;
+      const t = clamp(((q.x - ax) * dx + (q.y - ay) * dy) / (run * run)),
+        off = Math.hypot(q.x - ax - dx * t, q.y - ay - dy * t),
+        along = (dx * way.hx + dy * way.hy) / run;
+      if (off >= least || Math.abs(along) < 0.9) continue;
+      const dir = along > 0 ? 1 : -1;
+      if (oneway?.[line] && oneway[line] !== dir) continue;
+      least = off;
+      const length = life.lineLength(line) / life.perMeter,
+        at = (life.along[v]! + t * run) / life.perMeter;
+      best = { life, line, dir, at: dir === 1 ? at : length - at, length };
     }
   }
   return best;
@@ -146,7 +159,7 @@ export function laneAt(
 export function leadingTo(stand: Stand): { link: Link; pull: number }[] {
   const found = new Map<Link, number>();
   let edge = [stand.link];
-  for (let pull = 1; pull > 0.12 && edge.length; pull *= 0.7) {
+  for (let pull = 1; pull > 0.12 && edge.length; pull *= stand.far ? 0.87 : 0.7) {
     const before: Link[] = [];
     for (const link of edge) {
       if (found.has(link)) continue;

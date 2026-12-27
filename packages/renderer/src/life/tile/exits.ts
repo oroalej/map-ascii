@@ -227,7 +227,9 @@ function openExits(
   options: readonly number[] = life.exitOptions(m, vertex),
 ): readonly number[] {
   const through =
-    options.length > 1 ? options.filter((code) => !life.deadEnds.traps(m.vehicle!, code)) : options;
+    options.length > 1
+      ? options.filter((code) => !life.deadEnds.traps(m.vehicle!, code) && !life.kept?.has(code))
+      : options;
   const some = life.secondThoughts.open(m, through.length ? through : options);
   const dry = life.wading?.open(m, some, vertex) ?? some;
   const clear = life.detours?.open(m, dry) ?? dry;

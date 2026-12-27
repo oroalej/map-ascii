@@ -232,6 +232,17 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     // A long roof striped down its sides, the open door at the back, a short hood.
     plan: ['TAAAAAAAAAGBBH', 'DRRRRRRRRRGBBB', 'TAAAAAAAAAGBBH'],
   },
+  van: {
+    fine: FINE_PLANS.van,
+    height: 2.3,
+    length: 5.4,
+    width: 1.9,
+    speed: 1,
+    paints: [P.white, P.white, P.white, P.silver, P.cream],
+    mini: BAR,
+    // A long roof with rows of seats under it, and hardly any hood.
+    plan: ['TGRGRGRGRGGH', 'BRRRRRRRRGGB', 'BRRRRRRRRGGB', 'TGRGRGRGRGGH'],
+  },
   bus: {
     fine: FINE_PLANS.bus,
     height: 3.2,
