@@ -197,3 +197,19 @@ it('gives way before the rails, not on them', () => {
   expect(waited).toBeGreaterThan(1);
   expect(placeOf(life, car).x).toBeGreaterThan(30);
 });
+
+it('has a truck that waits in a corner go and see before long: the other may be waiting for that corner', () => {
+  const goes = (service: boolean) => {
+    const street = streetWorld(streetGeometry({ more: (b) => pinch(b, [-10, 10]) })),
+      { life } = street;
+    vi.spyOn(life.oncoming as unknown as { inJunction: () => boolean }, 'inJunction').mockReturnValue(true); // prettier-ignore
+    const waits = driver(life, 'car', -30, 1, 8, service ? { service: { id: 'truck' } } : {});
+    life.movers.push(waits, driver(life, 'car', 4, -1, 0));
+    const stood = run(street, 20, () => life.oncoming.holds(waits));
+    return run(street, 20, () => !life.oncoming.holds(waits)) - Number(stood >= 20) * 100;
+  };
+  const soon = goes(true);
+  expect(soon).toBeGreaterThan(2);
+  expect(soon).toBeLessThan(MEET.corner + 2);
+  expect(goes(false)).toBeGreaterThan(19);
+});

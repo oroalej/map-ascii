@@ -32,9 +32,10 @@ export const ROUND = {
    * up to so far off, m, and makes so many stops in all. It has so long to get there, s, and drives so
    * fast until it has so much left to go, m/s and m. Lost out of sight it is sent again after so many
    * s. One that hasn't come so much nearer, m, for so long, s, stops right where it is if that is near
-   * enough; if it isn't, another one comes by another way after so long, once. It may stand so far from
-   * where it was told to, m; and where no neighbor can come out so many bags lie at the curb, so far
-   * apart, m.
+   * enough; and one that still has so far to go round the block, m, but comes by within so much of the
+   * place, m, stops there. If it isn't near, another one comes by another way after so long, once. It may
+   * stand so far from where it was told to, m; and where no neighbor can come out so many bags lie at
+   * the curb, so far apart, m.
    */
   called: {
     reach: 60,
@@ -45,6 +46,8 @@ export const ROUND = {
     again: 0.5,
     moves: 2,
     stuck: 18,
+    round: 60,
+    by: 15,
     jammed: 45,
     off: 18,
     bags: 3,
@@ -339,7 +342,12 @@ export class GarbageRound {
     if (this.stop && !this.knock(this.stop)) return;
     this.sent++;
     const run = this.world.service.send({
-      ...{ id, seed, craft: ROUND.craft, ...(this.called && { soon: true as const }) },
+      ...{
+        id,
+        seed,
+        craft: ROUND.craft,
+        ...(this.called && { soon: true as const, goes: true as const }),
+      },
       paint: PAINTS[Math.floor(sample(seed, 0, 1) * PAINTS.length)]!,
       next: (run) => this.where(run),
     });
@@ -416,7 +424,10 @@ export class GarbageRound {
       // It drives up no faster than any other.
       if (this.calledFor && left !== undefined && left < ROUND.called.slows) delete run.pace;
       if (this.calledFor && nobody(stop)) this.putOut(stop);
-      if (this.calledFor && stop.still > ROUND.called.stuck && this.stayHere(run)) return;
+      // It stops where it comes by the place itself, rather than go round the block for its other side.
+      const round = left !== undefined && left > ROUND.called.round,
+        held = stop.still > ROUND.called.stuck;
+      if (this.calledFor && (round || held) && this.stayHere(run, held)) return;
       if (this.calledFor && stop.still > ROUND.called.jammed && !this.stuck)
         return this.another(run);
       if (stop.noWay > ROUND.noWay || past || !(this.open || stop.neighbors) || nobody(stop)) {
@@ -486,10 +497,11 @@ export class GarbageRound {
     this.stop = { ...this.stopAt(spot), aimed: true };
     return true;
   }
-  /** It doesn't get any nearer to where it was called: it stops right there, if that is near enough. */
-  private stayHere(run: ServiceRun): boolean {
-    const spot = this.world.service.stopHere(run);
-    if (!spot || apart(spot.at, this.called!.at) > ROUND.called.reach) return false;
+  /** It stops right there, if that is near enough to where it was called: farther off only if it is `held`. */
+  private stayHere(run: ServiceRun, held: boolean): boolean {
+    const { reach, by } = ROUND.called,
+      spot = this.world.service.stopHere(run);
+    if (!spot || apart(spot.at, this.called!.at) > (held ? reach : by)) return false;
     this.leave();
     this.first = spot.at;
     this.stop = { ...this.stopAt(spot), aimed: true };

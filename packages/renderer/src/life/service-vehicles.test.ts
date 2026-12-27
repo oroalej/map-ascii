@@ -386,6 +386,25 @@ describe('the traffic', () => {
   });
 });
 
+it('stands in its lane right where it is asked to, without going round the block for it', () => {
+  for (const stopped of [false, true]) {
+    const t = town();
+    let here: ReturnType<typeof t.world.service.stopHere>;
+    const run = t.world.service.send({
+      ...round('a', []),
+      next: () => (here ? { at: here.lane!, heading: [here.hx, here.hy], lane: true, seconds: 4 } : 'on'), // prettier-ignore
+    });
+    t.until(() => !!run.mover && !!t.world.service.stopHere(run), 60);
+    if (stopped) run.mover!.v = 0;
+    here = t.world.service.stopHere(run);
+    const from = t.where(run)!;
+    t.world.service.askAgain(run);
+    expect(t.until(() => run.standing !== undefined, 60)).toBeLessThan(8);
+    const { x, y } = t.where(run)!;
+    expect(Math.hypot(x - from.x, y - from.y)).toBeLessThan(stopped ? 3 : 40);
+  }
+});
+
 /** Drives about, and stops wherever it can. */
 const roaming = (id: string, seed: number, stops: number): ServiceOrder & { town?: Town } => {
   const order: ServiceOrder & { town?: Town } = {
