@@ -139,6 +139,8 @@ it('says what a click called for, and where that is if it is not right there', (
   const from = [123.2, 13.6] as const;
   tell({ on: 'accident' });
   expect(status()).toMatch(/^Click a street, and two cars/);
+  tell({ on: 'accident', said: 'looks' });
+  expect(status()).toBe('Looking for the nearest place with room for that.');
   tell({ on: 'accident', said: 'comes', place: { from, at: [123.2001, 13.6] } });
   expect(status()).toBe('Watch the marked spot. Two cars are about to bump into each other.');
   tell({ on: 'accident', said: 'slow', place: { from, at: [123.2, 13.6005] } });
