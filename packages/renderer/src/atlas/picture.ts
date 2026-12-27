@@ -43,6 +43,11 @@ import { cssSize, sameCamera, view } from './view';
 const GLYPH_PREBUILD_ZOOM = 0.5;
 /** How long the visitor leaves the map alone before it gets ready what other views need, ms. */
 const AHEAD_REST_MS = 1000;
+/**
+ * And before the ground with its weather is asked for on a fair day. A driver that has never seen it
+ * compiles for some 20 s, and a zoom in that time is slower: only while somebody just watches, then.
+ */
+const LATER_REST_MS = 20_000;
 
 /** What a frame's glyph pass drew from, for the morph to draw it once more. */
 export type GlyphPassInput = {
@@ -356,13 +361,12 @@ export const stepShaders = (atlas: AtlasState, now: number): BootStage | undefin
     atlas.drawDirty = true;
     resetQualitySamples(atlas);
   }
-  const rests =
-    !atlas.travel.flight && now - Math.max(atlas.lastInput, atlas.readyAt ?? now) >= AHEAD_REST_MS;
+  const rested = atlas.travel.flight ? 0 : now - Math.max(atlas.lastInput, atlas.readyAt ?? now);
   // A pass went without its program: draw again once another has linked, as nothing else may.
   if (moved && picture.programs.waiting) {
     picture.programs.waiting = false;
     atlas.drawDirty = true;
-  } else if (linkLater(picture.programs, rests)) atlas.drawDirty = true;
-  else if (rests) linkAhead(atlas);
+  } else if (linkLater(picture.programs, rested >= LATER_REST_MS)) atlas.drawDirty = true;
+  else if (rested >= AHEAD_REST_MS) linkAhead(atlas, rested >= LATER_REST_MS);
   return bootStage;
 };
