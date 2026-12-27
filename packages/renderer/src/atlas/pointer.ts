@@ -25,7 +25,10 @@ export class PointerState {
   cursorCrownDirty = false;
   cursorCrownActive = false;
 
-  /** Where the mouse is while a dog is followed, which goes after it: nothing else is hovered then. */
+  /**
+   * Where the mouse is while a dog is followed, which goes after it, or the little cloud is out: nothing
+   * is hovered then.
+   */
   leash: readonly [number, number] | null = null;
 
   /** What the mouse is on, with facts or without, once that is known. */

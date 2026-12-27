@@ -7,6 +7,7 @@ import { characterMeters } from '../characters';
 import { fanning } from './fire';
 import { feelAt } from './answers';
 import { dropHold } from './holds';
+import { sendCloudOff } from './little-cloud';
 import { reportOutage, streetsAround } from './mains';
 import { type AtlasState, lifeActive } from './state';
 import { stormsHere } from './storm';
@@ -45,6 +46,8 @@ export const setTool = (atlas: AtlasState, tool: Tool | null) => {
     atlas.drawDirty = true;
   tools.on = tool;
   dropHold(atlas);
+  // A click means one thing at a time, and the little cloud would have the first.
+  if (tool && !sendCloudOff(atlas)) atlas.answers.clouds?.clear();
   canvas.style.cursor = pointer.hoverCursor = tool ? TOOL_CURSOR : '';
   say(atlas);
 };

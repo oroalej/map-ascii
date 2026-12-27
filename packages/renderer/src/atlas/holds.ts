@@ -9,9 +9,9 @@ import type { Hold, HoldMap, HoldThing } from '../touch/hold';
 import { shownFrame } from './clicks';
 import { cutPower, mainsAt } from './mains';
 import { lifeView, posed } from './people';
+import { holdCloud } from './little-cloud';
 import { type AtlasState, lifeRunning } from './state';
 import { groundAt, onScreen } from './view';
-import { worldWind } from './weather';
 
 /** A press that stays put: petting, lifting, a brownout or a little cloud. */
 export class HoldsState {
@@ -57,27 +57,15 @@ export class HoldsState {
         cutPower(atlas, from);
         return { end() {} };
       },
-      // It can't be led: a drag lets go of the cloud, which finishes by itself, and pans the map.
-      rain({ at }) {
-        const now = performance.now();
-        const release = atlas.answers.clouds?.start(
-          at,
-          atlas.camera.zoom,
-          worldWind(atlas, (now - atlas.start) / 1000),
-          now,
-        );
-        return release && { end: () => release(performance.now()) };
-      },
+      rain: ({ at }, point, pointerType) => holdCloud(atlas, at, point, pointerType),
     };
     this.holdMap = {
       whoAt(point, reach) {
         const shown = shownFrame(atlas);
-        if (
-          !shown ||
-          nameHides(point, shown) ||
-          folkloreHit(atlas.events.folkloreQuads, point, atlas.dpr)
-        )
-          return;
+        if (!shown) return;
+        // With the cloud out, a press there is about that.
+        if (nameHides(point, shown) || folkloreHit(atlas.events.folkloreQuads, point, atlas.dpr))
+          return atlas.answers.clouds?.shown ? null : undefined;
         const [across, down] = shown.reach!;
         const { agent } = pointedAgent(point, { ...shown, reach: [across * reach, down * reach] });
         return agent && describeAgent(agent) ? agent : null;
@@ -105,7 +93,7 @@ export class HoldsState {
         const grip = atlas.holds.takers[thing.act]?.(thing as never, point, pointerType);
         if (!grip) return;
         atlas.emit('input', { ...atlas.camera });
-        if (!grip.move) return grip;
+        if (!grip.move || thing.act === 'rain') return grip;
         atlas.canvas.style.cursor = 'grabbing';
         return {
           move(at) {
