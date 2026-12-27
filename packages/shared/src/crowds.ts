@@ -1,4 +1,20 @@
+import type { LngLat } from './schemas';
 import type { WorkHours } from './works';
+
+/** A place where public transport is known to wait in line for passengers, along one side of a street. */
+export type StandConfig = {
+  id: string;
+  mode: 'tricycle' | 'jeepney';
+  /** From behind the last one to before the first one, the way that they drive off. */
+  from: LngLat;
+  to: LngLat;
+  /** On which side of the street, for whoever drives that way; the right one when left out. */
+  side?: 'left' | 'right';
+  /** The end of `life.routes` that they are bound for, where that is known: their drivers call it. */
+  bound?: string;
+  source: string;
+};
+export type RuntimeStand = Omit<StandConfig, 'id' | 'source'>;
 
 /**
  * How the crowds of a city move through its day (SPEC.md §4 "Crowds"): out of the side streets into
@@ -15,10 +31,13 @@ export type CrowdsConfig = {
   };
   /** When tricycles stand in line. */
   lines: WorkHours;
+  /** Where they are known to; the other places of tricycles are worked out from the map. */
+  stands?: StandConfig[];
   source: string;
 };
 /** The part that a map in the browser goes by. */
-export type RuntimeCrowds = Omit<CrowdsConfig, 'source'> & {
+export type RuntimeCrowds = Omit<CrowdsConfig, 'source' | 'stands'> & {
+  stands?: readonly RuntimeStand[];
   /** When Mass begins, by the day of the week, min of the day. */
   mass: readonly { weekdays: readonly number[]; starts: readonly number[] }[];
   /** When classes begin, min of the day: until then students are on their way there. */
