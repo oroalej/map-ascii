@@ -40,20 +40,21 @@ precision highp float;
 precision highp int;
 layout(location = 0) in vec4 a_at;     // where it is, canvas px, and the way it shines; 0: all round
 layout(location = 1) in vec4 a_size;   // how far it is followed, half its width and how high it is, m; candela
-layout(location = 2) in vec3 a_left;   // its color at its left end, as one looks at it, and at its right one
-layout(location = 3) in vec3 a_right;
-layout(location = 4) in vec3 a_form;   // how a beam widens, m a m, how far apart windows are, m, and its form (life/lamp-shadows.ts)
-layout(location = 5) in vec3 a_more;   // how large it is, and nearer than what it gives less, m
+layout(location = 2) in vec4 a_left;   // its color at its left end, as one looks at it, and at its right one; and where floodlights
+layout(location = 3) in vec4 a_right;  // are along their board, and how far before it, m
+layout(location = 4) in vec3 a_form;   // \`widens\` of life/lamp-shadows.ts, how far apart windows are, m, and its form (life/lamp-shadows.ts)
+layout(location = 5) in vec3 a_more;   // how large it is, m, and \`near\`
 uniform vec2 u_slots;
 uniform vec2 u_box;
 uniform vec2 u_offset;
 uniform float u_perMeter;
 flat out vec4 v_at;
 flat out vec4 v_size;
-flat out vec3 v_left;
-flat out vec3 v_right;
+flat out vec4 v_left;
+flat out vec4 v_right;
 flat out vec3 v_form;
 flat out vec3 v_more;
+${comesGlsl}
 void main() {
   v_at = a_at;
   v_size = a_size;
@@ -61,13 +62,11 @@ void main() {
   v_right = a_right;
   v_form = a_form;
   v_more = a_more;
-  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0, out_ = corner * (a_size.x + a_size.y);
-  // What shines one way has nothing behind it, and a beam little beside it.
-  if (a_form.z == ${float(Form.panel)} || a_form.z == ${float(Form.beam)}) {
-    float wide = a_size.y + (a_form.x > 0.0 ? max(a_form.x, 0.45) * a_size.x : a_size.x) + 1.0;
-    out_ = a_at.zw * (corner.x > 0.0 ? a_size.x : 0.0) + vec2(a_at.w, -a_at.z) * corner.y * wide;
-  }
-  vec2 at = (a_at.xy + out_ * u_perMeter + u_offset) / u_box;
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
+  // A character wide at least, as below.
+  float wide = a_size.y + (int(a_form.z) == ${Form.beam} ? 1.0 : 0.0);
+  Lamp l = Lamp(vec2(0.0), a_at.zw, wide, 0.0, a_size.x, a_size.z, a_size.w, a_more.x, a_form.x, a_more.y, int(a_form.z), 0.0, 0.0, true, false, a_left.rgb, a_right.rgb, a_left.a, a_right.a);
+  vec2 at = (a_at.xy + cornerOf(l, corner) * u_perMeter + u_offset) / u_box;
   gl_Position = vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
 `;
@@ -75,8 +74,8 @@ void main() {
 export const castFragment = /* glsl */ `${drawingGlsl}
 flat in vec4 v_at;
 flat in vec4 v_size;
-flat in vec3 v_left;
-flat in vec3 v_right;
+flat in vec4 v_left;
+flat in vec4 v_right;
 flat in vec3 v_form;
 flat in vec3 v_more;
 ${walledGlsl}${comesGlsl}
@@ -98,8 +97,9 @@ void main() {
   float own = builtAt(at), high = v_size.z, front = dot(here - start, way), side = dot(here - start, aside);
   bool wall = own > high;
   // A character wide at least, or a beam would have gaps; and a roof is that much nearer to it than the ground.
-  float half_ = v_form.x > 0.0 ? max(v_size.y, 0.6 * max(u_box.x * abs(aside.x), u_box.y * abs(aside.y)) / u_perMeter) : v_size.y;
-  Lamp l = Lamp(start, way, half_, 0.0, v_size.x, wall ? high : max(high - own, 0.4), v_size.w, v_more.x, v_form.x, v_more.y, int(v_form.z), 0.0, 0.0, true, false, v_left, v_right);
+  bool beam = int(v_form.z) == ${Form.beam};
+  float half_ = beam ? max(v_size.y, 0.6 * max(u_box.x * abs(aside.x), u_box.y * abs(aside.y)) / u_perMeter) : v_size.y;
+  Lamp l = Lamp(start, way, half_, 0.0, v_size.x, wall ? high : max(high - own, 0.4), v_size.w, v_more.x, v_form.x, v_more.y, int(v_form.z), 0.0, 0.0, true, false, v_left.rgb, v_right.rgb, v_left.a, v_right.a);
   float light = comes(l, here, from);
   vec2 ray = here - from;
   float far = length(ray);
@@ -127,11 +127,11 @@ void main() {
   for (int i = 0; i < ${WASH.looks}; i++) {
     float so = (float(i) + 0.5) / ${float(WASH.looks)};
     if (so * far > 0.8 && builtAt(foot + reach * so) > mix(high, own, so) + ${float(WASH.slack)}) discard;
-    if (v_form.x > 0.0 && leaves(foot + reach * so)) leafy += far / ${float(WASH.looks)};
+    if (beam && leaves(foot + reach * so)) leafy += far / ${float(WASH.looks)};
   }
   light *= 1.0 - 0.75 * min(leafy / ${float(WASH.crown)}, 1.0);
   float across = v_size.y == 0.0 ? 0.5 : clamp(0.5 + 0.35 * side / max(v_size.y, 0.001), 0.0, 1.0);
-  o_pick = vec4(mix(v_left, v_right, across) * light, made);
+  o_pick = vec4(mix(v_left.rgb, v_right.rgb, across) * light, made);
 }
 `;
 

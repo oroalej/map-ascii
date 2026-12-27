@@ -24,8 +24,11 @@ import { standingNow } from './standing';
 export const MOST = 1600;
 /** So far off the screen, m, somebody may stand whose shadow still comes onto it. */
 const OFF = 30;
-/** A post that is so much of a lamp's height, no farther from it than this, m, holds it up. */
-const HOLDS = { of: 0.9, within: 1.2 } as const;
+/**
+ * A post that is so much of a lamp's height, no farther from it than this, m, holds it up. A billboard's own
+ * floodlights are no higher over it; and it, or a screen, is no farther behind where its light begins.
+ */
+const HOLDS = { of: 0.9, within: 1.2, over: 1, behind: 1.5 } as const;
 /** Numbers a shadow: `a_at`, `a_reach`, `a_high` and `a_light`. */
 const PARTS = [2, 4, 3, 2] as const;
 export const STRIDE = 11;
@@ -97,9 +100,13 @@ export function packLampShadows(out: Float32Array, frame: DrawingFrame): number 
     board = false;
   const tellPost: TellShade = (which, rank) => {
     // A billboard and a screen shine themselves, away from what they are made of.
-    if (board && lights[which]!.form === Form.panel) {
-      const { x, y, half } = lights[which]!;
-      if (Math.hypot(x - holdsX, y - holdsY) <= half + HOLDS.within) return;
+    // Floodlights know which of their light the board under them keeps off, but not the next one below.
+    if (board) {
+      const { x, y, wayX, wayY, half, form, high, before } = lights[which]!;
+      const own = form === Form.panel || (form === Form.flood && high > holds && high - holds < HOLDS.over); // prettier-ignore
+      const [dx, dy] = [holdsX - x, holdsY - y];
+      const behind = -dx * wayX - dy * wayY;
+      if (own && Math.abs(dx * wayY - dy * wayX) <= half && Math.abs(behind) <= before + HOLDS.behind) return; // prettier-ignore
     }
     if (which < standing) {
       const { x, y, high, inside } = lights[which]!;
