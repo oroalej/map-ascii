@@ -1,7 +1,7 @@
 /** Works and accidents in the streets, as the world sees them. */
 import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { outsideView } from '../births';
-import type { CrashWorld } from '../crash';
+import type { CrashesWorld } from '../crashes';
 import type { Depot } from '@atlas/shared';
 import type { DepotWorld } from '../depot';
 import { inTile } from '../geometry';
@@ -82,7 +82,7 @@ export function narrowIndex(world: LifeWorld): PolygonIndex | undefined {
   return world.narrowRings.index;
 }
 
-export function crashWorld(world: LifeWorld): CrashWorld {
+export function crashWorld(world: LifeWorld): CrashesWorld {
   /** Whoever is out of the traffic, and in which tile they were. */
   const lent = new WeakMap<Mover, TileLife>();
   return {
@@ -110,6 +110,16 @@ export function crashWorld(world: LifeWorld): CrashWorld {
       !world.stalled.lookOf(m) &&
       !world.still.has(m) &&
       !world.inspection?.held(m),
+    roofed: (life, at) => {
+      const terrain = world.groundTerrain,
+        frame = terrain?.origins.get(life);
+      if (!terrain || !frame) return false;
+      const { scale } = frame,
+        [x, y] = [frame.x + at.x * scale, frame.y + at.y * scale];
+      return terrain.blocked.hits([{ x, y, hx: 1, hy: 0, length: 0.1, width: 0.1 }]);
+    },
+    clear: (life, at, near) =>
+      openGround(world, life, at, 2 * near - 0.2, true) && openGround(world, life, at, 0.3),
     takeOver: (life, m) => {
       lent.set(m, life);
       world.takeOff(life, m);
@@ -178,7 +188,7 @@ export function withWorks(
     env &&
     (works ||
       greeting ||
-      crash?.scene ||
+      crash?.any ||
       world.landfills?.length ||
       world.depots.length ||
       world.docks?.length ||

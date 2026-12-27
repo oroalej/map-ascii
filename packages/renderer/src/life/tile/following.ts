@@ -13,6 +13,7 @@ import {
   SWING,
   TERMINAL,
 } from '../config';
+import { PAIR, rams } from '../crash-pair';
 import type { LifeDiagnostics } from '../diagnostics';
 import { foggyHeadway } from '../driving';
 import { EMERGENCY, isUrgent } from '../emergency';
@@ -220,6 +221,13 @@ export function followLimits(
     const spec = VEHICLES[m.vehicle!],
       leaderSpec = VEHICLES[leader.vehicle!];
     let gap = separation - (spec.length + leaderSpec.length) / 2;
+    // Whoever brakes too late keeps no distance at all, up to its bumper.
+    if (life.rams?.get(m) === leader) {
+      speeds[i] = Math.min(previous, rams(gap) * pm);
+      caps[i] = Math.min(caps[i]!, (Math.max(0, gap - PAIR.touch / 2) * pm) / dt);
+      life.followLeaders[i] = j;
+      return;
+    }
     if (
       m.chosenLane !== undefined ||
       leader.chosenLane !== undefined ||

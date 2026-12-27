@@ -47,6 +47,8 @@ export type Narrow = {
    * someone waits on the other side. By default as short as the traffic allows.
    */
   turns?: { least: number; most: number };
+  /** Somebody wants it just there, so it makes do with less room around it (`NARROWS.tight`). */
+  tight?: true;
   /** It isn't there yet: how everyone gets past it is worked out, but nobody minds it so far. */
   waits?: true;
   /** All the same, whoever comes along `heading` stops before it, if they can, but for these. */
@@ -136,6 +138,11 @@ export const NARROWS = {
    * where long ones waiting in line would leave nobody past.
    */
   site: { room: 12, deadEnd: 30, tile: 25, bend: 0.985, queue: 35, corner: 0.9 },
+  /**
+   * The same where one is wanted just there (`Narrow.tight`): whoever waits stands right at the corner,
+   * and crossings and stops only have to keep so far, m, from what nobody can use.
+   */
+  tight: { room: 3, deadEnd: 12, tile: 3, bend: 0.97, queue: 0, corner: 0.9, beside: 4 },
   /** Beside the shift over its slope, how much longer the way round is than that, m. */
   ramp: 7,
   /** So much of the street, m, is left for a queue between the stops of two of them. */
@@ -247,6 +254,7 @@ const standsBy = (life: TileLife, m: Mover) => emergencyParked(m) || life.scenes
 
 const same = (a: Narrow, b: Narrow) =>
   a.length === b.length &&
+  a.tight === b.tight &&
   a.at[0] === b.at[0] &&
   a.at[1] === b.at[1] &&
   a.heading[0] === b.heading[0] &&
@@ -353,7 +361,7 @@ function reachOf(
  */
 export function narrowFits(
   life: TileLife,
-  narrow: Pick<Narrow, 'at' | 'heading' | 'length' | 'across'>,
+  narrow: Pick<Narrow, 'at' | 'heading' | 'length' | 'across' | 'tight'>,
 ): boolean {
   const road = findRoad(life, narrow);
   if (!road || !suits(life, road, narrow)) return false;
@@ -408,10 +416,11 @@ function meet(life: TileLife, line: number) {
 function suits(
   life: TileLife,
   { line, along, sign }: NonNullable<ReturnType<typeof findRoad>>,
-  narrow: Pick<Narrow, 'heading' | 'length' | 'across'>,
+  narrow: Pick<Narrow, 'heading' | 'length' | 'across' | 'tight'>,
 ): boolean {
   const { geo, perMeter: pm } = life,
-    { site } = NARROWS,
+    { tight } = narrow,
+    site = NARROWS[tight ? 'tight' : 'site'],
     reach = reachOf(life, line, sign, narrow);
   if (reach === undefined || !meet(life, line)) return false;
   const length = life.lineLength(line);
@@ -458,8 +467,10 @@ function suits(
   const tile = (p: { x: number; y: number }) =>
     `${Math.floor(p.x * scale)}/${Math.floor(p.y * scale)}`;
   if (ends.some((p) => tile(p) !== tile(middle))) return false;
+  // Who crosses the street, or stops there, does so where nothing stands.
+  const beside = tight ? narrow.length / 2 + NARROWS.tight.beside : reach;
   return (
-    !life.pedestrianCrossings.near(line, { x: middle.x / pm, y: middle.y / pm }, reach) &&
+    !life.pedestrianCrossings.near(line, { x: middle.x / pm, y: middle.y / pm }, beside) &&
     !life.scenes.sites.some(
       (s) =>
         s.modes &&
@@ -467,7 +478,7 @@ function suits(
         s.kind !== 'curb' &&
         s.road === line &&
         Math.abs((s.x - middle.x) * narrow.heading[0] + (s.y - middle.y) * narrow.heading[1]) <
-          (reach + 8) * pm,
+          (beside + 8) * pm,
     )
   );
 }

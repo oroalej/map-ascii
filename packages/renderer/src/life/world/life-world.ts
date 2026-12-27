@@ -39,7 +39,7 @@ import { Rides } from '../rides';
 import { type Cloudburst, showersIn } from '../cloudburst';
 import { type Activity, activityLevels, MAX_VISIBLE_AGENTS, RETIRE } from '../config';
 import { complete } from '../cooperate';
-import { Crash } from '../crash';
+import { Crashes } from '../crashes';
 import { CrossingReservations } from '../crossing-wait';
 import { Crowds } from '../crowds';
 import type { Pose } from '../curves';
@@ -139,7 +139,7 @@ import { type ResolvedTraffic, resolveTraffic, VEHICLES } from '../vehicles';
 import type { VisibleAgent } from '../visible-agent';
 import { Waders } from '../waders';
 import type { WorksCues } from '../works-cues';
-import { comingIn } from './arrivals';
+import { comingIn, type CalledTrain } from './arrivals';
 import { boatRoom } from './boats';
 import { setEmergency, takeAway } from './emergencies';
 import { finishPlayback, handover, releaseEventActors } from './events';
@@ -395,10 +395,10 @@ export class LifeWorld {
     clearWorksCues(this);
   }
   /** Two cars that bump now and then, and whoever clears them away, where the pack has them. */
-  crash?: Crash | undefined;
+  crash?: Crashes | undefined;
   setAccidents(config: RuntimeAccidents | undefined) {
     this.crash?.clear();
-    this.crash = config && new Crash(config, crashWorld(this));
+    this.crash = config && new Crashes(config, crashWorld(this));
     clearWorksCues(this);
   }
   /** Where the city brings its garbage, once somebody comes near (life/landfill/). */
@@ -842,6 +842,8 @@ export class LifeWorld {
   preparedRegistered?: WeakSet<TileLife>;
   readonly idleSample: Body[] = [];
   arrivals = new Map<string, { rng: () => number; left: number; occupied: boolean }>();
+  /** The one that somebody asked for with a click (arrivals.ts `callTrain`). */
+  calledTrain?: CalledTrain | undefined;
   readonly tiles = new Map<string, TileLife>();
   readonly retired = new Map<string, { life: TileLife; at: number }>();
   readonly history = new WeakMap<TileLife, LifeHistory>();

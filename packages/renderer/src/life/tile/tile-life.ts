@@ -1163,6 +1163,8 @@ export class TileLife {
 
   /** Its potholes, where the pack has them and it is known where they are (potholes.ts). */
   holes?: HoleLanes | undefined;
+  /** Who runs into whom, as they brake too late (life/crash-pair.ts). */
+  rams?: ReadonlyMap<Mover, Mover> | undefined;
   /** Its speed humps, if it has any (humps.ts). */
   readonly humps?: Humps;
 

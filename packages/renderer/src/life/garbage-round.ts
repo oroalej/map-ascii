@@ -21,6 +21,11 @@ export const ROUND = {
   /** How many stops one makes, and for how long it looks for the next where there is none, s. */
   stops: [6, 10],
   patience: 24,
+  /**
+   * One that somebody calls to a street (life/orders.ts) first goes to the curb nearest to there, up to
+   * so far off, m, and makes so many stops in all. It has so long to get there, s.
+   */
+  called: { reach: 60, stops: 3, patience: 90 },
   /** When the first one comes, s, and the next: when one is done, or was left behind. */
   first: [2, 8],
   again: { done: [90, 180], lost: [4, 12], 'no-way': [2, 6] },
@@ -127,7 +132,15 @@ const toward = (from: Point, to: Point, by: number): Point => {
 export type RoundWorld = {
   readonly service: Pick<
     ServiceVehicles,
-    'send' | 'release' | 'bodyOf' | 'spotAhead' | 'wayLeft' | 'remove' | 'curbInView' | 'askAgain'
+    | 'send'
+    | 'release'
+    | 'bodyOf'
+    | 'spotAhead'
+    | 'wayLeft'
+    | 'remove'
+    | 'curbInView'
+    | 'curbNear'
+    | 'askAgain'
   >;
   readonly outings: Pick<Outings, 'send' | 'onward' | 'recall' | 'callOut'>;
 };
@@ -203,18 +216,34 @@ export class GarbageRound {
   private sent = 0;
   private wait?: number;
   private open = false;
+  private age = 0;
 
   constructor(
-    private readonly config: NonNullable<RuntimeStreetWorks['collection']>,
+    /** Its hours; none if it is `called`, by a name of its own, to a place. */
+    private readonly config: Pick<NonNullable<RuntimeStreetWorks['collection']>, 'hours'> | undefined,
     private readonly world: RoundWorld,
+    private readonly called?: { id: string; at: readonly [number, number] },
   ) {}
+
+  /** Of one that was called: whether it is on its way, and where to; or that nobody there has any. */
+  get answer(): { at: readonly [number, number] } | 'none' | undefined {
+    return this.first ?? (this.closed ? 'none' : undefined);
+  }
+  private first?: { at: readonly [number, number] };
+  /** One that was called has been there, or never got there. */
+  closed = false;
 
   step(dt: number, { today, minutes }: Pick<LifeEnv, 'today' | 'minutes'>, zoom = Infinity) {
     if (today === undefined || minutes === undefined) return this.clear();
-    const { from, to } = this.config.hours;
-    this.open = minutes >= from * 60 && minutes < to * 60;
+    const { config, called } = this;
+    this.age += dt;
+    if (this.closed) return;
+    this.open = config
+      ? minutes >= config.hours.from * 60 && minutes < config.hours.to * 60
+      : !!this.truck?.run.made || this.age < ROUND.called.patience;
     const { truck } = this;
-    if (!truck) this.next(dt, today, zoom);
+    if (called && !this.open && !truck) this.closed = true;
+    else if (!truck) this.next(dt, today, called ? Infinity : zoom);
     else if (truck.run.over) this.gone(truck.run, truck.run.over);
     else if (truck.run.life) this.drive(truck, dt, today);
   }
@@ -230,33 +259,37 @@ export class GarbageRound {
     this.truck = undefined;
     if (how === 'done' || (this.round!.stops -= made) <= 0) this.round = undefined;
     this.wait = this.between(ROUND.again[this.round ? how : 'done'], 3);
+    if (this.called && !this.round) this.closed = true;
   }
 
   /** Sends the next one, when it is time for that. */
   private next(dt: number, today: number, zoom: number) {
-    this.wait ??= this.between(ROUND.first, 1);
+    this.wait ??= this.called ? 0 : this.between(ROUND.first, 1);
     if (this.wait > 0) this.wait -= dt;
     if (!this.open || zoom < ROUND.zoom || this.wait > 0) return;
-    const id = `garbage/${today}/${this.sent + 1}`;
+    const id = `garbage/${this.called?.id ?? today}/${this.sent + 1}`;
     const { seed } = (this.round ??= this.start(hashString(id) >>> 0));
     // It comes in where it gets to somebody's door from, if there is one by a street in view.
     if (!this.stop && !this.aim()) {
       // It has been to all of them, or there is none here, though the visitor may move on.
       const all = this.round.been.length > 0;
       if (all) this.round = undefined;
+      if (this.called) this.closed = true;
       this.wait = this.between(ROUND.again[all ? 'done' : 'lost'], 3);
       return;
     }
     if (this.stop && !this.knock(this.stop)) return;
     this.sent++;
+    if (this.called && this.stop) this.first ??= { at: this.stop.spot.at };
     const run = this.world.service.send({
-      ...{ id, seed, craft: ROUND.craft },
+      ...{ id, seed, craft: ROUND.craft, ...(this.called && { soon: true as const }) },
       paint: PAINTS[Math.floor(sample(seed, 0, 1) * PAINTS.length)]!,
       next: (run) => this.where(run),
     });
     this.truck = { run, wait: 0, aimless: 0, aimed: 0 };
   }
   private start(seed: number) {
+    if (this.called) return { seed, stops: ROUND.called.stops, been: [] };
     const [least, most] = ROUND.stops;
     return { seed, stops: least + Math.floor(sample(seed, 0, 2) * (most - least + 1)), been: [] };
   }
@@ -333,11 +366,13 @@ export class GarbageRound {
   }
   /** Heads for a curb in view that isn't on its way as it is, if there is one left. */
   private aim(truck?: Truck): boolean {
-    const spot = this.world.service.curbInView(
-      ROUND.craft,
-      (spot) => this.beenAt(spot),
-      truck?.run,
-    );
+    const { service } = this.world,
+      been = (spot: ServiceSpot) => this.beenAt(spot);
+    // Until it has been to where it was called it doesn't go anywhere else.
+    const spot =
+      this.called && !truck?.run.made
+        ? service.curbNear(this.called.at, ROUND.called.reach, ROUND.craft, been)
+        : service.curbInView(ROUND.craft, been, truck?.run);
     if (!spot || (truck && spot.ahead > ROUND.far)) {
       if (truck) truck.away = true;
       return false;

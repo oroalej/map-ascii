@@ -753,6 +753,11 @@ export const TRAIN = {
    * crossing or two by then (life/train-horns.ts).
    */
   approach: [20, 40] as const,
+  /**
+   * One that somebody asks for with a click so near a track, m, sets off nearer, s; and they are told
+   * that none comes after so long, s.
+   */
+  called: { reach: 45, approach: [6, 24], patience: 6 } as const,
   coaches: [2, 4] as const,
   coupling: 1,
   /** How far from either end of a car it stands on the track, as a share of its length. */

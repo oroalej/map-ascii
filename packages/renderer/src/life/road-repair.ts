@@ -157,7 +157,7 @@ type Progress = NonNullable<ReturnType<typeof repairAt>>;
 /** All done, and only waiting for the last cars to be round them. */
 const DONE: Progress = { stage: 'open', pit: 0, soil: 0, gravel: 0, opened: 1, surfaced: 1 };
 /** And before they begin. */
-const EARLY: Progress = { ...DONE, stage: 'cut', opened: 0, surfaced: 0 };
+export const EARLY: Progress = { ...DONE, stage: 'cut', opened: 0, surfaced: 0 };
 
 const AHEAD: Spot = [1, 0];
 const BACK: Spot = [-1, 0];
@@ -184,14 +184,14 @@ type Part = 'comes' | 'closes' | 'works' | 'opens' | 'goes';
 type Flags = Pick<NarrowState, 'placed' | 'turn'>;
 
 /** The crew at one site, and where everything there is. */
-class Crew {
+export class Crew {
   private readonly end: number;
   private readonly curb: number;
   private readonly pit: { from: number; to: number; middle: number; lane: number; width: number };
   /** The street is under water here: then they wait at the curb, as in the rain. */
   private wet = false;
   /** What part of their day it is, and since when, s. */
-  private part: Part = 'comes';
+  part: Part = 'comes';
   private age = 0;
   /** Where they come from. */
   private door: Spot = [0, 0];

@@ -437,6 +437,17 @@ export class ServiceVehicles {
   }
 
   /**
+   * What the way of one that is among the traffic counts to a place to drive by, m; undefined if there
+   * is none. For whoever chooses who is to be sent there (`send`, `from`).
+   */
+  wayFor(life: TileLife, mover: Mover, stop: ServiceStop): number | undefined {
+    const view = this.world.view();
+    if (!view) return;
+    if (this.idle) this.roads.update(this.world.lives());
+    return this.first({ life, mover } as Driving, this.goalsFor({} as Job, stop), view)?.way.cost;
+  }
+
+  /**
    * The curb in view where a `craft` could stop, but for those that `skips`: one that is easy to get
    * to from outside, or for `run` the one it gets to first, with what its way there counts as `ahead`.
    * None if there is no such curb, or no way to one.
@@ -483,6 +494,29 @@ export class ServiceVehicles {
       goals.splice(goals.indexOf(goal), 1);
     }
     return;
+  }
+  /** The curb nearest to a place, up to so many m from it, where a `craft` could stop, but for those that `skips`. */
+  curbNear(
+    at: ServiceStop['at'],
+    within: number,
+    craft: ServiceOrder['craft'],
+    skips: (spot: ServiceSpot) => boolean,
+  ): ServiceSpot | undefined {
+    const { roads } = this;
+    if (this.idle) roads.update(this.world.lives());
+    let best: ServiceSpot | undefined,
+      off = Infinity;
+    for (const { street } of roads.curbsNear(at, within, VEHICLES[craft].width))
+      for (let by = 0; by <= street.length; by += SERVICE_ROADS.step) {
+        const { x, y } = roads.pointAt(street, by),
+          { life } = street;
+        const far = metresTo(at, tileToLngLat(life.tile, { x: x * life.perMeter, y: y * life.perMeter })); // prettier-ignore
+        if (far >= Math.min(off, within)) continue;
+        const spot = roads.curbAt(street, by),
+          found = spot && spotOf(life, spot, 0);
+        if (found && !skips(found)) [best, off] = [found, far];
+      }
+    return best;
   }
   /** Asks again where one is to stop that is on its way to a stop, though it isn't there yet. */
   askAgain({ id }: ServiceRun) {
@@ -809,8 +843,9 @@ export class ServiceVehicles {
     const { goal } = job,
       here = this.roads.placeOf(life, m);
     if (goal?.through) {
-      // One that is behind it on its own street it has been by.
-      if (goal.street === here.street && goal.at <= here.at && job.way!.leg >= job.way!.to) {
+      // One that is behind it on its own street it has been by. Its way may still be sought, though.
+      const there = !!job.way && job.way.leg >= job.way.to;
+      if (there && goal.street === here.street && goal.at <= here.at) {
         job.made++;
         this.settle(job);
       }
