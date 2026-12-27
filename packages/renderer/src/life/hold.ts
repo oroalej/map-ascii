@@ -41,8 +41,8 @@ export type VisitorActs = {
   light?: LifeLight;
   /** Not theirs, but a storm's: a line is down, and somebody has to mend it (storm/). */
   repair?: RepairCall;
-  /** Nor this: a house is on fire (fire/). */
-  fire?: FireCall;
+  /** Nor these: houses are on fire (fire/), each somewhere else. */
+  fires?: readonly FireCall[];
   /** And the traffic lights that have no power for that. */
   unlit?: readonly { seed: number; midBlock: boolean }[];
   /** What boats and bamboo let be heard at the banks since the last step (life/bystander.ts). */

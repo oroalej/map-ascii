@@ -117,14 +117,13 @@ export const showEra = (
   settleEveryday(atlas);
   people.lifeAgents = [];
   atlas.holds.hand?.clear();
-  mains.outageCrowd = undefined;
+  mains.crowds = [];
   answers.touches?.clear();
   answers.gusts?.clear();
   atlas.wild.wildlife?.clear();
   atlas.wild.grounds.clear();
   atlas.storm.sights?.clear();
   fire.fires?.clear();
-  fire.fireSight?.clear();
   answers.fireflies?.clear();
   answers.chickens?.clear();
   atlas.cellDirty = true;

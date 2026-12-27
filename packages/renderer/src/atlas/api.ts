@@ -19,16 +19,17 @@ import { fogLies, nightCame, updateSeason } from './day';
 import { clearFolklore, endOtherReplay, eventNow, reportProcession } from './events';
 import { classesNow } from './gatherings';
 import { dropHold } from './holds';
-import { isDark, powerOut, reportOutage, stepWish, streetsAround } from './mains';
+import { isDark, streetsAround } from './mains';
 import { agentsShown, cancelHostTurn } from './people';
 import { frontHeard } from './rain-front';
 import { dropGlyphs, endBloom, endMorph } from './picture';
 import { clearLifePointer } from './pointer';
 import { canRainOnMountain, loadMountain, loadMud, rainOnMountain } from './slopes';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
-import { flooding, stormsHere, waterInReach, watersHere } from './storm';
+import { flooding, waterInReach, watersHere } from './storm';
 import { shownFixtures } from './street';
 import { chooseEra, inPast, loadScenes, settleEveryday } from './timeline';
+import { setTool } from './tools';
 import { applyCamera, endRide, flyTo } from './travel';
 import type { Atlas, FlyOptions, LifeSettings } from './types';
 import { groundAt, viewBounds } from './view';
@@ -268,7 +269,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
         ...(storm.sights?.places ?? []),
         // The water runs with Life's clock.
         ...((lifeActive(atlas) && watered(atlas)?.places) || []),
-        ...(fire.fireSight?.places ?? []),
+        ...(fire.fires?.sounding ?? []),
         ...(wild.fields?.fires ?? []).map(({ at: [lng, lat], strength }) => ({ kind: 'stubble' as const, lng, lat, force: strength })), // prettier-ignore
         ...(wild.fields?.places ?? []),
         ...(wild.grounds.now(atlas)?.places ?? []),
@@ -321,7 +322,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       if (next.picked !== atlas.life.picked) day.sunPlayed = 0;
       if (settings.time !== undefined && settings.time !== atlas.life.time) {
         people.livePause.reset();
-        mains.power?.end();
+        mains.power?.end(true);
       }
       const wasEnabled = atlas.life.enabled;
       const repicked = next.season !== atlas.life.season;
@@ -347,25 +348,9 @@ export const publicApi = (atlas: AtlasState): Atlas => {
     },
     getLife: () => ({ ...atlas.life }),
     getSeason: () => day.seasonSnapshot,
-    startBrownout() {
-      if (powerOut(atlas)) return;
-      mains.wish ??= {};
-      stepWish(atlas, performance.now());
-    },
-    endBrownout() {
-      mains.wish = undefined;
-      if (!mains.power?.relight(performance.now(), !lifeActive(atlas))) return;
-      atlas.drawDirty = true;
-      reportOutage(atlas, false);
-    },
-    isBrownout: () => powerOut(atlas),
+    setTool: (tool) => setTool(atlas, tool),
+    getTool: () => atlas.tools.on,
     getRain: () => skyNow(atlas),
-    startFire() {
-      const lively = lifeActive(atlas) && stormsHere(atlas);
-      if (!fire.fires) return (fire.fireWished = lively);
-      return fire.fires.start({ camera: atlas.camera, lively });
-    },
-    isBurning: () => !!fire.fires?.burning,
     rainOnMountain: () => void rainOnMountain(atlas),
     canRainOnMountain: () => canRainOnMountain(atlas),
     getMountainRain: () => slopes.mountain?.pour.now ?? null,

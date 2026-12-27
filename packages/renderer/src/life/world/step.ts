@@ -183,7 +183,7 @@ export function step(
   world.shower(acts?.showers, zoom, cellMeters);
   shine(world, acts?.light, weather?.minutes);
   world.repair.answer(acts?.repair);
-  world.fire.answer(acts?.fire);
+  world.fire.answer(acts?.fires);
   notice(world, acts?.heard, weather?.sunAltitude, bounds, weather?.minutes);
   hearNoises(world, acts?.noises, bounds, cellMeters, zoom);
   pruneRetired(world);

@@ -269,6 +269,15 @@ export type AtlasOptions = {
   emergency?: EmergencyData;
 };
 
+/** What a click can set off (`Atlas.setTool`). */
+export type Tool = 'brownout' | 'fire';
+/**
+ * What a click with it did: a block went `dark` or is `lit` again; a building `caught` fire, as many burn as
+ * can be (`full`), or there was `none` that burns; or the map went `nearer` first.
+ */
+export type ToolSaid = 'dark' | 'lit' | 'caught' | 'full' | 'none' | 'nearer';
+export type ToolChange = { on: Tool | null; said?: ToolSaid };
+
 export type AtlasEventMap = {
   /** First qualifying canvas draw submission in this context generation. */
   ready: { firstTileFrame: number };
@@ -333,13 +342,8 @@ export type AtlasEventMap = {
   lightschange: boolean;
   /** A shower that passes by itself, or a gray sky, came or went; true: it rains now. */
   showerchange: boolean;
-  /** The power went out somewhere on the map, or began to come back (`isBrownout`). */
-  outagechange: boolean;
-  /**
-   * A house in view caught fire (SPEC.md §4 "House fires"), or nothing burns any more; `false` also
-   * where there is no house for the one that `startFire` was to begin.
-   */
-  firechange: boolean;
+  /** What a click sets off was chosen or put away (`setTool`), or a click with it did something. */
+  toolchange: ToolChange;
   /** What rain on the pack's mountain has come to (null: none). */
   mountainrainchange: MountainRain | null;
   /** What the tide does in the city's rivers, or null where none does. */
@@ -473,22 +477,12 @@ export type Atlas = {
   getLife(): LifeSettings;
   getSeason(): SeasonState | null;
   /**
-   * Take the power of the block at the traffic light nearest to the middle of the view (SPEC.md §4
-   * "Holds"), at any hour. The camera flies there first unless it is well in view, and input on the way
-   * calls it off. Nothing happens in a year of the past, over a story, or while there is a brownout.
+   * Have clicks set something off from now on, and nothing else (SPEC.md §4 "Set off"): a brownout in the
+   * block that is clicked, until the next click there, or a fire in the building that is. `null` puts it
+   * away, and the blocks have light again. Not in a past year, over a story or without Life.
    */
-  startBrownout(): void;
-  /** Bring the power back, whatever took it. */
-  endBrownout(): void;
-  /** Whether there is a place without power, a storm's too (`outagechange`). */
-  isBrownout(): boolean;
-  /**
-   * Has a house near the middle of the view catch fire. False where that can't be: from too far out,
-   * without Life, in a past year, or while one burns.
-   */
-  startFire(): boolean;
-  /** Whether a house is on fire (`firechange`). */
-  isBurning(): boolean;
+  setTool(tool: Tool | null): void;
+  getTool(): Tool | null;
   /** What kind of rain falls on the map now, but for a storm's, or a dry gray sky (`showerchange`). */
   getRain(): RainKind | 'overcast' | undefined;
   /**

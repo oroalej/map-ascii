@@ -202,6 +202,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   cheer: 0.25,
   rideBell: 0.15,
   flame: 0.2,
+  ignite: 0.32,
   wingsSmall: 0.2,
   wingsPigeon: 0.25,
   wingsBroad: 0.3,

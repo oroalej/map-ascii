@@ -59,6 +59,21 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it('has Enter, once for each press, do what a click would where that is for the map', () => {
+  const enter = vi.fn(() => false);
+  detach();
+  detach = attachInput(canvas, { ...intents, enter });
+  const press = (repeat = false) => {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, repeat });
+    canvas.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(press()).toBe(false);
+  enter.mockReturnValue(true);
+  expect([press(), press(true)]).toEqual([true, false]);
+  expect(enter).toHaveBeenCalledTimes(2);
+});
+
 describe('a press that stays put', () => {
   it('is a tap when it is short, and shows nothing', () => {
     send('pointerdown', 0, { x: 30, y: 40 });

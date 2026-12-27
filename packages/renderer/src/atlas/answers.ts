@@ -94,9 +94,14 @@ export const showBubble = (atlas: AtlasState, bubble: Touch) =>
 export const rollingGust = (atlas: AtlasState, now: number) =>
   lifeRunning(atlas) && !atlas.travel.flight ? atlas.answers.gusts?.now(now) : undefined;
 
-/** Nowhere under a legend focus, which is told by what stays bright. */
+/**
+ * Nowhere under a legend focus, which is told by what stays bright, nor while clicks cut the power: it
+ * would shine on the very block that has just gone dark.
+ */
 export const shineAt = (atlas: AtlasState): Aim | null =>
-  atlas.answers.flashlightOn && !isFocused(atlas.focus) ? atlas.pointer.mouseAt : null;
+  atlas.answers.flashlightOn && !isFocused(atlas.focus) && atlas.tools.on !== 'brownout'
+    ? atlas.pointer.mouseAt
+    : null;
 
 /** What of the visitor's touches, and of what glows by night, is under way in this frame. */
 export const gatherTouches = (

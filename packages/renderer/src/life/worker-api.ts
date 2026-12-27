@@ -99,7 +99,7 @@ export type FrameResult = {
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
   repair?: RepairReceipt;
-  fire?: FireReceipt;
+  fires?: readonly FireReceipt[];
   terrain?: TerrainSnapshot | null;
   /** Only when it has changed, like the terrain; null where no crews are. */
   asphalt?: CrewAsphalt | null;
@@ -262,7 +262,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     ...(world.tapReceipts && { tapReceipts: world.tapReceipts }),
     ...(world.holdReceipt && { hold: world.holdReceipt }),
     ...(world.repair.receipt && { repair: world.repair.receipt }),
-    ...(world.fire.receipt && { fire: world.fire.receipt }),
+    ...(world.fire.receipts.length && { fires: world.fire.receipts }),
   };
 }
 
@@ -374,7 +374,7 @@ export function createLifeWorkerApi(
           tapReceipts: result.tapReceipts,
           hold: result.hold,
           repair: result.repair,
-          fire: result.fire,
+          fires: result.fires,
           signalOffsets: result.signalOffsets,
         });
         profiler.add('replyClone', profiler.time() - start);

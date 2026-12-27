@@ -480,11 +480,12 @@ class Scene {
       if (over >= waits) world.outings.recall(how);
     });
   }
-  /** Out of the nearest doors but the burning house's own. */
+  /** Out of the nearest doors; of the burning house's own only the first, who lives there and gets out. */
   private comeOut(one: Neighbor, k: number, site: Site) {
     const { outings } = this.world;
-    const doors = this.homes!.doors!.filter((p) => dist(p, wallBy(site.ring, p)) > 2);
-    const door = doors[k % Math.min(doors.length, 6)];
+    const own = (p: Point) => dist(p, wallBy(site.ring, p)) <= 2;
+    const doors = this.homes!.doors!.filter((p) => !own(p));
+    const door = (!k && this.homes!.doors!.find(own)) || doors[k % Math.min(doors.length, 6)];
     // Not after a truck has come, nor where everybody is out already.
     if (!door || !outings.room || (one.carries && this.jets)) return void (one.due = Infinity);
     one.stops = one.carries ? this.buckets(site, door, k) : this.looksOn(site, door, k);
@@ -922,10 +923,13 @@ const neighbor = (due: number, carries: boolean): Neighbor => ({
   ...{ due, carries, stops: [], threw: -1, ago: Infinity },
 });
 
+const NOBODY: readonly FireReceipt[] = [];
+
 export class FireCrew {
-  receipt: FireReceipt | undefined;
+  /** What they make of each call, by its id. */
+  receipts = NOBODY;
   private scouted: FireReceipt | undefined;
-  /** The one that burns, and those where they still pack up. */
+  /** Those that burn, and those where they still pack up. */
   private scenes: Scene[] = [];
   private count = 0;
 
@@ -936,22 +940,27 @@ export class FireCrew {
     return this.scenes.length > 0;
   }
 
-  /** The fire there is just now, if there is one. */
-  answer(call: FireCall | undefined) {
-    this.receipt = undefined;
-    if (!call) return;
+  /** The fires there are just now, if any. */
+  answer(calls: readonly FireCall[] | undefined) {
+    if (!calls?.length) return void (this.receipts = NOBODY);
+    const burning = calls.filter(({ scout }) => !scout);
+    // Another house burns there now: whoever is still at the last one goes home.
+    if (burning.length)
+      for (const scene of this.scenes)
+        if (!burning.some(({ id }) => id === scene.call.id)) scene.end(false);
+    this.receipts = calls.map((call) => this.receiptOf(call));
+  }
+  private receiptOf(call: FireCall): FireReceipt {
     const { id } = call;
     if (call.scout) {
       if (this.scouted?.id !== id) this.scouted = { id, state: this.scout(call), water: [0] };
-      this.receipt = this.scouted;
-      return;
+      return this.scouted;
     }
-    for (const scene of this.scenes) if (scene.call.id !== id) scene.end(false);
     let scene = this.scenes.find((one) => one.call.id === id && (call.out || !one.packs));
     if (!scene && !call.out) this.scenes.push((scene = new Scene(this.world, call, ++this.count)));
     scene?.heard(call);
     if (call.out) scene?.end(true);
-    this.receipt = { id, state: scene?.state ?? 'gone', water: scene?.water ?? [0] };
+    return { id, state: scene?.state ?? 'gone', water: scene?.water ?? [0] };
   }
   /** Whether a truck could stop near a house, for all that is known, and its crew get to it. */
   private scout(call: FireCall): 'able' | 'refused' {
@@ -969,6 +978,7 @@ export class FireCrew {
   clear() {
     for (const scene of this.scenes) scene.clear();
     this.scenes = [];
-    this.receipt = this.scouted = undefined;
+    this.receipts = NOBODY;
+    this.scouted = undefined;
   }
 }
