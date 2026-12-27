@@ -209,6 +209,8 @@ export type Interaction = { lng: number; lat: number } &
      * that has made it rain, or it did already.
      */
     | { kind: 'cloud'; again: number; rains: boolean }
+    /** The visitor's little rain cloud came, or was sent off (atlas/little-cloud.ts). */
+    | { kind: 'raincloud'; comes: boolean }
     /** A waterfall on it; `flow`: how much comes down, 0-1. */
     | { kind: 'falls'; flow: number }
     /** A streetlight went on or off. */

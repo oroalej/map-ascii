@@ -13,6 +13,7 @@ import { billboardAt } from './billboards';
 import { raisedAt } from './raised';
 import { screenAt } from './screens';
 import { cloudAt } from './slopes';
+import { sendCloudOff } from './little-cloud';
 import { type AtlasState, lifeRunning } from './state';
 import { applyCamera, byUser, endRide } from './travel';
 import { cssSize } from './view';
@@ -47,7 +48,9 @@ export const listen = (atlas: AtlasState) => {
     pointerActivity: (left) => {
       clicks.tapPointer = { revision: clicks.tapPointer.revision + 1, left };
     },
-    hover: (point) => {
+    hover: (over) => {
+      // A click only sends the cloud off (little-cloud.ts), so nothing under it says that it can be clicked.
+      const point = atlas.answers.clouds?.shown ? null : over;
       if (point && !travel.flight && !travel.ride && lifeRunning(atlas)) {
         pointer.lifeHover.pointer(point);
         const at = atlas.dpr > 0 ? lifePointer(atlas, cssSize(atlas)) : undefined,
@@ -83,6 +86,6 @@ export const listen = (atlas: AtlasState) => {
       holds.holdGeneration = atlas.people.drawnLife?.generation;
       return (holds.hold = new modules.touch.Hold(point, pointerType, holds.holdMap));
     },
-    tap: (point, pointerType) => tapAt(atlas, point, pointerType),
+    tap: (point, pointerType) => sendCloudOff(atlas) || tapAt(atlas, point, pointerType),
   });
 };

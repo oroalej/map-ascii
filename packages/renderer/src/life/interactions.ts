@@ -76,6 +76,8 @@ export const INTERACTIONS = {
   purchase: [3, 6],
   rainOn: 0.5,
   rainOff: 0.2,
+  /** So much farther than the farthest cover a visitor's little cloud keeps people in there, m. */
+  cloudBy: 10,
   /** Default site search radius, m; caught walkers use `RUN.shelter.reach`. */
   reach: 35,
   /** Per-scan admission chances for covered sites in rain and visits in dry weather. */
@@ -329,7 +331,7 @@ export class LocalScenes {
   private wet = false;
   /** What falls here from the visitor's little clouds, besides (cloudburst.ts). */
   clouds: readonly TileShower[] = [];
-  /** It rains, or a cloud still does somewhere here: whoever found cover stays there. */
+  /** It rains, or a cloud does somewhere here. */
   private pours = false;
   private showers = 0;
   private rain = 0;
@@ -1006,6 +1008,19 @@ export class LocalScenes {
   underCloud(p: WalkPoint): boolean {
     return this.clouds.length > 0 && showerOver(this.clouds, p) >= INTERACTIONS.rainOn;
   }
+  /**
+   * It rains, or a cloud does within reach of whoever is there: they stay under cover, or run on to it.
+   * Cover lies outside the round, and a cloud may stay for as long as the visitor likes, elsewhere.
+   */
+  private poursBy({ x, y }: WalkPoint): boolean {
+    if (this.wet || !this.pours) return this.wet;
+    const far = (RUN.shelter.reach + INTERACTIONS.cloudBy) * this.perMeter;
+    return this.clouds.some(
+      (cloud) =>
+        cloud.rain > INTERACTIONS.rainOff &&
+        Math.hypot(cloud.x - x, cloud.y - y) < cloud.reach + far,
+    );
+  }
   private wets(p: WalkPoint): boolean {
     return this.wet || this.underCloud(p);
   }
@@ -1052,7 +1067,7 @@ export class LocalScenes {
       return Math.max(m.speed, POINTER.fleePace * this.perMeter);
     if (m.pointerDog) return Math.max(m.speed, leadPace(m.kind) * this.perMeter);
     // Those out from under a cloud run on, all the way to cover.
-    const flees = visit.state === 'approach' && visit.sheltering && this.pours && !this.wet;
+    const flees = visit.state === 'approach' && visit.sheltering && !this.wet && this.poursBy(m);
     if (flees && exposed(m.group, 1)) return this.dash(m);
     return visit.state === 'approach' || visit.state === 'return'
       ? (this.dashPace(m) ?? m.speed)
@@ -1932,7 +1947,9 @@ export class LocalScenes {
           ((kind === 'vendor' || kind === 'rest') && this.wets(m)) ||
           (kind === 'vendor' && visit.site.stall?.open === false) ||
           door?.open === false ||
-          (!this.pours && visit.sheltering && (m.kind !== 'person' || visit.state !== 'shelter')))
+          (visit.sheltering &&
+            (m.kind !== 'person' || visit.state !== 'shelter') &&
+            !this.poursBy(m)))
       )
         this.requestReturn(m, visit);
       if (visit.shading && visit.state !== 'return' && this.wets(m)) {
@@ -1945,7 +1962,7 @@ export class LocalScenes {
         } else this.requestReturn(m, visit);
       }
       if (visit.state !== 'return' && visit.sheltering) {
-        if (this.pours) {
+        if (this.poursBy(m)) {
           delete visit.leave;
           delete visit.leaveShower;
         } else if (m.kind === 'person' && visit.state === 'shelter' && !visit.returnPending) {

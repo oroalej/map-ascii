@@ -226,7 +226,9 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       },
       falls: slopes.mountain?.fallsIn(viewBounds(atlas), atlas.camera) ?? { near: 0, flow: 0 },
       strike: thundering(atlas),
-      showers: answers.showers.map(({ at: [lng, lat], rain }) => ({ lng, lat, rain })),
+      showers: answers.showers.flatMap(({ at: [lng, lat], rain }) =>
+        rain > 0 ? [{ lng, lat, rain }] : [],
+      ),
       runoff: waterInReach(atlas)?.heard(atlas.camera.lng, atlas.camera.lat),
       agents: lifeActive(atlas) ? agentsShown(atlas) : [],
       ...eventNow(atlas),

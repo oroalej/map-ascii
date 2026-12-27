@@ -81,14 +81,14 @@ export function bracket(pen: Pen, agent: VisibleAgent) {
 /** The smoke and the dust that stand over a map that leans. */
 const rising = new Together();
 
-/** What answers the visitor's clicks: right on the ground, or `over` everyone. */
-export function touched(pen: Pen, over: boolean) {
+/** What answers the visitor's clicks: right on the ground, or `over` everyone, or `above` the birds too. */
+export function touched(pen: Pen, over: boolean, above = false) {
   const { box, frame, metersPerPx } = pen;
   const { base } = frame;
   pen.long = 0;
   pen.owner = -1;
   for (const touch of frame.touches ?? []) {
-    if (!touch.draw || (touch.layer === 'over') !== over) continue;
+    if (!touch.draw || (touch.layer === 'over') !== over || !!touch.above !== above) continue;
     // What lies on a river is as low as that.
     const floats = (touch.layer === 'water' || touch.floats) && !touch.high;
     pen.low = floats ? lowAt(pen, touch.at) : 0;
@@ -149,7 +149,7 @@ export function touched(pen: Pen, over: boolean) {
   }
   pen.below = pen.flat = pen.mingles = false;
   pen.base = 0;
-  if (!over) return;
+  if (!over || above) return;
   pen.flags = LAID.over;
   pen.body = pen.followed = pen.glides = pen.standing = false;
   rising.show(pen.wide, pen.time, 1 - frame.daylight, ({ col, row, glyph, color, glows }) =>

@@ -17,6 +17,7 @@ import type { RollingGust } from '../touch/gust';
 import type { TrafficLights } from '../touch/signal';
 import type { LiveTouch, Touch, Touches } from '../touch/touches';
 import { handsOn } from './holds';
+import { stepCloud } from './little-cloud';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
@@ -42,7 +43,7 @@ export class AnswersState {
   gusts: RollingGust | undefined;
   lights: TrafficLights | undefined;
 
-  /** The visitor's little clouds, and where they rain in this frame. */
+  /** The visitor's little cloud, and where it rains or is wet from it in this frame. */
   clouds: LittleClouds | undefined;
 
   /** The visitor's flashlight, where it is to shine, and when it last moved. */
@@ -50,6 +51,11 @@ export class AnswersState {
   lightMovedAt = -Infinity;
   fireflies: Fireflies | undefined;
   showers: readonly Cloudburst[] = [];
+
+  /** Where on the canvas the pointer last led the cloud, and whether the page knows that it is out. */
+  cloudPoint: readonly [number, number] | undefined;
+  cloudTold = false;
+  cloudMovedAt = -Infinity;
 
   /** `feelAt` for whoever is given it, the same each time. */
   readonly feelAt: (
@@ -112,9 +118,7 @@ export const gatherTouches = (
       atlas.modules.touch!.bubbleOf(holds.carried, atlas.camera.zoom),
     ];
   }
-  answers.showers = answers.clouds?.bursts(now) ?? answers.showers;
-  if (answers.showers.length)
-    answers.touching = [...answers.touching, ...answers.clouds!.drawn(now)];
+  stepCloud(atlas, now);
   // By the clock, like the rest here: a window without the focus still draws a light that moves.
   const lively = lifeActive(atlas) && !atlas.lost;
   const moths = lively && answers.flashlight?.moths(now, asciiBox(atlas.camera.zoom, atlas.dpr));

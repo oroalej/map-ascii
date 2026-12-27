@@ -302,6 +302,8 @@ export type AtlasEventMap = {
   };
   /** Someone or something simulated answered a click or tap; landmarks answer with `click`. */
   interact: Interaction;
+  /** The visitor's little rain cloud is out, and the next click only sends it off; or it is gone. */
+  cloudchange: boolean;
   /** An animal, or someone by the river, did something that is heard (wildlife/scene.ts). */
   cue: WildCue;
   /** A flight reached its target (not sent when input cancels it). */
