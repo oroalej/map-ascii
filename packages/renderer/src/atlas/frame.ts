@@ -49,7 +49,7 @@ import { lampsDay, sharedTime, vigilNow } from './day';
 import { stepFestive } from './events';
 import { drawLights, lampShow, tellHomes } from './lights';
 import { currentOutage, signalShifts, stepPower } from './mains';
-import { mapSettled, standOf } from './modules';
+import { facadesOf, mapSettled, standOf } from './modules';
 import { chooseTier } from './pace';
 import { agentsShown, posed, scheduleHost } from './people';
 import { beginMorph, cellDev, prebuildGlyphs, resize, stepShaders } from './picture';
@@ -231,7 +231,7 @@ const drawnNow = (
       tilt,
       stand: tilt && standOf(atlas),
       ...(tilt && riverUnder(atlas)),
-      facades: options.facades,
+      facades: tilt && facadesOf(atlas),
       indexOf: source.indexOf.bind(source),
       time: atlas.reducedMotion ? 0 : time,
       flooded: flooding(atlas) && storm.waters!.depth,

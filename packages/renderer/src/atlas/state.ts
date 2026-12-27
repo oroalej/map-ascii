@@ -372,6 +372,7 @@ const openTiles = (atlas: AtlasState) => {
   if (options.climate?.overgrowth) source.setOvergrowth();
   const { unpaved, concrete, promenades } = options;
   if (unpaved || concrete || promenades) source.setSurfaces({ unpaved, concrete, promenades });
+  if (options.buildingHeights) source.setHeights(options.buildingHeights);
   const fileAt = (url: string) => new URL(url, atlas.canvas.ownerDocument.baseURI).href;
   if (options.quartersUrl) source.setQuarters(fileAt(options.quartersUrl));
   if (options.roofsUrl) source.setRoofs(fileAt(options.roofsUrl));

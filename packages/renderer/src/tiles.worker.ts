@@ -30,6 +30,7 @@ import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles
 import { createGreens, GREENS, type GreensSource } from './raster/greens';
 import { createOverlay, MISSED, overlaid, type Layers, type Overlay } from './raster/overlay';
 import { mayHold, withGrounds } from './raster/grounds';
+import { withHeights } from './raster/heights';
 import { withRows } from './raster/rows';
 import { SITES, withSites } from './raster/sites';
 import { prepareMemorialSites } from './life/seasonal-candles';
@@ -57,6 +58,7 @@ let lawns = false;
 let unpaved: ReadonlySet<string> | undefined;
 let concrete: ReadonlySet<string> | undefined;
 let promenades: ReadonlyMap<string, number> | undefined;
+let heights: ReadonlyMap<string, number> | undefined;
 let humps = false;
 let bamboo = 0;
 let overgrowth = false;
@@ -135,6 +137,10 @@ async function handle(request: WorkerRequest) {
     promenades = request.promenades && new Map(Object.entries(request.promenades));
     return;
   }
+  if (request.type === 'heights') {
+    heights = new Map(Object.entries(request.heights));
+    return;
+  }
   if (request.type === 'bamboo') {
     bamboo = request.share;
     return;
@@ -205,9 +211,11 @@ async function handle(request: WorkerRequest) {
     return;
   }
   const start = performance.now();
-  const own: Layers = response
+  const read: Layers = response
     ? new VectorTile(new PbfReader(new Uint8Array(response.data))).layers
     : {};
+  // The houses of long ago stand where today's do, but weren't as high.
+  const own = heights && !past ? withHeights(read, heights) : read;
   const present = added.reduce(overlaid, own);
   const dated =
     era !== undefined && eras && maxZoom !== undefined
