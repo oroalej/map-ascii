@@ -24,8 +24,8 @@ const NONE = [0, 0] as const;
 /** So many characters across at the least, or it would not be a star. */
 const STAR = 2.75;
 
-/** A lantern to be drawn: which it is, where, and how large. */
-export type Star = { own: number; x: number; y: number; size: number; look: Glow };
+/** A lantern to be drawn: which it is (`key` where many share their `own`), where, and how large. */
+export type Star = { own: number; key?: number; x: number; y: number; size: number; look: Glow };
 /** How much a lantern at a place plays for a click, 0-1. */
 export type Shows = (x: number, y: number) => number;
 
