@@ -2689,7 +2689,39 @@
         "evening": { "from": 16, "to": 19 }
       },
       "lines": { "from": 5, "to": 22 },
-      "source": "The hours are the rush hours of City Ordinance No. 2019-055, which sends heavy trucks around the city from 6:00 to 8:00 AM and from 4:00 to 7:00 PM (https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2019-055/, read as a search excerpt on 2026-12-25). Illustrative: who walks where, and where tricycles stand in line. No list of the city's tricycle terminals was found (searched 2026-12-25), so the lines are worked out from the map, beside open ground near markets, churches, schools and the station."
+      "stands": [
+        {
+          "id": "general-luna",
+          "mode": "tricycle",
+          "from": [123.184896, 13.624389],
+          "to": [123.185015, 13.62459],
+          "source": "Project owner annotated street map (2026-12-27): General Luna Street north of P. Burgos Street, east side. Ordinance 93-049 (Transport and Traffic Code), section 45, has a trimobile loading zone here, in front of Filipiniana Bookstore, direction north (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/); Ordinance 93-026, article 10, a trimobile station (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/)."
+        },
+        {
+          "id": "kinastillohan",
+          "mode": "jeepney",
+          "from": [123.185072, 13.62374],
+          "to": [123.185264, 13.623689],
+          "source": "Project owner annotated street map (2026-12-27): Kinastillohan Street before Elias Angeles Street, on the side of Plaza Rizal. Ordinance 93-049, section 47, has a loading zone for trimobiles and jeepneys in this street, in front of the flagpole of Plaza Quezon (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/). That it is jeepneys is a guess."
+        },
+        {
+          "id": "evangelista",
+          "mode": "jeepney",
+          "from": [123.184744, 13.622904],
+          "to": [123.184501, 13.622972],
+          "side": "left",
+          "bound": "san-felipe",
+          "source": "Project owner annotated street map (2026-12-27): Evangelista Street before General Luna Street, south side. Directories made from OpenStreetMap list a jeepney station to Barangay San Felipe in this street (https://philippines-streets.openalfa.com/naga-city_camarines-sur/transport, read as a search excerpt on 2026-12-27); it is not in the city's map data. Ordinance 93-049, section 45, had a trimobile loading zone here, in front of BPI Family Savings Bank (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/). That it is jeepneys is a guess."
+        },
+        {
+          "id": "san-francisco-church",
+          "mode": "tricycle",
+          "from": [123.186273, 13.624703],
+          "to": [123.186421, 13.624798],
+          "source": "Project owner annotated street map (2026-12-27): Peñafrancia Avenue north of San Francisco Church, east side. Ordinance 93-026, article 10, has a trimobile station in front of the church, right side, direction north (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/); Ordinance 93-049, section 47, a loading zone for trimobiles and jeepneys (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/). That it is tricycles is a guess."
+        }
+      ],
+      "source": "The hours are the rush hours of City Ordinance No. 2019-055, which sends heavy trucks around the city from 6:00 to 8:00 AM and from 4:00 to 7:00 PM (https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2019-055/, read as a search excerpt on 2026-12-25). Illustrative: who walks where, and where tricycles stand in line. No list of the city's tricycle terminals today was found (searched 2026-12-25), so away from the stands the lines are worked out from the map, beside open ground near markets, churches, schools and the station."
     },
     "rides": {
       "colors": {

@@ -10,9 +10,11 @@ import { waysTo } from './streets';
 
 /**
  * `work`: shops and markets; `plaza`: monuments and fountains as well; `rank`: a corner where pedicabs
- * wait, which nobody else is on their way to.
+ * wait, and `stand`: one of the pack's own, which nobody else is on their way to.
  */
-export type GoalKind = 'school' | 'work' | 'plaza' | 'church' | 'station' | 'rank';
+export type GoalKind = 'school' | 'work' | 'plaza' | 'church' | 'station' | 'rank' | 'stand';
+/** Those that are found in the map. */
+type Found = Exclude<GoalKind, 'rank' | 'stand'>;
 export type Goal = Point & {
   kind: GoalKind;
   /** How far it reaches, m. */
@@ -21,6 +23,8 @@ export type Goal = Point & {
   place: Place;
   /** Of which of the pack's areas the pedicabs there are. */
   area?: number;
+  /** Which of the pack's own stands it is. */
+  stand?: number;
 };
 export type PedicabAreas = NonNullable<RuntimeRides['pedicabs']>['areas'];
 
@@ -38,12 +42,12 @@ export const GOALS = {
 /** All of them in the loaded tiles, each once. */
 export function goalsIn(plan: Plan, streets: Streets, tiles: Iterable<StreetTile>): Goal[] {
   const goals: Goal[] = [];
-  const add = (kind: Exclude<GoalKind, 'rank'>, at: Point, radius: number) => {
+  const add = (kind: Found, at: Point, radius: number) => {
     if (goals.some((one) => one.kind === kind && dist(one, at) < GOALS.same[kind])) return;
     const place = streets.nearest(at, GOALS.street + radius);
     if (place) goals.push({ ...at, kind, radius, place });
   };
-  const kinds = new Map<number, Exclude<GoalKind, 'rank'>>([
+  const kinds = new Map<number, Found>([
     [placeCode('school'), 'school'],
     [placeCode('worship'), 'church'],
     [placeCode('monument'), 'plaza'],
@@ -55,7 +59,7 @@ export function goalsIn(plan: Plan, streets: Streets, tiles: Iterable<StreetTile
     const each = (
       list: Float32Array,
       stride: number,
-      visit: (i: number) => { kind: Exclude<GoalKind, 'rank'>; radius: number } | undefined,
+      visit: (i: number) => { kind: Found; radius: number } | undefined,
     ) => {
       for (let i = 0; i + 1 < list.length; i += stride) {
         const p = { x: list[i]!, y: list[i + 1]! },

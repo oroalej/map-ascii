@@ -70,7 +70,15 @@ const FEELS: Partial<
 };
 
 /** One of those in view, and what they are at if they may have a bubble for it. */
-export type Shown = { owner: object; agent: VisibleAgent; doing?: Doing | undefined };
+export type Shown = {
+  owner: object;
+  agent: VisibleAgent;
+  doing?: Doing | undefined;
+  /** The end of their route that they call out (route-calls.ts). */
+  bound?: string | undefined;
+};
+const boundFor = (bound: string | undefined, mood: EmojiMood) =>
+  bound && mood === 'calling' ? { bound } : {};
 type Bubble = { owner: object; until: number; cue: Pick<VisibleAgent, 'speech' | 'emoji'> };
 
 export class CrowdCues {
@@ -140,7 +148,8 @@ export class CrowdCues {
     }
     if (!this.emoji) return;
     const subject = doing === 'cab' ? 'driver' : 'person',
-      emoji = { id, subject, mood: oneOf(feels.moods)!, event: true } as const;
+      mood = oneOf(feels.moods)!,
+      emoji = { id, subject, mood, event: true, ...boundFor(who.bound, mood) } as const;
     return { owner: who.owner, until: clock + CROWD_CUES.lasts, cue: { emoji } };
   }
 
