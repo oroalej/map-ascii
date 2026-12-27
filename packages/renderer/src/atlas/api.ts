@@ -14,7 +14,6 @@ import {
   density,
   fireworkBursts,
   fixturePlaces,
-  HOUSES_M,
   housesAround,
   SETTLED_M,
   soundingActs,
@@ -294,8 +293,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
         const { lng, lat } = atlas.camera;
         return quarters ? settledShare(quarters, lng, lat, SETTLED_M) : 0;
       },
-      houses: () =>
-        housesAround(streetsAround(atlas), atlas.camera.lng, atlas.camera.lat, HOUSES_M),
+      houses: () => housesAround(streetsAround(atlas), atlas.camera.lng, atlas.camera.lat),
       ringing: answers.bells?.ringing,
       trainHorns:
         (lifeActive(atlas) && !timeline.playbill.story?.quiet && people.drawnLife?.horns) || [],

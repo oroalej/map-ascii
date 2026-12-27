@@ -220,7 +220,7 @@ it('counts the buildings close by, each once', () => {
       roofs: { items: east.map((x) => ({ id: `${x}`, anchor: { x: 2048 + x, y: 2048 } })) },
     },
   });
-  expect(housesAround([at(0, 100, 200, 2000)], lng, lat, 120)).toBe(3);
-  expect(housesAround([at(0, 100), at(100)], lng, lat, 120)).toBe(2);
-  expect(housesAround([{ tile, life: {} }], lng, lat, 120)).toBe(0);
+  expect(housesAround([at(0, 100, 200, 800, 2000)], lng, lat)).toEqual({ near: 3, wide: 4 });
+  expect(housesAround([at(0, 100), at(100)], lng, lat)).toEqual({ near: 2, wide: 2 });
+  expect(housesAround([{ tile, life: {} }], lng, lat)).toEqual({ near: 0, wide: 0 });
 });

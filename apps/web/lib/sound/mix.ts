@@ -474,11 +474,24 @@ const CHORUS = { calls: { chirp: 34, twitter: 6 }, rain: [0.15, 0.02] } as const
 const GECKOS_A_MINUTE = 1.5;
 /**
  * All geckos are heard with at most `all`, none from `none` on: of the share of the ground around
- * that is settled, and of the buildings close by, which tells a town that no quarter does, as past
- * the city's line.
+ * that is settled (quarters), and of the buildings close by and round about (`HOUSES_M`), which
+ * tell a town that no quarter does, as past the city's line.
  */
 const GECKO_SETTLED = { all: 0.1, none: 0.3 } as const;
-const GECKO_HOUSES = { all: 15, none: 30 } as const;
+const GECKO_HOUSES = { near: { all: 15, none: 30 }, wide: { all: 60, none: 120 } } as const;
+
+/** How far out of town the view's middle is for a gecko, 0 (among people) to 1. */
+function outOfTown(s: Surroundings) {
+  const settled = ramp(GECKO_SETTLED.none, GECKO_SETTLED.all, s.settled());
+  // The houses are counted one by one, so only where the quarters leave a chance.
+  if (settled <= 0) return 0;
+  const { near, wide } = s.houses();
+  return (
+    settled *
+    ramp(GECKO_HOUSES.near.none, GECKO_HOUSES.near.all, near) *
+    ramp(GECKO_HOUSES.wide.none, GECKO_HOUSES.wide.all, wide)
+  );
+}
 /** From a forest that stands in a cloud and combs the water out of it. */
 const DRIPS_A_MINUTE = 4;
 /** How many of a field's frogs call on a dry night, and after rain in the light of day, 0-1. */
@@ -1203,8 +1216,7 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
     // nor anywhere that many people live.
     const perch = Math.max(homes, clamp(3 * share(s, TREES)));
     if (geckos && perch > 0.1 && inHours(geckos.hours, s.minutes / 60)) {
-      let quiet = ramp(GECKO_SETTLED.none, GECKO_SETTLED.all, s.settled());
-      if (quiet > 0) quiet *= ramp(GECKO_HOUSES.none, GECKO_HOUSES.all, s.houses());
+      const quiet = outOfTown(s);
       if (quiet > 0)
         out.push({
           name: 'gecko',
