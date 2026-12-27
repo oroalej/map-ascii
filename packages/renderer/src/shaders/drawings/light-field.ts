@@ -37,8 +37,9 @@ struct Lamp {
 float headAt(Lamp l, int i) { return l.across * (float(int(l.heads) >> (3 + 5 * i) & 31) / 31.0 * 2.0 - 1.0); }
 float floodOf(Lamp l, float front, float side, float place) {
   if (front < -l.before) {
-    bool past = abs(mix(place, side, l.before / -front)) > l.across;
-    if (!past && -front > l.widens * l.high && -front * ${float(FLOODS.over)} < l.before * l.high) return 0.0;
+    float from = max(l.before, l.heads < ${float(FLOODS.closed)} ? -front * ${float(FLOODS.over)} / l.high : 0.0), under = -front * l.widens / l.high;
+    float beside = -front * (l.across - sign(side - place) * place) / max(abs(side - place), 0.001);
+    if (from < min(l.before + ${float(FLOODS.thick)}, min(under, beside))) return 0.0;
   }
   float square = (side - place) * (side - place) + front * front + l.high * l.high, far = sqrt(square), aimed = max(l.high - l.near * front, 0.0) / far;
   return l.candela * l.high * ${Array(FLOODS.beam).fill('aimed').join(' * ')} / (square * far);
@@ -52,7 +53,8 @@ vec3 spanOf(Lamp l) {
   if (l.form != ${Form.flood}) return vec3(wide);
   // Behind their board only what goes past its ends, under it, or far off over it. Ahead they are aimed away.
   int heads = int(l.heads) & 7;
-  float behind = l.reach * ${float(FLOODS.over)} > l.before * l.high ? l.reach : min(l.widens * l.high, l.reach), low = 0.0, ahead = l.reach;
+  bool over = l.heads < ${float(FLOODS.closed)} && l.reach * ${float(FLOODS.over)} > (l.before + ${float(FLOODS.thick)}) * l.high;
+  float behind = over ? l.reach : min(l.before * l.high / max(l.widens, 0.001), l.reach), low = 0.0, ahead = l.reach;
   for (int i = 0; i < heads; i++) {
     vec2 past = vec2(l.before, l.across - abs(headAt(l, i)));
     behind = max(behind, l.reach * l.before / max(length(past), 0.001));

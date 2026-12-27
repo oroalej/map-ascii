@@ -15,7 +15,7 @@ import type { Shine } from '../screens/sources';
 import type { SightScene } from '../storm/sights';
 import { metersOf, placeOf } from '../storm/below';
 import { ADS, adOf, BOARD_PICTURES } from './ads';
-import { lampsOf, lightingOf, shinesOf, type Lighting } from './lamps';
+import { lampsOf, lightingOf, shinesOf, stackOf, type Lighting } from './lamps';
 import { raiseBoard, sizeOf, STEEL, waysOf, type Side, type Tarp, type Tarps } from './raise';
 
 export const TORN = {
@@ -114,6 +114,7 @@ export class Billboards {
     looks: readonly BillboardLook[],
     private readonly seed: number,
   ) {
+    const sizes = looks.map((look) => ({ ...look, ...sizeOf(look) }));
     this.boards = looks.map((look, nth) => {
       const size = sizeOf(look);
       return {
@@ -123,7 +124,7 @@ export class Billboards {
         half: size.width / 2,
         posts: (size.width / 2) * STEEL.posts,
         nth,
-        lighting: lightingOf(size, lampsOf(look)),
+        lighting: lightingOf(size, lampsOf(look), stackOf(sizes[nth]!, sizes)),
         pressed: -9,
         heard: -99,
         had: [0, 0],
@@ -355,13 +356,23 @@ export class Billboards {
 function glowOf(board: Board, tarps: Tarps): Shine[] {
   const { out } = waysOf(board);
   const { at, half, lighting } = board;
+  const upOf = (tarp?: Tarp) =>
+    !tarp || tarp.loose || tarp.torn !== undefined ? 0 : (tarp.up ?? 1);
   return tarps.flatMap((tarp, side): Shine[] => {
     if (!tarp) return [];
-    const up = tarp.loose || tarp.torn !== undefined ? 0 : (tarp.up ?? 1);
+    const up = upOf(tarp);
     const { ink } = ADS[tarp.ad]!;
     const color = [ink >> 16, (ink >> 8) & 255, ink & 255].map((one, i) => within([one / 255, GLOW.lamp[i]!], GLOW.lamps)); // prettier-ignore
     const way = side ? ([-out[0], -out[1]] as const) : out;
-    return shinesOf({ at, way, half }, board, lighting, up, color, GLOW.lamp);
+    return shinesOf(
+      { at, way, half },
+      board,
+      lighting,
+      up,
+      color,
+      GLOW.lamp,
+      upOf(tarps[1 - side]) > 0,
+    );
   });
 }
 

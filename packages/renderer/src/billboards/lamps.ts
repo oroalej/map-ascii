@@ -4,6 +4,7 @@
  * lamp (`SOURCES.board`, and its beam, `FLOODS`), from how it is aimed, and from the size of the board.
  */
 import { BOARD_LAMPS, type BillboardLook, type BoardLamps } from '@atlas/shared';
+import { TOP } from '../drawings/board-top';
 import { patterned, PATTERN } from '../drawings/upright';
 import { FLOODS, packHeads } from '../life/lamp-shadows';
 import { SOURCES, TARP } from '../life/light-sources';
@@ -39,6 +40,21 @@ export type Lighting = {
 };
 
 type Size = { width: number; low: number; top: number };
+/** How far down it goes on under a board, with another one below it, m; and whether one begins right over it. */
+export type Stack = { low: number; closed: boolean };
+/** What is over and under a board, of `all` that stand at the same place. A bare frame keeps no light off. */
+export function stackOf(
+  board: Size & Pick<BillboardLook, 'at'>,
+  all: readonly (Size & Pick<BillboardLook, 'at' | 'empty'>)[],
+): Stack {
+  const others = all.filter(({ at, empty }) => !empty && at[0] === board.at[0] && at[1] === board.at[1]); // prettier-ignore
+  const within = SOURCES.board.high;
+  const under = others.filter(({ top, low }) => low < board.low && top > board.low - within);
+  return {
+    low: Math.min(board.low, ...under.map(({ low }) => low)),
+    closed: others.some(({ low }) => low > board.low && low < board.top + within),
+  };
+}
 /** Lux on a tarp, so many m to the right of its middle and over its lower edge. */
 export function luxOn(
   { width, low, top }: Size,
@@ -65,7 +81,11 @@ export function luxOn(
 }
 
 /** All of it for one board. Without `lamps` it is dark. */
-export function lightingOf(size: Size, lamps: BoardLamps): Lighting {
+export function lightingOf(
+  size: Size,
+  lamps: BoardLamps,
+  stack: Stack = { low: size.low, closed: false },
+): Lighting {
   const { width, low, top } = size;
   const { across, down } = PATTERN;
   const parts: number[] = [];
@@ -109,18 +129,20 @@ export function lightingOf(size: Size, lamps: BoardLamps): Lighting {
     halves: halves.map((lux) => (2 * lux) / sum) as [number, number],
     ...(over && {
       floods: {
-        heads: packHeads(over),
+        heads: packHeads(over, stack.closed),
         before: reach,
         near: reach / (SOURCES.board.high + LAMPS.aims * (top - low)),
-        // Under its lower edge.
-        widens: reach / (SOURCES.board.high + top - low),
+        widens: SOURCES.board.high + top - stack.low,
       },
     }),
   };
 }
 
 type Color = readonly number[];
-/** What it all throws on whatever is below: its tarp, `up` so far, in its `color`, and its lamps past that, in theirs. */
+/**
+ * What it all throws on whatever is below: its tarp, `up` so far, in its `color`, and its lamps past that, in theirs.
+ * `backed`: there is a tarp on its other side.
+ */
 export function shinesOf(
   { at, way, half }: Required<Pick<Shine, 'at' | 'way' | 'half'>>,
   { top, low }: Pick<Size, 'top' | 'low'>,
@@ -128,6 +150,7 @@ export function shinesOf(
   up: number,
   color: Color,
   lamp: Color,
+  backed = false,
 ): Shine[] {
   const shines: Shine[] = [];
   const dyed = (part: number) => color.map((one) => one * part);
@@ -143,8 +166,9 @@ export function shinesOf(
   if (floods) {
     // The middle of a beam is brighter than what goes straight down.
     const source = { ...SOURCES.board, high: top + SOURCES.board.high, candela: SOURCES.board.candela * (1 + floods.near ** 2) ** (-FLOODS.beam / 2) }; // prettier-ignore
-    // With no tarp there is nothing in its way.
-    shines.push({ at, way, ahead: floods.before, half, source, colors: [lamp, lamp], floods: { ...floods, ...(!up && { widens: 1e6, before: 0 }) } }); // prettier-ignore
+    // With no tarp there is nothing in its way, or only the one on the other side.
+    const open = up ? {} : backed ? { before: floods.before + FLOODS.thick } : { widens: 0 };
+    shines.push({ at, way, ahead: TOP.deep + floods.before, half, source, colors: [lamp, lamp], floods: { ...floods, ...open } }); // prettier-ignore
   }
   return shines;
 }

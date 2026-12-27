@@ -178,13 +178,20 @@ it('has a billboard and its posts throw theirs, but none in the light that comes
   list.set([Form.panel, 5], 18);
   const own = { boards, lamps: undefined, colored: () => ({ list, stride: COLORED, count: 1 }) };
   expect(pack(own)).toBe(0);
+  // Another one close before it does, and so does one farther along.
+  const before = (at: number[]) => pack({ ...own, boards: [...boards, { ...boards[0], at }] });
+  expect(before([48, 20])).toBeGreaterThan(0);
+  expect(before([48.5, 27])).toBeGreaterThan(0);
   stand(52, 20);
   expect(pack(own)).toBe(1);
   // Neither in that of the lamps over it, 2 m before it: only its two posts are in their way, and the board under it.
   casters.clear();
-  list.set([480, 200, 1, 0, 40, 4, 10.6, 6400, 1, 1, 1, packHeads([0.2, 0.8]), 1, 1, 1, 2, 0.47]);
+  list.set([480, 200, 1, 0, 40, 4, 10.6, 6400, 1, 1, 1, packHeads([0.2, 0.8]), 1, 1, 1, 2, 5.6]);
   list.set([Form.flood, 0.3, 0.94], 18);
   expect(pack(own)).toBe(2);
+  // One that begins right over it is in the way of those lamps, though it is higher than they are.
+  const over = { ...boards[0]!, foot: 10, low: 10.3, top: 15 };
+  expect(pack({ ...own, boards: [boards[0], over] })).toBeGreaterThan(2);
   const under = { ...boards[0]!, low: 1, top: 4.5 };
   expect(pack({ ...own, boards: [boards[0], under] })).toBeGreaterThan(4);
 });

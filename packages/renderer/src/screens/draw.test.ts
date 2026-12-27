@@ -82,11 +82,11 @@ it('gives a screen the colors of its two halves, and lights the ground before it
 it('lights the ground below the lamps of a billboard, each at its place along it', () => {
   const heads = packHeads([0.25, 0.75]);
   const source = SOURCES.board;
-  const boardLights = [{ at: [0, 0], way: [0, 1], half: 6, ahead: 2, source: { ...source, high: 16.6 }, colors: [red, red], floods: { heads, before: 2, near: 0.23, widens: 0.23 } }]; // prettier-ignore
+  const boardLights = [{ at: [0, 0], way: [0, 1], half: 6, ahead: 2, source: { ...source, high: 16.6 }, colors: [red, red], floods: { heads, before: 2, near: 0.23, widens: 8.6 } }]; // prettier-ignore
   expect(count({ boardLights })).toBe(1);
   expect(out[18]).toBe(Form.flood);
   expect([out[5], out[7], out[11], out[15]]).toEqual([6, source.candela, heads, 2]);
-  expect([out[16], out[20]].map((one) => one!.toFixed(2))).toEqual(['0.23', '0.23']);
+  expect([out[16], out[20]].map((one) => one!.toFixed(2))).toEqual(['8.60', '0.23']);
   // As far as both together are seen, so farther than one.
   expect(out[4]).toBeCloseTo(floodReach({ ...source, high: 16.6 }, FLOODS.beam, 2, ENDS), 1);
   expect(out[4]).toBeGreaterThan(floodReach({ ...source, high: 16.6 }, FLOODS.beam, 1, ENDS));
