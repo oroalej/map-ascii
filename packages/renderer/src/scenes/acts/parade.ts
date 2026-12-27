@@ -2,7 +2,7 @@ import type { SceneMarchers } from '@atlas/shared';
 import type { Act } from '../act';
 import { darken } from '../light';
 import { closeOf, handsOf, shouldered, uniformed, type Uniform } from '../ranks';
-import { isMark, roomOf } from '../people';
+import { alongside, isMark, roomOf } from '../people';
 import { mix, On, type Ink, type Stage } from '../stage';
 import { streamer } from '../vessels';
 import { marched } from './walk';
@@ -55,6 +55,8 @@ type Marcher = {
   angle: number;
   n: number;
   wears: Uniform;
+  /** The same for as long as they march. */
+  who: string;
 };
 
 /** Groups of schools in ranks, one behind the other for as long as one looks on. */
@@ -81,14 +83,22 @@ export const parade: Act<'parade'> = (
   const round = deep.reduce((all, one) => all + one, 0);
   const lead = start + time * speed;
   const all: Marcher[] = [];
-  const add = (kind: Marcher['kind'], rank: number, out: number, n: number, wears: Uniform) => {
+  const add = (
+    kind: Marcher['kind'],
+    rank: number,
+    out: number,
+    n: number,
+    wears: Uniform,
+    own: number,
+  ) => {
+    // prettier-ignore
     const gone = lead - rank * behind;
     if (gone < 0 || gone > route.length) return;
     const { x, y, angle } = marched(stage, route, gone, behind);
     const [wide, tall] = kind !== 'flag' && RANKS[kind].close ? near : loose;
     const [px, py] = sideways ? [x, y + out * tall] : [x + out * wide, y];
     if (!stage.sees(px, py, wide + FLAG)) return;
-    all.push({ kind, x: px, y: py, angle, n, wears });
+    all.push({ kind, x: px, y: py, angle, n, wears, who: `${own}/${kind}/${n}` });
   };
 
   // Those who have left the path at its end need no look any more.
@@ -101,10 +111,10 @@ export const parade: Act<'parade'> = (
     const palette = kind === 'cadets' ? CADETS : PLAYERS;
     // Never the same as the group of its kind before it.
     const wears = palette[(k + Math.floor(stage.dice(own >> 2, 1) * 2)) % palette.length]!;
-    add('flag', rank, 0, own, wears);
+    add('flag', rank, 0, own, wears, own);
     for (let n = 0; n < abreast * ranks; n++) {
       const back = AHEAD + Math.floor(n / abreast) * apart;
-      add(kind, rank + back, (n % abreast) - (abreast - 1) / 2, n, wears);
+      add(kind, rank + back, (n % abreast) - (abreast - 1) / 2, n, wears, own);
     }
     rank += deep[k % groups.length]!;
   }
@@ -128,11 +138,11 @@ const THROWS = 4,
 const TURNS = '-\\|/';
 
 /** One of them, and what they hold before them. */
-function march(stage: Stage, { kind, x, y, angle, n, wears }: Marcher) {
+function march(stage: Stage, { kind, x, y, angle, n, wears, who }: Marcher) {
   const step = stage.beat(TEMPO * 2) & 3;
   const close = kind !== 'flag' && RANKS[kind].close;
-  if (close) shouldered(stage, wears, x, y, step);
-  else uniformed(stage, wears, x, y, angle, step);
+  if (close) shouldered(stage, wears, x, y, step, 0, who);
+  else uniformed(stage, wears, x, y, angle, step, false, who);
   const [coat, , cap] = wears;
   // Between them and the back of whoever is before them.
   const [hx, hy] = close
@@ -143,22 +153,47 @@ function march(stage: Stage, { kind, x, y, angle, n, wears }: Marcher) {
     : handsOf(stage, x, y, angle);
   switch (kind) {
     case 'flag':
-      return streamer(stage, [hx, hy], angle + Math.PI * 0.8, FLAG, [coat, cap], n, On.lit);
+      return streamer(
+        stage,
+        [hx, hy],
+        angle + Math.PI * 0.8,
+        FLAG,
+        [coat, cap],
+        n,
+        On.lit,
+        `holds${who}`,
+      );
     case 'drums': {
       // Its white skin, which flashes as the sticks come down.
       const struck = (stage.beat(TEMPO) + n) & 1;
-      return stage.mark(hx, hy, struck ? '@' : 'O', struck ? WHITE : mix(WHITE, coat, 0.3), On.lit);
+      return alongside(
+        stage,
+        `holds${who}`,
+        hx,
+        hy,
+        struck ? '@' : 'O',
+        struck ? WHITE : mix(WHITE, coat, 0.3),
+        On.lit,
+      );
     }
     case 'lyres': {
       // A run of notes goes through their ranks.
       const rings = (stage.beat(6) + n * 5) % 12 === 0;
-      return stage.mark(hx, hy, rings ? '*' : '#', rings ? WHITE : GOLD, On.lit);
+      return alongside(
+        stage,
+        `holds${who}`,
+        hx,
+        hy,
+        rings ? '*' : '#',
+        rings ? WHITE : GOLD,
+        On.lit,
+      );
     }
     case 'majorettes': {
       // They twirl their batons, and all of them throw theirs at the same moment.
       const flies = stage.time % THROWS < FLIGHT;
       const glyph = TURNS[(stage.beat(flies ? 14 : 7) + (flies ? 0 : n)) & 3]!;
-      stage.mark(hx, hy, glyph, flies ? WHITE : mix(GOLD, WHITE, 0.4), On.lit);
+      alongside(stage, `holds${who}`, hx, hy, glyph, flies ? WHITE : mix(GOLD, WHITE, 0.4), On.lit);
     }
   }
 }

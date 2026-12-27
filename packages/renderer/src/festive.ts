@@ -41,7 +41,8 @@ import type { Programs } from './gpu-context';
 import type { StreetFixture } from './life/fixtures';
 import type { VisibleAgent } from './life/simulate';
 import { Stage, type StageView } from './scenes/stage';
-import { layStage, lightOf, stageReady, stageView } from './stage-pass';
+import { Walkers } from './scenes/walkers';
+import { glidesIn, layStage, lightOf, stageReady, stageView } from './stage-pass';
 
 /** Pictures a second: characters step, so more would only cost. A view that moves gets them all. */
 export const FESTIVE = { rate: 12 } as const;
@@ -72,6 +73,7 @@ export type ToldFrame = Omit<FestiveFrame, 'weather'> & {
 export class Festive {
   private readonly parts: readonly Festivity[];
   private readonly stage = new Stage();
+  private readonly walkers = new Walkers();
   private frame: FestiveFrame | undefined;
   private on: readonly Festivity[] = [];
   private drawn = '';
@@ -187,6 +189,7 @@ export class Festive {
       stage.aloft = false;
     }
     stage.stand?.relief.lay();
+    stage.walkers?.close(stage);
     this.view = view;
     return true;
   }
@@ -215,9 +218,16 @@ export class Festive {
   draw(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) {
     this.laid = this.busy && stageReady(gl, programs);
     if (!this.busy) this.drawn = '';
-    if (!this.laid) return;
+    if (!this.laid) return this.walkers.clear();
+    this.stage.walkers = glidesIn(programs) ? this.walkers : undefined;
     const changed = this.compose(stageView(frame));
     layStage(gl, programs, targets, frame, this.stage, { same: !changed });
+  }
+
+  /** Whoever walks there, for the map to draw with all who move. */
+  get walking(): readonly VisibleAgent[] {
+    const { frame, laid } = this;
+    return laid && frame ? this.walkers.agents(frame.time) : [];
   }
 
   /**

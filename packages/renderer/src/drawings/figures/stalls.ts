@@ -286,30 +286,30 @@ $ flag
 =
 # : p
 $ drum
- _.    :  ps   
-(@=(=) : pstbhb
- "\    :  ps   
+ 8.    :  ls   
+(@=(=) : pctbhb
+ 8\    :  ds   
 -
- _/    :  ps   
-(@=(=) : pstbhb
- "'    :  ps   
+ 8/    :  ls   
+(@=(=) : pctbhb
+ 8'    :  ds   
 -
 (=) : bhb
 . / : s s
-(@) : psp
- "  :  p 
+d@b : lcd
+    :    
 -
 (=) : bhb
 \ . : s s
-(@) : psp
- "  :  p 
+d@b : lcd
+    :    
 -
-  (=) :   bhb
-/@/'  : psps 
+8 (=) : l bhb
+(@8'  : pcds 
  '    :  s   
 -
-  (=) :   bhb
-/@/   : psp  
+8 (=) : l bhb
+(@8   : pcd  
  '\   :  ss  
 =
  _  :  p 
@@ -325,31 +325,31 @@ $ drum
 =
 o : p
 $ bugle
- _.   :  ps  
-(@=-< : pssbb
- "'   :  ps  
+ 8.   :  ls  
+(@=-< : pcsbb
+ 8'   :  ds  
 -
- _._< :  psbb
-(@='  : pssb 
- "'   :  ps  
+ 8._< :  lsbb
+(@='  : pcsb 
+ 8'   :  ds  
 -
  V  :  b 
 .|. : sbs
-(@) : psp
- "  :  p 
+d@b : lcd
+    :    
 -
 V   : b  
 .\. : sbs
-(@) : psp
- "  :  p 
+d@b : lcd
+    :    
 -
    V :    b
-  /  :   b 
-/@/  : psp 
+8 /  : l b 
+(@8  : pcd 
  '   :  s  
 -
-   _< :    bb
-/@/   : psp  
+8  _< : l  bb
+(@8   : pcd  
  '    :  s   
 =
  _  :  p 

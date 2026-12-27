@@ -84,6 +84,11 @@ it('lies still on still water, and turns the faster the more water goes by', () 
   expect(round(0.4)).toBeLessThan(90);
 });
 
+it('has nobody in it', () => {
+  for (const { empty } of play(new Moorings(), 1, () => 0.5).at(-1)!.added!)
+    expect(empty).toBe(true);
+});
+
 it('is pushed off by a click, creaks, and comes back', () => {
   const them = new Moorings();
   const [boat] = play(them, 3, () => 0.5).at(-1)!.added!;

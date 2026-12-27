@@ -2,6 +2,7 @@ import type { StreetRoute } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { formationLayout } from '../../life/formation-layout';
 import { On, Stage } from '../../scenes/stage';
+import { Walkers } from '../../scenes/walkers';
 import { LETTERS } from '../../shaders/ascii';
 import { BATONS, whistleOf, WHISTLES } from '../parade/whistle';
 import { parade } from '../parade';
@@ -109,16 +110,66 @@ describe('whoever stands in a crowd or marches', () => {
       stand!.overhead(stand!.relief, head, 0.4, 1, '!', 0xffffff);
     });
 
-  it('stands on their feet in the upper half of the screen', () => {
-    const { rows, find } = at(60, 6);
-    const [[col, row]] = find('@') as [readonly [number, number]];
-    expect(row).toBeLessThan(6);
-    expect(rows[row + 1]![col]).toBe('#');
-    expect(rows[6]!.slice(col - 1, col + 2)).toBe('| |');
+  it('goes between the characters with what they hold, where the map draws them', () => {
+    const walkers = new Walkers();
+    const draws = (stage: Stage) => {
+      const { relief, figure, overhead } = stage.stand!;
+      const [x, y] = [30.2, 6.1];
+      const head = figure(relief.at(x, y), { coat: 0xff0000, legs: 0x00ff00, hair: 0x0000ff, goes: ['one', x, y] }); // prettier-ignore
+      overhead(relief, head, 0.6, 0, '*', 0xffffff, On.lit);
+    };
+    const still = shown(draws);
+    const { rows } = shown((stage) => {
+      const view = viewOf(COLS, ROWS, WIDE, TALL);
+      walkers.open({ ...view, lngLat: (col, row) => [col * WIDE, -row * TALL] }, 10);
+      stage.walkers = walkers;
+      draws(stage);
+    });
+    expect(rows.join('').trim()).toBe('');
+    const [body, held] = walkers.agents(10);
+    const glyphs = (agent: typeof body) =>
+      agent!.drawn![0]!.figure.sizes[0]![0]!.map(([line]) => line).join('').replaceAll(' ', ''); // prettier-ignore
+    expect(glyphs(body) + glyphs(held)).toHaveLength(still.rows.join('').replaceAll(' ', '').length); // prettier-ignore
+    expect(glyphs(body)).toContain('@');
+    expect(glyphs(held)).toBe('*');
+    expect(body!.lng).toBeCloseTo(30.2);
+    // What is over their head is as far up the screen as it is on the stage.
+    expect(held!.lat).toBeGreaterThan(body!.lat);
+  });
+
+  it('has shoulders to both sides of the way they head, and hands beside those as they stride', () => {
+    const walkers = new Walkers();
+    const heads = (angle: number) => {
+      const { rows, find } = shown(({ stand }) => {
+        stand!.figure(stand!.relief.stand(60, 6), { coat: 0xff0000, legs: 0x00ff00, hair: HAIR, heads: angle }); // prettier-ignore
+      });
+      const [[c, r]] = find('@') as [readonly [number, number]];
+      return [-1, 0].map((row) => rows[r + row]!.slice(c - 1, c + 2));
+    };
+    expect(heads(Math.PI)).toEqual([' 8 ', ' @ ']);
+    expect(heads(Math.PI / 2)).toEqual(['   ', '8@8']);
+    expect(heads(Math.PI / 4)).toEqual(['  8', '8@8']);
+    let head = { across: 0, down: 0 };
+    shown((stage) => {
+      const view = viewOf(COLS, ROWS, WIDE, TALL);
+      walkers.open({ ...view, lngLat: (col, row) => [col * WIDE, -row * TALL] }, 10);
+      stage.walkers = walkers;
+      const { relief, figure } = stage.stand!;
+      head = { ...figure(relief.at(30.2, 6.1), { coat: 0xff0000, hair: HAIR, goes: ['one', 30.2, 6.1], heads: Math.PI, strides: true }) }; // prettier-ignore
+    });
+    const [body] = walkers.agents(10);
+    expect(head.down).toBeLessThan(0);
+    expect(body!.drawn![0]!.figure.walks).toEqual({
+      busy: false,
+      leans: { way: 4, head: [head.across, head.down] },
+    });
   });
 
   it('is never head down, nor lies there: from above they are a head between their shoulders', () => {
     for (const [col, row] of [
+      [60, 6],
+      [90, 5],
+      [20, 8],
       [60, 54],
       [90, 52],
       [6, 32],
@@ -129,10 +180,10 @@ describe('whoever stands in a crowd or marches', () => {
       const heads = find('@');
       expect(heads, `${col}, ${row}`).toHaveLength(1);
       const [[c, r]] = heads as [readonly [number, number]];
-      // Their hand is up beside it, and what it holds covers no face.
-      expect(rows[r]![c - 1]).toBe('#');
-      expect('/!').toContain(rows[r]![c + 1]);
+      // What their raised hand holds covers neither their face nor a shoulder.
+      expect(rows[r]!.slice(c - 1, c + 2)).toBe('8@8');
       expect(find('!')).toHaveLength(1);
+      expect(find('!')[0]![1]).not.toBe(r);
       expect(relief.footAt(c, r)).toEqual([col, row]);
       expect(Math.hypot(c - 60, r - 30)).toBeGreaterThan(Math.hypot(col - 60, row - 30));
     }

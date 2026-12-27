@@ -78,35 +78,49 @@ o o : s s
  @) :  ch
   8 :   d
 =
-@) : ph
+ 8  :  l 
+ @) :  ch
+ 8  :  d 
 -
-@- : ps
+ 8- :  ls
+ @) :  ch
+ 8  :  d 
 -
-@~ : ph
+ 8  :  l 
+ @~ :  ch
+ 8  :  d 
 -
-(@) : hph
+8@8 : pcp
 -
--@- : sps
+-8@8- : spcps
 -
-(@) : hph
+8@8 : pcp
 -
-@) : ph
+8 . : l s
+ @) :  ch
+  8 :   d
 -
-@- : ps
+8 . : l s
+ @- :  cs
+  8 :   d
 -
-@~ : ph
+8 . : l s
+ @~ :  ch
+  8 :   d
 =
 o : p
 $ kid
+ 8  :  l 
 (@) : pch
+ 8  :  d 
 -
- '* :  FF
+ 8* :  lF
 (@) : pcs
-  . :   F
+ 8. :  dF
 -
-  . :   F
+ 8. :  lF
 (@) : pcs
- '* :  FF
+ 8* :  dF
 -
  ~  :  h 
 d@b : pcp
@@ -122,30 +136,33 @@ d@b : pcp
 -
 8 . : l s
  @) :  ch
+  8 :   d
 -
 8 * : l F
  @' :  cF
+  8 :   d
 -
 8'. : lFF
  @  :  c 
+  8 :   d
 =
-o) : ph
+(o) : pch
 -
-o' : pF
+(o' : pcF
 -
-o* : pF
+(o* : pcF
 -
-o : p
+(o) : pcp
 -
-'o* : FpF
+'(o)* : FpcpF
 -
-*o' : FpF
+*(o)' : FpcpF
 -
-o) : ph
+(o) : pch
 -
-o' : pF
+(o' : pcF
 -
-o* : pF
+(o* : pcF
 =
 o : p
 `;

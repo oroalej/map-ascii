@@ -3,7 +3,7 @@
  * bulbs, and a star in the middle; on the ground presents in a ring and a fence of lights, and from a
  * large one strings of bulbs that hang out to poles all round.
  */
-import { isMark } from '../../scenes/people';
+import { isMark, roomOf } from '../../scenes/people';
 import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { goer, swung, yields } from '../shelter';
 import type { FestiveFrame } from '../types';
@@ -250,6 +250,8 @@ export function admirers(stage: Stage, { x, y, radius, own, night, sky }: Tree, 
   const { time } = stage;
   const { cover, gale } = sky.weather;
   let covered = 0;
+  const [roomX, roomY] = roomOf(stage);
+  const there: (readonly [number, number])[] = [];
   for (let i = 0; i < count; i++) {
     const id = own * 256 + i;
     // Most go home from the rain, and nearly all of the others from a storm.
@@ -263,6 +265,10 @@ export function admirers(stage: Stage, { x, y, radius, own, night, sky }: Tree, 
       : ((Math.floor(i / 2.5) + 0.32 * (i % 2.5)) / Math.ceil(count / 2.5)) * TURN + 0.4 * dice;
     const far = radius + off + (runs ? 2.2 : 3.2 + 2 * stage.dice(id, 6)) + 0.9 * stage.tall;
     const [px, py] = [x + Math.cos(turn) * far, y + Math.sin(turn) * far];
+    // Nobody stands in front of another, who would lose an arm by it.
+    if (!runs && there.some(([ox, oy]) => Math.abs(ox - px) < roomX && Math.abs(oy - py) < roomY))
+      continue;
+    if (!runs) there.push([px, py]);
     const child = runs || dice < 0.3;
     const angle = runs ? turn + (i % 2 ? 1 : -1) * (Math.PI / 2) : turn + Math.PI;
     const doing = runs ? { walks: stage.beat(5, dice) & 3 } : dice > 0.7 ? { stands: 9 } : {};

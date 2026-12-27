@@ -4,7 +4,7 @@
  * Drawn by hand like whoever walks beside it (drawings/stamps.ts), and as large.
  */
 import { artsOf } from '../drawings/stamps';
-import { facingOf, isGone } from './people';
+import { facingOf, isGone, leaves } from './people';
 import { scaleOf, type Paints, type Stage } from './stage';
 
 const DRAWN = String.raw`
@@ -185,6 +185,8 @@ export function burden(
   y: number,
   angle: number,
   bare = false,
+  /** Who walks with it on their shoulders, if somebody does. */
+  who?: string,
 ) {
   const { paints, light } = BURDENS[of];
   if (!stage.sees(x, y, 6) || (!light && isGone(stage))) return;
@@ -194,7 +196,16 @@ export function burden(
   const steps = ARTS[drawing][size]!;
   const [facing, turn] = facingOf(angle);
   const at = steps.length > 1 ? facing : 0;
-  stage.art(`${drawing}${size}/${at}`, steps[at]!, x, y, paints, { turn: steps.length > 1 ? turn : 0, bare }); // prettier-ignore
+  const turned = steps.length > 1 ? turn : 0;
+  const { walkers } = stage;
+  if (who !== undefined && walkers?.takes) {
+    // The map draws it between its characters, as it does those who carry it.
+    const { paint, accent = paint, crown = paint } = paints;
+    walkers.add(who, { x, y, angle, figure: { key: drawing, sizes: ARTS[drawing] }, colors: [paint, accent, crown], high: true }); // prettier-ignore
+    leaves(stage, `${drawing}${size}/${at}`, steps[at]!, x, y, 0, turned);
+    return;
+  }
+  stage.art(`${drawing}${size}/${at}`, steps[at]!, x, y, paints, { turn: turned, bare }); // prettier-ignore
 }
 
 /** What each of those who carry it takes, for each size, in characters: abreast of it, and from one to the next. */

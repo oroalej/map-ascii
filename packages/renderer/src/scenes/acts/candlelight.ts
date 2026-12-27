@@ -67,7 +67,7 @@ function watcher(stage: Stage, own: number, x: number, y: number, angle: number,
   const shirt = SHIRTS[Math.floor(stage.dice(own, 90) * SHIRTS.length)]!;
   const on = On.land;
   const coat = mix(shirt, DUSK, lit ? 0.45 : 0.8);
-  shouldered(stage, [coat, coat, lit ? 0xc89058 : 0x5a4030], x, y, 0, on);
+  shouldered(stage, [coat, coat, lit ? 0xc89058 : 0x5a4030], x, y, '##', on);
   if (!lit) return;
   stage.glow(x, y, HELD, GLOW, 0.3 + 0.06 * Math.sin(stage.time * 7 + own));
   const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];

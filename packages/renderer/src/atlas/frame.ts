@@ -6,6 +6,7 @@ import { cellStep, stepCell } from '../density';
 import { FIREWORKS } from '../fireworks-layout';
 import { isFocused } from '../focus';
 import type { BootStage } from '../gpu-context';
+import type { VisibleAgent } from '../life/visible-agent';
 import { lateLife } from '../late-loader';
 import { cursorWindOf } from '../life/cursor-effects';
 import { moonShown } from '../life/moon';
@@ -75,6 +76,19 @@ const SETTLE_MS = 150;
 /** How long a frame may take over fields that are new in the view, ms. */
 const FIELDS_MS = 3;
 
+/** Everybody who is drawn, with those who walk in a scene of the timeline or at an event. */
+const withStaged = (
+  atlas: AtlasState,
+  playing: ReturnType<typeof sceneNow>,
+): readonly VisibleAgent[] => {
+  const agents = agentsShown(atlas);
+  const staged = [
+    ...(atlas.events.festive?.walking ?? []),
+    ...((playing && atlas.timeline.scenes?.walking(playing.of)) || []),
+  ];
+  return staged.length ? [...agents, ...staged] : agents;
+};
+
 /** All that the drawings go by in this frame, once they have come. */
 const drawnNow = (
   atlas: AtlasState,
@@ -113,7 +127,7 @@ const drawnNow = (
       grid: cells.grid,
       placement: cells.placement,
       layers: layersShown(atlas)!,
-      agents: agentsShown(atlas),
+      agents: withStaged(atlas, playing),
       // Known before anything is drawn: whoever is left out has no shadow either.
       staged: events.festive?.draws,
       followed: atlas.travel.ride?.find(people.lifeAgents)?.agent,

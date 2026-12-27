@@ -4,13 +4,15 @@
  */
 import { STAND } from '../../life/reviewing-stand';
 import type { WindNow } from '../../life/wind';
+import { hasShoulders } from '../../scenes/crafts';
 import { clamp, dimmed, ease, mix, On, type Ink } from '../../scenes/stage';
 import { DRY, type FestiveWeather } from '../weather';
 import { looksUp } from './ranks';
 import type { Track } from './track';
 
 const WHITE: Ink = 0xffffff,
-  ROPE: Ink = 0x7a6c48;
+  ROPE: Ink = 0x7a6c48,
+  HAIR: Ink = 0xc98a54;
 /** The small flags the spectators have with them, and the paper that is thrown. */
 export const FLAGS: readonly Ink[] = [0xff4a3e, 0xffffff, 0x5a8cff, 0xffd23f];
 const PAPER: readonly Ink[] = [0xff5f8a, 0xffe05a, 0x6fd0ff, 0x8cf08a, 0xffffff];
@@ -178,9 +180,17 @@ export function stand(track: Track, head: number, { cover, gale }: FestiveWeathe
         // Bunting along its front, and a rail.
         put(n % 2 ? 'v' : track.upright[i] ? '|' : '-', n % 2 ? FLAGS[(n >> 1) % FLAGS.length]! : ROPE); // prettier-ignore
       } else if (row === 1 && count > 2) {
-        const guest = GUESTS[Math.floor(stage.dice(n, 21) * GUESTS.length)]!;
-        const up = salutes && stage.dice(n, 22) < 0.8;
-        put(n % 2 ? (up ? '"' : 'h') : '@', n % 2 && !up ? dimmed(guest, 0.35) : guest);
+        // From close by each has shoulders. Along a road that goes up the screen they share them.
+        const close = hasShoulders(stage);
+        const each = close && !track.upright[i] ? 4 : 2;
+        const [who, part] = [Math.floor(n / each), n % each];
+        const guest = GUESTS[Math.floor(stage.dice(who, 21) * GUESTS.length)]!;
+        const up = salutes && stage.dice(who, 22) < 0.8;
+        if (part === 3) put(' ', guest);
+        else if (part === 1 && each === 4) put('@', HAIR);
+        else if (part === 0 && each === 2) put('@', close ? HAIR : guest);
+        else if (up && part) put(each === 4 ? '/' : '"', guest);
+        else put(close ? '8' : 'h', dimmed(guest, close ? (part ? 0.22 : 0) : 0.35));
       } else {
         const stripe = CANOPY[(n >> (stage.wide > 1.5 ? 0 : 1)) % CANOPY.length]!;
         const billow = Math.sin(stage.time * ripples + n * 0.5 + k);

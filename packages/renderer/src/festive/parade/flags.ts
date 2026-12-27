@@ -4,7 +4,7 @@ import { ProcessionGlyph } from '../../life/procession-glyphs';
 import { clamp, ease, mix, On, type Ink } from '../../scenes/stage';
 import type { WindNow } from '../../life/wind';
 import { DRY, type FestiveWeather } from '../weather';
-import { TEMPO } from './ranks';
+import { soldier } from './ranks';
 import type { Track } from './track';
 
 const BLUE: Ink = 0x3a6cf0,
@@ -66,7 +66,7 @@ export function guard(
     const top = Math.max(stage.wide * Math.abs(cos), stage.tall * Math.abs(sin)) - DIPS * down;
     if (down > 0.3) stage.line([x, y], [x + cos * DIPS * down, y + sin * DIPS * down], GOLD, { on: On.land }); // prettier-ignore
     pennon(track, x - cos * top, y - sin * top, flies, LONG * (1 - 0.2 * down - 0.5 * hangs + 0.25 * gale), FLAGS[n % FLAGS.length]!, n, down, hangs > 0.5 ? 1.5 : gale > 0.5 ? 10 : 5.5); // prettier-ignore
-    stage.mark(x, y, '@', WHITE, On.land);
+    soldier(track, at, [WHITE, 0xdfe6f2, 0x5a6880], `colors${n}`);
   });
   return seen;
 }
@@ -124,7 +124,7 @@ export function banner(
     relief.stand(...track.cell(i, k));
     if (glyph !== '@') return relief.sheet(1.2 + 0.2 * wave, glyph, ink, On.land);
     track.put(i, k, ' ', 0);
-    stand.figure(relief, { coat: 0xdfe6f2, legs: 0x5a6880, hair: ink, step: (i + stage.beat(TEMPO)) & 1 ? 1 : 2, on: On.land }); // prettier-ignore
+    stand.figure(relief, { coat: 0xdfe6f2, legs: 0x5a6880, hair: ink, on: On.land }); // prettier-ignore
   };
   for (let i = first; i > last; i--) {
     if (!track.sees(i, 12)) continue;

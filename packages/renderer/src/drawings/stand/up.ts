@@ -15,7 +15,7 @@ import type { DrawingFrame } from '../frame';
 import { Concealed, type Mover } from '../glide';
 import { leaveOut } from '../movers/broken';
 import { dim, fits, lightOf } from '../movers/crowd';
-import { count, flagsOf, forms, drawn, list, owners, rides } from '../movers/list';
+import { count, flagsOf, forms, drawn, limbOf, list, owners, rides } from '../movers/list';
 import { placeRaised, type RaisedSlot, type Sheet, type Slot, STRIDE } from '../movers/sheet';
 import { isBlinker, Role } from '../stamps';
 import type { Lean, Raised } from './board';
@@ -38,8 +38,9 @@ const known = new WeakMap<Slot, Map<string, RaisedSlot>>();
 /** What each mover was last, part by part: they are laid out in the same order in every frame. */
 let before = new Map<number, RaisedSlot>(),
   now = new Map<number, RaisedSlot>();
-/** The first instance of each mover. */
+/** The first instance of each mover, and which of all each is but for hands and feet, which come and go. */
 const firsts = new Map<number, number>();
+const nth: number[] = [];
 /** More than any of them has. */
 const PARTS = 4096;
 
@@ -79,17 +80,21 @@ export function standUp(
   told = undefined;
   firsts.clear();
   far.length = 0;
-  for (let one = 0; one < count; one++)
-    if (owners[one]! >= 0 && !firsts.has(owners[one]!)) firsts.set(owners[one]!, one);
+  for (let one = 0, limbs = 0; one < count; one++) {
+    if (limbOf[one]! >= 0) limbs++;
+    nth[one] = one - limbs;
+    if (owners[one]! >= 0 && !firsts.has(owners[one]!)) firsts.set(owners[one]!, nth[one]!);
+  }
   let fresh = FRESH,
     late = false;
   for (const one of kept) {
     const at = one * STRIDE,
       form = forms[one],
       flat = drawn[one]!;
+    // A hand or a foot leans as the body does that it is of.
     const foot = [
-      (list[at]! + flat.cols / 2) * box[0] - offset[0]!,
-      (list[at + 1]! + flat.rows / 2) * box[1] - offset[1]!,
+      (list[at]! + flat.cols / 2 + list[at + 13]!) * box[0] - offset[0]!,
+      (list[at + 1]! + flat.rows / 2 + list[at + 14]!) * box[1] - offset[1]!,
     ] as const;
     // What rides on another, as a tarp on a stall, is over that from wherever one looks.
     const own = Math.hypot(foot[0] - tilt!.middle[0], foot[1] - tilt!.middle[1]);
@@ -109,8 +114,8 @@ export function standUp(
     let all = known.get(flat);
     if (!all) known.set(flat, (all = new Map<string, RaisedSlot>()));
     let slot = all.get(key);
-    const owner = owners[one]!;
-    const mover = owner * PARTS + one - (firsts.get(owner) ?? one);
+    const owner = limbOf[one]! < 0 ? owners[one]! : -1;
+    const mover = owner * PARTS + nth[one]! - (firsts.get(owner) ?? 0);
     if (!slot) {
       const was = owner >= 0 ? before.get(mover) : undefined;
       if (fresh <= 0 && was && sheet.raised.has(was)) [slot, late] = [was, true];
@@ -179,13 +184,15 @@ export function hideStanding(
     return (high + 1) * 4096 - one;
   };
   const each = (one: number, visit: (at: number, place: number) => void) => {
-    const { stamp, x, y } = movers[one]!;
+    const { stamp, x, y, of } = movers[one]!;
     const [col, row] = [Math.floor(x / w) + 1, Math.floor(y / h) + 1];
     const { cols, rows, cells } = stamp;
     for (let r = Math.max(0, -row); r < Math.min(rows, down - row); r++)
       for (let c = Math.max(0, -col); c < Math.min(cols, across - col); c++) {
         const at = r * cols + c,
           role = cells[at * 2 + 1]!;
+        // The margin round a hand would take a piece out of whose it is.
+        if (role === Role.clear && of! >= 0) continue;
         // The road lit up by a brake lamp has a character too.
         if (role > Role.clear || (role === Role.clear && cells[at * 2]))
           visit(at, (row + r) * across + col + c);
@@ -200,6 +207,8 @@ export function hideStanding(
       [whose[place], front[place]] = [one + 1, high];
     });
   });
+  /** How much of their light those have who are on their way in or out, for their hands and feet. */
+  const lights = new Map<number, number>();
   movers.forEach((mover, one) => {
     if (mover.stands) return;
     const { stamp, x, y, whole, mingles } = mover;
@@ -228,9 +237,15 @@ export function hideStanding(
       seen += counts;
     });
     const column = ones[one]! * STRIDE + 2;
+    // Their body is before them, as they are under it.
+    const theirs = mover.of! >= 0 ? lights.get(mover.of!) : undefined;
+    if (theirs === 0) each(one, (at) => concealed.add(one, at));
+    else if (theirs) list[column] = dim(Math.floor(list[column]!), theirs);
+    if (mover.of! >= 0) return;
     // Whoever is under something is on their way out already (movers/shown.ts).
     if (!whole || !all || list[column]! % 1) return;
     const light = lightOf(ones[one]!, fits(ones[one]!, 1 - seen / all, false, time), time);
+    if (light < 1) lights.set(ones[one]!, light);
     if (!light) each(one, (at) => concealed.add(one, at));
     else list[column] = dim(list[column]!, light);
   });

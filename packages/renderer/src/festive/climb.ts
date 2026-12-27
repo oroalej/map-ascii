@@ -6,7 +6,7 @@
  */
 import type { EmojiMood } from '@atlas/shared';
 import { sample } from '../life/random';
-import { isGone, isMark, roomOf } from '../scenes/people';
+import { alongside, isGone, isMark, roomOf } from '../scenes/people';
 import { mix, On, type Ink, type Stage } from '../scenes/stage';
 import type { Meters } from '../yards';
 import type { FestiveBubble } from './bubbles';
@@ -272,7 +272,7 @@ export function climb(): Festivity {
           walk.from !== place.trail.length
         ) {
           const [bx, by] = [Math.cos(one.angle), Math.sin(one.angle)];
-          stage.mark(x - 1.4 * bx * stage.wide, y - by * stage.tall, '#', PACKS[one.own & 3]!, On.land); // prettier-ignore
+          alongside(stage, `pack${one.own}`, x - 1.4 * bx * stage.wide, y - by * stage.tall, '#', PACKS[one.own & 3]!, On.land); // prettier-ignore
         }
         stage.aloft = false;
       });
