@@ -95,6 +95,8 @@ export type SpotGround = {
   passes(at: Point, heading: Point, length: number, across: readonly [number, number]): boolean;
   /** Whether something can lie there and be seen: on the street, or `beside` it. */
   lies(body: Body, beside: boolean): boolean;
+  /** The same beside the street, where a crown may hide it. */
+  fits(body: Body): boolean;
   /** Whether nothing is built between two places. */
   open(from: Point, to: Point): boolean;
   /** Whether someone can walk there, on the street or off it. */
@@ -241,7 +243,7 @@ export function groundFor(
 ): SpotGround {
   const frame = terrain?.origins.get(life);
   const no = () => false;
-  if (!terrain || !frame) return { quiet: no, passes: no, lies: no, open: no, walks: no };
+  if (!terrain || !frame) return { quiet: no, passes: no, lies: no, fits: no, open: no, walks: no };
   const { blocked, water, seasonal, trees, roadAccess } = terrain;
   const clear = (body: Body, of: readonly Hits[]) => {
     const { x, y, scale } = frame;
@@ -267,6 +269,9 @@ export function groundFor(
     }
     return !sways && !clear({ ...at, hx: 1, hy: 0, length: 0.1, width: 0.1 }, [trees]);
   };
+  const fits = (body: Body, beside = true) =>
+    clear(body, [...walls, ...(beside ? [roadAccess.roads] : [])]) &&
+    !fixed.some((other) => bodiesOverlap(body, other, 0.4));
   return {
     quiet({ x, y }, heading, room) {
       const street = streetAt(life.geo, { x: x * perMeter, y: y * perMeter });
@@ -284,12 +289,12 @@ export function groundFor(
       }),
     // Under a crown nobody would see it; a few of its twigs may be.
     lies: (body, beside) =>
-      clear(body, [...walls, ...(beside ? [roadAccess.roads] : [])]) &&
+      fits(body, beside) &&
       [-1, 0, 1].every((end) => {
         const far = (end * SPOT.bare * body.length) / 2;
         return !shaded({ x: body.x + body.hx * far, y: body.y + body.hy * far });
-      }) &&
-      !fixed.some((other) => bodiesOverlap(body, other, 0.4)),
+      }),
+    fits,
     open(from, { x, y }) {
       const length = Math.hypot(x - from.x, y - from.y);
       if (length < 0.5) return true;

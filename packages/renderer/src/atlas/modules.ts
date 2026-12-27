@@ -109,6 +109,7 @@ export const surfacesShow = (atlas: AtlasState, v: View): boolean => {
               answers.feelAt,
             );
           answers.breaking = new atlas.modules.touch.Breaking();
+          answers.strain = new atlas.modules.touch.Strain();
           holds.hand = new atlas.modules.touch.Hand(holds.handMap);
           answers.gusts = new atlas.modules.touch.RollingGust();
           answers.lights = new atlas.modules.touch.TrafficLights();

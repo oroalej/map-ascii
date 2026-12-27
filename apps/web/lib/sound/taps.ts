@@ -246,12 +246,16 @@ const inTemper = (sound: Answer, ways: readonly Way[], temper = 0): Answer[] =>
 /** What a gust goes through is heard from this share of its way on, s after it set off, and how loud. */
 const RUSTLE = { from: 0.15, trees: 0.5, blades: 0.3, gain: 0.5 } as const;
 
-/** How full a crown is when its leaves drown out its boughs, and how loud a bare one still rustles. */
-const CROWN = { full: 0.7, least: 0.25, bough: 0.8 } as const;
+/**
+ * How full a crown is when its leaves drown out its boughs, how loud a bare one still rustles, and how
+ * loud a bough creaks: that of a bare one, and one that gives way.
+ */
+const CROWN = { full: 0.7, least: 0.25, bough: 0.8, gives: 2 } as const;
 /** A shaken tree: its leaves, as many as are on, and the creak of the boughs that are bare. */
-function shaken(leaves: number): Answer[] {
+function shaken(leaves: number, creaks = false): Answer[] {
   const rustle = Math.min(1, Math.max(CROWN.least, leaves / CROWN.full));
-  const bare = 1 - leaves / CROWN.full;
+  // One of them is about to break off.
+  const bare = creaks ? CROWN.gives : 1 - leaves / CROWN.full;
   return [
     { name: 'shake', ...(rustle < 1 && { gain: rustle }) },
     ...(bare > 0.2 ? [{ name: 'creak', gain: CROWN.bough * bare, after: 0.1 } as const] : []),
@@ -380,7 +384,7 @@ export function answer(
   if (tap.kind === 'crown') {
     // What still sat in a wet tree comes down with its leaves.
     const drops = PATTER.map((after) => ({ name: 'drip', after, gain: 2 }) as const);
-    return [...shaken(tap.leaves), ...(tap.drips ? drops : [])];
+    return [...shaken(tap.leaves, tap.creaks), ...(tap.drips ? drops : [])];
   }
   if (tap.kind === 'cloud') {
     const gain = spent(tap.again);
@@ -497,6 +501,15 @@ export function byItself(tap: Interaction): ShotName | undefined {
   return tap.kind === 'outage' && tap.cause === 'storm' ? 'bang' : undefined;
 }
 
+/** The houses that the light comes back to, farther and farther off: when, how loud, and how fast. */
+const FLICKER = (
+  [
+    [0.3, 0.45, 1.12],
+    [1.25, 0.32, 0.94],
+    [2.3, 0.2, 1.2],
+  ] as const
+).map(([after, gain, rate]): Answer => ({ name: 'ballast', after, gain, rate }));
+
 /** A streetlight that is switched, or a brownout that begins or ends, and what the neighbors say. */
 function powerOf(tap: Extract<Interaction, { kind: 'lamp' | 'outage' }>): Answer[] {
   if (tap.kind === 'lamp')
@@ -509,6 +522,8 @@ function powerOf(tap: Extract<Interaction, { kind: 'lamp' | 'outage' }>): Answer
   return [
     ...(late ? [{ name: 'bang' } as const] : []),
     { name: tap.on ? 'clunk' : 'hum', ...(late && { after: late }) },
+    // The light flickers in one house after another before it stays.
+    ...(tap.on ? [] : FLICKER),
     ...(tap.crowd ? [voices] : []),
   ];
 }

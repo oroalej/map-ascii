@@ -40,9 +40,10 @@ export type InputIntents = {
   pointerActivity?: (left: boolean) => void;
   /**
    * A click or tap at (x, y): a press and release that barely moved. `true`: it was for something that
-   * is now over, and the next one is no second tap.
+   * is now over, and the next one is no second tap. `clicked`: when that was by its own clock, ms, however
+   * late the page gets round to it.
    */
-  tap: (point: [number, number], pointerType: string) => unknown;
+  tap: (point: [number, number], pointerType: string, clicked?: number) => unknown;
   /** Whether a quick second tap here is one more tap, as on someone being poked, and not a zoom. */
   poking?: (point: [number, number], pointerType: string) => boolean;
   /** Enter, for whoever has no pointer: whether it was for the map. */
@@ -236,7 +237,7 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
         lastTap = null;
         intents.zoom(1, fromCenter({ x, y }));
       } else {
-        const over = intents.tap([x, y], e.pointerType) === true;
+        const over = intents.tap([x, y], e.pointerType, e.timeStamp) === true;
         lastTap = over ? null : { x, y, time: e.timeStamp };
       }
     } else if (up && !grip && intents.flick) {

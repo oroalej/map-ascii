@@ -170,6 +170,8 @@ export type FestiveClick = {
   /** It is on a streetlight too, which goes on or off if nothing of theirs answers. */
   lamp?: boolean;
   feature?: FeatureInfo | null | undefined;
+  /** When it was, by the clicks' own clock, ms. */
+  clicked?: number;
 };
 
 /** Where wisps of cloud part (`Festivity.parts`), and how far round it, m; the way there from the one before it is open too where it is `joined`. */
@@ -195,6 +197,8 @@ export interface Festivity {
   fills?: boolean;
   /** Answers a click, if it is on something of its own. */
   tap?(click: FestiveClick, frame: FestiveFrame): FestiveTapKind | MainsTap | undefined;
+  /** What of its own that a click answers again and again is there: a light that it switches by its number, anything else by name. */
+  under?(at: LngLat): number | string | undefined;
   /** What of it is to be heard now. */
   sounds?(frame: FestiveFrame): readonly FestiveSound[];
   /** What its people say or feel just now, the newest first; a few seconds each (bubbles.ts). */

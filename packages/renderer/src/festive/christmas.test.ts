@@ -441,3 +441,33 @@ it('has whoever is at home speak of the storm to somebody who knocks, and no car
   expect(part.seen!(frame(48))).not.toContain('carolers');
   expect(part.bubbles!(frame(41))).toContainEqual(expect.objectContaining({ topic: 'gale' }));
 });
+
+it('has a parol count each quick click by the clicks’ own clock, and light up no more than once a second', () => {
+  const part = christmas();
+  const lamp = { forward: place(20, 60), seed: 4 };
+  const fixtures = [{ kind: 'season-lantern', lamp }] as unknown as StreetFixture[];
+  const at = (time: number) => night({ time, minutes: 22 * 60, day: 10, fixtures });
+  drawn(part, at(40), wide);
+  expect(part.under!(place(20, 60))).toBeTypeOf('number');
+  expect(part.under!(place(100, 50))).toBeUndefined();
+  const light = (time: number) => {
+    const { stage } = drawn(part, at(time), wide);
+    let all = 0;
+    for (let i = 0; i < stage.light.length; i += 4) if ((i / 4) % 200 < 40) all += stage.light[i]!;
+    return all;
+  };
+  const [full, rises] = [light(40), [] as number[]];
+  // Seven clicks a second and more, too few of them for the fuse.
+  const clicks = [40, 40.15, 40.3, 40.45];
+  for (let time = 40, was = full; time < 44; time += 0.05) {
+    if (clicks[0]! <= time) part.tap!(click(20, 60, { clicked: 1000 * clicks.shift()! }), at(time));
+    const now = light(time);
+    if (was < 0.5 * full && now >= 0.5 * full) rises.push(time);
+    was = now;
+  }
+  expect(rises.length).toBeGreaterThan(0);
+  rises.slice(1).forEach((time, i) => expect(time - rises[i]!).toBeGreaterThan(0.89));
+  // One that comes late was made in time: they are five within five seconds.
+  const does = [60, 60.7, 61.4, 62.1, 66].map((time, i) => part.tap!(click(20, 60, { clicked: 60_000 + 700 * i }), at(time))); // prettier-ignore
+  expect(does.at(-1)).toBe('light-fuse');
+});

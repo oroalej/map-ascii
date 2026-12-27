@@ -1,7 +1,7 @@
 /** Puts the marks of a brownout (mark.ts) on the cells that have no power just now. */
 import type { LightGrid } from '../life/lights';
 import { markOf } from './mark';
-import { outNow, type Outage } from './outage';
+import { darkNow, type Outage } from './outage';
 
 /**
  * Only once all else is in `out`: whatever is packed after it would take a mark for a lamp's head.
@@ -16,7 +16,7 @@ export function packOutage(
 ) {
   if (!world) return;
   const [sx, sy, ox, oy] = world;
-  const { west, north, step, size, order } = outage.block;
+  const { west, north, step, size } = outage.block;
   const mark = markOf(candles);
   const first = (edge: number, scale: number, origin: number) =>
     Math.max(0, Math.floor(edge * scale - origin));
@@ -28,7 +28,7 @@ export function packOutage(
     if (row < 0 || row >= size) continue;
     for (let c = c0; c < c1; c++) {
       const col = Math.floor(((c + 0.5 + ox) / sx - west) / step);
-      if (col < 0 || col >= size || !outNow(outage, order[row * size + col]!, now)) continue;
+      if (col < 0 || col >= size || !darkNow(outage, row * size + col, now)) continue;
       const at = (r * cols + c) * 4 + 2;
       if (!out[at]) out[at] = mark;
     }

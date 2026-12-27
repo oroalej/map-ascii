@@ -194,7 +194,7 @@ export function areaAround(lamp: BlockLamp, tiles: readonly StreetTile[]): Block
   });
   order[(SIZE / 2) * SIZE + SIZE / 2] ||= 1;
   fillHoles(order);
-  return { ...block, steps };
+  return { ...block, far: AREA.reach, steps };
 }
 
 /** Nothing that lies between them stays lit: it goes dark with what is beside it to the west. */

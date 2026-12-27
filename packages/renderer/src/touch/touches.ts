@@ -128,6 +128,8 @@ export type TouchScene = {
   dust?: number;
   /** How much the trees there still drip from the rain, 0-1 (life/drips.ts). */
   drips?: number;
+  /** A bough of the tree there gives way, or is about to (strain.ts). */
+  creaks?: boolean;
   /** Whether a brownout has taken the power there (power/outage.ts). */
   dark: boolean;
   /** How muddy the river is there, 0-1 (silt/). */
@@ -147,9 +149,9 @@ export type GroundReply =
   | { kind: 'water'; muddy?: boolean }
   /**
    * A shaken tree, and how full its crown is, with `leaves` or flowers, 0-1. `drips`: how much water
-   * still sat in it after the rain, 0-1.
+   * still sat in it after the rain, 0-1. `creaks`: one of its boughs is about to break off.
    */
-  | { kind: 'crown'; leaves: number; drips?: number }
+  | { kind: 'crown'; leaves: number; drips?: number; creaks?: true }
   /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
   | { kind: 'gust'; trees: number; blades: number; again: number }
   /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */
