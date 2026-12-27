@@ -216,7 +216,8 @@ const lightsOf = (atlas: AtlasState, tile: TileId, life: LoadedTile['life']) => 
   }
   const found = life.lamps;
   for (let i = 0; i < found.length; i += LAMP_STRIDE) {
-    const lone = LAMP_STYLES[life.lampStyles?.[i / LAMP_STRIDE] ?? 0] === 'bulb';
+    const style = LAMP_STYLES[life.lampStyles?.[i / LAMP_STRIDE] ?? 0];
+    const lone = style === 'bulb';
     const radius = (lone ? LONE_LAMP : STREETLIGHT).radius / metersPerUnit(tile);
     const [lng, lat] = tileToLngLat(tile, { x: found[i]!, y: found[i + 1]! });
     // The pool, centered out over the road.
@@ -234,6 +235,7 @@ const lightsOf = (atlas: AtlasState, tile: TileId, life: LoadedTile['life']) => 
       seed: found[i + 2] || lone ? found[i + 3]! : found[i + 3]! & 7,
       street: life.lampStreets?.[i / LAMP_STRIDE],
       ...(lone && { level: LONE_LAMP.strength }),
+      ...(style === 'lantern' && { low: true as const }),
     });
   }
   const placed = { shops: tileShops, lamps: tileLamps };

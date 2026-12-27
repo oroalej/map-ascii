@@ -118,6 +118,8 @@ export type VisibleLamp = {
   worldPool?: readonly [number, number, number, number];
   /** Seasonal fixtures provide their own glyph and need only the compact pool. */
   headless?: boolean;
+  /** It is a lantern: it hangs low, so its light doesn't go as far (life/lamp-shadows.ts `TAIL`). */
+  low?: true;
   /** It has a power of its own, which no brownout takes (power.ts). */
   own?: true;
   lng: number;

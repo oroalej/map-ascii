@@ -73,6 +73,8 @@ export function grounded(gl: GL, { shown }: Pick<DrawingFrame, 'shown'>, draw: (
 }
 
 /** So many lights of `stride` numbers each. */
+/** The light on a stage (stage-pass.ts), a texel a character, and how many characters the map has moved since. */
+export type StageLight = { texture: WebGLTexture; moved: readonly [number, number] };
 export type ColoredLights = { list: Float32Array; stride: number; count: number };
 
 export type DrawingFrame = PickGrid & {
@@ -158,6 +160,8 @@ export type DrawingFrame = PickGrid & {
   lamps?: readonly VisibleLamp[] | undefined;
   /** Lists the colored lights of the frame, as `packLights` in screens/draw.ts packs them. */
   colored?: ((frame: DrawingFrame) => ColoredLights) | undefined;
+  /** The light of what an event or a season hangs out: lanterns, strings of bulbs (festive.ts). */
+  festal?: ((programs: Programs, frame: DrawingFrame) => StageLight | undefined) | undefined;
   /** Whether a place is without power just now, for lights that only a drawing knows of. */
   unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;

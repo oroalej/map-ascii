@@ -1,7 +1,9 @@
 /**
- * Leaves in a streetlight, as they lie on the ground by night (drawings/leaf-shadows.ts): a quad a
- * lamp and tree over the picks. Each character looks back along its ray to the lamp for the leaves
- * it passes through up in the crown.
+ * Leaves in a streetlight, as they lie on the ground by night (drawings/leaf-shadows.ts). `leafShadow*` is
+ * a quad a lamp and tree in a target of a texel a character: each looks back along its ray to the lamp
+ * for the leaves it passes through up in the crown, and is as dark as the share of all the light there is
+ * that they keep off (light-field.ts). `leafShadedFragment` then puts them on the picks once, the light
+ * between them, and what houses shade.
  *
  * Taken from written accounts of leaf shade: small gaps throw round spots of light, shadows grow and
  * fray the farther they fall from a near lamp, and bare trees throw branching ones wider than the tree.
@@ -9,14 +11,16 @@
 import { MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
 import { GUST, gustGlsl } from '../../life/gusts';
+import { RULE } from '../../life/lamp-shadows';
 import { LampState } from '../../life/lights';
 import { skyNoiseGlsl } from '../../life/sky';
 import { cutGlsl } from '../../power/mark';
-import { asVec3, drawingGlsl, letters } from '../drawings';
+import { asVec3, drawingGlsl, letter, letters } from '../drawings';
 import { float } from '../float';
 import { lampSwitchGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
 import { SHADED } from './clouds';
+import { shadeGlsl } from './light-field';
 
 /** How many trees the visitor shakes at once are looked for. */
 export const SHAKEN = 3;
@@ -31,11 +35,12 @@ const LEAF = {
   /** The share of places with a leaf, in the middle of a crown and at its rim. */
   share: [0.96, 0.55],
 } as const;
-/**
- * The light: how much larger a leaf is thrown for each m from the lamp's foot; and that it goes so
- * much farther than the shadow, m, and is dimmer from this share of the way on.
- */
-const LIT = { grows: 0.012, past: 4, dims: 0.55 } as const;
+/** The light: how much larger a leaf is thrown for each m from the lamp's foot; and how much of it is light enough to read by. */
+const LIT = { grows: 0.012, full: 0.34 } as const;
+/** What a house leaves of the color of the ground behind it, where no other lamp shines. */
+const BEHIND = [0.4, 0.46, 0.66] as const;
+/** The characters a leaf is drawn with: the target holds which one, by its place here. */
+const LEAVES = ["'", ',', '%', '&', '-', '|', '/', '\\'] as const;
 /** How many fronds a palm's shadow has, and how many limbs a tree's without leaves. */
 const LIMBS = { fronds: 9, boughs: 6 } as const;
 /** How far a crown leans, m under a press of 1 (life/gusts.ts `pressAt`), and at most, of its radius. */
@@ -54,9 +59,10 @@ export const leafShadowVertex = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-layout(location = 0) in vec4 a_lamp;   // where its head is, its byte (life/lights.ts), how far it throws the shadow, m
+layout(location = 0) in vec4 a_lamp;   // where its head is, its byte (life/lights.ts), how far it would throw the shadow, m
 layout(location = 1) in vec4 a_tree;   // its trunk; its radius, m; its seed
 layout(location = 2) in vec4 a_kind;   // whether it is a palm, how many of its leaves it has, and how far from its trunk these boughs are, m
+layout(location = 3) in vec2 a_light;  // how far the lamp's light goes, m, and how bright it is
 uniform vec4 u_place;                  // those places to canvas px
 uniform vec2 u_slots;
 uniform vec2 u_box;
@@ -103,7 +109,8 @@ void main() {
   if (v_on < 0.02) return;
   vec2 stem = (trunk - lamp) / u_perMeter;
   float radius = a_tree.z, far = length(stem), times = a_lamp.w / ((far + radius) * (1.0 + a_lamp.w * GROWS));
-  v_reach = a_lamp.w + ${float(LIT.past)};
+  v_on *= a_light.y;
+  v_reach = a_light.x;
   v_at = vec4(lamp, trunk);
   v_crown = vec4(radius, times, a_kind.xy);
   v_seed = ivec2(int(a_tree.w), byte_);
@@ -128,7 +135,9 @@ void main() {
 }
 `;
 
-export const leafShadowFragment = letters(/* glsl */ `${drawingGlsl}
+const leafNumber = (glyph: string) => `${LEAVES.indexOf(glyph as (typeof LEAVES)[number])}`;
+
+export const leafShadowFragment = /* glsl */ `${drawingGlsl}
 flat in vec4 v_at;
 flat in vec4 v_crown;
 flat in ivec2 v_seed;
@@ -137,21 +146,17 @@ flat in float v_reach;
 flat in vec4 v_air;
 flat in vec4 v_ends;
 flat in vec2 v_swing;
-uniform bool u_leaves;                 // the leaves' shadows, or first the light between them
 uniform float u_time;
 uniform float u_wind;
 uniform vec2 u_windDir;
-uniform sampler2D u_picks;             // the ground's characters
-uniform sampler2D u_subAttr;
-uniform bool u_floor[${MAX_CLASSES}];      // the classes that are ground, or 1: a roof where it has a height
-uniform int u_over[${MAX_CLASSES}];
 ${cellHashGlsl}
 ${throwGlsl}
+${shadeGlsl}
 vec4 diceOf(uint h) { return vec4(uvec4(h, h >> 8u, h >> 16u, h >> 24u) & 255u) / 255.0; }
 // The stroke that runs the way of a.
 int blade(vec2 a) {
   vec2 cell = abs(a) / u_box;
-  return cell.x > 1.7 * cell.y ? '-' : cell.y > 1.7 * cell.x ? '|' : a.x * a.y > 0.0 ? '\\' : '/';
+  return cell.x > 1.7 * cell.y ? ${leafNumber('-')} : cell.y > 1.7 * cell.x ? ${leafNumber('|')} : a.x * a.y > 0.0 ? ${leafNumber('\\')} : ${leafNumber('/')};
 }
 // How far the wind and the visitor bend the crown there, m: the rim more than the middle, a gust
 // where it has come to, and each bough in its own time.
@@ -164,31 +169,25 @@ vec2 leanAt(vec2 q) {
   return (0.35 + 0.65 * r) * lean * min(1.0, ${float(LEAN.most)} * v_crown.x / max(length(lean), 0.001));
 }
 // How much of the light comes so far from the lamp's foot, m.
-float lightAt(float far) { return v_on * (1.0 - smoothstep(${float(LIT.dims)} * v_reach, v_reach, far)); }
-bool roofed(vec2 at) {
-  ivec2 sub = ivec2((at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0));
-  return u_over[classAt(at)] == 1 && texelFetch(u_subAttr, clamp(sub, ivec2(0), textureSize(u_subAttr, 0) - 1), 0).r > 0.0;
-}
+float lightAt(float far) { return v_on * fallsOff(far / v_reach, true); }
 void main() {
   vec2 at = middle();
   ivec2 slot = ivec2(gl_FragCoord.xy);
-  vec4 seen = sceneAt(at, 1.0), was = texelFetch(u_picks, slot, 0);
-  int kept = int(was.a * 255.0 + 0.5) & 127;
-  if (sparked(seen) || !u_floor[classAt(at)] || roofed(at)) discard;
-  // The walls that are seen south east of a roof (roofs.ts), and their windows.
-  if ((kept == '#' || kept == '"') && (roofed(at - u_box) || roofed(at - 2.0 * u_box) || roofed(at - 3.0 * u_box))) discard;
-
   // Back along the ray, into the crown as it would stand without the wind.
   vec2 g = (at - v_at.xy) / u_perMeter, stem = (v_at.zw - v_at.xy) / u_perMeter;
   float far = length(g), radius = v_crown.x;
-  if (far > v_reach) discard;
+  vec2 all = fieldAt(slot);
+  // How much of the light it is that comes to this place, and none behind a house.
+  float light = lightAt(far);
+  light *= 1.0 - smoothstep(0.4, 0.8, (all.y - all.x) / max(light, 0.001));
+  if (light < 0.02) discard;
   vec2 q = g / (v_crown.y * (1.0 + far * GROWS)) - stem, still = q;
   for (int i = 0; i < 3; i++) q = still - leanAt(q);
   if (length(q) > 1.35 * radius) discard;
 
   float apart = max(${float(LEAF.apart)}, ${float(LEAF.least)} * u_box.x / (u_perMeter * v_crown.y));
   ivec2 mid = ivec2(floor(q / apart)), own = ivec2(v_seed.x & 4095, v_seed.x >> 12);
-  float gust = min(length(v_air.xy) + 0.4 * max(u_wind - 0.6, 0.0), 1.5), nearest = 1.0, gap = 9.0, lit;
+  float gust = min(length(v_air.xy) + 0.4 * max(u_wind - 0.6, 0.0), 1.5), nearest = 1.0, gap = 9.0;
   int glyph = -1;
   float dark = 0.0;
   for (int i = 0; i < 9; i++) {
@@ -201,7 +200,7 @@ void main() {
     if (r > 1.0) continue;
     // Where it lies on the ground in a calm: how much light there is to shade.
     vec2 lies = thrown(stem + leaf, v_crown.y);
-    float fall = v_on * (1.0 - smoothstep(0.85, 1.0, length(lies) / v_reach));
+    float fall = smoothstep(0.0, 0.12, lightAt(length(lies)));
     // It stirs a little always, and tosses in a gust, each to its own beat.
     vec2 stir = 0.09 * (0.6 + u_wind) * vec2(sin(u_time * (0.7 + 0.5 * more.x) + 6.3 * more.y), cos(u_time * (0.6 + 0.5 * more.y) + 6.3 * more.x));
     stir += 0.24 * gust * vec2(sin(u_time * (4.0 + 2.0 * more.z) + 6.3 * more.w), cos(u_time * (3.6 + 2.0 * more.w) + 6.3 * more.z));
@@ -224,14 +223,15 @@ void main() {
       nearest = e;
       // All of one leaf is alike, so that it stands out from the next.
       dark = 0.72 + 0.4 * more.y;
-      glyph = broad < 0.8 * thick ? blade(a) : abs(w) > 0.72 ? (off.y > 0.0 ? ''' : ',') : more.x < 0.6 ? '%' : '&';
+      glyph = broad < 0.8 * thick ? blade(a) : abs(w) > 0.72 ? (off.y > 0.0 ? ${leafNumber("'")} : ${leafNumber(',')}) : more.x < 0.6 ? ${leafNumber('%')} : ${leafNumber('&')};
     } else gap = min(gap, length(off) / size);
   }
   // A palm has fronds instead, which curl over one way and narrow to their tips; and one that has
   // dropped its leaves, bare limbs that fork.
   bool palm = v_crown.z > 0.5, bare = !palm && v_crown.w < 0.6;
   float r = length(q) / radius;
-  if (glyph < 0 && r > 0.1 && r < 1.0 && (palm || bare) && diceOf(cellHash(site())).x < 2.0 * lightAt(far)) {
+  bool clear_ = false;
+  if (glyph < 0 && r > 0.1 && r < 1.0 && (palm || bare) && diceOf(cellHash(site())).x < 5.0 * light) {
     float limbs = palm ? ${float(LIMBS.fronds)} : ${float(LIMBS.boughs)}, bends = palm ? 0.7 * r * r : 0.0;
     float off = (fract((atan(q.y, q.x) + float(v_seed.x & 63) - bends) * limbs / 6.2832) - 0.5) * 6.2832 / limbs;
     float side = sign(off), fork = palm ? 0.0 : 0.3 * smoothstep(0.35, 1.0, r);
@@ -244,29 +244,71 @@ void main() {
     if (rib < thick * (bare ? 2.6 - 1.8 * r : 1.0)) glyph = blade(a);
     else if (palm && rib < 0.8 * radius * r * (1.0 - r) * v_crown.y * u_perMeter) glyph = blade(a + n);
     // So that a thin limb stands out, the light keeps a little off it.
-    else if (bare && rib < 4.0 * thick && !u_leaves) discard;
+    else if (bare && rib < 4.0 * thick) clear_ = true;
     dark = 1.0;
   }
+  // The light between them and round the shadow, and none where it is dark.
+  float shade = glyph < 0 ? 0.0 : clamp(darkOf(light, all.x), 0.0, 1.0);
+  float lit = glyph >= 0 || clear_ ? 0.0 : min(light / ${float(LIT.full)}, 1.0) * (1.0 - smoothstep(0.95, 1.3, r));
+  // Of two that fall on one place the darker one is seen: how dark, how light, where a spot of light is,
+  // and which leaf, with how dark it is above that.
+  float spot = bare || lit <= 0.0 ? 0.0 : gap < 0.12 ? 1.0 : gap < 0.42 ? 0.5 : 0.0;
+  o_pick = vec4(shade * clamp(dark, 0.0, 1.0), lit, spot, glyph < 0 ? 0.0 : (floor(shade * 15.0) * 16.0 + float(glyph) + 1.0) / 255.0);
+}
+`;
+
+/** Puts them on the ground, whose characters are still in the picks of whoever moves. */
+export const leafShadedFragment = letters(/* glsl */ `${drawingGlsl}
+uniform sampler2D u_picks;             // the ground's characters
+uniform sampler2D u_leaf;              // what \`leafShadowFragment\` has worked out
+uniform sampler2D u_subAttr;
+uniform float u_near;
+uniform bool u_floor[${MAX_CLASSES}];      // the classes that are ground, or 1: a roof where it has a height
+uniform int u_over[${MAX_CLASSES}];
+${cellHashGlsl}
+${shadeGlsl}
+const int LEAVES[${LEAVES.length}] = int[${LEAVES.length}](${LEAVES.map((glyph) => letter(glyph)).join(', ')});
+bool roofed(vec2 at) {
+  ivec2 sub = ivec2((at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0));
+  return u_over[classAt(at)] == 1 && texelFetch(u_subAttr, clamp(sub, ivec2(0), textureSize(u_subAttr, 0) - 1), 0).r > 0.0;
+}
+void main() {
+  vec2 at = middle();
+  ivec2 slot = ivec2(gl_FragCoord.xy);
+  vec4 leaf = texelFetch(u_leaf, slot, 0);
+  vec2 field = fieldAt(slot);
+  // What a house keeps off, of all the light that would be there.
+  float left = mix(1.0, (field.x + ${float(RULE.around)}) / (field.y + ${float(RULE.around)}), u_near);
+  if (leaf.r + leaf.g <= 0.0 && left > 0.95) discard;
+  vec4 seen = sceneAt(at, 1.0), was = texelFetch(u_picks, slot, 0);
+  int code = int(was.a * 255.0 + 0.5), kept = code & 127;
+  if (sparked(seen) || !u_floor[classAt(at)] || roofed(at)) discard;
+  // The walls that are seen south east of a roof (roofs.ts), and their windows.
+  if ((kept == '#' || kept == '"') && (roofed(at - u_box) || roofed(at - 2.0 * u_box) || roofed(at - 3.0 * u_box))) discard;
+  uint hash = cellHash(site() + ivec2(71, 13));
+  vec4 dice = vec4(uvec4(hash, hash >> 8u, hash >> 16u, hash >> 24u) & 255u) / 255.0;
+  float peak = max(was.r, max(was.g, was.b));
   // What is painted on a street, and its kerbs, stay what they are.
   bool line = kept == '|' || kept == '/' || kept == '\\' || kept == '_' || kept == '-' || kept == '=' || kept == '#';
-  line = line && max(was.r, max(was.g, was.b)) > 0.4;
-  if (u_leaves) {
-    if (glyph < 0) discard;
-    if (line) put(kept, was.rgb * ${asVec3(SHADED.sun)}, seen);
-    else put(glyph, ${asVec3(INK)} * dark, seen);
+  line = line && peak > 0.4;
+  int which = (int(leaf.a * 255.0 + 0.5) & 15) - 1;
+  // Where another light shines into the shadow its leaves get fewer and paler, one by one.
+  if (which >= 0 && leaf.r > 0.12 + 0.4 * dice.z) {
+    if (line) put(kept, was.rgb * mix(vec3(1.0), ${asVec3(SHADED.sun)}, leaf.r), seen);
+    else put(LEAVES[which], mix(was.rgb * ${asVec3(SHADED.sun)}, ${asVec3(INK)}, 0.4 + 0.6 * leaf.r), seen);
     return;
   }
-  // The ground in the light, between them and round the shadow.
-  vec4 dice = diceOf(cellHash(site() + ivec2(71, 13)));
-  lit = lightAt(far);
-  float round_ = 1.0 - smoothstep(0.95, 1.3, length(q) / radius);
-  if (dice.x > (bare ? 0.8 : 1.5) * lit * round_) discard;
-  bool spot = gap < 0.42 && !bare;
-  vec3 color = max(was.rgb, ${asVec3(LIGHT)} * (spot ? 1.0 : 0.8) * (0.45 + 0.55 * lit));
-  if (spot && gap < 0.12) kept = dice.y < 0.5 ? '*' : '+';
+  if (leaf.g <= 0.0 || dice.x > 1.5 * leaf.g) {
+    if (left > 0.95) discard;
+    o_pick = vec4(was.rgb * mix(${asVec3(BEHIND)}, vec3(1.0), left), was.a);
+    return;
+  }
+  bool spot = leaf.b > 0.25;
+  vec3 color = max(was.rgb, ${asVec3(LIGHT)} * (spot ? 1.0 : 0.8) * (0.3 + 0.7 * leaf.g));
+  if (leaf.b > 0.75) kept = dice.y < 0.5 ? '*' : '+';
   // A pebble as bright as this would be somebody.
-  else if (kept == ' ' || kept == '.' || kept == 'o') kept = spot || dice.y < lit ? ':' : '.';
-  else if (kept == ',' && dice.y < lit) kept = ';';
+  else if (kept == ' ' || kept == '.' || kept == 'o') kept = spot || dice.y < leaf.g ? ':' : '.';
+  else if (kept == ',' && dice.y < leaf.g) kept = ';';
   put(kept, color, seen);
 }
 `);

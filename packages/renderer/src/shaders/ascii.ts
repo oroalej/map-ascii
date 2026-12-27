@@ -29,6 +29,7 @@ import { strawGlsl, TURN } from '../life/year';
 import { bandGlsl } from './band';
 import { float } from './float';
 import { cellHashGlsl } from './hash';
+import { inkedGlsl } from './inked';
 
 /** Any of these draws an edge. */
 export const SHAPES = [...' .\'`,:;-_~^"!|/\\()<>=+*7LJTYVXodbqpP80B&%$#@'];
@@ -532,7 +533,7 @@ uniform vec3 u_rainColor;
 uniform float u_veil;          // 0-1: how far the rain is a veil over the city
 uniform float u_dark;          // 0-1: how much of the night it is
 out vec4 o_color;
-${overGlsl}
+${overGlsl}${inkedGlsl}
 // The pick's color at one of its strokes: as the scene there differs from the box as a whole.
 vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
   vec2 all = u_size * ${SCENE}.0;
@@ -548,6 +549,11 @@ void main() {
   vec4 pick = texelFetch(u_picks, slot, 0);
   int glyph = int(pick.a * 255.0 + 0.5), drop = -1;
   float lit = litAt(slot);
+  // Of a shadow that another light has thrown nothing is left in the beam: it is ground like that beside it.
+  if (lit > 0.0 && inked(pick.rgb)) {
+    pick.rgb = mix(pick.rgb, vec3(peakOf(pick.rgb)) * vec3(${BEAM.tint.map(float).join(', ')}), min(2.0 * lit, 1.0));
+    if (lit > 0.5) glyph = (glyph & 128) | ${LETTERS.indexOf(':')};
+  }
   glyph = heavier(glyph, pick.rgb, lit);
   bool drawn = glyph >= 128;
   if (drawn) glyph -= 128;

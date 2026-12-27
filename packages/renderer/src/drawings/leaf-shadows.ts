@@ -2,25 +2,31 @@
  * The shadows of leaves in a streetlight by night (shaders/drawings/leaf-shadows.ts): each lamp that
  * burns throws those of the crowns beside it over the ground behind them. Which tree is beside which
  * lamp is worked out here, and again only when the street hardware, the tiles or the leaves are
- * others. Its program is asked for once there is such a pair, so not by day.
+ * others. They are put on the ground as dark as the share of its light that they keep off (light-field.ts),
+ * so another lamp that shines there makes them fainter, or leaves none; and so is what a house shades.
  */
 import { TREE_LOOKS } from '@atlas/shared';
 import { characterMeters, isFar, ramp } from '../characters';
-import { setChangedUniforms, type GL } from '../gpu';
+import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { STREETLIGHT } from '../life/config';
 import type { StreetFixture } from '../life/fixtures';
+import { TAIL } from '../life/lamp-shadows';
 import { LampState, lightByte } from '../life/lights';
 import type { YearNow } from '../life/year';
-import { optionalProgram } from '../optional-programs';
+import { optionalProgram, type AheadLink } from '../optional-programs';
+import type { ProgramInfo } from '../program-info';
 import { EXTENT, lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import { TREE_STRIDE } from '../raster/tree-records';
 import { roadPlace } from '../roads';
-import { leafShadowFragment, leafShadowVertex, SHAKEN } from '../shaders/drawings/leaf-shadows';
+import { leafShadedFragment, leafShadowFragment, leafShadowVertex, SHAKEN } from '../shaders/drawings/leaf-shadows'; // prettier-ignore
+import { fullscreenVertex } from '../shaders/fullscreen';
 import { treeLook, treeNow, type CityTrees, type TreeTile } from '../species';
 import type { TileId } from '../tiles';
 import { eased } from '../touch/swing';
 import { crownOver, FLOOR } from '../trees';
-import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { copyPicks, drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { forgetField, lightField, linkField } from './light-field';
 
 /** Which trees are beside a lamp, m. */
 export const PAIR = {
@@ -47,9 +53,9 @@ const FAR = [1.36, 1.6] as const;
 /** How far the leaves of a shaken tree swing, m, and how much later some boughs do, s. */
 const SWING = { far: 1.4, late: 0.07 } as const;
 
-/** Numbers a pair: the lamp, its byte and how far it throws the shadow, m; the tree; how it is. */
-const PARTS = [4, 4, 4] as const;
-export const STRIDE = 12;
+/** Numbers a pair: the lamp, its byte and how far it would throw the shadow, m; the tree; how it is; the light. */
+const PARTS = [4, 4, 4, 2] as const;
+export const STRIDE = 14;
 
 /** The pairs as the shader reads them (`leafShadowVertex`), with places in the units of the tile `on`. */
 export function leafPairs(
@@ -68,7 +74,9 @@ export function leafPairs(
     if (style === 'bulb') return [];
     const { x, y } = lngLatToTile(on, ...fixture.tip);
     const past = PAIR.past[style];
-    return [{ x, y, past, byte: lightByte(fixture.state, fixture.seed) }];
+    // No shadow goes farther than the light itself.
+    const reach = STREETLIGHT.radius * (style === 'lantern' ? TAIL.low : TAIL.lamp);
+    return [{ x, y, past, reach, byte: lightByte(fixture.state, fixture.seed) }];
   });
   const out: number[] = [];
   // Whose light already falls through a tree. Its seed is the same in each tile that has it.
@@ -94,13 +102,13 @@ export function leafPairs(
           const palm = Number(TREE_LOOKS[look] === 'palm');
           const leaves = year ? treeNow(year, kind, seed).leaves : 1;
           out.push(lamp.x, lamp.y, lamp.byte, (far + radius) * past, x, y, radius, seed);
-          out.push(palm, leaves, 0, 0);
+          out.push(palm, leaves, 0, 0, lamp.reach, 1);
           if (palm || far - radius > BOUGHS.rim) continue;
           // They grow from its side of the head.
           const [east, south] = [x - lamp.x, y - lamp.y].map((way) => (way * unit) / (far || 1));
           const [bx, by] = [lamp.x + east! / unit, lamp.y + south! / unit];
           out.push(lamp.x, lamp.y, lamp.byte, BOUGHS.reach, bx, by, BOUGHS.radius, seed ^ 0x5a5a5a);
-          out.push(0, leaves * BOUGHS.leaves, (x - bx) * unit, (y - by) * unit);
+          out.push(0, leaves * BOUGHS.leaves, (x - bx) * unit, (y - by) * unit, lamp.reach, 1);
         }
       }
     }
@@ -165,39 +173,86 @@ export const leafShade = ({ view, lighting, focused, crowned }: DrawingFrame): n
     ? 0
     : lighting.u_lampShow * (1 - ramp(characterMeters(view.camera), FAR));
 
+type Target = { slots: string; leaf: WebGLTexture; framebuffer: WebGLFramebuffer };
+/** Goes with the program, and so with the context. */
+const drawn = new WeakMap<ProgramInfo, Target>();
+
+const linkLeaf = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'leaf-shadows', leafShadowVertex, leafShadowFragment);
+const linkShaded = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'leaf-shaded', fullscreenVertex, leafShadedFragment);
+export const LEAF_SHADOWS_AHEAD: readonly AheadLink[] = [linkField, linkLeaf, linkShaded];
+
 export const drawLeafShadows: Drawing = (gl, programs, targets, frame) => {
-  const { view, grid, placement, slots, ground, framebuffer } = frame;
-  const u_near = leafShade(frame);
+  forgetField(programs);
+  const { view, grid, placement, slots, ground } = frame;
+  const u_near = programs.lite ? 0 : leafShade(frame);
   if (u_near <= 0) return;
   const held = pairs(gl, programs, frame);
-  if (!held.count) return;
-  const info = optionalProgram(gl, programs, 'leaf-shadows', leafShadowVertex, leafShadowFragment);
-  if (!info) return;
-  // The ground under them is read from the characters of whoever moves, which start as a copy of it.
-  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, framebuffer);
-  gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, ground);
-  gl.useProgram(info.program);
-  const uniforms = {
-    ...drawingUniforms(targets, frame),
-    ...windUniforms(frame),
-    u_place: roadPlace(placement.tileMatrix(held.tile), targets, view, grid),
-    u_slots: slots,
-    u_picks: frame.picks,
-    u_light: targets.lightTex,
-    u_lampDay: frame.lighting.u_lampDay,
-    u_shimmer: frame.lighting.u_shimmer,
-    u_near,
-    u_shaken: shaken(frame),
-    u_floor: FLOOR,
-    u_over: crownOver(),
-    u_subAttr: targets.subBase.attrTex,
-    u_leaves: false,
-  };
-  gl.bindVertexArray(held.vao);
-  // First the light that falls between the leaves, and then the leaves of all of them.
-  for (const u_leaves of [false, true]) {
-    setChangedUniforms(info, u_leaves ? { u_leaves } : uniforms, programs.fullUniforms);
+  const [info, shaded] = [linkLeaf(gl, programs), linkShaded(gl, programs)];
+  const field = lightField(gl, programs, targets, frame);
+  if (field) gl.bindFramebuffer(gl.FRAMEBUFFER, ground);
+  if (!info || !shaded || !field) return;
+  const target = readyTarget(gl, info, slots);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+  gl.viewport(0, 0, ...slots);
+  gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
+  if (held.count) {
+    gl.useProgram(info.program);
+    setChangedUniforms(
+      info,
+      {
+        ...drawingUniforms(targets, frame),
+        ...windUniforms(frame),
+        u_place: roadPlace(placement.tileMatrix(held.tile), targets, view, grid),
+        u_slots: slots,
+        u_light: targets.lightTex,
+        u_lampDay: frame.lighting.u_lampDay,
+        u_shimmer: frame.lighting.u_shimmer,
+        u_near,
+        u_shaken: shaken(frame),
+        u_field: field,
+      },
+      programs.fullUniforms,
+    );
+    gl.bindVertexArray(held.vao);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.MAX);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, held.count);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.disable(gl.BLEND);
   }
+  // The ground under them is read from the characters of whoever moves, which start as a copy of it.
+  gl.bindFramebuffer(gl.FRAMEBUFFER, ground);
+  copyPicks(gl, frame);
+  gl.useProgram(shaded.program);
+  setChangedUniforms(
+    shaded,
+    {
+      ...drawingUniforms(targets, frame),
+      u_picks: frame.picks,
+      u_leaf: target.leaf,
+      u_field: field,
+      u_near,
+      u_floor: FLOOR,
+      u_over: crownOver(),
+      u_subAttr: targets.subBase.attrTex,
+    },
+    programs.fullUniforms,
+  );
+  gl.bindVertexArray(programs.emptyVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
 };
+
+function readyTarget(gl: GL, info: ProgramInfo, slots: readonly [number, number]): Target {
+  let target = drawn.get(info);
+  if (!target) drawn.set(info, (target = { slots: '', leaf: {}, framebuffer: gl.createFramebuffer() })); // prettier-ignore
+  if (target.slots !== slots.join()) {
+    if (target.slots) gl.deleteTexture(target.leaf);
+    target.slots = slots.join();
+    target.leaf = createTexture(gl, gl.RGBA8, gl.RGBA, ...slots);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.leaf, 0);
+  }
+  return target;
+}

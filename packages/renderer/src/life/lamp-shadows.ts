@@ -18,14 +18,8 @@ export const LAMP_SHADE = {
   over: 0.6,
   /** Each throws at most so many: of the brightest lights there. */
   each: 3,
-  /** The light there is everywhere: a lamp much fainter than this gives no shadow. */
-  around: 0.09,
-  /** Between two lamps each takes less than half of the light, but both shadows are seen. */
-  share: 0.32,
   /** By how much the last of them has to outshine the next, or it fades: else one would jump to where the other is. */
   ahead: 0.3,
-  /** From how much light on there is one, to where it is all there. */
-  from: [0.03, 0.14],
   /** The dark of the one that a full moon throws, where no lamp outshines it. */
   moon: 0.75,
   /** Whoever stands nearer than this to a light that moves with them, m, carries it. */
@@ -33,6 +27,38 @@ export const LAMP_SHADE = {
   /** What is up so high, m, is over the lights: a kite, or a bird. */
   aloft: 2.5,
 } as const;
+
+/**
+ * The one rule for all shadows by night (`shadeGlsl` says the same): a place in one has lost the light
+ * of one lamp and keeps that of all others, so how dark it is goes by the share of its light that is
+ * gone.
+ */
+export const RULE = {
+  /** The light there is everywhere: a lamp much fainter than this gives no shadow. */
+  around: 0.06,
+  /** From what share on a shadow shows, to where it is all there; between two equal lamps it is half as dark. */
+  share: [0.06, 0.62],
+  /** From how much light on there is one, to where it is all there. */
+  from: [0.03, 0.14],
+  /** How much of a floodlight's light counts: it is bright, but nobody sees where it comes from. */
+  soft: 0.3,
+  /** A full moon's are gone from where there is so much lamplight. */
+  moon: [0.02, 0.25],
+  /**
+   * How steeply the light of a lamp falls off, or of anything that shines all round, and that of a beam
+   * or a screen: so much steeper that the nearest lamp of a row outshines all the others.
+   */
+  falls: { round: 2.2, beam: 1 },
+} as const;
+/** How dark a shadow is where `own` of the light is kept off and `all` of it, with that, would be there. */
+export const darkOf = (own: number, all: number): number =>
+  ramp(own / (all + RULE.around), ...RULE.share) * ramp(own, ...RULE.from);
+
+/**
+ * How far a lamp's light still throws shadows and thins those of others, to the radius of the pool that
+ * is seen of it: some light goes on past that. Lanterns hang low and are dimmer.
+ */
+export const TAIL = { lamp: 2.1, low: 1.6 } as const;
 
 /** A light on the ground. */
 export type Light = {
@@ -45,6 +71,8 @@ export type Light = {
   half: number;
   reach: number;
   high: number;
+  /** How high up it really is, m, for the houses that are in its way. */
+  up: number;
   bright: number;
   /** A beam widens so much, m a m. */
   widens: number;
@@ -64,7 +92,7 @@ export type Light = {
 export type Ray = { light: number; fromX: number; fromY: number; far: number };
 const NONE: Ray = { light: 0, fromX: 0, fromY: 0, far: 0 };
 
-/** The same sums as the shaders that draw it: a pool of the cells (life/lights.ts), or a `wash`. */
+/** The same sums as `lightFieldFragment` (shaders/drawings/light-field.ts). */
 export function rayTo(light: Light, x: number, y: number, ray: Ray): Ray {
   ray.light = 0;
   const [dx, dy] = [x - light.x, y - light.y];
@@ -82,7 +110,7 @@ export function rayTo(light: Light, x: number, y: number, ray: Ray): Ray {
   ray.fromY = light.y - wayX * part;
   ray.far = Math.hypot(x - ray.fromX, y - ray.fromY);
   const left = Math.max(0, 1 - ray.far / reach);
-  ray.light = light.bright * left * (light.wash ? 1 : Math.sqrt(left));
+  ray.light = light.bright * left ** (round ? RULE.falls.round : RULE.falls.beam);
   if (light.widens) {
     const across = side / (Math.max(half, 0.3) + light.widens * front);
     ray.light *= Math.max(0, 1 - across * across) ** 2;
@@ -97,15 +125,16 @@ export function fallOf(far: number, high: number, tall: number): number {
 }
 
 /**
- * One shadow of somebody: how far it falls east and south to a m of height, how dark it is, how much
- * of the colored light there it takes away, 0-1, and the light it is of, or none for the moon's.
+ * One shadow of somebody: how far it falls east and south to a m of height, how much of it there is, 0-1,
+ * and the light it is of, with what comes of that to their feet, or none for the moon's. How dark it is
+ * goes by the light of each place that it falls on (`darkOf`).
  */
 export type TellShade = (
   east: number,
   south: number,
-  dark: number,
-  wash: number,
+  there: number,
   of: Light | undefined,
+  ray: Ray,
   /** The how manieth of theirs it is, from 0 on. */
   rank: number,
 ) => void;
@@ -149,18 +178,16 @@ export function shadesOf(
     found = Math.min(found + 1, LAMP_SHADE.each);
     lights.length = found;
   }
-  const { around, share, from, ahead } = LAMP_SHADE;
   for (let i = 0; i < found; i++) {
-    const { light, fromX, fromY, far } = rays[i]!;
-    let dark = (light / (sum + around)) ** share * ramp(light, ...from);
-    if (next && i === found - 1) dark *= ramp(1 - next / light, 0, ahead);
-    if (dark < 0.1 || far < 0.05) continue;
+    const ray = rays[i]!;
+    const { light, fromX, fromY, far } = ray;
+    const there = next && i === found - 1 ? ramp(1 - next / light, 0, LAMP_SHADE.ahead) : 1;
+    // It may fall to where the others shine less than here.
+    if (far < 0.05 || there * darkOf(light, light + (sum - light) / 2) < 0.1) continue;
     const of = lights[i]!;
     const falls = fallOf(far, of.high, tall) / far;
-    each((x - fromX) * falls, (y - fromY) * falls, dark, of.wash ? dark : 0, of, rank++);
+    each((x - fromX) * falls, (y - fromY) * falls, there, of, ray, rank++);
   }
   lights.length = 0;
-  if (!moon) return;
-  const dark = moon.dark * (1 - ramp(sum, 0.02, 0.25));
-  if (dark > 0.1) each(moon.east, moon.south, dark, 0, undefined, rank);
+  if (moon && moon.dark > 0.1) each(moon.east, moon.south, moon.dark, undefined, NONE, rank);
 }
