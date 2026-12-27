@@ -521,17 +521,26 @@ export class LampWave {
     const { hardware, version } = this;
     if (hardware?.of === fixtures && hardware.version === version) return hardware.out;
     const { known } = this;
+    const same = hardware?.of === fixtures ? hardware : undefined;
     const own =
-      hardware?.of === fixtures && hardware.known === known
-        ? hardware.own
+      same?.known === known
+        ? same!.own
         : fixtures.map((fixture) =>
             fixture.kind === 'streetlight' ? this.lamps.get(keyOf(...fixture.base)) : undefined,
           );
-    const looks = Float32Array.from(own, (lamp) => (lamp?.whole ? lookOf(lamp) : LIT_LOOK));
-    let out = hardware?.of === fixtures ? hardware.out : undefined;
+    // In one go, as there are thousands of them, and others with every tile that comes.
+    const looks = new Float32Array(own.length);
+    let [usual, moved] = [true, !same];
+    for (let i = 0; i < own.length; i++) {
+      const lamp = own[i];
+      if (lamp?.whole) looks[i] = lookOf(lamp);
+      usual &&= looks[i] === LIT_LOOK;
+      moved ||= looks[i] !== same!.looks[i];
+    }
+    let out = same?.out;
     // The same ones: whoever draws them need not lay them out again.
-    if (!out || looks.some((look, i) => look !== hardware!.looks[i]))
-      out = looks.every((look) => look === LIT_LOOK)
+    if (!out || moved)
+      out = usual
         ? fixtures
         : fixtures.map((fixture, i) => {
             const lamp = own[i];
