@@ -6,6 +6,8 @@ import type { AtlasState } from './state';
 vi.mock('./view', () => ({
   groundAt: (_: unknown, [x, y]: [number, number]) => [123 + x / 1e6, 13 - y / 1e6],
 }));
+const cleared = vi.hoisted(() => vi.fn());
+vi.mock('./pointer', () => ({ clearHover: cleared, clearLifePointer: vi.fn() }));
 vi.mock('./weather', () => ({ worldWind: () => ({ from: 270, dir: [1, 0], strength: 0 }) }));
 
 const emit = vi.fn();
@@ -97,4 +99,6 @@ it('hides on a flight and from afar, where a click is one like any other', () =>
   run(1);
   expect(answers.clouds!.shown).toBe(true);
   expect(told()).toEqual([true, false, true]);
+  // Whatever the mouse rested on meanwhile is no longer pointed out.
+  expect(cleared).toHaveBeenCalledTimes(2);
 });

@@ -3,6 +3,7 @@
  * pointer whether that is pressed or not, and a click sends it off and does nothing else.
  */
 import type { Grip } from '../input';
+import { clearHover, clearLifePointer } from './pointer';
 import { type AtlasState, lifeActive } from './state';
 import { groundAt } from './view';
 import { worldWind } from './weather';
@@ -63,5 +64,10 @@ export function stepCloud(atlas: AtlasState, now: number) {
     answers.touching = [...answers.touching, ...clouds.drawn()];
   if (clouds.shown === answers.cloudTold) return;
   answers.cloudTold = clouds.shown;
+  // It may come back under a mouse that rests on something.
+  if (clouds.shown) {
+    clearLifePointer(atlas);
+    clearHover(atlas);
+  }
   atlas.emit('cloudchange', clouds.shown);
 }

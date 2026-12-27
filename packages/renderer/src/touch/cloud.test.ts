@@ -97,6 +97,21 @@ it('leaves the ground wet behind it, which dries in its own time and then is for
   expect(sky.clouds.bursts()).toEqual([]);
 });
 
+it('wets as much ground as it rains on, also after a zoom', () => {
+  const sky = skyWith(20);
+  sky.run(5);
+  const near = sky.wetAt()[0]!;
+  sky.scene.zoom = 17.2;
+  sky.run(8);
+  const [rain] = sky.clouds.bursts();
+  expect(rain!.radiusM).toBeGreaterThan(2 * near.radiusM);
+  expect(sky.wetAt().at(-1)!.radiusM).toBeGreaterThan(0.75 * rain!.radiusM);
+  sky.scene.zoom = 20;
+  sky.run(8);
+  const far = sky.wetAt().find(({ radiusM }) => radiusM > 2 * near.radiusM);
+  expect(far?.wet ?? 0).toBeLessThan(0.95);
+});
+
 it('never tells the drawings of more than they know, on the longest way', () => {
   const sky = skyWith();
   for (let i = 0; i < 40; i++) {

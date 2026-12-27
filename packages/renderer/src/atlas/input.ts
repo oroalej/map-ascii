@@ -48,11 +48,13 @@ export const listen = (atlas: AtlasState) => {
     pointerActivity: (left) => {
       clicks.tapPointer = { revision: clicks.tapPointer.revision + 1, left };
     },
-    hover: (over) => {
-      // A click only sends the cloud off (little-cloud.ts), so nothing under it says that it can be clicked.
-      const point = atlas.answers.clouds?.shown ? null : over;
+    hover: (point) => {
+      // A click only sends the cloud off (little-cloud.ts), so nothing under it says that it can be
+      // clicked; but whoever minds the mouse still does.
+      const clouded = !!atlas.answers.clouds?.shown;
       if (point && !travel.flight && !travel.ride && lifeRunning(atlas)) {
-        pointer.lifeHover.pointer(point);
+        pointer.lifeHover.pointer(clouded ? null : point);
+        pointer.leash = clouded ? point : null;
         const at = atlas.dpr > 0 ? lifePointer(atlas, cssSize(atlas)) : undefined,
           css = stepCell(atlas.schedule, atlas.picture.step ?? 0);
         if (at)
@@ -66,7 +68,7 @@ export const listen = (atlas: AtlasState) => {
       } else clearLifePointer(atlas);
       if (point && travel.ride?.kind === 'dog' && !travel.flight && lifeRunning(atlas))
         pointer.leash = point;
-      if (point && !travel.ride) {
+      if (point && !travel.ride && !clouded) {
         pointer.pointerOver = true;
         pointer.picker.hover(point);
       } else clearHover(atlas);
@@ -82,7 +84,8 @@ export const listen = (atlas: AtlasState) => {
     flick: ({ from, to, speed }) => blow(atlas, { from, to, speed }),
     press: (point, pointerType) => {
       dropHold(atlas);
-      if (!modules.touch || !handsOn(atlas) || cloudAt(atlas, point)) return;
+      if (!modules.touch || !handsOn(atlas)) return;
+      if (cloudAt(atlas, point) && !atlas.answers.clouds?.shown) return;
       holds.holdGeneration = atlas.people.drawnLife?.generation;
       return (holds.hold = new modules.touch.Hold(point, pointerType, holds.holdMap));
     },

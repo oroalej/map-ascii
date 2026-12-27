@@ -62,12 +62,10 @@ export class HoldsState {
     this.holdMap = {
       whoAt(point, reach) {
         const shown = shownFrame(atlas);
-        if (
-          !shown ||
-          nameHides(point, shown) ||
-          folkloreHit(atlas.events.folkloreQuads, point, atlas.dpr)
-        )
-          return;
+        if (!shown) return;
+        // With the cloud out, a press there is about that.
+        if (nameHides(point, shown) || folkloreHit(atlas.events.folkloreQuads, point, atlas.dpr))
+          return atlas.answers.clouds?.shown ? null : undefined;
         const [across, down] = shown.reach!;
         const { agent } = pointedAgent(point, { ...shown, reach: [across * reach, down * reach] });
         return agent && describeAgent(agent) ? agent : null;

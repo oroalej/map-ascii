@@ -33,6 +33,8 @@ const LITTLE_CLOUD = {
   hurries: 1.5,
   /** The ground gets wet in rounds, each begun so far from the one before, radii. */
   apart: 0.55,
+  /** One that is so much larger or smaller than the cloud's own is another, as a share. */
+  unlike: 0.25,
   brushed: 0.06,
   /** Whoever is still or again under it minds it anew after so long. */
   again: 20,
@@ -173,6 +175,8 @@ export class LittleClouds {
     const near = LITTLE_CLOUD.apart * radiusM;
     let [round, closest]: [Wet | undefined, number] = [undefined, near];
     for (const one of this.ground) {
+      // After a zoom it rains on more ground than that, or on less.
+      if (Math.abs(one.radiusM / radiusM - 1) > LITTLE_CLOUD.unlike) continue;
       const far = apart(one.at, cloud.at);
       if (far < closest) [round, closest] = [one, far];
     }
