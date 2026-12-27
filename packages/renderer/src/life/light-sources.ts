@@ -55,7 +55,7 @@ export const SOURCES = {
   /**
    * One floodlight of a billboard, in the middle of its beam and by how high it hangs over the edge of that (`FLOODS`
    * in lamp-shadows.ts): an LED flood of 100 to 150 W, which gives 120 lm a W (makers' data sheets) and has lost a
-   * third to age and dust, so 10,000 lm. As large as those in the pictures of Naga's billboards are.
+   * third to age and dust, so 10,000 lm. As large as those in pictures of real billboards are.
    */
   board: { high: 0.6, candela: 6400, size: 0.3 },
   candle: { high: 0.9, candela: 1, size: 0.02 },
