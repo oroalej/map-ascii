@@ -2,10 +2,14 @@ import { join } from 'node:path';
 import { type ProcessionRoute } from '@atlas/shared';
 import { CityProcessions } from '@atlas/shared/schemas';
 import type { Feature, Geometry } from 'geojson';
+import { simplifyLine } from './lib/geo';
 import { readFeatures, readJson, writeJson } from './lib/io';
 import { Territory, geometryOutsideVoid } from './lib/territory';
 import { routeProcessions } from './lib/procession';
 import { files, type Step } from './step';
+
+/** Rounding moves a point this far anyway, m, so one this near the line without it says nothing. */
+const ROUNDING_M = 0.06;
 
 /** Sub-metre coordinate precision for new event geography; legacy fluvial data stays exact. */
 export function quantizeGroundRoutes(routes: readonly ProcessionRoute[]): ProcessionRoute[] {
@@ -37,7 +41,10 @@ export function quantizeGroundRoutes(routes: readonly ProcessionRoute[]): Proces
         if (dx * ey - dy * ex === 0 && dx * ex + dy * ey >= 0) vertices.splice(i, 1);
         else i++;
       }
-      return vertices.length >= 3 ? [...vertices, vertices[0]!] : rounded;
+      if (vertices.length < 3) return rounded;
+      const ring = [...vertices, vertices[0]!],
+        simple = simplifyLine(ring, ROUNDING_M);
+      return simple.length > 3 ? simple : ring;
     });
   return routes.map((route): ProcessionRoute => {
     if (route.kind === 'fluvial')
