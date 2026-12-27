@@ -26,7 +26,7 @@ export const ROUND = {
    * so far off, m, and makes so many stops in all. It has so long to get there, s, and drives so fast
    * until then, m/s.
    */
-  called: { reach: 60, stops: 3, patience: 90, pace: 9.5 },
+  called: { reach: 60, stops: 3, patience: 180, pace: 9.5 },
   /** When the first one comes, s, and the next: when one is done, or was left behind. */
   first: [2, 8],
   again: { done: [90, 180], lost: [4, 12], 'no-way': [2, 6] },
