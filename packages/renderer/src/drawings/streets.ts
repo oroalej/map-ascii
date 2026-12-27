@@ -299,6 +299,9 @@ export const linkGround = (gl: GL, programs: Programs) =>
 /** The whole ground, which a map without weather has no hurry for. */
 const linkWeather = (gl: GL, programs: Programs, foul: boolean) =>
   (foul ? optionalProgram : laterProgram)(gl, programs, 'ascii-ground-weather', fullscreenVertex, groundFragment); // prettier-ignore
+/** The whole ground in its turn, right after the fair one, while there is weather. */
+export const linkFoul = (gl: GL, programs: Programs) =>
+  !programs.foul || linkWeather(gl, programs, true);
 /** Whether there is any of what the fair ground leaves out. */
 const isFoul = (uniforms: Readonly<Record<string, unknown>>) =>
   Object.keys(WEATHER).some((name) => {
@@ -356,11 +359,6 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   const { view, layers, weather, metersPerPx, box } = frame;
   // From farther away a street is one line of the ground's own.
   if (isFar(view.camera) || !programs.roads) return;
-  const fair = linkGround(gl, programs);
-  if (!fair) return;
-  castShelter(gl, programs, targets, frame);
-  castShore(gl, programs, targets, frame);
-  const place = placeUniforms(programs.roads, targets, frame);
   const falls = {
     ...floodUniforms(weather.flood),
     u_rain: weather.rain,
@@ -369,7 +367,13 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
     ...showerUniforms(frame),
     ...mistUniforms(weather, frame.daylight, weather.mist ? fogLight(frame) : undefined),
   };
-  const ground = linkWeather(gl, programs, isFoul(falls)) ?? fair;
+  programs.foul = isFoul(falls);
+  const fair = linkGround(gl, programs);
+  if (!fair) return;
+  castShelter(gl, programs, targets, frame);
+  castShore(gl, programs, targets, frame);
+  const place = placeUniforms(programs.roads, targets, frame);
+  const ground = linkWeather(gl, programs, programs.foul) ?? fair;
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,

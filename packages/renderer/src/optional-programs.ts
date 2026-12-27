@@ -30,6 +30,12 @@ export type LinkQueue = {
   compiling?: number;
   /** A program that is good to have but that nothing waits for (`laterProgram`). */
   later?: { name: string; submit: () => void } | undefined;
+  /** The boot shaders still draw: what is asked for next to the full ones would hold those up. */
+  boot?: unknown;
+  /** The browser can't compile in the background, so every link holds the page up. */
+  blocks?: boolean;
+  /** The weather was foul when the ground was last drawn (drawings/streets.ts). */
+  foul?: boolean;
   /** A machine that is slow to compile: one at a time. */
   weak?: boolean;
   timings?: ShaderTiming[];
@@ -56,7 +62,7 @@ export const linking = (programs: LinkQueue): boolean => compiling(programs) > 0
 
 /** Whether another one has to wait for those that compile. */
 export const compilerFull = (programs: LinkQueue): boolean =>
-  compiling(programs) >= (programs.weak ? 1 : linksAtOnce());
+  !!programs.boot || compiling(programs) >= (programs.weak ? 1 : linksAtOnce());
 
 /** Whether one has finished since the last call, or none compiles: once a frame, before any is asked for. */
 export function compilerMoved(programs: LinkQueue): boolean {
@@ -80,7 +86,7 @@ export function laterProgram(
   const link = programs.optional?.get(name);
   if (link && (link.info || link.failed || link.pending!.ready()))
     return optionalProgram(gl, programs, name, vertex, fragment);
-  if (!link && programs.optional && !programs.later && !programs.weak)
+  if (!link && programs.optional && !programs.later && !programs.weak && !programs.blocks)
     programs.later = {
       name,
       submit() {
@@ -153,6 +159,7 @@ export function optionalProgram(
   }
   if (!link.pending!.ready()) {
     // Somebody does wait for it now.
+    if (link.later) programs.compiling = (programs.compiling ?? 0) + 1;
     link.later = false;
     programs.waiting = true;
     return undefined;

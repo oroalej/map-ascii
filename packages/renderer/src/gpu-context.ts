@@ -98,6 +98,11 @@ type BaseLinks = {
 export type Programs = LinkQueue & {
   /** Present until the full programs are in use; the `select` and `glyph` getters draw boot. */
   boot?: Boot;
+  /** What the queue of links goes by (optional-programs.ts `LinkQueue`). */
+  blocks?: LinkQueue['blocks'];
+  foul?: LinkQueue['foul'];
+  compiling?: number;
+  later?: LinkQueue['later'];
   /**
    * The cells' light (shaders/cell-light.ts) hasn't linked: no shadows or water depth yet.
    */
@@ -317,6 +322,7 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
     emptyVao = gl.createVertexArray();
     if (!emptyVao) throw new Error('ASCII Atlas: cannot allocate vertex array');
     const programs: Programs = {
+      blocks: !parallel,
       timings,
       timingsStart: created,
       baseLinks: links,
@@ -341,7 +347,10 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
       upgrade(wanted = false) {
         if (!programs.lite) return false;
         // Small enough to compile beside the others.
-        if (wanted && !timingOf('light')) submit('light');
+        if (wanted && !timingOf('light')) {
+          submit('light');
+          programs.compiling = (programs.compiling ?? 0) + 1;
+        }
         if (!linked('light')) return false;
         finish('light');
         programs.lite = false;

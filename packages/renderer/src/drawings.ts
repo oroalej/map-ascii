@@ -47,6 +47,7 @@ import {
   drawFarStreets,
   drawFurniture,
   drawStreets,
+  linkFoul,
   linkGround,
   linkLines,
   linkMarks,
@@ -221,7 +222,7 @@ const NEAR = [
   linkBlocks,
   linkHandover,
 ];
-const STREETS = [roadProgram, linkGround];
+const STREETS = [roadProgram, linkGround, linkFoul];
 
 /**
  * Asks for what this view is drawn with: before anything else does, since few programs compile at a

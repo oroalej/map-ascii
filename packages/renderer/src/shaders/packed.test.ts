@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
+import { signVertex } from '../screens/signs';
+import { facadeVertex } from './drawings/facades';
+import { wallVertex } from './drawings/roofs';
+import { shelterVertex } from './drawings/shelter';
+import { inkTreeVertex } from './drawings/trees';
+import { wallWeatherVertex } from './drawings/wall-weather';
 import { packedGlsl } from './packed';
+import { castVertex } from './shadows';
 
 const sources = import.meta.glob(['../**/*.ts', '!../**/*.test.ts'], {
   query: '?raw',
@@ -25,4 +32,18 @@ it('makes them whole again', () => {
   for (let short = -32767; short <= 32767; short++)
     if (Math.round(f(f(short / 32767) * 32767)) !== short) expect.fail(`${short}`);
   for (let byte = 0; byte < 256; byte++) expect(Math.round(f(f(byte / 255) * 255))).toBe(byte);
+});
+
+it('has every drawing of the walls make their records whole', () => {
+  for (const shader of [
+    castVertex,
+    facadeVertex,
+    inkTreeVertex,
+    shelterVertex,
+    signVertex,
+    wallVertex(1),
+    wallWeatherVertex,
+  ])
+    // prettier-ignore
+    expect(shader).toMatch(/shorts\(a_(who|tree)\)/);
 });

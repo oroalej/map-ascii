@@ -118,6 +118,14 @@ it('compiles more at once with cores to spare, and has a pass drawn again as eac
   expect(prepareProgram).toHaveBeenCalledOnce();
 });
 
+it('holds nothing up that the boot shaders wait for', () => {
+  cores(12);
+  const programs: LinkQueue = { optional: new Map() as OptionalLinks, boot: {} };
+  optionalProgram(context, programs, 'beds', 'v', 'f');
+  expect(prepareProgram).not.toHaveBeenCalled();
+  expect(programs.waiting).toBe(true);
+});
+
 it('leaves a program that can come later until nothing is missing, and waits for it nowhere', () => {
   const programs: LinkQueue = { optional: new Map() as OptionalLinks };
   const [first, whole] = [link(false), link(false)];
@@ -148,9 +156,12 @@ it('hurries a program that could come later once it is needed, and has none on a
   ask(optionalProgram);
   expect([linking(programs), programs.waiting]).toEqual([true, true]);
   expect(prepareProgram).toHaveBeenCalledOnce();
-  const slow: LinkQueue = { optional: new Map() as OptionalLinks, weak: true };
-  laterProgram(context, slow, 'whole', 'v', 'f');
-  expect(linkLater(slow)).toBe(false);
+  // Nor where every link holds the page up.
+  for (const why of [{ weak: true }, { blocks: true }]) {
+    const slow: LinkQueue = { optional: new Map() as OptionalLinks, ...why };
+    laterProgram(context, slow, 'whole', 'v', 'f');
+    expect(linkLater(slow)).toBe(false);
+  }
   expect(prepareProgram).toHaveBeenCalledOnce();
 });
 

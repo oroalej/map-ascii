@@ -10,6 +10,7 @@ import { cellHashGlsl } from './hash';
 import { speciesGlsl } from '../species';
 import { float } from './float';
 import { roadDistanceGlsl } from './roads';
+import { packedGlsl } from './packed';
 import { woodsPlaceGlsl } from './woods';
 
 /** What the instances are (`u_grow`): a tile's trees, a wood's, bushes, or a tile's walls. */
@@ -43,7 +44,7 @@ export const BUSH = {
 export const treePlaceGlsl = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
-layout(location = 0) in vec4 a_tree;   // trunk and radius, tile units; height, m
+layout(location = 0) in vec4 a_tree;   // trunk and radius, tile units; height, m; or a wall's ends, as shares (packed.ts)
 layout(location = 1) in vec2 a_kind;   // seed; mapped kind
 
 uniform vec4 u_place;                  // tile units to device px: scale, offset
@@ -61,11 +62,13 @@ uniform vec2 u_meterStep;
 uniform float u_perMeter;              // device px
 ${cellHashGlsl}
 ${speciesGlsl}
-${woodsPlaceGlsl}float wooded(vec2 at) { return u_wooded[groundAt(at)] ? 1.0 : 0.0; }
+${woodsPlaceGlsl}${packedGlsl}float wooded(vec2 at) { return u_wooded[groundAt(at)] ? 1.0 : 0.0; }
 struct Tree { vec2 trunk; float radius; uint seed; int look; int kind; bool wall; };
+vec4 recordOf() { return u_grow == ${Grow.walls} ? shorts(a_tree) : a_tree; }
 Tree placeTree() {
-  vec2 trunk = a_tree.xy * u_place.xy + u_place.zw;
-  float radius = max(a_tree.z * u_place.x, u_least);
+  vec4 record = recordOf();
+  vec2 trunk = record.xy * u_place.xy + u_place.zw;
+  float radius = max(record.z * u_place.x, u_least);
   // Whole as it is: with a half added, one of 24 bits rounds to the next.
   uint seed = uint(a_kind.x);
   bool wall = false;
