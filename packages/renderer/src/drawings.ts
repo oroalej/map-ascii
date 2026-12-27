@@ -24,10 +24,11 @@ import { linkGlide } from './drawings/glide';
 import { linkBridges } from './drawings/bridges';
 import { drawDrips } from './drawings/drips';
 import { linkShore, linkShoreTrees } from './drawings/shore';
-import { drawGlow } from './drawings/glow';
+import { drawGlow, linkGlow } from './drawings/glow';
 import { drawGold } from './drawings/gold';
-import { drawHeadlightShadows } from './drawings/headlight-shadows';
+import { drawHeadlightShadows, HEADLIGHT_SHADOWS_AHEAD } from './drawings/headlight-shadows';
 import { drawHeadlights, linkBeams, linkLit } from './drawings/headlights';
+import { drawLampShadows, LAMP_SHADOWS_AHEAD } from './drawings/lamp-shadows';
 import { drawLeafShadows } from './drawings/leaf-shadows';
 import {
   drawRoofs,
@@ -194,8 +195,9 @@ export const shadeGround: typeof shadeCharacters = (gl, programs, targets, given
   return shadeCharacters(gl, programs, targets, frame, ...rest);
 };
 
-/** What wet ground shows, in every frame. */
+/** The shadows in the lights of the night, and what wet ground shows, in every frame. */
 export const drawWet: Drawing = (gl, programs, targets, frame) => {
+  drawLampShadows(gl, programs, targets, leaning(programs, frame));
   drawStreaks(gl, programs, targets, frame);
   drawSteam(gl, programs, targets, frame);
   if (frame.weather.front) drawSplashLine(gl, programs, targets, leaning(programs, frame));
@@ -250,8 +252,12 @@ export const AHEAD: readonly AheadLink[] = [
   linkBridges,
   linkLeaves,
   linkDrifts,
+  // By night.
+  linkGlow,
   linkBeams,
   linkLit,
+  ...LAMP_SHADOWS_AHEAD,
+  ...HEADLIGHT_SHADOWS_AHEAD,
 ];
 
 /**

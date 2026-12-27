@@ -8,7 +8,7 @@ import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { lightOn, SHADE, shadesOf, stillCasters, tileAt, type Still } from '../life/headlight-shadows'; // prettier-ignore
 import type { Stander } from '../life/headlights';
-import { optionalProgram } from '../optional-programs';
+import { optionalProgram, type AheadLink } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { roadPlace } from '../roads';
 import { headlightShadeFragment, headlightShadeVertex, shadedFragment } from '../shaders/drawings/headlight-shadows'; // prettier-ignore
@@ -78,6 +78,12 @@ type Target = {
 /** Goes with the program, and so with the context. */
 const held = new WeakMap<ProgramInfo, Target>();
 
+const linkCast = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'headlight-shade', headlightShadeVertex, headlightShadeFragment);
+const linkShaded = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'headlight-shaded', fullscreenVertex, shadedFragment);
+export const HEADLIGHT_SHADOWS_AHEAD: readonly AheadLink[] = [linkCast, linkShaded];
+
 export const drawHeadlightShadows: Drawing = (gl, programs, targets, frame) => {
   const now = headlightsNow();
   const dark = now ? headlightShade(frame) : 0;
@@ -94,8 +100,7 @@ export const drawHeadlightShadows: Drawing = (gl, programs, targets, frame) => {
   }
   const count = packHeadlightShadows(list, now.lamps, now.standing, still, 1 / metersPerPx, dark);
   if (!count) return;
-  const cast = optionalProgram(gl, programs, 'headlight-shade', headlightShadeVertex, headlightShadeFragment); // prettier-ignore
-  const shaded = optionalProgram(gl, programs, 'headlight-shaded', fullscreenVertex, shadedFragment); // prettier-ignore
+  const [cast, shaded] = [linkCast(gl, programs), linkShaded(gl, programs)];
   if (!cast || !shaded) return;
   const target = readyTarget(gl, cast, slots);
   const uniforms = { ...drawingUniforms(targets, frame), u_beams: now.beams };

@@ -180,6 +180,9 @@ export const linkAhead = ({ modules, picture, knobs, wild, gl }: AtlasState) => 
 export const linkDrawings = (atlas: AtlasState) => {
   const { modules, picture } = atlas;
   if (!modules.drawings || !picture.programs) return;
+  // For a map that opens in the rain; from its first frame on the ground says so (drawings/streets.ts).
+  const { wetness } = atlas.weather;
+  if (wetness) picture.programs.foul ??= wetness.rain > 0 || wetness.wet > 0;
   const streets = atlas.knobs.surfaces && modules.surfaces!.surfaceStrength(atlas.camera.zoom) > 0;
   const linked = modules.drawings.linkDrawings(atlas.gl, picture.programs, atlas.camera, streets);
   if (linked !== modules.drawingsLinked) atlas.drawDirty = true;

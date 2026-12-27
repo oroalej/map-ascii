@@ -302,13 +302,16 @@ export const glowShown = (camera: CameraState, daylight: number): number =>
 const STREETS = [Lit.minor, Lit.mid, Lit.major];
 const glows = new WeakMap<Programs, Glow>();
 
+export const linkGlow = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-glow', fullscreenVertex, glowFragment);
+
 /** Gives the characters of all that stands still their light, once they are drawn. */
 export const drawGlow: Drawing = (gl, programs, targets, frame) => {
   const { glow: scene, view, grid, placement, slots } = frame;
   const night = glowShown(view.camera, frame.daylight);
   // In the legend's focus only what it has in focus is bright.
   if (!scene?.tiles.length || night <= 0 || frame.focused) return;
-  const program = optionalProgram(gl, programs, 'ascii-glow', fullscreenVertex, glowFragment);
+  const program = linkGlow(gl, programs);
   if (!program) return;
   let glow = glows.get(programs);
   if (!glow) glows.set(programs, (glow = new Glow()));

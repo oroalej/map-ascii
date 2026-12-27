@@ -35,7 +35,7 @@ export const DIMS = -1;
  * or `DIMS`.
  */
 const PARTS = [2, 4, 3] as const;
-const STRIDE = 9;
+export const STRIDE = 9;
 let list = new Float32Array(256 * STRIDE);
 let count = 0;
 /** Which of the instances each of them is, or -1. */
@@ -45,7 +45,7 @@ let cast: WebGLTexture | undefined;
 export const casters = {
   clear: () => {
     count = 0;
-    cast = undefined;
+    cast = nightly.cast = undefined;
   },
   /**
    * `one` of the instances, or -1: where its middle is and how far it reaches from there, along and
@@ -99,7 +99,9 @@ export const casters = {
     }
     count = kept;
   },
-  /** What there is, for the tests. */
+  /** What there is, `STRIDE` numbers each. */
+  now: () => ({ list, count }),
+  /** The same, for the tests. */
   all: () => Array.from({ length: count }, (_, i) => [...list.subarray(i * STRIDE, (i + 1) * STRIDE)]), // prettier-ignore
 };
 
@@ -133,10 +135,13 @@ export function sunShade(
   return ramp(sun.altitude, (shown ? FALL.leaning : FALL).low) * daylight * near * open * (1 - (weather.shaded ?? 0)) * throughFog(weather) * (1 - 0.7 * Math.min(1, weather.gloom ?? weather.rain)); // prettier-ignore
 }
 
+/** What the lights of the night shade in this frame (lamp-shadows.ts), once that is drawn. */
+export const nightly: { cast?: WebGLTexture | undefined } = {};
+
 /** What `feetGlsl` asks for; `none` is any texture, for a frame without shadows. */
 export const feetUniforms = (frame: DrawingFrame, none: WebGLTexture) => ({
-  u_shade: cast ?? none,
-  u_shaded: cast ? sunShade(frame.view.camera, frame) : 0,
+  u_shade: cast ?? nightly.cast ?? none,
+  u_shaded: cast ? sunShade(frame.view.camera, frame) : nightly.cast ? 1 : 0,
 });
 
 type Target = {
