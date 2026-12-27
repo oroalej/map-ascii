@@ -9,7 +9,7 @@ import { float } from '../shaders/float';
 export const WEEDS = {
   /** A bed: how large the places are that may have one, m, and how many do at the most. */
   bed: 13,
-  share: 0.46,
+  share: 0.3,
   /** From one ribbon to the next along the river, and how wide a lane of them is, in rows. */
   apart: 7,
   lane: 0.9,
@@ -96,7 +96,7 @@ int weedAt(float s, float off, float room, float speed, int river, vec2 side) {
         glyph = drawn;
         best = shows;
         // Fresh green at the tips, which come up into the light, dark at the root.
-        weed = mix(vec3(0.1, 0.42, 0.2), vec3(0.5, 0.86, 0.26), clamp(0.2 + 0.7 * down + 0.4 * (own.w - 0.5), 0.0, 1.0));
+        weed = mix(vec3(0.07, 0.36, 0.26), vec3(0.34, 0.78, 0.36), clamp(0.2 + 0.7 * down + 0.4 * (own.w - 0.5), 0.0, 1.0));
         // The curls of a leaf rather than a pen's stroke.
         if (glyph == '|') glyph = own.z < 0.5 ? '(' : ')';
         else if (glyph == '-' || glyph == '"') glyph = '~';

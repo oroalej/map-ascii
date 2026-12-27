@@ -35,6 +35,14 @@ export const STREAKS = {
   pale: [0.12, 0.3],
   dims: 0.5,
   full: 1.6,
+  /**
+   * From how much ground to a character, m, the river takes on the look it has from afar
+   * (characters.ts `BAND`), to where it has it: how much brighter its water is by then, and how much of
+   * the month's color it has left. In between it was lost among the roofs.
+   */
+  far: [1.4, 3.4],
+  shines: 0.75,
+  tone: 0.35,
   /** How much slower the water is by the banks. */
   banks: 0.55,
 } as const;
@@ -105,6 +113,8 @@ ${overRainGlsl}`;
 const inkGlsl = /* glsl */ `
 // Whether the current shows in this character at all: on open water, and not over a light that lies in it.
 vec3 lit;
+// 0-1: how far away it is.
+float afar() { return smoothstep(${STREAKS.far.map(float).join(', ')}, u_box.x / u_perMeter); }
 bool open_() {
   ivec2 here = ivec2(gl_FragCoord.xy);
   vec4 banks = texelFetch(u_banks, here, 0);
@@ -114,13 +124,13 @@ bool open_() {
 }
 // The color of water that runs, of what the river has in it; foam is 1 on the crest of it.
 vec3 ink(float bright, float foam) {
-  vec3 water = mix(vec3(0.3, 0.68, 1.25), u_tone.rgb * 1.1, 0.7 * u_tone.a);
+  vec3 water = mix(vec3(0.3, 0.68, 1.25), u_tone.rgb * 1.1, 0.7 * u_tone.a * mix(1.0, ${float(STREAKS.tone)}, afar()));
   water = mix(water, vec3(0.85, 1.05, 1.15), foam);
   vec2 mud = mudHere();
   water = mix(water, mudInk(vec2(mud.r, 0.0)) * 1.15, min(1.0, 1.4 * mud.r));
   // Whipped up like that, even mud has a pale foam, and it shows under the darkest sky.
   water = mix(water, vec3(1.0, 0.94, 0.82), 0.8 * foam * u_wild) * (1.0 + 0.7 * u_wild);
-  return clear(water) * bright * mix(1.0, 0.5 + 0.35 * u_moonlight, u_lamps);
+  return clear(water) * bright * (1.0 + ${float(STREAKS.shines)} * afar() * (1.0 - u_lamps)) * mix(1.0, 0.5 + 0.35 * u_moonlight, u_lamps);
 }
 `;
 
@@ -192,12 +202,14 @@ void main() {
     }
     // The wind's waves are lower where the water runs.
     float runs = smoothstep(${STREAKS.from.map(float).join(', ')}, abs(speedAt(off))) * u_near * (1.0 - u_rain);
-    if (runs < 0.05) discard;
+    float shines = ${float(STREAKS.shines)} * afar() * u_near * (1.0 - u_lamps);
+    if (runs < 0.05 && shines < 0.01) discard;
     vec4 ground = texelFetch(u_ground, ivec2(gl_FragCoord.xy), 0);
-    put(int(ground.a * 255.0 + 0.5) - 128, ground.rgb * (1.0 - ${float(STREAKS.dims)} * runs) * mix(1.0, 0.5, u_lamps), seen);
+    put(int(ground.a * 255.0 + 0.5) - 128, ground.rgb * (mix(1.0 - ${float(STREAKS.dims)} * runs, 1.0, afar() * (1.0 - u_lamps)) + shines) * mix(1.0, 0.5, u_lamps), seen);
     return;
   }
-  if (glyph == '"') glyph = ''';
+  // From afar a line of dots would be no water.
+  if (glyph == '"') glyph = afar() > float(cellHash(site() + 19) & 255u) / 256.0 ? '~' : ''';
   // Its tail thins out before it is gone.
   if (bright < 0.25) glyph = glyph == '|' ? ':' : glyph == '-' ? '.' : glyph;
   else if (glyph == '-') glyph = bright > 0.75 && foam > 0.5 ? '=' : '~';
