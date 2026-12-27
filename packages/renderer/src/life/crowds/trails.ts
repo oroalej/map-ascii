@@ -95,11 +95,12 @@ export const backAlong = (legs: readonly Leg[]): Leg[] =>
     }))
     .reverse();
 
-/** `spread`: chooses the side where both are as good, 0 to 1. */
+/** `spread`: chooses the side where both are as good, 0 to 1; `given`: the side, if it matters. */
 export function trailAlong(
   legs: readonly Leg[],
   ground: CrowdGround,
   spread: number,
+  given?: 1 | -1,
 ): Trail | undefined {
   const { step, round, beside, curb } = TRAILS;
   // The middle of the street, and how wide it is.
@@ -119,7 +120,7 @@ export function trailAlong(
   };
 
   // Which side has less to cross; a main street counts twice.
-  let side: 1 | -1 = spread < 0.5 ? 1 : -1;
+  let side: 1 | -1 = given ?? (spread < 0.5 ? 1 : -1);
   const joints = legs
     .slice(1)
     .map((on, i) => ({ at: starts[i + 1]!, into: legs[i]!.link, on: on.link }));
@@ -130,7 +131,7 @@ export function trailAlong(
       0,
     );
   const [right, left] = [cost(1), cost(-1)];
-  if (Math.abs(right - left) > 1) side = right < left ? 1 : -1;
+  if (!given && Math.abs(right - left) > 1) side = right < left ? 1 : -1;
 
   const count = Math.ceil(length / step) + 1,
     at = (i: number) => (length * i) / (count - 1);

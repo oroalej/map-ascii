@@ -349,10 +349,11 @@ const runtimeEvening = ({ home, bed, rise, dinner, tv }: EveningConfig): Runtime
   tv,
 });
 const runtimeCrowds = (
-  { tide, lines }: CrowdsConfig,
+  { tide, lines, stands }: CrowdsConfig,
   { worship = [], school = DEFAULT_SCHOOL }: LifeSchedules = {},
 ): RuntimeCrowds => ({
   ...{ tide, lines, classes: minutesOf(school.in) },
+  ...(stands && { stands: stands.map(({ id: _id, source: _source, ...stand }) => stand) }),
   mass: worship.map(({ weekdays, times }) => ({ weekdays, starts: times.map(minutesOf) })),
 });
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {

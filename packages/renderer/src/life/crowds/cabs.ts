@@ -14,9 +14,9 @@ import type { PedicabAreas } from './goals';
 import type { CrowdNet } from './net';
 import { pointOn, type Link } from './streets';
 import {
-  beside,
   laneAt,
   leadingTo,
+  onward,
   placeIn,
   spacing,
   STANDS,
@@ -40,6 +40,8 @@ export const CABS = {
   gap: 3.4,
   tired: { after: 24, gap: 1 },
   leaves: 4,
+  /** They get into the traffic no nearer than this to where a street goes on in the next tile, m. */
+  seam: 8,
 } as const;
 
 export type Curve = { points: Point[]; along: number[]; length: number };
@@ -57,6 +59,9 @@ export type Cab = Heading & {
   /** For how long it has been trying to leave, s. */
   tries: number;
   loaded: boolean;
+  /** How many are in it, and for how long it has been the first in line, s: jeepneys fill up. */
+  aboard: number;
+  stood: number;
 };
 
 /** What the cabs need of the traffic (life/world/works.ts `crashWorld`). */
@@ -106,7 +111,9 @@ function placedIn({ life, line, dir, at, length }: Lane, mover: Mover): Mover | 
 }
 /**
  * Whether one could ever get into the traffic there: not in the middle of a junction, where whoever
- * comes from beside the street would stand in everybody's way for good.
+ * comes from beside the street would stand in everybody's way for good. Nor by the edge of a tile:
+ * whoever drives up keeps its place on the other side (`reserveSeam`), and the two would wait for
+ * each other.
  */
 export function letsIn(lane: Lane, craft: Craft): boolean {
   const { life } = lane,
@@ -116,7 +123,9 @@ export function letsIn(lane: Lane, craft: Craft): boolean {
     ...{ from: 0, d: 0, x: 0, y: 0, hx: 1, hy: 0, lane: 0.3, pause: 0, rank: 0 },
     speed: 6 * speed * life.perMeter,
   });
-  return !!one && life.junctionIndex.canSpawnVehicle(one) && !trapped(life, one);
+  if (!one || !life.junctionIndex.canSpawnVehicle(one) || trapped(life, one)) return false;
+  const seam = CABS.seam * life.perMeter;
+  return [seam, -seam].every((on) => inTile({ x: one.x + one.hx * on, y: one.y + one.hy * on }));
 }
 
 type Approach = { link: Link; pull: number; lane?: Lane | undefined };
@@ -147,7 +156,7 @@ export class Cabs {
     const tiles = [...this.tiles()];
     if (known && tiles.includes(known.life)) return known;
     const { net, stand } = this,
-      p = beside(stand.link, at, 0);
+      p = onward(stand.link, at);
     const lane = laneAt(net.plan, tiles, (life, q) => this.traffic.owns(life, q), p, p);
     if (lane) this.lanes.set(key, lane);
     return lane;
@@ -155,7 +164,7 @@ export class Cabs {
   private inPlace(mover: Mover, i: number): Cab {
     return {
       ...{ mover, back: i * spacing(this.stand.craft), v: 0, rolls: false, loaded: false },
-      ...{ sees: between(CABS.sees, this.rng()), on: 0, tries: 0 },
+      ...{ sees: between(CABS.sees, this.rng()), on: 0, tries: 0, aboard: 0, stood: 0 },
       ...placeIn(this.stand, i * spacing(this.stand.craft)),
     };
   }
@@ -319,7 +328,7 @@ export class Cabs {
 
   /** Where one gets into its lane that leaves the first place. */
   private joinsAt(cab: Cab) {
-    const lane = this.lane(this.stand.head + STANDS.joins);
+    const lane = this.lane(this.stand.head + this.stand.joins);
     if (!lane) return;
     const { life } = lane,
       trial = placedIn(lane, cab.mover);

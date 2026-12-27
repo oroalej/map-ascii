@@ -5,7 +5,7 @@ import type { CrowdNet } from './net';
 import type { Place } from './streets';
 import { backAlong, doorFrom, legsOf, trailAlong, type Door, type Leg, type Trail } from './trails';
 import type { Company, CrowdScene } from './afoot';
-import type { CrowdWalkers } from './walkers';
+import type { CrowdWalkers, Trip } from './walkers';
 
 export const STREAMS = {
   /** How far a goal is at least, m. */
@@ -27,10 +27,17 @@ export type Stream = {
   /** How many are still to come, and s until the next. */
   left: number;
   wait: number;
+  /** What becomes of whoever got there, if they don't go in. */
+  then?: Trip['then'];
 };
 
-export function trailTo(net: CrowdNet, legs: readonly Leg[] | undefined, spread: number) {
-  const trail = legs && trailAlong(legs, net.ground, spread);
+export function trailTo(
+  net: CrowdNet,
+  legs: readonly Leg[] | undefined,
+  spread: number,
+  side?: 1 | -1,
+) {
+  const trail = legs && trailAlong(legs, net.ground, spread, side);
   return trail && trail.length >= STREAMS.far ? trail : undefined;
 }
 /** From a place on a street to a goal, or the other way. */
@@ -70,7 +77,7 @@ export type Who = { company: Company; pace: number; label: string; seed: number 
 /** Sends the next one of a stream. `halfway`: they are somewhere on their way already. */
 export function sendAlong(
   walkers: CrowdWalkers,
-  { trail, scene, out, in: into, most }: Stream,
+  { trail, scene, out, in: into, most, then }: Stream,
   { company, pace, label, seed }: Who,
   rng: () => number,
   halfway = false,
@@ -86,6 +93,7 @@ export function sendAlong(
       aside: between(STREAMS.aside, rng()),
       rank: rng(),
       umbrella: rng() < STREAMS.umbrella,
+      ...(then && { then }),
     },
     halfway ? from.at + rng() * (to.at - from.at) : undefined,
   );
