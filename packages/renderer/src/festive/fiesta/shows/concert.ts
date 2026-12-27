@@ -188,7 +188,7 @@ function sells(stage: Stage, { at, angle }: Stall, n: number, frame: FestiveFram
   if (!stage.sees(x, y, 8)) return;
   const on = night > 0.3 ? On.lit : 0;
   const ink = AWNINGS[n % AWNINGS.length]!;
-  if (night > 0.05) stage.glow(x, y, 5, 0xffc070, 0.95 * night);
+  if (night > 0.05) stage.glow(x, y, 5, 0xffc070, 0.95 * night, 2.4);
   const place = { x, y, cos: Math.cos(angle), sin: Math.sin(angle) };
   fill(stage, place, [Math.max(2, stage.wide / 2), Math.max(1.3, stage.tall / 2)], (u) =>
     Math.floor((u + 8) / Math.max(1, stage.wide)) & 1 ? ['#', ink, on] : [':', RIDES.cream, on],

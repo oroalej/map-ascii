@@ -228,7 +228,8 @@ export class Festive {
     const { laid, view } = this;
     const texture = laid && view && lightOf(programs, this.stage, slots);
     if (!texture) return undefined;
-    return { texture, moved: [base[0]! - view.base[0], base[1]! - view.base[1]] };
+    const { lamps } = this.stage;
+    return { texture, lamps, moved: [base[0]! - view.base[0], base[1]! - view.base[1]] };
   };
 
   /** Whether the stage has somebody of the simulation already, once its picture is on the map (drawings/agents.ts). */

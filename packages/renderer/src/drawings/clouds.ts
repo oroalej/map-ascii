@@ -17,6 +17,7 @@ import { cloudFragment } from '../shaders/drawings/clouds';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, Marked, type DrawingFrame } from './frame';
 import { swingUniforms } from '../touch/swing';
+import { fieldNow } from './light-field';
 import { castShade, SHADE, sunshine, sunShade, throughFog } from './shade';
 import { tiltUniforms } from './tilt';
 import { shadowFall } from '../sunlight';
@@ -108,6 +109,7 @@ export function shadeGround(
   // First, or whoever moves would leave the ground round them for a shadow that is not there yet.
   const info = linkClouds(gl, programs);
   if (!info) return false;
+  const field = fieldNow(programs)?.field;
   const shade = moving > 0 ? castShade(gl, programs, targets, frame) : undefined;
   const fall = shadowFall(frame.sun ?? frame.moonCast);
   const long = Math.max(shadowFall(frame.sun, !!frame.shown)[2], SHADE.least);
@@ -127,6 +129,8 @@ export function shadeGround(
       u_dark: [shade ? moving : 0, still],
       u_long: long,
       u_moonDark: moon,
+      u_known: !!field,
+      u_field: field ?? ground,
       u_gray: gray,
       u_sunny: sunshine(frame),
       u_ground: ground,

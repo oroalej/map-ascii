@@ -5,7 +5,7 @@ import { LampState } from '../life/lights';
 import { FALL } from '../sunlight';
 import type { DrawingFrame } from './frame';
 import { castPosts, posts } from './pole-shadows';
-import { POLE } from './poles';
+import { POLE } from '../life/pole-heights';
 import { casters } from './shade';
 
 const pole = (lng: number) => ({ kind: 'utility-pole', pole: { at: [lng, 0], normal: [0, 1] } });

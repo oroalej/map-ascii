@@ -8,11 +8,14 @@
  */
 import { MAX_CLASSES } from '../../classes';
 import { cloudShadowGlsl, OCTAVES, skyNoiseGlsl } from '../../life/sky';
+import { MOON } from '../../life/light-sources';
 import { SCENE } from '../../scene';
 import { asVec3, drawingGlsl, letter } from '../drawings';
+import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { leanGlsl } from '../lean';
 import { heightGlsl, leaningGlsl, Shown, SHOWN, tiltGlsl } from '../tilt';
+import { shadeGlsl } from './light-field';
 import { FROM } from './shade';
 
 /** What is left of a color in a shadow: less of the warm light than of the sky's. */
@@ -83,6 +86,7 @@ uniform sampler2D u_casts;     // what trees do, in blue, for each px of the sce
 uniform vec2 u_dark;           // how dark the one's shadow is, and the other's, 0-1
 uniform float u_long;          // how far the one's falls, m to a m of height, where it is not cut short
 uniform float u_moonDark;      // and what stands shades under the moon
+uniform bool u_known;          // whether it is known how much light of lamps comes to each character
 uniform float u_gray;          // 0-1: how gray the day is
 uniform float u_sunny;         // 0-1: how much of the sun is on the ground (sunshine.ts)
 ${cellHashGlsl}
@@ -91,7 +95,7 @@ ${cloudyGlsl}
 ${leanGlsl}
 ${tiltGlsl}
 ${leaningGlsl}
-${heightGlsl}int thinned(int glyph, float dice) {
+${heightGlsl}${shadeGlsl}int thinned(int glyph, float dice) {
 ${thins(THINNER)}
   if (u_sunny <= 0.0) return glyph;
 ${thins(DIMMER)}
@@ -132,9 +136,11 @@ float wallShadeAt(ivec2 at, vec2 mid) {
   return max(moving * u_dark.x, still * u_dark.y) * smoothstep(0.08, 0.3, faces);
 }
 // How much of a character what stands shades: the buildings, in red, and the trees.
-float moonShadeAt(vec2 at, vec2 meters, float light) {
-  // A lamp or a window outshines the moon, so nothing has a shadow of it there.
-  float dim = u_moonDark * (1.0 - smoothstep(0.25, 0.5, max(light, lightOf(sceneAt(at, 2.0).rgb))));
+float moonShadeAt(vec2 at, ivec2 slot, vec2 meters, float light) {
+  // Lamps outshine the moon: a shadow of it is as dark as its share of all the light. From farther up,
+  // where nobody asks how much there is, by how bright it looks there.
+  float own = ${float(MOON)} * u_moonDark;
+  float dim = u_known ? darkOf(own, own + fieldAt(slot).x) : u_moonDark * (1.0 - smoothstep(0.25, 0.5, max(light, lightOf(sceneAt(at, 2.0).rgb))));
   if (dim <= 0.0) return 0.0;
   float sum = 0.0;
   at -= leanAt(at, meters, castAt(at).g);
@@ -172,7 +178,7 @@ void main() {
     if (other < level && own == 1) glyph = thinned(glyph, dice);
     pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.color)}, level);
   }
-  float moon = u_moonDark > 0.0 && own != 2 ? moonShadeAt(under, meters, lightOf(pick.rgb)) : 0.0;
+  float moon = u_moonDark > 0.0 && own != 2 ? moonShadeAt(under, clamp(at - off, ivec2(0), textureSize(u_ground, 0) - 1), meters, lightOf(pick.rgb)) : 0.0;
   if (moon > ${FROM}) {
     glyph = ${letter(SHADED.fill)};
     pick.rgb = mix(pick.rgb, ${asVec3(SHADED.night)}, moon);

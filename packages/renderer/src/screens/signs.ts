@@ -3,6 +3,7 @@
  * (shaders/drawings/facades.ts): each throws its own color on the sidewalk before it, on whoever goes
  * by there and up the wall across the street. It adds up with that of the screens and lamps (draw.ts).
  */
+import { SEEN } from '../life/light-sources';
 import { cutGlsl } from '../power/mark';
 import { EXTENT } from '../raster/tile-space';
 import { drawingGlsl } from '../shaders/drawings';
@@ -13,7 +14,7 @@ import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 import { packedGlsl } from '../shaders/packed';
 import { Shown, tiltGlsl } from '../shaders/tilt';
-import { Made, WASH } from './shaders';
+import { Made } from './shaders';
 
 export const SIGN_LIGHT = {
   /** How far it reaches, m, how bright it is right at the board, and how high that hangs, m. */
@@ -118,7 +119,10 @@ void main() {
     all += hue / max(hue.r, max(hue.g, hue.b)) * light;
   }
   all *= ${float(SIGN_LIGHT.bright)} * u_shows;
-  if (max(all.r, max(all.g, all.b)) < ${float(WASH.least / 2)}) discard;
+  float peak = max(all.r, max(all.g, all.b));
+  if (peak < 0.03) discard;
+  // As much light as looks so bright, for it to add up with that of others.
+  all *= pow(${float(SEEN.full / SEEN.from)}, min(peak, 1.0) - 1.0) / peak;
   // From the nearest of the wall, if nothing is in the way.
   vec2 start = v_wall.xy + along * clamp(side * u_perMeter, 0.0, size) + v_out * 0.8 * u_perMeter;
   if (!own) for (int i = 0; i < ${SIGN_LIGHT.looks}; i++) {

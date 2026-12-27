@@ -20,6 +20,7 @@ import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
+import type { StageLamp } from '../scenes/stage';
 import type { Heave, LngLat } from '../wildlife/scene';
 import type { CityTrees } from '../species';
 import type { Slapping } from '../storm/sights';
@@ -72,8 +73,12 @@ export function grounded(gl: GL, { shown }: Pick<DrawingFrame, 'shown'>, draw: (
   gl.disable(gl.STENCIL_TEST);
 }
 
-/** The light on a stage (stage-pass.ts), a texel a character, and how many characters the map has moved since. */
-export type StageLight = { texture: WebGLTexture; moved: readonly [number, number] };
+/** The light on a stage (stage-pass.ts), a texel a character, and its lamps, m from its corner; and how many characters the map has moved since. */
+export type StageLight = {
+  texture: WebGLTexture;
+  lamps: readonly StageLamp[];
+  moved: readonly [number, number];
+};
 /** So many lights of `stride` numbers each. */
 export type ColoredLights = { list: Float32Array; stride: number; count: number };
 
@@ -156,6 +161,8 @@ export type DrawingFrame = PickGrid & {
   screens?: readonly LitScreen[] | undefined;
   /** The lines of fire that creep over the fields by night (fields/burning.ts). */
   fieldFires?: readonly FieldFire[] | undefined;
+  /** Where the lightning whose light is on the map now has struck something in view (storm/bolt.ts). */
+  struck?: LngLat | undefined;
   /** The strings of bulbs where people sit outside (nightlife/lights.ts). */
   nightLights?: readonly NightLight[] | undefined;
   /** The lamps and shops that light the cells while it is dark (life/lights.ts `packLights`). */

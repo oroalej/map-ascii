@@ -277,7 +277,8 @@ const CRIB_INKS: Readonly<Record<string, Ink>> = {
 export function crib(stage: Stage, x: number, y: number, night: number, cheer: number) {
   if (!stage.sees(x, y, 12)) return;
   const breath = 0.9 + 0.1 * Math.sin(stage.time * 1.4);
-  if (night > 0.3) stage.glow(x, y + 1, 7 + 5 * cheer, WARM, (0.8 + 0.4 * cheer) * night * breath);
+  if (night > 0.3)
+    stage.glow(x, y + 1, 7 + 5 * cheer, WARM, (0.8 + 0.4 * cheer) * night * breath, 2.2);
   const { wide, tall } = stage;
   const on = On.lit;
   if (wide > 0.9) {

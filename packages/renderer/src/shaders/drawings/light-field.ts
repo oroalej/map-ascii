@@ -1,111 +1,158 @@
 /**
- * How much light comes to each character of the ground by night (drawings/light-field.ts): a quad a light,
- * added up. Red is what comes there, green what would if no house stood in its way. `shadeGlsl` is the rule
- * that all shadows by night go by, `darkOf` in life/lamp-shadows.ts for shaders.
+ * How much light comes to each character of the ground by night (drawings/light-field.ts), lux: a quad a
+ * light, added up. Red is all of it, finely, for where there is little; green the same, coarsely; blue
+ * what there would be if no house stood in its way; and alpha how much of it is cool, as white tubes are.
+ * `comesGlsl` is `rayTo` of life/lamp-shadows.ts for shaders, and `shadeGlsl` the rule that all shadows by
+ * night go by, its `darkOf`.
  */
 import { SUB } from '../../glyphs/select';
-import { RULE } from '../../life/lamp-shadows';
+import { Form, LAMP_SHADE, SPILL } from '../../life/lamp-shadows';
+import { AROUND, LEAST, stageGlsl, WALL_LIGHT } from '../../life/light-sources';
 import { drawingGlsl } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { walledGlsl } from './headlights';
 
-/** Which houses stop a light: none, all but its own, or all. */
-export const Walls = { none: 0, others: 1, all: 2 } as const;
-/** How much of the light on a stage counts as a lamp's. */
-const STAGE = 0.8;
-/** The most light that a texel holds, where a street of shops and a lamp at full is 1 each. */
-const HOLDS = 3;
+/** How much light a texel holds, lux: finely, coarsely, and without the houses. */
+export const HOLDS = { fine: 6, coarse: 96, bare: 48 } as const;
 /** So many looks for a house in its way, and how much higher than the ray it has to be, m. */
 const LOOKS = { count: 12, slack: 0.4 } as const;
+/** Texels a light: `packSources` in drawings/light-field.ts writes them. */
+export const TEXELS = 6;
 
-const fallsGlsl = /* glsl */ `
-// What is left of a light so far off, of how far it reaches.
-float fallsOff(float far, bool round) { return pow(max(1.0 - far, 0.0), round ? ${float(RULE.falls.round)} : ${float(RULE.falls.beam)}); }
-`;
-/** Needs `u_field`. */
-export const shadeGlsl = /* glsl */ `${fallsGlsl}uniform sampler2D u_field;             // the light there (light-field.ts)
-// All of it that comes to a character, and all that would without a house in its way.
-vec2 fieldAt(ivec2 at) { return texelFetch(u_field, at, 0).rg * ${float(HOLDS)}; }
-// How dark a shadow is that keeps so much of all the light off, 0-1.
-float darkOf(float own, float all) {
-  return smoothstep(${RULE.share.map(float).join()}, own / (max(all, own) + ${float(RULE.around)})) * smoothstep(${RULE.from.map(float).join()}, own);
+/** A light, and how much of it comes to a place. */
+export const comesGlsl = /* glsl */ `${stageGlsl}
+struct Lamp {
+  vec2 at, way;                        // m from the canvas's corner, and the way it shines, 1 long, or 0
+  float across, along, reach, high;    // half how large it is, how far it is followed and how high it is, m
+  float candela, size, widens, near;
+  int form;                            // life/lamp-shadows.ts \`Form\`
+  float cool;                          // 0-1
+  bool inside, wash, lamps;            // whether it comes out of a house, is a colored one, and is a vehicle's headlights
+  vec3 left, right;                    // its color at its two ends
+};
+// How much of it comes to a place, lux, and from which part of it.
+float comes(Lamp l, vec2 at, out vec2 from) {
+  vec2 off = at - l.at, aside = vec2(l.way.y, -l.way.x);
+  float front = dot(off, l.way), side = dot(off, aside);
+  from = l.at;
+  if ((l.form == ${Form.panel} || l.form == ${Form.beam}) && front <= 0.0) return 0.0;
+  from += aside * clamp(side, -l.across, l.across) + l.way * clamp(front, -l.along, l.along);
+  vec2 ray = at - from;
+  float square = dot(ray, ray), so = sqrt(square) / l.reach;
+  if (so >= 1.0) return 0.0;
+  if (l.form == ${Form.soft}) return ${float(WALL_LIGHT)} * l.candela * (1.0 - so);
+  if (l.form == ${Form.stage}) return stageLux(min(l.candela * (1.0 - so) * (1.0 - so), 1.0));
+  float far = square + l.high * l.high, lux = l.candela * l.high / far;
+  if (l.form == ${Form.panel}) lux *= front / (far + l.across * l.across);
+  else if (l.form == ${Form.line}) lux *= 2.0 * l.across / sqrt(far + l.across * l.across);
+  else lux /= sqrt(far);
+  if (l.form == ${Form.beam}) {
+    float wide = max(l.across, 0.3), part = side / (wide + l.widens * front), aside_ = side / (wide + ${float(SPILL.widens)} * front);
+    lux *= max(1.0 - part * part, 0.0) * square / (square + l.near * l.near) + ${float(SPILL.share)} * max(1.0 - aside_ * aside_, 0.0);
+  }
+  return lux * (1.0 - smoothstep(${float(LAMP_SHADE.fades)}, 1.0, so));
 }
-// And the moon's, of which a lamp leaves nothing.
-float moonDark(float dark, float all) { return dark * (1.0 - smoothstep(${RULE.moon.map(float).join()}, all)); }
 `;
 
-export const lightFieldVertex = /* glsl */ `#version 300 es
-precision highp float;
-precision highp int;
-layout(location = 0) in vec4 a_at;     // where it is, in characters, and the way it shines; 0: all round
-layout(location = 1) in vec4 a_size;   // how far it reaches, half its width and how high it is, m; how bright
-layout(location = 2) in vec4 a_form;   // how a beam widens, m a m; whether it lights both sides; whether it is all the light on the season's stage (festive.ts); which \`Walls\` stop it
-uniform vec2 u_slots;
-uniform vec2 u_box;
-uniform float u_perMeter;
-flat out vec4 v_at;
-flat out vec4 v_size;
-flat out vec4 v_form;
-void main() {
-  v_at = a_at;
-  v_size = a_size;
-  v_form = a_form;
-  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
-  gl_Position = vec4((a_at.xy + corner * (a_size.x + a_size.y) * u_perMeter / u_box) / u_slots * 2.0 - 1.0, 0.0, 1.0);
-  if (a_form.z > 0.0) gl_Position = vec4(corner, 0.0, 1.0);
+/** The light of that number in the frame's list. Needs `comesGlsl`. */
+export const lampsGlsl = /* glsl */ `
+uniform sampler2D u_lights;            // all of them, ${TEXELS} texels each (drawings/light-field.ts)
+Lamp lampOf(int which) {
+  vec4 a = texelFetch(u_lights, ivec2(0, which), 0), b = texelFetch(u_lights, ivec2(1, which), 0), c = texelFetch(u_lights, ivec2(2, which), 0);
+  vec4 d = texelFetch(u_lights, ivec2(3, which), 0);
+  return Lamp(a.xy, a.zw, b.x, b.y, b.z, b.w, c.x, c.y, c.z, c.w, int(d.x), d.y, d.z > 0.5, mod(d.w, 2.0) > 0.5, d.w > 1.5,
+    texelFetch(u_lights, ivec2(4, which), 0).rgb, texelFetch(u_lights, ivec2(5, which), 0).rgb);
 }
 `;
 
-export const lightFieldFragment = /* glsl */ `${drawingGlsl}${fallsGlsl}
-flat in vec4 v_at;
-flat in vec4 v_size;
-flat in vec4 v_form;
-uniform sampler2D u_festal;            // the light on the season's stage, as it was last drawn
-uniform ivec2 u_moved;                 // how many characters the map has moved since
-${walledGlsl}
-${cellHashGlsl}
+/** Whether a house keeps a light off a place. Needs \`walledGlsl\`, \`cellHashGlsl\` and \`comesGlsl\`. */
+export const housedGlsl = /* glsl */ `
 float builtAt(vec2 at) {
   if (!walled(at)) return 0.0;
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   return texelFetch(u_subAttr, clamp(ivec2(sub), ivec2(0), textureSize(u_subAttr, 0) - 1), 0).r * 255.0;
 }
+// Whether one is higher than the ray from there, so high up, to a place on the ground, canvas px.
+bool housed(vec2 from, float high, bool inside, vec2 at, float dice) {
+  bool outside = !inside;
+  for (int i = 0; i < ${LOOKS.count}; i++) {
+    float so = (float(i) + dice) / ${float(LOOKS.count)}, built = builtAt(mix(from, at, so));
+    if (built <= 0.0) outside = true;
+    else if (outside && built > high * (1.0 - so) + ${float(LOOKS.slack)}) return true;
+  }
+  return false;
+}
+`;
+
+/** How dark a shadow is that keeps so much of all the light off, lux, 0-1. */
+export const darkGlsl = /* glsl */ `
+float darkOf(float own, float all) {
+  return own / (max(all, own) + ${float(AROUND)}) * smoothstep(${LEAST.map(float).join()}, own);
+}
+`;
+/** Needs `u_field`. */
+export const shadeGlsl = /* glsl */ `uniform sampler2D u_field;             // the light there (light-field.ts)
+${darkGlsl}// All of it that comes to a character, all that would without a house in its way, and the share that is cool.
+vec3 fieldAt(ivec2 at) {
+  vec4 field = texelFetch(u_field, at, 0);
+  float all = field.r < 0.99 ? field.r * ${float(HOLDS.fine)} : field.g * ${float(HOLDS.coarse)};
+  return vec3(all, max(all, field.b * ${float(HOLDS.bare)}), min(field.a / max(field.g, 0.004), 1.0));
+}
+`;
+
+/** One quad of the stage's light, or a light each, from \`u_first\` on. */
+export const lightFieldVertex = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform int u_first;                   // which of the lights the first one is; below 0 it is the light on the season's stage (festive.ts)
+uniform vec2 u_slots;
+uniform vec2 u_box;
+uniform vec2 u_offset;
+uniform float u_perMeter;
+flat out int v_which;
+${comesGlsl}${lampsGlsl}
 void main() {
-  if (v_form.z > 0.0) {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
+  v_which = u_first < 0 ? -1 : u_first + gl_InstanceID;
+  gl_Position = vec4(corner, 0.0, 1.0);
+  if (v_which < 0) return;
+  Lamp l = lampOf(v_which);
+  float wide = l.reach + l.across + l.along;
+  vec2 out_ = corner * wide;
+  // What shines one way has nothing behind it, and a beam little beside it.
+  if (l.form == ${Form.panel} || l.form == ${Form.beam}) {
+    float aside = l.form == ${Form.beam} ? max(l.across, 0.3) + max(l.widens, ${float(0.45)}) * l.reach : wide;
+    out_ = l.way * (corner.x > 0.0 ? l.reach : 0.0) + vec2(l.way.y, -l.way.x) * corner.y * aside;
+  }
+  gl_Position.xy = ((l.at + out_) * u_perMeter + u_offset) / u_box / u_slots * 2.0 - 1.0;
+}
+`;
+
+export const lightFieldFragment = /* glsl */ `${drawingGlsl}
+flat in int v_which;
+uniform sampler2D u_festal;            // the light on the season's stage, as it was last drawn
+uniform ivec2 u_moved;                 // how many characters the map has moved since
+${comesGlsl}${lampsGlsl}
+${walledGlsl}
+${cellHashGlsl}${housedGlsl}
+void main() {
+  if (v_which < 0) {
     ivec2 on = ivec2(gl_FragCoord.xy) + u_moved;
     if (on != clamp(on, ivec2(0), textureSize(u_festal, 0) - 1)) discard;
     vec3 hung = texelFetch(u_festal, on, 0).rgb;
-    o_pick = vec4(vec2(max(hung.r, max(hung.g, hung.b))) * ${float(STAGE / HOLDS)}, 0.0, 1.0);
+    float lux = stageLux(max(hung.r, max(hung.g, hung.b)));
+    o_pick = lux / vec4(${float(HOLDS.fine)}, ${float(HOLDS.coarse)}, ${float(HOLDS.bare)}, ${float(3 * HOLDS.coarse)});
     return;
   }
-  // As \`rayTo\` (life/lamp-shadows.ts).
-  vec2 at = middle(), lamp = v_at.xy * u_box - u_offset, off = (at - lamp) / u_perMeter, way = v_at.zw, along = vec2(way.y, -way.x);
-  bool round = way == vec2(0.0);
-  float front = dot(off, way), side = dot(off, along);
-  if (v_form.y > 0.0) front = abs(front);
-  if (!round && front <= 0.0) discard;
-  vec2 from = round ? vec2(0.0) : along * clamp(side, -v_size.y, v_size.y), ray = off - from;
-  float far = length(ray), light = v_size.w * fallsOff(far / v_size.x, round);
-  if (v_form.x > 0.0) {
-    float across = side / (max(v_size.y, 0.3) + v_form.x * front), inside = max(1.0 - across * across, 0.0);
-    light *= inside * inside;
-  } else if (!round) light *= smoothstep(0.0, 0.6, front / max(far, 0.001));
-  if (light < 0.01) discard;
-  float comes = light;
-  if (v_form.w > 0.0 && !walled(at)) {
-    bool outside = v_form.w > 1.5;
-    vec2 start = lamp + from * u_perMeter;
-    // Each character takes its looks elsewhere, or the edge would come in steps.
-    float dice = float(cellHash(site() + ivec2(53, 19)) & 255u) / 256.0;
-    for (int i = 0; i < ${LOOKS.count}; i++) {
-      float so = (float(i) + dice) / ${float(LOOKS.count)}, built = builtAt(mix(start, at, so));
-      if (built <= 0.0) outside = true;
-      else if (outside && built > v_size.z * (1.0 - so) + ${float(LOOKS.slack)}) {
-        comes = 0.0;
-        break;
-      }
-    }
-  }
-  o_pick = vec4(vec2(comes, light) / ${float(HOLDS)}, 0.0, 1.0);
+  Lamp l = lampOf(v_which);
+  vec2 at = middle(), from;
+  float light = comes(l, at / u_perMeter, from), here = light;
+  if (light < 0.02) discard;
+  // Each character takes its looks elsewhere, or the edge would come in steps.
+  float dice = float(cellHash(site() + ivec2(53, 19)) & 255u) / 256.0;
+  if (l.form != ${Form.soft} && !walled(at) && housed(from * u_perMeter, l.high, l.inside, at, dice)) here = 0.0;
+  o_pick = vec4(here / ${float(HOLDS.fine)}, here / ${float(HOLDS.coarse)}, light / ${float(HOLDS.bare)}, here * l.cool / ${float(HOLDS.coarse)});
 }
 `;

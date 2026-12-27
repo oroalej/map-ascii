@@ -288,7 +288,7 @@ export function climb(): Festivity {
     stage.aloft = !stage.stand;
     if (dark > 0) {
       const strength = dark * (0.5 + 0.03 * Math.sin(time * 2.1));
-      stage.glow(x, y, 13, LANTERN, 1.5 * strength);
+      stage.glow(x, y, 13, LANTERN, 1.5 * strength, 1);
       stage.mark(x, y, '*', mix(LANTERN, 0xffffff, 0.35), On.lit | On.land);
     }
     if (!isGone(stage)) {

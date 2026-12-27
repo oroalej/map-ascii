@@ -1,8 +1,16 @@
-import { bandVisibility, quarterAt, shopHours, type ShopHours, shopOpen } from '@atlas/shared';
+import {
+  bandVisibility,
+  localMetricProjection,
+  quarterAt,
+  shopHours,
+  type ShopHours,
+  shopOpen,
+} from '@atlas/shared';
 import { sameReferenceMembers } from '../cache-inputs';
 import type { Homes } from '../drawings/homes';
 import { late } from '../late-loader';
-import { FLOOD, LIFE_TILE_MIN_ZOOM, rainedOn, LONE_LAMP, SHOP, STREETLIGHT } from '../life/config';
+import { FLOOD, LIFE_TILE_MIN_ZOOM, rainedOn, STREETLIGHT } from '../life/config';
+import { HEADS, POOLS } from '../life/light-sources';
 import {
   FLOOD_STRIDE,
   LAMP_STRIDE,
@@ -177,17 +185,20 @@ const lightsOf = (atlas: AtlasState, tile: TileId, life: LoadedTile['life']) => 
     const x = shopsHere[i]!;
     const y = shopsHere[i + 1]!;
     const perMeter = 1 / metersPerUnit(tile);
-    const reach = Math.min(shopsHere[i + 2]!, SHOP.maxRadius * perMeter) + SHOP.spill * perMeter;
     const at = tileToLngLat(tile, { x, y });
+    const [bx, by, alongX, alongY, half] = [4, 5, 6, 7, 8].map((k) => shopsHere[i + k]!) as [number, number, number, number, number]; // prettier-ignore
+    const long = Math.hypot(alongX, alongY);
+    const reach = POOLS.shop.reach * perMeter;
     const seed = placeSeed((tile.x * EXTENT + x) / perMeter, (tile.y * EXTENT + y) / perMeter);
     tileShops.push({
       lamp: {
         lng: at[0],
         lat: at[1],
         center: at,
-        pool: at,
-        east: tileToLngLat(tile, { x: x + reach, y }),
-        north: tileToLngLat(tile, { x, y: y - reach }),
+        pool: tileToLngLat(tile, { x: bx, y: by }),
+        east: tileToLngLat(tile, { x: bx + reach, y: by }),
+        north: tileToLngLat(tile, { x: bx, y: by - reach }),
+        box: [-alongY / (long || 1), alongX / (long || 1), long / perMeter, half / perMeter],
         state: LampState.shop,
         // The upper two of its bits are the color of its light (shaders/drawings/lamplight.ts).
         seed: (seed & 7) | (tint(at) << 3),
@@ -218,7 +229,9 @@ const lightsOf = (atlas: AtlasState, tile: TileId, life: LoadedTile['life']) => 
   for (let i = 0; i < found.length; i += LAMP_STRIDE) {
     const style = LAMP_STYLES[life.lampStyles?.[i / LAMP_STRIDE] ?? 0];
     const lone = style === 'bulb';
-    const radius = (lone ? LONE_LAMP : STREETLIGHT).radius / metersPerUnit(tile);
+    const radius =
+      POOLS[lone ? 'lone' : style === 'lantern' ? 'lantern' : 'streetlight'].reach /
+      metersPerUnit(tile);
     const [lng, lat] = tileToLngLat(tile, { x: found[i]!, y: found[i + 1]! });
     // The pool, centered out over the road.
     const x = found[i + 4]!;
@@ -234,14 +247,40 @@ const lightsOf = (atlas: AtlasState, tile: TileId, life: LoadedTile['life']) => 
       // The other bits of one that works are its tint (lights.ts `lampTint`).
       seed: found[i + 2] || lone ? found[i + 3]! : found[i + 3]! & 7,
       street: life.lampStreets?.[i / LAMP_STRIDE],
-      ...(lone && { level: LONE_LAMP.strength }),
+      ...(lone && { lone: true as const }),
       ...(style === 'lantern' && { low: true as const }),
     });
   }
+  headsTogether(tileLamps);
   const placed = { shops: tileShops, lamps: tileLamps };
   atlas.lights.tileLights.set(life, placed);
   return placed;
 };
+
+/**
+ * The heads of one lantern, which come one after the other, share its light (`SOURCES.lantern`), and
+ * what they shine on lies round the middle of them.
+ */
+function headsTogether(lamps: VisibleLamp[]) {
+  for (let i = 0; i < lamps.length;) {
+    const { low, pool } = lamps[i]!;
+    let n = 1;
+    if (low) {
+      const { to } = localMetricProjection(pool);
+      while (n < HEADS.each && lamps[i + n]?.low && Math.hypot(...to(lamps[i + n]!.pool)) < HEADS.apart) n++; // prettier-ignore
+    }
+    if (n > 1) {
+      const heads = lamps.slice(i, i + n);
+      const middle = [0, 1].map((k) => heads.reduce((sum, one) => sum + one.pool[k]!, 0) / n) as [number, number]; // prettier-ignore
+      heads.forEach((one, k) => {
+        const by = [middle[0] - one.pool[0], middle[1] - one.pool[1]] as const;
+        const along = ([lng, lat]: readonly [number, number]) => [lng + by[0], lat + by[1]] as [number, number]; // prettier-ignore
+        lamps[i + k] = { ...one, pool: middle, east: along(one.east), north: along(one.north), level: 1 / n }; // prettier-ignore
+      });
+    }
+    i += n;
+  }
+}
 
 export const syncLamps = (atlas: AtlasState, tiles: readonly TileId[]) => {
   const { tileCache, lights } = atlas;

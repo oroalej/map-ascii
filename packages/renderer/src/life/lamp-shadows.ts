@@ -1,193 +1,197 @@
 /**
- * Which way whoever moves throws a shadow by night, and how dark it is (drawings/lamp-shadows.ts):
- * away from every light near them, longer the farther off they are from it, and only as dark as that
- * light is among all there are. All of it is in m from the canvas's corner.
+ * How much light of each lamp comes to a place by night, from where, and who throws a shadow in it
+ * (drawings/light-field.ts, drawings/lamp-shadows.ts). One rule for every light and for all that stands
+ * in it, as it is in real life:
+ *
+ * - a lamp `high` m up gives `groundLight` (light-sources.ts) `far` m from its foot;
+ * - what is `tall` m, so far from that lamp, has a shadow that ends far × tall ÷ (high − tall) behind it,
+ *   `thrown`; one that is as tall as the lamp hangs has none that ends, but where the light does;
+ * - a shadow has lost the light of one lamp and keeps that of all the others, so it is as dark as the
+ *   share that is gone, `darkOf`.
+ *
+ * All of it is in m from the canvas's corner, and in lux. `comesGlsl` (shaders/drawings/light-field.ts)
+ * says the same to the shaders.
  */
-import { ramp, smoothstep } from './sky';
+import { AROUND, LEAST, stageLux, WALL_LIGHT } from './light-sources';
+import { smoothstep } from './sky';
+
+/** How a light shines. */
+export const Form = {
+  /** All round, from one point. */
+  round: 0,
+  /** From a flat face, a screen or a row of windows, before it: the less, the more from the side. */
+  panel: 1,
+  /** In a beam that widens. */
+  beam: 2,
+  /** A line of flames, to both sides. */
+  line: 3,
+  /** Out of the walls of a house, all round. */
+  house: 4,
+  /** What floodlit walls throw back: from everywhere, so nobody has a shadow of it. */
+  soft: 5,
+  /** The moon: so far away that all shadows lie the same way. Only for shadows. */
+  moon: 6,
+  /** One on the season's stage, whose light is drawn already: `candela` is how bright it looks, 0-1. Only for shadows. */
+  stage: 7,
+} as const;
+export type Form = (typeof Form)[keyof typeof Form];
 
 export const LAMP_SHADE = {
-  /**
-   * How high up lights count as, m: lower than they hang, as a true shadow under one would hardly come
-   * out from under whoever casts it.
-   */
-  high: { lamp: 4, low: 2.4 },
-  /** At most so long, m, for each m of whoever casts it, and in all. */
-  ratio: 2.6,
-  longest: 7.5,
-  /** So near under the top of a caster, m, a light throws them no farther. */
-  over: 0.6,
-  /** Each throws at most so many: of the brightest lights there. */
-  each: 3,
-  /** By how much the last of them has to outshine the next, or it fades: else one would jump to where the other is. */
-  ahead: 0.3,
-  /** The dark of the one that a full moon throws, where no lamp outshines it. */
-  moon: 0.75,
-  /** Whoever stands nearer than this to a light that moves with them, m, carries it. */
-  own: 1.1,
-  /** What is up so high, m, is over the lights: a kite, or a bird. */
-  aloft: 2.5,
+  /** Each throws at most so many: more than there ever are that anybody could see. */
+  each: 8,
+  /** Of the light at somebody's feet a lamp has to give so much, or their shadow is too faint to be seen. */
+  share: 0.05,
+  /** A light fades over the last part of how far it is followed, as a share of that. */
+  fades: 0.8,
 } as const;
 
-/**
- * The one rule for all shadows by night (`shadeGlsl` says the same): a place in one has lost the light
- * of one lamp and keeps that of all others, so how dark it is goes by the share of its light that is
- * gone.
- */
-export const RULE = {
-  /** The light there is everywhere: a lamp much fainter than this gives no shadow. */
-  around: 0.06,
-  /** From what share on a shadow shows, to where it is all there; between two equal lamps it is half as dark. */
-  share: [0.06, 0.62],
-  /** From how much light on there is one, to where it is all there. */
-  from: [0.03, 0.14],
-  /** How much of a floodlight's light counts: it is bright, but nobody sees where it comes from. */
-  soft: 0.3,
-  /** A full moon's are gone from where there is so much lamplight. */
-  moon: [0.02, 0.25],
-  /**
-   * How steeply the light of a lamp falls off, or of anything that shines all round, and that of a beam
-   * or a screen: so much steeper that the nearest lamp of a row outshines all the others.
-   */
-  falls: { round: 2.2, beam: 1 },
-} as const;
-/** How dark a shadow is where `own` of the light is kept off and `all` of it, with that, would be there. */
+/** A lamp that is aimed still gives so much of its strength to all that is before it, so wide, m a m: by the least that car makers are held to. */
+export const SPILL = { share: 0.05, widens: 1.2 } as const;
+
+/** How dark a shadow is where `own` of the light is kept off and `all` of it, with that, would be there, lux. */
 export const darkOf = (own: number, all: number): number =>
-  smoothstep(...RULE.share, own / (all + RULE.around)) * smoothstep(...RULE.from, own);
+  (own / (Math.max(own, all) + AROUND)) * smoothstep(...LEAST, own);
 
-/**
- * How far a lamp's light still throws shadows and thins those of others, to the radius of the pool that
- * is seen of it: some light goes on past that. Lanterns hang low and are dimmer.
- */
-export const TAIL = { lamp: 2.1, low: 1.6 } as const;
+/** From how dark on a shadow is seen: studies of the eye have it at about a tenth of the light. */
+export const VISIBLE = 0.1;
 
-/** A light on the ground. */
+/** A light of the night. */
 export type Light = {
+  form: Form;
   x: number;
   y: number;
-  /** The way it shines, 1 long, or 0 and 0: all round. */
+  /** The way it shines, 1 long, or 0 and 0: all round. The way a house stands. */
   wayX: number;
   wayY: number;
-  /** Half how wide it is, how far it reaches and how high up it is. */
+  /** Half how wide it is across that way, and along it. */
   half: number;
+  deep: number;
+  /** How far it is followed, m, and how high up it is. */
   reach: number;
   high: number;
-  /** How high up it really is, m, for the houses that are in its way. */
-  up: number;
-  bright: number;
-  /** A beam widens so much, m a m. */
+  /** How strong it is, candela; of a line of flames for each m of it, and of soft light 0-1. */
+  candela: number;
+  /** How large it is, m, which makes the edges of its shadows soft. */
+  size: number;
+  /** A beam gets so much wider, m a m, and is aimed so far that what is nearer than this, m, gets less. */
   widens: number;
-  /** It shines to both sides of its way. */
-  both: boolean;
-  /** Its light is colored, and put on the characters after whoever moves (screens/draw.ts). */
+  near: number;
+  /** How cool its color is, from the amber of a streetlight, 0, to white tubes, 1. */
+  cool: number;
+  /** Its light is colored, and put on the characters after whoever moves (screens/draw.ts): its colors at both ends. */
   wash: boolean;
-  /** It comes out of a building all round, whose own walls don't stop it. */
+  left: readonly number[];
+  right: readonly number[];
+  /** It comes out of a building, whose own walls don't stop it. */
   inside: boolean;
-  /** Whoever stands right at it carries it. */
-  carried: boolean;
-  /** It has no place of its own, and nothing has a shadow of it: that of floodlights. */
-  soft: boolean;
+  /** Whoever is nearer to it than this, m, carries it. */
+  own: number;
+  /** It is a pair of headlights, `half` off the middle each, or the one of a motorcycle. */
+  lamps: boolean;
+};
+const NONE = [0, 0, 0] as const;
+export const DARK: Readonly<Light> = {
+  ...{ left: NONE, right: NONE },
+  ...{ form: Form.round, x: 0, y: 0, wayX: 0, wayY: 0, half: 0, deep: 0, reach: 0, high: 1 },
+  ...{
+    candela: 0,
+    size: 0,
+    widens: 0,
+    near: 0,
+    cool: 0,
+    wash: false,
+    inside: false,
+    own: 0,
+    lamps: false,
+  },
 };
 
-/** How much of a light comes to a place, 0-1 and more, and from where, if any does. */
+/** How much of a light comes to a place, lux, from where, and how far that is. */
 export type Ray = { light: number; fromX: number; fromY: number; far: number };
-const NONE: Ray = { light: 0, fromX: 0, fromY: 0, far: 0 };
 
-/** The same sums as `lightFieldFragment` (shaders/drawings/light-field.ts). */
 export function rayTo(light: Light, x: number, y: number, ray: Ray): Ray {
   ray.light = 0;
+  const { form, wayX, wayY, half, deep, reach, high, candela, near } = light;
   const [dx, dy] = [x - light.x, y - light.y];
-  const wide = light.reach + light.half;
-  if (Math.abs(dx) > wide || Math.abs(dy) > wide) return ray;
-  const { wayX, wayY, half, reach } = light;
-  const round = !wayX && !wayY;
-  let front = dx * wayX + dy * wayY;
-  if (light.both) front = Math.abs(front);
-  if (!round && front <= 0) return ray;
+  const most = reach + half + deep;
+  if (Math.abs(dx) > most || Math.abs(dy) > most) return ray;
+  const front = dx * wayX + dy * wayY,
+    side = dx * wayY - dy * wayX;
+  if ((form === Form.panel || form === Form.beam) && front <= 0) return ray;
   // From the nearest part of a wide one.
-  const side = dx * wayY - dy * wayX;
-  const part = round ? 0 : Math.max(-half, Math.min(half, side));
-  ray.fromX = light.x + wayY * part;
-  ray.fromY = light.y - wayX * part;
-  ray.far = Math.hypot(x - ray.fromX, y - ray.fromY);
-  const left = Math.max(0, 1 - ray.far / reach);
-  ray.light = light.bright * left ** (round ? RULE.falls.round : RULE.falls.beam);
-  if (light.widens) {
+  const part = Math.max(-half, Math.min(half, side)),
+    along = Math.max(-deep, Math.min(deep, front));
+  ray.fromX = light.x + wayY * part + wayX * along;
+  ray.fromY = light.y - wayX * part + wayY * along;
+  const [ox, oy] = [x - ray.fromX, y - ray.fromY];
+  const far = (ray.far = Math.sqrt(ox * ox + oy * oy));
+  if (far >= reach) return ray;
+  const left = 1 - smoothstep(LAMP_SHADE.fades, 1, far / reach);
+  if (form === Form.soft) {
+    ray.light = WALL_LIGHT * candela * (1 - far / reach);
+    return ray;
+  }
+  if (form === Form.stage) {
+    ray.light = stageLux(Math.min(1, candela * (1 - far / reach) ** 2));
+    return ray;
+  }
+  const square = far * far + high * high;
+  let lux: number;
+  if (form === Form.panel) lux = (candela * front * high) / (square * (square + half * half));
+  else if (form === Form.line)
+    lux = ((2 * candela * high) / square) * (half / Math.sqrt(square + half * half));
+  else lux = (candela * high) / (square * Math.sqrt(square));
+  if (form === Form.beam) {
     const across = side / (Math.max(half, 0.3) + light.widens * front);
-    ray.light *= Math.max(0, 1 - across * across) ** 2;
-  } else if (!round) ray.light *= smoothstep(0, 0.6, front / Math.max(ray.far, 0.001));
+    const aside = side / (Math.max(half, 0.3) + SPILL.widens * front);
+    let main = Math.max(0, 1 - across * across);
+    if (near) main *= (far * far) / (far * far + near * near);
+    lux *= main + SPILL.share * Math.max(0, 1 - aside * aside);
+  }
+  ray.light = lux * left;
   return ray;
 }
 
-/** How far a shadow falls for each m of whoever casts it, `far` from a light so `high`; `tall`: their top. */
-export function fallOf(far: number, high: number, tall: number): number {
-  const { ratio, over, longest } = LAMP_SHADE;
-  return Math.min(far / Math.max(high - tall, over), ratio, longest / Math.max(tall, 0.1));
-}
-
 /**
- * One shadow of somebody: how far it falls east and south to a m of height, how much of it there is, 0-1,
- * and the light it is of, with what comes of that to their feet, or none for the moon's. How dark it is
- * goes by the light of each place that it falls on (`darkOf`).
+ * How far behind them the shadow of what is so `tall` ends, m, that is `far` from under a lamp so `high`;
+ * Infinity: only where its light does. And how far behind it what hangs so high begins to have one.
  */
-export type TellShade = (
-  east: number,
-  south: number,
-  there: number,
-  of: Light | undefined,
-  ray: Ray,
-  /** The how manieth of theirs it is, from 0 on. */
-  rank: number,
-) => void;
+export const thrown = (far: number, high: number, tall: number): number =>
+  tall >= high ? Infinity : (far * tall) / (high - tall);
 
-const rays: Ray[] = Array.from({ length: LAMP_SHADE.each }, () => ({ ...NONE }));
-const lights: (Light | undefined)[] = [];
-let spare: Ray = { ...NONE };
+/** One shadow of somebody: which of the lights it is of, and the how manieth of theirs. */
+export type TellShade = (which: number, rank: number) => void;
+
+const ray: Ray = { light: 0, fromX: 0, fromY: 0, far: 0 };
+const [strongest, which] = [new Float64Array(LAMP_SHADE.each + 1), new Int32Array(LAMP_SHADE.each + 1)]; // prettier-ignore
 
 /**
- * Tells `each` shadow of somebody at `x`, `y` whose top is so `tall`: those of the brightest lights
- * there, and the moon's as far as they leave it.
+ * Tells `each` shadow of somebody at `x`, `y` whose lowest part is `low` m up, the darkest first: one of
+ * every light that anybody can see one of. What hangs over a lamp has none of that one.
  */
 export function shadesOf(
   x: number,
   y: number,
-  tall: number,
+  low: number,
   all: readonly Light[],
   count: number,
-  moon: { east: number; south: number; dark: number } | undefined,
   each: TellShade,
 ) {
-  // `next`: the brightest one that has no shadow for all the others.
-  let [sum, found, next, rank] = [0, 0, 0, 0];
+  let [sum, found] = [AROUND, 0];
   for (let i = 0; i < count; i++) {
     const light = all[i]!;
-    const ray = rayTo(light, x, y, spare);
-    if (ray.light <= 0 || (light.carried && ray.far < LAMP_SHADE.own)) continue;
-    sum += ray.light;
-    if (light.soft) continue;
-    let at = Math.min(found, LAMP_SHADE.each);
-    while (at && rays[at - 1]!.light < ray.light) at--;
-    if (at === LAMP_SHADE.each) {
-      next = Math.max(next, ray.light);
-      continue;
+    const lux = rayTo(light, x, y, ray).light;
+    if (lux <= 0 || (light.own && ray.far < light.own)) continue;
+    sum += lux;
+    if (light.form === Form.soft || light.high <= low || lux < LEAST[0] || ray.far < 0.05) continue;
+    let at = found;
+    for (; at && strongest[at - 1]! < lux; at--) {
+      strongest[at] = strongest[at - 1]!;
+      which[at] = which[at - 1]!;
     }
-    if (found === LAMP_SHADE.each) next = Math.max(next, rays[found - 1]!.light);
-    // The last one makes room, and is the next to be filled.
-    spare = rays.pop()!;
-    rays.splice(at, 0, ray);
-    lights.splice(at, 0, light);
-    found = Math.min(found + 1, LAMP_SHADE.each);
-    lights.length = found;
+    strongest[at] = lux;
+    which[at] = i;
+    if (found < LAMP_SHADE.each) found++;
   }
-  for (let i = 0; i < found; i++) {
-    const ray = rays[i]!;
-    const { light, fromX, fromY, far } = ray;
-    const there = next && i === found - 1 ? ramp(1 - next / light, 0, LAMP_SHADE.ahead) : 1;
-    // It may fall to where the others shine less than here.
-    if (far < 0.05 || there * darkOf(light, light + (sum - light) / 2) < 0.1) continue;
-    const of = lights[i]!;
-    const falls = fallOf(far, of.high, tall) / far;
-    each((x - fromX) * falls, (y - fromY) * falls, there, of, ray, rank++);
-  }
-  lights.length = 0;
-  if (moon && moon.dark > 0.1) each(moon.east, moon.south, moon.dark, undefined, NONE, rank);
+  for (let i = 0; i < found; i++) if (strongest[i]! > LAMP_SHADE.share * sum) each(which[i]!, i);
 }

@@ -158,7 +158,7 @@ const SHINES = 7;
 /** That light on the wet ground, more of it the nearer: what one sees from afar of who is still there. */
 function pool({ stage, hour, on }: Scene, x: number, y: number, own: number) {
   const { wide, tall } = stage;
-  stage.glow(x, y, SHINES * 1.25, 0xffb050, 0.7 * hour.night);
+  stage.glow(x, y, SHINES * 1.25, 0xffb050, 0.7 * hour.night, 0.4);
   const beat = stage.beat(1.5, (own & 63) / 64);
   for (let row = Math.floor((y - SHINES) / tall); row <= (y + SHINES) / tall; row++)
     for (let col = Math.floor((x - SHINES) / wide); col <= (x + SHINES) / wide; col++) {
@@ -305,7 +305,7 @@ function families(scene: Scene, yard: Yard) {
       continue;
     }
     if (doing === 'camps') {
-      if (!day) stage.glow(...at(0, 1.6), 3.2, LAMP, 0.34 * hour.night);
+      if (!day) stage.glow(...at(0, 1.6), 3.2, LAMP, 0.34 * hour.night, 0.5);
       thing(scene, AWNINGS[own % AWNINGS.length]!, ...at(0, 3.1), [3.4, 2.4], angle);
       for (let k = 0; k < 2 + (own % 2); k++) soul(scene, ...at((k - 1) * a * 1.15, 1.5), own + 7 * k, { bowed: k === 1 || deep > 0, shines: deep }); // prettier-ignore
       continue;
@@ -525,7 +525,7 @@ function stands(scene: Scene, yard: Yard, alley: Alley) {
     const [px, py] = [ox + x, oy + y];
     if (!stage.sees(px, py, 4)) continue;
     clears(scene, [px, py], [1, 0], STANDS.size[0] / 2 + 1.5 * wide, -STANDS.size[1] / 2 - tall, STANDS.size[1] / 2 + 2 * tall); // prettier-ignore
-    stage.glow(px, py, 4.6, LAMP, 0.5 * hour.night);
+    stage.glow(px, py, 4.6, LAMP, 0.5 * hour.night, 2.2);
     const lit = Object.fromEntries(Object.entries(STAND.inks).map(([part, ink]) => [part, mix(ink, 0x402810, 0.25 * hour.night)])); // prettier-ignore
     // Level, whichever way the alley runs: turned, its rows would fall apart.
     stage.plan({ ...STAND, inks: lit }, px, py, STANDS.size, 0, on);
@@ -543,7 +543,7 @@ function stands(scene: Scene, yard: Yard, alley: Alley) {
     const [px, py] = [ox + at.x, oy + at.y];
     if (!stage.sees(px, py, 4) || alley.length < 60) continue;
     clears(scene, [px, py], [1, 0], 1.6 + 1.5 * wide, -1.5 - tall, 1.5 + tall);
-    stage.glow(px, py, 4, LAMP, 0.3 * hour.night);
+    stage.glow(px, py, 4, LAMP, 0.3 * hour.night, 2.2);
     const lit = mix(cloth, 0x14161c, 0.4 * hour.night);
     stage.plan({ glyphs: ['######', '######', '######'], parts: ['llllll', 'cccccc', 'dddddd'], inks: { l: mix(lit, 0xffffff, 0.2), c: lit, d: mix(lit, 0, 0.25) } }, px, py, [3.2, 3], 0, on); // prettier-ignore
     stage.mark(px, py, sign, k ? 0xff4a40 : 0xffffff, on);

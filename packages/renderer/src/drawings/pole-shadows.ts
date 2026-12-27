@@ -7,9 +7,9 @@ import { BILLBOARD } from '@atlas/shared';
 import { LONE_LAMP } from '../life/config';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
+import { POLE } from '../life/pole-heights';
 import { shadowFall } from '../sunlight';
 import type { DrawingFrame } from './frame';
-import { POLE } from './poles';
 import { casters, SHADE, sunShade } from './shade';
 
 type Part = { from: number; to: number; wide: number };

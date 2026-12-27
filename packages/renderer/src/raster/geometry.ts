@@ -150,7 +150,7 @@ import {
   Raised,
   type RaisedRecord,
 } from './raised-records';
-import { isEmpty, isHome } from './homes';
+import { isEmpty, isHome, type WallBox } from './homes';
 import { placedSeed, streetTrees, vergeOf, type TreePlaces } from './street-trees';
 import { GlowBuilder, litBy, Lit } from './glow';
 import { giantsAmong } from './old-trees';
@@ -669,6 +669,13 @@ export function roofRidge(
     endScale: parameters.endScale,
     angle: roofAngleByte(folded),
   };
+}
+
+/** The box round a building, the way its walls stand: its light comes from there (drawings/light-field.ts). */
+export function wallBox(ring: readonly TilePoint[]): WallBox {
+  const angle = principalAxis(ring).theta;
+  const { center, halfLength, halfWidth } = roofBounds(ring, angle);
+  return [center.x, center.y, Math.cos(angle) * halfLength, Math.sin(angle) * halfLength, halfWidth]; // prettier-ignore
 }
 
 /** How far past its edges a tile has what is there (tippecanoe's default buffer), tile units. */
@@ -1488,7 +1495,7 @@ export function buildTileGeometry(
         shop_radius_m > 0
           ? lngLatToTile(tile, shop_lng, shop_lat)
           : undefined;
-      const addShop = (fallback: TilePoint, radius: number, commerce = true) => {
+      const addShop = (fallback: TilePoint, radius: number, commerce = true, box?: WallBox) => {
         const p = shopPosition ?? fallback;
         if (commerce) life.commerceAt(p, featureId);
         life.shop(
@@ -1496,6 +1503,7 @@ export function buildTileGeometry(
           shopPosition && unitMeters ? Number(shop_radius_m) / unitMeters : radius,
           featureId,
           feature.properties.kind === EARLY_SHOP_KIND,
+          shopPosition ? undefined : box,
         );
       };
       const width = Number(feature.properties.width ?? 0);
@@ -2394,7 +2402,7 @@ export function buildTileGeometry(
           if (!isRegion && inTileAt(center) && isHome(className, height, area)) {
             const own = hashString(featureId) & 0xffffff;
             const empty = overgrowth && !!quarters && !past && isEmpty(own, quarterAt(quarters, ...tileToLngLat(tile!, center)).quarter); // prettier-ignore
-            homes.push(id, center.x, center.y, empty ? -own : own);
+            homes.push(id, center.x, center.y, empty ? -own : own, ...wallBox(largest.ring));
           }
           const lit = !isRegion && height > 0 && litBy(className, String(feature.properties.kind), frontage >= 0, area); // prettier-ignore
           if (lit) glow?.place(lit, center, area, hashString(featureId), largest.polygon);
@@ -2437,7 +2445,7 @@ export function buildTileGeometry(
             const reach = Math.max(
               ...largest.ring.map((q) => Math.hypot(q.x - center.x, q.y - center.y)),
             );
-            addShop(center, reach);
+            addShop(center, reach, true, wallBox(largest.ring));
           }
           // A roost belongs to the tile that holds it, not to its neighbors' buffers.
           const inside = center.x >= 0 && center.x < EXTENT && center.y >= 0 && center.y < EXTENT;

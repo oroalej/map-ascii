@@ -17,12 +17,9 @@ export const DIM = 0.39;
 export const feetGlsl = /* glsl */ `
 uniform sampler2D u_shade;
 uniform float u_shaded;        // how dark they are, 0-1
-bool inShade(ivec2 at) {
-  vec2 dark = texelFetch(u_shade, at, 0).rg;
-  return dark.r * u_shaded > ${FROM} && dark.g < 0.5;
-}
-// How dark it is there, 0-1, whoever stands on it.
-float shadeOn(ivec2 at) { return texelFetch(u_shade, at, 0).r * u_shaded; }
+// How dark it is there, 0-1, whoever stands on it: by night the three colors are of different lamps.
+float shadeOn(ivec2 at) { return min(dot(texelFetch(u_shade, at, 0).rgb, vec3(1.0)) * u_shaded, 1.0); }
+bool inShade(ivec2 at) { return shadeOn(at) > ${FROM} && texelFetch(u_shade, at, 0).a < 0.5; }
 `;
 
 export const shadeVertex = /* glsl */ `#version 300 es
@@ -91,6 +88,6 @@ ${sweptGlsl}void main() {
   ivec2 parts = swept();
   if (parts.x == 0) discard;
   // How much of it is shaded, and how much is right under who casts it.
-  o_shade = vec4(min(float(parts.x) / 12.0, v_most), float(parts.y) * v_stands / 12.0, 0.0, 1.0);
+  o_shade = vec4(min(float(parts.x) / 12.0, v_most), 0.0, 0.0, float(parts.y) * v_stands / 12.0);
 }
 `;

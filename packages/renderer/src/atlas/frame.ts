@@ -170,6 +170,7 @@ const drawnNow = (
       blackout: outage ? true : told || atlas.weather.shower || atlas.tools.on ? false : undefined,
       veiled: !!atlas.mains.power?.veiled,
       storms: storming(atlas),
+      struck: atlas.weather.flash > 0 ? storm.bolts?.hit?.heard.at : undefined,
       fires: fire.shining,
       fieldFires: wild.fields?.fires,
       nightLights: atlas.nightlife.all?.lights,

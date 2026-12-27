@@ -74,7 +74,7 @@ export function pastoras(
   const comes = since === undefined ? 0 : ease(0, 0.9, since) * (1 - ease(DANCES - 1.2, DANCES, since)); // prettier-ignore
   const tent = cover > 0.1;
   if (tent) {
-    if (night > 0.3) stage.glow(tentX, tentY, 11, WARM, 0.6 * night);
+    if (night > 0.3) stage.glow(tentX, tentY, 11, WARM, 0.6 * night, 2.6);
     sheet(stage, { x: tentX, y: tentY, cos: 1, sin: 0 }, CANVAS, 0, sky, { ink: TARPS[0]!, lamp: 0xffd890 }); // prettier-ignore
   }
   for (let i = 0; i < DANCERS; i++) {

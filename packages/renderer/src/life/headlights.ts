@@ -3,7 +3,9 @@
  * of that fog turns into a short bright cone, and who in front of them is in the way.
  */
 import { headlightLook, oneLamp } from './headlight-looks';
+import { thrown } from './lamp-shadows';
 import { flashLit } from './lamps';
+import { SOURCES } from './light-sources';
 import type { VisibleAgent } from './simulate';
 import { ramp } from './sky';
 import { hasTurnSignals } from './turn-signals';
@@ -116,16 +118,17 @@ export type Stander = {
   y: number;
   half: readonly [along: number, across: number];
   way: readonly [number, number];
+  /** How tall they are, m. */
+  tall: number;
 };
 /** From how far ahead it is dark behind them, how far to the right they are, half how wide, and for how long, m. */
 export type InWay = readonly [from: number, side: number, half: number, gap: number];
 
 /** So many of those nearest to a vehicle leave a gap in its light. */
 export const IN_WAY = 4;
+/** Farther than any light goes, m. */
+const FOREVER = 1000;
 const GAP = {
-  /** How long the dark behind someone is, m, for each m they are across, and at least. */
-  long: 3.2,
-  least: 3,
   /** A vehicle is lit so far from its near end, m. */
   lit: 1.4,
 } as const;
@@ -150,7 +153,9 @@ export function inTheWay(
     if (Math.abs(side) > half + off + ahead * spread) continue;
     const deep = along * long + aside * wide;
     const from = ahead - deep + Math.min(2 * deep, GAP.lit);
-    const next: InWay = [from, side, half, Math.max(GAP.least, GAP.long * half)];
+    // Behind what is lower than the lamps it ends, as every shadow does.
+    const gap = Math.min(FOREVER, 2 * deep + thrown(ahead + deep, SOURCES.headlight.high, other.tall)); // prettier-ignore
+    const next: InWay = [from, side, half, gap];
     let at = found.length;
     while (at && found[at - 1]![0] > from) at--;
     if (at < IN_WAY) found.splice(at, 0, next);
@@ -189,3 +194,12 @@ export function inTheEyes(
     other.way[0] * fx + other.way[1] * fy < -IN_EYES.facing
   );
 }
+
+/** How strong they are, of what a pair of good ones gives: how far they are seen to reach goes by the cube root of that. */
+export const powerOf = ({
+  reach,
+  strength,
+  lamps: [left, right],
+}: Pick<Headlights, 'reach' | 'strength' | 'lamps'>) =>
+  // prettier-ignore
+  (left + right) * strength * (reach / HEADLIGHTS.reach) ** 3;
