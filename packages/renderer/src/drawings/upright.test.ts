@@ -255,7 +255,8 @@ it('tells where it is seen only if it stays there, and leaves the picks bound', 
 });
 
 it('hides whoever goes by under what hangs high, from right above, as a crown does', () => {
-  const uprights = new Uprights({}, false, true);
+  const uprights = new Uprights(PICTURES, false, true);
+  uprights.begin(tileAround(NAGA));
   uprights.line([0, 0, 8], [9, 0, 8]);
   draw(uprights, false, { shown: undefined });
   expect(gl.stencilFunc.mock.lastCall![1]).toBe(Marked.stands | Marked.trees);
