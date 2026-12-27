@@ -28,7 +28,7 @@ import type { Ringing } from './church-bells';
 import type { TrainHorn } from './life/train-horns';
 import type { DogVoice } from './life/barking';
 import type { Playing } from './playbill';
-import { tileToLngLat } from './raster/tile-space';
+import { EXTENT, lngLatToTile, metersPerUnit, tileToLngLat } from './raster/tile-space';
 import { isShown, since } from './scenes/when';
 import type { Fowl } from './touch/brood';
 import type { GroundReply } from './touch/touches';
@@ -126,6 +126,13 @@ export type Surroundings = {
   wallsTo: (lng: number, lat: number) => number;
   /** How closely tall buildings stand around the middle of the view, 0-1. */
   tall: () => number;
+  /**
+   * How much of the ground within `SETTLED_M` of the view's middle is settled, 0-1, and not open
+   * country; 0 in a city whose parts aren't told apart (quarters.ts).
+   */
+  settled: () => number;
+  /** How many buildings of the loaded tiles stand within each of `HOUSES_M` of the view's middle. */
+  houses: () => HousesAround;
   /** The horns that trains have blown in the last moments, in view or not (life/train-horns.ts). */
   trainHorns: readonly TrainHorn[];
   /** The dogs that have just barked in a round at night, or howled at a siren (life/barking.ts), in view or not. */
@@ -471,6 +478,11 @@ export function classCover(tally: Uint32Array): Surroundings['cover'] {
 export const EARSHOT_M = 120;
 /** The same for what they are right above, and hear the rain fall on. */
 export const BELOW_M = 35;
+/** How far round the middle of the view tells whether it is out of town. */
+export const SETTLED_M = 300;
+/** Within how far of the middle of the view its houses are counted: close by, and round about. */
+export const HOUSES_M = { near: 120, wide: 300 } as const;
+export type HousesAround = { near: number; wide: number };
 
 /** What lies around the middle of a class-buffer read `width` cells wide, `cell` meters each. */
 export function classesNearby(
@@ -571,6 +583,25 @@ export function tallAround(tiles: RoofTiles, lng: number, lat: number): number {
       sum += Math.min(1, (height - TALL.from) / (TALL.full - TALL.from)) * (1 - away);
     }
   return Math.min(1, sum / TALL.all);
+}
+
+/** How many buildings have their middle within each of `HOUSES_M` of a place, each once. */
+export function housesAround(tiles: RoofTiles, lng: number, lat: number): HousesAround {
+  const [near, wide] = [new Set<string>(), new Set<string>()];
+  for (const { tile, life } of tiles) {
+    // In the tile's own units, so that thousands of roofs cost a subtraction each.
+    const at = lngLatToTile(tile, lng, lat);
+    const unit = metersPerUnit(tile);
+    const reach = HOUSES_M.wide / unit;
+    if (at.x < -reach || at.y < -reach || at.x > EXTENT + reach || at.y > EXTENT + reach) continue;
+    for (const { id, anchor } of life.roofs?.items ?? []) {
+      const away = Math.hypot(anchor.x - at.x, anchor.y - at.y) * unit;
+      if (away >= HOUSES_M.wide) continue;
+      wide.add(id);
+      if (away < HOUSES_M.near) near.add(id);
+    }
+  }
+  return { near: near.size, wide: wide.size };
 }
 
 /** What stands on the ground or hangs over it: people walk by or under it. */
