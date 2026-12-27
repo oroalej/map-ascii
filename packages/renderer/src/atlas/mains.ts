@@ -8,24 +8,22 @@ import type { LampFixture, LampWave, Mains, Power } from '../power';
 import type { Outage } from '../power/outage';
 import type { OutageCrowd } from '../power/people';
 import type { FeatureInfo } from '../raster/geometry';
+import type { Sight } from '../street-heads';
 import type { LoadedTile } from '../tile-cache';
+import { raisedOf, seenAt } from '../tilt';
 import type { TileId } from '../tiles';
 import { feelAt, showBubble } from './answers';
-import { covered } from './cells';
+import { labelOver } from './cells';
 import { isPlaceItself } from './claims';
 import { lampsDay } from './day';
 import { stepFires } from './fire';
-import { cellDev } from './picture';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { stepCuts } from './storm';
 import { wokenFixtures } from './street';
 import { inPast } from './timeline';
 import { stepTools } from './tools';
-import { cssSize, groundAt, viewBounds } from './view';
+import { cssSize, tiltSeen, viewBounds } from './view';
 import { rainOnLife } from './weather';
-
-/** How far beside a streetlight a click may still be, m: they stand every 30 m along a street. */
-const LAMP_REACH_M = 5;
 
 /** Streetlights that are switched, traffic lights, and brownouts. */
 export class MainsState {
@@ -138,43 +136,53 @@ export const stepPower = (atlas: AtlasState, now: number) => {
   }
 };
 
-/** The streetlight under a point, where it is dark enough for it to burn. */
+/** Whether what stands in the street is drawn up on its posts (drawings/poles.ts). */
+export const postsLean = (atlas: AtlasState) =>
+  !!atlas.modules.tiltRead?.leans && !!tiltSeen(atlas);
+
+/** How the heads of the lights are seen in the picture on screen, for a pointer at a point of it. */
+const sightAt = (atlas: AtlasState, point: readonly [number, number]): Sight => {
+  const { view, modules, dpr, camera, picture } = atlas;
+  const shown = viewportFor(
+    view.drawnCamera ?? camera,
+    view.drawnCamera ? view.drawnSize : cssSize(atlas),
+  );
+  const [wide, tall] = asciiBox(camera.zoom, dpr);
+  const leans = postsLean(atlas),
+    tilt = leans ? tiltSeen(atlas) : undefined;
+  const under = leans ? modules.tiltRead!.at(point) : undefined;
+  return {
+    seen: (at, high) => seenAt(tilt, shown.project(at), raisedOf(high)),
+    box: [wide / dpr, tall / dpr],
+    meters: metersPerCssPx(camera),
+    leans,
+    stands: under && under.thing && !under.leaves,
+    hides: leans ? (at) => !!modules.tiltRead!.at(at)?.built : undefined,
+    walk: !!picture.programs?.roads,
+  };
+};
+
+/**
+ * A light that a click is for: whether right `on` it, and whether it is `clear` that nothing is in front
+ * of it there, on a map that leans, whatever is on the ground under it.
+ */
+type Pointed = { on: boolean; clear: boolean };
+export type PointedLamp = Pointed & { lamp: LampFixture; off: number };
+
+/** The streetlight that a click there is for, where it is dark enough for it to burn. */
 export const lampAt = (
   atlas: AtlasState,
   point: readonly [number, number],
   pointerType: string,
-): LampFixture | undefined => {
-  if (
-    !atlas.mains.power ||
-    !atlas.modules.touch ||
-    !atlas.cells.placement ||
-    atlas.camera.zoom < atlas.modules.touch.TOUCH_ZOOM
-  )
+): PointedLamp | undefined => {
+  const { mains, modules, camera, picture, travel } = atlas;
+  if (!mains.power || !modules.touch || camera.zoom < modules.touch.TOUCH_ZOOM) return;
+  if (!picture.targets || travel.flight || atlas.lost || inPast(atlas) || labelOver(atlas, point))
     return;
-  if (
-    !atlas.picture.targets ||
-    atlas.travel.flight ||
-    atlas.lost ||
-    inPast(atlas) ||
-    covered(atlas, point)
-  )
-    return;
-  // As far as its head reaches and a little further: a finger is not as sure as a mouse. From far
-  // out that would be most of the street and the houses along it.
-  const [wide, tall] = asciiBox(atlas.camera.zoom, atlas.dpr),
-    least = (pointerType === 'mouse' ? 12 : 20) * atlas.dpr,
-    most = (LAMP_REACH_M / metersPerCssPx(atlas.camera)) * atlas.dpr;
-  const reach = [
-    Math.min(most, Math.max(2 * wide, least)) / cellDev(atlas).w,
-    Math.min(most, Math.max(1.5 * tall, least)) / cellDev(atlas).h,
-  ] as const;
-  return atlas.mains.power.lampAt(
-    wokenFixtures(atlas),
-    groundAt(atlas, point),
-    atlas.cells.placement.toCell,
-    reach,
-    atlas.day.lampDay,
-  );
+  const sight = sightAt(atlas, point);
+  const finger = pointerType !== 'mouse';
+  const found = mains.power.lampAt(wokenFixtures(atlas), point, sight, finger, atlas.day.lampDay);
+  return found && { ...found, clear: found.on && !!sight.stands };
 };
 
 /** The traffic light a click there is for, unless a streetlight is nearer. */
@@ -183,33 +191,18 @@ export const signalAt = (
   point: readonly [number, number],
   pointerType: string,
 ) => {
-  const { modules, picture, view } = atlas;
-  if (
-    !modules.touch ||
-    !atlas.cells.placement ||
-    !lifeActive(atlas) ||
-    atlas.camera.zoom < modules.touch.TOUCH_ZOOM
-  )
-    return;
-  if (!picture.targets || atlas.travel.flight || atlas.lost || covered(atlas, point)) return;
-  const shown = viewportFor(
-    view.drawnCamera ?? atlas.camera,
-    view.drawnCamera ? view.drawnSize : cssSize(atlas),
-  );
-  const [wide, tall] = asciiBox(atlas.camera.zoom, atlas.dpr);
-  const sight = {
-    project: (at: readonly [number, number]) => shown.project(at),
-    box: [wide / atlas.dpr, tall / atlas.dpr],
-    meters: metersPerCssPx(atlas.camera),
-    walk: !!picture.programs?.roads,
-  } as const;
-  return atlas.answers.lights!.under(
+  const { modules, picture } = atlas;
+  if (!modules.touch || !lifeActive(atlas) || atlas.camera.zoom < modules.touch.TOUCH_ZOOM) return;
+  if (!picture.targets || atlas.travel.flight || atlas.lost || labelOver(atlas, point)) return;
+  const sight = sightAt(atlas, point);
+  const found = atlas.answers.lights!.under(
     atlas.street.fixtures,
     point,
     sight,
     pointerType !== 'mouse',
     () => lampAt(atlas, point, pointerType),
   );
+  return found && { ...found, clear: found.on && !!sight.stands };
 };
 
 /** It went out or came back, for whoever listens. */
@@ -246,7 +239,7 @@ export const mainsAt = (
   if (!mains.power?.whole || inPast(atlas)) return;
   const light = signalAt(atlas, point, pointerType);
   if (light) return mains.power.mainsOf(light.signal, atlas.street.fixtures);
-  const lamp = lampAt(atlas, point, pointerType);
+  const lamp = lampAt(atlas, point, pointerType)?.lamp;
   return lamp && mains.power.mayCut(lamp) ? lamp : undefined;
 };
 
@@ -276,14 +269,24 @@ export const switchLamp = (atlas: AtlasState, lamp: LampFixture, clicked?: numbe
   if (went) switched(atlas, lamp.base, went === 'on');
 };
 
-/** Whether a tap is the streetlight's, if there is one: not where it is on a building or a statue that has facts. */
+/**
+ * Whether a click on a light, or close to it, is for a building or a statue with facts instead, which is
+ * what is there: not right on one that stands in front of it.
+ */
+export const leftToPlace = (
+  atlas: AtlasState,
+  light: Pointed,
+  feature: FeatureInfo | null,
+): boolean => !light.clear && isPlaceItself(atlas, feature);
+
+/** Whether a tap is the streetlight's, if there is one (`leftToPlace`). */
 export const lampAnswers = (
   atlas: AtlasState,
-  lamp: LampFixture | undefined,
+  pointed: PointedLamp | undefined,
   feature: FeatureInfo | null,
   clicked?: number,
 ) => {
-  if (!lamp || isPlaceItself(atlas, feature)) return false;
-  if (!atlas.lost && !atlas.destroyed && !inPast(atlas)) switchLamp(atlas, lamp, clicked);
+  if (!pointed || leftToPlace(atlas, pointed, feature)) return false;
+  if (!atlas.lost && !atlas.destroyed && !inPast(atlas)) switchLamp(atlas, pointed.lamp, clicked);
   return true;
 };
