@@ -9,24 +9,24 @@ export const FESTIVE: readonly FestiveRow[] = [
   ['tents', 'Canvas stretched against the rain (simulated)', '=#=', 0x5a8fd8],
 
   // The school year.
-  ['assembly-rows', 'Pupils lined up for the flag ceremony (simulated)', '@#@', 0xf6f8fc],
+  ['assembly-rows', 'Pupils lined up for the flag ceremony (simulated)', '@8@', 0xf6f8fc],
   ['assembly-flag', 'Flag raised at a school (simulated)', '>#=', 0x5a8cff],
 
   ['meet-crowd', 'Packed grandstand on a meet day (simulated)', 'oYo', 0xffd93c],
-  ['meet-teams', 'Teams in their school colors (simulated)', '>@#', 0x5a9cff],
-  ['meet-runners', 'Runners in a race (simulated)', '/@#', 0xff5a4e],
+  ['meet-teams', 'Teams in their school colors (simulated)', '>@8', 0x5a9cff],
+  ['meet-runners', 'Runners in a race (simulated)', '/@8', 0xff5a4e],
 
   ['practice-joggers', 'Joggers and walkers on a running track (simulated)', 'ooo', 0x7fd0ff],
-  ['practice-class', 'Physical education class on a school field (simulated)', '#@#', 0xffe066],
+  ['practice-class', 'Physical education class on a school field (simulated)', '8@8', 0xffe066],
   ['practice-game', 'Football game on a school field (simulated)', 'o*o', 0xff5a4e],
 
   // On the mountain.
   ['climb-tents', 'Tents at a camp on the mountain (simulated)', '(X)', 0xffb04a],
   ['climb-lamps', 'Headlamps on the trail (simulated)', '*:.', 0xfff0b8],
-  ['climb-hikers', 'Hikers and their guides (simulated)', '#o#', 0xff7a4a],
+  ['climb-hikers', 'Hikers and their guides (simulated)', '8o8', 0xff7a4a],
 
   // The streets' processions and their Masses.
-  ['street-crowd', 'Crowd at an event (simulated)', '@#@', 0xe4ded4],
+  ['street-crowd', 'Crowd at an event (simulated)', '@8@', 0xe4ded4],
   ['street-kerchiefs', 'Handkerchiefs waved (simulated)', '"*%', 0xffffff],
   ['street-image', 'Image under the dome of its andas', '*O*', 0xffc832],
   ['street-petals', 'Petals thrown at a click (simulated)', "'*~", 0xffa6c4],
@@ -34,9 +34,9 @@ export const FESTIVE: readonly FestiveRow[] = [
   ['street-candles', 'Candles in the crowd (simulated)', "*'*", 0xffb63c],
 
   // The parade.
-  ['parade-contingents', 'School contingents marching in step (simulated)', '@#@', 0xb9d78a],
+  ['parade-contingents', 'School contingents marching in step (simulated)', '@8@', 0xb9d78a],
   ['parade-bands', 'Marching bands and majorettes (simulated)', '=@O', 0xffc22e],
-  ['parade-colors', 'Color guard with flags (simulated)', '@##', 0x5f86ff],
+  ['parade-colors', 'Color guard with flags (simulated)', '@88', 0x5f86ff],
   ['parade-spectators', 'Rope and small flags along the parade (simulated)', '-/-', 0xffd23f],
   ['parade-stand', 'Reviewing stand (simulated)', '=h=', 0xf0f2ff],
 

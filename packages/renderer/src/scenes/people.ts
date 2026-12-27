@@ -164,10 +164,10 @@ const flattened = (drawing: Art): Art =>
       [...text]
         .map((at, col) => {
           if (own) return Math.abs(col - middle) === 1 && glyphs[col] === ' ' ? as : at;
-          return col === middle && roles[col] === 'p' ? by : at;
+          return col === middle && 'pld'.includes(roles[col]!) ? by : at;
         })
         .join('');
-    return [put(glyphs, ' ', '#'), put(roles, ' ', 'p')] as const;
+    return [put(glyphs, ' ', '8'), put(roles, ' ', 'p')] as const;
   });
 
 /** One person, the `n`th of theirs, with their middle at a place in m, facing `angle`. */
@@ -296,7 +296,8 @@ export function bust(
   const up = shoulders === '\\/' || shoulders === '#/' || shoulders === '\\#';
   const over = BUSTS[who];
   // Even so their arms go up.
-  const glyphs = over && !up ? over : shoulders[0]! + (over?.[1] ?? head) + shoulders[1]!;
+  const arms = shoulders.replaceAll('#', '8');
+  const glyphs = over && !up ? over : arms[0]! + (over?.[1] ?? head) + arms[1]!;
   stage.whole((col + 0.5) * stage.wide, (row + 0.5) * stage.tall, () => {
     if (isMark(stage)) return mark(stage, col, row, up ? mix(paint, 0xffffff, 0.6) : paint, on);
     stage.set(col - 1, row, glyphs[0]!, over ? crown : mix(paint, 0xffffff, 0.12), on);

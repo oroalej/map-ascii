@@ -97,8 +97,8 @@ export function petalsOf(stage: Stage, { at, from, own, to }: Throw, blown = CAL
   const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
   const arm = age % HANDFULS.apart < 0.4 && age < HANDFULS.times * HANDFULS.apart;
   stage.set(col, row, '@', 0x8a6a56, On.lit);
-  stage.set(col - 1, row, arm && east < 0 ? '~' : '#', 0xfff4f0, On.lit);
-  stage.set(col + 1, row, arm && east >= 0 ? '~' : '#', 0xffa6c4, On.lit);
+  stage.set(col - 1, row, arm && east < 0 ? '~' : '8', 0xfff4f0, On.lit);
+  stage.set(col + 1, row, arm && east >= 0 ? '~' : '8', 0xffa6c4, On.lit);
 }
 
 /** Where a place lies from another, m east and south. */

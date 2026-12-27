@@ -108,7 +108,7 @@ class Body {
   }
 }
 
-const shirt: Mark = [Role.paint, '#'],
+const shirt: Mark = [Role.paint, '8'],
   leg = (glyph: string): Mark => [Role.under, glyph],
   arm = (glyph: string): Mark => [Role.lit, glyph],
   hair = (glyph: string): Mark => [Role.crown, glyph],
@@ -239,7 +239,7 @@ function raise(flat: Stamp, { way, cell }: Look, lean: Lean, reach: Reach): Rais
     role === Role.paint || role === Role.crown || role === Role.lit || role === Role.shade;
   const [faces, legs] = [isUpright(...lean), leg(postOf(lean))];
   // Beyond their shoulders their back is in the shade, or it would be one more of them.
-  const body: Mark = faces ? shirt : [Role.shade, '#'];
+  const body: Mark = faces ? shirt : [Role.shade, '8'];
   return extrude(flat, lean, reach, {
     top(at, role) {
       if (role === Role.clear) return 0;

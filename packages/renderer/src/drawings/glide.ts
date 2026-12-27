@@ -52,6 +52,9 @@ export type Mover = {
   stands: boolean;
   /** It and others like it are all to be seen where they meet: a leaf in a whirl (wildlife/leaf-whirls.ts). */
   mingles?: boolean;
+  /** What it is known by, and whose hand or foot it is (movers/gait.ts), whose margin doesn't hide it: or -1. */
+  self?: number;
+  of?: number;
   /** Somebody, who is over the blinkers of the car they stand beside. */
   whole?: boolean;
   /**
@@ -152,18 +155,22 @@ export function hide(
         const who = board[(r + dy) * across + c + dx]!;
         const other = (who & ~MARGIN) - 1;
         if (!who || other === one) continue;
-        const [own, its] = [movers[one]!, movers[other]!];
+        const own = movers[one]!,
+          its = movers[other]!;
         // Of what is behind it, only somebody and other vehicles are over its blinkers.
         if (other > one && !its.whole && !its.solid) continue;
         const x = dx * w + into[other * 2]! - into[one * 2]!,
           y = dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!;
-        const [offX, offY] = [Math.abs(x), Math.abs(y)];
+        const offX = Math.abs(x),
+          offY = Math.abs(y);
         // A margin hides what has its middle in it, but nobody beside a vehicle, nor the vehicle beside
         // someone: only a character that is on another gives way there.
         // A vehicle blanks what is under its characters (shaders/drawings/glide.ts `u_over`).
         const blanks = its.solid && !its.stands;
         if (who & MARGIN) {
-          if (offX * 2 < w && offY * 2 < h && !own.open && !own.solid && !its.solid) return true;
+          const theirs = own.of !== undefined && own.of === its.self;
+          if (offX * 2 < w && offY * 2 < h && !own.open && !theirs && !own.solid && !its.solid)
+            return true;
         } else if (
           (its.airy
             ? x * 2 > -w && x * 2 <= w && y * 2 > -h && y * 2 <= h
@@ -175,13 +182,16 @@ export function hide(
     return false;
   };
 
-  for (const [one, { stamp, x, y, bare, stands }] of movers.entries()) {
+  for (let one = 0; one < movers.length; one++) {
+    const { stamp, x, y, bare, stands } = movers[one]!;
     const { cols, rows, cells } = stamp;
-    const [col, row] = [Math.floor(x / w), Math.floor(y / h)];
+    const col = Math.floor(x / w),
+      row = Math.floor(y / h);
     into[one * 2] = x - col * w;
     into[one * 2 + 1] = y - row * h;
-    // Most have nobody near them.
-    const crowded = !stands && met(col, row, col + cols + 1, row + rows + 1);
+    // Most have nobody near them, but a hand or a foot is always by its body.
+    const crowded =
+      !stands && (movers[one]!.of! >= 0 || met(col, row, col + cols + 1, row + rows + 1));
     starts[one] = -1;
     for (let at = 0; at < cols * rows; at++) {
       const role = cells[at * 2 + 1]!;

@@ -47,8 +47,8 @@ export function one(
   stage.whole(x, y, () => {
     // Their own fire lights them (street.ts): one sees people, not shades.
     const on = On.land | On.lit;
-    stage.set(col - 1, row, up ? '\\' : child ? '(' : '#', up ? arms : mix(shirt, 0xffe6c0, 0.2), on); // prettier-ignore
-    stage.set(col + 1, row, up ? '/' : child ? ')' : '#', up ? arms : mix(shirt, 0, 0.15), on);
+    stage.set(col - 1, row, up ? '\\' : child ? '(' : '8', up ? arms : mix(shirt, 0xffe6c0, 0.2), on); // prettier-ignore
+    stage.set(col + 1, row, up ? '/' : child ? ')' : '8', up ? arms : mix(shirt, 0, 0.15), on);
     stage.set(
       col,
       row,
