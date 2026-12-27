@@ -5,7 +5,7 @@ import { stepCell } from '../density';
 import { FOLLOW } from '../follow';
 import { attachInput, TAP_SLOP } from '../input';
 import { blow } from './answers';
-import { poking, tapAt } from './clicks';
+import { poking, tapAt, treeThere } from './clicks';
 import { dropHold, handsOn } from './holds';
 import { lampAt, signalAt } from './mains';
 import { clearHover, clearLifePointer, cursorRipplesEnabled, lifePointer } from './pointer';
@@ -82,7 +82,8 @@ export const listen = (atlas: AtlasState) => {
       !!billboardAt(atlas, point) ||
       !!raisedAt(atlas, point) ||
       (!clicks.tapFactual &&
-        !!(lampAt(atlas, point, pointerType) || signalAt(atlas, point, pointerType))),
+        (!!(lampAt(atlas, point, pointerType) || signalAt(atlas, point, pointerType)) ||
+          treeThere(atlas, point))),
     flick: ({ from, to, speed }) => {
       if (!atlas.tools.on) blow(atlas, { from, to, speed });
     },

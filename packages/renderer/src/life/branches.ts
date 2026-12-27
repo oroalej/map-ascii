@@ -1,12 +1,15 @@
 /**
  * Branches that a strong gust breaks off the trees by the streets (SPEC.md §4 "Storms"). One falls on
  * the road, the traffic goes round it, and after a while a few neighbors come out, take hold of it and
- * drag it to the roadside, where it withers. Without a storm nothing here runs, and nobody's
- * day is any different. Places are in meters of the tile, unless they say otherwise.
+ * drag it to the roadside, where it withers. A tree that a visitor clicks again and again loses one too
+ * (SPEC.md §4 "Taps"), and one that stands off the street drops it on the ground beside it. Without
+ * either nothing here runs, and nobody's day is any different. Places are in meters of the tile, unless
+ * they say otherwise.
  */
 import { between, dist } from '../math';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import { ROAD_TREE_STRIDE } from '../raster/road-trees';
+import { besideTree, type Bough, type Landing } from './bough-spots';
 import type { Call as TruckCall } from './depot/calls';
 import {
   handsOf,
@@ -73,6 +76,12 @@ export const BRANCHES = {
   /** How long it waits for a truck that is on its way, s, and how long that takes to lift it. */
   waits: 150,
   lifts: 11,
+  /**
+   * Those that a visitor shakes off: at most so many lie about; how long one hangs on for a street that
+   * is in use until it comes down off the street instead, s, and then for people to step aside, who do
+   * so when they are within so many m of it, and are asked again after so many s; how dry a dead one is.
+   */
+  shaken: { most: 8, hangs: 3, patience: 12, aside: 1.8, asks: 2.5, dry: 0.5 },
 } as const;
 
 /** A branch, with `prop: 'branch'`. Its place is its middle, and `ahead` is toward its twigs. */
@@ -91,6 +100,8 @@ export type FallenBranch = {
   crown: number;
   /** Which of their pulls at it people are at, from 1 on, while they drag it. */
   hauled?: number;
+  /** A visitor shook it off. */
+  shaken?: true;
 };
 
 /** What branches ask of the world. */
@@ -104,6 +115,10 @@ export type BranchWorld = {
   narrows: Pick<Narrows, 'set' | 'get'>;
   outings: Pick<Outings, 'callOut' | 'send' | 'onward' | 'recall'>;
   voices: Pick<Voices, 'says' | 'feels'>;
+  /** Whether nobody at all is to be seen within so many m of a place, on foot or not. */
+  free(life: TileLife, at: Point, reach: number): boolean;
+  /** Those who stand about within so many m of a place step aside. */
+  clears(life: TileLife, at: Point, reach: number): void;
   /** Frightens the nearest people within so many m of a place, so many of them. */
   startle(life: TileLife, at: Point, reach: number, most: number): void;
 };
@@ -112,12 +127,16 @@ type Weather = Pick<LifeEnv, 'wind' | 'windPreset' | 'storms' | 'rain' | 'gust'>
 type Branch = Lying & {
   id: string;
   life: TileLife;
-  /** Which of the tile's trees it comes from. */
-  index: number;
+  /** Which of the tile's trees by a street it comes from, if a storm broke it off. */
+  index?: number;
+  /** The tree that a visitor shook it off. */
+  shaken?: Bough;
   seed: number;
   tree: Point;
   crown: number;
-  spot: Spot;
+  /** Where it lands; and what there is about that if it is on the street. */
+  spot: Landing;
+  road?: Spot;
   /**
    * It `hangs` until the street under it is clear, `cracks`, `falls`, and `lies` there; neighbors are
    * `called`, and `haul` it off; and it `withers`, wherever it is by then.
@@ -135,6 +154,8 @@ type Branch = Lying & {
   outing?: OutingState;
   /** How long they have been holding it, s. */
   held: number;
+  /** Whoever stood under it has been warned. */
+  warned?: true;
 };
 
 const smooth = (share: number) => (share < 1 ? share * share * (3 - 2 * share) : 1);
@@ -180,6 +201,11 @@ export class Branches {
   private last = -Infinity;
   private turn = 0;
   private bounds?: LngLatBounds;
+  /** Whether it is a day that has storms, and where the wind blows, by the last step. */
+  private today = false;
+  private wind?: Point | undefined;
+  /** How many the visitor has shaken off. */
+  private shakes = 0;
 
   constructor(private readonly world: BranchWorld) {}
 
@@ -190,8 +216,11 @@ export class Branches {
     zoom: number | undefined,
     gustAt: ((lng: number, lat: number) => number) | undefined,
   ) {
-    if (!storms) return this.clear();
-    const strong = windPreset === 'storm' && !!wind && wind.strength >= BRANCHES.holds[0];
+    this.today = !!storms;
+    this.wind = wind ? { x: wind.dir[0], y: wind.dir[1] } : undefined;
+    if (!storms) this.over();
+    const strong =
+      !!storms && windPreset === 'storm' && !!wind && wind.strength >= BRANCHES.holds[0];
     // A storm breathes: it isn't over in a lull.
     this.stormy = Math.max(0, this.stormy + (strong ? dt : -dt));
     if (!this.stormy && !this.live.length) return;
@@ -201,7 +230,8 @@ export class Branches {
       if (!this.goesOn(branch, dt, rain, tiles, zoom)) this.drop(branch);
     // The visitor's own gust is part of what blows, and breaks nothing.
     if (!strong || gust || !gustAt || (zoom ?? BRANCHES.zoom) < BRANCHES.zoom) return;
-    if (this.stormy < BRANCHES.first || this.live.length >= BRANCHES.most) return;
+    if (this.stormy < BRANCHES.first) return;
+    if (this.live.filter(({ shaken }) => !shaken).length >= BRANCHES.most) return;
     if (this.clock - this.last < BRANCHES.apart || !tiles.length) return;
     this.look(tiles[this.turn++ % tiles.length]!, { x: wind.dir[0], y: wind.dir[1] }, gustAt);
   }
@@ -240,9 +270,76 @@ export class Branches {
       const fits = spot && this.fits(life, spot);
       const { dropped, none } = BRANCHES.again;
       spent.set(index, this.clock + (fits ? dropped : none));
-      if (fits) this.breaks(life, index, tree, spot);
+      if (fits) {
+        this.breaks(life, tree, spot, { index });
+        this.last = this.clock;
+      }
       return;
     }
+  }
+
+  /** A visitor has shaken a tree until a bough of it gives way; false if enough of them lie about. */
+  shaken(bough: Bough): boolean {
+    if (this.live.filter(({ shaken }) => shaken).length >= BRANCHES.shaken.most) return false;
+    for (const life of this.world.tiles()) {
+      const { x, y } = lngLatToTile(life.tile, ...bough.at);
+      if (!this.world.owns(life, { x, y })) continue;
+      // Each is another branch than the last one off the same tree.
+      const seed = (bough.seed + 7919 * ++this.shakes) & 0xffffff;
+      const [at, shaken] = [
+        { x: x / life.perMeter, y: y / life.perMeter },
+        { ...bough, seed },
+      ];
+      if (this.today && this.ontoStreet(life, at, shaken, bough.seed)) return true;
+      const landing = this.besideTree(life, at, shaken);
+      this.breaks(life, { at, radius: bough.radius, seed }, landing, { shaken });
+      return true;
+    }
+    return false;
+  }
+  /** It comes down on the street that its tree stands by, if there is room. */
+  private ontoStreet(life: TileLife, at: Point, shaken: Bough, known: number): boolean {
+    const trees = life.geo.roadTrees;
+    if (!trees || shaken.palm) return false;
+    for (let index = 0; index < trees.length / ROAD_TREE_STRIDE; index++) {
+      const mapped = roadTreeOf(trees, index, life.perMeter);
+      // Its place may be told in another tile's coarser units.
+      if (mapped.seed !== known || dist(mapped.at, at) > 3) continue;
+      const tree = { ...mapped, seed: shaken.seed };
+      // Down the wind, or else over the street, one way along it or the other.
+      const { x: hx, y: hy } = tree.heading;
+      const ways = [1, -1].map((on) => ({ x: (hy + on * hx) * Math.SQRT1_2, y: (on * hy - hx) * Math.SQRT1_2 })); // prettier-ignore
+      const ground = this.world.ground(life);
+      for (const wind of this.wind ? [this.wind, ...ways] : ways) {
+        const spot = spotFor(tree, wind, ground);
+        if (!spot || !this.fits(life, spot)) continue;
+        this.breaks(life, tree, spot, { shaken });
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+  private besideTree(life: TileLife, at: Point, { radius, seed, palm }: Bough) {
+    const ground = this.world.ground(life);
+    const seen = this.view(life, 0);
+    const inside = ({ x, y }: Point) => {
+      const place = { x: x * life.perMeter, y: y * life.perMeter };
+      return seen(place) && this.world.owns(life, place);
+    };
+    const others = this.live.filter((one) => one.life === life);
+    return besideTree(
+      { at, radius, seed, ...(palm && { palm }) },
+      2 * Math.PI * sample(seed, 0, 154),
+      {
+        ...ground,
+        fits: (body) =>
+          inside(body) &&
+          others.every((one) => dist(one.spot.land, body) > (one.spot.length + body.length) / 2) &&
+          ground.fits(body),
+      },
+      (place, reach) => this.world.free(life, place, reach),
+    );
   }
   /** Whether it is the tile's own, in the view, and not where another one is. */
   private fits(life: TileLife, { land, rest, length }: Spot) {
@@ -260,12 +357,13 @@ export class Branches {
 
   private breaks(
     life: TileLife,
-    index: number,
-    { at: tree, radius: crown, seed }: RoadTree,
-    spot: Spot,
+    { at: tree, radius: crown, seed }: Pick<RoadTree, 'at' | 'radius' | 'seed'>,
+    spot: Spot | Landing,
+    of: Pick<Branch, 'index' | 'shaken'>,
   ) {
-    const { land, street, heading, length } = spot;
-    const id = `storm-branch:${seed}:${Math.round(this.clock)}`;
+    const { land, length } = spot;
+    const road = 'street' in spot ? spot : undefined;
+    const id = `${of.shaken ? 'shaken' : 'storm'}-branch:${seed}:${Math.round(this.clock)}`;
     // All of it is still under the crown, its twigs out on the side where it will fall.
     const far = dist(tree, land) || 1,
       out = Math.max(0, 0.95 * crown - length / 2);
@@ -274,27 +372,29 @@ export class Branches {
       ...{
         id,
         life,
-        index,
         seed,
         tree,
         crown,
         spot,
         phase: 'hangs',
         since: 0,
-        withered: 0,
+        withered: of.shaken?.dry ? BRANCHES.shaken.dry : 0,
         held: 0,
       },
+      ...of,
       ...{ x: tree.x + hx * out, y: tree.y + hy * out, hx, hy },
-      narrow: {
-        id,
-        at: this.lngLat(life, street),
-        heading: [heading.x, heading.y],
-        length: spot.along,
-        across: spot.across,
-      },
+      ...(road && {
+        road,
+        narrow: {
+          id,
+          at: this.lngLat(life, road.street),
+          heading: [road.heading.x, road.heading.y],
+          length: road.along,
+          across: road.across,
+        },
+      }),
     });
-    this.last = this.clock;
-    this.tellNarrows();
+    if (road) this.tellNarrows();
   }
   private tellNarrows() {
     this.world.narrows.set(
@@ -330,20 +430,39 @@ export class Branches {
     tiles: readonly TileLife[],
     zoom = Infinity,
   ): boolean {
-    const { life, spot, seed } = branch;
+    const { life, spot, seed, road, shaken } = branch;
     if (zoom < BRANCHES.zoom - 0.5 || !tiles.includes(life)) return false;
     const at = { x: branch.x * life.perMeter, y: branch.y * life.perMeter };
     if (!this.world.owns(life, at) || !this.view(life, BRANCHES.far)(at)) return false;
     branch.since += dt;
-    const clear = () => this.world.empty(life, spot.land, spot.length / 2 + 0.6);
+    const room = spot.length / 2 + 0.6;
+    const clear = () =>
+      this.world.empty(life, spot.land, room) &&
+      (!shaken || this.world.free(life, spot.land, room));
+    // Whoever stands under it sees it coming.
+    const { hangs, patience, aside, asks } = BRANCHES.shaken;
+    if (shaken && (branch.phase === 'hangs' || branch.phase === 'cracks')) {
+      const turn = Math.floor(branch.since / asks);
+      if (!branch.warned || turn > Math.floor((branch.since - dt) / asks))
+        this.world.clears(life, spot.land, room + aside);
+      branch.warned = true;
+    }
     switch (branch.phase) {
       case 'hangs': {
+        if (!road) {
+          if (clear()) this.becomes(branch, 'cracks');
+          return branch.since < patience;
+        }
         const way = this.world.narrows.get(branch.id);
-        if (way?.fits === false) return false;
         if (way?.placed && clear()) this.becomes(branch, 'cracks');
+        else if (shaken && (way?.fits === false || branch.since >= hangs)) {
+          this.offTheStreet(branch, shaken);
+          return true;
+        } else if (way?.fits === false) return false;
         if (branch.since < BRANCHES.hangs) return true;
         // The street was never clear, and the tree still has it.
-        this.spent.get(life.geo)?.set(branch.index, this.clock + BRANCHES.again.none);
+        if (branch.index !== undefined)
+          this.spent.get(life.geo)?.set(branch.index, this.clock + BRANCHES.again.none);
         return false;
       }
       case 'cracks':
@@ -356,12 +475,16 @@ export class Branches {
         if (branch.since < BRANCHES.falls) return true;
         Object.assign(branch, spot.land);
         this.world.startle(life, spot.land, ...BRANCHES.startles);
-        // Those come who live on its side of the street.
-        branch.call = this.world.outings.callOut(life, spot.way[0], BRANCHES.reach);
+        // Those come who live on its side of the street. Off the street it is in nobody's way.
+        if (road) branch.call = this.world.outings.callOut(life, road.way[0], BRANCHES.reach);
         this.becomes(branch, 'lies', branch.since - BRANCHES.falls);
         return true;
       case 'lies': {
-        const doors = branch.call!.doors;
+        if (!branch.call) {
+          if (branch.since >= BRANCHES.lies[1]) this.becomes(branch, 'withers');
+          return true;
+        }
+        const { doors } = branch.call;
         if (!doors || branch.since < between(BRANCHES.lies, sample(seed, 0, 135))) return true;
         this.becomes(branch, this.send(branch, doors[0], rain) ? 'called' : 'withers');
         return true;
@@ -381,15 +504,23 @@ export class Branches {
           branch.withered += dt / (truck.is === 'there' ? BRANCHES.lifts : BRANCHES.withers);
           return branch.withered < 1;
         }
-        branch.withered += dt / (branch.narrow ? BRANCHES.left : BRANCHES.withers);
+        branch.withered += dt / (branch.narrow || !road ? BRANCHES.left : BRANCHES.withers);
         return branch.withered < 1;
     }
+  }
+
+  /** The street stays busy: it comes down beside its tree instead. */
+  private offTheStreet(branch: Branch, shaken: Bough) {
+    const { life, tree, crown: radius, seed } = branch;
+    this.drop(branch);
+    this.breaks(life, { at: tree, radius, seed }, this.besideTree(life, tree, shaken), { shaken });
   }
 
   /** Two or three come out of the nearest door; false if nobody can. */
   private send(branch: Branch, door: Point | undefined, rain: number): boolean {
     if (!door) return false;
-    const { life, seed, spot } = branch;
+    const { life, seed, road: spot } = branch;
+    if (!spot) return false;
     const shirt = (k: number) =>
       SHIRT_PAINTS[Math.floor(sample(seed, k, 136) * SHIRT_PAINTS.length)]!;
     const two = [-0.5, 0.5].map((lateral, k) => ({ lateral, back: 0, paint: shirt(k) }));
@@ -468,8 +599,9 @@ export class Branches {
     if (this.offStreet(branch)) this.frees(branch);
   }
   /** Whether nothing of it but a few twigs is left where vehicles go. */
-  private offStreet({ x, y, hx, hy, spot }: Branch) {
-    const { street, heading, half, length, width } = spot;
+  private offStreet({ x, y, hx, hy, road }: Branch) {
+    if (!road) return true;
+    const { street, heading, half, length, width } = road;
     const right = (y - street.y) * heading.x - (x - street.x) * heading.y;
     const slant = Math.abs(hy * heading.x - hx * heading.y);
     const reach = 0.45 * length * slant + (SPOT.firm / 2) * width * Math.sqrt(1 - slant ** 2);
@@ -478,8 +610,8 @@ export class Branches {
 
   /** Those that lie by the roadside now, for a truck to fetch. */
   *calls(): Generator<TruckCall> {
-    for (const { id, life, phase, narrow, withered, x, y } of this.live)
-      if (phase === 'withers' && !narrow && withered < 0.4)
+    for (const { id, life, road, phase, narrow, withered, x, y } of this.live)
+      if (phase === 'withers' && road && !narrow && withered < 0.4)
         yield { id, at: this.lngLat(life, { x, y }), hauls: 'branches', takes: true };
   }
   /** How far the truck is that comes for one. */
@@ -511,7 +643,7 @@ export class Branches {
         admitted.push(this.agentOf(branch));
   }
   private agentOf(branch: Branch): VisibleAgent {
-    const { life, seed, spot, phase, since, withered, tree, crown, outing } = branch;
+    const { life, seed, spot, phase, since, withered, tree, crown, outing, shaken } = branch;
     const fallen = phase === 'cracks' ? 0 : phase === 'falls' ? since / BRANCHES.falls : 1;
     const { hx, hy, ...at } = poseOf(branch);
     const [lng, lat] = this.lngLat(life, at);
@@ -523,11 +655,17 @@ export class Branches {
         length: spot.length,
         width: spot.width,
         ...{ seed, fallen, withered, crown, tree: this.lngLat(life, tree) },
+        ...(shaken && { shaken: true }),
         ...(phase === 'haul' && { hauled: 1 + Math.floor(outing!.pulls) }),
       },
     };
   }
 
+  /** The day has no storms, such as one of a past year: what the visitor shook off stays off the street. */
+  private over() {
+    for (const branch of [...this.live]) if (!branch.shaken || branch.road) this.drop(branch);
+    this.stormy = 0;
+  }
   clear() {
     for (const branch of [...this.live]) this.drop(branch);
     this.stormy = 0;

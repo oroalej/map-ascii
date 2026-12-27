@@ -46,3 +46,16 @@ it('leaves a tree alone whose branch is down already', () => {
   const person: VisibleAgent = { kind: 'person', lng: 0, lat: 0, flap: 0 };
   expect(new Breaking().touches([branch(1), person], scene)).toEqual([]);
 });
+
+it('has birds fly off one that the visitor shook loose', () => {
+  const birds = (shaken?: true) => {
+    const agent = branch(0.05);
+    const touches = new Breaking().touches(
+      [{ ...agent, branch: { ...agent.branch!, ...(shaken && { shaken }) } }],
+      scene,
+    );
+    return marksAt(touches, 0.8).filter(({ glyph }) => glyph === 'v').length;
+  };
+  expect(birds()).toBe(0);
+  expect(birds(true)).toBeGreaterThan(1);
+});
