@@ -7,11 +7,11 @@ import { optionalProgram } from '../optional-programs';
 import { blocksFragment } from '../shaders/drawings/blocks';
 import { fullscreenVertex } from '../shaders/fullscreen';
 
+export const linkCalm = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-blocks', fullscreenVertex, blocksFragment);
 /** The blocks' program, where the view has any, or roofs on their way to being some. */
 export const blocksProgram = (gl: GL, programs: Programs, camera: CameraState) =>
-  tonedOf(camera) > 0
-    ? optionalProgram(gl, programs, 'ascii-blocks', fullscreenVertex, blocksFragment)
-    : undefined;
+  tonedOf(camera) > 0 ? linkCalm(gl, programs) : undefined;
 /** Asks for it (`linkDrawings`) where it is needed, and says whether nothing is missing. */
 export const linkBlocks = (gl: GL, programs: Programs, camera: CameraState): boolean =>
   tonedOf(camera) <= 0 || !!blocksProgram(gl, programs, camera);

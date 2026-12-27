@@ -195,14 +195,17 @@ export const MARGIN = 0.0004;
 /** The same number for a river's piece whichever tiles have come. */
 export const seedOf = ([lng, lat]: LngLat) => 1 + (Math.abs(Math.round(lng * 1e5) * 31 + Math.round(lat * 1e5)) % 997); // prettier-ignore
 
-/** Every river of a tile that is wide enough, down its line; the banks are where `shore` has them. */
-export function waysOf(tile: LifeTile, shore: Shore, share: Share): Way[] {
+/**
+ * Every river of a tile that is wide enough, down its line; the banks are where `shore` has them.
+ * It can be stopped after each of them.
+ */
+function* waysOf(tile: LifeTile, shore: Shore, share: Share): Generator<void, Way[]> {
   const { kinds } = tile.life;
   const ways: Way[] = [];
-  kinds.forEach((kind, line) => {
-    if (kind !== LifeLine.river) return;
+  for (let line = 0; line < kinds.length; line++) {
+    if (kinds[line] !== LifeLine.river) continue;
     const mapped = pointsOf(tile, line);
-    if (mapped.length < 2) return;
+    if (mapped.length < 2) continue;
     const steps = stepsAlong(mapped, WAYS.step, (at, [east, south]) => {
       // To its right, in steps of one meter east and north.
       const [left, right] = shore.reach(at, [-south, -east], WAYS.far) ?? [0, 0];
@@ -226,33 +229,46 @@ export function waysOf(tile: LifeTile, shore: Shore, share: Share): Way[] {
         from = i + 1;
       }
     }
-  });
+    yield;
+  }
   return ways;
 }
 
-/** The bridges over a tile's rivers. */
-export function bridgesOf(tile: LifeTile, ways: readonly Way[], shore: Shore): Bridge[] {
+/** How many steps of a river are looked at together for a bridge over them. */
+const REACH = 16;
+type TileBox = readonly [left: number, top: number, right: number, bottom: number];
+const boxAround = (places: readonly { x: number; y: number }[]): TileBox => {
+  const [xs, ys] = [places.map(({ x }) => x), places.map(({ y }) => y)];
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+};
+/** The bridges over a tile's rivers. It can be stopped after each of them. */
+function* bridgesOf(tile: LifeTile, ways: readonly Way[], shore: Shore): Generator<void, Bridge[]> {
+  if (!ways.length) return [];
   const { kinds, coords, starts } = tile.life;
-  // Most streets of a tile are nowhere near its rivers.
-  const boxes = ways.map(({ steps }) => {
+  // Most streets of a tile are nowhere near its rivers, and each of the rest near few of their steps.
+  const reaches = ways.flatMap(({ steps }) => {
     const places = steps.map(({ at }) => lngLatToTile(tile.tile, ...at));
-    const [xs, ys] = [places.map(({ x }) => x), places.map(({ y }) => y)];
-    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const;
+    return Array.from({ length: Math.ceil((steps.length - 1) / REACH) }, (_, reach) => {
+      const from = reach * REACH;
+      return { steps, from, box: boxAround(places.slice(from, from + REACH + 1)) };
+    });
   });
-  const near = (i: number, [left, top, right, bottom]: (typeof boxes)[number]) => {
-    const [ax, ay, bx, by] = coords.subarray(2 * i, 2 * i + 4) as unknown as [number, number, number, number]; // prettier-ignore
+  const near = (i: number, [left, top, right, bottom]: TileBox) => {
+    const [ax, ay, bx, by] = [coords[2 * i]!, coords[2 * i + 1]!, coords[2 * i + 2]!, coords[2 * i + 3]!]; // prettier-ignore
     return Math.max(ax, bx) >= left && Math.min(ax, bx) <= right && Math.max(ay, by) >= top && Math.min(ay, by) <= bottom; // prettier-ignore
   };
+  const whole = boxAround(reaches.flatMap(({ box: [left, top, right, bottom] }) => [{ x: left, y: top }, { x: right, y: bottom }])); // prettier-ignore
   const crossings: { at: LngLat; along: Meters; step: Step; deck: number }[] = [];
-  kinds.forEach((kind, line) => {
-    const deck = DECKS.get(kind);
-    if (!deck) return;
+  for (let line = 0; line < kinds.length; line++) {
+    const deck = DECKS.get(kinds[line]!);
+    if (!deck) continue;
     let road: LngLat[] | undefined;
-    for (let i = 0; starts[line]! + i + 1 < starts[line + 1]!; i++)
-      ways.forEach(({ steps }, way) => {
-        if (!near(starts[line]! + i, boxes[way]!)) return;
+    for (let i = 0; starts[line]! + i + 1 < starts[line + 1]!; i++) {
+      if (!near(starts[line]! + i, whole)) continue;
+      for (const { steps, from, box } of reaches) {
+        if (!near(starts[line]! + i, box)) continue;
         road ??= pointsOf(tile, line);
-        for (let k = 0; k + 1 < steps.length; k++) {
+        for (let k = from; k < from + REACH && k + 1 < steps.length; k++) {
           const at = crossed(road[i]!, road[i + 1]!, steps[k]!.at, steps[k + 1]!.at);
           if (!at) continue;
           const { to } = localMetricProjection([...at]);
@@ -268,17 +284,23 @@ export function bridgesOf(tile: LifeTile, ways: readonly Way[], shore: Shore): B
             deck,
           });
         }
-      });
-  });
-  return crossings.flatMap(({ at, along, step: { east, south, share }, deck }): Bridge[] => {
+      }
+    }
+    if (road) yield;
+  }
+  const bridges: Bridge[] = [];
+  for (const { at, along, step, deck } of crossings) {
+    const { east, south, share } = step;
     // One that goes along the river rather than over it stands on no posts in it.
-    if (Math.abs(along[0] * east - along[1] * south) > 0.8) return [];
+    if (Math.abs(along[0] * east - along[1] * south) > 0.8) continue;
+    yield;
     const [from, to] = shore.reach(at, along, WAYS.far) ?? [0, 0];
     const wide = to - from;
-    if (wide < POSTS.least) return [];
+    if (wide < POSTS.least) continue;
     const posts = Math.max(1, Math.round(wide / POSTS.apart) - 1);
-    return [{ at, along, from, to, east, south, deck, share, posts, seed: ownNumber(at) }];
-  });
+    bridges.push({ at, along, from, to, east, south, deck, share, posts, seed: ownNumber(at) });
+  }
+  return bridges;
 }
 const ownNumber = ([lng, lat]: LngLat) => (Math.imul(Math.round(lng * 1e5), 73_856_093) ^ Math.imul(Math.round(lat * 1e5), 19_349_663)) >>> 0; // prettier-ignore
 /** Where the posts of these bridges stand. */
@@ -334,6 +356,8 @@ export class Ways {
   bridges: readonly Bridge[] = [];
   private laid = new Map<LifeGeometry, Laid>();
   private todo: Omit<Laid, 'ways' | 'bridges' | 'posts'>[] = [];
+  /** The tile that is being laid, where the time was up in the middle of it. */
+  private under: Generator<void, void> | undefined;
 
   constructor(private readonly share: Share) {}
 
@@ -342,6 +366,7 @@ export class Ways {
     const old = this.laid;
     this.laid = new Map();
     this.todo = [];
+    this.under = undefined;
     for (const tile of tiles) {
       const by = tiles.filter((other) => beside(tile, other)).map(({ life }) => life);
       const had = old.get(tile.life);
@@ -354,29 +379,38 @@ export class Ways {
 
   /** Whether all of them are laid. */
   get done(): boolean {
-    return !this.todo.length;
+    return !this.todo.length && !this.under;
   }
 
   /** Lays what is left, for so many ms at the most but always some: true once there is nothing more to do. */
   lay(shore: Shore, most = Infinity): boolean {
-    if (!this.todo.length) return true;
+    if (this.done) return true;
     const until = performance.now() + most;
+    let news = false;
     do {
-      const { tile, ...from } = this.todo.shift()!;
-      const had = this.laid.get(tile.life);
-      const ways = waysOf(tile, shore, this.share);
-      const bridges = bridgesOf(tile, ways, shore);
-      const posts = postsOf(bridges);
-      // A post that was there already keeps its curls.
-      const known = new Map(had?.posts.map((post) => [post.at.join(), post.went]));
-      for (const post of posts) post.went = known.get(post.at.join()) ?? post.went;
-      this.laid.delete(tile.life);
-      const others = [...this.laid.values()].flatMap((other) => other.ways);
-      for (const way of ways) joined(way, had?.ways ?? [], others);
-      this.laid.set(tile.life, { tile, ...from, ways, bridges, posts });
-    } while (this.todo.length && performance.now() < until);
-    this.gather();
+      this.under ??= this.layOne(this.todo.shift()!, shore);
+      if (!this.under.next().done) continue;
+      this.under = undefined;
+      news = true;
+    } while (!this.done && performance.now() < until);
+    if (news) this.gather();
     return this.done;
+  }
+  private *layOne(
+    { tile, ...from }: Omit<Laid, 'ways' | 'bridges' | 'posts'>,
+    shore: Shore,
+  ): Generator<void, void> {
+    const ways = yield* waysOf(tile, shore, this.share);
+    const bridges = yield* bridgesOf(tile, ways, shore);
+    const posts = postsOf(bridges);
+    const had = this.laid.get(tile.life);
+    // A post that was there already keeps its curls.
+    const known = new Map(had?.posts.map((post) => [post.at.join(), post.went]));
+    for (const post of posts) post.went = known.get(post.at.join()) ?? post.went;
+    this.laid.delete(tile.life);
+    const others = [...this.laid.values()].flatMap((other) => other.ways);
+    for (const way of ways) joined(way, had?.ways ?? [], others);
+    this.laid.set(tile.life, { tile, ...from, ways, bridges, posts });
   }
 
   /** Whether a place is on one of the rivers, or right at its edge. */

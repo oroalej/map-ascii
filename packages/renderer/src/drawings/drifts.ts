@@ -4,7 +4,8 @@
  * asked for only once such leaves lie under some tree here.
  */
 import { isFar } from '../characters';
-import { setChangedUniforms } from '../gpu';
+import { setChangedUniforms, type GL } from '../gpu';
+import type { Programs } from '../gpu-context';
 import { DRIFTS, driftSeason, driftUnder } from '../life/drifts';
 import { optionalProgram } from '../optional-programs';
 import { driftFragment, driftVertex } from '../shaders/drawings/drifts';
@@ -38,11 +39,14 @@ export function leafWakes({ weather: { leafWakes: from = [] }, view, grid, time 
   };
 }
 
+export const linkDrifts = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ink-drifts', driftVertex, driftFragment);
+
 export const drawDrifts: Drawing = (gl, programs, targets, frame) => {
   const { crowned, view, layers, slots, weather, ground, framebuffer } = frame;
   if (crowned || isFar(view.camera) || !programs.roads || !driftsLie(frame)) return;
   if (!layers.tiles.some(({ mesh }) => mesh.trees)) return;
-  const info = optionalProgram(gl, programs, 'ink-drifts', driftVertex, driftFragment);
+  const info = linkDrifts(gl, programs);
   if (!info) return;
   // What the ground has so far is read from the characters of whoever moves, which start as a copy
   // of it anyway (ascii.ts).

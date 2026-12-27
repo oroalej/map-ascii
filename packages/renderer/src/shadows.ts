@@ -18,7 +18,7 @@ import type { Programs } from './gpu-context';
 import type { Grid, GridPlacement, View } from './grid';
 import { closedSky } from './life/sky';
 import type { Sun } from './life/sun';
-import { optionalProgram } from './optional-programs';
+import { optionalProgram, type AheadLink } from './optional-programs';
 import { gustUniforms } from './life/gusts';
 import type { FrameLighting, Weather } from './passes';
 import type { ProgramInfo } from './program-info';
@@ -56,13 +56,11 @@ export type ShadowTarget = {
   height: number;
   texture: WebGLTexture;
   framebuffer: WebGLFramebuffer;
-  /** The crowns' shapes, for as long as the context lives. */
-  leaves: WebGLTexture;
   /** What it was last drawn for. */
   drawn?: { layers: RoadLayers; key: string };
 };
 
-export function releaseShadows(gl: GL, target: Omit<ShadowTarget, 'leaves'>): void {
+export function releaseShadows(gl: GL, target: ShadowTarget): void {
   gl.deleteFramebuffer(target.framebuffer);
   gl.deleteTexture(target.texture);
 }
@@ -168,6 +166,8 @@ function leafStamps(gl: GL): WebGLTexture {
   return texture;
 }
 
+const leavesOf = (gl: GL, programs: Programs) => (programs.leaves ??= leafStamps(gl));
+
 function shadowTarget(
   gl: GL,
   programs: Programs,
@@ -182,8 +182,7 @@ function shadowTarget(
   const framebuffer = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-  const leaves = old?.leaves ?? leafStamps(gl);
-  return (programs.shadows = { width, height, texture, framebuffer, leaves });
+  return (programs.shadows = { width, height, texture, framebuffer });
 }
 
 export type ShadowPrograms = { casts: ProgramInfo; composite: ProgramInfo };
@@ -191,11 +190,16 @@ export type ShadowPrograms = { casts: ProgramInfo; composite: ProgramInfo };
 const castProgram = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'shadow-casts', castVertex, castFragment);
 
+const compositeProgram = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'shadows', fullscreenVertex, shadowFragment);
+/** All of it, for `linkAhead`. */
+export const SHADOWS_AHEAD: readonly AheadLink[] = [castProgram, compositeProgram, leavesOf];
+
 /** Both programs, once they have linked; the first asks submit them one after the other. */
 export function shadowPrograms(gl: GL, programs: Programs): ShadowPrograms | undefined {
   const casts = castProgram(gl, programs);
   if (!casts) return undefined;
-  const composite = optionalProgram(gl, programs, 'shadows', fullscreenVertex, shadowFragment);
+  const composite = compositeProgram(gl, programs);
   return composite && { casts, composite };
 }
 
@@ -248,7 +252,7 @@ export function castPass(
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   gl.viewport(0, 0, width, height);
   gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
-  drawCasts(gl, programs, program, targets, frame, fall, { walls, leaves: target.leaves });
+  drawCasts(gl, programs, program, targets, frame, fall, { walls, leaves: leavesOf(gl, programs) });
   return target;
 }
 

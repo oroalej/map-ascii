@@ -75,6 +75,21 @@ export function restoreAreas(geo: LifeGeometry): LifeGeometry {
   return geo;
 }
 
+/** The rings of every area of these kinds, packed or not, for a one-time read: it leaves the tile as it is. */
+export function* ringsOf(
+  { areas, packedAreas }: Pick<LifeGeometry, 'areas' | 'packedAreas'>,
+  kinds: readonly LifeArea['kind'][],
+): Generator<LifeArea['rings'], void> {
+  if (areas || !packedAreas) {
+    for (const { kind, rings } of areas ?? []) if (kinds.includes(kind)) yield rings;
+    return;
+  }
+  const { polys } = packedAreas.rings;
+  for (const [i, kind] of packedAreas.kinds.entries())
+    if (kinds.includes(KINDS[kind]!))
+      yield* unflattenPolygons({ ...packedAreas.rings, polys: polys.subarray(i, i + 2) }) as LifeArea['rings'][]; // prettier-ignore
+}
+
 /** The areas, packed or not, for a one-time read: it leaves the tile as it is. */
 export function areasOf(
   geo: Pick<LifeGeometry, 'areas' | 'packedAreas'>,

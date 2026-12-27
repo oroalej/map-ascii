@@ -8,6 +8,7 @@
  * fails to link stays off rather than breaking the map.
  */
 import type { ShaderTiming } from './gpu-context';
+import type { Programs } from './gpu-context';
 import type { ProgramInfo } from './program-info';
 import { prepareProgram, type GL, type PendingProgram } from './gpu';
 
@@ -40,9 +41,18 @@ export type LinkQueue = {
   weak?: boolean;
   timings?: ShaderTiming[];
   timingsStart?: number;
+  /** What `linkAhead` has done; and while it asks, whether there is room for one more to compile. */
+  ahead?: Set<AheadLink>;
+  asksAhead?: 'more' | 'same' | undefined;
   /** Main-thread ms spent finishing links, until read. */
   demandWaitMs?: number;
 };
+
+/**
+ * Asks for something that the map will draw with once it is closer or farther away. What it gives is
+ * the program once that has linked, or `false` while it still has work of its own to do.
+ */
+export type AheadLink = (gl: GL, programs: Programs) => unknown;
 
 /** How many programs may compile at once: a quarter of the cores leaves the rest to the map. */
 export const linksAtOnce = (cores = globalThis.navigator?.hardwareConcurrency ?? 4) =>
@@ -112,6 +122,35 @@ export function linkLater(programs: LinkQueue): boolean {
   return true;
 }
 
+/**
+ * One step on with what other views are drawn with, for a map that has all it needs and is at rest:
+ * a zoom to them would otherwise find all of it missing in the same few frames. A frame submits or
+ * finishes one program at the most, and nothing waits for any. Whether this one did.
+ */
+export function linkAhead(gl: GL, programs: Programs, links: Iterable<AheadLink>): boolean {
+  const { optional } = programs;
+  if (programs.weak || programs.blocks || programs.boot || !optional) return false;
+  if (programs.waiting || linking(programs)) return false;
+  const done = (programs.ahead ??= new Set());
+  let busy = 0;
+  for (const { info, failed, pending, later } of optional.values())
+    if (later && !info && !failed && !pending!.ready()) busy++;
+  programs.asksAhead = busy < linksAtOnce() ? 'more' : 'same';
+  try {
+    for (const link of links) {
+      if (done.has(link)) continue;
+      const had = optional.size;
+      const got = link(gl, programs);
+      if (got) done.add(link);
+      // It has linked, has more to do, or has only just been submitted.
+      if (got || got === false || optional.size > had) return true;
+    }
+  } finally {
+    programs.asksAhead = undefined;
+  }
+  return false;
+}
+
 function submitProgram(
   gl: GL,
   programs: LinkQueue,
@@ -150,6 +189,12 @@ export function optionalProgram(
   if (link?.info || link?.failed) return link.info;
   const now = performance.now() - (programs.timingsStart ?? 0);
   if (!link) {
+    if (programs.asksAhead) {
+      if (programs.asksAhead === 'same') return undefined;
+      submitProgram(gl, programs, name, vertex, fragment);
+      links.get(name)!.later = true;
+      return undefined;
+    }
     programs.waiting = true;
     if (compilerFull(programs)) return undefined;
     submitProgram(gl, programs, name, vertex, fragment);
@@ -158,6 +203,7 @@ export function optionalProgram(
     return undefined;
   }
   if (!link.pending!.ready()) {
+    if (programs.asksAhead) return undefined;
     // Somebody does wait for it now.
     if (link.later) programs.compiling = (programs.compiling ?? 0) + 1;
     link.later = false;

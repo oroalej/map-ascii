@@ -184,6 +184,7 @@ vi.mock('./drawings/tilt', () => ({ shownOf: () => leaning.shown }));
 vi.mock('./drawings', async () => ({
   TiltRead: (await import('./tilt-read')).TiltRead,
   linkDrawings: () => 0,
+  AHEAD: [],
   treesReady: () => planted.ready,
   streetsLined: () => false,
   awakeRoofs: () => new Float32Array(1),
