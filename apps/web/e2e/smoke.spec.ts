@@ -306,7 +306,9 @@ for (const city of cities) {
           // The menu's controls take a real click.
           // The menu standard (SPEC.md §5): its parts stay low, and on a phone only the first one
           // scrolls. There it covers the landmark, but no more than half the screen.
-          const tallest = hasTouch ? page.viewportSize()!.height / 2 + 1 : 350;
+          // 350 px at rest, and 100 for what these tests add: "Back to live", as they have an hour of
+          // their own, and why reduced motion stops the wind and the rain.
+          const tallest = hasTouch ? page.viewportSize()!.height / 2 + 1 : 350 + 100;
           for (const tab of ['Time & sky', 'Life & sound', 'Explore', 'Map'] as const) {
             await openMenu(page, tab);
             const { height, over } = await page
