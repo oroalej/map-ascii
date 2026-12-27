@@ -96,7 +96,7 @@ export type VisibleAgent = {
   tow?: Towing;
   /** A vehicle whose engine is off, and so its headlights throw no light any more. */
   dim?: true;
-  /** One whose driver has got out. */
+  /** One whose driver has got out, or a boat with nobody in it. */
   empty?: true;
   /** What the engine of one does that has died in the flood, until it runs again. */
   engine?: Engine;
@@ -121,6 +121,8 @@ export type VisibleAgent = {
   speech?: SpeechCue;
   /** What it looks like, from the lowest to the top, instead of what its kind does; the main thread's own only. */
   drawn?: readonly Drawn[];
+  /** Somebody of a scene or an event (scenes/walkers.ts), who may be up on a roof: `high`. */
+  staged?: 'low' | 'high';
   /** A transient airborne ball, packed before the ordinary person figure dispatch. */
   prop?: 'ball' | 'event' | 'works' | 'branch';
   eventGround?: string;

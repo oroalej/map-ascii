@@ -6,6 +6,7 @@
  * how many of them do is illustrative.
  */
 import { ARTS } from '../drawings/stamps';
+import { alongside, glides } from '../scenes/people';
 import { mix, type Ink, type Stage } from '../scenes/stage';
 import type { FestiveBubble } from './bubbles';
 import type { FestiveFrame, FestiveSeen, FestiveSound } from './types';
@@ -180,14 +181,16 @@ export function umbrella(
   size: number,
   on = 0,
   ink?: Ink,
+  /** Who walks under it, if they do. */
+  who?: string,
 ) {
   const steps = ARTS.umbrella[size];
   const paint = ink ?? UMBRELLAS[Math.floor(stage.dice(n, 26) * 8)]!;
   stage.whole(x, y, () => {
-    if (!steps)
-      return stage.set(Math.floor(x / stage.wide), Math.floor(y / stage.tall), 'O', paint, on);
+    if (!steps) return alongside(stage, who, x, y, 'O', paint, on);
     // It turns a little on its shoulder.
     const step = stage.beat(0.4, stage.dice(n, 27)) % steps.length;
+    if (who !== undefined && glides(stage, who, x, y, steps[step]!, { paint }, on)) return;
     stage.art(`umbrella${size}/${step}`, steps[step]!, x, y, { paint }, { on, bare: true });
   });
 }
