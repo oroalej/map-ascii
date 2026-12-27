@@ -37,6 +37,7 @@ import { Wildlife } from './wildlife';
 import { TapQueue } from './life/tap';
 import * as TapCapture from './life/tap-capture';
 import * as TouchModule from './touch';
+import * as EventsModule from './atlas/events';
 import type { ProcessionRun, VisibleAgent } from './life/simulate';
 import * as LabelCandidates from './label-candidates';
 import { LifePreparation } from './life/preparation';
@@ -53,6 +54,7 @@ import {
   crownPass,
   labelsInView,
   labelMemory,
+  namesAtPoint,
   overlayPass,
   effectClockPass,
   glyphPass,
@@ -137,6 +139,8 @@ const labelFixture = vi.hoisted(() => ({
   known: true,
   /** The feature that is a building. */
   built: 0,
+  /** The feature that is open ground. */
+  open: 0,
   loaded: undefined as LoadedTile | undefined,
   region: undefined as LoadedTile | undefined,
   reply: undefined as ((result: PickResult) => void) | undefined,
@@ -269,6 +273,7 @@ vi.mock('./passes', async (load) => {
     ),
     streetTextPass: vi.fn(),
     overlayPass: vi.fn(() => []),
+    namesAtPoint: vi.fn(() => []),
     labelsInView: vi.fn(actual.labelsInView),
     lifePass: vi.fn(() => 0),
     effectClockPass: vi.fn(),
@@ -286,7 +291,7 @@ vi.mock('./tile-cache', () => ({
           ? {
               id: `feature/${id}`,
               name: `Feature ${id}`,
-              height: 40,
+              ...(labelFixture.open !== id && { height: 40 }),
               class: labelFixture.built === id ? 'building' : 'landmark',
             }
           : undefined,
@@ -2027,7 +2032,7 @@ describe('live motion preference', () => {
     folkloreCapture.packet = undefined;
     labelFixture.enabled = false;
     ground.cls = 'road_mid';
-    vi.mocked(overlayPass).mockReset().mockReturnValue([]);
+    vi.mocked(overlayPass).mockReturnValue([]);
     visibility.watched = true;
     vi.mocked(lifeRaster).mockReturnValue(null);
     vi.mocked(lifePass).mockReset().mockReturnValue(0);
@@ -2674,7 +2679,7 @@ describe('live motion preference', () => {
         const clicked = vi.fn();
         atlas.on('click', clicked);
         const click = (index: number) => {
-          under = { id: `feature/${index}`, class: 'building' };
+          under = { id: `feature/${index}`, class: 'building', height: 6 };
           tap();
           const size = { width: 400, height: 300 };
           const at = { point: lamp, foot: lamp, camera: atlas.getCamera(), size };
@@ -2690,6 +2695,217 @@ describe('live motion preference', () => {
         expect(input.intents!.poking!(lamp, 'mouse')).toBe(true);
       },
     );
+
+    describe('in a plaza with facts', () => {
+      const plaza = { id: 'feature/7', class: 'paving' };
+      const statue = { id: 'feature/7', class: 'monument' };
+      type Found = Partial<Parameters<Parameters<typeof TapCapture.captureTap>[6]>[0]>;
+      const open = async (more: Partial<AtlasOptions> = {}) => {
+        labelFixture.open = 7;
+        onTestFinished(() => void (labelFixture.open = 0));
+        await night({ ...more, interactive: ({ id }) => id === 'feature/7' });
+        const clicked = vi.fn();
+        atlas.on('click', clicked);
+        const pick = (point: [number, number]) => {
+          const size = { width: 400, height: 300 };
+          labelFixture.reply!({ point, foot: point, camera: atlas.getCamera(), size, click: true, index: 7 }); // prettier-ignore
+        };
+        const facts = () =>
+          clicked.mock.calls.map(([{ featureId }]) => (featureId ? 'facts' : 'none'));
+        return { pick, facts };
+      };
+      /** What a click finds: who is there, or what lies there. */
+      const finds = (found: Found | undefined, ground?: { kind: string }, feature = plaza) => {
+        vi.mocked(TapCapture.captureTap).mockImplementation(
+          (_point, tap, _frame, _reads, _attachment, _current, done) => {
+            done(found && { ...tap, ...found });
+            return true;
+          },
+        );
+        vi.mocked(TouchModule.readGround).mockImplementation((_reads, at, _frame, done) => {
+          const there = {
+            kindAt: () => ground?.kind,
+            classAt: () => feature.class,
+            sameAt: () => true,
+            readAt: () => true,
+          };
+          done(ground && ({ ...ground, ...there, at, feature } as never), feature);
+        });
+      };
+      const beside: [number, number] = [x + 60, y];
+      const pond = { id: 'feature/9', class: 'water_area' };
+      const hut = { id: 'feature/9', class: 'building' };
+
+      it.each<[string, 'facts' | 'none', () => void, [number, number]?]>([
+        ['somebody there', 'none', () => finds({ agent: 0 })],
+        ['somebody of a crowd', 'none', () => finds({ crowd: true })],
+        ['a ghost', 'none', () => finds({ folklore: 'ghost' })],
+        ['a candle', 'none', () => finds({ candle: { key: 'one', at: [0, 0] } })],
+        ['a ride', 'none', () => finds({ carnival: { key: 'one', at: [0, 0] } })],
+        ['a tree', 'none', () => finds({}, { kind: 'crown' })],
+        ['a pond in it', 'none', () => finds({}, { kind: 'water' }, pond)],
+        ['a small building in it', 'none', () => finds({}, { kind: 'building' }, hut)],
+        ['a building with facts itself', 'facts', () => finds({}, { kind: 'building' })],
+        ['a streetlight', 'none', () => finds({}), lamp],
+        ['a streetlight by its statue', 'facts', () => finds({}, undefined, statue), lamp],
+        ['its paving', 'facts', () => finds({})],
+        ['its lawn', 'facts', () => finds({}, { kind: 'grass' })],
+        ['a flood on it', 'facts', () => finds({}, { kind: 'flood' })],
+        ['water that has facts itself', 'facts', () => finds({}, { kind: 'water' })],
+        ['a picture that has changed since', 'facts', () => finds(undefined)],
+      ])('a click on %s opens: %s', async (_what, expected, prepare, point = beside) => {
+        const { pick, facts } = await open();
+        const found = vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([person]);
+        run(80);
+        prepare();
+        tap(point);
+        pick(point);
+        expect(facts()).toEqual([expected]);
+        found.mockRestore();
+      });
+
+      it.each<[string, FeatureInfo, 'facts' | 'none']>([
+        ['parol', plaza, 'none'],
+        ['parol', statue, 'none'],
+        ['new-year-horns', plaza, 'none'],
+        ['new-year-horns', statue, 'facts'],
+        ['new-year-rocket', plaza, 'facts'],
+        ['assembly-wave', plaza, 'none'],
+        ['flags', plaza, 'none'],
+        ['flags', statue, 'facts'],
+        ['undas-candle', plaza, 'facts'],
+      ])('what a season answers (%s) on %o opens: %s', async (of, feature, expected) => {
+        const { pick, facts } = await open();
+        finds({}, undefined, feature);
+        const festive = vi.spyOn(EventsModule, 'tapFestive').mockReturnValue(of as 'parol');
+        tap(beside);
+        pick(beside);
+        expect(facts()).toEqual([expected]);
+        festive.mockRestore();
+      });
+
+      it('opens a building that the click is found to be on, though what answered is beside it', async () => {
+        const { pick, facts } = await open();
+        const clickOn = (answer: 'flags' | undefined, ground?: { kind: string }) => {
+          finds({}, ground, hut);
+          const festive = vi.spyOn(EventsModule, 'tapFestive').mockReturnValue(answer);
+          tap(beside);
+          pick(beside);
+          festive.mockRestore();
+          return facts().at(-1);
+        };
+        expect(clickOn('flags')).toBe('none');
+        expect(clickOn(undefined, { kind: 'building' })).toBe('none');
+        // Now the place is a building.
+        labelFixture.open = 0;
+        expect(clickOn('flags')).toBe('facts');
+        expect(clickOn(undefined, { kind: 'building' })).toBe('facts');
+        expect(clickOn(undefined, { kind: 'crown' })).toBe('none');
+      });
+
+      it('waits until it is known who is there, whichever is known first', async () => {
+        const { pick, facts } = await open();
+        let answer: (() => void) | undefined;
+        vi.mocked(TapCapture.captureTap).mockImplementation(
+          (_point, tap, _frame, _reads, _attachment, _current, done) => {
+            answer = () => done({ ...tap, crowd: true });
+            return true;
+          },
+        );
+        tap(beside);
+        pick(beside);
+        expect(facts()).toEqual([]);
+        answer!();
+        expect(facts()).toEqual(['none']);
+        // Of two quick clicks only the last one opens anything.
+        const again: [number, number] = [...beside];
+        tap(beside);
+        const first = answer!;
+        finds({});
+        tap(again);
+        pick(beside);
+        first();
+        expect(facts()).toEqual(['none']);
+        pick(again);
+        expect(facts()).toEqual(['none', 'facts']);
+        // Nor does an older one whose place had been waiting already.
+        vi.mocked(TapCapture.captureTap).mockImplementation(
+          (_point, tap, _frame, _reads, _attachment, _current, done) => {
+            answer = () => done(tap && undefined);
+            return true;
+          },
+        );
+        tap(beside);
+        pick(beside);
+        const older = answer!;
+        tap(again);
+        older();
+        expect(facts()).toEqual(['none', 'facts']);
+      });
+
+      it('keeps a lamp by its statue from setting off what hangs beside it', async () => {
+        const { pick, facts } = await open();
+        finds({}, undefined, statue);
+        const festive = vi.spyOn(EventsModule, 'tapFestive').mockReturnValue(undefined);
+        tap(lamp);
+        pick(lamp);
+        expect(facts()).toEqual(['facts']);
+        expect(festive).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ lamp: true }),
+        );
+        festive.mockRestore();
+      });
+
+      it('opens at its name, whoever is under it, and at rest leaves a lamp its switch', async () => {
+        const { pick, facts } = await open();
+        vi.mocked(namesAtPoint).mockReturnValue([4, 7]);
+        onTestFinished(() => void vi.mocked(namesAtPoint).mockReturnValue([]));
+        // The name hides them all.
+        vi.mocked(TapCapture.captureTap).mockReturnValue(false);
+        tap(beside);
+        const size = { width: 400, height: 300 };
+        labelFixture.reply!({ point: beside, foot: beside, camera: atlas.getCamera(), size, click: true, index: 9 }); // prettier-ignore
+        expect(facts()).toEqual(['facts']);
+        vi.mocked(namesAtPoint).mockReturnValue([]);
+        atlas.setReducedMotion(true);
+        run(80);
+        under = plaza;
+        finds(undefined);
+        tap(beside);
+        pick(beside);
+        tap();
+        pick(lamp);
+        expect(facts()).toEqual(['facts', 'facts', 'none']);
+      });
+
+      it('steps back under the mouse while it is on somebody, or on a lamp', async () => {
+        await open();
+        let place: string | null | undefined;
+        atlas.on('hover', ({ featureId }) => (place = featureId));
+        const somebody = vi.spyOn(LifeHoverController.prototype, 'onSomebody', 'get');
+        const point = (at: [number, number]) => {
+          input.intents!.hover(at);
+          const size = { width: 400, height: 300 };
+          labelFixture.reply!({ point: at, foot: at, camera: atlas.getCamera(), size, click: false, index: 7 }); // prettier-ignore
+          return [place, canvas.style.cursor];
+        };
+        somebody.mockReturnValue(false);
+        expect(point(beside)).toEqual(['feature/7', 'pointer']);
+        somebody.mockReturnValue(true);
+        expect(point(beside)).toEqual([null, 'pointer']);
+        somebody.mockReturnValue(false);
+        expect(point(beside)).toEqual(['feature/7', 'pointer']);
+        expect(point(lamp)).toEqual([null, 'pointer']);
+        // A zoom under a resting mouse: whoever is there is still there, and the place stays dark.
+        somebody.mockReturnValue(true);
+        point(beside);
+        somebody.mockReturnValue(false);
+        atlas.setCamera({ zoom: 19 });
+        expect(place).toBeNull();
+        somebody.mockRestore();
+      });
+    });
 
     it('answer from close by only, however little the street is from far out', async () => {
       const heard = await night();
@@ -2778,7 +2994,7 @@ describe('live motion preference', () => {
       hold();
       expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'raincloud' });
       heard.mock.calls.pop();
-      run(39_000);
+      run(39_000, 100);
       expect(heard).toHaveBeenCalledOnce();
       run(1000);
       expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'outage', on: false });
@@ -2890,7 +3106,7 @@ describe('live motion preference', () => {
         expect(faults).toHaveLength(1);
         const [x, y] = atlas.project([faults[0]!.lng, faults[0]!.lat]);
         expect(Math.hypot(x - light[0], y - light[1])).toBeLessThan(3);
-        run(23_000);
+        run(23_000, 100);
         expect(atlas.getSurroundings().faults).toHaveLength(1);
         heard.mockClear();
         run(5000);
@@ -2916,7 +3132,7 @@ describe('live motion preference', () => {
         somebody.mockRestore();
         atlas.setCamera({ lng: 0 });
         run(3000);
-        under = { id: 'feature/7', class: 'building' };
+        under = { id: 'feature/7', class: 'building', height: 6 };
         tap(light);
         expect(queued).not.toHaveBeenCalled();
         under = null;
@@ -5700,7 +5916,7 @@ describe('label focus in the renderer frame', () => {
   afterEach(() => {
     atlas.destroy();
     labelFixture.enabled = false;
-    vi.mocked(overlayPass).mockReset().mockReturnValue([]);
+    vi.mocked(overlayPass).mockReturnValue([]);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });

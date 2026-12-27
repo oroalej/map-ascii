@@ -40,11 +40,12 @@ export const SHADE = {
 /** What stands where it is and throws one: where, in the units of a tile, and half how wide it is, m. */
 export type Still = { x: number; y: number; half: number };
 
-/** The posts and trunks there are, each once. */
+/** The posts and trunks there are, each once; `posts` are those of billboards and LED screens. */
 export function stillCasters(
   fixtures: readonly StreetFixture[],
   tiles: readonly TreeTile[],
   on: TileId,
+  posts: readonly (readonly [number, number])[] = [],
 ): Still[] {
   const out: Still[] = [];
   const unit = metersPerUnit(on);
@@ -61,6 +62,7 @@ export function stillCasters(
     if (fixture.kind === 'utility-pole') add(fixture.pole.at, SHADE.post, 1);
     else if ('base' in fixture && 'tip' in fixture) add(fixture.base, SHADE.post, 1);
   }
+  for (const at of posts) add(at, SHADE.post, 1);
   const { least, most, tall } = SHADE.trunk;
   for (const { tile, mesh } of tiles) {
     const records = mesh.trees?.records ?? [];

@@ -84,7 +84,7 @@ export class HoldsState {
           atlas.readback,
           atlas.gl.COLOR_ATTACHMENT0,
           () => atlas.holds.hold === mine,
-          ({ agent: found }) => done(found !== undefined),
+          (found) => found && done(found.agent !== undefined),
         );
       },
       groundAt: (point) => groundAt(atlas, point),

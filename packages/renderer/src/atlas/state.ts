@@ -1,4 +1,4 @@
-import type { CameraState } from '@atlas/shared';
+import { BILLBOARD, SCREEN, type CameraState } from '@atlas/shared';
 import { type CameraLimits, clampCamera, MAX_ZOOM, MIN_ZOOM } from '../camera';
 import {
   type CellSchedule,
@@ -347,7 +347,22 @@ const openTiles = (atlas: AtlasState) => {
   if (banked) source.setBamboo(banked.share);
   const trees = options.climate?.trees;
   if (trees?.creeks || trees?.places)
-    source.setPlanting({ creeks: trees.creeks?.share, places: trees.places && treePlaces(trees) });
+    source.setPlanting({
+      creeks: trees.creeks?.share,
+      places: trees.places && treePlaces(trees),
+      hoardings: [
+        ...(options.billboards ?? []).map(({ at, facing, width = BILLBOARD.width }) => ({
+          at,
+          facing,
+          width,
+        })),
+        ...(options.screens ?? []).map(({ at, facing, width = SCREEN.width }) => ({
+          at,
+          facing,
+          width,
+        })),
+      ],
+    });
   const old = options.climate?.trees?.old;
   if (old) {
     let to = 0;

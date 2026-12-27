@@ -20,9 +20,11 @@ export type LitScreen = {
   at: readonly [lng: number, lat: number];
   /** Which way it shines, east and south. */
   way: readonly [number, number];
-  /** How wide it is, and how high up its middle, m. */
+  /** How wide and how tall it is, how high up its middle, and where its steel begins, m. */
   width: number;
+  tall: number;
   high: number;
+  foot: number;
   /** Its colors from its left to its right as one looks at it, 0-1; none while it is off. */
   columns: readonly Color[] | undefined;
 };

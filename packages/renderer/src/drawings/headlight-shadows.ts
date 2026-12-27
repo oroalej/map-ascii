@@ -60,12 +60,15 @@ export function packHeadlightShadows(
 /** The posts and trunks about, and what they were worked out from. */
 type Stands = { of: readonly unknown[]; tile: TileId; all: Still[] };
 const stands = new WeakMap<Programs, Stands>();
-function standing(programs: Programs, { fixtures, layers, view }: DrawingFrame): Stands {
-  const of = [fixtures, ...layers.tiles.map(({ mesh }) => mesh.trees?.records)];
+function standing(
+  programs: Programs,
+  { fixtures, layers, view, boardPosts = [] }: DrawingFrame,
+): Stands {
+  const of = [fixtures, ...boardPosts, ...layers.tiles.map(({ mesh }) => mesh.trees?.records)];
   const held = stands.get(programs);
   if (held?.of.length === of.length && held.of.every((one, i) => one === of[i])) return held;
   const tile = tileAt(view.camera.lng, view.camera.lat);
-  const now = { of, tile, all: stillCasters(fixtures, layers.tiles, tile) };
+  const now = { of, tile, all: stillCasters(fixtures, layers.tiles, tile, boardPosts.flat()) };
   stands.set(programs, now);
   return now;
 }
