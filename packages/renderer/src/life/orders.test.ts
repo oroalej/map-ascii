@@ -142,6 +142,15 @@ describe('a road repair that somebody calls for', () => {
   });
 });
 
+it('finds a place for a crew within a second', () => {
+  const steps = () => {
+    const order: Order = { id: ++ids, kind: 'repair', at: at([220, 300]) };
+    t.acts = { orders: [order] };
+    return t.until(() => receipts().length > 0, 30, 0.1);
+  };
+  expect(steps()).toBeLessThan(1);
+});
+
 it('sends a crew to the next place where nobody would get past them at the nearest', () => {
   const { narrows } = t.world,
     get = narrows.get.bind(narrows),

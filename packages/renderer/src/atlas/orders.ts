@@ -12,10 +12,12 @@ import { viewBounds } from './view';
 
 /** Where nothing answers for so long, s of the clock, nothing will. */
 const PATIENCE = 20;
+/** And after so long, s, somebody is told that a place is still looked for. */
+const LOOKS = 0.5;
 
 export class OrdersState {
   /** Those that there is no last answer to yet: when one was last heard of, and where its mark is. */
-  waiting: (Order & { asked: number; marked?: Order['at'] })[] = [];
+  waiting: (Order & { asked: number; marked?: Order['at']; told?: true })[] = [];
   private last = 0;
 
   add(kind: OrderKind, at: Order['at'], now: number) {
@@ -40,7 +42,13 @@ export const stepOrders = (
   orders.waiting = orders.waiting.filter((one) => {
     const { id, kind, at: from, asked, marked } = one;
     const answer = receipts?.find((other) => other.id === id);
-    if (!answer && now - asked < PATIENCE * 1000) return true;
+    if (!answer && now - asked < PATIENCE * 1000) {
+      if (!marked && !one.told && now - asked >= LOOKS * 1000) {
+        one.told = true;
+        if (tools.on === kind) say('looks');
+      }
+      return true;
+    }
     const { state, at, followed } = answer ?? {
       state: marked ? ('lost' as const) : ('none' as const),
     };

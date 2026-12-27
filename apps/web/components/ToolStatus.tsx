@@ -23,12 +23,14 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
   accident: {
     how: 'a street, and two cars bump into each other there (simulated).',
     comes: 'Watch the marked spot{off}. Two cars are about to bump into each other.',
+    looks: 'Looking for the nearest street with room for that.',
     slow: 'Watch the marked spot{off}. It can take a minute or two until two cars come by.',
     none: 'No street with room for that. Try another one.',
     full: 'There is an accident there already, or as many as there can be.',
   },
   repair: {
     how: 'a street, and a crew comes to lay new asphalt there.',
+    looks: 'Looking for the nearest place with room for a crew.',
     comes: 'A crew is on its way to the marked spot{off}.',
     none: 'No street with room for a crew. Try another one.',
     full: 'There is a crew there already, or as many as there can be.',

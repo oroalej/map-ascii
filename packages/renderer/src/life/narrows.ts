@@ -133,6 +133,8 @@ export const NARROWS = {
   unseen: 0.25,
   /** How many kinds of vehicles are led past in a step while a month goes by, not one. */
   hurry: 6,
+  /** And where somebody clicked for it, and waits to hear whether there is room. */
+  asked: 4,
   /**
    * Where one fits (`narrowFits`), m: how far its stops keep from a junction, lights, rails or the
    * end of the line, from a dead end, where vehicles turn round, and from the edge of the tile. The
@@ -974,7 +976,8 @@ export class Narrows {
         run.shaping = undefined;
         if (run.placed) this.version++;
       }
-      if (live && !run.shape) this.shape(run, live, world.leaps ? NARROWS.hurry : 1);
+      if (live && !run.shape)
+        this.shape(run, live, world.leaps ? NARROWS.hurry : run.narrow.tight ? NARROWS.asked : 1);
     }
   }
   /** Work out how everyone gets past, so many kinds a step, or at once where nobody saw the street yet. */

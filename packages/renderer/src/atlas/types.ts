@@ -281,7 +281,7 @@ export type Tool = 'brownout' | 'fire' | 'rain' | OrderKind;
  * one that was on its way is `here`, or got `lost`; or the map went `nearer` first.
  */
 export type ToolSaid =
-  ('dark' | 'lit' | 'caught' | 'parked' | 'unparked' | 'nearer') | OrderReceipt['state'];
+  ('dark' | 'lit' | 'caught' | 'parked' | 'unparked' | 'nearer' | 'looks') | OrderReceipt['state'];
 export type ToolChange = {
   on: Tool | null;
   said?: ToolSaid;
