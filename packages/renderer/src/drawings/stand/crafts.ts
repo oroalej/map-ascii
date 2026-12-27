@@ -166,6 +166,21 @@ const BODIES: Partial<Record<CraftType, readonly Body[]>> = {
       back: ['AAAAAAAA', 'a.o..o.a', 'aog.ogsa', 'a.k..k.a', 'ab.kk.ba', 'RRPPPPRR', 'kWWkkWWk'],
     },
   ],
+  van: [
+    {
+      high: '999999999999999999999998864',
+      side: [
+        'bbbbbbbbbbbbbbbbbbbbbbb....',
+        'bggggpggggpggggpggggpgggp..',
+        'bgoggpgggopgogppggggpggggp.',
+        'bbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        'RbbbbbbbbbbbbbbbbbbbbbbbbbH',
+        'kkkWWWWkkkkkkkkkkkkkWWWWkkk',
+      ],
+      front: ['bbbbbbbb', 'pggggggp', 'pggggggp', 'bbbbbbbb', 'HHGGGGHH', 'kWWkkWWk'],
+      back: ['bbbbbbbb', 'pggggggp', 'pggggggp', 'bbbbbbbb', 'RRbPPbRR', 'kWWkkWWk'],
+    },
+  ],
   bus: [BUS],
   truck: TRUCKS,
   ambulance: [

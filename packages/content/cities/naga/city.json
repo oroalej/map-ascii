@@ -2796,6 +2796,276 @@
           "from": [123.186273, 13.624703],
           "to": [123.186421, 13.624798],
           "source": "Project owner annotated street map (2026-12-27): Peñafrancia Avenue north of San Francisco Church, east side. Ordinance 93-026, article 10, has a trimobile station in front of the church, right side, direction north (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/); Ordinance 93-049, section 47, a loading zone for trimobiles and jeepneys (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/). The owner says that tricycles wait there (2026-12-28)."
+        },
+        {
+          "id": "carolina-panicuason",
+          "mode": "jeepney",
+          "from": [123.18491, 13.621335],
+          "to": [123.184645, 13.62129],
+          "side": "left",
+          "bound": "panicuason",
+          "source": "OpenStreetMap: Jeepney Station to Barangays Carolina and Panicuason (https://www.openstreetmap.org/node/4850021531). The project owner named it as a jeepney terminal (2026-12-28). Its address, 121 Calle Caceres, is from the owner's list. The side of the street and how many wait are illustrative."
+        },
+        {
+          "id": "central-jeep-terminal",
+          "mode": "jeepney",
+          "from": [123.18929, 13.62101],
+          "to": [123.1892, 13.62068],
+          "source": "The project owner put a pin beside Ninoy and Cory Avenue, across from the mall, for the Naga City Central Jeep Terminal (2026-12-28). It is not in OpenStreetMap, and satellite pictures show no yard there. The side of the street, the direction and how many wait are illustrative."
+        }
+      ],
+      "terminals": [
+        {
+          "id": "northbound",
+          "hours": {
+            "from": 4,
+            "to": 20
+          },
+          "rows": [
+            {
+              "craft": "jeepney",
+              "from": [123.185035, 13.634425],
+              "to": [123.18509, 13.63462],
+              "facing": 108
+            },
+            {
+              "craft": "jeepney",
+              "from": [123.18524, 13.63448],
+              "to": [123.18528, 13.63462],
+              "facing": 288
+            },
+            {
+              "craft": "jeepney",
+              "from": [123.18514, 13.63474],
+              "to": [123.185245, 13.63505],
+              "facing": 108
+            },
+            {
+              "craft": "jeepney",
+              "from": [123.18533, 13.63476],
+              "to": [123.18537, 13.63492],
+              "facing": 288
+            },
+            {
+              "craft": "van",
+              "from": [123.18466, 13.63422],
+              "to": [123.18475, 13.63422],
+              "facing": 0
+            }
+          ],
+          "lines": [
+            {
+              "row": 0,
+              "bay": [123.18503, 13.634365],
+              "facing": 285,
+              "enters": [
+                [123.185365, 13.63446],
+                [123.1853, 13.63441],
+                [123.1852, 13.63441]
+              ],
+              "by": [[123.185145, 13.63446]],
+              "leaves": [
+                [123.184965, 13.634375],
+                [123.184935, 13.63433]
+              ],
+              "queue": [
+                [123.18507, 13.634335],
+                [123.1853, 13.63433]
+              ],
+              "bound": ["calabanga"],
+              "every": 5,
+              "busy": {
+                "from": 18,
+                "to": 19,
+                "waiting": 25
+              },
+              "walks": [[123.18532, 13.634325]]
+            }
+          ],
+          "source": "OpenStreetMap: Naga Integrated Northbound Terminal, also Calabanga/Tinambac Bound Jeepney Terminal (https://www.openstreetmap.org/node/4545731100). Ordinance 2016-034 (2016-06-24) has its franchise for jeepneys and vans, Ordinance 2006-044, section 3, what is bound north. The project owner named it as a jeepney terminal (2026-12-28). That one leaves for Calabanga every 5 minutes and that the line is long from 6 to 7 PM is from one Google review that the owner sent, nothing else. How the yard is laid out follows satellite pictures (Google, seen 2026-12-28). Hours, how many wait, and which row is for where are illustrative."
+        },
+        {
+          "id": "eastbound",
+          "hours": {
+            "from": 5,
+            "to": 18
+          },
+          "rows": [
+            {
+              "craft": "van",
+              "from": [123.19322, 13.61872],
+              "to": [123.19322, 13.61887],
+              "facing": 90
+            },
+            {
+              "craft": "van",
+              "from": [123.19313, 13.61872],
+              "to": [123.19313, 13.61887],
+              "facing": 90
+            },
+            {
+              "craft": "van",
+              "from": [123.19298, 13.61863],
+              "to": [123.19322, 13.61863],
+              "facing": 0
+            },
+            {
+              "craft": "jeepney",
+              "from": [123.193, 13.618995],
+              "to": [123.19322, 13.618995],
+              "facing": 130
+            }
+          ],
+          "lines": [
+            {
+              "row": 0,
+              "bay": [123.193395, 13.61882],
+              "facing": 0,
+              "enters": [
+                [123.193685, 13.6185],
+                [123.19361, 13.61856],
+                [123.19351, 13.61856],
+                [123.19342, 13.61856],
+                [123.19333, 13.61862],
+                [123.19331, 13.61868]
+              ],
+              "leaves": [
+                [123.19333, 13.6189],
+                [123.193285, 13.61898],
+                [123.19334, 13.619055],
+                [123.1935, 13.61905],
+                [123.19359, 13.61904],
+                [123.193655, 13.61908]
+              ],
+              "queue": [
+                [123.193435, 13.618835],
+                [123.19344, 13.61892]
+              ],
+              "bound": ["lagonoy"],
+              "walks": [
+                [123.19358, 13.61903],
+                [123.19332, 13.619035],
+                [123.19332, 13.61894],
+                [123.19342, 13.61893]
+              ]
+            },
+            {
+              "row": 3,
+              "bay": [123.19339, 13.61867],
+              "facing": 180,
+              "enters": [
+                [123.193685, 13.6185],
+                [123.19361, 13.61856],
+                [123.19351, 13.61856],
+                [123.19342, 13.61856],
+                [123.19333, 13.61862],
+                [123.19331, 13.6188],
+                [123.19328, 13.61888]
+              ],
+              "by": [[123.19332, 13.61886]],
+              "leaves": [
+                [123.19341, 13.61857],
+                [123.1935, 13.618555],
+                [123.193595, 13.618575],
+                [123.19367, 13.6186]
+              ],
+              "queue": [
+                [123.193405, 13.618715],
+                [123.193415, 13.61878]
+              ],
+              "bound": ["iriga"],
+              "walks": [
+                [123.193595, 13.61858],
+                [123.193425, 13.61857],
+                [123.193412, 13.61862],
+                [123.193415, 13.61872]
+              ]
+            }
+          ],
+          "source": "City of Naga: https://www2.naga.gov.ph/naga-has-newly-built-east-bound-terminal/ (2021-11-11: opened for the jeepneys of the Rinconada and Partido routes, vans to follow), and Ordinance 2022-013 (2022-02-15), a temporary terminal for jeepneys and vans bound east. Hours: Google Maps, as the owner sent them (5 AM to 6 PM; it has 8 PM for Tuesdays, which is left out). The project owner named it as a jeepney terminal (2026-12-28). How the yard is laid out follows satellite pictures (Google, seen 2026-12-28). That vans leave for Lagonoy and jeepneys for Iriga, one place on each route, is illustrative."
+        },
+        {
+          "id": "lcc",
+          "hours": {
+            "from": 5,
+            "to": 20
+          },
+          "rows": [
+            {
+              "craft": "jeepney",
+              "from": [123.17812, 13.6192],
+              "to": [123.178225, 13.619275],
+              "facing": 327
+            },
+            {
+              "craft": "van",
+              "from": [123.17784, 13.61916],
+              "to": [123.17784, 13.6193],
+              "facing": 90
+            }
+          ],
+          "lines": [
+            {
+              "row": 0,
+              "bay": [123.178144, 13.618829],
+              "facing": 237,
+              "enters": [
+                [123.178676, 13.61911],
+                [123.178517, 13.6192],
+                [123.178407, 13.619273],
+                [123.178307, 13.619333],
+                [123.17823, 13.61937],
+                [123.178165, 13.61933],
+                [123.17811, 13.61927]
+              ],
+              "by": [
+                [123.1783, 13.61937],
+                [123.17843, 13.61925],
+                [123.17856, 13.61914],
+                [123.17846, 13.61903],
+                [123.17833, 13.61893]
+              ],
+              "leaves": [
+                [123.178098, 13.618738],
+                [123.17808, 13.61866]
+              ],
+              "queue": [
+                [123.178172, 13.618862],
+                [123.178345, 13.61899]
+              ],
+              "bound": ["milaor", "camaligan"],
+              "walks": [[123.17813, 13.61879]]
+            },
+            {
+              "row": 1,
+              "bay": [123.17806, 13.619135],
+              "facing": 147,
+              "enters": [
+                [123.178676, 13.61911],
+                [123.178517, 13.6192],
+                [123.178407, 13.619273],
+                [123.178307, 13.619333],
+                [123.17823, 13.61937],
+                [123.178165, 13.61933],
+                [123.17805, 13.61926],
+                [123.17796, 13.61925]
+              ],
+              "leaves": [
+                [123.1781, 13.61907],
+                [123.17805, 13.61902]
+              ],
+              "queue": [
+                [123.178035, 13.619115],
+                [123.17796, 13.61915]
+              ],
+              "walks": [[123.17798, 13.61909]]
+            }
+          ],
+          "source": "OpenStreetMap: LCC Naga Transport Station (https://www.openstreetmap.org/way/23670386). Ordinances 2016-033 and 2021-087 (2021-11-09): the integrated terminal for what is bound south, on Felix Plazo Street in Sabang, for jeepneys and vans. Whether its franchise of 2022 was renewed is not known. The project owner named it as a jeepney terminal (2026-12-28). How the yard is laid out follows satellite pictures (Google, seen 2026-12-28). Hours, and which line is for where, are illustrative.",
+          "drive": [
+            [123.17833, 13.61931],
+            [123.17815, 13.61937]
+          ]
         }
       ],
       "source": "The hours are the rush hours of City Ordinance No. 2019-055, which sends heavy trucks around the city from 6:00 to 8:00 AM and from 4:00 to 7:00 PM (https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2019-055/, read as a search excerpt on 2026-12-25). Illustrative: who walks where, and where tricycles stand in line. No list of the city's tricycle terminals today was found (searched 2026-12-25), so away from the stands the lines are worked out from the map, beside open ground near markets, churches, schools and the station."

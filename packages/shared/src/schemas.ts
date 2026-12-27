@@ -11,6 +11,7 @@ import { isRunoffData, type RunoffData } from './runoff';
 import type { EmergencyConfig } from './rhythm';
 import { OsmId, OsmAreaId, OsmWayId, MercatorPosition } from './schema-primitives';
 export { OsmId } from './schema-primitives';
+import { TERMINAL_CRAFTS } from './crowds';
 import { isDetailSelection, type DetailSelection } from './detail-selection';
 import { SignalPosition } from './signal-layout';
 import {
@@ -3536,6 +3537,47 @@ const TransitStand = z
     message: 'a stand must run from one place to another',
   });
 
+const Bearing = z.number().min(0).lt(360);
+/** The yard of a terminal of jeepneys or vans (`crowds.ts`). */
+const Terminal = z
+  .strictObject({
+    id: PackId,
+    hours: WorkHours,
+    rows: z
+      .array(
+        z.strictObject({
+          ...{ craft: z.enum(TERMINAL_CRAFTS), from: LngLat, to: LngLat, facing: Bearing },
+        }),
+      )
+      .min(1)
+      .max(12),
+    lines: z
+      .array(
+        z.strictObject({
+          ...{ row: z.int().min(0), bay: LngLat, facing: Bearing },
+          ...{ enters: z.array(LngLat).min(2).max(8), leaves: z.array(LngLat).min(2).max(8) },
+          ...{ queue: z.array(LngLat).min(2).max(6), walks: z.array(LngLat).min(1).max(8) },
+          by: z.array(LngLat).min(1).max(8).optional(),
+          bound: z.array(PackId).min(1).optional(),
+          every: z.number().positive().max(60).optional(),
+          busy: z
+            .strictObject({
+              ...{ from: z.number().min(0).lt(24), to: z.number().gt(0).max(24) },
+              waiting: z.int().min(1).max(40),
+            })
+            .refine(({ from, to }) => from < to, 'the busy hours must end after they begin')
+            .optional(),
+        }),
+      )
+      .min(1)
+      .max(4),
+    drive: z.tuple([LngLat, LngLat]).optional(),
+    source: z.string().min(1),
+  })
+  .refine(({ rows, lines }) => lines.every(({ row }) => row < rows.length), {
+    message: 'a line of a terminal must have one of its rows',
+  });
+
 /** Two cars that bump, and whoever clears them away (works.ts). */
 const Accidents = z.strictObject({
   every: z
@@ -3854,6 +3896,7 @@ export const CityLife = z
         }),
         lines: WorkHours,
         stands: z.array(TransitStand).min(1).max(40).optional(),
+        terminals: z.array(Terminal).min(1).max(20).optional(),
         source: z.string().min(1),
       })
       .optional(),
@@ -3898,6 +3941,15 @@ export const CityLife = z
           path: [...at, 'bound'],
           message: 'a stand is bound for a known end of a route',
         });
+    });
+    life.crowds?.terminals?.forEach(({ lines }, index) => {
+      for (const id of lines.flatMap(({ bound = [] }) => bound))
+        if (!life.routes?.ends.some((end) => end.id === id))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['crowds', 'terminals', index],
+            message: `no route ends at ${id}`,
+          });
     });
     if (
       life.folklore &&

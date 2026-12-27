@@ -187,8 +187,8 @@ function freeBeside(
   return Math.max(0, link.width / 2 + STANDS.curb - edge - MARKED.inset.clear);
 }
 
-/** What hour it is for those who come: `open` while the lines are there. */
-type Hour = { rush: number; wet: boolean; open: boolean };
+/** What hour it is for those who come: `open` while the lines are there; `most`: so many wait at once. */
+type Hour = { rush: number; wet: boolean; open: boolean; most?: number | undefined };
 
 /** Those who come for a ride to one of these stands. */
 export class Comers {
@@ -211,16 +211,23 @@ export class Comers {
   ) {}
 
   /** Those who stood there before anybody looked. */
-  before({ rush, wet, open }: Hour): Afoot[] {
+  before({ rush, wet, open, most }: Hour): Afoot[] {
     const { quiet, rush: full, rain, night } = MARKED.before;
-    const many = !open ? night : wet ? rain : lerp(quiet, full, clamp(rush));
-    return Array.from({ length: Math.round(many * (0.7 + 0.6 * this.rng())) }, (_, i) =>
-      this.waiting(waitsAt(this.stand, i), this.somebody()),
+    const many = !open ? night : (most ?? (wet ? rain : lerp(quiet, full, clamp(rush))));
+    return Array.from(
+      { length: Math.min(most ?? Infinity, Math.round(many * (0.7 + 0.6 * this.rng()))) },
+      (_, i) => this.waiting(waitsAt(this.stand, i), this.somebody()),
     );
   }
 
   /** `waits`: how many are in line. */
-  step(dt: number, { rush, wet, open }: Hour, waits: number, net: CrowdNet, view: View) {
+  step(
+    dt: number,
+    { rush, wet, open, most: room }: Hour,
+    waits: number,
+    net: CrowdNet,
+    view: View,
+  ) {
     const { rng, stand, walkers, ways } = this;
     if (this.known !== net.streets) {
       // With another tile there are more ways. Those that are known still lead there.
@@ -249,9 +256,11 @@ export class Comers {
       ? stand.craft === 'jeepney'
         ? 0
         : night
-      : wet
-        ? full
-        : Math.round(lerp(quiet, full, clamp(rush)));
+      : room !== undefined
+        ? room
+        : wet
+          ? full
+          : Math.round(lerp(quiet, full, clamp(rush)));
     // Whoever stands by a wall until the rain is over doesn't come for now.
     const coming = walkers.all.filter(
       ({ then, phase }) => then === this.then && phase !== 'aside' && phase !== 'stands',

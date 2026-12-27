@@ -818,6 +818,8 @@ export class TileLife {
   packed?: ReadonlySet<number> | undefined;
   /** Turns that lead to a short line of tricycles or pedicabs, and how strongly it calls (crowds/stands.ts). */
   called?: Partial<Record<CraftType, Map<number, number>>> | undefined;
+  /** Turns into the drive of a terminal: whoever only drives by leaves them alone (crowds/yards.ts). */
+  kept?: Set<number> | undefined;
   /** The pedicabs of its side streets, where the pack has any. */
   readonly pedicabs?: Pedicabs;
   /** Streets that some vehicles don't get out of (dead-ends.ts). */

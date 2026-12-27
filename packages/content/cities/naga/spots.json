@@ -466,6 +466,16 @@
       "id": "waiting-lines",
       "shows": "Tricycles that wait in line on Evangelista Street, and people who wait for a ride",
       "camera": { "lat": 13.62294, "lng": 123.18462, "zoom": 20.5 }
+    },
+    {
+      "id": "northbound-terminal",
+      "shows": "Rows of jeepneys at the northbound terminal, and people who wait for the one to Calabanga",
+      "camera": { "lat": 13.63435, "lng": 123.18515, "zoom": 19.6 }
+    },
+    {
+      "id": "van-terminal",
+      "shows": "Rows of white vans and jeepneys beside the shed of the eastbound terminal",
+      "camera": { "lat": 13.6188, "lng": 123.1934, "zoom": 19.6 }
     }
   ]
 }

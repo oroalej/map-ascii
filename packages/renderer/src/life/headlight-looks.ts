@@ -57,6 +57,7 @@ const SHARES: Partial<Record<CraftType, Shares>> = {
   motorcycle: [16, 34, 28, 22],
   tricycle: [42, 30, 6, 22],
   jeepney: [46, 38, 4, 12],
+  van: [10, 60, 24, 6],
   bus: [8, 50, 36, 6],
   ambulance: [0, 45, 55, 0],
   police: [0, 40, 60, 0],
