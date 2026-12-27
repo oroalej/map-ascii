@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { StreetFixture } from './fixtures';
-import { BEACON_COLORS, HEAD_COLOR } from './lamps';
+import { headlightLook } from './headlight-looks';
+import { BEACON_COLORS } from './lamps';
 import { LampState } from './lights';
 import { signalLight, signalState } from './signals';
 import type { VisibleAgent } from './simulate';
@@ -107,6 +108,22 @@ it('takes the color of a traffic light, as it changes', () => {
   expect([...seen].sort()).toEqual(['amber', 'green', 'red']);
 });
 
+it('gives each its own color, and none to a lamp that is out or dimmed', () => {
+  const ahead = (one: VisibleAgent, view = VIEW) =>
+    agents([one], view).filter(({ way }) => way[0] === 1);
+  const cars = Array.from({ length: 300 }, (_, inspectionId) => ({ ...car, inspectionId }));
+  const find = (of: (look: ReturnType<typeof headlightLook>) => boolean) =>
+    cars.find((one) => of(headlightLook(one)))!;
+  const [icy, old] = [find(({ kind }) => kind === 'icy'), find(({ kind }) => kind === 'old')];
+  expect(ahead(icy)[0]!.color[2]).toBeGreaterThan(ahead(icy)[0]!.color[0]!);
+  expect(ahead(old)[0]!.color[2]).toBeLessThan(0.6);
+  const lone = find(({ lamps }) => !lamps[0]);
+  expect(ahead(lone).map(({ y }) => y > 300)).toEqual([true]);
+  // From farther up what is left is the one streak of both.
+  expect(ahead(lone, { ...VIEW, size: 1.5 })).toHaveLength(1);
+  expect(ahead({ ...icy, dim: true })).toEqual([]);
+});
+
 it('throws headlights ahead of a vehicle and its tail lights behind, one from each lamp', () => {
   const list = agents([car]);
   const ahead = list.filter(({ way }) => way[0] === 1),
@@ -116,7 +133,7 @@ it('throws headlights ahead of a vehicle and its tail lights behind, one from ea
   const nose = 300 + VEHICLES.car.length / 2 / VIEW.metersPerPx;
   for (const { x, color, length } of ahead) {
     expect(x).toBeCloseTo(nose, 3);
-    expect(close(color, HEAD_COLOR)).toBe(true);
+    expect(close(color, headlightLook(car).tint)).toBe(true);
     expect(length).toBeCloseTo(STREAK.head.length);
   }
   expect(ahead[0]!.y).toBeLessThan(300);

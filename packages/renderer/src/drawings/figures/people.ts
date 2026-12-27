@@ -1,1217 +1,1296 @@
 /**
  * People, from above, facing right, then up, then up and to the right; how they are written:
  * drawings/stamps.ts. Their head is always in the middle, so they keep their place from one step to
- * the next, and what they wear and carry (from `hat` on) can be laid over them. Only who hangs from
+ * the next, and what they wear and carry (from `hat` on) can be laid over them. Their shoulders are lit
+ * at the top left and shaded at the bottom right, and a character of their face is in front of their
+ * hair. The first two steps have a foot ahead and the other two are the body alone, which is all that
+ * is drawn of whoever glides: their hands and feet go by themselves (movers/gait.ts). Only who hangs from
  * the visitor's hand (`hang`), and from further away whoever waves (`wave`, or `wave-one` with one
  * arm), is seen from the front, whichever way they faced.
  */
 export const PEOPLE = String.raw`
 $ adult
--##   : lpp  
-=#@=  : upcu 
- ##-  :  ppl 
+  88=o  :   llls 
+ o8@)o  :  wpcsw 
+ o88    :  sdd   
 -
- ##-  :  ppl 
-=#@=  : upcu 
--##   : lpp  
+ o88    :  sll   
+ o8@)o  :  wpcsw 
+  88=o  :   ddds 
 -
- ##   :  pp  
- #@=  :  pcu 
- ##   :  pp  
+  88    :   ll   
+  8@)   :   pcs  
+  88    :   dd   
 -
- ##   :  pp  
-=#@   : upc  
- ##   :  pp  
+  88    :   ll   
+  8@)   :   pcs  
+  88    :   dd   
 -
- n    :  u   
-/#@#/ : lpcpl
-   |  :    u 
+o _n  : s sw 
+(8@8) : lpcpd
+ u  o :  w  s
 -
-   n  :    u 
-\#@#\ : lpcpl
- |    :  u   
+ n_ o :  ws s
+(8@8) : lpcpd
+o  u  : s  w 
 -
+  _   :   s  
+(8@8) : lpcpd
       :      
-(#@#) : lpcpl
- "    :  u   
 -
+  _   :   s  
+(8@8) : lpcpd
       :      
-(#@#) : lpcpl
-   "  :    u 
 -
- ##/  :  ppu 
- #@#  :  pcp 
- /##  :  upp 
+ 88.o :  llsw
+ 8@8o :  pcps
+o 88  : w dd 
 -
- ##/  :  ppu 
-/#@#/ : lpcpl
- /##  :  upp 
+ 88o  :  lls 
+o8@8  : wpcp 
+  88o :   dds
 -
- ##/  :  ppu 
- #@#  :  pcp 
-  ##  :   pp 
+ 88.  :  lls 
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##   :  pp  
- #@#  :  pcp 
- /##  :  upp 
+ 88.  :  lls 
+ 8@8  :  pcp 
+  88  :   dd 
 =
-  #   :   p  
- #@=  :  pcu 
-  #-  :   pl 
+  8=o :   lls
+o8@)o : wpcsw
+o 8   : s d  
 -
-  #-  :   pl 
- #@=  :  pcu 
-  #   :   p  
+o 8   : s l  
+o8@)o : wpcsw
+  8=o :   dds
 -
-  #   :   p  
- #@=  :  pcu 
-  #   :   p  
+  8   :   l  
+ 8@)  :  pcs 
+  8   :   d  
 -
-  #   :   p  
-=#@   : upc  
-  #   :   p  
+  8   :   l  
+ 8@)  :  pcs 
+  8   :   d  
 -
-n   : u  
-#@# : pcp
-  | :   u
+o _n  : s sw 
+ 8@8  :  pcp 
+ u  o :  w  s
 -
-  n :   u
-#@# : pcp
-|   : u  
+ n_ o :  ws s
+ 8@8  :  pcp 
+o  u  : s  w 
 -
-    :    
-#@# : pcp
-"   : u  
+  _   :   s  
+ 8@8  :  pcp 
+      :      
 -
-    :    
-#@# : pcp
-  " :   u
+  _   :   s  
+ 8@8  :  pcp 
+      :      
 -
-##/ : ppu
-#@# : pcp
-/## : upp
+ 88.o :  llsw
+ 8@8o :  pcps
+o 88  : w dd 
 -
-##| : ppu
-#@# : pcp
-|## : upp
+ 88o  :  lls 
+o8@8  : wpcp 
+  88o :   dds
 -
-##/ : ppu
-#@# : pcp
- ## :  pp
+ 88.  :  lls 
+ 8@8  :  pcp 
+  88  :   dd 
 -
-##  : pp 
-#@# : pcp
-/## : upp
+ 88.  :  lls 
+ 8@8  :  pcp 
+  88  :   dd 
 =
- #  :  p 
-=@  : uc 
- #  :  p 
+ 8o :  ls
+(@) : pcs
+ 8  :  d 
 -
- #  :  p 
- @= :  cu
- #  :  p 
+ 8  :  l 
+(@) : pcs
+ 8o :  ds
 -
-|   : u  
-#@# : pcp
+ 8  :  l 
+(@) : pcs
+ 8  :  d 
+-
+ 8  :  l 
+(@) : pcs
+ 8  :  d 
+-
+ _n :  sw
+d@b : pcp
+u   : w  
+-
+n_  : ws 
+d@b : pcp
+  u :   w
+-
+ _  :  s 
+d@b : pcp
     :    
 -
-    :    
-#@# : pcp
-  | :   u
--
-  / :   u
-#@# : pcp
+ _  :  s 
+d@b : pcp
     :    
 -
+8 . : l s
+(@8 : pcp
+o   : w  
+-
+8 . : l s
+(@8 : pcp
+  o :   s
+-
+8 . : l s
+(@8 : pcp
     :    
-#@# : pcp
-/   : u  
+-
+8 . : l s
+(@8 : pcp
+    :    
 =
 o : p
 $ idle
- ##   :  pp  
- #@   :  pc  
- ##   :  pp  
+ 88   :  ll  
+ 8@)  :  pcs 
+ 88   :  dd  
 -
- ##-  :  ppl 
- #@   :  pc  
- ##   :  pp  
+ 88-  :  lll 
+ 8@)  :  pcs 
+ 88   :  dd  
 -
- ##   :  pp  
- #@   :  pc  
- ##-  :  ppl 
+ 88   :  ll  
+ 8@)  :  pcs 
+ 88-  :  ddd 
 -
- ##   :  pp  
- #@o  :  pcs 
- ##/  :  ppl 
+ 88   :  ll  
+ 8@o  :  pcs 
+ 88/  :  ddd 
 -
- ##\  :  ppl 
- #@ o :  pc s
- ##/  :  ppl 
+ 88\  :  lll 
+ 8@)o :  pcss
+ 88/  :  ddd 
 -
- ##/o :  ppls
- #@   :  pc  
- ##\o :  ppls
+ 88/o :  llls
+ 8@)  :  pcs 
+ 88\o :  ddds
 -
- ##-o :  ppls
- #@   :  pc  
- ##   :  pp  
+ 88-o :  llls
+ 8@)  :  pcs 
+ 88   :  dd  
 -
- ##   :  pp  
- #@   :  pc  
- ##-o :  ppls
+ 88   :  ll  
+ 8@)  :  pcs 
+ 88-o :  ddds
 -
       :      
- ##   :  pp  
- #@   :  pc  
- ##\  :  ppl 
+ 88   :  ll  
+ 8@)  :  pcs 
+ 88\  :  ddd 
     o :     s
 -
       :      
- ##   :  pp  
- #@   :  pc  
- ##-o :  ppls
+ 88   :  ll  
+ 8@)  :  pcs 
+ 88-o :  ddds
       :      
 -
- ##-o :  ppls
- #@   :  pc  
- ##-o :  ppls
+ 88-o :  llls
+ 8@)  :  pcs 
+ 88-o :  ddds
 -
-      :      
-(#@#) : lpcpl
-      :      
--
-      :      
-/#@#) : lpcpl
+  _   :   s  
+(8@8) : lpcpd
       :      
 -
+  _   :   s  
+/8@8) : lpcpd
       :      
-(#@#\ : lpcpl
+-
+  _   :   s  
+(8@8\ : lpcpd
       :      
 -
   o_  :   sl 
-(#@#) : lpcpl
+(8@8) : lpcpd
       :      
 -
  /o\  :  lsl 
-(#@#) : lpcpl
+(8@8) : lpcpd
       :      
 -
-o   o : s   s
-\#@#/ : lpcpl
+o _ o : s s s
+\8@8/ : lpcpd
       :      
 -
-o     : s    
-\#@#) : lpcpl
+o _   : s s  
+\8@8) : lpcpd
       :      
 -
-    o :     s
-(#@#/ : lpcpl
+  _ o :   s s
+(8@8/ : lpcpd
       :      
 -
       o :       s
-     /  :      l 
- (#@#   :  lpcp  
+   _ /  :    s l 
+ (8@8   :  lpcp  
         :        
         :        
 -
      o  :      s 
-     |  :      l 
- (#@#   :  lpcp  
+   _ |  :    s l 
+ (8@8   :  lpcp  
         :        
         :        
 -
- o o  :  s s 
-/#@#\ : lpcpl
+ o_o  :  sss 
+/8@8\ : lpcpd
       :      
 -
- ##   :  pp  
- #@#  :  pcp 
-  ##  :   pp 
+ 88.  :  lls 
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##-  :  ppl 
- #@#  :  pcp 
-  ##  :   pp 
+ 88-  :  lll 
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##   :  pp  
- #@#/ :  pcpl
-  ##  :   pp 
+ 88.  :  lls 
+ 8@8/ :  pcpd
+  88  :   dd 
 -
- ##o  :  pps 
- #@#) :  pcpl
-  ##  :   pp 
+ 88o  :  lls 
+ 8@8) :  pcpd
+  88  :   dd 
 -
- ##-o :  ppls
- #@#| :  pcpl
-  ##  :   pp 
+ 88-o :  llls
+ 8@8| :  pcpd
+  88  :   dd 
 -
   o     :   s    
-  ##    :   pp   
-  #@#   :   pcp  
-   ##-o :    ppls
+  88.   :   lls  
+  8@8   :   pcp  
+   88-o :    ddds
         :        
 -
- ##-o :  ppls
- #@#  :  pcp 
-  ##  :   pp 
+ 88-o :  llls
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ## o :  pp s
- #@#/ :  pcpl
-  ##  :   pp 
+ 88.o :  llss
+ 8@8/ :  pcpd
+  88  :   dd 
 -
-  ##    :   pp   
-  #@#   :   pcp  
-   ##-o :    ppls
+  88.   :   lls  
+  8@8   :   pcp  
+   88-o :    ddds
 -
-  ##  o :   pp  s
-  #@#/  :   pcpl 
-   ##   :    pp  
+  88. o :   lls s
+  8@8/  :   pcpd 
+   88   :    dd  
 -
- ##-o :  ppls
- #@#o :  pcps
-  ##  :   pp 
+ 88-o :  llls
+ 8@8o :  pcps
+  88  :   dd 
 =
-  #   :   p  
- #@   :  pc  
-  #   :   p  
+  8   :   l  
+ 8@)  :  pcs 
+  8   :   d  
 -
-  #-  :   pl 
- #@   :  pc  
-  #   :   p  
+  8-  :   ll 
+ 8@)  :  pcs 
+  8   :   d  
 -
-  #   :   p  
- #@   :  pc  
-  #-  :   pl 
+  8   :   l  
+ 8@)  :  pcs 
+  8-  :   dd 
 -
-  #   :   p  
- #@o  :  pcs 
-  #/  :   pl 
+  8   :   l  
+ 8@o  :  pcs 
+  8/  :   dd 
 -
-  #\  :   pl 
- #@o  :  pcs 
-  #/  :   pl 
+  8\  :   ll 
+ 8@o  :  pcs 
+  8/  :   dd 
 -
-  #/  :   pl 
- #@   :  pc  
-  #\  :   pl 
+  8/  :   ll 
+ 8@)  :  pcs 
+  8\  :   dd 
 -
-  #-o :   pls
- #@   :  pc  
-  #   :   p  
+  8-o :   lls
+ 8@)  :  pcs 
+  8   :   d  
 -
-  #   :   p  
- #@   :  pc  
-  #-o :   pls
+  8   :   l  
+ 8@)  :  pcs 
+  8-o :   dds
 -
-  #   :   p  
- #@   :  pc  
-  #\o :   pls
+  8   :   l  
+ 8@)  :  pcs 
+  8\o :   dds
 -
-  #   :   p  
- #@   :  pc  
-  #-o :   pls
+  8   :   l  
+ 8@)  :  pcs 
+  8-o :   dds
 -
-  #o  :   ps 
- #@   :  pc  
-  #o  :   ps 
+  8o  :   ls 
+ 8@)  :  pcs 
+  8o  :   ds 
 -
+ _  :  s 
+8@8 : pcp
     :    
-#@# : pcp
-    :    
 -
-      :      
-/#@#  : lpcp 
+  _   :   s  
+/8@8  : lpcp 
       :      
 -
-      :      
- #@#\ :  pcpl
+  _   :   s  
+ 8@8\ :  pcpd
       :      
 -
   o   :   s  
- #@#) :  pcpl
+ 8@8) :  pcpd
       :      
 -
   o   :   s  
- #@#  :  pcp 
+ 8@8  :  pcp 
       :      
 -
-o   o : s   s
-\#@#/ : lpcpl
+o _ o : s s s
+\8@8/ : lpcpd
       :      
 -
-o     : s    
-\#@#  : lpcp 
+o _   : s s  
+\8@8  : lpcp 
       :      
 -
-    o :     s
- #@#/ :  pcpl
+  _ o :   s s
+ 8@8/ :  pcpd
       :      
 -
-    o :     s
- #@#/ :  pcpl
+  _ o :   s s
+ 8@8/ :  pcpd
       :      
 -
-   o  :    s 
- #@#| :  pcpl
+  _o  :   ss 
+ 8@8| :  pcpd
       :      
 -
- o o  :  s s 
- #@#  :  pcp 
+ o_o  :  sss 
+ 8@8  :  pcp 
       :      
 -
- ##   :  pp  
- #@#  :  pcp 
-  ##  :   pp 
+ 88.  :  lls 
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##-  :  ppl 
- #@#  :  pcp 
-  ##  :   pp 
+ 88-  :  lll 
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##   :  pp  
- #@#/ :  pcpl
-  ##  :   pp 
+ 88.  :  lls 
+ 8@8/ :  pcpd
+  88  :   dd 
 -
- ##o  :  pps 
- #@#) :  pcpl
-  ##  :   pp 
+ 88o  :  lls 
+ 8@8) :  pcpd
+  88  :   dd 
 -
- ##o  :  pps 
- #@#  :  pcp 
-  ##  :   pp 
+ 88o  :  lls 
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##o  :  pps 
- #@#  :  pcp 
-  ##o :   pps
+ 88o  :  lls 
+ 8@8  :  pcp 
+  88o :   dds
 -
- ##o  :  pps 
- #@#  :  pcp 
-  ##  :   pp 
+ 88o  :  lls 
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ## o :  pp s
- #@#/ :  pcpl
-  ##  :   pp 
+ 88.o :  llss
+ 8@8/ :  pcpd
+  88  :   dd 
 -
- ##   :  pp  
- #@#  :  pcp 
-  ##o :   pps
+ 88.  :  lls 
+ 8@8  :  pcp 
+  88o :   dds
 -
- ## o :  pp s
- #@#/ :  pcpl
-  ##  :   pp 
+ 88.o :  llss
+ 8@8/ :  pcpd
+  88  :   dd 
 -
- ##o  :  pps 
- #@#o :  pcps
-  ##  :   pp 
+ 88o  :  lls 
+ 8@8o :  pcps
+  88  :   dd 
 =
- #  :  p 
- @  :  c 
- #  :  p 
+ 8  :  l 
+(@) : pcs
+ 8  :  d 
 -
- #  :  p 
- @  :  c 
- #- :  pl
+ 8  :  l 
+(@) : pcs
+ 8- :  dd
 -
-    :    
-#@# : pcp
-    :    
--
-  / :   l
-#@# : pcp
+ _  :  s 
+d@b : pcp
     :    
 -
-    :    
-#@# : pcp
+ _/ :  sl
+d@b : pcp
     :    
 -
-  / :   l
-#@# : pcp
+8 . : l s
+(@8 : pcp
+    :    
+-
+8 / : l l
+(@8 : pcp
     :    
 =
 o : p
 $ haul
--##-o : uppls
- #@   :  pc  
- ##-o :  ppls
+o88-o : wllls
+ 8@)  :  pcs 
+ 88-o :  ddds
 -
- ##-o :  ppls
- #@   :  pc  
--##-o : uppls
+ 88-o :  llls
+ 8@)  :  pcs 
+o88-o : wddds
 -
- o o  :  s s 
-(#@#) : lpcpl
- "    :  u   
+ 88-o :  llls
+ 8@)  :  pcs 
+ 88-o :  ddds
 -
- o o  :  s s 
-(#@#) : lpcpl
-   "  :    u 
+ 88-o :  llls
+ 8@)  :  pcs 
+ 88-o :  ddds
 -
- ##-o :  ppls
- #@#o :  pcps
- /##  :  upp 
+ o_o  :  sss 
+(8@8) : lpcpd
+ o    :  w   
 -
- ##-o :  ppls
-/#@#o : upcps
-  ##  :   pp 
+ o_o  :  sss 
+(8@8) : lpcpd
+   o  :    w 
+-
+ o_o  :  sss 
+(8@8) : lpcpd
+      :      
+-
+ o_o  :  sss 
+(8@8) : lpcpd
+      :      
+-
+ 88-o :  llls
+ 8@8o :  pcps
+ o88  :  wdd 
+-
+ 88-o :  llls
+o8@8o : wpcps
+  88  :   dd 
+-
+ 88-o :  llls
+ 8@8o :  pcps
+  88  :   dd 
+-
+ 88-o :  llls
+ 8@8o :  pcps
+  88  :   dd 
 =
- -#-o :  upls
- #@   :  pc  
-  #-o :   pls
+ o8-o :  wlls
+ 8@)  :  pcs 
+  8-o :   dds
 -
-  #-o :   pls
- #@   :  pc  
- -#-o :  upls
+  8-o :   lls
+ 8@)  :  pcs 
+ o8-o :  wdds
 -
- o o  :  s s 
- #@#  :  pcp 
- "    :  u   
+  8-o :   lls
+ 8@)  :  pcs 
+  8-o :   dds
 -
- o o  :  s s 
- #@#  :  pcp 
-   "  :    u 
+  8-o :   lls
+ 8@)  :  pcs 
+  8-o :   dds
 -
- ##o  :  pps 
- #@#o :  pcps
- /##  :  upp 
+ o_o  :  sss 
+ 8@8  :  pcp 
+ o    :  w   
 -
- ##o  :  pps 
-/#@#o : upcps
-  ##  :   pp 
+ o_o  :  sss 
+ 8@8  :  pcp 
+   o  :    w 
+-
+ o_o  :  sss 
+ 8@8  :  pcp 
+      :      
+-
+ o_o  :  sss 
+ 8@8  :  pcp 
+      :      
+-
+ 88o  :  lls 
+ 8@8o :  pcps
+ o88  :  wdd 
+-
+ 88o  :  lls 
+o8@8o : wpcps
+  88  :   dd 
+-
+ 88o  :  lls 
+ 8@8o :  pcps
+  88  :   dd 
+-
+ 88o  :  lls 
+ 8@8o :  pcps
+  88  :   dd 
 =
- #  :  p 
- @= :  cs
- #  :  p 
+ 8  :  l 
+(@= : pcs
+ 8  :  d 
 -
- #  :  p 
--@= : ucs
- #  :  p 
+ 8  :  l 
+o@= : wcs
+ 8  :  d 
+-
+ 8  :  l 
+(@= : pcs
+ 8  :  d 
+-
+ 8  :  l 
+(@= : pcs
+ 8  :  d 
 -
  n  :  s 
-#@# : pcp
+d@b : pcp
     :    
 -
  n  :  s 
-#@# : pcp
- |  :  u 
+d@b : pcp
+ o  :  w 
 -
-  / :   s
-#@# : pcp
+ n  :  s 
+d@b : pcp
     :    
 -
-  / :   s
-#@# : pcp
-/   : u  
+ n  :  s 
+d@b : pcp
+    :    
+-
+8 / : l s
+(@8 : pcp
+    :    
+-
+8 / : l s
+(@8 : pcp
+o   : w  
+-
+8 / : l s
+(@8 : pcp
+    :    
+-
+8 / : l s
+(@8 : pcp
+    :    
 =
 o : p
 $ child
-  #   :   p  
- #o=  :  pcu 
-  #-  :   pl 
+  8o  :   ls 
+o(@)o : wpcsw
+ o8   :  sd  
 -
-  #-  :   pl 
- #o=  :  pcu 
-  #   :   p  
+ o8   :  sl  
+o(@)o : wpcsw
+  8o  :   ds 
 -
-  #   :   p  
- #o=  :  pcu 
-  #   :   p  
+  8   :   l  
+ (@)  :  pcs 
+  8   :   d  
 -
-  #   :   p  
-=#o   : upc  
-  #   :   p  
+  8   :   l  
+ (@)  :  pcs 
+  8   :   d  
 -
-n   : u  
-#o# : pcp
-  | :   u
+o _n  : s sw 
+ d@b  :  pcp 
+ u  o :  w  s
 -
-  n :   u
-#o# : pcp
-|   : u  
+ n_ o :  ws s
+ d@b  :  pcp 
+o  u  : s  w 
 -
-    :    
-#o# : pcp
-"   : u  
+  _   :   s  
+ d@b  :  pcp 
+      :      
 -
-    :    
-#o# : pcp
-  " :   u
+  _   :   s  
+ d@b  :  pcp 
+      :      
 -
-  / :   u
-#o# : pcp
-/   : u  
+ 8 .o :  l sw
+ (@8  :  pcp 
+o     : w    
 -
-  | :   u
-#o# : pcp
-|   : u  
+ 8 .  :  l s 
+o(@8  : wpcp 
+   o  :    s 
 -
-  / :   u
-#o# : pcp
-    :    
+ 8 .  :  l s 
+ (@8  :  pcp 
+      :      
 -
-    :    
-#o# : pcp
-/   : u  
+ 8 .  :  l s 
+ (@8  :  pcp 
+      :      
 =
-  #   :   p  
- #o=  :  pcu 
-  #-  :   pl 
+  8o  :   ls 
+o(@)o : wpcsw
+ o8   :  sd  
 -
-  #-  :   pl 
- #o=  :  pcu 
-  #   :   p  
+ o8   :  sl  
+o(@)o : wpcsw
+  8o  :   ds 
 -
-  #   :   p  
- #o=  :  pcu 
-  #   :   p  
+  8   :   l  
+ (@)  :  pcs 
+  8   :   d  
 -
-  #   :   p  
-=#o   : upc  
-  #   :   p  
+  8   :   l  
+ (@)  :  pcs 
+  8   :   d  
 -
-n   : u  
-#o# : pcp
-  | :   u
+o _n  : s sw 
+ d@b  :  pcp 
+ u  o :  w  s
 -
-  n :   u
-#o# : pcp
-|   : u  
+ n_ o :  ws s
+ d@b  :  pcp 
+o  u  : s  w 
 -
-    :    
-#o# : pcp
-"   : u  
+  _   :   s  
+ d@b  :  pcp 
+      :      
 -
-    :    
-#o# : pcp
-  " :   u
+  _   :   s  
+ d@b  :  pcp 
+      :      
 -
-  / :   u
-#o# : pcp
-/   : u  
+ 8 .o :  l sw
+ (@8  :  pcp 
+o     : w    
 -
-  | :   u
-#o# : pcp
-|   : u  
+ 8 .  :  l s 
+o(@8  : wpcp 
+   o  :    s 
 -
-  / :   u
-#o# : pcp
-    :    
+ 8 .  :  l s 
+ (@8  :  pcp 
+      :      
 -
-    :    
-#o# : pcp
-/   : u  
+ 8 .  :  l s 
+ (@8  :  pcp 
+      :      
 =
- =  :  p 
--o  : uc 
- =  :  p 
+(o) : pcs
 -
- =  :  p 
- o- :  cu
- =  :  p 
--
-|   : u  
 (o) : pcp
-    :    
 -
-    :    
 (o) : pcp
-  | :   u
--
-  / :   u
-/o/ : pcp
-    :    
--
-    :    
-/o/ : pcp
-/   : u  
 =
 . : p
 $ child-idle
-  #   :   p  
- #o   :  pc  
-  #   :   p  
+  8   :   l  
+ (@)  :  pcs 
+  8   :   d  
 -
-  #-  :   pl 
- #o   :  pc  
-  #   :   p  
+  8-  :   ll 
+ (@)  :  pcs 
+  8   :   d  
 -
-  #   :   p  
- #o   :  pc  
-  #-  :   pl 
+  8   :   l  
+ (@)  :  pcs 
+  8-  :   dd 
 -
-  #/  :   pl 
- #o   :  pc  
-  #\  :   pl 
+  8/  :   ll 
+ (@)  :  pcs 
+  8\  :   dd 
 -
+ _  :  s 
+d@b : pcp
     :    
-#o# : pcp
-    :    
 -
-      :      
-/#o#  : lpcp 
+  _   :   s  
+/d@b  : lpcp 
       :      
 -
-      :      
- #o#\ :  pcpl
-      :      
--
-      :      
-\#o#/ : lpcpl
+  _   :   s  
+ d@b\ :  pcpd
       :      
 -
-      :      
- #o#  :  pcp 
-      :      
--
-  -   :   l  
- #o#  :  pcp 
+  _   :   s  
+\d@b/ : lpcpd
       :      
 -
-      :      
- #o#/ :  pcpl
+ 8 .  :  l s 
+ (@8  :  pcp 
       :      
 -
-  -   :   l  
- #o#/ :  pcpl
+ 8-.  :  lls 
+ (@8  :  pcp 
+      :      
+-
+ 8 .  :  l s 
+ (@8/ :  pcpd
+      :      
+-
+ 8-.  :  lls 
+ (@8/ :  pcpd
       :      
 =
-  #   :   p  
- #o   :  pc  
-  #   :   p  
+  8   :   l  
+ (@)  :  pcs 
+  8   :   d  
 -
-  #-  :   pl 
- #o   :  pc  
-  #   :   p  
+  8-  :   ll 
+ (@)  :  pcs 
+  8   :   d  
 -
-  #   :   p  
- #o   :  pc  
-  #-  :   pl 
+  8   :   l  
+ (@)  :  pcs 
+  8-  :   dd 
 -
-  #/  :   pl 
- #o   :  pc  
-  #\  :   pl 
+  8/  :   ll 
+ (@)  :  pcs 
+  8\  :   dd 
 -
+ _  :  s 
+d@b : pcp
     :    
-#o# : pcp
-    :    
 -
-      :      
-/#o#  : lpcp 
+  _   :   s  
+/d@b  : lpcp 
       :      
 -
-      :      
- #o#\ :  pcpl
-      :      
--
-      :      
-\#o#/ : lpcpl
+  _   :   s  
+ d@b\ :  pcpd
       :      
 -
-      :      
- #o#  :  pcp 
-      :      
--
-  -   :   l  
- #o#  :  pcp 
+  _   :   s  
+\d@b/ : lpcpd
       :      
 -
-      :      
- #o#/ :  pcpl
+ 8 .  :  l s 
+ (@8  :  pcp 
       :      
 -
-  -   :   l  
- #o#/ :  pcpl
+ 8-.  :  lls 
+ (@8  :  pcp 
+      :      
+-
+ 8 .  :  l s 
+ (@8/ :  pcpd
+      :      
+-
+ 8-.  :  lls 
+ (@8/ :  pcpd
       :      
 =
-= : p
-o : c
-= : p
+(o) : pcs
 -
 (o) : pcp
 -
-/o/ : pcp
+(o) : pcp
 =
 . : p
 $ seated
-  ##==  :   ppuu 
-  #@    :   pc   
-  ##==  :   ppuu 
+  88==  :   lluu 
+  8@)   :   pcs  
+  88==  :   dduu 
 -
-  ##=   :   ppu  
-  #@    :   pc   
-  ##==  :   ppuu 
+  88=   :   llu  
+  8@)   :   pcs  
+  88==  :   dduu 
 -
-  ##==  :   ppuu 
-  #@o   :   pcs  
-  ##==  :   ppuu 
+  88==  :   lluu 
+  8@o   :   pcs  
+  88==  :   dduu 
 -
-  ##==  :   ppuu 
-  #@ %  :   pc h 
-  ##-=  :   pplu 
+  88==  :   lluu 
+  8@)%  :   pcsh 
+  88-=  :   dddu 
 -
-  ##==  :   ppuu 
-  #@    :   pc   
-  ##-%  :   pplh 
+  88==  :   lluu 
+  8@)   :   pcs  
+  88-%  :   dddh 
 -
- n n  :  u u 
-(#@#) : lpcpl
+ n_n  :  usu 
+(8@8) : lpcpd
       :      
 -
- | n  :  u u 
-(#@#) : lpcpl
+ |_n  :  usu 
+(8@8) : lpcpd
       :      
 -
  non  :  usu 
-/#@#) : lpcpl
+/8@8) : lpcpd
       :      
 -
- n n% :  u uh
-(#@#/ : lpcpl
+ n_n% :  usuh
+(8@8/ : lpcpd
       :      
 -
  n%n  :  uhu 
-(#@#) : lpcpl
+(8@8) : lpcpd
       :      
 -
- ##// :  ppuu
- #@#  :  pcp 
-  ##  :   pp 
+ 88// :  lluu
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##/  :  ppu 
- #@#  :  pcp 
-  ##  :   pp 
+ 88/  :  llu 
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##/o :  ppus
- #@#  :  pcp 
-  ##  :   pp 
+ 88/o :  llus
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##// :  ppuu
- #@#% :  pcph
-  ##  :   pp 
+ 88// :  lluu
+ 8@8% :  pcph
+  88  :   dd 
 -
- ##// :  ppuu
- #@#  :  pcp 
-  ##% :   pph
+ 88// :  lluu
+ 8@8  :  pcp 
+  88% :   ddh
 =
-  #=  :   pu 
- #@   :  pc  
-  #=  :   pu 
+  8=  :   lu 
+ 8@)  :  pcs 
+  8=  :   du 
 -
-  #   :   p  
- #@   :  pc  
-  #=  :   pu 
+  8   :   l  
+ 8@)  :  pcs 
+  8=  :   du 
 -
-  #=  :   pu 
- #@o  :  pcs 
-  #=  :   pu 
+  8=  :   lu 
+ 8@o  :  pcs 
+  8=  :   du 
 -
-  #=  :   pu 
- #@ % :  pc h
-  #=  :   pu 
+  8=  :   lu 
+ 8@)% :  pcsh
+  8=  :   du 
 -
-  #=  :   pu 
- #@   :  pc  
-  #%  :   ph 
+  8=  :   lu 
+ 8@)  :  pcs 
+  8%  :   dh 
 -
-n n : u u
-#@# : pcp
+n_n : usu
+8@8 : pcp
     :    
 -
-| n : u u
-#@# : pcp
+|_n : usu
+8@8 : pcp
     :    
 -
 non : usu
-#@# : pcp
+8@8 : pcp
     :    
 -
- n n% :  u uh
- #@#  :  pcp 
+ n_n% :  usuh
+ 8@8  :  pcp 
       :      
 -
 n%n : uhu
-#@# : pcp
+8@8 : pcp
     :    
 -
- ##// :  ppuu
- #@#  :  pcp 
-  ##  :   pp 
+ 88// :  lluu
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##/  :  ppu 
- #@#  :  pcp 
-  ##  :   pp 
+ 88/  :  llu 
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##/o :  ppus
- #@#  :  pcp 
-  ##  :   pp 
+ 88/o :  llus
+ 8@8  :  pcp 
+  88  :   dd 
 -
- ##// :  ppuu
- #@#% :  pcph
-  ##  :   pp 
+ 88// :  lluu
+ 8@8% :  pcph
+  88  :   dd 
 -
- ##// :  ppuu
- #@#  :  pcp 
-  ##% :   pph
+ 88// :  lluu
+ 8@8  :  pcp 
+  88% :   ddh
 =
- #= :  pu
- @  :  c 
- #= :  pu
+ 8= :  lu
+(@) : pcs
+ 8= :  du
 -
-" " : u u
-#@# : pcp
+n_n : usu
+d@b : pcp
     :    
 -
- // :  uu
-#@# : pcp
+8// : luu
+(@8 : pcp
     :    
 =
 o : f
 $ rower
       :      
- ##   :  pp  
- #@   :  pc  
- ##\  :  ppt 
+ 88   :  ll  
+ 8@)  :  pcs 
+ 88\  :  ddt 
     0 :     t
 -
       :      
- ##   :  pp  
- #@   :  pc  
- /#   :  tp  
+ 88   :  ll  
+ 8@)  :  pcs 
+ /8   :  td  
 0     : t    
 -
       0 :       t
-     /  :      t 
- (#@#   :  lpcp  
+   _ /  :    s t 
+ (8@8   :  lpcp  
         :        
         :        
 -
         :        
-        :        
- (#@#\  :  lpcpt 
+   _    :    s   
+ (8@8\  :  lpcpt 
       0 :       t
         :        
 -
         :        
-  ##    :   pp   
-  #@#-0 :   pcptt
-   ##   :    pp  
+  88.   :   lls  
+  8@8-0 :   pcptt
+   88   :    dd  
         :        
 -
         :        
-  ##    :   pp   
-  #@#   :   pcp  
-   ##   :    pp  
+  88.   :   lls  
+  8@8   :   pcp  
+   88   :    dd  
     |0  :     tt 
 =
       :      
-  #   :   p  
-  @   :   c  
-  #\  :   pt 
+  8   :   l  
+  @)  :   cs 
+  8\  :   dt 
     0 :     t
 -
       :      
-  #   :   p  
-  @   :   c  
- /#   :  tp  
+  8   :   l  
+  @)  :   cs 
+ /8   :  td  
 0     : t    
 -
       0 :       t
-     /  :      t 
-  #@#   :   pcp  
+   _ /  :    s t 
+  8@8   :   pcp  
         :        
         :        
 -
         :        
-        :        
-  #@#   :   pcp  
+   _    :    s   
+  8@8   :   pcp  
      \  :      t 
       0 :       t
 -
         :        
-  #     :   p    
+  8 .   :   l s  
    @ -0 :    c tt
-    #   :     p  
+    8   :     d  
         :        
 -
         :        
-  #     :   p    
+  8 .   :   l s  
    @    :    c   
-    #   :     p  
+    8   :     d  
     |0  :     tt 
 =
-# : p
+8 : l
 @ : c
-# : p
+8 : d
 -
-#@#/  : pcpt 
+d@b/  : pcpt 
 -
-#   : p  
+8 . : l s
  @- :  ct
-  # :   p
+  8 :   d
 =
 o : s
 $ fisher
-  ##=%& :   pplhh
-  #@ %  :   pc h 
-  ##    :   pp   
+  88=%& :   lllhh
+  8@)%  :   pcsh 
+  88    :   dd   
 -
-   ##   :    pp  
-  #@#   :   pcp  
-%&=#    : hhlp   
+   88   :    ll  
+  8@8   :   pcp  
+%&=8    : hhdd   
 -
-  ##==o :   pplls
-  #@    :   pc   
-  ##==o :   pplls
+  88==o :   lllls
+  8@)   :   pcs  
+  88==o :   dddds
 -
-  ##==o :   pplls
-  #@    :   pc   
-  ##o   :   pps  
+  88==o :   lllls
+  8@)   :   pcs  
+  88o   :   dds  
 -
-  ##o   :   pps  
-  #@    :   pc   
-  ##==o :   pplls
+  88o   :   lls  
+  8@)   :   pcs  
+  88==o :   dddds
 -
-  ##\   :   ppl  
-  #@#%& :   pcphh
-  ##/   :   ppl  
+  88\   :   lll  
+  8@8%& :   pcphh
+  88/   :   ddd  
 -
-  ##==  :   ppuu 
-  #@    :   pc   
-  ##-() :   pplhh
+  88==  :   lluu 
+  8@)   :   pcs  
+  88-() :   dddhh
 -
- %&     :  hh    
- /#@#)  :  lpcpl 
+ %&_    :  hhs   
+ /8@8)  :  lpcpd 
         :        
 -
-        :        
- (#@#\  :  lpcpl 
+   _    :    s   
+ (8@8\  :  lpcpd 
      %& :      hh
 -
   o o   :   s s  
-  | |   :   l l  
- (#@#)  :  lpcpl 
+  |_|   :   lsl  
+ (8@8)  :  lpcpd 
         :        
         :        
 -
   o     :   s    
-  | o   :   l s  
- (#@#)  :  lpcpl 
+  |_o   :   lss  
+ (8@8)  :  lpcpd 
         :        
         :        
 -
     o   :     s  
-  o |   :   s l  
- (#@#)  :  lpcpl 
+  o_|   :   ssl  
+ (8@8)  :  lpcpd 
         :        
         :        
 -
   %&%   :   hhh  
- \#@#/  :  lpcpl 
+ \8@8/  :  lpcpd 
         :        
 -
-  n n() :   u uhh
- (#@#/  :  lpcpl 
+  n_n() :   usuhh
+ (8@8/  :  lpcpd 
         :        
 -
-  ##%&  :   pphh 
-  #@#%  :   pcph 
-   ##   :    pp  
+  88%&  :   llhh 
+  8@8%  :   pcph 
+   88   :    dd  
 -
-  ##/   :   ppl  
-  #@#   :   pcp  
- %&##   :  hhpp  
+  88/   :   lll  
+  8@8   :   pcp  
+ %&88   :  hhdd  
 -
      o  :      s 
-  ##/   :   ppl  
-  #@# o :   pcp s
-   ##/  :    ppl 
+  88/   :   lll  
+  8@8 o :   pcp s
+   88/  :    ddd 
         :        
 -
      o  :      s 
-  ##/   :   ppl  
-  #@#o  :   pcps 
-   ##   :    pp  
+  88/   :   lll  
+  8@8o  :   pcps 
+   88   :    dd  
         :        
 -
         :        
-  ##o   :   pps  
-  #@# o :   pcp s
-   ##/  :    ppl 
+  88o   :   lls  
+  8@8 o :   pcp s
+   88/  :    ddd 
         :        
 -
-  ##-%& :   pplhh
-  #@#%& :   pcphh
-   ##/  :    ppl 
+  88-%& :   lllhh
+  8@8%& :   pcphh
+   88/  :    ddd 
 -
-  ##//  :   ppuu 
-  #@#   :   pcp  
-   ##() :    pphh
+  88//  :   lluu 
+  8@8   :   pcp  
+   88() :    ddhh
 =
-  #%& :   phh
- #@   :  pc  
-  #   :   p  
+  8%& :   lhh
+ 8@)  :  pcs 
+  8   :   d  
 -
-  #   :   p  
- #@   :  pc  
-%&#   : hhp  
+  8   :   l  
+ 8@)  :  pcs 
+%&8   : hhd  
 -
-  #-o :   pls
- #@   :  pc  
-  #-o :   pls
+  8-o :   lls
+ 8@)  :  pcs 
+  8-o :   dds
 -
-  #-o :   pls
- #@   :  pc  
-  #o  :   ps 
+  8-o :   lls
+ 8@)  :  pcs 
+  8o  :   ds 
 -
-  #o  :   ps 
- #@   :  pc  
-  #-o :   pls
+  8o  :   ls 
+ 8@)  :  pcs 
+  8-o :   dds
 -
-  #\  :   pl 
- #@%& :  pchh
-  #/  :   pl 
+  8\  :   ll 
+ 8@%& :  pchh
+  8/  :   dd 
 -
-  #=  :   pu 
- #@   :  pc  
-  #() :   phh
+  8=  :   lu 
+ 8@)  :  pcs 
+  8() :   dhh
 -
-%&    : hh   
- #@#  :  pcp 
+%&_   : hhs  
+ 8@8  :  pcp 
       :      
 -
-      :      
- #@#  :  pcp 
+  _   :   s  
+ 8@8  :  pcp 
    %& :    hh
 -
- o o  :  s s 
- #@#  :  pcp 
+ o_o  :  sss 
+ 8@8  :  pcp 
       :      
 -
- o    :  s   
- #@#  :  pcp 
+ o_   :  ss  
+ 8@8  :  pcp 
       :      
 -
-   o  :    s 
- #@#  :  pcp 
+  _o  :   ss 
+ 8@8  :  pcp 
       :      
 -
  %&%  :  hhh 
- #@#  :  pcp 
+ 8@8  :  pcp 
       :      
 -
- n () :  u hh
- #@#  :  pcp 
+ n_() :  ushh
+ 8@8  :  pcp 
       :      
 -
-  ##%&  :   pphh 
-  #@#   :   pcp  
-   ##   :    pp  
+  88%&  :   llhh 
+  8@8   :   pcp  
+   88   :    dd  
 -
-  ##    :   pp   
-  #@#   :   pcp  
- %&##   :  hhpp  
+  88.   :   lls  
+  8@8   :   pcp  
+ %&88   :  hhdd  
 -
-  ##/o  :   ppls 
-  #@#   :   pcp  
-   ##-o :    ppls
+  88/o  :   llls 
+  8@8   :   pcp  
+   88-o :    ddds
 -
-  ##/o  :   ppls 
-  #@#   :   pcp  
-   ##   :    pp  
+  88/o  :   llls 
+  8@8   :   pcp  
+   88   :    dd  
 -
-  ##    :   pp   
-  #@#   :   pcp  
-   ##-o :    ppls
+  88.   :   lls  
+  8@8   :   pcp  
+   88-o :    ddds
 -
-  ##%%  :   pphh 
-  #@#&  :   pcph 
-   ##   :    pp  
+  88%%  :   llhh 
+  8@8&  :   pcph 
+   88   :    dd  
 -
-  ##/   :   ppu  
-  #@#   :   pcp  
-   ##() :    pphh
+  88/   :   llu  
+  8@8   :   pcp  
+   88() :    ddhh
 =
- #% :  ph
- @  :  c 
- #  :  p 
+ 8% :  lh
+(@) : pcs
+ 8  :  d 
 -
- #  :  p 
- @  :  c 
-%#  : hp 
+ 8  :  l 
+(@) : pcs
+%8  : hd 
 -
- #- :  pl
- @  :  c 
- #- :  pl
+ 8- :  ll
+(@) : pcs
+ 8- :  dd
 -
- #- :  pl
- @  :  c 
- #  :  p 
+ 8- :  ll
+(@) : pcs
+ 8  :  d 
 -
- #  :  p 
- @  :  c 
- #- :  pl
+ 8  :  l 
+(@) : pcs
+ 8- :  dd
 -
- #  :  p 
- @% :  ch
- #  :  p 
+ 8  :  l 
+(@% : pch
+ 8  :  d 
 -
- #  :  p 
- @  :  c 
- #) :  ph
+ 8  :  l 
+(@) : pcs
+ 8) :  dh
 -
-%   : h  
-#@# : pcp
+%_  : hs 
+d@b : pcp
     :    
 -
-    :    
-#@# : pcp
+ _  :  s 
+d@b : pcp
   % :   h
 -
-| | : l l
-#@# : pcp
+|_| : lsl
+d@b : pcp
     :    
 -
-|   : l  
-#@# : pcp
+|_  : ls 
+d@b : pcp
     :    
 -
-  | :   l
-#@# : pcp
+ _| :  sl
+d@b : pcp
     :    
 -
  %  :  h 
-#@# : pcp
+d@b : pcp
     :    
 -
-  ) :   h
-#@# : pcp
+ _) :  sh
+d@b : pcp
     :    
 -
-#%  : ph 
+8%. : lhs
  @  :  c 
-  # :   p
+  8 :   d
 -
-#   : p  
+8 . : l s
  @  :  c 
-% # : h p
+% 8 : h d
 -
-#/  : pl 
- @/ :  cl
-  # :   p
+8/. : lls
+ @/ :  cd
+  8 :   d
 -
-#/  : pl 
+8/. : lls
  @  :  c 
-  # :   p
+  8 :   d
 -
-#   : p  
- @/ :  cl
-  # :   p
+8 . : l s
+ @/ :  cd
+  8 :   d
 -
-# % : p h
+8 % : l h
  @  :  c 
-  # :   p
+  8 :   d
 -
-#   : p  
+8 . : l s
  @) :  ch
-  # :   p
+  8 :   d
 =
 @ : c
 $ umbrella
@@ -1239,59 +1318,59 @@ $ umbrella
 =
 o : p
 $ wave
- ##/o :  ppls
- #@   :  pc  
- ##\o :  ppls
+ 88/o :  llls
+ 8@)  :  pcs 
+ 88\o :  ddds
 -
   o   :   s  
- ##   :  pp  
- #@   :  pc  
- ##   :  pp  
+ 88   :  ll  
+ 8@)  :  pcs 
+ 88   :  dd  
   o   :   s  
 -
-o   o : s   s
-\#@#/ : lpcpl
+o _ o : s s s
+\8@8/ : lpcpd
       :      
 -
-        :        
-o-#@#-o : slpcpls
+   _    :    s   
+o-8@8-o : slpcpds
         :        
 -
   o   :   s  
- ##   :  pp  
- #@#o :  pcps
-  ##  :   pp 
+ 88.  :  lls 
+ 8@8o :  pcps
+  88  :   dd 
       :      
 -
 o     : s    
- ##   :  pp  
- #@#  :  pcp 
-  ##  :   pp 
+ 88.  :  lls 
+ 8@8  :  pcp 
+  88  :   dd 
     o :     s
 =
-  #/  :   pl 
- #@   :  pc  
-  #\  :   pl 
+  8/  :   ll 
+ 8@)  :  pcs 
+  8\  :   dd 
 -
-  #-o :   pls
- #@   :  pc  
-  #-o :   pls
+  8-o :   lls
+ 8@)  :  pcs 
+  8-o :   dds
 -
-o   o : s   s
-\#@#/ : lpcpl
+o _ o : s s s
+\8@8/ : lpcpd
       :      
 -
-      :      
--#@#- : lpcpl
-      :      
--
-  /   :   l  
- #@#/ :  pcpl
+  _   :   s  
+-8@8- : lpcpd
       :      
 -
-\     : l    
- #@#  :  pcp 
-    \ :     l
+  /.  :   ls 
+ 8@8/ :  pcpd
+      :      
+-
+\  .  : l  s 
+ 8@8  :  pcp 
+    \ :     d
 =
 \@/ : pcp
 -
@@ -1305,59 +1384,59 @@ Y : p
 -
 o : p
 $ wave-one
- ##/o :  ppls
- #@   :  pc  
- ##   :  pp  
+ 88/o :  llls
+ 8@)  :  pcs 
+ 88   :  dd  
 -
   o   :   s  
- ##   :  pp  
- #@   :  pc  
- ##   :  pp  
+ 88   :  ll  
+ 8@)  :  pcs 
+ 88   :  dd  
       :      
 -
-    o :     s
- #@#/ :  pcpl
+  _ o :   s s
+ 8@8/ :  pcpd
       :      
 -
+   _    :    s   
+  8@8-o :   pcpds
         :        
-  #@#-o :   pcpls
-        :        
 -
       :      
- ##   :  pp  
- #@#o :  pcps
-  ##  :   pp 
+ 88.  :  lls 
+ 8@8o :  pcps
+  88  :   dd 
       :      
 -
       :      
- ##   :  pp  
- #@#  :  pcp 
-  ##  :   pp 
+ 88.  :  lls 
+ 8@8  :  pcp 
+  88  :   dd 
     o :     s
 =
-  #/  :   pl 
- #@   :  pc  
-  #   :   p  
+  8/  :   ll 
+ 8@)  :  pcs 
+  8   :   d  
 -
-  #-o :   pls
- #@   :  pc  
-  #   :   p  
+  8-o :   lls
+ 8@)  :  pcs 
+  8   :   d  
 -
-    o :     s
- #@#/ :  pcpl
-      :      
--
-      :      
- #@#- :  pcpl
+  _ o :   s s
+ 8@8/ :  pcpd
       :      
 -
-      :      
- #@#/ :  pcpl
+  _   :   s  
+ 8@8- :  pcpd
       :      
 -
+   .  :    s 
+ 8@8/ :  pcpd
       :      
- #@#  :  pcp 
-    \ :     l
+-
+   .  :    s 
+ 8@8  :  pcp 
+    \ :     d
 =
  @/ :  cp
 -
@@ -1372,21 +1451,21 @@ Y : p
 o : p
 $ hang
 \ @ / : s c s
- ###  :  ppp 
- ###  :  ppp 
+ 888  :  ppp 
+ 888  :  ppp 
  / |  :  u u 
 -
 \ @ / : s c s
- ###  :  ppp 
- ###  :  ppp 
+ 888  :  ppp 
+ 888  :  ppp 
  | \  :  u u 
 =
 \@/ : scs
- #  :  p 
+ 8  :  p 
 / | : u u
 -
 \@/ : scs
- #  :  p 
+ 8  :  p 
 | \ : u u
 =
 \@/ : scs

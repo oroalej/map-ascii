@@ -31,6 +31,7 @@ import { CandleFlare } from './candle-flare';
 import { glyphFragmentFor } from '../shaders/glyph';
 import { bloomExtractFragment } from '../bloom';
 import { ARC_LIGHT, BEACON_LIGHT, FIRE_LIGHT } from '../power/mark';
+import { headlightLook } from './headlight-looks';
 import { BRAKE_GLOW, FLASH, FLASH_BEAM } from './lamps';
 
 it('flare uniforms and the candle pool share their five-bit seed without repacking pools', () => {
@@ -522,6 +523,20 @@ describe('packBeams', () => {
     expect(at(lit, 14, 10)[0]!).toBeGreaterThan(at(plain, 14, 10)[0]!);
     expect(at(lit, 14, 10)[1]).toBe(lightByte(LampState.beam, FLASH_BEAM.seed));
     expect([0, BRAKE_GLOW.seed, TORCH_LIGHT.seed]).not.toContain(FLASH_BEAM.seed);
+  });
+
+  it('casts each its own: white ones far and in their color, old ones short', () => {
+    const looks = Array.from({ length: 60 }, (_, inspectionId) => ({ inspectionId, ...headlightLook({ inspectionId, vehicle: 'car' }) })); // prettier-ignore
+    const [old, white, icy] = (['old', 'white', 'icy'] as const).map((kind) => {
+      const { inspectionId } = looks.find((look) => look.kind === kind)!;
+      const out = new Uint8Array(big.cols * big.rows * 4);
+      expect(packBeams(out, big, [{ ...car(2), inspectionId }])).toBe(1);
+      return out;
+    });
+    const seeds = [old, white, icy].map((out) => at(out!, 14, 10)[1]);
+    expect(seeds).toEqual([0, 6, 7].map((seed) => lightByte(LampState.beam, seed)));
+    expect(at(old!, 30, 10)[0]).toBe(0);
+    expect(at(white!, 30, 10)[0]).toBeGreaterThan(0);
   });
 
   it('casts none from parked vehicles, or when zoomed out', () => {

@@ -2,6 +2,7 @@
  * What a vehicle's headlights light (drawings/headlights.ts draws it): how far and how wide, how much
  * of that fog turns into a short bright cone, and who in front of them is in the way.
  */
+import { headlightLook, oneLamp } from './headlight-looks';
 import { flashLit } from './lamps';
 import type { VisibleAgent } from './simulate';
 import { ramp } from './sky';
@@ -42,7 +43,7 @@ export const HEADLIGHTS = {
   crown: 3,
 } as const;
 
-/** The light of one vehicle: m, and 0-1. */
+/** The light of one vehicle: m, and 0-1, but its strength may be a little more. */
 export type Headlights = {
   /** How far to the right of its middle they are, how far each is from there, how far they reach, how they widen, and how bright they are. */
   side: number;
@@ -50,19 +51,27 @@ export type Headlights = {
   reach: number;
   spread: number;
   strength: number;
+  /** Their color and how crisp the light's edge is (headlight-looks.ts), and how much of that its left and right lamp give. */
+  cool: number;
+  hard: number;
+  lamps: readonly [left: number, right: number];
   /** The lit fog's length and strength, and the glow round its tail lamps. */
   cone: number;
   fog: number;
   tail: number;
 };
 
+/** How far to the right of the middle between them most of their light comes from: from the side of the one that burns. */
+export const leaning = ({ off, lamps: [left, right] }: Pick<Headlights, 'off' | 'lamps'>): number =>
+  (off * (right - left)) / (left + right);
+
 /** The daylight that drivers go by: that of the lamps, and in hard rain no more than so much. */
 export const driversDay = (lampDay: number, rain: number): number =>
   Math.min(lampDay, 1 - HEADLIGHTS.rain.dark * ramp(rain, ...HEADLIGHTS.rain.from));
 
-/** Whether a vehicle has its lamps on when it is dark: a motor vehicle that is out on the road. */
-export const hasHeadlights = ({ kind, vehicle, parked }: VisibleAgent): boolean =>
-  kind === 'vehicle' && !parked && hasTurnSignals(vehicle);
+/** Whether a vehicle has its lamps on when it is dark: a motor vehicle that is out on the road, and runs. */
+export const hasHeadlights = ({ kind, vehicle, parked, dim }: VisibleAgent): boolean =>
+  kind === 'vehicle' && !parked && !dim && hasTurnSignals(vehicle);
 
 /**
  * What a vehicle's lamps do where a driver sees `blind` little (life/street-fog.ts), or undefined if
@@ -76,20 +85,25 @@ export function headlightsOf(
 ): Headlights | undefined {
   if (!hasHeadlights(agent)) return undefined;
   const { pair, single, cone, tail } = HEADLIGHTS;
-  const two = agent.vehicle !== 'motorcycle' && agent.vehicle !== 'tricycle';
+  const look = headlightLook(agent);
+  const two = !oneLamp(agent.vehicle);
   const by = ramp(daylight, ...HEADLIGHTS.sunrise);
-  const one = two ? 1 : single.strength;
+  const one = (two ? 1 : single.strength) * look.strength;
   const blinks = flashLit(agent.flash) ? HEADLIGHTS.flash : 1;
   const strength =
     one * blinks * ramp(1 - lampDay, ...HEADLIGHTS.dusk) * (1 - (1 - HEADLIGHTS.day) * by);
-  const fog = one * Math.min(1, blind / HEADLIGHTS.thick) * (1 - (1 - cone.day) * by);
+  const fog = Math.min(one, 1) * Math.min(1, blind / HEADLIGHTS.thick) * (1 - (1 - cone.day) * by);
   if (Math.max(strength, fog) < 0.05) return undefined;
+  const apart = two ? pair.off * VEHICLES[agent.vehicle!].width : 0;
   return {
     side: agent.vehicle === 'tricycle' ? -single.left : 0,
-    off: two ? pair.off * VEHICLES[agent.vehicle!].width : 0,
-    reach: (two ? HEADLIGHTS.reach : single.reach) * (1 - (1 - HEADLIGHTS.swallowed) * blind),
-    spread: two ? pair.spread : single.spread,
+    off: apart,
+    reach: (two ? HEADLIGHTS.reach : single.reach) * look.reach * (1 - (1 - HEADLIGHTS.swallowed) * blind), // prettier-ignore
+    spread: (two ? pair.spread : single.spread) * look.spread,
     strength,
+    cool: look.cool,
+    hard: look.hard,
+    lamps: look.lamps,
     cone: cone.long[0] + (cone.long[1] - cone.long[0]) * by,
     fog,
     tail: blind * tail.glow[+(agent.lamps?.kind === 'brake')]!,
@@ -146,7 +160,10 @@ export function inTheWay(
 }
 
 export const IN_EYES = {
-  /** Someone on foot minds a light so near, m, that is so bright, 0-1, if they face it so much (a cosine). */
+  /**
+   * Someone on foot minds a light so near, m, times how bright it is, that is at least so bright, 0-1,
+   * if they face it so much (a cosine).
+   */
   near: 10,
   strength: 0.6,
   facing: 0.5,
@@ -167,7 +184,7 @@ export function inTheEyes(
   return (
     strength >= IN_EYES.strength &&
     ahead > 0.3 &&
-    ahead < IN_EYES.near &&
+    ahead < IN_EYES.near * strength &&
     Math.abs(dy * fx - dx * fy) < off + ahead * spread &&
     other.way[0] * fx + other.way[1] * fy < -IN_EYES.facing
   );

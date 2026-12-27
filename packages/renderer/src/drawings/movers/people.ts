@@ -6,7 +6,13 @@ import { ENFORCER, SERVED, SERVED_COLORS } from '../../characters';
 import { CellBit } from '../../life/config';
 import { sample } from '../../life/exhaust';
 import { headwear, whoIs } from '../../life/headwear';
-import { FIGURE_HEIGHT_M, FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../../life/people';
+import {
+  FIGURE_HEIGHT_M,
+  FIGURE_SIZE_M,
+  FLAP_PASSING,
+  PAINT_NONE,
+  type PersonLook,
+} from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
 import { Flag } from '../../shaders/drawings/agents';
 import { directingFigure, isDirecting, LIT_WAND, SIGNS } from '../enforcers';
@@ -15,6 +21,7 @@ import { CREW, FIRE_CREW, isTool, WORK } from '../works';
 import { HELD, OFFICER } from '../wreck';
 import { TURNS, wayOf } from './facing';
 import { STALL_ROOM, SWING } from './figures';
+import { gaitOf, limbs } from './gait';
 import { beat, ownOf, restOf, signingFor } from './known';
 import { type Held, labor } from './labor';
 import { count, OVER_CARS } from './list';
@@ -174,6 +181,10 @@ function person(
     if (waits && !pose) pen.aside = turned < 0.2 ? -1 : turned < 0.4 ? 1 : 0;
   }
   if (size > 1) worn &= TELLING;
+  // Whoever glides walks as smoothly; the others, and those who stand up, take turns at their steps.
+  const walks = drawn === 'adult' || drawn === 'child' || drawn === 'haul';
+  const gait = walks && at && pen.glides && !pen.stand && gaitOf(pen, at, child);
+  if (gait) step = FLAP_PASSING;
   const [, ...colors] = SERVED[hand as PeddlerServing] ?? [];
   if (colors.length)
     pen.flags |=
@@ -217,21 +228,27 @@ function person(
     const own = typeof drawn === 'string' && !all.length ? drawn : undefined;
     pen.form = pen.stand.personForm(pen, own, size, step, worn, FIGURE_HEIGHT_M[look.figure]);
   }
+  const [before, tying] = [count, pen.tying];
+  pen.tying ||= !!gait;
   figure(pen, drawn, step, x, y, shirt, officer ? OFFICER.legs : legs, 0, crown, worn, size, undefined, all); // prettier-ignore
+  if (gait) {
+    if (count > before) limbs(pen, gait, who, shirt, child, !!load || !!hand || drawn === 'haul'); // prettier-ignore
+    if (!(pen.tying = tying)) pen.tied = undefined;
+  }
   if (leans) [pen.body, pen.nearer] = [false, 0];
   does?.();
   if (directs) [pen.body, pen.nearer] = [false, 0];
   pen.aside = 0;
   if (!hat || pen.hatAt === undefined) return;
   // It hops along ahead of them, until they have it again.
-  const before = pen.flags;
+  const flags = pen.flags;
   const far = Math.max(HAT.farM, HAT.far * pen.wide) * Math.sin(Math.PI * pen.hatAt);
   const up = HAT.high * Math.abs(Math.sin(HAT.hops * Math.PI * pen.hatAt)) * pen.box[1];
   const theirs = pen.anchor;
   pen.anchor = undefined;
   mark(pen, 'O', x + pen.fx * far, y + pen.fy * far - up, hat === 'straw' ? STRAW : cap);
   pen.anchor = theirs;
-  pen.flags = before;
+  pen.flags = flags;
 }
 
 export function people(pen: Pen, agent: VisibleAgent, x: number, y: number, beside = false) {

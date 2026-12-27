@@ -19,41 +19,41 @@ export const SIGNS = {
 /** Their body: facing right, up, and up and to the right, for the closest two of the `SIZES` and the rest. */
 const { body: BODY } = artsOf<'body'>(String.raw`
 $ body
-=#  : hp 
-#@) : pcc
-=#  : hp 
+=8  : hp 
+8@) : pcc
+=8  : hp 
 -
  _  :  c 
-#@# : pcp
-=#= : hph
+8@8 : pcp
+=8= : hph
 -
-##\ : ppc
-=@# : hcp
- =# :  hp
+88\ : ppc
+=@8 : hcp
+ =8 :  hp
 =
-=#  : hp 
-#@  : pc 
-=#  : hp 
+=8  : hp 
+8@  : pc 
+=8  : hp 
 -
     :    
-#@# : pcp
-=#= : hph
+8@8 : pcp
+=8= : hph
 -
-##  : pp 
-=@# : hcp
- =# :  hp
+88  : pp 
+=@8 : hcp
+ =8 :  hp
 =
-#   : p  
-#@  : pc 
-#   : p  
+8   : p  
+8@  : pc 
+8   : p  
 -
     :    
-#@# : pcp
-### : ppp
+8@8 : pcp
+888 : ppp
 -
     :    
-#@  : pc 
-##  : pp 
+8@  : pc 
+88  : pp 
 `);
 
 /** What an arm does: reaches out, comes round in three, and holds up its palm; or hangs down. */
