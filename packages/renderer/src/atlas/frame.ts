@@ -138,6 +138,7 @@ const drawnNow = (
             ]
           : answers.touching,
       billboards: atlas.billboards.all?.draw,
+      screenSteel: atlas.screens.all?.drawSteel,
       venues: venuesNow(atlas),
       raised: inPast(atlas) ? undefined : atlas.raised.all,
       boards: atlas.billboards.all?.standing,

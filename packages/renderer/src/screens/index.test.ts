@@ -132,14 +132,3 @@ it('is there for no other year', () => {
   expect(screens.within(view)).toBe(false);
   expect(screens.press([0, 0], 1, 0)).toBeUndefined();
 });
-
-it('is found over the place it stands on, at any height of its picture', () => {
-  const screens = new Screens([{ ...looks[0], high: 12, tall: 8, foot: 6 }]);
-  screens.step(scene());
-  // As on a map that leans: what is so high up is seen so much farther north than its foot.
-  const seen = (north: number) => (high: number) => [0, (north - high) * M] as const;
-  expect(screens.at(seen(16), 1)).toBeDefined();
-  expect(screens.at(seen(8), 1)).toBeDefined();
-  expect(screens.at(seen(0), 1)).toBeUndefined();
-  expect(screens.at(seen(19), 1)).toBeUndefined();
-});

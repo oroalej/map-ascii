@@ -2,47 +2,63 @@ import { expect, it } from 'vitest';
 import type { LitScreen } from '../life/streaks';
 import { tileAround, UPRIGHT_STRIDE } from '../drawings/upright';
 import { KINDS, NOTHING, Upright } from '../shaders/drawings/upright';
-import { screenList, standScreen, together } from './stand';
+import { acrossOf, screenList, showPictures, standSteel, together } from './stand';
 
 const RED = [1, 0, 0] as const;
 const BLUE = [0, 0, 1] as const;
 const columns = [RED, RED, RED, RED, BLUE, BLUE, BLUE, BLUE];
 const screen: LitScreen = { at: [123.19, 13.62], way: [0, 1], width: 8, tall: 6, high: 12, foot: 7, columns }; // prettier-ignore
 
-it('has as many columns as there is room for', () => {
-  expect(together(columns, 8, 0.5)).toHaveLength(8);
-  expect(together(columns, 8, 1)).toEqual([0xff0000, 0xff0000, 0x0000ff, 0x0000ff]);
-  expect(together(columns, 8, 9)).toHaveLength(1);
-  expect(together(undefined, 8, 1)).toEqual([undefined, undefined, undefined, undefined]);
+it('has as many columns as are seen', () => {
+  expect(together(columns, 8, 2)).toHaveLength(8);
+  expect(together(columns, 8, 0.5)).toEqual([0xff0000, 0xff0000, 0x0000ff, 0x0000ff]);
+  expect(together(columns, 8, 0.1)).toHaveLength(1);
 });
 
-function stands(over: Partial<LitScreen> = {}) {
+it('is as wide as it is seen from where it stands, with characters twice as tall as wide', () => {
+  // One that shines south, north of the middle, and one that shines east, west of it.
+  expect(acrossOf([0, 1], [0, -300], [0.5, 1])).toBeCloseTo(2);
+  expect(acrossOf([1, 0], [-300, 0], [0.5, 1])).toBeCloseTo(1);
+  // Edge-on there is nothing of it, and right in the middle nothing leans.
+  expect(acrossOf([0, 1], [300, 0], [0.5, 1])).toBeCloseTo(0);
+  expect(acrossOf([0, 1], [0, 0], [0.5, 1])).toBe(0);
+});
+
+const recordsOf = (list: ReturnType<typeof screenList>) =>
+  Array.from({ length: list.length / UPRIGHT_STRIDE }, (_, i) => [
+    ...list.list.subarray(i * UPRIGHT_STRIDE, (i + 1) * UPRIGHT_STRIDE),
+  ]);
+
+it('stands on its foot, dark before and with its frame behind, each seen from its own side alone', () => {
   const list = screenList();
   list.begin(tileAround({ lng: 123.19, lat: 13.62 }));
-  standScreen(list, { ...screen, ...over }, 1);
-  const records = [];
-  for (let at = 0; at < list.length; at += UPRIGHT_STRIDE)
-    records.push([...list.list.subarray(at, at + UPRIGHT_STRIDE)]);
-  const sheets = records.filter((one) => one[9]! % KINDS === Upright.sheet);
-  const [back, ...front] = sheets;
-  return { posts: records.filter((one) => one[9]! % KINDS === Upright.line), back, front, list };
-}
-
-it('stands on its foot with its picture before its steel, from left to right', () => {
-  const { posts, back, front } = stands();
+  standSteel(list, screen);
+  const records = recordsOf(list);
+  const posts = records.filter((one) => one[9]! % KINDS === Upright.line);
   expect(posts.map((one) => [one[2], one[5]])).toEqual([[7, 2], [7, 2]]); // prettier-ignore
-  // It shines south, so its left is in the west, and its columns go east; its back the other way.
-  expect(front.map((one) => one[12])).toEqual([0xff0000, 0xff0000, 0x0000ff, 0x0000ff]);
-  const wests = front.map((one) => one[0]!);
-  expect([...wests].sort((a, b) => a - b)).toEqual(wests);
-  expect(front.every((one) => one[3]! > 0 && one[2] === 9 && one[8] === 6)).toBe(true);
-  expect(back![3]).toBeLessThan(0);
-  // Each is seen from its own side alone.
-  for (const one of [back!, ...front]) expect(one[10]! >> 8).toBe(NOTHING);
+  const sheets = records.filter((one) => one[9]! % KINDS === Upright.sheet);
+  expect(sheets.map((one) => list.pictures.names[one[10]! & 255])).toEqual(['off', 'back']);
+  // It shines south, so its left is in the west; its back goes the other way.
+  expect(sheets.map((one) => Math.sign(one[3]!))).toEqual([1, -1]);
+  for (const one of sheets) expect([one[10]! >> 8, one[11]]).toEqual([NOTHING, 0]);
 });
 
-it('is dark steel while it is off', () => {
-  const { front, list } = stands({ columns: undefined });
-  expect(front.map((one) => list.pictures.names[one[10]! & 255])).toEqual(Array(4).fill('off'));
-  expect(front.every((one) => one[11] === 0)).toBe(true);
+it('has its picture before its steel, from left to right, and none while it is off', () => {
+  const list = screenList(true);
+  const show = (over: Partial<LitScreen> = {}) => {
+    showPictures(list, [{ ...screen, ...over, x: 500, y: 100 }], { middle: [500, 400] }, [1, 2]);
+    return recordsOf(list);
+  };
+  const front = show();
+  expect(front).toHaveLength(8);
+  expect(front.map((one) => one[12])).toEqual([...Array(4).fill(0xff0000), ...Array(4).fill(0x0000ff)]); // prettier-ignore
+  const wests = front.map((one) => one[0]!);
+  expect([...wests].sort((a, b) => a - b)).toEqual(wests);
+  expect(front.every((one) => one[2] === 9 && one[8] === 6 && one[11] === 1)).toBe(true); // prettier-ignore
+  // The same picture is not sent again.
+  const { version } = list;
+  show();
+  expect(list.version).toBe(version);
+  expect(show({ columns: undefined })).toHaveLength(0);
+  expect(list.version).toBe(version + 1);
 });

@@ -1,18 +1,19 @@
 /**
  * The LED screens of a map that leans (SPEC.md §3 "Tilt"), as lines and flat pieces (drawings/upright.ts):
- * its steel, and its picture as columns of bright characters. That changes all the time, so it is drawn
- * with whoever moves, and not with the still map.
+ * its steel, which is drawn with the still map, and its picture as columns of bright characters. That
+ * changes all the time, so it is drawn with whoever moves, right before the steel.
  */
 import type { Spot } from '../drawings/upright';
-import { pictures, Uprights } from '../drawings/upright';
+import { pictures, tileAround, Uprights } from '../drawings/upright';
 import type { LitScreen } from '../life/streaks';
-import { SLIDES, type Rgb } from './slides';
+import type { Tilt } from '../tilt';
+import { SLIDES } from './slides';
 
 const STEEL = { ink: 0xc6d0dc, dim: 0x8c97a6, off: 0x555b66 } as const;
 /** How far out its posts stand, as a share of half its width. */
 const POSTS = 0.6;
-/** How many characters across a column of its picture has at least: narrower ones go together. */
-const LEAST = 1.7;
+/** How many characters across a column of its picture is seen at least: narrower ones go together. */
+const LEAST = 1;
 
 const PICTURES = pictures({
   // prettier-ignore
@@ -20,7 +21,8 @@ const PICTURES = pictures({
   off: ['p', '', '-=--\n--=-\n=---', '-=\n--', '-'],
   back: ['m', '', '+----\n|\\  /\n| \\/ \n| /\\ \n|/  \\\n+----', '+--\n|\\/\n|/\\\n+--', '+-'],
 });
-export const screenList = () => new Uprights(PICTURES);
+/** For their steel, or for their pictures `over` it. */
+export const screenList = (over = false) => new Uprights(PICTURES, over);
 
 const inkOf = (colors: readonly (readonly number[])[]) =>
   [0, 1, 2].reduce((ink, k) => {
@@ -28,49 +30,82 @@ const inkOf = (colors: readonly (readonly number[])[]) =>
     return ink * 256 + Math.round(255 * Math.min(1, mean));
   }, 0);
 
-/** So many columns side by side look like one: as few as there is room for. */
+/** So many columns side by side look like one: as few as are seen, for so many characters across a meter of it. */
 export function together(
-  columns: readonly Rgb[] | LitScreen['columns'],
+  columns: NonNullable<LitScreen['columns']>,
   width: number,
-  character: number,
+  across: number,
 ) {
   let each = 1;
-  while (each < SLIDES.columns && (width / SLIDES.columns) * each < LEAST * character) each *= 2;
+  while (each < SLIDES.columns && (width / SLIDES.columns) * each * across < LEAST) each *= 2;
   return Array.from({ length: SLIDES.columns / each }, (_, i) =>
-    columns ? inkOf(columns.slice(i * each, (i + 1) * each)) : undefined,
+    inkOf(columns.slice(i * each, (i + 1) * each)),
   );
 }
 
-/** Adds one to a list, for characters so wide, m. */
-export function standScreen(
-  list: Uprights<'lit' | 'off' | 'back'>,
-  screen: LitScreen,
-  character: number,
+/**
+ * How many characters there are across a meter of a screen, whose columns are seen to go up `out` from
+ * the middle of the view, canvas px. `character` is how wide and tall one is, m.
+ */
+export function acrossOf(
+  [east, south]: LitScreen['way'],
+  out: readonly [number, number],
+  [wide, tall]: readonly [number, number],
 ) {
-  const { at, way, width, high, tall, foot, columns } = screen;
+  const [x, y] = [out[0] / wide, out[1] / tall];
+  return Math.abs((south / wide) * y + (east / tall) * x) / (Math.hypot(x, y) || 1);
+}
+
+/** Its corners and what is on them: so many m to the right for whoever is before it, and so high up. */
+function spotsOf(list: Uprights<'lit' | 'off' | 'back'>, { at, way }: LitScreen) {
   const [x, y] = list.at(at);
-  // To the right for whoever is before it.
-  const along = [way[1], -way[0]] as const;
-  const spot = (right: number, up: number): Spot => [
-    x + along[0] * right * list.meter,
-    y + along[1] * right * list.meter,
+  return (right: number, up: number): Spot => [
+    x + way[1] * right * list.meter,
+    y - way[0] * right * list.meter,
     up,
   ];
+}
+
+/** Adds what of one stands still: its posts, its frame from behind, and its front without a picture. */
+export function standSteel(list: Uprights<'lit' | 'off' | 'back'>, screen: LitScreen) {
+  const { width, high, tall, foot } = screen;
+  const spot = spotsOf(list, screen);
   const [low, top, half] = [high - tall / 2, high + tall / 2, width / 2];
   for (const right of [-POSTS * half, POSTS * half])
     list.line(spot(right, foot), spot(right, low), { ink: STEEL.ink, thick: true });
+  list.sheet(spot(-half, low), spot(half, low), spot(-half, top), { front: 'off', back: null, every: 3, ink: STEEL.off }); // prettier-ignore
   list.sheet(spot(half, low), spot(-half, low), spot(half, top), { front: 'back', back: null, every: 3, ink: STEEL.dim }); // prettier-ignore
-  const inks = together(columns, width, character);
-  const each = width / inks.length;
-  inks.forEach((ink, i) => {
-    const from = i * each - half;
-    list.sheet(spot(from, low), spot(from + each, low), spot(from, top), {
-      front: ink === undefined ? 'off' : 'lit',
-      back: null,
-      ink: ink ?? STEEL.off,
-      // It shines by itself, by day and by night.
-      lit: ink === undefined ? 0 : 1,
-      every: 4 * character,
-    });
+}
+
+/** What each list has been filled with. */
+const filled = new WeakMap<Uprights<'lit' | 'off' | 'back'>, string>();
+
+/** Fills a list with the pictures of those that are on, unless it has them already. */
+export function showPictures(
+  list: Uprights<'lit' | 'off' | 'back'>,
+  screens: readonly (LitScreen & { x: number; y: number })[],
+  { middle }: Pick<Tilt, 'middle'>,
+  character: readonly [number, number],
+) {
+  const shown = screens.flatMap((screen) => {
+    const { columns, width, way, x, y } = screen;
+    if (!columns) return [];
+    const across = acrossOf(way, [x - middle[0], y - middle[1]], character);
+    return [{ screen, inks: together(columns, width, across) }];
   });
+  const key = JSON.stringify([character[0], shown.map(({ screen, inks }) => [screen.at, inks])]);
+  if (filled.get(list) === key) return;
+  filled.set(list, key);
+  const [lng, lat] = shown[0]?.screen.at ?? [0, 0];
+  list.begin(tileAround({ lng, lat }));
+  for (const { screen, inks } of shown) {
+    const spot = spotsOf(list, screen);
+    const { width, high, tall } = screen;
+    const [low, top, each] = [high - tall / 2, high + tall / 2, width / inks.length]; // prettier-ignore
+    inks.forEach((ink, i) => {
+      const from = i * each - width / 2;
+      // It shines by itself, by day and by night.
+      list.sheet(spot(from, low), spot(from + each, low), spot(from, top), { front: 'lit', back: null, ink, lit: 1, every: 4 * character[0] }); // prettier-ignore
+    });
+  }
 }

@@ -5,10 +5,13 @@
  */
 import { minutesOf, SCREEN, type ScreenLook } from '@atlas/shared';
 import { hashString } from '../life/random';
+import type { Drawing } from '../drawings/frame';
+import { drawUprights, tileAround } from '../drawings/upright';
 import type { LitScreen } from '../life/streaks';
 import type { WildCue } from '../wildlife/scene';
 import { drawScreens, lightsNow } from './draw';
 import { columnsAt, restsOn, skipped, slideAt } from './slides';
+import { screenList, standSteel } from './stand';
 
 type LngLat = readonly [number, number];
 type Bounds = readonly [west: number, south: number, east: number, north: number];
@@ -139,25 +142,15 @@ export class Screens {
     return !!this.scene && this.screens.some(({ at }) => inside(at, view));
   }
 
-  /**
-   * The one that is on there, or `slack` m beside it. On a map that leans, a point of the screen is over
-   * another place the higher up what is looked at is: `place` has it for each height, m.
-   */
-  at(place: LngLat | ((high: number) => LngLat), slack: number): Screen | undefined {
+  /** The one that is on there, or `slack` m beside it. */
+  at(place: LngLat, slack: number): Screen | undefined {
     const { scene } = this;
     return (
       scene &&
       this.screens.find((screen) => {
-        const { high, tall, width } = screen;
-        const near = (place: LngLat) => {
-          const { front, side } = from(screen, place);
-          return Math.abs(side) < width / 2 + slack && Math.abs(front) < 1 + slack;
-        };
-        return (
-          (typeof place === 'function'
-            ? [-0.5, -0.25, 0, 0.25, 0.5].some((up) => near(place(high + up * tall)))
-            : near(place)) && this.on(screen, scene)
-        );
+        const { front, side } = from(screen, place);
+        const near = Math.abs(side) < screen.width / 2 + slack && Math.abs(front) < 1 + slack;
+        return near && this.on(screen, scene);
       })
     );
   }
@@ -166,7 +159,7 @@ export class Screens {
    * The visitor clicked there, `now` s by the clock: it goes on to its next ad. `at` is where that is
    * seen from.
    */
-  press(place: Parameters<Screens['at']>[0], slack: number, now: number): Tune | undefined {
+  press(place: LngLat, slack: number, now: number): Tune | undefined {
     const { scene } = this;
     const hit = this.at(place, slack);
     if (!scene || !hit) return undefined;
@@ -184,4 +177,17 @@ export class Screens {
   /** The lights that `draw` draws later in the same frame, for the shadows in them. */
   readonly lights = lightsNow;
   readonly draw = drawScreens;
+
+  /** What of them stands still on a map that leans, once anybody has seen it lean. */
+  private steel: ReturnType<typeof screenList> | undefined;
+  readonly drawSteel: Drawing = (gl, programs, targets, frame) => {
+    const [first] = this.lit;
+    if (!first) return;
+    if (!this.steel) {
+      this.steel = screenList();
+      this.steel.begin(tileAround({ lng: first.at[0], lat: first.at[1] }));
+      for (const screen of this.lit) standSteel(this.steel, screen);
+    }
+    drawUprights(this.steel, true, gl, programs, targets, frame);
+  };
 }

@@ -61,6 +61,8 @@ export type Board = {
   foot: number;
   low: number;
   top: number;
+  /** A bare frame, which shades with its posts alone. */
+  empty?: boolean | undefined;
 };
 
 /** Adds what those shade that are in the view, or so near to it that their shadow comes in. */
@@ -83,13 +85,24 @@ export function castPosts(frame: DrawingFrame) {
     for (const { from, to, wide } of parts)
       casters.add(-1, 0, spot.x, spot.y, wide, 0, 0, HALF.post, from, to);
   }
-  for (const { at, along, half, posts: apart, foot, low, top } of boards) {
+  for (const { at, along, half, posts: apart, foot, low, top, empty } of boards) {
     const spot = placed(at, falls * top + half);
     if (!spot) continue;
     const { x, y } = spot;
     const [right, under] = [along[0] / across, along[1] / down];
-    casters.add(-1, 0, x, y, right * half, under * half, -along[1] * HALF.post, along[0] * HALF.post, low, top); // prettier-ignore
+    if (!empty) casters.add(-1, 0, x, y, right * half, under * half, -along[1] * HALF.post, along[0] * HALF.post, low, top); // prettier-ignore
     for (const by of [-apart, apart])
-      casters.add(-1, 0, x + right * by, y + under * by, HALF.post, 0, 0, HALF.post, foot, low);
+      casters.add(
+        -1,
+        0,
+        x + right * by,
+        y + under * by,
+        HALF.post,
+        0,
+        0,
+        HALF.post,
+        foot,
+        empty ? top : low,
+      );
   }
 }

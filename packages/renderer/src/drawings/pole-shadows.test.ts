@@ -81,3 +81,9 @@ it('casts the shadow of a billboard as long as it is, from its lower edge up, an
   expect(at(-20 - reach + 1)).toHaveLength(3);
   expect(at(-20 - reach - 1)).toEqual([]);
 });
+
+it('casts only the posts of an empty frame, up to its top', () => {
+  const frame = { at: [0, 0], along: [1, 0], half: 7, posts: 5, foot: 2, low: 6, top: 17, empty: true }; // prettier-ignore
+  const shadows = cast({ fixtures: [], boards: [frame] });
+  expect(shadows).toHaveLength(2);
+});

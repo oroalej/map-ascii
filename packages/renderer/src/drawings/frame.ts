@@ -99,6 +99,8 @@ export type DrawingFrame = PickGrid & {
   waterLit?: number | undefined;
   /** Draws the billboards, on a map that leans (billboards/). */
   billboards?: Drawing | undefined;
+  /** Draws what the LED screens are made of there; their pictures are drawn later (screens/draw.ts). */
+  screenSteel?: Drawing | undefined;
   /** Draws what stands on posts and round yards there (raised/), and says which building sites it `raises`. */
   raised?: { draw: Drawing; raises: (site: VisibleAgent) => boolean } | undefined;
   /** Draws the city's sports complexes (gatherings/). */
