@@ -347,8 +347,8 @@ export const MEET = {
   dawdle: 3,
   through: 10,
   next: 4,
-  /** Whoever waited in vain for so long goes on anyway for a while; a truck that waits in a corner sooner,
-   * and one that a visitor called too. */
+  /** Whoever waited in vain for so long goes on anyway for a while; a truck that a visitor has called
+   * sooner, above all while it stands in a corner. */
   enough: 60,
   called: 15,
   corner: 8,

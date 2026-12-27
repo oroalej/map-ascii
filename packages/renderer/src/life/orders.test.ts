@@ -3,7 +3,8 @@ import { lngLatToTile } from '../raster/tile-space';
 import { activityLevels } from './config';
 import { LifeLine } from './geometry';
 import type { Order, OrderKind, OrderReceipt } from './orders';
-import type { ServiceRun } from './service-vehicles';
+import { ROUND } from './garbage-round';
+import { SERVICE, type ServiceRun } from './service-vehicles';
 import type { VisibleAgent } from './simulate';
 import { at, grid, home, homePm, serviceTown, type House, type Streets } from './testing/service';
 
@@ -223,6 +224,37 @@ describe('a garbage truck that somebody calls for', () => {
     });
     expect(Math.min(...off)).toBeLessThan(8);
   });
+  it('comes fast, and is like any other from when it is there', () => {
+    const sent = vi.spyOn(t.world.service, 'send');
+    const order: Order = { id: ++ids, kind: 'garbage', at: at([220, 300]) };
+    t.acts = { orders: [order] };
+    const run = () => sent.mock.results.at(-1)?.value as ServiceRun | undefined,
+      pace = () => run()!.mover!.speed / run()!.life!.perMeter,
+      goes = () => run()!.mover!.service!.goes;
+    t.until(() => (run()?.life ? t.world.service.wayLeft(run()!) : undefined) !== undefined, 60, 0.1); // prettier-ignore
+    t.until(() => false, 1, 0.1);
+    expect([pace(), goes()]).toEqual([expect.closeTo(ROUND.called.pace), true]);
+    t.until(() => receipts()[0]?.state === 'here', 150, 0.1);
+    t.until(() => false, 1, 0.1);
+    const usual = () => {
+      expect(pace()).toBeLessThanOrEqual(SERVICE.pace[1] + 0.01);
+      expect(goes()).toBeUndefined();
+    };
+    usual();
+    t.until(() => run()!.made > 0 && run()!.standing === undefined, 120, 0.1);
+    t.until(() => false, 1, 0.1);
+    usual();
+  });
+  it('is lost, with nobody still waiting for it, once the streets are cleared', () => {
+    const order: Order = { id: ++ids, kind: 'garbage', at: at([220, 300]) };
+    t.acts = { orders: [order] };
+    t.until(() => receipts()[0]?.state === 'comes', 30);
+    t.world.orders!.clear();
+    t.step();
+    expect(receipts()).toEqual([{ id: order.id, state: 'lost' }]);
+    // Nor is one sent for the same click again.
+    expect(shows((agents) => agents.some(({ vehicle }) => vehicle === 'garbagetruck'), 20)).toBe(Infinity); // prettier-ignore
+  });
   it('stands in its lane where the blocks are too short to pull over', () => {
     t = serviceTown(grid(-20, 620, 40), [100, 100, 500, 500], undefined, [[210, 285, 8, 6]]);
     t.env = { rain: 0, minutes: 10 * 60, today: 20_000 };
@@ -252,7 +284,7 @@ describe('a garbage truck that somebody calls for', () => {
     return { sent, run };
   };
   it('stops right where it is if it is stuck near its mark, and the mark goes there', () => {
-    const { sent } = jam(24, 12);
+    const { sent } = jam(40, 28);
     const [{ at: was }] = receipts() as [OrderReceipt];
     expect(t.until(() => receipts()[0]?.state === 'here', 60, 0.1)).toBeLessThan(40);
     expect(receipts()[0]!.at).not.toEqual(was);
@@ -261,10 +293,38 @@ describe('a garbage truck that somebody calls for', () => {
   });
   it('is followed by another one if it is stuck far from its mark', () => {
     const { sent, run } = jam(150, 75),
-      { id } = run()!;
+      { id } = run()!,
+      stuck = run()!.mover!;
+    expect(stuck.service!.goes).toBe(true);
     expect(t.until(() => sent.mock.calls.length > 1, 90, 0.1)).toBeLessThan(75);
+    // That one has no hurry any more, and nobody lets it go first.
+    t.step();
+    expect(stuck.speed / t.lives()[0]!.perMeter).toBeLessThanOrEqual(SERVICE.pace[1] + 0.01);
+    expect(stuck.service!.goes).toBeUndefined();
     expect(run()!.id).not.toBe(id);
     t.until(() => receipts()[0]?.state === 'here', 150, 0.1);
+    expect(receipts()[0]).toMatchObject({ state: 'here' });
+  });
+  it('is followed by another one where it would have to go a long way round to the next place', () => {
+    const order: Order = { id: ++ids, kind: 'garbage', at: at([220, 300]) };
+    t.acts = { orders: [order] };
+    const { service } = t.world,
+      sent = vi.spyOn(service, 'send'),
+      left = vi.spyOn(service, 'wayLeft');
+    const run = () => sent.mock.results.at(-1)?.value as ServiceRun | undefined;
+    t.until(() => !!run()?.stop && (service.wayLeft(run()!) ?? Infinity) < 200, 90, 0.1);
+    const first = run()!;
+    // There is no way to the place any more, and only a long one to the next.
+    left.mockReturnValue(undefined);
+    t.until(() => !first.stop, ROUND.noWay + 5, 0.1);
+    left.mockReturnValue(ROUND.far + 50);
+    expect(t.until(() => sent.mock.calls.length > 1, 20, 0.1)).toBeLessThan(10);
+    expect([first.pace, first.goes]).toEqual([undefined, undefined]);
+    // That is far for the second one too, but it comes from outside: nobody else is sent.
+    t.until(() => false, 30, 0.1);
+    expect(sent).toHaveBeenCalledTimes(2);
+    left.mockRestore();
+    t.until(() => receipts()[0]?.state === 'here', 200, 0.1);
     expect(receipts()[0]).toMatchObject({ state: 'here' });
   });
   it('is followed by two more at most if they are all stuck far from there, and then says so', () => {

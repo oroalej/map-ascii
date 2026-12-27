@@ -40,7 +40,15 @@ export function calledFor(kind: OrderKind, at: readonly [number, number], key?: 
       ...{ subject: 'spot', mood: MOODS[kind], from: CALLED.comes, to: seconds },
       ...{ up: 2, sign: true, afar: true },
     },
-    ...{ at, seconds, layer: 'over', above: true, fore: true, key: key ?? 'called' },
+    ...{
+      at,
+      seconds,
+      layer: 'over',
+      above: true,
+      fore: true,
+      key: key ?? 'called',
+      ...(key && { stays: true as const }),
+    },
     draw({ age, wide, tall, mark }) {
       const far = CALLED.from + (CALLED.to - CALLED.from) * easeOut(age / CALLED.comes),
         [x, y] = [

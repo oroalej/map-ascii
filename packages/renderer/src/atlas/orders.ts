@@ -54,8 +54,9 @@ export const stepOrders = (
       atlas.drawDirty = true;
       const [west, south, east, north] = viewBounds(atlas);
       const inside = at[0] > west && at[0] < east && at[1] > south && at[1] < north;
-      // A small screen may not show the place.
-      if (!inside && tools.on === kind) flyTo(atlas, { lng: at[0], lat: at[1], zoom: camera.zoom });
+      // A small screen may not show the place. Where it moves later on they may be looking elsewhere.
+      if (!inside && !marked && tools.on === kind)
+        flyTo(atlas, { lng: at[0], lat: at[1], zoom: camera.zoom });
     }
     if (tools.on === kind) say(state, at && { from, at });
     return !!followed;

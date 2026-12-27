@@ -20,6 +20,16 @@ it('keeps each touch as long as it takes, and the newest when there are too many
   expect(touches.now(5000)).toEqual([]);
 });
 
+it('keeps one that stays, however many come after it', () => {
+  const touches = new Touches();
+  touches.add([{ ...touch(60), key: 'called/1', stays: true }], 0);
+  for (let i = 0; i < 30; i++) touches.add([touch(9)], i);
+  const live = touches.now(100);
+  expect([live.length, live[0]!.key, live.at(-1)!.id]).toEqual([12, 'called/1', 31]);
+  touches.drop('called/1');
+  expect(touches.now(100)).toHaveLength(11);
+});
+
 it('puts a new one in the place of its forerunner', () => {
   const touches = new Touches();
   touches.add([{ ...touch(3), key: 'a' }, { ...touch(4), key: 'b' }, touch(5)], 0);

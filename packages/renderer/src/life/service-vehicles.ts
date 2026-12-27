@@ -53,8 +53,6 @@ export type ServiceOrder = {
   home?: readonly [number, number];
   /** It is waited for: rather than come in by a long way round it waits for room at the shortest one. */
   soon?: true;
-  /** Once it has waited at a corner for long, those who haven't set off yet let it go (life/junctions.ts). */
-  goes?: true;
 };
 
 /** From so many m to fewer than so many from a place, [lng, lat]. */
@@ -99,6 +97,8 @@ export type ServiceRun = {
   loading?: boolean;
   /** The same: how fast it drives where nothing keeps it, m/s, if not as they usually do. */
   pace?: number;
+  /** The same: once it has waited at a corner for long, those who haven't set off yet let it go (life/junctions.ts). */
+  goes?: true;
   /** The same: whether it won't go along a street, in the direction it has. */
   shuns?: (street: Street) => boolean;
   /** The same: whether it goes along a street, in the direction it has, only if all else is far longer. */
@@ -271,6 +271,8 @@ type Job = ServiceRun & {
     open: { life: TileLife; mover: Mover; way: number; cost: number }[];
   };
   attempts: number;
+  /** `pace` has set how fast it goes. */
+  paced?: boolean;
   /** The curb it goes to, and whether it is pulling over to it, for so many s. */
   goal?: Curb;
   pulling?: number;
@@ -294,7 +296,7 @@ type Driving = Job & { life: TileLife; mover: Mover };
 export class ServiceVehicles {
   private readonly jobs = new Map<string, Job>();
   private readonly roads: ServiceRoads;
-  /** Those that stop, or stand, in their lane, and how fast they may still be, m/s (`LifeEnv.stalled`). */
+  /** Those that stop, or stand, in their lane, and how fast they may still be, m/s (`LifeEnv.slowed`). */
   readonly paces = new Map<Mover, number>();
 
   constructor(private readonly world: World) {
@@ -851,10 +853,20 @@ export class ServiceVehicles {
       order.siren && !quiet && !(goal && (this.wayLeft(job) ?? Infinity) < SERVICE.urgent.until);
     return between(random((order.seed ^ SALT) >>> 0), fast ? SERVICE.urgent.pace : SERVICE.pace);
   }
+  /** It drives as fast, and goes before others at a corner, as whoever sent it has it do by now. */
+  private hurry(job: Driving) {
+    const { mover: m, life, goes } = job,
+      paced = job.pace !== undefined;
+    if (paced || job.paced) m.speed = this.paceOf(job) * life.perMeter;
+    job.paced = paced;
+    if (m.service && m.service.goes !== goes) {
+      const { goes: _, ...service } = m.service;
+      m.service = goes ? { ...service, goes } : service;
+    }
+  }
   /** Its siren goes with what it is at. */
   private sound(job: Driving) {
     const { mover: m, life } = job;
-    if (job.pace !== undefined) m.speed = job.pace * life.perMeter;
     if (!job.order.siren || (job.quiet && !m.siren)) return;
     if (job.quiet) {
       delete m.siren;
@@ -895,7 +907,9 @@ export class ServiceVehicles {
 
   private drive(job: Driving, dt: number, view: LifeViewContext, moved: boolean) {
     this.goOn(job, dt, view, moved);
-    if (this.jobs.has(job.id)) this.sound(job);
+    if (!this.jobs.has(job.id)) return;
+    this.hurry(job);
+    this.sound(job);
   }
   private goOn(job: Driving, dt: number, view: LifeViewContext, moved: boolean) {
     const { life, mover: m } = job;
@@ -1125,7 +1139,7 @@ export class ServiceVehicles {
     job.way = { ...(way ?? { streets: [this.roads.placeOf(life, m)], cost: 0 }), life, leg: 0, to }; // prettier-ignore
     if (way) this.take(job, way);
   }
-  private take({ id, life, mover: m, order: { goes } }: Driving, way: Way) {
+  private take({ id, life, mover: m, goes }: Driving, way: Way) {
     const [road] = life.scenes.roadsAhead(m, 0),
       streets = [...way.streets, ...(way.on ?? [])],
       next = streets.find(({ street }) => street.life !== life)?.street.life,
