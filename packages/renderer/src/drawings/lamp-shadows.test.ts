@@ -140,7 +140,7 @@ it('leaves out lamps that are dead and candles, buildings and what flies over th
 it('has them by a fire and a vendor’s bulb, whose own vendor has none', () => {
   stand(20, 20);
   const vendor = { kind: 'person', peddler: { lamp: 1 }, lng: 18.5, lat: 20 };
-  expect(pack({ lamps: undefined, fire: { at: [17, 20], reach: 20, strength: 1 } })).toBe(1);
+  expect(pack({ lamps: undefined, fires: [{ at: [17, 20], reach: 20, strength: 1 }] })).toBe(1);
   expect(out[16]).toBe(0);
   expect(pack({ lamps: undefined, agents: [vendor] })).toBe(1);
   expect(pack({ lamps: undefined, agents: [{ ...vendor, lng: 20 }] })).toBe(0);
@@ -174,14 +174,14 @@ it('never packs more than there is room for', () => {
   // However many lamps there are, a fire has room.
   casters.clear();
   stand(20, 40);
-  expect(pack({ lamps, fire: { at: [17, 40], reach: 20, strength: 1 } })).toBe(1);
+  expect(pack({ lamps, fires: [{ at: [17, 40], reach: 20, strength: 1 }] })).toBe(1);
 });
 
 it('leaves out who is so far off the screen that nothing of theirs is on it', () => {
   stand(-8, 20);
   stand(-20, 20);
-  const fire = { at: [-13, 20], reach: 30, strength: 1 };
-  expect(pack({ lamps: undefined, fire })).toBe(1);
+  const fires = [{ at: [-13, 20], reach: 30, strength: 1 }];
+  expect(pack({ lamps: undefined, fires })).toBe(1);
 });
 
 it('has the moon’s only out of the lamps’ light, and from no farther than theirs', () => {
@@ -209,7 +209,7 @@ it('takes a promenade’s pair, whose color lies between them from afar, for no 
 
 const draw = (over: object = {}) => drawLampShadows(gl, programs, targets, frame(over));
 /** One light that needs no tile. */
-const fire = { lamps: undefined, fire: { at: [17, 20], reach: 20, strength: 1 } };
+const fire = { lamps: undefined, fires: [{ at: [17, 20], reach: 20, strength: 1 }] };
 
 it('does nothing without somebody or a light, or by day', () => {
   draw(fire);

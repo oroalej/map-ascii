@@ -134,7 +134,7 @@ const PARTS: Record<MenuTab, string[]> = {
   explore: [
     ...['Go there', 'Let it rain', 'See the river', 'See the rivers mix', 'See the falls'],
     ...['See Upper Falls', 'See Lower Falls', 'See the boats', 'Turn the tide'],
-    ...['Brownout', 'House fire'],
+    ...['Brownout', 'Fire'],
   ],
   map: ['Quality', 'Tilt', 'Coordinates', 'Flashlight', 'Copy link to this view'],
 };
@@ -1160,7 +1160,7 @@ it('opens the timeline, and leaves modern things out of the years before the map
   useLifeStore.setState({ season: 'feast' });
   useUiStore.setState({ processions: [{ ...eventFixtures[0]!, season: undefined }] });
   await mount(DESKTOP);
-  const modern = ['▶ Illustrative event', 'Speech', 'Emoji', 'Brownout', 'House fire'];
+  const modern = ['▶ Illustrative event', 'Speech', 'Emoji', 'Brownout', 'Fire'];
   const note = 'Seasons, events, speech, emoji and brownouts belong to the city today.';
   const present = () => {
     expect(modern.filter((name) => !has(name))).toEqual([]);

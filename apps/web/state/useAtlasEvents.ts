@@ -6,7 +6,7 @@ import { isPickable, useUiStore } from './ui';
 import { selectPlace } from './selection';
 import { isMomentId, isPastId } from '@/lib/timeline';
 import { timelineControls, useTimelineStore } from './timeline';
-import { toolChanged } from './tools';
+import { toolChanged, useToolStore } from './tools';
 import { tourControls } from './tour';
 
 /** Search and Places in view approach a landmark at least this close. */
@@ -99,7 +99,7 @@ export function useAtlasEvents() {
         current.stopFollowing();
         return;
       }
-      if (current?.getTool()) {
+      if (current && useToolStore.getState().on) {
         // Nor does this close what is open: the map answers clicks as ever again.
         e.preventDefault();
         current.setTool(null);

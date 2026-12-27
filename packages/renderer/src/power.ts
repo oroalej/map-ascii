@@ -430,12 +430,8 @@ export class Power {
   }
   /** The line a storm brought down is up again. Whether the light comes back for that. */
   repaired(now: number, still: boolean): boolean {
-    return !!this.outage?.fault && this.relight(now, still);
-  }
-  /** The power is on again, whatever took it. Whether the light comes back only now. */
-  relight(now: number, still: boolean): boolean {
     const { outage } = this;
-    if (!outage || outage.back !== undefined) return false;
+    if (!outage?.fault || outage.back !== undefined) return false;
     this.restore(outage, now, still);
     return true;
   }

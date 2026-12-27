@@ -78,7 +78,11 @@ const crowdOf = (
   const crowd = new OutageCrowd(outage(undefined, storm), feel, (bubble) => bubbles.push(bubble));
   const join = (agents: VisibleAgent[], now: number, back?: number, rain = 0) =>
     crowd.join(agents, outage(back, storm), { now, rain, daylight, minutes, tiles })!;
-  return { crowd, feel, bubbles, join };
+  /** Over somebody's head, and over the houses. */
+  const [heads, homes] = ['door', 'home'].map(
+    (over) => () => bubbles.filter(({ key }) => key!.startsWith(over)),
+  );
+  return { crowd, feel, bubbles, heads: heads!, homes: homes!, join };
 };
 const person = (i: number, x: number, over: Partial<VisibleAgent> = {}): VisibleAgent => {
   const [lng, lat] = at(x, 0);
@@ -192,7 +196,7 @@ it('takes six of the nearest houses at most, only two at night, and none outside
 });
 
 it('has neighbors come out, wave when the power is back, and go in again', () => {
-  const { bubbles, join } = crowdOf(town(ROW));
+  const { heads, join } = crowdOf(town(ROW));
   const passer = person(0, 5);
   const out = (now: number, back?: number) => {
     const [first, ...rest] = join([passer], now, back);
@@ -213,17 +217,17 @@ it('has neighbors come out, wave when the power is back, and go in again', () =>
     expect(agent.drawSeed).toBeLessThan(0);
     expect(!!agent.candle !== !!agent.torch).toBe(true);
   }
-  expect(bubbles.map(({ bubble }) => bubble!.mood)).toHaveLength(3);
+  expect(heads().map(({ bubble }) => bubble!.mood)).toHaveLength(3);
   const back = s(20);
   const waving = out(back + 1000, back);
   expect(waving.map(({ people }) => people![0]!.pose)).toEqual(['hail', 'hail', 'hail']);
-  expect(bubbles.slice(3).map(({ bubble }) => bubble!.mood).sort()).toEqual(['cheers', 'happy', 'party']); // prettier-ignore
+  expect(heads().slice(3).map(({ bubble }) => bubble!.mood).sort()).toEqual(['cheers', 'happy', 'party']); // prettier-ignore
   /** Whether they face the house. */
   const homeward = (agents: VisibleAgent[]) => agents.map(({ lat, ahead }) => ahead![1] > lat);
   expect(homeward(there)).toEqual([false, false, false]);
   expect(new Set(homeward(out(back + 6200, back)))).toEqual(new Set([true]));
   // Each in the place of what they said before.
-  expect(new Set(bubbles.map(({ key }) => key)).size).toBe(3);
+  expect(new Set(heads().map(({ key }) => key)).size).toBe(3);
   // They turn round, and are through the wall again before it is over.
   for (const y of north(out(back + 8000, back))) expect(y).toBeGreaterThan(12 - 0.6);
   expect(join([passer], back + 9000, back)).toBeUndefined();
@@ -235,7 +239,40 @@ it('leaves them at home when the power is back at once, and wakes few at night',
   for (const after of [2, 4, 6, 8]) expect(quick.join([], s(after), s(1.9))).toEqual([]);
   const night = crowdOf(town(ROW), 60);
   for (const after of [2, 9]) night.join([], s(after));
-  expect(night.bubbles.map(({ bubble }) => bubble!.mood)).toEqual(['sleepy', 'sleepy']);
+  expect(night.heads().map(({ bubble }) => bubble!.mood)).toEqual(['sleepy', 'sleepy']);
+});
+
+it('shows a candle or a flashlight over one house after another, while it is dark', () => {
+  /** Four rows of ten houses, 14 m apart. */
+  const houses = Array.from({ length: 40 }, (_, i) => box(-70 + 14 * (i % 10), -60 + 14 * Math.floor(i / 10), 8, 8)); // prettier-ignore
+  const { homes, join } = crowdOf(town(houses));
+  for (let after = 0; after < 60; after += 0.25) join([], s(after));
+  const shown = homes();
+  expect(shown.length).toBeGreaterThan(8);
+  expect(shown.length).toBeLessThan(28);
+  expect(new Set(shown.map(({ bubble }) => bubble!.mood))).toEqual(new Set(['candlelit', 'torch']));
+  // Each over another house, in its middle.
+  expect(new Set(shown.map(({ at }) => at.join())).size).toBe(shown.length);
+  for (const spot of shown) {
+    const { x, y } = metersOf(spot.at);
+    expect(houses.some(([corner]) => { const [west, north] = corner!; return Math.hypot(x - west - 4, y - north - 4) < 0.2; })).toBe(true); // prettier-ignore
+  }
+  // None once the light comes back.
+  for (let after = 60; after < 66; after += 0.25) join([], s(after), s(60));
+  expect(homes()).toHaveLength(shown.length);
+});
+
+it('shows none by day, in a storm’s dark or where nobody lives, and few late at night', () => {
+  const shown = (...how: Parameters<typeof crowdOf>) => {
+    const { homes, join } = crowdOf(...how);
+    for (let after = 0; after < 40; after += 0.25) join([], s(after));
+    return homes().length;
+  };
+  const evening = 20 * 60;
+  expect(shown(town(ROW), evening, { daylight: 1 })).toBe(0);
+  expect(shown(town(ROW), evening, { storm: true })).toBe(0);
+  expect(shown()).toBe(0);
+  expect(shown(town(ROW), 60)).toBeLessThan(shown(town(ROW), evening));
 });
 
 it('is over at once when the brownout is called off', () => {

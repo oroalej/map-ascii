@@ -43,7 +43,7 @@ const frame = (fire?: FireLight, u_lampDay = 0, focused = false) =>
     theme: { uniforms: { accent: [1, 1, 1] } },
     lighting: { u_lampShow: 1, u_lampDay },
     focused,
-    fire,
+    fires: fire ? [fire] : [],
   }) as unknown as DrawingFrame;
 const draw = (...of: Parameters<typeof frame>) =>
   drawFirelight(gl, programs, targets, frame(...of));

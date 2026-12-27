@@ -17,6 +17,7 @@ import {
   type Atlas,
   type LabelInView,
   type AtlasOptions,
+  type ToolChange,
 } from './index';
 
 // Motion fixtures explicitly start active Life; startup deferral is covered in index.ready.test.
@@ -2988,10 +2989,11 @@ describe('live motion preference', () => {
         const offsets = vi.mocked(fixturePass).mock.lastCall![8] ?? {};
         return Object.values(offsets).some(({ broken }) => broken === Infinity);
       };
-      const switches = () => {
+      /** What a tool said, by each change of it. */
+      const tools = () => {
         const told = vi.fn();
-        atlas.on('outagechange', told);
-        return () => told.mock.calls.map(([on]) => on as boolean);
+        atlas.on('toolchange', told);
+        return () => told.mock.calls.map(([change]) => change as ToolChange);
       };
       const outages = (heard: ReturnType<typeof vi.fn>) =>
         (heard.mock.calls as [Interaction][]).flatMap(([what]) =>
@@ -3004,16 +3006,12 @@ describe('live motion preference', () => {
         run(40);
         return press.holds()!;
       };
-      /** The middle of their junction, which is off the screen. */
-      const [lng, lat] = tileToLngLat({ z: 16, x: 1 << 15, y: 1 << 15 }, { x: 103.6, y: 93.5 });
-
       it('lose their power at a hold on one, at noon too, for long enough to be directed', async () => {
         const heard = await corner({ minZoom: 12, life: { time: 720 } });
-        const told = switches();
         hold([20, 20]).end(false);
-        expect([outages(heard), atlas.isBrownout(), out()]).toEqual([[], false, false]);
+        expect([outages(heard), out()]).toEqual([[], false]);
         hold(light).end(false);
-        expect([outages(heard), told(), atlas.isBrownout()]).toEqual([[true], [true], true]);
+        expect(outages(heard)).toEqual([true]);
         run(1000);
         expect(out()).toBe(true);
         // Nothing else is any darker in the sun.
@@ -3025,13 +3023,10 @@ describe('live motion preference', () => {
         run(400);
         expect(out()).toBe(true);
         run(50_000, 200);
-        expect(told()).toEqual([true]);
+        expect(outages(heard)).toEqual([true]);
         run(20_000, 200);
-        expect([outages(heard), told()]).toEqual([
-          [true, false],
-          [true, false],
-        ]);
-        expect([out(), atlas.isBrownout()]).toEqual([false, false]);
+        expect(outages(heard)).toEqual([true, false]);
+        expect(out()).toBe(false);
       });
 
       it('have it back at a click on one that is dark', async () => {
@@ -3049,75 +3044,88 @@ describe('live motion preference', () => {
         expect(out()).toBe(false);
       });
 
-      it('go out in a brownout from the menu, and are back when it is ended', async () => {
+      it('go out where the visitor clicks a block dark, and are back at the next click', async () => {
         const heard = await corner();
-        atlas.setCamera({ lng, lat });
-        run(400);
-        const told = switches();
-        const flown = vi.fn();
-        atlas.on('flyend', flown);
-        atlas.endBrownout();
-        expect(told()).toEqual([]);
-        atlas.startBrownout();
-        atlas.startBrownout();
-        expect([outages(heard), told()]).toEqual([[true], [true]]);
+        const told = tools();
+        atlas.setTool('brownout');
+        atlas.setTool('brownout');
+        expect([atlas.getTool(), told()]).toEqual(['brownout', [{ on: 'brownout' }]]);
+        // The click is for the block, not for the light or whoever is under it.
+        expect(input.intents!.poking!([20, 20], 'mouse')).toBe(true);
+        expect(input.intents!.press!(light, 'mouse')).toBeFalsy();
+        tap(light);
+        expect([outages(heard), signals(heard)]).toEqual([[true], []]);
+        run(1000);
+        expect(out()).toBe(true);
+        // It has only just gone.
+        tap(light);
+        expect(outages(heard)).toEqual([true]);
+        run(60_000, 200);
+        expect(out()).toBe(true);
+        tap(light);
+        expect(outages(heard)).toEqual([true, false]);
+        run(3000);
+        expect(out()).toBe(false);
+        expect(told().map(({ said }) => said)).toEqual([undefined, 'dark', 'lit']);
+      });
+
+      it('have their light again once that is put away, and are clicked as before', async () => {
+        const heard = await corner();
+        const told = tools();
+        atlas.setTool('brownout');
+        tap(light);
+        run(1000);
+        // Another hour leaves the block dark.
+        atlas.setLife({ time: 1380 });
         run(400);
         expect(out()).toBe(true);
-        atlas.endBrownout();
-        expect([outages(heard), told()]).toEqual([
-          [true, false],
-          [true, false],
-        ]);
-        // Another one waits until all has its light again.
-        atlas.startBrownout();
-        expect(atlas.isBrownout()).toBe(false);
-        run(4000);
-        expect([told(), flown.mock.calls.length]).toEqual([[true, false, true], 0]);
-        // Another hour ends it without a sound, but not unseen.
-        heard.mockClear();
-        atlas.setLife({ time: 720 });
-        run(80);
-        expect([told().at(-1), heard.mock.calls]).toEqual([false, []]);
-      });
-
-      it.each([
-        ['', {}, 800],
-        [' at once with the map at rest', { reducedMotion: true }, 300],
-      ])('are flown to first where they are out of sight%s', async (_how, more, least) => {
-        const signals = { add: [{ position: [lng, lat] as [number, number] }] };
-        const heard = await corner({ ...more, minZoom: 12, cityLife: { source: 'test', signals } });
-        const told = switches();
-        atlas.setCamera({ lng: 0.1, lat: 0.1, zoom: 13 });
-        run(400);
-        atlas.startBrownout();
-        run(least - 80);
-        expect([told(), atlas.getCamera().zoom === 18.8]).toEqual([[], false]);
+        atlas.setTool(null);
+        expect(told().at(-1)).toEqual({ on: null });
         run(3000);
-        expect(told()).toEqual([true]);
-        const { zoom, ...at } = atlas.getCamera();
-        expect(zoom).toBeCloseTo(18.8);
-        expect(at.lng).toBeCloseTo(lng, 6);
-        expect(at.lat).toBeCloseTo(lat, 6);
-        expect([outages(heard), out()]).toEqual([[true], true]);
+        expect(out()).toBe(false);
+        heard.mockClear();
+        tap(light);
+        run(400);
+        // As it was only just on again, it may have to wait.
+        expect(signals(heard)).toHaveLength(1);
       });
 
-      it('keep it when the visitor goes elsewhere on the way, and in a past year', async () => {
+      it('are flown to first by a click from far out', async () => {
+        const heard = await corner({ minZoom: 12 });
+        const told = tools();
+        atlas.setCamera({ zoom: 14 });
+        run(400);
+        atlas.setTool('brownout');
+        tap([200, 150]);
+        expect([outages(heard), told().at(-1)]).toEqual([[], { on: 'brownout', said: 'nearer' }]);
+        run(4000);
+        expect(atlas.getCamera().zoom).toBeCloseTo(17.6);
+      });
+
+      it('keep it in a past year, which puts it away', async () => {
         const heard = await corner();
-        const told = switches();
-        atlas.setCamera({ lng: 0.1, lat: 0.1 });
-        run(400);
-        atlas.startBrownout();
-        run(200);
-        input.intents!.pan(200, 0);
-        run(8000, 100);
-        atlas.setCamera({ lng: 0, lat: 0 });
-        run(400);
-        expect(told()).toEqual([]);
+        const told = tools();
+        atlas.setTool('brownout');
+        tap(light);
+        run(1000);
         past();
         run(80);
-        atlas.startBrownout();
+        expect([atlas.getTool(), told().at(-1)]).toEqual([null, { on: null }]);
+        heard.mockClear();
+        atlas.setTool('brownout');
+        atlas.setTool('fire');
+        expect([atlas.getTool(), outages(heard)]).toEqual([null, []]);
+      });
+
+      it('leave a click for a fire alone, which burns nothing where no house is', async () => {
+        const heard = await corner();
+        const told = tools();
+        atlas.setTool('brownout');
+        atlas.setTool('fire');
+        tap(light);
         run(400);
-        expect([told(), heard.mock.calls]).toEqual([[], []]);
+        expect(told()).toEqual([{ on: 'brownout' }, { on: 'fire' }, { on: 'fire', said: 'none' }]);
+        expect(heard).not.toHaveBeenCalled();
       });
 
       it('have the pointer say that they can be clicked', async () => {

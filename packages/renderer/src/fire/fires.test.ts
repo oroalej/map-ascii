@@ -24,7 +24,6 @@ function city(all: readonly House[] = [houseAt(30), houseAt(-20), houseAt(8)], s
   const grid = {
     seed,
     houses: vi.fn(([west, , east]: readonly number[]) => all.filter(({ at }) => at[0] > west! && at[0] < east!)), // prettier-ignore
-    report: vi.fn<FireGrid['report']>(),
     stir: vi.fn<FireGrid['stir']>(),
     broke: vi.fn<FireGrid['broke']>(),
   };
@@ -45,10 +44,11 @@ function city(all: readonly House[] = [houseAt(30), houseAt(-20), houseAt(8)], s
     return time - from;
   };
   const began = () => !!fires.blaze;
-  /** One on the visitor's word, until it has burned so long. */
+  /** One in the house in the middle at a click, until it has burned so long since its first smoke. */
   const burn = (seconds = 0) => {
-    expect(fires.start({ camera: CAMERA, lively: true })).toBe(true);
-    run(5, began);
+    run(0.1);
+    fires.ignite(all.find(({ at }) => at[0] === 123 + 8 * M) ?? all[0]!, [0, 0], { time });
+    fires.blaze!.age = 0;
     run(seconds);
     return fires.blaze!;
   };
@@ -63,10 +63,8 @@ const fought =
 describe('when one begins by itself', () => {
   it('is minutes after the visitor came to look, and not for every seed at the same time', () => {
     const waits = [1, 2, 3, 4, 5].map((seed) => {
-      const { run, began, grid } = city(undefined, seed);
-      const wait = run(400, began);
-      expect(grid.report.mock.calls).toEqual([[true]]);
-      return wait;
+      const { run, began } = city(undefined, seed);
+      return run(400, began);
     });
     expect(Math.min(...waits)).toBeGreaterThanOrEqual(FIRES.first[0]);
     expect(Math.max(...waits)).toBeLessThan(FIRES.first[1] + 2);
@@ -124,80 +122,49 @@ describe('when one begins by itself', () => {
   });
 
   it('waits longer for the next', () => {
-    const { run, began, fires, grid } = city();
+    const { run, began, fires } = city();
     run(400, began);
     run(400, () => !fires.burning, 0.25);
     run(600, () => !began(), 0.5);
-    expect(grid.report.mock.calls).toEqual([[true], [false]]);
     const wait = run(1200, began, 0.5);
     expect(wait).toBeGreaterThanOrEqual(FIRES.next[0]);
     expect(wait).toBeLessThan(FIRES.next[1] + FIRES.first[1]);
   });
 });
 
-describe('the visitor asks for one', () => {
-  it('and the nearest house where they look burns at once, in the rain too', () => {
-    const { fires, burn, now, grid } = city();
+describe('one that a click sets', () => {
+  it('burns at once, whatever the weather, and from the place that was clicked', () => {
+    const { fires, now, run, all } = city();
     Object.assign(now, { rain: 0.2, quiet: false });
-    expect(burn().house.id).toBe('osm:way/8');
-    expect(fires.burning).toBe(true);
-    expect(grid.report.mock.calls).toEqual([[true]]);
-    // One is enough.
-    expect(fires.start({ camera: CAMERA, lively: true })).toBe(false);
+    run(0.1);
+    fires.ignite(all[2]!, [2, 1], { time: 1001 });
+    expect(fires.blaze).toMatchObject({ house: all[2], seat: [2, 1], heat: 0 });
+    expect([fires.burning, fires.room]).toEqual([true, true]);
+    // It has smoked for long enough by then.
+    run(FIRES.catches + 1);
+    expect(fires.blaze!.heat).toBeGreaterThan(0);
   });
 
-  it('but not from too far out, nor where Life is off', () => {
-    const { fires, run } = city();
-    expect(fires.start({ camera: { ...CAMERA, zoom: 15 }, lively: true })).toBe(false);
-    expect(fires.start({ camera: CAMERA, lively: false })).toBe(false);
-    run(20);
-    expect(fires.blaze).toBeUndefined();
-  });
-
-  it('and is heard while it still looks for one by itself', () => {
-    const { fires, run, answer } = city();
+  it('takes the place of one that is asked about, and is heard under its own number', () => {
+    const { fires, run, answer, all } = city();
     answer(() => undefined);
     run(400, () => !!fires.call);
-    const { id } = fires.call!;
-    expect(fires.start({ camera: CAMERA, lively: true })).toBe(true);
-    run(0.2);
-    expect(fires.call!.id).toBeLessThan(id);
-    run(FIRES.asks + 1);
-    expect(fires.blaze!.house.id).toBe('osm:way/8');
-  });
-
-  it('gets the next house where a truck can’t come near the first', () => {
-    const { fires, burn, answer } = city();
-    const asked: number[] = [];
-    answer(({ id, at, scout, ring }) => {
-      expect([scout, ring.length]).toEqual([true, 4]);
-      if (!asked.includes(id)) asked.push(id);
-      return { state: Math.abs(at[0] - 123) < 10 * M ? 'refused' : 'able' };
-    });
-    expect(burn().house.id).toBe('osm:way/-20');
-    expect(asked).toEqual([-1, -2]);
+    expect([fires.call!.id, fires.hears(fires.call!.id)]).toEqual([-1, true]);
+    fires.ignite(all[0]!, [0, 0], { time: 1400 });
     expect(fires.call).toBeUndefined();
+    run(FIRES.noticed + 1);
+    expect(fires.call).toMatchObject({ id: 1, at: all[0]!.at });
+    expect([1, -1, 100_001].map((id) => fires.hears(id))).toEqual([true, true, false]);
   });
 
-  it('gets the nearest all the same where none can, and none where no house is', () => {
-    const { burn, answer } = city();
-    answer(() => ({ state: 'refused' }));
-    expect(burn().house.id).toBe('osm:way/8');
-    const { fires, run, grid } = city([]);
-    expect(fires.start({ camera: CAMERA, lively: true })).toBe(true);
-    run(1);
-    // Whoever asked hears of it at once, and once.
-    expect(grid.report.mock.calls).toEqual([[false]]);
-    run(FIRES.first[0] - 10);
-    expect([fires.blaze, fires.call]).toEqual([undefined, undefined]);
-    expect(grid.report).toHaveBeenCalledTimes(1);
-  });
-
-  it('gets one that is not at the edge, under a menu', () => {
-    const { fires, run } = city([houseAt(90)]);
-    fires.start({ camera: CAMERA, lively: true });
-    run(5);
-    expect(fires.blaze).toBeUndefined();
+  it('spreads at a click on the next house too, and to so many and no more', () => {
+    const { fires, burn, all } = city();
+    burn();
+    expect(fires.join(all[0]!, [0, 0], undefined)).toBe(true);
+    expect(fires.join(all[0]!, [0, 0], undefined)).toBe(false);
+    expect(fires.join(all[1]!, [0, 0], undefined)).toBe(true);
+    expect([fires.blazes.length, fires.room]).toEqual([3, false]);
+    expect(fires.join(houseAt(50), [0, 0], undefined)).toBe(false);
   });
 });
 
@@ -243,7 +210,6 @@ describe('how it burns', () => {
     expect(blaze.burnt).toBeGreaterThan(burnt);
     expect(blaze.burnt).toBeLessThan(0.7);
     expect([fires.burning, fires.light]).toEqual([false, undefined]);
-    expect(grid.report.mock.calls).toEqual([[true], [false]]);
     run(1);
     expect(fires.call).toMatchObject({ id: blaze.id, out: true });
     answer(() => ({ state: 'gone' }));
@@ -373,7 +339,7 @@ describe('what is to be seen and heard of it', () => {
     const signs = grid.stir.mock.calls.length;
     expect(signs).toBeGreaterThanOrEqual(3);
     expect(signs).toBeLessThanOrEqual(5);
-    expect(grid.stir.mock.calls[0]![0]).toMatchObject({ at: blaze.house.at, key: 'fire', bubble: { mood: 'fire', sign: true } }); // prettier-ignore
+    expect(grid.stir.mock.calls[0]![0]).toMatchObject({ at: blaze.house.at, key: 'fire/0', bubble: { mood: 'fire', sign: true } }); // prettier-ignore
     answer(fought(1));
     run(60, () => blaze.out !== undefined);
     const last = grid.stir.mock.calls.length;
@@ -384,7 +350,7 @@ describe('what is to be seen and heard of it', () => {
 
 describe('when the visitor is gone', () => {
   it('goes on for a while, and is as if nothing had been after that', () => {
-    const { burn, run, fires, now, grid } = city();
+    const { burn, run, fires, now } = city();
     const blaze = burn(20);
     now.camera = { ...CAMERA, lat: 13.1 };
     run(FIRES.away - 2);
@@ -396,23 +362,18 @@ describe('when the visitor is gone', () => {
     expect(fires.blaze).toBe(blaze);
     run(4);
     expect([fires.blaze, fires.call]).toEqual([undefined, undefined]);
-    expect(grid.report.mock.calls).toEqual([[true], [false]]);
   });
 
   it('stops at once in another year, or in another city', () => {
-    const { burn, run, fires, now, grid } = city();
+    const { burn, run, fires, now } = city();
     burn(20);
     now.lively = false;
     run(0.1);
     expect([fires.blaze, fires.call, fires.light]).toEqual([undefined, undefined, undefined]);
-    expect(grid.report.mock.calls).toEqual([[true], [false]]);
     delete now.lively;
     burn(20);
     fires.clear();
-    expect([fires.burning, grid.report.mock.calls.length]).toEqual([false, 4]);
-    // There is nothing more to be told.
-    fires.clear();
-    expect(grid.report).toHaveBeenCalledTimes(4);
+    expect(fires.burning).toBe(false);
   });
 });
 
@@ -425,7 +386,7 @@ describe('the next house', () => {
     return all;
   };
   it('catches it downwind in gusts, before the trucks could have come', () => {
-    const { run, fires, grid } = row(1);
+    const { run, fires } = row(1);
     const took = run(200, () => fires.blazes.length > 1);
     expect(took).toBeGreaterThan(30);
     expect(took).toBeLessThan(60);
@@ -436,7 +397,6 @@ describe('the next house', () => {
     run(0.2);
     expect(fires.call!.more).toMatchObject([{ at: second!.house.at, heat: 0 }]);
     expect(fires.call!.more![0]!.ring).toHaveLength(4);
-    expect(grid.report.mock.calls).toEqual([[true]]);
     // And never more than three of them.
     run(300);
     expect(fires.blazes.map(({ house }) => house.id)).toEqual(['osm:way/8', 'osm:way/21', 'osm:way/34']); // prettier-ignore
@@ -457,7 +417,7 @@ describe('the next house', () => {
   });
 
   it('burns on until each has its water, and only then it is over', () => {
-    const { run, fires, grid, answer } = row(1);
+    const { run, fires, answer } = row(1);
     run(200, () => (fires.blazes[1]?.heat ?? 0) > 0.5);
     const lit = fires.light!;
     expect(lit.at[0]).toBeGreaterThan(fires.blaze!.house.at[0]);
@@ -465,10 +425,8 @@ describe('the next house', () => {
     answer(fought(1, 0));
     run(60, () => fires.blaze!.out !== undefined);
     expect([fires.burning, fires.call!.out, fires.call!.heat]).toEqual([true, undefined, 0]);
-    expect(grid.report.mock.calls).toEqual([[true]]);
     answer(fought(0, 1, 1));
     run(90, () => !fires.burning);
-    expect(grid.report.mock.calls).toEqual([[true], [false]]);
     run(0.2);
     expect(fires.call!.out).toBe(true);
   });
