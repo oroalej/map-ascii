@@ -10,7 +10,16 @@ import { onFoot, type Afoot, type Figure } from './afoot';
 import { alone, family } from './company';
 import type { Goal } from './goals';
 import type { CrowdNet, View } from './net';
-import { doorsBy, onward, placeIn, spacing, waitsAt, type Stand } from './stands';
+import {
+  doorsBy,
+  onward,
+  placeIn,
+  spacing,
+  STANDS,
+  waitsAt,
+  type Lane,
+  type Stand,
+} from './stands';
 import { legsBetween, pickGoal, sendAlong, trailTo, type Stream } from './streams';
 import { pointOn } from './streets';
 import type { CrowdWalkers, Trip } from './walkers';
@@ -26,6 +35,12 @@ export const MARKED = {
    */
   joins: 6,
   later: 8,
+  /**
+   * In a street with more than one lane that way they stand at the curb and not beside the street, so
+   * far in, m. Where a wall stands right by it they go in farther, by so much each try. They never
+   * come nearer than `clear` to whoever drives by.
+   */
+  inset: { most: 1, step: 0.25, clear: 0.15 },
   /** Lines of the map's own keep so far away, m: those of tricycles, and all the others. */
   clears: { tricycle: 170, others: 40 },
   /** So many get into one before it leaves; with fewer, but this many, it does after so long, s. */
@@ -69,13 +84,16 @@ export const markedIn = (net: CrowdNet, middles: readonly Point[]): Goal[] =>
 
 /**
  * The line there: as long as the pack has it, and as near to where that ends as they can drive off
- * from (`leaves`, by where the first one stands and where it gets into its lane).
+ * from (`leaves`, by where the first one stands and where it gets into its lane: which lane that is).
  */
 export function markedStand(
   net: CrowdNet,
   { place, x, y }: Goal,
   { mode, from, to, side }: RuntimeStand,
-  leaves: (first: Point & { hx: number; hy: number }, lane: ReturnType<typeof onward>) => boolean,
+  leaves: (
+    first: Point & { hx: number; hy: number },
+    lane: ReturnType<typeof onward>,
+  ) => Lane | undefined,
 ): Stand | undefined {
   const [a, b] = [from, to].map(([lng, lat]) =>
     net.plan.from(WORLD, lngLatToTile(WORLD, lng, lat)),
@@ -91,24 +109,76 @@ export function markedStand(
     room = spacing(mode),
     most = Math.max(1, Math.round(long / room));
   const stand = { craft: mode, link, side: side === 'left' ? -1 : 1 } as const;
-  const open = (head: number) => {
-    const p = placeIn({ ...stand, head }, 0);
-    return net.ground.at(p, width - 0.1, p, length - 0.2) === 'open';
+  const lie = (head: number, inset = 0) => {
+    const p = placeIn({ ...stand, head, inset }, 0);
+    return net.ground.at(p, width - 0.1, p, length - 0.2);
+  };
+  /** Whether one can stand there: beside the street, or by a wall when that far in. */
+  const stands = (head: number, inset: number) => {
+    const beside = lie(head);
+    return beside === 'open' || (beside === 'wall' && inset > 0 && lie(head, inset) === 'street');
+  };
+  const slotsAt = (head: number, inset: number) => {
+    let slots = 0;
+    while (slots < most && head - slots * room > length / 2 && stands(head - slots * room, inset))
+      slots++;
+    return slots;
   };
   const first = Math.min(at + long / 2, link.length) - length / 2;
   for (let head = first; head > Math.max(at - long / 2, length / 2); head -= MARKED.back) {
-    if (!open(head)) continue;
+    if (lie(head) === 'street' || lie(head) === 'shut') continue;
     const p = placeIn({ ...stand, head }, 0);
-    let joins: number = MARKED.joins;
-    while (joins <= MARKED.joins + MARKED.later && !leaves(p, onward(link, head + joins)))
+    let joins: number = MARKED.joins,
+      lane: Lane | undefined;
+    while (joins <= MARKED.joins + MARKED.later && !(lane = leaves(p, onward(link, head + joins))))
       joins += 2;
-    if (joins > MARKED.joins + MARKED.later) continue;
-    let slots = 1;
-    while (slots < most && head - slots * room > length / 2 && open(head - slots * room)) slots++;
-    const doors = doorsBy(net, link, head, stand.side);
-    return { ...stand, head, joins, slots, doors, at: { x, y } };
+    if (!lane) continue;
+    const free = freeBeside(net, { ...stand, head, joins }, lane, long),
+      { most: usual, step } = MARKED.inset;
+    let inset = Math.min(usual, free),
+      slots = slotsAt(head, inset);
+    for (let more = inset + step; more <= free && slots < most; more += step) {
+      const many = slotsAt(head, more);
+      if (many > slots) [inset, slots] = [more, many];
+    }
+    if (!slots) continue;
+    const doors = doorsBy(net, link, head, stand.side),
+      it: Stand = { ...stand, head, joins, inset, slots, doors, at: { x, y } };
+    // Before the first one where those behind it stand by a wall.
+    const shut = [1, 3, 5].some((i) => net.ground.at(waitsAt(it, i)) !== 'open');
+    return shut && mode === 'tricycle' ? { ...it, ahead: true } : it;
   }
   return;
+}
+
+/** How far in the street a line may stand, m, before whoever drives by in the nearest lane. */
+function freeBeside(
+  net: CrowdNet,
+  stand: Pick<Stand, 'craft' | 'link' | 'side' | 'head' | 'joins'>,
+  { life, line, dir, at, length }: Lane,
+  long: number,
+): number {
+  if (life.directionalLanes(line).count < 2) return 0;
+  const { head, joins, side, link } = stand;
+  let edge = 0;
+  for (let back = 0; back <= long; back += 3)
+    for (const vehicle of ['car', 'jeepney'] as const) {
+      const on = Math.max(0, at - joins - back),
+        seed = life.placeSeed(
+          {
+            ...{ kind: 'vehicle', vehicle, paint: VEHICLES[vehicle].paints[0]!, line, dir },
+            ...{ from: 0, d: 0, x: 0, y: 0, hx: 1, hy: 0, speed: 0, pause: 0, rank: 0 },
+            ...{ lane: side === 1 ? 0.95 : 0.05 },
+          },
+          (dir === 1 ? on : length - on) * life.perMeter,
+        );
+      if (!seed) continue;
+      const { x, y } = net.plan.from(life.tile, life.pose(seed)),
+        middle = onward(link, head - back),
+        off = (y - middle.y) * middle.hx - (x - middle.x) * middle.hy;
+      edge = Math.max(edge, off * side + VEHICLES[vehicle].width / 2);
+    }
+  return Math.max(0, link.width / 2 + STANDS.curb - edge - MARKED.inset.clear);
 }
 
 /** What hour it is for those who come: `open` while the lines are there. */

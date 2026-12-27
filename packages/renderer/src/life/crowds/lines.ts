@@ -22,6 +22,7 @@ import {
   standNear,
   waitsAt,
   type Craft,
+  type Lane,
   type Stand,
 } from './stands';
 import type { CrowdWalkers, Traffic } from './walkers';
@@ -257,17 +258,17 @@ export class Lines {
       open: isOpen(this.hours, hour),
     };
   }
-  /** Whether traffic goes that way there, and one can get into its lane. */
+  /** The lane that one gets into from there, if traffic goes that way and lets it in. */
   private leaves(
     net: CrowdNet,
     craft: Craft,
     at: Point & { hx: number; hy: number },
     off: Point,
-  ): boolean {
+  ): Lane | undefined {
     const lane = (p: Point) =>
       laneAt(net.plan, this.tiles(), (life, q) => this.traffic.owns(life, q), p, at);
     const out = lane(off);
-    return !!out && letsIn(out, craft) && !!lane(at);
+    return out && letsIn(out, craft) && lane(at) ? out : undefined;
   }
   /** Whether one can drive off from there, and no other line is near. */
   private fits(net: CrowdNet, craft: Craft, at: Point & { hx: number; hy: number }): boolean {
@@ -276,7 +277,7 @@ export class Lines {
       apart = craft === 'tricycle' ? clears.tricycle : clears.others;
     return (
       this.middles.every((middle) => dist(middle, at) > apart) &&
-      this.leaves(net, craft, at, {
+      !!this.leaves(net, craft, at, {
         x: at.x + at.hx * STANDS.joins,
         y: at.y + at.hy * STANDS.joins,
       }) &&
@@ -378,10 +379,11 @@ export class Lines {
       }
     } else if (ready && mode) {
       // It leaves half empty rather than stand there for good.
-      const { with: least, after } = MARKED.leaves[mode];
+      const { with: least, after } = MARKED.leaves[mode],
+        // The last jeepney goes home, tricycles stay.
+        closed = mode === 'jeepney' && !isOpen(this.hours, hour);
       ready.stood += dt;
-      ready.loaded =
-        (!isOpen(this.hours, hour) && !first) || (ready.stood > after && ready.aboard >= least);
+      ready.loaded = (closed && !first) || (ready.stood > after && ready.aboard >= least);
     }
     // In a street that an event has for itself they stay where they are.
     cabs.step(dt, traffic, !view.closed?.(beside(stand.link, stand.head, 0)));

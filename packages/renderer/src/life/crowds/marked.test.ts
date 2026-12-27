@@ -109,8 +109,15 @@ describe('where the pack has public transport wait', () => {
 });
 
 it('late at night one or two tricycles are left, and hardly anybody waits', () => {
-  const t = townAt(NIGHT);
-  expect(line(t, 0).cabs.line.length).toBeLessThan(3);
+  const t = townAt(NIGHT),
+    { cabs } = line(t, 0);
+  line(t, 0).fares.length = 0;
+  cabs.line.forEach((cab) => (cab.aboard = 0));
+  const [first] = cabs.line;
+  t.until(() => false, 4);
+  // Nobody drives off empty.
+  expect(cabs.line[0]).toBe(first);
+  expect(cabs.line).toHaveLength(2);
   expect(line(t, 1).cabs.line).toHaveLength(0);
   for (const i of [0, 1]) expect(line(t, i).fares.length).toBeLessThan(2);
 });

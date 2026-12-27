@@ -48,6 +48,10 @@ export type Stand = {
   head: number;
   /** How far on it joins the traffic, m. */
   joins: number;
+  /** How far in the street they stand, where its lanes leave them room by the curb, m. */
+  inset?: number;
+  /** People wait before the first one instead of behind it. */
+  ahead?: boolean;
   slots: number;
   /** Doors nearby that passengers come from. */
   doors: readonly Point[];
@@ -68,18 +72,23 @@ export function onward(link: Link, at: number) {
 }
 /** Where one stands that is so far behind the first, m. */
 export const placeIn = (
-  { craft, link, side, head }: Pick<Stand, 'craft' | 'link' | 'side' | 'head'>,
+  { craft, link, side, head, inset = 0 }: Pick<Stand, 'craft' | 'link' | 'side' | 'head' | 'inset'>,
   back: number,
-) => beside(link, head - back, side * (link.width / 2 + STANDS.curb + VEHICLES[craft].width / 2));
+) =>
+  beside(
+    link,
+    head - back,
+    side * (link.width / 2 + STANDS.curb - inset + VEHICLES[craft].width / 2),
+  );
 /** How far behind the middle of a vehicle one gets in, m. */
 export const doorOf = (craft: Craft) =>
   craft === 'jeepney' ? VEHICLES[craft].length / 2 + STANDS.queue.door : 0;
 /** Where the `i`th passenger waits. */
-export const waitsAt = ({ craft, link, side, head }: Stand, i: number) =>
+export const waitsAt = ({ craft, link, side, head, inset = 0, ahead }: Stand, i: number) =>
   beside(
     link,
-    head - doorOf(craft) - i * STANDS.queue.apart,
-    side * (link.width / 2 + STANDS.queue.off),
+    head - doorOf(craft) - i * STANDS.queue.apart * (ahead ? -1 : 1),
+    side * (link.width / 2 + STANDS.queue.off - inset),
   );
 
 export function laneAt(
