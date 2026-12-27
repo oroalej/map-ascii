@@ -64,8 +64,7 @@ function nearestWall(ring: readonly TilePoint[], at: TilePoint) {
 /** Whether that is where a tile ends, and no wall. */
 const atEdge = ({ from, to }: Edge) =>
   (['x', 'y'] as const).some(
-    (axis) =>
-      (from[axis] <= 0 && to[axis] <= 0) || (from[axis] >= EXTENT && to[axis] >= EXTENT),
+    (axis) => (from[axis] <= 0 && to[axis] <= 0) || (from[axis] >= EXTENT && to[axis] >= EXTENT),
   );
 
 /** What of an outline lies within `half` of a place, to each side. */
@@ -119,7 +118,9 @@ export function clickedHouse(
       if (!outer || outer.length < 3) return;
       const off = insidePolygon(rings, place)
         ? 0
-        : Math.min(...rings.flatMap((ring) => edgesOf(ring).map((edge) => toEdge(edge, place).far)));
+        : Math.min(
+            ...rings.flatMap((ring) => edgesOf(ring).map((edge) => toEdge(edge, place).far)),
+          );
       const meters = off * metersPerUnit(tile);
       if (meters > reach || meters >= (best?.far ?? Infinity)) return;
       best = { id, high: height, ring: outer, tile, far: meters };
@@ -171,7 +172,9 @@ function sectionOf(
     (['x', 'y'] as const).some((axis) =>
       [-1, 1].some((side) => [from, to].every((p) => (p[axis] - middle[axis]) * side >= half)),
     );
-  const inner = new Set(edgesOf(part).flatMap((edge, i) => (onBox(edge) || atEdge(edge) ? [i] : [])));
+  const inner = new Set(
+    edgesOf(part).flatMap((edge, i) => (onBox(edge) || atEdge(edge) ? [i] : [])),
+  );
   const off = ({ x, y }: TilePoint): Meters => [(x - heart.x) * unit, (y - heart.y) * unit];
   return {
     house: {

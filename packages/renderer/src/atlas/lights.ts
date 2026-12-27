@@ -300,7 +300,14 @@ export const drawLights = (atlas: AtlasState, cellsDrawn: boolean) => {
   const key = on || veiled ? litNow(atlas).key : '';
   const shopsChanged = key !== lights.shopsKey;
   lights.shopsKey = key;
-  if (!changed && !shopsChanged && !((on || veiled) && cellsDrawn) && !beams && !fire && !lights.beamsShown) {
+  if (
+    !changed &&
+    !shopsChanged &&
+    !((on || veiled) && cellsDrawn) &&
+    !beams &&
+    !fire &&
+    !lights.beamsShown
+  ) {
     effectClockPass(gl, picture.targets);
     return;
   }

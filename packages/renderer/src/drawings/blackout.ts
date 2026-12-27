@@ -16,7 +16,7 @@ const link = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-blackout', fullscreenVertex, blackoutFragment);
 
 /** How much of the dark a block that somebody clicked has by day, where no lamp is there to go out. */
-const VEIL = 0.7;
+const VEIL = 0.95;
 
 /** What `leftGlsl` asks for. What the legend's focus holds has to stay plain to see. */
 export const blackoutUniforms = (targets: CellTargets, frame: DrawingFrame) => ({

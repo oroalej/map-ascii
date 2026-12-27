@@ -197,7 +197,7 @@ const tapGround = (
       answers.touches!.add([modules.touch!.pressed(light.signal)], at);
       atlas.drawDirty = true;
       // One without power has nothing to change, but that.
-      if (atlas.mains.power?.pressLight(light.signal, at, false)) 
+      if (atlas.mains.power?.pressLight(light.signal, at, false))
         reportOutage(atlas, false, atlas.mains.power.revived!);
       else clicks.taps.add({ ...tap, signal: { seed, midBlock } }, { at: base });
       return;

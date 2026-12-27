@@ -530,11 +530,7 @@ export class Power {
       const at = darks.length ? wiredAt(fixture) : undefined;
       // The wire that is down no longer hangs there.
       if (fixture.kind === 'utility-span' && outage && hung(fixture.span, outage)) dark.add(i);
-      if (
-        fixture.kind === 'streetlight'
-          ? !this.burns(fixture.base)
-          : at && this.darkAt(at)
-      )
+      if (fixture.kind === 'streetlight' ? !this.burns(fixture.base) : at && this.darkAt(at))
         dark.add(i);
     });
     // The same ones: whoever draws them need not lay them out again.

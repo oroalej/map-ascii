@@ -27,10 +27,15 @@ function click(built: readonly Built[], at: Meters, reach = 1) {
     ...{ id: `${i}`, anchor: { x: 0, y: 0 }, height: high },
     rings: rings.map((ring) => ring.map((p) => lngLatToTile(TILE, ...put(p)))),
   }));
-  return clickedHouse([{ tile: TILE, life: { roofs: packFootprints(items) } }], put(at), reach, (id) => {
-    const { known } = built[+id]!;
-    return known === null ? null : ({ id, class: 'building', ...known } as FeatureInfo);
-  });
+  return clickedHouse(
+    [{ tile: TILE, life: { roofs: packFootprints(items) } }],
+    put(at),
+    reach,
+    (id) => {
+      const { known } = built[+id]!;
+      return known === null ? null : ({ id, class: 'building', ...known } as FeatureInfo);
+    },
+  );
 }
 
 describe('what a click sets on fire', () => {

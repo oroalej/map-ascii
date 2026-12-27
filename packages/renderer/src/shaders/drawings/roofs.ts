@@ -55,10 +55,11 @@ const SPILL = [
 ] as const;
 const SPILLS = 2.4;
 /**
- * In a brownout a window has only a candle or a flashlight behind it, so much of a lamp's light, and
- * it reaches the ground right before it and no further, so much of it.
+ * In a brownout a window has only a candle or a flashlight behind it: so much of a lamp's light, of
+ * which the dark (blackout.ts) leaves less than half. It reaches the ground right before the window and
+ * no further, so much of it.
  */
-const FAINT = { candle: 0.42, torch: 0.4, spill: 0.5 } as const;
+const FAINT = { candle: 1.2, torch: 0.95, spill: 0.4 } as const;
 
 /** What a patched roof is made of: rust, darker rust, bare iron and an old tarp, by turns. */
 const SHEETS = ['0.95, 0.42, 0.16', '0.62, 0.3, 0.2', '0.78, 0.86, 0.94', '0.36, 0.56, 0.86'];
@@ -290,7 +291,7 @@ vec3 lampAt(ivec2 of, vec2 meters) {
     float own = float(room >> 16u & 255u) / 255.0, beat = float(room >> 24u);
     if (own >= ${candlesGlsl('power')}) return vec3(0.0);
     if ((room & 7u) == 0u) return fract((u_time + beat) / 4.0) < 0.4 ? vec3(${TORCH_LIGHT.color.map((part) => (part * FAINT.torch).toFixed(3)).join(', ')}) : vec3(0.0);
-    return vec3(1.0, 0.56, 0.2) * ${FAINT.candle} * (0.78 + 0.22 * sin(u_time * 7.0 + beat) * sin(u_time * 3.1 + own));
+    return vec3(1.0, 0.5, 0.14) * ${FAINT.candle} * (0.7 + 0.13 * sin(u_time * 7.0 + beat) * sin(u_time * 3.1 + own));
   }
   bool past = (paintByte(of) & ${PastBit.past}) != 0;
   if (home.a > 0.0) return !past && home.b > 0.0 && livingRoom(place, home) ? televisionOf(home) : roomLamp(quarterOf(room), room);

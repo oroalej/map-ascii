@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 const light = (place: LngLat, reach = 1) => fires.light(place, reach, { time });
 const run = (seconds: number, receipts: () => readonly FireReceipt[] = () => []) => {
-  for (const end = time + seconds; time < end; ) {
+  for (const end = time + seconds; time < end;) {
     time += 0.25;
     fires.step({
       ...{ time, camera: { lng: 123, lat: 13, zoom: 18 }, bounds: [west, south, east, north] },
