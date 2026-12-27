@@ -85,14 +85,18 @@ it('places a carnival of many rides once, at its carousel', () => {
     fixture('christmas-tree', 'tree', [4, 4]),
     fixture('light-string', 'lights', [5, 5]),
   ];
-  expect(fixturePlaces(fixtures)).toEqual([
+  const always = () => true;
+  expect(fixturePlaces(fixtures, always)).toEqual([
     { kind: 'carnival', lng: 2, lat: 2 },
     { kind: 'christmas-tree', lng: 4, lat: 4 },
   ]);
-  expect(fixturePlaces(fixtures)).toBe(fixturePlaces(fixtures));
+  // What is shut at this hour is silent.
+  expect(fixturePlaces(fixtures, (id) => id === 'tree')).toMatchObject([
+    { kind: 'christmas-tree' },
+  ]);
   // A tree without power plays nothing.
   const dark = { ...fixtures[3]!, out: true } as StreetFixture;
-  expect(fixturePlaces([dark])).toEqual([]);
+  expect(fixturePlaces([dark], always)).toEqual([]);
 });
 
 it('tells what a scene is showing, where, and for how long already', () => {

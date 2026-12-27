@@ -9,6 +9,7 @@ import { ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import type { FestiveBubble } from '../bubbles';
 import { Halts, shed, sheet, TARPS, yields } from '../shelter';
 import type { FestiveClick, FestiveFrame, FestiveSound, LngLat } from '../types';
+import { openAt } from '../open';
 import type { WeatherSeen } from '../weather';
 import { isGone, person } from '../../scenes/people';
 import { balloon, crowd, seller, sugar, type Line } from './crowd';
@@ -59,6 +60,9 @@ const IDLE = 0.4;
 /** How far a ride has come to a stop, 0-1: it runs down, and starts up slowly. */
 const stopOf = ({ seed }: Stand, { cover, gale }: FestiveFrame['weather']) =>
   Math.max(ease(0.05, 0.6, gale), yields(seed, 181, IDLE) ? ease(0.4, 1, cover) : 0);
+/** Its rides start and stop over so many minutes, and people come and go over so many. */
+const STARTS = 3,
+  COME = 40;
 /** Whether somebody has put out its lamps, or its canvas over it, by now. */
 const isShut = ({ seed }: Stand, tag: number, gale: number) =>
   gale > 0.35 + 0.5 * sample(seed, tag, 41);
@@ -76,6 +80,7 @@ const goes = (rides: readonly Stand[], { weather }: FestiveFrame) =>
 const SEVERAL = 4;
 const angleOf = ({ cos, sin }: Place) => Math.atan2(sin, cos);
 type Carnival = {
+  /** What the pack calls it. */
   key: string;
   lot?: Stand | undefined;
   rides: Stand[];
@@ -146,6 +151,7 @@ export class Perya {
       if (!stage.sees(x, y, Math.hypot(...middle.half) + 30)) continue;
       const out = frame.night > 0.3 && dark(middle.at);
       const night = out ? 0 : frame.night;
+      const open = openAt(frame.season, carnival.key, frame.minutes, STARTS);
       if (cover > 0.4 && stage.sees(x, y, Math.max(...middle.half))) this.dry = ['tents'];
       if (lot) {
         ground(stage, lot, night, weather.wet, time);
@@ -159,7 +165,7 @@ export class Perya {
         // prettier-ignore
         const going: Going = {
           time:
-            this.halts.time(ride.key, time, 1 - stopOf(ride, weather)) +
+            this.halts.time(ride.key, time, open * (1 - stopOf(ride, weather))) +
             this.rushes.ahead(ride.key, time) +
             ride.seed * 0.37 +
             rocking(time - (this.rocks.get(ride.key) ?? -Infinity)),
@@ -200,9 +206,10 @@ export class Perya {
   }
 
   private people(stage: Stage, { key, lanes, lines }: Carnival, frame: FestiveFrame) {
-    if (!lanes) return;
+    const open = openAt(frame.season, key, frame.minutes, COME);
+    if (!lanes || !open) return;
     const { cover, gale } = frame.weather;
-    const umbrellas = crowd(stage, lanes, lines, frame, (of) =>
+    const umbrellas = crowd(stage, lanes, lines, open, frame, (of) =>
       this.rushes.how(of.key, frame.time),
     );
     if (umbrellas > SEVERAL) this.dry = [...this.dry, 'umbrellas'];
@@ -332,8 +339,9 @@ export class Perya {
   sounds(frame: FestiveFrame): FestiveSound[] {
     const { time, weather } = frame;
     const { cover, gale } = weather;
-    return this.of(frame).flatMap(({ rides, booths, lot }) => {
+    return this.of(frame).flatMap(({ key, rides, booths, lot }) => {
       const out: FestiveSound[] = [];
+      if (!openAt(frame.season, key, frame.minutes)) return out;
       const middle = lot ?? rides[0];
       const level = (1 - 0.5 * cover) * (1 - 0.85 * gale);
       if (middle) out.push({ of: 'perya', lng: middle.at[0], lat: middle.at[1], level });
@@ -353,6 +361,7 @@ export class Perya {
   bubbles(frame: FestiveFrame): FestiveBubble[] {
     const { time } = frame;
     return this.of(frame).flatMap(({ key, rides, lines, lanes }): FestiveBubble[] => {
+      const open = openAt(frame.season, key, frame.minutes) > 0;
       const { of, stand, from } = this.tapped ?? {};
       const line = lines.find((waits) => waits.of === stand);
       if (stand && time - from! < STAYS && (of === 'ride-rocks' || of === 'canvas')) {
@@ -363,12 +372,13 @@ export class Perya {
       if (stand && line && time - from! < STAYS) {
         const [id, at] = [`${key}/${from}`, stand.at];
         const waits = { id: `${id}/waits`, at: line.at.at(-1) ?? at, mood: 'happy' } as const;
+        if (!open) return [{ id, at, mood: 'happy' }];
         return of === 'booth'
           ? [{ id, at, mood: 'gift' }, waits]
           : [{ id, at, topic: 'carnival', turn: Math.floor(from!) }, waits];
       }
       const turn = Math.floor(time / SQUEALS);
-      if (time - turn * SQUEALS > STAYS) return [];
+      if (!open || time - turn * SQUEALS > STAYS) return [];
       // Whoever is still there in a storm waits under a roof.
       if (frame.weather.gale > 0.5) return turn % 3 || !lines.length ? [] : [{ id: `${key}/${turn}`, at: (lines.at(-1)!.at[0] ?? lines.at(-1)!.of.at), topic: 'gale', turn, own: true }]; // prettier-ignore
       const ride = inTurn(goes(rides, frame), turn);

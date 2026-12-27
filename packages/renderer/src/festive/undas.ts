@@ -16,6 +16,7 @@ import { Layer } from './undas/layer';
 import { comes, doingOf, shelterOf, SITE } from './undas/families';
 import { blesses, islands, ISLES, isShown, moving, priestAt, resting, sells, standsOf, THINGS } from './undas/people'; // prettier-ignore
 import { layoutOf } from './undas/tombs';
+import { Toll } from './toll';
 import type { FestiveBubble } from './bubbles';
 import type { WeatherSeen } from './weather';
 import type { FestiveClick, Festivity, FestiveFrame, FestiveSound } from './types';
@@ -38,8 +39,8 @@ export type UndasSeen =
 const FROM_ZOOM = 14.5;
 /** As close as this to a grave one is among them, and to a family or a stand it is them one clicks, m. */
 const NEAR = { grave: 3.2, family: 2.6, stand: 2.2 };
-/** The chapel's bell: three strokes so far apart, each time, s. */
-const BELL = { every: 47, strokes: 3, apart: 2.7 };
+/** The strokes of the chapel's bell as it tolls for the dead, s. */
+const TOLLS = [0, 2.7, 5.4, 8.1, 10.8, 13.5, 16.2, 18.9, 21.6];
 /** How often a vendor calls, s. */
 const CALLS = 23,
   SWEEPS = 6.5;
@@ -64,6 +65,7 @@ export function undas(): Festivity {
   const crowd = new Layer();
   const field = new Field();
   const answers = new Answers();
+  const bell = new Toll(TOLLS);
   const observed = ({ season, zoom }: FestiveFrame) => !!season?.candles && zoom >= FROM_ZOOM;
   const grounds = ({ tiles }: FestiveFrame) => {
     if (tiles.length !== known.length || tiles.some(({ life }, i) => life !== known[i]!.life)) {
@@ -192,9 +194,8 @@ export function undas(): Festivity {
         standsOf(yard, alley)[Math.floor(time / CALLS) % 5];
       // Every other time nobody comes by to call to.
       if (stand && (hour.cover < 0.5 || Math.floor(time / CALLS) & 1)) say('undas-vendor', [stand.x, stand.y], { id: Math.floor(time / CALLS), age: time % CALLS }); // prettier-ignore
-      const turn = time % BELL.every;
-      const stroke = Math.floor(turn / BELL.apart);
-      if (stroke < BELL.strokes && hour.folk > 0.12) say('undas-bell', [yard.east / 2, 0], { id: Math.floor(time / BELL.every) * BELL.strokes + stroke, age: turn % BELL.apart }); // prettier-ignore
+      const stroke = bell.step(frame.season?.candles?.bells, frame.minutes, time);
+      if (stroke) say('undas-bell', [yard.east / 2, 0], stroke);
       return out;
     },
 

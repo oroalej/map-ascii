@@ -32,6 +32,7 @@ import { FALL } from '../sunlight';
 import { ringBells } from './bells';
 import { nightCame, sharedTime, updateSeason, vigilNow } from './day';
 import { eventRun } from './events';
+import { classesNow } from './gatherings';
 import { clearLifePointer } from './pointer';
 import { askForHills, rainOverMountain } from './slopes';
 import type { AtlasState } from './state';
@@ -256,13 +257,15 @@ export const updateSun = (atlas: AtlasState, at: number) => {
   else if (Math.abs(began - (day.midnight ?? Infinity)) > 1) day.midnight = began;
   day.cityWeekday = local.weekday;
   ringBells(atlas, local, at);
-  day.dismissal = dismissalNow(local, options.cityLife);
+  const classes = classesNow(atlas);
+  day.dismissal = dismissalNow({ ...local, classes }, options.cityLife);
   day.cityDay = real.day;
   const nextActivity = activityLevels(
     next,
     {
       minutes: local.minutes,
       weekday: local.weekday,
+      classes,
       life: options.cityLife,
       crop: day.crop,
       harvest: harvestAt(

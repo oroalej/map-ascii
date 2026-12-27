@@ -4,9 +4,12 @@
  * lights and stalls, and the feast at midnight. The season's config says which of them there are,
  * when and where (`christmas`); the streets, lamps and trees are the map's own.
  */
+import { SERVICE } from '@atlas/shared';
 import type { StreetFixture } from '../../life/fixtures';
 import { ease, On, type Stage } from '../../scenes/stage';
+import { openAt } from '../open';
 import { swung, yields } from '../shelter';
+import { Toll } from '../toll';
 import type { FestiveClick, FestiveFrame, FestiveSound, Festivity, LngLat } from '../types';
 import type { WeatherSeen } from '../weather';
 import { called, CALLS, carol, COMES, GIVES, groupsIn, type Group } from './carolers';
@@ -64,8 +67,6 @@ const COMING = { topic: 'dawn-mass', turn: 0 } as const,
 const LAMPS = 4;
 /** From how many umbrellas on the legend names them. */
 const SEVERAL = 4;
-/** The bells before a dawn Mass: every so many seconds. */
-const TOLLS = 9;
 
 /**
  * What it draws of the season's installations, in place of the map. The lights in the crowns of trees
@@ -261,7 +262,7 @@ class Christmas implements Festivity {
             this.pastoras(stage, tree, id, at, weather.cover);
           }
           this.target(x, y, radius + 0.8, id, 'christmas-tree', ['christmas', { mood: 'photo' }]);
-          this.heard.push({ of: 'christmas-tree', lng: at[0], lat: at[1], level: Math.min(1, radius / 3) }); // prettier-ignore
+          if (openAt(frame.season, record.installation, frame.minutes)) this.heard.push({ of: 'christmas-tree', lng: at[0], lat: at[1], level: Math.min(1, radius / 3) }); // prettier-ignore
           if (stage.sees(x, y, radius)) this.shown.add('christmas-tree');
           if (stage.sees(x, y) && radius > 2) this.voices.add(at, 'christmas', { mood: 'photo' }, 'christmas', { mood: 'star' }); // prettier-ignore
         }
@@ -351,6 +352,7 @@ class Christmas implements Festivity {
     if (heard) this.heard.push({ of: 'christmas-feast', lng: heard[0], lat: heard[1], level: 1 - 0.5 * weather.cover }); // prettier-ignore
   }
   private clickAt: LngLat | undefined;
+  private readonly bell = new Toll(SERVICE);
 
   private church(stage: Stage, frame: FestiveFrame, church: Church, hours: Hours) {
     const { night, time, minutes, weather } = frame;
@@ -361,10 +363,8 @@ class Christmas implements Festivity {
     if (dawn) {
       this.umbrellas += stream(stage, church, dawn, frame);
       this.shown.add('dawn-mass');
-      if (dawn.part === 'comes' && dawn.gone > 0.4) {
-        const toll = Math.floor(time / TOLLS);
-        this.heard.push({ of: 'dawn-bell', lng: at[0], lat: at[1], id: toll, age: time % TOLLS });
-      }
+      const stroke = this.bell.step(frame.season?.christmas?.dawn?.bells, minutes, time);
+      if (stroke) this.heard.push({ of: 'dawn-bell', lng: at[0], lat: at[1], ...stroke });
     }
     this.umbrellas += faithful(stage, church, hours, frame, night > 0.3 && frame.dark(at));
     if (dawn && weather.cover > 0.4 && stage.sees(x, y)) this.shown.add('tents');

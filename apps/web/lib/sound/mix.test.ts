@@ -750,7 +750,7 @@ it('gives each event sounds of its own, in turns, and calls from its crowd', () 
   const called = (event: Surroundings['event'], agents = crowd) =>
     calls(scene({ agents, event })).flatMap((c) => (c.perMinute > 0 ? [c.name] : []));
   expect(called('procession')).toEqual(['viva']);
-  expect(called('mass')).toEqual(['amen', 'handbells']);
+  expect(called('mass')).toEqual(['amen']);
   expect(called('parade')).toEqual(['cheer', 'applause']);
   expect(called('procession', [])).toEqual([]);
   // Boats that follow a procession stay behind the prayer.
@@ -771,7 +771,7 @@ it('leaves today’s radios, classes and hum out of a past year', () => {
   expect([...loopLevels({ ...town, past: true }).keys()]).toEqual([]);
   const names = calls({ ...town, past: true, weekday: 0 }).map((c) => c.name);
   expect(names).toEqual(expect.arrayContaining(['kids', 'pots']));
-  expect(names).not.toContain('chime');
+  expect(names).not.toContain('vendorCall');
 });
 
 it('hears a cat purr while it is petted, and no dog bark that is', () => {

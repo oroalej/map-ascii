@@ -38,7 +38,7 @@ export const EVENTS: Record<
       ['openMass', 56],
       ['devotees', 38],
     ],
-    calls: { amen: 1.4, handbells: 0.5 },
+    calls: { amen: 1.4 },
   },
 };
 /** What takes turns at any event. */
