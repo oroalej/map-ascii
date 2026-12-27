@@ -101,6 +101,6 @@ export function pool(
       // Every other character of the ground, so that it shows between them.
       if (share <= 0 || (share < 0.6 && (c0 + col + r0 + row) & 1) || !stage.isFree(col, row))
         continue;
-      stage.set(col, row, share > 0.5 ? ':' : '.', mix(0, ink, strength * Math.min(1, 0.3 + 1.1 * share)), on | On.lit); // prettier-ignore
+      stage.set(col, row, share > 0.5 ? ':' : '.', mix(0, ink, strength * Math.min(1, 0.3 + 1.1 * share)), on | On.lit | On.floor); // prettier-ignore
     }
 }

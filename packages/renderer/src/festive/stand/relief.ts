@@ -180,13 +180,13 @@ export class Relief {
       }
     }
   }
-  /** Lays all of it over the stage, but not over what is up in the air there. */
+  /** Lays all of it over the stage, but not over what is up in the air there (light on the ground isn't). */
   lay() {
     const { marks, rules, hearts } = this.stage;
     const { highs } = this;
     for (let i = 0; i < highs.length; i++) {
       const m = i * 4;
-      if (!highs[i] || (marks[m + 3] && rules[i]! & On.over)) continue;
+      if (!highs[i] || (marks[m + 3] && (rules[i]! & (On.over | On.floor)) === On.over)) continue;
       marks[m] = this.marks[m]!;
       marks[m + 1] = this.marks[m + 1]!;
       marks[m + 2] = this.marks[m + 2]!;

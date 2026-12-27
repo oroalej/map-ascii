@@ -35,6 +35,8 @@ export const On = {
   lit: 16,
   /** It stands up on a map that leans (festive/stand/relief.ts): its ground is that under its heart. */
   stands: 32,
+  /** Light on the ground: whoever stands up there hides it, though it is `over` the crowns. */
+  floor: 64,
 } as const;
 
 /** Each character's number in the atlas plus one, by its code. */
