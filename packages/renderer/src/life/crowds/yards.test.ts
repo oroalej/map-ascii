@@ -2,16 +2,15 @@ import type { RuntimeTerminal } from '@atlas/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { dist, type Point } from '../../math';
 import { lngLatToTile } from '../../raster/tile-space';
-import { bodiesOverlap } from '../occupancy';
-import { PolygonIndex } from '../occupancy';
+import { bodiesOverlap, PolygonIndex } from '../occupancy';
 import { crowdTown, HOUSES, STREETS, type CrowdTown } from '../testing/crowd-town';
 import { at, home, streetTile } from '../testing/service';
 import type { Mover } from '../tile/actors';
 import { VEHICLES } from '../vehicles';
-import type { CabTraffic } from './cabs';
+import { follow, type CabTraffic } from './cabs';
 import { laneAt, laneIn, onward } from './stands';
 import { onYards } from './yard-ground';
-import { brushes, comingUp, freeOf, inTheWay, wayBy, YARDS } from './yards';
+import { brushes, comingUp, freeOf, inTheWay, toBay, wayBy, YARDS } from './yards';
 
 const NOON = 12 * 60;
 type Place = readonly [number, number];
@@ -354,6 +353,23 @@ it('stops short of one that stands where any part of it would touch that', () =>
   // Those that drive are looked at further ahead, and from one that it touches already it gets away.
   expect(brushes(ride, curve, () => stands(near, 0, 5))).toBe(false);
   expect(brushes(ride, curve, () => stands(0, width / 2))).toBe(false);
+});
+
+it('pulls out of a row without sweeping over the ones beside it, wherever the bay is', () => {
+  const { length, width } = VEHICLES.jeepney,
+    apart = width + YARDS.gap,
+    from = { x: 0, y: 0, hx: 1, hy: 0 };
+  const beside = [-2, -1, 1, 2].map((n) => ({ ...from, y: n * apart, length, width }));
+  for (const y of [-12, -9, 0, 9, 12])
+    for (const hx of [-1, 1]) {
+      const curve = toBay(from, [], { x: hx < 0 ? 4 : 18, y, hx, hy: 0 });
+      // Up to the bay itself, which may lie beside the row here.
+      for (let on = 0; on < Math.min(curve.length, 14); on += 0.25) {
+        const at = { ...from, on };
+        follow(at, curve);
+        expect(beside.some((one) => bodiesOverlap(one, { ...at, length, width }, 0))).toBe(false);
+      }
+    }
 });
 
 it('nobody pulls out while another comes along, round the corner either', () => {

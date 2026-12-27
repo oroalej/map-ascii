@@ -48,6 +48,8 @@ export const YARDS = {
    * no faster than this, m/s.
    */
   swings: 6,
+  /** Out of a row it goes straight on past these points, m: a turn before would sweep over whoever stands beside it. */
+  straight: [4, 8],
   passes: 4,
   beside: 4,
   backs: 1.3,
@@ -182,6 +184,12 @@ const headed = (degrees: number) => {
   return { hx: Math.sin(turn), hy: -Math.cos(turn) };
 };
 const past = ({ x, y, hx, hy }: Heading, by: number): Point => ({ x: x + hx * by, y: y + hy * by });
+
+/** The way out of a place in a row to a bay. */
+export function toBay(from: Heading, by: readonly Point[], bay: Heading): Curve {
+  const out = YARDS.straight.map((far) => past(from, far));
+  return wayBy(from, [...out, ...by, past(bay, -YARDS.swings)], bay);
+}
 
 /** The place so far along a line of points, or at the end of it. */
 export function alongLine(points: readonly Point[], at: number): Heading {
@@ -536,9 +544,7 @@ export class Yards {
         const next = place.ride;
         place.ride = undefined;
         Object.assign(next, this.empty(line.config.bound), { on: 0, v: 0 });
-        const { swings } = YARDS,
-          by = [past(next, swings), ...line.by, past(bay, -swings)];
-        next.way = { curve: wayBy(next, by, bay), to: 'bay' };
+        next.way = { curve: toBay(next, line.by, bay), to: 'bay' };
         line.ride = next;
       }
     }
