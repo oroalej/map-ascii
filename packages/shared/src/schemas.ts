@@ -3501,6 +3501,21 @@ const TransitRoutes = z
     });
   });
 
+/** Where tricycles or jeepneys are known to wait in line (`crowds.ts`). */
+const TransitStand = z
+  .strictObject({
+    id: PackId,
+    mode: z.enum(['tricycle', 'jeepney']),
+    from: LngLat,
+    to: LngLat,
+    side: z.enum(['left', 'right']).optional(),
+    bound: PackId.optional(),
+    source: z.string().min(1),
+  })
+  .refine(({ from, to }) => from[0] !== to[0] || from[1] !== to[1], {
+    message: 'a stand must run from one place to another',
+  });
+
 /** Two cars that bump, and whoever clears them away (works.ts). */
 const Accidents = z.strictObject({
   every: z
@@ -3818,6 +3833,7 @@ export const CityLife = z
           evening: WorkHours,
         }),
         lines: WorkHours,
+        stands: z.array(TransitStand).min(1).max(40).optional(),
         source: z.string().min(1),
       })
       .optional(),
@@ -3850,6 +3866,18 @@ export const CityLife = z
             message: "a day's curve must meet the everyday curve at midnight",
           });
       }
+    });
+    const stands = life.crowds?.stands ?? [];
+    stands.forEach(({ id, bound }, index) => {
+      const at = ['crowds', 'stands', index];
+      if (stands.findIndex((one) => one.id === id) !== index)
+        ctx.addIssue({ code: 'custom', path: [...at, 'id'], message: 'duplicate stand id' });
+      if (bound && !life.routes?.ends.some((end) => end.id === bound))
+        ctx.addIssue({
+          code: 'custom',
+          path: [...at, 'bound'],
+          message: 'a stand is bound for a known end of a route',
+        });
     });
     if (
       life.folklore &&

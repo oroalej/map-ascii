@@ -41,6 +41,8 @@ export type Trip = Omit<Figure, keyof Point | 'hx' | 'hy' | 'walked'> & {
   /** m/s, and how far they keep to the outside of the way, m. */
   pace: number;
   aside: number;
+  /** What becomes of them there, if they don't go in at a door. */
+  then?: (who: Figure & { pace: number }) => void;
 };
 
 type Phase = 'out' | 'way' | 'in' | 'aside' | 'stands' | 'back';
@@ -239,7 +241,10 @@ export class CrowdWalkers {
     }
     one.walked += by;
     if (left > step) return true;
-    if (phase === 'in') return false;
+    if (phase === 'in') {
+      one.then?.(one);
+      return false;
+    }
     if (phase === 'aside') {
       one.phase = 'stands';
       // They look out at the street.
