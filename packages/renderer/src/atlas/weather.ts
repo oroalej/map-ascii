@@ -261,7 +261,11 @@ export const storming = (atlas: AtlasState): boolean =>
  * motion, and none over a story: one of a typhoon has its own (scenes/lightning.ts), and two at
  * once could flash more often than is safe.
  */
-export const lightning = (atlas: AtlasState, ahead = 0): Strike | undefined => {
+export const lightning = (atlas: AtlasState, ahead = 0): Strike | undefined =>
+  (!atlas.reducedMotion && atlas.strikes.now(performance.now(), ahead)) ||
+  stormStrike(atlas, ahead);
+/** The same, but none that a visitor has called down (strikes.ts). */
+export const stormStrike = (atlas: AtlasState, ahead = 0): Strike | undefined => {
   if (!storming(atlas) || atlas.reducedMotion || atlas.timeline.playbill.story) return undefined;
   const strike = strikeAt(atlas.now().getTime() + ahead, atlas.sky.seed);
   // One that is seen to come down is heard from there.
@@ -356,7 +360,8 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
   const calm = Math.max(storm.cuts?.calm ?? 0, power?.calm ?? 0);
   const seen = strike && now - 1000 * strike.since >= calm;
   if (!seen) storm.bolts?.clear();
-  else if (weather.struck !== strike.id && strike.since < LIGHTNING.over / 2)
+  // One that a visitor called down is there already.
+  else if (weather.struck !== strike.id && !strike.at && strike.since < LIGHTNING.over / 2)
     strikeDown(atlas, strike, now);
   weather.flash = seen ? glowOf(strike, atlas.day.daylight, atlas.camera.zoom) : 0;
   if (weather.flash > 0) {
@@ -421,7 +426,7 @@ export const weatherNow = (
     mud: wild.wildlife?.mud,
     bursts: atlas.answers.showers,
     front: weather.front,
-    flash: storming(atlas) ? weather.flash : undefined,
+    flash: storming(atlas) || weather.flash > 0 ? weather.flash : undefined,
     year: year.nature,
     shed: storm.sights?.shed,
     littered: told && !!storm.sights?.shed,

@@ -13,6 +13,7 @@ import { reportOutage, streetsAround } from './mains';
 import { isOrder, stepOrders } from './orders';
 import { type AtlasState, lifeActive } from './state';
 import { stormsHere } from './storm';
+import { callStrike, stepStrikes } from './strikes';
 import { flyTo } from './travel';
 import type { Tool, ToolChange, ToolSaid } from './types';
 import { footOf, groundAt } from './view';
@@ -21,7 +22,7 @@ export const TOOL_CURSOR = 'crosshair';
 const TOOLS = {
   /** From farther out than that a click goes nearer first: nobody could tell a block, or a house, from the next one. */
   zoom: {
-    ...{ brownout: 15.5, fire: 16.5, rain: 17 },
+    ...{ brownout: 15.5, fire: 16.5, rain: 17, lightning: 17 },
     ...{ accident: 16.5, repair: 16.5, train: 15.5, garbage: 16.5 },
   } satisfies Record<Tool, number>,
   /** And so near. */
@@ -65,8 +66,13 @@ export const setTool = (atlas: AtlasState, tool: Tool | null) => {
 export const stepTools = (atlas: AtlasState) => {
   const { on } = atlas.tools;
   if (on && !works(atlas, on)) setTool(atlas, null);
-  if (!lifeActive(atlas) || !stormsHere(atlas)) atlas.orders.waiting = [];
-  stepOrders(atlas, performance.now(), (said, place) => say(atlas, said, place));
+  if (!lifeActive(atlas) || !stormsHere(atlas)) {
+    atlas.orders.waiting = [];
+    atlas.strikes.clear();
+  }
+  const now = performance.now();
+  stepOrders(atlas, now, (said, place) => say(atlas, said, place));
+  stepStrikes(atlas, now, (said) => atlas.tools.on === 'lightning' && say(atlas, said));
 };
 
 /** A click, or a tap, while one of them is on. */
@@ -94,6 +100,7 @@ export const useTool = (
     return say(atlas, dark ? 'dark' : 'lit');
   }
   if (on === 'rain') return say(atlas, parkCloud(atlas, [lng, lat]));
+  if (on === 'lightning') return callStrike(atlas, point, pointerType, (said) => say(atlas, said));
   if (isOrder(on)) {
     atlas.orders.add(on, [lng, lat], now);
     return say(atlas);

@@ -196,7 +196,7 @@ export const shownFrame = (atlas: AtlasState): TapCaptureFrame | undefined => {
 };
 
 /** What a tap was on, by the picture it was in: a copy, so the camera may move on meanwhile. */
-const readTapped = (
+export const readTapped = (
   atlas: AtlasState,
   at: readonly [number, number],
   target: CellTargets,

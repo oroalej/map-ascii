@@ -44,6 +44,12 @@ const TOOLS: readonly { id: Tool; label: string; title: string; moves?: true }[]
     moves: true,
   },
   {
+    id: 'lightning',
+    label: 'Lightning',
+    title: 'Then click a roof, a tree or a power pole, and lightning strikes it (simulated)',
+    moves: true,
+  },
+  {
     id: 'train',
     label: 'Train',
     title: 'Then click the railway, and a train comes by',

@@ -23,8 +23,14 @@ export class OrdersState {
   }
 }
 
-export const isOrder = (tool: Tool): tool is OrderKind =>
-  tool !== 'brownout' && tool !== 'fire' && tool !== 'rain';
+/** The simulation's own list comes with all of it. */
+const ORDERS: Record<OrderKind, true> = {
+  accident: true,
+  repair: true,
+  train: true,
+  garbage: true,
+};
+export const isOrder = (tool: Tool): tool is OrderKind => Object.hasOwn(ORDERS, tool);
 
 /** Takes the answers in. `say` tells the visitor, as long as they are still at it. */
 export const stepOrders = (

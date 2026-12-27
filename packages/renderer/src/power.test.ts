@@ -585,6 +585,25 @@ describe('the traffic lights at the corners of a block', () => {
   });
 });
 
+describe('lightning that a visitor calls down', () => {
+  const town = [gridOf(LifeLine.roadMinor, 120, 80)];
+
+  it('darkens the block, by day too, and its light comes back by itself', () => {
+    expect(power.strike(at(0), town, start)).toBeDefined();
+    power.tick(start + 500, true);
+    expect([power.veiled, power.darkAt(at(0)), power.darkAt(at(120))]).toEqual([true, true, false]);
+    // Not a second one beside it.
+    expect(power.strike(at(240), town, start + 600)).toBeUndefined();
+    for (let now = start + 1000; now < start + 120_000; now += 500) power.tick(now, true);
+    expect([power.veiled, power.whole]).toEqual([false, true]);
+  });
+  it('leaves it dark until the line is mended if that came down', () => {
+    power.strike(at(0), town, start, { at: at(6) });
+    for (let now = start; now < start + 120_000; now += 500) power.tick(now, false);
+    expect(power.darkAt(at(0))).toBe(true);
+  });
+});
+
 describe('a line that a storm brings down', () => {
   const cut = () => power.cut(post(0), [], start, false, { at: at(6) });
   /** What the flash lights besides the lamps. */

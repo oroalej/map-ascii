@@ -271,7 +271,7 @@ export type AtlasOptions = {
 };
 
 /** What a click can set off (`Atlas.setTool`). */
-export type Tool = 'brownout' | 'fire' | 'rain' | OrderKind;
+export type Tool = 'brownout' | 'fire' | 'rain' | 'lightning' | OrderKind;
 /**
  * What a click with it did: a block went `dark` or is `lit` again; a building `caught` fire, as many burn as
  * can be (`full`), or there was `none` that burns; a cloud was `parked`, or sent off again (`unparked`);

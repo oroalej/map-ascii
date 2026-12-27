@@ -42,6 +42,8 @@ export { LampWave } from './power/wave';
 type LngLat = readonly [number, number];
 /** Its streets, and its buildings. */
 type CityTile = StreetTile & BuiltTile;
+/** One that came down, with its wire. */
+type Line = { at: LngLat; wire?: FallenWire };
 type Unlit = NonNullable<VisitorActs['unlit']>;
 type Light = Unlit[number];
 type Switched = {
@@ -57,6 +59,8 @@ type Dark = {
   outage: Outage;
   /** A visitor darkened that block (`darken`): it stays so until they click it again. */
   clicked: boolean;
+  /** A visitor's click brought it about, so it is to be seen by day as well. */
+  veils: boolean;
   /** How long the power has been away, ms, by the clock it goes by (`tick`), and Life's when last asked. */
   away: number;
   lived?: number | undefined;
@@ -191,9 +195,9 @@ export class Power {
   private get own() {
     return this.darks.find(({ clicked }) => !clicked);
   }
-  /** Whether a visitor's click has darkened a block, which is to be seen by day as well. */
+  /** Whether a visitor's click has darkened a block, or their lightning, which is to be seen by day as well. */
   get veiled() {
-    return this.darks.some(({ clicked }) => clicked);
+    return this.darks.some(({ veils }) => veils);
   }
   /** Whether time changes anything: a lamp blinks, or there is a brownout. */
   get busy() {
@@ -325,6 +329,15 @@ export class Power {
     const from: Mains = { base: [...at], roadCenter: [...at] };
     this.cut(from, tiles, now, still, undefined, blockAt(at, tiles));
   }
+  /**
+   * A visitor had lightning strike there (atlas/strikes.ts): the block goes dark, and its light comes back
+   * by itself, or once the `line` that came down is mended. Undefined while another brownout goes on.
+   */
+  strike(at: LngLat, tiles: readonly CityTile[], now: number, line?: Line): Outage | undefined {
+    if (!this.whole) return undefined;
+    this.darks = this.darks.filter(({ clicked }) => clicked);
+    return this.begin(at, blockAt(at, tiles), tiles, now, false, { veils: true }, line);
+  }
 
   /** The brownout that a click on what is dark has just ended. */
   revived: Outage | undefined;
@@ -368,7 +381,7 @@ export class Power {
     if (this.darks.some(returns)) return undefined;
     const held = this.darks.filter(({ clicked, outage }) => clicked && outage.back === undefined);
     if (held.length >= CLICKED_MOST) this.restore(held[0]!.outage, now, still);
-    return this.begin(at, blockAt(at, tiles), tiles, now, still, true);
+    return this.begin(at, blockAt(at, tiles), tiles, now, still, { clicked: true, veils: true });
   }
   /** The visitor is done with that: every block they darkened has light again. Whether there was any. */
   release(now: number, still: boolean): boolean {
@@ -388,12 +401,12 @@ export class Power {
     tiles: readonly CityTile[],
     now: number,
     still: boolean,
-    line?: { at: LngLat; wire?: FallenWire },
+    line?: Line,
     block = (line ? areaAround : blockAround)({ at: lamp.base, center: lamp.roadCenter }, tiles),
   ) {
     // One that is over makes room for it.
     this.darks = this.darks.filter(({ clicked }) => clicked);
-    this.begin(lamp.base, block, tiles, now, still, false, line);
+    this.begin(lamp.base, block, tiles, now, still, {}, line);
   }
   private begin(
     lamp: LngLat,
@@ -401,8 +414,8 @@ export class Power {
     tiles: readonly CityTile[],
     now: number,
     still: boolean,
-    clicked: boolean,
-    line?: { at: LngLat; wire?: FallenWire },
+    { clicked = false, veils = false }: Partial<Pick<Dark, 'clicked' | 'veils'>>,
+    line?: Line,
   ): Outage {
     let sequence: Sequence | undefined;
     const outage: Outage = {
@@ -414,7 +427,7 @@ export class Power {
       ...(line && { fault: { ...line, since: now } }),
     };
     const candlesFrom = line ? Infinity : still ? -Infinity : now;
-    this.darks.push({ outage, clicked, away: 0, candlesFrom, junctions: new Map() });
+    this.darks.push({ outage, clicked, veils, away: 0, candlesFrom, junctions: new Map() });
     this.signals = undefined;
     this.changed(now);
     return outage;
@@ -614,12 +627,12 @@ export class Power {
   readonly mark = (texels: Uint8Array, grid: LightGrid) => {
     const { now } = this;
     for (const dark of this.darks) {
-      const { outage, clicked } = dark;
+      const { outage, veils } = dark;
       // One that no click asked for darkens nothing in a sunny street.
-      if (this.day && !outage.fault && !clicked) continue;
+      if (this.day && !outage.fault && !veils) continue;
       if (outage.beacon) packBeacon(texels, grid, outage.beacon);
       // Nor does a storm's while the marks dim by day too, for the sake of a clicked one.
-      if (this.day && !clicked && this.veiled) continue;
+      if (this.day && !veils && this.veiled) continue;
       packOutage(texels, grid, outage, now, this.candles(dark));
       packGenerators(texels, grid, outage, now);
     }

@@ -27,6 +27,11 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
     none: 'No street with room for that. Try another one.',
     full: 'There is an accident there already, or as many as there can be.',
   },
+  lightning: {
+    how: 'a roof, a tree or a power pole to have lightning strike it (simulated).',
+    none: 'Lightning goes for what is tall. Try a roof, a tree or a power pole.',
+    full: 'Too much flashes there already. Try again in a moment.',
+  },
   repair: {
     how: 'a street, and a crew comes to lay new asphalt there.',
     comes: 'A crew is on its way to the marked spot{off}.',
