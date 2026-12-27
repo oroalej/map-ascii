@@ -1,11 +1,23 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import type * as GpuModule from '../gpu';
+import type { CellTargets, GL } from '../gpu';
+import type { Programs } from '../gpu-context';
 import type { DrawingFrame } from '../drawings/frame';
 import { LONE_LAMP, ROW_LAMP, ROW_PAIR } from '../life/config';
 import { LAMP_TINTS, LampState } from '../life/lights';
 import { STREAK } from '../life/streaks';
 import { uniformVectors } from '../shaders/uniforms.test-utils';
-import { LIGHT, packLights, signsShow, STRIDE } from './draw';
+import { drawScreens, LIGHT, lightsNow, packLights, signsShow, STRIDE } from './draw';
 import { signFragment } from './signs';
+
+vi.mock('../gpu', async (load) => ({
+  ...(await load<typeof GpuModule>()),
+  setChangedUniforms: vi.fn(),
+  createTexture: vi.fn(() => ({})),
+}));
+vi.mock('../optional-programs', () => ({ optionalProgram: (_: unknown, __: unknown, name: string) => ({ program: name }) })); // prettier-ignore
+vi.mock('../drawings/frame', async (load) => ({ ...(await load<object>()), drawingUniforms: () => ({}) })); // prettier-ignore
+vi.mock('../drawings/cover', () => ({ coverUniforms: () => ({}) }));
 
 /** A degree is a m here, and eight px. */
 const frame = (over: object = {}) =>
@@ -123,4 +135,21 @@ it('has the light of shop signs only by night, close up, on a map that leans', (
   expect(shows({ past: true })).toBe(0);
   expect(shows({ layers: walls(1) })).toBe(0);
   expect(uniformVectors(signFragment())).toBeLessThanOrEqual(224);
+});
+
+it('draws the lights that the shadows asked for ahead of it once, and packs its own again after that', () => {
+  const draws = vi.fn();
+  const known: Record<string, unknown> = { drawArraysInstanced: draws };
+  const gl = new Proxy(known, {
+    get: (known, key: string) => (known[key] ??= /^[A-Z]/.test(key) ? key : vi.fn(() => ({}))),
+  }) as unknown as GL;
+  const programs = { emptyVao: 'empty' } as unknown as Programs;
+  const targets = { sub: {}, subBase: {} } as unknown as CellTargets;
+  const all = frame({ screens: [screen], layers: { tiles: [], region: [] }, slots: [100, 30] });
+  const none = frame({ layers: { tiles: [], region: [] }, slots: [100, 30] });
+  expect(lightsNow(all)).toMatchObject({ stride: STRIDE, count: 1 });
+  drawScreens(gl, programs, targets, none);
+  expect(draws).toHaveBeenCalledExactlyOnceWith('TRIANGLE_STRIP', 0, 4, 1);
+  drawScreens(gl, programs, targets, none);
+  expect(draws).toHaveBeenCalledOnce();
 });

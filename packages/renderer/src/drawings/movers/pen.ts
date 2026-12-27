@@ -10,6 +10,7 @@ import type { parasolsOn } from '../../life/pointed';
 import { PAINT_COUNT } from '../../life/vehicles';
 import type { DrawingFrame } from '../frame';
 import type { Form, Stand } from '../stand';
+import { shadedByNight } from '../lamp-shadows';
 import { sunShade } from '../shade';
 import { pxOf } from './facing';
 import type { Course } from './known';
@@ -180,7 +181,7 @@ export class Pen {
     this.origin = origin;
     this.east = (corner[0] - origin[0]) * 1e3;
     this.south = (corner[1] - origin[1]) * 1e3;
-    this.shines = sunShade(view.camera, frame) > 0;
+    this.shines = sunShade(view.camera, frame) > 0 || shadedByNight(frame);
   }
 
   /** Forgets whatever was meant for the rest of somebody who could not be laid out to the end. */

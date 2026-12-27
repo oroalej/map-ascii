@@ -8,6 +8,7 @@
 import { SUB } from '../glyphs/select';
 import { asVec3, drawingGlsl, letters } from '../shaders/drawings';
 import { inkedGlsl, walledGlsl } from '../shaders/drawings/headlights';
+import { FROM } from '../shaders/drawings/shade';
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 import { leaningGlsl, tiltGlsl } from '../shaders/tilt';
@@ -134,6 +135,8 @@ void main() {
 export const washedFragment = letters(/* glsl */ `${drawingGlsl}
 uniform sampler2D u_wash;
 uniform sampler2D u_was;       // the picks as they were
+uniform sampler2D u_shade;     // in blue, whose shadow of it is there (drawings/lamp-shadows.ts)
+uniform float u_shaded;        // 1 while there is that
 ${cellHashGlsl}
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
 ${inkedGlsl}
@@ -150,6 +153,8 @@ void main() {
   float most = min(float(int(light * 5.0 + dice)) / 5.0, 1.0);
   if (most <= 0.0) discard;
   bool roof = wash.a > ${float((Made.roof + Made.leaf) / 2)}, leaf = !roof && wash.a > ${float((Made.leaf + Made.ground) / 2)}, ink = inked(was.rgb);
+  // Somebody keeps this light off: their shadow stays what it is.
+  if (ink && u_shaded * texelFetch(u_shade, at, 0).b > ${float(FROM)}) discard;
   bool thin = glyph == ' ' || glyph == '.' || glyph == ''' || glyph == '\`' || glyph == ',' || glyph == ':' || glyph == ';' || ink;
   if (thin && !roof && !leaf)
     glyph = most > 0.75 ? (other < 0.5 ? '*' : '+') : most > 0.55 ? (other < 0.6 ? '+' : ':') : most > 0.35 || other < 0.4 ? ':' : '.';

@@ -7,7 +7,7 @@ import { minutesOf, SCREEN, type ScreenLook } from '@atlas/shared';
 import { hashString } from '../life/random';
 import type { LitScreen } from '../life/streaks';
 import type { WildCue } from '../wildlife/scene';
-import { drawScreens } from './draw';
+import { drawScreens, lightsNow } from './draw';
 import { columnsAt, restsOn, skipped, slideAt } from './slides';
 
 type LngLat = readonly [number, number];
@@ -169,5 +169,7 @@ export class Screens {
     return { at, cue: { ...cue, asked: true } };
   }
 
+  /** The lights that `draw` draws later in the same frame, for the shadows in them. */
+  readonly lights = lightsNow;
   readonly draw = drawScreens;
 }
