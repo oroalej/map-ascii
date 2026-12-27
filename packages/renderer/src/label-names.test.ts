@@ -52,7 +52,8 @@ describe('which names show first', () => {
     const zone = label({ id: 3, text: 'Zone 1', rank: LabelRank.place, band: { min: 13.5 } });
     for (const waiting of [bakery, zone]) {
       expect(candidate(waiting, 17)).toMatchObject({ vis: 0, selectedVis: 1 });
-      expect(candidate(waiting, 17.75)).toMatchObject({ vis: 0.5 });
+      expect(candidate(waiting, 17.75)).toMatchObject({ vis: 0 });
+      expect(candidate(waiting, 17.9)!.vis).toBeCloseTo(0.5);
       expect(candidate(waiting, 18)).toMatchObject({ vis: 1 });
     }
     // Placed after the streets, which are already there when they arrive.

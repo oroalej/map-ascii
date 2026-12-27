@@ -262,7 +262,10 @@ describe('stable placement layouts', () => {
       runCells: 2,
     });
     const at = { left: 0, top: 0, right: 60, bottom: 30 };
-    expect(layoutLabels(overlay, [street], at, 1.8, { memory }, repeat)[0]?.slot).toBe(0);
+    expect(layoutLabels(overlay, [street], at, 1.8, { memory }, repeat)).toEqual([]);
+    expect(layoutLabels(overlay, [street], at, 1.8, { memory, focus: [1] }, repeat)[0]?.slot).toBe(
+      0,
+    );
     resetOverlay(overlay);
     expect(
       layoutLabels(overlay, [{ ...street, runCells: 20 }], at, 1.8, { memory }, repeat)[0]?.slot,
@@ -288,15 +291,30 @@ describe('stable placement layouts', () => {
       runCells: 20,
     });
     const memory: LabelMemory = new Map();
-    expect(place([street], { memory }, roomy)[0]?.slot).toBe(2);
+    expect(place([street], { memory }, roomy)).toEqual([]);
     expect(place([{ ...street, col: 30 }], { memory }, roomy)[0]?.slot).toBe(-1);
     memory.clear();
     const centered = { ...street, col: 30 };
     const blocker = label({ id: 2, text: 'Block', col: 30, row: 13, rank: LabelRank.city });
-    expect(
-      place([centered, blocker], { memory }, roomy).find(({ label }) => label.id === 1)?.slot,
-    ).toBe(0);
+    expect(ids(place([centered, blocker], { memory }, roomy))).toEqual([2]);
     expect(place([centered], { memory }, roomy)[0]?.slot).toBe(-1);
+  });
+  it('leaves the ground on either side of a slanted name to others', () => {
+    const roomy = { left: 0, top: 0, right: 60, bottom: 30 };
+    const street = label({
+      text: 'A street that is long',
+      col: 30,
+      row: 15,
+      mode: 'rotated',
+      angle: 1,
+      rank: LabelRank.street,
+    });
+    const at = (col: number, row: number) =>
+      ids(place([street, label({ id: 2, rank: LabelRank.streetMinor, col, row })], {}, roomy));
+    const { box } = place([street], {}, roomy)[0]!;
+    const corner = [box.left + box.width - 3, box.top] as const;
+    expect(at(...corner)).toEqual([1, 2]);
+    expect(place([street, label({ id: 2, col: 30, row: 14 })], {}, roomy)).toHaveLength(1);
   });
   it('reads but does not replace durable memory during temporary focus placement', () => {
     const memory: LabelMemory = new Map();

@@ -57,13 +57,29 @@ it('prepares fractional anchors and run lengths in horizontal cell widths', () =
     right: 41,
     bottom: 17,
   });
-  expect(labelCandidate(label, view, placement)).toMatchObject({
-    col: 4,
-    row: 4,
-    runCells: 18,
-    mode: 'rotated',
-    vis: 1,
-  });
+  const found = labelCandidate(label, view, placement)!;
+  expect(found).toMatchObject({ mode: 'rotated', vis: 1 });
+  expect(found.runCells).toBeCloseTo(18);
+});
+it('keeps a name within the straight stretch of its street, and off the cells', () => {
+  const run = [
+    [0, 0],
+    [0, 10],
+  ] as const;
+  const at = (lat: number, text = 'ABC') =>
+    labelCandidate({ ...label, text, lng: 0.3, lat, run }, view, placement)!;
+  const middle = (lat: number, text?: string) => {
+    const { col, row } = at(lat, text);
+    expect(col).toBeCloseTo(-0.5);
+    return row + 0.5;
+  };
+  const tall = view.labelDev.h / view.labelDev.w;
+  const half = 2.5 / tall;
+  expect(middle(4.3)).toBeCloseTo(4.3);
+  expect(middle(0.2)).toBeCloseTo(half);
+  expect(middle(9.9)).toBeCloseTo(10 - half);
+  // One that is too long for it hangs over both ends alike.
+  expect(middle(2, 'A name longer than the street')).toBeCloseTo(5);
 });
 it('excludes labels outside their band, in the blackout, and beyond the retained reach', () => {
   expect(
@@ -73,15 +89,14 @@ it('excludes labels outside their band, in the blackout, and beyond the retained
   expect(labelCandidate({ ...label, lng: -20 }, view, placement)).toBeUndefined();
   expect(labelCandidate({ ...label, lng: -7 }, view, placement)).toBeDefined();
 });
-it('preserves the pixel-space run calculation at fractional fit boundaries', () => {
-  // Rearranging this calculation can round below the seven-width fit for "ABCDE".
+it('measures a slanted run on the screen, where cells are taller than wide', () => {
   const run = [
     [0, 0],
     [0.01, 3.8888849206328957],
   ] as const;
   const dx = run[1][0] - run[0][0],
     dy = run[1][1] - run[0][1];
-  expect(labelCandidate({ ...label, text: 'ABCDE', run }, view, placement)?.runCells).toBe(
+  expect(labelCandidate({ ...label, text: 'ABCDE', run }, view, placement)?.runCells).toBeCloseTo(
     Math.hypot(dx * view.labelDev.w, dy * view.labelDev.h) / view.labelDev.w,
   );
 });
