@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { project } from './camera';
 import type { StreetFixture } from './life/fixtures';
 import { LifeLine } from './life/geometry';
+import { AREA } from './power/area';
 import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
 import { CLICKED_MOST, Power, type LampFixture } from './power';
 import type { Generator } from './power/generators';
@@ -86,6 +87,22 @@ describe('blocks that are clicked', () => {
     expect([power.veiled, power.outages.length]).toEqual([true, 2]);
     power.tick(later + 20 * SECOND, false);
     expect(power.outages.map(({ id }) => id)).toEqual([2]);
+  });
+
+  it('have their light back only a second after lightning, and no lightning until a second after that', () => {
+    click(0);
+    power.flashed = start + 5 * SECOND - 200;
+    const { back } = click(0, start + 5 * SECOND)!;
+    expect(back).toBe(start + 6 * SECOND - 200);
+    power.tick(start + 5 * SECOND + 500, false);
+    expect(power.darkAt(at(0))).toBe(true);
+    let last = 0;
+    for (let now = back!; now < start + 20 * SECOND; now += 50) {
+      power.tick(now, false);
+      if (power.lit([light(-50), light(0), light(50)]).length < 3) last = now;
+    }
+    expect(last).toBeGreaterThan(back!);
+    expect(power.calm).toBeGreaterThan(last + SECOND);
   });
 
   it('stay dark beside one that a light of the season trips, which a click on any of its lights ends', () => {
@@ -621,14 +638,14 @@ describe('a line that a storm brings down', () => {
       expect(new Set(dark.values()).size).toBeGreaterThan(6);
     });
 
-    it('has light again in the same order within six seconds, no place brighter too often', () => {
+    it('has light again in the same order within eight seconds, no place brighter too often', () => {
       cut();
       const dark = turns(start, 3000, false);
       power.repaired(start + 60_000, false);
-      const back = turns(start + 60_000, 7000, true);
+      const back = turns(start + 60_000, 9000, true);
       expect(back.size).toBe(lamps.length);
       expect(Math.max(...back.values())).toBeGreaterThan(4000);
-      expect(Math.max(...back.values())).toBeLessThan(6000);
+      expect(Math.max(...back.values())).toBeLessThan(8000);
       const order = [...dark.keys()];
       for (const [i, one] of order.entries())
         for (const other of order.slice(i + 1))
@@ -770,7 +787,8 @@ describe('a line that a storm brings down', () => {
       glow: [at(0)],
       parts: [[ring]],
       box: [west, y - reach, east, y + reach],
-      order: 1,
+      // In the middle of the ground that a line takes with it.
+      cell: (AREA.size * (AREA.size + 1)) / 2,
       starts: 9000,
       seed: 1,
     };
@@ -785,7 +803,10 @@ describe('a line that a storm brings down', () => {
     expect([shop(0), shop(20)]).toEqual([1, 0]);
     expect(flash()).toMatchObject([{ lng: at(0)[0], state: LampState.shop, own: true }]);
     expect(running()).toMatchObject([{ kind: 'generator', lng: at(8)[0] }]);
+    // It runs on until there is light from outside again.
     power.repaired(start + 20_000, false);
+    expect(running()).toHaveLength(1);
+    power.tick(start + 22_000, false);
     expect(power.running()).toEqual([]);
   });
 

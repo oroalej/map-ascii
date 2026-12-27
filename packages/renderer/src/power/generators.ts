@@ -7,7 +7,7 @@ import { project } from '../camera';
 import type { LightGrid } from '../life/lights';
 import { insidePolygon, type TilePoint } from '../raster/tile-space';
 import { OWN_MARK } from './mark';
-import { backAfter, type Outage } from './outage';
+import { litAfter, type Outage } from './outage';
 
 type LngLat = readonly [number, number];
 export type Generator = {
@@ -20,8 +20,8 @@ export type Generator = {
   /** The building's outline, in as many parts as tiles it lies in, in Mercator pixels at zoom 0 (`project`), and the box round it. */
   parts: readonly (readonly (readonly TilePoint[])[])[];
   box: readonly [west: number, north: number, east: number, south: number];
-  /** How far out in the dark it is (outage.ts `Block`), and how long after the cut it starts, ms. */
-  order: number;
+  /** Which cell of the dark it is in (outage.ts `Block`), and how long after the cut it starts, ms. */
+  cell: number;
   starts: number;
   seed: number;
 };
@@ -32,8 +32,9 @@ export const HOLDS_MS = FALTERS[3];
 const falters = (ms: number) => FALTERS.filter((at) => ms >= at).length;
 
 /** Whether it runs, and is to be seen and heard. It is shut off once the power is back there. */
-export const runs = ({ starts, order }: Generator, { block, since, back }: Outage, now: number) =>
-  now >= since + starts && (back === undefined || now < back + backAfter(block, order));
+export const runs = ({ starts, cell }: Generator, outage: Outage, now: number) =>
+  now >= outage.since + starts &&
+  (outage.back === undefined || now < outage.back + litAfter(outage, cell));
 /** Whether there is light from it. */
 export const lights = (generator: Generator, outage: Outage, now: number) =>
   runs(generator, outage, now) && falters(now - outage.since - generator.starts) % 2 === 0;

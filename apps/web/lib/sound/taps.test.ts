@@ -333,7 +333,7 @@ it('has a line come down with a bang, before the block goes dark', () => {
   const after = outage(true).map(({ after = 0 }) => after);
   expect(after).toEqual([...after].sort((a, b) => a - b));
   expect(new Set(after).size).toBe(3);
-  expect(names(outage(false))).toEqual(['hum', 'cheer']);
+  expect(names(outage(false))).toEqual(['hum', 'ballast', 'ballast', 'ballast', 'cheer']);
 });
 
 it('crackles at a line that is down, now loud and now hardly', () => {

@@ -4,7 +4,7 @@ import { project } from '../camera';
 import { metersPerCssPx } from '../grid';
 import { LifeBuilder } from '../life/geometry';
 import { left as tile } from '../life/testing/continuity';
-import { backAfter, cellAt, orderAt, settledAfter, type Outage } from '../power/outage';
+import { allLitAfter, cellAt, settledAfter, type Outage } from '../power/outage';
 import { sequenceOf } from '../power/sequence';
 import { metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import type { LiveTouch, Pen } from '../touch/touches';
@@ -15,18 +15,6 @@ const MIDDLE = 2048;
 const lamp = tileToLngLat(tile, { x: MIDDLE, y: MIDDLE });
 const { to, from } = localMetricProjection(lamp);
 
-/** A neighborhood of 240 m, whose three blocks from west to east have light again one after another. */
-const START = 1000;
-const outage = (back?: number): Outage => {
-  const [size, meters] = [120, 2];
-  const step = meters / metersPerCssPx({ lng: lamp[0], lat: lamp[1], zoom: 0 });
-  const [x, y] = project(...lamp, 0);
-  const order = Uint8Array.from({ length: size * size }, (_, i) => 1 + 127 * Math.floor((i % size) / 40)); // prettier-ignore
-  return {
-    ...{ id: 5, lamp, since: START, back, fault: { at: lamp, since: START } },
-    block: { west: x - 60 * step, north: y - 60 * step, step, size, order, far: 170, steps: 3 },
-  };
-};
 /** Houses of 8 by 7 m, 20 m apart. */
 const streets = (() => {
   const builder = new LifeBuilder();
@@ -40,6 +28,21 @@ const streets = (() => {
       );
   return [{ tile, life: builder.finish() }];
 })();
+
+/** A neighborhood of 240 m, whose three blocks from west to east have light again one after another. */
+const START = 1000;
+const block = (() => {
+  const [size, meters] = [120, 2];
+  const step = meters / metersPerCssPx({ lng: lamp[0], lat: lamp[1], zoom: 0 });
+  const [x, y] = project(...lamp, 0);
+  const order = Uint8Array.from({ length: size * size }, (_, i) => 1 + 127 * Math.floor((i % size) / 40)); // prettier-ignore
+  return { west: x - 60 * step, north: y - 60 * step, step, size, order, far: 170, steps: 3 };
+})();
+const sequence = sequenceOf(block, streets);
+const outage = (back?: number): Outage => ({
+  ...{ id: 5, lamp, since: START, back, fault: { at: lamp, since: START } },
+  ...{ block, sequence: () => sequence },
+});
 
 const heard = vi.fn<(at: readonly [number, number], houses: number) => void>();
 let cheers: Cheers;
@@ -61,32 +64,32 @@ const BACK = 60_000;
 /** Which of the three blocks it is in. */
 const blockOf = ({ at }: LiveTouch) => Math.floor((to(at)[0] + 120) / 80);
 
-it('has houses of one block after another cheer, once each has its light again', () => {
+it('has houses of one part after another cheer, once each has its light and its lamps again', () => {
   step(START + CHEERS.sought);
   const began = new Map<number, LiveTouch>();
   const when = new Map<number, number>();
-  for (let now = BACK; now < BACK + 9000; now += 50)
+  for (let now = BACK; now < BACK + 14_000; now += 50)
     for (const touch of step(now, BACK))
       if (!began.has(touch.id)) {
         began.set(touch.id, touch);
         when.set(touch.id, now);
-        const { block } = outage();
         // Their windows are lit by then, and that was a while ago (storm/sparks.test.ts).
-        const lit = BACK + backAfter(block, orderAt(block, touch.at));
+        const lit = BACK + settledAfter(outage(), cellAt(block, touch.at));
         expect(now).toBeGreaterThanOrEqual(lit + 1000 * CHEERS.after[0]);
-        expect(now).toBeLessThan(lit + 1000 * CHEERS.after[1] + 100);
+        expect(now).toBeLessThan(lit + CHEERS.turns + 1000 * CHEERS.after[1] + 100);
       }
-  const blocks = [0, 1, 2].map((block) => [...began.values()].filter((one) => blockOf(one) === block)); // prettier-ignore
-  for (const block of blocks) {
-    expect(block.length).toBeGreaterThanOrEqual(3);
-    expect(block.length).toBeLessThanOrEqual(CHEERS.shout);
-    expect(block.filter(({ bubble }) => bubble)).toHaveLength(CHEERS.speak);
-  }
+  const parts = heard.mock.calls.length;
+  expect(parts).toBeGreaterThanOrEqual(3);
+  expect(parts).toBeLessThanOrEqual(5);
+  expect(began.size).toBeGreaterThanOrEqual(3 * parts);
+  expect(began.size).toBeLessThanOrEqual(CHEERS.shout * parts);
+  expect([...began.values()].filter(({ bubble }) => bubble)).toHaveLength(CHEERS.speak * parts);
   for (const { bubble } of began.values()) if (bubble) expect(bubble).toMatchObject({ says: 'power', sign: true }); // prettier-ignore
-  expect(heard).toHaveBeenCalledTimes(3);
-  expect(heard.mock.calls.map(([at]) => Math.floor((to(at)[0] + 120) / 80))).toEqual([0, 1, 2]);
+  // From west to east, as the light comes back.
+  const firsts = [0, 1, 2].map((part) => Math.min(...[...began].filter(([, touch]) => blockOf(touch) === part).map(([id]) => when.get(id)!))); // prettier-ignore
+  expect(firsts).toEqual([...firsts].sort((a, b) => a - b));
   // Then they are quiet.
-  expect(step(BACK + 12_000, BACK)).toEqual([]);
+  expect(step(BACK + 14_000, BACK)).toEqual([]);
 });
 
 it('shouts twice, all round the roof and off it', () => {
@@ -140,29 +143,11 @@ it('is over before lightning may strike again, which waits for no visitor', () =
 
   cheers.clear();
   step(START + CHEERS.sought);
-  const over = BACK + backAfter(outage().block, 255) + 1000 * CHEERED;
+  const over = BACK + allLitAfter(outage()) + 1000 * CHEERED;
   let last = 0;
   for (let now = BACK; now < over + 3000; now += 30)
     for (const { age, draw } of step(now, BACK))
       draw!({ age, wide: 1, tall: 1.7, night: 1, mark: () => (last = now) } as Partial<Pen> as Pen);
   expect(last).toBeGreaterThan(BACK + 2000);
   expect(last).toBeLessThanOrEqual(over);
-});
-
-it('has the houses of a visitor’s own block cheer a part of it at a time, once the lamps there are on', () => {
-  const { block, ...rest } = outage(BACK);
-  const own = { ...block, steps: undefined };
-  const sequence = sequenceOf(own, streets);
-  const back = { ...rest, fault: undefined, block: own, sequence: () => sequence };
-  step(START + CHEERS.sought, undefined, { storm: false, outage: { ...back, back: undefined } });
-  const seen = new Set<number>();
-  for (let now = BACK; now < BACK + 12_000; now += 50)
-    for (const { id, at } of step(now, BACK, { storm: false, outage: back })) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      const lit = BACK + settledAfter(back, cellAt(own, at));
-      expect(now).toBeGreaterThanOrEqual(lit + 1000 * CHEERS.after[0]);
-    }
-  expect(heard.mock.calls.length).toBeGreaterThan(1);
-  expect(heard.mock.calls.length).toBeLessThanOrEqual(5);
 });

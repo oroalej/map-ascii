@@ -160,6 +160,9 @@ function lightAt(at: LngLat, reach: number): VisibleLamp {
 export class Power {
   /** Goes up with every change in what burns. */
   version = 0;
+  /** No lightning that strikes before then is to be seen, as the light comes back; and when it last was, ms. */
+  calm = -Infinity;
+  flashed = -Infinity;
   /** All there are, the latest last; besides the visitor's there is at most one. */
   private darks: Dark[] = [];
   private count = 0;
@@ -201,17 +204,12 @@ export class Power {
     const { own, now } = this;
     if (!own) return true;
     const { back } = own.outage;
-    return back !== undefined && now >= back + this.front(own.outage);
+    return back !== undefined && now >= back + allLitAfter(own.outage);
   }
   /** Whether a place has no power just now. */
   darkAt(at: LngLat, now = this.now) {
     return this.darks.some(({ outage }) => outAt(outage, at, now));
   }
-  /** How long the light takes to come back, to the last lamp. */
-  private front(outage: Outage) {
-    return allLitAfter(outage);
-  }
-
   /** Another number for every picture, as time goes by. */
   private picture() {
     const { now } = this;
@@ -219,11 +217,11 @@ export class Power {
     for (const dark of this.darks) {
       const { outage } = dark;
       const { since, back, fault, block } = outage;
-      const every: Partial<typeof OUTAGE.steps> = block.steps ? OUTAGE.steps : {};
       step += markOf(this.candles(dark));
       // The first of it is a picture too.
-      if (now >= since) step += 1 + pictures(now - since, darkAfter(block, 255), every.dark);
-      if (back !== undefined) step += pictures(now - back, this.front(outage), every.back);
+      if (now >= since)
+        step += 1 + pictures(now - since, darkAfter(block, 255), block.steps && OUTAGE.step);
+      if (back !== undefined) step += pictures(now - back, allLitAfter(outage));
       if (fault && now >= fault.since + FLARE.over) step++;
       if (fault?.burst) {
         // At most four turns each, and three steps to a turn.
@@ -267,7 +265,7 @@ export class Power {
       // Shown once more, as whoever was away meanwhile still sees some of the lamps dark.
       else if (
         outage.back !== undefined &&
-        now >= outage.back + Math.max(AFTER_MS, this.front(outage))
+        now >= outage.back + Math.max(AFTER_MS, allLitAfter(outage))
       )
         this.drop(dark);
     }
@@ -364,7 +362,7 @@ export class Power {
     }
     // Nothing gets brighter twice in a second: it waits until all its lamps are on again.
     const returns = ({ outage }: Dark) =>
-      orderAt(outage.block, at) > 0 && now < outage.back! + this.front(outage);
+      orderAt(outage.block, at) > 0 && now < outage.back! + allLitAfter(outage);
     if (this.darks.some(returns)) return undefined;
     const held = this.darks.filter(({ clicked, outage }) => clicked && outage.back === undefined);
     if (held.length >= CLICKED_MOST) this.restore(held[0]!.outage, now, still);
@@ -410,9 +408,8 @@ export class Power {
       lamp,
       block,
       since: line ? now + FLARE.dark : still ? now - OUTAGE.darkMs : now,
-      ...(line
-        ? { fault: { ...line, since: now } }
-        : { sequence: () => (sequence ??= sequenceOf(block, tiles)) }),
+      sequence: () => (sequence ??= sequenceOf(block, tiles)),
+      ...(line && { fault: { ...line, since: now } }),
     };
     const candlesFrom = line ? Infinity : still ? -Infinity : now;
     this.darks.push({ outage, clicked, away: 0, candlesFrom, junctions: new Map() });
@@ -457,7 +454,9 @@ export class Power {
     return true;
   }
   private restore(outage: Outage, now: number, still: boolean) {
-    outage.back = still ? now - this.front(outage) : now;
+    // Lightning, the light that comes back and lightning again: each waits for a second after the other.
+    outage.back = still ? now - allLitAfter(outage) : Math.max(now, this.flashed + 1000);
+    if (!still) this.calm = Math.max(this.calm, outage.back + allLitAfter(outage) + 1000);
     this.changed(now);
   }
   /**

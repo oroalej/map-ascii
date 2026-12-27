@@ -9,6 +9,7 @@ import { insidePolygon, metersPerUnit, tileToLngLat, type TilePoint } from '../r
 import type { Touch } from '../touch/touches';
 import { neighborsOf, OutageCrowd, type OutageScene } from './people';
 import type { Outage } from './outage';
+import { sequenceOf } from './sequence';
 
 /** The lamp, and the ground around it in meters east and south. */
 const MIDDLE = 2048;
@@ -26,17 +27,20 @@ const outage = (back?: number, storm = false): Outage => {
   const size = 80,
     step = 2 / metersPerCssPx({ lng: lamp[0], lat: lamp[1], zoom: 0 });
   const [x, y] = project(...lamp, 0);
+  const block = {
+    west: x - (size / 2) * step,
+    north: y - (size / 2) * step,
+    step,
+    size,
+    order: new Uint8Array(size * size).fill(100),
+    far: 110,
+  };
+  const sequence = sequenceOf(block, []);
   return {
     id: 3,
     lamp,
-    block: {
-      west: x - (size / 2) * step,
-      north: y - (size / 2) * step,
-      step,
-      size,
-      order: new Uint8Array(size * size).fill(100),
-      far: 110,
-    },
+    block,
+    sequence: () => sequence,
     since: START,
     ...(back !== undefined && { back }),
     ...(storm && { fault: { at: lamp, since: START } }),

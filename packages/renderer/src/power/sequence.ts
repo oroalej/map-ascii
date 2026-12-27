@@ -1,5 +1,5 @@
 /**
- * How the light comes back to a block after a brownout of the visitor's (SPEC.md §4 "Brownout"): to one
+ * How the light comes back to a block after a brownout, or to a neighborhood after a storm's (SPEC.md §4 "Brownout"): to one
  * house after another, outward from where it began, each with a flicker or two before it holds. The
  * lamps and the open street follow once the houses round them have light. Worked out once for each.
  *
@@ -21,9 +21,16 @@ export type BuiltTile = {
 };
 
 export const SEQUENCE = {
-  /** So long after one house comes the next, ms, or sooner where there are many: the last one after `most`. */
+  /**
+   * So long after one house comes the next, ms, or sooner where there are many: the last one after
+   * `most`, but no sooner than `least`, unless even so the last one took `longest`.
+   */
   apart: 140,
   most: 5000,
+  least: 15,
+  longest: 9000,
+  /** After a storm the first of them waits so long, ms: the crew's own light and the last arcs lit the ground just before. */
+  rests: 1000,
   /** The ground within so many cells of a house goes with it. */
   yard: 2,
   /** A lamp waits for the houses within so many cells: farther than its light reaches, and their yards. */
@@ -74,9 +81,11 @@ function housesOn({ west, north, step, size, order }: Block, tiles: readonly Bui
         if (!of[cell]) cells.push(cell);
         else if (from[of[cell]] !== nth) id = of[cell]!;
       };
+      const p = { x: 0, y: 0 };
       for (let row = Math.max(0, r0); row <= Math.min(size - 1, r1); row++)
         for (let col = Math.max(0, c0); col <= Math.min(size - 1, c1); col++) {
-          const p = { x: (col + 0.5 - left / step) / per, y: (row + 0.5 - top / step) / per };
+          p.x = (col + 0.5 - left / step) / per;
+          p.y = (row + 0.5 - top / step) / per;
           if (insidePolygon(rings, p)) take(col, row);
         }
       // A small one may lie between the middles of its cells.
@@ -125,23 +134,26 @@ function mostRound(values: Uint16Array, size: number, reach: number) {
 }
 
 export function sequenceOf(block: Block, tiles: readonly BuiltTile[]): Sequence {
-  const { order, size, far } = block;
-  const { apart, most, yard, round, tick, later, open } = SEQUENCE;
+  const { order, size, far, steps } = block;
+  const { apart, most, least, longest, yard, round, tick, later, open } = SEQUENCE;
+  const rests = steps ? SEQUENCE.rests : 0;
   const { of, count } = housesOn(block, tiles);
 
-  // The nearest first, by the way through the block.
-  const nearest = new Uint8Array(count + 1).fill(255);
+  // The nearest first, by the way through the block; in a neighborhood one block after another, and each by how far its houses are from the middle.
+  const nearest = new Float64Array(count + 1).fill(Infinity);
   of.forEach((house, cell) => {
-    if (house) nearest[house] = Math.min(nearest[house]!, order[cell]!);
+    if (!house) return;
+    const off = Math.hypot((cell % size) - size / 2, Math.floor(cell / size) - size / 2);
+    nearest[house] = Math.min(nearest[house]!, order[cell]! + off / size);
   });
   const turns = Array.from({ length: count }, (_, i) => i + 1).sort(
     (a, b) => nearest[a]! - nearest[b]! || a - b,
   );
-  const gap = Math.min(apart, most / Math.max(1, count));
+  const gap = Math.min(apart, Math.max(least, most / (count || 1)), longest / (count || 1));
   const starts = new Uint16Array(count + 1);
   const flicks = new Uint8Array(count + 1);
   turns.forEach((house, turn) => {
-    starts[house] = Math.round(turn * gap);
+    starts[house] = rests + Math.round(turn * gap);
     flicks[house] = 1 + (placeSeed(house, turn) % FLICKERS.length);
   });
 
@@ -155,7 +167,7 @@ export function sequenceOf(block: Block, tiles: readonly BuiltTile[]): Sequence 
   let takes = 0;
   order.forEach((way, cell) => {
     if (!way) return;
-    const after = last[cell] ? last[cell] + later : ((way / 255) * far * 1000) / open;
+    const after = last[cell] ? last[cell] + later : rests + ((way / 255) * far * 1000) / open;
     street[cell] = Math.ceil(after / tick);
     const house = of[cell]!;
     first[cell] = house ? starts[house]! : street[cell] * tick;

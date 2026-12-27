@@ -1,6 +1,6 @@
 /**
- * The cheers when the power is back (SPEC.md §4 "Storms"): as one block after another has light again
- * (power/outage.ts), some of its houses shout for joy, seen from above as short strokes that fly off
+ * The cheers when the power is back (SPEC.md §4 "Storms"): as one part after another has light again
+ * (power/sequence.ts), some of its houses shout for joy, seen from above as short strokes that fly off
  * all round the roof, twice, and a few of them say it in a bubble.
  */
 import type { EmojiMood } from '@atlas/shared';
@@ -20,9 +20,7 @@ export const CHEERS = {
   zoom: 16.6,
   /** How long after the light went out its houses are looked up, ms: that takes a moment. */
   sought: 3500,
-  /** Blocks whose light comes back within so long of each other cheer together, ms. */
-  together: 500,
-  /** Those of a block of the visitor's, whose light comes back house by house, do at every so many ms. */
+  /** The light comes back house by house; they do at every so many ms. */
   turns: 1800,
   /** Of each of them so many houses shout, and so many say something; so far from one another, m, and at least so many characters. */
   shout: 6,
@@ -42,7 +40,8 @@ export const CHEERS = {
   bubble: [2.6, 3.6],
 } as const;
 /** By when the last shout of a block is over, s after its light: lightning waits for it (storm/cuts.ts). */
-export const CHEERED = CHEERS.after[1] + (CHEERS.times - 1) * CHEERS.again + CHEERS.lasts;
+export const CHEERED =
+  CHEERS.turns / 1000 + CHEERS.after[1] + (CHEERS.times - 1) * CHEERS.again + CHEERS.lasts;
 const MOODS: readonly EmojiMood[] = ['party', 'festive', 'happy'];
 const COLORS = [0xffe48a, 0xffc94d, 0xd99a3a] as const;
 
@@ -106,9 +105,8 @@ export class Cheers implements Sight {
     this.homes = [];
     // Lightning doesn't wait for the light of a visitor's own brownout, and all three would be too much at once.
     if (storm && !fault) return;
-    // Where one house after another has light again, those of a whole part of the block cheer at once.
-    const turn = (ms: number) =>
-      outage.sequence ? Math.ceil(ms / CHEERS.turns) * CHEERS.turns : ms;
+    // One house after another has light again, but those of a whole part of it cheer at once.
+    const turn = (ms: number) => Math.ceil(ms / CHEERS.turns) * CHEERS.turns;
     const { homes, lngLat } = homesRound(lamp, streets(), fault ? AREA.reach : block.far);
     this.homes = homes
       .flatMap((ring): Home[] => {
@@ -129,7 +127,7 @@ export class Cheers implements Sight {
   private rouse(back: number, { now, bounds, camera }: SightScene) {
     while (this.homes.length && now >= back + this.homes[0]!.after) {
       const { after } = this.homes[0]!;
-      const next = this.homes.findIndex((home) => home.after > after + CHEERS.together);
+      const next = this.homes.findIndex((home) => home.after > after);
       const lit = this.homes.splice(0, next < 0 ? this.homes.length : next);
       // Whoever looks at it only later finds them quiet.
       if (now > back + after + 1000) continue;

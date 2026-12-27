@@ -518,8 +518,8 @@ function powerOf(tap: Extract<Interaction, { kind: 'lamp' | 'outage' }>): Answer
   return [
     ...(late ? [{ name: 'bang' } as const] : []),
     { name: tap.on ? 'clunk' : 'hum', ...(late && { after: late }) },
-    // The light flickers in one house after another before it stays; a storm's comes on street by street.
-    ...(tap.on || tap.cause ? [] : FLICKER),
+    // The light flickers in one house after another before it stays.
+    ...(tap.on ? [] : FLICKER),
     ...(tap.crowd ? [voices] : []),
   ];
 }

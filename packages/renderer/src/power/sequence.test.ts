@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { LifeLine } from '../life/geometry';
 import { EXTENT, metersPerUnit } from '../raster/tile-space';
+import { areaAround } from './area';
 import { blockAt } from './block';
 import {
   allLitAfter,
@@ -11,7 +12,7 @@ import {
   settledAfter,
   type Outage,
 } from './outage';
-import { sequenceOf, type BuiltTile } from './sequence';
+import { SEQUENCE, sequenceOf, type BuiltTile } from './sequence';
 import { gridOf, place, type Meters } from './testing/streets';
 
 const { tile, life } = gridOf(LifeLine.roadMinor, 120, 80);
@@ -39,9 +40,9 @@ const outage = (middles: readonly Meters[]) => {
 };
 const cell = ({ block }: Outage, at: Meters) => cellAt(block, place(at));
 /** When what is dark at first gets light, ms after the power is back. */
-const rises = (dark: (now: number) => boolean) => {
+const rises = (dark: (now: number) => boolean, until = 9000) => {
   const at: number[] = [];
-  for (let ms = -20, was = true; ms < 9000; ms += 20) {
+  for (let ms = -20, was = true; ms < until; ms += 20) {
     const now = dark(BACK + ms);
     if (was && !now) at.push(ms);
     was = now;
@@ -99,4 +100,29 @@ it('takes no longer where the houses are many, and goes by the distance where th
   const [near, far] = [[-44, -25], [50, -60]].map((at) => litAfter(back, cell(back, at as [number, number]))); // prettier-ignore
   expect(near).toBeLessThan(far!);
   expect(rises((now) => darkNow(back, cell(back, [50, -60]), now)).length).toBe(1);
+});
+
+it('goes from house to house over a whole neighborhood too, one block after another', () => {
+  const street = Array.from({ length: 320 }, (_, i): Meters => [(i % 40) * 11 - 220, Math.floor(i / 40) * 80 - 305]); // prettier-ignore
+  const tiles = town(street.flatMap(([x, y]): Meters[] => [[x, y], [x, y + 26]])).map((of) => ({ tile, life: of })); // prettier-ignore
+  const block = areaAround({ at: place([0, 0]), center: place([0, 4]) }, tiles);
+  const sequence = sequenceOf(block, tiles);
+  const back: Outage = { id: 1, lamp: place([0, 0]), block, since: 0, back: BACK, sequence: () => sequence }; // prettier-ignore
+  const inside = street.filter((home) => cell(back, home) >= 0);
+  expect(inside.length).toBeGreaterThan(80);
+  const all = inside.map((home) => {
+    const at = cell(back, home);
+    const own = rises((now) => darkNow(back, at, now), 14_000);
+    expect(own.length).toBeGreaterThan(1);
+    // The house, its lamps, and the cheers over it after those.
+    const times = [...own, litAfter(back, at)];
+    times.forEach((time, i) => expect((times[i + 2] ?? Infinity) - time).toBeGreaterThan(1000));
+    return { first: own[0]!, order: block.order[at]! };
+  });
+  // The crew's own light has only just gone out.
+  expect(Math.min(...all.map(({ first }) => first))).toBeGreaterThanOrEqual(SEQUENCE.rests);
+  expect(new Set(all.map(({ first }) => first)).size).toBeGreaterThan(60);
+  for (const { first, order } of all)
+    for (const other of all) if (other.order > order) expect(other.first).toBeGreaterThanOrEqual(first); // prettier-ignore
+  expect(allLitAfter(back)).toBeLessThan(12_000);
 });
