@@ -377,8 +377,9 @@ void main() {
 
 /**
  * The rain in each character: how deep in a sheet it is (red), the letter of the drop in it after 0 for
- * none (green), how much lamps shine on that (blue), and how bright it is (alpha), or without one
- * how far it rains there at all. All four are the same all over a character, so they are worked out here once, not in the print for each of its pixels.
+ * none (green), how much lamps shine on that (blue), and how bright it is (alpha), or without one how
+ * far it rains there at all. All four are the same all over a character, so they are worked out here
+ * once, not in the print for each of its pixels.
  */
 export const dropsFragment = /* glsl */ `#version 300 es
 precision highp float;
