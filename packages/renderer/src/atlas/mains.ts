@@ -268,8 +268,8 @@ const switched = (atlas: AtlasState, [lng, lat]: LngLat, on: boolean) => {
   if (Math.random() < 0.4) feelAt(atlas, [lng, lat], [on ? 'happy' : 'confused'], 12, 1);
 };
 
-const switchLamp = (atlas: AtlasState, lamp: LampFixture) => {
-  const went = atlas.mains.power!.press(lamp, performance.now(), !lifeActive(atlas));
+export const switchLamp = (atlas: AtlasState, lamp: LampFixture, clicked?: number) => {
+  const went = atlas.mains.power!.press(lamp, performance.now(), !lifeActive(atlas), clicked);
   atlas.drawDirty = true;
   if (went === 'cut') return cutPower(atlas, lamp);
   if (went === 'back') return reportOutage(atlas, false, atlas.mains.power!.revived!);
@@ -281,8 +281,9 @@ export const lampAnswers = (
   atlas: AtlasState,
   lamp: LampFixture | undefined,
   feature: FeatureInfo | null,
+  clicked?: number,
 ) => {
   if (!lamp || (feature && factual(atlas, feature))) return false;
-  if (!atlas.lost && !atlas.destroyed && !inPast(atlas)) switchLamp(atlas, lamp);
+  if (!atlas.lost && !atlas.destroyed && !inPast(atlas)) switchLamp(atlas, lamp, clicked);
   return true;
 };

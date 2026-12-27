@@ -277,6 +277,24 @@ describe('a switched streetlight', () => {
     expect(power.version).toBe(version);
   });
 
+  it('counts quick clicks by their own clock, and has the lamp light up once in a second meanwhile', () => {
+    const rises: number[] = [];
+    const clicks = [0, 150, 300, 450];
+    for (let now = start, was = true; now < start + 6000; now += 10) {
+      if (start + clicks[0]! <= now) power.press(post(0), now, false, clicks.shift());
+      power.tick(now, false);
+      const on = burns(0) > 0;
+      if (on && !was) rises.push(now - start);
+      was = on;
+    }
+    // It blinks thrice as it comes on, and then waits.
+    const again = rises.filter((ms) => ms > 450);
+    expect(again[0]! - rises[0]!).toBeGreaterThanOrEqual(1000);
+    expect(burns(0)).toBe(1);
+    // The fifth is handled late, but was made in time.
+    expect(power.press(post(0), start + 9000, false, 4900)).toBe('cut');
+  });
+
   it('blows the fuse of its block at the fifth click in five seconds, not at slower ones', () => {
     const press = (every: number) =>
       [0, 1, 2, 3, 4].map((i) => power.press(post(0), start + i * every, false));

@@ -47,9 +47,9 @@ type Light = Unlit[number];
 type Switched = {
   at: LngLat;
   on: boolean;
-  /** Since when it blinks, ms. */
+  /** Since when it is lit, blinking at first, ms. */
   since: number;
-  /** When it was last switched, for `FUSE`. */
+  /** When it was last clicked, for `FUSE`. */
   times: number[];
 };
 /** One brownout, and what of it goes by its own clock. */
@@ -230,7 +230,7 @@ export class Power {
       }
       step += turnsOf(outage, now);
     }
-    for (const { since } of this.switched) step += blinks(now - since);
+    for (const { since } of this.switched) step += +(now >= since) + blinks(now - since);
     return step;
   }
   private changed(now: number) {
@@ -295,20 +295,22 @@ export class Power {
   /**
    * Someone clicked a lamp: it goes `on` or `off`, or the light comes `back` to its block (`revived`), or it was
    * once too often, and the power is to be `cut`. Undefined while the light is on its way there, or
-   * has only just gone.
+   * has only just gone. `clicked`: when that was, by the clicks' own clock.
    */
-  press({ base: at }: LampFixture, now: number, still: boolean) {
+  press({ base: at }: LampFixture, now: number, still: boolean, clicked = now) {
     if (this.darkAt(at, now)) return this.wake(at, now, still) ? 'back' : undefined;
     let lamp = this.of(at);
     if (!lamp) this.switched.push((lamp = { at, on: true, since: -Infinity, times: [] }));
-    lamp.times = [...lamp.times.filter((time) => now - time <= FUSE.ms), now];
+    lamp.times = [...lamp.times.filter((time) => clicked - time <= FUSE.ms), clicked];
     if (lamp.times.length >= FUSE.times && this.whole) {
       this.switched = this.switched.filter((other) => other !== lamp);
       return 'cut';
     }
     lamp.on = !lamp.on;
-    lamp.since = lamp.on && !still ? now : -Infinity;
-    if (lamp.on && !still) this.blinksUntil = now + BLINK_MS;
+    // However quickly it is clicked, it lights up once in a second.
+    if (still) lamp.since = -Infinity;
+    else if (lamp.on) lamp.since = lamp.since > now ? lamp.since : Math.max(now, lamp.since + 1000);
+    if (lamp.on && !still) this.blinksUntil = lamp.since + BLINK_MS;
     this.changed(now);
     return lamp.on ? 'on' : 'off';
   }
@@ -505,7 +507,7 @@ export class Power {
       if (lamp.state !== LampState.working && lamp.state !== LampState.flicker) return [lamp];
       const switched = this.of(at);
       if (!switched) return [lamp];
-      if (!switched.on || blinksDark(now - switched.since)) return [];
+      if (!switched.on || now < switched.since || blinksDark(now - switched.since)) return [];
       return [{ ...lamp, state: LampState.working, seed: tinted(lamp) }];
     });
     for (const generator of outage?.generators ?? [])

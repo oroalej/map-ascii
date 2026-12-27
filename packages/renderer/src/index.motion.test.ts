@@ -2698,6 +2698,27 @@ describe('live motion preference', () => {
       atlas.project([lng, lat]).forEach((px, i) => expect(px).toBeCloseTo(lamp[i]!, 1));
     });
 
+    it('count every quick click, however late the picture says that they are the lamp’s', async () => {
+      const heard = await night();
+      const reads: (() => void)[] = [];
+      vi.mocked(TouchModule.readGround).mockImplementation((_reads, _at, _frame, done) => {
+        reads.push(() => done(undefined, under));
+      });
+      const click = (clicked: number) => input.intents!.tap(lamp, 'mouse', clicked);
+      for (const ms of [0, 150, 300]) click(ms);
+      expect([reads.length, heard.mock.calls.length]).toEqual([1, 0]);
+      run(3000);
+      reads[0]!();
+      expect(heard.mock.calls.map(([{ kind, on }]) => [kind, on])).toEqual([['lamp', false], ['lamp', true], ['lamp', false]]); // prettier-ignore
+      // The next ones wait for nothing; by their own clock they are quick, though the map is not.
+      run(3000);
+      click(450);
+      run(3000);
+      click(600);
+      expect(reads).toHaveLength(1);
+      expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'outage', on: true });
+    });
+
     it.each([
       ['with Life', {}],
       ['with the map at rest', { reducedMotion: true }],
