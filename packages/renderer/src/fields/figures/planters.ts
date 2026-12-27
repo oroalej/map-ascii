@@ -351,6 +351,7 @@ const own = figuresOf<'plants' | 'stretches' | 'hat' | 'face' | 'waves' | 'sheaf
 
 /** People of the map's own (drawings/figures/people.ts), in the hat of those who plant. */
 const hatted = (name: 'adult' | 'idle' | 'seated'): Figure => ({
+  walks: name === 'adult',
   key: `planter:${name}`,
   sizes: own.hat.sizes.map((hats, size) =>
     (ARTS[name][size] ?? ARTS[name].at(-1)!).map((art) => layered([art, hats[0]!])),

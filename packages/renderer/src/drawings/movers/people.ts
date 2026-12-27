@@ -181,9 +181,9 @@ function person(
     if (waits && !pose) pen.aside = turned < 0.2 ? -1 : turned < 0.4 ? 1 : 0;
   }
   if (size > 1) worn &= TELLING;
-  // Whoever glides walks as smoothly; the others, and those who stand up, take turns at their steps.
+  // Whoever glides walks as smoothly; the others take turns at their steps.
   const walks = drawn === 'adult' || drawn === 'child' || drawn === 'haul';
-  const gait = walks && at && pen.glides && !pen.stand && gaitOf(pen, at, child);
+  const gait = walks && at && pen.glides && gaitOf(pen, at, child);
   if (gait) step = FLAP_PASSING;
   const [, ...colors] = SERVED[hand as PeddlerServing] ?? [];
   if (colors.length)
@@ -224,15 +224,17 @@ function person(
     ...(directs && wand && size < 3 ? [LIT_WAND] : []),
   ];
   const all = own.length ? [...(wears ?? []), ...own] : wears;
+  const busy = !!load || !!hand || drawn === 'haul';
   if (pen.stand) {
     const own = typeof drawn === 'string' && !all.length ? drawn : undefined;
-    pen.form = pen.stand.personForm(pen, own, size, step, worn, FIGURE_HEIGHT_M[look.figure]);
+    const swings = !!gait && !!gait.far && !busy;
+    pen.form = pen.stand.personForm(pen, own, size, step, worn, FIGURE_HEIGHT_M[look.figure], swings); // prettier-ignore
   }
   const [before, tying] = [count, pen.tying];
   pen.tying ||= !!gait;
   figure(pen, drawn, step, x, y, shirt, officer ? OFFICER.legs : legs, 0, crown, worn, size, undefined, all); // prettier-ignore
   if (gait) {
-    if (count > before) limbs(pen, gait, who, shirt, child, !!load || !!hand || drawn === 'haul'); // prettier-ignore
+    if (count > before) limbs(pen, gait, who, shirt, child, busy); // prettier-ignore
     if (!(pen.tying = tying)) pen.tied = undefined;
   }
   if (leans) [pen.body, pen.nearer] = [false, 0];

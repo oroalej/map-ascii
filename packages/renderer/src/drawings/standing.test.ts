@@ -25,7 +25,7 @@ vi.mock('../gpu', async (load) => ({
 }));
 vi.mock('../passes', () => ({ lifeCellBits: [] }));
 
-type Instance = { col: number; row: number; cols: number; rows: number; flags: number; behind: number }; // prettier-ignore
+type Instance = { col: number; row: number; cols: number; rows: number; flags: number; behind: number; light: number }; // prettier-ignore
 let drawn: Instance[] = [];
 /** How many drawings were put on the sheet. */
 let put = 0;
@@ -39,7 +39,7 @@ const gl = new Proxy(
           ? (_: number, __: number, data: Float32Array) => {
               drawn = Array.from({ length: data.length / STRIDE }, (_, i) => {
                 const at = data.subarray(i * STRIDE);
-                return { col: at[0]!, row: at[1]!, cols: at[4]!, rows: at[5]!, flags: at[9]!, behind: at[12]! }; // prettier-ignore
+                return { col: at[0]!, row: at[1]!, cols: at[4]!, rows: at[5]!, flags: at[9]!, behind: at[12]!, light: 1 - (at[2]! % 1) }; // prettier-ignore
               });
             }
           : name === 'texSubImage2D'
@@ -63,7 +63,7 @@ const agent = (x: number, y: number, over: Partial<VisibleAgent> = {}): VisibleA
 const vehicle = (x: number, y: number, over: Partial<VisibleAgent> = {}) =>
   agent(x, y, { kind: 'vehicle', vehicle: 'bus', paint: 3, inspectionId: 7, ...over });
 
-const frameOf = (agents: VisibleAgent[], tilt: number) => {
+const frameOf = (agents: VisibleAgent[], tilt: number, time = 0) => {
   const view: View = {
     camera,
     dpr: 1,
@@ -93,6 +93,7 @@ const frameOf = (agents: VisibleAgent[], tilt: number) => {
     clock: { at: 0 },
     heldLife: new Set(),
     tilt: tiltOf(tilt, view),
+    time,
     shown: {},
     stand,
   } as unknown as DrawingFrame;
@@ -102,9 +103,9 @@ const targets = {
   sub: { classTex: {}, attrTex: {} },
   subBase: { classTex: {}, attrTex: {} },
 } as CellTargets;
-const draw = (agents: VisibleAgent[], tilt = 30) => {
+const draw = (agents: VisibleAgent[], tilt = 30, time = 0) => {
   drawn = [];
-  const frame = frameOf(agents, tilt);
+  const frame = frameOf(agents, tilt, time);
   drawMoving(gl, programs, targets, frame);
   return { all: drawn, frame };
 };
@@ -164,6 +165,28 @@ describe('whoever moves, while the map leans', () => {
     expect(out).toBeGreaterThan(1);
     expect(farther).toBeGreaterThan(out!);
   });
+
+  it.each([-9, 9])(
+    'walks with hands and feet of their own, that lean with them, %i m down',
+    (y) => {
+      const steps = Array.from({ length: 40 }, (_, i) => {
+        const flap = (i >> 3) & 3;
+        const people = [{ figure: 'adult', paint: 3, lateral: 0, back: 0, flap }] as const;
+        return draw([agent(4 + i / 25, y, { inspectionId: 8, flap, people })], 30, 9 + i / 30).all;
+      }).slice(10);
+      const limbs = steps.map((all) => all.filter(({ cols }) => cols === 3));
+      expect(Math.max(...limbs.map(({ length }) => length))).toBeGreaterThanOrEqual(3);
+      for (const [i, all] of steps.entries()) {
+        expect(up(all)).toHaveLength(all.length);
+        const body = all.find(({ cols }) => cols > 3)!;
+        for (const limb of limbs[i]!) {
+          expect(limb.light).toBeCloseTo(body.light);
+          const off = [limb.col + 1.5 - body.col - body.cols / 2, limb.row + 1.5 - body.row - body.rows / 2]; // prettier-ignore
+          expect(Math.hypot(...off)).toBeLessThan(5);
+        }
+      }
+    },
+  );
 
   it('is only put on the sheet once for as long as nothing changes', () => {
     const all = [vehicle(13, 5), agent(-9, 7, { inspectionId: 8 })];

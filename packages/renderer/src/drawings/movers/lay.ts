@@ -8,7 +8,7 @@ import { CellBit } from '../../life/config';
 import { whoIs } from '../../life/headwear';
 import { flashLit } from '../../life/lamps';
 import { WAND } from '../../life/lights';
-import { FIGURE_HEIGHT_M } from '../../life/people';
+import { FIGURE_HEIGHT_M, FLAP_PASSING } from '../../life/people';
 import { isAfloat, isAloft } from '../../life/pointed';
 import { ProcessionGlyph } from '../../life/procession-glyphs';
 import type { VisibleAgent } from '../../life/simulate';
@@ -24,6 +24,7 @@ import { leaveOut } from './broken';
 import { diggerArm } from './digger';
 import { face, held, lowAt, pxOf } from './facing';
 import { BUMP, LAMPED, SWING, TALL, WOBBLE } from './figures';
+import { gaitOf, limbs } from './gait';
 import { beat, courseOf, idOf, ownOf } from './known';
 import { glare, lamplight, WANDLIGHT } from './lights';
 import { abreast, add, count, drawn, folk, list, vehicles } from './list';
@@ -105,7 +106,10 @@ function parts(pen: Pen, agent: VisibleAgent, drawn: readonly Drawn[], x: number
     const [paint, accent = paint, crown = paint] = colors;
     pen.flags = terrain | (bare ? Flag.bare : 0);
     const [px, py] = [x + pen.fx * ahead + pen.rx * right, y + pen.fy * ahead + pen.ry * right];
-    figure(pen, one, step, px, py, paint, accent, 0, crown);
+    const gait = one.walks && pen.glides ? gaitOf(pen, agent, false) : undefined,
+      first = count;
+    figure(pen, one, gait ? FLAP_PASSING : step, px, py, paint, accent, 0, crown);
+    if (gait && count > first) limbs(pen, gait, pen.who!, paint, false, drawn.length > 1);
     pen.base = before;
   }
   pen.tying = false;

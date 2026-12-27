@@ -49,10 +49,12 @@ export const personForm = (
   step: number,
   worn: number,
   height: number,
+  /** Their hands are laid out by themselves. */
+  swings = false,
 ): Form => {
   const way = Math.round(heading(pen) * 8) + pen.aside + pen.spin;
-  const look = { name, size, step, worn, way, cell: [pen.wide, pen.tall] } as const;
-  return formOf(pen, name ? '' : `${way & 7}`, height, (flat, lean, reach) =>
+  const look = { name, size, step, worn, way, swings, cell: [pen.wide, pen.tall] } as const;
+  return formOf(pen, name ? (swings ? 'swings' : '') : `${way & 7}`, height, (flat, lean, reach) =>
     standPerson(flat, look, lean, reach),
   );
 };
@@ -70,12 +72,16 @@ export const bodyForm = (pen: Pen, name: string, height: number): Form | undefin
 /** Whatever has no side of its own, and only is up there: what somebody holds, smoke, a canopy. */
 export const liftedForm = (pen: Pen, casts?: Casting): Form | undefined => {
   const high = pen.base + (casts?.up ?? 0);
-  if (high < LEAST) return;
-  return {
-    key: 'up',
-    from: high,
-    to: high,
-    tips: pen.tips,
-    make: (flat) => lifted(flat, [0, 0], raisedOf(high)),
-  };
+  return high < LEAST ? undefined : upForm(pen, high);
 };
+
+/** A hand or a foot (movers/gait.ts), so high up on somebody. */
+export const limbForm = (pen: Pen, up: number): Form => upForm(pen, pen.base + up);
+
+const upForm = ({ tips }: Pen, high: number): Form => ({
+  key: 'up',
+  from: high,
+  to: high,
+  tips,
+  make: (flat) => lifted(flat, [0, 0], raisedOf(high)),
+});

@@ -4,8 +4,10 @@
  * then swings ahead, together with the hand on the other side. Drawings that take turns can't do that:
  * a whole body that jumps by characters flickers.
  */
+import { FIGURE_HEIGHT_M } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
 import { Flag } from '../../shaders/drawings/agents';
+import { isUpright } from '../../tilt';
 import { artStamp } from '../stamps';
 import { wayOf } from './facing';
 import { frames, type Gait, gaits, GONE, idOf, ownOf } from './known';
@@ -109,8 +111,14 @@ export function limbs(
   const body = count - 1;
   const x = middleAt(body * STRIDE, 0) * pen.box[0] - pen.offset[0]!,
     y = middleAt(body * STRIDE, 1) * pen.box[1] - pen.offset[1]!;
-  const put = ({ key, draw }: ReturnType<typeof part>, ahead: number, aside: number) =>
+  // On a map that leans a foot is on the ground. A hand is half way up whoever is seen from their feet
+  // to their head, and beside the shoulders of whoever is seen from above (stand/people.ts).
+  const lean = pen.stand?.awayOf(pen.frame, body);
+  const up = FIGURE_HEIGHT_M[child ? 'child' : 'adult'] * (lean && isUpright(...lean) ? 0.5 : 1);
+  const put = ({ key, draw }: ReturnType<typeof part>, ahead: number, aside: number, high = 0) => {
+    pen.form = pen.stand?.limbForm(pen, high);
     add(pen, key, draw, x + (cos * ahead - sin * aside) * unit, y + (sin * ahead + cos * aside) * unit, paint, paint, paint); // prettier-ignore
+  };
   pen.limbOf = body;
   pen.flags |= Flag.bare;
   for (let side = -1; side <= 1; side += 2) {
@@ -119,8 +127,9 @@ export function limbs(
     if (busy || !hand) continue;
     // It goes with the foot on the other side; their shoulders are drawn a little behind their head.
     const swing = side * Math.cos(2 * Math.PI * at) * far * swings - (level ? 0.2 : 0);
-    put(HAND, swing, side * out);
-    if (level && Math.abs(swing) > 1.5) put(SLEEVES[+(side * cos > 0)]!, swing - Math.sign(swing), side * out); // prettier-ignore
+    put(HAND, swing, side * out, up);
+    // Whoever stands up has arms.
+    if (level && !pen.stand && Math.abs(swing) > 1.5) put(SLEEVES[+(side * cos > 0)]!, swing - Math.sign(swing), side * out); // prettier-ignore
   }
   pen.limbOf = -1;
   pen.flags = flags;

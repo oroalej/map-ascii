@@ -31,6 +31,8 @@ export type Look = {
   worn: number;
   /** Which way they head, in eighths of a turn clockwise from the right of the screen. */
   way: number;
+  /** Their hands go by themselves (movers/gait.ts), so they aren't drawn here. */
+  swings?: boolean;
   /** How large a character is, m. */
   cell: readonly [wide: number, tall: number];
 };
@@ -117,7 +119,7 @@ const shirt: Mark = [Role.paint, '8'],
 type Row = readonly (Mark | undefined)[];
 
 /** Somebody, from their shoes to their hat, `child` or not. */
-function draw(body: Body, { name, size, step, worn, way }: Look, child: boolean) {
+function draw(body: Body, { name, size, step, worn, way, swings }: Look, child: boolean) {
   const { far, eye } = body;
   const count = far + 1,
     [least, head] = BUILDS[Math.min(count, BUILDS.length - 1)]!,
@@ -162,7 +164,7 @@ function draw(body: Body, { name, size, step, worn, way }: Look, child: boolean)
     let sides: Row = [];
     if (wide && arms !== 'up') {
       if (shoulders) sides = arms === 'out' ? [arm('-'), arm('-')] : [arm('/'), arm('\\')];
-      else if (wide > 1 && up === top - 1 && arms !== 'out') sides = [hand, hand];
+      else if (wide > 1 && up === top - 1 && arms !== 'out' && !swings) sides = [hand, hand];
     }
     if (arms === 'one') sides = [sides[0], undefined];
     body.row(up, [sides[0], ...all, sides[1]]);

@@ -653,7 +653,12 @@ for (const [name, [glyphs]] of Object.entries(SERVED))
  * A figure that comes with whoever draws it and not with the map, so that what only a few places
  * have is loaded there (fields/figures.ts). It turns as the others do (`FACINGS`).
  */
-export type Figure = { key: string; sizes: Sizes };
+export type Figure = {
+  key: string;
+  sizes: Sizes;
+  /** Somebody on their way, whose hands and feet can go by themselves (movers/gait.ts). */
+  walks?: boolean;
+};
 /** The figures of a text, each known by `of` and its name. */
 export const figuresOf = <Name extends string>(of: string, text: string) =>
   Object.fromEntries(
