@@ -376,7 +376,7 @@ it('switches the flashlight with F too, open or closed, where a mouse can carry 
 it('sets the time, wind, month, season, quality and tilt in one click, and flips each toggle', async () => {
   await mount(DESKTOP);
   pick('Time', '12:00');
-  pick('Wind', 'Storm');
+  pick('Rain', 'Storm');
   pick('Month', 'Apr');
   pick('Season', 'Winter');
   pick('Quality', 'Low');
@@ -600,11 +600,11 @@ it('while closed, says what is not live and takes it all back in one click', asy
   act(() => useLifeStore.setState({ time: 'night', wind: 'storm', month: 4, season: 'winter' }));
   expect(status()).toBeUndefined();
   click('Menu');
-  expect(status()).toBe('Showing 22:00 · wind: storm · April · Winter');
+  expect(status()).toBe('Showing 22:00 · storm · April · Winter');
   act(() => useLifeStore.setState({ time: 1430 }));
-  expect(status()).toBe('Showing 23:50 · wind: storm · April · Winter');
+  expect(status()).toBe('Showing 23:50 · storm · April · Winter');
   act(() => useLifeStore.setState({ time: 'live' }));
-  expect(status()).toBe('Showing wind: storm · April · Winter');
+  expect(status()).toBe('Showing storm · April · Winter');
   focus(button('Back to live'));
   click('Back to live');
   expect(useLifeStore.getState()).toMatchObject({ time: 'live', wind: 'live', season: 'auto' });
@@ -694,7 +694,7 @@ it('says why the wind, life, speech, emoji and events cannot be used', async () 
   expect(useLifeStore.getState().enabled).toBe(true);
   expect(events()).toBe('Off while your system asks for reduced motion.');
   expect(described(group('Wind'))).toBe('Still while your system asks for reduced motion.');
-  expect(radio('Wind', 'Storm').disabled).toBe(true);
+  expect(radio('Wind', 'Gusty').disabled).toBe(true);
   expect(described(group('Rain'))).toBe('None while your system asks for reduced motion.');
   expect(radio('Time', '22:00').disabled).toBe(false);
 });
@@ -716,10 +716,44 @@ it('names the rain that falls, and says why none does', async () => {
   expect(note()).toBeUndefined();
   fall('drizzle');
   expect(note()).toBe('The sun is down, so it only drizzles.');
-  pick('Rain', 'Live');
-  pick('Wind', 'Storm');
-  expect(note()).toBe('The storm brings its own.');
-  expect(radio('Rain', 'Drizzle').disabled).toBe(true);
+});
+
+it('has a storm as the hardest rain, which brings its wind until another rain or wind is picked', async () => {
+  await mount(DESKTOP);
+  const chosen = (name: string) =>
+    [...group(name)!.querySelectorAll('label')].find((l) => l.querySelector('input')!.checked)
+      ?.textContent;
+  const shows = () => [chosen('Wind'), chosen('Rain')];
+  const choices = [...group('Rain')!.querySelectorAll('label')].map((l) => l.textContent);
+  expect(choices.slice(-3)).toEqual(['Downpour', 'Storm', 'In sunshine']);
+  expect([...group('Wind')!.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+    ...['Live', 'Calm', 'Breeze', 'Gusty'],
+  ]);
+
+  pick('Wind', 'Calm');
+  pick('Rain', 'Drizzle');
+  pick('Rain', 'Storm');
+  expect(useLifeStore.getState().wind).toBe('storm');
+  expect(shows()).toEqual([undefined, 'Storm']);
+  expect(described(group('Wind'))).toBe('Storm wind');
+  expect(described(group('Rain'))).toBeUndefined();
+  // Another rain ends it, and the wind is the one from before.
+  pick('Rain', 'Steady');
+  expect(shows()).toEqual(['Calm', 'Steady']);
+  expect(described(group('Wind'))).toBeUndefined();
+  // So does another wind, and the rain is the one from before.
+  pick('Rain', 'Storm');
+  pick('Wind', 'Gusty');
+  expect(shows()).toEqual(['Gusty', 'Steady']);
+  // A storm that was saved on an earlier visit has no wind from before it.
+  act(() => useLifeStore.setState({ wind: 'storm', rain: 'live', beforeStorm: undefined }));
+  expect(shows()).toEqual([undefined, 'Storm']);
+  pick('Rain', 'None');
+  expect(shows()).toEqual(['Live', 'None']);
+  // Back to live leaves neither behind.
+  pick('Rain', 'Storm');
+  click('Back to live');
+  expect(useLifeStore.getState()).toMatchObject({ wind: 'live', rain: 'live' });
 });
 
 describe('the river that the tide turns', () => {
@@ -792,7 +826,7 @@ describe('the mountain', () => {
     act(() => useUiStore.setState({ procession: run() }));
     expect(described(row())).toBe('In the clouds.');
     act(() => useUiStore.setState({ procession: null }));
-    pick('Wind', 'Storm');
+    pick('Rain', 'Storm');
     expect(described(row())).toBe('In the clouds.');
     // So does all rain but the one in sunshine.
     pick('Wind', 'Live');
@@ -882,7 +916,7 @@ describe('the mountain', () => {
 
     it('says why it cannot rain: in a storm, with reduced motion and before its clouds come', async () => {
       await mount(DESKTOP, wet);
-      pick('Wind', 'Storm');
+      pick('Rain', 'Storm');
       const rains = () => {
         click('Let it rain');
         return button('Let it rain').ariaDisabled === 'false';
