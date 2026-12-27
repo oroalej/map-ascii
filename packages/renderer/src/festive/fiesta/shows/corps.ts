@@ -82,7 +82,7 @@ export const corps: Shows = (stage, show, { frame, since, walked }) => {
       if (gale > 0.5) continue;
       if (leads) twirl(stage, px, py, angle, n, dances);
       else if (rank < ranks - 1) bars(stage, px, py, angle, n);
-      else instrument(stage, DRUMS[(n - 1) % ABREAST]!, px, py, angle, n);
+      else instrument(stage, DRUMS[(n - 1) % ABREAST]!, px, py, angle, n, `plays${n}`);
     }
     if (gale > 0.3) {
       // They stop where they are, and hold a sheet over all of them.

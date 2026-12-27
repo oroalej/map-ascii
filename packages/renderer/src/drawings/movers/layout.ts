@@ -98,7 +98,7 @@ export function layOut(
       !isAloft(agent) &&
       (wide <= TINY.foot || agent.event || !afoot(agent)) &&
       !isCarried(pen, agent) &&
-      !frame.staged?.(agent)
+      (agent.staged || !frame.staged?.(agent))
     )
       layOne(pen, agent);
 

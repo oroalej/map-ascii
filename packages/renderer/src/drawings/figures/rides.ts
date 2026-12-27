@@ -64,14 +64,14 @@ $ tricycle
  *   .--.  :  H   llll 
  o  /:'':\ :  w  lgssgd
 /+\ |::::| : sts lggggd
-(@) |####| : aca lrrrrd
+8@8 |####| : acu lrrrrd
  =  |=--=o :  p  laaaaw
  =  |####| :  p  lrrrrd
  o  '----' :  w  dddddd
 -
        o*      :        wH     
     .-/  .-.   :     aas  lll  
-   (@)| /:':\  :    acas lgsgd 
+   8@8| /:':\  :    acus lgsgd 
    ='  /\::::/ :    pp  laggggd
  =/  /##\::/'  :  pp  lrraggdd 
 o' ./###\/o    : wp llrrradw   
@@ -88,7 +88,7 @@ o' ./###\/o    : wp llrrradw
     *         :     H        
    o   .--._  :    w   lllll 
   /+| /:'':.\ :   sts lgssggd
- (@) /:::::/  :  aca lgggggd 
+ 8@8 /:::::/  :  acu lgggggd 
  =  |####/    :  p  lrrrrd   
  = /=--=o     :  p laaaaw    
 o  /####/     : w  lrrrrd    
@@ -98,7 +98,7 @@ o  /####/     : w  lrrrrd
 * /.:'':\   : H lggssgd  
  o \:::::\  :  w lgggggd 
 |+\ \####\  : sts lrrrrd 
- (@) \=--=o :  aca laaaaw
+ 8@8 \=--=o :  acu laaaaw
    = |####\ :    p lrrrrd
    =  '---' :    p  ddddd
     o       :     w      
@@ -107,7 +107,7 @@ o  /####/     : w  lrrrrd
      /:':\        :      lgsgp       
 *o  \::::/\o      : Hw  pgggglpw     
   \-.'\::/##\     :   saappggarrp    
-  |(@) '\/###\.   :   saca pparrrpp  
+  |8@8 '\/###\.   :   sacu pparrrpp  
     '=   '\###/   :     pp   pprrrd  
       \=   '--'   :       pp   dddd  
        'o         :        pw        
@@ -207,123 +207,123 @@ o /:/ : w pgp
 *o@=.  : Hwspp 
     'o :     pw
 =
-@#] : spp
+@8] : spp
 -
-@# : sp
+@8 : sp
 -
-@# : sp
+@8 : sp
 -
-@#] : spp
+@8] : spp
 -
-@# : sp
+@8 : sp
 -
-@# : sp
+@8 : sp
 -
-@# : sp
+@8 : sp
 -
-@#] : spp
+@8] : spp
 $ motorcycle
-  .--\    :   aaas   
+  8--\    :   aaas   
 o=@===|o* : wpcppptwH
-  '--/    :   aaas   
+  8--/    :   aaas   
 -
- .-.-\    :  uuaas   
+ 8-8-\    :  uuaas   
 o@=@==|o* : wupcpptwH
- '-'-/    :  uuaas   
+ 8-8-/    :  uuaas   
 -
-.--..-\   : ccccaas  
+.--.8-\   : ccccaas  
 |##|@=|o* : cccccptwH
-'--''-/   : ccccaas  
+'--'8-/   : ccccaas  
 -
  *  :  H 
  o  :  w 
 /+\ : sts
-(@) : aca
+8@8 : acu
  =  :  p 
  o  :  w 
 -
  *  :  H 
  o  :  w 
 /+\ : sts
-(@) : aca
-(@) : uuu
+8@8 : acu
+8@8 : uuu
  o  :  w 
 -
  *  :  H 
  o  :  w 
 /+\ : sts
-(@) : aca
+8@8 : acu
 [#] : ccc
 [#] : ccc
 -
      o* :      wH
   .-/   :   aat  
- (@)|   :  acas  
+ 8@8|   :  acus  
  =/     :  pp    
 o'      : wp     
 -
       o* :       wH
    .-/   :    aat  
-  (@)|   :   acas  
- (@)'    :  uuup   
+  8@8|   :   acus  
+ 8@8'    :  uuup   
 o'       : wp      
 -
       o* :       wH
    .-/   :    aat  
-  (@)|   :   acas  
+  8@8|   :   acus  
  /##/    :  cccc   
 /##/     : cccc    
 -
     .--\o* :     aaaswH
-  =(@)=|   :   pacapt  
+  =8@8=|   :   pacupt  
 o='  '-'   : wpp  aas  
 -
     .--\o* :     aaaswH
-  .(@)=|   :   uacapt  
-o(@)'-'    : wuuuaas   
+  .8@8=|   :   uacupt  
+o8@8'-'    : wuuuaas   
 -
     .--\o* :     aaaswH
- .-(@)=|   :  ccacapt  
+ .-8@8=|   :  ccacupt  
 |##|'-'    : ccccaas   
 '--'       : cccc      
 -
     * :     H
    o  :    w 
  /+|  :  sts 
- (@)  :  aca 
+ 8@8  :  acu 
  =    :  p   
 o     : w    
 -
     * :     H
    o  :    w 
  /+|  :  sts 
- (@)  :  aca 
-(@)   : uuu  
+ 8@8  :  acu 
+8@8   : uuu  
 o     : w    
 -
     * :     H
    o  :    w 
  /+|  :  sts 
- (@)  :  aca 
+ 8@8  :  acu 
 /#/   : ccc  
 /#/   : ccc  
 =
-o=(@)=o : wppcppw
+o=8@8=o : wpacupw
 -
  o  :  w 
-(@) : aca
+8@8 : acu
  =  :  p 
  o  :  w 
 -
    ,o :    pw
- (@)  :  aca 
+ 8@8  :  acu 
 o'    : wp   
 -
- .(@)=o :  pacapw
+ .8@8=o :  pacupw
 o='     : wpp    
 -
   o :   w
-(@) : aca
+8@8 : acu
 =   : p  
 o   : w  
 =
@@ -358,74 +358,74 @@ o  : w
 =
 o : p
 $ bicycle
-  .--\   :   aaas  
+  8--\   :   aaas  
 o-@'-|-o : wpcuptpw
-  '--/   :   aaas  
+  8--/   :   aaas  
 -
-  .--\   :   aaas  
+  8--\   :   aaas  
 o-@,-|-o : wpcuptpw
-  '--/   :   aaas  
+  8--/   :   aaas  
 -
  o  :  w 
 /+\ : sts
-(@) : aca
+8@8 : acu
 '|  : up 
  o  :  w 
 -
  o  :  w 
 /+\ : sts
-(@) : aca
+8@8 : acu
  |' :  pu
  o  :  w 
 -
      o :      w
   .-/  :   aat 
- (@)|  :  acas 
+ 8@8|  :  acus 
  '/    :  up   
 o      : w     
 -
      o :      w
   .-/  :   aat 
- (@)|  :  acas 
+ 8@8|  :  acus 
   /'   :   pu  
 o      : w     
 -
    .-\-o :    aaspw
- '(@)|   :  uacat  
+ '8@8|   :  uacut  
 o-' '-'  : wpp aas 
 -
    .-\-o :    aaspw
- .(@)|   :  pacat  
+ .8@8|   :  pacut  
 o-','-'  : wppuaas 
 -
    o :    w
  /+| :  sts
- (@) :  aca
+ 8@8 :  acu
 '/   : up  
 o    : w   
 -
    o :    w
  /+| :  sts
- (@) :  aca
+ 8@8 :  acu
  /'  :  pu 
 o    : w   
 =
-o-(@)-o : wppcppw
+o-8@8-o : wpacupw
 -
  o  :  w 
-(@) : aca
+8@8 : acu
  |  :  p 
  o  :  w 
 -
    ,o :    pw
- (@)  :  aca 
+ 8@8  :  acu 
 o'    : wp   
 -
- .(@)-o :  pacapw
+ .8@8-o :  pacupw
 o-'     : wpp    
 -
   o :   w
-(@) : aca
+8@8 : acu
 /   : p  
 o   : w  
 =
@@ -460,102 +460,102 @@ o  : w
 =
 o : p
 $ pedicab
-  .--\    :   aaas   
+  8--\    :   aaas   
 o-@'-|-o  : wpcuptpw 
 |######=. : lraarraag
 '--oo--'  : ddaawwdd 
 -
-  .--\    :   aaas   
+  8--\    :   aaas   
 o-@,-|-o  : wpcuptpw 
 |######=. : lraarraag
 '--oo--'  : ddaawwdd 
 -
  o  .--.  :  w  gggg 
 /+\ |##|  : sts laad 
-(@) |##|  : aca lrrd 
+8@8 |##|  : acu lrrd 
 '|  |##|o : up  laadw
  o  '--'  :  w  dddd 
 -
  o  .--.  :  w  gggg 
 /+\ |##|  : sts laad 
-(@) |##|  : aca lrrd 
+8@8 |##|  : acu lrrd 
  |' |##|o :  pu laadw
  o  '--'  :  w  dddd 
 -
      o        :      w       
   .-/  .-.    :   aat  ggg   
- (@)| /##/    :  acas laad   
+ 8@8| /##/    :  acus laad   
  '/  /##/     :  up  lrrd    
 o   /##/o     : w   laadw    
     '-'       :     ddd      
 -
      o        :      w       
   .-/  .-.    :   aat  ggg   
- (@)| /##/    :  acas laad   
+ 8@8| /##/    :  acus laad   
   /' /##/     :   pu lrrd    
 o   /##/o     : w   laadw    
     '-'       :     ddd      
 -
     .-\-o     :     aaspw    
- '-(@)|.-.    :  upacatlgg   
+ '-8@8|.-.    :  upacutlgg   
 o' .--'##)    : wp llllaag   
   [##'##-'    :   laaarrdd   
    '-oo'      :    ddwwd     
 -
     .-\-o     :     aaspw    
- ,-(@)|.-.    :  upacatlgg   
+ ,-8@8|.-.    :  upacutlgg   
 o' .--'##)    : wp llllaag   
   [##'##-'    :   laaarrdd   
    '-oo'      :    ddwwd     
 -
    o  .-.   :    w  ggg  
  /+| /##/   :  sts laad  
- (@)/##/    :  acalrrd   
+ 8@8/##/    :  aculrrd   
 '/ /##/o    : up laadw   
 o  '-'      : w  ddd     
 -
    o  .-.   :    w  ggg  
  /+| /##/   :  sts laad  
- (@)/##/    :  acalrrd   
+ 8@8/##/    :  aculrrd   
  /'/##/o    :  pulaadw   
 o  '-'      : w  ddd     
 -
  o  .-.     :  w  ggg    
 /+\ \##\    : sts laad   
- (@) \##\   :  aca lrrd  
+ 8@8 \##\   :  acu lrrd  
   \'  \##\o :   pu  laadw
    o   '-'  :    w   ddd 
 -
  o  .-.     :  w  ggg    
 /+\ \##\    : sts laad   
- (@) \##\   :  aca lrrd  
+ 8@8 \##\   :  acu lrrd  
   '\  \##\o :   up  laadw
    o   '-'  :    w   ddd 
 -
     .-.       :     ggg      
 o   \##\      : w   laad     
  \-. \##\o    :  taa lrrdw   
- |(@) \##\    :  saca laad   
+ |8@8 \##\    :  sacu laad   
    \'  '-'    :    pu  ddd   
     o         :     w        
 -
     .-.       :     ggg      
 o   \##\      : w   laad     
  \-. \##\o    :  taa lrrdw   
- |(@) \##\    :  saca laad   
+ |8@8 \##\    :  sacu laad   
    '\  '-'    :    up  ddd   
     o         :     w        
 -
    .-oo.       :    llwwl      
   (##'##--.    :   gaaalrrll   
    '-.##'##]   :    dddrraaad  
- o-|(@)'---'   :  wptacaudddd  
+ o-|8@8'---'   :  wptacuudddd  
     \-'  'o    :     aas  pw   
 -
    .-oo.       :    llwwl      
   (##'##--.    :   gaaalrrll   
    '-.##'##]   :    dddrraaad  
- o-|(@),---'   :  wptacaudddd  
+ o-|8@8,---'   :  wptacuudddd  
     \-'  'o    :     aas  pw   
 =
 o-@-o  : wpcpw 
@@ -600,45 +600,45 @@ o@-o : wcpw
 [#=) : lrag
 -
 o.. : wgg
-@## : cra
+@88 : cra
 o'' : wdd
 -
   o.. :   wgg
- @/#  :  cra 
+ @/8  :  cra 
 o ''  : w dd 
 -
  .@-o :  pcpw
 o.##) : wprag
 -
  o.. :  wgg
-@/#  : cra 
+@/8  : cra 
 o''  : wdd 
 -
 o..  : wgg 
-@\#\ : crad
+@\8\ : crad
  o'' :  wdd
 -
 o ..  : w gg 
- @\#\ :  crad
+ @\8\ :  crad
   o'' :   wdd
 -
 (#-.  : gaal 
 o@.#] : wcprd
   'o  :   pw 
 =
-@#] : spa
+@8] : spa
 -
-@# : sp
+@8 : sp
 -
-@# : sp
+@8 : sp
 -
-@#] : spa
+@8] : spa
 -
-@# : sp
+@8 : sp
 -
-@# : sp
+@8 : sp
 -
-@# : sp
+@8 : sp
 -
-@#] : spa
+@8] : spa
 `;

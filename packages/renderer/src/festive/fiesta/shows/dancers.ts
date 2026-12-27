@@ -2,7 +2,8 @@
  * Dancers of a street-dance festival, in two groups: from above their skirts are rings that turn,
  * and all of them together make rows, wheels and stars, one figure after the other.
  */
-import { isGone, isMark, person, roomOf } from '../../../scenes/people';
+import type { Art } from '../../../drawings/stamps';
+import { alongside, glides, isGone, isMark, person, roomOf } from '../../../scenes/people';
 import { ease, mix, On, type Ink, type Stage } from '../../../scenes/stage';
 import { goer, shed, sheet, TARPS, yields } from '../../shelter';
 import type { FestiveFrame } from '../../types';
@@ -59,17 +60,18 @@ const FIGURES: readonly ((k: number, m: number, time: number, way: number) => Sp
 ];
 
 /** A skirt in turn, up close and from farther off, a step for each quarter of a turn. */
+const skirt = (...rows: readonly string[]): Art => rows.map((row, at) => [row, rows.length > 1 && at !== 1 ? ' aaa ' : row.length > 3 ? 'alcda' : 'pcp']); // prettier-ignore
 const CLOSE = [
-    [' .-. ', '(8@8)', " '-' "],
-    [' ,-. ', '/8@8)', " '-/ "],
-    [' /-, ', '(8@8/', " `-' "],
+    skirt(' .-. ', '(8@8)', " '-' "),
+    skirt(' ,-. ', '/8@8)', " '-/ "),
+    skirt(' /-, ', '(8@8/', " `-' "),
   ],
-  FAR = ['(@)', '/@/', '-@-', '\\@\\'];
+  FAR = [skirt('(@)'), skirt('/@/'), skirt('-@-'), skirt('\\@\\')];
 
 /** One of them; `open` 0-1, how wide her skirt flies. */
 function dancer(stage: Stage, x: number, y: number, own: number, ink: Ink, open: number) {
   if (!stage.sees(x, y, 4)) return;
-  const { wide, tall } = stage;
+  const { wide } = stage;
   const step = stage.beat(3.5, stage.dice(own, 92));
   if (open > 0.05) {
     // The hem flies out in a ring.
@@ -80,19 +82,15 @@ function dancer(stage: Stage, x: number, y: number, own: number, ink: Ink, open:
       stage.mark(x + cos(a) * reach, y + sin(a) * reach, i & 1 ? 'o' : '*', mix(ink, 0xffffff, 0.25 + 0.3 * open), On.lit); // prettier-ignore
     }
   }
-  const [col, row] = [floor(x / wide), floor(y / tall)];
   const pale = mix(ink, 0xffffff, 0.35);
-  if (wide < 0.9)
-    return CLOSE[step % 3]!.forEach((glyphs, down) =>
-      [...glyphs].forEach((glyph, over) => {
-        if (glyph !== ' ') stage.set(col + over - 2, row + down - 1, glyph, glyph === '@' ? CROWN : glyph === '8' ? ink : pale, On.lit); // prettier-ignore
-      }),
-    );
-  if (wide < 1.4)
-    return [...FAR[step & 3]!].forEach((glyph, over) =>
-      stage.set(col + over - 1, row, glyph, glyph === '@' ? CROWN : ink, On.lit),
-    );
-  stage.set(col, row, step & 1 ? '@' : '0', step & 1 ? pale : ink, On.lit);
+  const who = `dancer${own}`;
+  if (wide >= 1.4)
+    return alongside(stage, who, x, y, step & 1 ? '@' : '0', step & 1 ? pale : ink, On.lit);
+  const [near, at] = wide < 0.9 ? [CLOSE, step % 3] : [FAR, step & 3];
+  const paints = { paint: ink, accent: pale, crown: CROWN };
+  // They go evenly through their figures, or from character to character where the map can't draw them between those.
+  if (!glides(stage, who, x, y, near[at]!, paints, On.lit))
+    stage.art(`${near === CLOSE ? 'skirt' : 'far'}/${at}`, near[at]!, x, y, paints, { on: On.lit, bare: true }); // prettier-ignore
 }
 
 /** In a storm each group waits under a sheet: how large that is to each side, m. */

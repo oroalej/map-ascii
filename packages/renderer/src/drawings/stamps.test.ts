@@ -803,3 +803,17 @@ it('has figures of a scene go by where they are from, and turn as those of the m
   expect(facingsOf(mine)).toBe(FACINGS);
   expect(facingsOf({ ...mine, key: 'tricycle' })).toBe(FACINGS);
 });
+
+it('keeps the light at the top left of whoever heads down or to the left', () => {
+  const person: Art = [
+    [' 8 ', ' l '],
+    ['8@8', 'lcd'],
+    [' 8 ', ' d '],
+  ];
+  for (let turn = 0; turn < 4; turn++) {
+    const stamp = artStamp(person, turn);
+    // With a margin of one all round.
+    expect([roleAt(stamp, 2, 1), roleAt(stamp, 1, 2)], `${turn}`).toEqual([Role.lit, Role.lit]);
+    expect([roleAt(stamp, 3, 2), roleAt(stamp, 2, 3)], `${turn}`).toEqual([Role.shade, Role.shade]);
+  }
+});

@@ -141,7 +141,7 @@ export const walk: Act<'walk'> = (
       const step = moves ? stage.beat(paces, stage.dice(own, 2)) & 3 : 0;
       const near = throng && middle !== undefined && Math.abs(gone - middle) < REACH;
       const reaches = near && stage.dice(own, 71 + (stage.beat(0.8, stage.dice(own, 72)) & 255)) < REACHING; // prettier-ignore
-      bust(stage, who, own, Math.floor(px / stage.wide), Math.floor(py / stage.tall), reaches ? '\\/' : SWAY[step]!, On.land); // prettier-ignore
+      bust(stage, who, own, Math.floor(px / stage.wide), Math.floor(py / stage.tall), reaches ? '\\/' : SWAY[step]!, On.land, moves ? [px, py] : undefined); // prettier-ignore
       continue;
     }
     const heads = to && !moves ? Math.atan2(to[1] - py, to[0] - px) : angle;
@@ -150,7 +150,7 @@ export const walk: Act<'walk'> = (
 
   if (!heavy || !carried) return;
   const at = carried;
-  burden(stage, heavy, at.x, at.y, at.angle);
+  burden(stage, heavy, at.x, at.y, at.angle, false, moves ? `carried${seed}` : undefined);
   // They keep in step, or it would sway.
   for (let n = 0; n < bearers; n++)
     person(stage, who, seed * 512 + walkers + n, ...bearerAt(stage, heavy, [n, bearers], at), at.angle, { ...doing(seed * 512), bare: true }); // prettier-ignore
@@ -168,6 +168,8 @@ const look = (stage: Stage, own: number) => {
  * moment, or their ranks would ripple.
  */
 export function marched(stage: Stage, route: Route, gone: number, behind: number) {
+  // Those whom the map draws between its characters go on evenly.
+  if (stage.walkers?.takes) return route.after(gone);
   const past = gone % behind;
   const [from, to] = [route.after(gone - past), route.after(gone)];
   const on = (value: number, unit: number) => Math.round(value / unit) * unit;

@@ -26,7 +26,7 @@ export const CONES = [
 export const BASKETS: readonly Art[] = [
   [
     ['.---.', 'ppppp'],
-    ['|(@)|', 'pcacp'],
+    ['|8@8|', 'pcacp'],
     ["'---'", 'ppppp'],
   ],
   [['[@]', 'pap']],

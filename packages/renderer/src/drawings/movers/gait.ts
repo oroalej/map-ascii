@@ -91,6 +91,8 @@ export function limbs(
   paint: number,
   child: boolean,
   busy: boolean,
+  /** Whether they stand up on a map that leans, as all but those on a stage do. */
+  stands = true,
 ) {
   // Whoever stands has them under their body.
   if (!gait.far) return;
@@ -113,10 +115,11 @@ export function limbs(
     y = middleAt(body * STRIDE, 1) * pen.box[1] - pen.offset[1]!;
   // On a map that leans a foot is on the ground. A hand is half way up whoever is seen from their feet
   // to their head, and beside the shoulders of whoever is seen from above (stand/people.ts).
-  const lean = pen.stand?.awayOf(pen.frame, body);
+  const stand = stands ? pen.stand : undefined;
+  const lean = stand?.awayOf(pen.frame, body);
   const up = FIGURE_HEIGHT_M[child ? 'child' : 'adult'] * (lean && isUpright(...lean) ? 0.5 : 1);
   const put = ({ key, draw }: ReturnType<typeof part>, ahead: number, aside: number, high = 0) => {
-    pen.form = pen.stand?.limbForm(pen, high);
+    pen.form = stand?.limbForm(pen, high);
     add(pen, key, draw, x + (cos * ahead - sin * aside) * unit, y + (sin * ahead + cos * aside) * unit, paint, paint, paint); // prettier-ignore
   };
   pen.limbOf = body;
@@ -129,7 +132,7 @@ export function limbs(
     const swing = side * Math.cos(2 * Math.PI * at) * far * swings - (level ? 0.2 : 0);
     put(HAND, swing, side * out, up);
     // Whoever stands up has arms.
-    if (level && !pen.stand && Math.abs(swing) > 1.5) put(SLEEVES[+(side * cos > 0)]!, swing - Math.sign(swing), side * out); // prettier-ignore
+    if (level && !stand && Math.abs(swing) > 1.5) put(SLEEVES[+(side * cos > 0)]!, swing - Math.sign(swing), side * out); // prettier-ignore
   }
   pen.limbOf = -1;
   pen.flags = flags;

@@ -189,7 +189,7 @@ const TRAFFIC = '0 >';
  */
 const lifeGlyphs: Readonly<Partial<Record<LifeFocus, string>>> = {
   traffic: '[:#:]',
-  people: '(@)',
+  people: '8@8',
   pets: '~=o',
   boats: '<==>',
   trains: '[===]',

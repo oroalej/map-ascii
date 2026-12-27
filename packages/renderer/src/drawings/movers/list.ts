@@ -55,6 +55,8 @@ export const lowest: boolean[] = [];
 
 /** Whether each stays whole where it meets another of them (glide.ts `Mover`). */
 export const mixes: boolean[] = [];
+/** Whether each keeps no ground clear and is left out all the same where others are in its way. */
+export const yields: boolean[] = [];
 
 /** Which one each is a hand or a foot of (gait.ts), or -1. */
 export const limbOf: number[] = [];
@@ -193,6 +195,7 @@ export function again(most: number, [wide, tall]: readonly [number, number]) {
     rides[count] = limbOf[count] = -1;
     longs[count] = 0;
     [owners[count], opens[count], ids[count]] = [owners[one]!, opens[one]!, ids[one]];
+    yields[count] = false;
     list.copyWithin(count * STRIDE, from, from + STRIDE);
     list[count++ * STRIDE + 9]! |= Flag.bare;
   }
@@ -329,6 +332,7 @@ export function add(
   stands[count] = pen.standing;
   lowest[count] = pen.flat;
   mixes[count] = pen.mingles;
+  yields[count] = pen.yields;
   limbOf[count] = pen.limbOf;
   longs[count] = pen.flags & (Flag.bare | CellBit.bird) ? 0 : pen.long;
   owners[count] = pen.owner;

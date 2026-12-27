@@ -12,6 +12,7 @@ import {
   type Pose,
   type Size,
 } from './crafts';
+import { alongside } from './people';
 import { clamp, dimmed, mix, On, type Ink, type Route, type Stage } from './stage';
 
 /** The colors of water that is thrown up, and of the waves it goes over to. */
@@ -184,6 +185,8 @@ export function streamer(
   inks: readonly Ink[],
   own: number,
   on = 0,
+  /** Who walks with it, if somebody does. */
+  who?: string,
 ) {
   const step = Math.min(stage.wide, stage.tall) * 0.8;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -191,7 +194,7 @@ export function streamer(
     const wave = Math.sin(stage.time * 6 - out * 2.6 + own);
     const aside = wave * 0.22 * Math.min(1, out);
     const ink = inks[Math.min(inks.length - 1, Math.floor((out / long) * inks.length))]!;
-    stage.mark(x + cos * out - sin * aside, y + sin * out + cos * aside, wave > 0.3 ? '#' : wave > -0.4 ? '=' : '~', mix(ink, wave > 0 ? 0xffffff : 0, Math.abs(wave) * 0.2), on); // prettier-ignore
+    alongside(stage, who && `${who}/${out.toFixed(2)}`, x + cos * out - sin * aside, y + sin * out + cos * aside, wave > 0.3 ? '#' : wave > -0.4 ? '=' : '~', mix(ink, wave > 0 ? 0xffffff : 0, Math.abs(wave) * 0.2), on); // prettier-ignore
   }
 }
 

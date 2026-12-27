@@ -656,8 +656,11 @@ for (const [name, [glyphs]] of Object.entries(SERVED))
 export type Figure = {
   key: string;
   sizes: Sizes;
-  /** Somebody on their way, whose hands and feet can go by themselves (movers/gait.ts). */
-  walks?: boolean;
+  /**
+   * Somebody on their way, whose hands and feet can go by themselves (movers/gait.ts): a child or not,
+   * and whether their hands are busy.
+   */
+  walks?: boolean | { child?: boolean; busy?: boolean };
 };
 /** The figures of a text, each known by `of` and its name. */
 export const figuresOf = <Name extends string>(of: string, text: string) =>
@@ -870,6 +873,7 @@ export function eyed({ cols, rows, cells: plain }: Stamp, eyes: string): Stamp {
 export const artCells = (cells: readonly (readonly string[])[]): Stamp =>
   artStamp(cells.map((row) => [row.map(([c]) => c).join(''), row.map((c) => c[1]).join('')]));
 
+const TURNED: Partial<Record<Role, Role>> = { [Role.lit]: Role.shade, [Role.shade]: Role.lit };
 /**
  * A drawing by hand; `turn` 1 mirrors it, 2 turns it half round, 3 stands it on its head (which is
  * how what heads up and to the right heads down and to the right), and 4 more takes its rider off, or
@@ -885,9 +889,11 @@ export function artStamp(drawing: Art, turn = 0): Stamp {
     let glyph = glyphs[at] ?? ' ';
     if (leftRight) glyph = LEFT_RIGHT[glyph] ?? glyph;
     if (upDown) glyph = UP_DOWN[glyph] ?? glyph;
-    const role = ROLES[roles[at] ?? ' '];
+    let role = ROLES[roles[at] ?? ' '];
     if (role === undefined) throw new Error(`No role "${roles[at]}"`);
     if (role === Role.clear) glyph = ' ';
+    // The light comes from the top left whichever way it heads: what is turned over is lit on its other side.
+    if (row * 2 === drawing.length - 1 ? leftRight : upDown) role = TURNED[role] ?? role;
     if (turn > 3) {
       // Without its rider it is its seat.
       if (glyph === '@') return [Role.paint, '='];

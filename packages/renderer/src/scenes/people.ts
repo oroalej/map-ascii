@@ -5,9 +5,10 @@
  */
 import type { ScenePerson } from '@atlas/shared';
 import { TINY } from '../characters';
-import { ARTS, artStamp, FACINGS, layered, type Art } from '../drawings/stamps';
+import { ARTS, artStamp, FACINGS, type Figure, layered, type Art } from '../drawings/stamps';
+import { FLAP_PASSING } from '../life/people';
 import { DRESS, type Dress } from './dress';
-import { mix, On, scaleOf, type Ink, type Paints, type Stage } from './stage';
+import { leanOf, mix, On, scaleOf, type Ink, type Paints, type Stage } from './stage';
 
 /** Which of its facings a drawing takes for each eighth of a turn, and how turned (drawings/movers/facing.ts). */
 const EIGHTHS = ['00', '23', '12', '22', '02', '21', '10', '20'];
@@ -170,6 +171,86 @@ const flattened = (drawing: Art): Art =>
     return [put(glyphs, ' ', '8'), put(roles, ' ', 'p')] as const;
   });
 
+const figures = new Map<string, Figure>();
+/** Somebody of one of the sizes, all the ways that they face, for the map to draw. */
+function figureOf(
+  key: string,
+  size: number,
+  drawn: (facing: number) => Art,
+  walks: Figure['walks'],
+) {
+  let figure = figures.get(key);
+  if (!figure) {
+    const all = Array.from({ length: FACINGS }, (_, facing) => drawn(facing));
+    figures.set(key, (figure = { key: `stage:${key}`, sizes: Array<Art[]>(size + 1).fill(all), walks })); // prettier-ignore
+  }
+  return figure;
+}
+
+/** Whether whoever is on this ground is seen over roofs too. */
+const isHigh = ({ aloft }: Stage, on: number) => aloft || !on || !!(on & On.roofs);
+
+/**
+ * Has the map draw something that goes along with whoever walks, between its characters. It says if it
+ * can't; then that belongs on the stage.
+ */
+export function glides(
+  stage: Stage,
+  who: string,
+  x: number,
+  y: number,
+  drawing: Art,
+  { paint, accent = paint, crown = paint }: Paints,
+  on = 0,
+  /** Which row of it is seen last of all, from its middle: what covers that has all of them under it. */
+  rise = 0,
+): boolean {
+  const { walkers } = stage;
+  if (!walkers?.takes) return false;
+  const key = drawing.map((row) => row.join()).join('|');
+  let figure = figures.get(key);
+  if (!figure) figures.set(key, (figure = { key: `stage:${key}`, sizes: [[drawing]] }));
+  walkers.add(who, { x, y, angle: 0, figure, colors: [paint, accent, crown], high: isHigh(stage, on), lit: !!(on & On.lit), rise }); // prettier-ignore
+  leaves(stage, `stage:${key}`, drawing, x, y, on);
+  return true;
+}
+/** Leaves the room of something blank, for the map to draw it there. */
+export const leaves = (stage: Stage, key: string, drawing: Art, x: number, y: number, on = 0, turn = 0) => // prettier-ignore
+  stage.stamp(stage.stampOf(`${key}/${turn}`, () => artStamp(drawing, turn)), x, y, { paint: 0 }, { on, bare: true, blank: true }); // prettier-ignore
+/** A character that goes along with whoever `who` tells: the map draws it if it can, or else it is on the stage. */
+export function alongside(
+  stage: Stage,
+  who: string | undefined,
+  x: number,
+  y: number,
+  glyph: string,
+  ink: Ink,
+  on = 0,
+) {
+  const role = on & On.lit ? 'G' : 'p';
+  if (
+    who === undefined ||
+    !stage.sees(x, y, stage.wide) ||
+    !glides(stage, who, x, y, [[glyph, role]], { paint: ink }, on)
+  )
+    // prettier-ignore
+    stage.mark(x, y, glyph, ink, on);
+}
+/** Something longer than that from one place to another, `glyph` all along or as it leans. */
+export function rod(
+  stage: Stage,
+  who: string | undefined,
+  [ax, ay]: readonly [number, number],
+  [bx, by]: readonly [number, number],
+  ink: Ink,
+  { glyph = leanOf(bx - ax, by - ay), on = 0 }: { glyph?: string; on?: number } = {},
+) {
+  const [dx, dy] = [bx - ax, by - ay];
+  const steps = Math.max(1, Math.round(Math.max(Math.abs(dx) / stage.wide, Math.abs(dy) / stage.tall))); // prettier-ignore
+  for (let i = 0; i <= steps; i++)
+    alongside(stage, who && `${who}/${i}`, ax + (dx * i) / steps, ay + (dy * i) / steps, glyph, ink, on); // prettier-ignore
+}
+
 /** One person, the `n`th of theirs, with their middle at a place in m, facing `angle`. */
 export function person(
   stage: Stage,
@@ -182,19 +263,22 @@ export function person(
 ) {
   if (isGone(stage) || !stage.sees(x, y, stage.wide * 5)) return;
   const size = sizeOf(stage);
+  // The map may draw whoever is on their way between its characters; or else they take turns at four steps.
+  const slides = walks !== undefined && !!stage.walkers?.takes;
   const light = carried && LIGHTS[carried];
   if (light) {
     const [reach, strength] = light;
     stage.glow(x + Math.cos(angle) * 0.6, y + Math.sin(angle) * 0.6, reach, 0xff9a3a, strength + 0.05 * Math.sin(stage.time * 9 + n)); // prettier-ignore
   }
   // All one sees of whoever is under it, as on the map.
-  if (carried === 'umbrella' && size < MARK) return parasol(stage, n, x, y, on);
+  if (carried === 'umbrella' && size < MARK) return parasol(stage, n, x, y, on, slides ? `${who}${n}` : undefined); // prettier-ignore
   const [own, head] = dressOf(stage, who, n);
   const paints = coat ? { paint: coat, accent: coat, crown: mix(coat, 0, 0.3) } : own;
   if (size === MARK)
     return stage.whole(x, y, () => {
       const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
-      mark(stage, col, row, paints.paint, on);
+      const goes = slides && glides(stage, `${who}${n}`, x, y, SINGLE, paints, on);
+      mark(stage, col, row, goes ? undefined : paints.paint, on);
       if (light) flame(stage, n, col + (Math.cos(angle) < 0 ? -1 : 1), row, on);
     });
 
@@ -204,7 +288,7 @@ export function person(
   const swing = (stage.time * BLOWS + stage.dice(n, 28)) % 1;
   const blow = swing < 0.6 ? 0 : swing < 0.75 ? 2 : 1;
   const step =
-    walks ??
+    (slides ? FLAP_PASSING : walks) ??
     (does === 'claps'
       ? CLAP[stage.beat(CLAPS, stage.dice(n, 29)) & 1]!
       : does === 'points'
@@ -232,31 +316,42 @@ export function person(
   if (does === 'kerchief') over.push([does, step]);
   if (does === 'hammers') over.push(['hammer', blow]);
 
-  const key = `${size}${head}/${facing}${turn}/${body}${step}/${over.join()}`;
-  const stamp = stage.stampOf(key, () => {
+  const looks = `${size}${head}/${body}${step}/${over.join()}`;
+  const drawn = (facing: number) => {
     const pick = ([name, at]: readonly [Drawn, number]) => {
       const drawings = (DRAWN as Record<Drawn, readonly (readonly Art[])[]>)[name];
       const steps = stepsOf(drawings[size] ?? drawings.at(-1)!, facing);
       const drawing = steps[at % steps.length]!;
       return size === FLAT && !facing ? flattened(drawing) : drawing;
     };
-    const all = layered([
+    return layered([
       pick([body, step]).map(([glyphs, roles]) => [glyphs.replace('@', head), roles] as const),
       ...over.map(pick),
     ]);
-    return artStamp(all, turn);
-  });
+  };
+  const stamp = stage.stampOf(`${looks}/${facing}${turn}`, () => artStamp(drawn(facing), turn));
+  if (slides) {
+    // A robe hides their feet, and whoever has something with them has no hand free.
+    const gait = !look.robe && { child: !!look.child, busy: over.length > 0 };
+    const figure = figureOf(looks, size, drawn, gait);
+    const { paint, accent = paint, crown = paint } = paints;
+    stage.walkers!.add(`${who}${n}`, { x, y, angle, figure, colors: [paint, accent, crown], high: isHigh(stage, on), lit: !!(on & On.lit) }); // prettier-ignore
+  }
   // Shoulder to shoulder nobody blots out who is beside them.
-  stage.whole(x, y, () => stage.stamp(stamp, x, y, paints, { on, bare, spares: size === FLAT }));
+  stage.whole(x, y, () =>
+    stage.stamp(stamp, x, y, paints, { on, bare, spares: size === FLAT, blank: slides }),
+  );
 }
 
 /** Someone from so far that they are a character, the ground clear round them unless others are there. */
-function mark(stage: Stage, col: number, row: number, ink: Ink, on: number) {
+function mark(stage: Stage, col: number, row: number, ink: Ink | undefined, on: number) {
   for (let down = -1; down <= 1; down++)
     for (let along = -1; along <= 1; along++)
       if (stage.isFree(col + along, row + down)) stage.clear(col + along, row + down, on);
-  stage.set(col, row, 'o', ink, on);
+  // The map itself draws whoever walks.
+  if (ink !== undefined) stage.set(col, row, 'o', ink, on);
 }
+const SINGLE: Art = [['o', 'p']];
 
 /** A flame of a character, that licks. */
 export function flame(stage: Stage, n: number, col: number, row: number, on = 0) {
@@ -265,14 +360,15 @@ export function flame(stage: Stage, n: number, col: number, row: number, on = 0)
 }
 
 const PARASOLS: readonly Ink[] = [0xf4d8a0, 0xe88a7a, 0x8fc8e8, 0xf0eadc, 0xb0d890, 0xd8a8e0];
-/** The `n`th of them, as large as an umbrella on the map, over whoever is at a place. */
-export function parasol(stage: Stage, n: number, x: number, y: number, on = 0) {
+/** The `n`th of them, as large as an umbrella on the map, over whoever is at a place; `who`, if they walk. */
+export function parasol(stage: Stage, n: number, x: number, y: number, on = 0, who?: string) {
   const size = sizeOf(stage);
   if (size === MARK) return;
   const paint = PARASOLS[Math.floor(stage.dice(n, 26) * PARASOLS.length)]!;
   const steps = ARTS.umbrella[size]!;
   // It turns a little on its shoulder.
   const step = stage.beat(0.4, stage.dice(n, 27)) % steps.length;
+  if (who !== undefined && glides(stage, who, x, y, steps[step]!, { paint }, on)) return;
   stage.whole(x, y, () => stage.art(`umbrella${size}/${step}`, steps[step]!, x, y, { paint }, { on, bare: true })); // prettier-ignore
 }
 
@@ -290,6 +386,8 @@ export function bust(
   row: number,
   shoulders: Shoulders,
   on = 0,
+  /** Where they are if they walk, m: then they go on evenly, and hold their arms still. */
+  walks?: readonly [x: number, y: number],
 ) {
   if (isGone(stage) || row < 0 || row >= stage.rows || col < -1 || col > stage.cols) return;
   const [{ paint, crown = 0 }, head] = dressOf(stage, who, n);
@@ -299,7 +397,10 @@ export function bust(
   const arms = shoulders.replaceAll('#', '8');
   const glyphs = over && !up ? over : arms[0]! + (over?.[1] ?? head) + arms[1]!;
   stage.whole((col + 0.5) * stage.wide, (row + 0.5) * stage.tall, () => {
-    if (isMark(stage)) return mark(stage, col, row, up ? mix(paint, 0xffffff, 0.6) : paint, on);
+    const goes = walks && glides(stage, `${who}${n}`, ...walks, isMark(stage) ? SINGLE : [over ? [over, 'ccc'] : [up ? glyphs : `8${head}8`, 'lcd']], { paint, crown }, on); // prettier-ignore
+    if (isMark(stage))
+      return mark(stage, col, row, goes ? undefined : up ? mix(paint, 0xffffff, 0.6) : paint, on);
+    if (goes) return;
     stage.set(col - 1, row, glyphs[0]!, over ? crown : mix(paint, 0xffffff, 0.12), on);
     stage.set(col, row, glyphs[1]!, crown, on);
     stage.set(col + 1, row, glyphs[2]!, over ? crown : mix(paint, 0, 0.22), on);

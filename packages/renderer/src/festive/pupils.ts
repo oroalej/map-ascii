@@ -38,6 +38,6 @@ export function pupil(
   const seen = relief.faces(Math.cos(angle), Math.sin(angle)) > 0.2;
   const lifted = typeof arms === 'string' && arms !== '##' && arms !== '#)';
   const step = typeof arms === 'number' ? 1 + (arms >> 1) : 0;
-  figure(relief, { coat, legs, hair, face: seen ? SKIN : undefined, arms: lifted ? (arms === '\\/' ? 'up' : arms === '\\#' ? 'left' : 'right') : 'down', slim, step, on: On.land }, 0, slim ? 1.35 : 1.65); // prettier-ignore
+  figure(relief, { coat, legs, hair, face: seen ? SKIN : undefined, arms: lifted ? (arms === '\\/' ? 'up' : arms === '\\#' ? 'left' : 'right') : 'down', slim, step, on: On.land, goes: step ? [`goes${coat}`, x, y] : undefined }, 0, slim ? 1.35 : 1.65); // prettier-ignore
   if (grass) relief.rim(On.land);
 }

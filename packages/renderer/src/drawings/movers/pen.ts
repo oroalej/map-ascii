@@ -72,6 +72,8 @@ export class Pen {
   glides = false;
   /** Whether it passes others like it whole. */
   mingles = false;
+  /** They are on a stage, close to others: of whom there is no room for nothing is left. */
+  yields = false;
   /** Whether the camera follows it. */
   followed = false;
   /** Whether it turns into a bay of a lot or out of one, right between those that are parked. */

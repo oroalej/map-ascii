@@ -121,6 +121,8 @@ export type VisibleAgent = {
   speech?: SpeechCue;
   /** What it looks like, from the lowest to the top, instead of what its kind does; the main thread's own only. */
   drawn?: readonly Drawn[];
+  /** Somebody of a scene or an event (scenes/walkers.ts), who may be up on a roof: `high`. */
+  staged?: 'low' | 'high';
   /** A transient airborne ball, packed before the ordinary person figure dispatch. */
   prop?: 'ball' | 'event' | 'works' | 'branch';
   eventGround?: string;

@@ -28,7 +28,7 @@ const CHEERS: readonly [close: Row, near: Row] = [
 function closest(who: number, pose: Pose, top: Top): Art {
   const has = (side: number) => (who & side) > 0;
   const [on, as] = pose === Pose.cheers ? CHEERS[0] : TOPS[top][0];
-  const side = (at: number, role: string): Row => [has(at) ? '#' : ' ', has(at) ? role : ' '];
+  const side = (at: number, role: string): Row => [has(at) ? '8' : ' ', has(at) ? role : ' '];
   const [l, r] = [side(Sits.left, 'p'), side(Sits.right, 'a')];
   const laughs = pose === Pose.laughs;
   // Whoever drinks has an arm on the table.
@@ -36,12 +36,12 @@ function closest(who: number, pose: Pose, top: Top): Art {
   const head = (at: number) => (has(at) ? '@' : ' ');
   return [
     has(Sits.above)
-      ? [laughs ? ' \\@/ ' : ' (@) ', laughs ? ' sss ' : ' asa ']
+      ? [laughs ? ' \\@/ ' : ' 8@8 ', laughs ? ' sss ' : ' asa ']
       : ['     ', '     '],
     [`${l[0]}.---.${r[0]}`.slice(0, 7), `${l[1]}ccccc${r[1]}`],
     [`${head(Sits.left)}${reach}${on}|${head(Sits.right)}`, `${has(Sits.left) ? 's' : ' '}${held}${as}c${has(Sits.right) ? 's' : ' '}`], // prettier-ignore
     [`${l[0]}'---'${r[0]}`, `${l[1]}ccccc${r[1]}`],
-    has(Sits.below) ? [' (@) ', ' psp '] : ['     ', '     '],
+    has(Sits.below) ? [' 8@8 ', ' psp '] : ['     ', '     '],
   ].map(
     ([glyphs, roles]) => [glyphs!.padStart(6).padEnd(7), roles!.padStart(6).padEnd(7)] as const,
   );
@@ -51,7 +51,7 @@ function smaller(who: number, pose: Pose, top: Top): Art {
   const has = (side: number) => (who & side) > 0;
   const [on, as] = pose === Pose.cheers ? CHEERS[1] : TOPS[top][1];
   const row = (at: number, role: string): Row =>
-    has(at) ? [pose === Pose.laughs ? ' \\@/ ' : ' (@) ', ` ${role}s${role} `] : ['     ', '     '];
+    has(at) ? [pose === Pose.laughs ? ' \\@/ ' : ' 8@8 ', ` ${role}s${role} `] : ['     ', '     '];
   return [
     row(Sits.above, 'a'),
     [`${has(Sits.left) ? '@' : ' '}[${on}]${has(Sits.right) ? '@' : ' '}`, `pc${as}ca`],

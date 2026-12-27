@@ -13,6 +13,7 @@ import { sample } from '../life/exhaust';
 import { LETTERS } from '../shaders/ascii';
 import { raisedOf, seenAt, type Tilt } from '../tilt';
 import { clamp } from '../math';
+import type { Walkers } from './walkers';
 
 export { clamp };
 
@@ -145,6 +146,8 @@ export type StageView = {
   base: readonly [number, number];
   /** Where a place is, in characters from the top left. */
   project: (lng: number, lat: number) => readonly [number, number];
+  /** The other way round, for places on the screen. */
+  lngLat?: (col: number, row: number) => [lng: number, lat: number];
   /** How buildings lean (tilt.ts), its middle in m from the top left. */
   tilt?: Tilt | undefined;
 };
@@ -174,6 +177,8 @@ export class Stage {
   aloft = false;
   /** What stands up on it, while the map leans and is near enough (festive.ts). */
   stand: FestiveStand | undefined;
+  /** Who walks on it, for the map to draw between its characters, once it can. */
+  walkers: Walkers | undefined;
   private heart: readonly [col: number, row: number] | undefined;
   private view: StageView | undefined;
   private readonly stamps = new Map<string, Stamp>();
@@ -194,6 +199,7 @@ export class Stage {
     this.hearts.fill(MIDDLE);
     this.light.fill(0);
     for (let i = 3; i < size * 4; i += 4) this.light[i] = 255 * (1 - 0.6 * night);
+    this.walkers?.open(view, time);
   }
 
   /** How large the stage is, m. */
@@ -364,7 +370,8 @@ export class Stage {
     x: number,
     y: number,
     paints: Paints,
-    { on = 0, bare = false, spares = false } = {},
+    /** `blank`: only its room, for whoever goes there between the characters (walkers.ts). */
+    { on = 0, bare = false, spares = false, blank = false } = {},
   ) {
     const left = Math.round(x / this.wide - stamp.cols / 2),
       top = Math.round(y / this.tall - stamp.rows / 2);
@@ -373,7 +380,7 @@ export class Stage {
         const from = (row * stamp.cols + col) * 2;
         const role = stamp.cells[from + 1]!;
         if (role === Role.none || (bare && role === Role.clear)) continue;
-        if (role === Role.clear) {
+        if (role === Role.clear || blank) {
           if (!spares || this.isFree(left + col, top + row)) this.clear(left + col, top + row, on);
           continue;
         }
@@ -390,10 +397,10 @@ export class Stage {
     x: number,
     y: number,
     paints: Paints,
-    { turn = 0, on = 0, bare = false } = {},
+    { turn = 0, on = 0, bare = false, blank = false } = {},
   ) {
     const stamp = this.stampOf(`${key}/${turn}`, () => artStamp(drawing, turn));
-    this.stamp(stamp, x, y, paints, { on, bare });
+    this.stamp(stamp, x, y, paints, { on, bare, blank });
   }
 
   /**

@@ -1,12 +1,16 @@
 /** People in uniform for the parade and the games, and what somebody holds before them, from above. */
 import { ARTS } from '../drawings/stamps';
-import { facingOf, isGone, isMark, roomOf, stepsOf, type Shoulders } from './people';
+import { FLAP_PASSING } from '../life/people';
+import { alongside, facingOf, glides, isGone, isMark, roomOf, stepsOf, type Shoulders } from './people'; // prettier-ignore
 import { dimmed, mix, scaleOf, type Ink, type Stage } from './stage';
 
 /** What somebody wears: coat, legs or skirt, and cap. */
 export type Uniform = readonly [coat: Ink, legs: Ink, cap: Ink];
 
-/** One of them, drawn as the map draws people, `step` 0-3 through a stride; else they stand. `bare`: with no ground kept clear round them. */
+/**
+ * One of them, drawn as the map draws people, `step` 0-3 through a stride; else they stand. `bare`: with
+ * no ground kept clear round them. `who` stays the same for as long as they walk.
+ */
 export function uniformed(
   stage: Stage,
   [paint, accent, crown]: Uniform,
@@ -15,22 +19,28 @@ export function uniformed(
   angle: number,
   step?: number,
   bare = false,
+  who = `${paint}/${accent}`,
 ) {
   if (isGone(stage) || !stage.sees(x, y, stage.wide * 5)) return;
-  if (isMark(stage)) return stage.mark(x, y, 'o', paint);
+  if (isMark(stage)) return alongside(stage, step === undefined ? step : who, x, y, 'o', paint);
   const scale = scaleOf(stage);
   const [facing, turn] = facingOf(angle);
   const name = step === undefined ? 'idle' : 'adult';
   const drawings = ARTS[name];
   const steps = stepsOf(drawings[scale] ?? drawings.at(-1)!, facing);
-  const at = (step ?? 0) % steps.length;
+  /** The map draws whoever walks between its characters, if it can. */
+  const slides = step !== undefined && !!stage.walkers?.takes;
+  const at = (slides ? FLAP_PASSING : (step ?? 0)) % steps.length;
+  if (slides) stage.walkers!.add(who, { x, y, angle, figure: WALKS, colors: [paint, accent, crown], high: true }); // prettier-ignore
   stage.whole(
     x,
     y,
     () =>
-    stage.art(`${name}${scale}/${facing}/${at}`, steps[at]!, x, y, { paint, accent, crown }, { turn, bare }), // prettier-ignore
+    stage.art(`${name}${scale}/${facing}/${at}`, steps[at]!, x, y, { paint, accent, crown }, { turn, bare, blank: slides }), // prettier-ignore
   );
 }
+
+const WALKS = { key: 'adult', sizes: ARTS.adult, walks: true };
 
 /** What each takes of the ground who marches shoulder to shoulder, m across the screen and down. */
 export const closeOf = (stage: Stage): readonly [number, number] => [
@@ -45,12 +55,17 @@ export function shouldered(
   [coat, , cap]: Uniform,
   x: number,
   y: number,
-  step: number | Shoulders = 0,
+  step: number | Shoulders = '##',
   on = 0,
+  who = `${coat}`,
 ) {
   if (isGone(stage) || !stage.sees(x, y, stage.wide * 2)) return;
-  if (isMark(stage)) return stage.mark(x, y, 'o', coat, on);
-  const [left, right] = typeof step === 'number' ? SWINGS[step]! : step;
+  const walks = typeof step === 'number';
+  if (isMark(stage)) return alongside(stage, walks ? who : undefined, x, y, 'o', coat, on);
+  const slides =
+    walks && glides(stage, who, x, y, [['8@8', 'lcd']], { paint: coat, crown: cap }, on);
+  if (slides) return;
+  const [left, right] = walks ? SWINGS[step]! : step;
   stage.whole(x, y, () => {
     stage.mark(x - stage.wide, y, left === '#' ? '8' : left!, mix(coat, 0xffffff, 0.12), on);
     stage.mark(x, y, '@', cap, on);

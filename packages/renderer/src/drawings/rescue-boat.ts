@@ -229,7 +229,7 @@ export function aboardMarks(
     ].map(([x, y]) => [x + 0.5, y + 0.5] as const);
     for (const mark of stringMarks(line)) marks.push({ ...mark, color: pole });
     const arms = waves && (beat + i) % 2;
-    put(arms ? '\\@/' : broad ? '(@)' : '@', spot(place, 0), hat, vest);
+    put(arms ? '\\@/' : broad ? '8@8' : '@', spot(place, 0), hat, vest);
   });
   const char = charAlong(cos, sin, cell);
   // Right behind the one at the stern, never over them.
