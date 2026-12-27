@@ -136,16 +136,19 @@ it('leaves a program that can come later until nothing is missing, and waits for
   const later = () => laterProgram(context, programs, 'whole', 'v', 'f');
   optionalProgram(context, programs, 'first', 'v', 'f');
   expect(later()).toBeUndefined();
-  expect(linkLater(programs)).toBe(false);
+  expect(linkLater(programs, true)).toBe(false);
   expect(prepareProgram).toHaveBeenCalledOnce();
   first.ready.mockReturnValue(true);
   programs.waiting = false;
-  expect(linkLater(programs)).toBe(false);
+  // Nor while somebody moves the map.
+  expect(linkLater(programs, false)).toBe(false);
+  expect(prepareProgram).toHaveBeenCalledOnce();
+  expect(linkLater(programs, true)).toBe(false);
   expect(prepareProgram).toHaveBeenCalledTimes(2);
   expect([later(), linking(programs), programs.waiting]).toEqual([undefined, false, false]);
   whole.ready.mockReturnValue(true);
   // Drawn once more when it has linked, and then it is there.
-  expect([linkLater(programs), linkLater(programs)]).toEqual([true, false]);
+  expect([linkLater(programs, true), linkLater(programs, true)]).toEqual([true, false]);
   expect(later()).toBe(info);
 });
 
@@ -154,7 +157,7 @@ it('hurries a program that could come later once it is needed, and has none on a
   vi.mocked(prepareProgram).mockReturnValue(link(false));
   const ask = (which: typeof laterProgram) => which(context, programs, 'whole', 'v', 'f');
   ask(laterProgram);
-  linkLater(programs);
+  linkLater(programs, true);
   expect(linking(programs)).toBe(false);
   ask(optionalProgram);
   expect([linking(programs), programs.waiting]).toEqual([true, true]);
@@ -163,7 +166,7 @@ it('hurries a program that could come later once it is needed, and has none on a
   for (const why of [{ weak: true }, { blocks: true }]) {
     const slow: LinkQueue = { optional: new Map() as OptionalLinks, ...why };
     laterProgram(context, slow, 'whole', 'v', 'f');
-    expect(linkLater(slow)).toBe(false);
+    expect(linkLater(slow, true)).toBe(false);
   }
   expect(prepareProgram).toHaveBeenCalledOnce();
 });

@@ -1,6 +1,7 @@
 /**
  * The empty lots (shaders/drawings/lots.ts) over the ground's own characters, under all else. Their
- * program is asked for only once one is near, in a city whose pack says when its lots grow over.
+ * program is asked for once one is near, in a city whose pack says when its lots grow over, or ahead
+ * of that (drawings.ts `AHEAD`).
  */
 import { isFar } from '../characters';
 import { setChangedUniforms, type GL } from '../gpu';

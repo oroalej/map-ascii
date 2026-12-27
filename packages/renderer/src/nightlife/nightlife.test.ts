@@ -70,7 +70,7 @@ const called = (life: Nightlife, label: string) =>
   life.agents.filter(({ fieldLabel }) => fieldLabel === label);
 
 describe('frontsOf', () => {
-  const fronts = frontsOf(town(9, 7), [street]);
+  const fronts = frontsOf(town(9, 7), [street])!;
   const all = (pick: (front: Front) => readonly Seat[]) =>
     fronts.flatMap((front) => pick(front).map((seat) => ({ ...seat, front })));
 
@@ -88,6 +88,16 @@ describe('frontsOf', () => {
     const names = all(({ tables, bikes }) => [...tables, ...bikes]).map(({ own }) => own);
     expect(new Set(names).size).toBe(names.length);
     expect(frontsOf(town(9, 7), [street])).toEqual(fronts);
+  });
+  it('stops when there is no time, goes on from there, and finds the same', () => {
+    const [tile, streets] = [town(9, 7), [street]];
+    let [calls, found] = [0, frontsOf(tile, streets, () => false)];
+    while (!found && ++calls < 1000) {
+      let steps = 0;
+      found = frontsOf(tile, streets, () => steps++ < 5);
+    }
+    expect(calls).toBeGreaterThan(10);
+    expect(found).toEqual(fronts);
   });
   it('has none where the buildings are close, where there are none, or on another street', () => {
     expect(frontsOf(town(2, 3), [street])).toEqual([]);
