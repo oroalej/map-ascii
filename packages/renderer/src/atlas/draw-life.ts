@@ -25,7 +25,7 @@ import { clearTaps } from './clicks';
 import { fogLies, sharedTime } from './day';
 import { clearFolklore, reportFolklore, reportProcession } from './events';
 import { dropHold } from './holds';
-import { currentOutage, inOutage } from './mains';
+import { currentOutage, inOutage, postsLean } from './mains';
 import { easeLife, lifeView, posed } from './people';
 import { cellDev } from './picture';
 import { cursorRipplesEnabled, lifePointer } from './pointer';
@@ -278,7 +278,10 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
         const [lng, lat] = note?.at ?? tap.at;
         atlas.emit('interact', { kind: action, went: went ?? 'changed', lng, lat });
         if (went === 'broke')
-          answers.touches!.add([modules.touch!.sparks([lng, lat], modules.touch!.chances())], at);
+          answers.touches!.add(
+            [modules.touch!.sparks([lng, lat], modules.touch!.chances(), undefined, note?.up)],
+            at,
+          );
       } else if (action !== 'agent') atlas.emit('interact', { kind: action, lng, lat });
       if (action === 'firework') {
         const requests = (events.requestedFireworks ??= []);
@@ -319,7 +322,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
         atlas.emit('interact', { kind: 'signal', went: 'mended', lng, lat });
       // From further off the lights aren't drawn.
       if (atlas.camera.zoom >= modules.touch!.TOUCH_ZOOM)
-        answers.touches!.add(answers.lights.crackles(...now), at);
+        answers.touches!.add(answers.lights.crackles(...now, postsLean(atlas)), at);
     }
     if (people.inspected && people.drawnLife?.generation !== people.inspected.generation)
       atlas.pointer.lifeHover.clear();
