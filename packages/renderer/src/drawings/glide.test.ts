@@ -2,7 +2,16 @@ import { expect, it, vi } from 'vitest';
 import type { GL } from '../gpu';
 import { DIMS, SLACK } from '../shaders/drawings/glide';
 import { hide, pack, readyTray, TRAY, type Mover } from './glide';
-import { artStamp, isBlinker, lamped, Role, toLetters } from './stamps';
+import {
+  artStamp,
+  craftStamp,
+  isBlinker,
+  lamped,
+  Role,
+  toLetters,
+  trailed,
+  type Stamp,
+} from './stamps';
 
 const box = [7, 12] as const;
 const slots = [40, 20] as const;
@@ -226,4 +235,25 @@ it('gives everybody a place of their own on the tray, which grows with them', ()
   expect(made).toHaveBeenCalledTimes(2);
   readyTray(gl, tray, tray.rows + 1, new Uint8Array((tray.hiddenRows + 1) * TRAY));
   expect(made).toHaveBeenCalledTimes(4);
+});
+
+it('never has the trail of a car hide the one behind it, nor two trails print over each other', () => {
+  const car = trailed(craftStamp('car', 0, 0, [6, 10]), 0, 10 / 6);
+  const own = (stamp: Stamp) => {
+    const at = stamp.cells.findIndex((role, i) => i % 2 === 1 && role > Role.clear && role !== Role.trail); // prettier-ignore
+    return ((at - 1) / 2) % stamp.cols;
+  };
+  const drives = { stamp: car, solid: true, whole: true };
+  for (let by = 0; by <= 40; by++) {
+    const cars = seen(mover(120, 60, drives), mover(120 - by, 60, drives));
+    for (const [i, shown] of cars.entries()) {
+      const at = 120 - i * by + own(car) * box[0];
+      // Its own character is there, unless the two cars themselves are on each other.
+      if (!i || by >= box[0]) expect(shown.some(([x]) => x === at), `${by}`).toBe(true); // prettier-ignore
+    }
+    for (const [x] of cars[0]!)
+      for (const [u] of cars[1]!) expect(Math.abs(x - u)).toBeGreaterThan(box[0] * 0.5);
+  }
+  // On an empty street all of it is to be seen.
+  expect(seen(mover(120, 60, drives))[0]).toHaveLength(3);
 });

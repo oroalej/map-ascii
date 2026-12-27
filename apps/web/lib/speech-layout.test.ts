@@ -26,6 +26,20 @@ it('places a speaker tail above the actor and tries below when a panel blocks ab
   ]);
   expect(below?.below).toBe(true);
 });
+it('stays where it was from the speaker while it fits there', () => {
+  const block = [{ left: 0, top: 0, width: 800, height: 300 }];
+  const { below, gap, tail } = placeSpeech([400, 300], size, viewport, block)!;
+  const before = { below, gap, by: -tail };
+  expect(below).toBe(true);
+  expect(placeSpeech([410, 302], size, viewport, [], 0, before)).toMatchObject({
+    below,
+    gap,
+    tail,
+  });
+  // What comes in its way sends it to the other side.
+  const under = [{ left: 0, top: 310, width: 800, height: 290 }];
+  expect(placeSpeech([410, 302], size, viewport, under, 0, before)?.below).toBe(false);
+});
 it('clamps at viewport edges, avoids other bubbles and suppresses when no space remains', () => {
   expect(placeSpeech([15, 300], size, viewport, [])?.left).toBe(8);
   const first = placeSpeech([400, 300], size, viewport, [])!;
