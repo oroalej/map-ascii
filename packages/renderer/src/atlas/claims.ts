@@ -22,9 +22,14 @@ export type Claim = {
   place?: Placed | undefined;
 };
 
-/** A new click: whatever came of the last one is not waited for anymore. */
+/** A new click, after `dropClaim`. */
 export const openClaim = (atlas: AtlasState, point: readonly [number, number]): Claim =>
   (atlas.clicks.claim = { point, named: namedAt(atlas, point) });
+
+/** Something has been clicked since: the last click opens nothing anymore. */
+export const dropClaim = ({ clicks }: AtlasState) => {
+  if (clicks.claim) clicks.claim.place = undefined;
+};
 
 /** The first answer counts. */
 export const settleClaim = (claim: Claim, taken: boolean) => {
@@ -74,16 +79,16 @@ export const isPlaceItself = (atlas: AtlasState, feature: FeatureInfo | null) =>
   return !!place.height || MARKS.includes(place.class);
 };
 
-/** What a click does wherever it is, on nothing in particular (festive/new-year.ts, street.ts). */
-const ANYWHERE = /^(new-year-(?!horns)|street-petals)/;
-/** What everybody does who has come, all over the ground that they fill. */
-const CROWDS = /^(assembly|climb|meet|new-year|parade|practice|river|street|undas)-/;
+/** What a click does wherever it is, on nothing in particular (festive/new-year.ts, street.ts, undas.ts, river.ts). */
+const ANYWHERE = /^(new-year-(?!horns)|street-petals|undas-candle|river-candle)/;
+/** What everybody does who has come, all over the ground that they fill, and the flags over a street. */
+const AROUND = /^(flags$|(assembly|climb|meet|new-year|parade|practice|river|street|undas)-)/;
 /**
  * Whether what an event or a season answered was one of its people or things, and not only the place
  * where it goes on. `itself`: the click was on a building or a mark with facts (`isPlaceItself`).
  */
 export const isTheirs = (of: FestiveTapKind | MainsTap, itself: boolean) =>
-  !(itself ? CROWDS : ANYWHERE).test(of);
+  !(itself ? AROUND : ANYWHERE).test(of);
 
 /**
  * Whether a reaction of the ground is that of a thing on it: of a tree, a pond or a building without

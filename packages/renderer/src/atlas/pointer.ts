@@ -158,6 +158,8 @@ export function clearLifePointer(atlas: AtlasState) {
   pointer.cursorCrownDirty ||= pointer.cursorCrownActive;
   pointer.leash = null;
   pointer.mouseIndex = undefined;
+  // Until the next pick nobody knows what is under the mouse, so the place doesn't light up.
+  pointer.hoverPlace = undefined;
   pointer.lifeHover.pointer(null);
   pointer.cursorEffects.clear();
   pointer.pointerProjection = null;

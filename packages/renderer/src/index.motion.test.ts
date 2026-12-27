@@ -2803,6 +2803,9 @@ describe('live motion preference', () => {
         ['new-year-horns', statue, 'facts'],
         ['new-year-rocket', plaza, 'facts'],
         ['assembly-wave', plaza, 'none'],
+        ['flags', plaza, 'none'],
+        ['flags', statue, 'facts'],
+        ['undas-candle', plaza, 'facts'],
       ])('what a season answers (%s) on %o opens: %s', async (of, feature, expected) => {
         const { pick, facts } = await open();
         finds({}, undefined, feature);
@@ -2838,6 +2841,33 @@ describe('live motion preference', () => {
         expect(facts()).toEqual(['none']);
         pick(again);
         expect(facts()).toEqual(['none', 'facts']);
+        // Nor does an older one whose place had been waiting already.
+        vi.mocked(TapCapture.captureTap).mockImplementation(
+          (_point, tap, _frame, _reads, _attachment, _current, done) => {
+            answer = () => done(tap && undefined);
+            return true;
+          },
+        );
+        tap(beside);
+        pick(beside);
+        const older = answer!;
+        tap(again);
+        older();
+        expect(facts()).toEqual(['none', 'facts']);
+      });
+
+      it('keeps a lamp by its statue from setting off what hangs beside it', async () => {
+        const { pick, facts } = await open();
+        finds({}, undefined, statue);
+        const festive = vi.spyOn(EventsModule, 'tapFestive').mockReturnValue(undefined);
+        tap(lamp);
+        pick(lamp);
+        expect(facts()).toEqual(['facts']);
+        expect(festive).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ lamp: true }),
+        );
+        festive.mockRestore();
       });
 
       it('opens at its name, whoever is under it, and at rest leaves a lamp its switch', async () => {
@@ -2882,6 +2912,12 @@ describe('live motion preference', () => {
         somebody.mockReturnValue(false);
         expect(point(beside)).toEqual(['feature/7', 'pointer']);
         expect(point(lamp)).toEqual([null, 'pointer']);
+        // A zoom under a resting mouse: whoever is there is still there, and the place stays dark.
+        somebody.mockReturnValue(true);
+        point(beside);
+        somebody.mockReturnValue(false);
+        atlas.setCamera({ zoom: 19 });
+        expect(place).toBeNull();
         somebody.mockRestore();
       });
     });

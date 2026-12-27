@@ -21,6 +21,7 @@ import { reportTouchMoods } from './bubbles';
 import { labelOver } from './cells';
 import {
   type Claim,
+  dropClaim,
   factual,
   isPlaceItself,
   isTheirs,
@@ -189,11 +190,19 @@ const tapGround = (
   const { modules, cells, answers, clicks, weather, day, year } = atlas;
   if (!modules.touch || !cells.placement || atlas.camera.zoom < modules.touch.TOUCH_ZOOM)
     return false;
+  // It is gone since the map was resized, and can't be read anymore.
+  if (atlas.picture.targets !== target) return false;
   /** Whether somebody or something took the click, or it is the place's round it. */
   const settle = (taken: boolean) => settleClaim(claim, taken);
   readTapped(atlas, tap.at, target, (clicked, feature) => {
     // A lamp's own switch is at its head; what the season has hung beside that answers for itself.
-    if (lamp && standing() && tapFestive(atlas, { at: tap.at, lamp: true })) return settle(true);
+    if (
+      lamp &&
+      standing() &&
+      !isPlaceItself(atlas, feature) &&
+      tapFestive(atlas, { at: tap.at, lamp: true })
+    )
+      return settle(true);
     if (lampAnswers(atlas, lamp, feature)) return settle(true);
     if (!standing()) return settle(false);
     const at = performance.now();
@@ -336,6 +345,7 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
   const stands = raisedAt(atlas, point);
   const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
   clicks.tapFactual = false;
+  dropClaim(atlas);
   if (
     blowCloud(atlas, point) ||
     pressScreen(atlas, point, pointerType) ||
