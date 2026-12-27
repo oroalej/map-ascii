@@ -282,7 +282,8 @@ export type Tool = 'brownout' | 'fire' | 'rain' | 'lightning' | 'farm' | OrderKi
  * can be (`full`), or there was `none` that burns; a cloud was `parked`, or sent off again (`unparked`);
  * what was called for in the streets `comes`, later on if it is `slow`, or there are as many as there may be, or none can,
  * and one that was on its way is `here`, or got `lost`; or the map went `nearer` first, or it makes a `jump` in
- * time to where that can be. A farm turned, but nobody comes in this `storm`.
+ * time to where that can be. A farm turned, but nobody comes in this `storm`, or its
+ * straw is too `wet` to burn.
  */
 export type ToolSaid =
   | 'dark'
@@ -298,7 +299,8 @@ export type ToolSaid =
   | 'none'
   | 'nearer'
   | 'jump'
-  | 'storm';
+  | 'storm'
+  | 'wet';
 export type ToolChange = {
   on: Tool | null;
   said?: ToolSaid;

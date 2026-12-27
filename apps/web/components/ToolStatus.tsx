@@ -53,6 +53,7 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
   farm: {
     how: 'a rice field to move it on to its next work.',
     none: 'No rice grows there. Try a rice field.',
+    wet: 'The rice is in. The farmers burn the straw once it is dry.',
     storm: 'The field moves on, but in this storm the farmers stay home.',
   },
   vendor: {

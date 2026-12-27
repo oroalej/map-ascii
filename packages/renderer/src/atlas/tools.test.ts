@@ -88,6 +88,11 @@ it('moves a farm on by day, says what they do now, and goes to the morning first
   night.click();
   expect(night.fields.call).not.toHaveBeenCalled();
   expect(night.said()).toEqual([{ on: 'farm', said: 'jump', moment: { minutes: 480 } }]);
+  const wet = map('farm', 720);
+  Object.assign(wet.atlas.weather, { wetness: { rain: 0.6 } });
+  wet.fields.call.mockReturnValue('burn');
+  wet.click();
+  expect(wet.said()).toEqual([{ on: 'farm', said: 'wet', of: 'burn' }]);
   // Not for a place where no rice grows.
   const none = map('farm', 60);
   none.fields.grown.mockReturnValue(undefined);

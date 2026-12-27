@@ -10,6 +10,8 @@ import type { ToolSaid } from './types';
 
 /** While there is light enough for whoever is outdoors, and the morning that it is else, minutes past midnight. */
 export const DAYTIME = { from: 6.25 * 60, to: 17 * 60, at: 8 * 60 } as const;
+/** No straw burns in more rain than this (fields/crews/fires.ts). */
+const WET = 0.3;
 /** The daytime to go to if it is night; or where the map is going already, for the last click. */
 export const morningFor = (
   { day, jumps }: Pick<AtlasState, 'day' | 'jumps'>,
@@ -30,7 +32,9 @@ export function callFarm(
     if (!step) return say('none');
     atlas.emit('interact', { kind: 'farm', step, lng: at[0], lat: at[1] });
     atlas.drawDirty = true;
-    say(atlas.weather.stormy ? 'storm' : 'comes', { of: step });
+    const { stormy, wetness } = atlas.weather,
+      wet = step === 'burn' && (wetness?.rain ?? 0) > WET;
+    say(stormy ? 'storm' : wet ? 'wet' : 'comes', { of: step });
   };
   const moment = morningFor(atlas);
   if (!moment || !atlas.wild.fields?.grown(at)) return works();
