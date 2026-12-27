@@ -3028,7 +3028,7 @@ describe('live motion preference', () => {
       hold();
       expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'raincloud' });
       heard.mock.calls.pop();
-      run(39_000);
+      run(39_000, 100);
       expect(heard).toHaveBeenCalledOnce();
       run(1000);
       expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'outage', on: false });
@@ -3140,7 +3140,7 @@ describe('live motion preference', () => {
         expect(faults).toHaveLength(1);
         const [x, y] = atlas.project([faults[0]!.lng, faults[0]!.lat]);
         expect(Math.hypot(x - light[0], y - light[1])).toBeLessThan(3);
-        run(23_000);
+        run(23_000, 100);
         expect(atlas.getSurroundings().faults).toHaveLength(1);
         heard.mockClear();
         run(5000);
