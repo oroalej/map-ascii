@@ -31,15 +31,41 @@ $ robe
 (8@8) : lpcpd
  '8'  :  pdd 
 =
-._. : lll
+.8. : lls
 (@) : pcd
+"8' : pdd
+-
+.8. : lls
+(@) : pcd
+'8" : pdd
+-
+._. : lsl
+8@8 : lcd
 ""' : pdd
 -
-._. : lll
-(@) : pcd
+._. : lsl
+8@8 : lcd
 '"" : pdd
+-
+88. : lls
+8@8 : lcd
+"88 : pdd
+-
+88. : lls
+8@8 : lcd
+'88 : pdd
 =
+ 8  :  l 
 (@) : pcd
+ 8  :  d 
+-
+    :    
+8@8 : lcd
+    :    
+-
+8 . : l s
+(@8 : pcd
+    :    
 $ kneels
   8   :   l  
 ==@-  : uucs 

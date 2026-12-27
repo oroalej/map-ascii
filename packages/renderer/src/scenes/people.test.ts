@@ -58,6 +58,14 @@ describe('people', () => {
 });
 
 describe('dress', () => {
+  it('leaves whoever is in a robe both shoulders from near and far', () => {
+    for (const steps of DRESS.robe)
+      for (const drawing of steps) {
+        const glyphs = drawing.map(([row]) => row).join('');
+        expect(glyphs.split('8').length - 1, glyphs).toBeGreaterThanOrEqual(2);
+      }
+  });
+
   it('has whole drawings that fit over a person', () => {
     for (const [name, sizes] of Object.entries(DRESS))
       for (const steps of sizes) {
