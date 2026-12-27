@@ -98,13 +98,13 @@ it('decodes inline Life and dialogue before the canvas, the server menu and HUD 
   };
   const render = (runtimeGzip: string) =>
     renderToString(createElement(CityAtlas, { ...props, runtimeGzip }));
-  const facades = [{ building: 'osm:way/1', sign: 'BANK' }];
+  const buildingHeights = { 'osm:way/1': 13 };
   const screens = [{ id: 'corner', at: [123.19, 13.62] as const, facing: 90 }];
   const climate = { wind: [], default: { from: 90, strength: 'calm' as const }, source: '' };
   const credits = ['A credit', 'Another'];
-  render(encodeInlineRuntime({ cityLife, dialogue, facades, screens, climate, credits }));
+  render(encodeInlineRuntime({ cityLife, dialogue, buildingHeights, screens, climate, credits }));
   expect(consumers.canvas).toHaveBeenLastCalledWith(
-    expect.objectContaining({ cityLife, dialogue, facades, screens, climate }),
+    expect.objectContaining({ cityLife, dialogue, buildingHeights, screens, climate }),
   );
   // Whom the map thanks comes with them, and is the meta's again by then.
   const { metaState } = consumers.canvas.mock.lastCall![0] as Pick<CityAtlasProps, 'metaState'>;

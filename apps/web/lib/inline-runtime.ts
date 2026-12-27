@@ -3,7 +3,6 @@ import type {
   CityNames,
   ClimateConfig,
   Dish,
-  FacadeLook,
   RuntimeCityLife,
   RuntimeDialogueCatalog,
   ScreenLook,
@@ -17,8 +16,8 @@ export type InlineRuntime = {
   dialogue?: RuntimeDialogueCatalog | undefined;
   /** Which names show first and where they keep off (the city pack's `names`). */
   names?: CityNames | undefined;
-  /** What some buildings' walls look like (the city pack's `facades`). */
-  facades?: readonly FacadeLook[] | undefined;
+  /** How high some buildings are that the tiles have too low (the city pack's `facades`); given if it has any. */
+  buildingHeights?: Readonly<Record<string, number>> | undefined;
   /** Its big LED screens (the city pack's `screens`). */
   screens?: readonly ScreenLook[] | undefined;
   /** The billboards along its highways (the city pack's `billboards`). */

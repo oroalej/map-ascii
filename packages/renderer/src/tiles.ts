@@ -11,6 +11,7 @@ import type {
 import { project, TILE_SIZE, type Size } from './camera';
 import { clamp } from './math';
 import type { FeatureInfo, OldTreesHere, Planting, TileGeometry } from './raster/geometry';
+import type { Heights } from './raster/heights';
 import type { ResidentialSites } from './fireworks-sites';
 
 /** `era`: the tile as it was in that year of the city's timeline (history/era.ts), else as it is. */
@@ -48,6 +49,8 @@ export type WorkerRequest =
   | { type: 'rivers' }
   /** Which of the city's roads are dirt, which are of concrete (`runtimeWays`) and which are promenades, before any tile is asked for. */
   | ({ type: 'surfaces' } & StreetKinds)
+  /** How high some of its buildings really are (raster/heights.ts), before that as well. */
+  | { type: 'heights'; heights: Heights }
   /** The share of its rivers' banks that has bamboo (raster/bank-trees.ts), before that as well. */
   | { type: 'bamboo'; share: number }
   /** What else is planted that no map has (raster/geometry.ts `Planting`), before that as well. */
@@ -422,6 +425,11 @@ export class TileSource {
   /** Has the tiles from now on tell its dirt roads, its concrete streets and its promenades apart. */
   setSurfaces(kinds: StreetKinds) {
     this.post({ type: 'surfaces', ...kinds });
+  }
+
+  /** Has them give some buildings another height than the archive does. */
+  setHeights(heights: Heights) {
+    this.post({ type: 'heights', heights });
   }
 
   /** Has them let some of the city's trees have grown old. */

@@ -5,7 +5,7 @@ import { placeGrid, type View } from './grid';
 import type { Sun } from './life/sun';
 import type { FrameLighting, Weather } from './passes';
 import { EXTENT } from './raster/tile-space';
-import { WALL_STRIDE, wallRecords } from './raster/wall-records';
+import { LONGEST, WALL_STRIDE, wallRecords } from './raster/wall-records';
 import type { RoadLayers } from './roads';
 import { castPass, SHADOWS, shadowPass, shadowStrength, treeShadows } from './shadows';
 import { cityTrees } from './species';
@@ -42,6 +42,20 @@ it('leaves out the edges a tile’s margin cut, but not walls that stand in it',
     [4000, 100, 4176, 100, 6],
     [4176, 200, 4000, 200, 6],
     [4000, 200, 4000, 100, 6],
+  ]);
+});
+
+it('marks the longest wall of a building that faces each way, also of a front in steps', () => {
+  const steps = [at(0, 0), at(300, 0), at(300, 40), at(400, 40), at(400, 200), at(0, 200)];
+  const records = wallRecords([steps], 6, EXTENT);
+  const longest = walls(records).filter(
+    (_, i) => (records[(i + 1) * WALL_STRIDE - 1]! >> LONGEST) & 1,
+  );
+  expect(longest).toEqual([
+    [0, 0, 300, 0, 6],
+    [400, 40, 400, 200, 6],
+    [400, 200, 0, 200, 6],
+    [0, 200, 0, 0, 6],
   ]);
 });
 
