@@ -7,7 +7,7 @@ import type { Spot, Uprights } from './upright';
 
 export const TOP = {
   /** From the middle of its box to either side, m, and at least so many rows of characters. */
-  deep: 0.8,
+  deep: 0.6,
   rows: 1,
   /** Half its length, in rows of characters: as many at least, unless that is so many times its own. */
   long: 3,

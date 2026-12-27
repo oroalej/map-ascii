@@ -1,7 +1,8 @@
 /**
  * What is on the billboards, and what they are made of, as pictures (drawings/upright.ts). Every ad is
- * made up: a thing and a word for it, never a brand. Each is as large as it is drawn and what is in its
- * corner goes on over the rest of its board, so its words stay whole.
+ * made up: a thing and a word for it, never a brand. None is gray, or its board would look like an
+ * empty frame. Each is as large as it is drawn and what is in its corner goes on over the rest of its
+ * board, so its words stay whole.
  */
 import { TOP_PICTURES } from '../drawings/board-top';
 import type { Stamp } from '../drawings/furniture';
@@ -73,7 +74,7 @@ export const ADS: readonly Ad[] = [
     ':/\\::HOUSE:::',
     ':[]::&:LOT:::',
   ], 'HOUSE'),
-  ad(0x98a0ac, `${YELLOW}(k)k@m#k`, [
+  ad(0xe0cc38, `${WORDS}(k)k@m#k`, [
     '::::::::::::::::::::',
     ':::(##):::::::::::::',
     '::(#@@#):::TIRES::::',
@@ -109,7 +110,7 @@ export const ADS: readonly Ad[] = [
     ':(#)=CHICKEN:',
     '::::::BUCKET:',
   ], 'CHICKEN'),
-  ad(0x7c8690, WORDS, [
+  ad(0x34c4b4, WORDS, [
     '....................',
     '....................',
     '......YOUR..AD......',
