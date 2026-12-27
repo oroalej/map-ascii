@@ -137,7 +137,8 @@ export class Crowds {
 
   private empty() {
     const { walkers, tide, mass, out, lines, yards, trains, waves, market } = this;
-    for (const part of [walkers, tide, mass, out, lines, yards, trains, waves, market]) part.clear();
+    for (const part of [walkers, tide, mass, out, lines, yards, trains, waves, market])
+      part.clear();
   }
   clear() {
     this.empty();
