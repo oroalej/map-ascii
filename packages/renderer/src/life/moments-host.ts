@@ -269,9 +269,11 @@ export class MomentHost {
       turn.seconds += dt;
       let done = this.turn(owner, to, most, guard);
       if (!to && !done && 'kind' in owner) {
-        const { hx, hy } = owner.momentFacing!;
-        const left = headingTurn(owner.hx, owner.hy, hx, hy);
-        if (Math.abs(left) <= SOCIAL_TURN.setOff) {
+        const facing = owner.momentFacing;
+        const left = facing && headingTurn(owner.hx, owner.hy, facing.hx, facing.hy);
+        // Something else may have them look ahead again already.
+        if (left === undefined) done = true;
+        else if (Math.abs(left) <= SOCIAL_TURN.setOff) {
           // The same facing, as what is left of a bend: they walk on and it eases out.
           delete owner.momentFacing;
           owner.bend = left;
