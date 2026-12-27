@@ -169,6 +169,7 @@ export function hideStanding(
   /** How far in front one of its characters is. */
   const highOf = (one: number, at: number) => {
     const { stamp } = movers[one]!;
+    if (stamp.cells[at * 2 + 1] === Role.trail) return -one;
     const high =
       flagsOf(ones[one]!) & CellBit.bird
         ? ALOFT
@@ -207,7 +208,8 @@ export function hideStanding(
     each(one, (at, place) => {
       const high = highOf(one, at),
         blinks = isBlinker(stamp, at);
-      all++;
+      const counts = +(stamp.cells[at * 2 + 1] !== Role.trail);
+      all += counts;
       for (let dy = -1; dy <= 1; dy++)
         for (let dx = -1; dx <= 1; dx++) {
           const near = place + dy * across + dx,
@@ -223,7 +225,7 @@ export function hideStanding(
           concealed.add(one, at);
           return;
         }
-      seen++;
+      seen += counts;
     });
     const column = ones[one]! * STRIDE + 2;
     // Whoever is under something is on their way out already (movers/shown.ts).

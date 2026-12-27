@@ -219,7 +219,7 @@ void main() {
   else if (role == ${Role.accent}) color = v_accent;
   else if (role == ${Role.wheel}) color = vec3(0.5, 0.52, 0.58);
   else if (role == ${Role.skin}) color = vec3(0.9, 0.62, 0.44);
-  else if (role == ${Role.faint}) color *= 0.62;
+  else if (role == ${Role.faint} || role == ${Role.trail}) color *= 0.62;
   else if (role == ${Role.pale}) color = vec3(0.9, 0.93, 0.9);
   else if (role == ${Role.beak}) color = vec3(1.0, 0.74, 0.25);
   else if (role == ${Role.crown}) color = v_crown;
