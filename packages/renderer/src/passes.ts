@@ -160,6 +160,7 @@ export function prepareCrowns(
     view.dpr,
     grid.originCol,
     grid.originRow,
+    ...(grid.slip ?? []),
     view.cellDev.w,
     view.cellDev.h,
     cols,

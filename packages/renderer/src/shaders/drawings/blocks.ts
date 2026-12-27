@@ -83,6 +83,7 @@ uniform sampler2D u_subId;
 uniform sampler2D u_glyphs;
 uniform float u_calm;          // 0-1: how far the houses are blocks
 uniform float u_toned;         // 0-1: how far roofs that aren't wear the tone of their quarter
+uniform float u_night;         // 0-1
 uniform vec3 u_air;            // the color the hour gives everything, and how bright it is
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
@@ -115,10 +116,13 @@ void main() {
   vec4 pick = texelFetch(u_picks, ivec2(gl_FragCoord.xy), 0);
   int glyph = int(pick.a * 255.0 + 0.5) & 127;
   bool roof = glyph == '#';
+  // The lamps in the rooms keep their own light.
+  float toned = u_toned * (1.0 - u_night * smoothstep(0.5, 0.8, max(pick.r, max(pick.g, pick.b))));
   bool block = u_calm > 0.0 && (roof || float(cellHash(site() + ivec2(77, 5)) & 255u) / 256.0 < u_calm);
   if (!block && !house) {
-    if (c != 0) discard;
-    o_pick = vec4(pick.rgb * mix(1.0, ${float(BLOCK.bare)}, u_toned * smoothstep(0.0, ${float(BLOCK.few[1])}, near)), pick.a);
+    // Only its grains: water, fog and grass lie there too.
+    if (c != 0 || !(${[...'.,:`+_'].map((mark) => `glyph == ${letter(mark)}`).join(' || ')})) discard;
+    o_pick = vec4(pick.rgb * mix(1.0, ${float(BLOCK.bare)}, toned * smoothstep(0.0, ${float(BLOCK.few[1])}, near)), pick.a);
     return;
   }
   if (block && !roof && built < ${float(BLOCK.built[0])}) {
@@ -145,7 +149,7 @@ void main() {
   int quarter = quarterAt(mid, u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep);
   vec3 tone = ${(['center', 'estate', 'waterside', 'town'] as const).map((q) => `quarter == ${is(q)}${q === 'town' ? ' || quarter < 0' : ''} ? ${asVec3(BLOCK_TONES[q])} : `).join('')}${asVec3(BLOCK_TONES.country)};
   vec3 hue = tone * u_air;
-  vec3 worn = mix(pick.rgb, hue / max(hue.r, max(hue.g, hue.b)) * max(pick.r, max(pick.g, pick.b)), ${float(BLOCK.toned)} * u_toned);
+  vec3 worn = mix(pick.rgb, hue / max(hue.r, max(hue.g, hue.b)) * max(pick.r, max(pick.g, pick.b)), ${float(BLOCK.toned)} * toned);
   if (!block) {
     o_pick.rgb = worn;
     return;

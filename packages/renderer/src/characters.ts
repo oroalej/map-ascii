@@ -140,6 +140,8 @@ export const columnsOf = (length: number) => {
  * a character or two, and as one: what the drawings by hand (drawings/stamps.ts `ARTS`) have in turn.
  */
 export const SIZES = [0.34, 0.55, 0.9, 1.6] as const;
+/** The same for low plants: one of a meter is five characters across, or three, or one. */
+export const PLANTS = [0.36, 0.7] as const;
 /**
  * From how many meters a character those on foot are left out, and what is parked: a mark each would
  * hide the houses and streets they stand between. Whoever is part of an event stays. A kite goes with
