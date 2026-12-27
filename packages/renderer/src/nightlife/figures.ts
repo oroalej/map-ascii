@@ -53,13 +53,17 @@ function smaller(who: number, pose: Pose, top: Top): Art {
   const row = (at: number, role: string): Row =>
     has(at)
       ? [
-          pose === Pose.laughs ? '\\8@8/' : ' 8@8 ',
-          pose === Pose.laughs ? `s${role}s${role}s` : ` ${role}s${role} `,
+          pose === Pose.laughs ? ' \\8@8/ ' : '  8@8  ',
+          pose === Pose.laughs ? ` s${role}s${role}s ` : `  ${role}s${role}  `,
         ]
-      : ['     ', '     '];
+      : ['       ', '       '];
   return [
     row(Sits.above, 'a'),
-    [`${has(Sits.left) ? '@' : ' '}[${on}]${has(Sits.right) ? '@' : ' '}`, `pc${as}ca`],
+    // Behind those at its ends there is room for a shoulder, and beside them for the next ones.
+    [
+      `${has(Sits.left) ? '8@' : '  '}[${on}]${has(Sits.right) ? '@8' : '  '}`,
+      `${has(Sits.left) ? 'ps' : '  '}c${as}c${has(Sits.right) ? 'sa' : '  '}`,
+    ],
     row(Sits.below, 'p'),
   ];
 }

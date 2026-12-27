@@ -91,16 +91,16 @@ $ kneels
 8@8 : pcp
 "8  : ud 
 =
-    :    
+ 8  :  l 
 =@  : uc 
-    :    
+ 8  :  d 
 -
     :    
-(@) : pcp
+8@8 : lcd
     :    
 -
-    :    
-/@  : pc 
+8   : l  
+/@8 : ucd
     :    
 $ kerchief
      ~% :      hh

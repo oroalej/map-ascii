@@ -55,9 +55,9 @@ $ hand-tractor
 =
 # : p
 $ tricycle
-   .--\      :    aaas     
+  8.--\      :   aaaas     
  o=@===|=o*  :  wpcppptpwH 
-.--------.-. : llllllllllll
+.-8------.-. : llulllllllll
 [#|###|#::') : ararrrarggsl
 '---oo-----' : ddddwwdddddd
 -
@@ -79,7 +79,7 @@ o' ./###\/o    : wp llrrradw
     '--'       :     dddd      
 -
      .--\=o*   :      aaaspwH  
-  =@==|' .--.  :   pcppsp llll 
+  8@8=|' .--.  :   acupsp llll 
  o='.--'::':\  :  wppllllggsgd 
  .--'#|##|::') :  llllrarraggsd
 [#|###|#.--'   : ararrrardddd  
@@ -117,35 +117,35 @@ o  /####/     : w  lrrrrd
  (::|##|##'oo.  :  lggarrarrdwwd 
   '-.###|###|#] :   dddrrrarrrara
  *o='--.---'    :  Hwpdddddddd   
-   |==@='       :    tppcpp      
+   |=8@8'       :    tpacup      
    \--' =o      :    saaa pw     
 =
- o=@==o* :  wpcppwH
+ o8@8=o* :  wacupwH
 /#####:\ : prrrrrgp
 \#####:/ : prrrrrgp
 -
-*  /\  : H  pp 
-o /::\ : w pggp
-@ |##| : c prrp
-= |##| : p prrp
-o \##/ : w prrp
+ *  /\   :  H  pp  
+ o /::\  :  w pggp 
+8@8|##|  : acuprrp 
+ = |##|  :  p prrp 
+ o \##/  :  w prrp 
 -
    o*    :    wH   
-  @  .-. :   c  ppp
+ 8@8 .-. :  acu ppp
  = ./::\ :  p ppggp
 o ./#::/ : w pprggp
   \##/'  :   prrpp 
    '-'   :    ppp  
 -
     .=o*  :     ppwH 
- .=@' .-. :  ppcp ppp
+ .8@8 .-. :  pacu ppp
 o'.-'#::/ : wpppprggp
 [###|.-'  : prrrpppp 
  '-'      :  ppp     
 -
    *     :    H    
   o  .-. :   w  ppp
-  @ /::/ :   c pggp
+ 8@8/::/ :  acupggp
  = |##/  :  p prrp 
 o  /##/  : w  prrp 
    '-'   :    ppp  
@@ -153,14 +153,14 @@ o  /##/  : w  prrp
    .-.   :    ppp  
 *  \::\  : H  pggp 
  o  \##| :  w  prrp
- @  \##\ :  c  prrp
+8@8 \##\ : acu prrp
   =  '-' :   p  ppp
    o     :    w    
 -
      .-.     :      ppp    
     /::\.    :     pggpp   
 *o  \::#\.   : Hw  pggrpp  
-  @  '\##\   :   c  pprrp  
+ 8@8 '\##\   :  acu pprrp  
    =   '-'   :    p   ppp  
     o        :     w       
 -
@@ -168,43 +168,43 @@ o  /##/  : w  prrp
 /::'#-.   : pggprpp  
  '-.|###] :  pppprrrp
  *o='.-.' :  Hwpppppp
-   '@=.   :    pcpp  
+   8@8.   :    acup  
       'o  :       pw 
 =
-o@=o* : wspwH
+8@8o* : asuwH
 [##:] : prrgp
 -
-*/\  : Hpp 
-@|:| : spgp
-o\/  : wpp 
+ */\   :  Hpp  
+8@8:|  : asugp 
+ o\/   :  wpp  
 -
   o*   :   wH  
- @ /:\ :  s pgp
+8@8/:\ : asupgp
 o /#/' : w prpp
   '-'  :   ppp 
 -
- .@=o* :  pspwH
+ 8@8o* :  asuwH
 o'.#:] : wpprgp
 [#-'   : prpp  
 -
   *   :   H  
- @ /\ :  s pp
+8@8/\ : asupp
 o /:/ : w pgp
   \/  :   pp 
 -
   /\  :   pp 
 * \:\ : H pgp
- @ \/ :  s pp
+8@8\/ : asupp
   o   :   w  
 -
   /:\   :   pgp  
 *o'\#\  : Hwpprp 
-  @ '-' :   s ppp
+ 8@8'-' :  asuppp
    o    :    w   
 -
 [:#-.  : pgrpp 
  '-##] :  pprrp
-*o@=.  : Hwspp 
+*8@8.  : Hasup 
     'o :     pw
 =
 @8] : spp
@@ -327,21 +327,21 @@ o='     : wpp
 =   : p  
 o   : w  
 =
-o@=o : wspw
+8@8o : asuw
 -
-o : w
-@ : s
-o : w
+ o  :  w 
+8@8 : asu
+ o  :  w 
 -
- @o :  sw
+8@8 : asu
 o'  : wp 
 -
- @=o :  spw
+8@8o : asuw
 o'   : wp  
 -
- o :  w
- @ :  s
-o  : w 
+ o  :  w 
+8@8 : asu
+o   : w  
 =
 @> : pp
 -
@@ -429,21 +429,21 @@ o-'     : wpp
 /   : p  
 o   : w  
 =
-o@-o : wspw
+8@8o : asuw
 -
-o : w
-@ : s
-o : w
+ o  :  w 
+8@8 : asu
+ o  :  w 
 -
- @o :  sw
+8@8 : asu
 o'  : wp 
 -
- @-o :  spw
+8@8o : asuw
 o'   : wp  
 -
- o :  w
- @ :  s
-o  : w 
+ o  :  w 
+8@8 : asu
+o   : w  
 =
 @- : sp
 -
@@ -462,12 +462,12 @@ o : p
 $ pedicab
   8--\    :   aaas   
 o-@'-|-o  : wpcuptpw 
-|######=. : lraarraag
+|#8####=. : lruarraag
 '--oo--'  : ddaawwdd 
 -
   8--\    :   aaas   
 o-@,-|-o  : wpcuptpw 
-|######=. : lraarraag
+|#8####=. : lruarraag
 '--oo--'  : ddaawwdd 
 -
  o  .--.  :  w  gggg 
@@ -558,72 +558,72 @@ o   \##\      : w   laad
  o-|8@8,---'   :  wptacuudddd  
     \-'  'o    :     aas  pw   
 =
-o-@-o  : wpcpw 
+o8@8o  : wacuw 
 [###=) : lraagg
 -
-o .-. : w ggg
-@ |#| : c lad
-| |#| : p lrd
-o '-' : w ddd
+ o .-.  :  w ggg 
+8@8|#|  : aculad 
+ | |#|  :  p lrd 
+ o '-'  :  w ddd 
 -
    o .-. :    w ggg
-  @ /#/  :   c lad 
+ 8@8/#/  :  aculad 
  / /#/   :  p lrd  
 o  '-'   : w  ddd  
 -
-  .@-o   :   pcpw  
+  8@8o   :   acuw  
 o'.-##)  : wplaagg 
  [##-'   :  lrrdd  
 -
   o .-. :   w ggg
- @ /#/  :  c lad 
+8@8/#/  : aculad 
 / /#/   : p lrd  
 o '-'   : w ddd  
 -
 o .-.   : w ggg  
- @ \#\  :  c lad 
+8@8\#\  : aculad 
  \  \#\ :  p  lrd
   o '-' :   w ddd
 -
 o  .-.   : w  ggg  
  \ \#\   :  p lad  
-  @ \#\  :   c lrd 
+ 8@8\#\  :  aculrd 
    \ '-' :    p ddd
     o    :     w   
 -
   .##-.   :   gaall  
  ('-.##]  :  gdddrrd 
- o-@.-'   :  wpcpdd  
+ o8@8-'   :  wacudd  
     'o    :     pw   
 =
-o@-o : wcpw
+8@8o : acuw
 [#=) : lrag
 -
-o.. : wgg
-@88 : cra
-o'' : wdd
+ o..  :  wgg 
+8@8#  : acur 
+ o''  :  wdd 
 -
   o.. :   wgg
- @/8  :  cra 
+8@8#  : acur 
 o ''  : w dd 
 -
- .@-o :  pcpw
+ 8@8o :  acuw
 o.##) : wprag
 -
- o.. :  wgg
-@/8  : cra 
-o''  : wdd 
+  o..  :   wgg 
+8@8#   : acur  
+ o''   :  wdd  
 -
-o..  : wgg 
-@\8\ : crad
- o'' :  wdd
+ o..   :  wgg  
+8@8#\  : acurd 
+  o''  :   wdd 
 -
 o ..  : w gg 
- @\8\ :  crad
+8@8#\ : acurd
   o'' :   wdd
 -
 (#-.  : gaal 
-o@.#] : wcprd
+8@8#] : acurd
   'o  :   pw 
 =
 @8] : spa

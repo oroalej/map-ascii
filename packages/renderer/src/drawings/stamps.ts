@@ -758,6 +758,10 @@ export function toLetters(cells: Uint8Array): void {
 const BLINKER = letter('*');
 export const isBlinker = ({ cells }: Stamp, at: number) =>
   cells[at * 2] === BLINKER && cells[at * 2 + 1] === Role.signal;
+/** Whether a character is a shoulder of whoever rides it, and not a part of what they ride. */
+const isShoulder = (glyph: number, role: Role) =>
+  glyph === 56 && (role === Role.accent || role === Role.under);
+
 /**
  * `stamp` with its `lamps`, for a vehicle heading `angle` radians clockwise from facing right, in
  * characters `tall` times as high as they are wide. A blinker stands right beside it, front and rear:
@@ -787,6 +791,11 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       cells[to * 2 + 1] = stamp.cells[from + 1]!;
       if (stamp.cells[from + 1]! > Role.clear) body.push(to);
     }
+  /** Whether it is the head or a shoulder of whoever rides it: neither has a lamp. */
+  const isRider = (i: number) =>
+    cells[i * 2] === 64 || isShoulder(cells[i * 2]!, cells[i * 2 + 1]!);
+  const own = body.filter((i) => !isRider(i)),
+    metal = own.length ? own : body;
   const [along, across] = [0, 1].map((axis) => body.map((i) => placeOf(i)[axis as 0 | 1]));
   const [rear, front] = [Math.min(...along!), Math.max(...along!)];
   const [left, right] = [Math.min(...across!), Math.max(...across!)];
@@ -810,7 +819,7 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
     if (cells[back + 1]! <= Role.clear) [cells[back], cells[back + 1]] = [glyph, Role.clear];
   };
   if (lamps.brake) {
-    const ends = new Set([left, right].map((side) => nearest(body, rear, side)));
+    const ends = new Set([left, right].map((side) => nearest(metal, rear, side)));
     // Its two corners, and whatever else has nothing behind it.
     let lit = body.filter(
       (i) => ends.has(i) || (cells[behind(i) + 1]! <= Role.clear && placeOf(i)[0] <= rear + reach),
@@ -818,15 +827,12 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
     const whole = lit.length === body.length;
     if (whole) {
       // So few characters that it would be red all over: it keeps its shape and whoever rides it.
-      const metal = body.filter((i) => cells[i * 2] !== 64);
-      lit = body.length < 2 ? [] : metal.length > 2 ? [metal[0]!, metal.at(-1)!] : metal.slice(-1);
+      lit = body.length < 2 ? [] : own.length > 2 ? [own[0]!, own.at(-1)!] : own.slice(-1);
     }
     // Whoever rides it (`@`) stands before the lamps, and so do those at its rear (`o`) and the bags
     // in it (`&`), if there is more of it to light.
     const clear = lit.filter(
-      (i) =>
-        cells[i * 2] !== 64 &&
-        (cells[i * 2 + 1] !== Role.crown || ![38, 111].includes(cells[i * 2]!)),
+      (i) => !isRider(i) && (cells[i * 2 + 1] !== Role.crown || ![38, 111].includes(cells[i * 2]!)),
     );
     for (const i of clear.length ? clear : lit) {
       if (!whole) cells[i * 2] = ends.has(i) ? 35 : 61;
@@ -836,14 +842,14 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
   } else if (lamps.reverse) {
     if (body.length > 1)
       for (const side of [left, right]) {
-        const at = nearest(body, rear, side);
+        const at = nearest(metal, rear, side);
         [cells[at * 2], cells[at * 2 + 1]] = [42, Role.reverse];
         shines(at, 46);
       }
-  } else if (lamps.tails === 1) cells[nearest(body, rear, 0) * 2 + 1] = Role.tail;
+  } else if (lamps.tails === 1) cells[nearest(metal, rear, 0) * 2 + 1] = Role.tail;
   else if (lamps.tails === 2)
     for (const side of [0, 1]) {
-      const at = nearest(body, rear, side ? right : left) * 2;
+      const at = nearest(metal, rear, side ? right : left) * 2;
       cells[at] = 58;
       cells[at + 1] = Role.tail + side;
     }
@@ -851,13 +857,11 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
     const [dx, dy] = [Math.round(cos), Math.round(sin)];
     /** Where the character right ahead of one is kept. */
     const ahead = (i: number) => (i + dy * cols + dx) * 2;
-    // Whoever sits at its front (`@`) isn't one of them.
-    const metal = body.filter((i) => cells[i * 2] !== 64);
     // Those with nothing before them: on one that lies slanting one side is a little further back.
-    const first = metal
+    const first = own
       .filter((i) => cells[ahead(i) + 1]! <= Role.clear && front - placeOf(i)[0] <= 2 * reach)
       .sort((a, b) => placeOf(a)[1] - placeOf(b)[1]);
-    if (!first.length) first.push(nearest(metal.length ? metal : body, front, (left + right) / 2));
+    if (!first.length) first.push(nearest(metal, front, (left + right) / 2));
     for (const i of new Set([first[0]!, first.at(-1)!])) {
       [cells[i * 2], cells[i * 2 + 1]] = [42, Role.flash];
       const road = ahead(i);
@@ -930,8 +934,14 @@ export function artStamp(drawing: Art, turn = 0): Stamp {
     // The light comes from the top left whichever way it heads: what is turned over is lit on its other side.
     if (row * 2 === drawing.length - 1 ? leftRight : upDown) role = TURNED[role] ?? role;
     if (turn > 3) {
-      // Without its rider it is its seat.
+      // Without its rider it is its seat, and whole again where their shoulder was over it.
       if (glyph === '@') return [Role.paint, '='];
+      if (isShoulder(glyph.charCodeAt(0), role)) {
+        const [before, after] = [glyphs[at - 1], glyphs[at + 1]];
+        return before === after && before !== '@' && before !== ' ' && before !== undefined
+          ? [ROLES[roles[at - 1]!]!, before]
+          : undefined;
+      }
       const limb = role === Role.accent || role === Role.skin || role === Role.under;
       if (limb && turn < 12) return undefined;
     }

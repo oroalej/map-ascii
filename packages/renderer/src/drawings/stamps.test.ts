@@ -658,6 +658,19 @@ it('keeps what rides the roads in its place as it turns', () => {
     }
 });
 
+it('leaves whoever rides something both shoulders, whichever way it goes, and takes them off with the rider', () => {
+  // From further off all of it is a mark or two.
+  for (const name of ['motorcycle', 'bicycle', 'tricycle', 'pedicab'] as const)
+    for (const [size, arts] of ARTS[name].slice(0, 3).entries())
+      arts.forEach((art, i) => {
+        const shoulders = (turn: number) =>
+          lines(artStamp(art, turn)).join('').split('8').length - 1;
+        for (const turn of [0, 1, 2, 3])
+          expect(shoulders(turn), `${name} ${size} ${i}`).toBeGreaterThanOrEqual(2);
+        expect(shoulders(12), `${name} ${size} ${i}`).toBe(0);
+      });
+});
+
 it('takes the rider off a parked motorcycle', () => {
   const heads = (turn: number) =>
     ARTS.motorcycle.flatMap((facings) =>
