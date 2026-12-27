@@ -4,7 +4,7 @@
  * the simulation has answered it (`VisitorActs.orders`); what comes of it is up to those who do it.
  */
 import { CalledRepairs } from './called-repairs';
-import { Crashes, type CallAnswer } from './crashes';
+import { Crashes } from './crashes';
 import { GarbageRound } from './garbage-round';
 import type { LngLatBounds } from './procession';
 import type { LifeEnv, VisibleAgent } from './simulate';
@@ -81,7 +81,7 @@ export class Orders {
       const looks = (world.crash ??= new Crashes(undefined, crashWorld(world))).call(at);
       return () => {
         const { done, value } = looks.next();
-        return done ? (value as CallAnswer) : undefined;
+        return done ? value : undefined;
       };
     }
     if (kind === 'repair') return (this.repairs ??= new CalledRepairs(world)).call(at);
