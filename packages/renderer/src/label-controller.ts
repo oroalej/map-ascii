@@ -3,7 +3,7 @@ import type { Programs, ThemeResources } from './gpu-context';
 import { screenArea, type Grid, type GridPlacement, type View } from './grid';
 import { labelCandidate, labelScreenArea } from './label-candidates';
 import { collectLabel } from './label-collection';
-import { labelFitsArea, labelTouchesArea } from './label-layout';
+import { labelFitsArea, labelOverSigns, labelTouchesArea } from './label-layout';
 import type { NameRules } from './label-names';
 import { labelFocus, placementArea, retentionArea } from './label-stability';
 import type { LabelArea, LabelCandidate } from './labels';
@@ -36,10 +36,13 @@ export class AtlasLabels {
   constructor(
     private readonly liftIn?: (view: View) => NameLift | undefined,
     private readonly names?: NameRules,
+    /** Where the billboards and such are seen, which names keep off (label-boards.ts); asked with `liftIn`. */
+    private readonly signsIn?: (view: View, placement: GridPlacement) => LabelArea[],
   ) {}
 
   /** The ground that names keep off, in cells of the current window. */
   private clearCells: LabelArea[] = [];
+  private signs: LabelArea[] = [];
   /** The selected feature, if its name waits: it shows only while selected. */
   private waitingShown = 0;
 
@@ -184,6 +187,7 @@ export class AtlasLabels {
         [right, bottom] = placement.toCell(e, s);
       return { left, top, right, bottom };
     });
+    this.signs = this.signsIn?.(view, placement) ?? [];
     this.lift(view, placement.grid);
     this.prepareAdmission(view, placement.grid);
     this.screen = labelScreenArea(view, placement.grid);
@@ -282,7 +286,9 @@ export class AtlasLabels {
         placementArea(this.admission.area, this.admission.retained, previous !== undefined),
         this.admission.aspect,
         previous?.slot,
-      );
+      ) &&
+      // Another copy of it may lie beside the sign.
+      !labelOverSigns(candidate, this.signs, this.admission.aspect);
     this.copyVisible.set(label, visible);
     return visible;
   };
@@ -400,6 +406,7 @@ export class AtlasLabels {
     overlayPass(gl, targets, theme, view, placement, this.prepared, programs, focus, commitMemory, {
       selected,
       clear: this.clearCells,
+      signs: this.signs,
     });
     this.focused = focus;
     this.waitingShown = this.waiting(selected);
@@ -466,5 +473,6 @@ export class AtlasLabels {
     this.focused = [];
     this.waitingShown = 0;
     this.clearCells = [];
+    this.signs = [];
   }
 }
