@@ -45,7 +45,8 @@ import { KITE_FORMS } from './kites';
 import { nightAt } from './night';
 import { casters, DIMS } from './shade';
 import { BUCKET, FIRE_CREW } from './works';
-import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
+import { ARTS, artStamp, figuresOf, layered, Role, type Art, type Drawn } from './stamps';
+import { REAPER } from '../fields/figures/reapers';
 import { STRIDE } from './movers/sheet';
 import { CREW } from './works';
 
@@ -1225,6 +1226,18 @@ it('keeps the rider of a motorcycle and a tricycle in sight as they brake, unles
       }
 });
 
+it('has a rower in a rowing boat, whichever way it heads, and nobody in one that is moored', () => {
+  const head = String(letter('@'));
+  const rowed = (text = '') => text.split(',').some((glyph, i) => !(i % 2) && glyph === head);
+  for (const zoom of [20.4, 21])
+    for (let k = 0; k < 16; k++) {
+      const ahead = at(Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8));
+      const boat = { kind: 'boat', vehicle: 'rowboat', ahead } as const;
+      expect(rowed(drawingOf(boat, zoom)), `${zoom} ${k}`).toBe(true);
+      expect(rowed(drawingOf({ ...boat, empty: true }, zoom)), `${zoom} ${k}`).toBe(false);
+    }
+});
+
 it('points a motorcycle and a tricycle the way they head, and blinks on the side they turn to', () => {
   for (const vehicle of ['motorcycle', 'tricycle'] as const)
     for (const side of ['left', 'right'] as const)
@@ -1414,11 +1427,10 @@ it('has whoever waves swing their arms, up and out by turns, each in their own t
     waves(id, [1, 0], 21).map((look) => look.includes('[')),
   );
   expect(packs.some((carried) => carried.every(Boolean))).toBe(true);
-  // From further away they are seen from the front, whichever way that is, and lift one arm or both.
+  // From further away their arms go up the map, whichever way that is, one or both.
   const [one, other] = [waves(1, [0, -1]), waves(5, [0, -1])];
   expect(waves(1, [0, 1])).toEqual(one);
-  for (const seen of [one, other])
-    expect(new Set(seen)).toEqual(new Set(['\\o/', '-o-', 'o/', 'o-']));
+  for (const seen of [one, other]) expect(new Set(seen)).toEqual(new Set(['\\/o', '/o', 'o']));
   expect(one).not.toEqual(other);
   expect(new Set(waves(1, [0, 1], 18))).toEqual(new Set(['Y', 'o']));
 });
@@ -1945,6 +1957,21 @@ it('has hands and feet slide past a body that stays as it is, and a foot stay wh
   expect(stood / went).toBeGreaterThan(0.5);
   // Whoever has come to a halt has them under their body.
   expect(seen.at(-1)!).toHaveLength(1);
+});
+
+it('has whoever walks in a figure of their own do so too, with their hands on what they carry', () => {
+  glide();
+  const walk = (more: Drawn[]) =>
+    Array.from({ length: 30 }, (_, i) => {
+      const far = (1.2 * i) / 30,
+        flap = walkFlap(far, 0.6);
+      const drawn: Drawn[] = [{ figure: REAPER.walks, step: flap, colors: [1, 2, 3] }, ...more];
+      return draw(frameOf([agent(far, 0, { flap, drawn, drawSeed: 72600 + more.length })], {}, { time: 900 + i / 30 })); // prettier-ignore
+    }).slice(12);
+  const most = (all: Instance[][], role: Role) => Math.max(...all.map((one) => limbsOf(one, role).length)); // prettier-ignore
+  const both = [walk([]), walk([{ figure: REAPER.armful, colors: [4], bare: true }])];
+  expect(both.map((all) => most(all, Role.skin))).toEqual([2, 0]);
+  for (const all of both) expect(most(all, Role.wheel)).toBeGreaterThan(0);
 });
 
 it('has the feet of two who go side by side each under their own body, which tell the shader whose they are', () => {

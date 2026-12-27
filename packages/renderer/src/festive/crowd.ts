@@ -20,7 +20,6 @@ import {
   type Ink,
   type Stage,
 } from '../scenes/stage';
-import { isUpright } from '../tilt';
 import { pushers, SHIRTS } from './street/voyadores';
 import type { Arms } from './stand/figure';
 import type { FestiveFrame } from './types';
@@ -344,10 +343,8 @@ function blockAt(
 /** What is known of one of them who is to stand up. */
 type Rising = {
   dice: number;
-  /** How far the image is, m, and which way. */
+  /** How far the image is, m. */
   near: number;
-  toX: number;
-  toY: number;
   wields: boolean;
   holds: boolean;
   carries: boolean;
@@ -355,8 +352,6 @@ type Rising = {
   shirt: Ink;
   rule: number;
 };
-/** Their faces, over shoulders in the shade of all those heads, and yet less bright than what they came to see. */
-const FACE: Ink = 0xd0946c;
 /** How tall they are, m, to tell whether any of it shows. */
 const REACH = 1.6;
 
@@ -487,16 +482,15 @@ function painter(
    * Returns where their head is seen, as a character of the stage, or -1.
    */
   const rise = (who: Rising) => {
-    const { dice, near, wields, holds, carries, shirt, own, rule, toX, toY } = who;
+    const { dice, near, wields, holds, carries, shirt, own, rule } = who;
     const { figure, overhead } = stand!;
     const reaches = near < ARMS && near > 3 && own < (carries ? 0.15 : 0.34);
     // Most who hold up a cloth do it with one hand, and those round the image reach out for it.
     const arms: Arms = reaches ? (own < 0.1 ? 'up' : dice & 1 ? 'left' : 'right') : wields ? (dice & 1 ? 'left' : 'right') : carries ? 'out' : 'down'; // prettier-ignore
     const hairs = hair[(dice >> 6) & 7]!;
-    const facing = !toX && !toY ? 0 : relief!.faces(toX, toY);
     const head = figure(
       relief!,
-      { coat: mix(shirt, 0, carries ? 0.5 : 0.28), hair: hairs, face: facing > 0.5 ? FACE : undefined, sleeves: SKIN, arms, pressed: true, on: rule }, // prettier-ignore
+      { coat: mix(shirt, 0, carries ? 0.5 : 0.28), hair: hairs, sleeves: SKIN, arms, pressed: true, on: rule }, // prettier-ignore
       0,
       // No two rows of heads are as high.
       1.5 + 0.06 * ((dice >> 9) & 3),
@@ -643,11 +637,10 @@ function painter(
         // Right below the eye they are as on a flat map.
         if (dc || dr) {
           if (part !== Part.head) continue;
-          // Somebody and the shoulders under their head take two rows: they stand like bricks.
-          // From above there is room for one in every row, as on a flat map.
-          if (busts ? isUpright(dc, dr) && (whose + r) & 1 : (c + r) & 1) continue;
+          // There is room for one in every row, as on a flat map.
+          if (!busts && (c + r) & 1) continue;
           const dims = lit * 0.18 * (1 - flame);
-          const lies = rise({ dice, near, wields, holds, carries, own, rule: grain, toX, toY, shirt: dims ? mix(shirt, 0, dims) : shirt }); // prettier-ignore
+          const lies = rise({ dice, near, wields, holds, carries, own, rule: grain, shirt: dims ? mix(shirt, 0, dims) : shirt }); // prettier-ignore
           theirs[i] = 1;
           drawn++;
           if (lies >= 0 && lit && flame)

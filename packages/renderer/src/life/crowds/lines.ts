@@ -6,6 +6,7 @@
 import type { RuntimeStand, WorkHours } from '@atlas/shared';
 import { between, clamp, dist, lerp, type Point } from '../../math';
 import { hashString, random } from '../random';
+import { VEHICLES } from '../vehicles';
 import type { TileLife } from '../tile/tile-life';
 import { goOn, onFoot, type Afoot, type Company } from './afoot';
 import { Cabs, letsIn, type Cab, type CabTraffic } from './cabs';
@@ -15,6 +16,7 @@ import { ranksIn, type Goal, type PedicabAreas } from './goals';
 import { Comers, MARKED, markedIn, markedStand, middlesOf } from './marked';
 import type { CrowdNet, View } from './net';
 import {
+  alongside,
   beside,
   doorOf,
   laneAt,
@@ -153,7 +155,7 @@ export class Lines {
   ) {}
 
   clear() {
-    for (const life of this.tiles()) life.called = undefined;
+    for (const life of this.tiles()) life.called = life.scenes.lined = undefined;
     for (const { cabs } of this.all) cabs.gone();
     this.all.length = 0;
     this.known = undefined;
@@ -181,7 +183,7 @@ export class Lines {
     this.settle(net, view, hour);
     if ((this.calls -= dt) <= 0) {
       this.calls = LINES.calls;
-      this.call(hour, view);
+      this.call(hour, view, net);
     }
     for (const line of all) this.run(line, dt, hour, traffic, net, view);
   }
@@ -309,8 +311,14 @@ export class Lines {
   }
 
   /** Has tricycles that drive by somewhere near rather turn into the streets of lines that are short. */
-  private call(hour: Hour, view: View) {
-    for (const life of this.tiles()) life.called = undefined;
+  private call(hour: Hour, view: View, { plan }: CrowdNet) {
+    for (const life of this.tiles()) {
+      life.called = undefined;
+      life.scenes.lined = (spot) => {
+        const p = plan.from(life.tile, spot);
+        return this.all.some(({ stand, cabs }) => cabs.line.length > 0 && alongside(stand, p));
+      };
+    }
     for (const line of this.all) {
       const { cabs, stand, comers } = line;
       if ((stand.craft === 'jeepney' && !comers) || cabs.line.length >= this.wants(line, hour))
@@ -391,6 +399,11 @@ export class Lines {
       const back = doorOf(stand.craft) || 0.3,
         by = (stand.craft === 'jeepney' ? 0.3 : 1) * stand.side;
       first.path = [{ x: x - hy * by - hx * back, y: y + hx * by - hy * back }];
+      if (stand.craft === 'jeepney' && stand.ahead) {
+        // Along its side to the back.
+        const out = (VEHICLES.jeepney.width / 2 + 0.3) * stand.side;
+        first.path.unshift({ x: x - hy * out - hx * back, y: y + hx * out - hy * back });
+      }
       line.boarding = { who: first, cab: ready };
     }
     const { boarding } = line;

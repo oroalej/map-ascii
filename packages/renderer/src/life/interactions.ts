@@ -326,6 +326,8 @@ export class LocalScenes {
   stride: (m: Mover) => number = () => Infinity;
   private readonly hailing: Hailing;
   private readonly landings: Landings;
+  /** Whether vehicles wait in line at this curb, so that nobody else stops there (crowds/lines.ts). */
+  lined?: ((spot: WalkPoint) => boolean) | undefined;
   /** The `curb` sites people wait at, which are in `sites` too. */
   private readonly hails: Site[] = [];
   private wet = false;
@@ -2498,7 +2500,8 @@ export class LocalScenes {
   /** Whether traffic can spare a stop at this curb: on the map, legal, and away from the others. */
   private freeCurb(spot: CurbSpot, owns?: (p: WalkPoint) => boolean): boolean {
     const apart = HAILING.spacing * this.perMeter;
-    if (!inTile(spot) || (owns && !owns(spot)) || !this.curbside(spot)) return false;
+    if (!inTile(spot) || (owns && !owns(spot)) || !this.curbside(spot) || this.lined?.(spot))
+      return false;
     for (const site of this.sites) if (site.modes && dist(site, spot) < apart) return false;
     for (const { site } of this.services.values())
       if (site.kind === 'curb' && dist(site, spot) < apart) return false;

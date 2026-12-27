@@ -8,13 +8,20 @@ import type { DrawingFrame } from './drawings/frame';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { Playing } from './playbill';
-import { play, playLife } from './scenes/play';
+import { BEHIND, play, playLife } from './scenes/play';
 import { Stage } from './scenes/stage';
-import { layStage, stageReady, stageView } from './stage-pass';
+import { Walkers } from './scenes/walkers';
+import type { VisibleAgent } from './life/visible-agent';
+import { glidesIn, layStage, stageReady, stageView } from './stage-pass';
 
 export { shakeOf, windOf } from './scenes/play';
 
 const stage = new Stage();
+const walkers = new Walkers();
+let last: Playing['of'] | undefined;
+/** Whoever walks in the last picture of what plays, for the map to draw with all who move. */
+export const walking = (of: Playing['of']): readonly VisibleAgent[] =>
+  of === last ? walkers.agents(Infinity) : [];
 
 /** Whether a scene can be drawn yet: its clock waits for that. */
 export const sceneReady = stageReady;
@@ -30,8 +37,12 @@ export function drawScene(
 ): void {
   if (!stageReady(gl, programs)) return;
   const shown = stageView(frame);
+  last = of;
+  stage.walkers = !still && glidesIn(programs) ? walkers : undefined;
+  if (still) walkers.clear();
   if (!everyday) play(stage, shown, of, time, still);
   // Nobody about: nothing for the GPU to do.
   else if (!playLife(stage, shown, of, time, still)) return;
+  walkers.close(stage, everyday ? 1 - BEHIND : 1);
   layStage(gl, programs, targets, frame, stage);
 }

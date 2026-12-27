@@ -8,7 +8,7 @@ import { CellBit } from '../../life/config';
 import { whoIs } from '../../life/headwear';
 import { flashLit } from '../../life/lamps';
 import { WAND } from '../../life/lights';
-import { FIGURE_HEIGHT_M } from '../../life/people';
+import { FIGURE_HEIGHT_M, FLAP_PASSING } from '../../life/people';
 import { isAfloat, isAloft } from '../../life/pointed';
 import { ProcessionGlyph } from '../../life/procession-glyphs';
 import type { VisibleAgent } from '../../life/simulate';
@@ -24,6 +24,7 @@ import { leaveOut } from './broken';
 import { diggerArm } from './digger';
 import { face, held, lowAt, pxOf } from './facing';
 import { BUMP, LAMPED, SWING, TALL, WOBBLE } from './figures';
+import { gaitOf, limbs } from './gait';
 import { beat, courseOf, idOf, ownOf } from './known';
 import { glare, lamplight, WANDLIGHT } from './lights';
 import { abreast, add, count, drawn, folk, list, vehicles } from './list';
@@ -82,22 +83,32 @@ const PROPS: Readonly<Record<string, FigureName>> = {
 /** The flowers of a shrine. */
 const FLOWERS = 0xf08fb0;
 
+/** Whether a drawing is of more than one of them, side by side. */
+const isRank = ({ figure: { sizes } }: Drawn) => {
+  const drawing = sizes[0]![0]!;
+  return drawing.length > 5 || drawing[0]![0].length > 7;
+};
+
 /** What is drawn from figures of its own, from the lowest to the top. */
 function parts(pen: Pen, agent: VisibleAgent, drawn: readonly Drawn[], x: number, y: number) {
-  const { kind } = agent;
-  if (kind === 'person' && !agent.prop) pen.flags |= Flag.whole;
+  const { kind, staged } = agent;
+  // Of a whole rank that marches, those under a tree aren't seen, and the others are.
+  if (kind === 'person' && !agent.prop && !(staged && isRank(drawn[0]!))) pen.flags |= Flag.whole; // prettier-ignore
+  if (staged === 'high') pen.flags |= Flag.high;
   const terrain = pen.flags;
   // The first of them is somebody's body, unless one says how tall it is itself.
-  const own = kind === 'person' && !agent.prop && !drawn.some(({ tall }) => tall);
+  // Whoever is on a stage lies flat there, and shades nothing, as do those around them.
+  const own = kind === 'person' && !agent.prop && !staged && !drawn.some(({ tall }) => tall);
   if (own) pen.casting = { height: FIGURE_HEIGHT_M.adult };
   pen.tying = true;
+  pen.yields = !!staged;
   const before = pen.base;
   for (const { figure: one, step = 0, colors, at: [ahead, right] = [0, 0], bare, tall } of drawn) {
     if (tall) pen.casting = { height: tall };
-    if (pen.stand && !(terrain & CellBit.bird)) {
+    if (pen.stand && !staged && !(terrain & CellBit.bird)) {
       const height = tall ?? (own && one === drawn[0]!.figure ? FIGURE_HEIGHT_M.adult : 0);
       // As tall as somebody is a scarecrow, then come cows, and the tractor in a field.
-      if (height > 1.5) pen.form = pen.stand.personForm(pen, undefined, pen.size, step, 0, height);
+      if (height > 1.5) pen.form = pen.stand.personForm(pen, height);
       else if (height)
         pen.form = pen.stand.bodyForm(pen, height > 1 ? 'carabao' : 'box-cart', height);
       else if (own) pen.base = before + TALL.hand;
@@ -105,10 +116,14 @@ function parts(pen: Pen, agent: VisibleAgent, drawn: readonly Drawn[], x: number
     const [paint, accent = paint, crown = paint] = colors;
     pen.flags = terrain | (bare ? Flag.bare : 0);
     const [px, py] = [x + pen.fx * ahead + pen.rx * right, y + pen.fy * ahead + pen.ry * right];
-    figure(pen, one, step, px, py, paint, accent, 0, crown);
+    const { child = false, busy = drawn.length > 1, leans } = typeof one.walks === 'object' ? one.walks : {}; // prettier-ignore
+    const gait = one.walks && pen.glides ? gaitOf(pen, agent, child) : undefined,
+      first = count;
+    figure(pen, one, gait ? FLAP_PASSING : step, px, py, paint, accent, 0, crown);
+    if (gait && count > first) limbs(pen, gait, pen.who!, paint, child, busy, !staged, leans);
     pen.base = before;
   }
-  pen.tying = false;
+  pen.tying = pen.yields = false;
   pen.tied = undefined;
   pen.flags = terrain;
 }

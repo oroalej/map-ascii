@@ -15,6 +15,7 @@ export const RESCUE_COLORS = {
   white: 0xfff4e4,
   hat: 0xffe23e,
   vest: 0xff7a1e,
+  face: 0xe69e70,
   pole: 0xe0c48c,
   lamp: 0xfff0b8,
   /** What blinks, while it is lit and while it is not. */
@@ -179,7 +180,7 @@ export function aboardMarks(
   const { length, width, seats: places } = hullOf(angle, cell);
   const [wide, tall] = cell;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  const { hat, vest, pole } = RESCUE_COLORS;
+  const { hat, vest, pole, face } = RESCUE_COLORS;
   const spot = (ahead: number, right: number) =>
     [(ahead * cos - right * sin) / wide, (ahead * sin + right * cos) / tall] as const;
   const marks: Lit[] = [];
@@ -190,25 +191,36 @@ export function aboardMarks(
         marks.push({ glyph, col: left + i, row: Math.round(y), color: glyph === '(' || glyph === ')' ? ends : color }); // prettier-ignore
     });
   };
-  // Side by side where they sit across the screen, and there is room for shoulders.
-  const up = Math.abs(sin) > 0.62,
-    broad = Math.abs(sin) > 0.85;
+  // Side by side where they sit across the screen.
+  const up = Math.abs(sin) > 0.62;
   const canopies = seats.filter(({ canopy }) => canopy !== undefined),
     others = seats.filter(({ canopy }) => canopy === undefined);
   const beat = Math.floor(time * LOOK.waves + 9 * own);
+  // Along the screen one has a shoulder above and below the head, and across it beside that.
+  const shoulders = ([x, y]: readonly [number, number], color: number) => {
+    if (up) return put('8 8', [x, y], color);
+    put('8', [x, y - 1], color);
+    put('8', [x, y + 1], color);
+  };
+  /** Both arms up, over whatever is there. */
+  const raised = ([x, y]: readonly [number, number], color: number) =>
+    put('\\ /', [x, y - 1], color);
   others.slice(0, 2).forEach(({ shirt }, i, both) => {
     const [x, y] = spot(places[2]!, 0);
     // Side by side, or one right behind the other.
     const col = both.length < 2 ? Math.round(x) : up ? Math.round(x) + 2 * i - 1 : Math.round(x - 0.5) + i; // prettier-ignore
-    marks.push({
-      glyph: waves && (beat + i) % 2 ? 'Y' : 'o',
-      ...{ col, row: Math.round(y), color: paintOf(shirt) },
-    });
+    // Two beside each other share the shoulder between them.
+    shoulders([col, y], paintOf(shirt));
+    if (waves && (beat + i) % 2) put(i ? '/' : '\\', [col + (i ? 1 : -1), y - 1], paintOf(shirt));
+    put('o', [col, y], face);
   });
   canopies.slice(0, 2).forEach(({ shirt, canopy }, i) => {
     const at = spot(places[i ? 3 : 1]!, 0);
     if (rains) put((beat >> 3) % 2 ? '{*}' : '{+}', at, paintOf(canopy!));
-    else put(waves && (beat + i) % 2 ? '\\o/' : '(o)', at, paintOf(shirt));
+    else {
+      put('(o)', at, face, paintOf(shirt));
+      if (waves && (beat + i) % 2) raised(at, paintOf(shirt));
+    }
   });
   // One poles on the left at the bow, the other on the right at the stern, by turns.
   [0, 1].forEach((i) => {
@@ -229,7 +241,10 @@ export function aboardMarks(
     ].map(([x, y]) => [x + 0.5, y + 0.5] as const);
     for (const mark of stringMarks(line)) marks.push({ ...mark, color: pole });
     const arms = waves && (beat + i) % 2;
-    put(arms ? '\\@/' : broad ? '(@)' : '@', spot(place, 0), hat, vest);
+    const at = spot(place, 0);
+    shoulders(at, vest);
+    put('@', at, hat);
+    if (arms) raised(at, vest);
   });
   const char = charAlong(cos, sin, cell);
   // Right behind the one at the stern, never over them.

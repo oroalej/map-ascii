@@ -26,11 +26,13 @@ import {
   stands,
   taken,
   vapor,
+  yields,
 } from './list';
 import { STRIDE } from './sheet';
 
 /** Whether it is left out where others are in its way. */
-const crowds = (one: number) => (flagsOf(one) & (Flag.whole | Flag.bare)) === Flag.whole;
+const crowds = (one: number) =>
+  yields[one]! || (flagsOf(one) & (Flag.whole | Flag.bare)) === Flag.whole;
 
 /** The instance whose vehicle or stall each character of the screen is, plus one. */
 let bodies = new Uint32Array(0);
@@ -93,7 +95,7 @@ export function shown(slots: readonly [number, number], standing = false, time =
         // A vehicle beside another one is told from it without a margin (glide.ts `hide`), and so
         // are those who stand together for a while.
         const beside = vehicles && !stands[one] && flags & CellBit.vehicle;
-        const alone = beside || apart.has(one) || isParkedCar(flags) ? OWN : MARGIN;
+        const alone = beside || yields[one] || apart.has(one) || isParkedCar(flags) ? OWN : MARGIN;
         // Of those who stand up, how much others have is only known then (stand/up.ts `hideStanding`).
         if (standing && !under) continue;
         const lost = under ? 0 : covered(...who, alone);

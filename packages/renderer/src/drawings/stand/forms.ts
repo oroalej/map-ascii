@@ -6,7 +6,7 @@ import { type CraftType, VEHICLES } from '../../life/vehicles';
 import { raisedOf } from '../../tilt';
 import { heading } from '../movers/facing';
 import type { Casting, Pen } from '../movers/pen';
-import type { FigureName, Lamps } from '../stamps';
+import type { Lamps } from '../stamps';
 import { hasBody, standBody } from './bodies';
 import { type Lean, lifted, type Raised, type Reach } from './board';
 import { standCraft, standsUp } from './crafts';
@@ -41,21 +41,8 @@ export const craftForm = (
   );
 };
 
-/** Somebody on foot, seated or aboard. One with no name is drawn some way of its own. */
-export const personForm = (
-  pen: Pen,
-  name: FigureName | undefined,
-  size: number,
-  step: number,
-  worn: number,
-  height: number,
-): Form => {
-  const way = Math.round(heading(pen) * 8) + pen.aside + pen.spin;
-  const look = { name, size, step, worn, way, cell: [pen.wide, pen.tall] } as const;
-  return formOf(pen, name ? '' : `${way & 7}`, height, (flat, lean, reach) =>
-    standPerson(flat, look, lean, reach),
-  );
-};
+/** Somebody on foot, seated or aboard, so tall. */
+export const personForm = (pen: Pen, height: number): Form => formOf(pen, '', height, standPerson);
 
 /** One of the drawings by hand that is no person: an animal, two wheels, a cart. */
 export const bodyForm = (pen: Pen, name: string, height: number): Form | undefined => {
@@ -70,12 +57,16 @@ export const bodyForm = (pen: Pen, name: string, height: number): Form | undefin
 /** Whatever has no side of its own, and only is up there: what somebody holds, smoke, a canopy. */
 export const liftedForm = (pen: Pen, casts?: Casting): Form | undefined => {
   const high = pen.base + (casts?.up ?? 0);
-  if (high < LEAST) return;
-  return {
-    key: 'up',
-    from: high,
-    to: high,
-    tips: pen.tips,
-    make: (flat) => lifted(flat, [0, 0], raisedOf(high)),
-  };
+  return high < LEAST ? undefined : upForm(pen, high);
 };
+
+/** A hand or a foot (movers/gait.ts), so high up on somebody. */
+export const limbForm = (pen: Pen, up: number): Form => upForm(pen, pen.base + up);
+
+const upForm = ({ tips }: Pen, high: number): Form => ({
+  key: 'up',
+  from: high,
+  to: high,
+  tips,
+  make: (flat) => lifted(flat, [0, 0], raisedOf(high)),
+});

@@ -15,6 +15,7 @@ function part(over: Partial<Festivity> = {}) {
 const ready = vi.hoisted(() => ({ now: false }));
 vi.mock('./stage-pass', () => ({
   stageReady: () => ready.now,
+  glidesIn: () => false,
   stageView: () => viewOf(),
   layStage: () => {},
 }));

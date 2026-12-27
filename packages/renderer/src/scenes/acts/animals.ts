@@ -2,7 +2,7 @@ import type { HistoryPosition, SceneActOf } from '@atlas/shared';
 import type { Act } from '../act';
 import { beast, flying, longOf, perched, shaken, swimmer, wader, type Flier, type Walker } from '../beasts'; // prettier-ignore
 import { convoy } from '../crafts';
-import { bust, isMark, person } from '../people';
+import { bust, isMark, person, rod } from '../people';
 import { clamp, On, type Stage } from '../stage';
 import { wake } from '../vessels';
 
@@ -204,7 +204,7 @@ function go(stage: Stage, act: SceneActOf<'animals'>, time: number, seed: number
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     const tip = (ahead: number) =>
       [x + cos * ahead - sin * STICK.aside, y + sin * ahead + cos * STICK.aside] as const;
-    if (!isMark(stage)) stage.line(tip(STICK.from), tip(STICK.to), 0xd8b070);
+    if (!isMark(stage)) rod(stage, walks ? `stick${own}` : undefined, tip(STICK.from), tip(STICK.to), 0xd8b070); // prettier-ignore
     person(stage, herder!, own, x, y, angle, walks ? { walks: step } : { stands: 0 });
   }
 }
