@@ -4,20 +4,17 @@
  */
 import { SEASON_ZOOM, ZOOM_FADE } from '@atlas/shared';
 import { project } from './camera';
-import { characterWidth } from './characters';
 import { fixturesOf } from './fixture-cache';
-import { type CellTargets, type GL, uploadFixtures, uploadSignalLights } from './gpu';
+import { type CellTargets, type GL, uploadFixtures } from './gpu';
 import type { ThemeResources } from './gpu-context';
-import { type GridPlacement, metersPerCssPx, screenArea, type View } from './grid';
+import { type GridPlacement, screenArea, type View } from './grid';
 import {
   createFixturePackingScratch,
   cullFixtures,
   FixtureSight,
   type FixtureVisibility,
   packFixtures,
-  packSignalLights,
   type PalayState,
-  SIGNAL_POOL,
   type StreetFixture,
   updateFixtureSignals,
 } from './life/fixtures';
@@ -45,13 +42,6 @@ function updateFixtureSight(
   if (seasonal)
     for (const key of ['lanterns', 'bunting', 'installations', 'candles'] as const)
       if (key in seasonal) seasonal[key] = (bits & FixtureSight[key]) !== 0;
-}
-
-/** `SIGNAL_POOL` (life/fixtures.ts) in this view's px. */
-export function signalPool({ camera, dpr }: View): [radius: number, ahead: number] {
-  const perMeter = dpr / metersPerCssPx(camera);
-  const least = SIGNAL_POOL.characters * characterWidth(camera.zoom) * dpr;
-  return [Math.max(least, SIGNAL_POOL.radius * perMeter), SIGNAL_POOL.ahead * perMeter];
 }
 
 /** Reproject hardware only when geometry/grid changes; upload phase changes independently. */
@@ -151,14 +141,6 @@ export function fixturePass(
       dpr: view.dpr,
       cellWidth: view.cellDev.w,
       cellHeight: view.cellDev.h,
-      lightTexels:
-        cache?.lightTexels.length === targets.cols * targets.rows * 4
-          ? cache.lightTexels
-          : new Uint8Array(targets.cols * targets.rows * 4),
-      lightScores:
-        cache?.lightScores.length === targets.cols * targets.rows
-          ? cache.lightScores
-          : new Float32Array(targets.cols * targets.rows),
       scratch,
       seasonal: (packed.seasonalCells ?? 0) > 0,
       palay: (packed.palayCells ?? 0) > 0,
@@ -166,21 +148,7 @@ export function fixturePass(
       sight,
     };
     fixturesOf.set(targets, cache);
-    packSignalLights(
-      cache.lightTexels,
-      cache.packed,
-      {
-        cols: targets.cols,
-        rows: targets.rows,
-        cellWidth: view.cellDev.w,
-        cellHeight: view.cellDev.h,
-        dpr: view.dpr,
-        pool: signalPool(view),
-      },
-      cache.lightScores,
-    );
     uploadFixtures(gl, targets, cache.packed.texels);
-    uploadSignalLights(gl, targets, cache.lightTexels);
   } else if (updateFixtureSignals(cache.packed, clock, signalOffsets))
     uploadFixtures(gl, targets, cache.packed.texels);
   if (

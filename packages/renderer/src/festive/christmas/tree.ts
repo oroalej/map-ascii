@@ -7,7 +7,7 @@ import { isMark } from '../../scenes/people';
 import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { goer, swung, yields } from '../shelter';
 import type { FestiveFrame } from '../types';
-import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
+import { GLIMMERS, GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 
 const NEEDLES: readonly Ink[] = [0x1f8a40, 0x34bc58, 0x6af08a];
 const BULBS: readonly Ink[] = [RED, GOLD, WARM, WHITE, RED, GOLD];
@@ -173,9 +173,9 @@ function strings(stage: Stage, { x, y, radius, since, dances, own, sky }: Tree, 
       const slack = torn ? 3.2 * share ** 2 : 4 * share * (1 - share);
       const [px, py] = [x + cos * far + dx * slack, y + sin * far + dy * slack];
       stage.mark(px, py, fails ? '.' : k % 2 ? '*' : 'o', color, fails ? 0 : on);
-      if (lit && !fails && k % 5 === 2) shine(stage, px, py, 3.5, ink, 0.4);
+      if (lit && !fails && k % 5 === 2) shine(stage, px, py, 3.5, ink, GLIMMERS.string);
     }
-    if (lit && !fails) shine(stage, x + cos * reach, y + sin * reach, 4, WARM, 0.5);
+    if (lit && !fails) shine(stage, x + cos * reach, y + sin * reach, 4, WARM, GLIMMERS.string);
   }
   // From pole to pole all round it, two bulbs lit and two that rest.
   const bulbs = 4 * Math.floor((TURN * reach) / (step * 4.4));

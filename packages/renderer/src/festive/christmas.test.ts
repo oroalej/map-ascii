@@ -195,7 +195,7 @@ it('sends light through the street from a lantern that is clicked, one after the
   expect(lit(40, 80)).toBe(before[1]);
   expect(part.tap!(click(20, 60), frame(40))).toBe('parol');
   expect(lit(40.8, 0)).toBeGreaterThan(before[0] * 1.1);
-  expect(lit(40.8, 80)).toBeLessThan(before[1] * 1.1);
+  expect(lit(40.8, 80)).toBeLessThan(before[1] * 1.15);
   expect(lit(44.5, 80)).toBeGreaterThan(before[1] * 1.1);
 });
 

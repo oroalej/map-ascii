@@ -6,7 +6,7 @@
 import { person } from '../../scenes/people';
 import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { brolly, sheet, TARPS } from '../shelter';
-import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
+import { GLIMMERS, GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 import type { Tree } from './tree';
 
 const DANCERS = 12;
@@ -96,12 +96,13 @@ export function pastoras(
         continue;
       }
       if (comes) {
-        if (night > 0.3) shine(stage, px, py, 3.5, WARM, 0.6 * night);
+        if (night > 0.3) shine(stage, px, py, 3.5, WARM, GLIMMERS.held * night);
         brolly(stage, own * 16 + i, px, py, night, on);
         continue;
       }
     }
-    if (night > 0.3) shine(stage, px, py, 3.5, i & 1 ? WARM : RED, (0.45 + 0.4 * cheer) * night);
+    if (night > 0.3)
+      shine(stage, px, py, 3.5, i & 1 ? WARM : RED, GLIMMERS.held * (1 + 0.6 * cheer) * night);
     dancer(stage, px, py, turn, own * 16 + i, !(i & 1), on);
   }
   if (cheer) petals(stage, x, y, ring, since!);

@@ -208,7 +208,6 @@ it('selects the seasonal shader from cached fixture inputs and returns to the or
     sub: {},
     shadeTex: {},
     fixtureTex: {},
-    signalLightTex: {},
   } as CellTargets;
   const placement = placeGrid(view, view.cellDev, 80, 34);
   const uniforms = vi.spyOn(programInfo, 'setUniforms');
@@ -287,7 +286,6 @@ it.each([
     rows: 34,
     sub: {},
     fixtureTex: {},
-    signalLightTex: {},
   } as CellTargets;
   const placement = {
     ...placeGrid(current, current.cellDev, 80, 34),

@@ -136,24 +136,6 @@ export const FixturePart = {
 /** `dark`: between two blinks of a controller that has broken down. */
 const signalColor = { red: 0, amber: 1, green: 2, dark: 3 } as const;
 
-/** Compact screen-space rays; cars retain their separate metric headlight settings. */
-export const SIGNAL_LIGHT = {
-  dayLength: 4,
-  nightLength: 14,
-  dayStrength: 0.04,
-  nightStrength: 0.35,
-  halfWidth: 1.2,
-  spread: 0.15,
-  haloRadius: 6,
-  haloStrength: 0.35,
-} as const;
-
-/**
- * How far a light colors the ground by night, m, from a line that long ahead of it, toward whoever
- * waits; and at least so many characters, or nobody would see it from afar.
- */
-export const SIGNAL_POOL = { radius: 6, ahead: 3, characters: 7 } as const;
-
 /** Every strip of a tile, in use or not: which are is worked out in each frame (life/gather.ts). */
 export function palayFixtures(tile: TileId, geo: LifeGeometry): PalayFixture[] {
   const out: PalayFixture[] = [];
@@ -371,8 +353,6 @@ type SignalCell = {
   /** Where its texel starts. */
   at: number;
   color: number;
-  /** Pixel-space approach direction, one turn quantized to a byte. */
-  direction: number;
 };
 export type PackedFixtures = {
   /** Successful seasonal writes, including offscreen texture margins. */
@@ -515,18 +495,11 @@ export function packFixtures(
   // Signals first: a lamp beside one leaves it its cell.
   for (const fixture of fixtures) {
     if (fixture.kind !== 'signal' || signalOpacity <= 0) continue;
-    const base = grid.toCell(...fixture.base),
-      right = grid.toCell(...fixture.right);
     const { seed, group, midBlock } = fixture;
     const color = signalColor[signalLight(signalState(seed, clock, midBlock, offsets), group)];
-    const cell = write(base, '•', FixturePart.signal, color, signalOpacity);
+    const cell = write(grid.toCell(...fixture.base), '•', FixturePart.signal, color, signalOpacity);
     if (cell < 0) continue;
-    const turn = Math.atan2(
-      (right[1] - base[1]) * grid.cellHeight,
-      (right[0] - base[0]) * grid.cellWidth,
-    );
-    const direction = (Math.round((turn * 256) / (2 * Math.PI)) + 256) % 256;
-    packed.signals.push({ seed, group, midBlock, at: cell * 4, color, direction });
+    packed.signals.push({ seed, group, midBlock, at: cell * 4, color });
     if (seen(cell, FixtureSight.trafficSignals)) packed.visibility.trafficSignals = true;
   }
   for (const fixture of fixtures) {
@@ -652,97 +625,5 @@ function packPalay(
         owners[cell] = -2;
         if (!grid.visible || grid.visible(c, r, FixtureSight.palay)) packed.visibility.palay = true;
       }
-  }
-}
-
-export type SignalLightGrid = Pick<FixtureGrid, 'cols' | 'rows' | 'cellWidth' | 'cellHeight'> & {
-  dpr: number;
-  /** `SIGNAL_POOL` in px: its radius, and how far ahead. */
-  pool?: readonly [radius: number, ahead: number];
-};
-
-/**
- * R/G point to the source cell (signed offsets biased by 128), B is direction, A occupancy.
- * Cache the maximum nighttime footprint, with the pool the drawings color (drawings/streets.ts); the shader varies length and strength with daylight.
- * One strongest active emitter owns each cell, avoiding a full-resolution neighborhood scan.
- */
-export function packSignalLights(
-  out: Uint8Array,
-  packed: PackedFixtures,
-  grid: SignalLightGrid,
-  scores: Float32Array = new Float32Array(grid.cols * grid.rows),
-): void {
-  out.fill(0);
-  scores.fill(0);
-  const { cols, rows, cellWidth: cw, cellHeight: ch, dpr, pool: [wide, ahead] = [0, 0] } = grid;
-  if (!Number.isFinite(cw + ch + dpr) || cw <= 0 || ch <= 0 || dpr <= 0) return;
-  const length = SIGNAL_LIGHT.nightLength * dpr;
-  const radius = SIGNAL_LIGHT.haloRadius * dpr;
-  const half = SIGNAL_LIGHT.halfWidth * dpr;
-  const reach = Math.max(
-    radius,
-    wide + ahead,
-    Math.hypot(length, half + length * SIGNAL_LIGHT.spread),
-  );
-  const padding = Math.hypot(cw, ch) / 2;
-  const smooth = (t: number) => {
-    const v = Math.max(0, Math.min(1, t));
-    return v * v * (3 - 2 * v);
-  };
-  for (const signal of packed.signals) {
-    const angle = (signal.direction * Math.PI * 2) / 256;
-    const hx = Math.cos(angle),
-      hy = Math.sin(angle);
-    const sc = (signal.at / 4) % cols,
-      sr = Math.floor(signal.at / 4 / cols);
-    const cx = (sc + 0.5) * cw,
-      cy = (sr + 0.5) * ch;
-    for (
-      let r = Math.max(0, Math.floor((cy - reach) / ch));
-      r <= Math.min(rows - 1, Math.floor((cy + reach) / ch));
-      r++
-    ) {
-      for (
-        let c = Math.max(0, Math.floor((cx - reach) / cw));
-        c <= Math.min(cols - 1, Math.floor((cx + reach) / cw));
-        c++
-      ) {
-        const dx = (c + 0.5) * cw - cx,
-          dy = (r + 0.5) * ch - cy;
-        const distance = Math.hypot(dx, dy);
-        const forward = dx * hx + dy * hy,
-          across = Math.abs(-dx * hy + dy * hx);
-        const width = half + Math.max(0, Math.min(length, forward)) * SIGNAL_LIGHT.spread;
-        // Include cells straddling the thin ray or halo; the shader clips each pixel exactly.
-        const nearHalo = distance < radius + padding;
-        const nearBeam =
-          forward > -padding && forward < length + padding && across < width + padding;
-        const off = Math.hypot(forward - Math.max(0, Math.min(ahead, forward)), across);
-        if (!nearHalo && !nearBeam && off >= wide) continue;
-        const halo = (1 - smooth(distance / radius)) ** 2 * SIGNAL_LIGHT.haloStrength;
-        const beam =
-          forward >= 0 && forward < length
-            ? (1 - smooth(forward / length)) *
-              (1 - smooth(across / width)) *
-              SIGNAL_LIGHT.nightStrength
-            : 0;
-        // Its own ray and halo are its own; of two pools the nearer light has the ground.
-        const pool = off < wide ? (1 - off / wide) * 1e-3 : 0;
-        const score = Math.fround(
-          ((halo + beam + pool + 1e-6) * packed.texels[signal.at + 3]!) / 255,
-        );
-        const cell = r * cols + c;
-        if (score <= scores[cell]!) continue;
-        const ox = sc - c,
-          oy = sr - r;
-        if (Math.abs(ox) > 127 || Math.abs(oy) > 127) continue;
-        scores[cell] = score;
-        const at = cell * 4;
-        out[at] = ox + 128;
-        out[at + 1] = oy + 128;
-        out[at + 2] = signal.direction;
-        out[at + 3] = 255;
-      }
-    }
   }
 }

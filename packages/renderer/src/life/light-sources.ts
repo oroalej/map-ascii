@@ -53,6 +53,13 @@ export const SOURCES = {
   arc: { high: 7, candela: 1800, size: 0.3 },
   spark: { high: 0.4, candela: 25_000, size: 0.3 },
   candle: { high: 0.9, candela: 1, size: 0.02 },
+  /** A paper star at a home's gate, and a large one over the street or on a lamp's post: made to be seen. */
+  parol: { high: 2.6, candela: 25, size: 0.8 },
+  star: { high: 5.6, candela: 250, size: 2.4 },
+  /** A small lantern in somebody's hand. */
+  held: { high: 1, candela: 5, size: 0.2 },
+  /** Eight meters of a string of tiny bulbs. */
+  string: { high: 3, candela: 32, size: 8 },
   /** The pressure lamp of a boat that fishes. */
   boat: { high: 1.8, candela: 300, size: 0.1 },
   /** Flames have nobody's figure: by a candle's, which turns 80 W of heat into one candela, and less for the soot. */

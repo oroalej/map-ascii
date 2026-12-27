@@ -15,7 +15,13 @@ export const BEACON_COLORS = [
   [1, 1, 1],
 ] as const;
 /** Rear road glow in metres; seed 1 distinguishes it from ordinary headlight beams. */
-export const BRAKE_GLOW = { length: 4, spread: 0.5, strength: 0.3, minCells: 1, seed: 1 } as const;
+export const BRAKE_GLOW = {
+  length: 2.5,
+  spread: 0.5,
+  strength: 0.3,
+  minCells: 1,
+  seed: 1,
+} as const;
 /**
  * Headlights that blink instead of a horn at night (overtaking-moods.ts): `times` over, lit for `on`
  * seconds `every` so many. No light may brighten more than twice in a second (SPEC.md §4

@@ -18,7 +18,7 @@ import {
 import { goer, sheet, TARPS, yields } from '../shelter';
 import type { FestiveFrame } from '../types';
 import type { Hours } from './hours';
-import { GOLD, RED, shine, WARM, WHITE } from './light';
+import { GLIMMERS, GOLD, RED, shine, WARM, WHITE } from './light';
 import { parol } from './parol';
 import type { Church } from './churches';
 
@@ -68,7 +68,7 @@ export function stream(
       const [px, py] = [x + ux * along - uy * aside, y + uy * along + ux * aside];
       const angle = Math.atan2(uy * way, ux * way);
       const ink = LIGHTS[Math.floor(stage.dice(own, 93) * LIGHTS.length)]!;
-      shine(stage, px, py, 4.5, ink, 0.7);
+      shine(stage, px, py, 4.5, ink, GLIMMERS.held);
       if (
         !isGone(stage) &&
         goer(
