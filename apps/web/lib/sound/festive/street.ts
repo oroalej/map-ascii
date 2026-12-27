@@ -14,6 +14,7 @@ export const STREET_SHOTS = {
 export const STREET_HEARD: FestiveVoices<StreetSound> = {
   'street-hymn': { loop: 'bandHymn' },
   'street-peal': { loop: 'peal' },
+  'street-altar': { shot: 'handbells' },
   'street-kerchiefs': { shot: 'kerchiefs' },
 };
 export const STREET_TAPS: FestiveAnswers<StreetTap> = {

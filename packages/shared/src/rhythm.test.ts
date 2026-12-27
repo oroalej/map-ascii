@@ -159,6 +159,9 @@ describe('placeShare', () => {
     expect(placeShare('school', monday(10.5), undefined)).toBeLessThan(0.2);
     expect(placeShare('school', monday(3), undefined)).toBeLessThan(0.05);
     expect(placeShare('school', sunday(6.75), undefined)).toBeLessThan(0.05);
+    // By the school calendar, where there is one.
+    expect(placeShare('school', { ...monday(6.75), classes: false }, undefined)).toBeLessThan(0.05);
+    expect(placeShare('school', { ...sunday(6.75), classes: true }, undefined)).toBe(1);
   });
 
   it('follows the city’s school hours', () => {
