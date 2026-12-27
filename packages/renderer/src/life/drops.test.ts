@@ -88,7 +88,7 @@ describe('drops', () => {
     expect(far[1]).toBeLessThan(0.6 * close[1]);
   });
 
-  it('never land as an `o` where people and vehicles are one', () => {
+  it('never land as an `o` where people are one', () => {
     expect(dropsOf('downpour', 1, null, 0.6).lands).toBe('o');
     expect(dropsOf('downpour', 1, null, 1.2).lands).toBe(DROP_LOOKS.downpour.taps);
     expect(dropsOf('drizzle', 1, null, 1.2).lands).toBe(DROP_LOOKS.drizzle.lands);

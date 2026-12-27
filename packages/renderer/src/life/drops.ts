@@ -128,7 +128,7 @@ function comesIn([calm, breeze, storm]: DropLook['comes'], blows: number): numbe
 /**
  * The drops of a rain of this kind and strength in a wind. From far up, where a character is many
  * meters across, there are fewer, and fewer of those are right before the eye, or they would hide the
- * city. Where people and vehicles are an `o` themselves (characters.ts `SIZES`) none lands as one.
+ * city. Where people are an `o` themselves (characters.ts `SIZES`) none lands as one.
  */
 export function dropsOf(
   kind: RainKind,
