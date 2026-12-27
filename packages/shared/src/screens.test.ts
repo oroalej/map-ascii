@@ -31,6 +31,13 @@ it('takes each once, and no more than are lit in every frame', () => {
 });
 
 it('ships only what the map draws', () => {
-  const { source: _source, ...drawn } = screen;
-  expect(runtimeScreens([screen])).toEqual([drawn]);
+  const onRoof = { ...screen, tall: 8, high: 12, foot: 6 };
+  const { source: _source, ...drawn } = onRoof;
+  expect(runtimeScreens([onRoof])).toEqual([drawn]);
+});
+
+it('takes one on a roof, but not one that reaches below that', () => {
+  expect(accepts({ foot: 6, high: 12, tall: 8 })).toBe(true);
+  expect(accepts({ foot: 6, high: 9, tall: 8 })).toBe(false);
+  expect(accepts({ foot: 7 })).toBe(false);
 });
