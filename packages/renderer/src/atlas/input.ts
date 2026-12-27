@@ -5,7 +5,7 @@ import { stepCell } from '../density';
 import { FOLLOW } from '../follow';
 import { attachInput, TAP_SLOP } from '../input';
 import { blow } from './answers';
-import { poking, tapAt } from './clicks';
+import { poking, tapAt, treeThere } from './clicks';
 import { dropHold, handsOn } from './holds';
 import { festiveUnder } from './events';
 import { lampAt, signalAt } from './mains';
@@ -86,7 +86,8 @@ export const listen = (atlas: AtlasState) => {
         !!(
           lampAt(atlas, point, pointerType) ||
           signalAt(atlas, point, pointerType) ||
-          festiveUnder(atlas, point, pointerType)
+          festiveUnder(atlas, point, pointerType) ||
+          treeThere(atlas, point)
         )),
     flick: ({ from, to, speed }) => {
       if (!atlas.tools.on) blow(atlas, { from, to, speed });

@@ -1343,7 +1343,7 @@ describe('live motion preference', () => {
       } as NonNullable<ReturnType<typeof lifeRaster>>);
       const kind = vi.fn((): 'crown' | undefined => undefined);
       vi.spyOn(TouchModule, 'readGround').mockImplementation((_reads, place, _frame, done) =>
-        done(kind() && ({ kind: kind(), at: place, feature: null } as never), null),
+        done(kind() && ({ kind: kind(), at: place, feature: null, kindAt: kind } as never), null),
       );
       vi.spyOn(TouchModule, 'react').mockReturnValue(undefined);
       const ripple = vi.spyOn(TouchModule, 'ripple');
@@ -3259,7 +3259,7 @@ describe('live motion preference', () => {
           reply: { kind: 'crown', leaves: 1 },
         });
         vi.mocked(TouchModule.readGround).mockImplementation((_reads, at, _frame, done) =>
-          done({ kind: 'crown', at, feature: null } as never, null),
+          done({ kind: 'crown', at, feature: null, kindAt: () => 'crown' } as never, null),
         );
         for (const beside of [0, 20]) tap([light[0] + beside, light[1]]);
         run(400);

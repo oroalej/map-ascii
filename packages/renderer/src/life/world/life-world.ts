@@ -160,7 +160,16 @@ import type {
 } from './shapes';
 import { step } from './step';
 import { barkingWorld, type Flushing } from './noise';
-import { hurryAhead, signalStreets, standsFree, syncEventTaps, tapPeople, tapPerson } from './taps';
+import {
+  clearsAway,
+  hurryAhead,
+  nearby,
+  signalStreets,
+  standsFree,
+  syncEventTaps,
+  tapPeople,
+  tapPerson,
+} from './taps';
 import { carry, clearSeamRecovery, clearTiles, closeLanes, prepareActivation, sync } from './tiles'; // prettier-ignore
 import { visible } from './visible';
 import { clearWorksCues, crashWorld, depotWorld, dismiss, openGround, trainOwner } from './works';
@@ -543,6 +552,8 @@ export class LifeWorld {
           Math.hypot(m.x / life.perMeter - at.x, m.y / life.perMeter - at.y) > reach ||
           !life.visibleMover(m, this.lastLevels, this.lastCrowd),
       ) && !this.rescue.near(life, at, reach),
+    free: (life, at, reach) => !nearby(this, life, at, reach),
+    clears: (life, at, reach) => clearsAway(this, life, at, reach),
     narrows: this.narrows,
     outings: this.outings,
     voices: this.voices,

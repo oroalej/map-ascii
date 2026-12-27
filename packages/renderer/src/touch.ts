@@ -29,6 +29,7 @@ export { LittleClouds } from './touch/cloud';
 export { Fireflies } from './touch/fireflies';
 export { readGround } from './touch/ground';
 export { middleOf, RollingGust } from './touch/gust';
+export { Strain, STRAIN, treeOf } from './touch/strain';
 export { Hand } from './touch/hand';
 export { Hold } from './touch/hold';
 export { Homecoming } from './touch/homecoming';

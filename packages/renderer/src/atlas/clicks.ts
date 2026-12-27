@@ -68,6 +68,17 @@ type Answer = (clicked: number) => void;
 /** The next click comes no longer after the one before, ms. */
 const AGAIN = 1500;
 
+/** Whether a single tree is there, close enough for quick clicks to be meant for it. */
+export const treeThere = (atlas: AtlasState, point: readonly [number, number]) => {
+  const { modules, cells, year, camera } = atlas;
+  const { surfaces, touch } = modules;
+  if (!surfaces || !touch || !lifeActive(atlas) || camera.zoom < touch.STRAIN.zoom) return false;
+  const seen = modules.tiltRead?.at(point);
+  const [lng, lat] = groundAt(atlas, seen?.foot ?? point);
+  const tree = surfaces.treeAt(cells.crownTiles, [lng, lat], species(atlas), year.nature);
+  return !!tree.stands && !tree.bamboo && tree.stands.radius >= touch.STRAIN.least;
+};
+
 /** Clicks and taps, and who or what they are on. */
 export class ClicksState {
   readonly taps = new TapQueue();
@@ -315,6 +326,9 @@ const tapGround = (
       answers.showers,
       weather.wetness ?? { rain: currentRain(atlas), wet: 0 },
     );
+    const tree = modules.surfaces?.treeAt(cells.crownTiles, tap.at, species(atlas), year.nature);
+    const shaken = ground?.kind === 'crown' && tree && modules.touch!.treeOf(ground, tree);
+    const bough = shaken ? answers.strain!.click(shaken, at) : undefined;
     const reaction =
       ground &&
       modules.touch!.react(ground, {
@@ -327,7 +341,8 @@ const tapGround = (
         fallen: year.nature.fallen,
         dark: isDark(atlas, tap.at),
         mud: atlas.slopes.mud?.at([lng, lat], sharedTime(atlas)) ?? 0,
-        tree: modules.surfaces?.treeAt(cells.crownTiles, tap.at, species(atlas), year.nature),
+        tree,
+        creaks: !!bough,
         drips: dripping(falls.wet, falls.rain),
         dust: inPast(atlas)
           ? 0
@@ -357,7 +372,10 @@ const tapGround = (
     // A lawn is also where rice falls and fireworks start, which are heard instead.
     const lawn = ground.kind === 'grass';
     if (!lawn) answer();
-    clicks.taps.add({ ...tap, ground: ground.kind }, lawn ? { otherwise: answer } : undefined);
+    clicks.taps.add(
+      { ...tap, ground: ground.kind, ...(bough && { bough }) },
+      lawn ? { otherwise: answer } : undefined,
+    );
   });
   return true;
 };
