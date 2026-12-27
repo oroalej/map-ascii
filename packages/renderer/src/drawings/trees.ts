@@ -8,7 +8,7 @@ import { bandOf, isFar, PLANTS, treesShow } from '../characters';
 import { classId } from '../classes';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { optionalProgram } from '../optional-programs';
+import { optionalProgram, type AheadLink } from '../optional-programs';
 import { floorUniforms } from '../life/woods';
 import { strawUniforms } from '../life/year';
 import type { ProgramInfo } from '../program-info';
@@ -37,14 +37,14 @@ const NO_LEAVES = [0, 0, 0, 0] as const;
 /** From how close a storm has enough leaves of its own (storm/litter.ts `zooms`), zoom. */
 const STORM_LEAVES = 18.2;
 /** How many shapes a frame paints. */
-const PAINTED = 6;
+const PAINTED = { forms: 6, ms: 6 } as const;
 
 /** What the trees are drawn from, and how many of its forms are painted. */
 type Foliage = { texture: WebGLTexture; painted: number };
 const foliage = new WeakMap<Programs, Foliage>();
 
 /** The shapes, some of them a frame, until they are all there. */
-function paint(gl: GL, programs: Programs): boolean {
+function paint(gl: GL, programs: Programs, most: number = PAINTED.forms): boolean {
   const { width, height, forms } = SHEET;
   let held = foliage.get(programs);
   if (held?.painted === forms) return true;
@@ -56,7 +56,11 @@ function paint(gl: GL, programs: Programs): boolean {
     foliage.set(programs, held);
     put(stampPart());
   }
-  for (let i = 0; i < PAINTED && held.painted < forms; i++) put(formPart(held.painted++));
+  const until = performance.now() + PAINTED.ms;
+  for (let i = 0; i < most && held.painted < forms; i++) {
+    if (i && performance.now() > until) break;
+    put(formPart(held.painted++));
+  }
   return held.painted === forms;
 }
 
@@ -73,6 +77,13 @@ export function linkTrees(gl: GL, programs: Programs, camera: CameraState): bool
   return [inkProgram(gl, programs), clearProgram(gl, programs)].every(Boolean) && painted;
 }
 
+/** The same for a view that has none yet (`linkAhead`): one shape a frame, as nobody waits for them. */
+export const AHEAD: readonly AheadLink[] = [
+  (gl, programs) => paint(gl, programs, 1),
+  (gl, programs) => inkProgram(gl, programs),
+  (gl, programs) => clearProgram(gl, programs),
+];
+
 /** Whether trees draw themselves in this frame, rather than the cells their crowns. */
 export const treesReady = (gl: GL, programs: Programs, camera: CameraState): boolean =>
   treesShow(camera) &&
@@ -82,7 +93,7 @@ export const treesReady = (gl: GL, programs: Programs, camera: CameraState): boo
 export const linkBeds = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ink-beds', fullscreenVertex, bedFragment);
 
-const linkLeaves = (gl: GL, programs: Programs) =>
+export const linkLeaves = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ink-leaves', leafVertex, leafFragment);
 
 /** Where the visitor shakes a tree (touch/tree.ts), canvas px, and how far it leans by now. */

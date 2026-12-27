@@ -1,5 +1,5 @@
 import { useReducedMotion } from '@/lib/motion';
-import { useLifeStore, type LifePrefs } from '@/state/life';
+import { skyRain, useLifeStore, type LifePrefs } from '@/state/life';
 import { useMoment, usePastShown } from '@/state/timeline';
 import type { MenuPanelProps } from './MenuPanel';
 import { MONTHS, useMonthly } from './MonthControl';
@@ -11,7 +11,7 @@ export type ChangedProps = Pick<MenuPanelProps, 'seasons' | 'climate' | 'streetW
 export function useChanged({ seasons, climate, streetWorks }: ChangedProps) {
   const { time, month } = useMoment();
   const wind = useLifeStore((s) => s.wind);
-  const rain = useLifeStore((s) => s.rain) ?? 'live';
+  const rain = useLifeStore(skyRain);
   const season = useLifeStore((s) => s.season);
   const monthly = useMonthly(climate, streetWorks);
   const past = usePastShown();
@@ -24,13 +24,14 @@ export function useChanged({ seasons, climate, streetWorks }: ChangedProps) {
     live.time = 'live';
   }
   // The wind stands still with reduced motion.
-  if (wind !== 'live' && !reduced) {
+  if (wind !== 'live' && wind !== 'storm' && !reduced) {
     labels.push(`wind: ${wind}`);
     live.wind = 'live';
   }
-  // No more falls then, and a storm brings its own.
-  if (rain !== 'live' && !reduced && wind !== 'storm') {
-    labels.push(`rain: ${RAIN_LABELS[rain].toLowerCase()}`);
+  // No more falls then. A storm is wind and rain in one.
+  if (rain !== 'live' && !reduced) {
+    labels.push(rain === 'storm' ? rain : `rain: ${RAIN_LABELS[rain].toLowerCase()}`);
+    if (rain === 'storm') live.wind = 'live';
     live.rain = 'live';
   }
   if (month && monthly.any) {

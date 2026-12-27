@@ -771,7 +771,7 @@ What the sources say:
 
 What is illustrative: how many stalls there are and where each one stands, how many shoppers come at which hour (fullest from 6:30 to 9:30 AM, thin after noon, and on J. Hernandez Avenue a second, smaller peak when the evening vendors open), the umbrellas and sheets and their colors, the vendors along Prieto, General Luna and Zamora Streets by name (the report says only "around" the mall), J. Hernandez Avenue's vendors before 5 PM, and that these vendors use tarps. Blue and orange two-sided *trapal* is what Philippine shops commonly sell; no source shows the color of a stall here. In the map's own geometry the mall's west side stands right at the curb, so most stalls there are on the other side of the avenue, and Zamora Street beside the mall has no room at all.
 
-For owner review in `pnpm dev`, set the Wind to Storm and wait ten seconds, then back to Calm: `/naga?lat=13.6221&lng=123.1837&z=20` (both sides of the avenue and Prieto Street), `/naga?lat=13.6209&lng=123.18325&z=20.2`, and from farther up `/naga?lat=13.6209&lng=123.1836&z=19`. Set the Time to 08:00 for the full market, 15:00 for a thin one and 18:00 for the evening.
+For owner review in `pnpm dev`, set Rain to Storm and wait ten seconds, then set Wind to Calm: `/naga?lat=13.6221&lng=123.1837&z=20` (both sides of the avenue and Prieto Street), `/naga?lat=13.6209&lng=123.18325&z=20.2`, and from farther up `/naga?lat=13.6209&lng=123.1836&z=19`. Set the Time to 08:00 for the full market, 15:00 for a thin one and 18:00 for the evening.
 
 ## Magsaysay Avenue at night
 
@@ -908,7 +908,7 @@ For owner review in `pnpm dev`:
 
 `streets.concrete` lists the 417 ways that OpenStreetMap tags as concrete in the same download. None was checked on site, and a road without a tag is not claimed to be of asphalt, though it is drawn so.
 
-For owner review in `pnpm dev` (`&month=4` is dry, and with the Wind set to Storm it rains):
+For owner review in `pnpm dev` (`&month=4` is dry, and with Rain set to Storm it rains):
 
 | What | Where |
 | --- | --- |
@@ -959,7 +959,7 @@ New concrete on December 24, 2026: `/naga?lat=13.62673&lng=123.19656&z=20` (its 
 | December 28 | `/naga?lat=13.62964&lng=123.19997&z=19.5` |
 | December 29 | `/naga?lat=13.62014&lng=123.19016&z=19.5` |
 
-There are about 57 potholes to a square kilometer in December and 32 in May (the 49 tiles around the center). To see them full, set the Wind to Storm and wait a minute: `/naga?lat=13.62904&lng=123.19227&z=19.4` and `/naga?lat=13.62608&lng=123.20247&z=19.4` have several, with neighbors at the curb and somebody splashed every few minutes.
+There are about 57 potholes to a square kilometer in December and 32 in May (the 49 tiles around the center). To see them full, set Rain to Storm and wait a minute: `/naga?lat=13.62904&lng=123.19227&z=19.4` and `/naga?lat=13.62608&lng=123.20247&z=19.4` have several, with neighbors at the curb and somebody splashed every few minutes.
 
 A month picked in the menu (`&month=1` for January, in the links) moves both on: it is the next one of that name to come, counted from today in steps of 30 days. On December 24 the crew on Jacob Street works its way along it, and leaves new asphalt behind (`/naga?lat=13.6290&lng=123.1881&z=18.6` shows it all, with `&month=1`, `&month=3` or `&month=6`).
 
@@ -1001,7 +1001,7 @@ For owner review in `pnpm dev`, in today's city. Leave the map where it is until
 
 What a storm does to the streets (SPEC §4 "Storms") is illustrative, except for where the low ground is ("Floods", above). Small vehicles stay out from 33 cm on, half a tire, as on the flood gauge of the Metropolitan Manila Development Authority (MMDA): 13 to 19 inches are "not passable to light vehicles" ([Interaksyon, September 4, 2024](https://interaksyon.philstar.com/trends-spotlights/2024/09/04/282826/mmda-flood-gauge-system-travelers-motorists/)). No gauge of Naga's own was found. CASURECO II supplies the city's power, but the repair truck and its crew stand for nobody in particular, and the city's plans name crews of its own to clear roads where the map has neighbors do it. The rescue boat and its crew stand for nobody in particular either, and which car stalls, which building has a generator and which roof loses a sheet is chance and says nothing about any of them.
 
-For owner review in `pnpm dev`, set the Wind to Storm in the menu:
+For owner review in `pnpm dev`, set Rain to Storm in the menu:
 
 | What | Where |
 | --- | --- |
@@ -1205,7 +1205,7 @@ To look at them: `/naga?lat=13.6238&lng=123.1853&z=19` for all four, `/naga?lat=
 
 ## Noise and what it startles
 
-Links to look at them. Thunder needs Wind on Storm, and the first close strike comes within a minute or two.
+Links to look at them. Thunder needs Rain on Storm, and the first close strike comes within a minute or two.
 
 | What | Where |
 | --- | --- |

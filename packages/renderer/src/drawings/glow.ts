@@ -81,6 +81,8 @@ export type GlowScene = {
   figures?: readonly FolkloreQuad[] | undefined;
 };
 
+type Cells = Float32Array<ArrayBuffer>;
+
 const DAY = 1440;
 /** Minutes past the noon before, as an evening runs on past midnight. */
 const sinceNoon = (minutes: number) => ((minutes + DAY / 2) % DAY) + DAY / 2;
@@ -125,21 +127,32 @@ export function shopLight(seed: number, minutes: number, life?: GlowScene['life'
   return 1 - (1 - CLOSED.sign) * dims(closed) - (CLOSED.sign - CLOSED.lamp) * dims(off);
 }
 
-/** The mean of what lies `reach` cells or less to either side, along rows (`step` 1) or down columns. */
-function spread(from: Float32Array, wide: number, high: number, reach: number, down: boolean) {
-  const out = new Float32Array(from.length);
-  const [lines, long, line, step] = down ? [wide, high, 1, wide] : [high, wide, wide, 1];
-  for (let i = 0; i < lines; i++) {
-    const first = i * line;
+/** The mean of what lies `reach` cells or less to either side of each cell in its row, into `out`. */
+function spreadAlong(from: Cells, out: Cells, wide: number, high: number, reach: number) {
+  const of = 2 * reach + 1;
+  for (let first = 0; first < wide * high; first += wide) {
     let sum = 0;
-    for (let k = 0; k < Math.min(reach, long); k++) sum += from[first + k * step]!;
-    for (let k = 0; k < long; k++) {
-      if (k + reach < long) sum += from[first + (k + reach) * step]!;
-      if (k - reach > 0) sum -= from[first + (k - reach - 1) * step]!;
-      out[first + k * step] = sum / (2 * reach + 1);
+    for (let k = 0; k < Math.min(reach, wide); k++) sum += from[first + k]!;
+    for (let k = 0; k < wide; k++) {
+      if (k + reach < wide) sum += from[first + k + reach]!;
+      if (k - reach > 0) sum -= from[first + k - reach - 1]!;
+      out[first + k] = sum / of;
     }
   }
-  return out;
+}
+
+/** The same down its column. All columns go down together: one after another misses the cache. */
+function spreadDown(from: Cells, out: Cells, wide: number, high: number, reach: number) {
+  const of = 2 * reach + 1;
+  const sums = new Float64Array(wide);
+  for (let k = 0; k < Math.min(reach, high); k++)
+    for (let i = 0; i < wide; i++) sums[i]! += from[k * wide + i]!;
+  for (let k = 0; k < high; k++) {
+    const [row, next, last] = [k * wide, (k + reach) * wide, (k - reach - 1) * wide];
+    if (k + reach < high) for (let i = 0; i < wide; i++) sums[i]! += from[next + i]!;
+    if (last >= 0) for (let i = 0; i < wide; i++) sums[i]! -= from[last + i]!;
+    for (let i = 0; i < wide; i++) out[row + i] = sums[i]! / of;
+  }
 }
 
 /** An old year had electric light if streets with lamps are on its map; before, it has only paths. */
@@ -151,31 +164,45 @@ const wired = (tiles: readonly TileDraw[]) =>
   });
 
 type Window = { x: number; y: number; wide: number; high: number };
-/** The cells of all the tiles, and round them; its corner is that of a tile. */
-function around(tiles: readonly TileDraw[]): Window {
+const rectOf = ({ tile: { z, x, y } }: TileDraw): Window => {
+  const cells = glowCells(z);
+  return { x: x * cells, y: y * cells, wide: cells, high: cells };
+};
+/** The cells of all of them, and round them; its corner is that of a tile. */
+function around(rects: readonly Window[]): Window {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const { tile } of tiles) {
-    const cells = glowCells(tile.z);
-    x0 = Math.min(x0, tile.x * cells);
-    y0 = Math.min(y0, tile.y * cells);
-    x1 = Math.max(x1, (tile.x + 1) * cells);
-    y1 = Math.max(y1, (tile.y + 1) * cells);
+  for (const { x, y, wide, high } of rects) {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x + wide);
+    y1 = Math.max(y1, y + high);
   }
   const [x, y] = [x0, y0].map((at) => (Math.floor(at / PLACE) - 1) * PLACE) as [number, number];
   return { x, y, wide: Math.ceil(x1 + PLACE - x), high: Math.ceil(y1 + PLACE - y) };
 }
+const inside = ({ x, y, wide, high }: Window, column: number, row: number) =>
+  column >= x && row >= y && column < x + wide && row < y + high;
 
 export class Glow {
   private window: Window = { x: 0, y: 0, wide: 0, high: 0 };
+  /** The tiles without any light: it is dark there, past the window too. */
+  private dark: Window[] = [];
   /** What each cell is lit by, and what of that shows by now; under 0 where nothing is known yet. */
-  private target = new Float32Array(0);
-  private shown = new Float32Array(0);
+  private target: Cells = new Float32Array(0);
+  private shown: Cells = new Float32Array(0);
+  /** Whether the two differ anywhere. */
+  private easing = false;
+  /** What it is worked out in, by use: a zoom does that for picture after picture. */
+  private readonly room = new Map<string, Cells>();
+  private bytes = new Uint8Array(0);
   /** What it was last worked out for. */
   private made:
     { tiles: readonly (Float32Array | undefined)[]; minutes: number; past: boolean } | undefined;
   private at = 0;
   private held: { texture: WebGLTexture; wide: number; high: number } | undefined;
   private dirty = false;
+  /** Which of the two rooms for `shown` it is in: the other is for the next. */
+  private turn = false;
   /** Whether there is electric light at all (`wired`). */
   electric = true;
 
@@ -196,21 +223,23 @@ export class Glow {
     }
     const share = still ? 1 : 1 - Math.exp(-Math.max(0, now - this.at) / 1000 / EASE);
     this.at = now;
+    if (!this.easing) return;
     const { shown, target } = this;
+    this.easing = false;
     for (let i = 0; i < target.length; i++) {
       const off = target[i]! - shown[i]!;
       if (!off) continue;
       shown[i] = Math.abs(off) < 0.004 ? target[i]! : shown[i]! + off * share;
-      this.dirty = true;
+      this.easing = this.dirty = true;
     }
   }
 
   /** How bright it is in a cell of the grid now, 0–1, by its place in the world (`GLOW_ZOOM`). */
   lightAt(x: number, y: number): number {
     const { window, shown } = this;
-    const [column, row] = [Math.floor(x) - window.x, Math.floor(y) - window.y];
-    const inside = column >= 0 && row >= 0 && column < window.wide && row < window.high;
-    return inside ? Math.max(0, shown[row * window.wide + column]!) : 0;
+    const [column, row] = [Math.floor(x), Math.floor(y)];
+    if (!inside(window, column, row)) return 0;
+    return Math.max(0, shown[(row - window.y) * window.wide + column - window.x]!);
   }
 
   /** The grid's corner, as a tile, and its size. */
@@ -219,24 +248,63 @@ export class Glow {
     return { tile: { z: PLACE_ZOOM, x: x / PLACE, y: y / PLACE }, wide, high };
   }
 
+  /** So many cells to work with, with what was last in them. */
+  private cells(use: string, count: number): Cells {
+    let room = this.room.get(use);
+    // Some more than it takes now: the next step of a zoom takes a few more.
+    if (!room || room.length < count)
+      this.room.set(use, (room = new Float32Array(Math.ceil(1.25 * count))));
+    return room.subarray(0, count);
+  }
+
+  /**
+   * The cells to work out: those of the tiles with lights, and any others with light left to go out.
+   * A tile from far out that stands in for others has none, and is many times as large as the screen.
+   */
+  private around(tiles: readonly TileDraw[]): Window {
+    const rects = tiles.filter(({ mesh }) => mesh.glow).map(rectOf);
+    const { shown, window } = this;
+    for (const dark of tiles.filter(({ mesh }) => !mesh.glow).map(rectOf)) {
+      const [left, top] = [Math.max(window.x, dark.x), Math.max(window.y, dark.y)];
+      const right = Math.min(window.x + window.wide, dark.x + dark.wide);
+      const bottom = Math.min(window.y + window.high, dark.y + dark.high);
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let y = top; y < bottom; y++) {
+        const first = (y - window.y) * window.wide - window.x;
+        for (let x = left; x < right; x++) {
+          if (shown[first + x]! <= 0) continue;
+          x0 = Math.min(x0, x);
+          x1 = Math.max(x1, x + 1);
+          y0 = Math.min(y0, y);
+          y1 = y + 1;
+        }
+      }
+      if (x1 > x0) rects.push({ x: x0, y: y0, wide: x1 - x0, high: y1 - y0 });
+    }
+    return around(rects.length ? rects : [{ ...rectOf(tiles[0]!), wide: 1, high: 1 }]);
+  }
+
   private light({ tiles, minutes, life, past }: GlowScene) {
     if (!tiles.length) return;
     this.electric = !past || wired(tiles);
-    const window = around(tiles);
+    const window = this.around(tiles);
     const { x, y, wide, high } = window;
-    const raw = new Float32Array(wide * high);
-    const known = new Uint8Array(wide * high);
+    const count = wide * high;
+    const raw = this.cells('raw', count).fill(0);
+    const known = this.cells('known', count).fill(0);
     const shares = sharesAt(minutes, life);
     // The finest tile of a place has the say: a coarser one may stand in for its neighbors.
-    for (const { tile, mesh } of [...tiles].sort((a, b) => a.tile.z - b.tile.z)) {
-      const cells = glowCells(tile.z);
-      if (cells < 1) continue;
-      const corner = (tile.y * cells - y) * wide + tile.x * cells - x;
-      for (let row = 0; row < cells; row++) {
-        raw.fill(0, corner + row * wide, corner + row * wide + cells);
-        known.fill(1, corner + row * wide, corner + row * wide + cells);
+    for (const draw of [...tiles].sort((a, b) => a.tile.z - b.tile.z)) {
+      const rect = rectOf(draw);
+      if (rect.wide < 1) continue;
+      const [left, top] = [rect.x - x, rect.y - y];
+      const [from, to] = [Math.max(0, left), Math.min(wide, left + rect.wide)];
+      for (let row = Math.max(0, top); from < to && row < Math.min(high, top + rect.high); row++) {
+        raw.fill(0, row * wide + from, row * wide + to);
+        known.fill(1, row * wide + from, row * wide + to);
       }
-      const { glow } = mesh;
+      const corner = top * wide + left;
+      const { glow } = draw.mesh;
       for (let i = 0; glow && this.electric && i < glow.length; i += GLOW_STRIDE) {
         const lit = glow[i + 2]!;
         const on = lit === Lit.shop ? shopLight(glow[i + 4]!, minutes, life) : shares[lit]!;
@@ -248,24 +316,39 @@ export class Glow {
       number,
       number,
     ];
-    const blur = (cells: Float32Array, reach: number) =>
-      [false, true, false, true].reduce((all, down) => spread(all, wide, high, reach, down), cells);
-    const close = blur(raw, near);
-    const wider = blur(raw, far);
-    const target = close.map((light, i) => {
-      const all = NEARBY * light + (1 - NEARBY) * wider[i]!;
-      return all < 1e-3 ? 0 : all ** 2 / (all ** 2 + HALF ** 2);
-    });
+    const between = this.cells('between', count);
+    const blur = (into: Cells, reach: number) => {
+      spreadAlong(raw, between, wide, high, reach);
+      spreadDown(between, into, wide, high, reach);
+      spreadAlong(into, between, wide, high, reach);
+      spreadDown(between, into, wide, high, reach);
+      return into;
+    };
+    const close = blur(this.cells('close', count), near);
+    const wider = blur(this.cells('wider', count), far);
     // Where a tile was before, its light changes slowly; where there was none, it comes with it.
     const [old, from] = [this.window, this.shown];
-    this.shown = target.map((light, i) => {
-      const [column, row] = [(i % wide) + x - old.x, Math.floor(i / wide) + y - old.y];
-      const inside = column >= 0 && row >= 0 && column < old.wide && row < old.high;
-      const was = inside ? from[row * old.wide + column]! : -1;
-      return was < 0 ? (known[i] ? light : -1) : was;
-    });
-    this.target = target.map((light, i) => (known[i] ? light : this.shown[i]!));
+    this.turn = !this.turn;
+    const shown = this.cells(`shown ${this.turn}`, count);
+    const target = this.cells('target', count);
+    for (let row = 0, i = 0; row < high; row++) {
+      const above = row + y - old.y;
+      const was = above >= 0 && above < old.high ? above * old.wide + x - old.x : undefined;
+      for (let column = 0; column < wide; column++, i++) {
+        const all = NEARBY * close[i]! + (1 - NEARBY) * wider[i]!;
+        target[i] = all < 1e-3 ? 0 : all ** 2 / (all ** 2 + HALF ** 2);
+        const across = column + x - old.x;
+        let light =
+          was !== undefined && across >= 0 && across < old.wide ? from[was + column]! : -1;
+        if (light < 0 && this.dark.some((rect) => inside(rect, column + x, row + y))) light = 0;
+        shown[i] = light;
+        if (!known[i]) target[i] = light;
+        else if (light < 0) shown[i] = target[i]!;
+      }
+    }
+    [this.shown, this.target, this.easing] = [shown, target, true];
     this.window = window;
+    this.dark = tiles.filter(({ mesh }) => !mesh.glow).map(rectOf);
     this.dirty = true;
   }
 
@@ -275,7 +358,10 @@ export class Glow {
     let { held } = this;
     if (!this.dirty && held) return held.texture;
     this.dirty = false;
-    const bytes = Uint8Array.from(this.shown, (light) => Math.round(255 * Math.max(0, light)));
+    const { shown } = this;
+    if (this.bytes.length !== shown.length) this.bytes = new Uint8Array(shown.length);
+    const { bytes } = this;
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.round(255 * Math.max(0, shown[i]!));
     if (held?.wide !== wide || held.high !== high) {
       if (held) gl.deleteTexture(held.texture);
       const texture = createTexture(gl, gl.R8, gl.RED, wide, high, bytes);
@@ -302,13 +388,16 @@ export const glowShown = (camera: CameraState, daylight: number): number =>
 const STREETS = [Lit.minor, Lit.mid, Lit.major];
 const glows = new WeakMap<Programs, Glow>();
 
+export const linkGlow = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-glow', fullscreenVertex, glowFragment);
+
 /** Gives the characters of all that stands still their light, once they are drawn. */
 export const drawGlow: Drawing = (gl, programs, targets, frame) => {
   const { glow: scene, view, grid, placement, slots } = frame;
   const night = glowShown(view.camera, frame.daylight);
   // In the legend's focus only what it has in focus is bright.
   if (!scene?.tiles.length || night <= 0 || frame.focused) return;
-  const program = optionalProgram(gl, programs, 'ascii-glow', fullscreenVertex, glowFragment);
+  const program = linkGlow(gl, programs);
   if (!program) return;
   let glow = glows.get(programs);
   if (!glow) glows.set(programs, (glow = new Glow()));

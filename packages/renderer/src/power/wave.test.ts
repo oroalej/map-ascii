@@ -408,3 +408,26 @@ it('keeps a lone lamp’s own color, and tells how much of its light is on the g
   expect(was).toEqual(lamps.map(() => 1));
   expect(wave.lit(lamps).every(({ seed }) => seed >> 3 === 2)).toBe(true);
 });
+
+it('leaves no lamp to nobody where two streets meet and one of them goes', () => {
+  const [corner, other] = [lamp(1, 0, 0), lamp(1, 30, 0)];
+  const crossing = { ...corner, street: 2 };
+  // The one that had the corner's lamp ends elsewhere in the next tile, or comes to it again.
+  for (const [before, after] of [
+    [
+      [corner, other, crossing],
+      [other, crossing],
+    ],
+    [
+      [other, crossing],
+      [corner, other, crossing],
+    ],
+  ] as const) {
+    const { wave, frame } = setup([...before]);
+    frame(50, { lamps: after });
+    frame(50, { day: 0, still: true });
+    expect(lightOf(wave, after)).toEqual(after.map(() => 1));
+    frame(50, { day: 1 });
+    expect(lightOf(wave, after)).toEqual(after.map(() => 0));
+  }
+});

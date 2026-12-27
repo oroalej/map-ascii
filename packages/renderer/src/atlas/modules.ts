@@ -1,7 +1,7 @@
 import type * as DrawingsModule from '../drawings';
 import { isFocused } from '../focus';
 import { focusLinked } from '../gpu-context';
-import { linking } from '../optional-programs';
+import { linkAhead as linkNext, linking } from '../optional-programs';
 import type { View } from '../passes';
 import type * as RoadsModule from '../roads';
 import type * as SurfacesModule from '../surfaces';
@@ -168,10 +168,21 @@ export const mapSettled = (atlas: AtlasState, now: number) => {
   );
 };
 
+/** Gets ready what a closer or farther view is drawn with, while this one is at rest. */
+export const linkAhead = ({ modules, picture, knobs, wild, gl }: AtlasState) => {
+  if (!modules.drawings || !knobs.surfaces) return;
+  // The fields and the rivers bring their own.
+  const links = [modules.drawings.AHEAD, wild.fields?.ahead, wild.water?.ahead];
+  for (const some of links) if (some && linkNext(gl, picture.programs!, some)) return;
+};
+
 /** Before anything else asks for a program, and with a frame for each that has linked. */
 export const linkDrawings = (atlas: AtlasState) => {
   const { modules, picture } = atlas;
   if (!modules.drawings || !picture.programs) return;
+  // For a map that opens in the rain; from its first frame on the ground says so (drawings/streets.ts).
+  const { wetness } = atlas.weather;
+  if (wetness) picture.programs.foul ??= wetness.rain > 0 || wetness.wet > 0;
   const streets = atlas.knobs.surfaces && modules.surfaces!.surfaceStrength(atlas.camera.zoom) > 0;
   const linked = modules.drawings.linkDrawings(atlas.gl, picture.programs, atlas.camera, streets);
   if (linked !== modules.drawingsLinked) atlas.drawDirty = true;

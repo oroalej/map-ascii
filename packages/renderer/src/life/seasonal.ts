@@ -87,31 +87,38 @@ type Geography = Pick<SeasonalTile, 'tile' | 'life'>;
 /** Place centers are tile-owned, so neighboring tiles must contribute their anchors too. */
 export function collectSeasonAnchors(tiles: readonly Geography[]): SeasonAnchor[] {
   const found = new Map<string, SeasonAnchor>();
-  const add = (tile: TileId, x: number, y: number, kind: SeasonAnchor['kind'], radius_m = 0) => {
-    const at = tileToLngLat(tile, { x, y });
-    found.set(`${kind}/${at[0].toFixed(7)}/${at[1].toFixed(7)}`, {
-      at,
-      kind,
-      ...(radius_m && { radius_m }),
-    });
-  };
   for (const { tile, life } of tiles) {
-    for (let i = 0; i < life.places.length; i += PLACE_STRIDE) {
-      const kind = PLACE_CODES[life.places[i + 2]!];
-      if (kind) add(tile, life.places[i]!, life.places[i + 1]!, kind);
-    }
-    for (let i = 0; i < life.markets.length; i += 2)
-      add(tile, life.markets[i]!, life.markets[i + 1]!, 'market');
-    for (let i = 0; i < (life.cemeteries?.length ?? 0); i += 3)
-      add(
-        tile,
-        life.cemeteries![i]!,
-        life.cemeteries![i + 1]!,
-        'cemetery',
-        life.cemeteries![i + 2]! * metersPerUnit(tile),
-      );
+    let own = anchors.get(life);
+    if (!own) anchors.set(life, (own = anchorsOf({ tile, life })));
+    for (const [key, anchor] of own) found.set(key, anchor);
   }
   return [...found.values()];
+}
+/** Those of each tile, which are asked for again with every tile that comes. */
+const anchors = new WeakMap<Geography['life'], readonly (readonly [string, SeasonAnchor])[]>();
+function anchorsOf({ tile, life }: Geography) {
+  const found: [string, SeasonAnchor][] = [];
+  const add = (x: number, y: number, kind: SeasonAnchor['kind'], radius_m = 0) => {
+    const at = tileToLngLat(tile, { x, y });
+    found.push([
+      `${kind}/${at[0].toFixed(7)}/${at[1].toFixed(7)}`,
+      { at, kind, ...(radius_m && { radius_m }) },
+    ]);
+  };
+  for (let i = 0; i < life.places.length; i += PLACE_STRIDE) {
+    const kind = PLACE_CODES[life.places[i + 2]!];
+    if (kind) add(life.places[i]!, life.places[i + 1]!, kind);
+  }
+  for (let i = 0; i < life.markets.length; i += 2)
+    add(life.markets[i]!, life.markets[i + 1]!, 'market');
+  for (let i = 0; i < (life.cemeteries?.length ?? 0); i += 3)
+    add(
+      life.cemeteries![i]!,
+      life.cemeteries![i + 1]!,
+      'cemetery',
+      life.cemeteries![i + 2]! * metersPerUnit(tile),
+    );
+  return found;
 }
 
 /** Prepare the metric filter once per tile/config, rather than projecting anchors per candidate. */

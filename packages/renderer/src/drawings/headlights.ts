@@ -8,6 +8,7 @@
 import type { EmojiMood } from '@atlas/shared';
 import { characterMeters, ramp } from '../characters';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
+import type { Programs } from '../gpu-context';
 import {
   driversDay,
   IN_EYES,
@@ -158,13 +159,18 @@ export const beamUniforms = (none: WebGLTexture) => ({
   u_beamed: shone ? 1 : 0,
 });
 
+export const linkBeams = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'headlights', headlightVertex, headlightFragment);
+export const linkLit = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'headlit', fullscreenVertex, litFragment);
+
 /** Lights the picks, with whoever stands among them; those who glide are lit as they are printed. */
 export const drawHeadlights: Drawing = (gl, programs, targets, frame) => {
   shone = washed.by = undefined;
   const count = programs.lite ? 0 : packHeadlights(list, frame);
   if (!count) return;
-  const cast = optionalProgram(gl, programs, 'headlights', headlightVertex, headlightFragment);
-  const lit = optionalProgram(gl, programs, 'headlit', fullscreenVertex, litFragment);
+  const cast = linkBeams(gl, programs);
+  const lit = linkLit(gl, programs);
   if (!cast || !lit) return;
   const target = readyTarget(gl, cast, frame.slots);
   const uniforms = { ...drawingUniforms(targets, frame), ...coverUniforms(targets, frame) };

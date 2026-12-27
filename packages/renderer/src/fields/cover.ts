@@ -1,6 +1,6 @@
 /** Where there is farmland, off the tiles that are in: what tells a paddy from the road beside it. */
 import { lngLatToTile, TILE_EXTENT } from '@atlas/shared';
-import { areasOf } from '../life/areas';
+import { ringsOf } from '../life/areas';
 import { unpackFootprints, type LifeGeometry } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import type { TilePoint } from '../raster/geometry';
@@ -18,24 +18,31 @@ export function fill(
 ): void {
   let [top, bottom] = [Infinity, -Infinity];
   for (const { y } of rings[0] ?? []) [top, bottom] = [Math.min(top, y), Math.max(bottom, y)];
-  const from = Math.max(0, Math.ceil(top / UNITS - 0.5)),
+  const from = rowAfter(top),
     to = Math.min(SQUARES - 1, Math.floor(bottom / UNITS - 0.5));
+  for (const ring of rings)
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [a, b] = [ring[j]!, ring[i]!];
+      const last = Math.min(to, rowAfter(Math.max(a.y, b.y)) - 1);
+      for (let row = Math.max(from, rowAfter(Math.min(a.y, b.y))); row <= last; row++)
+        crossed[row]!.push(a.x + (((row + 0.5) * UNITS - a.y) / (b.y - a.y)) * (b.x - a.x));
+    }
   for (let row = from; row <= to; row++) {
-    const y = (row + 0.5) * UNITS;
-    const crossings: number[] = [];
-    for (const ring of rings)
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [a, b] = [ring[j]!, ring[i]!];
-        if (a.y > y !== b.y > y) crossings.push(a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x));
-      }
-    crossings.sort((a, b) => a - b);
+    const crossings = crossed[row]!;
+    if (crossings.length > 2) crossings.sort((a, b) => a - b);
     for (let i = 0; i + 1 < crossings.length; i += 2) {
-      const left = Math.max(0, Math.ceil(crossings[i]! / UNITS - 0.5)),
-        right = Math.min(SQUARES - 1, Math.floor(crossings[i + 1]! / UNITS - 0.5));
+      const [a, b] = [crossings[i]!, crossings[i + 1]!];
+      const left = Math.max(0, Math.ceil(Math.min(a, b) / UNITS - 0.5)),
+        right = Math.min(SQUARES - 1, Math.floor(Math.max(a, b) / UNITS - 0.5));
       if (left <= right) squares.fill(mark, row * SQUARES + left, row * SQUARES + right + 1);
     }
+    crossings.length = 0;
   }
 }
+/** The first row whose middle is at a height or below it, on the tile. */
+const rowAfter = (y: number) => Math.max(0, Math.ceil(y / UNITS - 0.5));
+/** Where the rings of the area that is filled cross the middle of each row, while it is. */
+const crossed = Array.from({ length: SQUARES }, (): number[] => []);
 
 const made = new WeakMap<LifeGeometry, Uint8Array>();
 function squaresOf(life: LifeGeometry): Uint8Array {
@@ -47,8 +54,7 @@ function squaresOf(life: LifeGeometry): Uint8Array {
     if (kind === 'farmland') fill(squares, rings, 1);
   // A hut, a pond; and a street, as fields that no map has go on under it (raster/greens.ts).
   if (squares.includes(1))
-    for (const { kind, rings } of areasOf(life) ?? [])
-      if (kind === 'blocked' || kind === 'carriageway') fill(squares, rings, 0);
+    for (const rings of ringsOf(life, ['blocked', 'carriageway'])) fill(squares, rings, 0);
   return squares;
 }
 
@@ -63,6 +69,7 @@ export class Cover {
   private tiles: ReadonlyMap<string, LifeTile>;
   /** Tiles of several zooms lie over each other while they load: the closest know best. */
   private zooms: readonly number[];
+  private last: LifeTile | undefined;
   constructor(
     tiles: readonly LifeTile[],
     /** Whether tractors work it there (grounds/tilled/): then it is no farm's. */
@@ -91,7 +98,11 @@ export class Cover {
     for (const z of this.zooms) {
       const world = lngLatToTile({ z, x: 0, y: 0 }, lng, lat);
       const [x, y] = [Math.floor(world.x / TILE_EXTENT), Math.floor(world.y / TILE_EXTENT)];
-      const found = this.tiles.get(`${z}/${x}/${y}`);
+      // Most often it is the one that was asked for last.
+      const { last } = this;
+      const same = last?.tile.z === z && last.tile.x === x && last.tile.y === y;
+      const found = same ? last : this.tiles.get(`${z}/${x}/${y}`);
+      if (found) this.last = found;
       if (found) return { found, into: [world.x - x * TILE_EXTENT, world.y - y * TILE_EXTENT] };
     }
     return undefined;

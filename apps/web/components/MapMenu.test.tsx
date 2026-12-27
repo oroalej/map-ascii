@@ -127,24 +127,23 @@ const nameOf = (button: Element) =>
     .trim();
 const buttons = () => [...container.querySelectorAll('button')];
 const names = () => buttons().map(nameOf);
-/** What is in each part of the menu, and in which of its rows ('' for none). */
-const PLACES: [tab: MenuTab, row: string, names: string[]][] = [
-  ...['Time', 'Wind', 'Rain', 'Month', 'Season'].map((row): [MenuTab, string, string[]] => [
-    'time',
-    row,
-    row === 'Season' ? [row, '▶'] : [row],
-  ]),
-  ['life', '', ['Life', 'Sound', 'Speech', 'Emoji', 'Speech translation']],
-  ['explore', 'Mount Sample', ['Go there', 'Let it rain', 'See the river', 'See the rivers mix']],
-  ['explore', 'Mount Sample', ['See the falls', 'See Upper Falls', 'See Lower Falls']],
-  ['explore', 'Sample River', ['See the boats', 'Turn the tide']],
-  ['explore', '', ['Brownout', 'House fire']],
-  ['map', '', ['Quality', 'Tilt', 'Coordinates', 'Flashlight', 'Copy link to this view']],
-];
-/** Bring it on show, as a visitor does with a click on its tab and one on its row. */
+/** What is in each part of the menu. */
+const PARTS: Record<MenuTab, string[]> = {
+  time: ['Time', 'Wind', 'Rain', 'Month', 'Season', '▶'],
+  life: ['Life', 'Sound', 'Speech', 'Emoji', 'Speech translation'],
+  explore: [
+    ...['Go there', 'Let it rain', 'See the river', 'See the rivers mix', 'See the falls'],
+    ...['See Upper Falls', 'See Lower Falls', 'See the boats', 'Turn the tide'],
+    ...['Brownout', 'House fire'],
+  ],
+  map: ['Quality', 'Tilt', 'Coordinates', 'Flashlight', 'Copy link to this view'],
+};
+/** Bring it on show, as a visitor does with a click on its tab. */
 const lookFor = (name: string) => {
-  const place = PLACES.find(([, , names]) => names.includes(name.startsWith('▶') ? '▶' : name));
-  if (place) act(() => useMenuStore.setState({ tab: place[0], row: place[1] || null }));
+  const part = Object.entries(PARTS).find(([, names]) =>
+    names.includes(name.startsWith('▶') ? '▶' : name),
+  );
+  if (part) act(() => useMenuStore.setState({ tab: part[0] as MenuTab }));
 };
 const has = (name: string) => {
   lookFor(name);
@@ -269,7 +268,7 @@ beforeEach(() => {
       stopProcession,
     } as unknown as Atlas,
   });
-  useMenuStore.setState({ open: null, tab: 'time', row: null, coordinates: false });
+  useMenuStore.setState({ open: null, tab: 'time', coordinates: false });
   useLifeStore.setState({
     enabled: true,
     time: 'live',
@@ -379,7 +378,7 @@ it('switches the flashlight with F too, open or closed, where a mouse can carry 
 it('sets the time, wind, month, season, quality and tilt in one click, and flips each toggle', async () => {
   await mount(DESKTOP);
   pick('Time', '12:00');
-  pick('Wind', 'Storm');
+  pick('Rain', 'Storm');
   pick('Month', 'Apr');
   pick('Season', 'Winter');
   pick('Quality', 'Low');
@@ -603,11 +602,11 @@ it('while closed, says what is not live and takes it all back in one click', asy
   act(() => useLifeStore.setState({ time: 'night', wind: 'storm', month: 4, season: 'winter' }));
   expect(status()).toBeUndefined();
   click('Menu');
-  expect(status()).toBe('Showing 22:00 · wind: storm · April · Winter');
+  expect(status()).toBe('Showing 22:00 · storm · April · Winter');
   act(() => useLifeStore.setState({ time: 1430 }));
-  expect(status()).toBe('Showing 23:50 · wind: storm · April · Winter');
+  expect(status()).toBe('Showing 23:50 · storm · April · Winter');
   act(() => useLifeStore.setState({ time: 'live' }));
-  expect(status()).toBe('Showing wind: storm · April · Winter');
+  expect(status()).toBe('Showing storm · April · Winter');
   focus(button('Back to live'));
   click('Back to live');
   expect(useLifeStore.getState()).toMatchObject({ time: 'live', wind: 'live', season: 'auto' });
@@ -697,7 +696,7 @@ it('says why the wind, life, speech, emoji and events cannot be used', async () 
   expect(useLifeStore.getState().enabled).toBe(true);
   expect(events()).toBe('Off while your system asks for reduced motion.');
   expect(described(group('Wind'))).toBe('Still while your system asks for reduced motion.');
-  expect(radio('Wind', 'Storm').disabled).toBe(true);
+  expect(radio('Wind', 'Gusty').disabled).toBe(true);
   expect(described(group('Rain'))).toBe('None while your system asks for reduced motion.');
   expect(radio('Time', '22:00').disabled).toBe(false);
 });
@@ -719,10 +718,44 @@ it('names the rain that falls, and says why none does', async () => {
   expect(note()).toBeUndefined();
   fall('drizzle');
   expect(note()).toBe('The sun is down, so it only drizzles.');
-  pick('Rain', 'Live');
-  pick('Wind', 'Storm');
-  expect(note()).toBe('The storm brings its own.');
-  expect(radio('Rain', 'Drizzle').disabled).toBe(true);
+});
+
+it('has a storm as the hardest rain, which brings its wind until another rain or wind is picked', async () => {
+  await mount(DESKTOP);
+  const chosen = (name: string) =>
+    [...group(name)!.querySelectorAll('label')].find((l) => l.querySelector('input')!.checked)
+      ?.textContent;
+  const shows = () => [chosen('Wind'), chosen('Rain')];
+  const choices = [...group('Rain')!.querySelectorAll('label')].map((l) => l.textContent);
+  expect(choices.slice(-3)).toEqual(['Downpour', 'Storm', 'In sunshine']);
+  expect([...group('Wind')!.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+    ...['Live', 'Calm', 'Breeze', 'Gusty'],
+  ]);
+
+  pick('Wind', 'Calm');
+  pick('Rain', 'Drizzle');
+  pick('Rain', 'Storm');
+  expect(useLifeStore.getState().wind).toBe('storm');
+  expect(shows()).toEqual([undefined, 'Storm']);
+  expect(described(group('Wind'))).toBe('Storm wind');
+  expect(described(group('Rain'))).toBeUndefined();
+  // Another rain ends it, and the wind is the one from before.
+  pick('Rain', 'Steady');
+  expect(shows()).toEqual(['Calm', 'Steady']);
+  expect(described(group('Wind'))).toBeUndefined();
+  // So does another wind, and the rain is the one from before.
+  pick('Rain', 'Storm');
+  pick('Wind', 'Gusty');
+  expect(shows()).toEqual(['Gusty', 'Steady']);
+  // A storm that was saved on an earlier visit has no wind from before it.
+  act(() => useLifeStore.setState({ wind: 'storm', rain: 'live', beforeStorm: undefined }));
+  expect(shows()).toEqual([undefined, 'Storm']);
+  pick('Rain', 'None');
+  expect(shows()).toEqual(['Live', 'None']);
+  // Back to live leaves neither behind.
+  pick('Rain', 'Storm');
+  click('Back to live');
+  expect(useLifeStore.getState()).toMatchObject({ wind: 'live', rain: 'live' });
 });
 
 describe('the river that the tide turns', () => {
@@ -769,11 +802,6 @@ describe('the mountain', () => {
     lookFor('Go there');
     return container.querySelector('[role=group][aria-label="Mount Sample"]');
   };
-  /** What its row says while it is closed. */
-  const closed = () => {
-    act(() => useMenuStore.setState({ tab: 'explore', row: null }));
-    return buttons().find((b) => b.textContent.startsWith('Mount Sample'))!.textContent;
-  };
   const FEW = 'Only a few clouds around the top. Most come at about 12:00.';
   /** The time in the city, eight hours ahead of Greenwich. */
   const cityTime = (hour: number, month = 6) =>
@@ -784,7 +812,7 @@ describe('the mountain', () => {
   it('says what its clouds do at the hour shown, and follows the clock while that is live', async () => {
     cityTime(7);
     await mount(DESKTOP, { mountain });
-    expect(closed()).toContain('A few clouds');
+    expect(row()!.textContent).toContain('Mount Sample');
     expect(described(row())).toBe(FEW);
     cityTime(10);
     act(() => void vi.advanceTimersByTime(60_000));
@@ -800,7 +828,7 @@ describe('the mountain', () => {
     act(() => useUiStore.setState({ procession: run() }));
     expect(described(row())).toBe('In the clouds.');
     act(() => useUiStore.setState({ procession: null }));
-    pick('Wind', 'Storm');
+    pick('Rain', 'Storm');
     expect(described(row())).toBe('In the clouds.');
     // So does all rain but the one in sunshine.
     pick('Wind', 'Live');
@@ -890,7 +918,7 @@ describe('the mountain', () => {
 
     it('says why it cannot rain: in a storm, with reduced motion and before its clouds come', async () => {
       await mount(DESKTOP, wet);
-      pick('Wind', 'Storm');
+      pick('Rain', 'Storm');
       const rains = () => {
         click('Let it rain');
         return button('Let it rain').ariaDisabled === 'false';
@@ -1178,30 +1206,20 @@ it('opens the timeline, and leaves modern things out of the years before the map
   present();
 });
 
-it('shows one part at a time and one open row in it, by mouse or by keyboard', async () => {
+it('shows one part at a time, by mouse or by keyboard', async () => {
   await mount(DESKTOP);
   const tabs = () => [...container.querySelectorAll<HTMLElement>('[role=tab]')];
   const chosen = () => tabs().find((tab) => tab.ariaSelected === 'true')!.textContent;
-  const rows = () => buttons().filter((b) => b.hasAttribute('aria-expanded') && b.closest('[role=tabpanel]')); // prettier-ignore
-  const opened = () => rows().filter((b) => b.ariaExpanded === 'true');
-  expect([chosen(), opened()]).toEqual(['Time & sky', []]);
-  act(() => rows()[0]!.click());
-  expect(opened()).toEqual([rows()[0]]);
-  act(() => rows()[2]!.click());
-  expect(opened()).toEqual([rows()[2]]);
+  expect(chosen()).toBe('Time & sky');
+  act(() => tabs()[3]!.click());
+  expect(chosen()).toBe('Map');
   // The menu comes back as it was left.
   click('Menu');
   click('Menu');
-  expect(opened()).toEqual([rows()[2]]);
-  act(() => rows()[2]!.click());
-  expect(opened()).toEqual([]);
-
-  act(() => rows()[0]!.click());
-  act(() => tabs()[3]!.click());
   expect(chosen()).toBe('Map');
   focus(tabs()[3]!);
   press('ArrowRight');
-  expect([chosen(), document.activeElement, opened()]).toEqual(['Time & sky', tabs()[0], []]);
+  expect([chosen(), document.activeElement]).toEqual(['Time & sky', tabs()[0]]);
   press('End');
   expect(document.activeElement).toBe(tabs()[3]);
   press('ArrowLeft');

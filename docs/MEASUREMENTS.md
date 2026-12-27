@@ -2,6 +2,26 @@
 
 What was measured for speed, when, against what, and how the measuring scripts work. It is a record: numbers are true for the day and the machine they name. The budgets themselves are in [`ARCHITECTURE.md`](ARCHITECTURE.md) §8. New results go here, under a heading with a date, not into `ARCHITECTURE.md`.
 
+## A steadier zoom, and the night, on a real PC (2026-12-27)
+
+The same PC as below. Before is `49e026c2`, after `eda5bf82` (which has the menu of #236 and #237 too), with the same map tiles. The wheel goes by the clock, one step each 100 ms between z15 and z18, so that both see the same views; it did not in the readings below, so the two can't be compared. In turns, frames a second on average and in the worst second. In brackets are the runs while somebody else used the PC:
+
+| | Before | After |
+| --- | --- | --- |
+| Downtown, night | 21.4, 24.4 (15.9) | 46.8, 43.2 (41.7) |
+| its worst second | 4, 6 (4) | 33, 31 (29) |
+| Far view, night | 26.8, 27.3 (25.4) | 38.4 (34.5, 31.4) |
+| its worst second | 6, 6 (6) | 11 (5, 10) |
+| Downtown, day | 47.9 (42.0, 45.6) | 47.5, 49.1 |
+| Far view, day | 34.5 (26.0, 38.8) | 42.4 (31.1, 29.0) |
+| its worst second | 5 (3, 7) | 11 (3, 5) |
+
+One more run downtown by day had next to nobody on the map and is left out.
+
+At night the city's glow (`drawings/glow.ts`) was worked out anew for nearly every picture of a zoom, over all of any far tile that stood in for others. Still open: the far view stands still for some of the time between 1.3 and 2.5 s of the first zoom in, by day and at night, in both versions. Its longest `lifePass` was 124 to 165 ms after and 88 to 135 before; three runs can't tell whether that is a step back.
+
+First visits with a fresh profile (`618adf8e`, before the change to the glow): `detail` after 3984 to 4366 ms, was 4316 to 5803, and no freeze over 100 ms after `ready` in four visits. The ground with its weather links after about 21 s in rain, as before.
+
 ## Zooming and the first visit on a real PC (2026-12-27)
 
 GTX 1650 SUPER, Ryzen 5 2600X, Windows 10, Chrome at 60 Hz, quality High, clock 2027-02-09. Before is `4d83553d`; zoom and drag after is `4dd8f42a`. Two runs each:

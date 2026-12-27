@@ -176,9 +176,12 @@ function pool(
   const r0 = Math.max(0, Math.floor(cy - ry) - 1);
   const r1 = Math.min(rows - 1, Math.floor(cy + ry) + 1);
   if (c1 < c0 || r1 < r0 || (c1 - c0 + 1) * (r1 - r0 + 1) > MAX_POOL_CELLS) return;
+  // A zoom casts every pool anew, so there are no `Math.hypot` and powers in here: both are slow.
   for (let r = r0; r <= r1; r++) {
+    const down = ((r + 0.5 - cy) / ry) ** 2;
     for (let c = c0; c <= c1; c++) {
-      const d = Math.hypot((c + 0.5 - cx) / rx, (r + 0.5 - cy) / ry);
+      const across = (c + 0.5 - cx) / rx;
+      const d = Math.sqrt(across * across + down);
       const at = (r * cols + c) * 4;
       const head = out[at + 2] !== 0;
       if (d >= 1) {
@@ -190,7 +193,7 @@ function pool(
         }
         continue;
       }
-      const value = Math.round(255 * strength * (1 - d) ** 1.5);
+      const value = Math.round(255 * strength * (1 - d) * Math.sqrt(1 - d));
       if (value <= out[at]!) continue;
       // Under a head the pool still shines, but the cell keeps the head's light.
       out[at] = value;
