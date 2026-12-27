@@ -455,6 +455,9 @@ it('storms with rain on roofs, and keeps cicadas and geckos to their hours', () 
   expect(called({ ...night, ...ground({ water_area: 1 }) })).toBe(false);
   expect(called({ ...night, settled: () => 1 })).toBe(false);
   expect(called({ ...night, settled: () => 0.6 })).toBe(false);
+  // A town that the quarters don't know of is told by its houses.
+  expect(called({ ...night, houses: () => 12 })).toBe(true);
+  expect(called({ ...night, houses: () => 80 })).toBe(false);
 });
 
 it('hums like a city from afar by its own rhythm, and hisses over wet streets', () => {

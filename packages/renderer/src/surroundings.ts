@@ -131,6 +131,8 @@ export type Surroundings = {
    * country; 0 in a city whose parts aren't told apart (quarters.ts).
    */
   settled: () => number;
+  /** How many buildings of the loaded tiles stand within `HOUSES_M` of the view's middle. */
+  houses: () => number;
   /** The horns that trains have blown in the last moments, in view or not (life/train-horns.ts). */
   trainHorns: readonly TrainHorn[];
   /** The dogs that have just barked in a round at night, or howled at a siren (life/barking.ts), in view or not. */
@@ -478,6 +480,8 @@ export const EARSHOT_M = 120;
 export const BELOW_M = 35;
 /** How far round the middle of the view tells whether it is out of town. */
 export const SETTLED_M = 300;
+/** How near the middle of the view its houses are counted. */
+export const HOUSES_M = 120;
 
 /** What lies around the middle of a class-buffer read `width` cells wide, `cell` meters each. */
 export function classesNearby(
@@ -578,6 +582,18 @@ export function tallAround(tiles: RoofTiles, lng: number, lat: number): number {
       sum += Math.min(1, (height - TALL.from) / (TALL.full - TALL.from)) * (1 - away);
     }
   return Math.min(1, sum / TALL.all);
+}
+
+/** How many buildings have their middle within `reach` m of a place, each once. */
+export function housesAround(tiles: RoofTiles, lng: number, lat: number, reach: number) {
+  const [perLng, perLat] = [111_200 * Math.cos((lat * Math.PI) / 180), 111_200];
+  const near = new Set<string>();
+  for (const { tile, life } of tiles)
+    for (const { id, anchor } of life.roofs?.items ?? []) {
+      const [east, north] = tileToLngLat(tile, anchor);
+      if (Math.hypot((east - lng) * perLng, (north - lat) * perLat) < reach) near.add(id);
+    }
+  return near.size;
 }
 
 /** What stands on the ground or hangs over it: people walk by or under it. */
