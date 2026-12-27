@@ -51,7 +51,7 @@ it('has its picture before its steel, from left to right, and none while it is o
   };
   const front = show();
   expect(front).toHaveLength(8);
-  expect(front.map((one) => one[12])).toEqual([...Array(4).fill(0xff0000), ...Array(4).fill(0x0000ff)]); // prettier-ignore
+  expect(front.map((one) => one[12])).toEqual(columns.map((color) => (color === RED ? 0xff0000 : 0x0000ff))); // prettier-ignore
   const wests = front.map((one) => one[0]!);
   expect([...wests].sort((a, b) => a - b)).toEqual(wests);
   expect(front.every((one) => one[2] === 9 && one[8] === 6 && one[11] === 1)).toBe(true); // prettier-ignore
