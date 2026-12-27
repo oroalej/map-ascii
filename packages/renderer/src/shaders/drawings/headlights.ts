@@ -2,8 +2,8 @@
  * Headlights (drawings/headlights.ts), one fragment a character. `headlight*` puts how strongly they
  * light each character into a small target: red is their light, green the fog that shines in it, blue
  * the glow of tail lamps in that, and alpha what is lit, 64 times `MADE`, and how much of the light is
- * cool, of 63. Blended by MAX, so beams that cross join up, and where a yellow one meets a blue one the
- * stronger gives the color. `litFragment` then goes over the picks: ink in the light is brighter and
+ * cool, of 63. Blended by MAX, so beams that cross join up, and where a yellow one meets a blue one
+ * their colors mix, the blue one's a little more. `litFragment` then goes over the picks: ink in the light is brighter and
  * takes its color, and thin characters give way to heavier ones.
  */
 import { classId } from '../../classes';
@@ -128,7 +128,9 @@ void main() {
     // Right at the lamps it is a character wide. Each looks a little outward, so near by the road shows two.
     float least = max(0.5, 0.9 * u_box.x / u_perMeter), wide = least + v_light.z * ahead, apart = v_light.x * (1.0 + 0.12 * ahead);
     light = min(1.2 * v_light.w * pow(max(1.0 - far / v_light.y, 0.0), 0.6 - 0.25 * v_look.y), 1.0) * max(v_look.z * lamp(side + apart, wide), v_look.w * lamp(side - apart, wide));
-    fog = v_fog.y * pow(max(1.0 - far / v_fog.x, 0.0), 0.5) * inside(side, v_light.x + least + ${float(HEADLIGHTS.cone.spread)} * ahead);
+    // With one of them out or weak, the fog is lit from the other's side.
+    float from = v_light.x * (v_look.w - v_look.z) / max(v_look.z + v_look.w, 0.01);
+    fog = v_fog.y * pow(max(1.0 - far / v_fog.x, 0.0), 0.5) * inside(side - from, v_light.x + least + ${float(HEADLIGHTS.cone.spread)} * ahead);
   }
   if (max(light, max(fog, glow)) < 0.02) discard;
   for (int i = 0; i < ${IN_WAY}; i++) {

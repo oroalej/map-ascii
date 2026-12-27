@@ -7,7 +7,8 @@ import { characterMeters, ramp } from '../characters';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { lightOn, SHADE, shadesOf, stillCasters, tileAt, type Still } from '../life/headlight-shadows'; // prettier-ignore
-import type { Stander } from '../life/headlights';
+import { LONGEST } from '../life/headlight-looks';
+import { HEADLIGHTS, type Stander } from '../life/headlights';
 import { optionalProgram, type AheadLink } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { roadPlace } from '../roads';
@@ -22,7 +23,7 @@ import { fieldNow } from './light-field';
 /** From how large a character is, m, they go, to where they would be specks. */
 const FAR = [1.5, 1.9] as const;
 /** How far off the screen something may stand whose shadow comes onto it, m. */
-const OUT = 40;
+const OUT = lightOn({ reach: HEADLIGHTS.reach * LONGEST })[0];
 /** Numbers a vehicle: `a_lamp`, `a_light` and four for each caster. */
 export const STRIDE = 8 + 4 * SHADE.casters;
 const list = new Float32Array(MOST * STRIDE);

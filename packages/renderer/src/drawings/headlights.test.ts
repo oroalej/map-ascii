@@ -122,13 +122,13 @@ it('shines in fog by day, and only where that lies', () => {
   expect(out[9]).toBeGreaterThan(0.5);
 });
 
-it('gives each its own color and beam, and has one lamp where the other is out', () => {
+it('gives each its own color and beam, and only one side where a lamp is out', () => {
   // The cars of a city, one after another.
   const looks = Array.from({ length: 200 }, (_, inspectionId) => {
     packed([car(0, 0, { inspectionId })]);
-    const [, y, , , off, reach, spread] = out;
+    const [, , , , off, reach, spread] = out;
     const [cool, , left, right] = out.subarray(12);
-    return { y: y! / 8, off: off!, reach: reach!, spread: spread!, cool: cool!, left: left!, right: right! }; // prettier-ignore
+    return { off: off!, reach: reach!, spread: spread!, cool: cool!, left: left!, right: right! }; // prettier-ignore
   });
   const range = (of: 'reach' | 'spread' | 'cool') => {
     const all = looks.map((look) => look[of]);
@@ -138,14 +138,15 @@ it('gives each its own color and beam, and has one lamp where the other is out',
   expect(range('cool')[1]).toBeGreaterThan(0.9);
   expect(range('reach')[1] / range('reach')[0]).toBeGreaterThan(1.6);
   expect(range('spread')[1] / range('spread')[0]).toBeGreaterThan(1.6);
-  const lone = looks.filter(({ off }) => !off);
+  const lone = looks.filter(({ left, right }) => !left || !right);
   expect(lone.length).toBeGreaterThan(0);
-  // That one shines from its own side, and as well as it can.
-  for (const { y, left, right } of lone) {
-    expect(Math.abs(y - 25)).toBeGreaterThan(0.5);
-    expect([left, right]).toEqual([1, 1]);
+  for (const { off, left, right } of lone) {
+    expect(off).toBeGreaterThan(0.5);
+    expect(left + right).toBe(1);
   }
-  expect(looks.some(({ off, left, right }) => off && Math.min(left, right) < 0.7)).toBe(true);
+  expect(
+    looks.some(({ off, left, right }) => off && left && right && Math.min(left, right) < 0.7),
+  ).toBe(true);
 });
 
 it('has none on one whose engine is off, or who has dimmed them', () => {

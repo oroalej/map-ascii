@@ -8,6 +8,7 @@ import {
   IN_WAY,
   inTheEyes,
   inTheWay,
+  leaning,
   type Stander,
 } from './headlights';
 import type { VisibleAgent } from './simulate';
@@ -81,6 +82,14 @@ it('makes a short cone of fog, shorter by day but there, and the light swallowed
   expect(headlightsOf(vehicle('jeepney'), 1, 1, 0)).toBeUndefined();
   const braking = vehicle('jeepney', { lamps: { kind: 'brake' } });
   expect(headlightsOf(braking, 1, 1, 1)!.tail).toBeGreaterThan(day.tail);
+});
+
+it('comes from the side of the lamp that burns, or burns better', () => {
+  expect(leaning({ off: 0.7, lamps: [1, 1] })).toBe(0);
+  expect(leaning({ off: 0.7, lamps: [0, 1] })).toBeCloseTo(0.7);
+  expect(leaning({ off: 0.7, lamps: [1, 0] })).toBeCloseTo(-0.7);
+  expect(leaning({ off: 0.7, lamps: [1, 0.5] })).toBeLessThan(0);
+  expect(leaning({ off: 0, lamps: [1, 1] })).toBe(0);
 });
 
 const someone = (x: number, y: number, half: Stander['half'] = [0.35, 0.35]): Stander => ({

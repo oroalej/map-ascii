@@ -1,7 +1,7 @@
 /**
  * The shadows in headlights by night (drawings/headlight-shadows.ts). `headlightShade*` works out, a
  * quad a vehicle and a fragment a character, how much of its light comes to a place, red, and how much
- * whoever stands between keeps off, green, and how much of it is cool, blue. Blended by MAX: where
+ * whoever stands between keeps off, green, and how much of what comes is cool, blue. Blended by MAX: where
  * another vehicle shines there is no shadow left. `shadedFragment` then puts them on the picks, in the
  * characters of the shadows by day.
  */
@@ -76,7 +76,7 @@ void main() {
   for (int i = 0; i < 4; i++) {
 ${each((i) => `    shade = max(shade, shadowOf(v_who${i}[i], off, dice));`)}
   }
-  o_pick = vec4(light * (1.0 - shade), light * shade, light * v_light.w, 1.0);
+  o_pick = vec4(light * (1.0 - shade), light * shade, light * (1.0 - shade) * v_light.w, 1.0);
 }
 `;
 

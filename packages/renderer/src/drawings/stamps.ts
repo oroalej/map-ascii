@@ -328,6 +328,8 @@ export function craftStamp(
       const glyph = way > 1 ? '#' : rung ? (way ? 'H' : '|') : way ? '|' : '=';
       return [rung || outlined ? Role.pale : Role.paint, glyph];
     }
+    // Which of the two lamps it is goes by its side.
+    if (letter === 'H') return [Role.head + (v > 0.5 ? 1 : 0), PARTS.H![1]];
     // A windshield bulges ahead.
     if (letter === 'V' && way < 2) return [Role.glass, v < 0.5 === !way ? '\\' : '/'];
     const part = PARTS[letter] ?? (beam ? PARTS.B : undefined);

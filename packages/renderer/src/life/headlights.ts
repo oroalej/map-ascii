@@ -43,8 +43,6 @@ export const HEADLIGHTS = {
   crown: 3,
 } as const;
 
-const BOTH = [1, 1] as const;
-
 /** The light of one vehicle: m, and 0-1, but its strength may be a little more. */
 export type Headlights = {
   /** How far to the right of its middle they are, how far each is from there, how far they reach, how they widen, and how bright they are. */
@@ -62,6 +60,10 @@ export type Headlights = {
   fog: number;
   tail: number;
 };
+
+/** How far to the right of the middle between them most of their light comes from: from the side of the one that burns. */
+export const leaning = ({ off, lamps: [left, right] }: Pick<Headlights, 'off' | 'lamps'>): number =>
+  (off * (right - left)) / (left + right);
 
 /** The daylight that drivers go by: that of the lamps, and in hard rain no more than so much. */
 export const driversDay = (lampDay: number, rain: number): number =>
@@ -93,18 +95,15 @@ export function headlightsOf(
   const fog = Math.min(one, 1) * Math.min(1, blind / HEADLIGHTS.thick) * (1 - (1 - cone.day) * by);
   if (Math.max(strength, fog) < 0.05) return undefined;
   const apart = two ? pair.off * VEHICLES[agent.vehicle!].width : 0;
-  // With one of its two out, the other is all there is, at its side.
-  const [left, right] = look.lamps,
-    lone = !left || !right;
   return {
-    side: agent.vehicle === 'tricycle' ? -single.left : lone ? (left ? -apart : apart) : 0,
-    off: lone ? 0 : apart,
+    side: agent.vehicle === 'tricycle' ? -single.left : 0,
+    off: apart,
     reach: (two ? HEADLIGHTS.reach : single.reach) * look.reach * (1 - (1 - HEADLIGHTS.swallowed) * blind), // prettier-ignore
     spread: (two ? pair.spread : single.spread) * look.spread,
     strength,
     cool: look.cool,
     hard: look.hard,
-    lamps: lone ? BOTH : look.lamps,
+    lamps: look.lamps,
     cone: cone.long[0] + (cone.long[1] - cone.long[0]) * by,
     fog,
     tail: blind * tail.glow[+(agent.lamps?.kind === 'brake')]!,

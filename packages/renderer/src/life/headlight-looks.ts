@@ -22,6 +22,13 @@ export const HEAD_TINTS = [
   [0.7, 0.85, 1],
 ] as const;
 
+/** The color of a lamp that is so `cool`, as `headTint` (shaders/drawings/headlights.ts) has it. */
+export function headTint(cool: number): readonly number[] {
+  const at = cool * (HEAD_TINTS.length - 1),
+    from = Math.min(Math.floor(at), HEAD_TINTS.length - 2);
+  return HEAD_TINTS[from]!.map((n, i) => n + (HEAD_TINTS[from + 1]![i]! - n) * (at - from));
+}
+
 type Bulb = {
   cool: number;
   /** Times those of `HEADLIGHTS` (headlights.ts). */
@@ -58,6 +65,8 @@ const SHARES: Partial<Record<CraftType, Shares>> = {
 
 /** How much each differs from others of its kind, as a share of it; the color, of the whole scale. */
 const APART = { reach: 0.08, spread: 0.12, cool: 0.07 } as const;
+/** How far the farthest reaches, times the reach of `HEADLIGHTS`. */
+export const LONGEST = Math.max(...KINDS.map((kind) => BULBS[kind].reach)) * (1 + APART.reach);
 /** How many pairs, of the old ones and of others, have one lamp out, and one that is weak, and how weak. */
 const WORN = {
   out: { old: 0.09, halogen: 0.05, white: 0, icy: 0.03 },
@@ -72,12 +81,14 @@ export const oneLamp = (vehicle: CraftType | undefined) =>
 
 export type HeadlightLook = Bulb & {
   kind: BulbKind;
+  tint: readonly number[];
   /** How well its left and its right lamp still shine, 0-1. */
   lamps: readonly [left: number, right: number];
   /** Its own light on the map's cells (lights.ts `packBeams`). */
   beam: (typeof CELL_BEAMS)[BulbKind];
-  /** What the drawing of the vehicle is told (`toldHeads`). */
+  /** What the drawing of the vehicle is told (`toldHeads`), and one so small that both lamps are one. */
   told: number;
+  toldSmall: number;
 };
 
 /** The cells' beams of each kind, for which `seed` in the light texture tells the color. */
@@ -131,14 +142,17 @@ function make(id: number, vehicle: CraftType): HeadlightLook {
     ...{ ...bulb, kind, cool, lamps, beam: CELL_BEAMS[kind] },
     reach: bulb.reach * off(2, APART.reach),
     spread: bulb.spread * off(3, APART.spread),
+    tint: headTint(cool),
     told: toldHeads(cool, !lamps[0], !lamps[1]),
+    toldSmall: toldHeads(cool, false, false),
   };
 }
 
+const plain = toldHeads(BULBS.halogen.cool, false, false);
 /** One nobody knows anything of has two good halogen lamps. */
 const PLAIN: HeadlightLook = {
   ...{ ...BULBS.halogen, kind: 'halogen', lamps: [1, 1], beam: CELL_BEAMS.halogen },
-  told: toldHeads(BULBS.halogen.cool, false, false),
+  ...{ tint: headTint(BULBS.halogen.cool), told: plain, toldSmall: plain },
 };
 /** Those of vehicles that were asked for: every frame asks for all of them. */
 const known = new Map<number, HeadlightLook & { of: CraftType }>();
