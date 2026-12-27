@@ -539,19 +539,14 @@ export function selectPass(
   cellShade = 1,
 ) {
   const { tables } = themeRes.map;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, targets.glyphFbo);
-  // The glyphs and the cell light (shadeTex) together.
-  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-  gl.viewport(0, 0, targets.cols, targets.rows);
-  gl.useProgram(programs.select.program);
+  // Without its program, or anything to put there, the cells' light is full everywhere.
+  const light = shadows || waterDepth ? programs.light : undefined;
   const selectUniforms: Record<string, unknown> = {
     u_class: targets.classTex,
     u_baseClass: targets.base.classTex,
     u_baseAttr: targets.base.attrTex,
     u_baseId: targets.base.idTex,
-    u_shadows: shadows,
-    u_cellShade: cellShade,
-    u_waterDepth: waterDepth,
+    u_shadows: shadows && light !== undefined,
     ...cropUniforms(crop),
     u_attr: targets.attrTex,
     u_id: targets.idTex,
@@ -580,11 +575,12 @@ export function selectPass(
     u_area: areas,
     ...sunUniforms(view, sun),
     ...lighting,
+    u_lit: targets.shadeTex,
     // Unbound samplers still need a valid texture; the flags say they hold nothing.
     u_light: lighting.u_light ?? targets.lightTex,
     u_effectClocks: lighting.u_effectClocks ?? targets.lightTex,
   };
-  setChangedUniforms(programs.select, selectUniforms, programs.fullUniforms);
+  gl.viewport(0, 0, targets.cols, targets.rows);
   // Only cells on screen, partly or whole, and one more each side: the margin a pan
   // window keeps beyond them is selected once it comes into view.
   const area = screenArea(view, grid);
@@ -598,9 +594,30 @@ export function selectPass(
     Math.max(0, Math.min(targets.rows, area.bottom + 2) - top),
   );
   gl.bindVertexArray(programs.emptyVao);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, targets.shadeFbo);
+  if (light) {
+    gl.useProgram(light.program);
+    const { u_class, u_attr, u_kind } = selectUniforms;
+    const lightUniforms = {
+      u_class,
+      u_attr,
+      u_kind,
+      u_shadows: shadows,
+      u_waterDepth: waterDepth,
+      u_cellShade: cellShade,
+      u_cloudCover: lighting.u_cloudCover,
+      ...sunUniforms(view, sun),
+    };
+    setChangedUniforms(light, lightUniforms, programs.fullUniforms);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  } else gl.clearBufferfv(gl.COLOR, 0, LIT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, targets.glyphFbo);
+  gl.useProgram(programs.select.program);
+  setChangedUniforms(programs.select, selectUniforms, programs.fullUniforms);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.disable(gl.SCISSOR_TEST);
 }
+const LIT = [1, 1, 1, 1];
 
 /**
  * The frame's lighting uniforms, worked out once a drawn frame (after Life, the lights and their

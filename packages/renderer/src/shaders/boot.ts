@@ -32,7 +32,6 @@ uniform int u_roadMask;
 uniform float u_zoom;
 
 layout(location = 0) out vec4 o_glyph;
-layout(location = 1) out vec4 o_shade;
 
 ${cellHashGlsl}
 
@@ -43,7 +42,6 @@ bool joins(int mask, ivec2 p) {
 
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
-  o_shade = vec4(1.0);
   o_glyph = vec4(0.0);
   int cls = int(texelFetch(u_class, p, 0).r * 255.0 + 0.5);
   int kind = u_kind[cls];

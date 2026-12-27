@@ -184,8 +184,8 @@ export type CellTargets = {
   idTex: WebGLTexture;
   glyphTex: WebGLTexture;
   /**
-   * RGBA8 per-cell light from the select pass (glyphs/select.ts `shadeTexel`: red the ground's,
-   * green the cell's own) and water depth (blue, `waterDepth`), `glyphFbo`'s second attachment;
+   * RGBA8 per-cell light (shaders/cell-light.ts, glyphs/select.ts `shadeTexel`: red the ground's,
+   * green the cell's own), water depth (blue, `waterDepth`) and the light grass ink follows (alpha);
    * LINEAR, so the ground can read it filtered.
    */
   shadeTex: WebGLTexture;
@@ -204,6 +204,7 @@ export type CellTargets = {
   depth: WebGLRenderbuffer;
   cellFbo: WebGLFramebuffer;
   glyphFbo: WebGLFramebuffer;
+  shadeFbo: WebGLFramebuffer;
   /**
    * The cell pass again at `SUB.cols × SUB.rows` samples per cell, for sub-cell
    * edges: class, attributes, and feature id, like the cell-resolution targets.
@@ -314,14 +315,18 @@ export function createCellTargets(
   const fixtureTex = createTexture(gl, gl.RGBA8, gl.RGBA, cols, rows);
   const signalLightTex = createTexture(gl, gl.RGBA8, gl.RGBA, cols, rows);
 
-  const glyphFbo = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, glyphFbo);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, glyphTex, 0);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, shadeTex, 0);
-  // The select pass draws both; reads (readback.ts) name attachment 0 themselves.
-  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-  gl.readBuffer(gl.COLOR_ATTACHMENT0);
-  checkComplete(gl, 'glyph');
+  const [glyphFbo, shadeFbo] = (
+    [
+      ['glyph', glyphTex],
+      ['cell light', shadeTex],
+    ] as const
+  ).map(([what, texture]) => {
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    checkComplete(gl, what);
+    return fbo;
+  }) as [WebGLFramebuffer, WebGLFramebuffer];
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
   return {
@@ -342,6 +347,7 @@ export function createCellTargets(
     depth: cell.depth,
     cellFbo: cell.fbo,
     glyphFbo,
+    shadeFbo,
     sub,
     base,
     subBase,
@@ -367,6 +373,7 @@ export function deleteCellTargets(gl: GL, t: CellTargets) {
   gl.deleteRenderbuffer(t.depth);
   gl.deleteFramebuffer(t.cellFbo);
   gl.deleteFramebuffer(t.glyphFbo);
+  gl.deleteFramebuffer(t.shadeFbo);
   deleteRasterTargets(gl, t.sub);
   deleteRasterTargets(gl, t.base);
   deleteRasterTargets(gl, t.subBase);

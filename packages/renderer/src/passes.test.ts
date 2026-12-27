@@ -416,6 +416,7 @@ it('allows paving edge sampling only where the cell pass can rasterize paving', 
   const gl = {
     bindFramebuffer: vi.fn(),
     drawBuffers: vi.fn(),
+    clearBufferfv: vi.fn(),
     viewport: vi.fn(),
     useProgram: vi.fn(),
     bindVertexArray: vi.fn(),
@@ -457,6 +458,7 @@ it('selects only the cells on screen and one more around them in a margin window
   const gl = {
     bindFramebuffer: vi.fn(),
     drawBuffers: vi.fn(),
+    clearBufferfv: vi.fn(),
     viewport: vi.fn(),
     useProgram: vi.fn(),
     bindVertexArray: vi.fn(),
@@ -697,13 +699,14 @@ it('reuses a label upload per target, clearing old glyphs and collisions without
   expect(uploaded[6]).toHaveLength(400);
 });
 
-it('draws the glyphs and the cell light together, resetting the sun each pass', () => {
+it('draws the cell light before the glyphs, resetting the sun each pass', () => {
   const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
   const gl = {
     COLOR_ATTACHMENT0: 0x8ce0,
     COLOR_ATTACHMENT1: 0x8ce1,
     bindFramebuffer: vi.fn(),
     drawBuffers: vi.fn(),
+    clearBufferfv: vi.fn(),
     viewport: vi.fn(),
     useProgram: vi.fn(),
     bindVertexArray: vi.fn(),
@@ -712,8 +715,16 @@ it('draws the glyphs and the cell light together, resetting the sun each pass', 
     disable: vi.fn(),
     scissor: vi.fn(),
   };
-  const targets = { cols: 80, rows: 34, base: {}, sub: {}, glyphFbo: {} } as CellTargets;
-  const programs = { select: { program: {} } } as unknown as Programs;
+  const targets = {
+    cols: 80,
+    rows: 34,
+    base: {},
+    sub: {},
+    glyphFbo: { is: 'glyphs' },
+    shadeFbo: { is: 'light' },
+  } as unknown as CellTargets;
+  const light = { program: { is: 'light' } };
+  const programs = { select: { program: {} }, light } as unknown as Programs;
   const resources = { map: { tables: {} } } as unknown as ThemeResources;
   const { grid } = placeGrid(view, view.cellDev, 80, 34);
   const draw = (sun: { azimuth: number; altitude: number } | null, shadows?: boolean) =>
@@ -731,16 +742,33 @@ it('draws the glyphs and the cell light together, resetting the sun each pass', 
       shadows,
     );
   try {
-    draw({ azimuth: 90, altitude: 45 }, false);
-    expect(gl.bindFramebuffer).toHaveBeenLastCalledWith(undefined, targets.glyphFbo);
-    expect(gl.drawBuffers).toHaveBeenLastCalledWith([0x8ce0, 0x8ce1]);
-    const lit = uniforms.mock.calls.at(-1)![1] as Record<string, number[] | boolean>;
-    expect(lit.u_shadows).toBe(false);
-    expect(lit).toEqual(expect.objectContaining(sunUniforms(view, { azimuth: 90, altitude: 45 })));
+    const sun = { azimuth: 90, altitude: 45 };
+    const of = (program: unknown) =>
+      uniforms.mock.calls.filter(([to]) => (to as unknown) === program).at(-1)![1] as Record<
+        string,
+        number[] | boolean
+      >;
+    draw(sun, false);
+    // Nothing shades: full light everywhere, without a draw.
+    expect(gl.bindFramebuffer.mock.calls.map(([, to]) => to as unknown)).toEqual([
+      targets.shadeFbo,
+      targets.glyphFbo,
+    ]);
+    expect(gl.clearBufferfv).toHaveBeenCalledOnce();
+    expect(gl.drawArrays).toHaveBeenCalledOnce();
+    expect(of(programs.select)).toMatchObject({ u_shadows: false, ...sunUniforms(view, sun) });
+    draw(sun);
+    expect(gl.clearBufferfv).toHaveBeenCalledOnce();
+    expect(gl.drawArrays).toHaveBeenCalledTimes(3);
+    expect(of(light)).toMatchObject({ u_shadows: true, ...sunUniforms(view, sun) });
+    expect(of(programs.select).u_shadows).toBe(true);
     draw(null);
-    const dark = uniforms.mock.calls.at(-1)![1] as Record<string, number[] | boolean>;
-    expect(dark.u_shadows).toBe(true);
-    expect((dark.u_sun as number[])[2]).toBe(0);
+    expect((of(light).u_sun as number[])[2]).toBe(0);
+    // Its program hasn't linked: the cells do without shadows.
+    programs.light = undefined;
+    draw(sun);
+    expect(gl.clearBufferfv).toHaveBeenCalledTimes(2);
+    expect(of(programs.select).u_shadows).toBe(false);
   } finally {
     uniforms.mockRestore();
   }
@@ -839,6 +867,7 @@ it('lights grass with the frame lighting the glyph pass gets, and a clear noon w
       'useProgram',
       'bindVertexArray',
       'drawArrays',
+      'clearBufferfv',
       'enable',
       'disable',
       'scissor',

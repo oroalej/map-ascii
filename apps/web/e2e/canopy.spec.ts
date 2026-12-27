@@ -22,6 +22,7 @@ import { LampState, lightByte } from '../../../packages/renderer/src/life/lights
 import { cellFragment, cellVertex } from '../../../packages/renderer/src/shaders/cell';
 import { fullscreenVertex } from '../../../packages/renderer/src/shaders/fullscreen';
 import { glyphFragmentFor } from '../../../packages/renderer/src/shaders/glyph';
+import { cellLightFragment } from '../../../packages/renderer/src/shaders/cell-light';
 import { selectFragment } from '../../../packages/renderer/src/shaders/select';
 import { mapGlyphs, sextantGlyphs, themes } from '../../../packages/renderer/src/theme';
 
@@ -85,6 +86,7 @@ test('tree canopies compare roof heights, and an inspected candle keeps its own 
       };
       const cell = program(input.cellVertex, input.cellFragment);
       const select = program(input.fullscreenVertex, input.selectFragment);
+      const light = program(input.fullscreenVertex, input.cellLightFragment);
       const glyphPrograms = new Map<number, WebGLProgram>();
       const glyphFor = (key: number) => {
         let glyph = glyphPrograms.get(key);
@@ -141,13 +143,16 @@ test('tree canopies compare roof heights, and an inspected candle keeps its own 
       const live = raster(cols, rows),
         sub = raster(cols * 2, rows * 3);
       const selected = texture(cols, rows);
-      // The select pass also writes each cell's light (gpu.ts shadeTex), as in the renderer.
+      // Each cell's light is drawn before the select pass (gpu.ts shadeTex), as in the renderer.
       const shade = texture(cols, rows, null, 2);
-      const selectFbo = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, selectFbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, selected, 0);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, shade, 0);
-      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      const into = (tex: WebGLTexture) => {
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        return fbo;
+      };
+      const selectFbo = into(selected),
+        shadeFbo = into(shade);
       const emptyVao = gl.createVertexArray();
       const meshVao = gl.createVertexArray();
       gl.bindVertexArray(meshVao);
@@ -300,9 +305,18 @@ test('tree canopies compare roof heights, and an inspected candle keeps its own 
         clocks?: WebGLTexture,
         daylight = 1,
       ) => {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, selectFbo);
         gl.viewport(0, 0, cols, rows);
+        gl.bindVertexArray(emptyVao);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shadeFbo);
+        uniforms(light, {
+          u_class: live.textures[0]!,
+          u_attr: live.textures[1]!,
+          u_kind: input.kinds,
+        });
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, selectFbo);
         uniforms(select, {
+          u_lit: shade,
           u_class: live.textures[0]!,
           u_attr: live.textures[1]!,
           u_id: live.textures[2]!,
@@ -323,7 +337,6 @@ test('tree canopies compare roof heights, and an inspected candle keeps its own 
           u_cellAspect: ch / cw,
           u_cellMeters: [1, 1],
         });
-        gl.bindVertexArray(emptyVao);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, canvas.width, canvas.height);
@@ -462,6 +475,7 @@ test('tree canopies compare roof heights, and an inspected candle keeps its own 
       cellFragment,
       fullscreenVertex,
       selectFragment,
+      cellLightFragment,
       glyphFragments: [0, 1, 2, 3].map((key) =>
         glyphFragmentFor({ focus: !!(key & 1), effectClocks: !!(key & 2) }),
       ),

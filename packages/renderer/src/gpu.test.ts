@@ -153,7 +153,7 @@ it.each([false, true])(
   },
 );
 
-it('creates the cell light as a filtered RGBA8 second attachment of the glyph target, and deletes it', () => {
+it('creates the cell light as a filtered RGBA8 target of its own, and deletes it', () => {
   const constants = new Map<string, number>();
   const calls: { name: string; args: unknown[] }[] = [];
   let made = 0;
@@ -198,21 +198,20 @@ it('creates the cell light as a filtered RGBA8 second attachment of the glyph ta
     ]),
   );
   expect(new Map(params as [number, number][]).get(k('TEXTURE_MIN_FILTER'))).toBe(k('LINEAR'));
-  // Attachment 1 of the glyph framebuffer, drawn together with the glyphs, then checked.
-  const attach = calls.find(
-    (c) => c.name === 'framebufferTexture2D' && c.args[3] === targets.shadeTex,
-  );
-  expect(attach?.args[1]).toBe(k('COLOR_ATTACHMENT1'));
-  const glyphBind = calls.findIndex(
-    (c) => c.name === 'bindFramebuffer' && c.args[1] === targets.glyphFbo,
-  );
-  const after = calls.slice(glyphBind);
-  expect(after.find((c) => c.name === 'drawBuffers')?.args[0]).toEqual([
-    k('COLOR_ATTACHMENT0'),
-    k('COLOR_ATTACHMENT1'),
-  ]);
-  expect(after.find((c) => c.name === 'readBuffer')?.args[0]).toBe(k('COLOR_ATTACHMENT0'));
-  expect(after.some((c) => c.name === 'checkFramebufferStatus')).toBe(true);
+  // Neither pass draws into two attachments (shaders/cell-light.ts says why).
+  for (const [fbo, texture] of [
+    [targets.shadeFbo, targets.shadeTex],
+    [targets.glyphFbo, targets.glyphTex],
+  ]) {
+    const bind = calls.findIndex((c) => c.name === 'bindFramebuffer' && c.args[1] === fbo);
+    const own = calls.slice(bind, bind + 3);
+    expect(own.map((c) => c.name)).toEqual([
+      'bindFramebuffer',
+      'framebufferTexture2D',
+      'checkFramebufferStatus',
+    ]);
+    expect(own[1]!.args.slice(1)).toEqual([k('COLOR_ATTACHMENT0'), k('TEXTURE_2D'), texture, 0]);
+  }
   calls.length = 0;
   deleteCellTargets(gl, targets);
   expect(

@@ -347,8 +347,8 @@ export const stepShaders = (atlas: AtlasState, now: number): BootStage | undefin
         now - atlas.lastInput >= 1000,
     )
   ) {
-    // Shadows and water depth arrive with the full select program. It waits for a
-    // moment without input, for a tier that shows them, and on a weak machine to be asked for.
+    // Shadows and water depth arrive with the cells' light. It waits for a moment without input,
+    // for a tier that shows them, and on a weak machine to be asked for.
     beginMorph(atlas, now);
     atlas.drawDirty = true;
     resetQualitySamples(atlas);

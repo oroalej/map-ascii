@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CellState } from '../picking';
-import { selectFragment } from '../shaders/select';
+import { cellLightFragment } from '../shaders/cell-light';
 import { glyphFragment } from '../shaders/glyph';
 import { classId } from '../classes';
 import {
@@ -131,17 +131,6 @@ describe('shadows', () => {
     for (const bit of others) expect(bit & STANDING_STATE).toBe(0);
     expect(STANDING_STATE + EDGE_STATE + (3 << WIND_SHIFT) + (3 << TONE_SHIFT) + 3).toBe(255);
   });
-
-  it('writes the light on every select path, before any return', () => {
-    expect(selectFragment).toContain('layout(location = 1) out vec4 o_shade;');
-    const main = selectFragment.slice(selectFragment.indexOf('void main()'));
-    const write = main.indexOf('o_shade =');
-    expect(write).toBeGreaterThan(0);
-    expect(write).toBeLessThan(main.indexOf('return'));
-    // Nothing else writes it, and the binary shadow bit is gone from the state.
-    expect(selectFragment.split('o_shade =')).toHaveLength(2);
-    expect(selectFragment).not.toContain('g_shadow');
-  });
 });
 
 describe('light on standing things and the ground', () => {
@@ -189,7 +178,7 @@ describe('light on standing things and the ground', () => {
     expect(texel(0, 0.5).ground).toBeCloseTo((1 + texel(0, 1).ground) / 2);
     // No layer shades a crown: it keeps the light it stands in.
     expect(texel(4, 0, true).own).toBe(1 - SHADOW.dark);
-    expect(selectFragment).toContain('u_cellShade');
+    expect(cellLightFragment).toContain('u_cellShade');
   });
 
   it('reads standing things at their own light and the ground filtered, in one sample', () => {

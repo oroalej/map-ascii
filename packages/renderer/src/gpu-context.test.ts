@@ -18,7 +18,8 @@ import { bootGlyphFragment, bootSelectFragment } from './shaders/boot';
 import { cellFragment } from './shaders/cell';
 import { glyphFragmentFor } from './shaders/glyph';
 import { labelFragment } from './shaders/labels';
-import { selectFragment, selectLiteFragment } from './shaders/select';
+import { cellLightFragment } from './shaders/cell-light';
+import { selectFragment } from './shaders/select';
 
 vi.mock('./gpu', () => ({
   createProgram: vi.fn(),
@@ -43,8 +44,8 @@ const names = new Map([
   [pickFragment, 'pick'],
   [dropsFragment, 'drops'],
   [baseGlyph, 'glyph'],
-  [selectLiteFragment, 'selectLite'],
   [selectFragment, 'select'],
+  [cellLightFragment, 'light'],
 ]);
 /** What draws the map from the first frame on: characters already. */
 const BOOT = ['bootSelect', 'bootGlyph', 'labels', 'cell', 'print', 'pick'];
@@ -103,9 +104,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A set past its boot shaders, with the full select in use and nothing compiling. */
+/** A set past its boot shaders, with the cells' light in use and nothing compiling. */
 const fullPrograms = () => {
-  done = new Set([...SMALL, 'glyph', 'selectLite', 'select']);
+  done = new Set([...SMALL, 'glyph', 'select', 'light']);
   const programs = createPrograms(context);
   expect(programs.boot!.poll(performance.now())).toBe('full');
   programs.boot!.commit();
@@ -140,10 +141,10 @@ describe('boot shaders', () => {
     expect(order().slice(SMALL.length)).toEqual(['glyph']);
     done.add('glyph');
     expect(poll(BOOT_GRACE_MS + 2)).toBe('boot');
-    expect(order().slice(SMALL.length)).toEqual(['glyph', 'selectLite']);
+    expect(order().slice(SMALL.length)).toEqual(['glyph', 'select']);
     expect(poll(BOOT_GRACE_MS + 3)).toBe('boot');
-    expect(made.get('selectLite')!.finish).not.toHaveBeenCalled();
-    done.add('selectLite');
+    expect(made.get('select')!.finish).not.toHaveBeenCalled();
+    done.add('select');
     expect(poll(BOOT_GRACE_MS + 4)).toBe('full');
     // Until committed, the boot programs still draw: the morph snapshots the last boot frame.
     expect(programs.glyph).toBe(made.get('bootGlyph')!.info);
@@ -151,7 +152,8 @@ describe('boot shaders', () => {
     expect(programs.boot).toBeUndefined();
     expect(programs.lite).toBe(true);
     expect(programs.weak).toBe(false);
-    expect(programs.select).toBe(made.get('selectLite')!.info);
+    expect(programs.select).toBe(made.get('select')!.info);
+    expect(programs.light).toBeUndefined();
     expect(programs.glyph).toBe(made.get('glyph')!.info);
     // The two boot programs are released at the swap.
     expect(gl.deleteProgram).toHaveBeenCalledTimes(2);
@@ -166,51 +168,49 @@ describe('boot shaders', () => {
       expect(programs.boot!.poll(start + waited)).toBe('boot');
     expect(order()).toEqual(SMALL);
     vi.mocked(late).mockReset();
-    done.add('glyph').add('selectLite');
+    done.add('glyph').add('select');
     expect(programs.boot!.poll(start + 2 * SLOW_LINK_MS)).toBe('full');
     expect(programs.weak).toBe(false);
   });
 
-  it('starts the full select only when it is wanted and nothing else compiles', () => {
+  it("starts the cells' light only when it is wanted and nothing else compiles", () => {
     const programs = createPrograms(context);
     const later = performance.now() + BOOT_GRACE_MS + 1;
-    done.add('glyph').add('selectLite');
+    done.add('glyph').add('select');
     expect(programs.boot!.poll(later)).toBe('full');
     programs.boot!.commit();
     expect(programs.upgrade!()).toBe(false);
-    expect(made.has('select')).toBe(false);
-    // The focus variant is compiling: the select waits its turn.
+    expect(made.has('light')).toBe(false);
+    // The focus variant is compiling: the light waits its turn.
     glyphProgram(context, programs, true, false);
     expect(programs.upgrade!(true)).toBe(false);
-    expect(made.has('select')).toBe(false);
+    expect(made.has('light')).toBe(false);
     done.add(order().at(-1)!);
     expect(programs.upgrade!(true)).toBe(false);
-    expect(made.has('select')).toBe(true);
-    expect(programs.select).toBe(made.get('selectLite')!.info);
-    done.add('select');
-    gl.deleteProgram.mockClear();
-    // It takes over even if nobody wants it by now, and the lite one is released, once.
+    expect(made.has('light')).toBe(true);
+    expect(programs.light).toBeUndefined();
+    done.add('light');
+    // It draws even if nobody wants it by now.
     expect(programs.upgrade!()).toBe(true);
     expect(programs.lite).toBe(false);
-    expect(programs.select).toBe(made.get('select')!.info);
-    expect(gl.deleteProgram).toHaveBeenCalledExactlyOnceWith(made.get('selectLite')!.info.program);
+    expect(programs.light).toBe(made.get('light')!.info);
     expect(programs.upgrade!()).toBe(false);
   });
 
-  it('keeps a weak machine on the lite select until asked', () => {
+  it("leaves the cells' light out on a weak machine until asked", () => {
     const programs = createPrograms(context);
     let now = performance.now() + BOOT_GRACE_MS + 1;
     programs.boot!.poll(now);
     for (let waited = 0; waited <= SLOW_LINK_MS; waited += 500) programs.boot!.poll((now += 500));
-    done.add('glyph').add('selectLite');
+    done.add('glyph').add('select');
     expect(programs.boot!.poll(now)).toBe('full');
     programs.boot!.commit();
     expect(programs.weak).toBe(true);
     expect(programs.lite).toBe(true);
     expect(programs.upgrade!()).toBe(false);
-    expect(made.has('select')).toBe(false);
+    expect(made.has('light')).toBe(false);
     programs.upgrade!(true);
-    expect(made.has('select')).toBe(true);
+    expect(made.has('light')).toBe(true);
   });
 
   it('does not take a hidden tab for a weak machine', () => {
@@ -218,28 +218,28 @@ describe('boot shaders', () => {
     const now = performance.now() + BOOT_GRACE_MS + 1;
     programs.boot!.poll(now);
     programs.boot!.poll(now + 60_000);
-    done.add('glyph').add('selectLite');
+    done.add('glyph').add('select');
     expect(programs.boot!.poll(now + 60_001)).toBe('full');
     expect(programs.weak).toBe(false);
   });
 
   it('skips boot on a warm cache', () => {
     const programs = fullPrograms();
-    // The full select was ready within the grace: the lite one never draws.
-    expect(programs.lite).toBeFalsy();
-    expect(programs.select).toBe(made.get('select')!.info);
-    for (const name of ['selectLite', 'bootSelect', 'bootGlyph']) {
+    // The cells' light was ready within the grace: no picture goes without.
+    expect(programs.lite).toBe(false);
+    expect(programs.light).toBe(made.get('light')!.info);
+    for (const name of ['bootSelect', 'bootGlyph']) {
       expect(made.get(name)!.finish).not.toHaveBeenCalled();
       expect(made.get(name)!.cancel).toHaveBeenCalledOnce();
     }
   });
 
-  it('leaves the full select out, warm cache or not, where the quality shows none of it', () => {
+  it("leaves the cells' light out, warm cache or not, where the quality shows none of it", () => {
     const programs = createPrograms(context);
-    done.add('glyph').add('selectLite');
+    done.add('glyph').add('select');
     expect(programs.boot!.poll(performance.now(), false)).toBe('full');
     expect(programs.lite).toBe(true);
-    expect(made.has('select')).toBe(false);
+    expect(made.has('light')).toBe(false);
   });
 
   it('records when each link was first seen done', () => {
@@ -292,7 +292,7 @@ describe('boot shaders', () => {
     });
     const later = performance.now() + BOOT_GRACE_MS + 1;
     expect(programs.boot!.poll(later)).toBe('wait');
-    done.add('glyph').add('selectLite');
+    done.add('glyph').add('select');
     expect(programs.boot!.poll(later + 1)).toBe('full');
   });
 
@@ -316,13 +316,16 @@ describe('boot shaders', () => {
       expect(poll()).toBe('boot');
       expect(compiled()).toHaveLength(BOOT.length + 1);
       programs.boot!.drewTiles();
+      expect(poll()).toBe('boot');
+      expect(compiled()).toHaveLength(BOOT.length + 2);
+      programs.boot!.drewTiles();
       expect(poll()).toBe('full');
-      // No lite select: a second blocking link would cost more than it shows.
-      expect(compiled().slice(BOOT.length)).toEqual(['glyph', 'select']);
+      expect(compiled().slice(BOOT.length)).toEqual(['glyph', 'select', 'light']);
+      expect(programs.lite).toBe(false);
       for (const timing of programs.timings!) expect(timing.blockedMs).toBe(timing.readyMs);
     });
 
-    it('takes the lite select instead when the glyph program took long', () => {
+    it("does without the cells' light when the glyph program took long", () => {
       let clock = performance.now();
       vi.spyOn(performance, 'now').mockImplementation(() => clock);
       const { programs, poll } = start();
@@ -334,7 +337,7 @@ describe('boot shaders', () => {
       poll();
       programs.boot!.drewTiles();
       expect(poll()).toBe('full');
-      expect(compiled().slice(BOOT.length)).toEqual(['glyph', 'selectLite']);
+      expect(compiled().slice(BOOT.length)).toEqual(['glyph', 'select']);
       expect(programs.lite).toBe(true);
     });
   });
@@ -342,7 +345,6 @@ describe('boot shaders', () => {
   it('keeps the boot sources small enough to link quickly', () => {
     expect(bootSelectFragment.length).toBeLessThan(4000);
     expect(bootGlyphFragment.length).toBeLessThan(3500);
-    expect(bootSelectFragment).toContain('location = 1');
     // The same uniforms the full passes upload, so the passes need no boot path.
     for (const name of [...bootSelectFragment.matchAll(/uniform [^ ]+ (u_\w+)/g)].map((m) => m[1]!))
       expect(selectFragment).toContain(name);
