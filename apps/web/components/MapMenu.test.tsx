@@ -1171,7 +1171,10 @@ it('opens the timeline, and leaves modern things out of the years before the map
   click('Back to live');
   click('Menu');
 
+  // Back at today it stays at the part that was on show, whose controls may have the focus.
+  act(() => useMenuStore.setState({ tab: 'explore' }));
   act(() => timelineControls.toStop(3));
+  expect(container.querySelector('[role=tab][aria-selected=true]')!.textContent).toBe('Time & sky');
   present();
 });
 

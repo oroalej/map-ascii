@@ -11,6 +11,8 @@
   );
   margin-top: 8px;
   overflow-y: auto;
+  /* Clear of the tabs, which stay at its top. */
+  scroll-padding: 30px 0 8px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   background: rgb(4 5 10 / 92%);
@@ -84,11 +86,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-.fold {
-  /* Clear of the tabs. */
-  scroll-margin: 30px 0 8px;
 }
 
 .value {
@@ -306,7 +303,8 @@
 
 /* The chosen one, where the system's colors replace the inverse video. */
 @media (forced-colors: active) {
-  .option input:checked + .choice {
+  .option input:checked + .choice,
+  .tab[aria-selected='true'] {
     forced-color-adjust: none;
     background: Highlight;
     border-color: Highlight;
@@ -332,6 +330,7 @@
       ),
       50dvh
     );
+    scroll-padding-top: 46px;
   }
 
   .choice,
@@ -345,10 +344,6 @@
   .choice {
     min-width: 44px;
     justify-content: center;
-  }
-
-  .fold {
-    scroll-margin-top: 45px;
   }
 
   .line {

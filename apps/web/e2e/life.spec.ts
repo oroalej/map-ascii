@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cities, mapReady, openMenu } from './helpers';
+import { cities, mapReady, openMenu, openRow } from './helpers';
 
 // In a file of its own, ahead of smoke.spec.ts, so that CI's first shard takes some of the slow
 // tests: a shard is a run of tests in the order of their files.
@@ -79,9 +79,12 @@ for (const city of cities) {
       }, city.timezone);
       await page.clock.setFixedTime(instant);
       const life = await open(page, `/${city.slug}?debug=1&z=17&lat=${lat}&lng=${lng}`);
+      await openMenu(page);
+      await openRow(page, 'Time');
       const night = page.getByRole('radio', { name: '22:00', exact: true });
       await night.press('Space');
       await expect(night).toBeChecked();
+      await openMenu(page, 'Life & sound');
       const folklore = page
         .getByRole('region', { name: 'Simulated', exact: true })
         .getByText('Folklore', { exact: true });

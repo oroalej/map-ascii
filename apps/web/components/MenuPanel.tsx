@@ -274,7 +274,9 @@ export function MenuPanel({ id, ...props }: MenuPanelProps & { id: string }) {
     0,
     tabs.findIndex((t) => t.id === tab),
   );
-  const { Content } = tabs[at]!;
+  const { id: shown, Content } = tabs[at]!;
+  // What was left out for a year of the past doesn't come back by itself with today.
+  useEffect(() => menuControls.turnTo(shown), [shown, tab]);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const next = {
       ArrowRight: (at + 1) % tabs.length,

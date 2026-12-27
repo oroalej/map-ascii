@@ -60,7 +60,7 @@ export function MenuRow({
     if (open) root.current?.scrollIntoView?.({ block: 'nearest' });
   }, [open, picks]);
   return (
-    <div ref={root} data-menu-line className={styles.fold}>
+    <div ref={root} data-menu-line>
       <button
         type="button"
         className={styles.row}

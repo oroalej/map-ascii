@@ -1,5 +1,11 @@
 import type { Atlas } from '@atlas/renderer';
-import { runtimeClimate, runtimeDialogueCatalog, type ProcessionRoute } from '@atlas/shared';
+import {
+  runtimeClimate,
+  runtimeDialogueCatalog,
+  type MountainRain,
+  type ProcessionRoute,
+  type TideNow,
+} from '@atlas/shared';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -10,7 +16,9 @@ import { useMenuStore } from '@/state/menu';
 import { initialAtlasState, useAtlasInstance, useAtlasStore } from '@/state/store';
 import { useUiStore } from '@/state/ui';
 import { MenuPanel } from './MenuPanel';
+import { RAINS } from './MountainRow';
 import { eventFixtures } from './procession-fixtures.test-utils';
+import { TIDES } from './TideRow';
 
 /**
  * What keeps the menu small (SPEC.md §5 "Menu standard"). Something new that doesn't fit joins what
@@ -26,6 +34,8 @@ it('has every city pack', () =>
   expect(Object.keys(files).length).toBeGreaterThanOrEqual(packs.length));
 
 let container: HTMLDivElement, root: Root;
+/** What it rains on the mountain, and what the tide does. */
+let now: { rain: MountainRain | null; tide: TideNow };
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -42,11 +52,12 @@ beforeEach(() => {
       isBurning: () => false,
       isBrownout: () => false,
       isDark: () => true,
-      getMountainRain: () => null,
+      getMountainRain: () => now.rain,
       canRainOnMountain: () => true,
-      getTide: () => 'washed',
+      getTide: () => now.tide,
     } as unknown as Atlas,
   });
+  now = { rain: null, tide: 'washed' };
   useLifeStore.setState({ enabled: true, time: 'live', wind: 'live', rain: 'live', season: 'auto', month: undefined }); // prettier-ignore
   useMenuStore.setState({ tab: 'time', row: null });
   container = document.createElement('div');
@@ -65,6 +76,14 @@ afterEach(() => {
 const all = (selector: string, within: Element = container) => [
   ...within.querySelectorAll<HTMLElement>(selector),
 ];
+
+/** A row's name and how it is now, which have one line together. */
+function measure(row: HTMLElement) {
+  const [label, value] = [...row.querySelectorAll('span')].map((s) => s.textContent);
+  expect(label!.length, `the name "${label}": ${SEE}`).toBeLessThanOrEqual(LIMITS.name);
+  expect(value!.length, `"${value}": ${SEE}`).toBeLessThanOrEqual(LIMITS.value);
+  return label;
+}
 
 it.each(packs.map((pack) => [pack.city.slug, pack] as const))(
   'keeps the menu of %s small',
@@ -112,17 +131,26 @@ it.each(packs.map((pack) => [pack.city.slug, pack] as const))(
 
       const rows = () => all('button[aria-expanded]', part);
       for (let i = 0; i < rows().length; i++) {
-        const [label, value] = [...rows()[i]!.querySelectorAll('span')].map((s) => s.textContent);
-        expect(label!.length, `the name "${label}": ${SEE}`).toBeLessThanOrEqual(LIMITS.name);
-        expect(value!.length, `"${value}": ${SEE}`).toBeLessThanOrEqual(LIMITS.value);
+        const label = measure(rows()[i]!);
         act(() => rows()[i]!.click());
         expect(rows().filter((row) => row.ariaExpanded === 'true')).toEqual([rows()[i]]);
-        const choices = all('[role=radio], input[type=radio]', rows()[i]!.parentElement!);
-        // The chosen one's name stands in the closed row.
-        for (const choice of choices.map((c) => c.closest('label')!.textContent))
-          expect(choice.length, `"${choice}": ${SEE}`).toBeLessThanOrEqual(LIMITS.value);
+        const choices = all('input[type=radio]', rows()[i]!.parentElement!);
+        // Picked one after the other, back to the first.
+        for (const choice of [...choices].reverse()) {
+          act(() => choice.click());
+          measure(rows()[i]!);
+        }
         expect(choices.length, `choices of "${label}": ${SEE}`).toBeLessThanOrEqual(LIMITS.choices);
       }
     }
+
+    act(() => useMenuStore.setState({ tab: 'time', row: null }));
+    for (const rain of Object.keys(RAINS) as MountainRain[])
+      for (const tide of Object.keys(TIDES) as TideNow[]) {
+        now = { rain, tide };
+        act(() => useMenuStore.setState({ tab: 'explore' }));
+        all('button[aria-expanded]', part).forEach(measure);
+        act(() => useMenuStore.setState({ tab: 'time' }));
+      }
   },
 );
