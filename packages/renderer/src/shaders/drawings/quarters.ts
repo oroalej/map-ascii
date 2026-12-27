@@ -33,7 +33,7 @@ export const YARDS = {
   slabs: [2.6, 3.6, 5.2, 0],
   lot: 17,
   uneven: 9,
-  joint: 0.4,
+  joint: 0.24,
   /** How wide the lanes are that a mower cuts, m. */
   mown: 1.7,
   /** How far apart people stand to sweep, m, how far the broom reaches, and how far apart its strokes are. */
