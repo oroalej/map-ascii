@@ -8,6 +8,7 @@ import { LampState } from '../life/lights';
 import { LONE_LAMP } from '../life/config';
 import { POLE } from '../life/pole-heights';
 import { Moves } from '../shaders/drawings/streets';
+import { HEAD_ROWS } from '../street-heads';
 import type { TileId } from '../tiles';
 import { LOOKS, STAMPS, type Stamp } from './furniture';
 import type { Shown } from './signals';
@@ -43,11 +44,11 @@ const counting = {
   slows1: digits(LOOKS.slows, 1),
   goes1: digits(LOOKS.goes, 1),
 };
-const signal = (stamp: Stamp) => head(stamp, [5, 1, 1, 1]);
+const signal = (stamp: Stamp) => head(stamp, HEAD_ROWS.signal);
 const PICTURES = pictures(
   {
     lamp,
-    lantern: head(lantern, [2, 1, 1, 1]),
+    lantern: head(lantern, HEAD_ROWS.lantern),
     bulb,
     parol,
     flag,
@@ -57,8 +58,8 @@ const PICTURES = pictures(
     amber: signal(amber),
     green: signal(green),
     dark: signal(dark),
-    walk: head(walk, [1, 1, 1]),
-    wait: head(wait, [1, 1, 1]),
+    walk: head(walk, HEAD_ROWS.walker),
+    wait: head(wait, HEAD_ROWS.walker),
     ...(Object.fromEntries(Object.entries(counting).map(([name, [first]]) => [name, first])) as Record<keyof typeof counting, Stamp>), // prettier-ignore
   },
   { parol: LOOKS.parol, flag: LOOKS.flag, ...counting },

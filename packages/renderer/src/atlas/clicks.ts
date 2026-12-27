@@ -34,7 +34,17 @@ import { sharedTime } from './day';
 import type { FestiveClick } from '../festive/types';
 import { festiveUnder, tapFestive } from './events';
 import { dropHold } from './holds';
-import { isDark, lampAnswers, lampAt, reportOutage, signalAt, switchLamp } from './mains';
+import {
+  isDark,
+  lampAnswers,
+  lampAt,
+  leftToPlace,
+  type PointedLamp,
+  postsLean,
+  reportOutage,
+  signalAt,
+  switchLamp,
+} from './mains';
 import { cellDev } from './picture';
 import { pressBillboard } from './billboards';
 import { pressRaised, raisedAt } from './raised';
@@ -151,9 +161,9 @@ const lightUnder = (
   atlas: AtlasState,
   point: readonly [number, number],
   pointerType: string,
-  lamp: LampFixture | undefined,
+  pointed: PointedLamp | undefined,
 ) => {
-  if (lamp) return `lamp ${lamp.base.join()}`;
+  if (pointed) return `lamp ${pointed.lamp.base.join()}`;
   const under = festiveUnder(atlas, point, pointerType);
   return typeof under === 'number' ? `parol ${under}` : undefined;
 };
@@ -231,7 +241,7 @@ const tapGround = (
   target: CellTargets,
   claim: Claim,
   standing: () => boolean,
-  lamp: LampFixture | undefined,
+  lamp: PointedLamp | undefined,
   light: ReturnType<typeof signalAt>,
   seen: Seen | undefined,
   /** The same for what stands up at an event (festive/types.ts). */
@@ -260,26 +270,27 @@ const tapGround = (
   };
   readTapped(atlas, tap.at, target, (clicked, feature) => {
     // A lamp's own switch is at its head; what the season has hung beside that answers for itself.
-    if (lamp && standing() && !isPlaceItself(atlas, feature) && festive({ at: tap.at, lamp: true }))
-      return settle(true);
+    const beside = lamp && !lamp.clear && standing() && !isPlaceItself(atlas, feature);
+    if (beside && festive({ at: tap.at, lamp: true })) return settle(true);
     if (lampAnswers(atlas, lamp, feature, clickedAt)) {
-      settleLight(lampAgain(atlas, lamp!));
+      settleLight(lampAgain(atlas, lamp!.lamp));
       return settle(true);
     }
     if (!standing()) return settle(false);
     const at = performance.now();
     // A crown hides whatever is under it, and is what was clicked.
     if (light && clicked?.kind !== 'crown') {
-      if (isPlaceItself(atlas, feature)) return settle(false);
+      if (leftToPlace(atlas, light, feature)) return settle(false);
       settle(true);
       const { seed, midBlock, base } = light.signal;
       // It shows the click before its junction answers.
-      answers.touches!.add([modules.touch!.pressed(light.signal)], at);
+      const shows = modules.touch!.pressed(light.signal, postsLean(atlas));
+      answers.touches!.add([shows], at);
       atlas.drawDirty = true;
       // One without power has nothing to change, but that.
       if (atlas.mains.power?.pressLight(light.signal, at, false))
         reportOutage(atlas, false, atlas.mains.power.revived!);
-      else clicks.taps.add({ ...tap, signal: { seed, midBlock } }, { at: base });
+      else clicks.taps.add({ ...tap, signal: { seed, midBlock } }, { at: base, up: shows.up });
       return;
     }
     if (stands) {
@@ -416,6 +427,7 @@ export const tapAt = (
     cells.placement && tapCandleFixture(street.fixtures, [at[0], at[1]], cells.placement.toCell);
   const light = eligible ? signalAt(atlas, point, pointerType) : undefined;
   const lamp = light ? undefined : lampAt(atlas, point, pointerType);
+  const pointed = light ?? lamp;
   const stands = raisedAt(atlas, point);
   const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
   clicks.tapFactual = false;
@@ -467,7 +479,7 @@ export const tapAt = (
       readTapped(atlas, [at[0], at[1]], target, (_ground, feature) => {
         const lit = lampAnswers(atlas, lamp, feature, clicked);
         settleClaim(claim, lit || (!!stands && !isPlaceItself(atlas, feature) && 'beside'));
-        settleLight(lit ? lampAgain(atlas, lamp!) : undefined);
+        settleLight(lit ? lampAgain(atlas, lamp!.lamp) : undefined);
         if (!lit && stands) pressRaised(atlas, stands);
       });
     else {
@@ -503,7 +515,10 @@ export const tapAt = (
         firework: true,
       }),
     },
-    shown,
+    // Right on a light nobody beside it is meant, nor who is under one that is up on its post.
+    pointed?.on
+      ? { ...shown, reach: undefined, ...(pointed.clear && { hidden: () => true }) }
+      : shown,
     atlas.readback,
     atlas.gl.COLOR_ATTACHMENT0,
     // What is asked for with the click is of the picture that was clicked, whatever is drawn since:
@@ -520,7 +535,7 @@ export const tapAt = (
       const placed = tap.crowd || tap.folklore || light?.on || tap.carnival || tap.candle;
       // Whoever is poked again has moved a little since, or the camera has with them.
       const again =
-        tap.agent === undefined && !placed && poking(atlas, point, at)
+        tap.agent === undefined && !placed && !pointed?.on && poking(atlas, point, at)
           ? agents.findIndex((agent) => pokedAs(agent) === clicks.poked!.id)
           : -1;
       const who = tap.agent ?? (again < 0 ? undefined : again);
