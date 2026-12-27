@@ -18,6 +18,7 @@ import {
   drawHeadlights,
   MOST,
   packHeadlights,
+  STRIDE,
   tellGlare,
   washed,
 } from './headlights';
@@ -60,7 +61,7 @@ const frame = (agents: VisibleAgent[], over: object = {}, zoom = 19) =>
     weather: { rain: 0, wind: null, lampDay: 0 },
     ...over,
   }) as unknown as DrawingFrame;
-const out = new Float32Array(MOST * 28);
+const out = new Float32Array(MOST * STRIDE);
 const packed = (...given: Parameters<typeof frame>) => packHeadlights(out, frame(...given));
 
 type Spies = Record<string, unknown> & Record<'draw' | 'bind' | 'freed' | 'copied', Mock>;
@@ -121,20 +122,51 @@ it('shines in fog by day, and only where that lies', () => {
   expect(out[9]).toBeGreaterThan(0.5);
 });
 
+it('gives each its own color and beam, and only one side where a lamp is out', () => {
+  // The cars of a city, one after another.
+  const looks = Array.from({ length: 200 }, (_, inspectionId) => {
+    packed([car(0, 0, { inspectionId })]);
+    const [, , , , off, reach, spread] = out;
+    const [cool, , left, right] = out.subarray(12);
+    return { off: off!, reach: reach!, spread: spread!, cool: cool!, left: left!, right: right! }; // prettier-ignore
+  });
+  const range = (of: 'reach' | 'spread' | 'cool') => {
+    const all = looks.map((look) => look[of]);
+    return [Math.min(...all), Math.max(...all)] as const;
+  };
+  expect(range('cool')[0]).toBeLessThan(0.1);
+  expect(range('cool')[1]).toBeGreaterThan(0.9);
+  expect(range('reach')[1] / range('reach')[0]).toBeGreaterThan(1.6);
+  expect(range('spread')[1] / range('spread')[0]).toBeGreaterThan(1.6);
+  const lone = looks.filter(({ left, right }) => !left || !right);
+  expect(lone.length).toBeGreaterThan(0);
+  for (const { off, left, right } of lone) {
+    expect(off).toBeGreaterThan(0.5);
+    expect(left + right).toBe(1);
+  }
+  expect(
+    looks.some(({ off, left, right }) => off && left && right && Math.min(left, right) < 0.7),
+  ).toBe(true);
+});
+
+it('has none on one whose engine is off, or who has dimmed them', () => {
+  expect(packed([car(0, 0, { dim: true })])).toBe(0);
+});
+
 it('has a gap behind whoever is in it', () => {
   packed([car(0, 0), { kind: 'person', lng: 9, lat: 0, flap: 0 }]);
-  const [from, side, half, gap] = out.subarray(12);
+  const [from, side, half, gap] = out.subarray(16);
   expect(from).toBeCloseTo(9 - 2.2 + 0.35, 0);
   expect(side).toBeCloseTo(0);
   expect(half).toBeGreaterThan(0.3);
   expect(gap).toBeGreaterThan(1);
-  expect([...out.subarray(16, 28)].every((n) => !n)).toBe(true);
+  expect([...out.subarray(20, STRIDE)].every((n) => !n)).toBe(true);
 });
 
 it('keeps the beams nearest to the middle when there are too many', () => {
   const many = Array.from({ length: MOST + 20 }, (_, i) => car(i / 2, 0));
   expect(packed(many)).toBe(MOST);
-  const from = Array.from({ length: MOST }, (_, i) => out[i * 28]! / 8);
+  const from = Array.from({ length: MOST }, (_, i) => out[i * STRIDE]! / 8);
   expect(Math.max(...from)).toBeLessThan(50 + MOST / 2 + 3);
 });
 

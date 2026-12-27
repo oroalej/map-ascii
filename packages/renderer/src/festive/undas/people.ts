@@ -85,9 +85,9 @@ export function soul(
   const hair = lit(bowed ? HAIR : mix(HAIR, SKIN, 0.4));
   // Nothing of the graves shows between their arms.
   for (const side of child ? [1] : [-2, 2]) stage.clear(col + side, row);
-  stage.set(col - 1, row, child ? '(' : bowed ? '(' : '#', shirt, on);
+  stage.set(col - 1, row, child ? '(' : bowed ? '(' : '8', shirt, on);
   stage.set(col, row, bowed || child ? 'o' : '@', hair, on);
-  if (!child) stage.set(col + 1, row, bowed ? ')' : '#', shirt, on);
+  if (!child) stage.set(col + 1, row, bowed ? ')' : '8', shirt, on);
 }
 
 /** An awning, dark along its ridge's far side. */

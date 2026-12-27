@@ -61,9 +61,9 @@ describe('parade', () => {
     const glyph = (s: number) => line[Math.floor(s / wide) - view.base[0]];
     expect(blocks).toHaveLength(144);
     for (const { back, length } of blocks) {
-      expect('#@').toContain(glyph(head - back - length / 2));
+      expect('8@').toContain(glyph(head - back - length / 2));
       const ahead = [1, 2, 3].map((off) => glyph(head - back + off)!);
-      expect(ahead.some((one) => !'#@'.includes(one))).toBe(true);
+      expect(ahead.some((one) => !'8@'.includes(one))).toBe(true);
     }
   });
 

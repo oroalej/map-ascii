@@ -10,8 +10,8 @@ import { ownOf } from './known';
 import { mixed } from './looks';
 import type { Pen } from './pen';
 
-/** Hair: nearly black, reddish and brown, only as light as the night needs. */
-export const HAIRS = [0x5c4640, 0x5c4640, 0x6e5140, 0x7a4636, 0x8a6240];
+/** Hair: black, reddish and brown, much lighter than it is, or their head would be the darkest of them. */
+export const HAIRS = [0x947268, 0x947268, 0xb08368, 0xc27259, 0xdb9d68];
 
 export const GRAY = 0xb8bcc4;
 

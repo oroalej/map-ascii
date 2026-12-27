@@ -13,8 +13,9 @@ import { metersPerCssPx, placeGrid, type View } from '../grid';
 import { PUFF_STRIDE, puffLook } from '../life/exhaust';
 import { headwear } from '../life/headwear';
 import { ProcessionGlyph } from '../life/procession-glyphs';
-import type { PersonLook } from '../life/people';
+import { type PersonLook, walkFlap } from '../life/people';
 import { parasolsOn, pointedAgent } from '../life/pointed';
+import { headlightLook, OUT_HEADS } from '../life/headlight-looks';
 import type { VisibleAgent } from '../life/simulate';
 import { TOW_BED, type Towing } from '../life/crash-look';
 import { ROUND } from '../life/garbage-round';
@@ -45,6 +46,7 @@ import { nightAt } from './night';
 import { casters, DIMS } from './shade';
 import { BUCKET, FIRE_CREW } from './works';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
+import { STRIDE } from './movers/sheet';
 import { CREW } from './works';
 
 vi.mock('../gpu', async (load) => ({
@@ -54,7 +56,6 @@ vi.mock('../gpu', async (load) => ({
 }));
 vi.mock('../passes', () => ({ lifeCellBits: [] }));
 
-const STRIDE = 13;
 /** `hidden`: some of its characters are behind somebody else. */
 type Instance = {
   col: number;
@@ -65,6 +66,10 @@ type Instance = {
   colors: number[];
   flags: number;
   hidden: boolean;
+  /** What its headlights are like (life/headlight-looks.ts `told`). */
+  heads: number;
+  /** How far it is to the middle of whose hand or foot it is, in characters. */
+  whose: [number, number];
   /** Its drawing. */
   stamp: Uint8Array;
 };
@@ -96,8 +101,8 @@ const gl = new Proxy(
                   const at = data.subarray(i * STRIDE);
                   const [col, row, x, y, cols, rows, , , , flags, , , behind] = at;
                   const colors = [...at.subarray(6, 9)];
-                  const stamp = sheet.get(`${x} ${y}`);
-                  return { col, row, cols, rows, colors, flags, hidden: behind! >= 0, stamp } as Instance; // prettier-ignore
+                  const stamp = sheet.get(`${x} ${Math.floor(y!)}`);
+                  return { col, row, cols, rows, colors, flags, hidden: behind! >= 0, heads: (y! % 1) * 64, whose: [...at.subarray(13, 15)], stamp } as Instance; // prettier-ignore
                 }),
               );
             }
@@ -200,6 +205,27 @@ it('draws nothing until its program has linked', () => {
   expect(linkAgents(gl, programs)).toBeUndefined();
   programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
   expect(draw(frameOf([car(0, 0)]))).toHaveLength(1);
+});
+
+it('tells the shader what the headlights of each vehicle are like, lying down and standing up', async () => {
+  const cars = [1, 2, 3, 4].map((id) => car(id * 8 - 20, 0, { inspectionId: id }));
+  const told = cars.map((one) => headlightLook(one).told).sort();
+  expect(new Set(told).size).toBeGreaterThan(1);
+  const heads = (all: VisibleAgent[]) => draw(frameOf(all)).map((one) => one.heads);
+  expect(heads(cars).sort()).toEqual(told);
+  // One whose engine is off has none, and what is no motor vehicle keeps its lamp as it is.
+  expect(heads([car(0, 0, { inspectionId: 1, dim: true })])).toEqual([OUT_HEADS]);
+  expect(heads([agent(0, 0, { vehicle: 'cart', inspectionId: 1 })])).toEqual([0]);
+  // From farther off both lamps are one, and that one shines.
+  const lone = Array.from({ length: 200 }, (_, id) => car(0, 0, { inspectionId: id })).find(
+    (one) => !headlightLook(one).lamps[0],
+  )!;
+  const far = frameOf([lone], { camera: { ...camera, zoom: 16.5 } });
+  expect(draw(far).map((one) => one.heads)).toEqual([headlightLook(lone).toldSmall]);
+  const stand = await import('./stand');
+  const { tiltOf } = await import('../tilt');
+  const leaning = frameOf(cars, {}, { tilt: tiltOf(30, frameOf([]).view), stand, shown: {} });
+  expect(new Set(draw(leaning).map((one) => one.heads))).toEqual(new Set(told));
 });
 
 it('leaves out who is too small to see from afar, first those on foot and then parked cars', () => {
@@ -1752,9 +1778,12 @@ it('has whoever a pothole splashed drip on the ground, in darker clothes', () =>
     for (let i = 0; i < 90; i++) {
       const over = { inspectionId: 71034, soaked: 1, people: [{ ...look, figure }] };
       const all = draw(frameOf([agent((speed * i) / 30, 0, over)], {}, { time: 200 + i / 30 }));
-      const [body, fallen] = [all.at(-1)!, all.slice(0, -1)];
+      const [body, fallen] = [
+        all.at(-1)!,
+        all.filter((one) => isDrop(one) && one.stamp[9] === Role.paint),
+      ];
       expect([isDrop(body), body.hidden]).toEqual([false, false]);
-      const whole = fallen.every((one) => isDrop(one) && !(one.col % 1) && !(one.row % 1));
+      const whole = fallen.every((one) => !(one.col % 1) && !(one.row % 1));
       expect(whole).toBe(true);
       const flat = passes.find(({ off }) => off === (Marked.trees | Marked.stands))?.count ?? 0;
       most = Math.max(most, fallen.length - flat);
@@ -1873,7 +1902,67 @@ const person = (over: Partial<PersonLook> = {}): Partial<VisibleAgent> => ({
 it('swings the arms and legs of whoever walks through four steps', () => {
   for (const figure of ['adult', 'child', 'pole-buckets', 'basket'] as const) {
     const steps = [0, 2, 1, 3].map((flap) => looks(person({ figure, flap }), 0)[0]);
-    expect(new Set(steps).size, figure).toBe(4);
+    // Between two steps nothing but their body is to be seen, and what they carry sways.
+    expect(new Set(steps).size, figure).toBeGreaterThanOrEqual(3);
+  }
+});
+
+/** Which of these is a hand or a foot, one character with its margin, of so many people. */
+const limbsOf = (all: Instance[], role: Role) => all.filter((one) => one.cols === 3 && one.stamp[9] === role); // prettier-ignore
+const middleOf = ({ col, row, cols, rows }: Instance) => [col + cols / 2, row + rows / 2] as const;
+
+it('has hands and feet slide past a body that stays as it is, and a foot stay where it is put', () => {
+  glide();
+  const seen = Array.from({ length: 160 }, (_, i) => {
+    const far = (1.2 * Math.min(i, 120)) / 30,
+      flap = walkFlap(far, 0.6);
+    return draw(frameOf([agent(far, 0, { ...person({ flap }), flap, inspectionId: 72400 })], {}, { time: 500 + i / 30 })); // prettier-ignore
+  });
+  const walks = seen.slice(15, 120);
+  // Their body is laid out over the rest of them, and is as large all the way.
+  expect(new Set(walks.map((all) => `${all.at(-1)!.cols}x${all.at(-1)!.rows}`))).toEqual(new Set(['9x5'])); // prettier-ignore
+  let [stood, went, shown, across] = [0, 0, 0, 0];
+  walks.forEach((all, i) => {
+    const [bx, by] = middleOf(all.at(-1)!);
+    const [hands, feet] = [limbsOf(all, Role.skin), limbsOf(all, Role.wheel)];
+    expect(hands).toHaveLength(2);
+    for (const foot of feet) {
+      const [x, y] = middleOf(foot);
+      shown += +!foot.hidden;
+      // The hand on the same side is at the other end of them.
+      const hand = middleOf(hands.find((one) => middleOf(one)[1] > by === y > by)!);
+      across += Math.sign((hand[0] - bx) * (x - bx));
+      const before = limbsOf(walks[i - 1] ?? [], Role.wheel).find((one) => Math.abs(middleOf(one)[1] - y) < 0.3 && Math.abs(middleOf(one)[0] - x) < 0.75); // prettier-ignore
+      if (!before) continue;
+      went++;
+      expect(x - middleOf(before)[0]).toBeGreaterThan(-0.2);
+      stood += +(Math.abs(middleOf(before)[0] - x) < 0.2);
+    }
+  });
+  expect(shown).toBeGreaterThan(20);
+  expect(across).toBeLessThan(-0.9 * went);
+  // A foot never slides back, and is on the ground half of the time that it is out from under them.
+  expect(stood / went).toBeGreaterThan(0.5);
+  // Whoever has come to a halt has them under their body.
+  expect(seen.at(-1)!).toHaveLength(1);
+});
+
+it('has the feet of two who go side by side each under their own body, which tell the shader whose they are', () => {
+  glide();
+  for (let i = 0; i < 60; i++) {
+    const far = (1.2 * i) / 30;
+    const people = [-0.37, 0.41].map((lateral): PersonLook => ({ figure: 'adult', paint: 3, lateral, back: 0, flap: walkFlap(far, 0.6) })); // prettier-ignore
+    const all = draw(frameOf([agent(0, -far, { ahead: at(0, -far - 1), side: at(1, -far), people, inspectionId: 72500 })], {}, { time: 700 + i / 30 })); // prettier-ignore
+    const bodies = all.filter(({ cols }) => cols > 3).map(middleOf);
+    expect(bodies).toHaveLength(2);
+    for (const role of [Role.wheel, Role.skin])
+      for (const limb of limbsOf(all, role)) {
+        const [x, y] = middleOf(limb);
+        const own = [x + limb.whose[0], y + limb.whose[1]];
+        const body = bodies.find(([bx, by]) => Math.hypot(bx - own[0]!, by - own[1]!) < 1e-3)!;
+        expect(body).toBeDefined();
+        expect(Math.abs(x - body[0])).toBeLessThan(role === Role.wheel ? 0.9 : 2.4);
+      }
   }
 });
 
@@ -3339,7 +3428,7 @@ it('has a farmer out in a straw hat always, and never with a bag, a backpack or 
       expect(headwear(figure, 'farmer', who)).toBe('straw');
   // From above it is the hat that shows, round their head.
   expect(ARTS.hat[0]![0]).toEqual([['O', 'c']]);
-  expect(layered([ARTS.adult[0]![0]!, ARTS.hat[0]![0]!])[1]![0][2]).toBe('O');
+  expect(layered([ARTS.adult[0]![0]!, ARTS.hat[0]![0]!])[1]![0][3]).toBe('O');
 });
 
 /** What those cast: the middle, along, across, and from how high to how high, m. */

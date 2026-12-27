@@ -7,29 +7,29 @@ import { artsOf } from '../drawings/stamps';
 
 const DRAWN = String.raw`
 $ robe
- ##.  :  llp 
-(#@#) : lpcpd
- ##'  :  pdd 
+ 88.  :  llp 
+(8@8) : lpcpd
+ 88'  :  pdd 
 -
- .##  :  llp 
-(#@#) : lpcpd
- '##  :  pdd 
+ .88  :  llp 
+(8@8) : lpcpd
+ '88  :  pdd 
 -
- .#.  :  llp 
-(#@#) : lpcpd
- ##'  :  pdd 
+ .8.  :  llp 
+(8@8) : lpcpd
+ 88'  :  pdd 
 -
- .#.  :  llp 
-(#@#) : lpcpd
- '##  :  pdd 
+ .8.  :  llp 
+(8@8) : lpcpd
+ '88  :  pdd 
 -
- .##  :  llp 
-(#@#) : lpcpd
- ##'  :  pdd 
+ .88  :  llp 
+(8@8) : lpcpd
+ 88'  :  pdd 
 -
- ###  :  llp 
-(#@#) : lpcpd
- '#'  :  pdd 
+ 888  :  llp 
+(8@8) : lpcpd
+ '8'  :  pdd 
 =
 ._. : lll
 (@) : pcd
@@ -41,28 +41,28 @@ $ robe
 =
 (@) : pcd
 $ kneels
-  #   :   p  
+  8   :   p  
 ==@-  : uucs 
-  #   :   p  
+  8   :   p  
 -
       :      
- #@#  :  pcp 
+ 8@8  :  pcp 
  "="  :  uuu 
 -
-  #   :   p  
- #@/  :  pcs 
+  8   :   p  
+ 8@/  :  pcs 
 "=    : uu   
 =
-  #   :   p  
+  8   :   p  
  =@   :  uc  
-  #   :   p  
+  8   :   p  
 -
     :    
-#@# : pcp
+8@8 : pcp
  "  :  u 
 -
- #  :  p 
-#@  : pc 
+ 8  :  p 
+8@  : pc 
 "   : u  
 =
     :    
@@ -78,99 +78,99 @@ $ kneels
     :    
 $ kerchief
      ~% :      hh
- ##-n   :  ppls  
- #@     :  pc    
- ##     :  pp    
+ 88-n   :  ppls  
+ 8@     :  pc    
+ 88     :  pp    
         :        
 -
         :        
- ##-n%~ :  pplshh
- #@     :  pc    
- ##     :  pp    
+ 88-n%~ :  pplshh
+ 8@     :  pc    
+ 88     :  pp    
         :        
 -
 ~%      : hh     
  n      :  s     
- \#@#)  :  lpcpl 
+ \8@8)  :  lpcpl 
         :        
         :        
 -
  %~     :  hh    
  n      :  s     
- \#@#)  :  lpcpl 
+ \8@8)  :  lpcpl 
         :        
         :        
 -
      ~% :      hh
-  ##/n  :   ppls 
-  #@#   :   pcp  
-   ##   :    pp  
+  88/n  :   ppls 
+  8@8   :   pcp  
+   88   :    pp  
         :        
 -
      n% :      sh
-  ##/ ~ :   ppl h
-  #@#   :   pcp  
-   ##   :    pp  
+  88/ ~ :   ppl h
+  8@8   :   pcp  
+   88   :    pp  
         :        
 =
      ~% :      hh
-   #-n  :    pls 
-  #@    :   pc   
-   #    :    p   
+   8-n  :    pls 
+  8@    :   pc   
+   8    :    p   
         :        
 -
         :        
-   #-%~ :    pshh
-  #@    :   pc   
-   #    :    p   
+   8-%~ :    pshh
+  8@    :   pc   
+   8    :    p   
         :        
 -
 ~%    : hh   
 n     : s    
-\#@#  : lpcp 
+\8@8  : lpcp 
       :      
       :      
 -
 %~    : hh   
 n     : s    
-\#@#  : lpcp 
+\8@8  : lpcp 
       :      
       :      
 -
      ~% :      hh
-   #/n  :    pls 
-  #@#   :   pcp  
-   #    :    p   
+   8/n  :    pls 
+  8@8   :   pcp  
+   8    :    p   
         :        
 -
      n% :      sh
-   #/ ~ :    pl h
-  #@#   :   pcp  
-   #    :    p   
+   8/ ~ :    pl h
+  8@8   :   pcp  
+   8    :    p   
         :        
 =
   % :   h
-#@# : pcp
+8@8 : pcp
     :    
 -
     :    
-#@~ : pch
+8@~ : pch
     :    
 -
 %   : h  
-#@# : pcp
+8@8 : pcp
     :    
 -
 ~   : h  
-#@# : pcp
+8@8 : pcp
     :    
 -
   % :   h
-#@# : pcp
+8@8 : pcp
     :    
 -
   ~ :   h
-#@# : pcp
+8@8 : pcp
     :    
 $ pennant
       ~%# :       hhh
