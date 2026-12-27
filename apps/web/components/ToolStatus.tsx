@@ -16,12 +16,15 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
   },
 };
 
-/** What a click on the map sets off now, and the way out of that (SPEC.md §4 "Set off"). */
+/** What a click on the map sets off now, and the way out of that (SPEC.md §4 "Set off"), or that it sends the rain cloud off. */
 export function ToolStatus() {
-  const { on, said } = useToolStore();
+  const { on, said, cloud } = useToolStore();
   const atlas = useAtlasInstance((s) => s.atlas);
   const mouse = useMouse();
-  if (!on) return null;
+  if (!on)
+    return cloud ? (
+      <MapNote text={`${mouse ? 'Click' : 'Tap'} the map to send the rain cloud away.`} />
+    ) : null;
   const { how, ...more } = TEXTS[on];
   const why = said && more[said];
   return (
