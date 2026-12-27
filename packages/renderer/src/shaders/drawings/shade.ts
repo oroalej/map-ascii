@@ -61,16 +61,8 @@ void main() {
 }
 `;
 
-export const shadeFragment = /* glsl */ `#version 300 es
-precision highp float;
-precision highp int;
-flat in vec2 v_from;
-flat in mat2 v_own;
-flat in vec2 v_sweep;
-flat in float v_stands;
-flat in float v_most;
-out vec4 o_shade;
-void main() {
+/** How many of twelve parts of a character lie in what is swept (x), and how many right under who casts it (y). */
+export const sweptGlsl = /* glsl */ `ivec2 swept() {
   // Nothing divides by zero: a shadow that falls right along one of its ways never leaves it.
   vec2 sweep = mix(v_sweep, vec2(1e-4), lessThan(abs(v_sweep), vec2(1e-4)));
   int inside = 0, under = 0;
@@ -82,8 +74,23 @@ void main() {
     if (max(max(first.x, first.y), 0.0) <= min(min(last.x, last.y), 1.0)) inside++;
     if (all(lessThan(abs(at), vec2(1.0)))) under++;
   }
-  if (inside == 0) discard;
+  return ivec2(inside, under);
+}
+`;
+
+export const shadeFragment = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+flat in vec2 v_from;
+flat in mat2 v_own;
+flat in vec2 v_sweep;
+flat in float v_stands;
+flat in float v_most;
+out vec4 o_shade;
+${sweptGlsl}void main() {
+  ivec2 parts = swept();
+  if (parts.x == 0) discard;
   // How much of it is shaded, and how much is right under who casts it.
-  o_shade = vec4(min(float(inside) / 12.0, v_most), float(under) * v_stands / 12.0, 0.0, 1.0);
+  o_shade = vec4(min(float(parts.x) / 12.0, v_most), float(parts.y) * v_stands / 12.0, 0.0, 1.0);
 }
 `;

@@ -1,0 +1,223 @@
+import { beforeEach, expect, it, vi, type Mock } from 'vitest';
+import type * as GpuModule from '../gpu';
+import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
+import type { Programs } from '../gpu-context';
+import { tileAt } from '../life/headlight-shadows';
+import { LampState, type VisibleLamp } from '../life/lights';
+import { optionalProgram } from '../optional-programs';
+import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
+import type { roadPlace } from '../roads';
+import { lampShadedFragment, lampShadeFragment, lampShadeVertex } from '../shaders/drawings/lamp-shadows'; // prettier-ignore
+import type { TileId } from '../tiles';
+import { OFF_GROUND, type DrawingFrame } from './frame';
+import { drawLampShadows, lampLight, MOST, packLampShadows, STRIDE } from './lamp-shadows';
+import { casters, DIMS, nightly } from './shade';
+
+vi.mock('../gpu', async (load) => ({
+  ...(await load<typeof GpuModule>()),
+  setChangedUniforms: vi.fn(),
+  createTexture: vi.fn(() => ({})),
+}));
+vi.mock('../optional-programs', () => ({ optionalProgram: vi.fn() }));
+
+const PER_PX = 0.1;
+const home = [123.19, 13.62] as const;
+const camera = { lng: home[0], lat: home[1], zoom: 20 };
+/** Puts `home` 40 m east and 20 m south of the canvas's corner. */
+function place(tile: TileId): ReturnType<typeof roadPlace> {
+  const px = metersPerUnit(tile) / PER_PX;
+  const { x, y } = lngLatToTile(tile, ...home);
+  return [px, px, 400 - x * px, 200 - y * px];
+}
+/** So many m east of `home`. */
+const east = (m: number): [number, number] => [
+  home[0] + m / (111_320 * Math.cos((home[1] * Math.PI) / 180)),
+  home[1],
+];
+const lamp = (at = 0, over: Partial<VisibleLamp> = {}) =>
+  ({ state: LampState.working, pool: east(at), east: east(at + 16), ...over }) as VisibleLamp;
+
+const frame = (over: object = {}) =>
+  ({
+    view: { camera, cellDev: { w: 10, h: 10 }, width: 800, height: 400 },
+    grid: { shiftX: 0, shiftY: 0 },
+    // A degree is a m, for whatever is placed by itself.
+    placement: { tileMatrix: () => Array<number>(16).fill(1), toCell: (lng: number, lat: number) => [lng, lat] }, // prettier-ignore
+    scene: {},
+    base: [0, 0],
+    offset: [0, 0],
+    theme: { uniforms: { accent: [1, 1, 1] } },
+    box: [10, 20],
+    slots: [80, 20],
+    metersPerPx: PER_PX,
+    framebuffer: 'picks',
+    groundPicks: 'ground',
+    fixtures: [],
+    agents: [],
+    layers: { tiles: [], region: [] },
+    weather: { rain: 0, lampDay: 0 },
+    moonCast: { azimuth: 0, altitude: 0.5 },
+    daylight: 0,
+    moon: 0,
+    focused: false,
+    lamps: [lamp()],
+    ...over,
+  }) as unknown as DrawingFrame;
+
+/** Somebody at a place in m from the canvas's corner. */
+const stand = (x: number, y: number, over: { from?: number; to?: number; flags?: number } = {}) =>
+  casters.add(-1, over.flags ?? 0, x, y / 2, 0.4, 0, 0, 0.2, over.from ?? 0, over.to ?? 1.6);
+const out = new Float32Array(MOST.shades * STRIDE);
+const pack = (over: object = {}) => packLampShadows(out, frame(over), place);
+
+type Spies = Record<'draw' | 'full' | 'bind' | 'freed' | 'stencil', Mock>;
+let spies: Spies;
+let gl: GL;
+const links = new Map<string, object>();
+const programs = { emptyVao: 'empty' } as unknown as Programs;
+const targets = { cols: 10, rows: 10, sub: {}, subBase: {} } as unknown as CellTargets;
+beforeEach(() => {
+  vi.clearAllMocks();
+  casters.clear();
+  links.clear();
+  vi.mocked(optionalProgram).mockImplementation((_gl, _programs, name) => {
+    if (!links.has(name)) links.set(name, { program: name });
+    return links.get(name) as never;
+  });
+  spies = { draw: vi.fn(), full: vi.fn(), bind: vi.fn(), freed: vi.fn(), stencil: vi.fn() };
+  const known: Record<string, unknown> = {
+    drawArraysInstanced: spies.draw,
+    drawArrays: spies.full,
+    bindFramebuffer: spies.bind,
+    deleteTexture: spies.freed,
+    stencilFunc: spies.stencil,
+  };
+  gl = new Proxy(known, {
+    get: (known, key: string) => (known[key] ??= /^[A-Z]/.test(key) ? key : vi.fn(() => ({}))),
+  }) as unknown as GL;
+});
+
+it('has none by day, in the legend’s focus, on a slow machine, or where they would be specks', () => {
+  const zoomed = (zoom: number) => lampLight(frame({ view: { camera: { ...camera, zoom } } }));
+  expect(lampLight(frame())).toBe(1);
+  expect(lampLight(frame({ weather: { lampDay: 1 } }))).toBe(0);
+  expect(lampLight(frame({ focused: true }))).toBe(0);
+  expect(lampLight(frame({ beams: false }))).toBe(0);
+  expect(zoomed(16)).toBe(0);
+});
+
+it('has whoever stands by a streetlight throw one away from it', () => {
+  stand(44, 20);
+  expect(pack()).toBe(1);
+  // Who casts it, as by day; then east, in characters of a m, and nothing south.
+  expect([...out.subarray(0, 2)]).toEqual([44, 10]);
+  expect(out[9]).toBeGreaterThan(0.5);
+  expect(out[10]).toBeCloseTo(0, 1);
+  expect(out[11]).toBeGreaterThan(0.5);
+  // It is no colored light, is where the lamp is, and walls stop it.
+  expect(out[12]).toBe(0);
+  expect(out[13]).toBeCloseTo(40, 1);
+  expect(out[14]).toBeCloseTo(10, 1);
+  expect(out[15]).toBeCloseTo(16, 0);
+  expect(out[16]).toBe(1);
+  casters.clear();
+  stand(36, 20);
+  pack();
+  expect(out[9]).toBeLessThan(-0.5);
+});
+
+it('leaves out lamps that are dead and candles, buildings and what flies over the lights', () => {
+  stand(44, 20);
+  expect(pack({ lamps: [lamp(0, { state: LampState.dead })] })).toBe(0);
+  expect(pack({ lamps: [lamp(0, { state: LampState.candle })] })).toBe(0);
+  expect(pack({ lamps: undefined })).toBe(0);
+  casters.clear();
+  stand(44, 20, { flags: DIMS });
+  stand(44, 20, { from: 9, to: 10 });
+  expect(pack()).toBe(0);
+});
+
+it('has them by a fire and a vendor’s bulb, whose own vendor has none', () => {
+  stand(20, 20);
+  const vendor = { kind: 'person', peddler: { lamp: 1 }, lng: 18.5, lat: 20 };
+  expect(pack({ lamps: undefined, fire: { at: [17, 20], reach: 20, strength: 1 } })).toBe(1);
+  expect(out[16]).toBe(0);
+  expect(pack({ lamps: undefined, agents: [vendor] })).toBe(1);
+  expect(pack({ lamps: undefined, agents: [{ ...vendor, lng: 20 }] })).toBe(0);
+  expect(pack({ lamps: undefined, agents: [{ ...vendor, peddler: undefined }] })).toBe(0);
+});
+
+it('takes a lamp and its color for one light, and keeps the color off the shadow', () => {
+  stand(44, 20);
+  const list = new Float32Array(17);
+  // In px: at the lamp, all round, 12 m far.
+  list.set([400, 200, 0, 0, 12, 0, 5, 0.9]);
+  const colored = () => ({ list, stride: 17, count: 1 });
+  expect(pack({ colored })).toBe(1);
+  expect(out[12]).toBeGreaterThan(0.5);
+  expect(pack({ colored, lamps: undefined })).toBe(1);
+  expect(pack({ colored, lamps: [lamp(-3)] })).toBe(2);
+});
+
+it('never packs more than there is room for', () => {
+  for (let i = 0; i < MOST.shades; i++) stand(43 + (i % 5) / 10, 20);
+  expect(pack({ lamps: [lamp(0), lamp(6)] })).toBe(MOST.shades);
+  // The rest of the lights are too far off.
+  const lamps = Array.from({ length: 2 * MOST.lights }, (_, i) => lamp(i ? 35 : 0));
+  expect(pack({ lamps })).toBe(MOST.shades);
+});
+
+const draw = (over: object = {}) => drawLampShadows(gl, programs, targets, frame(over));
+/** One light that needs no tile. */
+const fire = { lamps: undefined, fire: { at: [17, 20], reach: 20, strength: 1 } };
+
+it('does nothing without somebody or a light, or by day', () => {
+  draw(fire);
+  stand(20, 20);
+  draw({ lamps: undefined });
+  draw({ ...fire, weather: { lampDay: 1 }, daylight: 1 });
+  expect(optionalProgram).not.toHaveBeenCalled();
+});
+
+it('draws all of them in one go, keeps off crowns and what stands, and leaves the ground bound', () => {
+  stand(20, 20);
+  stand(22, 20);
+  draw(fire);
+  expect(spies.draw).toHaveBeenCalledExactlyOnceWith('TRIANGLE_STRIP', 0, 4, 2);
+  expect(spies.full).toHaveBeenCalledOnce();
+  expect(spies.stencil).toHaveBeenCalledExactlyOnceWith('EQUAL', 0, OFF_GROUND);
+  expect(spies.bind).toHaveBeenLastCalledWith('FRAMEBUFFER', 'picks');
+  // Whoever is drawn after them keeps clear of the ground beside it, not of them.
+  expect(nightly.cast).toBeDefined();
+  casters.clear();
+  expect(nightly.cast).toBeUndefined();
+});
+
+it('keeps its target until the screen has another size', () => {
+  stand(20, 20);
+  draw(fire);
+  draw(fire);
+  expect(createTexture).toHaveBeenCalledOnce();
+  draw({ ...fire, slots: [81, 20] });
+  expect(createTexture).toHaveBeenCalledTimes(2);
+  expect(spies.freed).toHaveBeenCalledOnce();
+});
+
+it('waits for both programs', () => {
+  vi.mocked(optionalProgram).mockImplementation((_gl, _programs, name) =>
+    name === 'lamp-shaded' ? undefined : ({ program: name } as never),
+  );
+  stand(20, 20);
+  draw(fire);
+  expect(spies.draw).not.toHaveBeenCalled();
+  expect(nightly.cast).toBeUndefined();
+});
+
+it('gives its shaders all they ask for', () => {
+  stand(20, 20);
+  draw(fire);
+  const [cast, shaded] = vi.mocked(setChangedUniforms).mock.calls.map(([, values]) => values);
+  const asked = (source: string) => [...source.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!); // prettier-ignore
+  expect(asked(lampShadeVertex + lampShadeFragment).filter((name) => !(name in cast!))).toEqual([]);
+  expect(asked(lampShadedFragment).filter((name) => !(name in shaded!))).toEqual([]);
+});

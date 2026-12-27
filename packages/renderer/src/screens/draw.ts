@@ -5,9 +5,10 @@
  */
 import { ramp } from '../characters';
 import { coverUniforms } from '../drawings/cover';
-import { drawingUniforms, type Drawing, type DrawingFrame } from '../drawings/frame';
+import { drawingUniforms, type ColoredLights, type Drawing, type DrawingFrame } from '../drawings/frame'; // prettier-ignore
 import { sharesAt } from '../drawings/glow';
 import { washed } from '../drawings/headlights';
+import { nightly } from '../drawings/shade';
 import { tiltUniforms } from '../drawings/tilt';
 import { drawEachWall } from '../drawings/walls';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
@@ -200,9 +201,19 @@ type Target = {
 /** Goes with the program, and so with the context. */
 const held = new WeakMap<ProgramInfo, Target>();
 
+/** Those of the frame that is being drawn, if somebody has asked for them already. */
+let early: number | undefined;
+/** Packs the frame's lights ahead of `drawScreens`, for the shadows in them (drawings/lamp-shadows.ts). */
+export const lightsNow = (frame: DrawingFrame): ColoredLights => ({
+  list,
+  stride: STRIDE,
+  count: (early = packLights(list, frame)),
+});
+
 /** The light, and then the screens over it. */
 export const drawScreens: Drawing = (gl, programs, targets, frame) => {
-  const count = programs.lite ? 0 : packLights(list, frame);
+  const count = programs.lite ? 0 : (early ?? packLights(list, frame));
+  early = undefined;
   const shows = programs.lite ? 0 : signsShow(frame);
   const cast =
     count || shows
@@ -239,7 +250,7 @@ export const drawScreens: Drawing = (gl, programs, targets, frame) => {
     gl.bindTexture(gl.TEXTURE_2D, target.was);
     gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, ...frame.slots);
     gl.useProgram(lit.program);
-    setChangedUniforms(lit, { ...uniforms, u_wash: target.wash, u_was: target.was }, programs.fullUniforms); // prettier-ignore
+    setChangedUniforms(lit, { ...uniforms, u_wash: target.wash, u_was: target.was, u_shade: nightly.cast ?? target.wash, u_shaded: nightly.cast ? 1 : 0 }, programs.fullUniforms); // prettier-ignore
     gl.bindVertexArray(programs.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     washed.by = target.wash;

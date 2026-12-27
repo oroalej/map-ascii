@@ -9,6 +9,7 @@ import type { CellTargets, GL } from '../gpu';
 import type { Programs, ThemeResources } from '../gpu-context';
 import type { Grid, GridPlacement, View } from '../grid';
 import type { StreetFixture } from '../life/fixtures';
+import type { VisibleLamp } from '../life/lights';
 import type { SignalOffsets } from '../life/signals';
 import type { VisibleAgent } from '../life/simulate';
 import type { LitScreen } from '../life/streaks';
@@ -70,6 +71,9 @@ export function grounded(gl: GL, { shown }: Pick<DrawingFrame, 'shown'>, draw: (
   draw();
   gl.disable(gl.STENCIL_TEST);
 }
+
+/** So many lights of `stride` numbers each. */
+export type ColoredLights = { list: Float32Array; stride: number; count: number };
 
 export type DrawingFrame = PickGrid & {
   /** The canvas's own, not the scene's. */
@@ -150,6 +154,10 @@ export type DrawingFrame = PickGrid & {
   fieldFires?: readonly FieldFire[] | undefined;
   /** The strings of bulbs where people sit outside (nightlife/lights.ts). */
   nightLights?: readonly NightLight[] | undefined;
+  /** The lamps and shops that light the cells while it is dark (life/lights.ts `packLights`). */
+  lamps?: readonly VisibleLamp[] | undefined;
+  /** Lists the colored lights of the frame, as `packLights` in screens/draw.ts packs them. */
+  colored?: ((frame: DrawingFrame) => ColoredLights) | undefined;
   /** Whether a place is without power just now, for lights that only a drawing knows of. */
   unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;
