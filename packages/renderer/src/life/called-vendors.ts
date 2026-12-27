@@ -13,7 +13,6 @@ import type { Point } from './occupancy';
 import {
   peddlerShare,
   peddlerWindow,
-  type PeddlerOwner,
   type PeddlerPopulation,
   type PeddlerRoute,
   type PeddlerSignals,

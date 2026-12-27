@@ -201,7 +201,7 @@ describe('a school or a church that is let out', () => {
     const freed = () => t.parts().walkers.all.filter(({ scene }) => scene === 'freed');
     expect(t.until(() => freed().length > 25, 25, 0.1)).toBeLessThan(25);
     expect(freed().every(near(t, PLACES.school))).toBe(true);
-    expect(tell()).toMatchObject({ kind: 'school', gate: expect.any(Object) });
+    expect(tell().kind).toBe('school');
     expect(dist(tell().gate!, spot(t, PLACES.school))).toBeLessThan(60);
     const tricycles = t.sees().filter(({ fieldLabel }) => fieldLabel === TRICYCLE_LABEL);
     expect(tricycles.length).toBeGreaterThan(1);

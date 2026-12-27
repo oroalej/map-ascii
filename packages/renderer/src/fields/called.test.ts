@@ -1,8 +1,5 @@
 import { TILE_EXTENT, lngLatToTile } from '@atlas/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DrawingFrame } from '../drawings/frame';
-import type { CellTargets, GL } from '../gpu';
-import type { Programs } from '../gpu-context';
 import { packFootprints, type LifeField, type LifeGeometry } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import { skyAnchor } from '../life/sky';

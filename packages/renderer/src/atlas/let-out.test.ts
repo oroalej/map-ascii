@@ -98,7 +98,8 @@ it('begins with the month that is picked', () => {
   const { atlas } = map(SUNDAY, 600, 3);
   const say = vi.fn();
   callLetOut(atlas, place(1000, 1000), 0, say);
-  expect(say.mock.calls[0]![1].moment).toEqual({ day: epochDay(2027, 3, 1), minutes: 990, month: 3 }); // prettier-ignore
+  const moment = { day: epochDay(2027, 3, 1), minutes: 990, month: 3 };
+  expect(say.mock.calls[0]![1]).toMatchObject({ moment });
 });
 
 it('has nobody to let out anywhere else', () => {

@@ -20,10 +20,10 @@ function map(
   day: number,
   more: { stormy?: boolean; raining?: string; zoom?: number } = {},
 ) {
-  const emit = vi.fn();
+  const emit = vi.fn<(name: string, change?: unknown) => void>();
   const { stormy = false, raining, zoom = 18 } = more;
   const fields = {
-    call: vi.fn(() => 'plant' as string | undefined),
+    call: vi.fn((): string | undefined => 'plant'),
     grown: vi.fn((): unknown => ({})),
   };
   const atlas = {

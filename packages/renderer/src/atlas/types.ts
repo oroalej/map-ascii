@@ -39,7 +39,7 @@ import type { EmojiInView } from '../life/emoji-view';
 import type { FixtureVisibility } from '../life/fixtures';
 import type { GoldenTime } from '../life/golden';
 import type { LifeHover } from '../life/hover';
-import type { OrderKind, OrderReceipt } from '../life/orders';
+import type { OrderKind } from '../life/orders';
 import type { ProcessionRun } from '../life/simulate';
 import type { SpeechInView } from '../life/speech';
 import type { WindChoice } from '../life/wind';
