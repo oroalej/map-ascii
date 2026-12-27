@@ -30,7 +30,7 @@ import {
 import { FOCUS_DIM } from '../focus';
 import { HELD_CLOCK_BASE, ORDINARY_CLOCK } from '../life/effect-clocks';
 import { DUSK } from '../life/lamp-day';
-import { lampTintGlsl, LampState, lightByte, TORCH_LIGHT } from '../life/lights';
+import { headCellsGlsl, lampTintGlsl, LampState, lightByte, TORCH_LIGHT } from '../life/lights';
 import { PALAY_COVER_PAINT, PALAY_PAINT } from '../life/config';
 import { FixturePart, SIGNAL_LIGHT } from '../life/fixtures';
 import { BRAKE_COLOR, BRAKE_GLOW, FLASH_BEAM, FLASH_COLOR } from '../life/lamps';
@@ -912,6 +912,7 @@ void main() {
   poolColor = flood ? LAMP_WHITE : shop ? shopPool(lampG) : arcs ? vec3(${ARC_LIGHT.color.join(', ')}) : fire ? vec3(${FIRE_LIGHT.color.join(', ')})
     : lampG == ${lightByte(LampState.beam, FLASH_BEAM.seed)} ? vec3(${FLASH_COLOR.road.map(float).join(', ')})
     : lampG == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')})
+    ${headCellsGlsl('lampG')}
     : lampG == ${lightByte(LampState.beam, BEACON_LIGHT.seed)} ? vec3(${BEACON_LIGHT.color.join(', ')}) : LAMP;
   if ((lampG & 7) == ${LampState.working}) poolColor = lampTint(LAMP, lampG >> 6);
   vec3 brakeColor = vec3(${BRAKE_COLOR.night.map(float).join(', ')});

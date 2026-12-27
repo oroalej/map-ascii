@@ -8,6 +8,7 @@ import { SERVED_COLORS } from '../../characters';
 import { Role } from '../../drawings/stamps';
 import { showerGlsl } from '../../life/cloudburst';
 import { CellBit } from '../../life/config';
+import { HEADS } from '../../life/headlight-looks';
 import { BEACON_COLORS, BRAKE_COLOR, FLASH_COLOR, HEAD_COLOR } from '../../life/lamps';
 import { mireGlsl } from '../../life/mire';
 import { skyNoiseGlsl } from '../../life/sky';
@@ -19,6 +20,7 @@ import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
 import { leftGlsl } from './blackout';
 import { cloudyGlsl, SHADED } from './clouds';
+import { headTintGlsl } from './headlights';
 import { miredGlsl } from './mire';
 import { feetGlsl } from './shade';
 import { bits, HIGH, shownGlsl, subAt } from './shown';
@@ -65,7 +67,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 layout(location = 0) in vec2 a_place;  // its top left, in characters
-layout(location = 1) in vec4 a_stamp;  // where its drawing is in u_stamps, less how dim it is (movers/crowd.ts), and how large
+layout(location = 1) in vec4 a_stamp;  // where its drawing is in u_stamps, less how dim it is (movers/crowd.ts), with its headlights (life/headlight-looks.ts), and how large
 layout(location = 2) in vec4 a_look;   // its paint, its second color, its third, and Flag
 layout(location = 3) in vec3 a_apart;  // its place on the sheet, and where what hides it starts, or -1
 layout(location = 4) in vec2 a_whose;  // how far it is to the middle of whose hand or foot it is, in characters
@@ -90,6 +92,7 @@ flat out vec3 v_crown;
 flat out int v_flags;
 flat out float v_light;        // how much of its light it has, 0-1
 flat out float v_rain;         // the same where it stands
+flat out int v_heads;          // what its headlights are like, 0-63
 flat out float v_clouded;      // how far it is in a cloud's shadow, 0-1
 ${cellHashGlsl}
 ${skyNoiseGlsl}
@@ -110,6 +113,7 @@ void main() {
   v_crown = unpacked(a_look.z);
   v_flags = int(a_look.w);
   v_light = 1.0 - fract(a_stamp.x);
+  v_heads = int(fract(a_stamp.y) * ${float(HEADS.all)});
   vec2 middle = 0.5 * a_stamp.zw;
   bool up = (v_flags & ${Flag.stands}) != 0;
   if (up) {
@@ -151,10 +155,11 @@ flat in int v_flags;
 flat in float v_light;
 flat in float v_rain;
 flat in float v_clouded;
+flat in int v_heads;
 ${shownGlsl}
 ${feetGlsl}
 ${ambientGlsl}
-${wetGlsl}${mireGlsl}${miredGlsl}${leftGlsl}${overRainGlsl}
+${wetGlsl}${mireGlsl}${miredGlsl}${leftGlsl}${overRainGlsl}${headTintGlsl}
 const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => asVec3([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
 vec3 beacon(int color) {
   return color == 0 ? v_accent * 0.4 : color == 1 ? ${asVec3(BEACON_COLORS[0])} : color == 2 ? ${asVec3(BEACON_COLORS[1])} : ${asVec3(BEACON_COLORS[2])};
@@ -278,11 +283,13 @@ void main() {
   }
   else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {
-    // Lamps: white ahead, a small dim red behind, and amber on the side it turns to.
+    // Lamps: each its own white ahead, or dark glass, a small dim red behind, and amber on the side it turns to.
     bool front = role < ${Role.tail};
     int side = (role - ${Role.head}) & 1;
-    color = front ? ${asVec3(HEAD_COLOR)} : vec3(0.66, 0.1, 0.08);
-    if (lit) glow = color * lamps;
+    int own = v_heads - 1;
+    bool dead = front && own >= 0 && ((own >> side) & 1) != 0;
+    color = !front ? vec3(0.66, 0.1, 0.08) : dead ? vec3(0.3, 0.32, 0.36) : own < 0 ? ${asVec3(HEAD_COLOR)} : headTint(float(own >> 2) / ${float(HEADS.steps)});
+    if (lit && !dead) glow = color * lamps;
     color = front ? mix(v_paint, color, 0.55) : color * 0.7;
     if ((v_flags & (side == 0 ? ${Flag.left} : ${Flag.right})) != 0) glow = ${asVec3(TURN_SIGNAL_COLOR)};
   }

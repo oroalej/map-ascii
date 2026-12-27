@@ -7,7 +7,7 @@
  */
 import { bindFrame } from './scene';
 import { BRAKE_COLOR, BRAKE_GLOW, FLASH_BEAM, FLASH_COLOR } from './life/lamps';
-import { LampState, lightByte, TORCH_LIGHT } from './life/lights';
+import { headCellsGlsl, LampState, lightByte, TORCH_LIGHT } from './life/lights';
 import { createTexture, setChangedUniforms, type GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { FrameLighting, Grid, View } from './passes';
@@ -105,6 +105,7 @@ void main() {
     : g == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')})
     : g == ${lightByte(LampState.beam, FIRE_LIGHT.seed)} ? vec3(${FIRE_LIGHT.color.join(', ')})
     : g == ${lightByte(LampState.beam, ARC_LIGHT.seed)} ? vec3(${ARC_LIGHT.color.join(', ')})
+    ${headCellsGlsl('g')}
     : g == ${lightByte(LampState.beam, BEACON_LIGHT.seed)} ? vec3(${BEACON_LIGHT.color.join(', ')}) : vec3(1.0, 0.78, 0.45);
   if (state == ${LampState.working}) color = lampTint(color, g >> 6);
   // Only a lamp's head: a brownout marks its cells there too (power/mark.ts).
