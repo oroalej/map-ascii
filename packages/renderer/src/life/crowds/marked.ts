@@ -251,9 +251,9 @@ export class Comers {
     this.next = wet
       ? between(every.rain, rng())
       : lerp(between(every.quiet, rng()), between(every.rush, rng()), clamp(rush));
-    // The last jeepney has left by then.
+    // The last jeepneys and vans have left by then.
     const most = !open
-      ? stand.craft === 'jeepney'
+      ? stand.craft === 'jeepney' || stand.craft === 'van'
         ? 0
         : night
       : room !== undefined

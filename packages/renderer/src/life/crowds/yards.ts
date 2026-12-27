@@ -6,6 +6,7 @@
 import type { RuntimeTerminal, TerminalCraft, TerminalLine } from '@atlas/shared';
 import { between, clamp, dist, type Point } from '../../math';
 import { lngLatToTile } from '../../raster/tile-space';
+import { inTile } from '../geometry';
 import { random } from '../random';
 import type { Mover } from '../tile/actors';
 import type { TileLife } from '../tile/tile-life';
@@ -131,9 +132,16 @@ type Line = {
   comers?: Comers;
   /** Who sends for others in the streets around. */
   calls?: Cabs | undefined;
-  /** For which streets that is. */
-  known?: CrowdNet['streets'] | undefined;
+  /** Where its ways meet the streets, of which streets, and the lanes there by how far along. */
+  streets?: Meets | undefined;
 };
+type Meets = {
+  of: CrowdNet['streets'];
+  into?: StreetAt | undefined;
+  out?: StreetAt | undefined;
+  lanes: Map<Link, Map<number, Lane>>;
+};
+type StreetAt = { link: Link; at: number };
 type Yard = {
   rows: Row[];
   lines: Line[];
@@ -187,7 +195,7 @@ export function alongLine(points: readonly Point[], at: number): Heading {
 }
 
 /** The street by a place, the way that goes on from there towards another one. */
-function streetTo(net: CrowdNet, at: Point, towards: Point) {
+function streetTo(net: CrowdNet, at: Point, towards: Point): StreetAt | undefined {
   const place = net.streets.nearest(at, 10);
   if (!place) return;
   const { hx, hy } = pointOn(place.link, place.at),
@@ -262,9 +270,12 @@ export class Yards {
     this.all.forEach((yard, i) => this.leave(yard, i));
   }
   private leave(yard: Yard | undefined, i: number) {
-    for (const { ride, comes, out } of yard?.lines ?? [])
-      for (const one of [ride, comes?.ride, ...out])
-        if (one && !one.mover.extra) this.traffic.gone(one.mover);
+    // Whoever came in from the traffic is missing there, also those that only stand in a row by now.
+    const all = [
+      ...(yard?.rows ?? []).flatMap(({ places }) => places.map(({ ride }) => ride)),
+      ...(yard?.lines ?? []).flatMap(({ ride, comes, out }) => [ride, comes?.ride, ...out]),
+    ];
+    for (const one of all) if (one && !one.mover.extra) this.traffic.gone(one.mover);
     this.all[i] = undefined;
   }
 
@@ -290,11 +301,14 @@ export class Yards {
   }
 
   /** Has those that drive by near a yard that is short of them rather turn there. */
-  call(net: CrowdNet) {
+  call(net: CrowdNet, view: View) {
     for (const yard of this.all) {
       if (!yard) continue;
-      for (const { row, calls, open } of yard.lines)
-        if (open && row.places.some(({ ride }) => !ride)) calls?.calls();
+      for (const line of yard.lines) {
+        const { into } = this.meetsAt(line, net);
+        if (into && wanted(line) && freeOf(yard, line).length && !shut(into, view))
+          line.calls?.calls();
+      }
       this.keep(yard, net);
     }
   }
@@ -319,10 +333,19 @@ export class Yards {
     return this.plan!.from(WORLD, lngLatToTile(WORLD, lng, lat));
   }
 
+  /** The tile with the ground of the yard. Until all of that is there nobody knows what stands on it. */
+  private under({ rows, lines }: RuntimeTerminal, { plan }: CrowdNet): TileLife | undefined {
+    const tiles = [...this.tiles()],
+      ends = [...rows.flatMap(({ from, to }) => [from, to]), ...lines.map(({ bay }) => bay)];
+    const under = ends.map((end) =>
+      tiles.find((life) => inTile(plan.into(life.tile, this.at(end)))),
+    );
+    return under.every(Boolean) ? under[0] : undefined;
+  }
+
   /** The yard as it is when somebody comes to look. */
   private yard(config: RuntimeTerminal, i: number, net: CrowdNet, hour: YardHour) {
-    const [life] = this.tiles();
-    // Until its ground is there nobody knows what stands on it.
+    const life = this.under(config, net);
     if (!life || net.ground.at(this.middles[i]!) === 'wall') return;
     const { rng } = this;
     const rows = config.rows.map(({ craft, from, to, facing }, i): Row => {
@@ -361,17 +384,26 @@ export class Yards {
         ...{ queue: all(line.queue), sends: YARDS.sends, since: rng() * 60 * (line.every ?? 0) },
       };
       it.ride = this.another(bay, row.craft, life, line.bound);
-      const comers = this.comersTo(it, net);
-      if (!comers) return it;
-      it.comers = comers;
-      it.fares = comers.before(this.forComers(line, config, hour));
-      it.fares.forEach((one, n) => Object.assign(one, placeIn(it, n, one.rank)));
+      this.hasComers(it, config, net, hour, false);
       // It is as full as those who wait leave room for.
       if (isOpen(config, hour))
         it.ride.aboard = Math.floor((it.fares.length ? 1 : rng()) * YARDS.seats[row.craft] * 0.8);
       return it;
     });
     return { rows, lines, drive: (config.drive ?? []).map((p) => this.at(p)), into: new WeakMap() };
+  }
+  /** Finds out where they come from, and has some of them in line already, unless that is `seen`. */
+  private hasComers(
+    line: Line,
+    config: RuntimeTerminal,
+    net: CrowdNet,
+    hour: YardHour,
+    seen: boolean,
+  ) {
+    const comers = (line.comers = this.comersTo(line, net));
+    if (!comers || seen) return;
+    line.fares = comers.before(this.forComers(line.config, config, hour));
+    line.fares.forEach((one, n) => Object.assign(one, placeIn(line, n, one.rank)));
   }
   /** Those who come along the streets, to where they walk in. */
   private comersTo(line: Line, net: CrowdNet): Comers | undefined {
@@ -444,6 +476,11 @@ export class Yards {
   ) {
     const { row, bay } = line,
       open = (line.open = isOpen(config, hour));
+    // The street that they come along may be in a tile that was still on its way.
+    if (!line.comers && line.streets?.of !== net.streets) {
+      this.hasComers(line, config, net, hour, view.near(line.bay));
+    }
+    const streets = this.meetsAt(line, net);
     line.comers?.step(dt, this.forComers(line.config, config, hour), line.fares.length, net, view);
     this.board(line, dt);
     line.since += dt;
@@ -455,7 +492,7 @@ export class Yards {
     if (ride && !this.traffic.held(ride.mover)) {
       if (ride.way) {
         if (this.drives(ride, dt, traffic)) Object.assign(ride, bay);
-      } else if (this.full(line, ride, dt, open) && still) {
+      } else if (this.full(line, ride, dt, open) && still && !shut(streets.out, view)) {
         ride.way = { curve: this.wayOut(line), to: 'gate' };
         ride.on = 0;
         line.out.push(ride);
@@ -464,7 +501,7 @@ export class Yards {
       }
     }
     for (const one of [...line.out])
-      if (!this.traffic.held(one.mover)) this.goesOut(line, one, dt, net, traffic);
+      if (!this.traffic.held(one.mover)) this.goesOut(line, one, dt, net, view, traffic);
     if (!line.ride && still && (open || line.fares.length)) {
       const place = nearest(row.places, bay);
       if (place?.ride) {
@@ -489,14 +526,15 @@ export class Yards {
   ) {
     ride.stood += dt;
     if (boarding) return false;
-    // The last one goes home.
-    if (!open) return !fares.length && ride.aboard > 0;
-    const { with: least, after } = YARDS.leaves;
+    const { with: least, after } = YARDS.leaves,
+      all = ride.aboard >= YARDS.seats[row.craft];
+    // The last ones go home, however many they are, and nobody waits for more.
+    if (!open) return ride.aboard > 0 && (!fares.length || all || ride.stood > after);
     const { share, for: patient } = YARDS.keeps,
       left = row.places.filter(({ ride }) => ride).length;
     if (since < 60 * (config.every ?? 0) || (left < row.places.length * share && since < patient))
       return false;
-    return ride.aboard >= YARDS.seats[row.craft] || (ride.stood > after && ride.aboard >= least);
+    return all || (ride.stood > after && ride.aboard >= least);
   }
 
   /** They move up in line, and get in one after another. */
@@ -587,12 +625,14 @@ export class Yards {
     });
   }
 
-  private goesOut(line: Line, ride: Ride, dt: number, net: CrowdNet, traffic: Traffic) {
+  private goesOut(line: Line, ride: Ride, dt: number, net: CrowdNet, view: View, traffic: Traffic) {
     const { way } = ride;
     if (way?.to === 'gate') {
       if (ride.on < way.curve.length) return void this.drives(ride, dt, traffic);
       // At the gate it waits for a gap.
       ride.v = 0;
+      // Or for an event that has the street for itself.
+      if (shut(this.meetsAt(line, net).out, view)) return;
       ride.tries += dt;
       const joins = this.joinsAt(line, ride, net);
       const { after, gap } = CABS.tired,
@@ -632,20 +672,40 @@ export class Yards {
     line.out.splice(line.out.indexOf(ride), 1);
   }
 
-  private laneBy(net: CrowdNet, at: Heading): Lane | undefined {
-    return laneAt(net.plan, this.tiles(), (life, q) => this.traffic.owns(life, q), at, at);
+  /** Where its ways meet the streets. With another tile that is looked up again. */
+  private meetsAt(line: Line, net: CrowdNet): Meets {
+    if (line.streets?.of === net.streets) return line.streets;
+    const [mouth, inside] = line.enters as [Point, Point],
+      [gate, out] = line.leaves.slice(-2) as [Point, Point];
+    return (line.streets = {
+      of: net.streets,
+      into: streetTo(net, mouth, inside),
+      out: streetTo(net, out, { x: 2 * out.x - gate.x, y: 2 * out.y - gate.y }),
+      lanes: new Map(),
+    });
+  }
+  /** The lane by a place of a street, m along that. It stays the same while its tile is there. */
+  private laneBy({ lanes }: Meets, net: CrowdNet, link: Link, at: number): Lane | undefined {
+    let of = lanes.get(link);
+    if (!of) lanes.set(link, (of = new Map<number, Lane>()));
+    const known = of.get(at);
+    if (known) for (const life of this.tiles()) if (life === known.life) return known;
+    const p = onward(link, at),
+      lane = laneAt(net.plan, this.tiles(), (life, q) => this.traffic.owns(life, q), p, p);
+    if (lane) of.set(at, lane);
+    return lane;
   }
   /** Where one gets into its lane that comes out of the gate. */
-  private joinsAt({ leaves }: Line, { mover, craft }: Ride, net: CrowdNet) {
-    const [gate, out] = leaves.slice(-2) as [Point, Point],
-      place = streetTo(net, out, { x: 2 * out.x - gate.x, y: 2 * out.y - gate.y });
+  private joinsAt(line: Line, { mover, craft }: Ride, net: CrowdNet) {
+    const streets = this.meetsAt(line, net),
+      place = streets.out;
     if (!place) return;
     for (const on of [0, 3, 6, 9]) {
-      const lane = this.laneBy(net, onward(place.link, place.at + YARDS.joins + on));
+      const lane = this.laneBy(streets, net, place.link, place.at + YARDS.joins + on);
       if (!lane || !letsIn(lane, craft)) continue;
-      const { life, line, dir, at, length } = lane,
+      const { life, line: way, dir, at, length } = lane,
         along = (dir === 1 ? at : length - at) * life.perMeter,
-        trial = life.placeSeed({ ...mover, line, dir }, along);
+        trial = life.placeSeed({ ...mover, line: way, dir }, along);
       if (!trial) continue;
       const { x, y, hx, hy } = life.pose(trial);
       return {
@@ -670,20 +730,20 @@ export class Yards {
     }
     const waited = line.near;
     line.near = 0;
-    const free = row.places.filter(({ ride }) => !ride);
-    // After hours nobody comes any more.
-    if (!free.length || !line.open) return;
+    const free = freeOf(yard, line);
+    if (!free.length || !wanted(line)) return;
     const [mouth, gate] = enters as [Point, Point],
-      street = streetTo(net, mouth, gate);
-    if (!street) return;
-    if (line.known !== net.streets) {
-      line.known = net.streets;
+      streets = this.meetsAt(line, net),
+      street = streets.into;
+    // Nobody gets there while an event has the street for itself.
+    if (!street || shut(street, view)) return;
+    if (line.calls?.stand.link !== street.link) {
       line.calls = new Cabs(
         standBy(row.craft, street.link, street.at),
         ...([net, this.tiles, this.traffic, this.rng] as const),
       );
     }
-    const calls = line.calls!;
+    const calls = line.calls;
     line.sent = line.sent.map((ago) => ago + dt).filter((ago) => ago < YARDS.coming.within);
     if ((line.sends -= dt) <= 0) {
       line.sends = YARDS.sends;
@@ -699,7 +759,7 @@ export class Yards {
       )
         line.sent.push(0);
     }
-    const lane = this.laneBy(net, onward(street.link, street.at));
+    const lane = this.laneBy(streets, net, street.link, street.at);
     if (!lane) return;
     const { life } = lane,
       q = net.plan.into(life.tile, mouth),
@@ -778,6 +838,16 @@ export class Yards {
 const isIn = ({ from, to }: { from: number; to: number }, minutes: number) =>
   minutes >= from * 60 && minutes < to * 60;
 const isOpen = ({ hours }: RuntimeTerminal, { minutes }: YardHour) => isIn(hours, minutes);
+
+/** Whether an event has the street there for itself just now. */
+const shut = (street: StreetAt | undefined, { closed }: View) =>
+  !!street && !!closed?.(beside(street.link, street.at, 0));
+/** Whether another one may come in: after hours only while somebody still waits and none is left. */
+const wanted = ({ open, fares, ride, row }: Line) =>
+  open || (fares.length > 0 && !ride && row.places.every(({ ride }) => !ride));
+/** Its places that nobody stands in, and that are kept for nobody of another line either. */
+export const freeOf = ({ lines }: Yard, { row }: Line) =>
+  row.places.filter((place) => !place.ride && lines.every(({ comes }) => comes?.place !== place));
 
 /** Where somebody stands who is the `i`th in line: nobody quite behind the one before. */
 function placeIn({ queue }: Line, i: number, rank: number): Heading {

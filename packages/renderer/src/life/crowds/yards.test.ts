@@ -3,14 +3,15 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { dist, type Point } from '../../math';
 import { lngLatToTile } from '../../raster/tile-space';
 import { bodiesOverlap } from '../occupancy';
-import { crowdTown, type CrowdTown } from '../testing/crowd-town';
-import { at, home } from '../testing/service';
+import { PolygonIndex } from '../occupancy';
+import { crowdTown, HOUSES, STREETS, type CrowdTown } from '../testing/crowd-town';
+import { at, home, streetTile } from '../testing/service';
 import type { Mover } from '../tile/actors';
 import { VEHICLES } from '../vehicles';
 import type { CabTraffic } from './cabs';
 import { laneAt, laneIn, onward } from './stands';
 import { onYards } from './yard-ground';
-import { comingUp, inTheWay, wayBy, YARDS } from './yards';
+import { comingUp, freeOf, inTheWay, wayBy, YARDS } from './yards';
 
 const NOON = 12 * 60;
 type Place = readonly [number, number];
@@ -51,6 +52,7 @@ type OwnRide = Point & {
 type OwnPlace = Point & { hx: number; hy: number; ride?: OwnRide | undefined };
 type OwnLine = {
   row: { places: OwnPlace[] };
+  fares: object[];
   ride?: OwnRide;
   out: object[];
   comes?: { ride: OwnRide; place: OwnPlace };
@@ -172,6 +174,134 @@ describe('who waits at a terminal', () => {
     expect(rides(t).some(({ calls }) => calls)).toBe(false);
     expect(rides(t).length).toBeGreaterThan(5);
   });
+});
+
+describe('once a terminal has closed', () => {
+  const [only] = TERMINAL.lines,
+    /** The last line of the day is still there when it closes. */
+    late = { ...TERMINAL, lines: [{ ...only!, busy: { from: 17, to: 18, waiting: 20 } }] };
+
+  it('a full one still leaves when more wait than it has seats, and the next one takes the rest', () => {
+    const t = townAt(18 * 60 - 1, late),
+      own = line(t),
+      first = own.ride!,
+      waiting = own.fares.length;
+    expect(waiting).toBeGreaterThan(8);
+    first.aboard = YARDS.seats.jeepney - 2;
+    t.env.minutes = 18 * 60 + 1;
+    t.until(() => own.out.includes(first), 40);
+    expect(own.out).toEqual([first]);
+    expect(own.fares.length).toBeGreaterThan(waiting - 8);
+    t.until(() => !!own.ride && !own.ride.way && own.ride.aboard > 3, 60, 0.1);
+    expect(own.ride?.aboard).toBeGreaterThan(3);
+    // With the last of them in it that one goes too, and no other comes over.
+    const last = own.ride!;
+    own.fares.length = 0;
+    t.until(() => !own.out.length && !own.ride, 60, 0.1);
+    expect(own.ride).toBeUndefined();
+    expect(own.row.places.some(({ ride }) => ride === last)).toBe(false);
+  });
+
+  it('those who still wait are fetched, also when no other one is left in the row', () => {
+    const t = townAt(18 * 60 - 1, late),
+      own = line(t);
+    t.env.minutes = 18 * 60 + 1;
+    t.step();
+    const asks = () => {
+      const { yards, net } = t.parts();
+      for (const life of t.lives()) life.called = undefined;
+      yards.call(net, { near: () => true } as never);
+      return t.lives().some(({ called }) => called?.jeepney?.size);
+    };
+    t.until(() => false, 1);
+    expect(asks()).toBe(false);
+    own.ride = undefined;
+    for (const place of own.row.places) place.ride = undefined;
+    expect(asks()).toBe(true);
+    own.fares.length = 0;
+    expect(asks()).toBe(false);
+  });
+
+  it.each([0, 1])('nobody new comes, neither for jeepneys nor for vans (%i)', (row) => {
+    const coming = (minutes: number) => {
+      const t = townAt(minutes, { ...TERMINAL, lines: [{ ...only!, row }] }),
+        { walkers, yards } = t.parts();
+      const { comers } = line(t) as unknown as { comers: { then: unknown } };
+      let many = 0;
+      t.until(
+        () => many > 0,
+        45,
+        0.1,
+        () => (many += walkers.all.filter(({ then }) => then === comers.then).length),
+      );
+      return many + [...yards.people()].length;
+    };
+    expect(coming(NOON)).toBeGreaterThan(0);
+    expect(coming(18 * 60 + 1)).toBe(0);
+  });
+});
+
+it('nothing drives out into a street that an event has for itself, until that is over', () => {
+  const t = townAt(NOON),
+    own = line(t),
+    first = own.ride!;
+  const everywhere = new PolygonIndex(),
+    [near, far] = [-50, 900];
+  everywhere.add([
+    [
+      { x: near, y: near },
+      { x: far, y: near },
+      { x: far, y: far },
+      { x: near, y: far },
+    ],
+  ]);
+  t.world.trafficClosure = () => everywhere;
+  first.aboard = YARDS.seats.jeepney;
+  own.row.places[0]!.ride = undefined;
+  const { yards, net } = t.parts();
+  t.until(() => own.out.length > 0, 15, 0.1);
+  expect(own.out).toEqual([]);
+  expect(own.ride).toBe(first);
+  for (const life of t.lives()) life.called = undefined;
+  yards.call(net, { closed: () => true } as never);
+  expect(t.lives().some(({ called }) => called?.jeepney?.size)).toBe(false);
+  t.world.trafficClosure = () => undefined;
+  t.until(() => own.out.length > 0, 20);
+  expect(own.out).toEqual([first]);
+});
+
+it('a yard waits for its own tile, and then somebody waits in it', () => {
+  const t = townAt(16 * 60),
+    beside = { ...home, x: home.x + 1 };
+  const [own, other] = [home, beside].map((tile) => streetTile(STREETS, tile, undefined, HOUSES));
+  t.world.sync([other!]);
+  t.crowds().clear();
+  t.until(() => false, 1);
+  expect(rides(t)).toEqual([]);
+  t.world.sync([other!, own!]);
+  t.until(() => false, 1);
+  expect(rides(t).length).toBeGreaterThan(8);
+  expect(people(t).length).toBeGreaterThan(8);
+});
+
+it('whoever came in from the traffic is missed there once the yard is gone, in its place too', () => {
+  const t = townAt(NOON),
+    { yards } = t.parts(),
+    { traffic } = yards as unknown as { traffic: CabTraffic };
+  const parked = rides(t).filter(({ ride }) => ride !== (line(t).ride as never));
+  const [{ ride }] = parked as [(typeof parked)[0]];
+  ride.mover.extra = undefined;
+  const gone: Mover[] = [];
+  Object.assign(traffic, { gone: (mover: Mover) => gone.push(mover) });
+  yards.clear();
+  expect(gone).toEqual([ride.mover]);
+});
+
+it('a place that is kept for one of another line is not free', () => {
+  const [a, b, c] = [{ ride: {} }, {}, {}],
+    row = { places: [a, b, c] },
+    lines = [{ row }, { row, comes: { place: b } }];
+  expect(freeOf({ lines } as never, lines[0] as never)).toEqual([c]);
 });
 
 it('a way goes by all of its places, from one heading to another', () => {

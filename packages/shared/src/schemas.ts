@@ -477,6 +477,8 @@ export const GolfGrounds = z.strictObject({
 });
 /** One of a group of ponds, and the year it was dug if that is after the map begins. */
 export const PondGround = z.strictObject({ ring: SimpleRing, from: Year.optional() });
+/** The yard of a terminal or the like, where OSM has nothing and the map would let grass grow. */
+export const PavedYardGround = z.strictObject({ ring: SimpleRing });
 /** A landfill, as satellites show it, and the lines along which its trucks and bulldozers work (grounds.ts). */
 export const LandfillGround = z.strictObject({
   osm_id: OsmAreaId.optional(),
@@ -1621,6 +1623,7 @@ export function contentSchemas(languages?: readonly string[]) {
       site: BuildingSiteGround.optional(),
       garden: GardenGround.optional(),
       forest: YoungForestGround.optional(),
+      yards: z.array(PavedYardGround).min(1).optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
@@ -1647,10 +1650,11 @@ export function contentSchemas(languages?: readonly string[]) {
           v.overgrown,
           v.garden,
           v.forest,
+          v.yards,
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, what stands at a factory or a farm, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, lights in a road, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
+          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, what stands at a factory or a farm, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, lights in a road, a power station, a power line, an estate, overgrown streets, a garden, a young forest or a paved yard',
         path: ['golf'],
       },
     );

@@ -1227,6 +1227,7 @@ The project owner sent a list of five terminals with a pin for each on December 
 - Which way they face in the rows, where the bays are, the ways in and out, and how many wait outside the busy hour are illustrative everywhere.
 - At LCC the dead-end road in front of the terminal is taken as its own: tricycles and cars that only drive by don't turn into it.
 - The yards follow satellite pictures, moved by a few meters where OSM has a roof or street elsewhere: 5 to 8 m at LCC.
+- The ground of the eastbound terminal (gravel, and concrete before the building) and of LCC (asphalt) was grass on the map, with trees in the way of the vans. Both yards are traced by eye from the same pictures (`grounds/eastbound-terminal-yard.json`, `grounds/lcc-terminal-yard.json`), good to a meter or two. The owner allowed Google's pictures as a reference on December 24, 2026; the other grounds are traced from openly licensed ones.
 - Not doubled: the terminals to Milaor, Dinaga (Concepcion and Del Rosario) and Pacol stay the mapped points that they were. Carolina's is the same place as before.
 
 To look at them: `/naga?lat=13.63435&lng=123.18515&z=19.6` (Northbound; 6 to 7 PM for the long line), `/naga?lat=13.62084&lng=123.18925&z=20.5` (Central), `/naga?lat=13.62125&lng=123.18482&z=20.5` (Carolina and Panicuason), `/naga?lat=13.6188&lng=123.1934&z=19.6` (eastbound) and `/naga?lat=13.61908&lng=123.17812&z=19.6` (LCC).

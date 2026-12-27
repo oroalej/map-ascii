@@ -327,7 +327,7 @@ export class Lines {
         return this.all.some(({ stand, cabs }) => cabs.line.length > 0 && alongside(stand, p));
       };
     }
-    this.marked?.yards?.call(net);
+    this.marked?.yards?.call(net, view);
     for (const line of this.all) {
       const { cabs, stand, comers } = line;
       if ((stand.craft === 'jeepney' && !comers) || cabs.line.length >= this.wants(line, hour))
