@@ -42,6 +42,7 @@ it('rings the altar bells three times in a service', () => {
   expect(heard(0, DAY, { weekday: 0 })).toEqual(['handbells 9:38', 'handbells 9:39', 'handbells 9:40']); // prettier-ignore
   expect(heard(0, DAY, { weekday: 1 })).toEqual([]);
   expect(heard(0, DAY, { weekday: 0, event: 'mass' })).toEqual([]);
+  expect(heard(0, DAY, { weekday: 0, event: 'procession' })).toHaveLength(3);
 });
 
 it('chimes in a mall as it opens and closes, and never without power', () => {
@@ -58,6 +59,11 @@ it('chimes in a station once for each train', () => {
   expect(heard(608.5, 609, { ...station, agents: [train] }, due)).toEqual([]);
   expect(heard(609, 615, station, due)).toEqual([]);
   expect(heard(615, 616, { ...station, agents: [train] }, due)).toEqual(['chime 10:15']);
+  // One on a siding is no arrival and hides none, and one that was there before the visitor is past.
+  const parked = { ...train, parked: true } as SoundingAgent;
+  expect(heard(616, 622, { ...station, agents: [parked] }, due)).toEqual([]);
+  expect(heard(622, 623, { ...station, agents: [parked, train] }, due)).toEqual(['chime 10:22']);
+  expect(heard(622, 625, { ...station, agents: [train] })).toEqual([]);
   expect(heard(620, 621, { ...station, agents: [{ ...train, lng: 9 * HALF }] })).toEqual([]);
 });
 

@@ -21,8 +21,9 @@ const FAINT = 0.004;
 export class Due {
   /** What was told last, until its minutes pass: a held clock tells it once. */
   private readonly told = new Map<ShotName, number>();
-  /** When a train was last at the station, ms. */
+  /** When a train was last at the station, ms, and whether the visitor was there already. */
   private arrived = -Infinity;
+  private waits = false;
 
   /** What begins at `now` ms. */
   step(s: Surroundings, local: LocalGrounds, now: number): Cry[] {
@@ -45,8 +46,8 @@ export class Due {
     const near = ramp(15.5, 18.5, s.zoom);
     const { church, since } = atChurch(s, local);
     const rung = since === undefined ? undefined : dueAt(ALTAR_BELLS, since, ALTAR_MINUTES);
-    // An event's own Mass has its own (festive/street.ts).
-    tell('handbells', rung, s.event ? 0 : near * fade(church.level), church.pan);
+    // The Mass of an event has its own (festive/street.ts).
+    tell('handbells', rung, s.event === 'mass' ? 0 : near * fade(church.level), church.pan);
 
     // No loudspeaker chimes without power.
     const power = s.dark ? 0 : near;
@@ -57,14 +58,21 @@ export class Due {
 
     const station = spread(s, ['building_station']);
     const level = power * Math.sqrt(clamp(20 * station.share));
+    const waits = SHOT_GAIN.chime * level > FAINT;
+    // One on a siding goes nowhere, and one that stood there before the visitor came has been called out.
     if (
-      SHOT_GAIN.chime * level > FAINT &&
-      s.agents.some((agent) => agent.kind === 'train' && hearFrom(s, agent).meters < TRAIN.near)
+      waits &&
+      s.agents.some(
+        (agent) =>
+          agent.kind === 'train' && !agent.parked && hearFrom(s, agent).meters < TRAIN.near,
+      )
     ) {
-      if (now - this.arrived > TRAIN.again)
+      // prettier-ignore
+      if (this.waits && now - this.arrived > TRAIN.again)
         out.push({ name: 'chime', rate: 1, level: { gain: SHOT_GAIN.chime * level, pan: station.pan } }); // prettier-ignore
       this.arrived = now;
     }
+    this.waits = waits;
     return out;
   }
 }

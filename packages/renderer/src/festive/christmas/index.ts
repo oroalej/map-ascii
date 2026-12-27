@@ -99,6 +99,7 @@ class Christmas implements Festivity {
   private frame: FestiveFrame | undefined;
 
   on(frame: FestiveFrame) {
+    this.bell.watch(frame.season?.christmas?.dawn?.bells, frame.minutes);
     return !!frame.season?.christmas && frame.zoom >= NEAREST;
   }
 

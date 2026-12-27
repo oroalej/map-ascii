@@ -22,4 +22,10 @@ it('rings at its times only, once each, also while the clock stands still', () =
   expect(second).toHaveLength(3);
   expect(second.some((id) => first.includes(id))).toBe(false);
   expect(toll.step(undefined, 210, 500)).toBeUndefined();
+  // Chosen again after another hour that nobody heard it in, it rings anew.
+  expect(strokes(210, 600)).toHaveLength(3);
+  toll.watch(times, 210);
+  expect(strokes(210, 700)).toEqual([]);
+  toll.watch(times, 720);
+  expect(strokes(210, 800)).toHaveLength(3);
 });

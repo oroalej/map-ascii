@@ -2912,6 +2912,11 @@ const ChristmasSchema = z.strictObject({
         .max(16)
         .refine((v) => new Set(v).size === v.length, 'duplicate landmarks'),
     })
+    // The map follows a dawn Mass from the first who set out (festive/christmas/hours.ts).
+    .refine(
+      ({ mass: [from, to], bells = [] }) => bells.every((at) => at >= from - 45 && at < to),
+      'the bells ring from 45 minutes before a dawn Mass until its end',
+    )
     .optional(),
   feast: z.strictObject({ eve: MonthDaySchema, hours: DayMinutes }).optional(),
 }) satisfies z.ZodType<SeasonChristmas>;

@@ -102,7 +102,10 @@ export function undas(): Festivity {
   };
 
   return {
-    on: (frame) => observed(frame) && grounds(frame).length > 0,
+    on(frame) {
+      bell.watch(frame.season?.candles?.bells, frame.minutes);
+      return observed(frame) && grounds(frame).length > 0;
+    },
     hangs: ({ kind }) => kind === 'season-candle',
     draw(stage, frame) {
       const hour = hourOf(frame);

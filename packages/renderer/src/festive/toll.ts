@@ -10,6 +10,11 @@ export class Toll {
   /** `strokes`: s into the ringing at which it is struck. */
   constructor(private readonly strokes: readonly number[]) {}
 
+  /** Tells it the clock even while nobody can hear it, so that the same time rings again another day. */
+  watch(times: readonly number[] | undefined, minutes: number) {
+    if (!times || dueAt(times, minutes) !== this.due) this.due = undefined;
+  }
+
   /** Its last stroke `time` s into the scene, while one is due by the city's clock. */
   step(
     times: readonly number[] | undefined,
