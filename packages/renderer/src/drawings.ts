@@ -29,7 +29,8 @@ import { drawGold } from './drawings/gold';
 import { drawHeadlightShadows, HEADLIGHT_SHADOWS_AHEAD } from './drawings/headlight-shadows';
 import { drawHeadlights, linkBeams, linkLit } from './drawings/headlights';
 import { drawLampShadows, LAMP_SHADOWS_AHEAD } from './drawings/lamp-shadows';
-import { drawLeafShadows } from './drawings/leaf-shadows';
+import { drawLeafShadows, LEAF_SHADOWS_AHEAD } from './drawings/leaf-shadows';
+import { nextField } from './drawings/light-field';
 import {
   drawRoofs,
   linkRoofs,
@@ -209,6 +210,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   drawMovers(gl, programs, targets, frame);
   drawHeadlights(gl, programs, targets, frame);
   drawHeadlightShadows(gl, programs, targets, frame);
+  nextField(programs);
 };
 
 /**
@@ -259,6 +261,7 @@ export const AHEAD: readonly AheadLink[] = [
   linkGlow,
   linkBeams,
   linkLit,
+  ...LEAF_SHADOWS_AHEAD,
   ...LAMP_SHADOWS_AHEAD,
   ...HEADLIGHT_SHADOWS_AHEAD,
 ];

@@ -1,87 +1,187 @@
 import { expect, it } from 'vitest';
 import { MOST_BURSTS } from '../life/cloudburst';
-import { LittleClouds } from './cloud';
+import { LittleClouds, type CloudScene } from './cloud';
 import { characterMeters } from './ink';
 import { marksAt } from './testing';
 
-const at: [number, number] = [123.19, 13.62];
+type At = [number, number];
+const at: At = [123.19, 13.62];
+/** So many meters east of it. */
+const east = (meters: number): At => [
+  at[0] + meters / (111_320 * Math.cos((at[1] * Math.PI) / 180)),
+  at[1],
+];
+const metersEast = (lng: number) => (lng - at[0]) * 111_320 * Math.cos((at[1] * Math.PI) / 180);
 /** Blowing east. */
-const wind = { from: 270, dir: [1, 0] as [number, number], strength: 0.7 };
-const held = (forMs?: number, zoom = 20) => {
+const wind = { from: 270, dir: [1, 0] as At, strength: 0.7 };
+
+/** A cloud over `at`, and a clock that runs in frames. */
+function skyWith(zoom = 20) {
   const clouds = new LittleClouds();
-  const release = clouds.start(at, zoom, wind, 0);
-  if (forMs !== undefined) release(forMs);
-  return clouds;
-};
-const rainAfter = (clouds: LittleClouds, ms: number) => clouds.bursts(ms)[0]?.rain;
-const drawnAfter = (clouds: LittleClouds, ms: number, zoom = 20) => {
-  const [wide, tall] = characterMeters({ at }, { zoom });
-  return marksAt(clouds.drawn(ms), ms / 1000, { wide, tall });
-};
+  let now = 0;
+  const scene: CloudScene = { aim: at, zoom, shows: true, wind };
+  clouds.start(at, zoom);
+  clouds.step(now, scene);
+  return {
+    clouds,
+    scene,
+    run(seconds: number) {
+      for (let i = Math.round(seconds * 20); i > 0; i--) clouds.step((now += 50), scene);
+    },
+    rain: () => Math.max(0, ...clouds.bursts().map((one) => one.rain)),
+    wetAt: () => clouds.bursts().filter(({ wet }) => wet > 0),
+    /** The drops, and the cloud. */
+    marks() {
+      const [wide, tall] = characterMeters({ at }, { zoom });
+      const [drops, cloud] = clouds.drawn().map((touch) => marksAt([touch], 0, { wide, tall }));
+      return { drops: drops ?? [], cloud: cloud ?? [], wide, tall };
+    },
+  };
+}
 
-it('grows, rains for as long as it is held, and a while longer', () => {
-  const clouds = held(10_000);
-  expect(drawnAfter(clouds, 200).length).toBeLessThan(0.7 * drawnAfter(clouds, 1000).length);
-  expect(rainAfter(clouds, 300)).toBe(0);
-  expect([2000, 9000, 13_900].map((ms) => rainAfter(clouds, ms))).toEqual([1, 1, 1]);
-  expect(rainAfter(clouds, 15_000)).toBe(0);
-  expect(clouds.drawn(16_000)).toEqual([]);
+it('grows, and then rains until it is sent off, however long that is', () => {
+  const sky = skyWith();
+  sky.run(0.2);
+  const small = sky.marks().cloud.length;
+  expect(sky.rain()).toBe(0);
+  sky.run(2);
+  expect(small).toBeLessThan(0.7 * sky.marks().cloud.length);
+  expect(sky.rain()).toBe(1);
+  sky.run(300);
+  expect(sky.rain()).toBe(1);
+  expect(sky.clouds.shown).toBe(true);
 });
 
-it('rains even if it is let go at once, and never for longer than a hand would hold it', () => {
-  expect(rainAfter(held(0), 3000)).toBe(1);
-  expect(rainAfter(held(), 28_000)).toBe(1);
-  expect(rainAfter(held(), 31_000)).toBe(0);
+it('clears once it is sent off, only once, and leaves room for another', () => {
+  const sky = skyWith();
+  sky.run(3);
+  expect(sky.clouds.dismiss()).toEqual(at);
+  expect(sky.clouds.dismiss()).toBeUndefined();
+  expect(sky.clouds.shown).toBe(false);
+  sky.run(0.4);
+  expect(metersEast(sky.clouds.drawn()[1]!.at[0])).toBeGreaterThan(0.5);
+  sky.run(1.6);
+  expect(sky.rain()).toBe(0);
+  expect(sky.clouds.drawn()).toEqual([]);
+  sky.clouds.start(at, 20);
+  expect(sky.clouds.isOut).toBe(true);
 });
 
-it('leaves wet ground, which dries in its own time and then is forgotten', () => {
-  const clouds = held(5000);
-  const [first, soaked, drying] = [1000, 9000, 40_000].map((ms) => clouds.bursts(ms)[0]!.wet);
-  expect(first).toBeLessThan(0.3);
-  expect(soaked).toBe(1);
-  expect(drying).toBeGreaterThan(0.1);
-  expect(drying).toBeLessThan(0.5);
-  expect(clouds.bursts(60_000)).toEqual([]);
+it('goes after the pointer, and is over it soon after', () => {
+  const sky = skyWith();
+  sky.run(2);
+  sky.scene.aim = east(20);
+  sky.run(0.1);
+  const on = metersEast(sky.clouds.drawn()[1]!.at[0]);
+  expect(on).toBeGreaterThan(5);
+  expect(on).toBeLessThan(15);
+  expect(sky.clouds.moving).toBe(true);
+  sky.run(2);
+  expect(metersEast(sky.clouds.bursts()[0]!.at[0])).toBeCloseTo(20, 1);
+  expect(sky.clouds.moving).toBe(false);
 });
 
-it('stays where it is while it is held, then goes with the wind, but not the wet ground', () => {
-  const clouds = held(6000);
-  const lngs = (ms: number) => [clouds.drawn(ms)[0]?.at[0], clouds.bursts(ms)[0]!.at[0]];
-  expect(lngs(6000)).toEqual([at[0], at[0]]);
-  const [cloud, ground] = lngs(11_000);
-  expect(ground).toBeGreaterThan(at[0]);
-  expect(cloud).toBeGreaterThan(ground!);
-  expect(lngs(30_000)[1]).toBe(ground);
+it('leaves the ground wet behind it, which dries in its own time and then is forgotten', () => {
+  const sky = skyWith();
+  sky.run(4);
+  sky.scene.aim = east(60);
+  sky.run(4);
+  const wet = sky.wetAt();
+  expect(metersEast(wet[0]!.at[0])).toBeCloseTo(0, 1);
+  expect(wet[0]!.wet).toBeGreaterThan(0.85);
+  expect(metersEast(wet.at(-1)!.at[0])).toBeGreaterThan(50);
+  sky.clouds.dismiss();
+  sky.run(20);
+  expect(sky.wetAt().length).toBeGreaterThan(0);
+  sky.run(40);
+  expect(sky.clouds.bursts()).toEqual([]);
 });
 
-it('hangs over the far side of the round, with only drops where people are, at every zoom', () => {
-  for (const zoom of [17, 18, 19, 20, 21]) {
-    const [wide, tall] = characterMeters({ at }, { zoom });
-    const clouds = held(undefined, zoom);
-    const { radiusM } = clouds.bursts(3000)[0]!;
-    const marks = drawnAfter(clouds, 3000, zoom);
-    const drops = marks.filter(({ color }) => color === 0x8aa4c4);
-    const cloud = marks.filter(({ color }) => color !== 0x8aa4c4);
-    const foot = Math.max(...cloud.map(({ down }) => down));
-    expect(foot).toBeLessThan(-0.5 * (radiusM / tall));
-    expect(foot - Math.min(...cloud.map(({ down }) => down))).toBeGreaterThanOrEqual(2);
-    // It hides what is behind it, and is no wider than where it rains.
-    expect(cloud.some(({ glyph }) => glyph === ' ')).toBe(true);
-    expect(Math.max(...cloud.map(({ across }) => Math.abs(across)))).toBeLessThan(
-      1.3 * (radiusM / wide),
-    );
-    const cells = (Math.PI * radiusM ** 2) / (wide * tall);
-    expect(drops.length).toBeGreaterThan(0.02 * cells);
-    expect(drops.length).toBeLessThan(0.2 * cells);
-    expect(drops.every(({ down }) => down > foot && down < radiusM / tall)).toBe(true);
+it('wets as much ground as it rains on, also after a zoom', () => {
+  const sky = skyWith(20);
+  sky.run(5);
+  const near = sky.wetAt()[0]!;
+  sky.scene.zoom = 17.2;
+  sky.run(8);
+  const [rain] = sky.clouds.bursts();
+  expect(rain!.radiusM).toBeGreaterThan(2 * near.radiusM);
+  expect(sky.wetAt().at(-1)!.radiusM).toBeGreaterThan(0.75 * rain!.radiusM);
+  sky.scene.zoom = 20;
+  sky.run(8);
+  const far = sky.wetAt().find(({ radiusM }) => radiusM > 2 * near.radiusM);
+  expect(far?.wet ?? 0).toBeLessThan(0.95);
+});
+
+it('never tells the drawings of more than they know, on the longest way', () => {
+  const sky = skyWith();
+  for (let i = 0; i < 40; i++) {
+    sky.scene.aim = east(8 * i);
+    sky.run(0.5);
+    expect(sky.clouds.bursts().length).toBeLessThanOrEqual(MOST_BURSTS);
+    expect(sky.rain()).toBeGreaterThan(i ? 0.9 : -1);
   }
 });
 
-it('keeps no more than the drawings can show, the newest, and none once cleared', () => {
-  const clouds = new LittleClouds();
-  for (let i = 0; i <= MOST_BURSTS; i++) clouds.start(at, 20, wind, i);
-  expect(clouds.bursts(2000).map(({ id }) => id)).toEqual([2, 3, 4, 5]);
-  clouds.clear();
-  expect(clouds.bursts(2000)).toEqual([]);
-  expect(clouds.drawn(2000)).toEqual([]);
+it('is new to those it rains on once it is over other ground, or has stayed for long', () => {
+  const sky = skyWith();
+  const rains = () => sky.clouds.bursts()[0]!.id;
+  sky.run(2);
+  const first = rains();
+  sky.run(2);
+  expect(rains()).toBe(first);
+  sky.run(20);
+  const later = rains();
+  expect(later).not.toBe(first);
+  sky.scene.aim = east(40);
+  sky.run(2);
+  expect(rains()).not.toBe(later);
+});
+
+it('hides where it may not show, and is back over the pointer after', () => {
+  const sky = skyWith();
+  sky.run(2);
+  sky.scene.shows = false;
+  sky.run(1);
+  expect([sky.clouds.shown, sky.clouds.isOut]).toEqual([false, true]);
+  expect(sky.clouds.dismiss()).toBeUndefined();
+  expect([sky.clouds.drawn(), sky.rain()]).toEqual([[], 0]);
+  Object.assign(sky.scene, { shows: true, aim: east(500) });
+  sky.run(0.1);
+  expect(metersEast(sky.clouds.drawn()[1]!.at[0])).toBeCloseTo(500, 0);
+});
+
+it('lies over the far side of the round, with only drops where people are, at every zoom', () => {
+  for (const zoom of [17, 18, 19, 20, 21]) {
+    const sky = skyWith(zoom);
+    sky.run(3);
+    const { drops, cloud, tall } = sky.marks();
+    const { radiusM } = sky.clouds.bursts()[0]!;
+    // Whoever is at the pointer, and nearer than that, is in sight.
+    expect(Math.max(...cloud.map(({ down }) => down * tall))).toBeLessThan(-0.05 * radiusM);
+    expect(cloud.length).toBeGreaterThan(15);
+    expect(cloud.every(({ glyph }) => glyph !== ' ')).toBe(true);
+    const under = new Set(cloud.map(({ across, down }) => `${across}/${down}`));
+    expect(drops.length).toBeGreaterThan(5);
+    expect(drops.some(({ across, down }) => under.has(`${across}/${down}`))).toBe(false);
+  }
+});
+
+it('is lit from the north-west', () => {
+  const sky = skyWith(20);
+  sky.run(3);
+  const { cloud } = sky.marks();
+  const bright = ({ color }: { color: number }) => (color >> 16) + ((color >> 8) & 255);
+  const mean = (marks: typeof cloud) => marks.reduce((sum, one) => sum + bright(one), 0) / marks.length; // prettier-ignore
+  const rows = cloud.map(({ down }) => down);
+  const middle = (Math.min(...rows) + Math.max(...rows)) / 2;
+  expect(mean(cloud.filter(({ down }) => down < middle))).toBeGreaterThan(
+    1.1 * mean(cloud.filter(({ down }) => down > middle)),
+  );
+});
+
+it('is gone at once when all is cleared', () => {
+  const sky = skyWith();
+  sky.run(3);
+  sky.clouds.clear();
+  expect([sky.clouds.bursts(), sky.clouds.drawn(), sky.clouds.isOut]).toEqual([[], [], false]);
 });

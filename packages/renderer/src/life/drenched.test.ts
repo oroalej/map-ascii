@@ -69,6 +69,17 @@ describe('where a cloud rains', () => {
     expect(scene.visits.get(p)?.state).not.toBe('shelter');
   });
 
+  it('lets them go once it is far off, however long it rains there', () => {
+    const scene = setup();
+    const p = person(30);
+    scene.reserve(p, 0);
+    run(scene, [p], 30);
+    expect(scene.visits.get(p)?.state).toBe('shelter');
+    scene.clouds = [{ ...cloud, x: 60 + RUN.shelter.reach + 40 }];
+    run(scene, [p], 1 + SHELTER_DEPARTURE.last);
+    expect(scene.visits.get(p)?.state).not.toBe('shelter');
+  });
+
   it('finds them cover by themselves, soon', () => {
     const scene = setup();
     const [p, outside] = [person(30), person(75)];

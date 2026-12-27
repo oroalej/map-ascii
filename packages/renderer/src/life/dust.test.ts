@@ -69,6 +69,11 @@ describe('a visitor’s little cloud', () => {
     expect(stepWashed(dry, [], DUST.settles)).toEqual([]);
   });
 
+  it('takes ground that is only still wet from one for no place of its own', () => {
+    const washed = stepWashed(rained(1), [burst(0, 1, 2)], 0.1);
+    expect(washed.map(({ id }) => id)).toEqual([1]);
+  });
+
   it('knows of the last few such places only, and lets the others go bit by bit', () => {
     let washed: readonly Washed[] = [];
     for (let id = 1; id < 12; id++) washed = stepWashed(washed, [burst(1, 1, id)], 9);

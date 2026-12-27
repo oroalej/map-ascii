@@ -17,6 +17,7 @@ import type { TileId } from '../tiles';
 import { coverUniforms } from './cover';
 import { drawingUniforms, OFF_GROUND, type Drawing, type DrawingFrame } from './frame';
 import { headlightsNow, MOST, type Lamps } from './headlights';
+import { fieldNow } from './light-field';
 
 /** From how large a character is, m, they go, to where they would be specks. */
 const FAR = [1.5, 1.9] as const;
@@ -125,9 +126,10 @@ export const drawHeadlightShadows: Drawing = (gl, programs, targets, frame) => {
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, frame.framebuffer);
   gl.useProgram(shaded.program);
+  const field = fieldNow(programs);
   setChangedUniforms(
     shaded,
-    { ...uniforms, u_shade: target.shade, u_was: now.was, u_ground: frame.groundPicks },
+    { ...uniforms, u_shade: target.shade, u_was: now.was, u_ground: frame.groundPicks, u_field: field ?? target.shade, u_lamps: field ? 1 : 0 }, // prettier-ignore
     programs.fullUniforms,
   );
   gl.bindVertexArray(programs.emptyVao);
