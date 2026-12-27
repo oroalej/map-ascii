@@ -349,7 +349,7 @@ it('sets the time, wind, month, season, quality and tilt in one click, and flips
   act(() => radio('Season', 'Winter').click());
   act(() => radio('Quality', 'Low').click());
   expect(radio('Tilt', 'Off').checked).toBe(true);
-  act(() => radio('Tilt', '30%').click());
+  act(() => radio('Tilt', 'On').click());
   expect(useLifeStore.getState()).toMatchObject({
     time: 'noon',
     wind: 'storm',
@@ -357,8 +357,8 @@ it('sets the time, wind, month, season, quality and tilt in one click, and flips
     season: 'winter',
   });
   expect(useQualityStore.getState().choice).toBe('low');
-  expect(useTiltStore.getState().choice).toBe(30);
-  expect(localStorage.getItem('atlas.tilt')).toBe('30');
+  expect(useTiltStore.getState().choice).toBe(15);
+  expect(localStorage.getItem('atlas.tilt')).toBe('15');
   expect(radio('Time', '12:00').checked).toBe(true);
   expect(radio('Time', 'Live').checked).toBe(false);
 

@@ -1,6 +1,6 @@
 import type { TiltChoice } from '@atlas/renderer';
 import { CAMERA_RANGES, YEAR_RANGE, type CameraState } from '@atlas/shared';
-import { TILT_CHOICES } from './tilt';
+import { tiltFrom } from './tilt';
 
 /**
  * The view in the query string (ARCHITECTURE.md §6 "URL sync"). The city is the path, so
@@ -56,7 +56,7 @@ export function parseViewParams(search: string): ViewParams {
   if (month !== undefined) params.month = month;
   const season = text(q.get('season'));
   if (season) params.season = season;
-  const tilt = TILT_CHOICES.find((choice) => String(choice) === q.get('tilt'));
+  const tilt = tiltFrom(q.get('tilt'));
   if (tilt !== undefined) params.tilt = tilt;
   const sel = text(q.get('sel'));
   if (sel) params.sel = sel;

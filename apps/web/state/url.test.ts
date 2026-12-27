@@ -52,7 +52,7 @@ describe('parseViewParams', () => {
       year: 1990,
       month: 12,
       season: 'fair-days',
-      tilt: 30,
+      tilt: 15,
       sel: 'osm:node/9',
       tour: { id: 't', step: 1 },
     };
@@ -61,7 +61,7 @@ describe('parseViewParams', () => {
       year: 1990,
       month: 12,
       season: 'fair-days',
-      tilt: 30,
+      tilt: 15,
       sel: 'osm:node/9',
       tour: 't',
       step: 1,
@@ -82,6 +82,10 @@ describe('parseViewParams', () => {
 
   it('takes a tilt of 0 from a link, to turn it off', () => {
     expect(parseViewParams('tilt=0')).toEqual({ camera: {}, tilt: 0 });
+  });
+
+  it('takes the 30% of older links for on', () => {
+    expect(parseViewParams('tilt=30')).toEqual({ camera: {}, tilt: 15 });
   });
 
   it.each(['10', '100', '-15', '15.0', 'on', ''])('takes no tilt of %j', (tilt) => {

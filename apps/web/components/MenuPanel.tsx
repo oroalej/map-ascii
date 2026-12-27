@@ -1,6 +1,6 @@
 'use client';
 
-import type { RainChoice, TiltChoice, WindChoice } from '@atlas/renderer';
+import type { RainChoice, WindChoice } from '@atlas/renderer';
 import {
   FLASHLIGHT_ZOOM,
   seasonalWind,
@@ -28,7 +28,7 @@ import {
 import { useMenuStore } from '@/state/menu';
 import { QUALITY_CHOICES, useQualityStore } from '@/state/quality';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
-import { chooseTilt, TILT_CHOICES, useTiltStore } from '@/state/tilt';
+import { chooseTilt, TILT, useTiltStore } from '@/state/tilt';
 import { useMoment, usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
@@ -224,12 +224,12 @@ function TiltControl() {
     <Choices
       label="Tilt"
       title="Buildings and tall trees lean away from the middle of the screen, from close up"
-      value={String(choice)}
-      options={TILT_CHOICES.map((value) => ({
-        value: String(value),
-        label: value ? `${value}%` : 'Off',
-      }))}
-      onChoose={(next) => chooseTilt(Number(next) as TiltChoice)}
+      value={choice ? 'on' : 'off'}
+      options={[
+        { value: 'off', label: 'Off' },
+        { value: 'on', label: 'On' },
+      ]}
+      onChoose={(next) => chooseTilt(TILT[next])}
     />
   );
 }

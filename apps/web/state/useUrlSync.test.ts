@@ -145,9 +145,9 @@ it('takes the month from the URL, writes each new one into it, and drops today',
 it('writes each new tilt into the URL, and drops it when off or detached', () => {
   const push = vi.spyOn(window.history, 'pushState');
   const replace = vi.spyOn(window.history, 'replaceState');
-  for (const choice of [15, 30] as const) useTiltStore.setState({ choice });
+  for (const choice of [15, 0, 15] as const) useTiltStore.setState({ choice });
   vi.advanceTimersByTime(250);
-  expect(window.location.search).toBe('?lat=1&lng=2&z=15&tilt=30');
+  expect(window.location.search).toBe('?lat=1&lng=2&z=15&tilt=15');
   useTiltStore.setState({ choice: 0 });
   vi.advanceTimersByTime(250);
   expect(window.location.search).toBe('?lat=1&lng=2&z=15');
@@ -174,7 +174,7 @@ it('leaves the life of the map alone on Back and Forward, but for another month'
 });
 
 it('keeps the tilt through Back and Forward, and says so in the address', () => {
-  history('lat=1&lng=2&z=15&tilt=30');
+  history('lat=1&lng=2&z=15&tilt=15');
   expect(useTiltStore.getState().choice).toBe(0);
   vi.advanceTimersByTime(250);
   expect(window.location.search).not.toContain('tilt');
