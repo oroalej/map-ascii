@@ -2789,7 +2789,12 @@ describe('live motion preference', () => {
         return press.holds();
       };
       hold([x + 40, y]);
-      expect(heard).not.toHaveBeenCalled();
+      // Beside it, only a little cloud comes, which a click sends off.
+      expect(heard.mock.calls).toMatchObject([[{ kind: 'raincloud', comes: true }]]);
+      draw((at += 40));
+      input.intents!.tap(lamp, 'mouse');
+      expect(heard.mock.calls.slice(1)).toMatchObject([[{ kind: 'raincloud', comes: false }]]);
+      heard.mockClear();
       expect(drawn()[7]).toBeUndefined();
       hold()!.end(false);
       expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'outage', on: true, crowd: true });
@@ -2797,8 +2802,10 @@ describe('live motion preference', () => {
       expect(lit()).toBe(0);
       expect(drawn()[7]).toBeTypeOf('function');
       expect(atlas.getSurroundings().dark).toBe(true);
-      // There is one at a time.
+      // There is one at a time: with the lamp dark, a hold on it is one on the ground.
       hold();
+      expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'raincloud' });
+      heard.mock.calls.pop();
       run(39_000);
       expect(heard).toHaveBeenCalledOnce();
       run(1000);
