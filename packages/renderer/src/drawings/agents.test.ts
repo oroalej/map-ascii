@@ -1202,6 +1202,18 @@ it('keeps the rider of a motorcycle and a tricycle in sight as they brake, unles
       }
 });
 
+it('has a rower in a rowing boat, whichever way it heads, and nobody in one that is moored', () => {
+  const head = String(letter('@'));
+  const rowed = (text = '') => text.split(',').some((glyph, i) => !(i % 2) && glyph === head);
+  for (const zoom of [20.4, 21])
+    for (let k = 0; k < 16; k++) {
+      const ahead = at(Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8));
+      const boat = { kind: 'boat', vehicle: 'rowboat', ahead } as const;
+      expect(rowed(drawingOf(boat, zoom)), `${zoom} ${k}`).toBe(true);
+      expect(rowed(drawingOf({ ...boat, empty: true }, zoom)), `${zoom} ${k}`).toBe(false);
+    }
+});
+
 it('points a motorcycle and a tricycle the way they head, and blinks on the side they turn to', () => {
   for (const vehicle of ['motorcycle', 'tricycle'] as const)
     for (const side of ['left', 'right'] as const)

@@ -227,6 +227,32 @@ it('has two of the crew ride at the back of a garbage truck, or bags in it while
     }
 });
 
+it('gives whoever sits or stands on a craft a shoulder on both sides of the head, from close by', () => {
+  const crafts = [
+    ['rowboat', 0, 1],
+    ['motorboat', 0, 1],
+    ['banca', 0, 1],
+    ['jeepney', 2, 2],
+    ['garbagetruck', 0, 2],
+  ] as const;
+  for (const [craft, look, least] of crafts) {
+    const near = lines(craftStamp(craft, look, Math.PI / 2, sizes[0])).join('\n');
+    expect(near.match(/8@8/g)?.length, craft).toBeGreaterThanOrEqual(least);
+    expect(near.replaceAll('8@8', ''), craft).not.toContain('@');
+    expect(lines(craftStamp(craft, look, Math.PI / 2, sizes[1])).join(''), craft).not.toContain(
+      '8',
+    );
+  }
+  // On its way to the right there is room for one behind them too.
+  expect(
+    lines(craftStamp('garbagetruck', 0, 0, sizes[0]))
+      .join('\n')
+      .match(/8@8/g),
+  ).toHaveLength(2);
+  // Its bags have none.
+  expect(lines(craftStamp('garbagetruck', 1, 0, sizes[0])).join('')).not.toContain('8');
+});
+
 it('never turns a vehicle red all over as it brakes, however few characters it has', () => {
   const red: string[] = [];
   for (const craft of ['car', 'motorcycle', 'tricycle', 'jeepney', 'bus', 'truck'] as const)

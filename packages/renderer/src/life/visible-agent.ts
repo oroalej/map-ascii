@@ -96,7 +96,7 @@ export type VisibleAgent = {
   tow?: Towing;
   /** A vehicle whose engine is off, and so its headlights throw no light any more. */
   dim?: true;
-  /** One whose driver has got out. */
+  /** One whose driver has got out, or a boat with nobody in it. */
   empty?: true;
   /** What the engine of one does that has died in the flood, until it runs again. */
   engine?: Engine;

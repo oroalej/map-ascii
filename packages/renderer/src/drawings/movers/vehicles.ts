@@ -19,7 +19,15 @@ import {
   RESCUE_COLORS,
   smallMarks,
 } from '../rescue-boat';
-import { craftStamp, FACINGS, type FigureName, lamped, type Lamps, trailed } from '../stamps';
+import {
+  craftStamp,
+  FACINGS,
+  type FigureName,
+  lamped,
+  type Lamps,
+  type Made,
+  trailed,
+} from '../stamps';
 import { CREW, FIRE_CREW } from '../works';
 import { crushed, flashing, TOW_FRAME } from '../wreck';
 import { birdLook } from './animals';
@@ -113,6 +121,15 @@ const TRAILS = 0.25;
 /** What is in the tank of a harvester. */
 const GRAIN = 0xe8bc50;
 const TARPS = [Paint.blue, Paint.green, Paint.orange];
+
+/** One with nobody in it or on it: a bench is where they would be. */
+const emptied = (name: CraftType): Made => {
+  const { fine, ...made } = VEHICLES[name];
+  return {
+    ...made,
+    ...(fine && { fine: fine.map((plan) => plan.map((strip) => strip.replaceAll('o', 's'))) }),
+  };
+};
 
 /** The boat in the flooded streets, and whoever is in it (drawings/rescue-boat.ts). */
 function rescueBoat(pen: Pen, agent: VisibleAgent, look: RescueLook, x: number, y: number) {
@@ -318,10 +335,10 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
   pen.form = pen.stand?.craftForm(pen, name, look, lit);
   add(
     pen,
-    `${name}/${(way / ways) * 64}/${look}/${wake}/${stroke}${burning(lit)}${wreck ? wreck.end + dent : ''}${bare || ''}${half ?? ''}${trails ? 't' : ''}`,
+    `${name}/${(way / ways) * 64}/${look}/${wake}/${stroke}${burning(lit)}${wreck ? wreck.end + dent : ''}${bare || ''}${half ?? ''}${trails ? 't' : ''}${agent.empty ? 'e' : ''}`,
     () => {
       const [angle, cell] = [(way / ways) * 2 * Math.PI, [wide, tall] as const];
-      let plain = craftStamp(name, look, angle, cell, wake, stroke, bare ? TOW_FRAME : undefined);
+      let plain = craftStamp(name, look, angle, cell, wake, stroke, bare ? TOW_FRAME : agent.empty ? emptied(name) : undefined); // prettier-ignore
       if (wreck) plain = crushed(plain, angle, cell, VEHICLES[name], wreck.end, dent!);
       if (half !== undefined) plain = flashing(plain, half, angle, cell);
       if (trails) return trailed(plain, angle, tall / wide);

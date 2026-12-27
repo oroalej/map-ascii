@@ -133,7 +133,6 @@ const PARTS: Readonly<Record<string, readonly [Role, string]>> = {
   n: [Role.pale, ACROSS],
   v: [Role.spin, '+'],
   h: [Role.trim, 'O'],
-  o: [Role.skin, '@'],
   e: [Role.skin, '"'],
   d: [Role.shade, '='],
   m: [Role.lit, '^'],
@@ -165,6 +164,10 @@ export function framed(
   return { cols: wide, rows: rows + 2, cells };
 }
 
+/** Of somebody who sits or stands on a craft: `o` in its plan. */
+const HEAD = [Role.skin, '@'] as const;
+/** From how many meters a character on, shoulders are no more than a character with the head. */
+export const SHOULDERS = 0.45;
 /** How far to its sides a hull reaches `u` of the way along it, stern to bow, as a share of its width. */
 const hull = (u: number) => 1 - Math.abs(2 * u - 1) ** 2.4;
 /** Boats' hulls as a share of their width; a banca's is slender, between its outriggers. */
@@ -330,6 +333,7 @@ export function craftStamp(
     }
     // A windshield bulges ahead.
     if (letter === 'V' && way < 2) return [Role.glass, v < 0.5 === !way ? '\\' : '/'];
+    if (letter === 'o') return HEAD;
     const part = PARTS[letter] ?? (beam ? PARTS.B : undefined);
     return part && (letter === 'm' || letter === 'Q' ? part : drawnAs(part));
   };
@@ -360,12 +364,33 @@ export function craftStamp(
     for (let i = 0; i < parts.length; i++) if (parts[i] && apart(i) < apart(at)) at = i;
     return at;
   };
+  /** Whether one sees more of whoever sits or stands on it than their heads. */
+  const close = wide < SHOULDERS;
+  // Whoever is at the oars or the rudder is there even where they would fall between two characters.
+  const helm = beam && (outlined || close) ? fine?.[look % fine.length]!.find((strip) => strip.includes('o')) : undefined; // prettier-ignore
+  if (helm && !parts.includes(HEAD))
+    parts[nearest(((helm.indexOf('o') + 0.5) / helm.length - 0.5) * length, 0)] = HEAD;
   // At the back of a garbage truck its crew ride along, or there are bags in it.
   const aboard = new Set<number>();
+  // Room for a shoulder behind the head, where that is what is behind it on the screen.
+  const inward = close && !look && ax > ay ? 3 : 1;
   if (garbage)
-    for (const side of [-0.25, 0.25]) aboard.add(nearest((along - length) / 2, side * width));
+    for (const side of [-0.25, 0.25])
+      aboard.add(nearest((inward * along - length) / 2, side * width));
   // Nobody is on a roller that only stands by.
   if (craft === 'roller' && !look && length > along * 2.2) aboard.add(nearest(0, 0));
+  // A shoulder to each side of every head; but not of the bags of a truck that is open.
+  const shoulders = new Set<number>();
+  if (close && !(garbage && look)) {
+    // A head is one character, however many it would cover.
+    const heads = parts.flatMap((part, i) =>
+      aboard.has(i) || (part === HEAD && (i % cols === 0 || parts[i - 1] !== HEAD)) ? [i] : [],
+    );
+    for (const at of heads)
+      for (const next of [at - 1, at + 1])
+        if (Math.floor(next / cols) === Math.floor(at / cols) && !heads.includes(next))
+          shoulders.add(next);
+  }
   // One lamp at each corner, whichever character is nearest to it.
   const lamps = new Map<number, Role>();
   // At a character or two its paint is all there is to see.
@@ -382,6 +407,7 @@ export function craftStamp(
   const coach = craft === 'coach';
   return framed(cols, rows, (col, row) => {
     const part = parts[row * cols + col];
+    if (shoulders.has(row * cols + col)) return [Role.accent, '8'];
     if (!part || part[0] === Role.foam) return part;
     if (cols * rows > 1 && aboard.has(row * cols + col))
       return [Role.crown, look ? '&' : wide < 0.9 ? '@' : 'o'];

@@ -47,6 +47,17 @@ describe('standCraft', () => {
         }
     }
   });
+  it('raises the shoulders of a rower together with the head', () => {
+    const flat = flatCraft('rowboat', 0, 0.29);
+    const up = standCraft(flat, { craft: 'rowboat', look: 0, angle: 0, cell: [0.29, 0.48], lean: [0, -4], reach: [0, VEHICLES.rowboat.height] }); // prettier-ignore
+    const rows = textOf(up);
+    const row = rows.findIndex((line) => line.includes('8@8'));
+    expect(row).toBeGreaterThanOrEqual(0);
+    expect(rows.join('').match(/@/g)).toHaveLength(1);
+    const at = row * up.cols + rows[row]!.indexOf('@');
+    expect(up.highs[at - 1]).toBe(up.highs[at]);
+    expect(up.highs[at + 1]).toBe(up.highs[at]);
+  });
   it('shows windows, passengers and wheels under the roof of a bus', () => {
     const flat = flatCraft('bus', 0, 0.34);
     const up = standCraft(flat, { craft: 'bus', look: 0, angle: 0, cell: [0.34, 0.56], lean: [0, -8], reach: [0, 3.2] }); // prettier-ignore

@@ -4,6 +4,7 @@ import {
   carve,
   craft,
   crew,
+  hasShoulders,
   isFar,
   placeOn,
   poseOn,
@@ -135,7 +136,7 @@ function galley(stage: Stage, { route, gone, pace, own }: Sailing) {
       [11, 0],
       [9, 1],
     ] as const)
-      stage.mark(...placeOn(pose, u, v), '@', 0xe4ebf5);
+      crew(stage, pose, u, v, 0xb9c1cf, 0xe4ebf5);
   // The bowsprit.
   stage.line(placeOn(pose, length / 2, 0), placeOn(pose, length / 2 + 4, 0), 0xd49a58);
   const breath = stage.still ? 1 : 0.9 + 0.1 * Math.sin(stage.time * 1.7 + own * 3);
@@ -279,6 +280,9 @@ export function image(stage: Stage, { x, y }: Pose) {
 
 /** What those who paddle wear. */
 const SHIRTS: readonly Ink[] = [0xffd23f, 0xff6b4a, 0xffffff, 0xf2e2b8, 0x8fc0f0];
+/** Some of them have a straw hat on. */
+const STRAW = 0xf5d978,
+  HAIR = 0xe0a070;
 /** A slender boat, and `heads` paddlers one behind the other who dip together, now left, now right. */
 export function paddled(
   stage: Stage,
@@ -305,7 +309,9 @@ export function paddled(
     const u = ((i + 0.5) / shown - 0.5) * length * 0.8;
     const side = i & 1 ? 1 : -1;
     if (stage.wide < 1.6) oar(stage, pose, u, side * width * 0.4, 1.3, stroke);
-    stage.mark(...placeOn(pose, u, 0), i % 2 ? '@' : '0', SHIRTS[(own + i) % SHIRTS.length]!);
+    const shirt = SHIRTS[(own + i) % SHIRTS.length]!;
+    if (hasShoulders(stage)) crew(stage, pose, u, 0, shirt, i % 2 ? STRAW : HAIR);
+    else stage.mark(...placeOn(pose, u, 0), i % 2 ? '@' : '0', shirt);
   }
 }
 
@@ -416,7 +422,7 @@ function banca(stage: Stage, { route, gone, pace, own }: Sailing) {
   if (stage.wide < 1.6)
     [2.9, -2.9].forEach((u, i) => {
       oar(stage, pose, u, (i ? 1 : -1) * beam * 0.4, 1.5, stroke);
-      crew(stage, pose, u, 0, 0xf2f2f2, i ? 0xf5d978 : 0xe0a070);
+      crew(stage, pose, u, 0, 0xf2f2f2, i ? STRAW : HAIR);
     });
 }
 /** One drawn up on the bank, empty, dark inside. */
