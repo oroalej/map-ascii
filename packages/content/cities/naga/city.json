@@ -11291,6 +11291,17 @@
       "high": 9.6,
       "hours": ["05:30", "00:00"],
       "source": "Google Street View picture from the project's owner, received 2026-12-27, dated 2026: the screen beside Landbank on Panganiban Drive, seen from the Naga Rotonda, with an enrollment ad for 2025-2026; on by day. In the city government's picture of 2023-02-02 its frame is still empty (https://www2.naga.gov.ph/wp-content/uploads/2023/02/rotunda.jpg). Its place and size are measured from the picture against OpenStreetMap, so they may be a few meters off. Its hours and other ads are made up."
+    },
+    {
+      "id": "panganiban-bridge",
+      "at": [123.186628, 13.622921],
+      "facing": 106,
+      "foot": 5.5,
+      "width": 9.1,
+      "tall": 7.3,
+      "high": 10,
+      "hours": ["05:30", "00:00"],
+      "source": "Google Street View picture from the project's owner, received 2026-12-27 (2026 in its watermark): on the roof of the corner building at the west end of Panganiban Bridge (OpenStreetMap way 23664830), on by day. That it is an LED screen and no tarpaulin is a guess from the picture: two ads blend into each other on it while all around it is sharp, and it has no lamps. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its hours and ads are made up."
     }
   ],
   "billboards": [
@@ -11303,6 +11314,7 @@
       "low": 9.7,
       "top": 18.8,
       "single": true,
+      "lamps": { "top": [0.08, 0.43, 0.77], "foot": [0.87], "reach": 1 },
       "source": "Google Street View picture from the project's owner, received 2026-12-27: on the roof of the bank building at the south end of Magsaysay Avenue (OpenStreetMap way 23675139), seen from the Naga Rotonda. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
@@ -11314,6 +11326,7 @@
       "low": 7,
       "top": 11.8,
       "single": true,
+      "lamps": { "top": [0.04, 0.28, 0.54, 0.77], "reach": 0.6 },
       "source": "Google Street View picture from the project's owner, received 2026-12-27 (2026 in its watermark): the lower of two over each other on a roof on the south side of Panganiban Drive, behind the traffic police office at the Naga Rotonda. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
@@ -11325,6 +11338,7 @@
       "low": 12.1,
       "top": 19.4,
       "single": true,
+      "lamps": { "top": [0.02, 0.29, 0.52, 0.79], "reach": 2 },
       "source": "Google Street View picture from the project's owner, received 2026-12-27 (2026 in its watermark): the upper of two over each other on a roof on the south side of Panganiban Drive, behind the traffic police office at the Naga Rotonda. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
@@ -11358,18 +11372,8 @@
       "low": 8.1,
       "top": 15.4,
       "single": true,
+      "lamps": { "foot": [0.36, 0.64, 0.87], "reach": 1 },
       "source": "Google Street View picture from the project's owner, received 2026-12-27 (2026 in its watermark): over the shops on the south side of Panganiban Drive, just east of the crossing with Misericordia and Lerma streets. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
-    },
-    {
-      "id": "panganiban-bridge",
-      "at": [123.186628, 13.622921],
-      "facing": 106,
-      "width": 9.1,
-      "foot": 5.5,
-      "low": 6.4,
-      "top": 13.7,
-      "single": true,
-      "source": "Google Street View picture from the project's owner, received 2026-12-27 (2026 in its watermark): on the roof of the corner building at the west end of Panganiban Bridge (OpenStreetMap way 23664830). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
       "id": "roxas-east",
@@ -11379,6 +11383,7 @@
       "low": 11.1,
       "top": 17.2,
       "single": true,
+      "lamps": {},
       "source": "Google Street View picture from the project's owner, received 2026-12-27: on tall posts behind a battery shop, north side of the highway (Roxas Avenue). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
@@ -11389,6 +11394,7 @@
       "low": 10.1,
       "top": 17.8,
       "single": true,
+      "lamps": { "top": [0.3, 0.65], "reach": 2.5 },
       "source": "Google Street View picture from the project's owner, received 2026-12-27: on posts on the north side of the highway (Roxas Avenue), across from a gas station. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
@@ -11399,6 +11405,7 @@
       "low": 5.2,
       "top": 14.3,
       "single": true,
+      "lamps": { "top": [0.34, 0.74], "reach": 1 },
       "source": "Google Street View picture from the project's owner, received 2026-12-27 (2026 in its watermark), with an ad for the Peñafrancia Festival of 2025: on the west side of the highway in Mabolo, before the bridge, on concrete posts at the Barangay Hall (OpenStreetMap way 23671204). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
@@ -11409,6 +11416,7 @@
       "low": 2.6,
       "top": 10.8,
       "single": true,
+      "lamps": {},
       "source": "Google Street View picture from the project's owner, received 2026-12-27: on the north bank in Tabuco, on the east side of the highway at the end of Mabolo Bridge. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
@@ -11420,6 +11428,7 @@
       "low": 13.3,
       "top": 24.1,
       "empty": true,
+      "lamps": { "top": [0.25, 0.56, 0.88], "reach": 0.5 },
       "source": "Google Street View picture from the project's owner, received 2026-12-27: the empty frame, for rent, the western of two side by side over the Fiesta Hotel, General Luna Street near the public market, at the back of its roof (OpenStreetMap way 23664386). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture."
     },
     {
@@ -11431,6 +11440,7 @@
       "low": 16,
       "top": 25.1,
       "single": true,
+      "lamps": { "top": [0.18, 0.45, 0.88], "reach": 0.5 },
       "source": "Google Street View picture from the project's owner, received 2026-12-27: the eastern of two side by side over the Fiesta Hotel, General Luna Street near the public market, at the back of its roof (OpenStreetMap way 23664386). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
@@ -11442,6 +11452,7 @@
       "low": 8.7,
       "top": 15.1,
       "empty": true,
+      "lamps": { "top": [0.15, 0.45, 0.83], "reach": 1.5 },
       "source": "Google Street View picture from the project's owner, received 2026-12-27: the empty frame, for rent, on the roof north of the Philippine National Bank, General Luna Street (OpenStreetMap way 23662856). It held two boards over each other when they were offered on 2021-05-27 (https://pinoybillboards.blogspot.com/2021/05/billboard-in-naga-centro-1.html and -2.html), 40 by 20 and 30 by 20 feet. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture."
     },
     {
@@ -11453,6 +11464,7 @@
       "low": 14.7,
       "top": 23.9,
       "single": true,
+      "lamps": { "top": [0.1, 0.42], "foot": [0.24], "reach": 1 },
       "source": "Google Street View picture from the project's owner, received 2026-12-27: at the west end of the roof of the 999 store, P. Burgos Street at Plaza Quezon (OpenStreetMap way 23674978). It was offered on 2021-05-27 as 50 by 30 feet (https://pinoybillboards.blogspot.com/2021/05/billboard-in-naga-centro-3.html). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {

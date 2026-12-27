@@ -19,8 +19,8 @@ import { createTexture, setChangedUniforms, type CellTargets, type GL } from '..
 import type { Programs } from '../gpu-context';
 import { ROW_PAIR } from '../life/config';
 import { inRow, type StreetFixture } from '../life/fixtures';
-import { Form } from '../life/lamp-shadows';
-import { ENDS, PANEL, reachOf, SOURCES } from '../life/light-sources';
+import { FLOODS, Form } from '../life/lamp-shadows';
+import { ENDS, floodReach, PANEL, reachOf, SOURCES } from '../life/light-sources';
 import { LampState, LAMP_TINTS } from '../life/lights';
 import { STREAK } from '../life/streaks';
 import { optionalProgram, type AheadLink } from '../optional-programs';
@@ -40,8 +40,8 @@ export const LIGHT = {
   most: 48,
 } as const;
 /** Numbers a light: `a_at`, `a_size`, `a_left`, `a_right`, `a_form` and `a_more`, and 1 for a pair of lamps (light-field.ts). */
-const PARTS = [4, 4, 3, 3, 3, 3] as const;
-export const STRIDE = 21;
+const PARTS = [4, 4, 4, 4, 3, 3] as const;
+export const STRIDE = 23;
 const list = new Float32Array(LIGHT.most * STRIDE);
 
 const averageOf = (colors: readonly (readonly number[])[]) =>
@@ -119,22 +119,33 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
     windows = 0,
     both,
     pair,
+    floods,
   }: Shine) => {
     // prettier-ignore
     const { high, size } = source;
     const candela = source.candela * share * shows;
     // A line of flames is as strong as all of it together, from where it is a point.
-    const reach = reachOf({ high, candela: both ? 2 * half * candela : candela }, ENDS);
+    const reach = floods
+      ? floodReach({ high, candela }, FLOODS.beam, floods.heads & 7, ENDS)
+      : reachOf({ high, candela: both ? 2 * half * candela : candela }, ENDS);
     if (!reach) return;
     const spot = place(at);
     const [x, y] = [spot.x + (way[0] * ahead) / metersPerPx, spot.y + (way[1] * ahead) / metersPerPx]; // prettier-ignore
     const far = (reach + half) / metersPerPx;
     if (x < -far || y < -far || x > view.width + far || y > view.height + far) return;
-    const form = both ? Form.line : widens ? Form.beam : way === NOWHERE ? Form.round : Form.panel;
+    const form = floods
+      ? Form.flood
+      : both
+        ? Form.line
+        : widens
+          ? Form.beam
+          : way === NOWHERE
+            ? Form.round
+            : Form.panel;
     lights.push({
       // From where its light ends: one that reaches far counts also while it is out of the view.
       off: Math.hypot(x - view.width / 2, y - view.height / 2) - far,
-      parts: [x, y, ...way, reach, half, high, candela, ...left, ...right, widens, windows, form, size, near, WARM, pair ? 1 : 0], // prettier-ignore
+      parts: [x, y, ...way, reach, half, high, candela, ...left, floods?.heads ?? 0, ...right, floods?.before ?? 0, floods?.widens ?? widens, windows, form, size, floods?.near ?? near, WARM, pair ? 1 : 0], // prettier-ignore
     });
   };
   for (const { at, way, width, tall, high, columns } of screens) {

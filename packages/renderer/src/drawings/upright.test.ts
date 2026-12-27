@@ -9,6 +9,7 @@ import {
   FITTED,
   KINDS,
   NOTHING,
+  PATTERNED,
   Upright,
   uprightFragment,
   uprightVertex,
@@ -16,7 +17,15 @@ import {
 import { copyPicks, Marked, type DrawingFrame } from './frame';
 import type * as TiltModule from './tilt';
 import { shownOf } from './tilt';
-import { drawUprights, pictures, tileAround, Uprights, UPRIGHT_STRIDE } from './upright';
+import {
+  drawUprights,
+  PATTERN,
+  patterned,
+  pictures,
+  tileAround,
+  Uprights,
+  UPRIGHT_STRIDE,
+} from './upright';
 
 vi.mock('../optional-programs', () => ({ optionalProgram: vi.fn() }));
 vi.mock('../gpu', async (load) => ({
@@ -295,4 +304,19 @@ it('is given all that its shaders ask for', () => {
   const given = Object.keys(vi.mocked(setChangedUniforms).mock.calls[0]![1]);
   const shaders = uprightVertex + uprightFragment;
   for (const name of given) expect(shaders).toContain(name);
+});
+
+it('has a piece that is lit in parts say so in one number, a line as a sheet', () => {
+  const steps = Array.from({ length: PATTERN.across * PATTERN.down }, (_, i) => i % (PATTERN.steps + 1)); // prettier-ignore
+  const lit = patterned(steps);
+  // As a card has it still, and apart from how brightly all of a piece is lit.
+  expect(Math.fround(lit)).toBe(lit);
+  expect(patterned(steps.map(() => 0))).toBe(-PATTERNED);
+  expect(patterned(steps.map(() => PATTERN.steps))).toBeGreaterThan(-(2 ** 24));
+  const uprights = list();
+  const [a, b, c] = [uprights.at([NAGA.lng, NAGA.lat]), [9, 9, 0], [0, 0, 9]] as const;
+  uprights.sheet(a, b, c, { front: 'ad', lit });
+  uprights.line(a, b, { lit });
+  uprights.line(a, b, { lit: 0.5 });
+  expect(records(uprights).map((one) => one[11])).toEqual([lit, lit, -0.5]);
 });

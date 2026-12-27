@@ -9,13 +9,13 @@ import { boxOf, steady, type Character } from '../drawings/board-top';
 import { drawUprights, tileAround, Uprights } from '../drawings/upright';
 import { gustAt } from '../life/gusts';
 import type { Board as Standing } from '../drawings/pole-shadows';
-import { TARP } from '../life/light-sources';
 import type { LngLatBounds } from '../life/procession';
 import type { Meters } from '../life/sky';
 import type { Shine } from '../screens/sources';
 import type { SightScene } from '../storm/sights';
 import { metersOf, placeOf } from '../storm/below';
 import { ADS, adOf, BOARD_PICTURES } from './ads';
+import { lampsOf, lightingOf, shinesOf, stackOf, type Lighting } from './lamps';
 import { raiseBoard, sizeOf, STEEL, waysOf, type Side, type Tarp, type Tarps } from './raise';
 
 export const TORN = {
@@ -76,6 +76,7 @@ type Board = Omit<BillboardLook, 'id' | 'width' | 'low' | 'top' | 'foot'> &
   Standing & {
     id: string;
     nth: number;
+    lighting: Lighting;
     /** Tears off since then, from that side, over there; and what of it has been heard. */
     torn?: { since: number; side: Side; to: Meters; heard: number } | undefined;
     /** What it does in the storm that blows, or has blown until lately. */
@@ -113,6 +114,7 @@ export class Billboards {
     looks: readonly BillboardLook[],
     private readonly seed: number,
   ) {
+    const sizes = looks.map((look) => ({ ...look, ...sizeOf(look) }));
     this.boards = looks.map((look, nth) => {
       const size = sizeOf(look);
       return {
@@ -122,6 +124,7 @@ export class Billboards {
         half: size.width / 2,
         posts: (size.width / 2) * STEEL.posts,
         nth,
+        lighting: lightingOf(size, lampsOf(look), stackOf(sizes[nth]!, sizes)),
         pressed: -9,
         heard: -99,
         had: [0, 0],
@@ -172,7 +175,7 @@ export class Billboards {
       const [first] = this.shown;
       if (first) this.list.begin(tileAround({ lng: first.at[0], lat: first.at[1] }));
       for (const { board, powered, tarps } of poses)
-        raiseBoard(this.list, board, tarps, powered, character);
+        raiseBoard(this.list, board, tarps, board.lighting, powered, character);
       this.glow = poses.flatMap(({ board, powered, tarps }) =>
         powered ? glowOf(board, tarps) : [],
       );
@@ -349,19 +352,27 @@ export class Billboards {
   }
 }
 
-/** The light that comes off its tarps, to either side: none off one that is rolled down or gone. */
+/** The light that comes off its tarps, to either side, none off one that is rolled down or gone; and that of its lamps. */
 function glowOf(board: Board, tarps: Tarps): Shine[] {
   const { out } = waysOf(board);
-  const { at, half, low, top } = board;
-  const [high, size] = [(low + top) / 2, top - low];
+  const { at, half, lighting } = board;
+  const upOf = (tarp?: Tarp) =>
+    !tarp || tarp.loose || tarp.torn !== undefined ? 0 : (tarp.up ?? 1);
   return tarps.flatMap((tarp, side): Shine[] => {
-    if (!tarp || tarp.loose || tarp.torn !== undefined) return [];
-    const candela = TARP * 2 * half * size * (tarp.up ?? 1);
-    if (!candela) return [];
+    if (!tarp) return [];
+    const up = upOf(tarp);
     const { ink } = ADS[tarp.ad]!;
     const color = [ink >> 16, (ink >> 8) & 255, ink & 255].map((one, i) => within([one / 255, GLOW.lamp[i]!], GLOW.lamps)); // prettier-ignore
     const way = side ? ([-out[0], -out[1]] as const) : out;
-    return [{ at, way, half, source: { high, candela, size }, colors: [color, color] }];
+    return shinesOf(
+      { at, way, half },
+      board,
+      lighting,
+      up,
+      color,
+      GLOW.lamp,
+      upOf(tarps[1 - side]) > 0,
+    );
   });
 }
 
