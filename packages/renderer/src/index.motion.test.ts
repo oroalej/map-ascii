@@ -2709,7 +2709,7 @@ describe('live motion preference', () => {
       expect([reads.length, heard.mock.calls.length]).toEqual([1, 0]);
       run(3000);
       reads[0]!();
-      expect(heard.mock.calls.map(([{ kind, on }]) => [kind, on])).toEqual([['lamp', false], ['lamp', true], ['lamp', false]]); // prettier-ignore
+      expect(heard.mock.calls).toMatchObject([false, true, false].map((on) => [{ kind: 'lamp', on }])); // prettier-ignore
       // The next ones wait for nothing; by their own clock they are quick, though the map is not.
       run(3000);
       click(450);

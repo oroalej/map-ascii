@@ -254,7 +254,10 @@ it('shows a candle or a flashlight over one house after another, while it is dar
   const shown = homes();
   expect(shown.length).toBeGreaterThan(8);
   expect(shown.length).toBeLessThan(28);
-  expect(new Set(shown.map(({ bubble }) => bubble!.mood))).toEqual(new Set(['candlelit', 'torch']));
+  // One of every three is a flashlight.
+  const moods = shown.map(({ bubble }) => bubble!.mood);
+  for (let at = 0; at + 3 <= moods.length; at += 3)
+    expect(moods.slice(at, at + 3).sort()).toEqual(['candlelit', 'candlelit', 'torch']);
   // Each over another house, in its middle.
   expect(new Set(shown.map(({ at }) => at.join())).size).toBe(shown.length);
   for (const spot of shown) {
