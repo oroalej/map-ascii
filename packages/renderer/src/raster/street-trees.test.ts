@@ -8,7 +8,7 @@ import {
   vergeOf,
   type PlantingGround,
 } from './street-trees';
-import { EXTENT, insidePolygon, metersPerUnit, type TilePoint } from './tile-space';
+import { EXTENT, insidePolygon, metersPerUnit, tileToLngLat, type TilePoint } from './tile-space';
 
 const TILE = { z: 16, x: 55200, y: 30180 };
 const UNIT = metersPerUnit(TILE);
@@ -137,6 +137,17 @@ describe('what is planted', () => {
         for (const b of below)
           expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.8 * (a.radius + b.radius));
     }
+  });
+  it('hides no billboard from its front, and grows on behind it', () => {
+    const [x, y] = [2048, 2000 - m(4 + STREET_TREES.verge + 5)];
+    const at = tileToLngLat(TILE, { x, y });
+    const before = (facing: number) => {
+      const trees = planted('highway', { hoardings: [{ at, facing, width: 15 }] });
+      return trees.filter((tree) => tree.y < 2000 && Math.abs(tree.x - x) < m(7.5));
+    };
+    // To the south, across the verge and the street; or away from both.
+    expect(before(180)).toEqual([]);
+    expect(before(0).length).toBeGreaterThan(0);
   });
   it('is none where the pack plants none', () => {
     const none = { highway: { ...PLACES.highway!, planted: 0 } };

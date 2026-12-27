@@ -89,6 +89,8 @@ it('has the posts in the street and the trunks of trees, each once', () => {
   // The second tile has one of the first's too.
   const tiles = [grove(tree(0, 8), tree(8, 30), tree(16, 1.2)), grove(tree(8, 30)), { tile, mesh: {} }]; // prettier-ignore
   const found = stillCasters(fixtures, tiles, tile);
+  // And those of a billboard, once.
+  expect(stillCasters(fixtures, tiles, tile, [[0.5, 0.5], [0.5, 0.5]])).toHaveLength(found.length + 1); // prettier-ignore
   expect(found.map(at)).toEqual([[0, 0], [10, 0], [20, 0], [0, 5], [8, 5]]); // prettier-ignore
   const [post, , , thin, thick] = found.map(({ half }) => half);
   expect(post).toBe(SHADE.post);

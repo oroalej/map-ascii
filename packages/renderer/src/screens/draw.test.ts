@@ -39,7 +39,14 @@ const frame = (over: object = {}) =>
 const out = new Float32Array(LIGHT.most * STRIDE);
 const red = [1, 0, 0],
   blue = [0, 0, 1];
-const screen = { at: [0, 0], way: [0, 1], width: 10, high: 9, columns: [red, red, blue, blue] };
+const screen = {
+  at: [0, 0],
+  way: [0, 1],
+  width: 10,
+  tall: 5,
+  high: 9,
+  columns: [red, red, blue, blue],
+};
 const lamp = (over: object = {}, lng = 0) => ({
   kind: 'streetlight',
   style: 'bulb',
@@ -56,6 +63,9 @@ it('gives a screen the colors of its two halves, and lights the ground before it
   expect(count({ screens: [screen] })).toBe(1);
   expect([...out.slice(0, 7)]).toEqual([400, 200, 0, 1, LIGHT.reach, 5, 9]);
   expect([...out.slice(8, 14)]).toEqual([...red, ...blue]);
+  // A small one doesn't light as far.
+  count({ screens: [{ ...screen, width: 4.5, tall: 2.5 }] });
+  expect(out[4]).toBeCloseTo(LIGHT.reach / 2);
   // A dark one has no light.
   expect(count({ screens: [{ ...screen, columns: undefined }] })).toBe(0);
 });

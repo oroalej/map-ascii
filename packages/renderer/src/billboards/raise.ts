@@ -27,8 +27,13 @@ export type Tarp = {
   /** What came off: held by one edge, or loose. In m from the board's middle, east, south and up. */
   loose?: { corner: Spot; along: Spot; up: Spot; lies?: boolean } | undefined;
 };
+/** Those of its two sides, of its front alone, or of neither. */
+export type Tarps = readonly [Tarp?, Tarp?];
 export type Board = Omit<BillboardLook, 'id'>;
 export type Side = 0 | 1;
+
+/** How wide a board is, and how high up its steel begins and its lower and upper edge are, m. */
+export const sizeOf = ({ width = BILLBOARD.width, low = BILLBOARD.low, top = BILLBOARD.top, foot = 0 }: Pick<Board, 'width' | 'low' | 'top' | 'foot'>) => ({ width, low, top, foot }); // prettier-ignore
 
 /** The way along a board for whoever is before its front, to the right, and the way that faces; east and south. */
 export function waysOf({ facing }: Pick<Board, 'facing'>) {
@@ -40,11 +45,11 @@ export function waysOf({ facing }: Pick<Board, 'facing'>) {
 export function raiseBoard(
   list: Uprights<BoardPicture>,
   board: Board,
-  tarps: readonly [Tarp, Tarp?],
+  tarps: Tarps,
   powered: boolean,
 ) {
-  const { at, width = BILLBOARD.width, single } = board;
-  const { low, top } = BILLBOARD;
+  const { at, single } = board;
+  const { width, low, top, foot } = sizeOf(board);
   const { along, out } = waysOf(board);
   const [x, y] = list.at(at);
   /** So many m to the right of its middle, out of its front, and up. */
@@ -56,11 +61,13 @@ export function raiseBoard(
   const half = width / 2,
     post = half * STEEL.posts;
   for (const right of [-post, post]) {
-    list.line(spot(right, 0, 0), spot(right, 0, low), { ink: STEEL.ink, thick: true });
+    list.line(spot(right, 0, foot), spot(right, 0, low), { ink: STEEL.ink, thick: true });
     if (single)
-      list.line(spot(right, -STEEL.leans, 0), spot(right, 0, top - 1), { ink: STEEL.dim });
+      list.line(spot(right, -STEEL.leans, foot), spot(right, 0, top - 1), { ink: STEEL.dim });
   }
-  list.sheet(spot(-post, 0, 1.2), spot(post, 0, 1.2), spot(-post, 0, low), { front: 'truss', every: 4.5, ink: STEEL.dim }); // prettier-ignore
+  // Where its lower edge is right over the roof there is no room for one.
+  if (low > foot + 1.8)
+    list.sheet(spot(-post, 0, foot + 1.2), spot(post, 0, foot + 1.2), spot(-post, 0, low), { front: 'truss', every: 4.5, ink: STEEL.dim }); // prettier-ignore
 
   const panel = (side: Side, from: number, to: number) => {
     const way = side ? -1 : 1;

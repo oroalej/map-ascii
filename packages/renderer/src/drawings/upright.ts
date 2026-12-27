@@ -74,7 +74,11 @@ export class Uprights<Name extends string = string> {
   /** Once they are `sorted`: where each begins, from north to south, and how far the longest goes on. */
   private tops?: { from: Float32Array; longest: number } | undefined;
 
-  constructor(readonly pictures: Pictures<Name>) {}
+  /** Those that are drawn `over` others lie right on what stands there already, as a picture on its board. */
+  constructor(
+    readonly pictures: Pictures<Name>,
+    readonly over = false,
+  ) {}
 
   /** Starts over, for things in and around a tile: any that is near will do. */
   begin(tile: TileId) {
@@ -313,6 +317,7 @@ export function drawUprights(
     u_place,
     u_stamps: stamps,
     u_places: places,
+    u_over: uprights.over,
   });
 }
 
@@ -351,6 +356,7 @@ export function raise(
       u_lamps: lighting.u_lampShow * Math.min(1, Math.max(0, 1.5 - 2 * lighting.u_lampDay)),
       u_day: frame.daylight * (1 - 0.4 * (frame.weather.gloom ?? frame.weather.rain)),
       u_tells: false,
+      u_over: false,
       ...given,
     },
     programs.fullUniforms,
