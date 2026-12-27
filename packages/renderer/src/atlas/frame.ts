@@ -6,6 +6,7 @@ import { cellStep, stepCell } from '../density';
 import { FIREWORKS } from '../fireworks-layout';
 import { isFocused } from '../focus';
 import type { BootStage } from '../gpu-context';
+import type { VisibleAgent } from '../life/visible-agent';
 import { lateLife } from '../late-loader';
 import { cursorWindOf } from '../life/cursor-effects';
 import { moonShown } from '../life/moon';
@@ -76,6 +77,19 @@ const SETTLE_MS = 150;
 const FIELDS_MS = 3;
 const NO_POSTS: readonly never[] = [];
 
+/** Everybody who is drawn, with those who walk in a scene of the timeline or at an event. */
+const withStaged = (
+  atlas: AtlasState,
+  playing: ReturnType<typeof sceneNow>,
+): readonly VisibleAgent[] => {
+  const agents = agentsShown(atlas);
+  const staged = [
+    ...(atlas.events.festive?.walking ?? []),
+    ...((playing && atlas.timeline.scenes?.walking(playing.of)) || []),
+  ];
+  return staged.length ? [...agents, ...staged] : agents;
+};
+
 /** All that the drawings go by in this frame, once they have come. */
 const drawnNow = (
   atlas: AtlasState,
@@ -114,7 +128,7 @@ const drawnNow = (
       grid: cells.grid,
       placement: cells.placement,
       layers: layersShown(atlas)!,
-      agents: agentsShown(atlas),
+      agents: withStaged(atlas, playing),
       // Known before anything is drawn: whoever is left out has no shadow either.
       staged: events.festive?.draws,
       followed: atlas.travel.ride?.find(people.lifeAgents)?.agent,
@@ -142,12 +156,9 @@ const drawnNow = (
       screenSteel: atlas.screens.all?.drawSteel,
       venues: venuesNow(atlas),
       raised: inPast(atlas) ? undefined : atlas.raised.all,
-      boards: tilt && [
-        ...(atlas.billboards.all?.standing ?? []),
-        ...(atlas.screens.all?.standing ?? []),
-      ],
+      boards: [...(atlas.billboards.all?.standing ?? []), ...(atlas.screens.all?.standing ?? [])],
       boardPosts: [
-        (tilt && atlas.billboards.all?.any && atlas.billboards.all.posts) || NO_POSTS,
+        (atlas.billboards.all?.any && atlas.billboards.all.posts) || NO_POSTS,
         atlas.screens.all?.posts ?? NO_POSTS,
       ],
       boardLights: atlas.billboards.all?.glow,
@@ -251,7 +262,7 @@ const drawOver = (
   stepScreens(atlas, time);
   // They are drawn with what stands still, and change no more often.
   if (fresh && !lifeActive(atlas)) stepRaised(atlas, []);
-  if (fresh) stepBillboards(atlas, !!tiltOf(atlas.tilt, v), weather.wind);
+  if (fresh) stepBillboards(atlas, weather.wind);
   const drawn = drawnNow(atlas, now, v, time, weather, playing, told, fresh);
   let printVehicles: (() => void) | undefined;
   asciiPass(gl, picture.programs, scene, picture.targets, {

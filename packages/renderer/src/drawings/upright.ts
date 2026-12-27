@@ -78,6 +78,8 @@ export class Uprights<Name extends string = string> {
   constructor(
     readonly pictures: Pictures<Name>,
     readonly over = false,
+    /** Whether they hang so high that from right above they hide whoever goes by under them, as a crown does. */
+    readonly aloft = false,
   ) {}
 
   /** Starts over, for things in and around a tile: any that is near will do. */
@@ -144,9 +146,31 @@ export class Uprights<Name extends string = string> {
 
   /**
    * A line a character wide, as a pole or a wire, which sags so many m in its middle. One that is
-   * `thick` keeps the ground beside it clear.
+   * `thick` keeps the ground beside it clear, and may be `lit` as a flat piece is.
+   * It is of the characters of a stroke, of one `glyph`, or has the words of a picture (its large one's
+   * first row) in its middle, and to its ends what they begin with: from right above, and not where the
+   * map leans so far that what hangs from it, on its right, is seen.
    */
-  line(from: Spot, to: Spot, { ink = PALE, sag = 0, glyph = 0, thick = false } = {}) {
+  line(
+    from: Spot,
+    to: Spot,
+    {
+      ink = PALE,
+      sag = 0,
+      glyph = 0,
+      words,
+      thick = false,
+      lit = 0,
+    }: {
+      ink?: number;
+      sag?: number;
+      glyph?: number;
+      words?: Name | undefined;
+      thick?: boolean;
+      lit?: number;
+    } = {},
+  ) {
+    const drawn = words === undefined ? glyph : 256 + this.named(words);
     const way = apart(from, to);
     const pieces = sag ? PIECES : 1;
     for (let i = 0; i < pieces; i++)
@@ -154,7 +178,7 @@ export class Uprights<Name extends string = string> {
         from,
         way,
         [i / pieces, (i + 1) / pieces, sag],
-        [Upright.line, glyph, Number(thick), ink],
+        [Upright.line, drawn, thick ? 1 + lit : -lit, ink],
       );
   }
 
@@ -313,7 +337,7 @@ export function drawUprights(
   const own = ready(gl, programs, uprights);
   startAt(gl, own, first);
   const { vao, stamps, places } = own;
-  raise(info, { vao, count, tells }, gl, programs, targets, frame, {
+  raise(info, { vao, count, tells, aloft: uprights.aloft }, gl, programs, targets, frame, {
     u_place,
     u_stamps: stamps,
     u_places: places,
@@ -329,7 +353,14 @@ export function raise(
     count,
     tells,
     bare,
-  }: { vao: WebGLVertexArrayObject; count: number; tells: boolean; bare?: boolean },
+    aloft,
+  }: {
+    vao: WebGLVertexArrayObject;
+    count: number;
+    tells: boolean;
+    bare?: boolean;
+    aloft?: boolean;
+  },
   ...[gl, programs, targets, frame, given]: [
     ...Parameters<Drawing>,
     Parameters<typeof setChangedUniforms>[1],
@@ -365,7 +396,7 @@ export function raise(
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.enable(gl.STENCIL_TEST);
-  const mark = frame.shown ? Marked.stands | Marked.leans : Marked.stands;
+  const mark = Marked.stands | (frame.shown ? Marked.leans : aloft ? Marked.trees : 0);
   gl.stencilFunc(gl.ALWAYS, mark, mark);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
   draw();

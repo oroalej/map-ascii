@@ -106,6 +106,17 @@ export class Relief {
     return long ? -(x * this.fx + y * this.fy) / long : 0;
   }
 
+  /** Whether there is something higher already where a character so many from the foot would be. */
+  hides(across: number, down: number, high: number) {
+    const { cols, rows } = this.stage;
+    const [col, row] = [this.col + across, this.row + down];
+    if (col < 0 || row < 0 || col >= cols || row >= rows) return true;
+    this.outOf(high);
+    return (
+      this.highs[row * cols + col]! > 1 + Math.round(this.raised[Math.round(high / EACH)]! * FINE)
+    );
+  }
+
   /** Puts a character so many from the foot, as high as `high` m, unless there is something higher. */
   put(across: number, down: number, high: number, glyph: string, ink: Ink, on = 0) {
     const { cols, rows } = this.stage;
@@ -169,13 +180,13 @@ export class Relief {
       }
     }
   }
-  /** Lays all of it over the stage, but not over what is up in the air there. */
+  /** Lays all of it over the stage, but not over what is up in the air there (light on the ground isn't). */
   lay() {
     const { marks, rules, hearts } = this.stage;
     const { highs } = this;
     for (let i = 0; i < highs.length; i++) {
       const m = i * 4;
-      if (!highs[i] || (marks[m + 3] && rules[i]! & On.over)) continue;
+      if (!highs[i] || (marks[m + 3] && (rules[i]! & (On.over | On.floor)) === On.over)) continue;
       marks[m] = this.marks[m]!;
       marks[m + 1] = this.marks[m + 1]!;
       marks[m + 2] = this.marks[m + 2]!;

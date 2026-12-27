@@ -291,7 +291,7 @@ City {                           // cities/<slug>/city.json
   // `foot` how high up it stands, m, if on a roof; `hours` from when to when it is on.
   // `source` says who saw it there, or starts with "Illustrative:".
   screens?: { id: string; at: [number, number]; facing: number; width?: number; tall?: number; high?: number; foot?: number; hours?: [string, string]; source: string }[];
-  // Billboards beside streets and on roofs, for the tilted map (SPEC.md §3 "Tilt"), at most 32. `at` as for a screen; `facing` is where its
+  // Billboards beside streets and on roofs (SPEC.md §3 "Tilt"), at most 32. `at` as for a screen; `facing` is where its
   // front looks; `width` in m (default 15); `low` and `top` its lower and upper edge, m up (default 6 and 17); `foot` where its
   // posts begin, m up, if on a roof; `single`: no ad on its back; `empty`: a bare frame. Two at one place stand over each other. Those that face within 15 degrees of north or south read best.
   billboards?: { id: string; at: [number, number]; facing: number; width?: number; low?: number; top?: number; foot?: number;

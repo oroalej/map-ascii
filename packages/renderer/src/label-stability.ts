@@ -21,6 +21,8 @@ export type PlaceStability = {
   selected?: number;
   /** Cells that names keep off where another place for them is free. */
   clear?: readonly LabelArea[];
+  /** Those with something that names keep off, wherever they hung before; a street's never goes over it. */
+  signs?: readonly LabelArea[];
   /** Per-target sorting storage; keys are recalculated once per candidate. */
   order?: LabelOrderKey[];
 };

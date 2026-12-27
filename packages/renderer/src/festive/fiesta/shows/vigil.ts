@@ -50,7 +50,7 @@ export const vigil: Shows = (stage, show, { frame, since, at, walked }) => {
       if (yields(n, 131, umbrellasOf(0.8, weather))) {
         // Its light stays under the umbrella, comes through it, and shows at the edge of it.
         stage.glow(px, py, 2.8, 0xffa040, 0.75);
-        brolly(stage, 1800 + n, px, py, night, 0, 0xffb050);
+        brolly(stage, 1800 + n, px, py, night, 0, 0xffb050, `vigil${n}`);
         if (n % 3) flame(stage, n, Math.floor(px / stage.wide) + (isMark(stage) ? -1 : 2), Math.floor(py / stage.tall)); // prettier-ignore
         umbrellas++;
       } else if (cover > stage.dice(n, 175)) {
@@ -73,7 +73,7 @@ export const vigil: Shows = (stage, show, { frame, since, at, walked }) => {
         if (stage.isFree(col + over, row + down)) flame(stage, n * 4 + over, col + over, row + down);
     }
     stage.glow(image.x, image.y, 9, 0xffd090, 0.35 + 0.5 * night);
-    burden(stage, 'image', image.x, image.y, image.angle);
+    burden(stage, 'image', image.x, image.y, image.angle, false, 'vigil');
     for (let n = 0; n < CARRY; n++)
       person(stage, 'mourner', 1990 + n, ...bearerAt(stage, 'image', [n, CARRY], image), image.angle, { walks: stage.beat(2.4) & 3, bare: true }); // prettier-ignore
     // White canvas on four poles over the image, lit from below.

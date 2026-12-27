@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../drawings/stamps';
 import { LETTERS } from '../shaders/ascii';
 import { DRESS } from './dress';
+import { bust, type Shoulders } from './people';
 import { play } from './play';
 import { On, Stage } from './stage';
 
@@ -57,6 +58,14 @@ describe('people', () => {
 });
 
 describe('dress', () => {
+  it('leaves whoever is in a robe both shoulders from near and far', () => {
+    for (const steps of DRESS.robe)
+      for (const drawing of steps) {
+        const glyphs = drawing.map(([row]) => row).join('');
+        expect(glyphs.split('8').length - 1, glyphs).toBeGreaterThanOrEqual(2);
+      }
+  });
+
   it('has whole drawings that fit over a person', () => {
     for (const [name, sizes] of Object.entries(DRESS))
       for (const steps of sizes) {
@@ -67,6 +76,24 @@ describe('dress', () => {
             expect(roles.length, name).toBe(glyphs.length);
           }
       }
+  });
+});
+
+describe('bust', () => {
+  it('has both shoulders whatever the arms do, and those only where they hide nobody', () => {
+    const rowsOf = (shoulders: Shoulders, taken = false) => {
+      const stage = new Stage();
+      stage.open(viewOf(0.3), 0);
+      if (taken) stage.set(9, 9, '@', 0xffffff);
+      bust(stage, 'townsfolk', 1, 10, 10, shoulders);
+      return [9, 10].map((row) => [9, 10, 11].map((col) => LETTERS[stage.marks[(row * COLS + col) * 4 + 3]! - 1] ?? ' ').join('')); // prettier-ignore
+    };
+    const [none, still] = rowsOf('##');
+    expect(none).toBe('   ');
+    expect(still).toMatch(/^8.8$/);
+    expect(rowsOf('\\/')).toEqual(['\\ /', still]);
+    expect(rowsOf('#/')).toEqual(['  /', still]);
+    expect(rowsOf('\\/', true)).toEqual(['@ /', still]);
   });
 });
 
