@@ -67,8 +67,10 @@ export function stepWashed(
   if (!was.length && !bursts.length) return NONE;
   const now = new Map(was.map((place) => [place.id, { ...place, wet: 0 }]));
   for (const { id, at, radiusM, rain, wet } of bursts) {
+    // Ground that is only still wet from one is no place of its own.
+    if (!rain && !now.has(id)) continue;
     const clean = Math.min(1, (now.get(id)?.clean ?? 0) + (rain * dt) / DUST.bursts);
-    now.set(id, { id, at, radiusM, wet, clean });
+    now.set(id, { id, at, radiusM, wet: Math.max(rain, wet), clean });
   }
   const over = now.size - DUST.keeps;
   return [...now.values()]

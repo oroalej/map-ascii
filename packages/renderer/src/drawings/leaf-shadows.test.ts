@@ -3,9 +3,14 @@ import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import type { StreetFixture } from '../life/fixtures';
+import { TAIL } from '../life/lamp-shadows';
 import { LampState, lightByte } from '../life/lights';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space';
-import { leafShadowFragment, leafShadowVertex } from '../shaders/drawings/leaf-shadows';
+import {
+  leafShadedFragment,
+  leafShadowFragment,
+  leafShadowVertex,
+} from '../shaders/drawings/leaf-shadows';
 import { cityTrees, type TreeTile } from '../species';
 import type { DrawingFrame } from './frame';
 import { BOUGHS, drawLeafShadows, leafPairs, leafShade, PAIR, STRIDE } from './leaf-shadows';
@@ -51,11 +56,13 @@ const city = cityTrees({
 const pairs = (fixtures: StreetFixture[], tiles: TreeTile[], year?: object) => {
   const records = leafPairs(fixtures, tiles, tile, city, year as never);
   return Array.from({ length: records.length / STRIDE }, (_, i) => {
-    const [x, , byte, far, east, , radius, seed, palm, leaves, trunk] = records.slice(i * STRIDE);
+    const [x, , byte, far, east, , radius, seed, palm, leaves, trunk, , reach] = records.slice(
+      i * STRIDE,
+    );
     return {
       lamp: Math.round((x! - 2048) * unit),
       tree: Math.round((east! - 2048) * unit),
-      ...{ byte, far: far!, radius: radius!, seed, palm, leaves, trunk: trunk! },
+      ...{ byte, far: far!, radius: radius!, seed, palm, leaves, trunk: trunk!, reach: reach! },
     };
   });
 };
@@ -131,6 +138,7 @@ const frame = (over: object = {}) =>
     slots: [30, 20],
     metersPerPx: 0.1,
     ground: 'ground',
+    agents: [],
     framebuffer: 'picks',
     fixtures: [lamp(0)],
     layers: { tiles: [grove(tree(8, 4))], region: [] },
@@ -153,16 +161,17 @@ it('has none by day, from afar, in the legend’s focus, or while the cells draw
   expect(zoomed(18)).toBe(0);
 });
 
-type Spies = Record<'draw' | 'data' | 'bind', Mock>;
+type Spies = Record<'draw' | 'full' | 'data' | 'bind', Mock>;
 let spies: Spies;
 let gl: GL;
 let programs: Programs;
 const targets = { cols: 10, rows: 10, sub: {}, subBase: {} } as unknown as CellTargets;
 beforeEach(() => {
   vi.clearAllMocks();
-  spies = { draw: vi.fn(), data: vi.fn(), bind: vi.fn() };
+  spies = { draw: vi.fn(), full: vi.fn(), data: vi.fn(), bind: vi.fn() };
   const known: Record<string, unknown> = {
     drawArraysInstanced: spies.draw,
+    drawArrays: spies.full,
     bufferData: spies.data,
     bindFramebuffer: spies.bind,
   };
@@ -170,15 +179,35 @@ beforeEach(() => {
     get: (known, key: string) => (known[key] ??= /^[A-Z]/.test(key) ? key : vi.fn(() => ({}))),
   }) as unknown as GL;
   const info = { program: {}, uniformSetters: {} };
-  programs = { optional: new Map([['leaf-shadows', { info }]]) } as unknown as Programs;
+  const links = ['leaf-shadows', 'leaf-shaded', 'light-field'];
+  programs = {
+    optional: new Map(links.map((name) => [name, { info: { ...info } }])),
+  } as unknown as Programs;
 });
 
-it('draws the light between the leaves, then all leaves, into the ground', () => {
+it('works out all pairs aside, then puts them on the ground once, whose characters it copies first', () => {
   drawLeafShadows(gl, programs, targets, frame());
-  expect(spies.draw.mock.calls).toEqual(Array(2).fill(['TRIANGLE_STRIP', 0, 4, 1]));
-  expect(spies.bind).toHaveBeenLastCalledWith('FRAMEBUFFER', 'ground');
-  const leaves = vi.mocked(setChangedUniforms).mock.calls.map(([, values]) => values.u_leaves);
-  expect(leaves).toEqual([false, true]);
+  expect(spies.draw).toHaveBeenCalledExactlyOnceWith('TRIANGLE_STRIP', 0, 4, 1);
+  expect(spies.full).toHaveBeenCalledExactlyOnceWith('TRIANGLES', 0, 3);
+  // The copy is of whatever is bound to be read: the ground, not where the leaves were drawn.
+  const binds = spies.bind.mock.calls.slice(-3);
+  expect(binds).toEqual([['FRAMEBUFFER', 'ground'], ['DRAW_FRAMEBUFFER', 'picks'], ['FRAMEBUFFER', 'ground']]); // prettier-ignore
+});
+
+it('has no shadow go farther than its light, which goes less far from a lantern', () => {
+  const reach = (style?: string) => pairs([lamp(0, { style })], [grove(tree(8, 4))])[0]!.reach;
+  expect(reach()).toBeCloseTo(12 * TAIL.lamp);
+  expect(reach('lantern')).toBeCloseTo(12 * TAIL.low);
+});
+
+it('gives its shaders all they ask for', () => {
+  drawLeafShadows(gl, programs, targets, frame());
+  const [, leaf, shaded] = vi.mocked(setChangedUniforms).mock.calls.map(([, values]) => values);
+  const asked = (source: string) => [...source.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!); // prettier-ignore
+  expect(asked(leafShadowVertex + leafShadowFragment).filter((name) => !(name in leaf!))).toEqual(
+    [],
+  );
+  expect(asked(leafShadedFragment).filter((name) => !(name in shaded!))).toEqual([]);
 });
 
 it('looks for pairs again only when the lamps, the tiles or the leaves are others', () => {
@@ -191,7 +220,7 @@ it('looks for pairs again only when the lamps, the tiles or the leaves are other
   expect(draw({ time: 4, layers: { ...first.layers } })).toBe(1);
   expect(draw({ fixtures: [lamp(0, { out: true })] })).toBe(2);
   // None is left to draw.
-  expect(spies.draw).toHaveBeenCalledTimes(4);
+  expect(spies.draw).toHaveBeenCalledTimes(2);
   expect(draw()).toBe(3);
   expect(draw({ layers: { tiles: [], region: [] } })).toBe(4);
 });
@@ -215,5 +244,5 @@ it('goes on and off with the lamp’s own pool, a faulty one’s stutter too', (
   expect(leafShadowVertex).toContain('lamps() * switchedOn(byte_)');
   expect(leafShadowVertex).toContain('lampStutter(byte_ >> 3)');
   // Every character is one the atlas has: none is left as a letter in quotes.
-  expect(leafShadowFragment).not.toMatch(/'.'/);
+  expect(leafShadowFragment + leafShadedFragment).not.toMatch(/'.'/);
 });

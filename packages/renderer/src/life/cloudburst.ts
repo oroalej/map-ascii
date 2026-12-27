@@ -19,8 +19,8 @@ export type Cloudburst = Falls & {
 /** The same in a tile's own units. */
 export type TileShower = Falls & { id: number; x: number; y: number; reach: number };
 
-/** The drawings know no more at once. */
-export const MOST_BURSTS = 4;
+/** The drawings know no more at once: where it rains, and the rounds that are still wet. */
+export const MOST_BURSTS = 6;
 /** How soon it is at its full from the rim in. */
 const RIM = 2.5;
 
@@ -69,7 +69,11 @@ export function fallsAt(
   return { rain: Math.max(rain, most('rain')), wet: Math.max(wet, most('wet')) };
 }
 
-const DRY = { u_showerCount: 0, u_showers: Array<number>(16).fill(0), u_soaked: [0, 0, 0, 0] };
+const DRY = {
+  u_showerCount: 0,
+  u_showers: Array<number>(4 * MOST_BURSTS).fill(0),
+  u_soaked: Array<number>(MOST_BURSTS).fill(0),
+};
 const LITTLE = { u_rain: 1e-6, u_wet: 1e-6 };
 /**
  * What `showerGlsl` asks for. Where it rains nowhere else, or not yet everywhere (rain-front.ts),

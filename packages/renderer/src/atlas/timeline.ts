@@ -124,7 +124,6 @@ export const showEra = (
   atlas.wild.grounds.clear();
   atlas.storm.sights?.clear();
   fire.fires?.clear();
-  answers.clouds?.clear();
   answers.fireflies?.clear();
   answers.chickens?.clear();
   atlas.cellDirty = true;

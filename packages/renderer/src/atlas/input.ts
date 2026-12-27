@@ -13,6 +13,7 @@ import { billboardAt } from './billboards';
 import { raisedAt } from './raised';
 import { screenAt } from './screens';
 import { cloudAt } from './slopes';
+import { sendCloudOff } from './little-cloud';
 import { type AtlasState, lifeRunning } from './state';
 import { applyCamera, byUser, endRide } from './travel';
 import { useTool } from './tools';
@@ -49,8 +50,12 @@ export const listen = (atlas: AtlasState) => {
       clicks.tapPointer = { revision: clicks.tapPointer.revision + 1, left };
     },
     hover: (point) => {
+      // A click only sends the cloud off (little-cloud.ts), so nothing under it says that it can be
+      // clicked; but whoever minds the mouse still does.
+      const clouded = !!atlas.answers.clouds?.shown;
       if (point && !travel.flight && !travel.ride && lifeRunning(atlas)) {
-        pointer.lifeHover.pointer(point);
+        pointer.lifeHover.pointer(clouded ? null : point);
+        pointer.leash = clouded ? point : null;
         const at = atlas.dpr > 0 ? lifePointer(atlas, cssSize(atlas)) : undefined,
           css = stepCell(atlas.schedule, atlas.picture.step ?? 0);
         if (at)
@@ -64,7 +69,7 @@ export const listen = (atlas: AtlasState) => {
       } else clearLifePointer(atlas);
       if (point && travel.ride?.kind === 'dog' && !travel.flight && lifeRunning(atlas))
         pointer.leash = point;
-      if (point && !travel.ride) {
+      if (point && !travel.ride && !clouded) {
         pointer.pointerOver = true;
         pointer.picker.hover(point);
       } else clearHover(atlas);
@@ -84,11 +89,12 @@ export const listen = (atlas: AtlasState) => {
     press: (point, pointerType) => {
       dropHold(atlas);
       // Nothing is petted or lifted while a click is to set something off.
-      if (atlas.tools.on || !modules.touch || !handsOn(atlas) || cloudAt(atlas, point)) return;
+      if (atlas.tools.on || !modules.touch || !handsOn(atlas)) return;
+      if (cloudAt(atlas, point) && !atlas.answers.clouds?.shown) return;
       holds.holdGeneration = atlas.people.drawnLife?.generation;
       return (holds.hold = new modules.touch.Hold(point, pointerType, holds.holdMap));
     },
-    tap: (point, pointerType) => tapAt(atlas, point, pointerType),
+    tap: (point, pointerType) => sendCloudOff(atlas) || tapAt(atlas, point, pointerType),
     enter: () => {
       if (!atlas.tools.on) return false;
       const { width, height } = cssSize(atlas);

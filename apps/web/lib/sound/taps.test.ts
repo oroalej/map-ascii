@@ -254,6 +254,15 @@ it('lets a few drops fall out of a cloud that rains, after its puff', () => {
   expect(first!.gain).toBeGreaterThan(drops[0]!.gain!);
 });
 
+it("brings the visitor's own cloud with its first drops, and lets it go more softly", () => {
+  const [comes, goes] = [true, false].map((now) =>
+    answer({ kind: 'raincloud', comes: now, ...at }),
+  );
+  expect(names(comes!)).toEqual(['waft', 'drip', 'drip']);
+  expect(names(goes!)).toEqual(['waft', 'drip']);
+  expect(goes![0]!.gain).toBeLessThan(comes![0]!.gain!);
+});
+
 it('hears who comes to the window as they look, when they are there', () => {
   const house = (id: string, parentId?: string) =>
     ({ id, class: 'building', ...(parentId && { parentId }) }) as FeatureInfo;

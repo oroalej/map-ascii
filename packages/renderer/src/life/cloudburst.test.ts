@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { DrawingFrame } from '../drawings/frame';
-import { fallsAt, showerOver, showerUniforms, type Cloudburst } from './cloudburst';
+import { fallsAt, MOST_BURSTS, showerOver, showerUniforms, type Cloudburst } from './cloudburst';
 
 const showers = [
   { id: 1, x: 100, y: 100, reach: 10, rain: 1, wet: 0.5 },
@@ -53,8 +53,8 @@ it('gives the drawings their places in canvas px, and nothing at all without any
   const some = uniforms(bursts);
   expect(some.u_showerCount).toBe(1);
   expect(some.u_showers.slice(0, 4)).toEqual([67, 216, 60, 0.8]);
-  expect(some.u_showers).toHaveLength(16);
-  expect(some.u_soaked).toEqual([0.5, 0, 0, 0]);
+  expect(some.u_showers).toHaveLength(4 * MOST_BURSTS);
+  expect(some.u_soaked).toEqual([0.5, 0, 0, 0, 0, 0]);
   // Enough for the shaders to look, too little to rain; and the city's own stays what it is.
   expect('u_rain' in some && some.u_rain).toBeGreaterThan(0);
   expect('u_rain' in some && some.u_rain).toBeLessThan(0.001);

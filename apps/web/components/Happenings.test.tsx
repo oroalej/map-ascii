@@ -6,7 +6,7 @@ import { SMALL_SCREEN } from '@/lib/screen';
 import { useLifeStore } from '@/state/life';
 import { useMenuStore } from '@/state/menu';
 import { useAtlasInstance } from '@/state/store';
-import { toolChanged, useToolStore } from '@/state/tools';
+import { cloudChanged, toolChanged, useToolStore } from '@/state/tools';
 import { tourControls } from '@/state/tour';
 import { Happenings } from './Happenings';
 import { ToolStatus } from './ToolStatus';
@@ -43,7 +43,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   useAtlasInstance.setState({ atlas: null });
-  useToolStore.setState({ on: null, said: undefined });
+  useToolStore.setState({ on: null, said: undefined, cloud: false });
   setTool.mockClear();
   vi.unstubAllGlobals();
 });
@@ -117,4 +117,15 @@ it('needs Life, and a fire a map that moves', () => {
   show();
   expect(disabled()).toEqual([false, true]);
   expect(reason()).toBe('No fires while your system asks for reduced motion.');
+});
+
+it('says how to send the rain cloud away while it is out, and nothing of it once a tool is on', () => {
+  show();
+  act(() => cloudChanged(true));
+  expect(status()).toBe('Click the map to send the rain cloud away.');
+  tell({ on: 'fire' });
+  expect(status()).toContain('set it on fire');
+  tell({ on: null });
+  act(() => cloudChanged(false));
+  expect(status()).toBeUndefined();
 });
