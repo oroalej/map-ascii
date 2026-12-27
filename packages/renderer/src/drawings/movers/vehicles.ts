@@ -4,6 +4,7 @@
 import { ASCII, WORKS } from '../../characters';
 import { BirdPose } from '../../life/birds';
 import { CellBit } from '../../life/config';
+import { headlightLook, OUT_HEADS, PLAIN_HEADS } from '../../life/headlight-looks';
 import { flashLit } from '../../life/lamps';
 import type { RescueLook } from '../../life/rescue-boat';
 import type { VisibleAgent } from '../../life/simulate';
@@ -161,6 +162,11 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
   const id = idOf(agent);
   const tows = name === 'towtruck';
   let lit: Lamps | undefined;
+  pen.heads = !hasTurnSignals(name)
+    ? PLAIN_HEADS
+    : agent.dim
+      ? OUT_HEADS
+      : headlightLook(agent).told;
   if (agent.kind === 'vehicle') {
     pen.flags |= CellBit.vehicle;
     if (isPut(agent)) pen.flags |= Flag.off;

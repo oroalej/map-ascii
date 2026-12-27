@@ -34,10 +34,12 @@ import { placeUniforms } from './streets';
 
 /** From how many m a character their light takes over from the cells' beams, to where it is all there. */
 const FAR = [3.5, 2.8] as const;
+/** So far off the screen a vehicle's light may still come onto it, m. */
+const OUT = 36;
 /** At most so many beams a frame: those nearest to the middle of the view. */
 export const MOST = 60;
-/** Numbers a beam: `a_lamp`, `a_light`, `a_fog` and `a_ways`. */
-const STRIDE = 12 + 4 * IN_WAY;
+/** Numbers a beam: `a_lamp`, `a_light`, `a_fog`, `a_look` and `a_ways`. */
+export const STRIDE = 16 + 4 * IN_WAY;
 const ATTRIBUTES = STRIDE / 4;
 const list = new Float32Array(MOST * STRIDE);
 
@@ -92,7 +94,7 @@ export function packHeadlights(out: Float32Array, frame: DrawingFrame): number {
     const half = sizeOf(agent);
     if (!half) continue;
     const [x, y] = placeOf(agent.lng, agent.lat);
-    if (Math.max(-x, -y, x - wide, y - tall) > 30) continue;
+    if (Math.max(-x, -y, x - wide, y - tall) > OUT) continue;
     let way: Stander['way'] = [0, -1];
     if (agent.ahead) {
       const [fx, fy] = placeOf(...agent.ahead);
@@ -119,7 +121,8 @@ export function packHeadlights(out: Float32Array, frame: DrawingFrame): number {
     out.set([front.x * to, front.y * to, ...way], from);
     out.set([light.off, light.reach, light.spread, light.strength * (1 - near)], from + 4);
     out.set([light.cone, light.fog * (1 - near), light.tail * (1 - near), 2 * half[0]], from + 8);
-    inTheWay(front, light, standing).forEach((one, k) => out.set(one, from + 12 + 4 * k));
+    out.set([light.cool, light.hard, ...light.lamps], from + 12);
+    inTheWay(front, light, standing).forEach((one, k) => out.set(one, from + 16 + 4 * k));
     shining.push({ ...front, light });
     for (const one of afoot) if (inTheEyes(front, light, one.at)) minding.push(one);
   });

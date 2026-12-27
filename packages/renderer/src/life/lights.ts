@@ -16,6 +16,7 @@ import { BEAM, BULB, CANDLE, FLOOD, LANTERN, SHOP, STREETLIGHT, TORCH } from './
 import { random } from './random';
 import type { VisibleAgent } from './simulate';
 import { VEHICLES, type CraftType } from './vehicles';
+import { CELL_TINTS, headlightLook } from './headlight-looks';
 import { BRAKE_GLOW, FLASH_BEAM, flashLit } from './lamps';
 import { hasTurnSignals } from './turn-signals';
 import { ORDINARY_CLOCK } from './effect-clocks';
@@ -48,6 +49,12 @@ vec3 lampTint(vec3 own, int tint) {
   return ${LAMP_TINTS.map((color, i) => `tint == ${i + 1} ? vec3(${color.join(', ')}) : `).join('')}own;
 }
 `;
+
+/** The color of headlights that aren't warm, in a chain of conditions: `g` is what the light texture has. */
+export const headCellsGlsl = (g: string) =>
+  CELL_TINTS.map(
+    ({ seed, color }) => `: ${g} == ${lightByte(LampState.beam, seed)} ? vec3(${color.join(', ')})`,
+  ).join(' ');
 
 /** The seed of a lamp that works from now on: one that flickers has no tint in it (`lampTint`). */
 export const tinted = ({ state, seed }: Pick<VisibleLamp, 'state' | 'seed'>) =>
@@ -469,8 +476,8 @@ function cachedCone(
 
 /**
  * Headlight beams (config.ts `BEAM`) over the light texels `packLights` wrote: from the front of
- * each moving vehicle, a cone `BEAM.length` m ahead that widens from the vehicle's width, fading
- * along and across it. A beam takes a cell where it is brighter than the pool there, marked
+ * each moving vehicle, a cone about `BEAM.length` m ahead, by its own lamps (headlight-looks.ts),
+ * that widens from the vehicle's width, fading along and across it. A beam takes a cell where it is brighter than the pool there, marked
  * `LampState.beam`; lamp heads keep theirs. Parked vehicles cast none, and one that blinks its
  * lights a brighter one, `FLASH_BEAM`. Returns how many beams were cast.
  */
@@ -481,18 +488,18 @@ export function packBeams(
   scratch?: ConePackingScratch,
 ): number {
   prepareCones(scratch, grid, agents.length, 1, BEAM);
-  const g = lightByte(LampState.beam, 0),
-    flash = lightByte(LampState.beam, FLASH_BEAM.seed);
+  const flash = lightByte(LampState.beam, FLASH_BEAM.seed);
   let cast = 0;
   for (let i = 0; i < agents.length; i++) {
     const agent = agents[i]!;
     if (agent.kind !== 'vehicle' || agent.parked || agent.dim || !agent.vehicle) continue;
-    if (
-      flashLit(agent.flash)
-        ? packCone(out, grid, agent, 1, FLASH_BEAM, MIN_BEAM_CELLS, flash)
-        : cachedCone(out, grid, agent, 1, BEAM, MIN_BEAM_CELLS, g, scratch, i)
-    )
-      cast++;
+    if (flashLit(agent.flash)) {
+      if (packCone(out, grid, agent, 1, FLASH_BEAM, MIN_BEAM_CELLS, flash)) cast++;
+      continue;
+    }
+    const { beam } = headlightLook(agent);
+    const g = lightByte(LampState.beam, beam.seed);
+    if (cachedCone(out, grid, agent, 1, beam, MIN_BEAM_CELLS, g, scratch, i)) cast++;
   }
   return cast;
 }

@@ -15,6 +15,7 @@ import { headwear } from '../life/headwear';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
 import { parasolsOn, pointedAgent } from '../life/pointed';
+import { headlightLook, OUT_HEADS } from '../life/headlight-looks';
 import type { VisibleAgent } from '../life/simulate';
 import { TOW_BED, type Towing } from '../life/crash-look';
 import { ROUND } from '../life/garbage-round';
@@ -65,6 +66,8 @@ type Instance = {
   colors: number[];
   flags: number;
   hidden: boolean;
+  /** What its headlights are like (life/headlight-looks.ts `told`). */
+  heads: number;
   /** Its drawing. */
   stamp: Uint8Array;
 };
@@ -96,8 +99,8 @@ const gl = new Proxy(
                   const at = data.subarray(i * STRIDE);
                   const [col, row, x, y, cols, rows, , , , flags, , , behind] = at;
                   const colors = [...at.subarray(6, 9)];
-                  const stamp = sheet.get(`${x} ${y}`);
-                  return { col, row, cols, rows, colors, flags, hidden: behind! >= 0, stamp } as Instance; // prettier-ignore
+                  const stamp = sheet.get(`${x} ${Math.floor(y!)}`);
+                  return { col, row, cols, rows, colors, flags, hidden: behind! >= 0, heads: (y! % 1) * 64, stamp } as Instance; // prettier-ignore
                 }),
               );
             }
@@ -200,6 +203,17 @@ it('draws nothing until its program has linked', () => {
   expect(linkAgents(gl, programs)).toBeUndefined();
   programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
   expect(draw(frameOf([car(0, 0)]))).toHaveLength(1);
+});
+
+it('tells the shader what the headlights of each vehicle are like, lying down and standing up', () => {
+  const cars = [1, 2, 3, 4].map((id) => car(id * 8 - 20, 0, { inspectionId: id }));
+  const told = cars.map((one) => headlightLook(one).told).sort();
+  expect(new Set(told).size).toBeGreaterThan(1);
+  const heads = (all: VisibleAgent[]) => draw(frameOf(all)).map((one) => one.heads);
+  expect(heads(cars).sort()).toEqual(told);
+  // One whose engine is off has none, and what is no motor vehicle keeps its lamp as it is.
+  expect(heads([car(0, 0, { inspectionId: 1, dim: true })])).toEqual([OUT_HEADS]);
+  expect(heads([agent(0, 0, { vehicle: 'cart', inspectionId: 1 })])).toEqual([0]);
 });
 
 it('leaves out who is too small to see from afar, first those on foot and then parked cars', () => {

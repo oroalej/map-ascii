@@ -30,6 +30,7 @@ it('gives lamps to motor vehicles that are out on the road, and to nobody else',
     expect(hasHeadlights(vehicle(type))).toBe(true);
   expect(hasHeadlights(vehicle('bicycle'))).toBe(false);
   expect(hasHeadlights(vehicle('car', { parked: true }))).toBe(false);
+  expect(hasHeadlights(vehicle('car', { dim: true }))).toBe(false);
   expect(hasHeadlights(vehicle('locomotive', { kind: 'train' }))).toBe(false);
   expect(hasHeadlights(vehicle('cart', { kind: 'person' }))).toBe(false);
 });
@@ -133,5 +134,7 @@ it('is in the eyes of whoever faces it, near and in the beam', () => {
   expect(minds(6, 4)).toBe(false);
   expect(minds(-6, 0)).toBe(false);
   expect(minds(IN_EYES.near + 1, 0)).toBe(false);
+  // One that glares is minded from farther off.
+  expect(minds(IN_EYES.near + 1, 0, [-1, 0], 1.2)).toBe(true);
   expect(minds(6, 0, [-1, 0], IN_EYES.strength / 2)).toBe(false);
 });
