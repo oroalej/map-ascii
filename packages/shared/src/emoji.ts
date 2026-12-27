@@ -167,7 +167,7 @@ export type EmojiMood = (typeof EMOJI_MOODS)[number];
 export const THINGS_MOODS: Readonly<Partial<Record<EmojiSubject, readonly EmojiMood[]>>> = {
   cloud: ['cloudy', 'raining'],
   water: ['trickling', 'splashing', 'roaring', 'muddy', 'turning'],
-  spot: ['watch', 'roadwork', 'train', 'garbage'],
+  spot: ['watch', 'roadwork', 'train', 'garbage', 'calling', 'playful'],
 };
 export const DRINKING_MOODS = ['cheers', 'beer'] as const;
 export type SeasonEmojiEntry = {

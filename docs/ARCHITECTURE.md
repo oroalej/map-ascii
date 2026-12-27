@@ -121,7 +121,7 @@ atlas.setProcessions(routes: readonly ProcessionRoute[]): void; // optional rout
 atlas.playProcession(id: string): boolean;            // play an event; false for an unknown id or inactive Life
 atlas.stopProcession(): void;                         // stop playback; live events may resume
 atlas.getSeason(): SeasonState | null;               // immutable resolved calendar snapshot
-atlas.setTool('brownout' | 'fire' | 'rain' | 'accident' | 'repair' | 'train' | 'garbage' | null): void; // what clicks on the map set off until it is null again (`toolchange`); `getTool()` says which
+atlas.setTool('brownout' | 'fire' | 'lightning' | 'rain' | 'accident' | 'repair' | 'train' | 'garbage' | 'letout' | 'farm' | 'vendor' | 'kites' | null): void; // what clicks on the map set off until it is null again (`toolchange`); `getTool()` says which
 atlas.getRain(): RainKind | undefined;                 // the kind of rain that falls now, but for a storm's (`showerchange`)
 atlas.getStats(): AtlasStats;                         // fps, frame and cell-pass ms, tiles, decode ms
 atlas.setUnderlay(null | { kind: 'imagery' | 'historic-map', id: string });
@@ -585,6 +585,12 @@ A brownout takes the traffic lights at its corners along. `Power.unlit` gathers 
 - *Road repair.* `life/called-repairs.ts` runs the crew of `road-repair.ts` on a clock of seconds. Its narrow is short (`Narrow.tight`), and its asphalt goes with the day's patches (`crewAsphalt`).
 - *Train.* `callTrain` (`life/world/arrivals.ts`) has the route nearest to the click send one now, from as near outside the view as it can.
 - *Garbage truck.* `GarbageRound` takes a place instead of the pack's hours.
+- *Lightning.* `atlas/strikes.ts` reads what is under the click (a pole or a lamp first, then the roof or crown that is seen there), waits until no other flash is on, and gives `weather.ts` a `Strike` like a storm's, which the bolt, the thunder and everybody's start go by. What it does to the thing follows by the clock: `Fires.light`, or `Power.snap`, which cuts the block and has a snapped wire and a line truck (`storm/cuts.ts`) as after a storm.
+- *Another hour.* `atlas/jump.ts` keeps what a click does until the map shows another moment. The app decides what is shown, so `toolchange` asks it to (`moment`), and `state/life.ts` remembers what to go back to.
+- *Let out.* `atlas/let-out.ts` finds the school or church and its hours, and `life/crowds/let-out.ts` sends people out of its gate along the streams that lead from it.
+- *Farm work.* `Fields.call` (`fields/index.ts`) gives a farm a `Called` step (`fields/called.ts`) in place of the calendar's, with a clock of its own that begins in the middle of the work. All that is a function of a farm and its clock goes on being one, so the crews, the ground and the smoke take a called farm as any other. The people of the last step stay in `leaving`, their clock at rest, until they are home.
+- *Vendor.* `CalledVendors` (`life/called-vendors.ts`) picks who comes and the best stretch of the peddlers' own routes, and `PeddlerPopulation.send` adds a slot for one who walks there. `Buyers` do the rest, as after a click on a vendor. The slot goes with its owner, so no other peddler's day changes.
+- *Kites.* `Kites.call` looks for the nearest spot (`kiteSpotNear`) at the next look and adds a party of its own beside those of the hour.
 
 **Lights that tell nothing.** `signals.ts` keeps two answers apart: `signalState` is what the heads show, `trafficState` what the traffic goes by. They differ only while an enforcer directs a dark junction (`SignalShift.directed`). A controller that is dark and undirected, or at rest (`life.signals.rest`), is `mute`: its junction goes by the rules of one without lights, in `JunctionTable`. All that `life/unlit-junctions.ts` (`UNLIT`) adds is delay, so nobody goes without a grant: `waits` puts off a grant while a driver looks or hesitates, `pace` slows the way to the line and across, and `nose` lets the first ones inch past the line by moving the stop of their movement along with them. All of it is a function of the mover's rank and the time, and draws nothing from the streams of the simulation, so a world whose lights work runs bit for bit as before.
 

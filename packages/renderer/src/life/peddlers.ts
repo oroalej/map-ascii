@@ -39,12 +39,16 @@ import type { LifeEnv, VisibleAgent } from './simulate';
 import { PeddlerCaller } from './peddler-calls';
 import { PeddlerEmojiObserver, type EmojiObservation } from './emoji';
 import { PUFF, puffLook } from './exhaust';
+import type { Sent } from './called-vendors';
 
 /**
  * Stretches of line tested per step while new tiles' vendor routes are worked out. A view's
  * worth takes seconds of work: at once, it held every agent still while the map started.
  */
 export const PEDDLER_ROUTE_WORK = 600;
+
+/** They come faster when somebody waits for them, m/s. */
+const SENT_PACE = 1.7;
 
 export type PeddlerSignals = Pick<
   LifeEnv,
@@ -105,7 +109,7 @@ function turnaroundBody(prop: PeddlerProp, p: Point): Body {
   );
   return { ...p, hx: 1, hy: 0, length: radial * 2, width: radial * 2 };
 }
-type Route = {
+export type PeddlerRoute = {
   a: Point;
   b: Point;
   hx: number;
@@ -117,7 +121,7 @@ type Route = {
   exitDistance: number;
   site?: Point;
 };
-type Leg = { route: Route; from: number; to: number };
+type Leg = { route: PeddlerRoute; from: number; to: number };
 type WeatherVisit = {
   kind: 'shelter' | 'shade';
   phase: 'approach' | 'stay' | 'return';
@@ -139,7 +143,7 @@ export type PeddlerOwner = {
   rank: number;
   umbrellaRank: number;
   rng: () => number;
-  route: Route;
+  route: PeddlerRoute;
   distance: number;
   dir: 1 | -1;
   walked: number;
@@ -163,13 +167,17 @@ export type PeddlerOwner = {
   /** They were asked to call, and how they take it. */
   hailed?: EmojiMood;
   stand?: Stand;
+  /** A visitor called them, and there they go (life/called-vendors.ts). */
+  sent?: Sent;
 };
-type Slot = {
+export type PeddlerSlot = {
   config: PeddlerConfig;
   seed: number;
   rank: number;
   births: number;
   owner?: PeddlerOwner;
+  /** Of whoever was called: nobody comes after them. */
+  sent?: true;
 };
 /**
  * What a longer sweep along the same line was already found clear of, so a part of it need not
@@ -260,9 +268,9 @@ function bodyBox(bodies: readonly Body[]): BodyBox {
 }
 
 export class PeddlerPopulation {
-  readonly slots: Slot[];
-  private readonly routes = new Map<PeddlerConfig, Route[]>();
-  private readonly building = new Map<PeddlerConfig, Generator<void, Route[], void>>();
+  readonly slots: PeddlerSlot[];
+  private readonly routes = new Map<PeddlerConfig, PeddlerRoute[]>();
+  private readonly building = new Map<PeddlerConfig, Generator<void, PeddlerRoute[], void>>();
   private readonly obstacles = new PolygonIndex();
   private readonly streetIds?: Set<number>;
   private readonly restrictedLineIds: ReadonlySet<number>;
@@ -320,7 +328,7 @@ export class PeddlerPopulation {
       this.emoji.forget(p);
     }
   }
-  private remove(slot: Slot) {
+  private remove(slot: PeddlerSlot) {
     if (slot.owner) {
       slot.owner.stand = undefined;
       this.context.forget?.(slot.owner);
@@ -361,7 +369,7 @@ export class PeddlerPopulation {
     return this.context.safe(from, to, cleared);
   }
   /** The configured routes, or undefined while this step's share of the work ran out first. */
-  private routesFor(config: PeddlerConfig): Route[] | undefined {
+  routesFor(config: PeddlerConfig): PeddlerRoute[] | undefined {
     const cached = this.routes.get(config);
     if (cached) return cached;
     let work = this.building.get(config);
@@ -379,9 +387,9 @@ export class PeddlerPopulation {
     }
   }
   /** Yields after each stretch it tests: a tile's worth is far too much for one step. */
-  private *routeSteps(config: PeddlerConfig): Generator<void, Route[], void> {
+  private *routeSteps(config: PeddlerConfig): Generator<void, PeddlerRoute[], void> {
     const { geo, perMeter } = this.context,
-      routes: Route[] = [];
+      routes: PeddlerRoute[] = [];
     const sites: (Point | undefined)[] = config.near ? [] : [undefined];
     if (config.near)
       for (let s = 0; s < geo.sites.length; s += SITE_STRIDE)
@@ -583,7 +591,7 @@ export class PeddlerPopulation {
     const reach = kind === 'shelter' ? RUN.shelter.reach : HEAT.reach;
     const routes = this.routesFor(owner.config) ?? [],
       queue = [{ route: owner.route, at: owner.distance, cost: 0, legs: [] as Leg[] }];
-    const seen = new Map<Route, Map<number, number>>();
+    const seen = new Map<PeddlerRoute, Map<number, number>>();
     let best: { cost: number; legs: Leg[] } | undefined;
     // Bounded search of already checked configured routes; no off-line shelter connector.
     for (let scan = 0; scan < queue.length && scan < 128; scan++) {
@@ -781,6 +789,78 @@ export class PeddlerPopulation {
       this.call(owner, env, eligible, hovered);
     }
   }
+  /** Someone who begins `at` so many m along a route. */
+  private ownerAt(
+    { config, seed, rank, births }: PeddlerSlot,
+    { route, dir, at }: { route: PeddlerRoute; dir: 1 | -1; at: number },
+    window: PeddlerHours,
+    rng: () => number,
+  ): PeddlerOwner {
+    return {
+      x: route.a.x + route.hx * at,
+      y: route.a.y + route.hy * at,
+      hx: route.hx * dir,
+      hy: route.hy * dir,
+      config,
+      seed,
+      rank,
+      umbrellaRank: rng(),
+      rng,
+      route,
+      dir,
+      distance: at,
+      walked: 0,
+      pause: 0,
+      nextCall: 40 + rng() * 50,
+      effectClock: 0,
+      leaving: false,
+      callToken: 0,
+      lastCall: 0,
+      canopy: 0,
+      window,
+      waiting: 0,
+      transitionWait: 0,
+      identity: `${this.context.generation ?? 0}:${this.context.tile.z}/${this.context.tile.x}/${this.context.tile.y}:${config.id}:${seed}:${births}`,
+      resumeToken: 0,
+      sheltered: false,
+      shaded: false,
+      shelterAttempt: false,
+    };
+  }
+  /** One whom a visitor called comes along `way`, m along its route, if there is room where they step out. */
+  send(
+    config: PeddlerConfig,
+    { route, from, to }: { route: PeddlerRoute; from: number; to: number },
+    nth: number,
+  ): PeddlerSlot | undefined {
+    const seed = (this.context.seed ^ hashString(`called/${config.id}/${nth}`)) >>> 0;
+    // They show however few people are out.
+    const slot: PeddlerSlot = { config, seed, rank: 0, births: 1, sent: true };
+    const [window] = [config.hours].flat();
+    const owner = this.ownerAt(slot, { route, dir: to > from ? 1 : -1, at: from }, window!, random(seed)); // prettier-ignore
+    // Their canopy is up from the start, if they need it.
+    Object.assign(owner, { umbrellaRank: 0, shelterAttempt: true, sent: { to } });
+    if (!this.fits(owner, owner)) return;
+    slot.owner = owner;
+    this.slots.push(slot);
+    return slot;
+  }
+  dropSent(slot: PeddlerSlot) {
+    this.remove(slot);
+    const at = this.slots.indexOf(slot);
+    if (at >= 0) this.slots.splice(at, 1);
+  }
+  /** On to where somebody called for them. */
+  private comeOver(owner: PeddlerOwner, { to }: Sent, dt: number) {
+    const left = to - owner.distance,
+      distance = owner.distance + Math.sign(left) * Math.min(Math.abs(left), dt * SENT_PACE),
+      { a, hx, hy } = owner.route,
+      target = { x: a.x + hx * distance, y: a.y + hy * distance };
+    if (this.fits(owner, target)) {
+      owner.walked += Math.abs(distance - owner.distance);
+      Object.assign(owner, target, { distance, waiting: 0 });
+    } else owner.waiting += dt;
+  }
   step(dt: number, env: PeddlerSignals, ordinaryPopulation: number) {
     let count = this.owners.length;
     if (
@@ -816,6 +896,7 @@ export class PeddlerPopulation {
         share = peddlerShare(slot.config, env);
       if (
         !slot.owner &&
+        !slot.sent &&
         window &&
         slot.rank < share &&
         env.rain < DIALOGUE_WEATHER.heavyRain &&
@@ -828,37 +909,13 @@ export class PeddlerPopulation {
         const first = Math.floor(rng() * routes.length);
         for (let trial = 0; trial < Math.min(8, routes.length); trial++) {
           const route = routes[(first + trial) % routes.length]!,
-            dir = rng() < 0.5 && route.exitA ? 1 : route.exitB ? -1 : 1,
-            p = dir === 1 ? route.a : route.b;
-          const owner: PeddlerOwner = {
-            ...p,
-            hx: route.hx * dir,
-            hy: route.hy * dir,
-            config: slot.config,
-            seed: slot.seed,
-            rank: slot.rank,
-            umbrellaRank: rng(),
+            dir = rng() < 0.5 && route.exitA ? 1 : route.exitB ? -1 : 1;
+          const owner = this.ownerAt(
+            slot,
+            { route, dir, at: dir === 1 ? 0 : route.length },
+            window.window,
             rng,
-            route,
-            dir,
-            distance: dir === 1 ? 0 : route.length,
-            walked: 0,
-            pause: 0,
-            nextCall: 40 + rng() * 50,
-            effectClock: 0,
-            leaving: false,
-            callToken: 0,
-            lastCall: 0,
-            canopy: 0,
-            window: window.window,
-            waiting: 0,
-            transitionWait: 0,
-            identity: `${this.context.generation ?? 0}:${this.context.tile.z}/${this.context.tile.x}/${this.context.tile.y}:${slot.config.id}:${slot.seed}:${slot.births}`,
-            resumeToken: 0,
-            sheltered: false,
-            shaded: false,
-            shelterAttempt: false,
-          };
+          );
           if (this.fits(owner, owner)) {
             slot.owner = owner;
             count++;
@@ -868,10 +925,11 @@ export class PeddlerPopulation {
       }
       const owner = slot.owner;
       if (!owner) continue;
-      if (!window || slot.rank >= share) owner.leaving = true;
+      if (owner.sent ? env.windPreset === 'storm' : !window || slot.rank >= share)
+        owner.leaving = true;
       this.caller.step(owner, env.emojiTime?.dt ?? dt, env, eligible(owner), hovered(owner));
       if (owner.hailed) this.answer(owner, env, eligible(owner), hovered(owner));
-      if (owner.leaving || env.wet) owner.stand = undefined;
+      if (owner.leaving || (env.wet && !owner.sent)) owner.stand = undefined;
       if (this.context.held?.(owner)) continue;
       owner.effectClock += dt;
       if (owner.puff) {
@@ -897,6 +955,9 @@ export class PeddlerPopulation {
           this.takeStand(owner, owner.stand, dt);
           continue;
         }
+      } else if (owner.sent && !owner.sent.called) {
+        this.comeOver(owner, owner.sent, dt);
+        continue;
       } else {
         if (!env.wet) owner.shelterAttempt = false;
         if (env.wet && owner.canopy === 0 && !owner.shelterAttempt && !owner.visit) {
@@ -1013,7 +1074,7 @@ export class PeddlerPopulation {
           goods: owner.config.id,
           cart: isPeddlerCart(owner.config.prop),
           call: owner.config.call ?? 'voice',
-          progress: clock?.progress ?? 1,
+          progress: clock?.progress ?? (owner.sent ? 0.5 : 1),
           elapsed: clock?.elapsed ?? 0,
           dawn: (owner.window?.from ?? 24) < 6,
           wrappingNight:

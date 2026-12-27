@@ -20,6 +20,7 @@ import {
 } from '@atlas/shared';
 import { sample } from '../life/exhaust';
 import { burningOn, burnLook } from './burning';
+import { growthAt, type Called } from './called';
 import { Front, lanesOf, WHOLE, type Corner } from './fronts';
 import {
   apart,
@@ -138,6 +139,8 @@ const FIELD_CHORES: Readonly<Record<FieldPlant, Partial<Record<FieldStage, reado
   // It stands in flower for months before anybody comes to cut it.
   sugarcane: { ripe: [['cut', 0.8, 0.75, 1]] },
 };
+/** What a click has one do next (called.ts). */
+export type FieldStep = 'water' | 'plow' | 'plant' | 'green' | 'gold' | 'harvest' | 'burn';
 /** What a farm looks like at each stage while nobody works there. */
 const LOOKS: Readonly<Record<CropStage, Look>> = {
   fallow: Look.dry,
@@ -186,8 +189,9 @@ const LEAST: Readonly<Record<Job, number>> = {
 const LOOKED = [0.08, 0.36, 0.64, 0.92];
 
 export type Farm = FarmShape & {
-  /** One of its own among all there are, the same on every visit. */
+  /** One of its own among all there are, the same on every visit, but for what a click has it do. */
   key: number;
+  called?: Called | undefined;
   plant: Plant;
   stage: CropStage | FieldStage;
   /** How far through that it is, and how far its look has come, 0-1. */
@@ -507,6 +511,8 @@ export class Farms {
   private day = NaN;
   /** Goes up whenever a farm may be another than it was. */
   news = 0;
+  /** Those that somebody clicked, for as long as the map is open. */
+  private called = new Map<number, Called>();
 
   /**
    * `covered` says of a place on the ground whether it is farmland, or undefined where the map has
@@ -554,6 +560,15 @@ export class Farms {
     return this.lay.spare.left() ? this.at(block, half) : this.old.get(key);
   }
 
+  /** Has a farm do something else than the calendar says. */
+  call(block: Block, half: 0 | 1, called: Called): Farm {
+    const key = keyOf(block, half);
+    this.called.set(key, called);
+    this.farms.delete(key);
+    this.news++;
+    return this.at(block, half);
+  }
+
   /** Whether a place on the ground is in a block's own strip, rather than nearer to another line. */
   private holds([strip, i, j]: Block, at: Spot): boolean {
     if (strip === OPEN && !this.lay.lines.length) return true;
@@ -569,7 +584,8 @@ export class Farms {
     if (known) return known;
     let shape = this.shapes.get(key);
     if (!shape) keep(this.shapes, key, (shape = farmShape(this.lay, block, half)));
-    let grown = this.grown.get(key);
+    const called = this.called.get(key);
+    let grown = called ? growthAt(called.step) : this.grown.get(key);
     if (!grown) keep(this.grown, key, (grown = growthOf(shape, this.calendar!, this.lies)));
     const { chores, ...growth } = grown;
     const placeIn = ({ at, size }: Plot, [x, y]: Spot) =>
@@ -614,7 +630,9 @@ export class Farms {
       ...growth,
       // A hut that the edge of the field would cut through is none.
       home: shape.home && mapped(shape.home) ? shape.home : undefined,
-      key,
+      // Whoever worked there before is still on their way home from another one.
+      key: called ? key + ((called.nth % 1000) + 1) / 1024 : key,
+      called,
       job,
       get order() {
         return job && worked ? worked : orderOf();

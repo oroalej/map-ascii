@@ -1042,8 +1042,8 @@ function withKites(
 ) {
   const { kites: day, minutes, time, wind } = weather.field ?? {};
   if (!day || minutes === undefined || time === undefined || !wind) return;
-  const fair = day.windy && weather.rain === 0 && weather.sunAltitude > KITES.sun;
-  world.kites.watch(time, minutes, fair, day.gusty);
+  const dry = weather.rain === 0 && weather.sunAltitude > KITES.sun;
+  world.kites.watch(time, minutes, day.windy && dry, day.gusty, dry);
   if (bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
   const shown = world.kites.show({
     tiles: [...world.tiles.values()],

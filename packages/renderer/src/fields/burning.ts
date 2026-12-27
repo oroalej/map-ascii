@@ -125,23 +125,28 @@ export type FireLine = {
 };
 /**
  * Those of the farms that have one, with how well they burn (`heatAfter`). One that rests or is over is
- * listed without any strength for as long as somebody may stand by it.
+ * listed without any strength for as long as somebody may stand by it. `called`: the clock of those
+ * that somebody clicked, and how well they burn.
  */
 export function linesOn(
   farms: readonly Farm[],
   now: NightNow,
   hours: readonly [number, number] | undefined,
   heat: number,
+  called?: { clockOf: (farm: Farm) => number | undefined; heat: (farm: Farm) => number },
 ): FireLine[] {
-  if (!hours || now.minutes < hours[0] * 60 || now.minutes >= hours[1] * 60 + BURN.leave) return [];
+  const tonight = !!hours && now.minutes >= hours[0] * 60 && now.minutes < hours[1] * 60 + BURN.leave; // prettier-ignore
   return farms.flatMap((farm) => {
-    const clock = burnClock(farm, now, hours);
+    // One that somebody clicked burns by day as well.
+    const own = farm.called && farm.job === 'burn' ? called : undefined;
+    if (!own && !tonight) return [];
+    const clock = own ? own.clockOf(farm) : burnClock(farm, now, hours);
     const burning = clock !== undefined && clock >= 0 && burningOn(farm, clock);
     if (!burning) return [];
     const { at, way, half } = lineIn(burning);
     // It flares up where it is lit, and dies down where the straw ends.
     const lives = Math.min(1, burning.done / GROWS, (1 - burning.done) / GROWS);
-    const strength = heat * lives * flareOf(farm.seed, now.time!);
+    const strength = (own ? own.heat(farm) : heat) * lives * flareOf(farm.seed, now.time!);
     return [{ farm, burning, clock, at: inFarm(farm, at), way: uncrossed(farm, way), half, strength }]; // prettier-ignore
   });
 }

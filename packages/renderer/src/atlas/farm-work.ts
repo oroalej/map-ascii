@@ -1,0 +1,36 @@
+/**
+ * A rice farm that a visitor has go on to its next step with a click (SPEC.md §4 "Set off"): the ground
+ * turns, and those for the new work walk in (fields/called.ts). At night the map goes to the morning
+ * first, as nobody works in the dark.
+ */
+import type { FieldStep } from '../fields/farms';
+import { jump, type Moment } from './jump';
+import type { AtlasState } from './state';
+import type { ToolSaid } from './types';
+
+/** While there is light enough for whoever is outdoors, and the morning that it is else, minutes past midnight. */
+export const DAYTIME = { from: 6.25 * 60, to: 17 * 60, at: 8 * 60 } as const;
+/** The daytime to go to, if it is night. */
+export const morningFor = ({ day }: Pick<AtlasState, 'day'>): Moment | undefined =>
+  day.cityMinutes >= DAYTIME.from && day.cityMinutes < DAYTIME.to
+    ? undefined
+    : { minutes: DAYTIME.at };
+
+export function callFarm(
+  atlas: AtlasState,
+  at: readonly [number, number],
+  now: number,
+  say: (said: ToolSaid, more?: { moment?: Moment; of?: FieldStep }) => void,
+) {
+  const works = () => {
+    const step = atlas.wild.fields?.call(at);
+    if (!step) return say('none');
+    atlas.emit('interact', { kind: 'farm', step, lng: at[0], lat: at[1] });
+    atlas.drawDirty = true;
+    say(atlas.weather.stormy ? 'storm' : 'comes', { of: step });
+  };
+  const moment = morningFor(atlas);
+  if (!moment || !atlas.wild.fields?.grown(at)) return works();
+  jump(atlas, moment, now, works);
+  say('jump', { moment });
+}

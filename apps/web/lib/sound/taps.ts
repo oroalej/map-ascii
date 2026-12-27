@@ -114,6 +114,7 @@ const PLACES: Record<
     | 'cloud'
     | 'raincloud'
     | 'letout'
+    | 'farm'
     | 'falls'
     | 'signal'
     | 'flashlight'
@@ -182,6 +183,20 @@ const NIGHTLIFE: Record<Extract<Interaction, { kind: 'nightlife' }>['of'], reado
   waiter: [{ name: 'greeting' }],
   grill: [{ name: 'steam', rate: 1.35, gain: 0.6 }],
   bike: [{ name: 'tricycleHorn', rate: 1.2 }],
+};
+
+/** What is begun at a rice farm: water, a plow in the mud, seedlings, blades, sickles and fire. */
+const FARM: Record<Extract<Interaction, { kind: 'farm' }>['step'], readonly Answer[]> = {
+  water: [{ name: 'gate' }, { name: 'splash', after: 0.5, rate: 0.8, gain: 0.6 }],
+  plow: [{ name: 'moo' }, { name: 'squelch', after: 0.9 }, { name: 'squelch', after: 1.6, rate: 0.9 }], // prettier-ignore
+  plant: [0, 0.35, 0.8].map((after, i) => ({ name: 'seedling', after, rate: 1 + 0.06 * i, gain: 1.4 })), // prettier-ignore
+  green: [{ name: 'swish' }],
+  gold: [
+    { name: 'swish', rate: 0.85 },
+    { name: 'twitter', after: 0.5, gain: 0.5 },
+  ],
+  harvest: [0, 0.45, 0.95].map((after, i) => ({ name: 'sickle', after, rate: 1 + 0.05 * i, gain: 1.4 })), // prettier-ignore
+  burn: [{ name: 'ignite', gain: 0.6, rate: 0.9 }],
 };
 
 /** What breaks in a house on fire: a beam, or the glass of a window. */
@@ -394,6 +409,7 @@ export function answer(
     });
     return [{ name: 'waft', gain }, ...(tap.rains ? drops : [])];
   }
+  if (tap.kind === 'farm') return past ? [] : [...FARM[tap.step]];
   // The bell of the school, and the children who have waited for it. Not every church has one.
   if (tap.kind === 'letout') {
     if (past) return [];

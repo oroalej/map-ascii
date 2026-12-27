@@ -5,7 +5,7 @@
  * remembered is when the weather turned while someone looked, so that they launch and reel in from
  * there, and the loops that the visitor asked for.
  */
-import { metersPerUnit, tileToLngLat, utilitySeed, type LngLat } from '@atlas/shared';
+import { lngLatToTile, metersPerUnit, tileToLngLat, utilitySeed, type LngLat } from '@atlas/shared';
 import type { BareLand, Standing } from '../fields/bare';
 import { between, clamp } from '../math';
 import type { TilePoint } from '../raster/geometry';
@@ -15,7 +15,15 @@ import { CellBit } from './config';
 import { drawSeedOf, sample } from './exhaust';
 import type { LifeGeometry } from './geometry';
 import { cropStands, type KiteDay } from './kite-day';
-import { homeOf, KITE_GROUND, kiteSpots, landsClear, standsClear } from './kite-ground';
+import {
+  homeOf,
+  KITE_GROUND,
+  kiteSpotNear,
+  kiteSpots,
+  landsClear,
+  standsClear,
+  type KiteSpot,
+} from './kite-ground';
 import { walkFlap, type PersonPose } from './people';
 import { takesIt } from './pokes';
 import type { VisibleAgent } from './simulate';
@@ -91,6 +99,12 @@ export const KITES = {
     walks: 1.6,
     mood: 2.5,
   },
+  /**
+   * Those whom a visitor calls (SPEC.md §4 "Set off"): so many parties at a time, as near as they can,
+   * m, and apart from any others; they come running, m/s, and stay so long, s. A `short` string has so
+   * much of the length.
+   */
+  called: { most: 3, reach: 120, apart: 30, runs: 2.6, stay: 6 * 60, short: 0.55 },
   /** After so long without a look nobody remembers what the weather was, s. */
   forget: 20,
 } as const;
@@ -176,6 +190,8 @@ type Party = KiteTile & {
   snaps?: { at: number; to: Meters } | undefined;
   loose?: Loose | undefined;
   shown?: boolean;
+  /** The share of its length that their string has. */
+  string?: number;
   /** There were enough in view without them: they don't appear out of nowhere when one goes. */
   passed?: boolean;
 };
@@ -233,19 +249,27 @@ function chaseOf({ wind, run }: Pick<Party, 'wind' | 'run'>, to: Meters) {
 function partyIn(
   { tile, geo }: KiteTile,
   turn: number,
-  input: KiteInput,
+  { wind }: KiteInput,
   crops: Standing,
 ): Party | undefined {
-  const { wind } = input;
   const seed = utilitySeed(`kites:${tile.x}/${tile.y}/${turn}`);
-  const own = (tag: number) => sample(seed, 0, tag);
-  const stay = between(KITES.stay, own(1));
-  const began = turn * KITES.turn + tile.x * KITES.later + own(2) * (KITES.turn - stay);
+  const stay = between(KITES.stay, sample(seed, 0, 1));
+  const began = turn * KITES.turn + tile.x * KITES.later + sample(seed, 0, 2) * (KITES.turn - stay);
   const spots = kiteSpots(tile, geo, wind, crops);
   // Always the same one while the wind and the crops are: a field where kites were seen has them again.
   const favorite = sample(utilitySeed(`kites:${tile.x}/${tile.y}`), 0, 4);
   const spot = spots[Math.floor(favorite * spots.length)];
-  if (!spot) return;
+  return spot && partyAt({ tile, geo }, seed, spot, wind, { began, stay, pace: KITES.walk });
+}
+/** Those who fly kites at a spot, from when on and for how long, s, and how fast they come there, m/s. */
+function partyAt(
+  { tile, geo }: KiteTile,
+  seed: number,
+  spot: KiteSpot,
+  wind: readonly [number, number],
+  { began, stay, pace }: { began: number; stay: number; pace: number },
+): Party {
+  const own = (tag: number) => sample(seed, 0, tag);
   const perMeter = 1 / metersPerUnit(tile);
   const { run } = spot;
   const clear = (across: number, along: number) => {
@@ -270,11 +294,12 @@ function partyIn(
   }
   const home = homeOf(geo, spot);
   const far = Math.hypot(home.x - spot.x, home.y - spot.y) / perMeter;
-  const walk = Math.max(2, far / KITES.walk);
+  const walk = Math.max(2, far / pace);
   const leaves = began + stay - KITES.reel - KITES.stand - walk;
   const leg = { go: true, since: began, from: NOWHERE };
   const { snap, ready, climb } = KITES;
-  const hangs = 0.9 * between(KITES.string, sample(seed, 0, 30));
+  const string = spot.short ? KITES.called.short : 1;
+  const hangs = 0.9 * string * between(KITES.string, sample(seed, 0, 30));
   // Two would be caught in each other.
   const falls = (kites === 1 ? snap.aside : []).flatMap((aside) => {
     const [x, y] = turned(wind, aside);
@@ -286,8 +311,8 @@ function partyIn(
   });
   const to = falls[Math.floor(own(14) * falls.length)];
   const flying = [began + walk + ready + climb + snap.after, leaves - snap.before] as const;
-  const snaps = to && { at: between(flying, own(15)), to };
-  return { tile, geo, seed, began, leaves, perMeter, spot, home, walk, run, wind, places, kites, leg, loops: [], snaps }; // prettier-ignore
+  const snaps = to && flying[1] > flying[0] ? { at: between(flying, own(15)), to } : undefined;
+  return { tile, geo, seed, began, leaves, perMeter, spot, home, walk, run, wind, places, kites, leg, loops: [], snaps, string }; // prettier-ignore
 }
 
 /** The wind where the worker has it: over a place, and its way now. */
@@ -309,6 +334,8 @@ function rainedOn([lng, lat]: LngLat, showers: readonly Cloudburst[]): boolean {
   );
 }
 
+type Ask = { at: LngLat; nth: number; answer?: { at: LngLat } | 'none' | 'full' };
+
 export class Kites {
   private parties = new Map<string, Party>();
   private air: Air = {};
@@ -316,9 +343,13 @@ export class Kites {
    * The last look at the weather: when, at which hour, whether it was fair, and since when; and since
    * when it is gusty, never yet if it isn't.
    */
+  private isDry = false;
   private seen?:
     { time: number; minutes: number; fair: boolean; since: number; gusty: number } | undefined;
   private drawn = -Infinity;
+  /** Those whom a visitor called, and whom they have asked for since the last look. */
+  private called = new Map<string, Party>();
+  private asked: Ask[] = [];
 
   /** `land` knows the farms of a city that has them (fields/). */
   constructor(private land?: BareLand) {}
@@ -332,12 +363,13 @@ export class Kites {
     this.air = air;
   }
   /** Whether it is fair for kites now. An hour the visitor has just chosen starts afresh. */
-  watch(time: number, minutes: number, fair: boolean, gusty = false) {
+  watch(time: number, minutes: number, fair: boolean, gusty = false, dry = fair) {
+    this.isDry = dry;
     const { seen } = this;
     const gone = seen ? time - seen.time : Infinity;
     const on = seen ? ((((minutes - seen.minutes + 720) % 1440) + 1440) % 1440) - 720 : 0;
     const known = seen && gone >= 0 && gone < KITES.forget && on > -1 && on < gone / 60 + 2;
-    if (!known) this.parties.clear();
+    if (!known) this.forget();
     this.seen = {
       time,
       minutes,
@@ -351,9 +383,9 @@ export class Kites {
   show(input: KiteInput): { owner: object; agent: VisibleAgent }[] {
     const { time, bounds } = input;
     const { fair, since } = this.seen ?? { fair: false, since: 0 };
-    if (Math.abs(time - this.drawn) > KITES.forget) this.parties.clear();
+    if (Math.abs(time - this.drawn) > KITES.forget) this.forget();
     this.drawn = time;
-    if (!fair && !this.parties.size) return [];
+    if (!fair && !this.parties.size && !this.called.size && !this.asked.length) return [];
     const crops = this.standing(input.day);
     const parties = new Map<string, Party>();
     const inView: Party[] = [];
@@ -394,11 +426,14 @@ export class Kites {
       if (!input.fenced || !this.meetsFence(party, input.fenced)) inView.push(party);
     }
     this.parties = parties;
+    for (const ask of this.asked.splice(0)) ask.answer = this.come(ask, input, crops);
+    const guests = this.guests(input);
     // Whoever is there already stays, whoever else comes into view.
     inView.sort((a, b) => +!!b.shown - +!!a.shown || a.seed - b.seed);
     for (const party of parties.values()) party.shown = false;
     const all: { owner: object; agent: VisibleAgent }[] = [];
-    for (const party of inView.filter(({ passed }) => !passed).slice(0, KITES.most)) {
+    const natural = inView.filter(({ passed }) => !passed).slice(0, KITES.most);
+    for (const party of [...guests, ...natural]) {
       const agents = this.agentsOf(party, time);
       if (all.length + agents.length > input.room) break;
       party.shown = true;
@@ -408,9 +443,59 @@ export class Kites {
     return all;
   }
 
+  /**
+   * Has children come to the open field nearest to a place. It says where, or that there is `none`, once
+   * they have looked for one.
+   */
+  call(at: LngLat, nth: number): () => Ask['answer'] {
+    const ask: Ask = { at, nth };
+    this.asked.push(ask);
+    return () => ask.answer;
+  }
+  private forget() {
+    this.parties.clear();
+    this.called.clear();
+  }
+  private come({ at, nth }: Ask, input: KiteInput, crops: Standing): Ask['answer'] {
+    const { called } = KITES;
+    if (this.called.size >= called.most) return 'full';
+    const { wind, time, fenced } = input;
+    let best: { party: Party; off: number } | undefined;
+    for (const entry of input.tiles) {
+      const { tile, geo } = entry;
+      const seed = utilitySeed(`kites:called/${nth}/${tile.x}/${tile.y}`);
+      const when = { began: time, stay: called.stay, pace: called.runs };
+      const reach = best?.off ?? called.reach;
+      const others = [...this.called.values(), ...this.parties.values()].filter((one) => one.geo === geo); // prettier-ignore
+      const free = (spot: KiteSpot) =>
+        others.every(
+          ({ spot: { x, y }, perMeter }) =>
+            Math.hypot(x - spot.x, y - spot.y) > called.apart * perMeter,
+        ) &&
+        !(input.owns && !input.owns(entry, spot)) &&
+        !(fenced && this.meetsFence(partyAt(entry, seed, spot, wind, when), fenced));
+      const spot = kiteSpotNear(tile, geo, wind, crops, lngLatToTile(tile, ...at), reach, free);
+      if (spot) best = { party: partyAt(entry, seed, spot, wind, when), off: spot.off };
+    }
+    if (!best) return 'none';
+    const { party } = best;
+    this.called.set(`${party.seed}`, party);
+    return { at: tileToLngLat(party.tile, party.spot) };
+  }
+  /** Those who were called, as long as they are there; any wind does for them, as long as it is dry. */
+  private guests({ tiles, time }: KiteInput): Party[] {
+    for (const [key, party] of this.called) {
+      this.breakLoose(party, time, this.isDry);
+      if (!party.loose) this.turnRound(party, time, this.isDry);
+      const home = !party.leg.go && !poseAt(party, time).there;
+      if (home || !tiles.some(({ geo }) => geo === party.geo)) this.called.delete(key);
+    }
+    return [...this.called.values()].filter((party) => poseAt(party, time).there);
+  }
+
   /** Whoever was tapped waves, if it is one of them or their kite, and that kite flies a loop. */
   wave(owner: object, agent?: VisibleAgent): TapReply | undefined {
-    for (const party of this.parties.values())
+    for (const party of [...this.called.values(), ...this.parties.values()])
       if (party === owner) {
         const { seed, kites, loops, leg, waves } = party;
         const { takes, most } = KITES.loop;
@@ -549,7 +634,7 @@ export class Kites {
     const [east, south] = (held && hand.way) || [0, 0];
     const far = Math.hypot(east, south);
     const dir = far ? ([east / far, south / far] as const) : (wind?.dir ?? party.wind);
-    const length = pose.out * between(KITES.string, sample(seed, i, 30));
+    const length = pose.out * (party.string ?? 1) * between(KITES.string, sample(seed, i, 30));
     const nominal = length * 0.9;
     const gust = gustAt?.(...lngLatOf(party, [hand.x + dir[0] * nominal, hand.y + dir[1] * nominal])) ?? 0; // prettier-ignore
     const pull = clamp(KITES.steady * (wind?.strength ?? 0) + KITES.gust * gust);

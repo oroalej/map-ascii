@@ -48,7 +48,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const buttons = () => [...container.querySelectorAll<HTMLButtonElement>('[role=group] button')];
-const NAMES = ['Brownout', 'Fire', 'Lightning', 'Rain', 'Accident', 'Road repair', 'Train', 'Garbage truck', 'Let out']; // prettier-ignore
+const NAMES = ['Brownout', 'Fire', 'Lightning', 'Rain', 'Accident', 'Road repair', 'Train', 'Garbage truck', 'Let out', 'Farm work', 'Vendor', 'Kites']; // prettier-ignore
 const [BROWNOUT, FIRE] = [0, 1] as const;
 const press = (nth: number) => act(() => buttons()[nth]!.click());
 /** Which of them are on. */
@@ -147,6 +147,10 @@ it('says what a click called for, and where that is if it is not right there', (
   expect(status()).toMatch(/marked spot, 80 m to the southwest\./);
   tell({ on: 'train', said: 'none' });
   expect(status()).toBe('No railway there. Try closer to the tracks.');
+  tell({ on: 'vendor', said: 'comes', place: { from, at: [123.2, 13.6] } });
+  expect(status()).toMatch(/^A vendor is on the way to the marked spot\. Whoever/);
+  tell({ on: 'kites', said: 'storm' });
+  expect(status()).toMatch(/^Nobody flies a kite in this weather/);
   tell({ on: 'rain', said: 'full' });
   expect(status()).toMatch(/as many clouds/);
 });

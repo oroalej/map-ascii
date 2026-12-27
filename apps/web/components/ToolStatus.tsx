@@ -50,6 +50,25 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
     comes: 'The bell rings, and everyone comes out{off}.',
     none: 'Nobody to let out there. Try a school or a church.',
   },
+  farm: {
+    how: 'a rice field to move it on to its next work.',
+    none: 'No rice grows there. Try a rice field.',
+    storm: 'The field moves on, but in this storm the farmers stay home.',
+  },
+  vendor: {
+    how: 'a street, and a vendor comes by.',
+    comes: 'A vendor is on the way to the marked spot{off}. Whoever lives there comes out to buy.',
+    none: 'No room there for a vendor. Try a street with houses.',
+    full: 'That is as many vendors as there can be. Wait until one has left.',
+    storm: 'Nobody sells anything in this storm.',
+  },
+  kites: {
+    how: 'an open field, and children come to fly kites.',
+    comes: 'Children come running to the marked spot{off} with a kite.',
+    none: 'No open field there. Try a large lawn, or rice fields after the harvest.',
+    full: 'That is as many kites as there can be. Wait until some have gone home.',
+    storm: 'Nobody flies a kite in this weather. Wait until it is dry.',
+  },
   garbage: {
     how: 'a street, and the garbage truck comes ringing its bell.',
     comes: 'The garbage truck is on its way to the marked spot{off}. It can take a minute or two.',
@@ -64,10 +83,25 @@ const LASTS: Partial<Record<Tool, number>> = {
   train: 40,
   garbage: 120,
   letout: 20,
+  farm: 20,
+  vendor: 40,
+  kites: 45,
+};
+/** What a click has the farmers do. */
+const WORK: Partial<Record<NonNullable<ToolChange['of']>, string>> = {
+  water: 'Water comes in, and soon the field is soaked.',
+  plow: 'Time to plow. A farmer comes with a carabao.',
+  plant: 'Planting time. The planters walk in.',
+  green: 'The rice stands green. A farmer comes to weed it.',
+  gold: 'The rice is ripe, and the birds know it.',
+  harvest: 'Harvest time. The reapers walk in.',
+  burn: 'The rice is in, and the farmers burn the straw.',
 };
 const SLOW = 180;
 /** Why the map shows another moment than before, for as long as it does. */
 const JUMPS: Partial<Record<Tool, (when: string, of: ToolChange['of']) => string>> = {
+  farm: (when) => `Morning on the farm: ${when}`,
+  kites: (when) => `Kites by day: ${when}`,
   letout: (when, of) => `${of === 'church' ? 'Church' : 'School'} is out: ${when}`,
 };
 const DAY = new Intl.DateTimeFormat('en', {
@@ -114,6 +148,7 @@ export function ToolStatus() {
   const { how, ...more } = TEXTS[on];
   const why =
     (said && more[said]?.replace('{off}', place ? offFrom(place) : '')) ??
+    (on === 'farm' && said === 'comes' && of ? WORK[of] : undefined) ??
     (jump && JUMPS[on]?.(whenOf(jump), of));
   return (
     <MapNote

@@ -30,6 +30,8 @@ const ORDERS: Record<OrderKind, true> = {
   train: true,
   garbage: true,
   letout: true,
+  vendor: true,
+  kites: true,
 };
 export const isOrder = (tool: Tool): tool is OrderKind => Object.hasOwn(ORDERS, tool);
 

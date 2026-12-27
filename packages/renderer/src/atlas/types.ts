@@ -32,6 +32,7 @@ import type { LegendFocus } from '../focus';
 import type { FollowState } from '../follow';
 import type { ShaderTiming } from '../gpu-context';
 import type { InView } from '../in-view';
+import type { FieldStep } from '../fields/farms';
 import type { LetOutKind } from '../life/crowds/let-out';
 import type { Moment } from './jump';
 import type { EmojiInView } from '../life/emoji-view';
@@ -275,13 +276,13 @@ export type AtlasOptions = {
 };
 
 /** What a click can set off (`Atlas.setTool`). */
-export type Tool = 'brownout' | 'fire' | 'rain' | 'lightning' | OrderKind;
+export type Tool = 'brownout' | 'fire' | 'rain' | 'lightning' | 'farm' | OrderKind;
 /**
  * What a click with it did: a block went `dark` or is `lit` again; a building `caught` fire, as many burn as
  * can be (`full`), or there was `none` that burns; a cloud was `parked`, or sent off again (`unparked`);
  * what was called for in the streets `comes`, later on if it is `slow`, or there are as many as there may be, or none can; or the map
- * went `nearer` first,
- * or it makes a `jump` in time to where that can be.
+ * went `nearer` first, or it makes a `jump` in time to where that can be. A farm turned, but nobody
+ * comes in this `storm`.
  */
 export type ToolSaid =
   | 'dark'
@@ -294,7 +295,8 @@ export type ToolSaid =
   | 'full'
   | 'none'
   | 'nearer'
-  | 'jump';
+  | 'jump'
+  | 'storm';
 export type ToolChange = {
   on: Tool | null;
   said?: ToolSaid;
@@ -302,8 +304,8 @@ export type ToolChange = {
   place?: { from: readonly [number, number]; at: readonly [number, number] };
   /** The moment that the map is to `jump` to (`LifeSettings`). */
   moment?: Moment;
-  /** What was let out: a school or a church. */
-  of?: LetOutKind;
+  /** What was let out, a school or a church, or what is done at a farm now. */
+  of?: LetOutKind | FieldStep;
 };
 
 export type AtlasEventMap = {

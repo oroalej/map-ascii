@@ -5,10 +5,11 @@
  * Until then clicks do what they always do, and only one of them is on at a time.
  */
 import { characterMeters } from '../characters';
+import { callFarm, morningFor } from './farm-work';
 import { fanning } from './fire';
 import { feelAt } from './answers';
 import { dropHold } from './holds';
-import { stepJump } from './jump';
+import { jump, stepJump } from './jump';
 import { callLetOut } from './let-out';
 import { parkCloud, sendCloudOff } from './little-cloud';
 import { reportOutage, streetsAround } from './mains';
@@ -26,7 +27,7 @@ const TOOLS = {
   zoom: {
     ...{ brownout: 15.5, fire: 16.5, rain: 17, lightning: 17 },
     ...{ accident: 16.5, repair: 16.5, train: 15.5, garbage: 16.5 },
-    letout: 16.5,
+    ...{ letout: 16.5, farm: 17, vendor: 17, kites: 16.5 },
   } satisfies Record<Tool, number>,
   /** And so near. */
   near: 17.6,
@@ -115,8 +116,20 @@ export const useTool = (
   if (on === 'lightning') return callStrike(atlas, point, pointerType, (said) => say(atlas, said));
   if (on === 'letout')
     return callLetOut(atlas, [lng, lat], now, (said, more) => say(atlas, said, undefined, more));
+  if (on === 'farm')
+    return callFarm(atlas, [lng, lat], now, (said, more) => say(atlas, said, undefined, more));
   if (isOrder(on)) {
-    atlas.orders.add(on, [lng, lat], now);
+    // Nobody sells anything in a storm, or flies a kite in the rain.
+    const { weather } = atlas;
+    if (on === 'vendor' ? weather.stormy : on === 'kites' && weather.raining)
+      return say(atlas, 'storm');
+    const add = (then: number) => atlas.orders.add(on, [lng, lat], then);
+    const moment = on === 'kites' && morningFor(atlas);
+    if (moment) {
+      jump(atlas, moment, now, add);
+      return say(atlas, 'jump', undefined, { moment });
+    }
+    add(now);
     return say(atlas);
   }
   const reach = TOOLS.beside[pointerType === 'mouse' ? 'mouse' : 'touch'];

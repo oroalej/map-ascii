@@ -67,6 +67,24 @@ const TOOLS: readonly { id: Tool; label: string; title: string; moves?: true }[]
     title: 'Then click a school or a church, and everyone comes out',
     moves: true,
   },
+  {
+    id: 'farm',
+    label: 'Farm work',
+    title: 'Then click a rice field, and it goes on from water to planting to harvest',
+    moves: true,
+  },
+  {
+    id: 'vendor',
+    label: 'Vendor',
+    title: 'Then click a street, and a vendor comes by: taho in the morning, balut at night',
+    moves: true,
+  },
+  {
+    id: 'kites',
+    label: 'Kites',
+    title: 'Then click an open field, and children come to fly kites',
+    moves: true,
+  },
 ];
 
 /**
