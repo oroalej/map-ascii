@@ -2899,6 +2899,10 @@ export class LocalScenes {
       !!stop && this.fromStop(m, stop.site) <= Math.min(this.curbReach(m), stop.from ?? Infinity)
     );
   }
+  /** Those who stand at the curb for a ride. */
+  *atCurb(): Generator<Mover> {
+    for (const [m, { state }] of this.visits) if (state === 'wait') yield m;
+  }
   hidden(m: Mover): boolean {
     const state = this.visits.get(m)?.state;
     return state === 'aboard' || state === 'inside' || !!this.settling?.has(m);

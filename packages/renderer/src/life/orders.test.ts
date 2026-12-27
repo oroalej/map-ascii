@@ -267,6 +267,18 @@ describe('a garbage truck that somebody calls for', () => {
     t.until(() => receipts()[0]?.state === 'here', 150, 0.1);
     expect(receipts()[0]).toMatchObject({ state: 'here' });
   });
+  it('is followed by two more at most if they are all stuck far from there, and then says so', () => {
+    const { sent, run } = jam(150, 75);
+    const stand = () => {
+      const { mover, stop } = run()!;
+      if (!mover || !stop || (t.world.service.wayLeft(run()!) ?? Infinity) > 150) return;
+      run()!.pace = 0;
+      mover.speed = 0;
+    };
+    t.until(() => receipts()[0]?.state !== 'comes', 330, 0.1, stand);
+    expect(receipts()[0]).toMatchObject({ state: 'lost' });
+    expect(sent).toHaveBeenCalledTimes(3);
+  });
   it('says so where it cannot get there', () => {
     const order: Order = { id: ++ids, kind: 'garbage', at: at([220, 300]) };
     t.acts = { orders: [order] };
