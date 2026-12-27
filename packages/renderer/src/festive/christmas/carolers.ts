@@ -209,7 +209,7 @@ function door(stage: Stage, { x, y, nx, ny, gate }: Group, sings: number, night:
   const open = ease(1.5, 2.2, sings) * (1 - ease(SINGS - 1.5, SINGS, sings));
   if (!open) return;
   const [dx, dy] = [x + nx * (gate + DOOR), y + ny * (gate + DOOR)];
-  stage.glow(dx, dy, 5.5, 0xffc060, 0.85 * open * night);
+  stage.glow(dx, dy, 5.5, 0xffc060, 0.85 * open * night, 2.4);
   stage.glow(x + nx * gate, y + ny * gate, 3.5, 0xffc060, 0.4 * open * night);
   stage.mark(dx, dy, '*', 0xfff0b8, On.lit);
 }

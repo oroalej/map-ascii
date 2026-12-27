@@ -3,6 +3,7 @@
  * and even between them, since each of them reaches most of the screen up close (`Stage.glow` is for
  * what is small).
  */
+import { BURST } from '../../life/light-sources';
 import type { Ink, Stage } from '../../scenes/stage';
 
 const [ACROSS, DOWN] = [4, 2];
@@ -51,6 +52,9 @@ export class Wash {
       for (const one of lights) this.add(stage, one);
       this.spread(stage, 1 - dim, lights.length > 0);
     }
+    // Each of them is high over everybody, whose shadows are short and move as it falls.
+    for (const { x, y, reach, strength } of lights)
+      if (strength > 0) stage.lamps.push({ x, y, reach, ...BURST, strength: (MOST / 255) * (1 - Math.exp(-strength)) }); // prettier-ignore
     const { layer } = this;
     const { marks } = stage;
     const all = new Int32Array(light.buffer);

@@ -150,7 +150,7 @@ import {
   Raised,
   type RaisedRecord,
 } from './raised-records';
-import { isEmpty, isHome } from './homes';
+import { isEmpty, isHome, type WallBox } from './homes';
 import {
   hidesOf,
   placedSeed,
@@ -678,6 +678,20 @@ export function roofRidge(
   };
 }
 
+/**
+ * The box about a building, the way its walls stand: its light comes from there (drawings/light-field.ts).
+ * It is no larger than the building itself, so one with wings doesn't fill the yard between them with light.
+ */
+export function wallBox(ring: readonly TilePoint[]): WallBox {
+  const angle = longestWall(ring);
+  const { center, halfLength, halfWidth } = roofBounds(ring, angle);
+  const fills = Math.sqrt(
+    Math.min(1, Math.abs(signedArea(ring)) / 2 / Math.max(4 * halfLength * halfWidth, 1e-6)),
+  );
+  const long = halfLength * fills;
+  return [center.x, center.y, Math.cos(angle) * long, Math.sin(angle) * long, halfWidth * fills];
+}
+
 /** How far past its edges a tile has what is there (tippecanoe's default buffer), tile units. */
 const MARGIN = EXTENT * (5 / 256);
 /** From this zoom on tiles have a building's look; those of the zooms past it lie within them. */
@@ -712,8 +726,8 @@ export function cutBySome(
   });
 }
 
-/** The direction byte of a footprint's longest wall, leaving out where a tile's edge cut it. */
-export function wallAngle(ring: readonly TilePoint[]): number {
+/** The way a footprint's longest wall goes, leaving out where a tile's edge cut it. */
+function longestWall(ring: readonly TilePoint[]): number {
   let longest = 0,
     angle = 0;
   for (let i = 1; i < ring.length; i++) {
@@ -725,8 +739,10 @@ export function wallAngle(ring: readonly TilePoint[]): number {
     longest = length;
     angle = Math.atan2(b.y - a.y, b.x - a.x);
   }
-  return roofAngleByte(angle);
+  return angle;
 }
+/** The direction byte of that. */
+export const wallAngle = (ring: readonly TilePoint[]): number => roofAngleByte(longestWall(ring));
 
 /**
  * A ring's principal axis through its vertex centroid (`cx`, `cy`): the unit vector (`ux`, `uy`)
@@ -1520,7 +1536,7 @@ export function buildTileGeometry(
         shop_radius_m > 0
           ? lngLatToTile(tile, shop_lng, shop_lat)
           : undefined;
-      const addShop = (fallback: TilePoint, radius: number, commerce = true) => {
+      const addShop = (fallback: TilePoint, radius: number, commerce = true, box?: WallBox) => {
         const p = shopPosition ?? fallback;
         if (commerce) life.commerceAt(p, featureId);
         life.shop(
@@ -1528,6 +1544,7 @@ export function buildTileGeometry(
           shopPosition && unitMeters ? Number(shop_radius_m) / unitMeters : radius,
           featureId,
           feature.properties.kind === EARLY_SHOP_KIND,
+          box,
         );
       };
       const width = Number(feature.properties.width ?? 0);
@@ -2426,7 +2443,7 @@ export function buildTileGeometry(
           if (!isRegion && inTileAt(center) && isHome(className, height, area)) {
             const own = hashString(featureId) & 0xffffff;
             const empty = overgrowth && !!quarters && !past && isEmpty(own, quarterAt(quarters, ...tileToLngLat(tile!, center)).quarter); // prettier-ignore
-            homes.push(id, center.x, center.y, empty ? -own : own);
+            homes.push(id, center.x, center.y, empty ? -own : own, ...wallBox(largest.ring));
           }
           const lit = !isRegion && height > 0 && litBy(className, String(feature.properties.kind), frontage >= 0, area); // prettier-ignore
           if (lit) glow?.place(lit, center, area, hashString(featureId), largest.polygon);
@@ -2469,7 +2486,7 @@ export function buildTileGeometry(
             const reach = Math.max(
               ...largest.ring.map((q) => Math.hypot(q.x - center.x, q.y - center.y)),
             );
-            addShop(center, reach);
+            addShop(center, reach, true, wallBox(largest.ring));
           }
           // A roost belongs to the tile that holds it, not to its neighbors' buffers.
           const inside = center.x >= 0 && center.x < EXTENT && center.y >= 0 && center.y < EXTENT;

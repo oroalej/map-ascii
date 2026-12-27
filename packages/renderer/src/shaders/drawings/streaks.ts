@@ -148,7 +148,8 @@ void main() {
     float slope = min(crossed.x, crossed.y) / max(crossed.x, crossed.y);
     int strong = slope > (steep ? 0.5 : 0.42) ? (way.x * way.y > 0.0 ? '\\' : '/') : steep ? (full > 0.62 ? '|' : '!') : full > 0.6 ? '~' : '-';
     glyph = full > 0.4 ? strong : full > 0.2 ? (steep || slope > 0.42 ? ':' : '-') : (grit & 256u) == 0u ? ''' : '.';
-    ink = max(ink, 0.8 * pick.rgb);
+    // The stronger it is the less is seen of the ground's own color, or red turns pink on a lit street.
+    ink = max(ink, mix(0.8, 0.25, min(1.2 * shine, 1.0)) * pick.rgb);
   } else ink = mix(pick.rgb, max(pick.rgb, v_ink * max(shine, most)), min(0.85, 1.2 * shine));
   o_pick = vec4(ink, float(glyph + 128) / 255.0);
   // Where two cross, the brighter one is seen.

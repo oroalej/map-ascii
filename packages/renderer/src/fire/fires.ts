@@ -8,6 +8,7 @@ import { localMetricProjection } from '@atlas/shared';
 import { sample } from '../life/exhaust';
 import type { FireCall, FireReceipt } from '../life/fire-call';
 import type { LngLatBounds } from '../life/procession';
+import { reachOf, SEEN, SOURCES } from '../life/light-sources';
 import { RAINS } from '../life/showers';
 import type { Meters } from '../life/sky';
 import { raisedOf } from '../tilt';
@@ -67,8 +68,6 @@ export const FIRES = {
   fades: 30,
   /** Out of view for so long, it is as if nothing had been. */
   away: 60,
-  /** How far its light falls, m: a little for the first flames, and at its worst. */
-  shines: [9, 30],
   /** The sign over it: from how hard it burns, how long it shows, and how long until it shows again, s. */
   sign: { heat: 0.08, shows: 5, again: [9, 16] },
   /** What breaks, one after the other, once it burns so hard and so much of the roof is gone; and at least so many s apart. */
@@ -188,7 +187,12 @@ export class Fires {
       wide = Math.max(...places.map(([x, y]) => Math.hypot(x - mid[0]!, y - mid[1]!)));
       at = from([mid[0]!, mid[1]!]);
     }
-    return { at, reach: between(FIRES.shines, heat) + wide, strength };
+    const { high, candela } = SOURCES.house;
+    return {
+      at,
+      reach: reachOf({ high, candela: candela * strength }, SEEN.from) + wide,
+      strength,
+    };
   }
 
   /** Someone sets a house on fire, from there on; it smokes for only a moment. */

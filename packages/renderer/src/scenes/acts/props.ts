@@ -129,7 +129,7 @@ const jars: Draw = (stage, { x, y }, own) => {
 /** A fire to cook on between its stones, with a pot at it. */
 const hearth: Draw = (stage, { x, y }, own) => {
   const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
-  stage.glow(x, y, 4, 0xff9a3a, 0.4 + 0.08 * Math.sin(stage.time * 8 + own));
+  stage.glow(x, y, 4, 0xff9a3a, 0.4 + 0.08 * Math.sin(stage.time * 8 + own), 0.3);
   for (const side of [-2, 2]) stage.set(col + side, row, 'o', 0x9a9288, On.land);
   stage.set(col, row - 1, 'O', 0x8a7a70, On.land);
   for (let side = -1; side <= 1; side++) flame(stage, own * 8 + side + 1, col + side, row, On.land);

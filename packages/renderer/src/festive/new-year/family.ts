@@ -204,7 +204,7 @@ export function fruitTable(
 ) {
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const { wide, tall } = stage;
-  gleam(stage, x, y, 4.5, 0xffc070, 0.42);
+  gleam(stage, x, y, 4.5, 0xffc070, 0.42, 2.4);
   if (wide > 2.6) return;
   const broad = Math.max(1.3, tall * Math.abs(cos) + wide * Math.abs(sin));
   const reach = Math.hypot(length, broad) / 2;
