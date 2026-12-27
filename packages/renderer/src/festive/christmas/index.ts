@@ -234,7 +234,7 @@ class Christmas implements Festivity {
         const [x, y] = stage.spot([...forward]);
         if (stage.sees(x, y, 8) && (night > 0.3 || stage.wide < 2.4)) {
           const [dx, dy] = weather.cover ? swung(frame, time, seed, SWAYS) : [0, 0];
-          lamps.push({ own: seed, x: x + dx, y: y + dy, size: Math.max(2.8, stage.wide < FAR ? 2.75 * stage.wide : 0), look: { night, out: !!fixture.out || failed(seed, weather.gale, 0.3), shows: shows(x, y), late: seed * 0.1, reach: 8 } }); // prettier-ignore
+          lamps.push({ own: seed, x: x + dx, y: y + dy, size: Math.max(1.4, stage.wide < FAR ? 2.75 * stage.wide : 0), look: { night, out: !!fixture.out || failed(seed, weather.gale, 0.3), shows: shows(x, y), late: seed * 0.1, reach: 8 } }); // prettier-ignore
         }
       } else if (fixture.kind === 'season-installation') {
         const { record } = fixture;

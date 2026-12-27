@@ -279,25 +279,37 @@ export const drawLights = (atlas: AtlasState, cellsDrawn: boolean) => {
   if (!picture.targets || !atlas.cells.placement) return;
   // Lit from dusk (shaders/glyph.ts `lamps()`).
   const on = lampShow(atlas) > 0 && lampsDay(atlas) < 0.75;
-  const outage = on ? currentOutage(atlas) : undefined;
+  // A block that somebody has darkened shows by day too (shaders/drawings/blackout.ts).
+  const veiled = lampShow(atlas) > 0 && !inPast(atlas) && !!mains.power?.veiled;
+  const outage = on || veiled ? currentOutage(atlas) : undefined;
   // In a brownout candles, flashlights and an enforcer's wand are all there is to see by, and the
   // crew's light turns.
   const beams =
     on &&
     people.lifeAgents.length > 0 &&
     (atlas.knobs.beams ||
-      !!mains.outageCrowd?.lights ||
-      !!outage?.beacon ||
+      mains.crowds.some(({ lights }) => lights) ||
+      !!(on && outage?.beacon) ||
       people.lifeAgents.some(({ wand }) => wand));
   // A house that burns lights the street, whether there is power or not.
-  const fire = on ? atlas.fire.fires?.light : undefined;
-  atlas.fire.shining = fire && atlas.fire.firelight!.breathing(fire, people.lifePause.time);
+  const fires = (on && atlas.fire.fires?.lights) || [];
+  const fire = fires.length > 0;
+  atlas.fire.shining = fires.map((light) =>
+    atlas.fire.firelight!.breathing(light, people.lifePause.time),
+  );
   const changed = on !== lights.lampsShown;
   // A shop opening or closing packs the lamps again, and so does a lamp going on or off.
-  const key = on ? litNow(atlas).key : '';
+  const key = on || veiled ? litNow(atlas).key : '';
   const shopsChanged = key !== lights.shopsKey;
   lights.shopsKey = key;
-  if (!changed && !shopsChanged && !(on && cellsDrawn) && !beams && !fire && !lights.beamsShown) {
+  if (
+    !changed &&
+    !shopsChanged &&
+    !((on || veiled) && cellsDrawn) &&
+    !beams &&
+    !fire &&
+    !lights.beamsShown
+  ) {
     effectClockPass(gl, picture.targets);
     return;
   }
@@ -311,7 +323,8 @@ export const drawLights = (atlas: AtlasState, cellsDrawn: boolean) => {
     changed || shopsChanged || cellsDrawn,
     fire || outage
       ? (texels, cells) => {
-          if (atlas.fire.shining) atlas.fire.firelight!.packFire(texels, cells, atlas.fire.shining);
+          for (const light of atlas.fire.shining)
+            atlas.fire.firelight!.packFire(texels, cells, light);
           if (outage) mains.power!.mark(texels, cells);
         }
       : undefined,
@@ -319,6 +332,6 @@ export const drawLights = (atlas: AtlasState, cellsDrawn: boolean) => {
     people.packedAgents,
   );
   lights.lampsShown = on;
-  lights.beamsShown = beams || !!fire;
+  lights.beamsShown = beams || fire;
   if (changed) atlas.emit('lightschange', on);
 };

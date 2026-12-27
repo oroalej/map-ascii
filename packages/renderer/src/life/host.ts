@@ -108,7 +108,7 @@ export type FrameView = {
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
   repair?: RepairReceipt;
-  fire?: FireReceipt;
+  fires?: readonly FireReceipt[];
   cellGuard: LifeWorld['groundCellGuard'];
   /** Where the repair crews work, as they have left it. */
   asphalt?: CrewAsphalt | undefined;
@@ -377,7 +377,7 @@ export function createWorkerHost(
           tapReceipts: undefined,
           hold: undefined,
           repair: undefined,
-          fire: undefined,
+          fires: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };
@@ -493,7 +493,7 @@ export function createWorkerHost(
                 tapReceipts: result.tapReceipts,
                 hold: result.hold,
                 repair: result.repair,
-                fire: result.fire,
+                fires: result.fires,
                 cellGuard: (toCell, terrainOnly) =>
                   cellTerrain &&
                   makeCellGuard(
@@ -543,7 +543,7 @@ export function createWorkerHost(
             tapReceipts: result.tapReceipts,
             hold: result.hold,
             repair: result.repair,
-            fire: result.fire,
+            fires: result.fires,
             cellGuard: (toCell, terrainOnly) =>
               cellTerrain &&
               makeCellGuard(

@@ -144,12 +144,14 @@ export type DrawingFrame = PickGrid & {
   beams?: boolean;
   /** Whether a brownout has its marks among the cells' lights (power/mark.ts). */
   cut: boolean;
-  /** Whether it is a storm's, that leaves no light at all (drawings/blackout.ts); undefined without a storm. */
+  /** The dark it leaves over all that stands still (drawings/blackout.ts); undefined while there is none to come. */
   blackout?: boolean | undefined;
+  /** Whether some of it is to be seen by day as well, as somebody has clicked it. */
+  veiled?: boolean;
   /** A storm, which has its lightning, whether or not anything is without power. */
   storms?: boolean;
-  /** The house on fire and how far and brightly it shines by night, if one does (fire/light.ts). */
-  fire?: FireLight | undefined;
+  /** How far and brightly each house on fire shines by night, if any does (fire/light.ts). */
+  fires?: readonly FireLight[] | undefined;
   /** The LED screens as they are now (screens/). */
   screens?: readonly LitScreen[] | undefined;
   /** The lines of fire that creep over the fields by night (fields/burning.ts). */

@@ -15,6 +15,7 @@ import { screenAt } from './screens';
 import { cloudAt } from './slopes';
 import { type AtlasState, lifeRunning } from './state';
 import { applyCamera, byUser, endRide } from './travel';
+import { useTool } from './tools';
 import { cssSize } from './view';
 
 /** The visitor's hands on the map: mouse, touch and keys. */
@@ -69,6 +70,7 @@ export const listen = (atlas: AtlasState) => {
       } else clearHover(atlas);
     },
     poking: (point, pointerType) =>
+      !!atlas.tools.on ||
       poking(atlas, point, performance.now()) ||
       cloudAt(atlas, point) ||
       screenAt(atlas, point, pointerType) ||
@@ -76,13 +78,22 @@ export const listen = (atlas: AtlasState) => {
       !!raisedAt(atlas, point) ||
       (!clicks.tapFactual &&
         !!(lampAt(atlas, point, pointerType) || signalAt(atlas, point, pointerType))),
-    flick: ({ from, to, speed }) => blow(atlas, { from, to, speed }),
+    flick: ({ from, to, speed }) => {
+      if (!atlas.tools.on) blow(atlas, { from, to, speed });
+    },
     press: (point, pointerType) => {
       dropHold(atlas);
-      if (!modules.touch || !handsOn(atlas) || cloudAt(atlas, point)) return;
+      // Nothing is petted or lifted while a click is to set something off.
+      if (atlas.tools.on || !modules.touch || !handsOn(atlas) || cloudAt(atlas, point)) return;
       holds.holdGeneration = atlas.people.drawnLife?.generation;
       return (holds.hold = new modules.touch.Hold(point, pointerType, holds.holdMap));
     },
     tap: (point, pointerType) => tapAt(atlas, point, pointerType),
+    enter: () => {
+      if (!atlas.tools.on) return false;
+      const { width, height } = cssSize(atlas);
+      useTool(atlas, [width / 2, height / 2], 'mouse');
+      return true;
+    },
   });
 };

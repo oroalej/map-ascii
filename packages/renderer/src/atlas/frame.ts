@@ -100,6 +100,7 @@ const drawnNow = (
     options,
     source,
   } = atlas;
+  const outage = currentOutage(atlas);
   const { lighting, shadows } = picture.still!;
   const grounds = wild.grounds.now(atlas);
   const tilt = tiltOf(atlas.tilt, v);
@@ -162,16 +163,14 @@ const drawnNow = (
         offsets: signalShifts(atlas),
         drawn: people.glide?.drawnClock,
       },
-      cut: !!currentOutage(atlas),
+      cut: !!outage,
       decked: events.festive?.decks,
       beams: atlas.knobs.beams,
-      blackout: currentOutage(atlas)?.fault
-        ? true
-        : told || atlas.weather.shower
-          ? false
-          : undefined,
+      // Asked for along with whatever may begin one, so that it is there with the first.
+      blackout: outage ? true : told || atlas.weather.shower || atlas.tools.on ? false : undefined,
+      veiled: !!atlas.mains.power?.veiled,
       storms: storming(atlas),
-      fire: fire.shining,
+      fires: fire.shining,
       fieldFires: wild.fields?.fires,
       nightLights: atlas.nightlife.all?.lights,
       screens: atlas.screens.all?.lit,

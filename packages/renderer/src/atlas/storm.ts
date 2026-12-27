@@ -43,7 +43,7 @@ export const loadStorm = (atlas: AtlasState) =>
         poles: () => (atlas.options.utilities?.derive ? atlas.street.fixtureInputs : []),
         streets: atlas.mains.streetsAround,
         stir: (touch) => atlas.answers.touches!.add([touch], performance.now()),
-        report: (on) => reportOutage(atlas, on),
+        report: (on) => reportOutage(atlas, on, atlas.mains.power!.outage!),
         crackled: ([lng, lat], loud) => atlas.emit('interact', { kind: 'sparks', loud, lng, lat }),
       });
       atlas.storm.drains = new storm.Drains();
@@ -171,10 +171,10 @@ export const stepSights = (atlas: AtlasState, at: number, dt: number, wind: Wind
   const { storm, fire, people, picture } = atlas;
   if (atlas.reducedMotion || !stormsHere(atlas)) {
     storm.sights?.clear();
-    fire.fireSight?.clear();
+    fire.fires?.forget();
     return;
   }
-  if (!storm.sights && !fire.fires?.blaze) return;
+  if (!storm.sights && !fire.fires?.any) return;
   const scene: SightScene = {
     now: at,
     time: people.lifePause.time,
@@ -204,7 +204,7 @@ export const stepSights = (atlas: AtlasState, at: number, dt: number, wind: Wind
     roofPaints: () => picture.themeRes!.uniforms.roofs,
   };
   storm.sights?.step(scene);
-  fire.fireTouches = fire.fireSight?.step(scene) ?? [];
+  fire.fireTouches = fire.fires?.see(scene) ?? [];
 };
 
 /** The water that shows: on a tier without the streets' drawings nobody wades either. */

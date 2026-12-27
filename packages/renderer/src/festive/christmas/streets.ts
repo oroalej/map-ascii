@@ -102,15 +102,15 @@ export function streets(
             look.reach = 8;
             look.out = bulbs.out;
             const [dx, dy] = bulbs.swing ?? NONE;
-            put(own >> 1, mx + dx, my + dy, Math.max(4, STAR * wide));
+            put(own >> 1, mx + dx, my + dy, Math.max(2.2, STAR * wide));
             look.out = out;
           }
         }
       }
       // One of a meter or two is not to be seen by day from where it takes no three characters.
       if (dice > share || (!lit && wide > 1.6)) continue;
-      const size = 1.8 + (((own >> 3) % 89) / 89) * 0.9;
-      look.reach = 2 + size;
+      const size = 0.9 + (((own >> 3) % 89) / 89) * 0.5;
+      look.reach = 3 + size;
       look.out = out || failed(own, gale, 0.3);
       const [dx, dy] = cover ? swung(frame, time, own, SWAYS) : NONE;
       put(own, x + dx, y + dy, wide > 1.6 ? 0 : Math.max(size, STAR * wide));

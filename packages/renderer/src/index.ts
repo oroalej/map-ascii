@@ -58,6 +58,9 @@ export type {
   LifeSettings,
   RainChoice,
   SeasonState,
+  Tool,
+  ToolChange,
+  ToolSaid,
 } from './atlas/types';
 
 /**

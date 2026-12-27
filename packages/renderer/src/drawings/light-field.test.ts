@@ -99,12 +99,12 @@ beforeEach(() => {
   }) as unknown as GL;
   programs = { optional: new Map([['light-field', { info: { program: {} } }]]) } as never;
 });
-const fire = { at: [17, 20], reach: 20, strength: 1 };
+const fires = [{ at: [17, 20], reach: 20, strength: 1 }];
 /** How many lights each call has drawn. */
 const drawn = () => draw.mock.calls.map(([, , , many]) => many as number);
 
 it('is drawn once a frame, and keeps what stands still until the ground is another', () => {
-  const now = frame({ lamps: [lamp()], fire });
+  const now = frame({ lamps: [lamp()], fires });
   now.placement.tileMatrix = () => Array<number>(16).fill(0);
   expect(fieldNow(programs)).toBeUndefined();
   const field = lightField(gl, programs, targets, now);
@@ -124,7 +124,7 @@ it('is drawn once a frame, and keeps what stands still until the ground is anoth
 
 it('adds what a season hangs out, from where the map was when that was drawn', () => {
   const festal = () => ({ texture: 'lanterns', moved: [2, -1] });
-  lightField(gl, programs, targets, frame({ fire, festal }));
+  lightField(gl, programs, targets, frame({ fires, festal }));
   expect(drawn()).toEqual([2]);
   const [, values] = vi.mocked(setChangedUniforms).mock.calls[0]!;
   expect(values).toMatchObject({ u_festal: 'lanterns', u_moved: [2, -1] });

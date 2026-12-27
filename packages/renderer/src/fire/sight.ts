@@ -47,7 +47,14 @@ export class FireSight implements Sight {
   /** The water that ran off it, on the side they stand on. */
   private pool: Laid['pool'] = { at: [0, 0], share: 0 };
 
-  constructor(private readonly fires: Pick<Fires, 'blazes'>) {}
+  /** `nth`: which of the fires it is; `mine`: whether water that comes down there is for this one. */
+  constructor(
+    private readonly fires: Pick<Fires, 'blazes'>,
+    private readonly nth = 0,
+    private readonly mine: (at: LngLat) => boolean = () => true,
+    /** Whether another one shows too, whose smoke may come over this one. */
+    private readonly several: () => boolean = () => false,
+  ) {}
 
   step(scene: SightScene): readonly LiveTouch[] {
     const { blazes } = this.fires;
@@ -67,7 +74,9 @@ export class FireSight implements Sight {
       const [east, north] = to(place);
       return [east, -north];
     };
-    const hoses = agents.flatMap(({ hose }) => (hose ? [hose] : []));
+    const hoses = agents.flatMap(({ hose }) =>
+      hose && this.mine(hose.to ?? hose.way.at(-1)!) ? [hose] : [],
+    );
     const running = hoses.filter((hose) => hose.to);
     this.listen(blazes, running);
     const [left, top] = off([bounds[0], bounds[3]]);
@@ -138,7 +147,7 @@ export class FireSight implements Sight {
     return [
       {
         ...it,
-        ...{ id: 0, layer: 'flood', under: true },
+        ...{ id: 2 * this.nth, layer: 'flood', under: true },
         draw: (pen) => {
           ground = new Cells(pen.wide, pen.tall, within(pen.wide, pen.tall));
           layWater(ground, laid, view);
@@ -147,7 +156,12 @@ export class FireSight implements Sight {
       },
       {
         ...it,
-        ...{ id: 1, layer: 'over', high: raisedOf(blaze.house.high), calm: !!tilt },
+        ...{
+          id: 2 * this.nth + 1,
+          layer: 'over',
+          high: raisedOf(blaze.house.high),
+          calm: !!tilt || this.several(),
+        },
         draw: (pen) => {
           const cells = new Cells(pen.wide, pen.tall, within(pen.wide, pen.tall, up));
           blazes.forEach((one, i) => {

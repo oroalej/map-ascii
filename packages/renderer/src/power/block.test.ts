@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { LifeLine } from '../life/geometry';
-import { BLOCK, blockAround, type StreetTile } from './block';
+import { BLOCK, blockAround, blockAt, type StreetTile } from './block';
 import { orderAt, type Block } from './outage';
-import { place, streets, type Meters } from './testing/streets';
+import { gridOf, place, streets, type Meters } from './testing/streets';
 
 /** The lamp's street runs 4 m to the south of it. */
 const around = (...tiles: StreetTile[]) =>
@@ -97,4 +97,15 @@ it('counts from the lamp outwards, in every direction as far', () => {
       const meters = (orderAt(block, place([x * away, y * away])) / 255) * block.far;
       expect(Math.abs(meters - away)).toBeLessThan(0.1 * away + BLOCK.cell);
     }
+});
+
+it('is the one that is clicked, on whichever side of its streets, and not the next', () => {
+  const town = [gridOf(roadMinor, 120, 80)];
+  const clicked = (at: Meters) => blockAt(place(at), town);
+  const block = clicked([10, -30]);
+  expect([has(block, [10, -30]), has(block, [-50, -70]), has(block, [10, 20]), has(block, [90, -30])]).toEqual([true, true, false, false]); // prettier-ignore
+  expect(area(block)).toBeGreaterThan(BLOCK.clicked);
+  // A click on the street is for a block beside it, and one where no street is still darkens something.
+  expect(area(clicked([10, 4]))).toBeGreaterThan(BLOCK.clicked);
+  expect(has(blockAt(place([0, 0]), []), [0, 0])).toBe(true);
 });

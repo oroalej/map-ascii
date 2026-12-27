@@ -58,6 +58,7 @@ import { RaisedState } from './raised';
 import { ScreensState } from './screens';
 import { ClicksState } from './clicks';
 import { HoldsState } from './holds';
+import { ToolsState } from './tools';
 import { TravelState } from './travel';
 
 /**
@@ -124,6 +125,8 @@ export class AtlasState {
   readonly clicks: ClicksState;
   /** A press that stays put: petting, lifting, a brownout or a little cloud. */
   readonly holds: HoldsState;
+  /** What a click sets off, once the visitor has chosen that. */
+  readonly tools: ToolsState;
   /** How the camera moves: input, flights, and rides along with someone. */
   readonly travel: TravelState;
   readonly createdAt = performance.now();
@@ -280,6 +283,7 @@ export class AtlasState {
     this.nightlife = new NightlifeState();
     this.clicks = new ClicksState();
     this.holds = new HoldsState(this);
+    this.tools = new ToolsState();
     this.travel = new TravelState();
     this.tileCache = openTiles(this);
     this.source = this.tileCache.source;

@@ -1500,6 +1500,20 @@ export const SHOTS: Record<MadeShot, Build> = {
     return out;
   },
 
+  // Something takes fire: a breath of air drawn in, a deep whump as it catches, and it crackles.
+  ignite(rand) {
+    const out = buffer(1.7);
+    const air = filter(noise(out.length, rand), 'low', [0, 200, 0.12, 900, 0.3, 420, 1, 240], 0.8, false); // prettier-ignore
+    const amp: Curve = [0, 0, 0.08, 0.3, 0.14, 1, 0.34, 0.42, 1, 0];
+    const flicker = swell(out.length, 11, rand);
+    for (let i = 0; i < out.length; i++)
+      out[i] = air[i]! * at(amp, i / out.length) * (0.7 + 0.5 * flicker[i]!);
+    const tick = filter(noise(8192, rand), 'band', 2600, 1);
+    for (let k = 0; k < 16; k++)
+      puff(out, tick, between(rand, 0.28, 1.4), 0.0003, between(rand, 0.002, 0.006), between(rand, 0.2, 0.7), rand); // prettier-ignore
+    return out;
+  },
+
   // A firework goes up: the thump of the tube, then a thin whistle that climbs away.
   launch(rand, take) {
     const { seconds, whistle, amp, rush } = nth(

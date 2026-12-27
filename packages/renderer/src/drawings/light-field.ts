@@ -86,7 +86,7 @@ export function findLights(
   frame: DrawingFrame,
   place: (tile: TileId) => ReturnType<typeof roadPlace>,
 ) {
-  const { lamps, fire, agents, placement, grid, view, metersPerPx, colored } = frame;
+  const { lamps, fires = [], agents, placement, grid, view, metersPerPx, colored } = frame;
   found = still = 0;
   const [east, south] = [view.width * metersPerPx, view.height * metersPerPx];
   const seen = (x: number, y: number, by: number) =>
@@ -119,7 +119,7 @@ export function findLights(
     return [(col * view.cellDev.w - grid.shiftX) * metersPerPx, (row * view.cellDev.h - grid.shiftY) * metersPerPx] as const; // prettier-ignore
   };
   const { low } = LAMP_SHADE.high;
-  if (fire) {
+  for (const fire of fires) {
     const [x, y] = spot(fire.at);
     const reach = fire.reach * TAIL.low;
     const light = seen(x, y, reach) && another();
