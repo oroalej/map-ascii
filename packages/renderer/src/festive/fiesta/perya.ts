@@ -172,6 +172,7 @@ export class Perya {
           rush: this.rushes.how(ride.key, time),
           // Its lamps are out in a storm.
           night: isShut(ride, 182, gale) ? 0 : night,
+          empty: !open,
         };
         const place = placed(stage, ride.at, ride.angle);
         if (!stage.sees(place.x, place.y, 2.5 * Math.max(...ride.half))) continue;

@@ -131,6 +131,12 @@ it('stands still and empty when it is shut, and still answers a click', () => {
     ink({ ...at(minutes, time), fixtures: perya.slice(2) });
   const still = alone(180, 4);
   expect(alone(180, 5) === still).toBe(true);
+  // Nor does anybody sit in one.
+  const [shutRides, openRides] = [180, 1200].map((minutes) => {
+    const frame = { ...at(minutes, 4), fixtures: perya.slice(2) };
+    return drawn(fiesta(), frame).stage.marks.join();
+  });
+  expect(openRides === shutRides).toBe(false);
   expect(part.sounds!(at(180, 1))).toEqual([]);
   expect(part.bubbles!(at(180, 1))).toEqual([]);
   expect(part.tap!({ at: place(75, 60) }, at(180, 5))).toBe('ride');
