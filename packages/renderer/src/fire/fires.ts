@@ -143,6 +143,8 @@ export class Fires {
   constructor(
     private readonly grid: FireGrid,
     private readonly nth = 0,
+    /** Whether a house already burns at one of the other places, or has. */
+    private readonly taken: (id: string) => boolean = () => false,
   ) {}
 
   /** Whether that is what the simulation says of this one. */
@@ -158,6 +160,10 @@ export class Fires {
     return this.blaze ? Math.min(...this.blazes.map(({ out = 0 }) => out)) : Infinity;
   }
 
+  /** Whether a house burns here, or has. */
+  has(id: string) {
+    return this.blazes.some(({ house }) => house.id === id);
+  }
   /** The house where it began. */
   get blaze(): Blaze | undefined {
     return this.blazes[0];
@@ -192,7 +198,7 @@ export class Fires {
   }
   /** The same with one beside those that burn. Whether it does now. */
   join(house: House, seat: Meters, wind: Gale | undefined): boolean {
-    if (!this.room || this.blazes.some((one) => one.house.id === house.id)) return false;
+    if (!this.room || this.has(house.id) || this.taken(house.id)) return false;
     this.add(house, wind, seat);
     return true;
   }
@@ -371,7 +377,7 @@ export class Fires {
       for (const next of nexts) {
         const { house, way } = next;
         if (this.blazes.length >= SPREADS.most) return;
-        if (heat <= 0 || this.blazes.some((one) => one.house.id === house.id)) continue;
+        if (heat <= 0 || this.has(house.id) || this.taken(house.id)) continue;
         const slow = between(SPREADS.uneven, sample(id, house.area, 12));
         next.warm += (dt * (1 - wet) * warms(next, heat, wind, rain)) / slow;
         if (next.warm < 1) continue;

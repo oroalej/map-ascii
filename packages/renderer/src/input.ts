@@ -42,6 +42,8 @@ export type InputIntents = {
   tap: (point: [number, number], pointerType: string) => void;
   /** Whether a quick second tap here is one more tap, as on someone being poked, and not a zoom. */
   poking?: (point: [number, number], pointerType: string) => boolean;
+  /** Enter, for whoever has no pointer: whether it was for the map. */
+  enter?: () => boolean;
   /** One pointer went down: what may come of it if it stays put, if anything. */
   press?: (point: [number, number], pointerType: string) => Press | undefined;
   /** A quick, long drag was let go. It has panned the map like any other. */
@@ -277,6 +279,10 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
       e.preventDefault();
       settle(true);
       press = null;
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (!e.repeat && intents.enter?.()) e.preventDefault();
       return;
     }
     const actions: Record<string, () => void> = {

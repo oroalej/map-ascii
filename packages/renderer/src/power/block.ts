@@ -181,8 +181,10 @@ function filled(block: Block, lines: Uint8Array, begins: number, least: number):
   for (const cell of kerbs) inside[cell] = 1;
 
   // How far each is on foot: with the corners at every other step, which comes out as good as round.
-  const rings = [[HERE]];
-  order[HERE] = 1;
+  // A click may be in the middle of a crossing, with the block farther off.
+  const from = SIDES.some((side) => inside[HERE + side]) ? HERE : begins;
+  const rings = [[from]];
+  order[HERE] = order[from] = 1;
   for (let last = rings[0]!; last.length; last = rings.at(-1)!) {
     const next: number[] = [];
     for (const cell of last)
@@ -194,7 +196,7 @@ function filled(block: Block, lines: Uint8Array, begins: number, least: number):
     rings.push(next);
   }
   // The last one is empty.
-  const most = rings.length - 2;
+  const most = Math.max(1, rings.length - 2);
   rings.forEach((ring, i) => {
     for (const cell of ring) order[cell] = Math.max(1, Math.round((255 * i) / most));
   });

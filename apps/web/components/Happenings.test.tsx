@@ -52,6 +52,8 @@ const [BROWNOUT, FIRE] = [0, 1] as const;
 const press = (nth: number) => act(() => buttons()[nth]!.click());
 const pressed = () => buttons().map(({ ariaPressed }) => ariaPressed === 'true');
 const status = () => container.querySelector('[role=status]')?.textContent;
+/** What only a screen reader says after it. */
+const ENTER = ' Enter on the map does it in the middle of the view.';
 const stop = () => act(() => container.querySelector<HTMLButtonElement>('[aria-keyshortcuts]')!.click()); // prettier-ignore
 
 it('has clicks set one thing off at a time, and says how and how to stop', () => {
@@ -63,10 +65,10 @@ it('has clicks set one thing off at a time, and says how and how to stop', () =>
   // A tour would take the map elsewhere.
   expect(grab).toHaveBeenCalledOnce();
   expect(pressed()).toEqual([true, false]);
-  expect(status()).toBe('Click a block to cut its power, and again to bring it back.');
+  expect(status()).toBe(`Click a block to cut its power, and again to bring it back.${ENTER}`);
   press(FIRE);
   expect(pressed()).toEqual([false, true]);
-  expect(status()).toBe('Click a building to set it on fire (simulated).');
+  expect(status()).toBe(`Click a building to set it on fire (simulated).${ENTER}`);
   press(FIRE);
   expect([pressed(), status()]).toEqual([[false, false], undefined]);
   press(FIRE);

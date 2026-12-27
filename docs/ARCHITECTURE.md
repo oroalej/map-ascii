@@ -121,13 +121,12 @@ atlas.setProcessions(routes: readonly ProcessionRoute[]): void; // optional rout
 atlas.playProcession(id: string): boolean;            // play an event; false for an unknown id or inactive Life
 atlas.stopProcession(): void;                         // stop playback; live events may resume
 atlas.getSeason(): SeasonState | null;               // immutable resolved calendar snapshot
-atlas.startFire(): boolean;                           // a house near the middle of the view catches fire; false where it can't be
-atlas.isBurning(): boolean;                           // a house is on fire (`firechange`)
+atlas.setTool('brownout' | 'fire' | null): void;       // what clicks on the map set off until it is null again (`toolchange`); `getTool()` says which
 atlas.getRain(): RainKind | undefined;                 // the kind of rain that falls now, but for a storm's (`showerchange`)
 atlas.getStats(): AtlasStats;                         // fps, frame and cell-pass ms, tiles, decode ms
 atlas.setUnderlay(null | { kind: 'imagery' | 'historic-map', id: string });
 atlas.on('camerachange' | 'hover' | 'lifehover' | 'followchange' | 'click' | 'flyend' | 'input'
-  | 'interact' | 'procession' | 'classeschange' | 'inviewchange' | 'labelschange' | 'fixtureschange' | 'seasonchange' | 'showerchange' | 'firechange' | 'speechchange' | 'emojichange' | 'folklorechange' | 'contextlost' | 'contextrestored', handler);
+  | 'interact' | 'procession' | 'classeschange' | 'inviewchange' | 'labelschange' | 'fixtureschange' | 'seasonchange' | 'showerchange' | 'toolchange' | 'speechchange' | 'emojichange' | 'folklorechange' | 'contextlost' | 'contextrestored', handler);
 atlas.destroy();
 ```
 
@@ -901,7 +900,7 @@ type AtlasState = {
 - `MenuControls.tsx` has what every line is made of: `Choices` (a setting with every choice on show), `MenuLine` (a name and its buttons) and `Toggles`. Each is marked `data-menu-line`, and `MenuStandard.test.tsx` counts them for each city pack (SPEC §5 "Menu standard").
 - `EventStatus`, the event under way, is at the bottom of `MenuPanel` while that is open and in `MenuStatus` otherwise, so starting an event doesn't move the choices above it. `useChanged` (`menu-changes.ts`) says what isn't live and takes it back, for both of them.
 - `MenuPanel` is mounted only while the menu is open, and a part only while its tab is chosen, so nothing in it owns what outlives it. The settings live in their stores, and `Soundscape.tsx`, which plays the sound, is mounted by `Hud`.
-- `Happenings` is what the visitor can have happen in the city, a list (`HAPPENINGS`) with one entry for each: what its button says, the event of the atlas that tells that it began or is over, whether it goes on, and what starts it. Another one needs an entry and those three things from the atlas. If the event comes and nothing goes on, or nothing at all comes for ten seconds, a line says that there was no place for it. On a phone the menu closes as soon as what was asked for begins, since it would cover it.
+- `Happenings` is what a click can set off in the city, a list (`TOOLS`) with a toggle for each. Which one is on comes back from the atlas (`toolchange`, `state/tools.ts`), so a past year or a story that ends it shows as well. On a phone the menu closes for it, since it would cover the map. `ToolStatus` says what to click.
 - A storm is a wind to the renderer and in what the browser remembers (`wind: 'storm'`), and a rain only in the menu: `skyRain` and `pickRain` (`state/life.ts`) go between the two.
 - `pickSeason` (`state/life.ts`) sets season, time and month in one `setState` and keeps what was there before in `picked`; `restoreLife` does so on load. `useShownDay` (`SeasonControl.tsx`) tells the menu the day and season on the map.
 - `MonthControl` shows for packs with something in `yearlyThings` (`packages/shared/src/climate.ts`), and takes its hints from `monthHint` beside it; or, at the last stop of the timeline, in `monthlyWorks` (`works.ts`), the building sites and road repairs of `life.works`. All are pure and know only the pack, so the menu needs nothing from the renderer.

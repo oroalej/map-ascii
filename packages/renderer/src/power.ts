@@ -285,7 +285,7 @@ export class Power {
   /** Where a traffic light, for vehicles or for people, may take that of the block at its corner, at any hour. */
   mainsOf({ base, seed, midBlock }: Light & { base: LngLat }, fixtures: readonly StreetFixture[]) {
     const key = signalIdentity(seed, midBlock);
-    if (!this.whole || this.darkLight(key, this.now)) return undefined;
+    if (!this.whole || this.darkLight(key, this.now).length) return undefined;
     const junction = junctionsOf(fixtures).find((one) => one.key === key);
     return junction && mainsAt(junction, base);
   }
@@ -296,8 +296,8 @@ export class Power {
    * has only just gone.
    */
   press({ base: at }: LampFixture, now: number, still: boolean) {
-    const dark = this.darks.find(({ outage }) => outAt(outage, at, now));
-    if (dark) return this.revive(dark.outage, now, still) ? 'back' : undefined;
+    const dark = this.darks.filter(({ outage }) => outAt(outage, at, now));
+    if (dark.length) return this.revive(dark, now, still) ? 'back' : undefined;
     let lamp = this.of(at);
     if (!lamp) this.switched.push((lamp = { at, on: true, since: -Infinity, times: [] }));
     lamp.times = [...lamp.times.filter((time) => now - time <= FUSE.ms), now];
@@ -314,22 +314,24 @@ export class Power {
 
   /** The brownout that a click on what is dark has just ended. */
   revived: Outage | undefined;
-  /** The one that a traffic light is dark in. */
+  /** Those that a traffic light is dark in. */
   private darkLight(key: string, now: number) {
-    return this.darks.find(({ outage, junctions }) =>
+    return this.darks.filter(({ outage, junctions }) =>
       junctions.get(key)?.orders.some((order) => outNow(outage, order, now)),
-    )?.outage;
+    );
   }
   /** Someone clicked a traffic light: whether the light comes back for that, as at a click on a dark lamp. */
   pressLight({ seed, midBlock }: Light, now: number, still: boolean): boolean {
     const dark = this.darkLight(signalIdentity(seed, midBlock), now);
-    return !!dark && this.revive(dark, now, still);
+    return dark.length > 0 && this.revive(dark, now, still);
   }
-  /** At a click on what is dark. */
-  private revive(outage: Outage, now: number, still: boolean): boolean {
+  /** At a click on what is dark, by one brownout or by two that overlap. */
+  private revive(dark: readonly Dark[], now: number, still: boolean): boolean {
     // What a storm did is for the crew.
-    if (outage.fault || now - outage.since < GRACE_MS || outage.back !== undefined) return false;
-    this.restore((this.revived = outage), now, still);
+    const held = ({ outage }: Dark) =>
+      !!outage.fault || now - outage.since < GRACE_MS || outage.back !== undefined;
+    if (dark.some(held)) return false;
+    for (const { outage } of dark) this.restore((this.revived = outage), now, still);
     return true;
   }
 
@@ -339,11 +341,12 @@ export class Power {
    * brownout; undefined while the light is on its way there, or has only just gone.
    */
   darken(at: LngLat, tiles: readonly StreetTile[], now: number, still: boolean) {
-    const dark = this.darks.find(({ outage }) => orderAt(outage.block, at) && outage.back === undefined); // prettier-ignore
-    if (dark) {
-      if (now - dark.outage.since < GRACE_MS) return undefined;
-      this.restore(dark.outage, now, still);
-      return dark.outage;
+    // Two of them may overlap there: a small block is one with the next.
+    const dark = this.darks.filter(({ outage }) => orderAt(outage.block, at) && outage.back === undefined); // prettier-ignore
+    if (dark.length) {
+      if (dark.some(({ outage }) => now - outage.since < GRACE_MS)) return undefined;
+      for (const { outage } of dark) this.restore(outage, now, still);
+      return dark[0]!.outage;
     }
     // Nothing gets brighter twice in a second: it waits until all its lamps are on again.
     const returns = ({ outage }: Dark) =>
@@ -602,6 +605,8 @@ export class Power {
       // One that no click asked for darkens nothing in a sunny street.
       if (this.day && !outage.fault && !clicked) continue;
       if (outage.beacon) packBeacon(texels, grid, outage.beacon);
+      // Nor does a storm's while the marks dim by day too, for the sake of a clicked one.
+      if (this.day && !clicked && this.veiled) continue;
       packOutage(texels, grid, outage, now, this.candles(dark));
       packGenerators(texels, grid, outage, now);
     }

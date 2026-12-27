@@ -74,7 +74,12 @@ export const inOutage = (
     for (const crowd of mains.crowds) crowd.lights = false;
     return agents;
   }
-  for (const outage of outages.slice(-CROWDS))
+  // A storm's, or whatever else no click on a block began, and the latest of the others.
+  const own = mains.power?.outage;
+  const busiest = outages.filter((outage) => outage !== own).slice(1 - CROWDS);
+  if (own) busiest.unshift(own);
+  mains.crowds = mains.crowds.filter(({ id }) => !outages.some((one) => one.id === id) || busiest.some((one) => one.id === id)); // prettier-ignore
+  for (const outage of busiest)
     if (!mains.crowds.some(({ id }) => id === outage.id))
       mains.crowds.push(
         new modules.touch.OutageCrowd(outage, atlas.answers.feelAt, (bubble) =>
@@ -89,7 +94,7 @@ export const inOutage = (
     tiles: atlas.people.lifeInputs,
   };
   let joined = agents;
-  mains.crowds = mains.crowds.slice(-CROWDS).filter((crowd) => {
+  mains.crowds = mains.crowds.filter((crowd) => {
     const more = crowd.join(joined, of(crowd), scene);
     if (more) joined = more;
     return !!more;

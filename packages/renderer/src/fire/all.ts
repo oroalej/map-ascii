@@ -8,7 +8,7 @@ import type { SightScene } from '../storm/sights';
 import type { SoundingPlace } from '../surroundings';
 import type { LiveTouch } from '../touch/touches';
 import type { FireLight, House, LngLat } from './blaze';
-import { clickedHouse, onHouse } from './clicked';
+import { type clickedHouse, onHouse } from './clicked';
 import { Fires, type FireGrid, type FireScene } from './fires';
 import { FireSight } from './sight';
 
@@ -35,16 +35,19 @@ export class AllFires {
   }
   private add(): Place {
     const { places, grid } = this;
-    const fires = new Fires(grid, places.length);
-    const others = places;
-    const sight = new FireSight(fires, places.length, (at) => {
-      // Water is for whatever burns nearest to where it comes down.
-      const far = ({ fires }: Place) =>
-        Math.min(...fires.blazes.map(({ house }) => Math.hypot(...localMetricProjection(house.at).to(at)))); // prettier-ignore
-      const mine = others.find((place) => place.fires === fires)!;
-      return others.every((place) => place === mine || far(place) >= far(mine));
-    });
-    const place = { fires, sight };
+    const fires: Fires = new Fires(grid, places.length, (id) =>
+      places.some((other) => other.fires !== fires && other.fires.has(id)),
+    );
+    // Water is for whatever burns nearest to where it comes down.
+    const far = (place: Place, at: LngLat) =>
+      Math.min(...place.fires.blazes.map(({ house }) => Math.hypot(...localMetricProjection(house.at).to(at)))); // prettier-ignore
+    const sight = new FireSight(
+      fires,
+      places.length,
+      (at) => places.every((other) => other === place || far(other, at) >= far(place, at)),
+      () => places.filter((other) => other.fires.blaze).length > 1,
+    );
+    const place: Place = { fires, sight };
     places.push(place);
     return place;
   }
@@ -84,6 +87,13 @@ export class AllFires {
     if (!found) return 'none';
     const { house, seat } = found;
     const { places } = this;
+    const its = places.find(({ fires }) => fires.has(house.id));
+    if (its) {
+      // Burnt down already: only once nothing else burns there its crew can come for it again.
+      if (its.fires.burning) return 'burns';
+      its.fires.ignite(house, seat, scene);
+      return 'caught';
+    }
     if (places.some(({ fires }) => fires.blazes.some((one) => one.out === undefined && onHouse(one.house, at, 0.5)))) return 'burns'; // prettier-ignore
     const far = ({ at }: House) => Math.hypot(...localMetricProjection(house.at).to(at));
     const beside = places.find(({ fires }) => fires.room && far(fires.blaze!.house) <= BESIDE);

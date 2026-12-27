@@ -33,7 +33,7 @@ function click(built: readonly Built[], at: Meters, reach = 1) {
     reach,
     (id) => {
       const { known } = built[+id]!;
-      return known === null ? null : ({ id, class: 'building', ...known } as FeatureInfo);
+      return known === null ? null : { id, class: 'building', ...known };
     },
   );
 }
@@ -65,7 +65,7 @@ describe('what a click sets on fire', () => {
     ['a school', { class: 'building_school' }],
     ['a hospital', { class: 'building_hospital' }],
     ['a clinic by its kind', { kind: 'clinic' }],
-    ['what is left of the old city', { heritage: true } as Partial<FeatureInfo>],
+    ['what is left of the old city', { heritage: true }],
   ])('is never %s', (_, known) => {
     expect(click([{ rings: [box(10, 10)], known }], [0, 0])).toBeUndefined();
     // Nor the house next to it instead.

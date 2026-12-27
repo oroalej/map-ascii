@@ -23,6 +23,13 @@ export function ToolStatus() {
   const mouse = useMouse();
   if (!on) return null;
   const { how, ...more } = TEXTS[on];
-  const text = (said && more[said]) ?? `${mouse ? 'Click' : 'Tap'} ${how}`;
-  return <MapNote text={text} escapes onStop={() => atlas?.setTool(null)} />;
+  const why = said && more[said];
+  return (
+    <MapNote
+      text={why ?? `${mouse ? 'Click' : 'Tap'} ${how}`}
+      spoken={why ? undefined : 'Enter on the map does it in the middle of the view.'}
+      escapes
+      onStop={() => atlas?.setTool(null)}
+    />
+  );
 }

@@ -52,6 +52,8 @@ export class FireSight implements Sight {
     private readonly fires: Pick<Fires, 'blazes'>,
     private readonly nth = 0,
     private readonly mine: (at: LngLat) => boolean = () => true,
+    /** Whether another one shows too, whose smoke may come over this one. */
+    private readonly several: () => boolean = () => false,
   ) {}
 
   step(scene: SightScene): readonly LiveTouch[] {
@@ -154,7 +156,12 @@ export class FireSight implements Sight {
       },
       {
         ...it,
-        ...{ id: 2 * this.nth + 1, layer: 'over', high: raisedOf(blaze.house.high), calm: !!tilt },
+        ...{
+          id: 2 * this.nth + 1,
+          layer: 'over',
+          high: raisedOf(blaze.house.high),
+          calm: !!tilt || this.several(),
+        },
         draw: (pen) => {
           const cells = new Cells(pen.wide, pen.tall, within(pen.wide, pen.tall, up));
           blazes.forEach((one, i) => {

@@ -117,6 +117,33 @@ describe('blocks that are clicked', () => {
     expect([burns(0), burns(1200)]).toEqual([0, 1]);
   });
 
+  it('that overlap have their light back together, at one click', () => {
+    // A line comes down, and then someone clicks what is dark for that.
+    power.cut(post(0), town, start, true);
+    // Another tile's streets are not there yet, so this one is no block but a round.
+    power.darken(at(100), [], start, true);
+    const both = Array.from({ length: 40 }, (_, i) => at(5 * i)).find((one) => power.outages.every(({ block }) => orderAt(block, one) > 0)); // prettier-ignore
+    expect(both).toBeDefined();
+    expect(power.darken(both!, town, start + 2 * SECOND, true)).toBeDefined();
+    expect(power.darkAt(both!, start + 2 * SECOND)).toBe(false);
+  });
+
+  it('dim by day, and nothing that a storm has done to the others with them', () => {
+    const marked = (east: number) => {
+      const [x, y] = project(...at(east), 0);
+      const texels = new Uint8Array(4);
+      power.mark(texels, { cols: 1, rows: 1, world: [1e6, 1e6, x * 1e6, y * 1e6] } as unknown as LightGrid); // prettier-ignore
+      return texels[2]! > 0;
+    };
+    power.cut(post(0), town, start, true, { at: at(0) });
+    power.dawn(1);
+    power.tick(start + SECOND, true);
+    expect(marked(0)).toBe(true);
+    click(1200, start + SECOND, true);
+    power.tick(start + 2 * SECOND, true);
+    expect([marked(0), marked(1200)]).toEqual([false, true]);
+  });
+
   it('leave a streetlight its fuse, and stay dark beside that', () => {
     click(0, start, true);
     const lamp = post(240);

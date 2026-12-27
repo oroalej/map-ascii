@@ -63,9 +63,9 @@ it('costs nothing while no house burns, and does nothing by day', () => {
 
 it('shines from where the house is on the screen, less at dusk than at night', () => {
   draw(FIRE);
-  expect(given().u_fire).toEqual([10 * 7 - 3, 20 * 12 - 5, 80, 0.8]);
+  expect(given().u_fires).toEqual([10 * 7 - 3, 20 * 12 - 5, 80, 0.8, ...Array<number>(12).fill(0)]);
   draw(FIRE, 0.4);
-  const [, , , dusk] = given().u_fire as number[];
+  const [, , , dusk] = given().u_fires as number[];
   expect(dusk).toBeGreaterThan(0);
   expect(dusk).toBeLessThan(0.8);
 });
@@ -82,6 +82,6 @@ it('makes what is there more orange, by its color alone', () => {
 it('asks for nothing in its shader that it is not given', () => {
   draw(FIRE);
   const asked = [...firelightFragment.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!);
-  expect(asked).toContain('u_fire');
+  expect(asked).toContain('u_fires');
   expect(asked.filter((name) => !(name in given()))).toEqual([]);
 });

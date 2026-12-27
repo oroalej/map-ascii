@@ -84,11 +84,11 @@ export const useTool = (
     time: atlas.people.lifePause.time,
     wind: fanning(atlas, now),
   });
-  if (!did || did === 'burns') return;
+  if (!did) return;
   if (did === 'caught') {
     atlas.drawDirty = true;
     atlas.emit('interact', { kind: 'fire', did: 'catches', lng, lat });
     feelAt(atlas, [lng, lat], ['scared', 'gossip'], ...TOOLS.startles);
   }
-  say(atlas, did);
+  say(atlas, did === 'burns' ? undefined : did);
 };

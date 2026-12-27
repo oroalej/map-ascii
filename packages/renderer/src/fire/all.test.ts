@@ -4,14 +4,14 @@ import type { FireReceipt } from '../life/fire-call';
 import { AllFires, FIRE_PLACES } from './all';
 import type { House, LngLat } from './blaze';
 import { onHouse } from './clicked';
-import { FIRES } from './fires';
+import { FIRES, type FireScene } from './fires';
 import { SPREADS } from './spread';
 
 const { from } = localMetricProjection([123, 13]);
-/** Houses of 10 m by 8 m, 13 m apart along a street of a kilometer. */
+/** Houses of 10 m by 8 m, 14 m apart along a street of a kilometer. */
 const ROW: House[] = Array.from({ length: 80 }, (_, i) => ({
   id: `osm:way/${i}`,
-  at: from([13 * i, 0]),
+  at: from([14 * i, 0]),
   ring: [[-5, -4], [5, -4], [5, 4], [-5, 4]], // prettier-ignore
   ...{ area: 80, high: 4 },
 }));
@@ -34,12 +34,16 @@ beforeEach(() => {
   });
 });
 const light = (place: LngLat, reach = 1) => fires.light(place, reach, { time });
-const run = (seconds: number, receipts: () => readonly FireReceipt[] = () => []) => {
+const run = (
+  seconds: number,
+  receipts: () => readonly FireReceipt[] = () => [],
+  wind?: FireScene['wind'],
+) => {
   for (const end = time + seconds; time < end;) {
     time += 0.25;
     fires.step({
       ...{ time, camera: { lng: 123, lat: 13, zoom: 18 }, bounds: [west, south, east, north] },
-      ...{ lively: true, open: true, quiet: true, rain: 0, receipts: receipts() },
+      ...{ lively: true, open: true, quiet: true, rain: 0, wind, receipts: receipts() },
     });
   }
 };
@@ -88,6 +92,30 @@ describe('the fires that clicks set', () => {
     expect(light(at(70))).toBe('caught');
     run(FIRES.noticed + 1);
     expect(fires.calls.some((call) => call.at === at(70))).toBe(true);
+  });
+
+  it('never have one house burn in two places', () => {
+    const wind = { dir: [1, 0] as const, strength: 1 };
+    // The first one reaches for the house that the second has, and gets no farther.
+    expect([light(at(0)), light(at(2))]).toEqual(['caught', 'caught']);
+    run(110, () => [], wind);
+    const burns = fires.calls.map((call) => [call.at, ...(call.more ?? []).map((one) => one.at)]);
+    expect(burns).toEqual([[at(0), at(1)], [at(2), at(3), at(4)]]); // prettier-ignore
+    fires.clear();
+    // A click just beside one of three that burn is for that one.
+    for (const i of [10, 11, 9]) light(at(i));
+    expect(light(from([14 * 10 + 5.8, 0]), 1.2)).toBe('burns');
+  });
+
+  it('may be set again in a house that has burnt down, in the place of its black roof', () => {
+    light(at(0));
+    run(20);
+    run(60, soaked);
+    expect([fires.burning, fires.any]).toEqual([false, true]);
+    expect(light(at(0))).toBe('caught');
+    run(12);
+    expect(fires.calls).toHaveLength(1);
+    expect(fires.lights).toHaveLength(1);
   });
 
   it('go out by the water of their own trucks', () => {

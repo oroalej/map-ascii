@@ -199,7 +199,7 @@ describe('how it burns', () => {
   });
 
   it('dies down under the water, and is out; and the crew hears of it until they are home', () => {
-    const { burn, run, fires, grid, answer } = city();
+    const { burn, run, fires, answer } = city();
     const blaze = burn(40);
     const { burnt } = blaze;
     answer(fought(1));

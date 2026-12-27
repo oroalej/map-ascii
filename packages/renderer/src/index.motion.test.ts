@@ -3069,6 +3069,14 @@ describe('live motion preference', () => {
         expect(told().map(({ said }) => said)).toEqual([undefined, 'dark', 'lit']);
       });
 
+      it('go out from the keyboard too, in the middle of the view', async () => {
+        const heard = await corner();
+        expect(input.intents!.enter!()).toBe(false);
+        atlas.setTool('brownout');
+        expect(input.intents!.enter!()).toBe(true);
+        expect(outages(heard)).toEqual([true]);
+      });
+
       it('have their light again once that is put away, and are clicked as before', async () => {
         const heard = await corner();
         const told = tools();

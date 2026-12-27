@@ -15,6 +15,7 @@ import { screenAt } from './screens';
 import { cloudAt } from './slopes';
 import { type AtlasState, lifeRunning } from './state';
 import { applyCamera, byUser, endRide } from './travel';
+import { useTool } from './tools';
 import { cssSize } from './view';
 
 /** The visitor's hands on the map: mouse, touch and keys. */
@@ -88,5 +89,11 @@ export const listen = (atlas: AtlasState) => {
       return (holds.hold = new modules.touch.Hold(point, pointerType, holds.holdMap));
     },
     tap: (point, pointerType) => tapAt(atlas, point, pointerType),
+    enter: () => {
+      if (!atlas.tools.on) return false;
+      const { width, height } = cssSize(atlas);
+      useTool(atlas, [width / 2, height / 2], 'mouse');
+      return true;
+    },
   });
 };
