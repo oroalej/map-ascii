@@ -147,9 +147,10 @@ export function markedStand(
     if (!slots) continue;
     const doors = doorsBy(net, link, head, stand.side),
       it: Stand = { ...stand, head, joins, inset, slots, doors, at: { x, y } };
-    // Before the first one where those behind it stand by a wall.
-    const shut = [1, 3, 5].some((i) => net.ground.at(waitsAt(it, i)) !== 'open');
-    return shut && mode === 'tricycle' ? { ...it, ahead: true } : it;
+    // Beside and before the first one where those behind it would stand in a wall.
+    const front = { ...it, ahead: true },
+      open = (one: Stand) => [1, 3, 5].every((i) => net.ground.at(waitsAt(one, i)) === 'open');
+    return !open(it) && open(front) ? front : it;
   }
   return;
 }
