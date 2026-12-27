@@ -472,6 +472,8 @@ const LEAF_BIRDS_A_MINUTE = 5;
  */
 const CHORUS = { calls: { chirp: 34, twitter: 6 }, rain: [0.15, 0.02] } as const;
 const GECKOS_A_MINUTE = 1.5;
+/** With this share of the ground around settled, or less, all geckos are heard; from the other on, none. */
+const GECKO_SETTLED = { all: 0.1, none: 0.3 } as const;
 /** From a forest that stands in a cloud and combs the water out of it. */
 const DRIPS_A_MINUTE = 4;
 /** How many of a field's frogs call on a dry night, and after rain in the light of day, 0-1. */
@@ -1192,14 +1194,19 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
         pan: sideOfRooster(s),
         gain: SHOT_GAIN.rooster * (0.3 + 0.7 * close),
       });
-    // Geckos keep to walls and the trees by them.
-    if (geckos && homes > 0.1 && inHours(geckos.hours, s.minutes / 60))
-      out.push({
-        name: 'gecko',
-        perMinute: homes * GECKOS_A_MINUTE,
-        pan: null,
-        gain: SHOT_GAIN.gecko * (0.3 + 0.7 * close),
-      });
+    // Geckos call from the walls of a few houses and from the trees, out of town: none downtown,
+    // nor anywhere that many people live.
+    const perch = Math.max(homes, clamp(3 * share(s, TREES)));
+    if (geckos && perch > 0.1 && inHours(geckos.hours, s.minutes / 60)) {
+      const quiet = ramp(GECKO_SETTLED.none, GECKO_SETTLED.all, s.settled());
+      if (quiet > 0)
+        out.push({
+          name: 'gecko',
+          perMinute: perch * quiet * GECKOS_A_MINUTE,
+          pan: null,
+          gain: SHOT_GAIN.gecko * (0.3 + 0.7 * close),
+        });
+    }
     if (day > 0.2 && green > 0.05)
       out.push({
         name: 'chirp',

@@ -1,6 +1,6 @@
 /** What the page can ask of a map (`Atlas`). */
 
-import { type CameraState, eventOccurrence } from '@atlas/shared';
+import { type CameraState, eventOccurrence, settledShare } from '@atlas/shared';
 import { viewportFor } from '../camera';
 import { characterWidth } from '../characters';
 import { openAt } from '../festive/open';
@@ -10,7 +10,14 @@ import { deletePrograms } from '../gpu-context';
 import { gustOverMap } from '../life/gusts';
 import { labelObstacles, metersPerCssPx } from '../passes';
 import { MAX_HIGHLIGHT } from '../picking';
-import { density, fireworkBursts, fixturePlaces, soundingActs, tallAround } from '../surroundings';
+import {
+  density,
+  fireworkBursts,
+  fixturePlaces,
+  SETTLED_M,
+  soundingActs,
+  tallAround,
+} from '../surroundings';
 import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
 import { placeNames } from './cells';
@@ -280,6 +287,11 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       underfoot: reads.underfoot,
       wallsTo: reads.wallsTo,
       tall: () => tallAround(streetsAround(atlas), atlas.camera.lng, atlas.camera.lat),
+      settled: () => {
+        const { quarters } = atlas.tileCache.source;
+        const { lng, lat } = atlas.camera;
+        return quarters ? settledShare(quarters, lng, lat, SETTLED_M) : 0;
+      },
       ringing: answers.bells?.ringing,
       trainHorns:
         (lifeActive(atlas) && !timeline.playbill.story?.quiet && people.drawnLife?.horns) || [],

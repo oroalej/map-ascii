@@ -448,7 +448,13 @@ it('storms with rain on roofs, and keeps cicadas and geckos to their hours', () 
   expect(loopLevels({ ...day, minutes: 19 * 60 }, local).has('cicadas')).toBe(false);
   const called = (s: Surroundings) => calls(s, local).some((c) => c.name === 'gecko');
   expect(called(day)).toBe(false);
-  expect(called({ ...day, minutes: 60, sunAltitude: -40 })).toBe(true);
+  const night = { ...day, minutes: 60, sunAltitude: -40 };
+  expect(called(night)).toBe(true);
+  // Out of town they keep to trees as well as to houses, but none calls where many people live.
+  expect(called({ ...night, ...ground({ trees: 0.6 }) })).toBe(true);
+  expect(called({ ...night, ...ground({ water_area: 1 }) })).toBe(false);
+  expect(called({ ...night, settled: () => 1 })).toBe(false);
+  expect(called({ ...night, settled: () => 0.6 })).toBe(false);
 });
 
 it('hums like a city from afar by its own rhythm, and hisses over wet streets', () => {

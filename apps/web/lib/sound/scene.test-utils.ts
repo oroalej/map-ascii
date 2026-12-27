@@ -54,6 +54,7 @@ export const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
   underfoot: () => undefined,
   wallsTo: () => 0,
   tall: () => 0,
+  settled: () => 0,
   trainHorns: [],
   dogs: [],
   frogs: { calls: [], hops: [], hush: 0, count: 0 },

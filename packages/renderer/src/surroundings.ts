@@ -126,6 +126,11 @@ export type Surroundings = {
   wallsTo: (lng: number, lat: number) => number;
   /** How closely tall buildings stand around the middle of the view, 0-1. */
   tall: () => number;
+  /**
+   * How much of the ground within `SETTLED_M` of the view's middle is settled, 0-1, and not open
+   * country; 0 in a city whose parts aren't told apart (quarters.ts).
+   */
+  settled: () => number;
   /** The horns that trains have blown in the last moments, in view or not (life/train-horns.ts). */
   trainHorns: readonly TrainHorn[];
   /** The dogs that have just barked in a round at night, or howled at a siren (life/barking.ts), in view or not. */
@@ -471,6 +476,8 @@ export function classCover(tally: Uint32Array): Surroundings['cover'] {
 export const EARSHOT_M = 120;
 /** The same for what they are right above, and hear the rain fall on. */
 export const BELOW_M = 35;
+/** How far round the middle of the view tells whether it is out of town. */
+export const SETTLED_M = 300;
 
 /** What lies around the middle of a class-buffer read `width` cells wide, `cell` meters each. */
 export function classesNearby(
