@@ -241,6 +241,19 @@ export async function loadCityPacks(
         });
 
     const landmarks = new Map(content.landmarks.map((l) => [l.id, l]));
+    const instead = new Map(
+      content.landmarks.flatMap(({ id, replaces }) =>
+        [replaces ?? []].flat().map((gone) => [gone, id] as const),
+      ),
+    );
+    city.facades?.forEach(({ building }, i) => {
+      const id = instead.get(building);
+      if (id || (building.startsWith('landmark/') && !landmarks.has(building)))
+        errors.push({
+          file: configFile,
+          message: `facades.${i}.building: ${id ? `the map has "${id}" in the place of` : 'there is no'} "${building}"`,
+        });
+    });
     const dishes = new Set(content.dishes.map((dish) => dish.id));
     const tourGroups = new Set(city.tour_groups?.map((group) => group.id));
     for (const tour of content.tours) {

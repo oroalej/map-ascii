@@ -150,7 +150,7 @@ export function CityAtlas({
     dialogue,
     dishes = [],
     names,
-    facades,
+    buildingHeights,
     screens,
     billboards,
     climate,
@@ -244,7 +244,7 @@ export function CityAtlas({
         traffic={traffic}
         climate={climate}
         names={names}
-        facades={facades}
+        buildingHeights={buildingHeights}
         screens={screens}
         billboards={billboards}
         timezone={timezone}

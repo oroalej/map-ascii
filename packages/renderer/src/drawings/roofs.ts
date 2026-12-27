@@ -24,7 +24,7 @@ import { lightWay } from '../sunlight';
 import { quarterPlace } from './quarters';
 import { calmShown } from './calm';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
-import { knownFacades } from './facades';
+import { knownUniforms } from './facades';
 import { nightAt } from './night';
 import { sunshine } from './shade';
 import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './furniture';
@@ -363,7 +363,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
         ...rooms,
         ...quarterPlace(gl, facade, frame),
         u_slots: frame.slots,
-        u_known: knownFacades(frame.facades ?? [], frame.indexOf ?? (() => 0)),
+        ...knownUniforms(gl, programs, frame),
       },
       programs.fullUniforms,
     );
