@@ -1,178 +1,243 @@
 /**
- * Little rain clouds (SPEC.md §4 "Holds"): one grows where the ground is held, rains for as long as
- * it is, then drifts off with the wind and clears puff by puff, and the ground dries. All of it goes
- * by the clock, so there is nothing to step.
+ * The visitor's little rain cloud (SPEC.md §4 "Holds"). It grows where the ground is held, follows
+ * the pointer from then on, and rains on whatever is under it until a click sends it off. The ground
+ * it has rained on stays wet behind it, and dries.
  */
+import { characterMeters } from './ink';
 import { ramp } from '../characters';
 import { MOST_BURSTS, type Cloudburst } from '../life/cloudburst';
-import { dropOn, dropsOf } from '../life/drops';
-import { RAINS } from '../life/showers';
+import { clamp } from '../math';
 import type { WindNow } from '../life/wind';
-import { characterMeters, easeOut } from './ink';
-import type { LiveTouch, Pen } from './touches';
+import { CLEARS, type CloudLook, drawCloud, drawDrops } from './cloud-art';
+import type { LiveTouch } from './touches';
+
+type Place = readonly [number, number];
 
 /** Seconds, except where it says so. */
 const LITTLE_CLOUD = {
-  /** How far round the middle it rains: so many characters, within so many meters. */
-  characters: 8,
-  meters: [6, 16],
-  grows: 0.8,
-  /** From the first drops to the full rain. */
-  starts: [0.5, 1.2],
-  /** The longest it rains while it is held, and how much longer once it is let go. */
-  held: 25,
-  after: 4,
-  /** How long the rain takes to stop, the cloud to clear, and the ground to soak and to dry. */
-  stops: 0.7,
-  clears: 1.2,
-  soaks: 4,
+  /** How far round the pointer it rains: so many characters, within so many meters. */
+  characters: 11,
+  meters: [6, 28],
+  /** From the first drops to the full rain, and how long that takes to stop. */
+  starts: [0.35, 0.9],
+  stops: 0.6,
+  /** How soon it has made up for most of the way to the pointer. */
+  follows: 0.16,
+  /** How long it takes to go out of sight and back, as for a flight. */
+  hides: 0.35,
+  /** How fast a wind of strength 1 carries it once it is sent off, radii a second. */
+  drift: 0.7,
+  /** How long the ground under it takes to soak, and to dry; and to dry where a longer way was rained on. */
+  soaks: 2.5,
   dries: 45,
-  /** How far a wind of strength 1 carries it in one, m. */
-  drift: 1.2,
+  hurries: 1.5,
+  /** The ground gets wet in rounds, each begun so far from the one before, radii. */
+  apart: 0.55,
+  /** One that is so much larger or smaller than the cloud's own is another, as a share. */
+  unlike: 0.25,
+  brushed: 0.06,
+  /** Whoever is still or again under it minds it anew after so long. */
+  again: 20,
+  /** The longest step it takes at once: a map nobody watched carries on where it was. */
+  step: 0.25,
 } as const;
-
-const [EDGE, BODY, FOOT, DROP] = [0xdfe6ee, 0x9aa6b4, 0x5f6b7a, 0x8aa4c4];
-/**
- * Its puffs, the first there first and gone last: how far east and how wide, in radii of the round,
- * and how high beside the highest.
- */
-const PUFFS = [
-  [0, 0.36, 1],
-  [0.45, 0.3, 0.78],
-  [-0.46, 0.28, 0.7],
-  [0.82, 0.2, 0.45],
-  [-0.8, 0.2, 0.5],
-] as const;
 
 type Cloud = {
   id: number;
-  at: readonly [number, number];
+  at: Place;
   radiusM: number;
-  born: number;
-  released: number;
+  age: number;
+  gone: number | undefined;
+  there: number;
+  goes: [number, number];
+  /** By what those it rains on know it, and for how long they have. */
+  rains: number;
+  known: number;
+};
+type Wet = { id: number; at: Place; radiusM: number; wet: number };
+
+/** What it goes by in a frame. */
+export type CloudScene = {
+  /** The ground under the pointer. */
+  aim: Place | undefined;
+  zoom: number;
+  /** Whether it may show here: close enough, and on no flight. */
+  shows: boolean;
   wind: WindNow;
 };
 
-/** How old it is, and how old when the rain begins to stop: longer after a hold, never at once. */
-function agesOf({ born, released }: Cloud, now: number) {
-  const held = Math.min((released - born) / 1000, LITTLE_CLOUD.held);
-  const ends = Math.max(held, LITTLE_CLOUD.starts[1]) + LITTLE_CLOUD.after;
-  return { age: Math.max(0, now - born) / 1000, ends };
+const METERS = 111_320;
+/** From one place to another, m east and south. */
+function between(from: Place, to: Place): [number, number] {
+  const across = METERS * Math.cos((from[1] * Math.PI) / 180);
+  return [(to[0] - from[0]) * across, (from[1] - to[1]) * METERS];
+}
+function moved(from: Place, [east, south]: readonly [number, number]): Place {
+  const across = METERS * Math.cos((from[1] * Math.PI) / 180);
+  return [from[0] + east / across, from[1] - south / METERS];
+}
+const apart = (from: Place, to: Place) => Math.hypot(...between(from, to));
+
+function radiusAt([lng, lat]: Place, zoom: number) {
+  const [least, most] = LITTLE_CLOUD.meters;
+  return clamp(LITTLE_CLOUD.characters * characterMeters({ at: [lng, lat] }, { zoom })[0], least, most); // prettier-ignore
 }
 
-const rainAt = (age: number, ends: number) =>
-  ramp(age, LITTLE_CLOUD.starts) * (1 - ramp(age, [ends, ends + LITTLE_CLOUD.stops]));
-
-/** Where the wind has it: it stays put until it is let go. */
-function carried({ at: [lng, lat], wind }: Cloud, age: number, ends: number): [number, number] {
-  const meters = Math.max(0, age - ends + LITTLE_CLOUD.after) * LITTLE_CLOUD.drift * wind.strength;
-  const degrees = meters / 111_320;
-  return [
-    lng + (wind.dir[0] * degrees) / Math.cos((lat * Math.PI) / 180),
-    lat - wind.dir[1] * degrees,
-  ];
-}
-
-/** Over the far side of its round, so whoever is in there stays in sight under the drops. */
-function draw({ mark, wide, tall }: Pen, cloud: Cloud, age: number, ends: number) {
-  const [across, down] = [cloud.radiusM / wide, cloud.radiusM / tall];
-  const foot = Math.round(-0.7 * down);
-  const rows = Math.min(9, 2.8 + 0.26 * across);
-  const left = ends + LITTLE_CLOUD.clears - age;
-  const puffs = PUFFS.map(([east, width, height], i) => {
-    const size = easeOut(ramp(age, [0.1 * i, 0.1 * i + 0.4])) * ramp(left - 0.15 * i, [0, 0.6]);
-    const breath = 0.3 * Math.sin(1.7 * age + 2 * i);
-    return {
-      x: east * across,
-      half: size * (width * across + 0.5 + breath),
-      rows: size * (1 + (rows - 1) * height + breath),
-    };
-  });
-  // Flat below and round on top: how many rows of it stand over each column.
-  const reach = Math.ceil(1.2 * across);
-  const tops = Array.from({ length: 2 * reach + 1 }, (_, i) =>
-    puffs.reduce((most, puff) => {
-      const off = (i - reach - puff.x) / puff.half;
-      const over = off * off < 1 ? puff.rows * Math.sqrt(1 - off * off) : 0;
-      return Math.max(most, Math.round(over));
-    }, 0),
-  );
-  tops.forEach((here, i) => {
-    const x = i - reach;
-    for (let row = 0; row < here; row++) {
-      const top = row > 0 && row === here - 1;
-      const [starts, stops] = [row >= (tops[i - 1] ?? 0), row >= (tops[i + 1] ?? 0)];
-      if (starts || stops)
-        mark(starts && stops ? '-' : top ? '.' : starts ? '(' : ')', x, foot - row, EDGE);
-      else if (top) mark('-~-'.at(x % 3)!, x, foot - row, EDGE);
-      else if (!row) mark('_.-_'.at(x % 4)!, x, foot, FOOT);
-      // A space hides what is behind it.
-      else mark((5 * x + 3 * row) % 11 ? ' ' : '~', x, foot - row, BODY);
-    }
-  });
-
-  const drops = dropsOf('downpour', RAINS.downpour.rain[0] * rainAt(age, ends), cloud.wind);
-  for (let y = foot + 1; y < down; y++)
-    for (let x = -Math.floor(across); x <= across; x++) {
-      if ((x / across) ** 2 + (y / down) ** 2 >= 1) continue;
-      const drop = dropOn(x + 97 * cloud.id, y, age, drops);
-      if (drop) mark(drop.glyph, x, y, DROP);
-    }
-}
+const rainOf = ({ age, gone = 0, there }: Cloud) =>
+  there * ramp(age, LITTLE_CLOUD.starts) * (1 - ramp(gone, [0, LITTLE_CLOUD.stops]));
 
 const NONE: readonly Cloudburst[] = [];
 
-/** The clouds there are, and the ground still wet from those there were. */
+/** The cloud that is out, those just sent off, and the ground that is wet from them. */
 export class LittleClouds {
   private serial = 0;
   private clouds: Cloud[] = [];
+  private ground: Wet[] = [];
+  private stepped: number | undefined;
+  private time = 0;
+  private wind: WindNow | undefined;
 
-  /** One over a place, for as long as it is held. What comes back lets go of it. */
-  start(at: readonly [number, number], zoom: number, wind: WindNow, now: number) {
-    const [least, most] = LITTLE_CLOUD.meters;
-    const wide = characterMeters({ at: [at[0], at[1]] }, { zoom })[0];
-    const radiusM = Math.min(most, Math.max(least, LITTLE_CLOUD.characters * wide));
-    const cloud = { id: ++this.serial, at, radiusM, born: now, released: Infinity, wind };
-    this.clouds = [...this.clouds, cloud].slice(-MOST_BURSTS);
-    return (then: number) => {
-      cloud.released = then;
-    };
+  private get out(): Cloud | undefined {
+    return this.clouds.find(({ gone }) => gone === undefined);
+  }
+  /** Whether one is out, wherever the map shows it or not. */
+  get isOut() {
+    return !!this.out;
+  }
+  /** Whether it is there to be seen, and so to be clicked away. */
+  get shown() {
+    return (this.out?.there ?? 0) > 0;
+  }
+  /** Whether one is on its way: then the map is drawn as often as it can be. */
+  get moving() {
+    return this.clouds.some(({ goes }) => Math.hypot(...goes) > 0.05);
   }
 
-  drawn(now: number): LiveTouch[] {
+  /** One over a place, unless one is out. */
+  start(at: Place, zoom: number) {
+    if (this.out) return;
+    const id = ++this.serial;
+    this.clouds.push({ id, at, radiusM: radiusAt(at, zoom), age: 0, gone: undefined, there: 1, goes: [0, 0], rains: ++this.serial, known: 0 }); // prettier-ignore
+  }
+
+  /** Sends off the one that is out. Where it was, or undefined where none is to be seen. */
+  dismiss(): Place | undefined {
+    const { out } = this;
+    if (!out || !this.shown) return;
+    out.gone = 0;
+    return out.at;
+  }
+
+  step(now: number, { aim, zoom, shows, wind }: CloudScene) {
+    const passed = Math.max(0, now - (this.stepped ?? now)) / 1000;
+    const dt = Math.min(passed, LITTLE_CLOUD.step);
+    this.stepped = now;
+    if (!this.clouds.length && !this.ground.length) return;
+    this.time += dt;
+    this.wind = wind;
+    this.clouds = this.clouds.filter(({ gone = 0 }) => gone < CLEARS);
+    const soaked = new Set<Wet>();
+    for (const cloud of this.clouds) {
+      cloud.age += dt;
+      cloud.known += dt;
+      if (cloud.gone !== undefined) cloud.gone += dt;
+      const fade = dt / LITTLE_CLOUD.hides;
+      const target = shows ? aim : undefined;
+      // Out of sight it is wherever it will show again.
+      const jumps = cloud.gone === undefined && !cloud.there && target;
+      if (jumps) cloud.at = jumps;
+      cloud.there = clamp(cloud.there + (shows ? fade : -fade), 0, 1);
+      const share = 1 - Math.exp(-dt / LITTLE_CLOUD.follows);
+      if (cloud.gone === undefined) cloud.radiusM += (radiusAt(cloud.at, zoom) - cloud.radiusM) * share; // prettier-ignore
+      const blown = LITTLE_CLOUD.drift * wind.strength * cloud.radiusM * dt;
+      const goes: [number, number] =
+        cloud.gone !== undefined
+          ? [wind.dir[0] * blown, wind.dir[1] * blown]
+          : target && !jumps
+            ? (between(cloud.at, target).map((far) => far * share) as [number, number])
+            : [0, 0];
+      cloud.at = moved(cloud.at, goes);
+      if (dt)
+        cloud.goes = cloud.goes.map(
+          (was, i) => was + (goes[i]! / cloud.radiusM / dt - was) * Math.min(1, 2 * share),
+        ) as [number, number];
+      const wet = this.soak(cloud, dt);
+      if (wet) soaked.add(wet);
+    }
+    this.dry(passed, soaked);
+  }
+
+  /** The round of ground it rains on, wetter by as much. */
+  private soak(cloud: Cloud, dt: number): Wet | undefined {
+    const rain = rainOf(cloud);
+    if (rain <= 0) return;
+    const { radiusM } = cloud;
+    const near = LITTLE_CLOUD.apart * radiusM;
+    let [round, closest]: [Wet | undefined, number] = [undefined, near];
+    for (const one of this.ground) {
+      // After a zoom it rains on more ground than that, or on less.
+      if (Math.abs(one.radiusM / radiusM - 1) > LITTLE_CLOUD.unlike) continue;
+      const far = apart(one.at, cloud.at);
+      if (far < closest) [round, closest] = [one, far];
+    }
+    if (!round || cloud.known > LITTLE_CLOUD.again) [cloud.rains, cloud.known] = [++this.serial, 0];
+    if (!round) {
+      // One it has only brushed goes along with it: there is nothing to see of that yet.
+      round = this.ground.find(({ wet }) => wet < LITTLE_CLOUD.brushed);
+      if (round) Object.assign(round, { at: cloud.at, radiusM });
+      else this.ground.push((round = { id: ++this.serial, at: cloud.at, radiusM, wet: 0 }));
+    }
+    round.wet = Math.min(1, round.wet + (rain * dt) / LITTLE_CLOUD.soaks);
+    return round;
+  }
+
+  /** The drawings know only so many rounds: of a long way the first ones dry sooner. */
+  private dry(passed: number, soaked: ReadonlySet<Wet>) {
+    const room = MOST_BURSTS - this.clouds.length;
+    const over = this.ground.length - (room - 1);
+    this.ground = this.ground.filter((round, i) => {
+      if (soaked.has(round)) return true;
+      round.wet -= passed / (i < over ? LITTLE_CLOUD.hurries : LITTLE_CLOUD.dries);
+      return round.wet > 0;
+    });
+  }
+
+  drawn(): LiveTouch[] {
+    const { wind, time } = this;
     return this.clouds.flatMap((cloud) => {
-      const { age, ends } = agesOf(cloud, now);
-      const seconds = ends + LITTLE_CLOUD.clears;
-      if (age >= seconds) return [];
-      const at = carried(cloud, age, ends);
-      const { id } = cloud;
-      return { id, age, at, seconds, layer: 'over', draw: (pen) => draw(pen, cloud, age, ends) };
+      const { id, at, age } = cloud;
+      if (!cloud.there) return [];
+      const look: CloudLook = { ...cloud, rain: rainOf(cloud) };
+      const touch = { age, at, seconds: Infinity, layer: 'over' } as const;
+      return [
+        { ...touch, id: 2 * id, draw: (pen) => wind && drawDrops(pen, look, at, time, wind) },
+        {
+          ...touch,
+          id: 2 * id + 1,
+          glides: true,
+          fore: true,
+          above: true,
+          draw: (pen) => drawCloud(pen, look),
+        },
+      ] satisfies LiveTouch[];
     });
   }
 
-  /** What falls from them. The ground stays wet where it last rained. */
-  bursts(now: number): readonly Cloudburst[] {
-    if (!this.clouds.length) return NONE;
-    this.clouds = this.clouds.filter((cloud) => {
-      const { age, ends } = agesOf(cloud, now);
-      return age < ends + LITTLE_CLOUD.dries;
+  /** What falls from them, and the ground that is wet. */
+  bursts(): readonly Cloudburst[] {
+    if (!this.clouds.length && !this.ground.length) return NONE;
+    const falls = this.clouds.map((cloud) => {
+      const { rains: id, at, radiusM } = cloud;
+      return { id, at, radiusM, rain: rainOf(cloud), wet: 0 };
     });
-    return this.clouds.map((cloud) => {
-      const { age, ends } = agesOf(cloud, now);
-      const [from] = LITTLE_CLOUD.starts;
-      return {
-        id: cloud.id,
-        at: carried(cloud, Math.min(age, ends), ends),
-        radiusM: cloud.radiusM,
-        rain: rainAt(age, ends),
-        wet:
-          ramp(Math.min(age, ends), [from, from + LITTLE_CLOUD.soaks]) *
-          (1 - ramp(age, [ends, ends + LITTLE_CLOUD.dries])),
-      };
-    });
+    const raining = falls.filter(({ rain }) => rain > 0).slice(-MOST_BURSTS);
+    const wet = this.ground.map((round) => ({ ...round, rain: 0 }));
+    return [...raining, ...wet.slice(Math.max(0, wet.length + raining.length - MOST_BURSTS))];
   }
 
   clear() {
-    this.clouds.length = 0;
+    this.clouds = [];
+    this.ground = [];
+    this.stepped = undefined;
   }
 }

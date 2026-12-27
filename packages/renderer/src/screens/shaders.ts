@@ -7,10 +7,11 @@
  */
 import { SUB } from '../glyphs/select';
 import { asVec3, drawingGlsl, letters } from '../shaders/drawings';
-import { inkedGlsl, walledGlsl } from '../shaders/drawings/headlights';
+import { walledGlsl } from '../shaders/drawings/headlights';
 import { FROM } from '../shaders/drawings/shade';
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
+import { inkedGlsl } from '../shaders/inked';
 import { leaningGlsl, tiltGlsl } from '../shaders/tilt';
 import { SLIDES } from './slides';
 import { FIRE_LINE } from './sources';

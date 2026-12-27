@@ -26,6 +26,9 @@ type Now = {
 };
 type Caught = { known: WeakSet<Mover | Flock>; dogs: Set<Mover>; complained: number };
 
+/** So many clouds are remembered. */
+const MOST = 12;
+
 export class Drenched {
   private readonly clouds = new Map<number, Caught>();
   private readonly shaking = new WeakMap<Mover, number>();
@@ -36,21 +39,25 @@ export class Drenched {
 
   step(life: TileLife, now: Now) {
     for (const cloud of life.scenes.clouds) {
-      let caught = this.clouds.get(cloud.id);
-      if (!caught)
-        this.clouds.set(
-          cloud.id,
-          (caught = { known: new WeakSet(), dogs: new Set(), complained: 0 }),
-        );
-      if (cloud.rain >= INTERACTIONS.rainOn) this.rainOn(life, cloud, caught, now);
+      const caught = this.clouds.get(cloud.id);
+      if (cloud.rain >= INTERACTIONS.rainOn)
+        this.rainOn(life, cloud, caught ?? this.met(cloud.id), now);
       // Once more when it is over, those still there.
-      else
+      else if (caught)
         for (const dog of caught.dogs)
           if (life.movers.includes(dog)) {
             caught.dogs.delete(dog);
-            if (showerOver([cloud], dog, 'wet') > 0) this.shake(life, dog, now.clock);
+            if (showerOver(life.scenes.clouds, dog, 'wet') > 0) this.shake(life, dog, now.clock);
           }
     }
+  }
+
+  /** One that has gone a long way was many (touch/cloud.ts `rains`): the first are over. */
+  private met(id: number): Caught {
+    const caught: Caught = { known: new WeakSet(), dogs: new Set(), complained: 0 };
+    this.clouds.set(id, caught);
+    if (this.clouds.size > MOST) this.clouds.delete(this.clouds.keys().next().value!);
+    return caught;
   }
 
   private rainOn(life: TileLife, cloud: TileShower, caught: Caught, now: Now) {

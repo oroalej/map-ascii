@@ -177,6 +177,7 @@ const drawnNow = (
       screens: atlas.screens.all?.lit,
       lamps: atlas.lights.lampsShown ? atlas.lights.lit.all : undefined,
       colored: atlas.screens.all?.lights,
+      festal: atlas.events.festive?.light,
       unpowered: atlas.mains.isDark,
       slapping: atlas.tilt ? storm.sights?.slapping : undefined,
       theme: picture.themeRes,
@@ -434,6 +435,7 @@ const drawFrame = (
           atlas.billboards.all?.lively ||
           (day.season?.fireworks && atlas.camera.zoom < FIREWORKS.hideZoom) ||
           answers.touching.some(({ shake }) => shake) ||
+          answers.clouds?.moving ||
           (misty && atlas.reads.mistShows && wild.mistTrail?.lively(now))
           ? LIVELY_FRAME_MS
           : STILL_FRAME_MS,
@@ -677,7 +679,7 @@ export const frame = (atlas: AtlasState, now: number) => {
   const animating = animationDue(
     now,
     pace.frameAnchor,
-    Math.max(atlas.lastInput, atlas.holds.carriedAt, answers.lightMovedAt),
+    Math.max(atlas.lastInput, atlas.holds.carriedAt, answers.lightMovedAt, answers.cloudMovedAt),
     {
       reducedMotion: atlas.reducedMotion,
       watched: atlas.watch.watched(),

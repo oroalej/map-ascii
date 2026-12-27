@@ -268,7 +268,8 @@ export function startSoundscape(
     // Nor does a choir or a band start over itself; of what is lit, each has its own flame.
     else if (tap.kind === 'festive' && !LIT.has(tap.of)) whom = `festive/${tap.of}`;
     // Another cloud opens while the air of the last still moves.
-    else if (tap.kind === 'cloud' || tap.kind === 'falls') whom = tap.kind;
+    else if (tap.kind === 'cloud' || tap.kind === 'raincloud' || tap.kind === 'falls')
+      whom = tap.kind;
     // While they rest a hen only clucks, and leaves alone the rooster she has just woken.
     else if (tap.kind === 'crow')
       whom = `${tap.after === undefined && tap.who !== 'rooster' ? 'cluck' : 'crow'}/${tap.seed}`;

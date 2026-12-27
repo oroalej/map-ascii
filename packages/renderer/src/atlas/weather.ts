@@ -225,8 +225,10 @@ export const currentRain = (atlas: AtlasState): number =>
 const stepWet = (atlas: AtlasState, seconds: number, wind?: WindNow): Wetness => {
   const { weather, day, slopes } = atlas;
   const rain = cityRain(atlas);
-  // Under a little cloud as well, the dry patches stay as the wind had them when it came.
-  const blows = atlas.answers.showers.length ? undefined : wind;
+  // Under a little cloud as well, the dry patches stay as the wind had them when it came, until the
+  // city's own rain begins.
+  const begins = rain > 0 && !weather.cityWet?.wet;
+  const blows = atlas.answers.showers.length && !begins ? undefined : wind;
   weather.cityWet = stepWetness(weather.cityWet, rain, seconds, day.daylight, blows);
   weather.slopesWet = stepWetness(
     weather.slopesWet,

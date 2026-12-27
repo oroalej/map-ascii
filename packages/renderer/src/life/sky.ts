@@ -117,7 +117,7 @@ const ease = (v: number): number => v * v * (3 - 2 * v);
 /** How far `v` is from `a` to `b`, 0–1. */
 export const ramp = (v: number, a: number, b: number): number =>
   Math.max(0, Math.min(1, (v - a) / (b - a)));
-const smoothstep = (a: number, b: number, v: number): number => ease(ramp(v, a, b));
+export const smoothstep = (a: number, b: number, v: number): number => ease(ramp(v, a, b));
 /** A fixed random number for a whole `x` and a seed, 0–1. */
 export const hashed = (x: number, y: number): number => (cellHash(x, y) >>> 8) / 16777216;
 const timeNoise = (seconds: number, period: number, seed: number): number => {
