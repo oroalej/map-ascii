@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { asciiBox, asciiGrid } from './ascii';
-import { project, unproject } from './camera';
+import { project, unproject, zoomAround } from './camera';
 import { placeGrid, shiftGrid, type View } from './grid';
 import { holdGrid, type HeldGrid } from './hold';
 
@@ -46,13 +46,24 @@ it('keeps the same character in the middle of the screen through a zoom, also as
   expect(boxes.size).toBeGreaterThan(1);
 });
 
-it('lets the characters go along with the ground where a zoom is not about the middle', () => {
-  const [from, to] = [viewAt(17.3), viewAt(17.32)];
+it('keeps them there in a zoom at the mouse too, wherever that is', () => {
+  let view = viewAt(17.9);
+  let { held, middle: was } = lettersIn(view);
+  for (let i = 0; i < 20; i++) {
+    view = { ...view, camera: zoomAround(view.camera, view.camera.zoom + 0.002, [-160, 300]) };
+    const now = lettersIn(view, held);
+    for (const i of [0, 1]) expect(now.middle[i]).toBeCloseTo(was[i]!, 0);
+    ({ held, middle: was } = now);
+  }
+});
+
+it('lets the characters go along with the ground where a zoom is mostly a pan', () => {
+  const [from, to] = [viewAt(17.3), viewAt(17.3001)];
   // A finger's width to the east at the same time.
-  const [x, y] = project(home.lng, home.lat, 17.32);
-  const [lng, lat] = unproject(x + 50, y, 17.32);
+  const [x, y] = project(home.lng, home.lat, 17.3001);
+  const [lng, lat] = unproject(x + 50, y, 17.3001);
   const { held, middle } = lettersIn(from);
-  const next = lettersIn({ ...to, camera: { lng, lat, zoom: 17.32 } }, held);
+  const next = lettersIn({ ...to, camera: { lng, lat, zoom: 17.3001 } }, held);
   expect(next.middle[0]! - middle[0]!).toBeCloseTo(100 / boxOf(to)[0], 0);
   expect(next.middle[1]).toBeCloseTo(middle[1]!, 0);
 });

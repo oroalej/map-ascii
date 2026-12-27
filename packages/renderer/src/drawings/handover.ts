@@ -3,10 +3,10 @@
  * of the screen at once: streets are lines from there on, trees draw themselves, there is room for kerbs,
  * a character is a pixel wider. The ground's characters from just before are then kept, follow the camera
  * over the new ones, and give way to them one by one in a scattered order. So a zoom has no frame in which
- * the whole picture turns into another. Whoever moves is drawn after it, and so is all that is lit or wet.
+ * the whole picture turns into another. Wet streets, the river and whoever moves are drawn after it.
  */
 import type { CameraState } from '@atlas/shared';
-import { characterMeters, FITS, isFar, SIZES, treesShow } from '../characters';
+import { characterMeters, FITS, isFar, PLANTS, treesShow } from '../characters';
 import { asciiBox } from '../ascii';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -52,7 +52,7 @@ void main() {
 /** At which of its looks the ground is: none of this changes but at one zoom, for all of it at once. */
 const lookOf = (camera: CameraState, { dpr, cellDev }: View, lined: boolean) => {
   const across = characterMeters(camera);
-  const steps = [...Object.values(FITS), ...SIZES].filter((most) => across <= most).length;
+  const steps = [...Object.values(FITS), ...PLANTS].filter((most) => across <= most).length;
   return [steps, isFar(camera), treesShow(camera), lined, cellDev.w, asciiBox(camera.zoom, dpr)[0]].join(); // prettier-ignore
 };
 

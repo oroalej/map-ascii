@@ -3,9 +3,10 @@
  * by pixels counted from the corner of the world, and a hundredth of a zoom level moves those by many
  * screens. So each frame of a zoom had the grids in another place, and everything scattered over them by
  * a die (the grass, the ground, a roof's worn sheets) was thrown anew: the whole picture boiled. Held, the
- * characters in the middle of the screen stay where they are, and only what they show changes.
+ * characters stay where they are on the screen, and only what they show changes.
  */
 import { project } from './camera';
+import { clamp } from './math';
 import { screenCorner, type Slip, type View } from './grid';
 
 export type HeldGrid = {
@@ -33,10 +34,16 @@ export function holdGrid(
     if (before.camera.zoom !== camera.zoom || before.box[0] !== box[0]) {
       const was = project(before.camera.lng, before.camera.lat, camera.zoom);
       const is = project(camera.lng, camera.lat, camera.zoom);
-      const held = (i: 0 | 1) =>
-        Math.round(
-          (before.middle[i] / before.box[i]) * box[i] + (is[i] - was[i]) * dpr - middle[i],
-        );
+      const scale = 2 ** (camera.zoom - before.camera.zoom);
+      const held = (i: 0 | 1) => {
+        // The ground that was in the middle has moved so far, and so all of it is still at one place:
+        // under the mouse or between the fingers. There the grid is held, or as near as the screen goes.
+        const moved = (was[i] - is[i]) * dpr;
+        const most = (i ? height : width) / 2;
+        const at = scale === 1 ? 0 : clamp(moved / (1 - scale), -most, most);
+        const shown = at * scale + moved;
+        return Math.round(((before.middle[i] + at) / before.box[i]) * box[i] - shown - middle[i]);
+      };
       // Somewhere else altogether there is nothing to hold on to.
       const far = Math.hypot(is[0] - was[0], is[1] - was[1]) * dpr > Math.max(width, height);
       slip = far ? [0, 0] : [held(0), held(1)];
