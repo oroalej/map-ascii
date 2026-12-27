@@ -211,10 +211,12 @@ for (const city of cities) {
           const generated = city.generatedProcessions.find((p) => p.id === event.id)!;
           const [lng, lat] =
             generated.kind === 'mass' ? generated.site.anchor : generated.route[0]!;
-          // Observe playback after its camera flight has settled at the generated start.
-          await expect
-            .poll(() => Math.hypot(Number(query(page).lng) - lng, Number(query(page).lat) - lat))
-            .toBeLessThan(0.0001);
+          // Observe playback once its camera flight has arrived at the generated start, however many
+          // frames a slow machine takes for that.
+          await page.waitForURL(({ searchParams: at }) => {
+            const [east, north] = [Number(at.get('lng')) - lng, Number(at.get('lat')) - lat];
+            return Math.hypot(east, north) < 0.0001;
+          });
           const clock = page.getByText(/^\d\d:\d\d · event$/);
           await expect(clock).toBeVisible();
           await expect(times.getByRole('radio', { disabled: false })).toHaveCount(0);

@@ -25,24 +25,37 @@ export function fill(
       const [a, b] = [ring[j]!, ring[i]!];
       const last = Math.min(to, rowAfter(Math.max(a.y, b.y)) - 1);
       for (let row = Math.max(from, rowAfter(Math.min(a.y, b.y))); row <= last; row++)
-        crossed[row]!.push(a.x + (((row + 0.5) * UNITS - a.y) / (b.y - a.y)) * (b.x - a.x));
+        crossed[row]![counts[row]!++] =
+          a.x + (((row + 0.5) * UNITS - a.y) / (b.y - a.y)) * (b.x - a.x);
     }
   for (let row = from; row <= to; row++) {
     const crossings = crossed[row]!;
-    if (crossings.length > 2) crossings.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < crossings.length; i += 2) {
+    const count = counts[row]!;
+    counts[row] = 0;
+    if (count > 2) sortFirst(crossings, count);
+    for (let i = 0; i + 1 < count; i += 2) {
       const [a, b] = [crossings[i]!, crossings[i + 1]!];
       const left = Math.max(0, Math.ceil(Math.min(a, b) / UNITS - 0.5)),
         right = Math.min(SQUARES - 1, Math.floor(Math.max(a, b) / UNITS - 0.5));
       if (left <= right) squares.fill(mark, row * SQUARES + left, row * SQUARES + right + 1);
     }
-    crossings.length = 0;
   }
 }
 /** The first row whose middle is at a height or below it, on the tile. */
 const rowAfter = (y: number) => Math.max(0, Math.ceil(y / UNITS - 0.5));
 /** Where the rings of the area that is filled cross the middle of each row, while it is. */
 const crossed = Array.from({ length: SQUARES }, (): number[] => []);
+/** How many there are now: the lists keep their room for the next area. */
+const counts = new Uint16Array(SQUARES);
+/** Sorts the first few of a list: there are hardly ever more than a handful. */
+function sortFirst(list: number[], count: number) {
+  for (let i = 1; i < count; i++) {
+    const own = list[i]!;
+    let at = i;
+    for (; at > 0 && list[at - 1]! > own; at--) list[at] = list[at - 1]!;
+    list[at] = own;
+  }
+}
 
 const made = new WeakMap<LifeGeometry, Uint8Array>();
 function squaresOf(life: LifeGeometry): Uint8Array {

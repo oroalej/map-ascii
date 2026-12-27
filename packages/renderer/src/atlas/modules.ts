@@ -168,11 +168,22 @@ export const mapSettled = (atlas: AtlasState, now: number) => {
   );
 };
 
-/** Gets ready what a closer or farther view is drawn with, while this one is at rest. */
-export const linkAhead = ({ modules, picture, knobs, wild, gl }: AtlasState) => {
+/** Gets ready what a closer or farther view is drawn with, while this one is at rest; `all` of it once it has been for long. */
+export const linkAhead = (
+  { modules, picture, knobs, wild, screens, weather, gl }: AtlasState,
+  all: boolean,
+) => {
   if (!modules.drawings || !knobs.surfaces) return;
-  // The fields and the rivers bring their own.
-  const links = [modules.drawings.AHEAD, wild.fields?.ahead, wild.water?.ahead];
+  // What is loaded by itself brings its own.
+  const links = [
+    modules.drawings.AHEAD,
+    wild.fields?.ahead,
+    wild.water?.ahead,
+    wild.grounds.ahead,
+    screens.all?.ahead,
+    // From afar the streets don't ask for it, though it rains on them.
+    (all || !!weather.wetness?.wet) && modules.drawings.WEATHER_AHEAD,
+  ];
   for (const some of links) if (some && linkNext(gl, picture.programs!, some)) return;
 };
 
