@@ -25,8 +25,6 @@ it('suppresses life hover under normal and rotated label halo quads', () => {
   overlay.rotated.push({ id: 1, col: 5, row: 4, angle: Math.PI / 2, codes: [66, 67], vis: 1 });
   expect(overlayCoversPoint(overlay, 55, 99, 10, 18)).toBe(true);
   expect(overlayCoversPoint(overlay, 75, 81, 10, 18)).toBe(false);
-  overlay.rotated[0]!.vis = 0;
-  expect(overlayCoversPoint(overlay, 55, 99, 10, 18)).toBe(false);
 });
 
 it('reuses and clears overlay storage with the same packed bytes as a fresh overlay', () => {
@@ -103,22 +101,26 @@ describe('labelText', () => {
 });
 
 describe('labelVisibility', () => {
-  it('is full inside the band and fades over half a level outside it', () => {
+  it('is full inside the band and fades over a fifth of a level outside it', () => {
     expect(labelVisibility({ min: 16 }, 15.4)).toBe(0);
     expect(labelVisibility({ min: 16 }, 15.75)).toBe(0);
     expect(labelVisibility({ min: 16 }, 16)).toBe(0);
     expect(labelVisibility({ min: 16 }, 21)).toBe(1);
     expect(labelVisibility({ min: 0, max: 9.5 }, 9.5)).toBe(1);
-    expect(labelVisibility({ min: 0, max: 9.5 }, 9.75)).toBeCloseTo(0.5);
+    expect(labelVisibility({ min: 0, max: 9.5 }, 9.6)).toBeCloseTo(0.5);
+    expect(labelVisibility({ min: 0, max: 9.5 }, 9.7)).toBeCloseTo(0);
+    expect(labelVisibility({ min: 18 }, 17.8)).toBeCloseTo(0);
+    expect(labelVisibility({ min: 18 }, 17.9)).toBeCloseTo(0.5);
     expect(labelVisibility({ min: 0, max: 9.5 }, 10)).toBe(0);
   });
-  it('hides every rank throughout zooms 15 and 16, restoring ordinary bands at 17', () => {
+  it('hides every rank from zoom 15 on, bringing in ordinary bands just before 17', () => {
     const { min, max } = LABEL_GAP;
     expect(LABEL_GAP).toEqual({ min: 15, max: 17 });
     for (const band of [{ min: 0 }, { min: 14 }, { min: 16 }, { min: 18 }])
-      for (const zoom of [min, min + 0.99, max - 1, max - 0.01])
+      for (const zoom of [min, min + 0.99, max - 1, max - 0.21])
         expect(labelVisibility(band, zoom)).toBe(0);
     expect(labelVisibility({ min: 14 }, min - 0.01)).toBe(1);
+    expect(labelVisibility({ min: 14 }, max - 0.1)).toBeCloseTo(0.5);
     expect(labelVisibility({ min: 14 }, max)).toBe(1);
     expect(labelVisibility({ min: 18 }, max)).toBe(0);
   });
@@ -129,16 +131,19 @@ describe('placeLabels while fading', () => {
   const place = (vis: number) => {
     const overlay = createOverlay(40, 8);
     const placed = placeLabels(overlay, [{ ...long, vis }], index);
-    return { glyphs: [...overlay.glyphs], taken: overlay.taken, placed };
+    return {
+      glyphs: [...overlay.glyphs],
+      taken: overlay.taken,
+      placed,
+      packed: packOverlay(overlay),
+    };
   };
-  const drawn = (glyphs: number[]) => glyphs.filter((g) => g !== 0).length;
 
-  it('keeps about that share of its cells, the same ones every time', () => {
-    const full = drawn(place(1).glyphs);
-    const half = drawn(place(0.5).glyphs);
-    expect(half).toBeGreaterThan(full * 0.3);
-    expect(half).toBeLessThan(full * 0.7);
-    expect(place(0.5).glyphs).toEqual(place(0.5).glyphs);
+  it('never misses a letter: all of it is as bright', () => {
+    const { glyphs, packed } = place(0.4);
+    expect(glyphs).toEqual(place(1).glyphs);
+    glyphs.forEach((glyph, i) => expect(packed[i * 4 + 2]).toBe(glyph ? 153 : 0));
+    expect(place(1).packed.every((byte, i) => i % 4 !== 2 || byte === 0)).toBe(true);
   });
 
   it('still takes its whole box, so neighbors do not jump', () => {

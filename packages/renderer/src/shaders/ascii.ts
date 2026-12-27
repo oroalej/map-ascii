@@ -436,7 +436,7 @@ float inkOf(int glyph, ivec2 px) {
   int row = int((float(glyph) + 0.5) / float(u_columns));
   return texelFetch(u_letters, ivec2(glyph - row * u_columns, row) * ivec2(u_box) + px, 0).r;
 }
-// A name's ink here, and whether one is.
+// A name's ink here, and how much of one there is: less while it comes in.
 vec2 labelInk(vec2 at) {
   ivec2 cell = ivec2(floor(at / u_labelCell));
   vec4 over = texelFetch(u_overlay, cell, 0);
@@ -444,7 +444,7 @@ vec2 labelInk(vec2 at) {
   if (code == 0) return vec2(0.0);
   uint index = uint(code - 1), columns = uint(u_labelColumns);
   ivec2 slot = ivec2(index % columns, index / columns) * ivec2(u_labelCell);
-  return vec2(texelFetch(u_labels, slot + ivec2(at - vec2(cell) * u_labelCell), 0).r, 1.0);
+  return vec2(texelFetch(u_labels, slot + ivec2(at - vec2(cell) * u_labelCell), 0).r, 1.0) * (1.0 - over.b);
 }
 // The clear rim round a name, whose own ink is this much here.
 float rimAt(vec2 on, float ink) {
@@ -563,7 +563,7 @@ void main() {
   }
   // A name dims the characters behind it, and keeps them off its own strokes.
   if (label.y > 0.0)
-    color = mix(mix(color * ${float(LABEL_BOX.dim)}, u_paper, rimAt(on, label.x)), u_labelColor, label.x);
+    color = mix(mix(color * mix(1.0, ${float(LABEL_BOX.dim)}, label.y), u_paper, rimAt(on, label.x)), u_labelColor, label.x);
   o_color = vec4(color, 1.0);
 }
 `;

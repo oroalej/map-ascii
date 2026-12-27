@@ -167,6 +167,7 @@ import {
   signedArea,
   type TilePoint,
 } from './tile-space';
+import { NAME_BENDS, streetRuns, type Run } from './street-names';
 import { wallRecords } from './wall-records';
 import { LampState, placeSeed, placeTileLamps, type LitLine } from '../life/lights';
 import { LONE, placeLoneLamps, type Cottage, type Lane } from './lone-lamps';
@@ -216,7 +217,7 @@ export type TileLabel = {
   band: ZoomBand;
   /** Streets: the direction of the run the name sits on (radians, tile y down). */
   angle?: number;
-  /** Straight-run endpoints, so a label is never longer than the road beneath it. */
+  /** The ends of that run, which a name keeps within (raster/street-names.ts). */
   run?: readonly [readonly [number, number], readonly [number, number]];
 };
 
@@ -251,47 +252,35 @@ export function streetLabel(
   return band && { rank: LabelRank.streetMinor, band };
 }
 
-const OLD_STREET_LABEL = { rank: LabelRank.street, band: { min: 15.5 } } as const;
-
-/** Segments bending less than this (radians) still count as one straight run. */
-const RUN_BEND = (15 * Math.PI) / 180;
-
-/**
- * The longest nearly straight run of a line (consecutive segments within `RUN_BEND` of the
- * run's first one): its midpoint, direction, and length, where a street's name goes.
- */
-type Run = { mid: TilePoint; angle: number; length: number; from: TilePoint; to: TilePoint };
-export function longestRun(line: readonly TilePoint[]): Run | null {
-  let best: Run | null = null;
-  let start = 0;
-  while (start < line.length - 1) {
-    const a = line[start]!;
-    const b = line[start + 1]!;
-    const angle = Math.atan2(b.y - a.y, b.x - a.x);
-    let end = start + 1;
-    while (end < line.length - 1) {
-      const p = line[end]!;
-      const q = line[end + 1]!;
-      let bend = Math.abs(Math.atan2(q.y - p.y, q.x - p.x) - angle);
-      if (bend > Math.PI) bend = 2 * Math.PI - bend;
-      if (bend > RUN_BEND) break;
-      end++;
-    }
-    const last = line[end]!;
-    const length = Math.hypot(last.x - a.x, last.y - a.y);
-    if (length > 0 && (!best || length > best.length)) {
-      best = {
-        mid: { x: (a.x + last.x) / 2, y: (a.y + last.y) / 2 },
-        angle,
-        length,
-        from: a,
-        to: last,
-      };
-    }
-    start = end;
+type Rings = readonly TilePoint[][];
+/** The run that each named street's line has for its name, by its rings: its longest one's, if it is in pieces. */
+function nameRuns(features: readonly TileFeature[], bends: number): Map<Rings, Run> {
+  const named = new Map<string, Rings[]>();
+  for (const { feature, rings } of features) {
+    const { name, class: className, past } = feature.properties;
+    if (feature.type !== 2 || typeof name !== 'string' || !name.trim()) continue;
+    if (!/^(road|path)/.test(String(className))) continue;
+    const street = `${name} ${past ?? ''}`;
+    const all = named.get(street);
+    if (all) all.push(rings);
+    else named.set(street, [rings]);
   }
-  return best;
+  const lengthOf = ({ from, to }: Run) => Math.hypot(to.x - from.x, to.y - from.y);
+  const found = new Map<Rings, Run>();
+  for (const pieces of named.values()) {
+    const runs = streetRuns(pieces.flat(), bends);
+    let i = 0;
+    for (const rings of pieces) {
+      for (const run of runs.slice(i, (i += rings.length))) {
+        const best = found.get(rings);
+        if (run && (!best || lengthOf(run) > lengthOf(best))) found.set(rings, run);
+      }
+    }
+  }
+  return found;
 }
+
+const OLD_STREET_LABEL = { rank: LabelRank.street, band: { min: 15.5 } } as const;
 
 /** The rank of a place name, by what it names (the pipeline's `place` and subdivision flag). */
 export function placeRank(place: unknown, subdivisionLabel: unknown): LabelRank {
@@ -1341,6 +1330,7 @@ export function buildTileGeometry(
   const features = [...read.values()].flat();
   const buildings = unitMeters ? buildingsNear(standing(features), unitMeters) : undefined;
   const streets = buildings && tileRoads(features, buildings, unitMeters!);
+  const runs = tile && nameRuns(features, NAME_BENDS / unitMeters!);
   /** The grounds of its schools: their wings' walks are on the side of the yard. */
   const campuses = (tile && quarters !== false ? features : []).flatMap(({ feature, rings }) =>
     feature.type === 3 &&
@@ -1859,9 +1849,7 @@ export function buildTileGeometry(
             ? OLD_STREET_LABEL
             : streetLabel(className, feature.properties.kind);
         if (street && tile && typeof text === 'string' && text.trim()) {
-          const run = rings
-            .map(longestRun)
-            .reduce((a, b) => (b && (!a || b.length > a.length) ? b : a), null);
+          const run = runs?.get(rings);
           if (run) {
             const [slng, slat] = tileToLngLat(tile, run.mid);
             labels.push({
