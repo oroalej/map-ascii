@@ -62,9 +62,9 @@ import {
   type Spot,
 } from './land';
 import type { Hut } from '../touch/building';
-import { BLOCK, type Block } from './lay';
+import { BLOCK, blockKey, type Block } from './lay';
 import { HEDGE, hedgesOf, underHedge } from './hedges';
-import { packBlock, type Hedges } from './plots';
+import { packBlock, PATCH, type Hedges } from './plots';
 import type { Crew, FieldScene } from './scene';
 import { lookAt, tallAt, underOf, type Under } from './under';
 
@@ -75,6 +75,8 @@ const AROUND = 24;
  * for them then: zoomed out to the whole region there are tens of thousands.
  */
 const NOBODY = 6;
+/** The texels of a block with no plots. */
+const BLANK = new Uint8Array(PATCH.cols * PATCH.rows * 4);
 /** Whoever is out there answers a click this close to them, m, or so many characters. */
 const NEAR = { meters: 1.3, characters: 2 } as const;
 
@@ -164,6 +166,8 @@ export type FieldView = {
   nature: YearNow;
   /** Where the grounds that somebody laid out are, on which there are no farms (grounds/). */
   taken?: Taken | undefined;
+  /** How long a frame may take over farms that are new in the view, ms (spare.ts). */
+  budget?: number;
 };
 
 export class Fields {
@@ -176,10 +180,12 @@ export class Fields {
   private taken: Taken | undefined;
   private view: FieldView | undefined;
   private crews: readonly Crew[];
-  /** The texels of the blocks that nobody works, by their first farm: they stay as they are. */
-  private still = new WeakMap<Farm, Uint8Array>();
+  /** The texels of the blocks that nobody works, by their farms: they stay as they are. */
+  private still = new WeakMap<Farm, { other: Farm; texels: Uint8Array }>();
   /** The last picture's blocks, for as long as they would come out the same. */
   private laid: { bounds: LngLatBounds; until: string; patches: readonly Patch[] } | undefined;
+  /** The texels in each place of the plots' texture, and which block's they are. */
+  private placed = new Map<number, { whose: number; texels: Uint8Array }>();
   touches: readonly LiveTouch[] = [];
   cues: readonly WildCue[] = [];
   /** What is heard of them for as long as it is there. */
@@ -214,6 +220,7 @@ export class Fields {
   /** What the next picture shows: `draw` and `update` go by it. */
   look(view: FieldView) {
     this.view = view;
+    this.ground.lay.spare.begin(view.budget);
     this.farms.update(view.calendar);
     const known = new Set(this.tiles.map(({ life }) => life)),
       now = new Set(view.tiles.map(({ life }) => life));
@@ -238,8 +245,13 @@ export class Fields {
     const [x0, y0, x1, y1] = this.ground.boxOf(bounds);
     return [x0 - AROUND, y0 - AROUND, x1 + AROUND, y1 + AROUND];
   }
-  private blocks(bounds: LngLatBounds): Block[] {
+  private blocks(bounds: LngLatBounds): readonly Block[] {
     return this.ground.lay.blocks(this.reach(bounds));
+  }
+
+  /** Some of what is in view is not worked out yet, and the next frame should go on with it. */
+  get late() {
+    return this.ground.lay.spare.late;
   }
 
   /** The clock the farm's work goes by, or none where nothing may move. */
@@ -267,17 +279,28 @@ export class Fields {
     if (laid?.bounds === bounds && laid.until === until) return laid.patches;
     const patches = this.blocks(bounds).map((block): Patch => {
       const slot = this.ground.lay.slotOf(block);
-      const farms = ([0, 1] as const).map((half) => this.farms.at(block, half)) as [Farm, Farm];
+      const [one, other] = [this.farms.soon(block, 0), this.farms.soon(block, 1)];
+      const whose = blockKey(block);
+      const lies = (texels: Uint8Array): Patch => {
+        this.placed.set(slot, { whose, texels });
+        return { slot, texels };
+      };
+      if (!one || !other) {
+        // Until they are known, plain farmland is seen there, and not what lay there before.
+        const before = this.placed.get(slot);
+        return lies(before?.whose === whose ? before.texels : BLANK);
+      }
+      const farms = [one, other] as const;
       const burns = farms.some((farm) => farm.job === 'burn' && this.clockOf(farm, view) !== undefined); // prettier-ignore
-      const known = this.still.get(farms[0]);
-      if (known && !burns) return { slot, texels: known };
+      const known = this.still.get(one);
+      if (known?.other === other && !burns) return lies(known.texels);
       const looks = (farm: Farm, plot: Farm['plots'][number]) =>
         plotLook(farm, plot, farm.job ? farm.order.indexOf(plot) : -1, this.clockOf(farm, view));
       const texels = packBlock(farms, looks, this.hedges(block));
-      if (!burns && !farms.some(({ job }) => isToil(job))) this.still.set(farms[0], texels);
-      return { slot, texels };
+      if (!burns && !farms.some(({ job }) => isToil(job))) this.still.set(one, { other, texels });
+      return lies(texels);
     });
-    this.laid = { bounds, until, patches };
+    this.laid = this.late ? undefined : { bounds, until, patches };
     return patches;
   }
 
@@ -293,20 +316,25 @@ export class Fields {
     if (listed?.bounds === bounds && listed.news === farms.news) return listed;
     const [west, south, east, north] = bounds;
     const [x, y] = ground.meters([(west + east) / 2, (south + north) / 2]);
-    const all = this.blocks(bounds)
-      .flatMap((block) => [farms.at(block, 0), farms.at(block, 1)])
+    const all = this.known(bounds)
       .filter(({ job }) => job)
       .map((farm) => ({ farm, away: (farm.middle[0] - x) ** 2 + (farm.middle[1] - y) ** 2 }))
       .sort((a, b) => a.away - b.away)
       .map(({ farm }) => farm);
-    return (this.listed = { bounds, news: farms.news, farms: all });
+    // Those there is no time for now come with the next frame.
+    const news = this.late ? NaN : farms.news;
+    return (this.listed = { bounds, news, farms: all });
+  }
+  /** The farms in view, but for those that there was no time for yet. */
+  private known(bounds: LngLatBounds): Farm[] {
+    return this.blocks(bounds)
+      .flatMap((block) => [this.farms.soon(block, 0), this.farms.soon(block, 1)])
+      .filter((farm) => farm !== undefined);
   }
   /** Those where somebody goes about in the crop, for a map that leans. */
   private standing(bounds: LngLatBounds): readonly Farm[] {
     const listed: NonNullable<Fields['listed']> = this.inView(bounds);
-    return (listed.standing ??= this.blocks(bounds)
-      .flatMap((block) => [this.farms.at(block, 0), this.farms.at(block, 1)])
-      .filter(walked));
+    return (listed.standing ??= this.known(bounds).filter(walked));
   }
 
   /** The frame's agents, with those of the fields after them; the same list if there are none. */
@@ -476,7 +504,8 @@ export class Fields {
       if (wide <= HEDGE.far && !seen.has('hedges') && this.hedged(block, view.bounds))
         seen.add('hedges');
       for (const half of [0, 1] as const) {
-        const farm = this.farms.at(block, half);
+        const farm = this.farms.soon(block, half);
+        if (!farm) continue;
         // Up close a plot is larger than the view, and none of its corners may be in it.
         let box: Box | undefined;
         const holds = ({ at: [x, y], size }: Plot) =>

@@ -72,6 +72,8 @@ import { advanceNature, species } from './year';
 
 /** After a zoom stops this long, its throttled side work runs once more. */
 const SETTLE_MS = 150;
+/** How long a frame may take over fields that are new in the view, ms. */
+const FIELDS_MS = 3;
 
 /** All that the drawings go by in this frame, once they have come. */
 const drawnNow = (
@@ -342,7 +344,8 @@ const drawOver = (
     }),
     font: atlas.font,
   });
-  if (modules.drawings?.handingOver(picture.programs)) atlas.drawDirty = true;
+  if (modules.drawings?.handingOver(picture.programs) || atlas.wild.fields?.late)
+    atlas.drawDirty = true;
   atlas.pace.stillPending = fresh;
   streetTextPass(gl, picture.programs, picture.themeRes, atlas.theme, v, cells.labelGrid);
   // Names lie on the ground, under the wheels.
@@ -518,6 +521,7 @@ const drawFrame = (
     midnight: day.midnight,
     nature: year.nature,
     taken: wild.grounds.now(atlas)?.taken,
+    budget: FIELDS_MS,
   });
   wild.water?.settle(people.landTiles, year.restRiver, viewBounds(atlas));
   flowWater(atlas);

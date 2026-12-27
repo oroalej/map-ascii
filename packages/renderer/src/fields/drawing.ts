@@ -60,7 +60,8 @@ function sendSquares(gl: GL, { lay, near, known }: Held, view: Box) {
   const texels = new Uint16Array(SQUARES.texels * 4);
   let bound = false;
   for (const square of lay.squares(view)) {
-    if (known.has(square)) continue;
+    // Until there is time for it, plain farmland is seen there.
+    if (known.has(square) || !lay.ready(square)) continue;
     known.add(square);
     texels.fill(0);
     lay.nearTo(square).forEach((arc, i) => (texels[i] = arc + 1));

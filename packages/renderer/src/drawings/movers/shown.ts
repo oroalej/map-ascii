@@ -54,13 +54,16 @@ export function shown(slots: readonly [number, number], standing = false, time =
   const each = (one: number, visit: (place: number) => void) => {
     const { cols, rows, cells } = drawn[one]!;
     const [col, row] = placeOf(one);
-    for (let at = 0; at < cols * rows; at++) {
-      const [c, r] = [col + (at % cols), row + Math.floor(at / cols)];
-      const role = cells[at * 2 + 1]!;
-      if (role <= Role.clear || role === Role.trail) continue;
-      if (c < 0 || r < 0 || c >= wide || r >= tall) continue;
-      // Nobody is under a blinker, or they would come and go with it.
-      if (!isBlinker(drawn[one]!, at)) visit(r * wide + c);
+    for (let j = 0, at = 0; j < rows; j++) {
+      const r = row + j;
+      for (let i = 0; i < cols; i++, at++) {
+        const role = cells[at * 2 + 1]!,
+          c = col + i;
+        if (role <= Role.clear || role === Role.trail) continue;
+        if (c < 0 || r < 0 || c >= wide || r >= tall) continue;
+        // Nobody is under a blinker, or they would come and go with it.
+        if (!isBlinker(drawn[one]!, at)) visit(r * wide + c);
+      }
     }
   };
   gather(time);

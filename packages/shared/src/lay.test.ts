@@ -86,7 +86,17 @@ describe('arcs', () => {
     for (const bend of [0, 1e-9, 0.004, -0.01])
       for (const s of [0, 3, 24, 48])
         for (const across of [-60, -1, 0, 5, 80]) {
-          const arc = { line: 0, since: 100, x: 5, y: 9, heading: 1.1, bend, cap: 0 } as const;
+          const arc = {
+            line: 0,
+            since: 100,
+            x: 5,
+            y: 9,
+            heading: 1.1,
+            cos: Math.cos(1.1),
+            sin: Math.sin(1.1),
+            bend,
+            cap: 0,
+          } as const;
           const [along, over, turned] = alongArc(bend, s);
           const [cos, sin] = [Math.cos(1.1), Math.sin(1.1)];
           const way = 1.1 + turned;

@@ -404,10 +404,17 @@ export function updateFixtureSignals(
 
 /** Metres beyond the drawn window a culled fixture may still reach (arms, pools, ornaments). */
 export const FIXTURE_CULL_PAD_M = 60;
-const fixtureBoxes = new WeakMap<StreetFixture, readonly [number, number, number, number]>();
+const fixtureBoxes = new WeakMap<object, readonly [number, number, number, number]>();
+/** What of a fixture stays the same while its lamp or its line goes on and off: those are copies. */
+const placeOf = (fixture: StreetFixture): object => {
+  if (fixture.kind === 'streetlight') return fixture.tip;
+  if (fixture.kind === 'utility-pole') return fixture.pole;
+  return fixture.kind === 'utility-span' ? fixture.span : fixture;
+};
 /** [west, south, east, north] of a fixture's own points, for the kinds `cullFixtures` drops. */
 function fixtureBox(fixture: StreetFixture): readonly [number, number, number, number] | undefined {
-  let box = fixtureBoxes.get(fixture);
+  const place = placeOf(fixture);
+  let box = fixtureBoxes.get(place);
   if (box) return box;
   const points: readonly (readonly [number, number])[] =
     fixture.kind === 'streetlight'
@@ -426,7 +433,7 @@ function fixtureBox(fixture: StreetFixture): readonly [number, number, number, n
     Math.max(...points.map((p) => p[0])),
     Math.max(...points.map((p) => p[1])),
   ];
-  fixtureBoxes.set(fixture, box);
+  fixtureBoxes.set(place, box);
   return box;
 }
 

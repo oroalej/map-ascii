@@ -7,7 +7,6 @@
  * Nothing in here moves by itself: a farm at a moment is a sum over its seed and the clock.
  */
 import {
-  cropStageAt,
   epochDay,
   stageAt,
   utilitySeed,
@@ -33,7 +32,7 @@ import {
   type Plot,
   type Spot,
 } from './land';
-import { BLOCK, FieldLay, OPEN, type Block } from './lay';
+import { BLOCK, blockKey, FieldLay, OPEN, type Block } from './lay';
 import { Look } from './looks';
 import { sownOn } from './strips';
 
@@ -230,11 +229,28 @@ export type Growth = Pick<
 };
 /** Whether a farm is within some bounds of the map. */
 export type Lies = (farm: FarmShape, bounds: readonly number[]) => boolean;
+/**
+ * How far each calendar is on the days asked for: a whole plain of farms asks for the same few hundred,
+ * and each answer takes a dozen dates.
+ */
+const stages = new WeakMap<object, Map<number, { stage: string; progress: number }>>();
+function stageOn<Stage extends string>(
+  calendar: readonly { from: string; stage: Stage }[],
+  year: number,
+  dayOfYear: number,
+): { stage: Stage; progress: number } {
+  let known = stages.get(calendar);
+  if (!known) stages.set(calendar, (known = new Map()));
+  const day = epochDay(year, 1, 1) + dayOfYear;
+  let on = known.get(day);
+  if (!on) known.set(day, (on = stageAt(calendar, year, dayOfYear)));
+  return on as { stage: Stage; progress: number };
+}
 /** What a farm grows and how far that is on a day of the city's calendar. */
 export function growthOf(shape: FarmShape, calendar: Calendar, lies: Lies): Growth {
   const { crops, year, dayOfYear } = calendar;
   const grown = ({ plant, calendar: own }: FieldCropConfig, days: number): Growth => {
-    const { stage, progress } = stageAt(own, year, dayOfYear + days);
+    const { stage, progress } = stageOn(own, year, dayOfYear + days);
     const tone =
       stage === 'sprouting'
         ? progress * SPROUTS
@@ -269,7 +285,7 @@ export function growthOf(shape: FarmShape, calendar: Calendar, lies: Lies): Grow
     return grown(crop, farmDays(shape, crop.stagger));
   }
   const days = farmDays(shape, crops?.rice?.stagger);
-  const { stage, progress } = cropStageAt(crops, year, dayOfYear + days)!;
+  const { stage, progress } = stageOn(crops!.rice!.calendar, year, dayOfYear + days);
   const chores = CHORES[stage];
   return {
     plant: 'rice',
@@ -459,8 +475,7 @@ export function workClock(seed: number, time: number, minutes: number, midnight?
   return Math.floor(midnight / DAY) * day + Math.min(day, Math.max(0, time - midnight - from * 60));
 }
 
-const keyOf = ([strip, i, j]: Block, half: 0 | 1) =>
-  (((strip + 1) * 4096 + (i + 2048)) * 4096 + (j + 2048)) * 2 + half;
+const keyOf = (block: Block, half: 0 | 1) => blockKey(block) * 2 + half;
 /** How many of them are kept, some views' worth from as far up as they are drawn: the oldest go. */
 const KEPT = 16_000;
 function keep<Of>(all: Map<number, Of>, key: number, one: Of) {
@@ -470,10 +485,23 @@ function keep<Of>(all: Map<number, Of>, key: number, one: Of) {
 
 type Covered = (at: Spot) => boolean | undefined;
 
+/** A bit for each of the places in a plot where its cover is looked at (`LOOKED`). */
+const PLACES = LOOKED.flatMap((x) => LOOKED.map((y) => [x, y] as const));
+/** At most so many of those may be off the field, or nobody works the plot. */
+const OFF = Math.floor(PLACES.length * 0.2);
+
 /** The farms there are, each worked out once a day, and again when more of the map has come in. */
 export class Farms {
   private shapes = new Map<number, FarmShape>();
   private farms = new Map<number, Farm>();
+  /** What each grows, which goes by the day alone. */
+  private grown = new Map<number, Growth>();
+  /** Which of a plot's `PLACES` are in its farm's own block, a bit for each. */
+  private held = new WeakMap<Plot, number>();
+  /** Which plots of a farm the map has as farmland, as far as anybody asked. */
+  private mapped = new Map<number, Map<Plot, boolean>>();
+  /** Those that may be another by now: as they were, until there is time for them (`soon`). */
+  private old = new Map<number, Farm>();
   private calendar: Calendar | undefined;
   private day = NaN;
   /** Goes up whenever a farm may be another than it was. */
@@ -493,8 +521,14 @@ export class Farms {
   recover(covered: Covered, parts: readonly Box[]) {
     this.covered = covered;
     this.news++;
-    for (const [key, { box }] of this.farms)
-      if (parts.some((part) => meet(box, part))) this.farms.delete(key);
+    for (const [key, { box }] of this.shapes) {
+      if (!parts.some((part) => meet(box, part))) continue;
+      this.mapped.delete(key);
+      const farm = this.farms.get(key);
+      if (!farm) continue;
+      this.farms.delete(key);
+      keep(this.old, key, farm);
+    }
   }
   /** The city's date, and what grows there when. */
   update(calendar: Calendar) {
@@ -503,7 +537,17 @@ export class Farms {
     this.day = day;
     this.calendar = calendar;
     this.news++;
-    this.farms.clear();
+    this.old = this.farms;
+    this.farms = new Map();
+    this.grown.clear();
+  }
+
+  /** The farm, if the frame has time for it (spare.ts). Else as it was before, or none at all yet. */
+  soon(block: Block, half: 0 | 1): Farm | undefined {
+    const key = keyOf(block, half);
+    const known = this.farms.get(key);
+    if (known) return known;
+    return this.lay.spare.left() ? this.at(block, half) : this.old.get(key);
   }
 
   /** Whether a place on the ground is in a block's own strip, rather than nearer to another line. */
@@ -521,18 +565,35 @@ export class Farms {
     if (known) return known;
     let shape = this.shapes.get(key);
     if (!shape) keep(this.shapes, key, (shape = farmShape(this.lay, block, half)));
-    const { chores, ...growth } = growthOf(shape, this.calendar!, this.lies);
+    let grown = this.grown.get(key);
+    if (!grown) keep(this.grown, key, (grown = growthOf(shape, this.calendar!, this.lies)));
+    const { chores, ...growth } = grown;
+    const placeIn = ({ at, size }: Plot, [x, y]: Spot) =>
+      inFarm(shape, [at[0] + size[0] * x, at[1] + size[1] * y]);
+    // Nobody goes where the fields of the next road or creek have begun, wherever the map has any.
+    const heldOf = (plot: Plot) => {
+      let held = this.held.get(plot);
+      if (held === undefined) {
+        held = PLACES.reduce((all, to, i) => all | (+this.holds(block, placeIn(plot, to)) << i), 0);
+        this.held.set(plot, held);
+      }
+      return held;
+    };
+    let asked = this.mapped.get(key);
+    if (!asked) keep(this.mapped, key, (asked = new Map()));
     const mapped = (plot: Plot) => {
+      let is = asked.get(plot);
+      if (is === undefined) asked.set(plot, (is = isMapped(plot)));
+      return is;
+    };
+    const isMapped = (plot: Plot) => {
+      const held = heldOf(plot);
       let off = 0;
-      for (const x of LOOKED)
-        for (const y of LOOKED) {
-          const at = inFarm(shape, [plot.at[0] + plot.size[0] * x, plot.at[1] + plot.size[1] * y]);
-          // Nobody goes where the map has nothing: some of it stays blank for good. Nor where
-          // the fields of the next road or creek have begun.
-          if (this.covered(at) && this.holds(block, at)) continue;
-          if (++off > LOOKED.length ** 2 * 0.2) return false;
-        }
-      return true;
+      for (let i = 0; i < PLACES.length; i++) if (!((held >> i) & 1)) off++;
+      // Nor where the map has nothing: some of it stays blank for good.
+      for (let i = 0; i < PLACES.length && off <= OFF; i++)
+        if ((held >> i) & 1 && !this.covered(placeIn(plot, PLACES[i]!))) off++;
+      return off <= OFF;
     };
     // Asking the map about every plot is most of the work here, and to most farms nobody goes.
     let order: readonly Plot[] | undefined;
@@ -557,6 +618,7 @@ export class Farms {
       idle: job && worked && orderOf().filter((plot) => !worked.includes(plot)),
     };
     keep(this.farms, key, farm);
+    this.old.delete(key);
     return farm;
   }
 }

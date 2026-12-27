@@ -27,7 +27,8 @@ export const held = (pen: Pen, group: LifeFocus) =>
 /** Where a place is seen on the canvas, px: nearer to its middle than it is, if what is there lies so `low`. */
 export function pxOf(pen: Pen, lng: number, lat: number): readonly [number, number] {
   const [col, row] = pen.placement.toCell(lng, lat);
-  const [x, y] = [col * pen.view.cellDev.w - pen.grid.shiftX, row * pen.view.cellDev.h - pen.grid.shiftY]; // prettier-ignore
+  const x = col * pen.view.cellDev.w - pen.grid.shiftX,
+    y = row * pen.view.cellDev.h - pen.grid.shiftY;
   return pen.low ? seenAt(pen.frame.tilt, [x, y], -pen.low) : [x, y];
 }
 
