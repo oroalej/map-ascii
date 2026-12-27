@@ -107,7 +107,7 @@ it('serializes compact ground geography while preserving fluvial geometry and ph
   expect(routes[1]).not.toEqual(street);
 });
 
-it('removes only duplicate and exactly collinear vertices after quantization', () => {
+it('removes duplicate vertices, and those on the line without them, after quantization', () => {
   const ring: [number, number][] = [
     [0, 0],
     [0.000001, 0],
@@ -115,6 +115,16 @@ it('removes only duplicate and exactly collinear vertices after quantization', (
     [0.000002, 0],
     [0.000002, 0.000002],
     [0, 0.000002],
+    [0, 0],
+  ];
+  // Its first side bends by less than rounding does, and its second by more.
+  const bent: [number, number][] = [
+    [0, 0],
+    [0.000005, 0],
+    [0.000021, 0.000001],
+    [0.00002, 0.00001],
+    [0.000017, 0.00002],
+    [0, 0.00002],
     [0, 0],
   ];
   const route: ProcessionRoute = {
@@ -137,7 +147,7 @@ it('removes only duplicate and exactly collinear vertices after quantization', (
     ],
     length_m: 100,
     segments: [{ id: 'osm:way/1', width_m: 5, sidewalk_m: 0 }],
-    blocked: [ring],
+    blocked: [ring, bent],
   };
   const output = quantizeGroundRoutes([route])[0]!;
   if (output.kind !== 'procession') throw Error('Wrong kind');
@@ -149,6 +159,7 @@ it('removes only duplicate and exactly collinear vertices after quantization', (
       [0, 0.000002],
       [0, 0],
     ],
+    bent.filter((_, i) => i !== 1),
   ]);
   expect(route.blocked[0]).toHaveLength(7);
 });
