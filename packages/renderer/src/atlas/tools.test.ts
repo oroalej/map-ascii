@@ -1,0 +1,103 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { JUMP, JumpState, stepJump } from './jump';
+import { OrdersState } from './orders';
+import type { AtlasState } from './state';
+import { useTool } from './tools';
+import type { Tool } from './types';
+
+vi.mock('./storm', () => ({ stormsHere: () => true }));
+vi.mock('./state', () => ({ lifeActive: () => true }));
+const flyTo = vi.hoisted(() => vi.fn());
+vi.mock('./travel', () => ({ flyTo }));
+const AT: [number, number] = [123.2, 13.6];
+vi.mock('./view', () => ({ footOf: (_: unknown, p: unknown) => p, groundAt: () => AT }));
+vi.spyOn(performance, 'now').mockReturnValue(1000);
+
+/** The map with a tool on, and what it says of a click. */
+function map(
+  on: Tool,
+  day: number,
+  more: { stormy?: boolean; raining?: string; zoom?: number } = {},
+) {
+  const emit = vi.fn();
+  const { stormy = false, raining, zoom = 18 } = more;
+  const fields = {
+    call: vi.fn(() => 'plant' as string | undefined),
+    grown: vi.fn((): unknown => ({})),
+  };
+  const atlas = {
+    ...{ emit, travel: {}, mains: {}, fire: {}, camera: { zoom }, tools: { on }, wild: { fields } },
+    ...{
+      weather: { stormy, raining },
+      day: { cityMinutes: day },
+      orders: new OrdersState(),
+      jumps: new JumpState(),
+    },
+  } as unknown as AtlasState;
+  const said = () =>
+    emit.mock.calls.filter(([name]) => name === 'toolchange').map(([, change]) => change);
+  return { atlas, emit, fields, said, click: () => useTool(atlas, [0, 0], 'mouse') };
+}
+beforeEach(() => flyTo.mockClear());
+
+it('asks for a vendor at any hour, but not in a storm', () => {
+  const night = map('vendor', 23 * 60, { raining: 'steady' });
+  night.click();
+  expect(night.atlas.orders.waiting).toMatchObject([{ kind: 'vendor', at: AT }]);
+  expect(night.said()).toEqual([{ on: 'vendor' }]);
+  const storm = map('vendor', 720, { stormy: true, raining: 'storm' });
+  storm.click();
+  expect([storm.atlas.orders.waiting, storm.said()]).toEqual([
+    [],
+    [{ on: 'vendor', said: 'storm' }],
+  ]);
+});
+
+it('has the kites wait for the day, and none in the rain', () => {
+  const day = map('kites', 16 * 60);
+  day.click();
+  expect(day.atlas.orders.waiting).toMatchObject([{ kind: 'kites', at: AT }]);
+  const rain = map('kites', 16 * 60, { raining: 'drizzle' });
+  rain.click();
+  expect([rain.atlas.orders.waiting, rain.said()]).toEqual([[], [{ on: 'kites', said: 'storm' }]]);
+  const night = map('kites', 22 * 60);
+  night.click();
+  expect(night.said()).toEqual([{ on: 'kites', said: 'jump', moment: { minutes: 480 } }]);
+  expect(night.atlas.orders.waiting).toEqual([]);
+  Object.assign(night.atlas.day, { cityMinutes: 480 });
+  stepJump(night.atlas, 2000);
+  stepJump(night.atlas, 2000 + 1000 * JUMP.settles);
+  expect(night.atlas.orders.waiting).toHaveLength(1);
+});
+
+it('moves a farm on by day, says what they do now, and goes to the morning first at night', () => {
+  const day = map('farm', 720);
+  day.click();
+  expect(day.emit).toHaveBeenCalledWith('interact', {
+    kind: 'farm',
+    step: 'plant',
+    lng: AT[0],
+    lat: AT[1],
+  });
+  expect(day.said()).toEqual([{ on: 'farm', said: 'comes', of: 'plant' }]);
+  const storm = map('farm', 720, { stormy: true });
+  storm.click();
+  expect(storm.said()).toEqual([{ on: 'farm', said: 'storm', of: 'plant' }]);
+  const night = map('farm', 60);
+  night.click();
+  expect(night.fields.call).not.toHaveBeenCalled();
+  expect(night.said()).toEqual([{ on: 'farm', said: 'jump', moment: { minutes: 480 } }]);
+  // Not for a place where no rice grows.
+  const none = map('farm', 60);
+  none.fields.grown.mockReturnValue(undefined);
+  none.fields.call.mockReturnValue(undefined);
+  none.click();
+  expect(none.said()).toEqual([{ on: 'farm', said: 'none' }]);
+});
+
+it('goes nearer first from too far out', () => {
+  const { atlas, said, click } = map('vendor', 720, { zoom: 16 });
+  click();
+  expect(flyTo).toHaveBeenCalledOnce();
+  expect([atlas.orders.waiting, said()]).toEqual([[], [{ on: 'vendor', said: 'nearer' }]]);
+});
