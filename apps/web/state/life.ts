@@ -1,5 +1,8 @@
 import type { LifeSettings, RainChoice, WindChoice } from '@atlas/renderer';
 import {
+  daysInMonth,
+  monthSeason,
+  NO_SEASON,
   RAIN_KINDS,
   seasonMoment,
   WIND_STRENGTHS,
@@ -98,6 +101,8 @@ export type LifePrefs = {
   fromSeason?: { time: TimeChoice; month: number; before: Moment } | undefined;
   /** The season is that of the link one came with, so it is not remembered either. */
   linked?: boolean | undefined;
+  /** The city's seasons, which a picked month chooses among: not remembered. */
+  seasons?: readonly PickedSeason[] | undefined;
 };
 type Moment = Pick<LifePrefs, 'time' | 'month'>;
 /** What of a pack's season picking it goes by. */
@@ -109,6 +114,23 @@ function momentOf(season: PickedSeason | undefined, day: number) {
   if (shown === undefined) return undefined;
   const month = new Date(shown * 86_400_000).getUTCMonth() + 1;
   return { time: timeAt(season!.moment!.at), month };
+}
+
+/** The year whose calendar says which seasons a month has. */
+const thisYear = () => new Date().getUTCFullYear();
+
+/**
+ * The season for the map: the one picked by hand, else that of the picked month (none, if it has
+ * none), else today's (`auto`).
+ */
+export function seasonChoice(
+  season: string | undefined,
+  month: number | undefined,
+  seasons: readonly PickedSeason[] | undefined,
+): string {
+  if (season && season !== 'auto') return season;
+  if (!month || !seasons?.length) return 'auto';
+  return monthSeason(seasons, thisYear(), month)?.id ?? NO_SEASON;
 }
 
 /** The time and the month without what picking a season has set. */
@@ -126,13 +148,25 @@ export const setMoment = (
   moment: Partial<Moment>,
 ): Partial<LifePrefs> => ({
   ...(past && { ...unpicked(prefs), fromSeason: undefined }),
+  ...('month' in moment && leaveSeason(prefs, moment.month)),
   ...(moment.time && { picked: (prefs.picked ?? 0) + 1 }),
   ...moment,
 });
 
 /**
- * What picking a season changes (none: today's): the time and the month go along with one that has a
- * moment, and are back as they were with any other. What the visitor has set by hand since then stays.
+ * A season that was picked by hand stays until the month changes: then the month's own shows, and the
+ * time that the season had set is back as it was. It stays where the new month is one of its own.
+ */
+export function leaveSeason(prefs: LifePrefs, month: number | undefined): Partial<LifePrefs> {
+  const picked = prefs.seasons?.find((s) => s.id === prefs.season);
+  if (!picked || (month && daysInMonth(picked, thisYear(), month))) return {};
+  return { season: 'auto', time: unpicked(prefs).time, fromSeason: undefined };
+}
+
+/**
+ * What picking a season changes: the time and the month go along with one that has a moment, and are
+ * back as they were with any other. What the visitor has set by hand since then stays. Without a season
+ * it is Today, which is today's month too.
  */
 export function pickSeason(
   prefs: LifePrefs,
@@ -144,6 +178,7 @@ export function pickSeason(
   return {
     season: season?.id ?? 'auto',
     ...(moment ?? before),
+    ...(!season && { month: undefined }),
     fromSeason: moment && { ...moment, before },
     linked: undefined,
   };
@@ -233,6 +268,7 @@ export function restoreLife(
     month: moment?.month,
     fromSeason: moment && { ...moment, before: { time: 'live', month: undefined } },
     linked: undefined,
+    seasons,
   };
   const asked = seasons?.find((s) => s.id === linked);
   // The remembered one may be the same, at another hour.
@@ -240,7 +276,17 @@ export function restoreLife(
     asked && (asked.id !== prefs.season || moment?.time !== prefs.time)
       ? { ...pickSeason(own, asked, day), linked: true }
       : undefined;
-  const shown = { ...own, ...picked };
+  let shown: LifePrefs = { ...own, ...picked };
+  // A link's month has its own season. A remembered one of another month steps aside for this visit,
+  // with the hour that it had set, and stays remembered.
+  const left = !asked && month ? leaveSeason(own, month) : {};
+  if (left.season) {
+    const time = left.time!;
+    const before = { time, month: undefined };
+    // No month is 0: this only keeps `saveLifePrefs` from taking the hour for the visitor's.
+    const fromSeason = time === own.time ? undefined : { time, month: 0, before };
+    shown = { ...own, ...left, fromSeason, linked: true };
+  }
   useLifeStore.setState({ ...shown, month: month ?? shown.month });
 }
 
@@ -276,7 +322,7 @@ export const lifeSettings = (prefs: LifePrefs, past = false): LifeSettings => {
     picked,
     wind,
     rain: rain ?? 'live',
-    season: season ?? 'auto',
+    season: seasonChoice(season, month, prefs.seasons),
     month,
   };
 };

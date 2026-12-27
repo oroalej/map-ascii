@@ -15,7 +15,7 @@ import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
 import { placeNames } from './cells';
 import { clearTaps } from './clicks';
-import { fogLies, nightCame, updateSeason } from './day';
+import { fogLies, nightCame, resolveCurrentSeason, updateSeason } from './day';
 import { clearFolklore, endOtherReplay, eventNow, reportProcession } from './events';
 import { classesNow } from './gatherings';
 import { dropHold } from './holds';
@@ -302,11 +302,15 @@ export const publicApi = (atlas: AtlasState): Atlas => {
     setLife(settings) {
       const next = { ...atlas.life, ...settings };
       // Another month changes what grows, how high the rivers stand and how far the street works are
-      // (`updateSun`), and nobody else on the map.
+      // (`updateSun`), and nobody else on the map, as long as its season is the one already shown.
       const monthOnly =
         next.month !== atlas.life.month &&
         (Object.keys(next) as (keyof LifeSettings)[]).every(
-          (key) => key === 'month' || next[key] === atlas.life[key],
+          (key) =>
+            key === 'month' ||
+            next[key] === atlas.life[key] ||
+            (key === 'season' &&
+              resolveCurrentSeason(atlas, undefined, next.season) === day.season),
         );
       if (monthOnly) {
         atlas.life = next;
