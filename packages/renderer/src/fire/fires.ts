@@ -4,7 +4,7 @@
  * fans it and may carry it to the next house (fire/spread.ts), and rain helps against it. Which house
  * and when is hashed, never drawn at random. Its flames, smoke and water are drawn by fire/sight.ts.
  */
-import { HAPPENING_ZOOM, localMetricProjection } from '@atlas/shared';
+import { localMetricProjection } from '@atlas/shared';
 import { sample } from '../life/exhaust';
 import type { FireCall, FireReceipt } from '../life/fire-call';
 import type { LngLatBounds } from '../life/procession';
@@ -18,9 +18,8 @@ import { fanOf, nextTo, SPREADS, warms, type Gale, type Next } from './spread';
 
 /** Seconds are Life's own: they stand still while nobody watches. */
 export const FIRES = {
-  /** From this zoom on one begins by itself, and on the visitor's word; it shows from farther out. */
+  /** From this zoom on one begins by itself; it shows from farther out. */
   zoom: 16.5,
-  asked: HAPPENING_ZOOM,
   /** How long the visitor has looked at a place before the first one there, and until the next. */
   first: [150, 260],
   next: [480, 840],
@@ -30,9 +29,8 @@ export const FIRES = {
   wet: RAINS.steady.rain[0],
   /** Where there is no house for it, it looks again later. */
   again: 20,
-  /** How much of the view at each edge is left out, as there may be a menu over it; and for the visitor, who gets the nearest. */
+  /** How much of the view at each edge is left out, as there may be a menu over it. */
   edge: 0.24,
-  brink: 0.08,
   /** How many houses it asks about, as many have no street a truck gets into, and how long the simulation has to say so, s. */
   tries: 24,
   asks: 3,
@@ -105,17 +103,17 @@ export type FireGrid = {
   seed: number;
   /** The houses within some bounds that could burn. */
   houses: (bounds: LngLatBounds) => readonly House[];
-  /** One began or was put out, for whoever listens; or there is no house for the one asked for. */
-  report: (burning: boolean) => void;
   /** What shows over the map, as a click's answer does. */
   stir: (touch: Touch) => void;
   /** Something in it broke, for whoever listens. */
   broke: (did: Break, at: LngLat) => void;
 };
 
+/** The ids of the fires at another place begin so much later. */
+const APART = 100_000;
+
 type Plan = {
   houses: House[];
-  any?: House;
   asked?: { house: House; id: number; since: number };
 };
 
@@ -127,8 +125,6 @@ export class Fires {
   /** Those round each of them that could be next. */
   private readonly nexts = new Map<Blaze, Next[]>();
   private plan: Plan | undefined;
-  /** The visitor wants one, near there. */
-  private wish: LngLat | undefined;
   private asks = 0;
   private count = 0;
   private over: { camera: FireScene['camera']; since: number } | undefined;
@@ -143,8 +139,31 @@ export class Fires {
   /** When its sign shows next. */
   private signs = 0;
 
-  constructor(private readonly grid: FireGrid) {}
+  /** `nth`: which of the places it is at that may burn at a time (all.ts); only at the first one begins by itself. */
+  constructor(
+    private readonly grid: FireGrid,
+    private readonly nth = 0,
+    /** Whether a house already burns at one of the other places, or has. */
+    private readonly taken: (id: string) => boolean = () => false,
+  ) {}
 
+  /** Whether that is what the simulation says of this one. */
+  hears(id: number) {
+    return id < 0 ? !this.nth : Math.floor(id / APART) === this.nth;
+  }
+  /** Whether another house may burn along with it. */
+  get room() {
+    return this.burning && this.blazes.length < SPREADS.most;
+  }
+  /** How long it is out, s: for ever where nothing has burned. */
+  get rested() {
+    return this.blaze ? Math.min(...this.blazes.map(({ out = 0 }) => out)) : Infinity;
+  }
+
+  /** Whether a house burns here, or has. */
+  has(id: string) {
+    return this.blazes.some(({ house }) => house.id === id);
+  }
   /** The house where it began. */
   get blaze(): Blaze | undefined {
     return this.blazes[0];
@@ -172,11 +191,15 @@ export class Fires {
     return { at, reach: between(FIRES.shines, heat) + wide, strength };
   }
 
-  /** The visitor wants to see one, near the middle of the view. Whether there can be one now. */
-  start({ camera, lively }: Pick<FireScene, 'camera' | 'lively'>): boolean {
-    if (!lively || this.burning || camera.zoom < FIRES.asked) return false;
+  /** Someone sets a house on fire, from there on; it smokes for only a moment. */
+  ignite(house: House, seat: Meters, { time, wind }: Pick<FireScene, 'time' | 'wind'>) {
     this.end();
-    this.wish = [camera.lng, camera.lat];
+    this.begin(house, time, wind, { seat, age: FIRES.smokes - FIRES.catches });
+  }
+  /** The same with one beside those that burn. Whether it does now. */
+  join(house: House, seat: Meters, wind: Gale | undefined): boolean {
+    if (!this.room || this.has(house.id) || this.taken(house.id)) return false;
+    this.add(house, wind, seat);
     return true;
   }
 
@@ -192,11 +215,11 @@ export class Fires {
   }
 
   private chance(tag: number) {
-    return sample(this.grid.seed, this.count, tag);
+    return sample(this.grid.seed + 7919 * this.nth, this.count, tag);
   }
 
   private due({ time, camera, bounds, open, quiet, rain }: FireScene): boolean {
-    if (this.wish) return true;
+    if (this.nth) return false;
     if (!open || !quiet || camera.zoom < FIRES.zoom || rain >= FIRES.wet) {
       this.over = undefined;
       return false;
@@ -231,45 +254,40 @@ export class Fires {
     }
     const house = houses.shift();
     if (house) {
-      plan.any ??= house;
       const id = --this.asks;
       plan.asked = { house, id, since: time };
       this.call = { id, ...placed(house), scout: true, age: 0, heat: 0 };
-    } else if (plan.any && this.wish) this.begin(plan.any, time, wind);
-    else {
-      if (this.wish) this.grid.report(false);
-      this.call = this.plan = this.wish = undefined;
+    } else {
+      this.call = this.plan = undefined;
       this.notBefore = time + FIRES.again;
     }
   }
 
-  /** Those well in view: for the visitor the nearest to where they look, and else any. */
+  /** Those well in view, in any order. */
   private housesIn([west, south, east, north]: LngLatBounds): House[] {
-    const { wish } = this;
-    const edge = wish ? FIRES.brink : FIRES.edge;
-    const [x, y] = [edge * (east - west), edge * (north - south)];
+    const [x, y] = [FIRES.edge * (east - west), FIRES.edge * (north - south)];
     const houses = this.grid.houses([west + x, south + y, east - x, north - y]);
     const order = new Map(
-      houses.map((house, i) => [
-        house,
-        wish
-          ? Math.hypot(...localMetricProjection(wish).to(house.at))
-          : sample(this.grid.seed + this.count, i, 5),
-      ]),
+      houses.map((house, i) => [house, sample(this.grid.seed + this.count, i, 5)]),
     );
     return [...houses].sort((a, b) => order.get(a)! - order.get(b)!).slice(0, FIRES.tries);
   }
 
-  private begin(house: House, time: number, wind: Gale | undefined) {
-    this.call = this.plan = this.wish = undefined;
+  private begin(
+    house: House,
+    time: number,
+    wind: Gale | undefined,
+    at?: Pick<Blaze, 'seat' | 'age'>,
+  ) {
+    this.call = this.plan = undefined;
     this.count++;
     const seed = Math.floor(2 ** 31 * this.chance(2));
-    this.catch({ id: this.count, house, seed, seat: within(house, seed, 11), age: 0 }, wind);
+    const id = APART * this.nth + this.count;
+    this.catch({ id, house, seed, seat: at?.seat ?? within(house, seed, 11), age: at?.age ?? 0 }, wind); // prettier-ignore
     this.seen = time;
     this.ended = undefined;
     this.home = false;
     this.signs = 0;
-    this.grid.report(true);
   }
   /** One more burns. The wind of that moment decides which way it eats through the roof. */
   private catch(of: Pick<Blaze, 'id' | 'house' | 'seed' | 'seat' | 'age'>, wind: Gale | undefined) {
@@ -305,7 +323,6 @@ export class Fires {
     if (this.burning) this.sign(first);
     else if (this.ended === undefined) {
       this.ended = time;
-      this.grid.report(false);
     }
     this.home ||= this.ended !== undefined && (answer?.state === 'gone' || time - this.ended > FIRES.leaves); // prettier-ignore
     if (this.blazes.every(({ faded }) => faded >= 1)) return this.rest(time);
@@ -360,15 +377,18 @@ export class Fires {
       for (const next of nexts) {
         const { house, way } = next;
         if (this.blazes.length >= SPREADS.most) return;
-        if (heat <= 0 || this.blazes.some((one) => one.house.id === house.id)) continue;
+        if (heat <= 0 || this.has(house.id) || this.taken(house.id)) continue;
         const slow = between(SPREADS.uneven, sample(id, house.area, 12));
         next.warm += (dt * (1 - wet) * warms(next, heat, wind, rain)) / slow;
         if (next.warm < 1) continue;
-        const seed = Math.floor(2 ** 31 * this.chance(30 + this.blazes.length));
         // It begins at the wall toward the fire.
-        const seat = inward(house, [-way[0], -way[1]]);
-        this.catch({ id, house, seed, seat, age: FIRES.smokes - FIRES.catches }, wind);
+        this.add(house, wind, inward(house, [-way[0], -way[1]]));
       }
+  }
+  private add(house: House, wind: Gale | undefined, seat: Meters) {
+    const { id } = this.blaze!;
+    const seed = Math.floor(2 ** 31 * this.chance(30 + this.blazes.length));
+    this.catch({ id, house, seed, seat, age: FIRES.smokes - FIRES.catches }, wind);
   }
 
   /** Its sign over the roof now and then. */
@@ -376,7 +396,7 @@ export class Fires {
     const { sign } = FIRES;
     if (age < this.signs || !this.blazes.some(({ heat }) => heat >= sign.heat)) return;
     this.signs = age + sign.shows + between(sign.again, sample(seed, Math.floor(age), 9));
-    this.grid.stir({ at: house.at, high: raisedOf(house.high), seconds: sign.shows, layer: 'over', key: 'fire', bubble: { mood: 'fire', from: 0, to: sign.shows, up: 4, sign: true } }); // prettier-ignore
+    this.grid.stir({ at: house.at, high: raisedOf(house.high), seconds: sign.shows, layer: 'over', key: `fire/${this.nth}`, bubble: { mood: 'fire', from: 0, to: sign.shows, up: 4, sign: true } }); // prettier-ignore
   }
   /** What breaks in it. */
   private breaks(blaze: Blaze) {
@@ -395,8 +415,7 @@ export class Fires {
     this.notBefore = time + between(FIRES.next, this.chance(8));
   }
   private end() {
-    if (this.burning) this.grid.report(false);
-    this.call = this.plan = this.wish = this.over = this.ended = undefined;
+    this.call = this.plan = this.over = this.ended = undefined;
     this.blazes = [];
     this.nexts.clear();
   }

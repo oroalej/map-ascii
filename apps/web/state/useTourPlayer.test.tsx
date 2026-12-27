@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useAtlasInstance } from './store';
 import { tourControls, useTourStore } from './tour';
+import { useToolStore } from './tools';
 import { useUiStore } from './ui';
 import { useTourPlayer } from './useTourPlayer';
 afterEach(() => {
@@ -70,6 +71,12 @@ it('ends a tour with Escape from a list too, but not when Escape gets off a ride
   exit.mockClear();
   act(() => void escape());
   expect(exit).not.toHaveBeenCalled();
+  // Nor when it puts away what clicks set off.
+  act(() => useUiStore.setState({ following: null }));
+  act(() => useToolStore.setState({ on: 'fire' }));
+  act(() => void escape());
+  expect(exit).not.toHaveBeenCalled();
+  act(() => useToolStore.setState({ on: null }));
   act(() => useUiStore.setState({ following: { label: 'Jeepney (simulated)', lost: true } }));
   act(() => void escape());
   expect(exit).toHaveBeenCalledOnce();

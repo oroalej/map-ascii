@@ -18,7 +18,7 @@ class FakeContext {
   close = closed;
 }
 // Its switch stands beside the brownout's, which asks for one.
-const atlas = { on: () => () => {}, isBrownout: () => false } as unknown as Atlas;
+const atlas = { on: () => () => {} } as unknown as Atlas;
 let container: HTMLDivElement;
 beforeEach(() => {
   vi.stubGlobal('AudioContext', FakeContext);

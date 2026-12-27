@@ -4,7 +4,7 @@ import { project } from './camera';
 import type { StreetFixture } from './life/fixtures';
 import { LifeLine } from './life/geometry';
 import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
-import { Power, type LampFixture } from './power';
+import { CLICKED_MOST, Power, type LampFixture } from './power';
 import type { Generator } from './power/generators';
 import { BLINK_MS } from './power/lamps';
 import { ARC_LIGHT, markOf } from './power/mark';
@@ -63,6 +63,133 @@ const watch = (east: number, from: number, to: number, step = 10) => {
   }
   return { burned, pictures: power.version - version };
 };
+
+describe('blocks that are clicked', () => {
+  /** Streets round blocks of 120 m by 80 m. */
+  const town = [gridOf(LifeLine.roadMinor, 120, 80)];
+  const click = (east: number, now = start, still = false) => power.darken(at(east), town, now, still); // prettier-ignore
+  const SECOND = 1000;
+
+  it('go dark one by one, and stay so until they are clicked again', () => {
+    expect(click(0)!.back).toBeUndefined();
+    expect(click(240, start + SECOND)!.id).toBe(2);
+    power.tick(start + 5 * SECOND, false);
+    expect([0, 120, 240].map((east) => burns(east))).toEqual([0, 1, 0]);
+    expect([0, 120, 240].map((east) => power.darkAt(at(east)))).toEqual([true, false, true]);
+    // Far longer than a brownout that ends by itself.
+    for (let now = start; now < start + 600 * SECOND; now += SECOND) expect(power.tick(now, false)).toBeUndefined(); // prettier-ignore
+    expect(burns(0)).toBe(0);
+    const later = start + 601 * SECOND;
+    expect(click(10, later)).toMatchObject({ id: 1, back: later });
+    power.tick(later + 6 * SECOND, false);
+    expect([burns(0), burns(240)]).toEqual([1, 0]);
+    expect([power.veiled, power.outages.length]).toEqual([true, 2]);
+    power.tick(later + 20 * SECOND, false);
+    expect(power.outages.map(({ id }) => id)).toEqual([2]);
+  });
+
+  it('stay dark beside one that a light of the season trips, which a click on any of its lights ends', () => {
+    click(0);
+    power.trip(at(240), town, start, false);
+    power.tick(start + SECOND, false);
+    expect([0, 120, 240].map((east) => power.darkAt(at(east)))).toEqual([true, false, true]);
+    expect(power.whole).toBe(false);
+    // It has only just gone, and where there is light there is none to bring back.
+    expect(power.wake(at(240), start + SECOND, false)).toBe(false);
+    expect(power.wake(at(120), start + 2 * SECOND, false)).toBe(false);
+    expect(power.wake(at(240), start + 2 * SECOND, false)).toBe(true);
+    expect(power.revived).toBe(power.outage);
+    power.tick(start + 9 * SECOND, false);
+    expect([0, 240].map((east) => power.darkAt(at(east)))).toEqual([true, false]);
+  });
+
+  it('never have a light flash, however fast somebody clicks', () => {
+    let bright = 0;
+    let on = true;
+    for (let now = start; now < start + 10 * SECOND; now += 50) {
+      click(0, now);
+      power.tick(now, false);
+      const lit = !power.darkAt(at(0));
+      bright += +(lit && !on);
+      on = lit;
+    }
+    expect(bright).toBeLessThanOrEqual(4);
+  });
+
+  it('are so many at most: with another the first of them has light again', () => {
+    for (let i = 0; i <= CLICKED_MOST; i++) click(120 * i, start + i, true);
+    power.tick(start + SECOND, true);
+    expect(burns(0)).toBe(1);
+    for (let i = 1; i <= CLICKED_MOST; i++) expect(burns(120 * i)).toBe(0);
+  });
+
+  it('all have light again once the visitor is done, but for one that a storm keeps dark', () => {
+    expect(power.release(start, false)).toBe(false);
+    power.cut(post(0), town, start, true, { at: at(0) });
+    click(1200, start, true);
+    expect(power.release(start + SECOND, true)).toBe(true);
+    power.tick(start + 2 * SECOND, true);
+    expect([burns(0), burns(1200)]).toEqual([0, 1]);
+  });
+
+  it('that overlap have their light back together, at one click', () => {
+    // A line comes down, and then someone clicks what is dark for that.
+    power.cut(post(0), town, start, true);
+    // Another tile's streets are not there yet, so this one is no block but a round.
+    power.darken(at(100), [], start, true);
+    const both = Array.from({ length: 40 }, (_, i) => at(5 * i)).find((one) => power.outages.every(({ block }) => orderAt(block, one) > 0)); // prettier-ignore
+    expect(both).toBeDefined();
+    expect(power.darken(both!, town, start + 2 * SECOND, true)).toBeDefined();
+    expect(power.darkAt(both!, start + 2 * SECOND)).toBe(false);
+  });
+
+  it('dim by day, and nothing that a storm has done to the others with them', () => {
+    const marked = (east: number) => {
+      const [x, y] = project(...at(east), 0);
+      const texels = new Uint8Array(4);
+      power.mark(texels, { cols: 1, rows: 1, world: [1e6, 1e6, x * 1e6, y * 1e6] } as unknown as LightGrid); // prettier-ignore
+      return texels[2]! > 0;
+    };
+    power.cut(post(0), town, start, true, { at: at(0) });
+    power.dawn(1);
+    power.tick(start + SECOND, true);
+    expect(marked(0)).toBe(true);
+    click(1200, start + SECOND, true);
+    power.tick(start + 2 * SECOND, true);
+    expect([marked(0), marked(1200)]).toEqual([false, true]);
+  });
+
+  it('leave a streetlight its fuse, and stay dark beside that', () => {
+    click(0, start, true);
+    const lamp = post(240);
+    const did = Array.from({ length: 5 }, (_, i) => power.press(lamp, start + 200 * i, true));
+    expect(did).toEqual(['off', 'on', 'off', 'on', 'cut']);
+    power.cut(lamp, town, start + SECOND, true);
+    power.tick(start + SECOND, true);
+    expect([0, 120, 240].map((east) => burns(east))).toEqual([0, 1, 0]);
+    expect(power.outage!.id).toBe(2);
+    // That one ends by itself.
+    power.tick(start + SECOND + 500, true);
+    for (let now = start + 2 * SECOND; now < start + 60 * SECOND; now += SECOND) power.tick(now, true); // prettier-ignore
+    expect([0, 240].map((east) => burns(east))).toEqual([0, 1]);
+  });
+
+  it('have their light at a click on one of their lamps too', () => {
+    click(0, start, true);
+    expect(power.press(post(0), start + 500, false)).toBeUndefined();
+    expect(power.press(post(0), start + 2 * SECOND, true)).toBe('back');
+    expect(power.revived!.id).toBe(1);
+    expect(burns(0)).toBe(1);
+  });
+
+  it('are still dark at another hour, but not in another year', () => {
+    click(0, start, true);
+    power.end(true);
+    expect(burns(0)).toBe(0);
+    power.end();
+    expect([burns(0), power.busy]).toEqual([1, false]);
+  });
+});
 
 describe('a switched streetlight', () => {
   it('goes dark with its head and its copy in the next tile, and no other does', () => {
@@ -242,7 +369,7 @@ describe('a brownout', () => {
     expect([burns(0), power.busy]).toEqual([1, false]);
     cut();
     power.tick(start + 100, false);
-    expect(power.tick(start + 60_000, false)).toBe(false);
+    expect(power.tick(start + 60_000, false)).toBeUndefined();
     expect([burns(0), power.busy]).toEqual([1, false]);
   });
 
@@ -270,25 +397,11 @@ describe('a brownout', () => {
     expect(marked()).toBe(true);
   });
 
-  it('is over at a word from the menu, whatever took the power', () => {
-    expect(power.relight(start, false)).toBe(false);
-    for (const line of [undefined, { at: at(6) }]) {
-      power.cut(post(0), [], start, false, line);
-      power.tick(start + 1000, false);
-      expect(burns(0)).toBe(0);
-      expect([1, 2].map(() => power.relight(start + 1100, false))).toEqual([true, false]);
-      power.tick(start + 1200 + BLINK_MS, false);
-      expect(burns(0)).toBe(1);
-      expect(power.tick(start + 10_000, false)).toBe(false);
-      expect(power.outage).toBeUndefined();
-    }
-  });
-
   it('has only its two pictures where nothing moves', () => {
     cut(true);
     expect([burns(0), burns(85)]).toEqual([0, 0]);
     expect(watch(0, start, start + 39_900, 100).pictures).toBe(0);
-    expect(power.tick(start + 40_000, true)).toBe(true);
+    expect(power.tick(start + 40_000, true)).toBe(power.outage);
     expect([burns(0), burns(85)]).toEqual([1, 1]);
     power.press(post(150), start + 40_000, true);
     power.press(post(150), start + 41_000, true);
@@ -301,9 +414,9 @@ describe('a brownout', () => {
     const [lng, lat] = at(50);
     const person = { kind: 'person', lng, lat, flap: 0 } as const;
     const far = at(70);
-    expect(power.crowd([person])).toBe(true);
-    expect(power.crowd([{ ...person, lng: far[0], lat: far[1] }])).toBe(false);
-    expect(power.crowd([{ ...person, kind: 'dog' }])).toBe(false);
+    expect(power.crowd([person], power.outage!)).toBe(true);
+    expect(power.crowd([{ ...person, lng: far[0], lat: far[1] }], power.outage!)).toBe(false);
+    expect(power.crowd([{ ...person, kind: 'dog' }], power.outage!)).toBe(false);
   });
 });
 
@@ -369,25 +482,25 @@ describe('the traffic lights at the corners of a block', () => {
     cut();
     const lit = lasts((now) => {
       dark();
-      return power.tick(now, false);
+      return !!power.tick(now, false);
     });
     expect(lit).toBeGreaterThanOrEqual(100_000);
     expect(lit).toBeLessThanOrEqual(120_000);
     // On a map at rest nothing jams.
     power = new Power();
     cut(start, true);
-    expect(lasts((now) => (dark(), power.tick(now, true)))).toBe(40_000);
+    expect(lasts((now) => (dark(), !!power.tick(now, true)))).toBe(40_000);
     // Nor where no light is, though one may come into view with its tile.
     power = new Power();
     cut();
-    expect(lasts((now) => (dark(now > start + 30_000 ? crossing : []), power.tick(now, false)))).toBe(lit); // prettier-ignore
+    expect(lasts((now) => (dark(now > start + 30_000 ? crossing : []), !!power.tick(now, false)))).toBe(lit); // prettier-ignore
   });
 
   it('go by the clock of whoever drives there', () => {
     cut();
     // Held still for a minute, and half as fast afterwards.
     const lived = (now: number) => Math.max(0, now - start - 60_000) / 2;
-    const lit = lasts((now) => (dark(), power.tick(now, false, lived(now))));
+    const lit = lasts((now) => (dark(), !!power.tick(now, false, lived(now))));
     expect(lit! - 60_000).toBeCloseTo(2 * 110_000, -3);
   });
 
@@ -432,7 +545,7 @@ describe('the traffic lights at the corners of a block', () => {
       ...told,
       '1/0': { ahead: 0, broken: Infinity },
     });
-    power.relight(start + 5000, true);
+    power.pressLight(light, start + 5000, true);
     expect(power.shifts(undefined, crossing)).toBeUndefined();
   });
 });
@@ -562,7 +675,7 @@ describe('a line that a storm brings down', () => {
   it('keeps the block dark until it is mended, whatever the hour and whoever clicks', () => {
     cut();
     let told = 0;
-    for (let now = start; now < start + 400_000; now += 500) told += +power.tick(now, false);
+    for (let now = start; now < start + 400_000; now += 500) told += +!!power.tick(now, false);
     power.dawn(1);
     expect(power.press(post(0), start + 400_000, false)).toBeUndefined();
     expect([told, burns(0), power.mayCut(post(150))]).toEqual([0, 0, false]);
