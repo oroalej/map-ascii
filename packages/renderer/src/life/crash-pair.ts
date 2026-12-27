@@ -12,6 +12,7 @@ import { Emerging, GATES, newCar } from './crash-gates';
 import { besideStreet, type CrashPlace, type PlacesWorld, type Way } from './crash-places';
 import type { SceneWorld } from './crash-scene';
 import { approach } from './motion';
+import type { PedestrianView } from './pedestrians';
 import { hashString, sample } from './random';
 import type { ServiceRun, ServiceStop, ServiceVehicles } from './service-vehicles';
 import type { Mover, TileLife } from './simulate';
@@ -149,7 +150,7 @@ export class CrashPair {
       { name: 'rear', out: new Emerging(car('rear'), rear, lane, PAIR.pace) },
     ];
   }
-  private comesOut(dt: number) {
+  private comesOut(dt: number, people: PedestrianView) {
     const { street, world, hold } = this,
       { life, line, dir, at } = street.place;
     this.gates = this.gates.filter((one) => {
@@ -157,7 +158,7 @@ export class CrashPair {
       // Never before the one that is to be in front of it.
       const first = name === 'rear' && this.gates.find((other) => other.name === 'lead')?.out;
       if (first && out.left < first.left + PAIR.later) return true;
-      if (!out.step(dt, () => this.free(out))) return true;
+      if (!out.step(dt, () => this.free(out), street, people)) return true;
       const { mover } = out.car;
       if (!world.handBack(life, mover, line, dir, at + out.lane, out.speed)) {
         // It waits for room, but not for ever: somebody else comes along behind the first one then.
@@ -188,12 +189,13 @@ export class CrashPair {
     });
   }
 
-  /** What they do in the next `dt` s: nothing yet, they have bumped, or nobody ever comes. */
-  step(dt: number): Bumped | 'none' | undefined {
+  /** What they do in the next `dt` s, past those on foot: nothing yet, they have bumped, or nobody ever comes. */
+  step(dt: number, people: (life: TileLife) => PedestrianView): Bumped | 'none' | undefined {
     this.time += dt;
-    this.since += dt;
+    // None vanishes from before somebody who doesn't let it out.
+    if (!this.gates.some(({ out }) => out.waits)) this.since += dt;
     if (this.time > (this.garages ? PAIR.within : PAIR.waits)) return 'none';
-    if (this.gates.length) this.comesOut(dt);
+    if (this.gates.length) this.comesOut(dt, people(this.street.place.life));
     if (this.asking) {
       const { done, value } = this.asking.next();
       if (!done) return;

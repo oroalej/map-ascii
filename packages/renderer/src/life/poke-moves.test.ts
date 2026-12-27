@@ -591,7 +591,7 @@ describe('poking whoever drives', () => {
         ...{ blocked: 0, sheltering: false },
         ...{ site: { ...at, kind: 'curb', queue: [person], capacity: 4, modes: 0, hx: 1, hy: 0, ...over } }, // prettier-ignore
       } as unknown as Visit);
-      return () => visits.get(person)!.state;
+      return () => visits.get(person)?.state;
     };
     const state = wait(y),
       { site } = [...visits.values()][0]!;
@@ -600,7 +600,7 @@ describe('poking whoever drives', () => {
       for (let t = 0; t < seconds; t += 0.1) askAside(f.life, car, stands, 0.1, 1);
       return state();
     };
-    return { car, held, wait, site, services };
+    return { car, held, wait, visits, site, services };
   };
   /** Where a jeepney that far to the side can't get by. */
   const OUT = HALF + CURB;
@@ -617,6 +617,16 @@ describe('poking whoever drives', () => {
     expect(car.squeezes).toBeGreaterThan(0);
     expect(held(IN_THE_WAY.after + 1)).toBe('wait');
     expect(held(IN_THE_WAY.again)).toBe('return');
+  });
+  it('honks at the next one twice too, though it has only crept on to them', () => {
+    const { held, wait, visits } = waiting(OUT);
+    held(IN_THE_WAY.after + 1);
+    visits.clear();
+    const next = wait(OUT);
+    held(IN_THE_WAY.again);
+    expect(next()).toBe('wait');
+    held(IN_THE_WAY.again);
+    expect(next()).toBe('return');
   });
   it('sends off the one it brakes for, not whoever waits nearer beside its way', () => {
     const { held, wait } = waiting(OUT);

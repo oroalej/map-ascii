@@ -1,10 +1,12 @@
 /**
  * Cars that come out of a garage beside a street (life/crash-pair.ts): from under the roof of a house
  * near it, over the sidewalk, and round into their lane. Until they are in that they aren't in the
- * traffic yet, so they wait at the gate until the street is clear.
+ * traffic yet, so they wait at the gate until the street is clear, and look out for people themselves.
  */
 import type { Car } from './crash-actors';
 import type { CrashStreet, Stand, StreetPlace } from './crash-street';
+import { LookOut } from './in-the-way';
+import type { PedestrianView } from './pedestrians';
 import { sample } from './random';
 import type { Mover } from './simulate';
 import { VEHICLES, type CraftType } from './vehicles';
@@ -139,25 +141,44 @@ export class Emerging {
   get left() {
     return this.points.at(-1)!.at - this.gone;
   }
-  private stand(): Stand {
-    const { points, gone } = this,
-      i = Math.max(
-        1,
-        points.findIndex(({ at }) => at >= gone),
-      ),
+  /** Where it stands, or once it has gone on for `more` m. */
+  private stand(more = 0): Stand {
+    const { points } = this,
+      gone = this.gone + more,
+      over = Math.max(0, gone - points.at(-1)!.at),
+      i = over
+        ? points.length - 1
+        : Math.max(
+            1,
+            points.findIndex(({ at }) => at >= gone),
+          ),
       [a, b] = [points[i - 1]!, points[i]!],
       u = Math.min(1, (gone - a.at) / (b.at - a.at || 1));
     // It faces the way it goes, a little ahead of itself.
     const n = points[Math.min(points.length - 1, i + 2)]!,
       m = points[Math.max(0, i - 3)]!;
     return {
-      along: a.along + (b.along - a.along) * u,
+      along: a.along + (b.along - a.along) * u + over,
       right: a.right + (b.right - a.right) * u,
       turn: Math.atan2(n.right - m.right, n.along - m.along),
     };
   }
-  /** Goes on for `dt` s, unless somebody is in the way and it isn't out yet; whether it is in its lane. */
-  step(dt: number, clear: () => boolean): boolean {
+  /** Somebody stands before it. */
+  get waits() {
+    return this.looks.waits;
+  }
+  private readonly looks = new LookOut();
+  /** How far it can go on, m, at a speed, until somebody is before it. */
+  private room(dt: number, street: CrashStreet, people: PedestrianView, speed: number): number {
+    const { long, wide } = this.car;
+    const bumper = (by: number) => street.bumper(this.stand(by), long);
+    return this.looks.room(dt, street.place.life, people, bumper, { wide, speed, left: Infinity });
+  }
+  /**
+   * Goes on for `dt` s, unless somebody drives by and it isn't out yet, or somebody on foot is before
+   * it; whether it is in its lane.
+   */
+  step(dt: number, clear: () => boolean, street: CrashStreet, people: PedestrianView): boolean {
     const long = this.points.at(-1)!.at;
     if (!this.gone && !clear() && (this.waited += dt) < GATES.patience) return false;
     const most = this.gone < long * 0.6 ? GATES.slow : this.most;
@@ -165,7 +186,9 @@ export class Emerging {
       most,
       this.speed + GATES.picksUp * dt * (this.gone > long * 0.5 ? 2 : 1.4),
     );
-    this.gone = Math.min(long, this.gone + this.speed * dt);
+    const room = this.room(dt, street, people, this.speed);
+    this.speed = Math.min(this.speed, LookOut.pace(room));
+    this.gone = Math.min(long, this.gone + Math.min(room, this.speed * dt));
     this.car.stand = this.stand();
     return this.gone >= long - 1e-6;
   }
