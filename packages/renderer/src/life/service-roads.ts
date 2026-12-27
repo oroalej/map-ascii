@@ -20,6 +20,7 @@ import type { Point } from './occupancy';
 import type { StopRange } from './service-vehicles';
 import type { Mover, TileLife } from './simulate';
 import { VEHICLES } from './vehicles';
+import { dist } from '../math';
 import { lngLatToTile } from '../raster/tile-space';
 
 export const SERVICE_ROADS = Object.freeze({
@@ -44,6 +45,11 @@ export const SERVICE_ROADS = Object.freeze({
   signal: 15,
   stop: 14,
   narrow: 45,
+  /**
+   * One that stands in its lane, where nobody can pull over, is so far from any crossing, light or end
+   * of a street, m.
+   */
+  lane: 9,
   /** Along a street, curbs are looked for so far apart, m. */
   step: 3,
   /** The same for all those in view (`curbsIn`). */
@@ -80,6 +86,8 @@ type Link = { to: Street; at: number; cost: number; code?: number };
 type Border = { at: number; on?: Link };
 type Rect = { x0: number; y0: number; x1: number; y1: number };
 /** A place on a street, m along it. */
+/** Whether they are one and the same. */
+export const sameStreet = (a: Street, b: Street) => a.life === b.life && a.code === b.code;
 export type Place = { street: Street; at: number };
 /** A curb on a street, and how far it is from where one wants to be, m. */
 export type Curb = Place & {
@@ -88,6 +96,8 @@ export type Curb = Place & {
   /** It is on the street itself, for whoever only drives by. */
   through?: true;
 };
+/** A place in the middle of a street where one can stand in its lane, and the curb beside it. */
+export type Lane = Curb & { curb: Point };
 type LngLat = readonly [number, number];
 export type Way = {
   /** The streets one after another, from the one it starts on, and where each is got on. */
@@ -557,7 +567,7 @@ export class ServiceRoads {
       { perMeter } = life,
       line = code >> 1,
       direction = code & 1 ? -1 : 1;
-    const { after, border, signal, stop, narrow } = SERVICE_ROADS;
+    const { after, border, signal, stop } = SERVICE_ROADS;
     const width = roadWidth(life, line),
       before = this.straightBefore(street),
       start = at - before;
@@ -600,11 +610,16 @@ export class ServiceRoads {
       return;
     for (const site of life.scenes.sites)
       if (site.modes && Math.hypot(site.x - spot.x, site.y - spot.y) < stop * perMeter) return;
+    return this.narrowed(life, spot) ? undefined : spot;
+  }
+  /** Whether something is in the way over part of the street near there. */
+  private narrowed(life: TileLife, spot: Point): boolean {
     for (const { at: place, length } of this.narrows()) {
-      const p = lngLatToTile(life.tile, ...place);
-      if (Math.hypot(p.x - spot.x, p.y - spot.y) < (narrow + length / 2) * perMeter) return;
+      const p = lngLatToTile(life.tile, ...place),
+        off = Math.hypot(p.x - spot.x, p.y - spot.y) / life.perMeter;
+      if (off < SERVICE_ROADS.narrow + length / 2) return true;
     }
-    return spot;
+    return false;
   }
   /**
    * Whether nothing fixed is in the way there, nor all the way over to it and back into the lane. With
@@ -778,6 +793,39 @@ export class ServiceRoads {
       }
     }
     return found;
+  }
+  /**
+   * The places in the middle of the streets no farther than `reach` m from one, each way they are
+   * driven, where one can stand in its lane; each with the curb beside it.
+   */
+  lanesNear(at: LngLat, reach: number, width: number): Lane[] {
+    const found: Lane[] = [];
+    for (const life of this.lives) {
+      const { x, y } = lngLatToTile(life.tile, ...at),
+        p = { x: x / life.perMeter, y: y / life.perMeter },
+        here = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+      for (const { street } of this.streetsIn(life, here, width, reach))
+        for (let there = 0; there <= street.length; there += SERVICE_ROADS.step) {
+          const off = dist(this.pointAt(street, there), p),
+            lane = off <= reach && this.laneAt({ street, at: there });
+          if (lane) found.push({ ...lane, off });
+        }
+    }
+    return found;
+  }
+  /** One place like that, if it is one. */
+  laneAt({ street, at }: Place): Lane | undefined {
+    const { life, code, length } = street,
+      { perMeter: pm } = life,
+      line = code >> 1,
+      { x, y, hx, hy } = this.pointAt(street, at),
+      along = (code & 1 ? length - at : at) * pm;
+    if (!this.owned(life, { x, y }) || !life.quietStreet(line, along, SERVICE_ROADS.lane)) return;
+    const spot = { x: x * pm, y: y * pm, hx, hy, direction: code & 1 ? -1 : 1 } as CurbSpot;
+    if (this.narrowed(life, spot)) return;
+    const gap = roadWidth(life, line) / 2 + HAILING.curb;
+    const curb = { x: (x - hy * gap) * pm, y: (y + hx * gap) * pm };
+    return { street, at, off: 0, through: true, spot, curb };
   }
   /** The nearest curb on one street; none, too, if `spent`. */
   curbBy(

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { lngLatToTile } from '../raster/tile-space';
 import { activityLevels } from './config';
 import { LifeLine } from './geometry';
-import type { Order, OrderKind } from './orders';
+import type { Order, OrderKind, OrderReceipt } from './orders';
+import type { ServiceRun } from './service-vehicles';
 import type { VisibleAgent } from './simulate';
 import { at, grid, home, homePm, serviceTown, type House, type Streets } from './testing/service';
 
@@ -28,14 +29,14 @@ const receipts = () => t.world.orders?.receipts ?? [];
 function call(kind: OrderKind, x: number, y: number) {
   const order: Order = { id: ++ids, kind, at: at([x, y]) };
   t.acts = { orders: [order] };
-  t.until(() => receipts().some(({ id }) => id === order.id), 30);
+  t.until(() => receipts().some(({ id }) => id === order.id), 30, 0.1);
   const receipt = receipts().find(({ id }) => id === order.id);
   t.acts = undefined;
   t.step();
   return receipt;
 }
 const drawn = () => t.world.visible(18, activityLevels(1), at([300, 300]));
-/** Whether something shows sooner or later, looked for twice a second. */
+/** Whether something shows sooner or later, looked for once a second. */
 function shows(what: (agents: VisibleAgent[]) => boolean, seconds: number) {
   let next = 0,
     done = false;
@@ -44,7 +45,7 @@ function shows(what: (agents: VisibleAgent[]) => boolean, seconds: number) {
     seconds,
     0.1,
     () => {
-      if ((next += 0.1) < 0.5) return;
+      if ((next += 0.1) < 1) return;
       next = 0;
       const agents = drawn();
       for (const { vehicle, works } of agents) for (const name of [vehicle, works?.kind]) if (name) seen.add(name); // prettier-ignore
@@ -205,6 +206,75 @@ describe('a garbage truck that somebody calls for', () => {
     expect(farFrom(answer.at, 220, 300)).toBeLessThan(65);
     expect(shows((agents) => agents.some(({ vehicle }) => vehicle === 'garbagetruck'), 90)).toBeLessThan(90); // prettier-ignore
     expect(shows((agents) => agents.some(({ bag }) => bag), 120)).toBeLessThan(120);
+  });
+  it('goes to the marked place first, and is followed until it is there', () => {
+    const order: Order = { id: ++ids, kind: 'garbage', at: at([220, 300]) };
+    t.acts = { orders: [order] };
+    const state = () => receipts()[0]?.state;
+    t.until(() => !!state(), 30);
+    expect(receipts()[0]).toMatchObject({ state: 'comes', followed: true });
+    expect(t.until(() => state() !== 'comes', 240, 0.1)).toBeLessThan(150);
+    const [{ at: mark, state: end } = {}] = receipts();
+    expect(end).toBe('here');
+    const agents = drawn().filter(({ vehicle }) => vehicle === 'garbagetruck');
+    const off = agents.map(({ lng, lat }) => {
+      const p = lngLatToTile(home, lng, lat);
+      return farFrom(mark, p.x / homePm, p.y / homePm);
+    });
+    expect(Math.min(...off)).toBeLessThan(8);
+  });
+  it('stands in its lane where the blocks are too short to pull over', () => {
+    t = serviceTown(grid(-20, 620, 40), [100, 100, 500, 500], undefined, [[210, 285, 8, 6]]);
+    t.env = { rain: 0, minutes: 10 * 60, today: 20_000 };
+    t.step();
+    const order: Order = { id: ++ids, kind: 'garbage', at: at([200, 300]) };
+    t.acts = { orders: [order] };
+    t.until(() => receipts()[0]?.state === 'here', 200, 0.1);
+    expect(receipts()[0]).toMatchObject({ state: 'here' });
+    expect(farFrom(receipts()[0]!.at, 200, 300)).toBeLessThan(25);
+    expect(t.world.service.paces.size).toBe(1);
+    // It drives on again, once what lies at the curb is in.
+    expect(t.until(() => !t.world.service.paces.size, 120, 0.1)).toBeLessThan(120);
+  });
+  /** Steps until it is on its way, so far from its mark at most, and then has it stand there for good. */
+  const jam = (most: number, least = 0) => {
+    const order: Order = { id: ++ids, kind: 'garbage', at: at([220, 300]) };
+    t.acts = { orders: [order] };
+    const { service } = t.world,
+      sent = vi.spyOn(service, 'send');
+    const run = () => sent.mock.results.at(-1)?.value as ServiceRun | undefined;
+    const left = () => (run() && service.wayLeft(run()!)) ?? Infinity;
+    t.until(() => left() < most, 200, 0.1);
+    const stuck = run()!;
+    expect(left()).toBeGreaterThan(least);
+    if (stuck.pace) stuck.pace = 0;
+    stuck.mover!.speed = 0;
+    return { sent, run };
+  };
+  it('stops right where it is if it is stuck near its mark, and the mark goes there', () => {
+    const { sent } = jam(24, 12);
+    const [{ at: was }] = receipts() as [OrderReceipt];
+    expect(t.until(() => receipts()[0]?.state === 'here', 60, 0.1)).toBeLessThan(40);
+    expect(receipts()[0]!.at).not.toEqual(was);
+    expect(farFrom(receipts()[0]!.at, 220, 300)).toBeLessThan(60);
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+  it('is followed by another one if it is stuck far from its mark', () => {
+    const { sent, run } = jam(150, 75),
+      { id } = run()!;
+    expect(t.until(() => sent.mock.calls.length > 1, 90, 0.1)).toBeLessThan(75);
+    expect(run()!.id).not.toBe(id);
+    t.until(() => receipts()[0]?.state === 'here', 150, 0.1);
+    expect(receipts()[0]).toMatchObject({ state: 'here' });
+  });
+  it('says so where it cannot get there', () => {
+    const order: Order = { id: ++ids, kind: 'garbage', at: at([220, 300]) };
+    t.acts = { orders: [order] };
+    t.until(() => receipts()[0]?.state === 'comes', 30);
+    t.world.service.send = (order) => ({ order, id: order.id, made: 0, over: 'no-way' });
+    for (const life of t.lives()) life.movers.length = 0;
+    expect(t.until(() => receipts()[0]?.state !== 'comes', 360, 0.1)).toBeLessThan(360);
+    expect(receipts()[0]).toMatchObject({ state: 'lost' });
   });
   it('is one of two at most', () => {
     expect(call('garbage', 220, 300)).toMatchObject({ state: 'comes' });

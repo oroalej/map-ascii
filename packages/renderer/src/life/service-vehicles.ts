@@ -17,9 +17,11 @@ import {
   SERVICE_ROADS,
   ServiceRoads,
   type Curb,
+  type Lane,
   type Place,
   type Street,
   type Way,
+  sameStreet,
 } from './service-roads';
 import type { Mover, TileLife } from './simulate';
 import { VEHICLES, type EmergencyCraft, type ServiceCraft } from './vehicles';
@@ -68,6 +70,10 @@ export type ServiceStop = {
   heading?: readonly [number, number];
   /** It only drives by, over this place on the street itself, the way that `heading` says. */
   through?: true;
+  /** It stands in its lane there, on the street itself, the way that `heading` says: nobody can pull over. */
+  lane?: true;
+  /** It does so if it can't get to the curb after all. */
+  orLane?: true;
   /** It is taken off the street there: a dead end will do. */
   leaves?: true;
 };
@@ -123,6 +129,8 @@ export type ServiceSpot = {
   hx: number;
   hy: number;
   ahead: number;
+  /** Nobody can pull over there: it stands in its lane beside this place in the middle of the street, [lng, lat]. */
+  lane?: [number, number];
 };
 
 /**
@@ -173,6 +181,11 @@ export const SERVICE = Object.freeze({
   inside: 4,
   inward: 0.4,
   edge: 45,
+  /** One stands in its lane rather than at a curb that is so much farther off, m (`stopNear`). */
+  pullsOver: 15,
+  /** How hard it brakes for that, m/s², and it stands once it has no more than so much to go, m;
+   * and at most so far past the curb that it couldn't get to, m. */
+  lane: { brakes: 1.6, there: 0.4, over: 3, past: 15 },
   /** Without a way to where it is to go it looks again every so many s, and gives up after so long. */
   lost: { every: 3, within: 30 },
   /** It waits so long at most to get to a curb it has begun to pull over to, s. */
@@ -277,6 +290,8 @@ type Driving = Job & { life: TileLife; mover: Mover };
 export class ServiceVehicles {
   private readonly jobs = new Map<string, Job>();
   private readonly roads: ServiceRoads;
+  /** Those that stop, or stand, in their lane, and how fast they may still be, m/s (`LifeEnv.stalled`). */
+  readonly paces = new Map<Mover, number>();
 
   constructor(private readonly world: World) {
     this.roads = new ServiceRoads(
@@ -518,6 +533,60 @@ export class ServiceVehicles {
       }
     return best;
   }
+  /**
+   * The place nearest to one, up to so many m from it, where a `craft` could stop, but for those that
+   * `skips`: a curb, or its lane where the nearest curb is so much farther off than that.
+   */
+  stopNear(
+    at: ServiceStop['at'],
+    within: number,
+    craft: ServiceOrder['craft'],
+    skips: (spot: ServiceSpot) => boolean,
+  ): ServiceSpot | undefined {
+    const curb = this.curbNear(at, within, craft, skips),
+      off = curb ? metresTo(at, curb.at) - SERVICE.pullsOver : within;
+    if (off <= 0) return curb;
+    let best: ServiceSpot | undefined,
+      least = off;
+    for (const lane of this.roads.lanesNear(at, off, VEHICLES[craft].width)) {
+      if (lane.off >= least) continue;
+      const spot = this.beside(lane);
+      if (skips(spot)) continue;
+      [best, least] = [spot, lane.off];
+    }
+    return best ?? curb;
+  }
+  private beside({ street: { life }, spot, curb }: Lane): ServiceSpot {
+    return { ...spotOf(life, { ...spot, ...curb }, 0), lane: tileToLngLat(life.tile, spot) };
+  }
+  /** Where one could stand that can't get on: in its lane right there, but not in anybody's way at a corner. */
+  stopHere({ id }: ServiceRun): ServiceSpot | undefined {
+    const job = this.jobs.get(id);
+    if (!job || !driving(job) || job.pulling !== undefined || job.standing !== undefined) return;
+    const { life, mover } = job;
+    const lane = this.roads.laneAt(this.roads.placeOf(life, mover));
+    return lane && this.beside(lane);
+  }
+  /** The street that one is on, and the next on its way: for another one to go round what holds it there. */
+  heldOn({ id }: ServiceRun): Street[] {
+    const job = this.jobs.get(id),
+      next = job?.way?.streets[job.way.leg + 1]?.street;
+    if (!job || !driving(job)) return [];
+    const { street } = this.roads.placeOf(job.life, job.mover);
+    return next ? [street, next] : [street];
+  }
+  /** Whether one is to go from the first of two streets into the other. */
+  turnsFrom({ id }: ServiceRun, [from, to]: readonly Street[]): boolean {
+    const { streets, to: goal = 0 } = this.jobs.get(id)?.way ?? { streets: [] };
+    return streets.some(
+      ({ street }, i) =>
+        i < goal &&
+        !!from &&
+        !!to &&
+        sameStreet(street, from) &&
+        sameStreet(streets[i + 1]!.street, to),
+    );
+  }
   /** Asks again where one is to stop that is on its way to a stop, though it isn't there yet. */
   askAgain({ id }: ServiceRun) {
     const job = this.jobs.get(id);
@@ -604,6 +673,7 @@ export class ServiceVehicles {
 
   private end(job: Job, over: NonNullable<ServiceRun['over']>) {
     if (driving(job) && over !== 'lost') this.world.takeAway(job.life, job.mover);
+    if (job.mover) this.paces.delete(job.mover);
     job.over = over;
     job.stop = job.standing = undefined;
     this.jobs.delete(job.id);
@@ -842,7 +912,18 @@ export class ServiceVehicles {
     if (this.offRoute(job)) this.plan(job, view);
     const { goal } = job,
       here = this.roads.placeOf(life, m);
-    if (goal?.through) {
+    if (goal?.through && job.stop?.lane) {
+      const left = goal.street === here.street ? goal.at - here.at : Infinity,
+        there = !!job.way && job.way.leg >= job.way.to;
+      if (!there || left === Infinity) this.paces.delete(m);
+      else if (left < -SERVICE.lane.over) this.giveUp(job);
+      else if (left > SERVICE.lane.there)
+        this.paces.set(m, Math.max(0.3, Math.sqrt(2 * SERVICE.lane.brakes * left)));
+      else {
+        this.paces.set(m, 0);
+        job.standing = 0;
+      }
+    } else if (goal?.through) {
       // One that is behind it on its own street it has been by. Its way may still be sought, though.
       const there = !!job.way && job.way.leg >= job.way.to;
       if (there && goal.street === here.street && goal.at <= here.at) {
@@ -862,7 +943,7 @@ export class ServiceVehicles {
           ? 'ahead'
           : life.scenes.pullOver(m, goal.spot, dt);
       if (now === 'pulling') job.pulling = 0;
-      else if (now === 'missed') this.giveUp(job);
+      else if (now === 'missed') this.missed(job);
     } else if (job.stop && !goal) {
       job.sought += dt;
       if (job.sought > SERVICE.lost.within) this.leave(job, 'no-way');
@@ -902,7 +983,8 @@ export class ServiceVehicles {
     const service = scenes.services.get(m);
     if (job.standing !== undefined) {
       job.standing += dt;
-      if (service && job.standing < job.stop!.seconds && !job.released) return true;
+      if ((service || job.stop!.lane) && job.standing < job.stop!.seconds && !job.released)
+        return true;
       scenes.driveOn(m);
       job.made++;
       job.quiet = true;
@@ -918,14 +1000,31 @@ export class ServiceVehicles {
       if (service && !stuck && job.pulling <= SERVICE.arrival) return true;
       if (stuck && job.goal) this.roads.closeCurb(job.goal);
       scenes.driveOn(m);
-      this.giveUp(job);
+      this.missed(job);
     }
     return true;
   }
 
   private settle(job: Job) {
+    if (job.mover) this.paces.delete(job.mover);
     job.stop = job.goal = job.pulling = job.standing = job.released = job.way = undefined;
     job.sought = job.wait = 0;
+  }
+  /** It can't pull over there: it stands in its lane instead, right there or as soon as it can. */
+  private missed(job: Driving) {
+    const { stop, goal, mover: m, life } = job;
+    if (!stop?.orLane || !goal) return this.giveUp(job);
+    const { street } = goal,
+      here = this.roads.placeOf(life, m),
+      v = (m.v ?? 0) / life.perMeter,
+      at = Math.max(goal.at, here.at + (v * v) / (2 * SERVICE.lane.brakes) + 1);
+    const fits = at - goal.at <= SERVICE.lane.past && at < street.length - SERVICE_ROADS.lane;
+    if (here.street !== street || !fits) return this.giveUp(job);
+    const { x, y, hx, hy } = this.roads.pointAt(street, at),
+      spot = { ...goal.spot, x: x * life.perMeter, y: y * life.perMeter, hx, hy };
+    job.stop = { ...stop, at: tileToLngLat(life.tile, spot), heading: [hx, hy], lane: true };
+    job.goal = { ...goal, at, spot, through: true };
+    job.pulling = undefined;
   }
   /** It couldn't stop there; whoever sent it says what now. */
   private giveUp(job: Job) {
@@ -964,7 +1063,8 @@ export class ServiceVehicles {
     return false;
   }
   private goalsFor(job: Job, stop: ServiceStop): Curb[] {
-    if (stop.through && stop.heading) return this.roads.placesAt(stop.at, stop.heading);
+    if ((stop.through || stop.lane) && stop.heading)
+      return this.roads.placesAt(stop.at, stop.heading);
     return this.curbsFor(stop, job.order.craft, job);
   }
   private curbsFor(

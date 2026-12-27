@@ -1,7 +1,7 @@
 /**
  * What the visitor's clicks call for in the simulated streets (SPEC.md §4 "Set off"): each goes along
  * with every step until the simulation has said what comes of it (life/orders.ts), and the map shows
- * where that will be.
+ * where that will be. One that is followed goes along until it is there, or lost on its way.
  */
 import type { Order, OrderKind } from '../life/orders';
 import { lifeView } from './people';
@@ -14,14 +14,16 @@ import { viewBounds } from './view';
 const PATIENCE = 20;
 
 export class OrdersState {
-  /** Those that there is no answer to yet. */
-  waiting: (Order & { asked: number })[] = [];
+  /** Those that there is no last answer to yet: when one was last heard of, and where its mark is. */
+  waiting: (Order & { asked: number; marked?: Order['at'] })[] = [];
   private last = 0;
 
   add(kind: OrderKind, at: Order['at'], now: number) {
     this.waiting.push({ id: ++this.last, kind, at, asked: now });
   }
 }
+
+const calledKey = (id: number) => `called/${id}`;
 
 export const isOrder = (tool: Tool): tool is OrderKind =>
   tool !== 'brownout' && tool !== 'fire' && tool !== 'rain';
@@ -35,12 +37,20 @@ export const stepOrders = (
   const { orders, tools, answers, modules, camera } = atlas;
   if (!orders.waiting.length) return;
   const receipts = lifeView(atlas)?.orders;
-  orders.waiting = orders.waiting.filter(({ id, kind, at: from, asked }) => {
-    const answer = receipts?.find((one) => one.id === id);
+  orders.waiting = orders.waiting.filter((one) => {
+    const { id, kind, at: from, asked, marked } = one;
+    const answer = receipts?.find((other) => other.id === id);
     if (!answer && now - asked < PATIENCE * 1000) return true;
-    const { state, at } = answer ?? { state: 'none' as const };
-    if (at) {
-      answers.touches?.add([modules.touch!.calledFor(kind, at)], now);
+    const { state, at, followed } = answer ?? {
+      state: marked ? ('lost' as const) : ('none' as const),
+    };
+    if (answer) one.asked = now;
+    // Nothing new.
+    if (followed && marked && marked[0] === at![0] && marked[1] === at![1]) return true;
+    one.marked = at;
+    if (marked && !followed) answers.touches?.drop(calledKey(id));
+    if (at && (!marked || followed)) {
+      answers.touches?.add([modules.touch!.calledFor(kind, at, followed && calledKey(id))], now);
       atlas.drawDirty = true;
       const [west, south, east, north] = viewBounds(atlas);
       const inside = at[0] > west && at[0] < east && at[1] > south && at[1] < north;
@@ -48,6 +58,6 @@ export const stepOrders = (
       if (!inside && tools.on === kind) flyTo(atlas, { lng: at[0], lat: at[1], zoom: camera.zoom });
     }
     if (tools.on === kind) say(state, at && { from, at });
-    return false;
+    return !!followed;
   });
 };

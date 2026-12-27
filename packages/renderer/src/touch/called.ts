@@ -10,6 +10,8 @@ import type { Touch } from './touches';
 const CALLED = {
   /** How long they stay, and how long they take to close in and to fade, s. */
   seconds: 9,
+  /** And at most where they wait for something until it is there, s. */
+  waits: 600,
   comes: 0.5,
   fades: 1.2,
   /** How far from the middle they are at first and then, m; and never nearer than so many characters. */
@@ -30,20 +32,22 @@ const MOODS: Record<OrderKind, EmojiMood> = {
   garbage: 'garbage',
 };
 
-export function calledFor(kind: OrderKind, at: readonly [number, number]): Touch {
+/** With a `key` of its own it stays until it is dropped. */
+export function calledFor(kind: OrderKind, at: readonly [number, number], key?: string): Touch {
+  const seconds = key ? CALLED.waits : CALLED.seconds;
   return {
     bubble: {
-      ...{ subject: 'spot', mood: MOODS[kind], from: CALLED.comes, to: CALLED.seconds },
+      ...{ subject: 'spot', mood: MOODS[kind], from: CALLED.comes, to: seconds },
       ...{ up: 2, sign: true, afar: true },
     },
-    ...{ at, seconds: CALLED.seconds, layer: 'over', above: true, fore: true, key: 'called' },
+    ...{ at, seconds, layer: 'over', above: true, fore: true, key: key ?? 'called' },
     draw({ age, wide, tall, mark }) {
       const far = CALLED.from + (CALLED.to - CALLED.from) * easeOut(age / CALLED.comes),
         [x, y] = [
           Math.max(CALLED.least[0], Math.round(far / wide)),
           Math.max(CALLED.least[1], Math.round(far / tall)),
         ],
-        left = CALLED.seconds - age,
+        left = seconds - age,
         bright = CALLED.colors[age % CALLED.beats < CALLED.beats * 0.65 ? 0 : 1],
         color = left < CALLED.fades ? faded(bright, left < CALLED.fades / 2 ? 2 : 1) : bright;
       for (const [across, down] of [

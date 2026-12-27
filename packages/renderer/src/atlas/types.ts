@@ -36,7 +36,7 @@ import type { EmojiInView } from '../life/emoji-view';
 import type { FixtureVisibility } from '../life/fixtures';
 import type { GoldenTime } from '../life/golden';
 import type { LifeHover } from '../life/hover';
-import type { OrderKind } from '../life/orders';
+import type { OrderKind, OrderReceipt } from '../life/orders';
 import type { ProcessionRun } from '../life/simulate';
 import type { SpeechInView } from '../life/speech';
 import type { WindChoice } from '../life/wind';
@@ -275,11 +275,11 @@ export type Tool = 'brownout' | 'fire' | 'rain' | OrderKind;
 /**
  * What a click with it did: a block went `dark` or is `lit` again; a building `caught` fire, as many burn as
  * can be (`full`), or there was `none` that burns; a cloud was `parked`, or sent off again (`unparked`);
- * what was called for in the streets `comes`, later on if it is `slow`, or there are as many as there may be, or none can; or the map
- * went `nearer` first.
+ * what was called for in the streets `comes`, later on if it is `slow`, or there are as many as there may be, or none can, and
+ * one that was on its way is `here`, or got `lost`; or the map went `nearer` first.
  */
 export type ToolSaid =
-  'dark' | 'lit' | 'caught' | 'parked' | 'unparked' | 'comes' | 'slow' | 'full' | 'none' | 'nearer';
+  ('dark' | 'lit' | 'caught' | 'parked' | 'unparked' | 'nearer') | OrderReceipt['state'];
 export type ToolChange = {
   on: Tool | null;
   said?: ToolSaid;
