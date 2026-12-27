@@ -313,16 +313,16 @@ describe('a brownout', () => {
     expect(power.fixtures(hardware)).toBe(out);
   });
 
-  it('is over after 40 s, and the light comes back street by street', () => {
+  it('is over after 40 s, and the light comes back from where it began', () => {
     cut();
     let told: number[] = [];
     for (let now = start; now < start + 42_000; now += 50)
       if (power.tick(now, false)) told = [...told, now - start];
     expect(told).toEqual([40_000]);
-    // 60 m at 45 m/s take 1.3 s, and each lamp blinks as the light gets there.
+    // With no house about, 60 m at 45 m/s take 1.3 s, and each lamp stays on once the light gets there.
     expect([burns(0), burns(85)]).toEqual([1, 0]);
     const { burned } = watch(60, start + 41_000, start + 44_000);
-    expect(burned.filter((on, i) => i && on !== burned[i - 1]).length).toBeGreaterThan(5);
+    expect(burned.filter((on, i) => i && on !== burned[i - 1]).length).toBe(1);
     expect(burned.at(-1) && burns(85)).toBeTruthy();
     // Whoever has a candle still puts it out, and then there is nothing left of it.
     expect(power.busy).toBe(true);

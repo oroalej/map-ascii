@@ -8,7 +8,7 @@ import { sample } from '../life/exhaust';
 import { placeSeed } from '../life/lights';
 import { AREA } from '../power/area';
 import { homesRound } from '../power/homes';
-import { backAfter, orderAt, type Outage } from '../power/outage';
+import { cellAt, settledAfter, type Outage } from '../power/outage';
 import { between, characterMeters, easeOut } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
 import type { Sight, SightScene } from './sights';
@@ -22,6 +22,8 @@ export const CHEERS = {
   sought: 3500,
   /** Blocks whose light comes back within so long of each other cheer together, ms. */
   together: 500,
+  /** Those of a block of the visitor's, whose light comes back house by house, do at every so many ms. */
+  turns: 1800,
   /** Of each of them so many houses shout, and so many say something; so far from one another, m, and at least so many characters. */
   shout: 6,
   speak: 2,
@@ -97,12 +99,16 @@ export class Cheers implements Sight {
     this.cheers = [];
   }
 
-  private look({ id, lamp, block, fault }: Outage, { streets, storm }: SightScene) {
+  private look(outage: Outage, { streets, storm }: SightScene) {
+    const { id, lamp, block, fault } = outage;
     this.of = id;
     this.back = undefined;
     this.homes = [];
     // Lightning doesn't wait for the light of a visitor's own brownout, and all three would be too much at once.
     if (storm && !fault) return;
+    // Where one house after another has light again, those of a whole part of the block cheer at once.
+    const turn = (ms: number) =>
+      outage.sequence ? Math.ceil(ms / CHEERS.turns) * CHEERS.turns : ms;
     const { homes, lngLat } = homesRound(lamp, streets(), fault ? AREA.reach : block.far);
     this.homes = homes
       .flatMap((ring): Home[] => {
@@ -110,11 +116,11 @@ export class Cheers implements Sight {
         const [west, east] = [Math.min(...xs), Math.max(...xs)];
         const [north, south] = [Math.min(...ys), Math.max(...ys)];
         const at = lngLat({ x: (west + east) / 2, y: (north + south) / 2 });
-        const order = orderAt(block, at);
-        if (!order) return [];
+        const cell = cellAt(block, at);
+        if (cell < 0) return [];
         const seed = placeSeed(at[0] * 1e5, at[1] * 1e5);
         const half = [(east - west) / 2, (south - north) / 2] as const;
-        return [{ at, half, seed, after: backAfter(block, order) }];
+        return [{ at, half, seed, after: turn(settledAfter(outage, cell)) }];
       })
       .sort((a, b) => a.after - b.after);
   }

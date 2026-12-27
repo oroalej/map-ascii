@@ -315,11 +315,13 @@ it('switches a streetlight, and a block with its neighbors, but nothing in the p
   const outage = (on: boolean, crowd = true, past = false) =>
     answer({ kind: 'outage', on, crowd, ...at }, {}, { past });
   expect(names(outage(true))).toEqual(['clunk', 'aww']);
-  expect(names(outage(false))).toEqual(['hum', 'cheer']);
+  // It stutters on in one house after another, farther and farther off.
+  const flicker = ['ballast', 'ballast', 'ballast'];
+  expect(names(outage(false))).toEqual(['hum', ...flicker, 'cheer']);
   // They need a moment to see it.
-  for (const on of [true, false]) expect(outage(on)[1]!.after).toBeGreaterThan(0.3);
+  for (const on of [true, false]) expect(outage(on).at(-1)!.after).toBeGreaterThan(0.3);
   expect(names(outage(true, false))).toEqual(['clunk']);
-  expect(names(outage(false, false))).toEqual(['hum']);
+  expect(names(outage(false, false))).toEqual(['hum', ...flicker]);
   for (const on of [true, false])
     expect([lamp(on, true), outage(on, true, true)]).toEqual([[], []]);
 });

@@ -4,7 +4,8 @@ import { project } from '../camera';
 import { metersPerCssPx } from '../grid';
 import { LifeBuilder } from '../life/geometry';
 import { left as tile } from '../life/testing/continuity';
-import { orderAt, backAfter, type Outage } from '../power/outage';
+import { backAfter, cellAt, orderAt, settledAfter, type Outage } from '../power/outage';
+import { sequenceOf } from '../power/sequence';
 import { metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { CHEERED, Cheers, CHEERS } from './cheers';
@@ -146,4 +147,22 @@ it('is over before lightning may strike again, which waits for no visitor', () =
       draw!({ age, wide: 1, tall: 1.7, night: 1, mark: () => (last = now) } as Partial<Pen> as Pen);
   expect(last).toBeGreaterThan(BACK + 2000);
   expect(last).toBeLessThanOrEqual(over);
+});
+
+it('has the houses of a visitor’s own block cheer a part of it at a time, once the lamps there are on', () => {
+  const { block, ...rest } = outage(BACK);
+  const own = { ...block, steps: undefined };
+  const sequence = sequenceOf(own, streets);
+  const back = { ...rest, fault: undefined, block: own, sequence: () => sequence };
+  step(START + CHEERS.sought, undefined, { storm: false, outage: { ...back, back: undefined } });
+  const seen = new Set<number>();
+  for (let now = BACK; now < BACK + 12_000; now += 50)
+    for (const { id, at } of step(now, BACK, { storm: false, outage: back })) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const lit = BACK + settledAfter(back, cellAt(own, at));
+      expect(now).toBeGreaterThanOrEqual(lit + 1000 * CHEERS.after[0]);
+    }
+  expect(heard.mock.calls.length).toBeGreaterThan(1);
+  expect(heard.mock.calls.length).toBeLessThanOrEqual(5);
 });

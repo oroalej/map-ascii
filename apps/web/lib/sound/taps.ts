@@ -497,6 +497,15 @@ export function byItself(tap: Interaction): ShotName | undefined {
   return tap.kind === 'outage' && tap.cause === 'storm' ? 'bang' : undefined;
 }
 
+/** The houses that the light comes back to, farther and farther off: when, how loud, and how fast. */
+const FLICKER = (
+  [
+    [0.3, 0.45, 1.12],
+    [1.25, 0.32, 0.94],
+    [2.3, 0.2, 1.2],
+  ] as const
+).map(([after, gain, rate]): Answer => ({ name: 'ballast', after, gain, rate }));
+
 /** A streetlight that is switched, or a brownout that begins or ends, and what the neighbors say. */
 function powerOf(tap: Extract<Interaction, { kind: 'lamp' | 'outage' }>): Answer[] {
   if (tap.kind === 'lamp')
@@ -509,6 +518,8 @@ function powerOf(tap: Extract<Interaction, { kind: 'lamp' | 'outage' }>): Answer
   return [
     ...(late ? [{ name: 'bang' } as const] : []),
     { name: tap.on ? 'clunk' : 'hum', ...(late && { after: late }) },
+    // The light flickers in one house after another before it stays; a storm's comes on street by street.
+    ...(tap.on || tap.cause ? [] : FLICKER),
     ...(tap.crowd ? [voices] : []),
   ];
 }

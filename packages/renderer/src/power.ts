@@ -18,12 +18,13 @@ import { junctionsOf, mainsAt, type Mains } from './power/junction';
 import { BLINK_MS, blinks, blinksDark, DUSK, lampUnder, type LampFixture } from './power/lamps';
 import { ARC_LIGHT, markOf } from './power/mark';
 import {
-  backAfter,
+  allLitAfter,
+  cellAt,
+  cellNear,
   darkAfter,
   diedIn,
   glareOf,
   orderAt,
-  orderNear,
   outAt,
   OUTAGE,
   outNow,
@@ -32,12 +33,15 @@ import {
   type Outage,
 } from './power/outage';
 import { packOutage } from './power/pack';
+import { sequenceOf, type BuiltTile, type Sequence } from './power/sequence';
 
 export type { Mains } from './power/junction';
 export type { LampFixture } from './power/lamps';
 export { LampWave } from './power/wave';
 
 type LngLat = readonly [number, number];
+/** Its streets, and its buildings. */
+type CityTile = StreetTile & BuiltTile;
 type Unlit = NonNullable<VisitorActs['unlit']>;
 type Light = Unlit[number];
 type Switched = {
@@ -59,10 +63,10 @@ type Dark = {
   /** Since when candles are being lit. */
   candlesFrom: number;
   /**
-   * The traffic lights in it, and the orders of the ground that each goes by: whatever comes into view
+   * The traffic lights in it, and the cells of the ground that each goes by: whatever comes into view
    * or leaves it, they are in it until its end.
    */
-  junctions: Map<string, { light: Light; orders: readonly number[] }>;
+  junctions: Map<string, { light: Light; cells: readonly number[] }>;
 };
 
 /** So many blocks may be dark at a visitor's word: with one more the first of them has light again. */
@@ -203,9 +207,9 @@ export class Power {
   darkAt(at: LngLat, now = this.now) {
     return this.darks.some(({ outage }) => outAt(outage, at, now));
   }
-  /** How long the light takes to come back, with the last lamp's blinking. */
-  private front({ block }: Outage) {
-    return backAfter(block, 255) + BLINK_MS;
+  /** How long the light takes to come back, to the last lamp. */
+  private front(outage: Outage) {
+    return allLitAfter(outage);
   }
 
   /** Another number for every picture, as time goes by. */
@@ -317,7 +321,7 @@ export class Power {
     return dark.length > 0 && this.revive(dark, now, still);
   }
   /** Something else on the mains was switched once too often: the block it hangs in goes dark. */
-  trip(at: LngLat, tiles: readonly StreetTile[], now: number, still: boolean) {
+  trip(at: LngLat, tiles: readonly CityTile[], now: number, still: boolean) {
     const from: Mains = { base: [...at], roadCenter: [...at] };
     this.cut(from, tiles, now, still, undefined, blockAt(at, tiles));
   }
@@ -327,7 +331,7 @@ export class Power {
   /** Those that a traffic light is dark in. */
   private darkLight(key: string, now: number) {
     return this.darks.filter(({ outage, junctions }) =>
-      junctions.get(key)?.orders.some((order) => outNow(outage, order, now)),
+      junctions.get(key)?.cells.some((cell) => outNow(outage, cell, now)),
     );
   }
   /** Someone clicked a traffic light: whether the light comes back for that, as at a click on a dark lamp. */
@@ -350,7 +354,7 @@ export class Power {
    * of the `tiles` about it, or has its light again if it is dark, whatever took that. Returns the
    * brownout; undefined while the light is on its way there, or has only just gone.
    */
-  darken(at: LngLat, tiles: readonly StreetTile[], now: number, still: boolean) {
+  darken(at: LngLat, tiles: readonly CityTile[], now: number, still: boolean) {
     // Two of them may overlap there: a small block is one with the next.
     const dark = this.darks.filter(({ outage }) => orderAt(outage.block, at) && outage.back === undefined); // prettier-ignore
     if (dark.length) {
@@ -364,7 +368,7 @@ export class Power {
     if (this.darks.some(returns)) return undefined;
     const held = this.darks.filter(({ clicked, outage }) => clicked && outage.back === undefined);
     if (held.length >= CLICKED_MOST) this.restore(held[0]!.outage, now, still);
-    return this.begin(at, blockAt(at, tiles), now, still, true);
+    return this.begin(at, blockAt(at, tiles), tiles, now, still, true);
   }
   /** The visitor is done with that: every block they darkened has light again. Whether there was any. */
   release(now: number, still: boolean): boolean {
@@ -381,7 +385,7 @@ export class Power {
    */
   cut(
     lamp: Mains,
-    tiles: readonly StreetTile[],
+    tiles: readonly CityTile[],
     now: number,
     still: boolean,
     line?: { at: LngLat; wire?: FallenWire },
@@ -389,22 +393,26 @@ export class Power {
   ) {
     // One that is over makes room for it.
     this.darks = this.darks.filter(({ clicked }) => clicked);
-    this.begin(lamp.base, block, now, still, false, line);
+    this.begin(lamp.base, block, tiles, now, still, false, line);
   }
   private begin(
     lamp: LngLat,
     block: Outage['block'],
+    tiles: readonly CityTile[],
     now: number,
     still: boolean,
     clicked: boolean,
     line?: { at: LngLat; wire?: FallenWire },
   ): Outage {
+    let sequence: Sequence | undefined;
     const outage: Outage = {
       id: ++this.count,
       lamp,
       block,
       since: line ? now + FLARE.dark : still ? now - OUTAGE.darkMs : now,
-      ...(line && { fault: { ...line, since: now } }),
+      ...(line
+        ? { fault: { ...line, since: now } }
+        : { sequence: () => (sequence ??= sequenceOf(block, tiles)) }),
     };
     const candlesFrom = line ? Infinity : still ? -Infinity : now;
     this.darks.push({ outage, clicked, away: 0, candlesFrom, junctions: new Map() });
@@ -490,15 +498,9 @@ export class Power {
       const wired = !lamp.own && lamp.state !== LampState.candle;
       let cut = false;
       for (const { outage } of wired ? darks : []) {
-        const order = orderAt(outage.block, at);
-        if (!order) continue;
-        if (outNow(outage, order, now)) {
-          if (!outAt(outage, at, now)) return [lamp];
-          return [];
-        }
-        // Each comes on by blinking, but not a neighborhood of them at once.
-        const { back, block } = outage;
-        cut ||= back !== undefined && !block.steps && blinksDark(now - back - backAfter(block, order)); // prettier-ignore
+        if (!outNow(outage, cellAt(outage.block, at), now)) continue;
+        if (!outAt(outage, at, now)) return [lamp];
+        cut = true;
       }
       if (cut) return [];
       if (lamp.state !== LampState.working && lamp.state !== LampState.flicker) return [lamp];
@@ -563,10 +565,10 @@ export class Power {
     const { block, fault } = outage;
     for (const { key, seed, midBlock, heads, middle } of junctionsOf(fixtures)) {
       if (junctions.has(key)) continue;
-      const orders = heads.map((head) => orderAt(block, head)).filter((order) => order > 0);
-      const beside = !orders.length && !fault && orderNear(block, middle, CORNER_M / CELL);
-      if (beside) orders.push(beside);
-      if (orders.length) junctions.set(key, { light: { seed, midBlock }, orders });
+      const cells = heads.map((head) => cellAt(block, head)).filter((cell) => cell >= 0);
+      const beside = cells.length || fault ? -1 : cellNear(block, middle, CORNER_M / CELL);
+      if (beside >= 0) cells.push(beside);
+      if (cells.length) junctions.set(key, { light: { seed, midBlock }, cells });
     }
   }
   /** Which of the traffic lights are without power: all of a junction, once one of them is. */
@@ -577,8 +579,8 @@ export class Power {
     else if (signals.version === version) return signals.out;
     const dark = new Map<string, Light>();
     for (const { outage, junctions } of darks)
-      for (const [key, { light, orders }] of junctions)
-        if (orders.some((order) => outNow(outage, order, now))) dark.set(key, light);
+      for (const [key, { light, cells }] of junctions)
+        if (cells.some((cell) => outNow(outage, cell, now))) dark.set(key, light);
     const out = [...dark.values()];
     this.signals = { of: fixtures, version, out };
     return out;

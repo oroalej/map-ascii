@@ -2,6 +2,7 @@
 import { project } from '../camera';
 import { suppliedAt, type Generator } from './generators';
 import type { Beacon } from './beacon';
+import { flickersOut, holdsAfter, settlesAfter, type Sequence } from './sequence';
 
 type LngLat = readonly [number, number];
 
@@ -28,6 +29,8 @@ export type Outage = {
   /** When it began, and when the power began to come back, ms on `performance.now()`. */
   since: number;
   back?: number;
+  /** How the light comes back, one house after another; a storm's does block by block. */
+  sequence?: (() => Sequence) | undefined;
   /**
    * Where a storm brought down its line, and when: it is dark until somebody has mended that
    * (storm/cuts.ts). `tended`: they are at it, by a lamp of their own. `wire`: how it lies in the
@@ -87,27 +90,30 @@ export const OUTAGE = {
   steps: { dark: 180, back: 600 },
 } as const;
 
-/** The block's order at a place, 0 outside it. */
-export function orderAt({ west, north, step, size, order }: Block, at: LngLat): number {
+/** Which of the block's cells a place is in, -1 outside it. */
+export function cellAt({ west, north, step, size, order }: Block, at: LngLat): number {
   const [x, y] = project(at[0], at[1], 0);
   const [col, row] = [Math.floor((x - west) / step), Math.floor((y - north) / step)];
-  return col < 0 || row < 0 || col >= size || row >= size ? 0 : order[row * size + col]!;
+  if (col < 0 || row < 0 || col >= size || row >= size) return -1;
+  return order[row * size + col] ? row * size + col : -1;
 }
+/** The block's order at a place, 0 outside it. */
+export const orderAt = (block: Block, at: LngLat) => block.order[cellAt(block, at)] ?? 0;
 
-/** The order of the ground in the block that is nearest to a place, at most so many `cells` from it, 0 where there is none. */
-export function orderNear(block: Block, at: LngLat, cells: number): number {
+/** The cell of the block that is nearest to a place, at most so many `cells` from it, -1 where there is none. */
+export function cellNear(block: Block, at: LngLat, cells: number): number {
   const { west, north, step, size, order } = block;
   const [x, y] = project(at[0], at[1], 0);
   const [col, row] = [Math.floor((x - west) / step), Math.floor((y - north) / step)];
   const reach = Math.floor(cells);
   let least = cells,
-    nearest = 0;
+    nearest = -1;
   for (let r = Math.max(0, row - reach); r <= Math.min(size - 1, row + reach); r++)
     for (let c = Math.max(0, col - reach); c <= Math.min(size - 1, col + reach); c++) {
       const away = Math.hypot(c - col, r - row);
-      if (away > least || (nearest && away === least) || !order[r * size + c]) continue;
+      if (away > least || (nearest >= 0 && away === least) || !order[r * size + c]) continue;
       least = away;
-      nearest = order[r * size + c]!;
+      nearest = r * size + c;
     }
   return nearest;
 }
@@ -121,12 +127,32 @@ export const darkAfter = ({ steps }: Block, order: number) =>
 export const backAfter = ({ far, steps }: Block, order: number) =>
   steps ? stepOf(steps, order) * OUTAGE.steps.back : ((order / 255) * far * 1000) / OUTAGE.back;
 
-/** Whether a place of that order is without power at `now`. */
-export function outNow({ block, since, back }: Outage, order: number, now: number): boolean {
-  if (!order) return false;
-  if (now < since + darkAfter(block, order)) return false;
-  return back === undefined || now < back + backAfter(block, order);
+/** How long it takes a cell of an outage to have light again for good. */
+export const litAfter = ({ block, sequence }: Outage, cell: number) =>
+  sequence ? holdsAfter(sequence(), cell) : backAfter(block, block.order[cell]!);
+/** And until nothing round it that gives it light comes on any more. */
+export const settledAfter = ({ block, sequence }: Outage, cell: number) =>
+  sequence ? settlesAfter(sequence(), block, cell) : backAfter(block, block.order[cell]!);
+/** And the whole of it. */
+export const allLitAfter = ({ block, sequence }: Outage) =>
+  sequence ? sequence().takes : backAfter(block, 255);
+
+/** Whether a cell is without power at `now`, or not yet to rely on; -1 for none. */
+export function outNow(outage: Outage, cell: number, now: number): boolean {
+  const { block, since, back } = outage;
+  if (cell < 0 || now < since + darkAfter(block, block.order[cell]!)) return false;
+  return back === undefined || now < back + litAfter(outage, cell);
 }
-/** The same of a place, where there may be a generator. */
+/** Whether the ground and the houses there are dark, which flicker before their light holds. */
+export function darkNow(outage: Outage, cell: number, now: number): boolean {
+  const { block, since, back, sequence } = outage;
+  const order = block.order[cell]!;
+  if (!order || now < since + darkAfter(block, order)) return false;
+  if (back === undefined) return true;
+  return sequence
+    ? flickersOut(sequence(), cell, now - back)
+    : now < back + backAfter(block, order);
+}
+/** The same as `outNow` of a place, where there may be a generator. */
 export const outAt = (outage: Outage, at: LngLat, now: number) =>
-  outNow(outage, orderAt(outage.block, at), now) && !suppliedAt(outage, at, now);
+  outNow(outage, cellAt(outage.block, at), now) && !suppliedAt(outage, at, now);
