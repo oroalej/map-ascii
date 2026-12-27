@@ -179,3 +179,25 @@ it('keeps the tilt through Back and Forward, and says so in the address', () => 
   vi.advanceTimersByTime(250);
   expect(window.location.search).not.toContain('tilt');
 });
+
+it('lets go of a season picked by hand when Back brings another month, unless the URL names it', () => {
+  const window = { from: { month: 12, day: 1 }, to: { month: 1, day: 6 } };
+  const seasons = [{ id: 'winter', window, moment: { day: -13, at: 1140 } }];
+  const before = { time: 'live', month: undefined } as const;
+  const picked = () =>
+    useLifeStore.setState({
+      ...{ season: 'winter', time: 1140, month: 12, seasons },
+      fromSeason: { time: 1140, month: 12, before },
+    });
+  const shown = () => {
+    const { season, time, month } = useLifeStore.getState();
+    return [season, time, month];
+  };
+  picked();
+  history('lat=1&lng=2&z=15&month=4&season=winter');
+  expect(shown()).toEqual(['winter', 1140, 4]);
+  picked();
+  history('lat=1&lng=2&z=15&month=4');
+  expect(shown()).toEqual(['auto', 'live', 4]);
+  useLifeStore.setState({ season: 'auto', month: undefined, fromSeason: undefined, seasons: undefined }); // prettier-ignore
+});

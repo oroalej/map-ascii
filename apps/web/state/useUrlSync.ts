@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { isPastId, PRESENT_YEAR } from '@/lib/timeline';
-import { momentShown, seasonInUrl, useLifeStore } from './life';
+import { leaveSeason, momentShown, seasonInUrl, useLifeStore } from './life';
 import { useAtlasInstance, useAtlasStore } from './store';
 import { useTiltStore } from './tilt';
 import { isPastShown, timelineControls } from './timeline';
@@ -42,11 +42,13 @@ function restoreSelection(sel: string | null = null) {
 /**
  * The month of the URL, or without one that of the season that is picked, unless the visitor has set
  * another since. Only one that differs: whatever is set in the life store ends the people's talk (`setLife`).
+ * A season picked by hand goes with the month it was picked in, unless the URL names it (`named`).
  */
-function showMonth(inUrl: number | undefined) {
-  const { month: now, fromSeason } = useLifeStore.getState();
+function showMonth(inUrl: number | undefined, named = false) {
+  const prefs = useLifeStore.getState();
+  const { month: now, fromSeason } = prefs;
   const month = inUrl ?? (fromSeason?.month === now ? now : undefined);
-  if (now !== month) useLifeStore.setState({ month });
+  if (now !== month) useLifeStore.setState({ ...(!named && leaveSeason(prefs, month)), month });
 }
 
 const here = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -133,7 +135,7 @@ export function attachUrlSync() {
       timelineControls.setYear(params.year ?? PRESENT_YEAR, { animate: false });
       // A month that came with a season which is no longer shown goes with it.
       const { season } = useLifeStore.getState();
-      if (!params.season || params.season === season) showMonth(params.month);
+      if (!params.season || params.season === season) showMonth(params.month, !!params.season);
     } finally {
       fromHistory = false;
     }
