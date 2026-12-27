@@ -345,8 +345,16 @@ export function add(
   list[at++] = crown;
   list[at++] = bare ? pen.flags | Flag.bare : pen.flags;
   list[at++] = list[at++] = 0;
-  list[at] = -1;
+  list[at++] = -1;
+  // Whoever is under a roof or a crown has their hands and feet there too.
+  const body = pen.limbOf * STRIDE;
+  list[at++] = body < 0 ? 0 : middleAt(body, 0) - col - cols / 2;
+  list[at] = body < 0 ? 0 : middleAt(body, 1) - row - rows / 2;
 }
+
+/** The middle of the instance whose numbers start there, across (0) or down (1), in characters. */
+export const middleAt = (from: number, axis: 0 | 1) =>
+  list[from + axis]! + list[from + 4 + axis]! / 2;
 
 /** Where the middle of an instance is that keeps to the ground's characters, canvas px. */
 export function centerOf(pen: Pen, one: number) {

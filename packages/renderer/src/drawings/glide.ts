@@ -189,8 +189,9 @@ export function hide(
       row = Math.floor(y / h);
     into[one * 2] = x - col * w;
     into[one * 2 + 1] = y - row * h;
-    // Most have nobody near them, which isn't worth a look for one character.
-    const crowded = !stands && (cols * rows === 1 || met(col, row, col + cols + 1, row + rows + 1));
+    // Most have nobody near them, but a hand or a foot is always by its body.
+    const crowded =
+      !stands && (movers[one]!.of! >= 0 || met(col, row, col + cols + 1, row + rows + 1));
     starts[one] = -1;
     for (let at = 0; at < cols * rows; at++) {
       const role = cells[at * 2 + 1]!;

@@ -232,7 +232,7 @@ function person(
   pen.tying ||= !!gait;
   figure(pen, drawn, step, x, y, shirt, officer ? OFFICER.legs : legs, 0, crown, worn, size, undefined, all); // prettier-ignore
   if (gait) {
-    if (count > before) limbs(pen, gait, x, y, who, shirt, legs!, child, !!load || !!hand || drawn === 'haul'); // prettier-ignore
+    if (count > before) limbs(pen, gait, who, shirt, child, !!load || !!hand || drawn === 'haul'); // prettier-ignore
     if (!(pen.tying = tying)) pen.tied = undefined;
   }
   if (leans) [pen.body, pen.nearer] = [false, 0];

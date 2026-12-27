@@ -9,8 +9,9 @@ import { Flag } from '../../shaders/drawings/agents';
 import { artStamp } from '../stamps';
 import { wayOf } from './facing';
 import { frames, type Gait, gaits, GONE, idOf, ownOf } from './known';
-import { add, count } from './list';
+import { add, count, middleAt } from './list';
 import type { Pen } from './pen';
+import { STRIDE } from './sheet';
 
 /**
  * For each of the `SIZES`, in widths of a character: how far ahead and back a foot goes, how far from
@@ -18,12 +19,14 @@ import type { Pen } from './pen';
  * heads to a side, up or down the screen, and on a slant.
  */
 const LIMBS = [
-  { foot: 2.2, stance: 0.8, hand: 2.2, reach: [1.64, 2.2, 1.55] },
-  { foot: 1.8, stance: 0.6, hand: 1.7, reach: [1.64, 1.7, 1.4] },
-  { foot: 1.35, stance: 0.5, hand: 0, reach: [0, 0, 0] },
+  { foot: 2.3, stance: 0.8, hand: 2.2, reach: [1.64, 2.2, 1.55] },
+  { foot: 2.1, stance: 0.6, hand: 1.7, reach: [1.64, 1.7, 1.4] },
+  { foot: 1.8, stance: 0.5, hand: 0, reach: [0, 0, 0] },
 ] as const;
 /** A child's are so much shorter. */
-const CHILD = 0.75;
+const CHILD = 0.88;
+/** Closer than this a foot is all under their body, whoever heads as for `reach`: it isn't laid out. */
+const UNDER = [1.5, 0.9, 0.8] as const;
 
 export const GAIT = {
   /** How much of a stride a foot is on the ground, 0-1. */
@@ -72,22 +75,18 @@ const part = (glyph: string, role: string) => ({
   key: `limb${glyph}${role}`,
   draw: () => artStamp([[glyph, role]]),
 });
-const HAND = part('o', 's'),
-  LEG = part('-', 'u');
+const HAND = part('o', 's');
 /** By which eighth of a turn they head: the sole of a shoe is seen up or down the screen. */
 const SHOES = [...'oouooono'].map((glyph) => part(glyph, 'w'));
 /** The sleeve on the side the light is on, and on the other. */
 const SLEEVES = [part('=', 'l'), part('=', 'd')] as const;
 
-/** The hands, unless they are `busy`, and the feet of somebody whose body was just laid out there: they go under it. */
+/** The hands, unless they are `busy`, and the feet of somebody whose body was just laid out: they go under it. */
 export function limbs(
   pen: Pen,
   gait: Gait,
-  x: number,
-  y: number,
   who: number,
   paint: number,
-  legs: number,
   child: boolean,
   busy: boolean,
 ) {
@@ -98,24 +97,28 @@ export function limbs(
     unit = pen.box[0] * small;
   const way = (((wayOf(pen, 8) + pen.aside + pen.spin) % 8) + 8) % 8;
   const [cos, sin] = [Math.cos((way * Math.PI) / 4), Math.sin((way * Math.PI) / 4)];
-  // Only to a side is there room for a sleeve and a leg between the body and what is at their end.
+  // Only to a side is there room for a sleeve between the body and a hand.
   const level = !(way % 4);
-  const out = reach[level ? 0 : way & 1 ? 2 : 1] / small;
+  const heads = level ? 0 : way & 1 ? 2 : 1;
+  const out = reach[heads] / small;
   const swings = hand * (way & 1 ? 0.85 : 1);
   const { far } = gait,
     at = gait.at + ownOf(who, 30),
     { flags } = pen;
+  // The rest of a group keep whole characters away from the first, so it is by where their body is.
+  const body = count - 1;
+  const x = middleAt(body * STRIDE, 0) * pen.box[0] - pen.offset[0]!,
+    y = middleAt(body * STRIDE, 1) * pen.box[1] - pen.offset[1]!;
   const put = ({ key, draw }: ReturnType<typeof part>, ahead: number, aside: number) =>
-    add(pen, key, draw, x + (cos * ahead - sin * aside) * unit, y + (sin * ahead + cos * aside) * unit, paint, legs, paint); // prettier-ignore
-  pen.limbOf = count - 1;
+    add(pen, key, draw, x + (cos * ahead - sin * aside) * unit, y + (sin * ahead + cos * aside) * unit, paint, paint, paint); // prettier-ignore
+  pen.limbOf = body;
   pen.flags |= Flag.bare;
   for (let side = -1; side <= 1; side += 2) {
     const step = footAt((at + (side > 0 ? 0.5 : 0)) % 1) * far * foot;
-    put(SHOES[way]!, step, side * stance);
-    if (level && Math.abs(step) > 1.5) put(LEG, step - Math.sign(step), side * stance);
+    if (Math.abs(step) * small > UNDER[heads]) put(SHOES[way]!, step, side * stance);
     if (busy || !hand) continue;
-    // Their shoulders are drawn a little behind their head.
-    const swing = -side * Math.cos(2 * Math.PI * at) * far * swings - (level ? 0.2 : 0);
+    // It goes with the foot on the other side; their shoulders are drawn a little behind their head.
+    const swing = side * Math.cos(2 * Math.PI * at) * far * swings - (level ? 0.2 : 0);
     put(HAND, swing, side * out);
     if (level && Math.abs(swing) > 1.5) put(SLEEVES[+(side * cos > 0)]!, swing - Math.sign(swing), side * out); // prettier-ignore
   }
