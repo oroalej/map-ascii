@@ -12,8 +12,6 @@ export type FixtureCache = {
   dpr: number;
   cellWidth: number;
   cellHeight: number;
-  lightTexels: Uint8Array;
-  lightScores: Float32Array;
   cols: number;
   rows: number;
   scratch: FixturePackingScratch;

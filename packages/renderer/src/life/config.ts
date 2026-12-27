@@ -1697,18 +1697,15 @@ export const EVENT_PERSON_BITS = CellBit.person | CellBit.vehicle | CellBit.trai
 export const STREETLIGHT = {
   zoom: { min: 15 } as ZoomBand,
   ...LAMP_PLACEMENT,
-  radius: 12,
   /** How far in over the road a lamp's arm reaches, m: its pool is centered there. */
   reach: 3,
   dead: 0.1,
   flicker: 0.1,
 } as const;
-/** The light of a lone lamp (raster/lone-lamps.ts): smaller than a streetlight's, dimmer, and lower, m. */
-export const LONE_LAMP = { radius: 10, strength: 0.75, high: 3.4 } as const;
-/** The colored light of a promenade's lantern (raster/promenades.ts): the lights of a row run into each other. */
-export const ROW_LAMP = { radius: 11, strength: 1.2, high: 3.6 } as const;
-/** A pair of them as one light over the middle of the street, once a character covers so many m (`from`). */
-export const ROW_PAIR = { radius: 14, strength: 1, from: 1.3 } as const;
+/** A lone lamp (raster/lone-lamps.ts) is lower than a streetlight, m: life/light-sources.ts has all they give. */
+export const LONE_LAMP = { high: 3.4 } as const;
+/** A pair of a promenade's lanterns (raster/promenades.ts) is one light over the middle of the street, once a character covers so many m. */
+export const ROW_PAIR = { from: 1.3 } as const;
 
 /**
  * Headlight beams (life/lights.ts `packBeams`): a moving vehicle's lights reach `length` m ahead,
@@ -1717,7 +1714,7 @@ export const ROW_PAIR = { radius: 14, strength: 1, from: 1.3 } as const;
 export const BEAM = { length: 14, spread: 0.35, strength: 0.8 } as const;
 
 /** A candle (life/lights.ts `packCandles`): a pool `radius` m across, `strength` at its brightest. */
-export const CANDLE = { radius: 6, strength: 0.85 } as const;
+export const CANDLE = { radius: 2.6, strength: 0.85 } as const;
 
 /**
  * A flashlight (life/lights.ts `packTorches`): pools one behind the other, each so many m ahead of
@@ -1737,25 +1734,10 @@ export const TORCH = [
 export const FLOOD = { spill: 6, maxRadius: 30, pointRadius: 6, strength: 0.55 } as const;
 
 /**
- * Lit shops and markets (life/lights.ts), while open (shared rhythm.ts `shopHours`): the light
- * spills `spill` m past the footprint, counted at most `maxRadius` m from its center, `strength`
- * at its brightest; a point shop counts as `pointRadius` m across.
+ * Lit shops and markets (life/lights.ts), while open (shared rhythm.ts `shopHours`); a point shop counts
+ * as `pointRadius` m across.
  */
-export const SHOP = {
-  spill: 8,
-  maxRadius: 30,
-  pointRadius: SHOP_POINT_RADIUS_M * 2,
-  strength: 0.9,
-} as const;
-
-/** A vendor's cart carries a bulb at night: a pool `radius` m across, `strength` at its brightest. */
-export const BULB = { radius: 3, strength: 0.6 } as const;
-
-/**
- * The pressure lamp of a boat that fishes at night (life/lights.ts `packCandles`), white and steady:
- * the last few meters of its `radius` hardly show. The ripples close to it are in wildlife/lamp-light.ts.
- */
-export const LANTERN = { radius: 10, strength: 1 } as const;
+export const SHOP = { pointRadius: SHOP_POINT_RADIUS_M * 2 } as const;
 
 /** The bit an agent needs on the cell under it. */
 export const agentBit: Readonly<Record<AgentKind, number>> = {

@@ -46,7 +46,6 @@ import {
   NEAR,
   WEATHER,
 } from '../shaders/drawings/streets';
-import { signalPool } from '../fixture-pass';
 import { rippleUniforms } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
@@ -104,14 +103,6 @@ export function placeUniforms(
     u_scale: (ROAD_LOOK.scale * view.dpr) / SCENE,
   };
 }
-
-/** What `signalPoolGlsl` asks for: which light each cell has, and their colors. */
-const poolUniforms = (targets: CellTargets, { view, theme }: DrawingFrame) => ({
-  u_fixtures: targets.fixtureTex,
-  u_signalLight: targets.signalLightTex,
-  u_signals: theme.uniforms.fixtures.slice(3 * 3, 6 * 3),
-  u_pool: signalPool(view),
-});
 
 type Records = { vao: WebGLVertexArrayObject | null; count: number };
 /** What the marks keep on the GPU: the stamps' pictures, and the street hardware's records. */
@@ -335,7 +326,6 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       ...placeUniforms(programs.roads, targets, frame),
       ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
-      ...poolUniforms(targets, frame),
       ...tiltUniforms(targets, frame),
       ...quarterPlace(gl, program, frame),
       u_stamps: held(gl, programs).stamps,
@@ -388,7 +378,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       ...falls,
       ...windUniforms(frame),
       u_decked: !!frame.decked,
-      ...poolUniforms(targets, frame),
+      u_fixtures: targets.fixtureTex,
       u_riverTone: riverTone(weather.year),
       u_band: bandOf(view.camera),
       u_mirrors: 1 - (frame.waterLit ?? 0),

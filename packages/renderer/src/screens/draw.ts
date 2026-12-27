@@ -7,17 +7,20 @@ import { ramp } from '../characters';
 import { boxOf, steady } from '../drawings/board-top';
 import { coverUniforms } from '../drawings/cover';
 import { knownUniforms } from '../drawings/facades';
-import { drawingUniforms, type ColoredLights, type Drawing, type DrawingFrame } from '../drawings/frame'; // prettier-ignore
+import { belowBoards, drawingUniforms, type ColoredLights, type Drawing, type DrawingFrame } from '../drawings/frame'; // prettier-ignore
 import { sharesAt } from '../drawings/glow';
 import { washed } from '../drawings/headlights';
+import { fieldShown } from '../drawings/light-field';
 import { nightly } from '../drawings/shade';
 import { tiltUniforms } from '../drawings/tilt';
 import { drawUprights, linkUprights } from '../drawings/upright';
 import { drawEachWall } from '../drawings/walls';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { LONE_LAMP, ROW_LAMP, ROW_PAIR } from '../life/config';
+import { ROW_PAIR } from '../life/config';
 import { inRow, type StreetFixture } from '../life/fixtures';
+import { Form } from '../life/lamp-shadows';
+import { ENDS, PANEL, reachOf, SOURCES } from '../life/light-sources';
 import { LampState, LAMP_TINTS } from '../life/lights';
 import { STREAK } from '../life/streaks';
 import { optionalProgram, type AheadLink } from '../optional-programs';
@@ -31,23 +34,21 @@ import { screenList, showPictures } from './stand';
 import { castFragment, castVertex, faceFragment, faceVertex, washedFragment } from './shaders';
 
 export const LIGHT = {
-  /** How far a screen lights the street, m, if it has so many m² or more, and how brightly. */
-  reach: 46,
-  area: 45,
-  bright: 1.25,
   /** The light goes as a character comes to cover so much ground, m; so does the screen itself. */
   far: [2.6, 4.2],
   /** At most so many lights a frame: those nearest to the middle of the view, promenades' last. */
   most: 48,
 } as const;
-/** Numbers a light: `a_at`, `a_size`, `a_left`, `a_right` and `a_form`. */
-const PARTS = [4, 4, 3, 3, 3] as const;
-export const STRIDE = 17;
+/** Numbers a light: `a_at`, `a_size`, `a_left`, `a_right`, `a_form` and `a_more`, and 1 for a pair of lamps (light-field.ts). */
+const PARTS = [4, 4, 3, 3, 3, 3] as const;
+export const STRIDE = 21;
 const list = new Float32Array(LIGHT.most * STRIDE);
 
 const averageOf = (colors: readonly (readonly number[])[]) =>
   [0, 1, 2].map((k) => colors.reduce((sum, color) => sum + color[k]!, 0) / colors.length);
 
+/** How cool the colored lights are for the shadows in others' (drawings/light-field.ts): they have colors of their own. */
+const WARM = 0;
 /** That of a light which shines all round. */
 const NOWHERE = [0, 0] as const;
 type Spot = { x: number; y: number };
@@ -110,32 +111,38 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
     way = NOWHERE,
     ahead = 0,
     half = 0,
-    reach,
-    high,
-    bright,
+    source,
+    share = 1,
     colors: [left, right],
     widens = 0,
+    near = 0,
     windows = 0,
     both,
+    pair,
   }: Shine) => {
     // prettier-ignore
+    const { high, size } = source;
+    const candela = source.candela * share * shows;
+    // A line of flames is as strong as all of it together, from where it is a point.
+    const reach = reachOf({ high, candela: both ? 2 * half * candela : candela }, ENDS);
+    if (!reach) return;
     const spot = place(at);
     const [x, y] = [spot.x + (way[0] * ahead) / metersPerPx, spot.y + (way[1] * ahead) / metersPerPx]; // prettier-ignore
     const far = (reach + half) / metersPerPx;
     if (x < -far || y < -far || x > view.width + far || y > view.height + far) return;
+    const form = both ? Form.line : widens ? Form.beam : way === NOWHERE ? Form.round : Form.panel;
     lights.push({
       // From where its light ends: one that reaches far counts also while it is out of the view.
       off: Math.hypot(x - view.width / 2, y - view.height / 2) - far,
-      parts: [x, y, ...way, reach, half, high, bright * shows, ...left, ...right, widens, windows, both ? 1 : 0], // prettier-ignore
+      parts: [x, y, ...way, reach, half, high, candela, ...left, ...right, widens, windows, form, size, near, WARM, pair ? 1 : 0], // prettier-ignore
     });
   };
   for (const { at, way, width, tall, high, columns } of screens) {
     if (!columns) continue;
     const middle = columns.length / 2;
     const colors = [averageOf(columns.slice(0, middle)), averageOf(columns.slice(middle))] as const;
-    // A small one looks as bright as a large one, and lights less.
-    const reach = LIGHT.reach * Math.min(1, Math.sqrt((width * tall) / LIGHT.area));
-    shine({ at, way, half: width / 2, reach, high, bright: LIGHT.bright, colors });
+    const candela = PANEL * width * tall;
+    shine({ at, way, half: width / 2, source: { high, candela, size: tall }, colors });
   }
   shining(frame, shine);
   /** How much of a lamp's light is on the ground, and which one it is; one that comes on may blink. */
@@ -148,8 +155,7 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
     const { pool, tint } = burns(lamp) ?? { pool: 0, tint: 0 };
     if (!pool) continue;
     const color = LAMP_TINTS[(tint || lamp.seed >> 3) - 1] ?? STREAK.colors.lamp;
-    const { radius: reach, high, strength } = LONE_LAMP;
-    shine({ at: lamp.tip, reach, high, bright: strength * pool, colors: [color, color] });
+    shine({ at: lamp.tip, source: SOURCES.lone, share: pool, colors: [color, color] });
   }
   const nearest = () => lights.sort((a, b) => a.off - b.off).slice(0, LIGHT.most);
   // A long row must not put out what else shines there, so it gets what is left.
@@ -163,17 +169,14 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
       if (!pool) continue;
       const own = LAMP_TINTS[tint - 1] ?? STREAK.colors.lamp;
       if (!together) {
-        const { radius: reach, high, strength } = ROW_LAMP;
-        shine({ at: lamp.tip, reach, high, bright: strength * pool, colors: [own, own] });
+        shine({ at: lamp.tip, source: SOURCES.lantern, share: pool, colors: [own, own] });
         continue;
       }
       sum += pool;
       if (sum === pool) [at, color] = [lamp.tip, own];
       else at = lamp.roadCenter;
     }
-    const { radius: reach, strength } = ROW_PAIR;
-    if (sum)
-      shine({ at, reach, high: ROW_LAMP.high, bright: strength * sum, colors: [color, color] });
+    if (sum) shine({ at, source: SOURCES.lantern, share: sum, colors: [color, color], pair: true });
   }
   lights = [...others, ...nearest().slice(0, LIGHT.most - others.length)];
   lights.forEach(({ parts }, i) => out.set(parts, i * STRIDE));
@@ -266,9 +269,22 @@ export const drawScreens: Drawing = (gl, programs, targets, frame) => {
     gl.bindTexture(gl.TEXTURE_2D, target.was);
     gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, ...frame.slots);
     gl.useProgram(lit.program);
-    setChangedUniforms(lit, { ...uniforms, u_wash: target.wash, u_was: target.was, u_shade: nightly.cast ?? target.wash, u_shaded: nightly.cast ? 1 : 0 }, programs.fullUniforms); // prettier-ignore
+    const field = fieldShown(programs);
+    setChangedUniforms(
+      lit,
+      {
+        ...uniforms,
+        u_wash: target.wash,
+        u_was: target.was,
+        u_kept: nightly.kept ?? target.was,
+        u_losing: nightly.kept ? 1 : 0,
+        u_field: field ?? target.was,
+        u_known: field ? 1 : 0,
+      },
+      programs.fullUniforms,
+    );
     gl.bindVertexArray(programs.emptyVao);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    belowBoards(gl, () => gl.drawArrays(gl.TRIANGLES, 0, 3));
     washed.by = target.wash;
   }
   drawFaces(gl, programs, targets, frame);

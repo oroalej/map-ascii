@@ -156,6 +156,9 @@ int stroke(float off, vec2 n) {
 }
 `;
 
+/** So much brighter quiet ground is right under a lamp, and from how much light of the scene on, to where it is all of that. */
+const QUIET = { lamps: 0.9, lit: [0.38, 0.75] } as const;
+
 /** What both, and the fog's (fog.ts), read of the ground, and how they light what they draw. */
 export const placeGlsl = /* glsl */ `
 uniform sampler2D u_road;      // the streets' strips (shaders/roads.ts)
@@ -198,8 +201,9 @@ void look(vec2 at) {
   if (sparked(seen)) discard;
   light = lightOf(seen.rgb);
 }
-// Quiet ground, which the moon lights too, and what stands out on it, in the light of the scene.
-vec3 quiet(vec3 ink, float gain) { return moonlit(ink * clamp(light * gain, 0.35, 1.2), light); }
+// Quiet ground, which the moon lights too, and what stands out on it, in the light of the scene. Near a
+// lamp it is brighter still, or its light would look the same from right under it to where it ends.
+vec3 quiet(vec3 ink, float gain) { return moonlit(ink * (clamp(light * gain, 0.35, 1.2) + ${float(QUIET.lamps)} * u_lamps * smoothstep(${QUIET.lit.map(float).join()}, light)), light); }
 vec3 clear(vec3 ink) { return ink * clamp(0.35 + light * 1.8, 0.45, 1.1); }
 `;
 
@@ -236,40 +240,11 @@ int hung(vec2 at) {
 }
 `;
 
-/**
- * What a traffic light throws on the ground round it by night (life/fixtures.ts `SIGNAL_POOL`): its
- * color, and in alpha how much of it is here. Every cell knows the light that has it.
- */
-const signalPoolGlsl = /* glsl */ `
-uniform sampler2D u_signalLight;
-uniform vec3 u_signals[3];     // red, amber, green
-uniform vec2 u_pool;           // how far it goes, and from how far ahead of the light, canvas px
-vec4 poolAt(vec2 at) {
-  vec2 cells = (at + u_shift) / u_cell;
-  vec4 from = u_lamps > 0.0 ? texelFetch(u_signalLight, ivec2(cells), 0) : vec4(0.0);
-  if (from.a == 0.0) return vec4(0.0);
-  ivec2 source = ivec2(cells) + ivec2(from.rg * 255.0 + 0.5) - 128;
-  vec4 head = texelFetch(u_fixtures, source, 0);
-  int phase = int(head.b * 255.0 + 0.5);
-  // Between two blinks of a broken one there is none.
-  if ((int(head.g * 255.0 + 0.5) & 63) != ${Part.signal} || phase > 2) return vec4(0.0);
-  float turn = from.b * 6.2586;
-  vec2 way = vec2(cos(turn), sin(turn)), off = (cells - vec2(source) - 0.5) * u_cell;
-  off -= way * clamp(dot(off, way), 0.0, u_pool.y);
-  return vec4(u_signals[phase], u_lamps * head.a * (1.0 - smoothstep(0.15, 1.0, length(off) / u_pool.x)));
-}
-// The ground's own characters take on the color, and shine the more of it they have.
-vec3 pooled(vec3 ink, vec4 pool) {
-  return mix(ink, pool.rgb * max(max(ink.r, max(ink.g, ink.b)), sqrt(pool.a)), min(1.6 * pool.a, 0.95));
-}
-`;
-
 export const groundFragment = letters(
   drawingGlsl +
     placeGlsl +
     floodedGlsl +
     hungGlsl +
-    signalPoolGlsl +
     /* glsl */ `
 uniform float u_time;
 uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
@@ -473,7 +448,6 @@ void main() {
     return;
   }
   if (d <= 0.0) askShore();
-  vec4 pool = poolAt(mid);
   bool paved = d > 0.0 || pavedAt(made), small = u_box.x > ${float(BAND)} * u_perMeter;
   bool soil = made == ${Ground.earth} || made == ${Ground.spot};
   vec2 across = vec2(1.0, 0.0);
@@ -492,10 +466,10 @@ void main() {
       float ranked = 0.76 + 0.14 * clamp(asphaltAt(mid).x, 0.0, 3.0);
       vec3 mud;
       int part = u_mire.x > 0.0 ? miryBand(stood, d, cellHash(site() + 311), mud) : -1;
-      if (part >= 0) put(part, pooled(wetted(quiet(mud, 4.0) * ranked, 0.0), pool), seen);
+      if (part >= 0) put(part, wetted(quiet(mud, 4.0) * ranked, 0.0), seen);
       else {
         vec3 bare = dirtBand(site(), u_wet, dustLeft(mid).x);
-        put(':', pooled(max(quiet(bare, 4.0), 0.34 * bare) * ranked, pool), seen);
+        put(':', max(quiet(bare, 4.0), 0.34 * bare) * ranked, seen);
       }
       return;
     }
@@ -531,7 +505,7 @@ void main() {
         if (dice < 0.4 * green) glyph = dice < 0.2 * green ? '%' : ';';
         stone = mix(stone, 1.25 * mossInk(float(tuft >> 8u & 255u) / 255.0), min(1.0, 1.3 * green));
       }
-      put(glyph, pooled(stone * above * (beside == ${Ground.parking} || walk == ${Walk.deck} ? 0.6 : 1.0), pool), seen);
+      put(glyph, stone * above * (beside == ${Ground.parking} || walk == ${Walk.deck} ? 0.6 : 1.0), seen);
       return;
     }
   }
@@ -621,7 +595,7 @@ void main() {
     ink = quiet(ink, mix(4.5, 2.6, u_lamps));
   } else if (d > 0.0 || made == ${Ground.street}) {
     // Asphalt is an even grain, so a street is a gray band; a lamp lights it up.
-    float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps)) + 1.4 * pool.a;
+    float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps));
     vec3 top = asphaltAt(mid);
     bool slabs = top.z > 0.5;
     glyph = dice < lit - 1.3 || (dice > 1.02 - 0.2 * patchy && !small) ? ':' : ((at.x + at.y) & 1) == 0 && (!small || dice > 0.6) ? '.' : dice < 0.06 ? ''' : ' ';
@@ -789,7 +763,7 @@ void main() {
     glyph = part;
     ink = clear(vec3(0.75, 0.88, 1.0)) * (fish < 0 ? 1.1 - 0.15 * opened.z : 1.2);
   }
-  put(glyph, pooled(ink, pool), seen);
+  put(glyph, ink, seen);
 }
 `,
 );
@@ -1058,8 +1032,6 @@ export const markFragment = letters(
     placeGlsl +
     floodedGlsl +
     miredGlsl +
-    'uniform sampler2D u_fixtures;' +
-    signalPoolGlsl +
     tiltGlsl +
     leaningGlsl +
     /* glsl */ `
@@ -1348,8 +1320,7 @@ void main() {
   look(mid);
   draw(mid);
   if (drawn < 0) discard;
-  // What stands there or hangs over it keeps its own colors, and a gap stays black.
-  put(drawn, drawn == ' ' || v_code.x >= ${Mark.arm} && v_code.x <= ${Mark.string} ? inked : pooled(inked, poolAt(mid)), seen);
+  put(drawn, inked, seen);
 }
 `,
 );

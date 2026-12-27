@@ -23,9 +23,10 @@ export function gleam(
   reach: number,
   color: Ink,
   strength: number,
+  high = 0,
 ) {
   const { wide, tall, cols, rows, light } = stage;
-  if (reach > wide * 2.2) return stage.glow(x, y, reach, color, strength);
+  if (reach > wide * 2.2) return stage.glow(x, y, reach, color, strength, high);
   const [col, row] = [Math.floor(x / wide), Math.floor(y / tall)];
   for (let n = 0; n < 5; n++) {
     const [c, r] = [col + NEXT[n * 2]!, row + NEXT[n * 2 + 1]!];
@@ -95,7 +96,7 @@ function pool(
   color: Ink,
   power: number,
 ) {
-  gleam(stage, x, y, radius * 3.2, color, 0.7 * power * flicker(stage, own));
+  gleam(stage, x, y, radius * 3.2, color, 0.7 * power * flicker(stage, own), 1);
   if (stage.wide > DOT) return;
   const turn = stage.beat(1.9, stage.dice(own, 405)) & 63;
   patch(stage, x, y, radius * 1.9, (col, row, out) => {
@@ -198,7 +199,7 @@ export function sparkler(stage: Stage, own: number, x: number, y: number, power 
   if (power <= 0.05) return;
   const { wide, tall, time } = stage;
   if (wide > 5) return;
-  gleam(stage, x, y, 3.4, 0xffd890, 0.42 * power * flicker(stage, own));
+  gleam(stage, x, y, 3.4, 0xffd890, 0.42 * power * flicker(stage, own), 1.1);
   if (wide > 1.3) return twinkle(stage, own, x, y, 0xffe8a8, power);
   const spin = time * (4.4 + stage.dice(own, 411)) * (own & 1 ? 1 : -1);
   const ring = Math.max(0.55, wide * 0.8);
@@ -248,7 +249,7 @@ export function firecrackers(
   const power = ease(0, 0.4, age) * (1 - ease(stops, stops + 1.6 * BURNS, age * BURNS));
   if (power <= 0.02) return;
   const [hx, hy] = place(Math.min(gone, length));
-  gleam(stage, hx, hy, 8, 0xffc070, 0.6 * power * flicker(stage, own));
+  gleam(stage, hx, hy, 8, 0xffc070, 0.6 * power * flicker(stage, own), 0.6);
   if (wide > DOT) return twinkle(stage, own, hx, hy, 0xfff0b0, power);
   // Round its end each character cracks in its own time, there for a moment and then dark for longer.
   const [headCol, headRow] = [Math.floor(hx / wide), Math.floor(hy / tall)];

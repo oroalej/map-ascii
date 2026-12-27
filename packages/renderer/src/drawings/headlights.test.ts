@@ -12,7 +12,7 @@ import {
   litFragment,
 } from '../shaders/drawings/headlights';
 import { glideFragment } from '../shaders/drawings/glide';
-import type { DrawingFrame } from './frame';
+import { Marked, OFF_GROUND, type DrawingFrame } from './frame';
 import {
   beamUniforms,
   drawHeadlights,
@@ -98,7 +98,7 @@ it('packs a beam from the front of each vehicle, the way it goes', () => {
   expect(y! / 8).toBeCloseTo(25);
   expect([fx, fy]).toEqual([1, 0]);
   expect(off).toBeGreaterThan(0.5);
-  expect(reach).toBe(24);
+  expect(reach).toBeCloseTo(24, 0);
   // It goes along with the vehicle.
   packed([car(1, 0)]);
   expect(out[0]! - x!).toBeCloseTo(8);
@@ -176,7 +176,13 @@ it('asks for no program and no target without a beam', () => {
   expect(optionalProgram).not.toHaveBeenCalled();
   expect(spies.draw).not.toHaveBeenCalled();
   const none = 'none' as unknown as WebGLTexture;
-  expect(beamUniforms(none)).toEqual({ u_beams: none, u_beamed: 0, u_wash: none, u_washed: 0 });
+  expect(beamUniforms(none)).toMatchObject({
+    u_beams: none,
+    u_beamed: 0,
+    u_wash: none,
+    u_washed: 0,
+  });
+  expect(beamUniforms(none)).toMatchObject({ u_lost: none, u_kept: none, u_losing: 0 });
 });
 
 it('passes on the colored light of the screens, for the one frame that has it', () => {
@@ -198,6 +204,12 @@ it('draws all beams in one go, lights the picks from a copy, and leaves them bou
   // Whoever glides is dark again once it is gone.
   drawHeadlights(gl, programs, targets, frame([]));
   expect(beamUniforms('none').u_beamed).toBe(0);
+});
+
+it('leaves out what hangs over the street, as the top of a billboard on a flat map', () => {
+  drawHeadlights(gl, programs, targets, frame([car(0, 0)]));
+  const { stencilFunc } = gl as unknown as Record<string, ReturnType<typeof vi.fn>>;
+  expect(stencilFunc!.mock.calls).toEqual([['NOTEQUAL', Marked.trees | Marked.stands, OFF_GROUND]]);
 });
 
 it('keeps its target until the screen has another size, or the context is lost', () => {

@@ -5,6 +5,7 @@ import { LifeBuilder } from '../life/geometry';
 import type { VisibleAgent } from '../life/simulate';
 import { left as tile } from '../life/testing/continuity';
 import type { TileDraw } from '../passes';
+import { HOME_STRIDE } from '../raster/homes';
 import { insidePolygon, metersPerUnit, tileToLngLat, type TilePoint } from '../raster/tile-space';
 import { Homecoming, HOMECOMING, type HomecomingScene } from './homecoming';
 import type { Touch } from './touches';
@@ -37,7 +38,8 @@ const setUp = (houses: House[], walls: TilePoint[][] = []) => {
   const homes = Float32Array.from(
     houses.flatMap(({ x, y }, i) => {
       const [center] = inTile([{ x: x + SIZE / 2, y: y + SIZE / 2 }]);
-      return [i + 1, center!.x, center!.y, 100 + i];
+      const record = new Array<number>(HOME_STRIDE).fill(0);
+      return Object.assign(record, [i + 1, center!.x, center!.y, 100 + i]);
     }),
   );
   const lit = houses.map((house) => house.lit);

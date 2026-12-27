@@ -5,6 +5,7 @@ import { createTexture, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { sample } from '../life/random';
 import type { TileDraw } from '../passes';
+import { HOME_STRIDE } from '../raster/homes';
 import { metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import { televisionPicture } from '../shaders/drawings/homes';
 import { CLOCK, Homes, HOMES_WIDE, HouseClock, hushed, reached, type HomesScene } from './homes';
@@ -51,7 +52,17 @@ const street = (seeds: readonly number[] = SEEDS, apart = 1): TileDraw[] => [
     tile,
     mesh: {
       homes: Float32Array.from(
-        seeds.flatMap((seed, i) => [i + 1, MIDDLE + (i * apart) / meters, MIDDLE, seed]),
+        seeds.flatMap((seed, i) => [
+          i + 1,
+          MIDDLE + (i * apart) / meters,
+          MIDDLE,
+          seed,
+          0,
+          0,
+          0,
+          0,
+          0,
+        ]),
       ),
     } as unknown as TileDraw['mesh'],
   },
@@ -174,7 +185,7 @@ describe('the homes', () => {
     let asked = 0;
     const { mesh } = tiles[0]!,
       records = mesh.homes!;
-    Object.defineProperty(records, 'length', { get: () => (asked++, 20 * 4) });
+    Object.defineProperty(records, 'length', { get: () => (asked++, 20 * HOME_STRIDE) });
     let now = 0;
     const tell = (over: Partial<HomesScene>) => {
       asked = 0;

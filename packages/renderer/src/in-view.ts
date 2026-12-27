@@ -26,7 +26,8 @@ import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';
 import { metersPerCssPx, type GridPlacement } from './grid';
 import { showerOver, type Cloudburst } from './life/cloudburst';
-import { CellBit, STREETLIGHT } from './life/config';
+import { CellBit } from './life/config';
+import { POOLS } from './life/light-sources';
 import { DRIFTS, driftSeason, driftUnder } from './life/drifts';
 import type { StreetFixture } from './life/fixtures';
 import { FLOOD, floodAt, type FloodView } from './life/flood';
@@ -446,7 +447,7 @@ function hardwareShown(
   const clear = (at: Point) =>
     within(bounds, at) && classAt(read, ...read.toCell(...at)) !== leaves;
   // The brighter half of a lamp's light reaches the screen from so far off it.
-  const pool = spread(bounds, STREETLIGHT.radius / 2);
+  const pool = spread(bounds, POOLS.streetlight.reach / 2);
   for (const fixture of fixtures) {
     if (fixture.kind === 'flagpole') {
       if ((!streets || meters <= FITS.standing) && clear(fixture.base)) seen.add('furniture');

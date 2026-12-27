@@ -1,4 +1,5 @@
 /** The light of many small lamps, and the colors that run through them. */
+import { groundLight, seenOf, SOURCES } from '../../life/light-sources';
 import type { Ink, Stage } from '../../scenes/stage';
 
 /**
@@ -31,6 +32,10 @@ function kernelOf({ wide, tall, cols }: Stage, halves: number): Kernel {
   }
   return kernel;
 }
+const under = (name: 'parol' | 'star' | 'held' | 'string') => seenOf(groundLight(SOURCES[name], 0));
+/** How bright the ground looks right under each, 0-1: they are there to be seen, and light little. */
+export const GLIMMERS = { parol: under('parol'), star: under('star'), held: under('held'), string: under('string') }; // prettier-ignore
+
 /** `Stage.glow` for hundreds of them at once: from the middle of a character, and worked out only once. */
 export function shine(
   stage: Stage,

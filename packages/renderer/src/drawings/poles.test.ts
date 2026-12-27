@@ -3,7 +3,8 @@ import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
 import { Moves } from '../shaders/drawings/streets';
 import { KINDS, Upright } from '../shaders/drawings/upright';
-import { createPoles, leansOver, POLE, raisePoles, raiseSignals } from './poles';
+import { POLE } from '../life/pole-heights';
+import { createPoles, leansOver, raisePoles, raiseSignals } from './poles';
 import type { Shown } from './signals';
 import { tileAround, UPRIGHT_STRIDE } from './upright';
 

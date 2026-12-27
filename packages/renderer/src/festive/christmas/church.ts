@@ -18,7 +18,7 @@ import {
 import { goer, sheet, TARPS, yields } from '../shelter';
 import type { FestiveFrame } from '../types';
 import type { Hours } from './hours';
-import { GOLD, RED, shine, WARM, WHITE } from './light';
+import { GLIMMERS, GOLD, RED, shine, WARM, WHITE } from './light';
 import { parol } from './parol';
 import type { Church } from './churches';
 
@@ -68,7 +68,7 @@ export function stream(
       const [px, py] = [x + ux * along - uy * aside, y + uy * along + ux * aside];
       const angle = Math.atan2(uy * way, ux * way);
       const ink = LIGHTS[Math.floor(stage.dice(own, 93) * LIGHTS.length)]!;
-      shine(stage, px, py, 4.5, ink, 0.7);
+      shine(stage, px, py, 4.5, ink, GLIMMERS.held);
       if (
         !isGone(stage) &&
         goer(
@@ -277,7 +277,8 @@ const CRIB_INKS: Readonly<Record<string, Ink>> = {
 export function crib(stage: Stage, x: number, y: number, night: number, cheer: number) {
   if (!stage.sees(x, y, 12)) return;
   const breath = 0.9 + 0.1 * Math.sin(stage.time * 1.4);
-  if (night > 0.3) stage.glow(x, y + 1, 7 + 5 * cheer, WARM, (0.8 + 0.4 * cheer) * night * breath);
+  if (night > 0.3)
+    stage.glow(x, y + 1, 7 + 5 * cheer, WARM, (0.8 + 0.4 * cheer) * night * breath, 2.2);
   const { wide, tall } = stage;
   const on = On.lit;
   if (wide > 0.9) {
