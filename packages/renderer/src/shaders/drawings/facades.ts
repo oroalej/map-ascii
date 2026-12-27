@@ -21,6 +21,7 @@ import { roomGlsl } from '../../life/rooms';
 import { cutGlsl } from '../../power/mark';
 import { asVec3, drawingGlsl, letter, letters } from '../drawings';
 import { leaningGlsl, Shown, tiltGlsl } from '../tilt';
+import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { homeGlowGlsl, homeRoomGlsl } from './homes';
 import { lampQuarterGlsl, shopLampGlsl } from './lamplight';
@@ -85,6 +86,8 @@ const BRICKS = {
   m: ['8', '8', Made.metal],
   ';': ['o', 'o', Made.lamp],
 } as const;
+/** How much light a wall that somebody described has by day at the least, of 1 in the sun. */
+export const SHADE = 0.85;
 const codes = Object.keys(BRICKS);
 const code = (brick: keyof typeof BRICKS) => codes.indexOf(brick);
 /**
@@ -439,6 +442,8 @@ ${layWallGlsl}
   else if (!lies && way < 0.0 && (glyph == '[' || glyph == ']')) glyph = glyph == '[' ? ']' : '[';
 
   float lit = dot(n, u_sun), light = paint.a * (lit > 0.0 ? 0.8 + 0.2 * lit : 0.7 + 0.1 * lit);
+  // The colors that somebody described are to be told apart by day in the shade too.
+  if (known >= 0) light = max(light, ${float(SHADE)} * (1.0 - u_night));
   // What it is built of: most walls are plastered; houses are of boards, bare blocks or woven bamboo too.
   uint built = own >> 9u & 7u;
   vec3 plaster = church ? mix(PLASTER[own & 7u], fullOf(u_look[cls].rgb), 0.6) * air : mix(PLASTER[own & 7u] * air, paint.rgb, 0.15), ink;
