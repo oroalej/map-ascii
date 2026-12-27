@@ -25,7 +25,7 @@ export const LAMP_SHADE = {
   /** By how much the last of them has to outshine the next, or it fades: else one would jump to where the other is. */
   ahead: 0.3,
   /** From how much light on there is one, to where it is all there. */
-  from: [0.04, 0.2],
+  from: [0.03, 0.14],
   /** The dark of the one that a full moon throws, where no lamp outshines it. */
   moon: 0.75,
   /** Whoever stands nearer than this to a light that moves with them, m, carries it. */

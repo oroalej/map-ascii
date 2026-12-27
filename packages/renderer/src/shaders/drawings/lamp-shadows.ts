@@ -20,8 +20,8 @@ const INK = [0.19, 0.23, 0.38] as const;
 const THICK = 0.42;
 /** So many looks for a wall between the light and somebody, and along their shadow. */
 const LOOKS = { light: 10, shadow: 6 } as const;
-/** From how near to a light's reach, of it, its shadows fade, to where they are gone. */
-const FADES = [0.6, 0.98] as const;
+/** From how near to a light's reach, of it, its shadows fade, to where they are gone: a little past it. */
+const FADES = [0.85, 1.05] as const;
 
 export const lampShadeVertex = /* glsl */ `#version 300 es
 precision highp float;
