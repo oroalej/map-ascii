@@ -56,18 +56,6 @@ const STARS: readonly (readonly [from: number, rows: readonly string[]])[] = [
     '  /   #   \\  ',
     '      v      ',
   ]],
-  // prettier-ignore
-  [12, [
-    '        ^        ',
-    '   \\   /#\\   /   ',
-    '    \\%%%#%%%/    ',
-    '    %#%%#%%#%    ',
-    '<===##%%@%%##===>',
-    '    %#%%#%%#%    ',
-    '    /%%%#%%%\\    ',
-    '   /   \\#/   \\   ',
-    '        v        ',
-  ]],
 ];
 /** Of each character of those: how far from the middle, 0-1, and where round it, 1-2. */
 const SPOTS = STARS.map(([, rows]) => {

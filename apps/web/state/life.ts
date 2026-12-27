@@ -70,6 +70,9 @@ export const WIND_CHOICES: readonly WindChoice[] = ['live', ...WIND_STRENGTHS];
 /** The menu's choices of rain: the city's showers as they come, none, a dry gray sky, or one kind that stays. */
 export const RAIN_CHOICES: readonly RainChoice[] = ['live', 'none', 'overcast', ...RAIN_KINDS];
 
+/** What the menu offers to come down: a storm is the hardest rain there, and brings its own wind. */
+export type SkyRain = RainChoice | 'storm';
+
 /**
  * The life layer's settings (SPEC.md §4 "Life layer"): a viewer preference, not view state, so
  * it is remembered in this browser rather than mirrored in the URL. Only the month is the other way
@@ -80,8 +83,11 @@ export type LifePrefs = {
   time: TimeChoice;
   /** How often a time was picked on this page: a sunrise or sunset plays for each. Not remembered. */
   picked?: number;
+  /** A storm is a wind here, whatever `rain` says: it brings its own (`skyRain`, `pickRain`). */
   wind: WindChoice;
   rain?: RainChoice;
+  /** The wind that was chosen before the storm, to go back to: not remembered. */
+  beforeStorm?: WindChoice;
   season?: string;
   /**
    * The month (1–12) whose trees, grass, rivers, fields, wind and showers show, and by which the
@@ -146,6 +152,15 @@ export function pickSeason(
 /** The season for a link to what is shown: only while the hour is its own, which goes along with it. */
 export const seasonInUrl = ({ season, time, fromSeason }: LifePrefs, past: boolean) =>
   !past && fromSeason?.time === time && season !== 'auto' ? season : undefined;
+
+/** The choice of rain that shows: a storm goes before the rain that was chosen without it. */
+export const skyRain = ({ wind, rain }: LifePrefs): SkyRain =>
+  wind === 'storm' ? wind : (rain ?? 'live');
+/** What picking a rain changes: a storm brings its wind along, and any other rain ends the storm. */
+export function pickRain({ wind, beforeStorm }: LifePrefs, choice: SkyRain): Partial<LifePrefs> {
+  if (choice === 'storm') return wind === 'storm' ? {} : { wind: choice, beforeStorm: wind };
+  return { rain: choice, ...(wind === 'storm' && { wind: beforeStorm ?? 'live' }) };
+}
 
 const DEFAULTS: LifePrefs = {
   enabled: true,
