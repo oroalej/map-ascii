@@ -163,7 +163,7 @@ describe('which tree drops one', () => {
 describe('where it lands', () => {
   const free: SpotGround = {
     ...{ quiet: () => true, passes: () => true, lies: () => true },
-    ...{ open: () => true, walks: () => true },
+    ...{ fits: () => true, open: () => true, walks: () => true },
   };
   const one = (over: Partial<ReturnType<typeof roadTreeOf>> = {}) => ({
     ...{ at: { x: 100, y: 212 }, radius: 5, seed: 7, half: 4 },

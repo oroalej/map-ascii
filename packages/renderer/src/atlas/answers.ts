@@ -9,6 +9,7 @@ import type { Feel } from '../life/tap';
 import { prevailingWind, windStrength } from '../life/wind';
 import type { ChurchBells } from '../church-bells';
 import type { Breaking } from '../touch/branch';
+import type { Strain } from '../touch/strain';
 import type { Chickens } from '../touch/chickens';
 import type { LittleClouds } from '../touch/cloud';
 import type { Fireflies, FireflyScene } from '../touch/fireflies';
@@ -30,6 +31,9 @@ export class AnswersState {
 
   /** The trees that lose a branch in a storm. */
   breaking: Breaking | undefined;
+
+  /** How often each tree has been clicked by now. */
+  strain: Strain | undefined;
 
   /** The chickens beside the houses. */
   chickens: Chickens | undefined;

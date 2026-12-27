@@ -64,7 +64,7 @@ function looseOf({ tree, chance }: TouchScene): Loose {
 const TURNS = ["'~,~,", "\"'~',", '*~"~,'] as const;
 const PETAL_TURNS = "*'+'.";
 /** The trees with birds in them, how many, how long they are seen, s, and how fast they get away. */
-const BIRDS = { share: 0.4, count: [2, 4], seconds: 2.5, speed: 3.5, faster: 2.8 } as const;
+export const BIRDS = { share: 0.4, count: [2, 4], seconds: 2.5, speed: 3.5, faster: 2.8 } as const;
 /** The trees that drop one; its fall, its bounce, how it rolls and how it lies, s. */
 const FRUIT = {
   share: 0.1,
@@ -96,7 +96,7 @@ export const swing = (age: number) =>
 const one = <T>(of: readonly T[], share: number) => of[Math.floor(share * of.length)]!;
 
 /** The middle of the crown round the click, m from it, and how far it reaches: looked up eight ways. */
-function crownOf({ kindAt }: TouchedGround) {
+export function crownOf({ kindAt }: TouchedGround) {
   const ends = Array.from({ length: 8 }, (_, i) => {
     const [x, y] = [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)];
     let far = 0;
@@ -111,7 +111,7 @@ function crownOf({ kindAt }: TouchedGround) {
 }
 export type Crown = ReturnType<typeof crownOf>;
 /** One thing that comes out of it, and until when, s. */
-type Part = { until: number; draw: (pen: Pen) => void };
+export type Part = { until: number; draw: (pen: Pen) => void };
 
 /** One leaf, which comes down over the lower rim: `side` 0-1 is where, from the right to the left. */
 export function leaf(
@@ -163,7 +163,11 @@ export function leaf(
 }
 
 /** One bird, that bursts out `turn` way and bends off a little. */
-function flushed({ east, south, radius }: Crown, turn: number, dice: (k: number) => number): Part {
+export function flushed(
+  { east, south, radius }: Crown,
+  turn: number,
+  dice: (k: number) => number,
+): Part {
   const [after, bend] = [0.05 + 0.25 * dice(0), 0.5 * (dice(1) - 0.5)];
   return {
     until: after + BIRDS.seconds,
@@ -263,13 +267,17 @@ function drop({ east, south, radius }: Crown, turn: number, dice: (k: number) =>
   };
 }
 
-/** What comes out of the crown: with each click fewer leaves, and birds only the first time. */
+/**
+ * What comes out of the crown: with each click fewer leaves, until a bough of it gives way, and birds
+ * only the first time.
+ */
 function falling(ground: TouchedGround, scene: TouchScene): Part[] {
   const { again, chance } = scene;
   const crown = crownOf(ground);
   const [wide] = characterMeters(ground, scene);
   const diceOf = (of: number) => (k: number) => chance(100 * of + k);
-  const most = between(LEAVES.count, chance(1)) * LEAVES.left ** again;
+  const fewer = LEAVES.left ** (scene.creaks ? 0 : again);
+  const most = between(LEAVES.count, chance(1)) * fewer;
   // Fewer off a tree that has dropped most of its leaves, unless it is in flower.
   const { leaves = 1, flowers = 0 } = scene.tree?.now ?? {};
   const room = Math.min(1, crown.radius / wide / LEAVES.full);
@@ -329,6 +337,7 @@ export const shakeTree: React = (ground, scene) => {
       kind: 'crown',
       leaves: Math.max(leaves, flowers),
       ...(scene.drips && { drips: scene.drips }),
+      ...(scene.creaks && { creaks: true as const }),
     },
   };
 };

@@ -207,6 +207,10 @@ it('rustles as full as the tree is, and creaks where it is bare', () => {
   expect(names(shake(0.65))).toEqual(['shake']);
   expect(names(shake(0.2))).toEqual(['shake', 'creak']);
   expect(shake(0)[1]!.gain).toBeGreaterThan(shake(0.3)[1]!.gain!);
+  // A bough that is about to break off creaks the loudest, however many leaves there are.
+  const gives = answer({ kind: 'crown', leaves: 1, creaks: true, ...at });
+  expect(names(gives)).toEqual(['shake', 'creak']);
+  expect(gives[1]!.gain).toBeGreaterThan(shake(0)[1]!.gain!);
 });
 
 it('lets the drops patter down off a wet tree', () => {

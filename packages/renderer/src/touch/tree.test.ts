@@ -191,3 +191,14 @@ it('shakes the dust off a tree by a dirt road: less with each click, and none of
   for (const none of [{ tree }, { tree, dust: 0 }, { tree: { ...tree, dusty: 0 }, dust: 1 }])
     expect(grains(none)).toBeLessThan(1);
 });
+
+it('lets go of as many leaves as at first when a bough gives way', () => {
+  const [spent, creaking] = [undefined, true].map((creaks) =>
+    mean(SEEDS.map((seed) => most(click(5, seed, { again: 3, ...(creaks && { creaks }) })))),
+  );
+  expect(creaking!).toBeGreaterThan(2 * spent!);
+  const reply = (more: Partial<TouchScene>) =>
+    shakeTree(groundFrom(crown(4)), sceneOf({ zoom: 19.6, ...more }))!.reply;
+  expect(reply({ creaks: true })).toMatchObject({ kind: 'crown', creaks: true });
+  expect(reply({})).not.toHaveProperty('creaks');
+});

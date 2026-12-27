@@ -3,6 +3,7 @@ import type { DialogueProfile, EmojiMood } from '@atlas/shared';
 import { lngLatToTile, MERCATOR_METERS, tileToLngLat } from '../../raster/tile-space';
 import { BACKS_AWAY, Bystanders, type Heard, LOOKS } from '../bystander';
 import { Dazzle, type LifeLight } from '../dazzle';
+import type { Bough } from '../bough-spots';
 import { EMOJI } from '../emoji';
 import { EventTaps } from '../event-taps';
 import { inTile } from '../geometry';
@@ -24,6 +25,9 @@ import type { VisibleAgent } from '../visible-agent';
 import { eventScope } from './events';
 import type { LifeWorld } from './life-world';
 import { hushAlarm } from './noise';
+
+/** So many of those within so many m of its crown look up at a tree that creaks. */
+const LOOKS_UP = { reach: 5, most: 2 } as const;
 
 export function signalStreets(world: LifeWorld): SignalStreets {
   const { clock, emojiClock } = world;
@@ -215,6 +219,39 @@ export function tapPeople(
     world.worksCues?.react(target.owner, world.emojiClock, mood, duration);
     world.crowds?.cues?.react(target.owner, world.emojiClock, mood, duration);
   }
+}
+
+/** Whether anybody at all was seen so near a place in meters of a tile, at the last look. */
+export const nearby = (
+  { tapSources }: LifeWorld,
+  life: TileLife,
+  at: { x: number; y: number },
+  reach: number,
+) =>
+  !!tapSources?.latest().some((target) => {
+    if (!target || target.agent.kind === 'bird' || target.agent.prop === 'branch') return false;
+    const { x, y } = lngLatToTile(life.tile, target.agent.lng, target.agent.lat);
+    return Math.hypot(x / life.perMeter - at.x, y / life.perMeter - at.y) <= reach;
+  });
+/** Whoever stands about so near a place goes to stand somewhere else, before something comes down there. */
+export function clearsAway(
+  world: LifeWorld,
+  life: TileLife,
+  at: { x: number; y: number },
+  reach: number,
+) {
+  for (const g of life.gatherers) {
+    if (Math.hypot(g.x / life.perMeter - at.x, g.y / life.perMeter - at.y) > reach) continue;
+    if (!standsFree(world, life, g) || life.engaged(g)) continue;
+    life.shoo(g, false);
+    life.requestEmoji(g, 'person', 'rushing', world.emojiClock);
+  }
+}
+
+/** A bough of a clicked tree gives way: whoever is near looks up at first, and then it comes down. */
+function tapBough(world: LifeWorld, bough: Bough) {
+  if (bough.does === 'breaks' && world.branches.shaken(bough)) return;
+  tapPeople(world, { at: [...bough.at] }, bough.radius + LOOKS_UP.reach, LOOKS_UP.most, 'curious');
 }
 
 /** How an animal takes a click, or nothing if it wasn't on one. */
@@ -644,6 +681,7 @@ export function resolveTaps(
   zoom = 19,
   rain = 0,
 ) {
+  for (const { bough } of taps ?? []) if (bough) tapBough(world, bough);
   world.tapReceipts =
     taps?.length && world.tapSources
       ? taps.slice(0, 4).map((tap) =>
