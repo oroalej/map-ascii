@@ -143,6 +143,18 @@ describe('standBody', () => {
           isWhole(standBody(flatFigure(name), name, angle, [0.3, 0.5], lean, [0, 1.4]));
     }
   });
+  it('keeps the shoulders of whoever rides beside their one head, however far they lean', () => {
+    for (const name of ['motorcycle', 'bicycle', 'tricycle', 'pedicab'] as const)
+      for (const lean of LEANS)
+        for (const facing of ARTS[name].find((arts) => arts.length)!.keys()) {
+          const flat = flatFigure(name, facing);
+          const seen = standBody(flat, name, 0, [0.3, 0.5], lean, [0, 1.4]);
+          const count = ({ cells }: Stamp, glyph: string) =>
+            [...cells].filter((code, i) => !(i & 1) && code === LETTERS.indexOf(glyph)).length;
+          for (const glyph of '@8')
+            expect([name, lean, glyph, count(seen, glyph)]).toEqual([name, lean, glyph, count(flat, glyph)]); // prettier-ignore
+        }
+  });
   it('has a stall under an awning on posts, and what it sells lower down', () => {
     const flat = flatFigure('cart');
     const seen = (lean: Lean) => textOf(standBody(flat, 'cart', 0, [0.3, 0.5], lean, [0, 2.2]));
