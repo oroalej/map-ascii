@@ -150,3 +150,21 @@ it('says what a click called for, and where that is if it is not right there', (
   tell({ on: 'rain', said: 'full' });
   expect(status()).toMatch(/as many clouds/);
 });
+
+it('says how again once what a click called for is there', () => {
+  vi.useFakeTimers();
+  try {
+    show();
+    const place = () => ({ from: [123.2, 13.6], at: [123.2, 13.6] }) as const;
+    tell({ on: 'garbage', said: 'comes', place: place() });
+    act(() => void vi.advanceTimersByTime(80_000));
+    // Another one.
+    tell({ on: 'garbage', said: 'comes', place: place() });
+    act(() => void vi.advanceTimersByTime(80_000));
+    expect(status()).toMatch(/on its way/);
+    act(() => void vi.advanceTimersByTime(20_000));
+    expect(status()).toMatch(/^Click a street, and the garbage truck/);
+  } finally {
+    vi.useRealTimers();
+  }
+});

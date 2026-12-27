@@ -40,7 +40,7 @@ export const stepOrders = (
     if (!answer && now - asked < PATIENCE * 1000) return true;
     const { state, at } = answer ?? { state: 'none' as const };
     if (at) {
-      answers.touches?.add([modules.touch!.calledFor(at)], now);
+      answers.touches?.add([modules.touch!.calledFor(kind, at)], now);
       atlas.drawDirty = true;
       const [west, south, east, north] = viewBounds(atlas);
       const inside = at[0] > west && at[0] < east && at[1] > south && at[1] < north;

@@ -2,6 +2,7 @@
 
 import type { Tool, ToolChange, ToolSaid } from '@atlas/renderer';
 import { localMetricProjection } from '@atlas/shared';
+import { useEffect } from 'react';
 import { useMouse } from '@/lib/screen';
 import { useAtlasInstance } from '@/state/store';
 import { useToolStore } from '@/state/tools';
@@ -39,11 +40,13 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
   },
   garbage: {
     how: 'a street, and the garbage truck comes ringing its bell.',
-    comes: 'The garbage truck is on its way to the marked spot{off}. It can take a minute.',
+    comes: 'The garbage truck is on its way to the marked spot{off}. It can take a minute or two.',
     none: 'No street there that the truck gets to. Try another one.',
     full: 'That is as many garbage trucks as there can be. Wait until one has left.',
   },
 };
+/** For how long it says that something comes, ms: by then that is there. */
+const LASTS = { comes: 90_000, slow: 180_000 };
 /** So near to the click, m, nobody has to be told where it is. */
 const BESIDE = 25;
 const WAYS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
@@ -61,6 +64,14 @@ export function ToolStatus() {
   const { on, said, place, cloud } = useToolStore();
   const atlas = useAtlasInstance((s) => s.atlas);
   const mouse = useMouse();
+  useEffect(() => {
+    if (said !== 'comes' && said !== 'slow') return;
+    const timer = setTimeout(
+      () => useToolStore.setState({ said: undefined, place: undefined }),
+      LASTS[said],
+    );
+    return () => clearTimeout(timer);
+  }, [on, said, place]);
   if (!on)
     return cloud ? (
       <MapNote text={`${mouse ? 'Click' : 'Tap'} the map to send the rain cloud away.`} />

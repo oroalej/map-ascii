@@ -1,7 +1,9 @@
 /**
  * Where something that a visitor called for will be (SPEC.md §4 "Set off"): corners round the place,
- * which close in on it once and then blink until it is on its way.
+ * which close in on it once and then blink until it is on its way, and a bubble that says what it is.
  */
+import type { EmojiMood } from '@atlas/shared';
+import type { OrderKind } from '../life/orders';
 import { easeOut, faded } from './ink';
 import type { Touch } from './touches';
 
@@ -21,8 +23,19 @@ const CALLED = {
   colors: [0xffd166, 0x8f7434],
 } as const;
 
-export function calledFor(at: readonly [number, number]): Touch {
+const MOODS: Record<OrderKind, EmojiMood> = {
+  accident: 'watch',
+  repair: 'roadwork',
+  train: 'train',
+  garbage: 'garbage',
+};
+
+export function calledFor(kind: OrderKind, at: readonly [number, number]): Touch {
   return {
+    bubble: {
+      ...{ subject: 'spot', mood: MOODS[kind], from: CALLED.comes, to: CALLED.seconds },
+      ...{ up: 2, sign: true, afar: true },
+    },
     ...{ at, seconds: CALLED.seconds, layer: 'over', above: true, fore: true, key: 'called' },
     draw({ age, wide, tall, mark }) {
       const far = CALLED.from + (CALLED.to - CALLED.from) * easeOut(age / CALLED.comes),

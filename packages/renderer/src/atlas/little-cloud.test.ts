@@ -116,7 +116,7 @@ it('parks clouds that another click sends off, and all of them leave with today'
   expect(heard()).toMatchObject([{ comes: true }, { comes: true }, { comes: false, lng: 123 }]);
   run(3);
   expect(answers.showers.filter(({ rain }) => rain === 1)).toHaveLength(1);
-  atlas.timeline.playbill.story = {} as never;
+  Object.assign(atlas.timeline.playbill, { story: {} });
   run(3);
   expect(answers.showers.filter(({ rain }) => rain > 0)).toEqual([]);
 });

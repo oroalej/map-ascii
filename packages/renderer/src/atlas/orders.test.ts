@@ -18,7 +18,7 @@ function map(on: string | null = 'accident') {
     tools: { on },
     camera: { lng: 123.5, lat: 13.5, zoom: 18 },
     answers: { touches: { add } },
-    modules: { touch: { calledFor: (at: unknown) => ({ at }) } },
+    modules: { touch: { calledFor: (kind: string, at: unknown) => ({ kind, at }) } },
   } as unknown as AtlasState;
   atlas.orders.add('accident', AT, 0);
   return { atlas, add, say, step: (now: number) => stepOrders(atlas, now, say) };
@@ -41,7 +41,7 @@ it('sends a click along until there is an answer, and marks where it will be', (
   answer({ state: 'comes', at });
   step(1200);
   expect(atlas.orders.waiting).toEqual([]);
-  expect(add).toHaveBeenCalledExactlyOnceWith([{ at }], 1200);
+  expect(add).toHaveBeenCalledExactlyOnceWith([{ kind: 'accident', at }], 1200);
   expect(say).toHaveBeenCalledExactlyOnceWith('comes', { from: AT, at });
   expect(flyTo).not.toHaveBeenCalled();
 });
