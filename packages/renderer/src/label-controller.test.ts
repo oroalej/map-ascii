@@ -4,7 +4,7 @@ import * as grid from './grid';
 import * as candidates from './label-candidates';
 import { AtlasLabels, type NameLift } from './label-controller';
 import { LabelRank } from './labels';
-import { labelMemory, labelObstacles, labelsCoverPoint } from './passes';
+import { labelMemory, labelObstacles, labelsCoverPoint, namesAtPoint } from './passes';
 import type { CellTargets, GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 import type { GridPlacement, View } from './grid';
@@ -456,6 +456,13 @@ describe('names on roofs that lean', () => {
     const grid = { ...at.grid, cellWidth: view.labelDev.w, cellHeight: view.labelDev.h };
     for (const { left, top, width, height } of after)
       expect(labelsCoverPoint(targets, [left + width / 2, top + height / 2], 1, grid)).toBe(true);
+    // It is known whose name is where, wherever it has moved to.
+    const [first, last] = after.map(({ left, top, width, height }) =>
+      namesAtPoint(targets, [left + width / 2, top + height / 2], 1, grid),
+    );
+    expect([first, last].flat().sort()).toEqual([hall.id, elm.id].sort());
+    expect(namesAtPoint(targets, [after[0]!.left - 20, after[0]!.top], 1, grid)).toEqual([]);
+    expect(namesAtPoint(targets, [-50, 2], 1, grid)).toEqual([]);
   });
 
   it('keeps it where it is until its roof is well past the next cell, and puts it back at the end', () => {

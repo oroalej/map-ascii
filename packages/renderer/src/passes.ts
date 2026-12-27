@@ -284,6 +284,27 @@ export function labelsCoverPoint(
   );
 }
 
+/** The features whose names are at a point, but for those that run along a street. */
+export function namesAtPoint(
+  targets: CellTargets,
+  point: readonly [number, number],
+  dpr: number,
+  grid: PickingGrid,
+): number[] {
+  const overlay = overlays.get(targets)?.overlay;
+  if (!overlay?.placements) return [];
+  const col = Math.floor((point[0] * dpr + grid.shiftX) / grid.cellWidth),
+    row = Math.floor((point[1] * dpr + grid.shiftY) / grid.cellHeight);
+  if (col < 0 || row < 0 || col >= overlay.cols || row >= overlay.rows) return [];
+  if (!overlay.glyphs[row * overlay.cols + col]) return [];
+  return [...overlay.placements]
+    .filter(
+      ([, { left, top, width, height }]) =>
+        col >= left && col < left + width && row >= top && row < top + height,
+    )
+    .map(([id]) => id);
+}
+
 /**
  * Rasterize the region's own features (from their coarser tiles) and then the view's tiles into
  * the cell targets, once per cell and once at `SUB` samples per cell.

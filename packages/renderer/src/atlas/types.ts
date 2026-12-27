@@ -302,7 +302,10 @@ export type AtlasEventMap = {
     feature: FeatureInfo | null;
     point: [number, number] | null;
   };
-  /** A click or tap, on an interactive feature or on nothing. */
+  /**
+   * A click or tap, on an interactive feature or on nothing: also where somebody or something in that
+   * feature took it. `feature` is null then.
+   */
   click: {
     featureId: string | null;
     feature: FeatureInfo | null;
