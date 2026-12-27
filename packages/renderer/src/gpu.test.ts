@@ -143,7 +143,7 @@ it.each([false, true])(
       4,
       4,
       packed ? gl.SHORT : gl.FLOAT,
-      false,
+      packed,
       0,
       0,
     );

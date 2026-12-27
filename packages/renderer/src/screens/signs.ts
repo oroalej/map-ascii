@@ -11,6 +11,7 @@ import { subAt } from '../shaders/drawings/shown';
 import { boardsGlsl } from '../shaders/drawings/walls';
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
+import { packedGlsl } from '../shaders/packed';
 import { Shown, tiltGlsl } from '../shaders/tilt';
 import { Made, WASH } from './shaders';
 
@@ -32,7 +33,7 @@ export const signVertex = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-layout(location = 0) in vec4 a_who;   // raster/wall-records.ts
+layout(location = 0) in vec4 a_who;   // raster/wall-records.ts, as shares (shaders/packed.ts)
 layout(location = 1) in vec2 a_more;
 uniform vec4 u_place;                 // tile units to canvas px: scale, offset
 uniform vec2 u_box;
@@ -42,11 +43,12 @@ uniform float u_perMeter;
 flat out vec4 v_wall;                 // both ends, canvas px, the one that its boards begin at first
 flat out vec2 v_out;                  // the way it faces
 flat out ivec3 v_boards;              // how long it is and each board, in characters; its building's dice
-${tiltGlsl}${cellHashGlsl}${boardsGlsl}
+${packedGlsl}${tiltGlsl}${cellHashGlsl}${boardsGlsl}
 void main() {
-  vec2 a = a_who.xy * u_place.xy + u_place.zw, b = a_who.zw * u_place.xy + u_place.zw;
-  vec2 along = normalize(b - a), heart = 0.5 * (a_who.xy + a_who.zw);
-  int more = int(a_more.y + 0.5);
+  vec4 who = shorts(a_who);
+  vec2 a = who.xy * u_place.xy + u_place.zw, b = who.zw * u_place.xy + u_place.zw;
+  vec2 along = normalize(b - a), heart = 0.5 * (who.xy + who.zw);
+  int more = int(shorts(a_more.xyxy).y);
   v_out = vec2(along.y, -along.x);
   int axis = liesFlat((0.5 * (a + b) - u_tilt.xy) / u_box, abs(v_out) * u_box) ? 0 : 1;
   int length_ = max(int(abs(b[axis] - a[axis]) / u_box[axis] + 0.5), 1);

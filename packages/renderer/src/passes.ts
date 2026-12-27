@@ -120,6 +120,7 @@ import type { WindNow } from './life/wind';
 import type { LotsNow } from './life/empty-lots';
 import type { YearNow } from './life/year';
 import type { Shed } from './storm/carpet';
+import { MOST_SHORT } from './shaders/packed';
 import type { Theme } from './theme';
 import { fixturesOf } from './fixture-cache';
 import type { TileId } from './tiles';
@@ -327,7 +328,7 @@ export function cellPass(
         u_matrix: regionMatrices[i]!,
         u_surfaceScale:
           mesh.region.fills.surfaceScale !== undefined
-            ? [mesh.region.fills.surfaceScale, 1 / 32767]
+            ? [mesh.region.fills.surfaceScale * MOST_SHORT, 1]
             : [1, 1],
       });
       drawGround(gl, mesh.region);
@@ -336,7 +337,9 @@ export function cellPass(
       setUniforms(program, {
         u_matrix: matrices[i]!,
         u_surfaceScale:
-          mesh.fills.surfaceScale !== undefined ? [mesh.fills.surfaceScale, 1 / 32767] : [1, 1],
+          mesh.fills.surfaceScale !== undefined
+            ? [mesh.fills.surfaceScale * MOST_SHORT, 1]
+            : [1, 1],
       });
       drawGround(gl, mesh);
       if (river !== 0 && mesh.banks) {

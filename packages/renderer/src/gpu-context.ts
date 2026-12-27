@@ -21,7 +21,7 @@ import { morphFragment } from './morph';
 import { late, loadLate, type Late } from './late-loader';
 import {
   deleteOptionalPrograms,
-  linking,
+  linksAtOnce,
   optionalProgram,
   type LinkQueue,
 } from './optional-programs';
@@ -249,7 +249,7 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
       const small = SMALL.map(linked);
       if (!small.every(Boolean)) return 'wait';
       if (!holdBoot && late()) {
-        // One large link at a time, so the driver's compiler never has more than one core: once
+        // One large link at a time, so the compiler of a small machine never has more than one core: once
         // the small ones are done, the glyph program, then the select, then the cells' light (from
         // `upgrade` on a cold cache). They start with the first frames, not with the program set: a set
         // that is disposed at once (React's development double mount) never starts them, and a background
@@ -262,6 +262,8 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
         };
         next('glyph');
         const cold = links.finished.has('bootSelect') || now - created >= BOOT_GRACE_MS;
+        // With cores to spare the select compiles beside it.
+        if (parallel && linksAtOnce() > 1) next('select');
         if (linked('glyph')) {
           finish('glyph');
           programs.weak ??= (parallel ? glyphWaitMs : timingOf('glyph')!.readyMs!) > SLOW_LINK_MS;
@@ -338,7 +340,8 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
       },
       upgrade(wanted = false) {
         if (!programs.lite) return false;
-        if (wanted && !timingOf('light') && !linking(programs)) submit('light');
+        // Small enough to compile beside the others.
+        if (wanted && !timingOf('light')) submit('light');
         if (!linked('light')) return false;
         finish('light');
         programs.lite = false;

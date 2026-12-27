@@ -44,6 +44,8 @@ const fixture = vi.hoisted(() => ({
 vi.mock('./optional-programs', () => ({
   optionalProgram: () => fixture.morphProgram,
   linking: () => fixture.linking,
+  compilerMoved: () => !fixture.linking,
+  linkLater: () => false,
 }));
 vi.mock('./bloom', () => ({
   bloomStrength: vi.fn(() => fixture.bloomStrength),

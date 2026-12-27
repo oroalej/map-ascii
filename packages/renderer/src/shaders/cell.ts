@@ -26,6 +26,7 @@ import { ROAD_AREA_ZOOM } from '../glyphs/select';
 import { riverGlsl } from './band';
 import { float } from './float';
 import { cellHashGlsl } from './hash';
+import { packedGlsl } from './packed';
 import { vegetationGlsl } from './vegetation';
 import { BED_RISE_M, BROOK_GRAVEL, RiverPart } from '../life/river-look';
 import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
@@ -38,14 +39,14 @@ export const CROWN_WIND_MAX =
 const WILD = ['trees', 'grass', 'farmland'];
 
 export const cellVertex = /* glsl */ `#version 300 es
-layout(location = 0) in vec2 a_pos;
+layout(location = 0) in vec2 a_pos;  // whole numbers, as shares (packed.ts); so are the next and a_ridge
 layout(location = 1) in vec4 a_meta; // class, height, flags, variant
 layout(location = 2) in uint a_id;
 layout(location = 3) in float a_ridge; // crowns: reach from the trunk; pitched roofs: half their width
 layout(location = 4) in vec4 a_surface; // crowns: x, y, 0, tree (raster/tree-records.ts); roofs: along, across, ridgeHalf, endScale
 
 uniform mat4 u_matrix; // tile units -> cell-grid clip space (affine: the map is flat)
-uniform vec2 u_surfaceScale; // packed roofs: distance meters/step and endScale/step; float surfaces: 1,1
+uniform vec2 u_surfaceScale; // packed roofs, which are shares: the greatest distance, m, and endScale; float surfaces: 1,1
 uniform float u_depth[${MAX_CLASSES}];
 uniform float u_vis[${MAX_CLASSES}]; // 0-1 per class id
 uniform float u_zoom;
@@ -71,13 +72,16 @@ flat out int v_river; // raster/banks.ts RiverPart
 // Features' depths fall in [0.2, 1); anything past 1 is clipped.
 const float SPLIT = 0.2;
 
+${packedGlsl}
 ${cellHashGlsl}
 ${vegetationGlsl}
 
 int maskBit(int mask, int cls) { return cls < 32 ? ((mask >> cls) & 1) : 0; }
 
 void main() {
-  int cls = int(a_meta.x + 0.5);
+  vec4 meta = bytes(a_meta);
+  float ridge = shorts(vec4(a_ridge)).x;
+  int cls = int(meta.x + 0.5);
   bool crown = cls == u_crownClass;
   int tree = crown ? int(a_surface.w + 0.5) : 0;
   vec2 dice = vec2(tree >> 2 & 2047, tree >> 13) / vec2(1024.0, 1023.0);
@@ -86,9 +90,9 @@ void main() {
       gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
       return;
     }
-  vec4 clip = u_matrix * vec4(a_pos, 0.0, 1.0);
+  vec4 clip = u_matrix * vec4(shorts(a_pos.xyxy).xy, 0.0, 1.0);
   // Branches swing in the wind (glyphs/select.ts swayOffset): each vertex by the gust where it
-  // is and its reach from the trunk (a_ridge, tile units), so the tips swing most and the lobes
+  // is and its reach from the trunk (ridge, tile units), so the tips swing most and the lobes
   // move out of step, and spring back in the wake behind a gust.
   if (crown && (u_wind > 0.0 || u_cursorWind.z > 0.0)) {
     vec2 cell = (clip.xy * 0.5 + 0.5) * u_grid;
@@ -96,44 +100,44 @@ void main() {
     vec2 dir;
     front.x = min(combineWind(front.x, u_windDir, cell, dir), ${float(CROWN_WIND_MAX)});
     float cellsPerUnit = length(u_matrix[0].xy * u_grid * 0.5);
-    vec2 sway = swayOffset(a_ridge * cellsPerUnit, front.x, front.y, u_time, float((gl_VertexID + (tree >> 2)) % 13), dir);
+    vec2 sway = swayOffset(ridge * cellsPerUnit, front.x, front.y, u_time, float((gl_VertexID + (tree >> 2)) % 13), dir);
     clip.xy += sway / u_grid * 2.0;
   }
-  // Taller features win within a tier (a_meta.y is height in meters, 0–255).
-  float depth = u_depth[cls] - a_meta.y / 255.0 * ${TIER_STEP * 0.9};
+  // Taller features win within a tier (meta.y is height in meters, 0–255).
+  float depth = u_depth[cls] - meta.y / 255.0 * ${TIER_STEP * 0.9};
   // A terrace is still paving: its sub-meter surface beats the parent plaza without
   // gaining the priority of a roof or covering planted islands.
-  if (cls == ${classId('paving')} && a_meta.w > 0.0) depth -= ${TIER_STEP * 0.01};
+  if (cls == ${classId('paving')} && meta.w > 0.0) depth -= ${TIER_STEP * 0.01};
   // A wall of trees stands between two fields, over whatever outline they have.
-  if (cls == ${classId('trees')} && a_meta.w == ${float(TREE_WALL)}) depth -= ${TIER_STEP * 0.01};
-  if (cls == ${classId('paving')} && a_meta.w == ${float(PavingVariant.override)})
+  if (cls == ${classId('trees')} && meta.w == ${float(TREE_WALL)}) depth -= ${TIER_STEP * 0.01};
+  if (cls == ${classId('paving')} && meta.w == ${float(PavingVariant.override)})
     depth = ${float(pavingOverrideDepth())};
   // High water goes over grass and soil, but under the crowns of the trees that stand in it.
-  if (cls == ${classId('water_area')} && a_meta.w == ${float(RiverPart.flood)}) depth = u_depth[u_crownClass] + ${float(TIER_STEP * 0.5)};
-  if ((int(a_meta.z + 0.5) & ${Flags.crossing}) != 0 && a_meta.y == 0.0) depth -= ${TIER_STEP * 0.01};
+  if (cls == ${classId('water_area')} && meta.w == ${float(RiverPart.flood)}) depth = u_depth[u_crownClass] + ${float(TIER_STEP * 0.5)};
+  if ((int(meta.z + 0.5) & ${Flags.crossing}) != 0 && meta.y == 0.0) depth -= ${TIER_STEP * 0.01};
   // Grounds (no height) go under the grass, parks, and water on them.
-  if (u_ground[cls] == 1 && a_meta.y == 0.0) depth = u_groundDepth;
-  if (a_meta.y == 0.0 && (int(a_meta.z + 0.5) & ${Flags.wild}) != 0 && (${WILD.map((name) => `cls == ${classId(name)}`).join(' || ')})) depth = ${float(wildDepth())};
+  if (u_ground[cls] == 1 && meta.y == 0.0) depth = u_groundDepth;
+  if (meta.y == 0.0 && (int(meta.z + 0.5) & ${Flags.wild}) != 0 && (${WILD.map((name) => `cls == ${classId(name)}`).join(' || ')})) depth = ${float(wildDepth())};
   // Classes outside their zoom band are pushed out of the depth range (clipped).
   float vis = u_vis[cls];
   if (vis <= 0.0) depth = 2.0;
   // Carriageways are 1-cell lines until Place level, then strips of their real width.
-  bool corridor = (int(a_meta.z + 0.5) & ${Flags.corridor}) != 0;
+  bool corridor = (int(meta.z + 0.5) & ${Flags.corridor}) != 0;
   bool carriageway = maskBit(u_roadMask, cls) == 1;
   if (corridor && u_zoom < ${float(ROAD_AREA_ZOOM)}) depth = 2.0;
   if (carriageway && !corridor && u_zoom >= ${float(ROAD_AREA_ZOOM)}) depth = 2.0;
   depth = depth > 1.0 ? 2.0 : SPLIT + (depth + 1.0) * 0.5 * (1.0 - SPLIT);
   gl_Position = vec4(clip.xy, depth, 1.0);
   gl_PointSize = 1.0;
-  v_meta = a_meta;
+  v_meta = meta;
   v_id = a_id;
   v_vis = vis;
   v_surface = crown ? a_surface : a_surface * vec4(vec3(u_surfaceScale.x), u_surfaceScale.y);
   v_crown = crown ? 1 : 0;
-  v_half = a_ridge / ${ROOF_REACH}.0;
+  v_half = ridge / ${ROOF_REACH}.0;
   v_river = cls == ${classId('river_bed')} ? ${RiverPart.bed} :
-    cls == ${classId('water_river')} ? (a_meta.w > 0.0 ? ${RiverPart.brook} : ${RiverPart.water}) :
-    cls == ${classId('water_area')} ? int(a_meta.w + 0.5) : 0;
+    cls == ${classId('water_river')} ? (meta.w > 0.0 ? ${RiverPart.brook} : ${RiverPart.water}) :
+    cls == ${classId('water_area')} ? int(meta.w + 0.5) : 0;
   v_tint = float(tree & 3);
 }
 `;

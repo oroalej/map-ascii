@@ -16,11 +16,12 @@ import {
   signalState,
   type SignalOffsets,
 } from '../life/signals';
-import { optionalProgram } from '../optional-programs';
+import { laterProgram, optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile } from '../raster/tile-space';
 import { LETTERS } from '../shaders/ascii';
 import {
+  fairGroundFragment,
   From,
   Ground,
   farFragment,
@@ -29,6 +30,7 @@ import {
   Mark,
   markFragment,
   Moves,
+  WEATHER,
 } from '../shaders/drawings/streets';
 import { Marked, type DrawingFrame } from './frame';
 import { LOOKS, SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
@@ -53,6 +55,7 @@ vi.mock('../gpu', async (load) => ({
 vi.mock('../shadows', () => ({ drawCasts: vi.fn() }));
 vi.mock('../optional-programs', () => ({
   optionalProgram: vi.fn((_gl, _programs, name: string) => ({ program: name })),
+  laterProgram: vi.fn(),
 }));
 
 const body = {
@@ -564,6 +567,36 @@ it('marks a river that is only a line while it is low or high, and never over a 
     const given = vi.mocked(setChangedUniforms).mock.calls.map(([, values]) => values.u_river);
     expect(given).toContain(river);
   }
+});
+
+it('has the ground without its weather until the whole of it has linked, which only bad weather is in a hurry for', () => {
+  const drawn = (weather: DrawingFrame['weather']) => {
+    for (const mock of [setChangedUniforms, optionalProgram, laterProgram])
+      vi.mocked(mock as () => void).mockClear();
+    drawStreets(gl, programs(), targets, frame(19, { weather }));
+    const name = 'ascii-ground-weather';
+    return {
+      first: vi.mocked(setChangedUniforms).mock.calls[0]![0].program,
+      now: vi.mocked(optionalProgram).mock.calls.some((call) => call[2] === name),
+      later: vi.mocked(laterProgram).mock.calls.some((call) => call[2] === name),
+    };
+  };
+  const fair = { rain: 0, wind: null };
+  expect(drawn(fair)).toEqual({ first: 'ascii-ground', now: false, later: true });
+  vi.mocked(laterProgram).mockReturnValueOnce({ program: 'whole' } as never);
+  expect(drawn(fair).first).toBe('whole');
+  const flood = { level: 0, lowlands: [], mire: { peak: 0.5, age: 9 } };
+  for (const foul of [{ rain: 0.2 }, { wet: 0.1 }, { mist: 0.3 }, { flood }])
+    expect(drawn({ ...fair, ...foul })).toEqual({ first: 'ascii-ground-weather', now: true, later: false }); // prettier-ignore
+});
+
+it('leaves out of the fair ground what the weather gives it, and nothing else', () => {
+  const asked = (source: string) =>
+    [...source.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!);
+  const [whole, fair] = [asked(groundFragment), asked(fairGroundFragment)];
+  expect(whole.filter((name) => !fair.includes(name)).sort()).toEqual(Object.keys(WEATHER).sort());
+  for (const name in WEATHER)
+    expect(fairGroundFragment).toMatch(new RegExp(`const \\w+ ${name} =`));
 });
 
 it('asks for nothing in the ground shader that it is not given', () => {

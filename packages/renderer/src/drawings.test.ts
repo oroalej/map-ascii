@@ -3,10 +3,14 @@ import { drawGround, drawMoving, linkDrawings } from './drawings';
 import type { DrawingFrame } from './drawings/frame';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
-import { linking, optionalProgram } from './optional-programs';
+import { compilerFull, optionalProgram } from './optional-programs';
 import type { Tilt } from './tilt';
 
-vi.mock('./optional-programs', () => ({ optionalProgram: vi.fn(), linking: vi.fn() }));
+vi.mock('./optional-programs', () => ({
+  optionalProgram: vi.fn(),
+  laterProgram: vi.fn(),
+  compilerFull: vi.fn(),
+}));
 
 const gl = {
   createTexture: vi.fn(),
@@ -25,7 +29,7 @@ const camera = (zoom: number) => ({ lng: 123.19, lat: 13.62, zoom });
 const asked = (zoom: number, { failed = '', pending = '', streets = true } = {}) => {
   const names: string[] = [];
   let compiling = false;
-  vi.mocked(linking).mockImplementation(() => compiling);
+  vi.mocked(compilerFull).mockImplementation(() => compiling);
   vi.mocked(optionalProgram).mockImplementation((_gl, _programs, name) => {
     names.push(name);
     compiling ||= name === pending;

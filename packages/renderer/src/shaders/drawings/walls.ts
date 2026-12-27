@@ -5,6 +5,7 @@
  * them, `wall-weather.ts`.
  */
 import { EXTENT } from '../../raster/tile-space';
+import { packedGlsl } from '../packed';
 import { Shown, tiltGlsl } from '../tilt';
 
 /** What the vertex shader tells of its wall. */
@@ -18,7 +19,7 @@ export const leaningWallVertex = (has = '', does = '') => /* glsl */ `#version 3
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-layout(location = 0) in vec4 a_who;   // a wall's ends, tile units, the building on its right
+layout(location = 0) in vec4 a_who;   // as shares (../packed.ts): a wall's ends, tile units, the building on its right
 layout(location = 1) in vec2 a_more;  // its height, m, and what its building's dice are, over one bit
 uniform vec4 u_place;                 // tile units to canvas px: scale, offset
 uniform vec2 u_box;
@@ -28,15 +29,17 @@ flat out vec4 v_wall;                 // both ends, canvas px
 flat out float v_high;
 flat out int v_die;
 flat out ivec3 v_own;                 // the dice of its building, and which of its ends a tile cut
-${tiltGlsl}${has}
+${packedGlsl}${tiltGlsl}${has}
 int cut(vec2 end) { return int(any(equal(end, vec2(0.0))) || any(equal(end, vec2(${EXTENT}.0)))); }
 void main() {
-  vec2 a = a_who.xy * u_place.xy + u_place.zw, b = a_who.zw * u_place.xy + u_place.zw;
+  vec4 who = shorts(a_who);
+  vec2 more = shorts(a_more.xyxy).xy;
+  vec2 a = who.xy * u_place.xy + u_place.zw, b = who.zw * u_place.xy + u_place.zw;
   v_wall = vec4(a, b);
-  v_high = a_more.x;
-  v_die = int(mod(a_who.x + a_who.y * 7.0 + a_who.z * 3.0, 4096.0));
-  v_own = ivec3(int(a_more.y + 0.5) >> 1, cut(a_who.xy), cut(a_who.zw));${does}
-  vec2 along = normalize(b - a), out_ = vec2(along.y, -along.x), heart = 0.5 * (a_who.xy + a_who.zw);
+  v_high = more.x;
+  v_die = int(mod(who.x + who.y * 7.0 + who.z * 3.0, 4096.0));
+  v_own = ivec3(int(more.y + 0.5) >> 1, cut(who.xy), cut(who.zw));${does}
+  vec2 along = normalize(b - a), out_ = vec2(along.y, -along.x), heart = 0.5 * (who.xy + who.zw);
   // From its foot to its top, and a character more all round. One that faces away isn't seen.
   bool right = (gl_VertexID & 1) == 1, top = gl_VertexID > 1;
   vec2 at = right ? b : a;
