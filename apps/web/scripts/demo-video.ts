@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { atCityMinutes } from '../../../packages/renderer/src/life/clock';
-import { cities, mapReady, menuRow, openMenu, openRow } from '../e2e/helpers';
+import { cities, mapReady, openMenu } from '../e2e/helpers';
 import { serveExport } from './serve-export';
 
 const FPS = 30;
@@ -157,11 +157,9 @@ const shots: Shot[] = [
     play: async (s) => {
       await s.click(s.app.getByRole('button', { name: 'Menu', exact: true }), 0.5);
       await s.hold(0.5);
-      await s.click(menuRow(s.app, 'Time'), 0.4);
       await s.click(s.choice('Time', '22:00'), 0.4);
       await s.hold(1.2);
       if (season) {
-        await s.click(menuRow(s.app, 'Season'), 0.4);
         await s.click(s.choice('Season', season.title.en), 0.3);
         await s.hold(2);
       }
@@ -176,7 +174,6 @@ const shots: Shot[] = [
           start: { ...home, zoom: 17 },
           setUp: async (s: Stage) => {
             await openMenu(s.app);
-            await openRow(s.app, 'Season');
             await s.app
               .getByRole('button', { name: `▶ ${event.label!.en}`, exact: true })
               .press('Enter');

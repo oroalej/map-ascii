@@ -134,7 +134,7 @@ export function WindControl({
   return (
     <Choices
       label="Wind"
-      shown={`${capitalize(wind)} · ${windArrow(seasonalWind(climate, month).from)}${name ? ` ${name}` : ''}`}
+      mark={`${windArrow(seasonalWind(climate, month).from)}${name ? ` ${name}` : ''}`}
       value={wind}
       options={WIND_CHOICES.map((value) => ({
         value,
@@ -168,13 +168,6 @@ export function RainControl({ showers }: { showers: boolean }) {
   return (
     <Choices
       label="Rain"
-      shown={
-        wind === 'storm'
-          ? 'With the storm'
-          : rain === 'live' && falls
-            ? `Live · ${RAIN_LABELS[falls]}`
-            : undefined
-      }
       value={rain}
       options={RAIN_CHOICES.map((value) => ({
         value,

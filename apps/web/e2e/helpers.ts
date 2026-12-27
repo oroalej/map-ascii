@@ -217,14 +217,3 @@ export async function openMenu(page: Page | Frame, tab: MenuTab = 'Time & sky') 
   await part.press('Enter');
   await expect(part).toHaveAttribute('aria-selected', 'true');
 }
-
-/** A row of the menu's part on show, by its label: "Time" is named "Time 22:00". */
-export const menuRow = (page: Page | Frame, label: string) =>
-  page.getByRole('tabpanel').getByRole('button', { name: new RegExp(`^${label}\\b`) });
-
-/** Open one of them, for its choices. */
-export async function openRow(page: Page | Frame, label: string) {
-  const row = menuRow(page, label);
-  if ((await row.getAttribute('aria-expanded')) === 'false') await row.press('Enter');
-  await expect(row).toHaveAttribute('aria-expanded', 'true');
-}

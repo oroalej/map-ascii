@@ -58,62 +58,25 @@
 .part {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px 10px 8px;
+  gap: 6px;
+  padding: 8px 10px 10px;
 }
 
-/* A name, and beside it what it does. The names fit the longest one, "Mount Isarog". */
-.line,
-.row {
+/* A name, and beside it all that can be done about it. */
+.line {
   display: grid;
-  grid-template-columns: 14ch minmax(0, 1fr);
-  align-items: center;
-  min-height: 26px;
+  /* A longer name, such as a mountain's, takes two lines beside its buttons. */
+  grid-template-columns: var(--names, 8ch) minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.wide {
+  --names: 12ch;
 }
 
 .label {
   color: var(--fg-dim);
   overflow-wrap: anywhere;
-}
-
-.row {
-  grid-template-columns: 14ch minmax(0, 1fr) auto;
-  width: 100%;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.value {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* What the visitor has set, among what the map does by itself. */
-.changed {
-  color: #ffd35c;
-}
-
-.arrow {
-  color: var(--fg-dim);
-}
-
-.row:hover .label,
-.row:hover .arrow,
-.row[aria-expanded='true'] .label {
-  color: var(--fg);
-}
-
-.inside {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 2px 0 8px;
 }
 
 /* The boxes share their edges. */
@@ -176,8 +139,7 @@
 }
 
 /* Inside, where the edge of the panel would cut it off. */
-.tab:focus-visible,
-.row:focus-visible {
+.tab:focus-visible {
   outline: 1px solid #ffd35c;
   outline-offset: -2px;
 }
@@ -263,6 +225,11 @@
   margin-top: 4px;
 }
 
+/* Two lines, however short the note is: nothing below it moves while it tells how the rain goes on. */
+.steady {
+  min-height: 3em;
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;
@@ -275,6 +242,8 @@
 /* Two lines, which they fill: the morning, and below it the rest of the day. */
 .times .option {
   flex: 1 1 18%;
+  /* The hour of a season may be one too many for two lines. */
+  max-width: calc(20% + 1px);
 }
 
 .times .choice {
@@ -336,19 +305,13 @@
   .choice,
   .action,
   .toggle,
-  .tab,
-  .row {
+  .tab {
     min-height: 44px;
   }
 
   .choice {
     min-width: 44px;
     justify-content: center;
-  }
-
-  .line {
-    min-height: 44px;
-    align-items: center;
   }
 
   /* All four fit the smallest phone. */
