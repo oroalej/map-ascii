@@ -46,8 +46,9 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
     full: 'That is as many garbage trucks as there can be. Wait until one has left.',
   },
 };
-/** For how long it says that something comes, ms: by then that is there. */
-const LASTS = { comes: 90_000, slow: 180_000 };
+/** For how long it says that something comes, s: by then that is there. */
+const LASTS: Partial<Record<Tool, number>> = { accident: 25, repair: 25, train: 40, garbage: 120 };
+const SLOW = 180;
 /** So near to the click, m, nobody has to be told where it is. */
 const BESIDE = 25;
 const WAYS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
@@ -67,10 +68,9 @@ export function ToolStatus() {
   const mouse = useMouse();
   useEffect(() => {
     if (said !== 'comes' && said !== 'slow') return;
-    const timer = setTimeout(
-      () => useToolStore.setState({ said: undefined, place: undefined }),
-      LASTS[said],
-    );
+    const lasts = said === 'slow' ? SLOW : LASTS[on!];
+    const over = () => useToolStore.setState({ said: undefined, place: undefined });
+    const timer = setTimeout(over, 1000 * lasts!);
     return () => clearTimeout(timer);
   }, [on, said, place]);
   if (!on)
