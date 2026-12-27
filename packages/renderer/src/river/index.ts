@@ -17,7 +17,7 @@ import type { Seen } from '../in-view';
 import type { SoundingPlace } from '../surroundings';
 import type { LiveTouch } from '../touch/touches';
 import type { Hills, Relief, TideConfig, TideNow } from '@atlas/shared';
-import { crestsApart, drawRiver, RIVER, waterLit } from './draw';
+import { crestsApart, drawRiver, RIVER, RIVER_AHEAD, waterLit } from './draw';
 import { Glints } from './glints';
 import { WAKES } from './current';
 import { Brooks } from './brooks';
@@ -58,6 +58,8 @@ export class River {
   private readonly currents: Currents;
   private readonly ways: Ways;
   private readonly creeks = new Creeks();
+  /** Its programs, for `linkAhead`. */
+  readonly ahead = RIVER_AHEAD;
   private readonly jams = new Jams();
   /** What grows in the rivers, and how much of it (`Flowing`). */
   private plants = { weeds: 0, holds: 0, bloom: 0 };

@@ -229,11 +229,22 @@ export type RasterTargets = {
   fbo: WebGLFramebuffer;
 };
 
+/** The framebuffers that a context is known to take. */
+const complete = new WeakMap<GL, Set<string>>();
+
+/**
+ * Asks once for each kind of framebuffer, as the size makes no difference: the answer has to come
+ * from the GPU's process, once that is through with all it was given, which in a zoom takes a while.
+ */
 function checkComplete(gl: GL, what: string) {
+  let known = complete.get(gl);
+  if (!known) complete.set(gl, (known = new Set()));
+  if (known.has(what)) return;
   const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
   if (status !== gl.FRAMEBUFFER_COMPLETE) {
     throw new Error(`ASCII Atlas: ${what} framebuffer incomplete (0x${status.toString(16)})`);
   }
+  known.add(what);
 }
 
 function createRasterTargets(gl: GL, width: number, height: number, what: string): RasterTargets {

@@ -174,6 +174,26 @@ describe('the light over the city', () => {
     expect(lightIn(glow, 2)).toBe(before);
   });
 
+  it('works out no more for a far tile that stands in, and lets light go out slowly under it', () => {
+    const far = {
+      tile: { z: 11, x: HERE.x >> 5, y: HERE.y >> 5 },
+      mesh: {},
+    } as unknown as TileDraw;
+    const { tiles } = scene();
+    const [glow, alone] = [made({ tiles: [far, ...tiles] }), made()];
+    expect(glow.place).toEqual(alone.place);
+    const before = lightIn(glow, 2);
+    expect(before).toBe(lightIn(alone, 2));
+    glow.update(scene({ tiles: [far], now: 100 }));
+    expect(lightIn(glow, 2)).toBeLessThan(before);
+    expect(lightIn(glow, 2)).toBeGreaterThan(0.5 * before);
+    for (let now = 200; now < 9000; now += 100) glow.update(scene({ tiles: [far], now }));
+    expect(lightIn(glow, 2)).toBe(0);
+    // It was dark there, so what comes is lit as slowly.
+    glow.update(scene({ tiles: [far, ...tiles], now: 9100 }));
+    expect(lightIn(glow, 2)).toBeLessThan(0.5 * before);
+  });
+
   it('is there in a past year only once its streets have lamps', () => {
     const houses = block(0, 6, Lit.always, 1);
     const old = made({ past: true, tiles: [tileOf([...houses, [3, 3, Lit.minor, 0.1]])] });

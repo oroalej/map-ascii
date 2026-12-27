@@ -114,10 +114,13 @@ export function farmsOn(
   lay = new FieldLay(),
   crops: NonNullable<ClimateConfig['crops']> = CROPS,
 ) {
+  const shapes = new Map<string, FarmShape>();
   const covered = (spot: Spot) => {
     const block = lay.blockOf(lay.find(...spot)!);
     return ([0, 1] as const).some((half) => {
-      const farm = farmShape(lay, block, half);
+      const key = [...block, half].join();
+      const farm = shapes.get(key) ?? farmShape(lay, block, half);
+      shapes.set(key, farm);
       const at = ofFarm(farm, spot);
       const inside = at[0] >= 0 && at[0] <= farm.long && at[1] >= 0 && at[1] <= LAND.deep;
       return inside && on!(farm, at);

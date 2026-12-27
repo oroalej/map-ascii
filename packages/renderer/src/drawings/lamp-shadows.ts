@@ -7,11 +7,12 @@
  */
 import { characterMeters, ramp } from '../characters';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
+import type { Programs } from '../gpu-context';
 import { BULB, FLOOD, ROW_PAIR, SHOP } from '../life/config';
 import { tileAt } from '../life/headlight-shadows';
 import { LAMP_SHADE, shadesOf, type Light, type TellShade } from '../life/lamp-shadows';
 import { LampState, type VisibleLamp } from '../life/lights';
-import { optionalProgram } from '../optional-programs';
+import { optionalProgram, type AheadLink } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { roadPlace } from '../roads';
@@ -232,14 +233,19 @@ type Target = {
 /** Goes with the program, and so with the context. */
 const held = new WeakMap<ProgramInfo, Target>();
 
+const linkCast = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'lamp-shade', lampShadeVertex, lampShadeFragment);
+const linkShaded = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'lamp-shaded', fullscreenVertex, lampShadedFragment);
+export const LAMP_SHADOWS_AHEAD: readonly AheadLink[] = [linkCast, linkShaded];
+
 /** Puts them on the ground's copy, which is bound, once all who cast one are laid out (`layMoving`). */
 export const drawLampShadows: Drawing = (gl, programs, targets, frame) => {
   if (programs.lite || !casters.now().count || !shadedByNight(frame)) return;
   const { placement, view, grid, slots } = frame;
   const count = packLampShadows(list, frame, (tile) => roadPlace(placement.tileMatrix(tile), targets, view, grid)); // prettier-ignore
   if (!count) return;
-  const cast = optionalProgram(gl, programs, 'lamp-shade', lampShadeVertex, lampShadeFragment);
-  const shaded = cast && optionalProgram(gl, programs, 'lamp-shaded', fullscreenVertex, lampShadedFragment); // prettier-ignore
+  const [cast, shaded] = [linkCast(gl, programs), linkShaded(gl, programs)];
   if (!cast || !shaded) return;
   const target = readyTarget(gl, cast, slots);
   const uniforms = { ...drawingUniforms(targets, frame), ...coverUniforms(targets, frame) };

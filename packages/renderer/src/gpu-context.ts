@@ -103,6 +103,8 @@ export type Programs = LinkQueue & {
   foul?: LinkQueue['foul'];
   compiling?: number;
   later?: LinkQueue['later'];
+  ahead?: LinkQueue['ahead'];
+  asksAhead?: LinkQueue['asksAhead'];
   /**
    * The cells' light (shaders/cell-light.ts) hasn't linked: no shadows or water depth yet.
    */
@@ -118,6 +120,8 @@ export type Programs = LinkQueue & {
   roads?: RoadTarget;
   /** What buildings and trees cast (shadows.ts), as large as the canvas. */
   shadows?: ShadowTarget;
+  /** The shapes of what trees cast in them. */
+  leaves?: WebGLTexture;
   /** The map's characters (ascii.ts). */
   ascii?: AsciiTarget;
   /** Separate ownership lets teardown cancel links without resolving lazy getters. */
@@ -140,6 +144,8 @@ export type Programs = LinkQueue & {
   glyph: ProgramInfo;
   /** The minimal glyph program (0) and the variants frames have asked for, by feature bits. */
   glyphVariants?: Map<number, ProgramInfo>;
+  /** Which of them the last frame asked for. */
+  glyphKey?: number;
   /** For the full-screen passes, which have no vertex attributes. */
   emptyVao: WebGLVertexArrayObject;
   /** Upload every select and glyph uniform each draw (`AtlasOptions.fullUniforms`). */
@@ -404,14 +410,28 @@ export function glyphProgram(
   if (!variants || programs.boot) return programs.glyph;
   const key =
     Number(focus) | (Number(effectClocks) << 1) | (Number(seasonal) << 2) | (Number(field) << 5);
+  programs.glyphKey = key;
+  return variantOf(gl, programs, key) ?? standIn(programs, variants, key);
+}
+
+/** The variant with these features (`glyphProgram`), once it has linked. */
+function variantOf(gl: GL, programs: Programs, key: number): ProgramInfo | undefined {
   if (key === 0) return programs.glyph;
+  const variants = programs.glyphVariants!;
   const have = variants.get(key);
   if (have) return have;
   const name = `glyph:${key}`;
   const linked = optionalProgram(gl, programs, name, fullscreenVertex, () =>
-    coarse(late()!.glyphFragmentFor({ focus, effectClocks, seasonal, field })),
+    coarse(
+      late()!.glyphFragmentFor({
+        focus: (key & 1) !== 0,
+        effectClocks: (key & 2) !== 0,
+        seasonal: (key & 4) !== 0,
+        field: (key & 32) !== 0,
+      }),
+    ),
   );
-  if (!linked) return standIn(programs, variants, key);
+  if (!linked) return undefined;
   // `glyphVariants` owns it from here.
   programs.optional!.delete(name);
   variants.set(key, linked);
@@ -419,6 +439,10 @@ export function glyphProgram(
   programs.waiting = true;
   return linked;
 }
+
+/** The one that draws now, with fields as well: a closer look may have some (`linkAhead`). */
+export const linkFieldGlyphs = (gl: GL, programs: Programs) =>
+  !programs.glyphVariants || variantOf(gl, programs, (programs.glyphKey ?? 0) | 32);
 
 /** Whether a frame that dims all but one class can draw it yet (`glyphProgram` `focus`). */
 export const focusLinked = ({ glyphVariants }: Programs) =>
@@ -482,8 +506,8 @@ export function deletePrograms(gl: GL, p: Programs) {
     if (p.shadows) {
       gl.deleteFramebuffer(p.shadows.framebuffer);
       gl.deleteTexture(p.shadows.texture);
-      gl.deleteTexture(p.shadows.leaves);
     }
+    if (p.leaves) gl.deleteTexture(p.leaves);
     if (p.scene) releaseScene(gl, p.scene);
     if (p.ascii) {
       const { release, letters } = p.ascii;

@@ -84,6 +84,9 @@ const unwrapped = (origin: readonly number[], [x0, y0, x1, y1]: Box) =>
     (middle, axis) => origin[axis]! + SKY.wrap * Math.round((middle - origin[axis]!) / SKY.wrap),
   );
 
+export const linkPaddies = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ink-paddies', fullscreenVertex, paddyFragment);
+
 export function drawPaddies(
   gl: GL,
   programs: Programs,
@@ -102,7 +105,7 @@ export function drawPaddies(
 ): void {
   const wide = characterMeters(frame.view.camera);
   if (wide > FARTHEST) return;
-  const info = optionalProgram(gl, programs, 'ink-paddies', fullscreenVertex, paddyFragment);
+  const info = linkPaddies(gl, programs);
   if (!info) return;
   const { lay } = ground;
   let held = holds.get(info);

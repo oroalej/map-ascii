@@ -397,6 +397,10 @@ function findMarks(
       ((y - a.y) / (b.y - a.y)) * rows,
     ];
     for (let i = 0; i < marks.length; i += MARK_STRIDE) {
+      const [ax, ay, bx, by] = [marks[i + 1]!, marks[i + 2]!, marks[i + 3]!, marks[i + 4]!];
+      // Most of a tile is off the screen.
+      if ((ax < a.x && bx < a.x) || (ax > b.x && bx > b.x)) continue;
+      if ((ay < a.y && by < a.y) || (ay > b.y && by > b.y)) continue;
       const kind = marks[i]!;
       const [name, most, shows] = MARKS[kind]!;
       // Without drawings of their own, these show as the cells they are in, from however far.
@@ -409,10 +413,6 @@ function findMarks(
           : kind === TileMark.hedge && !hedges
       )
         continue;
-      const [ax, ay, bx, by] = [marks[i + 1]!, marks[i + 2]!, marks[i + 3]!, marks[i + 4]!];
-      // Most of a tile is off the screen.
-      if ((ax < a.x && bx < a.x) || (ax > b.x && bx > b.x)) continue;
-      if ((ay < a.y && by < a.y) || (ay > b.y && by > b.y)) continue;
       const ends = [place(ax, ay), place(bx, by)] as const;
       const line = clipUtilityLine(...ends, cols, rows);
       if (!line) continue;
