@@ -31,12 +31,14 @@ it.each(['ghost', 'manananggal', 'lower-half'] as const)(
       label: kind === 'ghost' ? 'Ghost (folklore, simulated)' : 'Manananggal (folklore, simulated)',
       point: [10, 10],
     });
+    expect(f.hover.onSomebody).toBe(true);
     expect(f.requests).toEqual([]);
     expect(f.inspect).not.toHaveBeenCalled();
     expect(f.inspectItem).not.toHaveBeenCalled();
     f.frame.labelsCover = () => true;
     f.hover.update(f.frame, 1);
     expect(f.emit).toHaveBeenLastCalledWith({ label: null, point: null });
+    expect(f.hover.onSomebody).toBe(false);
   },
 );
 
@@ -74,9 +76,11 @@ it('goes on naming it until whoever passes over it is known to be seen', () => {
   const seen = { ...f.frame, revision: 2 };
   f.hover.update(seen, 200);
   expect(last()).toBe('Rainwater (simulated)');
+  expect(f.hover.onSomebody).toBe(false);
   f.finish();
   f.hover.update(seen, 201);
   expect(last()).toBe('Car (simulated)');
+  expect(f.hover.onSomebody).toBe(true);
 });
 
 function fixture() {

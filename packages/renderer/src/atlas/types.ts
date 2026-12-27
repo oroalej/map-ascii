@@ -73,8 +73,9 @@ export type SeasonState = Readonly<{
  */
 export type LifeSettings = {
   /**
-   * Pack season id for preview; omitted or 'auto' follows the real city date. One with a `moment` is
-   * shown on that day: its sun, clock, wind and chance of showers (the hour is `time`'s).
+   * Pack season id for preview; omitted or 'auto' follows the real city date, and 'none' shows no
+   * season. One with a `moment` is shown on that day: its sun, clock, wind and chance of showers (the
+   * hour is `time`'s).
    */
   season?: string;
   /** Show the agents (never with reduced motion, which keeps the map still). */
@@ -302,7 +303,10 @@ export type AtlasEventMap = {
     feature: FeatureInfo | null;
     point: [number, number] | null;
   };
-  /** A click or tap, on an interactive feature or on nothing. */
+  /**
+   * A click or tap, on an interactive feature or on nothing: also where somebody or something in that
+   * feature took it. `feature` is null then.
+   */
   click: {
     featureId: string | null;
     feature: FeatureInfo | null;

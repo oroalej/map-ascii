@@ -12,7 +12,7 @@ import type { LoadedTile } from '../tile-cache';
 import type { TileId } from '../tiles';
 import { feelAt, showBubble } from './answers';
 import { covered } from './cells';
-import { factual } from './clicks';
+import { isPlaceItself } from './claims';
 import { lampsDay } from './day';
 import { stepFires } from './fire';
 import { cellDev } from './picture';
@@ -276,14 +276,14 @@ export const switchLamp = (atlas: AtlasState, lamp: LampFixture, clicked?: numbe
   if (went) switched(atlas, lamp.base, went === 'on');
 };
 
-/** Whether a tap is the streetlight's, if there is one: not where what is under it has facts. */
+/** Whether a tap is the streetlight's, if there is one: not where it is on a building or a statue that has facts. */
 export const lampAnswers = (
   atlas: AtlasState,
   lamp: LampFixture | undefined,
   feature: FeatureInfo | null,
   clicked?: number,
 ) => {
-  if (!lamp || (feature && factual(atlas, feature))) return false;
+  if (!lamp || isPlaceItself(atlas, feature)) return false;
   if (!atlas.lost && !atlas.destroyed && !inPast(atlas)) switchLamp(atlas, lamp, clicked);
   return true;
 };

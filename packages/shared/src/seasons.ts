@@ -427,6 +427,44 @@ export function seasonMoment(
   return undefined;
 }
 
+/** The choice of no season at all, whatever the day: that of a picked month which has none. */
+export const NO_SEASON = 'none';
+
+/**
+ * How many days of a month a season has, if that makes it one of the month's: two or more, or the day
+ * of its `moment`. A single day that spills over, as October's last is of All Saints, does not.
+ */
+export function daysInMonth(
+  { window, moment }: Pick<SeasonConfig, 'window' | 'moment'>,
+  year: number,
+  month: number,
+): number {
+  let days = 0;
+  let own = false;
+  for (let day = epochDay(year, month, 1), end = epochDay(year, month + 1, 1); day < end; day++) {
+    const counted = seasonDay(window, day);
+    if (counted === undefined) continue;
+    days++;
+    own ||= counted === moment?.day;
+  }
+  return days > 1 || own ? days : 0;
+}
+
+/** The season of a month: the one with the most days of it, the first in city-pack order of equals. */
+export function monthSeason<S extends Pick<SeasonConfig, 'window' | 'moment'>>(
+  seasons: readonly S[] | undefined,
+  year: number,
+  month: number,
+): S | undefined {
+  let found: S | undefined;
+  let most = 0;
+  for (const season of seasons ?? []) {
+    const days = daysInMonth(season, year, month);
+    if (days > most) [found, most] = [season, days];
+  }
+  return found;
+}
+
 /** First match in city-pack order; overlapping seasons are intentionally deterministic. */
 export function activeSeason<S extends { id: string; window: SeasonWindow }>(
   seasons: readonly S[] | undefined,
@@ -443,6 +481,7 @@ export function resolveSeason<S extends { id: string; window: SeasonWindow }>(
   year: number,
   day: number,
 ): S | undefined {
+  if (choice === NO_SEASON) return undefined;
   return (
     (choice !== 'auto' && seasons?.find((s) => s.id === choice)) || activeSeason(seasons, year, day)
   );

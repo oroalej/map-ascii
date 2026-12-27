@@ -130,14 +130,18 @@ export class DayState {
 }
 
 /** The season to show; while an event plays again (`run`) the one it is part of, or else of its day. */
-export const resolveCurrentSeason = (atlas: AtlasState, run?: ProcessionRun) => {
+export const resolveCurrentSeason = (
+  atlas: AtlasState,
+  run?: ProcessionRun,
+  choice = atlas.life.season,
+) => {
   if (inPast(atlas)) return undefined;
   const seasons = atlas.options.cityLife?.seasons;
   const its = run?.time && atlas.events.processions.find(({ id }) => id === run.id)?.season;
   const local = cityTime(atlas.now(), atlas.zone);
   return (
     (its && seasons?.find(({ id }) => id === its)) ||
-    resolveSeason(seasons, atlas.life.season, local.year, run?.time?.day ?? local.day)
+    resolveSeason(seasons, choice, local.year, run?.time?.day ?? local.day)
   );
 };
 

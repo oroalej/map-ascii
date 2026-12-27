@@ -4,6 +4,7 @@ import { cityTime, type LocalTime } from '@atlas/renderer/hud';
 import {
   activeSeason,
   eventOccurrence,
+  NO_SEASON,
   resolveSeason,
   seasonMoment,
   type RuntimeSeasonConfig,
@@ -11,7 +12,7 @@ import {
 import { useId, useSyncExternalStore } from 'react';
 import { useReducedMotion } from '@/lib/motion';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
-import { pickSeason, useLifeStore } from '@/state/life';
+import { pickSeason, seasonChoice, useLifeStore } from '@/state/life';
 import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { Choices, MenuLine } from './MenuControls';
@@ -58,13 +59,15 @@ export type SeasonProps = {
 };
 
 /**
- * The day on the map and its season: today, or the day of the season that is picked, or that of the
- * event that plays again, which brings the season that it is part of (`eventSeason`).
+ * The day on the map and its season: today, or the day of the season that is picked, by hand or with
+ * its month, or that of the event that plays again, which brings the season that it is part of
+ * (`eventSeason`).
  */
 export function useShownDay({ seasons, timezone }: SeasonProps) {
-  const choice = useLifeStore((s) => s.season);
   const today = useCityToday(timezone);
   const past = usePastShown();
+  const byHand = useLifeStore((s) => !!s.season && s.season !== 'auto');
+  const choice = useLifeStore((s) => seasonChoice(s.season, past ? undefined : s.month, seasons));
   // Its day only, as its clock runs on all the time.
   const played = useUiStore((s) =>
     s.procession?.live === false ? s.procession.time?.day : undefined,
@@ -86,16 +89,24 @@ export function useShownDay({ seasons, timezone }: SeasonProps) {
     today,
     day,
     month: monthOf(day),
-    moved: moved !== undefined,
+    // Only what was picked by hand, or plays, says what it has set.
+    moved: moved !== undefined && (byHand || played !== undefined),
+    choice,
     picked,
     shown,
     eventSeason,
   };
 }
 
-/** Picking a season shows it on its day, if it has one: the time and the month go along with it. */
+/**
+ * Picking a season shows it on its day, if it has one: the time and the month go along with it. A
+ * picked month brings its season by itself, and where it has none, none is the chosen one.
+ */
 export function SeasonControl({ seasons, timezone }: SeasonProps) {
-  const { today, day, moved, picked, shown, eventSeason } = useShownDay({ seasons, timezone });
+  const { today, day, moved, choice, picked, shown, eventSeason } = useShownDay({
+    seasons,
+    timezone,
+  });
   if (!seasons?.length) return null;
   const active = activeSeason(seasons, today.year, today.day);
   const date = new Date(day * DAY_MS).toLocaleDateString('en-US', {
@@ -113,7 +124,7 @@ export function SeasonControl({ seasons, timezone }: SeasonProps) {
   return (
     <Choices
       label="Season"
-      value={(eventSeason ? shown : picked)?.id ?? 'auto'}
+      value={(eventSeason ? shown : picked)?.id ?? (choice === NO_SEASON ? '' : 'auto')}
       options={[
         { value: 'auto', label: `Today${active ? ` · ${active.title.en}` : ''}` },
         ...seasons.map((s) => ({

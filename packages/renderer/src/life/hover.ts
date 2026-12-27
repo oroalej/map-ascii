@@ -37,6 +37,7 @@ export class LifeHoverController {
   private point: [number, number] | null = null;
   private frame: HoverFrame | null = null;
   private output: LifeHover = { label: null, point: null };
+  private somebody = false;
   private serial = 0;
   private pending: { serial: number; key: string; at: number } | undefined;
   private confirmed: { key: string; revision: number; visible: boolean; at: number } | undefined;
@@ -99,7 +100,13 @@ export class LifeHoverController {
     this.inspect(active);
   }
 
-  private publish(label: string | null, agent?: VisibleAgent) {
+  /** Whether the pointer is on somebody, who takes a click before the place they are in. */
+  get onSomebody(): boolean {
+    return this.somebody && this.output.label !== null;
+  }
+
+  private publish(label: string | null, agent?: VisibleAgent, somebody = !!agent) {
+    this.somebody = somebody;
     const point = label && this.point ? ([...this.point] as [number, number]) : null;
     const follow = label !== null && !!agent && followable(agent);
     const hold = label !== null && agent && this.frame?.holds ? holdOf(agent) : undefined;
@@ -170,7 +177,7 @@ export class LifeHoverController {
       this.confirmed = undefined;
       this.held = undefined;
       this.setInspection(false);
-      this.publish(describeFolklore(overlay));
+      this.publish(describeFolklore(overlay), undefined, true);
       return;
     }
     const c = this.candidate();
