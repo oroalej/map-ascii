@@ -352,7 +352,7 @@ it('counts a streetlight that is drawn, by its post, its arm or its light', () =
   expect(lamps(lamp(61))).toBe(true);
   expect(lamps(lamp(63.5))).toBe(false);
   expect(lamps(lamp(63.5), { lit: true })).toBe(true);
-  expect(lamps(lamp(66), { lit: true })).toBe(false);
+  expect(lamps(lamp(68), { lit: true })).toBe(false);
   // Switched off it still stands there, but throws no light.
   expect(lamps(lamp(30, { out: true }), { lit: true })).toBe(true);
   expect(lamps(lamp(63.5, { out: true }), { lit: true })).toBe(false);

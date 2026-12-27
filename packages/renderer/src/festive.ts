@@ -266,6 +266,17 @@ export class Festive {
     return { ...click, at: [lng, lat], ground: undefined, stands: true };
   }
 
+  /** What of theirs that a click answers again and again is there, if anything (types.ts `under`). */
+  under(at: FestiveClick['at'], seen?: FestiveClick['seen']): number | string | undefined {
+    if (!this.frame) return undefined;
+    const click = this.stood({ at, seen });
+    for (const part of this.on) {
+      const under = part.under?.(click.at);
+      if (under !== undefined) return under;
+    }
+    return undefined;
+  }
+
   /** The one that answers a click, if any: whatever lies on top comes first. */
   tap(clicked: FestiveClick): FestiveTapKind | MainsTap | undefined {
     const { frame } = this;

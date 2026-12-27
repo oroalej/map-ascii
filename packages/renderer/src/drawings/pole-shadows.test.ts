@@ -63,7 +63,15 @@ it('casts none on a flat map, without a sun, or from where none would come into 
 });
 
 it('casts the shadow of a billboard as long as it is, from its lower edge up, and of its two posts', () => {
-  const board = (lng: number) => ({ at: [lng, 0], along: [1, 0], half: 7, posts: 5 });
+  const board = (lng: number) => ({
+    at: [lng, 0],
+    along: [1, 0],
+    half: 7,
+    posts: 5,
+    foot: 0,
+    low: BILLBOARD.low,
+    top: BILLBOARD.top,
+  });
   const at = (lng: number) => cast({ fixtures: [], boards: [board(lng)] });
   const [panel, ...feet] = at(0);
   expect([panel![0], panel![2], panel![3]]).toEqual([20, 7, 0]);
@@ -72,4 +80,10 @@ it('casts the shadow of a billboard as long as it is, from its lower edge up, an
   const reach = FALL.leaning.ratio * BILLBOARD.top + 7;
   expect(at(-20 - reach + 1)).toHaveLength(3);
   expect(at(-20 - reach - 1)).toEqual([]);
+});
+
+it('casts only the posts of an empty frame, up to its top', () => {
+  const frame = { at: [0, 0], along: [1, 0], half: 7, posts: 5, foot: 2, low: 6, top: 17, empty: true }; // prettier-ignore
+  const shadows = cast({ fixtures: [], boards: [frame] });
+  expect(shadows).toHaveLength(2);
 });

@@ -1,10 +1,10 @@
 /**
  * What stands in the streets and throws a shadow by night: posts of all kinds, and the trunks of trees up
- * to where their leaves begin (life/still-casters.ts), and billboards. Where the posts are is worked out again only
+ * to where their leaves begin (life/still-casters.ts), billboards and LED screens. Where the posts are is worked out again only
  * when the street hardware is another, and where the trunks are when the tiles are; both are put on the canvas once a frame
  * (lamp-shadows.ts).
  */
-import { BILLBOARD, TREE_LOOKS } from '@atlas/shared';
+import { TREE_LOOKS } from '@atlas/shared';
 import type { StreetFixture } from '../life/fixtures';
 import { postsOf, tileAt, trunksOf, type Still } from '../life/still-casters';
 import { EXTENT, tileToLngLat } from '../raster/tile-space';
@@ -38,9 +38,12 @@ function trunksNow({ layers: { tiles }, view, species }: DrawingFrame): Trunks {
   return (trunks = { species, of, tile, all: trunksOf(tiles, tile, palm) });
 }
 
-/** Those near the view, as `casters` are listed (shade.ts); the first `posts` of them are no trees. */
-export type Stands = { list: Float32Array; count: number; posts: number };
-const now: Stands = { list: new Float32Array(512 * STRIDE), count: 0, posts: 0 };
+/**
+ * Those near the view, as `casters` are listed (shade.ts): the first `boards` of them are billboards and
+ * LED screens with their posts, and the first `posts` are no trees.
+ */
+export type Stands = { list: Float32Array; count: number; boards: number; posts: number };
+const now: Stands = { list: new Float32Array(512 * STRIDE), count: 0, boards: 0, posts: 0 };
 
 /** One of them: its middle and how far it goes from there along and across, in characters, and from how high to how high, m. */
 function stands(
@@ -72,8 +75,8 @@ function stands(
 }
 
 export function standingNow(frame: DrawingFrame): Stands {
-  const { view, metersPerPx, placement, grid, box, offset, boards = [], shown } = frame;
-  now.count = now.posts = 0;
+  const { view, metersPerPx, placement, grid, box, offset, boards = [] } = frame;
+  now.count = now.boards = now.posts = 0;
   const [east, south] = [view.width * metersPerPx, view.height * metersPerPx];
   const [across, down] = [metersPerPx * box[0], metersPerPx * box[1]];
   const toPx = (at: readonly [number, number]) => {
@@ -82,18 +85,16 @@ export function standingNow(frame: DrawingFrame): Stands {
   };
   const near = (px: number, py: number) =>
     Math.max(-px * metersPerPx, -py * metersPerPx, px * metersPerPx - east, py * metersPerPx - south) < OUT; // prettier-ignore
-  const { low, top } = BILLBOARD;
-  // Billboards stand there only where the map leans.
-  if (shown)
-    for (const { at, along, half, posts } of boards) {
-      const [px, py] = toPx(at);
-      if (!near(px, py)) continue;
-      const [x, y] = [(px + offset[0]!) / box[0], (py + offset[1]!) / box[1]];
-      const [right, under] = [along[0] / across, along[1] / down];
-      stands(x, y, right * half, under * half, (-along[1] * THICK) / across, (along[0] * THICK) / down, low, top); // prettier-ignore
-      for (const by of [-posts, posts])
-        stands(x + right * by, y + under * by, THICK / across, 0, 0, THICK / down, 0, low);
-    }
+  for (const { at, along, half, posts, foot, low, top, empty } of boards) {
+    const [px, py] = toPx(at);
+    if (!near(px, py)) continue;
+    const [x, y] = [(px + offset[0]!) / box[0], (py + offset[1]!) / box[1]];
+    const [right, under] = [along[0] / across, along[1] / down];
+    if (!empty) stands(x, y, right * half, under * half, (-along[1] * THICK) / across, (along[0] * THICK) / down, low, top); // prettier-ignore
+    for (const by of [-posts, posts])
+      stands(x + right * by, y + under * by, THICK / across, 0, 0, THICK / down, foot, empty ? top : low); // prettier-ignore
+  }
+  now.boards = now.count;
   const put = ({ tile, all }: Known) => {
     // Mercator has no turns in it: two corners of the tile say where all of it is.
     const place = placeIn(tile, toPx);

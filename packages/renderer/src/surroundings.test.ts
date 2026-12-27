@@ -10,6 +10,7 @@ import {
   fixturePlaces,
   groundUnder,
   groupsInView,
+  housesAround,
   soundingActs,
   tallAround,
   wallsBetween,
@@ -207,4 +208,19 @@ it('tells the tall buildings around from the low ones and the far ones', () => {
   expect(tallAround([at(15, 2100), at(15, 2100)], lng, lat)).toBe(
     tallAround([at(15, 2100)], lng, lat),
   );
+});
+
+it('counts the buildings close by, each once', () => {
+  const tile = { z: 15, x: 27594, y: 15131 };
+  const [lng, lat] = tileToLngLat(tile, { x: 2048, y: 2048 });
+  // A step of the tile's grid is about 0.3 m here.
+  const at = (...east: number[]) => ({
+    tile,
+    life: {
+      roofs: { items: east.map((x) => ({ id: `${x}`, anchor: { x: 2048 + x, y: 2048 } })) },
+    },
+  });
+  expect(housesAround([at(0, 100, 200, 800, 2000)], lng, lat)).toEqual({ near: 3, wide: 4 });
+  expect(housesAround([at(0, 100), at(100)], lng, lat)).toEqual({ near: 2, wide: 2 });
+  expect(housesAround([{ tile, life: {} }], lng, lat)).toEqual({ near: 0, wide: 0 });
 });

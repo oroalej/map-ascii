@@ -1,3 +1,4 @@
+import type { Bough } from './bough-spots';
 import type { VisibleAgent } from './simulate';
 import type { EmojiRequest } from './emoji';
 import type { DialogueProfile, EmojiMood, SeasonalCarnivalRecord } from '@atlas/shared';
@@ -31,6 +32,8 @@ export type LifeTap = {
   firework?: boolean;
   /** What lies there, when it answers by itself (touch.ts) and nobody is in the way. */
   ground?: GroundKind;
+  /** What it does to a bough of the tree there (touch/strain.ts). */
+  bough?: Bough;
   /** Not a click: something happened at `at`, and whoever is near shows what they make of it. */
   feel?: Feel;
 };

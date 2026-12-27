@@ -14,17 +14,27 @@ import { lateLife } from '../late-loader';
 import { emptyRaster, lifeRaster, metersPerCssPx } from '../passes';
 import type { LampFixture } from '../power';
 import type { RaisedThing } from '../raised';
-import type { FeatureInfo } from '../raster/geometry';
 import { heightOf } from '../tilt';
 import type { TiltRead } from '../tilt-read';
 import type * as TouchModule from '../touch';
 import { reportTouchMoods } from './bubbles';
 import { labelOver } from './cells';
+import {
+  type Claim,
+  dropClaim,
+  factual,
+  isPlaceItself,
+  isTheirs,
+  isThing,
+  openClaim,
+  settleClaim,
+  type Taken,
+} from './claims';
 import { sharedTime } from './day';
 import type { FestiveClick } from '../festive/types';
-import { tapFestive } from './events';
+import { festiveUnder, tapFestive } from './events';
 import { dropHold } from './holds';
-import { isDark, lampAnswers, lampAt, reportOutage, signalAt } from './mains';
+import { isDark, lampAnswers, lampAt, reportOutage, signalAt, switchLamp } from './mains';
 import { cellDev } from './picture';
 import { pressBillboard } from './billboards';
 import { pressRaised, raisedAt } from './raised';
@@ -41,6 +51,34 @@ import { species } from './year';
 
 type Seen = ReturnType<TiltRead['at']>;
 
+/**
+ * A light that is clicked again and again. The first click is only known to be the light's once what is
+ * drawn there has been read back; those that follow it are the light's as well, however quickly
+ * they come and however slowly the pictures do. Those made in between wait for the first.
+ */
+type Switching = {
+  /** Which one: a streetlight by its place, a parol by its number. */
+  light: string;
+  /** When it was clicked last, by the clicks' own clock, ms. */
+  clicked: number;
+  answer?: Answer;
+  waits: number[];
+};
+type Answer = (clicked: number) => void;
+/** The next click comes no longer after the one before, ms. */
+const AGAIN = 1500;
+
+/** Whether a single tree is there, close enough for quick clicks to be meant for it. */
+export const treeThere = (atlas: AtlasState, point: readonly [number, number]) => {
+  const { modules, cells, year, camera } = atlas;
+  const { surfaces, touch } = modules;
+  if (!surfaces || !touch || !lifeActive(atlas) || camera.zoom < touch.STRAIN.zoom) return false;
+  const seen = modules.tiltRead?.at(point);
+  const [lng, lat] = groundAt(atlas, seen?.foot ?? point);
+  const tree = surfaces.treeAt(cells.crownTiles, [lng, lat], species(atlas), year.nature);
+  return !!tree.stands && !tree.bamboo && tree.stands.radius >= touch.STRAIN.least;
+};
+
 /** Clicks and taps, and who or what they are on. */
 export class ClicksState {
   readonly taps = new TapQueue();
@@ -51,8 +89,11 @@ export class ClicksState {
   acceptedPointerRevision = 0;
   tapEpoch = 0;
 
-  /** Whether the last tap was on someone to follow, and so not on what lies under them. */
-  tapFollowed = false;
+  /** The last click, for the place under it (claims.ts). */
+  claim: Claim | undefined;
+
+  /** The light that the last clicks were for, if any. */
+  switching: Switching | undefined;
 
   /** Whether the last tap opened something's facts. */
   tapFactual = false;
@@ -103,6 +144,18 @@ export const clearTaps = (atlas: AtlasState) => {
     if (picture.programs?.fireworks) clearRequestedFireworks(picture.programs.fireworks.display);
     clicks.acceptedPointerRevision = 0;
   }
+};
+
+/** The light under a point that a click there may switch, if any. */
+const lightUnder = (
+  atlas: AtlasState,
+  point: readonly [number, number],
+  pointerType: string,
+  lamp: LampFixture | undefined,
+) => {
+  if (lamp) return `lamp ${lamp.base.join()}`;
+  const under = festiveUnder(atlas, point, pointerType);
+  return typeof under === 'number' ? `parol ${under}` : undefined;
 };
 
 /** Who is where in the picture on screen, for a click or a hold. */
@@ -160,9 +213,12 @@ const readTapped = (
   );
 };
 
-/** A part of a landmark opens the landmark's facts, as it does for the picker. */
-export const factual = (atlas: AtlasState, feature: FeatureInfo) =>
-  atlas.interactive((feature.parentId && atlas.source.featureById(feature.parentId)) || feature);
+/** A streetlight that has answered a click answers those that follow without another look. */
+const lampAgain =
+  (atlas: AtlasState, lamp: LampFixture): Answer =>
+  (clicked) => {
+    if (!atlas.lost && !atlas.destroyed && !inPast(atlas)) switchLamp(atlas, lamp, clicked);
+  };
 
 /**
  * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back, or the
@@ -173,25 +229,49 @@ const tapGround = (
   atlas: AtlasState,
   tap: Parameters<TapQueue['add']>[0],
   target: CellTargets,
+  claim: Claim,
   standing: () => boolean,
   lamp: LampFixture | undefined,
   light: ReturnType<typeof signalAt>,
-  seen?: Seen,
+  seen: Seen | undefined,
   /** The same for what stands up at an event (festive/types.ts). */
-  inView?: FestiveClick['seen'],
-  stands?: RaisedThing,
+  inView: FestiveClick['seen'] | undefined,
+  stands: RaisedThing | undefined,
+  /** When it was clicked, by the clicks' own clock; and how a light there answers the next clicks, if it is one's. */
+  clickedAt: number | undefined,
+  settleLight: (answer?: Answer) => void,
 ): boolean => {
   const { modules, cells, answers, clicks, weather, day, year } = atlas;
   if (!modules.touch || !cells.placement || atlas.camera.zoom < modules.touch.TOUCH_ZOOM)
     return false;
+  // It is gone since the map was resized, and can't be read anymore.
+  if (atlas.picture.targets !== target) return false;
+  /** Whether somebody or something took the click, or it is the place's round it. */
+  const settle = (taken: Taken) => {
+    settleClaim(claim, taken);
+    // The next clicks are looked at like any other, unless a light took this one.
+    settleLight();
+  };
+  const festive = (click: FestiveClick) => {
+    const of = tapFestive(atlas, { ...click, clicked: clickedAt });
+    // What is there is known by now.
+    if (of) settleLight((clicked) => lifeActive(atlas) && void tapFestive(atlas, { ...click, clicked })); // prettier-ignore
+    return of;
+  };
   readTapped(atlas, tap.at, target, (clicked, feature) => {
     // A lamp's own switch is at its head; what the season has hung beside that answers for itself.
-    if (lamp && standing() && tapFestive(atlas, { at: tap.at, lamp: true })) return;
-    if (lampAnswers(atlas, lamp, feature) || !standing()) return;
+    if (lamp && standing() && !isPlaceItself(atlas, feature) && festive({ at: tap.at, lamp: true }))
+      return settle(true);
+    if (lampAnswers(atlas, lamp, feature, clickedAt)) {
+      settleLight(lampAgain(atlas, lamp!));
+      return settle(true);
+    }
+    if (!standing()) return settle(false);
     const at = performance.now();
     // A crown hides whatever is under it, and is what was clicked.
     if (light && clicked?.kind !== 'crown') {
-      if (feature && factual(atlas, feature)) return;
+      if (isPlaceItself(atlas, feature)) return settle(false);
+      settle(true);
       const { seed, midBlock, base } = light.signal;
       // It shows the click before its junction answers.
       answers.touches!.add([modules.touch!.pressed(light.signal)], at);
@@ -202,17 +282,23 @@ const tapGround = (
       else clicks.taps.add({ ...tap, signal: { seed, midBlock } }, { at: base });
       return;
     }
-    if (stands) return pressRaised(atlas, stands);
+    if (stands) {
+      settle(!isPlaceItself(atlas, feature) && 'beside');
+      return pressRaised(atlas, stands);
+    }
     const [lng, lat] = tap.at;
     // On a farm the water ripples and whoever is out waves, all by themselves (fields/).
     const { fields } = atlas.wild;
     const field = clicked?.kind === 'grass' ? fields?.under(tap.at) : undefined;
-    if (!field && tapFestive(atlas, { at: tap.at, ground: clicked?.kind, feature, seen: inView }))
-      return;
+    const of = field
+      ? undefined
+      : festive({ at: tap.at, ground: clicked?.kind, feature, seen: inView });
+    if (of) return settle(isTheirs(of, isPlaceItself(atlas, feature)));
     // Whoever lives in a hut there looks out as from any house.
     const hut = field && field !== 'somebody' ? fields?.hutAt(tap.at) : undefined;
     const ground = hut ? modules.touch!.hutGround(hut) : clicked;
     if (!hut && field && field !== 'crop') {
+      settle(true);
       const wet = field === 'water';
       if (wet) atlas.emit('interact', { kind: 'water', lng, lat });
       clicks.taps.add(wet ? { ...tap, ground: field } : tap);
@@ -222,6 +308,7 @@ const tapGround = (
       ground && ground.kind !== 'flood'
         ? undefined
         : atlas.storm.drains?.tap(tap.at, characterMeters(atlas.camera));
+    settle(!!drain || (ground ? isThing(atlas, ground) : false));
     if (drain) return answerDrain(atlas, drain, tap);
     // Rainwater ripples as well, and carries that off. Nothing falls or starts there.
     const stream = ground
@@ -239,6 +326,9 @@ const tapGround = (
       answers.showers,
       weather.wetness ?? { rain: currentRain(atlas), wet: 0 },
     );
+    const tree = modules.surfaces?.treeAt(cells.crownTiles, tap.at, species(atlas), year.nature);
+    const shaken = ground?.kind === 'crown' && tree && modules.touch!.treeOf(ground, tree);
+    const bough = shaken ? answers.strain!.click(shaken, at) : undefined;
     const reaction =
       ground &&
       modules.touch!.react(ground, {
@@ -251,7 +341,8 @@ const tapGround = (
         fallen: year.nature.fallen,
         dark: isDark(atlas, tap.at),
         mud: atlas.slopes.mud?.at([lng, lat], sharedTime(atlas)) ?? 0,
-        tree: modules.surfaces?.treeAt(cells.crownTiles, tap.at, species(atlas), year.nature),
+        tree,
+        creaks: !!bough,
         drips: dripping(falls.wet, falls.rain),
         dust: inPast(atlas)
           ? 0
@@ -281,13 +372,21 @@ const tapGround = (
     // A lawn is also where rice falls and fireworks start, which are heard instead.
     const lawn = ground.kind === 'grass';
     if (!lawn) answer();
-    clicks.taps.add({ ...tap, ground: ground.kind }, lawn ? { otherwise: answer } : undefined);
+    clicks.taps.add(
+      { ...tap, ground: ground.kind, ...(bough && { bough }) },
+      lawn ? { otherwise: answer } : undefined,
+    );
   });
   return true;
 };
 
 /** A click or a tap: on whoever is there, or else on what is. */
-export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: string) => {
+export const tapAt = (
+  atlas: AtlasState,
+  point: [number, number],
+  pointerType: string,
+  clicked = performance.now(),
+): void => {
   const { travel, picture, people, clicks, cells, street, wild, day } = atlas;
   if (atlas.tools.on) return useTool(atlas, point, pointerType);
   const eligible =
@@ -306,7 +405,6 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
     at = groundAt(atlas, seen?.foot ?? point),
     inView = seen && { at: ground, high: seen.high, leaves: seen.leaves };
   const epoch = clicks.tapEpoch;
-  const geometry = cells.speechGeometry;
   const capturedCamera = atlas.camera;
   const shown = shownFrame(atlas);
   // In a storm its rides stand still, and none of them is told to go faster.
@@ -320,13 +418,33 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
   const lamp = light ? undefined : lampAt(atlas, point, pointerType);
   const stands = raisedAt(atlas, point);
   const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
-  clicks.tapFollowed = clicks.tapFactual = false;
+  clicks.tapFactual = false;
+  dropClaim(atlas);
   if (
     blowCloud(atlas, point) ||
     pressScreen(atlas, point, pointerType) ||
     pressBillboard(atlas, point)
   )
     return;
+  const own = light ? undefined : lightUnder(atlas, point, pointerType, lamp);
+  const last = clicks.switching;
+  if (own && last?.light === own && clicked - last.clicked < AGAIN) {
+    last.clicked = clicked;
+    if (last.answer) last.answer(clicked);
+    else last.waits.push(clicked);
+    return;
+  }
+  const asked: Switching | undefined = own ? { light: own, clicked, waits: [] } : undefined;
+  clicks.switching = asked;
+  /** Whether this click was that light's, and how it answers the next ones. */
+  const settleLight = (answer?: Answer) => {
+    if (!asked || asked.answer) return;
+    if (answer) asked.answer = answer;
+    else if (clicks.switching === asked) clicks.switching = undefined;
+    for (const waited of asked.waits.splice(0))
+      if (answer) answer(waited);
+      else tapAt(atlas, [point[0], point[1]], pointerType, waited);
+  };
   const falls = splashFalls(atlas, [at[0], at[1]]);
   wild.wildlife?.poke(at);
   wild.grounds.now(atlas)?.poke(at);
@@ -335,20 +453,28 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
     wild.mistTrail?.clearing(ground, performance.now(), atlas.camera.zoom);
     clearFog(atlas, ground);
   }
+  const claim = openClaim(atlas, point);
   atlas.pointer.picker.click(point);
   // No fish leap where it comes down.
-  if (falls) return;
+  if (falls) {
+    settleClaim(claim, false);
+    return settleLight();
+  }
   if (!eligible || !target || !source || !shown) {
     // The light is no part of Life: it answers without it, and so does a wall.
-    if (lamp && target)
-      readTapped(
-        atlas,
-        [at[0], at[1]],
-        target,
-        (_ground, feature) =>
-          lampAnswers(atlas, lamp, feature) || (stands && pressRaised(atlas, stands)),
-      );
-    else if (stands) pressRaised(atlas, stands);
+    const thing = lamp ?? (claim.named === undefined ? stands : undefined);
+    if (thing && target && atlas.modules.touch && cells.placement)
+      readTapped(atlas, [at[0], at[1]], target, (_ground, feature) => {
+        const lit = lampAnswers(atlas, lamp, feature, clicked);
+        settleClaim(claim, lit || (!!stands && !isPlaceItself(atlas, feature) && 'beside'));
+        settleLight(lit ? lampAgain(atlas, lamp!) : undefined);
+        if (!lit && stands) pressRaised(atlas, stands);
+      });
+    else {
+      settleClaim(claim, false);
+      settleLight();
+      if (stands) pressRaised(atlas, stands);
+    }
     return;
   }
   const agents = people.lifeAgents;
@@ -359,11 +485,6 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
     !travel.flight &&
     !atlas.lost &&
     people.drawnLife?.generation === source.generation;
-  const current = () =>
-    standing() &&
-    picture.targets === target &&
-    cells.speechGeometry === geometry &&
-    atlas.camera === capturedCamera;
   travel.rideHeldUntil = performance.now() + FOLLOW.tapHoldMs;
   const reading = lateLife()!.captureTap(
     point,
@@ -385,10 +506,16 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
     shown,
     atlas.readback,
     atlas.gl.COLOR_ATTACHMENT0,
-    current,
+    // What is asked for with the click is of the picture that was clicked, whatever is drawn since:
+    // a name that lights up under the pointer is one more picture.
+    standing,
     (tap) => {
       travel.rideHeldUntil = 0;
       atlas.drawDirty = true;
+      if (!tap) {
+        settleClaim(claim, false);
+        return settleLight();
+      }
       const at = performance.now();
       const placed = tap.crowd || tap.folklore || light?.on || tap.carnival || tap.candle;
       // Whoever is poked again has moved a little since, or the camera has with them.
@@ -410,17 +537,36 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
               placed: tap.candle ? 'candle' : tap.carnival ? 'carnival' : undefined,
             })
           : undefined;
+      if (agent || placed) settleLight();
+      if (agent) settleClaim(claim, true);
       if (!agent) {
         const lit = tap.crowd || tap.folklore ? undefined : light;
+        if (placed && !lit) settleClaim(claim, true);
         // A ride that stands still in the rain only rocks: it is not told to go faster.
         if (!lit && (of === 'ride-rocks' || of === 'canvas')) return;
         // What is drawn there says whether it is the light's.
         const open = { ...tap, signal: undefined };
         if (
           (placed && !lit) ||
-          !tapGround(atlas, open, target, standing, lamp, lit, seen, inView, stands)
-        )
+          !tapGround(
+            atlas,
+            open,
+            target,
+            claim,
+            standing,
+            lamp,
+            lit,
+            seen,
+            inView,
+            stands,
+            clicked,
+            settleLight,
+          )
+        ) {
+          settleClaim(claim, false);
+          settleLight();
           clicks.taps.add(tap);
+        }
         return;
       }
       if (agent.fowl) {
@@ -435,13 +581,14 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
       }
       const night = atlas.nightlife.all?.press(agent);
       if (night) return atlas.emit('interact', { kind: 'nightlife', of: night, lng: agent.lng, lat: agent.lat }); // prettier-ignore
-      if (followable(agent)) {
-        clicks.tapFollowed = true;
-        startRide(atlas, agent);
-      }
+      if (followable(agent)) startRide(atlas, agent);
       // The simulation goes by its own list.
       clicks.taps.add({ ...tap, at: ground, agent: who! < missing ? who : who! + 1 }, { agent });
     },
+    () => picture.targets === target && atlas.camera === capturedCamera,
   );
-  if (!reading) travel.rideHeldUntil = 0;
+  if (reading) return;
+  travel.rideHeldUntil = 0;
+  settleClaim(claim, false);
+  settleLight();
 };

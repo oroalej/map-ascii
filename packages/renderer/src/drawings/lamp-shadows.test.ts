@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi, type Mock } from 'vitest';
 import type * as GpuModule from '../gpu';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { Form } from '../life/lamp-shadows';
 import { LampState, type VisibleLamp } from '../life/lights';
 import { optionalProgram } from '../optional-programs';
 import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
@@ -164,6 +165,20 @@ it('has them by a fire and a vendor’s bulb, whose own vendor has none', () => 
   expect(pack({ lamps: undefined, agents: [vendor] })).toBe(1);
   expect(pack({ lamps: undefined, agents: [{ ...vendor, lng: 20 }] })).toBe(0);
   expect(pack({ lamps: undefined, agents: [{ ...vendor, peddler: undefined }] })).toBe(0);
+});
+
+it('has a billboard and its posts throw theirs, but none in the light that comes off the board itself', () => {
+  const boards = [{ at: [46, 20], along: [0, 1], half: 4, posts: 2, foot: 0, low: 5, top: 10 }];
+  expect(pack({ boards })).toBe(3);
+  expect(pack({ boards: [{ ...boards[0], empty: true }] })).toBe(2);
+  // It shines east, as wide as it is, over whoever is there.
+  const list = new Float32Array(21);
+  list.set([460, 200, 1, 0, 40, 4, 7.5, 2000, 1, 1, 1, 1, 1, 1]);
+  list.set([Form.panel, 5], 16);
+  const own = { boards, lamps: undefined, colored: () => ({ list, stride: 21, count: 1 }) };
+  expect(pack(own)).toBe(0);
+  stand(52, 20);
+  expect(pack(own)).toBe(1);
 });
 
 it('takes a lamp and its color for one light', () => {

@@ -3,7 +3,6 @@
  * line over the ground, long when the sun is low, and up a wall that is in its way
  * (shaders/drawings/clouds.ts). Laid out with what whoever moves shades (shade.ts).
  */
-import { BILLBOARD } from '@atlas/shared';
 import { LONE_LAMP } from '../life/config';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
@@ -50,12 +49,20 @@ export function posts(fixtures: readonly StreetFixture[]): readonly Standing[] {
   return all;
 }
 
-/** A billboard: where its middle is, the way along it, how far it goes to each side, and its posts do, m. */
+/**
+ * A billboard: where its middle is, the way along it, how far it goes to each side, and its posts do;
+ * how high up those begin, and its lower and upper edge are, m.
+ */
 export type Board = {
   at: readonly [number, number];
   along: readonly [number, number];
   half: number;
   posts: number;
+  foot: number;
+  low: number;
+  top: number;
+  /** A bare frame, which shades with its posts alone. */
+  empty?: boolean | undefined;
 };
 
 /** Adds what those shade that are in the view, or so near to it that their shadow comes in. */
@@ -78,14 +85,24 @@ export function castPosts(frame: DrawingFrame) {
     for (const { from, to, wide } of parts)
       casters.add(-1, 0, spot.x, spot.y, wide, 0, 0, HALF.post, from, to);
   }
-  const { low, top } = BILLBOARD;
-  for (const { at, along, half, posts: apart } of boards) {
+  for (const { at, along, half, posts: apart, foot, low, top, empty } of boards) {
     const spot = placed(at, falls * top + half);
     if (!spot) continue;
     const { x, y } = spot;
     const [right, under] = [along[0] / across, along[1] / down];
-    casters.add(-1, 0, x, y, right * half, under * half, -along[1] * HALF.post, along[0] * HALF.post, low, top); // prettier-ignore
+    if (!empty) casters.add(-1, 0, x, y, right * half, under * half, -along[1] * HALF.post, along[0] * HALF.post, low, top); // prettier-ignore
     for (const by of [-apart, apart])
-      casters.add(-1, 0, x + right * by, y + under * by, HALF.post, 0, 0, HALF.post, 0, low);
+      casters.add(
+        -1,
+        0,
+        x + right * by,
+        y + under * by,
+        HALF.post,
+        0,
+        0,
+        HALF.post,
+        foot,
+        empty ? top : low,
+      );
   }
 }

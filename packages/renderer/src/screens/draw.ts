@@ -11,6 +11,7 @@ import { washed } from '../drawings/headlights';
 import { fieldShown } from '../drawings/light-field';
 import { nightly } from '../drawings/shade';
 import { tiltUniforms } from '../drawings/tilt';
+import { drawUprights, linkUprights } from '../drawings/upright';
 import { drawEachWall } from '../drawings/walls';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -27,6 +28,7 @@ import { fullscreenVertex } from '../shaders/fullscreen';
 import { raisedOf } from '../tilt';
 import { shining, type Shine } from './sources';
 import { SIGN_LIGHT, signFragment, signVertex } from './signs';
+import { screenList, showPictures } from './stand';
 import { castFragment, castVertex, faceFragment, faceVertex, washedFragment } from './shaders';
 
 export const LIGHT = {
@@ -133,18 +135,12 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
       parts: [x, y, ...way, reach, half, high, candela, ...left, ...right, widens, windows, form, size, near, WARM, pair ? 1 : 0], // prettier-ignore
     });
   };
-  for (const { at, way, width, high, columns } of screens) {
+  for (const { at, way, width, tall, high, columns } of screens) {
     if (!columns) continue;
     const middle = columns.length / 2;
     const colors = [averageOf(columns.slice(0, middle)), averageOf(columns.slice(middle))] as const;
-    const candela = PANEL.luminance * PANEL.tall * width * width;
-    shine({
-      at,
-      way,
-      half: width / 2,
-      source: { high, candela, size: PANEL.tall * width },
-      colors,
-    });
+    const candela = PANEL * width * tall;
+    shine({ at, way, half: width / 2, source: { high, candela, size: tall }, colors });
   }
   shining(frame, shine);
   /** How much of a lamp's light is on the ground, and which one it is; one that comes on may blink. */
@@ -342,8 +338,10 @@ function startFromSigns(
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
 }
 
+/** The pictures of those in view, on a map that leans: they stand up there, before their steel (`Screens.drawSteel`). */
+const standing = screenList(true);
 const drawFaces: Drawing = (gl, programs, targets, frame) => {
-  const { view, metersPerPx, box, daylight, screens = [] } = frame;
+  const { view, metersPerPx, box, daylight, tilt, screens = [] } = frame;
   if (metersPerPx * box[0] > LIGHT.far[1]) return;
   const place = placed(frame);
   const near = screens.flatMap((screen) => {
@@ -353,6 +351,11 @@ const drawFaces: Drawing = (gl, programs, targets, frame) => {
       : [];
   });
   if (!near.length) return;
+  if (tilt && frame.shown && linkUprights(gl, programs)) {
+    showPictures(standing, near, tilt, [metersPerPx * box[0], metersPerPx * box[1]]);
+    drawUprights(standing, false, gl, programs, targets, frame);
+    return;
+  }
   const face = linkFaces(gl, programs);
   if (!face) return;
   gl.useProgram(face.program);

@@ -26,7 +26,7 @@ it('distinguishes new mouse hover and leave from a press clearing hover, retaini
   expect(intents.hover).toHaveBeenLastCalledWith(null);
   expect(intents.pointerActivity).toHaveBeenCalledTimes(1);
   send('pointerup');
-  expect(intents.tap).toHaveBeenCalledWith([5, 6], 'mouse');
+  expect(intents.tap).toHaveBeenCalledWith([5, 6], 'mouse', expect.any(Number));
   send('pointerleave');
   expect(intents.pointerActivity).toHaveBeenLastCalledWith(true);
   send('pointermove', 'touch');

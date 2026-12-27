@@ -138,9 +138,14 @@ const drawnNow = (
             ]
           : answers.touching,
       billboards: atlas.billboards.all?.draw,
+      screenSteel: atlas.screens.all?.drawSteel,
       venues: venuesNow(atlas),
       raised: inPast(atlas) ? undefined : atlas.raised.all,
-      boards: atlas.billboards.all?.standing,
+      boards: [
+        ...((tilt && atlas.billboards.all?.standing) || []),
+        ...(atlas.screens.all?.standing ?? []),
+      ],
+      boardLights: atlas.billboards.all?.glow,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       grounds: grounds?.draw,
       lawns: grounds?.lawns,

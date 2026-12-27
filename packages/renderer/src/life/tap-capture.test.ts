@@ -97,7 +97,7 @@ it.each(['tree_crown', 'building'])('does not capture crowd behind %s', (cls) =>
   f.frame.crowdMask = new Uint32Array(8).fill(0xffffffff);
   f.start();
   f.finish(cls, 5);
-  expect(f.done.mock.calls[0]![0].crowd).toBeUndefined();
+  expect(f.done.mock.calls[0]![0]!.crowd).toBeUndefined();
 });
 it('does not treat a hole in the crowd mask as a person', () => {
   const f = fixture();
@@ -105,7 +105,7 @@ it('does not treat a hole in the crowd mask as a person', () => {
   f.frame.crowdMask = new Uint32Array(8);
   f.start();
   expect(f.reads.request).not.toHaveBeenCalled();
-  expect(f.done.mock.calls[0]![0].crowd).toBeUndefined();
+  expect(f.done.mock.calls[0]![0]!.crowd).toBeUndefined();
 });
 it.each(['building_part', 'building', 'tree_crown'])(
   'candle admission matches the shader burial exception on %s',
@@ -131,8 +131,8 @@ it.each(['building_part', 'building', 'tree_crown'])(
       done,
     );
     f.finish(cls, 5);
-    expect(done.mock.calls[0]![0].candle !== undefined).toBe(cls === 'building_part');
-    expect(done.mock.calls[0]![0].signal).toBeUndefined();
+    expect(done.mock.calls[0]![0]!.candle !== undefined).toBe(cls === 'building_part');
+    expect(done.mock.calls[0]![0]!.signal).toBeUndefined();
   },
 );
 it.each(['path', 'tree_crown', 'building'])(
@@ -159,7 +159,7 @@ it.each(['path', 'tree_crown', 'building'])(
     );
     expect(f.reads.request).toHaveBeenCalledTimes(3);
     f.finish(cls, cls === 'path' ? 0 : 5);
-    expect(done.mock.calls[0]![0].signal !== undefined).toBe(cls === 'path');
+    expect(done.mock.calls[0]![0]!.signal !== undefined).toBe(cls === 'path');
   },
 );
 it.each(['tree_crown', 'building'])('a %s occluder cannot claim the agent', (cls) => {
@@ -174,12 +174,47 @@ it('drops labels, stale geometry and rejected reads', () => {
   f.start();
   expect(f.reads.request).not.toHaveBeenCalled();
   f.frame.labelsCover = () => false;
+  expect(f.done).not.toHaveBeenCalled();
   f.start();
   f.invalidate();
   f.finish();
-  expect(f.done).not.toHaveBeenCalled();
+  // Whoever waits for it hears that nothing comes.
+  expect(f.done.mock.calls).toEqual([[undefined]]);
 });
 
+it('asks for a fixture after an answer only in the picture that was clicked', () => {
+  const f = fixture();
+  let shown = true;
+  const start = () =>
+    captureTap(
+      [5, 5],
+      {
+        generation: 1,
+        frame: 1,
+        at: [0, 0],
+        pointer: 'mouse',
+        cellMeters: 1,
+        signal: { seed: 1, midBlock: false },
+      },
+      f.frame,
+      f.reads,
+      100,
+      () => true,
+      f.done,
+      () => shown,
+    );
+  // Whoever is there was read with the click, so it doesn't matter to them.
+  start();
+  shown = false;
+  f.finish();
+  expect(f.done).toHaveBeenLastCalledWith(expect.objectContaining({ agent: 0 }));
+  // A crown is over them: the light would have to be read in what is drawn now.
+  shown = true;
+  start();
+  shown = false;
+  f.finish('tree_crown', 5);
+  expect(f.done).toHaveBeenLastCalledWith(undefined);
+});
 it('taps nobody behind a building that leans over them, but a bird over it', () => {
   const f = fixture();
   f.frame.hidden = () => true;
@@ -189,7 +224,7 @@ it('taps nobody behind a building that leans over them, but a bird over it', () 
   expect(f.done).toHaveBeenCalledWith(
     expect.not.objectContaining({ agent: expect.anything() as unknown }),
   );
-  expect(f.done.mock.calls[0]![0].crowd).toBeUndefined();
+  expect(f.done.mock.calls[0]![0]!.crowd).toBeUndefined();
   f.frame.life.set([0, classId('life_bird'), CellBit.bird]);
   f.frame.agents = [{ kind: 'bird', lng: 0, lat: 0, flap: 0 }];
   f.start();

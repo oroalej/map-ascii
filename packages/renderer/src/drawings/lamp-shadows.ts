@@ -9,7 +9,7 @@
  */
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { LAMP_SHADE, shadesOf, type TellShade } from '../life/lamp-shadows';
+import { Form, LAMP_SHADE, shadesOf, type TellShade } from '../life/lamp-shadows';
 import { optionalProgram, type AheadLink } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { lampShadedFragment, lampShadeFragment, lampShadeVertex } from '../shaders/drawings/lamp-shadows'; // prettier-ignore
@@ -93,8 +93,14 @@ export function packLampShadows(out: Float32Array, frame: DrawingFrame): number 
     put(rank, which);
   };
   // What is as high as a lamp that stands there and right under it holds it up, with its light all round.
-  let [holdsX, holdsY, holds] = [0, 0, 0];
+  let [holdsX, holdsY, holds] = [0, 0, 0],
+    board = false;
   const tellPost: TellShade = (which, rank) => {
+    // A billboard and a screen shine themselves, away from what they are made of.
+    if (board && lights[which]!.form === Form.panel) {
+      const { x, y, half } = lights[which]!;
+      if (Math.hypot(x - holdsX, y - holdsY) <= half + HOLDS.within) return;
+    }
     if (which < standing) {
       const { x, y, high, inside } = lights[which]!;
       if (!inside && holds >= HOLDS.of * high && Math.hypot(x - holdsX, y - holdsY) <= HOLDS.within)
@@ -123,6 +129,7 @@ export function packLampShadows(out: Float32Array, frame: DrawingFrame): number 
   // What the moon makes of the trees is on the ground already (clouds.ts).
   for (let i = 0; i < stands.count; i++) {
     at = i * CASTER;
+    board = i < stands.boards;
     cast(moon && i < stands.posts, true);
   }
   giveColors(lights, lamps);

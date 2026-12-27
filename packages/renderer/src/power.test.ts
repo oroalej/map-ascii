@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { project } from './camera';
 import type { StreetFixture } from './life/fixtures';
 import { LifeLine } from './life/geometry';
+import { AREA } from './power/area';
 import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
 import { CLICKED_MOST, Power, type LampFixture } from './power';
 import type { Generator } from './power/generators';
@@ -86,6 +87,22 @@ describe('blocks that are clicked', () => {
     expect([power.veiled, power.outages.length]).toEqual([true, 2]);
     power.tick(later + 20 * SECOND, false);
     expect(power.outages.map(({ id }) => id)).toEqual([2]);
+  });
+
+  it('have their light back only a second after lightning, and no lightning until a second after that', () => {
+    click(0);
+    power.flashed = start + 5 * SECOND - 200;
+    const { back } = click(0, start + 5 * SECOND)!;
+    expect(back).toBe(start + 6 * SECOND - 200);
+    power.tick(start + 5 * SECOND + 500, false);
+    expect(power.darkAt(at(0))).toBe(true);
+    let last = 0;
+    for (let now = back!; now < start + 20 * SECOND; now += 50) {
+      power.tick(now, false);
+      if (power.lit([light(-50), light(0), light(50)]).length < 3) last = now;
+    }
+    expect(last).toBeGreaterThan(back!);
+    expect(power.calm).toBeGreaterThan(last + SECOND);
   });
 
   it('stay dark beside one that a light of the season trips, which a click on any of its lights ends', () => {
@@ -260,6 +277,24 @@ describe('a switched streetlight', () => {
     expect(power.version).toBe(version);
   });
 
+  it('counts quick clicks by their own clock, and has the lamp light up once in a second meanwhile', () => {
+    const rises: number[] = [];
+    const clicks = [0, 150, 300, 450];
+    for (let now = start, was = true; now < start + 6000; now += 10) {
+      if (start + clicks[0]! <= now) power.press(post(0), now, false, clicks.shift());
+      power.tick(now, false);
+      const on = burns(0) > 0;
+      if (on && !was) rises.push(now - start);
+      was = on;
+    }
+    // It blinks thrice as it comes on, and then waits.
+    const again = rises.filter((ms) => ms > 450);
+    expect(again[0]! - rises[0]!).toBeGreaterThanOrEqual(1000);
+    expect(burns(0)).toBe(1);
+    // The fifth is handled late, but was made in time.
+    expect(power.press(post(0), start + 9000, false, 4900)).toBe('cut');
+  });
+
   it('blows the fuse of its block at the fifth click in five seconds, not at slower ones', () => {
     const press = (every: number) =>
       [0, 1, 2, 3, 4].map((i) => power.press(post(0), start + i * every, false));
@@ -313,16 +348,16 @@ describe('a brownout', () => {
     expect(power.fixtures(hardware)).toBe(out);
   });
 
-  it('is over after 40 s, and the light comes back street by street', () => {
+  it('is over after 40 s, and the light comes back from where it began', () => {
     cut();
     let told: number[] = [];
     for (let now = start; now < start + 42_000; now += 50)
       if (power.tick(now, false)) told = [...told, now - start];
     expect(told).toEqual([40_000]);
-    // 60 m at 45 m/s take 1.3 s, and each lamp blinks as the light gets there.
+    // With no house about, 60 m at 45 m/s take 1.3 s, and each lamp stays on once the light gets there.
     expect([burns(0), burns(85)]).toEqual([1, 0]);
     const { burned } = watch(60, start + 41_000, start + 44_000);
-    expect(burned.filter((on, i) => i && on !== burned[i - 1]).length).toBeGreaterThan(5);
+    expect(burned.filter((on, i) => i && on !== burned[i - 1]).length).toBe(1);
     expect(burned.at(-1) && burns(85)).toBeTruthy();
     // Whoever has a candle still puts it out, and then there is nothing left of it.
     expect(power.busy).toBe(true);
@@ -628,14 +663,14 @@ describe('a line that a storm brings down', () => {
       expect(new Set(dark.values()).size).toBeGreaterThan(6);
     });
 
-    it('has light again in the same order within six seconds, no place brighter too often', () => {
+    it('has light again in the same order within eight seconds, no place brighter too often', () => {
       cut();
       const dark = turns(start, 3000, false);
       power.repaired(start + 60_000, false);
-      const back = turns(start + 60_000, 7000, true);
+      const back = turns(start + 60_000, 9000, true);
       expect(back.size).toBe(lamps.length);
       expect(Math.max(...back.values())).toBeGreaterThan(4000);
-      expect(Math.max(...back.values())).toBeLessThan(6000);
+      expect(Math.max(...back.values())).toBeLessThan(8000);
       const order = [...dark.keys()];
       for (const [i, one] of order.entries())
         for (const other of order.slice(i + 1))
@@ -779,7 +814,8 @@ describe('a line that a storm brings down', () => {
       glow: [at(0)],
       parts: [[ring]],
       box: [west, y - reach, east, y + reach],
-      order: 1,
+      // In the middle of the ground that a line takes with it.
+      cell: (AREA.size * (AREA.size + 1)) / 2,
       starts: 9000,
       seed: 1,
     };
@@ -794,7 +830,10 @@ describe('a line that a storm brings down', () => {
     expect([shop(0), shop(20)]).toEqual([1, 0]);
     expect(flash()).toMatchObject([{ lng: at(0)[0], state: LampState.shop, own: true }]);
     expect(running()).toMatchObject([{ kind: 'generator', lng: at(8)[0] }]);
+    // It runs on until there is light from outside again.
     power.repaired(start + 20_000, false);
+    expect(running()).toHaveLength(1);
+    power.tick(start + 22_000, false);
     expect(power.running()).toEqual([]);
   });
 

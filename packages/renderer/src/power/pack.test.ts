@@ -3,6 +3,7 @@ import { project } from '../camera';
 import { candlesGlsl, cutGlsl, markOf, OWN_MARK, ownGlsl } from './mark';
 import { OUTAGE, type Outage } from './outage';
 import { packOutage } from './pack';
+import { FLICKERS, SEQUENCE, type Sequence } from './sequence';
 
 /** Eight cells of 10 m by 10 m, one after another to the east, and a block on the middle four of them. */
 const [x, y] = project(123, 13, 0);
@@ -12,6 +13,15 @@ const outage: Outage = {
   lamp: [123, 13],
   block: { west: x, north: y, step, size: 4, order: new Uint8Array(16), far: 90 },
   since: 0,
+  sequence: () => sequence,
+};
+/** The first two cells are a house, whose light flickers once; the others are open ground, lit a tick after each other. */
+const row = (...cells: number[]) => [0, 0, 0, 0, ...cells, ...Array<number>(8).fill(0)];
+const sequence: Sequence = {
+  first: Uint16Array.from(row(0, 0, 2 * SEQUENCE.tick, 3 * SEQUENCE.tick)),
+  flickers: Uint8Array.from(row(1, 1, 0, 0)),
+  street: Uint8Array.from(row(2, 2, 2, 3)),
+  takes: 3 * SEQUENCE.tick,
 };
 outage.block.order.set([1, 85, 170, 255], 4);
 const grid = { cols: 8, rows: 1, world: [1 / step, 1 / step, x / step - 2, y / step + 1] as const };
@@ -24,10 +34,14 @@ it('marks the cells without power as the dark goes over the block, and no others
   const dark = markOf(0);
   expect(marks(OUTAGE.darkMs / 2)).toEqual([0, 0, dark, dark, 0, 0, 0, 0]);
   expect(marks(OUTAGE.darkMs)).toEqual([0, 0, dark, dark, dark, dark, 0, 0]);
-  // And as the light comes back, 30 m on after two thirds of a second.
+  // And as the light comes back: on in the house, off once more, and on for good.
   outage.back = 1000;
-  expect(marks(1000 + 700)).toEqual([0, 0, 0, 0, dark, dark, 0, 0]);
-  expect(marks(1000 + 2100)).toEqual(Array(8).fill(0));
+  const [off, on] = FLICKERS[0];
+  expect(marks(1000 + off - 1)).toEqual([0, 0, 0, 0, dark, dark, 0, 0]);
+  expect(marks(1000 + off)).toEqual([0, 0, dark, dark, dark, dark, 0, 0]);
+  expect(marks(1000 + on)).toEqual([0, 0, 0, 0, dark, dark, 0, 0]);
+  expect(marks(1000 + 2 * SEQUENCE.tick)).toEqual([0, 0, 0, 0, 0, dark, 0, 0]);
+  expect(marks(1000 + sequence.takes)).toEqual(Array(8).fill(0));
   delete outage.back;
 });
 

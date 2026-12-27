@@ -50,7 +50,7 @@ export type Stand = {
   joins: number;
   /** How far in the street they stand, where its lanes leave them room by the curb, m. */
   inset?: number;
-  /** People wait before the first one instead of behind it. */
+  /** People wait beside the first one and before it, instead of behind it. */
   ahead?: boolean;
   slots: number;
   /** Doors nearby that passengers come from. */
@@ -83,11 +83,11 @@ export const placeIn = (
 /** How far behind the middle of a vehicle one gets in, m. */
 export const doorOf = (craft: Craft) =>
   craft === 'jeepney' ? VEHICLES[craft].length / 2 + STANDS.queue.door : 0;
-/** Where the `i`th passenger waits. */
+/** Where the `i`th passenger waits: behind where one gets in, or from the middle of the first one on. */
 export const waitsAt = ({ craft, link, side, head, inset = 0, ahead }: Stand, i: number) =>
   beside(
     link,
-    head - doorOf(craft) - i * STANDS.queue.apart * (ahead ? -1 : 1),
+    ahead ? head + i * STANDS.queue.apart : head - doorOf(craft) - i * STANDS.queue.apart,
     side * (link.width / 2 + STANDS.queue.off - inset),
   );
 

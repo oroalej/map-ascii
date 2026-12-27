@@ -13,6 +13,7 @@ import type { VisibleLamp } from '../life/lights';
 import type { SignalOffsets } from '../life/signals';
 import type { VisibleAgent } from '../life/simulate';
 import type { LitScreen } from '../life/streaks';
+import type { Shine } from '../screens/sources';
 import { gustUniforms } from '../life/gusts';
 import { moonShown } from '../life/moon';
 import type { MoonCast } from '../life/moon';
@@ -107,12 +108,16 @@ export type DrawingFrame = PickGrid & {
   waterLit?: number | undefined;
   /** Draws the billboards, on a map that leans (billboards/). */
   billboards?: Drawing | undefined;
+  /** Draws what the LED screens are made of there; their pictures are drawn later (screens/draw.ts). */
+  screenSteel?: Drawing | undefined;
   /** Draws what stands on posts and round yards there (raised/), and says which building sites it `raises`. */
   raised?: { draw: Drawing; raises: (site: VisibleAgent) => boolean } | undefined;
   /** Draws the city's sports complexes (gatherings/). */
   venues?: Drawing | undefined;
-  /** Those that stand there, for what they shade (pole-shadows.ts). */
+  /** Those and the LED screens, for what they shade (pole-shadows.ts, standing.ts). */
   boards?: readonly Board[] | undefined;
+  /** What the billboards throw on the ground by night (billboards/ `glowOf`). */
+  boardLights?: readonly Shine[] | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
   /** Draws the banks round the ponds, in a city that has any (grounds/). */

@@ -132,3 +132,12 @@ it('is there for no other year', () => {
   expect(screens.within(view)).toBe(false);
   expect(screens.press([0, 0], 1, 0)).toBeUndefined();
 });
+
+it('stands there for its shadow, with posts on the ground unless it is on a roof', () => {
+  const screens = new Screens([{ ...looks[0], high: 12, tall: 8 }, { ...looks[0], id: 'roof', foot: 6 }]); // prettier-ignore
+  expect(screens.standing).toEqual([]);
+  screens.step(scene());
+  expect(screens.standing).toHaveLength(2);
+  expect(screens.standing[0]).toMatchObject({ foot: 0, low: 8, top: 16 });
+  expect(screens.standing[1]).toMatchObject({ foot: 6 });
+});

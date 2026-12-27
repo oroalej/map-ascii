@@ -64,8 +64,9 @@ export const SOURCES = {
 
 export type SourceName = keyof typeof SOURCES;
 
-/** What a screen gives off by night, candela a square m, and how high its picture is, of its width. */
-export const PANEL = { luminance: 300, tall: 0.55 } as const;
+/** What an LED screen gives off by night, candela a square m, and a billboard's tarp in the light of its lamps. */
+export const PANEL = 300,
+  TARP = 50;
 
 /**
  * What the eye makes of light, lux on the ground: from `from` on it sees some, at `full` all it can,

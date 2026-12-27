@@ -11,7 +11,7 @@ import {
 } from '@atlas/shared';
 import { useReducedMotion } from '@/lib/motion';
 import { useLifeStore } from '@/state/life';
-import { useMoment, useTodayShown } from '@/state/timeline';
+import { useMoment, usePastShown, useTodayShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { capitalize, Choices } from './MenuControls';
 import { monthOf, useShownDay } from './SeasonControl';
@@ -43,8 +43,8 @@ export function useMonthly(
 /**
  * The month whose trees, grass, rivers, fields, wind and showers the map shows, for packs that say
  * what these do through the year, and by when it shows the building sites and road repairs of those
- * that have any. The clock and the festivals keep to today, or to the day of the season that is
- * picked.
+ * that have any. It brings its season, if it has one (`SeasonControl`). The clock keeps to the
+ * chosen time.
  */
 export function MonthControl({
   climate,
@@ -60,6 +60,8 @@ export function MonthControl({
   const { month: chosen, set } = useMoment();
   const { today: now, day, month: shown } = useShownDay({ seasons, timezone });
   const today = now.month;
+  // The years before today’s map have no seasons to bring.
+  const bringsSeason = !usePastShown() && !!seasons?.length;
   const { things, works, any } = useMonthly(climate, streetWorks);
   // An event that is played again has the month of its own day, and the street works are of that too.
   const replaying = useUiStore((s) => s.procession?.live === false);
@@ -87,7 +89,13 @@ export function MonthControl({
       title={
         replaying
           ? EVENT_SETS
-          : `Pick a month to see ${invites.join(', and ')}.${works.length ? '' : ' Nothing else changes.'}`
+          : `Pick a month to see ${invites.join(', and ')}.${
+              bringsSeason
+                ? ' A season of that month comes with it.'
+                : works.length
+                  ? ''
+                  : ' Nothing else changes.'
+            }`
       }
       disabled={replaying}
       options={[

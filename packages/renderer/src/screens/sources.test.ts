@@ -158,3 +158,8 @@ it('has a line of fire light both sides of it, as strongly as it burns', () => {
   expect(light!.share).toBeCloseTo(0.5);
   expect(light!.source).toBe(SOURCES.field);
 });
+
+it('has the light of the billboards as they tell it', () => {
+  const light = { at: [0, 0], source: { high: 9, candela: 5000, size: 5 }, colors: [[1, 1, 1], [1, 1, 1]] }; // prettier-ignore
+  expect(lightsOf({ boardLights: [light] })).toEqual([light]);
+});

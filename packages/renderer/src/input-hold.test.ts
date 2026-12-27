@@ -80,7 +80,7 @@ describe('a press that stays put', () => {
     send('pointerup', 120, { x: 30, y: 40 });
     vi.advanceTimersByTime(1000);
     expect(intents.press).toHaveBeenCalledWith([30, 40], 'touch');
-    expect(intents.tap).toHaveBeenCalledWith([30, 40], 'touch');
+    expect(intents.tap).toHaveBeenCalledWith([30, 40], 'touch', expect.any(Number));
     expect(on.over).toHaveBeenCalledOnce();
     expect([on.waits, on.holds].flatMap(({ mock }) => mock.calls)).toEqual([]);
   });

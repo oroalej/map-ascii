@@ -177,6 +177,19 @@ it('sets the time and the month of a season that has a moment, and puts them bac
   expect(set()).toEqual(['plain', 'noon', undefined]);
   expect(note()).toBeUndefined();
 });
+it('chooses the season of the picked month by itself, and none where it has none', () => {
+  act(() => root.render(createElement(SeasonControl, { seasons })));
+  const month = (month: number | undefined) => act(() => useLifeStore.setState({ month }));
+  month(9);
+  expect(chosen()).toEqual(['Feast']);
+  expect(container.querySelector('p')).toBeNull();
+  month(4);
+  expect(chosen()).toEqual([]);
+  // Today is today’s month again.
+  choose('Today · Winter');
+  expect(chosen()).toEqual(['Today · Winter']);
+  expect(useLifeStore.getState()).toMatchObject({ season: 'auto', month: undefined });
+});
 it('says nothing of another day while an event of today goes on', () => {
   const winter = { ...season('winter', 'Winter', 12), moment: { day: -6, at: 1430 } };
   act(() => root.render(createElement(SeasonControl, { seasons: [winter] })));

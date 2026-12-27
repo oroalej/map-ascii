@@ -41,7 +41,14 @@ const frame = (over: object = {}) =>
 const out = new Float32Array(LIGHT.most * STRIDE);
 const red = [1, 0, 0],
   blue = [0, 0, 1];
-const screen = { at: [0, 0], way: [0, 1], width: 10, high: 9, columns: [red, red, blue, blue] };
+const screen = {
+  at: [0, 0],
+  way: [0, 1],
+  width: 10,
+  tall: 5,
+  high: 9,
+  columns: [red, red, blue, blue],
+};
 const lamp = (over: object = {}, lng = 0) => ({
   kind: 'streetlight',
   style: 'bulb',
@@ -60,11 +67,14 @@ const count = (over: object) => packLights(out, frame(over));
 it('gives a screen the colors of its two halves, and lights the ground before it', () => {
   expect(count({ screens: [screen] })).toBe(1);
   expect([...out.slice(0, 4)]).toEqual([400, 200, 0, 1]);
-  // Of 10 by 5.5 m, at 300 candela a square meter.
-  expect([...out.slice(5, 8)]).toEqual([5, 9, 16_500]);
-  expect(out[4]).toBeCloseTo(followed({ high: 9, candela: 16_500 }), 3);
+  // Of 10 by 5 m, at 300 candela a square meter.
+  expect([...out.slice(5, 8)]).toEqual([5, 9, 15_000]);
+  expect(out[4]).toBeCloseTo(followed({ high: 9, candela: 15_000 }), 3);
   expect(out[16]).toBe(Form.panel);
   expect([...out.slice(8, 14)]).toEqual([...red, ...blue]);
+  // A small one doesn't light as far.
+  count({ screens: [{ ...screen, width: 4.5, tall: 2.5 }] });
+  expect(out[7]).toBe(4.5 * 2.5 * 300);
   // A dark one has no light.
   expect(count({ screens: [{ ...screen, columns: undefined }] })).toBe(0);
 });

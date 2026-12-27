@@ -207,6 +207,10 @@ it('rustles as full as the tree is, and creaks where it is bare', () => {
   expect(names(shake(0.65))).toEqual(['shake']);
   expect(names(shake(0.2))).toEqual(['shake', 'creak']);
   expect(shake(0)[1]!.gain).toBeGreaterThan(shake(0.3)[1]!.gain!);
+  // A bough that is about to break off creaks the loudest, however many leaves there are.
+  const gives = answer({ kind: 'crown', leaves: 1, creaks: true, ...at });
+  expect(names(gives)).toEqual(['shake', 'creak']);
+  expect(gives[1]!.gain).toBeGreaterThan(shake(0)[1]!.gain!);
 });
 
 it('lets the drops patter down off a wet tree', () => {
@@ -315,11 +319,13 @@ it('switches a streetlight, and a block with its neighbors, but nothing in the p
   const outage = (on: boolean, crowd = true, past = false) =>
     answer({ kind: 'outage', on, crowd, ...at }, {}, { past });
   expect(names(outage(true))).toEqual(['clunk', 'aww']);
-  expect(names(outage(false))).toEqual(['hum', 'cheer']);
+  // It stutters on in one house after another, farther and farther off.
+  const flicker = ['ballast', 'ballast', 'ballast'];
+  expect(names(outage(false))).toEqual(['hum', ...flicker, 'cheer']);
   // They need a moment to see it.
-  for (const on of [true, false]) expect(outage(on)[1]!.after).toBeGreaterThan(0.3);
+  for (const on of [true, false]) expect(outage(on).at(-1)!.after).toBeGreaterThan(0.3);
   expect(names(outage(true, false))).toEqual(['clunk']);
-  expect(names(outage(false, false))).toEqual(['hum']);
+  expect(names(outage(false, false))).toEqual(['hum', ...flicker]);
   for (const on of [true, false])
     expect([lamp(on, true), outage(on, true, true)]).toEqual([[], []]);
 });
@@ -331,7 +337,7 @@ it('has a line come down with a bang, before the block goes dark', () => {
   const after = outage(true).map(({ after = 0 }) => after);
   expect(after).toEqual([...after].sort((a, b) => a - b));
   expect(new Set(after).size).toBe(3);
-  expect(names(outage(false))).toEqual(['hum', 'cheer']);
+  expect(names(outage(false))).toEqual(['hum', 'ballast', 'ballast', 'ballast', 'cheer']);
 });
 
 it('crackles at a line that is down, now loud and now hardly', () => {

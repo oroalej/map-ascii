@@ -5,10 +5,14 @@
  */
 import { minutesOf, SCREEN, type ScreenLook } from '@atlas/shared';
 import { hashString } from '../life/random';
+import type { Drawing } from '../drawings/frame';
+import type { Board } from '../drawings/pole-shadows';
+import { drawUprights, tileAround } from '../drawings/upright';
 import type { LitScreen } from '../life/streaks';
 import type { WildCue } from '../wildlife/scene';
 import { drawScreens, LIGHT_AHEAD, lightsNow, SCREENS_AHEAD } from './draw';
 import { columnsAt, restsOn, skipped, slideAt } from './slides';
+import { POSTS, screenList, standSteel } from './stand';
 
 type LngLat = readonly [number, number];
 type Bounds = readonly [west: number, south: number, east: number, north: number];
@@ -45,6 +49,7 @@ export type ScreenScene = {
 /** One in so many of the slides comes with its tune, once somebody is near enough to hear it. */
 const TUNES = 3;
 const NONE: readonly LitScreen[] = [];
+const NOTHING: readonly never[] = [];
 const SILENT: readonly Tune[] = [];
 /** Where nothing moves a click changes the picture at once: not again within so many s, or it flashes. */
 const REST = 0.6;
@@ -75,9 +80,11 @@ export class Screens {
   /** What they show now. */
   lit = NONE;
   private scene: ScreenScene | undefined;
+  /** What each of them is for its shadow. */
+  private readonly boards: readonly Board[];
 
   constructor(looks: readonly ScreenLook[]) {
-    this.screens = looks.map(({ id, at, facing, width, high, hours }) => {
+    this.screens = looks.map(({ id, at, facing, width, tall, high, foot = 0, hours }) => {
       const way = (facing * Math.PI) / 180;
       const seed = hashString(id);
       return {
@@ -85,12 +92,23 @@ export class Screens {
         at,
         way: [Math.sin(way), -Math.cos(way)],
         width: width ?? SCREEN.width,
+        tall: tall ?? SCREEN.tall,
         high: high ?? SCREEN.high,
+        foot,
         hours: hours && [minutesOf(hours[0]), minutesOf(hours[1])],
         ahead: seed % 997,
         columns: undefined,
       };
     });
+    this.boards = this.screens.map(({ at, way, width, tall, high, foot }) => {
+      const [half, low, top] = [width / 2, high - tall / 2, high + tall / 2];
+      return { at, along: [way[1], -way[0]], half, posts: half * POSTS, foot, low, top };
+    });
+  }
+
+  /** Those that are there, for what they shade (drawings/pole-shadows.ts, standing.ts). */
+  get standing() {
+    return this.scene ? this.boards : NOTHING;
   }
 
   private on({ at, hours }: Screen, { minutes, unpowered }: ScreenScene) {
@@ -172,6 +190,20 @@ export class Screens {
   /** The lights that `draw` draws later in the same frame, for the shadows in them. */
   readonly lights = lightsNow;
   readonly draw = drawScreens;
+
+  /** What of them stands still on a map that leans, once anybody has seen it lean. */
+  private steel: ReturnType<typeof screenList> | undefined;
+  readonly drawSteel: Drawing = (gl, programs, targets, frame) => {
+    const [first] = this.lit;
+    if (!first) return;
+    if (!this.steel) {
+      this.steel = screenList();
+      this.steel.begin(tileAround({ lng: first.at[0], lat: first.at[1] }));
+      for (const screen of this.lit) standSteel(this.steel, screen);
+    }
+    drawUprights(this.steel, true, gl, programs, targets, frame);
+  };
+
   /** Its programs, for `linkAhead`. */
   get ahead() {
     return this.any ? SCREENS_AHEAD : LIGHT_AHEAD;

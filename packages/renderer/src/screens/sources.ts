@@ -1,7 +1,8 @@
 /**
  * What else throws colored light by night, for the one drawing that adds all of it up (draw.ts): the
  * headlight of a train and its lit windows, the lamps on the roofs of emergency vehicles, and lines of
- * fire in the fields (fields/burning.ts) and strings of bulbs over tables (nightlife/lights.ts). Each is told in meters from where it is; `Shine` puts it on
+ * fire in the fields (fields/burning.ts) strings of bulbs over tables (nightlife/lights.ts), and
+ * billboards on a map that leans (billboards/). Each is told in meters from where it is; `Shine` puts it on
  * the canvas.
  */
 import type { DrawingFrame } from '../drawings/frame';
@@ -118,7 +119,16 @@ function sirenLights(
 
 /** Lists all that shines in the frame but the screens and the lone lamps. */
 export function shining(frame: DrawingFrame, shine: (light: Shine) => void) {
-  const { agents, view, placement, storms, metersPerPx, fieldFires = [], nightLights = [] } = frame;
+  const {
+    agents,
+    view,
+    placement,
+    storms,
+    metersPerPx,
+    fieldFires = [],
+    nightLights = [],
+    boardLights = [],
+  } = frame;
   let sirens: { agent: VisibleAgent; off: number }[] | undefined;
   for (const agent of agents) {
     if (agent.kind === 'train') {
@@ -143,4 +153,5 @@ export function shining(frame: DrawingFrame, shine: (light: Shine) => void) {
     const source = { ...SOURCES.tables, size: 2 * (reach - TABLES.past) };
     shine({ at, source, share: bright / TABLES.close, colors: [color, color] });
   }
+  for (const light of boardLights) shine(light);
 }
