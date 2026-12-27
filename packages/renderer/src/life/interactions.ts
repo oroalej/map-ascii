@@ -1387,6 +1387,9 @@ export class LocalScenes {
   ) {
     if (visit.blocked >= RECOVERY.visitReturnSeconds && visit.state !== 'return') {
       if (!visit.returnPending) this.requestReturn(m, visit);
+      // On a crossing it waits until they are over it. Up against a vehicle that stands there for
+      // them they never would be: then they turn round where they are.
+      else if (visit.blocked >= 2 * RECOVERY.visitReturnSeconds) this.returning(m, visit);
     } else if (
       visit.blocked >= (visit.retryAt ?? RECOVERY.returnReplanSeconds) &&
       visit.state === 'return'

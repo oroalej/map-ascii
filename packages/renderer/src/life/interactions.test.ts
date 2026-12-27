@@ -1475,6 +1475,25 @@ describe('local interaction scenes', () => {
     }
   });
 
+  it('turns back on the crossing where a vehicle that waits for them is in their way', () => {
+    const scene = crossingScene();
+    scene.addStall({ x: 110, y: 28.7, hx: 1, hy: 0, paint: 0, shirt: 0, side: 1, rank: 0 });
+    const m = person(40);
+    expect(scene.reserve(m, 0)).toBe(true);
+    while (m.x < 78) scene.step(0.1, [m], {});
+    const visit = scene.visits.get(m)!,
+      // It stands right before them, for as long as they do.
+      guard = (one: Mover) => one.x < 80;
+    const step = () => scene.step(0.1, [m], {}, undefined, undefined, guard);
+    let t = 0;
+    for (; visit.state !== 'return' && t < 60; t += 0.1) step();
+    expect(t).toBeGreaterThan(RECOVERY.visitReturnSeconds);
+    expect(t).toBeLessThan(2 * RECOVERY.visitReturnSeconds + 5);
+    for (t = 0; scene.visits.has(m) && t < 60; t += 0.1) step();
+    expect(m.x).toBeLessThan(60);
+    expect(visit.site.queue).toHaveLength(0);
+  });
+
   it('removes a stall immediately while its crossing visitor continues to safe ground', () => {
     const scene = crossingScene();
     scene.sites.length = 0;
