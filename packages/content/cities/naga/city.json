@@ -932,14 +932,14 @@
     {
       "building": "osm:way/23666715",
       "name": "Naga Metropolitan Cathedral",
-      "color": "#a39c8c",
-      "trim": "#d8d0bc",
+      "color": "#5d5b58",
+      "trim": "#8b8880",
       "material": "stone",
       "style": "church",
       "source": {
-        "title": "Naga Cathedral, Wikipedia",
-        "url": "https://en.wikipedia.org/wiki/Naga_Cathedral",
-        "note": "Quarried volcanic stone with a dark complexion, twin Doric columns and arched openings. The shades are ours."
+        "title": "City Government of Naga, photo of October 2021",
+        "url": "https://www2.naga.gov.ph/wp-content/uploads/2021/10/naga-metropolitan-cathedral.png",
+        "note": "Volcanic stone, nearly black, with paired columns and arched openings. The shades are ours."
       }
     },
     {
@@ -1154,23 +1154,41 @@
     {
       "building": "osm:way/1202491472",
       "name": "Uma Hotel + Residences",
+      "color": "#8d8674",
+      "trim": "#f2f1ec",
+      "base": "#eceae4",
+      "glass": "#7f98a8",
+      "style": "block",
+      "storeys": 18,
+      "ground": "glass",
       "sign": "UMA HOTEL",
       "source": {
-        "title": "Uma Hotel + Residences, OpenStreetMap",
-        "url": "https://www.openstreetmap.org/way/1202491472",
-        "note": "Its name; its walls go by its class and height."
+        "title": "Google Street View",
+        "note": "Picture from the project's owner, received 2026-12-27. Gray-brown floors in a white grid, over a white hotel with a glass front on the street. The shades are ours."
       }
     },
     {
       "building": "osm:way/23671790",
       "name": "PNB",
+      "color": "#b9b8b2",
+      "trim": "#8d6b55",
+      "base": "#a5a49d",
+      "glass": "#8fb0b8",
       "style": "block",
       "storeys": 10,
+      "faces": [109, 19],
       "sign": "PNB",
+      "shops": [
+        {
+          "sign": "PNB",
+          "color": "#4fc3d0",
+          "ink": "#ffffff",
+          "front": "glass"
+        }
+      ],
       "source": {
-        "title": "PNB, OpenStreetMap",
-        "url": "https://www.openstreetmap.org/way/23671790",
-        "note": "Its name and its levels. Its windows are ours."
+        "title": "Google Street View",
+        "note": "Picture from the project's owner, received 2026-12-27. A gray concrete tower with brown louvers, and a banking hall before it with a turquoise board. The shades are ours."
       }
     },
     {
@@ -1267,11 +1285,35 @@
     {
       "building": "osm:way/23674855",
       "name": "Naga City People's Mall",
+      "color": "#b3b8b4",
+      "trim": "#6f9dc2",
+      "style": "hall",
+      "storeys": 3,
       "sign": "PEOPLES MALL",
+      "shops": [
+        {
+          "sign": "AUB",
+          "color": "#c22b35",
+          "ink": "#ffffff"
+        },
+        {
+          "color": "#2f9a55",
+          "front": "open"
+        },
+        {
+          "color": "#2f9a55",
+          "front": "open"
+        },
+        {
+          "sign": "SIOPAO CENTER",
+          "color": "#1f8a63",
+          "ink": "#ffffff",
+          "front": "glass"
+        }
+      ],
       "source": {
-        "title": "Naga City People's Mall, OpenStreetMap",
-        "url": "https://www.openstreetmap.org/way/23674855",
-        "note": "Its name; its walls go by its class and height."
+        "title": "Google Street View",
+        "note": "Picture from the project's owner, received 2026-12-27. Open floors behind steel-blue railings over a pale ledge, with green boards and awnings below. Which shop hangs where along it, and the shades, are ours."
       }
     },
     {
@@ -1302,6 +1344,275 @@
         "title": "St. John Hospital, OpenStreetMap",
         "url": "https://www.openstreetmap.org/way/23673116",
         "note": "Its name; its walls go by its class and height."
+      }
+    },
+    {
+      "building": "osm:way/23662856",
+      "name": "Building north of PNB",
+      "color": "#6b665c",
+      "trim": "#8c8676",
+      "style": "blank",
+      "storeys": 3,
+      "faces": [102, 12],
+      "shops": [
+        {
+          "sign": "IMPERIAL",
+          "color": "#b3202c",
+          "ink": "#ffffff"
+        }
+      ],
+      "source": {
+        "title": "Google Street View",
+        "note": "Picture from the project's owner, received 2026-12-27. Bare concrete, dark with age, with red boards at its corner. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/23666753",
+      "name": "Graceland Baker's Plaza",
+      "color": "#c4a07a",
+      "trim": "#ead9b0",
+      "style": "balcony",
+      "storeys": 3,
+      "faces": [206, 117],
+      "shops": [
+        {
+          "sign": "BAKER'S PLAZA",
+          "color": "#5a58b0",
+          "ink": "#f2f2f2"
+        }
+      ],
+      "source": {
+        "title": "Google Street View",
+        "note": "Picture from the project's owner, received 2026-12-27. Rounded at the corner, with a cream balcony along each floor. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/23674978",
+      "name": "999 store",
+      "color": "#dfe3ea",
+      "trim": "#b9c2d0",
+      "glass": "#7f93b5",
+      "style": "blank",
+      "storeys": 3,
+      "faces": [201, 291],
+      "sign": "999",
+      "shops": [
+        {
+          "sign": "999",
+          "color": "#3f6ad0",
+          "ink": "#ffffff",
+          "front": "glass"
+        }
+      ],
+      "source": {
+        "title": "Google Street View",
+        "note": "Picture from the project's owner, received 2026-12-27. White panels with a blue 99 high up. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/23664386",
+      "name": "Fiesta Hotel",
+      "color": "#8f897d",
+      "trim": "#bdb6a6",
+      "style": "ribbon",
+      "storeys": 3,
+      "faces": [187, 277],
+      "sign": "FIESTA HOTEL",
+      "shops": [
+        {
+          "sign": "BONING'S",
+          "color": "#7d7568",
+          "ink": "#efe7d2"
+        },
+        {
+          "sign": "SOUTHSTAR DRUG",
+          "color": "#2f5fe0",
+          "ink": "#ffffff",
+          "front": "glass"
+        }
+      ],
+      "source": {
+        "title": "Google Street View",
+        "note": "Picture from the project's owner, received 2026-12-27. Gray-brown concrete with rows of windows, a balcony with a white rail on top and a blue drugstore board. The name of the shop beside it is from OpenStreetMap; the shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/23677818",
+      "name": "Juanabel building",
+      "color": "#ece7da",
+      "trim": "#a08672",
+      "base": "#d9d2c4",
+      "style": "ribbon",
+      "storeys": 2,
+      "faces": [285, 195],
+      "sign": "JUANABEL",
+      "shops": [
+        {
+          "sign": "GREEN PLAZA",
+          "color": "#2f8a5a",
+          "ink": "#ffffff",
+          "front": "glass"
+        },
+        {
+          "sign": "NAGA OPTICAL",
+          "color": "#c61a3c",
+          "ink": "#ffffff"
+        },
+        {
+          "sign": "EYE CLINIC",
+          "color": "#cf5a66",
+          "ink": "#ffffff",
+          "front": "open"
+        }
+      ],
+      "source": {
+        "title": "City Government of Naga, photo of May 2022",
+        "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/05/BUSINESS-SECTOR_-2-scaled.jpg",
+        "note": "White fins between the windows, a brown corner with the name on it, and shops with green and red boards. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/23665654",
+      "name": "Southstar Drug corner",
+      "color": "#efe9d8",
+      "trim": "#cfc6ae",
+      "glass": "#5b5a4c",
+      "style": "ribbon",
+      "storeys": 3,
+      "faces": [288, 18],
+      "shops": [
+        {
+          "sign": "SOUTHSTAR DRUG",
+          "color": "#2f5fe0",
+          "ink": "#ffffff",
+          "front": "glass"
+        }
+      ],
+      "source": {
+        "title": "City Government of Naga, photo of May 2022",
+        "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/05/BUSINESS-SECTOR_-2-scaled.jpg",
+        "note": "Cream, rounded at the corner, with two rows of narrow windows over a long blue board. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/23669709",
+      "name": "Building beside Juanabel",
+      "color": "#b6bfcb",
+      "trim": "#a3343c",
+      "style": "blank",
+      "storeys": 2,
+      "source": {
+        "title": "City Government of Naga, photo of May 2022",
+        "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/05/BUSINESS-SECTOR_-2-scaled.jpg",
+        "note": "Pale gray-blue walls under a red roof. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/206594975",
+      "name": "Yellow Cab Pizza",
+      "color": "#4a4c50",
+      "trim": "#f3c42c",
+      "style": "blank",
+      "storeys": 1,
+      "shops": [
+        {
+          "sign": "YELLOW CAB",
+          "color": "#f6c62a",
+          "ink": "#1c1c1c",
+          "front": "glass"
+        }
+      ],
+      "source": {
+        "title": "City Government of Naga, photo of August 2022",
+        "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/08/business-2.png",
+        "note": "Dark gray, with a yellow band around it. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/23674686",
+      "name": "Naga City Bible Church",
+      "color": "#dcd9cf",
+      "trim": "#3e6b92",
+      "style": "hall",
+      "storeys": 2,
+      "ground": "windows",
+      "source": {
+        "title": "City Government of Naga, photo of August 2022",
+        "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/08/business-2.png",
+        "note": "White walls with a blue edge under a red roof. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/838935821",
+      "name": "Jollibee",
+      "color": "#d9d8d2",
+      "trim": "#a5764c",
+      "style": "curtain",
+      "storeys": 2,
+      "shops": [
+        {
+          "sign": "JOLLIBEE",
+          "color": "#d8232a",
+          "ink": "#ffffff",
+          "front": "glass"
+        }
+      ],
+      "source": {
+        "title": "City Government of Naga, photo of August 2022",
+        "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/08/business-2.png",
+        "note": "White and brown over a red band with the name. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/206594978",
+      "name": "Shell - Naga Magsaysay",
+      "color": "#f0eee6",
+      "trim": "#f7c821",
+      "style": "blank",
+      "storeys": 1,
+      "shops": [
+        {
+          "sign": "SHELL",
+          "color": "#f7c821",
+          "ink": "#c8242b",
+          "front": "open"
+        }
+      ],
+      "source": {
+        "title": "City Government of Naga, photo of August 2022",
+        "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/08/business-2.png",
+        "note": "White, yellow and red. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/1534879997",
+      "name": "Corner of Magsaysay Bridge",
+      "color": "#d6d1c4",
+      "trim": "#8f8a7c",
+      "style": "balcony",
+      "storeys": 3,
+      "ground": "windows",
+      "faces": [137, 228],
+      "sign": "M. TAN",
+      "source": {
+        "title": "Google Street View",
+        "note": "Picture from the project's owner, received 2026-12-27. White paint gone gray, with a balcony around the top floor and the boards of a dentist and a tailor. The shades are ours."
+      }
+    },
+    {
+      "building": "osm:way/23675846",
+      "name": "Ateneo de Naga Main Building",
+      "color": "#f3efe3",
+      "trim": "#d8896c",
+      "glass": "#6f7f76",
+      "style": "school",
+      "storeys": 2,
+      "ground": "windows",
+      "sign": "ATENEO DE NAGA",
+      "source": {
+        "title": "City Government of Naga, photo of July 2022",
+        "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/07/ateneo-de-naga-university.jpg",
+        "note": "White walls with salmon ledges and the four salmon columns of its porch. The shades are ours."
       }
     }
   ],

@@ -11,7 +11,7 @@ import {
 import { expect, it, vi } from 'vitest';
 import type { GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { KNOWN_TEXELS, knownFacades, knownUniforms, packFacade } from './facades';
+import { KNOWN_TEXELS, knownFacades, knownUniforms, packFacade, withoutShops } from './facades';
 import type { DrawingFrame } from './frame';
 
 const indexOf = (building: string) => Number(building.split('/')[1]);
@@ -85,4 +85,9 @@ it('sends them again only once other buildings have loaded', () => {
     knownUniforms(gl, programs, { layers: {}, facades, indexOf: (of: string) => (indexOf(of) <= loaded ? indexOf(of) : 0) } as unknown as DrawingFrame); // prettier-ignore
   expect([at(0), at(7), at(7), at(8)].map(({ u_knownMany }) => u_knownMany)).toEqual([0, 1, 1, 2]);
   expect(texImage2D).toHaveBeenCalledTimes(3);
+});
+
+it("leaves today's shops off a past year's walls, and the rest as it is", () => {
+  const look = { building: 'osm:way/9', color: '#aabbcc', shops: [{ sign: 'PNB' }] };
+  expect(withoutShops([look])).toEqual([{ building: 'osm:way/9', color: '#aabbcc' }]);
 });

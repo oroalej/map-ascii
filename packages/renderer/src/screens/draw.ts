@@ -5,6 +5,7 @@
  */
 import { ramp } from '../characters';
 import { coverUniforms } from '../drawings/cover';
+import { knownUniforms } from '../drawings/facades';
 import { drawingUniforms, type ColoredLights, type Drawing, type DrawingFrame } from '../drawings/frame'; // prettier-ignore
 import { sharesAt } from '../drawings/glow';
 import { washed } from '../drawings/headlights';
@@ -306,6 +307,8 @@ function startFromSigns(
         ...coverUniforms(targets, frame),
         u_slots: slots,
         u_awnings: theme.uniforms.awnings,
+        ...knownUniforms(gl, programs, frame),
+        u_subId: targets.subBase.idTex,
         u_light: targets.lightTex,
         u_cut: frame.cut,
         // They go out one by one with the lights of the market, as from afar (drawings/glow.ts).

@@ -284,6 +284,21 @@ bool whole(ivec2 from, int of, int a) {
   }
   return true;
 }
+// The same of a word that goes down the slope of its wall a line at a time: the k-th letter is here,
+// so far over the bottom of its line.
+bool stepped(ivec2 here_, int k, int of, int a, float over, float fall, int way) {
+  vec2 foot;
+  ivec2 in_;
+  for (int i = 0; i < of; i++) {
+    ivec2 at = here_;
+    at[a] += i - k;
+    at[1 - a] -= way * int(floor(over - fall * float(i - k)));
+    if (at[a] < 0 || at[a] >= textureSize(u_shown, 0)[a]) continue;
+    vec2 mid = middle() + vec2(at - here_) * u_box;
+    if (!meets(mid, seenIn(at), foot, in_) || edged(mid, at, 1 - a)) return false;
+  }
+  return true;
+}
 int lettersOf(uint word) {
   int many = 0;
   for (int k = 0; k < 6; k++) many += int((word >> (5 * k) & 31u) != 0u);
@@ -465,14 +480,18 @@ ${layWallGlsl}
     float middle_ = slope * (float(which * unit) + 0.5 * float(unit));
     // None that its board is too short for, nor under its own sign on a wall too low to keep them apart.
     if (letters_ + 2 > unit || sign_.w > 0 && rows < 6 && which * unit <= (length_ + sign_.w) / 2 && (which + 1) * unit >= (length_ - sign_.w) / 2) letters_ = 0;
-    bool fits = abs(slope) * float(letters_) < 3.0 && place >= 0 && k >= 0 && k < letters_;
+    // A name too long for a wall so steep goes down it a line at a time.
+    bool down = named > 0 && abs(slope) * float(letters_) >= 3.0, fits = (down || abs(slope) * float(letters_) < 3.0) && place >= 0 && k >= 0 && k < letters_;
+    float over = (here[b] - from[b] - slope * (here[a] - first - aside * (float(board) + 0.5))) * way - float(board);
+    bool on_ = down ? over >= 0.0 && over < 1.0 : row == board;
     vec3 color = (paints.x > 0 ? colorOf(paints.x) : boardColor(what, u_awnings)) * air;
-    if (fits && int(floor((here[b] - from[b] - middle_) * way)) == board && whole(slot_ - k * right, letters_, a)) {
+    if (fits && (down ? on_ && stepped(slot_, k, letters_, a, over, slope * way, int(way)) : int(floor((here[b] - from[b] - middle_) * way)) == board && whole(slot_ - k * right, letters_, a))) {
       glyph = named > 0 ? WRITTEN[writtenAt(says, k)] : LETTERS[int(word >> (5 * k) & 31u) - 1];
       ink = (paints.y > 0 ? colorOf(paints.y) * mix(air, vec3(1.0), u_night) : mix(color, vec3(1.0), 0.45)) * max(light, u_night) * 1.2;
-    } else if (shop && row == board) {
-      glyph = lies ? '=' : '|';
-      ink = color * max(light, 0.8 * u_night) * 0.6;
+    } else if (shop && on_) {
+      // One that somebody described is all of its color, for that to be seen beside its name.
+      glyph = named > 0 ? '#' : lies ? '=' : '|';
+      ink = color * max(light, 0.8 * u_night) * (named > 0 ? 0.95 : 0.6);
     } else if (shop && named == 0 && (line == ${Row.head} || low) && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
   } else if (shop && named == 0 && !corner && low && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
   // Posters on the wall over them, each level and in a color of its own, and lit by night.
@@ -494,10 +513,20 @@ ${layWallGlsl}
   }
   // Its own sign, high on every wall that is long enough for it: in the middle if it can be read there,
   // else a line lower, or toward one of the ends.
-  int most_ = sign_.w > 0 && rows > 1 && abs(slope) * float(sign_.w) < 3.0 && length_ > sign_.w ? 4 : 0;
+  bool falls = abs(slope) * float(sign_.w) >= 3.0;
+  int most_ = sign_.w > 0 && rows > 1 && length_ > sign_.w ? 4 : 0;
   for (int p = 0; p < most_; p++) {
     int line_ = rows - (rows > 4 ? 3 : rows > 2 ? 2 : 1) - (p == 1 && rows > 2 ? 1 : 0), left = int(float(length_ - sign_.w) * (p < 2 ? 0.5 : p == 2 ? 0.2 : 0.8));
     int k = columnOn(line_, here[a] - first, aside) - left;
+    if (falls) {
+      float up_ = (here[b] - from[b] - slope * (here[a] - first - aside * (float(line_) + 0.5))) * way - float(line_);
+      if (!stepped(slot_, k, sign_.w, a, up_, slope * way, int(way))) continue;
+      if (up_ < 0.0 || up_ >= 1.0 || k < 0 || k >= sign_.w) break;
+      int which = writtenAt(sign_, k);
+      glyph = WRITTEN[which];
+      ink = which < 2 ? vec3(0.0) : mix(look.z > 0 ? colorOf(look.z) : vec3(1.0), vec3(1.0), 0.3) * max(light, u_night) * 1.25;
+      break;
+    }
     int over = int(floor((here[b] - from[b] - slope * (float(left) + 0.5 * float(sign_.w))) * way)) - line_;
     if (abs(over) > 3 || !whole(slot_ - k * right - over * int(way) * (1 - right), sign_.w, a)) continue;
     if (over != 0 || k < -1 || k > sign_.w) break;

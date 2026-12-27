@@ -3,14 +3,18 @@
  * (shaders/drawings/facades.ts): each throws its own color on the sidewalk before it, on whoever goes
  * by there and up the wall across the street. It adds up with that of the screens and lamps (draw.ts).
  */
+import { FACADE_GROUNDS } from '@atlas/shared';
 import { cutGlsl } from '../power/mark';
 import { EXTENT } from '../raster/tile-space';
 import { drawingGlsl } from '../shaders/drawings';
 import { walledGlsl } from '../shaders/drawings/headlights';
+import { knownGlsl } from '../shaders/drawings/known';
+import { idGlsl } from '../shaders/drawings/roofs';
 import { subAt } from '../shaders/drawings/shown';
 import { boardsGlsl } from '../shaders/drawings/walls';
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
+import { SUB } from '../glyphs/select';
 import { packedGlsl } from '../shaders/packed';
 import { Shown, tiltGlsl } from '../shaders/tilt';
 import { Made, WASH } from './shaders';
@@ -43,7 +47,21 @@ uniform float u_perMeter;
 flat out vec4 v_wall;                 // both ends, canvas px, the one that its boards begin at first
 flat out vec2 v_out;                  // the way it faces
 flat out ivec3 v_boards;              // how long it is and each board, in characters; its building's dice
-${packedGlsl}${tiltGlsl}${cellHashGlsl}${boardsGlsl}
+flat out ivec3 v_named;               // of a building somebody described: its row, its shops, and whether they begin at the other end
+uniform sampler2D u_subId;
+uniform vec2 u_shift;
+uniform vec2 u_cell;
+${packedGlsl}${tiltGlsl}${cellHashGlsl}${boardsGlsl}${idGlsl}${knownGlsl}
+// Its building's row, by what is behind the middle of the wall or, off the screen, behind another part.
+int rowOf(vec2 a, vec2 b, vec2 out_) {
+  ivec2 all_ = textureSize(u_subId, 0);
+  for (int i = 0; i < 5; i++) {
+    float along = 0.5 + 0.2 * float((i + 1) / 2) * (i % 2 == 0 ? 1.0 : -1.0);
+    ivec2 sub = ivec2(floor((mix(a, b, along) - out_ * 0.8 * u_perMeter + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0)));
+    if (all(greaterThanEqual(sub, ivec2(0))) && all(lessThan(sub, all_))) return knownAt(int(idAt(sub)));
+  }
+  return -1;
+}
 void main() {
   vec4 who = shorts(a_who);
   vec2 a = who.xy * u_place.xy + u_place.zw, b = who.zw * u_place.xy + u_place.zw;
@@ -54,6 +72,15 @@ void main() {
   int length_ = max(int(abs(b[axis] - a[axis]) / u_box[axis] + 0.5), 1);
   v_wall = along[axis] < 0.0 ? vec4(b, a) : vec4(a, b);
   v_boards = ivec3(length_, boardOf(length_), more >> 1);
+  int row = rowOf(a, b, v_out), built = knownOf(row, 0).w, ground = built >> 14 & 7;
+  bool lit = (more & 1) == 1;
+  v_named = ivec3(row, 0, vec2(v_out.y, -v_out.x)[axis] < 0.0);
+  if (row >= 0) {
+    bool front_ = facing(knownOf(row, 2).z, v_out);
+    if (ground > 0 || !front_) lit = front_ && ground == ${FACADE_GROUNDS.indexOf('shops') + 1};
+    v_named.y = front_ ? built >> 17 & 15 : 0;
+    if (v_named.y > 0) v_boards.y = max(length_ / v_named.y, 1);
+  }
   bool right = (gl_VertexID & 1) == 1, front = gl_VertexID > 1;
   float reach = ${float(SIGN_LIGHT.reach)} * u_perMeter, lean = leanOf(raisedOf(${float(2 * SIGN_LIGHT.high)}));
   vec2 at = (right ? b + along * reach : a - along * reach) + (front ? v_out * reach : vec2(0.0));
@@ -62,7 +89,7 @@ void main() {
   at += along * (right ? max(dot(leans, along), 0.0) : min(dot(leans, along), 0.0));
   at += v_out * (front ? max(dot(leans, v_out), 0.0) : min(dot(leans, v_out), 0.0) - u_box.y);
   // Only a shop has any, and those of one in the margin of a tile are its neighbor's.
-  if ((more & 1) == 0 || any(lessThan(heart, vec2(0.0))) || any(greaterThan(heart, vec2(${EXTENT}.0)))) at = vec2(-99.0) * u_slots;
+  if (!lit || any(lessThan(heart, vec2(0.0))) || any(greaterThan(heart, vec2(${EXTENT}.0)))) at = vec2(-99.0) * u_slots;
   gl_Position = vec4((at + u_offset) / u_box / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
 `;
@@ -71,8 +98,9 @@ export const signFragment = () => /* glsl */ `${drawingGlsl}
 flat in vec4 v_wall;
 flat in vec2 v_out;
 flat in ivec3 v_boards;
+flat in ivec3 v_named;
 ${walledGlsl}
-${cellHashGlsl}${boardsGlsl}
+${cellHashGlsl}${boardsGlsl}${knownGlsl}
 uniform vec3 u_awnings[8];
 uniform sampler2D u_light;     // the cells' lights, and which have no power (power/mark.ts)
 uniform bool u_cut;
@@ -99,7 +127,7 @@ void main() {
   int near = clamp(int(floor(side / each)), 0, v_boards.x - 1) / v_boards.y;
   vec3 all = vec3(0.0);
   for (int which = near - ${SIGN_LIGHT.beside}; which <= near + ${SIGN_LIGHT.beside}; which++) {
-    if (which < 0 || which * v_boards.y >= v_boards.x) continue;
+    if (which < 0 || which * v_boards.y >= v_boards.x || v_named.y > 0 && which >= v_named.y) continue;
     uint dice = boardDice(which, v_boards.x, v_boards.z);
     if (float(dice >> 16u & 255u) / 256.0 >= u_signs) continue;
     float from = float(which * v_boards.y) * each, to = min(from + float(v_boards.y) * each, size / u_perMeter);
@@ -113,7 +141,10 @@ void main() {
       float power = texelFetch(u_light, clamp(ivec2((board - v_out * u_perMeter + u_shift) / u_cell), ivec2(0), textureSize(u_light, 0) - 1), 0).b;
       if (${cutGlsl('power')}) continue;
     }
-    vec3 hue = boardColor(dice, u_awnings);
+    // A board that somebody described shines in its own color, or a dark one in that of its letters.
+    ivec4 paints = v_named.y > 0 ? knownOf(v_named.x, 4 + 2 * (v_named.z == 1 ? v_named.y - 1 - which : which)) : ivec4(0);
+    vec3 hue = paints.x > 0 ? colorOf(paints.x) : boardColor(dice, u_awnings);
+    if (max(hue.r, max(hue.g, hue.b)) < 0.4) hue = paints.y > 0 ? colorOf(paints.y) : vec3(1.0);
     hue = max(mix(vec3(dot(hue, vec3(0.33))), hue, 2.2), 0.0);
     all += hue / max(hue.r, max(hue.g, hue.b)) * light;
   }

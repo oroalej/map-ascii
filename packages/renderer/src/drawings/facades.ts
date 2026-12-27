@@ -94,21 +94,27 @@ export function knownFacades(
   return { count: here.length, texels };
 }
 
-type Held = { texture: WebGLTexture; count: number; texels: Int32Array; of: object };
+type Held = { texture: WebGLTexture; count: number; texels: Int32Array; of: object; past: boolean };
 /** Goes with the programs, and so with the context. */
 const held = new WeakMap<Programs, Held>();
+
+/** The looks of a past year: today's shops weren't there yet. */
+export const withoutShops = (looks: readonly FacadeLook[]): FacadeLook[] =>
+  looks.map(({ shops: _shops, ...look }) => look);
 
 /** What `knownGlsl` asks for. It is worked out once a view, and sent when other buildings have loaded. */
 export function knownUniforms(gl: GL, programs: Programs, frame: DrawingFrame) {
   let own = held.get(programs);
-  if (!own || own.of !== frame.layers) {
-    const { count, texels } = knownFacades(frame.facades ?? NONE, frame.indexOf ?? (() => 0));
+  const past = !!frame.past;
+  if (!own || own.of !== frame.layers || own.past !== past) {
+    const looks = frame.facades ?? NONE;
+    const { count, texels } = knownFacades(past ? withoutShops(looks) : looks, frame.indexOf ?? (() => 0)); // prettier-ignore
     if (own?.count === count && texels.every((of, i) => of === own!.texels[i])) {
-      own.of = frame.layers;
+      Object.assign(own, { of: frame.layers, past });
     } else {
       if (own) gl.deleteTexture(own.texture);
       const texture = createTexture(gl, gl.RGBA32I, gl.RGBA_INTEGER, KNOWN_TEXELS, Math.max(count, 1), count ? texels : new Int32Array(STRIDE), gl.INT); // prettier-ignore
-      held.set(programs, (own = { texture, count, texels, of: frame.layers }));
+      held.set(programs, (own = { texture, count, texels, of: frame.layers, past }));
     }
   }
   return { u_known: own.texture, u_knownMany: own.count };
