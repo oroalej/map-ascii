@@ -2690,30 +2690,29 @@ it('plants bamboo along the rivers of a city that has it, in the finest tiles al
       feature(1, { id: 'osm:node/3', class: 'tree', height: 10, crown: 8 }, [[[3000, 300]]]),
     ]),
   });
-  const kinds = (layers: ReturnType<typeof water>, maxZoom: number, share?: number) => {
-    const records = [
-      ...(buildTileGeometry(
-        layers,
-        createIdRegistry(),
-        tile,
-        maxZoom,
-        true,
-        false,
-        false,
-        false,
-        false,
-        false,
-        share,
-      ).trees ?? []),
-    ];
-    return records.filter((_, i) => i % TREE_STRIDE === 5);
-  };
+  const records = (
+    layers: ReturnType<typeof water>,
+    maxZoom: number,
+    share?: number,
+    planting: Planting = {},
+  ) => [
+    ...(buildTileGeometry(layers, createIdRegistry(), tile, maxZoom, true, false, false, false, false, false, share, false, undefined, undefined, undefined, undefined, true, false, planting).trees ?? []), // prettier-ignore
+  ];
+  const kinds = (...of: Parameters<typeof records>) =>
+    records(...of).filter((_, i) => i % TREE_STRIDE === 5);
   const bamboo = 1 + TREE_KINDS.indexOf('bamboo');
   const planted = kinds(water('water_area'), 16, 0.6);
   expect(planted.filter((kind) => kind === bamboo).length).toBeGreaterThan(8);
   expect(planted.filter((kind) => kind !== bamboo)).toHaveLength(1);
   expect(kinds(water('water_area'), 16)).toHaveLength(1);
   expect(kinds(water('water_area'), 17, 0.6)).not.toContain(bamboo);
+
+  // None of it hides a billboard.
+  const [x, y] = records(water('water_area'), 16, 0.6).slice(TREE_STRIDE * planted.indexOf(bamboo));
+  const at = tileToLngLat(tile, { x: x!, y: y! });
+  const left = kinds(water('water_area'), 16, 0.6, { hoardings: [{ at, facing: 0, width: 9 }] });
+  expect(left.length).toBeLessThan(planted.length);
+  expect(left).toContain(bamboo);
 });
 
 it('lets a tree with room round it grow old, in the finest tiles alone, unless the map says how it is', () => {
