@@ -82,7 +82,7 @@ import type * as PickingModule from './picking';
 import { Picker, type PickResult } from './picking';
 import type * as GpuModule from './gpu';
 import type { FeatureInfo, TileLabel } from './raster/geometry';
-import { metersPerUnit, tileToLngLat } from './raster/tile-space';
+import { metersPerUnit } from './raster/tile-space';
 import type { Interaction } from './surroundings';
 import { LabelRank } from './labels';
 import { TileCache, type LoadedTile } from './tile-cache';
