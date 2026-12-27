@@ -6,6 +6,7 @@ export const SIGNAL_VEHICLES = [
   'motorcycle',
   'tricycle',
   'jeepney',
+  'van',
   'bus',
   'truck',
   'ambulance',

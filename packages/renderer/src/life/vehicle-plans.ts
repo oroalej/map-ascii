@@ -95,6 +95,11 @@ export const FINE_PLANS = {
     jeepney('XXXKKXXXrKKKXXRR', 'KKXXXXKKrXXXKKRR'),
     jeepney('RoRRRoRRrXXXXXRR', 'RRRoRRRorXXXXXRR'),
   ],
+  van: [
+    // Fourteen seats: windows all along it, two air conditioners on its roof.
+    car('BGGGrGGGrGGGrGGGGrGVVsBB', 'BrRRRRFFrRRRRFFrRRRVVVsB'),
+    car('BGGGrGGGrGGGrGGGGrGVVsBB', 'BrRRRRRRrRRFFRRrRRRVVVsB'),
+  ],
   bus: [
     // Air conditioners and a roof hatch; a wide windshield ahead of a short nose.
     both(

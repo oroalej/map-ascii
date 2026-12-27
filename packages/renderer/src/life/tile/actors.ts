@@ -293,6 +293,8 @@ export type Mover = {
   rank: number;
   /** Came out of a line of tricycles: nobody drives in for it once it leaves (life/crowds/). */
   extra?: true;
+  /** Sent for by a terminal: for so many turns it takes the way there (`drawExit`). */
+  sought?: number | undefined;
   /** People: whose hours they keep (life/mover-share.ts). */
   district?: Belonging;
   /** Position and heading (a unit vector), in tile units. */

@@ -1,0 +1,46 @@
+{
+  "id": "grounds/eastbound-terminal-yard",
+  "title": "Yard of the eastbound terminal",
+  "yards": [
+    {
+      "ring": [
+        [123.192677, 13.619047],
+        [123.192836, 13.619049],
+        [123.192992, 13.619047],
+        [123.193064, 13.619026],
+        [123.193327, 13.619],
+        [123.193325, 13.619043],
+        [123.193475, 13.619061],
+        [123.193596, 13.619061],
+        [123.193658, 13.619043],
+        [123.193816, 13.61897],
+        [123.193816, 13.618881],
+        [123.193733, 13.618752],
+        [123.1937, 13.618687],
+        [123.1937, 13.618566],
+        [123.193616, 13.618532],
+        [123.193525, 13.618532],
+        [123.193384, 13.618557],
+        [123.193339, 13.618579],
+        [123.193279, 13.618591],
+        [123.192992, 13.6186],
+        [123.19262, 13.618571],
+        [123.192596, 13.618585],
+        [123.192626, 13.618684],
+        [123.192632, 13.618836],
+        [123.19265, 13.618942],
+        [123.192668, 13.619023],
+        [123.192677, 13.619047]
+      ]
+    }
+  ],
+  "status": "draft",
+  "credit": "Terminal yards: traced from satellite pictures (Google, 2026)",
+  "sources": [
+    {
+      "title": "Google Maps, satellite picture seen 2026-12-28",
+      "url": "https://www.google.com/maps/@13.6188,123.1932,19z/data=!3m1!1e3",
+      "note": "A gravel yard with concrete before the building, not grass, and no tree in it. Traced by eye, good to a meter or two; the project owner allowed Google's pictures as a reference (2026-12-24)."
+    }
+  ]
+}

@@ -2,7 +2,12 @@
  * What the modules of a parking lot share (SPEC.md §4 "Parking lots"): the bays a tile's lots have and
  * the streets they are reached from, who stands in them, and what a car is doing there.
  */
-import type { DialogueChoice, GreetingPeriods, ParkingAttendant } from '@atlas/shared';
+import type {
+  DialogueChoice,
+  GreetingPeriods,
+  ParkingAttendant,
+  RuntimeTerminal,
+} from '@atlas/shared';
 import type { Activity } from '../config';
 import type { Pose } from '../curves';
 import type { MotionLimit } from '../motion';
@@ -104,6 +109,8 @@ export type LotWorld = {
   handOver(from: object, to: object): void;
   /** Who has which crossing to themselves for a moment. */
   crossings?(): Crossings;
+  /** Yards that jeepneys and vans have for themselves. */
+  terminals?(): readonly RuntimeTerminal[];
   /** What there is to say, and whether anyone shows what they feel. */
   talk?(): LotTalk;
 };

@@ -1,4 +1,5 @@
 import type { Activity } from '../config';
+import { onYards } from '../crowds/yard-ground';
 import type { LngLatBounds } from '../procession';
 import type { LifeWeather, VisibleAgent, WorldGroundGuard } from '../simulate';
 import { LotBubbles } from './bubbles';
@@ -44,13 +45,17 @@ export class ParkingLots {
   *prepare(life: TileLife): Generator<void, void, void> {
     if (!this.config) return;
     yield;
-    this.plans.set(life, planLots(life));
+    this.plans.set(life, planLots(life, this.yards(life)));
   }
+
+  /** The ground of terminals there. */
+  private readonly yards = (life: TileLife) => onYards(this.world.terminals?.() ?? [], life);
 
   /** A new tile: its lots are laid out, and its cars there from now on come and go. */
   adopt(life: TileLife): void {
     if (!this.config || this.tiles.has(life)) return;
-    const lots = new TileLots(life, this.plans.get(life) ?? planLots(life), {
+    const yards = this.yards(life);
+    const lots = new TileLots(life, this.plans.get(life) ?? planLots(life, yards), {
       world: this.world,
       people: this.people,
       bubbles: this.bubbles,
@@ -59,7 +64,7 @@ export class ParkingLots {
       left: this.left,
     });
     this.tiles.set(life, lots);
-    lots.takeOver();
+    lots.takeOver(yards);
     if (!lots.lots.length) return;
     life.lots = lots;
     if (this.levels) lots.fill(this.levels.now);

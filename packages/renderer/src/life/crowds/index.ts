@@ -30,6 +30,7 @@ import {
 import type { CrowdCues, Doing, Shown } from './cues';
 import { Turns } from './turns';
 import { Waves } from './waves';
+import { YARD_LABELS, Yards } from './yards';
 import { figureOf, type Figure } from './afoot';
 import type { CabTraffic } from './cabs';
 import { coversBy, type Aside } from './covers';
@@ -90,6 +91,7 @@ export class Crowds {
   private readonly mass = new Mass(this.walkers);
   private readonly out = new LetOut(this.walkers);
   private readonly lines: Lines;
+  private readonly yards: Yards;
   private readonly trains: TrainCrowds;
   private readonly waves: Waves;
   private readonly turns: Turns;
@@ -116,17 +118,17 @@ export class Crowds {
     traffic: CabTraffic,
   ) {
     const tiles = () => world.tiles.values();
-    this.lines = new Lines(
-      config.lines,
-      tiles,
-      {
-        ...traffic,
-        handBack: (life, m, line, dir, at, v) =>
-          traffic.handBack(life, m, line, dir, at, v, this.guard),
-      },
-      world.rides?.config.pedicabs?.areas,
-      { all: config.stands ?? [], walkers: this.walkers },
-    );
+    const guarded: CabTraffic = {
+      ...traffic,
+      handBack: (life, m, line, dir, at, v) =>
+        traffic.handBack(life, m, line, dir, at, v, this.guard),
+    };
+    this.yards = new Yards(config.terminals ?? [], tiles, guarded, this.walkers);
+    this.lines = new Lines(config.lines, tiles, guarded, world.rides?.config.pedicabs?.areas, {
+      all: config.stands ?? [],
+      walkers: this.walkers,
+      yards: this.yards,
+    });
     this.trains = new TrainCrowds(this.walkers, this.lines, tiles, () => world.tracks.trains());
     this.waves = new Waves(tiles);
     this.turns = new Turns(tiles);
@@ -134,8 +136,8 @@ export class Crowds {
   }
 
   private empty() {
-    const { walkers, tide, mass, out, lines, trains, waves, market } = this;
-    for (const part of [walkers, tide, mass, out, lines, trains, waves, market]) part.clear();
+    const { walkers, tide, mass, out, lines, yards, trains, waves, market } = this;
+    for (const part of [walkers, tide, mass, out, lines, yards, trains, waves, market]) part.clear();
   }
   clear() {
     this.empty();
@@ -214,6 +216,7 @@ export class Crowds {
     this.tide.step(dt, { level, school, busy }, net, view, fresh);
     this.mass.step(dt, afterMass(this.config.mass, now), net, view, fresh);
     this.out.step(dt, net, view);
+    this.yards.step(dt, { minutes: now.minutes, rush: Math.abs(level), rain }, net, view, traffic);
     this.lines.step(dt, { minutes: now.minutes, rush: Math.abs(level), rain }, net, view, traffic);
     this.trains.step(dt, busy, net, view, fresh);
     const { clock, signalOffsets: offsets } = this.world;
@@ -285,11 +288,15 @@ export class Crowds {
     // Whoever turns out of the line or into it is given way like somebody on foot.
     for (const { cab, craft, moves } of this.lines.vehicles())
       if (moves) yield [cab, body(cab, VEHICLES[craft].length, VEHICLES[craft].width)];
+    for (const { ride, moves } of this.yards.vehicles()) {
+      const { length, width } = VEHICLES[ride.craft];
+      if (moves) yield [ride, body(ride, length, width)];
+    }
   }
 
   /** Everyone on foot, whether they stand, and what they are at. */
   private *people(): Generator<readonly [Figure, boolean, Doing?]> {
-    for (const part of [this.trains, this.lines, this.waves])
+    for (const part of [this.trains, this.lines, this.yards, this.waves])
       for (const [one, doing] of part.people()) yield [one, !one.path.length, doing];
     yield* this.market.people();
     const wet = this.rain >= WALKERS.rain;
@@ -303,17 +310,28 @@ export class Crowds {
     const { plan } = net,
       view = bounds && new View(plan, bounds);
     const shown: Shown[] = [];
-    for (const { cab, craft, moves, calls, bound } of this.lines.vehicles()) {
-      if (view && !view.near(cab, 5)) continue;
-      const { x, y, hx, hy, mover } = cab,
-        [lng, lat] = plan.lngLat(cab);
+    const seen = ({ x, y, hx, hy, mover }: Cabbed, moves: boolean, fieldLabel: string) => {
+      const [lng, lat] = plan.lngLat({ x, y });
       const agent: VisibleAgent = {
-        ...{ kind: 'vehicle', vehicle: craft, paint: mover.paint, flap: 0, lng, lat },
+        ...{ kind: 'vehicle', vehicle: mover.vehicle!, paint: mover.paint, flap: 0, lng, lat },
         ahead: plan.lngLat({ x: x + hx, y: y + hy }),
         side: plan.lngLat({ x: x - hy, y: y + hx }),
         ...(!moves && { parked: true }),
-        fieldLabel: WAITS[craft],
+        fieldLabel,
       };
+      return agent;
+    };
+    for (const { ride, moves, calls } of this.yards.vehicles()) {
+      if (view && !view.near(ride, 5)) continue;
+      const agent = seen(ride, moves, YARD_LABELS[ride.craft]);
+      shown.push({
+        ...{ owner: ride.mover, agent, doing: calls ? 'cab' : undefined, bound: ride.bound },
+      });
+    }
+    for (const { cab, craft, moves, calls, bound } of this.lines.vehicles()) {
+      if (view && !view.near(cab, 5)) continue;
+      const { mover } = cab,
+        agent = seen(cab, moves, WAITS[craft]);
       this.world.rides?.dress(mover, agent, seedOf(mover));
       if (craft === 'pedicab') agent.fieldLabel = `${agent.craftName} ${WAITS[craft]}`;
       shown.push({ owner: mover, agent, doing: calls ? 'cab' : undefined, bound });
@@ -343,6 +361,7 @@ export class Crowds {
 const WORLD = { z: 0, x: 0, y: 0 };
 const onPlan = (plan: Plan, [lng, lat]: readonly [number, number]) =>
   plan.from(WORLD, lngLatToTile(WORLD, lng, lat));
+type Cabbed = Point & { hx: number; hy: number; mover: Mover };
 
 /** How far two hours are apart, min, round the clock. */
 function apart(a: number, b: number) {

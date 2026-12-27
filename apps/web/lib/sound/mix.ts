@@ -367,6 +367,7 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   motorcycle: 'motorcycle',
   tricycle: 'tricycle',
   jeepney: 'diesel',
+  van: 'diesel',
   bus: 'bus',
   truck: 'truck',
   firetruck: 'truck',
