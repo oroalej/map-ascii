@@ -14,7 +14,7 @@ import type { LifeTile, VisibleAgent } from '../life/simulate';
 import { dist } from '../math';
 import type { TileDraw } from '../passes';
 import { EXTENT, insidePolygon, lngLatToTile, type TilePoint } from '../raster/tile-space';
-import { blockOf, homesNear, type Block, type Home } from './home-blocks';
+import { blockKnown, blockOf, homesNear, type Block, type Home } from './home-blocks';
 import type { Touch } from './touches';
 
 type LngLat = readonly [number, number];
@@ -164,12 +164,17 @@ export class Homecoming {
       for (const id of this.away) if (!seen.has(id) && this.away.delete(id)) this.changes++;
     }
     if (zoom >= HOMECOMING.zoom && this.comers.length < HOMECOMING.most && now >= this.next) {
-      const [least, most] = HOMECOMING.apart;
-      this.next = now + 1000 * (least + (most - least) * sample(++this.serial, 0, 31));
-      this.setOut(
-        agents.filter((agent) => shows(agent) && free(agent) && !this.has(agent)),
-        scene,
-      );
+      const near = this.around(scene);
+      // The rest of the tiles come with the next frames.
+      if (near) {
+        const [least, most] = HOMECOMING.apart;
+        this.next = now + 1000 * (least + (most - least) * sample(++this.serial, 0, 31));
+        this.setOut(
+          agents.filter((agent) => shows(agent) && free(agent) && !this.has(agent)),
+          near,
+          scene,
+        );
+      }
     }
     const walking: VisibleAgent[] = [];
     this.comers = this.comers.filter((comer) => {
@@ -207,14 +212,26 @@ export class Homecoming {
       });
   }
 
-  /** Sends someone home to a dark house: one of these people, or else a neighbor's guest. */
-  private setOut(people: readonly VisibleAgent[], scene: HomecomingScene) {
-    const { tiles, drawn, homes, now } = scene;
-    const near = tiles.flatMap(({ tile, life }) => {
+  /** What stands in the tiles around, once all of it is known: a frame works out one tile at the most. */
+  private around({ tiles, drawn }: HomecomingScene): Block[] | undefined {
+    const near: Block[] = [];
+    let worked = false;
+    for (const { tile, life } of tiles) {
       const same = ({ tile: t }: TileDraw) => t.z === tile.z && t.x === tile.x && t.y === tile.y;
       const records = drawn.find(same)?.mesh.homes;
-      return records ? [blockOf(tile, life, records)] : [];
-    });
+      if (!records) continue;
+      if (!blockKnown(records)) {
+        if (worked) return undefined;
+        worked = true;
+      }
+      near.push(blockOf(tile, life, records));
+    }
+    return near;
+  }
+
+  /** Sends someone home to a dark house: one of these people, or else a neighbor's guest. */
+  private setOut(people: readonly VisibleAgent[], near: readonly Block[], scene: HomecomingScene) {
+    const { homes, now } = scene;
     const dark = ({ index, seed }: Home) => {
       const turn = homes.turn(seed);
       const awaits = this.comers.some((comer) => comer.index === index);

@@ -2,6 +2,30 @@
 
 What was measured for speed, when, against what, and how the measuring scripts work. It is a record: numbers are true for the day and the machine they name. The budgets themselves are in [`ARCHITECTURE.md`](ARCHITECTURE.md) §8. New results go here, under a heading with a date, not into `ARCHITECTURE.md`.
 
+## The first zoom in from afar, on a real PC (2026-12-27)
+
+The same PC, script and far view. In the first zoom in the map stood still for a quarter to half a second, about 2 s after it began. A Chrome trace named it: `ascii-ground-weather`, the ground with its weather, was submitted in the middle of the zoom, one `ShaderTranslateTaskD3D::run` took 528 ms, and the GPU process waited for it (`CompileEvent::wait`, 500 ms) with everything else. That was with the program in the browser's cache; without it the driver goes on for more than 20 s in the background.
+
+Before is `753067aa`, after `eba762fe`, which asks for it and for six smaller programs while the map rests. By day, in the order B A A B B A A B, the quiet runs:
+
+| | Before | After |
+| --- | --- | --- |
+| Longest gap, ms | 250, 233 | 133, 134, 167, 134 |
+| Worst second, frames | 10, 11 | 15, 15, 14, 13 |
+| Frames a second on average | 41.6, 45.2 | 35.0, 38.0, 35.2, 34.3 |
+
+The lower average compares unlike things: "after" had a browser profile in which that program had never finished, so the driver compiled it all through the zoom, while "before" had it from the cache. (The 45.2 also started 5 s earlier than the others, with fewer people on the map.) A visitor's first zoom would have paid the same, so since `03ca65e2` a fair day doesn't ask for it until nobody has touched the map for 20 s.
+
+A last round, `bff16a5e` (main) against `03ca65e2`, was cut short. By day, the quiet runs:
+
+| | Main, program in the cache | Main, program still compiling | After |
+| --- | --- | --- | --- |
+| Frames a second on average | 34.2 | 35.8, 32.0 | 42.6, 37.8, 42.3, 37.0 |
+| Longest gap, ms | 333 | 167, 183 | 133, 200, 100, 150 |
+| Worst second, frames | 10 | 15, 12 | 17, 14, 21, 15 |
+
+An uncounted run of main with the program in the cache had 39.0 on average. So the zoom is no slower than before, and whether it is faster can't be told from so few. There is no comparison at night.
+
 ## A steadier zoom, and the night, on a real PC (2026-12-27)
 
 The same PC as below. Before is `49e026c2`, after `eda5bf82` (which has the menu of #236 and #237 too), with the same map tiles. The wheel goes by the clock, one step each 100 ms between z15 and z18, so that both see the same views; it did not in the readings below, so the two can't be compared. In turns, frames a second on average and in the worst second. In brackets are the runs while somebody else used the PC:

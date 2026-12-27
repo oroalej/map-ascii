@@ -15,7 +15,7 @@ import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawDrifts, linkDrifts } from './drawings/drifts';
 import { drawFirelight } from './drawings/firelight';
 import { drawFog } from './drawings/fog';
-import { drawLots } from './drawings/lots';
+import { drawLots, linkLots } from './drawings/lots';
 import { drawLow, lowUniforms, sink, sunkShown } from './drawings/low';
 import { drawMud } from './drawings/mud';
 import { grounded, Marked, type Drawing, type DrawingFrame } from './drawings/frame';
@@ -232,6 +232,7 @@ const NEAR = [
   linkHandover,
 ];
 const STREETS = [roadProgram, linkGround, linkFoul];
+export { WEATHER_AHEAD } from './drawings/streets';
 /** What other views than the one on the screen take, in the order in which a zoom would miss them. */
 export const AHEAD: readonly AheadLink[] = [
   roadProgram,
@@ -254,6 +255,8 @@ export const AHEAD: readonly AheadLink[] = [
   linkBridges,
   linkLeaves,
   linkDrifts,
+  linkLots,
+  linkUprights,
   // By night.
   linkGlow,
   linkBeams,
