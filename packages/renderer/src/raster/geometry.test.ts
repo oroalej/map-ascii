@@ -11,6 +11,7 @@ import {
   unpackFootprints,
 } from '../life/geometry';
 import { LabelRank } from '../labels';
+import { SHOP_STRIDE } from '../life/lights';
 import { LifeLine, PLACE_CODES, PLACE_STRIDE } from '../life/geometry';
 import { curvePose, fillet } from '../life/curves';
 import { RiverPart } from '../life/river-level';
@@ -34,6 +35,7 @@ import {
   pointsAlong,
   roofRidge,
   wallAngle,
+  wallBox,
   streetLabel,
   tileToLngLat,
   ringCentroid,
@@ -47,6 +49,7 @@ import {
   transferables,
 } from './geometry';
 import { GLOW_STRIDE, Lit } from './glow';
+import { HOME_STRIDE } from './homes';
 import { SHORE_STRIDE } from './shore-trees';
 import { MARK_STRIDE, TileMark } from './tile-marks';
 
@@ -686,7 +689,7 @@ describe('classifyRings', () => {
     expect(flags).toContain(Flags.frontage | Flags.frontageLow);
     expect(flags).toContain(Flags.frontage | Flags.frontageHigh | Flags.ridged);
     expect(Array.from(result.life.commerce!)).toContain(-10);
-    expect(result.life.shops.length).toBe(8);
+    expect(result.life.shops.length).toBe(2 * SHOP_STRIDE);
   });
   it('keeps one owned shop light and the same commerce anchor across clipped tile copies', () => {
     const left = { z: 16, x: 55192, y: 30266 },
@@ -725,7 +728,7 @@ describe('classifyRings', () => {
         tile,
       );
     });
-    expect(geometries.map((g) => g.life.shops.length)).toEqual([4, 0]);
+    expect(geometries.map((g) => g.life.shops.length)).toEqual([SHOP_STRIDE, 0]);
     expect(geometries[0]!.life.commerce![0]! - geometries[1]!.life.commerce![0]!).toBeCloseTo(4096);
     expect(geometries[0]!.life.shops[2]! * metersPerUnit(left)).toBeCloseTo(30);
   });
@@ -1262,7 +1265,12 @@ describe('buildTileGeometry', () => {
     ]);
     const half = side(9) / 2;
     // Its index is the one in the id buffer, which goes by what came first; its seed goes by its name.
-    expect([...near.homes!]).toEqual([2, 1000 + half, 500 + half, hashString('home') & 0xffffff]);
+    expect(near.homes).toHaveLength(HOME_STRIDE);
+    const [index, x, y, seed, ...box] = near.homes!;
+    expect([index, x, y, seed]).toEqual([2, 1000 + half, 500 + half, hashString('home') & 0xffffff]); // prettier-ignore
+    // And the box that it fits in.
+    expect([box[0], box[1], box[4]]).toEqual([1000 + half, 500 + half, half]);
+    expect(Math.hypot(box[2]!, box[3]!)).toBeCloseTo(half);
     expect(transferables(near)).toContain(near.homes!.buffer);
     expect(built([house('hall', 100, 40)]).homes).toBeUndefined();
   });
@@ -2213,12 +2221,17 @@ describe('buildTileGeometry life', () => {
       tile,
     );
     const shops = Array.from(g.life.shops);
-    expect(shops).toHaveLength(8);
+    expect(shops).toHaveLength(2 * SHOP_STRIDE);
     expect(shops.slice(0, 2)).toEqual([1100, 1100]);
     expect(shops[2]).toBeCloseTo(Math.hypot(100, 100));
     expect(shops[3]).toBe(0);
-    expect(shops.slice(4, 6)).toEqual([3000, 3000]);
-    expect(shops[7]).toBe(0);
+    // The box round its walls, which its light comes out of.
+    const [x, y, alongX, alongY, half] = shops.slice(4, SHOP_STRIDE);
+    expect([x, y, half]).toEqual([1100, 1100, 100]);
+    expect(Math.hypot(alongX!, alongY!)).toBeCloseTo(100);
+    const point = shops.slice(SHOP_STRIDE);
+    expect(point.slice(0, 2)).toEqual([3000, 3000]);
+    expect(point[3]).toBe(0);
   });
 
   it('floodlights landmarks over their footprint, in the tile that holds them', () => {
@@ -2644,6 +2657,20 @@ describe('building use', () => {
   });
 });
 
+it('boxes a building the way it stands, and no larger than it is', () => {
+  const ring = (points: [number, number][]) => points.map(([x, y]) => ({ x, y }));
+  // Turned by 45 degrees, 40 long and 20 wide.
+  const k = Math.SQRT1_2 * 10;
+  const [x, y, alongX, alongY, half] = wallBox(ring([[-k, -3 * k], [3 * k, k], [k, 3 * k], [-3 * k, -k], [-k, -3 * k]])); // prettier-ignore
+  expect([x, y]).toEqual([expect.closeTo(0), expect.closeTo(0)]);
+  expect(Math.hypot(alongX, alongY)).toBeCloseTo(20);
+  expect(Math.abs(alongX)).toBeCloseTo(Math.abs(alongY));
+  expect(half).toBeCloseTo(10);
+  // One with two wings has as much of a box as it has of a floor: 40 by 40 less a yard of 20 by 30.
+  const [, , wingX, wingY, wide] = wallBox(ring([[0, 0], [40, 0], [40, 40], [30, 40], [30, 10], [10, 10], [10, 40], [0, 40], [0, 0]])); // prettier-ignore
+  expect(4 * Math.hypot(wingX, wingY) * wide).toBeCloseTo(1000);
+});
+
 describe('early shops', () => {
   it('flags a bakery, and only a bakery, in the transferred buffer', () => {
     const build = (kind: string) =>
@@ -2659,7 +2686,7 @@ describe('early shops', () => {
         { z: 16, x: 55192, y: 30266 },
       ).life;
     const bakery = build('shop=bakery');
-    expect(bakery.shops).toHaveLength(4);
+    expect(bakery.shops).toHaveLength(SHOP_STRIDE);
     expect(bakery.shops[3]).toBe(1);
     expect(lifeTransferables(bakery)).toContain(bakery.shops.buffer);
     expect(build('shop=convenience').shops[3]).toBe(0);

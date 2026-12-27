@@ -28,7 +28,8 @@ struct Lamp {
   float candela, size, widens, near;
   int form;                            // life/lamp-shadows.ts \`Form\`
   float cool;                          // 0-1
-  bool inside, wash, lamps;            // whether it comes out of a house, is a colored one, and is a vehicle's headlights
+  float inside;                        // it comes out of a house, whose walls may go on so far, m, or 0
+  bool wash, lamps;                    // whether it is a colored one, and a vehicle's headlights
   vec3 left, right;                    // its color at its two ends
 };
 // How much of it comes to a place, lux, and from which part of it.
@@ -61,7 +62,7 @@ uniform sampler2D u_lights;            // all of them, ${TEXELS} texels each (dr
 Lamp lampOf(int which) {
   vec4 a = texelFetch(u_lights, ivec2(0, which), 0), b = texelFetch(u_lights, ivec2(1, which), 0), c = texelFetch(u_lights, ivec2(2, which), 0);
   vec4 d = texelFetch(u_lights, ivec2(3, which), 0);
-  return Lamp(a.xy, a.zw, b.x, b.y, b.z, b.w, c.x, c.y, c.z, c.w, int(d.x), d.y, d.z > 0.5, mod(d.w, 2.0) > 0.5, d.w > 1.5,
+  return Lamp(a.xy, a.zw, b.x, b.y, b.z, b.w, c.x, c.y, c.z, c.w, int(d.x), d.y, d.z, mod(d.w, 2.0) > 0.5, d.w > 1.5,
     texelFetch(u_lights, ivec2(4, which), 0).rgb, texelFetch(u_lights, ivec2(5, which), 0).rgb);
 }
 `;
@@ -73,13 +74,15 @@ float builtAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   return texelFetch(u_subAttr, clamp(ivec2(sub), ivec2(0), textureSize(u_subAttr, 0) - 1), 0).r * 255.0;
 }
-// Whether one is higher than the ray from there, so high up, to a place on the ground, canvas px.
-bool housed(vec2 from, float high, bool inside, vec2 at, float dice) {
-  bool outside = !inside;
+// Whether one is higher than the ray from there, so high up, to a place on the ground, canvas px. The one
+// that the light comes out of may go on for \`inside\` px, and ends where the ray is in the open.
+bool housed(vec2 from, float high, float inside, vec2 at, float dice) {
+  bool outside = inside <= 0.0;
+  float far = distance(from, at);
   for (int i = 0; i < ${LOOKS.count}; i++) {
     float so = (float(i) + dice) / ${float(LOOKS.count)}, built = builtAt(mix(from, at, so));
-    if (built <= 0.0) outside = true;
-    else if (outside && built > high * (1.0 - so) + ${float(LOOKS.slack)}) return true;
+    outside = outside || built <= 0.0 || so * far > inside;
+    if (outside && built > 0.0 && built > high * (1.0 - so) + ${float(LOOKS.slack)}) return true;
   }
   return false;
 }
@@ -152,7 +155,7 @@ void main() {
   if (light < 0.02) discard;
   // Each character takes its looks elsewhere, or the edge would come in steps.
   float dice = float(cellHash(site() + ivec2(53, 19)) & 255u) / 256.0;
-  if (l.form != ${Form.soft} && !walled(at) && housed(from * u_perMeter, l.high, l.inside, at, dice)) here = 0.0;
+  if (l.form != ${Form.soft} && !walled(at) && housed(from * u_perMeter, l.high, l.inside * u_perMeter, at, dice)) here = 0.0;
   o_pick = vec4(here / ${float(HOLDS.fine)}, here / ${float(HOLDS.coarse)}, light / ${float(HOLDS.bare)}, here * l.cool / ${float(HOLDS.coarse)});
 }
 `;

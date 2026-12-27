@@ -39,7 +39,7 @@ export type Shine = {
   pair?: true;
 };
 
-const TRAIN_LIGHT = {
+export const TRAIN_LIGHT = {
   /** The lamp at the front of a locomotive widens slowly, so in a bend it sweeps over whatever is beside the track. */
   beam: { half: 0.4, widens: 0.22, color: HEAD_COLOR },
   /**

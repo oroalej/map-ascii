@@ -141,10 +141,30 @@ describe('whose shadows there are', () => {
     const [near, far] = [lamp('streetlight', { x: -6 }), lamp('streetlight', { x: 14 })];
     expect(shades(0, 0, [far, near])).toEqual([near, far]);
     // A vendor's bulb across the street is nothing against it.
-    expect(shades(0, 0, [near, lamp('cart', { x: 5 })])).toEqual([near]);
+    expect(shades(0, 0, [near, lamp('cart', { x: 7 })])).toEqual([near]);
     expect(shades(0, 0, [lamp('cart', { x: 5 })])).toHaveLength(1);
     const ring = Array.from({ length: 12 }, (_, i) => lamp('lone', { x: 4 + i / 50 }));
     expect(shades(0, 0, ring).length).toBeLessThanOrEqual(LAMP_SHADE.each);
+  });
+
+  it('has one of a lit shop front even right before it, but none under a lamp', () => {
+    const shop = lamp('shop', { form: Form.house, wayY: 1, half: 4, deep: 3, widens: 1 });
+    expect(shades(4.01, 0, [shop])).toEqual([shop]);
+    // The house it is taken for may go on a little where the real one doesn't.
+    expect(shades(3.8, 0, [shop])).toEqual([shop]);
+    expect(shades(0, 0, [lamp('lantern')])).toEqual([]);
+  });
+
+  it('has one of a beam that shines on no more than a part of somebody, but not of what is behind it', () => {
+    const beam = lamp('headlight', { form: Form.beam, wayX: 1, half: 0.6, widens: 0.36, lamps: true }); // prettier-ignore
+    const at = (x: number, y: number, wide: number) => {
+      let found = 0;
+      shadesOf(x, y, 0, [beam], 1, () => found++, wide);
+      return found;
+    };
+    expect(at(6, 9, 0)).toBe(0);
+    expect(at(6, 9, 2.3)).toBe(1);
+    expect(at(-2.2, 0, 2.3)).toBe(0);
   });
 
   it('has none of a light that is everywhere, that somebody carries, or that hangs lower', () => {
@@ -160,6 +180,6 @@ describe('whose shadows there are', () => {
     // What floodlit walls give makes the others' fainter all the same.
     const weak = lamp('window', { x: 2.5 });
     expect(shades(0, 0, [weak])).toHaveLength(1);
-    expect(shades(0, 0, [weak, { ...flood, candela: 10 }])).toEqual([]);
+    expect(shades(0, 0, [weak, { ...flood, candela: 20 }])).toEqual([]);
   });
 });

@@ -261,7 +261,7 @@ const lightsOf = (atlas: AtlasState, tile: TileId, life: LoadedTile['life']) => 
  * The heads of one lantern, which come one after the other, share its light (`SOURCES.lantern`), and
  * what they shine on lies round the middle of them.
  */
-function headsTogether(lamps: VisibleLamp[]) {
+export function headsTogether(lamps: VisibleLamp[]) {
   for (let i = 0; i < lamps.length;) {
     const { low, pool } = lamps[i]!;
     let n = 1;

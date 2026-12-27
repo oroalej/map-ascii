@@ -15,7 +15,7 @@
  */
 import { CellBit } from '../../life/config';
 import { Form, VISIBLE } from '../../life/lamp-shadows';
-import { HOLDS_BEAM } from '../../life/light-sources';
+import { HOLDS_BEAM, seenGlsl } from '../../life/light-sources';
 import { asVec3, drawingGlsl, letters } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
@@ -31,8 +31,19 @@ const LEFT = { warm: [0.62, 0.45, 0.24], cool: [0.4, 0.52, 0.66] } as const;
 export const DRAWN = { from: 0.22, thick: 0.55 } as const;
 /** How bright a colored light is that is all there in the target of that, lux (screens/shaders.ts). */
 export const WASH_HOLDS = 42;
-/** A post or a trunk narrower than a character still makes one line of them, but at most so many times as dark. */
+/** A shadow narrower than this many characters still makes one line of them, but at most so many times as dark. */
 const THIN = { characters: 0.8, most: 5 } as const;
+/**
+ * By how bright the ground looked without it, 0-1: fainter than the first, a shadow only dims what is
+ * there, and from the second on its own characters are as bright as they get. Or it would shine in the dark
+ * round a pool of light. And as how bright ground counts that the full moon shines on.
+ */
+export const LOOKED = { faint: 0.14, full: 0.6, moon: 0.4 } as const;
+
+/** Whether all of a wide light shines on a place, and not only the nearest part of it, as a home's window does. */
+const rowGlsl = /* glsl */ `
+bool rowOf(Lamp l) { return l.form == ${Form.panel} || l.form == ${Form.line} || l.form == ${Form.beam} || (l.form == ${Form.house} && l.widens > 0.0); }
+`;
 
 export const lampShadeVertex = /* glsl */ `#version 300 es
 precision highp float;
@@ -53,24 +64,26 @@ flat out vec2 v_at;                    // m from the canvas's corner
 flat out mat2 v_own;                   // m to its own two ways, each -1 to 1
 flat out vec2 v_high;
 flat out ivec2 v_light;
-flat out float v_gain;
-${shownGlsl}${comesGlsl}${lampsGlsl}
+flat out float v_thin;                 // how wide it is at its narrowest, m
+${shownGlsl}${comesGlsl}${lampsGlsl}${rowGlsl}
 void main() {
   gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
   int flags = int(a_high.z);
-  if (flags > 0 && covered(a_at * u_box - u_offset, flags)) return;
+  vec2 feet = a_at * u_box - u_offset;
+  // Whoever is behind a house that leans over them still throws one out from there.
+  if (flags > 0 && indoors(feet, flags)) return;
   vec2 one = u_box / u_perMeter, along = a_reach.xy * one, across = a_reach.zw * one, from;
   v_at = (a_at * u_box - u_offset) / u_perMeter;
   v_own = inverse(mat2(along, across));
   v_high = a_high.xy;
   v_light = ivec2(a_light);
-  v_gain = clamp(${float(THIN.characters)} * min(one.x, one.y) / (2.0 * min(length(along), length(across))), 1.0, ${float(THIN.most)});
+  v_thin = 2.0 * min(length(along), length(across));
   Lamp l = lampOf(v_light.x);
-  bool moon = l.form == ${Form.moon};
+  bool moon = l.form == ${Form.moon}, row = rowOf(l);
   comes(l, v_at, from);
   // Every corner of it, low and high, as the light throws it on the ground.
   vec2 low = vec2(1e6), high = vec2(-1e6);
-  float wide = l.reach + l.across + l.along, blur = max(0.5 * l.size, l.form == ${Form.house} ? 0.0 : min(l.across, distance(from, v_at)));
+  float wide = l.reach + l.across + l.along;
   for (int i = 0; i < 8; i++) {
     vec2 corner = v_at + along * float((i & 1) * 2 - 1) + across * float((i & 2) - 1), ray = corner - from;
     float up = i < 4 ? a_high.x : a_high.y, soft = 0.0;
@@ -78,7 +91,8 @@ void main() {
     else {
       float most = wide / max(length(ray), 0.05), times = up < 0.999 * l.high ? min(l.high / (l.high - up), most) : most;
       corner = from + ray * times;
-      soft = blur * (min(times, 30.0) - 1.0);
+      // As much of what is wide shines on a place as that is far from it.
+      soft = max(0.5 * l.size, row ? min(l.across, length(ray) * times) : 0.0) * (min(times, 30.0) - 1.0);
     }
     low = min(low, corner - soft);
     high = max(high, corner + soft);
@@ -111,10 +125,10 @@ flat in vec2 v_at;
 flat in mat2 v_own;
 flat in vec2 v_high;
 flat in ivec2 v_light;
-flat in float v_gain;
+flat in float v_thin;
 uniform float u_lampLight;             // 0-1: how much of the lamps' shadows there is, from so far
 const vec3 LOOKS[12] = vec3[12](${LOOKS.map((look) => `vec3(${look.map((n) => n.toFixed(4)).join(', ')})`).join(', ')});
-${shadeGlsl}${comesGlsl}${lampsGlsl}${walledGlsl}${cellHashGlsl}${housedGlsl}
+${shadeGlsl}${comesGlsl}${lampsGlsl}${walledGlsl}${cellHashGlsl}${housedGlsl}${rowGlsl}
 void main() {
   Lamp l = lampOf(v_light.x);
   bool moon = l.form == ${Form.moon};
@@ -122,8 +136,10 @@ void main() {
   float own = moon ? l.candela : comes(l, at, from), sum = fieldAt(ivec2(gl_FragCoord.xy)).x + (moon ? own : 0.0);
   float dark = darkOf(own, sum), top = moon ? v_high.y : min(v_high.y, l.high);
   vec2 off = at - l.at, aside = vec2(l.way.y, -l.way.x);
+  // Of what is wide the parts farther along than it is off hardly shine there.
   float side = dot(off, aside), spread = min(l.across, distance(from, at));
-  bool row = l.form == ${Form.panel} || l.form == ${Form.line} || l.form == ${Form.beam};
+  bool row = rowOf(l);
+  vec2 front = l.at + l.way * clamp(dot(off, l.way), -l.along, l.along);
   int inside = 0, under = 0;
   for (int i = 0; i < 12; i++) {
     vec2 here = at + ((vec2(i % 3, i / 3) + 0.5) / vec2(3.0, 4.0) - 0.5) * one - v_at;
@@ -132,18 +148,21 @@ void main() {
     if (dark <= 0.02 || top <= v_high.x) continue;
     // A pair of headlights throws two; what is wide is looked at all along.
     float along = l.lamps ? l.across * float((i & 1) * 2 - 1) : clamp(side + spread * LOOKS[i].z, -l.across, l.across);
-    vec2 lamp = (row ? l.at + aside * along : from) + 0.5 * l.size * LOOKS[i].xy;
+    vec2 lamp = (row ? front + aside * along : from) + 0.5 * l.size * LOOKS[i].xy;
     // How far the ray goes, in its own two ways, for each m it is higher.
     vec2 rise = v_own * (moon ? -l.way : (lamp - v_at - here) / l.high);
     rise = mix(rise, vec2(1e-5), lessThan(abs(rise), vec2(1e-5)));
     vec2 enters = (-1.0 - foot) / rise, leaves_ = (1.0 - foot) / rise, first = min(enters, leaves_), last = max(enters, leaves_);
     if (max(max(first.x, first.y), v_high.x) <= min(min(last.x, last.y), top)) inside++;
   }
-  float part = min(float(inside) / 12.0 * v_gain, 1.0);
+  // Behind a lamp's own post it is as many times as wide as it lies farther off than that.
+  float times = moon ? 1.0 : max(length(at - from) / max(length(v_at - from), 0.1), 1.0);
+  float gain = clamp(${float(THIN.characters)} * min(one.x, one.y) / (v_thin * times), 1.0, ${float(THIN.most)});
+  float part = min(float(inside) / 12.0 * gain, 1.0);
   dark *= part;
   if (dark > 0.0) {
     float dice = float(cellHash(site() + ivec2(53, 19)) & 255u) / 256.0;
-    if (walled(mid) || (!moon && housed(from * u_perMeter, l.high, l.inside, mid, dice))) dark = 0.0;
+    if (walled(mid) || (!moon && housed(from * u_perMeter, l.high, l.inside * u_perMeter, mid, dice))) dark = 0.0;
   }
   if (dark <= 0.0 && under == 0) discard;
   vec3 group = vec3(equal(ivec3(v_light.y), ivec3(0, 1, 2)));
@@ -159,7 +178,8 @@ export const lampShadedFragment = /* glsl */ letters(`${drawingGlsl}
 uniform sampler2D u_shade;
 uniform sampler2D u_kept;
 uniform sampler2D u_ground;    // the picks of all that stands still
-${shadeGlsl}
+uniform float u_moonlit;       // 0-1: how much of the moon's shadows there is
+${shadeGlsl}${seenGlsl}
 ${walledGlsl}
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
@@ -170,13 +190,15 @@ void main() {
   int glyph = int(was.a * 255.0 + 0.5) & 127;
   // What is painted on a street, and its kerbs, stay what they are; the joints of a paving are lost in it.
   bool line = (u_bits[classAt(middle())] & ${CellBit.vehicle}) != 0 && (glyph == '|' || glyph == '/' || glyph == '\\' || glyph == '_' || glyph == '-' || glyph == '=' || glyph == '#');
-  if (dark < ${float(DRAWN.from)} || (line && max(was.r, max(was.g, was.b)) > 0.4)) {
+  vec3 field = fieldAt(at);
+  float seen = max(seenOf(field.x), ${float(LOOKED.moon)} * u_moonlit);
+  if (dark < ${float(DRAWN.from)} || seen < ${float(LOOKED.faint)} || (line && max(was.r, max(was.g, was.b)) > 0.4)) {
     put(glyph, was.rgb * mix(vec3(1.0), ${asVec3(SHADED.sun)}, dark), vec4(1.0));
     return;
   }
   // The ground there has the color of the light that is left.
-  float left = 1.0 - dark, cool = clamp((fieldAt(at).z - texelFetch(u_kept, at, 0).a) / max(left, 0.02), 0.0, 1.0);
+  float left = 1.0 - dark, cool = clamp((field.z - texelFetch(u_kept, at, 0).a) / max(left, 0.02), 0.0, 1.0);
   vec3 ink = mix(${asVec3(INK)} * (0.6 + 0.4 * dark), mix(${asVec3(LEFT.warm)}, ${asVec3(LEFT.cool)}, cool), 0.7 * left);
-  put(dark > ${float(DRAWN.thick)} ? '%' : ':', ink, vec4(1.0));
+  put(dark > ${float(DRAWN.thick)} ? '%' : ':', ink * mix(0.4, 1.0, smoothstep(${float(LOOKED.faint)}, ${float(LOOKED.full)}, seen)), vec4(1.0));
 }
 `);

@@ -135,7 +135,7 @@ const WORK_LIGHT = 13;
 /** And how far that of a building with a generator, from each part of its walls. */
 const WINDOW_LIGHT = 9;
 /** A light at a line that is down, on all that is within `reach` m of it. */
-function lightAt(at: LngLat, reach: number): VisibleLamp {
+function lightAt(at: LngLat, reach: number, by?: VisibleLamp['by']): VisibleLamp {
   const { from } = localMetricProjection(at);
   const here: [number, number] = [at[0], at[1]];
   return {
@@ -150,6 +150,7 @@ function lightAt(at: LngLat, reach: number): VisibleLamp {
     seed: 0,
     headless: true,
     own: true,
+    ...(by && { by }),
   };
 }
 
@@ -517,15 +518,20 @@ export class Power {
       const { from } = localMetricProjection(fault.at);
       const middle = fault.wire?.way.slice(0, 1) ?? [];
       for (const [east, south] of [[0, 0], ...middle] as const)
-        burning.push(lightAt(from([east, -south]), WORK_LIGHT));
+        burning.push(lightAt(from([east, -south]), WORK_LIGHT, 'work'));
     } else if (fault && now < fault.since + FLARE.over)
-      burning.push(lightAt(fault.at, FLARE.reach));
+      burning.push(lightAt(fault.at, FLARE.reach, 'flare'));
     else if (fault?.burst && outage?.back === undefined) {
       const reach = ARC_LIGHT.reach * glareOf(fault.burst, now);
       // Cold and blue, on the walls and the roofs as well.
       if (reach)
         for (const at of fault.burst.at)
-          burning.push({ ...lightAt(at, reach), state: LampState.beam, seed: ARC_LIGHT.seed });
+          burning.push({
+            // At the loose end it leaps from the ground.
+            ...lightAt(at, reach, near(at, fault.at) ? 'arc' : 'spark'),
+            state: LampState.beam,
+            seed: ARC_LIGHT.seed,
+          });
     }
     return burning;
   }

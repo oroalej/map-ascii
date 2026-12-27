@@ -156,6 +156,9 @@ int stroke(float off, vec2 n) {
 }
 `;
 
+/** So much brighter quiet ground is right under a lamp, and from how much light of the scene on, to where it is all of that. */
+const QUIET = { lamps: 0.9, lit: [0.38, 0.75] } as const;
+
 /** What both, and the fog's (fog.ts), read of the ground, and how they light what they draw. */
 export const placeGlsl = /* glsl */ `
 uniform sampler2D u_road;      // the streets' strips (shaders/roads.ts)
@@ -198,8 +201,9 @@ void look(vec2 at) {
   if (sparked(seen)) discard;
   light = lightOf(seen.rgb);
 }
-// Quiet ground, which the moon lights too, and what stands out on it, in the light of the scene.
-vec3 quiet(vec3 ink, float gain) { return moonlit(ink * clamp(light * gain, 0.35, 1.2), light); }
+// Quiet ground, which the moon lights too, and what stands out on it, in the light of the scene. Near a
+// lamp it is brighter still, or its light would look the same from right under it to where it ends.
+vec3 quiet(vec3 ink, float gain) { return moonlit(ink * (clamp(light * gain, 0.35, 1.2) + ${float(QUIET.lamps)} * u_lamps * smoothstep(${QUIET.lit.map(float).join()}, light)), light); }
 vec3 clear(vec3 ink) { return ink * clamp(0.35 + light * 1.8, 0.45, 1.1); }
 `;
 

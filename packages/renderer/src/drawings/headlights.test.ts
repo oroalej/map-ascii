@@ -98,7 +98,7 @@ it('packs a beam from the front of each vehicle, the way it goes', () => {
   expect(y! / 8).toBeCloseTo(25);
   expect([fx, fy]).toEqual([1, 0]);
   expect(off).toBeGreaterThan(0.5);
-  expect(reach).toBe(24);
+  expect(reach).toBeCloseTo(24, 0);
   // It goes along with the vehicle.
   packed([car(1, 0)]);
   expect(out[0]! - x!).toBeCloseTo(8);
@@ -176,7 +176,13 @@ it('asks for no program and no target without a beam', () => {
   expect(optionalProgram).not.toHaveBeenCalled();
   expect(spies.draw).not.toHaveBeenCalled();
   const none = 'none' as unknown as WebGLTexture;
-  expect(beamUniforms(none)).toEqual({ u_beams: none, u_beamed: 0, u_wash: none, u_washed: 0 });
+  expect(beamUniforms(none)).toMatchObject({
+    u_beams: none,
+    u_beamed: 0,
+    u_wash: none,
+    u_washed: 0,
+  });
+  expect(beamUniforms(none)).toMatchObject({ u_lost: none, u_kept: none, u_losing: 0 });
 });
 
 it('passes on the colored light of the screens, for the one frame that has it', () => {

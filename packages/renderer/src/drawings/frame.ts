@@ -25,6 +25,7 @@ import type { Heave, LngLat } from '../wildlife/scene';
 import type { CityTrees } from '../species';
 import type { Slapping } from '../storm/sights';
 import type { Tilt } from '../tilt';
+import type { Beacon } from '../power/beacon';
 import type { Stand } from './stand';
 import type { Beam } from '../touch/flashlight';
 import type { NightLight } from '../nightlife';
@@ -163,6 +164,8 @@ export type DrawingFrame = PickGrid & {
   fieldFires?: readonly FieldFire[] | undefined;
   /** Where the lightning whose light is on the map now has struck something in view (storm/bolt.ts). */
   struck?: LngLat | undefined;
+  /** The amber light that turns on the truck of whoever mends a line (power/beacon.ts). */
+  beacon?: Beacon | undefined;
   /** The strings of bulbs where people sit outside (nightlife/lights.ts). */
   nightLights?: readonly NightLight[] | undefined;
   /** The lamps and shops that light the cells while it is dark (life/lights.ts `packLights`). */

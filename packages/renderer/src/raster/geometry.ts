@@ -671,11 +671,18 @@ export function roofRidge(
   };
 }
 
-/** The box round a building, the way its walls stand: its light comes from there (drawings/light-field.ts). */
+/**
+ * The box about a building, the way its walls stand: its light comes from there (drawings/light-field.ts).
+ * It is no larger than the building itself, so one with wings doesn't fill the yard between them with light.
+ */
 export function wallBox(ring: readonly TilePoint[]): WallBox {
-  const angle = principalAxis(ring).theta;
+  const angle = longestWall(ring);
   const { center, halfLength, halfWidth } = roofBounds(ring, angle);
-  return [center.x, center.y, Math.cos(angle) * halfLength, Math.sin(angle) * halfLength, halfWidth]; // prettier-ignore
+  const fills = Math.sqrt(
+    Math.min(1, Math.abs(signedArea(ring)) / 2 / Math.max(4 * halfLength * halfWidth, 1e-6)),
+  );
+  const long = halfLength * fills;
+  return [center.x, center.y, Math.cos(angle) * long, Math.sin(angle) * long, halfWidth * fills];
 }
 
 /** How far past its edges a tile has what is there (tippecanoe's default buffer), tile units. */
@@ -712,8 +719,8 @@ export function cutBySome(
   });
 }
 
-/** The direction byte of a footprint's longest wall, leaving out where a tile's edge cut it. */
-export function wallAngle(ring: readonly TilePoint[]): number {
+/** The way a footprint's longest wall goes, leaving out where a tile's edge cut it. */
+function longestWall(ring: readonly TilePoint[]): number {
   let longest = 0,
     angle = 0;
   for (let i = 1; i < ring.length; i++) {
@@ -725,8 +732,10 @@ export function wallAngle(ring: readonly TilePoint[]): number {
     longest = length;
     angle = Math.atan2(b.y - a.y, b.x - a.x);
   }
-  return roofAngleByte(angle);
+  return angle;
 }
+/** The direction byte of that. */
+export const wallAngle = (ring: readonly TilePoint[]): number => roofAngleByte(longestWall(ring));
 
 /**
  * A ring's principal axis through its vertex centroid (`cx`, `cy`): the unit vector (`ux`, `uy`)
@@ -1503,7 +1512,7 @@ export function buildTileGeometry(
           shopPosition && unitMeters ? Number(shop_radius_m) / unitMeters : radius,
           featureId,
           feature.properties.kind === EARLY_SHOP_KIND,
-          shopPosition ? undefined : box,
+          box,
         );
       };
       const width = Number(feature.properties.width ?? 0);

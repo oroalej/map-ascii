@@ -131,6 +131,8 @@ export type VisibleLamp = {
   lone?: true;
   /** The house that a shop shines out of: the way across its front, and half how wide and how deep it is, m. */
   box?: readonly [wayX: number, wayY: number, half: number, deep: number];
+  /** What it is, if none of the city's own lamps (power.ts). */
+  by?: 'work' | 'flare' | 'arc' | 'spark';
   /** It has a power of its own, which no brownout takes (power.ts). */
   own?: true;
   lng: number;
@@ -252,7 +254,7 @@ export function shed(
   const c1 = Math.min(cols - 1, Math.floor(cx + rx * more) + 1);
   const r0 = Math.max(0, Math.floor(cy - ry * more) - 1);
   const r1 = Math.min(rows - 1, Math.floor(cy + ry * more) + 1);
-  if (c1 < c0 || r1 < r0 || (c1 - c0 + 1) * (r1 - r0 + 1) > MAX_POOL_CELLS) return;
+  if (c1 < c0 || r1 < r0) return;
   // As far as it is seen it gives `SEEN.from`. A zoom casts every pool anew, so there are no powers in here.
   const [up, most] = [rise * rise, SEEN.from * (1 + rise * rise) ** 1.5];
   for (let r = r0; r <= r1; r++) {
@@ -764,7 +766,7 @@ function packCone(
 /**
  * The candles people carry (config.ts `CANDLE`), each a small flickering pool, over the light
  * texels: a crowd of them runs together into a river of light. Vendors' carts carry a bulb
- * (config.ts `BULB`), and a boat that fishes at night a lamp (config.ts `LANTERN`), whose light is
+ * (light-sources.ts `cart`), and a boat that fishes at night a lamp (`boat`), whose light is
  * white, lies on the water and holds still, as a floodlight's does. `cellsPerMeter` sizes them (the
  * view's scale at its center). Returns how many were lit.
  */

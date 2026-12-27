@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { DrawingFrame } from '../drawings/frame';
 import type { VisibleAgent } from '../life/simulate';
 import { TRAIN } from '../life/config';
+import { DARK, Form, rayTo } from '../life/lamp-shadows';
+import { ENDS, reachOf, seenOf, SOURCES } from '../life/light-sources';
 import { VEHICLES } from '../life/vehicles';
-import { FIRE_LINE, SIREN_LIGHT, shining, TRAIN_LIGHT, type Shine } from './sources';
+import { shining, TRAIN_LIGHT, type Shine } from './sources';
 
 /** A degree is a m here, and eight px; the middle of the view is at 0, 0. */
 const frame = (over: object = {}) =>
@@ -29,7 +31,7 @@ describe('a train', () => {
   it('throws a beam ahead of its engine, and light out of both sides of a coach', () => {
     const [beam, ...none] = lightsOf({ agents: [car({ kind: 'train', vehicle: 'locomotive' })] });
     expect(none).toEqual([]);
-    expect(beam).toMatchObject({ way: [1, 0], ahead: VEHICLES.locomotive.length / 2, widens: TRAIN_LIGHT.beam.widens }); // prettier-ignore
+    expect(beam).toMatchObject({ way: [1, 0], ahead: VEHICLES.locomotive.length / 2, widens: TRAIN_LIGHT.beam.widens, source: SOURCES.train }); // prettier-ignore
     const windows = lightsOf({ agents: [car({ kind: 'train', vehicle: 'coach' })] });
     expect(windows).toHaveLength(2);
     expect(windows[0]!.way![1]).toBe(1);
@@ -87,10 +89,10 @@ describe('sirens', () => {
   it('pass from one vehicle to another without a jump', () => {
     // The third comes nearer than the second.
     const brightOf = (lng: number) =>
-      new Map(lightsOf({ agents: [police(1), police(2, 20), police(3, lng)] }).map(({ at, bright }) => [at[0], bright])); // prettier-ignore
-    expect(brightOf(30).get(20)).toBe(SIREN_LIGHT.bright);
-    expect(brightOf(20.4).get(20)).toBeCloseTo(SIREN_LIGHT.bright / 10);
-    expect(brightOf(19.6).get(19.6)).toBeCloseTo(SIREN_LIGHT.bright / 10);
+      new Map(lightsOf({ agents: [police(1), police(2, 20), police(3, lng)] }).map(({ at, share }) => [at[0], share])); // prettier-ignore
+    expect(brightOf(30).get(20)).toBe(1);
+    expect(brightOf(20.4).get(20)).toBeCloseTo(0.1);
+    expect(brightOf(19.6).get(19.6)).toBeCloseTo(0.1);
     expect(brightOf(19.6).has(20)).toBe(false);
   });
   it('stand still with one that is inspected', () => {
@@ -102,18 +104,19 @@ describe('sirens', () => {
     expect(wayAt(5)).not.toBeCloseTo(wayAt(2));
   });
   it('light no place up more than twice a second, wherever two of them stand', () => {
-    const { reach, half, widens } = SIREN_LIGHT;
     const agents = [police(1), police(2, 12)];
+    // As bright as it looks beside no other light, where it is told the best.
     const brightAt = ([x, y]: readonly [number, number], time: number) =>
-      lightsOf({ agents, time }).reduce((sum, { at, way = [0, 0], bright }) => {
-        // As the shader has it (shaders.ts `castFragment`), in m right and down.
-        const [dx, dy] = [x - at[0], y - at[1]];
-        const front = dx * way[0] + dy * way[1];
-        if (front <= 0) return sum;
-        const across = (dx * way[1] - dy * way[0]) / (half + widens * front);
-        const far = Math.max(0, 1 - Math.hypot(dx, dy) / reach) ** 1.1;
-        return sum + bright * far * Math.max(0, 1 - across * across) ** 2;
-      }, 0);
+      seenOf(
+        lightsOf({ agents, time }).reduce((sum, light) => {
+          const { at, way = [0, 0], ahead = 0, half = 0, widens = 0, source } = light;
+          const [wayX, wayY] = way;
+          const beam = { ...DARK, ...source, form: Form.beam, half, widens, wayX, wayY };
+          const from = { x: at[0] + wayX * ahead, y: at[1] + wayY * ahead };
+          const ray = { light: 0, fromX: 0, fromY: 0, far: 0 };
+          return sum + rayTo({ ...beam, ...from, reach: reachOf(source, ENDS) }, x, y, ray).light;
+        }, 0),
+      );
     const seconds = 14,
       step = 1 / 30;
     for (const place of [
@@ -152,5 +155,6 @@ it('has a line of fire light both sides of it, as strongly as it burns', () => {
   const line = { at: [0, 0], before: [0, -1], half: 7, strength: 0.5 };
   const [light] = lightsOf({ fieldFires: [line] });
   expect(light).toMatchObject({ way: [0, 1], half: 7, both: true });
-  expect(light!.bright).toBeCloseTo(FIRE_LINE.bright / 2);
+  expect(light!.share).toBeCloseTo(0.5);
+  expect(light!.source).toBe(SOURCES.field);
 });

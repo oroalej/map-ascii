@@ -40,7 +40,7 @@ export const LAMP_SHADE = {
   /** Each throws at most so many: more than there ever are that anybody could see. */
   each: 8,
   /** Of the light at somebody's feet a lamp has to give so much, or their shadow is too faint to be seen. */
-  share: 0.05,
+  share: 0.025,
   /** A light fades over the last part of how far it is followed, as a share of that. */
   fades: 0.8,
 } as const;
@@ -73,7 +73,10 @@ export type Light = {
   candela: number;
   /** How large it is, m, which makes the edges of its shadows soft. */
   size: number;
-  /** A beam gets so much wider, m a m, and is aimed so far that what is nearer than this, m, gets less. */
+  /**
+   * A beam gets so much wider, m a m, and is aimed so far that what is nearer than this, m, gets less. Of a
+   * building, 1 if all along its walls it is lit, as a shop, and 0 if one window is, the nearest.
+   */
   widens: number;
   near: number;
   /** How cool its color is, from the amber of a streetlight, 0, to white tubes, 1. */
@@ -82,8 +85,8 @@ export type Light = {
   wash: boolean;
   left: readonly number[];
   right: readonly number[];
-  /** It comes out of a building, whose own walls don't stop it. */
-  inside: boolean;
+  /** It comes out of a building, whose own walls don't stop it: so far as they may go on, m, or 0. */
+  inside: number;
   /** Whoever is nearer to it than this, m, carries it. */
   own: number;
   /** It is a pair of headlights, `half` off the middle each, or the one of a motorcycle. */
@@ -100,7 +103,7 @@ export const DARK: Readonly<Light> = {
     near: 0,
     cool: 0,
     wash: false,
-    inside: false,
+    inside: 0,
     own: 0,
     lamps: false,
   },
@@ -167,7 +170,8 @@ const [strongest, which] = [new Float64Array(LAMP_SHADE.each + 1), new Int32Arra
 
 /**
  * Tells `each` shadow of somebody at `x`, `y` whose lowest part is `low` m up, the darkest first: one of
- * every light that anybody can see one of. What hangs over a lamp has none of that one.
+ * every light that anybody can see one of. What hangs over a lamp has none of that one. They are `wide` m to
+ * either side at most: a beam that shines on a part of them throws the shadow of that.
  */
 export function shadesOf(
   x: number,
@@ -176,14 +180,24 @@ export function shadesOf(
   all: readonly Light[],
   count: number,
   each: TellShade,
+  wide = 0,
 ) {
   let [sum, found] = [AROUND, 0];
   for (let i = 0; i < count; i++) {
     const light = all[i]!;
-    const lux = rayTo(light, x, y, ray).light;
-    if (lux <= 0 || (light.own && ray.far < light.own)) continue;
+    let lux = rayTo(light, x, y, ray).light;
+    if (light.own && ray.far < light.own) continue;
     sum += lux;
-    if (light.form === Form.soft || light.high <= low || lux < LEAST[0] || ray.far < 0.05) continue;
+    if (wide && light.form === Form.beam) {
+      const { wayX, wayY } = light;
+      const side = (x - light.x) * wayY - (y - light.y) * wayX;
+      const by = Math.max(-wide, Math.min(wide, side));
+      lux = rayTo(light, x - by * wayY, y + by * wayX, ray).light;
+    }
+    if (lux <= 0) continue;
+    if (light.form === Form.soft || light.high <= low || lux < LEAST[0]) continue;
+    // Right under a lamp; but before a lit wall a shadow falls, however near.
+    if (ray.far < 0.05 && light.form !== Form.house) continue;
     let at = found;
     for (; at && strongest[at - 1]! < lux; at--) {
       strongest[at] = strongest[at - 1]!;

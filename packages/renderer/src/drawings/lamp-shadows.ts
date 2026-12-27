@@ -23,8 +23,8 @@ import { standingNow } from './standing';
 /** At most so many shadows a frame. */
 export const MOST = 1600;
 /** So far off the screen, m, somebody may stand whose shadow still comes onto it. */
-const OFF = 14;
-/** A post that is so much of a lamp's height, no farther from it than this, m, is its own. */
+const OFF = 30;
+/** A post that is so much of a lamp's height, no farther from it than this, m, holds it up. */
 const HOLDS = { of: 0.9, within: 1.2 } as const;
 /** Numbers a shadow: `a_at`, `a_reach`, `a_high` and `a_light`. */
 const PARTS = [2, 4, 3, 2] as const;
@@ -41,22 +41,28 @@ export const shadedByNight = (frame: DrawingFrame): boolean =>
 /**
  * The three colors of the target: shadows of one color join up, and those of two lie over each other. So
  * the lights that shine on one place have to differ, as far as three go: each takes the color whose
- * nearest light is farthest off.
+ * nearest light is farthest off. First those that stand, for what stands: whoever comes by changes none of these.
  */
-const colored = { of: new Int8Array(MOON_AT + 1), used: new Int16Array(MOON_AT + 1), count: 0 };
-function colorOf(which: number, lights: ReturnType<typeof lightsFound>['lights']): number {
-  if (colored.of[which]! >= 0) return colored.of[which]!;
-  const { x, y } = lights[which]!;
-  const nearest = [Infinity, Infinity, Infinity];
-  for (let i = 0; i < colored.count; i++) {
-    const other = colored.used[i]!;
-    const one = lights[other]!;
-    const off = (one.x - x) ** 2 + (one.y - y) ** 2;
-    const color = colored.of[other]!;
-    if (off < nearest[color]!) nearest[color] = off;
-  }
-  colored.used[colored.count++] = which;
-  return (colored.of[which] = nearest.indexOf(Math.max(...nearest)));
+const Asks = { nobody: 0, passing: 1, standing: 2 } as const;
+const colored = { of: new Int8Array(MOON_AT + 1), asked: new Uint8Array(MOON_AT + 1), order: new Int16Array(MOON_AT + 1) }; // prettier-ignore
+function giveColors(lights: ReturnType<typeof lightsFound>['lights'], count: number) {
+  const { of, asked, order } = colored;
+  let given = 0;
+  for (const turn of [Asks.standing, Asks.passing])
+    for (let which = 0; which < count; which++) {
+      if (asked[which] !== turn) continue;
+      const { x, y } = lights[which]!;
+      let [red, green, blue] = [Infinity, Infinity, Infinity];
+      for (let i = 0; i < given; i++) {
+        const [one, color] = [lights[order[i]!]!, of[order[i]!]!];
+        const off = (one.x - x) ** 2 + (one.y - y) ** 2;
+        if (color === 0) red = Math.min(red, off);
+        else if (color === 1) green = Math.min(green, off);
+        else blue = Math.min(blue, off);
+      }
+      of[which] = red >= green && red >= blue ? 0 : green >= blue ? 1 : 2;
+      order[given++] = which;
+    }
 }
 
 /** Packs the shadows of all `casters` in the lights that are found into `out`; returns how many. */
@@ -64,7 +70,7 @@ export function packLampShadows(out: Float32Array, frame: DrawingFrame): number 
   const { box, offset, metersPerPx, view } = frame;
   const strength = lampLight(frame);
   const moon = moonLight(frame) > 0;
-  const { lights, count: found } = lightsFound();
+  const { lights, count: found, still: standing } = lightsFound();
   const lamps = strength > 0 ? found : 0;
   if (!lamps && !moon) return 0;
   const { list: all, count } = casters.now();
@@ -72,24 +78,30 @@ export function packLampShadows(out: Float32Array, frame: DrawingFrame): number 
   let from: Float32Array = all,
     at = 0;
   filled.fill(0);
-  colored.of.fill(-1);
-  colored.count = 0;
-  const put = (rank: number, which: number, color: number) => {
+  colored.asked.fill(Asks.nobody);
+  colored.of[MOON_AT] = 2;
+  const put = (rank: number, which: number) => {
     const [own, many] = [ranks[rank]!, filled[rank]!];
     if (many === MOST) return;
     filled[rank] = many + 1;
     const to = many * STRIDE;
     for (let i = 0; i < CASTER; i++) own[to + i] = from[at + i]!;
     own[to + 9] = which;
-    own[to + 10] = color;
   };
-  const tell: TellShade = (which, rank) => put(rank, which, colorOf(which, lights));
-  // What is as high as a lamp and right under it holds it up, with its light all round.
+  const tell: TellShade = (which, rank) => {
+    colored.asked[which] ||= Asks.passing;
+    put(rank, which);
+  };
+  // What is as high as a lamp that stands there and right under it holds it up, with its light all round.
   let [holdsX, holdsY, holds] = [0, 0, 0];
   const tellPost: TellShade = (which, rank) => {
-    const { x, y, high } = lights[which]!;
-    if (holds < HOLDS.of * high || Math.hypot(x - holdsX, y - holdsY) > HOLDS.within)
-      tell(which, rank);
+    if (which < standing) {
+      const { x, y, high, inside } = lights[which]!;
+      if (!inside && holds >= HOLDS.of * high && Math.hypot(x - holdsX, y - holdsY) <= HOLDS.within)
+        return;
+      colored.asked[which] = Asks.standing;
+    }
+    tell(which, rank);
   };
   const cast = (moonlit: boolean, still = false) => {
     const [x, y] = [
@@ -98,9 +110,11 @@ export function packLampShadows(out: Float32Array, frame: DrawingFrame): number 
     ];
     if (x < -OFF || y < -OFF || x > right || y > bottom) return;
     if (still) [holdsX, holdsY, holds] = [x, y, from[at + 7]!];
-    if (lamps) shadesOf(x, y, from[at + 6]!, lights, lamps, still ? tellPost : tell);
+    // How far they go to any side at most.
+    const wide = Math.max(Math.abs(from[at + 2]! * box[0]) + Math.abs(from[at + 4]! * box[0]), Math.abs(from[at + 3]! * box[1]) + Math.abs(from[at + 5]! * box[1])) * metersPerPx; // prettier-ignore
+    if (lamps) shadesOf(x, y, from[at + 6]!, lights, lamps, still ? tellPost : tell, wide);
     // The moon's lies over all of them.
-    if (moonlit) put(LAMP_SHADE.each, MOON_AT, 2);
+    if (moonlit) put(LAMP_SHADE.each, MOON_AT);
   };
   // What is a building has one of its own (light-field.ts).
   for (let i = 0; i < count; i++) if (all[(at = i * CASTER) + 8] !== DIMS) cast(moon);
@@ -111,14 +125,14 @@ export function packLampShadows(out: Float32Array, frame: DrawingFrame): number 
     at = i * CASTER;
     cast(moon && i < stands.posts, true);
   }
+  giveColors(lights, lamps);
   let shades = 0;
   filled.forEach((many, rank) => {
     const more = Math.min(many, MOST - shades);
     out.set(ranks[rank]!.subarray(0, more * STRIDE), shades * STRIDE);
     shades += more;
   });
-  // TEMPDEBUG
-  (globalThis as any).__night?.({ lights: lights.slice(0, found).map((one) => ({ ...one })), out: Array.from(out.subarray(0, shades * STRIDE)), box, offset, metersPerPx, view, moon: frame.moonCast, strength, moonL: moonLight(frame) }); // prettier-ignore
+  for (let i = 0; i < shades; i++) out[i * STRIDE + 10] = colored.of[out[i * STRIDE + 9]!]!;
   return shades;
 }
 
@@ -176,7 +190,7 @@ export const drawLampShadows: Drawing = (gl, programs, targets, frame) => {
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, frame.framebuffer);
   gl.useProgram(shaded.program);
-  setChangedUniforms(shaded, { ...uniforms, u_shade: target.shade, u_kept: target.kept, u_ground: frame.groundPicks }, programs.fullUniforms); // prettier-ignore
+  setChangedUniforms(shaded, { ...uniforms, u_shade: target.shade, u_kept: target.kept, u_ground: frame.groundPicks, u_moonlit: moonLight(frame) }, programs.fullUniforms); // prettier-ignore
   gl.bindVertexArray(programs.emptyVao);
   // The crowns are over them, and what stands in the street stays as it is.
   gl.enable(gl.STENCIL_TEST);

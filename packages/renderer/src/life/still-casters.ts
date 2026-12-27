@@ -10,8 +10,9 @@ import { LONE_LAMP } from './config';
 import type { StreetFixture } from './fixtures';
 import { POLE } from './pole-heights';
 
-/** Half how wide a post and a trunk are, m; a trunk by the height of its tree. Shrubs, so low, have none. */
-const POST = 0.16;
+/** Half how wide a post of steel is, m, and one of concrete that carries wires. */
+const POST = { steel: 0.09, concrete: 0.16 } as const;
+/** And a trunk, by the height of its tree. Shrubs, so low, have none. */
 const TRUNK = { least: 0.18, most: 0.5, tall: 0.035, shrub: 2 } as const;
 /** How high the leaves of a tree begin, of how tall it is: its trunk is so long (drawings/leaf-shadows.ts). A guess. */
 export const CROWN_FROM = 1 / 3;
@@ -19,7 +20,7 @@ export const CROWN_FROM = 1 / 3;
 export const PALM_FROM = 0.85;
 
 /** What stands where it is and throws one: where, in the units of a tile, half how wide it is and how high, m. */
-export type Still = { x: number; y: number; half: number; to: number; trunk?: true };
+export type Still = { x: number; y: number; half: number; to: number };
 
 /** Where the post of a fixture stands and how high it is, m, if it has one. */
 function postOf(fixture: StreetFixture): { at: readonly [number, number]; to: number } | undefined {
@@ -41,29 +42,40 @@ function postOf(fixture: StreetFixture): { at: readonly [number, number]; to: nu
   }
 }
 
-/** The posts and trunks there are, each once. */
-export function stillCasters(
-  fixtures: readonly StreetFixture[],
-  tiles: readonly TreeTile[],
-  on: TileId,
-  /** Whether a tree of such a seed and kind is a palm. */
-  palm: (seed: number, kind: number) => boolean,
-): Still[] {
+/** Takes each place once, to `apart` m: a lamp and a signal may share a pole, and two tiles a tree. */
+function once(on: TileId, apart: number) {
   const out: Still[] = [];
   const unit = metersPerUnit(on);
-  // A lamp and a signal may share a pole.
   const taken = new Set<string>();
-  const add = (at: readonly [number, number], still: Omit<Still, 'x' | 'y'>, apart: number) => {
+  const add = (at: readonly [number, number], still: Omit<Still, 'x' | 'y'>) => {
     const { x, y } = lngLatToTile(on, ...at);
-    const key = [x, y].map((n) => Math.round((n * unit) / apart)).join();
+    const key = `${Math.round((x * unit) / apart)},${Math.round((y * unit) / apart)}`;
     if (taken.has(key)) return;
     taken.add(key);
     out.push({ x, y, ...still });
   };
+  return { out, add };
+}
+
+/** The posts there are. */
+export function postsOf(fixtures: readonly StreetFixture[], on: TileId): readonly Still[] {
+  const { out, add } = once(on, 1);
   for (const fixture of fixtures) {
     const post = postOf(fixture);
-    if (post) add(post.at, { half: POST, to: post.to }, 1);
+    const half = fixture.kind === 'utility-pole' ? POST.concrete : POST.steel;
+    if (post) add(post.at, { half, to: post.to });
   }
+  return out;
+}
+
+/** And the trunks. */
+export function trunksOf(
+  tiles: readonly TreeTile[],
+  on: TileId,
+  /** Whether a tree of such a seed and kind is a palm. */
+  palm: (seed: number, kind: number) => boolean,
+): readonly Still[] {
+  const { out, add } = once(on, 0.5);
   for (const { tile, mesh } of tiles) {
     const records = mesh.trees?.records ?? [];
     for (let i = 0; i < records.length; i += TREE_STRIDE) {
@@ -72,7 +84,7 @@ export function stillCasters(
       const half = Math.min(TRUNK.most, Math.max(TRUNK.least, TRUNK.tall * tall));
       const at = tileToLngLat(tile, { x: records[i]!, y: records[i + 1]! });
       const to = tall * (palm(records[i + 4]!, records[i + 5]!) ? PALM_FROM : CROWN_FROM);
-      add(at, { half, to, trunk: true }, 0.5);
+      add(at, { half, to });
     }
   }
   return out;

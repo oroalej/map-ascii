@@ -138,9 +138,9 @@ float wallShadeAt(ivec2 at, vec2 mid) {
 // How much of a character what stands shades: the buildings, in red, and the trees.
 float moonShadeAt(vec2 at, ivec2 slot, vec2 meters, float light) {
   // Lamps outshine the moon: a shadow of it is as dark as its share of all the light. From farther up,
-  // where nobody asks how much there is, by how bright it looks there.
+  // where nobody asks how much there is, by how bright it looks there: without a lamp both are the same.
   float own = ${float(MOON)} * u_moonDark;
-  float dim = u_known ? darkOf(own, own + fieldAt(slot).x) : u_moonDark * (1.0 - smoothstep(0.25, 0.5, max(light, lightOf(sceneAt(at, 2.0).rgb))));
+  float dim = u_known ? darkOf(own, own + fieldAt(slot).x) : darkOf(own, own) * (1.0 - smoothstep(0.25, 0.5, max(light, lightOf(sceneAt(at, 2.0).rgb))));
   if (dim <= 0.0) return 0.0;
   float sum = 0.0;
   at -= leanAt(at, meters, castAt(at).g);

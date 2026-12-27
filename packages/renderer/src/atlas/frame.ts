@@ -173,6 +173,7 @@ const drawnNow = (
       struck: atlas.weather.flash > 0 ? storm.bolts?.hit?.heard.at : undefined,
       fires: fire.shining,
       fieldFires: wild.fields?.fires,
+      beacon: outage?.beacon,
       nightLights: atlas.nightlife.all?.lights,
       screens: atlas.screens.all?.lit,
       lamps: atlas.lights.lampsShown ? atlas.lights.lit.all : undefined,

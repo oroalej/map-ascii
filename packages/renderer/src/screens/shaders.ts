@@ -99,7 +99,7 @@ void main() {
   bool wall = own > high;
   // A character wide at least, or a beam would have gaps; and a roof is that much nearer to it than the ground.
   float half_ = v_form.x > 0.0 ? max(v_size.y, 0.6 * max(u_box.x * abs(aside.x), u_box.y * abs(aside.y)) / u_perMeter) : v_size.y;
-  Lamp l = Lamp(start, way, half_, 0.0, v_size.x, wall ? high : max(high - own, 0.4), v_size.w, v_more.x, v_form.x, v_more.y, int(v_form.z), 0.0, false, true, false, v_left, v_right);
+  Lamp l = Lamp(start, way, half_, 0.0, v_size.x, wall ? high : max(high - own, 0.4), v_size.w, v_more.x, v_form.x, v_more.y, int(v_form.z), 0.0, 0.0, true, false, v_left, v_right);
   float light = comes(l, here, from);
   vec2 ray = here - from;
   float far = length(ray);

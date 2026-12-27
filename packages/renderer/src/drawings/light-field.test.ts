@@ -102,7 +102,41 @@ it('has the lamps come on with the dark, and a market shine out of its walls', (
   expect(at(0.76)).toBe(0);
   const market = lamp(-70, { state: LampState.shop, box: [0, 1, 30, 20] });
   const [shop] = find([market]);
-  expect(shop).toMatchObject({ form: Form.house, inside: true, wayY: 1, half: 30, deep: 20 });
+  expect(shop!.inside).toBeGreaterThan(0);
+  expect(shop).toMatchObject({ form: Form.house, wayY: 1, half: 30, deep: 20, widens: 1 });
+});
+
+it('has the lamps of whoever mends a line, and the arcs that leap there', () => {
+  const by = (what: VisibleLamp['by'], reach: number) =>
+    find([lamp(0, { by: what, state: LampState.flood, east: east(reach) })])[0]!;
+  expect(by('work', 12.8)).toMatchObject({ form: Form.round, high: SOURCES.work.high });
+  for (const [what, reach] of [
+    ['work', 12.8],
+    ['flare', 26],
+    ['arc', 17],
+    ['spark', 17],
+  ] as const)
+    // prettier-ignore
+    expect(by(what, reach).candela / SOURCES[what].candela, what).toBeCloseTo(1, 1);
+  // One that is seen half as far is an eighth as strong.
+  expect(by('arc', 8.5).candela / by('arc', 17).candela).toBeCloseTo(1 / 8);
+  findLights(frame({ beacon: { at: [30, 10], turn: 1 } }), place);
+  const { lights, count } = lightsFound();
+  expect(count).toBe(2);
+  expect(lights[0]!.wayX).toBeCloseTo(Math.cos(1));
+  expect(lights[1]!.wayX).toBeCloseTo(-Math.cos(1));
+  expect(lights[1]).toMatchObject({ form: Form.beam, x: 30, y: 10 });
+});
+
+it('takes a color for that of a lamp which stands there, never of what comes by', () => {
+  const list = new Float32Array(21);
+  // In px: a promenade's pair, from afar.
+  list.set([170, 200, 0, 0, 9, 0, 3.6, 480, 1, 1, 1, 1, 1, 1]);
+  list[20] = 1;
+  const colored = () => ({ list, stride: 21, count: 1 });
+  findLights(frame({ fires, colored }), place);
+  const { lights, count } = lightsFound();
+  expect(lights.slice(0, count).map(({ wash }) => wash)).toEqual([false, true]);
 });
 
 it('has the light of a flash everywhere, and from where it strikes', () => {
@@ -153,6 +187,15 @@ it('is drawn once a frame, and keeps what stands still until the ground is anoth
   forgetField(programs);
   lightField(gl, programs, targets, now);
   expect(drawn()).toEqual([1, 1, 1, 1, 1]);
+});
+
+it('draws what stands still again once other lamps burn', () => {
+  const now = frame({ lamps: [lamp()], fires });
+  now.placement.tileMatrix = () => Array<number>(16).fill(0);
+  lightField(gl, programs, targets, now);
+  nextField(programs);
+  lightField(gl, programs, targets, { ...now, lamps: [lamp(), lamp(9)] });
+  expect(drawn()).toEqual([1, 1, 2, 1]);
 });
 
 it('adds what a season hangs out, from where the map was when that was drawn', () => {

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import type { TreeTile } from '../species';
 import type { StreetFixture } from './fixtures';
-import { CROWN_FROM, PALM_FROM, stillCasters, tileAt } from './still-casters';
+import { CROWN_FROM, PALM_FROM, postsOf, tileAt, trunksOf } from './still-casters';
 
 const tile = tileAt(123.19, 13.62);
 const unit = metersPerUnit(tile);
@@ -29,9 +29,8 @@ it('has the posts in the street and the trunks of trees, each once', () => {
   // The second tile has one of the first's too.
   const palm = (_: number, kind: number) => kind === 1;
   const tiles = [grove(tree(0, 8), tree(8, 30), [...tree(16, 9).slice(0, 5), 1]), grove(tree(8, 30)), { tile, mesh: {} }]; // prettier-ignore
-  const found = stillCasters(fixtures, tiles, tile, palm);
-  const trunks = found.filter(({ trunk }) => trunk);
-  expect(found.filter(({ trunk }) => !trunk).map(at)).toEqual([[0, 0], [10, 0], [20, 0]]); // prettier-ignore
+  const trunks = trunksOf(tiles, tile, palm);
+  expect(postsOf(fixtures, tile).map(at)).toEqual([[0, 0], [10, 0], [20, 0]]); // prettier-ignore
   expect(trunks.map(at)).toEqual([[0, 5], [8, 5], [16, 5]]); // prettier-ignore
   // A trunk goes up to where the leaves begin.
   expect(trunks.map(({ to }) => to)).toEqual([8 * CROWN_FROM, 30 * CROWN_FROM, 9 * PALM_FROM]);

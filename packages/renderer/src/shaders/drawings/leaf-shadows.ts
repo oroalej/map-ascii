@@ -22,6 +22,7 @@ import { float } from '../float';
 import { lampSwitchGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
 import { SHADED } from './clouds';
+import { LOOKED } from './lamp-shadows';
 import { shadeGlsl } from './light-field';
 
 /** How many trees the visitor shakes at once are looked for. */
@@ -253,7 +254,7 @@ uniform float u_near;
 uniform bool u_floor[${MAX_CLASSES}];      // the classes that are ground, or 1: a roof where it has a height
 uniform int u_over[${MAX_CLASSES}];
 ${cellHashGlsl}
-${shadeGlsl}
+${shadeGlsl}${seenGlsl}
 const int LEAVES[${LEAVES.length}] = int[${LEAVES.length}](${LEAVES.map((glyph) => letter(glyph)).join(', ')});
 bool roofed(vec2 at) {
   ivec2 sub = ivec2((at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0));
@@ -278,11 +279,14 @@ void main() {
   // What is painted on a street, and its kerbs, stay what they are.
   bool line = kept == '|' || kept == '/' || kept == '\\' || kept == '_' || kept == '-' || kept == '=' || kept == '#';
   line = line && peak > 0.4;
+  float looked = seenOf(field.x);
   int which = (int(leaf.a * 255.0 + 0.5) & 15) - 1;
   // Where another light shines into the shadow its leaves get fewer and paler, one by one.
   if (which >= 0 && leaf.r > 0.1 + 0.24 * dice.z) {
     if (line) put(kept, was.rgb * mix(vec3(1.0), ${asVec3(SHADED.sun)}, leaf.r), seen);
-    else put(LEAVES[which], mix(was.rgb * ${asVec3(SHADED.sun)}, ${asVec3(INK)}, 0.4 + 0.6 * leaf.r), seen);
+    // Where the ground is hardly lit their own characters would shine in the dark: it is only dimmer.
+    else if (looked < ${float(LOOKED.faint)}) o_pick = vec4(was.rgb * mix(vec3(1.0), ${asVec3(SHADED.sun)}, leaf.r), was.a);
+    else put(LEAVES[which], mix(was.rgb * ${asVec3(SHADED.sun)}, ${asVec3(INK)}, 0.4 + 0.6 * leaf.r) * mix(0.5, 1.0, smoothstep(${float(LOOKED.faint)}, ${float(LOOKED.full)}, looked)), seen);
     return;
   }
   if (leaf.g <= 0.0 || dice.x > 1.5 * leaf.g) {

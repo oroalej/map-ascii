@@ -132,6 +132,17 @@ it('has the posts in the street throw theirs, but not a lantern’s own', () => 
   expect(pack({ lamps: [lantern], fixtures: [post(0, 'lantern')] })).toBeLessThanOrEqual(1);
 });
 
+it('has a post throw one in the light of who comes by, however near, but not in that of its own lamp', () => {
+  // A degree is a m here, so only what is in the one tile that the camera is over is where it is.
+  const view = { ...frame().view, camera: { ...camera, lng: 40, lat: 20 } };
+  const fixtures = [{ kind: 'streetlight', style: 'bulb', base: [40, 20], tip: [40, 20] }];
+  const own = lamp(0, { lone: true });
+  expect(pack({ view, fixtures, lamps: [own] })).toBe(0);
+  const vendor = { kind: 'person', peddler: { lamp: 1 }, lng: 39, lat: 20 };
+  expect(pack({ view, fixtures, lamps: [own], agents: [vendor] })).toBe(1);
+  expect(of(0).high).toBe(SOURCES.cart.high);
+});
+
 it('leaves out lamps that are dead and candles, buildings and what flies over the lights', () => {
   stand(44, 20);
   expect(pack({ lamps: [lamp(0, { state: LampState.dead })] })).toBe(0);
@@ -149,7 +160,7 @@ it('has them by a fire and a vendor’s bulb, whose own vendor has none', () => 
   const vendor = { kind: 'person', peddler: { lamp: 1 }, lng: 18.5, lat: 20 };
   expect(pack({ lamps: undefined, fires: [{ at: [17, 20], reach: 20, strength: 1 }] })).toBe(1);
   // The house that burns doesn't stop its light.
-  expect(of(0).inside).toBe(true);
+  expect(of(0).inside).toBeGreaterThan(10);
   expect(pack({ lamps: undefined, agents: [vendor] })).toBe(1);
   expect(pack({ lamps: undefined, agents: [{ ...vendor, lng: 20 }] })).toBe(0);
   expect(pack({ lamps: undefined, agents: [{ ...vendor, peddler: undefined }] })).toBe(0);
@@ -187,7 +198,7 @@ it('never packs more than there is room for', () => {
 
 it('leaves out who is so far off the screen that nothing of theirs is on it', () => {
   stand(-8, 20);
-  stand(-20, 20);
+  stand(-32, 20);
   const fires = [{ at: [-13, 20], reach: 30, strength: 1 }];
   expect(pack({ lamps: undefined, fires })).toBe(1);
 });
@@ -211,6 +222,24 @@ it('gives lights that shine on one place different colors, as far as three go', 
   stand(44, 20);
   expect(pack({ lamps: [lamp(-6), lamp(6), lamp(16)] })).toBe(3);
   expect(new Set([0, 1, 2].map((i) => out[i * STRIDE + 10]))).toEqual(new Set([0, 1, 2]));
+});
+
+it('keeps the colors of the shadows of what stands as somebody walks by with a light', () => {
+  const view = { ...frame().view, camera: { ...camera, lng: 40, lat: 20 } };
+  const fixtures = [{ kind: 'flagpole', base: [40, 20], tip: [40, 20] }];
+  const lamps = [lamp(-6), lamp(6)];
+  const colors = (agents: object[], more = 0) => {
+    casters.clear();
+    if (more) stand(39.5, 20);
+    const all = Array.from({ length: pack({ view, fixtures, lamps, agents }) }, (_, i) => i * STRIDE); // prettier-ignore
+    return new Map(all.map((at) => [out[at + 9], out[at + 10]]));
+  };
+  const alone = colors([]);
+  expect(alone.size).toBe(2);
+  const vendor = { kind: 'person', peddler: { lamp: 1 }, lng: 37, lat: 20 };
+  const visited = colors([vendor], 1);
+  expect(visited.size).toBe(3);
+  for (const [which, color] of alone) expect(visited.get(which)).toBe(color);
 });
 
 it('takes a promenade’s pair, whose color lies between them from afar, for no light more', () => {

@@ -45,6 +45,13 @@ export const SOURCES = {
   wand: { high: 1.4, candela: 12, size: 0.3 },
   /** The floodlight on its stand at a checkpoint. */
   stand: { high: 3, candela: 4000, size: 0.4 },
+  /** The lamp of a crew that mends a line, and the amber one that turns on the roof of its truck. */
+  work: { high: 3, candela: 1500, size: 0.3 },
+  beacon: { high: 2.6, candela: 2400, size: 0.2 },
+  /** What bursts at a transformer as a line comes down; arcs that leap there, and at the loose end on the ground. */
+  flare: { high: 7, candela: 5600, size: 1 },
+  arc: { high: 7, candela: 1800, size: 0.3 },
+  spark: { high: 0.4, candela: 25_000, size: 0.3 },
   candle: { high: 0.9, candela: 1, size: 0.02 },
   /** The pressure lamp of a boat that fishes. */
   boat: { high: 1.8, candela: 300, size: 0.1 },

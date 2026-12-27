@@ -85,6 +85,6 @@ it('preserves legacy glyph indices and light bytes', () => {
     },
   ]);
   expect(hash([...lights])).toBe(
-    '335ea64c203da4615665d5d5d086b53514ac0cb685199d066af64c573fd05aa2',
+    'd1eecb7ef17136390de7b1bc1eafad042d0c9b2e4f79ce74e7a58f18f19aa05e',
   );
 });
