@@ -57,6 +57,7 @@ export const stepFires = (atlas: AtlasState, at: number) =>
       !storming(atlas) &&
       !atlas.people.lifeAgents.some(({ wreck }) => wreck),
     rain: currentRain(atlas),
+    bursts: atlas.answers.showers,
     wind: fanning(atlas, at),
     receipts: lifeView(atlas)?.fires,
   });

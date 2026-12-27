@@ -4,11 +4,11 @@
  * one that was hit has room beside the street, a little further on, to wait for the tow truck.
  */
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
-import { GATES, gateNear, type Gate } from './crash-gates';
+import { GATES, gateNear, newCar, type Gate } from './crash-gates';
 import { CrashStreet, type Spot, type StreetPlace } from './crash-street';
 import { inTile, LifeLine } from './geometry';
 import type { ServiceStop } from './service-vehicles';
-import type { TileLife } from './simulate';
+import type { Mover, TileLife } from './simulate';
 import { VEHICLES } from './vehicles';
 
 export const PLACES = {
@@ -16,17 +16,20 @@ export const PLACES = {
   reach: 45,
   apart: 5,
   /** It may be so much farther along that street, or another one, where everything fits in there, m. */
-  farther: 60,
+  farther: 110,
   /** So much of its street there is behind and ahead of it at least, m, if the street is that long. */
   room: [16, 10],
   /** One without room for the car that was hit, or without garages, counts as so much farther away, m. */
-  roomless: 60,
-  gateless: 60,
+  roomless: 110,
+  gateless: 110,
   /**
    * That room is beside the street, so many m on, up to so far: so far past the edge of the street, m,
-   * or nearly.
+   * or nearly. The tow truck stands so much farther on in that street, m from middle to middle.
    */
   aside: { from: 11, to: 40, off: [0.95, 0.6, 0.25] },
+  truck: 14,
+  /** Not so near a corner, m: nobody can be told to stop there (service-roads.ts). */
+  corner: 14,
 } as const;
 
 /** One way along a street, from where on it something happens. */
@@ -46,8 +49,10 @@ export type PlacesWorld = {
   closes(life: TileLife): boolean;
   /** Whether a place, m in the tile, is under a roof. */
   roofed(life: TileLife, at: { x: number; y: number }): boolean;
+  /** Whether a vehicle could come into the traffic on a line, so many m along it, but for others there. */
+  joins(life: TileLife, m: Mover, line: number, dir: 1 | -1, at: number): boolean;
   /** Whether nothing stands so near a place, m in the tile, that nobody drives over. */
-  clear(life: TileLife, at: { x: number; y: number }, near: number): boolean;
+  clear: (life: TileLife, at: { x: number; y: number }, near: number) => boolean;
 };
 
 /** From the middle of a street to its edge on the right of those who drive along it, m. */
@@ -58,11 +63,12 @@ export function edgeOf({ life, line }: StreetPlace): number {
 /** Where a car can stand beside a street, some way on, without being in anybody's way. */
 export function besideStreet(street: CrashStreet, clear: PlacesWorld['clear']): Spot | undefined {
   const { from, to, off } = PLACES.aside,
-    { life } = street.place,
+    { life, line, at } = street.place,
     { length, width } = VEHICLES.car,
-    edge = edgeOf(street.place);
+    edge = edgeOf(street.place),
+    left = life.lineLength(line) / life.perMeter - at - PLACES.truck - PLACES.corner;
   for (const by of off)
-    for (let along = from; along <= to; along++) {
+    for (let along = from; along <= Math.min(to, left); along++) {
       const right = edge + by,
         ends = [0, -length / 2, length / 2];
       if (ends.every((on) => clear(life, street.inTile({ along: along + on, right }), width / 2)))
@@ -74,20 +80,23 @@ export function besideStreet(street: CrashStreet, clear: PlacesWorld['clear']): 
 /** Two garages beside a street that lie right for a place along it. */
 export function gatesFor(
   street: CrashStreet,
-  roofed: PlacesWorld['roofed'],
+  { roofed, joins }: Pick<PlacesWorld, 'roofed' | 'joins'>,
 ): CrashPlace['gates'] {
   const { lead, rear, between } = GATES,
     { life, at } = street.place;
   if (at + rear.to < 3) return;
-  const half = edgeOf(street.place),
+  const { line, dir } = street.place,
+    car = newCar(street.place, 0),
+    enters = (along: number) => joins(life, car, line, dir, at + along),
+    half = edgeOf(street.place),
     under = (spot: { along: number; right: number }) => roofed(life, street.inTile(spot));
-  const first = gateNear(street, half, { ...lead, from: Math.max(lead.from, 3 - at) }, under);
+  const first = gateNear(street, half, { ...lead, from: Math.max(lead.from, 3 - at) }, under, enters); // prettier-ignore
   if (!first) return;
   const second = gateNear(
     street,
     half,
     { ...rear, from: Math.max(rear.from, 3 - at), to: Math.min(rear.to, first.along - between) },
-    under,
+    ...([under, enters] as const),
   );
   return second && { lead: first, rear: second };
 }
@@ -134,7 +143,7 @@ export function crashPlace(world: PlacesWorld, [lng, lat]: LngLat): CrashPlace |
         street = new CrashStreet(place);
       if (!besideStreet(street, world.clear)) counts += roomless;
       if (counts >= least) continue;
-      const gates = gatesFor(street, world.roofed);
+      const gates = gatesFor(street, world);
       if (!gates) counts += gateless;
       if (counts >= least) continue;
       least = counts;
@@ -152,7 +161,10 @@ export function crashPlace(world: PlacesWorld, [lng, lat]: LngLat): CrashPlace |
 /** Going along a street there, as a place to drive by. */
 export function wayAt(place: StreetPlace): Way {
   const { life, line, dir, at } = place,
-    p = life.pointAt(line, dir === 1 ? at * life.perMeter : life.lineLength(line) - at * life.perMeter);
+    p = life.pointAt(
+      line,
+      dir === 1 ? at * life.perMeter : life.lineLength(line) - at * life.perMeter,
+    );
   return {
     place,
     stop: {

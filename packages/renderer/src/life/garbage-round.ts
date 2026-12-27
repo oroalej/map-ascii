@@ -23,9 +23,10 @@ export const ROUND = {
   patience: 24,
   /**
    * One that somebody calls to a street (life/orders.ts) first goes to the curb nearest to there, up to
-   * so far off, m, and makes so many stops in all. It has so long to get there, s.
+   * so far off, m, and makes so many stops in all. It has so long to get there, s, and drives so fast
+   * until then, m/s.
    */
-  called: { reach: 60, stops: 3, patience: 90 },
+  called: { reach: 60, stops: 3, patience: 90, pace: 9.5 },
   /** When the first one comes, s, and the next: when one is done, or was left behind. */
   first: [2, 8],
   again: { done: [90, 180], lost: [4, 12], 'no-way': [2, 6] },
@@ -220,7 +221,8 @@ export class GarbageRound {
 
   constructor(
     /** Its hours; none if it is `called`, by a name of its own, to a place. */
-    private readonly config: Pick<NonNullable<RuntimeStreetWorks['collection']>, 'hours'> | undefined,
+    private readonly config:
+      Pick<NonNullable<RuntimeStreetWorks['collection']>, 'hours'> | undefined,
     private readonly world: RoundWorld,
     private readonly called?: { id: string; at: readonly [number, number] },
   ) {}
@@ -287,6 +289,8 @@ export class GarbageRound {
       next: (run) => this.where(run),
     });
     this.truck = { run, wait: 0, aimless: 0, aimed: 0 };
+    // Somebody waits for it.
+    if (this.called && !this.round.been.length) run.pace = ROUND.called.pace;
   }
   private start(seed: number) {
     if (this.called) return { seed, stops: ROUND.called.stops, been: [] };
@@ -529,6 +533,7 @@ export class GarbageRound {
       if (run.life !== spot.life || across || Math.max(along, beside) > ROUND.off)
         return this.release(run);
       stop.stood = true;
+      delete run.pace;
       Object.assign(stop.looks, at(PLACE.crew[0].behind, 0));
     }
     // The ground here may be another tile's by now: then they have nobody to wait for.

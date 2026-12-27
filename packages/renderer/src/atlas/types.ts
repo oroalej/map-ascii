@@ -24,7 +24,6 @@ import type {
   RuntimeCityLife,
   RuntimeDialogueCatalog,
   Silt,
-  TideNow,
   TrafficMix,
 } from '@atlas/shared';
 import type { RenderClass } from '../classes';
@@ -37,6 +36,7 @@ import type { EmojiInView } from '../life/emoji-view';
 import type { FixtureVisibility } from '../life/fixtures';
 import type { GoldenTime } from '../life/golden';
 import type { LifeHover } from '../life/hover';
+import type { OrderKind } from '../life/orders';
 import type { ProcessionRun } from '../life/simulate';
 import type { SpeechInView } from '../life/speech';
 import type { WindChoice } from '../life/wind';
@@ -270,13 +270,21 @@ export type AtlasOptions = {
 };
 
 /** What a click can set off (`Atlas.setTool`). */
-export type Tool = 'brownout' | 'fire';
+export type Tool = 'brownout' | 'fire' | 'rain' | OrderKind;
 /**
  * What a click with it did: a block went `dark` or is `lit` again; a building `caught` fire, as many burn as
- * can be (`full`), or there was `none` that burns; or the map went `nearer` first.
+ * can be (`full`), or there was `none` that burns; a cloud was `parked`, or sent off again (`unparked`);
+ * what was called for in the streets `comes`, later on if it is `slow`, or there are as many as there may be, or none can; or the map
+ * went `nearer` first.
  */
-export type ToolSaid = 'dark' | 'lit' | 'caught' | 'full' | 'none' | 'nearer';
-export type ToolChange = { on: Tool | null; said?: ToolSaid };
+export type ToolSaid =
+  'dark' | 'lit' | 'caught' | 'parked' | 'unparked' | 'comes' | 'slow' | 'full' | 'none' | 'nearer';
+export type ToolChange = {
+  on: Tool | null;
+  said?: ToolSaid;
+  /** Where somebody clicked, [lng, lat], and where what `comes` will be: the nearest place that it can. */
+  place?: { from: readonly [number, number]; at: readonly [number, number] };
+};
 
 export type AtlasEventMap = {
   /** First qualifying canvas draw submission in this context generation. */
@@ -346,8 +354,6 @@ export type AtlasEventMap = {
   toolchange: ToolChange;
   /** What rain on the pack's mountain has come to (null: none). */
   mountainrainchange: MountainRain | null;
-  /** What the tide does in the city's rivers, or null where none does. */
-  tidechange: TideNow | null;
   /** It is dark enough for the flashlight now, or no longer. */
   darkchange: boolean;
   /** Hardware packed inside the viewport, independent of Life and illumination. */
@@ -495,14 +501,6 @@ export type Atlas = {
   canRainOnMountain(): boolean;
   /** What rain there has come to, by itself, asked for or in a storm (`mountainrainchange`). */
   getMountainRain(): MountainRain | null;
-  /** What the tide does in the city's rivers now (`tidechange`); null without `climate.rivers.tide`. */
-  getTide(): TideNow | null;
-  /**
-   * Turn it: a river that runs down is made to run back up, and the other way round, within half a
-   * minute; not while rain from the mountain comes down hard (`washed`). The moon has it again once
-   * the map shows another hour.
-   */
-  turnTide(): void;
   /** Whether it is dark enough on the map for the flashlight to shine (`darkchange`). */
   isDark(): boolean;
   /**

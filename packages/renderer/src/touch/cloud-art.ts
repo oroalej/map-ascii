@@ -98,6 +98,9 @@ function over(heaps: readonly Heap[], x: number, y: number) {
   return high && { high, light };
 }
 
+/** Whether a cloud is over a place, radii from the middle of its round. */
+export const coversPlace = (look: CloudLook, x: number, y: number) => !!over(heapsOf(look), x, y);
+
 const mixed = (a: number, b: number, t: number) =>
   [16, 8, 0].reduce((out, shift) => {
     const [from, to] = [(a >> shift) & 255, (b >> shift) & 255];

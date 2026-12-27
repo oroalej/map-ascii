@@ -48,9 +48,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const buttons = () => [...container.querySelectorAll<HTMLButtonElement>('[role=group] button')];
+const NAMES = ['Brownout', 'Fire', 'Rain', 'Accident', 'Road repair', 'Train', 'Garbage truck']; // prettier-ignore
 const [BROWNOUT, FIRE] = [0, 1] as const;
 const press = (nth: number) => act(() => buttons()[nth]!.click());
-const pressed = () => buttons().map(({ ariaPressed }) => ariaPressed === 'true');
+/** Which of them are on. */
+const pressed = () =>
+  buttons().flatMap(({ ariaPressed }, i) => (ariaPressed === 'true' ? [i] : []));
 const status = () => container.querySelector('[role=status]')?.textContent;
 /** What only a screen reader says after it. */
 const ENTER = ' Enter on the map does it in the middle of the view.';
@@ -59,21 +62,21 @@ const stop = () => act(() => container.querySelector<HTMLButtonElement>('[aria-k
 it('has clicks set one thing off at a time, and says how and how to stop', () => {
   const grab = vi.spyOn(tourControls, 'grab');
   show();
-  expect(buttons().map((button) => button.textContent)).toEqual(['[ ] Brownout', '[ ] Fire']);
+  expect(buttons().map((button) => button.textContent)).toEqual(NAMES.map((name) => `[ ] ${name}`));
   expect(status()).toBeUndefined();
   press(BROWNOUT);
   // A tour would take the map elsewhere.
   expect(grab).toHaveBeenCalledOnce();
-  expect(pressed()).toEqual([true, false]);
+  expect(pressed()).toEqual([BROWNOUT]);
   expect(status()).toBe(`Click a block to cut its power, and again to bring it back.${ENTER}`);
   press(FIRE);
-  expect(pressed()).toEqual([false, true]);
+  expect(pressed()).toEqual([FIRE]);
   expect(status()).toBe(`Click a building to set it on fire (simulated).${ENTER}`);
   press(FIRE);
-  expect([pressed(), status()]).toEqual([[false, false], undefined]);
+  expect([pressed(), status()]).toEqual([[], undefined]);
   press(FIRE);
   stop();
-  expect([pressed(), status()]).toEqual([[false, false], undefined]);
+  expect([pressed(), status()]).toEqual([[], undefined]);
   // It stays open beside the map.
   expect(useMenuStore.getState().open).toBe(true);
 });
@@ -100,23 +103,24 @@ it('makes way on a phone, where it is a tap', () => {
   expect(useMenuStore.getState().open).toBe(true);
 });
 
-it('needs Life, and a fire a map that moves', () => {
-  const disabled = () => buttons().map((button) => button.disabled);
+it('needs Life, and all but Brownout a map that moves', () => {
+  const disabled = () => buttons().filter((button) => button.disabled).length;
   const reason = () => {
     const id = container.querySelector('[role=group]')!.getAttribute('aria-describedby');
     return id && document.getElementById(id)!.textContent;
   };
   show();
-  expect([disabled(), reason()]).toEqual([[false, false], null]);
+  expect([disabled(), reason()]).toEqual([0, null]);
   act(() => useLifeStore.setState({ enabled: false }));
-  expect([disabled(), reason()]).toEqual([[true, true], 'Turn Life on first.']);
+  expect([disabled(), reason()]).toEqual([NAMES.length, 'Turn Life on first.']);
   act(() => root.unmount());
   useLifeStore.setState({ enabled: true });
   media.reduced = true;
   root = createRoot(container);
   show();
-  expect(disabled()).toEqual([false, true]);
-  expect(reason()).toBe('No fires while your system asks for reduced motion.');
+  expect(disabled()).toBe(NAMES.length - 1);
+  expect(buttons()[BROWNOUT]!.disabled).toBe(false);
+  expect(reason()).toBe('Only Brownout works while your system asks for reduced motion.');
 });
 
 it('says how to send the rain cloud away while it is out, and nothing of it once a tool is on', () => {
@@ -128,4 +132,21 @@ it('says how to send the rain cloud away while it is out, and nothing of it once
   tell({ on: null });
   act(() => cloudChanged(false));
   expect(status()).toBeUndefined();
+});
+
+it('says what a click called for, and where that is if it is not right there', () => {
+  show();
+  const from = [123.2, 13.6] as const;
+  tell({ on: 'accident' });
+  expect(status()).toMatch(/^Click a street, and two cars/);
+  tell({ on: 'accident', said: 'comes', place: { from, at: [123.2001, 13.6] } });
+  expect(status()).toBe('Watch the marked spot. Two cars are about to bump into each other.');
+  tell({ on: 'accident', said: 'slow', place: { from, at: [123.2, 13.6005] } });
+  expect(status()).toMatch(/^Watch the marked spot, 60 m to the north\. It can take/);
+  tell({ on: 'garbage', said: 'comes', place: { from, at: [123.1995, 13.5995] } });
+  expect(status()).toMatch(/marked spot, 80 m to the southwest\./);
+  tell({ on: 'train', said: 'none' });
+  expect(status()).toBe('No railway there. Try closer to the tracks.');
+  tell({ on: 'rain', said: 'full' });
+  expect(status()).toMatch(/as many clouds/);
 });

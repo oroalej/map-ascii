@@ -26,6 +26,8 @@ export const CALLED_REPAIRS = {
   dig: 4,
   /** How long each part of their work takes, s, in the order of `REPAIR.stages`. */
   takes: { cut: 13, dig: 34, fill: 22, roll: 28 },
+  /** Somebody waits for them: so many times as fast as others they come, set out their cones and leave. */
+  hurries: 1.9,
   /** How long they wait for the lane to be free, s. */
   patience: 60,
   /** The new asphalt reaches so far past what was dug up, m, and is so far from the line and the curb. */
@@ -150,7 +152,12 @@ export class CalledRepairs {
           section: { ...place, row: 0, line, at, side: side as 1 | -1 },
         };
         const narrow: Narrow = {
-          ...{ id: site.id, at: tileToLngLat(life.tile, site), heading: [site.hx, site.hy], length },
+          ...{
+            id: site.id,
+            at: tileToLngLat(life.tile, site),
+            heading: [site.hx, site.hy],
+            length,
+          },
           across: [REPAIR_SITES.inner, width / 2 + REPAIR_SITES.beyond],
           tight: true,
         };
@@ -185,7 +192,8 @@ export class CalledRepairs {
         // The lane never got free.
         (crew.part === 'comes' && one.age > CALLED_REPAIRS.patience);
       if (gone && !flags?.placed) return !(changed = true);
-      crew.step(dt, progress, this.time, false, flags ?? { placed: false, turn: 0 });
+      const pace = crew.part === 'works' ? 1 : CALLED_REPAIRS.hurries;
+      crew.step(dt * pace, progress, this.time, false, flags ?? { placed: false, turn: 0 });
       if (crew.closes(true) !== closes) changed = true;
       return true;
     });
@@ -237,8 +245,8 @@ export class CalledRepairs {
 
   /** Nobody is there any more; `all`: nor what they have laid. */
   clear(all = false) {
+    if (this.crews.length) this.world.narrows.drop(CALLED);
     this.crews = [];
-    this.world.narrows.drop(CALLED);
     if (!all || !this.laid.length) return;
     this.laid = [];
     this.placed.clear();
@@ -247,5 +255,4 @@ export class CalledRepairs {
 }
 
 const metres = (a: LngLat, b: LngLat) =>
-  METERS_PER_DEGREE *
-  Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]);
+  METERS_PER_DEGREE * Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]);

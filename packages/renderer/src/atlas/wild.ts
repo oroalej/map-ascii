@@ -35,7 +35,7 @@ export class WildState {
   /** The light, the current and the boats' waves on the water (river/), drawn on the city of today. */
   water: River | undefined;
 
-  /** What was last said of its tide (`tidechange`). */
+  /** What its tide did when it was last looked at. */
   tideTold: TideNow | null = null;
 
   /** The rice fields, for a city that has them (fields/). */
@@ -218,7 +218,6 @@ export const flowWater = (atlas: AtlasState) => {
       bubble: { subject: 'water', mood: 'turning', from: 0, to: TIDE_SAYS, up: 2 },
     });
   wild.tideTold = tide;
-  atlas.emit('tidechange', tide);
 };
 
 export const loadWater = (atlas: AtlasState) =>

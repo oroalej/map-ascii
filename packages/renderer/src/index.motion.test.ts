@@ -538,40 +538,6 @@ describe('live motion preference', () => {
     });
   });
 
-  it('turns the tide at once with reduced motion, too', async () => {
-    // The moon's own tide runs down at this hour. At others the visitor may turn one that is about to.
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-10T00:00:00Z') });
-    onTestFinished(() => void vi.useRealTimers());
-    atlas.destroy();
-    const [river, at] = [{ name: { en: 'River' }, view: { lat: 0, lng: 0, zoom: 18 } }, [0, 0]];
-    const tide = { lag: 0, reach: { at, full: 1000, none: 2000 }, river, source: 'test' };
-    atlas = createAtlas(canvas, {
-      tilesUrl: '/test.pmtiles',
-      bounds: [-1, -1, 1, 1],
-      initialCamera: { lat: 0, lng: 0, zoom: 18 },
-      year: 2026,
-      reducedMotion: true,
-      climate: {
-        ...{ wind: [], default: { from: 90, strength: 'breeze' }, source: 'test' },
-        rivers: { tide },
-      } as unknown as ClimateConfig,
-    });
-    const told: unknown[] = [];
-    atlas.on('tidechange', (now) => told.push(now));
-    await vi.dynamicImportSettled();
-    // The first frame asks for the river.
-    draw(300);
-    await vi.dynamicImportSettled();
-    draw(350);
-    const before = atlas.getTide();
-    expect(before).not.toBeNull();
-    atlas.turnTide();
-    draw(400);
-    expect(atlas.getTide()).not.toBe(before);
-    expect(atlas.getTide() === 'turned' || before === 'turned').toBe(true);
-    expect(told).toEqual([before, atlas.getTide()]);
-  });
-
   it("closes the sky over a storm's story, whatever the day's own clouds", async () => {
     atlas.setLife({ time: 'live', wind: 'live' });
     const story = (kind: string) =>

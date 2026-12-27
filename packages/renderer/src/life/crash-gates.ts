@@ -4,7 +4,10 @@
  * traffic yet, so they wait at the gate until the street is clear.
  */
 import type { Car } from './crash-actors';
-import type { CrashStreet, Stand } from './crash-street';
+import type { CrashStreet, Stand, StreetPlace } from './crash-street';
+import { sample } from './random';
+import type { Mover } from './simulate';
+import { VEHICLES, type CraftType } from './vehicles';
 
 export const GATES = {
   /**
@@ -46,24 +49,53 @@ export function gateNear(
   half: number,
   { best, from, to }: { best: number; from: number; to: number },
   roofed: (spot: { along: number; right: number }) => boolean,
+  /** Whether one could come into its lane so far along. */
+  joins: (along: number) => boolean,
 ): Gate | undefined {
   const { setback, step, inside, beside } = GATES;
   for (let by = 0; by <= Math.max(best - from, to - best); by += step)
     for (const along of by ? [best - by, best + by] : [best]) {
-      if (along < from || along > to) continue;
+      if (along < from || along > to || !joins(along + GATES.round)) continue;
       for (const side of [1, -1] as const) {
-        const under = (off: number, aside: number) => roofed({ along: along + aside, right: side * off });
+        const under = (off: number, aside: number) =>
+          roofed({ along: along + aside, right: side * off });
         for (let d: number = setback[0]; d <= setback[1]; d += 0.75) {
           const wall = half + d;
           if (![-beside, 0, beside].some((aside) => under(wall, aside))) continue;
           // The whole of it fits in, and it is no corner that it would look out of.
-          if ([-beside, beside].every((aside) => under(wall + 1, aside) && under(wall + inside + 2, aside)))
+          if (
+            [-beside, beside].every(
+              (aside) => under(wall + 1, aside) && under(wall + inside + 2, aside),
+            )
+          )
             return { along, side, off: wall + inside };
           break;
         }
       }
     }
   return;
+}
+
+/** A car that nobody has seen yet. */
+export function newCar(
+  { life, line, dir }: Pick<StreetPlace, 'life' | 'line' | 'dir'>,
+  seed: number,
+): Mover & { vehicle: CraftType } {
+  const { paints } = VEHICLES.car;
+  return {
+    ...{
+      kind: 'vehicle',
+      vehicle: 'car',
+      line,
+      dir,
+      from: 0,
+      d: 0,
+      speed: 6 * life.perMeter,
+      v: 0,
+    },
+    paint: paints[Math.floor(sample(seed, 0, 1) * paints.length)]!,
+    ...{ lane: 0.5, pause: 0, rank: 0, x: 0, y: 0, hx: 1, hy: 0, routing: { seed, turns: 0 } },
+  };
 }
 
 /** One on its way out of a garage and into its lane. */
@@ -103,9 +135,16 @@ export class Emerging {
   get lane() {
     return this.gate.along + GATES.round;
   }
+  /** How far it has yet to go, m. */
+  get left() {
+    return this.points.at(-1)!.at - this.gone;
+  }
   private stand(): Stand {
     const { points, gone } = this,
-      i = Math.max(1, points.findIndex(({ at }) => at >= gone)),
+      i = Math.max(
+        1,
+        points.findIndex(({ at }) => at >= gone),
+      ),
       [a, b] = [points[i - 1]!, points[i]!],
       u = Math.min(1, (gone - a.at) / (b.at - a.at || 1));
     // It faces the way it goes, a little ahead of itself.
@@ -122,7 +161,10 @@ export class Emerging {
     const long = this.points.at(-1)!.at;
     if (!this.gone && !clear() && (this.waited += dt) < GATES.patience) return false;
     const most = this.gone < long * 0.6 ? GATES.slow : this.most;
-    this.speed = Math.min(most, this.speed + GATES.picksUp * dt * (this.gone > long * 0.5 ? 2 : 1.4));
+    this.speed = Math.min(
+      most,
+      this.speed + GATES.picksUp * dt * (this.gone > long * 0.5 ? 2 : 1.4),
+    );
     this.gone = Math.min(long, this.gone + this.speed * dt);
     this.car.stand = this.stand();
     return this.gone >= long - 1e-6;

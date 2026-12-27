@@ -8,8 +8,8 @@
 import { tileToLngLat } from '../raster/tile-space';
 import { CrashStreet } from './crash-street';
 import { Car } from './crash-actors';
-import { Emerging, GATES } from './crash-gates';
-import type { CrashPlace, Way } from './crash-places';
+import { Emerging, GATES, newCar } from './crash-gates';
+import { besideStreet, type CrashPlace, type PlacesWorld, type Way } from './crash-places';
 import type { SceneWorld } from './crash-scene';
 import { approach } from './motion';
 import { hashString, sample } from './random';
@@ -42,16 +42,24 @@ export const PAIR = {
   lane: 0.9,
   /** They touch where so much is left between them, m; and there one still drives so fast, m/s. */
   touch: 0.32,
+  /** Or so much along a street that bends there: their corners touch first, and it stops dead. */
+  nearly: 1.6,
   hits: 3.2,
   /** How hard the one behind brakes at last, m/s². */
   skids: 6,
   /** One that can't get into its lane for so long, s, isn't one of them. */
   keeps: 4,
-  /** So much later than the first one the other one comes out of its garage, s. */
-  later: 0.7,
-  /** After so long, s, another two are asked; and after so long none come at all. */
-  tries: 45,
-  within: 100,
+  /** The other one has so much farther to go to its lane than the first one, m, or waits. */
+  later: 4,
+  /**
+   * After so long, s, another two come out of the same garages, so many times in all; or else another
+   * two of those who drive about are asked. And after so long none come at all.
+   */
+  tries: [26, 45],
+  goes: 3,
+  within: 110,
+  /** Where there are no garages it waits longer for two to come along. */
+  waits: 240,
 } as const;
 /** Where one is before it has a place. */
 const HERE = { along: 0, right: 0, turn: 0 };
@@ -66,6 +74,7 @@ export type PairWorld = {
   free(life: TileLife, m: Mover): boolean;
   /** Puts one into the traffic on a line, so many m along it; whether there is room. */
   handBack: SceneWorld['handBack'];
+  clear: PlacesWorld['clear'];
 };
 /** How fast somebody may drive just now, m/s; and who runs into whom. */
 export type Hold = { paces: Map<Mover, number>; rams: Map<Mover, Mover> };
@@ -112,8 +121,8 @@ export class CrashPair {
     this.ways = other ? [way, other] : [way];
     this.way = way;
     this.street = new CrashStreet(way.place);
-    if (gates) this.comeOut(gates);
-    else this.asking = this.asks();
+    this.garages = gates;
+    this.begins();
   }
 
   /** Those who are on their way out of a garage. */
@@ -121,33 +130,31 @@ export class CrashPair {
     return this.gates.map(({ out }) => out.car);
   }
   private kept = 0;
-  private gates: { name: 'lead' | 'rear'; out: Emerging; later: number }[] = [];
+  private gates: { name: 'lead' | 'rear'; out: Emerging }[] = [];
+  /** Where they come out of, for another go. */
+  private readonly garages: CrashPlace['gates'];
+  private begins() {
+    if (this.garages && this.tries < PAIR.goes) this.comeOut(this.garages);
+    else this.asking = this.asks();
+  }
   /** They stand in two garages beside the street, and come out one after the other. */
   private comeOut({ lead, rear }: NonNullable<CrashPlace['gates']>) {
     const lane = this.street.lane('car', 0),
-      car = (name: 'lead' | 'rear') => new Car(this.maker(name), HERE);
+      car = (name: 'lead' | 'rear') =>
+        new Car(newCar(this.way.place, hashString(`${this.id}/${name}/${this.tries}`)), HERE);
     this.gates = [
-      { name: 'lead', out: new Emerging(car('lead'), lead, lane), later: 0 },
-      { name: 'rear', out: new Emerging(car('rear'), rear, lane, PAIR.pace), later: PAIR.later },
+      { name: 'lead', out: new Emerging(car('lead'), lead, lane) },
+      { name: 'rear', out: new Emerging(car('rear'), rear, lane, PAIR.pace) },
     ];
-  }
-  /** A car that nobody has seen yet. */
-  private maker(name: string): Mover & { vehicle: CraftType } {
-    const { line, dir, life } = this.way.place,
-      own = hashString(`${this.id}/${name}/${this.tries}`),
-      { paints } = VEHICLES.car;
-    return {
-      ...{ kind: 'vehicle', vehicle: 'car', line, dir, from: 0, d: 0, speed: 6 * life.perMeter, v: 0 },
-      paint: paints[Math.floor(sample(own, 0, 1) * paints.length)]!,
-      ...{ lane: 0.5, pause: 0, rank: 0, x: 0, y: 0, hx: 1, hy: 0, routing: { seed: own, turns: 0 } },
-    };
   }
   private comesOut(dt: number) {
     const { street, world, hold } = this,
       { life, line, dir, at } = street.place;
     this.gates = this.gates.filter((one) => {
       const { out, name } = one;
-      if ((one.later -= dt) > 0) return true;
+      // Never before the one that is to be in front of it.
+      const first = name === 'rear' && this.gates.find((other) => other.name === 'lead')?.out;
+      if (first && out.left < first.left + PAIR.later) return true;
       if (!out.step(dt, () => this.free(out))) return true;
       const { mover } = out.car;
       if (!world.handBack(life, mover, line, dir, at + out.lane, out.speed)) {
@@ -180,7 +187,7 @@ export class CrashPair {
   step(dt: number): Bumped | 'none' | undefined {
     this.time += dt;
     this.since += dt;
-    if (this.time > PAIR.within) return 'none';
+    if (this.time > (this.garages ? PAIR.within : PAIR.waits)) return 'none';
     if (this.gates.length) this.comesOut(dt);
     if (this.asking) {
       const { done, value } = this.asking.next();
@@ -188,9 +195,10 @@ export class CrashPair {
       this.asking = undefined;
       this.cast(value);
     }
-    if (this.over(this.lead) || this.since > PAIR.tries) {
+    if (this.over(this.lead) || this.since > PAIR.tries[this.garages ? 0 : 1]) {
       this.clear();
-      this.asking = this.asks();
+      this.tries++;
+      this.begins();
       this.since = 0;
       return;
     }
@@ -319,7 +327,7 @@ export class CrashPair {
       v = (m.v ?? 0) / pm;
     // Whoever came for this drives up to it, and isn't held any more from here on.
     if (hold.rams.get(m) === lead) {
-      if (gap <= PAIR.touch) return this.bumped(lead, m, tail);
+      if (gap <= PAIR.touch || (v <= 0.8 && gap <= PAIR.nearly)) return this.bumped(lead, m, tail);
       if (v > 0.8 || gap > PAIR.sees) return;
       // It was held up after all.
       this.letsGo();
@@ -333,11 +341,17 @@ export class CrashPair {
     }
     this.stuck = v < 0.5 && gap < 12 && left < 1 ? this.stuck + 1 : 0;
     // It rolls on a little, and those behind it follow.
-    if (this.stuck > 10 && this.on < PAIR.farthest) {
+    if (this.stuck > 10 && this.on < PAIR.farthest && this.fitsAt(this.on + PAIR.again)) {
       this.on += PAIR.again;
       this.stuck = 0;
     }
     return;
+  }
+  /** Whether it can still be towed so much farther along, if it can be here. */
+  private fitsAt(on: number): boolean {
+    const { street, world } = this,
+      at = (by: number) => new CrashStreet({ ...street.place, at: street.place.at + by });
+    return !!besideStreet(at(on), world.clear) || !besideStreet(at(this.on), world.clear);
   }
   /** Whoever is right behind the first one in its lane, and how far, m. */
   private next(lead: Mover, along: number): { m: Mover; gap: number } | undefined {

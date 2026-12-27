@@ -10,7 +10,7 @@ import { CrashPair, type Hold, type PairWorld } from './crash-pair';
 import { crashPlace, type PlacesWorld } from './crash-places';
 import type { LngLatBounds } from './procession';
 import { hashString } from './random';
-import type { LifeEnv, Mover, TileLife, VisibleAgent } from './simulate';
+import type { LifeEnv, Mover, VisibleAgent } from './simulate';
 import type { TapReply } from './tap';
 
 export const CALLS = {
@@ -33,7 +33,8 @@ type Called = {
 };
 export type CrashesWorld = CrashWorld & Omit<CalledWorld, 'gather'> & PairWorld & PlacesWorld;
 /** What a visitor is told: it comes, there is no street, or there are too many already. */
-export type CallAnswer = { id: string; at: LngLat } | 'none' | 'full';
+/** `slow`: whoever has it has to come by first. */
+export type CallAnswer = { id: string; at: LngLat; slow?: true } | 'none' | 'full';
 
 export class Crashes {
   private readonly own: Crash;
@@ -44,11 +45,12 @@ export class Crashes {
   private readonly marked = new WeakMap<Mover, CalledScene['cars'][number]>();
 
   constructor(
-    config: RuntimeAccidents,
+    /** Without it none comes about by itself. */
+    config: RuntimeAccidents | undefined,
     private readonly world: CrashesWorld,
   ) {
     // None comes about by itself beside one that was called.
-    this.own = new Crash(config, {
+    this.own = new Crash(config ?? { every: [1e6, 1e6] }, {
       ...world,
       busy: () => world.busy() || this.called.length > 0,
     });
@@ -92,7 +94,7 @@ export class Crashes {
       seed = hashString(`${id}/${there[0].toFixed(5)}/${there[1].toFixed(5)}`);
     const pair = new CrashPair(this.world, this.hold, id, place, seed);
     this.called.push({ id, at: there, pair, away: 0 });
-    return { id, at: there };
+    return { id, at: there, ...(!place.gates && { slow: true as const }) };
   }
   step(dt: number, env: Pick<LifeEnv, 'today' | 'ahead'>, zoom: number = ACCIDENT.zoom) {
     this.own.step(dt, env, zoom);

@@ -288,12 +288,9 @@ export class River {
       }
     return found;
   }
-  /** What the tide does just now, in a city that has one; and the visitor turns it. */
+  /** What the tide does just now, in a city that has one. */
   get tide(): TideNow | undefined {
     return this.currents.tide;
-  }
-  turnTide() {
-    this.currents.turn();
   }
 
   /** `DrawingFrame.waterLit`: 0 where there is no water in the view, too. */

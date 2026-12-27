@@ -42,6 +42,7 @@ import { adopt } from '../tile/population';
 import type { TileLife } from '../tile/tile-life';
 import { crossingStates, trainLimits } from '../train-motion';
 import { VEHICLES } from '../vehicles';
+import { Orders } from '../orders';
 import { leaveRim, newcomerWorld, retireStalled, stepArrivals } from './arrivals';
 import { boatSweep, boatTransfer } from './boats';
 import {
@@ -825,7 +826,10 @@ export function step(
   world.rescue.step(clamped, env, zoom);
   world.stalled.step(clamped, env, zoom, bounds);
   world.enforcers.step(clamped, env, bounds);
+  if (acts?.orders?.length || world.orders)
+    (world.orders ??= new Orders(world)).take(acts?.orders, env);
   world.crash?.step(clamped, env, zoom);
+  world.orders?.step(clamped, env);
   world.waders.step(env, zoom, bounds);
   world.worksEnv = env;
   section('stepPeddlers');

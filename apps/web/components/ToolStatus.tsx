@@ -1,6 +1,7 @@
 'use client';
 
-import type { Tool, ToolSaid } from '@atlas/renderer';
+import type { Tool, ToolChange, ToolSaid } from '@atlas/renderer';
+import { localMetricProjection } from '@atlas/shared';
 import { useMouse } from '@/lib/screen';
 import { useAtlasInstance } from '@/state/store';
 import { useToolStore } from '@/state/tools';
@@ -14,11 +15,50 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
     none: 'Nothing there can burn. Try a house.',
     full: 'That is as many fires as there can be. Wait until one is out.',
   },
+  rain: {
+    how: 'a place to park a rain cloud over it, or a cloud to send it off. Rain puts out fires.',
+    full: 'That is as many clouds as there can be. Send one off first.',
+  },
+  accident: {
+    how: 'a street, and two cars bump into each other there (simulated).',
+    comes: 'Watch the marked spot{off}. Two cars are about to bump into each other.',
+    slow: 'Watch the marked spot{off}. It can take a minute or two until two cars come by.',
+    none: 'No street with room for that. Try another one.',
+    full: 'There is an accident there already, or as many as there can be.',
+  },
+  repair: {
+    how: 'a street, and a crew comes to lay new asphalt there.',
+    comes: 'A crew is on its way to the marked spot{off}.',
+    none: 'No street with room for a crew. Try another one.',
+    full: 'There is a crew there already, or as many as there can be.',
+  },
+  train: {
+    how: 'the railway, and a train comes by.',
+    comes: 'A train is coming.',
+    none: 'No railway there. Try closer to the tracks.',
+  },
+  garbage: {
+    how: 'a street, and the garbage truck comes ringing its bell.',
+    comes: 'The garbage truck is on its way to the marked spot{off}. It can take a minute.',
+    none: 'No street there that the truck gets to. Try another one.',
+    full: 'That is as many garbage trucks as there can be. Wait until one has left.',
+  },
 };
+/** So near to the click, m, nobody has to be told where it is. */
+const BESIDE = 25;
+const WAYS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+/** Where that is from the click, if it isn't right there. */
+function offFrom({ from, at }: NonNullable<ToolChange['place']>): string {
+  const [east, north] = localMetricProjection([...from]).to([...at]),
+    far = Math.hypot(east, north);
+  if (far < BESIDE) return '';
+  const way = WAYS[Math.round(Math.atan2(east, north) / (Math.PI / 4) + 8) % 8];
+  return `, ${Math.round(far / 10) * 10} m to the ${way}`;
+}
 
 /** What a click on the map sets off now, and the way out of that (SPEC.md §4 "Set off"), or that it sends the rain cloud off. */
 export function ToolStatus() {
-  const { on, said, cloud } = useToolStore();
+  const { on, said, place, cloud } = useToolStore();
   const atlas = useAtlasInstance((s) => s.atlas);
   const mouse = useMouse();
   if (!on)
@@ -26,7 +66,7 @@ export function ToolStatus() {
       <MapNote text={`${mouse ? 'Click' : 'Tap'} the map to send the rain cloud away.`} />
     ) : null;
   const { how, ...more } = TEXTS[on];
-  const why = said && more[said];
+  const why = said && more[said]?.replace('{off}', place ? offFrom(place) : '');
   return (
     <MapNote
       text={why ?? `${mouse ? 'Click' : 'Tap'} ${how}`}

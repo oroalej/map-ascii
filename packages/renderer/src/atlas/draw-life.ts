@@ -93,6 +93,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
     const flood = flooding(atlas);
     const repair = atlas.storm.cuts?.call;
     const fires = atlas.fire.fires?.calls;
+    const orders = atlas.orders.waiting;
     const unlit = mains.power?.unlit(street.fixtures);
     const prevailing = prevailingWind(atlas.life.wind, options.climate, day.weatherMonth);
     const { year, dayOfYear } = day.cropCalendar;
@@ -193,6 +194,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
             light ||
             repair ||
             fires?.length ||
+            orders.length > 0 ||
             unlit?.length ||
             people.heard.length > 0 ||
             people.noises.length > 0) && {
@@ -202,6 +204,9 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
               ...(light && { light }),
               ...(repair && { repair }),
               ...(fires?.length && { fires }),
+              ...(orders.length > 0 && {
+                orders: orders.map(({ id, kind, at }) => ({ id, kind, at })),
+              }),
               ...(unlit?.length && { unlit }),
               ...(people.heard.length > 0 && {
                 heard: people.heard.map(({ kind, lng, lat }) => ({ kind, lng, lat })),

@@ -354,11 +354,6 @@ export const publicApi = (atlas: AtlasState): Atlas => {
     rainOnMountain: () => void rainOnMountain(atlas),
     canRainOnMountain: () => canRainOnMountain(atlas),
     getMountainRain: () => slopes.mountain?.pour.now ?? null,
-    getTide: () => wild.tideTold,
-    turnTide() {
-      watered(atlas)?.turnTide();
-      atlas.drawDirty = true;
-    },
     isDark: () => nightCame(atlas),
     setEmergency(data) {
       people.emergency = data;

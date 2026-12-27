@@ -223,7 +223,6 @@ export class CrashScene extends CrashPlay {
 
   // Saying -------------------------------------------------------------------------------------
 
-
   /** Somebody clicks on a vehicle there. */
   poked(owner: object): EmojiMood | undefined {
     const car = this.cars.find(({ mover }) => mover === owner);
@@ -351,8 +350,6 @@ export class CrashScene extends CrashPlay {
   private urged = false;
 
   // The drivers --------------------------------------------------------------------------------
-
-
 
   /** Once enough of them wait in line, one of those at the wheel has something to say about it. */
   private *jams(): Task {

@@ -9,14 +9,14 @@ import type { DialogueWork, EmojiMood } from '@atlas/shared';
 import { beaconOf, Car, type Someone } from './crash-actors';
 import type { Bumped, Duty, Hold } from './crash-pair';
 import { CrashPlay, LABELS, PLAY, type PlayWorld, type Task, type Wait } from './crash-play';
-import { besideStreet, wayAt, type PlacesWorld } from './crash-places';
+import { besideStreet, PLACES, wayAt, type PlacesWorld } from './crash-places';
 import type { SceneWorld } from './crash-scene';
 import { curve, Drive, type Spot } from './crash-street';
 import { hazard } from './lamps';
 import { approach } from './motion';
 import type { Point } from './occupancy';
 import type { Outings, OutingState } from './outings';
-import type { ServiceRun, ServiceSpot, ServiceStop, ServiceVehicles } from './service-vehicles';
+import type { ServiceRun, ServiceStop, ServiceVehicles } from './service-vehicles';
 import type { Mover, TileLife, VisibleAgent } from './simulate';
 import type { StreetWork } from './street-works';
 import { Paint, VEHICLES } from './vehicles';
@@ -28,10 +28,9 @@ export const CALLED = {
   police: { after: 1.5, within: 75, near: [35, 70, 110], aside: 24 },
   /**
    * The tow truck comes a little later, s, and waits its turn like all others. Once the car that it
-   * comes for is out of the way it may take so long, s. It stands so far ahead of that, m from middle
-   * to middle, and brakes for it, m/s².
+   * comes for is out of the way it may take so long, s. How hard it brakes for that, m/s².
    */
-  truck: { after: 6, within: 80, ahead: 14, brakes: 1.8 },
+  truck: { after: 6, within: 80, brakes: 1.8, tries: 4 },
   /** How the car that was hit rolls over to the side of the street. */
   rolls: { most: 2.6, picksUp: 0.9, slows: 0.9 },
   /** How fast the truck comes, m/s: it has no siren. */
@@ -43,10 +42,7 @@ export const CALLED = {
 } as const;
 
 export type CalledWorld = PlayWorld & {
-  readonly service: Pick<
-    ServiceVehicles,
-    'send' | 'cancel' | 'remove' | 'release' | 'couldStop'
-  >;
+  readonly service: Pick<ServiceVehicles, 'send' | 'cancel' | 'remove' | 'release' | 'couldStop'>;
   takeOver: SceneWorld['takeOver'];
   handBack: SceneWorld['handBack'];
   clear: PlacesWorld['clear'];
@@ -175,6 +171,8 @@ export class CalledScene extends CrashPlay {
     }
     this.run(this.follows(second));
     const aside = yield* this.toTheSide(first);
+    // The police car may be in the way of the truck.
+    if (police.there && !this.truckIsThere) this.run(this.policeLeave());
     const truck = aside && (yield* this.truckComes());
     if (truck) yield* this.tows(truck);
     else yield* this.limpsOn();
@@ -255,7 +253,10 @@ export class CalledScene extends CrashPlay {
     for (const reach of near) {
       const { aside } = this,
         // Not where the other two are to stand.
-        off = aside && { ...{ from: CALLED.police.aside, to: Infinity }, of: this.stopBy(aside).at };
+        off = aside && {
+          ...{ from: CALLED.police.aside, to: Infinity },
+          of: this.stopBy(aside).at,
+        };
       const stop: ServiceStop = { ...by, within: reach, seconds: Infinity, ...(off && { off }) };
       if (!world.service.couldStop(stop, 'police')) continue;
       const sent = world.service.send({
@@ -283,13 +284,7 @@ export class CalledScene extends CrashPlay {
   }
   private notes: Officer;
   /** One of them gets out and walks to a place beside the two. */
-  private officer(
-    life: TileLife,
-    car: Mover,
-    side: 1 | -1,
-    to: Spot,
-    work?: StreetWork,
-  ): Officer {
+  private officer(life: TileLife, car: Mover, side: 1 | -1, to: Spot, work?: StreetWork): Officer {
     const { street, world, seed, officers } = this,
       own = street.place.life,
       p = life.pose(car),
@@ -348,37 +343,44 @@ export class CalledScene extends CrashPlay {
    */
   private *sendsTruck({ along }: Spot): Task {
     const { world, seed, street, hold } = this,
-      { after, ahead, brakes } = CALLED.truck;
+      { after, brakes, tries } = CALLED.truck;
     yield* this.wait(after);
     const { life, line, dir, at } = street.place,
-      on = along + ahead;
+      on = along + PLACES.truck;
     const { stop } = wayAt({ life, line, dir, at: at + on });
-    const run = (this.truck = world.service.send({
-      ...{ id: `${this.id}/truck`, craft: 'towtruck', paint: Paint.white },
-      ...{ seed: seed + 1, soon: true, party: this.id },
-      next: ({ made }) => (made ? 'on' : stop),
-    }));
-    run.pace = CALLED.truckPace;
-    this.runs.push(run);
-    while (!run.over && !this.towedAway) {
-      const there = run.life === life && run.mover ? street.along(run.mover) : undefined;
-      if (there !== undefined && there < on + 1) {
-        hold.paces.set(run.mover!, Math.min(CALLED.truckPace, approach(on - there, 0, brakes)));
-        this.truckIsThere ||= on - there < 0.4 && (run.mover!.v ?? 0) < 0.1 * life.perMeter;
+    for (let k = 0; k < tries && !this.towedAway; k++) {
+      const run = (this.truck = world.service.send({
+        ...{ id: `${this.id}/truck/${k}`, craft: 'towtruck', paint: Paint.white },
+        ...{ seed: seed + 1 + k, soon: true, party: this.id },
+        next: ({ made }) => (made ? 'on' : stop),
+      }));
+      run.pace = CALLED.truckPace;
+      this.runs.push(run);
+      while (!run.over && !this.towedAway) {
+        const there = run.life === life && run.mover ? street.along(run.mover) : undefined;
+        if (there !== undefined && there < on + 1) {
+          hold.paces.set(run.mover!, Math.min(CALLED.truckPace, approach(on - there, 0, brakes)));
+          this.truckIsThere ||= on - there < 0.4 && (run.mover!.v ?? 0) < 0.1 * life.perMeter;
+        }
+        yield;
       }
-      yield;
+      if (run.mover) hold.paces.delete(run.mover);
+      // From where it came in there was no way here: from somewhere else there may be.
+      if (run.over !== 'no-way') break;
     }
-    if (run.mover) hold.paces.delete(run.mover);
+    this.noTruck = true;
   }
   private truckIsThere = false;
+  /** None comes any more. */
+  private noTruck = false;
   private towedAway = false;
   private *truckComes(): Wait<Car | undefined> {
-    const { lead, world, truck: run } = this;
-    if (!run) return;
-    yield* this.until(() => this.truckIsThere || !!run.over, CALLED.truck.within);
-    if (!this.truckIsThere || !run.mover) {
+    const { lead, world } = this;
+    yield* this.until(() => this.truckIsThere || this.noTruck, CALLED.truck.within);
+    const { truck: run } = this;
+    if (!this.truckIsThere || !run?.mover) {
       this.towedAway = true;
-      world.service.cancel(run.id);
+      if (run) world.service.cancel(run.id);
       return;
     }
     const truck = new Car(run.mover, lead.stand);
@@ -399,17 +401,25 @@ export class CalledScene extends CrashPlay {
   }
   // The end --------------------------------------------------------------------------------------
 
-  private *clearsUp(): Wait {
+  /** All is told and noted: they get in and drive on. */
+  private *policeLeave(): Wait {
     const { world, officers, notes, police } = this;
+    if (this.policeDone) return;
+    this.policeDone = true;
     this.tells(notes, 'thumbs', 'road-open');
-    this.gathering?.leave();
-    this.gathering = undefined;
     yield* this.wait(1.6);
     for (const how of officers)
       if (how.state === 'there') world.outings.onward(how);
       else world.outings.recall(how);
     yield* this.until(() => officers.every(({ out }) => !out), 25);
     if (police) world.service.release(police.id);
+  }
+  private policeDone = false;
+
+  private *clearsUp(): Wait {
+    this.gathering?.leave();
+    this.gathering = undefined;
+    yield* this.policeLeave();
     const [stay, fades] = CALLED.marks;
     yield* this.wait(stay);
     for (let t = 0; t < fades; t += this.dt) {

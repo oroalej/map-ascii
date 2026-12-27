@@ -5,6 +5,7 @@
 import type { Grip } from '../input';
 import { clearHover, clearLifePointer } from './pointer';
 import { type AtlasState, lifeActive } from './state';
+import { stormsHere } from './storm';
 import { groundAt } from './view';
 import { worldWind } from './weather';
 
@@ -45,11 +46,35 @@ export function sendCloudOff(atlas: AtlasState): boolean {
   return true;
 }
 
+/** Parks one over a place, or sends off the one that is there. */
+export function parkCloud(atlas: AtlasState, at: readonly [number, number]) {
+  const { clouds } = atlas.answers;
+  if (!clouds) return;
+  if (unparkCloud(atlas, at)) return 'unparked';
+  const did = clouds.park(at, atlas.camera.zoom);
+  if (did === 'parked') {
+    atlas.drawDirty = true;
+    heard(atlas, true, at);
+  }
+  return did;
+}
+/** Whether there was a parked one to send off. */
+export function unparkCloud(atlas: AtlasState, at: readonly [number, number]): boolean {
+  if (!atlas.answers.clouds?.isParked(at)) return false;
+  const from = atlas.answers.clouds?.unpark(at);
+  if (!from) return false;
+  atlas.drawDirty = true;
+  heard(atlas, false, from);
+  return true;
+}
+
 /** Takes it along for a frame: over the same spot of the screen where nothing points, as after a finger. */
 export function stepCloud(atlas: AtlasState, now: number) {
   const { answers, travel, modules } = atlas;
   const { clouds } = answers;
   if (!clouds) return;
+  // They are over today's city.
+  if (!stormsHere(atlas)) clouds.unparkAll();
   if (clouds.isOut) answers.cloudPoint = atlas.pointer.mouseAt ?? answers.cloudPoint;
   const { cloudPoint: point } = answers;
   clouds.step(now, {

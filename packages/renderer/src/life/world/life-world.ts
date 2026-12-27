@@ -40,6 +40,8 @@ import { type Cloudburst, showersIn } from '../cloudburst';
 import { type Activity, activityLevels, MAX_VISIBLE_AGENTS, RETIRE } from '../config';
 import { complete } from '../cooperate';
 import { Crashes } from '../crashes';
+import type { Orders } from '../orders';
+import type { CrewAsphalt } from '../../pavement';
 import { CrossingReservations } from '../crossing-wait';
 import { Crowds } from '../crowds';
 import type { Pose } from '../curves';
@@ -440,8 +442,23 @@ export class LifeWorld {
   }
   /** The asphalt where the repair crews work, the same object while it is as it was. */
   get crewAsphalt() {
-    return this.works?.asphalt;
+    const own = this.works?.asphalt,
+      called = this.orders?.patches;
+    if (!called?.length) return own;
+    if (this.laid?.own !== own || this.laid?.called !== called) {
+      const { streets = [], patches = [] } = own ?? {};
+      const all = { streets, patches: Float64Array.from([...patches, ...called]) };
+      this.laid = { own, called, all };
+    }
+    return this.laid.all;
   }
+  private laid?: {
+    own: CrewAsphalt | undefined;
+    called: readonly number[];
+    all: CrewAsphalt;
+  };
+  /** What a visitor has set off in the streets with a click. */
+  orders?: Orders | undefined;
   /** What drivers say of the asphalt. */
   readonly roadTalk = new RoadTalk();
   /** What everyone at the works says, and whoever waves at a train. */

@@ -25,6 +25,36 @@ const TOOLS: readonly { id: Tool; label: string; title: string; moves?: true }[]
     title: 'Then click a building to set it on fire, and fire trucks come (simulated)',
     moves: true,
   },
+  {
+    id: 'rain',
+    label: 'Rain',
+    title: 'Then click a place to park a rain cloud over it, and the cloud to send it off',
+    moves: true,
+  },
+  {
+    id: 'accident',
+    label: 'Accident',
+    title: 'Then click a street, and two cars bump into each other there (simulated)',
+    moves: true,
+  },
+  {
+    id: 'repair',
+    label: 'Road repair',
+    title: 'Then click a street, and a crew comes to lay new asphalt there',
+    moves: true,
+  },
+  {
+    id: 'train',
+    label: 'Train',
+    title: 'Then click the railway, and a train comes by',
+    moves: true,
+  },
+  {
+    id: 'garbage',
+    label: 'Garbage truck',
+    title: 'Then click a street, and the garbage truck comes ringing its bell',
+    moves: true,
+  },
 ];
 
 /**
@@ -41,7 +71,7 @@ export function Happenings() {
   const why = !life
     ? 'Turn Life on first.'
     : reduced
-      ? 'No fires while your system asks for reduced motion.'
+      ? 'Only Brownout works while your system asks for reduced motion.'
       : undefined;
   return (
     <MenuLine

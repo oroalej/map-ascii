@@ -223,7 +223,10 @@ export function callTrain(world: LifeWorld, [lng, lat]: readonly [number, number
         const [ax, ay] = [c[v * 2]!, c[v * 2 + 1]!],
           [dx, dy] = [c[v * 2 + 2]! - ax, c[v * 2 + 3]! - ay],
           t = ((p.x - ax) * dx + (p.y - ay) * dy) / (dx * dx + dy * dy || 1),
-          q = { x: ax + dx * Math.min(1, Math.max(0, t)), y: ay + dy * Math.min(1, Math.max(0, t)) },
+          q = {
+            x: ax + dx * Math.min(1, Math.max(0, t)),
+            y: ay + dy * Math.min(1, Math.max(0, t)),
+          },
           off = Math.hypot(p.x - q.x, p.y - q.y) / pm;
         if (off > (best?.off ?? TRAIN.called.reach) || !inTile(q) || !world.owns(life, q)) continue;
         best = { ids: new Set(route.map(({ id }) => id)), at: tileToLngLat(life.tile, q), off };

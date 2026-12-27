@@ -33,10 +33,8 @@ import { LifeControls } from './LifeControls';
 import { capitalize, Choices, Toggle, Toggles } from './MenuControls';
 import { useChanged, type ChangedProps } from './menu-changes';
 import { MonthControl } from './MonthControl';
-import { MountainRow } from './MountainRow';
 import { SeasonControl, SeasonEvents } from './SeasonControl';
 import { RainControl, TimeControl, WindControl } from './SkyControls';
-import { TideRow } from './TideRow';
 import { ToolStatus } from './ToolStatus';
 import styles from './MenuPanel.module.css';
 
@@ -227,18 +225,6 @@ function TimeTab({ climate, seasons, timezone, streetWorks }: MenuPanelProps) {
 }
 
 /** Where to go, and what to have happen there. */
-function ExploreTab({ climate, seasons, timezone }: MenuPanelProps) {
-  return (
-    <>
-      {climate?.mountain && (
-        <MountainRow {...{ mountain: climate.mountain, climate, seasons, timezone }} />
-      )}
-      {climate?.rivers?.tide && <TideRow tide={climate.rivers.tide} />}
-      <Happenings />
-    </>
-  );
-}
-
 function MapTab() {
   return (
     <>
@@ -260,7 +246,7 @@ const TABS: readonly {
 }[] = [
   { id: 'time', label: 'Time & sky', Content: TimeTab },
   { id: 'life', label: 'Life & sound', Content: LifeControls },
-  { id: 'explore', label: 'Explore', Content: ExploreTab, today: true },
+  { id: 'explore', label: 'Explore', Content: Happenings, today: true },
   { id: 'map', label: 'Map', Content: MapTab },
 ];
 
